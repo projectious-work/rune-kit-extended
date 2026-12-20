@@ -24,8 +24,8 @@ Normative, *EARS* style. IDs `RKE-NNN` are unique in this slug and never reused.
 
 - **RKE-003** The product SHALL be a Rust library with examples and documentation, licensed under
   MIT.
-- **RKE-004** The product SHALL consist of six capability areas, each selectable on its own: forms
-  and patterns, data grid, charts, planning, documents, and diagrams and graphs.
+- **RKE-004** The product SHALL consist of seven capability areas, each selectable on its own: forms
+  and patterns, data grid, charts, planning, documents, diagrams and graphs, and workbench layouts.
 - **RKE-005** The product SHALL use a Rune component where one meets the requirement, and SHALL
   record for each capability whether it reuses, extends or adds to Rune.
 - **RKE-006** The product SHALL render natively through Rune. It SHALL NOT need a WebView, a browser
@@ -36,10 +36,15 @@ Normative, *EARS* style. IDs `RKE-NNN` are unique in this slug and never reused.
 - **RKE-007** The product SHALL NOT fork or replace Rune or Rune Kit.
 - **RKE-008** The product SHALL NOT contain a brand: no brand name, logo, brand font or brand color
   value in library code or defaults.
+- **RKE-055** The product, its examples and its development tools SHALL NOT depend on any theme.
 - **RKE-009** The product SHALL NOT provide a database, a file transport, a network client, user
   accounts, or storage of host data.
-- **RKE-010** The product SHALL NOT provide a spreadsheet formula engine or an automatic project
-  scheduler in this concept version.
+- **RKE-010** The product SHALL NOT be a complete spreadsheet or project management application. It
+  SHALL NOT provide a spreadsheet formula engine or an automatic project scheduler in this concept
+  version.
+- **RKE-056** The product SHALL NOT contain business logic of a particular application.
+- **RKE-057** The first release SHALL NOT be required to match all capabilities of the reference
+  products; the capability matrix (`RKE-072`) shows what is available.
 - **RKE-011** The product SHALL NOT copy code, assets or the visual identity of the products used as
   functional references.
 
@@ -62,6 +67,8 @@ Normative, *EARS* style. IDs `RKE-NNN` are unique in this slug and never reused.
 - **RKE-021** If input data is invalid, then the component SHALL report a typed error or show a
   described error state. It SHALL NOT panic and SHALL NOT draw the invalid value as if it were valid.
 - **RKE-022** All user-visible text that the product supplies SHALL be replaceable by the host.
+- **RKE-061** The host SHALL be able to add its own cell editors, filters, formatters, chart marks,
+  tooltips, decorations and data providers.
 
 ## Product capabilities: forms and patterns
 
@@ -71,13 +78,17 @@ Normative, *EARS* style. IDs `RKE-NNN` are unique in this slug and never reused.
   invalid-value display.
 - **RKE-025** The product SHALL provide pagination, breadcrumbs, a stepper, a command palette, and
   presets for empty, loading, error and no-result states.
+- **RKE-058** The product SHALL provide hierarchical selection, transfer lists, tag input, a file drop
+  zone whose file access the host performs, and number input that follows the user's locale.
 
 ## Product capabilities: data grid
 
 - **RKE-026** Rows and columns SHALL have stable identities. When data is sorted, filtered or
   replaced, selection SHALL follow the row identity, not the visual position.
 - **RKE-027** The grid SHALL support sorting by several columns, filters per column and across
-  columns, and visibility, order and width of columns.
+  columns, visibility, order, width and freezing of columns, and paged or continuous loading.
+- **RKE-059** The grid SHALL let the host render cells and choose typed editors per column. It SHALL
+  report each edit and each paste as one change.
 - **RKE-028** The grid SHALL keep integer and decimal values exact from input to display, sorting,
   aggregation and export.
 - **RKE-029** The view configuration SHALL be storable by the host separately from the data.
@@ -98,6 +109,7 @@ Normative, *EARS* style. IDs `RKE-NNN` are unique in this slug and never reused.
   latest data.
 - **RKE-037** Every chart SHALL provide a text summary and access to its values by keyboard and as a
   table.
+- **RKE-060** A chart SHALL export its data as CSV and, where Rune can capture it, its picture as PNG.
 
 ## Product capabilities: planning
 
@@ -110,6 +122,12 @@ Normative, *EARS* style. IDs `RKE-NNN` are unique in this slug and never reused.
 - **RKE-041** The product SHALL provide roadmap, calendar and resource views on the same planning
   model.
 - **RKE-042** If task dependencies form a cycle, then the product SHALL report the tasks in it.
+- **RKE-062** Dependencies SHALL support the types finish-to-start, start-to-start, finish-to-finish
+  and start-to-finish, each with a lag.
+- **RKE-063** Resource allocations SHALL state their unit. Planning SHALL distinguish hours of work
+  from a share of capacity, and bars that only overlap from a resource that is over-allocated.
+- **RKE-064** Planning SHALL apply work calendars with the non-working days and hours that the host
+  defines.
 
 ## Product capabilities: documents, diagrams and graphs
 
@@ -119,17 +137,41 @@ Normative, *EARS* style. IDs `RKE-NNN` are unique in this slug and never reused.
 - **RKE-045** Where the host enables it, a document SHALL embed charts and plans from validated data
   blocks. If a block is invalid, then the document SHALL show the reason and the block's source in
   its place.
+- **RKE-065** The product SHALL provide a Markdown editor with a preview beside it. The host SHALL own
+  its undo history.
+- **RKE-066** A user SHALL be able to copy a document's text and source.
+
+## Product capabilities: workbench layouts
+
+- **RKE-067** The product SHALL provide dashboard layouts with resizable panels that share a filter
+  and a selection, and application layouts built on Rune Kit's dock and shell components.
 
 ## Product qualities
 
-- **RKE-046** The product SHALL support macOS, Windows and Linux desktops. WebAssembly SHALL be
-  second tier: it compiles and its example starts. Mobile platforms are not supported.
+- **RKE-046** The product SHALL support macOS, Windows and Linux desktops in the configurations that
+  the compatibility record lists. WebAssembly and mobile platforms SHALL NOT be described as supported
+  until tests show it.
 - **RKE-047** A capability SHALL be described as available only when a maintained example shows it and
   its tests pass.
 - **RKE-048** Interaction SHALL stay fluent with 100,000 grid rows, 100,000 visible chart samples and
   10,000 tasks. The architecture defines the measurement.
 - **RKE-049** The product SHALL be released as semantic versions. Each release SHALL name the one Rune
   revision it supports.
+- **RKE-072** The product SHALL keep a capability matrix that lists each capability with its status
+  (reuse, extend or new; available, partial, planned or unsupported) and the paths of its source,
+  example and tests.
+
+## Theme integration
+
+- **RKE-068** The product SHALL publish a token contract that states, for each token, its purpose,
+  type, unit, neutral derivation, the appearances and states it covers, and what happens when a theme
+  omits it.
+- **RKE-069** The product SHALL publish a machine-readable compatibility record with its version, the
+  Rune revision, the package and feature names, the Rust toolchain and the tested platforms.
+- **RKE-070** The product SHALL publish a catalogue of stories with stable identities, which a
+  downstream gallery can render with its own `Kit`.
+- **RKE-071** The token contract and the story identities SHALL be frozen before a theme integrates
+  them. Later changes SHALL be listed in the changelog with migration notes.
 
 ## Security and data
 

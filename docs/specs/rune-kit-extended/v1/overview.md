@@ -1,6 +1,7 @@
 # rune-kit-extended: overview (concept, v1)
 
-Non-normative. The requirements are in `requirements.md`.
+Non-normative. The requirements are in `requirements.md`. This version follows the repository
+briefing of 2026-12-20, which replaced the earlier combined briefing for library and theme.
 
 ## Goal
 
@@ -22,7 +23,8 @@ together.
 | Windows, layout, text, drawing, input, accessibility bridge | Rune |
 | Basic controls, table, Markdown and Mermaid rendering | Rune Kit |
 | Analysis models, chart engine, planning, documents, patterns | this product |
-| Brand values, fonts, icons | a theme, for example `rune-theme-projectious` |
+| Brand values, fonts, icons, branded gallery and visual checks | a theme, for example `rune-theme-projectious` |
+| Token contract, compatibility record, story catalogue | this product, for themes to consume |
 | Data, persistence, permissions, undo, network, files | the host |
 
 ## Choices made in this concept
@@ -32,19 +34,20 @@ together.
 | The host owns data; views only propose changes | One place for permissions and undo; the same view works over any backend |
 | No automatic scheduling | A wrong schedule that looks authoritative is worse than none. A critical path the host supplies can still be shown |
 | Formula neutralization is on by default | Exports are often opened in spreadsheets; the safe choice costs little and can be turned off |
-| Web is second tier | Upstream calls its web target experimental |
+| Web support is not claimed | Upstream calls its web target experimental; it is investigated first |
+| Stories are published as a catalogue | A theme renders them with its own `Kit` without this product depending on the theme |
 
 ## Later, not in this version
 
-Pivot tables; statistical, hierarchical, network and geographic chart families; critical-path
-calculation; a Markdown editor. They are ideas in `roadmap.yaml`. Each needs a concept change only where
-it goes beyond the six areas or a non-goal.
+Pivot tables; spreadsheet-like entry; hierarchical, network, multidimensional, scientific and
+geographic chart families; capacity analysis; critical-path calculation; portfolio views. They are ideas
+in `roadmap.yaml`. Each needs a concept change only where it goes beyond the seven areas or a non-goal.
 
 ## Decisions for the owner
 
 | No. | Question | Draft assumes |
 |---|---|---|
-| C1 | Are the six areas and the non-goals right? | yes |
-| C2 | Are macOS, Windows and Linux all tier 1 from the first release? This needs a native host of each to test on, because there is no CI. | yes |
-| C3 | Is the web second tier, and is mobile out? | yes |
+| C1 | Are the seven areas and the non-goals right? | yes |
+| C2 | Are macOS, Windows and Linux all supported from the first release? This needs a native host of each to test on, because there is no CI. | yes |
+| C3 | Is the web only investigated, with no support claimed until tested, and is mobile out? | yes |
 | C4 | Are 100,000 rows, 100,000 samples and 10,000 tasks the right sizes? | yes |
