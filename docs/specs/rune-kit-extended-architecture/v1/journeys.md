@@ -109,7 +109,7 @@ Each journey is observable; the cited requirements make it testable.
 3. In this repository, the same story passes in neutral light, neutral dark and the test `Kit`; an
    overridden token is used, a derived one follows the base `Kit`, and selection survives a theme change
    (`RKA-073`).
-4. After M1, renaming a token field is listed as a breaking change (`RKA-064`).
+4. After E1, renaming a token field is listed as a breaking change (`RKA-064`).
 
 ## J12 Accept a release
 
@@ -118,15 +118,13 @@ Each journey is observable; the cited requirements make it testable.
    and `chart-history` is recorded without a target (`RKA-047`, `RKA-070`).
 3. With 100 times more rows, the number of built elements is the same (`RKA-049`).
 4. Headless tests and stories exist for each view (`RKA-052`).
-5. Native inspection of each configuration in the compatibility record is recorded (`RKA-053`).
+5. The crate builds for every target of the compatibility record and the headless tests pass; native
+   inspections that were made are recorded (`RKA-079`, `RKA-053`).
 
 ## J13 Set up a development build
 
-1. Start the development container: Cargo's target directory is on a persistent volume, not in the folder
-   shared with the host (`RKA-079`).
-2. Build the tests with all features from a clean target directory: Linux links with `lld`, and the
+1. Build the tests with all features from a clean target directory: Linux links with `lld`, and the
    build finishes within `build_budget` (`RKA-078`, `RKA-080`).
-3. Change one test file and build again: the rebuild finishes within `build_budget` (`RKA-080`).
-4. Rebuild the container and build again: Rune is not compiled again (`RKA-079`).
-5. The dependency tree has Rune without its default features, and `docs/performance.md` records both
+2. Change one test file and build again: the rebuild finishes within `build_budget` (`RKA-080`).
+3. The dependency tree has Rune without its default features, and `docs/performance.md` records both
    times with the machine and the revision (`RKA-076`, `RKA-080`).

@@ -200,7 +200,7 @@ The library is compiled into the host. Its release is a Git tag (ADR-0003). Ther
 | ADR-0004 | Own plot engine on Rune's shapes |
 | ADR-0005 | The host owns state; views emit proposals |
 | ADR-0006 | `jiff` with a built-in time zone database |
-| ADR-0007 | Lean build settings and a persistent build folder |
+| ADR-0007 | Lean build settings |
 
 ## 10. Evidence
 
@@ -236,21 +236,26 @@ The settings were changed together, so the table shows their combined effect. Th
 | Risk | Effect | Answer |
 |---|---|---|
 | Rune changes often and promises no stability | Upgrades cost time | One pin, a narrow render module, a model layer without Rune |
-| Rune is not on crates.io | No registry release | Git tags; M5 waits for upstream |
-| Building Rune needs much memory and time | Slow checks in small containers | Lean features, dependencies without debug information, `lld`, persistent build folder (ADR-0007); a build budget (`RKA-080`) |
+| Rune is not on crates.io | No registry release | Git tags; E5 waits for upstream |
+| Building Rune needs much memory and time | Slow checks in small containers | Lean features, dependencies without debug information, `lld`, build folder that survives container rebuilds (ADR-0007); a build budget (`RKA-080`) |
 | Performance targets are unmeasured | A target may be out of reach | Spike F-03 before the engine is specified; a new version of this specification if a target changes |
-| No native macOS or Windows host in the development container | Tier 1 cannot be shown there | Owner provides hosts for release checks (`RKA-053`) |
+| Supported means: builds and headless tests pass (`RKA-079`) | Faults of one platform (graphics drivers, screen readers, browser events) can reach users | Native inspection where a machine is available (`RKA-053`); a reproducer and a test for each reported fault |
+| Rune calls its web target experimental | Some features may not build or work in a browser | Platform trial in E0; the capability matrix shows web status per capability |
+| Cross-building for macOS and Windows from Linux may fail where a dependency compiles C code | `RKA-079` cannot be shown in the container | Platform trial in E0 finds out; otherwise build on the owner's Mac |
+| The build folder is in the folder shared with the host | Builds may be slower than measured | Measure against `build_budget` in E0 |
 | Rune's table may not fit every grid need, such as several sort columns in the header | Extra work in the grid | Check in the inventory F-01 before the grid is specified |
 | The built-in time zone database ages | Wrong future offsets | Update it with every release |
 
 ## Decisions for the owner
 
-| No. | Question | Draft assumes |
+Answered by the owner on 2026-12-20.
+
+| No. | Question | Decision |
 |---|---|---|
-| A1 | One crate, with a model layer kept free of Rune by a check, as the briefing prefers? | yes (ADR-0002) |
+| A1 | One crate, with a model layer kept free of Rune by a check? | yes (ADR-0002) |
 | A2 | Releases as Git tags until Rune is on crates.io? | yes (ADR-0003) |
 | A3 | Is the style budget right: one team, life of over three years? | yes (ADR-0001) |
-| A4 | Which machine is the reference desktop? | open; must be named before F-03 measures |
+| A4 | Which machine is the reference desktop? | the owner's Mac (Apple silicon); model, chip and memory go into `docs/performance.md` |
 | A5 | `jiff` as the time library? | yes (ADR-0006) |
-| A6 | The story catalogue as the feature `stories` of the crate, so that a theme can render stories? | yes |
-| A7 | Lean build settings, `lld` and a persistent build folder, with a budget of 5 minutes cold and 10 seconds for a rebuild? | yes (ADR-0007) |
+| A6 | The story catalogue as the feature `stories` of the crate? | yes |
+| A7 | Lean build settings and `lld`, with a budget of 5 minutes cold and 10 seconds for a rebuild? | yes, with the build folder in the workspace instead of a volume (ADR-0007) |

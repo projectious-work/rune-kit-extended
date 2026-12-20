@@ -1,4 +1,4 @@
-# 0007. Lean build settings and a persistent build folder
+# 0007. Lean build settings
 
 - **Status:** Proposed
 - **Date:** 2026-12-20
@@ -28,21 +28,23 @@ The settings were changed together; the effect of each alone was not measured.
 | Prebuilt Rune | not available | none exists |
 | Own container image with compiled Rune | the cold build | rebuild and store a large image for every Rune or toolchain change |
 | Shared compiler cache (`sccache`) | parts of a cold build | a cache store; linking is not cached |
-| **Lean settings and a persistent build folder** | most of the cold build, every rebuild | two settings files and one volume |
+| **Lean settings** | most of the cold build, every rebuild | two settings files |
+| Lean settings and a container volume for `target/` | possibly faster file access | a volume to manage; declined by the owner on 2026-12-20 |
 
 ## Decision
 
 Depend on Rune and Rune Kit with default features off and only the needed features. Build dependencies
-without debug information in the `dev` profile. Link Linux targets with `lld`. Keep Cargo's target
-directory on a persistent container volume outside the shared folder. Hold builds to the budget in
+without debug information in the `dev` profile. Link Linux targets with `lld`. Keep the build folder `target/` in the
+workspace, which survives container rebuilds. Hold builds to the budget in
 `build_budget`.
 
 ## Consequences
 
-- The cold build is paid once per Rune revision and container volume, not per container rebuild.
+- The cold build is paid once per Rune revision, not per container rebuild.
+- The budget was measured on the container's own disk; it is measured again in the shared folder.
 - Backtraces into dependencies show no line numbers. Our own code keeps its debug information.
 - Profiles apply only in this repository; the README shows hosts the same setting.
-- The container needs `lld` and a volume, which the aibox configuration must provide.
+- The container needs `lld`, which the aibox configuration must provide.
 - Revisit a container image or a cache if the budget is exceeded or a second team builds often.
 
 ## Governance

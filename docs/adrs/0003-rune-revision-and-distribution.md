@@ -33,7 +33,7 @@ change. Publish to crates.io once Rune's crates are there.
 
 - Themes and hosts upgrade together with this library.
 - A wrong revision shows up as confusing type errors. The getting-started page must explain this.
-- Milestone M5 depends on an upstream step that this project does not control.
+- Milestone E5 depends on an upstream step that this project does not control.
 
 ## Governance
 

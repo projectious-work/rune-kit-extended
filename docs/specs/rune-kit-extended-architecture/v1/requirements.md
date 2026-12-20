@@ -58,8 +58,6 @@ its modules `view.*` (under `src/view/`).
   README SHALL show hosts the same setting.
 - **RKA-078** The repository's Cargo configuration SHALL link Linux targets with `lld`, and the
   development container SHALL provide it.
-- **RKA-079** The development container SHALL keep Cargo's target directory on a persistent volume
-  outside the folder shared with the host, so that compiled Rune survives a container rebuild.
 - **RKA-080** On the machine of `build_budget`, with Rune's sources downloaded, a cold build of the
   crate's tests with all features and a rebuild after a change to one test file SHALL stay within
   `build_budget`. `docs/performance.md` SHALL record each measurement with the machine and the Rune
@@ -75,7 +73,7 @@ its modules `view.*` (under `src/view/`).
   catalogue of the stories of every enabled feature, with the fields of shape `Story`. Each story SHALL
   build its element from a `Kit` that the caller passes.
 - **RKA-064** Token groups, token fields and story identities SHALL be frozen at the end of milestone
-  M1. Removing or renaming one SHALL be a breaking change; adding one SHALL NOT.
+  E1. Removing or renaming one SHALL be a breaking change; adding one SHALL NOT.
 - **RKA-072** A consumer project outside the workspace, using the dependency syntax of the
   documentation, SHALL build, and `cargo tree --duplicates` SHALL show no crate of the Rune repository.
 
@@ -195,8 +193,12 @@ its modules `view.*` (under `src/view/`).
   no GPU, window or theme.
 - **RKA-052** Each view SHALL have headless tests for keyboard, pointer, accessibility tree and
   rejected changes, and a gallery story with a stable identity in light and dark.
-- **RKA-053** Before a release, the gallery example SHALL be run and inspected on a native host of every
-  platform configuration in the compatibility record, and the result recorded.
+- **RKA-053** Where a native machine or browser of a configuration in the compatibility record is
+  available, the gallery example SHALL be run and inspected on it before a release, and the result
+  recorded in the compatibility record.
+- **RKA-079** Before a release, the crate SHALL build with all features for every target in
+  `compatibility_record.targets`, and the headless tests SHALL pass. A configuration SHALL be listed as
+  supported only when both hold.
 - **RKA-069** `docs/capability-matrix.md` SHALL list every capability of the concept with its
   classification, its status and the paths of its source, example and tests. A check SHALL fail if a
   path does not exist or an available capability has no example.

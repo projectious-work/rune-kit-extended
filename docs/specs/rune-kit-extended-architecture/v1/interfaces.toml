@@ -63,13 +63,13 @@ rune_features = ["a11y-tree", "accessibility"]
 rune_test_features = ["headless", "json"]
 dependency_profile = { profile = "dev", debug = false, codegen-units = 16 }
 linux_linker = "lld"
-target_dir = "persistent container volume, not the folder shared with the host"
+target_dir = "target/ in the workspace, ignored by Git"
 
 [build_budget]
-machine = "development container, 8 cores, 10 GB memory"
+machine = "development container, 8 cores, 10 GB memory, build folder in the workspace"
 cold_build_tests_all_features_s = 300
 rebuild_after_test_change_s = 10
-measured = "2026-12-20, Rune 834d403, three features: cold 146 s, rebuild 1.8 to 2.3 s"
+measured = "2026-12-20, Rune 834d403, three features, build folder on the container disk: cold 146 s, rebuild 1.8 to 2.3 s; not yet measured in the workspace folder"
 
 # --- Modules (RKA-005). An empty list means: no other module of this product. ---
 
@@ -356,7 +356,8 @@ module = "view.document"
 
 [compatibility_record]
 path = "compatibility.toml"
-fields = ["version", "rune.git", "rune.rev", "rune.packages", "features (with the Rune Kit features each enables)", "toolchain", "msrv", "platforms (os, architecture, graphics, tested on, result)"]
+fields = ["version", "rune.git", "rune.rev", "rune.packages", "features (with the Rune Kit features each enables)", "toolchain", "msrv", "platforms (os, architecture, graphics, level: build and headless or native inspection, date, result)"]
+targets = ["aarch64-apple-darwin", "x86_64-apple-darwin", "x86_64-pc-windows-msvc", "x86_64-unknown-linux-gnu", "aarch64-unknown-linux-gnu", "wasm32-unknown-unknown"]
 
 # --- Token contract (RKA-062) ---
 

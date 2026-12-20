@@ -11,4 +11,4 @@ accepted record is not rewritten; a later record supersedes it and says so.
 | [0004](0004-own-plot-engine.md) | Own plot engine on Rune's shapes | Proposed |
 | [0005](0005-host-owned-state.md) | The host owns state; views emit proposals | Proposed |
 | [0006](0006-time-library.md) | `jiff` with a built-in time zone database | Proposed |
-| [0007](0007-build-settings.md) | Lean build settings and a persistent build folder | Proposed |
+| [0007](0007-build-settings.md) | Lean build settings | Proposed |
