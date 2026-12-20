@@ -4,42 +4,47 @@
 # A phase depends on the phase before it and on its planned features; ideas do not block it.
 schemaVersion: 1
 groups:
-  - id: m0-discovery
-    title: M0 Discovery
+  - id: e0-discovery
+    title: E0 Discovery
     items:
-      - id: M0
+      - id: E0
         title: Discovery
-        summary: An inventory shows what Rune already provides, one upstream revision is pinned, and a small sample proves the token mechanism.
+        summary: An inventory shows what Rune already provides, one upstream revision is pinned, a small sample proves the token mechanism, and a trial shows which platforms the crate builds for.
         status: planned
         kind: phase
-        dependencies: [F-01, F-02, F-03, F-36]
+        dependencies: [F-01, F-02, F-03, F-43, F-36]
       - id: F-01
         title: Upstream inventory
-        summary: Developers can look up, for each capability, what Rune provides at the pinned revision, with a compiled example as evidence, and a discovery report plans M0 and M1.
+        summary: Developers can look up, for each capability, what Rune provides at the pinned revision, with a compiled example as evidence, and a discovery report plans E0 and E1.
         status: planned
       - id: F-02
         title: Workspace and local checks
-        summary: Contributors can build, test and check the crates with one command, and the structure rules are enforced.
+        summary: Contributors can build, test and check the crate with one command, and the structure rules are enforced.
         status: planned
       - id: F-03
         title: Rendering and speed trial
         summary: Line, bar, scatter and candle marks and interactive Gantt bars share scales and hit tests, and measurements on a named computer show whether Rune draws them fast enough.
         status: planned
         dependencies: [F-02]
+      - id: F-43
+        title: Platform build trial
+        summary: Developers can see whether each feature builds for macOS, Windows, Linux and the web and passes its headless tests, and how long builds take.
+        status: planned
+        dependencies: [F-02]
       - id: F-36
         title: Compatibility record
         summary: Theme authors and hosts can read which Rune revision, packages, features, toolchain and platforms a version supports.
         status: planned
-        dependencies: [F-02]
-  - id: m1-foundation
-    title: M1 Foundation
+        dependencies: [F-02, F-43]
+  - id: e1-foundation
+    title: E1 Foundation
     items:
-      - id: M1
+      - id: E1
         title: Foundation
         summary: Developers can use the first patterns, forms, property inspector, data grid and Markdown viewer by keyboard with neutral defaults, and theme authors get a frozen token contract and story catalogue.
         status: planned
         kind: phase
-        dependencies: [M0, F-04, F-05, F-06, F-07, F-08, F-09]
+        dependencies: [E0, F-04, F-05, F-06, F-07, F-08, F-09]
       - id: F-04
         title: Token contract and story catalogue
         summary: Theme authors can restyle every component from a documented, frozen token contract and render every story in their own gallery; developers see each one in light and dark.
@@ -70,15 +75,15 @@ groups:
         summary: Users can read Markdown documents with outline, search and safe links.
         status: planned
         dependencies: [F-04, F-06]
-  - id: m2-visualization
-    title: M2 Visualization
+  - id: e2-visualization
+    title: E2 Visualization
     items:
-      - id: M2
+      - id: E2
         title: Visualization
         summary: Developers can build interactive charts, candlesticks and a basic Gantt view on one shared chart engine.
         status: planned
         kind: phase
-        dependencies: [M1, F-10, F-11, F-12, F-13]
+        dependencies: [E1, F-10, F-11, F-12, F-13]
       - id: F-10
         title: Plot engine
         summary: Charts and plans share scales, time axes, zoom, hit testing and drawing.
@@ -99,15 +104,15 @@ groups:
         summary: Users can read a task tree with milestones, progress and dependencies on a calendar axis.
         status: planned
         dependencies: [F-10]
-  - id: m3-workbench
-    title: M3 Workbench
+  - id: e3-workbench
+    title: E3 Workbench
     items:
-      - id: M3
+      - id: E3
         title: Workbench
         summary: Complete analytics, planning and document workbenches work, with the full data grid, chart embeds, an editable Gantt, calendar and resource views, and persistence through the host.
         status: planned
         kind: phase
-        dependencies: [M2, F-14, F-15, F-16, F-17, F-18, F-19, F-20, F-21, F-37]
+        dependencies: [E2, F-14, F-15, F-16, F-17, F-18, F-19, F-20, F-21, F-37]
       - id: F-14
         title: Grid analysis
         summary: Users can group rows, see totals and facet counts, and undo edits.
@@ -183,15 +188,15 @@ groups:
         summary: Teams can see burn-down, cumulative flow, cycle time and throughput.
         status: idea
         dependencies: [F-11]
-  - id: m4-breadth
-    title: M4 Breadth
+  - id: e4-breadth
+    title: E4 Breadth
     items:
-      - id: M4
+      - id: E4
         title: Breadth
         summary: Pivot tables and advanced statistical, network and geographic charts are available, each with a verified example.
         status: planned
         kind: phase
-        dependencies: [M3]
+        dependencies: [E3]
       - id: F-25
         title: Pivot tables
         summary: Users can arrange rows, columns and measures freely and drill into totals.
@@ -242,15 +247,15 @@ groups:
         summary: Users can fill, copy and validate ranges of cells as in a spreadsheet, without formulas.
         status: idea
         dependencies: [F-14]
-  - id: m5-stable-release
-    title: M5 Stable release
+  - id: e5-stable-release
+    title: E5 Stable release
     items:
-      - id: M5
+      - id: E5
         title: Stable release
         summary: A versioned release has a public API and compatibility policy, migration guides, reproducible release evidence and an SBOM, and a theme has integrated it.
         status: planned
         kind: phase
-        dependencies: [M4, F-33, F-34]
+        dependencies: [E4, F-33, F-34]
       - id: F-33
         title: Stable interface
         summary: Developers can rely on a documented stability policy, supported platforms and migration guides.
