@@ -34,7 +34,8 @@ together.
 | The host owns data; views only propose changes | One place for permissions and undo; the same view works over any backend |
 | No automatic scheduling | A wrong schedule that looks authoritative is worse than none. A critical path the host supplies can still be shown |
 | Formula neutralization is on by default | Exports are often opened in spreadsheets; the safe choice costs little and can be turned off |
-| Web support is not claimed | Upstream calls its web target experimental; it is investigated first |
+| Desktop browsers are supported; mobile is investigated | The owner's decision. Upstream calls its web target experimental, so web support is a risk that a trial in E0 checks first |
+| Supported means: builds for the target and headless tests pass | No hosted CI and no native host of every platform; native checks are recorded where a machine is available |
 | Stories are published as a catalogue | A theme renders them with its own `Kit` without this product depending on the theme |
 
 ## Later, not in this version
@@ -45,9 +46,11 @@ in `roadmap.yaml`. Each needs a concept change only where it goes beyond the sev
 
 ## Decisions for the owner
 
-| No. | Question | Draft assumes |
+Answered by the owner on 2026-12-20.
+
+| No. | Question | Decision |
 |---|---|---|
 | C1 | Are the seven areas and the non-goals right? | yes |
-| C2 | Are macOS, Windows and Linux all supported from the first release? This needs a native host of each to test on, because there is no CI. | yes |
-| C3 | Is the web only investigated, with no support claimed until tested, and is mobile out? | yes |
+| C2 | Which platforms are supported, and what does supported require? | macOS, Windows, Linux and desktop browsers; builds for the target and headless tests pass |
+| C3 | Is mobile in scope? | investigated, no support claimed |
 | C4 | Are 100,000 rows, 100,000 samples and 10,000 tasks the right sizes? | yes |

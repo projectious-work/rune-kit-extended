@@ -74,21 +74,15 @@ requirements = ["RKE-067"]
 
 [[platform]]
 tier = "supported"
-targets = ["macOS", "Windows", "Linux"]
+targets = ["macOS", "Windows", "Linux", "WebAssembly in desktop browsers"]
 requirements = ["RKE-046", "RKE-069"]
-promise = "tests pass and the gallery is inspected on a native host of each configuration in the compatibility record before each release"
+promise = "builds for each configuration in the compatibility record, and the headless tests pass; native inspection is recorded where a machine is available"
 
 [[platform]]
 tier = "investigated"
-targets = ["WebAssembly in a browser"]
+targets = ["iOS", "Android", "mobile browsers"]
 requirements = ["RKE-046"]
-promise = "none until tests show it"
-
-[[platform]]
-tier = "unsupported"
-targets = ["iOS", "Android"]
-requirements = ["RKE-046"]
-promise = "none"
+promise = "a trial shows whether it builds and what breaks; no support claimed"
 
 # Rules that hold for every surface and area.
 

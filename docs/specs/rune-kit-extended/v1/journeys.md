@@ -86,8 +86,8 @@ Each journey is observable; the cited requirements make it testable.
 
 1. Read the release notes: they name the version and its Rune revision (`RKE-049`).
 2. Check the documentation: every capability shown as available has an example (`RKE-047`).
-3. Run the gallery on each platform configuration in the compatibility record; the web is not listed
-   as supported (`RKE-046`, `RKE-069`).
+3. Build for each platform configuration in the compatibility record, including the web, and run the
+   headless tests; mobile is listed as investigated (`RKE-046`, `RKE-069`).
 4. Load the large examples: interaction stays fluent (`RKE-048`).
 5. Review the capability matrix: each entry says reuse, extend or new, its status, and links to
    source, example and tests (`RKE-005`, `RKE-072`).

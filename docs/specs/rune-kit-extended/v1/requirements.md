@@ -28,8 +28,8 @@ Normative, *EARS* style. IDs `RKE-NNN` are unique in this slug and never reused.
   and patterns, data grid, charts, planning, documents, diagrams and graphs, and workbench layouts.
 - **RKE-005** The product SHALL use a Rune component where one meets the requirement, and SHALL
   record for each capability whether it reuses, extends or adds to Rune.
-- **RKE-006** The product SHALL render natively through Rune. It SHALL NOT need a WebView, a browser
-  DOM or a JavaScript runtime.
+- **RKE-006** The product SHALL render through Rune. On the desktop it SHALL NOT need a WebView, a
+  browser DOM or a JavaScript runtime. In a browser it SHALL use only Rune's WebAssembly target.
 
 ## Non-goals
 
@@ -148,9 +148,10 @@ Normative, *EARS* style. IDs `RKE-NNN` are unique in this slug and never reused.
 
 ## Product qualities
 
-- **RKE-046** The product SHALL support macOS, Windows and Linux desktops in the configurations that
-  the compatibility record lists. WebAssembly and mobile platforms SHALL NOT be described as supported
-  until tests show it.
+- **RKE-046** The product SHALL support macOS, Windows and Linux desktops and desktop browsers through
+  WebAssembly, in the configurations that the compatibility record lists. A configuration SHALL count
+  as supported when the product builds for it and its headless tests pass. Mobile platforms SHALL NOT be
+  described as supported until tests show it.
 - **RKE-047** A capability SHALL be described as available only when a maintained example shows it and
   its tests pass.
 - **RKE-048** Interaction SHALL stay fluent with 100,000 grid rows, 100,000 visible chart samples and
