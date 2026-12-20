@@ -1,0 +1,191 @@
+# rune-kit-extended-architecture: requirements (architecture, v1)
+
+Normative, *EARS* style. IDs `RKA-NNN` are unique in this slug and never reused. Names, dependency
+rules, limits, error codes and workloads are in `interfaces.toml`, which prevails for those values.
+Terms are defined in `rune-kit-extended@v1`. **Core crate** means `rune-kit-extended-core`; **view
+crate** means `rune-kit-extended`.
+
+## Quality goals
+
+- **RKA-001** The design SHALL rank its quality goals as listed in `quality_goal`: modifiability, then
+  performance efficiency, then testability. Where two goals conflict, the higher one wins.
+
+## Crates and modules
+
+- **RKA-002** The workspace SHALL contain two published library crates, the core crate and the view
+  crate, released together under one version. Examples, gallery and fixtures SHALL be unpublished
+  packages.
+- **RKA-003** The core crate SHALL NOT depend, directly or indirectly, on a crate of the Rune
+  repository.
+- **RKA-004** The view crate SHALL re-export the core crate's public items it needs, so that a host
+  names one dependency.
+- **RKA-005** Modules SHALL depend on each other only as listed in `module.depends_on`. The module
+  graph SHALL be acyclic.
+- **RKA-006** Only the module `view.render` SHALL use Rune's shape, canvas, pointer, wheel and text
+  measurement interfaces. Other view modules SHALL build on it and on Rune Kit components.
+- **RKA-007** Each capability area SHALL be a Cargo feature as listed in `feature`. The default feature
+  set SHALL be empty. Every single feature and all features together SHALL compile.
+- **RKA-008** Where a feature is not enabled, the dependencies that only it needs SHALL NOT be in the
+  host's dependency tree.
+
+## Upstream
+
+- **RKA-009** All Rune crates SHALL come from one Git revision, pinned by full commit hash in the
+  workspace manifest.
+- **RKA-010** The view crate SHALL re-export `rune` and `rune_kit`, so that a host can use the same
+  revision by name.
+- **RKA-011** When the Rune revision changes, the release SHALL be treated as a breaking change:
+  a new minor version before 1.0 and a new major version from 1.0.
+- **RKA-012** The product SHALL NOT call Rune items that are hidden from its documentation.
+- **RKA-013** If a required Rune interface is missing, then the gap SHALL be isolated in
+  `view.render`, recorded in the upstream inventory and reported upstream as an issue.
+
+## State and events
+
+- **RKA-014** Each stateful view SHALL use a public state type that the host stores. The library SHALL
+  hold no mutable global state.
+- **RKA-015** A view SHALL report each completed user action as one value of its event type to one
+  host-supplied handler.
+- **RKA-016** When a drag or an edit completes, the view SHALL clear its preview and emit one
+  proposal with the identity, the old value and the new value. From then on it SHALL draw the host's
+  data only.
+- **RKA-017** When a drag or an edit is cancelled or loses its target, the view SHALL clear the preview
+  and emit nothing.
+- **RKA-018** View configuration types SHALL support serialization under the feature `serde` and SHALL
+  carry a schema version. If a stored version is unknown, then loading SHALL return
+  `unsupported_version` and leave the current state unchanged.
+- **RKA-019** The library SHALL NOT start threads or asynchronous tasks. Long computations in the core
+  crate SHALL be plain functions over data that can move between threads, so that the host decides
+  where they run.
+
+## Data providers
+
+- **RKA-020** When a view needs more data or an asynchronous validation, it SHALL emit a request with
+  a request identity that increases for that view.
+- **RKA-021** When the host applies an answer, the state SHALL accept it only if its request identity
+  is current, and otherwise return `stale` and stay unchanged.
+- **RKA-022** Loading, ready, empty and failed SHALL be explicit states of one type shared by all
+  views.
+
+## Values and errors
+
+- **RKA-023** Identities SHALL be opaque strings unique within their collection. If an identity occurs
+  twice, then the model SHALL return `duplicate_id`.
+- **RKA-024** Cell values SHALL have the kinds listed in `value`. A decimal SHALL be stored as an
+  integer and a scale, and SHALL NOT be converted to binary floating point for sorting, sums or export.
+- **RKA-025** If a chart value is not finite, then the model SHALL return `non_finite`. A missing value
+  SHALL be its own kind.
+- **RKA-026** Library code SHALL NOT panic on any input a public function accepts. Errors SHALL be
+  typed and carry a stable code from `error`.
+- **RKA-027** All unsafe code SHALL be forbidden in both crates.
+
+## Plot engine
+
+- **RKA-028** The engine SHALL compute in five steps: data, transform, scale, scene, paint. Each step
+  SHALL depend only on the results of the steps before it, the viewport and the size.
+- **RKA-029** Domain calculations SHALL use 64-bit floating point or integers. Values SHALL become
+  32-bit only as positions relative to the plot's origin.
+- **RKA-030** A scene SHALL contain geometry, text, hit regions and semantics. Colors SHALL appear in
+  it only as paint roles, which `view.render` resolves from tokens.
+- **RKA-031** When only hover, crosshair or selection changes, the engine SHALL NOT repeat the steps
+  data, transform, scale or scene for the series.
+- **RKA-032** The number of drawn elements in a line series SHALL be bounded by the plot's width, not
+  by the number of samples. Reduction SHALL keep the minimum and maximum of each pixel column.
+- **RKA-033** Tooltips and selection SHALL report original data values, never reduced or rounded ones.
+- **RKA-034** Planning views SHALL use the engine's time scale, viewport, scene and hit testing.
+
+## Time
+
+- **RKA-035** A date, an instant and a time zone SHALL be separate types. Intervals SHALL include their
+  start and exclude their end.
+- **RKA-036** The host SHALL name the time zone of a view. The library SHALL NOT read the system time
+  zone or the system clock; "now" SHALL be an input.
+- **RKA-037** Time zone rules SHALL come from a database built into the release, not from files of the
+  operating system.
+
+## Tokens and text
+
+- **RKA-038** Each token group listed in `token_group` SHALL be a public type that implements Rune's
+  `KitExt` and derives a neutral default from the `Kit`.
+- **RKA-039** Component code SHALL contain no literal color. Every color SHALL come from a token group
+  or the `Kit`.
+- **RKA-040** Series SHALL be distinguishable by mark shape or stroke pattern in addition to color.
+- **RKA-041** Text supplied by the library SHALL come from one replaceable message set with English
+  defaults. Number and date formatting SHALL be replaceable by the host.
+
+## Documents
+
+- **RKA-042** Document views SHALL use Rune Kit's Markdown and Mermaid renderers. The library SHALL
+  contain no second parser for either.
+- **RKA-043** Embedded blocks SHALL be rendered by per-document renderers. The library SHALL NOT
+  install process-wide renderers.
+- **RKA-044** An embedded block SHALL be JSON with a schema name and version, validated completely
+  before anything is drawn. Unknown fields SHALL be rejected.
+
+## Accessibility
+
+- **RKA-045** Every chart and planning view SHALL expose one focusable element with role, name and
+  summary, and SHALL announce the current item while the user moves by keyboard.
+- **RKA-046** The tabular alternative of a chart SHALL be built from the same data as the chart.
+
+## Performance
+
+- **RKA-047** On the reference desktop, each workload in `workload` SHALL have a 95th-percentile frame
+  time of at most 16.7 ms in a release build.
+- **RKA-048** The reference desktop (processor, graphics, memory, operating system, display size and
+  scale) SHALL be named in `docs/performance.md` before the first measurement counts as evidence.
+- **RKA-049** The number of built elements in grid and planning views SHALL depend on the visible
+  area, not on the number of rows or tasks.
+
+## Verification
+
+- **RKA-050** One local command SHALL run the fast gate: formatting, lints, core tests and the fitness
+  functions in `fitness`. No hosted CI SHALL be required.
+- **RKA-051** Core algorithms SHALL have unit tests and property tests that run without compiling Rune.
+- **RKA-052** Each view SHALL have headless tests for keyboard, pointer, accessibility tree and
+  rejected changes, and a gallery story with a stable identity in light and dark.
+- **RKA-053** Before a release, the gallery SHALL be run and inspected on a native host of every tier 1
+  platform, and the result recorded.
+
+## Distribution
+
+- **RKA-054** A release SHALL be a Git tag `vX.Y.Z`. While Rune is not available from a package
+  registry, the documentation SHALL describe the dependency by Git tag.
+
+## Security and data
+
+- **RKA-055** The library SHALL NOT use the file system, network or process interfaces of the standard
+  library. Lints SHALL enforce this.
+- **RKA-056** Untrusted input SHALL be checked against the limits in `limit` before it is parsed or
+  expanded. If a limit is exceeded, then the result SHALL be `limit_exceeded` with the limit's name.
+- **RKA-057** Link targets SHALL be emitted as events. Targets whose scheme is not in the host's allow
+  list SHALL be shown as plain text. The default list is in `policy`.
+- **RKA-058** If the host supplies no resource resolver, then the document view SHALL show a
+  placeholder for each image and request nothing.
+- **RKA-059** Text export SHALL prefix cells as `policy` defines, unless the host turns this off for
+  that export. Values of the kinds integer and decimal SHALL NOT be prefixed.
+- **RKA-060** The library SHALL NOT log or put into error messages the content of cells, documents or
+  clipboard data.
+
+**External surfaces and trust boundaries (*STRIDE*):**
+
+| Surface | Threat | Control |
+|---|---|---|
+| Markdown and Mermaid text | Denial of service; misleading links | `RKA-056`, `RKA-057`; upstream parser limits |
+| Embedded JSON blocks | Tampering; denial of service | `RKA-044`, `RKA-056` |
+| Image references | Information disclosure by remote request | `RKA-055`, `RKA-058` |
+| Pasted TSV | Tampering with many cells; denial of service | one proposal per paste (`RKA-016`), `RKA-056` |
+| CSV and TSV export | Formula injection in a spreadsheet | `RKA-059` |
+| Rune and third-party crates | Supply chain | `RKA-009`; committed lock file |
+
+**Data and class:** host data passes through memory and keeps the host's class. The library creates view
+configuration, which can contain column names and filter values and therefore has the class of the data
+it refers to.
+
+**Retention and deletion:** no data store. State is freed when the host drops it. Clipboard content
+written on a user's copy action belongs to the operating system.
+
+**Secrets and credentials:** none. **Authentication, authorization and tenants:** none, the host decides
+(`RKE-014`). **Cryptography:** none.
+
+**Rules that do not apply (`PRF-036`):** `SDC-017` (no connections) and `SDC-018` (no cryptography).
