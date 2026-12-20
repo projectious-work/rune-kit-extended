@@ -1,0 +1,16 @@
+{{- /* Renders the canonical roadmap.yaml, which hugo.yaml mounts as site data. */ -}}
+{{- $labels := dict "idea" "Idea" "planned" "Planned" "in_progress" "In progress" "done" "Done — awaiting release" "released" "Released" "cancelled" "Cancelled" -}}
+{{- with hugo.Data.roadmap }}
+{{- range .groups }}
+<table>
+<thead><tr><th>Milestone</th><th>Outcome</th><th>Status</th></tr></thead>
+<tbody>
+{{- range .items }}
+<tr><td>{{ .id }}: {{ .title }}</td><td>{{ .summary }}</td><td>{{ index $labels .status }}{{ with .release }} in {{ . }}{{ end }}</td></tr>
+{{- end }}
+</tbody>
+</table>
+{{- end }}
+{{- else }}
+{{- errorf "roadmap shortcode: roadmap.yaml is not mounted" }}
+{{- end }}
