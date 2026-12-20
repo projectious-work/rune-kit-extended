@@ -1,0 +1,130 @@
+[aibox]
+cli_version = "0.35.6"
+synced_at = "2026-12-20T17:22:34.034567+00:00"
+
+[addons]
+resolved_at = "2026-12-20T18:14:05Z"
+
+[addons.tools]
+
+[addons.previous_selection]
+audio-voice = [
+    "alsa-pulse",
+    "pulseaudio-utils",
+    "sox",
+    "sox-pulse",
+]
+data-preview = [
+    "csvkit",
+    "sqlite3",
+]
+data-visualization = [
+    "vega-cli",
+    "vega-lite",
+]
+git-ui = [
+    "gh",
+    "lazygit",
+]
+node = [
+    "node",
+    "pnpm",
+]
+preview-archive = [
+    "chafa",
+    "entr",
+    "librsvg",
+    "mupdf",
+    "p7zip",
+    "poppler",
+    "resvg",
+    "timg",
+]
+preview-enhanced = [
+    "ffmpeg",
+    "ghostscript",
+    "rich",
+]
+release = [
+    "hadolint",
+    "shellcheck",
+]
+rust = [
+    "cargo-audit",
+    "clippy",
+    "rustc",
+    "rustfmt",
+    "x86_64-cross",
+]
+supply-chain = [
+    "cosign",
+    "gitleaks",
+    "grype",
+    "osv-scanner",
+    "syft",
+]
+
+[runtime_home]
+generated_at = "2026-12-20T18:14:10.239149+00:00"
+
+[runtime_home.files]
+".asoundrc" = "f34609b11d315cd613cb5333b561032baec860faf4a7eccb28b5567ae72019af"
+".claude/keybindings.json" = "187a3f75b831cbec4b025eecd23f06e76a77f46d6f47e4e730ef341f0d1db21c"
+".codex/themes/aibox.tmTheme" = "5f0872cf8d406297872aa88982dd3b2252cba43dd3880994770a7de4dcd2e0a1"
+".config/aibox/theme-env.sh" = "09e71cb669494590e07d9561b2cecadeecc3f04f88763ce61f0a85d532389610"
+".config/bat/themes/aibox.tmTheme" = "5f0872cf8d406297872aa88982dd3b2252cba43dd3880994770a7de4dcd2e0a1"
+".config/cheatsheet.txt" = "0c2452f15b602cbe38eb76b8504150ba968b10aa7562eb5eda30bf35395f3b18"
+".config/git/aibox-github.inc" = "e60ec3914a092744bdd505724030bb3a3757133df8d90917332a96ad8d05a765"
+".config/git/config" = "e33c38b277693b46b6db534a5f78ac02720e58978e99159f5cedcf886d621749"
+".config/lazygit/config.yml" = "460345cd5d404f3f30c06df9fcf9821e3a085dc4ca993de8661e3603e0720f01"
+".config/lnav/config.json" = "1820e014077cd217975cd8462f012115aecac1a313f249daab0ba8f56e6dde17"
+".config/lnav/formats/aibox/aibox.json" = "10e1af791380119ecd6860f8d31becb183a26b01868d9b20b2e277177e17c660"
+".config/opencode/themes/aibox.json" = "1aab08e7a91e91801e2236c0fa4592c586b92b50c56046d92f73b714b9dec6fd"
+".config/starship.toml" = "87fd08e07122882f15a244d80d657b0678cf6e12329456ae389a40c02c933238"
+".config/tmux/aibox-powerkit-overrides.tmux" = "6317a8280335be7343b61b34824c48b4fe8dc2cc955a23797042f73cc273c6cf"
+".config/tmux/aibox-powerkit-theme.sh" = "4f5fc8a2f9b40a1184e1a9b82e1614c83819366c95e1a8dc64aee0297d2b6a87"
+".config/tmux/aibox-session.sh" = "7b9ccc86a7fd3c71446c0d315cb0fd4fde7a3824cd3d23464600a4a8a72da72c"
+".config/tmux/layouts/ai.sh" = "341372251a828bbc48b7c23d48a0891bb648252550ddc71a39c2d32527d3a17f"
+".config/tmux/layouts/cowork.sh" = "f00fa9d98b75a31227dadbbc0d3e899cc88b1b3f662830d86b23ae4f9c7bd005"
+".config/tmux/layouts/dev.sh" = "6c8188fa6c8345522595fd4fe882094b098cb59f8a6397aa8ef1295847cab2ee"
+".config/tmux/layouts/focus.sh" = "f5df82559e406c4599a2525eefcbd4f85b2f4038663d53bb6d9b3caf811d5f1e"
+".config/tmux/tmux.conf" = "0ff53d5ae3160bc204972c2aa1f7fe3264a3640eef7143cd491be8888eff2b46"
+".config/yazi/init.lua" = "eae04462c0b3bcbb486ee59aa9c2c9e9595680a0626997c942e5abb2ae5a48d7"
+".config/yazi/keymap.toml" = "1b90f90590d7dc6910f7f93acbdf3fac7b4129268e33dd1fe2f564d415c0a4f8"
+".config/yazi/plugins/dir-preview.yazi/main.lua" = "61daef7bfea36e0274532a774e3d686e2dac71fa57b92c36bb2a4ebb921a848b"
+".config/yazi/plugins/eps.yazi/init.lua" = "edeaadeff1411fc9749eeae43c77754fd749db74790591ba75e9286ff36e94c5"
+".config/yazi/plugins/git.yazi/main.lua" = "855f6bdf0ee33f503f575c2d75795c98ab1a9893c655940caf333d8fc87dc477"
+".config/yazi/plugins/git.yazi/types.lua" = "16c54022dd327c35f533534f0b6995d800965e96d76f2e610b8b2fca0e5b4549"
+".config/yazi/plugins/preview-options.yazi/main.lua" = "fca622821517d6a80d9acad4749065d42b2dae112ab34afd8fb1683e34a25df4"
+".config/yazi/plugins/rich-preview.yazi/main.lua" = "2553a9ab6f516de5940ac5f6104f265e858618ae2afa25a9589bc0e9b1c3b302"
+".config/yazi/plugins/sqlite-preview.yazi/main.lua" = "3620852be7836c43d7c4d04aa6215c9c07273dc58503edbb95a3d772cbf8d886"
+".config/yazi/plugins/status-git.yazi/main.lua" = "bedc0ba5bf4ea01605b1b7cb444ee3a09b0a4ba35ce99306d974d5977a4d32d2"
+".config/yazi/plugins/svg.yazi/init.lua" = "ba5e7ebbb9870eda80d7be179010494cac3896b4b29fb8f1011809e217ecc278"
+".config/yazi/plugins/tabular-preview.yazi/main.lua" = "25269cb1b1ab4cd8be150b752e8c45b12231f770cdfaf8e47c38994be91f9abf"
+".config/yazi/plugins/toggle-pane.yazi/main.lua" = "a3a1e685d65f304e12be75c6874141f9a8c786a00460ab9e7fff575a12f1c6e6"
+".config/yazi/theme.toml" = "d941050a6cdecb3547294fce0fac96820d5104bb6e1701d3537011570f1ae31d"
+".config/yazi/yazi.toml" = "bac78ff62392630a92ef073c12aedb637f2e58bebad81fbb948b0f3f81851403"
+".inputrc" = "3763b3a9d37f05ca7c035579bc5419b664c3b33c5ce9a0c4ce5d00fbe75ec237"
+".local/bin/aibox-agent-signal" = "0902610c48afcf647151d5692080c3988cd30fb027b59383dd840c13f5c84f21"
+".local/bin/aibox-codex-notify" = "184ea90ef2670ef589feccc19466a2c9caf5aaa78a48815b1ae86844881af874"
+".local/bin/aibox-copy" = "8ad9b94df76a00b938aa933bbda8305d5222bf7f9374a3bd5afef5f0fc361654"
+".local/bin/aibox-powerkit-render-list" = "2fee132c86c69deb2198d2ed32d895d008c77ca7f5c68f910d1793e6edadfdbc"
+".local/bin/aibox-powerkit-render-session" = "3e5ca872bdc0bcec25616f5a2f469d64ec13bb9342415344171b204c42c28b77"
+".local/bin/aibox-preview" = "6bde545137ad989e8f46d425da88e1bf5a32a73869d4cfaafc068e0b1abe01de"
+".local/bin/aibox-size-tree" = "f048c6c32f436d36c3b45f964542c08499fdeca7fcba4f0123a8296900561d71"
+".local/bin/aibox-status-toggle" = "026c6a1dc7f1bcf650aa0bd4f587adfb5de6744df66fc138bef9b435bad1049a"
+".local/bin/aibox-tmux-cheatsheet" = "2e3f8745cbb2039c521354f8bf48fa4059600f0c8b7bb462a8a8ed086d0473d9"
+".local/bin/aibox-tmux-confirm-and-switch" = "a8771bb55db28dc35a7c1cfb742ec60299784b96cd8550e45aaac1cae19446f2"
+".local/bin/aibox-tmux-refresh-theme" = "66aa1a9c859790be8664a6bbe94de5f0ebaf6919e3e91e3287ebac8a014aae84"
+".local/bin/aibox-tmux-switch-layout" = "0bd371bed88078b2a0b40ab5a46039c2638ab667b976fe9570074da800364689"
+".local/bin/open-in-editor" = "ec4c0ecf1c4c01582c8b16a1bb2a06f364f3a9a9bab14976c5da17573b047145"
+".local/bin/pdf-watch" = "b6becd1df4a32ff27f5c93e514e6d31e5743f9282f40ce7290b8432207d85934"
+".vim/colors/aibox.vim" = "17a4004b0c4f4b3f32234db7367e57f5f67886b03bfae63cf50ea43c33b69e8c"
+".vim/vimrc" = "bd628ebab7566f53e98a8eabc5c698f8d2c927aa21cd5f0596673cc6b1c572b1"
+
+[harnesses]
+recorded_at = "2026-12-20T18:14:05Z"
+previous_selection = [
+    "claude",
+    "codex",
+]

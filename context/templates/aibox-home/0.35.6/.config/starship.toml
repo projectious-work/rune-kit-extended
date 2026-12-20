@@ -1,0 +1,67 @@
+# aibox starship config — pastel powerline preset
+# One-line prompt inspired by https://starship.rs/presets/#pastel-powerline.
+palette = "aibox"
+
+format = """
+[](fg:#82AAFF)\
+$directory\
+[](fg:#82AAFF bg:#C3E88D)\
+$git_branch\
+$git_status\
+[](fg:#C3E88D bg:#F78C6C)\
+$python\
+$rust\
+$nodejs\
+$golang\
+[](fg:#F78C6C bg:#0F111A)\
+$cmd_duration\
+$character"""
+
+[directory]
+style = "bold bg:#82AAFF fg:#0F111A"
+format = "[ $path ]($style)"
+truncation_length = 3
+truncate_to_repo = true
+
+[git_branch]
+style = "bg:#C3E88D fg:#0F111A"
+symbol = " "
+format = "[ $symbol$branch ]($style)"
+
+[git_status]
+style = "bg:#C3E88D fg:#0F111A"
+format = "[$all_status$ahead_behind ]($style)"
+ahead = "⇡$count"
+behind = "⇣$count"
+diverged = "⇕⇡$ahead_count⇣$behind_count"
+modified = "!$count"
+staged = "+$count"
+untracked = "?$count"
+
+[python]
+style = "bg:#F78C6C fg:#0F111A"
+format = "[ $symbol$version ]($style)"
+[rust]
+style = "bg:#F78C6C fg:#0F111A"
+format = "[ $symbol$version ]($style)"
+[nodejs]
+style = "bg:#F78C6C fg:#0F111A"
+format = "[ $symbol$version ]($style)"
+[golang]
+style = "bg:#F78C6C fg:#0F111A"
+format = "[ $symbol$version ]($style)"
+
+[cmd_duration]
+style = "fg:#7A7D8A"
+min_time = 2_000
+format = "[ $duration ]($style)"
+
+[character]
+success_symbol = "[❯](bold fg:#82AAFF) "
+error_symbol = "[❯](bold fg:#F07178) "
+
+[palettes.aibox]
+bg = "#0F111A"
+fg = "#A6ACCD"
+accent = "#82AAFF"
+accent_fill = "#82AAFF"
