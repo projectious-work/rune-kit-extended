@@ -12,9 +12,9 @@ crate** means `rune-kit-extended`.
 
 ## Crates and modules
 
-- **RKA-002** The workspace SHALL contain two published library crates, the core crate and the view
-  crate, released together under one version. Examples, gallery and fixtures SHALL be unpublished
-  packages.
+- **RKA-002** The workspace SHALL contain two library crates, the core crate and the view crate, and
+  the story package `rune-kit-extended-gallery`, released together under one version. Benchmarks and
+  fixtures SHALL NOT be released.
 - **RKA-003** The core crate SHALL NOT depend, directly or indirectly, on a crate of the Rune
   repository.
 - **RKA-004** The view crate SHALL re-export the core crate's public items it needs, so that a host
@@ -27,6 +27,10 @@ crate** means `rune-kit-extended`.
   set SHALL be empty. Every single feature and all features together SHALL compile.
 - **RKA-008** Where a feature is not enabled, the dependencies that only it needs SHALL NOT be in the
   host's dependency tree.
+- **RKA-068** Public items SHALL be reached through named modules. The crates SHALL NOT re-export Rune
+  Kit with a glob, and SHALL NOT wrap a Rune Kit component that a host can use unchanged.
+- **RKA-074** No package of the workspace SHALL depend on a theme crate, also not as a development
+  dependency.
 
 ## Upstream
 
@@ -39,11 +43,31 @@ crate** means `rune-kit-extended`.
 - **RKA-012** The product SHALL NOT call Rune items that are hidden from its documentation.
 - **RKA-013** If a required Rune interface is missing, then the gap SHALL be isolated in
   `view.render`, recorded in the upstream inventory and reported upstream as an issue.
+- **RKA-071** Before a gap is recorded, a minimal program in the repository SHALL reproduce it at the
+  pinned revision.
+- **RKA-075** The toolchain file SHALL pin the Rust version that the pinned Rune revision pins. That
+  version is the minimum supported Rust version.
+
+## Compatibility and theme handoff
+
+- **RKA-061** The file `compatibility.toml` in the repository root SHALL hold the fields of
+  `compatibility_record`. A check SHALL fail if it differs from the manifests or the lock file.
+- **RKA-062** `docs/token-contract.md` SHALL describe every public field of every token group with the
+  fields of `token_entry`. A check SHALL fail if a public field has no entry.
+- **RKA-063** The story package SHALL expose a catalogue of stories with the fields of shape `Story`.
+  Each story SHALL build its element from a `Kit` that the caller passes.
+- **RKA-064** Token groups, token fields and story identities SHALL be frozen at the end of milestone
+  M1. Removing or renaming one SHALL be a breaking change; adding one SHALL NOT.
+- **RKA-072** A consumer project outside the workspace, using the dependency syntax of the
+  documentation, SHALL build, and `cargo tree --duplicates` SHALL show no crate of the Rune repository.
 
 ## State and events
 
 - **RKA-014** Each stateful view SHALL use a public state type that the host stores. The library SHALL
   hold no mutable global state.
+- **RKA-065** A state type SHALL separate committed state (selection, sort, filters, viewport, column
+  layout) from transient state (hover, pointer tracking, drag preview). Every change of committed state
+  SHALL be reported as an event. Transient state SHALL NOT be serialized or reported.
 - **RKA-015** A view SHALL report each completed user action as one value of its event type to one
   host-supplied handler.
 - **RKA-016** When a drag or an edit completes, the view SHALL clear its preview and emit one
@@ -66,6 +90,8 @@ crate** means `rune-kit-extended`.
   is current, and otherwise return `stale` and stay unchanged.
 - **RKA-022** Loading, ready, empty and failed SHALL be explicit states of one type shared by all
   views.
+- **RKA-066** When a newer request replaces an open one, or the view is reset, the view SHALL emit a
+  cancellation event with the old request identity.
 
 ## Values and errors
 
@@ -78,6 +104,8 @@ crate** means `rune-kit-extended`.
 - **RKA-026** Library code SHALL NOT panic on any input a public function accepts. Errors SHALL be
   typed and carry a stable code from `error`.
 - **RKA-027** All unsafe code SHALL be forbidden in both crates.
+- **RKA-067** The extension points in `extension_point` SHALL be public traits or function types. Each
+  SHALL have a documented example that compiles.
 
 ## Plot engine
 
@@ -136,6 +164,10 @@ crate** means `rune-kit-extended`.
   scale) SHALL be named in `docs/performance.md` before the first measurement counts as evidence.
 - **RKA-049** The number of built elements in grid and planning views SHALL depend on the visible
   area, not on the number of rows or tasks.
+- **RKA-070** Each measurement SHALL record the 50th, 95th and 99th percentile frame time, processor
+  and memory use, cold and warm start, the Rune revision, the build profile and the data. Workloads
+  marked `stress` SHALL be recorded without a target. Filter and grouping time SHALL be measured
+  separately from frame time.
 
 ## Verification
 
@@ -144,13 +176,20 @@ crate** means `rune-kit-extended`.
 - **RKA-051** Core algorithms SHALL have unit tests and property tests that run without compiling Rune.
 - **RKA-052** Each view SHALL have headless tests for keyboard, pointer, accessibility tree and
   rejected changes, and a gallery story with a stable identity in light and dark.
-- **RKA-053** Before a release, the gallery SHALL be run and inspected on a native host of every tier 1
-  platform, and the result recorded.
+- **RKA-053** Before a release, the gallery SHALL be run and inspected on a native host of every
+  platform configuration in the compatibility record, and the result recorded.
+- **RKA-069** `docs/capability-matrix.md` SHALL list every capability of the concept with its
+  classification, its status and the paths of its source, example and tests. A check SHALL fail if a
+  path does not exist or an available capability has no example.
+- **RKA-073** Each story SHALL be tested in neutral light, neutral dark and a test `Kit` with
+  non-neutral colors. The tests SHALL show that an overridden token is used, that a derived token
+  follows a change of the base `Kit`, and that committed state survives a change of theme.
 
 ## Distribution
 
 - **RKA-054** A release SHALL be a Git tag `vX.Y.Z`. While Rune is not available from a package
-  registry, the documentation SHALL describe the dependency by Git tag.
+  registry, the documentation SHALL describe the dependency by Git tag. Themes SHALL depend on a tag or
+  a commit, not on a branch.
 
 ## Security and data
 

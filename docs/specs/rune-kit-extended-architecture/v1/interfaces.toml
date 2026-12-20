@@ -2,6 +2,9 @@
 # Nothing here is implemented yet. Feature specifications add each component's builder methods.
 catalog_version = 1
 
+# Modules compiled with every feature set (RKA-007).
+always_compiled = ["core.base", "view.tokens", "view.messages"]
+
 # --- Quality goals (RKA-001) ---
 
 [[quality_goal]]
@@ -30,29 +33,29 @@ requirements = ["RKA-003", "RKA-051"]
 [[crate]]
 id = "core"
 package = "rune-kit-extended-core"
-published = true
+released = "Git tag"
 purpose = "models and algorithms without a window"
 may_depend_on = ["jiff", "serde", "serde_json", "thiserror"]
 
 [[crate]]
 id = "view"
 package = "rune-kit-extended"
-published = true
+released = "Git tag"
 purpose = "Rune components, tokens and rendering"
 may_depend_on = ["rune-kit-extended-core", "rune", "rune-kit", "rune-headless", "serde", "thiserror"]
 
 [[crate]]
 id = "gallery"
 package = "rune-kit-extended-gallery"
-published = false
-purpose = "stories, workbench examples, headless snapshots"
+released = "Git tag"
+purpose = "library: story catalogue for downstream galleries; binary: gallery and workbench examples, headless snapshots"
 may_depend_on = ["rune-kit-extended"]
 
 # --- Modules (RKA-005). An empty list means: no other module of this product. ---
 
 [[module]]
 id = "core.base"
-provides = ["Id", "RequestId", "Loadable", "Applied", "ModelError", "Limits"]
+provides = ["Id", "RequestId", "Loadable", "Applied", "ModelError", "Limits", "LinkContext (shared filter and selection)"]
 depends_on = []
 
 [[module]]
@@ -69,6 +72,11 @@ depends_on = ["core.base"]
 id = "core.grid"
 provides = ["CellValue", "ColumnSpec", "SortSpec", "FilterSpec", "GroupSpec", "Aggregate", "ViewConfig", "RowPlan", "delimited text export and import"]
 depends_on = ["core.base", "core.time"]
+
+[[module]]
+id = "core.export"
+provides = ["delimited text writer", "formula neutralization"]
+depends_on = ["core.base"]
 
 [[module]]
 id = "core.plot"
@@ -97,8 +105,9 @@ depends_on = []
 
 [[module]]
 id = "view.messages"
-provides = ["Messages", "number formatters", "date formatters (with core.time only)"]
-depends_on = ["core.base", "core.time"]
+provides = ["Messages", "number formatters", "date formatters (when core.time is compiled)"]
+depends_on = ["core.base"]
+optional_depends_on = ["core.time"]
 
 [[module]]
 id = "view.render"
@@ -114,11 +123,13 @@ depends_on = ["core.base", "core.form", "view.tokens", "view.messages"]
 id = "view.grid"
 provides = ["DataGrid", "DataGridState", "DataGridEvent", "column manager", "filter bar"]
 depends_on = ["core.base", "core.time", "core.grid", "view.tokens", "view.messages", "view.patterns"]
+optional_depends_on = ["view.export"]
 
 [[module]]
 id = "view.charts"
 provides = ["ChartView", "ChartState", "ChartEvent", "Sparkline"]
 depends_on = ["core.base", "core.time", "core.plot", "core.chart", "view.tokens", "view.messages", "view.render", "view.patterns"]
+optional_depends_on = ["view.export"]
 
 [[module]]
 id = "view.planning"
@@ -136,14 +147,22 @@ provides = ["DiagramView", "read-only graph view"]
 depends_on = ["core.base", "view.tokens", "view.messages", "view.patterns"]
 
 [[module]]
+id = "view.export"
+provides = ["export actions: delimited text, PNG capture through Rune"]
+depends_on = ["core.base", "core.export", "view.messages"]
+
+[[module]]
+id = "view.workbench"
+provides = ["DashboardLayout", "DashboardState", "application layout recipes on Rune Kit's Dock, SplitView and MasterDetail"]
+depends_on = ["core.base", "view.tokens", "view.messages", "view.patterns"]
+
+[[module]]
 id = "view.embed"
 provides = ["chart block renderer", "plan block renderer"]
 depends_on = ["core.embed", "view.document", "view.charts", "view.planning", "view.messages", "view.patterns"]
 
 # --- Cargo features of the view crate (RKA-007) ---
 
-# Compiled with every feature set.
-always_compiled = ["core.base", "view.tokens", "view.messages"]
 
 [[feature]]
 name = "patterns"
@@ -152,16 +171,44 @@ modules = ["core.form", "view.patterns"]
 rune_kit_features = ["menu"]
 
 [[feature]]
+name = "workbench"
+enables = ["patterns"]
+modules = ["view.workbench"]
+rune_kit_features = ["shell-layout"]
+
+[[feature]]
 name = "data-grid"
 enables = ["patterns"]
 modules = ["core.time", "core.grid", "view.grid"]
 rune_kit_features = ["table"]
 
 [[feature]]
-name = "charts"
+name = "charts-core"
 enables = ["patterns"]
 modules = ["core.time", "core.plot", "core.chart", "view.render", "view.charts"]
 rune_kit_features = []
+families = ["line", "step", "area", "bar", "scatter", "sparkline", "reference lines and bands"]
+
+[[feature]]
+name = "charts-financial"
+enables = ["charts-core"]
+modules = []
+rune_kit_features = []
+families = ["candlestick", "OHLC", "volume", "moving-average overlay", "linked panes"]
+
+[[feature]]
+name = "charts-statistical"
+enables = ["charts-core"]
+modules = []
+rune_kit_features = []
+families = ["histogram", "box plot", "density", "heatmap", "waterfall", "Pareto"]
+
+[[feature]]
+name = "charts-network"
+enables = ["charts-core"]
+modules = []
+rune_kit_features = []
+families = ["Sankey", "chord", "directed graph", "treemap"]
 
 [[feature]]
 name = "planning"
@@ -170,7 +217,7 @@ modules = ["core.time", "core.plot", "core.plan", "view.render", "view.planning"
 rune_kit_features = ["table"]
 
 [[feature]]
-name = "document"
+name = "document-view"
 enables = ["patterns"]
 modules = ["view.document"]
 rune_kit_features = ["markdown"]
@@ -183,9 +230,16 @@ rune_kit_features = ["mermaid", "node-graph", "zoom-pan"]
 
 [[feature]]
 name = "embeds"
-enables = ["document", "charts", "planning"]
+enables = ["document-view", "charts-core", "planning"]
 modules = ["core.embed", "view.embed"]
 rune_kit_features = []
+
+[[feature]]
+name = "export"
+enables = []
+modules = ["core.export", "view.export"]
+rune_kit_features = []
+effect = "export actions in the grid and in charts, where those features are enabled"
 
 [[feature]]
 name = "serde"
@@ -220,6 +274,79 @@ requirements = ["RKA-021"]
 id = "Proposal"
 fields = ["id", "before", "after"]
 requirements = ["RKA-016"]
+
+[[shape]]
+id = "Cancelled"
+fields = ["request_id"]
+requirements = ["RKA-066"]
+
+[[shape]]
+id = "Story"
+fields = ["id (stable, e.g. grid.basic.selection)", "component", "variant", "states", "feature", "fixture and seed", "accessibility controls", "expected roles and names", "build(&Kit) -> El"]
+requirements = ["RKA-063", "RKA-064", "RKA-073"]
+
+# --- Extension points (RKA-067) ---
+
+[[extension_point]]
+name = "CellRenderer"
+module = "view.grid"
+[[extension_point]]
+name = "CellEditor"
+module = "view.grid"
+[[extension_point]]
+name = "FilterOperator"
+module = "core.grid"
+[[extension_point]]
+name = "Aggregator"
+module = "core.grid"
+[[extension_point]]
+name = "RowSource"
+module = "core.grid"
+note = "synchronous in-memory source; remote data uses the request events of RKA-020"
+[[extension_point]]
+name = "Formatter"
+module = "view.messages"
+[[extension_point]]
+name = "Mark"
+module = "core.plot"
+note = "turns series data and scales into scene primitives"
+[[extension_point]]
+name = "Tooltip"
+module = "view.charts"
+[[extension_point]]
+name = "Decoration"
+module = "view.planning"
+[[extension_point]]
+name = "BlockRenderer"
+module = "view.document"
+
+# --- Compatibility record (RKA-061) ---
+
+[compatibility_record]
+path = "compatibility.toml"
+fields = ["version", "rune.git", "rune.rev", "rune.packages", "features (with the Rune Kit features each enables)", "toolchain", "msrv", "platforms (os, architecture, graphics, tested on, result)"]
+
+# --- Token contract (RKA-062) ---
+
+[token_entry]
+document = "docs/token-contract.md"
+fields = ["group", "field", "purpose", "type", "unit", "neutral derivation", "appearances and states", "when omitted"]
+
+# --- Repository documents ---
+
+[[doc]]
+path = "docs/upstream-inventory.md"
+content = "for each Rune capability: module, feature, public items, example and test evidence; R, E, N or V"
+requirements = ["RKA-013", "RKA-071"]
+[[doc]]
+path = "docs/capability-matrix.md"
+requirements = ["RKA-069"]
+[[doc]]
+path = "docs/token-contract.md"
+requirements = ["RKA-062"]
+[[doc]]
+path = "docs/performance.md"
+requirements = ["RKA-048", "RKA-070"]
 
 # --- Values (RKA-024) ---
 
@@ -333,6 +460,10 @@ covers = "node, edge, group, highlight, error"
 # --- Workloads (RKA-047) ---
 
 [[workload]]
+id = "grid-scroll-narrow"
+data = "100,000 rows x 20 columns"
+action = "scroll vertically for 10 s"
+[[workload]]
 id = "grid-scroll"
 data = "100,000 rows x 100 columns"
 action = "scroll vertically and horizontally for 10 s"
@@ -352,6 +483,15 @@ action = "pan while data arrives for 10 s"
 id = "gantt-drag"
 data = "10,000 tasks over 24 months"
 action = "drag one task and scroll for 10 s"
+[[workload]]
+id = "document-append"
+data = "a 2 MiB Markdown document with 50 fenced blocks"
+action = "append 200 bytes 20 times per second for 10 s"
+[[workload]]
+id = "chart-history"
+data = "one line with 1,000,000 samples"
+action = "zoom from the whole range to one day"
+stress = true
 
 # --- Fitness functions in the fast gate (RKA-050) ---
 
@@ -383,6 +523,26 @@ requirements = ["RKA-039"]
 id = "no-ambient-access"
 check = "Clippy denies std::fs, std::net, std::process, std::thread, std::env and system clock calls"
 requirements = ["RKA-019", "RKA-036", "RKA-055"]
+[[fitness]]
+id = "no-theme-dependency"
+check = "cargo metadata of the workspace names no crate whose name starts with rune-theme-"
+requirements = ["RKA-074"]
+[[fitness]]
+id = "compatibility-record"
+check = "compatibility.toml matches the manifests and Cargo.lock"
+requirements = ["RKA-061", "RKA-075"]
+[[fitness]]
+id = "token-contract-complete"
+check = "every public field of every token group has an entry in docs/token-contract.md"
+requirements = ["RKA-062"]
+[[fitness]]
+id = "capability-matrix-paths"
+check = "every path in docs/capability-matrix.md exists; every available capability has an example"
+requirements = ["RKA-069"]
+[[fitness]]
+id = "no-glob-reexport"
+check = "no pub use of a Rune crate ends in ::*"
+requirements = ["RKA-068"]
 [[fitness]]
 id = "no-unsafe"
 check = "both crates contain #![forbid(unsafe_code)]"

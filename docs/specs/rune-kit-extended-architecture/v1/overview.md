@@ -1,7 +1,8 @@
 # rune-kit-extended-architecture: overview (architecture, v1)
 
 Non-normative. The structure follows *arc42*; sections without content are left out. Requirements
-(`RKA-NNN`) are in `requirements.md`, names and values in `interfaces.toml`.
+(`RKA-NNN`) are in `requirements.md`, names and values in `interfaces.toml`. This version follows the
+repository briefing of 2026-12-20, which replaced the earlier combined briefing.
 
 ## Goal
 
@@ -65,22 +66,25 @@ arrow means "depends on". Dashed boxes are outside this repository.
 ```mermaid
 flowchart TD
     HOST["Host application"]
-    GAL["rune-kit-extended-gallery<br/>stories, workbenches<br/>(RKA-002)"]
+    GAL["rune-kit-extended-gallery<br/>story catalogue and gallery<br/>(RKA-002, RKA-063)"]
+    THEME["A theme's gallery<br/>(RKE-070)"]
     VIEW["rune-kit-extended<br/>views, tokens, rendering<br/>(RKA-004)"]
     CORE["rune-kit-extended-core<br/>models, algorithms<br/>(RKA-003)"]
     KIT["rune, rune-headless, rune-kit<br/>one revision (RKA-009)"]
     JIFF["jiff<br/>(RKA-037)"]
     HOST -->|"features chosen by the host"| VIEW
+    THEME -->|"renders stories with its own Kit, by tag"| GAL
     GAL -->|"all features"| VIEW
     VIEW -->|"re-exports"| CORE
     VIEW -->|"components and drawing"| KIT
     CORE -->|"dates and zones"| JIFF
     classDef ext stroke-dasharray: 5 5
-    class HOST,KIT,JIFF ext
+    class HOST,KIT,JIFF,THEME ext
 ```
 
-*Text alternative:* host and gallery depend on the view crate. The view crate depends on the core crate and
-on Rune. The core crate depends on `jiff` and never on Rune.
+*Text alternative:* host and gallery depend on the view crate. A theme's gallery depends on the story
+catalogue, never the other way round. The view crate depends on the core crate and on Rune. The core
+crate depends on `jiff` and never on Rune.
 
 ### 5.2 Modules
 
@@ -97,6 +101,8 @@ flowchart TD
         VP["planning"]
         VG["grid"]
         VN["graph"]
+        VW["workbench"]
+        VX["export"]
         VPA["patterns"]
         VR["render"]
     end
@@ -106,6 +112,7 @@ flowchart TD
         CP["plan"]
         CG["grid"]
         CF["form"]
+        CX["export"]
         CPL["plot"]
         CT["time"]
     end
@@ -115,6 +122,10 @@ flowchart TD
     VG --> CG & VPA
     VD --> VPA
     VN --> VPA
+    VW --> VPA
+    VG -.->|"with export"| VX
+    VC -.->|"with export"| VX
+    VX --> CX
     VPA --> CF
     VR --> CPL
     CE --> CC & CP
@@ -125,8 +136,9 @@ flowchart TD
 ```
 
 *Text alternative:* charts and planning each use their own core model and share the render module and the
-plot engine. They do not know each other. Grid, document and graph are independent of both. Only the embed
-module joins documents with charts and planning.
+plot engine. They do not know each other. Grid, document, graph and workbench are independent of both.
+Only the embed module joins documents with charts and planning. Grid and charts use the export module
+only when the `export` feature is on (dashed arrows).
 
 ## 6. Runtime view
 
@@ -177,6 +189,9 @@ The library is compiled into the host. Its release is a Git tag (ADR-0003). Ther
 | Tokens | `RKA-038` to `RKA-040`; schema here, values in the theme |
 | Untrusted input | `RKA-055` to `RKA-060`, `limit`, `policy` |
 | Accessibility | `RKA-045`, `RKA-046` |
+| Theme handoff | `RKA-061` to `RKA-064`, `RKA-073`, `RKA-074`; `compatibility.toml`, `docs/token-contract.md`, story catalogue |
+| Extension | `RKA-067`, list in `extension_point` |
+| Cargo features | names as proposed by the briefing; `workbench` and `embeds` added; default set empty |
 
 ## 9. Decisions
 
@@ -223,8 +238,9 @@ build took 24.5 minutes and more than 1 GB of memory per large crate, which supp
 
 | No. | Question | Draft assumes |
 |---|---|---|
-| A1 | Two crates, with a core that does not need Rune? | yes (ADR-0002) |
+| A1 | Two crates, with a core that does not need Rune? The briefing prefers one crate unless an accepted ADR shows the split is needed. | yes (ADR-0002) |
 | A2 | Releases as Git tags until Rune is on crates.io? | yes (ADR-0003) |
 | A3 | Is the style budget right: one team, life of over three years? | yes (ADR-0001) |
 | A4 | Which machine is the reference desktop? | open; must be named before F-03 measures |
 | A5 | `jiff` as the time library? | yes (ADR-0006) |
+| A6 | The story catalogue as a third package, released by tag, so that a theme can render stories? | yes |
