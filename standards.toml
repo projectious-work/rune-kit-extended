@@ -1,0 +1,23 @@
+# Repository settings for the company standards.
+# Schema: .standards/schemas/repository-settings-v1.schema.json
+schema = 1
+
+[repository]
+profiles = ["library", "documentation"]
+classification = "public"
+# Rust is the language of the planned crate; the shell script maintains the documentation site.
+languages = ["rust", "shell"]
+
+[writing]
+language = "en"
+
+[approval]
+mode = "owner"
+
+[tickets]
+system = "github-issues"
+
+[agents]
+models = { default = "claude-opus-5-5", review = "claude-opus-5-5" }
+# The harnesses enabled in aibox.toml.
+ai_services = ["Anthropic API (Claude Code)", "OpenAI API (Codex)"]

@@ -1,0 +1,42 @@
+# Canonical roadmap. The documentation site renders its roadmap page from this file.
+# Schema: .standards/schemas/roadmap-v1.schema.json
+schemaVersion: 1
+groups:
+  - id: library
+    title: rune-kit-extended
+    items:
+      - id: M0
+        title: Discovery
+        summary: An inventory shows what Rune already provides, one upstream revision is pinned, and a small sample proves the token mechanism.
+        status: planned
+        kind: phase
+      - id: M1
+        title: Foundation
+        summary: Developers can use the first patterns, forms, data grid and Markdown viewer with neutral defaults or a theme, including by keyboard.
+        status: planned
+        kind: phase
+        dependencies: [M0]
+      - id: M2
+        title: Visualization
+        summary: Developers can build interactive charts, candlesticks and a basic Gantt view on one shared chart engine.
+        status: planned
+        kind: phase
+        dependencies: [M1]
+      - id: M3
+        title: Workbench
+        summary: Complete analytics, planning and document examples work, with the full data grid, chart embeds, an editable Gantt, and calendar and resource views.
+        status: planned
+        kind: phase
+        dependencies: [M2]
+      - id: M4
+        title: Breadth
+        summary: Pivot tables and advanced statistical, network and geographic charts are available, each with a verified example.
+        status: planned
+        kind: phase
+        dependencies: [M3]
+      - id: M5
+        title: Stable release
+        summary: A versioned crate is published with an API stability policy and migration guides.
+        status: planned
+        kind: phase
+        dependencies: [M4]
