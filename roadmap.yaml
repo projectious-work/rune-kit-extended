@@ -12,10 +12,10 @@ groups:
         summary: An inventory shows what Rune already provides, one upstream revision is pinned, and a small sample proves the token mechanism.
         status: planned
         kind: phase
-        dependencies: [F-01, F-02, F-03]
+        dependencies: [F-01, F-02, F-03, F-36]
       - id: F-01
         title: Upstream inventory
-        summary: Developers can look up, for each capability, what Rune provides at the pinned revision, with a compiled example as evidence.
+        summary: Developers can look up, for each capability, what Rune provides at the pinned revision, with a compiled example as evidence, and a discovery report plans M0 and M1.
         status: planned
       - id: F-02
         title: Workspace and local checks
@@ -23,7 +23,12 @@ groups:
         status: planned
       - id: F-03
         title: Rendering and speed trial
-        summary: Measurements on a named computer show whether Rune can draw large charts and plans fast enough.
+        summary: Line, bar, scatter and candle marks and interactive Gantt bars share scales and hit tests, and measurements on a named computer show whether Rune draws them fast enough.
+        status: planned
+        dependencies: [F-02]
+      - id: F-36
+        title: Compatibility record
+        summary: Theme authors and hosts can read which Rune revision, packages, features, toolchain and platforms a version supports.
         status: planned
         dependencies: [F-02]
   - id: m1-foundation
@@ -31,15 +36,15 @@ groups:
     items:
       - id: M1
         title: Foundation
-        summary: Developers can use the first patterns, forms, data grid and Markdown viewer with neutral defaults or a theme, including by keyboard.
+        summary: Developers can use the first patterns, forms, property inspector, data grid and Markdown viewer by keyboard with neutral defaults, and theme authors get a frozen token contract and story catalogue.
         status: planned
         kind: phase
         dependencies: [M0, F-04, F-05, F-06, F-07, F-08, F-09]
       - id: F-04
-        title: Tokens, messages and gallery
-        summary: Theme authors can restyle every component, and developers can see each one in a gallery, in light and dark.
+        title: Token contract and story catalogue
+        summary: Theme authors can restyle every component from a documented, frozen token contract and render every story in their own gallery; developers see each one in light and dark.
         status: planned
-        dependencies: [F-01, F-02]
+        dependencies: [F-01, F-02, F-36]
       - id: F-05
         title: Forms and validation
         summary: Developers can build forms with conditional fields and immediate, cross-field and asynchronous validation.
@@ -99,10 +104,10 @@ groups:
     items:
       - id: M3
         title: Workbench
-        summary: Complete analytics, planning and document examples work, with the full data grid, chart embeds, an editable Gantt, and calendar and resource views.
+        summary: Complete analytics, planning and document workbenches work, with the full data grid, chart embeds, an editable Gantt, calendar and resource views, and persistence through the host.
         status: planned
         kind: phase
-        dependencies: [M2, F-14, F-15, F-16, F-17, F-18, F-19, F-20, F-21]
+        dependencies: [M2, F-14, F-15, F-16, F-17, F-18, F-19, F-20, F-21, F-37]
       - id: F-14
         title: Grid analysis
         summary: Users can group rows, see totals and facet counts, and undo edits.
@@ -142,12 +147,32 @@ groups:
         title: Workbench examples
         summary: Developers can start from complete analytics, planning and document applications.
         status: planned
-        dependencies: [F-12, F-14, F-15, F-16, F-17, F-18, F-19, F-20]
+        dependencies: [F-12, F-14, F-15, F-16, F-17, F-18, F-19, F-20, F-37]
+      - id: F-37
+        title: Dashboard layouts
+        summary: Users can arrange grids, charts and plans in resizable panels that share filters and selection.
+        status: planned
+        dependencies: [F-06]
       - id: F-22
         title: Command palette
         summary: Users can find and run any command by keyboard.
         status: idea
         dependencies: [F-04]
+      - id: F-26
+        title: Advanced inputs
+        summary: Users can pick from large hierarchies, move items between lists, enter tags, drop files and type numbers in their own locale.
+        status: idea
+        dependencies: [F-05]
+      - id: F-38
+        title: Task dependency network
+        summary: Users can see a plan's tasks as a network and pick its critical links.
+        status: idea
+        dependencies: [F-13]
+      - id: F-39
+        title: Kanban board
+        summary: Users can move cards between columns by pointer or keyboard.
+        status: idea
+        dependencies: [F-06]
       - id: F-23
         title: Diagram view
         summary: Users can zoom, pan and fit Mermaid diagrams and graphs.
@@ -172,11 +197,6 @@ groups:
         summary: Users can arrange rows, columns and measures freely and drill into totals.
         status: idea
         dependencies: [F-14]
-      - id: F-26
-        title: Tree selection and transfer lists
-        summary: Users can pick from large hierarchies and move items between lists.
-        status: idea
-        dependencies: [F-05]
       - id: F-27
         title: Hierarchy and flow charts
         summary: Users can read treemaps, sunbursts and Sankey diagrams with exact values.
@@ -207,12 +227,27 @@ groups:
         summary: Users can write Markdown beside a live preview.
         status: idea
         dependencies: [F-09]
+      - id: F-40
+        title: Capacity analysis
+        summary: Planners can see utilization and over-allocation of resources over time.
+        status: idea
+        dependencies: [F-19]
+      - id: F-41
+        title: Portfolio views
+        summary: Planners can compare projects, scenarios and shared capacity.
+        status: idea
+        dependencies: [F-19]
+      - id: F-42
+        title: Spreadsheet-style entry
+        summary: Users can fill, copy and validate ranges of cells as in a spreadsheet, without formulas.
+        status: idea
+        dependencies: [F-14]
   - id: m5-stable-release
     title: M5 Stable release
     items:
       - id: M5
         title: Stable release
-        summary: A versioned crate is published with an API stability policy and migration guides.
+        summary: A versioned release has a public API and compatibility policy, migration guides, reproducible release evidence and an SBOM, and a theme has integrated it.
         status: planned
         kind: phase
         dependencies: [M4, F-33, F-34]
@@ -223,7 +258,7 @@ groups:
         dependencies: [F-21]
       - id: F-34
         title: Release evidence
-        summary: Users can check how a release was built, what it contains and on which systems it was tested.
+        summary: Users can check how a release was built, what it contains (SBOM), on which systems it was tested and how a theme integrated it.
         status: planned
         dependencies: [F-21]
       - id: F-35

@@ -12,6 +12,6 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   publishes it to GitHub Pages.
 - Company standards v3.4.0 and a machine-readable roadmap.
 - aibox development container configuration.
-- Development roadmap with 35 items across milestones M0 to M5.
+- Development roadmap with 42 items across milestones M0 to M5.
 
 [Unreleased]: https://github.com/projectious-work/rune-kit-extended/commits/main
