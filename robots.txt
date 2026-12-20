@@ -1,0 +1,6 @@
+User-agent: *
+Allow: /
+Disallow: /rune-kit-extended/search/
+Disallow: *print.html
+
+Sitemap: https://projectious-work.github.io/rune-kit-extended/sitemap.xml

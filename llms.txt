@@ -1,0 +1,24 @@
+# rune-kit-extended
+
+> Higher-level, brand-independent UI components and data visualization for the Rune UI framework.
+
+Version: planning
+
+
+## Documentation
+
+What rune-kit-extended is meant to become, and how it is designed.
+
+- [Getting started](https://projectious-work.github.io/rune-kit-extended/docs/getting-started/): What you can do with the project today.
+- [Scope](https://projectious-work.github.io/rune-kit-extended/docs/scope/): Planned capabilities, what Rune already provides, and non-goals.
+- [Architecture](https://projectious-work.github.io/rune-kit-extended/docs/architecture/): Dependency direction, design tokens, features and design principles.
+- [Roadmap](https://projectious-work.github.io/rune-kit-extended/docs/roadmap/): Planned milestones in order, without dates.
+
+## Releases
+
+Release history of rune-kit-extended.
+
+
+## Optional
+
+- [Search](https://projectious-work.github.io/rune-kit-extended/search/)
