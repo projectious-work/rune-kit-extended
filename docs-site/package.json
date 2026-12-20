@@ -1,0 +1,13 @@
+{
+  "name": "rune-kit-extended-docs",
+  "private": true,
+  "description": "Build dependencies for the projectious.work Hugo brand theme",
+  "engines": {
+    "node": ">=20"
+  },
+  "devDependencies": {
+    "@tabler/icons": "3.31.0",
+    "@tailwindcss/cli": "^4.1.0",
+    "mermaid": "11.16.1"
+  }
+}
