@@ -4,7 +4,8 @@ Each journey is observable; the cited requirements make it testable.
 
 ## J1 Build only what is needed
 
-1. Build the core crate with all features and list its dependencies: no Rune crate appears (`RKA-003`).
+1. Scan the model layer: it uses no Rune item, and its tests pass headless without a GPU or window
+   (`RKA-003`).
 2. Build an external program with only `patterns`: neither the Markdown parser nor `jiff` is in its
    dependency tree. With only `data-grid`, `jiff` is present and the Markdown parser is not (`RKA-007`,
    `RKA-008`).
@@ -19,21 +20,22 @@ Each journey is observable; the cited requirements make it testable.
 2. Add a use of `view.grid` in `view.charts`: the gate fails and names both modules (`RKA-005`).
 3. Draw a shape outside `view.render`, use a literal color, open a file, add `unsafe`: each fails the
    gate (`RKA-006`, `RKA-039`, `RKA-055`, `RKA-027`).
-4. Change a filter rule and run its tests: Rune is not compiled (`RKA-051`).
-5. Add a theme crate as a development dependency of the gallery: the gate fails (`RKA-074`).
+4. Change a filter rule and run its tests: they need no GPU or window (`RKA-051`).
+5. Add a theme crate as a development dependency: the gate fails (`RKA-074`).
 6. Change the Rune revision in the manifest only: the compatibility check fails (`RKA-061`).
 7. Add a public token field without a contract entry, or a matrix path that does not exist: the gate
    fails (`RKA-062`, `RKA-069`).
+8. Turn on Rune's default features or dependency debug information: the gate fails (`RKA-076`, `RKA-077`).
 
 ## J3 Upgrade Rune
 
 1. Set a new revision: the lock file holds one Rune source (`RKA-009`).
-2. Fix the build: the core crate is unchanged; drawing changes are in `view.render` (`RKA-006`,
+2. Fix the build: the model layer is unchanged; drawing changes are in `view.render` (`RKA-006`,
    `RKA-001`).
 3. No hidden Rune item is used; a missing one is in the inventory, with a program that reproduces it
    (`RKA-012`, `RKA-013`, `RKA-071`).
 4. The toolchain file names the Rust version of the new revision (`RKA-075`).
-5. Release: the minor version rises (before 1.0), all three packages carry it, and it is a Git tag
+5. Release: the minor version rises (before 1.0), the crate carries it, and it is a Git tag
    (`RKA-011`, `RKA-002`, `RKA-054`).
 
 ## J4 Propose and reject a change
@@ -101,7 +103,8 @@ Each journey is observable; the cited requirements make it testable.
 
 ## J11 Hand over to a theme
 
-1. A theme crate depends on the gallery package by tag and lists its stories (`RKA-063`, `RKA-054`).
+1. A theme crate depends on the crate by tag with the feature `stories` and lists the stories
+   (`RKA-063`, `RKA-054`).
 2. It renders `grid.basic.selection` with its own `Kit` (`RKA-063`).
 3. In this repository, the same story passes in neutral light, neutral dark and the test `Kit`; an
    overridden token is used, a derived one follows the base `Kit`, and selection survives a theme change
@@ -116,3 +119,14 @@ Each journey is observable; the cited requirements make it testable.
 3. With 100 times more rows, the number of built elements is the same (`RKA-049`).
 4. Headless tests and stories exist for each view (`RKA-052`).
 5. Native inspection of each configuration in the compatibility record is recorded (`RKA-053`).
+
+## J13 Set up a development build
+
+1. Start the development container: Cargo's target directory is on a persistent volume, not in the folder
+   shared with the host (`RKA-079`).
+2. Build the tests with all features from a clean target directory: Linux links with `lld`, and the
+   build finishes within `build_budget` (`RKA-078`, `RKA-080`).
+3. Change one test file and build again: the rebuild finishes within `build_budget` (`RKA-080`).
+4. Rebuild the container and build again: Rune is not compiled again (`RKA-079`).
+5. The dependency tree has Rune without its default features, and `docs/performance.md` records both
+   times with the machine and the revision (`RKA-076`, `RKA-080`).

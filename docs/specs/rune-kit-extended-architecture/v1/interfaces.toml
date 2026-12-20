@@ -3,7 +3,7 @@
 catalog_version = 1
 
 # Modules compiled with every feature set (RKA-007).
-always_compiled = ["core.base", "view.tokens", "view.messages"]
+always_compiled = ["model.base", "view.tokens", "view.messages"]
 
 # --- Quality goals (RKA-001) ---
 
@@ -11,7 +11,7 @@ always_compiled = ["core.base", "view.tokens", "view.messages"]
 rank = 1
 characteristic = "maintainability: modifiability"
 scenario = "A new Rune revision renames or removes a drawing or input function."
-measure = "The core crate is unchanged, and drawing and input changes stay in view.render."
+measure = "The model layer is unchanged, and drawing and input changes stay in view.render."
 requirements = ["RKA-003", "RKA-006", "RKA-011"]
 
 [[quality_goal]]
@@ -25,78 +25,98 @@ requirements = ["RKA-031", "RKA-032", "RKA-047", "RKA-049"]
 rank = 3
 characteristic = "maintainability: testability"
 scenario = "A developer changes a filter, scale or interval rule."
-measure = "The tests that cover it run without compiling Rune."
-requirements = ["RKA-003", "RKA-051"]
+measure = "The tests that cover it need no GPU, window or theme, and rebuild within build_budget."
+requirements = ["RKA-003", "RKA-051", "RKA-080"]
 
 # --- Containers ---
 
 [[crate]]
-id = "core"
-package = "rune-kit-extended-core"
-released = "Git tag"
-purpose = "models and algorithms without a window"
-may_depend_on = ["jiff", "serde", "serde_json", "thiserror"]
-
-[[crate]]
-id = "view"
+id = "rune-kit-extended"
 package = "rune-kit-extended"
 released = "Git tag"
-purpose = "Rune components, tokens and rendering"
-may_depend_on = ["rune-kit-extended-core", "rune", "rune-kit", "rune-headless", "serde", "thiserror"]
+purpose = "models, algorithms, Rune components, tokens, rendering and the story catalogue"
+may_depend_on = ["rune", "rune-kit", "jiff", "serde", "serde_json", "thiserror"]
+dev_dependencies = ["rune-headless"]
 
-[[crate]]
-id = "gallery"
-package = "rune-kit-extended-gallery"
-released = "Git tag"
-purpose = "library: story catalogue for downstream galleries; binary: gallery and workbench examples, headless snapshots"
-may_depend_on = ["rune-kit-extended"]
+# Layers inside the crate (RKA-003). The model layer may use only the listed crates.
+[[layer]]
+id = "model"
+modules = "model.*"
+path = "src/model/"
+may_use = ["jiff", "serde", "serde_json", "thiserror"]
+
+[[layer]]
+id = "view"
+modules = "view.*"
+path = "src/view/"
+may_use = ["rune", "rune-kit", "serde", "thiserror"]
+
+[[example]]
+name = "gallery"
+required_features = "all"
+purpose = "gallery and workbench examples, headless snapshots (RKA-053)"
+
+# --- Build settings (RKA-076 to RKA-080; ADR-0007) ---
+
+[build]
+rune_features = ["a11y-tree", "accessibility"]
+rune_test_features = ["headless", "json"]
+dependency_profile = { profile = "dev", debug = false, codegen-units = 16 }
+linux_linker = "lld"
+target_dir = "persistent container volume, not the folder shared with the host"
+
+[build_budget]
+machine = "development container, 8 cores, 10 GB memory"
+cold_build_tests_all_features_s = 300
+rebuild_after_test_change_s = 10
+measured = "2026-12-20, Rune 834d403, three features: cold 146 s, rebuild 1.8 to 2.3 s"
 
 # --- Modules (RKA-005). An empty list means: no other module of this product. ---
 
 [[module]]
-id = "core.base"
+id = "model.base"
 provides = ["Id", "RequestId", "Loadable", "Applied", "ModelError", "Limits", "LinkContext (shared filter and selection)"]
 depends_on = []
 
 [[module]]
-id = "core.time"
+id = "model.time"
 provides = ["Date", "Instant", "Zone", "Interval", "WorkCalendar", "calendar ticks"]
-depends_on = ["core.base"]
+depends_on = ["model.base"]
 
 [[module]]
-id = "core.form"
+id = "model.form"
 provides = ["FormState", "FieldState", "validation rules"]
-depends_on = ["core.base"]
+depends_on = ["model.base"]
 
 [[module]]
-id = "core.grid"
+id = "model.grid"
 provides = ["CellValue", "ColumnSpec", "SortSpec", "FilterSpec", "GroupSpec", "Aggregate", "ViewConfig", "RowPlan", "delimited text export and import"]
-depends_on = ["core.base", "core.time"]
+depends_on = ["model.base", "model.time"]
 
 [[module]]
-id = "core.export"
+id = "model.export"
 provides = ["delimited text writer", "formula neutralization"]
-depends_on = ["core.base"]
+depends_on = ["model.base"]
 
 [[module]]
-id = "core.plot"
+id = "model.plot"
 provides = ["Scale", "Ticks", "Viewport", "Transform", "Scene", "PaintRole", "HitRegion"]
-depends_on = ["core.base", "core.time"]
+depends_on = ["model.base", "model.time"]
 
 [[module]]
-id = "core.chart"
+id = "model.chart"
 provides = ["Series", "ChartSpec", "chart layout", "chart summary", "tabular alternative"]
-depends_on = ["core.base", "core.time", "core.plot"]
+depends_on = ["model.base", "model.time", "model.plot"]
 
 [[module]]
-id = "core.plan"
+id = "model.plan"
 provides = ["Task", "Dependency", "Resource", "Assignment", "Plan", "plan layout", "cycle detection"]
-depends_on = ["core.base", "core.time", "core.plot"]
+depends_on = ["model.base", "model.time", "model.plot"]
 
 [[module]]
-id = "core.embed"
+id = "model.embed"
 provides = ["ChartBlock", "PlanBlock", "block validation"]
-depends_on = ["core.base", "core.time", "core.chart", "core.plan"]
+depends_on = ["model.base", "model.time", "model.chart", "model.plan"]
 
 [[module]]
 id = "view.tokens"
@@ -105,69 +125,75 @@ depends_on = []
 
 [[module]]
 id = "view.messages"
-provides = ["Messages", "number formatters", "date formatters (when core.time is compiled)"]
-depends_on = ["core.base"]
-optional_depends_on = ["core.time"]
+provides = ["Messages", "number formatters", "date formatters (when model.time is compiled)"]
+depends_on = ["model.base"]
+optional_depends_on = ["model.time"]
 
 [[module]]
 id = "view.render"
 provides = ["scene painting", "paint role resolution", "pointer and wheel translation", "text measurement"]
-depends_on = ["core.base", "core.plot", "view.tokens"]
+depends_on = ["model.base", "model.plot", "view.tokens"]
 
 [[module]]
 id = "view.patterns"
 provides = ["form layout", "PropertyInspector", "Pagination", "Breadcrumbs", "Stepper", "CommandPalette", "state presets"]
-depends_on = ["core.base", "core.form", "view.tokens", "view.messages"]
+depends_on = ["model.base", "model.form", "view.tokens", "view.messages"]
 
 [[module]]
 id = "view.grid"
 provides = ["DataGrid", "DataGridState", "DataGridEvent", "column manager", "filter bar"]
-depends_on = ["core.base", "core.time", "core.grid", "view.tokens", "view.messages", "view.patterns"]
+depends_on = ["model.base", "model.time", "model.grid", "view.tokens", "view.messages", "view.patterns"]
 optional_depends_on = ["view.export"]
 
 [[module]]
 id = "view.charts"
 provides = ["ChartView", "ChartState", "ChartEvent", "Sparkline"]
-depends_on = ["core.base", "core.time", "core.plot", "core.chart", "view.tokens", "view.messages", "view.render", "view.patterns"]
+depends_on = ["model.base", "model.time", "model.plot", "model.chart", "view.tokens", "view.messages", "view.render", "view.patterns"]
 optional_depends_on = ["view.export"]
 
 [[module]]
 id = "view.planning"
 provides = ["GanttView", "RoadmapView", "CalendarView", "ResourceView", "their state and event types"]
-depends_on = ["core.base", "core.time", "core.plot", "core.plan", "view.tokens", "view.messages", "view.render", "view.patterns"]
+depends_on = ["model.base", "model.time", "model.plot", "model.plan", "view.tokens", "view.messages", "view.render", "view.patterns"]
 
 [[module]]
 id = "view.document"
 provides = ["DocumentView", "DocumentState", "DocumentEvent", "ResourceResolver", "block renderer registration"]
-depends_on = ["core.base", "view.tokens", "view.messages", "view.patterns"]
+depends_on = ["model.base", "view.tokens", "view.messages", "view.patterns"]
 
 [[module]]
 id = "view.graph"
 provides = ["DiagramView", "read-only graph view"]
-depends_on = ["core.base", "view.tokens", "view.messages", "view.patterns"]
+depends_on = ["model.base", "view.tokens", "view.messages", "view.patterns"]
 
 [[module]]
 id = "view.export"
 provides = ["export actions: delimited text, PNG capture through Rune"]
-depends_on = ["core.base", "core.export", "view.messages"]
+depends_on = ["model.base", "model.export", "view.messages"]
 
 [[module]]
 id = "view.workbench"
 provides = ["DashboardLayout", "DashboardState", "application layout recipes on Rune Kit's Dock, SplitView and MasterDetail"]
-depends_on = ["core.base", "view.tokens", "view.messages", "view.patterns"]
+depends_on = ["model.base", "view.tokens", "view.messages", "view.patterns"]
 
 [[module]]
 id = "view.embed"
 provides = ["chart block renderer", "plan block renderer"]
-depends_on = ["core.embed", "view.document", "view.charts", "view.planning", "view.messages", "view.patterns"]
+depends_on = ["model.embed", "view.document", "view.charts", "view.planning", "view.messages", "view.patterns"]
 
-# --- Cargo features of the view crate (RKA-007) ---
+[[module]]
+id = "view.stories"
+provides = ["story catalogue of the enabled features (shape Story)"]
+depends_on = ["model.base", "view.tokens", "view.messages"]
+optional_depends_on = ["view.patterns", "view.workbench", "view.grid", "view.charts", "view.planning", "view.document", "view.graph", "view.embed", "view.export"]
+
+# --- Cargo features of the crate (RKA-007) ---
 
 
 [[feature]]
 name = "patterns"
 enables = []
-modules = ["core.form", "view.patterns"]
+modules = ["model.form", "view.patterns"]
 rune_kit_features = ["menu"]
 
 [[feature]]
@@ -179,13 +205,13 @@ rune_kit_features = ["shell-layout"]
 [[feature]]
 name = "data-grid"
 enables = ["patterns"]
-modules = ["core.time", "core.grid", "view.grid"]
+modules = ["model.time", "model.grid", "view.grid"]
 rune_kit_features = ["table"]
 
 [[feature]]
 name = "charts-core"
 enables = ["patterns"]
-modules = ["core.time", "core.plot", "core.chart", "view.render", "view.charts"]
+modules = ["model.time", "model.plot", "model.chart", "view.render", "view.charts"]
 rune_kit_features = []
 families = ["line", "step", "area", "bar", "scatter", "sparkline", "reference lines and bands"]
 
@@ -213,7 +239,7 @@ families = ["Sankey", "chord", "directed graph", "treemap"]
 [[feature]]
 name = "planning"
 enables = ["patterns"]
-modules = ["core.time", "core.plot", "core.plan", "view.render", "view.planning"]
+modules = ["model.time", "model.plot", "model.plan", "view.render", "view.planning"]
 rune_kit_features = ["table"]
 
 [[feature]]
@@ -231,15 +257,21 @@ rune_kit_features = ["mermaid", "node-graph", "zoom-pan"]
 [[feature]]
 name = "embeds"
 enables = ["document-view", "charts-core", "planning"]
-modules = ["core.embed", "view.embed"]
+modules = ["model.embed", "view.embed"]
 rune_kit_features = []
 
 [[feature]]
 name = "export"
 enables = []
-modules = ["core.export", "view.export"]
+modules = ["model.export", "view.export"]
 rune_kit_features = []
 effect = "export actions in the grid and in charts, where those features are enabled"
+
+[[feature]]
+name = "stories"
+enables = []
+modules = ["view.stories"]
+rune_kit_features = []
 
 [[feature]]
 name = "serde"
@@ -295,20 +327,20 @@ name = "CellEditor"
 module = "view.grid"
 [[extension_point]]
 name = "FilterOperator"
-module = "core.grid"
+module = "model.grid"
 [[extension_point]]
 name = "Aggregator"
-module = "core.grid"
+module = "model.grid"
 [[extension_point]]
 name = "RowSource"
-module = "core.grid"
+module = "model.grid"
 note = "synchronous in-memory source; remote data uses the request events of RKA-020"
 [[extension_point]]
 name = "Formatter"
 module = "view.messages"
 [[extension_point]]
 name = "Mark"
-module = "core.plot"
+module = "model.plot"
 note = "turns series data and scales into scene primitives"
 [[extension_point]]
 name = "Tooltip"
@@ -496,8 +528,8 @@ stress = true
 # --- Fitness functions in the fast gate (RKA-050) ---
 
 [[fitness]]
-id = "core-without-rune"
-check = "cargo tree of the core crate, all features, names no crate of the Rune repository"
+id = "model-without-rune"
+check = "use paths under src/model/ name only crates of layer.model.may_use; model tests run headless without a GPU or window"
 requirements = ["RKA-003"]
 [[fitness]]
 id = "module-dependencies"
@@ -525,7 +557,7 @@ check = "Clippy denies std::fs, std::net, std::process, std::thread, std::env an
 requirements = ["RKA-019", "RKA-036", "RKA-055"]
 [[fitness]]
 id = "no-theme-dependency"
-check = "cargo metadata of the workspace names no crate whose name starts with rune-theme-"
+check = "cargo metadata, including development dependencies, names no crate whose name starts with rune-theme-"
 requirements = ["RKA-074"]
 [[fitness]]
 id = "compatibility-record"
@@ -545,5 +577,9 @@ check = "no pub use of a Rune crate ends in ::*"
 requirements = ["RKA-068"]
 [[fitness]]
 id = "no-unsafe"
-check = "both crates contain #![forbid(unsafe_code)]"
+check = "the crate root contains #![forbid(unsafe_code)]"
 requirements = ["RKA-027"]
+[[fitness]]
+id = "build-settings"
+check = "Rune dependencies have default-features = false and only the listed features; dependency debug information is off; .cargo/config.toml links Linux targets with lld"
+requirements = ["RKA-076", "RKA-077", "RKA-078"]

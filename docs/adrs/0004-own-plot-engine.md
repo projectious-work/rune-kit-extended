@@ -27,7 +27,7 @@ Speed was not measured; that is roadmap item F-03.
 
 ## Decision
 
-Build one engine in `core.plot` for charts and planning, and draw its scenes in `view.render`. Use ideas
+Build one engine in `model.plot` for charts and planning, and draw its scenes in `view.render`. Use ideas
 from D3 (scales, ticks) and Vega-Lite (marks and encodings), but no code. Keep recommending Rune Kit's
 charts for small categorical cases.
 

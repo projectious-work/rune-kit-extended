@@ -60,41 +60,38 @@ the operating system. The library itself reaches neither the operating system no
 
 ### 5.1 Containers
 
-**Which packages exist, and who depends on whom?** C4 containers; here a container is a Cargo package. An
-arrow means "depends on". Dashed boxes are outside this repository.
+**Which packages exist, and who depends on whom?** C4 containers; here a container is a Cargo package. This
+repository has one (ADR-0002). An arrow means "depends on". Dashed boxes are outside this repository.
 
 ```mermaid
 flowchart TD
     HOST["Host application"]
-    GAL["rune-kit-extended-gallery<br/>story catalogue and gallery<br/>(RKA-002, RKA-063)"]
     THEME["A theme's gallery<br/>(RKE-070)"]
-    VIEW["rune-kit-extended<br/>views, tokens, rendering<br/>(RKA-004)"]
-    CORE["rune-kit-extended-core<br/>models, algorithms<br/>(RKA-003)"]
+    CRATE["rune-kit-extended<br/>model and view layers, story catalogue<br/>gallery example (RKA-002, RKA-063)"]
     KIT["rune, rune-headless, rune-kit<br/>one revision (RKA-009)"]
     JIFF["jiff<br/>(RKA-037)"]
-    HOST -->|"features chosen by the host"| VIEW
-    THEME -->|"renders stories with its own Kit, by tag"| GAL
-    GAL -->|"all features"| VIEW
-    VIEW -->|"re-exports"| CORE
-    VIEW -->|"components and drawing"| KIT
-    CORE -->|"dates and zones"| JIFF
+    HOST -->|"features chosen by the host"| CRATE
+    THEME -->|"feature stories, by tag; renders with its own Kit"| CRATE
+    CRATE -->|"view layer: components and drawing"| KIT
+    CRATE -->|"model layer: dates and zones"| JIFF
     classDef ext stroke-dasharray: 5 5
     class HOST,KIT,JIFF,THEME ext
 ```
 
-*Text alternative:* host and gallery depend on the view crate. A theme's gallery depends on the story
-catalogue, never the other way round. The view crate depends on the core crate and on Rune. The core
-crate depends on `jiff` and never on Rune.
+*Text alternative:* a host and a theme's gallery depend on `rune-kit-extended`, never the other way round;
+the theme turns on the feature `stories`. The crate's view layer depends on Rune and Rune Kit. Its model
+layer depends on `jiff` and never on Rune.
 
 ### 5.2 Modules
 
-**Which modules may use which?** C4 components of both crates. An arrow means "may depend on". Left out for
-legibility: `core.base`, `view.tokens` and `view.messages`, which most modules use. The full list is
+**Which modules may use which?** C4 components of the two layers. An arrow means "may depend on". Left out for
+legibility: `model.base`, `view.tokens` and `view.messages`, which most modules use, and `view.stories`,
+which uses every enabled view module. The full list is
 `module.depends_on` (`RKA-005`).
 
 ```mermaid
 flowchart TD
-    subgraph V["rune-kit-extended"]
+    subgraph V["view layer (uses Rune)"]
         VE["embed"]
         VD["document"]
         VC["charts"]
@@ -106,7 +103,7 @@ flowchart TD
         VPA["patterns"]
         VR["render"]
     end
-    subgraph C["rune-kit-extended-core"]
+    subgraph C["model layer (no Rune, RKA-003)"]
         CE["embed"]
         CC["chart"]
         CP["plan"]
@@ -135,7 +132,7 @@ flowchart TD
     CG --> CT
 ```
 
-*Text alternative:* charts and planning each use their own core model and share the render module and the
+*Text alternative:* charts and planning each use their own model module and share the render module and the
 plot engine. They do not know each other. Grid, document, graph and workbench are independent of both.
 Only the embed module joins documents with charts and planning. Grid and charts use the export module
 only when the `export` feature is on (dashed arrows).
@@ -150,7 +147,7 @@ sequenceDiagram
     participant U as User
     participant R as Rune
     participant G as GanttView
-    participant P as core.plot and core.plan
+    participant P as model.plot and model.plan
     participant H as Host
     U->>R: press and drag
     R->>G: pointer events
@@ -198,11 +195,12 @@ The library is compiled into the host. Its release is a Git tag (ADR-0003). Ther
 | ADR | Decision |
 |---|---|
 | ADR-0001 | Modular monolith as architecture style |
-| ADR-0002 | A core crate without Rune |
+| ADR-0002 | One crate with a model layer that does not use Rune |
 | ADR-0003 | One pinned Rune revision, releases as Git tags |
 | ADR-0004 | Own plot engine on Rune's shapes |
 | ADR-0005 | The host owns state; views emit proposals |
 | ADR-0006 | `jiff` with a built-in time zone database |
+| ADR-0007 | Lean build settings and a persistent build folder |
 
 ## 10. Evidence
 
@@ -219,16 +217,27 @@ debug build). Its headless tests passed:
 | Role and name in the accessibility tree | `El::role`, `El::label`, `Runtime::accessibility_json` | passed |
 | Text measurement | `rune::text::measure` | passed |
 
-Not yet checked: speed, keyboard focus within a drawing, native screen readers, other platforms. The cold
-build took 24.5 minutes and more than 1 GB of memory per large crate, which supports ADR-0002.
+Not yet checked: speed, keyboard focus within a drawing, native screen readers, other platforms.
+
+Build time of the same trial, in the development container (8 cores, 10 GB memory, 6 parallel jobs,
+Rune's sources already downloaded):
+
+| Settings | Crates | Cold build | Rebuild after a test change |
+|---|---|---|---|
+| Rune's default features, full debug information, GNU `ld`, memory swapping | 98 | 24 min 35 s | 19 to 28 s |
+| Only the needed features | 48 | 6 min 10 s | not measured |
+| Needed features with accessibility, dependencies without debug information, `lld` | 51 | 2 min 26 s | 1.8 to 2.3 s |
+
+The settings were changed together, so the table shows their combined effect. They are ADR-0007 and
+`RKA-076` to `RKA-080`. With them, build time no longer argues for a second crate (ADR-0002).
 
 ## 11. Risks and technical debt
 
 | Risk | Effect | Answer |
 |---|---|---|
-| Rune changes often and promises no stability | Upgrades cost time | One pin, a narrow render module, a core without Rune |
+| Rune changes often and promises no stability | Upgrades cost time | One pin, a narrow render module, a model layer without Rune |
 | Rune is not on crates.io | No registry release | Git tags; M5 waits for upstream |
-| Building Rune needs much memory and time | Slow checks in small containers | Core tests without Rune; fewer parallel jobs; larger machine for view tests |
+| Building Rune needs much memory and time | Slow checks in small containers | Lean features, dependencies without debug information, `lld`, persistent build folder (ADR-0007); a build budget (`RKA-080`) |
 | Performance targets are unmeasured | A target may be out of reach | Spike F-03 before the engine is specified; a new version of this specification if a target changes |
 | No native macOS or Windows host in the development container | Tier 1 cannot be shown there | Owner provides hosts for release checks (`RKA-053`) |
 | Rune's table may not fit every grid need, such as several sort columns in the header | Extra work in the grid | Check in the inventory F-01 before the grid is specified |
@@ -238,9 +247,10 @@ build took 24.5 minutes and more than 1 GB of memory per large crate, which supp
 
 | No. | Question | Draft assumes |
 |---|---|---|
-| A1 | Two crates, with a core that does not need Rune? The briefing prefers one crate unless an accepted ADR shows the split is needed. | yes (ADR-0002) |
+| A1 | One crate, with a model layer kept free of Rune by a check, as the briefing prefers? | yes (ADR-0002) |
 | A2 | Releases as Git tags until Rune is on crates.io? | yes (ADR-0003) |
 | A3 | Is the style budget right: one team, life of over three years? | yes (ADR-0001) |
 | A4 | Which machine is the reference desktop? | open; must be named before F-03 measures |
 | A5 | `jiff` as the time library? | yes (ADR-0006) |
-| A6 | The story catalogue as a third package, released by tag, so that a theme can render stories? | yes |
+| A6 | The story catalogue as the feature `stories` of the crate, so that a theme can render stories? | yes |
+| A7 | Lean build settings, `lld` and a persistent build folder, with a budget of 5 minutes cold and 10 seconds for a rebuild? | yes (ADR-0007) |

@@ -27,7 +27,7 @@ Facts checked on 2026-12-20:
 Pin one full commit hash in the workspace and record it, with package names, features, toolchain and tested
 platforms, in `compatibility.toml`. Release as Git tags; themes depend on a tag or a commit. Re-export `rune` and `rune_kit`, so a host
 can depend on this library alone and is then always on the right revision. A revision change is a breaking
-change. Publish to crates.io once Rune's crates are there; the core crate could go earlier.
+change. Publish to crates.io once Rune's crates are there.
 
 ## Consequences
 

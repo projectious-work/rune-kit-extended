@@ -22,7 +22,7 @@ With its default features, `jiff` reads the time zone files of the operating sys
 
 ## Decision
 
-Use `jiff` in the core crate under the MIT license, with default features off and
+Use `jiff` in the model layer under the MIT license, with default features off and
 `tzdb-bundle-always` on. The host passes the time zone and the current time in.
 
 ## Consequences

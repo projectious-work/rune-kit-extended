@@ -2,23 +2,23 @@
 
 Normative, *EARS* style. IDs `RKA-NNN` are unique in this slug and never reused. Names, dependency
 rules, limits, error codes and workloads are in `interfaces.toml`, which prevails for those values.
-Terms are defined in `rune-kit-extended@v1`. **Core crate** means `rune-kit-extended-core`; **view
-crate** means `rune-kit-extended`.
+Terms are defined in `rune-kit-extended@v1`. **The crate** means the library package
+`rune-kit-extended`. **Model layer** means its modules `model.*` (under `src/model/`); **view layer** means
+its modules `view.*` (under `src/view/`).
 
 ## Quality goals
 
 - **RKA-001** The design SHALL rank its quality goals as listed in `quality_goal`: modifiability, then
   performance efficiency, then testability. Where two goals conflict, the higher one wins.
 
-## Crates and modules
+## Crate and modules
 
-- **RKA-002** The workspace SHALL contain two library crates, the core crate and the view crate, and
-  the story package `rune-kit-extended-gallery`, released together under one version. Benchmarks and
-  fixtures SHALL NOT be released.
-- **RKA-003** The core crate SHALL NOT depend, directly or indirectly, on a crate of the Rune
-  repository.
-- **RKA-004** The view crate SHALL re-export the core crate's public items it needs, so that a host
-  names one dependency.
+- **RKA-002** The repository SHALL contain one library package, the crate. The gallery SHALL be an
+  example of the crate. Benchmarks and fixtures SHALL NOT be released.
+- **RKA-003** Modules of the model layer SHALL NOT use an item of a crate of the Rune repository. Their
+  tests SHALL run without a GPU, a window or a theme.
+- **RKA-004** Public model types SHALL be reached under `rune_kit_extended::model`, so that a host names
+  one dependency.
 - **RKA-005** Modules SHALL depend on each other only as listed in `module.depends_on`. The module
   graph SHALL be acyclic.
 - **RKA-006** Only the module `view.render` SHALL use Rune's shape, canvas, pointer, wheel and text
@@ -27,16 +27,16 @@ crate** means `rune-kit-extended`.
   set SHALL be empty. Every single feature and all features together SHALL compile.
 - **RKA-008** Where a feature is not enabled, the dependencies that only it needs SHALL NOT be in the
   host's dependency tree.
-- **RKA-068** Public items SHALL be reached through named modules. The crates SHALL NOT re-export Rune
+- **RKA-068** Public items SHALL be reached through named modules. The crate SHALL NOT re-export Rune
   Kit with a glob, and SHALL NOT wrap a Rune Kit component that a host can use unchanged.
-- **RKA-074** No package of the workspace SHALL depend on a theme crate, also not as a development
-  dependency.
+- **RKA-074** The crate, its examples and its tests SHALL NOT depend on a theme crate, also not as a
+  development dependency.
 
 ## Upstream
 
 - **RKA-009** All Rune crates SHALL come from one Git revision, pinned by full commit hash in the
   workspace manifest.
-- **RKA-010** The view crate SHALL re-export `rune` and `rune_kit`, so that a host can use the same
+- **RKA-010** The crate SHALL re-export `rune` and `rune_kit`, so that a host can use the same
   revision by name.
 - **RKA-011** When the Rune revision changes, the release SHALL be treated as a breaking change:
   a new minor version before 1.0 and a new major version from 1.0.
@@ -48,14 +48,32 @@ crate** means `rune-kit-extended`.
 - **RKA-075** The toolchain file SHALL pin the Rust version that the pinned Rune revision pins. That
   version is the minimum supported Rust version.
 
+## Build settings
+
+- **RKA-076** The crate SHALL depend on `rune` and `rune-kit` with default features off. It SHALL enable
+  only the Rune features in `build.rune_features` and the Rune Kit features of its enabled Cargo
+  features. Features in `build.rune_test_features` SHALL be enabled only for development dependencies.
+- **RKA-077** The workspace manifest SHALL build dependencies without debug information in the `dev`
+  profile, which tests inherit. Because Cargo applies profiles only from the top-level project, the
+  README SHALL show hosts the same setting.
+- **RKA-078** The repository's Cargo configuration SHALL link Linux targets with `lld`, and the
+  development container SHALL provide it.
+- **RKA-079** The development container SHALL keep Cargo's target directory on a persistent volume
+  outside the folder shared with the host, so that compiled Rune survives a container rebuild.
+- **RKA-080** On the machine of `build_budget`, with Rune's sources downloaded, a cold build of the
+  crate's tests with all features and a rebuild after a change to one test file SHALL stay within
+  `build_budget`. `docs/performance.md` SHALL record each measurement with the machine and the Rune
+  revision.
+
 ## Compatibility and theme handoff
 
 - **RKA-061** The file `compatibility.toml` in the repository root SHALL hold the fields of
   `compatibility_record`. A check SHALL fail if it differs from the manifests or the lock file.
 - **RKA-062** `docs/token-contract.md` SHALL describe every public field of every token group with the
   fields of `token_entry`. A check SHALL fail if a public field has no entry.
-- **RKA-063** The story package SHALL expose a catalogue of stories with the fields of shape `Story`.
-  Each story SHALL build its element from a `Kit` that the caller passes.
+- **RKA-063** Where the feature `stories` is enabled, the module `view.stories` SHALL expose a
+  catalogue of the stories of every enabled feature, with the fields of shape `Story`. Each story SHALL
+  build its element from a `Kit` that the caller passes.
 - **RKA-064** Token groups, token fields and story identities SHALL be frozen at the end of milestone
   M1. Removing or renaming one SHALL be a breaking change; adding one SHALL NOT.
 - **RKA-072** A consumer project outside the workspace, using the dependency syntax of the
@@ -78,8 +96,8 @@ crate** means `rune-kit-extended`.
 - **RKA-018** View configuration types SHALL support serialization under the feature `serde` and SHALL
   carry a schema version. If a stored version is unknown, then loading SHALL return
   `unsupported_version` and leave the current state unchanged.
-- **RKA-019** The library SHALL NOT start threads or asynchronous tasks. Long computations in the core
-  crate SHALL be plain functions over data that can move between threads, so that the host decides
+- **RKA-019** The library SHALL NOT start threads or asynchronous tasks. Long computations in the model
+  layer SHALL be plain functions over data that can move between threads, so that the host decides
   where they run.
 
 ## Data providers
@@ -103,7 +121,7 @@ crate** means `rune-kit-extended`.
   SHALL be its own kind.
 - **RKA-026** Library code SHALL NOT panic on any input a public function accepts. Errors SHALL be
   typed and carry a stable code from `error`.
-- **RKA-027** All unsafe code SHALL be forbidden in both crates.
+- **RKA-027** All unsafe code SHALL be forbidden in the crate.
 - **RKA-067** The extension points in `extension_point` SHALL be public traits or function types. Each
   SHALL have a documented example that compiles.
 
@@ -171,12 +189,13 @@ crate** means `rune-kit-extended`.
 
 ## Verification
 
-- **RKA-050** One local command SHALL run the fast gate: formatting, lints, core tests and the fitness
+- **RKA-050** One local command SHALL run the fast gate: formatting, lints, model tests and the fitness
   functions in `fitness`. No hosted CI SHALL be required.
-- **RKA-051** Core algorithms SHALL have unit tests and property tests that run without compiling Rune.
+- **RKA-051** Model algorithms SHALL have unit tests and property tests that use no Rune item and need
+  no GPU, window or theme.
 - **RKA-052** Each view SHALL have headless tests for keyboard, pointer, accessibility tree and
   rejected changes, and a gallery story with a stable identity in light and dark.
-- **RKA-053** Before a release, the gallery SHALL be run and inspected on a native host of every
+- **RKA-053** Before a release, the gallery example SHALL be run and inspected on a native host of every
   platform configuration in the compatibility record, and the result recorded.
 - **RKA-069** `docs/capability-matrix.md` SHALL list every capability of the concept with its
   classification, its status and the paths of its source, example and tests. A check SHALL fail if a
