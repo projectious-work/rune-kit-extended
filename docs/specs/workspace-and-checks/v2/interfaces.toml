@@ -1,0 +1,183 @@
+# Interface catalog of workspace-and-checks (feature v1).
+catalog_version = 1
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v1/interfaces.toml"
+linux_targets = ["x86_64-unknown-linux-gnu", "aarch64-unknown-linux-gnu"]
+
+[toolchain]
+channel = "1.99.1"
+components = ["clippy", "rustfmt"]
+targets = ["wasm32-unknown-unknown"]
+requirements = ["WSC-003"]
+
+[manifest]
+name = "rune-kit-extended"
+version = "0.0.0"
+edition = "2024"
+rust-version = "1.99.1"
+license = "MIT"
+publish = false
+rune_git = "https://github.com/anomalyco/rune"
+rune_rev = "834d403ecb1afe59c8ede55881e1de23bc844483"
+dependencies = [
+  'rune = { git = rune_git, rev = rune_rev, default-features = false, features = ["a11y-tree", "accessibility"] }',
+  'rune-kit = { git = rune_git, rev = rune_rev, default-features = false }',
+  'jiff = { version = "1.1", optional = true, default-features = false, features = ["std", "tzdb-bundle-always"] }',
+  'thiserror = "2"',
+]
+dev_dependencies = [
+  'rune = { git = rune_git, rev = rune_rev, default-features = false, features = ["a11y-tree", "accessibility", "devtools", "embedded-fonts", "headless", "json"] }',
+]
+# Window support for the gallery example (gallery-application@v1, F-44); the library stays backend-neutral.
+target_dev_dependencies = [
+  '''[target.'cfg(target_os = "linux")'.dev-dependencies] rune = { git = rune_git, rev = rune_rev, default-features = false, features = ["x11"] }''',
+  '''[target.'cfg(target_os = "macos")'.dev-dependencies] rune = { git = rune_git, rev = rune_rev, default-features = false, features = ["metal-backend"] }''',
+]
+# jiff is enabled by the features whose modules include model.time.
+jiff_features = ["data-grid", "charts-core", "planning"]
+requirements = ["WSC-002"]
+
+[module_layout]
+file = "src/<layer>/<name>.rs for module <layer>.<name>"
+layer_files = ["src/model/mod.rs", "src/view/mod.rs"]
+attribute = 'on the line before `pub mod <name>;` in the layer file: #[cfg(feature = "<f>")] for one feature, #[cfg(any(feature = "<f1>", feature = "<f2>", ...))] for more, with the features sorted by name; no attribute for modules in always_compiled'
+requirements = ["WSC-005", "WSC-006"]
+
+[lints]
+rust = { missing_docs = "deny", unsafe_code = "forbid" }
+clippy = { unwrap_used = "deny", expect_used = "deny", too_many_lines = "deny", undocumented_unsafe_blocks = "deny" }
+clippy_toml = { too-many-lines-threshold = 100, allow-unwrap-in-tests = true, allow-expect-in-tests = true }
+disallowed_methods = ["std::time::SystemTime::now", "std::time::Instant::now", "std::thread::spawn", "std::env::var", "std::env::vars", "std::process::Command::new", "std::fs::read", "std::fs::read_to_string", "std::fs::write", "std::fs::File::open", "std::fs::File::create", "std::net::TcpStream::connect"]
+requirements = ["WSC-008"]
+
+[profile]
+section = 'profile.dev.package."*"'
+values = { debug = false, codegen-units = 16 }
+requirements = ["WSC-009", "WSC-011"]
+
+
+# --- Check command (WSC-012) ---
+
+[[check_steps]]
+name = "fmt"
+runs = "cargo fmt --all --check"
+[[check_steps]]
+name = "clippy"
+runs = "cargo clippy --workspace --all-targets --all-features -- -D warnings"
+[[check_steps]]
+name = "doc"
+runs = "cargo doc --no-deps --all-features, with RUSTDOCFLAGS=-D warnings"
+[[check_steps]]
+name = "test"
+runs = "cargo test --workspace --all-features"
+[[check_steps]]
+name = "fitness"
+runs = "every fitness function, as cargo xtask fitness"
+
+[output]
+step = "ok <name> (<seconds> s)  or  FAIL <name> (<seconds> s)"
+fitness = "ok <id>  or  FAIL <id>  or  skip <id>: <roadmap item>"
+violation = "  <id>: <path>:<line>: <message>   (path relative to the root; :<line> left out where there is none)"
+summary = "check: <passed> passed, <failed> failed, <skipped> skipped"
+budget = "budget: cold <seconds> s (limit <limit> s), rebuild <seconds> s (limit <limit> s)"
+exit = { pass = 0, fail = 1, usage = 2 }
+streams = "step, fitness, violation, summary and budget lines go to standard output; usage and setup errors go to standard error"
+order = "fitness functions in the order of [[fitness]] below, then the pending ones in the order of [[pending_fitness]]; each function's violations right after its line"
+messages = "the text after <path>:<line>: is for people and not part of the contract; the identity, path and line are"
+lines = "violations in a TOML file (Cargo.toml, Cargo.lock, .cargo/config.toml) and of a missing file name the file without a line; no-theme-dependency and feature-matrix name no file"
+fitness_summary = "cargo xtask fitness ends with the summary line; within cargo xtask check only the summary of check is printed"
+help = "usage: cargo xtask <check | fitness [--root <dir>] [<id>...] | budget | <command of an extension>>, one line per command with its purpose"
+usage_errors = ["no command", "an unknown command", "arguments after check or budget", "an unknown option", "--root without a directory", "a fitness identity that is not in [[fitness]] or extension_fitness; pending identities that no frozen specification defines are not accepted, and the list of known identities names [[fitness]] and extension_fitness"]
+setup_error = "if the root lacks a catalog or cannot be read, the command prints xtask: <reason> to standard error and exits with 1"
+
+# --- Source scanning (WSC-019) ---
+
+[scan]
+files = "every .rs file under src/"
+ignored = "comments (// to end of line, /* */ nested) and the contents of string, raw string, byte string and character literals"
+module_of_file = "src/<layer>/<name>.rs and files under src/<layer>/<name>/ belong to module <layer>.<name>; src/lib.rs and the layer files belong to no module"
+path_reference = "crate::<layer>::<name>, and super:: paths resolved against the file's module path, refer to module <layer>.<name>"
+grouped_import = "use crate::{...} is a violation in a module file, because it hides the module it uses"
+crate_names = "names of the crate's dependencies, development dependencies and target-specific ones, with - replaced by _"
+links = "a symbolic link under src/, or src/ itself as a link, is a violation of every source-scanning function and is not followed"
+
+# --- Fitness functions this version implements (WSC-018) ---
+
+[[fitness]]
+id = "model-without-rune"
+rule = "in files of the model layer, no path begins with the name of a dependency that layer.model.may_use does not list"
+example_violation = "model-without-rune: src/model/grid.rs:3: rune_kit is not allowed in the model layer"
+[[fitness]]
+id = "module-dependencies"
+rule = "every path reference from a module file names the same module or one in its depends_on or optional_depends_on; no grouped crate import; and the graph of depends_on and optional_depends_on in the catalog is acyclic"
+example_violation = "module-dependencies: src/view/charts.rs:12: view.charts uses view.grid"
+[[fitness]]
+id = "module-layout"
+rule = "WSC-005 and WSC-006: every catalog module has its file and attribute; no file under a layer belongs to a module the catalog does not name"
+example_violation = "module-layout: src/model/mod.rs:4: model.time needs #[cfg(any(feature = \"charts-core\", feature = \"data-grid\", feature = \"planning\"))]"
+[[fitness]]
+id = "render-boundary"
+rule = "outside src/view/render.rs and src/view/render/, no identifier canvas, Shape, clip_rounded, on_wheel or wheel_event, no identifier that begins with on_pointer, and no path text::measure"
+[[fitness]]
+id = "feature-matrix"
+method = "cargo check --locked --message-format=json; a compiler message of level warning or error from rune-kit-extended fails the cell, also when Cargo replays it from the cache; RUSTFLAGS stays unchanged so Rune is not rebuilt"
+rule = "cargo check --lib with no warning (method) succeeds with no features, with each catalog feature alone (--no-default-features --features <f>) and with --all-features; and cargo tree -e normal for each feature alone contains jiff only if the feature's closure compiles model.time, and rune-markdown only if the Rune Kit features of its closure include markdown or mermaid (Rune Kit's mermaid enables its markdown)"
+[[fitness]]
+id = "one-rune-revision"
+rule = "every package in Cargo.lock whose source begins with git+https://github.com/anomalyco/rune ends in #<rune_rev>, and there is at least one"
+[[fitness]]
+id = "no-literal-color"
+rule = "outside src/view/tokens.rs and src/view/tokens/, no path Color::hex, Color::srgb, Color::srgba, Color::srgba_u8, or Color:: followed by a name that begins with oklch"
+[[fitness]]
+id = "no-ambient-access"
+rule = "no path std::fs, std::net, std::process, std::thread or std::env, and no SystemTime::now or Instant::now, in source files"
+[[fitness]]
+id = "no-theme-dependency"
+rule = "cargo metadata --all-features names no package whose name begins with rune-theme-"
+[[fitness]]
+id = "no-glob-reexport"
+rule = "no pub use whose path begins with rune or rune_kit ends in ::*"
+[[fitness]]
+id = "no-unsafe"
+rule = "src/lib.rs contains #![forbid(unsafe_code)]"
+[[fitness]]
+id = "build-settings"
+rule = "the dependencies of manifest, the profile of profile, the features of WSC-004, the linker of WSC-010 for each of linux_targets, and an executable scripts/cc-lld.sh"
+
+# --- Catalog fitness functions implemented later (WSC-020) ---
+
+[extension_fitness]
+source = "the [[fitness]] tables of the catalogs of frozen feature specifications (docs/specs/<slug>/v<N>/interfaces.toml with SPEC.toml status frozen, the highest such N per slug) other than this one"
+order = "by slug, then in the order of the table"
+fields = "id (unique among all fitness functions) and rule, as in [[fitness]] here"
+requirements = ["WSC-015", "WSC-020", "WSC-025"]
+
+[[pending_fitness]]
+id = "compatibility-record"
+roadmap = "F-36"
+[[pending_fitness]]
+id = "token-contract-complete"
+roadmap = "F-04"
+[[pending_fitness]]
+id = "capability-matrix-paths"
+roadmap = "F-01"
+
+[nested_workspaces]
+folders = ["upstream", "trial"]
+purpose = "upstream: evidence package of upstream-inventory (F-01); trial: rendering trial program (F-03); each has its own Cargo.lock on the same Rune revision"
+requirements = ["WSC-001"]
+
+[[exceptions]]
+what = "cargo xtask budget sets the modification time of tests/smoke.rs, opened for writing without changing its content (RKA-080)"
+requirements = ["WSC-021", "WSC-023"]
+[[exceptions]]
+what = "a command that a frozen feature specification adds to xtask may start, read and write what that specification names for it (for example cargo xtask platform, cargo xtask gallery)"
+requirements = ["WSC-023"]
+
+[[document]]
+path = "docs/performance.md"
+entry = "a row of the table under ## Build budget: | date (YYYY-MM-DD) | machine | build folder | Rune revision (12 characters) | cold s | rebuild s | yes or no |"
+requirements = ["WSC-022"]
+[[document]]
+path = "README.md"
+section = "## Using the crate, a second-level heading that contains the profile as a toml code block"
+requirements = ["WSC-011"]
