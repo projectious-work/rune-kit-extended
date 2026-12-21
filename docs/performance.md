@@ -16,3 +16,8 @@ workspace, Rune's sources downloaded. Measured with `cargo xtask budget`.
 
 | Date | Machine | Build folder | Rune | Cold | Rebuild | Within budget |
 |---|---|---|---|---|---|---|
+| 2026-12-21 | development container, Linux aarch64, 8 cores, 10 GB, 6 jobs | `target/` in the workspace (shared with the Mac) | 834d403ecb1a | 53 | 1.6 | yes |
+
+The cold build of 2026-12-21 was faster than the 146 s of the architecture trial on 2026-12-20. That
+trial built a different test crate on the container disk, while the machine was also running other
+builds; the two numbers are not a like-for-like comparison.
