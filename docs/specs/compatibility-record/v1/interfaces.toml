@@ -1,0 +1,287 @@
+# Interface catalog of compatibility-record (feature v1).
+# It refines compatibility_record, [[target]] and the fitness function compatibility-record of the
+# architecture catalog; it changes none of them.
+catalog_version = 1
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v1/interfaces.toml"
+checks_catalog = "docs/specs/workspace-and-checks/v1/interfaces.toml"
+mobile_os = ["iOS", "Android"]
+fixture = "docs/specs/compatibility-record/v1/fixtures/compatibility.toml: a record in this format; its platform results are test data, not evidence"
+
+# --- The record (CRC-001 to CRC-007) ---
+
+[record]
+path = "compatibility.toml"
+format = "TOML 1.0, UTF-8"
+schema = 1
+schema_rule = "schema stays 1 while keys are only added and optional; a version of this specification that removes or renames a key, makes one required, or changes the meaning of a value raises it"
+unknown_keys = "a key that the tables below do not name is a violation, at every level"
+access = "at a release, https://raw.githubusercontent.com/projectious-work/rune-kit-extended/v<X.Y.Z>/compatibility.toml; between releases, the file on main"
+requirements = ["CRC-001", "CRC-002"]
+
+# Top-level keys and tables. "source" says where the value comes from; the fitness function compares
+# with it (fitness_rule below).
+
+[[record_key]]
+key = "schema"
+type = "integer"
+value = "1"
+requirements = ["CRC-002"]
+[[record_key]]
+key = "version"
+type = "string"
+value = "the version of [package] in Cargo.toml, e.g. \"0.1.0\""
+source = "Cargo.toml package.version"
+requirements = ["CRC-003"]
+[[record_key]]
+key = "rune.git"
+type = "string"
+value = "the Git URL of the Rune repository, e.g. \"https://github.com/anomalyco/rune\""
+source = "the git of every dependency in [dependencies] and [dev-dependencies] of Cargo.toml that has a git key"
+requirements = ["CRC-004"]
+[[record_key]]
+key = "rune.rev"
+type = "string"
+value = "the full commit hash, 40 lowercase hexadecimal characters"
+source = "the rev of those dependencies, and the text after # in the source of every package in Cargo.lock whose source begins with git+<rune.git>; there is at least one such package"
+requirements = ["CRC-004"]
+[[record_key]]
+key = "rune.packages"
+type = "array of strings, sorted, without duplicates"
+value = "the names of the dependencies in [dependencies] of Cargo.toml that have a git key, e.g. [\"rune\", \"rune-kit\"]; development dependencies are not listed"
+source = "Cargo.toml [dependencies]"
+requirements = ["CRC-005"]
+[[record_key]]
+key = "features.<name>.rune_kit"
+type = "array of strings, sorted, without duplicates; may be empty"
+value = "one table per Cargo feature of the crate except default; rune_kit lists every Rune Kit feature that enabling <name> turns on through the crate's manifest: the <f> of each rune-kit/<f> or rune-kit?/<f> in its list and, recursively, in the lists of the crate features it names. Features that Rune Kit itself turns on in turn (its mermaid enables its markdown) are not added."
+source = "Cargo.toml [features]"
+example = "features.embeds = { rune_kit = [\"markdown\", \"menu\", \"table\"] }"
+requirements = ["CRC-006"]
+[[record_key]]
+key = "toolchain"
+type = "string"
+value = "the channel of rust-toolchain.toml, e.g. \"1.99.1\""
+source = "rust-toolchain.toml toolchain.channel"
+requirements = ["CRC-007"]
+[[record_key]]
+key = "msrv"
+type = "string"
+value = "the rust-version of [package] in Cargo.toml; equal to toolchain (RKA-075)"
+source = "Cargo.toml package.rust-version"
+requirements = ["CRC-007"]
+[[record_key]]
+key = "platform"
+type = "array of tables [[platform]], one per configuration"
+requirements = ["CRC-008"]
+
+# --- Platform entries (CRC-008 to CRC-015) ---
+# A configuration is identified by target, graphics and rune_features together. All keys except note
+# are required.
+
+[[platform_key]]
+key = "target"
+type = "string"
+value = "a target triple that rustc --print target-list of the pinned toolchain prints"
+[[platform_key]]
+key = "os"
+type = "string"
+value = "the os that platform_os gives for the target"
+[[platform_key]]
+key = "architecture"
+type = "string"
+value = "the target triple's text before the first -, e.g. aarch64, x86_64, wasm32"
+[[platform_key]]
+key = "graphics"
+type = "string"
+value = "one value of compatibility_record.graphics in the architecture catalog: the graphics interface that the configuration draws with in a window"
+[[platform_key]]
+key = "rune_features"
+type = "array of strings, sorted, without duplicates; may be empty"
+value = "Rune features that a host adds for this configuration beyond build.rune_features, e.g. [\"webgl\"]; each is a feature of the package rune in cargo metadata"
+[[platform_key]]
+key = "tier"
+type = "string"
+value = "one value of compatibility_record.tiers: supported or investigated"
+[[platform_key]]
+key = "level"
+type = "string"
+value = "the highest level that was run: build, headless or inspected, the word before the colon in compatibility_record.levels"
+[[platform_key]]
+key = "result"
+type = "string"
+value = "passed or failed: the result of the run at level"
+[[platform_key]]
+key = "linked"
+type = "boolean"
+value = "true when the level build produced linked artifacts (cargo build); false when it only type-checked (cargo check)"
+[[platform_key]]
+key = "date"
+type = "TOML local date, e.g. 2026-12-21"
+value = "the day of the run at level"
+[[platform_key]]
+key = "version"
+type = "string"
+value = "the crate version the run was made with; equal to the record's version"
+[[platform_key]]
+key = "host"
+type = "string, not empty"
+value = "the kind of machine that ran it, e.g. \"Linux development container, aarch64\" or \"owner's Mac, Apple silicon\"; no host name, user name, serial number or address"
+[[platform_key]]
+key = "note"
+type = "string; optional"
+value = "one line, e.g. the browser of an inspection or what broke"
+
+# Levels are cumulative (CRC-009). reached(e, L) holds when the level of e is above L, or equals L with
+# result passed. Order: build < headless < inspected.
+[levels]
+order = ["build", "headless", "inspected"]
+build = "the target's command of [[target]] succeeded (cargo check or cargo build, as linked says); for a triple without [[target]], cargo check --all-features --target <triple>"
+headless = "cargo test --workspace --all-features passed on a machine of that os and architecture"
+inspected = "the gallery example ran on a native machine or in a browser of the configuration and was inspected (RKA-053)"
+requirements = ["CRC-009", "CRC-010"]
+
+# os of a target triple, first match wins (CRC-008).
+[[platform_os]]
+match = "contains -linux-android"
+os = "Android"
+[[platform_os]]
+match = "contains -linux-"
+os = "Linux"
+[[platform_os]]
+match = "contains -apple-darwin"
+os = "macOS"
+[[platform_os]]
+match = "contains -apple-ios"
+os = "iOS"
+[[platform_os]]
+match = "contains -windows-"
+os = "Windows"
+[[platform_os]]
+match = "begins with wasm32-"
+os = "web"
+
+# --- Fitness function compatibility-record (CRC-018 to CRC-022) ---
+
+[fitness]
+id = "compatibility-record"
+position = "first of the pending functions: after the last function of [[fitness]] in the checks catalog, before the skip lines of the functions still pending"
+runs = ["cargo metadata --format-version 1 --all-features, as no-theme-dependency runs it", "rustc --print target-list, in the repository root"]
+reads = ["compatibility.toml", "Cargo.toml", "Cargo.lock", "rust-toolchain.toml", "README.md", "CHANGELOG.md", "the architecture catalog", "this catalog"]
+output = "the output of the checks catalog: ok compatibility-record or FAIL compatibility-record, then one violation line per broken rule; violations name the file without a line"
+stop_rule = "if compatibility.toml is missing or is not valid TOML, the only violation is R1; no other rule is evaluated"
+requirements = ["CRC-018", "CRC-019", "CRC-020", "CRC-021", "CRC-022"]
+
+[[fitness_rule]]
+id = "R1"
+rule = "compatibility.toml exists and is valid TOML"
+file = "compatibility.toml"
+example_violation = "compatibility-record: compatibility.toml: the file is missing"
+requirements = ["CRC-001"]
+[[fitness_rule]]
+id = "R2"
+rule = "every key is one of record_key or platform_key; the keys of record_key are present, with the type given there; schema is 1. Types of entry keys are R8's"
+file = "compatibility.toml"
+example_violation = "compatibility-record: compatibility.toml: unknown key rune.branch"
+requirements = ["CRC-002"]
+[[fitness_rule]]
+id = "R3"
+rule = "version equals package.version of Cargo.toml"
+file = "compatibility.toml"
+example_violation = "compatibility-record: compatibility.toml: version is 0.1.0, Cargo.toml has 0.2.0"
+requirements = ["CRC-003"]
+[[fitness_rule]]
+id = "R4"
+rule = "rune.rev has 40 lowercase hexadecimal characters; rune.git and rune.rev equal git and rev of every dependency of Cargo.toml that has a git key; every package of Cargo.lock whose source begins with git+<rune.git> ends in #<rune.rev>, and there is at least one"
+file = "compatibility.toml"
+example_violation = "compatibility-record: compatibility.toml: rune.rev 834d403e... differs from Cargo.lock (rune-kit at 1f2e3d4c...)"
+requirements = ["CRC-004"]
+[[fitness_rule]]
+id = "R5"
+rule = "rune.packages is sorted and equals the names of record_key rune.packages"
+file = "compatibility.toml"
+example_violation = "compatibility-record: compatibility.toml: rune.packages lacks rune-kit"
+requirements = ["CRC-005"]
+[[fitness_rule]]
+id = "R6"
+rule = "the names under features equal the Cargo features of Cargo.toml except default, and each rune_kit is sorted and equals the closure of record_key features.<name>.rune_kit"
+file = "compatibility.toml"
+example_violation = "compatibility-record: compatibility.toml: features.diagrams.rune_kit is [\"menu\", \"mermaid\"], the manifest gives [\"menu\", \"mermaid\", \"node-graph\", \"zoom-pan\"]"
+requirements = ["CRC-006"]
+[[fitness_rule]]
+id = "R7"
+rule = "toolchain equals toolchain.channel of rust-toolchain.toml; msrv equals package.rust-version of Cargo.toml; msrv equals toolchain"
+file = "compatibility.toml"
+example_violation = "compatibility-record: compatibility.toml: msrv 1.98.0 differs from toolchain 1.99.1"
+requirements = ["CRC-007"]
+[[fitness_rule]]
+id = "R8"
+rule = "for every [[platform]]: every key of platform_key except note is present, with the type given there; target is in rustc --print target-list; os follows platform_os, and a target that no platform_os matches is a violation; architecture follows platform_key; graphics, tier, level and result have allowed values; rune_features is sorted and each is a feature of the package rune; date is a local date; host is not empty"
+file = "compatibility.toml"
+example_violation = "compatibility-record: compatibility.toml: platform aarch64-apple-darwin: os is Linux, the target gives macOS"
+requirements = ["CRC-008"]
+[[fitness_rule]]
+id = "R9"
+rule = "no entry has level headless or inspected with linked = false"
+file = "compatibility.toml"
+example_violation = "compatibility-record: compatibility.toml: platform x86_64-pc-windows-msvc (DirectX 12): level headless needs linked = true"
+requirements = ["CRC-010"]
+[[fitness_rule]]
+id = "R10"
+rule = "no two entries have the same target, graphics and rune_features"
+file = "compatibility.toml"
+example_violation = "compatibility-record: compatibility.toml: platform wasm32-unknown-unknown (WebGL2, webgl) is listed twice"
+requirements = ["CRC-011"]
+[[fitness_rule]]
+id = "R11"
+rule = "every triple of [[target]] in the architecture catalog has at least one entry"
+file = "compatibility.toml"
+example_violation = "compatibility-record: compatibility.toml: target x86_64-pc-windows-msvc has no platform entry"
+requirements = ["CRC-012"]
+[[fitness_rule]]
+id = "R12"
+rule = "an entry with tier supported has a triple of [[target]] and reached(build); if any entry has tier supported, an entry with os Linux has reached(headless)"
+file = "compatibility.toml"
+example_violation = "compatibility-record: compatibility.toml: platform x86_64-apple-darwin (Metal) is supported, but its build failed"
+requirements = ["CRC-013"]
+[[fitness_rule]]
+id = "R13"
+rule = "an entry whose os is in mobile_os has tier investigated"
+file = "compatibility.toml"
+example_violation = "compatibility-record: compatibility.toml: platform aarch64-apple-ios (Metal) cannot be supported"
+requirements = ["CRC-014"]
+[[fitness_rule]]
+id = "R14"
+rule = "the version of every entry equals the record's version"
+file = "compatibility.toml"
+example_violation = "compatibility-record: compatibility.toml: platform aarch64-unknown-linux-gnu (Vulkan) was run with 0.1.0, the record is 0.2.0"
+requirements = ["CRC-015"]
+[[fitness_rule]]
+id = "R15"
+rule = "README.md has a section ## Compatibility (up to the next heading of level 2) that contains the text compatibility.toml and the full rune.rev"
+file = "README.md"
+example_violation = "compatibility-record: README.md: section ## Compatibility does not name the Rune revision 834d403ecb1afe59c8ede55881e1de23bc844483"
+requirements = ["CRC-023"]
+[[fitness_rule]]
+id = "R16"
+rule = "if CHANGELOG.md has a heading ## [<version>] for the record's version, that section (up to the next heading of level 2) contains the first 12 characters of rune.rev"
+file = "CHANGELOG.md"
+example_violation = "compatibility-record: CHANGELOG.md: section [0.1.0] does not name Rune 834d403ecb1a"
+requirements = ["CRC-024"]
+
+# --- Documents (CRC-023, CRC-024) ---
+
+[[document]]
+path = "README.md"
+section = "## Compatibility, a second-level heading: names compatibility.toml with a link, the full Rune revision, and a toml code block with the dependency of a theme or host on rune and rune-kit at that rev"
+requirements = ["CRC-023"]
+[[document]]
+path = "CHANGELOG.md"
+section = "each release section ## [X.Y.Z] names the Rune revision by its first 12 characters"
+requirements = ["CRC-024"]
+
+# --- Release (CRC-025) ---
+
+[release]
+tag = "vX.Y.Z (RKA-054)"
+at_tag = "compatibility.toml has version X.Y.Z, and cargo xtask fitness compatibility-record passes on the tagged commit"
+requirements = ["CRC-025"]
