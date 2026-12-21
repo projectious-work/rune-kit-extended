@@ -260,9 +260,9 @@ Answered by the owner on 2026-12-20.
 | A6 | The story catalogue as the feature `stories` of the crate? | yes |
 | A7 | Lean build settings and `lld`, with a budget of 5 minutes cold and 10 seconds for a rebuild? | yes, with the build folder in the workspace instead of a volume (ADR-0007) |
 
-Still open, decided with the freeze:
+Answered by the owner on 2026-12-21.
 
-| No. | Question | Draft assumes |
+| No. | Question | Decision |
 |---|---|---|
 | A8 | Our own plot engine on Rune's shapes, shared by charts and planning, instead of a charting library? | yes (ADR-0004) |
 | A9 | The host owns all data and state; views only propose changes? | yes (ADR-0005) |

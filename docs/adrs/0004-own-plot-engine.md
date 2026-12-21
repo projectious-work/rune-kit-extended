@@ -1,8 +1,8 @@
 # 0004. Own plot engine on Rune's shapes
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-20
-- **Deciders:** owner (pending)
+- **Deciders:** owner, in the working session of 2026-12-21
 
 ## Context
 
