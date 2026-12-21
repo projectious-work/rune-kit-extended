@@ -1,15 +1,21 @@
-{{- /* Renders the canonical roadmap.yaml, which hugo.yaml mounts as site data. */ -}}
+{{- /* Renders the canonical roadmap.yaml, which hugo.yaml mounts as site data: one section per group, its phase first, then its features. */ -}}
 {{- $labels := dict "idea" "Idea" "planned" "Planned" "in_progress" "In progress" "done" "Done — awaiting release" "released" "Released" "cancelled" "Cancelled" -}}
 {{- with hugo.Data.roadmap }}
 {{- range .groups }}
+<h2 id="{{ .id }}">{{ .title }}</h2>
+{{- range where .items "kind" "phase" }}
+<p>{{ .summary }} <strong>Status:</strong> {{ index $labels .status }}{{ with .release }} in {{ . }}{{ end }}.</p>
+{{- end }}
+{{- with where .items "kind" "!=" "phase" }}
 <table>
-<thead><tr><th>Milestone</th><th>Outcome</th><th>Status</th></tr></thead>
+<thead><tr><th>Item</th><th>Outcome</th><th>Status</th></tr></thead>
 <tbody>
-{{- range .items }}
+{{- range . }}
 <tr><td>{{ .id }}: {{ .title }}</td><td>{{ .summary }}</td><td>{{ index $labels .status }}{{ with .release }} in {{ . }}{{ end }}</td></tr>
 {{- end }}
 </tbody>
 </table>
+{{- end }}
 {{- end }}
 {{- else }}
 {{- errorf "roadmap shortcode: roadmap.yaml is not mounted" }}

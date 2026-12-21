@@ -1,42 +1,273 @@
 # Canonical roadmap. The documentation site renders its roadmap page from this file.
 # Schema: .standards/schemas/roadmap-v1.schema.json
+# One group per milestone: the phase first, then its features.
+# A phase depends on the phase before it and on its planned features; ideas do not block it.
 schemaVersion: 1
 groups:
-  - id: library
-    title: rune-kit-extended
+  - id: e0-discovery
+    title: E0 Discovery
     items:
-      - id: M0
+      - id: E0
         title: Discovery
-        summary: An inventory shows what Rune already provides, one upstream revision is pinned, and a small sample proves the token mechanism.
+        summary: An inventory shows what Rune already provides, one upstream revision is pinned, a small sample proves the token mechanism, and a trial shows which platforms the crate builds for.
         status: planned
         kind: phase
-      - id: M1
+        dependencies: [F-01, F-02, F-03, F-43, F-36]
+      - id: F-01
+        title: Upstream inventory
+        summary: Developers can look up, for each capability, what Rune provides at the pinned revision, with a compiled example as evidence, and a discovery report plans E0 and E1.
+        status: planned
+      - id: F-02
+        title: Workspace and local checks
+        summary: Contributors can build, test and check the crate with one command, and the structure rules are enforced.
+        status: planned
+      - id: F-03
+        title: Rendering and speed trial
+        summary: Line, bar, scatter and candle marks and interactive Gantt bars share scales and hit tests, and measurements on a named computer show whether Rune draws them fast enough.
+        status: planned
+        dependencies: [F-02]
+      - id: F-43
+        title: Platform build trial
+        summary: Developers can see whether each feature builds for macOS, Windows, Linux and the web and passes its headless tests, and how long builds take.
+        status: planned
+        dependencies: [F-02]
+      - id: F-36
+        title: Compatibility record
+        summary: Theme authors and hosts can read which Rune revision, packages, features, toolchain and platforms a version supports.
+        status: planned
+        dependencies: [F-02, F-43]
+  - id: e1-foundation
+    title: E1 Foundation
+    items:
+      - id: E1
         title: Foundation
-        summary: Developers can use the first patterns, forms, data grid and Markdown viewer with neutral defaults or a theme, including by keyboard.
+        summary: Developers can use the first patterns, forms, property inspector, data grid and Markdown viewer by keyboard with neutral defaults, and theme authors get a frozen token contract and story catalogue.
         status: planned
         kind: phase
-        dependencies: [M0]
-      - id: M2
+        dependencies: [E0, F-04, F-05, F-06, F-07, F-08, F-09]
+      - id: F-04
+        title: Token contract and story catalogue
+        summary: Theme authors can restyle every component from a documented, frozen token contract and render every story in their own gallery; developers see each one in light and dark.
+        status: planned
+        dependencies: [F-01, F-02, F-36]
+      - id: F-05
+        title: Forms and validation
+        summary: Developers can build forms with conditional fields and immediate, cross-field and asynchronous validation.
+        status: planned
+        dependencies: [F-04]
+      - id: F-06
+        title: Navigation and state patterns
+        summary: Developers can use pagination, breadcrumbs, a stepper and standard empty, loading and error states.
+        status: planned
+        dependencies: [F-04]
+      - id: F-07
+        title: Property inspector
+        summary: Users can edit the settings of an object in nested groups and reset them.
+        status: planned
+        dependencies: [F-05]
+      - id: F-08
+        title: Data grid
+        summary: Users can sort, filter, select, edit, arrange and export large tables, and selection follows the row.
+        status: planned
+        dependencies: [F-04, F-06]
+      - id: F-09
+        title: Document viewer
+        summary: Users can read Markdown documents with outline, search and safe links.
+        status: planned
+        dependencies: [F-04, F-06]
+  - id: e2-visualization
+    title: E2 Visualization
+    items:
+      - id: E2
         title: Visualization
         summary: Developers can build interactive charts, candlesticks and a basic Gantt view on one shared chart engine.
         status: planned
         kind: phase
-        dependencies: [M1]
-      - id: M3
+        dependencies: [E1, F-10, F-11, F-12, F-13]
+      - id: F-10
+        title: Plot engine
+        summary: Charts and plans share scales, time axes, zoom, hit testing and drawing.
+        status: planned
+        dependencies: [F-03, F-04]
+      - id: F-11
+        title: Core charts
+        summary: Users can explore line, area, bar, scatter and sparkline charts by pointer and keyboard, and read them as a table.
+        status: planned
+        dependencies: [F-10]
+      - id: F-12
+        title: Financial charts
+        summary: Users can read candlesticks with volume and overlays in linked panes.
+        status: planned
+        dependencies: [F-11]
+      - id: F-13
+        title: Gantt view
+        summary: Users can read a task tree with milestones, progress and dependencies on a calendar axis.
+        status: planned
+        dependencies: [F-10]
+  - id: e3-workbench
+    title: E3 Workbench
+    items:
+      - id: E3
         title: Workbench
-        summary: Complete analytics, planning and document examples work, with the full data grid, chart embeds, an editable Gantt, and calendar and resource views.
+        summary: Complete analytics, planning and document workbenches work, with the full data grid, chart embeds, an editable Gantt, calendar and resource views, and persistence through the host.
         status: planned
         kind: phase
-        dependencies: [M2]
-      - id: M4
+        dependencies: [E2, F-14, F-15, F-16, F-17, F-18, F-19, F-20, F-21, F-37]
+      - id: F-14
+        title: Grid analysis
+        summary: Users can group rows, see totals and facet counts, and undo edits.
+        status: planned
+        dependencies: [F-08]
+      - id: F-15
+        title: Grid data providers
+        summary: Users can work with remote data that arrives in parts, without seeing outdated answers.
+        status: planned
+        dependencies: [F-08]
+      - id: F-16
+        title: Live charts
+        summary: Users can follow data as it arrives, or keep their view while it does.
+        status: planned
+        dependencies: [F-11]
+      - id: F-17
+        title: Statistical and business charts
+        summary: Users can read distributions, heatmaps, waterfall and Pareto charts.
+        status: planned
+        dependencies: [F-11]
+      - id: F-18
+        title: Gantt editing
+        summary: Users can move, resize and link tasks by pointer or keyboard, and the application decides about each change.
+        status: planned
+        dependencies: [F-13]
+      - id: F-19
+        title: Roadmap, calendar and resource views
+        summary: Users can see one plan as a roadmap, a calendar or a resource allocation with conflicts.
+        status: planned
+        dependencies: [F-13]
+      - id: F-20
+        title: Charts and plans in documents
+        summary: Documents can contain charts and plans that are drawn from checked data.
+        status: planned
+        dependencies: [F-09, F-11, F-13]
+      - id: F-21
+        title: Workbench examples
+        summary: Developers can start from complete analytics, planning and document applications.
+        status: planned
+        dependencies: [F-12, F-14, F-15, F-16, F-17, F-18, F-19, F-20, F-37]
+      - id: F-37
+        title: Dashboard layouts
+        summary: Users can arrange grids, charts and plans in resizable panels that share filters and selection.
+        status: planned
+        dependencies: [F-06]
+      - id: F-22
+        title: Command palette
+        summary: Users can find and run any command by keyboard.
+        status: idea
+        dependencies: [F-04]
+      - id: F-26
+        title: Advanced inputs
+        summary: Users can pick from large hierarchies, move items between lists, enter tags, drop files and type numbers in their own locale.
+        status: idea
+        dependencies: [F-05]
+      - id: F-38
+        title: Task dependency network
+        summary: Users can see a plan's tasks as a network and pick its critical links.
+        status: idea
+        dependencies: [F-13]
+      - id: F-39
+        title: Kanban board
+        summary: Users can move cards between columns by pointer or keyboard.
+        status: idea
+        dependencies: [F-06]
+      - id: F-23
+        title: Diagram view
+        summary: Users can zoom, pan and fit Mermaid diagrams and graphs.
+        status: idea
+        dependencies: [F-09]
+      - id: F-24
+        title: Delivery charts
+        summary: Teams can see burn-down, cumulative flow, cycle time and throughput.
+        status: idea
+        dependencies: [F-11]
+  - id: e4-breadth
+    title: E4 Breadth
+    items:
+      - id: E4
         title: Breadth
         summary: Pivot tables and advanced statistical, network and geographic charts are available, each with a verified example.
         status: planned
         kind: phase
-        dependencies: [M3]
-      - id: M5
+        dependencies: [E3]
+      - id: F-25
+        title: Pivot tables
+        summary: Users can arrange rows, columns and measures freely and drill into totals.
+        status: idea
+        dependencies: [F-14]
+      - id: F-27
+        title: Hierarchy and flow charts
+        summary: Users can read treemaps, sunbursts and Sankey diagrams with exact values.
+        status: idea
+        dependencies: [F-11]
+      - id: F-28
+        title: Network layouts
+        summary: Users can explore large graphs and task networks that are arranged automatically.
+        status: idea
+        dependencies: [F-10, F-23]
+      - id: F-29
+        title: Multidimensional and scientific charts
+        summary: Users can compare many variables, and read contours and spectra.
+        status: idea
+        dependencies: [F-17]
+      - id: F-30
+        title: Maps
+        summary: Users can read values on maps that work offline.
+        status: idea
+        dependencies: [F-11]
+      - id: F-31
+        title: Critical path and slack
+        summary: Planners can see which tasks delay the end of a plan, under stated calendar rules.
+        status: idea
+        dependencies: [F-18]
+      - id: F-32
+        title: Markdown editor
+        summary: Users can write Markdown beside a live preview.
+        status: idea
+        dependencies: [F-09]
+      - id: F-40
+        title: Capacity analysis
+        summary: Planners can see utilization and over-allocation of resources over time.
+        status: idea
+        dependencies: [F-19]
+      - id: F-41
+        title: Portfolio views
+        summary: Planners can compare projects, scenarios and shared capacity.
+        status: idea
+        dependencies: [F-19]
+      - id: F-42
+        title: Spreadsheet-style entry
+        summary: Users can fill, copy and validate ranges of cells as in a spreadsheet, without formulas.
+        status: idea
+        dependencies: [F-14]
+  - id: e5-stable-release
+    title: E5 Stable release
+    items:
+      - id: E5
         title: Stable release
-        summary: A versioned crate is published with an API stability policy and migration guides.
+        summary: A versioned release has a public API and compatibility policy, migration guides, reproducible release evidence and an SBOM, and a theme has integrated it.
         status: planned
         kind: phase
-        dependencies: [M4]
+        dependencies: [E4, F-33, F-34]
+      - id: F-33
+        title: Stable interface
+        summary: Developers can rely on a documented stability policy, supported platforms and migration guides.
+        status: planned
+        dependencies: [F-21]
+      - id: F-34
+        title: Release evidence
+        summary: Users can check how a release was built, what it contains (SBOM), on which systems it was tested and how a theme integrated it.
+        status: planned
+        dependencies: [F-21]
+      - id: F-35
+        title: Publication on crates.io
+        summary: Developers can add the library from the Rust package registry. This waits until Rune is published there.
+        status: idea
+        dependencies: [F-33, F-34]

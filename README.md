@@ -51,8 +51,9 @@ projectious.work brand values live in a separate repository,
 
 ## Documentation
 
-The documentation site is built with Hugo from [`docs-site/`](docs-site/). It is
-not published yet. Read the sources here, or preview the site locally:
+The documentation is published at
+<https://projectious-work.github.io/rune-kit-extended/>. It is built with Hugo
+from [`docs-site/`](docs-site/). To preview it locally:
 
 ```bash
 ./scripts/docs.sh serve

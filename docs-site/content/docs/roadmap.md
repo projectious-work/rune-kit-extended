@@ -5,13 +5,16 @@ weight: 40
 icon: map
 ---
 
-No milestone has started yet. They are ordered by dependency and value. The order
-is not a promise of dates.
+No milestone has started yet. Milestones are ordered by dependency and value. The
+order is not a promise of dates.
+
+"Planned" means the outcome is agreed and the item is in sequence. "Idea" means it
+is a candidate that nobody has committed to yet. "Done" means finished on the main
+branch. "Released" means available in a published version.
 
 {{< roadmap >}}
 
-"Done" means finished on the main branch. "Released" means available in a published
-version.
+Before work on an item starts, it gets a specification, which is reviewed and frozen.
 
 The canonical source is
 [`roadmap.yaml`](https://github.com/projectious-work/rune-kit-extended/blob/main/roadmap.yaml).
