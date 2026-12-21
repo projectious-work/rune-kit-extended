@@ -105,7 +105,7 @@ id = "render-boundary"
 rule = "outside src/view/render.rs and src/view/render/, no identifier canvas, Shape, clip_rounded, on_wheel or wheel_event, no identifier that begins with on_pointer, and no path text::measure"
 [[fitness]]
 id = "feature-matrix"
-rule = "cargo check --lib with RUSTFLAGS=-D warnings succeeds with no features, with each catalog feature alone (--no-default-features --features <f>) and with --all-features; and cargo tree -e normal for each feature alone contains jiff only if the feature's closure compiles model.time, and rune-markdown only if it enables document-view"
+rule = "cargo check --lib with RUSTFLAGS=-D warnings succeeds with no features, with each catalog feature alone (--no-default-features --features <f>) and with --all-features; and cargo tree -e normal for each feature alone contains jiff only if the feature's closure compiles model.time, and rune-markdown only if the Rune Kit features of its closure include markdown or mermaid (Rune Kit's mermaid enables its markdown)"
 [[fitness]]
 id = "one-rune-revision"
 rule = "every package in Cargo.lock whose source begins with git+https://github.com/anomalyco/rune ends in #<rune_rev>, and there is at least one"
