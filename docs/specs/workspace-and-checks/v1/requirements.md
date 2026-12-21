@@ -1,0 +1,81 @@
+# workspace-and-checks: requirements (feature, v1)
+
+Normative, *EARS* style. IDs `WSC-NNN` are unique in this slug and never reused. Names, paths, rules and
+output formats are in `interfaces.toml`, which prevails for those values. **Catalog** means
+`docs/specs/rune-kit-extended-architecture/v1/interfaces.toml`. **The crate** and **module** are used
+as in `rune-kit-extended-architecture@v1`. **Source file** means a file ending in `.rs` under `src/`.
+
+## Workspace and crate
+
+- **WSC-001** The repository root SHALL hold a Cargo workspace whose root package is the crate and whose
+  only other member is the package `xtask`, with `publish = false`. The crate SHALL NOT depend on
+  `xtask`.
+- **WSC-002** The crate's manifest SHALL have the values of `manifest`.
+- **WSC-003** `rust-toolchain.toml` SHALL pin the toolchain of `toolchain`, which equals the toolchain
+  file of the pinned Rune revision.
+- **WSC-004** For every feature of the catalog, the crate SHALL declare a Cargo feature of the same name
+  that enables each feature in its `enables` and `rune-kit/<f>` for each `<f>` in its
+  `rune_kit_features`. It SHALL enable no other Rune Kit feature. The feature `default` SHALL be empty.
+- **WSC-005** For every module of the catalog, the crate SHALL have the source file named by
+  `module_layout`. The file SHALL begin with a module documentation comment.
+- **WSC-006** Each module SHALL be compiled exactly when one feature whose `modules` lists it is
+  enabled, or always when it is in `always_compiled`, with the attribute form of `module_layout`.
+- **WSC-007** `src/lib.rs` SHALL contain `#![forbid(unsafe_code)]`, declare the modules `model` and
+  `view`, and re-export `rune` and `rune_kit` under those names. It SHALL contain no other public item.
+- **WSC-008** The lint settings of `lints` SHALL be in the manifest and in `clippy.toml`.
+
+## Build settings
+
+- **WSC-009** The manifest SHALL contain the profile of `profile`.
+- **WSC-010** `.cargo/config.toml` SHALL set, for each target in `linux_targets`, the linker
+  `scripts/cc-lld.sh`. The script SHALL link with `lld`: with `ld.lld` from the `PATH` where one is
+  found, and otherwise with the `lld` that the active Rust toolchain contains.
+- **WSC-011** The README SHALL show hosts the profile of `profile`, because Cargo applies it only in the
+  top-level project.
+
+## Check command
+
+- **WSC-012** The command `cargo xtask check` SHALL run the steps of `check_steps` in order. It SHALL run
+  every step even after one fails.
+- **WSC-013** Each step and each fitness function SHALL print one line in the format of `output`. When
+  the run ends, the command SHALL print the summary line of `output`.
+- **WSC-014** The command SHALL exit with 0 when every step passed, 1 when a step failed, and 2 when its
+  arguments are wrong.
+- **WSC-015** The command `cargo xtask fitness` SHALL run only the fitness functions. Given identities,
+  it SHALL run only those. If an identity is unknown, then it SHALL print the known ones and exit with 2.
+- **WSC-016** The option `--root <dir>` SHALL make the fitness functions read the repository at
+  `<dir>` instead of the current one.
+- **WSC-017** The fitness functions SHALL read modules, features, layers, `build` and `always_compiled`
+  from the catalog, not from a copy.
+- **WSC-018** Each fitness function of `fitness` SHALL report a violation as one line in the format of
+  `output`, naming the file and line where it has one.
+- **WSC-019** Source scanning SHALL follow `scan`.
+- **WSC-020** Fitness functions of the catalog that this version does not implement SHALL be printed as
+  skipped with the roadmap item that implements them, as `pending_fitness` lists. A skipped function
+  SHALL NOT fail the run.
+
+## Build budget
+
+- **WSC-021** The command `cargo xtask budget` SHALL measure the two times of `build_budget` in the
+  catalog in the target directory `target/budget`, which it empties first, and print them in the format
+  of `output`.
+- **WSC-022** `docs/performance.md` SHALL record each budget measurement with the date, the machine, the
+  Rune revision, both times and the budget.
+
+## Security and data
+
+- **WSC-023** The `xtask` package SHALL start no process other than `cargo` and `rustc`, SHALL write only
+  under `target/`, and SHALL read only files of the repository it checks.
+- **WSC-024** `scripts/cc-lld.sh` SHALL pass its arguments unchanged to the C compiler driver `cc` and
+  start no other program than `cc`, `rustc` and the linker.
+
+**External surfaces and trust boundaries (*STRIDE*):** the check command reads the repository, which a
+contributor controls; it is a development tool and runs with the contributor's rights. Fetching
+dependencies is Cargo's; this version adds no new download. Threats: tampering with the checks
+themselves is visible in review, because they are code in the repository.
+
+**Data and class:** source code of this public repository; class public. **Retention:** build output in
+`target/`, removed by `cargo clean`. **Secrets, authentication, cryptography:** none.
+
+**Rules that do not apply (`PRF-036`):** `SDC-017` (no connections of its own) and `SDC-018` (no
+cryptography).

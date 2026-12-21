@@ -1,0 +1,6 @@
+slug = "workspace-and-checks"
+kind = "feature"
+version = 1
+status = "frozen"
+basis = ["rune-kit-extended-architecture@v1"]
+roadmap = ["F-02"]
