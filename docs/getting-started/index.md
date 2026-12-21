@@ -3,9 +3,10 @@
 > What you can do with the project today.
 
 
-There is no crate to install yet. Installation steps and a first example will
-appear here with the first usable version. The [roadmap](roadmap.md) shows what
-comes first.
+No component is usable yet. The crate exists as a skeleton with every module,
+feature and check in place; installation steps and a first example will appear
+here with the first usable version. The [roadmap](roadmap.md) shows what comes
+first.
 
 ## Evaluate the project
 

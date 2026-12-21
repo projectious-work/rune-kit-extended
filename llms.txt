@@ -10,8 +10,8 @@ Version: planning
 What rune-kit-extended is meant to become, and how it is designed.
 
 - [Getting started](https://projectious-work.github.io/rune-kit-extended/docs/getting-started/): What you can do with the project today.
-- [Scope](https://projectious-work.github.io/rune-kit-extended/docs/scope/): Planned capabilities, what Rune already provides, and non-goals.
-- [Architecture](https://projectious-work.github.io/rune-kit-extended/docs/architecture/): Dependency direction, design tokens, features and design principles.
+- [Scope](https://projectious-work.github.io/rune-kit-extended/docs/scope/): What the library will provide, on which platforms, and what it will not do.
+- [Architecture](https://projectious-work.github.io/rune-kit-extended/docs/architecture/): Dependencies, layers, Cargo features, design tokens, state ownership and build settings.
 - [Roadmap](https://projectious-work.github.io/rune-kit-extended/docs/roadmap/): Planned milestones in order, without dates.
 
 ## Releases
