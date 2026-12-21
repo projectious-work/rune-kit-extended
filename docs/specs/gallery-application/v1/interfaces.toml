@@ -120,27 +120,26 @@ requirements = ["GAL-014", "GAL-015", "GAL-025"]
 container_packages = ["xvfb", "x11-apps", "mesa-vulkan-drivers", "libvulkan1", "libxkbcommon-x11-0", "libx11-xcb1"]
 
 [macos]
-target = "aarch64-apple-darwin"
+script = "scripts/build-macos.sh"
+host = "macOS with the Xcode command line tools; run outside the container"
+pattern = "aibox lts/v0 scripts/build-macos.sh"
+targets = ["aarch64-apple-darwin", "x86_64-apple-darwin"]
 profile = "release"
-linker = "scripts/cc-ld64.sh: translates rustc's cc-style arguments for <sysroot>/lib/rustlib/<host>/bin/gcc-ld/ld64.lld and adds -syslibroot <sdk> and -platform_version macos <min> <sdk version>"
+build_folder = "target/macos (CARGO_TARGET_DIR), separate from the container's folders"
 minimum_macos = "11.0"
-requirements = ["GAL-018", "GAL-019", "GAL-020"]
-
-[macos.sdk]
-variable = "MACOS_SDK"
-default = ".local/macos-sdk/MacOSX.sdk"
-found_when = "the folder contains SDKSettings.json and usr/lib/libSystem.tbd"
-instruction = "On the Mac, in the repository folder: mkdir -p .local/macos-sdk && ditto \"$(xcrun --sdk macosx --show-sdk-path)\" .local/macos-sdk/MacOSX.sdk"
+prerequisites = "Rust toolchain of rust-toolchain.toml: curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh"
+requirements = ["GAL-018", "GAL-019", "GAL-022"]
 
 [macos.bundle]
-path = "target/gallery/macos/rune-kit-extended Gallery.app"
+path = "target/gallery/macos/<target>/rune-kit-extended Gallery.app"
+checksum = "target/gallery/macos/<target>/rune-kit-extended Gallery.app.zip.sha256, over a zip of the bundle"
 files = ["Contents/Info.plist", "Contents/MacOS/gallery"]
 info_plist = { CFBundleName = "rune-kit-extended Gallery", CFBundleIdentifier = "work.projectious.rune-kit-extended.gallery", CFBundleExecutable = "gallery", CFBundlePackageType = "APPL", CFBundleShortVersionString = "<crate version>", LSMinimumSystemVersion = "11.0", NSHighResolutionCapable = true }
 
 [output]
 snapshot = "snapshot <path> (<width>x<height>)"
 window = "window ok: <path>"
-macos = "macos ok: <bundle path>, <size> MB, Rune <12-character revision>, <seconds> s"
+macos = "macos ok: <target>: <bundle path>, <size> MB, Rune <12-character revision>, <seconds> s"
 failure = "gallery: <reason>"
 exit = { pass = 0, fail = 1, usage = 2 }
 streams = "result lines to standard output; failures and usage errors to standard error"
@@ -155,7 +154,7 @@ name = "cargo xtask gallery window"
 requirements = ["GAL-014", "GAL-015"]
 
 [[command]]
-name = "cargo xtask gallery macos"
+name = "scripts/build-macos.sh (on the Mac)"
 requirements = ["GAL-018", "GAL-019", "GAL-020", "GAL-021"]
 
 [[document]]
@@ -163,5 +162,5 @@ path = "docs/gallery.md"
 requirements = ["GAL-023"]
 
 [ignored]
-paths = [".local/", "target/"]
+paths = ["target/"]
 requirements = ["GAL-024"]

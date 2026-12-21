@@ -35,28 +35,31 @@ Each journey is observable; the cited requirements make it testable.
 2. `charts-neutral-dark.png` shows the dark appearance on the navigation and the page at once
    (`GAL-006`).
 
-## J4 Build the macOS bundle
+## J4 Build the macOS bundles on the Mac
 
-1. Without an SDK, run `cargo xtask gallery macos`: it exits with 2 and prints the copy instruction of
-   `macos.sdk` (`GAL-020`).
-2. The owner runs that instruction once on the Mac. Run the command again in the container: it builds
-   the gallery for `aarch64-apple-darwin` in release, writes the bundle of `macos.bundle`, prints
-   `macos ok` with path, size, revision and time, and exits with 0 (`GAL-018`, `GAL-021`).
-3. `Contents/MacOS/gallery` is an `arm64` Mach-O file with a code signature load command, and
-   `Info.plist` holds the keys of `macos.bundle` (`GAL-019`).
-4. `git status` shows neither the SDK nor the bundle, and the bundle contains no SDK file (`GAL-024`).
-5. `cargo xtask budget` still passes, and the Linux build of the crate has the same Rune and Rune Kit
-   features as before (`GAL-022`).
-6. The owner opens the bundle from the repository folder on the Mac (no test in this version).
+1. Run `scripts/build-macos.sh` in the container: it exits with 1 and says it must run on macOS
+   (`GAL-019`).
+2. On the Mac, in the repository folder, run it with Rust installed: it builds both targets in
+   parallel in release, writes one bundle per target of `macos.targets` with its checksum, prints a
+   `macos ok` line per target, and exits with 0 (`GAL-018`, `GAL-021`).
+3. Break the build for `x86_64-apple-darwin` only (for example with a target-specific compile error in
+   a copy): the script prints that target's log, still finishes `aarch64-apple-darwin`, and exits with 1
+   (`GAL-020`).
+4. `Info.plist` holds the keys of `macos.bundle`; `git status` shows no output files (`GAL-024`).
+5. In the container, `cargo xtask budget` still passes and its build folders are untouched by the Mac
+   build (`GAL-022`).
+6. The owner opens the bundle for the Mac's architecture (no automated test in this version).
 
 ## J5 Read the guide
 
-1. `docs/gallery.md` explains the three commands, the one-time SDK copy, the bundle's place on the Mac,
-   and that the macOS build is a review build that does not change the support level (`GAL-023`).
+1. `docs/gallery.md` explains the two commands, the Mac script and its prerequisites, where the bundles
+   appear, and that the macOS build is a review build that does not change the support level
+   (`GAL-023`).
 
 ## J6 Safe by construction
 
 1. A review of `xtask/src` shows that `cargo xtask gallery` starts only `cargo`, the gallery, `Xvfb`
-   and `xwd`, writes only under `target/`, and starts `Xvfb` with `-nolisten tcp` (`GAL-025`).
+   and `xwd`, writes only under `target/`, and starts `Xvfb` with `-nolisten tcp` (`GAL-025`); a review
+   of `scripts/build-macos.sh` shows it writes only its build folder and bundle folder (`GAL-024`).
 2. A review of `examples/gallery/` shows no file, process, network or clock access and only synthetic
    fixtures (`GAL-010`, `GAL-026`).

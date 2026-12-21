@@ -53,33 +53,39 @@ example `gallery` of the catalog (`RKA-002`, `RKA-053`). **Appearance** is one o
 
 ## The macOS build
 
-- **GAL-018** `cargo xtask gallery macos` SHALL build the gallery for `macos.target` with the profile
-  of `macos.profile` on Linux, linking with the toolchain's `ld64.lld` through `scripts/cc-ld64.sh`, and
-  SHALL write the application bundle of `macos.bundle` with the files and `Info.plist` keys listed there.
-- **GAL-019** The executable in the bundle SHALL be a Mach-O file for `arm64` with a code signature
-  load command (ad-hoc signature), so that the Mac starts it without signing on the Mac.
-- **GAL-020** The command SHALL find the macOS SDK in the environment variable or default folder of
-  `macos.sdk`. If no SDK is found there, then it SHALL exit with 2 and print the copy instruction of
-  `macos.sdk.instruction`.
-- **GAL-021** The command SHALL print the bundle path and size, the Rune revision and the build time in
-  the format of `output`, and SHALL NOT start the application.
-- **GAL-022** Building for macOS SHALL leave the Linux build, its features and its build settings
-  unchanged, and the build budget of `workspace-and-checks@v1` (`WSC-021`) SHALL still hold.
+The macOS build follows the host script of the aibox repository (`scripts/build-macos.sh` on its
+`lts/v0` line): it runs on the Mac, outside the container, with the Mac's own Rust and Xcode command line
+tools.
+
+- **GAL-018** `scripts/build-macos.sh` SHALL build the gallery in the profile of `macos.profile` for each
+  target of `macos.targets`, in parallel, with the build folder of `macos.build_folder`, and SHALL write
+  for each target the application bundle of `macos.bundle` with the files and `Info.plist` keys listed
+  there.
+- **GAL-019** If the script does not run on macOS, or `cargo` is missing, then it SHALL exit with 1 and
+  print the reason and, for a missing `cargo`, the install hint of `macos.prerequisites`. It SHALL add a
+  missing Rust target with `rustup target add`.
+- **GAL-020** When a target fails to build, the script SHALL print that target's build log, build the
+  other targets to the end, and exit with 1.
+- **GAL-021** The script SHALL print, per target, the bundle path, its size and a SHA-256 checksum file
+  next to it, and the Rune revision, in the format of `output`; it SHALL NOT start the application.
+- **GAL-022** The macOS build SHALL leave the Linux build, its features and its build settings
+  unchanged, and SHALL NOT write into the build folders the container uses, so the build budget of
+  `workspace-and-checks@v1` (`WSC-021`) still holds.
 
 ## Documentation
 
-- **GAL-023** The document of `document` SHALL explain how to run each command, how the owner copies the
-  SDK once, where the bundle appears on the Mac, and that the macOS build is a review build: it does not
+- **GAL-023** The document of `document` SHALL explain how to run each command and the script, the
+  Mac's prerequisites, where the bundles appear, and that the macOS build is a review build: it does not
   change the support level of macOS in the compatibility record.
 
 ## Security and data
 
-- **GAL-024** The SDK folder and every output folder SHALL be ignored by Git, and no file of the SDK
-  SHALL be committed or copied into the bundle.
+- **GAL-024** Every output folder SHALL be ignored by Git, and the script SHALL write only under
+  `macos.build_folder` and `macos.bundle`'s folder.
 - **GAL-025** `cargo xtask gallery` SHALL start only `cargo`, the gallery itself, and the programs of
   `window_test.programs`, SHALL write only under `target/`, and SHALL start the virtual display without
   network listeners.
 - **GAL-026** The stories and fixtures the gallery shows SHALL contain synthetic data only.
 
 **Rules that do not apply (`PRF-036`):** the gallery handles no personal data, credentials, network
-traffic or cryptography; the SDK is a build input that stays on the owner's machines.
+traffic or cryptography. The bundles are ad-hoc signed by the Mac's linker and are not distributed.
