@@ -1,6 +1,7 @@
 # Interface catalog of workspace-and-checks (feature v1).
 catalog_version = 1
 architecture_catalog = "docs/specs/rune-kit-extended-architecture/v1/interfaces.toml"
+linux_targets = ["x86_64-unknown-linux-gnu", "aarch64-unknown-linux-gnu"]
 
 [toolchain]
 channel = "1.99.1"
@@ -48,7 +49,6 @@ section = 'profile.dev.package."*"'
 values = { debug = false, codegen-units = 16 }
 requirements = ["WSC-009", "WSC-011"]
 
-linux_targets = ["x86_64-unknown-linux-gnu", "aarch64-unknown-linux-gnu"]
 
 # --- Check command (WSC-012) ---
 
