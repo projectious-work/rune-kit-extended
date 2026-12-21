@@ -2,11 +2,11 @@
 
 **Higher-level, brand-independent UI components and data visualization for [Rune](https://github.com/anomalyco/rune), the native Rust UI framework.**
 
-![Status: planning](https://img.shields.io/badge/status-planning-E05232)
+![Status: discovery](https://img.shields.io/badge/status-discovery-E05232)
 [![License: MIT](https://img.shields.io/badge/license-MIT-1d3352)](LICENSE)
 
 > [!IMPORTANT]
-> **Project status: planning.** The crate exists as a skeleton: every module and
+> **Project status: discovery.** The crate exists as a skeleton: every module and
 > feature is declared, but none has components yet. Nothing is released or
 > published on crates.io. Everything below marked as planned describes intent,
 > not shipped behavior.

@@ -1,91 +1,113 @@
 ---
 title: Architecture
-description: "Dependency direction, design tokens, features and design principles."
+description: "Dependencies, layers, Cargo features, design tokens, state ownership and build settings."
 weight: 30
 icon: sitemap
 ---
 
-This page describes the intended design. It will be updated when the first code
-confirms or changes it.
+This page follows the frozen architecture,
+[`rune-kit-extended-architecture@v1`](https://github.com/projectious-work/rune-kit-extended/tree/main/docs/specs/rune-kit-extended-architecture/v1),
+and its [decision records](https://github.com/projectious-work/rune-kit-extended/tree/main/docs/adrs).
+The crate exists as a skeleton: every module is in place and empty until the
+roadmap item that fills it.
 
 ## Dependency direction
 
 ```mermaid
 flowchart TD
     APP[Your application] --> EXT[rune-kit-extended]
-    APP --> TH[Theme]
+    APP --> TH[Theme, optional]
     TH --> EXT
     TH --> KIT[rune-kit]
     EXT --> KIT
-    EXT --> HEAD[rune-headless]
-    KIT --> HEAD
     KIT --> RUNE[rune]
-    HEAD --> RUNE
+    EXT --> RUNE
 ```
 
-Arrows mean "depends on". `rune-kit-extended` never depends on a theme. You can
-use it with neutral defaults, with your own theme, or with
-[rune-theme-projectious](https://github.com/projectious-work/rune-theme-projectious).
+Arrows mean "depends on". `rune-kit-extended` never depends on a theme. Without a
+theme, every component uses neutral values derived from Rune Kit's `Kit`.
 
-All Rune crates must come from one revision. Two revisions in one build produce
-incompatible types.
+All Rune crates come from one pinned revision, currently
+[`834d403`](https://github.com/anomalyco/rune/commit/834d403ecb1afe59c8ede55881e1de23bc844483).
+Two revisions in one build would produce incompatible types. The crate re-exports
+`rune` and `rune_kit`, so an application can use the same revision.
+
+## One crate, two layers
+
+The library is one crate, released as Git tags, with two layers:
+
+- **Model** (`rune_kit_extended::model::*`): data, validation, scales, layout and
+  algorithms. It uses no Rune item, so its tests need no window, GPU or theme.
+- **View** (`rune_kit_extended::view::*`): Rune components, design tokens, messages
+  and drawing. Only `view::render` talks to Rune's drawing and input functions, so
+  a change in Rune stays in one place.
+
+`cargo xtask check` enforces these rules on every change, together with
+formatting, Clippy, documentation and tests.
+
+## Cargo features
+
+Everything beyond the basics is optional, so an application compiles only what it
+uses:
+
+| Feature | Provides |
+|---|---|
+| `patterns` | forms, property inspector, pagination, command palette, states |
+| `workbench` | dashboard and application layouts |
+| `data-grid` | the data grid, with copy, paste and delimited text |
+| `charts-core` | the plot engine and charts; `charts-financial`, `charts-statistical` and `charts-network` add chart families |
+| `planning` | Gantt, roadmap, calendar and resource views |
+| `document-view` | the document viewer |
+| `diagrams` | diagram and graph views |
+| `embeds` | chart and plan blocks inside documents |
+| `export` | CSV, TSV and PNG export actions |
+| `stories` | the story catalogue for galleries |
+| `serde` | serialization of models and view states |
 
 ## Design tokens
 
 Rune Kit lets other crates attach typed tokens to its `Kit` through the `KitExt`
-trait. This library will use that mechanism:
+trait. Each component group has a token type with a neutral default derived from
+the base `Kit`. A theme overrides values with `Kit::with_ext` or `Kit::set_ext`.
+The token contract is frozen before the first release, so themes can rely on it.
 
-- **Schema:** the library defines the tokens a component needs, such as the color
-  of a chart's grid lines.
-- **Default:** the library derives a neutral value from the base `Kit`, so
-  components work without a special theme.
-- **Override:** a theme sets its own value with `Kit::with_ext` or `Kit::set_ext`.
+## The application owns the data
 
-The sketch below shows the idea. The type does not exist yet:
+The application stores its data and each view's state, such as selection, sort
+order and scroll position. A view reports every completed action as one event. A
+change is a proposal with the old and new value: the application applies it,
+ignores it, or marks the item as pending, which the view draws in a pending
+style. Undo is a matter of keeping the proposals.
 
-```rust
-use rune::Color;
-use rune_kit::{Kit, KitExt};
+## One plot engine
 
-#[derive(Clone, Debug)]
-pub struct ChartTokens {
-    pub grid: Color,
-    pub axis_text: Color,
-}
+Charts and planning views share one engine for scales, ticks, viewports and hit
+testing, drawn with Rune's own shapes. It follows ideas from D3 and Vega-Lite but
+uses no code from them. A rendering trial measures its speed before it is built
+in detail.
 
-impl KitExt for ChartTokens {
-    fn derive(kit: &Kit) -> Self {
-        Self {
-            grid: kit.c.border_weak,
-            axis_text: kit.c.text_weak,
-        }
-    }
-}
+## Build settings
+
+Rune is large. These settings keep a cold build of the crate with all features and
+its tests at about one minute, and a rebuild after a test change at about two
+seconds:
+
+```toml
+[profile.dev.package."*"]
+debug = false
+codegen-units = 16
 ```
 
-## Cargo features
-
-Large subsystems will be optional. An application that only needs pagination
-should not have to compile a chart engine. Feature names are not decided yet.
-
-## State ownership
-
-Components will report changes as typed events. The application will own its data,
-persistence and undo history. Data models will work and be testable without a
-window.
+Rune and Rune Kit are used without their default features, and Linux builds link
+with the `lld` that comes with the Rust toolchain. The
+[README](https://github.com/projectious-work/rune-kit-extended#using-the-crate)
+shows the same settings for an application.
 
 ## Design principles
 
-1. Reuse Rune, Rune Headless and Rune Kit before writing something new.
-2. Render natively.
+1. Reuse Rune and Rune Kit before writing something new.
+2. Render natively, without a WebView.
 3. Support the keyboard and assistive technology from the start, and never use
    color as the only signal.
 4. Measure performance before making claims about it.
-5. Keep the library free of hidden network access.
-
-## Upstream baseline
-
-Planning is based on Rune commit
-[`834d403`](https://github.com/anomalyco/rune/commit/834d403ecb1afe59c8ede55881e1de23bc844483)
-of 20 December 2026. Rune is at version 0.0.1 and changes quickly. The project
-will pin one tested revision when code is added.
+5. Keep the library free of hidden file, network or clock access.
