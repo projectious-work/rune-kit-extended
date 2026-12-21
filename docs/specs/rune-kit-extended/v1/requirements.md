@@ -51,7 +51,9 @@ Normative, *EARS* style. IDs `RKE-NNN` are unique in this slug and never reused.
 ## Product capabilities: all components
 
 - **RKE-012** When a host uses a component without a theme, the component SHALL be complete and
-  legible in light and dark appearance, with values derived from the host's Rune `Kit`.
+  legible in light and dark appearance, with values derived from the host's Rune `Kit`. Legible means
+  a contrast ratio of at least 4.5:1 for text, and 3:1 for large text and non-text elements, against
+  their background (WCAG 2.2 level AA).
 - **RKE-013** When a theme overrides the product's design tokens, every component SHALL use the
   overriding values without changes to host code.
 - **RKE-014** The host SHALL own all application data, persistence, authorization and undo history.

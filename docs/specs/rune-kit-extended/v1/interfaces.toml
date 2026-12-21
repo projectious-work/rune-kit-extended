@@ -20,7 +20,7 @@ id = "gallery"
 name = "Component gallery and workbench examples"
 audience = "developers, theme authors, reviewers"
 requirements = ["RKE-003", "RKE-047", "RKE-070", "RKE-071"]
-check = "each available capability has an example that runs in a window and headless; a downstream crate renders a story with its own Kit"
+check = "each available capability has an example whose headless tests pass, and which is run in a window where a machine is available; a downstream crate renders a story with its own Kit"
 
 [[surface]]
 id = "documentation"
