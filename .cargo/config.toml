@@ -1,0 +1,10 @@
+# Link Linux targets with lld (RKA-078, ADR-0007). The script finds lld in the Rust toolchain when the
+# system has none.
+[target.x86_64-unknown-linux-gnu]
+linker = "scripts/cc-lld.sh"
+
+[target.aarch64-unknown-linux-gnu]
+linker = "scripts/cc-lld.sh"
+
+[alias]
+xtask = "run --quiet --package xtask --"

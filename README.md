@@ -6,9 +6,10 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-1d3352)](LICENSE)
 
 > [!IMPORTANT]
-> **Project status: planning.** This repository contains documentation only.
-> There is no crate to install yet, and nothing is published on crates.io.
-> Everything below marked as planned describes intent, not shipped behavior.
+> **Project status: planning.** The crate exists as a skeleton: every module and
+> feature is declared, but none has components yet. Nothing is released or
+> published on crates.io. Everything below marked as planned describes intent,
+> not shipped behavior.
 
 Rune Kit already provides a broad set of components: inputs, virtualized
 tables, an editable grid, dock layouts, a node graph, a timeline, Markdown and
@@ -31,6 +32,45 @@ not fork or replace it.
 
 The [scope page](docs-site/content/docs/scope.md) has the details and the
 non-goals. The [roadmap](docs-site/content/docs/roadmap.md) shows the order of work.
+
+## Using the crate
+
+There is no release yet. Releases will be Git tags, because Rune itself is not on
+crates.io. Every capability area is a Cargo feature, and none is on by default:
+
+```toml
+[dependencies]
+rune-kit-extended = { git = "https://github.com/projectious-work/rune-kit-extended", tag = "v0.1.0", features = ["data-grid"] }
+```
+
+The crate re-exports the Rune revision it is built for, as `rune_kit_extended::rune`
+and `rune_kit_extended::rune_kit`. Use those, so that your application and this
+crate share one Rune.
+
+Rune is large. Add this to your application's `Cargo.toml`, because Cargo applies
+build profiles only from the top-level project. It builds dependencies without
+debug information. In our measurements, this setting together with lean Rune
+features and the `lld` linker cut a cold build from 24 to under 3 minutes:
+
+```toml
+[profile.dev.package."*"]
+debug = false
+codegen-units = 16
+```
+
+On Linux, linking with `lld` is also much faster than with GNU `ld`; see
+[`scripts/cc-lld.sh`](scripts/cc-lld.sh).
+
+## Development
+
+Run the fast gate before every pull request. It checks formatting, Clippy,
+documentation, tests and the architecture's structure rules:
+
+```bash
+cargo xtask check            # everything
+cargo xtask fitness          # only the structure rules
+cargo xtask budget           # cold-build and rebuild time against the budget
+```
 
 ## How it fits together
 

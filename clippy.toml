@@ -1,0 +1,20 @@
+too-many-lines-threshold = 100
+allow-unwrap-in-tests = true
+allow-expect-in-tests = true
+
+# The library uses no file system, network, process, thread, environment or clock (RKA-019, RKA-036,
+# RKA-055). The fitness function no-ambient-access also checks the paths.
+disallowed-methods = [
+  "std::time::SystemTime::now",
+  "std::time::Instant::now",
+  "std::thread::spawn",
+  "std::env::var",
+  "std::env::vars",
+  "std::process::Command::new",
+  "std::fs::read",
+  "std::fs::read_to_string",
+  "std::fs::write",
+  "std::fs::File::open",
+  "std::fs::File::create",
+  "std::net::TcpStream::connect",
+]
