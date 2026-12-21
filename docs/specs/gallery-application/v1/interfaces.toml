@@ -1,0 +1,167 @@
+# gallery-application: interface catalog (feature, v1). Prevails for the values it names.
+
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v1/interfaces.toml"
+area_features = "a story belongs to the area whose page lists its feature in `features`"
+roadmap_items = "`roadmap` of a page lists the planned roadmap items of its area; ideas are not listed"
+
+[example]
+name = "gallery"
+path = "examples/gallery/main.rs"
+modules = "further files under examples/gallery/, each with a module documentation comment"
+required_features = "every feature of the catalog, in Cargo's required-features"
+requirements = ["GAL-001"]
+
+[window]
+title = "rune-kit-extended gallery"
+size = [1200.0, 800.0]
+min_size = [800.0, 560.0]
+requirements = ["GAL-001"]
+
+[rune_features]
+# Rune features the gallery needs beyond the crate's, as target-specific dev-dependencies, so the
+# library itself stays backend-neutral (RKA-076). Build-budget impact is measured (GAL-022).
+all = ["embedded-fonts", "headless", "devtools"]
+linux = ["x11"]
+macos = ["metal-backend"]
+requirements = ["GAL-001", "GAL-013", "GAL-022"]
+
+[[page]]
+id = "overview"
+title = "Overview"
+features = []
+roadmap = []
+
+[[page]]
+id = "patterns"
+title = "Forms and patterns"
+features = ["patterns"]
+roadmap = ["F-05", "F-06", "F-07"]
+
+[[page]]
+id = "data-grid"
+title = "Data grid"
+features = ["data-grid", "export"]
+roadmap = ["F-08", "F-14", "F-15"]
+
+[[page]]
+id = "charts"
+title = "Charts"
+features = ["charts-core", "charts-financial", "charts-statistical", "charts-network"]
+roadmap = ["F-10", "F-11", "F-12", "F-16", "F-17"]
+
+[[page]]
+id = "planning"
+title = "Planning"
+features = ["planning"]
+roadmap = ["F-13", "F-18", "F-19"]
+
+[[page]]
+id = "documents"
+title = "Documents"
+features = ["document-view", "embeds"]
+roadmap = ["F-09", "F-20"]
+
+[[page]]
+id = "diagrams"
+title = "Diagrams and graphs"
+features = ["diagrams"]
+roadmap = []
+
+[[page]]
+id = "workbench"
+title = "Workbench layouts"
+features = ["workbench"]
+roadmap = ["F-21", "F-37"]
+
+[empty_state]
+title = "No component yet"
+body = "Planned in <roadmap items, comma-separated>. See the roadmap."
+body_without_items = "Not yet planned in the roadmap."
+requirements = ["GAL-005"]
+
+[[appearance]]
+id = "neutral-light"
+kit = "rune_kit::Kit::neutral(false)"
+
+[[appearance]]
+id = "neutral-dark"
+kit = "rune_kit::Kit::neutral(true)"
+
+[[appearance]]
+id = "test-kit"
+kit = "the test Kit of RKA-073, with every token of the library's token groups replaced"
+
+[scene]
+names = "<page id>-<appearance id>, for every page and appearance (24 scenes)"
+requirements = ["GAL-007", "GAL-013"]
+
+[accessibility]
+navigation = { role = "list", name = "Pages" }
+navigation_entry = { role = "button", name = "<page title>", state = "selected for the current page" }
+appearance_control = { role = "radiogroup", name = "Appearance" }
+page = { role = "region", name = "<page title>" }
+empty_state = { role = "status", name = "No component yet" }
+keys = "Tab and Shift+Tab move between navigation, appearance control and page; Up and Down move in the navigation and select the page; Left and Right change the appearance"
+requirements = ["GAL-008", "GAL-011", "GAL-012"]
+
+[snapshots]
+folder = "target/gallery/snapshots"
+file = "<scene>.png"
+window_file = "window.png"
+requirements = ["GAL-013", "GAL-014"]
+
+[window_test]
+display = "Xvfb :<n> -screen 0 1280x900x24 -nolisten tcp, with <n> the first free number from 90"
+renderer = "Mesa llvmpipe through Vulkan (software)"
+settle_s = 8
+programs = ["Xvfb", "xwd"]
+requirements = ["GAL-014", "GAL-015", "GAL-025"]
+
+container_packages = ["xvfb", "x11-apps", "mesa-vulkan-drivers", "libvulkan1", "libxkbcommon-x11-0", "libx11-xcb1"]
+
+[macos]
+target = "aarch64-apple-darwin"
+profile = "release"
+linker = "scripts/cc-ld64.sh: translates rustc's cc-style arguments for <sysroot>/lib/rustlib/<host>/bin/gcc-ld/ld64.lld and adds -syslibroot <sdk> and -platform_version macos <min> <sdk version>"
+minimum_macos = "11.0"
+requirements = ["GAL-018", "GAL-019", "GAL-020"]
+
+[macos.sdk]
+variable = "MACOS_SDK"
+default = ".local/macos-sdk/MacOSX.sdk"
+found_when = "the folder contains SDKSettings.json and usr/lib/libSystem.tbd"
+instruction = "On the Mac, in the repository folder: mkdir -p .local/macos-sdk && ditto \"$(xcrun --sdk macosx --show-sdk-path)\" .local/macos-sdk/MacOSX.sdk"
+
+[macos.bundle]
+path = "target/gallery/macos/rune-kit-extended Gallery.app"
+files = ["Contents/Info.plist", "Contents/MacOS/gallery"]
+info_plist = { CFBundleName = "rune-kit-extended Gallery", CFBundleIdentifier = "work.projectious.rune-kit-extended.gallery", CFBundleExecutable = "gallery", CFBundlePackageType = "APPL", CFBundleShortVersionString = "<crate version>", LSMinimumSystemVersion = "11.0", NSHighResolutionCapable = true }
+
+[output]
+snapshot = "snapshot <path> (<width>x<height>)"
+window = "window ok: <path>"
+macos = "macos ok: <bundle path>, <size> MB, Rune <12-character revision>, <seconds> s"
+failure = "gallery: <reason>"
+exit = { pass = 0, fail = 1, usage = 2 }
+streams = "result lines to standard output; failures and usage errors to standard error"
+requirements = ["GAL-013", "GAL-014", "GAL-015", "GAL-020", "GAL-021"]
+
+[[command]]
+name = "cargo xtask gallery snapshots"
+requirements = ["GAL-013"]
+
+[[command]]
+name = "cargo xtask gallery window"
+requirements = ["GAL-014", "GAL-015"]
+
+[[command]]
+name = "cargo xtask gallery macos"
+requirements = ["GAL-018", "GAL-019", "GAL-020", "GAL-021"]
+
+[[document]]
+path = "docs/gallery.md"
+requirements = ["GAL-023"]
+
+[ignored]
+paths = [".local/", "target/"]
+requirements = ["GAL-024"]
