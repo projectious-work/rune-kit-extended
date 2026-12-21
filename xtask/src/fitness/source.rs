@@ -1,6 +1,7 @@
 //! Fitness functions that scan source files (`scan` in the specification).
 
-use super::{Ctx, SourceFile, Violation};
+use super::{Ctx, Failure, FileText, LINK_MESSAGE, Outcome, SourceFile, Violation};
+use crate::catalog::Catalog;
 use crate::scan::{self, Tok};
 use std::collections::BTreeSet;
 
@@ -19,16 +20,23 @@ pub fn module_path(rel: &str) -> Vec<String> {
     parts
 }
 
+/// The catalog module of a module path such as `["view", "charts", "axis"]`: `view.charts`, where
+/// the first part is the directory of a layer of the catalog. `None` for the crate root, layer
+/// files and paths outside every layer.
+fn module_at(catalog: &Catalog, path: &[String]) -> Option<String> {
+    let layer = catalog.layer_of_dir(path.first()?)?;
+    (path.len() >= 2).then(|| format!("{}.{}", layer.id, path[1]))
+}
+
 /// The catalog module a file belongs to, such as `view.charts`; `None` for the crate root and layer
 /// files.
-pub fn module_of(rel: &str) -> Option<String> {
-    let p = module_path(rel);
-    (p.len() >= 2).then(|| format!("{}.{}", p[0], p[1]))
+pub fn module_of(catalog: &Catalog, rel: &str) -> Option<String> {
+    module_at(catalog, &module_path(rel))
 }
 
 /// The module that a path refers to, after resolving `crate`, `self` and `super` (`scan` in the
 /// specification).
-fn target_module(file_path: &[String], segments: &[String]) -> Option<String> {
+fn target_module(catalog: &Catalog, file_path: &[String], segments: &[String]) -> Option<String> {
     let mut base: Vec<String> = match segments.first().map(String::as_str) {
         Some("crate") => Vec::new(),
         Some("self" | "super") => file_path.to_vec(),
@@ -49,15 +57,24 @@ fn target_module(file_path: &[String], segments: &[String]) -> Option<String> {
         rest = &rest[1..];
     }
     base.extend(rest.iter().cloned());
-    (base.len() >= 2 && (base[0] == "model" || base[0] == "view"))
-        .then(|| format!("{}.{}", base[0], base[1]))
+    module_at(catalog, &base)
 }
 
-/// `module-dependencies`.
-pub fn module_dependencies(ctx: &Ctx) -> Result<Vec<Violation>, String> {
-    let mut out = Vec::new();
-    for f in ctx.sources()? {
-        let Some(own) = module_of(&f.rel) else {
+/// `module-dependencies`: the use paths of each module file, and the catalog graph, which must be
+/// acyclic (`RKA-005`).
+pub fn module_dependencies(ctx: &Ctx) -> Outcome {
+    let (files, mut out) = ctx.sources()?;
+    if let Some(cycle) = ctx.catalog.dependency_cycle() {
+        out.push(Violation::in_file(
+            crate::catalog::ARCHITECTURE,
+            format!(
+                "the module graph of depends_on and optional_depends_on has a cycle: {}",
+                cycle.join(" -> ")
+            ),
+        ));
+    }
+    for f in files {
+        let Some(own) = module_of(&ctx.catalog, &f.rel) else {
             continue;
         };
         let allowed = ctx
@@ -79,7 +96,7 @@ pub fn module_dependencies(ctx: &Ctx) -> Result<Vec<Violation>, String> {
             if p.grouped {
                 continue;
             }
-            if let Some(target) = target_module(&file_path, &p.segments)
+            if let Some(target) = target_module(&ctx.catalog, &file_path, &p.segments)
                 && target != own
                 && !allowed.contains(&target)
             {
@@ -100,34 +117,44 @@ fn dedup(mut v: Vec<Violation>) -> Vec<Violation> {
     v
 }
 
-/// Names of the crate's dependencies as they appear in paths: `-` replaced by `_`.
-fn dependency_names(ctx: &Ctx) -> Result<BTreeSet<String>, String> {
-    let text = std::fs::read_to_string(ctx.root.join("Cargo.toml"))
-        .map_err(|e| format!("Cargo.toml: {e}"))?;
-    let t: toml::Table = text.parse().map_err(|e| format!("Cargo.toml: {e}"))?;
+/// The dependency names of a manifest (`crate_names`): its `[dependencies]` and
+/// `[dev-dependencies]` and those of every `[target.<cfg>]`, with `-` replaced by `_`.
+fn manifest_crate_names(manifest: &toml::Table) -> BTreeSet<String> {
+    let mut tables: Vec<&toml::Table> = vec![manifest];
+    if let Some(targets) = manifest.get("target").and_then(toml::Value::as_table) {
+        tables.extend(targets.values().filter_map(toml::Value::as_table));
+    }
     let mut names = BTreeSet::new();
-    for section in ["dependencies", "dev-dependencies"] {
-        if let Some(deps) = t.get(section).and_then(toml::Value::as_table) {
-            names.extend(deps.keys().map(|k| k.replace('-', "_")));
+    for t in tables {
+        for section in ["dependencies", "dev-dependencies"] {
+            if let Some(deps) = t.get(section).and_then(toml::Value::as_table) {
+                names.extend(deps.keys().map(|k| k.replace('-', "_")));
+            }
         }
     }
-    Ok(names)
+    names
+}
+
+/// Names of the crate's dependencies as they appear in paths.
+fn crate_names(ctx: &Ctx) -> Result<BTreeSet<String>, Failure> {
+    let text = std::fs::read_to_string(ctx.root.join("Cargo.toml"))
+        .map_err(|e| Failure::Setup(format!("Cargo.toml: {e}")))?;
+    let t: toml::Table = text
+        .parse()
+        .map_err(|e| Failure::Setup(format!("Cargo.toml: {e}")))?;
+    Ok(manifest_crate_names(&t))
 }
 
 /// `model-without-rune`.
-pub fn model_without_rune(ctx: &Ctx) -> Result<Vec<Violation>, String> {
-    let deps = dependency_names(ctx)?;
-    let allowed: BTreeSet<String> = ctx
-        .catalog
-        .layer_may_use
-        .get("model")
-        .map(|s| s.iter().map(|n| n.replace('-', "_")).collect())
-        .unwrap_or_default();
-    let mut out = Vec::new();
-    for f in ctx.sources()? {
-        if module_path(&f.rel).first().map(String::as_str) != Some("model") {
-            continue;
-        }
+pub fn model_without_rune(ctx: &Ctx) -> Outcome {
+    let deps = crate_names(ctx)?;
+    let model = ctx.catalog.layer("model").ok_or(Failure::Setup(format!(
+        "{}: no [[layer]] model",
+        crate::catalog::ARCHITECTURE
+    )))?;
+    let allowed: BTreeSet<String> = model.may_use.iter().map(|n| n.replace('-', "_")).collect();
+    let (files, mut out) = ctx.sources()?;
+    for f in files.iter().filter(|f| f.rel.starts_with(&model.path)) {
         for p in scan::paths(&f.tokens) {
             let first = &p.segments[0];
             if deps.contains(first) && !allowed.contains(first) {
@@ -146,39 +173,31 @@ fn outside(rel: &str, dir_or_file: &str) -> bool {
     rel != format!("{dir_or_file}.rs") && !rel.starts_with(&format!("{dir_or_file}/"))
 }
 
-fn each_token(
+/// Whether `segments` holds `a` directly followed by `b`.
+fn has_pair(segments: &[String], a: &str, b: impl Fn(&str) -> bool) -> bool {
+    segments.windows(2).any(|w| w[0] == a && b(&w[1]))
+}
+
+/// Calls `f` with each path of the files that `keep` accepts, groups expanded.
+fn each_path(
     files: &[SourceFile],
     keep: impl Fn(&str) -> bool,
-    mut f: impl FnMut(&SourceFile, usize),
+    mut f: impl FnMut(&str, &scan::Path),
 ) {
     for file in files.iter().filter(|s| keep(&s.rel)) {
-        for i in 0..file.tokens.len() {
-            f(file, i);
+        for p in scan::paths(&file.tokens).iter().filter(|p| !p.grouped) {
+            f(&file.rel, p);
         }
     }
 }
 
-fn pair(file: &SourceFile, i: usize, a: &str) -> Option<String> {
-    let t = &file.tokens;
-    (t[i].ident() == Some(a) && t.get(i + 1).map(|x| &x.tok) == Some(&Tok::PathSep))
-        .then(|| {
-            t.get(i + 2)
-                .and_then(scan::Token::ident)
-                .map(str::to_string)
-        })
-        .flatten()
-}
-
 /// `render-boundary`.
-pub fn render_boundary(ctx: &Ctx) -> Result<Vec<Violation>, String> {
-    let files = ctx.sources()?;
-    let mut out = Vec::new();
-    each_token(
-        &files,
-        |r| outside(r, "src/view/render"),
-        |file, i| {
-            let tok = &file.tokens[i];
-            let Some(name) = tok.ident() else { return };
+pub fn render_boundary(ctx: &Ctx) -> Outcome {
+    let (files, mut out) = ctx.sources()?;
+    let keep = |r: &str| outside(r, "src/view/render");
+    for file in files.iter().filter(|s| keep(&s.rel)) {
+        for tok in &file.tokens {
+            let Some(name) = tok.ident() else { continue };
             let banned = matches!(
                 name,
                 "canvas" | "Shape" | "clip_rounded" | "on_wheel" | "wheel_event"
@@ -190,118 +209,124 @@ pub fn render_boundary(ctx: &Ctx) -> Result<Vec<Violation>, String> {
                     format!("{name} is allowed only in view.render"),
                 ));
             }
-            if pair(file, i, "text").as_deref() == Some("measure") {
-                out.push(Violation::at(
-                    &file.rel,
-                    tok.line,
-                    "text::measure is allowed only in view.render",
-                ));
-            }
-        },
-    );
-    Ok(out)
+        }
+    }
+    each_path(&files, keep, |rel, p| {
+        if has_pair(&p.segments, "text", |b| b == "measure") {
+            out.push(Violation::at(
+                rel,
+                p.line,
+                "text::measure is allowed only in view.render",
+            ));
+        }
+    });
+    Ok(dedup(out))
 }
 
 /// `no-literal-color`.
-pub fn no_literal_color(ctx: &Ctx) -> Result<Vec<Violation>, String> {
-    let files = ctx.sources()?;
-    let mut out = Vec::new();
-    each_token(
+pub fn no_literal_color(ctx: &Ctx) -> Outcome {
+    let (files, mut out) = ctx.sources()?;
+    each_path(
         &files,
         |r| outside(r, "src/view/tokens"),
-        |file, i| {
-            if let Some(ctor) = pair(file, i, "Color")
-                && (matches!(ctor.as_str(), "hex" | "srgb" | "srgba" | "srgba_u8")
-                    || ctor.starts_with("oklch"))
-            {
-                let line = file.tokens[i].line;
-                out.push(Violation::at(
-                    &file.rel,
-                    line,
-                    format!("Color::{ctor} is a literal color; use a token"),
-                ));
+        |rel, p| {
+            let literal = |c: &str| {
+                matches!(c, "hex" | "srgb" | "srgba" | "srgba_u8") || c.starts_with("oklch")
+            };
+            for w in p.segments.windows(2) {
+                if w[0] == "Color" && literal(&w[1]) {
+                    out.push(Violation::at(
+                        rel,
+                        p.line,
+                        format!("Color::{} is a literal color; use a token", w[1]),
+                    ));
+                }
             }
         },
     );
-    Ok(out)
+    Ok(dedup(out))
 }
 
-/// `no-ambient-access`.
-pub fn no_ambient_access(ctx: &Ctx) -> Result<Vec<Violation>, String> {
-    let files = ctx.sources()?;
-    let mut out = Vec::new();
-    each_token(
+/// `no-ambient-access`: on the expanded paths, so that `use std::{fs, env};` counts.
+pub fn no_ambient_access(ctx: &Ctx) -> Outcome {
+    let (files, mut out) = ctx.sources()?;
+    each_path(
         &files,
         |_| true,
-        |file, i| {
-            let line = file.tokens[i].line;
-            if let Some(m) = pair(file, i, "std")
-                && matches!(m.as_str(), "fs" | "net" | "process" | "thread" | "env")
+        |rel, p| {
+            if let [first, second, ..] = p.segments.as_slice()
+                && first == "std"
+                && matches!(second.as_str(), "fs" | "net" | "process" | "thread" | "env")
             {
                 out.push(Violation::at(
-                    &file.rel,
-                    line,
-                    format!("std::{m} is not allowed in the library"),
+                    rel,
+                    p.line,
+                    format!("std::{second} is not allowed in the library"),
                 ));
             }
             for clock in ["SystemTime", "Instant"] {
-                if pair(file, i, clock).as_deref() == Some("now") {
+                if has_pair(&p.segments, clock, |b| b == "now") {
                     out.push(Violation::at(
-                        &file.rel,
-                        line,
+                        rel,
+                        p.line,
                         format!("{clock}::now reads the clock; take the time as input"),
                     ));
                 }
             }
         },
     );
-    Ok(out)
+    Ok(dedup(out))
 }
 
-/// `no-glob-reexport`.
-pub fn no_glob_reexport(ctx: &Ctx) -> Result<Vec<Violation>, String> {
-    let mut out = Vec::new();
-    for f in ctx.sources()? {
+/// The index of the `use` of a `pub use` or `pub(...) use` that starts at `i`, if one does.
+fn pub_use_at(t: &[scan::Token], i: usize) -> Option<usize> {
+    if t[i].ident() != Some("pub") {
+        return None;
+    }
+    let mut j = i + 1;
+    if t.get(j).map(|x| &x.tok) == Some(&Tok::Punct('(')) {
+        while j < t.len() && t[j].tok != Tok::Punct(')') {
+            j += 1;
+        }
+        j += 1;
+    }
+    (t.get(j).and_then(scan::Token::ident) == Some("use")).then_some(j)
+}
+
+/// `no-glob-reexport`: a glob anywhere in the `pub use`, groups expanded, as in
+/// `pub use rune_kit::{self, *};`.
+pub fn no_glob_reexport(ctx: &Ctx) -> Outcome {
+    let (files, mut out) = ctx.sources()?;
+    for f in &files {
         let t = &f.tokens;
         for i in 0..t.len() {
-            if t[i].ident() != Some("pub") {
-                continue;
-            }
-            let mut j = i + 1;
-            if t.get(j).map(|x| &x.tok) == Some(&Tok::Punct('(')) {
-                while j < t.len() && t[j].tok != Tok::Punct(')') {
-                    j += 1;
-                }
-                j += 1;
-            }
-            if t.get(j).and_then(scan::Token::ident) != Some("use") {
-                continue;
-            }
-            let mut k = j + 1;
-            if t.get(k).map(|x| &x.tok) == Some(&Tok::PathSep) {
-                k += 1;
-            }
-            let first = t.get(k).and_then(scan::Token::ident).unwrap_or_default();
-            let end = (k..t.len())
+            let Some(j) = pub_use_at(t, i) else { continue };
+            let end = (j..t.len())
                 .find(|&e| t[e].tok == Tok::Punct(';'))
                 .unwrap_or(t.len());
-            let glob = end > 0 && t[end - 1].tok == Tok::Punct('*');
-            if (first == "rune" || first == "rune_kit") && glob {
-                out.push(Violation::at(
-                    &f.rel,
-                    t[i].line,
-                    format!("pub use {first}::...::* re-exports with a glob"),
-                ));
+            for p in scan::paths(&t[j + 1..end]).iter().filter(|p| p.glob) {
+                let first = p.segments.first().map(String::as_str).unwrap_or_default();
+                if first == "rune" || first == "rune_kit" {
+                    out.push(Violation::at(
+                        &f.rel,
+                        t[i].line,
+                        format!("pub use {first}::...::* re-exports with a glob"),
+                    ));
+                }
             }
         }
     }
-    Ok(out)
+    Ok(dedup(out))
 }
 
 /// `no-unsafe`.
-pub fn no_unsafe(ctx: &Ctx) -> Result<Vec<Violation>, String> {
-    let raw = std::fs::read_to_string(ctx.root.join("src/lib.rs"))
-        .map_err(|e| format!("src/lib.rs: {e}"))?;
+pub fn no_unsafe(ctx: &Ctx) -> Outcome {
+    let rel = "src/lib.rs";
+    let raw = match super::read_rel(&ctx.root, rel)? {
+        FileText::Text(t) => t,
+        FileText::Missing => return Ok(vec![Violation::in_file(rel, "the crate root is missing")]),
+        FileText::Link => return Ok(vec![Violation::in_file(rel, LINK_MESSAGE)]),
+    };
     let compact: String = scan::strip(&raw)
         .chars()
         .filter(|c| !c.is_whitespace())
@@ -310,7 +335,7 @@ pub fn no_unsafe(ctx: &Ctx) -> Result<Vec<Violation>, String> {
         Vec::new()
     } else {
         vec![Violation::in_file(
-            "src/lib.rs",
+            rel,
             "#![forbid(unsafe_code)] is missing",
         )]
     })
@@ -324,8 +349,30 @@ mod tests {
         v.iter().map(|x| x.to_string()).collect()
     }
 
+    fn catalog() -> Catalog {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .parent()
+            .unwrap();
+        crate::catalog::load(root).unwrap()
+    }
+
+    #[test]
+    fn target_dependencies_are_crate_names() {
+        let m: toml::Table = "[dependencies]\nrune-kit = \"1\"\n[target.'cfg(unix)'.dependencies]\nlibc = \"0.2\"\n[target.'cfg(windows)'.dev-dependencies]\nwin-api = \"1\"\n"
+            .parse()
+            .unwrap();
+        let names = manifest_crate_names(&m);
+        assert!(
+            names.contains("rune_kit") && names.contains("libc") && names.contains("win_api"),
+            "{names:?}"
+        );
+    }
+
     #[test]
     fn paths_resolve_to_modules() {
+        let c = catalog();
+        let target_module = |f: &[String], p: &[String]| super::target_module(&c, f, p);
+        let module_of = |r: &str| super::module_of(&c, r);
         let charts = s(&["view", "charts"]);
         assert_eq!(
             target_module(&charts, &s(&["crate", "view", "grid", "X"])),
