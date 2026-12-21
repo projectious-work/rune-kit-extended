@@ -47,9 +47,9 @@ logs frames and computes the figures; it is recorded with reference `no` and nev
 
 ## Why an own trial program and not the gallery
 
-The gallery application (F-44, specified separately) will be cross-linked for macOS so that the owner can
-look at every component. F-03 uses its macOS linking set-up to deliver the trial binary, but not the
-gallery itself as the measuring vehicle:
+The gallery application (F-44, specified separately) is built for macOS on the Mac by a host script, as
+aibox builds its macOS binaries. F-03 follows the same pattern for its own binary, but does not use the
+gallery itself as the measuring vehicle; the owner confirmed this on 2026-12-21:
 
 - **Instrumentation.** The architecture names Rune Kit's `frame-profile` feature as the source of frame
   times. The crate and its development dependencies may not enable it (`RKA-076`, and the frozen
@@ -80,10 +80,9 @@ cover for correctness. `--input manual` lets the owner try the same plots by han
 
 ## Running the measurement on the Mac
 
-The agents build the binary in the container (`delivery`); the owner does not need Rust on the Mac
-unless the cross-link fails. The binary is not signed. It was not downloaded, so macOS should start it
-from Terminal without a quarantine prompt; if macOS refuses, the agent ad-hoc signs it on request, or the
-owner uses the fallback of question R3.
+The owner builds the binary on the Mac with `scripts/build-trial-macos.sh` (`delivery`), with the Rust
+toolchain and the Xcode command line tools that aibox's macOS build already needs. The Mac's linker signs
+it ad hoc; it was not downloaded, so macOS starts it from Terminal without a quarantine prompt.
 
 1. Tell the agent the Mac's model, chip, memory, macOS version, display and scaling, so that
    `docs/performance.md` names the reference desktop before the session (`RKA-048`).
@@ -121,8 +120,8 @@ navigation and announcements (F-11, F-13); measurements on Windows, Linux deskto
 | No. | Question | Proposal |
 |---|---|---|
 | R1 | Which Mac is the reference desktop: model, chip, memory, macOS version, display (built-in or external), resolution and scaling? | needed before the session; recorded in `docs/performance.md` |
-| R2 | Is a separate trial program (`trial/`) acceptable, instead of a measuring mode of the gallery (F-44)? | yes, for the reasons above |
-| R3 | If the container cannot link for macOS, will you build the trial on the Mac with `cargo build --release --manifest-path trial/Cargo.toml`, which needs Rust and the Xcode command-line tools? | yes, as the fallback of `delivery` |
+| R2 | Answered 2026-12-21: a separate trial program, not a measuring mode of the gallery. | — |
+| R3 | Does the Mac have Rust 1.99.1 and the Xcode command line tools, as for aibox and the gallery (F-44)? | yes |
 | R4 | Is a session of about 4 minutes without touching the Mac, after a restart, acceptable? | yes; `--after-restart` records whether the restart happened |
 | R5 | Should the session also count frames on a 120 Hz display, or only on 60 Hz? The target stays 16.7 ms either way. | the display you normally use, recorded under R1 |
 | R6 | Do manual runs (`--input manual`) count as evidence? | no, only as an impression |

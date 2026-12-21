@@ -215,9 +215,9 @@ development container (Linux, aarch64, no GPU; Mesa llvmpipe and Xvfb installed)
   `performance_doc.results_copy`.
 - **RTR-067** Runs in the container SHALL be recorded as rehearsals in the section of
   `performance_doc.rehearsals`, with `no` in the column Reference, and SHALL NOT be cited as evidence.
-- **RTR-068** The trial program SHALL be provided to the owner as a release build for
-  `aarch64-apple-darwin` at the path of `delivery.path`, built as `delivery` defines. Each results file
-  SHALL state where the binary was built.
+- **RTR-068** The trial program SHALL be built on the Mac as a release build for `aarch64-apple-darwin`
+  at the path of `delivery.path` by the script of `delivery.command`, which SHALL exit with 1 and say so
+  when it does not run on macOS. Each results file SHALL state where the binary was built.
 - **RTR-069** When a session on the reference desktop counts, `docs/performance.md` SHALL state the
   verdict of `performance_doc.verdict`: which workloads are within target and, if a workload without
   `stress` is not, that ADR-0004 is to be reopened before roadmap item F-10 starts.

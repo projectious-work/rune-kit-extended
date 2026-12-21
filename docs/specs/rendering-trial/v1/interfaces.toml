@@ -615,10 +615,10 @@ requirements = ["RTR-064", "RTR-065", "RTR-066", "RTR-067", "RTR-069"]
 
 [delivery]
 target = "aarch64-apple-darwin"
-path = "trial/target/aarch64-apple-darwin/release/rendering-trial, in the repository folder that the container shares with the owner's Mac"
-command = "cargo build --release --manifest-path trial/Cargo.toml --target aarch64-apple-darwin"
-built_on = "container: cross-linked with the macOS linking set-up of the gallery application (F-44); mac: the same command run on the Mac, used only when the container cannot link for macOS"
-not_tested_in_container = "the container checks that the binary exists and is a Mach-O executable for arm64; it does not run it"
+path = "trial/target/macos/aarch64-apple-darwin/release/rendering-trial, in the repository folder that the container shares with the owner's Mac"
+command = "scripts/build-trial-macos.sh, run on the Mac: CARGO_TARGET_DIR=trial/target/macos cargo build --release --locked --manifest-path trial/Cargo.toml --target aarch64-apple-darwin"
+built_on = "the owner's Mac, outside the container, with its own Rust and Xcode command line tools, following the host script of aibox (scripts/build-macos.sh on lts/v0), as the gallery (F-44) does; the script refuses to run elsewhere"
+not_tested_in_container = "the container does not build or run the macOS binary; the Linux build of the same program is tested and rehearsed there"
 requirements = ["RTR-068"]
 
 [container_rehearsal]

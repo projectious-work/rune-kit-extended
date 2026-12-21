@@ -176,8 +176,9 @@ J10 are the owner's measurement on the reference desktop and its record.
    only under the output directory, no program started other than `rendering-trial` itself, and no socket
    opened; the files contain no host name, user name or absolute path (`RTR-072`, `RTR-073`).
 9. The rehearsal is recorded under `performance_doc.rehearsals` with reference `no` (`RTR-067`).
-10. `cargo build --release --manifest-path trial/Cargo.toml --target aarch64-apple-darwin` produces the
-    file of `delivery.path`; `file` reports a Mach-O 64-bit arm64 executable (`RTR-068`).
+10. `scripts/build-trial-macos.sh` in the container exits with 1 and says it must run on macOS; on the
+    Mac it produces the file of `delivery.path`, and `file` reports a Mach-O 64-bit arm64 executable
+    (`RTR-068`).
 
 ## J9 The owner measures on the Mac
 
