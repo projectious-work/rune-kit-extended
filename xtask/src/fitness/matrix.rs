@@ -1,0 +1,136 @@
+//! `feature-matrix`: the crate type-checks without warnings with no features, each feature alone and
+//! all features, and a feature's dependency tree holds only what it needs (`RKA-007`, `RKA-008`).
+
+use super::{Ctx, Violation};
+use std::process::Command;
+
+fn cargo(ctx: &Ctx) -> Command {
+    let mut c = Command::new(std::env::var("CARGO").unwrap_or_else(|_| "cargo".into()));
+    c.current_dir(&ctx.root);
+    c
+}
+
+/// Type-checks the library with the given feature arguments and returns the warnings and errors of
+/// the crate itself, read from Cargo's JSON messages.
+fn check(ctx: &Ctx, args: &[&str]) -> Result<Vec<String>, String> {
+    let out = cargo(ctx)
+        .args([
+            "check",
+            "--lib",
+            "--quiet",
+            "--package",
+            "rune-kit-extended",
+            "--message-format=json",
+        ])
+        .args(args)
+        .output()
+        .map_err(|e| format!("cargo check: {e}"))?;
+    let mut problems = Vec::new();
+    for line in String::from_utf8_lossy(&out.stdout).lines() {
+        let Ok(msg) = serde_json::from_str::<serde_json::Value>(line) else {
+            continue;
+        };
+        let ours = msg["package_id"]
+            .as_str()
+            .is_some_and(|p| p.contains("rune-kit-extended"));
+        let level = msg["message"]["level"].as_str().unwrap_or_default();
+        if msg["reason"] == "compiler-message" && ours && (level == "warning" || level == "error") {
+            problems.push(
+                msg["message"]["rendered"]
+                    .as_str()
+                    .unwrap_or(level)
+                    .lines()
+                    .next()
+                    .unwrap_or(level)
+                    .to_string(),
+            );
+        }
+    }
+    if !out.status.success() && problems.is_empty() {
+        problems.push(
+            String::from_utf8_lossy(&out.stderr)
+                .lines()
+                .last()
+                .unwrap_or("cargo check failed")
+                .to_string(),
+        );
+    }
+    Ok(problems)
+}
+
+fn tree_has(ctx: &Ctx, feature: &str, package: &str) -> Result<bool, String> {
+    let out = cargo(ctx)
+        .args([
+            "tree",
+            "--quiet",
+            "--package",
+            "rune-kit-extended",
+            "-e",
+            "normal",
+            "--prefix",
+            "none",
+            "--no-default-features",
+            "--features",
+            feature,
+        ])
+        .output()
+        .map_err(|e| format!("cargo tree: {e}"))?;
+    if !out.status.success() {
+        return Err(format!("cargo tree --features {feature} failed"));
+    }
+    Ok(String::from_utf8_lossy(&out.stdout)
+        .lines()
+        .any(|l| l.starts_with(&format!("{package} v"))))
+}
+
+/// `feature-matrix`.
+pub fn feature_matrix(ctx: &Ctx) -> Result<Vec<Violation>, String> {
+    let mut sets: Vec<(String, Vec<String>)> =
+        vec![("no features".into(), vec!["--no-default-features".into()])];
+    for f in &ctx.catalog.features {
+        sets.push((
+            format!("feature {}", f.name),
+            vec![
+                "--no-default-features".into(),
+                "--features".into(),
+                f.name.clone(),
+            ],
+        ));
+    }
+    sets.push(("all features".into(), vec!["--all-features".into()]));
+    let mut out = Vec::new();
+    for (label, args) in &sets {
+        let args: Vec<&str> = args.iter().map(String::as_str).collect();
+        for p in check(ctx, &args)? {
+            out.push(Violation::general(format!("with {label}: {p}")));
+        }
+    }
+    for f in &ctx.catalog.features {
+        let compiled = ctx.catalog.compiled_with(&f.name);
+        let needs_jiff = compiled.contains("model.time");
+        // Rune Kit's mermaid feature enables its markdown feature.
+        let needs_markdown = ctx.catalog.closure(&f.name).iter().any(|g| {
+            ctx.catalog.features.iter().any(|d| {
+                &d.name == g
+                    && d.rune_kit_features
+                        .iter()
+                        .any(|k| k == "markdown" || k == "mermaid")
+            })
+        });
+        if tree_has(ctx, &f.name, "jiff")? != needs_jiff {
+            out.push(Violation::general(format!(
+                "feature {}: jiff must {}be in the tree",
+                f.name,
+                if needs_jiff { "" } else { "not " }
+            )));
+        }
+        if tree_has(ctx, &f.name, "rune-markdown")? != needs_markdown {
+            out.push(Violation::general(format!(
+                "feature {}: rune-markdown must {}be in the tree",
+                f.name,
+                if needs_markdown { "" } else { "not " }
+            )));
+        }
+    }
+    Ok(out)
+}

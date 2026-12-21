@@ -1,0 +1,5 @@
+# The development checks read files, start cargo and time builds, so the library's ban on those calls
+# (../clippy.toml) does not apply here.
+too-many-lines-threshold = 100
+allow-unwrap-in-tests = true
+allow-expect-in-tests = true

@@ -1,0 +1,5 @@
+# The toolchain of the pinned Rune revision; it is also the minimum supported Rust version (RKA-075).
+[toolchain]
+channel = "1.99.1"
+components = ["clippy", "rustfmt"]
+targets = ["wasm32-unknown-unknown"]
