@@ -75,6 +75,13 @@ violation = "  <id>: <path>:<line>: <message>   (path relative to the root; :<li
 summary = "check: <passed> passed, <failed> failed, <skipped> skipped"
 budget = "budget: cold <seconds> s (limit <limit> s), rebuild <seconds> s (limit <limit> s)"
 exit = { pass = 0, fail = 1, usage = 2 }
+streams = "step, fitness, violation, summary and budget lines go to standard output; usage and setup errors go to standard error"
+order = "fitness functions in the order of [[fitness]] below, then the pending ones in the order of [[pending_fitness]]; each function's violations right after its line"
+messages = "the text after <path>:<line>: is for people and not part of the contract; the identity, path and line are"
+lines = "violations in a TOML file (Cargo.toml, Cargo.lock, .cargo/config.toml) and of a missing file name the file without a line; no-theme-dependency and feature-matrix name no file"
+fitness_summary = "cargo xtask fitness ends with the summary line; within cargo xtask check only the summary of check is printed"
+usage_errors = ["no command", "an unknown command", "arguments after check or budget", "an unknown option", "--root without a directory", "a fitness identity that is not in [[fitness]]; pending identities are not accepted and the list of known identities names only [[fitness]]"]
+setup_error = "if the root lacks a catalog or cannot be read, the command prints xtask: <reason> to standard error and exits with 1"
 
 # --- Source scanning (WSC-019) ---
 
@@ -142,8 +149,9 @@ roadmap = "F-01"
 
 [[document]]
 path = "docs/performance.md"
+entry = "a row of the table under ## Build budget: | date (YYYY-MM-DD) | machine | build folder | Rune revision (12 characters) | cold s | rebuild s | yes or no |"
 requirements = ["WSC-022"]
 [[document]]
 path = "README.md"
-section = "Using the crate"
+section = "## Using the crate, a second-level heading that contains the profile as a toml code block"
 requirements = ["WSC-011"]
