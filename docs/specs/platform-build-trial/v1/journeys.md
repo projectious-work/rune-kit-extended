@@ -3,12 +3,12 @@
 Each journey is observable; the cited requirements make it testable. Journeys J1 to J4 run in the
 development container (host `aarch64-unknown-linux-gnu`) with the standard libraries of every target
 installed and `x86_64-linux-gnu-gcc` on the `PATH`. The counts assume the 14 features and 6 targets of
-the catalog: 91 cells (6 targets × 15 feature sets, and `all+webgl` for `wasm32-unknown-unknown`) of 4
-steps each.
+the catalog. **Full matrix** means `--features all --features each --features all+webgl`: 91 cells (6 targets × 15 feature sets, and `all+webgl` for
+`wasm32-unknown-unknown`) of 4 steps each. Without `--features`, 7 cells run.
 
 ## J1 Plan the trial
 
-1. `cargo xtask platform --plan` prints one plan line per step, targets in the catalog's order, for each
+1. `cargo xtask platform --plan --features all --features each --features all+webgl` prints one plan line per step, targets in the catalog's order, for each
    target the set `all`, then each feature in the catalog's order, then `all+webgl` for
    `wasm32-unknown-unknown` only (`PBT-001`, `PBT-003`, `PBT-016`). Per feature set:
    `x86_64-unknown-linux-gnu` runs `check`, `build`, `build-tests` and skips `headless` with
@@ -19,7 +19,7 @@ steps each.
    `plan: 198 to run, 166 skipped`; the exit code is 0.
 2. After step 1, `target/platform/` was neither created nor changed, and `docs/platform-trial.toml` is
    unchanged (`PBT-016`, `PBT-028`).
-3. `cargo xtask platform --plan --host aarch64-apple-darwin` plans both macOS targets with all four
+3. `cargo xtask platform --plan --host aarch64-apple-darwin --features all --features each --features all+webgl` plans both macOS targets with all four
    steps and both Linux targets with `check` only, and ends with `plan: 213 to run, 151 skipped`
    (`PBT-017`, `PBT-006`).
 4. `cargo xtask platform --plan --target wasm32-unknown-unknown --features all+webgl` prints exactly
@@ -38,10 +38,12 @@ steps each.
    `--print target-libdir --target wasm32-unknown-unknown` with an empty folder, the plan skips all
    four steps of every `wasm32-unknown-unknown` cell with `no standard library for
    wasm32-unknown-unknown` (`PBT-007`).
+9. `cargo xtask platform --plan` without `--features` plans 7 cells: `all` on every target and
+   `all+webgl` on `wasm32-unknown-unknown`, and ends with `plan: 16 to run, 12 skipped` (`PBT-004`).
 
 ## J2 Run the full trial in the development container
 
-1. `cargo xtask platform --cold --record --machine "development container, 8 cores, 10 GB"` prints a
+1. `cargo xtask platform --cold --record --machine "development container, 8 cores, 10 GB" --features all --features each --features all+webgl` prints a
    step line for every step of J1.1, with seconds for the run ones; after each cell a level line:
    `headless` for `aarch64-unknown-linux-gnu`, `build` for every other target where all run steps
    passed; after each target a time line equal to the sum of its step seconds; then the summary and

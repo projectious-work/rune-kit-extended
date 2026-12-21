@@ -83,8 +83,8 @@ machine the trial runs on. **Step** means an entry of `steps`.
 - **PBT-024** The trial SHALL NOT be a step of `cargo xtask check`, and `cargo xtask check` SHALL NOT
   start it.
 - **PBT-025** When this feature is completed, `record.path` SHALL hold one entry for every cell of the
-  default selection on the host `aarch64-unknown-linux-gnu`, written by one run with `--cold` and
-  `--record`.
+  full matrix (`options.features`) on the host `aarch64-unknown-linux-gnu`, written by one run with
+  `--cold` and `--record`.
 - **PBT-026** `CONTRIBUTING.md` SHALL have the section of `document.contributing`.
 
 ## Security and data

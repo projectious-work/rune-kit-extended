@@ -11,7 +11,7 @@ known_hosts = [
 
 [options]
 target = "--target <triple>: run only this target; repeatable; the triple must be the triple of a target of the catalog. Default: every target."
-features = "--features <set>: run only this feature set; repeatable; <set> is all, each (every feature alone), the name of a feature of the catalog, or all+webgl; a set selected more than once runs once, in the order of feature_sets. Default: all, each and all+webgl."
+features = "--features <set>: run only this feature set; repeatable; <set> is all, each (every feature alone), the name of a feature of the catalog, or all+webgl; a set selected more than once runs once, in the order of feature_sets. Default: all and all+webgl (7 cells); the full matrix is all, each and all+webgl, selected explicitly (owner, 2026-12-21)."
 plan = "--plan: print the plan of PBT-016 instead of running"
 host = "--host <triple>: only with --plan; <triple> consists of the characters a-z, 0-9, _, . and -"
 cold = "--cold: empty each target's build folder first (PBT-018)"
@@ -214,7 +214,7 @@ rules = [
 
 [document.record]
 path = "docs/platform-trial.toml"
-content = "PBT-025: an entry for every cell of the default selection with host aarch64-unknown-linux-gnu, written by one run of cargo xtask platform --cold --record"
+content = "PBT-025: an entry for every cell of the full matrix with host aarch64-unknown-linux-gnu, written by one run of cargo xtask platform --cold --record --features all --features each --features all+webgl"
 [document.contributing]
 path = "CONTRIBUTING.md"
 section = "## Platform builds, a second-level heading. It names the command cargo xtask platform; says that it is not part of cargo xtask check and is run before a release (RKA-079); shows the command for the development container and the command for the owner's Mac, cargo xtask platform --record --machine \"<label>\"; names docs/platform-trial.toml as the place of the results; and says that a host skips the steps it cannot link or run."
