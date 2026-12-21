@@ -14,11 +14,13 @@ its modules `view.*` (under `src/view/`).
 ## Crate and modules
 
 - **RKA-002** The repository SHALL contain one library package, the crate. The gallery SHALL be an
-  example of the crate. Benchmarks and fixtures SHALL NOT be released.
+  example of the crate. The workspace MAY contain development packages with `publish = false`, such as
+  `xtask`; the crate SHALL NOT depend on them, and benchmarks and fixtures SHALL NOT be compiled into it.
 - **RKA-003** Modules of the model layer SHALL NOT use an item of a crate of the Rune repository. Their
   tests SHALL run without a GPU, a window or a theme.
-- **RKA-004** Public model types SHALL be reached under `rune_kit_extended::model`, so that a host names
-  one dependency.
+- **RKA-004** Public items SHALL be reached as `rune_kit_extended::model::<name>` and
+  `rune_kit_extended::view::<name>`, where `<name>` is the part of the module identity after the layer,
+  so that a host names one dependency.
 - **RKA-005** Modules SHALL depend on each other only as listed in `module.depends_on`. The module
   graph SHALL be acyclic.
 - **RKA-006** Only the module `view.render` SHALL use Rune's shape, canvas, pointer, wheel and text
@@ -72,8 +74,8 @@ its modules `view.*` (under `src/view/`).
 - **RKA-063** Where the feature `stories` is enabled, the module `view.stories` SHALL expose a
   catalogue of the stories of every enabled feature, with the fields of shape `Story`. Each story SHALL
   build its element from a `Kit` that the caller passes.
-- **RKA-064** Token groups, token fields and story identities SHALL be frozen at the end of milestone
-  E1. Removing or renaming one SHALL be a breaking change; adding one SHALL NOT.
+- **RKA-064** Token groups, token fields and story identities SHALL be frozen with the release tag that
+  completes roadmap phase E1 (Foundation) in `roadmap.yaml`. Removing or renaming one SHALL be a breaking change; adding one SHALL NOT.
 - **RKA-072** A consumer project outside the workspace, using the dependency syntax of the
   documentation, SHALL build, and `cargo tree --duplicates` SHALL show no crate of the Rune repository.
 
@@ -132,9 +134,11 @@ its modules `view.*` (under `src/view/`).
 - **RKA-030** A scene SHALL contain geometry, text, hit regions and semantics. Colors SHALL appear in
   it only as paint roles, which `view.render` resolves from tokens.
 - **RKA-031** When only hover, crosshair or selection changes, the engine SHALL NOT repeat the steps
-  data, transform, scale or scene for the series.
-- **RKA-032** The number of drawn elements in a line series SHALL be bounded by the plot's width, not
-  by the number of samples. Reduction SHALL keep the minimum and maximum of each pixel column.
+  data, transform, scale or scene for the series. The engine SHALL count the runs of each step in the
+  public type `EngineStats`, so that tests can observe this.
+- **RKA-032** A line series SHALL draw at most four points per pixel column of the plot's width,
+  whatever the number of samples. Reduction SHALL keep the first, last, minimum and maximum sample of
+  each pixel column.
 - **RKA-033** Tooltips and selection SHALL report original data values, never reduced or rounded ones.
 - **RKA-034** Planning views SHALL use the engine's time scale, viewport, scene and hit testing.
 
@@ -157,6 +161,22 @@ its modules `view.*` (under `src/view/`).
 - **RKA-041** Text supplied by the library SHALL come from one replaceable message set with English
   defaults. Number and date formatting SHALL be replaceable by the host.
 
+## Motion, locale, linking and capture
+
+- **RKA-081** Components SHALL read reduced motion from Rune's frame context
+  (`system_reduced_motion`). While it is set, they SHALL complete position and size changes at once.
+- **RKA-082** Locale conventions (decimal and grouping separators, date order, first day of the week)
+  SHALL be values of the type `Locale` in `view.messages`, supplied by the host. The library SHALL
+  contain only English defaults and no locale database. If locale number text cannot be parsed, then
+  the result SHALL be `invalid_number`.
+- **RKA-083** Views linked through one `LinkContext` SHALL share filter, selection and viewport. A
+  change in one view SHALL be reported once, as an event of the context.
+- **RKA-084** PNG export SHALL rasterize with Rune's `Runtime::paint_subtree_at_scale`. It SHALL be
+  offered on the targets where the platform trial shows that this call succeeds; the capability matrix
+  SHALL list them.
+- **RKA-085** Grid and planning views SHALL accept from the host a set of item identities marked as
+  pending, and SHALL draw those items with the paint role `pending`.
+
 ## Documents
 
 - **RKA-042** Document views SHALL use Rune Kit's Markdown and Mermaid renderers. The library SHALL
@@ -175,7 +195,7 @@ its modules `view.*` (under `src/view/`).
 ## Performance
 
 - **RKA-047** On the reference desktop, each workload in `workload` SHALL have a 95th-percentile frame
-  time of at most 16.7 ms in a release build.
+  time of at most 16.7 ms in a release build. Frame time is defined in `measurement`.
 - **RKA-048** The reference desktop (processor, graphics, memory, operating system, display size and
   scale) SHALL be named in `docs/performance.md` before the first measurement counts as evidence.
 - **RKA-049** The number of built elements in grid and planning views SHALL depend on the visible
@@ -187,7 +207,9 @@ its modules `view.*` (under `src/view/`).
 
 ## Verification
 
-- **RKA-050** One local command SHALL run the fast gate: formatting, lints, model tests and the fitness
+`RKA-001` and `RKA-053` are checked by review, not by test.
+
+- **RKA-050** The local command `cargo xtask check` SHALL run the fast gate: formatting, lints, model tests and the fitness
   functions in `fitness`. No hosted CI SHALL be required.
 - **RKA-051** Model algorithms SHALL have unit tests and property tests that use no Rune item and need
   no GPU, window or theme.
@@ -196,9 +218,10 @@ its modules `view.*` (under `src/view/`).
 - **RKA-053** Where a native machine or browser of a configuration in the compatibility record is
   available, the gallery example SHALL be run and inspected on it before a release, and the result
   recorded in the compatibility record.
-- **RKA-079** Before a release, the crate SHALL build with all features for every target in
-  `compatibility_record.targets`, and the headless tests SHALL pass. A configuration SHALL be listed as
-  supported only when both hold.
+- **RKA-079** Before a release, the crate SHALL build with all features for every entry of `target`
+  with the command and on the host named there, and the headless test suite SHALL pass on a Linux host.
+  A configuration SHALL be listed as supported only when both hold. The compatibility record SHALL
+  state for each configuration the level it reached, from `compatibility_record.levels`.
 - **RKA-069** `docs/capability-matrix.md` SHALL list every capability of the concept with its
   classification, its status and the paths of its source, example and tests. A check SHALL fail if a
   path does not exist or an available capability has no example.
@@ -216,14 +239,16 @@ its modules `view.*` (under `src/view/`).
 
 - **RKA-055** The library SHALL NOT use the file system, network or process interfaces of the standard
   library. Lints SHALL enforce this.
-- **RKA-056** Untrusted input SHALL be checked against the limits in `limit` before it is parsed or
-  expanded. If a limit is exceeded, then the result SHALL be `limit_exceeded` with the limit's name.
+- **RKA-056** Untrusted input SHALL be checked against the limits in `limit` before it is parsed,
+  decoded or expanded. If a limit is exceeded, then the result SHALL be `limit_exceeded` with the limit's name.
 - **RKA-057** Link targets SHALL be emitted as events. Targets whose scheme is not in the host's allow
-  list SHALL be shown as plain text. The default list is in `policy`.
+  list SHALL be shown as plain text. The default list is in `policy`. Relative targets and `#` anchors
+  SHALL be emitted as events of their own kinds; the view SHALL NOT resolve them.
 - **RKA-058** If the host supplies no resource resolver, then the document view SHALL show a
   placeholder for each image and request nothing.
-- **RKA-059** Text export SHALL prefix cells as `policy` defines, unless the host turns this off for
-  that export. Values of the kinds integer and decimal SHALL NOT be prefixed.
+- **RKA-059** Delimited text SHALL be written as `delimited_text` defines. Text cells SHALL be prefixed
+  as `policy` defines unless the host sets the export option `neutralize_formulas` to false. Values of
+  the kinds Integer, Decimal and Float SHALL NOT be prefixed.
 - **RKA-060** The library SHALL NOT log or put into error messages the content of cells, documents or
   clipboard data.
 
@@ -231,9 +256,9 @@ its modules `view.*` (under `src/view/`).
 
 | Surface | Threat | Control |
 |---|---|---|
-| Markdown and Mermaid text | Denial of service; misleading links | `RKA-056`, `RKA-057`; upstream parser limits |
+| Markdown and Mermaid text | Denial of service; misleading links | `RKA-056` (`document_bytes`, `markdown_nesting`, `diagram_bytes`), `RKA-057` |
 | Embedded JSON blocks | Tampering; denial of service | `RKA-044`, `RKA-056` |
-| Image references | Information disclosure by remote request | `RKA-055`, `RKA-058` |
+| Image references | Information disclosure by remote request; denial of service by large images | `RKA-055`, `RKA-058`, `RKA-056` (`image_bytes`, `image_pixels`) |
 | Pasted TSV | Tampering with many cells; denial of service | one proposal per paste (`RKA-016`), `RKA-056` |
 | CSV and TSV export | Formula injection in a spreadsheet | `RKA-059` |
 | Rune and third-party crates | Supply chain | `RKA-009`; committed lock file |

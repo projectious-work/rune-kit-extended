@@ -237,7 +237,7 @@ The settings were changed together, so the table shows their combined effect. Th
 |---|---|---|
 | Rune changes often and promises no stability | Upgrades cost time | One pin, a narrow render module, a model layer without Rune |
 | Rune is not on crates.io | No registry release | Git tags; E5 waits for upstream |
-| Building Rune needs much memory and time | Slow checks in small containers | Lean features, dependencies without debug information, `lld`, build folder that survives container rebuilds (ADR-0007); a build budget (`RKA-080`) |
+| Building Rune needs much memory and time | Slow checks in small containers | Lean features, dependencies without debug information, `lld`, `target/` in the workspace (ADR-0007); a build budget (`RKA-080`) |
 | Performance targets are unmeasured | A target may be out of reach | Spike F-03 before the engine is specified; a new version of this specification if a target changes |
 | Supported means: builds and headless tests pass (`RKA-079`) | Faults of one platform (graphics drivers, screen readers, browser events) can reach users | Native inspection where a machine is available (`RKA-053`); a reproducer and a test for each reported fault |
 | Rune calls its web target experimental | Some features may not build or work in a browser | Platform trial in E0; the capability matrix shows web status per capability |
@@ -259,3 +259,10 @@ Answered by the owner on 2026-12-20.
 | A5 | `jiff` as the time library? | yes (ADR-0006) |
 | A6 | The story catalogue as the feature `stories` of the crate? | yes |
 | A7 | Lean build settings and `lld`, with a budget of 5 minutes cold and 10 seconds for a rebuild? | yes, with the build folder in the workspace instead of a volume (ADR-0007) |
+
+Still open, decided with the freeze:
+
+| No. | Question | Draft assumes |
+|---|---|---|
+| A8 | Our own plot engine on Rune's shapes, shared by charts and planning, instead of a charting library? | yes (ADR-0004) |
+| A9 | The host owns all data and state; views only propose changes? | yes (ADR-0005) |

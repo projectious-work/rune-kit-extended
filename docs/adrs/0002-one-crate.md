@@ -1,8 +1,8 @@
 # 0002. One crate with a model layer that does not use Rune
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-20
-- **Deciders:** owner (pending)
+- **Deciders:** owner, in the working session of 2026-12-20
 
 ## Context
 

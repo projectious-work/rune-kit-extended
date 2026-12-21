@@ -1,8 +1,8 @@
 # 0003. One pinned Rune revision, releases as Git tags
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-20
-- **Deciders:** owner (pending)
+- **Deciders:** owner, in the working session of 2026-12-20
 
 ## Context
 

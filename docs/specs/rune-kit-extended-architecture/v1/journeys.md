@@ -65,7 +65,7 @@ Each journey is observable; the cited requirements make it testable.
 
 ## J7 Explore a large chart
 
-1. Draw 100,000 samples 800 points wide: drawn elements stay within a fixed multiple of 800, and a
+1. Draw 100,000 samples 800 points wide: at most 3,200 points are drawn, and a
    single-sample peak is visible (`RKA-032`).
 2. Hover it: the original value is shown, and only the overlay is recomputed (`RKA-031`, `RKA-033`).
 3. Two samples one millisecond apart in the year 2026 are at different positions after zooming in
@@ -83,14 +83,18 @@ Each journey is observable; the cited requirements make it testable.
 
 ## J9 Open an untrusted document
 
-1. A document over `document_bytes`: `limit_exceeded` with that name, before parsing (`RKA-056`).
-2. A `javascript:` link is plain text; an `https:` link becomes an event (`RKA-057`).
-3. An image without a resolver: a placeholder (`RKA-058`).
+1. A document over `document_bytes`, or with lists nested deeper than `markdown_nesting`: `limit_exceeded`
+   with that name, before parsing (`RKA-056`).
+2. A `javascript:` link is plain text; an `https:` link, a relative link and a `#` anchor become events of
+   their kinds (`RKA-057`).
+3. An image without a resolver: a placeholder (`RKA-058`). A resolved image whose header declares more
+   than `image_pixels`: `limit_exceeded` before decoding (`RKA-056`).
 4. A `rune-chart` block with an unknown field: `invalid_block` with its path, the source is shown
    (`RKA-044`).
 5. Two documents use different block renderers (`RKA-043`); Markdown and Mermaid come from Rune Kit
    (`RKA-042`).
-6. Export the text `=1+1` and the integer -5 as CSV: `'=1+1` and `-5` (`RKA-059`).
+6. Export the text `=1+1`, the integer -5 and the float -1.5 as CSV: `'=1+1`, `-5` and `-1.5`, lines end
+   in CRLF; with `neutralize_formulas` off, `=1+1` (`RKA-059`).
 7. No error text contains document content (`RKA-060`).
 
 ## J10 Use a chart by keyboard
@@ -128,3 +132,16 @@ Each journey is observable; the cited requirements make it testable.
 2. Change one test file and build again: the rebuild finishes within `build_budget` (`RKA-080`).
 3. The dependency tree has Rune without its default features, and `docs/performance.md` records both
    times with the machine and the revision (`RKA-076`, `RKA-080`).
+
+## J14 Motion, locale, linking, capture and pending items
+
+1. With reduced motion set in Rune's frame context, opening a group in the grid moves its rows in the
+   same frame (`RKA-081`).
+2. With a German `Locale` supplied by the test, "1.234,5" parses to 1234.5 and "1,2,3" gives
+   `invalid_number` (`RKA-082`).
+3. Two charts share one `LinkContext`: zooming one changes the viewport of both, and one event of the
+   context is reported (`RKA-083`).
+4. Export a chart as PNG headless: the pixels come from `Runtime::paint_subtree_at_scale`, and the
+   capability matrix lists the targets (`RKA-084`).
+5. The host marks a task as pending: it is drawn with the paint role `pending` until the host clears the
+   mark (`RKA-085`).

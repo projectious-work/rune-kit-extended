@@ -15,9 +15,9 @@ architecture:
 
 # 0001. Modular monolith as architecture style
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-20
-- **Deciders:** owner (pending)
+- **Deciders:** owner, in the working session of 2026-12-20
 
 ## Context
 
@@ -25,7 +25,7 @@ The product is a library that runs inside the host's process. Its quality goals 
 performance efficiency and testability (`RKA-001`), which map to evolvability (weight 3), performance (2)
 and testability (1).
 
-Budget, as assumptions for the owner to confirm: one team (3) + no shared platform (0) + a life of more
+Budget, with assumptions the owner confirmed: one team (3) + no shared platform (0) + a life of more
 than three years (5) + steady load (0), times default risk (1.0) = **8 points**.
 
 | Style | Cost | Fit | Fit per point | Budget of 8 |

@@ -24,7 +24,7 @@ host that ignores it has rejected it. Requests carry increasing identities, and 
 ## Consequences
 
 - A host with a slow backend must show its own pending state, or the task jumps back until the answer comes.
-  The views therefore offer a pending mark per item.
+  The views therefore draw items the host marks as pending (`RKA-085`).
 - Undo is a matter of keeping the proposals.
 - Each view has a state type that becomes public API.
 

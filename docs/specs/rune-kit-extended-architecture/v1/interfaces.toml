@@ -35,7 +35,7 @@ id = "rune-kit-extended"
 package = "rune-kit-extended"
 released = "Git tag"
 purpose = "models, algorithms, Rune components, tokens, rendering and the story catalogue"
-may_depend_on = ["rune", "rune-kit", "jiff", "serde", "serde_json", "thiserror"]
+may_depend_on = ["rune", "rune-kit", "jiff", "png", "serde", "serde_json", "thiserror"]
 dev_dependencies = ["rune-headless"]
 
 # Layers inside the crate (RKA-003). The model layer may use only the listed crates.
@@ -49,24 +49,29 @@ may_use = ["jiff", "serde", "serde_json", "thiserror"]
 id = "view"
 modules = "view.*"
 path = "src/view/"
-may_use = ["rune", "rune-kit", "serde", "thiserror"]
+may_use = ["rune", "rune-kit", "jiff", "png", "serde", "thiserror"]
 
 [[example]]
 name = "gallery"
 required_features = "all"
-purpose = "gallery and workbench examples, headless snapshots (RKA-053)"
+purpose = "gallery and workbench examples, run in a window through rune::run (RKA-053)"
 
 # --- Build settings (RKA-076 to RKA-080; ADR-0007) ---
 
 [build]
 rune_features = ["a11y-tree", "accessibility"]
 rune_test_features = ["headless", "json"]
+# The window of the gallery example comes from rune::run, which full-runtime provides; rune-kit enables
+# full-runtime. On wasm32 Rune draws with WebGPU; its feature "webgl" selects WebGL2 instead. Further
+# features that a target needs are found by the platform trial and recorded in compatibility.toml.
+web_renderer_feature = "webgl"
+jiff = { default-features = false, features = ["std", "tzdb-bundle-always"] }
 dependency_profile = { profile = "dev", debug = false, codegen-units = 16 }
 linux_linker = "lld"
 target_dir = "target/ in the workspace, ignored by Git"
 
 [build_budget]
-machine = "development container, 8 cores, 10 GB memory, build folder in the workspace"
+machine = "development container, 8 cores, 10 GB memory, build folder in the workspace (measurement there pending, platform trial F-43)"
 cold_build_tests_all_features_s = 300
 rebuild_after_test_change_s = 10
 measured = "2026-12-20, Rune 834d403, three features, build folder on the container disk: cold 146 s, rebuild 1.8 to 2.3 s; not yet measured in the workspace folder"
@@ -75,7 +80,7 @@ measured = "2026-12-20, Rune 834d403, three features, build folder on the contai
 
 [[module]]
 id = "model.base"
-provides = ["Id", "RequestId", "Loadable", "Applied", "ModelError", "Limits", "LinkContext (shared filter and selection)"]
+provides = ["Id", "RequestId", "Loadable", "Applied", "ModelError", "Limits", "LinkContext (shared filter, selection and viewport)"]
 depends_on = []
 
 [[module]]
@@ -85,22 +90,23 @@ depends_on = ["model.base"]
 
 [[module]]
 id = "model.form"
-provides = ["FormState", "FieldState", "validation rules"]
+provides = ["FormState", "FieldState", "validation rules", "date fields and cross-field date rules (when model.time is compiled)"]
 depends_on = ["model.base"]
+optional_depends_on = ["model.time"]
 
 [[module]]
 id = "model.grid"
-provides = ["CellValue", "ColumnSpec", "SortSpec", "FilterSpec", "GroupSpec", "Aggregate", "ViewConfig", "RowPlan", "delimited text export and import"]
-depends_on = ["model.base", "model.time"]
+provides = ["CellValue", "ColumnSpec", "SortSpec", "FilterSpec", "GroupSpec", "Aggregate", "ViewConfig", "RowPlan", "copy and paste as tab-separated text"]
+depends_on = ["model.base", "model.time", "model.export"]
 
 [[module]]
 id = "model.export"
-provides = ["delimited text writer", "formula neutralization"]
+provides = ["delimited text reader and writer (delimited_text)", "formula neutralization"]
 depends_on = ["model.base"]
 
 [[module]]
 id = "model.plot"
-provides = ["Scale", "Ticks", "Viewport", "Transform", "Scene", "PaintRole", "HitRegion"]
+provides = ["Scale", "Ticks", "Viewport", "Transform", "Scene", "PaintRole", "HitRegion", "EngineStats"]
 depends_on = ["model.base", "model.time"]
 
 [[module]]
@@ -125,7 +131,7 @@ depends_on = []
 
 [[module]]
 id = "view.messages"
-provides = ["Messages", "number formatters", "date formatters (when model.time is compiled)"]
+provides = ["Messages", "Locale", "number formatters and parsers", "date formatters (when model.time is compiled)"]
 depends_on = ["model.base"]
 optional_depends_on = ["model.time"]
 
@@ -205,7 +211,7 @@ rune_kit_features = ["shell-layout"]
 [[feature]]
 name = "data-grid"
 enables = ["patterns"]
-modules = ["model.time", "model.grid", "view.grid"]
+modules = ["model.time", "model.export", "model.grid", "view.grid"]
 rune_kit_features = ["table"]
 
 [[feature]]
@@ -265,7 +271,7 @@ name = "export"
 enables = []
 modules = ["model.export", "view.export"]
 rune_kit_features = []
-effect = "export actions in the grid and in charts, where those features are enabled"
+effect = "file export actions (CSV, TSV, PNG) in the grid and in charts, where those features are enabled; copy and paste in the grid work without it"
 
 [[feature]]
 name = "stories"
@@ -357,7 +363,86 @@ module = "view.document"
 [compatibility_record]
 path = "compatibility.toml"
 fields = ["version", "rune.git", "rune.rev", "rune.packages", "features (with the Rune Kit features each enables)", "toolchain", "msrv", "platforms (os, architecture, graphics, level: build and headless or native inspection, date, result)"]
-targets = ["aarch64-apple-darwin", "x86_64-apple-darwin", "x86_64-pc-windows-msvc", "x86_64-unknown-linux-gnu", "aarch64-unknown-linux-gnu", "wasm32-unknown-unknown"]
+levels = ["build: the crate builds for the target", "headless: the headless test suite also passed on the target itself", "inspected: the gallery example was also run and inspected there (RKA-053)"]
+graphics = ["Metal", "Vulkan", "DirectX 12", "WebGPU", "WebGL2", "software"]
+tiers = ["supported", "investigated"]
+
+# Targets of RKA-079. "build" links where the host can; "check" type-checks without linking.
+[[target]]
+triple = "x86_64-unknown-linux-gnu"
+host = "Linux"
+command = "cargo build --all-features --target x86_64-unknown-linux-gnu"
+[[target]]
+triple = "aarch64-unknown-linux-gnu"
+host = "Linux"
+command = "cargo build --all-features --target aarch64-unknown-linux-gnu"
+[[target]]
+triple = "aarch64-apple-darwin"
+host = "Linux (check) or macOS (build)"
+command = "cargo check --all-features --target aarch64-apple-darwin; cargo build on macOS"
+[[target]]
+triple = "x86_64-apple-darwin"
+host = "Linux (check) or macOS (build)"
+command = "cargo check --all-features --target x86_64-apple-darwin; cargo build on macOS"
+[[target]]
+triple = "x86_64-pc-windows-msvc"
+host = "Linux (check)"
+command = "cargo check --all-features --target x86_64-pc-windows-msvc"
+[[target]]
+triple = "wasm32-unknown-unknown"
+host = "Linux"
+command = "cargo build --all-features --target wasm32-unknown-unknown"
+browsers = "current stable Chrome, Edge, Firefox and Safari; WebGPU, or WebGL2 with the Rune feature webgl"
+
+# --- Delimited text (RKA-059) ---
+
+[delimited_text]
+standard = "RFC 4180"
+csv_delimiter = ","
+tsv_delimiter = "tab"
+quote = "double quote; a field is quoted when it contains the delimiter, a double quote, CR or LF, or begins or ends with a space; a quote inside is doubled"
+line_ending = "CRLF"
+encoding = "UTF-8 without byte order mark"
+header = "one row of column titles, on by default"
+missing = "empty field"
+boolean = "true or false"
+integer = "decimal digits with a leading minus sign when negative"
+decimal = "digits with a full stop as separator and exactly the value's scale, e.g. -12.50"
+float = "the shortest text that reads back to the same f64, with a full stop, e.g. -1.5 or 1e-7"
+date = "ISO 8601 calendar date, YYYY-MM-DD"
+instant = "RFC 3339 in UTC with Z"
+import = "the same rules; paste_bytes and paste_cells apply"
+
+# --- Options whose names this specification fixes; feature specifications add the others ---
+
+[[option]]
+name = "neutralize_formulas"
+on = "delimited text export"
+default = true
+requirements = ["RKA-059"]
+[[option]]
+name = "schema_version"
+on = "every serialized view configuration, as a u32 field"
+default = 1
+requirements = ["RKA-018"]
+[[option]]
+name = "missing"
+on = "line and area series"
+values = ["gap", "interpolate"]
+default = "gap"
+requirements = ["RKE-034"]
+[[option]]
+name = "follow_latest"
+on = "chart viewport"
+default = false
+requirements = ["RKE-036"]
+
+# --- Measurement (RKA-047, RKA-070) ---
+
+[measurement]
+frame_time = "time from the start of Rune's frame (input handling) to the end of painting, without waiting for the display, in a windowed release build"
+source = "Rune Kit's frame-profile feature; the harness is fixed by the rendering trial F-03 and named in docs/performance.md"
+percentiles = [50, 95, 99]
 
 # --- Token contract (RKA-062) ---
 
@@ -421,7 +506,19 @@ code = "limit_exceeded"
 meaning = "input is larger than a limit; carries the limit's name"
 [[error]]
 code = "invalid_block"
-meaning = "an embedded block does not match its schema; carries the path in the block"
+meaning = "an embedded block is not valid JSON, or does not match its schema; carries the byte offset or the path in the block"
+[[error]]
+code = "unknown_zone"
+meaning = "a time zone name is not in the built-in database"
+[[error]]
+code = "invalid_number"
+meaning = "locale number text cannot be parsed"
+[[error]]
+code = "paste_shape"
+meaning = "a pasted range does not fit the target cells; nothing is proposed"
+[[error]]
+code = "invalid_lag"
+meaning = "a dependency lag is not a whole number of minutes, or exceeds 3,650 days in either direction"
 [[error]]
 code = "unsupported_version"
 meaning = "stored or embedded data has an unknown schema version"
@@ -446,6 +543,17 @@ default = 50000
 [[limit]]
 name = "embeds_per_document"
 default = 100
+[[limit]]
+name = "markdown_nesting"
+default = 32
+meaning = "depth of nested lists and block quotes"
+[[limit]]
+name = "image_bytes"
+default = 16777216
+[[limit]]
+name = "image_pixels"
+default = 40000000
+meaning = "width times height, read from the image header before decoding"
 [[limit]]
 name = "paste_bytes"
 default = 16777216
@@ -476,13 +584,13 @@ type = "PatternTokens"
 covers = "inspector rows, step states, empty and error presets"
 [[token_group]]
 type = "GridTokens"
-covers = "header, borders, stripe, hover, selection, edit focus, pinned and total rows"
+covers = "header, borders, stripe, hover, selection, edit focus, pending, pinned and total rows"
 [[token_group]]
 type = "ChartTokens"
 covers = "axes, grid lines, categorical series, sequential and diverging ramps, gains and losses, missing data, crosshair, selection, annotation"
 [[token_group]]
 type = "PlanningTokens"
-covers = "working and non-working time, task, summary, milestone, baseline, progress, dependency, today, conflict, preview"
+covers = "working and non-working time, task, summary, milestone, baseline, progress, dependency, today, conflict, preview, pending"
 [[token_group]]
 type = "DocumentTokens"
 covers = "outline, search match, embed frame, embed error"
@@ -558,7 +666,7 @@ check = "Clippy denies std::fs, std::net, std::process, std::thread, std::env an
 requirements = ["RKA-019", "RKA-036", "RKA-055"]
 [[fitness]]
 id = "no-theme-dependency"
-check = "cargo metadata, including development dependencies, names no crate whose name starts with rune-theme-"
+check = "cargo metadata, including development dependencies, names no crate whose name starts with rune-theme-; a heuristic for RKE-055, which review covers for other themes"
 requirements = ["RKA-074"]
 [[fitness]]
 id = "compatibility-record"
@@ -582,5 +690,5 @@ check = "the crate root contains #![forbid(unsafe_code)]"
 requirements = ["RKA-027"]
 [[fitness]]
 id = "build-settings"
-check = "Rune dependencies have default-features = false and only the listed features; dependency debug information is off; .cargo/config.toml links Linux targets with lld"
+check = "Rune dependencies have default-features = false and only the listed features; jiff as in build.jiff; dependency debug information is off; .cargo/config.toml links Linux targets with lld"
 requirements = ["RKA-076", "RKA-077", "RKA-078"]
