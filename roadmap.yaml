@@ -12,7 +12,7 @@ groups:
         summary: An inventory shows what Rune already provides, one upstream revision is pinned, a small sample proves the token mechanism, and a trial shows which platforms the crate builds for.
         status: planned
         kind: phase
-        dependencies: [F-01, F-02, F-03, F-43, F-36]
+        dependencies: [F-01, F-02, F-03, F-43, F-36, F-44]
       - id: F-01
         title: Upstream inventory
         summary: Developers can look up, for each capability, what Rune provides at the pinned revision, with a compiled example as evidence, and a discovery report plans E0 and E1.
@@ -36,6 +36,11 @@ groups:
         summary: Theme authors and hosts can read which Rune revision, packages, features, toolchain and platforms a version supports.
         status: planned
         dependencies: [F-02, F-43]
+      - id: F-44
+        title: Gallery application
+        summary: Reviewers can browse every available component in a gallery that is tested on Linux, headless and in a window, and opened on the owner's Mac from a build made in the container.
+        status: planned
+        dependencies: [F-02]
   - id: e1-foundation
     title: E1 Foundation
     items:
