@@ -1,0 +1,6 @@
+slug = "upstream-inventory"
+kind = "feature"
+version = 1
+status = "draft"
+basis = ["rune-kit-extended-architecture@v1"]
+roadmap = ["F-01"]
