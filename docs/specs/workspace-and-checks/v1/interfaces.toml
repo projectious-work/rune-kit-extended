@@ -33,7 +33,7 @@ requirements = ["WSC-002"]
 [module_layout]
 file = "src/<layer>/<name>.rs for module <layer>.<name>"
 layer_files = ["src/model/mod.rs", "src/view/mod.rs"]
-attribute = '#[cfg(any(feature = "<f1>", feature = "<f2>", ...))] on the `pub mod <name>;` line in the layer file, with the features sorted by name; no attribute for modules in always_compiled'
+attribute = 'on the line before `pub mod <name>;` in the layer file: #[cfg(feature = "<f>")] for one feature, #[cfg(any(feature = "<f1>", feature = "<f2>", ...))] for more, with the features sorted by name; no attribute for modules in always_compiled'
 requirements = ["WSC-005", "WSC-006"]
 
 [lints]
