@@ -1,7 +1,7 @@
 slug = "rendering-trial"
 kind = "feature"
 version = 2
-status = "draft"
+status = "frozen"
 supersedes = "rendering-trial@v1"
 basis = ["rune-kit-extended-architecture@v2"]
 roadmap = ["F-03"]
