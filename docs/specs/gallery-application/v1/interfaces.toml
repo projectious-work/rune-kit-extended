@@ -12,7 +12,7 @@ requirements = ["GAL-001"]
 
 # What tests may use, so that they can be written without seeing the implementation.
 [test_entry]
-file = "examples/gallery/app.rs, included by tests with #[path]"
+file = "examples/gallery/app.rs, included by tests with #[path]; it re-exports the items of recording.item"
 items = ["pub struct Gallery", "pub fn new() -> Gallery", "pub fn view(state: &Gallery, cx: &mut rune::Cx<Gallery>) -> rune::El"]
 keys = "nav/<page id>, page/<page id>, appearance/<appearance id>, plot/<plot_scene id>, control/<plot_scene id>/<label>, gantt-switch, hover-text, decision-text"
 frames = "a plot learns its size in the first frame; tests and snapshots use the second frame or a later one"
@@ -24,6 +24,7 @@ requirements = ["GAL-009", "GAL-011", "GAL-012", "GAL-013"]
 all = ["a11y-tree", "accessibility", "cpu-boot", "devtools", "embedded-fonts", "headless", "json", "png"]
 macos = ["macos-media", "metal-backend"]
 web = ["web-browser", "web-video"]
+other_dependencies = "serde_json; procwatch outside wasm32; web-sys on wasm32 (GAL-033)"
 requirements = ["GAL-001", "GAL-006", "GAL-029"]
 
 # --- Pages, in navigation order ---
@@ -148,6 +149,113 @@ file = "<page id>-<appearance id>.png"
 size = "1200x800 at scale 1"
 requirements = ["GAL-013"]
 
+# --- Recordings ---
+
+[recording]
+format = "JSON Lines, UTF-8: one JSON object per line, each with the fields type and t"
+time = "t is seconds since the recording began, with 4 decimals; durations end in _ms, with 3 decimals"
+indicator = "Recording <minutes>:<seconds>"
+limits = { minutes = 15, megabytes = 30 }
+file_name = "gallery-<UTC YYYY-MM-DDTHHMMSSZ>.jsonl"
+mac_file = "target/gallery/recordings/<file_name>, as an absolute path"
+mac_host = "<hw.model>; <chip>; <memory> GB; macOS <version>; <resolution of the main display>"
+source = "App::on_frame_encoded for frames, AppHandle::gpu_adapter_info for the graphics adapter, procwatch for processor time, memory and system version, web_sys Navigator for the browser"
+requirements = ["GAL-031", "GAL-033", "GAL-036", "GAL-037", "GAL-038", "GAL-039", "GAL-041"]
+
+[[recording.option]]
+name = "--record <file>"
+does = "records to a new file; its folder must exist"
+[[recording.option]]
+name = "--standard-test"
+does = "plays the standard test; only with --record"
+[[recording.option]]
+name = "--host <text>"
+does = "describes the computer in the start line, at most 200 characters; only with --record"
+
+# Browser only (GAL-032).
+[recording.controls]
+switch = "Record: on starts a recording, off ends it"
+buttons = ["Run standard test", "Save recording"]
+save = "Tx::pick_save_file with file_name; enabled while an ended recording is kept; a new recording replaces it"
+keys = "recording/switch, recording/standard-test, recording/save"
+
+[[recording.line]]
+type = "start"
+fields = ["format (1)", "started_at (UTC)", "crate_version", "rune_rev (12 characters)", "profile", "standard_test (true or false)", "platform (operating system and architecture, or browser)", "system (version of the operating system, or the browser's user agent)", "host (text of --host)", "processors", "drawing (as on the overview)", "adapter (name of the graphics adapter)", "driver", "window (width and height in points)", "scale", "start_ms (from the start of main to the first drawn frame)"]
+[[recording.line]]
+type = "frame"
+fields = ["seq", "outcome (drawn, unchanged or skipped)", "skipped (reason)", "gap_ms (since the start of the drawn frame before)", "update_ms", "encode_ms", "input_ms (from input to frame)", "refresh_hz", "gpu (draw calls, passes and, where given, time)"]
+note = "one line per report of App::on_frame_encoded"
+[[recording.line]]
+type = "sample"
+fields = ["cpu_s (processor time since the start)", "memory_mb", "memory_peak_mb"]
+note = "once per second; native only"
+[[recording.line]]
+type = "event"
+fields = ["name", "data (object)"]
+[[recording.line]]
+type = "end"
+fields = ["reason (stopped, closed, test-complete or limit)", "summary"]
+
+# What an agent needs to follow what happened (GAL-034).
+[recording.event]
+page = "page id"
+appearance = "appearance id"
+control = "scene and label"
+viewport = "scene and the new x and y window; at most 10 per second and scene, and always the last one"
+hover = "scene and layer of the item; at most 10 per second"
+proposal = "scene, item, old and new span, accepted or rejected"
+video = "play, pause, restart, ended or failed with the reason"
+window = "new size and scale"
+drawing = "the renderer changed, for example from CPU to WebGPU"
+step = "the standard test began a step: id"
+error = "a plot or the clip reported an error: its code"
+panic = "message and source position without folders; native only"
+
+[recording.summary]
+per_page = ["page", "seconds", "drawn", "skipped", "work_p50_ms", "work_p95_ms", "work_p99_ms", "gap_p50_ms", "gap_p95_ms", "gap_p99_ms", "slow", "fps"]
+per_step = "in a standard test the same values per step, with step instead of page"
+work = "update_ms + encode_ms of a drawn frame"
+gap = "gap_ms of a drawn frame; outside the steps that move, a gap above 250 ms is a rest and is left out"
+percentile = "nearest rank: position ceil(p / 100 * n), counting from 1, of the n values, ascending"
+slow = "drawn frames with a gap that counts and is above 25 ms"
+fps = "1000 * number of gaps that count / their sum, one decimal; null without one"
+whole = ["cpu_percent (100 * processor time / wall time)", "memory_peak_mb", "errors (number of error and panic events)"]
+
+# The same on every platform. Moves depend only on the time since the step began, once per frame. Each step
+# starts with all data in view.
+[standard_test]
+moves = "zoom from all data to a quarter of it in 1 s, move right by half of the visible width in 1 s and back in 1 s, zoom out in 1 s, move the pointer from left to right at half height in 1 s"
+steps = [
+  { id = "idle", page = "overview", seconds = 3, does = "nothing; shows whether the gallery rests" },
+  { id = "mixed", page = "plot", seconds = 5, does = "moves on the scene mixed" },
+  { id = "large", page = "plot", seconds = 5, does = "moves on the scene large" },
+  { id = "candles", page = "plot", seconds = 5, does = "moves on the scene candles" },
+  { id = "gantt", page = "plot", seconds = 5, does = "moves on the scene gantt" },
+  { id = "video", page = "video", seconds = 5, does = "plays the clip; left out where clip.platforms does not name the platform" },
+]
+moving = ["mixed", "large", "candles", "gantt"]
+requirements = ["GAL-035"]
+
+# Public in the gallery for its tests (GAL-040). Times are seconds since the start of the recording.
+[[recording.item]]
+rust = "pub struct Frame { pub t: f64, pub seq: u64, pub outcome: Outcome, pub gap_ms: Option<f64>, pub update_ms: Option<f64>, pub encode_ms: Option<f64>, pub input_ms: Option<f64>, pub refresh_hz: Option<f64> }"
+[[recording.item]]
+rust = "pub enum Outcome { Drawn, Unchanged, Skipped }"
+[[recording.item]]
+rust = "pub enum Reason { Stopped, Closed, TestComplete, Limit }"
+[[recording.item]]
+rust = "pub struct Recorder"
+methods = [
+  "pub fn new(standard_test: bool, host: Option<String>) -> Recorder",
+  "pub fn frame(&mut self, frame: Frame)",
+  "pub fn event(&mut self, t: f64, name: &str, data: serde_json::Value)",
+  "pub fn end(&mut self, t: f64, reason: Reason)",
+  "pub fn text(&self) -> String",
+  "pub fn ended(&self) -> bool",
+]
+note = "text is everything recorded so far; the start line holds null where a test gives no value; frame and event after the end do nothing; the event page sets the page, and the event step the step, of the frames that follow; reaching a limit ends the recording"
+
 # --- Browser build ---
 
 [web]
@@ -179,6 +287,9 @@ does = "serves and opens the browser gallery"
 name = "gallery"
 does = "builds target/gallery/macos/Gallery.app and prints: macos ok: <path>, Rune <12 characters>, <seconds> s; open it with: open <path>"
 [[macos.command]]
+name = "record [--standard-test]"
+does = "builds the application as gallery does, starts it with a recording and prints: recording ok: <path>"
+[[macos.command]]
 name = "trial"
 does = "builds the measuring program of the rendering trial (F-03) and prints the command that runs it"
 
@@ -188,7 +299,7 @@ needed_by = "all"
 fix = "Run this script on the Mac, in Terminal, not in the container."
 [[macos.prerequisite]]
 name = "Xcode command line tools"
-needed_by = "check, web, gallery, trial"
+needed_by = "check, web, gallery, record, trial"
 fix = "xcode-select --install"
 [[macos.prerequisite]]
 name = "python3"
@@ -196,15 +307,15 @@ needed_by = "check, web"
 fix = "xcode-select --install"
 [[macos.prerequisite]]
 name = "rustup"
-needed_by = "check, gallery, trial"
+needed_by = "check, gallery, record, trial"
 fix = "curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh, then open a new Terminal window"
 [[macos.prerequisite]]
 name = "the Rust version of rust-toolchain.toml"
-needed_by = "check, gallery, trial"
+needed_by = "check, gallery, record, trial"
 fix = "rustup toolchain install <version> --target wasm32-unknown-unknown"
 [[macos.prerequisite]]
 name = "15 GB of free disk space"
-needed_by = "check, gallery, trial"
+needed_by = "check, gallery, record, trial"
 fix = "free some space, then run this again"
 
 [macos.output]

@@ -38,3 +38,23 @@ Each journey is observable; the cited requirements make it testable.
    `GAL-012`).
 3. A literal color in the gallery's source is found in review (`GAL-010`).
 4. `docs/gallery.md` has at most five steps for each way to open the gallery (`GAL-023`).
+
+## J4 The owner records how the gallery performs and hands the file to an agent
+
+1. On the Mac, `scripts/build-macos.sh record --standard-test` builds, plays the test in about 30 s, closes the
+   gallery and prints the path of a new file under `target/gallery/recordings/`, which an agent in the
+   container can read (`GAL-031`, `GAL-035`, `GAL-039`).
+2. `scripts/build-macos.sh record` records free use until the window is closed; the window shows the indicator
+   (`GAL-031`, `GAL-038`).
+3. In the browser, turn on "Record", use some pages, turn it off and press "Save recording": the browser
+   downloads the file. "Run standard test" plays the same steps as on the Mac (`GAL-032`, `GAL-035`).
+4. The file begins with the start line and ends with the summary; between them are frames, samples and the
+   events of J1 step 4 and 5. In a browser, `refresh_hz` is `null` (`GAL-033`, `GAL-034`).
+5. End the native gallery with a forced quit: the file holds everything up to the last second. Start it with
+   the path of an existing file: it exits with 1 and leaves the file unchanged. Start it with
+   `--standard-test` alone: exit 2 (`GAL-031`, `GAL-036`).
+6. Record for longer than 15 minutes: the last line has the reason `limit` (`GAL-037`).
+7. Search a recording for the user name, the host name and the home folder: none is found; the browser's
+   network view shows no request (`GAL-041`).
+8. A test gives the recorder 100 drawn frames with known times on two pages, one gap of 300 ms and one skipped
+   frame, and finds the expected lines, percentiles, `slow` and `fps` (`GAL-040`).
