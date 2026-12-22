@@ -10,6 +10,7 @@ mod catalog;
 mod extension;
 mod files;
 mod fitness;
+mod manifest_lines;
 mod message;
 mod scan;
 
