@@ -1,0 +1,222 @@
+//! The look of every item (`mark`), shared by the scene, the overlay and the hit test.
+
+use super::layer::Data;
+use super::primitive::{MarkerShape, PaintRole, Primitive, StrokePattern};
+use super::project::Projection;
+use super::select::Selection;
+use super::types::{Candle, Sample, Span};
+
+/// The smallest time between two candles of a layer, found in the data step; `None` with fewer
+/// than two.
+pub(super) type BodyWidth = Option<i64>;
+
+pub(super) fn body_width(data: &Data) -> BodyWidth {
+    let Data::Candles(candles) = data else {
+        return None;
+    };
+    candles
+        .windows(2)
+        .map(|pair| pair[1].t_ms.saturating_sub(pair[0].t_ms))
+        .min()
+}
+
+/// The width of a candle's body in points.
+pub(super) fn candle_points(body: BodyWidth, p: &Projection) -> f32 {
+    let time = body.map_or(0.0, |ms| 0.7 * ms as f64);
+    let points = time / p.view.x.width() * f64::from(p.width);
+    (points as f32).clamp(1.0, 1_000_000.0)
+}
+
+/// How far in x units a candle's body reaches to each side of its time.
+pub(super) fn candle_reach(body: BodyWidth, p: &Projection) -> f64 {
+    p.x_units(candle_points(body, p)) / 2.0
+}
+
+/// The rectangle from `left` to `right` and between two heights, in any order.
+fn between(left: f32, right: f32, a: f32, b: f32) -> [f32; 4] {
+    [left, a.min(b), right - left, (a - b).abs()]
+}
+
+pub(super) fn bar_rect(x: f64, y: f64, width: f64, p: &Projection) -> [f32; 4] {
+    let baseline = p.py(0.0).clamp(0.0, p.height);
+    between(
+        p.px(x - width / 2.0),
+        p.px(x + width / 2.0),
+        baseline,
+        p.py(y),
+    )
+}
+
+pub(super) fn candle_body(c: &Candle, width: f32, p: &Projection) -> [f32; 4] {
+    let x = p.px(c.t_ms as f64);
+    let [_, top, _, height] = between(0.0, 0.0, p.py(c.open), p.py(c.close));
+    // A candle that opened and closed alike stays visible, centred on its value.
+    let tall = height.max(1.0);
+    [x - width / 2.0, top - (tall - height) / 2.0, width, tall]
+}
+
+/// Where an interval is drawn: its bar, or for a milestone the square around its marker.
+#[derive(Clone, Copy, Debug)]
+pub(super) struct IntervalShape {
+    pub(super) rect: [f32; 4],
+    pub(super) milestone: bool,
+}
+
+impl IntervalShape {
+    /// `None` if the row is not visible.
+    pub(super) fn of(span: Span, row: u32, p: &Projection) -> Option<IntervalShape> {
+        let (top, bottom) = p.row(row)?;
+        let start = p.px(span.start_ms as f64);
+        let milestone = span.start_ms == span.end_ms;
+        let rect = if milestone {
+            let size = 0.6 * (bottom - top);
+            [
+                start - size / 2.0,
+                (top + bottom) / 2.0 - size / 2.0,
+                size,
+                size,
+            ]
+        } else {
+            between(start, p.px(span.end_ms as f64), top, bottom)
+        };
+        Some(IntervalShape { rect, milestone })
+    }
+
+    pub(super) fn centre(&self) -> [f32; 2] {
+        let [x, y, w, h] = self.rect;
+        [x + w / 2.0, y + h / 2.0]
+    }
+
+    pub(super) fn primitive(&self, role: PaintRole) -> Primitive {
+        if self.milestone {
+            Primitive::Marker {
+                at: self.centre(),
+                size: self.rect[2],
+                shape: MarkerShape::Diamond,
+                role,
+            }
+        } else {
+            Primitive::Rect {
+                rect: self.rect,
+                role,
+            }
+        }
+    }
+}
+
+/// The look of the n-th series layer.
+fn series(n: usize) -> (PaintRole, StrokePattern, MarkerShape) {
+    const PATTERNS: [StrokePattern; 3] = [
+        StrokePattern::Solid,
+        StrokePattern::Dashed,
+        StrokePattern::Dotted,
+    ];
+    const SHAPES: [MarkerShape; 4] = [
+        MarkerShape::Circle,
+        MarkerShape::Square,
+        MarkerShape::Triangle,
+        MarkerShape::Diamond,
+    ];
+    (
+        PaintRole::Series((n % 256) as u8),
+        PATTERNS[n % 3],
+        SHAPES[n % 4],
+    )
+}
+
+fn point(s: &Sample, p: &Projection) -> Option<[f32; 2]> {
+    s.y.map(|y| [p.px(s.x), p.py(y)])
+}
+
+fn push_line(
+    samples: &[Sample],
+    run: &[usize],
+    n: usize,
+    p: &Projection,
+    out: &mut Vec<Primitive>,
+) {
+    let (role, pattern, shape) = series(n);
+    let points: Vec<[f32; 2]> = run.iter().filter_map(|&i| point(&samples[i], p)).collect();
+    match points[..] {
+        [] => {}
+        [at] => out.push(Primitive::Marker {
+            at,
+            size: 3.0,
+            shape,
+            role,
+        }),
+        _ => out.push(Primitive::Polyline {
+            points,
+            width: 1.5,
+            pattern,
+            role,
+        }),
+    }
+}
+
+fn push_candle(c: &Candle, width: f32, p: &Projection, out: &mut Vec<Primitive>) {
+    let role = if c.close >= c.open {
+        PaintRole::Gain
+    } else {
+        PaintRole::Loss
+    };
+    let x = p.px(c.t_ms as f64);
+    out.push(Primitive::Segment {
+        from: [x, p.py(c.high)],
+        to: [x, p.py(c.low)],
+        width: 1.0,
+        role,
+    });
+    out.push(Primitive::Rect {
+        rect: candle_body(c, width, p),
+        role,
+    });
+}
+
+/// Appends the primitives of one layer; `n` is its number among the series layers.
+pub(super) fn push_marks(
+    data: &Data,
+    selection: &Selection,
+    body: BodyWidth,
+    n: usize,
+    p: &Projection,
+    out: &mut Vec<Primitive>,
+) {
+    let items = match selection {
+        Selection::Items(items) => items.as_slice(),
+        Selection::Runs(runs) => {
+            if let Data::Line(samples) = data {
+                for run in runs {
+                    push_line(samples, run, n, p, out);
+                }
+            }
+            return;
+        }
+    };
+    let (role, _, shape) = series(n);
+    for &i in items {
+        match data {
+            Data::Line(_) => {}
+            Data::Scatter(samples) => {
+                out.extend(point(&samples[i], p).map(|at| Primitive::Marker {
+                    at,
+                    size: 6.0,
+                    shape,
+                    role,
+                }));
+            }
+            Data::Bars(samples, width) => {
+                out.extend(samples[i].y.map(|y| Primitive::Rect {
+                    rect: bar_rect(samples[i].x, y, *width, p),
+                    role,
+                }));
+            }
+            Data::Candles(candles) => push_candle(&candles[i], candle_points(body, p), p, out),
+            Data::Intervals(list) => {
+                let item = &list[i];
+                let shape = IntervalShape::of(item.span, item.row, p);
+                out.extend(shape.map(|s| s.primitive(PaintRole::Task)));
+            }
+        }
+    }
+}

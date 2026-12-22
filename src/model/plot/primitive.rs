@@ -1,0 +1,95 @@
+//! The shapes a scene is made of. Colors appear only as roles (`RKA-030`).
+
+/// What a shape means; the view picks the color.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum PaintRole {
+    /// The plot's ground.
+    Background,
+    /// Lines at the ticks.
+    Grid,
+    /// The lines along the left and bottom edge.
+    Axis,
+    /// The n-th line, bar or scatter layer.
+    Series(u8),
+    /// A candle that closed at or above its opening.
+    Gain,
+    /// A candle that closed below its opening.
+    Loss,
+    /// A bar of a Gantt chart.
+    Task,
+    /// The lines through the pointer.
+    Crosshair,
+    /// The mark at the item under the pointer.
+    Hover,
+    /// Where a dragged item would go.
+    Preview,
+}
+
+/// How a line is drawn, so that series differ by more than color (`RKA-040`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum StrokePattern {
+    /// Unbroken.
+    Solid,
+    /// Long dashes.
+    Dashed,
+    /// Dots.
+    Dotted,
+}
+
+/// The outline of a marker.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum MarkerShape {
+    /// A disc.
+    Circle,
+    /// A square.
+    Square,
+    /// A triangle pointing up.
+    Triangle,
+    /// A square standing on a corner.
+    Diamond,
+}
+
+/// One shape, in points from the plot's top-left corner.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Primitive {
+    /// A filled rectangle `[x, y, width, height]`.
+    Rect {
+        /// Position and size.
+        rect: [f32; 4],
+        /// What it is.
+        role: PaintRole,
+    },
+    /// Connected line segments.
+    Polyline {
+        /// The corners, in order.
+        points: Vec<[f32; 2]>,
+        /// The stroke width.
+        width: f32,
+        /// The dashing.
+        pattern: StrokePattern,
+        /// What it is.
+        role: PaintRole,
+    },
+    /// One straight line.
+    Segment {
+        /// One end.
+        from: [f32; 2],
+        /// The other end.
+        to: [f32; 2],
+        /// The stroke width.
+        width: f32,
+        /// What it is.
+        role: PaintRole,
+    },
+    /// A small shape centred on a point.
+    Marker {
+        /// The centre.
+        at: [f32; 2],
+        /// Its width and height.
+        size: f32,
+        /// Its outline.
+        shape: MarkerShape,
+        /// What it is.
+        role: PaintRole,
+    },
+}
