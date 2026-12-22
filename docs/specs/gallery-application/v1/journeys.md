@@ -2,64 +2,38 @@
 
 Each journey is observable; the cited requirements make it testable.
 
-## J1 Browse the gallery on Linux
+## J1 The owner opens the gallery in the browser
 
-1. Run `cargo xtask gallery window` in a rebuilt container: it starts a virtual display, the gallery
-   runs for `settle_s` seconds, the screenshot `window.png` is not a single color, and the command
-   prints `window ok` and exits with 0 (`GAL-001`, `GAL-014`, `GAL-017`).
-2. In the screenshot, the navigation lists the pages of `page` in order and `Overview` is selected; the
-   overview shows the crate version, the 12-character Rune revision, the features, `linux` and
-   `aarch64`, and the profile (`GAL-002`, `GAL-003`).
-3. Uninstall `xwd` and run the command again: it exits with 2 and names `xwd` and the packages of
-   `container_packages` (`GAL-015`).
+1. In the container, `scripts/build-web.sh` writes `target/gallery/web` and prints the `web ok` line
+   (`GAL-001`, `GAL-027`, `GAL-024`). Without `wasm-bindgen` it exits with 1 and prints the install command
+   (`GAL-028`).
+2. On the Mac, `scripts/build-macos.sh web` opens `http://localhost:8000` in the browser; another computer
+   cannot reach it (`GAL-021`, `GAL-025`).
+3. The overview shows the Rune revision and "WebGPU" (`GAL-002`, `GAL-003`).
+4. On the page "Plot trial", zoom into 100,000 samples, then switch to dark: the zoom stays (`GAL-004`,
+   `GAL-008`).
+5. Drag a Gantt bar: it stays and the text says "Accepted". Turn the switch off and drag again: the bar jumps
+   back and the text says "Rejected" (`GAL-005`).
+6. On the page "Video", press Play: the clip runs without sound (`GAL-006`).
+7. On the page "Data grid", the notice names F-08, F-14 and F-15 (`GAL-007`).
+8. Start a browser with WebGPU turned off: the overview says "CPU", and plots still work (`GAL-029`).
+9. The browser's network view shows only requests for the gallery's own files (`GAL-026`).
 
-## J2 Every page, every appearance, without a window
+## J2 The owner prepares the Mac and builds the application
 
-1. `cargo test` runs the gallery's headless tests: each page renders in each appearance, the
-   accessibility tree holds the roles and names of `accessibility`, and each capability page shows its
-   stories or the empty state with its roadmap items (`GAL-004`, `GAL-005`, `GAL-011`).
-2. A test moves from the first page to the last with the Down key only, and changes the appearance with
-   Left and Right (`GAL-006`, `GAL-008`, `GAL-012`).
-3. `cargo xtask check` passes and its `test` step includes these tests; it starts no display and no
-   macOS build (`GAL-016`).
-4. `cargo xtask fitness no-literal-color` passes with the gallery's files included; a literal color in
-   `examples/gallery/main.rs` makes it fail (`GAL-009`).
-5. A test checks that the `diagrams` page shows "Not yet planned in the roadmap." while it has no story
-   (`GAL-005`).
+1. `scripts/build-macos.sh` without a command prints the usage and exits with 2 (`GAL-018`).
+2. `scripts/build-macos.sh check` without Rust prints `MISSING` with the install command and exits with 1;
+   nothing was installed (`GAL-019`, `GAL-030`).
+3. With everything present, `gallery` builds `Gallery.app` under `target/`; the container's build folders are
+   unchanged (`GAL-018`, `GAL-022`).
+4. Break the source and build: the last 40 log lines and the log's path are printed, exit 1 (`GAL-020`).
+5. In the container, every command exits with 1 and says to use the Mac (`GAL-019`).
 
-## J3 Snapshots for review
+## J3 An agent checks every page without a window
 
-1. Run `cargo xtask gallery snapshots` with no display server: it writes 24 PNG files named
-   `<page>-<appearance>.png` under `target/gallery/snapshots`, each 2400x1600, and prints one line per
-   file (`GAL-007`, `GAL-013`).
-2. `charts-neutral-dark.png` shows the dark appearance on the navigation and the page at once
-   (`GAL-006`).
-
-## J4 Build the macOS bundles on the Mac
-
-1. Run `scripts/build-macos.sh` in the container: it exits with 1 and says it must run on macOS
-   (`GAL-019`).
-2. On the Mac, in the repository folder, run it with Rust installed: it builds both targets in
-   parallel in release, writes one bundle per target of `macos.targets` with its checksum, prints a
-   `macos ok` line per target, and exits with 0 (`GAL-018`, `GAL-021`).
-3. Break the build for `x86_64-apple-darwin` only (for example with a target-specific compile error in
-   a copy): the script prints that target's log, still finishes `aarch64-apple-darwin`, and exits with 1
-   (`GAL-020`).
-4. `Info.plist` holds the keys of `macos.bundle`; `git status` shows no output files (`GAL-024`).
-5. In the container, `cargo xtask budget` still passes and its build folders are untouched by the Mac
-   build (`GAL-022`).
-6. The owner opens the bundle for the Mac's architecture (no automated test in this version).
-
-## J5 Read the guide
-
-1. `docs/gallery.md` explains the two commands, the Mac script and its prerequisites, where the bundles
-   appear, and that the macOS build is a review build that does not change the support level
-   (`GAL-023`).
-
-## J6 Safe by construction
-
-1. A review of `xtask/src` shows that `cargo xtask gallery` starts only `cargo`, the gallery, `Xvfb`
-   and `xwd`, writes only under `target/`, and starts `Xvfb` with `-nolisten tcp` (`GAL-025`); a review
-   of `scripts/build-macos.sh` shows it writes only its build folder and bundle folder (`GAL-024`).
-2. A review of `examples/gallery/` shows no file, process, network or clock access and only synthetic
-   fixtures (`GAL-010`, `GAL-026`).
+1. `cargo test` renders every page in both appearances, checks roles and names, and writes the PNG files
+   (`GAL-011`, `GAL-013`).
+2. A test reaches every page by keyboard and drags a bar with an accepting and a rejecting host (`GAL-009`,
+   `GAL-012`).
+3. A literal color in the gallery's source is found in review (`GAL-010`).
+4. `docs/gallery.md` has at most five steps for each way to open the gallery (`GAL-023`).

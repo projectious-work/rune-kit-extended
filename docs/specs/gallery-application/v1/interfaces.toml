@@ -1,166 +1,201 @@
 # gallery-application: interface catalog (feature, v1). Prevails for the values it names.
-
-architecture_catalog = "docs/specs/rune-kit-extended-architecture/v1/interfaces.toml"
-area_features = "a story belongs to the area whose page lists its feature in `features`"
-roadmap_items = "`roadmap` of a page lists the planned roadmap items of its area; ideas are not listed"
+catalog_version = 1
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v2/interfaces.toml"
 
 [example]
 name = "gallery"
 path = "examples/gallery/main.rs"
 modules = "further files under examples/gallery/, each with a module documentation comment"
 required_features = "every feature of the catalog, in Cargo's required-features"
+window = { title = "rune-kit-extended gallery", size = [1200, 800], min_size = [800, 560] }
 requirements = ["GAL-001"]
 
-[window]
-title = "rune-kit-extended gallery"
-size = [1200.0, 800.0]
-min_size = [800.0, 560.0]
-requirements = ["GAL-001"]
-
+# Beyond the crate's own Rune features, as target-specific development dependencies.
 [rune_features]
-# Rune features the gallery needs beyond the crate's, as target-specific dev-dependencies, so the
-# library itself stays backend-neutral (RKA-076). Build-budget impact is measured (GAL-022).
-all = ["embedded-fonts", "headless", "devtools"]
-linux = ["x11"]
-macos = ["metal-backend"]
-requirements = ["GAL-001", "GAL-013", "GAL-022"]
+all = ["a11y-tree", "accessibility", "devtools", "embedded-fonts", "headless", "json"]
+macos = ["macos-media", "metal-backend"]
+web = ["cpu-boot", "web-browser", "web-video"]
+requirements = ["GAL-001", "GAL-006", "GAL-029"]
+
+# --- Pages, in navigation order ---
 
 [[page]]
 id = "overview"
 title = "Overview"
-features = []
-roadmap = []
-
+[[page]]
+id = "plot"
+title = "Plot trial"
+[[page]]
+id = "video"
+title = "Video"
 [[page]]
 id = "patterns"
 title = "Forms and patterns"
-features = ["patterns"]
-roadmap = ["F-05", "F-06", "F-07"]
-
+roadmap = ["F-06", "F-05", "F-07"]
 [[page]]
 id = "data-grid"
 title = "Data grid"
-features = ["data-grid", "export"]
 roadmap = ["F-08", "F-14", "F-15"]
-
 [[page]]
 id = "charts"
 title = "Charts"
-features = ["charts-core", "charts-financial", "charts-statistical", "charts-network"]
 roadmap = ["F-10", "F-11", "F-12", "F-16", "F-17"]
-
 [[page]]
 id = "planning"
 title = "Planning"
-features = ["planning"]
 roadmap = ["F-13", "F-18", "F-19"]
-
 [[page]]
 id = "documents"
 title = "Documents"
-features = ["document-view", "embeds"]
 roadmap = ["F-09", "F-20"]
-
-[[page]]
-id = "diagrams"
-title = "Diagrams and graphs"
-features = ["diagrams"]
-roadmap = []
-
 [[page]]
 id = "workbench"
-title = "Workbench layouts"
-features = ["workbench"]
-roadmap = ["F-21", "F-37"]
+title = "Workbenches"
+roadmap = ["F-45", "F-37", "F-21"]
+[[page]]
+id = "scenes"
+title = "Scenes and simulation"
+roadmap = ["F-49", "F-50", "F-51", "F-52", "F-53", "F-54"]
 
-[empty_state]
-title = "No component yet"
-body = "Planned in <roadmap items, comma-separated>. See the roadmap."
-body_without_items = "Not yet planned in the roadmap."
+[planned_notice]
+title = "Not built yet"
+body = "Planned: <roadmap items, comma-separated>."
+requirements = ["GAL-007"]
+
+[overview]
+values = ["Crate version", "Rune revision (first 12 characters)", "Platform (operating system and architecture, or Browser)", "Drawing (Metal, Vulkan, DirectX 12, WebGPU or CPU)", "Build (release or debug)"]
+requirements = ["GAL-003"]
+
+# --- Plot page: names of the scenes; the view and its input come from the rendering trial (F-03) ---
+
+[[plot_scene]]
+id = "mixed"
+title = "Line, bars and points"
+data = "200 daily values with a line, bars and points on one time axis"
+[[plot_scene]]
+id = "large"
+title = "100,000 samples"
+data = "one line with 100,000 samples"
+[[plot_scene]]
+id = "candles"
+title = "Candles"
+data = "500 daily candles"
+[[plot_scene]]
+id = "gantt"
+title = "Gantt bars"
+data = "12 tasks in 12 rows over 60 days"
+
+[plot_data]
+seed = "generated with a fixed seed, equal on every platform"
+requirements = ["GAL-004", "GAL-026"]
+
+[gantt_switch]
+label = "Host accepts changes"
+default = true
+accepted = "Accepted: <task>, <old start> to <new start>"
+rejected = "Rejected: <task> stays at <old start>"
+date_format = "YYYY-MM-DD"
 requirements = ["GAL-005"]
 
+[clip]
+path = "examples/gallery/assets/clip.mp4"
+limits = { seconds = 10, bytes = 1000000 }
+format = "H.264, no audio track"
+platforms = ["macos", "wasm32"] # Rune has no Player elsewhere without a media feature
+controls = ["Play", "Pause", "Restart"]
+failure = "This device cannot play the clip."
+requirements = ["GAL-006", "GAL-026"]
+
 [[appearance]]
-id = "neutral-light"
+id = "light"
+title = "Light"
 kit = "rune_kit::Kit::neutral(false)"
-
 [[appearance]]
-id = "neutral-dark"
+id = "dark"
+title = "Dark"
 kit = "rune_kit::Kit::neutral(true)"
-
-[[appearance]]
-id = "test-kit"
-kit = "the test Kit of RKA-073, with every token of the library's token groups replaced"
-
-[scene]
-names = "<page id>-<appearance id>, for every page and appearance (24 scenes)"
-requirements = ["GAL-007", "GAL-013"]
 
 [accessibility]
 navigation = { role = "list", name = "Pages" }
 navigation_entry = { role = "button", name = "<page title>", state = "selected for the current page" }
 appearance_control = { role = "radiogroup", name = "Appearance" }
 page = { role = "region", name = "<page title>" }
-empty_state = { role = "status", name = "No component yet" }
-keys = "Tab and Shift+Tab move between navigation, appearance control and page; Up and Down move in the navigation and select the page; Left and Right change the appearance"
-requirements = ["GAL-008", "GAL-011", "GAL-012"]
+keys = "Tab and Shift+Tab move between navigation, appearance and page; Up and Down select a page in the navigation; Left and Right change the appearance"
+requirements = ["GAL-009", "GAL-011", "GAL-012"]
 
 [snapshots]
 folder = "target/gallery/snapshots"
-file = "<scene>.png"
-window_file = "window.png"
-requirements = ["GAL-013", "GAL-014"]
+file = "<page id>-<appearance id>.png"
+size = "1200x800 at scale 1"
+requirements = ["GAL-013"]
 
-[window_test]
-display = "Xvfb :<n> -screen 0 1280x900x24 -nolisten tcp, with <n> the first free number from 90"
-renderer = "Mesa llvmpipe through Vulkan (software)"
-settle_s = 8
-programs = ["Xvfb", "xwd"]
-requirements = ["GAL-014", "GAL-015", "GAL-025"]
+# --- Browser build ---
 
-container_packages = ["xvfb", "x11-apps", "mesa-vulkan-drivers", "libvulkan1", "libxkbcommon-x11-0", "libx11-xcb1"]
+[web]
+script = "scripts/build-web.sh"
+folder = "target/gallery/web"
+address = "http://localhost:8000"
+tools = ["wasm-bindgen of the version in Cargo.lock", "python3 3.11 or newer", "Rust target wasm32-unknown-unknown"]
+builder = "scripts/web-build.sh of the pinned Rune revision, found through cargo metadata"
+output = "web ok: target/gallery/web, <size> MB (<size> MB with gzip), Rune <12 characters>"
+requirements = ["GAL-027", "GAL-028"]
+
+# --- Script for the Mac ---
 
 [macos]
 script = "scripts/build-macos.sh"
-host = "macOS with the Xcode command line tools; run outside the container"
-pattern = "aibox lts/v0 scripts/build-macos.sh"
-targets = ["aarch64-apple-darwin", "x86_64-apple-darwin"]
+build_folder = "target/macos"
+architecture = "the Mac's own"
 profile = "release"
-build_folder = "target/macos (CARGO_TARGET_DIR), separate from the container's folders"
-minimum_macos = "11.0"
-prerequisites = "Rust toolchain of rust-toolchain.toml: curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh"
-requirements = ["GAL-018", "GAL-019", "GAL-022"]
+requirements = ["GAL-018", "GAL-022"]
+
+[[macos.command]]
+name = "check"
+does = "prints the Mac's chip, memory, macOS version and display, then checks all prerequisites"
+[[macos.command]]
+name = "web"
+does = "serves and opens the browser gallery"
+[[macos.command]]
+name = "gallery"
+does = "builds target/gallery/macos/Gallery.app and prints: macos ok: <path>, Rune <12 characters>, <seconds> s; open it with: open <path>"
+[[macos.command]]
+name = "trial"
+does = "builds the measuring program of the rendering trial (F-03) and prints the command that runs it"
+
+[[macos.prerequisite]]
+name = "macOS"
+needed_by = "all"
+fix = "Run this script on the Mac, in Terminal, not in the container."
+[[macos.prerequisite]]
+name = "Xcode command line tools"
+needed_by = "check, web, gallery, trial"
+fix = "xcode-select --install"
+[[macos.prerequisite]]
+name = "python3"
+needed_by = "check, web"
+fix = "xcode-select --install"
+[[macos.prerequisite]]
+name = "rustup"
+needed_by = "check, gallery, trial"
+fix = "curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh"
+[[macos.prerequisite]]
+name = "the Rust version of rust-toolchain.toml"
+needed_by = "check, gallery, trial"
+fix = "rustup toolchain install <version>"
+[[macos.prerequisite]]
+name = "15 GB of free disk space"
+needed_by = "check, gallery, trial"
+fix = "free some space, then run this again"
+
+[macos.output]
+present = "  ok       <name>"
+missing = "  MISSING  <name>, then on the next line: Fix: <fix>"
+ready = "Ready. Nothing else to install."
+exit = { pass = 0, fail = 1, usage = 2 }
+requirements = ["GAL-019", "GAL-020", "GAL-021"]
 
 [macos.bundle]
-path = "target/gallery/macos/<target>/rune-kit-extended Gallery.app"
-checksum = "target/gallery/macos/<target>/rune-kit-extended Gallery.app.zip.sha256, over a zip of the bundle"
-files = ["Contents/Info.plist", "Contents/MacOS/gallery"]
-info_plist = { CFBundleName = "rune-kit-extended Gallery", CFBundleIdentifier = "work.projectious.rune-kit-extended.gallery", CFBundleExecutable = "gallery", CFBundlePackageType = "APPL", CFBundleShortVersionString = "<crate version>", LSMinimumSystemVersion = "11.0", NSHighResolutionCapable = true }
-
-[output]
-snapshot = "snapshot <path> (<width>x<height>)"
-window = "window ok: <path>"
-macos = "macos ok: <target>: <bundle path>, <size> MB, Rune <12-character revision>, <seconds> s"
-failure = "gallery: <reason>"
-exit = { pass = 0, fail = 1, usage = 2 }
-streams = "result lines to standard output; failures and usage errors to standard error"
-requirements = ["GAL-013", "GAL-014", "GAL-015", "GAL-020", "GAL-021"]
-
-[[command]]
-name = "cargo xtask gallery snapshots"
-requirements = ["GAL-013"]
-
-[[command]]
-name = "cargo xtask gallery window"
-requirements = ["GAL-014", "GAL-015"]
-
-[[command]]
-name = "scripts/build-macos.sh (on the Mac)"
-requirements = ["GAL-018", "GAL-019", "GAL-020", "GAL-021"]
-
-[[document]]
-path = "docs/gallery.md"
-requirements = ["GAL-023"]
-
-[ignored]
-paths = ["target/"]
-requirements = ["GAL-024"]
+path = "target/gallery/macos/Gallery.app"
+info_plist = { CFBundleName = "rune-kit-extended Gallery", CFBundleIdentifier = "work.projectious.rune-kit-extended.gallery", CFBundleExecutable = "gallery", CFBundlePackageType = "APPL", NSHighResolutionCapable = true }
+signing = "ad hoc, by the Mac's linker; not for distribution"
+requirements = ["GAL-018"]

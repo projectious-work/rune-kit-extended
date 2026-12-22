@@ -1,91 +1,85 @@
 # gallery-application: requirements (feature, v1)
 
-Normative, *EARS* style. IDs `GAL-NNN` are unique in this slug and never reused. Names, paths, pages,
-commands, packages and output formats are in `interfaces.toml`, which prevails for those values.
-**Catalog** means `docs/specs/rune-kit-extended-architecture/v1/interfaces.toml`. **The gallery** is the
-example `gallery` of the catalog (`RKA-002`, `RKA-053`). **Appearance** is one of the entries of
-`appearance`. **Page** is one of the entries of `page`. **Linux** means the development container
-(aarch64 Linux, no GPU); **the Mac** means the owner's Mac, the reference desktop.
+Normative, *EARS* style. IDs `GAL-NNN` are unique in this slug and never reused. Names, pages, commands and
+texts are in `interfaces.toml`, which prevails for those values. **Catalog** means
+`docs/specs/rune-kit-extended-architecture/v2/interfaces.toml`. **The gallery** is the example `gallery` of
+the catalog (`RKA-002`, `RKA-053`). **Page** and **appearance** are entries of `page` and `appearance`. **The
+Mac** is the reference desktop (`RKA-048`).
 
 ## The application
 
-- **GAL-001** The gallery SHALL be the Cargo example of `example`, built with every feature of the
-  catalog, and SHALL start through `rune::run` with the window of `window`.
-- **GAL-002** The gallery SHALL show a navigation list of the pages of `page`, in that order, and the
-  content of the selected page beside it. The first page SHALL be selected at start.
-- **GAL-003** The page `overview` SHALL show the crate version, the pinned Rune revision (12
-  characters), the enabled Cargo features, the operating system and architecture, and the build profile.
-- **GAL-004** Each page of a capability area SHALL list the stories of the catalogue of `view.stories`
-  whose feature belongs to that area by `area_features`, in catalogue order, each with its identity and
-  its component built by the story with the current `Kit`.
-- **GAL-005** When a page of a capability area has no story, then it SHALL show the empty state of
-  `empty_state` with the roadmap items of that area from `page`, and no placeholder component.
-- **GAL-006** The gallery SHALL offer the appearances of `appearance` and apply the selected one to the
-  navigation, the page and every story at once. The start appearance SHALL be `neutral-light`.
-- **GAL-007** Each scene of `scene` SHALL be registered with `AppSpec::scenes` under its name, so that
-  a scene selects a page and an appearance without input.
-- **GAL-008** Every page, the appearance control and each navigation entry SHALL be reachable and
-  usable by keyboard alone, and SHALL have the accessibility role and name of `accessibility`.
-- **GAL-009** The gallery SHALL take colors, sizes and fonts only from the selected `Kit` and the
-  library's token groups; fitness function `no-literal-color` SHALL hold for it as for the crate.
-- **GAL-010** The gallery SHALL read no file, start no process, open no network connection and keep
-  no state between runs.
+- **GAL-001** The gallery SHALL be the Cargo example of `example`, built with every feature of the catalog.
+  It SHALL build as a native window application and for `wasm32-unknown-unknown`.
+- **GAL-002** The gallery SHALL show a navigation list of the pages, in the order of `page`, and the selected
+  page beside it. The page `overview` SHALL be selected at start.
+- **GAL-003** The page `overview` SHALL show the values of `overview`, among them how the current frame is
+  drawn: the native graphics interface, WebGPU or the CPU renderer.
+- **GAL-004** The page `plot` SHALL show the scenes of `plot_scene` with the plot view of the rendering trial
+  (roadmap item F-03), each with the zoom, pan, hover and drag of that view.
+- **GAL-005** When the user drags a Gantt bar on the page `plot`, the gallery SHALL accept or reject the
+  proposal as the switch of `gantt_switch` says, and SHALL show the last proposal and the decision as text.
+- **GAL-006** The page `video` SHALL play the clip of `clip` with Rune's `Player`, muted and only after the
+  user starts it, with the controls of `clip.controls`. If the clip cannot be played, or the
+  platform is not in `clip.platforms`, then the page SHALL show the text of `clip.failure`.
+- **GAL-007** A page of a capability area without a component SHALL show the notice of `planned_notice` with
+  its roadmap items, and no placeholder component.
+- **GAL-008** The gallery SHALL offer the appearances and apply the selected one to every visible part at once,
+  without losing the zoom of a plot.
+- **GAL-009** Every page, control and navigation entry SHALL be usable by keyboard alone and SHALL have the
+  role and name of `accessibility`.
+- **GAL-010** The gallery SHALL take colors, sizes and fonts only from the selected `Kit`.
 
-## Tests on Linux
+## Browser build
 
-- **GAL-011** Headless tests of the gallery SHALL run in `cargo test` without a window or GPU, and
-  SHALL check for every page in every appearance: the page renders, the roles and names of
-  `accessibility` are in the accessibility tree, and GAL-004 or GAL-005 holds.
-- **GAL-012** A headless test SHALL select every page by keyboard alone, starting from the first.
-- **GAL-013** `cargo xtask gallery snapshots` SHALL write one PNG per scene of `scene` to the folder
-  of `snapshots`, at scale 2, without a display server, and print one line per file in the format of
-  `output`.
-- **GAL-014** `cargo xtask gallery window` SHALL start the virtual display of `window_test` on a free
-  display number, run the gallery in it, and pass when the gallery is still running after
-  `settle_s` seconds and a screenshot of the window is not a single color. It SHALL then stop the
-  gallery and the display and write the screenshot to the folder of `snapshots`.
-- **GAL-015** If a program of `window_test.programs` is missing, then `cargo xtask gallery window`
-  SHALL exit with 2 and name the missing program and the packages of `container_packages`.
-- **GAL-016** `cargo xtask check` SHALL run the headless tests of GAL-011 and GAL-012 as part of its
-  `test` step. It SHALL NOT run GAL-013 or GAL-014.
-- **GAL-017** The packages of `container_packages` SHALL be installed by
-  `.devcontainer/Dockerfile.local`, so that a rebuilt container can run GAL-014.
+- **GAL-027** `scripts/build-web.sh` SHALL build the gallery in the development container into the folder of
+  `web.folder`: static files that need no server program, including the clip.
+- **GAL-028** If a tool of `web.tools` is missing or has another version, then `scripts/build-web.sh` SHALL
+  exit with 1 and print the tool and the command that installs it.
+- **GAL-029** Where the browser has no WebGPU, the gallery SHALL work with Rune's CPU renderer, except that
+  the page `video` MAY show `clip.failure`.
 
-## The macOS build
+## Script for the Mac
 
-The macOS build follows the host script of the aibox repository (`scripts/build-macos.sh` on its
-`lts/v0` line): it runs on the Mac, outside the container, with the Mac's own Rust and Xcode command line
-tools.
+- **GAL-018** `scripts/build-macos.sh` SHALL run on the Mac and have the commands of `macos.command`. Without a
+  command it SHALL print its usage and exit with 2.
+- **GAL-019** Before each command, the script SHALL check every entry of `macos.prerequisite` that the command
+  needs, print one line for each, and for each missing one the line of `macos.output.missing` with its fix. If
+  one is missing, then the script SHALL exit with 1 and build nothing.
+- **GAL-030** The script SHALL install nothing and change no setting of the Mac.
+- **GAL-020** When a build fails, the script SHALL print the last 40 lines of the build log and the path of the
+  whole log, and exit with 1.
+- **GAL-021** The command `web` SHALL serve `web.folder` on the address of `web.address` until it is stopped,
+  and open it in the default browser. If the folder is missing, then it SHALL say that the agent builds it in
+  the container, and exit with 1.
+- **GAL-022** Native builds SHALL use the build folder of `macos.build_folder`, so that the container's builds
+  stay untouched.
 
-- **GAL-018** `scripts/build-macos.sh` SHALL build the gallery in the profile of `macos.profile` for each
-  target of `macos.targets`, in parallel, with the build folder of `macos.build_folder`, and SHALL write
-  for each target the application bundle of `macos.bundle` with the files and `Info.plist` keys listed
-  there.
-- **GAL-019** If the script does not run on macOS, or `cargo` is missing, then it SHALL exit with 1 and
-  print the reason and, for a missing `cargo`, the install hint of `macos.prerequisites`. It SHALL add a
-  missing Rust target with `rustup target add`.
-- **GAL-020** When a target fails to build, the script SHALL print that target's build log, build the
-  other targets to the end, and exit with 1.
-- **GAL-021** The script SHALL print, per target, the bundle path, its size and a SHA-256 checksum file
-  next to it, and the Rune revision, in the format of `output`; it SHALL NOT start the application.
-- **GAL-022** The macOS build SHALL leave the Linux build, its features and its build settings
-  unchanged, and SHALL NOT write into the build folders the container uses, so the build budget of
-  `workspace-and-checks@v1` (`WSC-021`) still holds.
+## Tests
+
+- **GAL-011** Headless tests of the gallery SHALL run in `cargo test` without a window or GPU and SHALL check,
+  for every page in every appearance, that it renders and has the roles and names of `accessibility`.
+- **GAL-012** A headless test SHALL reach every page by keyboard alone, and drag a Gantt bar once with an
+  accepting and once with a rejecting host.
+- **GAL-013** The headless tests SHALL write one PNG per page and appearance to the folder of `snapshots`.
 
 ## Documentation
 
-- **GAL-023** The document of `document` SHALL explain how to run each command and the script, the
-  Mac's prerequisites, where the bundles appear, and that the macOS build is a review build: it does not
-  change the support level of macOS in the compatibility record.
+- **GAL-023** `docs/gallery.md` SHALL explain, in at most five steps each, how to open the gallery in the browser
+  and as a Mac application.
 
 ## Security and data
 
-- **GAL-024** Every output folder SHALL be ignored by Git, and the script SHALL write only under
-  `macos.build_folder` and `macos.bundle`'s folder.
-- **GAL-025** `cargo xtask gallery` SHALL start only `cargo`, the gallery itself, and the programs of
-  `window_test.programs`, SHALL write only under `target/`, and SHALL start the virtual display without
-  network listeners.
-- **GAL-026** The stories and fixtures the gallery shows SHALL contain synthetic data only.
+- **GAL-024** The scripts SHALL write only under `target/`, which Git ignores.
+- **GAL-025** `scripts/build-macos.sh web` SHALL listen only on the loopback address.
+- **GAL-026** The gallery SHALL show synthetic data only, and SHALL send no request except, in the browser, for
+  its own files. The clip SHALL be made from the gallery's own pictures.
 
-**Rules that do not apply (`PRF-036`):** the gallery handles no personal data, credentials, network
-traffic or cryptography. The bundles are ad-hoc signed by the Mac's linker and are not distributed.
+**External surfaces and trust boundaries (*STRIDE*):** the gallery is a local review tool with built-in data
+and no untrusted input. The local web server could disclose files to others on the network; `GAL-025` prevents
+that, and it serves only `web.folder`. A tampered tool could change a build; the scripts install nothing and
+name the official sources.
+
+**Data and class:** synthetic data and the source code of this public repository; class public. **Retention:**
+build output under `target/`, removed with that folder. **Secrets, authentication, cryptography:** none.
+
+**Rules that do not apply (`PRF-036`):** `SDC-018` (no cryptography).
