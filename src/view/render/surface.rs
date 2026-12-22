@@ -75,7 +75,8 @@ impl<'a> PlotSurface<'a> {
         self
     }
 
-    /// Writes tick labels with `f`, which gets the value, the tick step and the axis kind.
+    /// Writes tick labels with `f`, which gets the value, the tick step and the axis kind, and
+    /// must return one line of text.
     pub fn tick_format(
         mut self,
         f: impl Fn(f64, f64, Axis) -> String + 'static,

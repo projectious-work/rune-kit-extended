@@ -7,11 +7,17 @@ start-up figures. It is a workspace of its own; `cargo xtask check` does not bui
 ## Measure on the Mac
 
 1. Recommended: restart the Mac and open only Terminal. The program records the time since the restart.
-2. In the repository folder, run `scripts/build-macos.sh trial`. It checks what is needed and builds.
-3. Run the command the script prints: the program it built, `target/macos/release/rendering-trial`,
-   followed by `measure`. Leave the Mac alone for about 4 minutes (5 workloads × 3 runs × about 13 s).
-   Do not move the pointer over the window: it is input too.
-4. Tell the agent the folder in the last line. The agent records the results and the verdict.
+2. Connect the power adapter and close other heavy programs.
+3. In the repository folder, run `scripts/build-macos.sh trial`. It checks what is needed and builds.
+4. Run the command the script prints: the program it built, `target/macos/release/rendering-trial`,
+   followed by `measure`. It takes about 4 minutes (5 workloads × 3 runs × about 13 s). Keep the window
+   uncovered and do not touch the Mac: the pointer over the window is input too. `measure` keeps the
+   display awake.
+5. Tell the agent the folder in the last line. The agent records the results and the verdict.
+
+If a workload's 95th percentile (`p95_ms`) is within 16.7 ms but its `frames_per_s` is below 57, look
+at `pacing_skip` and `missed` in its frame logs, let the Mac cool down and measure again before a
+decision about ADR-0004: Rune draws less often when the Mac is hot.
 
 ## Commands
 
