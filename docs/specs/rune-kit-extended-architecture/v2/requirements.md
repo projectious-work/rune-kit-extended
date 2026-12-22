@@ -39,7 +39,7 @@ its modules `view.*` (under `src/view/`).
 
 - **RKA-086** Scenes and simulation SHALL live in the packages of `companion`, not in the crate. The crate,
   its examples and its tests SHALL NOT depend on a companion package. Each companion package SHALL have its own
-  examples, tests and stories. The example `gallery` of `rune-kit-extended-scene` SHALL show the scenes, alone
+  examples and tests, and `rune-kit-extended-scene` its own stories. The example `scene-gallery` of `rune-kit-extended-scene` SHALL show the scenes, alone
   and linked to views of the crate; for these views it takes the place of the crate's gallery in `RKA-052` and
   `RKA-053`.
 - **RKA-087** The package `rune-kit-extended-sim` SHALL NOT depend on a crate of the Rune repository or on
