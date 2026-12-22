@@ -1,0 +1,202 @@
+# Interface catalog of upstream-inventory (feature v1).
+catalog_version = 1
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v2/interfaces.toml"
+# Read for its [[area]] table.
+concept_catalog = "docs/specs/rune-kit-extended/v2/interfaces.toml"
+
+# --- Table cells of both documents (UPI-002, UPI-020) ---
+
+[cell]
+values = "values are code spans; several are separated by a comma and a space"
+none = "— (U+2014 EM DASH): no value"
+text = "columns marked text are free text without the character |"
+
+# --- Upstream inventory ---
+
+[inventory]
+path = "docs/upstream-inventory.md"
+revision_line = "Rune revision: `<rev>`   (a line of its own; the full pinned revision)"
+date_line = "Reviewed: YYYY-MM-DD   (a line of its own; the day the entries were last checked)"
+header = "| ID | Capability | Items | Features | Class | Gap | Roadmap |"
+issue_draft = "under the heading ## Issue drafts, one heading ### <entry id>: <title> per gap, then the lines beginning Reproducer: (module and test name), Expected: and Actual:, and Filed: with no or the URL of the issue the owner filed; without gaps, the section holds the text No gaps."
+requirements = ["UPI-001", "UPI-002", "UPI-005", "UPI-006", "UPI-008"]
+
+[[inventory.column]]
+name = "ID"
+content = "one value: [a-z][a-z0-9_]*, unique; also the module name"
+[[inventory.column]]
+name = "Capability"
+content = "text"
+[[inventory.column]]
+name = "Items"
+content = "public paths, rune::<path> or rune_kit::<path>; a method is <type path>::<name>; — only for class N"
+[[inventory.column]]
+name = "Features"
+content = "Cargo features the items need beyond build.rune_features of the architecture catalog, as rune/<feature> or rune-kit/<feature>, or —"
+[[inventory.column]]
+name = "Class"
+content = "one code of [[class]]"
+[[inventory.column]]
+name = "Gap"
+content = "text: what is missing, or —; never — for class N"
+[[inventory.column]]
+name = "Roadmap"
+content = "ids of items in roadmap.yaml that use the entry; never — when there is a gap"
+
+[[class]]
+code = "R"
+meaning = "reuse: the product uses the items as they are"
+[[class]]
+code = "E"
+meaning = "extend: the product combines or wraps the items and adds behaviour"
+[[class]]
+code = "N"
+meaning = "new: Rune has no item for the capability; the product builds it"
+[[class]]
+code = "V"
+meaning = "verify: the items exist, but their result needs a GPU, a window or a media decoder and was not observed"
+
+# The Rune parts that phases E0 and E1 use, plus the slots that later 3D and video work needs (UPI-006).
+[[required_entry]]
+id = "kit_ext"
+capability = "token groups as typed extensions of the Kit"
+items = ["rune_kit::KitExt", "rune_kit::Kit::ext", "rune_kit::Kit::with_ext"]
+features = []
+[[required_entry]]
+id = "canvas_shapes"
+capability = "drawing shapes, clipped to the element"
+items = ["rune::canvas", "rune::Shape", "rune::El::clip_rounded"]
+features = []
+[[required_entry]]
+id = "pointer_input"
+capability = "pointer position in the element's own points"
+items = ["rune::El::on_pointer_move_local", "rune::PointerEvent"]
+features = []
+[[required_entry]]
+id = "wheel_input"
+capability = "wheel events on a drawing"
+items = ["rune::El::on_wheel", "rune::Runtime::wheel_event", "rune::WheelEvent"]
+features = []
+[[required_entry]]
+id = "text_measure"
+capability = "measuring text for labels and ticks"
+items = ["rune::text::measure"]
+features = []
+[[required_entry]]
+id = "a11y_tree"
+capability = "role and name in the accessibility tree"
+items = ["rune::El::role", "rune::El::label", "rune::Runtime::accessibility_json"]
+features = ["rune/json"]
+[[required_entry]]
+id = "headless_render"
+capability = "stepping a view and reading its frame without a window"
+items = ["rune::Runtime::step_headless", "rune::Runtime::frame_snapshot", "rune::Runtime::paint_subtree_at_scale"]
+features = ["rune/headless"]
+[[required_entry]]
+id = "kit_table"
+capability = "virtualized table"
+items = ["rune_kit::Table", "rune_kit::TableColumn", "rune_kit::TableState"]
+features = ["rune-kit/table"]
+[[required_entry]]
+id = "kit_editable_grid"
+capability = "grid with cell editing and paste"
+items = ["rune_kit::EditableGrid", "rune_kit::GridColumn", "rune_kit::GridEditState"]
+features = ["rune-kit/table"]
+[[required_entry]]
+id = "kit_markdown"
+capability = "Markdown renderer"
+items = ["rune_kit::Markdown", "rune_kit::MarkdownStyle"]
+features = ["rune-kit/markdown"]
+[[required_entry]]
+id = "kit_menu"
+capability = "menus"
+items = ["rune_kit::Menu", "rune_kit::MenuState"]
+features = ["rune-kit/menu"]
+[[required_entry]]
+id = "effect_slot"
+capability = "a slot in the view that the application paints with its own GPU pass"
+items = ["rune::effect", "rune::Compositor", "rune::App::compositor"]
+features = []
+[[required_entry]]
+id = "video_player"
+capability = "video playback inside an element"
+items = ["rune::Player", "rune::El::video"]
+features = ["rune/media"]
+
+# --- Evidence package ---
+
+[evidence_package]
+directory = "upstream/"
+name = "upstream-evidence"
+manifest = "upstream/Cargo.toml: version 0.0.0, edition 2024, publish = false, an empty [workspace] table, and rune and rune-kit as the only dependencies, with the git and rev of the root Cargo.toml and default-features = false"
+features = "build.rune_features and build.rune_test_features of the architecture catalog and the features listed in the inventory; nothing else"
+lock = "upstream/Cargo.lock"
+lib = "upstream/src/lib.rs: the attributes #![deny(warnings)] and #![forbid(unsafe_code)] and one mod per entry"
+test = "a #[test] function, not ignored, with an assertion on a result of the items. For class V, the assertion covers what can be observed without a GPU, a window or a media decoder; the other items only have to compile. For class N, the reproduction of the gap is enough"
+gap = "a missing or private item: a doc test with the fence compile_fail,E<nnnn>, naming the compiler's error code; limited behaviour: a test whose name begins with gap_, which asserts today's behaviour and so fails once Rune changes it"
+command = "cargo test --manifest-path upstream/Cargo.toml --locked --target-dir target/upstream, run in the repository root"
+requirements = ["UPI-010", "UPI-011", "UPI-013", "UPI-017", "UPI-018", "UPI-041"]
+
+# --- Capability matrix ---
+
+[matrix]
+path = "docs/capability-matrix.md"
+header = "| Requirement | Area | Capability | Classification | Status | Source | Example | Tests | Notes |"
+path_rule = "relative to the repository root, with / as separator, without empty, . or .. segments; names a file or a directory"
+requirements = ["UPI-020", "UPI-022", "UPI-026", "UPI-027"]
+
+[[matrix.column]]
+name = "Requirement"
+content = "one requirement id that the row's area lists in the concept catalog"
+[[matrix.column]]
+name = "Area"
+content = "one id of an [[area]] of the concept catalog"
+[[matrix.column]]
+name = "Capability"
+content = "text, not empty"
+[[matrix.column]]
+name = "Classification"
+content = "one value"
+values = ["reuse", "extend", "new"]
+[[matrix.column]]
+name = "Status"
+content = "one value"
+values = ["available", "partial", "planned", "unsupported"]
+[[matrix.column]]
+name = "Source"
+content = "paths under src/ or crates/<name>/src/, or —"
+[[matrix.column]]
+name = "Example"
+content = "paths under examples/ or crates/<name>/examples/, or —"
+[[matrix.column]]
+name = "Tests"
+content = "paths under tests/, src/, crates/<name>/tests/ or crates/<name>/src/, or —"
+[[matrix.column]]
+name = "Notes"
+content = "text or —; for a capability with PNG export that is available or partial, the targets where it works (RKA-084). Not checked by the fitness function"
+
+# --- Fitness function ---
+
+[[fitness]]
+id = "capability-matrix-paths"
+rule = "docs/capability-matrix.md exists and has exactly one table with the header of matrix.header; every row has as many cells as the header, with contents as matrix.column defines; and UPI-022, UPI-026 and UPI-027 hold"
+example_violation = "capability-matrix-paths: docs/capability-matrix.md:14: RKE-032 is available but has no example"
+requirements = ["UPI-035", "RKA-069"]
+
+[output]
+line = "ok capability-matrix-paths  or  FAIL capability-matrix-paths"
+violation = "  capability-matrix-paths: docs/capability-matrix.md:<line>: <message>   (one line per violation, after the FAIL line; :<line> is left out for a missing document, table or row)"
+messages = "the text of <message> is for people and not part of the contract"
+exit = "cargo xtask fitness capability-matrix-paths exits with 0 for ok and 1 for FAIL"
+place = "part of cargo xtask fitness and cargo xtask check; no longer printed as skip"
+
+# --- Development note ---
+
+[note]
+path = "docs/dev-notes/F-01-upstream-inventory.md"
+questions = [
+  "Which grid capabilities of RKE-026, RKE-027 and RKE-059 do kit_table and kit_editable_grid meet, partly meet or not meet?",
+  "Which gaps affect which roadmap items of E0 and E1?",
+  "Which changes to a specification or to roadmap.yaml does the owner have to decide? None is a valid answer.",
+]
+requirements = ["UPI-042"]
