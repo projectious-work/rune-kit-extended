@@ -4,6 +4,7 @@
 # A phase depends on the phase before it and on its planned features; ideas do not block it.
 # Each phase ends at a stop point: the owner tries the gallery (F-44) before the next phase starts.
 # E5 (stable release) depends on E3, so that the open-ended breadth of E4 does not delay it.
+# E6 (scenes, simulation and games) lives in packages of its own, so neither E5 nor any other area waits for it.
 schemaVersion: 1
 groups:
   - id: e0-discovery
@@ -11,13 +12,13 @@ groups:
     items:
       - id: E0
         title: Discovery
-        summary: An inventory shows what Rune already provides, one upstream revision is pinned, a small sample proves the token mechanism, a trial shows which platforms the crate builds for, and the owner can open the gallery in a browser and on a Mac.
+        summary: An inventory shows what Rune already provides, one upstream revision is pinned, a trial shows which platforms the crate builds for, and the owner can open the gallery in a browser and on a Mac.
         status: planned
         kind: phase
-        dependencies: [F-01, F-02, F-03, F-43, F-36, F-44, F-46]
+        dependencies: [F-01, F-02, F-03, F-43, F-44, F-46]
       - id: F-01
         title: Upstream inventory
-        summary: Developers can look up, for each capability, what Rune provides at the pinned revision, with a compiled example as evidence, and a discovery report plans E0 and E1.
+        summary: Developers can look up what Rune provides for E0 and E1 at the pinned revision, with compiled evidence, and a capability matrix shows what this library covers.
         status: planned
       - id: F-02
         title: Workspace and local checks
@@ -30,14 +31,9 @@ groups:
         dependencies: [F-02]
       - id: F-43
         title: Platform build trial
-        summary: Developers can see whether each feature builds for macOS, Windows, Linux and the web and passes its headless tests, and how long builds take.
+        summary: Developers can see whether the crate with all its features builds for macOS, Windows, Linux and the web, and where its headless tests pass.
         status: planned
         dependencies: [F-02]
-      - id: F-36
-        title: Compatibility record
-        summary: Theme authors and hosts can read which Rune revision, packages, features, toolchain and platforms a version supports.
-        status: planned
-        dependencies: [F-02, F-43]
       - id: F-44
         title: Gallery application
         summary: Reviewers can try every available component in one application, in a desktop browser or as a native Mac application built by a script.
@@ -56,7 +52,12 @@ groups:
         summary: Developers can link a data grid, core charts and a Markdown viewer in one workbench, usable by keyboard with neutral defaults, and theme authors get a frozen token contract and story catalogue.
         status: planned
         kind: phase
-        dependencies: [E0, F-04, F-06, F-08, F-09, F-10, F-11, F-45]
+        dependencies: [E0, F-36, F-04, F-06, F-08, F-09, F-10, F-11, F-45]
+      - id: F-36
+        title: Compatibility record
+        summary: Theme authors and hosts can read which Rune revision, packages, features, toolchain and platforms a version supports.
+        status: planned
+        dependencies: [F-02, F-43]
       - id: F-04
         title: Token contract and story catalogue
         summary: Theme authors can restyle every component from a documented, frozen token contract and render every story in their own gallery; developers see each one in light and dark.
@@ -274,11 +275,21 @@ groups:
         summary: Users can read PDF pages beside other documents where the host supplies a PDF provider.
         status: idea
         dependencies: [F-09]
-      - id: F-49
-        title: Scene and simulation trial
-        summary: A limited trial shows whether 2D and 3D scenes and a headless simulation belong in this library or in a product of their own.
+      - id: F-55
+        title: AI conversation and approval views
+        summary: Users can follow a streamed answer, open its sources, see what an agent did and approve or reject its actions; the host talks to the AI service.
         status: idea
-        dependencies: [F-44]
+        dependencies: [F-09]
+      - id: F-56
+        title: Connection and session states
+        summary: Users can see that they are offline, what is still being saved, which changes conflict and why an action is not allowed; the host does the networking and the sign-in.
+        status: idea
+        dependencies: [F-06]
+      - id: F-57
+        title: Host adapters
+        summary: Developers can add separate packages that connect data providers to common sources, such as an HTTP service or an SQLite file, once two applications need the same one.
+        status: idea
+        dependencies: [F-15]
   - id: e5-stable-release
     title: E5 Stable release
     items:
@@ -303,3 +314,42 @@ groups:
         summary: Developers can add the library from the Rust package registry. This waits until Rune is published there.
         status: idea
         dependencies: [F-33, F-34]
+  - id: e6-scenes
+    title: E6 Scenes, simulation and games
+    items:
+      - id: E6
+        title: Scenes, simulation and games
+        summary: Developers can show 2D and 3D scenes beside grids, charts and plans, run repeatable simulations and build games, with packages that other applications never pull in.
+        status: planned
+        kind: phase
+        dependencies: [E3, F-49, F-50, F-51, F-52, F-53, F-54]
+      - id: F-49
+        title: Headless simulation
+        summary: Developers can run a simulation in fixed steps with pause, speed, snapshots and replay, and the same inputs give the same result.
+        status: planned
+        dependencies: [E3]
+      - id: F-50
+        title: 2D scene view
+        summary: Users can pan, zoom and select objects in a 2D scene whose selection is shared with grids and charts.
+        status: planned
+        dependencies: [F-49]
+      - id: F-51
+        title: 3D scene view
+        summary: Users can orbit, select and inspect objects in a 3D scene, and see a list of its objects where 3D cannot be drawn.
+        status: planned
+        dependencies: [F-49]
+      - id: F-52
+        title: Physics
+        summary: Developers can add 2D or 3D physics to a simulation as an option.
+        status: planned
+        dependencies: [F-49]
+      - id: F-53
+        title: Game building blocks
+        summary: Developers can use input mapping, sprites and animation, sound triggers, a heads-up display and saved games.
+        status: planned
+        dependencies: [F-50, F-51, F-52]
+      - id: F-54
+        title: Digital twin example
+        summary: Users can follow a simulated plant in a 3D scene linked to a grid, live charts and a Gantt plan.
+        status: planned
+        dependencies: [F-51, F-52, F-45, F-18]
