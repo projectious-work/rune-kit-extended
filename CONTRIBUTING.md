@@ -25,8 +25,31 @@ cd rune-kit-extended
 
 ## Check your change
 
-The repository contains only documentation so far. Build the site before you
-open a pull request. A broken reference to another page fails the build.
+Run the fast gate before you open a pull request. It runs formatting, Clippy,
+documentation, tests and the fitness functions (the architecture's structure
+rules):
+
+```bash
+cargo xtask check                      # everything
+cargo xtask fitness                    # only the fitness functions
+cargo xtask fitness no-ambient-access  # only the named ones
+cargo xtask --help                     # all commands
+cargo test -p xtask -- --ignored       # the slow tests of the checks themselves
+```
+
+`rust-toolchain.toml` pins the toolchain. The rules are in
+[`workspace-and-checks@v2`](docs/specs/workspace-and-checks/v2/).
+
+- All Rune crates come from one revision, `rev` of `rune` in `Cargo.toml`. To
+  upgrade Rune, change every `rev` to the same full 40-digit hash and update
+  `Cargo.lock`.
+- A frozen feature specification can define further fitness functions. Until
+  `xtask` implements one, it is printed as `skip <id>: <roadmap item>`.
+- The checks do not follow symbolic links: a linked file or folder is a
+  violation.
+
+For changes to the documentation, also build the site. A broken reference to
+another page fails the build.
 
 ```bash
 ./scripts/docs.sh serve   # live preview
@@ -35,9 +58,6 @@ open a pull request. A broken reference to another page fails the build.
 
 You need Hugo Extended, Go and Node.js. See the
 [documentation site README](docs-site/README.md) for versions.
-
-Rust build, test and lint commands will be added here together with the first
-crate.
 
 Run these checks as well. The first covers the company standards and
 `roadmap.yaml`; the others cover shell scripts:
@@ -89,6 +109,9 @@ accept a change, ask for changes, defer it or decline it with a reason.
 
 | Path | Contents |
 | --- | --- |
+| `src/`, `tests/` | The crate |
+| `xtask/` | The checks: `cargo xtask` |
+| `docs/specs/` | Frozen specifications |
 | `docs-site/` | Hugo documentation site |
 | `scripts/` | Local maintenance commands |
 | `roadmap.yaml` | Canonical roadmap |

@@ -1,5 +1,10 @@
 # Acceptance tests for workspace-and-checks v1
 
+**Updated for v2:** the catalog paths, the pinned revision (read from `Cargo.toml`, `WSC-027`) and the
+development dependencies of `acceptance_layout.rs`. The behaviour that v2 adds, and the defects found
+when the F-02 fixes were verified, are tested in `verification_findings.rs`; `review_findings.rs`
+holds the findings of the post-integration review. Both use `support/`.
+
 These tests come from `docs/specs/workspace-and-checks/v1` (up to commit `6bbc412`, which includes the
 single-feature `cfg` form and the corrected `rune-markdown` rule) and from the architecture catalog
 alone. They were written without looking at any implementation. Put them in `xtask/tests/`.

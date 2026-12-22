@@ -1,9 +1,11 @@
 //! `feature-matrix`: the crate type-checks without warnings with no features, each feature alone and
 //! all features, and a feature's dependency tree holds only what it needs (`RKA-007`, `RKA-008`).
 
-use super::{Ctx, Violation};
+use super::{Ctx, Outcome, Violation};
 use std::process::Command;
 
+/// Cargo in the checked root. Every command passes `--locked`, so that a fitness run never rewrites
+/// the root's `Cargo.lock` or resolves dependencies anew.
 fn cargo(ctx: &Ctx) -> Command {
     let mut c = Command::new(std::env::var("CARGO").unwrap_or_else(|_| "cargo".into()));
     c.current_dir(&ctx.root);
@@ -16,6 +18,7 @@ fn check(ctx: &Ctx, args: &[&str]) -> Result<Vec<String>, String> {
     let out = cargo(ctx)
         .args([
             "check",
+            "--locked",
             "--lib",
             "--quiet",
             "--package",
@@ -62,6 +65,7 @@ fn tree_has(ctx: &Ctx, feature: &str, package: &str) -> Result<bool, String> {
     let out = cargo(ctx)
         .args([
             "tree",
+            "--locked",
             "--quiet",
             "--package",
             "rune-kit-extended",
@@ -76,7 +80,10 @@ fn tree_has(ctx: &Ctx, feature: &str, package: &str) -> Result<bool, String> {
         .output()
         .map_err(|e| format!("cargo tree: {e}"))?;
     if !out.status.success() {
-        return Err(format!("cargo tree --features {feature} failed"));
+        return Err(format!(
+            "cargo tree --features {feature} failed: {}",
+            String::from_utf8_lossy(&out.stderr).trim()
+        ));
     }
     Ok(String::from_utf8_lossy(&out.stdout)
         .lines()
@@ -84,7 +91,11 @@ fn tree_has(ctx: &Ctx, feature: &str, package: &str) -> Result<bool, String> {
 }
 
 /// `feature-matrix`.
-pub fn feature_matrix(ctx: &Ctx) -> Result<Vec<Violation>, String> {
+pub fn feature_matrix(ctx: &Ctx) -> Outcome {
+    let linked = ctx.linked_inputs();
+    if !linked.is_empty() {
+        return Ok(linked);
+    }
     let mut sets: Vec<(String, Vec<String>)> =
         vec![("no features".into(), vec!["--no-default-features".into()])];
     for f in &ctx.catalog.features {
