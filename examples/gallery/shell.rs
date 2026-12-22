@@ -3,21 +3,27 @@
 
 use super::pages::{Appearance, PAGES, Page};
 use super::{Gallery, platform, space};
-use rune::{Cx, El, FocusGroupMove, ScrollSpec, Tx, col, el, row, text};
+use rune::{Current, Cx, El, FocusGroupMove, ScrollSpec, Tx, col, el, row, text};
 use rune_kit::{Button, ControlSize, Kit, ListRow, SegmentedControl, Switch};
 
 /// The navigation list: one tab stop, Up and Down select a page.
 pub fn navigation(state: &Gallery, k: &Kit) -> El {
     let entries = PAGES.map(|page| {
         let selected = page == state.page();
-        ListRow::new(page.title())
+        let row = ListRow::new(page.title())
             .key(format!("nav/{}", page.id()))
             .control_size(ControlSize::Small)
             .selected(selected)
             .on_press(move |s: &mut Gallery| s.set_page(page))
             .build(k)
             .role("button")
-            .a11y_selected(selected)
+            .a11y_selected(selected);
+        // A browser passes on no selected state for a button, but it does pass on this.
+        if selected {
+            row.current(Current::Page)
+        } else {
+            row
+        }
     });
     let list = col()
         .key("nav")
@@ -69,6 +75,13 @@ fn appearance_control(state: &Gallery, k: &Kit) -> El {
         .build(k)
 }
 
+/// A switch of the Kit that is seen also while it is off: the compact one disappears into a
+/// light background, so light appearance takes the standard one.
+pub fn switch(k: &Kit, checked: bool) -> Switch {
+    let switch = Switch::new(checked);
+    if k.dark { switch } else { switch.standard() }
+}
+
 /// The title of the page and the appearance control.
 pub fn header(state: &Gallery, k: &Kit) -> El {
     row()
@@ -97,7 +110,7 @@ fn recording_controls(state: &Gallery, k: &Kit, mut bar: El) -> El {
     let running = state.log().running();
     bar = bar
         .child(
-            Switch::new(running)
+            switch(k, running)
                 .label("Record")
                 .key("recording/switch")
                 .on_toggle(|s: &mut Gallery| s.toggle_recording())

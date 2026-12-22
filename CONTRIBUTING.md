@@ -37,6 +37,10 @@ cargo xtask --help                     # all commands
 cargo test -p xtask -- --ignored       # the slow tests of the checks themselves
 ```
 
+`cargo xtask` runs with `--locked`: a `Cargo.lock` that does not match the manifests stops it,
+so that the checks read the lock file as committed. Update the lock file first, for example with
+`cargo check`.
+
 `rust-toolchain.toml` pins the toolchain. The rules are in
 [`workspace-and-checks@v2`](docs/specs/workspace-and-checks/v2/).
 

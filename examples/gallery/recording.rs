@@ -272,6 +272,11 @@ impl Recorder {
         self.ended
     }
 
+    /// The bytes recorded so far.
+    pub(super) fn size(&self) -> usize {
+        self.head.len() + self.body.len()
+    }
+
     /// The start line, and the lines after the first `written` bytes of the rest: what a writer
     /// that appends still has to write.
     pub(super) fn unwritten(&self, written: usize) -> (&str, &str) {

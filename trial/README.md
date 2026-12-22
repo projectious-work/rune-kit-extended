@@ -8,15 +8,9 @@ start-up figures. It is a workspace of its own; `cargo xtask check` does not bui
 
 1. Recommended: restart the Mac and open only Terminal. The program records the time since the restart.
 2. In the repository folder, run `scripts/build-macos.sh trial`. It checks what is needed and builds.
-   Until that script is in the repository (it comes with the gallery, F-44), build with:
-
-   ```sh
-   cargo build --release --locked --manifest-path trial/Cargo.toml --target-dir target/macos
-   ```
-
-3. Run the command the script prints (`target/macos/release/rendering-trial measure`), and leave the
-   Mac alone for about 4 minutes (5 workloads × 3 runs × about 13 s). Do not move the pointer over the
-   window: it is input too.
+3. Run the command the script prints: the program it built, `target/macos/release/rendering-trial`,
+   followed by `measure`. Leave the Mac alone for about 4 minutes (5 workloads × 3 runs × about 13 s).
+   Do not move the pointer over the window: it is input too.
 4. Tell the agent the folder in the last line. The agent records the results and the verdict.
 
 ## Commands

@@ -3,14 +3,20 @@
 use super::data::TASKS;
 use super::dates::date;
 use super::plots::{Move, Scene};
+use super::shell::switch;
 use super::{Gallery, space};
 use rune::{El, col, el, row, text};
-use rune_kit::{Button, ControlSize, Kit, Switch};
+use rune_kit::{Button, ControlSize, Kit};
 use rune_kit_extended::model::plot::{Axis, PlotInput};
 use rune_kit_extended::view::render::PlotSurface;
 
-/// The height below which the page scrolls instead of squeezing a plot further.
-const PANEL_MIN_H: f32 = 300.0;
+/// The page scrolls instead of squeezing a plot further. The row with the gantt scene is the
+/// taller one: below its height, not every task has room for its name. Both fit a window of
+/// 1200 by 800 also while the footer shows.
+const PLOT_MIN_H: f32 = 140.0;
+const GANTT_MIN_H: f32 = 260.0;
+/// Half the width of a date label; the surface centres a label on its tick and clips it.
+const HALF_DATE: f32 = 34.0;
 const PANEL_MIN_W: f32 = 380.0;
 
 fn small(k: &Kit, scene: Scene, label: &'static str, on: fn(&mut Gallery)) -> El {
@@ -62,14 +68,27 @@ fn surface(state: &Gallery, k: &Kit, scene: Scene) -> El {
     };
     let mut surface = PlotSurface::new(format!("plot/{}", scene.id()), scene.title(), &plot.state)
         .on_input(move |s: &mut Gallery, input: PlotInput, _| s.plot_input(scene, input));
-    if scene == Scene::Gantt {
-        surface = surface.tick_format(|value, _, axis| match axis {
-            Axis::Band => TASKS
-                .get(value.floor() as usize)
-                .map_or_else(String::new, |&name| name.to_owned()),
-            _ => date(value as i64),
-        });
-    }
+    let (width, _) = plot.state.scene().size();
+    let x = plot.state.viewport().x;
+    surface = surface.tick_format(move |value, step, axis| match axis {
+        Axis::Band => TASKS
+            .get(value.floor() as usize)
+            .map_or_else(String::new, |&name| name.to_owned()),
+        Axis::Time => {
+            let at = ((value - x.start()) / (x.end() - x.start())) as f32 * width;
+            // An empty label is left out.
+            if at < HALF_DATE || at > width - HALF_DATE {
+                String::new()
+            } else {
+                date(value as i64)
+            }
+        }
+        // The default text of the surface.
+        Axis::Linear => {
+            let decimals = (-step.log10().floor()).clamp(0.0, 30.0) as usize;
+            format!("{value:.decimals$}")
+        }
+    });
     surface.build(k)
 }
 
@@ -92,17 +111,28 @@ fn title(state: &Gallery, k: &Kit, scene: Scene) -> El {
     )
 }
 
+fn plot_height(scene: Scene) -> f32 {
+    match scene {
+        Scene::Mixed | Scene::Large => PLOT_MIN_H,
+        Scene::Candles | Scene::Gantt => GANTT_MIN_H,
+    }
+}
+
 fn panel(state: &Gallery, k: &Kit, scene: Scene) -> El {
     let mut panel = col()
         .grow(1.0)
         .min_w(PANEL_MIN_W)
-        .min_h(PANEL_MIN_H)
         .padding(space::M)
         .gap(space::S)
         .radius(k.radius.lg)
         .border(1.0, k.c.border_muted)
         .child(title(state, k, scene))
-        .child(row().grow(1.0).min_h(0.0).child(surface(state, k, scene)))
+        .child(
+            row()
+                .grow(1.0)
+                .min_h(plot_height(scene))
+                .child(surface(state, k, scene)),
+        )
         .child(
             row()
                 .flex_wrap()
@@ -135,7 +165,7 @@ fn status(state: &Gallery, k: &Kit) -> El {
         .gap(space::XL)
         .center_y()
         .child(
-            Switch::new(plots.accepts)
+            switch(k, plots.accepts)
                 .label("Host accepts changes")
                 .key("gantt-switch")
                 .on_toggle(|s: &mut Gallery| s.toggle_accepts())
