@@ -1,0 +1,90 @@
+# Interface catalog of platform-build-trial (feature v1).
+catalog_version = 1
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v2/interfaces.toml"
+command = "cargo xtask platform"
+options = "none; any argument is a usage error"
+
+# --- Steps (PBT-001, PBT-005) ---
+
+[[steps]]
+name = "check"
+runs = "cargo check --lib"
+[[steps]]
+name = "build"
+runs = "cargo build --lib"
+[[steps]]
+name = "headless"
+runs = "cargo test --lib --tests"
+
+[cargo_run]
+arguments = "after the command of the step: --package rune-kit-extended --all-features --target <target> --locked"
+program = "the program named by the environment variable CARGO, otherwise cargo"
+working_directory = "the repository root"
+target_directory = "Cargo's own: CARGO_TARGET_DIR when it is set, otherwise target/"
+
+# --- Skips (PBT-006, PBT-010) ---
+
+[host]
+triple = "the value after 'host: ' in the output of rustc -vV"
+os = "linux when the triple contains -linux-, macos when it ends in -apple-darwin, otherwise other; the same rule gives the os of a target"
+
+# The first rule that applies gives the reason.
+[[skip]]
+steps = ["check", "build", "headless"]
+when = "the standard library of the target is not installed: the directory printed by rustc --print target-libdir --target <target> is missing or holds no file whose name begins with libcore-"
+reason = "no standard library for <target>"
+[[skip]]
+steps = ["build", "headless"]
+when = "an earlier step of the target failed"
+reason = "after failed <step>"
+[[skip]]
+steps = ["headless"]
+when = "the target is wasm32-unknown-unknown"
+reason = "no web test runner"
+[[skip]]
+steps = ["build"]
+when = "the target is not wasm32-unknown-unknown, and host and target differ in os or are both other and not equal"
+reason = "this host cannot link <target>"
+[[skip]]
+steps = ["headless"]
+when = "the target is not the host, except target x86_64-apple-darwin on host aarch64-apple-darwin (Rosetta 2)"
+reason = "this host cannot run <target>"
+
+# --- Output (PBT-011, PBT-015) ---
+
+[output]
+step = "ok <target> <step> (<seconds> s)  or  FAIL <target> <step> (<seconds> s)  or  skip <target> <step>: <reason>"
+summary = "platform: <passed> passed, <failed> failed, <skipped> skipped"
+counts = "steps"
+seconds = "wall-clock time of the Cargo command, one decimal"
+streams = "result lines and summary go to standard output; everything that Cargo and its children print goes to standard error"
+usage_error = "xtask: <reason> on standard error, then a line that begins with usage:; no step runs; exit 2"
+setup_error = "when the catalog cannot be read, or rustc -vV fails or names no host: xtask: <reason> on standard error; no step runs; exit 1"
+
+# --- Results (PBT-025) ---
+
+[results_table]
+path = "docs/dev-notes/F-43-platform-build-trial.md"
+heading = "## Results of cargo xtask platform"
+header = "| Date | Commit | Host | Target | Check | Build | Headless | Level | Note |"
+rows = "one per host and target, from the latest run on that host; the feature is complete with the six rows of host aarch64-unknown-linux-gnu; the owner's run adds the rows of host aarch64-apple-darwin"
+date = "YYYY-MM-DD"
+commit = "the first 12 hexadecimal digits of the commit that was built"
+step_cells = "ok <seconds> s, FAIL <seconds> s, or skip"
+note = "the reasons of skips and failures in short words, or —"
+[results_table.level]
+build = "the step build passed; or, for a macOS or Windows target on a Linux host, the step check passed (RKA-079)"
+headless = "the step headless passed"
+none = "neither holds"
+rule = "headless wins over build"
+
+[contributing]
+path = "CONTRIBUTING.md"
+heading = "## Platform builds"
+content = [
+  "the command for the development container: cargo xtask platform, after rustup target add x86_64-unknown-linux-gnu aarch64-apple-darwin x86_64-apple-darwin x86_64-pc-windows-msvc wasm32-unknown-unknown",
+  "the command for the owner's Mac: CARGO_TARGET_DIR=target/mac cargo xtask platform, run in the repository root, because the repository folder is shared with the container",
+  "the Mac's preparation: rustup target add aarch64-apple-darwin x86_64-apple-darwin wasm32-unknown-unknown, and Rosetta 2 with softwareupdate --install-rosetta",
+  "when to run it: before a release, and after a change of the pinned Rune revision or the toolchain; it is not part of cargo xtask check",
+  "where the results go: the table in docs/dev-notes/F-43-platform-build-trial.md",
+]

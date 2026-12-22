@@ -5,8 +5,8 @@ weight: 40
 icon: map
 ---
 
-No milestone has started yet. Milestones are ordered by dependency and value. The
-order is not a promise of dates.
+Work has started with phase E0, Discovery. Milestones are ordered by dependency and
+value. The order is not a promise of dates.
 
 "Planned" means the outcome is agreed and the item is in sequence. "Idea" means it
 is a candidate that nobody has committed to yet. "Done" means finished on the main

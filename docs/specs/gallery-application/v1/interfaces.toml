@@ -1,0 +1,347 @@
+# gallery-application: interface catalog (feature, v1). Prevails for the values it names.
+catalog_version = 1
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v2/interfaces.toml"
+
+[example]
+name = "gallery"
+path = "examples/gallery/main.rs"
+modules = "further files under examples/gallery/, each with a module documentation comment"
+required_features = "every feature of the catalog, in Cargo's required-features"
+window = { title = "rune-kit-extended gallery", size = [1200, 800], min_size = [800, 560] }
+requirements = ["GAL-001"]
+
+# What tests may use, so that they can be written without seeing the implementation.
+[test_entry]
+file = "examples/gallery/app.rs, included by tests with #[path]; it re-exports the items of recording.item"
+items = ["pub struct Gallery", "pub fn new() -> Gallery", "pub fn start_recording(&mut self, standard_test: bool, host: Option<String>)", "pub fn recording_text(&self) -> Option<String>", "pub fn view(state: &Gallery, cx: &mut rune::Cx<Gallery>) -> rune::El"]
+keys = "nav/<page id>, page/<page id>, appearance/<appearance id>, plot/<plot_scene id>, control/<plot_scene id>/<label>, gantt-switch, hover-text, decision-text"
+frames = "a plot learns its size in the first frame; tests and snapshots use the second frame or a later one"
+requirements = ["GAL-009", "GAL-011", "GAL-012", "GAL-013"]
+
+# Beyond the crate's own Rune features, as target-specific development dependencies.
+[rune_features]
+# cpu-boot and png are needed to write the pictures of GAL-013 without a GPU.
+all = ["a11y-tree", "accessibility", "cpu-boot", "devtools", "embedded-fonts", "headless", "json", "png"]
+macos = ["macos-media", "metal-backend"]
+web = ["web-browser", "web-video"]
+other_dependencies = "serde_json; procwatch outside wasm32; web-sys on wasm32 (GAL-033)"
+requirements = ["GAL-001", "GAL-006", "GAL-029"]
+
+# --- Pages, in navigation order ---
+
+[[page]]
+id = "overview"
+title = "Overview"
+[[page]]
+id = "plot"
+title = "Plot trial"
+[[page]]
+id = "video"
+title = "Video"
+[[page]]
+id = "patterns"
+title = "Forms and patterns"
+roadmap = ["F-06", "F-05", "F-07"]
+[[page]]
+id = "data-grid"
+title = "Data grid"
+roadmap = ["F-08", "F-14", "F-15"]
+[[page]]
+id = "charts"
+title = "Charts"
+roadmap = ["F-10", "F-11", "F-12", "F-16", "F-17"]
+[[page]]
+id = "planning"
+title = "Planning"
+roadmap = ["F-13", "F-18", "F-19"]
+[[page]]
+id = "documents"
+title = "Documents"
+roadmap = ["F-09", "F-20"]
+[[page]]
+id = "workbench"
+title = "Workbenches"
+roadmap = ["F-45", "F-37", "F-21"]
+[[page]]
+id = "scenes"
+title = "Scenes and simulation"
+roadmap = ["F-49", "F-50", "F-51", "F-52", "F-53", "F-54"]
+
+[planned_notice]
+title = "Not built yet"
+body = "Planned: <roadmap items, comma-separated>."
+requirements = ["GAL-007"]
+
+[overview]
+values = ["Crate version", "Rune revision (first 12 characters)", "Platform (operating system and architecture, or Browser)", "Drawing (Metal, Vulkan, DirectX 12, WebGPU, CPU, or Unknown without a window)", "Build (release or debug)"]
+requirements = ["GAL-003"]
+
+# --- Plot page: names of the scenes; the view and its input come from the rendering trial (F-03) ---
+
+[[plot_scene]]
+id = "mixed"
+title = "Line, bars and points"
+data = "200 daily values with a line, bars and points on one time axis"
+[[plot_scene]]
+id = "large"
+title = "100,000 samples"
+data = "one line with 100,000 samples"
+[[plot_scene]]
+id = "candles"
+title = "Candles"
+data = "500 daily candles"
+[[plot_scene]]
+id = "gantt"
+title = "Gantt bars"
+data = "12 tasks in 12 rows over 60 days"
+
+[plot_data]
+seed = "generated with a fixed seed, equal on every platform"
+requirements = ["GAL-004", "GAL-026"]
+
+# The plot view itself has no keyboard control yet; these buttons change the viewport or propose a new span.
+[plot_controls]
+every_scene = ["Zoom in", "Zoom out", "Earlier", "Later", "Reset"]
+gantt = ["Previous task", "Next task", "Move one day earlier", "Move one day later"]
+steps = "zoom the x window by the factor 2 about its centre; Earlier and Later by a quarter of the visible time; Reset shows all data"
+hover_text = "the values of the item under the pointer, or: Nothing under the pointer"
+requirements = ["GAL-004", "GAL-005", "GAL-009"]
+
+[gantt_switch]
+label = "Host accepts changes"
+default = true
+accepted = "Accepted: <task>, <old start> to <new start>"
+rejected = "Rejected: <task> stays at <old start>"
+date_format = "YYYY-MM-DD"
+requirements = ["GAL-005"]
+
+[clip]
+path = "examples/gallery/assets/clip.mp4"
+native_source = "embedded with include_bytes! and played with Player::stream, because an application opened from the Finder does not start in the repository"
+limits = { seconds = 10, bytes = 1000000 }
+format = "H.264, no audio track"
+platforms = ["macos", "wasm32"] # Rune has no Player elsewhere without a media feature
+controls = ["Play", "Pause", "Restart"]
+failure = "This device cannot play the clip."
+requirements = ["GAL-006", "GAL-026"]
+
+[[appearance]]
+id = "light"
+title = "Light"
+kit = "rune_kit::Kit::neutral(false)"
+[[appearance]]
+id = "dark"
+title = "Dark"
+kit = "rune_kit::Kit::neutral(true)"
+
+[accessibility]
+role_names = "as passed to El::role; Runtime::accessibility_json prints radiogroup as radio-group"
+navigation = { role = "list", name = "Pages" }
+navigation_entry = { role = "button", name = "<page title>", state = "selected for the current page" }
+appearance_control = { role = "radiogroup", name = "Appearance" }
+page = { role = "region", name = "<page title>" }
+keys = "Tab and Shift+Tab move between navigation, appearance and page; Up and Down select a page in the navigation; Left and Right change the appearance"
+requirements = ["GAL-009", "GAL-011", "GAL-012"]
+
+[snapshots]
+folder = "target/gallery/snapshots"
+file = "<page id>-<appearance id>.png"
+size = "1200x800 at scale 1"
+requirements = ["GAL-013"]
+
+# --- Recordings ---
+
+[recording]
+format = "JSON Lines, UTF-8: one JSON object per line, each with the fields type and t"
+time = "t is seconds since the recording began, with 4 decimals; durations end in _ms, with 3 decimals"
+names = "a key is the field name without the text in parentheses; every listed key is always present"
+redaction = "in panic messages and video reasons, every word that contains / or \\ is replaced by <path>"
+indicator = "Recording <minutes>:<seconds>"
+limits = { minutes = 15, megabytes = 30, rule = "1 MB = 1,000,000 bytes; the line that would pass a limit is not written, the end line follows; the gallery stays open" }
+file_name = "gallery-<UTC YYYY-MM-DDTHHMMSSZ>.jsonl"
+mac_file = "target/gallery/recordings/<file_name>, as an absolute path"
+mac_host = "<hw.model>; <chip>; <memory> GB; macOS <version>; <resolution of the main display>"
+source = "App::on_frame_encoded for frames, App::on_frame_observation_when for GPU times, AppHandle::gpu_adapter_info for the graphics adapter, procwatch for processor time, memory and system version, web_sys Navigator for the browser"
+requirements = ["GAL-031", "GAL-033", "GAL-036", "GAL-037", "GAL-038", "GAL-039", "GAL-041"]
+
+[[recording.option]]
+name = "--record <file>"
+does = "records to a new file; its folder must exist"
+[[recording.option]]
+name = "--standard-test"
+does = "plays the standard test; only with --record"
+[[recording.option]]
+name = "--host <text>"
+does = "describes the computer in the start line, at most 200 characters, written as given; only with --record"
+
+# Browser only (GAL-032).
+[recording.controls]
+switch = "Record: on starts a recording, off ends it"
+buttons = ["Run standard test", "Save recording"]
+save = "Tx::pick_save_file with file_name, then the async FileHandle::write, run with web_sys::js_sys::futures::spawn_local; never write_bytes, which needs JSPI. A failure is shown as text and keeps the recording. Enabled while an ended recording is kept; a new recording replaces it"
+keys = "recording/switch, recording/standard-test, recording/save"
+
+[[recording.line]]
+type = "start"
+fields = ["format (1)", "started_at (UTC)", "crate_version", "rune_rev (12 characters)", "profile", "standard_test (true or false)", "platform (operating system and architecture, or browser)", "system (version of the operating system, or the browser's user agent)", "host (text of --host)", "processors", "drawing (as on the overview)", "adapter (name of the graphics adapter)", "driver", "window (width and height in points)", "scale", "start_ms (from the start of main to the first drawn frame)"]
+[[recording.line]]
+type = "frame"
+fields = ["seq", "outcome (drawn, unchanged or skipped)", "skipped (reason)", "gap_ms (since the start of the drawn frame before)", "update_ms", "encode_ms", "input_ms (from input to frame)", "refresh_hz", "draw_calls", "passes"]
+note = "one line per report of App::on_frame_encoded"
+[[recording.line]]
+type = "gpu-time"
+fields = ["seq", "gpu_ms"]
+note = "from FrameObservation::GpuTime; arrives after its frame; none where the device has no timestamps"
+[[recording.line]]
+type = "sample"
+fields = ["cpu_s (processor time since the recording began)", "memory_mb (footprint on macOS, else resident; 1 MB = 1,000,000 bytes)", "memory_peak_mb (highest memory_mb of the samples)"]
+note = "once per second; native only"
+[[recording.line]]
+type = "event"
+fields = ["name", "data (object)"]
+[[recording.line]]
+type = "end"
+fields = ["reason (stopped, closed, test-complete or limit)", "summary"]
+
+# What an agent needs to follow what happened (GAL-034).
+[recording.event] # name = shape of data
+page = "{page}; also once at the start, for the page then shown"
+appearance = "{appearance}; also once at the start"
+control = "{scene, label}"
+viewport = "{scene, x: [start, end], y: [start, end]}; at most 10 per second and scene, and always the last one"
+hover = "{scene, layer}, layer null for nothing; at most 10 per second"
+proposal = "{scene, item, old: [start, end], new: [start, end], accepted: true or false}"
+video = "{action: play, pause, restart, ended or failed, reason: text or null}"
+window = "{width, height, scale}"
+drawing = "{drawing, adapter, driver}, when the renderer changed, for example from CPU to WebGPU"
+step = "{step}"
+error = "{code}: ModelError::code of a plot, or clip_failed"
+panic = "{message, file (name only), line}; native only"
+
+[recording.summary]
+per_page = ["page", "seconds", "drawn", "skipped", "work_p50_ms", "work_p95_ms", "work_p99_ms", "gap_p50_ms", "gap_p95_ms", "gap_p99_ms", "slow", "fps"]
+per_step = "the same fields, with step instead of page"
+shape = "{pages: [per_page], steps: [per_step], cpu_percent, memory_peak_mb, errors}; steps is empty without a standard test; one entry per page or step, in the order of the first visit, all visits together"
+seconds = "time between the event that began the page or step and the next such event or the end, 3 decimals"
+missing = "a frame without update_ms or encode_ms has no work value; a percentile without values is null"
+work = "update_ms + encode_ms of a drawn frame"
+gap = "gap_ms of a drawn frame. The first drawn frame after an event page or step has no gap that counts. Outside the steps of standard_test.moving, a gap above 250 ms is a rest and does not count either."
+percentile = "nearest rank: position ceil(p / 100 * n), counting from 1, of the n values, ascending"
+slow = "drawn frames with a gap that counts and is above 25 ms"
+fps = "1000 * number of gaps that count / their sum, one decimal; null without one"
+whole = ["cpu_percent (100 * processor time / wall time; above 100 with several busy cores)", "memory_peak_mb", "errors (number of error and panic events)"]
+
+# The same on every platform. Moves depend only on the time since the step began, once per frame. Each step
+# starts with all data in view.
+[standard_test]
+moves = "s runs from 0 to 1 in each second. 1: set_viewport with the x window about its centre, width = all * 4^(-s). 2: that window moved right by s * half its width. 3: back. 4: the reverse of 1. 5: PlotInput::Hover at x = s * plot width, half height. y stays. A step ends on time even if no frame is drawn"
+steps = [
+  { id = "idle", page = "overview", seconds = 3, does = "nothing; shows whether the gallery rests" },
+  { id = "mixed", page = "plot", seconds = 5, does = "moves on the scene mixed" },
+  { id = "large", page = "plot", seconds = 5, does = "moves on the scene large" },
+  { id = "candles", page = "plot", seconds = 5, does = "moves on the scene candles" },
+  { id = "gantt", page = "plot", seconds = 5, does = "moves on the scene gantt" },
+  { id = "video", page = "video", seconds = 5, does = "plays the clip; left out where clip.platforms does not name the platform" },
+]
+moving = ["mixed", "large", "candles", "gantt"]
+requirements = ["GAL-035"]
+
+# Public in the gallery for its tests (GAL-040). Times are seconds since the start of the recording.
+[[recording.item]]
+rust = "pub struct Frame { pub t: f64, pub seq: u64, pub outcome: Outcome, pub gap_ms: Option<f64>, pub update_ms: Option<f64>, pub encode_ms: Option<f64>, pub input_ms: Option<f64>, pub refresh_hz: Option<f64>, pub skipped: Option<String>, pub draw_calls: Option<u64>, pub passes: Option<u64> }"
+[[recording.item]]
+rust = "pub fn redact(text: &str) -> String"
+note = "applies redaction"
+[[recording.item]]
+rust = "pub enum Outcome { Drawn, Unchanged, Skipped }"
+[[recording.item]]
+rust = "pub enum Reason { Stopped, Closed, TestComplete, Limit }"
+[[recording.item]]
+rust = "pub struct Recorder"
+methods = [
+  "pub fn new(standard_test: bool, host: Option<String>) -> Recorder",
+  "pub fn start(&mut self, values: serde_json::Map<String, serde_json::Value>)",
+  "pub fn frame(&mut self, frame: Frame)",
+  "pub fn sample(&mut self, t: f64, cpu_s: Option<f64>, memory_mb: Option<f64>, memory_peak_mb: Option<f64>)",
+  "pub fn gpu_time(&mut self, t: f64, seq: u64, gpu_ms: f64)",
+  "pub fn event(&mut self, t: f64, name: &str, data: serde_json::Value)",
+  "pub fn end(&mut self, t: f64, reason: Reason)",
+  "pub fn text(&self) -> String",
+  "pub fn ended(&self) -> bool",
+]
+note = "text is everything recorded so far; the start line holds null where a test gives no value; frame and event after the end do nothing; the event page sets the page, and the event step the step, of the frames that follow; reaching a limit ends the recording; start fills fields of the start line and is called at most once, before any other line; new sets format, standard_test and host"
+
+# --- Browser build ---
+
+[web]
+script = "scripts/build-web.sh"
+folder = "target/gallery/web"
+address = "http://localhost:8000"
+tools = ["wasm-bindgen of the version in Cargo.lock", "python3 3.11 or newer", "Rust target wasm32-unknown-unknown"]
+builder = "scripts/web-build.sh of the pinned Rune revision, found through cargo metadata"
+output = "web ok: target/gallery/web, <size> MB (<size> MB with gzip), Rune <12 characters>"
+requirements = ["GAL-027", "GAL-028"]
+
+# --- Script for the Mac ---
+
+[macos]
+script = "scripts/build-macos.sh"
+build_folder = "target/macos"
+architecture = "the Mac's own"
+profile = "release"
+toolchain = "checked with rustup toolchain list; cargo runs with RUSTUP_TOOLCHAIN=<version>, so that rustup installs nothing"
+requirements = ["GAL-018", "GAL-022"]
+
+[[macos.command]]
+name = "check"
+does = "prints the Mac's chip, memory, macOS version and display, then checks all prerequisites"
+[[macos.command]]
+name = "web"
+does = "serves and opens the browser gallery"
+[[macos.command]]
+name = "gallery"
+does = "builds target/gallery/macos/Gallery.app and prints: macos ok: <path>, Rune <12 characters>, <seconds> s; open it with: open <path>"
+[[macos.command]]
+name = "record [--standard-test]"
+does = "builds the application as gallery does, starts it with a recording and prints: recording ok: <path>"
+[[macos.command]]
+name = "trial"
+does = "builds the measuring program of the rendering trial (F-03) and prints the command that runs it"
+
+[[macos.prerequisite]]
+name = "macOS"
+needed_by = "all"
+fix = "Run this script on the Mac, in Terminal, not in the container."
+[[macos.prerequisite]]
+name = "Xcode command line tools"
+needed_by = "check, web, gallery, record, trial"
+fix = "xcode-select --install"
+[[macos.prerequisite]]
+name = "python3"
+needed_by = "check, web"
+fix = "xcode-select --install"
+[[macos.prerequisite]]
+name = "rustup"
+needed_by = "check, gallery, record, trial"
+fix = "curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh, then open a new Terminal window"
+[[macos.prerequisite]]
+name = "the Rust version of rust-toolchain.toml"
+needed_by = "check, gallery, record, trial"
+fix = "rustup toolchain install <version> --target wasm32-unknown-unknown"
+[[macos.prerequisite]]
+name = "15 GB of free disk space"
+needed_by = "check, gallery, record, trial"
+fix = "free some space, then run this again"
+
+[macos.output]
+present = "  ok       <name>"
+missing = "  MISSING  <name>, then on the next line: Fix: <fix>"
+ready = "Ready. Nothing else to install."
+exit = { pass = 0, fail = 1, usage = 2 }
+requirements = ["GAL-019", "GAL-020", "GAL-021"]
+
+[macos.bundle]
+path = "target/gallery/macos/Gallery.app"
+info_plist = { CFBundleName = "rune-kit-extended Gallery", CFBundleIdentifier = "work.projectious.rune-kit-extended.gallery", CFBundleExecutable = "gallery", CFBundlePackageType = "APPL", NSHighResolutionCapable = true }
+signing = "ad hoc, by the Mac's linker; not for distribution"
+requirements = ["GAL-018"]
