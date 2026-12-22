@@ -1,53 +1,10 @@
 # Interface catalog of platform-build-trial (feature v1).
 catalog_version = 1
-architecture_catalog = "docs/specs/rune-kit-extended-architecture/v1/interfaces.toml"
-command = "cargo xtask platform [--target <triple>]... [--features <set>]... [--cold] [--record [--machine <label>]] | cargo xtask platform --plan [--host <triple>] [--target <triple>]... [--features <set>]..."
-known_hosts = [
-  "aarch64-unknown-linux-gnu: the development container on the owner's Mac; the host of PBT-025",
-  "aarch64-apple-darwin: the owner's Mac, the reference desktop",
-]
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v2/interfaces.toml"
+command = "cargo xtask platform"
+options = "none; any argument is a usage error"
 
-# --- Options (PBT-004, PBT-016 to PBT-018, PBT-021) ---
-
-[options]
-target = "--target <triple>: run only this target; repeatable; the triple must be the triple of a target of the catalog. Default: every target."
-features = "--features <set>: run only this feature set; repeatable; <set> is all, each (every feature alone), the name of a feature of the catalog, or all+webgl; a set selected more than once runs once, in the order of feature_sets. Default: all and all+webgl (7 cells); the full matrix is all, each and all+webgl, selected explicitly (owner, 2026-12-21)."
-plan = "--plan: print the plan of PBT-016 instead of running"
-host = "--host <triple>: only with --plan; <triple> consists of the characters a-z, 0-9, _, . and -"
-cold = "--cold: empty each target's build folder first (PBT-018)"
-record = "--record: write the record (PBT-019)"
-machine = "--machine <label>: only with --record; 1 to 60 characters from A-Z, a-z, 0-9, space and , . ( ) - _ /"
-usage_errors = [
-  "an unknown option",
-  "an option without its value",
-  "a --target triple that is not a target of the catalog",
-  "a --features value that is not all, each, all+webgl or a feature of the catalog",
-  "a selection with no cell, for example --target x86_64-pc-windows-msvc --features all+webgl",
-  "--host without --plan",
-  "--cold, --record or --machine together with --plan",
-  "--machine without --record",
-  "a --host or --machine value with characters that are not allowed",
-  "an argument that is not an option",
-]
-usage_output = "xtask: <reason> on standard error, then the known targets and the known feature sets on one line each, then the usage line; exit 2"
-
-# --- Matrix (PBT-001 to PBT-003) ---
-
-[[feature_sets]]
-name = "all"
-cargo_args = ["--all-features"]
-targets = "every target"
-[[feature_sets]]
-name = "<feature>, one set for each feature of the catalog, in the catalog's order; selected together by each"
-cargo_args = ["--no-default-features", "--features", "<feature>"]
-targets = "every target"
-[[feature_sets]]
-name = "all+webgl"
-cargo_args = ["--all-features", "--features", "rune/webgl"]
-targets = ["wasm32-unknown-unknown"]
-why = "build.web_renderer_feature of the catalog: on wasm32 Rune draws with WebGPU, and its feature webgl selects WebGL2"
-
-# --- Steps (PBT-005 to PBT-010) ---
+# --- Steps (PBT-001, PBT-005) ---
 
 [[steps]]
 name = "check"
@@ -56,180 +13,78 @@ runs = "cargo check --lib"
 name = "build"
 runs = "cargo build --lib"
 [[steps]]
-name = "build-tests"
-runs = "cargo test --no-run --lib --tests"
-[[steps]]
 name = "headless"
 runs = "cargo test --lib --tests"
 
-[step_arguments]
-args = ["--package", "rune-kit-extended", "--target", "<target>", "--locked", "--message-format=json", "<cargo_args of the feature set>"]
-cargo = "the program named by the environment variable CARGO, otherwise cargo"
+[cargo_run]
+arguments = "after the command of the step: --package rune-kit-extended --all-features --target <target> --locked"
+program = "the program named by the environment variable CARGO, otherwise cargo"
 working_directory = "the repository root"
+target_directory = "Cargo's own: CARGO_TARGET_DIR when it is set, otherwise target/"
 
-[build_folder]
-path = "target/platform/<host>/<target>/ below the repository root, passed to Cargo as CARGO_TARGET_DIR"
-log = "target/platform/<host>/logs/<target>.<set>.<step>.log: standard output and standard error of the step's Cargo command, overwritten by each run of the step"
-why = "one folder per host and target: the repository folder is shared between the owner's Mac and the development container, and per-target folders make the cold times of PBT-018 comparable"
+# --- Skips (PBT-006, PBT-010) ---
 
 [host]
 triple = "the value after 'host: ' in the output of rustc -vV"
-os = "linux when the host triple contains -linux-, macos when it ends in -apple-darwin, other otherwise"
-standard_library = "installed when the directory printed by rustc --print target-libdir --target <target> exists and holds a file whose name begins with libcore-"
-assumed = "with --plan --host <triple>: <triple> is the host, every standard library counts as installed and every cross_linker program counts as found"
+os = "linux when the triple contains -linux-, macos when it ends in -apple-darwin, otherwise other; the same rule gives the os of a target"
 
-[host_rules]
-check = "every host"
-build = "hosts that link the target, see links"
-build-tests = "hosts that link the target, see links"
-headless = "hosts that run the target, see runs"
-links = [
-  "the host triple equals the target triple",
-  "any host, for wasm32-unknown-unknown (Rust's own rust-lld links it)",
-  "host aarch64-apple-darwin and target x86_64-apple-darwin, or the reverse (Apple's linker links both)",
-  "a cross_linker entry for the host and the target",
-]
-runs = [
-  "the host triple equals the target triple",
-  "host aarch64-apple-darwin and target x86_64-apple-darwin (Rosetta 2)",
-]
-skip_order = "the first reason that applies, in the order no-std, after-failure, no-wasm-runner, cannot-link, no-cross-linker, cannot-run"
+# The first rule that applies gives the reason.
+[[skip]]
+steps = ["check", "build", "headless"]
+when = "the standard library of the target is not installed: the directory printed by rustc --print target-libdir --target <target> is missing or holds no file whose name begins with libcore-"
+reason = "no standard library for <target>"
+[[skip]]
+steps = ["build", "headless"]
+when = "an earlier step of the target failed"
+reason = "after failed <step>"
+[[skip]]
+steps = ["headless"]
+when = "the target is wasm32-unknown-unknown"
+reason = "no web test runner"
+[[skip]]
+steps = ["build"]
+when = "the target is not wasm32-unknown-unknown, and host and target differ in os or are both other and not equal"
+reason = "this host cannot link <target>"
+[[skip]]
+steps = ["headless"]
+when = "the target is not the host, except target x86_64-apple-darwin on host aarch64-apple-darwin (Rosetta 2)"
+reason = "this host cannot run <target>"
 
-[[cross_linker]]
-host = "aarch64-unknown-linux-gnu"
-target = "x86_64-unknown-linux-gnu"
-program = "x86_64-linux-gnu-gcc"
-variable = "CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_LINKER"
-[[cross_linker]]
-host = "x86_64-unknown-linux-gnu"
-target = "aarch64-unknown-linux-gnu"
-program = "aarch64-linux-gnu-gcc"
-variable = "CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER"
-found = "a file of that name that is executable, in one of the directories of the PATH variable; the trial does not start it"
-
-[skip_reasons]
-no-std = "no standard library for <target>"
-after-failure = "after failed <step>"
-no-wasm-runner = "no test runner for wasm32 in this version"
-cannot-link = "this host cannot link <target>"
-no-cross-linker = "cross linker <program> not found on PATH"
-cannot-run = "this host cannot run <target>"
-applies = { no-wasm-runner = "the step headless of wasm32-unknown-unknown", cannot-link = "build and build-tests where links does not hold", no-cross-linker = "build, build-tests and headless where the only rule of links that holds is a cross_linker entry whose program is not found", cannot-run = "headless where runs does not hold" }
-
-# --- Levels (PBT-014; compatibility_record.levels of the catalog) ---
-
-[levels]
-build_step = [
-  { targets = ["x86_64-unknown-linux-gnu", "aarch64-unknown-linux-gnu", "wasm32-unknown-unknown"], hosts = "every host", step = "build" },
-  { targets = ["aarch64-apple-darwin", "x86_64-apple-darwin"], hosts = "os macos", step = "build" },
-  { targets = ["aarch64-apple-darwin", "x86_64-apple-darwin"], hosts = "os linux or other", step = "check" },
-  { targets = ["x86_64-pc-windows-msvc"], hosts = "every host", step = "check" },
-]
-build = "the step that build_step names for the cell's target and the host passed"
-headless = "build holds and the step headless passed"
-none = "build does not hold"
-why = "build_step follows the host and command of each target of the catalog (RKA-079). The level inspected of the catalog is not reached by this trial: the gallery is run and inspected by a person (RKA-053)."
-
-# --- Output (PBT-011 to PBT-013, PBT-016, PBT-019) ---
+# --- Output (PBT-011, PBT-015) ---
 
 [output]
-step = "ok <target> <set> <step> (<seconds> s)  or  FAIL <target> <set> <step> (<seconds> s)  or  skip <target> <set> <step>: <text of the skip reason>"
-level = "level <target> <set>: build  or  headless  or  none"
-time = "time <target>: <seconds> s"
-summary = "platform: <passed> passed, <failed> failed, <skipped> skipped (<seconds> s)"
-detail = "  <target> <set> <step>: <message>, at most 10 lines, then   <target> <set> <step>: log <log path relative to the repository root>"
-detail_messages = "check, build and build-tests: the first line of the rendered message of each compiler message of level error, of any package, in order; headless: also the name of each failed test from the lines 'test <name> ... FAILED'; when there is none, the last non-empty line of standard error"
-plan = "plan <target> <set> <step>: run  or  plan <target> <set> <step>: skip: <text of the skip reason>"
-plan_summary = "plan: <run> to run, <skipped> skipped"
-recorded = "recorded <n> results in docs/platform-trial.toml"
-order = "for each target: for each cell, its step lines in the order of steps (each failed step followed by its detail lines), then its level line; after the target's last cell, its time line. The summary, or plan_summary, comes last; recorded follows the summary."
-seconds = "one decimal; the time of a target is the sum of its run steps, and the summary's time is the sum over all targets; skipped steps count 0"
-counts = "passed, failed and skipped count steps"
-exit = { pass = 0, fail = 1, usage = 2 }
-plan_exit = "0 unless a usage or setup error occurs"
-streams = "step, level, time, detail, plan, summary and recorded lines go to standard output; usage and setup errors go to standard error"
-messages = "the text after <step>: in detail lines is for people and not part of the contract; the target, set, step and log path are"
-setup_errors = ["the catalog cannot be read", "rustc -vV fails or names no host", "the existing record cannot be read (PBT-022)", "a build folder cannot be created or emptied", "the record cannot be written"]
-setup_output = "xtask: <reason> on standard error; exit 1. A setup error found before the first step stops the run before it; one found later stops the run after the current step, without writing the record."
+step = "ok <target> <step> (<seconds> s)  or  FAIL <target> <step> (<seconds> s)  or  skip <target> <step>: <reason>"
+summary = "platform: <passed> passed, <failed> failed, <skipped> skipped"
+counts = "steps"
+seconds = "wall-clock time of the Cargo command, one decimal"
+streams = "result lines and summary go to standard output; everything that Cargo and its children print goes to standard error"
+usage_error = "xtask: <reason> on standard error, then a line that begins with usage:; no step runs; exit 2"
+setup_error = "when the catalog cannot be read, or rustc -vV fails or names no host: xtask: <reason> on standard error; no step runs; exit 1"
 
-# --- Record (PBT-019 to PBT-023, PBT-029) ---
+# --- Results (PBT-025) ---
 
-[record]
-path = "docs/platform-trial.toml"
-header = "# Results of cargo xtask platform (platform-build-trial@v1). Written by --record; do not edit by hand."
-top_level = { record_version = 1 }
-entries = "an array of tables [[result]], one per host, target and feature set"
-readable = "the file is missing (an empty record), or it parses as TOML with record_version = 1 and every [[result]] has the string fields target, features and host"
-order = "by target in the order of target in the catalog, targets not in the catalog last by name; then by feature set in the order of feature_sets, unknown sets last by name; then by host by name"
-consumer = "F-36 (compatibility record) reads this file to fill compatibility_record.platforms"
+[results_table]
+path = "docs/dev-notes/F-43-platform-build-trial.md"
+heading = "## Results of cargo xtask platform"
+header = "| Date | Commit | Host | Target | Check | Build | Headless | Level | Note |"
+rows = "one per host and target, from the latest run on that host; the feature is complete with the six rows of host aarch64-unknown-linux-gnu; the owner's run adds the rows of host aarch64-apple-darwin"
+date = "YYYY-MM-DD"
+commit = "the first 12 hexadecimal digits of the commit that was built"
+step_cells = "ok <seconds> s, FAIL <seconds> s, or skip"
+note = "the reasons of skips and failures in short words, or —"
+[results_table.level]
+build = "the step build passed; or, for a macOS or Windows target on a Linux host, the step check passed (RKA-079)"
+headless = "the step headless passed"
+none = "neither holds"
+rule = "headless wins over build"
 
-[record.entry]
-target = "the target triple"
-features = "the feature set name: all, a feature name or all+webgl"
-host = "the host triple"
-machine = "the --machine label, otherwise '<n> cores' with n the available parallelism of the machine"
-date = "the UTC date of the start of the run, YYYY-MM-DD"
-commit = "the first 12 hexadecimal digits of the commit that HEAD names, read from Git's files: .git as a folder, or as a file 'gitdir: <path>' for a worktree; HEAD holding a commit or 'ref: <name>', resolved in the Git folder, its commondir, or packed-refs; 'unknown' when it cannot be resolved. Uncommitted changes are not detected."
-version = "package.version in Cargo.toml"
-rune_rev = "the first 12 characters of the rev of the dependency rune in Cargo.toml"
-toolchain = "the value after 'release: ' in the output of rustc -vV"
-level = "build, headless or none (levels)"
-cold = "true for the first feature set run for the target in a run with --cold, otherwise false"
-check = "ok, FAIL, or skip: <reason identity of skip_reasons>"
-build = "as check"
-build-tests = "as check"
-headless = "as check"
-seconds = "an inline table from each step that ran to its seconds, one decimal"
-graphics = "WebGPU for wasm32-unknown-unknown with the set all or a feature, WebGL2 with all+webgl; absent for other targets"
-error = "only when a step failed: the first detail line of the first failed step, without the leading spaces and the target, set and step, redacted, at most 200 characters"
-example = '''
-[[result]]
-target = "wasm32-unknown-unknown"
-features = "all"
-host = "aarch64-unknown-linux-gnu"
-machine = "development container, 8 cores, 10 GB"
-date = "2026-12-22"
-commit = "624f46e0c1d2"
-version = "0.0.0"
-rune_rev = "834d403ecb1a"
-toolchain = "1.99.1"
-level = "build"
-cold = true
-check = "ok"
-build = "ok"
-build-tests = "ok"
-headless = "skip: no-wasm-runner"
-seconds = { check = 31.4, build = 52.0, build-tests = 40.2 }
-graphics = "WebGPU"
-'''
-
-[record.redaction]
-rules = [
-  "the absolute path of the repository root is replaced by .",
-  "the value of HOME, where it is set and not empty, is replaced by ~",
-  "then each remaining word that begins with / or with a drive letter followed by :\\ is replaced by <path>",
-]
-
-# --- Documents (PBT-025, PBT-026) ---
-
-[document.record]
-path = "docs/platform-trial.toml"
-content = "PBT-025: an entry for every cell of the full matrix with host aarch64-unknown-linux-gnu, written by one run of cargo xtask platform --cold --record --features all --features each --features all+webgl"
-[document.contributing]
+[contributing]
 path = "CONTRIBUTING.md"
-section = "## Platform builds, a second-level heading. It names the command cargo xtask platform; says that it is not part of cargo xtask check and is run before a release (RKA-079); shows the command for the development container and the command for the owner's Mac, cargo xtask platform --record --machine \"<label>\"; names docs/platform-trial.toml as the place of the results; and says that a host skips the steps it cannot link or run."
-
-# --- Observable checks (SPL-030) ---
-
-[[observable]]
-effect = "a target or feature set that is not selected"
-check = "no step, level or plan line names it, and --record leaves its entries unchanged"
-[[observable]]
-effect = "a step that the host cannot do"
-check = "a skip line with the reason of skip_reasons; it counts as skipped, not failed, and no log file is written for it"
-[[observable]]
-effect = "--plan"
-check = "no folder under target/platform/ is created or changed and the record is unchanged"
-[[observable]]
-effect = "the trial inside cargo xtask check"
-check = "absent: the output of cargo xtask check has no line that begins with platform:, plan or level"
+heading = "## Platform builds"
+content = [
+  "the command for the development container: cargo xtask platform",
+  "the command for the owner's Mac: CARGO_TARGET_DIR=target/mac cargo xtask platform, run in the repository root, because the repository folder is shared with the container",
+  "the Mac's preparation: rustup target add aarch64-apple-darwin x86_64-apple-darwin wasm32-unknown-unknown, and Rosetta 2 with softwareupdate --install-rosetta",
+  "when to run it: before a release, and after a change of the pinned Rune revision or the toolchain; it is not part of cargo xtask check",
+  "where the results go: the table in docs/dev-notes/F-43-platform-build-trial.md",
+]
