@@ -70,13 +70,14 @@ violation line in the format of `output`.
 1. `Cargo.toml` lists `upstream` and `trial` in `workspace.exclude`; each holds a workspace of its own,
    and `cargo xtask check` neither builds nor scans them (`WSC-001`).
 2. The manifest has the development dependencies of `manifest`, including the target-specific `rune`
-   entries for Linux and macOS; adding any other target-specific dependency fails `build-settings`
+   entries for Linux, macOS and `wasm32`; adding any other target-specific dependency fails `build-settings`
    (`WSC-002`).
 3. `cargo xtask --help` and `cargo xtask fitness --help` print the usage of `output.help` to standard
    output and exit with 0 (`WSC-026`).
 4. With a frozen feature specification whose catalog defines a fitness function `x-demo`, `cargo xtask
-   fitness` runs it after the functions of `fitness` and accepts `x-demo` on the command line; when such a
-   specification defines `compatibility-record`, it runs at its pending position instead of `skip`
+   fitness` prints `skip x-demo: <item>` after the functions of `fitness` and accepts `x-demo` on the command
+   line; when such a specification defines `compatibility-record`, it is handled at its pending position, and
+   runs there once `xtask` implements it
    (`WSC-015`, `WSC-020`, `WSC-025`).
 5. A symbolic link `src/model/base.rs` pointing outside the repository is reported by every
    source-scanning function and its target is not read (`WSC-023`).

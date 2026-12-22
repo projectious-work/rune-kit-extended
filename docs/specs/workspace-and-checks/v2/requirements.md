@@ -15,7 +15,8 @@ as in `rune-kit-extended-architecture@v2`. **Source file** means a file ending i
   development dependencies of `manifest.target_dev_dependencies`, and no other dependency section.
 - **WSC-027** Every dependency of `Cargo.toml` from `manifest.rune_git` SHALL name the same full commit hash as
   `rev`, the pinned revision. If a `rev` is missing, shortened or different, then `one-rune-revision` SHALL
-  report it. A nested workspace SHALL use the same revision.
+  report it. A nested workspace SHALL use the same revision. A Rune revision
+  that needs another toolchain needs a new version of this specification (`WSC-003`).
 - **WSC-003** `rust-toolchain.toml` SHALL pin the toolchain of `toolchain`, which equals the toolchain
   file of the pinned Rune revision.
 - **WSC-004** For every feature of the catalog, the crate SHALL declare a Cargo feature of the same name
@@ -63,7 +64,9 @@ as in `rune-kit-extended-architecture@v2`. **Source file** means a file ending i
   its position. A skipped function SHALL NOT fail the run.
 - **WSC-025** The fitness functions that frozen feature specifications define, as `extension_fitness`
   describes, SHALL run after the functions of `fitness` and before the pending ones, in the order given
-  there, with the output of `output`.
+  there, with the output of `output`. A function that is also in `pending_fitness` SHALL run only at its
+  pending position. A defined function that `xtask` does not implement yet SHALL be printed as
+  `skip <id>: <first roadmap item of its SPEC.toml>`.
 
 ## Build budget
 

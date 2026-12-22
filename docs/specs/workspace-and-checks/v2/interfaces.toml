@@ -27,13 +27,13 @@ dependencies = [
   'thiserror = "2"',
 ]
 dev_dependencies = [
-  'rune = { git = rune_git, rev = rune_rev, default-features = false, features = ["a11y-tree", "accessibility", "devtools", "embedded-fonts", "headless", "json"] }',
+  'rune = { git = rune_git, rev = rune_rev, default-features = false, features = ["a11y-tree", "accessibility", "cpu-boot", "devtools", "embedded-fonts", "headless", "json", "png"] }',
 ]
 # Window support for the gallery example (gallery-application@v1, F-44); the library stays backend-neutral.
 target_dev_dependencies = [
   '''[target.'cfg(target_os = "linux")'.dev-dependencies] rune = { git = rune_git, rev = rune_rev, default-features = false, features = ["x11"] }''',
   '''[target.'cfg(target_os = "macos")'.dev-dependencies] rune = { git = rune_git, rev = rune_rev, default-features = false, features = ["macos-media", "metal-backend"] }''',
-  '''[target.'cfg(target_arch = "wasm32")'.dev-dependencies] rune = { git = rune_git, rev = rune_rev, default-features = false, features = ["cpu-boot", "web-browser", "web-video"] }''',
+  '''[target.'cfg(target_arch = "wasm32")'.dev-dependencies] rune = { git = rune_git, rev = rune_rev, default-features = false, features = ["web-browser", "web-video"] }''',
 ]
 # jiff is enabled by the features whose modules include model.time.
 jiff_features = ["data-grid", "charts-core", "planning"]
@@ -126,7 +126,7 @@ method = "cargo check --locked --message-format=json; a compiler message of leve
 rule = "cargo check --lib with no warning (method) succeeds with no features, with each catalog feature alone (--no-default-features --features <f>) and with --all-features; and cargo tree -e normal for each feature alone contains jiff only if the feature's closure compiles model.time, and rune-markdown only if the Rune Kit features of its closure include markdown or mermaid (Rune Kit's mermaid enables its markdown)"
 [[fitness]]
 id = "one-rune-revision"
-rule = "every package in Cargo.lock whose source begins with git+https://github.com/anomalyco/rune ends in #<rune_rev>, and there is at least one; and every rev in Cargo.toml for that Git URL is rune_rev"
+rule = "every package in Cargo.lock whose source begins with git+https://github.com/anomalyco/rune ends in #<rune_rev>, and there is at least one; and every dependency in Cargo.toml with that Git URL has a rev, of 40 hexadecimal digits, equal to rune_rev"
 [[fitness]]
 id = "no-literal-color"
 rule = "outside src/view/tokens.rs and src/view/tokens/, no path Color::hex, Color::srgb, Color::srgba, Color::srgba_u8, or Color:: followed by a name that begins with oklch"
@@ -144,7 +144,7 @@ id = "no-unsafe"
 rule = "src/lib.rs contains #![forbid(unsafe_code)]"
 [[fitness]]
 id = "build-settings"
-rule = "the dependencies of manifest, the profile of profile, the features of WSC-004, the linker of WSC-010 for each of linux_targets, and an executable scripts/cc-lld.sh"
+rule = "the dependencies of manifest, the profile of profile, the features of WSC-004, the linker of WSC-010 for each of linux_targets, and an executable scripts/cc-lld.sh; the Rune features of every dependency section are exactly those of manifest"
 
 # --- Catalog fitness functions implemented later (WSC-020) ---
 

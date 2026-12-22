@@ -8,6 +8,8 @@ and F-44 need from these rules, as the owner decided on 2026-12-21; see the tabl
 
 **Changed requirements:** `WSC-001`, `WSC-002`, `WSC-015`, `WSC-020`, `WSC-023`.
 
+**Changed through `interfaces.toml` only:** `WSC-014`, `WSC-018`, `WSC-019`.
+
 **Retired requirements:** none.
 
 **Files that differ from v1:** `SPEC.toml`, `interfaces.toml`, `journeys.md`, `overview.md`, `requirements.md`. `FREEZE.sha256` of v1 is not copied.
