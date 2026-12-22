@@ -10,13 +10,38 @@ fn line(t: u64, build: u64) -> String {
 }
 
 #[test]
-fn a_frame_time_leaves_out_the_waits_for_the_display() {
+fn a_frame_time_leaves_out_the_waits_and_the_wake() {
     let log = format!("{}\n{{\"t\":1}}\nnot json\n{}\n", line(5, 10), line(9, 100));
     let frames = parse_log(&log);
     assert_eq!(
         frames,
-        [Frame { t: 5, time: 34 }, Frame { t: 9, time: 124 }]
+        [Frame { t: 5, time: 32 }, Frame { t: 9, time: 122 }]
     );
+}
+
+/// On macOS Rune draws inside a wake, so the `wake` of a line holds the whole frame before it,
+/// the wait for the display included.
+#[test]
+fn a_log_like_the_macs_counts_each_frame_once() {
+    let mac = |wake: [u64; 2]| {
+        format!(
+            "{}\n{}\n",
+            format_args!(
+                r#"{{"t":1000000,"inputs":0,"input":0,"wakes":1,"wake":{},"prebuild":40000,"acquire":9000000,"build":3000000,"upload":200000,"encode":300000,"submit":100000,"present":4000000,"total":16640000}}"#,
+                wake[0]
+            ),
+            format_args!(
+                r#"{{"t":17660000,"inputs":0,"input":0,"wakes":1,"wake":{},"prebuild":40000,"acquire":9100000,"build":3100000,"upload":200000,"encode":300000,"submit":100000,"present":3900000,"total":16640000}}"#,
+                wake[1]
+            ),
+        )
+    };
+    let times: Vec<u64> = parse_log(&mac([0, 16_660_000]))
+        .iter()
+        .map(|f| f.time)
+        .collect();
+    assert_eq!(times, [3_640_000, 3_740_000]);
+    assert_eq!(parse_log(&mac([5, 900_000_000])), parse_log(&mac([0, 0])));
 }
 
 #[test]

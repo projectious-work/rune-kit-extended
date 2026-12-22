@@ -5,6 +5,7 @@ use std::fmt::Write as _;
 
 use serde_json::Value;
 
+use crate::figures::{MIN_FRAMES_PER_S, frames_per_s};
 use crate::figures::{cpu_percent, median, memory_mb, percentile};
 use crate::machine::Machine;
 use crate::workload::Workload;
@@ -22,14 +23,14 @@ pub struct Run {
     pub workload: Workload,
     /// The frame times of its counted frames, in nanoseconds.
     pub frames: Vec<u64>,
-    /// Processor time at quit.
-    pub cpu_ms: f64,
+    /// Processor time at quit; `None`, like the other times, if it could not be read.
+    pub cpu_ms: Option<f64>,
     /// Wall time from the start of `main` to quit.
-    pub wall_ms: f64,
+    pub wall_ms: Option<f64>,
     /// The peak of its memory.
     pub memory_bytes: Option<u64>,
     /// From the start of `main` to the first drawn frame.
-    pub start_ms: f64,
+    pub start_ms: Option<f64>,
     /// The window's scale.
     pub scale: f64,
     /// It failed, or logged no counted frame.
@@ -55,6 +56,7 @@ pub struct Session {
 struct Summary {
     id: &'static str,
     frames: usize,
+    frames_per_s: Option<f64>,
     /// p50, p95, p99 in milliseconds; `None` without a frame.
     percentiles: [Option<f64>; 3],
     cpu: Option<f64>,
@@ -92,18 +94,24 @@ impl Session {
         let mut times: Vec<u64> = runs.iter().flat_map(|r| r.frames.iter().copied()).collect();
         times.sort_unstable();
         let p95 = percentile(&times, 95);
+        let rate = frames_per_s(times.len(), runs.len(), self.seconds);
         let within = match p95 {
             None => "no data",
             Some(_) if workload.stress() => "no target",
-            Some(ns) if ns <= TARGET_NS => "yes",
+            Some(ns) if ns <= TARGET_NS && rate.is_some_and(|r| r >= MIN_FRAMES_PER_S) => "yes",
             Some(_) => "no",
         };
         let ms = |p| percentile(&times, p).map(|ns| ns as f64 / 1e6);
-        let cpu: Vec<(f64, f64)> = runs.iter().map(|r| (r.cpu_ms, r.wall_ms)).collect();
+        // A run counts only if both of its times were read.
+        let cpu: Vec<(f64, f64)> = runs
+            .iter()
+            .filter_map(|r| r.cpu_ms.zip(r.wall_ms))
+            .collect();
         let peaks: Vec<u64> = runs.iter().filter_map(|r| r.memory_bytes).collect();
         Summary {
             id: workload.id(),
             frames: times.len(),
+            frames_per_s: rate,
             percentiles: [ms(50), ms(95), ms(99)],
             cpu: cpu_percent(&cpu),
             memory: memory_mb(&peaks),
@@ -113,13 +121,17 @@ impl Session {
 
     /// The start times: cold is the session's first run, warm the median of the others.
     fn starts(&self) -> [Option<f64>; 2] {
-        let cold = self.runs.first().filter(|r| !r.failed).map(|r| r.start_ms);
+        let cold = self
+            .runs
+            .first()
+            .filter(|r| !r.failed)
+            .and_then(|r| r.start_ms);
         let warm: Vec<f64> = self
             .runs
             .iter()
             .skip(1)
             .filter(|r| !r.failed)
-            .map(|r| r.start_ms)
+            .filter_map(|r| r.start_ms)
             .collect();
         [cold, median(&warm)]
     }
@@ -145,6 +157,7 @@ impl Session {
             out.push_str("\n[[workload]]\n");
             writeln!(out, "id = {}", quoted(s.id)).ok();
             writeln!(out, "frames = {}", s.frames).ok();
+            number(&mut out, "frames_per_s", s.frames_per_s, 1);
             for (name, value) in ["p50_ms", "p95_ms", "p99_ms"]
                 .into_iter()
                 .zip(s.percentiles)
@@ -168,9 +181,10 @@ impl Session {
             let s = self.summary(workload);
             let [p50, p95, p99] = s.percentiles.map(|v| cell(v, 2));
             format!(
-                "| {} | {RUNE_REV} | {} | {p50} | {p95} | {p99} | {} | {} | {} | {} | {} |",
+                "| {} | {RUNE_REV} | {} | {} | {p50} | {p95} | {p99} | {} | {} | {} | {} | {} |",
                 self.date,
                 s.id,
+                cell(s.frames_per_s, 1),
                 cell(s.cpu, 1),
                 cell(s.memory, 1),
                 cell(cold, 2),

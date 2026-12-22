@@ -1,4 +1,4 @@
-# The rendering trial (`rendering-trial@v1`)
+# The rendering trial (`rendering-trial@v2`)
 
 Finds out whether Rune draws charts and Gantt bars fast enough on the reference desktop. The program
 plays five workloads in a window, each three times, and records frame times, processor, memory and

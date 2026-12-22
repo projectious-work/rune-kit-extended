@@ -1,4 +1,4 @@
-# The measuring program of the rendering trial (rendering-trial@v1): a workspace of its own, so that
+# The measuring program of the rendering trial (rendering-trial@v2): a workspace of its own, so that
 # the crate and `cargo xtask check` never build it (RTR-049). Its feature `frame-profile` may not be
 # enabled by the crate (RKA-076).
 [workspace]
@@ -24,9 +24,8 @@ undocumented_unsafe_blocks = "deny"
 
 [dependencies]
 rune-kit-extended = { path = "..", features = ["charts-core", "planning"] }
-# The root manifest's Rune revision (RTR-049; a test compares them). `uber-shaders` is not in
-# `trial.dependencies` of the specification: without it Rune's window draws rectangles only, so no
-# line, grid or crosshair would be on the screen and the figures would be of another picture.
+# The root manifest's Rune revision (RTR-049; a test compares them). Without `uber-shaders` a
+# window draws no line, triangle or grid.
 rune = { git = "https://github.com/anomalyco/rune", rev = "24916ef18c1ff7f7a22ba55e9cbd963193b0bb57", default-features = false, features = ["a11y-tree", "accessibility", "embedded-fonts", "uber-shaders"] }
 rune-kit = { git = "https://github.com/anomalyco/rune", rev = "24916ef18c1ff7f7a22ba55e9cbd963193b0bb57", default-features = false, features = ["frame-profile"] }
 procwatch = { git = "https://github.com/anomalyco/rune", rev = "24916ef18c1ff7f7a22ba55e9cbd963193b0bb57" }

@@ -82,3 +82,44 @@ fn a_killed_child_or_an_empty_log_fails_its_run_and_the_rest_goes_on() {
     assert_eq!(failed, [1, 2]);
     assert!(session.failed());
 }
+
+#[test]
+fn a_time_that_cannot_be_read_is_left_out_not_counted_as_zero() {
+    let report = |fields: &str| Child {
+        ok: true,
+        stdout: format!("trial-child {{{fields},\"memory_bytes\":1048576,\"scale\":1.0}}\n"),
+    };
+    let full = "\"start_ms\":100.0,\"wall_ms\":1000.0,\"cpu_ms\":250.0";
+    let measured = |name: &str, readable: &dyn Fn(usize) -> &'static str| {
+        let dir = scratch(name);
+        let mut n = 0;
+        let session = measure_with(
+            &dir,
+            "2026-12-22".into(),
+            1,
+            Machine::default(),
+            |_, log| {
+                fixture_log(log);
+                n += 1;
+                report(readable(n))
+            },
+        );
+        assert!(!session.failed());
+        (session.to_toml(), session.rows())
+    };
+    // The cold start and one run of each pair of figures cannot be read.
+    let (toml, _) = measured("partly", &|n| match n {
+        1 => "\"start_ms\":null,\"wall_ms\":1000.0,\"cpu_ms\":null",
+        2 => "\"start_ms\":300.0,\"cpu_ms\":900.0",
+        _ => full,
+    });
+    assert!(!toml.contains("cold_start_ms"), "{toml}");
+    assert!(toml.contains("warm_start_ms = 100.00\n"), "{toml}");
+    assert_eq!(toml.matches("cpu_percent = 25.0\n").count(), 5, "{toml}");
+    // Without any value the figure is omitted, and is - in a row.
+    let (toml, rows) = measured("never", &|_| "\"wall_ms\":1000.0");
+    for name in ["cpu_percent", "cold_start_ms", "warm_start_ms"] {
+        assert!(!toml.contains(name), "{toml}");
+    }
+    assert!(rows[0].contains("| - | 1.0 | - | - |"), "{}", rows[0]);
+}

@@ -1,4 +1,4 @@
-//! The measuring program of the rendering trial (`rendering-trial@v1`): plays five workloads on
+//! The measuring program of the rendering trial (`rendering-trial@v2`): plays five workloads on
 //! one [`rune_kit_extended::view::render::PlotSurface`] and records frame times, processor,
 //! memory and start-up figures. `trial/README.md` says how to use it.
 
