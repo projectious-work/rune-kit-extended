@@ -1,8 +1,8 @@
 # 0008. Scenes and simulation in packages of their own
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-22
-- **Deciders:** owner (pending)
+- **Deciders:** owner, on 2026-12-22
 
 ## Context
 
