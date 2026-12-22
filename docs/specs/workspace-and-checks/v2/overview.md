@@ -10,7 +10,7 @@ F-44 need from these rules (owner, 2026-12-21). Requirement identities stay; non
 | Change | Requirements | Needed by |
 |---|---|---|
 | Nested workspaces `upstream/` and `trial/`, excluded from the root workspace | WSC-001 | F-01, F-03 |
-| Development dependencies gain `devtools` and `embedded-fonts`, and target-specific `x11` (Linux) and `metal-backend` (macOS) for the gallery example | WSC-002 | F-44 |
+| Development dependencies gain `cpu-boot`, `devtools`, `embedded-fonts` and `png`, and target-specific `x11` (Linux), `metal-backend` and `macos-media` (macOS), `web-browser` and `web-video` (`wasm32`) for the gallery example | WSC-002 | F-44 |
 | Fitness functions defined by other frozen feature specifications run, and replace pending ones | WSC-015, WSC-020, WSC-025 | F-01, F-36, later F-04 |
 | The pinned Rune revision is read from `Cargo.toml` instead of being written here | WSC-027, `manifest`, `one-rune-revision` | F-46, the Rune upgrade routine |
 | `--help` | WSC-026 | review finding F8 |
