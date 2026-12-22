@@ -1,0 +1,19 @@
+# Compiled evidence for docs/upstream-inventory.md (upstream-inventory@v1, UPI-010 and UPI-011).
+[package]
+name = "upstream-evidence"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+# A workspace of its own: its Rune features must not reach the crate's test builds.
+[workspace]
+
+# The two Rune crates at the pinned revision of the root Cargo.toml, and nothing else.
+[dependencies]
+rune = { git = "https://github.com/anomalyco/rune", rev = "24916ef18c1ff7f7a22ba55e9cbd963193b0bb57", default-features = false, features = ["a11y-tree", "accessibility", "cpu-boot", "devtools", "embedded-fonts", "headless", "json", "media", "png"] }
+rune-kit = { git = "https://github.com/anomalyco/rune", rev = "24916ef18c1ff7f7a22ba55e9cbd963193b0bb57", default-features = false, features = ["markdown", "menu", "table"] }
+
+# Dependencies without debug information: builds Rune in a fraction of the time (ADR-0007).
+[profile.dev.package."*"]
+debug = false
+codegen-units = 16
