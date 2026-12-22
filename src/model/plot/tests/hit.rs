@@ -131,3 +131,22 @@ fn candles_are_at_least_4_points_wide() {
         HitValue::Candle(data[0])
     );
 }
+
+#[test]
+fn a_gap_is_searched_only_as_far_as_a_hit_reaches() {
+    // Present samples at x 0 and 90, missing ones between: 4 points per x unit.
+    let data: Arc<[Sample]> = (0..=900)
+        .map(|i| Sample {
+            x: f64::from(i) / 10.0,
+            y: (i == 0 || i == 900).then_some(1.0),
+        })
+        .collect();
+    let mut state = linear();
+    state
+        .add_layer(Layer::line(Id::new("a"), data).unwrap())
+        .unwrap();
+    assert_eq!(found(&state, [8.0, 0.0]), some("a", 0));
+    assert_eq!(found(&state, [9.0, 0.0]), None);
+    assert_eq!(found(&state, [180.0, 0.0]), None);
+    assert_eq!(found(&state, [352.0, 0.0]), some("a", 900));
+}

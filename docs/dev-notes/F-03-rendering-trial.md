@@ -33,7 +33,24 @@ built:** the measuring program `trial/`, its results and `docs/performance.md` (
 - `scene.x_ticks` and `y_ticks` hold every tick of the scale; grid lines only those inside the window
   (a band's middle can be outside although the band is not).
 
+**After an independent review.**
+
+- A line is cut 1,000 points outside the plot, at the point it really passes there, computed in 64
+  bits (`plot/cut.rs`). Clamping a far point alone changed the slope, and Rune drops a dashed stroke
+  longer than 262,144 device pixels. A candle body is placed edge by edge for the same reason.
+- The line hit test stops its search at the hit distance, and the candle hit test reads only the
+  candles near the point.
+- A tick label that could not fit whatever it said is neither written nor measured.
+- One input builds the overlay at most once.
+
 **Open.**
+
+- A band axis with a huge range still has up to 100,000 ticks and as many grid lines in the scene, as
+  `ticks` and `scene.order` require. F-10 should limit both by the pixels of the axis.
+- On a huge band x axis, and with a `tick_format` that returns empty texts, many ticks are still
+  written: the overlap rule keeps the first label that fits, and only its text tells its width.
+- A line hit on a plot zoomed so far out that many thousand samples lie within 8 points still reads
+  them one by one.
 
 - The hit test of scatter, bar, candle and interval layers reads every item. It is fast enough for the
   workloads of this trial, whose hover is on a line; F-10 should index them if it measures otherwise.

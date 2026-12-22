@@ -1,5 +1,6 @@
 //! The look of every item (`mark`), shared by the scene, the overlay and the hit test.
 
+use super::cut::cut;
 use super::layer::Data;
 use super::primitive::{MarkerShape, PaintRole, Primitive, StrokePattern};
 use super::project::Projection;
@@ -20,16 +21,11 @@ pub(super) fn body_width(data: &Data) -> BodyWidth {
         .min()
 }
 
-/// The width of a candle's body in points.
-pub(super) fn candle_points(body: BodyWidth, p: &Projection) -> f32 {
-    let time = body.map_or(0.0, |ms| 0.7 * ms as f64);
-    let points = time / p.view.x.width() * f64::from(p.width);
-    (points as f32).clamp(1.0, 1_000_000.0)
-}
-
-/// How far in x units a candle's body reaches to each side of its time.
+/// How far in x units a candle's body reaches to each side of its time: half of 0.7 times the
+/// smallest time between two candles, and half a point at least.
 pub(super) fn candle_reach(body: BodyWidth, p: &Projection) -> f64 {
-    p.x_units(candle_points(body, p)) / 2.0
+    let time = body.map_or(0.0, |ms| 0.7 * ms as f64);
+    time.max(p.x_units(1.0)) / 2.0
 }
 
 /// The rectangle from `left` to `right` and between two heights, in any order.
@@ -47,12 +43,15 @@ pub(super) fn bar_rect(x: f64, y: f64, width: f64, p: &Projection) -> [f32; 4] {
     )
 }
 
-pub(super) fn candle_body(c: &Candle, width: f32, p: &Projection) -> [f32; 4] {
-    let x = p.px(c.t_ms as f64);
+/// The body of a candle that reaches `reach` x units to each side. Each edge is placed by itself,
+/// so that a body far wider than the plot still covers it.
+pub(super) fn candle_body(c: &Candle, reach: f64, p: &Projection) -> [f32; 4] {
+    let t = c.t_ms as f64;
     let [_, top, _, height] = between(0.0, 0.0, p.py(c.open), p.py(c.close));
     // A candle that opened and closed alike stays visible, centred on its value.
     let tall = height.max(1.0);
-    [x - width / 2.0, top - (tall - height) / 2.0, width, tall]
+    let top = top - (tall - height) / 2.0;
+    between(p.px(t - reach), p.px(t + reach), top, top + tall)
 }
 
 /// Where an interval is drawn: its bar, or for a milestone the square around its marker.
@@ -136,25 +135,31 @@ fn push_line(
     out: &mut Vec<Primitive>,
 ) {
     let (role, pattern, shape) = series(n);
-    let points: Vec<[f32; 2]> = run.iter().filter_map(|&i| point(&samples[i], p)).collect();
-    match points[..] {
-        [] => {}
-        [at] => out.push(Primitive::Marker {
+    if let &[only] = run {
+        out.extend(point(&samples[only], p).map(|at| Primitive::Marker {
             at,
             size: 3.0,
             shape,
             role,
-        }),
-        _ => out.push(Primitive::Polyline {
+        }));
+        return;
+    }
+    let exact: Vec<[f64; 2]> = run
+        .iter()
+        .filter_map(|&i| samples[i].y.map(|y| p.exact(samples[i].x, y)))
+        .collect();
+    let points = cut(&exact, p.width, p.height);
+    if points.len() > 1 {
+        out.push(Primitive::Polyline {
             points,
             width: 1.5,
             pattern,
             role,
-        }),
+        });
     }
 }
 
-fn push_candle(c: &Candle, width: f32, p: &Projection, out: &mut Vec<Primitive>) {
+fn push_candle(c: &Candle, reach: f64, p: &Projection, out: &mut Vec<Primitive>) {
     let role = if c.close >= c.open {
         PaintRole::Gain
     } else {
@@ -168,7 +173,7 @@ fn push_candle(c: &Candle, width: f32, p: &Projection, out: &mut Vec<Primitive>)
         role,
     });
     out.push(Primitive::Rect {
-        rect: candle_body(c, width, p),
+        rect: candle_body(c, reach, p),
         role,
     });
 }
@@ -211,7 +216,7 @@ pub(super) fn push_marks(
                     role,
                 }));
             }
-            Data::Candles(candles) => push_candle(&candles[i], candle_points(body, p), p, out),
+            Data::Candles(candles) => push_candle(&candles[i], candle_reach(body, p), p, out),
             Data::Intervals(list) => {
                 let item = &list[i];
                 let shape = IntervalShape::of(item.span, item.row, p);

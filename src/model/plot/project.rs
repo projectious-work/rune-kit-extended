@@ -1,7 +1,7 @@
 //! Both scales of a plot with its size: where values are (`scene.axes`, `RTR-014`).
 
 use super::scale::Scale;
-use super::types::{Axis, Viewport};
+use super::types::{Axis, Viewport, Window};
 
 /// Positions stay within this, so that values far outside a window remain drawable.
 const FARTHEST: f32 = 1_000_000.0;
@@ -56,6 +56,23 @@ impl Projection {
         } else {
             self.height - along
         })
+    }
+
+    /// Where a value is, in 64 bits and without the bound of the positions, for geometry that
+    /// still has to be cut. The bound here only keeps differences of positions finite.
+    pub(super) fn exact(&self, x: f64, y: f64) -> [f64; 2] {
+        let along = |value: f64, window: Window, length: f32| {
+            ((value - window.start()) / window.width() * f64::from(length)).clamp(-1e150, 1e150)
+        };
+        let down = along(y, self.view.y, self.height);
+        [
+            along(x, self.view.x, self.width),
+            if self.band_y {
+                down
+            } else {
+                f64::from(self.height) - down
+            },
+        ]
     }
 
     /// Top and bottom of the bar of a row, if the row is visible on a band axis.

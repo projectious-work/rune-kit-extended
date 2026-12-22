@@ -51,28 +51,44 @@ pub(super) struct Label {
 pub(super) enum Edge {
     /// Along the bottom, centred on their tick.
     Bottom { height: f32 },
-    /// Along the left, centred on their tick.
-    Left,
+    /// Along the left, centred on their tick; every label there is one line of this height.
+    Left { line: f32 },
 }
 
 /// The labels of one axis in tick order. An empty one, and one that would come too close to the
 /// last kept one, is left out.
+///
+/// A tick whose label could not fit whatever it said is left out without asking `text` for it. On
+/// the left, where the height is known, that bounds the work by the room on the axis. At the
+/// bottom a label covers at least its tick, but its width is known only once it is written, so the
+/// ticks within half a label after a kept one are still asked for.
 pub(super) fn place(
-    ticks: impl Iterator<Item = (f32, String)>,
+    ticks: impl Iterator<Item = (f32, f64)>,
+    text: impl Fn(f64) -> String,
     edge: Edge,
     measure: impl Fn(&str) -> (f32, f32),
 ) -> Vec<Label> {
+    // How far a label reaches to each side of its tick, as far as that is known beforehand.
+    let reach = match edge {
+        Edge::Bottom { .. } => 0.0,
+        Edge::Left { line } => line / 2.0,
+    };
     let mut kept = Vec::new();
     // Where the last kept label starts and ends along the axis.
     let mut last: Option<(f32, f32)> = None;
-    for (tick, (position, text)) in ticks.enumerate() {
+    for (tick, (position, value)) in ticks.enumerate() {
+        if last.is_some_and(|(from, to)| (position - reach - to).max(from - position - reach) < GAP)
+        {
+            continue;
+        }
+        let text = text(value);
         if text.is_empty() {
             continue;
         }
         let (width, height) = measure(&text);
         let (length, at) = match edge {
             Edge::Bottom { height: plot } => (width, [position - width / 2.0, plot - height]),
-            Edge::Left => (height, [0.0, position - height / 2.0]),
+            Edge::Left { line } => (line, [0.0, position - line / 2.0]),
         };
         let (start, end) = (position - length / 2.0, position + length / 2.0);
         // Positions fall along a linear y axis, so the gap may lie on either side.
