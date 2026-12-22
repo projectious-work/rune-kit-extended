@@ -48,10 +48,10 @@ const FAST: [&str; 11] = [
 ];
 
 /// Catalog functions reported as skipped, with their roadmap items (`pending_fitness`).
-const PENDING: [(&str, &str); 3] = [
+/// `capability-matrix-paths` runs since `upstream-inventory` (F-01) implements it (`WSC-020`).
+const PENDING: [(&str, &str); 2] = [
     ("compatibility-record", "F-36"),
     ("token-contract-complete", "F-04"),
-    ("capability-matrix-paths", "F-01"),
 ];
 
 /// Path of the architecture catalog, relative to the repository root.
@@ -519,7 +519,7 @@ fn root_option_reads_the_copy_not_the_checkout() {
 }
 
 /// WSC-015, WSC-018, WSC-020 (J1 step 1, J3 step 5): the full fitness run on the clean checkout,
-/// including `feature-matrix`, passes; the three pending functions are skipped with their roadmap
+/// including `feature-matrix`, passes; the pending functions are skipped with their roadmap
 /// items and do not fail the run; with only `patterns`, neither jiff nor rune-markdown is in the
 /// normal dependency tree.
 #[test]
@@ -538,6 +538,11 @@ fn full_fitness_run_with_feature_matrix_passes() {
             run.text
         );
     }
+    assert!(
+        run.has_line("ok capability-matrix-paths"),
+        "expected the matrix to be checked; output:\n{}",
+        run.text
+    );
     for (id, item) in PENDING {
         let line = format!("skip {id}: {item}");
         assert!(
@@ -546,7 +551,7 @@ fn full_fitness_run_with_feature_matrix_passes() {
             run.text
         );
     }
-    let expected = summary(IMPLEMENTED.len(), 0, PENDING.len());
+    let expected = summary(IMPLEMENTED.len() + 1, 0, PENDING.len());
     assert!(
         run.has_line(&expected),
         "expected the summary line {expected:?}; output:\n{}",

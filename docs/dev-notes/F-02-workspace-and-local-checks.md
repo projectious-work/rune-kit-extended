@@ -94,7 +94,7 @@ change `xtask` or add a fitness function or command.
   from the Rune repository in `Cargo.toml` and every locked Rune package against it.
 - Fitness functions of frozen feature specifications are read from their catalogs
   (`xtask/src/extension.rs`). To implement one, add it to `EXTENSIONS` in `xtask/src/fitness/mod.rs`;
-  until then it is printed as skipped. `capability-matrix-paths` (F-01) is in that state.
+  until then it is printed as skipped. `capability-matrix-paths` (F-01) is implemented.
 - `-h`, `--help` and `<command> --help` print the usage. A new command adds its line to `USAGE` and to
   `asks_for_help` in `xtask/src/main.rs`.
 
