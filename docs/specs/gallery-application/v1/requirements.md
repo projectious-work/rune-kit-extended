@@ -15,8 +15,9 @@ Mac** is the reference desktop (`RKA-048`).
 - **GAL-003** The page `overview` SHALL show the values of `overview`, among them how the current frame is
   drawn: the native graphics interface, WebGPU or the CPU renderer.
 - **GAL-004** The page `plot` SHALL show the scenes of `plot_scene` with the plot view of the rendering trial
-  (roadmap item F-03), each with the zoom, pan, hover and drag of that view.
-- **GAL-005** When the user drags a Gantt bar on the page `plot`, the gallery SHALL accept or reject the
+  (roadmap item F-03), each with the zoom, pan, hover and drag of that view, the values under the pointer as
+  text, and the buttons of `plot_controls`, which do the same by keyboard.
+- **GAL-005** When the user drags a Gantt bar on the page `plot` or moves it with a button, the gallery SHALL accept or reject the
   proposal as the switch of `gantt_switch` says, and SHALL show the last proposal and the decision as text.
 - **GAL-006** The page `video` SHALL play the clip of `clip` with Rune's `Player`, muted and only after the
   user starts it, with the controls of `clip.controls`. If the clip cannot be played, or the
@@ -58,8 +59,8 @@ Mac** is the reference desktop (`RKA-048`).
 
 - **GAL-011** Headless tests of the gallery SHALL run in `cargo test` without a window or GPU and SHALL check,
   for every page in every appearance, that it renders and has the roles and names of `accessibility`.
-- **GAL-012** A headless test SHALL reach every page by keyboard alone, and drag a Gantt bar once with an
-  accepting and once with a rejecting host.
+- **GAL-012** Headless tests SHALL reach every page by keyboard alone, zoom a plot with its buttons, and move
+  a Gantt bar by drag and by button, each once with an accepting and once with a rejecting host.
 - **GAL-013** The headless tests SHALL write one PNG per page and appearance to the folder of `snapshots`.
 
 ## Documentation

@@ -89,6 +89,14 @@ data = "12 tasks in 12 rows over 60 days"
 seed = "generated with a fixed seed, equal on every platform"
 requirements = ["GAL-004", "GAL-026"]
 
+# The plot view itself has no keyboard control yet; these buttons change the viewport or propose a new span.
+[plot_controls]
+every_scene = ["Zoom in", "Zoom out", "Earlier", "Later", "Reset"]
+gantt = ["Previous task", "Next task", "Move one day earlier", "Move one day later"]
+steps = "zoom by the factor 2 about the centre; Earlier and Later by a quarter of the visible time; Reset shows all data"
+hover_text = "the values of the item under the pointer, or: Nothing under the pointer"
+requirements = ["GAL-004", "GAL-005", "GAL-009"]
+
 [gantt_switch]
 label = "Host accepts changes"
 default = true

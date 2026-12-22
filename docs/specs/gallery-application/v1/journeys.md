@@ -13,7 +13,8 @@ Each journey is observable; the cited requirements make it testable.
 4. On the page "Plot trial", zoom into 100,000 samples, then switch to dark: the zoom stays (`GAL-004`,
    `GAL-008`).
 5. Drag a Gantt bar: it stays and the text says "Accepted". Turn the switch off and drag again: the bar jumps
-   back and the text says "Rejected" (`GAL-005`).
+   back and the text says "Rejected" (`GAL-005`). Zoom, and move a task by a day, with the keyboard alone
+   (`GAL-009`).
 6. On the page "Video", press Play: the clip runs without sound (`GAL-006`).
 7. On the page "Data grid", the notice names F-08, F-14 and F-15 (`GAL-007`).
 8. Start a browser with WebGPU turned off: the overview says "CPU", and plots still work (`GAL-029`).
