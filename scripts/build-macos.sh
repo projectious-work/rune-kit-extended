@@ -40,6 +40,11 @@ absent() {
 # make the command before it look failed.
 export RUSTUP_AUTO_INSTALL=0
 
+# A word quoted so that it can be pasted into a shell.
+quoted() {
+  printf "'%s'" "$(printf '%s' "$1" | sed "s/'/'\\\\''/g")"
+}
+
 toolchain() {
   sed -n 's/^channel *= *"\([^"]*\)".*/\1/p' rust-toolchain.toml 2>/dev/null
 }
@@ -47,7 +52,8 @@ toolchain() {
 rune_rev() {
   local revs
   revs=$(sed -n 's/.*anomalyco\/rune?rev=\([0-9a-f]\{12\}\).*/\1/p' Cargo.lock)
-  printf '%s' "${revs%%$'\n'*}"
+  local newline=$'\n'
+  printf '%s' "${revs%%"$newline"*}"
 }
 
 need_macos() {
@@ -179,10 +185,17 @@ command_web() {
     echo "The browser gallery is not built. The agent builds it in the container with scripts/build-web.sh." >&2
     exit 1
   fi
+  # Another program on the port would answer in the server's place. curl says 7 when nothing
+  # listens.
+  local status=0
+  curl -s -o /dev/null --max-time 2 "http://127.0.0.1:8000/" || status=$?
+  if [ "$status" -ne 7 ]; then
+    port_taken
+  fi
   # Safari plays a video only from a server that answers range requests, which python's
   # http.server does not. It listens on this Mac only.
   python3 - "$web_folder" 8000 <<'PYTHON' &
-import functools, http.server, io, os, re, sys
+import errno, functools, http.server, io, os, re, sys
 
 class Handler(http.server.SimpleHTTPRequestHandler):
     def end_headers(self):
@@ -213,19 +226,47 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         return io.BytesIO(data[start:end + 1])
 
 handler = functools.partial(Handler, directory=sys.argv[1])
-with http.server.ThreadingHTTPServer(("127.0.0.1", int(sys.argv[2])), handler) as server:
+try:
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", int(sys.argv[2])), handler)
+except OSError as error:
+    if error.errno != errno.EADDRINUSE:
+        raise
+    sys.exit(3)
+with server:
     server.serve_forever()
 PYTHON
   server=$!
   trap 'kill "$server" 2>/dev/null; exit 0' INT TERM
-  sleep 1
-  if ! kill -0 "$server" 2>/dev/null; then
-    echo "The server did not start. Is another program using port 8000?" >&2
-    exit 1
-  fi
+  wait_for_server
   echo "Serving $web_folder on $address. Press Ctrl-C to stop."
   open "$address"
   wait "$server"
+}
+
+port_taken() {
+  echo "Port 8000 is already used by another program. Stop that program, then run this again." >&2
+  exit 1
+}
+
+# Waits until the server answers, for at most 10 seconds, or until it has ended.
+wait_for_server() {
+  local tries=0 status
+  while ! curl -s -o /dev/null --max-time 2 "http://127.0.0.1:8000/"; do
+    if ! kill -0 "$server" 2>/dev/null; then
+      status=0
+      wait "$server" || status=$?
+      if [ "$status" -eq 3 ]; then port_taken; fi
+      echo "The server did not start." >&2
+      exit 1
+    fi
+    tries=$((tries + 1))
+    if [ "$tries" -ge 50 ]; then
+      kill "$server" 2>/dev/null
+      echo "The server did not answer within 10 seconds." >&2
+      exit 1
+    fi
+    sleep 0.2
+  done
 }
 
 # Runs cargo with the pinned toolchain and the Mac's own build folder, and shows the end of the
@@ -266,7 +307,7 @@ bundle() {
 </plist>
 PLIST
   printf 'macos ok: %s, Rune %s, %s s; open it with: open %s\n' \
-    "$app" "$(rune_rev)" "$((SECONDS - started))" "$app"
+    "$app" "$(rune_rev)" "$((SECONDS - started))" "$(quoted "$app")"
 }
 
 command_gallery() {
@@ -299,8 +340,7 @@ command_trial() {
   fi
   build trial --manifest-path trial/Cargo.toml
   echo "trial ok. Run it from $root with:"
-  printf '  CARGO_TARGET_DIR="%s" RUSTUP_AUTO_INSTALL=0 RUSTUP_TOOLCHAIN=%s cargo run --release --locked --manifest-path trial/Cargo.toml\n' \
-    "$build_folder" "$(toolchain)"
+  printf '  %s measure\n' "$(quoted "$build_folder/release/rendering-trial")"
 }
 
 main() {
