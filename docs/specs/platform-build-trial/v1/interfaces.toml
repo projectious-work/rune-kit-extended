@@ -82,7 +82,7 @@ rule = "headless wins over build"
 path = "CONTRIBUTING.md"
 heading = "## Platform builds"
 content = [
-  "the command for the development container: cargo xtask platform",
+  "the command for the development container: cargo xtask platform, after rustup target add x86_64-unknown-linux-gnu aarch64-apple-darwin x86_64-apple-darwin x86_64-pc-windows-msvc wasm32-unknown-unknown",
   "the command for the owner's Mac: CARGO_TARGET_DIR=target/mac cargo xtask platform, run in the repository root, because the repository folder is shared with the container",
   "the Mac's preparation: rustup target add aarch64-apple-darwin x86_64-apple-darwin wasm32-unknown-unknown, and Rosetta 2 with softwareupdate --install-rosetta",
   "when to run it: before a release, and after a change of the pinned Rune revision or the toolchain; it is not part of cargo xtask check",

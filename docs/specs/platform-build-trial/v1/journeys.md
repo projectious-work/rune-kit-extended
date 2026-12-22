@@ -2,6 +2,8 @@
 
 Each journey is observable; the cited requirements make it testable. J1 and J2 run in the development
 container (host `aarch64-unknown-linux-gnu`) with the standard libraries of all six targets installed.
+J1 step 4 and J2 step 3 start the built program directly (`target/debug/xtask platform`), because
+`cargo xtask` replaces `CARGO` and changes `PATH`.
 
 ## J1 Run the trial in the container
 
