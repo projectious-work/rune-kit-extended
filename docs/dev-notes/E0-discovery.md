@@ -51,7 +51,7 @@ No security finding blocked the merge.
 
 - `workspace-and-checks`: `one-rune-revision` should also check the nested workspaces that `WSC-027` names, and
   `output.help` should say when the placeholder for extension commands is left out.
-- `rendering-trial`: say that a wheel event's pan uses the width after its zoom; find the hovered item again
+- `rendering-trial`: find the hovered item again
   after the viewport or the data changed; state a cap for ticks (the code uses 100,000).
 - `rune-kit-extended-architecture`: add `uber-shaders` to `build.rune_features`, or say that a host must enable it.
   The gallery has it through `headless` and `web-browser`; a host without Rune's default features does not.
