@@ -65,8 +65,8 @@ measurement on the reference desktop.
    `cancel_pointer` and a new size make the handler receive the values of `surface_input` (`RTR-045`).
 4. Labels that would overlap are left out; the defaults give `2026-03-01` for a step of a day and `12:30` for
    half an hour; a `tick_format` replaces them (`RTR-046`).
-5. `Runtime::accessibility_json` shows one node with role `image` (Rune's output name for `img`) and name `Trial`, and none for canvases and
-   labels (`RTR-047`).
+5. `Runtime::accessibility_json` shows one node with role `image` (Rune's output name for `img`) and
+   name `Trial`, and none for canvases and labels (`RTR-047`).
 
 ## J5 Rehearse the measurement in the container
 
