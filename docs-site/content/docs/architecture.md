@@ -6,10 +6,10 @@ icon: sitemap
 ---
 
 This page follows the frozen architecture,
-[`rune-kit-extended-architecture@v1`](https://github.com/projectious-work/rune-kit-extended/tree/main/docs/specs/rune-kit-extended-architecture/v1),
+[`rune-kit-extended-architecture@v2`](https://github.com/projectious-work/rune-kit-extended/tree/main/docs/specs/rune-kit-extended-architecture/v2),
 and its [decision records](https://github.com/projectious-work/rune-kit-extended/tree/main/docs/adrs).
-The crate exists as a skeleton: every module is in place and empty until the
-roadmap item that fills it.
+Every module of the crate is in place. The plot engine has a first trial version;
+the other modules stay empty until the roadmap item that fills them.
 
 ## Dependency direction
 
@@ -84,8 +84,8 @@ style. Undo is a matter of keeping the proposals.
 
 Charts and planning views share one engine for scales, ticks, viewports and hit
 testing, drawn with Rune's own shapes. It follows ideas from D3 and Vega-Lite but
-uses no code from them. A rendering trial measures its speed before it is built
-in detail.
+uses no code from them. Its trial version draws lines, points, bars, candles and
+Gantt bars. Its speed is measured on a named computer before it is built in detail.
 
 ## Build settings
 

@@ -40,9 +40,8 @@ cargo test -p xtask -- --ignored       # the slow tests of the checks themselves
 `rust-toolchain.toml` pins the toolchain. The rules are in
 [`workspace-and-checks@v2`](docs/specs/workspace-and-checks/v2/).
 
-- All Rune crates come from one revision, `rev` of `rune` in `Cargo.toml`. To
-  upgrade Rune, change every `rev` to the same full 40-digit hash and update
-  `Cargo.lock`.
+- All Rune crates come from one revision, `rev` of `rune` in `Cargo.toml`. See
+  [Upgrade Rune](#upgrade-rune).
 - A frozen feature specification can define further fitness functions. Until
   `xtask` implements one, it is printed as `skip <id>: <roadmap item>`.
 - The checks do not follow symbolic links: a linked file or folder is a
@@ -85,6 +84,28 @@ CARGO_TARGET_DIR=target/mac cargo xtask platform
 Run it before a release, and after a change of the pinned Rune revision or the
 toolchain. It is not part of `cargo xtask check`. The results go into the table
 in [`docs/dev-notes/F-43-platform-build-trial.md`](docs/dev-notes/F-43-platform-build-trial.md).
+
+## Upgrade Rune
+
+Rune has no releases, so the library follows one commit of its main branch.
+Upgrade at most once per phase, best at its start, on a branch of its own:
+
+1. Read what changed since the pinned revision, and compare `rust-toolchain.toml`.
+   A revision that needs another toolchain needs a new version of
+   `workspace-and-checks` first.
+2. Put the full 40-digit hash into every `rev`: in `Cargo.toml`,
+   `trial/Cargo.toml` and `upstream/Cargo.toml`. Then run `cargo check` once in
+   each of the three folders, without `--locked`, which updates the lock files.
+3. Run `cargo test --manifest-path upstream/Cargo.toml`. It holds the evidence for
+   [`docs/upstream-inventory.md`](docs/upstream-inventory.md): what fails there
+   shows what Rune changed. Correct the evidence and the inventory together.
+4. Run `cargo xtask check`, `cargo xtask platform` and the tests in `trial/`.
+5. Build the gallery with `scripts/build-web.sh` and compare its pictures with
+   those from before. If its message asks for another `wasm-bindgen`, install that
+   version.
+6. In the pull request, list what broke and how it was corrected. Speed figures of
+   an older revision stay in `docs/performance.md` under their own revision;
+   measure again before you rely on them.
 
 ## Other checks
 
@@ -139,6 +160,9 @@ accept a change, ask for changes, defer it or decline it with a reason.
 | Path | Contents |
 | --- | --- |
 | `src/`, `tests/` | The crate |
+| `examples/gallery/` | The gallery application, see [`docs/gallery.md`](docs/gallery.md) |
+| `trial/` | The program that measures drawing speed |
+| `upstream/` | Compiled evidence of what Rune provides |
 | `xtask/` | The checks: `cargo xtask` |
 | `docs/specs/` | Frozen specifications |
 | `docs-site/` | Hugo documentation site |
