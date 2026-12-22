@@ -12,7 +12,8 @@ no longer has.
 **Catalog:** `[[companion]]` added; `build.web_renderer_feature` and the graphics value `WebGL2` removed;
 browsers of the web target. Modules, features and layers of the crate are unchanged.
 
-**Also:** `build.rune_test_features` extended and `build.rune_test_target_features` added; basis
+**Also:** `procwatch`, `serde_json` and `web-sys` added as development dependencies for the gallery's recordings;
+`build.rune_test_features` extended and `build.rune_test_target_features` added; basis
 `rune-kit-extended@v2`; ADR-0008; journey J15; the reference desktop is named (A4).
 
 **Files that differ from v1:** `SPEC.toml`, `interfaces.toml`, `journeys.md`, `overview.md`,

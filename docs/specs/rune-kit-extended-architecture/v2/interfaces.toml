@@ -36,7 +36,7 @@ package = "rune-kit-extended"
 released = "Git tag"
 purpose = "models, algorithms, Rune components, tokens, rendering and the story catalogue"
 may_depend_on = ["rune", "rune-kit", "jiff", "png", "serde", "serde_json", "thiserror"]
-dev_dependencies = ["rune-headless"]
+dev_dependencies = ["rune-headless", "serde_json", "procwatch (from the Rune repository, not on wasm32)", "web-sys (only on wasm32)"]
 
 # Packages for scenes and simulation (RKA-086 to RKA-090; ADR-0008). They do not exist before the roadmap
 # phase E6; its feature specifications define their modules and features.
