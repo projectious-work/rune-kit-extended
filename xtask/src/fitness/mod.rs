@@ -1,5 +1,6 @@
 //! The fitness functions (`fitness` in the specification) and what they share.
 
+mod capability;
 mod layout;
 mod manifest;
 mod matrix;
@@ -190,7 +191,10 @@ pub enum Action {
 
 /// The implementations of functions that other feature specifications define (`WSC-025`); the
 /// roadmap item of such a specification adds its function here.
-const EXTENSIONS: &[Fitness] = &[];
+const EXTENSIONS: &[Fitness] = &[Fitness {
+    id: "capability-matrix-paths",
+    run: capability::capability_matrix_paths,
+}];
 
 /// Every function of the root in the order of the output: those of the feature catalog, those of
 /// other specifications, then the pending ones (`WSC-020`, `WSC-025`).

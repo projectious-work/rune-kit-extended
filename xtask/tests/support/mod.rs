@@ -13,13 +13,14 @@ use std::process::Command;
 
 pub const CATALOG: &str = "docs/specs/rune-kit-extended-architecture/v2/interfaces.toml";
 
-const COPIED: [&str; 9] = [
+const COPIED: [&str; 10] = [
     "Cargo.toml",
     "Cargo.lock",
     "rust-toolchain.toml",
     "clippy.toml",
     ".cargo",
     "src",
+    "tests",
     "scripts",
     "docs/specs",
     "xtask",

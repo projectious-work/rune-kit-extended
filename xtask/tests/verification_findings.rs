@@ -260,6 +260,7 @@ fn help_is_printed_to_standard_output() {
         &["fitness", "--help"],
         &["fitness", "--root", "x", "--help"],
         &["budget", "--help"],
+        &["platform", "--help"],
     ] {
         let run = xtask(args);
         assert_eq!(run.code, 0, "{args:?}: {}", run.text);
@@ -269,7 +270,7 @@ fn help_is_printed_to_standard_output() {
             "{}",
             run.text
         );
-        for cmd in ["check", "fitness", "budget"] {
+        for cmd in ["check", "fitness", "budget", "platform"] {
             assert!(
                 run.stdout[1..].iter().any(|l| l.trim().starts_with(cmd)),
                 "{}",
