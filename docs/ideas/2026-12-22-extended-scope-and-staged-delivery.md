@@ -23,7 +23,7 @@ The briefing's text is not in this repository. This file records what was judged
 | Prove that a small consumer pulls in only what it uses | Already covered | `RKA-007`, `RKA-008`, `RKA-072` |
 | Excel export | Idea F-47 | Useful and separable; the library returns bytes, the host writes the file (`RKE-050`). Needs a concept change |
 | PDF page view | Idea F-48 | Rune rasterizes PDF on macOS only. Other platforms need a native PDFium library, so the host should supply the provider |
-| 2D and 3D scenes, simulation, games | Adopt as phase E6 (F-49 to F-54), in packages of their own | The owner plans a business application with 3D and simulation. Separate packages keep them out of every other application (ADR-0008) |
+| 2D and 3D scenes, simulation, games | Adopt as phase E6 (F-49 to F-54, F-58), in packages of their own | The owner plans a business application with 3D and simulation. Separate packages keep them out of every other application (ADR-0008) |
 | Vello and Bevy as drawing engines | Do not adopt | They draw through `wgpu`, which Rune no longer uses. Scenes draw through Rune's own compositor. Entity and physics libraries that do not draw stay possible |
 | Register of 263 capabilities in five technology stacks | Do not adopt as a register; its gaps became F-55 to F-57 | See below |
 | Separate headless packages | Not now | ADR-0002 already keeps the models free of Rune and names when to reconsider |
@@ -91,7 +91,7 @@ One Rust source, two builds:
 - F-05 (forms) and F-07 (property inspector) move from E1 to E2.
 - E5 no longer waits for E4.
 - F-36 (compatibility record) moves from E0 to E1, because stop 1 does not need it.
-- F-44 joins E0 and gains the browser build. New: F-45 and F-46 planned; E6 with F-49 to F-54 planned; F-47, F-48
+- F-44 joins E0 and gains the browser build. New: F-45 and F-46 planned; E6 with F-49 to F-54 and F-58 planned; F-47, F-48
   and F-55 to F-57 as ideas.
 
 ### How agents work between stops

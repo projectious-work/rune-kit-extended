@@ -20,6 +20,7 @@ groups:
         title: Upstream inventory
         summary: Developers can look up what Rune provides for E0 and E1 at the pinned revision, with compiled evidence, and a capability matrix shows what this library covers.
         status: planned
+        dependencies: [F-02]
       - id: F-02
         title: Workspace and local checks
         summary: Contributors can build, test and check the crate with one command, and the structure rules are enforced.
@@ -322,22 +323,27 @@ groups:
         summary: Developers can show 2D and 3D scenes beside grids, charts and plans, run repeatable simulations and build games, with packages that other applications never pull in.
         status: planned
         kind: phase
-        dependencies: [E3, F-49, F-50, F-51, F-52, F-53, F-54]
+        dependencies: [E3, F-49, F-58, F-50, F-51, F-52, F-53, F-54]
       - id: F-49
         title: Headless simulation
         summary: Developers can run a simulation in fixed steps with pause, speed, snapshots and replay, and the same inputs give the same result.
+        status: planned
+        dependencies: [E3]
+      - id: F-58
+        title: Scene drawing trial
+        summary: Measurements on the reference desktop and in a browser show whether 2D and 3D scenes draw fast enough through Rune's compositor.
         status: planned
         dependencies: [E3]
       - id: F-50
         title: 2D scene view
         summary: Users can pan, zoom and select objects in a 2D scene whose selection is shared with grids and charts.
         status: planned
-        dependencies: [F-49]
+        dependencies: [F-49, F-58]
       - id: F-51
         title: 3D scene view
         summary: Users can orbit, select and inspect objects in a 3D scene, and see a list of its objects where 3D cannot be drawn.
         status: planned
-        dependencies: [F-49]
+        dependencies: [F-49, F-58]
       - id: F-52
         title: Physics
         summary: Developers can add 2D or 3D physics to a simulation as an option.
