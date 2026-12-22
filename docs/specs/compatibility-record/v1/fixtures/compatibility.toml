@@ -1,0 +1,143 @@
+# Fixture of compatibility-record@v1: a record in the format of interfaces.toml.
+# TEST DATA, NOT EVIDENCE. The top-level values match the crate at version 0.0.0 on Rune 24916ef18c1f; the platform
+# results are invented for tests and say nothing about any platform. The real record is
+# compatibility.toml in the repository root.
+schema = 1
+version = "0.0.0"
+toolchain = "1.99.1"
+msrv = "1.99.1"
+
+[rune]
+git = "https://github.com/anomalyco/rune"
+rev = "24916ef18c1ff7f7a22ba55e9cbd963193b0bb57"
+packages = ["rune", "rune-kit"]
+
+[features]
+patterns = { rune_kit = ["menu"] }
+workbench = { rune_kit = ["menu", "shell-layout"] }
+data-grid = { rune_kit = ["menu", "table"] }
+charts-core = { rune_kit = ["menu"] }
+charts-financial = { rune_kit = ["menu"] }
+charts-statistical = { rune_kit = ["menu"] }
+charts-network = { rune_kit = ["menu"] }
+planning = { rune_kit = ["menu", "table"] }
+document-view = { rune_kit = ["markdown", "menu"] }
+diagrams = { rune_kit = ["menu", "mermaid", "node-graph", "zoom-pan"] }
+embeds = { rune_kit = ["markdown", "menu", "table"] }
+export = { rune_kit = [] }
+stories = { rune_kit = [] }
+serde = { rune_kit = [] }
+
+[[platform]]
+target = "aarch64-unknown-linux-gnu"
+os = "Linux"
+architecture = "aarch64"
+graphics = "Vulkan"
+rune_features = []
+tier = "supported"
+level = "headless"
+result = "passed"
+linked = true
+date = 2026-12-21
+version = "0.0.0"
+host = "Linux development container, aarch64"
+
+[[platform]]
+target = "x86_64-unknown-linux-gnu"
+os = "Linux"
+architecture = "x86_64"
+graphics = "Vulkan"
+rune_features = []
+tier = "supported"
+level = "build"
+result = "passed"
+linked = true
+date = 2026-12-21
+version = "0.0.0"
+host = "Linux development container, aarch64"
+
+[[platform]]
+target = "aarch64-apple-darwin"
+os = "macOS"
+architecture = "aarch64"
+graphics = "Metal"
+rune_features = []
+tier = "supported"
+level = "inspected"
+result = "passed"
+linked = true
+date = 2026-12-22
+version = "0.0.0"
+host = "owner's Mac, Apple silicon"
+note = "gallery run in a window"
+
+[[platform]]
+target = "x86_64-apple-darwin"
+os = "macOS"
+architecture = "x86_64"
+graphics = "Metal"
+rune_features = []
+tier = "supported"
+level = "build"
+result = "passed"
+linked = false
+date = 2026-12-21
+version = "0.0.0"
+host = "Linux development container, aarch64"
+
+[[platform]]
+target = "x86_64-pc-windows-msvc"
+os = "Windows"
+architecture = "x86_64"
+graphics = "DirectX 12"
+rune_features = []
+tier = "supported"
+level = "build"
+result = "passed"
+linked = false
+date = 2026-12-21
+version = "0.0.0"
+host = "Linux development container, aarch64"
+
+[[platform]]
+target = "wasm32-unknown-unknown"
+os = "web"
+architecture = "wasm32"
+graphics = "WebGPU"
+rune_features = ["web-browser"]
+tier = "supported"
+level = "build"
+result = "passed"
+linked = true
+date = 2026-12-21
+version = "0.0.0"
+host = "Linux development container, aarch64"
+
+[[platform]]
+target = "wasm32-unknown-unknown"
+os = "web"
+architecture = "wasm32"
+graphics = "software"
+rune_features = ["web-browser"]
+tier = "supported"
+level = "build"
+result = "passed"
+linked = true
+date = 2026-12-21
+version = "0.0.0"
+host = "Linux development container, aarch64"
+
+[[platform]]
+target = "aarch64-apple-ios"
+os = "iOS"
+architecture = "aarch64"
+graphics = "Metal"
+rune_features = []
+tier = "investigated"
+level = "build"
+result = "failed"
+linked = false
+date = 2026-12-21
+version = "0.0.0"
+host = "Linux development container, aarch64"
+note = "test data: shows an investigated configuration whose build failed"
