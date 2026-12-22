@@ -167,12 +167,14 @@ Normative, *EARS* style. IDs `RKE-NNN` are unique in this slug and never reused.
 ## Product capabilities: simulation
 
 - **RKE-078** The product SHALL provide a simulation clock with fixed steps, pause, single step, speed,
-  and replay from a seed and a recorded list of commands.
+  and replay from a seed and a recorded list of commands. A replay with the same build on the same platform
+  SHALL give equal snapshots at every step.
 - **RKE-079** A simulation SHALL run without a window, a GPU and Rune.
 - **RKE-080** A simulation SHALL publish read-only snapshots with simulated time. Scenes, grids, charts and
   plans SHALL read the same snapshot.
 - **RKE-081** The product SHALL offer rigid-body physics, collision queries and the building blocks of games
-  (input actions, sprites and animation) as options, each selectable on its own.
+  (input actions, sprites, animation, sound events, a heads-up display, and saved state that the host
+  stores) as options, each selectable on its own.
 
 ## Product qualities
 

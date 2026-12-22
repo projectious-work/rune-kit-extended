@@ -10,5 +10,10 @@ drop WebGL2 in favor of WebGPU with a CPU fallback.
 
 **Retired requirements:** none.
 
+**Catalog:** areas `scenes` and `simulation`, rule `scenes-and-simulation-optional` and `platform.graphics`
+added; surface `library` renamed.
+
+**Also:** terms Scene and Simulation, threat text, journeys J11 and J12.
+
 **Files that differ from v1:** `SPEC.toml`, `interfaces.toml`, `journeys.md`, `overview.md`,
 `requirements.md`. `FREEZE.sha256` of v1 is not copied.
