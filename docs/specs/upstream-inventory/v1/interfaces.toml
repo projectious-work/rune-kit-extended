@@ -164,13 +164,13 @@ content = "one value"
 values = ["available", "partial", "planned", "unsupported"]
 [[matrix.column]]
 name = "Source"
-content = "paths under src/, or —"
+content = "paths under src/ or crates/<name>/src/, or —"
 [[matrix.column]]
 name = "Example"
-content = "paths under examples/, or —"
+content = "paths under examples/ or crates/<name>/examples/, or —"
 [[matrix.column]]
 name = "Tests"
-content = "paths under tests/ or src/, or —"
+content = "paths under tests/, src/, crates/<name>/tests/ or crates/<name>/src/, or —"
 [[matrix.column]]
 name = "Notes"
 content = "text or —; for a capability with PNG export that is available or partial, the targets where it works (RKA-084). Not checked by the fitness function"
