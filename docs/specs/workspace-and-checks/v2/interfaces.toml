@@ -1,6 +1,6 @@
-# Interface catalog of workspace-and-checks (feature v1).
+# Interface catalog of workspace-and-checks (feature v2).
 catalog_version = 1
-architecture_catalog = "docs/specs/rune-kit-extended-architecture/v1/interfaces.toml"
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v2/interfaces.toml"
 linux_targets = ["x86_64-unknown-linux-gnu", "aarch64-unknown-linux-gnu"]
 
 [toolchain]
@@ -17,7 +17,9 @@ rust-version = "1.99.1"
 license = "MIT"
 publish = false
 rune_git = "https://github.com/anomalyco/rune"
-rune_rev = "834d403ecb1afe59c8ede55881e1de23bc844483"
+# rune_rev stands for the pinned revision (WSC-027). Cargo.toml holds it, so an upgrade needs no new version
+# of this specification.
+rune_rev = "the value of rev of [dependencies] rune in Cargo.toml: 40 lowercase hexadecimal digits"
 dependencies = [
   'rune = { git = rune_git, rev = rune_rev, default-features = false, features = ["a11y-tree", "accessibility"] }',
   'rune-kit = { git = rune_git, rev = rune_rev, default-features = false }',
@@ -123,7 +125,7 @@ method = "cargo check --locked --message-format=json; a compiler message of leve
 rule = "cargo check --lib with no warning (method) succeeds with no features, with each catalog feature alone (--no-default-features --features <f>) and with --all-features; and cargo tree -e normal for each feature alone contains jiff only if the feature's closure compiles model.time, and rune-markdown only if the Rune Kit features of its closure include markdown or mermaid (Rune Kit's mermaid enables its markdown)"
 [[fitness]]
 id = "one-rune-revision"
-rule = "every package in Cargo.lock whose source begins with git+https://github.com/anomalyco/rune ends in #<rune_rev>, and there is at least one"
+rule = "every package in Cargo.lock whose source begins with git+https://github.com/anomalyco/rune ends in #<rune_rev>, and there is at least one; and every rev in Cargo.toml for that Git URL is rune_rev"
 [[fitness]]
 id = "no-literal-color"
 rule = "outside src/view/tokens.rs and src/view/tokens/, no path Color::hex, Color::srgb, Color::srgba, Color::srgba_u8, or Color:: followed by a name that begins with oklch"

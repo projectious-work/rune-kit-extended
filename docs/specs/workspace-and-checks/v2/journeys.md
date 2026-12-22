@@ -83,3 +83,6 @@ violation line in the format of `output`.
 6. `cargo xtask budget` leaves `tests/smoke.rs` byte-identical and changes only its modification time
    (`WSC-021`, `WSC-023`).
 7. A catalog whose `depends_on` forms a cycle fails `module-dependencies`, naming the cycle (`WSC-018`).
+8. Change `rev` of `rune` and `rune-kit` in `Cargo.toml` to another full hash and update the lock file: the
+   gate passes without a change under `docs/specs/`. Change only one of them, or shorten it:
+   `one-rune-revision` fails (`WSC-027`).

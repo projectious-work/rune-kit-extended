@@ -1,9 +1,10 @@
 # workspace-and-checks: changes from v1 to v2
 
 **Rationale:** collect what the post-integration review of F-02 and the drafts of F-01, F-03, F-36, F-43
-and F-44 need from these rules, as the owner decided on 2026-12-21; see the table in `overview.md`.
+and F-44 need from these rules, as the owner decided on 2026-12-21; see the table in `overview.md`. On 2026-12-22 the basis moved to
+`rune-kit-extended-architecture@v2`, and the pinned Rune revision moved from this catalog to `Cargo.toml`.
 
-**Added requirements:** `WSC-025`, `WSC-026`.
+**Added requirements:** `WSC-025`, `WSC-026`, `WSC-027`.
 
 **Changed requirements:** `WSC-001`, `WSC-002`, `WSC-015`, `WSC-020`, `WSC-023`.
 

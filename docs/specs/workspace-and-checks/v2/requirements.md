@@ -2,8 +2,8 @@
 
 Normative, *EARS* style. IDs `WSC-NNN` are unique in this slug and never reused. Names, paths, rules and
 output formats are in `interfaces.toml`, which prevails for those values. **Catalog** means
-`docs/specs/rune-kit-extended-architecture/v1/interfaces.toml`. **The crate** and **module** are used
-as in `rune-kit-extended-architecture@v1`. **Source file** means a file ending in `.rs` under `src/`.
+`docs/specs/rune-kit-extended-architecture/v2/interfaces.toml`. **The crate** and **module** are used
+as in `rune-kit-extended-architecture@v2`. **Source file** means a file ending in `.rs` under `src/`.
 
 ## Workspace and crate
 
@@ -13,6 +13,9 @@ as in `rune-kit-extended-architecture@v1`. **Source file** means a file ending i
   each such folder SHALL be listed in the root's `workspace.exclude`.
 - **WSC-002** The crate's manifest SHALL have the values of `manifest`, including the target-specific
   development dependencies of `manifest.target_dev_dependencies`, and no other dependency section.
+- **WSC-027** Every dependency of `Cargo.toml` from `manifest.rune_git` SHALL name the same full commit hash as
+  `rev`, the pinned revision. If a `rev` is missing, shortened or different, then `one-rune-revision` SHALL
+  report it. A nested workspace SHALL use the same revision.
 - **WSC-003** `rust-toolchain.toml` SHALL pin the toolchain of `toolchain`, which equals the toolchain
   file of the pinned Rune revision.
 - **WSC-004** For every feature of the catalog, the crate SHALL declare a Cargo feature of the same name
