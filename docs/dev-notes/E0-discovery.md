@@ -1,7 +1,8 @@
 # E0 Discovery: cycle record
 
 Record of the phase as `SDD-032` and `SDD-037` ask for it. Baseline: commit `2a544d0`, which carries the tags of
-all frozen versions, approved by the owner on 2026-12-22.
+all versions frozen before the work began, approved by the owner on 2026-12-22. `rendering-trial@v2` was frozen
+later the same day, during the phase.
 
 | Item | Specification |
 |---|---|
@@ -47,18 +48,33 @@ the processor.
 
 No security finding blocked the merge.
 
+## Review, round 2
+
+Two independent reviewers read commit `0a35a28`. Both approved it; this was the last round. Their small findings:
+
+| Finding | Severity | Result |
+|---|---|---|
+| Zooming out past the limit pushed the data away from the pointer | minor | corrected |
+| A crash before the first frame left a recording without its start line; the size estimate of held lines was not reduced | minor | corrected |
+| The Mac script asked its own server through a configured proxy | minor | corrected |
+| `docs/gallery.md` did not say how late frames and the first frame of a step count | minor | corrected |
+| The display could go to sleep during `measure`; the trial's README did not name power adapter, uncovered window and heat | minor | corrected |
+| The upgrade steps did not name `RUNE_REV` | minor | corrected |
+| A color written as `<rune::Color>::hex(...)` passes the source checks | minor | proposal below |
+
 ## Proposals for later specification versions
 
 - `workspace-and-checks`: `one-rune-revision` should also check the nested workspaces that `WSC-027` names, and
   `output.help` should say when the placeholder for extension commands is left out.
-- `rendering-trial`: find the hovered item again
-  after the viewport or the data changed; state a cap for ticks (the code uses 100,000).
+- `rendering-trial`: find the hovered item again after the viewport or the data changed.
+- `rendering-trial`: a plot has at most one tick per point of its axis, also on a band axis. Today the code
+  stops at 100,000.
 - `rune-kit-extended-architecture`: add `uber-shaders` to `build.rune_features`, or say that a host must enable it.
   The gallery has it through `headless` and `web-browser`; a host without Rune's default features does not.
 - `platform-build-trial`: `cargo xtask platform --help` prints the help (`WSC-026`) and is no usage error.
 - `workspace-and-checks`: the source checks should also catch imports that hide their target: `crate::rune` and
-  `crate::rune_kit` in the model layer, an import or a glob of a bare layer, and an alias of `std` or `Color`.
+  `crate::rune_kit` in the model layer, an import or a glob of a bare layer, and an alias of `std` or `Color`; and a
+  color written as `<rune::Color>::hex(...)`.
 - `workspace-and-checks`: `one-rune-revision` should reject `[patch]` and `[replace]` sections, in `Cargo.toml`
   and `.cargo/config.toml`, because they can replace a Rune crate unnoticed.
 - `workspace-and-checks`: `module-layout` should check the public items of `src/lib.rs` (`WSC-007`).
-- `rendering-trial`: a plot has at most one tick per point of its axis. Today a band axis may keep 100,000.

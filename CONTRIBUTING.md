@@ -98,8 +98,10 @@ Upgrade at most once per phase, best at its start, on a branch of its own:
    A revision that needs another toolchain needs a new version of
    `workspace-and-checks` first.
 2. Put the full 40-digit hash into every `rev`: in `Cargo.toml`,
-   `trial/Cargo.toml` and `upstream/Cargo.toml`. Then run `cargo check` once in
-   each of the three folders, without `--locked`, which updates the lock files.
+   `trial/Cargo.toml` and `upstream/Cargo.toml`. Put its first 12 digits into
+   `RUNE_REV` in `trial/src/results.rs` and into the expected lines in
+   `trial/src/tests/results.rs`. Then run `cargo check` once in each of the three
+   folders, without `--locked`, which updates the lock files.
 3. Run `cargo test --manifest-path upstream/Cargo.toml`. It holds the evidence for
    [`docs/upstream-inventory.md`](docs/upstream-inventory.md): what fails there
    shows what Rune changed. Correct the evidence and the inventory together.
