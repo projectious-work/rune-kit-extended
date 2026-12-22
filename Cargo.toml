@@ -71,6 +71,27 @@ web-sys = { version = "0.3", features = ["Navigator", "Window"] }
 [target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
 procwatch = { git = "https://github.com/anomalyco/rune", rev = "24916ef18c1ff7f7a22ba55e9cbd963193b0bb57" }
 
+# The gallery (gallery-application@v1) shows every capability area, so it needs every feature.
+[[example]]
+name = "gallery"
+path = "examples/gallery/main.rs"
+required-features = [
+    "patterns",
+    "workbench",
+    "data-grid",
+    "charts-core",
+    "charts-financial",
+    "charts-statistical",
+    "charts-network",
+    "planning",
+    "document-view",
+    "diagrams",
+    "embeds",
+    "export",
+    "stories",
+    "serde",
+]
+
 # Dependencies without debug information: builds Rune in a fraction of the time (ADR-0007).
 [profile.dev.package."*"]
 debug = false
