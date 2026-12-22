@@ -10,7 +10,7 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - README, contribution guide, security policy, code of conduct and MIT license.
 - Hugo documentation site with the projectious.work brand theme, and a command that
   publishes it to GitHub Pages.
-- Company standards v4.0.0 and a machine-readable roadmap.
+- Company standards v4.1.0 and a machine-readable roadmap.
 - aibox development container configuration.
 - Development roadmap with stop points at which the owner tries a compiled gallery.
 - Local checks: `cargo xtask check`, `fitness`, `budget` and `platform`.

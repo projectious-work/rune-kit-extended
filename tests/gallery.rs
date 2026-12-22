@@ -422,3 +422,31 @@ fn the_current_page_is_told_to_the_browser() {
     let tree = rt.accessibility_json().to_string();
     assert_eq!(tree.matches("\"current\":\"page\"").count(), 1, "{tree}");
 }
+
+#[test]
+fn a_wheel_at_the_zoom_limit_keeps_the_data_where_it_is() {
+    let mut rt = run(false);
+    shows(&mut rt, Page::Plot);
+    rt.state.start_recording(false, None);
+    let all = x_window(&rt, Scene::Large);
+    let plot = &rt.state.plots().get(Scene::Large).unwrap().state;
+    let width = plot.scene().size().0;
+    let notch = PlotInput::Wheel {
+        at: [width / 5.0, 10.0],
+        dx: 0.0,
+        dy: -500.0,
+    };
+    // Past the limit in one notch: the value under the pointer keeps its place.
+    let under = all.0 + (all.1 - all.0) / 5.0;
+    rt.state.plot_input(Scene::Large, notch);
+    let limit = x_window(&rt, Scene::Large);
+    assert!(((limit.1 - limit.0) / (all.1 - all.0) - 10.0).abs() < 1.0e-6);
+    assert!((limit.0 + (limit.1 - limit.0) / 5.0 - under).abs() < 1.0e-3 * (all.1 - all.0));
+
+    let recorded = events(&rt, "viewport");
+    for _ in 0..3 {
+        rt.state.plot_input(Scene::Large, notch);
+    }
+    assert_eq!(x_window(&rt, Scene::Large), limit);
+    assert_eq!(events(&rt, "viewport"), recorded);
+}

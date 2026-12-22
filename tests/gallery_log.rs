@@ -243,3 +243,35 @@ fn lines_are_written_in_the_order_in_which_things_happened() {
     let times: Vec<f64> = all.iter().map(|v| v["t"].as_f64().unwrap()).collect();
     assert!(times.is_sorted(), "{times:?}");
 }
+
+#[test]
+fn lines_already_written_are_not_counted_again_for_the_size_limit() {
+    let log = Log::default();
+    log.start(false, None);
+    let large = "x".repeat(999_000);
+    for _ in 0..25 {
+        log.event("test", json!(large));
+        log.backdate(Duration::from_secs(1));
+        // Still waits when the clock ticks, as lines do while drawing never pauses.
+        log.event("test", json!("y"));
+        log.tick();
+    }
+    assert!(log.running());
+}
+
+#[test]
+fn a_panic_before_the_first_frame_leaves_the_recording_in_the_file() {
+    let file = File::default();
+    let log = Log::default();
+    log.write_to(Box::new(file.clone()));
+    log.start(false, None);
+    two_viewports(&log);
+    log.panic(json!({ "message": "boom" }));
+
+    let all = lines(&String::from_utf8(file.0.lock().unwrap().clone()).unwrap());
+    assert_eq!(all[0]["type"], "start");
+    let names: Vec<&str> = all[1..].iter().filter_map(|v| v["name"].as_str()).collect();
+    // The waiting viewport comes before the panic.
+    assert_eq!(names, ["viewport", "viewport", "panic"]);
+    assert_eq!(all[2]["data"]["at"], 2);
+}
