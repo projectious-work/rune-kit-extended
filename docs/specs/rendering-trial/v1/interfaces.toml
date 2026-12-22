@@ -1,115 +1,84 @@
 # Interface catalog of rendering-trial (feature v1).
-# Rust signatures are given as they appear in the documentation; derives and trait implementations are
-# part of the contract. Coordinates are [x, y] and rectangles [x, y, width, height], in points.
+# Derives and trait implementations are part of the contract. Coordinates are [x, y] and rectangles
+# [x, y, width, height], in points from the plot's top-left corner. Time is milliseconds since the Unix epoch, UTC.
 catalog_version = 1
-architecture_catalog = "docs/specs/rune-kit-extended-architecture/v1/interfaces.toml"
-rune_rev = "834d403ecb1afe59c8ede55881e1de23bc844483"
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v2/interfaces.toml"
 
-[provisional]
-sentence = "Provisional: part of the rendering trial (F-03); the plot engine specification (F-10) may change it."
-requirements = ["RTR-002"]
-
-# --- Public items (RTR-001). ---
+# --- Public items (RTR-001). use = "host": what a caller such as the gallery needs;
+#     use = "engine": public for view.render and for tests. ---
 
 [[item]]
 module = "model.base"
 name = "Id"
+use = "host"
 rust = "pub struct Id"
 methods = ["pub fn new(value: impl Into<String>) -> Id", "pub fn as_str(&self) -> &str"]
-traits = ["Clone", "Debug", "PartialEq", "Eq", "PartialOrd", "Ord", "Hash", "Display (writes the text unchanged)"]
-requirements = ["RTR-004"]
+traits = ["Clone", "Debug", "PartialEq", "Eq", "PartialOrd", "Ord", "Hash", "Display (the text unchanged)"]
 
 [[item]]
 module = "model.base"
 name = "ModelError"
+use = "host"
 rust = "pub enum ModelError (variants in [[error]])"
 methods = ["pub fn code(&self) -> &'static str"]
 traits = ["Clone", "Debug", "PartialEq", "std::error::Error", "Display"]
-requirements = ["RTR-005"]
-
-[[item]]
-module = "model.plot"
-name = "AxisKind"
-rust = "pub enum AxisKind { Linear, Time, Band }"
-traits = ["Clone", "Copy", "Debug", "PartialEq", "Eq"]
 
 [[item]]
 module = "model.plot"
 name = "Axis"
-rust = "pub struct Axis"
-methods = ["pub fn linear() -> Axis", "pub fn time() -> Axis", "pub fn band(padding: f64) -> Result<Axis, ModelError>", "pub fn min_width(self, width: f64) -> Axis", "pub fn kind(&self) -> AxisKind"]
-defaults = { linear_min_width = 1e-9, time_min_width = 1.0, band_min_width = 1.0, band_padding = "none; the caller passes it, 0.2 is used by the trial program" }
-note = "time values are milliseconds since the Unix epoch in UTC, as f64; band values are band indices"
-requirements = ["RTR-013", "RTR-014"]
+use = "host"
+rust = "pub enum Axis { Linear, Time, Band }"
+traits = ["Clone", "Copy", "Debug", "PartialEq", "Eq"]
+note = "Time values are f64 milliseconds; band i covers the values i to i + 1"
 
 [[item]]
 module = "model.plot"
 name = "Window"
-rust = "pub struct Window { pub start: f64, pub end: f64 }"
-methods = ["pub fn new(start: f64, end: f64) -> Result<Window, ModelError>", "pub fn width(&self) -> f64"]
+use = "host"
+rust = "pub struct Window (private fields)"
+methods = ["pub fn new(start: f64, end: f64) -> Result<Window, ModelError>", "pub fn start(&self) -> f64", "pub fn end(&self) -> f64"]
 traits = ["Clone", "Copy", "Debug", "PartialEq"]
-requirements = ["RTR-006"]
 
 [[item]]
 module = "model.plot"
 name = "Viewport"
+use = "host"
 rust = "pub struct Viewport { pub x: Window, pub y: Window }"
-methods = ["pub fn new(x: Window, y: Window) -> Viewport", "pub fn zoom_x(&self, factor: f64, anchor: f64) -> Viewport", "pub fn zoom_y(&self, factor: f64, anchor: f64) -> Viewport", "pub fn pan_x(&self, delta: f64) -> Viewport", "pub fn pan_y(&self, delta: f64) -> Viewport"]
 traits = ["Clone", "Copy", "Debug", "PartialEq"]
-requirements = ["RTR-012"]
-
-[[item]]
-module = "model.plot"
-name = "Scale"
-rust = "pub enum Scale { Linear { start: f64, end: f64 }, Time { start_ms: f64, end_ms: f64 }, Band { start: f64, end: f64, padding: f64 } }"
-methods = [
-  "pub fn linear(start: f64, end: f64) -> Result<Scale, ModelError>",
-  "pub fn time(start_ms: f64, end_ms: f64) -> Result<Scale, ModelError>",
-  "pub fn band(start: f64, end: f64, padding: f64) -> Result<Scale, ModelError>",
-  "pub fn position(&self, value: f64, length: f32) -> f32",
-  "pub fn value_at(&self, position: f32, length: f32) -> f64",
-  "pub fn band_range(&self, index: u32, length: f32) -> Option<(f32, f32)>",
-  "pub fn ticks(&self, target: u32) -> Ticks",
-]
-traits = ["Clone", "Copy", "Debug", "PartialEq"]
-note = "band_range returns None on a scale that is not a band scale"
-requirements = ["RTR-006", "RTR-007", "RTR-008", "RTR-009", "RTR-010", "RTR-011"]
-
-[[item]]
-module = "model.plot"
-name = "Ticks"
-rust = "pub struct Ticks { pub values: Vec<f64>, pub step: f64 }"
-traits = ["Clone", "Debug", "PartialEq"]
 
 [[item]]
 module = "model.plot"
 name = "Sample"
+use = "host"
 rust = "pub struct Sample { pub x: f64, pub y: Option<f64> }"
 traits = ["Clone", "Copy", "Debug", "PartialEq"]
-requirements = ["RTR-019"]
 
 [[item]]
 module = "model.plot"
 name = "Candle"
+use = "host"
 rust = "pub struct Candle { pub t_ms: i64, pub open: f64, pub high: f64, pub low: f64, pub close: f64 }"
 traits = ["Clone", "Copy", "Debug", "PartialEq"]
 
 [[item]]
 module = "model.plot"
-name = "IntervalItem"
-rust = "pub struct IntervalItem { pub id: Id, pub row: u32, pub start_ms: i64, pub end_ms: i64 }"
-traits = ["Clone", "Debug", "PartialEq", "Eq"]
-note = "the interval includes start_ms and excludes end_ms (RKA-035); start_ms == end_ms is a milestone"
+name = "Span"
+use = "host"
+rust = "pub struct Span { pub start_ms: i64, pub end_ms: i64 }"
+traits = ["Clone", "Copy", "Debug", "PartialEq", "Eq"]
+note = "includes start_ms and excludes end_ms (RKA-035); equal values are a milestone"
 
 [[item]]
 module = "model.plot"
-name = "Span"
-rust = "pub struct Span { pub start_ms: i64, pub end_ms: i64 }"
-traits = ["Clone", "Copy", "Debug", "PartialEq", "Eq"]
+name = "IntervalItem"
+use = "host"
+rust = "pub struct IntervalItem { pub id: Id, pub row: u32, pub span: Span }"
+traits = ["Clone", "Debug", "PartialEq", "Eq"]
 
 [[item]]
 module = "model.plot"
 name = "Layer"
+use = "host"
 rust = "pub struct Layer"
 methods = [
   "pub fn line(id: Id, samples: Arc<[Sample]>) -> Result<Layer, ModelError>",
@@ -117,154 +86,152 @@ methods = [
   "pub fn scatter(id: Id, samples: Arc<[Sample]>) -> Result<Layer, ModelError>",
   "pub fn candles(id: Id, candles: Arc<[Candle]>) -> Result<Layer, ModelError>",
   "pub fn intervals(id: Id, items: Arc<[IntervalItem]>) -> Result<Layer, ModelError>",
-  "pub fn id(&self) -> &Id",
 ]
 traits = ["Clone", "Debug", "Send", "Sync"]
-note = "Arc is std::sync::Arc: the host keeps its data and the layer shares it without a copy"
-requirements = ["RTR-017"]
+note = "Arc is std::sync::Arc; the layer shares the host's data without a copy. The width of bars is in x units."
 
 [[item]]
 module = "model.plot"
 name = "PlotState"
+use = "host"
 rust = "pub struct PlotState"
 methods = [
   "pub fn new(x: Axis, y: Axis, viewport: Viewport) -> PlotState",
   "pub fn add_layer(&mut self, layer: Layer) -> Result<(), ModelError>",
   "pub fn replace_layer(&mut self, layer: Layer) -> Result<(), ModelError>",
-  "pub fn set_size(&mut self, width: f32, height: f32, scale: f32)",
-  "pub fn set_viewport(&mut self, viewport: Viewport) -> bool",
   "pub fn viewport(&self) -> Viewport",
-  "pub fn set_pending(&mut self, ids: BTreeSet<Id>)",
-  "pub fn set_snap_ms(&mut self, snap_ms: i64)",
-  "pub fn set_description(&mut self, name: impl Into<String>, summary: impl Into<String>)",
-  "pub fn name(&self) -> &str",
-  "pub fn summary(&self) -> &str",
+  "pub fn set_viewport(&mut self, viewport: Viewport) -> bool",
   "pub fn apply(&mut self, input: PlotInput) -> Option<PlotEvent>",
-  "pub fn hit(&self, at: [f32; 2]) -> Option<Hit>",
   "pub fn hover(&self) -> Option<&Hit>",
-  "pub fn x_scale(&self) -> Scale",
-  "pub fn y_scale(&self) -> Scale",
+  "pub fn hit(&self, at: [f32; 2]) -> Option<Hit>",
   "pub fn scene(&self) -> &Scene",
-  "pub fn overlay(&self) -> &Overlay",
+  "pub fn overlay(&self) -> &[Primitive]",
   "pub fn stats(&self) -> EngineStats",
 ]
 traits = ["Clone", "Debug", "Send", "Sync"]
-note = "the host stores the state (RKA-014, ADR-0005); every operation runs its steps at once, so scene() and overlay() are always current; set_viewport returns false where RTR-013 refuses the viewport; set_snap_ms ignores values below 1; set_size ignores the values RTR-036 names"
-requirements = ["RTR-013", "RTR-014", "RTR-018", "RTR-020", "RTR-027", "RTR-032"]
+note = "stored by the host (RKA-014). The size is 0 x 0 until the first PlotInput::Resize. new accepts every Viewport; set_viewport returns false where RTR-013 refuses it, otherwise true. hover is the hit of the last Hover input."
 
 [[item]]
 module = "model.plot"
 name = "PlotInput"
+use = "host"
 rust = "pub enum PlotInput { Resize { width: f32, height: f32, scale: f32 }, Hover { at: Option<[f32; 2]> }, Wheel { at: [f32; 2], dx: f32, dy: f32 }, Press { at: [f32; 2] }, Drag { at: [f32; 2] }, Release { at: [f32; 2] }, Cancel }"
 traits = ["Clone", "Copy", "Debug", "PartialEq"]
-requirements = ["RTR-035"]
 
 [[item]]
 module = "model.plot"
 name = "PlotEvent"
+use = "host"
 rust = "pub enum PlotEvent { Viewport(Viewport), Proposal(IntervalProposal) }"
 traits = ["Clone", "Debug", "PartialEq"]
-requirements = ["RTR-037", "RTR-039"]
 
 [[item]]
 module = "model.plot"
 name = "IntervalProposal"
+use = "host"
 rust = "pub struct IntervalProposal { pub layer: Id, pub id: Id, pub before: Span, pub after: Span }"
 traits = ["Clone", "Debug", "PartialEq", "Eq"]
-note = "follows the catalog's shape Proposal (id, before, after)"
-requirements = ["RTR-039"]
 
 [[item]]
 module = "model.plot"
 name = "Hit"
+use = "host"
 rust = "pub struct Hit { pub layer: Id, pub index: usize, pub value: HitValue }"
 traits = ["Clone", "Debug", "PartialEq"]
-requirements = ["RTR-033"]
 
 [[item]]
 module = "model.plot"
 name = "HitValue"
+use = "host"
 rust = "pub enum HitValue { Sample(Sample), Candle(Candle), Interval(IntervalItem) }"
 traits = ["Clone", "Debug", "PartialEq"]
 
 [[item]]
-module = "model.plot"
-name = "Scene"
-rust = "pub struct Scene"
-methods = ["pub fn primitives(&self) -> &[Primitive]", "pub fn hit_regions(&self) -> &[HitRegion]", "pub fn x_ticks(&self) -> &[(f32, f64)]", "pub fn y_ticks(&self) -> &[(f32, f64)]", "pub fn size(&self) -> (f32, f32)", "pub fn generation(&self) -> u64"]
-traits = ["Clone", "Debug", "PartialEq (ignores generation)"]
-note = "ticks are (position, value) pairs; the equality of RTR-041 is this PartialEq"
-requirements = ["RTR-022", "RTR-023"]
+module = "view.render"
+name = "PlotSurface"
+use = "host"
+rust = "pub struct PlotSurface<'a>"
+methods = [
+  "pub fn new(key: impl Into<String>, name: impl Into<String>, plot: &'a PlotState) -> PlotSurface<'a>",
+  "pub fn on_input<S: 'static>(self, f: impl Fn(&mut S, PlotInput, &mut rune::Tx) + 'static) -> PlotSurface<'a>",
+  "pub fn tick_format(self, f: impl Fn(f64, f64, Axis) -> String + 'static) -> PlotSurface<'a>",
+  "pub fn build(self, kit: &rune_kit::Kit) -> rune::El",
+]
+note = "name is the accessible name. tick_format gets the tick value, the tick step and the axis kind. The handler of on_input calls PlotState::apply; without it the plot never learns its size and stays empty."
 
 [[item]]
 module = "model.plot"
-name = "Overlay"
-rust = "pub struct Overlay"
-methods = ["pub fn primitives(&self) -> &[Primitive]", "pub fn generation(&self) -> u64"]
-traits = ["Clone", "Debug"]
-requirements = ["RTR-022", "RTR-023"]
+name = "Scale"
+use = "engine"
+rust = "pub struct Scale"
+methods = [
+  "pub fn new(axis: Axis, window: Window) -> Scale",
+  "pub fn position(&self, value: f64, length: f32) -> f32",
+  "pub fn value_at(&self, position: f32, length: f32) -> f64",
+  "pub fn band_range(&self, index: u32, length: f32) -> Option<(f32, f32)>",
+  "pub fn ticks(&self, target: u32) -> Ticks",
+]
+traits = ["Clone", "Copy", "Debug", "PartialEq"]
+
+[[item]]
+module = "model.plot"
+name = "Ticks"
+use = "engine"
+rust = "pub struct Ticks { pub values: Vec<f64>, pub step: f64 }"
+traits = ["Clone", "Debug", "PartialEq"]
+
+[[item]]
+module = "model.plot"
+name = "reduce_line"
+use = "engine"
+rust = "pub fn reduce_line(samples: &[Sample], window: Window, columns: u32) -> Vec<usize>"
+
+[[item]]
+module = "model.plot"
+name = "Scene"
+use = "engine"
+rust = "pub struct Scene"
+methods = ["pub fn primitives(&self) -> &[Primitive]", "pub fn x_ticks(&self) -> &[(f32, f64)]", "pub fn y_ticks(&self) -> &[(f32, f64)]", "pub fn size(&self) -> (f32, f32)"]
+traits = ["Clone", "Debug", "PartialEq"]
+note = "ticks are (position, value); the hit regions that hit uses are part of the scene but not public in this version"
 
 [[item]]
 module = "model.plot"
 name = "Primitive"
+use = "engine"
 rust = "pub enum Primitive { Rect { rect: [f32; 4], role: PaintRole }, Polyline { points: Vec<[f32; 2]>, width: f32, pattern: StrokePattern, role: PaintRole }, Segment { from: [f32; 2], to: [f32; 2], width: f32, role: PaintRole }, Marker { at: [f32; 2], size: f32, shape: MarkerShape, role: PaintRole } }"
 traits = ["Clone", "Debug", "PartialEq"]
 
 [[item]]
 module = "model.plot"
-name = "HitRegion"
-rust = "pub enum HitRegion { Rect { rect: [f32; 4], layer: usize, index: usize }, Point { at: [f32; 2], radius: f32, layer: usize, index: usize }, NearestX { layer: usize } }"
-traits = ["Clone", "Debug", "PartialEq"]
-note = "layer is the position of the layer in the order added"
-
-[[item]]
-module = "model.plot"
 name = "PaintRole"
-rust = "pub enum PaintRole { Background, Grid, Axis, Series(u8), Gain, Loss, Task, Pending, Crosshair, Hover, Preview }"
+use = "engine"
+rust = "pub enum PaintRole { Background, Grid, Axis, Series(u8), Gain, Loss, Task, Crosshair, Hover, Preview }"
 traits = ["Clone", "Copy", "Debug", "PartialEq", "Eq", "Hash"]
-requirements = ["RTR-022", "RTR-043"]
 
 [[item]]
 module = "model.plot"
 name = "StrokePattern"
-rust = "pub enum StrokePattern { Solid, Dashed, Dotted, DashDot, LongDash }"
+use = "engine"
+rust = "pub enum StrokePattern { Solid, Dashed, Dotted }"
 traits = ["Clone", "Copy", "Debug", "PartialEq", "Eq"]
 
 [[item]]
 module = "model.plot"
 name = "MarkerShape"
-rust = "pub enum MarkerShape { Circle, Square, Triangle, Diamond, Cross }"
+use = "engine"
+rust = "pub enum MarkerShape { Circle, Square, Triangle, Diamond }"
 traits = ["Clone", "Copy", "Debug", "PartialEq", "Eq"]
 
 [[item]]
 module = "model.plot"
 name = "EngineStats"
+use = "engine"
 rust = "pub struct EngineStats { pub data: u64, pub transform: u64, pub scale: u64, pub scene: u64, pub overlay: u64 }"
 traits = ["Clone", "Copy", "Debug", "Default", "PartialEq", "Eq"]
-note = "the fifth step, paint, runs in view.render inside Rune's frame and is observed through Runtime::frame_cache_counts (RTR-044)"
-requirements = ["RTR-021"]
+note = "the fifth step of RKA-028, paint, runs in view.render and is observed through Rune (RTR-044)"
 
-[[item]]
-module = "model.plot"
-name = "reduce_line"
-rust = "pub fn reduce_line(samples: &[Sample], window: Window, columns: u32) -> Vec<usize>"
-note = "columns 0 returns an empty list"
-requirements = ["RTR-028", "RTR-029", "RTR-031"]
-
-[[item]]
-module = "view.render"
-name = "PlotSurface"
-rust = "pub struct PlotSurface<'a>"
-methods = [
-  "pub fn new(key: impl Into<String>, plot: &'a PlotState) -> PlotSurface<'a>",
-  "pub fn on_input<S: 'static>(self, f: impl Fn(&mut S, PlotInput, &mut rune::Tx) + 'static) -> PlotSurface<'a>",
-  "pub fn tick_format(self, f: fn(f64, f64, AxisKind) -> String) -> PlotSurface<'a>",
-  "pub fn build(self, kit: &rune_kit::Kit) -> rune::El",
-]
-note = "tick_format gets the value, the tick step and the axis kind"
-requirements = ["RTR-042", "RTR-045", "RTR-046"]
-
-# --- Errors (RTR-005). index is the position in the slice passed to the constructor. ---
+# --- Errors. index is the position in the slice, or 0 and 1 for the arguments of Window::new. ---
 
 [[error]]
 variant = "NonFinite { index: usize }"
@@ -288,349 +255,270 @@ code = "duplicate_id"
 variant = "UnknownId { id: Id }"
 code = "unknown_id"
 
-# --- Ticks (RTR-009 to RTR-011) ---
+# --- Windows, scales and ticks (RTR-006 to RTR-014) ---
+
+[window]
+errors = "NonFinite for an argument that is not finite; InvalidDomain if end - start is not finite, not positive, or below 1e-13 times the larger of |start| and |end|"
+min_width = { Linear = 1e-9, Time = 60000.0, Band = 1.0 }
+
+[scale]
+position = "(value - start) / (end - start) * length, not clamped; 0 where length is not finite or not positive"
+value_at = "start + position / length * (end - start); start where length is not finite or not positive"
+band_range = "positions of i + 0.1 and i + 0.9; None if band i to i + 1 does not intersect the window, or the axis is not Band"
 
 [ticks]
-linear = "raw = (end - start) / target, with target 0 read as 1; p = 10^floor(log10(raw)); step = the smallest of 1p, 2p, 5p, 10p that is at least raw; values = k * step for every integer k with start <= k * step <= end, in ascending order, each computed as a product, not by adding steps"
-time = "raw as for linear, in milliseconds; step = the smallest entry of time_steps_ms that is at least raw; if none is, the smallest c * 10^k days with c in (1, 2, 5) and k >= 1 that is at least raw; values = k * step as for linear"
-time_steps_ms = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 15000, 30000, 60000, 120000, 300000, 600000, 900000, 1800000, 3600000, 7200000, 10800000, 21600000, 43200000, 86400000, 172800000, 604800000]
-band = "values i + 0.5 for every integer i >= 0 whose band i to i + 1 intersects the window; step 1"
-calendar = "month, year and time-zone ticks are not part of this version; they come with model.time"
-target = "PlotState uses target max(2, floor(width / 80)) for x and max(2, floor(height / 40)) for y"
+raw = "(end - start) / target, with target 0 read as 1"
+linear = "p = 10^floor(log10(raw)); step = the smallest of 1p, 2p, 5p, 10p that is at least raw"
+time = "step = the smallest entry of time_steps_s that is at least raw; if none is, the smallest c * 10^k days with c in (1, 2, 5) and k >= 1 that is at least raw; the step is returned in milliseconds"
+time_steps_s = [1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 900, 1800, 3600, 7200, 10800, 21600, 43200, 86400, 172800, 604800]
+values = "linear and time: k * step for every integer k with start <= k * step <= end, ascending, each computed as a product"
+band = "i + 0.5 for every integer i >= 0 whose band intersects the window; step 1"
+target = "a plot uses max(2, floor(width / 80)) for x and max(2, floor(height / 40)) for y"
 
-# --- Viewport (RTR-012, RTR-013) ---
-
-[viewport]
-zoom = "start' = anchor - (anchor - start) / factor; end' = anchor + (end - anchor) / factor; factor > 1 zooms in"
-pan = "start' = start + delta; end' = end + delta"
-refusal = "a new window whose start or end is not finite, or whose width is below the axis's min_width, is refused (RTR-013)"
-
-# --- Scene (RTR-016, RTR-022, RTR-024) ---
-
-[scene]
-axes = "x position = x_scale.position(x, width); on a linear or time y axis, y position = height - y_scale.position(y, height); on a band y axis, y position = y_scale.position(y, height)"
-contents = "primitives (Primitive), hit regions (HitRegion), x and y ticks as (position, value) for the tick values inside the window, the size"
-order = "1. one Rect with role Background over the plot; 2. one Segment with role Grid, width 1, per x tick (full height), then per y tick (full width); 3. the layers in the order added; 4. two Segments with role Axis, width 1: along the left edge and along the bottom edge"
-empty = "with width or height 0 the scene has no primitives, no hit regions and no ticks"
-
-[overlay]
-crosshair = "while a hover point is stored: a vertical and a horizontal Segment through it, role Crosshair, width 1"
-hover = "while the stored hover has a hit: a Marker, shape Circle, size 8, role Hover, at the hit item's position (line, scatter: the sample; bar: top centre; candle: close at its time; interval: centre of its bar)"
-preview = "while an interval drag is active: a Rect with role Preview at the moved item's position"
-order = "crosshair, hover marker, preview"
-
-# --- Marks (RTR-024 to RTR-027) ---
-
-[mark]
-line = "one Polyline per run of present samples between missing ones, from the reduced samples (RTR-030), width 1.5, role Series(n), pattern of n; hit region NearestX"
-bars = "per present sample a Rect from x - width / 2 to x + width / 2 and from the position of y = 0, kept inside the plot, to the position of y; role Series(n); hit region Rect"
-scatter = "per present sample a Marker of size 6, shape of n, role Series(n); hit region Point with radius 7"
-candles = "per candle a Segment from high to low at its time, width 1, and a Rect from open to close, at least 1 point high, with width 0.7 times the smallest time between two candles of the layer, at least 1 point; role Gain if close >= open, otherwise Loss; hit region Rect over the candle's column from high to low, at least 4 points wide"
-intervals = "per item a Rect from start to end in the band of its row (band_range of the y scale); a milestone (start == end) as a Marker, shape Diamond, size 0.6 times the band height, at its start and row centre; role Task, or Pending (RTR-027); hit region Rect over the drawn bounds"
-series_styles = [
-  { pattern = "Solid", shape = "Circle" },
-  { pattern = "Dashed", shape = "Square" },
-  { pattern = "Dotted", shape = "Triangle" },
-  { pattern = "DashDot", shape = "Diamond" },
-  { pattern = "LongDash", shape = "Cross" },
-]
-numbering = "line, bar and scatter layers count for n; candle and interval layers do not"
+# --- Layers and marks (RTR-017 to RTR-030) ---
 
 [layer]
-line = "every x finite (NonFinite), every y finite where present (NonFinite), x not decreasing (OutOfOrder at the first sample whose x is less than the one before)"
-bars = "as scatter; width finite and > 0, else InvalidDomain"
-scatter = "every x finite, every y finite where present (NonFinite); any order"
-candles = "open, high, low, close finite (NonFinite); t_ms strictly increasing (OutOfOrder); low <= min(open, close) and max(open, close) <= high (InvalidCandle)"
-intervals = "end_ms >= start_ms (InvalidInterval); identities unique in the layer (DuplicateId); rows any u32"
+line = "every x, and every y where present, finite (NonFinite); x not decreasing (OutOfOrder at the first sample whose x is less than the one before)"
+scatter = "every x, and every y where present, finite (NonFinite); any order"
+bars = "first the width: finite and > 0, else InvalidDomain; then as scatter"
+candles = "open, high, low, close finite (NonFinite); low <= open, close <= high (InvalidCandle); t_ms strictly increasing (OutOfOrder)"
+intervals = "end_ms >= start_ms (InvalidInterval); identities unique in the layer (DuplicateId)"
+precedence = "for one index, the rules apply in the order written"
 
-# --- Steps (RTR-020, RTR-021). The steps are those of RKA-028. ---
+[mark]
+line = "one Polyline, width 1.5, per run of present samples between missing ones, from the reduced samples; plus the nearest present sample outside each edge of the window where no missing sample lies between; a run of one sample is a Marker of size 3"
+bars = "per present sample a Rect from x - width / 2 to x + width / 2, and from y = 0, kept inside the plot, to y"
+scatter = "per present sample a Marker of size 6"
+candles = "per candle a Segment from high to low, width 1, then a Rect from open to close, at least 1 point high and as wide as 0.7 times the smallest time between two candles of the layer, at least 1 point; role Gain if close >= open, else Loss"
+intervals = "per item a Rect with role Task over its span in the band_range of its row; a milestone is a Marker of shape Diamond with 0.6 times the band's height, at its time and the row's centre"
+series = "line, bar and scatter layers are numbered n = 0, 1, ... in the order added and use the role Series(n), the pattern at n mod 3 of [Solid, Dashed, Dotted] and the shape at n mod 4 of [Circle, Square, Triangle, Diamond]"
+
+[reduction]
+columns = "the window is divided into columns of equal width; a sample at the window's end belongs to the last column; columns = 0 returns an empty list"
+present = "per column: every present sample if there are at most four; otherwise the first, the last, the one with the smallest y and the one with the largest y, each once, the earliest where several share the value"
+missing = "between two consecutive returned present samples with missing samples between them: the first of those missing samples"
+order = "ascending indices"
+
+[scene]
+axes = "x position = position(x, width); y position = height - position(y, height) on a Linear or Time y axis, so that larger values are higher; position(y, height) on a Band y axis, so that row 0 is at the top"
+order = "1. a Rect with role Background over the plot; 2. per x tick, then per y tick, inside the window: a Segment across the plot, role Grid, width 1; 3. the layers in the order added; 4. a Segment along the left edge, then one along the bottom edge, role Axis, width 1"
+empty = "with width or height 0: no primitives, no ticks, no hits"
+bounds = "positions in primitives are kept between -1,000,000 and 1,000,000"
+
+[overlay]
+crosshair = "while a hover point is stored: a vertical, then a horizontal Segment through it, role Crosshair, width 1"
+marker = "while hover has a hit: a Marker, shape Circle, size 8, role Hover, at the sample; for a bar at its value; for a candle at its close; for an interval at the bar's centre"
+preview = "while an interval drag is active: the item's mark at the shifted span, role Preview"
+order = "crosshair, marker, preview"
+
+# --- Steps (RTR-020) ---
 
 [steps]
-data = "check and index a layer's data"
-transform = "select and reduce what lies in the viewport (RTR-026, RTR-030)"
-scale = "derive the x and y scales and ticks from viewport and size"
-scene = "build the scene"
-overlay = "build the overlay; also runs after every scene step"
-paint = "view.render, in Rune's frame (RTR-043)"
-counting = "data and transform increase by one per layer they process; scale, scene and overlay by one per run"
+order = ["data: check and index one layer", "scale: scales and ticks from viewport and size", "transform: select and reduce one layer for the viewport", "scene", "overlay"]
+counting = "data and transform count one per layer, the others one per run"
+add_layer_and_replace_layer = "data and transform for that layer, scene, overlay; replacing keeps the layer's place in the order"
+resize_and_viewport_change = "scale, transform for every layer, scene, overlay"
+hover_and_interval_drag = "overlay"
+reading = "none: hit, hover, scene, overlay, stats, viewport"
 
-[[steps.operation]]
-operation = "add_layer, replace_layer"
-runs = ["data (that layer)", "transform (that layer)", "scene", "overlay"]
-[[steps.operation]]
-operation = "set_size or PlotInput::Resize with a different size or scale"
-runs = ["scale", "transform (every layer)", "scene", "overlay"]
-[[steps.operation]]
-operation = "set_viewport, zoom or pan that changes the viewport"
-runs = ["scale", "transform (every layer)", "scene", "overlay"]
-[[steps.operation]]
-operation = "set_pending with a different set"
-runs = ["scene", "overlay"]
-[[steps.operation]]
-operation = "Hover; Press, Drag, Release and Cancel of an interval drag"
-runs = ["overlay"]
-[[steps.operation]]
-operation = "set_description, set_snap_ms, hit, and any operation that changes nothing"
-runs = []
-
-# --- Hit testing (RTR-032, RTR-033) ---
+# --- Hit test (RTR-032) ---
 
 [hit]
-order = "layers from the last added to the first; the first layer with a hit wins; within a layer, the item drawn last wins, and among equal distances the lower index"
-line = "the present sample whose x is nearest to x_scale.value_at(at.x), if its x position is within 8 points of at.x"
-bars = "the sample whose Rect contains the point"
-scatter = "the present sample nearest to the point, if within the region's radius"
-candles = "the candle whose hit Rect contains the point"
-intervals = "the item whose drawn bounds contain the point"
+order = "the last added layer with a hit wins; within a layer the item drawn last, and among equal distances the lower index"
+line = "of the present samples in the data, the one nearest in x, if within 8 points in x"
+scatter = "the nearest present sample, if within 7 points"
+bars_and_intervals = "the item whose drawn Rect contains the point; for a milestone, the square around its Marker"
+candles = "the candle whose body width, at least 4 points, and range from high to low contain the point"
 outside = "a point outside 0 <= x <= width, 0 <= y <= height has no hit"
 
-# --- Input (RTR-034 to RTR-040) ---
+# --- Input (RTR-035 to RTR-039). xw, yw: widths of the x and y windows; w, h: size of the plot. ---
 
 [input]
-snap_ms_default = 3600000
-resize = "set_size with the values"
-hover = "Some(at): store the hit at at, overlay; None: clear hover and crosshair, overlay"
-wheel_band_y = "where the y axis is Band: pan_x by -dx * x_width / width and pan_y by -dy * y_width / height"
-wheel_other = "otherwise: zoom_x by 2^(dy / 100) about x_scale.value_at(at.x), then pan_x by -dx * x_width / width"
-press = "on a hit of an interval layer: start an interval drag with the anchor x_scale.value_at(at.x); elsewhere inside the plot: start a pan with the anchor at"
-drag_interval = "shift = round((x_scale.value_at(at.x) - anchor) / snap_ms) * snap_ms; preview the item at start + shift to end + shift in the same row"
-drag_pan = "pan_x by -(at.x - last.x) * x_width / width, and where the y axis is Band also pan_y by -(at.y - last.y) * y_width / height; then last = at"
-release = "interval drag: as drag, then finish (RTR-039); pan: as drag, then end the pan"
-cancel = "end any drag or pan; an interval drag clears its preview (RTR-040)"
-press_outside = "a Press outside the plot starts nothing; Drag and Release without a started drag or pan do nothing"
+resize = "store width, height and scale"
+hover = "with a point: store it and its hit; without: clear both"
+wheel_chart = "y axis not Band: zoom x by f = 2^(dy / 100) about a = the x value at the point (start' = a - (a - start) / f, end' = a + (end - a) / f), then add -dx * xw / w to both ends, as one change"
+wheel_rows = "y axis Band: add -dx * xw / w to both ends of x and -dy * yw / h to both ends of y"
+press = "inside the plot: on a hit of an interval layer start an interval drag, elsewhere start a pan; outside the plot: nothing. A Press during a drag cancels that drag first."
+drag_pan = "add -(at.x - last.x) * xw / w to both ends of x and, on a Band y axis, -(at.y - last.y) * yw / h to both ends of y; last is the point of the previous Press or Drag"
+drag_interval = "shift = the x distance from the Press in milliseconds, rounded to the nearest multiple of 3,600,000, halves away from zero; start and end move by it, saturating at the limits of i64; the row stays"
+release = "as Drag with the same point, then end the drag; for an interval drag RTR-039"
+cancel = "Cancel, or replace_layer of the layer whose item is being dragged, ends the drag; a pan keeps the viewport it has reached"
+idle = "Drag, Release and Cancel without a started drag do nothing"
 
-# --- Drawing with Rune (RTR-042 to RTR-048) ---
+# --- Drawing with Rune (RTR-042 to RTR-047) ---
 
 [surface]
-root = "an element with the key <key>, sized by its parent, focusable, role img, label = PlotState::name, description = PlotState::summary"
-base = "rune::memo(<key>/base, Scene::generation, ...) holding a canvas with the scene's primitives, hidden from the accessibility tree"
-overlay = "a canvas with the overlay's primitives over the base, hidden from the accessibility tree"
-labels = "one text element per kept tick label, keyed <key>/x-tick-<i> and <key>/y-tick-<i> with i the tick's position in x_ticks or y_ticks; style Kit::ty.small, color Kit::c.text_muted; x labels below their tick inside the plot's bottom edge, y labels right of the left edge; hidden from the accessibility tree"
-patterns = "Dashed 6 on 4 points, Dotted 1.5 on 3, DashDot 6 on 3, 1.5 on 3, LongDash 12 on 4; view.render splits polylines into segments where Rune draws no pattern itself"
-markers = "Circle, Square, Triangle, Diamond and Cross centred at the marker's position, with the given size as width and height"
+root = "key <key>; takes the size its parent gives it"
+base = "key <key>/base: a canvas with the scene's primitives, inside rune::memo"
+overlay = "key <key>/overlay: a canvas with the overlay's primitives, above the base"
+labels = "keys <key>/x-tick-<i> and <key>/y-tick-<i>, i being the position in x_ticks or y_ticks"
+patterns = "Dashed: 6 points on, 4 off; Dotted: 1.5 on, 3 off"
 
-[surface.input]
-pointer_move = "El::on_pointer_move_local: Hover { at: Some(local point) }; while a button is held, Drag { at }"
-pointer_leave = "Hover { at: None }"
-press = "primary button down: Press { at }"
-release = "primary button up: Release { at }"
-lost = "a drag that Rune cancels (Drag::cancelled), or the key Escape while a drag is active: Cancel"
-wheel = "El::on_wheel: Wheel { at: (x, y) of the event, dx, dy }; the handler returns true so that no scroll view around it moves"
-layout = "on each change of the element's laid-out size or of the window scale: Resize { width, height, scale }"
+[surface_input]
+resize = "El::on_layout_tx: Resize with the width and height of the rect and Tx::scale, on each report"
+hover = "El::on_pointer_move_local while no button is held: Hover with the point; El::on_hover_change with false: Hover without a point"
+press_drag_release = "El::on_drag, phases Down, Move and Up: Press, Drag, Release; phase Up with Drag::cancelled(), which Escape also causes: Cancel"
+wheel = "El::on_wheel: Wheel with x, y, dx and dy of the event; the handler returns true, so that nothing around the plot scrolls"
+coordinates = "the element's own points, as Rune gives them"
 
-[[paint_role]]
-role = "Background"
-kit = "c.bg_base"
-[[paint_role]]
-role = "Grid"
-kit = "c.border_muted"
-[[paint_role]]
-role = "Axis"
-kit = "c.border_strong"
-[[paint_role]]
-role = "Series(n)"
-kit = "position n mod 5 of [c.text_accent, c.info.icon, c.success.icon, c.warning.icon, c.danger.icon]"
-[[paint_role]]
-role = "Gain"
-kit = "c.success.icon"
-[[paint_role]]
-role = "Loss"
-kit = "c.danger.icon"
-[[paint_role]]
-role = "Task"
-kit = "c.bg_accent"
-[[paint_role]]
-role = "Pending"
-kit = "c.text_faint"
-[[paint_role]]
-role = "Crosshair"
-kit = "c.text_muted"
-[[paint_role]]
-role = "Hover"
-kit = "c.text_base"
-[[paint_role]]
-role = "Preview"
-kit = "c.border_focus"
-
-[tick_format]
-linear = "the value with d decimals, d = max(0, -floor(log10(step))), full stop as separator, no grouping"
+[tick_label]
+place = "x labels centred on their tick at the bottom edge, y labels centred on their tick at the left edge, inside the plot; style Kit::ty.small, color Kit::c.text_muted"
+overlap = "measured with rune::text::measure; in tick order, a label that would come closer than 4 points to the last kept one on its axis is left out, as is an empty one"
+linear = "the value with max(0, -floor(log10(step))) decimals, full stop as separator, no grouping"
 band = "floor(value) as an integer"
-time = "UTC: step below 1 s: HH:MM:SS.mmm; below 1 min: HH:MM:SS; below 1 day: HH:MM; otherwise YYYY-MM-DD"
-note = "the host replaces these with tick_format (RKA-041); the library adds no other text"
+time = "UTC; step below 1 min: HH:MM:SS; below 1 day: HH:MM; otherwise YYYY-MM-DD; empty outside the years 1 to 9999"
 
-# --- Trial program (RTR-049 to RTR-063) ---
+# Role to field of Kit::c. Series(n) uses position n mod 5.
+[paint_role]
+Background = "bg_base"
+Grid = "border_muted"
+Axis = "border_strong"
+Series = ["text_accent", "info.icon", "success.icon", "warning.icon", "danger.icon"]
+Gain = "success.icon"
+Loss = "danger.icon"
+Task = "bg_accent"
+Crosshair = "text_muted"
+Hover = "text_base"
+Preview = "border_focus"
+
+# --- Trial program (RTR-049 to RTR-058) ---
 
 [trial]
 directory = "trial/"
-package = "rendering-trial"
-binary = "rendering-trial"
-requirements = ["RTR-049", "RTR-052"]
-
-[trial.manifest]
+package = "rendering-trial" # also the name of the binary
 publish = false
-edition = "2024"
-workspace = "an empty [workspace] table: the package is its own workspace and not a member of the root one"
-lints = "#![forbid(unsafe_code)] in src/main.rs"
+workspace = "its own [workspace] table and Cargo.lock; listed in the root's workspace.exclude"
 dependencies = [
-  'rune-kit-extended = { path = "..", features = ["charts-core", "charts-financial", "planning"] }',
-  'rune = { git = rune_git, rev = rune_rev, default-features = false, features = ["a11y-tree", "accessibility", "embedded-fonts"] }',
-  'rune-kit = { git = rune_git, rev = rune_rev, default-features = false, features = ["frame-profile"] }',
-  'procwatch = { git = rune_git, rev = rune_rev }',
+  'rune-kit-extended = { path = "..", features = ["charts-core", "planning"] }',
+  'rune: git and rev of the root manifest, default-features = false, features = ["a11y-tree", "accessibility", "embedded-fonts"]; on Linux also "x11", on macOS also "metal-backend"',
+  'rune-kit: the same git and rev, default-features = false, features = ["frame-profile"]',
+  'procwatch: the same git and rev',
 ]
-linux_dependencies = ['rune = { git = rune_git, rev = rune_rev, default-features = false, features = ["x11"] }']
-macos_dependencies = ['rune = { git = rune_git, rev = rune_rev, default-features = false, features = ["metal-backend"] }']
-profile = "the default release profile"
-why_own_workspace = "frame-profile, x11 and metal-backend are not features the crate or its development dependencies may enable (RKA-076, workspace-and-checks@v1 WSC-001, WSC-002); a separate workspace keeps them out of the crate's dependency tree and out of cargo xtask check"
+other_dependencies = "crates for JSON and TOML are allowed"
+build = "cargo build --release --locked --manifest-path trial/Cargo.toml; on the Mac started by scripts/build-macos.sh trial (F-44), which prints the command <binary> measure"
+readme = "trial/README.md: the steps of overview.md and the rehearsal command"
 
-[trial.window]
-size_points = [1280, 800]
-title = "rendering-trial <workload>"
-content = "one PlotSurface filling the window"
-
-[trial.timing]
-warmup_s = 2
-default_seconds = 10
-counted = "frames whose log field t lies at least warmup_s and less than warmup_s + seconds after the t of the run's first logged frame"
-quit = "the run quits once warmup_s + seconds have passed since its first drawn frame"
-
-[[trial.commands]]
-command = "run <workload>"
-options = ["--seconds <n> (default 10)", "--seed <n> (default 1)", "--input script|manual (default script)"]
-effect = "RTR-053 to RTR-057"
-[[trial.commands]]
-command = "measure"
-options = ["--workload <id> (repeatable; default every entry of [[workload]])", "--runs <n> (default 3)", "--seconds <n> (default 10)", "--seed <n> (default 1)", "--out <dir> (default trial-results/<UTC YYYY-MM-DD>T<HHMMSS>Z in the current directory)", "--machine <text> (required)", "--reference", "--after-restart", "--built-on container|mac (default container)"]
-effect = "RTR-058 to RTR-063"
-[[trial.commands]]
-command = "report <dir>"
-options = []
-effect = "RTR-062"
-[[trial.commands]]
-command = "list"
-options = []
-effect = "prints the workload identities of [[workload]], one per line"
-
-[trial.usage_errors]
-cases = ["no command", "an unknown command", "an unknown workload", "an unknown option", "an option without its value", "a value of --seconds, --runs or --seed that is not a positive whole number", "--input with another value than script or manual", "measure without --machine", "--out naming a directory that exists and is not empty"]
+[[trial.command]]
+name = "measure"
+options = ["--seconds <n>: measured seconds per run, a whole number from 1 to 60, default 10"]
+[[trial.command]]
+name = "run <workload>"
+options = ["--seconds <n>: as measure"]
 
 [trial.exit]
 ok = 0
 failed_run = 1
-usage = 2
-streams = "process lines and the rows for docs/performance.md go to standard output; progress, usage and errors to standard error"
-note = "a workload outside its target does not change the exit code"
+usage = 2 # no or unknown command, workload or option; missing or wrong value; usage goes to standard error
+note = "a workload that misses its target does not change the exit code"
 
-# --- Workloads: the plot workloads of the catalog's [[workload]] (RKA-047), with data and script. ---
+[trial.window]
+size_points = [1280, 800]
+title = "rendering-trial <workload>"
+content = "one PlotSurface filling the window; Rune gets an empty argument list (App::args)"
+
+[trial.timing]
+warmup_s = 2
+counted = "frames whose log field t lies at least warmup_s and less than warmup_s + seconds after the t of the run's first logged frame"
+quit = "warmup_s + seconds after the first drawn frame"
+
+# --- Workloads (RKA-047). Scripts pass PlotInput values to PlotState::apply once per frame, for the time elapsed
+#     since the frame before, and act as an accepting host. Random values come from a generator with a fixed seed. ---
 
 [[workload]]
 id = "chart-hover"
-plot = "x axis Time, y axis Linear; one line layer"
-data = "100,000 samples, one per second from 2026-01-01T00:00:00Z, y a random walk with steps uniform in -1 to 1 from 0; no missing samples"
-viewport = "the whole data in x; y from the data's minimum to maximum, widened by 5 % on each side"
-script = "Hover moves the point along the plot's vertical centre from the left to the right edge in 2 s and back in 2 s, repeated"
+stress = false
+axes = ["Time", "Linear"]
+data = "one line of 100,000 samples, one per second from 2026-01-01T00:00:00Z; y is a random walk from 0 with steps between -1 and 1"
+viewport = "all data; y widened by 5 % on each side"
+script = "Hover moves at half height from the left to the right edge in 2 s and back in 2 s, repeated"
 
 [[workload]]
 id = "chart-zoom"
-plot = "as chart-hover"
+stress = false
+axes = ["Time", "Linear"]
 data = "as chart-hover"
 viewport = "as chart-hover"
-script = "repeated 4 s cycle: 1 s Wheel with dy giving a zoom factor of 4 per second about the centre; 1 s Wheel with dx panning half a plot width per second to the right; 1 s zooming out by 4 per second; 1 s panning back; each frame sends the share of its elapsed time"
+script = "4 s cycle, Wheel at the centre: 1 s dy = 200 per second; 1 s dx = half the width per second; 1 s dy = -200 per second; 1 s dx = minus half the width per second"
 
 [[workload]]
 id = "candles-live"
-plot = "x axis Time, y axis Linear; one candle layer"
-data = "10,000 one-minute candles ending at 2026-01-01T00:00:00Z, a random walk of closes; 10 times per second the last candle changes its close (and high or low where needed) and every 60th change appends a candle and drops the first, through replace_layer"
-viewport = "the last 600 candles; y over all candles, widened by 5 %"
-script = "Drag pans to earlier times at a tenth of the plot width per second, while the updates arrive; the drag starts with Press at the centre and is released at the end of the run"
+stress = false
+axes = ["Time", "Linear"]
+data = "10,000 one-minute candles ending at 2026-01-01T00:00:00Z, closes as a random walk; 10 times per second replace_layer with a changed last candle, every 60th time with one candle added at the end and the first removed"
+viewport = "the last 600 candles; y over all candles, widened by 5 % on each side"
+script = "Press at the centre, Drag to the right by a tenth of the width per second"
 
 [[workload]]
 id = "gantt-drag"
-plot = "x axis Time, y axis Band (padding 0.2); one interval layer"
-data = "10,000 items, one per row, with starts spread evenly over the 24 months from 2026-01-01 and durations of 1 to 20 days; identities t00000 to t09999"
-viewport = "3 months in x from 2026-01-01; 40 rows in y from row 0"
-script = "repeated 2 s cycle: 1 s Press on the visible item nearest the plot's centre, Drag right by up to 10 days and back, Release, and the host applies the proposal with replace_layer; then 1 s Wheel scrolling down by 40 rows per second"
+stress = false
+axes = ["Time", "Band"]
+data = "10,000 items t00000 to t09999, item i in row i, start 2026-01-01 plus i * 73 / 1000 days, length 1 + (i mod 20) days"
+viewport = "2026-01-01 to 2026-04-01; rows 0 to 40"
+script = "2 s cycle: 1 s Press at the centre of the drawn item nearest the plot's centre, Drag to the right by 10 days in that second, Release, and replace_layer with the proposal; 1 s Wheel that scrolls down by 40 rows"
 
 [[workload]]
 id = "chart-history"
 stress = true
-plot = "x axis Time, y axis Linear; one line layer"
-data = "1,000,000 samples, one per minute from 2025-01-01T00:00:00Z, random walk as chart-hover"
-viewport = "the whole data"
-script = "Wheel zooms about the centre from the whole range to one day in 10 s at a constant rate per second, then holds"
+axes = ["Time", "Linear"]
+data = "one line of 1,000,000 samples, one per minute from 2025-01-01T00:00:00Z; y as chart-hover"
+viewport = "as chart-hover"
+script = "Wheel at the centre zooms at a constant rate from all data to one day in the measured seconds, starting after the warm-up"
 
-[workload_data]
-generator = "a pseudo-random generator of the trial program, seeded with --seed; the same seed gives the same data and inputs (RTR-055)"
-not_in_this_feature = "grid-scroll-narrow, grid-scroll (F-08) and document-append (F-09)"
+# --- Figures (RTR-059) ---
 
-# --- Frame log (RTR-059). Written by Rune with the feature frame-profile when RUNE_FRAME_LOG names a file. ---
+[figures]
+frame_log = "Rune writes one JSON object per drawn frame to the file named by RUNE_FRAME_LOG when built with frame-profile; durations and t are in nanoseconds; lines without the field build are ignored"
+frame_time = "input + wake + prebuild + build + upload + encode + submit; acquire and present, the waits for the display, are left out"
+percentile = "nearest rank: position ceil(p / 100 * n), counting from 1, of the n counted frame times of all three runs, ascending"
+cpu_percent = "100 * processor time / wall time, summed over the runs, from procwatch::usage().cpu_time at quit"
+memory_peak_mb = "the largest footprint_peak on macOS, or resident_peak elsewhere, of procwatch::usage(), in 1,048,576 bytes"
+start_ms = "from the start of main to the first drawn frame; cold: the session's first run; warm: the median of the others"
 
-[frame_log]
-format = "one JSON object per drawn frame and line; all durations in nanoseconds"
-frame_time_ns = "input + wake + prebuild + build + upload + encode + submit"
-excluded = ["acquire (waiting for a drawable)", "present (handing the frame to the display)"]
-clock_field = "t"
-ignored_lines = "lines that are not JSON objects, lines with end = true, and lines without the field build"
-definition = "the catalog's measurement.frame_time: from the start of Rune's frame (input handling) to the end of painting, without waiting for the display"
-
-[process_line]
-format = 'rendering-trial-process {"workload": <id>, "run": <k>, "seed": <n>, "start_ms": <f64>, "wall_s": <f64>, "cpu_s": <f64>, "memory_peak_bytes": <u64 or null>, "scale": <f32>, "frames": <u64>}'
-start_ms = "from the start of main to the first frame that App::on_frame_encoded reports as drawn"
-cpu_s = "procwatch::usage().cpu_time at quit"
-memory_peak_bytes = "procwatch::usage().footprint_peak on macOS, resident_peak elsewhere"
-scale = "Runtime::window_scale of the first drawn frame (App::on_frame_drawn)"
-frames = "the number of drawn frames"
+# --- Results (RTR-058, RTR-065, RTR-074) ---
 
 [results]
-percentile = "nearest rank: the value at position ceil(p / 100 * n) of the n counted frame times sorted ascending, counting from 1"
-cpu_percent = "100 * sum of cpu_s / sum of wall_s over the workload's runs"
-memory_peak_mb = "the largest memory_peak_bytes of the workload's runs / 1,048,576, one decimal"
-cold_start_ms = "start_ms of the session's first run"
-warm_start_ms = "median start_ms of the session's other runs"
-filter_time = "not applicable: these workloads have no filter or grouping (RKA-070); F-08 measures it"
-file = "<out>/results.toml"
+directory = "trial-results/<UTC YYYY-MM-DDTHHMMSSZ>/ in the current directory"
+files = ["results.toml", "<workload id>-<run 1 to 3>.jsonl (frame logs)"]
+session = ["date (YYYY-MM-DD, UTC)", "evidence (true or false)", "rune_rev (12 characters)", "profile (release or debug)", "seconds", "scale (window scale)", "cold_start_ms", "warm_start_ms"]
+workload = ["id", "frames (counted)", "p50_ms", "p95_ms", "p99_ms", "cpu_percent", "memory_peak_mb", "within_target (yes, no, no target for stress, or no data)"]
+layout = "session values at the top level, a table [machine], one [[workload]] per workload in the order of the catalog above; milliseconds with two decimals, the other decimals with one"
+output = "standard output: the rows of performance_doc.rows, then the line: results: <directory>; progress and errors go to standard error"
+machine = ["model", "chip", "memory_gb", "macos", "display (built-in or external, of the main display)", "resolution (<width> x <height> points at <rate> Hz)", "uptime_min"]
+machine_elsewhere = "on another system every value is unknown and no program is started"
+evidence = ["model, chip and memory_gb equal reference_desktop", "display = built-in", "no machine value is unknown", "profile = release", "seconds = 10", "all 15 runs succeeded"]
 
-[results.files]
-frame_log = "<out>/<workload>-<k>.jsonl, k from 1"
-process = "<out>/<workload>-<k>.process.json, the JSON part of the process line"
+[reference_desktop]
+name = "MacBook Air, 15-inch, M2, 2023"
+model = "Mac14,15"
+chip = "Apple M2"
+memory_gb = 16
+display = "built-in, default refresh rate"
 
-[results.session]
-fields = ["date (YYYY-MM-DD, UTC)", "machine (the --machine text)", "reference (true with --reference)", "after_restart (true with --after-restart)", "built_on (container or mac)", "rune_rev (12 characters)", "profile (release)", "os (procwatch::os_version)", "window_points ([1280, 800])", "scale", "seed", "runs", "seconds", "cold_start_ms", "warm_start_ms"]
+[[machine_command]]
+command = "/usr/sbin/sysctl -n hw.model machdep.cpu.brand_string hw.memsize kern.boottime"
+gives = "model, chip, memory_gb (bytes / 2^30) and uptime_min (now minus sec of kern.boottime), one line each in this order"
+[[machine_command]]
+command = "/usr/bin/sw_vers -productVersion"
+gives = "macos"
+[[machine_command]]
+command = "/usr/sbin/system_profiler -json SPDisplaysDataType"
+gives = "from the entry of spdisplays_ndrvs with spdisplays_main = spdisplays_yes: display is built-in if spdisplays_connection_type = spdisplays_internal, else external; resolution from _spdisplays_resolution"
 
-[results.workload]
-table = "[[workload]]"
-fields = ["id", "stress", "frames (counted, all runs)", "p50_ms", "p95_ms", "p99_ms", "run_p95_ms (list, one per run)", "cpu_percent", "memory_peak_mb", "target_ms (16.7, or absent for stress)", "within_target (yes, no or no target)"]
-rounding = "milliseconds with two decimals"
-
-# --- Records (RTR-064 to RTR-069) ---
+# --- docs/performance.md (RTR-065, RTR-069) ---
 
 [performance_doc]
-path = "docs/performance.md"
-harness = "a section ## Frame-time harness that names trial/ (rendering-trial measure), Rune Kit's frame-profile feature with RUNE_FRAME_LOG, the frame-time formula of frame_log and the percentile method of results"
-frame_section = "## Frame times"
-frame_rows = "one row per workload under ## Frame times: | date | machine | reference (yes/no) | Rune revision (12 characters) | built on | workload | p50 ms | p95 ms | p99 ms | CPU % | memory MB | cold start ms | warm start ms | within target |"
-rehearsals = "### Rehearsals in the container, under ## Frame times, with the same columns and reference no"
-results_copy = "docs/performance/rendering-trial-<date>.toml, a copy of results.toml"
-verdict = "a line below the session's rows: 'Verdict <date>: within target: <ids>; not within target: <ids or none>; stress, no target: <ids>.' and, if a workload without stress is not within target, 'ADR-0004 is to be reopened before F-10 starts.'"
-requirements = ["RTR-064", "RTR-065", "RTR-066", "RTR-067", "RTR-069"]
+reference = "## Reference desktop: name, chip, memory, macOS version, resolution, refresh rate and scale; completed from the first evidence session's results before its rows are added (RKA-048)"
+harness = "## Frame-time harness: names trial/, frame-profile, and the formulas frame_time and percentile"
+rows = "| date | Rune revision | workload | p50 ms | p95 ms | p99 ms | CPU % | memory MB | cold start ms | warm start ms | within target |"
+evidence = "## Frame times: the rows of each evidence session, its uptime, a link to its results file and its verdict line"
+results_copy = "docs/performance/rendering-trial-<date>.toml: the results file of each evidence session, unchanged"
+verdict = "Verdict <date>: within target: <ids>; not within target: <ids or none>; no target: chart-history."
+reopen = "added to the verdict when an id is not within target: ADR-0004 is to be reopened before F-10 starts."
+rehearsals = "### Rehearsals in the container, not evidence: rows with the same columns"
 
-[delivery]
-target = "aarch64-apple-darwin"
-path = "trial/target/macos/aarch64-apple-darwin/release/rendering-trial, in the repository folder that the container shares with the owner's Mac"
-command = "scripts/build-trial-macos.sh, run on the Mac: CARGO_TARGET_DIR=trial/target/macos cargo build --release --locked --manifest-path trial/Cargo.toml --target aarch64-apple-darwin"
-built_on = "the owner's Mac, outside the container, with its own Rust and Xcode command line tools, following the host script of aibox (scripts/build-macos.sh on lts/v0), as the gallery (F-44) does; the script refuses to run elsewhere"
-not_tested_in_container = "the container does not build or run the macOS binary; the Linux build of the same program is tested and rehearsed there"
-requirements = ["RTR-068"]
+[rehearsal]
+command = "xvfb-run -a -s '-screen 0 1920x1080x24' trial/target/release/rendering-trial measure"
+drawing = "Vulkan through Mesa llvmpipe, on the processor"
 
-[container_rehearsal]
-command = "xvfb-run -a -s '-screen 0 1920x1080x24' rendering-trial measure --machine 'development container, Linux aarch64, Mesa llvmpipe, Xvfb'"
-graphics = "Mesa llvmpipe software Vulkan"
-requirements = ["RTR-067", "RTR-070"]
-
-[[document]]
-path = "trial/README.md"
-content = "the owner's steps of overview.md (Running the measurement on the Mac), the container rehearsal command and the build command of delivery"
-requirements = ["RTR-068"]
-[[document]]
-path = ".gitignore"
-entry = "trial-results/ and trial/target/"
-requirements = ["RTR-066"]
+[ignored]
+paths = ["trial-results/", "trial/target/"] # in .gitignore
