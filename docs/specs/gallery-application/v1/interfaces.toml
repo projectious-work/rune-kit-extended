@@ -10,11 +10,20 @@ required_features = "every feature of the catalog, in Cargo's required-features"
 window = { title = "rune-kit-extended gallery", size = [1200, 800], min_size = [800, 560] }
 requirements = ["GAL-001"]
 
+# What tests may use, so that they can be written without seeing the implementation.
+[test_entry]
+file = "examples/gallery/app.rs, included by tests with #[path]"
+items = ["pub struct Gallery", "pub fn new() -> Gallery", "pub fn view(state: &Gallery, cx: &mut rune::Cx<Gallery>) -> rune::El"]
+keys = "nav/<page id>, page/<page id>, appearance/<appearance id>, plot/<plot_scene id>, control/<plot_scene id>/<label>, gantt-switch, hover-text, decision-text"
+frames = "a plot learns its size in the first frame; tests and snapshots use the second frame or a later one"
+requirements = ["GAL-009", "GAL-011", "GAL-012", "GAL-013"]
+
 # Beyond the crate's own Rune features, as target-specific development dependencies.
 [rune_features]
-all = ["a11y-tree", "accessibility", "devtools", "embedded-fonts", "headless", "json"]
+# cpu-boot and png are needed to write the pictures of GAL-013 without a GPU.
+all = ["a11y-tree", "accessibility", "cpu-boot", "devtools", "embedded-fonts", "headless", "json", "png"]
 macos = ["macos-media", "metal-backend"]
-web = ["cpu-boot", "web-browser", "web-video"]
+web = ["web-browser", "web-video"]
 requirements = ["GAL-001", "GAL-006", "GAL-029"]
 
 # --- Pages, in navigation order ---
@@ -63,7 +72,7 @@ body = "Planned: <roadmap items, comma-separated>."
 requirements = ["GAL-007"]
 
 [overview]
-values = ["Crate version", "Rune revision (first 12 characters)", "Platform (operating system and architecture, or Browser)", "Drawing (Metal, Vulkan, DirectX 12, WebGPU or CPU)", "Build (release or debug)"]
+values = ["Crate version", "Rune revision (first 12 characters)", "Platform (operating system and architecture, or Browser)", "Drawing (Metal, Vulkan, DirectX 12, WebGPU, CPU, or Unknown without a window)", "Build (release or debug)"]
 requirements = ["GAL-003"]
 
 # --- Plot page: names of the scenes; the view and its input come from the rendering trial (F-03) ---
@@ -93,7 +102,7 @@ requirements = ["GAL-004", "GAL-026"]
 [plot_controls]
 every_scene = ["Zoom in", "Zoom out", "Earlier", "Later", "Reset"]
 gantt = ["Previous task", "Next task", "Move one day earlier", "Move one day later"]
-steps = "zoom by the factor 2 about the centre; Earlier and Later by a quarter of the visible time; Reset shows all data"
+steps = "zoom the x window by the factor 2 about its centre; Earlier and Later by a quarter of the visible time; Reset shows all data"
 hover_text = "the values of the item under the pointer, or: Nothing under the pointer"
 requirements = ["GAL-004", "GAL-005", "GAL-009"]
 
@@ -107,6 +116,7 @@ requirements = ["GAL-005"]
 
 [clip]
 path = "examples/gallery/assets/clip.mp4"
+native_source = "embedded with include_bytes! and played with Player::stream, because an application opened from the Finder does not start in the repository"
 limits = { seconds = 10, bytes = 1000000 }
 format = "H.264, no audio track"
 platforms = ["macos", "wasm32"] # Rune has no Player elsewhere without a media feature
@@ -124,6 +134,7 @@ title = "Dark"
 kit = "rune_kit::Kit::neutral(true)"
 
 [accessibility]
+role_names = "as passed to El::role; Runtime::accessibility_json prints radiogroup as radio-group"
 navigation = { role = "list", name = "Pages" }
 navigation_entry = { role = "button", name = "<page title>", state = "selected for the current page" }
 appearance_control = { role = "radiogroup", name = "Appearance" }
@@ -155,6 +166,7 @@ script = "scripts/build-macos.sh"
 build_folder = "target/macos"
 architecture = "the Mac's own"
 profile = "release"
+toolchain = "checked with rustup toolchain list; cargo runs with RUSTUP_TOOLCHAIN=<version>, so that rustup installs nothing"
 requirements = ["GAL-018", "GAL-022"]
 
 [[macos.command]]
@@ -185,11 +197,11 @@ fix = "xcode-select --install"
 [[macos.prerequisite]]
 name = "rustup"
 needed_by = "check, gallery, trial"
-fix = "curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh"
+fix = "curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh, then open a new Terminal window"
 [[macos.prerequisite]]
 name = "the Rust version of rust-toolchain.toml"
 needed_by = "check, gallery, trial"
-fix = "rustup toolchain install <version>"
+fix = "rustup toolchain install <version> --target wasm32-unknown-unknown"
 [[macos.prerequisite]]
 name = "15 GB of free disk space"
 needed_by = "check, gallery, trial"
