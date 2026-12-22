@@ -188,7 +188,7 @@ command_web() {
   # Another program on the port would answer in the server's place. curl says 7 when nothing
   # listens.
   local status=0
-  curl -s -o /dev/null --max-time 2 "http://127.0.0.1:8000/" || status=$?
+  curl -s -o /dev/null --noproxy '*' --max-time 2 "http://127.0.0.1:8000/" || status=$?
   if [ "$status" -ne 7 ]; then
     port_taken
   fi
@@ -251,7 +251,7 @@ port_taken() {
 # Waits until the server answers, for at most 10 seconds, or until it has ended.
 wait_for_server() {
   local tries=0 status
-  while ! curl -s -o /dev/null --max-time 2 "http://127.0.0.1:8000/"; do
+  while ! curl -s -o /dev/null --noproxy '*' --max-time 2 "http://127.0.0.1:8000/"; do
     if ! kill -0 "$server" 2>/dev/null; then
       status=0
       wait "$server" || status=$?

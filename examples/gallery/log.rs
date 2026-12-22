@@ -84,6 +84,16 @@ enum Line {
     Event(String, Value),
 }
 
+impl Line {
+    /// About as long as the line becomes, for the size limit.
+    fn size(&self) -> usize {
+        match self {
+            Line::Event(_, data) => data.to_string().len() + 100,
+            _ => 300,
+        }
+    }
+}
+
 #[derive(Clone, Debug)]
 struct Session {
     recorder: Recorder,
@@ -106,10 +116,7 @@ impl Session {
     }
 
     fn hold(&mut self, t: f64, line: Line) {
-        self.held_bytes += match &line {
-            Line::Event(_, data) => data.to_string().len() + 100,
-            _ => 300,
-        };
+        self.held_bytes += line.size();
         self.held.push((t, line));
     }
 
@@ -118,15 +125,13 @@ impl Session {
         self.held.sort_by(|a, b| a.0.total_cmp(&b.0));
         let ready = self.held.partition_point(|(t, _)| *t <= until);
         for (t, line) in self.held.drain(..ready) {
+            self.held_bytes -= line.size();
             match line {
                 Line::Frame(frame) => self.recorder.frame(frame),
                 Line::GpuTime(seq, ms) => self.recorder.gpu_time(t, seq, ms),
                 Line::Sample(cpu, memory, peak) => self.recorder.sample(t, cpu, memory, peak),
                 Line::Event(name, data) => self.recorder.event(t, &name, data),
             }
-        }
-        if self.held.is_empty() {
-            self.held_bytes = 0;
         }
     }
 
@@ -199,8 +204,8 @@ impl Session {
 
     fn event(&mut self, name: &str, data: Value) {
         let t = self.t();
-        // The plot's last state belongs before the page or step changes.
-        self.release(t, matches!(name, "page" | "step"));
+        // The plot's last state belongs before the page or step changes, and before a crash.
+        self.release(t, matches!(name, "page" | "step" | "panic"));
         self.hold(t, Line::Event(name.to_owned(), data));
     }
 }
@@ -535,7 +540,10 @@ impl Log {
         let Ok(mut state) = self.state.try_lock() else {
             return;
         };
+        let (info, start_ms) = (state.info.clone(), state.start_ms);
         if let Some(session) = state.running() {
+            // Before the first frame too: a file without its start line says nothing.
+            session.open(&info, start_ms);
             session.event("panic", data);
             // There may be no later moment to make the lines final.
             session.settle(f64::INFINITY);
