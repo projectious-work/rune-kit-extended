@@ -1,7 +1,7 @@
 slug = "rune-kit-extended"
 kind = "concept"
 version = 2
-status = "draft"
+status = "frozen"
 supersedes = "rune-kit-extended@v1"
 basis = []
 decisions = []
