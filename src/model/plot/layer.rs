@@ -1,0 +1,145 @@
+//! Layers: the data of one series or set of bars, checked when it is made.
+
+use std::collections::HashSet;
+use std::sync::Arc;
+
+use super::types::{Candle, IntervalItem, Sample};
+use crate::model::base::{Id, ModelError};
+
+/// The data of a layer. The slices are the host's own, shared without a copy.
+#[derive(Clone, Debug)]
+pub(super) enum Data {
+    Line(Arc<[Sample]>),
+    Bars(Arc<[Sample]>, f64),
+    Scatter(Arc<[Sample]>),
+    Candles(Arc<[Candle]>),
+    Intervals(Arc<[IntervalItem]>),
+}
+
+impl Data {
+    /// Whether the layer counts in the numbering that gives series their look.
+    pub(super) fn is_series(&self) -> bool {
+        matches!(self, Data::Line(_) | Data::Bars(..) | Data::Scatter(_))
+    }
+}
+
+/// One layer of a plot. Its constructors check the data, so a plot holds only valid layers.
+#[derive(Clone, Debug)]
+pub struct Layer {
+    pub(super) id: Id,
+    pub(super) data: Data,
+}
+
+/// The first error by index, where `check` applies the rules for one index in their order.
+fn first_error<T>(
+    items: &[T],
+    mut check: impl FnMut(usize, &T) -> Result<(), ModelError>,
+) -> Result<(), ModelError> {
+    items.iter().enumerate().try_for_each(|(i, v)| check(i, v))
+}
+
+fn finite(values: &[f64], index: usize) -> Result<(), ModelError> {
+    if values.iter().all(|v| v.is_finite()) {
+        Ok(())
+    } else {
+        Err(ModelError::NonFinite { index })
+    }
+}
+
+fn finite_sample(index: usize, s: &Sample) -> Result<(), ModelError> {
+    finite(&[s.x, s.y.unwrap_or(0.0)], index)
+}
+
+impl Layer {
+    fn checked(id: Id, data: Data, check: Result<(), ModelError>) -> Result<Layer, ModelError> {
+        check.map(|()| Layer { id, data })
+    }
+
+    /// A line through `samples`, whose `x` must not decrease. A missing `y` breaks the line.
+    ///
+    /// # Errors
+    ///
+    /// [`ModelError::NonFinite`] or [`ModelError::OutOfOrder`], whichever comes first.
+    pub fn line(id: Id, samples: Arc<[Sample]>) -> Result<Layer, ModelError> {
+        let mut before = f64::NEG_INFINITY;
+        let check = first_error(&samples, |index, s| {
+            finite_sample(index, s)?;
+            if s.x < before {
+                return Err(ModelError::OutOfOrder { index });
+            }
+            before = s.x;
+            Ok(())
+        });
+        Layer::checked(id, Data::Line(samples), check)
+    }
+
+    /// A bar per sample, `width` x units wide, from 0 to the value.
+    ///
+    /// # Errors
+    ///
+    /// [`ModelError::InvalidDomain`] for a width that is not finite and positive, otherwise
+    /// [`ModelError::NonFinite`].
+    pub fn bars(id: Id, samples: Arc<[Sample]>, width: f64) -> Result<Layer, ModelError> {
+        let check = if width.is_finite() && width > 0.0 {
+            first_error(&samples, finite_sample)
+        } else {
+            Err(ModelError::InvalidDomain)
+        };
+        Layer::checked(id, Data::Bars(samples, width), check)
+    }
+
+    /// A marker per sample, in any order.
+    ///
+    /// # Errors
+    ///
+    /// [`ModelError::NonFinite`].
+    pub fn scatter(id: Id, samples: Arc<[Sample]>) -> Result<Layer, ModelError> {
+        let check = first_error(&samples, finite_sample);
+        Layer::checked(id, Data::Scatter(samples), check)
+    }
+
+    /// Candles in strictly increasing time.
+    ///
+    /// # Errors
+    ///
+    /// [`ModelError::NonFinite`], [`ModelError::InvalidCandle`] or [`ModelError::OutOfOrder`],
+    /// whichever comes first.
+    pub fn candles(id: Id, candles: Arc<[Candle]>) -> Result<Layer, ModelError> {
+        let mut before = None;
+        let check = first_error(&candles, |index, c| {
+            finite(&[c.open, c.high, c.low, c.close], index)?;
+            let range = c.low..=c.high;
+            if !range.contains(&c.open) || !range.contains(&c.close) {
+                return Err(ModelError::InvalidCandle { index });
+            }
+            if before.is_some_and(|t| c.t_ms <= t) {
+                return Err(ModelError::OutOfOrder { index });
+            }
+            before = Some(c.t_ms);
+            Ok(())
+        });
+        Layer::checked(id, Data::Candles(candles), check)
+    }
+
+    /// The bars of a Gantt chart, each with an identity of its own.
+    ///
+    /// # Errors
+    ///
+    /// [`ModelError::InvalidInterval`] or [`ModelError::DuplicateId`], whichever comes first.
+    pub fn intervals(id: Id, items: Arc<[IntervalItem]>) -> Result<Layer, ModelError> {
+        let mut seen = HashSet::with_capacity(items.len());
+        // A loop rather than `first_error`, so that `seen` can borrow the identities.
+        let check = items.iter().enumerate().try_for_each(|(index, item)| {
+            if item.span.end_ms < item.span.start_ms {
+                return Err(ModelError::InvalidInterval { index });
+            }
+            if !seen.insert(&item.id) {
+                return Err(ModelError::DuplicateId {
+                    id: item.id.clone(),
+                });
+            }
+            Ok(())
+        });
+        Layer::checked(id, Data::Intervals(items), check)
+    }
+}

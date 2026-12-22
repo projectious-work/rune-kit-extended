@@ -1,0 +1,86 @@
+//! Tick labels (`tick_label`): their text and where they fit.
+
+use jiff::Timestamp;
+use jiff::tz::TimeZone;
+
+use crate::model::plot::Axis;
+
+/// Labels keep at least this distance, in points.
+const GAP: f32 = 4.0;
+
+/// The text of a tick without a `tick_format`.
+pub(super) fn default_text(value: f64, step: f64, axis: Axis) -> String {
+    match axis {
+        Axis::Linear => {
+            // More decimals than this say nothing about a 64-bit number.
+            let decimals = (-step.log10().floor()).clamp(0.0, 30.0) as usize;
+            format!("{value:.decimals$}")
+        }
+        Axis::Band => format!("{:.0}", value.floor()),
+        Axis::Time => time_text(value, step).unwrap_or_default(),
+    }
+}
+
+/// UTC, as fine as the step needs; `None` outside the years 1 to 9999.
+fn time_text(value: f64, step: f64) -> Option<String> {
+    let instant = Timestamp::from_millisecond(value.floor() as i64).ok()?;
+    let t = TimeZone::UTC.to_datetime(instant);
+    let (hour, minute) = (t.hour(), t.minute());
+    if !(1..=9999).contains(&t.year()) {
+        return None;
+    }
+    Some(if step < 60_000.0 {
+        format!("{hour:02}:{minute:02}:{:02}", t.second())
+    } else if step < 86_400_000.0 {
+        format!("{hour:02}:{minute:02}")
+    } else {
+        format!("{:04}-{:02}-{:02}", t.year(), t.month(), t.day())
+    })
+}
+
+/// A label that is drawn: which tick it belongs to and its top-left corner.
+#[derive(Debug, PartialEq)]
+pub(super) struct Label {
+    pub(super) tick: usize,
+    pub(super) text: String,
+    pub(super) at: [f32; 2],
+}
+
+/// Which edge the labels stand at.
+#[derive(Clone, Copy)]
+pub(super) enum Edge {
+    /// Along the bottom, centred on their tick.
+    Bottom { height: f32 },
+    /// Along the left, centred on their tick.
+    Left,
+}
+
+/// The labels of one axis in tick order. An empty one, and one that would come too close to the
+/// last kept one, is left out.
+pub(super) fn place(
+    ticks: impl Iterator<Item = (f32, String)>,
+    edge: Edge,
+    measure: impl Fn(&str) -> (f32, f32),
+) -> Vec<Label> {
+    let mut kept = Vec::new();
+    // Where the last kept label starts and ends along the axis.
+    let mut last: Option<(f32, f32)> = None;
+    for (tick, (position, text)) in ticks.enumerate() {
+        if text.is_empty() {
+            continue;
+        }
+        let (width, height) = measure(&text);
+        let (length, at) = match edge {
+            Edge::Bottom { height: plot } => (width, [position - width / 2.0, plot - height]),
+            Edge::Left => (height, [0.0, position - height / 2.0]),
+        };
+        let (start, end) = (position - length / 2.0, position + length / 2.0);
+        // Positions fall along a linear y axis, so the gap may lie on either side.
+        if last.is_some_and(|(from, to)| (start - to).max(from - end) < GAP) {
+            continue;
+        }
+        last = Some((start, end));
+        kept.push(Label { tick, text, at });
+    }
+    kept
+}
