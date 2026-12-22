@@ -105,12 +105,12 @@ fn collect(workload: Workload, seconds: u32, log: &Path, child: &Child) -> Run {
         workload,
         failed: !child.ok || report.is_none() || frames.is_empty(),
         frames,
-        cpu_ms: number("cpu_ms").unwrap_or(0.0),
-        wall_ms: number("wall_ms").unwrap_or(0.0),
+        cpu_ms: number("cpu_ms"),
+        wall_ms: number("wall_ms"),
         memory_bytes: report
             .as_ref()
             .and_then(|r| r.get("memory_bytes")?.as_u64()),
-        start_ms: number("start_ms").unwrap_or(0.0),
+        start_ms: number("start_ms"),
         scale: number("scale").unwrap_or(1.0),
     }
 }

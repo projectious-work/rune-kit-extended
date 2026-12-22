@@ -15,9 +15,9 @@ pub struct Frame {
     pub time: u64,
 }
 
-const PARTS: [&str; 7] = [
-    "input", "wake", "prebuild", "build", "upload", "encode", "submit",
-];
+/// The work of a frame. `acquire` and `present` wait for the display. `wake` is left out too: on
+/// macOS Rune draws inside a wake, so it holds the whole frame before, waits included.
+const PARTS: [&str; 6] = ["input", "prebuild", "build", "upload", "encode", "submit"];
 
 /// The frames of a log: one per line that has the field `build`.
 pub fn parse_log(log: &str) -> Vec<Frame> {
@@ -66,6 +66,16 @@ pub fn cpu_percent(runs: &[(f64, f64)]) -> Option<f64> {
 /// The largest peak, in units of 1,048,576 bytes.
 pub fn memory_mb(peaks: &[u64]) -> Option<f64> {
     peaks.iter().max().map(|&bytes| bytes as f64 / 1_048_576.0)
+}
+
+/// The frames per second without which a workload is not within target: 95 % of the reference
+/// desktop's 60 Hz (`figures.min_frames_per_s`).
+pub const MIN_FRAMES_PER_S: f64 = 57.0;
+
+/// The counted frames of `runs` runs over their measured time; `None` without a run.
+pub fn frames_per_s(frames: usize, runs: usize, seconds: u32) -> Option<f64> {
+    let time = runs as f64 * f64::from(seconds);
+    (time > 0.0).then(|| frames as f64 / time)
 }
 
 /// The median; of an even number of values, the mean of the middle two.

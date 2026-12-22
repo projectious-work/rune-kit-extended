@@ -5,11 +5,12 @@ use crate::workload::Workload;
 fn run(workload: Workload, ms: u64) -> Run {
     Run {
         workload,
-        frames: vec![ms * 1_000_000; 4],
-        cpu_ms: 500.0,
-        wall_ms: 1000.0,
+        // 60 frames a second for the 10 measured seconds.
+        frames: vec![ms * 1_000_000; 600],
+        cpu_ms: Some(500.0),
+        wall_ms: Some(1000.0),
         memory_bytes: Some(2 * 1_048_576),
-        start_ms: 120.0,
+        start_ms: Some(120.0),
         scale: 2.0,
         failed: false,
     }
@@ -50,14 +51,14 @@ fn the_results_file_and_the_rows() {
     assert!(
         toml.contains("[machine]\nmodel = \"Mac14,15\"\nchip = \"Apple M2\"\nmemory_gb = 16\n")
     );
-    assert!(toml.contains("[[workload]]\nid = \"chart-hover\"\nframes = 12\np50_ms = 8.00\np95_ms = 8.00\np99_ms = 8.00\ncpu_percent = 50.0\nmemory_peak_mb = 2.0\nwithin_target = \"yes\"\n"), "{toml}");
+    assert!(toml.contains("[[workload]]\nid = \"chart-hover\"\nframes = 1800\nframes_per_s = 60.0\np50_ms = 8.00\np95_ms = 8.00\np99_ms = 8.00\ncpu_percent = 50.0\nmemory_peak_mb = 2.0\nwithin_target = \"yes\"\n"), "{toml}");
     assert_eq!(toml.matches("[[workload]]").count(), 5);
     assert_eq!(toml.matches("within_target = \"no target\"").count(), 1);
     let rows = s.rows();
     assert_eq!(rows.len(), 5);
     assert_eq!(
         rows[0],
-        "| 2026-12-22 | 24916ef18c1f | chart-hover | 8.00 | 8.00 | 8.00 | 50.0 | 2.0 | 120.00 | 120.00 | yes |"
+        "| 2026-12-22 | 24916ef18c1f | chart-hover | 60.0 | 8.00 | 8.00 | 8.00 | 50.0 | 2.0 | 120.00 | 120.00 | yes |"
     );
 }
 
@@ -73,6 +74,36 @@ fn a_missed_target_and_a_workload_without_frames() {
     assert!(toml.contains("within_target = \"no\"\n"));
     assert!(
         toml.contains("id = \"chart-zoom\"\nframes = 0\nwithin_target = \"no data\"\n"),
+        "{toml}"
+    );
+}
+
+#[test]
+fn a_workload_that_drops_frames_is_not_within_target() {
+    let of = |frames: usize| {
+        let mut runs = all_runs(5);
+        for r in &mut runs {
+            r.frames.truncate(frames);
+        }
+        session(reference(), 10, runs).to_toml()
+    };
+    let slow = of(400);
+    assert!(
+        slow.contains("frames_per_s = 40.0\np50_ms = 5.00\n"),
+        "{slow}"
+    );
+    assert_eq!(slow.matches("within_target = \"no\"").count(), 4);
+    assert_eq!(of(570).matches("within_target = \"yes\"").count(), 4);
+    assert_eq!(of(569).matches("within_target = \"no\"").count(), 4);
+}
+
+#[test]
+fn frames_per_second_are_of_the_runs_that_succeeded() {
+    let mut runs = all_runs(5);
+    runs[0].failed = true;
+    let toml = session(reference(), 10, runs).to_toml();
+    assert!(
+        toml.contains("id = \"chart-hover\"\nframes = 1200\nframes_per_s = 60.0\n"),
         "{toml}"
     );
 }
