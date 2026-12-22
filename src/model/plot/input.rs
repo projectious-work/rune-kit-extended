@@ -1,6 +1,7 @@
 //! Input: zoom, pan, hover and the drag of an interval (`input`).
 
 use super::hit::HitValue;
+use super::project::Projection;
 use super::state::PlotState;
 use super::types::{Axis, IntervalItem, Span, Viewport, Window};
 use crate::model::base::Id;
@@ -92,6 +93,13 @@ pub(super) struct IntervalDrag {
 }
 
 impl IntervalDrag {
+    /// The whole hours between the press and `at`, in milliseconds.
+    fn shift_at(&self, at: [f32; 2], p: &Projection) -> i64 {
+        let hours = (p.x_units(at[0] - self.from) / HOUR_MS).round();
+        // The conversion saturates at the limits of i64.
+        (hours * HOUR_MS) as i64
+    }
+
     /// Where the item would be if it were dropped now.
     pub(super) fn shifted(&self) -> Span {
         Span {
@@ -156,7 +164,7 @@ impl PlotState {
             PlotInput::Drag { at } => self.drag(at),
             PlotInput::Release { at } => self.release(at),
             PlotInput::Cancel => {
-                self.end_gesture();
+                self.set_gesture(None);
                 None
             }
         }
@@ -209,14 +217,19 @@ impl PlotState {
         self.scroll(zoomed, dx, 0.0)
     }
 
+    /// A press ends a running drag and, inside the plot, starts the next one.
     fn press(&mut self, at: [f32; 2]) {
-        self.end_gesture();
+        let next = self.gesture_at(at);
+        self.set_gesture(next);
+    }
+
+    fn gesture_at(&self, at: [f32; 2]) -> Option<Gesture> {
         let p = self.projection();
         let [x, y] = at;
         if p.is_empty() || x < 0.0 || x > p.width || y < 0.0 || y > p.height {
-            return;
+            return None;
         }
-        let gesture = match self.hit(at) {
+        Some(match self.hit(at) {
             Some(hit) => match hit.value {
                 HitValue::Interval(item) => Gesture::Interval(IntervalDrag {
                     layer: hit.layer,
@@ -227,8 +240,7 @@ impl PlotState {
                 HitValue::Sample(_) | HitValue::Candle(_) => Gesture::Pan { last: at },
             },
             None => Gesture::Pan { last: at },
-        };
-        self.start_gesture(gesture);
+        })
     }
 
     fn drag(&mut self, at: [f32; 2]) -> Option<PlotEvent> {
@@ -240,9 +252,7 @@ impl PlotState {
                 self.scroll(p.view.x, dx, dy)
             }
             Gesture::Interval(drag) => {
-                let hours = (p.x_units(at[0] - drag.from) / HOUR_MS).round();
-                // The conversion saturates at the limits of i64.
-                let shift_ms = (hours * HOUR_MS) as i64;
+                let shift_ms = drag.shift_at(at, &p);
                 if shift_ms != drag.shift_ms {
                     drag.shift_ms = shift_ms;
                     self.run_overlay();
@@ -253,8 +263,17 @@ impl PlotState {
     }
 
     fn release(&mut self, at: [f32; 2]) -> Option<PlotEvent> {
-        let moved = self.drag(at);
-        match self.end_gesture()? {
+        let p = self.projection();
+        // A pan moves like a drag. An interval only takes its last place: ending the gesture
+        // builds the overlay, which must not happen twice for one input.
+        let moved = match self.gesture_mut() {
+            Some(Gesture::Interval(drag)) => {
+                drag.shift_ms = drag.shift_at(at, &p);
+                None
+            }
+            _ => self.drag(at),
+        };
+        match self.set_gesture(None)? {
             Gesture::Pan { .. } => moved,
             Gesture::Interval(drag) => (drag.shift_ms != 0).then(|| {
                 PlotEvent::Proposal(IntervalProposal {

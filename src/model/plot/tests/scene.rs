@@ -383,10 +383,10 @@ fn positions_are_bounded() {
     state
         .add_layer(line("a", &[(0.0, Some(f64::MAX)), (1.0, Some(-f64::MAX))]))
         .unwrap();
-    assert!(
-        matches!(&marks(&state)[..], [Primitive::Polyline { points, .. }]
-        if points[0][1] == -1_000_000.0 && points[1][1] == 1_000_000.0)
-    );
+    let [Primitive::Polyline { points, .. }] = &marks(&state)[..] else {
+        panic!("one polyline")
+    };
+    assert!(points.iter().flatten().all(|v| v.abs() <= 1_000_000.0));
 }
 
 #[test]

@@ -2,7 +2,7 @@
 //! a hit carries original values (`RKA-033`).
 
 use super::layer::{Data, Layer};
-use super::marks::{BodyWidth, IntervalShape, bar_rect, candle_points};
+use super::marks::{BodyWidth, IntervalShape, bar_rect, candle_reach};
 use super::project::Projection;
 use super::types::{Candle, IntervalItem, Sample};
 use crate::model::base::Id;
@@ -41,24 +41,22 @@ fn line_index(samples: &[Sample], x: f32, p: &Projection) -> Option<usize> {
         let along = (s.x - p.view.x.start()) / (p.view.x.end() - p.view.x.start());
         (along * f64::from(p.width) - f64::from(x)).abs()
     };
+    let near = |i: &usize| distance(&samples[*i]) <= 8.0;
+    let present = |i: &usize| samples[*i].y.is_some();
     let split = samples.partition_point(|s| s.x < p.x.value_at(x, p.width));
-    let right = (split..samples.len()).find(|&i| samples[i].y.is_some());
-    let left = (0..split).rev().find(|&i| samples[i].y.is_some());
+    // A gap can be long, so each search ends where no sample could be hit any more.
+    let right = (split..samples.len()).take_while(near).find(present);
+    let left = (0..split).rev().take_while(near).find(present);
     // Among samples at the same x on the left, the first one has the lowest index.
     let left = left.map(|nearest| {
         let at = samples[nearest].x;
-        (0..nearest)
-            .rev()
-            .take_while(|&i| samples[i].x == at)
-            .filter(|&i| samples[i].y.is_some())
-            .last()
-            .unwrap_or(nearest)
+        let first = samples[..nearest].partition_point(|s| s.x < at);
+        (first..nearest).find(present).unwrap_or(nearest)
     });
     [left, right]
         .into_iter()
         .flatten()
         .map(|i| (distance(&samples[i]), i))
-        .filter(|&(d, _)| d <= 8.0)
         .min_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)))
         .map(|(_, i)| i)
 }
@@ -78,16 +76,30 @@ fn scatter_index(samples: &[Sample], [x, y]: [f32; 2], p: &Projection) -> Option
         .map(|(_, i)| i)
 }
 
-fn candle_contains(c: &Candle, width: f32, at: [f32; 2], p: &Projection) -> bool {
-    let wide = width.max(4.0);
-    let (high, low) = (p.py(c.high), p.py(c.low));
-    let rect = [
-        p.px(c.t_ms as f64) - wide / 2.0,
-        high.min(low),
-        wide,
-        (low - high).abs(),
-    ];
-    contains(rect, at)
+/// The last candle whose body, at least 4 points wide, and range contain the point. Candles are in
+/// time order, so only those near the point are read.
+fn candle_index(
+    candles: &[Candle],
+    body: BodyWidth,
+    at: [f32; 2],
+    p: &Projection,
+) -> Option<usize> {
+    let reach = candle_reach(body, p).max(p.x_units(4.0) / 2.0);
+    // A point more, so that rounding cannot lose a candle at the very edge.
+    let value = p.x.value_at(at[0], p.width);
+    let around = reach + p.x_units(1.0);
+    let first = candles.partition_point(|c| (c.t_ms as f64) < value - around);
+    let end = candles.partition_point(|c| (c.t_ms as f64) <= value + around);
+    candles[first..end]
+        .iter()
+        .rposition(|c| {
+            let t = c.t_ms as f64;
+            let (left, right) = (p.px(t - reach), p.px(t + reach));
+            let (high, low) = (p.py(c.high), p.py(c.low));
+            let rect = [left, high.min(low), right - left, (low - high).abs()];
+            contains(rect, at)
+        })
+        .map(|i| first + i)
 }
 
 fn hit_data(
@@ -108,11 +120,7 @@ fn hit_data(
             })
             .map(|i| sample(samples, i)),
         Data::Candles(candles) => {
-            let width = candle_points(body, p);
-            candles
-                .iter()
-                .rposition(|c| candle_contains(c, width, at, p))
-                .map(|i| (i, HitValue::Candle(candles[i])))
+            candle_index(candles, body, at, p).map(|i| (i, HitValue::Candle(candles[i])))
         }
         Data::Intervals(items) => items
             .iter()

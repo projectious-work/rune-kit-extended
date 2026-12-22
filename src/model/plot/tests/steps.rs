@@ -118,3 +118,18 @@ fn an_interval_drag_runs_only_the_overlay() {
         [0, 0, 0, 0, 1]
     );
 }
+
+#[test]
+fn one_input_runs_the_overlay_once() {
+    let mut s = super::support::gantt(vec![item("a", 0, 0, 2 * super::support::DAY)]);
+    let press = PlotInput::Press { at: [50.0, 12.0] };
+    s.apply(press);
+    s.apply(PlotInput::Drag { at: [90.0, 12.0] });
+    // A press during a drag cancels it and starts the next.
+    assert_eq!(run(&mut s, |s| drop(s.apply(press))), [0, 0, 0, 0, 1]);
+    // The same press again replaces a preview with an equal one.
+    assert_eq!(run(&mut s, |s| drop(s.apply(press))), [0; 5]);
+    // The release moves the preview and removes it.
+    let release = PlotInput::Release { at: [130.0, 12.0] };
+    assert_eq!(run(&mut s, |s| drop(s.apply(release))), [0, 0, 0, 0, 1]);
+}
