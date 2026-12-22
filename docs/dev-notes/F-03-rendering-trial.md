@@ -40,3 +40,39 @@ built:** the measuring program `trial/`, its results and `docs/performance.md` (
 - The window of a viewport at exactly the minimum width can be refused after a pan, when rounding
   makes it narrower by a last bit.
 - Drawing was tested headless only. Nothing was looked at on a screen, and nothing was timed.
+
+## 2026-12-22 The measuring program `trial/`
+
+**Roadmap item:** F-03, specification `rendering-trial@v1`. **Built:** `RTR-049` to `RTR-074`: the
+program, its README and the entries of `docs/performance.md`. **Not built:** evidence, which only the
+owner's Mac can give, and `scripts/build-macos.sh` (F-44). **Reader:** whoever records the first session.
+
+**Design decisions.**
+
+- Scripts take the time since the first drawn frame and compute how far each input has come, so a
+  slow frame rate changes the steps, not the path (`RTR-053`).
+- `measure` gives each child its frame log through `RUNE_FRAME_LOG` and reads one line of figures from
+  its standard output. A watchdog ends a child that does not finish.
+- Rune writes source file paths (the fields `asked` and `wakers` of a frame log), which can contain the
+  user's name. `measure` rewrites each log without them, and replaces paths in the children's messages
+  (`RTR-073`). If `measure` itself is stopped, the log of the run in progress keeps them.
+- The machine values are accepted only in the shape of such a value, so that a serial number in an
+  unexpected place is not kept.
+
+**Readings of the specification that a later version should settle.**
+
+- `results`: a figure without data is left out of `results.toml` and is `-` in a row.
+- The figures of a workload, and the start times, use only runs that succeeded.
+- `median` of an even number of starts is the mean of the middle two.
+- `machine_command`: a main display without `spdisplays_connection_type` is `external`.
+- The standard output has the five rows without the header line.
+
+**Found while rehearsing.** With the features of `trial.dependencies`, Rune's window draws rectangles
+only: without `uber-shaders` it skips lines (grid, axes, series, crosshair) and triangles, and says so
+once on standard error. A screenshot showed labels and the hover marker alone. The trial therefore
+enables `uber-shaders`, which the specification does not list. Every host that shows a `PlotSurface`
+in a window needs that feature too; the headless tests cannot see this, since `headless` implies it.
+
+**Open.** The macOS commands, the Metal backend and `try_run` returning after a quit were not tried:
+there is no Mac here. No system-call trace of writes, connections and started programs was made. The
+rehearsal ran the release build against a virtual X server started by hand, not through `xvfb-run`.
