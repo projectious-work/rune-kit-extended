@@ -16,7 +16,11 @@ const LIMIT_S: f64 = 900.0;
 /// A writer waits this long for the first frame before it writes the start line without it.
 const HEAD_WAIT_S: f64 = 0.7;
 /// Room kept below the end of the size limit for the events that wait.
-const RESERVE: usize = 4096;
+const RESERVE: usize = 65_536;
+/// A line is held this long before it is final: Rune reports a frame after it was drawn, and
+/// what happened meanwhile must follow it. The writer ticks every quarter second, so a line is
+/// still written within a second (`GAL-036`).
+const HOLD_S: f64 = 0.5;
 /// The size of `recording.limits`.
 const LIMIT_BYTES: usize = 30_000_000;
 
@@ -71,9 +75,21 @@ impl Throttle {
     }
 }
 
+/// A line that is not final yet.
+#[derive(Clone, Debug)]
+enum Line {
+    Frame(Frame),
+    GpuTime(u64, f64),
+    Sample(Option<f64>, Option<f64>, Option<f64>),
+    Event(String, Value),
+}
+
 #[derive(Clone, Debug)]
 struct Session {
     recorder: Recorder,
+    /// The lines that are not final, with their times, and their rough length.
+    held: Vec<(f64, Line)>,
+    held_bytes: usize,
     begun: Instant,
     started: bool,
     /// One per plot scene.
@@ -89,8 +105,41 @@ impl Session {
         self.begun.elapsed().as_secs_f64()
     }
 
+    fn hold(&mut self, t: f64, line: Line) {
+        self.held_bytes += match &line {
+            Line::Event(_, data) => data.to_string().len() + 100,
+            _ => 300,
+        };
+        self.held.push((t, line));
+    }
+
+    /// Gives the recorder the lines up to `until`, in the order in which they happened.
+    fn settle(&mut self, until: f64) {
+        self.held.sort_by(|a, b| a.0.total_cmp(&b.0));
+        let ready = self.held.partition_point(|(t, _)| *t <= until);
+        for (t, line) in self.held.drain(..ready) {
+            match line {
+                Line::Frame(frame) => self.recorder.frame(frame),
+                Line::GpuTime(seq, ms) => self.recorder.gpu_time(t, seq, ms),
+                Line::Sample(cpu, memory, peak) => self.recorder.sample(t, cpu, memory, peak),
+                Line::Event(name, data) => self.recorder.event(t, &name, data),
+            }
+        }
+        if self.held.is_empty() {
+            self.held_bytes = 0;
+        }
+    }
+
+    /// Makes every line final and ends the recording.
+    fn end(&mut self, t: f64, reason: Reason) {
+        self.release(t, true);
+        self.settle(t);
+        self.recorder.end(t, reason);
+    }
+
     /// Writes the events whose wait is over; with `all`, every waiting one.
     fn release(&mut self, t: f64, all: bool) {
+        let mut released = Vec::new();
         let throttles = self.viewports.iter_mut().map(|x| ("viewport", x));
         for (name, throttle) in throttles.chain([("hover", &mut self.hover)]) {
             let data = if all {
@@ -99,8 +148,11 @@ impl Session {
                 throttle.due(t)
             };
             if let Some(data) = data {
-                self.recorder.event(t, name, data);
+                released.push((name, data));
             }
+        }
+        for (name, data) in released {
+            self.hold(t, Line::Event(name.to_owned(), data));
         }
     }
 
@@ -139,11 +191,9 @@ impl Session {
     /// Ends a recording that has reached a limit, after the events that wait (`GAL-037`).
     fn check_limits(&mut self) {
         let t = self.t();
-        let full = self.recorder.size() + RESERVE > LIMIT_BYTES;
+        let full = self.recorder.size() + self.held_bytes + RESERVE > LIMIT_BYTES;
         if t >= LIMIT_S || full {
-            let t = t.min(LIMIT_S);
-            self.release(t, true);
-            self.recorder.end(t, Reason::Limit);
+            self.end(t.min(LIMIT_S), Reason::Limit);
         }
     }
 
@@ -151,7 +201,7 @@ impl Session {
         let t = self.t();
         // The plot's last state belongs before the page or step changes.
         self.release(t, matches!(name, "page" | "step"));
-        self.recorder.event(t, name, data);
+        self.hold(t, Line::Event(name.to_owned(), data));
     }
 }
 
@@ -270,6 +320,8 @@ impl Log {
         state.observe_gpu(true);
         state.session = Some(Session {
             recorder: Recorder::new(standard_test, host),
+            held: Vec::new(),
+            held_bytes: 0,
             #[allow(clippy::disallowed_methods)] // The clock of the recording.
             begun: Instant::now(),
             started: false,
@@ -286,9 +338,7 @@ impl Log {
         let (info, start_ms) = (state.info.clone(), state.start_ms);
         if let Some(session) = state.running() {
             session.open(&info, start_ms);
-            let t = session.t();
-            session.release(t, true);
-            session.recorder.end(t, reason);
+            session.end(session.t(), reason);
         }
         state.observe_gpu(false);
         drop(state);
@@ -324,6 +374,7 @@ impl Log {
         if !session.recorder.ended() {
             let t = session.t();
             session.release(t, true);
+            session.settle(t);
         }
         Some(session.recorder.text())
     }
@@ -342,7 +393,7 @@ impl Log {
             if let Some(throttle) = session.viewports.get_mut(scene)
                 && let Some(data) = throttle.offer(t, data)
             {
-                session.recorder.event(t, "viewport", data);
+                session.hold(t, Line::Event("viewport".to_owned(), data));
             }
         }
     }
@@ -355,7 +406,7 @@ impl Log {
             session.hovered = Some(data.clone());
             let t = session.t();
             if let Some(data) = session.hover.offer(t, data) {
-                session.recorder.event(t, "hover", data);
+                session.hold(t, Line::Event("hover".to_owned(), data));
             }
         }
     }
@@ -390,7 +441,7 @@ impl Log {
             frame.t = started
                 .saturating_duration_since(session.begun)
                 .as_secs_f64();
-            session.recorder.frame(frame);
+            session.hold(frame.t, Line::Frame(frame));
         }
     }
 
@@ -398,7 +449,7 @@ impl Log {
     pub fn gpu_time(&self, seq: u64, gpu_ms: f64) {
         if let Some(session) = self.lock().running() {
             let t = session.t();
-            session.recorder.gpu_time(t, seq, gpu_ms);
+            session.hold(t, Line::GpuTime(seq, gpu_ms));
         }
     }
 
@@ -407,7 +458,7 @@ impl Log {
     pub fn sample(&self, cpu_s: Option<f64>, memory_mb: Option<f64>, peak_mb: Option<f64>) {
         if let Some(session) = self.lock().running() {
             let t = session.t();
-            session.recorder.sample(t, cpu_s, memory_mb, peak_mb);
+            session.hold(t, Line::Sample(cpu_s, memory_mb, peak_mb));
         }
     }
 
@@ -419,6 +470,7 @@ impl Log {
         };
         let t = session.t();
         session.release(t, false);
+        session.settle(t - HOLD_S);
     }
 
     #[cfg_attr(target_arch = "wasm32", allow(dead_code))] // Native only.
@@ -485,6 +537,8 @@ impl Log {
         };
         if let Some(session) = state.running() {
             session.event("panic", data);
+            // There may be no later moment to make the lines final.
+            session.settle(f64::INFINITY);
         }
         drop(state);
         // The panic may have struck while the file was being written.

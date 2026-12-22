@@ -12,7 +12,8 @@ use std::io::Write;
 use std::sync::{Arc, Mutex, mpsc};
 use std::time::Duration;
 
-use app::{Gallery, Info, Log};
+use app::{Frame, Gallery, Info, Log, Outcome, Report};
+use rune::time::Instant;
 use serde_json::{Value, json};
 
 #[derive(Clone, Default)]
@@ -63,7 +64,7 @@ fn what_the_start_line_could_not_say_follows_as_events() {
     log.try_flush().unwrap();
     log.observe(seen);
     log.observe(seen);
-    log.try_flush().unwrap();
+    log.stop(app::Reason::Stopped);
 
     let all = lines(&String::from_utf8(file.0.lock().unwrap().clone()).unwrap());
     assert_eq!(all[0]["type"], "start");
@@ -89,7 +90,7 @@ fn what_the_start_line_says_is_not_repeated() {
     log.try_flush().unwrap();
     log.observe(seen);
     log.observe(|info| info.scale = Some(1.0));
-    log.try_flush().unwrap();
+    log.stop(app::Reason::Stopped);
 
     let all = lines(&String::from_utf8(file.0.lock().unwrap().clone()).unwrap());
     assert_eq!(all[0]["drawing"], "CPU");
@@ -193,4 +194,52 @@ fn a_resting_test_step_asks_for_no_new_view() {
     assert!(gallery.tick().changed);
     gallery.tick();
     assert!(!gallery.tick().changed);
+}
+
+fn late_frame(started: Instant) -> Report {
+    Report {
+        started,
+        frame: Frame {
+            t: 0.0,
+            seq: 1,
+            outcome: Outcome::Drawn,
+            gap_ms: None,
+            update_ms: None,
+            encode_ms: None,
+            input_ms: None,
+            refresh_hz: None,
+            skipped: None,
+            draw_calls: None,
+            passes: None,
+        },
+    }
+}
+
+#[test]
+#[allow(clippy::disallowed_methods)] // The time at which the frame began.
+fn lines_are_written_in_the_order_in_which_things_happened() {
+    let file = File::default();
+    let log = Log::default();
+    log.write_to(Box::new(file.clone()));
+    log.observe(seen);
+    log.start(false, None);
+    let main_start = Instant::now();
+    let began = Instant::now();
+    pause(10);
+    // Happens while the frame is drawn; Rune reports the frame afterwards.
+    log.event("page", json!({ "page": "plot" }));
+    log.tick();
+    log.try_flush().unwrap();
+    pause(50);
+    log.frame(late_frame(began), main_start);
+    pause(600);
+    log.tick();
+    log.try_flush().unwrap();
+
+    let all = lines(&String::from_utf8(file.0.lock().unwrap().clone()).unwrap());
+    let kinds: Vec<&str> = all.iter().map(|v| v["type"].as_str().unwrap()).collect();
+    // Written while the recording still runs, within a second.
+    assert_eq!(kinds, ["start", "frame", "event"]);
+    let times: Vec<f64> = all.iter().map(|v| v["t"].as_f64().unwrap()).collect();
+    assert!(times.is_sorted(), "{times:?}");
 }
