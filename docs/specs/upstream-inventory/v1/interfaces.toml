@@ -1,337 +1,202 @@
 # Interface catalog of upstream-inventory (feature v1).
 catalog_version = 1
-architecture_catalog = "docs/specs/rune-kit-extended-architecture/v1/interfaces.toml"
-# The basis of the architecture; read for its [[area]] table.
-concept_catalog = "docs/specs/rune-kit-extended/v1/interfaces.toml"
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v2/interfaces.toml"
+# Read for its [[area]] table.
+concept_catalog = "docs/specs/rune-kit-extended/v2/interfaces.toml"
 
-# The pinned revision (RKA-009) is read from the workspace manifest, not from a copy.
-[pinned]
-manifest = "Cargo.toml"
-git = "the value git of [dependencies].rune"
-rev = "the value rev of [dependencies].rune: 40 lowercase hexadecimal characters"
-
-# --- Cell values of the three tables (UPI-002, UPI-020) ---
+# --- Table cells of both documents (UPI-002, UPI-020) ---
 
 [cell]
-separator = "cells are separated by |; a row begins and ends with |; a cell holds no | of its own"
-trim = "spaces at both ends of a cell are ignored"
-none = "the cell is exactly — (U+2014 EM DASH): the column has no value in this row"
-list = "values separated by a comma and a space"
-value = "`<v>` (code span) or [`<v>`](<target>) (code span as link text); <v> is the value that the checks read"
-text = "free text without |; columns marked text are not read by the checks, except that they must not be empty"
-link_target = "where <v> is a repository path, a link target is the path of <v> relative to docs/, e.g. [`src/view/grid.rs`](../src/view/grid.rs)"
-table = "a Markdown table whose header row is exactly the header given below, followed by its delimiter row; a document may have several such tables, for example one per area, and other tables are ignored"
-requirements = ["UPI-002", "UPI-020", "UPI-028"]
+values = "values are code spans; several are separated by a comma and a space"
+none = "— (U+2014 EM DASH): no value"
+text = "columns marked text are free text without the character |"
 
-# --- Upstream inventory (UPI-001 to UPI-009) ---
+# --- Upstream inventory ---
 
 [inventory]
 path = "docs/upstream-inventory.md"
-revision_line = "Rune revision: `<rev>`   (a line of its own, with the full pinned revision)"
-date_line = "Reviewed: YYYY-MM-DD   (a line of its own: the day the entries were last checked against the revision)"
-header = "| ID | Capability | Areas | Items | Features | Source | Class | Gap | Issue | Roadmap |"
-id_pattern = "[a-z][a-z0-9_]*, unique in the inventory; also the name of the entry's evidence module"
-area_values = "the id of an [[area]] of the concept catalog, or foundation for what serves every area (tokens, drawing, input, accessibility, text)"
-item_path = "rune::<path> or rune_kit::<path>: the public path through which a host reaches the item; an associated function or method is <type path>::<name>, e.g. rune::El::on_wheel"
-feature_value = "rune/<feature> or rune-kit/<feature>: a Cargo feature of that package at the pinned revision that the items need"
-source_link = "[`<path>`](https://github.com/anomalyco/rune/blob/<rev>/<path>): <path> is the file of the item's definition in the Rune repository; <rev> is the full pinned revision"
-issue_value = "`not filed`, or [`#<n>`](https://github.com/anomalyco/rune/issues/<n>)"
-roadmap_value = "the id of an item of roadmap.yaml, e.g. `F-08`, matched as a line '- id: <id>' there"
-requirements = ["UPI-001", "UPI-002", "UPI-003", "UPI-004", "UPI-008", "UPI-009"]
+revision_line = "Rune revision: `<rev>`   (a line of its own; the full pinned revision)"
+date_line = "Reviewed: YYYY-MM-DD   (a line of its own; the day the entries were last checked)"
+header = "| ID | Capability | Items | Features | Class | Gap | Roadmap |"
+issue_draft = "under the heading ## Issue drafts, one heading ### <entry id>: <title> per gap, then the lines beginning Reproducer: (module and test name), Expected: and Actual:, and Filed: with no or the URL of the issue the owner filed; without gaps, the section holds the text No gaps."
+requirements = ["UPI-001", "UPI-002", "UPI-005", "UPI-006", "UPI-008"]
 
 [[inventory.column]]
 name = "ID"
-content = "the entry's identity, a value"
-none_allowed = false
+content = "one value: [a-z][a-z0-9_]*, unique; also the module name"
 [[inventory.column]]
 name = "Capability"
-content = "text: what the entry provides, in one phrase"
-none_allowed = false
-[[inventory.column]]
-name = "Areas"
-content = "list of area values"
-none_allowed = false
+content = "text"
 [[inventory.column]]
 name = "Items"
-content = "list of item paths"
-none_allowed = "only for class N"
+content = "public paths, rune::<path> or rune_kit::<path>; a method is <type path>::<name>; — only for class N"
 [[inventory.column]]
 name = "Features"
-content = "list of feature values"
-none_allowed = true
-[[inventory.column]]
-name = "Source"
-content = "list of source links, one per file that defines a listed item"
-none_allowed = "only for class N"
+content = "Cargo features the items need beyond build.rune_features of the architecture catalog, as rune/<feature> or rune-kit/<feature>, or —"
 [[inventory.column]]
 name = "Class"
-content = "R, E, N or V, as [[class]]"
-none_allowed = false
+content = "one code of [[class]]"
 [[inventory.column]]
 name = "Gap"
-content = "text: what Rune lacks for this capability at the revision, or — when nothing is missing"
-none_allowed = "not for class N"
-[[inventory.column]]
-name = "Issue"
-content = "an issue value"
-none_allowed = "only when Gap is —"
+content = "text: what is missing, or —; never — for class N"
 [[inventory.column]]
 name = "Roadmap"
-content = "list of roadmap values: the items that build on or resolve the entry"
-none_allowed = "not for class N or V"
+content = "ids of items in roadmap.yaml that use the entry; never — when there is a gap"
 
-# Classes of the inventory (UPI-003). The capability matrix uses reuse, extend and new (UPI-024).
 [[class]]
 code = "R"
-meaning = "reuse: the product uses the Rune item as it is"
+meaning = "reuse: the product uses the items as they are"
 [[class]]
 code = "E"
-meaning = "extend: the product combines or wraps Rune items and adds behaviour"
+meaning = "extend: the product combines or wraps the items and adds behaviour"
 [[class]]
 code = "N"
-meaning = "new: Rune has no item for the capability; the product builds it; the Gap column says what is missing"
+meaning = "new: Rune has no item for the capability; the product builds it"
 [[class]]
 code = "V"
-meaning = "verify: an item may provide the capability, but a part could not be verified at the revision, for example on a native platform; the Roadmap column names the item that verifies it, and the discovery report says what remains"
+meaning = "verify: the items exist, but their result needs a GPU, a window or a media decoder and was not observed"
 
-# Entries the architecture relies on (UPI-006). items: exact item paths the entry lists;
-# names: for each name, the entry lists an item path whose last segment is that name.
+# The Rune parts that phases E0 and E1 use, plus the slots that later 3D and video work needs (UPI-006).
 [[required_entry]]
 id = "kit_ext"
-capability = "token groups as typed extensions of the Kit, with a neutral default and an override"
-areas = ["foundation"]
+capability = "token groups as typed extensions of the Kit"
 items = ["rune_kit::KitExt", "rune_kit::Kit::ext", "rune_kit::Kit::with_ext"]
-basis = "RKA-038"
+features = []
 [[required_entry]]
 id = "canvas_shapes"
-capability = "drawing lines, rectangles and polylines, clipped to the element"
-areas = ["foundation"]
+capability = "drawing shapes, clipped to the element"
 items = ["rune::canvas", "rune::Shape", "rune::El::clip_rounded"]
-basis = "RKA-006"
+features = []
 [[required_entry]]
-id = "subtree_capture"
-capability = "painting one element and its children to pixels"
-areas = ["foundation"]
-items = ["rune::Runtime::paint_subtree_at_scale"]
-basis = "RKA-084"
-[[required_entry]]
-id = "pointer_local"
+id = "pointer_input"
 capability = "pointer position in the element's own points"
-areas = ["foundation"]
-items = ["rune::El::on_pointer_move_local"]
-basis = "RKA-006"
+items = ["rune::El::on_pointer_move_local", "rune::PointerEvent"]
+features = []
 [[required_entry]]
 id = "wheel_input"
 capability = "wheel events on a drawing"
-areas = ["foundation"]
-items = ["rune::El::on_wheel", "rune::Runtime::wheel_event"]
-basis = "RKA-006"
-[[required_entry]]
-id = "a11y_tree"
-capability = "role and name in the accessibility tree, read headless"
-areas = ["foundation"]
-items = ["rune::El::role", "rune::El::label", "rune::Runtime::accessibility_json"]
-basis = "RKA-045"
+items = ["rune::El::on_wheel", "rune::Runtime::wheel_event", "rune::WheelEvent"]
+features = []
 [[required_entry]]
 id = "text_measure"
 capability = "measuring text for labels and ticks"
-areas = ["foundation"]
 items = ["rune::text::measure"]
-basis = "RKA-006"
+features = []
 [[required_entry]]
-id = "reduced_motion"
-capability = "the reduced-motion preference in the frame context"
-areas = ["foundation"]
-items = ["rune::Cx::system_reduced_motion"]
-basis = "RKA-081"
+id = "a11y_tree"
+capability = "role and name in the accessibility tree"
+items = ["rune::El::role", "rune::El::label", "rune::Runtime::accessibility_json"]
+features = ["rune/json"]
+[[required_entry]]
+id = "headless_render"
+capability = "stepping a view and reading its frame without a window"
+items = ["rune::Runtime::step_headless", "rune::Runtime::frame_snapshot", "rune::Runtime::paint_subtree_at_scale"]
+features = ["rune/headless"]
 [[required_entry]]
 id = "kit_table"
-capability = "virtualized table with its state"
-areas = ["data-grid"]
-names = ["Table", "TableState"]
-basis = "architecture solution strategy; risk on Rune's table"
+capability = "virtualized table"
+items = ["rune_kit::Table", "rune_kit::TableColumn", "rune_kit::TableState"]
+features = ["rune-kit/table"]
 [[required_entry]]
 id = "kit_editable_grid"
-capability = "editable grid with cell editing and paste"
-areas = ["data-grid"]
-names = ["EditableGrid"]
-basis = "architecture solution strategy"
+capability = "grid with cell editing and paste"
+items = ["rune_kit::EditableGrid", "rune_kit::GridColumn", "rune_kit::GridEditState"]
+features = ["rune-kit/table"]
 [[required_entry]]
 id = "kit_markdown"
 capability = "Markdown renderer"
-areas = ["documents"]
-names = ["Markdown"]
-basis = "RKA-042"
+items = ["rune_kit::Markdown", "rune_kit::MarkdownStyle"]
+features = ["rune-kit/markdown"]
 [[required_entry]]
-id = "kit_mermaid"
-capability = "Mermaid renderer"
-areas = ["diagrams-graphs", "documents"]
-basis = "RKA-042"
+id = "kit_menu"
+capability = "menus"
+items = ["rune_kit::Menu", "rune_kit::MenuState"]
+features = ["rune-kit/menu"]
 [[required_entry]]
-id = "kit_node_graph"
-capability = "node graph"
-areas = ["diagrams-graphs"]
-names = ["NodeGraph"]
-basis = "architecture solution strategy"
+id = "effect_slot"
+capability = "a slot in the view that the application paints with its own GPU pass"
+items = ["rune::effect", "rune::Compositor", "rune::App::compositor"]
+features = []
 [[required_entry]]
-id = "kit_zoom_pan"
-capability = "zoom and pan of a surface"
-areas = ["diagrams-graphs"]
-names = ["ZoomPan"]
-basis = "feature diagrams (rune-kit/zoom-pan)"
-[[required_entry]]
-id = "kit_shell_layouts"
-capability = "dock, split view and master-detail layouts"
-areas = ["workbench"]
-names = ["SplitView", "MasterDetail"]
-basis = "module view.workbench"
-[[required_entry]]
-id = "kit_overlays"
-capability = "popover, tooltip, dialog and menu overlays"
-areas = ["forms-patterns"]
-basis = "architecture solution strategy"
-[[required_entry]]
-id = "kit_charts"
-capability = "line and bar charts over equal bands"
-areas = ["charts"]
-names = ["LineChart", "BarChart"]
-basis = "ADR-0004: kept for small categorical cases"
-[[required_entry]]
-id = "kit_timeline"
-capability = "frame-based media timeline"
-areas = ["planning"]
-names = ["Timeline"]
-basis = "concept overview; candidate base of planning views"
+id = "video_player"
+capability = "video playback inside an element"
+items = ["rune::Player", "rune::El::video"]
+features = ["rune/media"]
 
-# --- Evidence package (UPI-010 to UPI-019) ---
+# --- Evidence package ---
 
 [evidence_package]
 directory = "upstream/"
 name = "upstream-evidence"
-manifest = "upstream/Cargo.toml: [package] name = \"upstream-evidence\", version = \"0.0.0\", edition = \"2024\", license = \"MIT\", publish = false; an empty [workspace] table, so that it is a workspace of its own; [dependencies] rune and rune-kit only, each with git = <pinned git>, rev = <pinned rev>, default-features = false and the features of UPI-011; no [dev-dependencies], [build-dependencies] or [patch]"
-rune_features = "build.rune_features and build.rune_test_features of the architecture catalog, and every <f> of a feature value rune/<f> in the inventory; nothing else"
-rune_kit_features = "every <f> of a feature value rune-kit/<f> in the inventory; nothing else"
-lock = "upstream/Cargo.lock, committed"
-lib = "upstream/src/lib.rs: a module documentation comment, then the attributes #![deny(warnings)] and #![forbid(unsafe_code)], then one line mod <id>; per entry, without attribute, and no other item"
-module = "upstream/src/<id>.rs for entry <id>; a module documentation comment that names the entry; its tests in #[cfg(test)] mod tests"
-files = "upstream/src/ holds lib.rs and one file per entry, and nothing else"
-naming = "an item path P is named in a module when, after comments and literals are removed and groups are expanded as the scanner of xtask does, the module contains the path P, or contains the path P without its last segment and the last segment as an identifier"
-test = "a function with the attribute #[test]; ignored tests (#[ignore]) are not allowed"
-assertion = "a macro invocation whose name begins with assert, inside a test function"
-gap_doc_test = "a doc test in the module documentation comment whose fence line is ```compile_fail,E<nnnn> with the compiler error code that the gap produces, e.g. E0432 (unresolved import), E0603 (private item), E0599 (no such method)"
-gap_test = "a test function whose name begins with gap_, which passes while the gap exists and asserts the limited behaviour"
-forbidden_paths = ["std::fs", "std::net", "std::process", "std::thread", "std::env", "SystemTime::now", "Instant::now"]
-test_command = "cargo test --manifest-path upstream/Cargo.toml --locked --target-dir target/upstream, run in the repository root"
-fmt_command = "cargo fmt --manifest-path upstream/Cargo.toml --check, run in the repository root"
-passed = "a unit test passed when the test output has the line test <id>::tests::<name> ... ok; a doc test passed when it has a line that begins with test src/<id>.rs - and ends with - compile fail ... ok"
-requirements = ["UPI-010", "UPI-011", "UPI-012", "UPI-013", "UPI-014", "UPI-015", "UPI-016", "UPI-017", "UPI-018", "UPI-019"]
+manifest = "upstream/Cargo.toml: version 0.0.0, edition 2024, publish = false, an empty [workspace] table, and rune and rune-kit as the only dependencies, with the git and rev of the root Cargo.toml and default-features = false"
+features = "build.rune_features and build.rune_test_features of the architecture catalog and the features listed in the inventory; nothing else"
+lock = "upstream/Cargo.lock"
+lib = "upstream/src/lib.rs: the attributes #![deny(warnings)] and #![forbid(unsafe_code)] and one mod per entry"
+test = "a #[test] function, not ignored, with an assertion on a result of the items. For class V, the assertion covers what can be observed without a GPU, a window or a media decoder; the other items only have to compile. For class N, the reproduction of the gap is enough"
+gap = "a missing or private item: a doc test with the fence compile_fail,E<nnnn>, naming the compiler's error code; limited behaviour: a test whose name begins with gap_, which asserts today's behaviour and so fails once Rune changes it"
+command = "cargo test --manifest-path upstream/Cargo.toml --locked --target-dir target/upstream, run in the repository root"
+requirements = ["UPI-010", "UPI-011", "UPI-013", "UPI-017", "UPI-018", "UPI-041"]
 
-# --- Capability matrix (UPI-020 to UPI-028; RKA-069) ---
+# --- Capability matrix ---
 
 [matrix]
 path = "docs/capability-matrix.md"
-header = "| ID | Capability | Requirements | Feature | Classification | Status | Rune | Source | Example | Tests | Targets |"
-id_rule = "<area>.<slug>: <area> is the id of an [[area]] of the concept catalog, <slug> matches [a-z0-9]+(-[a-z0-9]+)*; unique in the matrix"
-family_slug = "the family name in lower case, with every run of characters other than a-z and 0-9 replaced by one -, and - removed at both ends; e.g. 'reference lines and bands' gives reference-lines-and-bands, 'OHLC' gives ohlc"
-classifications = ["reuse", "extend", "new"]
-statuses = ["available", "partial", "planned", "unsupported"]
-requirements = ["UPI-020", "UPI-021", "UPI-022", "UPI-023", "UPI-024", "UPI-025", "UPI-026", "UPI-027", "UPI-028"]
+header = "| Requirement | Area | Capability | Classification | Status | Source | Example | Tests | Notes |"
+path_rule = "relative to the repository root, with / as separator, without empty, . or .. segments; names a file or a directory"
+requirements = ["UPI-020", "UPI-022", "UPI-026", "UPI-027"]
 
 [[matrix.column]]
-name = "ID"
-content = "the row's identity, a value"
-none_allowed = false
+name = "Requirement"
+content = "one requirement id that the row's area lists in the concept catalog"
+[[matrix.column]]
+name = "Area"
+content = "one id of an [[area]] of the concept catalog"
 [[matrix.column]]
 name = "Capability"
-content = "text"
-none_allowed = false
-[[matrix.column]]
-name = "Requirements"
-content = "list of requirement ids of the row's area in the concept catalog, e.g. `RKE-027`"
-none_allowed = false
-[[matrix.column]]
-name = "Feature"
-content = "the name of a [[feature]] of the architecture catalog, a value"
-none_allowed = false
+content = "text, not empty"
 [[matrix.column]]
 name = "Classification"
-content = "reuse, extend or new"
-none_allowed = false
+content = "one value"
+values = ["reuse", "extend", "new"]
 [[matrix.column]]
 name = "Status"
-content = "available, partial, planned or unsupported"
-none_allowed = false
-[[matrix.column]]
-name = "Rune"
-content = "list of inventory ids"
-none_allowed = "only for classification new"
+content = "one value"
+values = ["available", "partial", "planned", "unsupported"]
 [[matrix.column]]
 name = "Source"
-content = "list of repository paths under src/"
-none_allowed = "only for status planned or unsupported"
+content = "paths under src/, or —"
 [[matrix.column]]
 name = "Example"
-content = "list of repository paths under examples/"
-none_allowed = "only for status planned or unsupported"
+content = "paths under examples/, or —"
 [[matrix.column]]
 name = "Tests"
-content = "list of repository paths under tests/ or src/"
-none_allowed = "only for status planned or unsupported"
+content = "paths under tests/ or src/, or —"
 [[matrix.column]]
-name = "Targets"
-content = "list of triples of [[target]] of the architecture catalog on which the status holds"
-none_allowed = "required for status planned or unsupported; not allowed otherwise"
+name = "Notes"
+content = "text or —; for a capability with PNG export that is available or partial, the targets where it works (RKA-084). Not checked by the fitness function"
 
-[path_rule]
-form = "relative to the repository root, with / as separator; no empty segment, no . or .. segment, no leading /"
-exists = "a file or a directory of that path exists below the repository root"
-requirements = ["UPI-026"]
-
-# --- Discovery report (UPI-029 to UPI-034) ---
-
-[report]
-path = "docs/discovery-report.md"
-revision_line = "Rune revision: `<rev>`   (the revision the report was written against)"
-date_line = "Written: YYYY-MM-DD"
-item_heading = "## <id> <title>, with the id and title of roadmap.yaml"
-items = ["E0", "F-01", "F-02", "F-03", "F-43", "F-36", "E1", "F-04", "F-05", "F-06", "F-07", "F-08", "F-09"]
-labels = ["**Builds on:**", "**Adds:**", "**Gaps:**", "**Risks:**", "**Next step:**"]
-label_rule = "each item section contains each label at the start of a line, in this order; after Builds on and Gaps come inventory ids as values, or —"
-sections = ["## Upstream issues", "## Proposed changes", "## Questions for the owner"]
-issue_draft = "per entry whose Issue is not filed: a ### heading with the entry id, then the lines Title:, Reproducer: (upstream/src/<id>.rs and the test or doc test), Expected: and Actual:"
-change_entry = "per proposed change: the specification (<slug>@v<N>) or roadmap item it changes, the change, and the reason"
-grid_answer = "in the section of F-08: one line per capability of RKE-026, RKE-027 and RKE-059, saying met, partly met or not met by the entries kit_table and kit_editable_grid, and why"
-requirements = ["UPI-029", "UPI-030", "UPI-031", "UPI-032", "UPI-033", "UPI-034"]
-
-# --- Fitness functions this feature implements (UPI-035 to UPI-038) ---
+# --- Fitness function ---
 
 [[fitness]]
 id = "capability-matrix-paths"
-rule = "UPI-020 to UPI-028 on docs/capability-matrix.md, with areas and requirement ids from the concept catalog, features and targets from the architecture catalog, and inventory ids from docs/upstream-inventory.md"
-example_violation = "capability-matrix-paths: docs/capability-matrix.md:14: data-grid.export is available but has no example"
+rule = "docs/capability-matrix.md exists and has exactly one table with the header of matrix.header; every row has as many cells as the header, with contents as matrix.column defines; and UPI-022, UPI-026 and UPI-027 hold"
+example_violation = "capability-matrix-paths: docs/capability-matrix.md:14: RKE-032 is available but has no example"
 requirements = ["UPI-035", "RKA-069"]
 
-[[fitness]]
-id = "upstream-inventory"
-rule = "UPI-001 to UPI-004 and UPI-006 to UPI-019: the inventory's format, revision and required entries; the evidence package's manifest, lock file, files and naming; its formatting by fmt_command; then test_command, which must succeed with every test passed, no test ignored, at least one passed test per entry (for an entry of class N, a passed gap doc test counts), and for each entry with a gap a passed gap doc test or gap_ test"
-example_violation = "upstream-inventory: upstream/src/kit_table.rs: rune_kit::TableState of entry kit_table is not named in its module"
-requirements = ["UPI-036", "RKA-013", "RKA-071"]
-
 [output]
-fitness = "ok <id>  or  FAIL <id>  or  skip <id>: <roadmap item>"
-violation = "  <id>: <path>:<line>: <message>   (path relative to the root; :<line> left out where there is none)"
-order = "first the fitness functions implemented before this feature, in their order; then the functions of [[fitness]] above, in this order; then the functions still printed as skipped; each function's violations right after its line"
-not_skipped = "capability-matrix-paths is run and never printed as skipped"
-lines = "a violation of a file as a whole, such as a missing file, a manifest or the lock file, names the file without a line; a failed test command names upstream/Cargo.toml and the first failing test or compiler message"
-messages = "the text after <path>:<line>: is for people and not part of the contract; the identity, path and line are"
-requirements = ["UPI-037", "UPI-038"]
+line = "ok capability-matrix-paths  or  FAIL capability-matrix-paths"
+violation = "  capability-matrix-paths: docs/capability-matrix.md:<line>: <message>   (one line per violation, after the FAIL line; :<line> is left out for a missing document, table or row)"
+messages = "the text of <message> is for people and not part of the contract"
+exit = "cargo xtask fitness capability-matrix-paths exits with 0 for ok and 1 for FAIL"
+place = "part of cargo xtask fitness and cargo xtask check; no longer printed as skip"
 
-[[document]]
-path = "docs/upstream-inventory.md"
-requirements = ["UPI-001", "UPI-002", "UPI-003", "UPI-004", "UPI-005", "UPI-006", "UPI-007", "UPI-008", "UPI-009"]
-[[document]]
-path = "docs/capability-matrix.md"
-requirements = ["UPI-020", "UPI-021", "UPI-022", "UPI-023", "UPI-024", "UPI-025", "UPI-026", "UPI-027", "UPI-028"]
-[[document]]
-path = "docs/discovery-report.md"
-requirements = ["UPI-029", "UPI-030", "UPI-031", "UPI-032", "UPI-033", "UPI-034"]
+# --- Development note ---
+
+[note]
+path = "docs/dev-notes/F-01-upstream-inventory.md"
+questions = [
+  "Which grid capabilities of RKE-026, RKE-027 and RKE-059 do kit_table and kit_editable_grid meet, partly meet or not meet?",
+  "Which gaps affect which roadmap items of E0 and E1?",
+  "Which changes to a specification or to roadmap.yaml does the owner have to decide? None is a valid answer.",
+]
+requirements = ["UPI-042"]
