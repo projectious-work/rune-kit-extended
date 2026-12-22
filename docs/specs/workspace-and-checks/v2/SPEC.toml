@@ -1,7 +1,7 @@
 slug = "workspace-and-checks"
 kind = "feature"
 version = 2
-status = "draft"
+status = "frozen"
 supersedes = "workspace-and-checks@v1"
 basis = ["rune-kit-extended-architecture@v2"]
 roadmap = ["F-02"]
