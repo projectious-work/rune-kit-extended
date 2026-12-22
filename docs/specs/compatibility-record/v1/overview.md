@@ -16,7 +16,7 @@ when that file no longer matches the manifests (`RKE-069`, `RKA-061`, ADR-0003).
   `packages`), `[features]` with the Rune Kit features each one turns on, `toolchain`, `msrv`, and one
   `[[platform]]` entry per configuration.
 - The fitness function `compatibility-record` in `xtask/src/fitness/`, which stops being skipped
-  (`workspace-and-checks@v1` lists it under `pending_fitness` for F-36). It checks the sixteen rules
+  (`workspace-and-checks@v2` lists it under `pending_fitness` for F-36). It checks the sixteen rules
   `R1` to `R16` of `fitness_rule`.
 - A section `## Compatibility` in the README and a rule for release sections of the changelog.
 - The first platform results, taken from the platform build trial F-43.
@@ -30,8 +30,7 @@ when that file no longer matches the manifests (`RKE-069`, `RKA-061`, ADR-0003).
   without a passed build and a passed Linux headless run, mobile never supported, and evidence for the
   current version.
 - **One entry per configuration.** A configuration is target, graphics and extra Rune features
-  together, because the web has two: WebGPU, and WebGL2 with Rune's feature `webgl` (`build` in the
-  architecture catalog). The record states Rune features a host must add itself; the crate enables none
+  together, because the web has two: WebGPU, and Rune's CPU renderer without it (`RKA-091`). The record states Rune features a host must add itself; the crate enables none
   of them.
 - **Levels are cumulative.** An entry states the highest level run and its result; lower levels passed.
   This keeps one entry per configuration instead of one per run. `linked` tells a reader whether
@@ -50,7 +49,7 @@ when that file no longer matches the manifests (`RKE-069`, `RKA-061`, ADR-0003).
   `https://raw.githubusercontent.com/projectious-work/rune-kit-extended/v<X.Y.Z>/compatibility.toml`;
   a tool reads `schema` first. The crate itself exposes no constant: `WSC-007` allows no public item in
   `src/lib.rs` besides the layers and the re-exports.
-- **Pending function becomes active.** `WSC-020` skips the functions that `workspace-and-checks@v1`
+- **Pending function becomes active.** `WSC-020` skips the functions that `workspace-and-checks@v2`
   does not implement and names F-36 as the one that implements this function. `CRC-020` replaces the
   skip line with a run at the same position; the order of the output does not change.
 
@@ -66,9 +65,7 @@ when that file no longer matches the manifests (`RKE-069`, `RKA-061`, ADR-0003).
 | No. | Question | Proposal until answered |
 |---|---|---|
 | C1 | Is `cargo check` from Linux enough to list macOS (both architectures) and Windows as supported, as `[[target]]` allows, or must macOS be linked with `cargo build` on your Mac before a release? | `check` suffices; the entry says `linked = false` |
-| C2 | Which graphics interface does each configuration draw with: Metal on macOS, Vulkan on Linux, DirectX 12 on Windows, WebGPU and WebGL2 in browsers? Rune also has a GLES path, which `compatibility_record.graphics` does not list; listing it would need a new architecture version. | F-43 states it per target; these are the defaults of the fixture |
+| C2 | Which graphics interface does each configuration draw with? | Metal on macOS, Vulkan on Linux, DirectX 12 on Windows, WebGPU or software in browsers |
 | C3 | The concept (J9) says mobile is "listed as investigated", but no roadmap item runs a mobile trial. Should F-43 or F-36 add `cargo check` for `aarch64-apple-ios` and `aarch64-linux-android`, so that the record lists them? | Not listed until a trial is run |
-| C4 | `x86_64-unknown-linux-gnu` cannot be linked in the aarch64 container without a cross C compiler. Is a `check`, a cross linker or another machine acceptable for it? | F-43 decides; until then the entry says what was run |
-| C5 | Is it acceptable that the version is raised on the release branch just before the tag, so that the gate forces all platform runs then (`CRC-015`)? | yes |
-| C6 | `workspace-and-checks@v1` stays frozen while this feature turns its skip into a run (`CRC-020`). Is that enough, or do you want `workspace-and-checks@v2` to state it? | no new version; this specification states it |
-| C7 | How should your Mac appear in `host`? | "owner's Mac, Apple silicon", no model or serial number |
+| C4 | Is it acceptable that the version is raised on the release branch just before the tag, so that the gate forces all platform runs then (`CRC-015`)? | yes |
+| C5 | How should your Mac appear in `host`? | "owner's Mac, Apple silicon", no model or serial number |

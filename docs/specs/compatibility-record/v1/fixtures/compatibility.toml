@@ -1,5 +1,5 @@
 # Fixture of compatibility-record@v1: a record in the format of interfaces.toml.
-# TEST DATA, NOT EVIDENCE. The top-level values match the repository at commit 624f46e; the platform
+# TEST DATA, NOT EVIDENCE. The top-level values match the crate at version 0.0.0 on Rune 24916ef18c1f; the platform
 # results are invented for tests and say nothing about any platform. The real record is
 # compatibility.toml in the repository root.
 schema = 1
@@ -9,7 +9,7 @@ msrv = "1.99.1"
 
 [rune]
 git = "https://github.com/anomalyco/rune"
-rev = "834d403ecb1afe59c8ede55881e1de23bc844483"
+rev = "24916ef18c1ff7f7a22ba55e9cbd963193b0bb57"
 packages = ["rune", "rune-kit"]
 
 [features]
@@ -104,7 +104,7 @@ target = "wasm32-unknown-unknown"
 os = "web"
 architecture = "wasm32"
 graphics = "WebGPU"
-rune_features = []
+rune_features = ["web-browser"]
 tier = "supported"
 level = "build"
 result = "passed"
@@ -117,8 +117,8 @@ host = "Linux development container, aarch64"
 target = "wasm32-unknown-unknown"
 os = "web"
 architecture = "wasm32"
-graphics = "WebGL2"
-rune_features = ["webgl"]
+graphics = "software"
+rune_features = ["web-browser"]
 tier = "supported"
 level = "build"
 result = "passed"

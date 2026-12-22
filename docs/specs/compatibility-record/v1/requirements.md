@@ -2,10 +2,10 @@
 
 Normative, *EARS* style. IDs `CRC-NNN` are unique in this slug and never reused. Keys, values, rules
 and output formats are in `interfaces.toml`, which prevails for those values. **Architecture catalog**
-means `docs/specs/rune-kit-extended-architecture/v1/interfaces.toml`; **checks catalog** means
-`docs/specs/workspace-and-checks/v1/interfaces.toml`. **The record** means the file `compatibility.toml`
+means `docs/specs/rune-kit-extended-architecture/v2/interfaces.toml`; **checks catalog** means
+`docs/specs/workspace-and-checks/v2/interfaces.toml`. **The record** means the file `compatibility.toml`
 in the repository root. **Entry** means one `[[platform]]` table of the record. **Reached** is defined
-in `levels`. **The crate**, **target** and **level** are used as in `rune-kit-extended-architecture@v1`.
+in `levels`. **The crate**, **target** and **level** are used as in `rune-kit-extended-architecture@v2`.
 
 ## The record
 
@@ -16,7 +16,7 @@ in `levels`. **The crate**, **target** and **level** are used as in `rune-kit-ex
   SHALL raise `schema` as `record.schema_rule` says.
 - **CRC-003** The record's `version` SHALL equal the version of the crate in `Cargo.toml`.
 - **CRC-004** `rune.git` and `rune.rev` SHALL equal the Git URL and the full revision of every
-  dependency of `Cargo.toml` that has a `git` key, and every package of `Cargo.lock` that comes from
+  dependency of `Cargo.toml` that has a `git` key, in every dependency section, and every package of `Cargo.lock` that comes from
   `rune.git` SHALL come from `rune.rev`.
 - **CRC-005** `rune.packages` SHALL list, sorted, the names of the crate's normal dependencies that come
   from Git.
@@ -100,4 +100,4 @@ cryptography:** none; the Rune revision is a Git commit hash used as an identifi
 control.
 
 **Rules that do not apply (`PRF-036`):** `SDC-017` (no connections of its own; `cargo metadata` fetching
-dependencies is Cargo's, as in `workspace-and-checks@v1`) and `SDC-018` (no cryptography).
+dependencies is Cargo's, as in `workspace-and-checks@v2`) and `SDC-018` (no cryptography).

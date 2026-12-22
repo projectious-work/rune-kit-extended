@@ -2,8 +2,8 @@
 # It refines compatibility_record, [[target]] and the fitness function compatibility-record of the
 # architecture catalog; it changes none of them.
 catalog_version = 1
-architecture_catalog = "docs/specs/rune-kit-extended-architecture/v1/interfaces.toml"
-checks_catalog = "docs/specs/workspace-and-checks/v1/interfaces.toml"
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v2/interfaces.toml"
+checks_catalog = "docs/specs/workspace-and-checks/v2/interfaces.toml"
 mobile_os = ["iOS", "Android"]
 fixture = "docs/specs/compatibility-record/v1/fixtures/compatibility.toml: a record in this format; its platform results are test data, not evidence"
 
@@ -36,7 +36,7 @@ requirements = ["CRC-003"]
 key = "rune.git"
 type = "string"
 value = "the Git URL of the Rune repository, e.g. \"https://github.com/anomalyco/rune\""
-source = "the git of every dependency in [dependencies] and [dev-dependencies] of Cargo.toml that has a git key"
+source = "the git of every dependency of Cargo.toml that has a git key, in every dependency section, also those under [target]"
 requirements = ["CRC-004"]
 [[record_key]]
 key = "rune.rev"
@@ -97,7 +97,7 @@ value = "one value of compatibility_record.graphics in the architecture catalog:
 [[platform_key]]
 key = "rune_features"
 type = "array of strings, sorted, without duplicates; may be empty"
-value = "Rune features that a host adds for this configuration beyond build.rune_features, e.g. [\"webgl\"]; each is a feature of the package rune in cargo metadata"
+value = "Rune features that a host adds for this configuration beyond build.rune_features, e.g. [\"web-browser\"]; each is a feature of the package rune in cargo metadata"
 [[platform_key]]
 key = "tier"
 type = "string"
@@ -164,7 +164,7 @@ os = "web"
 
 [fitness]
 id = "compatibility-record"
-position = "first of the pending functions: after the last function of [[fitness]] in the checks catalog, before the skip lines of the functions still pending"
+position = "first of the pending functions: after the functions of [[fitness]] in the checks catalog and those of its extension_fitness, before the pending functions that follow it"
 runs = ["cargo metadata --format-version 1 --all-features, as no-theme-dependency runs it", "rustc --print target-list, in the repository root"]
 reads = ["compatibility.toml", "Cargo.toml", "Cargo.lock", "rust-toolchain.toml", "README.md", "CHANGELOG.md", "the architecture catalog", "this catalog"]
 output = "the output of the checks catalog: ok compatibility-record or FAIL compatibility-record, then one violation line per broken rule; violations name the file without a line"
@@ -191,9 +191,9 @@ example_violation = "compatibility-record: compatibility.toml: version is 0.1.0,
 requirements = ["CRC-003"]
 [[fitness_rule]]
 id = "R4"
-rule = "rune.rev has 40 lowercase hexadecimal characters; rune.git and rune.rev equal git and rev of every dependency of Cargo.toml that has a git key; every package of Cargo.lock whose source begins with git+<rune.git> ends in #<rune.rev>, and there is at least one"
+rule = "rune.rev has 40 lowercase hexadecimal characters; rune.git and rune.rev equal git and rev of every dependency of Cargo.toml that has a git key, in every dependency section, also those under [target]; every package of Cargo.lock whose source begins with git+<rune.git> ends in #<rune.rev>, and there is at least one"
 file = "compatibility.toml"
-example_violation = "compatibility-record: compatibility.toml: rune.rev 834d403e... differs from Cargo.lock (rune-kit at 1f2e3d4c...)"
+example_violation = "compatibility-record: compatibility.toml: rune.rev 24916ef1... differs from Cargo.lock (rune-kit at 1f2e3d4c...)"
 requirements = ["CRC-004"]
 [[fitness_rule]]
 id = "R5"
@@ -229,7 +229,7 @@ requirements = ["CRC-010"]
 id = "R10"
 rule = "no two entries have the same target, graphics and rune_features"
 file = "compatibility.toml"
-example_violation = "compatibility-record: compatibility.toml: platform wasm32-unknown-unknown (WebGL2, webgl) is listed twice"
+example_violation = "compatibility-record: compatibility.toml: platform wasm32-unknown-unknown (WebGPU, web-browser) is listed twice"
 requirements = ["CRC-011"]
 [[fitness_rule]]
 id = "R11"
@@ -259,13 +259,13 @@ requirements = ["CRC-015"]
 id = "R15"
 rule = "README.md has a section ## Compatibility (up to the next heading of level 2) that contains the text compatibility.toml and the full rune.rev"
 file = "README.md"
-example_violation = "compatibility-record: README.md: section ## Compatibility does not name the Rune revision 834d403ecb1afe59c8ede55881e1de23bc844483"
+example_violation = "compatibility-record: README.md: section ## Compatibility does not name the Rune revision 24916ef18c1ff7f7a22ba55e9cbd963193b0bb57"
 requirements = ["CRC-023"]
 [[fitness_rule]]
 id = "R16"
 rule = "if CHANGELOG.md has a heading ## [<version>] for the record's version, that section (up to the next heading of level 2) contains the first 12 characters of rune.rev"
 file = "CHANGELOG.md"
-example_violation = "compatibility-record: CHANGELOG.md: section [0.1.0] does not name Rune 834d403ecb1a"
+example_violation = "compatibility-record: CHANGELOG.md: section [0.1.0] does not name Rune 24916ef18c1f"
 requirements = ["CRC-024"]
 
 # --- Documents (CRC-023, CRC-024) ---

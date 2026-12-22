@@ -14,8 +14,8 @@ repository checked with `cargo xtask fitness --root <copy> compatibility-record`
    `features.export.rune_kit` is empty (`CRC-006`).
 5. `toolchain` and `msrv` are both the channel of `rust-toolchain.toml` (`CRC-007`).
 6. Each entry names target, os, architecture, graphics, tier, level, result, date, version and host;
-   every target of the architecture catalog appears; the web has one entry for WebGPU and one for WebGL2
-   with `rune_features = ["webgl"]` (`CRC-008`, `CRC-011`, `CRC-012`).
+   every target of the architecture catalog appears; the web has one entry for WebGPU and one for
+   software drawing, both with `rune_features = ["web-browser"]` (`CRC-008`, `CRC-011`, `CRC-012`).
 7. The README section `## Compatibility` names the file and the revision and shows the dependency lines
    to copy (`CRC-023`).
 
@@ -39,7 +39,7 @@ naming the file without a line, and the exit code is 1 (`CRC-018`).
    `target = "no-such-target"`; or `rune_features = ["no-such-feature"]`; or `date = "yesterday"`; or
    remove `host`: `R8` each (`CRC-008`).
 9. Set `level = "headless"` on an entry with `linked = false`: `R9` (`CRC-010`).
-10. Duplicate the WebGL2 entry: `R10` (`CRC-011`).
+10. Duplicate the WebGPU entry: `R10` (`CRC-011`).
 11. Remove every entry of `x86_64-pc-windows-msvc`: `R11` (`CRC-012`).
 12. Set `result = "failed"` on a supported entry at level `build`: `R12`. Set every Linux entry to level
     `build`: `R12` for the first supported entry (`CRC-013`).
@@ -49,13 +49,14 @@ naming the file without a line, and the exit code is 1 (`CRC-018`).
 15. Remove the revision from the README section: `R15` (`CRC-023`).
 16. Add a section `## [0.0.0]` to `CHANGELOG.md` without the revision: `R16`; add the first 12
     characters of `rune.rev`: no violation (`CRC-024`).
-17. The fixture `fixtures/compatibility.toml`, placed as `compatibility.toml` in a copy of commit
-    `624f46e` with the sections of `document`, passes (`CRC-018`).
+17. The fixture `fixtures/compatibility.toml`, placed as `compatibility.toml` in a copy whose
+    version, features, toolchain and Rune revision are those of the fixture, with the sections of
+    `document`, passes (`CRC-018`).
 
 ## J3 Run the gate
 
 1. `cargo xtask check` on a clean checkout prints `ok compatibility-record` after `ok build-settings`
-   and before `skip token-contract-complete: F-04`; the summary counts two skipped (`CRC-020`).
+   and before the line of `token-contract-complete`; it is not counted as skipped (`CRC-020`).
 2. `cargo xtask fitness compatibility-record` prints exactly its line and the summary (`CRC-021`).
 3. `cargo xtask fitness no-such-check` lists `compatibility-record` among the known identities and exits
    with 2 (`CRC-021`).
