@@ -653,14 +653,14 @@ const OUTSIDE: &str = "//! Outside.\nuse rune_kit::Kit;\nuse std::fs;\nuse crate
 
 /// The functions that read source files.
 #[cfg(unix)]
-const SCANNING: [&str; 7] = [
+// no-unsafe reads only src/lib.rs, so it does not scan sources.
+const SCANNING: [&str; 6] = [
     "model-without-rune",
     "module-dependencies",
     "render-boundary",
     "no-literal-color",
     "no-ambient-access",
     "no-glob-reexport",
-    "no-unsafe",
 ];
 
 #[cfg(unix)]

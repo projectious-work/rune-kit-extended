@@ -1240,7 +1240,9 @@ fn rtr026_data_outside_the_viewport_is_left_out() {
     plot.add_layer(candles(
         "c",
         &[
+            // Bodies are 0.7 times the smallest distance wide: 0.7 here, so none reaches the window.
             candle(1, 1.0, 2.0, 1.0, 2.0),
+            candle(2, 1.0, 2.0, 1.0, 2.0),
             candle(30, 1.0, 2.0, 1.0, 2.0),
         ],
     ))
