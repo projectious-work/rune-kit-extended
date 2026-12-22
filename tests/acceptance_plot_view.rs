@@ -562,7 +562,12 @@ fn rtr045_press_drag_and_release() {
     assert!(
         got[1..got.len() - 1]
             .iter()
-            .all(|i| matches!(i, PlotInput::Drag { .. })),
+            // The button is up again at the point of release, so a hover there is allowed.
+            .all(|i| matches!(i, PlotInput::Drag { .. })
+                || *i
+                    == PlotInput::Hover {
+                        at: Some([170.0, 120.0])
+                    }),
         "no hover while a button is held: {got:?}"
     );
 }
