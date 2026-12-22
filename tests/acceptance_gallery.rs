@@ -185,6 +185,9 @@ fn names(rt: &Rt, role: &str) -> Vec<String> {
     nodes(rt, role).into_iter().map(|n| n.0).collect()
 }
 
+/// The accessibility output's name of the role `radio`, as `radio-group` is for `radiogroup`.
+const RADIO: &str = "radio-button";
+
 fn has_state(rt: &Rt, role: &str, name: &str, state: &str) -> bool {
     nodes(rt, role)
         .iter()
@@ -223,6 +226,7 @@ fn ticks(rt: &Rt, scene: &str) -> Vec<String> {
     let mut found: Vec<(String, String)> = rt
         .elements()
         .into_iter()
+        .filter(|e| !e.exiting)
         .filter_map(|e| {
             let key = e.key.clone()?;
             let i = key.strip_prefix(&prefix)?.to_owned();
@@ -432,9 +436,9 @@ fn gal009_left_and_right_change_the_appearance() {
     click(&mut rt, "appearance/light");
     tab_to(&mut rt, |k| k.starts_with("appearance/"));
     press(&mut rt, Key::Right, false);
-    assert!(has_state(&rt, "radio", "Dark", "checked"));
+    assert!(has_state(&rt, RADIO, "Dark", "checked"));
     press(&mut rt, Key::Left, false);
-    assert!(has_state(&rt, "radio", "Light", "checked"));
+    assert!(has_state(&rt, RADIO, "Light", "checked"));
 }
 
 // --- GAL-003, GAL-006: overview and video ---
@@ -554,7 +558,8 @@ fn gal009_a_plot_button_works_from_the_keyboard() {
     let mut rt = on_page("plot");
     let before = picture(&mut rt, "mixed").1;
     tab_to(&mut rt, |k| k == "control/mixed/Zoom in");
-    press(&mut rt, Key::Enter, false);
+    // Space presses a button on every platform; Return only where the platform's convention says so.
+    press(&mut rt, Key::Text(" ".into()), false);
     assert!(differing(&before, &picture(&mut rt, "mixed").1) > 0);
 }
 
