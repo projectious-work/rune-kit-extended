@@ -14,7 +14,7 @@ decoder and was not observed).
 | ID | Capability | Items | Features | Class | Gap | Roadmap |
 |---|---|---|---|---|---|---|
 | `kit_ext` | token groups as typed extensions of the Kit | `rune_kit::KitExt`, `rune_kit::Kit::ext`, `rune_kit::Kit::with_ext` | — | `E` | — | `F-04` |
-| `canvas_shapes` | drawing shapes, clipped to the element | `rune::canvas`, `rune::Shape`, `rune::El::clip_rounded` | — | `E` | The frame snapshot records no canvas shape, only that it dropped one, so a headless test cannot read drawn marks from it | `F-03`, `F-10`, `F-11` |
+| `canvas_shapes` | drawing shapes, clipped to the element | `rune::canvas`, `rune::Shape`, `rune::El::clip_rounded` | `rune/uber-shaders` | `E` | The frame snapshot records no canvas shape, only that it dropped one, so a headless test cannot read drawn marks from it | `F-03`, `F-10`, `F-11` |
 | `pointer_input` | pointer position in the element's own points | `rune::El::on_pointer_move_local`, `rune::PointerEvent` | — | `R` | — | `F-03`, `F-10`, `F-11` |
 | `wheel_input` | wheel events on a drawing | `rune::El::on_wheel`, `rune::Runtime::wheel_event`, `rune::WheelEvent` | — | `R` | — | `F-03`, `F-10`, `F-11` |
 | `text_measure` | measuring text for labels and ticks | `rune::text::measure` | — | `R` | — | `F-10`, `F-11` |
@@ -29,6 +29,8 @@ decoder and was not observed).
 
 ## Notes
 
+- `canvas_shapes`: a real window needs the Cargo feature `rune/uber-shaders` to draw lines and
+  triangles; without it Rune skips them. Headless tests do not show this.
 - `canvas_shapes`: a shape is not limited to its element by itself; a component must call
   `clip_rounded`. Rendering pixels on the CPU (`rune/cpu-boot`, `rune/png`) may let a test see drawn
   marks; this inventory did not try it.
