@@ -412,6 +412,10 @@ fn content(state: &Gallery, cx: &mut Cx<Gallery>, k: &rune_kit::Kit) -> El {
 
 /// The view of the gallery.
 pub fn view(state: &Gallery, cx: &mut Cx<Gallery>) -> El {
+    // A browser's users expect Enter to press a button; a desktop keeps its own convention.
+    if platform::BROWSER {
+        cx.press_on_return();
+    }
     let k = state.appearance().kit();
     let drawing = platform::drawing(cx.renderer_kind(), cx.gpu_adapter_info());
     let adapter = cx

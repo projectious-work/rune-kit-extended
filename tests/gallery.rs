@@ -8,11 +8,14 @@
 #[path = "../examples/gallery/app.rs"]
 mod app;
 
+use std::collections::BTreeSet;
 use std::path::PathBuf;
 
 use app::{Appearance, Gallery, PAGES, Page, Scene};
 use rune::render::cpu_boot::{CpuPainter, Scene as Picture, Target, attach_text};
-use rune::{Env, Key, KeyEvent, Runtime};
+use rune::{Cx, El, Env, Key, KeyEvent, Runtime, el};
+use rune_kit_extended::model::plot::PlotInput;
+use rune_kit_extended::rune_kit::Kit;
 use serde_json::Value;
 
 const SIZE: (u32, u32) = (1200, 800);
@@ -92,10 +95,11 @@ fn snapshot(rt: &mut Runtime<Gallery>, name: &str) {
     snapshot_at(rt, SIZE, name);
 }
 
-fn snapshot_at(rt: &mut Runtime<Gallery>, size: (u32, u32), name: &str) {
+/// The picture of the frame as RGBA bytes.
+fn picture<S>(rt: &mut Runtime<S>, size: (u32, u32)) -> Vec<u8> {
     let mut painter = CpuPainter::new(2);
     let _ = painter.fill_masks(&mut rt.text.atlas);
-    let picture = Picture::new(
+    let scene = Picture::new(
         &rt.instances,
         &rt.text.atlas,
         &rt.images,
@@ -105,10 +109,41 @@ fn snapshot_at(rt: &mut Runtime<Gallery>, size: (u32, u32), name: &str) {
     .srgb_blend(true)
     .fade_stops(rt.fade_stops());
     let mut pixels = vec![0_u8; (size.0 * size.1 * 4) as usize];
-    let _ = painter.paint(&picture, &mut Target::new(&mut pixels, size.0, size.1));
+    let _ = painter.paint(&scene, &mut Target::new(&mut pixels, size.0, size.1));
+    // The CPU painter writes B, G, R, A.
+    for pixel in pixels.as_chunks_mut::<4>().0 {
+        pixel.swap(0, 2);
+    }
+    pixels
+}
+
+fn snapshot_at(rt: &mut Runtime<Gallery>, size: (u32, u32), name: &str) {
+    let pixels = picture(rt, size);
     let folder = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("target/gallery/snapshots");
     let png = rune::image::encode_png_rgba8(size.0, size.1, &pixels).unwrap();
     write(&folder, &format!("{name}.png"), &png);
+}
+
+#[test]
+fn the_pictures_have_red_and_blue_in_place() {
+    fn accent(_: &(), _: &mut Cx<()>) -> El {
+        el().w_full().h_full().fill(Kit::neutral(false).c.bg_accent)
+    }
+    let mut rt = Runtime::new((), accent, (8.0, 8.0), Env::new(false, 1.0));
+    rt.set_srgb_blend(true);
+    rt.frame(0.0);
+    let pixels = picture(&mut rt, (8, 8));
+    let colour = Kit::neutral(false).c.bg_accent;
+    for (got, want) in pixels[..3].iter().zip([colour.r, colour.g, colour.b]) {
+        // A Kit color is linear light; the picture holds sRGB.
+        let srgb = 1.055 * want.powf(1.0 / 2.4) - 0.055;
+        let want = (srgb * 255.0).round() as u8;
+        assert!(
+            got.abs_diff(want) <= 2,
+            "{:?} is not {colour:?}",
+            &pixels[..3]
+        );
+    }
 }
 
 #[allow(clippy::disallowed_methods)]
@@ -305,4 +340,85 @@ fn the_pointer_is_described_in_the_hover_text() {
     rt.pointer_move(x, y);
     settle(&mut rt);
     assert_ne!(shown_text(&rt, "hover-text"), "Nothing under the pointer");
+}
+
+#[test]
+fn the_pointer_can_be_on_every_layer_of_the_first_scene() {
+    let mut rt = run(false);
+    shows(&mut rt, Page::Plot);
+    let plot = &rt.state.plots().get(Scene::Mixed).unwrap().state;
+    let (width, height) = plot.scene().size();
+    let mut found = BTreeSet::new();
+    for y in (0..height as u32).step_by(3) {
+        for x in 0..width as u32 {
+            let hit = plot.hit([x as f32, y as f32]);
+            found.extend(hit.map(|hit| hit.layer.as_str().to_owned()));
+        }
+    }
+    assert_eq!(found, ["bars", "line", "points"].map(str::to_owned).into());
+}
+
+#[test]
+fn zooming_out_stops_at_ten_times_the_data() {
+    let mut rt = run(false);
+    shows(&mut rt, Page::Plot);
+    for scene in Scene::ALL {
+        let all = x_window(&rt, scene);
+        let most = 10.0 * (all.1 - all.0) * 1.000_001;
+        for _ in 0..8 {
+            click(&mut rt, &format!("control/{}/Zoom out", scene.id()));
+        }
+        let now = x_window(&rt, scene);
+        assert!(now.1 - now.0 <= most, "{} by button", scene.id());
+        if scene != Scene::Gantt {
+            let wheel = PlotInput::Wheel {
+                at: [10.0, 10.0],
+                dx: 0.0,
+                dy: -5000.0,
+            };
+            rt.state.plot_input(scene, wheel);
+            let now = x_window(&rt, scene);
+            assert!(now.1 - now.0 <= most, "{} by wheel", scene.id());
+        }
+    }
+}
+
+#[test]
+fn every_task_is_named_and_no_date_is_cut_off_while_the_footer_shows() {
+    let mut rt = run(false);
+    rt.state.start_recording(false, None);
+    shows(&mut rt, Page::Plot);
+    let elements = rt.elements();
+    let ticks = |plot: &str, axis: &str| {
+        let start = format!("plot/{plot}/{axis}-tick-");
+        elements
+            .iter()
+            .filter(|e| e.key.as_deref().is_some_and(|k| k.starts_with(&start)))
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(ticks("gantt", "y").len(), 12);
+    for scene in ["mixed", "candles", "gantt"] {
+        let plot = rt.element_details(&format!("plot/{scene}")).is_some();
+        let area = elements
+            .iter()
+            .find(|e| e.key.as_deref() == Some(&format!("plot/{scene}")))
+            .unwrap();
+        assert!(plot && !ticks(scene, "x").is_empty());
+        for label in ticks(scene, "x") {
+            let (left, right) = (label.rect[0], label.rect[0] + label.rect[2]);
+            assert!(
+                left >= area.rect[0] && right <= area.rect[0] + area.rect[2],
+                "{:?} of {scene} leaves the plot",
+                label.key
+            );
+        }
+    }
+}
+
+#[test]
+fn the_current_page_is_told_to_the_browser() {
+    let mut rt = run(false);
+    shows(&mut rt, Page::Video);
+    let tree = rt.accessibility_json().to_string();
+    assert_eq!(tree.matches("\"current\":\"page\"").count(), 1, "{tree}");
 }
