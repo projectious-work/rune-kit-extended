@@ -1,0 +1,709 @@
+# Interface catalog of rune-kit-extended-architecture (architecture v2).
+# Nothing here is implemented yet. Feature specifications add each component's builder methods.
+catalog_version = 1
+
+# Modules compiled with every feature set (RKA-007).
+always_compiled = ["model.base", "view.tokens", "view.messages"]
+
+# --- Quality goals (RKA-001) ---
+
+[[quality_goal]]
+rank = 1
+characteristic = "maintainability: modifiability"
+scenario = "A new Rune revision renames or removes a drawing or input function."
+measure = "The model layer is unchanged, and drawing and input changes stay in view.render."
+requirements = ["RKA-003", "RKA-006", "RKA-011"]
+
+[[quality_goal]]
+rank = 2
+characteristic = "performance efficiency: time behaviour"
+scenario = "A user scrolls, zooms or moves the pointer over a large data set."
+measure = "95th-percentile frame time of at most 16.7 ms for every workload on the reference desktop."
+requirements = ["RKA-031", "RKA-032", "RKA-047", "RKA-049"]
+
+[[quality_goal]]
+rank = 3
+characteristic = "maintainability: testability"
+scenario = "A developer changes a filter, scale or interval rule."
+measure = "The tests that cover it need no GPU, window or theme, and rebuild within build_budget."
+requirements = ["RKA-003", "RKA-051", "RKA-080"]
+
+# --- Containers ---
+
+[[crate]]
+id = "rune-kit-extended"
+package = "rune-kit-extended"
+released = "Git tag"
+purpose = "models, algorithms, Rune components, tokens, rendering and the story catalogue"
+may_depend_on = ["rune", "rune-kit", "jiff", "png", "serde", "serde_json", "thiserror"]
+dev_dependencies = ["rune-headless"]
+
+# Packages for scenes and simulation (RKA-086 to RKA-090; ADR-0008). They do not exist before the roadmap
+# phase E6; its feature specifications define their modules and features.
+[[companion]]
+package = "rune-kit-extended-sim"
+path = "crates/sim/"
+purpose = "simulation clock, commands, snapshots and replay; physics as options"
+may_depend_on = ["serde", "thiserror", "optional entity and physics libraries"]
+uses_rune = false
+
+[[companion]]
+package = "rune-kit-extended-scene"
+path = "crates/scene/"
+purpose = "2D and 3D scene views, cameras, picking, scene tokens, object list"
+may_depend_on = ["rune-kit-extended", "rune-kit-extended-sim (optional)", "rune", "rune-kit", "scene file and math libraries"]
+uses_rune = true
+
+# Layers inside the crate (RKA-003). The model layer may use only the listed crates.
+[[layer]]
+id = "model"
+modules = "model.*"
+path = "src/model/"
+may_use = ["jiff", "serde", "serde_json", "thiserror"]
+
+[[layer]]
+id = "view"
+modules = "view.*"
+path = "src/view/"
+may_use = ["rune", "rune-kit", "jiff", "png", "serde", "thiserror"]
+
+[[example]]
+name = "gallery"
+required_features = "all"
+purpose = "gallery and workbench examples, run in a window through rune::run (RKA-053)"
+
+# --- Build settings (RKA-076 to RKA-080; ADR-0007) ---
+
+[build]
+rune_features = ["a11y-tree", "accessibility"]
+rune_test_features = ["headless", "json"]
+# The window of the gallery example comes from rune::run, which full-runtime provides; rune-kit enables
+# full-runtime. On wasm32 Rune draws with WebGPU, or with its CPU renderer without it (RKA-091). Further
+# features that a target needs are found by the platform trial and recorded in compatibility.toml.
+jiff = { default-features = false, features = ["std", "tzdb-bundle-always"] }
+dependency_profile = { profile = "dev", debug = false, codegen-units = 16 }
+linux_linker = "lld"
+target_dir = "target/ in the workspace, ignored by Git"
+
+[build_budget]
+machine = "development container, 8 cores, 10 GB memory, build folder in the workspace (measurement there pending, platform trial F-43)"
+cold_build_tests_all_features_s = 300
+rebuild_after_test_change_s = 10
+measured = "2026-12-20, Rune 834d403, three features, build folder on the container disk: cold 146 s, rebuild 1.8 to 2.3 s; not yet measured in the workspace folder"
+
+# --- Modules (RKA-005). An empty list means: no other module of this product. ---
+
+[[module]]
+id = "model.base"
+provides = ["Id", "RequestId", "Loadable", "Applied", "ModelError", "Limits", "LinkContext (shared filter, selection and viewport)"]
+depends_on = []
+
+[[module]]
+id = "model.time"
+provides = ["Date", "Instant", "Zone", "Interval", "WorkCalendar", "calendar ticks"]
+depends_on = ["model.base"]
+
+[[module]]
+id = "model.form"
+provides = ["FormState", "FieldState", "validation rules", "date fields and cross-field date rules (when model.time is compiled)"]
+depends_on = ["model.base"]
+optional_depends_on = ["model.time"]
+
+[[module]]
+id = "model.grid"
+provides = ["CellValue", "ColumnSpec", "SortSpec", "FilterSpec", "GroupSpec", "Aggregate", "ViewConfig", "RowPlan", "copy and paste as tab-separated text"]
+depends_on = ["model.base", "model.time", "model.export"]
+
+[[module]]
+id = "model.export"
+provides = ["delimited text reader and writer (delimited_text)", "formula neutralization"]
+depends_on = ["model.base"]
+
+[[module]]
+id = "model.plot"
+provides = ["Scale", "Ticks", "Viewport", "Transform", "Scene", "PaintRole", "HitRegion", "EngineStats"]
+depends_on = ["model.base", "model.time"]
+
+[[module]]
+id = "model.chart"
+provides = ["Series", "ChartSpec", "chart layout", "chart summary", "tabular alternative"]
+depends_on = ["model.base", "model.time", "model.plot"]
+
+[[module]]
+id = "model.plan"
+provides = ["Task", "Dependency", "Resource", "Assignment", "Plan", "plan layout", "cycle detection"]
+depends_on = ["model.base", "model.time", "model.plot"]
+
+[[module]]
+id = "model.embed"
+provides = ["ChartBlock", "PlanBlock", "block validation"]
+depends_on = ["model.base", "model.time", "model.chart", "model.plan"]
+
+[[module]]
+id = "view.tokens"
+provides = ["token groups, each compiled with the feature that uses it"]
+depends_on = []
+
+[[module]]
+id = "view.messages"
+provides = ["Messages", "Locale", "number formatters and parsers", "date formatters (when model.time is compiled)"]
+depends_on = ["model.base"]
+optional_depends_on = ["model.time"]
+
+[[module]]
+id = "view.render"
+provides = ["scene painting", "paint role resolution", "pointer and wheel translation", "text measurement"]
+depends_on = ["model.base", "model.plot", "view.tokens"]
+
+[[module]]
+id = "view.patterns"
+provides = ["form layout", "PropertyInspector", "Pagination", "Breadcrumbs", "Stepper", "CommandPalette", "state presets"]
+depends_on = ["model.base", "model.form", "view.tokens", "view.messages"]
+
+[[module]]
+id = "view.grid"
+provides = ["DataGrid", "DataGridState", "DataGridEvent", "column manager", "filter bar"]
+depends_on = ["model.base", "model.time", "model.grid", "view.tokens", "view.messages", "view.patterns"]
+optional_depends_on = ["view.export"]
+
+[[module]]
+id = "view.charts"
+provides = ["ChartView", "ChartState", "ChartEvent", "Sparkline"]
+depends_on = ["model.base", "model.time", "model.plot", "model.chart", "view.tokens", "view.messages", "view.render", "view.patterns"]
+optional_depends_on = ["view.export"]
+
+[[module]]
+id = "view.planning"
+provides = ["GanttView", "RoadmapView", "CalendarView", "ResourceView", "their state and event types"]
+depends_on = ["model.base", "model.time", "model.plot", "model.plan", "view.tokens", "view.messages", "view.render", "view.patterns"]
+
+[[module]]
+id = "view.document"
+provides = ["DocumentView", "DocumentState", "DocumentEvent", "ResourceResolver", "block renderer registration"]
+depends_on = ["model.base", "view.tokens", "view.messages", "view.patterns"]
+
+[[module]]
+id = "view.graph"
+provides = ["DiagramView", "read-only graph view"]
+depends_on = ["model.base", "view.tokens", "view.messages", "view.patterns"]
+
+[[module]]
+id = "view.export"
+provides = ["export actions: delimited text, PNG capture through Rune"]
+depends_on = ["model.base", "model.export", "view.messages"]
+
+[[module]]
+id = "view.workbench"
+provides = ["DashboardLayout", "DashboardState", "application layout recipes on Rune Kit's Dock, SplitView and MasterDetail"]
+depends_on = ["model.base", "view.tokens", "view.messages", "view.patterns"]
+
+[[module]]
+id = "view.embed"
+provides = ["chart block renderer", "plan block renderer"]
+depends_on = ["model.embed", "view.document", "view.charts", "view.planning", "view.messages", "view.patterns"]
+
+[[module]]
+id = "view.stories"
+provides = ["story catalogue of the enabled features (shape Story)"]
+depends_on = ["model.base", "view.tokens", "view.messages"]
+optional_depends_on = ["view.patterns", "view.workbench", "view.grid", "view.charts", "view.planning", "view.document", "view.graph", "view.embed", "view.export"]
+
+# --- Cargo features of the crate (RKA-007) ---
+
+
+[[feature]]
+name = "patterns"
+enables = []
+modules = ["model.form", "view.patterns"]
+rune_kit_features = ["menu"]
+
+[[feature]]
+name = "workbench"
+enables = ["patterns"]
+modules = ["view.workbench"]
+rune_kit_features = ["shell-layout"]
+
+[[feature]]
+name = "data-grid"
+enables = ["patterns"]
+modules = ["model.time", "model.export", "model.grid", "view.grid"]
+rune_kit_features = ["table"]
+
+[[feature]]
+name = "charts-core"
+enables = ["patterns"]
+modules = ["model.time", "model.plot", "model.chart", "view.render", "view.charts"]
+rune_kit_features = []
+families = ["line", "step", "area", "bar", "scatter", "sparkline", "reference lines and bands"]
+
+[[feature]]
+name = "charts-financial"
+enables = ["charts-core"]
+modules = []
+rune_kit_features = []
+families = ["candlestick", "OHLC", "volume", "moving-average overlay", "linked panes"]
+
+[[feature]]
+name = "charts-statistical"
+enables = ["charts-core"]
+modules = []
+rune_kit_features = []
+families = ["histogram", "box plot", "density", "heatmap", "waterfall", "Pareto"]
+
+[[feature]]
+name = "charts-network"
+enables = ["charts-core"]
+modules = []
+rune_kit_features = []
+families = ["Sankey", "chord", "directed graph", "treemap"]
+
+[[feature]]
+name = "planning"
+enables = ["patterns"]
+modules = ["model.time", "model.plot", "model.plan", "view.render", "view.planning"]
+rune_kit_features = ["table"]
+
+[[feature]]
+name = "document-view"
+enables = ["patterns"]
+modules = ["view.document"]
+rune_kit_features = ["markdown"]
+
+[[feature]]
+name = "diagrams"
+enables = ["patterns"]
+modules = ["view.graph"]
+rune_kit_features = ["mermaid", "node-graph", "zoom-pan"]
+
+[[feature]]
+name = "embeds"
+enables = ["document-view", "charts-core", "planning"]
+modules = ["model.embed", "view.embed"]
+rune_kit_features = []
+
+[[feature]]
+name = "export"
+enables = []
+modules = ["model.export", "view.export"]
+rune_kit_features = []
+effect = "file export actions (CSV, TSV, PNG) in the grid and in charts, where those features are enabled; copy and paste in the grid work without it"
+
+[[feature]]
+name = "stories"
+enables = []
+modules = ["view.stories"]
+rune_kit_features = []
+
+[[feature]]
+name = "serde"
+enables = []
+modules = []
+rune_kit_features = []
+effect = "serialization of view configuration types"
+
+# --- Shared shapes ---
+
+[[shape]]
+id = "view"
+rule = "Every stateful view follows this shape; names are <View>, <View>State, <View>Event."
+rust = """
+View::new(key, |s: &S| &s.view_state, |s: &mut S| &mut s.view_state, |s: &S| host_model)
+    .on_event(|s: &mut S, event: ViewEvent, tx: &mut Tx| { /* host applies or ignores it */ })
+    .build(&state, &kit) // -> El
+"""
+requirements = ["RKA-014", "RKA-015", "RKA-016"]
+
+[[shape]]
+id = "Loadable"
+variants = ["Loading", "Ready(T)", "Empty", "Failed(message)"]
+requirements = ["RKA-022"]
+
+[[shape]]
+id = "Applied"
+variants = ["Accepted", "Stale"]
+requirements = ["RKA-021"]
+
+[[shape]]
+id = "Proposal"
+fields = ["id", "before", "after"]
+requirements = ["RKA-016"]
+
+[[shape]]
+id = "Cancelled"
+fields = ["request_id"]
+requirements = ["RKA-066"]
+
+[[shape]]
+id = "Story"
+fields = ["id (stable, e.g. grid.basic.selection)", "component", "variant", "states", "feature", "fixture and seed", "accessibility controls", "expected roles and names", "build(&Kit) -> El"]
+requirements = ["RKA-063", "RKA-064", "RKA-073"]
+
+# --- Extension points (RKA-067) ---
+
+[[extension_point]]
+name = "CellRenderer"
+module = "view.grid"
+[[extension_point]]
+name = "CellEditor"
+module = "view.grid"
+[[extension_point]]
+name = "FilterOperator"
+module = "model.grid"
+[[extension_point]]
+name = "Aggregator"
+module = "model.grid"
+[[extension_point]]
+name = "RowSource"
+module = "model.grid"
+note = "synchronous in-memory source; remote data uses the request events of RKA-020"
+[[extension_point]]
+name = "Formatter"
+module = "view.messages"
+[[extension_point]]
+name = "Mark"
+module = "model.plot"
+note = "turns series data and scales into scene primitives"
+[[extension_point]]
+name = "Tooltip"
+module = "view.charts"
+[[extension_point]]
+name = "Decoration"
+module = "view.planning"
+[[extension_point]]
+name = "BlockRenderer"
+module = "view.document"
+
+# --- Compatibility record (RKA-061) ---
+
+[compatibility_record]
+path = "compatibility.toml"
+fields = ["version", "rune.git", "rune.rev", "rune.packages", "features (with the Rune Kit features each enables)", "toolchain", "msrv", "platforms (os, architecture, graphics, level: build and headless or native inspection, date, result)"]
+levels = ["build: the crate builds for the target", "headless: the headless test suite also passed on the target itself", "inspected: the gallery example was also run and inspected there (RKA-053)"]
+graphics = ["Metal", "Vulkan", "DirectX 12", "WebGPU", "software"]
+tiers = ["supported", "investigated"]
+
+# Targets of RKA-079. "build" links where the host can; "check" type-checks without linking.
+[[target]]
+triple = "x86_64-unknown-linux-gnu"
+host = "Linux"
+command = "cargo build --all-features --target x86_64-unknown-linux-gnu"
+[[target]]
+triple = "aarch64-unknown-linux-gnu"
+host = "Linux"
+command = "cargo build --all-features --target aarch64-unknown-linux-gnu"
+[[target]]
+triple = "aarch64-apple-darwin"
+host = "Linux (check) or macOS (build)"
+command = "cargo check --all-features --target aarch64-apple-darwin; cargo build on macOS"
+[[target]]
+triple = "x86_64-apple-darwin"
+host = "Linux (check) or macOS (build)"
+command = "cargo check --all-features --target x86_64-apple-darwin; cargo build on macOS"
+[[target]]
+triple = "x86_64-pc-windows-msvc"
+host = "Linux (check)"
+command = "cargo check --all-features --target x86_64-pc-windows-msvc"
+[[target]]
+triple = "wasm32-unknown-unknown"
+host = "Linux"
+command = "cargo build --all-features --target wasm32-unknown-unknown"
+browsers = "current stable Chrome, Edge, Firefox and Safari; WebGPU, or Rune's CPU renderer without it"
+
+# --- Delimited text (RKA-059) ---
+
+[delimited_text]
+standard = "RFC 4180"
+csv_delimiter = ","
+tsv_delimiter = "tab"
+quote = "double quote; a field is quoted when it contains the delimiter, a double quote, CR or LF, or begins or ends with a space; a quote inside is doubled"
+line_ending = "CRLF"
+encoding = "UTF-8 without byte order mark"
+header = "one row of column titles, on by default"
+missing = "empty field"
+boolean = "true or false"
+integer = "decimal digits with a leading minus sign when negative"
+decimal = "digits with a full stop as separator and exactly the value's scale, e.g. -12.50"
+float = "the shortest text that reads back to the same f64, with a full stop, e.g. -1.5 or 1e-7"
+date = "ISO 8601 calendar date, YYYY-MM-DD"
+instant = "RFC 3339 in UTC with Z"
+import = "the same rules; paste_bytes and paste_cells apply"
+
+# --- Options whose names this specification fixes; feature specifications add the others ---
+
+[[option]]
+name = "neutralize_formulas"
+on = "delimited text export"
+default = true
+requirements = ["RKA-059"]
+[[option]]
+name = "schema_version"
+on = "every serialized view configuration, as a u32 field"
+default = 1
+requirements = ["RKA-018"]
+[[option]]
+name = "missing"
+on = "line and area series"
+values = ["gap", "interpolate"]
+default = "gap"
+requirements = ["RKE-034"]
+[[option]]
+name = "follow_latest"
+on = "chart viewport"
+default = false
+requirements = ["RKE-036"]
+
+# --- Measurement (RKA-047, RKA-070) ---
+
+[measurement]
+frame_time = "time from the start of Rune's frame (input handling) to the end of painting, without waiting for the display, in a windowed release build"
+source = "Rune Kit's frame-profile feature; the harness is fixed by the rendering trial F-03 and named in docs/performance.md"
+percentiles = [50, 95, 99]
+
+# --- Token contract (RKA-062) ---
+
+[token_entry]
+document = "docs/token-contract.md"
+fields = ["group", "field", "purpose", "type", "unit", "neutral derivation", "appearances and states", "when omitted"]
+
+# --- Repository documents ---
+
+[[doc]]
+path = "docs/upstream-inventory.md"
+content = "for each Rune capability: module, feature, public items, example and test evidence; R, E, N or V"
+requirements = ["RKA-013", "RKA-071"]
+[[doc]]
+path = "docs/capability-matrix.md"
+requirements = ["RKA-069"]
+[[doc]]
+path = "docs/token-contract.md"
+requirements = ["RKA-062"]
+[[doc]]
+path = "docs/performance.md"
+requirements = ["RKA-048", "RKA-070"]
+
+# --- Values (RKA-024) ---
+
+[[value]]
+kind = "CellValue"
+variants = ["Missing", "Text", "Boolean", "Integer (i64)", "Decimal (i128 mantissa, u8 scale)", "Float (finite f64)", "Date", "Instant"]
+
+# --- Errors (RKA-026) ---
+
+[[error]]
+code = "duplicate_id"
+meaning = "an identity occurs twice in one collection"
+[[error]]
+code = "unknown_id"
+meaning = "a reference names an identity that does not exist"
+[[error]]
+code = "non_finite"
+meaning = "a number is NaN or infinite"
+[[error]]
+code = "invalid_interval"
+meaning = "an interval ends before it starts"
+[[error]]
+code = "out_of_order"
+meaning = "samples that must be ordered by time are not"
+[[error]]
+code = "invalid_domain"
+meaning = "a scale cannot show the domain, such as zero on a logarithmic scale"
+[[error]]
+code = "invalid_candle"
+meaning = "open or close lies outside low to high"
+[[error]]
+code = "dependency_cycle"
+meaning = "task dependencies form a cycle; carries the task identities"
+[[error]]
+code = "overflow"
+meaning = "an exact sum exceeds the decimal range"
+[[error]]
+code = "limit_exceeded"
+meaning = "input is larger than a limit; carries the limit's name"
+[[error]]
+code = "invalid_block"
+meaning = "an embedded block is not valid JSON, or does not match its schema; carries the byte offset or the path in the block"
+[[error]]
+code = "unknown_zone"
+meaning = "a time zone name is not in the built-in database"
+[[error]]
+code = "invalid_number"
+meaning = "locale number text cannot be parsed"
+[[error]]
+code = "paste_shape"
+meaning = "a pasted range does not fit the target cells; nothing is proposed"
+[[error]]
+code = "invalid_lag"
+meaning = "a dependency lag is not a whole number of minutes, or exceeds 3,650 days in either direction"
+[[error]]
+code = "unsupported_version"
+meaning = "stored or embedded data has an unknown schema version"
+
+# --- Limits for untrusted input (RKA-056). The host can change each one. ---
+
+[[limit]]
+name = "document_bytes"
+default = 8388608
+[[limit]]
+name = "diagram_bytes"
+default = 262144
+[[limit]]
+name = "embed_bytes"
+default = 262144
+[[limit]]
+name = "embed_depth"
+default = 16
+[[limit]]
+name = "embed_items"
+default = 50000
+[[limit]]
+name = "embeds_per_document"
+default = 100
+[[limit]]
+name = "markdown_nesting"
+default = 32
+meaning = "depth of nested lists and block quotes"
+[[limit]]
+name = "image_bytes"
+default = 16777216
+[[limit]]
+name = "image_pixels"
+default = 40000000
+meaning = "width times height, read from the image header before decoding"
+[[limit]]
+name = "paste_bytes"
+default = 16777216
+[[limit]]
+name = "paste_cells"
+default = 1000000
+
+[policy]
+link_schemes = ["https", "http", "mailto"]
+formula_prefix = "'"
+formula_triggers = ["=", "+", "-", "@", "\t", "\r"]
+
+# --- Embedded blocks (RKA-044) ---
+
+[[block]]
+fence = "rune-chart"
+schema = "rune-kit-extended/chart"
+version = 1
+[[block]]
+fence = "rune-plan"
+schema = "rune-kit-extended/plan"
+version = 1
+
+# --- Token groups (RKA-038) ---
+
+[[token_group]]
+type = "PatternTokens"
+covers = "inspector rows, step states, empty and error presets"
+[[token_group]]
+type = "GridTokens"
+covers = "header, borders, stripe, hover, selection, edit focus, pending, pinned and total rows"
+[[token_group]]
+type = "ChartTokens"
+covers = "axes, grid lines, categorical series, sequential and diverging ramps, gains and losses, missing data, crosshair, selection, annotation"
+[[token_group]]
+type = "PlanningTokens"
+covers = "working and non-working time, task, summary, milestone, baseline, progress, dependency, today, conflict, preview, pending"
+[[token_group]]
+type = "DocumentTokens"
+covers = "outline, search match, embed frame, embed error"
+[[token_group]]
+type = "GraphTokens"
+covers = "node, edge, group, highlight, error"
+
+# --- Workloads (RKA-047) ---
+
+[[workload]]
+id = "grid-scroll-narrow"
+data = "100,000 rows x 20 columns"
+action = "scroll vertically for 10 s"
+[[workload]]
+id = "grid-scroll"
+data = "100,000 rows x 100 columns"
+action = "scroll vertically and horizontally for 10 s"
+[[workload]]
+id = "chart-hover"
+data = "one line with 100,000 visible samples"
+action = "move the crosshair across the plot for 10 s"
+[[workload]]
+id = "chart-zoom"
+data = "one line with 100,000 visible samples"
+action = "zoom and pan for 10 s"
+[[workload]]
+id = "candles-live"
+data = "10,000 candles, 10 updates per second"
+action = "pan while data arrives for 10 s"
+[[workload]]
+id = "gantt-drag"
+data = "10,000 tasks over 24 months"
+action = "drag one task and scroll for 10 s"
+[[workload]]
+id = "document-append"
+data = "a 2 MiB Markdown document with 50 fenced blocks"
+action = "append 200 bytes 20 times per second for 10 s"
+[[workload]]
+id = "chart-history"
+data = "one line with 1,000,000 samples"
+action = "zoom from the whole range to one day"
+stress = true
+
+# --- Fitness functions in the fast gate (RKA-050) ---
+
+[[fitness]]
+id = "model-without-rune"
+check = "use paths under src/model/ name only crates of layer.model.may_use; model tests run headless without a GPU or window"
+requirements = ["RKA-003"]
+[[fitness]]
+id = "module-dependencies"
+check = "use paths between modules match module.depends_on, and the graph is acyclic"
+requirements = ["RKA-005"]
+[[fitness]]
+id = "render-boundary"
+check = "shape, canvas, pointer, wheel and measurement names of Rune occur only in view.render"
+requirements = ["RKA-006"]
+[[fitness]]
+id = "feature-matrix"
+check = "each feature alone and all features compile with warnings denied"
+requirements = ["RKA-007", "RKA-008"]
+[[fitness]]
+id = "one-rune-revision"
+check = "Cargo.lock holds one source revision for all Rune crates"
+requirements = ["RKA-009"]
+[[fitness]]
+id = "no-literal-color"
+check = "color constructors occur only in view.tokens, examples and tests"
+requirements = ["RKA-039"]
+[[fitness]]
+id = "no-ambient-access"
+check = "Clippy denies std::fs, std::net, std::process, std::thread, std::env and system clock calls"
+requirements = ["RKA-019", "RKA-036", "RKA-055"]
+[[fitness]]
+id = "no-theme-dependency"
+check = "cargo metadata, including development dependencies, names no crate whose name starts with rune-theme-; a heuristic for RKE-055, which review covers for other themes"
+requirements = ["RKA-074"]
+[[fitness]]
+id = "compatibility-record"
+check = "compatibility.toml matches the manifests and Cargo.lock"
+requirements = ["RKA-061", "RKA-075"]
+[[fitness]]
+id = "token-contract-complete"
+check = "every public field of every token group has an entry in docs/token-contract.md"
+requirements = ["RKA-062"]
+[[fitness]]
+id = "capability-matrix-paths"
+check = "every path in docs/capability-matrix.md exists; every available capability has an example"
+requirements = ["RKA-069"]
+[[fitness]]
+id = "no-glob-reexport"
+check = "no pub use of a Rune crate ends in ::*"
+requirements = ["RKA-068"]
+[[fitness]]
+id = "no-unsafe"
+check = "the crate root contains #![forbid(unsafe_code)]"
+requirements = ["RKA-027"]
+[[fitness]]
+id = "build-settings"
+check = "Rune dependencies have default-features = false and only the listed features; jiff as in build.jiff; dependency debug information is off; .cargo/config.toml links Linux targets with lld"
+requirements = ["RKA-076", "RKA-077", "RKA-078"]

@@ -12,3 +12,4 @@ accepted record is not rewritten; a later record supersedes it and says so.
 | [0005](0005-host-owned-state.md) | The host owns state; views emit proposals | Accepted |
 | [0006](0006-time-library.md) | `jiff` with a built-in time zone database | Accepted |
 | [0007](0007-build-settings.md) | Lean build settings | Accepted |
+| [0008](0008-scenes-and-simulation-packages.md) | Scenes and simulation in packages of their own | Proposed |
