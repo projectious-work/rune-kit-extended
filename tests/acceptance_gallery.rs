@@ -33,7 +33,6 @@
     reason = "test helpers stop the test with a message when its setup fails"
 )]
 
-#[allow(dead_code)]
 #[path = "../examples/gallery/app.rs"]
 mod app;
 
