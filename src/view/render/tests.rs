@@ -1,5 +1,7 @@
 //! Headless tests of `PlotSurface` (journey J4) and of its labels.
 
+use std::cell::Cell;
+use std::rc::Rc;
 use std::sync::Arc;
 
 use rune::{Cx, El, Env, Key, KeyEvent, Runtime, Shape, WheelEvent, canvas, col, memo};
@@ -332,31 +334,102 @@ fn default_texts() {
 
 #[test]
 fn overlapping_and_empty_labels_are_left_out() {
-    let ticks = |positions: &[f32]| {
-        positions
-            .iter()
-            .map(|&p| (p, "label".to_string()))
-            .collect::<Vec<_>>()
-    };
+    let ticks = |positions: &'static [f32]| positions.iter().map(|&p| (p, f64::from(p)));
+    let text = |_: f64| "label".to_string();
     let measure = |_: &str| (30.0, 10.0);
     let kept = |labels: Vec<Label>| labels.into_iter().map(|l| l.tick).collect::<Vec<_>>();
     let bottom = Edge::Bottom { height: 100.0 };
     // 34 points apart leaves exactly 4 between the labels.
-    let x = place(
-        ticks(&[0.0, 33.0, 34.0, 60.0, 68.0]).into_iter(),
-        bottom,
-        measure,
-    );
+    let x = place(ticks(&[0.0, 33.0, 34.0, 60.0, 68.0]), text, bottom, measure);
     assert_eq!(x[0].at, [-15.0, 90.0]);
     assert_eq!(kept(x), [0, 2, 4]);
     // Falling positions, as on a y axis.
     let y = place(
-        ticks(&[100.0, 90.0, 86.0, 0.0]).into_iter(),
-        Edge::Left,
+        ticks(&[100.0, 90.0, 86.0, 0.0]),
+        text,
+        Edge::Left { line: 10.0 },
         measure,
     );
     assert_eq!(y[1].at, [0.0, 81.0]);
     assert_eq!(kept(y), [0, 2, 3]);
-    let empty = vec![(0.0, String::new()), (1.0, "a".to_string())];
-    assert_eq!(kept(place(empty.into_iter(), Edge::Left, measure)), [1]);
+    let odd = |v: f64| if v > 0.0 { "a".into() } else { String::new() };
+    assert_eq!(
+        kept(place(
+            ticks(&[0.0, 1.0]),
+            odd,
+            Edge::Left { line: 10.0 },
+            measure
+        )),
+        [1]
+    );
+}
+
+/// Skipping ticks before their text is made keeps the labels that asking for all would keep.
+#[test]
+fn skipping_keeps_the_same_labels() {
+    for spacing in [0.3, 1.0, 3.7, 9.0, 40.0] {
+        for direction in [1.0_f32, -1.0] {
+            let positions = (0..300).map(|i| direction * spacing * i as f32);
+            let width = |s: &str| (s.len() as f32 * 7.0, 11.0);
+            let text = |v: f64| "x".repeat(1 + v as usize % 5);
+            for left in [false, true] {
+                let (edge, length): (_, fn(usize) -> f32) = if left {
+                    (Edge::Left { line: 11.0 }, |_| 11.0)
+                } else {
+                    let width = |i: usize| (1 + i % 5) as f32 * 7.0;
+                    (Edge::Bottom { height: 0.0 }, width)
+                };
+                let ticks = positions.clone().zip((0..300).map(f64::from));
+                let kept = place(ticks, text, edge, width);
+                let mut last: Option<(f32, f32)> = None;
+                let expected: Vec<usize> = positions
+                    .clone()
+                    .enumerate()
+                    .filter(|&(i, p)| {
+                        let half = length(i) / 2.0;
+                        let fits =
+                            last.is_none_or(|(a, b)| (p - half - b).max(a - p - half) >= 4.0);
+                        if fits {
+                            last = Some((p - half, p + half));
+                        }
+                        fits
+                    })
+                    .map(|(i, _)| i)
+                    .collect();
+                assert_eq!(kept.iter().map(|l| l.tick).collect::<Vec<_>>(), expected);
+            }
+        }
+    }
+}
+
+/// The labels a plot of `rows` bands keeps, and how many texts were asked for to find them.
+fn band_labels(rows: f64) -> usize {
+    let viewport = Viewport {
+        x: Window::new(0.0, 100.0).unwrap(),
+        y: Window::new(0.0, rows).unwrap(),
+    };
+    let mut plot = PlotState::new(Axis::Linear, Axis::Band, viewport);
+    plot.apply(PlotInput::Resize {
+        width: 400.0,
+        height: 200.0,
+        scale: 1.0,
+    });
+    let asked = Rc::new(Cell::new(0));
+    let counter = Rc::clone(&asked);
+    let _element = PlotSurface::new("plot", "Rows", &plot)
+        .tick_format(move |value, _, _| {
+            counter.set(counter.get() + 1);
+            format!("{value}")
+        })
+        .build(&Kit::neutral(false));
+    asked.get()
+}
+
+#[test]
+fn label_work_is_limited_by_the_pixels() {
+    // Six x ticks, and at most one y label for every four points of height.
+    let asked = band_labels(100_000.0);
+    assert!(asked <= 6 + 52, "{asked}");
+    // A plot with room for every label asks for every one.
+    assert_eq!(band_labels(5.0), 6 + 5);
 }

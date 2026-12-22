@@ -9,7 +9,7 @@ use super::primitive::Primitive;
 use super::project::Projection;
 use super::scene::{self, Axes, EngineStats, Scene};
 use super::select::{Selection, select};
-use super::types::{Axis, Viewport};
+use super::types::{Axis, IntervalItem, Span, Viewport};
 use crate::model::base::ModelError;
 
 /// A layer with what the data and transform steps found out about it.
@@ -18,6 +18,14 @@ struct Slot {
     layer: Layer,
     body: BodyWidth,
     selection: Selection,
+}
+
+/// The item a gesture shows at another place, and that place.
+fn preview(gesture: Option<&Gesture>) -> Option<(&IntervalItem, Span)> {
+    match gesture {
+        Some(Gesture::Interval(drag)) => Some((&drag.item, drag.shifted())),
+        _ => None,
+    }
 }
 
 /// The committed and transient state of one plot, with its computed scene and overlay. The plot
@@ -168,21 +176,15 @@ impl PlotState {
         self.gesture.as_mut()
     }
 
-    pub(super) fn start_gesture(&mut self, gesture: Gesture) {
-        let previews = matches!(gesture, Gesture::Interval(_));
-        self.gesture = Some(gesture);
-        if previews {
+    /// Puts `next` in place of the running gesture and returns that one. The overlay is built
+    /// again only if the preview differs, so that one input never builds it twice.
+    pub(super) fn set_gesture(&mut self, next: Option<Gesture>) -> Option<Gesture> {
+        let changed = preview(next.as_ref()) != preview(self.gesture.as_ref());
+        let before = std::mem::replace(&mut self.gesture, next);
+        if changed {
             self.run_overlay();
         }
-    }
-
-    /// Ends the gesture, if any, and clears its preview.
-    pub(super) fn end_gesture(&mut self) -> Option<Gesture> {
-        let gesture = self.gesture.take();
-        if matches!(gesture, Some(Gesture::Interval(_))) {
-            self.run_overlay();
-        }
-        gesture
+        before
     }
 
     fn position(&self, layer: &Layer) -> Option<usize> {
@@ -232,15 +234,11 @@ impl PlotState {
 
     pub(super) fn run_overlay(&mut self) {
         self.stats.overlay += 1;
-        let preview = match &self.gesture {
-            Some(Gesture::Interval(drag)) => Some((&drag.item, drag.shifted())),
-            _ => None,
-        };
         self.overlay = overlay::build(
             &self.projection(),
             self.pointer,
             self.hover.as_ref(),
-            preview,
+            preview(self.gesture.as_ref()),
         );
     }
 }

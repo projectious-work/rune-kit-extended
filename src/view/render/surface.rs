@@ -132,21 +132,20 @@ impl<'a> PlotSurface<'a> {
         };
         let measure = |s: &str| rune::text::measure(s, &[], style, None);
         let x = place(
-            scene
-                .x_ticks()
-                .iter()
-                .map(|&(at, v)| (at, format(v, x_step, x_axis))),
+            scene.x_ticks().iter().copied(),
+            |value| format(value, x_step, x_axis),
             Edge::Bottom {
                 height: scene.size().1,
             },
             measure,
         );
         let y = place(
-            scene
-                .y_ticks()
-                .iter()
-                .map(|&(at, v)| (at, format(v, y_step, y_axis))),
-            Edge::Left,
+            scene.y_ticks().iter().copied(),
+            |value| format(value, y_step, y_axis),
+            // One line of this style is as high whatever it says.
+            Edge::Left {
+                line: measure("0").1,
+            },
             measure,
         );
         let element = |name: &'static str| {

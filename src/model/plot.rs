@@ -6,6 +6,7 @@
 //!
 //! `Transform` and `HitRegion` of the architecture are internal in this version.
 
+mod cut;
 mod hit;
 mod input;
 mod layer;
