@@ -22,7 +22,8 @@ specifications alone.
 | The link tests of `WSC-023` expected `no-unsafe` to scan all sources | test defect | It reads only `src/lib.rs`; removed from the list |
 | `RTR-026`: a candle outside the window was drawn | test defect | Two candles 29 ms apart have bodies 20 ms wide, which reach the window |
 | `RTR-045`: a hover came just before the release | test defect | The button is already up at that point, and the hover has the same position |
-| `WSC-026`: the help text names no further command | expected | Passes once `cargo xtask platform` exists |
+| `WSC-026`: the help text names no further command | expected | Passes since `cargo xtask platform` exists |
+| `trial.dependencies` lacks Rune's `uber-shaders`; a real window then draws no line, grid or axis, and headless tests do not show it | specification defect | `trial/Cargo.toml` enables it; the correction needs `rendering-trial@v2` and the owner's approval |
 
 ## Proposals for later specification versions
 
@@ -30,3 +31,7 @@ specifications alone.
   `output.help` should say when the placeholder for extension commands is left out.
 - `rendering-trial`: say that a wheel event's pan uses the width after its zoom; find the hovered item again
   after the viewport or the data changed; state a cap for ticks (the code uses 100,000).
+- `rendering-trial`: add `uber-shaders` to the Rune features of `trial.dependencies`.
+- `rune-kit-extended-architecture`: add `uber-shaders` to `build.rune_features`, or say that a host must enable it.
+  The gallery has it through `headless` and `web-browser`; a host without Rune's default features does not.
+- `platform-build-trial`: `cargo xtask platform --help` prints the help (`WSC-026`) and is no usage error.
