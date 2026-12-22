@@ -20,13 +20,17 @@ fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let root = workspace_root();
     let result = match args.first().map(String::as_str) {
-        Some("check") if args.len() == 1 => check(&root),
+        Some(cmd @ ("check" | "budget")) if args.len() > 1 => {
+            return usage(&format!("{cmd} takes no arguments"));
+        }
+        Some("check") => check(&root),
         Some("fitness") => match parse_fitness(&args[1..], &root) {
             Ok((dir, ids)) => run_fitness(&dir, &ids, true).map(|t| t.failed == 0),
             Err(e) => return usage(&e),
         },
-        Some("budget") if args.len() == 1 => budget(&root),
-        _ => return usage("unknown command"),
+        Some("budget") => budget(&root),
+        Some(other) => return usage(&format!("unknown command {other}")),
+        None => return usage("no command"),
     };
     match result {
         Ok(true) => ExitCode::SUCCESS,
@@ -91,6 +95,7 @@ fn run_fitness(root: &Path, only: &[String], summary: bool) -> Result<Tally, Str
         .filter(|f| only.is_empty() || only.iter().any(|i| i == f.id))
     {
         match (f.run)(&ctx) {
+            Err(fitness::Failure::Setup(e)) => return Err(e),
             Ok(v) if v.is_empty() => {
                 println!("ok {}", f.id);
                 tally.passed += 1;
@@ -103,13 +108,13 @@ fn run_fitness(root: &Path, only: &[String], summary: bool) -> Result<Tally, Str
                         (Some(p), None) => format!("{p}: "),
                         _ => String::new(),
                     };
-                    println!("  {}: {place}{}", f.id, x.message);
+                    println!("  {}: {place}{}", f.id, fitness::one_line(&x.message));
                 }
                 tally.failed += 1;
             }
-            Err(e) => {
+            Err(fitness::Failure::Check(e)) => {
                 println!("FAIL {}", f.id);
-                println!("  {}: {e}", f.id);
+                println!("  {}: {}", f.id, fitness::one_line(&e));
                 tally.failed += 1;
             }
         }
@@ -225,17 +230,46 @@ fn budget(root: &Path) -> Result<bool, String> {
         Ok(start.elapsed().as_secs_f64())
     };
     let cold = build()?;
-    let probe = root.join("tests/smoke.rs");
-    let file = std::fs::OpenOptions::new()
-        .append(true)
-        .open(&probe)
-        .map_err(|e| format!("{}: {e}", probe.display()))?;
-    file.set_modified(std::time::SystemTime::now())
-        .map_err(|e| format!("{}: {e}", probe.display()))?;
+    touch(&root.join("tests/smoke.rs"))?;
     let warm = build()?;
     let (cold_limit, warm_limit) = c.budget_s;
     println!(
         "budget: cold {cold:.0} s (limit {cold_limit:.0} s), rebuild {warm:.1} s (limit {warm_limit:.0} s)"
     );
     Ok(cold <= cold_limit && warm <= warm_limit)
+}
+
+/// Sets the modification time of `probe` to now, so that Cargo rebuilds the test. The file is opened
+/// for writing only to set the time: neither appended to nor truncated, its content stays the same.
+fn touch(probe: &Path) -> Result<(), String> {
+    let file = std::fs::OpenOptions::new()
+        .write(true)
+        .open(probe)
+        .map_err(|e| format!("{}: {e}", probe.display()))?;
+    file.set_modified(std::time::SystemTime::now())
+        .map_err(|e| format!("{}: {e}", probe.display()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn touch_keeps_the_content_and_sets_the_time() {
+        let dir = workspace_root().join("target/unit-tmp/touch");
+        std::fs::create_dir_all(&dir).unwrap();
+        let probe = dir.join("smoke.rs");
+        std::fs::write(&probe, "fn main() {}\n").unwrap();
+        let old = std::time::SystemTime::UNIX_EPOCH + std::time::Duration::from_secs(1_000_000);
+        std::fs::File::options()
+            .write(true)
+            .open(&probe)
+            .unwrap()
+            .set_modified(old)
+            .unwrap();
+        touch(&probe).unwrap();
+        assert_eq!(std::fs::read(&probe).unwrap(), b"fn main() {}\n");
+        let now = std::fs::metadata(&probe).unwrap().modified().unwrap();
+        assert!(now > old, "the time is set");
+    }
 }

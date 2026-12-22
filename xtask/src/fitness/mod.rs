@@ -46,6 +46,26 @@ impl Violation {
     }
 }
 
+/// Why a fitness function could not finish.
+#[derive(Debug, Clone)]
+pub enum Failure {
+    /// The check could not run, for example because Cargo failed; reported as a violation line of
+    /// the function, which fails it.
+    Check(String),
+    /// The root or its catalog cannot be read; reported as `xtask: <reason>`, exit 1
+    /// (`output.setup_error`).
+    Setup(String),
+}
+
+impl From<String> for Failure {
+    fn from(s: String) -> Self {
+        Failure::Check(s)
+    }
+}
+
+/// What a fitness function returns.
+pub type Outcome = Result<Vec<Violation>, Failure>;
+
 /// What every fitness function reads.
 pub struct Ctx {
     /// The repository root being checked.
@@ -62,38 +82,92 @@ pub struct SourceFile {
     pub tokens: Vec<crate::scan::Token>,
 }
 
+/// A file of the root as read by the checks.
+pub enum FileText {
+    /// The file's text.
+    Text(String),
+    /// There is no file at the path.
+    Missing,
+    /// The path is a symbolic link, which the checks do not follow (`WSC-023`).
+    Link,
+}
+
+/// The message for a symbolic link under `src/`.
+pub const LINK_MESSAGE: &str =
+    "is a symbolic link; the checks do not follow links, so the file must be a regular file";
+
+/// Reads the file `rel` of `root` without following a symbolic link. Errors other than a missing
+/// file are setup errors.
+pub fn read_rel(root: &Path, rel: &str) -> Result<FileText, Failure> {
+    let p = root.join(rel);
+    match std::fs::symlink_metadata(&p) {
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(FileText::Missing),
+        Err(e) => Err(Failure::Setup(format!("{rel}: {e}"))),
+        Ok(m) if m.file_type().is_symlink() => Ok(FileText::Link),
+        Ok(_) => std::fs::read_to_string(&p)
+            .map(FileText::Text)
+            .map_err(|e| Failure::Setup(format!("{rel}: {e}"))),
+    }
+}
+
 impl Ctx {
-    /// Every `.rs` file under `src/`, sorted by path.
-    pub fn sources(&self) -> Result<Vec<SourceFile>, String> {
+    /// Every `.rs` file under `src/`, sorted by path, and a violation for each symbolic link found
+    /// there, which is not followed. A missing or unreadable `src/` is a setup error.
+    pub fn sources(&self) -> Result<(Vec<SourceFile>, Vec<Violation>), Failure> {
         let mut files = Vec::new();
-        collect_rs(&self.root.join("src"), &mut files)?;
+        let mut links = Vec::new();
+        let src = self.root.join("src");
+        match std::fs::symlink_metadata(&src) {
+            Ok(m) if m.file_type().is_symlink() => links.push(src),
+            Ok(m) if m.is_dir() => collect_rs(&src, &mut files, &mut links)?,
+            Ok(_) => return Err(Failure::Setup("src: not a directory".into())),
+            Err(e) => return Err(Failure::Setup(format!("src: {e}"))),
+        }
         files.sort();
-        files
+        links.sort();
+        let links = links
+            .iter()
+            .map(|p| Violation::in_file(&rel_path(&self.root, p), LINK_MESSAGE))
+            .collect();
+        let files = files
             .into_iter()
             .map(|p| {
-                let raw =
-                    std::fs::read_to_string(&p).map_err(|e| format!("{}: {e}", p.display()))?;
+                let raw = std::fs::read_to_string(&p)
+                    .map_err(|e| Failure::Setup(format!("{}: {e}", p.display())))?;
                 let rel = rel_path(&self.root, &p);
                 let tokens = crate::scan::tokens(&crate::scan::strip(&raw));
                 Ok(SourceFile { rel, tokens })
             })
-            .collect()
+            .collect::<Result<_, Failure>>()?;
+        Ok((files, links))
     }
 }
 
-fn collect_rs(dir: &Path, out: &mut Vec<PathBuf>) -> Result<(), String> {
-    let Ok(entries) = std::fs::read_dir(dir) else {
-        return Ok(());
-    };
-    for e in entries {
-        let p = e.map_err(|e| e.to_string())?.path();
-        if p.is_dir() {
-            collect_rs(&p, out)?;
+fn collect_rs(dir: &Path, out: &mut Vec<PathBuf>, links: &mut Vec<PathBuf>) -> Result<(), Failure> {
+    let setup = |e: std::io::Error| Failure::Setup(format!("{}: {e}", dir.display()));
+    for e in std::fs::read_dir(dir).map_err(setup)? {
+        let e = e.map_err(setup)?;
+        let p = e.path();
+        let kind = e.file_type().map_err(setup)?;
+        if kind.is_symlink() {
+            links.push(p);
+        } else if kind.is_dir() {
+            collect_rs(&p, out, links)?;
         } else if p.extension().is_some_and(|x| x == "rs") {
             out.push(p);
         }
     }
     Ok(())
+}
+
+/// `message` as one line: line breaks, as in Cargo's error output, become ` / ` (`WSC-018`).
+pub fn one_line(message: &str) -> String {
+    message
+        .lines()
+        .map(str::trim)
+        .filter(|l| !l.is_empty())
+        .collect::<Vec<_>>()
+        .join(" / ")
 }
 
 /// `p` relative to `root`, with `/` as separator.
@@ -110,8 +184,8 @@ pub fn rel_path(root: &Path, p: &Path) -> String {
 pub struct Fitness {
     /// Identity as in the catalogs.
     pub id: &'static str,
-    /// The check. `Err` means the function could not run, which fails it.
-    pub run: fn(&Ctx) -> Result<Vec<Violation>, String>,
+    /// The check. `Err` means the function could not run; see `Failure`.
+    pub run: fn(&Ctx) -> Outcome,
 }
 
 /// The fitness functions this version implements, in the order of the feature catalog.
