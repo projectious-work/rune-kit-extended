@@ -1,5 +1,89 @@
-//! Module `model.base`.
+//! Module `model.base`: what every model shares.
 //!
-//! Will provide: Id; RequestId; Loadable; Applied; ModelError; Limits; LinkContext (shared filter, selection and viewport).
-//!
-//! Empty until the feature that implements it.
+//! So far: identities and the errors of the models. `RequestId`, `Loadable`, `Applied`, `Limits`
+//! and `LinkContext` come with the features that use them.
+
+use std::fmt;
+
+/// The identity of a layer, an item or another member of a collection: an opaque string
+/// (`RKA-023`).
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct Id(String);
+
+impl Id {
+    /// An identity with this text.
+    pub fn new(value: impl Into<String>) -> Id {
+        Id(value.into())
+    }
+
+    /// The text, unchanged.
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+impl fmt::Display for Id {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
+/// Why a model refused data. `index` is the position in the slice, or 0 and 1 for the two
+/// arguments of a window.
+#[derive(Clone, Debug, PartialEq, thiserror::Error)]
+pub enum ModelError {
+    /// A number is not finite.
+    #[error("the value at index {index} is not finite")]
+    NonFinite {
+        /// Where the value is.
+        index: usize,
+    },
+    /// A range or width is empty, reversed or too narrow for its values.
+    #[error("the domain is empty or too narrow")]
+    InvalidDomain,
+    /// Values that must not decrease, or must increase, do not.
+    #[error("the value at index {index} is out of order")]
+    OutOfOrder {
+        /// The first value that is out of order.
+        index: usize,
+    },
+    /// A candle whose open or close is outside its low to high range.
+    #[error("the candle at index {index} has a value outside its low to high range")]
+    InvalidCandle {
+        /// Which candle.
+        index: usize,
+    },
+    /// An interval that ends before it starts.
+    #[error("the interval at index {index} ends before it starts")]
+    InvalidInterval {
+        /// Which interval.
+        index: usize,
+    },
+    /// An identity that occurs twice.
+    #[error("the identity {id} occurs twice")]
+    DuplicateId {
+        /// The repeated identity.
+        id: Id,
+    },
+    /// An identity that the collection does not have.
+    #[error("the identity {id} is unknown")]
+    UnknownId {
+        /// The identity that was asked for.
+        id: Id,
+    },
+}
+
+impl ModelError {
+    /// The stable code of the error (`RKA-026`).
+    pub fn code(&self) -> &'static str {
+        match self {
+            ModelError::NonFinite { .. } => "non_finite",
+            ModelError::InvalidDomain => "invalid_domain",
+            ModelError::OutOfOrder { .. } => "out_of_order",
+            ModelError::InvalidCandle { .. } => "invalid_candle",
+            ModelError::InvalidInterval { .. } => "invalid_interval",
+            ModelError::DuplicateId { .. } => "duplicate_id",
+            ModelError::UnknownId { .. } => "unknown_id",
+        }
+    }
+}

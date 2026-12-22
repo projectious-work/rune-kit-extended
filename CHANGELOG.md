@@ -13,5 +13,8 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Company standards v4.0.0 and a machine-readable roadmap.
 - aibox development container configuration.
 - Development roadmap with 43 items across milestones E0 to E5.
+- A first slice of the plot engine (`model.plot`): scales, ticks, zoom, pan, line, bar, scatter,
+  candle and interval layers, hit testing and a Gantt drag that ends in a proposal; and
+  `view::render::PlotSurface`, which draws it with Rune.
 
 [Unreleased]: https://github.com/projectious-work/rune-kit-extended/commits/main
