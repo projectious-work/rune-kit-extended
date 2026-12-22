@@ -60,7 +60,7 @@ built:** the measuring program `trial/`, its results and `docs/performance.md` (
 
 ## 2026-12-22 The measuring program `trial/`
 
-**Roadmap item:** F-03, specification `rendering-trial@v1`. **Built:** `RTR-049` to `RTR-074`: the
+**Roadmap item:** F-03, specification `rendering-trial@v2`. **Built:** `RTR-049` to `RTR-074`: the
 program, its README and the entries of `docs/performance.md`. **Not built:** evidence, which only the
 owner's Mac can give, and `scripts/build-macos.sh` (F-44). **Reader:** whoever records the first session.
 
@@ -84,11 +84,14 @@ owner's Mac can give, and `scripts/build-macos.sh` (F-44). **Reader:** whoever r
 - `machine_command`: a main display without `spdisplays_connection_type` is `external`.
 - The standard output has the five rows without the header line.
 
-**Found while rehearsing.** With the features of `trial.dependencies`, Rune's window draws rectangles
-only: without `uber-shaders` it skips lines (grid, axes, series, crosshair) and triangles, and says so
-once on standard error. A screenshot showed labels and the hover marker alone. The trial therefore
-enables `uber-shaders`, which the specification does not list. Every host that shows a `PlotSurface`
-in a window needs that feature too; the headless tests cannot see this, since `headless` implies it.
+**Found while rehearsing, and settled in v2.** With the features that v1 listed, Rune's window draws
+rectangles only: without `uber-shaders` it skips lines (grid, axes, series, crosshair) and triangles,
+and says so once on standard error. Every host that shows a `PlotSurface` in a window needs that
+feature; the headless tests cannot see this, since `headless` implies it.
+
+**Changed for v2.** `frame_time` leaves out `wake`; `frames_per_s` is recorded and a workload needs at
+least 57 to be within target; a time that cannot be read is left out, not counted as 0. On Linux the
+`wake` of the rehearsal's frames is 0, so its frame times are the same as under v1.
 
 **Open.** The macOS commands, the Metal backend and `try_run` returning after a quit were not tried:
 there is no Mac here. No system-call trace of writes, connections and started programs was made. The

@@ -2,7 +2,7 @@
 
 Each row is one capability requirement of the
 [concept](specs/rune-kit-extended/v2/requirements.md), with what this library covers of it.
-Format: `upstream-inventory@v1`. Nothing is implemented yet.
+Format: `upstream-inventory@v1`. No capability is complete yet.
 
 | Requirement | Area | Capability | Classification | Status | Source | Example | Tests | Notes |
 |---|---|---|---|---|---|---|---|---|
