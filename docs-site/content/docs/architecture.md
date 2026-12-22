@@ -43,7 +43,8 @@ The library is one crate, released as Git tags, with two layers:
   a change in Rune stays in one place.
 
 `cargo xtask check` enforces these rules on every change, together with
-formatting, Clippy, documentation and tests.
+formatting, Clippy, documentation and tests. Feature specifications can add
+rules of their own to it.
 
 ## Cargo features
 

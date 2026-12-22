@@ -79,3 +79,37 @@ finding has a negative test in `xtask/tests/review_findings.rs` (named `f<N>_...
 - Not part of the findings: `build-settings` reads `Cargo.toml`, `Cargo.lock` and
   `.cargo/config.toml` without the symbolic-link check of F9; v2 could extend `WSC-023`'s reading rule to
   them.
+
+## Version 2 and the verification of the review fixes
+
+**Roadmap item:** F-02. **Specification:** `workspace-and-checks@v2` (frozen), basis
+`rune-kit-extended-architecture@v2` (frozen). **Branch:** `feat/e0-impl`. **Reader:** contributors who
+change `xtask` or add a fitness function or command.
+
+**Implemented behavior.**
+
+- The manifest has the development dependencies of v2, also the target-specific ones, and `upstream` and
+  `trial` are excluded from the workspace. `build-settings` compares every dependency section exactly.
+- The pinned revision is `rev` of `[dependencies] rune`. `one-rune-revision` checks every dependency
+  from the Rune repository in `Cargo.toml` and every locked Rune package against it.
+- Fitness functions of frozen feature specifications are read from their catalogs
+  (`xtask/src/extension.rs`). To implement one, add it to `EXTENSIONS` in `xtask/src/fitness/mod.rs`;
+  until then it is printed as skipped. `capability-matrix-paths` (F-01) is in that state.
+- `-h`, `--help` and `<command> --help` print the usage. A new command adds its line to `USAGE` and to
+  `asks_for_help` in `xtask/src/main.rs`.
+
+**Defects repaired**, found when the review fixes of the entry above were verified; each has a test in
+`xtask/tests/verification_findings.rs` that failed before:
+
+- The scanner missed a path after `..` and an absolute path after `->`, `=>` or a lifetime, read an
+  alias in a group as a path, stopped at a group inside a group, and split `std::r#fs`.
+- A missing or malformed `.cargo/config.toml` or `Cargo.lock`, or a source that cannot be read, stopped
+  the whole run. It is now a violation and the other functions run. A catalog that cannot be read and a
+  missing `src/` remain setup errors.
+- A link was only noticed as the last part of a path. All files are now read through
+  `xtask/src/files.rs`, which looks at every part.
+- An unknown name in `depends_on` passed; messages could span lines or hold absolute paths.
+
+**Limits.** The scanner is still textual. It does not check nested workspaces (`upstream/`, `trial/`)
+for the pinned revision (`WSC-027`): no rule of the catalog names them.
+

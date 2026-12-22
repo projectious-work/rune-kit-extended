@@ -70,6 +70,7 @@ documentation, tests and the architecture's structure rules:
 cargo xtask check            # everything
 cargo xtask fitness          # only the structure rules
 cargo xtask budget           # cold-build and rebuild time against the budget
+cargo xtask --help           # the commands and their options
 ```
 
 ## How it fits together

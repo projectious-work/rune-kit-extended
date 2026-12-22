@@ -1,7 +1,7 @@
 # Performance and build measurements
 
-Measurements that count as evidence for `rune-kit-extended-architecture@v1` (`RKA-047`, `RKA-048`,
-`RKA-070`, `RKA-080`) and `workspace-and-checks@v1` (`WSC-022`). Newest first.
+Measurements that count as evidence for `rune-kit-extended-architecture@v2` (`RKA-047`, `RKA-048`,
+`RKA-070`, `RKA-080`) and `workspace-and-checks@v2` (`WSC-022`). Newest first.
 
 ## Reference desktop
 
