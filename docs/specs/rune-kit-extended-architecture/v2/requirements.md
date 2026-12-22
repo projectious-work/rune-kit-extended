@@ -38,16 +38,23 @@ its modules `view.*` (under `src/view/`).
 ## Scenes and simulation
 
 - **RKA-086** Scenes and simulation SHALL live in the packages of `companion`, not in the crate. The crate,
-  its examples and its tests SHALL NOT depend on a companion package.
+  its examples and its tests SHALL NOT depend on a companion package. Each companion package SHALL have its own
+  examples, tests and stories. The example `gallery` of `rune-kit-extended-scene` SHALL show the scenes, alone
+  and linked to views of the crate; for these views it takes the place of the crate's gallery in `RKA-052` and
+  `RKA-053`.
 - **RKA-087** The package `rune-kit-extended-sim` SHALL NOT depend on a crate of the Rune repository or on
-  the crate. Physics and entity libraries SHALL be Cargo features of it that are off by default.
+  the crate. Physics and entity libraries SHALL be Cargo features of it that are off by default. `RKA-019`,
+  `RKA-026`, `RKA-027`, `RKA-055`, `RKA-056` and `RKA-060` SHALL also apply to every companion package; its
+  feature specification adds the limits for scene files.
 - **RKA-088** Scene views SHALL follow the shape `view` and link to other views only through `LinkContext`
   and the public types of the crate.
 - **RKA-089** Scenes SHALL draw through Rune's public compositor interface on Rune's GPU device. A companion
   package SHALL NOT open a second GPU device or window, and SHALL NOT read pixels back for display. It SHALL offer
   its painters for the host's `EffectRegistry` and SHALL NOT install a compositor of its own.
-- **RKA-090** If Rune draws with its CPU renderer or a needed GPU feature is missing, then a scene view SHALL
-  show the state `Failed` with a message and the scene's object list. Every painter SHALL support Rune's CPU
+- **RKA-090** If a scene needs a GPU feature that is missing, or needs the GPU while Rune draws only with its
+  CPU renderer, then its view SHALL show the state `Failed` with a message and the scene's object list. While
+  Rune is still preparing the GPU, the view SHALL show `Loading`. A 2D scene SHALL also draw with the CPU
+  renderer. Every painter SHALL support Rune's CPU
   renderer, at least with a plain background, so that other custom drawing keeps working there.
 - **RKA-091** In browsers the product SHALL draw with WebGPU, or with Rune's CPU renderer where WebGPU is
   missing. No package SHALL enable a WebGL feature.
@@ -72,7 +79,8 @@ its modules `view.*` (under `src/view/`).
 
 - **RKA-076** The crate SHALL depend on `rune` and `rune-kit` with default features off. It SHALL enable
   only the Rune features in `build.rune_features` and the Rune Kit features of its enabled Cargo
-  features. Features in `build.rune_test_features` SHALL be enabled only for development dependencies.
+  features. Features in `build.rune_test_features` and `build.rune_test_target_features` SHALL be enabled only
+  for development dependencies.
 - **RKA-077** The workspace manifest SHALL build dependencies without debug information in the `dev`
   profile, which tests inherit. Because Cargo applies profiles only from the top-level project, the
   README SHALL show hosts the same setting.

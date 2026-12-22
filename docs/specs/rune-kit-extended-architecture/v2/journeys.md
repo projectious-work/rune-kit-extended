@@ -155,5 +155,6 @@ Each journey is observable; the cited requirements make it testable.
 3. Put a scene view beside a grid with one `LinkContext`: selecting an object selects its row, and one event
    is reported (`RKA-088`).
 4. Open and close the scene 100 times: one GPU device and one window exist (`RKA-089`).
-5. Start with Rune's CPU renderer: the scene shows its message and object list, the grid works (`RKA-090`).
+5. Start with Rune's CPU renderer: a 3D scene shows its message and object list, a 2D scene is
+   drawn, and the grid works (`RKA-090`).
 6. Search all manifests for a WebGL feature: none is found (`RKA-091`).

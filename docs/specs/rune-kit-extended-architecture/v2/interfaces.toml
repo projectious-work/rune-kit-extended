@@ -76,7 +76,9 @@ purpose = "gallery and workbench examples, run in a window through rune::run (RK
 
 [build]
 rune_features = ["a11y-tree", "accessibility"]
-rune_test_features = ["headless", "json"]
+rune_test_features = ["devtools", "embedded-fonts", "headless", "json"]
+# Only as target-specific development dependencies.
+rune_test_target_features = { linux = ["x11"], macos = ["macos-media", "metal-backend"], web = ["cpu-boot", "web-browser", "web-video"] }
 # The window of the gallery example comes from rune::run, which full-runtime provides; rune-kit enables
 # full-runtime. On wasm32 Rune draws with WebGPU, or with its CPU renderer without it (RKA-091). Further
 # features that a target needs are found by the platform trial and recorded in compatibility.toml.
