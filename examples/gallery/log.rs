@@ -14,7 +14,11 @@ const EVERY_S: f64 = 0.1;
 /// The end of `recording.limits`.
 const LIMIT_S: f64 = 900.0;
 /// A writer waits this long for the first frame before it writes the start line without it.
-const HEAD_WAIT_S: f64 = 0.5;
+const HEAD_WAIT_S: f64 = 0.7;
+/// Room kept below the end of the size limit for the events that wait.
+const RESERVE: usize = 4096;
+/// The size of `recording.limits`.
+const LIMIT_BYTES: usize = 30_000_000;
 
 /// What the window says about itself.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -76,6 +80,8 @@ struct Session {
     viewports: [Throttle; 4],
     hover: Throttle,
     hovered: Option<Value>,
+    /// What the start line and the events after it said about the window.
+    told: Info,
 }
 
 impl Session {
@@ -98,6 +104,49 @@ impl Session {
         }
     }
 
+    /// Writes the start line, once.
+    fn open(&mut self, info: &Info, start_ms: Option<f64>) {
+        if !std::mem::replace(&mut self.started, true) {
+            self.recorder.start(start_values(info, start_ms));
+            self.told = info.clone();
+        }
+    }
+
+    /// Records as events what `info` says and the start line, already written, does not.
+    fn tell(&mut self, info: &Info) {
+        if !self.started {
+            return;
+        }
+        let renderer = |i: &Info| (i.drawing, i.adapter.clone(), i.driver.clone());
+        if info.drawing.is_some() && renderer(info) != renderer(&self.told) {
+            (self.told.drawing, self.told.adapter, self.told.driver) = renderer(info);
+            self.event(
+                "drawing",
+                json!({ "drawing": info.drawing, "adapter": info.adapter, "driver": info.driver }),
+            );
+        }
+        let size = |i: &Info| (i.window, i.scale);
+        if info.window.is_some() && info.scale.is_some() && size(info) != size(&self.told) {
+            (self.told.window, self.told.scale) = size(info);
+            let (width, height) = info.window.unzip();
+            self.event(
+                "window",
+                json!({ "width": width, "height": height, "scale": info.scale }),
+            );
+        }
+    }
+
+    /// Ends a recording that has reached a limit, after the events that wait (`GAL-037`).
+    fn check_limits(&mut self) {
+        let t = self.t();
+        let full = self.recorder.size() + RESERVE > LIMIT_BYTES;
+        if t >= LIMIT_S || full {
+            let t = t.min(LIMIT_S);
+            self.release(t, true);
+            self.recorder.end(t, Reason::Limit);
+        }
+    }
+
     fn event(&mut self, name: &str, data: Value) {
         let t = self.t();
         // The plot's last state belongs before the page or step changes.
@@ -112,27 +161,48 @@ struct Writer {
     written: usize,
 }
 
+impl Writer {
+    fn append(&mut self, head: &str, rest: &str) -> std::io::Result<()> {
+        if !self.head {
+            self.out.write_all(head.as_bytes())?;
+            self.head = true;
+        }
+        self.out.write_all(rest.as_bytes())?;
+        self.written += rest.len();
+        self.out.flush()
+    }
+}
+
 #[derive(Default)]
 struct State {
     session: Option<Session>,
     info: Info,
     start_ms: Option<f64>,
     last_drawn: Option<Instant>,
-    writer: Option<Writer>,
     message: Option<String>,
     waker: Option<rune::Waker>,
     /// Whether something arrived outside a frame that the view does not show yet.
     news: bool,
     /// Turns Rune's observation of GPU times on while a recording runs.
     gate: Option<rune::FrameGate>,
+    observing: bool,
 }
 
 impl State {
+    /// The session that still records. Every use passes here, so a limit is noticed before
+    /// the next line.
     fn running(&mut self) -> Option<&mut Session> {
+        if let Some(session) = self.session.as_mut().filter(|s| !s.recorder.ended()) {
+            session.check_limits();
+        }
+        if self.observing && self.session.as_ref().is_none_or(|s| s.recorder.ended()) {
+            self.observe_gpu(false);
+        }
         self.session.as_mut().filter(|s| !s.recorder.ended())
     }
 
-    fn observe_gpu(&self, on: bool) {
+    fn observe_gpu(&mut self, on: bool) {
+        self.observing = on;
         if let Some(gate) = &self.gate {
             gate.set_enabled(on);
         }
@@ -164,14 +234,33 @@ fn start_values(info: &Info, start_ms: Option<f64>) -> Map<String, Value> {
     values.into_iter().map(|(k, v)| (k.to_owned(), v)).collect()
 }
 
+/// The start line and the lines after the first `written` bytes, unless the start line is still
+/// waiting for the first frame.
+fn new_lines(state: &mut State, written: usize) -> Option<(String, String)> {
+    let session = state.session.as_mut()?;
+    if !session.started {
+        if state.start_ms.is_none() && session.t() < HEAD_WAIT_S {
+            return None;
+        }
+        session.open(&state.info, state.start_ms);
+    }
+    let (head, rest) = session.recorder.unwritten(written);
+    Some((head.to_owned(), rest.to_owned()))
+}
+
 /// A handle to the recording; clones share it.
 #[derive(Clone, Default)]
-pub struct Log(Arc<Mutex<State>>);
+pub struct Log {
+    state: Arc<Mutex<State>>,
+    /// Apart from the state, so that a slow file does not hold up the window. Locked before
+    /// the state, which keeps the lines in order.
+    writer: Arc<Mutex<Option<Writer>>>,
+}
 
 impl Log {
     fn lock(&self) -> MutexGuard<'_, State> {
         // A panic is recorded too, so a poisoned lock is still used.
-        self.0.lock().unwrap_or_else(PoisonError::into_inner)
+        self.state.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     /// Starts a new recording, which replaces the one kept.
@@ -187,6 +276,7 @@ impl Log {
             viewports: Default::default(),
             hover: Throttle::default(),
             hovered: None,
+            told: Info::default(),
         });
     }
 
@@ -195,9 +285,7 @@ impl Log {
         let mut state = self.lock();
         let (info, start_ms) = (state.info.clone(), state.start_ms);
         if let Some(session) = state.running() {
-            if !std::mem::replace(&mut session.started, true) {
-                session.recorder.start(start_values(&info, start_ms));
-            }
+            session.open(&info, start_ms);
             let t = session.t();
             session.release(t, true);
             session.recorder.end(t, reason);
@@ -272,32 +360,13 @@ impl Log {
         }
     }
 
-    /// Takes what the view saw of the window; records a change of it.
+    /// Takes what the view saw of the window; records what the recording does not say yet.
     pub fn observe(&self, change: impl FnOnce(&mut Info)) {
         let mut state = self.lock();
-        let before = state.info.clone();
         change(&mut state.info);
-        let now = state.info.clone();
-        if before == now {
-            return;
-        }
-        let Some(session) = state.running() else {
-            return;
-        };
-        let renderer = |i: &Info| (i.drawing, i.adapter.clone(), i.driver.clone());
-        if before.drawing.is_some() && renderer(&before) != renderer(&now) {
-            session.event(
-                "drawing",
-                json!({ "drawing": now.drawing, "adapter": now.adapter, "driver": now.driver }),
-            );
-        }
-        let size = |i: &Info| (i.window, i.scale);
-        if before.window.is_some() && before.scale.is_some() && size(&before) != size(&now) {
-            let (width, height) = now.window.unzip();
-            session.event(
-                "window",
-                json!({ "width": width, "height": height, "scale": now.scale }),
-            );
+        let info = state.info.clone();
+        if let Some(session) = state.running() {
+            session.tell(&info);
         }
     }
 
@@ -315,8 +384,8 @@ impl Log {
         }
         let (info, start_ms) = (state.info.clone(), state.start_ms);
         if let Some(session) = state.running() {
-            if start_ms.is_some() && !std::mem::replace(&mut session.started, true) {
-                session.recorder.start(start_values(&info, start_ms));
+            if start_ms.is_some() {
+                session.open(&info, start_ms);
             }
             frame.t = started
                 .saturating_duration_since(session.begun)
@@ -350,15 +419,12 @@ impl Log {
         };
         let t = session.t();
         session.release(t, false);
-        if t >= LIMIT_S {
-            session.recorder.end(LIMIT_S, Reason::Limit);
-        }
     }
 
     #[cfg_attr(target_arch = "wasm32", allow(dead_code))] // Native only.
     /// Appends each new line of the recording to `out` from now on.
     pub fn write_to(&self, out: Box<dyn Write + Send>) {
-        self.lock().writer = Some(Writer {
+        *self.writer.lock().unwrap_or_else(PoisonError::into_inner) = Some(Writer {
             out,
             head: false,
             written: 0,
@@ -371,32 +437,13 @@ impl Log {
     ///
     /// The error of the file.
     pub fn try_flush(&self) -> std::io::Result<()> {
-        let mut state = self.lock();
-        let State {
-            session,
-            writer,
-            info,
-            start_ms,
-            ..
-        } = &mut *state;
-        let (Some(session), Some(writer)) = (session.as_mut(), writer.as_mut()) else {
+        let mut writer = self.writer.lock().unwrap_or_else(PoisonError::into_inner);
+        let Some(writer) = writer.as_mut() else {
             return Ok(());
         };
-        if !session.started {
-            if start_ms.is_none() && session.t() < HEAD_WAIT_S {
-                return Ok(());
-            }
-            session.started = true;
-            session.recorder.start(start_values(info, *start_ms));
-        }
-        let (head, rest) = session.recorder.unwritten(writer.written);
-        if !writer.head {
-            writer.out.write_all(head.as_bytes())?;
-            writer.head = true;
-        }
-        writer.out.write_all(rest.as_bytes())?;
-        writer.written += rest.len();
-        writer.out.flush()
+        // Copied under the lock of the state, written without it.
+        let new = new_lines(&mut self.lock(), writer.written);
+        new.map_or(Ok(()), |(head, rest)| writer.append(&head, &rest))
     }
 
     /// Writes what is not yet written; a file that cannot be written ends the gallery with 1.
@@ -433,14 +480,28 @@ impl Log {
     /// Records a panic and writes the file. It does not wait for the lock: the panicking thread
     /// may hold it.
     pub fn panic(&self, data: Value) {
-        let Ok(mut state) = self.0.try_lock() else {
+        let Ok(mut state) = self.state.try_lock() else {
             return;
         };
         if let Some(session) = state.running() {
             session.event("panic", data);
         }
         drop(state);
-        let _ = self.try_flush();
+        // The panic may have struck while the file was being written.
+        let Ok(mut writer) = self.writer.try_lock() else {
+            return;
+        };
+        let Some(writer) = writer.as_mut() else {
+            return;
+        };
+        let new = self
+            .state
+            .try_lock()
+            .ok()
+            .and_then(|mut state| new_lines(&mut state, writer.written));
+        if let Some((head, rest)) = new {
+            let _ = writer.append(&head, &rest);
+        }
     }
 
     /// Keeps the waker of the window, for results that arrive outside a frame.
@@ -453,6 +514,22 @@ impl Log {
     pub fn wake(&self) {
         if let Some(waker) = &self.lock().waker {
             waker();
+        }
+    }
+
+    /// Whether Rune is asked for GPU times.
+    #[cfg(test)]
+    pub fn observing(&self) -> bool {
+        self.lock().observing
+    }
+
+    /// Makes the running recording look `by` older than it is.
+    #[cfg(test)]
+    pub fn backdate(&self, by: std::time::Duration) {
+        if let Some(session) = self.lock().session.as_mut()
+            && let Some(earlier) = session.begun.checked_sub(by)
+        {
+            session.begun = earlier;
         }
     }
 

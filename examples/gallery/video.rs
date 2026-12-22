@@ -77,12 +77,8 @@ mod backend {
 
         /// Applies a button.
         pub fn press(&mut self, control: Control) {
-            let player = self.player.get_or_insert_with(|| {
-                let player = player();
-                player.set_muted(true);
-                player
-            });
             self.told = None;
+            let player = self.player();
             match control {
                 Control::Play => player.play(),
                 Control::Pause => player.pause(),
@@ -91,6 +87,20 @@ mod backend {
                     player.play();
                 }
             }
+        }
+
+        /// Goes to the start of the clip.
+        pub fn rewind(&mut self) {
+            self.player().seek(0.0);
+        }
+
+        /// The player, muted, made at the first use.
+        fn player(&mut self) -> &Player {
+            self.player.get_or_insert_with(|| {
+                let player = player();
+                player.set_muted(true);
+                player
+            })
         }
 
         /// The picture of the clip, once it has a player.
@@ -145,6 +155,9 @@ mod backend {
 
         /// Does nothing.
         pub fn press(&mut self, _: Control) {}
+
+        /// There is nothing to go back to.
+        pub fn rewind(&mut self) {}
 
         /// There is no picture.
         pub fn surface(&self) -> Option<El> {

@@ -49,6 +49,18 @@ pub struct Tick {
     pub wake: Option<Duration>,
     /// Whether the standard test has just finished.
     pub finished: bool,
+    /// Whether something the view shows has changed.
+    pub changed: bool,
+}
+
+/// What the view shows that time alone can change.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+struct Shown {
+    page: Option<Page>,
+    recording: bool,
+    saved_ready: bool,
+    second: u64,
+    clip_failed: bool,
 }
 
 /// The whole state of the gallery.
@@ -61,6 +73,9 @@ pub struct Gallery {
     test: Option<Run>,
     /// The clock of the standard test.
     epoch: Instant,
+    shown: Shown,
+    /// Whether the standard test moved a plot since the last tick.
+    moved: bool,
 }
 
 impl Default for Gallery {
@@ -83,6 +98,8 @@ impl Gallery {
             test: None,
             #[allow(clippy::disallowed_methods)] // The clock of the standard test.
             epoch: Instant::now(),
+            shown: Shown::default(),
+            moved: false,
         }
     }
 
@@ -259,7 +276,10 @@ impl Gallery {
             self.set_page(page);
         }
         self.plots.reset_all();
+        self.moved = true;
         if step.does == Does::Video {
+            // Every run plays the same part of the clip.
+            self.video.rewind();
             self.video_button(Control::Play);
         }
     }
@@ -273,11 +293,14 @@ impl Gallery {
             Some(Motion::Show(view)) => {
                 if self.plots.show(scene, view) {
                     self.record_viewport(scene, view);
+                    self.moved = true;
                 }
             }
             Some(Motion::Hover(share)) => {
                 let at = Some([share * width, height / 2.0]);
                 self.plot_input(scene, PlotInput::Hover { at });
+                // The crosshair follows the pointer.
+                self.moved = true;
             }
             None => {}
         }
@@ -349,7 +372,20 @@ impl Gallery {
             .map(|t| Duration::from_secs_f64((1.0 - t.fract()).max(0.01)));
         let clip = self.video.active().then(|| Duration::from_millis(250));
         let wake = [wake, second, clip].into_iter().flatten().min();
-        Tick { wake, finished }
+        let shown = Shown {
+            page: Some(self.page),
+            recording: self.log.running(),
+            saved_ready: self.log.saved_ready(),
+            second: self.log.elapsed().map_or(0, |t| t as u64),
+            clip_failed: self.video.failure().is_some(),
+        };
+        let changed = std::mem::replace(&mut self.moved, false) || shown != self.shown;
+        self.shown = shown;
+        Tick {
+            wake,
+            finished,
+            changed,
+        }
     }
 }
 
