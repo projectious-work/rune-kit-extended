@@ -1,6 +1,6 @@
 slug = "gallery-application"
 kind = "feature"
 version = 1
-status = "draft"
+status = "frozen"
 basis = ["rune-kit-extended-architecture@v2"]
 roadmap = ["F-44"]
