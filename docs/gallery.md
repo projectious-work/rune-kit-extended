@@ -44,6 +44,11 @@ it, one JSON object per line, and nothing sends it anywhere.
 The program itself takes `--record <file>`, `--standard-test` (with `--record`) and
 `--host <text>` (with `--record`; at most 200 characters, written into the recording as given).
 
+Two things to keep in mind when you read the figures. A frame that takes longer than half a
+second can stand after events that happened later than its time. And the first frame of a new
+page or step counts for the one before, because its time is the time it started; so `idle` can
+look slow in the standard test.
+
 ## The clip
 
 `examples/gallery/assets/clip.mp4` is made from the gallery's own snapshot pictures. After

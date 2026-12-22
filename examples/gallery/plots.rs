@@ -117,17 +117,27 @@ impl Plot {
         }
     }
 
-    /// `viewport` with its x window at most [`MOST_ZOOMED_OUT`] times that of all data; the
-    /// gallery, as the host, sets this limit.
-    fn limited(&self, viewport: Viewport) -> Viewport {
+    /// What to show when `after` is asked for while `before` is shown: an x window at most
+    /// [`MOST_ZOOMED_OUT`] times that of all data; the gallery, as the host, sets this limit.
+    /// `share` is where across the plot the pointer is, for a wheel.
+    fn limited(&self, before: Viewport, after: Viewport, share: Option<f64>) -> Viewport {
         let most = MOST_ZOOMED_OUT * (self.full.x.end() - self.full.x.start());
-        let (start, end) = (viewport.x.start(), viewport.x.end());
-        if end - start <= most {
-            return viewport;
+        let width = after.x.end() - after.x.start();
+        if width <= most {
+            return after;
         }
-        let centre = f64::midpoint(start, end);
-        match window(centre - most / 2.0, centre + most / 2.0) {
-            Ok(x) => Viewport { x, ..viewport },
+        // Already as wide as it gets: cutting the new window would only push the data away.
+        let was = before.x.end() - before.x.start();
+        if was >= most * (1.0 - 1.0e-9) {
+            return before;
+        }
+        // The value under the pointer, else the centre of the new window, keeps its place.
+        let start = match share {
+            Some(share) => before.x.start() + share * (was - most),
+            None => f64::midpoint(after.x.start(), after.x.end()) - most / 2.0,
+        };
+        match window(start, start + most) {
+            Ok(x) => Viewport { x, ..after },
             Err(_) => self.full,
         }
     }
@@ -316,12 +326,20 @@ impl Plots {
         if let PlotInput::Hover { at } = input {
             plot.pointer = at;
         }
+        let before = plot.state.viewport();
+        let share = match input {
+            PlotInput::Wheel { at, .. } => {
+                Some(f64::from(at[0]) / f64::from(plot.state.scene().size().0))
+            }
+            _ => None,
+        };
         let mut event = plot.state.apply(input);
-        if let Some(PlotEvent::Viewport(shown)) = &event {
-            let limited = plot.limited(*shown);
-            if limited != *shown {
+        if let Some(PlotEvent::Viewport(asked)) = &event {
+            let limited = plot.limited(before, *asked, share);
+            if limited != *asked {
                 plot.state.set_viewport(limited);
-                event = Some(PlotEvent::Viewport(limited));
+                plot.hover_again();
+                event = (limited != before).then_some(PlotEvent::Viewport(limited));
             }
         }
         match &event {
@@ -355,7 +373,7 @@ impl Plots {
                 y: view.y,
             },
         };
-        let viewport = plot.limited(viewport);
+        let viewport = plot.limited(view, viewport, None);
         plot.show(viewport).then_some(viewport)
     }
 
