@@ -1,0 +1,7 @@
+slug = "rendering-trial"
+kind = "feature"
+version = 1
+status = "frozen"
+basis = ["rune-kit-extended-architecture@v2"]
+roadmap = ["F-03"]
+decisions = ["ADR-0004", "ADR-0005"]

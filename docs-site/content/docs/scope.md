@@ -1,83 +1,68 @@
 ---
 title: Scope
-description: "Planned capabilities, what Rune already provides, and non-goals."
+description: "What the library will provide, on which platforms, and what it will not do."
 weight: 20
 icon: list
 ---
 
-Everything on this page is planned. The first milestone checks each item against
-Rune's actual code, so the list can still change.
+This page follows the frozen concept,
+[`rune-kit-extended@v1`](https://github.com/projectious-work/rune-kit-extended/tree/main/docs/specs/rune-kit-extended/v1).
+No component is available yet. The [roadmap](roadmap.md) shows the order of work.
 
-## UI patterns and forms
+## Who it is for
 
-Rune Kit has the individual controls. This library will add the patterns around
-them:
+- **Application developers** who build data-intensive desktop applications with
+  [Rune](https://github.com/anomalyco/rune) and need more than the individual
+  controls of Rune Kit.
+- **Theme authors**, who restyle every component through a documented set of
+  design tokens.
+- **Reviewers**, who check each component in a gallery, in light and dark.
 
-- form state, conditional fields, and synchronous and asynchronous validation
-- a property inspector and settings panels
-- pagination, breadcrumbs, steppers and wizards
-- a command palette
-- hierarchical selection, transfer lists and tag input
-- standard empty, loading and error states
+## Capability areas
 
-## Data grid
+| Area | What it adds to Rune Kit |
+|---|---|
+| Forms and patterns | Form state with conditional fields and synchronous, cross-field and asynchronous validation; property inspector; pagination, breadcrumbs, stepper; command palette; standard empty, loading and error states |
+| Data grid | Stable row and column identity, so a selection follows its row; sorting, filters, groups and aggregates; column order, size and saved views; copy, paste and CSV or TSV export |
+| Charts | One engine for linear, time, logarithmic and category scales; lines, areas, bars, points and candlesticks; tooltips, zoom, pan, linked views; streaming data; a text summary and keyboard access to the data |
+| Planning | Gantt, roadmap, calendar and resource views with work calendars and dependencies, on the same time axis as the charts |
+| Documents | A document viewer with outline, search and link handling, built on Rune Kit's Markdown renderer, with typed chart and plan blocks |
+| Diagrams and graphs | A diagram view with pan and zoom, and a read-only graph view |
+| Workbench layouts | Dashboard layouts and application layout recipes on Rune Kit's dock and split views |
 
-Rune Kit provides a virtualized table and an editable grid. It leaves row data
-and sorting to the application. This library will add a reusable model and
-controller for them:
+Rune Kit's own `LineChart`, `BarChart`, `Table` and `EditableGrid` remain the right
+choice for small cases. The library reuses Rune and Rune Kit wherever they already
+do the job.
 
-- stable row and column identity, so a selection survives reordering
-- multi-column sorting, filters, facets, groups and aggregates
-- column visibility, order, size and saved views
-- local and remote data providers, with cancellation
-- CSV and TSV export
-- later, tree tables and pivot tables
+## Rules every component follows
 
-## Charts
+- **The application owns the data.** A component shows the data it is given and
+  reports each completed action as a proposal. The application accepts it, rejects
+  it, or marks it as pending.
+- **Accessible.** Every action works by keyboard and is announced to screen
+  readers. Color is never the only signal, and text meets WCAG 2.2 AA contrast.
+- **Honest states.** Loading, empty, error and pending states are shown, never
+  hidden behind stale data.
+- **Untrusted content stays inert.** Documents never run embedded code or load
+  remote content on their own.
+- **Fluent.** Large data stays responsive, and the target is measured, not assumed.
 
-Rune Kit has `LineChart` and `BarChart`, which place labels in equal bands. They
-remain a good choice for small charts. This library will add a shared engine for
-richer cases:
+## Platforms
 
-- linear, temporal, logarithmic and categorical scales
-- lines, areas, bars, points and candlesticks, combined in one chart
-- tooltips, crosshair, zoom, pan, range selection and linked views
-- streaming updates that keep the current viewport
-- a text summary and keyboard access to the data
+| Tier | Platforms | What it means |
+|---|---|---|
+| Supported | macOS, Windows, Linux, WebAssembly in desktop browsers | The crate builds for each, and the headless tests pass. A component is also run in a window where a machine is available. |
+| Investigated | iOS, Android, mobile browsers | A trial shows whether it builds and what breaks. No support is claimed. |
 
-Statistical, hierarchical, network and geographic charts may follow later.
-
-## Planning
-
-- a Gantt view with a task tree, milestones and dependencies
-- roadmaps, calendars and resource planning
-- delivery charts, such as burn-down and cumulative flow
-
-The application will keep ownership of the schedule. Views will propose changes,
-and the application will accept or reject them.
-
-## Documents and diagrams
-
-Rune Kit can render Markdown, syntax highlighting, Mermaid diagrams and math. This
-library will reuse that and add:
-
-- a document viewer with outline, search and link handling
-- an editor with a preview
-- a diagram view with pan and zoom
-- typed, validated chart blocks inside Markdown
-
-Documents will never execute embedded code or load remote content on their own.
+No WebView is needed on the desktop. In a browser, the library uses only Rune's
+own WebAssembly target.
 
 ## Non-goals
 
 - Replacing or forking Rune or Rune Kit.
 - Shipping a brand. The projectious.work look lives in
-  [rune-theme-projectious](https://github.com/projectious-work/rune-theme-projectious).
+  [rune-theme-projectious](https://github.com/projectious-work/rune-theme-projectious),
+  which depends on this library, not the other way round.
 - Requiring a WebView, a browser DOM or a JavaScript runtime.
-- Providing a database, file transport or a full spreadsheet engine.
+- Providing a database, file transport or a spreadsheet engine with formulas.
 - Copying the appearance or code of other component libraries.
-
-## Platforms
-
-macOS, Linux and Windows are the primary targets. WebAssembly is a second-tier
-target. Mobile support is undecided. No platform has been tested yet.

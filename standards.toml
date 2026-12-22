@@ -18,6 +18,8 @@ mode = "owner"
 system = "github-issues"
 
 [agents]
-models = { default = "claude-opus-5-5", review = "claude-opus-5-5" }
+# Subagents: routine takes searches, inventories and mechanical edits; implementation takes
+# well-specified work packages; default and review take the deeper work (BUD-015).
+models = { default = "claude-opus-5-6", review = "claude-opus-5-6", implementation = "claude-sonnet-5-6", routine = "claude-haiku-5-5" }
 # The harnesses enabled in aibox.toml.
 ai_services = ["Anthropic API (Claude Code)", "OpenAI API (Codex)"]
