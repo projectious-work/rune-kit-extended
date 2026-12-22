@@ -28,7 +28,7 @@ Arrows mean "depends on". `rune-kit-extended` never depends on a theme. Without 
 theme, every component uses neutral values derived from Rune Kit's `Kit`.
 
 All Rune crates come from one pinned revision, currently
-[`834d403`](https://github.com/anomalyco/rune/commit/834d403ecb1afe59c8ede55881e1de23bc844483).
+[`24916ef`](https://github.com/anomalyco/rune/commit/24916ef18c1ff7f7a22ba55e9cbd963193b0bb57).
 Two revisions in one build would produce incompatible types. The crate re-exports
 `rune` and `rune_kit`, so an application can use the same revision.
 

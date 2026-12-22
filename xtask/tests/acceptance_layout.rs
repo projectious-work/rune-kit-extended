@@ -16,7 +16,7 @@ use std::path::{Path, PathBuf};
 
 const CATALOG: &str = "docs/specs/rune-kit-extended-architecture/v1/interfaces.toml";
 const RUNE_GIT: &str = "https://github.com/anomalyco/rune";
-const RUNE_REV: &str = "834d403ecb1afe59c8ede55881e1de23bc844483";
+const RUNE_REV: &str = "24916ef18c1ff7f7a22ba55e9cbd963193b0bb57";
 const LINUX_TARGETS: [&str; 2] = ["x86_64-unknown-linux-gnu", "aarch64-unknown-linux-gnu"];
 const LINKER: &str = "scripts/cc-lld.sh";
 
