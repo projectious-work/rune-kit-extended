@@ -25,7 +25,10 @@ fn poll(state: &mut Gallery, _: f64, tx: &mut Tx) -> bool {
     if tick.finished && !cfg!(target_arch = "wasm32") {
         tx.quit();
     }
-    tick.wake.is_some() || tick.finished || state.log().take_news()
+    // A frame that is only wanted by the clock was asked for with `wake_after`; `true` would
+    // rebuild the view on each and distort `update_ms`.
+    let news = state.log().take_news();
+    tick.changed || news
 }
 
 fn report(frame: &FrameEncoded) -> Report {

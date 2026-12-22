@@ -117,6 +117,21 @@ impl Plot {
         }
     }
 
+    /// `viewport` with its x window at most [`MOST_ZOOMED_OUT`] times that of all data; the
+    /// gallery, as the host, sets this limit.
+    fn limited(&self, viewport: Viewport) -> Viewport {
+        let most = MOST_ZOOMED_OUT * (self.full.x.end() - self.full.x.start());
+        let (start, end) = (viewport.x.start(), viewport.x.end());
+        if end - start <= most {
+            return viewport;
+        }
+        let centre = f64::midpoint(start, end);
+        match window(centre - most / 2.0, centre + most / 2.0) {
+            Ok(x) => Viewport { x, ..viewport },
+            Err(_) => self.full,
+        }
+    }
+
     /// Shows other windows; `false` if nothing changed.
     pub fn show(&mut self, viewport: Viewport) -> bool {
         let changed = viewport != self.state.viewport() && self.state.set_viewport(viewport);
@@ -140,6 +155,9 @@ pub struct Plots {
     pub decision: Option<String>,
     hovered: Option<Scene>,
 }
+
+/// How far out a plot zooms, in widths of all its data.
+const MOST_ZOOMED_OUT: f64 = 10.0;
 
 const BARS_LAYER: &str = "bars";
 const TASK_LAYER: &str = "tasks";
@@ -178,8 +196,10 @@ fn mixed() -> Result<Plot, ModelError> {
         y: window(-12.0, 106.0)?,
     };
     let layers = vec![
-        Layer::bars(Id::new(BARS_LAYER), bars.into(), day * 0.6)?,
         Layer::line(Id::new("line"), line.into())?,
+        // The last layer is hit first. A line is hit at any height, so it comes first here, and
+        // the pointer can be on a bar and on a point.
+        Layer::bars(Id::new(BARS_LAYER), bars.into(), day * 0.6)?,
         Layer::scatter(Id::new("points"), points.into())?,
     ];
     plot(Axis::Time, Axis::Linear, full, layers)
@@ -296,7 +316,14 @@ impl Plots {
         if let PlotInput::Hover { at } = input {
             plot.pointer = at;
         }
-        let event = plot.state.apply(input);
+        let mut event = plot.state.apply(input);
+        if let Some(PlotEvent::Viewport(shown)) = &event {
+            let limited = plot.limited(*shown);
+            if limited != *shown {
+                plot.state.set_viewport(limited);
+                event = Some(PlotEvent::Viewport(limited));
+            }
+        }
         match &event {
             Some(PlotEvent::Viewport(_)) => plot.hover_again(),
             Some(PlotEvent::Proposal(p)) => {
@@ -328,6 +355,7 @@ impl Plots {
                 y: view.y,
             },
         };
+        let viewport = plot.limited(viewport);
         plot.show(viewport).then_some(viewport)
     }
 
