@@ -57,4 +57,5 @@ Each journey is observable; the cited requirements make it testable.
 7. Search a recording for the user name, the host name and the home folder: none is found; the browser's
    network view shows no request (`GAL-041`).
 8. A test gives the recorder 100 drawn frames with known times on two pages, one gap of 300 ms and one skipped
-   frame, and finds the expected lines, percentiles, `slow` and `fps` (`GAL-040`).
+   frame, and finds the expected lines, percentiles, `slow` and `fps`; `redact` replaces a path in
+   a text (`GAL-040`, `GAL-041`).

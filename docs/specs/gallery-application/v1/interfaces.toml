@@ -13,7 +13,7 @@ requirements = ["GAL-001"]
 # What tests may use, so that they can be written without seeing the implementation.
 [test_entry]
 file = "examples/gallery/app.rs, included by tests with #[path]; it re-exports the items of recording.item"
-items = ["pub struct Gallery", "pub fn new() -> Gallery", "pub fn view(state: &Gallery, cx: &mut rune::Cx<Gallery>) -> rune::El"]
+items = ["pub struct Gallery", "pub fn new() -> Gallery", "pub fn start_recording(&mut self, standard_test: bool, host: Option<String>)", "pub fn recording_text(&self) -> Option<String>", "pub fn view(state: &Gallery, cx: &mut rune::Cx<Gallery>) -> rune::El"]
 keys = "nav/<page id>, page/<page id>, appearance/<appearance id>, plot/<plot_scene id>, control/<plot_scene id>/<label>, gantt-switch, hover-text, decision-text"
 frames = "a plot learns its size in the first frame; tests and snapshots use the second frame or a later one"
 requirements = ["GAL-009", "GAL-011", "GAL-012", "GAL-013"]
@@ -154,12 +154,14 @@ requirements = ["GAL-013"]
 [recording]
 format = "JSON Lines, UTF-8: one JSON object per line, each with the fields type and t"
 time = "t is seconds since the recording began, with 4 decimals; durations end in _ms, with 3 decimals"
+names = "a key is the field name without the text in parentheses; every listed key is always present"
+redaction = "in panic messages and video reasons, every word that contains / or \\ is replaced by <path>"
 indicator = "Recording <minutes>:<seconds>"
-limits = { minutes = 15, megabytes = 30 }
+limits = { minutes = 15, megabytes = 30, rule = "1 MB = 1,000,000 bytes; the line that would pass a limit is not written, the end line follows; the gallery stays open" }
 file_name = "gallery-<UTC YYYY-MM-DDTHHMMSSZ>.jsonl"
 mac_file = "target/gallery/recordings/<file_name>, as an absolute path"
 mac_host = "<hw.model>; <chip>; <memory> GB; macOS <version>; <resolution of the main display>"
-source = "App::on_frame_encoded for frames, AppHandle::gpu_adapter_info for the graphics adapter, procwatch for processor time, memory and system version, web_sys Navigator for the browser"
+source = "App::on_frame_encoded for frames, App::on_frame_observation_when for GPU times, AppHandle::gpu_adapter_info for the graphics adapter, procwatch for processor time, memory and system version, web_sys Navigator for the browser"
 requirements = ["GAL-031", "GAL-033", "GAL-036", "GAL-037", "GAL-038", "GAL-039", "GAL-041"]
 
 [[recording.option]]
@@ -170,13 +172,13 @@ name = "--standard-test"
 does = "plays the standard test; only with --record"
 [[recording.option]]
 name = "--host <text>"
-does = "describes the computer in the start line, at most 200 characters; only with --record"
+does = "describes the computer in the start line, at most 200 characters, written as given; only with --record"
 
 # Browser only (GAL-032).
 [recording.controls]
 switch = "Record: on starts a recording, off ends it"
 buttons = ["Run standard test", "Save recording"]
-save = "Tx::pick_save_file with file_name; enabled while an ended recording is kept; a new recording replaces it"
+save = "Tx::pick_save_file with file_name, then the async FileHandle::write, run with web_sys::js_sys::futures::spawn_local; never write_bytes, which needs JSPI. A failure is shown as text and keeps the recording. Enabled while an ended recording is kept; a new recording replaces it"
 keys = "recording/switch, recording/standard-test, recording/save"
 
 [[recording.line]]
@@ -184,11 +186,15 @@ type = "start"
 fields = ["format (1)", "started_at (UTC)", "crate_version", "rune_rev (12 characters)", "profile", "standard_test (true or false)", "platform (operating system and architecture, or browser)", "system (version of the operating system, or the browser's user agent)", "host (text of --host)", "processors", "drawing (as on the overview)", "adapter (name of the graphics adapter)", "driver", "window (width and height in points)", "scale", "start_ms (from the start of main to the first drawn frame)"]
 [[recording.line]]
 type = "frame"
-fields = ["seq", "outcome (drawn, unchanged or skipped)", "skipped (reason)", "gap_ms (since the start of the drawn frame before)", "update_ms", "encode_ms", "input_ms (from input to frame)", "refresh_hz", "gpu (draw calls, passes and, where given, time)"]
+fields = ["seq", "outcome (drawn, unchanged or skipped)", "skipped (reason)", "gap_ms (since the start of the drawn frame before)", "update_ms", "encode_ms", "input_ms (from input to frame)", "refresh_hz", "draw_calls", "passes"]
 note = "one line per report of App::on_frame_encoded"
 [[recording.line]]
+type = "gpu-time"
+fields = ["seq", "gpu_ms"]
+note = "from FrameObservation::GpuTime; arrives after its frame; none where the device has no timestamps"
+[[recording.line]]
 type = "sample"
-fields = ["cpu_s (processor time since the start)", "memory_mb", "memory_peak_mb"]
+fields = ["cpu_s (processor time since the recording began)", "memory_mb (footprint on macOS, else resident; 1 MB = 1,000,000 bytes)", "memory_peak_mb (highest memory_mb of the samples)"]
 note = "once per second; native only"
 [[recording.line]]
 type = "event"
@@ -198,34 +204,37 @@ type = "end"
 fields = ["reason (stopped, closed, test-complete or limit)", "summary"]
 
 # What an agent needs to follow what happened (GAL-034).
-[recording.event]
-page = "page id"
-appearance = "appearance id"
-control = "scene and label"
-viewport = "scene and the new x and y window; at most 10 per second and scene, and always the last one"
-hover = "scene and layer of the item; at most 10 per second"
-proposal = "scene, item, old and new span, accepted or rejected"
-video = "play, pause, restart, ended or failed with the reason"
-window = "new size and scale"
-drawing = "the renderer changed, for example from CPU to WebGPU"
-step = "the standard test began a step: id"
-error = "a plot or the clip reported an error: its code"
-panic = "message and source position without folders; native only"
+[recording.event] # name = shape of data
+page = "{page}; also once at the start, for the page then shown"
+appearance = "{appearance}; also once at the start"
+control = "{scene, label}"
+viewport = "{scene, x: [start, end], y: [start, end]}; at most 10 per second and scene, and always the last one"
+hover = "{scene, layer}, layer null for nothing; at most 10 per second"
+proposal = "{scene, item, old: [start, end], new: [start, end], accepted: true or false}"
+video = "{action: play, pause, restart, ended or failed, reason: text or null}"
+window = "{width, height, scale}"
+drawing = "{drawing, adapter, driver}, when the renderer changed, for example from CPU to WebGPU"
+step = "{step}"
+error = "{code}: ModelError::code of a plot, or clip_failed"
+panic = "{message, file (name only), line}; native only"
 
 [recording.summary]
 per_page = ["page", "seconds", "drawn", "skipped", "work_p50_ms", "work_p95_ms", "work_p99_ms", "gap_p50_ms", "gap_p95_ms", "gap_p99_ms", "slow", "fps"]
-per_step = "in a standard test the same values per step, with step instead of page"
+per_step = "the same fields, with step instead of page"
+shape = "{pages: [per_page], steps: [per_step], cpu_percent, memory_peak_mb, errors}; steps is empty without a standard test; one entry per page or step, in the order of the first visit, all visits together"
+seconds = "time between the event that began the page or step and the next such event or the end, 3 decimals"
+missing = "a frame without update_ms or encode_ms has no work value; a percentile without values is null"
 work = "update_ms + encode_ms of a drawn frame"
-gap = "gap_ms of a drawn frame; outside the steps that move, a gap above 250 ms is a rest and is left out"
+gap = "gap_ms of a drawn frame. The first drawn frame after an event page or step has no gap that counts. Outside the steps of standard_test.moving, a gap above 250 ms is a rest and does not count either."
 percentile = "nearest rank: position ceil(p / 100 * n), counting from 1, of the n values, ascending"
 slow = "drawn frames with a gap that counts and is above 25 ms"
 fps = "1000 * number of gaps that count / their sum, one decimal; null without one"
-whole = ["cpu_percent (100 * processor time / wall time)", "memory_peak_mb", "errors (number of error and panic events)"]
+whole = ["cpu_percent (100 * processor time / wall time; above 100 with several busy cores)", "memory_peak_mb", "errors (number of error and panic events)"]
 
 # The same on every platform. Moves depend only on the time since the step began, once per frame. Each step
 # starts with all data in view.
 [standard_test]
-moves = "zoom from all data to a quarter of it in 1 s, move right by half of the visible width in 1 s and back in 1 s, zoom out in 1 s, move the pointer from left to right at half height in 1 s"
+moves = "s runs from 0 to 1 in each second. 1: set_viewport with the x window about its centre, width = all * 4^(-s). 2: that window moved right by s * half its width. 3: back. 4: the reverse of 1. 5: PlotInput::Hover at x = s * plot width, half height. y stays. A step ends on time even if no frame is drawn"
 steps = [
   { id = "idle", page = "overview", seconds = 3, does = "nothing; shows whether the gallery rests" },
   { id = "mixed", page = "plot", seconds = 5, does = "moves on the scene mixed" },
@@ -239,7 +248,10 @@ requirements = ["GAL-035"]
 
 # Public in the gallery for its tests (GAL-040). Times are seconds since the start of the recording.
 [[recording.item]]
-rust = "pub struct Frame { pub t: f64, pub seq: u64, pub outcome: Outcome, pub gap_ms: Option<f64>, pub update_ms: Option<f64>, pub encode_ms: Option<f64>, pub input_ms: Option<f64>, pub refresh_hz: Option<f64> }"
+rust = "pub struct Frame { pub t: f64, pub seq: u64, pub outcome: Outcome, pub gap_ms: Option<f64>, pub update_ms: Option<f64>, pub encode_ms: Option<f64>, pub input_ms: Option<f64>, pub refresh_hz: Option<f64>, pub skipped: Option<String>, pub draw_calls: Option<u64>, pub passes: Option<u64> }"
+[[recording.item]]
+rust = "pub fn redact(text: &str) -> String"
+note = "applies redaction"
 [[recording.item]]
 rust = "pub enum Outcome { Drawn, Unchanged, Skipped }"
 [[recording.item]]
@@ -248,13 +260,16 @@ rust = "pub enum Reason { Stopped, Closed, TestComplete, Limit }"
 rust = "pub struct Recorder"
 methods = [
   "pub fn new(standard_test: bool, host: Option<String>) -> Recorder",
+  "pub fn start(&mut self, values: serde_json::Map<String, serde_json::Value>)",
   "pub fn frame(&mut self, frame: Frame)",
+  "pub fn sample(&mut self, t: f64, cpu_s: Option<f64>, memory_mb: Option<f64>, memory_peak_mb: Option<f64>)",
+  "pub fn gpu_time(&mut self, t: f64, seq: u64, gpu_ms: f64)",
   "pub fn event(&mut self, t: f64, name: &str, data: serde_json::Value)",
   "pub fn end(&mut self, t: f64, reason: Reason)",
   "pub fn text(&self) -> String",
   "pub fn ended(&self) -> bool",
 ]
-note = "text is everything recorded so far; the start line holds null where a test gives no value; frame and event after the end do nothing; the event page sets the page, and the event step the step, of the frames that follow; reaching a limit ends the recording"
+note = "text is everything recorded so far; the start line holds null where a test gives no value; frame and event after the end do nothing; the event page sets the page, and the event step the step, of the frames that follow; reaching a limit ends the recording; start fills fields of the start line and is called at most once, before any other line; new sets format, standard_test and host"
 
 # --- Browser build ---
 

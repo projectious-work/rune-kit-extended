@@ -21,7 +21,7 @@ Mac** is the reference desktop (`RKA-048`).
   accept or reject the proposal as the switch of `gantt_switch` says, and SHALL show the last proposal and the
   decision as text.
 - **GAL-006** The page `video` SHALL play the clip of `clip` with Rune's `Player`, muted and only after the
-  user starts it, with the controls of `clip.controls`. If the clip cannot be played, or the
+  user starts it or the standard test does, with the controls of `clip.controls`. If the clip cannot be played, or the
   platform is not in `clip.platforms`, then the page SHALL show the text of `clip.failure`.
 - **GAL-007** A page of a capability area without a component SHALL show the notice of `planned_notice` with
   its roadmap items, and no placeholder component.
@@ -34,8 +34,8 @@ Mac** is the reference desktop (`RKA-048`).
 ## Recordings
 
 - **GAL-031** The native gallery SHALL accept the options of `recording.option`. With `--record` it SHALL record
-  from the first frame until it is closed. An invalid option or value SHALL be a usage error: usage on
-  standard error, exit 2, no window.
+  from the first frame until it is closed or `GAL-035` or `GAL-037` ends it. An invalid option or value SHALL
+  be a usage error: usage on standard error, exit 2, no window.
 - **GAL-032** In a browser, the gallery SHALL show the controls of `recording.controls` on every page. "Save
   recording" SHALL offer the finished recording as a download.
 - **GAL-033** A recording SHALL be a text file of the lines of `recording.line`, in the order in which they
@@ -52,7 +52,8 @@ Mac** is the reference desktop (`RKA-048`).
   SHALL collect nothing.
 - **GAL-039** The command `record` of `scripts/build-macos.sh` SHALL start the native gallery with `--record`, a new
   file as `recording.mac_file` names it and the host text of `recording.mac_host`, pass on `--standard-test`,
-  and print the path of the file at the end.
+  and print the path of the file at the end. If the gallery fails, then the script SHALL still print the path,
+  and exit with 1.
 
 ## Browser build
 
@@ -86,7 +87,8 @@ Mac** is the reference desktop (`RKA-048`).
 - **GAL-012** Headless tests SHALL reach every page by keyboard alone, zoom a plot with its buttons, and move
   a Gantt bar by drag and by button, each once with an accepting and once with a rejecting host.
 - **GAL-040** Tests SHALL check the lines and the summary of a recording from given frames and events, through the
-  items of `test_entry`.
+  items of `test_entry`. Headless tests SHALL also check that a page change, an appearance change, a plot button
+  and an accepted and a rejected proposal are recorded.
 - **GAL-013** The headless tests SHALL write one PNG per page and appearance to the folder of `snapshots`.
 
 ## Documentation
@@ -100,8 +102,9 @@ Mac** is the reference desktop (`RKA-048`).
 - **GAL-025** `scripts/build-macos.sh web` SHALL listen only on the loopback address.
 - **GAL-026** The gallery SHALL show synthetic data only, and SHALL send no request except, in the browser, for
   its own files. The clip SHALL be made from the gallery's own pictures.
-- **GAL-041** A recording SHALL contain no user name, host name, serial number, network address or path. It
-  SHALL leave the device only when a person passes it on.
+- **GAL-041** The gallery SHALL write no user name, host name, serial number, network address or path into a
+  recording, and SHALL apply `recording.redaction`. The text of `--host` is written as given; its usage text
+  SHALL say so. A recording SHALL leave the device only when a person passes it on.
 
 **External surfaces and trust boundaries (*STRIDE*):** the gallery is a local review tool with built-in data
 and no untrusted input. The local web server could disclose files to others on the network; `GAL-025` prevents
