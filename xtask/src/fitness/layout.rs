@@ -1,7 +1,8 @@
 //! `module-layout`: each catalog module has its file and compile condition (`WSC-005`, `WSC-006`).
 
-use super::{Ctx, Failure, FileText, LINK_MESSAGE, Outcome, Violation, read_rel};
+use super::{Ctx, Outcome, Violation};
 use crate::catalog::Layer;
+use crate::files::{self, Entry, FileText, LINK_MESSAGE, read_rel};
 use std::collections::BTreeSet;
 
 /// The attribute that `module_layout` requires for `module`, or `None` when it is always compiled.
@@ -74,7 +75,7 @@ pub fn module_layout(ctx: &Ctx) -> Outcome {
     let mut out = Vec::new();
     for layer in &ctx.catalog.layers {
         let layer_rel = layer.file();
-        let declared = match read_rel(&ctx.root, &layer_rel)? {
+        let declared = match read_rel(&ctx.root, &layer_rel) {
             FileText::Text(text) => declarations(ctx, layer, &text, &mut out),
             FileText::Missing => {
                 out.push(Violation::in_file(&layer_rel, "the layer file is missing"));
@@ -82,6 +83,13 @@ pub fn module_layout(ctx: &Ctx) -> Outcome {
             }
             FileText::Link => {
                 out.push(Violation::in_file(&layer_rel, LINK_MESSAGE));
+                BTreeSet::new()
+            }
+            FileText::Unreadable(e) => {
+                out.push(Violation::in_file(
+                    &layer_rel,
+                    format!("cannot be read: {e}"),
+                ));
                 BTreeSet::new()
             }
         };
@@ -92,12 +100,15 @@ pub fn module_layout(ctx: &Ctx) -> Outcome {
             .filter(|m| m.layer() == layer.id)
         {
             let file = format!("{}{}.rs", layer.path, m.name());
-            match read_rel(&ctx.root, &file)? {
+            match read_rel(&ctx.root, &file) {
                 FileText::Missing => out.push(Violation::in_file(
                     &file,
                     format!("file of module {} is missing", m.id),
                 )),
                 FileText::Link => out.push(Violation::in_file(&file, LINK_MESSAGE)),
+                FileText::Unreadable(e) => {
+                    out.push(Violation::in_file(&file, format!("cannot be read: {e}")));
+                }
                 FileText::Text(text) => {
                     if !text.trim_start().starts_with("//!") {
                         out.push(Violation::at(
@@ -115,23 +126,37 @@ pub fn module_layout(ctx: &Ctx) -> Outcome {
                 ));
             }
         }
-        out.extend(stray_files(ctx, layer)?);
+        out.extend(stray_files(ctx, layer));
     }
     Ok(out)
 }
 
-/// Files or directories under a layer that belong to no catalog module. A missing layer directory
-/// has none; the missing files are reported above.
-fn stray_files(ctx: &Ctx, layer: &Layer) -> Result<Vec<Violation>, Failure> {
-    let dir = ctx.root.join(&layer.path);
-    let setup = |e: std::io::Error| Failure::Setup(format!("{}: {e}", layer.path));
-    let entries = match std::fs::read_dir(&dir) {
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
-        r => r.map_err(setup)?,
+/// Files or directories under a layer that belong to no catalog module. A layer directory that is
+/// missing or linked has none; the missing and linked files are reported above.
+fn stray_files(ctx: &Ctx, layer: &Layer) -> Vec<Violation> {
+    let rel = layer.path.trim_end_matches('/');
+    let unreadable = |e: String| {
+        vec![Violation::in_file(
+            &layer.path,
+            format!("cannot be read: {e}"),
+        )]
+    };
+    match files::entry(&ctx.root, rel) {
+        Entry::Found(_) => {}
+        Entry::Missing | Entry::Link => return Vec::new(),
+        Entry::Unreadable(e) => return unreadable(e),
+    }
+    let names = std::fs::read_dir(ctx.root.join(rel)).and_then(|entries| {
+        entries
+            .map(|e| Ok(e?.file_name().to_string_lossy().into_owned()))
+            .collect::<std::io::Result<Vec<_>>>()
+    });
+    let names = match names {
+        Ok(names) => names,
+        Err(e) => return unreadable(e.to_string()),
     };
     let mut out = Vec::new();
-    for e in entries {
-        let name = e.map_err(setup)?.file_name().to_string_lossy().to_string();
+    for name in names {
         let stem = name.strip_suffix(".rs").unwrap_or(&name).to_string();
         if stem == "mod" {
             continue;
@@ -145,5 +170,5 @@ fn stray_files(ctx: &Ctx, layer: &Layer) -> Result<Vec<Violation>, Failure> {
         }
     }
     out.sort_by(|a, b| a.path.cmp(&b.path));
-    Ok(out)
+    out
 }

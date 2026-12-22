@@ -92,6 +92,10 @@ fn tree_has(ctx: &Ctx, feature: &str, package: &str) -> Result<bool, String> {
 
 /// `feature-matrix`.
 pub fn feature_matrix(ctx: &Ctx) -> Outcome {
+    let linked = ctx.linked_inputs();
+    if !linked.is_empty() {
+        return Ok(linked);
+    }
     let mut sets: Vec<(String, Vec<String>)> =
         vec![("no features".into(), vec!["--no-default-features".into()])];
     for f in &ctx.catalog.features {

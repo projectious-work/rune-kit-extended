@@ -1,16 +1,9 @@
 //! Fitness functions over manifests and the lock file.
 
 use super::{Ctx, Failure, Outcome, Violation};
-use std::collections::BTreeSet;
+use crate::files::{self, Entry, LINK_MESSAGE};
+use std::collections::{BTreeMap, BTreeSet};
 use std::process::Command;
-
-/// Reads a TOML file of the root; a file that cannot be read or parsed is a setup error.
-fn read_toml(ctx: &Ctx, rel: &str) -> Result<toml::Table, Failure> {
-    let text = std::fs::read_to_string(ctx.root.join(rel))
-        .map_err(|e| Failure::Setup(format!("{rel}: {e}")))?;
-    text.parse()
-        .map_err(|e| Failure::Setup(format!("{rel}: {e}")))
-}
 
 fn str_set(v: Option<&toml::Value>) -> BTreeSet<String> {
     v.and_then(toml::Value::as_array)
@@ -22,49 +15,13 @@ fn str_set(v: Option<&toml::Value>) -> BTreeSet<String> {
         .unwrap_or_default()
 }
 
-/// `one-rune-revision`.
-pub fn one_rune_revision(ctx: &Ctx) -> Outcome {
-    let lock = read_toml(ctx, "Cargo.lock")?;
-    let prefix = format!("git+{}", ctx.catalog.rune_git);
-    let want = format!("#{}", ctx.catalog.rune_rev);
-    let mut found = 0;
-    let mut out = Vec::new();
-    for p in lock
-        .get("package")
-        .and_then(toml::Value::as_array)
-        .into_iter()
-        .flatten()
-    {
-        let name = p
-            .get("name")
-            .and_then(toml::Value::as_str)
-            .unwrap_or_default();
-        let source = p
-            .get("source")
-            .and_then(toml::Value::as_str)
-            .unwrap_or_default();
-        if source.starts_with(&prefix) {
-            found += 1;
-            if !source.ends_with(&want) {
-                out.push(Violation::in_file(
-                    "Cargo.lock",
-                    format!("{name} comes from {source}, not {want}"),
-                ));
-            }
-        }
-    }
-    if found == 0 {
-        out.push(Violation::in_file(
-            "Cargo.lock",
-            format!("no package comes from {prefix}"),
-        ));
-    }
-    Ok(out)
-}
-
 /// `no-theme-dependency`. With `--locked`, so that the run neither rewrites the checked root's
 /// `Cargo.lock` nor resolves anew; a lock file that does not fit the manifests fails the function.
 pub fn no_theme_dependency(ctx: &Ctx) -> Outcome {
+    let linked = ctx.linked_inputs();
+    if !linked.is_empty() {
+        return Ok(linked);
+    }
     let output = Command::new(std::env::var("CARGO").unwrap_or_else(|_| "cargo".into()))
         .args([
             "metadata",
@@ -141,26 +98,39 @@ fn exact_dependencies(
     out
 }
 
-/// Dependency sections that the catalog's manifest does not have: build and target dependencies.
-fn extra_sections(m: &toml::Table) -> Vec<String> {
+/// The dependency sections besides `[dependencies]` and `[dev-dependencies]`: the target-specific
+/// development dependencies of the catalog's manifest, compared exactly, and no other (`WSC-002`).
+fn other_sections(m: &toml::Table, targets: &BTreeMap<String, toml::Table>) -> Vec<String> {
     let mut out = Vec::new();
-    if m.get("build-dependencies")
-        .and_then(toml::Value::as_table)
-        .is_some_and(|t| !t.is_empty())
-    {
+    let filled = |t: Option<&toml::Value>| {
+        t.and_then(toml::Value::as_table)
+            .is_some_and(|t| !t.is_empty())
+    };
+    if filled(m.get("build-dependencies")) {
         out.push("[build-dependencies] must not exist".to_string());
     }
-    for (cfg, t) in m
+    if filled(m.get("workspace").and_then(|w| w.get("dependencies"))) {
+        out.push("[workspace.dependencies] must not exist".to_string());
+    }
+    let empty = toml::Table::new();
+    let have = m
         .get("target")
         .and_then(toml::Value::as_table)
-        .into_iter()
-        .flatten()
-    {
+        .unwrap_or(&empty);
+    for (cfg, t) in have {
         for section in ["dependencies", "dev-dependencies", "build-dependencies"] {
-            if t.get(section).is_some() {
-                out.push(format!("[target.{cfg}.{section}] must not exist"));
+            let listed = section == "dev-dependencies" && targets.contains_key(cfg);
+            if t.get(section).is_some() && !listed {
+                out.push(format!("[target.'{cfg}'.{section}] must not exist"));
             }
         }
+    }
+    for (cfg, want) in targets {
+        out.extend(exact_dependencies(
+            &format!("target.'{cfg}'.dev-dependencies"),
+            have.get(cfg).and_then(|t| t.get("dev-dependencies")),
+            want,
+        ));
     }
     out
 }
@@ -221,9 +191,8 @@ fn rune_dependencies(
     out
 }
 
-/// `build-settings`.
-pub fn build_settings(ctx: &Ctx) -> Outcome {
-    let m = read_toml(ctx, "Cargo.toml")?;
+/// What `build-settings` says about the root's `Cargo.toml`.
+fn manifest_messages(ctx: &Ctx, m: &toml::Table) -> Vec<String> {
     let c = &ctx.catalog;
     let empty = toml::Table::new();
     let deps = m
@@ -240,7 +209,7 @@ pub fn build_settings(ctx: &Ctx) -> Outcome {
         m.get("dev-dependencies"),
         &c.dev_dependencies,
     ));
-    msgs.extend(extra_sections(&m));
+    msgs.extend(other_sections(m, &c.target_dev_dependencies));
     msgs.extend(rune_dependencies(c, deps, dev));
     let profile = m
         .get("profile")
@@ -252,12 +221,21 @@ pub fn build_settings(ctx: &Ctx) -> Outcome {
             msgs.push(format!("[profile.dev.package.\"*\"] {k} must be {v}"));
         }
     }
-    msgs.extend(feature_messages(ctx, &m));
+    msgs.extend(feature_messages(ctx, m));
+    msgs
+}
+
+/// `build-settings`.
+pub fn build_settings(ctx: &Ctx) -> Outcome {
+    let msgs = match files::read_toml(&ctx.root, "Cargo.toml") {
+        Ok(m) => manifest_messages(ctx, &m),
+        Err(e) => vec![e],
+    };
     let mut out: Vec<Violation> = msgs
         .into_iter()
         .map(|msg| Violation::in_file("Cargo.toml", msg))
         .collect();
-    out.extend(linker_violations(ctx)?);
+    out.extend(linker_violations(ctx));
     Ok(out)
 }
 
@@ -318,38 +296,37 @@ fn feature_messages(ctx: &Ctx, manifest: &toml::Table) -> Vec<String> {
 }
 
 /// The linker of `WSC-010`.
-fn linker_violations(ctx: &Ctx) -> Result<Vec<Violation>, Failure> {
+fn linker_violations(ctx: &Ctx) -> Vec<Violation> {
     let mut out = Vec::new();
-    let config = read_toml(ctx, ".cargo/config.toml")?;
-    for t in &ctx.catalog.linux_targets {
-        let linker = config
-            .get("target")
-            .and_then(|x| x.get(t))
-            .and_then(|x| x.get("linker"))
-            .and_then(toml::Value::as_str);
-        if linker != Some("scripts/cc-lld.sh") {
-            out.push(Violation::in_file(
-                ".cargo/config.toml",
-                format!("target {t} must use the linker scripts/cc-lld.sh"),
-            ));
-        }
-    }
-    let script = ctx.root.join("scripts/cc-lld.sh");
-    match std::fs::metadata(&script) {
-        Err(_) => out.push(Violation::in_file(
-            "scripts/cc-lld.sh",
-            "the linker script is missing",
-        )),
-        Ok(meta) => {
-            if !is_executable(&meta) {
-                out.push(Violation::in_file(
-                    "scripts/cc-lld.sh",
-                    "the linker script is not executable",
-                ));
+    let config_rel = ".cargo/config.toml";
+    match files::read_toml(&ctx.root, config_rel) {
+        Err(e) => out.push(Violation::in_file(config_rel, e)),
+        Ok(config) => {
+            for t in &ctx.catalog.linux_targets {
+                let linker = config
+                    .get("target")
+                    .and_then(|x| x.get(t))
+                    .and_then(|x| x.get("linker"))
+                    .and_then(toml::Value::as_str);
+                if linker != Some("scripts/cc-lld.sh") {
+                    out.push(Violation::in_file(
+                        config_rel,
+                        format!("target {t} must use the linker scripts/cc-lld.sh"),
+                    ));
+                }
             }
         }
     }
-    Ok(out)
+    let script = "scripts/cc-lld.sh";
+    let problem = match files::entry(&ctx.root, script) {
+        Entry::Found(meta) if is_executable(&meta) => None,
+        Entry::Found(_) => Some("the linker script is not executable".to_string()),
+        Entry::Missing => Some("the linker script is missing".to_string()),
+        Entry::Link => Some(LINK_MESSAGE.to_string()),
+        Entry::Unreadable(e) => Some(format!("cannot be read: {e}")),
+    };
+    out.extend(problem.map(|p| Violation::in_file(script, p)));
+    out
 }
 
 #[cfg(unix)]

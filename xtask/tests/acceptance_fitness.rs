@@ -1,5 +1,5 @@
 //! Acceptance tests for `cargo xtask fitness`, written from the specification
-//! `workspace-and-checks@v1` only.
+//! `workspace-and-checks@v1`, run against the catalogs of v2.
 //!
 //! Journey J2 (each rule violation), journey J3 (running parts of the gate) and the output format and
 //! exit codes of `WSC-013` and `WSC-014`. Each violation test copies the repository's tracked inputs to
@@ -55,7 +55,7 @@ const PENDING: [(&str, &str); 3] = [
 ];
 
 /// Path of the architecture catalog, relative to the repository root.
-const CATALOG: &str = "docs/specs/rune-kit-extended-architecture/v1/interfaces.toml";
+const CATALOG: &str = "docs/specs/rune-kit-extended-architecture/v2/interfaces.toml";
 
 /// Repository inputs copied for a violation test. `xtask/` is copied too, because Cargo needs every
 /// workspace member to read the workspace (`no-theme-dependency` runs `cargo metadata`).

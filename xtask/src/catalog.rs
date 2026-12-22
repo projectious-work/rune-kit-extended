@@ -1,12 +1,15 @@
-//! The architecture catalog and this feature's catalog, read from `docs/specs/` (`WSC-017`).
+//! The architecture catalog and this feature's catalog, read from `docs/specs/` (`WSC-017`), with the
+//! pinned Rune revision of the manifest (`WSC-027`) and the functions of other specifications.
 
+use crate::extension::{self, Extension};
+use crate::files;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
 /// Path of the architecture catalog, relative to the repository root.
-pub const ARCHITECTURE: &str = "docs/specs/rune-kit-extended-architecture/v1/interfaces.toml";
+pub const ARCHITECTURE: &str = "docs/specs/rune-kit-extended-architecture/v2/interfaces.toml";
 /// Path of the catalog of `workspace-and-checks`, relative to the repository root.
-pub const FEATURE: &str = "docs/specs/workspace-and-checks/v1/interfaces.toml";
+pub const FEATURE: &str = "docs/specs/workspace-and-checks/v2/interfaces.toml";
 
 /// A layer of the crate (`[[layer]]` in the catalog).
 #[derive(Debug, Clone)]
@@ -82,12 +85,15 @@ pub struct Catalog {
     pub budget_s: (f64, f64),
     /// The feature catalog's `manifest.rune_git`.
     pub rune_git: String,
-    /// The pinned Rune revision, `manifest.rune_rev`.
+    /// The pinned Rune revision: `rev` of `[dependencies] rune` in the root's `Cargo.toml`
+    /// (`WSC-027`), empty when there is none; `one-rune-revision` reports that.
     pub rune_rev: String,
     /// `manifest.dependencies`, parsed, with `rune_git` and `rune_rev` filled in.
     pub dependencies: toml::Table,
     /// `manifest.dev_dependencies`, parsed in the same way.
     pub dev_dependencies: toml::Table,
+    /// `manifest.target_dev_dependencies`, parsed in the same way, by target `cfg`.
+    pub target_dev_dependencies: BTreeMap<String, toml::Table>,
     /// `manifest.jiff_features`: the features that enable `dep:jiff`.
     pub jiff_enabled_by: BTreeSet<String>,
     /// The feature catalog's `profile.values`.
@@ -96,12 +102,28 @@ pub struct Catalog {
     pub linux_targets: Vec<String>,
     /// Pending fitness functions and their roadmap items.
     pub pending: Vec<(String, String)>,
+    /// Fitness functions of other frozen feature specifications (`WSC-025`).
+    pub extensions: Vec<Extension>,
 }
 
 fn read(root: &Path, rel: &str) -> Result<toml::Table, String> {
-    let text = std::fs::read_to_string(root.join(rel)).map_err(|e| format!("{rel}: {e}"))?;
-    text.parse::<toml::Table>()
-        .map_err(|e| format!("{rel}: {e}"))
+    files::read_toml(root, rel).map_err(|e| format!("{rel}: {e}"))
+}
+
+/// Whether `rev` is a full commit hash: 40 lowercase hexadecimal digits.
+pub fn is_revision(rev: &str) -> bool {
+    rev.len() == 40 && rev.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
+}
+
+/// `rev` of `[dependencies] rune`. A manifest that cannot be read is not a setup error: the
+/// functions that need it report it.
+fn pinned_revision(root: &Path) -> String {
+    let manifest = files::read_toml(root, "Cargo.toml").unwrap_or_default();
+    manifest
+        .get("dependencies")
+        .and_then(|d| d.get("rune")?.get("rev")?.as_str())
+        .unwrap_or_default()
+        .to_string()
 }
 
 /// A list of strings at `key`; an error names `what` when it is missing or holds a non-string.
@@ -238,6 +260,30 @@ fn dependency_lines(
     Ok(out)
 }
 
+/// Parses `manifest.target_dev_dependencies`, whose lines are a table header and one dependency,
+/// such as `[target.'cfg(unix)'.dev-dependencies] libc = "0.2"`.
+fn target_dependency_lines(
+    manifest: &toml::Table,
+    git: &str,
+    rev: &str,
+) -> Result<BTreeMap<String, toml::Table>, String> {
+    let what = format!("{FEATURE}: manifest.target_dev_dependencies");
+    let mut out: BTreeMap<String, toml::Table> = BTreeMap::new();
+    for line in strings(manifest, "target_dev_dependencies", &what)? {
+        let filled = line
+            .replace("rune_git", &format!("{git:?}"))
+            .replace("rune_rev", &format!("{rev:?}"))
+            .replacen(".dev-dependencies] ", ".dev-dependencies]\n", 1);
+        let parsed: toml::Table = filled.parse().map_err(|e| format!("{what}: {line}: {e}"))?;
+        for (cfg, t) in table(&parsed, "target", &what)? {
+            let deps = t.get("dev-dependencies").and_then(toml::Value::as_table);
+            let deps = deps.ok_or(format!("{what}: {line}: no dev-dependencies"))?;
+            out.entry(cfg.clone()).or_default().extend(deps.clone());
+        }
+    }
+    Ok(out)
+}
+
 fn budget(a: &toml::Table) -> Result<(f64, f64), String> {
     let what = format!("{ARCHITECTURE}: build_budget");
     let budget = table(a, "build_budget", ARCHITECTURE)?;
@@ -268,7 +314,7 @@ pub fn load(root: &Path) -> Result<Catalog, String> {
     let manifest = table(&f, "manifest", FEATURE)?;
     let manifest_what = format!("{FEATURE}: manifest");
     let rune_git = text(manifest, "rune_git", &manifest_what)?;
-    let rune_rev = text(manifest, "rune_rev", &manifest_what)?;
+    let rune_rev = pinned_revision(root);
     let profile = table(&f, "profile", FEATURE)?;
     let pending = match f.get("pending_fitness") {
         None => Vec::new(),
@@ -280,7 +326,16 @@ pub fn load(root: &Path) -> Result<Catalog, String> {
             })
             .collect::<Result<_, String>>()?,
     };
+    let own = match f.get("fitness") {
+        None => Vec::new(),
+        Some(_) => tables(&f, "fitness", FEATURE)?
+            .into_iter()
+            .map(|t| text(t, "id", &format!("{FEATURE}: [[fitness]]")))
+            .collect::<Result<Vec<_>, String>>()?,
+    };
     Ok(Catalog {
+        target_dev_dependencies: target_dependency_lines(manifest, &rune_git, &rune_rev)?,
+        extensions: extension::load(root, &own)?,
         modules,
         features: features(&a)?,
         always_compiled: strings(&a, "always_compiled", ARCHITECTURE)?

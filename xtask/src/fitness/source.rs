@@ -1,7 +1,8 @@
 //! Fitness functions that scan source files (`scan` in the specification).
 
-use super::{Ctx, Failure, FileText, LINK_MESSAGE, Outcome, SourceFile, Violation};
+use super::{Ctx, Failure, Outcome, SourceFile, Violation};
 use crate::catalog::Catalog;
+use crate::files::{self, FileText, LINK_MESSAGE};
 use crate::scan::{self, Tok};
 use std::collections::BTreeSet;
 
@@ -64,6 +65,7 @@ fn target_module(catalog: &Catalog, file_path: &[String], segments: &[String]) -
 /// acyclic (`RKA-005`).
 pub fn module_dependencies(ctx: &Ctx) -> Outcome {
     let (files, mut out) = ctx.sources()?;
+    out.extend(unknown_dependencies(&ctx.catalog));
     if let Some(cycle) = ctx.catalog.dependency_cycle() {
         out.push(Violation::in_file(
             crate::catalog::ARCHITECTURE,
@@ -111,6 +113,25 @@ pub fn module_dependencies(ctx: &Ctx) -> Outcome {
     Ok(dedup(out))
 }
 
+/// A name in `depends_on` or `optional_depends_on` that no `[[module]]` has would allow nothing
+/// and hide a spelling mistake.
+fn unknown_dependencies(catalog: &Catalog) -> Vec<Violation> {
+    let mut out = Vec::new();
+    for m in catalog.modules.values() {
+        for name in m
+            .may_use
+            .iter()
+            .filter(|n| !catalog.modules.contains_key(*n))
+        {
+            out.push(Violation::in_file(
+                crate::catalog::ARCHITECTURE,
+                format!("{} depends on {name}, which is not a module", m.id),
+            ));
+        }
+    }
+    out
+}
+
 fn dedup(mut v: Vec<Violation>) -> Vec<Violation> {
     let mut seen = BTreeSet::new();
     v.retain(|x| seen.insert((x.path.clone(), x.line, x.message.clone())));
@@ -135,25 +156,21 @@ fn manifest_crate_names(manifest: &toml::Table) -> BTreeSet<String> {
     names
 }
 
-/// Names of the crate's dependencies as they appear in paths.
-fn crate_names(ctx: &Ctx) -> Result<BTreeSet<String>, Failure> {
-    let text = std::fs::read_to_string(ctx.root.join("Cargo.toml"))
-        .map_err(|e| Failure::Setup(format!("Cargo.toml: {e}")))?;
-    let t: toml::Table = text
-        .parse()
-        .map_err(|e| Failure::Setup(format!("Cargo.toml: {e}")))?;
-    Ok(manifest_crate_names(&t))
-}
-
 /// `model-without-rune`.
 pub fn model_without_rune(ctx: &Ctx) -> Outcome {
-    let deps = crate_names(ctx)?;
     let model = ctx.catalog.layer("model").ok_or(Failure::Setup(format!(
         "{}: no [[layer]] model",
         crate::catalog::ARCHITECTURE
     )))?;
     let allowed: BTreeSet<String> = model.may_use.iter().map(|n| n.replace('-', "_")).collect();
     let (files, mut out) = ctx.sources()?;
+    let deps = match files::read_toml(&ctx.root, "Cargo.toml") {
+        Ok(manifest) => manifest_crate_names(&manifest),
+        Err(e) => {
+            out.push(Violation::in_file("Cargo.toml", e));
+            BTreeSet::new()
+        }
+    };
     for f in files.iter().filter(|f| f.rel.starts_with(&model.path)) {
         for p in scan::paths(&f.tokens) {
             let first = &p.segments[0];
@@ -322,8 +339,14 @@ pub fn no_glob_reexport(ctx: &Ctx) -> Outcome {
 /// `no-unsafe`.
 pub fn no_unsafe(ctx: &Ctx) -> Outcome {
     let rel = "src/lib.rs";
-    let raw = match super::read_rel(&ctx.root, rel)? {
+    let raw = match files::read_rel(&ctx.root, rel) {
         FileText::Text(t) => t,
+        FileText::Unreadable(e) => {
+            return Ok(vec![Violation::in_file(
+                rel,
+                format!("cannot be read: {e}"),
+            )]);
+        }
         FileText::Missing => return Ok(vec![Violation::in_file(rel, "the crate root is missing")]),
         FileText::Link => return Ok(vec![Violation::in_file(rel, LINK_MESSAGE)]),
     };

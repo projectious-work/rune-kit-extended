@@ -3,9 +3,11 @@
 mod layout;
 mod manifest;
 mod matrix;
+mod revision;
 mod source;
 
 use crate::catalog::Catalog;
+use crate::files::{self, Entry, FileText, LINK_MESSAGE};
 use std::path::{Path, PathBuf};
 
 /// A broken rule, reported as one line (`WSC-018`).
@@ -50,10 +52,10 @@ impl Violation {
 #[derive(Debug, Clone)]
 pub enum Failure {
     /// The check could not run, for example because Cargo failed; reported as a violation line of
-    /// the function, which fails it.
+    /// the function, which fails it, and the others still run.
     Check(String),
-    /// The root or its catalog cannot be read; reported as `xtask: <reason>`, exit 1
-    /// (`output.setup_error`).
+    /// The root has no `src/` to read; reported as `xtask: <reason>`, exit 1
+    /// (`output.setup_error`). A single file that cannot be read is a violation instead.
     Setup(String),
 }
 
@@ -82,92 +84,82 @@ pub struct SourceFile {
     pub tokens: Vec<crate::scan::Token>,
 }
 
-/// A file of the root as read by the checks.
-pub enum FileText {
-    /// The file's text.
-    Text(String),
-    /// There is no file at the path.
-    Missing,
-    /// The path is a symbolic link, which the checks do not follow (`WSC-023`).
-    Link,
-}
-
-/// The message for a symbolic link under `src/`.
-pub const LINK_MESSAGE: &str =
-    "is a symbolic link; the checks do not follow links, so the file must be a regular file";
-
-/// Reads the file `rel` of `root` without following a symbolic link. Errors other than a missing
-/// file are setup errors.
-pub fn read_rel(root: &Path, rel: &str) -> Result<FileText, Failure> {
-    let p = root.join(rel);
-    match std::fs::symlink_metadata(&p) {
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(FileText::Missing),
-        Err(e) => Err(Failure::Setup(format!("{rel}: {e}"))),
-        Ok(m) if m.file_type().is_symlink() => Ok(FileText::Link),
-        Ok(_) => std::fs::read_to_string(&p)
-            .map(FileText::Text)
-            .map_err(|e| Failure::Setup(format!("{rel}: {e}"))),
-    }
-}
-
 impl Ctx {
-    /// Every `.rs` file under `src/`, sorted by path, and a violation for each symbolic link found
-    /// there, which is not followed. A missing or unreadable `src/` is a setup error.
+    /// Every `.rs` file under `src/`, sorted by path, and a violation for each symbolic link,
+    /// which is not followed, and for each file or folder that cannot be read.
     pub fn sources(&self) -> Result<(Vec<SourceFile>, Vec<Violation>), Failure> {
-        let mut files = Vec::new();
-        let mut links = Vec::new();
-        let src = self.root.join("src");
-        match std::fs::symlink_metadata(&src) {
-            Ok(m) if m.file_type().is_symlink() => links.push(src),
-            Ok(m) if m.is_dir() => collect_rs(&src, &mut files, &mut links)?,
-            Ok(_) => return Err(Failure::Setup("src: not a directory".into())),
-            Err(e) => return Err(Failure::Setup(format!("src: {e}"))),
+        let mut found = Vec::new();
+        let mut problems = Vec::new();
+        match files::entry(&self.root, "src") {
+            Entry::Link => problems.push(Violation::in_file("src", LINK_MESSAGE)),
+            Entry::Found(m) if m.is_dir() => {
+                collect_rs(
+                    &self.root,
+                    &self.root.join("src"),
+                    &mut found,
+                    &mut problems,
+                );
+            }
+            Entry::Found(_) => return Err(Failure::Setup("src: not a directory".into())),
+            Entry::Missing => return Err(Failure::Setup("src: the folder is missing".into())),
+            Entry::Unreadable(e) => return Err(Failure::Setup(format!("src: {e}"))),
         }
-        files.sort();
-        links.sort();
-        let links = links
-            .iter()
-            .map(|p| Violation::in_file(&rel_path(&self.root, p), LINK_MESSAGE))
-            .collect();
-        let files = files
+        found.sort();
+        let mut sources = Vec::new();
+        for rel in found {
+            match files::read_rel(&self.root, &rel) {
+                FileText::Text(raw) => {
+                    let tokens = crate::scan::tokens(&crate::scan::strip(&raw));
+                    sources.push(SourceFile { rel, tokens });
+                }
+                FileText::Unreadable(e) => {
+                    problems.push(Violation::in_file(&rel, format!("cannot be read: {e}")));
+                }
+                // Removed or replaced since the folder was listed.
+                FileText::Missing | FileText::Link => {
+                    problems.push(Violation::in_file(&rel, "changed while it was checked"));
+                }
+            }
+        }
+        problems.sort_by(|a, b| a.path.cmp(&b.path));
+        Ok((sources, problems))
+    }
+
+    /// A violation for each input of Cargo that is a link, so that no function starts Cargo to
+    /// read through one.
+    pub fn linked_inputs(&self) -> Vec<Violation> {
+        ["Cargo.toml", "Cargo.lock", ".cargo/config.toml", "src"]
             .into_iter()
-            .map(|p| {
-                let raw = std::fs::read_to_string(&p)
-                    .map_err(|e| Failure::Setup(format!("{}: {e}", p.display())))?;
-                let rel = rel_path(&self.root, &p);
-                let tokens = crate::scan::tokens(&crate::scan::strip(&raw));
-                Ok(SourceFile { rel, tokens })
-            })
-            .collect::<Result<_, Failure>>()?;
-        Ok((files, links))
+            .filter(|rel| matches!(files::entry(&self.root, rel), Entry::Link))
+            .map(|rel| Violation::in_file(rel, LINK_MESSAGE))
+            .collect()
     }
 }
 
-fn collect_rs(dir: &Path, out: &mut Vec<PathBuf>, links: &mut Vec<PathBuf>) -> Result<(), Failure> {
-    let setup = |e: std::io::Error| Failure::Setup(format!("{}: {e}", dir.display()));
-    for e in std::fs::read_dir(dir).map_err(setup)? {
-        let e = e.map_err(setup)?;
-        let p = e.path();
-        let kind = e.file_type().map_err(setup)?;
+fn collect_rs(root: &Path, dir: &Path, out: &mut Vec<String>, problems: &mut Vec<Violation>) {
+    let unreadable = |e: std::io::Error| {
+        Violation::in_file(&rel_path(root, dir), format!("cannot be read: {e}"))
+    };
+    let entries = match std::fs::read_dir(dir) {
+        Ok(entries) => entries,
+        Err(e) => return problems.push(unreadable(e)),
+    };
+    for e in entries {
+        let (p, kind) = match e.and_then(|e| Ok((e.path(), e.file_type()?))) {
+            Ok(found) => found,
+            Err(e) => {
+                problems.push(unreadable(e));
+                continue;
+            }
+        };
         if kind.is_symlink() {
-            links.push(p);
+            problems.push(Violation::in_file(&rel_path(root, &p), LINK_MESSAGE));
         } else if kind.is_dir() {
-            collect_rs(&p, out, links)?;
+            collect_rs(root, &p, out, problems);
         } else if p.extension().is_some_and(|x| x == "rs") {
-            out.push(p);
+            out.push(rel_path(root, &p));
         }
     }
-    Ok(())
-}
-
-/// `message` as one line: line breaks, as in Cargo's error output, become ` / ` (`WSC-018`).
-pub fn one_line(message: &str) -> String {
-    message
-        .lines()
-        .map(str::trim)
-        .filter(|l| !l.is_empty())
-        .collect::<Vec<_>>()
-        .join(" / ")
 }
 
 /// `p` relative to `root`, with `/` as separator.
@@ -186,6 +178,50 @@ pub struct Fitness {
     pub id: &'static str,
     /// The check. `Err` means the function could not run; see `Failure`.
     pub run: fn(&Ctx) -> Outcome,
+}
+
+/// What `cargo xtask fitness` does for one identity.
+pub enum Action {
+    /// Run the check.
+    Run(fn(&Ctx) -> Outcome),
+    /// Print it as skipped, with the roadmap item that brings it.
+    Skip(String),
+}
+
+/// The implementations of functions that other feature specifications define (`WSC-025`); the
+/// roadmap item of such a specification adds its function here.
+const EXTENSIONS: &[Fitness] = &[];
+
+/// Every function of the root in the order of the output: those of the feature catalog, those of
+/// other specifications, then the pending ones (`WSC-020`, `WSC-025`).
+pub fn plan(catalog: &Catalog) -> Vec<(String, Action)> {
+    let defined = |id: &str, item: &str| {
+        let found = EXTENSIONS.iter().find(|f| f.id == id);
+        found.map_or_else(|| Action::Skip(item.to_string()), |f| Action::Run(f.run))
+    };
+    let mut out: Vec<(String, Action)> = ALL
+        .iter()
+        .map(|f| (f.id.to_string(), Action::Run(f.run)))
+        .collect();
+    let pending = |id: &str| catalog.pending.iter().any(|(p, _)| p == id);
+    for e in catalog.extensions.iter().filter(|e| !pending(&e.id)) {
+        out.push((e.id.clone(), defined(&e.id, &e.roadmap)));
+    }
+    for (id, item) in &catalog.pending {
+        let action = match catalog.extensions.iter().find(|e| &e.id == id) {
+            Some(e) => defined(id, &e.roadmap),
+            None => Action::Skip(item.clone()),
+        };
+        out.push((id.clone(), action));
+    }
+    out
+}
+
+/// The identities that the command line accepts (`WSC-015`).
+pub fn known(catalog: &Catalog) -> Vec<&str> {
+    let own = ALL.iter().map(|f| f.id);
+    own.chain(catalog.extensions.iter().map(|e| e.id.as_str()))
+        .collect()
 }
 
 /// The fitness functions this version implements, in the order of the feature catalog.
@@ -212,7 +248,7 @@ pub const ALL: &[Fitness] = &[
     },
     Fitness {
         id: "one-rune-revision",
-        run: manifest::one_rune_revision,
+        run: revision::one_rune_revision,
     },
     Fitness {
         id: "no-literal-color",
