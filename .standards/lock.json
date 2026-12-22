@@ -1,7 +1,7 @@
 {
   "source": "https://github.com/projectious-work/standards",
-  "version": "v3.4.0",
-  "commit": "0f6d3c891c9a3de3030604fbf6f80d3faf83bf0a",
+  "version": "v4.0.0",
+  "commit": "77d6a5adab951352c77126ffd9e43b38cfa99a1b",
   "files": {
     "LICENSE-CODE": "b9c40a7d4bffbb15a58960e91ef2063551ce9277fddaaf9e3cdb326b4ed74fea",
     "README.md": "66897eb9eaa70e3c8bd2a761193e03f0fa8c80dc227aeb6be266bcbb3215e8e8",
@@ -45,11 +45,11 @@
     "repository-documentation.md": "6345f6cecd20893ef06df8be3fe568ea09d3d62572402d71023de0e17f9e5cc4",
     "schemas/bundle-v1.schema.json": "1b0c761752332ec5c6f19e82f8e2e06631f2cdf64bd765750e3c93d669729115",
     "schemas/host-gated-release-handover-v1.schema.json": "6ae10b0e265114cfafee3c5fc339ea8083057955b989c376037511903ad175f6",
-    "schemas/repository-settings-v1.schema.json": "4244bd153f77efde3ebca0eb8bc5473d8f2d55c7c3544d95e40b8e10a88c7910",
+    "schemas/repository-settings-v1.schema.json": "caaa7c337d743b4e554717a50a79524cced0370717ac025da3e4af389d790a85",
     "schemas/roadmap-v1.schema.json": "c7624ee4ca74224108c8049927523dbad673000e853ee3312038066002975a4f",
     "secrets-data-and-cryptography.md": "b002b7c7a79834552b4399b8023c935e3c32114bb9e496865c737df65334a173",
     "security-testing.md": "089314549b9a630ec25450aa4d9603021208479462e4f982b1a81d34cc754933",
-    "software-architecture-and-code-design.md": "7aa70741b761448a2ef124536ca0cb2853079106a6cbfccc155cc3b557a2384e",
+    "software-architecture-and-code-design.md": "1e667bf5f33a7985c134a75d43bb12cb8ad8ee9b94d473032e6d9c46fdb21235",
     "software-supply-chain.md": "5a8c3efb02b353c550b7b57ec35d5104518311d185f5b931443263ea8498761c",
     "software-verification-and-release-engineering.md": "9ad601e2581ad52a0b40b2ead21754bacc52e17b270cbbdd792694de9ff35e14",
     "sources/i-have-adhd/LICENSE": "8acbb618089b738404f76ac60fca1aaa995d9a87995eddf95f0b777acd7f7d2c",
@@ -58,7 +58,7 @@
     "spec-driven-development-cycle.md": "71e4429d3bd377b065f274573e8a82d360173a3aaf6985c7b02344d91f031561",
     "specification-layout-and-lifecycle.md": "55de74034856703db196544f7dbb0fe0b2d543892f6baaac7069c38f2a18dd69",
     "standard-design.md": "b7012ada2e3c83236bb2aad808486f12a4c980d941c59c322ffbe00e17eb3156",
-    "standards.py": "59eb2cf8e16ea096c4676d9e17fb7125d115af195fb9fbfffc1201bc32d32306",
+    "standards.py": "c38c781a1726f80cf8434228ad21741b801094611e87edb50d6e155736ad5677",
     "user-interface-design.md": "5fab6c4b78c57a30fbc320f16dda5711dd8cbe12e9ac0a82349f3428e84d796c",
     "working-agreement.md": "55e3bd3b4f61cddde919a199c3d2ec48796708523c092e11635691ea1548d488"
   }
