@@ -289,7 +289,7 @@ precedence = "for one index, the rules apply in the order written"
 line = "one Polyline, width 1.5, per run of present samples between missing ones, from the reduced samples; plus the nearest present sample outside each edge of the window where no missing sample lies between; a run of one sample is a Marker of size 3"
 bars = "per present sample a Rect from x - width / 2 to x + width / 2, and from y = 0, kept inside the plot, to y"
 scatter = "per present sample a Marker of size 6"
-candles = "per candle a Segment from high to low, width 1, then a Rect from open to close, at least 1 point high and as wide as 0.7 times the smallest time between two candles of the layer, at least 1 point; role Gain if close >= open, else Loss"
+candles = "per candle a Segment from high to low, width 1, then a Rect from open to close, at least 1 point high and as wide as 0.7 times the smallest time between two candles of the layer, at least 1 point (with one candle, 1 point); role Gain if close >= open, else Loss"
 intervals = "per item a Rect with role Task over its span in the band_range of its row; a milestone is a Marker of shape Diamond with 0.6 times the band's height, at its time and the row's centre"
 series = "line, bar and scatter layers are numbered n = 0, 1, ... in the order added and use the role Series(n), the pattern at n mod 3 of [Solid, Dashed, Dotted] and the shape at n mod 4 of [Circle, Square, Triangle, Diamond]"
 
@@ -395,7 +395,7 @@ dependencies = [
   'procwatch: the same git and rev',
 ]
 other_dependencies = "crates for JSON and TOML are allowed"
-build = "cargo build --release --locked --manifest-path trial/Cargo.toml; on the Mac started by scripts/build-macos.sh trial (F-44), which prints the command <binary> measure"
+build = "cargo build --release --locked --manifest-path trial/Cargo.toml; on the Mac started, with --target-dir target/macos, by scripts/build-macos.sh trial (F-44), which prints the command <binary> measure"
 readme = "trial/README.md: the steps of overview.md and the rehearsal command"
 
 [[trial.command]]
@@ -438,7 +438,7 @@ stress = false
 axes = ["Time", "Linear"]
 data = "as chart-hover"
 viewport = "as chart-hover"
-script = "4 s cycle, Wheel at the centre: 1 s dy = 200 per second; 1 s dx = half the width per second; 1 s dy = -200 per second; 1 s dx = minus half the width per second"
+script = "4 s cycle, Wheel at the centre: 1 s dy = 200 per second; 1 s dx = half the width per second; 1 s dx = minus half the width per second; 1 s dy = -200 per second"
 
 [[workload]]
 id = "candles-live"
