@@ -32,7 +32,8 @@ dev_dependencies = [
 # Window support for the gallery example (gallery-application@v1, F-44); the library stays backend-neutral.
 target_dev_dependencies = [
   '''[target.'cfg(target_os = "linux")'.dev-dependencies] rune = { git = rune_git, rev = rune_rev, default-features = false, features = ["x11"] }''',
-  '''[target.'cfg(target_os = "macos")'.dev-dependencies] rune = { git = rune_git, rev = rune_rev, default-features = false, features = ["metal-backend"] }''',
+  '''[target.'cfg(target_os = "macos")'.dev-dependencies] rune = { git = rune_git, rev = rune_rev, default-features = false, features = ["macos-media", "metal-backend"] }''',
+  '''[target.'cfg(target_arch = "wasm32")'.dev-dependencies] rune = { git = rune_git, rev = rune_rev, default-features = false, features = ["cpu-boot", "web-browser", "web-video"] }''',
 ]
 # jiff is enabled by the features whose modules include model.time.
 jiff_features = ["data-grid", "charts-core", "planning"]
