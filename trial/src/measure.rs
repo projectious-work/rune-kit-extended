@@ -4,6 +4,7 @@ use std::path::Path;
 use std::process::{Command, Stdio};
 use std::time::{SystemTime, UNIX_EPOCH};
 
+use rune::KeepAwakeGuard;
 use serde_json::Value;
 
 use crate::figures::{counted, parse_log};
@@ -33,6 +34,9 @@ pub fn measure(seconds: u32) -> Result<bool, String> {
         .map_err(|e| format!("the clock is before 1970: {e}"))?
         .as_secs();
     let program = std::env::current_exe().map_err(|e| format!("cannot find the program: {e}"))?;
+    // A display that goes to sleep draws fewer frames. The parent holds this for the whole
+    // session, so that the gaps between the runs are covered too.
+    let _awake = keep_display_awake();
     let (_, stamp) = civil(now);
     let root = Path::new("trial-results");
     std::fs::create_dir_all(root).map_err(|e| format!("cannot create trial-results/: {e}"))?;
@@ -50,6 +54,17 @@ pub fn measure(seconds: u32) -> Result<bool, String> {
     }
     println!("results: {}", dir.display());
     Ok(!session.failed())
+}
+
+/// Keeps the display from sleeping while the guard lives; on macOS a power assertion, which needs
+/// no event loop and starts no program. Where that cannot be had, says so and returns `None`.
+pub fn keep_display_awake() -> Option<KeepAwakeGuard> {
+    KeepAwakeGuard::display("rendering trial")
+        .map_err(|problem| {
+            let problem = redact(&problem.to_string());
+            eprintln!("rendering-trial: the display may go to sleep: {problem}");
+        })
+        .ok()
 }
 
 /// Makes every run with `start`, which gets the workload and the file for its frame log, and

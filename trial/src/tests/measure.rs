@@ -123,3 +123,10 @@ fn a_time_that_cannot_be_read_is_left_out_not_counted_as_zero() {
     }
     assert!(rows[0].contains("| - | 1.0 | - | - |"), "{}", rows[0]);
 }
+
+/// Without a service to ask, as in the container, `measure` goes on (`RTR-058`).
+#[test]
+#[cfg(target_os = "linux")]
+fn a_display_that_cannot_be_kept_awake_does_not_stop_a_session() {
+    assert!(crate::measure::keep_display_awake().is_none());
+}
