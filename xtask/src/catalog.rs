@@ -162,7 +162,11 @@ pub(crate) fn table<'a>(
 }
 
 /// The array of tables `[[key]]`, which must hold at least one table.
-fn tables<'a>(t: &'a toml::Table, key: &str, file: &str) -> Result<Vec<&'a toml::Table>, String> {
+pub(crate) fn tables<'a>(
+    t: &'a toml::Table,
+    key: &str,
+    file: &str,
+) -> Result<Vec<&'a toml::Table>, String> {
     let list = t
         .get(key)
         .and_then(toml::Value::as_array)
@@ -176,7 +180,7 @@ fn tables<'a>(t: &'a toml::Table, key: &str, file: &str) -> Result<Vec<&'a toml:
     Ok(found)
 }
 
-fn text(t: &toml::Table, key: &str, what: &str) -> Result<String, String> {
+pub(crate) fn text(t: &toml::Table, key: &str, what: &str) -> Result<String, String> {
     t.get(key)
         .and_then(toml::Value::as_str)
         .filter(|s| !s.is_empty())

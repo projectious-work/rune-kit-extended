@@ -59,6 +59,35 @@ another page fails the build.
 You need Hugo Extended, Go and Node.js. See the
 [documentation site README](docs-site/README.md) for versions.
 
+## Platform builds
+
+`cargo xtask platform` checks, builds and tests the crate with all its features
+for each supported platform, as far as the machine can. What it cannot do is
+skipped with a reason.
+
+In the development container:
+
+```bash
+rustup target add x86_64-unknown-linux-gnu aarch64-apple-darwin x86_64-apple-darwin x86_64-pc-windows-msvc wasm32-unknown-unknown
+cargo xtask platform
+```
+
+On the owner's Mac, prepare once, then run it in the repository root. The build
+folder is `target/mac`, because the repository folder is shared with the
+container.
+
+```bash
+rustup target add aarch64-apple-darwin x86_64-apple-darwin wasm32-unknown-unknown
+softwareupdate --install-rosetta
+CARGO_TARGET_DIR=target/mac cargo xtask platform
+```
+
+Run it before a release, and after a change of the pinned Rune revision or the
+toolchain. It is not part of `cargo xtask check`. The results go into the table
+in [`docs/dev-notes/F-43-platform-build-trial.md`](docs/dev-notes/F-43-platform-build-trial.md).
+
+## Other checks
+
 Run these checks as well. The first covers the company standards and
 `roadmap.yaml`; the others cover shell scripts:
 

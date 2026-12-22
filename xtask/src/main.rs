@@ -2,9 +2,10 @@
 //!
 //! - `cargo xtask check`: the fast gate, every step of `check_steps`;
 //! - `cargo xtask fitness [--root <dir>] [<id>...]`: the fitness functions;
-//! - `cargo xtask budget`: the build budget of `RKA-080`.
+//! - `cargo xtask budget`: the build budget of `RKA-080`;
+//! - `cargo xtask platform`: the platform build trial (`platform-build-trial@v1`).
 //!
-//! Arguments are parsed by hand: three commands and one option do not justify a dependency.
+//! Arguments are parsed by hand: four commands and one option do not justify a dependency.
 
 mod catalog;
 mod extension;
@@ -12,6 +13,7 @@ mod files;
 mod fitness;
 mod manifest_lines;
 mod message;
+mod platform;
 mod scan;
 
 use std::path::{Path, PathBuf};
@@ -20,10 +22,12 @@ use std::time::Instant;
 
 /// `output.help`: one line per command with its purpose. A specification that adds a command adds
 /// its line here.
-const USAGE: &str = "usage: cargo xtask <check | fitness [--root <dir>] [<id>...] | budget>
+const USAGE: &str =
+    "usage: cargo xtask <check | fitness [--root <dir>] [<id>...] | budget | platform>
   check    the fast gate: format, lints, documentation, tests and the fitness functions
   fitness  the fitness functions, all or those named, of this repository or of --root
-  budget   the cold-build and rebuild times against the build budget";
+  budget   the cold-build and rebuild times against the build budget
+  platform check, build and test for each supported target, as far as this machine can";
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -34,7 +38,7 @@ fn main() -> ExitCode {
     }
     let mut checked = root.clone();
     let result = match args.first().map(String::as_str) {
-        Some(cmd @ ("check" | "budget")) if args.len() > 1 => {
+        Some(cmd @ ("check" | "budget" | "platform")) if args.len() > 1 => {
             return usage(&format!("{cmd} takes no arguments"));
         }
         Some("check") => check(&root),
@@ -52,6 +56,7 @@ fn main() -> ExitCode {
             Err(e) => return usage(&e),
         },
         Some("budget") => budget(&root),
+        Some("platform") => platform::run(&root),
         Some(other) => return usage(&format!("unknown command {other}")),
         None => return usage("no command"),
     };
@@ -74,7 +79,7 @@ fn usage(msg: &str) -> ExitCode {
 fn asks_for_help(args: &[String]) -> bool {
     match args.first().map(String::as_str) {
         Some("-h" | "--help") => true,
-        Some("check" | "fitness" | "budget") => args.iter().any(|a| a == "--help"),
+        Some("check" | "fitness" | "budget" | "platform") => args.iter().any(|a| a == "--help"),
         _ => false,
     }
 }
