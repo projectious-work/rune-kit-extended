@@ -58,7 +58,7 @@ in `levels`. **The crate**, **target** and **level** are used as in `rune-kit-ex
 - **CRC-019** If the record is missing or is not valid TOML, then the function SHALL report only rule
   `R1` and evaluate no other rule.
 - **CRC-020** The function SHALL run, print its result and count as passed or failed at the position of
-  `fitness.position`, in `cargo xtask check` and in `cargo xtask fitness`, instead of the skip line that
+  `check.position`, in `cargo xtask check` and in `cargo xtask fitness`, instead of the skip line that
   `pending_fitness` of the checks catalog gives it. The other pending functions SHALL stay skipped.
 - **CRC-021** `cargo xtask fitness compatibility-record` SHALL run only this function, and the list of
   known identities printed for an unknown identity SHALL include it.
@@ -78,7 +78,7 @@ in `levels`. **The crate**, **target** and **level** are used as in `rune-kit-ex
 ## Security and data
 
 - **CRC-026** The fitness function SHALL start no process other than `cargo` and `rustc`, SHALL write no
-  file, and SHALL read only the files of `fitness.reads` in the repository it checks.
+  file, and SHALL read only the files of `check.reads` in the repository it checks.
 - **CRC-027** The record SHALL contain no secret and no personal data: `host` and `note` SHALL name a
   kind of machine, operating system, browser or fault, and no host name, user name, e-mail address,
   serial number or network address. *(Checked by review.)*

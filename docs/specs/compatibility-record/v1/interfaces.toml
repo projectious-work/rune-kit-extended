@@ -162,8 +162,11 @@ os = "web"
 
 # --- Fitness function compatibility-record (CRC-018 to CRC-022) ---
 
-[fitness]
+[[fitness]]
 id = "compatibility-record"
+rule = "compatibility.toml keeps the rules R1 to R16 of fitness_rule"
+
+[check]
 position = "first of the pending functions: after the functions of [[fitness]] in the checks catalog and those of its extension_fitness, before the pending functions that follow it"
 runs = ["cargo metadata --format-version 1 --all-features, as no-theme-dependency runs it", "rustc --print target-list, in the repository root"]
 reads = ["compatibility.toml", "Cargo.toml", "Cargo.lock", "rust-toolchain.toml", "README.md", "CHANGELOG.md", "the architecture catalog", "this catalog"]
