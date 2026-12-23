@@ -8,6 +8,8 @@ mod config;
 mod decimal;
 mod edit;
 mod plan;
+#[cfg(feature = "serde")]
+mod stored;
 mod value;
 
 pub use aggregate::Aggregate;

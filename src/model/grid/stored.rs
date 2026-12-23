@@ -1,0 +1,294 @@
+//! How a [`ViewConfig`] is stored. The layout has types of its own, so that a renamed field or variant
+//! in the model cannot change files that users already have.
+
+use serde::{Deserialize, Deserializer, Serialize, Serializer};
+
+use super::{
+    CellValue, ColumnView, Decimal, Filter, FilterSpec, Finite, SCHEMA_VERSION, SortSpec,
+    ViewConfig,
+};
+use crate::model::base::Id;
+use crate::model::time::{Date, Instant};
+
+/// A value; numbers and times that JSON would round or not know are text.
+#[derive(Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+enum Value {
+    Missing,
+    Text(String),
+    Boolean(bool),
+    Integer(i64),
+    Decimal(String),
+    Float(f64),
+    Date(String),
+    Instant(String),
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+enum Test {
+    Is(Vec<Value>),
+    Contains(String),
+    AtLeast(Value),
+    AtMost(Value),
+    Missing,
+    Present,
+}
+
+#[derive(Serialize, Deserialize)]
+struct Sort {
+    column: String,
+    descending: bool,
+}
+
+#[derive(Serialize, Deserialize)]
+struct Column {
+    id: String,
+    visible: bool,
+    width: f32,
+    frozen: bool,
+}
+
+#[derive(Serialize, Deserialize)]
+struct Layout {
+    schema_version: u32,
+    sort: Vec<Sort>,
+    filters: Vec<(String, Test)>,
+    search: String,
+    group: Vec<String>,
+    columns: Vec<Column>,
+}
+
+/// Any version. Another version may have other fields, so only its number is read.
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum Stored {
+    Known(Layout),
+    Other { schema_version: u32 },
+}
+
+impl From<&CellValue> for Value {
+    fn from(value: &CellValue) -> Value {
+        match value {
+            CellValue::Missing => Value::Missing,
+            CellValue::Text(v) => Value::Text(v.clone()),
+            CellValue::Boolean(v) => Value::Boolean(*v),
+            CellValue::Integer(v) => Value::Integer(*v),
+            CellValue::Decimal(v) => Value::Decimal(v.to_string()),
+            CellValue::Float(v) => Value::Float(v.get()),
+            CellValue::Date(v) => Value::Date(v.to_string()),
+            CellValue::Instant(v) => Value::Instant(v.to_string()),
+        }
+    }
+}
+
+impl Value {
+    fn read(self) -> Option<CellValue> {
+        Some(match self {
+            Value::Missing => CellValue::Missing,
+            Value::Text(v) => CellValue::Text(v),
+            Value::Boolean(v) => CellValue::Boolean(v),
+            Value::Integer(v) => CellValue::Integer(v),
+            Value::Decimal(v) => CellValue::Decimal(Decimal::parse(&v)?),
+            Value::Float(v) => CellValue::Float(Finite::new(v).ok()?),
+            Value::Date(v) => CellValue::Date(Date::parse(&v)?),
+            Value::Instant(v) => CellValue::Instant(Instant::parse(&v)?),
+        })
+    }
+}
+
+impl Test {
+    /// `None` for a test of the host, which is a function and cannot be stored.
+    fn of(filter: &Filter) -> Option<Test> {
+        Some(match filter {
+            Filter::Is(all) => Test::Is(all.iter().map(Value::from).collect()),
+            Filter::Contains(text) => Test::Contains(text.clone()),
+            Filter::AtLeast(limit) => Test::AtLeast(limit.into()),
+            Filter::AtMost(limit) => Test::AtMost(limit.into()),
+            Filter::Missing => Test::Missing,
+            Filter::Present => Test::Present,
+            Filter::Custom(..) => return None,
+        })
+    }
+
+    fn read(self) -> Option<Filter> {
+        Some(match self {
+            Test::Is(all) => Filter::Is(all.into_iter().map(Value::read).collect::<Option<_>>()?),
+            Test::Contains(text) => Filter::Contains(text),
+            Test::AtLeast(limit) => Filter::AtLeast(limit.read()?),
+            Test::AtMost(limit) => Filter::AtMost(limit.read()?),
+            Test::Missing => Filter::Missing,
+            Test::Present => Filter::Present,
+        })
+    }
+}
+
+impl Layout {
+    fn read(self) -> Option<ViewConfig> {
+        let sort = |s: Sort| SortSpec {
+            column: Id::new(s.column),
+            descending: s.descending,
+        };
+        let filter = |(column, test): (String, Test)| {
+            Some(FilterSpec {
+                column: Id::new(column),
+                filter: test.read()?,
+            })
+        };
+        let column = |c: Column| ColumnView {
+            id: Id::new(c.id),
+            visible: c.visible,
+            width: c.width,
+            frozen: c.frozen,
+        };
+        Some(ViewConfig {
+            schema_version: self.schema_version,
+            sort: self.sort.into_iter().map(sort).collect(),
+            filters: self
+                .filters
+                .into_iter()
+                .map(filter)
+                .collect::<Option<_>>()?,
+            search: self.search,
+            group: self.group.into_iter().map(Id::new).collect(),
+            columns: self.columns.into_iter().map(column).collect(),
+        })
+    }
+}
+
+/// `Custom` filters are left out.
+impl Serialize for ViewConfig {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        let text = |id: &Id| id.as_str().to_owned();
+        let sort = |s: &SortSpec| Sort {
+            column: text(&s.column),
+            descending: s.descending,
+        };
+        let column = |c: &ColumnView| Column {
+            id: text(&c.id),
+            visible: c.visible,
+            width: c.width,
+            frozen: c.frozen,
+        };
+        let filters = self.filters.iter();
+        Layout {
+            schema_version: self.schema_version,
+            sort: self.sort.iter().map(sort).collect(),
+            filters: filters
+                .filter_map(|f| Some((text(&f.column), Test::of(&f.filter)?)))
+                .collect(),
+            search: self.search.clone(),
+            group: self.group.iter().map(text).collect(),
+            columns: self.columns.iter().map(column).collect(),
+        }
+        .serialize(serializer)
+    }
+}
+
+/// Reads self-describing formats such as JSON. Of another version only the number is read;
+/// [`ViewConfig::check`] then refuses it with `unsupported_version`.
+impl<'de> Deserialize<'de> for ViewConfig {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<ViewConfig, D::Error> {
+        let wrong = || serde::de::Error::custom("this is no stored table arrangement");
+        match Stored::deserialize(deserializer).map_err(|_| wrong())? {
+            Stored::Known(layout) if layout.schema_version == SCHEMA_VERSION => {
+                layout.read().ok_or_else(wrong)
+            }
+            Stored::Known(Layout { schema_version, .. }) | Stored::Other { schema_version }
+                if schema_version != SCHEMA_VERSION =>
+            {
+                Ok(ViewConfig {
+                    schema_version,
+                    ..ViewConfig::default()
+                })
+            }
+            _ => Err(wrong()),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::Arc;
+
+    use crate::model::base::Id;
+    use crate::model::grid::{
+        CellValue, ColumnView, Decimal, Filter, FilterSpec, SortSpec, ViewConfig,
+    };
+    use crate::model::time::Date;
+
+    fn config() -> ViewConfig {
+        let id = |id: &str| Id::new(id);
+        let filter = |filter| FilterSpec {
+            column: id("a"),
+            filter,
+        };
+        let date = CellValue::Date(Date::new(2026, 2, 28).unwrap());
+        ViewConfig {
+            sort: vec![SortSpec {
+                column: id("a"),
+                descending: true,
+            }],
+            filters: vec![
+                filter(Filter::Is(vec![
+                    CellValue::Missing,
+                    date,
+                    CellValue::Boolean(true),
+                ])),
+                filter(Filter::AtLeast(CellValue::Decimal(
+                    Decimal::parse("12.50").unwrap(),
+                ))),
+                filter(Filter::AtMost(CellValue::Integer(i64::MAX))),
+                filter(Filter::Present),
+            ],
+            search: "ber".into(),
+            group: vec![id("b")],
+            columns: vec![ColumnView {
+                id: id("b"),
+                visible: false,
+                width: 80.5,
+                frozen: true,
+            }],
+            ..ViewConfig::default()
+        }
+    }
+
+    #[test]
+    fn dgr009_an_arrangement_survives_storing() {
+        let mut stored = config();
+        let custom = Filter::Custom("even".into(), Arc::new(|_| true));
+        stored.filters.push(FilterSpec {
+            column: Id::new("a"),
+            filter: custom,
+        });
+        let text = serde_json::to_string(&stored).unwrap();
+        assert!(text.contains(r#"{"decimal":"12.50"}"#), "{text}");
+        let read: ViewConfig = serde_json::from_str(&text).unwrap();
+        assert_eq!(read, config(), "all but the custom filter");
+        assert!(read.check().is_ok());
+    }
+
+    #[test]
+    fn dgr009_other_versions_are_refused_whatever_their_fields() {
+        let text = serde_json::to_string(&config()).unwrap();
+        let newer = text.replace("\"schema_version\":1", "\"schema_version\":99");
+        for newer in [
+            newer.as_str(),
+            r#"{"columns":{"new":1},"schema_version":99}"#,
+        ] {
+            let read: ViewConfig = serde_json::from_str(newer).unwrap();
+            assert_eq!(read.check().unwrap_err().code(), "unsupported_version");
+        }
+        for wrong in [
+            r#"{"schema_version":1}"#,
+            "{}",
+            "[]",
+            &text.replace("12.50", "12,50"),
+        ] {
+            assert!(
+                serde_json::from_str::<ViewConfig>(wrong).is_err(),
+                "{wrong}"
+            );
+        }
+    }
+}
