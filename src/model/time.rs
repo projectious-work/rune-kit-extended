@@ -59,7 +59,7 @@ impl fmt::Display for Instant {
 
 #[cfg(test)]
 mod tests {
-    use super::{Date, Instant};
+    use crate::model::time::{Date, Instant};
 
     #[test]
     fn dates_and_instants_read_and_write_their_iso_form() {

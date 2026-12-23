@@ -9,8 +9,7 @@ use rune_kit::{Cell, ColumnResizeMode, Kit, Table, TableColumn, TextInput, glyph
 
 use super::state::{DataGridEvent, DataGridState, Notice};
 use crate::model::base::Id;
-use crate::model::export::{ReadLimits, WriteOptions};
-use crate::model::grid::{CellValue, PlanRow, RowSource};
+use crate::model::grid::{CellValue, PlanRow, ReadLimits, RowSource, WriteOptions};
 use crate::view::messages::{Messages, fill};
 use crate::view::patterns::StatePanel;
 use crate::view::tokens::GridTokens;
@@ -223,7 +222,7 @@ impl<S: 'static, R: RowSource + 'static> DataGrid<S, R> {
             return panel.build(kit);
         }
         let notice = state.notice.map(|notice| match notice {
-            Notice::Shape => &messages.grid_paste_shape,
+            Notice::Misfit => &messages.grid_paste_shape,
             Notice::Invalid => &messages.grid_paste_invalid,
             Notice::Limit => &messages.grid_paste_limit,
         });

@@ -6,10 +6,9 @@ use rune::TextEdit;
 use rune_kit::{SortDir, TableState};
 
 use crate::model::base::{Id, ModelError};
-use crate::model::export::{ReadLimits, WriteOptions};
 use crate::model::grid::{
-    CellChange, ColumnSpec, ColumnView, PlanRow, RowPlan, RowSource, SortSpec, ViewConfig, copy,
-    paste, plan,
+    CellChange, ColumnSpec, ColumnView, PlanRow, ReadLimits, RowPlan, RowSource, SortSpec,
+    ViewConfig, WriteOptions, copy, paste, plan,
 };
 
 /// A completed action of the user.
@@ -26,7 +25,7 @@ pub enum DataGridEvent {
 /// Why the grid shows a message.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Notice {
-    Shape,
+    Misfit,
     Invalid,
     Limit,
 }
@@ -392,7 +391,7 @@ impl DataGridState {
             self.notice = Some(match error {
                 ModelError::LimitExceeded { .. } => Notice::Limit,
                 ModelError::InvalidNumber { .. } => Notice::Invalid,
-                _ => Notice::Shape,
+                _ => Notice::Misfit,
             });
             Vec::new()
         })

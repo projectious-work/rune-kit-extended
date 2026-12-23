@@ -177,8 +177,8 @@ fn read_field(text: &str, delimiter: Delimiter) -> (String, &str) {
 
 #[cfg(test)]
 mod tests {
-    use super::{Delimiter, Field, ReadLimits, WriteOptions, read, write};
     use crate::model::base::ModelError;
+    use crate::model::export::{Delimiter, Field, ReadLimits, WriteOptions, read, write};
 
     fn t(text: &str) -> Field {
         Field::Text(text.into())

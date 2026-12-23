@@ -16,3 +16,6 @@ pub use decimal::Decimal;
 pub use edit::{CellChange, copy, paste};
 pub use plan::{ColumnSpec, Editor, Facet, PlanRow, RowPlan, RowSource, facets, plan};
 pub use value::{CellValue, Finite};
+
+// The options of `copy` and `paste`, so that a user of this module needs no other.
+pub use crate::model::export::{ReadLimits, WriteOptions};
