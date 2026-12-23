@@ -6,6 +6,8 @@ use rune_kit::Kit;
 
 // Every feature with a token group enables `patterns`.
 #[cfg(feature = "patterns")]
+mod design;
+#[cfg(feature = "patterns")]
 mod patterns;
 #[cfg(feature = "patterns")]
 mod specimen;
@@ -48,6 +50,7 @@ pub fn stories() -> Vec<Story> {
         all.splice(1..1, patterns::stories());
         #[cfg(feature = "charts-core")]
         all.extend(charts::stories());
+        all.extend(design::stories());
         all
     };
     #[cfg(not(feature = "patterns"))]

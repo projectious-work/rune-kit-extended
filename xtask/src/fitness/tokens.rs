@@ -1,5 +1,6 @@
 //! `token-contract-complete` (`token-contract-and-stories@v1`, `TCS-012`): every public field of a
-//! token group has one row in the token contract, and the contract names no other field.
+//! token group has one row in the token contract, and the contract names no other field. The groups
+//! are the structs named `...Tokens` and every public struct of the design layer.
 
 use super::capability::table::cells;
 use super::{Ctx, Outcome, Violation};
@@ -8,6 +9,8 @@ use crate::scan::{Tok, Token};
 use std::collections::BTreeSet;
 
 const CONTRACT: &str = "docs/token-contract.md";
+/// The file of the design layer, whose structs are all token groups (`design-layer@v1`, `DSL-013`).
+const DESIGN: &str = "src/view/tokens/design.rs";
 /// The cells of a row (`contract.header`).
 const CELLS: usize = 7;
 
@@ -51,12 +54,12 @@ fn fields(toks: &[Token], open: usize) -> Vec<String> {
 }
 
 /// The groups that one source file declares.
-fn groups(toks: &[Token]) -> Vec<Group> {
+fn groups(toks: &[Token], every: bool) -> Vec<Group> {
     let word = |i: usize| toks.get(i).and_then(Token::ident);
     (0..toks.len())
         .filter(|&i| word(i) == Some("pub") && word(i + 1) == Some("struct"))
         .filter_map(|i| {
-            let name = word(i + 2).filter(|n| n.ends_with("Tokens"))?;
+            let name = word(i + 2).filter(|n| every || n.ends_with("Tokens"))?;
             let opens = toks.get(i + 3)?.tok == Tok::Punct('{');
             opens.then(|| Group {
                 name: name.to_string(),
@@ -147,7 +150,7 @@ pub fn token_contract_complete(ctx: &Ctx) -> Outcome {
     let groups: Vec<Group> = sources
         .iter()
         .filter(|s| s.rel == "src/view/tokens.rs" || s.rel.starts_with("src/view/tokens/"))
-        .flat_map(|s| groups(&s.tokens))
+        .flat_map(|s| groups(&s.tokens, s.rel == DESIGN))
         .collect();
     match files::read_rel(&ctx.root, CONTRACT) {
         FileText::Text(document) => out.extend(compare(&groups, &document)),
