@@ -232,6 +232,21 @@ fn j3_nothing_found_and_nothing_there() {
 }
 
 #[test]
+fn cmd025_a_search_announces_the_number_of_matches() {
+    let mut rt = opened(app());
+    let _ = rt.take_announcements();
+    let said = |rt: &mut Runtime<App>, text: &str| {
+        write(rt, text);
+        let all = rt.take_announcements();
+        all.into_iter().map(|(text, _)| text).collect::<Vec<_>>()
+    };
+    let template = Messages::default().command_count;
+    let count = |n: &str| template.replace("{count}", n);
+    assert!(said(&mut rt, "theme").contains(&count("1")));
+    assert!(said(&mut rt, "zebra").contains(&count("0")));
+}
+
+#[test]
 fn j4_only_the_rows_in_view_are_built() {
     let mut many = app();
     many.commands = (0..5000)
@@ -312,7 +327,8 @@ fn picture(rt: &mut Runtime<App>) -> Vec<u8> {
         rt.clear_color(),
     )
     .srgb_blend(true)
-    .fade_stops(rt.fade_stops());
+    .fade_stops(rt.fade_stops())
+    .spatial_nodes(rt.spatial_nodes());
     let mut pixels = vec![0_u8; (SIZE.0 * SIZE.1 * 4) as usize];
     let _ = painter.paint(&scene, &mut Target::new(&mut pixels, SIZE.0, SIZE.1));
     for pixel in pixels.as_chunks_mut::<4>().0 {
