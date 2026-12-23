@@ -49,15 +49,14 @@ pub(super) struct Label {
 /// Which edge the labels stand at.
 #[derive(Clone, Copy)]
 pub(super) enum Edge {
-    /// Along the bottom of a plot of this size, centred on their tick.
-    Bottom { width: f32, height: f32 },
-    /// Along the left, centred on their tick; every label there is `line` high, in a plot of
-    /// this height.
-    Left { line: f32, height: f32 },
+    /// Along the bottom, centred on their tick.
+    Bottom { height: f32 },
+    /// Along the left, centred on their tick; every label there is one line of this height.
+    Left { line: f32 },
 }
 
 /// The labels of one axis in tick order. An empty one, and one that would come too close to the
-/// last kept one or reach over the end of the axis, where it would be cut off, is left out.
+/// last kept one, is left out.
 ///
 /// A tick whose label could not fit whatever it said is left out without asking `text` for it. On
 /// the left, where the height is known, that bounds the work by the room on the axis. At the
@@ -72,19 +71,12 @@ pub(super) fn place(
     // How far a label reaches to each side of its tick, as far as that is known beforehand.
     let reach = match edge {
         Edge::Bottom { .. } => 0.0,
-        Edge::Left { line, .. } => line / 2.0,
-    };
-    let room = match edge {
-        Edge::Bottom { width, .. } => width,
-        Edge::Left { height, .. } => height,
+        Edge::Left { line } => line / 2.0,
     };
     let mut kept = Vec::new();
     // Where the last kept label starts and ends along the axis.
     let mut last: Option<(f32, f32)> = None;
     for (tick, (position, value)) in ticks.enumerate() {
-        if position - reach < 0.0 || position + reach > room {
-            continue;
-        }
         if last.is_some_and(|(from, to)| (position - reach - to).max(from - position - reach) < GAP)
         {
             continue;
@@ -95,13 +87,10 @@ pub(super) fn place(
         }
         let (width, height) = measure(&text);
         let (length, at) = match edge {
-            Edge::Bottom { height: plot, .. } => (width, [position - width / 2.0, plot - height]),
-            Edge::Left { line, .. } => (line, [0.0, position - line / 2.0]),
+            Edge::Bottom { height: plot } => (width, [position - width / 2.0, plot - height]),
+            Edge::Left { line } => (line, [0.0, position - line / 2.0]),
         };
         let (start, end) = (position - length / 2.0, position + length / 2.0);
-        if start < 0.0 || end > room {
-            continue;
-        }
         // Positions fall along a linear y axis, so the gap may lie on either side.
         if last.is_some_and(|(from, to)| (start - to).max(from - end) < GAP) {
             continue;
