@@ -16,7 +16,7 @@ later the same day, during the phase.
 Tracks: `feat/e0-impl` and its work branches, and `feat/e0-tests`. The acceptance tests were written from the
 specifications alone.
 
-## Integration loop
+## 2026-12-22 Integration loop
 
 | Finding | Classification | Decision |
 |---|---|---|
@@ -29,7 +29,7 @@ specifications alone.
 | `GAL-009`: no element with the role `radio` was found | test defect | Rune's accessibility output calls it `radio-button` |
 | `GAL-008`: axis labels appeared twice after a zoom | test defect | The test counted labels that were fading out |
 
-## Review, round 1
+## 2026-12-22 Review, round 1
 
 Two independent reviewers read commit `1f5cb96`, and the browser build was tried in Chromium with drawing on
 the processor.
@@ -48,7 +48,7 @@ the processor.
 
 No security finding blocked the merge.
 
-## Review, round 2
+## 2026-12-23 Review, round 2
 
 Two independent reviewers read commit `0a35a28`. Both approved it; this was the last round. Their small findings:
 
@@ -62,7 +62,7 @@ Two independent reviewers read commit `0a35a28`. Both approved it; this was the 
 | The upgrade steps did not name `RUNE_REV` | minor | corrected |
 | A color written as `<rune::Color>::hex(...)` passes the source checks | minor | proposal below |
 
-## Proposals for later specification versions
+## 2026-12-22 Proposals for later specification versions
 
 - `workspace-and-checks`: `one-rune-revision` should also check the nested workspaces that `WSC-027` names, and
   `output.help` should say when the placeholder for extension commands is left out.
