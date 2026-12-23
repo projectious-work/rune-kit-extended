@@ -377,7 +377,7 @@ fn a_different_shortened_or_missing_revision_fails() {
     let dev = "procwatch = { git = \"https://github.com/anomalyco/rune\", rev = \"";
     for (name, at, to) in [
         ("different", kit, "0123456789012345678901234567890123456789"),
-        ("shortened", dev, "24916ef"),
+        ("shortened", dev, "6e57ad7"),
     ] {
         let copy = fresh_copy(&format!("v-rev-{name}"));
         let old = revision(&copy);
