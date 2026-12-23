@@ -35,7 +35,7 @@ Basis: `RKE-025`.
 - **CMD-022** A disabled command SHALL be listed and reachable, SHALL show its reason, and SHALL be
   announced as disabled.
 - **CMD-023** Shortcut keys SHALL be shown beside their command. The palette SHALL NOT handle them.
-- **CMD-024** The search field SHALL be a combobox that names the chosen command as active; the list
+- **CMD-024** The search field SHALL name the chosen command as its active descendant; the list
   SHALL be a list box of options with their place and the number of matches.
 - **CMD-025** A change of the search SHALL announce the number of matches.
 
