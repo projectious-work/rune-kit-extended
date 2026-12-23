@@ -358,6 +358,7 @@ impl<S: 'static, R: RowSource + 'static> FilterBar<S, R> {
             .gap(8.0)
             .child(
                 row()
+                    .flex_wrap()
                     .gap(8.0)
                     .items_center()
                     .children([search, clear])
@@ -395,6 +396,7 @@ impl<S: 'static, R: RowSource + 'static> FilterBar<S, R> {
             .font(kit.ty.small)
             .color(kit.c.text_muted);
         let group = col()
+            .key(format!("{}/filter/{id}", state.key))
             .role("group")
             .label(spec.title.clone())
             .gap(4.0)

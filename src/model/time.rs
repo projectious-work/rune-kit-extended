@@ -1,9 +1,14 @@
 //! Module `model.time`: dates and instants.
 //!
-//! So far: `Date` and `Instant`. Zones, intervals, work calendars and calendar ticks come with the
-//! features that use them.
+//! Intervals come with the features that use them.
 
 use std::fmt;
+
+mod calendar;
+mod zone;
+
+pub use calendar::{Unit, Weekday, WorkCalendar, ticks};
+pub use zone::{DAY_MS, Zone};
 
 /// A calendar date without a time zone.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -24,6 +29,40 @@ impl Date {
             return None;
         }
         text.parse().ok().map(Date)
+    }
+
+    /// The year.
+    pub fn year(self) -> i16 {
+        self.0.year()
+    }
+
+    /// The month, 1 to 12.
+    pub fn month(self) -> i8 {
+        self.0.month()
+    }
+
+    /// The day of the month, from 1.
+    pub fn day(self) -> i8 {
+        self.0.day()
+    }
+
+    /// The day of the week.
+    pub fn weekday(self) -> Weekday {
+        Weekday::ALL[usize::from(self.0.weekday().to_monday_zero_offset().unsigned_abs())]
+    }
+
+    /// Days since 1970-01-01, negative before it.
+    pub fn day_number(self) -> i64 {
+        let start = jiff::civil::Date::constant(1970, 1, 1);
+        // Both are midnight, so their difference is a whole number of days.
+        start.duration_until(self.0).as_secs() / 86_400
+    }
+
+    /// The date of a day number, or `None` outside the years that the calendar covers.
+    pub fn from_day_number(day: i64) -> Option<Date> {
+        let start = jiff::civil::Date::constant(1970, 1, 1);
+        let span = jiff::SignedDuration::from_secs(day.checked_mul(86_400)?);
+        start.checked_add(span).ok().map(Date)
     }
 }
 
@@ -47,6 +86,11 @@ impl Instant {
     /// Reads RFC 3339 text with an offset, such as `2026-12-23T10:00:00Z`.
     pub fn parse(text: &str) -> Option<Instant> {
         text.parse().ok().map(Instant)
+    }
+
+    /// Milliseconds since the start of 1970 in UTC.
+    pub fn millis(self) -> i64 {
+        self.0.as_millisecond()
     }
 }
 

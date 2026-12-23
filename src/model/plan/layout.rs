@@ -1,0 +1,355 @@
+//! The plan layout: the shapes of the shown part of a calendar axis (`GNT-021` to `GNT-024`).
+
+use std::collections::BTreeSet;
+
+use super::{DependencyKind, Kind, Plan, Scheduled};
+use crate::model::base::Id;
+use crate::model::plot::{MarkerShape, PaintRole, Primitive, Span, StrokePattern};
+use crate::model::time::{DAY_MS, Date, Unit, WorkCalendar, ticks};
+
+/// The height of a summary bar, the length of the points at its ends and the height of the open part.
+const SUMMARY: f32 = 8.0;
+const POINT: f32 = 6.0;
+const OPEN: f32 = 6.0;
+/// The length of the piece of a dependency line that leaves or reaches a task.
+const STUB: f32 = 8.0;
+/// Half the length and width of an arrow head.
+const ARROW: f32 = 4.0;
+/// The least width of a day on which non-working days are shaded.
+const LEAST_DAY: f32 = 6.0;
+/// Positions stay within this, so that values far outside the window remain drawable.
+const FARTHEST: f64 = 100_000.0;
+
+/// Which part of the axis is shown, and its size in points.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Frame {
+    /// The wall-clock milliseconds at the left edge.
+    pub left_ms: f64,
+    /// The milliseconds of one point.
+    pub ms_per_point: f64,
+    /// Width of the axis.
+    pub width: f32,
+    /// Height of the axis.
+    pub height: f32,
+    /// The row at the top edge; a fraction while between two rows.
+    pub top: f64,
+    /// The height of a row.
+    pub row_height: f32,
+    /// The height of a task bar.
+    pub bar_height: f32,
+}
+
+impl Frame {
+    /// The position of a time, from the left edge.
+    pub fn x(&self, ms: i64) -> f32 {
+        ((ms as f64 - self.left_ms) / self.ms_per_point).clamp(-FARTHEST, FARTHEST) as f32
+    }
+
+    /// The top of a row, from the top edge.
+    pub fn y(&self, row: usize) -> f32 {
+        ((row as f64 - self.top) * f64::from(self.row_height)) as f32
+    }
+
+    /// The rows that are shown at least in part, out of `count`.
+    pub fn rows(&self, count: usize) -> std::ops::Range<usize> {
+        if self.height <= 0.0 || self.row_height <= 0.0 {
+            return 0..0;
+        }
+        let first = (self.top.floor().max(0.0) as usize).min(count);
+        let end = self.top + f64::from(self.height / self.row_height);
+        first..(end.ceil().max(0.0) as usize).min(count)
+    }
+
+    /// The first day at or before the left edge and the first one beyond the right edge.
+    pub fn days(&self) -> Option<(Date, Date)> {
+        let day = |ms: f64| (ms / DAY_MS as f64).floor() as i64;
+        let end = self.left_ms + f64::from(self.width) * self.ms_per_point;
+        let from = Date::from_day_number(day(self.left_ms))?;
+        Some((from, Date::from_day_number(day(end) + 1)?))
+    }
+}
+
+/// What is drawn besides the tasks.
+#[derive(Clone, Copy, Debug)]
+pub struct Look<'a> {
+    /// The unit whose starts have a grid line.
+    pub grid: Unit,
+    /// Shades its non-working days.
+    pub calendar: Option<&'a WorkCalendar>,
+    /// Has a line in its middle.
+    pub today: Option<Date>,
+    /// The row that is highlighted.
+    pub current: Option<usize>,
+    /// Tasks with an outline.
+    pub pending: &'a BTreeSet<Id>,
+}
+
+/// The shapes of the shown part, in their order: ground, dependency lines, tasks, today.
+/// `rows` holds the position of the task of each row, and `row_of` the row of each task.
+pub fn draw(
+    plan: &Plan,
+    schedule: &[Scheduled],
+    rows: &[usize],
+    row_of: &[Option<usize>],
+    frame: &Frame,
+    look: &Look<'_>,
+) -> Vec<Primitive> {
+    let mut out = Vec::new();
+    let shown = frame.rows(rows.len());
+    ground(frame, look, &mut out);
+    dependencies(plan, schedule, row_of, &shown, frame, &mut out);
+    for row in shown {
+        let Some(&at) = rows.get(row) else { continue };
+        let pending = look.pending.contains(plan.tasks()[at].id());
+        if let Some(task) = schedule.get(at) {
+            mark(task, frame.y(row), pending, frame, &mut out);
+        }
+    }
+    if let Some(day) = look.today {
+        let x = frame.x(day.day_number() * DAY_MS + DAY_MS / 2);
+        if (0.0..=frame.width).contains(&x) {
+            out.push(line(
+                vec![[x, 0.0], [x, frame.height]],
+                2.0,
+                PaintRole::Today,
+            ));
+        }
+    }
+    out
+}
+
+fn line(points: Vec<[f32; 2]>, width: f32, role: PaintRole) -> Primitive {
+    Primitive::Polyline {
+        points,
+        width,
+        pattern: StrokePattern::Solid,
+        role,
+    }
+}
+
+fn rect(x: f32, y: f32, width: f32, height: f32, role: PaintRole) -> Primitive {
+    Primitive::Rect {
+        rect: [x, y, width, height],
+        role,
+    }
+}
+
+/// Non-working days, the current row and the grid lines.
+fn ground(frame: &Frame, look: &Look<'_>, out: &mut Vec<Primitive>) {
+    let Some((from, to)) = frame.days() else {
+        return;
+    };
+    let day_width = (DAY_MS as f64 / frame.ms_per_point) as f32;
+    if let Some(calendar) = look.calendar.filter(|_| day_width >= LEAST_DAY) {
+        for day in ticks(Unit::Day, from, to) {
+            if !calendar.is_working(day) {
+                let x = frame.x(day.day_number() * DAY_MS);
+                out.push(rect(x, 0.0, day_width, frame.height, PaintRole::NonWorking));
+            }
+        }
+    }
+    if let Some(row) = look.current {
+        out.push(rect(
+            0.0,
+            frame.y(row),
+            frame.width,
+            frame.row_height,
+            PaintRole::Selection,
+        ));
+    }
+    for day in ticks(look.grid, from, to) {
+        let x = frame.x(day.day_number() * DAY_MS);
+        out.push(Primitive::Segment {
+            from: [x, 0.0],
+            to: [x, frame.height],
+            width: 1.0,
+            role: PaintRole::Grid,
+        });
+    }
+}
+
+/// The left and right end of the mark of a task.
+fn ends(task: &Scheduled, frame: &Frame) -> Option<[f32; 2]> {
+    let span = task.span?;
+    Some(if task.kind == Kind::Milestone {
+        let half = (frame.bar_height - 2.0) / 2.0;
+        let x = frame.x(span.start_ms);
+        [x - half, x + half]
+    } else {
+        [frame.x(span.start_ms), frame.x(span.end_ms)]
+    })
+}
+
+/// The mark of one task in the row whose top is `top`.
+fn mark(task: &Scheduled, top: f32, pending: bool, frame: &Frame, out: &mut Vec<Primitive>) {
+    let (Some([left, right]), Some(Span { start_ms, .. })) = (ends(task, frame), task.span) else {
+        return;
+    };
+    if right < -frame.row_height || left > frame.width + frame.row_height {
+        return;
+    }
+    let middle = top + frame.row_height / 2.0;
+    let width = (right - left).max(2.0);
+    let height = frame.bar_height;
+    let done = task.progress as f32;
+    match task.kind {
+        Kind::Milestone => out.push(Primitive::Marker {
+            at: [frame.x(start_ms), middle],
+            size: height - 2.0,
+            shape: MarkerShape::Diamond,
+            role: PaintRole::Milestone,
+        }),
+        Kind::Summary => summary(left, width, middle, done, out),
+        Kind::Task | Kind::Unscheduled => {
+            out.push(rect(
+                left,
+                middle - height / 2.0,
+                width,
+                height,
+                PaintRole::Task,
+            ));
+            open(left, width, middle - OPEN / 2.0, OPEN, done, out);
+        }
+    }
+    if pending {
+        let (x0, x1) = (left - 2.0, left + width + 2.0);
+        let (y0, y1) = (middle - height / 2.0 - 3.0, middle + height / 2.0 + 3.0);
+        out.push(Primitive::Polyline {
+            points: vec![[x0, y0], [x1, y0], [x1, y1], [x0, y1], [x0, y0]],
+            width: 1.5,
+            pattern: StrokePattern::Dashed,
+            role: PaintRole::Pending,
+        });
+    }
+}
+
+/// A thin bar with a point down at each end.
+fn summary(left: f32, width: f32, middle: f32, done: f32, out: &mut Vec<Primitive>) {
+    let top = middle - SUMMARY + 1.0;
+    let bottom = top + SUMMARY;
+    let right = left + width;
+    out.push(rect(left, top, width, SUMMARY, PaintRole::Summary));
+    let point = POINT.min(width / 2.0);
+    for points in [
+        vec![[left, bottom + POINT], [left + point, bottom]],
+        vec![[right - point, bottom], [right, bottom + POINT]],
+    ] {
+        out.push(Primitive::Area {
+            points,
+            base: bottom,
+            role: PaintRole::Summary,
+        });
+    }
+    open(left, width, top + 2.5, SUMMARY - 5.0, done, out);
+}
+
+/// The part of a bar that is still open: hollow, so that finished work is solid.
+pub(super) fn open(
+    left: f32,
+    width: f32,
+    top: f32,
+    height: f32,
+    done: f32,
+    out: &mut Vec<Primitive>,
+) {
+    let inside = width - 4.0;
+    let rest = inside * (1.0 - done);
+    if rest > 0.0 {
+        out.push(rect(
+            left + 2.0 + inside - rest,
+            top,
+            rest,
+            height,
+            PaintRole::Open,
+        ));
+    }
+}
+
+/// The corners of a line from `start` to `end`. `out` and `into` say on which side of its task the
+/// line leaves and arrives: -1 left, 1 right.
+fn route(start: [f32; 2], end: [f32; 2], out: f32, into: f32, row_height: f32) -> Vec<[f32; 2]> {
+    let ([x0, y0], [x3, y3]) = (start, end);
+    let (x1, x2) = (x0 + out * STUB, x3 + into * STUB);
+    let turn = if out == into {
+        // Both on the same side: one upright part beyond both.
+        Some(if out < 0.0 { x1.min(x2) } else { x1.max(x2) })
+    } else {
+        // Straight across only if the line need not turn back.
+        ((x2 - x1) * out >= 0.0).then_some(x1)
+    };
+    match turn {
+        Some(x) => vec![start, [x, y0], [x, y3], end],
+        None => {
+            // Back between the two rows next to the first task.
+            let between = y0 + (y3 - y0).signum() * row_height / 2.0;
+            vec![start, [x1, y0], [x1, between], [x2, between], [x2, y3], end]
+        }
+    }
+}
+
+fn dependencies(
+    plan: &Plan,
+    schedule: &[Scheduled],
+    row_of: &[Option<usize>],
+    shown: &std::ops::Range<usize>,
+    frame: &Frame,
+    out: &mut Vec<Primitive>,
+) {
+    let row = |task: usize| row_of.get(task).copied().flatten();
+    for (dependency, &[from, to]) in plan.dependencies().iter().zip(plan.links()) {
+        let (Some(a), Some(b)) = (row(from), row(to)) else {
+            continue;
+        };
+        if a.max(b) < shown.start || a.min(b) >= shown.end {
+            continue;
+        }
+        let ends = |task: usize| schedule.get(task).and_then(|t| ends(t, frame));
+        let (Some(first), Some(second)) = (ends(from), ends(to)) else {
+            continue;
+        };
+        let (leaves, arrives) = match dependency.dependency_kind() {
+            DependencyKind::FinishToStart => (1.0, -1.0),
+            DependencyKind::StartToStart => (-1.0, -1.0),
+            DependencyKind::FinishToFinish => (1.0, 1.0),
+            DependencyKind::StartToFinish => (-1.0, 1.0),
+        };
+        let at = |ends: [f32; 2], side: f32, row: usize| {
+            let x = if side < 0.0 { ends[0] } else { ends[1] };
+            [x, frame.y(row) + frame.row_height / 2.0]
+        };
+        let (start, end) = (at(first, leaves, a), at(second, arrives, b));
+        let points = route(start, end, leaves, arrives, frame.row_height);
+        let beyond = |p: &[f32; 2]| p[0] > frame.width;
+        if points.iter().all(|p| p[0] < 0.0) || points.iter().all(beyond) {
+            continue;
+        }
+        out.push(line(points, 1.5, PaintRole::Dependency));
+        let back = end[0] + arrives * ARROW;
+        let head = vec![[back, end[1] - ARROW], end, [back, end[1] + ARROW]];
+        out.push(line(head, 1.5, PaintRole::Dependency));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::route;
+
+    #[test]
+    fn gnt022_a_line_that_would_turn_back_goes_between_the_rows() {
+        let forward = route([10.0, 14.0], [60.0, 42.0], 1.0, -1.0, 28.0);
+        let expected = [[10.0, 14.0], [18.0, 14.0], [18.0, 42.0], [60.0, 42.0]];
+        assert_eq!(forward, expected);
+        let back = route([60.0, 42.0], [10.0, 14.0], 1.0, -1.0, 28.0);
+        let expected = [
+            [60.0, 42.0],
+            [68.0, 42.0],
+            [68.0, 28.0],
+            [2.0, 28.0],
+            [2.0, 14.0],
+            [10.0, 14.0],
+        ];
+        assert_eq!(back, expected);
+        let starts = route([60.0, 14.0], [10.0, 42.0], -1.0, -1.0, 28.0);
+        assert_eq!(starts[1..3], [[2.0, 14.0], [2.0, 42.0]]);
+    }
+}

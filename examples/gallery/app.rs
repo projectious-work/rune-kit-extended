@@ -12,6 +12,7 @@ mod overview;
 mod pages;
 mod parts;
 mod patterns;
+mod planning;
 mod platform;
 mod plot_view;
 mod plots;
@@ -23,6 +24,7 @@ mod video;
 mod video_view;
 #[cfg(target_arch = "wasm32")]
 mod web;
+mod workbench;
 
 use std::time::Duration;
 
@@ -38,6 +40,8 @@ pub use platform::file_name;
 pub use plots::{Move, Plots, Scene};
 #[allow(unused_imports)]
 pub use recording::{Frame, Outcome, Reason, Recorder, redact};
+#[allow(unused_imports)]
+pub use workbench::{Slot, Workbench};
 
 use plots::Decided;
 use rune::time::Instant;
@@ -76,6 +80,8 @@ pub struct Gallery {
     parts: parts::Parts,
     patterns: patterns::Patterns,
     charts: Option<charts::Charts>,
+    planning: planning::Planning,
+    workbench: Option<Workbench>,
     video: Video,
     log: Log,
     test: Option<Run>,
@@ -102,6 +108,8 @@ impl Gallery {
             parts: parts::Parts::new(),
             patterns: patterns::Patterns::new(),
             charts: charts::Charts::new(),
+            planning: planning::Planning::new(),
+            workbench: Workbench::new(),
             // A unit struct only where Rune has no player.
             #[allow(clippy::default_constructed_unit_structs)]
             video: Video::default(),
@@ -177,6 +185,12 @@ impl Gallery {
     /// The plots of the page `plot`.
     pub fn plots(&self) -> &Plots {
         &self.plots
+    }
+
+    /// The state of the page `workbench`.
+    #[allow(dead_code)] // Used by the tests.
+    pub fn workbench(&self) -> Option<&Workbench> {
+        self.workbench.as_ref()
     }
 
     fn video(&self) -> &Video {
@@ -410,6 +424,8 @@ fn content(state: &Gallery, cx: &mut Cx<Gallery>, k: &rune_kit::Kit) -> El {
         Page::DataGrid => parts::grid_page(state, k),
         Page::Documents => parts::document_page(state, k),
         Page::Charts => charts::page(state, k),
+        Page::Planning => planning::page(state, k),
+        Page::Workbench => workbench::page(state, k, cx.window_size().0),
         Page::Planned(planned) => overview::planned(k, planned),
     };
     let region = col()
@@ -421,9 +437,9 @@ fn content(state: &Gallery, cx: &mut Cx<Gallery>, k: &rune_kit::Kit) -> El {
         .min_h(0.0)
         .padding(space::L)
         .child(inner);
-    // These two scroll by themselves and need the height of the window.
+    // These scroll by themselves and need the height of the window.
     let region = match page {
-        Page::DataGrid | Page::Documents => region,
+        Page::DataGrid | Page::Documents | Page::Planning | Page::Workbench => region,
         _ => region.scroll(ScrollSpec::default()),
     };
     region.focus_ring(2.0, -2.0, k.c.border_focus)

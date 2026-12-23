@@ -7,6 +7,11 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Gantt view (`view.planning`, feature `planning`), to read: a task tree with summary tasks, milestones, progress
+  and dependencies of four types beside a calendar axis, with zoom, keyboard and time zones.
+- Gallery page "Planning": a made-up project in the Gantt view. Finished work is solid, open work hollow.
+- Gallery page "Workbenches": a grid of made-up customers whose chart and Markdown note follow the selected one,
+  with a control that holds the answers back and delivers or fails them in any order.
 - Gallery page "Forms and patterns": an order form, navigation, data states, connection and session notices
   and the command palette, which Ctrl+K or Cmd+K also opens.
 - Core charts (`view.charts`, feature `charts-core`): line, step, area, bar and scatter charts with legend,

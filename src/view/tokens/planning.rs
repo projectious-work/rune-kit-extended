@@ -20,8 +20,8 @@ pub struct PlanningTokens {
     pub milestone: Color,
     /// Planned position before changes.
     pub baseline: Color,
-    /// Finished part, drawn on the task bar.
-    pub progress: Color,
+    /// Part that is still open, drawn on the task bar.
+    pub open: Color,
     /// Line between tasks.
     pub dependency: Color,
     /// Line of the current day.
@@ -47,7 +47,7 @@ impl KitExt for PlanningTokens {
             summary: c.icon_base,
             milestone: c.warning.icon,
             baseline: c.icon_faint,
-            progress: c.bg_base,
+            open: c.bg_base,
             dependency: c.icon_muted,
             today: c.danger.icon,
             conflict: c.danger.icon,

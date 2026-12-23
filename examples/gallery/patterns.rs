@@ -2,7 +2,7 @@
 //! the command palette. The gallery is the host: every answer comes from a button, never from a
 //! clock or a network.
 
-use rune::{El, Key, KeyEvent, Mods, Tx, col, row, text};
+use rune::{El, KeyEvent, Tx, col, row, text};
 use rune_kit_extended::model::base::{Id, RequestId};
 use rune_kit_extended::model::form::{
     CheckResult, ChoiceOption, Condition, FieldKind, FieldSpec, FieldValue, FormEvent, FormOutput,
@@ -416,9 +416,7 @@ fn form_event(s: &mut Gallery, event: FormEvent, _: &mut Tx) {
 
 /// The window's keys: Ctrl+K, or Cmd+K, opens the command palette on this page.
 pub fn on_key(state: &mut Gallery, event: &KeyEvent, _: &mut Tx) -> bool {
-    let Mods { ctrl, cmd, .. } = event.mods;
-    let k = matches!(&event.key, Key::Text(t) if t.eq_ignore_ascii_case("k"));
-    let opens = k && (ctrl || cmd) && state.page() == Page::Patterns;
+    let opens = event.is_command('k') && state.page() == Page::Patterns;
     if opens {
         state.patterns.palette.open();
     }

@@ -484,15 +484,44 @@ impl DataGridState {
     /// The identities of the selected rows in the order they are shown; rows that a filter hides or
     /// that are folded away come last.
     pub fn selection(&self) -> Vec<Id> {
-        let mut all: Vec<Id> = self
-            .table
-            .selected()
-            .filter_map(|key| self.row_of(key))
-            .collect();
+        self.in_order(self.table.selected())
+    }
+
+    /// Every row of the current lines, as [`Self::selection`] gives them.
+    pub(super) fn all_rows(&self) -> Vec<Id> {
+        self.in_order(self.lines.iter().map(|line| line.key.as_str()))
+    }
+
+    fn in_order<'k>(&self, keys: impl Iterator<Item = &'k str>) -> Vec<Id> {
+        let mut all: Vec<Id> = keys.filter_map(|key| self.row_of(key)).collect();
         // The table keeps them in no order.
         let place = |id: &Id| self.places.get(id).copied().unwrap_or(usize::MAX);
         all.sort_unstable_by(|a, b| place(a).cmp(&place(b)).then_with(|| a.cmp(b)));
         all
+    }
+
+    /// Selects the line of the cursor alone; `false` without a cursor.
+    pub(super) fn select_cursor(&mut self) -> bool {
+        let Some(line) = self.table.cursor().map(str::to_owned) else {
+            return false;
+        };
+        self.table.select(line);
+        true
+    }
+
+    /// Reduces the selection to the line of the cursor, or to nothing when that line is not
+    /// shown; `false` when there is nothing to reduce.
+    pub(super) fn collapse_selection(&mut self) -> bool {
+        let shown = self
+            .table
+            .cursor()
+            .is_some_and(|key| self.lines.iter().any(|line| line.key == key));
+        if shown {
+            return self.table.selected_len() > 1 && self.select_cursor();
+        }
+        let any = self.table.cursor().is_some() || self.table.selected_len() > 0;
+        self.table.reset_selection();
+        any
     }
 
     /// The row and column of the cursor.

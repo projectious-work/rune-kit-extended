@@ -20,6 +20,10 @@ pub enum Page {
     Documents,
     /// Charts and sparklines.
     Charts,
+    /// A Gantt chart.
+    Planning,
+    /// A grid with a linked chart and note.
+    Workbench,
     /// A capability area without a component yet.
     Planned(&'static Planned),
 }
@@ -53,9 +57,9 @@ pub const PAGES: [Page; 10] = [
     Page::Patterns,
     Page::DataGrid,
     Page::Charts,
-    planned!("planning", "Planning", "F-13, F-18, F-19"),
+    Page::Planning,
     Page::Documents,
-    planned!("workbench", "Workbenches", "F-45, F-37, F-21"),
+    Page::Workbench,
     planned!(
         "scenes",
         "Scenes and simulation",
@@ -74,6 +78,8 @@ impl Page {
             Page::DataGrid => "data-grid",
             Page::Documents => "documents",
             Page::Charts => "charts",
+            Page::Planning => "planning",
+            Page::Workbench => "workbench",
             Page::Planned(p) => p.id,
         }
     }
@@ -88,6 +94,8 @@ impl Page {
             Page::DataGrid => "Data grid",
             Page::Documents => "Documents",
             Page::Charts => "Charts",
+            Page::Planning => "Planning",
+            Page::Workbench => "Workbenches",
             Page::Planned(p) => p.title,
         }
     }

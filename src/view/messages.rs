@@ -251,6 +251,68 @@ messages! {
     chart_facts: "{count} values, {missing} missing, smallest {smallest}, largest {largest}, first {first}, last {last}",
     /// The facts of a series without a value; knows `{missing}`.
     chart_no_values: "no values, {missing} missing",
+    /// The name of the toolbar of a Gantt view.
+    gantt_toolbar: "Calendar",
+    /// A zoom level.
+    gantt_day: "Day",
+    /// A zoom level.
+    gantt_week: "Week",
+    /// A zoom level.
+    gantt_month: "Month",
+    /// A zoom level.
+    gantt_quarter: "Quarter",
+    /// The button that shows the current task.
+    gantt_go_to: "Go to task",
+    /// The button that shows today.
+    gantt_today: "Today",
+    /// The header of the column of titles.
+    gantt_task_column: "Task",
+    /// The header of the column of first days.
+    gantt_start_column: "Start",
+    /// The header of the column of last days.
+    gantt_end_column: "End",
+    /// The short names of the twelve months, separated by spaces.
+    gantt_months: "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec",
+    /// A quarter on the calendar axis; knows `{quarter}`.
+    gantt_quarter_label: "Q{quarter}",
+    /// The kind of a task.
+    gantt_task: "task",
+    /// The kind of a task with parts.
+    gantt_summary: "summary task",
+    /// The kind of a point in time.
+    gantt_milestone: "milestone",
+    /// Said of a task without a time.
+    gantt_no_dates: "no dates",
+    /// From one date to another; knows `{start}` and `{end}`.
+    gantt_range: "{start} to {end}",
+    /// The name of a row; knows `{title}`, `{kind}`, `{when}` and `{progress}`.
+    gantt_row: "{title}, {kind}, {when}, {progress}% done",
+    /// The tasks that a task depends on; knows `{list}`.
+    gantt_depends: "depends on {list}",
+    /// One of them; knows `{title}`, `{type}` and `{lag}`.
+    gantt_after: "{title} ({type}{lag})",
+    /// A type of dependency.
+    gantt_finish_to_start: "finish to start",
+    /// A type of dependency.
+    gantt_start_to_start: "start to start",
+    /// A type of dependency.
+    gantt_finish_to_finish: "finish to finish",
+    /// A type of dependency.
+    gantt_start_to_finish: "start to finish",
+    /// A lag behind the type; knows `{lag}`.
+    gantt_lag: ", lag {lag}",
+    /// A lag in days; knows `{count}`.
+    gantt_days: "{count} days",
+    /// A lag in hours; knows `{count}`.
+    gantt_hours: "{count} h",
+    /// A lag in minutes; knows `{count}`.
+    gantt_minutes: "{count} min",
+    /// Said of a task whose change the host has not decided yet.
+    gantt_pending: "pending",
+    /// The name of a plan without dates; knows `{count}`.
+    gantt_count: "{count} tasks",
+    /// The summary of a plan; knows `{count}`, `{start}` and `{end}`.
+    gantt_plan: "{count} tasks from {start} to {end}",
 }
 
 impl KitExt for Messages {

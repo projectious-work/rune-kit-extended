@@ -43,6 +43,13 @@ pub struct Window {
 }
 
 impl Window {
+    /// From 0 to 1, for a view that sets its window once it knows its size.
+    #[cfg(feature = "planning")]
+    pub(crate) const UNIT: Window = Window {
+        start: 0.0,
+        end: 1.0,
+    };
+
     /// The window from `start` to `end`.
     ///
     /// # Errors

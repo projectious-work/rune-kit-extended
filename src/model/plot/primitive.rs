@@ -29,6 +29,21 @@ pub enum PaintRole {
     Selection,
     /// Notes and reference lines; the engine itself draws none.
     Annotation,
+    /// The shading of non-working days. The engine itself draws none of this role nor of the
+    /// ones below; planning views do.
+    NonWorking,
+    /// A summary task.
+    Summary,
+    /// A milestone.
+    Milestone,
+    /// The part of a task that is still open, on its bar.
+    Open,
+    /// A line between two tasks.
+    Dependency,
+    /// The line of the current day.
+    Today,
+    /// A change the host has not decided yet.
+    Pending,
 }
 
 /// How a line is drawn, so that series differ by more than color (`RKA-040`).

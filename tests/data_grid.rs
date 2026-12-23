@@ -776,9 +776,70 @@ fn dgr039_the_keys_of_the_grid() {
     );
     assert_eq!(ids(&rt.state.grid.selection()), ["a", "b"]);
     press(&mut rt, Key::Text(" ".into()));
-    assert!(!rt.state.grid.selection().is_empty());
-    press_with(&mut rt, Key::Text("c".into()), ctrl);
+    assert_eq!(
+        ids(&rt.state.grid.selection()),
+        ["b"],
+        "the row of the cursor"
+    );
+    press_with(&mut rt, Key::Command('c'), ctrl);
     assert!(rt.take_copy_request().is_some());
+}
+
+/// The last selection that the grid reported since the last call.
+fn reported(rt: &mut Runtime<App>) -> Option<Vec<String>> {
+    let mut all = events(rt).into_iter().filter_map(|e| match e {
+        DataGridEvent::SelectionChanged(rows) => {
+            Some(ids(&rows).iter().map(ToString::to_string).collect())
+        }
+        _ => None,
+    });
+    all.next_back()
+}
+
+#[test]
+fn dgr040_every_change_of_the_selection_is_reported() {
+    let ctrl = Mods {
+        ctrl: true,
+        cmd: true,
+        ..Mods::default()
+    };
+    let mut rt = run(app());
+    click(&mut rt, "r/0/b");
+    assert_eq!(reported(&mut rt).unwrap(), ["b"]);
+
+    press_with(&mut rt, Key::Command('a'), ctrl);
+    let all = reported(&mut rt).unwrap();
+    assert_eq!(all.len(), 4);
+    assert_eq!(
+        all,
+        ids(&rt.state.grid.selection()),
+        "what the table selected"
+    );
+    press_with(&mut rt, Key::Command('a'), ctrl);
+    assert_eq!(reported(&mut rt), None, "nothing changed");
+
+    press(&mut rt, Key::Escape);
+    assert_eq!(reported(&mut rt).unwrap(), ["b"], "back to the cursor");
+    press(&mut rt, Key::Text(" ".into()));
+    assert_eq!(reported(&mut rt), None);
+
+    // The selected row is filtered out: Escape lets it go and says so.
+    let filter = FilterSpec {
+        column: Id::new("c0"),
+        filter: Filter::Contains("Bonn".into()),
+    };
+    let App { rows, grid, .. } = &mut rt.state;
+    let config = ViewConfig {
+        filters: vec![filter],
+        ..ViewConfig::default()
+    };
+    grid.set_config(config).unwrap();
+    grid.refresh(rows).unwrap();
+    rt.invalidate();
+    settle(&mut rt);
+    press(&mut rt, Key::Escape);
+    assert_eq!(reported(&mut rt).unwrap(), Vec::<String>::new());
+    assert!(rt.state.grid.selection().is_empty());
 }
 
 #[test]
