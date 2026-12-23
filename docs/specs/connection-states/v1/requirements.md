@@ -33,3 +33,17 @@ which prevails for them.
 
 - **CNS-030** The permission notice SHALL name the action and the reason of the host.
 - **CNS-031** The expired session SHALL offer sign-in; the host signs in.
+
+## Security and data
+
+**External surfaces and trust boundaries (*STRIDE*):** every value comes from the host; some, such as the other value
+of a conflict, were written by other people and are drawn as plain text. *Spoofing* and *elevation of privilege:* the
+components grant nothing and sign nobody in; they report what the user asked for (`CNS-021`, `CNS-031`). The host
+checks every permission itself: a notice is no protection. *Information disclosure:* the host chooses the reasons that
+it shows. *Tampering*, *repudiation* and *denial of service* do not apply: the components keep no state (`CNS-001`);
+the host limits the number of conflicts.
+
+**Data and class:** states, counts and the values of conflicts, in memory only; class set by the host. **Retention and
+deletion:** nothing is stored. **Secrets, authentication, cryptography:** none.
+
+**Rules that do not apply (`PRF-036`):** `SDC-017` (no connections) and `SDC-018` (no cryptography).
