@@ -17,6 +17,8 @@ const BAR_SHARE: f64 = 0.8;
 const DAY_MS: f64 = 86_400_000.0;
 /// The room above and below the data, as a part of their height.
 const HEADROOM: f64 = 0.05;
+/// The room beside points, as a part of the width, so that the edge cuts none.
+const BESIDE_POINTS: f64 = 0.02;
 
 /// The width of the bars of a series and how far they stand from the middle of their place.
 fn bar(spec: &ChartSpec, series: &Series) -> (f64, f64) {
@@ -179,7 +181,23 @@ fn x_window(spec: &ChartSpec, shown: &[&Series]) -> Option<Window> {
         add(&mut range, r.from, axis);
         add(&mut range, r.to, axis);
     }
+    if shown.iter().any(|s| s.mark == Mark::Points) {
+        range = range.map(|r| wider(axis, r, BESIDE_POINTS));
+    }
     or_no_data(axis, range.and_then(|r| window(axis, r)))
+}
+
+/// The range with a part of its width more on each side, as wide as the axis shows it.
+fn wider(axis: Axis, (low, high): (f64, f64), part: f64) -> (f64, f64) {
+    if axis == Axis::Log {
+        let pad = (high.log10() - low.log10()) * part;
+        return (
+            10f64.powf(low.log10() - pad),
+            10f64.powf(high.log10() + pad),
+        );
+    }
+    let pad = (high - low) * part;
+    (low - pad, high + pad)
 }
 
 fn y_window(spec: &ChartSpec, shown: &[&Series]) -> Option<Window> {
@@ -201,10 +219,8 @@ fn y_window(spec: &ChartSpec, shown: &[&Series]) -> Option<Window> {
         .iter()
         .any(|s| matches!(s.mark, Mark::Bars | Mark::Area));
     if axis == Axis::Log {
-        let pad = (high.log10() - low.log10()) * HEADROOM;
-        if pad > 0.0 {
-            low = 10f64.powf(low.log10() - pad);
-            high = 10f64.powf(high.log10() + pad);
+        if high > low {
+            (low, high) = wider(axis, (low, high), HEADROOM);
         }
     } else {
         if zero {

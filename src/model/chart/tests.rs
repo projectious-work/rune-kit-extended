@@ -147,3 +147,23 @@ fn cht050_a_sparkline_fills_its_size_and_leaves_gaps() {
             .is_empty()
     );
 }
+
+#[test]
+fn cht004_points_have_room_beside_them() {
+    let points = |kind| {
+        let axis = |kind| AxisSpec::new("", kind);
+        let data = samples(&[(1.0, Some(1.0)), (100.0, Some(2.0))]);
+        ChartSpec::new("c", axis(kind), axis(AxisKind::Linear)).series(Series::new(
+            Id::new("p"),
+            "P",
+            Mark::Points,
+            data,
+        ))
+    };
+    let none = BTreeSet::new();
+    let x = home(&points(AxisKind::Linear), &none).unwrap().x;
+    assert!((x.start() + 0.98).abs() < 1e-9 && (x.end() - 101.98).abs() < 1e-9);
+    // On a logarithmic axis the room is a part of the decades, so it never reaches zero.
+    let x = home(&points(AxisKind::Log), &none).unwrap().x;
+    assert!((x.start().log10() + 0.04).abs() < 1e-9 && (x.end().log10() - 2.04).abs() < 1e-9);
+}

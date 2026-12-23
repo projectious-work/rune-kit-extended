@@ -267,7 +267,9 @@ impl<'a> PlotSurface<'a> {
                 })
                 .collect();
             let measure = |s: &str| rune::text::measure(s, &[], kit.ty.small, None).0;
-            x_labels = held(ticked.x, -left, width, measure)
+            // A label further left would run into the lowest y label.
+            let least = if left > 0.0 { -BESIDE_PLOT } else { 0.0 };
+            x_labels = held(ticked.x, least, width, measure)
                 .into_iter()
                 .map(|l| self.text(kit, "x-tick", &l).absolute(l.at[0], UNDER_PLOT))
                 .collect();
