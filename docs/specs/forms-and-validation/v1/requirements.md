@@ -50,3 +50,17 @@ which prevails for them.
 
 - **FRM-040** The debug output of the form's types SHALL NOT contain typed text, because it may be a secret that a
   host would write to its log.
+
+## Security and data
+
+**External surfaces and trust boundaries (*STRIDE*):** the user types the values; the host answers checks.
+*Tampering:* an answer to an old request changes nothing (`FRM-012`), and hidden fields are not submitted (`FRM-004`).
+The rules help the user; they do not protect the host, which checks the submitted values again. *Information
+disclosure:* typed text stays out of debug output (`FRM-040`). *Spoofing*, *repudiation*, *denial of service* and
+*elevation of privilege* do not apply: the form acts in the process of the host and grants nothing.
+
+**Data and class:** typed values, in memory only; they may be personal data or secrets, class set by the host.
+**Retention and deletion:** a submit keeps the values in the form until the host resets or drops it (`FRM-023`).
+**Secrets, authentication, cryptography:** a typed password is held as ordinary memory and not encrypted.
+
+**Rules that do not apply (`PRF-036`):** `SDC-017` (no connections) and `SDC-018` (no cryptography).
