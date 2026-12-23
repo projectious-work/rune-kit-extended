@@ -7,6 +7,7 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Command palette (`CommandPalette`): find and run any command by keyboard.
 - README, contribution guide, security policy, code of conduct and MIT license.
 - Hugo documentation site with the projectious.work brand theme, and a command that
   publishes it to GitHub Pages.

@@ -2,19 +2,24 @@
 //! (`navigation-and-states`).
 //!
 //! The components hold no state: the host passes the page, the path or the steps and applies or
-//! ignores what the handler reports. Form layout, `PropertyInspector` and `CommandPalette` come with
-//! their features.
+//! ignores what the handler reports. Form layout and `PropertyInspector` come with their features.
 
 use std::rc::Rc;
 
 use rune::{Tx, TxHandler};
 
 mod breadcrumbs;
+mod command_palette;
 mod pagination;
 mod state_panel;
 mod stepper;
 
 pub use breadcrumbs::{BreadcrumbEvent, Breadcrumbs, Crumb};
+pub use command_palette::{
+    Command, CommandPalette, CommandPaletteEvent, CommandPaletteState, rank,
+};
+#[cfg(feature = "stories")]
+pub(in crate::view) use command_palette::{command_row, panel as command_panel};
 pub use pagination::Pagination;
 pub use state_panel::{StatePanel, loadable};
 pub use stepper::{Step, StepState, Stepper};
