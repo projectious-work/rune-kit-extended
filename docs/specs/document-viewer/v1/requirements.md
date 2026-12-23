@@ -47,3 +47,18 @@ place that search finds, **current match** the one that next and previous move.
 **Trust boundary (*STRIDE*):** the source comes from anyone. *Denial of service:* limits before parsing (`DOC-001`,
 `DOC-023`). *Information disclosure:* nothing is requested without the host (`DOC-022`). *Spoofing:* links are only
 reported, with their real target (`DOC-020`, `DOC-021`). Errors never contain text of the document (`RKA-060`).
+
+## Security and data
+
+**External surfaces and trust boundaries (*STRIDE*):** the Markdown source may come from anyone. *Tampering* and
+*elevation of privilege:* raw HTML is drawn as text (`DOC-024`), and a renderer of blocks serves one document only
+(`DOC-025`). *Spoofing:* a link opens nothing by itself, and a target outside the allow list is plain text (`DOC-020`,
+`DOC-021`). *Information disclosure:* no image is requested without a resolver of the host (`DOC-022`), so opening a
+document tells nobody. *Denial of service:* size and nesting are checked before parsing and drawing (`DOC-001`),
+images before they are drawn (`DOC-023`). *Repudiation* does not apply.
+
+**Data and class:** the source and the search text, in memory only; class set by the host. Copy puts text on the
+clipboard when the user asks for it. **Retention and deletion:** nothing is stored. **Secrets, authentication,
+cryptography:** none.
+
+**Rules that do not apply (`PRF-036`):** `SDC-017` (no connections) and `SDC-018` (no cryptography).
