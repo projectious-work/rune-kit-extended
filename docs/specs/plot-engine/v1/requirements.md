@@ -71,10 +71,11 @@ to `RTR-047`) hold for the engine.
 ## Security and data
 
 **External surfaces and trust boundaries (*STRIDE*):** the data of a layer may come from anyone. *Tampering:* a layer
-is checked whole when it is created, and an invalid one is refused. *Denial of service:* the number of drawn shapes
-and ticks depends on the size of the plot, not on the data. *Information disclosure:* errors name positions, never
-values (`RKA-060`). *Spoofing*, *repudiation* and *elevation of privilege* do not apply: the engine reports events in
-the process of the host.
+is checked whole when it is created, and an invalid one is refused. *Denial of service:* lines, areas and ticks are
+reduced to the size of the plot. Points, bars, candles and intervals are drawn one by one where they are visible, so
+the host limits their number for untrusted data. *Information disclosure:* errors name positions, never values
+(`RKA-060`). *Spoofing*, *repudiation* and *elevation of privilege* do not apply: the engine reports events in the
+process of the host.
 
 **Data and class:** the samples of the host, in memory only and shared without a copy; class set by the host.
 **Retention and deletion:** nothing is stored. **Secrets, authentication, cryptography:** none.
