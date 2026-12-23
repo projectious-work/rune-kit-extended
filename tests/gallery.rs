@@ -181,14 +181,41 @@ fn every_page_renders_in_every_appearance_with_its_roles_and_names() {
 #[test]
 fn a_page_without_a_component_says_what_is_planned() {
     let mut rt = run(false);
-    let page = Page::from_id("charts").unwrap();
+    let page = Page::from_id("planning").unwrap();
     shows(&mut rt, page);
-    rt.click_by_role("button", "Charts");
+    rt.click_by_role("button", "Planning");
     assert!(
         rt.accessibility_json()
             .to_string()
-            .contains("Planned: F-10, F-11, F-12, F-16, F-17.")
+            .contains("Planned: F-13, F-18, F-19.")
     );
+}
+
+#[test]
+fn cht_the_page_charts_shows_four_charts_and_sparklines() {
+    for appearance in Appearance::ALL {
+        let mut rt = run(appearance == Appearance::Dark);
+        shows(&mut rt, Page::from_id("charts").unwrap());
+        for title in [
+            "Revenue and costs per day",
+            "Orders by region",
+            "Delivery time by distance",
+            "Requests and errors (logarithmic)",
+        ] {
+            assert!(has(&rt, "application", title), "{title}");
+        }
+        for name in ["Visits", "Sign-ups", "Tickets", "Response time"] {
+            assert!(has(&rt, "image", name), "{name}");
+        }
+        // A tall window shows the whole page at once.
+        let mut tall = run_at(appearance == Appearance::Dark, (1200, 1900));
+        shows(&mut tall, Page::from_id("charts").unwrap());
+        snapshot_at(
+            &mut tall,
+            (1200, 1900),
+            &format!("charts-whole-{}", appearance.id()),
+        );
+    }
 }
 
 #[test]

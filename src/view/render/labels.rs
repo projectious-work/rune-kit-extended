@@ -50,6 +50,30 @@ fn time_text(value: f64, step: f64) -> Option<String> {
     })
 }
 
+/// An instant in UTC: its date, with the time of day as far as it has one. `None` outside the
+/// years 1 to 9999.
+#[cfg(feature = "charts-core")]
+pub(crate) fn instant_text(value: f64) -> Option<String> {
+    let date = time_text(value, 86_400_000.0)?;
+    let millis = value.floor().rem_euclid(86_400_000.0);
+    Some(match millis {
+        0.0 => date,
+        m if m % 60_000.0 == 0.0 => format!("{date} {}", time_text(value, 60_000.0)?),
+        _ => format!("{date} {}", time_text(value, 1_000.0)?),
+    })
+}
+
+/// A number as short as it can be written without the error of binary fractions.
+#[cfg(feature = "charts-core")]
+pub(crate) fn number_text(value: f64) -> String {
+    // A logarithm has no zero, so `log_text` writes it with an exponent.
+    if value == 0.0 {
+        "0".to_owned()
+    } else {
+        log_text(value)
+    }
+}
+
 /// A label that is drawn: which tick it belongs to and its top-left corner.
 #[derive(Debug, PartialEq)]
 pub(super) struct Label {

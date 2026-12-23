@@ -4,6 +4,7 @@
 // A test build uses a part of what `main.rs` uses.
 #![cfg_attr(test, allow(dead_code, unused_imports))]
 
+mod charts;
 mod data;
 mod dates;
 mod log;
@@ -70,6 +71,7 @@ pub struct Gallery {
     appearance: Appearance,
     plots: Plots,
     parts: parts::Parts,
+    charts: Option<charts::Charts>,
     video: Video,
     log: Log,
     test: Option<Run>,
@@ -94,6 +96,7 @@ impl Gallery {
             appearance: Appearance::Light,
             plots: Plots::new(),
             parts: parts::Parts::new(),
+            charts: charts::Charts::new(),
             // A unit struct only where Rune has no player.
             #[allow(clippy::default_constructed_unit_structs)]
             video: Video::default(),
@@ -400,6 +403,7 @@ fn content(state: &Gallery, cx: &mut Cx<Gallery>, k: &rune_kit::Kit) -> El {
         Page::Video => video_view::page(state, k),
         Page::DataGrid => parts::grid_page(state, k),
         Page::Documents => parts::document_page(state, k),
+        Page::Charts => charts::page(state, k),
         Page::Planned(planned) => overview::planned(k, planned),
     };
     let region = col()

@@ -42,6 +42,8 @@ pub(super) fn select(data: &Data, bridged: bool, body: BodyWidth, p: &Projection
         Data::Intervals(items) => {
             Selection::Items(where_index(items, |item| interval_visible(item, p)))
         }
+        // It is drawn from its two values alone.
+        Data::Reference(..) => Selection::default(),
     }
 }
 

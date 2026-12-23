@@ -30,6 +30,7 @@ fn len(data: &Data) -> usize {
         Data::Line(s) | Data::Scatter(s) | Data::Bars(s, _) | Data::Area(s, _) => s.len(),
         Data::Candles(c) => c.len(),
         Data::Intervals(i) => i.len(),
+        Data::Reference(..) => 0,
     }
 }
 
@@ -48,6 +49,7 @@ fn item(data: &Data, index: usize, p: &Projection) -> Option<HitValue> {
             .get(index)
             .filter(|i| p.x.shows(i.span.start_ms as f64))
             .map(|i| HitValue::Interval(i.clone())),
+        Data::Reference(..) => None,
     }
 }
 

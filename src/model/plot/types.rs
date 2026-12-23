@@ -87,6 +87,15 @@ impl Window {
     }
 }
 
+/// Which axis the values of a reference line or band belong to.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Along {
+    /// They are x values; the line or band runs over the whole height.
+    X,
+    /// They are y values; the line or band runs over the whole width.
+    Y,
+}
+
 /// The windows of both axes.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Viewport {

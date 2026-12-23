@@ -30,9 +30,11 @@ pub use current::Step;
 pub use hit::{Hit, HitValue};
 pub use input::{DragMode, IntervalProposal, PlotEvent, PlotInput};
 pub use layer::Layer;
+#[cfg(feature = "charts-core")]
+pub(crate) use marks::series_look;
 pub use primitive::{MarkerShape, PaintRole, Primitive, StrokePattern};
 pub use reduce::reduce_line;
 pub use scale::{Scale, Ticks};
 pub use scene::{EngineStats, Scene};
 pub use state::PlotState;
-pub use types::{Axis, Candle, IntervalItem, Sample, Span, Viewport, Window};
+pub use types::{Along, Axis, Candle, IntervalItem, Sample, Span, Viewport, Window};
