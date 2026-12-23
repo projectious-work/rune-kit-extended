@@ -85,7 +85,12 @@ fn the_record_and_the_fixture_pass() {
     let copy = copy("passes");
     assert_passes(&run(&copy), ID);
     let fixture = read(&copy.join(SPEC).join("fixtures/compatibility.toml"));
-    write(&copy.join(RECORD), &fixture);
+    // The fixture keeps the revision of its specification; the copy has the present one.
+    let old = fixture
+        .lines()
+        .find_map(|line| line.strip_prefix("rev = \"")?.strip_suffix('"'))
+        .expect("the fixture names a revision");
+    write(&copy.join(RECORD), &fixture.replace(old, REV));
     assert_passes(&run(&copy), ID);
 }
 
@@ -147,21 +152,23 @@ fn r3_version() {
 
 #[test]
 fn r4_revision() {
-    let short = "rune.rev 6e57ad774e94 is not a full hash";
-    record_fails("r4-short", REV, "6e57ad774e94", short);
-    let other = REV.replace("6e57ad77", "7e57ad77");
+    let short = &REV[..12];
+    let message = format!("rune.rev {short} is not a full hash");
+    record_fails("r4-short", REV, short, &message);
+    // Any other full hash; the messages show its first eight characters.
+    let other = format!("01234567{}", &REV[8..]);
     let copy = copy("r4-other");
     change(&copy, RECORD, REV, &other);
     let run = run(&copy);
     assert_fails_with(
         &run,
         ID,
-        &format!("{RECORD}: rune.rev 34916ef1... differs from Cargo.toml"),
+        &format!("{RECORD}: rune.rev 01234567... differs from Cargo.toml"),
     );
     assert_fails_with(
         &run,
         ID,
-        &format!("{RECORD}: rune.rev 34916ef1... differs from Cargo.lock"),
+        &format!("{RECORD}: rune.rev 01234567... differs from Cargo.lock"),
     );
     // Dependencies of one target are compared too.
     assert!(run.text.contains("[target.'"), "{}", run.text);
