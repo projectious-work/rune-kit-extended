@@ -8,7 +8,8 @@ of case and accents) and Rune's virtual rows. Rune Kit's `Combobox` does not fit
 that chooses a value behind a trigger, without reasons for disabled entries or shortcuts.
 
 Not in scope: the key that opens the palette (the host binds it and calls `open`), running a command,
-nested commands, recently used commands, and marking the matched letters.
+nested commands, recently used commands, and marking the matched letters. The search field is a text
+field with an active descendant, not the role `combobox`: Rune Kit keeps that setting to itself.
 
 ## Open questions
 
