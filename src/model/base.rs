@@ -5,6 +5,10 @@
 
 use std::fmt;
 
+mod link;
+
+pub use link::{LinkChange, LinkContext, LinkEvent, LinkFilter, LinkRange};
+
 /// The identity of a layer, an item or another member of a collection: an opaque string
 /// (`RKA-023`).
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
