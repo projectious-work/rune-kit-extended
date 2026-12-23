@@ -27,3 +27,4 @@ stay exact (`RKE-026` to `RKE-032`, `RKE-059`).
 |---|---|---|
 | D1 | Text order is by lower case and code point, so Ä comes after Z. A language-aware order needs a large data package. | Accept for v1; the host can sort its source itself |
 | D2 | Does an empty cell match `Contains("")`? | No; missing never matches a text |
+| D3 | Copied text that looks like a formula also gets a leading `'`, so a copy pasted back into the grid shows it. | Keep it: the safe choice for spreadsheets; the host can turn it off |
