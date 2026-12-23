@@ -5,7 +5,7 @@ use super::layer::Data;
 use super::primitive::{MarkerShape, PaintRole, Primitive, StrokePattern};
 use super::project::Projection;
 use super::select::Selection;
-use super::types::{Candle, Sample, Span};
+use super::types::{Along, Candle, Sample, Span};
 
 /// The smallest time between two candles of a layer, found in the data step; `None` with fewer
 /// than two.
@@ -104,7 +104,7 @@ impl IntervalShape {
 }
 
 /// The look of the n-th series layer.
-fn series(n: usize) -> (PaintRole, StrokePattern, MarkerShape) {
+pub(crate) fn series_look(n: usize) -> (PaintRole, StrokePattern, MarkerShape) {
     const PATTERNS: [StrokePattern; 3] = [
         StrokePattern::Solid,
         StrokePattern::Dashed,
@@ -146,7 +146,7 @@ fn push_run(
     p: &Projection,
     out: &mut Vec<Primitive>,
 ) {
-    let (role, pattern, shape) = series(n);
+    let (role, pattern, shape) = series_look(n);
     if let &[only] = run {
         out.extend(point(&samples[only], p).map(|at| Primitive::Marker {
             at,
@@ -197,6 +197,49 @@ fn push_candle(c: &Candle, reach: f64, p: &Projection, out: &mut Vec<Primitive>)
     });
 }
 
+/// A line of 1 point where `from` equals `to`, otherwise a band, both as far as they are inside
+/// the plot. A value that the axis has no place for counts as its lower edge.
+fn push_reference(along: Along, from: f64, to: f64, p: &Projection, out: &mut Vec<Primitive>) {
+    let (scale, length) = match along {
+        Along::X => (p.x, p.width),
+        Along::Y => (p.y, p.height),
+    };
+    if !scale.shows(to) {
+        return;
+    }
+    let at = |value: f64| match along {
+        Along::X => p.px(value),
+        Along::Y if scale.shows(value) => p.py(value),
+        Along::Y => p.height,
+    };
+    let role = PaintRole::Annotation;
+    if from == to {
+        let at = at(from);
+        if (0.0..=length).contains(&at) {
+            let (from, to) = match along {
+                Along::X => ([at, 0.0], [at, p.height]),
+                Along::Y => ([0.0, at], [p.width, at]),
+            };
+            out.push(Primitive::Segment {
+                from,
+                to,
+                width: 1.0,
+                role,
+            });
+        }
+        return;
+    }
+    let (a, b) = (at(from), at(to));
+    let (low, high) = (a.min(b).max(0.0), a.max(b).min(length));
+    if high > low {
+        let rect = match along {
+            Along::X => [low, 0.0, high - low, p.height],
+            Along::Y => [0.0, low, p.width, high - low],
+        };
+        out.push(Primitive::Rect { rect, role });
+    }
+}
+
 /// Appends the primitives of one layer; `n` is its number among the series layers.
 pub(super) fn push_marks(
     data: &Data,
@@ -206,6 +249,10 @@ pub(super) fn push_marks(
     p: &Projection,
     out: &mut Vec<Primitive>,
 ) {
+    if let &Data::Reference(along, from, to) = data {
+        push_reference(along, from, to, p, out);
+        return;
+    }
     let items = match selection {
         Selection::Items(items) => items.as_slice(),
         Selection::Runs(runs) => {
@@ -220,10 +267,10 @@ pub(super) fn push_marks(
             return;
         }
     };
-    let (role, _, shape) = series(n);
+    let (role, _, shape) = series_look(n);
     for &i in items {
         match data {
-            Data::Line(_) | Data::Area(..) => {}
+            Data::Line(_) | Data::Area(..) | Data::Reference(..) => {}
             Data::Scatter(samples) => {
                 out.extend(point(&samples[i], p).map(|at| Primitive::Marker {
                     at,

@@ -1,0 +1,78 @@
+# core-charts: requirements (feature, v1)
+
+Normative, *EARS* style. IDs `CHT-NNN` are unique in this slug and never reused. Names are in `interfaces.toml`,
+which prevails for them.
+
+## Model
+
+- **CHT-001** A `ChartSpec` SHALL name the chart, both axes, the series in order and the reference marks. Creating a
+  `ChartState` SHALL return the first error of `errors`.
+- **CHT-002** Lines, steps, areas, bars and points SHALL be possible together in one chart.
+- **CHT-003** On an axis of categories, the samples of a series SHALL belong to the category of their position. Several
+  bar series SHALL stand side by side within the category, in the order of the series.
+- **CHT-004** The first viewport, and the one after a reset, SHALL show all data of the shown series and all reference
+  marks. If a shown series has bars or areas, it SHALL include zero, except on a logarithmic axis. It SHALL follow
+  `headroom`.
+- **CHT-005** When the host replaces the chart with `set_spec`, then viewport, hidden series, selection and current item
+  SHALL stay where the new data have them (`RKE-036`).
+- **CHT-006** Hiding or showing a series SHALL NOT change the viewport. The last shown series cannot be hidden.
+- **CHT-007** `ChartState::values_at` SHALL give, for each shown series, the original sample nearest to an x value
+  within the distance of `values_at`. It SHALL give a missing value as missing, never as zero (`RKE-034`).
+- **CHT-008** Every value that a chart reports SHALL be the one that the host gave, whatever position the chart draws
+  it at (`RKA-033`).
+
+## Summary and table
+
+- **CHT-010** `ChartState::summary` SHALL give, for each shown series, the facts of `summary`, computed from all its
+  data and not only from the visible part.
+- **CHT-011** `ChartState::table` SHALL have one row for each x value of the shown series, in ascending order, and one
+  column for each of them. It SHALL be made from the same data as the chart (`RKA-046`). Where a series has several
+  samples at one x, each SHALL have a row.
+- **CHT-012** The table SHALL tell a missing value from an x value where the series has no sample.
+- **CHT-013** The view SHALL build only the table rows near the visible part.
+
+## Drawing
+
+- **CHT-020** Series SHALL differ by dash pattern or mark in addition to color (`RKA-040`), and the legend SHALL show the
+  same pattern, mark and color.
+- **CHT-021** Reference lines and bands SHALL be drawn with the paint role `Annotation`, below the series, with their
+  label. They SHALL NOT be hit by the pointer.
+- **CHT-022** While data are loading, empty or failed, the chart SHALL show the preset of `view.patterns` in its place
+  and keep its size.
+- **CHT-023** The titles of the axes SHALL be shown beside the axes. The title of the chart SHALL be shown above it,
+  unless the host turns that off.
+- **CHT-024** A chart too small for its legend, titles or toolbar SHALL leave them out in the order of `small`, before
+  the plot becomes smaller than its least size.
+
+## Pointer and keyboard
+
+- **CHT-030** While the pointer is over the plot, or an item is current, a tooltip SHALL show the x value and the values
+  of `values_at`. It SHALL stay inside the chart and SHALL NOT take pointer input.
+- **CHT-031** The chart SHALL be one tab stop with the keys of `keys`. The buttons of the toolbar and legend SHALL be
+  tab stops of their own.
+- **CHT-032** Every action by pointer SHALL also be possible by keyboard.
+- **CHT-033** Each completed action SHALL report one `ChartEvent`. Moving the pointer or the current item SHALL report
+  none.
+- **CHT-034** Turning the wheel over a chart SHALL zoom it only while the chart has the focus or a modifier key is held.
+  Otherwise the page around it SHALL scroll.
+
+## Assistive technology
+
+- **CHT-040** The chart SHALL have a role, its title as name and its summary as description (`RKA-045`).
+- **CHT-041** While the user moves by keyboard, the chart SHALL announce the series, x value and value of the current
+  item. A missing value cannot be current.
+- **CHT-042** A legend entry SHALL be a toggle button with the state of its series.
+- **CHT-043** The table SHALL be a table with column headers and SHALL take the place of the plot while it is shown.
+- **CHT-044** Every supplied text SHALL come from `Messages`. The host SHALL be able to format x values and values.
+
+## Sparkline
+
+- **CHT-050** `Sparkline` SHALL draw one series without axes, labels and input, as a line, an area or bars, and mark the
+  last value on request. A missing value SHALL be a gap.
+- **CHT-051** It SHALL be an image for assistive technology, with a name by the host and its summary as description.
+
+## Quality
+
+- **CHT-060** A chart of 100,000 samples SHALL repeat no step of the engine except the overlay while the pointer or the
+  current item moves within the viewport (`RKA-031`), and SHALL NOT compute the summary or table again.
+- **CHT-061** No data and no input SHALL make a chart panic.

@@ -8,6 +8,8 @@
 //! [`PlotState`]: crate::model::plot::PlotState
 //! [`PlotInput`]: crate::model::plot::PlotInput
 
+#[cfg(feature = "charts-core")]
+mod chart;
 mod input;
 mod labels;
 mod paint;
@@ -16,4 +18,8 @@ mod surface;
 #[cfg(test)]
 mod tests;
 
+#[cfg(feature = "charts-core")]
+pub(crate) use chart::{clipped, measure, sparkline_canvas, swatch};
+#[cfg(feature = "charts-core")]
+pub(crate) use labels::{instant_text, number_text};
 pub use surface::{LabelPlace, PlotSurface};

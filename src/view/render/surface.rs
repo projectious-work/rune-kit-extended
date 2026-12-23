@@ -8,11 +8,11 @@ use rune_kit::Kit;
 use super::input::wire;
 use super::labels::{Edge, Label, default_text, place};
 use super::paint::{Paints, shape};
-use crate::model::plot::{Axis, PlotInput, PlotState};
+use crate::model::plot::{Axis, PlotInput, PlotState, Primitive};
 use crate::view::tokens::ChartTokens;
 
 type Format = Rc<dyn Fn(f64, f64, Axis) -> String>;
-type Wire = Box<dyn FnOnce(El) -> El>;
+type Wire = Box<dyn FnOnce(El, Option<String>) -> El>;
 
 /// The distance between a y label and the plot, and the step to which their room is rounded up, so
 /// that the plot does not shake while the numbers change.
@@ -101,6 +101,12 @@ pub struct PlotSurface<'a> {
     wire: Option<Wire>,
     format: Option<Format>,
     place: LabelPlace,
+    /// The element whose focus lets the wheel reach the plot; `None` for always.
+    wheel_within: Option<String>,
+    /// How the labels of the x axis are written, if not like those of both.
+    x_format: Option<Format>,
+    /// Drawn above the overlay.
+    marks: Vec<Primitive>,
 }
 
 impl<'a> PlotSurface<'a> {
@@ -117,6 +123,9 @@ impl<'a> PlotSurface<'a> {
             wire: None,
             format: None,
             place: LabelPlace::default(),
+            wheel_within: None,
+            x_format: None,
+            marks: Vec::new(),
         }
     }
 
@@ -125,7 +134,34 @@ impl<'a> PlotSurface<'a> {
         mut self,
         f: impl Fn(&mut S, PlotInput, &mut Tx) + 'static,
     ) -> PlotSurface<'a> {
-        self.wire = Some(Box::new(move |root| wire(root, f)));
+        self.wire = Some(Box::new(move |root, within| wire(root, f, within)));
+        self
+    }
+
+    /// Passes the wheel on only while the focus is inside the element with this key, or while a
+    /// modifier key is held; otherwise the page around the plot scrolls. Without this the wheel
+    /// always belongs to the plot.
+    #[cfg(feature = "charts-core")]
+    pub(crate) fn wheel_within(mut self, key: impl Into<String>) -> PlotSurface<'a> {
+        self.wheel_within = Some(key.into());
+        self
+    }
+
+    /// Writes the tick labels of the x axis with `f`, for an axis that needs other texts than
+    /// the y axis.
+    #[cfg(feature = "charts-core")]
+    pub(crate) fn x_tick_format(
+        mut self,
+        f: impl Fn(f64, f64, Axis) -> String + 'static,
+    ) -> PlotSurface<'a> {
+        self.x_format = Some(Rc::new(f));
+        self
+    }
+
+    /// Draws these shapes, in points of the plot area, above the overlay.
+    #[cfg(feature = "charts-core")]
+    pub(crate) fn marks(mut self, marks: Vec<Primitive>) -> PlotSurface<'a> {
+        self.marks = marks;
         self
     }
 
@@ -179,8 +215,13 @@ impl<'a> PlotSurface<'a> {
             // The surface is the one image; its parts say nothing of their own.
             .a11y_hidden()
             .children(vec![self.base(paints), self.overlay(&paints)]);
+        let mut root = root;
+        if !self.marks.is_empty() {
+            let drawn = canvas(shape(&self.marks, &paints));
+            root = root.child(layer(drawn, format!("{}/marks", self.key)));
+        }
         match self.wire.take() {
-            Some(wire) => wire(root),
+            Some(wire) => wire(root, self.wheel_within.take()),
             None => root,
         }
     }
@@ -287,7 +328,10 @@ impl<'a> PlotSurface<'a> {
         let line = measure("0").1;
         let x = place(
             scene.x_ticks().iter().copied(),
-            |value| format(value, x_step, x_axis),
+            |value| match &self.x_format {
+                Some(f) => f(value, x_step, x_axis),
+                None => format(value, x_step, x_axis),
+            },
             Edge::Bottom {
                 height: scene.size().1,
             },

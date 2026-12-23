@@ -17,6 +17,8 @@ pub enum Page {
     DataGrid,
     /// The document viewer.
     Documents,
+    /// Charts and sparklines.
+    Charts,
     /// A capability area without a component yet.
     Planned(&'static Planned),
 }
@@ -49,7 +51,7 @@ pub const PAGES: [Page; 10] = [
     Page::Video,
     Page::Patterns,
     Page::DataGrid,
-    planned!("charts", "Charts", "F-10, F-11, F-12, F-16, F-17"),
+    Page::Charts,
     planned!("planning", "Planning", "F-13, F-18, F-19"),
     Page::Documents,
     planned!("workbench", "Workbenches", "F-45, F-37, F-21"),
@@ -70,6 +72,7 @@ impl Page {
             Page::Patterns => "patterns",
             Page::DataGrid => "data-grid",
             Page::Documents => "documents",
+            Page::Charts => "charts",
             Page::Planned(p) => p.id,
         }
     }
@@ -83,6 +86,7 @@ impl Page {
             Page::Patterns => "Forms and patterns",
             Page::DataGrid => "Data grid",
             Page::Documents => "Documents",
+            Page::Charts => "Charts",
             Page::Planned(p) => p.title,
         }
     }

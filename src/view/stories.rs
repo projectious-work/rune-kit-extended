@@ -10,6 +10,9 @@ mod patterns;
 #[cfg(feature = "patterns")]
 mod specimen;
 
+#[cfg(feature = "charts-core")]
+mod charts;
+
 /// One picture of a component in one variant. Its identity is stable; it takes every color from the
 /// `Kit` it is built with.
 #[derive(Clone, Copy, Debug)]
@@ -43,6 +46,8 @@ pub fn stories() -> Vec<Story> {
         // The stories of `patterns` come first; the other specimens follow.
         let mut all = specimen::stories();
         all.splice(1..1, patterns::stories());
+        #[cfg(feature = "charts-core")]
+        all.extend(charts::stories());
         all
     };
     #[cfg(not(feature = "patterns"))]

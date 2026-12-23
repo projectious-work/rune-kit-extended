@@ -129,6 +129,7 @@ fn hit_data(
                 IntervalShape::of(item.span, item.row, p).is_some_and(|s| contains(s.rect, at))
             })
             .map(|i| (i, HitValue::Interval(items[i].clone()))),
+        Data::Reference(..) => None,
     }
 }
 

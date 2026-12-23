@@ -21,6 +21,7 @@ fn drag_input(d: &Drag) -> PlotInput {
 pub(super) fn wire<S: 'static>(
     root: El,
     handler: impl Fn(&mut S, PlotInput, &mut Tx) + 'static,
+    wheel_within: Option<String>,
 ) -> El {
     let handler = Rc::new(handler);
     let (layout, hover, leave, drag) = (
@@ -55,6 +56,13 @@ pub(super) fn wire<S: 'static>(
     })
     .on_drag(move |s: &mut S, d: &mut Drag, tx| drag(s, drag_input(d), tx))
     .on_wheel(move |s: &mut S, e: WheelEvent, tx| {
+        // Without the focus or a modifier key the wheel belongs to the page around the plot.
+        if let Some(key) = &wheel_within {
+            let held = e.mods.shift || e.mods.cmd || e.mods.ctrl || e.mods.alt;
+            if !held && !tx.focus_within(key) {
+                return false;
+            }
+        }
         let input = PlotInput::Wheel {
             at: [e.x, e.y],
             dx: e.dx,

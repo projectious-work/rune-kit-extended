@@ -200,6 +200,39 @@ pub struct Messages {
     pub grid_max: String,
     /// The aggregate of the average.
     pub grid_mean: String,
+    /// The toolbar button that narrows the range of x.
+    pub chart_zoom_in: String,
+    /// The toolbar button that widens the range of x.
+    pub chart_zoom_out: String,
+    /// The toolbar button that shows all data.
+    pub chart_show_all: String,
+    /// The toolbar button that makes a drag select a range.
+    pub chart_select: String,
+    /// The toolbar button that shows the values as a table.
+    pub chart_table: String,
+    /// The name of the toolbar of a chart.
+    pub chart_toolbar: String,
+    /// The name of the legend.
+    pub chart_legend: String,
+    /// The heading of the x column of a table whose axis has no title.
+    pub chart_x: String,
+    /// Said of a sample without a value.
+    pub chart_missing: String,
+    /// The name of a table cell without a sample.
+    pub chart_absent: String,
+    /// One series in the tooltip; knows `{series}` and `{value}`.
+    pub chart_value: String,
+    /// The current value; knows `{series}`, `{x}` and `{value}`.
+    pub chart_point: String,
+    /// The range of x in a summary; knows `{from}` and `{to}`.
+    pub chart_range: String,
+    /// One series in a summary; knows `{series}` and `{facts}`.
+    pub chart_series: String,
+    /// The facts of a series; knows `{count}`, `{missing}`, `{smallest}`, `{largest}`, `{first}`
+    /// and `{last}`.
+    pub chart_facts: String,
+    /// The facts of a series without a value; knows `{missing}`.
+    pub chart_no_values: String,
 }
 
 impl Default for Messages {
@@ -303,6 +336,22 @@ impl Default for Messages {
             grid_min: "smallest".into(),
             grid_max: "largest".into(),
             grid_mean: "average".into(),
+            chart_zoom_in: "Zoom in".into(),
+            chart_zoom_out: "Zoom out".into(),
+            chart_show_all: "Show all".into(),
+            chart_select: "Select range".into(),
+            chart_table: "Show table".into(),
+            chart_toolbar: "Chart tools".into(),
+            chart_legend: "Series".into(),
+            chart_x: "x".into(),
+            chart_missing: "missing".into(),
+            chart_absent: "no sample".into(),
+            chart_value: "{series}: {value}".into(),
+            chart_point: "{series}, {x}: {value}".into(),
+            chart_range: "From {from} to {to}.".into(),
+            chart_series: "{series}: {facts}.".into(),
+            chart_facts: "{count} values, {missing} missing, smallest {smallest}, largest {largest}, first {first}, last {last}".into(),
+            chart_no_values: "no values, {missing} missing".into(),
         }
     }
 }
