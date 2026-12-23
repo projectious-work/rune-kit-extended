@@ -108,6 +108,12 @@ pub struct DataGridState {
     error: Option<ModelError>,
     pub(super) table: TableState,
     pub(super) column: Option<Id>,
+    /// The column of the latest press on a cell, until the table has selected its row.
+    pub(super) pressed: Option<Id>,
+    /// Where the grid starts and how wide it is, and where its rows start, as last laid out. The
+    /// difference of the two starts is how far the table is scrolled sideways: Rune does not say.
+    pub(super) frame: [f32; 2],
+    pub(super) rows_at: f32,
     pub(super) editing: Option<Editing>,
     pub(super) notice: Option<Notice>,
     /// The text of the search field.
@@ -139,6 +145,9 @@ impl DataGridState {
             left: BTreeMap::new(),
             error: None,
             column: None,
+            pressed: None,
+            frame: [0.0; 2],
+            rows_at: 0.0,
             editing: None,
             notice: None,
             search: TextEdit::new(""),
@@ -610,6 +619,30 @@ impl DataGridState {
             (Some(i), false) => i.saturating_sub(1),
         };
         self.column = columns.get(next).map(|c| c.id.clone());
+    }
+
+    /// Scrolls sideways as far as it takes to show the whole column of the cursor beside the
+    /// frozen ones, which are always in view.
+    pub(super) fn reveal_column(&self, tx: &mut Tx) {
+        let width = self.frame[1];
+        let (mut at, mut frozen) = (0.0_f32, 0.0_f32);
+        for view in self.views().iter().filter(|v| v.visible) {
+            if Some(&view.id) == self.column.as_ref() {
+                if !view.frozen && width > 0.0 {
+                    let now = (self.frame[0] - self.rows_at).max(0.0);
+                    // A column wider than the room shows its start.
+                    let most = (at - frozen).max(0.0);
+                    let least = (at + view.width - width).min(most).max(0.0);
+                    // Asked for even without a change, so that a scroll under way stops here.
+                    tx.scroll_to_x(format!("{}/viewport", self.key), now.clamp(least, most));
+                }
+                return;
+            }
+            at += view.width;
+            if view.frozen {
+                frozen += view.width;
+            }
+        }
     }
 
     /// Sorts by one column.

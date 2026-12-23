@@ -183,6 +183,8 @@ impl<S: 'static, R: RowSource + 'static> Link<S, R> {
             self.fold(s, &key, !open, tx);
             return;
         }
+        // The user may have scrolled the column of the cursor away.
+        (self.get)(s).reveal_column(tx);
         if self.with(s, |state, source| state.open_editor(source, &self.editors)) {
             let key = format!("{}/editor", (self.get)(s).key);
             tx.focus_when_shown(key, false);
@@ -208,11 +210,18 @@ impl<S: 'static, R: RowSource + 'static> Link<S, R> {
         if tx.focused().is_some_and(|focused| focused != state.key) {
             return false;
         }
+        state.pressed = None;
         match &event.key {
             // The table folds and opens the group of the cursor.
             Key::Left | Key::Right if plain && on_group => return false,
-            Key::Left | Key::Right if plain => state.step_column(event.key == Key::Right),
-            Key::Home | Key::End if plain => state.edge_column(event.key == Key::End),
+            Key::Left | Key::Right if plain => {
+                state.step_column(event.key == Key::Right);
+                state.reveal_column(tx);
+            }
+            Key::Home | Key::End if plain => {
+                state.edge_column(event.key == Key::End);
+                state.reveal_column(tx);
+            }
             Key::Home | Key::End if !event.mods.alt => {
                 let last = event.key == Key::End;
                 if state.edge_row(last, tx) {

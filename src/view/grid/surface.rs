@@ -4,7 +4,7 @@ use std::borrow::Cow;
 use std::collections::BTreeSet;
 use std::rc::Rc;
 
-use rune::{Align, El, TextStyle, Tx, col, el, icon, row, text};
+use rune::{Align, El, PointerButton, PointerEvent, TextStyle, Tx, col, el, icon, row, text};
 use rune_kit::{
     Cell, ColumnResizeMode, Kit, Table, TableColumn, TableRowNesting, TextInput, glyphs,
 };
@@ -167,6 +167,13 @@ impl<S: 'static, R: RowSource + 'static> DataGrid<S, R> {
             .grow(1.0)
             .self_stretch()
             .min_h(0.0)
+            .on_layout_tx({
+                let link = self.link.clone();
+                move |s: &mut S, [x, _, width, _], tx| {
+                    (link.get_mut)(s).frame = [x, width];
+                    tx.live_only();
+                }
+            })
             .on_key_preview(move |s: &mut S, event, tx| keys.key(s, event, tx))
             .on_paste(move |s: &mut S, text, tx| pastes.paste(s, text, tx));
         if let Some(notice) = notice {
@@ -256,11 +263,12 @@ impl<S: 'static, R: RowSource + 'static> DataGrid<S, R> {
                 let state = (groups.get)(s);
                 let group = matches!(state.planned(line), Some(PlanRow::Group { .. }));
                 // A selected group keeps the color of the selection.
-                if group && !state.table.is_selected(state.line_key(line)) {
+                let element = if group && !state.table.is_selected(state.line_key(line)) {
                     element.fill(total)
                 } else {
                     element
-                }
+                };
+                groups.hear_presses(state, element)
             })
             .on_sort(move |s: &mut S, column, direction, tx| {
                 (sorts.get_mut)(s).sort_by(column, direction);
@@ -276,7 +284,9 @@ impl<S: 'static, R: RowSource + 'static> DataGrid<S, R> {
             })
             .on_select(move |s: &mut S, _, tx| {
                 let state = (selects.get_mut)(s);
-                if state.column.is_none() {
+                if let Some(column) = state.pressed.take() {
+                    state.column = Some(column);
+                } else if state.column.is_none() {
                     state.step_column(true);
                 }
                 let selection = state.selection();
@@ -287,6 +297,39 @@ impl<S: 'static, R: RowSource + 'static> DataGrid<S, R> {
         // Rune calls a table with levels a tree grid; the role of the grid stays `grid` (`DGR-039`).
         if grouped { table.role("grid") } else { table }
     }
+}
+
+impl<S: 'static, R: RowSource + 'static> Link<S, R> {
+    /// Makes a row say which of its cells was pressed: Rune's table names the row alone. Rune
+    /// has no public way to the cells of a row, so this goes through `El::children`, which it
+    /// hides from its documentation.
+    fn hear_presses(&self, state: &DataGridState, mut row: El) -> El {
+        let cells = std::mem::take(&mut row.children);
+        let cells = cells.into_iter().map(|cell| {
+            let column = cell.key_ref().and_then(|key| {
+                let found = state.columns().iter().find(|c| c.id.as_str() == key);
+                found.map(|c| c.id.clone())
+            });
+            let Some(column) = column else { return cell };
+            let link = self.clone();
+            cell.on_any_press(move |s: &mut S, button, at: PointerEvent, tx| {
+                if button == PointerButton::Primary && within(at) {
+                    (link.get_mut)(s).pressed = Some(column.clone());
+                }
+                tx.live_only();
+            })
+        });
+        let link = self.clone();
+        row.children(cells).on_layout_tx(move |s: &mut S, [x, ..], tx| {
+            (link.get_mut)(s).rows_at = x;
+            tx.live_only();
+        })
+    }
+}
+
+/// Whether the press was on the element that observed it.
+fn within(at: PointerEvent) -> bool {
+    at.x >= 0.0 && at.y >= 0.0 && at.x < at.w && at.y < at.h
 }
 
 /// Draws the cells.

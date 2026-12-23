@@ -112,7 +112,12 @@ fn page(app: &App, _: &mut Cx<App>) -> El {
             let taken = orders(a).take_paste(a, text, tx);
             a.taken.push(taken);
         })
-        .child(TextInput::new(&app.note).build(&kit).key("note"))
+        .child(
+            TextInput::new(&app.note)
+                .on_edit(|a: &mut App| &mut a.note)
+                .build(&kit)
+                .key("note"),
+        )
         .child(orders(app).build(app, &kit))
         .child(Button::new("Elsewhere").build(&kit).key("elsewhere"))
 }
@@ -266,7 +271,7 @@ fn names(rt: &mut Runtime<App>, role: &str) -> Vec<String> {
 #[test]
 fn dgr031_selection_follows_the_row() {
     let mut rt = run(app());
-    click(&mut rt, "r/0/c");
+    click(&mut rt, "r/0/c/c0");
     assert_eq!(ids(&rt.state.grid.selection()), ["c"]);
     let App { grid, rows, .. } = &mut rt.state;
     let sort = vec![SortSpec {
@@ -308,7 +313,7 @@ fn dgr031_selection_follows_the_row() {
 fn dgr033_an_edit_is_one_proposal_and_the_host_decides() {
     for accept in [true, false] {
         let mut rt = run(App { accept, ..app() });
-        click(&mut rt, "r/0/a");
+        click(&mut rt, "r/0/a/c0");
         press(&mut rt, Key::Right);
         press(&mut rt, Key::Enter);
         // The whole value is selected, so typing replaces it.
@@ -325,7 +330,7 @@ fn dgr033_an_edit_is_one_proposal_and_the_host_decides() {
 #[test]
 fn dgr033_unreadable_text_and_escape_propose_nothing() {
     let mut rt = run(app());
-    click(&mut rt, "r/0/a");
+    click(&mut rt, "r/0/a/c0");
     press(&mut rt, Key::Right);
     press(&mut rt, Key::Enter);
     write(&mut rt, "abc");
@@ -354,7 +359,7 @@ fn dgr033_unreadable_text_and_escape_propose_nothing() {
 #[test]
 fn dgr033_and_dgr034_a_paste_fits_as_a_whole_or_not_at_all() {
     let mut rt = run(app());
-    click(&mut rt, "r/0/b");
+    click(&mut rt, "r/0/b/c0");
     paste(&mut rt, "Ulm\t1\nHof\t2\n");
     let one = [
         "b.c0 Aachen>Ulm",
@@ -564,7 +569,7 @@ fn dgr036_the_host_draws_writes_and_edits_its_own_way() {
     let mut rt = run(App { own: true, ..app() });
     assert!(names(&mut rt, "grid-cell").contains(&"10,00".to_owned()));
     assert!(rt.find("own").is_some());
-    click(&mut rt, "r/0/a");
+    click(&mut rt, "r/0/a/c0");
     press(&mut rt, Key::End);
     press(&mut rt, Key::Enter);
     click(&mut rt, "grid/editor");
@@ -766,7 +771,7 @@ fn press_with(rt: &mut Runtime<App>, key: Key, mods: Mods) {
 #[test]
 fn dgr039_the_keys_of_the_grid() {
     let mut rt = run(app());
-    click(&mut rt, "r/0/b");
+    click(&mut rt, "r/0/b/c0");
     let cursor = |rt: &Runtime<App>| {
         let (row, column) = rt.state.grid.cursor().unwrap();
         format!("{row}.{column}")
@@ -836,7 +841,7 @@ fn dgr040_every_change_of_the_selection_is_reported() {
         ..Mods::default()
     };
     let mut rt = run(app());
-    click(&mut rt, "r/0/b");
+    click(&mut rt, "r/0/b/c0");
     assert_eq!(reported(&mut rt).unwrap(), ["b"]);
 
     press_with(&mut rt, Key::Command('a'), ctrl);
@@ -896,7 +901,7 @@ fn the_grid_is_drawn_in_light_and_dark() {
         .unwrap();
         grid.refresh(rows).unwrap();
         settle(&mut rt);
-        click(&mut rt, "r/0/d");
+        click(&mut rt, "r/0/d/c0");
         press(&mut rt, Key::End);
         for editing in [false, true] {
             if editing {
@@ -967,7 +972,7 @@ fn paste_keys(rt: &mut Runtime<App>, text: &str) -> usize {
 #[test]
 fn dgr034_the_paste_keys_work_in_a_grid_inside_a_page() {
     let mut rt = nested(app());
-    click(&mut rt, "r/0/b");
+    click(&mut rt, "r/0/b/c0");
     events(&mut rt);
     assert_eq!(paste_keys(&mut rt, "Ulm\t4"), 1);
     assert_eq!(changes(&mut rt), [["b.c0 Aachen>Ulm", "b.c1 2.50>4"]]);
@@ -976,7 +981,7 @@ fn dgr034_the_paste_keys_work_in_a_grid_inside_a_page() {
 #[test]
 fn dgr034_a_paste_into_a_field_of_the_page_stays_there() {
     let mut rt = nested(app());
-    click(&mut rt, "r/0/b");
+    click(&mut rt, "r/0/b/c0");
     click(&mut rt, "note");
     events(&mut rt);
     assert_eq!(paste_keys(&mut rt, "Ulm"), 0, "the grid reads nothing");
@@ -989,7 +994,7 @@ fn dgr034_a_paste_into_a_field_of_the_page_stays_there() {
 #[test]
 fn dgr034_the_host_hands_a_paste_of_its_root_to_the_grid() {
     let mut rt = nested(app());
-    click(&mut rt, "r/0/b");
+    click(&mut rt, "r/0/b/c0");
     events(&mut rt);
     paste(&mut rt, "Ulm");
     assert_eq!(changes(&mut rt), [["b.c0 Aachen>Ulm"]]);
@@ -998,4 +1003,123 @@ fn dgr034_the_host_hands_a_paste_of_its_root_to_the_grid() {
     paste(&mut rt, "Kiel");
     assert!(changes(&mut rt).is_empty(), "the focus is not in the grid");
     assert_eq!(rt.state.taken, [true, false]);
+}
+
+/// Presses the pointer on the middle of an element, once or twice.
+fn point(rt: &mut Runtime<App>, key: &str, times: u8) {
+    let (x, y) = rt.find(key).unwrap_or_else(|| panic!("no element {key}"));
+    for _ in 0..times {
+        rt.pointer_down(x, y);
+        rt.pointer_up(x, y);
+        rt.frame(1.0 / 60.0);
+    }
+    settle(rt);
+}
+
+fn cursor(rt: &Runtime<App>) -> String {
+    let (row, column) = rt.state.grid.cursor().unwrap();
+    format!("{row}.{column}")
+}
+
+#[test]
+fn dgr032_a_press_on_a_cell_puts_the_cursor_there() {
+    let mut rt = nested(app());
+    point(&mut rt, "r/0/b/c1", 1);
+    assert_eq!(cursor(&rt), "b.c1");
+    events(&mut rt);
+    assert_eq!(paste_keys(&mut rt, "7"), 1);
+    assert_eq!(changes(&mut rt), [["b.c1 2.50>7"]]);
+    point(&mut rt, "r/0/d/c0", 1);
+    assert_eq!(cursor(&rt), "d.c0");
+}
+
+#[test]
+fn dgr033_a_double_press_opens_the_editor_of_that_cell() {
+    let mut rt = nested(app());
+    point(&mut rt, "r/0/c/c1", 2);
+    write(&mut rt, "9");
+    press(&mut rt, Key::Enter);
+    assert_eq!(changes(&mut rt), [["c.c1 7>9"]]);
+}
+
+/// A grid of 100 columns that is wider than the window, inside a page.
+fn wide(frozen: usize) -> Runtime<App> {
+    let columns: Vec<ColumnSpec> = (0..100)
+        .map(|at| column(at, &format!("C{at}"), Some(Editor::Text)))
+        .collect();
+    let row = |r: usize| (Id::new(format!("{r}")), vec![text("v"); 100]);
+    let rows = Rows((0..20).map(row).collect(), 0..usize::MAX);
+    let mut grid = DataGridState::new("grid", columns);
+    let views = (0..frozen).map(|at| ColumnView {
+        id: Id::new(format!("c{at}")),
+        visible: true,
+        width: 140.0,
+        frozen: true,
+    });
+    grid.set_config(ViewConfig {
+        columns: views.collect(),
+        ..ViewConfig::default()
+    })
+    .unwrap();
+    grid.refresh(&rows).unwrap();
+    let mut rt = nested(App {
+        rows,
+        grid,
+        ..app()
+    });
+    point(&mut rt, "r/0/0/c0", 1);
+    rt
+}
+
+/// Whether the cell of the cursor, or the editor, is in view beside the frozen columns.
+#[track_caller]
+fn in_view(rt: &mut Runtime<App>, key: &str, frozen: f32) {
+    rest(rt);
+    let frame = rt.presented("grid/root").expect("grid").0;
+    let cell = rt
+        .presented(key)
+        .unwrap_or_else(|| panic!("{key} is not built"))
+        .0;
+    let (left, right) = (frame[0] + frozen, frame[0] + frame[2]);
+    assert!(
+        cell[0] >= left - 1.0 && cell[0] + cell[2] <= right + 1.0,
+        "{key} at {} to {}, the room is {left} to {right}",
+        cell[0],
+        cell[0] + cell[2]
+    );
+}
+
+#[test]
+fn dgr039_the_cursor_stays_in_view_in_a_wide_grid() {
+    let mut rt = wide(0);
+    press(&mut rt, Key::End);
+    in_view(&mut rt, "r/0/0/c99", 0.0);
+    press(&mut rt, Key::Left);
+    in_view(&mut rt, "r/0/0/c98", 0.0);
+    press(&mut rt, Key::Home);
+    in_view(&mut rt, "r/0/0/c0", 0.0);
+    for at in 1..12 {
+        press(&mut rt, Key::Right);
+        in_view(&mut rt, &format!("r/0/0/c{at}"), 0.0);
+    }
+    press(&mut rt, Key::End);
+    rest(&mut rt);
+    press(&mut rt, Key::Enter);
+    in_view(&mut rt, "grid/editor", 0.0);
+}
+
+#[test]
+fn dgr039_the_cursor_stays_clear_of_frozen_columns() {
+    let mut rt = wide(2);
+    press(&mut rt, Key::End);
+    in_view(&mut rt, "r/0/0/c99", 280.0);
+    for at in (90..99).rev() {
+        press(&mut rt, Key::Left);
+        in_view(&mut rt, &format!("r/0/0/c{at}"), 280.0);
+    }
+    press(&mut rt, Key::Home);
+    in_view(&mut rt, "r/0/0/c0", 0.0);
+    press(&mut rt, Key::Right);
+    press(&mut rt, Key::Right);
+    in_view(&mut rt, "r/0/0/c2", 280.0);
 }
