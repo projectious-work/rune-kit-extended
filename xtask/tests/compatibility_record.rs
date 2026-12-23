@@ -14,7 +14,7 @@ use support::*;
 const ID: &str = "compatibility-record";
 const RECORD: &str = "compatibility.toml";
 const SPEC: &str = "docs/specs/compatibility-record/v1";
-const REV: &str = "24916ef18c1ff7f7a22ba55e9cbd963193b0bb57";
+const REV: &str = "6e57ad774e94b3409cd24ba138678b43e7e9ff5a";
 
 /// A copy that passes. The function exists once its specification is frozen (`WSC-020`), so the
 /// copy says that it is.
@@ -147,9 +147,9 @@ fn r3_version() {
 
 #[test]
 fn r4_revision() {
-    let short = "rune.rev 24916ef18c1f is not a full hash";
-    record_fails("r4-short", REV, "24916ef18c1f", short);
-    let other = REV.replace("24916ef1", "34916ef1");
+    let short = "rune.rev 6e57ad774e94 is not a full hash";
+    record_fails("r4-short", REV, "6e57ad774e94", short);
+    let other = REV.replace("6e57ad77", "7e57ad77");
     let copy = copy("r4-other");
     change(&copy, RECORD, REV, &other);
     let run = run(&copy);
@@ -374,9 +374,9 @@ fn r15_and_r16_documents() {
     assert_fails_with(
         &run(&log),
         ID,
-        "CHANGELOG.md: section [0.0.0] does not name Rune 24916ef18c1f",
+        "CHANGELOG.md: section [0.0.0] does not name Rune 6e57ad774e94",
     );
-    append(&log.join("CHANGELOG.md"), "\nRune `24916ef18c1f`.");
+    append(&log.join("CHANGELOG.md"), "\nRune `6e57ad774e94`.");
     assert_passes(&run(&log), ID);
 }
 

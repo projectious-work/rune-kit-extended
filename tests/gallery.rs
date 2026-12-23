@@ -13,7 +13,7 @@ use std::path::PathBuf;
 
 use app::{Appearance, Gallery, PAGES, Page, Scene};
 use rune::render::cpu_boot::{CpuPainter, Scene as Picture, Target, attach_text};
-use rune::{Cx, El, Env, Key, KeyEvent, Runtime, el};
+use rune::{Cx, El, Env, Key, KeyEvent, Mods, Runtime, el};
 use rune_kit_extended::model::plot::PlotInput;
 use rune_kit_extended::rune_kit::Kit;
 use serde_json::Value;
@@ -107,7 +107,9 @@ fn picture<S>(rt: &mut Runtime<S>, size: (u32, u32)) -> Vec<u8> {
         rt.clear_color(),
     )
     .srgb_blend(true)
-    .fade_stops(rt.fade_stops());
+    .fade_stops(rt.fade_stops())
+    // Without these nothing that scrolls is clipped.
+    .spatial_nodes(rt.spatial_nodes());
     let mut pixels = vec![0_u8; (size.0 * size.1 * 4) as usize];
     let _ = painter.paint(&scene, &mut Target::new(&mut pixels, size.0, size.1));
     // The CPU painter writes B, G, R, A.
@@ -179,13 +181,13 @@ fn every_page_renders_in_every_appearance_with_its_roles_and_names() {
 #[test]
 fn a_page_without_a_component_says_what_is_planned() {
     let mut rt = run(false);
-    let page = Page::from_id("data-grid").unwrap();
+    let page = Page::from_id("charts").unwrap();
     shows(&mut rt, page);
-    rt.click_by_role("button", "Data grid");
+    rt.click_by_role("button", "Charts");
     assert!(
         rt.accessibility_json()
             .to_string()
-            .contains("Planned: F-08, F-14, F-15.")
+            .contains("Planned: F-10, F-11, F-12, F-16, F-17.")
     );
 }
 
@@ -449,4 +451,28 @@ fn a_wheel_at_the_zoom_limit_keeps_the_data_where_it_is() {
     }
     assert_eq!(x_window(&rt, Scene::Large), limit);
     assert_eq!(events(&rt, "viewport"), recorded);
+}
+
+#[test]
+fn the_data_grid_page_accepts_and_rejects_edits() {
+    let mut rt = run(false);
+    shows(&mut rt, Page::from_id("data-grid").unwrap());
+    let mut said = Vec::new();
+    for name in ["X", "Y"] {
+        click(&mut rt, "r/0/0");
+        for key in [Key::Right, Key::Enter, Key::Text(name.into()), Key::Enter] {
+            rt.key(KeyEvent {
+                key,
+                mods: Mods::default(),
+            });
+            rt.invalidate();
+            rt.frame(1.0 / 60.0);
+        }
+        said.push(shown_text(&rt, "orders/said"));
+        click(&mut rt, "orders/accepts");
+    }
+    assert_eq!(
+        said,
+        ["Accepted, cells changed: 1", "Rejected, cells kept: 1"]
+    );
 }
