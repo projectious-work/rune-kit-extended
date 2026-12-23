@@ -1,8 +1,8 @@
-//! Module `view.patterns`: navigation and the presets for loading, empty and failed data
-//! (`navigation-and-states`).
+//! Module `view.patterns`: navigation, the presets for loading, empty and failed data
+//! (`navigation-and-states`) and form layout (`forms-and-validation`).
 //!
-//! The components hold no state: the host passes the page, the path or the steps and applies or
-//! ignores what the handler reports. Form layout, `PropertyInspector` and `CommandPalette` come with
+//! The components hold no state: the host passes the page, the path, the steps or the form and
+//! applies or ignores what the handler reports. `PropertyInspector` and `CommandPalette` come with
 //! their features.
 
 use std::rc::Rc;
@@ -10,11 +10,13 @@ use std::rc::Rc;
 use rune::{Tx, TxHandler};
 
 mod breadcrumbs;
+mod form;
 mod pagination;
 mod state_panel;
 mod stepper;
 
 pub use breadcrumbs::{BreadcrumbEvent, Breadcrumbs, Crumb};
+pub use form::{Form, FormEdits};
 pub use pagination::Pagination;
 pub use state_panel::{StatePanel, loadable};
 pub use stepper::{Step, StepState, Stepper};

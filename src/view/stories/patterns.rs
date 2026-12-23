@@ -1,11 +1,15 @@
-//! The stories of navigation and state presets (`navigation-and-states`).
+//! The stories of navigation, state presets (`navigation-and-states`) and forms
+//! (`forms-and-validation`).
 
 use rune::{El, col};
 use rune_kit::Kit;
 
 use super::Story;
 use crate::model::base::Id;
-use crate::view::patterns::{Breadcrumbs, Crumb, Pagination, StatePanel, Step, StepState, Stepper};
+use crate::model::form::{ChoiceOption, FieldKind, FieldSpec, FormEvent, FormState, Rule};
+use crate::view::patterns::{
+    Breadcrumbs, Crumb, Form, FormEdits, Pagination, StatePanel, Step, StepState, Stepper,
+};
 
 const fn story(
     id: &'static str,
@@ -106,6 +110,11 @@ pub(super) fn stories() -> Vec<Story> {
                 failed,
             )
         },
+        Story {
+            states: &["required fields missing after a submit"],
+            expected: &[("form", "Form"), ("button", "Submit")],
+            ..story("patterns.form.invalid", "Form", "invalid", form)
+        },
     ]
 }
 
@@ -160,4 +169,28 @@ fn no_results(kit: &Kit) -> El {
 fn failed(kit: &Kit) -> El {
     let panel = StatePanel::failed("state").detail("The server did not answer.");
     page(kit, panel.idle("Try again").build(kit))
+}
+
+fn form(kit: &Kit) -> El {
+    let option = |id: &str, label: &str| ChoiceOption {
+        id: Id::new(id),
+        label: label.into(),
+    };
+    let account = FieldKind::Choice(vec![
+        option("private", "Private"),
+        option("company", "Company"),
+    ]);
+    let specs = vec![
+        FieldSpec::new("email", "Email", FieldKind::Text)
+            .rule(Rule::Required)
+            .help("We send the receipt to this address."),
+        FieldSpec::new("account", "Account", account).rule(Rule::Required),
+        FieldSpec::new("terms", "Accept the terms", FieldKind::Flag).rule(Rule::Required),
+    ];
+    let Ok(mut state) = FormState::new(specs) else {
+        return page(kit, col());
+    };
+    let _ = state.apply(FormEvent::Submit);
+    let edits = FormEdits::new(&state);
+    page(kit, Form::new("form", &state, &edits).idle().build(kit))
 }
