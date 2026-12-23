@@ -1,0 +1,29 @@
+# data-grid: overview (feature, v1)
+
+Non-normative. Requirements (`DGR-NNN`) are in `requirements.md`; names, order and formats in `interfaces.toml`.
+
+## Goal
+
+Users sort, filter, select, edit, arrange and export large tables. Selection follows the row, and exact numbers
+stay exact (`RKE-026` to `RKE-032`, `RKE-059`).
+
+## Parts
+
+1. **Model** (`model.time`, `model.grid`, `model.export`): values, order, filters, groups, sums and delimited text as
+   plain functions without Rune. A host can run them on its own thread (`RKA-019`).
+2. **View** (`view.grid`): draws the part of the plan that is visible and reports events.
+
+## Design notes
+
+- **A decimal is an integer and a scale.** 0.1 + 0.2 is 0.3. A sum that does not fit is an error, never a
+  rounded number.
+- **Missing values come last in both directions**, as users expect from spreadsheets.
+- **A paste is one proposal.** It fits as a whole or nothing changes.
+- **Formulas are neutralized on export** by default, because a cell such as `=HYPERLINK(...)` runs in a spreadsheet.
+
+## Open questions for the owner
+
+| No. | Question | Proposal until answered |
+|---|---|---|
+| D1 | Text order is by lower case and code point, so Ä comes after Z. A language-aware order needs a large data package. | Accept for v1; the host can sort its source itself |
+| D2 | Does an empty cell match `Contains("")`? | No; missing never matches a text |

@@ -1,0 +1,67 @@
+# Interface catalog of data-grid (feature v1).
+catalog_version = 1
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v2/interfaces.toml"
+
+[time]
+module = "model.time"
+types = { Date = "a calendar date; new(year, month, day), parse(ISO 8601)", Instant = "a point in time; parse(RFC 3339), from_millis" }
+
+# --- Values and order: module model.grid ---
+
+[cell_value]
+variants = ["Missing", "Text(String)", "Boolean(bool)", "Integer(i64)", "Decimal(Decimal)", "Float(Finite)", "Date(Date)", "Instant(Instant)"]
+decimal = "Decimal::new(mantissa: i128, scale: u8), scale at most 38, otherwise overflow; keeps its scale, so 12.50 stays 12.50"
+finite = "Finite::new(f64), otherwise non_finite"
+
+[order]
+kinds = ["Boolean", "Integer and Decimal, compared exactly with each other", "Float", "Date", "Instant", "Text"]
+rule = "values of different kinds are ordered by this list; false before true; text by Unicode lower case, then by code point"
+missing = "last in both directions"
+ties = "the order of the source"
+
+# --- Source and configuration ---
+
+[row_source]
+trait = "RowSource"
+methods = ["len() -> usize", "id(row: usize) -> &Id", "value(row: usize, column: &Id) -> CellValue"]
+
+[column_spec]
+fields = ["id: Id", "title: String", "width: f32", "editor: Option<Editor>", "aggregate: Option<Aggregate>"]
+editors = ["Text", "Integer", "Decimal", "Float", "Boolean", "Date"]
+
+[view_config]
+type = "ViewConfig"
+fields = ["schema_version: u32", "sort: Vec<SortSpec>", "filters: Vec<FilterSpec>", "search: String", "group: Vec<Id>", "columns: Vec<ColumnView>"]
+column_view = ["id: Id", "visible: bool", "width: f32", "frozen: bool"]
+sort_spec = ["column: Id", "descending: bool"]
+filter_operators = ["Is(Vec<CellValue>)", "Contains(String)", "AtLeast(CellValue)", "AtMost(CellValue)", "Missing", "Present", "Custom(name, function)"]
+combination = "all filters and the search hold; search holds when any visible column contains the text, without case"
+
+[row_plan]
+function = "plan(&source, &columns, &ViewConfig) -> Result<RowPlan, ModelError>"
+rows = ["Data { row }", "Group { depth, column, value, count, aggregates }"]
+facets = "facets(&source, &columns, &ViewConfig, column) -> values with counts, in the order of order, under every filter except those of that column"
+aggregates = ["Count: values that are not missing", "Sum", "Min", "Max", "Mean: Float, from the exact sum where there is one"]
+sum = "Integer and Decimal exactly, with the largest scale; overflow otherwise; Float as Float; missing values are left out; no value gives Missing; other kinds give Missing"
+
+[errors]
+used = ["duplicate_id", "unknown_id", "non_finite", "overflow", "limit_exceeded", "paste_shape", "invalid_number", "unsupported_version"]
+
+# --- Delimited text: module model.export ---
+
+[export]
+write = "write(rows, Delimiter::{Csv, Tsv}, WriteOptions { header, neutralize_formulas }) -> String, as delimited_text"
+read = "read(text, Delimiter, ReadLimits { bytes, cells }) -> Result<Vec<Vec<String>>, ModelError>"
+read_line_endings = "CRLF, LF and CR end a row outside quotes; a line ending at the end adds no row"
+
+# --- View: module view.grid ---
+
+[data_grid]
+new = "DataGrid::new(key, get, get_mut, source)"
+types = ["DataGrid", "DataGridState", "DataGridEvent"]
+committed_state = ["config: ViewConfig", "selection: BTreeSet<Id>", "cursor: Option<(Id, Id)>", "scroll"]
+transient_state = ["hover", "resize or move of a column", "text of the open editor"]
+events = ["ConfigChanged(ViewConfig)", "SelectionChanged(Vec<Id>)", "Edited(Vec<CellChange>)", "RowsNeeded { request_id, first, count }", "Cancelled { request_id }", "Export { text }"]
+cell_change = ["row: Id", "column: Id", "before: CellValue", "after: CellValue"]
+keys = { arrows = "move the cursor", home_end = "first and last column; with Ctrl or Cmd first and last row", page = "one page up or down", space = "select the row", shift_arrows = "extend the selection", enter = "edit, and commit", escape = "cancel the edit", copy_paste = "Ctrl or Cmd with C and V, as TSV" }
+roles = { root = "grid, with row and column count", header = "columnheader with sort direction", row = "row, selected", cell = "gridcell" }
