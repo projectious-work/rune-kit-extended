@@ -326,11 +326,17 @@ fn functions_of_frozen_feature_specifications_are_listed() {
 #[test]
 fn a_defined_pending_function_stays_at_its_pending_position() {
     let copy = fresh_copy("v-pending");
-    add_spec(&copy, "x-demo", 1, "frozen", "compatibility-record");
-    let run = fitness_in(&copy, &["compatibility-record"]);
+    for rel in ["compatibility.toml", "README.md", "CHANGELOG.md"] {
+        copy_path(&repo_root().join(rel), &copy.join(rel));
+    }
+    // By the order of the specifications, the function of `a-first` would come first.
+    add_spec(&copy, "a-first", 1, "frozen", "compatibility-record");
+    add_spec(&copy, "x-demo", 1, "frozen", "x-other");
+    let run = fitness_in(&copy, &["compatibility-record", "x-other"]);
     assert_eq!(run.code, 0, "{}", run.text);
     assert_eq!(
-        run.stdout[0], "skip compatibility-record: F-99",
+        run.stdout[..2],
+        ["skip x-other: F-99", "ok compatibility-record"],
         "{}",
         run.text
     );
