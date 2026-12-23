@@ -28,6 +28,20 @@ impl fmt::Display for Id {
     }
 }
 
+/// The identity of a request to the host. It increases for each view (`RKA-020`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct RequestId(pub u64);
+
+/// What a state did with the host's answer to a request (`RKA-021`).
+#[must_use = "a stale answer has to be thrown away"]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Applied {
+    /// It is the answer to the open request.
+    Accepted,
+    /// The request was replaced or answered before. Nothing changed.
+    Stale,
+}
+
 /// Data that may not be there yet (`RKA-022`).
 #[derive(Clone, Debug, PartialEq)]
 pub enum Loadable<T> {
@@ -102,6 +116,12 @@ pub enum ModelError {
     /// A pasted range that does not fit the cells at the cursor.
     #[error("the pasted range does not fit the target cells")]
     PasteShape,
+    /// Stored data of a layout that this release does not know.
+    #[error("the schema version {version} is not supported")]
+    UnsupportedVersion {
+        /// The version that was found.
+        version: u32,
+    },
 }
 
 impl ModelError {
@@ -119,6 +139,7 @@ impl ModelError {
             ModelError::LimitExceeded { .. } => "limit_exceeded",
             ModelError::InvalidNumber { .. } => "invalid_number",
             ModelError::PasteShape => "paste_shape",
+            ModelError::UnsupportedVersion { .. } => "unsupported_version",
         }
     }
 }

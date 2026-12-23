@@ -23,6 +23,13 @@ pub trait RowSource {
 
     /// The value in a column, `Missing` where the row has none.
     fn value(&self, row: usize, column: &Id) -> CellValue;
+
+    /// Whether the row is there. Only a grid whose rows a provider arranges asks this; it does not call
+    /// `id` or `value` for a row that is not there.
+    fn is_loaded(&self, row: usize) -> bool {
+        let _ = row;
+        true
+    }
 }
 
 /// How the text of a user becomes a value.
@@ -162,6 +169,28 @@ fn passing(
             && found(row)
     };
     (0..source.len()).filter(|&row| passes(row)).collect()
+}
+
+/// The rows of a provider, which filtered and sorted them already, in their order. There are no groups
+/// and no totals, because the grid does not know every row.
+pub fn given(
+    source: &impl RowSource,
+    columns: &[ColumnSpec],
+    config: &ViewConfig,
+) -> Result<RowPlan, ModelError> {
+    check(columns, config)?;
+    let count = source.len();
+    unique(
+        (0..count)
+            .filter(|row| source.is_loaded(*row))
+            .map(|row| source.id(row)),
+    )?;
+    let rows = (0..count).map(|row| PlanRow::Data { row }).collect();
+    Ok(RowPlan {
+        rows,
+        count,
+        totals: Vec::new(),
+    })
 }
 
 /// The rows after filter, group and sort. Groups are in the order of the sort for their column, and

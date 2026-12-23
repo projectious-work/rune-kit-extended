@@ -4,23 +4,29 @@
 #![allow(clippy::unwrap_used)]
 #![cfg(feature = "data-grid")]
 
-use rune_kit_extended::model::base::Id;
+use std::ops::Range;
+
+use rune_kit_extended::model::base::{Applied, Id, Loadable, RequestId};
 use rune_kit_extended::model::grid::{
-    Aggregate, CellValue, ColumnSpec, Decimal, Editor, Filter, FilterSpec, RowSource, SortSpec,
-    ViewConfig,
+    Aggregate, CellValue, ColumnSpec, ColumnView, Decimal, Delimiter, Editor, Filter, FilterSpec,
+    RowSource, SortSpec, ViewConfig,
 };
 use rune_kit_extended::rune::{Cx, El, Env, Key, KeyEvent, Mods, Runtime};
-use rune_kit_extended::rune_kit::Kit;
+use rune_kit_extended::rune_kit::{Button, Kit};
 use rune_kit_extended::view::grid::{
     ColumnManager, DataGrid, DataGridEvent, DataGridState, FilterBar,
 };
 use serde_json::Value;
 
-struct Rows(Vec<(Id, Vec<CellValue>)>);
+/// The rows, and which part of them is there.
+struct Rows(Vec<(Id, Vec<CellValue>)>, Range<usize>);
 
 impl RowSource for Rows {
     fn len(&self) -> usize {
         self.0.len()
+    }
+    fn is_loaded(&self, row: usize) -> bool {
+        self.1.contains(&row)
     }
     fn id(&self, row: usize) -> &Id {
         &self.0[row].0
@@ -41,17 +47,21 @@ struct App {
     grid: DataGridState,
     accept: bool,
     pending: Vec<Id>,
+    data: Loadable<()>,
+    /// Whether the host draws, writes and edits in its own way.
+    own: bool,
     events: Vec<DataGridEvent>,
 }
 
 fn view(app: &App, _: &mut Cx<App>) -> El {
-    DataGrid::new(
+    let grid = DataGrid::new(
         "Orders",
         |a: &App| &a.grid,
         |a: &mut App| &mut a.grid,
         |a: &App| &a.rows,
     )
     .pending(app.pending.clone())
+    .data(app.data.clone())
     .on_event(|a: &mut App, event, _| {
         if let (true, DataGridEvent::Edited(changes)) = (a.accept, &event) {
             for change in changes {
@@ -62,8 +72,22 @@ fn view(app: &App, _: &mut Cx<App>) -> El {
             a.grid.refresh(&a.rows).unwrap();
         }
         a.events.push(event);
-    })
-    .build(app, &Kit::neutral(false))
+    });
+    let grid = if app.own {
+        grid.editor(Id::new("c2"), |_, kit, edit| {
+            Button::new("Done")
+                .on_press(edit.commit(text("done")))
+                .build(kit)
+        })
+        .render(|column, value, _| {
+            (column.as_str() == "c2")
+                .then(|| rune_kit_extended::rune::text(format!("<{value}>")).key("own"))
+        })
+        .format(|_, value| value.to_string().replace("10.00", "10,00"))
+    } else {
+        grid
+    };
+    grid.build(app, &Kit::neutral(false))
 }
 
 fn text(value: &str) -> CellValue {
@@ -99,7 +123,7 @@ fn app() -> App {
         column(1, "Amount", Some(Editor::Decimal)),
         column(2, "Note", None),
     ];
-    let rows = Rows(rows.into());
+    let rows = Rows(rows.into(), 0..usize::MAX);
     let mut grid = DataGridState::new("grid", columns);
     grid.refresh(&rows).unwrap();
     App {
@@ -107,6 +131,8 @@ fn app() -> App {
         grid,
         accept: true,
         pending: Vec::new(),
+        data: Loadable::Ready(()),
+        own: false,
         events: Vec::new(),
     }
 }
@@ -356,6 +382,7 @@ fn dgr030_only_the_visible_part_is_built() {
             (0..rows)
                 .map(|r| (Id::new(format!("{r}")), cells.clone()))
                 .collect(),
+            0..usize::MAX,
         );
         let columns = (0..columns)
             .map(|c| column(c, &format!("Column {c}"), None))
@@ -393,6 +420,7 @@ fn controls(app: &App, _: &mut Cx<App>) -> El {
             .build(app, &kit),
         FilterBar::new(get, get_mut, rows)
             .values_of([Id::new("c0")])
+            .export(Delimiter::Csv)
             .on_event(emit)
             .build(app, &kit),
     ])
@@ -479,4 +507,171 @@ fn the_filter_bar_searches_and_filters_by_value() {
     click(&mut rt, "grid/clear");
     assert_eq!(*rt.state.grid.config(), ViewConfig::default());
     assert_eq!(rt.state.grid.plan().rows.len(), 4);
+}
+
+#[test]
+fn dgr036_the_host_draws_writes_and_edits_its_own_way() {
+    let mut rt = run(App { own: true, ..app() });
+    assert!(names(&mut rt, "grid-cell").contains(&"10,00".to_owned()));
+    assert!(rt.find("own").is_some());
+    click(&mut rt, "r/0/a");
+    press(&mut rt, Key::End);
+    press(&mut rt, Key::Enter);
+    click(&mut rt, "grid/editor");
+    assert_eq!(changes(&mut rt), [["a.c2 x>done"]]);
+    assert!(rt.find("grid/editor").is_none());
+    press(&mut rt, Key::Enter);
+    press(&mut rt, Key::Escape);
+    assert!(rt.find("grid/editor").is_none() && changes(&mut rt).is_empty());
+}
+
+#[test]
+fn dgr038_the_host_says_whether_the_data_is_there() {
+    let mut rt = run(App {
+        data: Loadable::Loading,
+        ..app()
+    });
+    assert!(names(&mut rt, "status")[0].contains("Loading"));
+    rt.state.data = Loadable::Failed("no network".into());
+    settle(&mut rt);
+    assert!(rt.find("grid").is_none());
+    assert!(format!("{:?}", nodes(&mut rt)).contains("no network"));
+}
+
+#[test]
+fn the_filter_bar_exports_what_is_shown() {
+    let mut rt = run_controls();
+    rt.state.rows.0[0].1[0] = text("=1+1");
+    click(&mut rt, "grid/columns/c2/show");
+    events(&mut rt);
+    click(&mut rt, "grid/export");
+    let text = "City,Amount\r\n'=1+1,10.00\r\nAachen,2.50\r\nBonn,7\r\nBonn,0.1\r\n".into();
+    assert_eq!(events(&mut rt), [DataGridEvent::Export { text }]);
+}
+
+fn provider() -> Runtime<App> {
+    let row = |r: usize| (Id::new(format!("{r}")), vec![text("v")]);
+    let rows = Rows((0..5_000).map(row).collect(), 0..0);
+    let mut grid = DataGridState::new("grid", vec![column(0, "City", None)]).provided();
+    grid.refresh(&rows).unwrap();
+    run(App {
+        rows,
+        grid,
+        ..app()
+    })
+}
+
+fn needed(id: u64, first: usize, count: usize) -> DataGridEvent {
+    DataGridEvent::RowsNeeded {
+        request_id: RequestId(id),
+        first,
+        count,
+    }
+}
+
+#[test]
+fn dgr037_and_dgr008_a_provider_is_asked_once_and_late_answers_are_stale() {
+    let mut rt = provider();
+    assert_eq!(
+        events(&mut rt),
+        [needed(1, 0, 100)],
+        "one request for the whole view"
+    );
+    settle(&mut rt);
+    assert!(events(&mut rt).is_empty());
+    // Far away before the answer comes.
+    rt.wheel(400.0, 200.0, -60_000.0);
+    for _ in 0..60 {
+        settle(&mut rt);
+    }
+    let all = events(&mut rt);
+    let mut open = 1;
+    for pair in all.chunks(2) {
+        let [
+            DataGridEvent::Cancelled { request_id },
+            DataGridEvent::RowsNeeded {
+                request_id: next, ..
+            },
+        ] = pair
+        else {
+            panic!("{all:?}");
+        };
+        assert_eq!(request_id.0, open);
+        open = next.0;
+    }
+    assert!(open > 1, "scrolling asks for other rows");
+    let App { grid, .. } = &mut rt.state;
+    assert_eq!(grid.answer(RequestId(1)), Applied::Stale);
+    let Some(DataGridEvent::RowsNeeded { first, count, .. }) = all.last() else {
+        panic!()
+    };
+    assert_eq!(grid.answer(RequestId(open)), Applied::Accepted);
+    assert_eq!(
+        grid.answer(RequestId(open)),
+        Applied::Stale,
+        "an answer counts once"
+    );
+    rt.state.rows.1 = *first..first + count;
+    let App { grid, rows, .. } = &mut rt.state;
+    grid.refresh(rows).unwrap();
+    settle(&mut rt);
+    assert!(events(&mut rt).is_empty(), "every row in view is there");
+    assert!(names(&mut rt, "grid-cell").iter().all(|n| n == "v"));
+}
+
+#[test]
+fn dgr037_a_new_arrangement_asks_the_provider_again() {
+    let mut rt = provider();
+    events(&mut rt);
+    click(&mut rt, "c0");
+    let all = events(&mut rt);
+    let [
+        DataGridEvent::Cancelled { .. },
+        DataGridEvent::ConfigChanged(config),
+        again,
+    ] = &all[..]
+    else {
+        panic!("{all:?}");
+    };
+    assert_eq!(config.sort.len(), 1);
+    assert_eq!(*again, needed(2, 0, 100));
+}
+
+#[test]
+fn dgr009_a_wrong_arrangement_leaves_the_state_unchanged() {
+    let mut grid = app().grid;
+    let view = |id: &str, width| ColumnView {
+        id: Id::new(id),
+        visible: true,
+        width,
+        frozen: false,
+    };
+    let columns = |columns| ViewConfig {
+        columns,
+        ..ViewConfig::default()
+    };
+    for (config, code) in [
+        (
+            ViewConfig {
+                schema_version: 99,
+                ..ViewConfig::default()
+            },
+            "unsupported_version",
+        ),
+        (columns(vec![view("c0", f32::INFINITY)]), "non_finite"),
+        (
+            columns(vec![view("c0", 9.0), view("c0", 9.0)]),
+            "duplicate_id",
+        ),
+        (
+            ViewConfig {
+                group: vec![Id::new("zz")],
+                ..ViewConfig::default()
+            },
+            "unknown_id",
+        ),
+    ] {
+        assert_eq!(grid.set_config(config).unwrap_err().code(), code);
+        assert_eq!(*grid.config(), ViewConfig::default());
+    }
 }

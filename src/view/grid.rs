@@ -10,5 +10,6 @@ mod state;
 mod surface;
 
 pub use controls::{ColumnManager, FilterBar};
+pub use link::CellEdit;
 pub use state::{DataGridEvent, DataGridState};
 pub use surface::DataGrid;

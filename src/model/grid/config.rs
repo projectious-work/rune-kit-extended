@@ -5,7 +5,7 @@ use std::fmt;
 use std::sync::Arc;
 
 use super::CellValue;
-use crate::model::base::Id;
+use crate::model::base::{Id, ModelError};
 
 /// The version of [`ViewConfig`] that this release writes.
 pub const SCHEMA_VERSION: u32 = 1;
@@ -145,5 +145,29 @@ impl Default for ViewConfig {
             group: Vec::new(),
             columns: Vec::new(),
         }
+    }
+}
+
+impl ViewConfig {
+    /// Whether this release can use the arrangement, which may come from a file: the version is known
+    /// and each width is a number.
+    pub fn check(&self) -> Result<(), ModelError> {
+        if self.schema_version != SCHEMA_VERSION {
+            return Err(ModelError::UnsupportedVersion {
+                version: self.schema_version,
+            });
+        }
+        match self.columns.iter().position(|c| !c.width.is_finite()) {
+            Some(index) => Err(ModelError::NonFinite { index }),
+            None => Ok(()),
+        }
+    }
+
+    /// Every column that the arrangement names.
+    pub(crate) fn named(&self) -> impl Iterator<Item = &Id> {
+        let sorts = self.sort.iter().map(|s| &s.column);
+        let filters = self.filters.iter().map(|f| &f.column);
+        let views = self.columns.iter().map(|c| &c.id);
+        sorts.chain(filters).chain(&self.group).chain(views)
     }
 }

@@ -1,14 +1,16 @@
 //! What a data grid remembers, and the steps that change it. Nothing here draws.
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::ops::Range;
 
 use rune::TextEdit;
 use rune_kit::{SortDir, TableState};
 
-use crate::model::base::{Id, ModelError};
+use super::link::Editors;
+use crate::model::base::{Applied, Id, ModelError, RequestId};
 use crate::model::grid::{
-    CellChange, ColumnSpec, ColumnView, PlanRow, ReadLimits, RowPlan, RowSource, SortSpec,
-    ViewConfig, WriteOptions, copy, paste, plan,
+    CellChange, CellValue, ColumnSpec, ColumnView, Delimiter, PlanRow, ReadLimits, RowPlan,
+    RowSource, SortSpec, ViewConfig, WriteOptions, copy, given, paste, plan, table,
 };
 
 /// A completed action of the user.
@@ -20,6 +22,26 @@ pub enum DataGridEvent {
     SelectionChanged(Vec<Id>),
     /// The user proposes these changes, all from one edit or one paste.
     Edited(Vec<CellChange>),
+    /// These rows of a provider are needed and not there. The host answers with
+    /// [`DataGridState::answer`].
+    RowsNeeded {
+        /// The identity of the request.
+        request_id: RequestId,
+        /// The first row.
+        first: usize,
+        /// How many rows.
+        count: usize,
+    },
+    /// The rows of this request are no longer needed.
+    Cancelled {
+        /// The identity of the request.
+        request_id: RequestId,
+    },
+    /// The user wants the shown rows as a file with this text.
+    Export {
+        /// The delimited text.
+        text: String,
+    },
 }
 
 /// Why the grid shows a message.
@@ -29,6 +51,15 @@ pub(super) enum Notice {
     Invalid,
     Limit,
 }
+
+/// Rows that the host was asked for.
+struct Request {
+    id: RequestId,
+    rows: Range<usize>,
+}
+
+/// How many rows on each side of a missing row are asked for with it: more than a window shows.
+const AROUND: usize = 100;
 
 /// The open editor.
 pub(super) struct Editing {
@@ -58,6 +89,12 @@ pub struct DataGridState {
     pub(super) notice: Option<Notice>,
     /// The text of the search field.
     pub(super) search: TextEdit,
+    /// Whether a provider filters, sorts and groups the rows.
+    pub(super) provided: bool,
+    open: Option<Request>,
+    requests: u64,
+    /// Changes when rows that are still missing have to be asked for again.
+    pub(super) round: u64,
 }
 
 impl DataGridState {
@@ -79,13 +116,82 @@ impl DataGridState {
             editing: None,
             notice: None,
             search: TextEdit::new(""),
+            provided: false,
+            open: None,
+            requests: 0,
+            round: 0,
         }
+    }
+
+    /// The rows come from a provider, already in the arrangement that the last `ConfigChanged` named.
+    /// The grid shows them in their order and asks for those that are missing.
+    #[must_use]
+    pub fn provided(mut self) -> DataGridState {
+        self.provided = true;
+        self
+    }
+
+    /// Whether the host may use this answer. After `Accepted` it stores the rows and calls
+    /// [`DataGridState::refresh`]; a `Stale` answer it throws away.
+    pub fn answer(&mut self, request: RequestId) -> Applied {
+        if self.open.as_ref().is_none_or(|open| open.id != request) {
+            return Applied::Stale;
+        }
+        self.open = None;
+        self.round += 1;
+        Applied::Accepted
+    }
+
+    /// Asks for the missing rows around this one, unless they are on their way. Gives the events.
+    pub(super) fn need(&mut self, source: &impl RowSource, row: usize) -> Vec<DataGridEvent> {
+        let on_its_way = self
+            .open
+            .as_ref()
+            .is_some_and(|open| open.rows.contains(&row));
+        if on_its_way || row >= source.len() || source.is_loaded(row) {
+            return Vec::new();
+        }
+        let missing = |row: &usize| !source.is_loaded(*row);
+        let first = (row.saturating_sub(AROUND)..row)
+            .find(missing)
+            .unwrap_or(row);
+        let end = source.len().min(row + AROUND);
+        let last = (row..end).rev().find(missing).unwrap_or(row);
+        let mut events = self.cancel();
+        self.requests += 1;
+        let request_id = RequestId(self.requests);
+        let count = last + 1 - first;
+        self.open = Some(Request {
+            id: request_id,
+            rows: first..last + 1,
+        });
+        events.push(DataGridEvent::RowsNeeded {
+            request_id,
+            first,
+            count,
+        });
+        events
+    }
+
+    /// Gives up the open request.
+    pub(super) fn cancel(&mut self) -> Vec<DataGridEvent> {
+        let open = self.open.take();
+        open.map(|open| DataGridEvent::Cancelled {
+            request_id: open.id,
+        })
+        .into_iter()
+        .collect()
     }
 
     /// Plans the rows again, after the data changed. The selection keeps the rows that still exist.
     /// An error stays visible until the next call that succeeds.
     pub fn refresh(&mut self, source: &impl RowSource) -> Result<(), ModelError> {
-        match plan(source, &self.columns, &self.config) {
+        let planned = if self.provided {
+            given(source, &self.columns, &self.config)
+        } else {
+            plan(source, &self.columns, &self.config)
+        };
+        match planned {
             Ok(plan) => {
                 self.take(plan, source);
                 Ok(())
@@ -111,9 +217,15 @@ impl DataGridState {
 
     fn take(&mut self, plan: RowPlan, source: &impl RowSource) {
         self.error = None;
-        let existing: BTreeSet<&Id> = (0..source.len()).map(|i| source.id(i)).collect();
+        let existing: BTreeSet<&Id> = (0..source.len())
+            .filter(|row| !self.is_missing(source, *row))
+            .map(|row| source.id(row))
+            .collect();
         let known = self.selection().into_iter().chain(self.cursor_row());
-        let gone: BTreeSet<Id> = known.filter(|id| !existing.contains(id)).collect();
+        let gone: BTreeSet<Id> = known
+            // A row of a provider that is not there may still exist.
+            .filter(|id| !self.provided && !existing.contains(id))
+            .collect();
         if self.cursor_row().is_some_and(|id| gone.contains(&id)) {
             self.table.clear_cursor();
             self.table.clear_anchor();
@@ -132,6 +244,7 @@ impl DataGridState {
         self.lines = Vec::with_capacity(plan.rows.len());
         for (line, row) in plan.rows.iter().enumerate() {
             let key = match row {
+                PlanRow::Data { row } if self.is_missing(source, *row) => format!("u/{row}"),
                 PlanRow::Data { row } => {
                     let id = source.id(*row);
                     self.places.insert(id.clone(), line);
@@ -152,9 +265,14 @@ impl DataGridState {
     /// Arranges the table; [`DataGridState::refresh`] applies it to the rows. With an unknown column
     /// nothing changes.
     pub fn set_config(&mut self, config: ViewConfig) -> Result<(), ModelError> {
+        config.check()?;
         let known = |id: &Id| self.columns.iter().any(|c| c.id == *id);
-        if let Some(view) = config.columns.iter().find(|c| !known(&c.id)) {
-            return Err(ModelError::UnknownId {
+        if let Some(id) = config.named().find(|id| !known(id)) {
+            return Err(ModelError::UnknownId { id: id.clone() });
+        }
+        let mut seen = BTreeSet::new();
+        if let Some(view) = config.columns.iter().find(|c| !seen.insert(&c.id)) {
+            return Err(ModelError::DuplicateId {
                 id: view.id.clone(),
             });
         }
@@ -252,6 +370,45 @@ impl DataGridState {
             .collect()
     }
 
+    /// Whether the row is one of a provider that is not there.
+    pub(super) fn is_missing(&self, source: &impl RowSource, row: usize) -> bool {
+        self.provided && !source.is_loaded(row)
+    }
+
+    /// The shown rows and columns as delimited text with a row of titles, without the groups. Rows of
+    /// a provider that are not there are left out.
+    pub fn export(
+        &self,
+        source: &impl RowSource,
+        delimiter: Delimiter,
+        options: WriteOptions,
+    ) -> String {
+        let rows = self.plan.rows.iter().filter_map(|row| match row {
+            PlanRow::Data { row } => Some(*row),
+            PlanRow::Group { .. } => None,
+        });
+        let rows: Vec<usize> = rows.filter(|row| !self.is_missing(source, *row)).collect();
+        let columns = self.visible();
+        table(
+            source,
+            &rows,
+            &columns.iter().collect::<Vec<_>>(),
+            delimiter,
+            options,
+        )
+    }
+
+    /// Moves the cursor to the first or last column.
+    pub(super) fn edge_column(&mut self, last: bool) {
+        let columns = self.visible();
+        let column = if last {
+            columns.last()
+        } else {
+            columns.first()
+        };
+        self.column = column.map(|c| c.id.clone());
+    }
+
     /// Moves the cursor by columns; to the first column when it is in none.
     pub(super) fn step_column(&mut self, forward: bool) {
         let columns = self.visible();
@@ -293,15 +450,16 @@ impl DataGridState {
         self.config.columns = views;
     }
 
-    /// Opens the editor in the cell of the cursor, if its column can be edited.
-    pub(super) fn open_editor(&mut self, source: &impl RowSource) -> bool {
+    /// Opens the editor in the cell of the cursor, if its column can be edited: it has an editor, or
+    /// is one of `own`, the columns with an editor of the host.
+    pub(super) fn open_editor(&mut self, source: &impl RowSource, own: &Editors) -> bool {
         let Some((row, column)) = self.cursor() else {
             return false;
         };
         let editable = self
             .columns
             .iter()
-            .any(|c| c.id == column && c.editor.is_some());
+            .any(|c| c.id == column && (c.editor.is_some() || own.contains_key(&c.id)));
         let Some(at) = self.source_row(&row).filter(|_| editable) else {
             return false;
         };
@@ -344,6 +502,29 @@ impl DataGridState {
             }
             return None;
         };
+        self.change(source, row, after)
+    }
+
+    /// Closes the editor and gives the change to this value of the host's editor.
+    pub(super) fn settle(
+        &mut self,
+        source: &impl RowSource,
+        value: Option<CellValue>,
+    ) -> Option<CellChange> {
+        let row = self.editing.as_ref().and_then(|e| self.source_row(&e.row));
+        let (Some(after), Some(row)) = (value, row) else {
+            self.editing = None;
+            return None;
+        };
+        self.change(source, row, after)
+    }
+
+    fn change(
+        &mut self,
+        source: &impl RowSource,
+        row: usize,
+        after: CellValue,
+    ) -> Option<CellChange> {
         let editing = self.editing.take()?;
         let before = source.value(row, &editing.column);
         (before != after).then_some(CellChange {
@@ -391,6 +572,8 @@ impl DataGridState {
                 PlanRow::Data { row } => Some(*row),
                 PlanRow::Group { .. } => None,
             })
+            // The grid cannot propose changes of rows that it does not know.
+            .take_while(|row| !self.is_missing(source, *row))
             .collect();
         let columns = self.visible();
         let columns: Vec<&ColumnSpec> = columns.iter().skip_while(|c| c.id != column).collect();

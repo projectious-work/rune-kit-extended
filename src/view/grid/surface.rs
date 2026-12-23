@@ -7,12 +7,12 @@ use std::rc::Rc;
 use rune::{Align, El, Tx, col, el, icon, row, text};
 use rune_kit::{Cell, ColumnResizeMode, Kit, Table, TableColumn, TextInput, glyphs};
 
-use super::link::Link;
+use super::link::{CellEdit, Link};
 use super::state::{DataGridEvent, DataGridState, Notice};
-use crate::model::base::Id;
+use crate::model::base::{Id, Loadable};
 use crate::model::grid::{CellValue, PlanRow, ReadLimits, RowSource, WriteOptions};
 use crate::view::messages::{Messages, fill};
-use crate::view::patterns::StatePanel;
+use crate::view::patterns::{StatePanel, loadable};
 use crate::view::tokens::GridTokens;
 
 /// Draws the value of a cell in the host's way; `None` for the usual text.
@@ -27,6 +27,7 @@ pub struct DataGrid<S, R> {
     pending: BTreeSet<Id>,
     render: Option<Render>,
     format: Option<Format>,
+    data: Loadable<()>,
 }
 
 impl<S: 'static, R: RowSource + 'static> DataGrid<S, R> {
@@ -44,6 +45,7 @@ impl<S: 'static, R: RowSource + 'static> DataGrid<S, R> {
             pending: BTreeSet::new(),
             render: None,
             format: None,
+            data: Loadable::Ready(()),
         }
     }
 
@@ -71,6 +73,23 @@ impl<S: 'static, R: RowSource + 'static> DataGrid<S, R> {
         self
     }
 
+    /// An editor of the host for a column, such as a list to choose from. It gets the value of the cell
+    /// and ends with the handlers of [`CellEdit`]. The element that it gives takes the focus.
+    pub fn editor(
+        mut self,
+        column: Id,
+        f: impl Fn(&CellValue, &Kit, CellEdit) -> El + 'static,
+    ) -> Self {
+        Rc::make_mut(&mut self.link.editors).insert(column, Rc::new(f));
+        self
+    }
+
+    /// Whether the rows are there; the grid shows the preset for anything but `Ready`.
+    pub fn data(mut self, data: Loadable<()>) -> Self {
+        self.data = data;
+        self
+    }
+
     /// The most text that a paste may bring.
     pub fn paste_limits(mut self, limits: ReadLimits) -> Self {
         self.link.limits = limits;
@@ -88,6 +107,9 @@ impl<S: 'static, R: RowSource + 'static> DataGrid<S, R> {
         let state = (self.link.get)(s);
         let messages = kit.ext::<Messages>();
         let key = state.key.clone();
+        if !matches!(self.data, Loadable::Ready(())) {
+            return loadable(format!("{key}/state"), &self.data, kit, |()| el());
+        }
         if state.error().is_some() {
             return StatePanel::failed(format!("{key}/state")).build(kit);
         }
@@ -276,13 +298,29 @@ impl<S: 'static, R: RowSource + 'static> Painter<S, R> {
         if at >= source.len() {
             return Cell::text("");
         }
-        let id = source.id(at);
         let tokens = self.kit.ext::<GridTokens>();
+        if state.is_missing(source, at) {
+            let link = self.link.clone();
+            let place = el()
+                .key(format!("missing/{at}/{}", state.round))
+                .w_full()
+                .h(8.0)
+                .radius(self.kit.radius.xs)
+                .fill(tokens.stripe)
+                .on_mount(move |s: &mut S, tx: &mut Tx| link.need(s, at, tx));
+            return Cell::el(place).label(self.kit.ext::<Messages>().loading.clone());
+        }
+        let id = source.id(at);
         if let Some(editing) = state
             .editing
             .as_ref()
             .filter(|e| e.row == *id && e.column == *column)
         {
+            let place = format!("{}/editor", state.key);
+            if let Some(editor) = self.link.editors.get(column) {
+                let value = source.value(at, column);
+                return Cell::el(editor(&value, &self.kit, self.link.cell_edit()).key(place));
+            }
             let edits = self.link.clone();
             let title = state
                 .columns()
@@ -297,7 +335,7 @@ impl<S: 'static, R: RowSource + 'static> Painter<S, R> {
                 .on_edit_opt(move |s: &mut S| {
                     (edits.get_mut)(s).editing.as_mut().map(|e| &mut e.text)
                 });
-            return Cell::el(input.build(&self.kit).key(format!("{}/editor", state.key)));
+            return Cell::el(input.build(&self.kit).key(place));
         }
         let value = source.value(at, column);
         let label = self.text(column, &value);

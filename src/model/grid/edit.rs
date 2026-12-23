@@ -43,6 +43,13 @@ impl Editor {
     }
 }
 
+fn field(value: CellValue) -> Field {
+    match value {
+        CellValue::Text(text) => Field::Text(text),
+        other => Field::Plain(other.to_string()),
+    }
+}
+
 /// The cells of these rows and columns as tab-separated text without a header.
 pub fn copy(
     source: &impl RowSource,
@@ -50,10 +57,6 @@ pub fn copy(
     columns: &[&Id],
     options: WriteOptions,
 ) -> String {
-    let field = |value: CellValue| match value {
-        CellValue::Text(text) => Field::Text(text),
-        other => Field::Plain(other.to_string()),
-    };
     let line = |&row: &usize| {
         columns
             .iter()
@@ -62,6 +65,30 @@ pub fn copy(
     };
     let lines: Vec<Vec<Field>> = rows.iter().map(line).collect();
     write(&lines, Delimiter::Tsv, options)
+}
+
+/// Rows of these columns below a row with their titles, for a file.
+pub fn table(
+    source: &impl RowSource,
+    rows: &[usize],
+    columns: &[&ColumnSpec],
+    delimiter: Delimiter,
+    options: WriteOptions,
+) -> String {
+    let titles = columns
+        .iter()
+        .map(|c| Field::Text(c.title.clone()))
+        .collect();
+    let line = |&row: &usize| {
+        columns
+            .iter()
+            .map(|c| field(source.value(row, &c.id)))
+            .collect()
+    };
+    let lines: Vec<Vec<Field>> = std::iter::once(titles)
+        .chain(rows.iter().map(line))
+        .collect();
+    write(&lines, delimiter, options)
 }
 
 /// The changes of a paste whose first cell is the first of `rows` and `columns`, which hold every row

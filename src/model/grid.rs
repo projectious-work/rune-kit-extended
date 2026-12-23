@@ -13,9 +13,9 @@ mod value;
 pub use aggregate::Aggregate;
 pub use config::{ColumnView, Filter, FilterSpec, SCHEMA_VERSION, SortSpec, ViewConfig};
 pub use decimal::Decimal;
-pub use edit::{CellChange, copy, paste};
-pub use plan::{ColumnSpec, Editor, Facet, PlanRow, RowPlan, RowSource, facets, plan};
+pub use edit::{CellChange, copy, paste, table};
+pub use plan::{ColumnSpec, Editor, Facet, PlanRow, RowPlan, RowSource, facets, given, plan};
 pub use value::{CellValue, Finite};
 
 // The options of `copy` and `paste`, so that a user of this module needs no other.
-pub use crate::model::export::{ReadLimits, WriteOptions};
+pub use crate::model::export::{Delimiter, ReadLimits, WriteOptions};

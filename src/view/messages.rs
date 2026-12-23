@@ -54,6 +54,8 @@ pub struct Messages {
     pub grid_missing: String,
     /// The name of the sign of a pending row.
     pub grid_pending: String,
+    /// The button that exports the shown rows.
+    pub grid_export: String,
     /// The name of the column manager.
     pub grid_columns: String,
     /// The switch of a column; knows `{label}`.
@@ -107,6 +109,7 @@ impl Default for Messages {
             grid_group: "{label}: {count} rows".into(),
             grid_missing: "No value".into(),
             grid_pending: "Waiting for confirmation".into(),
+            grid_export: "Export".into(),
             grid_columns: "Columns".into(),
             grid_show: "Show {label}".into(),
             grid_freeze: "Keep {label} in view".into(),

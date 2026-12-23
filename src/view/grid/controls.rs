@@ -9,7 +9,7 @@ use super::link::Link;
 use super::state::{DataGridEvent, DataGridState};
 use crate::model::base::Id;
 use crate::model::grid::{
-    CellValue, ColumnView, Filter, FilterSpec, RowSource, SortSpec, ViewConfig, facets,
+    CellValue, ColumnView, Delimiter, Filter, FilterSpec, RowSource, SortSpec, ViewConfig, facets,
 };
 use crate::view::messages::{Messages, fill};
 
@@ -171,6 +171,7 @@ fn next_sort(config: &mut ViewConfig, id: &Id) {
 pub struct FilterBar<S, R> {
     link: Link<S, R>,
     columns: Vec<Id>,
+    export: Option<Delimiter>,
 }
 
 impl<S: 'static, R: RowSource + 'static> FilterBar<S, R> {
@@ -183,10 +184,18 @@ impl<S: 'static, R: RowSource + 'static> FilterBar<S, R> {
         FilterBar {
             link: Link::new(get, get_mut, source),
             columns: Vec::new(),
+            export: None,
         }
     }
 
-    /// Lists the values of these columns with their counts, at most 100 each.
+    /// Adds a button that reports the shown rows and columns as text for a file.
+    pub fn export(mut self, delimiter: Delimiter) -> Self {
+        self.export = Some(delimiter);
+        self
+    }
+
+    /// Lists the values of these columns with their counts, at most 100 each. Without effect where a
+    /// provider gives the rows, because the grid does not know them all.
     pub fn values_of(mut self, columns: impl IntoIterator<Item = Id>) -> Self {
         self.columns = columns.into_iter().collect();
         self
@@ -228,14 +237,30 @@ impl<S: 'static, R: RowSource + 'static> FilterBar<S, R> {
             })
             .build(kit)
             .key(format!("{}/clear", state.key));
-        let lists = self
-            .columns
-            .iter()
-            .filter_map(|id| self.list(s, state, kit, id));
+        let export = self.export.map(|delimiter| {
+            let link = self.link.clone();
+            Button::new(messages.grid_export.clone())
+                .press_on_return(true)
+                .on_press(move |s: &mut S, tx: &mut Tx| {
+                    let options = link.options;
+                    let text = link.with(s, |state, rows| state.export(rows, delimiter, options));
+                    link.send(s, DataGridEvent::Export { text }, tx);
+                })
+                .build(kit)
+                .key(format!("{}/export", state.key))
+        });
+        let shown = self.columns.iter().filter(|_| !state.provided);
+        let lists = shown.filter_map(|id| self.list(s, state, kit, id));
         let lists: Vec<El> = lists.collect();
         col()
             .gap(8.0)
-            .child(row().gap(8.0).items_center().children([search, clear]))
+            .child(
+                row()
+                    .gap(8.0)
+                    .items_center()
+                    .children([search, clear])
+                    .children(export),
+            )
             .children(lists)
     }
 

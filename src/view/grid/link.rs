@@ -1,16 +1,38 @@
 //! How the handlers of the grid and its controls reach the host.
 
+use std::collections::BTreeMap;
 use std::rc::Rc;
 
-use rune::{Key, KeyEvent, Tx};
+use rune::{El, Key, KeyEvent, Tx, TxHandler};
+use rune_kit::Kit;
 
 use super::state::{DataGridEvent, DataGridState};
-use crate::model::grid::{CellChange, ReadLimits, RowSource, ViewConfig, WriteOptions};
+use crate::model::base::Id;
+use crate::model::grid::{CellChange, CellValue, ReadLimits, RowSource, ViewConfig, WriteOptions};
 
 pub(super) type Get<S> = Rc<dyn Fn(&S) -> &DataGridState>;
 pub(super) type GetMut<S> = Rc<dyn Fn(&mut S) -> &mut DataGridState>;
 pub(super) type Source<S, R> = Rc<dyn Fn(&S) -> &R>;
 pub(super) type Handler<S> = Rc<dyn Fn(&mut S, DataGridEvent, &mut Tx)>;
+/// Ends the editing of one cell; an editor of the host puts these on its controls.
+#[derive(Clone)]
+pub struct CellEdit(Rc<dyn Fn(Option<CellValue>) -> TxHandler>);
+
+impl CellEdit {
+    /// The handler that proposes this value.
+    pub fn commit(&self, value: CellValue) -> TxHandler {
+        (self.0)(Some(value))
+    }
+
+    /// The handler that closes the editor without a change.
+    pub fn cancel(&self) -> TxHandler {
+        (self.0)(None)
+    }
+}
+
+/// Draws the editor of the host for a value.
+pub(super) type Editors = BTreeMap<Id, Rc<dyn Fn(&CellValue, &Kit, CellEdit) -> El>>;
+
 /// How the handlers find the state, the rows and the host.
 pub(super) struct Link<S, R> {
     pub(super) get: Get<S>,
@@ -18,6 +40,7 @@ pub(super) struct Link<S, R> {
     pub(super) source: Source<S, R>,
     pub(super) emit: Option<Handler<S>>,
     pub(super) limits: ReadLimits,
+    pub(super) editors: Rc<Editors>,
     pub(super) options: WriteOptions,
 }
 
@@ -29,6 +52,7 @@ impl<S, R> Clone for Link<S, R> {
             source: Rc::clone(&self.source),
             emit: self.emit.clone(),
             limits: self.limits,
+            editors: Rc::clone(&self.editors),
             options: self.options,
         }
     }
@@ -46,6 +70,7 @@ impl<S: 'static, R: RowSource + 'static> Link<S, R> {
             source: Rc::new(source),
             emit: None,
             limits: ReadLimits::default(),
+            editors: Rc::default(),
             options: WriteOptions::default(),
         }
     }
@@ -79,12 +104,45 @@ impl<S: 'static, R: RowSource + 'static> Link<S, R> {
 
     /// Plans the rows for a new arrangement and reports it.
     pub(super) fn arranged(&self, s: &mut S, tx: &mut Tx) {
-        let config = self.with(s, |state, source| {
+        let (cancelled, config) = self.with(s, |state, source| {
+            let cancelled = state.cancel();
+            // A provider arranges its rows anew, so the ones in view are asked for again.
+            state.round += 1;
             // An error is kept in the state, which shows it.
             let _ = state.refresh(source);
-            state.config().clone()
+            (cancelled, state.config().clone())
         });
+        self.send_all(s, cancelled, tx);
         self.send(s, DataGridEvent::ConfigChanged(config), tx);
+    }
+
+    fn send_all(&self, s: &mut S, events: Vec<DataGridEvent>, tx: &mut Tx) {
+        for event in events {
+            self.send(s, event, tx);
+        }
+    }
+
+    /// Reports that a row of a provider came into view and is not there.
+    pub(super) fn need(&self, s: &mut S, row: usize, tx: &mut Tx) {
+        let events = self.with(s, |state, source| state.need(source, row));
+        self.send_all(s, events, tx);
+    }
+
+    /// Proposes the value of an editor of the host, or closes the editor without one.
+    pub(super) fn settle(&self, s: &mut S, value: Option<CellValue>, tx: &mut Tx) {
+        let change = self.with(s, |state, source| state.settle(source, value));
+        self.edited(s, change.into_iter().collect(), tx);
+        let key = (self.get)(s).key.clone();
+        tx.focus(key, true);
+    }
+
+    /// The way for an editor of the host to end.
+    pub(super) fn cell_edit(&self) -> CellEdit {
+        let link = self.clone();
+        CellEdit(Rc::new(move |value| {
+            let link = link.clone();
+            TxHandler::new(move |s: &mut S, tx: &mut Tx| link.settle(s, value.clone(), tx))
+        }))
     }
 
     fn edited(&self, s: &mut S, changes: Vec<CellChange>, tx: &mut Tx) {
@@ -94,7 +152,7 @@ impl<S: 'static, R: RowSource + 'static> Link<S, R> {
     }
 
     pub(super) fn open(&self, s: &mut S, tx: &mut Tx) {
-        if self.with(s, |state, source| state.open_editor(source)) {
+        if self.with(s, |state, source| state.open_editor(source, &self.editors)) {
             let key = format!("{}/editor", (self.get)(s).key);
             tx.focus_when_shown(key, false);
         }
@@ -109,6 +167,7 @@ impl<S: 'static, R: RowSource + 'static> Link<S, R> {
         let plain = !(event.mods.cmd || event.mods.ctrl || event.mods.alt);
         match &event.key {
             Key::Left | Key::Right if plain => state.step_column(event.key == Key::Right),
+            Key::Home | Key::End if plain => state.edge_column(event.key == Key::End),
             Key::Enter if plain => self.open(s, tx),
             Key::Text(c) if (event.mods.cmd || event.mods.ctrl) && c == "c" => {
                 let options = self.options;
@@ -122,7 +181,11 @@ impl<S: 'static, R: RowSource + 'static> Link<S, R> {
     }
 
     fn editor_key(&self, s: &mut S, event: &KeyEvent, tx: &mut Tx) -> bool {
+        let column = (self.get)(s).editing.as_ref().map(|e| &e.column);
+        let own = column.is_some_and(|c| self.editors.contains_key(c));
         match event.key {
+            // The controls of the host decide what these keys do.
+            Key::Enter | Key::Tab if own => return false,
             Key::Enter | Key::Tab => {
                 let change = self.with(s, DataGridState::commit);
                 self.edited(s, change.into_iter().collect(), tx);
