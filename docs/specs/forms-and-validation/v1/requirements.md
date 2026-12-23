@@ -40,7 +40,8 @@ which prevails for them.
 - **FRM-030** `Form` SHALL draw the visible fields in order with their labels, and mark required ones by text.
 - **FRM-031** The shown error of a field SHALL be part of the accessible description of its control, and a text
   field SHALL carry the invalid state.
-- **FRM-032** On submit, the focus SHALL move to the first invalid field.
+- **FRM-032** On submit, the focus SHALL move to the first invalid field, and the field SHALL be scrolled
+  into view.
 - **FRM-033** Each completed user action SHALL report one `FormEvent`, and the view SHALL NOT change the `FormState`.
 - **FRM-034** Every action SHALL be possible by keyboard; Enter in a text field submits.
 - **FRM-035** Every supplied text SHALL come from `Messages`.
@@ -49,3 +50,17 @@ which prevails for them.
 
 - **FRM-040** The debug output of the form's types SHALL NOT contain typed text, because it may be a secret that a
   host would write to its log.
+
+## Security and data
+
+**External surfaces and trust boundaries (*STRIDE*):** the user types the values; the host answers checks.
+*Tampering:* an answer to an old request changes nothing (`FRM-012`), and hidden fields are not submitted (`FRM-004`).
+The rules help the user; they do not protect the host, which checks the submitted values again. *Information
+disclosure:* typed text stays out of debug output (`FRM-040`). *Spoofing*, *repudiation*, *denial of service* and
+*elevation of privilege* do not apply: the form acts in the process of the host and grants nothing.
+
+**Data and class:** typed values, in memory only; they may be personal data or secrets, class set by the host.
+**Retention and deletion:** a submit keeps the values in the form until the host resets or drops it (`FRM-023`).
+**Secrets, authentication, cryptography:** a typed password is held as ordinary memory and not encrypted.
+
+**Rules that do not apply (`PRF-036`):** `SDC-017` (no connections) and `SDC-018` (no cryptography).

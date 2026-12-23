@@ -2,5 +2,5 @@ slug = "command-palette"
 kind = "feature"
 version = 1
 status = "draft"
-basis = ["rune-kit-extended-architecture@v2", "navigation-and-states@v1"]
+basis = ["rune-kit-extended-architecture@v2"]
 roadmap = ["F-22"]

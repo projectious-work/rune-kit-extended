@@ -9,6 +9,7 @@ use crate::view::tokens::{ChartTokens, PlanningTokens};
 /// How much of its opacity an area and the selection keep.
 const AREA_OPACITY: f32 = 0.25;
 const SELECTION_OPACITY: f32 = 0.2;
+const BAND_OPACITY: f32 = 0.2;
 
 /// The colors of all roles, taken from the design tokens (`paint_role`).
 #[derive(Clone, Copy, Debug)]
@@ -154,6 +155,11 @@ pub(super) fn shape(primitives: &[Primitive], paints: &Paints) -> Shape {
     primitives.iter().fold(
         Shape::with_capacity(primitives.len()),
         |shape, primitive| match primitive {
+            // A reference band lies behind the data.
+            Primitive::Rect {
+                rect,
+                role: PaintRole::Annotation,
+            } => shape.rect(*rect, faded(paints.annotation, BAND_OPACITY)),
             Primitive::Rect { rect, role } => shape.rect(*rect, paints.color(*role)),
             Primitive::Polyline {
                 points,

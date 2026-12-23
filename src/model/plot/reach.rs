@@ -5,7 +5,7 @@ use super::layer::Data;
 use super::marks::BodyWidth;
 use super::scale::Scale;
 use super::state::PlotState;
-use super::types::{Axis, Viewport, Window};
+use super::types::{Along, Axis, Viewport, Window};
 use crate::model::base::Id;
 
 const DAY_MS: f64 = 86_400_000.0;
@@ -94,6 +94,17 @@ impl Reach {
                     } else {
                         reach.left_out += 1;
                     }
+                }
+            }
+            Data::Reference(along, from, to) => {
+                let (axis, range) = match along {
+                    Along::X => (axes.x, &mut reach.x),
+                    Along::Y => (axes.y, &mut reach.y),
+                };
+                if axis.shows(*from) {
+                    *range = Some((*from, *to));
+                } else if axis.shows(*to) {
+                    *range = Some((*to, *to));
                 }
             }
             Data::Intervals(items) => {

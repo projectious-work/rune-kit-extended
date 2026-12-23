@@ -3,7 +3,7 @@
 use std::collections::HashSet;
 use std::sync::Arc;
 
-use super::types::{Candle, IntervalItem, Sample};
+use super::types::{Along, Candle, IntervalItem, Sample};
 use crate::model::base::{Id, ModelError};
 
 /// The data of a layer. The slices are the host's own, shared without a copy.
@@ -15,6 +15,8 @@ pub(super) enum Data {
     Candles(Arc<[Candle]>),
     Intervals(Arc<[IntervalItem]>),
     Area(Arc<[Sample]>, f64),
+    /// A line or band along an axis, from one value to another.
+    Reference(Along, f64, f64),
 }
 
 impl Data {
@@ -132,6 +134,25 @@ impl Layer {
     pub fn scatter(id: Id, samples: Arc<[Sample]>) -> Result<Layer, ModelError> {
         let check = first_error(&samples, finite_sample);
         Layer::checked(id, Data::Scatter(samples), check)
+    }
+
+    /// A reference line where `from` equals `to`, otherwise a band between them: along
+    /// [`Along::X`] over the whole height, along [`Along::Y`] over the whole width. It is drawn
+    /// with [`PaintRole::Annotation`], has no series number, cannot be hit or be current, and is no
+    /// end of the data, but [`PlotState::extent`] includes it.
+    ///
+    /// [`PaintRole::Annotation`]: super::PaintRole::Annotation
+    /// [`PlotState::extent`]: super::PlotState::extent
+    ///
+    /// # Errors
+    ///
+    /// [`ModelError::NonFinite`] with the index 0 for `from` and 1 for `to`, and
+    /// [`ModelError::InvalidDomain`] if `to` is less than `from`.
+    pub fn reference(id: Id, along: Along, from: f64, to: f64) -> Result<Layer, ModelError> {
+        let check = finite(&[from], 0)
+            .and_then(|()| finite(&[to], 1))
+            .and_then(|()| (to >= from).then_some(()).ok_or(ModelError::InvalidDomain));
+        Layer::checked(id, Data::Reference(along, from, to), check)
     }
 
     /// Candles in strictly increasing time.

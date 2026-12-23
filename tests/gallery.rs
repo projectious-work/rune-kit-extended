@@ -181,14 +181,41 @@ fn every_page_renders_in_every_appearance_with_its_roles_and_names() {
 #[test]
 fn a_page_without_a_component_says_what_is_planned() {
     let mut rt = run(false);
-    let page = Page::from_id("charts").unwrap();
+    let page = Page::from_id("planning").unwrap();
     shows(&mut rt, page);
-    rt.click_by_role("button", "Charts");
+    rt.click_by_role("button", "Planning");
     assert!(
         rt.accessibility_json()
             .to_string()
-            .contains("Planned: F-10, F-11, F-12, F-16, F-17.")
+            .contains("Planned: F-13, F-18, F-19.")
     );
+}
+
+#[test]
+fn cht_the_page_charts_shows_four_charts_and_sparklines() {
+    for appearance in Appearance::ALL {
+        let mut rt = run(appearance == Appearance::Dark);
+        shows(&mut rt, Page::from_id("charts").unwrap());
+        for title in [
+            "Revenue and costs per day",
+            "Orders by region",
+            "Delivery time by distance",
+            "Requests and errors (logarithmic)",
+        ] {
+            assert!(has(&rt, "application", title), "{title}");
+        }
+        for name in ["Visits", "Sign-ups", "Tickets", "Response time"] {
+            assert!(has(&rt, "image", name), "{name}");
+        }
+        // A tall window shows the whole page at once.
+        let mut tall = run_at(appearance == Appearance::Dark, (1200, 1900));
+        shows(&mut tall, Page::from_id("charts").unwrap());
+        snapshot_at(
+            &mut tall,
+            (1200, 1900),
+            &format!("charts-whole-{}", appearance.id()),
+        );
+    }
 }
 
 #[test]
@@ -515,4 +542,230 @@ fn the_data_grid_page_folds_groups_and_undoes_an_edit() {
     press(&mut rt, Key::Up, Mods::default());
     press(&mut rt, Key::Left, Mods::default());
     assert_eq!(shown_text(&rt, "orders/said"), "Folded groups: 1");
+}
+
+/// A window tall enough for the whole page `patterns`, so that every control can be clicked.
+fn patterns_page() -> Runtime<Gallery> {
+    let mut rt = run_at(false, (1200, 3200));
+    rt.on_key = Some(app::on_key);
+    shows(&mut rt, Page::from_id("patterns").unwrap());
+    rt
+}
+
+fn focused(rt: &Runtime<Gallery>) -> String {
+    let found = rt.elements().into_iter().find(|e| e.focused);
+    found.map(|e| e.path.clone()).unwrap_or_default()
+}
+
+fn type_into(rt: &mut Runtime<Gallery>, field: &str, value: &str) {
+    click(rt, &format!("order/{field}/input"));
+    for c in value.chars() {
+        press(rt, Key::Text(c.to_string()));
+    }
+}
+
+fn tree(rt: &Runtime<Gallery>) -> String {
+    rt.accessibility_json().to_string()
+}
+
+#[test]
+fn an_invalid_order_is_not_placed_and_the_first_invalid_field_has_the_focus() {
+    let mut rt = run(false);
+    shows(&mut rt, Page::from_id("patterns").unwrap());
+    // The button is in view and the first field is above the window.
+    scroll_to(&mut rt, (600.0, 400.0), "order");
+    rt.wheel(600.0, 400.0, -250.0);
+    settle(&mut rt);
+    click(&mut rt, "order/submit");
+    let field = rt.elements().into_iter().find(|e| e.focused).unwrap();
+    assert!(
+        field.rect[1] >= 52.0 && field.rect[1] < 800.0,
+        "{:?}",
+        field.rect
+    );
+    assert_eq!(shown_text(&rt, "pat/order/said"), "Fix the marked fields");
+    assert!(focused(&rt).contains("order%2Fname"), "{}", focused(&rt));
+    assert!(tree(&rt).contains("This field is required"));
+}
+
+#[test]
+fn an_order_waits_for_the_check_and_is_placed_after_the_hosts_answer() {
+    let mut rt = patterns_page();
+    type_into(&mut rt, "name", "Ada");
+    type_into(&mut rt, "email", "ada@example.org");
+    type_into(&mut rt, "customer", "C-1024");
+    assert!(rt.find("order/address/input").is_none());
+    click(&mut rt, "order/delivery/courier");
+    type_into(&mut rt, "address", "1 Long Road");
+    type_into(&mut rt, "wanted", "2026-12-01");
+    click(&mut rt, "order/submit");
+    assert!(tree(&rt).contains("This date is before Order date"));
+    assert!(focused(&rt).contains("order%2Fwanted"), "{}", focused(&rt));
+
+    click(&mut rt, "order/wanted/input");
+    for _ in 0..2 {
+        press(&mut rt, Key::Backspace);
+    }
+    for c in ["3", "0"] {
+        press(&mut rt, Key::Text(c.into()));
+    }
+    click(&mut rt, "order/submit");
+    assert_eq!(
+        shown_text(&rt, "pat/order/said"),
+        "Waiting for the customer number check"
+    );
+    click(&mut rt, "pat/order/answer");
+    assert_eq!(
+        shown_text(&rt, "pat/order/said"),
+        "Order placed with 7 fields"
+    );
+    assert!(rt.find("pat/order/answer").is_none());
+}
+
+#[test]
+fn a_decided_conflict_disappears() {
+    let mut rt = patterns_page();
+    assert!(tree(&rt).contains("Changes in conflict: 2"));
+    click(&mut rt, "pat/conflicts/date/mine");
+    assert!(rt.find("pat/conflicts/date/mine").is_none());
+    assert!(tree(&rt).contains("Changes in conflict: 1"));
+    assert_eq!(
+        shown_text(&rt, "pat/session/said"),
+        "Delivery date: kept yours"
+    );
+    click(&mut rt, "pat/conflicts/pieces/theirs");
+    assert!(!tree(&rt).contains("Changes in conflict"));
+    click(&mut rt, "pat/session/conflicts");
+    assert!(tree(&rt).contains("Changes in conflict: 2"));
+}
+
+#[test]
+fn navigation_states_and_session_answer_their_buttons() {
+    let mut rt = patterns_page();
+    click(&mut rt, "pat/path/more");
+    click(&mut rt, "pat/path/Orders");
+    assert!(rt.find("pat/path/December").is_none());
+    click(&mut rt, "pat/path/back");
+    assert!(rt.find("pat/path/Order 1024").is_some());
+    click(&mut rt, "pat/steps/next");
+    assert!(tree(&rt).contains("Step 3 of 4: Payment"));
+    click(&mut rt, "pat/pages/next");
+    assert!(rt.find("pat/orders/5").is_some());
+
+    for (state, name) in [
+        ("loading", "Loading"),
+        ("empty", "Nothing here yet"),
+        ("no-results", "No results"),
+        ("failed", "This could not be loaded"),
+    ] {
+        click(&mut rt, &format!("pat/data/{state}"));
+        assert!(tree(&rt).contains(name), "{state}");
+    }
+
+    click(&mut rt, "pat/session/offline");
+    click(&mut rt, "pat/session/change");
+    assert!(tree(&rt).contains("Changes waiting to be saved: 1"));
+    click(&mut rt, "pat/connection/retry");
+    click(&mut rt, "pat/session/connect");
+    click(&mut rt, "pat/session/refuse");
+    assert!(tree(&rt).contains("Changes not saved: 1"));
+    click(&mut rt, "pat/save/retry");
+    click(&mut rt, "pat/session/saved");
+    assert!(tree(&rt).contains("All changes saved"));
+
+    assert!(tree(&rt).contains("Only owners may delete orders."));
+    click(&mut rt, "pat/session/owner");
+    click(&mut rt, "pat/session/delete");
+    assert_eq!(shown_text(&rt, "pat/session/said"), "Order deleted");
+    click(&mut rt, "pat/session/expire");
+    click(&mut rt, "pat/expired/sign-in");
+    assert_eq!(shown_text(&rt, "pat/session/said"), "Signed in again");
+}
+
+#[test]
+fn a_command_of_the_palette_changes_the_page() {
+    let mut rt = patterns_page();
+    // Also while the user types in a field.
+    click(&mut rt, "order/name/input");
+    let ctrl_k = KeyEvent {
+        key: Key::Text("k".into()),
+        mods: Mods {
+            ctrl: true,
+            ..Mods::default()
+        },
+    };
+    rt.key(ctrl_k);
+    settle(&mut rt);
+    assert!(tree(&rt).contains("Switch light or dark"));
+    for c in "failure".chars() {
+        press(&mut rt, Key::Text(c.to_string()));
+    }
+    press(&mut rt, Key::Enter);
+    assert!(rt.find("pat/palette/search").is_none());
+    assert!(tree(&rt).contains("This could not be loaded"));
+    click(&mut rt, "pat/commands");
+    assert!(rt.find("pat/palette/search").is_some());
+}
+
+/// Scrolls the page so that the section starts below the header.
+fn scroll_to(rt: &mut Runtime<Gallery>, at: (f32, f32), key: &str) {
+    rt.wheel(at.0, at.1, 100_000.0);
+    settle(rt);
+    let found = rt
+        .elements()
+        .into_iter()
+        .find(|e| e.key.as_deref() == Some(key));
+    let top = found.unwrap().rect[1];
+    rt.wheel(at.0, at.1, -(top - 64.0));
+    settle(rt);
+}
+
+#[test]
+fn the_pictures_of_the_patterns_page() {
+    let folder = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("target/gallery/patterns-page");
+    for (size, name) in [(SIZE, ""), ((800, 560), "-smallest")] {
+        for dark in [false, true] {
+            let appearance = if dark { "dark" } else { "light" };
+            let at = (size.0 as f32 / 2.0, size.1 as f32 / 2.0);
+            let mut rt = run_at(dark, size);
+            shows(&mut rt, Page::from_id("patterns").unwrap());
+            // Errors, a check, a conditional field and every notice.
+            let save = |rt: &mut Runtime<Gallery>, part: &str| {
+                let pixels = picture(rt, size);
+                let png = rune::image::encode_png_rgba8(size.0, size.1, &pixels).unwrap();
+                write(&folder, &format!("{part}-{appearance}{name}.png"), &png);
+            };
+            save(&mut rt, "top");
+            for id in ["order", "navigation", "data", "session"] {
+                scroll_to(&mut rt, at, &format!("pat/{id}"));
+                save(&mut rt, id);
+            }
+            rt.wheel(at.0, at.1, -100_000.0);
+            settle(&mut rt);
+            save(&mut rt, "bottom");
+            scroll_to(&mut rt, at, "pat/order");
+            rt.state.set_page(Page::Overview);
+            rt.state.set_page(Page::from_id("patterns").unwrap());
+            rt.invalidate();
+            settle(&mut rt);
+            rt.wheel(at.0, at.1, 100_000.0);
+            settle(&mut rt);
+            click(&mut rt, "pat/commands");
+            save(&mut rt, "palette");
+        }
+    }
+    let mut rt = patterns_page();
+    type_into(&mut rt, "customer", "C-1024");
+    click(&mut rt, "order/delivery/courier");
+    click(&mut rt, "order/submit");
+    click(&mut rt, "pat/session/offline");
+    click(&mut rt, "pat/session/change");
+    click(&mut rt, "pat/session/expire");
+    click(&mut rt, "pat/data/failed");
+    for appearance in ["light", "dark"] {
+        click(&mut rt, &format!("appearance/{appearance}"));
+        let pixels = picture(&mut rt, (1200, 3200));
+        let png = rune::image::encode_png_rgba8(1200, 3200, &pixels).unwrap();
+        write(&folder, &format!("whole-used-{appearance}.png"), &png);
+    }
 }
