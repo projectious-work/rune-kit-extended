@@ -1,0 +1,314 @@
+//! `ColumnManager` and `FilterBar`: the arrangement of a grid by pointer and keyboard.
+
+use std::cmp::Ordering;
+
+use rune::{El, TextEdit, Tx, col, row, text};
+use rune_kit::{Button, ButtonVariant, Checkbox, Kit, TextInput};
+
+use super::link::Link;
+use super::state::{DataGridEvent, DataGridState};
+use crate::model::base::Id;
+use crate::model::grid::{
+    CellValue, ColumnView, Filter, FilterSpec, RowSource, SortSpec, ViewConfig, facets,
+};
+use crate::view::messages::{Messages, fill};
+
+/// The most values that a filter lists.
+const VALUES: usize = 100;
+
+/// Shows, hides, moves, freezes and sorts the columns of a grid.
+#[must_use = "build gives the element"]
+pub struct ColumnManager<S, R> {
+    link: Link<S, R>,
+}
+
+impl<S: 'static, R: RowSource + 'static> ColumnManager<S, R> {
+    /// The manager of the grid whose state and rows these functions find.
+    pub fn new(
+        get: impl Fn(&S) -> &DataGridState + 'static,
+        get_mut: impl Fn(&mut S) -> &mut DataGridState + 'static,
+        source: impl Fn(&S) -> &R + 'static,
+    ) -> ColumnManager<S, R> {
+        ColumnManager {
+            link: Link::new(get, get_mut, source),
+        }
+    }
+
+    /// Reports each change, as the grid does.
+    pub fn on_event(mut self, f: impl Fn(&mut S, DataGridEvent, &mut Tx) + 'static) -> Self {
+        self.link.emit = Some(std::rc::Rc::new(f));
+        self
+    }
+
+    /// The element.
+    pub fn build(self, s: &S, kit: &Kit) -> El {
+        let state = (self.link.get)(s);
+        let views = state.views();
+        let lines = views
+            .iter()
+            .enumerate()
+            .map(|(at, view)| self.line(state, kit, &views, at, view));
+        col()
+            .key(format!("{}/columns", state.key))
+            .role("group")
+            .label(kit.ext::<Messages>().grid_columns.clone())
+            .gap(4.0)
+            .children(lines.collect::<Vec<_>>())
+    }
+
+    /// Changes the views of the columns.
+    fn views_step(
+        &self,
+        views: &[ColumnView],
+        step: impl Fn(&mut Vec<ColumnView>) + 'static,
+    ) -> impl Fn(&mut S, &mut Tx) + 'static {
+        let (link, views) = (self.link.clone(), views.to_vec());
+        move |s: &mut S, tx: &mut Tx| {
+            let mut views = views.clone();
+            step(&mut views);
+            link.arrange(s, tx, |config| config.columns = views);
+        }
+    }
+
+    fn line(
+        &self,
+        state: &DataGridState,
+        kit: &Kit,
+        views: &[ColumnView],
+        at: usize,
+        view: &ColumnView,
+    ) -> El {
+        let messages = kit.ext::<Messages>();
+        let id = view.id.clone();
+        let title = state
+            .columns()
+            .iter()
+            .find(|c| c.id == id)
+            .map_or("", |c| c.title.as_str());
+        let named = |template: &str| fill(template, &[("label", title)]);
+        let key = |part: &str| format!("{}/columns/{id}/{part}", state.key);
+        // Frozen columns stay before the others, so a column moves among its own sort.
+        let to = |other: Option<usize>| {
+            other.filter(|o| views.get(*o).is_some_and(|v| v.frozen == view.frozen))
+        };
+        let step = |label: &str, name: &str, part: &str, target: Option<usize>| {
+            let button = Button::new(label)
+                .variant(ButtonVariant::Ghost)
+                .press_on_return(true);
+            let button = match target {
+                Some(target) => {
+                    button.on_press(self.views_step(views, move |v| v.swap(at, target)))
+                }
+                None => button.disabled(true),
+            };
+            button.build(kit).key(key(part)).label(named(name))
+        };
+        let shown = views.iter().filter(|v| v.visible).count();
+        let last = view.visible && shown == 1;
+        let show = Checkbox::new(view.visible)
+            .label(named(&messages.grid_show))
+            // A grid without columns could not be read or brought back.
+            .disabled(last)
+            .on_toggle_tx(self.views_step(views, move |v| v[at].visible = !v[at].visible));
+        let freeze = Checkbox::new(view.frozen)
+            .label(named(&messages.grid_freeze))
+            .on_toggle_tx(self.views_step(views, move |v| v[at].frozen = !v[at].frozen));
+        row().gap(8.0).items_center().children([
+            show.build(kit).key(key("show")),
+            freeze.build(kit).key(key("freeze")),
+            step(
+                "↑",
+                &messages.grid_move_earlier,
+                "earlier",
+                to(at.checked_sub(1)),
+            ),
+            step("↓", &messages.grid_move_later, "later", to(Some(at + 1))),
+            self.sort(state, kit, &id, title).key(key("sort")),
+        ])
+    }
+
+    /// A button that goes from not sorted to ascending, descending and back. Other columns keep their
+    /// place, so that this sorts by several columns.
+    fn sort(&self, state: &DataGridState, kit: &Kit, id: &Id, title: &str) -> El {
+        let messages = kit.ext::<Messages>();
+        let sort = &state.config().sort;
+        let place = sort.iter().position(|spec| spec.column == *id);
+        let number = place.map_or(String::new(), |p| (p + 1).to_string());
+        let (sign, status) = match place.map(|p| sort[p].descending) {
+            None => ("–", &messages.grid_sort_none),
+            Some(false) => ("▲", &messages.grid_sort_ascending),
+            Some(true) => ("▼", &messages.grid_sort_descending),
+        };
+        let status = fill(status, &[("place", &number)]);
+        let name = fill(&messages.grid_sort, &[("label", title), ("state", &status)]);
+        let (link, id) = (self.link.clone(), id.clone());
+        Button::new(format!("{sign} {number}").trim_end().to_owned())
+            .variant(ButtonVariant::Ghost)
+            .press_on_return(true)
+            .on_press(move |s: &mut S, tx: &mut Tx| {
+                link.arrange(s, tx, |config| next_sort(config, &id));
+            })
+            .build(kit)
+            .label(name)
+    }
+}
+
+fn next_sort(config: &mut ViewConfig, id: &Id) {
+    match config.sort.iter().position(|spec| spec.column == *id) {
+        None => config.sort.push(SortSpec {
+            column: id.clone(),
+            descending: false,
+        }),
+        Some(at) if config.sort[at].descending => {
+            config.sort.remove(at);
+        }
+        Some(at) => config.sort[at].descending = true,
+    }
+}
+
+/// The search field of a grid and lists of values to filter by.
+#[must_use = "build gives the element"]
+pub struct FilterBar<S, R> {
+    link: Link<S, R>,
+    columns: Vec<Id>,
+}
+
+impl<S: 'static, R: RowSource + 'static> FilterBar<S, R> {
+    /// The filter bar of the grid whose state and rows these functions find.
+    pub fn new(
+        get: impl Fn(&S) -> &DataGridState + 'static,
+        get_mut: impl Fn(&mut S) -> &mut DataGridState + 'static,
+        source: impl Fn(&S) -> &R + 'static,
+    ) -> FilterBar<S, R> {
+        FilterBar {
+            link: Link::new(get, get_mut, source),
+            columns: Vec::new(),
+        }
+    }
+
+    /// Lists the values of these columns with their counts, at most 100 each.
+    pub fn values_of(mut self, columns: impl IntoIterator<Item = Id>) -> Self {
+        self.columns = columns.into_iter().collect();
+        self
+    }
+
+    /// Reports each change, as the grid does.
+    pub fn on_event(mut self, f: impl Fn(&mut S, DataGridEvent, &mut Tx) + 'static) -> Self {
+        self.link.emit = Some(std::rc::Rc::new(f));
+        self
+    }
+
+    /// The element.
+    pub fn build(self, s: &S, kit: &Kit) -> El {
+        let state = (self.link.get)(s);
+        let messages = kit.ext::<Messages>();
+        let (edits, changes, clears) = (self.link.clone(), self.link.clone(), self.link.clone());
+        let search = TextInput::new(&state.search)
+            .label(messages.grid_search.clone())
+            .placeholder(messages.grid_search.clone())
+            .on_edit(move |s: &mut S| &mut (edits.get_mut)(s).search)
+            .on_change(move |s: &mut S, tx: &mut Tx| {
+                let text = (changes.get)(s).search.text.clone();
+                changes.arrange(s, tx, |config| config.search = text);
+            })
+            .build(kit)
+            .key(format!("{}/search", state.key));
+        let config = state.config();
+        let none = config.filters.is_empty() && config.search.is_empty();
+        let clear = Button::new(messages.grid_clear_filters.clone())
+            .variant(ButtonVariant::Ghost)
+            .press_on_return(true)
+            .disabled(none)
+            .on_press(move |s: &mut S, tx: &mut Tx| {
+                (clears.get_mut)(s).search = TextEdit::new("");
+                clears.arrange(s, tx, |config| {
+                    config.search.clear();
+                    config.filters.clear();
+                });
+            })
+            .build(kit)
+            .key(format!("{}/clear", state.key));
+        let lists = self
+            .columns
+            .iter()
+            .filter_map(|id| self.list(s, state, kit, id));
+        let lists: Vec<El> = lists.collect();
+        col()
+            .gap(8.0)
+            .child(row().gap(8.0).items_center().children([search, clear]))
+            .children(lists)
+    }
+
+    fn list(&self, s: &S, state: &DataGridState, kit: &Kit, id: &Id) -> Option<El> {
+        let messages = kit.ext::<Messages>();
+        let spec = state.columns().iter().find(|c| c.id == *id)?;
+        let all = facets((self.link.source)(s), state.columns(), state.config(), id).ok()?;
+        let chosen = chosen(state.config(), id);
+        let boxes = all.iter().take(VALUES).enumerate().map(|(at, facet)| {
+            let label = match &facet.value {
+                CellValue::Missing => messages.grid_missing.clone(),
+                value => value.to_string(),
+            };
+            let count = facet.count.to_string();
+            let name = fill(
+                &messages.grid_filter_value,
+                &[("label", &label), ("count", &count)],
+            );
+            let key = format!("{}/filter/{id}/{at}", state.key);
+            let (link, id, value) = (self.link.clone(), id.clone(), facet.value.clone());
+            Checkbox::new(chosen.iter().any(|v| same(v, &facet.value)))
+                .label(name)
+                .on_toggle_tx(move |s: &mut S, tx: &mut Tx| {
+                    link.arrange(s, tx, |config| toggle(config, &id, &value));
+                })
+                .build(kit)
+                .key(key)
+        });
+        let title = text(spec.title.clone())
+            .font(kit.ty.small)
+            .color(kit.c.text_muted);
+        let group = col()
+            .role("group")
+            .label(spec.title.clone())
+            .gap(4.0)
+            .child(title);
+        Some(group.children(boxes.collect::<Vec<_>>()))
+    }
+}
+
+fn same(a: &CellValue, b: &CellValue) -> bool {
+    a.compare(b) == Ordering::Equal
+}
+
+/// The values that the list of a column has chosen.
+fn chosen<'a>(config: &'a ViewConfig, id: &Id) -> &'a [CellValue] {
+    let mut lists = config
+        .filters
+        .iter()
+        .filter(|f| f.column == *id)
+        .filter_map(|f| match &f.filter {
+            Filter::Is(all) => Some(all.as_slice()),
+            _ => None,
+        });
+    lists.next_back().unwrap_or_default()
+}
+
+/// Adds the value to the list of its column, or takes it out; an empty list is no filter.
+fn toggle(config: &mut ViewConfig, id: &Id, value: &CellValue) {
+    let mut values = chosen(config, id).to_vec();
+    match values.iter().position(|v| same(v, value)) {
+        Some(at) => {
+            values.remove(at);
+        }
+        None => values.push(value.clone()),
+    }
+    config
+        .filters
+        .retain(|f| !(f.column == *id && matches!(f.filter, Filter::Is(_))));
+    if !values.is_empty() {
+        config.filters.push(FilterSpec {
+            column: id.clone(),
+            filter: Filter::Is(values),
+        });
+    }
+}

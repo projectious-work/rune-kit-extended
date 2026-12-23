@@ -56,6 +56,8 @@ pub struct DataGridState {
     pub(super) column: Option<Id>,
     pub(super) editing: Option<Editing>,
     pub(super) notice: Option<Notice>,
+    /// The text of the search field.
+    pub(super) search: TextEdit,
 }
 
 impl DataGridState {
@@ -76,6 +78,7 @@ impl DataGridState {
             column: None,
             editing: None,
             notice: None,
+            search: TextEdit::new(""),
         }
     }
 
@@ -154,6 +157,10 @@ impl DataGridState {
             return Err(ModelError::UnknownId {
                 id: view.id.clone(),
             });
+        }
+        // Text that the user is typing keeps its caret.
+        if self.search.text != config.search {
+            self.search = TextEdit::new(config.search.clone());
         }
         self.config = config;
         self.sync_table();

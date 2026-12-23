@@ -11,7 +11,9 @@ use rune_kit_extended::model::grid::{
 };
 use rune_kit_extended::rune::{Cx, El, Env, Key, KeyEvent, Mods, Runtime};
 use rune_kit_extended::rune_kit::Kit;
-use rune_kit_extended::view::grid::{DataGrid, DataGridEvent, DataGridState};
+use rune_kit_extended::view::grid::{
+    ColumnManager, DataGrid, DataGridEvent, DataGridState, FilterBar,
+};
 use serde_json::Value;
 
 struct Rows(Vec<(Id, Vec<CellValue>)>);
@@ -371,4 +373,110 @@ fn dgr030_only_the_visible_part_is_built() {
     let (small, large) = (built(1_000, 20), built(20_000, 100));
     assert!(small > 100, "{small}");
     assert!(large <= small + 10, "{large} elements instead of {small}");
+}
+
+fn controls(app: &App, _: &mut Cx<App>) -> El {
+    fn get(a: &App) -> &DataGridState {
+        &a.grid
+    }
+    fn get_mut(a: &mut App) -> &mut DataGridState {
+        &mut a.grid
+    }
+    fn rows(a: &App) -> &Rows {
+        &a.rows
+    }
+    let kit = Kit::neutral(false);
+    let emit = |a: &mut App, event, _: &mut _| a.events.push(event);
+    rune_kit_extended::rune::col().children([
+        ColumnManager::new(get, get_mut, rows)
+            .on_event(emit)
+            .build(app, &kit),
+        FilterBar::new(get, get_mut, rows)
+            .values_of([Id::new("c0")])
+            .on_event(emit)
+            .build(app, &kit),
+    ])
+}
+
+fn run_controls() -> Runtime<App> {
+    let mut rt = Runtime::new(app(), controls, (900.0, 700.0), Env::new(false, 1.0));
+    settle(&mut rt);
+    rt
+}
+
+fn shown(rt: &Runtime<App>) -> Vec<String> {
+    let views = rt.state.grid.views().into_iter().filter(|v| v.visible);
+    views.map(|v| v.id.to_string()).collect()
+}
+
+#[test]
+fn the_column_manager_sorts_by_several_columns() {
+    let mut rt = run_controls();
+    click(&mut rt, "grid/columns/c0/sort");
+    click(&mut rt, "grid/columns/c1/sort");
+    // The second press by keyboard, on the button that has the focus.
+    press(&mut rt, Key::Enter);
+    let sort = |id: &str, descending| SortSpec {
+        column: Id::new(id),
+        descending,
+    };
+    assert_eq!(
+        rt.state.grid.config().sort,
+        [sort("c0", false), sort("c1", true)]
+    );
+    assert_eq!(events(&mut rt).len(), 3, "one event for each step");
+    let names = names(&mut rt, "button");
+    assert!(
+        names.contains(&"Sort by Amount: descending, place 2".to_owned()),
+        "{names:?}"
+    );
+    click(&mut rt, "grid/columns/c0/sort");
+    click(&mut rt, "grid/columns/c0/sort");
+    assert_eq!(rt.state.grid.config().sort, [sort("c1", true)]);
+}
+
+#[test]
+fn the_column_manager_moves_freezes_and_hides() {
+    let mut rt = run_controls();
+    click(&mut rt, "grid/columns/c0/later");
+    assert_eq!(shown(&rt), ["c1", "c0", "c2"]);
+    click(&mut rt, "grid/columns/c2/freeze");
+    assert_eq!(shown(&rt), ["c2", "c1", "c0"]);
+    events(&mut rt);
+    click(&mut rt, "grid/columns/c1/earlier");
+    assert_eq!(
+        shown(&rt),
+        ["c2", "c1", "c0"],
+        "no column moves before a frozen one"
+    );
+    assert!(events(&mut rt).is_empty());
+    for id in ["c2", "c1", "c0"] {
+        click(&mut rt, &format!("grid/columns/{id}/show"));
+    }
+    assert_eq!(shown(&rt), ["c0"], "the last column stays");
+}
+
+#[test]
+fn the_filter_bar_searches_and_filters_by_value() {
+    let mut rt = run_controls();
+    // Aachen, Berlin, Bonn in the order of the values.
+    let boxes = names(&mut rt, "check-box");
+    assert!(boxes.contains(&"Bonn, 2 rows".to_owned()), "{boxes:?}");
+    let at = boxes
+        .iter()
+        .filter(|n| n.ends_with("rows"))
+        .position(|n| n.starts_with("Bonn"));
+    click(&mut rt, &format!("grid/filter/c0/{}", at.unwrap()));
+    assert_eq!(rt.state.grid.plan().rows.len(), 2);
+    assert!(
+        names(&mut rt, "check-box").contains(&"Berlin, 1 rows".to_owned()),
+        "others stay"
+    );
+    click(&mut rt, "grid/search");
+    write(&mut rt, "0.1");
+    assert_eq!(rt.state.grid.config().search, "0.1");
+    assert_eq!(rt.state.grid.plan().rows.len(), 1);
+    click(&mut rt, "grid/clear");
+    assert_eq!(*rt.state.grid.config(), ViewConfig::default());
+    assert_eq!(rt.state.grid.plan().rows.len(), 4);
 }

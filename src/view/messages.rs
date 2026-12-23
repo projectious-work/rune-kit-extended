@@ -54,6 +54,30 @@ pub struct Messages {
     pub grid_missing: String,
     /// The name of the sign of a pending row.
     pub grid_pending: String,
+    /// The name of the column manager.
+    pub grid_columns: String,
+    /// The switch of a column; knows `{label}`.
+    pub grid_show: String,
+    /// The switch that freezes a column; knows `{label}`.
+    pub grid_freeze: String,
+    /// Knows `{label}`.
+    pub grid_move_earlier: String,
+    /// Knows `{label}`.
+    pub grid_move_later: String,
+    /// The sort button of a column; knows `{label}` and `{state}`.
+    pub grid_sort: String,
+    /// A sort state.
+    pub grid_sort_none: String,
+    /// A sort state; knows `{place}`.
+    pub grid_sort_ascending: String,
+    /// A sort state; knows `{place}`.
+    pub grid_sort_descending: String,
+    /// The name of the search field.
+    pub grid_search: String,
+    /// The button that removes search and filters.
+    pub grid_clear_filters: String,
+    /// A value to filter by; knows `{label}` and `{count}`.
+    pub grid_filter_value: String,
 }
 
 impl Default for Messages {
@@ -83,6 +107,18 @@ impl Default for Messages {
             grid_group: "{label}: {count} rows".into(),
             grid_missing: "No value".into(),
             grid_pending: "Waiting for confirmation".into(),
+            grid_columns: "Columns".into(),
+            grid_show: "Show {label}".into(),
+            grid_freeze: "Keep {label} in view".into(),
+            grid_move_earlier: "Move {label} earlier".into(),
+            grid_move_later: "Move {label} later".into(),
+            grid_sort: "Sort by {label}: {state}".into(),
+            grid_sort_none: "not sorted".into(),
+            grid_sort_ascending: "ascending, place {place}".into(),
+            grid_sort_descending: "descending, place {place}".into(),
+            grid_search: "Search".into(),
+            grid_clear_filters: "Clear filters".into(),
+            grid_filter_value: "{label}, {count} rows".into(),
         }
     }
 }
