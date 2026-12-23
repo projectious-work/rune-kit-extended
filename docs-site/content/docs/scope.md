@@ -6,8 +6,8 @@ icon: list
 ---
 
 This page follows the frozen concept,
-[`rune-kit-extended@v1`](https://github.com/projectious-work/rune-kit-extended/tree/main/docs/specs/rune-kit-extended/v1).
-No component is available yet. The [roadmap](roadmap.md) shows the order of work.
+[`rune-kit-extended@v2`](https://github.com/projectious-work/rune-kit-extended/tree/main/docs/specs/rune-kit-extended/v2).
+No component is finished yet. The [roadmap](roadmap.md) shows the order of work.
 
 ## Who it is for
 
@@ -29,6 +29,7 @@ No component is available yet. The [roadmap](roadmap.md) shows the order of work
 | Documents | A document viewer with outline, search and link handling, built on Rune Kit's Markdown renderer, with typed chart and plan blocks |
 | Diagrams and graphs | A diagram view with pan and zoom, and a read-only graph view |
 | Workbench layouts | Dashboard layouts and application layout recipes on Rune Kit's dock and split views |
+| Scenes and simulation | 2D and 3D scene views, a simulation clock and snapshots, linked to grids, charts and plans. Optional: an application without them does not pay for them |
 
 Rune Kit's own `LineChart`, `BarChart`, `Table` and `EditableGrid` remain the right
 choice for small cases. The library reuses Rune and Rune Kit wherever they already
@@ -55,7 +56,8 @@ do the job.
 | Investigated | iOS, Android, mobile browsers | A trial shows whether it builds and what breaks. No support is claimed. |
 
 No WebView is needed on the desktop. In a browser, the library uses only Rune's
-own WebAssembly target.
+own WebAssembly target. It draws with WebGPU, or on the processor where WebGPU is
+missing.
 
 ## Non-goals
 

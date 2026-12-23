@@ -49,6 +49,10 @@ target/
 **/mutants.out*/
 rustc-ice-*.txt
 
+# Output of the rendering trial (rendering-trial@v1)
+trial-results/
+trial/target/
+
 # Documentation site: see also docs-site/.gitignore
 docs-site/node_modules/
 docs-site/public/

@@ -1,5 +1,5 @@
-//! Textual scanning of Rust source (`scan` in the specification): removes comments and literals, then
-//! splits the rest into tokens with line numbers.
+//! The first stage of scanning: removes comments and literals, then splits the rest into tokens with
+//! line numbers.
 
 /// A token of stripped source text.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -132,7 +132,9 @@ fn raw_string_end(c: &[char], i: usize) -> Option<usize> {
 /// End of a character literal at `i`, or `i + 1` when the quote starts a lifetime or label.
 fn char_literal_end(c: &[char], i: usize) -> usize {
     if c.get(i + 1) == Some(&'\\') {
-        let mut j = i + 2;
+        // The character after the backslash is part of the escape, even when it is a quote, as in
+        // '\''; then read to the closing quote, as in '\u{1F600}'.
+        let mut j = i + 3;
         while j < c.len() && c[j] != '\'' && c[j] != '\n' {
             j += 1;
         }
@@ -164,12 +166,16 @@ pub fn tokens(stripped: &str) -> Vec<Token> {
         } else if ch.is_whitespace() {
             i += 1;
         } else if ch.is_alphabetic() || ch == '_' {
-            let start = i;
+            // `r#name` is the identifier `name`, so that `std::r#fs` reads as `std::fs`.
+            let raw = ch == 'r'
+                && c.get(i + 1) == Some(&'#')
+                && c.get(i + 2).is_some_and(|n| n.is_alphabetic() || *n == '_');
+            let start = if raw { i + 2 } else { i };
+            i = start;
             while i < c.len() && (c[i].is_alphanumeric() || c[i] == '_') {
                 i += 1;
             }
             let word: String = c[start..i].iter().collect();
-            let word = word.strip_prefix("r#").map_or(word.clone(), str::to_string);
             out.push(Token {
                 tok: Tok::Ident(word),
                 line,
@@ -191,110 +197,21 @@ pub fn tokens(stripped: &str) -> Vec<Token> {
     out
 }
 
-/// A path found in the source: its segments and the line of its first segment. `absolute` is set
-/// for paths that begin with `::`.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Path {
-    /// The segments, such as `["crate", "view", "grid"]`.
-    pub segments: Vec<String>,
-    /// The line of the first segment.
-    pub line: usize,
-    /// Whether the path began with `::`.
-    pub absolute: bool,
-    /// Whether the path ends in `::{`, a grouped import.
-    pub grouped: bool,
-}
-
-/// All maximal paths `a::b::c` in the tokens. A path does not start after `::` or `.`, so that
-/// `x.canvas` and `a::b` yield no extra paths. Groups `a::{b, c::d}` expand to `a::b` and `a::c::d`.
-pub fn paths(toks: &[Token]) -> Vec<Path> {
-    let mut out = Vec::new();
-    let mut i = 0;
-    while i < toks.len() {
-        let prev = i.checked_sub(1).map(|p| &toks[p].tok);
-        let starts_absolute = toks[i].tok == Tok::PathSep
-            && !matches!(prev, Some(Tok::Ident(_)) | Some(Tok::Punct('>')));
-        let after_sep_or_dot = matches!(prev, Some(Tok::PathSep) | Some(Tok::Punct('.')));
-        let start = if starts_absolute { i + 1 } else { i };
-        if (starts_absolute || !after_sep_or_dot)
-            && toks.get(start).and_then(Token::ident).is_some()
-        {
-            let (end, found) = collect_path(toks, start, Vec::new(), starts_absolute);
-            out.extend(found);
-            i = end.max(i + 1);
-        } else {
-            i += 1;
-        }
-    }
-    out
-}
-
-/// Collects the path that starts at `start` with the given prefix, expanding groups. Returns the
-/// index after the path and the paths found.
-fn collect_path(
-    toks: &[Token],
-    start: usize,
-    prefix: Vec<String>,
-    absolute: bool,
-) -> (usize, Vec<Path>) {
-    let line = toks[start].line;
-    let mut segs = prefix;
-    let mut i = start;
-    while let Some(name) = toks.get(i).and_then(Token::ident) {
-        segs.push(name.to_string());
-        if toks.get(i + 1).map(|t| &t.tok) != Some(&Tok::PathSep) {
-            return (
-                i + 1,
-                vec![Path {
-                    segments: segs,
-                    line,
-                    absolute,
-                    grouped: false,
-                }],
-            );
-        }
-        i += 2;
-    }
-    if toks.get(i).map(|t| &t.tok) == Some(&Tok::Punct('{')) {
-        let mut found = vec![Path {
-            segments: segs.clone(),
-            line,
-            absolute,
-            grouped: true,
-        }];
-        i += 1;
-        while i < toks.len() && toks[i].tok != Tok::Punct('}') {
-            if toks[i].ident().is_some() {
-                let (end, inner) = collect_path(toks, i, segs.clone(), absolute);
-                found.extend(inner);
-                i = end;
-            } else {
-                i += 1;
-            }
-        }
-        return (i + 1, found);
-    }
-    (
-        i,
-        vec![Path {
-            segments: segs,
-            line,
-            absolute,
-            grouped: false,
-        }],
-    )
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    fn segs(src: &str) -> Vec<Vec<String>> {
-        paths(&tokens(&strip(src)))
-            .into_iter()
-            .filter(|p| !p.grouped)
-            .map(|p| p.segments)
-            .collect()
+    #[test]
+    fn escaped_quote_in_char_literal_ends_the_literal() {
+        let s = strip("let _ = ('\\'','\"'); canvas(); let _s = \"x\";");
+        assert!(
+            s.contains("canvas()"),
+            "code after the literals is kept: {s}"
+        );
+        assert!(!s.contains('x'), "the string literal is still blanked: {s}");
+        let s = strip("let a = '\\\\'; canvas(); let b = '\\u{1F600}'; shape();");
+        assert!(s.contains("canvas()") && s.contains("shape()"), "{s}");
+        assert!(!s.contains("1F600"), "{s}");
     }
 
     #[test]
@@ -303,29 +220,5 @@ mod tests {
         assert!(!s.contains("canvas") && !s.contains('x'), "{s}");
         assert!(s.contains("'a: c"), "lifetime kept: {s}");
         assert_eq!(s.lines().count(), 2, "line breaks kept");
-    }
-
-    #[test]
-    fn paths_are_maximal_and_groups_expand() {
-        assert_eq!(
-            segs("use crate::view::grid::X;"),
-            vec![vec!["use"], vec!["crate", "view", "grid", "X"]]
-        );
-        let g = segs("use super::{grid, charts::{A, B}};");
-        assert!(g.contains(&vec!["super".into(), "grid".into()]), "{g:?}");
-        assert!(
-            g.contains(&vec!["super".into(), "charts".into(), "B".into()]),
-            "{g:?}"
-        );
-        assert!(
-            !segs("x.canvas()").contains(&vec!["canvas".to_string()]),
-            "method after dot is no path start"
-        );
-        let abs = paths(&tokens(&strip("let a = ::rune::Kit;")));
-        assert!(
-            abs.iter()
-                .any(|p| p.absolute && p.segments == ["rune", "Kit"]),
-            "{abs:?}"
-        );
     }
 }
