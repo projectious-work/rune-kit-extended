@@ -1,0 +1,37 @@
+# Interface catalog of dashboard-layouts (feature v1).
+catalog_version = 1
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v2/interfaces.toml"
+
+# --- Linking: module model.base ---
+
+[link_context]
+types = ["LinkContext", "LinkEvent { source: Id, change: LinkChange }", "LinkChange", "LinkFilter", "LinkRange"]
+filters = ["OneOf(BTreeSet<String>)", "Within(LinkRange)"]
+range = "LinkRange::new(low, high), finite and low < high; for a viewport and a range filter"
+methods = ["filter(source, field, Option<LinkFilter>)", "select(source, ids)", "view(source, Option<LinkRange>)"]
+changes = ["Filter { field, filter }", "Selection(BTreeSet<Id>)", "Viewport(Option<LinkRange>)"]
+echo = "LinkEvent::is_from(panel); a call with the current value gives None"
+
+# --- View: module view.workbench ---
+
+[dashboard_layout]
+schema_version = 1
+fields = ["schema_version: u32", "root: Option<DashboardNode>", "closed: Vec<ClosedPanel>"]
+node = ["Panel(Id)", "Split { axis: PanelAxis, ratio: f32, first, second }"]
+closed_panel = ["id: Id", "beside: Option<Id>", "side: PanelSide", "share: f32"]
+recipes = ["columns(ids)", "rows(ids)", "grid(ids, columns)", "main_and_side(main, side)"]
+limit = "64 panels, otherwise limit_exceeded"
+
+[dashboard]
+new = "Dashboard::new(name, get, get_mut, content(&Id, &Kit) -> El); titles with .title(id, text)"
+state = "DashboardState::new(key, panels, layout) -> Result; set_layout(layout) -> Result"
+committed_state = ["layout: DashboardLayout"]
+transient_state = ["preview of a divider drag"]
+events = ["DashboardEvent::LayoutChanged(DashboardLayout)"]
+keys = { move_handle = "arrows: swap with the neighbor on that side, or go to that edge of the dashboard; with Shift: split the neighbor", divider = "arrows, Home and End", close_and_restore = "Enter or Space on the button" }
+drop = "onto the middle of a panel: swap; onto an edge: split"
+roles = { root = "group", panel = "region, named by its title", handle = "button", divider = "separator" }
+
+[recipes]
+application_shell = "application_shell(main, kit) -> SplitView with keyboard resize grips and names from Messages"
+list_and_detail = "list_and_detail(key, list, detail, kit) -> El, on MasterDetail"
