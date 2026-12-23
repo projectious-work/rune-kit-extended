@@ -6,9 +6,8 @@ use rune_kit::Kit;
 
 use super::Story;
 use crate::model::base::Id;
-use crate::model::form::{ChoiceOption, FieldKind, FieldSpec, FormEvent, FormState, Rule};
 use crate::view::patterns::{
-    Breadcrumbs, Crumb, Form, FormEdits, Pagination, StatePanel, Step, StepState, Stepper,
+    Breadcrumbs, Crumb, Pagination, StatePanel, Step, StepState, Stepper, story_form,
 };
 
 const fn story(
@@ -172,25 +171,5 @@ fn failed(kit: &Kit) -> El {
 }
 
 fn form(kit: &Kit) -> El {
-    let option = |id: &str, label: &str| ChoiceOption {
-        id: Id::new(id),
-        label: label.into(),
-    };
-    let account = FieldKind::Choice(vec![
-        option("private", "Private"),
-        option("company", "Company"),
-    ]);
-    let specs = vec![
-        FieldSpec::new("email", "Email", FieldKind::Text)
-            .rule(Rule::Required)
-            .help("We send the receipt to this address."),
-        FieldSpec::new("account", "Account", account).rule(Rule::Required),
-        FieldSpec::new("terms", "Accept the terms", FieldKind::Flag).rule(Rule::Required),
-    ];
-    let Ok(mut state) = FormState::new(specs) else {
-        return page(kit, col());
-    };
-    let _ = state.apply(FormEvent::Submit);
-    let edits = FormEdits::new(&state);
-    page(kit, Form::new("form", &state, &edits).idle().build(kit))
+    page(kit, story_form(kit))
 }

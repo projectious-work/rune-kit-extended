@@ -16,6 +16,8 @@ mod state_panel;
 mod stepper;
 
 pub use breadcrumbs::{BreadcrumbEvent, Breadcrumbs, Crumb};
+#[cfg(feature = "stories")]
+pub(super) use form::story_form;
 pub use form::{Form, FormEdits};
 pub use pagination::Pagination;
 pub use state_panel::{StatePanel, loadable};

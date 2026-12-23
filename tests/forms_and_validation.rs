@@ -448,3 +448,26 @@ fn a_slow_press_on_submit_survives_the_error_that_leaving_a_field_adds() {
     let seen = events(&mut rt);
     assert!(seen.contains(&FormEvent::Submit), "{seen:?}");
 }
+
+// The catalogue test needs every feature; this checks the story of the form with fewer.
+#[cfg(feature = "stories")]
+#[test]
+fn the_story_of_the_form_holds_what_it_says() {
+    use rune_kit_extended::view::stories::{Story, stories};
+
+    fn draw(story: &Story, _: &mut Cx<Story>) -> El {
+        (story.build)(&Kit::neutral(false))
+    }
+    let story = stories()
+        .into_iter()
+        .find(|s| s.id == "patterns.form.invalid")
+        .unwrap();
+    let mut rt = Runtime::new(story, draw, (420.0, 700.0), Env::new(false, 1.0));
+    rt.frame(1.0 / 60.0);
+    let tree = rt.accessibility_json().to_string();
+    for (role, name) in story.expected {
+        assert!(tree.contains(&format!("\"{name}\"")), "{name}: {tree}");
+        assert!(tree.contains(&format!("\"{role}\"")), "{role}: {tree}");
+    }
+    assert!(tree.contains("This field is required"), "{tree}");
+}

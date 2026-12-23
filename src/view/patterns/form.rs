@@ -11,6 +11,8 @@ use crate::model::base::Id;
 use crate::model::form::{
     ChoiceOption, FieldError, FieldKind, FieldState, FieldValue, FormEvent, FormState,
 };
+#[cfg(feature = "stories")]
+use crate::model::form::{FieldSpec, Rule};
 use crate::view::messages::{Messages, fill};
 
 /// The text being typed into each text field. The host owns it next to its [`FormState`].
@@ -378,4 +380,30 @@ impl<'a> Form<'a> {
             }
         }
     }
+}
+
+/// The form of the story. It is built here because `view.stories` may not use `model.form`.
+#[cfg(feature = "stories")]
+pub(in crate::view) fn story_form(kit: &Kit) -> El {
+    let option = |id: &str, label: &str| ChoiceOption {
+        id: Id::new(id),
+        label: label.into(),
+    };
+    let account = FieldKind::Choice(vec![
+        option("private", "Private"),
+        option("company", "Company"),
+    ]);
+    let specs = vec![
+        FieldSpec::new("email", "Email", FieldKind::Text)
+            .rule(Rule::Required)
+            .help("We send the receipt to this address."),
+        FieldSpec::new("account", "Account", account).rule(Rule::Required),
+        FieldSpec::new("terms", "Accept the terms", FieldKind::Flag).rule(Rule::Required),
+    ];
+    let Ok(mut state) = FormState::new(specs) else {
+        return col();
+    };
+    let _ = state.apply(FormEvent::Submit);
+    let edits = FormEdits::new(&state);
+    Form::new("form", &state, &edits).idle().build(kit)
 }
