@@ -1,0 +1,201 @@
+# Interface catalog of token-contract-and-stories (feature v1).
+# It refines token_group, token_entry and the shape Story of the architecture catalog.
+catalog_version = 1
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v2/interfaces.toml"
+
+# --- Token groups (TCS-001 to TCS-009) ---
+
+[tokens]
+module = "view.tokens"
+derives = ["Clone", "Debug", "PartialEq"]
+construction = "public fields; not #[non_exhaustive], so that a theme can write Group { field: value, ..Group::derive(&kit) }"
+units = "sizes are points; colors are rune::Color"
+derivation = "the text after c. is a field of rune_kit::Kit::c of the Kit passed to KitExt::derive; a number is that number"
+
+# role says how a value is used and what TCS-006 checks:
+#   text        4.5:1 against its background
+#   mark        3:1 against its background
+#   surface     Kit::c.text_base on it has 4.5:1
+#   decoration  carries no information alone; no contrast is required
+#   size        finite and greater than 0
+# The background is Kit::c.bg_base, or the token named after "on".
+[contrast]
+formula = "WCAG 2.2 relative luminance of linear sRGB; rune::Color is linear"
+blending = "a translucent color is first blended over its background in encoded sRGB; a translucent background first over Kit::c.bg_base"
+text = 4.5
+mark = 3.0
+kits = ["Kit::neutral(false)", "Kit::neutral(true)"]
+requirements = ["TCS-006"]
+
+[[token_group]]
+type = "PatternTokens"
+feature = "patterns"
+fields = [
+  { field = "section_label", type = "Color", role = "text", derive = "c.text_muted", purpose = "label of a group of rows in an inspector or form" },
+  { field = "step_done", type = "Color", role = "mark", derive = "c.success.icon", purpose = "sign of a finished step" },
+  { field = "step_current", type = "Color", role = "mark", derive = "c.icon_accent", purpose = "sign of the current step" },
+  { field = "step_upcoming", type = "Color", role = "mark", derive = "c.icon_muted", purpose = "sign of a step not reached yet" },
+  { field = "step_error", type = "Color", role = "mark", derive = "c.danger.icon", purpose = "sign of a step with an error" },
+  { field = "empty_icon", type = "Color", role = "mark", derive = "c.icon_muted", purpose = "icon of an empty state" },
+  { field = "error_icon", type = "Color", role = "mark", derive = "c.danger.icon", purpose = "icon of an error state" },
+  { field = "label_width", type = "f32", role = "size", derive = "160.0", purpose = "width of the label column of an inspector, in points" },
+]
+
+[[token_group]]
+type = "GridTokens"
+feature = "data-grid"
+fields = [
+  { field = "header_bg", type = "Color", role = "surface", derive = "c.layer_01", purpose = "header row" },
+  { field = "header_text", type = "Color", role = "text on header_bg", derive = "c.text_muted", purpose = "column titles" },
+  { field = "line", type = "Color", role = "decoration", derive = "c.border_muted", purpose = "lines between rows and columns" },
+  { field = "stripe", type = "Color", role = "surface", derive = "c.layer_01", purpose = "every second row, where stripes are on" },
+  { field = "row_hover", type = "Color", role = "surface", derive = "c.hover", purpose = "row under the pointer" },
+  { field = "selection", type = "Color", role = "surface", derive = "c.bg_accent with alpha 0.16", purpose = "selected rows and cells" },
+  { field = "focus", type = "Color", role = "mark", derive = "c.border_focus", purpose = "ring of the focused cell and of the cell being edited" },
+  { field = "pending", type = "Color", role = "mark", derive = "c.warning.icon", purpose = "sign of a change the host has not decided yet" },
+  { field = "error", type = "Color", role = "mark", derive = "c.danger.icon", purpose = "sign of a value that was refused" },
+  { field = "pinned_edge", type = "Color", role = "mark", derive = "c.icon_faint", purpose = "edge between pinned and scrolling columns" },
+  { field = "total_bg", type = "Color", role = "surface", derive = "c.layer_02", purpose = "total rows" },
+  { field = "total_text", type = "Color", role = "text on total_bg", derive = "c.text_base", purpose = "values of total rows" },
+  { field = "row_height", type = "f32", role = "size", derive = "28.0", purpose = "height of a row, in points" },
+]
+
+[[token_group]]
+type = "ChartTokens"
+feature = "charts-core"
+fields = [
+  { field = "background", type = "Color", role = "surface", derive = "c.bg_base", purpose = "plot area" },
+  { field = "axis", type = "Color", role = "mark", derive = "c.icon_faint", purpose = "axis lines" },
+  { field = "grid_line", type = "Color", role = "decoration", derive = "c.border_muted", purpose = "grid lines" },
+  { field = "label", type = "Color", role = "text", derive = "c.text_muted", purpose = "axis and legend text" },
+  { field = "series", type = "[Color; 5]", role = "mark", derive = "c.text_accent, c.warning.icon, c.success.icon, c.danger.icon, c.info.icon", purpose = "series in order, repeated after the fifth; shape or pattern tells series apart as well (RKA-040)" },
+  { field = "sequential_low", type = "Color", role = "decoration", derive = "c.layer_03", purpose = "lowest value of a sequential ramp" },
+  { field = "sequential_high", type = "Color", role = "mark", derive = "c.bg_accent", purpose = "highest value of a sequential ramp" },
+  { field = "diverging_low", type = "Color", role = "mark", derive = "c.danger.icon", purpose = "lowest value of a diverging ramp" },
+  { field = "diverging_middle", type = "Color", role = "decoration", derive = "c.layer_03", purpose = "middle of a diverging ramp" },
+  { field = "diverging_high", type = "Color", role = "mark", derive = "c.info.icon", purpose = "highest value of a diverging ramp" },
+  { field = "gain", type = "Color", role = "mark", derive = "c.success.icon", purpose = "rising value" },
+  { field = "loss", type = "Color", role = "mark", derive = "c.danger.icon", purpose = "falling value" },
+  { field = "missing", type = "Color", role = "mark", derive = "c.icon_faint", purpose = "sign of missing data" },
+  { field = "crosshair", type = "Color", role = "mark", derive = "c.icon_muted", purpose = "crosshair" },
+  { field = "selection", type = "Color", role = "mark", derive = "c.border_focus", purpose = "selected or hovered item" },
+  { field = "annotation", type = "Color", role = "mark", derive = "c.warning.icon", purpose = "notes and reference lines" },
+  { field = "line_width", type = "f32", role = "size", derive = "1.5", purpose = "width of a series line, in points" },
+  { field = "marker_size", type = "f32", role = "size", derive = "6.0", purpose = "width of a marker, in points" },
+]
+
+[[token_group]]
+type = "PlanningTokens"
+feature = "planning"
+fields = [
+  { field = "working", type = "Color", role = "surface", derive = "c.bg_base", purpose = "working time" },
+  { field = "non_working", type = "Color", role = "surface", derive = "c.layer_01", purpose = "non-working time" },
+  { field = "label", type = "Color", role = "text", derive = "c.text_base", purpose = "task names and dates" },
+  { field = "task", type = "Color", role = "mark", derive = "c.bg_accent", purpose = "task bar" },
+  { field = "summary", type = "Color", role = "mark", derive = "c.icon_base", purpose = "summary bar" },
+  { field = "milestone", type = "Color", role = "mark", derive = "c.warning.icon", purpose = "milestone" },
+  { field = "baseline", type = "Color", role = "mark", derive = "c.icon_faint", purpose = "planned position before changes" },
+  { field = "progress", type = "Color", role = "mark on task", derive = "c.bg_base", purpose = "finished part, drawn on the task bar" },
+  { field = "dependency", type = "Color", role = "mark", derive = "c.icon_muted", purpose = "line between tasks" },
+  { field = "today", type = "Color", role = "mark", derive = "c.danger.icon", purpose = "line of the current day" },
+  { field = "conflict", type = "Color", role = "mark", derive = "c.danger.icon", purpose = "sign of a conflict" },
+  { field = "preview", type = "Color", role = "mark", derive = "c.border_focus", purpose = "outline of a task being moved" },
+  { field = "pending", type = "Color", role = "mark", derive = "c.warning.icon", purpose = "sign of a change the host has not decided yet" },
+  { field = "bar_height", type = "f32", role = "size", derive = "16.0", purpose = "height of a task bar, in points" },
+]
+
+[[token_group]]
+type = "DocumentTokens"
+feature = "document-view"
+fields = [
+  { field = "outline_text", type = "Color", role = "text", derive = "c.text_muted", purpose = "entries of the outline" },
+  { field = "outline_current", type = "Color", role = "text", derive = "c.text_base", purpose = "entry of the section being read" },
+  { field = "outline_marker", type = "Color", role = "mark", derive = "c.icon_accent", purpose = "sign beside that entry" },
+  { field = "search_match", type = "Color", role = "surface", derive = "c.warning.bg", purpose = "background of a search match" },
+  { field = "search_current", type = "Color", role = "mark", derive = "c.warning.icon", purpose = "outline of the current match" },
+  { field = "embed_frame", type = "Color", role = "decoration", derive = "c.border_base", purpose = "frame around an embedded chart or plan" },
+  { field = "embed_error", type = "Color", role = "text", derive = "c.danger.fg", purpose = "message in place of an embed that was refused" },
+  { field = "content_width", type = "f32", role = "size", derive = "720.0", purpose = "largest width of the text, in points" },
+]
+
+[[token_group]]
+type = "GraphTokens"
+feature = "diagrams"
+fields = [
+  { field = "node_bg", type = "Color", role = "surface", derive = "c.layer_01", purpose = "node" },
+  { field = "node_border", type = "Color", role = "mark", derive = "c.icon_muted", purpose = "outline of a node" },
+  { field = "node_text", type = "Color", role = "text on node_bg", derive = "c.text_base", purpose = "name of a node" },
+  { field = "edge", type = "Color", role = "mark", derive = "c.icon_muted", purpose = "line between nodes" },
+  { field = "edge_label", type = "Color", role = "text", derive = "c.text_muted", purpose = "name of an edge" },
+  { field = "group_bg", type = "Color", role = "surface", derive = "c.layer_02", purpose = "group of nodes" },
+  { field = "highlight", type = "Color", role = "mark", derive = "c.border_focus", purpose = "selected node or path" },
+  { field = "error", type = "Color", role = "mark", derive = "c.danger.icon", purpose = "node or edge with an error" },
+]
+
+# --- Token contract document (TCS-010 to TCS-012) ---
+
+[contract]
+path = "docs/token-contract.md"
+section = "## <group>, one per token group, in the order of token_group"
+header = "| Field | Purpose | Type | Unit | Neutral derivation | Appearances and states | When omitted |"
+field_cell = "the field name as a code span"
+unit_cell = "points for a size, — for a color"
+requirements = ["TCS-010", "TCS-011"]
+
+[[fitness]]
+id = "token-contract-complete"
+rule = "for every public struct field of view.tokens whose struct is named <...>Tokens, docs/token-contract.md has exactly one row in the section of the struct, no cell of which is empty; it has no row without such a field"
+
+[check]
+reads = ["src/view/tokens.rs", "src/view/tokens/", "docs/token-contract.md"]
+messages = [
+  "token-contract-complete: docs/token-contract.md: GridTokens.focus has no row",
+  "token-contract-complete: docs/token-contract.md:<line>: GridTokens.blink is no public field",
+  "token-contract-complete: docs/token-contract.md:<line>: GridTokens.focus has a second row",
+  "token-contract-complete: docs/token-contract.md:<line>: GridTokens.focus has an empty cell",
+  "token-contract-complete: docs/token-contract.md: the section ## GridTokens is missing",
+]
+requirements = ["TCS-012"]
+
+# --- Stories (TCS-013 to TCS-019) ---
+
+[stories]
+module = "view.stories"
+feature = "stories"
+list = "pub fn stories() -> Vec<Story>"
+order = "by the feature order of the architecture catalog, then as written"
+id_pattern = "^[a-z][a-z0-9-]*(\\.[a-z][a-z0-9-]*){2}$"
+id_parts = "area, component, variant, e.g. tokens.grid.default"
+requirements = ["TCS-013", "TCS-014", "TCS-015"]
+
+[story]
+type = "Story"
+derives = ["Clone", "Copy", "Debug"]
+fields = [
+  { name = "id", type = "&'static str" },
+  { name = "component", type = "&'static str" },
+  { name = "variant", type = "&'static str" },
+  { name = "states", type = "&'static [&'static str]" },
+  { name = "feature", type = "&'static str" },
+  { name = "fixture", type = "&'static str" },
+  { name = "seed", type = "u64" },
+  { name = "controls", type = "&'static [&'static str]" },
+  { name = "expected", type = "&'static [(&'static str, &'static str)]", meaning = "role and name of nodes in Rune's accessibility JSON" },
+  { name = "build", type = "fn(&Kit) -> El" },
+]
+requirements = ["TCS-013"]
+
+# The first stories: one specimen for each token group, compiled with the feature of the group.
+[specimen]
+ids = ["tokens.patterns.default", "tokens.grid.default", "tokens.chart.default", "tokens.planning.default", "tokens.document.default", "tokens.graph.default"]
+component = "the type of the group"
+shows = "for every field, in catalog order, one row with the field name as text and the value: a filled swatch for a color, five for an array, a bar of that length for a size (at most 200 points)"
+root = "role group, name <type>"
+row_key = "<story id>/<field>"
+swatch_key = "<story id>/<field>/swatch, for an array <story id>/<field>/swatch-<i> from 0"
+expected = "[(\"group\", \"<type>\")]"
+requirements = ["TCS-016"]
+
+[test_kit]
+name = "a Kit made by the tests from Kit::neutral(false) whose palette fields used by a derivation all have other, pairwise different, non-neutral colors"
+requirements = ["TCS-017"]
