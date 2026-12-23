@@ -69,6 +69,8 @@ Two independent reviewers read commit `0a35a28`. Both approved it; this was the 
 - `rendering-trial`: find the hovered item again after the viewport or the data changed.
 - `rendering-trial`: a plot has at most one tick per point of its axis, also on a band axis. Today the code
   stops at 100,000.
+- `rendering-trial`: say what happens to a tick label that reaches over the edge of the plot. `tick_label.place` wants
+  it inside the plot, but `tick_label.overlap` names no such reason to leave it out, so today it is cut off.
 - `rune-kit-extended-architecture`: add `uber-shaders` to `build.rune_features`, or say that a host must enable it.
   The gallery has it through `headless` and `web-browser`; a host without Rune's default features does not.
 - `platform-build-trial`: `cargo xtask platform --help` prints the help (`WSC-026`) and is no usage error.
