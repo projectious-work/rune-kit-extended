@@ -1039,7 +1039,9 @@ fn cht005_a_chart_without_data_takes_the_viewport_of_the_first_ones() {
     let mut state = ChartState::new("c", empty).unwrap();
     assert_eq!(state.plot().viewport().x, Window::new(0.0, DAY).unwrap());
     state.set_spec(mixed()).unwrap();
-    assert_eq!(state.plot().viewport().x.start(), T0);
+    // The chart has points, so there is a little room before the first one.
+    let x = state.plot().viewport().x;
+    assert!(x.start() < T0 && x.start() > T0 - DAY, "{x:?}");
 }
 
 #[test]
