@@ -307,11 +307,11 @@ fn accessibility_has_one_image_with_the_name() {
 fn tick_format_replaces_the_default_labels() {
     let mut rt = start();
     // Every other default label would fit, so a long text leaves fewer of them.
-    assert!(rt.find("plot/x-tick-1").is_some());
+    assert!(rt.find("plot/x-tick-2").is_some());
     rt.update(|s, _| s.format = true);
     settle(&mut rt);
-    assert!(rt.find("plot/x-tick-0").is_some());
-    assert!(rt.find("plot/x-tick-1").is_none());
+    assert!(rt.find("plot/x-tick-1").is_some());
+    assert!(rt.find("plot/x-tick-2").is_none());
 }
 
 #[test]
@@ -338,30 +338,51 @@ fn overlapping_and_empty_labels_are_left_out() {
     let text = |_: f64| "label".to_string();
     let measure = |_: &str| (30.0, 10.0);
     let kept = |labels: Vec<Label>| labels.into_iter().map(|l| l.tick).collect::<Vec<_>>();
-    let bottom = Edge::Bottom { height: 100.0 };
+    let bottom = Edge::Bottom {
+        width: 200.0,
+        height: 100.0,
+    };
+    let left = Edge::Left {
+        line: 10.0,
+        height: 120.0,
+    };
     // 34 points apart leaves exactly 4 between the labels.
-    let x = place(ticks(&[0.0, 33.0, 34.0, 60.0, 68.0]), text, bottom, measure);
-    assert_eq!(x[0].at, [-15.0, 90.0]);
-    assert_eq!(kept(x), [0, 2, 4]);
-    // Falling positions, as on a y axis.
-    let y = place(
-        ticks(&[100.0, 90.0, 86.0, 0.0]),
+    let x = place(
+        ticks(&[15.0, 48.0, 49.0, 75.0, 83.0]),
         text,
-        Edge::Left { line: 10.0 },
+        bottom,
         measure,
     );
-    assert_eq!(y[1].at, [0.0, 81.0]);
+    assert_eq!(x[0].at, [0.0, 90.0]);
+    assert_eq!(kept(x), [0, 2, 4]);
+    // Falling positions, as on a y axis.
+    let y = place(ticks(&[110.0, 100.0, 96.0, 10.0]), text, left, measure);
+    assert_eq!(y[1].at, [0.0, 91.0]);
     assert_eq!(kept(y), [0, 2, 3]);
-    let odd = |v: f64| if v > 0.0 { "a".into() } else { String::new() };
-    assert_eq!(
-        kept(place(
-            ticks(&[0.0, 1.0]),
-            odd,
-            Edge::Left { line: 10.0 },
-            measure
-        )),
-        [1]
-    );
+    let odd = |v: f64| if v > 50.0 { "a".into() } else { String::new() };
+    assert_eq!(kept(place(ticks(&[50.0, 51.0]), odd, left, measure)), [1]);
+}
+
+/// A label stands inside the plot (`tick_label`): one that reaches over an end would be cut off.
+#[test]
+fn labels_that_reach_over_the_end_are_left_out() {
+    let ticks = |positions: &'static [f32]| positions.iter().map(|&p| (p, f64::from(p)));
+    let text = |_: f64| "label".to_string();
+    let measure = |_: &str| (30.0, 10.0);
+    let kept = |labels: Vec<Label>| labels.into_iter().map(|l| l.tick).collect::<Vec<_>>();
+    let bottom = Edge::Bottom {
+        width: 100.0,
+        height: 50.0,
+    };
+    // The first label that fits is not pushed out by one that is left out before it.
+    let x = ticks(&[14.0, 15.0, 85.0, 86.0]);
+    assert_eq!(kept(place(x, text, bottom, measure)), [1, 2]);
+    let left = Edge::Left {
+        line: 10.0,
+        height: 50.0,
+    };
+    let y = ticks(&[46.0, 45.0, 5.0, 4.0]);
+    assert_eq!(kept(place(y, text, left, measure)), [1, 2]);
 }
 
 /// Skipping ticks before their text is made keeps the labels that asking for all would keep.
@@ -369,15 +390,24 @@ fn overlapping_and_empty_labels_are_left_out() {
 fn skipping_keeps_the_same_labels() {
     for spacing in [0.3, 1.0, 3.7, 9.0, 40.0] {
         for direction in [1.0_f32, -1.0] {
-            let positions = (0..300).map(|i| direction * spacing * i as f32);
+            // Far from both ends, which this test is not about.
+            let positions = (0..300).map(|i| 20_000.0 + direction * spacing * i as f32);
             let width = |s: &str| (s.len() as f32 * 7.0, 11.0);
             let text = |v: f64| "x".repeat(1 + v as usize % 5);
             for left in [false, true] {
                 let (edge, length): (_, fn(usize) -> f32) = if left {
-                    (Edge::Left { line: 11.0 }, |_| 11.0)
+                    let edge = Edge::Left {
+                        line: 11.0,
+                        height: 40_000.0,
+                    };
+                    (edge, |_| 11.0)
                 } else {
                     let width = |i: usize| (1 + i % 5) as f32 * 7.0;
-                    (Edge::Bottom { height: 0.0 }, width)
+                    let edge = Edge::Bottom {
+                        width: 40_000.0,
+                        height: 0.0,
+                    };
+                    (edge, width)
                 };
                 let ticks = positions.clone().zip((0..300).map(f64::from));
                 let kept = place(ticks, text, edge, width);
