@@ -48,6 +48,8 @@ Normative, *EARS* style. IDs `DGR-NNN` are unique in this slug and never reused.
 - **DGR-038** Loading, empty, no-result and failed data SHALL show the presets of `navigation-and-states`.
 - **DGR-039** Keys and roles SHALL be those of `data_grid`.
 - **DGR-040** Each change of the selection by the user SHALL emit one `SelectionChanged` with the new selection.
+- **DGR-041** Paste SHALL work wherever the grid stands in a window. For a paste that does not come as a key, the grid
+  SHALL offer the root's handler a call that takes the text only while the focus is in the grid.
 
 ## Security and data
 

@@ -13,8 +13,10 @@ use rune_kit_extended::model::grid::{
     RowSource, SortSpec, ViewConfig,
 };
 use rune_kit_extended::rune::render::cpu_boot::{CpuPainter, Scene, Target};
-use rune_kit_extended::rune::{Cx, El, Env, Key, KeyEvent, Mods, Runtime};
-use rune_kit_extended::rune_kit::{Button, Kit};
+use rune_kit_extended::rune::{
+    ClipboardContent, Cx, El, Env, Key, KeyEvent, Mods, Runtime, TextEdit, col,
+};
+use rune_kit_extended::rune_kit::{Button, Kit, TextInput};
 use rune_kit_extended::view::grid::{
     ColumnManager, DataGrid, DataGridEvent, DataGridState, FilterBar,
 };
@@ -54,9 +56,13 @@ struct App {
     /// Whether the host draws, writes and edits in its own way.
     own: bool,
     events: Vec<DataGridEvent>,
+    /// The field of the page, and what the grid said to each paste of the root.
+    note: TextEdit,
+    taken: Vec<bool>,
 }
 
-fn view(app: &App, _: &mut Cx<App>) -> El {
+/// The grid as the host of this file sets it up.
+fn orders(app: &App) -> DataGrid<App, Rows> {
     let grid = DataGrid::new(
         "Orders",
         |a: &App| &a.grid,
@@ -76,7 +82,7 @@ fn view(app: &App, _: &mut Cx<App>) -> El {
         }
         a.events.push(event);
     });
-    let grid = if app.own {
+    if app.own {
         grid.editor(Id::new("c2"), |_, kit, edit| {
             Button::new("Done")
                 .on_press(edit.commit(text("done")))
@@ -89,8 +95,26 @@ fn view(app: &App, _: &mut Cx<App>) -> El {
         .format(|_, value| value.to_string().replace("10.00", "10,00"))
     } else {
         grid
-    };
-    grid.build(app, &Kit::neutral(app.dark))
+    }
+}
+
+/// The grid as the root of the window.
+fn view(app: &App, _: &mut Cx<App>) -> El {
+    orders(app).build(app, &Kit::neutral(app.dark))
+}
+
+/// The grid as part of a page, as a host has it: below a field and above a button.
+fn page(app: &App, _: &mut Cx<App>) -> El {
+    let kit = Kit::neutral(app.dark);
+    col()
+        .size(800.0, 400.0)
+        .on_paste(|a: &mut App, text, tx| {
+            let taken = orders(a).take_paste(a, text, tx);
+            a.taken.push(taken);
+        })
+        .child(TextInput::new(&app.note).build(&kit).key("note"))
+        .child(orders(app).build(app, &kit))
+        .child(Button::new("Elsewhere").build(&kit).key("elsewhere"))
 }
 
 fn text(value: &str) -> CellValue {
@@ -138,11 +162,19 @@ fn app() -> App {
         own: false,
         dark: false,
         events: Vec::new(),
+        note: TextEdit::new(""),
+        taken: Vec::new(),
     }
 }
 
 fn run(app: App) -> Runtime<App> {
     let mut rt = Runtime::new(app, view, (800.0, 400.0), Env::new(false, 1.0));
+    settle(&mut rt);
+    rt
+}
+
+fn nested(app: App) -> Runtime<App> {
+    let mut rt = Runtime::new(app, page, (800.0, 400.0), Env::new(false, 1.0));
     settle(&mut rt);
     rt
 }
@@ -910,4 +942,60 @@ fn dgr030_a_narrow_grid_leaves_its_neighbor_alone() {
             "{key} {part:?} {neighbor:?}"
         );
     }
+}
+
+const CTRL: Mods = Mods {
+    cmd: false,
+    ctrl: true,
+    shift: false,
+    alt: false,
+    logo: false,
+};
+
+/// Presses the paste keys and answers the read of the clipboard with this text; the number of
+/// reads that were asked for.
+fn paste_keys(rt: &mut Runtime<App>, text: &str) -> usize {
+    press_with(rt, Key::Command('v'), CTRL);
+    let reads = rt.take_clipboard_read_requests();
+    for read in &reads {
+        rt.complete_clipboard_read(read.id, ClipboardContent::new(text));
+    }
+    settle(rt);
+    reads.len()
+}
+
+#[test]
+fn dgr034_the_paste_keys_work_in_a_grid_inside_a_page() {
+    let mut rt = nested(app());
+    click(&mut rt, "r/0/b");
+    events(&mut rt);
+    assert_eq!(paste_keys(&mut rt, "Ulm\t4"), 1);
+    assert_eq!(changes(&mut rt), [["b.c0 Aachen>Ulm", "b.c1 2.50>4"]]);
+}
+
+#[test]
+fn dgr034_a_paste_into_a_field_of_the_page_stays_there() {
+    let mut rt = nested(app());
+    click(&mut rt, "r/0/b");
+    click(&mut rt, "note");
+    events(&mut rt);
+    assert_eq!(paste_keys(&mut rt, "Ulm"), 0, "the grid reads nothing");
+    paste(&mut rt, "Ulm");
+    assert_eq!(rt.state.note.text, "Ulm");
+    assert!(changes(&mut rt).is_empty());
+    assert!(rt.state.taken.is_empty(), "the field has it");
+}
+
+#[test]
+fn dgr034_the_host_hands_a_paste_of_its_root_to_the_grid() {
+    let mut rt = nested(app());
+    click(&mut rt, "r/0/b");
+    events(&mut rt);
+    paste(&mut rt, "Ulm");
+    assert_eq!(changes(&mut rt), [["b.c0 Aachen>Ulm"]]);
+    click(&mut rt, "elsewhere");
+    events(&mut rt);
+    paste(&mut rt, "Kiel");
+    assert!(changes(&mut rt).is_empty(), "the focus is not in the grid");
+    assert_eq!(rt.state.taken, [true, false]);
 }

@@ -208,10 +208,23 @@ fn note(k: &Kit, key: &str, words: &str) -> El {
         .color(k.c.text_muted)
 }
 
+fn orders_reported(s: &mut Gallery, event: DataGridEvent, _: &mut rune::Tx) {
+    s.parts.grid_event(&event);
+}
+
+/// The grid of the page `data-grid`, which the page draws and the root pastes into.
+fn orders_table() -> DataGrid<Gallery, Orders> {
+    DataGrid::new("Orders", grid, grid_mut, orders).on_event(orders_reported)
+}
+
+/// Hands a paste of the window to the grid of the page.
+pub fn paste(state: &mut Gallery, text: &str, tx: &mut rune::Tx) {
+    orders_table().take_paste(state, text, tx);
+}
+
 /// The page `data-grid`.
 pub fn grid_page(state: &Gallery, k: &Kit) -> El {
-    let report =
-        |s: &mut Gallery, event: DataGridEvent, _: &mut rune::Tx| s.parts.grid_event(&event);
+    let report = orders_reported;
     let grouped = !state.parts.grid.config().group.is_empty();
     let switches = row().gap(space::L).items_center().children([
         Checkbox::new(state.parts.accepts)
@@ -252,9 +265,7 @@ pub fn grid_page(state: &Gallery, k: &Kit) -> El {
         .on_event(report)
         .build(state, k);
     let pending: BTreeSet<Id> = [Id::new("2")].into();
-    let table = DataGrid::new("Orders", grid, grid_mut, orders)
-        .pending(pending)
-        .on_event(report);
+    let table = orders_table().pending(pending);
     let side = col().w(270.0).gap(space::L).children([filters, columns]);
     col()
         .grow(1.0)

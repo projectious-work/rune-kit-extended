@@ -597,6 +597,19 @@ fn grid_mut(g: &mut Gallery) -> &mut DataGridState {
     &mut page_mut(g).grid
 }
 
+/// The grid of the page, which the page draws and the root pastes into.
+fn customers() -> DataGrid<Gallery, Records> {
+    DataGrid::new("Customers", grid, grid_mut, records)
+        .on_event(|g: &mut Gallery, event, _| page_mut(g).grid_event(&event))
+}
+
+/// Hands a paste of the window to the grid of the page.
+pub fn paste(state: &mut Gallery, text: &str, tx: &mut Tx) {
+    if state.workbench.is_some() {
+        customers().take_paste(state, text, tx);
+    }
+}
+
 fn records(g: &Gallery) -> &Records {
     &page_of(g).records
 }
@@ -732,9 +745,7 @@ fn records_panel(state: &Gallery, k: &Kit, tools: bool, wide: bool) -> El {
         let both = [filters(state, k, true), column_manager(state, k)];
         return side().w_full().h_full().children(both);
     }
-    let table = DataGrid::new("Customers", grid, grid_mut, records)
-        .on_event(|g: &mut Gallery, event, _| page_mut(g).grid_event(&event))
-        .build(state, k);
+    let table = customers().build(state, k);
     let main = col()
         .grow(1.0)
         .min_w(0.0)

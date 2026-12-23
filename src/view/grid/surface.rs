@@ -23,6 +23,13 @@ type Render = Rc<dyn Fn(&Id, &CellValue, &Kit) -> Option<El>>;
 pub(super) type Format = Rc<dyn Fn(&Id, &CellValue) -> String>;
 
 /// A table of the host's rows that the user can sort, arrange, select and edit.
+///
+/// # Paste
+///
+/// The paste keys work wherever the grid stands. A paste that does not come as a key, such as from
+/// the Edit menu of a window or from a browser, reaches only the root of the window, because Rune
+/// calls `on_paste` there alone. A host whose grid is not the root hands it on from its root:
+/// `.on_paste(|s, text, tx| { orders_grid().take_paste(s, text, tx); })`.
 #[must_use = "build gives the element"]
 pub struct DataGrid<S, R> {
     link: Link<S, R>,
@@ -112,6 +119,17 @@ impl<S: 'static, R: RowSource + 'static> DataGrid<S, R> {
     pub fn copy_options(mut self, options: WriteOptions) -> Self {
         self.link.options = options;
         self
+    }
+
+    /// Pastes text that the root of the window got, if the focus is in the grid; see
+    /// [the paste](DataGrid#paste). Whether the grid took the text.
+    pub fn take_paste(&self, s: &mut S, text: &str, tx: &mut Tx) -> bool {
+        let key = &(self.link.get)(s).key;
+        let focused = tx.focused().is_some_and(|focused| focused == key);
+        if focused {
+            self.link.paste(s, text, tx);
+        }
+        focused
     }
 
     /// The element, which takes the size its parent gives it.

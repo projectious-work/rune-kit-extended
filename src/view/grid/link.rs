@@ -249,6 +249,11 @@ impl<S: 'static, R: RowSource + 'static> Link<S, R> {
                     tx.copy(text);
                 }
             }
+            // Rune gives pasted text to the root alone, so a grid inside a page reads it itself.
+            _ if event.is_command('v') && !event.mods.alt && !event.mods.shift => {
+                let link = self.clone();
+                tx.read_clipboard(move |s: &mut S, content, tx| link.paste(s, content.text(), tx));
+            }
             _ => return false,
         }
         true

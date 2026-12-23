@@ -20,6 +20,10 @@ stay exact (`RKE-026` to `RKE-032`, `RKE-059`).
 - **Missing values come last in both directions**, as users expect from spreadsheets.
 - **A paste is one proposal.** It fits as a whole or nothing changes.
 - **Formulas are neutralized on export** by default, because a cell such as `=HYPERLINK(...)` runs in a spreadsheet.
+- **The host hands on a paste of its window.** Rune calls `on_paste` on the root or the modal root alone. The paste
+  keys work anywhere, because the grid reads the clipboard itself; a paste from an Edit menu or a browser needs
+  the host to call `DataGrid::take_paste` from its root (`DGR-041`). Rune needs a paste handler for a focused
+  element before the grid can do without.
 
 ## Open questions for the owner
 
