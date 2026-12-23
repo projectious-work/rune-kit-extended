@@ -62,6 +62,22 @@ impl Decimal {
         Ok(Decimal { mantissa, scale })
     }
 
+    /// The exact sum of many numbers with the largest of their scales, or `Overflow` when the sum
+    /// itself does not fit; a partial sum on the way there may be larger.
+    pub(super) fn sum(values: &[Decimal]) -> Result<Decimal, ModelError> {
+        let scale = values.iter().map(|d| d.scale).max().unwrap_or(0);
+        let mut total = Wide::default();
+        for value in values {
+            let mut lifted = Wide::from(value.mantissa);
+            for _ in value.scale..scale {
+                lifted = lifted.times_ten()?;
+            }
+            total = total.add(lifted)?;
+        }
+        let mantissa = total.narrow().ok_or(ModelError::Overflow)?;
+        Ok(Decimal { mantissa, scale })
+    }
+
     /// Reads digits with an optional minus sign and full stop, such as `-12.50`.
     pub fn parse(text: &str) -> Option<Decimal> {
         let (negative, digits) = match text.strip_prefix('-') {
@@ -80,6 +96,45 @@ impl Decimal {
         let sign = if negative { "-" } else { "" };
         let mantissa = format!("{sign}{whole}{fraction}").parse().ok()?;
         Some(Decimal { mantissa, scale })
+    }
+}
+
+/// A signed number of 256 bits, only as far as a sum needs it.
+#[derive(Clone, Copy, Default)]
+struct Wide {
+    high: i128,
+    low: u128,
+}
+
+impl Wide {
+    fn add(self, other: Wide) -> Result<Wide, ModelError> {
+        let (low, carry) = self.low.overflowing_add(other.low);
+        let high = self.high.checked_add(other.high);
+        let high = high.and_then(|h| h.checked_add(i128::from(carry)));
+        let high = high.ok_or(ModelError::Overflow)?;
+        Ok(Wide { high, low })
+    }
+
+    fn times_ten(self) -> Result<Wide, ModelError> {
+        let two = self.add(self)?;
+        let four = two.add(two)?;
+        four.add(four)?.add(two)
+    }
+
+    /// The number, if it fits 128 bits.
+    fn narrow(self) -> Option<i128> {
+        let low = self.low.cast_signed();
+        let extends = if low < 0 { -1 } else { 0 };
+        (self.high == extends).then_some(low)
+    }
+}
+
+impl From<i128> for Wide {
+    fn from(value: i128) -> Wide {
+        Wide {
+            high: if value < 0 { -1 } else { 0 },
+            low: value.cast_unsigned(),
+        }
     }
 }
 
@@ -138,6 +193,19 @@ mod tests {
         let top = Decimal::new(i128::MAX, 0).unwrap();
         assert_eq!(top.checked_add(d("1")), Err(ModelError::Overflow));
         assert_eq!(top.checked_add(d("0.1")), Err(ModelError::Overflow));
+    }
+
+    #[test]
+    fn dgr003_a_sum_overflows_only_when_the_total_does_not_fit() {
+        let top = Decimal::new(i128::MAX, 0).unwrap();
+        let low = Decimal::new(i128::MIN, 0).unwrap();
+        assert_eq!(Decimal::sum(&[top, d("1"), d("-1")]), Ok(top));
+        assert_eq!(Decimal::sum(&[low, d("-1"), d("1")]), Ok(low));
+        assert_eq!(Decimal::sum(&[top, d("1")]), Err(ModelError::Overflow));
+        // Lifting one value to the scale of another may leave 128 bits, too.
+        let tiny = Decimal::new(1, 38).unwrap();
+        assert_eq!(Decimal::sum(&[top, tiny, d(&format!("-{top}"))]), Ok(tiny));
+        assert_eq!(Decimal::sum(&[d("0.1"), d("0.20")]).unwrap().to_string(), "0.30");
     }
 
     #[test]
