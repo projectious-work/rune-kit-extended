@@ -28,7 +28,7 @@ state = "DashboardState::new(key, panels, layout) -> Result; set_layout(layout) 
 committed_state = ["layout: DashboardLayout"]
 transient_state = ["preview of a divider drag"]
 events = ["DashboardEvent::LayoutChanged(DashboardLayout)"]
-keys = { move_handle = "arrows: swap with the neighbor on that side, or go to that edge of the dashboard; with Shift: split the neighbor", divider = "arrows, Home and End", close_and_restore = "Enter or Space on the button" }
+keys = { move_handle = "arrows: swap with the neighbor on that side, or go to that edge of the dashboard; with Shift: split the neighbor and take the side of it that the arrow names", divider = "arrows, Home and End", close_and_restore = "Enter or Space on the button" }
 drop = "onto the middle of a panel: swap; onto an edge: split"
 roles = { root = "group", panel = "region, named by its title", handle = "button", divider = "separator" }
 
