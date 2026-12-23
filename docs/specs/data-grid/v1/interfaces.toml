@@ -50,7 +50,9 @@ used = ["duplicate_id", "unknown_id", "non_finite", "overflow", "limit_exceeded"
 # --- Delimited text: module model.export ---
 
 [export]
-write = "write(rows, Delimiter::{Csv, Tsv}, WriteOptions { header, neutralize_formulas }) -> String, as delimited_text"
+write = "write(rows of Field::{Text, Plain}, Delimiter::{Csv, Tsv}, WriteOptions { neutralize_formulas }) -> String, as delimited_text; the grid adds the header row"
+copy = "copy(&source, rows, columns, WriteOptions) -> String, as TSV without a header"
+paste = "paste(&source, rows, columns, text, ReadLimits) -> Result<Vec<CellChange>, ModelError>"
 read = "read(text, Delimiter, ReadLimits { bytes, cells }) -> Result<Vec<Vec<String>>, ModelError>"
 read_line_endings = "CRLF, LF and CR end a row outside quotes; a line ending at the end adds no row"
 
