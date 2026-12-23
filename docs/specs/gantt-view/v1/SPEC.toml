@@ -1,0 +1,6 @@
+slug = "gantt-view"
+kind = "feature"
+version = 1
+status = "draft"
+basis = ["rune-kit-extended-architecture@v2", "plot-engine@v1"]
+roadmap = ["F-13"]
