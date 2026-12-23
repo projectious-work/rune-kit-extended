@@ -66,12 +66,12 @@ On Linux, linking with `lld` is also much faster than with GNU `ld`; see
 [`compatibility.toml`](compatibility.toml) states which Rune revision, features,
 toolchain and platforms this version supports, and how far each platform was
 tested. A theme or an application that depends on Rune directly must use the same
-revision, `24916ef18c1ff7f7a22ba55e9cbd963193b0bb57`:
+revision, `6e57ad774e94b3409cd24ba138678b43e7e9ff5a`:
 
 ```toml
 [dependencies]
-rune = { git = "https://github.com/anomalyco/rune", rev = "24916ef18c1ff7f7a22ba55e9cbd963193b0bb57" }
-rune-kit = { git = "https://github.com/anomalyco/rune", rev = "24916ef18c1ff7f7a22ba55e9cbd963193b0bb57" }
+rune = { git = "https://github.com/anomalyco/rune", rev = "6e57ad774e94b3409cd24ba138678b43e7e9ff5a" }
+rune-kit = { git = "https://github.com/anomalyco/rune", rev = "6e57ad774e94b3409cd24ba138678b43e7e9ff5a" }
 ```
 
 ## Development
