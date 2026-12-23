@@ -2,5 +2,5 @@ slug = "core-charts"
 kind = "feature"
 version = 1
 status = "draft"
-basis = ["rune-kit-extended-architecture@v2", "plot-engine@v1"]
+basis = ["rune-kit-extended-architecture@v2"]
 roadmap = ["F-11"]

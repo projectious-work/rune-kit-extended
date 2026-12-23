@@ -76,3 +76,18 @@ which prevails for them.
 - **CHT-060** A chart of 100,000 samples SHALL repeat no step of the engine except the overlay while the pointer or the
   current item moves within the viewport (`RKA-031`), and SHALL NOT compute the summary or table again.
 - **CHT-061** No data and no input SHALL make a chart panic.
+
+## Security and data
+
+**External surfaces and trust boundaries (*STRIDE*):** the data of the host may come from anyone. *Tampering:* a
+description is checked whole before it is used, and an invalid one changes nothing (`CHT-001`, `CHT-005`). *Denial of
+service:* drawing depends on the size of the plot, the summary and table are computed once for each change
+(`CHT-060`), only visible rows are built (`CHT-013`), and no data make a chart panic (`CHT-061`). *Information
+disclosure:* errors name positions and identities, never values (`RKA-060`). *Spoofing*, *repudiation* and *elevation
+of privilege* do not apply: the host acts on events in its own process.
+
+**Data and class:** the samples, titles and labels of the host, in memory only; class set by the host. The summary and
+table show them to assistive technology as the chart shows them to the eye. **Retention and deletion:** nothing is
+stored. **Secrets, authentication, cryptography:** none.
+
+**Rules that do not apply (`PRF-036`):** `SDC-017` (no connections) and `SDC-018` (no cryptography).
