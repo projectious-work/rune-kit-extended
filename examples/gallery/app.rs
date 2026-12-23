@@ -208,7 +208,7 @@ impl Gallery {
         let (event, decided) = self.plots.input(scene, input);
         match event {
             Some(PlotEvent::Viewport(view)) => self.record_viewport(scene, view),
-            Some(PlotEvent::Proposal(_)) | None => {}
+            Some(PlotEvent::Proposal(_) | PlotEvent::Range(_)) | None => {}
         }
         if let Some(decided) = decided {
             self.record_proposal(&decided);
