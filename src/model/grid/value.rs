@@ -87,8 +87,10 @@ impl CellValue {
             (CellValue::Date(a), CellValue::Date(b)) => a.cmp(b),
             (CellValue::Instant(a), CellValue::Instant(b)) => a.cmp(b),
             (CellValue::Text(a), CellValue::Text(b)) => {
-                let lower = |s: &str| s.chars().flat_map(char::to_lowercase).collect::<String>();
-                lower(a).cmp(&lower(b)).then_with(|| a.cmp(b))
+                let lower = a.chars().flat_map(char::to_lowercase);
+                lower
+                    .cmp(b.chars().flat_map(char::to_lowercase))
+                    .then_with(|| a.cmp(b))
             }
             _ => self.rank().cmp(&other.rank()),
         }
