@@ -11,7 +11,7 @@ links that the host allows. The document can come from anyone, so nothing in it 
 
 | In | Out |
 |---|---|
-| View, outline, search with next and previous match | Editing (F-27, `RKE-065`) |
+| View, outline, search with next and previous match | Editing (F-32, `RKE-065`) |
 | Links as events; images through a resolver of the host | Loading files or addresses |
 | Registration of block renderers for one document | Charts and plans in documents, diagrams (their own features) |
 
