@@ -8,8 +8,9 @@ use super::Story;
 use crate::model::base::Id;
 use crate::view::messages::Messages;
 use crate::view::patterns::{
-    Breadcrumbs, Command, Crumb, Pagination, StatePanel, Step, StepState, Stepper, command_panel,
-    command_row, story_form,
+    Breadcrumbs, Command, Conflict, ConflictList, ConflictVersion, ConnectionState,
+    ConnectionStatus, Crumb, Pagination, PermissionNotice, SaveState, SaveStatus, SessionExpired,
+    StatePanel, Step, StepState, Stepper, command_panel, command_row, story_form,
 };
 
 const fn story(
@@ -38,6 +39,12 @@ fn page(kit: &Kit, content: El) -> El {
 
 /// The stories in the order of the specification.
 pub(super) fn stories() -> Vec<Story> {
+    let mut all = navigation();
+    all.extend(session());
+    all
+}
+
+fn navigation() -> Vec<Story> {
     vec![
         Story {
             states: &["page 5 of 10"],
@@ -128,6 +135,90 @@ pub(super) fn stories() -> Vec<Story> {
             )
         },
     ]
+}
+
+/// The stories of connection and session states (`connection-states`).
+fn session() -> Vec<Story> {
+    vec![
+        Story {
+            states: &["offline"],
+            expected: &[("status", "You are offline"), ("button", "Try again")],
+            ..story(
+                "patterns.connection.offline",
+                "ConnectionStatus",
+                "offline",
+                offline,
+            )
+        },
+        Story {
+            states: &["failed"],
+            expected: &[("alert", "Changes not saved: 2"), ("button", "Try again")],
+            ..story("patterns.save.failed", "SaveStatus", "failed", save_failed)
+        },
+        Story {
+            states: &["one conflict"],
+            expected: &[
+                ("status", "Changes in conflict: 1"),
+                ("button", "Keep mine: Delivery date"),
+                ("button", "Take theirs: Delivery date"),
+            ],
+            ..story("patterns.conflicts.one", "ConflictList", "one", conflicts)
+        },
+        Story {
+            states: &["refused"],
+            controls: &[],
+            expected: &[("status", "Delete is not available. Only owners may delete.")],
+            ..story(
+                "patterns.permission.refused",
+                "PermissionNotice",
+                "refused",
+                permission,
+            )
+        },
+        Story {
+            states: &["expired"],
+            expected: &[("alert", "Your session has expired"), ("button", "Sign in")],
+            ..story(
+                "patterns.session.expired",
+                "SessionExpired",
+                "expired",
+                expired,
+            )
+        },
+    ]
+}
+
+fn offline(kit: &Kit) -> El {
+    let line = ConnectionStatus::new("connection", ConnectionState::Offline);
+    page(kit, line.idle().build(kit))
+}
+
+fn save_failed(kit: &Kit) -> El {
+    let line = SaveStatus::new("save", SaveState::Failed { count: 2 });
+    page(kit, line.idle().build(kit))
+}
+
+fn conflicts(kit: &Kit) -> El {
+    let version = |value: &str, detail: &str| ConflictVersion {
+        value: value.into(),
+        detail: Some(detail.into()),
+    };
+    let all = [Conflict {
+        id: Id::new("date"),
+        title: "Delivery date".into(),
+        mine: version("12 May", "You, today at 09:14"),
+        theirs: version("19 May", "Sam, today at 09:20"),
+    }];
+    page(kit, ConflictList::new("conflicts", &all).idle().build(kit))
+}
+
+fn permission(kit: &Kit) -> El {
+    let notice = PermissionNotice::new("permission", "Delete", "Only owners may delete.");
+    page(kit, notice.build(kit))
+}
+
+fn expired(kit: &Kit) -> El {
+    page(kit, SessionExpired::new("session").idle().build(kit))
 }
 
 /// The content of the palette; the story has no host, so it shows the panel without the overlay.

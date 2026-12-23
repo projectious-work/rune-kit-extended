@@ -28,6 +28,9 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Story catalogue `view.stories` (feature `stories`) with one specimen for each token group.
 - Pagination, breadcrumbs, a stepper and one look for loading, empty, no-result and failed data in
   `view.patterns`; every text comes from `view.messages::Messages`, which a host can replace.
+- Connection and session states in `view.patterns`: online, connecting and offline, what is being saved,
+  conflicts with both values side by side, the reason for a refused action and an expired session. The
+  application does the networking and the sign-in.
 - Forms (`model.form`, `view.patterns::Form`, feature `patterns`): conditional fields, immediate, cross-field
   and asynchronous validation, errors linked to their field, and focus on the first invalid field on submit.
 - Grid analysis (feature `data-grid`): groups that fold, grouping from the column manager, totals that stay

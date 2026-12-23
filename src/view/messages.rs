@@ -64,6 +64,40 @@ pub struct Messages {
     pub no_results: String,
     /// The title when loading failed.
     pub failed: String,
+    /// The connection works.
+    pub connection_online: String,
+    /// The connection is being set up.
+    pub connection_connecting: String,
+    /// There is no connection.
+    pub connection_offline: String,
+    /// Nothing is left to save.
+    pub save_saved: String,
+    /// Changes on their way; knows `{count}`.
+    pub save_saving: String,
+    /// Changes not sent yet; knows `{count}`.
+    pub save_waiting: String,
+    /// Changes that could not be saved; knows `{count}`.
+    pub save_failed: String,
+    /// The button for another try.
+    pub retry: String,
+    /// The count of conflicts; knows `{count}`.
+    pub conflicts: String,
+    /// The heading of the user's value.
+    pub conflict_mine: String,
+    /// The heading of the other value.
+    pub conflict_theirs: String,
+    /// The button that keeps the user's value.
+    pub conflict_keep_mine: String,
+    /// The button that takes the other value.
+    pub conflict_take_theirs: String,
+    /// The name of a decision button; knows `{decision}` and `{title}`.
+    pub conflict_decision: String,
+    /// A refused action; knows `{action}`.
+    pub permission_denied: String,
+    /// The title when the session is over.
+    pub session_expired: String,
+    /// The button that signs in again.
+    pub sign_in: String,
     /// The name of the command palette.
     pub command_palette: String,
     /// The name and hint of its search field.
@@ -181,6 +215,23 @@ impl Default for Messages {
             empty: "Nothing here yet".into(),
             no_results: "No results".into(),
             failed: "This could not be loaded".into(),
+            connection_online: "Online".into(),
+            connection_connecting: "Connecting".into(),
+            connection_offline: "You are offline".into(),
+            save_saved: "All changes saved".into(),
+            save_saving: "Saving changes: {count}".into(),
+            save_waiting: "Changes waiting to be saved: {count}".into(),
+            save_failed: "Changes not saved: {count}".into(),
+            retry: "Try again".into(),
+            conflicts: "Changes in conflict: {count}".into(),
+            conflict_mine: "Yours".into(),
+            conflict_theirs: "Theirs".into(),
+            conflict_keep_mine: "Keep mine".into(),
+            conflict_take_theirs: "Take theirs".into(),
+            conflict_decision: "{decision}: {title}".into(),
+            permission_denied: "{action} is not available".into(),
+            session_expired: "Your session has expired".into(),
+            sign_in: "Sign in".into(),
             command_palette: "Command palette".into(),
             command_search: "Search commands".into(),
             command_list: "Commands".into(),

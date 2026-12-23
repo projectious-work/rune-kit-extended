@@ -9,10 +9,16 @@ use std::rc::Rc;
 
 use rune::{Tx, TxHandler};
 
+mod banner;
 mod breadcrumbs;
 mod command_palette;
+mod conflict;
+mod connection;
 mod form;
 mod pagination;
+mod permission;
+mod save;
+mod session;
 mod state_panel;
 mod stepper;
 
@@ -22,10 +28,15 @@ pub use command_palette::{
 };
 #[cfg(feature = "stories")]
 pub(in crate::view) use command_palette::{command_row, panel as command_panel};
+pub use conflict::{Conflict, ConflictChoice, ConflictEvent, ConflictList, ConflictVersion};
+pub use connection::{ConnectionState, ConnectionStatus};
 #[cfg(feature = "stories")]
 pub(super) use form::story_form;
 pub use form::{Form, FormEdits};
 pub use pagination::Pagination;
+pub use permission::PermissionNotice;
+pub use save::{SaveState, SaveStatus};
+pub use session::SessionExpired;
 pub use state_panel::{StatePanel, loadable};
 pub use stepper::{Step, StepState, Stepper};
 
