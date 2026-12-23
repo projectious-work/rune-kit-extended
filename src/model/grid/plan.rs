@@ -4,6 +4,7 @@ use std::cmp::Ordering;
 use std::collections::BTreeSet;
 
 use super::config::contains;
+use super::value::SortKey;
 use super::{Aggregate, CellValue, ViewConfig};
 use crate::model::base::{Id, ModelError};
 
@@ -183,11 +184,13 @@ pub fn plan(
         .chain(sorts.map(|s| (&s.column, s.descending)))
         .collect();
     // Each value is read once, not at every comparison.
-    let mut sorted: Vec<(Vec<CellValue>, usize)> = rows
+    let mut sorted: Vec<(Vec<SortKey>, usize)> = rows
         .iter()
         .map(|&row| {
             (
-                keys.iter().map(|(id, _)| source.value(row, id)).collect(),
+                keys.iter()
+                    .map(|(id, _)| SortKey::new(source.value(row, id)))
+                    .collect(),
                 row,
             )
         })
@@ -239,7 +242,7 @@ impl<R: RowSource> Maker<'_, R> {
     /// Adds the lines of `rows`, whose first values are those of the groups.
     fn lines(
         &self,
-        rows: &[(Vec<CellValue>, usize)],
+        rows: &[(Vec<SortKey>, usize)],
         depth: usize,
         out: &mut Vec<PlanRow>,
     ) -> Result<(), ModelError> {
@@ -247,7 +250,7 @@ impl<R: RowSource> Maker<'_, R> {
             out.extend(rows.iter().map(|(_, row)| PlanRow::Data { row: *row }));
             return Ok(());
         };
-        let same = |a: &(Vec<CellValue>, usize), b: &(Vec<CellValue>, usize)| {
+        let same = |a: &(Vec<SortKey>, usize), b: &(Vec<SortKey>, usize)| {
             a.0[depth].compare(&b.0[depth]) == Ordering::Equal
         };
         for part in rows.chunk_by(same) {
@@ -255,7 +258,7 @@ impl<R: RowSource> Maker<'_, R> {
             out.push(PlanRow::Group {
                 depth,
                 column: column.clone(),
-                value: part[0].0[depth].clone(),
+                value: part[0].0[depth].value.clone(),
                 count: part.len(),
                 aggregates: aggregates(self.source, self.columns, &of)?,
             });

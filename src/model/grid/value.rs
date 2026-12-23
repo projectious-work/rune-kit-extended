@@ -95,11 +95,36 @@ impl CellValue {
             _ => self.rank().cmp(&other.rank()),
         }
     }
+}
+
+/// A value prepared for many comparisons: the lower case of a text is computed once.
+pub(super) struct SortKey {
+    pub(super) value: CellValue,
+    lower: Option<String>,
+}
+
+impl SortKey {
+    pub(super) fn new(value: CellValue) -> SortKey {
+        let lower = match &value {
+            CellValue::Text(text) => Some(text.chars().flat_map(char::to_lowercase).collect()),
+            _ => None,
+        };
+        SortKey { value, lower }
+    }
+
+    /// The same order as [`CellValue::compare`].
+    pub(super) fn compare(&self, other: &SortKey) -> Ordering {
+        match (&self.lower, &other.lower) {
+            // The bytes of UTF-8 have the order of the code points.
+            (Some(a), Some(b)) if a != b => a.cmp(b),
+            _ => self.value.compare(&other.value),
+        }
+    }
 
     /// The order in a sorted column: missing values stay last when it descends.
-    pub fn compare_in(&self, other: &CellValue, descending: bool) -> Ordering {
+    pub(super) fn compare_in(&self, other: &SortKey, descending: bool) -> Ordering {
         let order = self.compare(other);
-        if descending && !self.is_missing() && !other.is_missing() {
+        if descending && !self.value.is_missing() && !other.value.is_missing() {
             order.reverse()
         } else {
             order
@@ -129,7 +154,7 @@ impl fmt::Display for CellValue {
 
 #[cfg(test)]
 mod tests {
-    use super::{CellValue, Finite};
+    use super::{CellValue, Finite, SortKey};
     use crate::model::base::ModelError;
     use crate::model::grid::Decimal;
     use crate::model::time::{Date, Instant};
@@ -172,6 +197,8 @@ mod tests {
         for (i, a) in all.iter().enumerate() {
             for (j, b) in all.iter().enumerate() {
                 assert_eq!(a.compare(b), i.cmp(&j), "{a:?} {b:?}");
+                let keys = [a, b].map(|v| SortKey::new(v.clone()));
+                assert_eq!(keys[0].compare(&keys[1]), i.cmp(&j), "{a:?} {b:?}");
             }
         }
         assert_eq!(
@@ -182,12 +209,14 @@ mod tests {
 
     #[test]
     fn dgr002_missing_stays_last_when_descending() {
-        let mut all = [
+        let all = [
             CellValue::Missing,
             CellValue::Integer(1),
             CellValue::Integer(2),
         ];
+        let mut all = all.map(SortKey::new);
         all.sort_by(|a, b| a.compare_in(b, true));
+        let all = all.map(|key| key.value);
         let wanted = [
             CellValue::Integer(2),
             CellValue::Integer(1),
