@@ -235,7 +235,7 @@ fn planning(kit: &Kit) -> El {
             ("summary", Value::Color(t.summary)),
             ("milestone", Value::Color(t.milestone)),
             ("baseline", Value::Color(t.baseline)),
-            ("progress", Value::Color(t.progress)),
+            ("open", Value::Color(t.open)),
             ("dependency", Value::Color(t.dependency)),
             ("today", Value::Color(t.today)),
             ("conflict", Value::Color(t.conflict)),

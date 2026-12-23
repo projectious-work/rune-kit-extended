@@ -246,3 +246,22 @@ fn gnt021_to_gnt024_the_layout_draws_the_shown_rows_only() {
     assert_eq!(count_of(&drawn, PaintRole::NonWorking), 0);
     assert_eq!(count_of(&drawn, PaintRole::Today), 0);
 }
+
+#[test]
+fn gnt021_finished_work_is_solid_and_open_work_hollow() {
+    let widths = |done: f32| {
+        let mut out = Vec::new();
+        super::layout::open(10.0, 104.0, 0.0, 6.0, done, &mut out);
+        let part = |p: &Primitive| match p {
+            Primitive::Rect { rect, role, .. } => {
+                assert_eq!(*role, PaintRole::Open);
+                *rect
+            }
+            _ => unreachable!(),
+        };
+        out.iter().map(part).collect::<Vec<_>>()
+    };
+    assert_eq!(widths(1.0).len(), 0, "all of it is solid");
+    assert_eq!(widths(0.0).len(), 1);
+    assert_ne!(widths(0.25), widths(0.75));
+}

@@ -25,7 +25,7 @@ pub(super) struct Paints {
     hover: Color,
     annotation: Color,
     preview: Color,
-    /// Non-working time, summary, milestone, progress, dependency, today and pending.
+    /// Non-working time, summary, milestone, open part, dependency, today and pending.
     plan: [Color; 7],
 }
 
@@ -53,7 +53,7 @@ impl Paints {
                 planning.non_working,
                 planning.summary,
                 planning.milestone,
-                planning.progress,
+                planning.open,
                 planning.dependency,
                 planning.today,
                 planning.pending,
@@ -83,7 +83,7 @@ impl Paints {
             PaintRole::NonWorking => self.plan[0],
             PaintRole::Summary => self.plan[1],
             PaintRole::Milestone => self.plan[2],
-            PaintRole::Progress => self.plan[3],
+            PaintRole::Open => self.plan[3],
             PaintRole::Dependency => self.plan[4],
             PaintRole::Today => self.plan[5],
             PaintRole::Pending => self.plan[6],

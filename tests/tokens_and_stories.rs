@@ -57,7 +57,7 @@ group!(chart, ChartTokens,
     arrays: series;
     sizes: line_width, marker_size);
 group!(planning, PlanningTokens,
-    colors: working, non_working, label, task, summary, milestone, baseline, progress, dependency, today, conflict, preview, pending;
+    colors: working, non_working, label, task, summary, milestone, baseline, open, dependency, today, conflict, preview, pending;
     arrays: ;
     sizes: bar_height);
 group!(document, DocumentTokens,

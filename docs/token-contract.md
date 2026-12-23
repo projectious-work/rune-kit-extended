@@ -83,7 +83,7 @@ Feature `planning`; also compiled with `charts-core`, for the plot surface.
 | `summary` | Summary bar | `Color` | — | `c.icon_base` | light and dark; needs 3:1 | the neutral derivation applies |
 | `milestone` | Milestone | `Color` | — | `c.warning.icon` | light and dark; needs 3:1 | the neutral derivation applies |
 | `baseline` | Planned position before changes | `Color` | — | `c.icon_faint` | light and dark; needs 3:1 | the neutral derivation applies |
-| `progress` | Finished part, drawn on the task bar | `Color` | — | `c.bg_base` | light and dark; needs 3:1 on `task` | the neutral derivation applies |
+| `open` | Part that is still open, drawn on the task bar | `Color` | — | `c.bg_base` | light and dark; needs 3:1 on `task` | the neutral derivation applies |
 | `dependency` | Line between tasks | `Color` | — | `c.icon_muted` | light and dark; needs 3:1 | the neutral derivation applies |
 | `today` | Line of the current day | `Color` | — | `c.danger.icon` | light and dark; needs 3:1 | the neutral derivation applies |
 | `conflict` | Sign of a conflict | `Color` | — | `c.danger.icon` | light and dark; needs 3:1 | the neutral derivation applies |

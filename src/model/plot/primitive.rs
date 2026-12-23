@@ -36,8 +36,8 @@ pub enum PaintRole {
     Summary,
     /// A milestone.
     Milestone,
-    /// The finished part of a task, on its bar.
-    Progress,
+    /// The part of a task that is still open, on its bar.
+    Open,
     /// A line between two tasks.
     Dependency,
     /// The line of the current day.

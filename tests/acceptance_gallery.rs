@@ -54,12 +54,16 @@ const PAGES: [(&str, &str); 10] = [
     ("workbench", "Workbenches"),
     ("scenes", "Scenes and simulation"),
 ];
-const PLANNED: [(&str, &str); 2] = [
-    ("planning", "F-13, F-18, F-19"),
-    ("scenes", "F-49, F-50, F-51, F-52, F-53, F-54"),
-];
+const PLANNED: [(&str, &str); 1] = [("scenes", "F-49, F-50, F-51, F-52, F-53, F-54")];
 /// The areas that have a component: the notice of `planned_notice` is gone.
-const BUILT: [&str; 5] = ["patterns", "data-grid", "charts", "documents", "workbench"];
+const BUILT: [&str; 6] = [
+    "patterns",
+    "data-grid",
+    "charts",
+    "planning",
+    "documents",
+    "workbench",
+];
 const SCENES: [&str; 4] = ["mixed", "large", "candles", "gantt"];
 const APPEARANCES: [&str; 2] = ["light", "dark"];
 const EVERY_SCENE: [&str; 5] = ["Zoom in", "Zoom out", "Earlier", "Later", "Reset"];

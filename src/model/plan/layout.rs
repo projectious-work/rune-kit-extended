@@ -7,10 +7,10 @@ use crate::model::base::Id;
 use crate::model::plot::{MarkerShape, PaintRole, Primitive, Span, StrokePattern};
 use crate::model::time::{DAY_MS, Date, Unit, WorkCalendar, ticks};
 
-/// The height of a summary bar, the length of the points at its ends and the height of progress.
+/// The height of a summary bar, the length of the points at its ends and the height of the open part.
 const SUMMARY: f32 = 8.0;
 const POINT: f32 = 6.0;
-const DONE: f32 = 6.0;
+const OPEN: f32 = 6.0;
 /// The length of the piece of a dependency line that leaves or reaches a task.
 const STUB: f32 = 8.0;
 /// Half the length and width of an arrow head.
@@ -208,15 +208,7 @@ fn mark(task: &Scheduled, top: f32, pending: bool, frame: &Frame, out: &mut Vec<
                 height,
                 PaintRole::Task,
             ));
-            if done > 0.0 && width > 4.0 {
-                out.push(rect(
-                    left + 2.0,
-                    middle - DONE / 2.0,
-                    (width - 4.0) * done,
-                    DONE,
-                    PaintRole::Progress,
-                ));
-            }
+            open(left, width, middle - OPEN / 2.0, OPEN, done, out);
         }
     }
     if pending {
@@ -248,13 +240,27 @@ fn summary(left: f32, width: f32, middle: f32, done: f32, out: &mut Vec<Primitiv
             role: PaintRole::Summary,
         });
     }
-    if done > 0.0 && width > 4.0 {
+    open(left, width, top + 2.5, SUMMARY - 5.0, done, out);
+}
+
+/// The part of a bar that is still open: hollow, so that finished work is solid.
+pub(super) fn open(
+    left: f32,
+    width: f32,
+    top: f32,
+    height: f32,
+    done: f32,
+    out: &mut Vec<Primitive>,
+) {
+    let inside = width - 4.0;
+    let rest = inside * (1.0 - done);
+    if rest > 0.0 {
         out.push(rect(
-            left + 2.0,
-            top + 2.5,
-            (width - 4.0) * done,
-            SUMMARY - 5.0,
-            PaintRole::Progress,
+            left + 2.0 + inside - rest,
+            top,
+            rest,
+            height,
+            PaintRole::Open,
         ));
     }
 }

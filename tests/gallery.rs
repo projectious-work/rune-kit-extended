@@ -181,14 +181,30 @@ fn every_page_renders_in_every_appearance_with_its_roles_and_names() {
 #[test]
 fn a_page_without_a_component_says_what_is_planned() {
     let mut rt = run(false);
-    let page = Page::from_id("planning").unwrap();
+    let page = Page::from_id("scenes").unwrap();
     shows(&mut rt, page);
-    rt.click_by_role("button", "Planning");
+    rt.click_by_role("button", "Scenes and simulation");
     assert!(
         rt.accessibility_json()
             .to_string()
-            .contains("Planned: F-13, F-18, F-19.")
+            .contains("Planned: F-49, F-50, F-51, F-52, F-53, F-54.")
     );
+}
+
+#[test]
+fn gnt_the_page_planning_folds_a_phase() {
+    let mut rt = run(false);
+    shows(&mut rt, Page::from_id("planning").unwrap());
+    for title in ["Design", "Research", "Release"] {
+        assert!(tree(&rt).contains(title), "{title}");
+    }
+    let row = "Interface";
+    assert!(tree(&rt).contains(row));
+    click(&mut rt, "gantt");
+    press(&mut rt, Key::Home);
+    press(&mut rt, Key::Left);
+    assert!(!tree(&rt).contains("Research"));
+    assert_eq!(shown_text(&rt, "planning/said"), "Folded: design");
 }
 
 #[test]
@@ -522,8 +538,8 @@ fn the_data_grid_page_folds_groups_and_undoes_an_edit() {
         press(&mut rt, key, Mods::default());
     }
     let mut said = Vec::new();
-    for key in ["z", "z", "y"] {
-        press(&mut rt, Key::Text(key.into()), ctrl);
+    for key in ['z', 'z', 'y'] {
+        press(&mut rt, Key::Command(key), ctrl);
         said.push(shown_text(&rt, "orders/said"));
     }
     assert_eq!(

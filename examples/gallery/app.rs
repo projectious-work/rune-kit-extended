@@ -12,6 +12,7 @@ mod overview;
 mod pages;
 mod parts;
 mod patterns;
+mod planning;
 mod platform;
 mod plot_view;
 mod plots;
@@ -79,6 +80,7 @@ pub struct Gallery {
     parts: parts::Parts,
     patterns: patterns::Patterns,
     charts: Option<charts::Charts>,
+    planning: planning::Planning,
     workbench: Option<Workbench>,
     video: Video,
     log: Log,
@@ -106,6 +108,7 @@ impl Gallery {
             parts: parts::Parts::new(),
             patterns: patterns::Patterns::new(),
             charts: charts::Charts::new(),
+            planning: planning::Planning::new(),
             workbench: Workbench::new(),
             // A unit struct only where Rune has no player.
             #[allow(clippy::default_constructed_unit_structs)]
@@ -421,6 +424,7 @@ fn content(state: &Gallery, cx: &mut Cx<Gallery>, k: &rune_kit::Kit) -> El {
         Page::DataGrid => parts::grid_page(state, k),
         Page::Documents => parts::document_page(state, k),
         Page::Charts => charts::page(state, k),
+        Page::Planning => planning::page(state, k),
         Page::Workbench => workbench::page(state, k, cx.window_size().0),
         Page::Planned(planned) => overview::planned(k, planned),
     };
@@ -435,7 +439,7 @@ fn content(state: &Gallery, cx: &mut Cx<Gallery>, k: &rune_kit::Kit) -> El {
         .child(inner);
     // These scroll by themselves and need the height of the window.
     let region = match page {
-        Page::DataGrid | Page::Documents | Page::Workbench => region,
+        Page::DataGrid | Page::Documents | Page::Planning | Page::Workbench => region,
         _ => region.scroll(ScrollSpec::default()),
     };
     region.focus_ring(2.0, -2.0, k.c.border_focus)

@@ -489,7 +489,7 @@ fn gra035_the_keys_undo_and_redo_through_the_host() {
     press_with(&mut rt, Key::Command('z'), ctrl);
     assert_eq!(events(&mut rt), [DataGridEvent::Undo]);
     assert_eq!(amount(&rt), "10.00");
-    press_with(&mut rt, Key::Text("Z".into()), shift);
+    press_with(&mut rt, Key::Command('z'), shift);
     assert_eq!(events(&mut rt), [DataGridEvent::Redo]);
     assert_eq!(amount(&rt), "3.25");
     press_with(&mut rt, Key::Command('z'), ctrl);
