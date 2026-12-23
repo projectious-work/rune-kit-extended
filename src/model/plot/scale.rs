@@ -117,8 +117,8 @@ impl Scale {
 
     /// Ticks about `target` apart at most; a `target` of 0 is read as 1. A band axis has one
     /// tick at the middle of every band from 0 on that intersects the window. A logarithmic axis
-    /// has ticks at powers of ten, see [`Scale::log_ticks`]; it has none if its window does not
-    /// start above zero.
+    /// has ticks at powers of ten, with 2 and 5 times each power where those fit; it has none if
+    /// its window does not start above zero.
     pub fn ticks(&self, target: u32) -> Ticks {
         let target = target.clamp(1, MOST_TICKS);
         let raw = self.window.width() / f64::from(target);
