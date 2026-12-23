@@ -13,6 +13,8 @@ mod chart;
 mod input;
 mod labels;
 mod paint;
+#[cfg(feature = "planning")]
+mod plan;
 mod surface;
 
 #[cfg(test)]
@@ -22,4 +24,6 @@ mod tests;
 pub(crate) use chart::{clipped, measure, sparkline_canvas, swatch};
 #[cfg(feature = "charts-core")]
 pub(crate) use labels::{instant_text, number_text};
+#[cfg(feature = "planning")]
+pub(crate) use plan::{clip, plan_axis, scroll_beside};
 pub use surface::{LabelPlace, PlotSurface};

@@ -1,5 +1,16 @@
-//! Module `view.planning`.
+//! Module `view.planning`: the Gantt view (`gantt-view`).
 //!
-//! Will provide: GanttView; RoadmapView; CalendarView; ResourceView; their state and event types.
+//! [`GanttView`] shows a [`Plan`] as a tree of tasks beside a calendar axis. A host keeps a
+//! [`GanttState`] and gets a [`GanttEvent`] for each thing the user did. The view changes no task.
+//! RoadmapView, CalendarView and ResourceView come with their features.
 //!
-//! Empty until the feature that implements it.
+//! [`Plan`]: crate::model::plan::Plan
+
+mod gantt;
+mod link;
+mod parts;
+mod state;
+mod text;
+
+pub use gantt::GanttView;
+pub use state::{GanttEvent, GanttState, Zoom};

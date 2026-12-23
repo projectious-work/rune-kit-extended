@@ -126,6 +126,33 @@ pub enum ModelError {
         /// The version that was found.
         version: u32,
     },
+    /// A time zone name that the built-in database does not have.
+    #[error("the time zone is unknown")]
+    UnknownZone,
+    /// A dependency lag beyond 3,650 days.
+    #[error("the lag of the dependency at index {index} is too long")]
+    InvalidLag {
+        /// Which dependency.
+        index: usize,
+    },
+    /// Dependencies that form a cycle.
+    #[error("the dependencies form a cycle")]
+    DependencyCycle {
+        /// The tasks in it, in its order.
+        ids: Vec<Id>,
+    },
+    /// Tasks that are their own ancestors.
+    #[error("the parents of tasks form a cycle")]
+    ParentCycle {
+        /// The tasks in it.
+        ids: Vec<Id>,
+    },
+    /// A progress outside 0 to 1. A progress that is not a number is [`ModelError::NonFinite`].
+    #[error("the progress of the task at index {index} is outside 0 to 1")]
+    InvalidProgress {
+        /// Which task.
+        index: usize,
+    },
 }
 
 impl ModelError {
@@ -144,6 +171,12 @@ impl ModelError {
             ModelError::InvalidNumber { .. } => "invalid_number",
             ModelError::PasteShape => "paste_shape",
             ModelError::UnsupportedVersion { .. } => "unsupported_version",
+            ModelError::UnknownZone => "unknown_zone",
+            ModelError::InvalidLag { .. } => "invalid_lag",
+            ModelError::DependencyCycle { .. } | ModelError::ParentCycle { .. } => {
+                "dependency_cycle"
+            }
+            ModelError::InvalidProgress { .. } => "invalid_domain",
         }
     }
 }

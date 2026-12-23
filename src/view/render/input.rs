@@ -73,3 +73,21 @@ pub(super) fn wire<S: 'static>(
         true
     })
 }
+
+/// Makes `element` pass the wheel over it to `handler` as an input of a plot beside it, whose
+/// position means nothing then.
+#[cfg(feature = "planning")]
+pub(super) fn wheel<S: 'static>(
+    element: El,
+    handler: impl Fn(&mut S, PlotInput, &mut Tx) + 'static,
+) -> El {
+    element.on_wheel(move |s: &mut S, e: WheelEvent, tx| {
+        let input = PlotInput::Wheel {
+            at: [0.0, 0.0],
+            dx: e.dx,
+            dy: e.dy,
+        };
+        handler(s, input, tx);
+        true
+    })
+}
