@@ -10,7 +10,7 @@
 ## J2 Areas and gaps
 
 1. An area with a missing value in the middle is drawn as two areas; bridged it is one, and the hit test at the gap
-   gives a neighbour (`PLE-010`, `PLE-011`).
+   gives a neighbour within the 8 points of the trial's rule, never the missing value (`PLE-010`, `PLE-011`).
 2. 100,000 samples give at most four points per pixel column (`PLE-012`).
 
 ## J3 New data

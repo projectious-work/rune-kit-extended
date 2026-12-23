@@ -18,7 +18,7 @@ narrow = "a window that holds fewer than two of these gets the ticks of a linear
 [layer]
 constructors = ["Layer::area(id: Id, samples: Arc<[Sample]>, base: f64) -> Result<Layer, ModelError>"]
 methods = ["Layer::bridged(self) -> Layer: lines and areas only, no effect on others"]
-area_errors = "those of a line, and non_finite for a base that is not finite"
+area_errors = "those of a line, and before them non_finite with index 0 for a base that is not finite"
 
 [plot_state]
 methods = [
@@ -43,7 +43,7 @@ intervals = "in both modes a drag that starts on an interval moves it"
 
 [step]
 variants = ["Next", "Previous", "First", "Last", "NextLayer", "PreviousLayer"]
-start = "without a current item every step starts at the first present item inside the viewport of the first layer"
+start = "without a current item every step starts at the first present item inside the viewport, in the order of the layers; if none is inside, at the first present item"
 ends = "at the last item Next returns that item again; no wrapping"
 
 [plot_event]
@@ -82,3 +82,4 @@ label_place = ["Beside (default)", "Inside"]
 left = "the widest label of the y ticks and 6 points, rounded up to a multiple of 8 points"
 bottom = "the height of one label and 4 points"
 most = "left at most a third of the width; without room for a plot of 40 by 40 points the labels are left out"
+ends = "an x label at an edge is moved inside the surface and left out if it then comes too close to another"
