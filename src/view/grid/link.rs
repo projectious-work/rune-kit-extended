@@ -30,6 +30,22 @@ impl CellEdit {
     }
 }
 
+/// The event of a key that asks for an edit back or again.
+fn history_key(event: &KeyEvent) -> Option<DataGridEvent> {
+    let Key::Text(c) = &event.key else {
+        return None;
+    };
+    if !(event.mods.cmd || event.mods.ctrl) || event.mods.alt {
+        return None;
+    }
+    match c.to_ascii_lowercase().as_str() {
+        "z" if event.mods.shift => Some(DataGridEvent::Redo),
+        "z" => Some(DataGridEvent::Undo),
+        "y" if event.mods.ctrl => Some(DataGridEvent::Redo),
+        _ => None,
+    }
+}
+
 /// Draws the editor of the host for a value.
 pub(super) type Editors = BTreeMap<Id, Rc<dyn Fn(&CellValue, &Kit, CellEdit) -> El>>;
 
@@ -151,7 +167,23 @@ impl<S: 'static, R: RowSource + 'static> Link<S, R> {
         }
     }
 
+    /// Folds or opens the group of a line and reports it.
+    pub(super) fn fold(&self, s: &mut S, key: &str, open: bool, tx: &mut Tx) {
+        if self.with(s, |state, source| state.fold(source, key, open)) {
+            let folded = (self.get)(s).collapsed();
+            self.send(s, DataGridEvent::CollapsedChanged(folded), tx);
+        }
+    }
+
+    /// Opens the editor of the cursor, or folds or opens the group of the cursor.
     pub(super) fn open(&self, s: &mut S, tx: &mut Tx) {
+        let state = (self.get)(s);
+        let cursor = state.table.cursor().map(str::to_owned);
+        let group = cursor.and_then(|key| Some((state.group_open(&key)?, key)));
+        if let Some((open, key)) = group {
+            self.fold(s, &key, !open, tx);
+            return;
+        }
         if self.with(s, |state, source| state.open_editor(source, &self.editors)) {
             let key = format!("{}/editor", (self.get)(s).key);
             tx.focus_when_shown(key, false);
@@ -165,7 +197,17 @@ impl<S: 'static, R: RowSource + 'static> Link<S, R> {
             return self.editor_key(s, event, tx);
         }
         let plain = !(event.mods.cmd || event.mods.ctrl || event.mods.alt);
+        let on_group = state
+            .table
+            .cursor()
+            .is_some_and(|key| state.group_open(key).is_some());
+        if let Some(step) = history_key(event).filter(|_| self.emit.is_some()) {
+            self.send(s, step, tx);
+            return true;
+        }
         match &event.key {
+            // The table folds and opens the group of the cursor.
+            Key::Left | Key::Right if plain && on_group => return false,
             Key::Left | Key::Right if plain => state.step_column(event.key == Key::Right),
             Key::Home | Key::End if plain => state.edge_column(event.key == Key::End),
             Key::Home | Key::End if !event.mods.alt => {
