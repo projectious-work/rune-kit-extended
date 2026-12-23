@@ -81,10 +81,11 @@ which prevails for them.
 
 **External surfaces and trust boundaries (*STRIDE*):** the data of the host may come from anyone. *Tampering:* a
 description is checked whole before it is used, and an invalid one changes nothing (`CHT-001`, `CHT-005`). *Denial of
-service:* drawing depends on the size of the plot, the summary and table are computed once for each change
-(`CHT-060`), only visible rows are built (`CHT-013`), and no data make a chart panic (`CHT-061`). *Information
-disclosure:* errors name positions and identities, never values (`RKA-060`). *Spoofing*, *repudiation* and *elevation
-of privilege* do not apply: the host acts on events in its own process.
+service:* lines and areas are reduced to the size of the plot, points and bars are drawn one by one, so the host
+limits their number for untrusted data; the summary and table are computed once for each change (`CHT-060`), only
+visible rows are built (`CHT-013`), and no data make a chart panic (`CHT-061`). *Information disclosure:* errors name
+positions and identities, never values (`RKA-060`). *Spoofing*, *repudiation* and *elevation of privilege* do not
+apply: the host acts on events in its own process.
 
 **Data and class:** the samples, titles and labels of the host, in memory only; class set by the host. The summary and
 table show them to assistive technology as the chart shows them to the eye. **Retention and deletion:** nothing is
