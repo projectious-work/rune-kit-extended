@@ -4,7 +4,7 @@ use std::borrow::Cow;
 use std::collections::BTreeSet;
 use std::rc::Rc;
 
-use rune::{Align, El, Tx, col, el, icon, row, text};
+use rune::{Align, El, TextStyle, Tx, col, el, icon, row, text};
 use rune_kit::{Cell, ColumnResizeMode, Kit, Table, TableColumn, TextInput, glyphs};
 
 use super::link::{CellEdit, Link};
@@ -133,6 +133,7 @@ impl<S: 'static, R: RowSource + 'static> DataGrid<S, R> {
         let (keys, pastes) = (self.link.clone(), self.link.clone());
         let mut root = col()
             .key(format!("{key}/root"))
+            .fill(kit.c.bg_base)
             .grow(1.0)
             .self_stretch()
             .min_h(0.0)
@@ -191,6 +192,7 @@ impl<S: 'static, R: RowSource + 'static> DataGrid<S, R> {
                     .resizable(true),
             );
         }
+        let (groups, total) = (link.clone(), kit.ext::<GridTokens>().total_bg);
         let painter = Painter {
             link: link.clone(),
             kit: kit.clone(),
@@ -202,6 +204,16 @@ impl<S: 'static, R: RowSource + 'static> DataGrid<S, R> {
             (link.clone(), link.clone(), link.clone(), link.clone(), link);
         table
             .cell(move |s: &S, line, column| painter.cell(s, line, column))
+            .row(move |s: &S, line, element| {
+                let state = (groups.get)(s);
+                let group = matches!(state.plan().rows.get(line), Some(PlanRow::Group { .. }));
+                // A selected group keeps the color of the selection.
+                if group && !state.table.is_selected(state.line_key(line)) {
+                    element.fill(total)
+                } else {
+                    element
+                }
+            })
             .on_sort(move |s: &mut S, column, direction, tx| {
                 (sorts.get_mut)(s).sort_by(column, direction);
                 sorts.arranged(s, tx);
@@ -273,7 +285,8 @@ impl<S: 'static, R: RowSource + 'static> Painter<S, R> {
                         &[("label", &label), ("count", &count)],
                     );
                     let indent = f32::from(u8::try_from(*depth).unwrap_or(u8::MAX)) * 12.0;
-                    return Cell::el(row().pl(indent).child(self.label(name.clone()))).label(name);
+                    return Cell::el(row().pl(indent).child(self.group_label(name.clone())))
+                        .label(name);
                 }
                 let total = aggregates.iter().find(|(id, _)| *id == column);
                 total.map_or_else(
@@ -283,6 +296,16 @@ impl<S: 'static, R: RowSource + 'static> Painter<S, R> {
             }
             None => Cell::text(""),
         }
+    }
+
+    fn group_label(&self, name: String) -> El {
+        let font = TextStyle {
+            weight: 600.0,
+            ..self.kit.ty.ui
+        };
+        self.label(name)
+            .font(font)
+            .color(self.kit.ext::<GridTokens>().total_text)
     }
 
     fn label(&self, name: String) -> El {
@@ -335,7 +358,14 @@ impl<S: 'static, R: RowSource + 'static> Painter<S, R> {
                 .on_edit_opt(move |s: &mut S| {
                     (edits.get_mut)(s).editing.as_mut().map(|e| &mut e.text)
                 });
-            return Cell::el(input.build(&self.kit).key(place));
+            let edge = if editing.invalid {
+                tokens.error
+            } else {
+                tokens.focus
+            };
+            let input = input.build(&self.kit).key(place).w_full();
+            let frame = row().w_full().fill(self.kit.c.bg_base).border(1.5, edge);
+            return Cell::el(frame.radius(self.kit.radius.xs).child(input));
         }
         let value = source.value(at, column);
         let label = self.text(column, &value);

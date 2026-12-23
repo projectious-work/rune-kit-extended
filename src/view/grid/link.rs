@@ -168,6 +168,13 @@ impl<S: 'static, R: RowSource + 'static> Link<S, R> {
         match &event.key {
             Key::Left | Key::Right if plain => state.step_column(event.key == Key::Right),
             Key::Home | Key::End if plain => state.edge_column(event.key == Key::End),
+            Key::Home | Key::End if !event.mods.alt => {
+                let last = event.key == Key::End;
+                if state.edge_row(last, tx) {
+                    let selection = state.selection();
+                    self.send(s, DataGridEvent::SelectionChanged(selection), tx);
+                }
+            }
             Key::Enter if plain => self.open(s, tx),
             Key::Text(c) if (event.mods.cmd || event.mods.ctrl) && c == "c" => {
                 let options = self.options;

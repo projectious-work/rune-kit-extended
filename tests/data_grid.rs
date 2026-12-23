@@ -5,12 +5,14 @@
 #![cfg(feature = "data-grid")]
 
 use std::ops::Range;
+use std::path::Path;
 
 use rune_kit_extended::model::base::{Applied, Id, Loadable, RequestId};
 use rune_kit_extended::model::grid::{
     Aggregate, CellValue, ColumnSpec, ColumnView, Decimal, Delimiter, Editor, Filter, FilterSpec,
     RowSource, SortSpec, ViewConfig,
 };
+use rune_kit_extended::rune::render::cpu_boot::{CpuPainter, Scene, Target};
 use rune_kit_extended::rune::{Cx, El, Env, Key, KeyEvent, Mods, Runtime};
 use rune_kit_extended::rune_kit::{Button, Kit};
 use rune_kit_extended::view::grid::{
@@ -48,6 +50,7 @@ struct App {
     accept: bool,
     pending: Vec<Id>,
     data: Loadable<()>,
+    dark: bool,
     /// Whether the host draws, writes and edits in its own way.
     own: bool,
     events: Vec<DataGridEvent>,
@@ -87,7 +90,7 @@ fn view(app: &App, _: &mut Cx<App>) -> El {
     } else {
         grid
     };
-    grid.build(app, &Kit::neutral(false))
+    grid.build(app, &Kit::neutral(app.dark))
 }
 
 fn text(value: &str) -> CellValue {
@@ -133,6 +136,7 @@ fn app() -> App {
         pending: Vec::new(),
         data: Loadable::Ready(()),
         own: false,
+        dark: false,
         events: Vec::new(),
     }
 }
@@ -146,6 +150,13 @@ fn run(app: App) -> Runtime<App> {
 fn settle(rt: &mut Runtime<App>) {
     rt.invalidate();
     for _ in 0..4 {
+        rt.frame(1.0 / 60.0);
+    }
+}
+
+/// Waits until the table has made room for a message.
+fn rest(rt: &mut Runtime<App>) {
+    for _ in 0..40 {
         rt.frame(1.0 / 60.0);
     }
 }
@@ -289,6 +300,13 @@ fn dgr033_unreadable_text_and_escape_propose_nothing() {
     press(&mut rt, Key::Enter);
     assert!(changes(&mut rt).is_empty());
     assert!(rt.find("grid/notice").is_some(), "the error is shown");
+    rest(&mut rt);
+    let [_, y, _, h] = rt.presented("grid/notice").unwrap().0;
+    let top = rt.presented("grid").unwrap().0[1];
+    assert!(
+        h >= 24.0 && top >= y + h,
+        "the error at {y} is {h} high, the table begins at {top}"
+    );
     assert!(rt.find("grid/editor").is_some(), "the editor stays open");
     press(&mut rt, Key::Escape);
     assert!(rt.find("grid/editor").is_none() && rt.find("grid/notice").is_none());
@@ -350,7 +368,7 @@ fn dgr039_roles_counts_and_groups() {
     let grid = all.iter().find(|n| n["role"] == "grid").unwrap();
     assert_eq!(grid["name"], "Orders");
     let text = format!("{all:?}");
-    for name in ["Bonn: 2 rows", "7.1", "City", "Amount"] {
+    for name in ["Bonn (2)", "7.1", "City", "Amount"] {
         assert!(text.contains(&format!("\"{name}\"")), "{name}");
     }
 }
@@ -397,7 +415,7 @@ fn dgr030_only_the_visible_part_is_built() {
         assert!(rt.find("r/0/5").is_some(), "rows are built");
         rt.elements().len()
     };
-    let (small, large) = (built(1_000, 20), built(20_000, 100));
+    let (small, large) = (built(1_000, 20), built(100_000, 100));
     assert!(small > 100, "{small}");
     assert!(large <= small + 10, "{large} elements instead of {small}");
 }
@@ -489,15 +507,15 @@ fn the_filter_bar_searches_and_filters_by_value() {
     let mut rt = run_controls();
     // Aachen, Berlin, Bonn in the order of the values.
     let boxes = names(&mut rt, "check-box");
-    assert!(boxes.contains(&"Bonn, 2 rows".to_owned()), "{boxes:?}");
+    assert!(boxes.contains(&"Bonn (2)".to_owned()), "{boxes:?}");
     let at = boxes
         .iter()
-        .filter(|n| n.ends_with("rows"))
+        .filter(|n| n.ends_with(')'))
         .position(|n| n.starts_with("Bonn"));
     click(&mut rt, &format!("grid/filter/c0/{}", at.unwrap()));
     assert_eq!(rt.state.grid.plan().rows.len(), 2);
     assert!(
-        names(&mut rt, "check-box").contains(&"Berlin, 1 rows".to_owned()),
+        names(&mut rt, "check-box").contains(&"Berlin (1)".to_owned()),
         "others stay"
     );
     click(&mut rt, "grid/search");
@@ -673,5 +691,133 @@ fn dgr009_a_wrong_arrangement_leaves_the_state_unchanged() {
     ] {
         assert_eq!(grid.set_config(config).unwrap_err().code(), code);
         assert_eq!(*grid.config(), ViewConfig::default());
+    }
+}
+
+const SIZE: (u32, u32) = (800, 400);
+
+/// The picture as RGBA bytes.
+fn picture(rt: &mut Runtime<App>) -> Vec<u8> {
+    let mut painter = CpuPainter::new(2);
+    let _ = painter.fill_masks(&mut rt.text.atlas);
+    let scene = Scene::new(
+        &rt.instances,
+        &rt.text.atlas,
+        &rt.images,
+        SIZE,
+        rt.clear_color(),
+    )
+    .srgb_blend(true)
+    .fade_stops(rt.fade_stops());
+    let mut pixels = vec![0_u8; (SIZE.0 * SIZE.1 * 4) as usize];
+    let _ = painter.paint(&scene, &mut Target::new(&mut pixels, SIZE.0, SIZE.1));
+    for pixel in pixels.as_chunks_mut::<4>().0 {
+        pixel.swap(0, 2);
+    }
+    pixels
+}
+
+// The rule against file access protects the library; a test may write its pictures.
+#[allow(clippy::disallowed_methods)]
+fn save(folder: &Path, name: &str, bytes: &[u8]) {
+    std::fs::create_dir_all(folder).unwrap();
+    std::fs::write(folder.join(name), bytes).unwrap();
+}
+
+fn press_with(rt: &mut Runtime<App>, key: Key, mods: Mods) {
+    rt.key(KeyEvent { key, mods });
+    settle(rt);
+}
+
+#[test]
+fn dgr039_the_keys_of_the_grid() {
+    let mut rt = run(app());
+    click(&mut rt, "r/0/b");
+    let cursor = |rt: &Runtime<App>| {
+        let (row, column) = rt.state.grid.cursor().unwrap();
+        format!("{row}.{column}")
+    };
+    let mut seen = vec![cursor(&rt)];
+    for key in [
+        Key::Right,
+        Key::End,
+        Key::Home,
+        Key::Down,
+        Key::Up,
+        Key::PageDown,
+        Key::PageUp,
+    ] {
+        press(&mut rt, key);
+        seen.push(cursor(&rt));
+    }
+    assert_eq!(
+        seen,
+        [
+            "b.c0", "b.c1", "b.c2", "b.c0", "c.c0", "b.c0", "d.c0", "a.c0"
+        ]
+    );
+    let ctrl = Mods {
+        ctrl: true,
+        ..Mods::default()
+    };
+    press_with(&mut rt, Key::End, ctrl);
+    assert_eq!(cursor(&rt), "d.c0");
+    press_with(&mut rt, Key::Home, ctrl);
+    assert_eq!(cursor(&rt), "a.c0");
+    press_with(
+        &mut rt,
+        Key::Down,
+        Mods {
+            shift: true,
+            ..Mods::default()
+        },
+    );
+    assert_eq!(ids(&rt.state.grid.selection()), ["a", "b"]);
+    press(&mut rt, Key::Text(" ".into()));
+    assert!(!rt.state.grid.selection().is_empty());
+    press_with(&mut rt, Key::Text("c".into()), ctrl);
+    assert!(rt.take_copy_request().is_some());
+}
+
+#[test]
+fn the_grid_is_drawn_in_light_and_dark() {
+    let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("target/gallery/grid");
+    for dark in [false, true] {
+        let mut rt = run(App {
+            dark,
+            pending: vec![Id::new("c")],
+            ..app()
+        });
+        let App { grid, rows, .. } = &mut rt.state;
+        let sort = vec![SortSpec {
+            column: Id::new("c1"),
+            descending: true,
+        }];
+        grid.set_config(ViewConfig {
+            sort,
+            group: vec![Id::new("c0")],
+            ..ViewConfig::default()
+        })
+        .unwrap();
+        grid.refresh(rows).unwrap();
+        settle(&mut rt);
+        click(&mut rt, "r/0/d");
+        press(&mut rt, Key::End);
+        for editing in [false, true] {
+            if editing {
+                press(&mut rt, Key::Left);
+                press(&mut rt, Key::Enter);
+                write(&mut rt, "abc");
+                press(&mut rt, Key::Enter);
+            }
+            rest(&mut rt);
+            let pixels = picture(&mut rt);
+            let png = rune_kit_extended::rune::image::encode_png_rgba8(SIZE.0, SIZE.1, &pixels);
+            save(
+                &folder,
+                &format!("{}-{editing}.png", if dark { "dark" } else { "light" }),
+                &png.unwrap(),
+            );
+        }
     }
 }

@@ -106,7 +106,7 @@ impl Default for Messages {
             grid_paste_invalid:
                 "A copied cell is no valid value for its column. Nothing was changed.".into(),
             grid_paste_limit: "The copied text is too large".into(),
-            grid_group: "{label}: {count} rows".into(),
+            grid_group: "{label} ({count})".into(),
             grid_missing: "No value".into(),
             grid_pending: "Waiting for confirmation".into(),
             grid_export: "Export".into(),
@@ -121,7 +121,7 @@ impl Default for Messages {
             grid_sort_descending: "descending, place {place}".into(),
             grid_search: "Search".into(),
             grid_clear_filters: "Clear filters".into(),
-            grid_filter_value: "{label}, {count} rows".into(),
+            grid_filter_value: "{label} ({count})".into(),
         }
     }
 }

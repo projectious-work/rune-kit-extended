@@ -3,7 +3,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::ops::Range;
 
-use rune::TextEdit;
+use rune::{TextEdit, Tx};
 use rune_kit::{SortDir, TableState};
 
 use super::link::Editors;
@@ -341,12 +341,18 @@ impl DataGridState {
         self.error.as_ref()
     }
 
-    /// The identities of the selected rows.
+    /// The identities of the selected rows in the order they are shown; rows that a filter hides come
+    /// last.
     pub fn selection(&self) -> Vec<Id> {
-        self.table
+        let mut all: Vec<Id> = self
+            .table
             .selected()
             .filter_map(|key| self.row_of(key))
-            .collect()
+            .collect();
+        // The table keeps them in no order.
+        let place = |id: &Id| self.places.get(id).copied().unwrap_or(usize::MAX);
+        all.sort_unstable_by(|a, b| place(a).cmp(&place(b)).then_with(|| a.cmp(b)));
+        all
     }
 
     /// The row and column of the cursor.
@@ -396,6 +402,20 @@ impl DataGridState {
             delimiter,
             options,
         )
+    }
+
+    /// Moves the cursor to the first or last line and selects it.
+    pub(super) fn edge_row(&mut self, last: bool, tx: &mut Tx) -> bool {
+        let line = if last {
+            self.lines.last()
+        } else {
+            self.lines.first()
+        };
+        let Some(line) = line.cloned() else {
+            return false;
+        };
+        self.table.reveal(line, tx);
+        true
     }
 
     /// Moves the cursor to the first or last column.
