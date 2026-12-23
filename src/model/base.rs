@@ -93,6 +93,15 @@ pub enum ModelError {
         /// The name of the limit.
         limit: &'static str,
     },
+    /// Text that a column cannot read. The text itself is not part of the error (`RKA-060`).
+    #[error("the text at index {index} is no value of its column")]
+    InvalidNumber {
+        /// Which field, counted row by row.
+        index: usize,
+    },
+    /// A pasted range that does not fit the cells at the cursor.
+    #[error("the pasted range does not fit the target cells")]
+    PasteShape,
 }
 
 impl ModelError {
@@ -108,6 +117,8 @@ impl ModelError {
             ModelError::UnknownId { .. } => "unknown_id",
             ModelError::Overflow => "overflow",
             ModelError::LimitExceeded { .. } => "limit_exceeded",
+            ModelError::InvalidNumber { .. } => "invalid_number",
+            ModelError::PasteShape => "paste_shape",
         }
     }
 }
