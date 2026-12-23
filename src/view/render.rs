@@ -1,5 +1,18 @@
-//! Module `view.render`.
+//! Module `view.render`: the only module that uses Rune's drawing, input and text measurement
+//! interfaces (`RKA-006`).
 //!
-//! Will provide: scene painting; paint role resolution; pointer and wheel translation; text measurement.
+//! [`PlotSurface`] draws the scene and overlay of a [`PlotState`] and passes pointer and wheel
+//! input on as [`PlotInput`]s. It keeps no state of its own.
 //!
-//! Empty until the feature that implements it.
+//! [`PlotState`]: crate::model::plot::PlotState
+//! [`PlotInput`]: crate::model::plot::PlotInput
+
+mod input;
+mod labels;
+mod paint;
+mod surface;
+
+#[cfg(test)]
+mod tests;
+
+pub use surface::PlotSurface;

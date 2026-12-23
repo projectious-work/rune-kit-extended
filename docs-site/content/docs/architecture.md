@@ -6,10 +6,10 @@ icon: sitemap
 ---
 
 This page follows the frozen architecture,
-[`rune-kit-extended-architecture@v1`](https://github.com/projectious-work/rune-kit-extended/tree/main/docs/specs/rune-kit-extended-architecture/v1),
+[`rune-kit-extended-architecture@v2`](https://github.com/projectious-work/rune-kit-extended/tree/main/docs/specs/rune-kit-extended-architecture/v2),
 and its [decision records](https://github.com/projectious-work/rune-kit-extended/tree/main/docs/adrs).
-The crate exists as a skeleton: every module is in place and empty until the
-roadmap item that fills it.
+Every module of the crate is in place. The plot engine has a first trial version;
+the other modules stay empty until the roadmap item that fills them.
 
 ## Dependency direction
 
@@ -28,7 +28,7 @@ Arrows mean "depends on". `rune-kit-extended` never depends on a theme. Without 
 theme, every component uses neutral values derived from Rune Kit's `Kit`.
 
 All Rune crates come from one pinned revision, currently
-[`834d403`](https://github.com/anomalyco/rune/commit/834d403ecb1afe59c8ede55881e1de23bc844483).
+[`24916ef`](https://github.com/anomalyco/rune/commit/24916ef18c1ff7f7a22ba55e9cbd963193b0bb57).
 Two revisions in one build would produce incompatible types. The crate re-exports
 `rune` and `rune_kit`, so an application can use the same revision.
 
@@ -43,7 +43,8 @@ The library is one crate, released as Git tags, with two layers:
   a change in Rune stays in one place.
 
 `cargo xtask check` enforces these rules on every change, together with
-formatting, Clippy, documentation and tests.
+formatting, Clippy, documentation and tests. Feature specifications can add
+rules of their own to it.
 
 ## Cargo features
 
@@ -83,8 +84,8 @@ style. Undo is a matter of keeping the proposals.
 
 Charts and planning views share one engine for scales, ticks, viewports and hit
 testing, drawn with Rune's own shapes. It follows ideas from D3 and Vega-Lite but
-uses no code from them. A rendering trial measures its speed before it is built
-in detail.
+uses no code from them. Its trial version draws lines, points, bars, candles and
+Gantt bars. Its speed is measured on a named computer before it is built in detail.
 
 ## Build settings
 
