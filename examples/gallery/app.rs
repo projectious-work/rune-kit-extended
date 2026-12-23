@@ -9,6 +9,7 @@ mod dates;
 mod log;
 mod overview;
 mod pages;
+mod parts;
 mod platform;
 mod plot_view;
 mod plots;
@@ -68,6 +69,7 @@ pub struct Gallery {
     page: Page,
     appearance: Appearance,
     plots: Plots,
+    parts: parts::Parts,
     video: Video,
     log: Log,
     test: Option<Run>,
@@ -91,6 +93,7 @@ impl Gallery {
             page: Page::Overview,
             appearance: Appearance::Light,
             plots: Plots::new(),
+            parts: parts::Parts::new(),
             // A unit struct only where Rune has no player.
             #[allow(clippy::default_constructed_unit_structs)]
             video: Video::default(),
@@ -205,7 +208,7 @@ impl Gallery {
         let (event, decided) = self.plots.input(scene, input);
         match event {
             Some(PlotEvent::Viewport(view)) => self.record_viewport(scene, view),
-            Some(PlotEvent::Proposal(_)) | None => {}
+            Some(PlotEvent::Proposal(_) | PlotEvent::Range(_)) | None => {}
         }
         if let Some(decided) = decided {
             self.record_proposal(&decided);
@@ -395,6 +398,8 @@ fn content(state: &Gallery, cx: &mut Cx<Gallery>, k: &rune_kit::Kit) -> El {
         Page::Overview => overview::overview(k, cx),
         Page::Plot => plot_view::page(state, k),
         Page::Video => video_view::page(state, k),
+        Page::DataGrid => parts::grid_page(state, k),
+        Page::Documents => parts::document_page(state, k),
         Page::Planned(planned) => overview::planned(k, planned),
     };
     let region = col()
@@ -402,11 +407,15 @@ fn content(state: &Gallery, cx: &mut Cx<Gallery>, k: &rune_kit::Kit) -> El {
         .role("region")
         .label(page.title())
         .focusable(true)
-        .scroll(ScrollSpec::default())
         .grow(1.0)
         .min_h(0.0)
         .padding(space::L)
         .child(inner);
+    // These two scroll by themselves and need the height of the window.
+    let region = match page {
+        Page::DataGrid | Page::Documents => region,
+        _ => region.scroll(ScrollSpec::default()),
+    };
     region.focus_ring(2.0, -2.0, k.c.border_focus)
 }
 

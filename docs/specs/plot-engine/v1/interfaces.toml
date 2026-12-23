@@ -1,0 +1,85 @@
+# Interface catalog of plot-engine (feature v1).
+catalog_version = 1
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v2/interfaces.toml"
+trial_catalog = "docs/specs/rendering-trial/v2/interfaces.toml"
+
+# --- Module model.plot ---
+
+[axis]
+added = ["Axis::Log: positive numbers, by decimal logarithm"]
+narrowest = "a logarithmic window whose end is at least 1.000001 times its start"
+
+[log_ticks]
+target = "at most the number of ticks that the trial's rule gives for the length"
+whole_powers = "a power of ten each; where there are too many, every 2nd, 5th, 10th, 20th and so on"
+between = "2 and 5 times each power as well, where all of them fit the target"
+narrow = "a window that holds fewer than two of these gets the ticks of a linear axis"
+
+[layer]
+constructors = ["Layer::area(id: Id, samples: Arc<[Sample]>, base: f64) -> Result<Layer, ModelError>"]
+methods = ["Layer::bridged(self) -> Layer: lines and areas only, no effect on others"]
+area_errors = "those of a line, and before them non_finite with index 0 for a base that is not finite"
+
+[plot_state]
+methods = [
+  "check(&self) -> Result<(), ModelError>",
+  "left_out(&self, layer: &Id) -> Option<usize>",
+  "extent(&self) -> Option<Viewport>",
+  "set_follow_latest(&mut self, on: bool)",
+  "follows_latest(&self) -> bool",
+  "set_x_window(&mut self, x: Window) -> bool",
+  "set_drag_mode(&mut self, mode: DragMode)",
+  "selection(&self) -> Option<Window>",
+  "set_selection(&mut self, x: Option<Window>)",
+  "step(&mut self, step: Step) -> Option<Hit>",
+  "current(&self) -> Option<&Hit>",
+  "clear_current(&mut self)",
+]
+extent_of_one_value = "half a unit on each side; on a time axis half a day; on a logarithmic axis from a half to twice the value"
+
+[drag_mode]
+variants = ["Pan (default)", "Select"]
+intervals = "in both modes a drag that starts on an interval moves it"
+
+[step]
+variants = ["Next", "Previous", "First", "Last", "NextLayer", "PreviousLayer"]
+start = "without a current item every step starts at the first present item inside the viewport, in the order of the layers; if none is inside, at the first present item"
+ends = "at the last item Next returns that item again; no wrapping"
+
+[plot_event]
+added = ["Range(Option<Window>): the selection after a drag; None when it was cleared"]
+
+[primitive]
+added = ["Area { points: Vec<[f32; 2]>, base: f32, role: PaintRole }: filled between the points and the horizontal line at base"]
+
+[paint_role_variants]
+added = ["Area(u8)", "Selection", "Annotation"]
+
+# --- Module view.render ---
+
+# The field of ChartTokens, or of PlanningTokens where named.
+[paint_role]
+Background = "background"
+Grid = "grid_line"
+Axis = "axis"
+Series = "series, repeated after the fifth"
+Area = "series, at a quarter of its opacity"
+Gain = "gain"
+Loss = "loss"
+Task = "PlanningTokens.task"
+Crosshair = "crosshair"
+Hover = "selection"
+Selection = "selection, at a fifth of its opacity"
+Annotation = "annotation"
+Preview = "PlanningTokens.preview"
+labels = "label"
+
+[surface]
+methods = ["PlotSurface::labels(self, place: LabelPlace) -> Self"]
+label_place = ["Beside (default)", "Inside"]
+
+[label_room]
+left = "the widest label of the y ticks and 6 points, rounded up to a multiple of 8 points"
+bottom = "the height of one label and 4 points"
+most = "left at most a third of the width; without room for a plot of 40 by 40 points the labels are left out"
+ends = "an x label at an edge is moved inside the surface and left out if it then comes too close to another"

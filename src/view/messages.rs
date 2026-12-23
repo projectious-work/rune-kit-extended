@@ -32,6 +32,30 @@ pub struct Messages {
     pub step_upcoming: String,
     /// The state of a step with an error.
     pub step_error: String,
+    /// The name of a form.
+    pub form: String,
+    /// The button that submits a form.
+    pub form_submit: String,
+    /// The label of a required field; knows `{label}`.
+    pub form_required_label: String,
+    /// Shown when a required field is empty.
+    pub form_required: String,
+    /// Knows `{min}`.
+    pub form_too_short: String,
+    /// Knows `{max}`.
+    pub form_too_long: String,
+    /// Shown when a text is no email address.
+    pub form_email: String,
+    /// Shown when a repeated value differs; knows `{label}`.
+    pub form_differs: String,
+    /// Shown when a text is no date.
+    pub form_date: String,
+    /// Shown when a date is too early; knows `{label}`.
+    pub form_date_before: String,
+    /// Shown while the host checks a value.
+    pub form_checking: String,
+    /// Shown when a check could not be made; knows `{reason}`.
+    pub form_check_failed: String,
     /// The title while data is loading.
     pub loading: String,
     /// The title when there is no data.
@@ -74,6 +98,14 @@ pub struct Messages {
     pub session_expired: String,
     /// The button that signs in again.
     pub sign_in: String,
+    /// The name of the command palette.
+    pub command_palette: String,
+    /// The name and hint of its search field.
+    pub command_search: String,
+    /// The name of its list.
+    pub command_list: String,
+    /// Said after a search; knows `{count}`.
+    pub command_count: String,
     /// Shown when typed text is no value of its column.
     pub grid_invalid: String,
     /// Shown when a paste does not fit.
@@ -88,6 +120,18 @@ pub struct Messages {
     pub grid_missing: String,
     /// The name of the sign of a pending row.
     pub grid_pending: String,
+    /// The name of the outline of a document.
+    pub document_outline: String,
+    /// The name of the search field of a document.
+    pub document_search: String,
+    /// A button of the search.
+    pub document_previous: String,
+    /// A button of the search.
+    pub document_next: String,
+    /// The current match; knows `{place}` and `{count}`.
+    pub document_matches: String,
+    /// The button that copies the Markdown text.
+    pub document_copy: String,
     /// The button that exports the shown rows.
     pub grid_export: String,
     /// The name of the column manager.
@@ -114,6 +158,30 @@ pub struct Messages {
     pub grid_clear_filters: String,
     /// A value to filter by; knows `{label}` and `{count}`.
     pub grid_filter_value: String,
+    /// Title of the group levels in the column manager.
+    pub grid_group_by: String,
+    /// Adds `{label}` as a group level.
+    pub grid_group_add: String,
+    /// Takes `{label}` out of the groups.
+    pub grid_group_remove: String,
+    /// Moves the group level of `{label}` outward.
+    pub grid_group_outer: String,
+    /// Moves the group level of `{label}` inward.
+    pub grid_group_inner: String,
+    /// Name of the band of totals over `{count}` rows.
+    pub grid_totals: String,
+    /// One total: `{label}` of the column, the `{aggregate}` and the `{value}`.
+    pub grid_total: String,
+    /// The aggregate that counts values.
+    pub grid_count: String,
+    /// The aggregate that adds values up.
+    pub grid_sum: String,
+    /// The aggregate of the smallest value.
+    pub grid_min: String,
+    /// The aggregate of the largest value.
+    pub grid_max: String,
+    /// The aggregate of the average.
+    pub grid_mean: String,
 }
 
 impl Default for Messages {
@@ -131,6 +199,18 @@ impl Default for Messages {
             step_current: "current".into(),
             step_upcoming: "not started".into(),
             step_error: "has an error".into(),
+            form: "Form".into(),
+            form_submit: "Submit".into(),
+            form_required_label: "{label} (required)".into(),
+            form_required: "This field is required".into(),
+            form_too_short: "Enter at least {min} characters".into(),
+            form_too_long: "Enter at most {max} characters".into(),
+            form_email: "Enter an email address".into(),
+            form_differs: "This does not match {label}".into(),
+            form_date: "Enter a date as YYYY-MM-DD".into(),
+            form_date_before: "This date is before {label}".into(),
+            form_checking: "Checking…".into(),
+            form_check_failed: "The value could not be checked: {reason}".into(),
             loading: "Loading".into(),
             empty: "Nothing here yet".into(),
             no_results: "No results".into(),
@@ -152,6 +232,10 @@ impl Default for Messages {
             permission_denied: "{action} is not available".into(),
             session_expired: "Your session has expired".into(),
             sign_in: "Sign in".into(),
+            command_palette: "Command palette".into(),
+            command_search: "Search commands".into(),
+            command_list: "Commands".into(),
+            command_count: "Commands found: {count}".into(),
             grid_invalid: "This is no valid value for the column".into(),
             grid_paste_shape: "The copied cells do not fit here".into(),
             grid_paste_invalid:
@@ -160,6 +244,12 @@ impl Default for Messages {
             grid_group: "{label} ({count})".into(),
             grid_missing: "No value".into(),
             grid_pending: "Waiting for confirmation".into(),
+            document_outline: "Contents".into(),
+            document_search: "Search in the document".into(),
+            document_previous: "Previous match".into(),
+            document_next: "Next match".into(),
+            document_matches: "{place} of {count}".into(),
+            document_copy: "Copy source".into(),
             grid_export: "Export".into(),
             grid_columns: "Columns".into(),
             grid_show: "Show {label}".into(),
@@ -173,6 +263,18 @@ impl Default for Messages {
             grid_search: "Search".into(),
             grid_clear_filters: "Clear filters".into(),
             grid_filter_value: "{label} ({count})".into(),
+            grid_group_by: "Group by".into(),
+            grid_group_add: "Group by {label}".into(),
+            grid_group_remove: "Stop grouping by {label}".into(),
+            grid_group_outer: "Move group {label} outward".into(),
+            grid_group_inner: "Move group {label} inward".into(),
+            grid_totals: "Totals of {count} rows".into(),
+            grid_total: "{label}, {aggregate}: {value}".into(),
+            grid_count: "count".into(),
+            grid_sum: "sum".into(),
+            grid_min: "smallest".into(),
+            grid_max: "largest".into(),
+            grid_mean: "average".into(),
         }
     }
 }

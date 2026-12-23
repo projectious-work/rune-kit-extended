@@ -1,14 +1,16 @@
-//! The stories of navigation and state presets (`navigation-and-states`).
+//! The stories of navigation, state presets (`navigation-and-states`), forms
+//! (`forms-and-validation`) and the command palette (`command-palette`).
 
-use rune::{El, col};
-use rune_kit::Kit;
+use rune::{El, TextEdit, col};
+use rune_kit::{Kit, TextInput};
 
 use super::Story;
 use crate::model::base::Id;
+use crate::view::messages::Messages;
 use crate::view::patterns::{
-    Breadcrumbs, Conflict, ConflictList, ConflictVersion, ConnectionState, ConnectionStatus, Crumb,
-    Pagination, PermissionNotice, SaveState, SaveStatus, SessionExpired, StatePanel, Step,
-    StepState, Stepper,
+    Breadcrumbs, Command, Conflict, ConflictList, ConflictVersion, ConnectionState,
+    ConnectionStatus, Crumb, Pagination, PermissionNotice, SaveState, SaveStatus, SessionExpired,
+    StatePanel, Step, StepState, Stepper, command_panel, command_row, story_form,
 };
 
 const fn story(
@@ -116,6 +118,22 @@ fn navigation() -> Vec<Story> {
                 failed,
             )
         },
+        Story {
+            states: &["required fields missing after a submit"],
+            expected: &[("form", "Form"), ("button", "Submit")],
+            ..story("patterns.form.invalid", "Form", "invalid", form)
+        },
+        Story {
+            states: &["chosen", "disabled", "shortcut"],
+            controls: &[],
+            expected: &[("list-box-option", "Save"), ("list-box-option", "Publish")],
+            ..story(
+                "patterns.command-palette.list",
+                "CommandPalette",
+                "list",
+                command_palette,
+            )
+        },
     ]
 }
 
@@ -203,6 +221,36 @@ fn expired(kit: &Kit) -> El {
     page(kit, SessionExpired::new("session").idle().build(kit))
 }
 
+/// The content of the palette; the story has no host, so it shows the panel without the overlay.
+fn command_palette(kit: &Kit) -> El {
+    let messages = kit.ext::<Messages>();
+    let field = TextInput::new(&TextEdit::new(""))
+        .plain()
+        .width(None)
+        .leading_icon(kit.glyph.search)
+        .placeholder(messages.command_search.clone())
+        .label(messages.command_search.clone())
+        .build(kit);
+    let commands = [
+        Command::new("save", "Save")
+            .group("File")
+            .shortcut(["Ctrl", "S"]),
+        Command::new("publish", "Publish")
+            .group("File")
+            .disabled("Save the document first"),
+        Command::new("theme", "Change theme").group("View"),
+    ];
+    let rows = commands
+        .iter()
+        .enumerate()
+        .map(|(i, command)| command_row(kit, command, i == 0).key(command.id.as_str()));
+    let list = col()
+        .role("listbox")
+        .label(messages.command_list.clone())
+        .children(rows);
+    page(kit, command_panel(kit, field, list))
+}
+
 fn pagination(kit: &Kit) -> El {
     page(kit, Pagination::new("pages", 5, 10).idle().build(kit))
 }
@@ -254,4 +302,8 @@ fn no_results(kit: &Kit) -> El {
 fn failed(kit: &Kit) -> El {
     let panel = StatePanel::failed("state").detail("The server did not answer.");
     page(kit, panel.idle("Try again").build(kit))
+}
+
+fn form(kit: &Kit) -> El {
+    page(kit, story_form(kit))
 }

@@ -37,12 +37,9 @@ fn contains(rect: [f32; 4], [x, y]: [f32; 2]) -> bool {
 /// Of the present samples, the one nearest in x within 8 points; among equals the lowest index.
 /// The samples are ordered by x, so only the neighbourhood of the point is read.
 fn line_index(samples: &[Sample], x: f32, p: &Projection) -> Option<usize> {
-    let distance = |s: &Sample| {
-        let along = (s.x - p.view.x.start()) / (p.view.x.end() - p.view.x.start());
-        (along * f64::from(p.width) - f64::from(x)).abs()
-    };
+    let distance = |s: &Sample| (p.x.fraction(s.x) * f64::from(p.width) - f64::from(x)).abs();
     let near = |i: &usize| distance(&samples[*i]) <= 8.0;
-    let present = |i: &usize| samples[*i].y.is_some();
+    let present = |i: &usize| p.shown(&samples[*i]).is_some();
     let split = samples.partition_point(|s| s.x < p.x.value_at(x, p.width));
     // A gap can be long, so each search ends where no sample could be hit any more.
     let right = (split..samples.len()).take_while(near).find(present);
@@ -68,7 +65,7 @@ fn scatter_index(samples: &[Sample], [x, y]: [f32; 2], p: &Projection) -> Option
         .enumerate()
         .filter_map(|(i, s)| {
             let dx = p.px(s.x) - x;
-            let dy = p.py(s.y?) - y;
+            let dy = p.py(p.shown(s)?) - y;
             Some((dx.hypot(dy), i))
         })
         .filter(|&(d, _)| d <= 7.0)
@@ -84,20 +81,21 @@ fn candle_index(
     at: [f32; 2],
     p: &Projection,
 ) -> Option<usize> {
-    let reach = candle_reach(body, p).max(p.x_units(4.0) / 2.0);
-    // A point more, so that rounding cannot lose a candle at the very edge.
+    let reach = |t: f64| candle_reach(body, p, t).max(p.x_units_at(4.0, t) / 2.0);
+    // Some points more, so that rounding cannot lose a candle at the very edge and, on a
+    // logarithmic axis, neither can the larger reach of a candle right of the point.
     let value = p.x.value_at(at[0], p.width);
-    let around = reach + p.x_units(1.0);
+    let around = reach(value) + p.x_units_at(8.0, value);
     let first = candles.partition_point(|c| (c.t_ms as f64) < value - around);
     let end = candles.partition_point(|c| (c.t_ms as f64) <= value + around);
     candles[first..end]
         .iter()
         .rposition(|c| {
             let t = c.t_ms as f64;
-            let (left, right) = (p.px(t - reach), p.px(t + reach));
+            let (left, right) = (p.px(t - reach(t)), p.px(t + reach(t)));
             let (high, low) = (p.py(c.high), p.py(c.low));
             let rect = [left, high.min(low), right - left, (low - high).abs()];
-            contains(rect, at)
+            p.shows_candle(c) && contains(rect, at)
         })
         .map(|i| first + i)
 }
@@ -111,12 +109,15 @@ fn hit_data(
     let sample = |samples: &[Sample], i: usize| (i, HitValue::Sample(samples[i]));
     // Items drawn later are on top, so the search for containing shapes runs backwards.
     match data {
-        Data::Line(samples) => line_index(samples, at[0], p).map(|i| sample(samples, i)),
+        Data::Line(samples) | Data::Area(samples, _) => {
+            line_index(samples, at[0], p).map(|i| sample(samples, i))
+        }
         Data::Scatter(samples) => scatter_index(samples, at, p).map(|i| sample(samples, i)),
         Data::Bars(samples, width) => samples
             .iter()
             .rposition(|s| {
-                s.y.is_some_and(|y| contains(bar_rect(s.x, y, *width, p), at))
+                p.shown(s)
+                    .is_some_and(|y| contains(bar_rect(s.x, y, *width, p), at))
             })
             .map(|i| sample(samples, i)),
         Data::Candles(candles) => {

@@ -14,12 +14,16 @@ pub(super) enum Data {
     Scatter(Arc<[Sample]>),
     Candles(Arc<[Candle]>),
     Intervals(Arc<[IntervalItem]>),
+    Area(Arc<[Sample]>, f64),
 }
 
 impl Data {
     /// Whether the layer counts in the numbering that gives series their look.
     pub(super) fn is_series(&self) -> bool {
-        matches!(self, Data::Line(_) | Data::Bars(..) | Data::Scatter(_))
+        matches!(
+            self,
+            Data::Line(_) | Data::Bars(..) | Data::Scatter(_) | Data::Area(..)
+        )
     }
 }
 
@@ -28,6 +32,8 @@ impl Data {
 pub struct Layer {
     pub(super) id: Id,
     pub(super) data: Data,
+    /// Whether a line or area connects the neighbours of a missing value.
+    pub(super) bridged: bool,
 }
 
 /// The first error by index, where `check` applies the rules for one index in their order.
@@ -50,9 +56,26 @@ fn finite_sample(index: usize, s: &Sample) -> Result<(), ModelError> {
     finite(&[s.x, s.y.unwrap_or(0.0)], index)
 }
 
+/// The rules of a line: finite values and an `x` that does not decrease.
+fn ordered(samples: &[Sample]) -> Result<(), ModelError> {
+    let mut before = f64::NEG_INFINITY;
+    first_error(samples, |index, s| {
+        finite_sample(index, s)?;
+        if s.x < before {
+            return Err(ModelError::OutOfOrder { index });
+        }
+        before = s.x;
+        Ok(())
+    })
+}
+
 impl Layer {
     fn checked(id: Id, data: Data, check: Result<(), ModelError>) -> Result<Layer, ModelError> {
-        check.map(|()| Layer { id, data })
+        check.map(|()| Layer {
+            id,
+            data,
+            bridged: false,
+        })
     }
 
     /// A line through `samples`, whose `x` must not decrease. A missing `y` breaks the line.
@@ -61,16 +84,29 @@ impl Layer {
     ///
     /// [`ModelError::NonFinite`] or [`ModelError::OutOfOrder`], whichever comes first.
     pub fn line(id: Id, samples: Arc<[Sample]>) -> Result<Layer, ModelError> {
-        let mut before = f64::NEG_INFINITY;
-        let check = first_error(&samples, |index, s| {
-            finite_sample(index, s)?;
-            if s.x < before {
-                return Err(ModelError::OutOfOrder { index });
-            }
-            before = s.x;
-            Ok(())
-        });
+        let check = ordered(&samples);
         Layer::checked(id, Data::Line(samples), check)
+    }
+
+    /// The area between the line through `samples` and the value `base`, with that line above
+    /// it. The `x` of the samples must not decrease; a missing `y` interrupts the area. On a
+    /// logarithmic axis a base of zero or below is the lower edge of the plot.
+    ///
+    /// # Errors
+    ///
+    /// [`ModelError::NonFinite`] for a `base` that is not finite (with the index 0), otherwise
+    /// as [`Layer::line`].
+    pub fn area(id: Id, samples: Arc<[Sample]>, base: f64) -> Result<Layer, ModelError> {
+        let check = finite(&[base], 0).and_then(|()| ordered(&samples));
+        Layer::checked(id, Data::Area(samples, base), check)
+    }
+
+    /// The same layer, where a line or area connects the present neighbours of a missing value
+    /// instead of leaving a gap. It has no effect on other layers.
+    #[must_use]
+    pub fn bridged(mut self) -> Layer {
+        self.bridged = true;
+        self
     }
 
     /// A bar per sample, `width` x units wide, from 0 to the value.
