@@ -30,7 +30,7 @@ pub struct GridTokens {
     pub total_bg: Color,
     /// Values of total rows.
     pub total_text: Color,
-    /// Height of a row, in points.
+    /// Height of a row, in points; at least this on touch.
     pub row_height: f32,
 }
 
@@ -50,7 +50,8 @@ impl KitExt for GridTokens {
             pinned_edge: c.icon_faint,
             total_bg: c.layer_02,
             total_text: c.text_base,
-            row_height: 28.0,
+            // Of the design layer, so that the density and touch decide it.
+            row_height: super::measures(kit).size.row,
         }
     }
 }
