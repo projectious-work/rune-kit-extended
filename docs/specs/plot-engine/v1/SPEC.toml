@@ -2,5 +2,5 @@ slug = "plot-engine"
 kind = "feature"
 version = 1
 status = "draft"
-basis = ["rune-kit-extended-architecture@v2", "rendering-trial@v2"]
+basis = ["rune-kit-extended-architecture@v2"]
 roadmap = ["F-10"]

@@ -67,3 +67,16 @@ to `RTR-047`) hold for the engine.
 - **PLE-050** The workloads of `RKA-047` SHALL be no slower than before this feature, beyond the spread of the
   measurement.
 - **PLE-051** No input and no data SHALL make the engine panic or allocate without bound (`RKA-026`).
+
+## Security and data
+
+**External surfaces and trust boundaries (*STRIDE*):** the data of a layer may come from anyone. *Tampering:* a layer
+is checked whole when it is created, and an invalid one is refused. *Denial of service:* the number of drawn shapes
+and ticks depends on the size of the plot, not on the data. *Information disclosure:* errors name positions, never
+values (`RKA-060`). *Spoofing*, *repudiation* and *elevation of privilege* do not apply: the engine reports events in
+the process of the host.
+
+**Data and class:** the samples of the host, in memory only and shared without a copy; class set by the host.
+**Retention and deletion:** nothing is stored. **Secrets, authentication, cryptography:** none.
+
+**Rules that do not apply (`PRF-036`):** `SDC-017` (no connections) and `SDC-018` (no cryptography).
