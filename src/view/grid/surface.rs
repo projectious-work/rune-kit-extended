@@ -198,7 +198,7 @@ impl<S: 'static, R: RowSource + 'static> DataGrid<S, R> {
     fn table(self, s: &S, kit: &Kit) -> El {
         let link = self.link;
         let state = (link.get)(s);
-        let views = state.views();
+        let views = state.arrangement();
         let frozen = views.iter().filter(|v| v.visible && v.frozen).count();
         let (get, get_mut, len, ids) = (link.clone(), link.clone(), link.clone(), link.clone());
         let mut table = Table::new(
@@ -213,8 +213,8 @@ impl<S: 'static, R: RowSource + 'static> DataGrid<S, R> {
         .frozen_columns(frozen)
         .resize_mode(ColumnResizeMode::Single)
         .keyboard_resize(true);
-        for view in &views {
-            let Some(spec) = state.columns().iter().find(|c| c.id == view.id) else {
+        for view in views {
+            let Some(spec) = state.column_spec(&view.id) else {
                 continue;
             };
             let numeric = matches!(
@@ -314,7 +314,7 @@ impl<S: 'static, R: RowSource + 'static> Link<S, R> {
         let cells = std::mem::take(&mut row.children);
         let cells = cells.into_iter().map(|cell| {
             let column = cell.key_ref().and_then(|key| {
-                let found = state.columns().iter().find(|c| c.id.as_str() == key);
+                let found = state.column_spec(&Id::new(key));
                 found.map(|c| c.id.clone())
             });
             let Some(column) = column else { return cell };
@@ -369,7 +369,7 @@ impl<S: 'static, R: RowSource + 'static> Painter<S, R> {
                 aggregates,
             }) => {
                 let first = state
-                    .views()
+                    .arrangement()
                     .iter()
                     .find(|v| v.visible)
                     .is_some_and(|v| v.id == column);
@@ -443,11 +443,7 @@ impl<S: 'static, R: RowSource + 'static> Painter<S, R> {
                 return Cell::el(editor(&value, &self.kit, self.link.cell_edit()).key(place));
             }
             let edits = self.link.clone();
-            let title = state
-                .columns()
-                .iter()
-                .find(|c| c.id == *column)
-                .map_or("", |c| &c.title);
+            let title = state.column_spec(column).map_or("", |c| &c.title);
             let input = TextInput::new(&editing.text)
                 .plain()
                 .width(None)
@@ -484,7 +480,7 @@ impl<S: 'static, R: RowSource + 'static> Painter<S, R> {
             .cursor()
             .is_some_and(|(r, c)| r == *id && c == *column);
         let first = state
-            .views()
+            .arrangement()
             .iter()
             .find(|v| v.visible)
             .is_some_and(|v| v.id == *column);

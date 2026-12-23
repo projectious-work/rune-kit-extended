@@ -10,7 +10,7 @@ use std::path::Path;
 use rune_kit_extended::model::base::{Applied, Id, Loadable, RequestId};
 use rune_kit_extended::model::grid::{
     Aggregate, CellValue, ColumnSpec, ColumnView, Decimal, Delimiter, Editor, Filter, FilterSpec,
-    RowSource, SortSpec, ViewConfig,
+    RowSource, SortSpec, ViewConfig, WriteOptions,
 };
 use rune_kit_extended::rune::render::cpu_boot::{CpuPainter, Scene, Target};
 use rune_kit_extended::rune::{
@@ -36,6 +36,7 @@ impl RowSource for Rows {
         &self.0[row].0
     }
     fn value(&self, row: usize, column: &Id) -> CellValue {
+        READS.set(READS.get() + 1);
         let at = column
             .as_str()
             .strip_prefix('c')
@@ -44,6 +45,11 @@ impl RowSource for Rows {
         at.and_then(|at| cells.get(at).cloned())
             .unwrap_or(CellValue::Missing)
     }
+}
+
+thread_local! {
+    /// How often a value of the rows was asked for.
+    static READS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }
 
 struct App {
@@ -1278,4 +1284,77 @@ fn dgr040_the_same_selection_is_reported_once() {
     settle(&mut rt);
     point(&mut rt, "r/1/c/c0", 1);
     assert_eq!(reported(&mut rt).unwrap(), ["c"]);
+}
+
+#[test]
+fn dgr030_the_filter_bar_reads_the_rows_once() {
+    let mut rt = run_controls();
+    READS.set(0);
+    for _ in 0..5 {
+        settle(&mut rt);
+    }
+    assert_eq!(READS.get(), 0, "drawing again reads nothing");
+    // New data is read, once.
+    let App { grid, rows, .. } = &mut rt.state;
+    rows.0[0].1[0] = text("Ulm");
+    grid.refresh(rows).unwrap();
+    settle(&mut rt);
+    assert!(READS.get() > 0);
+    assert!(
+        names(&mut rt, "check-box")
+            .iter()
+            .any(|n| n.starts_with("Ulm"))
+    );
+    READS.set(0);
+    settle(&mut rt);
+    assert_eq!(READS.get(), 0);
+}
+
+#[test]
+fn dgr007_an_export_reads_no_row_that_is_gone() {
+    let titles = "City,Amount,Note\r\n";
+    // The refresh fails: two rows have one identity.
+    let mut rt = run_controls();
+    let App { grid, rows, .. } = &mut rt.state;
+    rows.0.truncate(2);
+    rows.0[1].0 = Id::new("a");
+    assert!(grid.refresh(rows).is_err());
+    settle(&mut rt);
+    click(&mut rt, "grid/export");
+    let text = titles.to_owned();
+    assert_eq!(events(&mut rt), [DataGridEvent::Export { text }]);
+    // The host replaced its rows and did not refresh.
+    let mut rt = run_controls();
+    rt.state.rows.0.truncate(1);
+    click(&mut rt, "grid/export");
+    let text = format!("{titles}Berlin,10.00,x\r\n");
+    assert_eq!(events(&mut rt), [DataGridEvent::Export { text }]);
+}
+
+fn raw(app: &App, _: &mut Cx<App>) -> El {
+    let kit = Kit::neutral(false);
+    FilterBar::new(
+        |a: &App| &a.grid,
+        |a: &mut App| &mut a.grid,
+        |a: &App| &a.rows,
+    )
+    .export(Delimiter::Csv)
+    .export_options(WriteOptions {
+        neutralize_formulas: false,
+    })
+    .on_event(|a: &mut App, event, _| a.events.push(event))
+    .build(app, &kit)
+}
+
+#[test]
+fn dgr021_the_protection_of_an_export_can_be_turned_off() {
+    let mut app = app();
+    app.rows.0.truncate(1);
+    app.rows.0[0].1[0] = text("=1+1");
+    app.grid.refresh(&app.rows).unwrap();
+    let mut rt = Runtime::new(app, raw, (800.0, 400.0), Env::new(false, 1.0));
+    settle(&mut rt);
+    click(&mut rt, "grid/export");
+    let text = "City,Amount,Note\r\n=1+1,10.00,x\r\n".into();
+    assert_eq!(events(&mut rt), [DataGridEvent::Export { text }]);
 }

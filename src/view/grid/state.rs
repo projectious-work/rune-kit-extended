@@ -1,7 +1,9 @@
 //! What a data grid remembers, and the steps that change it. Nothing here draws.
 
+use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
 use std::ops::Range;
+use std::rc::Rc;
 
 use rune::{TextEdit, Tx};
 use rune_kit::{SortDir, TableState};
@@ -9,8 +11,9 @@ use rune_kit::{SortDir, TableState};
 use super::link::Editors;
 use crate::model::base::{Applied, Id, ModelError, RequestId};
 use crate::model::grid::{
-    CellChange, CellValue, ColumnSpec, ColumnView, Delimiter, GroupPath, PlanRow, ReadLimits,
-    RowPlan, RowSource, SortSpec, ViewConfig, WriteOptions, copy, given, paste, plan, shown, table,
+    CellChange, CellValue, ColumnSpec, ColumnView, Delimiter, Facet, GroupPath, PlanRow,
+    ReadLimits, RowPlan, RowSource, SortSpec, ViewConfig, WriteOptions, copy, facets, given, paste,
+    plan, shown, table,
 };
 
 /// A completed action of the user.
@@ -92,7 +95,13 @@ pub(super) struct Editing {
 pub struct DataGridState {
     pub(super) key: String,
     columns: Vec<ColumnSpec>,
+    /// Where each column of the host is in `columns`.
+    at: BTreeMap<Id, usize>,
     config: ViewConfig,
+    /// The columns as shown, made when the arrangement changes and not while drawing.
+    arranged: Vec<ColumnView>,
+    /// The values to filter a column by, read from the rows once after they were planned.
+    facets: RefCell<BTreeMap<Id, Rc<[Facet]>>>,
     plan: RowPlan,
     /// The lines of the plan that are not folded away, and where the line of a row is.
     lines: Vec<Line>,
@@ -133,11 +142,18 @@ impl DataGridState {
     /// [`DataGridState::refresh`].
     pub fn new(key: impl Into<String>, columns: Vec<ColumnSpec>) -> DataGridState {
         let key = key.into();
+        let at = columns.iter().enumerate();
+        let at = at.map(|(at, c)| (c.id.clone(), at)).collect();
+        let config = ViewConfig::default();
+        let arranged = arrange(&columns, &config);
         DataGridState {
             table: TableState::new().key(key.clone()).multi_select(true),
             key,
             columns,
-            config: ViewConfig::default(),
+            at,
+            config,
+            arranged,
+            facets: RefCell::default(),
             plan: RowPlan::default(),
             lines: Vec::new(),
             places: BTreeMap::new(),
@@ -224,6 +240,7 @@ impl DataGridState {
     /// Plans the rows again, after the data changed. The selection keeps the rows that still exist.
     /// An error stays visible until the next call that succeeds.
     pub fn refresh(&mut self, source: &impl RowSource) -> Result<(), ModelError> {
+        self.facets.borrow_mut().clear();
         let planned = if self.provided {
             given(source, &self.columns, &self.config)
         } else {
@@ -434,6 +451,8 @@ impl DataGridState {
             self.search = TextEdit::new(config.search.clone());
         }
         self.config = config;
+        self.arranged = arrange(&self.columns, &self.config);
+        self.facets.borrow_mut().clear();
         self.sync_table();
         Ok(())
     }
@@ -463,20 +482,35 @@ impl DataGridState {
 
     /// Every column in the order that is shown: frozen ones first, unlisted ones last.
     pub fn views(&self) -> Vec<ColumnView> {
-        let listed = self.config.columns.iter().cloned();
-        let missing = self
-            .columns
-            .iter()
-            .filter(|c| !self.config.columns.iter().any(|v| v.id == c.id));
-        let missing = missing.map(|c| ColumnView {
-            id: c.id.clone(),
-            visible: true,
-            width: c.width,
-            frozen: false,
-        });
-        let mut all: Vec<ColumnView> = listed.chain(missing).collect();
-        all.sort_by_key(|v| !v.frozen);
-        all
+        self.arranged.clone()
+    }
+
+    /// [`Self::views`] without a copy.
+    pub(super) fn arrangement(&self) -> &[ColumnView] {
+        &self.arranged
+    }
+
+    /// The column of the host with this identity.
+    pub(super) fn column_spec(&self, id: &Id) -> Option<&ColumnSpec> {
+        self.columns.get(*self.at.get(id)?)
+    }
+
+    /// The first values of a column with their counts, at most `most`. The rows are read once
+    /// after each [`Self::refresh`].
+    pub(super) fn values_of(
+        &self,
+        source: &impl RowSource,
+        column: &Id,
+        most: usize,
+    ) -> Option<Rc<[Facet]>> {
+        if let Some(known) = self.facets.borrow().get(column) {
+            return Some(Rc::clone(known));
+        }
+        let all = facets(source, &self.columns, &self.config, column).ok()?;
+        let first: Rc<[Facet]> = all.into_iter().take(most).collect();
+        let mut known = self.facets.borrow_mut();
+        known.insert(column.clone(), Rc::clone(&first));
+        Some(first)
     }
 
     /// The columns of the host.
@@ -560,9 +594,9 @@ impl DataGridState {
 
     /// The visible columns in order.
     fn visible(&self) -> Vec<ColumnSpec> {
-        let views = self.views().into_iter().filter(|v| v.visible);
+        let views = self.arranged.iter().filter(|v| v.visible);
         views
-            .filter_map(|v| self.columns.iter().find(|c| c.id == v.id).cloned())
+            .filter_map(|v| self.column_spec(&v.id).cloned())
             .collect()
     }
 
@@ -583,6 +617,8 @@ impl DataGridState {
             PlanRow::Data { row } => Some(*row),
             PlanRow::Group { .. } => None,
         });
+        // After a failed refresh the plan is of other data, and the grid shows none of it.
+        let rows = rows.filter(|row| self.error.is_none() && *row < source.len());
         let rows: Vec<usize> = rows.filter(|row| !self.is_missing(source, *row)).collect();
         let columns = self.visible();
         table(
@@ -638,7 +674,7 @@ impl DataGridState {
     pub(super) fn reveal_column(&self, tx: &mut Tx) {
         let width = self.frame[1];
         let (mut at, mut frozen) = (0.0_f32, 0.0_f32);
-        for view in self.views().iter().filter(|v| v.visible) {
+        for view in self.arranged.iter().filter(|v| v.visible) {
             if Some(&view.id) == self.column.as_ref() {
                 if !view.frozen && width > 0.0 {
                     let now = (self.frame[0] - self.rows_at).max(0.0);
@@ -672,6 +708,7 @@ impl DataGridState {
         let place = |v: &ColumnView| order.iter().position(|id| id == v.id.as_str());
         views.sort_by_key(|v| (!v.frozen, place(v).unwrap_or(usize::MAX)));
         self.config.columns = views;
+        self.arranged = arrange(&self.columns, &self.config);
         self.sync_table();
     }
 
@@ -682,6 +719,7 @@ impl DataGridState {
             view.width = new.map_or(view.width, |(_, w)| *w);
         }
         self.config.columns = views;
+        self.arranged = arrange(&self.columns, &self.config);
     }
 
     /// Gives a column the width that the host gave it. Whether that changed the arrangement.
@@ -710,7 +748,8 @@ impl DataGridState {
             .columns
             .iter()
             .any(|c| c.id == column && (c.editor.is_some() || own.contains_key(&c.id)));
-        let Some(at) = self.source_row(&row).filter(|_| editable) else {
+        let at = self.source_row(&row).filter(|at| *at < source.len());
+        let Some(at) = at.filter(|_| editable) else {
             return false;
         };
         let text = source.value(at, &column).to_string();
@@ -752,7 +791,8 @@ impl DataGridState {
         let editing = self.editing.as_ref()?;
         // What was not touched is no edit, also where the text reads as another value, as an
         // empty text does.
-        let untouched = self.source_row(&editing.row).is_some_and(|row| {
+        let row = self.source_row(&editing.row);
+        let untouched = row.filter(|row| *row < source.len()).is_some_and(|row| {
             source.value(row, &editing.column).to_string() == editing.text.text
         });
         if untouched {
@@ -763,7 +803,7 @@ impl DataGridState {
         let after = spec
             .and_then(|c| c.editor)
             .and_then(|e| e.read(&editing.text.text));
-        let row = self.source_row(&editing.row);
+        let row = row.filter(|row| *row < source.len());
         let (Some(after), Some(row)) = (after, row) else {
             // A row that is no longer shown has no editor either.
             let open = row.is_some();
@@ -783,6 +823,7 @@ impl DataGridState {
         value: Option<CellValue>,
     ) -> Option<CellChange> {
         let row = self.editing.as_ref().and_then(|e| self.source_row(&e.row));
+        let row = row.filter(|row| *row < source.len());
         let (Some(after), Some(row)) = (value, row) else {
             self.editing = None;
             return None;
@@ -820,6 +861,7 @@ impl DataGridState {
                 Some(PlanRow::Data { row }) => Some(*row),
                 _ => None,
             })
+            .filter(|row| *row < source.len())
             .collect();
         let columns = self.visible();
         let columns: Vec<&Id> = columns.iter().map(|c| &c.id).collect();
@@ -844,7 +886,7 @@ impl DataGridState {
                 _ => None,
             })
             // The grid cannot propose changes of rows that it does not know.
-            .take_while(|row| !self.is_missing(source, *row))
+            .take_while(|row| *row < source.len() && !self.is_missing(source, *row))
             .collect();
         let columns = self.visible();
         let columns: Vec<&ColumnSpec> = columns.iter().skip_while(|c| c.id != column).collect();
@@ -857,4 +899,27 @@ impl DataGridState {
             Vec::new()
         })
     }
+}
+
+/// Every column in the order that is shown.
+fn arrange(columns: &[ColumnSpec], config: &ViewConfig) -> Vec<ColumnView> {
+    #[cfg(test)]
+    ARRANGED.with(|count| count.set(count.get() + 1));
+    let listed: BTreeSet<&Id> = config.columns.iter().map(|v| &v.id).collect();
+    let missing = columns.iter().filter(|c| !listed.contains(&c.id));
+    let missing = missing.map(|c| ColumnView {
+        id: c.id.clone(),
+        visible: true,
+        width: c.width,
+        frozen: false,
+    });
+    let mut all: Vec<ColumnView> = config.columns.iter().cloned().chain(missing).collect();
+    all.sort_by_key(|v| !v.frozen);
+    all
+}
+
+#[cfg(test)]
+thread_local! {
+    /// How often the columns were arranged, for the test of the work per frame.
+    pub(super) static ARRANGED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }

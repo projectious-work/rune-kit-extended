@@ -14,3 +14,6 @@ pub use controls::{ColumnManager, FilterBar};
 pub use link::CellEdit;
 pub use state::{DataGridEvent, DataGridState};
 pub use surface::DataGrid;
+
+#[cfg(test)]
+mod tests;

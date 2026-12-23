@@ -11,7 +11,8 @@ use super::link::Link;
 use super::state::{DataGridEvent, DataGridState};
 use crate::model::base::Id;
 use crate::model::grid::{
-    CellValue, ColumnView, Delimiter, Filter, FilterSpec, RowSource, SortSpec, ViewConfig, facets,
+    WriteOptions,
+    CellValue, ColumnView, Delimiter, Filter, FilterSpec, RowSource, SortSpec, ViewConfig,
 };
 use crate::view::messages::{Messages, fill};
 
@@ -296,6 +297,12 @@ impl<S: 'static, R: RowSource + 'static> FilterBar<S, R> {
         self
     }
 
+    /// How the text of the export is written.
+    pub fn export_options(mut self, options: WriteOptions) -> Self {
+        self.link.options = options;
+        self
+    }
+
     /// Lists the values of these columns with their counts, at most 100 each. Without effect where a
     /// provider gives the rows, because the grid does not know them all.
     pub fn values_of(mut self, columns: impl IntoIterator<Item = Id>) -> Self {
@@ -370,9 +377,9 @@ impl<S: 'static, R: RowSource + 'static> FilterBar<S, R> {
     fn list(&self, s: &S, state: &DataGridState, kit: &Kit, id: &Id) -> Option<El> {
         let messages = kit.ext::<Messages>();
         let spec = state.columns().iter().find(|c| c.id == *id)?;
-        let all = facets((self.link.source)(s), state.columns(), state.config(), id).ok()?;
+        let all = state.values_of((self.link.source)(s), id, VALUES)?;
         let chosen = chosen(state.config(), id);
-        let boxes = all.iter().take(VALUES).enumerate().map(|(at, facet)| {
+        let boxes = all.iter().enumerate().map(|(at, facet)| {
             let label = match &facet.value {
                 CellValue::Missing => messages.grid_missing.clone(),
                 value => value.to_string(),
