@@ -43,3 +43,16 @@ Basis: `RKE-025`.
 
 - **CMD-030** Only the commands near the visible part SHALL be built, also with thousands of commands.
 - **CMD-031** Every text of the palette SHALL come from `Messages`, every color from the `Kit`.
+
+## Security and data
+
+**External surfaces and trust boundaries (*STRIDE*):** the search text comes from the user, the commands from the
+host. *Tampering* and *elevation of privilege:* the palette runs nothing itself; it reports the identity of a command,
+and a disabled one is never reported (`CMD-005`, `CMD-022`). The host decides what a user may do. *Denial of service:*
+only commands near the visible part are built (`CMD-030`). *Spoofing*, *repudiation* and *information disclosure* do
+not apply: all of it stays in the process of the host.
+
+**Data and class:** search text and command titles, in memory only; class set by the host. **Retention and deletion:**
+nothing is stored. **Secrets, authentication, cryptography:** none.
+
+**Rules that do not apply (`PRF-036`):** `SDC-017` (no connections) and `SDC-018` (no cryptography).
