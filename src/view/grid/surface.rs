@@ -13,7 +13,7 @@ use super::link::{CellEdit, Link};
 use super::state::{DataGridEvent, DataGridState, Notice};
 use super::totals;
 use crate::model::base::{Id, Loadable};
-use crate::model::grid::{CellValue, PlanRow, ReadLimits, RowSource, WriteOptions};
+use crate::model::grid::{CellValue, Editor, PlanRow, ReadLimits, RowSource, WriteOptions};
 use crate::view::messages::{Messages, fill};
 use crate::view::patterns::{StatePanel, loadable};
 use crate::view::tokens::GridTokens;
@@ -214,27 +214,7 @@ impl<S: 'static, R: RowSource + 'static> DataGrid<S, R> {
         .frozen_columns(frozen)
         .resize_mode(ColumnResizeMode::Single)
         .keyboard_resize(true);
-        for view in views {
-            let Some(spec) = state.column_spec(&view.id) else {
-                continue;
-            };
-            let numeric = matches!(
-                spec.editor,
-                Some(
-                    crate::model::grid::Editor::Integer
-                        | crate::model::grid::Editor::Decimal
-                        | crate::model::grid::Editor::Float
-                )
-            );
-            let align = if numeric { Align::End } else { Align::Start };
-            table = table.column(
-                TableColumn::new(spec.id.as_str(), &spec.title)
-                    .width(spec.width)
-                    .align(align)
-                    .sortable()
-                    .resizable(true),
-            );
-        }
+        table = with_columns(table, state);
         // Rows have levels only where there are groups.
         let grouped = state.grouped();
         if grouped {
@@ -331,16 +311,39 @@ impl<S: 'static, R: RowSource + 'static> Link<S, R> {
             })
         });
         let link = self.clone();
-        row.children(cells).on_layout_tx(move |s: &mut S, [x, ..], tx| {
-            (link.get_mut)(s).rows_at = x;
-            tx.live_only();
-        })
+        row.children(cells)
+            .on_layout_tx(move |s: &mut S, [x, ..], tx| {
+                (link.get_mut)(s).rows_at = x;
+                tx.live_only();
+            })
     }
 }
 
 /// Whether the press was on the element that observed it.
 fn within(at: PointerEvent) -> bool {
     at.x >= 0.0 && at.y >= 0.0 && at.x < at.w && at.y < at.h
+}
+
+/// Adds the columns of the grid in the order they are shown.
+fn with_columns<S: 'static>(mut table: Table<S>, state: &DataGridState) -> Table<S> {
+    for view in state.arrangement() {
+        let Some(spec) = state.column_spec(&view.id) else {
+            continue;
+        };
+        let numeric = matches!(
+            spec.editor,
+            Some(Editor::Integer | Editor::Decimal | Editor::Float)
+        );
+        let align = if numeric { Align::End } else { Align::Start };
+        table = table.column(
+            TableColumn::new(spec.id.as_str(), &spec.title)
+                .width(spec.width)
+                .align(align)
+                .sortable()
+                .resizable(true),
+        );
+    }
+    table
 }
 
 /// What Rune's table takes from the tokens. It has no place for `header_bg` and `pinned_edge`:

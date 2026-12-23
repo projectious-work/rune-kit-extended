@@ -139,7 +139,9 @@ impl DocumentState {
                 _ => None,
             });
         let outline: Rc<[Heading]> = headings.collect();
-        self.heading = self.heading.and_then(|at| same_heading(&self.outline, at, &outline));
+        self.heading = self
+            .heading
+            .and_then(|at| same_heading(&self.outline, at, &outline));
         self.top = outline.iter().map(|h| h.level).min().unwrap_or(1);
         self.outline = outline;
         self.source = source;
@@ -277,7 +279,9 @@ mod tests {
             .set_source("# New\n\n# One\n\n# Two\n\nmore\n", &limits)
             .unwrap();
         assert_eq!(state.heading, Some(2), "the next version");
-        state.set_source("# Three\n\n# Four\n\n# Five\n", &limits).unwrap();
+        state
+            .set_source("# Three\n\n# Four\n\n# Five\n", &limits)
+            .unwrap();
         assert_eq!(state.heading, None, "another document");
     }
 

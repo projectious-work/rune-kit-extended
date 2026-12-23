@@ -724,7 +724,12 @@ impl DataGridState {
 
     /// Gives a column the width that the host gave it. Whether that changed the arrangement.
     pub(super) fn fit(&mut self, column: &Id) -> bool {
-        let Some(width) = self.columns.iter().find(|c| c.id == *column).map(|c| c.width) else {
+        let Some(width) = self
+            .columns
+            .iter()
+            .find(|c| c.id == *column)
+            .map(|c| c.width)
+        else {
             return false;
         };
         let changed = self
@@ -792,9 +797,9 @@ impl DataGridState {
         // What was not touched is no edit, also where the text reads as another value, as an
         // empty text does.
         let row = self.source_row(&editing.row);
-        let untouched = row.filter(|row| *row < source.len()).is_some_and(|row| {
-            source.value(row, &editing.column).to_string() == editing.text.text
-        });
+        let untouched = row
+            .filter(|row| *row < source.len())
+            .is_some_and(|row| source.value(row, &editing.column).to_string() == editing.text.text);
         if untouched {
             self.editing = None;
             return None;

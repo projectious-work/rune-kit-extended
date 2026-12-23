@@ -837,7 +837,7 @@ fn dgr039_the_keys_of_the_grid() {
         "the row of the cursor"
     );
     press_with(&mut rt, Key::Command('c'), ctrl);
-    let copied = rt.take_copy_request().expect("something is copied");
+    let copied = rt.take_copy_request().unwrap();
     assert_eq!(copied.content().text().trim_end(), "Aachen\t2.50\tx");
 }
 
@@ -1094,7 +1094,7 @@ fn wide(frozen: usize) -> Runtime<App> {
 #[track_caller]
 fn in_view(rt: &mut Runtime<App>, key: &str, frozen: f32) {
     rest(rt);
-    let frame = rt.presented("grid/root").expect("grid").0;
+    let frame = rt.presented("grid/root").unwrap().0;
     let cell = rt
         .presented(key)
         .unwrap_or_else(|| panic!("{key} is not built"))
@@ -1198,7 +1198,11 @@ fn dgr033_opening_and_closing_an_empty_text_proposes_nothing() {
 
 fn width(rt: &Runtime<App>, column: &str) -> f32 {
     let views = rt.state.grid.views();
-    views.iter().find(|v| v.id.as_str() == column).unwrap().width
+    views
+        .iter()
+        .find(|v| v.id.as_str() == column)
+        .unwrap()
+        .width
 }
 
 /// The arrangements that the grid reported.
@@ -1211,8 +1215,7 @@ fn arranged(rt: &mut Runtime<App>) -> usize {
 
 /// The middle of the divider at the end of a column.
 fn divider(rt: &mut Runtime<App>, column: &str) -> (f32, f32) {
-    rt.find(&format!("header/{column}/resize"))
-        .expect("divider")
+    rt.find(&format!("header/{column}/resize")).unwrap()
 }
 
 fn drag(rt: &mut Runtime<App>, from: (f32, f32), by: f32) {
@@ -1266,7 +1269,7 @@ fn dgr032_a_column_is_resized_and_reset_by_keyboard() {
 #[test]
 fn dgr032_a_column_is_dragged_to_another_place() {
     let mut rt = nested(app());
-    let from = rt.find("header/c0/inner/title").expect("header");
+    let from = rt.find("header/c0/inner/title").unwrap();
     drag(&mut rt, from, 200.0);
     let order: Vec<String> = rt
         .state
@@ -1374,7 +1377,7 @@ fn dgr021_the_protection_of_an_export_can_be_turned_off() {
 
 /// Whether any pixel of the element is pure red.
 fn red(rt: &mut Runtime<App>, key: &str) -> bool {
-    let [x, y, w, h] = rt.presented(key).expect("element").0.map(|v| v as usize);
+    let [x, y, w, h] = rt.presented(key).unwrap().0.map(|v| v as usize);
     let pixels = picture(rt);
     (y..=y + h).any(|y| {
         (x..x + w).any(|x| {

@@ -11,8 +11,8 @@ use super::link::Link;
 use super::state::{DataGridEvent, DataGridState};
 use crate::model::base::Id;
 use crate::model::grid::{
-    WriteOptions,
     CellValue, ColumnView, Delimiter, Filter, FilterSpec, RowSource, SortSpec, ViewConfig,
+    WriteOptions,
 };
 use crate::view::messages::{Messages, fill};
 

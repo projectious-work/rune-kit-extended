@@ -205,7 +205,10 @@ mod tests {
         // Lifting one value to the scale of another may leave 128 bits, too.
         let tiny = Decimal::new(1, 38).unwrap();
         assert_eq!(Decimal::sum(&[top, tiny, d(&format!("-{top}"))]), Ok(tiny));
-        assert_eq!(Decimal::sum(&[d("0.1"), d("0.20")]).unwrap().to_string(), "0.30");
+        assert_eq!(
+            Decimal::sum(&[d("0.1"), d("0.20")]).unwrap().to_string(),
+            "0.30"
+        );
     }
 
     #[test]

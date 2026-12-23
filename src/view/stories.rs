@@ -59,7 +59,12 @@ pub fn stories() -> Vec<Story> {
         all.extend(charts::stories());
         // A stable sort: within a feature the specimen comes before the components. A feature
         // that is not listed, such as `diagrams`, comes last.
-        all.sort_by_key(|s| ORDER.iter().position(|f| *f == s.feature).unwrap_or(ORDER.len()));
+        all.sort_by_key(|s| {
+            ORDER
+                .iter()
+                .position(|f| *f == s.feature)
+                .unwrap_or(ORDER.len())
+        });
         all
     };
     #[cfg(not(feature = "patterns"))]

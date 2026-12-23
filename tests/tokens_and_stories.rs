@@ -411,7 +411,11 @@ fn tcs015_each_identity_has_three_parts_of_small_letters() {
         assert_eq!(parts.len(), 3, "{}", story.id);
         for part in parts {
             let small = |c: char| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-';
-            assert!(part.starts_with(|c: char| c.is_ascii_lowercase()), "{}", story.id);
+            assert!(
+                part.starts_with(|c: char| c.is_ascii_lowercase()),
+                "{}",
+                story.id
+            );
             assert!(part.chars().all(small), "{}", story.id);
         }
     }
@@ -448,7 +452,11 @@ fn tcs018_an_override_in_every_group_leaves_the_other_rows() {
         ("grid", "line", themed!(GridTokens, line)),
         ("chart", "axis", themed!(ChartTokens, axis)),
         ("planning", "task", themed!(PlanningTokens, task)),
-        ("document", "embed_frame", themed!(DocumentTokens, embed_frame)),
+        (
+            "document",
+            "embed_frame",
+            themed!(DocumentTokens, embed_frame),
+        ),
         ("graph", "edge", themed!(GraphTokens, edge)),
     ];
     for (group, field, themed) in cases {
@@ -471,8 +479,14 @@ fn tcs018_an_override_in_every_group_leaves_the_other_rows() {
             |&(px, py): &(usize, usize)| (x..=x + w).contains(&px) && (y..=y + h).contains(&py);
         assert!(differing.iter().all(inside), "{id}: nothing else changes");
         let (mut names, mut other) = (Vec::new(), Vec::new());
-        texts(&serde_json::from_str(&a.accessibility_json().to_string()).unwrap(), &mut names);
-        texts(&serde_json::from_str(&b.accessibility_json().to_string()).unwrap(), &mut other);
+        texts(
+            &serde_json::from_str(&a.accessibility_json().to_string()).unwrap(),
+            &mut names,
+        );
+        texts(
+            &serde_json::from_str(&b.accessibility_json().to_string()).unwrap(),
+            &mut other,
+        );
         assert_eq!(names, other, "{id}");
     }
 }

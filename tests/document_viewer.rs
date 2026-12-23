@@ -441,7 +441,7 @@ fn doc012_a_match_far_among_many_is_marked_and_shown() {
         rt.state.document.current(),
         Some(rt.state.document.matches() - 1)
     );
-    let block = rt.presented("b0").expect("the paragraph").0;
+    let block = rt.presented("b0").unwrap().0;
     let bottom = block[1] + block[3];
     assert!(
         block[1] < -1000.0 && bottom <= SIZE.1 as f32 + 1.0,
@@ -474,7 +474,7 @@ fn doc023_an_image_is_drawn_only_within_its_limit() {
 #[test]
 fn doc014_text_can_be_selected_and_copied() {
     let mut rt = run(app("Some words to select."));
-    let [x, y, w, h] = rt.presented("b0").expect("the paragraph").0;
+    let [x, y, w, h] = rt.presented("b0").unwrap().0;
     rt.pointer_down(x + 1.0, y + h / 2.0);
     settle(&mut rt);
     rt.pointer_move(x + w - 1.0, y + h / 2.0);
@@ -489,6 +489,6 @@ fn doc014_text_can_be_selected_and_copied() {
         },
     });
     settle(&mut rt);
-    let copied = rt.take_copy_request().expect("something is copied");
+    let copied = rt.take_copy_request().unwrap();
     assert_eq!(copied.content().text(), "Some words to select.");
 }
