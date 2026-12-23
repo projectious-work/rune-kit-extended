@@ -476,3 +476,43 @@ fn the_data_grid_page_accepts_and_rejects_edits() {
         ["Accepted, cells changed: 1", "Rejected, cells kept: 1"]
     );
 }
+
+#[test]
+fn the_data_grid_page_folds_groups_and_undoes_an_edit() {
+    let mut rt = run(false);
+    shows(&mut rt, Page::from_id("data-grid").unwrap());
+    let press = |rt: &mut Runtime<Gallery>, key: Key, mods: Mods| {
+        rt.key(KeyEvent { key, mods });
+        rt.invalidate();
+        rt.frame(1.0 / 60.0);
+    };
+    let ctrl = Mods {
+        ctrl: true,
+        ..Mods::default()
+    };
+    click(&mut rt, "r/0/0");
+    for key in [Key::Right, Key::Enter, Key::Text("X".into()), Key::Enter] {
+        press(&mut rt, key, Mods::default());
+    }
+    let mut said = Vec::new();
+    for key in ["z", "z", "y"] {
+        press(&mut rt, Key::Text(key.into()), ctrl);
+        said.push(shown_text(&rt, "orders/said"));
+    }
+    assert_eq!(
+        said,
+        [
+            "Undone, cells changed: 1",
+            "No edit left in this direction",
+            "Redone, cells changed: 1"
+        ]
+    );
+    click(&mut rt, "orders/group");
+    // The table stays at the row that was on top: the first order of Köln, the fifth city.
+    // Its group is the line above, which the cursor brings into view.
+    click(&mut rt, "r/0/0");
+    assert_eq!(shown_text(&rt, "orders/said"), "Selected rows: 1");
+    press(&mut rt, Key::Up, Mods::default());
+    press(&mut rt, Key::Left, Mods::default());
+    assert_eq!(shown_text(&rt, "orders/said"), "Folded groups: 1");
+}

@@ -3,10 +3,11 @@
 use std::collections::BTreeSet;
 
 use rune::{El, col, row, text};
-use rune_kit_extended::model::base::Id;
+use rune_kit_extended::model::base::{Applied, Id};
 use rune_kit_extended::model::export::Delimiter;
 use rune_kit_extended::model::grid::{
-    Aggregate, CellChange, CellValue, ColumnSpec, Decimal, Editor, RowSource, ViewConfig,
+    Aggregate, Blocked, CellChange, CellValue, ColumnSpec, Decimal, Direction, EditHistory, Editor,
+    RowSource, ViewConfig,
 };
 use rune_kit_extended::model::time::Date;
 use rune_kit_extended::rune_kit::{Button, Checkbox, Kit};
@@ -95,6 +96,7 @@ impl RowSource for Orders {
 pub struct Parts {
     orders: Orders,
     grid: DataGridState,
+    history: EditHistory,
     accepts: bool,
     said: String,
     document: DocumentState,
@@ -128,6 +130,7 @@ impl Parts {
         Parts {
             orders,
             grid,
+            history: EditHistory::default(),
             accepts: true,
             said: "Nothing happened yet".into(),
             document,
@@ -141,6 +144,7 @@ impl Parts {
             DataGridEvent::Edited(changes) if self.accepts => {
                 changes.iter().for_each(|change| self.orders.apply(change));
                 let _ = self.grid.refresh(&self.orders);
+                self.history.accepted(changes.clone());
                 format!("Accepted, cells changed: {}", changes.len())
             }
             DataGridEvent::Edited(changes) => {
@@ -151,8 +155,36 @@ impl Parts {
                 format!("Orders shown: {}", self.grid.plan().count)
             }
             DataGridEvent::Export { text } => format!("Exported lines: {}", text.lines().count()),
+            DataGridEvent::CollapsedChanged(folded) => format!("Folded groups: {}", folded.len()),
+            DataGridEvent::Undo => self.step(Direction::Undo),
+            DataGridEvent::Redo => self.step(Direction::Redo),
             DataGridEvent::RowsNeeded { .. } | DataGridEvent::Cancelled { .. } => return,
         };
+    }
+
+    /// Takes an edit back or makes it again, and says what happened.
+    fn step(&mut self, direction: Direction) -> String {
+        if !self.accepts {
+            return "Rejected, cells kept".into();
+        }
+        let (proposal, done) = match direction {
+            Direction::Undo => (self.history.undo(&self.orders), "Undone"),
+            Direction::Redo => (self.history.redo(&self.orders), "Redone"),
+        };
+        match proposal {
+            Ok(proposal) => {
+                if self.history.accept(&proposal) == Applied::Accepted {
+                    let changes = &proposal.changes;
+                    changes.iter().for_each(|change| self.orders.apply(change));
+                    let _ = self.grid.refresh(&self.orders);
+                }
+                format!("{done}, cells changed: {}", proposal.changes.len())
+            }
+            Err(Blocked::Empty) => "No edit left in this direction".into(),
+            Err(Blocked::Changed(cells)) => {
+                format!("Not possible, cells changed since: {}", cells.len())
+            }
+        }
     }
 }
 
