@@ -1,0 +1,31 @@
+# Interface catalog of command-palette (feature v1).
+
+[command]
+module = "view.patterns"
+feature = "patterns"
+type = "Command"
+fields = ["id: Id", "title: String", "group: String", "keywords: Vec<String>", "shortcut: Vec<String>", "disabled: Option<String>"]
+
+[state]
+type = "CommandPaletteState"
+owner = "host"
+operations = ["new(key)", "open()", "close()", "is_open()", "query()", "set_query(text)", "active()"]
+
+[component]
+type = "CommandPalette<S>"
+new = "new(state: fn(&S) -> &CommandPaletteState, state_mut: fn(&mut S) -> &mut CommandPaletteState, commands: fn(&S) -> &[Command])"
+events = ["CommandPaletteEvent::Run(Id)", "CommandPaletteEvent::Closed"]
+build = "build(self, host: &S, kit: &Kit, layer: &mut Vec<El>), as Rune Kit's Dialog"
+
+[search]
+function = "pub fn rank(commands: &[Command], query: &str) -> Vec<usize>"
+
+[messages]
+added = ["command_palette", "command_search", "command_list", "command_count {count}"]
+
+[keys]
+palette = "<state key>"
+search = "<state key>/search"
+list = "<state key>/list"
+command = "<state key>/command/<command id>"
+empty = "<state key>/empty"

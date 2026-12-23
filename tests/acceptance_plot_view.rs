@@ -30,7 +30,8 @@ use rune_kit_extended::rune::{
     WheelEvent, col, el, row,
 };
 use rune_kit_extended::rune_kit::Kit;
-use rune_kit_extended::view::render::PlotSurface;
+use rune_kit_extended::view::render::{LabelPlace, PlotSurface};
+use rune_kit_extended::view::tokens::ChartTokens;
 
 const T0: i64 = 1_772_323_200_000;
 const HOUR: i64 = 3_600_000;
@@ -66,8 +67,10 @@ impl App {
 
 fn view(app: &App, _cx: &mut Cx<App>) -> El {
     let kit = Kit::neutral(app.dark);
-    let mut surface =
-        PlotSurface::new("plot", "Trial", &app.plot).on_input(|app: &mut App, input, _tx| {
+    // The trial's labels lie inside the plot, and its positions are those of the whole surface.
+    let mut surface = PlotSurface::new("plot", "Trial", &app.plot)
+        .labels(LabelPlace::Inside)
+        .on_input(|app: &mut App, input, _tx| {
             app.log.push(input);
             app.plot.apply(input);
         });
@@ -257,7 +260,7 @@ fn rtr042_marks_have_the_colors_of_their_roles_in_both_appearances() {
     for dark in [false, true] {
         let kit = Kit::neutral(dark);
         let mut plot = linear();
-        // Six series: text_accent, info, success, warning, danger, then text_accent again.
+        // Six series: the five of the tokens, then the first again.
         for (n, x) in [1.0, 2.5, 4.0, 5.5, 7.0, 8.5].into_iter().enumerate() {
             bar(&mut plot, &format!("b{n}"), x, 5.0);
         }
@@ -266,14 +269,9 @@ fn rtr042_marks_have_the_colors_of_their_roles_in_both_appearances() {
         let shot = Shot::of(&mut runtime(app), "plot");
         let background = srgb(kit.c.bg_base);
         shot.assert(390.0, 20.0, background, "Background");
-        let series = [
-            kit.c.text_accent,
-            kit.c.info.icon,
-            kit.c.success.icon,
-            kit.c.warning.icon,
-            kit.c.danger.icon,
-            kit.c.text_accent,
-        ];
+        let tokens = kit.ext::<ChartTokens>();
+        let [s0, s1, s2, s3, s4] = tokens.series;
+        let series = [s0, s1, s2, s3, s4, s0];
         for (n, x) in [40.0, 100.0, 160.0, 220.0, 280.0, 340.0]
             .into_iter()
             .enumerate()
@@ -281,9 +279,9 @@ fn rtr042_marks_have_the_colors_of_their_roles_in_both_appearances() {
             shot.assert(x + 3.0, 200.0, over(series[n], background), "Series");
         }
         // Grid line of x = 2, above the bars; axis line at the left edge.
-        let grid = over(kit.c.border_muted, background);
+        let grid = over(tokens.grid_line, background);
         shot.assert(80.0, 20.0, grid, "Grid");
-        shot.assert(0.0, 20.0, over(kit.c.border_strong, grid), "Axis");
+        shot.assert(0.0, 20.0, over(tokens.axis, grid), "Axis");
     }
 }
 
@@ -331,9 +329,10 @@ fn rtr042_the_overlay_is_drawn_above_in_its_colors() {
     });
     let shot = Shot::of(&mut runtime(App::new(plot)), "plot");
     // Marker at the bar's value (200, 150), size 8.
-    shot.assert(198.0, 148.0, over(kit.c.text_base, background), "Hover");
+    let tokens = kit.ext::<ChartTokens>();
+    shot.assert(198.0, 148.0, over(tokens.selection, background), "Hover");
     // The horizontal crosshair line at y 200 covers 199.5 to 200.5.
-    let line_color = over(kit.c.text_muted, background);
+    let line_color = over(tokens.crosshair, background);
     shot.assert(20.0, 199.5, line_color, "Crosshair");
     shot.assert(20.0, 200.0, line_color, "Crosshair");
 
@@ -354,9 +353,10 @@ fn rtr042_dashed_and_dotted_lines_follow_the_patterns() {
     line(&mut plot, "dashed", &[(1.0, 5.0), (9.0, 5.0)]);
     line(&mut plot, "dotted", &[(1.0, 1.5), (9.0, 1.5)]);
     let shot = Shot::of(&mut runtime(App::new(plot)), "plot");
-    let solid = over(kit.c.text_accent, background);
-    let dashed = over(kit.c.info.icon, background);
-    let dotted = over(kit.c.success.icon, background);
+    let [s0, s1, s2, ..] = kit.ext::<ChartTokens>().series;
+    let solid = over(s0, background);
+    let dashed = over(s1, background);
+    let dotted = over(s2, background);
     // The lines start at x 40; y is 45, 150 and 255.
     for offset in [2.0, 8.0, 12.0] {
         shot.assert(40.0 + offset, 45.0, solid, "solid");
@@ -424,7 +424,7 @@ fn rtr044_an_overlay_change_reuses_the_base_layer() {
     assert_eq!(misses, 0, "hover");
     assert!(hits >= 1, "the base layer is inside memo");
     let kit = Kit::neutral(false);
-    let expected = over(kit.c.text_base, srgb(kit.c.bg_base));
+    let expected = over(kit.ext::<ChartTokens>().selection, srgb(kit.c.bg_base));
     Shot::of(&mut rt, "plot").assert(198.0, 148.0, expected, "the overlay is redrawn");
     assert_eq!(frame_after(&mut rt, |_| {}).1, 0, "nothing changed");
 }

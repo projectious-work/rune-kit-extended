@@ -13,7 +13,8 @@ fn role(p: &Primitive) -> PaintRole {
         Primitive::Rect { role, .. }
         | Primitive::Polyline { role, .. }
         | Primitive::Segment { role, .. }
-        | Primitive::Marker { role, .. } => *role,
+        | Primitive::Marker { role, .. }
+        | Primitive::Area { role, .. } => *role,
     }
 }
 

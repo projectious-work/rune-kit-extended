@@ -2,7 +2,8 @@
 //! interfaces (`RKA-006`).
 //!
 //! [`PlotSurface`] draws the scene and overlay of a [`PlotState`] and passes pointer and wheel
-//! input on as [`PlotInput`]s. It keeps no state of its own.
+//! input on as [`PlotInput`]s. It keeps no state of its own. The tick labels stand beside the plot
+//! area, and the positions of the inputs are relative to that area.
 //!
 //! [`PlotState`]: crate::model::plot::PlotState
 //! [`PlotInput`]: crate::model::plot::PlotInput
@@ -15,4 +16,4 @@ mod surface;
 #[cfg(test)]
 mod tests;
 
-pub use surface::PlotSurface;
+pub use surface::{LabelPlace, PlotSurface};

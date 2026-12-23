@@ -8,7 +8,7 @@ msrv = "1.99.1"
 
 [rune]
 git = "https://github.com/anomalyco/rune"
-rev = "24916ef18c1ff7f7a22ba55e9cbd963193b0bb57"
+rev = "6e57ad774e94b3409cd24ba138678b43e7e9ff5a"
 packages = ["rune", "rune-kit"]
 
 [features]

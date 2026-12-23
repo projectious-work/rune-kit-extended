@@ -17,7 +17,19 @@ pub(super) fn default_text(value: f64, step: f64, axis: Axis) -> String {
             format!("{value:.decimals$}")
         }
         Axis::Band => format!("{:.0}", value.floor()),
+        Axis::Log => log_text(value),
         Axis::Time => time_text(value, step).unwrap_or_default(),
+    }
+}
+
+/// A value of a logarithmic axis, written by its own size: its ticks have no common number of
+/// decimals. Twelve significant digits hide the error of the multiplication that gave it.
+fn log_text(value: f64) -> String {
+    let rounded: f64 = format!("{value:.11e}").parse().unwrap_or(value);
+    if (1e-6..1e9).contains(&rounded.abs()) {
+        rounded.to_string()
+    } else {
+        format!("{rounded:e}")
     }
 }
 

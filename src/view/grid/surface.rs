@@ -5,10 +5,13 @@ use std::collections::BTreeSet;
 use std::rc::Rc;
 
 use rune::{Align, El, TextStyle, Tx, col, el, icon, row, text};
-use rune_kit::{Cell, ColumnResizeMode, Kit, Table, TableColumn, TextInput, glyphs};
+use rune_kit::{
+    Cell, ColumnResizeMode, Kit, Table, TableColumn, TableRowNesting, TextInput, glyphs,
+};
 
 use super::link::{CellEdit, Link};
 use super::state::{DataGridEvent, DataGridState, Notice};
+use super::totals;
 use crate::model::base::{Id, Loadable};
 use crate::model::grid::{CellValue, PlanRow, ReadLimits, RowSource, WriteOptions};
 use crate::view::messages::{Messages, fill};
@@ -17,7 +20,7 @@ use crate::view::tokens::GridTokens;
 
 /// Draws the value of a cell in the host's way; `None` for the usual text.
 type Render = Rc<dyn Fn(&Id, &CellValue, &Kit) -> Option<El>>;
-type Format = Rc<dyn Fn(&Id, &CellValue) -> String>;
+pub(super) type Format = Rc<dyn Fn(&Id, &CellValue) -> String>;
 
 /// A table of the host's rows that the user can sort, arrange, select and edit.
 #[must_use = "build gives the element"]
@@ -28,6 +31,7 @@ pub struct DataGrid<S, R> {
     render: Option<Render>,
     format: Option<Format>,
     data: Loadable<()>,
+    totals: bool,
 }
 
 impl<S: 'static, R: RowSource + 'static> DataGrid<S, R> {
@@ -46,6 +50,7 @@ impl<S: 'static, R: RowSource + 'static> DataGrid<S, R> {
             render: None,
             format: None,
             data: Loadable::Ready(()),
+            totals: true,
         }
     }
 
@@ -87,6 +92,13 @@ impl<S: 'static, R: RowSource + 'static> DataGrid<S, R> {
     /// Whether the rows are there; the grid shows the preset for anything but `Ready`.
     pub fn data(mut self, data: Loadable<()>) -> Self {
         self.data = data;
+        self
+    }
+
+    /// Whether the totals of the columns that have an aggregate stay below the table; on unless
+    /// turned off.
+    pub fn totals(mut self, on: bool) -> Self {
+        self.totals = on;
         self
     }
 
@@ -150,7 +162,12 @@ impl<S: 'static, R: RowSource + 'static> DataGrid<S, R> {
             );
         }
         // Without a height of its own the table would build no rows.
+        let format = self.format.clone();
+        let band = self
+            .totals
+            .then(|| totals::band(state, kit, format.as_ref()));
         root.child(self.table(s, kit).grow(1.0).min_h(0.0).self_stretch())
+            .children(band.flatten())
     }
 
     fn table(self, s: &S, kit: &Kit) -> El {
@@ -162,7 +179,7 @@ impl<S: 'static, R: RowSource + 'static> DataGrid<S, R> {
         let mut table = Table::new(
             move |s: &S| &(get.get)(s).table,
             move |s: &mut S| &mut (get_mut.get_mut)(s).table,
-            move |s: &S| (len.get)(s).plan().rows.len(),
+            move |s: &S| (len.get)(s).line_count(),
             move |s: &S, line| Cow::Owned((ids.get)(s).line_key(line).to_owned()),
         )
         .name(self.name)
@@ -192,6 +209,19 @@ impl<S: 'static, R: RowSource + 'static> DataGrid<S, R> {
                     .resizable(true),
             );
         }
+        // Rows have levels only where there are groups.
+        let grouped = state.grouped();
+        if grouped {
+            let (levels, folds) = (link.clone(), link.clone());
+            table = table
+                .row_nesting(move |s: &S, line| {
+                    let line = (levels.get)(s).line(line);
+                    line.map_or(TableRowNesting::leaf(0), |l| {
+                        TableRowNesting::new(l.depth, l.open)
+                    })
+                })
+                .on_toggle(move |s: &mut S, key, open, tx| folds.fold(s, key, open, tx));
+        }
         let (groups, total) = (link.clone(), kit.ext::<GridTokens>().total_bg);
         let painter = Painter {
             link: link.clone(),
@@ -202,11 +232,11 @@ impl<S: 'static, R: RowSource + 'static> DataGrid<S, R> {
         };
         let (sorts, orders, sizes, selects, opens) =
             (link.clone(), link.clone(), link.clone(), link.clone(), link);
-        table
+        let table = table
             .cell(move |s: &S, line, column| painter.cell(s, line, column))
             .row(move |s: &S, line, element| {
                 let state = (groups.get)(s);
-                let group = matches!(state.plan().rows.get(line), Some(PlanRow::Group { .. }));
+                let group = matches!(state.planned(line), Some(PlanRow::Group { .. }));
                 // A selected group keeps the color of the selection.
                 if group && !state.table.is_selected(state.line_key(line)) {
                     element.fill(total)
@@ -235,7 +265,9 @@ impl<S: 'static, R: RowSource + 'static> DataGrid<S, R> {
                 selects.send(s, DataGridEvent::SelectionChanged(selection), tx);
             })
             .on_open(move |s: &mut S, _, tx| opens.open(s, tx))
-            .build(s, kit)
+            .build(s, kit);
+        // Rune calls a table with levels a tree grid; the role of the grid stays `grid` (`DGR-039`).
+        if grouped { table.role("grid") } else { table }
     }
 }
 
@@ -259,10 +291,10 @@ impl<S: 'static, R: RowSource + 'static> Painter<S, R> {
     fn cell(&self, s: &S, line: usize, column: &str) -> Cell {
         let state = (self.link.get)(s);
         let column = Id::new(column);
-        match state.plan().rows.get(line) {
+        match state.planned(line) {
             Some(PlanRow::Data { row }) => self.data(s, state, *row, &column),
             Some(PlanRow::Group {
-                depth,
+                depth: _,
                 column: by,
                 value,
                 count,
@@ -284,9 +316,7 @@ impl<S: 'static, R: RowSource + 'static> Painter<S, R> {
                         &messages.grid_group,
                         &[("label", &label), ("count", &count)],
                     );
-                    let indent = f32::from(u8::try_from(*depth).unwrap_or(u8::MAX)) * 12.0;
-                    return Cell::el(row().pl(indent).child(self.group_label(name.clone())))
-                        .label(name);
+                    return Cell::el(self.group_label(name.clone())).label(name);
                 }
                 let total = aggregates.iter().find(|(id, _)| *id == column);
                 total.map_or_else(

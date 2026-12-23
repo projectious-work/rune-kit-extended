@@ -23,6 +23,12 @@ pub enum PaintRole {
     Hover,
     /// Where a dragged item would go.
     Preview,
+    /// The filling below the line of the n-th series layer.
+    Area(u8),
+    /// The selected range.
+    Selection,
+    /// Notes and reference lines; the engine itself draws none.
+    Annotation,
 }
 
 /// How a line is drawn, so that series differ by more than color (`RKA-040`).
@@ -89,6 +95,15 @@ pub enum Primitive {
         size: f32,
         /// Its outline.
         shape: MarkerShape,
+        /// What it is.
+        role: PaintRole,
+    },
+    /// The area between connected line segments and a horizontal line.
+    Area {
+        /// The corners of the line, their x not decreasing.
+        points: Vec<[f32; 2]>,
+        /// The height of the horizontal line.
+        base: f32,
         /// What it is.
         role: PaintRole,
     },

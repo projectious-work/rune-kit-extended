@@ -1,21 +1,42 @@
-//! Module `view.patterns`: navigation and the presets for loading, empty and failed data
-//! (`navigation-and-states`).
+//! Module `view.patterns`: navigation, the presets for loading, empty and failed data
+//! (`navigation-and-states`), forms (`forms-and-validation`) and the command palette
+//! (`command-palette`).
 //!
-//! The components hold no state: the host passes the page, the path or the steps and applies or
-//! ignores what the handler reports. Form layout, `PropertyInspector` and `CommandPalette` come with
-//! their features.
+//! The components hold no state: the host passes the page, the path, the steps or the form and
+//! applies or ignores what the handler reports. `PropertyInspector` comes with its feature.
 
 use std::rc::Rc;
 
 use rune::{Tx, TxHandler};
 
+mod banner;
 mod breadcrumbs;
+mod command_palette;
+mod conflict;
+mod connection;
+mod form;
 mod pagination;
+mod permission;
+mod save;
+mod session;
 mod state_panel;
 mod stepper;
 
 pub use breadcrumbs::{BreadcrumbEvent, Breadcrumbs, Crumb};
+pub use command_palette::{
+    Command, CommandPalette, CommandPaletteEvent, CommandPaletteState, rank,
+};
+#[cfg(feature = "stories")]
+pub(in crate::view) use command_palette::{command_row, panel as command_panel};
+pub use conflict::{Conflict, ConflictChoice, ConflictEvent, ConflictList, ConflictVersion};
+pub use connection::{ConnectionState, ConnectionStatus};
+#[cfg(feature = "stories")]
+pub(super) use form::story_form;
+pub use form::{Form, FormEdits};
 pub use pagination::Pagination;
+pub use permission::PermissionNotice;
+pub use save::{SaveState, SaveStatus};
+pub use session::SessionExpired;
 pub use state_panel::{StatePanel, loadable};
 pub use stepper::{Step, StepState, Stepper};
 
