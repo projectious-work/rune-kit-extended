@@ -31,3 +31,17 @@ Normative, *EARS* style. IDs `DSH-NNN` are unique in this slug and never reused.
 - **DSH-021** A change SHALL give one `LinkEvent` that names its source; a call that changes nothing SHALL give none.
 - **DSH-022** A viewport or range filter that is not finite, or not increasing, SHALL be refused with `non_finite` or
   `invalid_domain` and change nothing.
+
+## Security and data
+
+**External surfaces and trust boundaries (*STRIDE*):** a stored layout is untrusted input. *Tampering* and *denial of
+service:* it is checked whole, with a limit of 64 panels, before it replaces the current one (`DSH-002`). *Elevation
+of privilege:* a layout names only panels that the host has declared, so it cannot show another one; a drop from
+another dashboard is ignored (`DSH-013`). *Information disclosure:* errors name identities and limits only
+(`RKA-060`). *Spoofing* and *repudiation* do not apply.
+
+**Data and class:** the arrangement of panels, and in `LinkContext` the filters and selection, which may hold values
+of the host; class set by the host. **Retention and deletion:** the library stores nothing; the host may store a
+layout. **Secrets, authentication, cryptography:** none.
+
+**Rules that do not apply (`PRF-036`):** `SDC-017` (no connections) and `SDC-018` (no cryptography).
