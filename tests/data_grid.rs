@@ -837,7 +837,8 @@ fn dgr039_the_keys_of_the_grid() {
         "the row of the cursor"
     );
     press_with(&mut rt, Key::Command('c'), ctrl);
-    assert!(rt.take_copy_request().is_some());
+    let copied = rt.take_copy_request().expect("something is copied");
+    assert_eq!(copied.content().text().trim_end(), "Aachen\t2.50\tx");
 }
 
 /// The last selection that the grid reported since the last call.
