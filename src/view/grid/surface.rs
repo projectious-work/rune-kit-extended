@@ -6,7 +6,7 @@ use std::rc::Rc;
 
 use rune::{Align, El, PointerButton, PointerEvent, TextStyle, Tx, col, el, icon, row, text};
 use rune_kit::{
-    Cell, ColumnResizeMode, Kit, Table, TableColumn, TableRowNesting, TextInput, glyphs,
+    Cell, ColumnResizeMode, Kit, Table, TableColumn, TableRowNesting, TableStyle, TextInput, glyphs,
 };
 
 use super::link::{CellEdit, Link};
@@ -208,6 +208,7 @@ impl<S: 'static, R: RowSource + 'static> DataGrid<S, R> {
             move |s: &S, line| Cow::Owned((ids.get)(s).line_key(line).to_owned()),
         )
         .name(self.name)
+        .style(table_style(kit))
         .scroll_wide(true)
         .virtual_columns(true)
         .frozen_columns(frozen)
@@ -247,7 +248,8 @@ impl<S: 'static, R: RowSource + 'static> DataGrid<S, R> {
                 })
                 .on_toggle(move |s: &mut S, key, open, tx| folds.fold(s, key, open, tx));
         }
-        let (groups, total) = (link.clone(), kit.ext::<GridTokens>().total_bg);
+        let tokens = kit.ext::<GridTokens>();
+        let (groups, total, hover) = (link.clone(), tokens.total_bg, tokens.row_hover);
         let painter = Painter {
             link: link.clone(),
             kit: kit.clone(),
@@ -263,11 +265,13 @@ impl<S: 'static, R: RowSource + 'static> DataGrid<S, R> {
             .row(move |s: &S, line, element| {
                 let state = (groups.get)(s);
                 let group = matches!(state.planned(line), Some(PlanRow::Group { .. }));
-                // A selected group keeps the color of the selection.
-                let element = if group && !state.table.is_selected(state.line_key(line)) {
-                    element.fill(total)
-                } else {
+                // A selected row keeps the color of the selection.
+                let element = if state.table.is_selected(state.line_key(line)) {
                     element
+                } else if group {
+                    element.fill(total).hover(hover)
+                } else {
+                    element.hover(hover)
                 };
                 groups.hear_presses(state, element)
             })
@@ -337,6 +341,20 @@ impl<S: 'static, R: RowSource + 'static> Link<S, R> {
 /// Whether the press was on the element that observed it.
 fn within(at: PointerEvent) -> bool {
     at.x >= 0.0 && at.y >= 0.0 && at.x < at.w && at.y < at.h
+}
+
+/// What Rune's table takes from the tokens. It has no place for `header_bg` and `pinned_edge`:
+/// it fills the header with the base color and draws the edge of the frozen columns as a line.
+fn table_style(kit: &Kit) -> TableStyle {
+    let tokens = kit.ext::<GridTokens>();
+    TableStyle {
+        header_text: tokens.header_text,
+        rule: tokens.line,
+        selected: tokens.selection,
+        stripe: tokens.stripe,
+        row_height: kit.text_size(tokens.row_height),
+        ..TableStyle::from_kit(kit)
+    }
 }
 
 /// Draws the cells.

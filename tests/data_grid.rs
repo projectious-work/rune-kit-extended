@@ -14,12 +14,13 @@ use rune_kit_extended::model::grid::{
 };
 use rune_kit_extended::rune::render::cpu_boot::{CpuPainter, Scene, Target};
 use rune_kit_extended::rune::{
-    ClipboardContent, Cx, El, Env, Key, KeyEvent, Mods, Runtime, TextEdit, col,
+    ClipboardContent, Color, Cx, El, Env, Key, KeyEvent, Mods, Runtime, TextEdit, col,
 };
-use rune_kit_extended::rune_kit::{Button, Kit, TextInput};
+use rune_kit_extended::rune_kit::{Button, Kit, KitExt, TextInput};
 use rune_kit_extended::view::grid::{
     ColumnManager, DataGrid, DataGridEvent, DataGridState, FilterBar,
 };
+use rune_kit_extended::view::tokens::GridTokens;
 use serde_json::Value;
 
 /// The rows, and which part of them is there.
@@ -62,6 +63,8 @@ struct App {
     /// Whether the host draws, writes and edits in its own way.
     own: bool,
     events: Vec<DataGridEvent>,
+    /// The tokens of a theme, if it has its own.
+    tokens: Option<GridTokens>,
     /// The field of the page, and what the grid said to each paste of the root.
     note: TextEdit,
     taken: Vec<bool>,
@@ -106,12 +109,20 @@ fn orders(app: &App) -> DataGrid<App, Rows> {
 
 /// The grid as the root of the window.
 fn view(app: &App, _: &mut Cx<App>) -> El {
-    orders(app).build(app, &Kit::neutral(app.dark))
+    orders(app).build(app, &kit_of(app))
+}
+
+fn kit_of(app: &App) -> Kit {
+    let kit = Kit::neutral(app.dark);
+    match &app.tokens {
+        Some(tokens) => kit.with_ext(tokens.clone()),
+        None => kit,
+    }
 }
 
 /// The grid as part of a page, as a host has it: below a field and above a button.
 fn page(app: &App, _: &mut Cx<App>) -> El {
-    let kit = Kit::neutral(app.dark);
+    let kit = kit_of(app);
     col()
         .size(800.0, 400.0)
         .on_paste(|a: &mut App, text, tx| {
@@ -173,6 +184,7 @@ fn app() -> App {
         own: false,
         dark: false,
         events: Vec::new(),
+        tokens: None,
         note: TextEdit::new(""),
         taken: Vec::new(),
     }
@@ -1357,4 +1369,51 @@ fn dgr021_the_protection_of_an_export_can_be_turned_off() {
     click(&mut rt, "grid/export");
     let text = "City,Amount,Note\r\n=1+1,10.00,x\r\n".into();
     assert_eq!(events(&mut rt), [DataGridEvent::Export { text }]);
+}
+
+/// Whether any pixel of the element is pure red.
+fn red(rt: &mut Runtime<App>, key: &str) -> bool {
+    let [x, y, w, h] = rt.presented(key).expect("element").0.map(|v| v as usize);
+    let pixels = picture(rt);
+    (y..=y + h).any(|y| {
+        (x..x + w).any(|x| {
+            let at = (y * SIZE.0 as usize + x) * 4;
+            pixels[at] > 240 && pixels[at + 1] < 15 && pixels[at + 2] < 15
+        })
+    })
+}
+
+#[test]
+fn tcs005_the_tokens_of_a_theme_reach_the_table() {
+    let red_color = Color {
+        r: 1.0,
+        g: 0.0,
+        b: 0.0,
+        a: 1.0,
+    };
+    let themed = |set: fn(&mut GridTokens, Color)| {
+        let mut tokens = GridTokens::derive(&Kit::neutral(false));
+        set(&mut tokens, red_color);
+        let mut app = app();
+        app.tokens = Some(tokens);
+        let mut rt = nested(app);
+        rest(&mut rt);
+        rt
+    };
+    let mut rt = themed(|t, red| t.selection = red);
+    assert!(!red(&mut rt, "r/0/b"));
+    point(&mut rt, "r/0/b/c0", 1);
+    rest(&mut rt);
+    assert!(red(&mut rt, "r/0/b"), "selection");
+    let mut rt = themed(|t, red| t.row_hover = red);
+    let (x, y) = rt.find("r/0/c/c0").unwrap();
+    rt.pointer_move(x, y);
+    rest(&mut rt);
+    assert!(red(&mut rt, "r/0/c"), "row_hover");
+    let mut rt = themed(|t, red| t.line = red);
+    assert!(red(&mut rt, "header/rule"), "line");
+    let mut rt = themed(|t, red| t.header_text = red);
+    assert!(red(&mut rt, "header/c0"), "header_text");
+    let rt = themed(|t, _| t.row_height = 40.0);
+    assert_eq!(rt.presented("r/0/a").unwrap().0[3], 40.0, "row_height");
 }
