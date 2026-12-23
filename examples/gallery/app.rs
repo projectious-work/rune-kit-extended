@@ -10,6 +10,7 @@ mod log;
 mod overview;
 mod pages;
 mod parts;
+mod patterns;
 mod platform;
 mod plot_view;
 mod plots;
@@ -29,6 +30,8 @@ use std::time::Duration;
 pub use log::{Info, Log, Report};
 #[allow(unused_imports)]
 pub use pages::{Appearance, PAGES, Page};
+#[allow(unused_imports)]
+pub use patterns::on_key;
 #[allow(unused_imports)]
 pub use platform::file_name;
 pub use plots::{Move, Plots, Scene};
@@ -70,6 +73,7 @@ pub struct Gallery {
     appearance: Appearance,
     plots: Plots,
     parts: parts::Parts,
+    patterns: patterns::Patterns,
     video: Video,
     log: Log,
     test: Option<Run>,
@@ -94,6 +98,7 @@ impl Gallery {
             appearance: Appearance::Light,
             plots: Plots::new(),
             parts: parts::Parts::new(),
+            patterns: patterns::Patterns::new(),
             // A unit struct only where Rune has no player.
             #[allow(clippy::default_constructed_unit_structs)]
             video: Video::default(),
@@ -398,6 +403,7 @@ fn content(state: &Gallery, cx: &mut Cx<Gallery>, k: &rune_kit::Kit) -> El {
         Page::Overview => overview::overview(k, cx),
         Page::Plot => plot_view::page(state, k),
         Page::Video => video_view::page(state, k),
+        Page::Patterns => patterns::page(state, k),
         Page::DataGrid => parts::grid_page(state, k),
         Page::Documents => parts::document_page(state, k),
         Page::Planned(planned) => overview::planned(k, planned),
@@ -464,4 +470,5 @@ pub fn view(state: &Gallery, cx: &mut Cx<Gallery>) -> El {
         .child(shell::navigation(state, &k))
         .child(main)
         .child(probe)
+        .children(patterns::palette(state, &k))
 }

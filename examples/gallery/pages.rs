@@ -11,6 +11,8 @@ pub enum Page {
     Plot,
     /// The clip.
     Video,
+    /// Forms, navigation, states and the command palette.
+    Patterns,
     /// The data grid with 10,000 orders.
     DataGrid,
     /// The document viewer.
@@ -45,7 +47,7 @@ pub const PAGES: [Page; 10] = [
     Page::Overview,
     Page::Plot,
     Page::Video,
-    planned!("patterns", "Forms and patterns", "F-06, F-05, F-07"),
+    Page::Patterns,
     Page::DataGrid,
     planned!("charts", "Charts", "F-10, F-11, F-12, F-16, F-17"),
     planned!("planning", "Planning", "F-13, F-18, F-19"),
@@ -65,6 +67,7 @@ impl Page {
             Page::Overview => "overview",
             Page::Plot => "plot",
             Page::Video => "video",
+            Page::Patterns => "patterns",
             Page::DataGrid => "data-grid",
             Page::Documents => "documents",
             Page::Planned(p) => p.id,
@@ -77,6 +80,7 @@ impl Page {
             Page::Overview => "Overview",
             Page::Plot => "Plot trial",
             Page::Video => "Video",
+            Page::Patterns => "Forms and patterns",
             Page::DataGrid => "Data grid",
             Page::Documents => "Documents",
             Page::Planned(p) => p.title,

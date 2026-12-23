@@ -7,6 +7,8 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Gallery page "Forms and patterns": an order form, navigation, data states, connection and session notices
+  and the command palette, which Ctrl+K or Cmd+K also opens.
 - Plot engine: logarithmic axes, areas, bridged gaps, a selected range of x, following new data, a current item
   for the keyboard, tick labels beside the plot, and colors from the design tokens.
 - Command palette (`CommandPalette`): find and run any command by keyboard.
