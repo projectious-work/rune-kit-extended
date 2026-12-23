@@ -1,4 +1,5 @@
-//! The stories of navigation and state presets (`navigation-and-states`).
+//! The stories of navigation, state presets (`navigation-and-states`), forms
+//! (`forms-and-validation`) and the command palette (`command-palette`).
 
 use rune::{El, TextEdit, col};
 use rune_kit::{Kit, TextInput};
@@ -8,7 +9,7 @@ use crate::model::base::Id;
 use crate::view::messages::Messages;
 use crate::view::patterns::{
     Breadcrumbs, Command, Crumb, Pagination, StatePanel, Step, StepState, Stepper, command_panel,
-    command_row,
+    command_row, story_form,
 };
 
 const fn story(
@@ -111,6 +112,11 @@ pub(super) fn stories() -> Vec<Story> {
             )
         },
         Story {
+            states: &["required fields missing after a submit"],
+            expected: &[("form", "Form"), ("button", "Submit")],
+            ..story("patterns.form.invalid", "Form", "invalid", form)
+        },
+        Story {
             states: &["chosen", "disabled", "shortcut"],
             controls: &[],
             expected: &[("list-box-option", "Save"), ("list-box-option", "Publish")],
@@ -205,4 +211,8 @@ fn no_results(kit: &Kit) -> El {
 fn failed(kit: &Kit) -> El {
     let panel = StatePanel::failed("state").detail("The server did not answer.");
     page(kit, panel.idle("Try again").build(kit))
+}
+
+fn form(kit: &Kit) -> El {
+    page(kit, story_form(kit))
 }
