@@ -68,11 +68,13 @@ struct Host<S> {
     handler: Handler<S>,
 }
 
-/// Reports the submit and moves the focus to the field that stops it.
+/// Reports the submit, moves the focus to the field that stops it and brings that into view.
 fn report_submit<S>(state: &mut S, handler: &Handler<S>, focus: Option<&String>, tx: &mut Tx) {
     handler(state, FormEvent::Submit, tx);
     if let Some(key) = focus {
         tx.focus(key.clone(), true);
+        // The focus alone does not scroll, and the field is often above the button.
+        tx.scroll_into_view(key.clone());
     }
 }
 

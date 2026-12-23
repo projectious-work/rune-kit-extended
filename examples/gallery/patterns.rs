@@ -409,12 +409,9 @@ fn reveal(tx: &mut Tx, key: &str) {
     tx.scroll_into_view_in(format!("page/{}", Page::Patterns.id()), key.to_owned());
 }
 
-/// What the form reports. It moves the focus to the field that stops a submit, but does not
-/// scroll there.
-fn form_event(s: &mut Gallery, event: FormEvent, tx: &mut Tx) {
-    if let Some(field) = s.patterns.order.event(event) {
-        reveal(tx, &format!("order/{field}"));
-    }
+/// What the form reports. The form itself brings the field that stops a submit into view.
+fn form_event(s: &mut Gallery, event: FormEvent, _: &mut Tx) {
+    s.patterns.order.event(event);
 }
 
 /// The window's keys: Ctrl+K, or Cmd+K, opens the command palette on this page.
