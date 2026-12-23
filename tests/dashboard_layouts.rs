@@ -55,6 +55,7 @@ fn view(app: &App, _: &mut Cx<App>) -> El {
     let selected: Vec<&str> = app.link.selection().iter().map(Id::as_str).collect();
     let selected = selected.join(" ");
     let mut dashboard = Dashboard::new(
+        "Sales",
         |a: &App| &a.dashboard,
         |a: &mut App| &mut a.dashboard,
         |panel, kit| {
@@ -391,7 +392,7 @@ fn dsh014_names_come_from_the_messages() {
     let mut rt = run(german);
     assert!(has(&mut rt, "button", "Orders schließen"));
     for (role, name) in [
-        ("group", "Dashboard"),
+        ("group", "Sales"),
         ("region", "Orders"),
         ("button", "Move Orders"),
     ] {
@@ -444,7 +445,8 @@ fn picture(rt: &mut Runtime<App>) -> Vec<u8> {
         rt.clear_color(),
     )
     .srgb_blend(true)
-    .fade_stops(rt.fade_stops());
+    .fade_stops(rt.fade_stops())
+    .spatial_nodes(rt.spatial_nodes());
     let mut pixels = vec![0_u8; (SIZE.0 * SIZE.1 * 4) as usize];
     let _ = painter.paint(&scene, &mut Target::new(&mut pixels, SIZE.0, SIZE.1));
     for pixel in pixels.as_chunks_mut::<4>().0 {
@@ -523,7 +525,8 @@ fn dsh013_a_panel_of_another_dashboard_is_ignored() {
         get: fn(&Two) -> &DashboardState,
         get_mut: fn(&mut Two) -> &mut DashboardState,
     ) -> Dashboard<'a, Two> {
-        Dashboard::new(get, get_mut, |_, _| col()).on_event(|t: &mut Two, _, _| t.events += 1)
+        Dashboard::new("Two", get, get_mut, |_, _| col())
+            .on_event(|t: &mut Two, _, _| t.events += 1)
     }
     fn view(t: &Two, _: &mut Cx<Two>) -> El {
         let left = half(|t| &t.left, |t| &mut t.left).build(t, &t.kit);

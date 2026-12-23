@@ -80,8 +80,6 @@ pub struct Messages {
     pub grid_clear_filters: String,
     /// A value to filter by; knows `{label}` and `{count}`.
     pub grid_filter_value: String,
-    /// The name of a dashboard.
-    pub dashboard: String,
     /// The handle that moves a panel; knows `{title}`.
     pub dashboard_move: String,
     /// What the move handle does, as its hint.
@@ -142,7 +140,6 @@ impl Default for Messages {
             grid_search: "Search".into(),
             grid_clear_filters: "Clear filters".into(),
             grid_filter_value: "{label} ({count})".into(),
-            dashboard: "Dashboard".into(),
             dashboard_move: "Move {title}".into(),
             dashboard_move_hint: "Arrow keys move the panel; with Shift they split the neighbor"
                 .into(),

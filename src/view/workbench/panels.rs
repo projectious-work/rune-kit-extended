@@ -157,20 +157,23 @@ impl<S: 'static> Link<S> {
 /// each panel from its identity.
 #[must_use = "build gives the element"]
 pub struct Dashboard<'a, S> {
+    name: String,
     link: Link<S>,
     titles: BTreeMap<Id, String>,
     content: Content<'a>,
 }
 
 impl<'a, S: 'static> Dashboard<'a, S> {
-    /// The dashboard whose state `get` and `get_mut` find; `content` builds a panel and may borrow
+    /// The dashboard named `name` to assistive technology, whose state `get` and `get_mut` find; `content` builds a panel and may borrow
     /// the host's data.
     pub fn new(
+        name: impl Into<String>,
         get: impl Fn(&S) -> &DashboardState + 'static,
         get_mut: impl Fn(&mut S) -> &mut DashboardState + 'static,
         content: impl Fn(&Id, &Kit) -> El + 'a,
     ) -> Dashboard<'a, S> {
         Dashboard {
+            name: name.into(),
             link: Link {
                 get: Rc::new(get),
                 get_mut: Rc::new(get_mut),
@@ -196,7 +199,7 @@ impl<'a, S: 'static> Dashboard<'a, S> {
         self
     }
 
-    fn name<'n>(&'n self, panel: &'n Id) -> &'n str {
+    fn title_of<'n>(&'n self, panel: &'n Id) -> &'n str {
         self.titles
             .get(panel)
             .map_or(panel.as_str(), String::as_str)
@@ -206,7 +209,6 @@ impl<'a, S: 'static> Dashboard<'a, S> {
     pub fn build(self, s: &S, kit: &Kit) -> El {
         let state = (self.link.get)(s);
         let key = state.key.clone();
-        let messages = kit.ext::<Messages>();
         let dock = state.drawn().dock();
         let closed: Vec<El> = state
             .closed()
@@ -218,7 +220,7 @@ impl<'a, S: 'static> Dashboard<'a, S> {
         let root = col()
             .key(format!("{key}/root"))
             .role("group")
-            .label(messages.dashboard.clone())
+            .label(self.name.clone())
             .fill(kit.c.bg_base)
             .grow(1.0)
             .self_stretch()
@@ -275,7 +277,7 @@ impl<'a, S: 'static> Dashboard<'a, S> {
     }
 
     fn panel(&self, kit: &Kit, key: &str, panel: &Id) -> El {
-        let title = self.name(panel).to_owned();
+        let title = self.title_of(panel).to_owned();
         let (dashboard, id, preview) = (key.to_owned(), panel.clone(), title.clone());
         let header = row()
             .key(format!("{key}/{panel}/header"))
@@ -317,7 +319,7 @@ impl<'a, S: 'static> Dashboard<'a, S> {
 
     fn handle(&self, kit: &Kit, key: &str, panel: &Id) -> El {
         let messages = kit.ext::<Messages>();
-        let name = fill(&messages.dashboard_move, &[("title", self.name(panel))]);
+        let name = fill(&messages.dashboard_move, &[("title", self.title_of(panel))]);
         let handle = format!("{key}/{panel}/move");
         let (link, id, focus) = (self.link.clone(), panel.clone(), handle.clone());
         IconButton::new(&MOVE)
@@ -330,7 +332,10 @@ impl<'a, S: 'static> Dashboard<'a, S> {
 
     fn close(&self, kit: &Kit, key: &str, panel: &Id) -> El {
         let messages = kit.ext::<Messages>();
-        let name = fill(&messages.dashboard_close, &[("title", self.name(panel))]);
+        let name = fill(
+            &messages.dashboard_close,
+            &[("title", self.title_of(panel))],
+        );
         let (link, id) = (self.link.clone(), panel.clone());
         let next = format!("{key}/restore/{panel}");
         IconButton::new(&glyphs::CLOSE)
@@ -347,7 +352,10 @@ impl<'a, S: 'static> Dashboard<'a, S> {
 
     fn restore(&self, kit: &Kit, key: &str, panel: &Id) -> El {
         let messages = kit.ext::<Messages>();
-        let name = fill(&messages.dashboard_restore, &[("title", self.name(panel))]);
+        let name = fill(
+            &messages.dashboard_restore,
+            &[("title", self.title_of(panel))],
+        );
         let (link, id) = (self.link.clone(), panel.clone());
         let next = format!("{key}/{panel}/move");
         Button::new(name)
