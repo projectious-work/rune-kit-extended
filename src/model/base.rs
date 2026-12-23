@@ -84,6 +84,15 @@ pub enum ModelError {
         /// The identity that was asked for.
         id: Id,
     },
+    /// An exact number that does not fit.
+    #[error("an exact number exceeds the decimal range")]
+    Overflow,
+    /// Input larger than a limit.
+    #[error("the input exceeds the limit {limit}")]
+    LimitExceeded {
+        /// The name of the limit.
+        limit: &'static str,
+    },
 }
 
 impl ModelError {
@@ -97,6 +106,8 @@ impl ModelError {
             ModelError::InvalidInterval { .. } => "invalid_interval",
             ModelError::DuplicateId { .. } => "duplicate_id",
             ModelError::UnknownId { .. } => "unknown_id",
+            ModelError::Overflow => "overflow",
+            ModelError::LimitExceeded { .. } => "limit_exceeded",
         }
     }
 }

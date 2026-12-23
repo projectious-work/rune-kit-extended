@@ -1,5 +1,10 @@
-//! Module `model.grid`.
+//! Module `model.grid`: the values of a table and what a grid computes from them (`data-grid`).
 //!
-//! Will provide: CellValue; ColumnSpec; SortSpec; FilterSpec; GroupSpec; Aggregate; ViewConfig; RowPlan; copy and paste as tab-separated text.
-//!
-//! Empty until the feature that implements it.
+//! So far: values, their order and exact sums. Row plans, facets, view configuration, copy and paste
+//! follow.
+
+mod decimal;
+mod value;
+
+pub use decimal::Decimal;
+pub use value::{CellValue, Finite};
