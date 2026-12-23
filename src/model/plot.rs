@@ -6,6 +6,7 @@
 //!
 //! `Transform` and `HitRegion` of the architecture are internal in this version.
 
+mod current;
 mod cut;
 mod hit;
 mod input;
@@ -14,6 +15,7 @@ mod marks;
 mod overlay;
 mod primitive;
 mod project;
+mod reach;
 mod reduce;
 mod scale;
 mod scene;
@@ -24,8 +26,9 @@ mod types;
 #[cfg(test)]
 mod tests;
 
+pub use current::Step;
 pub use hit::{Hit, HitValue};
-pub use input::{IntervalProposal, PlotEvent, PlotInput};
+pub use input::{DragMode, IntervalProposal, PlotEvent, PlotInput};
 pub use layer::Layer;
 pub use primitive::{MarkerShape, PaintRole, Primitive, StrokePattern};
 pub use reduce::reduce_line;

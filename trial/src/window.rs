@@ -8,7 +8,7 @@ use std::time::{Duration, Instant};
 
 use rune::{App, AppSpec, Cx, El, Tx, col};
 use rune_kit::Kit;
-use rune_kit_extended::view::render::PlotSurface;
+use rune_kit_extended::view::render::{LabelPlace, PlotSurface};
 
 use crate::figures::WARMUP_S;
 use crate::results::redact;
@@ -79,6 +79,8 @@ fn watchdog(seconds: u64) {
 
 fn view(trial: &Trial, _: &mut Cx<Trial>) -> El {
     let plot = PlotSurface::new("plot", "Trial", &trial.scenario.plot)
+        // As in the trial's own measurements, so that the numbers stay comparable.
+        .labels(LabelPlace::Inside)
         .on_input(|trial: &mut Trial, input, _| {
             // A new viewport needs nothing from the host here.
             let _event = trial.scenario.plot.apply(input);

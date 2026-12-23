@@ -1,7 +1,8 @@
-//! Input: zoom, pan, hover and the drag of an interval (`input`).
+//! Input: zoom, pan, hover, the drag of an interval and the selection of a range (`input`).
 
 use super::hit::HitValue;
 use super::project::Projection;
+use super::scale::Scale;
 use super::state::PlotState;
 use super::types::{Axis, IntervalItem, Span, Viewport, Window};
 use crate::model::base::Id;
@@ -60,7 +61,22 @@ pub enum PlotEvent {
     Viewport(Viewport),
     /// The user dragged an item; the host decides whether it moves.
     Proposal(IntervalProposal),
+    /// The selection of x after a drag; `None` when it was cleared.
+    Range(Option<Window>),
 }
+
+/// What a drag on the plot does. In both modes a drag that starts on an interval moves it.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum DragMode {
+    /// Moves the content.
+    #[default]
+    Pan,
+    /// Selects a range of x.
+    Select,
+}
+
+/// The shortest drag that selects, in points.
+const LEAST_SELECTION: f32 = 3.0;
 
 /// A request to move an item of an interval layer (`RKA-016`).
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -80,6 +96,52 @@ pub struct IntervalProposal {
 pub(super) enum Gesture {
     Pan { last: [f32; 2] },
     Interval(IntervalDrag),
+    Select(SelectDrag),
+}
+
+#[derive(Clone, Copy, Debug)]
+pub(super) struct SelectDrag {
+    /// The x of the press, in points.
+    press: f32,
+    /// The value there, which stays while the plot zooms.
+    from: f64,
+    /// The x of the pointer now, in points.
+    to: f32,
+}
+
+impl SelectDrag {
+    fn selects(&self) -> bool {
+        (self.to - self.press).abs() >= LEAST_SELECTION
+    }
+
+    /// The range of values between the press and the pointer, kept inside the plot; `None` for
+    /// a drag too short to select.
+    fn range(&self, p: &Projection) -> Option<Window> {
+        let to = p.x.value_at(self.to.clamp(0.0, p.width), p.width);
+        let (start, end) = (self.from.min(to), self.from.max(to));
+        Window::new(start, end).ok().filter(|_| self.selects())
+    }
+}
+
+/// What a running gesture shows in the overlay.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) enum Preview<'a> {
+    /// The item at the place it would be dropped.
+    Interval(&'a IntervalItem, Span),
+    /// The x of the press and of the pointer of a selecting drag.
+    Range(f32, f32),
+}
+
+impl<'a> Preview<'a> {
+    pub(super) fn of(gesture: Option<&'a Gesture>) -> Option<Preview<'a>> {
+        match gesture? {
+            Gesture::Interval(drag) => Some(Preview::Interval(&drag.item, drag.shifted())),
+            Gesture::Select(drag) => drag
+                .selects()
+                .then_some(Preview::Range(drag.press, drag.to)),
+            Gesture::Pan { .. } => None,
+        }
+    }
 }
 
 #[derive(Clone, Debug)]
@@ -95,7 +157,13 @@ pub(super) struct IntervalDrag {
 impl IntervalDrag {
     /// The whole hours between the press and `at`, in milliseconds.
     fn shift_at(&self, at: [f32; 2], p: &Projection) -> i64 {
-        let hours = (p.x_units(at[0] - self.from) / HOUR_MS).round();
+        // On a logarithmic axis a distance in points is not one amount of time everywhere.
+        let time = if p.x.is_log() {
+            p.x.value_at(at[0], p.width) - p.x.value_at(self.from, p.width)
+        } else {
+            p.x_units(at[0] - self.from)
+        };
+        let hours = (time / HOUR_MS).round();
         // The conversion saturates at the limits of i64.
         (hours * HOUR_MS) as i64
     }
@@ -131,13 +199,26 @@ fn accepted(input: PlotInput) -> bool {
     }
 }
 
-/// The window from `start` to `end`, each moved by `by`.
-fn moved(start: f64, end: f64, by: f64) -> Option<Window> {
-    Window::new(start + by, end + by).ok()
-}
-
 impl PlotState {
-    /// Handles an input and reports a changed viewport or a proposed move. Hover and an
+    /// What a drag does from the next press on.
+    pub fn set_drag_mode(&mut self, mode: DragMode) {
+        self.drag_mode = mode;
+    }
+
+    /// The selected range of x, in values: it stays while the plot zooms and pans.
+    pub fn selection(&self) -> Option<Window> {
+        self.selection
+    }
+
+    /// Selects a range of x, or nothing. A change by the host gives no event.
+    pub fn set_selection(&mut self, x: Option<Window>) {
+        if x != self.selection {
+            self.selection = x;
+            self.run_overlay();
+        }
+    }
+
+    /// Handles an input and reports a changed viewport, a proposed move or a new selection. Hover and an
     /// unfinished drag are never reported (`RTR-037`).
     pub fn apply(&mut self, input: PlotInput) -> Option<PlotEvent> {
         if !accepted(input) {
@@ -170,10 +251,12 @@ impl PlotState {
         }
     }
 
-    /// The viewport event for new windows, unless they are refused or change nothing.
+    /// The viewport event for new windows, unless they are refused or change nothing. A change
+    /// by the user ends following.
     fn change(&mut self, x: Option<Window>, y: Option<Window>) -> Option<PlotEvent> {
         let viewport = Viewport { x: x?, y: y? };
         let changed = viewport != self.viewport() && self.set_viewport(viewport);
+        self.follow &= !changed;
         changed.then_some(PlotEvent::Viewport(viewport))
     }
 
@@ -182,15 +265,16 @@ impl PlotState {
         let p = self.projection();
         let y = p.view.y;
         // The distance is measured in the width of the x window that it moves.
-        let x_by = -f64::from(dx) * x.width() / f64::from(p.width);
+        let scale = Scale::new(self.x, x);
+        let x_by = -f64::from(dx) * scale.span() / f64::from(p.width);
         let x = if x_by == 0.0 {
             Some(x)
         } else {
-            moved(x.start(), x.end(), x_by)
+            scale.moved(x_by)
         };
         let y_by = -p.y_units(dy);
         let y = if self.y_axis() == Axis::Band && y_by != 0.0 {
-            moved(y.start(), y.end(), y_by)
+            p.y.moved(y_by)
         } else {
             Some(y)
         };
@@ -206,14 +290,12 @@ impl PlotState {
         if self.y_axis() == Axis::Band || dy == 0.0 {
             return self.scroll(x, dx, dy);
         }
-        // Zoom about the value under the pointer, which keeps its place.
+        // Zoom about the value under the pointer, which keeps its place; on a logarithmic axis
+        // the distances are between logarithms.
         let factor = 2f64.powf(f64::from(dy) / 100.0);
-        let about = p.x.value_at(at[0], p.width);
-        let zoomed = Window::new(
-            about - (about - x.start()) / factor,
-            about + (x.end() - about) / factor,
-        )
-        .ok()?;
+        let about = p.x.transform(p.x.value_at(at[0], p.width));
+        let edge = |value: f64| p.x.inverse(about + (p.x.transform(value) - about) / factor);
+        let zoomed = Window::new(edge(x.start()), edge(x.end())).ok()?;
         self.scroll(zoomed, dx, 0.0)
     }
 
@@ -229,17 +311,23 @@ impl PlotState {
         if p.is_empty() || x < 0.0 || x > p.width || y < 0.0 || y > p.height {
             return None;
         }
-        Some(match self.hit(at) {
-            Some(hit) => match hit.value {
-                HitValue::Interval(item) => Gesture::Interval(IntervalDrag {
-                    layer: hit.layer,
-                    item,
-                    from: x,
-                    shift_ms: 0,
-                }),
-                HitValue::Sample(_) | HitValue::Candle(_) => Gesture::Pan { last: at },
-            },
-            None => Gesture::Pan { last: at },
+        let interval = self.hit(at).and_then(|hit| match hit.value {
+            HitValue::Interval(item) => Some((hit.layer, item)),
+            HitValue::Sample(_) | HitValue::Candle(_) => None,
+        });
+        Some(match (interval, self.drag_mode) {
+            (Some((layer, item)), _) => Gesture::Interval(IntervalDrag {
+                layer,
+                item,
+                from: x,
+                shift_ms: 0,
+            }),
+            (None, DragMode::Pan) => Gesture::Pan { last: at },
+            (None, DragMode::Select) => Gesture::Select(SelectDrag {
+                press: x,
+                from: p.x.value_at(x, p.width),
+                to: x,
+            }),
         })
     }
 
@@ -259,11 +347,27 @@ impl PlotState {
                 }
                 None
             }
+            Gesture::Select(drag) => {
+                let shown = drag.selects();
+                let moved = drag.to != at[0];
+                drag.to = at[0];
+                if moved && (shown || drag.selects()) {
+                    self.run_overlay();
+                }
+                None
+            }
         }
     }
 
     fn release(&mut self, at: [f32; 2]) -> Option<PlotEvent> {
         let p = self.projection();
+        if let Some(Gesture::Select(drag)) = &self.gesture {
+            let range = SelectDrag { to: at[0], ..*drag }.range(&p);
+            self.gesture = None;
+            self.selection = range;
+            self.run_overlay();
+            return Some(PlotEvent::Range(range));
+        }
         // A pan moves like a drag. An interval only takes its last place: ending the gesture
         // builds the overlay, which must not happen twice for one input.
         let moved = match self.gesture_mut() {
@@ -275,6 +379,8 @@ impl PlotState {
         };
         match self.set_gesture(None)? {
             Gesture::Pan { .. } => moved,
+            // Ended above.
+            Gesture::Select(_) => None,
             Gesture::Interval(drag) => (drag.shift_ms != 0).then(|| {
                 PlotEvent::Proposal(IntervalProposal {
                     after: drag.shifted(),

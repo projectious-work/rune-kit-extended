@@ -4,6 +4,7 @@ mod clip;
 mod hit;
 mod input;
 mod layer;
+mod log;
 mod reduce;
 mod scale;
 mod scene;

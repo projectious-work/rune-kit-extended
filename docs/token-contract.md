@@ -47,7 +47,7 @@ Feature `data-grid`.
 
 ## ChartTokens
 
-Feature `charts-core`.
+Feature `charts-core`; also compiled with `planning`, for the plot surface.
 
 | Field | Purpose | Type | Unit | Neutral derivation | Appearances and states | When omitted |
 |---|---|---|---|---|---|---|
@@ -72,7 +72,7 @@ Feature `charts-core`.
 
 ## PlanningTokens
 
-Feature `planning`.
+Feature `planning`; also compiled with `charts-core`, for the plot surface.
 
 | Field | Purpose | Type | Unit | Neutral derivation | Appearances and states | When omitted |
 |---|---|---|---|---|---|---|
