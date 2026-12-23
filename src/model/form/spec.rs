@@ -6,8 +6,8 @@ use std::sync::Arc;
 use super::state::FieldState;
 use crate::model::base::Id;
 
-/// The value of a field.
-#[derive(Clone, Debug, PartialEq, Eq)]
+/// The value of a field. Its debug output leaves typed text out, which may be a secret.
+#[derive(Clone, PartialEq, Eq)]
 pub enum FieldValue {
     /// Typed text, also of a secret field.
     Text(String),
@@ -15,6 +15,18 @@ pub enum FieldValue {
     Flag(bool),
     /// The chosen option, or none yet.
     Choice(Option<Id>),
+}
+
+impl fmt::Debug for FieldValue {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            // Not even its length: that tells something about a password.
+            FieldValue::Text(text) if text.is_empty() => f.write_str("Text(empty)"),
+            FieldValue::Text(_) => f.write_str("Text(hidden)"),
+            FieldValue::Flag(set) => f.debug_tuple("Flag").field(set).finish(),
+            FieldValue::Choice(choice) => f.debug_tuple("Choice").field(choice).finish(),
+        }
+    }
 }
 
 impl FieldValue {

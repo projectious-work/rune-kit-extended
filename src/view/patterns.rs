@@ -1,21 +1,27 @@
 //! Module `view.patterns`: navigation, the presets for loading, empty and failed data
-//! (`navigation-and-states`) and form layout (`forms-and-validation`).
+//! (`navigation-and-states`), forms (`forms-and-validation`) and the command palette
+//! (`command-palette`).
 //!
 //! The components hold no state: the host passes the page, the path, the steps or the form and
-//! applies or ignores what the handler reports. `PropertyInspector` and `CommandPalette` come with
-//! their features.
+//! applies or ignores what the handler reports. `PropertyInspector` comes with its feature.
 
 use std::rc::Rc;
 
 use rune::{Tx, TxHandler};
 
 mod breadcrumbs;
+mod command_palette;
 mod form;
 mod pagination;
 mod state_panel;
 mod stepper;
 
 pub use breadcrumbs::{BreadcrumbEvent, Breadcrumbs, Crumb};
+pub use command_palette::{
+    Command, CommandPalette, CommandPaletteEvent, CommandPaletteState, rank,
+};
+#[cfg(feature = "stories")]
+pub(in crate::view) use command_palette::{command_row, panel as command_panel};
 #[cfg(feature = "stories")]
 pub(super) use form::story_form;
 pub use form::{Form, FormEdits};

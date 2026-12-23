@@ -708,7 +708,9 @@ fn picture(rt: &mut Runtime<App>) -> Vec<u8> {
         rt.clear_color(),
     )
     .srgb_blend(true)
-    .fade_stops(rt.fade_stops());
+    .fade_stops(rt.fade_stops())
+    // Without these nothing that scrolls is clipped.
+    .spatial_nodes(rt.spatial_nodes());
     let mut pixels = vec![0_u8; (SIZE.0 * SIZE.1 * 4) as usize];
     let _ = painter.paint(&scene, &mut Target::new(&mut pixels, SIZE.0, SIZE.1));
     for pixel in pixels.as_chunks_mut::<4>().0 {
@@ -819,5 +821,32 @@ fn the_grid_is_drawn_in_light_and_dark() {
                 &png.unwrap(),
             );
         }
+    }
+}
+
+#[test]
+fn dgr030_a_narrow_grid_leaves_its_neighbor_alone() {
+    let beside = |app: &App, cx: &mut Cx<App>| {
+        rune_kit_extended::rune::row().size(300.0, 300.0).children([
+            view(app, cx),
+            rune_kit_extended::rune::el()
+                .key("beside")
+                .w(120.0)
+                .h(300.0),
+        ])
+    };
+    let mut rt = Runtime::new(app(), beside, (300.0, 300.0), Env::new(false, 1.0));
+    settle(&mut rt);
+    let place = |key: &str| rt.presented(key).unwrap().0;
+    let neighbor = place("beside");
+    assert!(neighbor[0] + neighbor[2] <= 300.5, "{neighbor:?}");
+    // Wider columns scroll inside the table, whose own box stays narrow.
+    for key in ["grid/root", "grid"] {
+        let part = place(key);
+        assert!(part[2] > 100.0, "{key} {part:?}");
+        assert!(
+            part[0] + part[2] <= neighbor[0] + 0.5,
+            "{key} {part:?} {neighbor:?}"
+        );
     }
 }

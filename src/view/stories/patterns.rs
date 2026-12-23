@@ -1,13 +1,15 @@
-//! The stories of navigation, state presets (`navigation-and-states`) and forms
-//! (`forms-and-validation`).
+//! The stories of navigation, state presets (`navigation-and-states`), forms
+//! (`forms-and-validation`) and the command palette (`command-palette`).
 
-use rune::{El, col};
-use rune_kit::Kit;
+use rune::{El, TextEdit, col};
+use rune_kit::{Kit, TextInput};
 
 use super::Story;
 use crate::model::base::Id;
+use crate::view::messages::Messages;
 use crate::view::patterns::{
-    Breadcrumbs, Crumb, Pagination, StatePanel, Step, StepState, Stepper, story_form,
+    Breadcrumbs, Command, Crumb, Pagination, StatePanel, Step, StepState, Stepper, command_panel,
+    command_row, story_form,
 };
 
 const fn story(
@@ -114,7 +116,48 @@ pub(super) fn stories() -> Vec<Story> {
             expected: &[("form", "Form"), ("button", "Submit")],
             ..story("patterns.form.invalid", "Form", "invalid", form)
         },
+        Story {
+            states: &["chosen", "disabled", "shortcut"],
+            controls: &[],
+            expected: &[("list-box-option", "Save"), ("list-box-option", "Publish")],
+            ..story(
+                "patterns.command-palette.list",
+                "CommandPalette",
+                "list",
+                command_palette,
+            )
+        },
     ]
+}
+
+/// The content of the palette; the story has no host, so it shows the panel without the overlay.
+fn command_palette(kit: &Kit) -> El {
+    let messages = kit.ext::<Messages>();
+    let field = TextInput::new(&TextEdit::new(""))
+        .plain()
+        .width(None)
+        .leading_icon(kit.glyph.search)
+        .placeholder(messages.command_search.clone())
+        .label(messages.command_search.clone())
+        .build(kit);
+    let commands = [
+        Command::new("save", "Save")
+            .group("File")
+            .shortcut(["Ctrl", "S"]),
+        Command::new("publish", "Publish")
+            .group("File")
+            .disabled("Save the document first"),
+        Command::new("theme", "Change theme").group("View"),
+    ];
+    let rows = commands
+        .iter()
+        .enumerate()
+        .map(|(i, command)| command_row(kit, command, i == 0).key(command.id.as_str()));
+    let list = col()
+        .role("listbox")
+        .label(messages.command_list.clone())
+        .children(rows);
+    page(kit, command_panel(kit, field, list))
 }
 
 fn pagination(kit: &Kit) -> El {

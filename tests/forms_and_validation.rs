@@ -394,7 +394,8 @@ fn picture(rt: &mut Runtime<App>) -> Vec<u8> {
         rt.clear_color(),
     )
     .srgb_blend(true)
-    .fade_stops(rt.fade_stops());
+    .fade_stops(rt.fade_stops())
+    .spatial_nodes(rt.spatial_nodes());
     let mut pixels = vec![0_u8; (SIZE.0 * SIZE.1 * 4) as usize];
     let _ = painter.paint(&scene, &mut Target::new(&mut pixels, SIZE.0, SIZE.1));
     for pixel in pixels.as_chunks_mut::<4>().0 {
@@ -470,4 +471,24 @@ fn the_story_of_the_form_holds_what_it_says() {
         assert!(tree.contains(&format!("\"{role}\"")), "{role}: {tree}");
     }
     assert!(tree.contains("This field is required"), "{tree}");
+}
+
+#[test]
+fn frm040_typed_text_stays_out_of_the_debug_output() {
+    let mut app = app();
+    let word = "correct horse";
+    let typed = |id: &str| FormEvent::Changed(Id::new(id), FieldValue::Text(word.into()));
+    app.events = vec![typed("password"), typed("user")];
+    for event in app.events.clone() {
+        app.outputs.extend(app.form.apply(event));
+    }
+    app.outputs
+        .extend(app.form.apply(FormEvent::Left(Id::new("user"))));
+    app.edits.sync(&app.form);
+    let printed = format!(
+        "{:?} {:?} {:?} {:?}",
+        app.form, app.edits, app.events, app.outputs
+    );
+    assert!(printed.contains("CheckNeeded") && printed.contains("password"));
+    assert!(!printed.contains(word), "{printed}");
 }

@@ -2,6 +2,7 @@
 //! (`forms-and-validation`).
 
 use std::collections::BTreeMap;
+use std::fmt;
 use std::rc::Rc;
 
 use rune::{El, TextEdit, Tx, TxHandler, col, text};
@@ -15,9 +16,16 @@ use crate::model::form::{
 use crate::model::form::{FieldSpec, Rule};
 use crate::view::messages::{Messages, fill};
 
-/// The text being typed into each text field. The host owns it next to its [`FormState`].
-#[derive(Clone, Debug, Default)]
+/// The text being typed into each text field. The host owns it next to its [`FormState`]. Its debug
+/// output names the fields only.
+#[derive(Clone, Default)]
 pub struct FormEdits(BTreeMap<Id, TextEdit>);
+
+impl fmt::Debug for FormEdits {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_set().entries(self.0.keys()).finish()
+    }
+}
 
 impl FormEdits {
     /// Edits that show the values of the form.
