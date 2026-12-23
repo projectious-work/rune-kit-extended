@@ -147,7 +147,7 @@ id = "token-contract-complete"
 rule = "for every public struct field of view.tokens whose struct is named <...>Tokens, docs/token-contract.md has exactly one row in the section of the struct, no cell of which is empty; it has no row without such a field"
 
 [check]
-reads = ["src/view/tokens.rs", "src/view/tokens/", "docs/token-contract.md"]
+reads = ["src/, from which only src/view/tokens.rs and the files below src/view/tokens/ count", "docs/token-contract.md"]
 messages = [
   "token-contract-complete: docs/token-contract.md: GridTokens.focus has no row",
   "token-contract-complete: docs/token-contract.md:<line>: GridTokens.blink is no public field",
