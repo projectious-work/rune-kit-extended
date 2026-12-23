@@ -32,6 +32,30 @@ pub struct Messages {
     pub step_upcoming: String,
     /// The state of a step with an error.
     pub step_error: String,
+    /// The name of a form.
+    pub form: String,
+    /// The button that submits a form.
+    pub form_submit: String,
+    /// The label of a required field; knows `{label}`.
+    pub form_required_label: String,
+    /// Shown when a required field is empty.
+    pub form_required: String,
+    /// Knows `{min}`.
+    pub form_too_short: String,
+    /// Knows `{max}`.
+    pub form_too_long: String,
+    /// Shown when a text is no email address.
+    pub form_email: String,
+    /// Shown when a repeated value differs; knows `{label}`.
+    pub form_differs: String,
+    /// Shown when a text is no date.
+    pub form_date: String,
+    /// Shown when a date is too early; knows `{label}`.
+    pub form_date_before: String,
+    /// Shown while the host checks a value.
+    pub form_checking: String,
+    /// Shown when a check could not be made; knows `{reason}`.
+    pub form_check_failed: String,
     /// The title while data is loading.
     pub loading: String,
     /// The title when there is no data.
@@ -141,6 +165,18 @@ impl Default for Messages {
             step_current: "current".into(),
             step_upcoming: "not started".into(),
             step_error: "has an error".into(),
+            form: "Form".into(),
+            form_submit: "Submit".into(),
+            form_required_label: "{label} (required)".into(),
+            form_required: "This field is required".into(),
+            form_too_short: "Enter at least {min} characters".into(),
+            form_too_long: "Enter at most {max} characters".into(),
+            form_email: "Enter an email address".into(),
+            form_differs: "This does not match {label}".into(),
+            form_date: "Enter a date as YYYY-MM-DD".into(),
+            form_date_before: "This date is before {label}".into(),
+            form_checking: "Checking…".into(),
+            form_check_failed: "The value could not be checked: {reason}".into(),
             loading: "Loading".into(),
             empty: "Nothing here yet".into(),
             no_results: "No results".into(),
