@@ -7,6 +7,7 @@ mod manifest;
 mod matrix;
 mod revision;
 mod source;
+mod tokens;
 
 use crate::catalog::Catalog;
 use crate::files::{self, Entry, FileText, LINK_MESSAGE};
@@ -200,6 +201,10 @@ const EXTENSIONS: &[Fitness] = &[
     Fitness {
         id: "compatibility-record",
         run: compatibility::compatibility_record,
+    },
+    Fitness {
+        id: "token-contract-complete",
+        run: tokens::token_contract_complete,
     },
 ];
 
