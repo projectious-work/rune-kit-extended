@@ -33,7 +33,8 @@ which prevails for them.
 
 ## Drawing
 
-- **CHT-020** Series SHALL differ by dash pattern or mark in addition to color (`RKA-040`), and the legend SHALL show the
+- **CHT-020** Series SHALL differ by dash pattern or mark in addition to color (`RKA-040`), and the legend SHALL show
+  the
   same pattern, mark and color.
 - **CHT-021** Reference lines and bands SHALL be drawn with the paint role `Annotation`, below the series, with their
   label. They SHALL NOT be hit by the pointer.
