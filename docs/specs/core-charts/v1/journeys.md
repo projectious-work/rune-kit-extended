@@ -11,7 +11,7 @@
 
 ## J2 Read a chart by keyboard
 
-1. Tab once to the chart, Right three times over a missing value: each present item is announced (`CHT-031`, `CHT-041`).
+1. Tab to the plot, Right three times over a missing value: each present item is announced (`CHT-031`, `CHT-041`).
 2. Down, End, `+`, `0`, Enter, Shift+Left, Escape twice: each does what `keys` says, with one event for each completed
    action (`CHT-032`, `CHT-033`).
 3. The accessibility tree has name, description with the summary, and the toggle buttons (`CHT-040`, `CHT-042`).
@@ -33,7 +33,8 @@
 
 1. Replace the data after a zoom: the viewport, hidden series and current item stay (`CHT-005`). An invalid spec
    changes nothing.
-2. Loading, empty and failed show their presets (`CHT-022`). A chart of 100 by 80 points shows only the plot (`CHT-024`).
+2. Loading, empty and failed show their presets (`CHT-022`). A chart of 100 by 80 points shows only the plot
+   (`CHT-024`).
 3. Replace all texts and formats: no English text remains (`CHT-044`).
 
 ## J6 Sparkline
