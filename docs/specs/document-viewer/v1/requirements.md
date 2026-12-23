@@ -23,9 +23,11 @@ place that search finds, **current match** the one that next and previous move.
 - **DOC-010** The document SHALL be drawn with Rune Kit's Markdown renderer and `DocumentTokens`, its text at most
   `content_width` wide.
 - **DOC-011** When the user selects an entry of the outline, the view SHALL scroll to its heading, and the outline SHALL
-  mark that entry.
+  mark that entry. After the source changed, the mark SHALL stay with the heading of the same level and text, the
+  nearest one, and SHALL go when there is none. An outline of more than 200 headings SHALL build only those in view.
 - **DOC-012** Matches SHALL be marked, the current one by more than color, and the view SHALL scroll to it, also when
-  its block is far away and not drawn yet.
+  its block is far away and not drawn yet. Of more than 500 matches, the 500 around the current one SHALL be marked,
+  because the cost of drawing the marks must not grow with the document.
 - **DOC-013** The outline and the search SHALL work by keyboard and by pointer, with the roles of `roles`.
 - **DOC-014** The user SHALL be able to select and copy text, and to copy the source.
 - **DOC-015** Loading, empty and failed documents SHALL show the presets of `navigation-and-states`.

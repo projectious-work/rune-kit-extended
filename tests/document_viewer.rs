@@ -387,3 +387,52 @@ fn doc010_the_document_is_drawn_in_light_and_dark() {
         );
     }
 }
+
+/// A document of this many headings.
+fn headings(count: usize) -> String {
+    (0..count).map(|i| format!("# H{i}\n\n")).collect()
+}
+
+#[test]
+fn doc002_a_long_outline_builds_only_what_is_in_view() {
+    let built = |count: usize| {
+        let mut rt = run(app(&headings(count)));
+        assert!(rt.find("doc/outline/0").is_some(), "{count}");
+        names(&mut rt, "link").len()
+    };
+    let (some, many) = (built(1_000), built(20_000));
+    assert!(some < 60, "{some}");
+    assert!(many <= some + 2, "{many} entries instead of {some}");
+    // The keyboard goes on past what was built at first.
+    let mut rt = run(app(&headings(1_000)));
+    click(&mut rt, "doc/outline/0");
+    for _ in 0..40 {
+        press(&mut rt, Key::Tab);
+    }
+    press(&mut rt, Key::Enter);
+    let marked = nodes(&mut rt)
+        .into_iter()
+        .find(|n| n["current"] == "location")
+        .unwrap();
+    assert_eq!(marked["name"], "H40");
+}
+
+#[test]
+fn doc012_a_match_far_among_many_is_marked_and_shown() {
+    // One paragraph far higher than the window: only the mark itself says where to scroll.
+    let mut rt = run(app(&"e and some more words. ".repeat(2_000)));
+    rt.state.document.set_query("e");
+    settle(&mut rt);
+    rt.update(|a: &mut App, tx| a.document.previous(tx));
+    settle(&mut rt);
+    assert_eq!(
+        rt.state.document.current(),
+        Some(rt.state.document.matches() - 1)
+    );
+    let block = rt.presented("b0").expect("the paragraph").0;
+    let bottom = block[1] + block[3];
+    assert!(
+        block[1] < -1000.0 && bottom <= SIZE.1 as f32 + 1.0,
+        "the end of the paragraph is in view: {block:?}"
+    );
+}

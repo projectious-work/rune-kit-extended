@@ -1,6 +1,7 @@
 //! What a document viewer remembers.
 
 use std::ops::Range;
+use std::rc::Rc;
 
 use rune::{TextEdit, Tx};
 use rune_kit::markdown::{Block, Dialect, find_with, parse_cached_with};
@@ -35,6 +36,10 @@ impl Default for DocumentLimits {
     }
 }
 
+/// The most matches that are marked at once, those around the current one. Rune's Markdown takes a
+/// copy of every mark each time it is drawn, so the number must not grow with the document.
+const MARKS: usize = 500;
+
 /// A heading of the outline.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Heading {
@@ -50,7 +55,9 @@ pub struct Heading {
 pub struct DocumentState {
     pub(super) key: String,
     source: String,
-    outline: Vec<Heading>,
+    outline: Rc<[Heading]>,
+    /// The highest level among the headings.
+    pub(super) top: u8,
     pub(super) heading: Option<usize>,
     pub(super) query: TextEdit,
     matches: Vec<Vec<Range<usize>>>,
@@ -91,7 +98,8 @@ impl DocumentState {
         DocumentState {
             key: key.into(),
             source: String::new(),
-            outline: Vec::new(),
+            outline: Rc::default(),
+            top: 1,
             heading: None,
             query: TextEdit::new(""),
             matches: Vec::new(),
@@ -130,8 +138,10 @@ impl DocumentState {
                 }),
                 _ => None,
             });
-        self.outline = headings.collect();
-        self.heading = self.heading.filter(|at| *at < self.outline.len());
+        let outline: Rc<[Heading]> = headings.collect();
+        self.heading = self.heading.and_then(|at| same_heading(&self.outline, at, &outline));
+        self.top = outline.iter().map(|h| h.level).min().unwrap_or(1);
+        self.outline = outline;
         self.source = source;
         self.search();
         Ok(())
@@ -145,6 +155,11 @@ impl DocumentState {
     /// The headings at the top level.
     pub fn outline(&self) -> &[Heading] {
         &self.outline
+    }
+
+    /// The outline to keep, such as for rows that are built later.
+    pub(super) fn shared_outline(&self) -> Rc<[Heading]> {
+        Rc::clone(&self.outline)
     }
 
     /// Searches for a text; an empty one finds nothing.
@@ -186,8 +201,12 @@ impl DocumentState {
         self.matches.len()
     }
 
-    pub(super) fn ranges(&self) -> &[Vec<Range<usize>>] {
-        &self.matches
+    /// The matches to mark, with the number of the first one among all.
+    pub(super) fn marked(&self) -> (usize, &[Vec<Range<usize>>]) {
+        let last = self.matches.len().saturating_sub(MARKS);
+        let first = self.current.saturating_sub(MARKS / 2).min(last);
+        let end = self.matches.len().min(first + MARKS);
+        (first, &self.matches[first..end])
     }
 
     /// Which match is the current one, from 0.
@@ -214,7 +233,8 @@ impl DocumentState {
 
     fn show_match(&self, tx: &mut Tx) {
         if let Some(at) = self.current() {
-            let mark = Markdown::highlight_key(at);
+            // Rune numbers the marks that it gets.
+            let mark = Markdown::highlight_key(at - self.marked().0);
             match self.places.get(at) {
                 // The block may be far away and not built yet.
                 Some(block) => {
@@ -234,9 +254,49 @@ impl DocumentState {
     }
 }
 
+/// Where the heading at `at` is in the next outline: the one with the same level and text, the
+/// nearest to where it was. `None` in another document, which starts unmarked.
+fn same_heading(before: &[Heading], at: usize, after: &[Heading]) -> Option<usize> {
+    let marked = before.get(at)?;
+    let same = |h: &Heading| h.level == marked.level && h.text == marked.text;
+    let found = after.iter().enumerate().filter(|(_, h)| same(h));
+    found.map(|(i, _)| i).min_by_key(|i| i.abs_diff(at))
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{DocumentLimits, DocumentState};
+    use super::{DocumentLimits, DocumentState, MARKS};
+
+    #[test]
+    fn doc011_the_mark_of_the_outline_follows_its_heading_only() {
+        let limits = DocumentLimits::default();
+        let mut state = DocumentState::new("d");
+        state.set_source("# One\n\n# Two\n", &limits).unwrap();
+        state.heading = Some(1);
+        state
+            .set_source("# New\n\n# One\n\n# Two\n\nmore\n", &limits)
+            .unwrap();
+        assert_eq!(state.heading, Some(2), "the next version");
+        state.set_source("# Three\n\n# Four\n\n# Five\n", &limits).unwrap();
+        assert_eq!(state.heading, None, "another document");
+    }
+
+    #[test]
+    fn doc012_the_marks_stay_few_however_many_matches_there_are() {
+        let mut state = DocumentState::new("d");
+        let source = "e e e e e e e e e e\n\n".repeat(400);
+        state
+            .set_source(source, &DocumentLimits::default())
+            .unwrap();
+        state.set_query("e");
+        assert_eq!(state.matches(), 4_000);
+        for current in [0, 10, 2_000, 3_999] {
+            state.current = current;
+            let (first, marks) = state.marked();
+            assert_eq!(marks.len(), MARKS);
+            assert!((first..first + MARKS).contains(&current), "{current}");
+        }
+    }
 
     #[test]
     fn doc012_the_block_of_every_match_is_known() {

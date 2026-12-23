@@ -99,7 +99,9 @@ impl<S: 'static> DocumentView<S> {
         }
         let tokens = kit.ext::<DocumentTokens>();
         let current = state.current();
-        let marks = state.ranges().iter().enumerate().map(|(at, ranges)| {
+        let (first, marked) = state.marked();
+        let marks = marked.iter().enumerate().map(|(at, ranges)| {
+            let at = first + at;
             let mark = Highlight::new().bg(tokens.search_match);
             let mark = if Some(at) == current {
                 mark.current_match(true).ring(tokens.search_current, 2.0)
