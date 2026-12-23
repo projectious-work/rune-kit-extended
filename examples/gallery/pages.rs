@@ -1,6 +1,7 @@
 //! The pages and appearances of `interfaces.toml`.
 
-use rune_kit_extended::rune_kit::Kit;
+use rune::Shadow;
+use rune_kit_extended::rune_kit::{Kit, RadioLook};
 
 /// A page of the gallery, in navigation order.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -100,9 +101,9 @@ impl Page {
 /// An appearance of `interfaces.toml`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Appearance {
-    /// `Kit::neutral(false)`.
+    /// The light neutral Kit with more contrast.
     Light,
-    /// `Kit::neutral(true)`.
+    /// The dark neutral Kit with more contrast.
     Dark,
 }
 
@@ -126,8 +127,28 @@ impl Appearance {
         }
     }
 
-    /// The Kit that every color, size and font comes from (`GAL-010`).
+    /// The Kit that every color, size and font comes from (`GAL-010`). The plain neutral Kit draws
+    /// the edges of controls almost in the color of the background; here they reach a contrast
+    /// of 3 to 1 and texts 4.5 to 1.
     pub fn kit(self) -> Kit {
-        Kit::neutral(self == Appearance::Dark)
+        let mut kit = Kit::neutral(self == Appearance::Dark).increased_contrast();
+        let edge = kit.c.icon_muted.mix(kit.c.bg_base, 0.3);
+        // Unchecked boxes, then checked ones.
+        kit.c.border_weak = edge;
+        kit.c.std_border = edge;
+        kit.metrics.radio_look = Some(RadioLook {
+            border_width: 1.0,
+            unchecked_border: Some(edge),
+            checked_border: Some(edge),
+            ..RadioLook::kit(&kit)
+        });
+        let ring = Shadow {
+            spread: 1.0,
+            color: edge,
+            ..Shadow::default()
+        };
+        kit.elevation.button_neutral = vec![ring];
+        kit.elevation = kit.elevation.with_input(vec![ring]);
+        kit
     }
 }

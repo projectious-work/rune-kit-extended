@@ -126,6 +126,56 @@ fn snapshot_at(rt: &mut Runtime<Gallery>, size: (u32, u32), name: &str) {
     write(&folder, &format!("{name}.png"), &png);
 }
 
+/// The contrast of WCAG 2.2 between a color drawn over a background and that background.
+fn contrast(color: rune::Color, on: rune::Color) -> f32 {
+    let channel = |v: f32| {
+        if v <= 0.04045 {
+            v / 12.92
+        } else {
+            ((v + 0.055) / 1.055).powf(2.4)
+        }
+    };
+    let light = |c: [f32; 3]| {
+        let [r, g, b] = c.map(channel);
+        0.2126 * r + 0.7152 * g + 0.0722 * b
+    };
+    let over = |v: f32, under: f32| v * color.a + under * (1.0 - color.a);
+    let a = light([
+        over(color.r, on.r),
+        over(color.g, on.g),
+        over(color.b, on.b),
+    ]);
+    let b = light([on.r, on.g, on.b]);
+    (a.max(b) + 0.05) / (a.min(b) + 0.05)
+}
+
+#[test]
+fn edges_of_controls_and_quiet_text_can_be_read() {
+    for appearance in Appearance::ALL {
+        let kit = appearance.kit();
+        let field = kit.elevation.input()[0].color;
+        let button = kit.elevation.button_neutral[0].color;
+        let radio = kit
+            .metrics
+            .radio_look
+            .and_then(|look| look.unchecked_border);
+        for on in [kit.c.page, kit.c.bg_base] {
+            for edge in [
+                field,
+                button,
+                radio.unwrap(),
+                kit.c.border_weak,
+                kit.c.std_border,
+            ] {
+                let found = contrast(edge, on);
+                assert!(found >= 3.0, "{appearance:?}: an edge has {found:.2}");
+            }
+            let found = contrast(kit.c.text_muted, on);
+            assert!(found >= 4.5, "{appearance:?}: quiet text has {found:.2}");
+        }
+    }
+}
+
 #[test]
 fn the_pictures_have_red_and_blue_in_place() {
     fn accent(_: &(), _: &mut Cx<()>) -> El {
