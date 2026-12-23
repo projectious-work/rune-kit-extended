@@ -29,6 +29,6 @@ Users arrange grids, charts and plans in resizable panels that share a filter an
 | S2 | Storing the layout needs `serde`, which no frozen spec allows yet. | The value and its version are ready; add it with the `serde` feature of the architecture |
 | S3 | A link filter holds texts or a number range, not the cell values of the grid (`model.base` cannot use `model.grid`). | Accept; the host maps between them |
 | S4 | No maximize and no tabbed panels, although `Dock` can maximize. | Leave out of v1 |
-| S5 | `Dock` does not say when a divider drag ends. The dashboard takes the pointer move that Rune sends at the release. A release outside the dashboard is reported at the next move over it. | Keep; ask Rune for `Dock::on_ratio_change_end` |
+| S5 | `Dock` does not say when a divider drag ends, and the views may not read the pointer (`RKA-006`). The dashboard uses a hover notice that Rune holds back until the release. A finger gets no such notice: its resize is reported at the next touch, so a host that saves right away misses it. | Accept for desktop; ask Rune for `Dock::on_ratio_change_end` before touch is a target |
 | S6 | No story: a story is built from a `Kit` alone, and the handlers of a dashboard need the state type of the host. | Add one with the gallery work |
 | S7 | The sidebar toggle of `SplitView` takes only `&'static str` names. | The host sets them on the returned `SplitView` |
