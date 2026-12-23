@@ -255,6 +255,7 @@ impl<S: 'static, R: RowSource + 'static> DataGrid<S, R> {
             render: self.render,
             format: self.format,
         };
+        let fits = link.clone();
         let (sorts, orders, sizes, selects, opens) =
             (link.clone(), link.clone(), link.clone(), link.clone(), link);
         let table = table
@@ -281,6 +282,12 @@ impl<S: 'static, R: RowSource + 'static> DataGrid<S, R> {
             .on_column_resize_end(move |s: &mut S, widths, tx| {
                 (sizes.get_mut)(s).resize(widths);
                 sizes.arranged(s, tx);
+            })
+            // Rune's own reset of a width reports nothing (`DGR-032`).
+            .on_column_fit(move |s: &mut S, column, tx| {
+                if (fits.get_mut)(s).fit(&Id::new(column)) {
+                    fits.arranged(s, tx);
+                }
             })
             .on_select(move |s: &mut S, _, tx| {
                 let state = (selects.get_mut)(s);

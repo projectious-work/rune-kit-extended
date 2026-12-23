@@ -672,6 +672,22 @@ impl DataGridState {
         self.config.columns = views;
     }
 
+    /// Gives a column the width that the host gave it. Whether that changed the arrangement.
+    pub(super) fn fit(&mut self, column: &Id) -> bool {
+        let Some(width) = self.columns.iter().find(|c| c.id == *column).map(|c| c.width) else {
+            return false;
+        };
+        let changed = self
+            .views()
+            .iter()
+            .any(|v| v.id == *column && v.width.to_bits() != width.to_bits());
+        if changed {
+            self.resize(&[(column.as_str(), width)]);
+        }
+        self.table.set_column_width(column.as_str(), width);
+        changed
+    }
+
     /// Opens the editor in the cell of the cursor, if its column can be edited: it has an editor, or
     /// is one of `own`, the columns with an editor of the host.
     pub(super) fn open_editor(&mut self, source: &impl RowSource, own: &Editors) -> bool {

@@ -1176,3 +1176,86 @@ fn dgr033_opening_and_closing_an_empty_text_proposes_nothing() {
     assert!(rt.find("grid/editor").is_none());
     assert!(changes(&mut rt).is_empty());
 }
+
+fn width(rt: &Runtime<App>, column: &str) -> f32 {
+    let views = rt.state.grid.views();
+    views.iter().find(|v| v.id.as_str() == column).unwrap().width
+}
+
+/// The arrangements that the grid reported.
+fn arranged(rt: &mut Runtime<App>) -> usize {
+    events(rt)
+        .iter()
+        .filter(|e| matches!(e, DataGridEvent::ConfigChanged(_)))
+        .count()
+}
+
+/// The middle of the divider at the end of a column.
+fn divider(rt: &mut Runtime<App>, column: &str) -> (f32, f32) {
+    rt.find(&format!("header/{column}/resize"))
+        .expect("divider")
+}
+
+fn drag(rt: &mut Runtime<App>, from: (f32, f32), by: f32) {
+    rt.pointer_down(from.0, from.1);
+    settle(rt);
+    for step in [0.5, 1.0] {
+        rt.pointer_move(from.0 + by * step, from.1);
+        settle(rt);
+    }
+    rt.pointer_up(from.0 + by, from.1);
+    settle(rt);
+}
+
+#[test]
+fn dgr032_a_column_is_resized_by_pointer_and_reset_is_reported() {
+    let mut rt = nested(app());
+    let at = divider(&mut rt, "c0");
+    drag(&mut rt, at, 40.0);
+    assert_eq!(width(&rt, "c0"), 180.0);
+    assert_eq!(arranged(&mut rt), 1);
+    let (x, y) = divider(&mut rt, "c0");
+    for _ in 0..2 {
+        rt.pointer_down(x, y);
+        rt.pointer_up(x, y);
+        rt.frame(1.0 / 60.0);
+    }
+    settle(&mut rt);
+    assert_eq!(width(&rt, "c0"), 140.0);
+    assert_eq!(arranged(&mut rt), 1);
+}
+
+#[test]
+fn dgr032_a_column_is_resized_and_reset_by_keyboard() {
+    let mut rt = nested(app());
+    let at = divider(&mut rt, "c0");
+    // A press gives the divider the focus.
+    drag(&mut rt, at, 0.0);
+    events(&mut rt);
+    press(&mut rt, Key::Right);
+    press(&mut rt, Key::Tab);
+    assert!(width(&rt, "c0") > 140.0, "{}", width(&rt, "c0"));
+    assert_eq!(arranged(&mut rt), 1);
+    let at = divider(&mut rt, "c0");
+    drag(&mut rt, at, 0.0);
+    events(&mut rt);
+    press(&mut rt, Key::Enter);
+    assert_eq!(width(&rt, "c0"), 140.0);
+    assert_eq!(arranged(&mut rt), 1);
+}
+
+#[test]
+fn dgr032_a_column_is_dragged_to_another_place() {
+    let mut rt = nested(app());
+    let from = rt.find("header/c0/inner/title").expect("header");
+    drag(&mut rt, from, 200.0);
+    let order: Vec<String> = rt
+        .state
+        .grid
+        .views()
+        .iter()
+        .map(|v| v.id.to_string())
+        .collect();
+    assert_eq!(order, ["c1", "c0", "c2"]);
+    assert_eq!(arranged(&mut rt), 1);
+}
