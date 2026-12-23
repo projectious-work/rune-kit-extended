@@ -136,7 +136,6 @@ impl<'a> PlotSurface<'a> {
             scene.x_ticks().iter().copied(),
             |value| format(value, x_step, x_axis),
             Edge::Bottom {
-                width: scene.size().0,
                 height: scene.size().1,
             },
             measure,
@@ -147,7 +146,6 @@ impl<'a> PlotSurface<'a> {
             // One line of this style is as high whatever it says.
             Edge::Left {
                 line: measure("0").1,
-                height: scene.size().1,
             },
             measure,
         );
