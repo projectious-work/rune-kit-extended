@@ -28,7 +28,7 @@ the owner's Mac); running the headless suite for `wasm32` (a WebAssembly test ru
 linux-gnu` from this aarch64 container (needs a cross C compiler for linking); which Rune features a
 browser build needs (WebGPU or `webgl`).
 
-## The trial in the development container
+## 2026-12-22 The trial in the development container
 
 **Roadmap item:** F-43. **Specification:** `platform-build-trial@v1` (frozen), basis
 `rune-kit-extended-architecture@v2` (frozen). **Reader:** the owner and whoever compares a later run.
@@ -43,7 +43,7 @@ the `wasm32` build), and the target folder was partly filled. The rows of the ow
 missing. This result says nothing about code that later features add, and nothing about a browser, a Mac
 or a Windows machine.
 
-## Results of cargo xtask platform
+## 2026-12-22 Results of cargo xtask platform
 
 | Date | Commit | Host | Target | Check | Build | Headless | Level | Note |
 |---|---|---|---|---|---|---|---|---|
