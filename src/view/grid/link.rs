@@ -32,18 +32,17 @@ impl CellEdit {
 
 /// The event of a key that asks for an edit back or again.
 fn history_key(event: &KeyEvent) -> Option<DataGridEvent> {
-    let Key::Text(c) = &event.key else {
-        return None;
-    };
-    if !(event.mods.cmd || event.mods.ctrl) || event.mods.alt {
+    if event.mods.alt {
         return None;
     }
-    match c.to_ascii_lowercase().as_str() {
-        "z" if event.mods.shift => Some(DataGridEvent::Redo),
-        "z" => Some(DataGridEvent::Undo),
-        "y" if event.mods.ctrl => Some(DataGridEvent::Redo),
-        _ => None,
+    if event.is_command('z') {
+        return Some(if event.mods.shift {
+            DataGridEvent::Redo
+        } else {
+            DataGridEvent::Undo
+        });
     }
+    event.is_command('y').then_some(DataGridEvent::Redo)
 }
 
 /// Draws the editor of the host for a value.
@@ -205,6 +204,10 @@ impl<S: 'static, R: RowSource + 'static> Link<S, R> {
             self.send(s, step, tx);
             return true;
         }
+        // A control inside, such as the divider of a column, keeps its own keys.
+        if tx.focused().is_some_and(|focused| focused != state.key) {
+            return false;
+        }
         match &event.key {
             // The table folds and opens the group of the cursor.
             Key::Left | Key::Right if plain && on_group => return false,
@@ -218,7 +221,29 @@ impl<S: 'static, R: RowSource + 'static> Link<S, R> {
                 }
             }
             Key::Enter if plain => self.open(s, tx),
-            Key::Text(c) if (event.mods.cmd || event.mods.ctrl) && c == "c" => {
+            Key::Text(c) if plain && c == " " => {
+                let before = state.selection();
+                if !state.select_cursor() {
+                    return false;
+                }
+                self.selected(s, &before, tx);
+            }
+            Key::Escape if plain => {
+                let before = state.selection();
+                if !state.collapse_selection() {
+                    return false;
+                }
+                self.selected(s, &before, tx);
+            }
+            // The table selects the rows after this and reports nothing (`DGR-040`).
+            _ if event.is_command('a') && !event.mods.alt => {
+                let all = state.all_rows();
+                if !all.is_empty() && all != state.selection() {
+                    self.send(s, DataGridEvent::SelectionChanged(all), tx);
+                }
+                return false;
+            }
+            _ if event.is_command('c') && !event.mods.alt => {
                 let options = self.options;
                 if let Some(text) = self.with(s, |state, source| state.copied(source, options)) {
                     tx.copy(text);
@@ -227,6 +252,14 @@ impl<S: 'static, R: RowSource + 'static> Link<S, R> {
             _ => return false,
         }
         true
+    }
+
+    /// Reports the selection if it is no longer `before`.
+    fn selected(&self, s: &mut S, before: &[Id], tx: &mut Tx) {
+        let selection = (self.get)(s).selection();
+        if selection != before {
+            self.send(s, DataGridEvent::SelectionChanged(selection), tx);
+        }
     }
 
     fn editor_key(&self, s: &mut S, event: &KeyEvent, tx: &mut Tx) -> bool {

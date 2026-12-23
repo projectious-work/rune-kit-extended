@@ -688,7 +688,7 @@ fn a_command_of_the_palette_changes_the_page() {
     // Also while the user types in a field.
     click(&mut rt, "order/name/input");
     let ctrl_k = KeyEvent {
-        key: Key::Text("k".into()),
+        key: Key::Command('k'),
         mods: Mods {
             ctrl: true,
             ..Mods::default()

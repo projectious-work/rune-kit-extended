@@ -520,7 +520,7 @@ fn lwb030_an_edit_of_what_the_chart_uses_shows_at_once_and_undo_takes_it_back() 
     assert_eq!(drawn(&rt), (Some(7.0), Some(200.0)));
     assert!(!has(&rt, "workbench/deliver/1"), "nothing was asked for");
     let undo = KeyEvent {
-        key: Key::Text("z".into()),
+        key: Key::Command('z'),
         mods: Mods {
             ctrl: true,
             ..Mods::default()
