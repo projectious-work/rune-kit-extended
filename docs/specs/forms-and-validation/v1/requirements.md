@@ -44,3 +44,8 @@ which prevails for them.
 - **FRM-033** Each completed user action SHALL report one `FormEvent`, and the view SHALL NOT change the `FormState`.
 - **FRM-034** Every action SHALL be possible by keyboard; Enter in a text field submits.
 - **FRM-035** Every supplied text SHALL come from `Messages`.
+
+## Security
+
+- **FRM-040** The debug output of the form's types SHALL NOT contain typed text, because it may be a secret that a
+  host would write to its log.
