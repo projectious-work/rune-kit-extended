@@ -40,6 +40,14 @@ pub struct Messages {
     pub no_results: String,
     /// The title when loading failed.
     pub failed: String,
+    /// The name of the command palette.
+    pub command_palette: String,
+    /// The name and hint of its search field.
+    pub command_search: String,
+    /// The name of its list.
+    pub command_list: String,
+    /// Said after a search; knows `{count}`.
+    pub command_count: String,
     /// Shown when typed text is no value of its column.
     pub grid_invalid: String,
     /// Shown when a paste does not fit.
@@ -101,6 +109,10 @@ impl Default for Messages {
             empty: "Nothing here yet".into(),
             no_results: "No results".into(),
             failed: "This could not be loaded".into(),
+            command_palette: "Command palette".into(),
+            command_search: "Search commands".into(),
+            command_list: "Commands".into(),
+            command_count: "Commands found: {count}".into(),
             grid_invalid: "This is no valid value for the column".into(),
             grid_paste_shape: "The copied cells do not fit here".into(),
             grid_paste_invalid:
