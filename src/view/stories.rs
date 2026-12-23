@@ -6,6 +6,8 @@ use rune_kit::Kit;
 
 // Every feature with a token group enables `patterns`.
 #[cfg(feature = "patterns")]
+mod patterns;
+#[cfg(feature = "patterns")]
 mod specimen;
 
 /// One picture of a component in one variant. Its identity is stable; it takes every color from the
@@ -37,7 +39,12 @@ pub struct Story {
 /// The stories of every enabled feature.
 pub fn stories() -> Vec<Story> {
     #[cfg(feature = "patterns")]
-    let all = specimen::stories();
+    let all = {
+        // The stories of `patterns` come first; the other specimens follow.
+        let mut all = specimen::stories();
+        all.splice(1..1, patterns::stories());
+        all
+    };
     #[cfg(not(feature = "patterns"))]
     let all = Vec::new();
     all

@@ -369,6 +369,12 @@ fn test_kit() -> Kit {
 fn tcs014_to_tcs016_the_list_holds_the_six_specimens() {
     let list = stories();
     let ids: Vec<_> = list.iter().map(|s| s.id).collect();
+    let unique: BTreeSet<_> = ids.iter().collect();
+    assert_eq!(unique.len(), ids.len());
+    let ids: Vec<_> = ids
+        .into_iter()
+        .filter(|id| id.starts_with("tokens."))
+        .collect();
     let groups = ["patterns", "grid", "chart", "planning", "document", "graph"];
     assert_eq!(ids, groups.map(|g| format!("tokens.{g}.default")));
     for story in &list {
@@ -448,4 +454,36 @@ fn tcs018_an_override_shows_in_its_own_swatch_only() {
     let inside =
         |&(px, py): &(usize, usize)| (x..=x + w).contains(&px) && (y..=y + h).contains(&py);
     assert!(differing.iter().all(inside), "nothing else changes");
+}
+
+/// The highest contrast with the background in the first three pixels from the left edge of the
+/// element, at half its height.
+fn edge_contrast(rt: &mut Runtime<App>, key: &str) -> f32 {
+    let place = rt.presented(key).unwrap().0.map(|v| v as usize);
+    let pixels = picture(rt);
+    let at = |x: usize, y: usize| {
+        let i = (y * SIZE.0 as usize + x) * 4;
+        [0, 1, 2].map(|c| srgb_decode(f32::from(pixels[i + c]) / 255.0))
+    };
+    let (background, y) = (at(1, 1), place[1] + place[3] / 2);
+    (place[0]..place[0] + 3)
+        .map(|x| contrast(at(x, y), background))
+        .fold(0.0, f32::max)
+}
+
+#[test]
+fn nav010_the_ring_of_the_current_page_can_be_seen() {
+    let story = stories()
+        .into_iter()
+        .find(|s| s.id == "patterns.pagination.middle")
+        .unwrap();
+    for dark in [false, true] {
+        let mut rt = drawn(story, &Kit::neutral(dark));
+        let ring = edge_contrast(&mut rt, "pages/page-5");
+        assert!(ring >= 3.0, "dark {dark}: {ring:.2}");
+        assert!(
+            edge_contrast(&mut rt, "pages/page-6") < 1.1,
+            "only the current page has a ring"
+        );
+    }
 }
