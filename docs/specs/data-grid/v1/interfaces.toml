@@ -23,7 +23,8 @@ ties = "the order of the source"
 
 [row_source]
 trait = "RowSource"
-methods = ["len() -> usize", "id(row: usize) -> &Id", "value(row: usize, column: &Id) -> CellValue"]
+methods = ["len() -> usize", "id(row: usize) -> &Id", "value(row: usize, column: &Id) -> CellValue", "is_loaded(row: usize) -> bool, true by default; asked only for a provider"]
+provider = "DataGridState::provided(): the host filters and sorts; the grid keeps the order, has no groups and totals, and never reads a row that is not loaded"
 
 [column_spec]
 fields = ["id: Id", "title: String", "width: f32", "editor: Option<Editor>", "aggregate: Option<Aggregate>"]
@@ -36,6 +37,10 @@ column_view = ["id: Id", "visible: bool", "width: f32", "frozen: bool"]
 sort_spec = ["column: Id", "descending: bool"]
 filter_operators = ["Is(Vec<CellValue>)", "Contains(String)", "AtLeast(CellValue)", "AtMost(CellValue)", "Missing", "Present", "Custom(name, function)"]
 combination = "all filters and the search hold; search holds when any visible column contains the text, without case"
+
+[stored_view_config]
+format = "self-describing, such as JSON; its layout has types of its own; decimals, dates and instants as text"
+other_version = "only the version is read; ViewConfig::check and DataGridState::set_config give unsupported_version"
 
 [row_plan]
 function = "plan(&source, &columns, &ViewConfig) -> Result<RowPlan, ModelError>"
@@ -59,8 +64,13 @@ read_line_endings = "CRLF, LF and CR end a row outside quotes; a line ending at 
 # --- View: module view.grid ---
 
 [data_grid]
-new = "DataGrid::new(key, get, get_mut, source)"
-types = ["DataGrid", "DataGridState", "DataGridEvent"]
+new = "DataGrid::new(name, get, get_mut, source); the element key is part of DataGridState::new(key, columns)"
+types = ["DataGrid", "DataGridState", "DataGridEvent", "ColumnManager", "FilterBar", "CellEdit"]
+host_parts = ["render(column, value, kit) -> Option<El>", "format(column, value) -> String", "editor(column, f(value, kit, CellEdit) -> El); CellEdit gives the handlers commit(value) and cancel()"]
+data = "data(Loadable<()>) shows the preset for anything but Ready"
+requests = "one request covers the missing rows within 100 rows of the first one that comes into view; DataGridState::answer(RequestId) -> Applied"
+column_manager = "show, freeze, move and sort each column with buttons and check boxes; one press on sort goes from none to ascending, descending and none; the last visible column cannot be hidden"
+filter_bar = "search, lists of at most 100 values with counts (not for a provider), clear, and export of the shown rows with a row of titles"
 committed_state = ["config: ViewConfig", "selection: BTreeSet<Id>", "cursor: Option<(Id, Id)>", "scroll"]
 transient_state = ["hover", "resize or move of a column", "text of the open editor"]
 events = ["ConfigChanged(ViewConfig)", "SelectionChanged(Vec<Id>)", "Edited(Vec<CellChange>)", "RowsNeeded { request_id, first, count }", "Cancelled { request_id }", "Export { text }"]
