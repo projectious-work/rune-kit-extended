@@ -1,0 +1,83 @@
+# Interface catalog of navigation-and-states (feature v1).
+catalog_version = 1
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v2/interfaces.toml"
+
+# --- Shared types ---
+
+[loadable]
+module = "model.base"
+type = "Loadable<T>"
+variants = ["Loading", "Ready(T)", "Empty", "Failed(String)"]
+derives = ["Clone", "Debug", "PartialEq"]
+requirements = ["NAV-001"]
+
+[messages]
+module = "view.messages"
+type = "Messages"
+derives = ["Clone", "Debug", "PartialEq"]
+carried_by = "the Kit: Messages implements KitExt; derive gives the English defaults"
+placeholders = "{page}, {pages}, {step}, {steps}, {label}, {state}; an unknown placeholder stays as written; inserted text is not searched again"
+requirements = ["NAV-002", "NAV-003"]
+# Every field is a public String.
+fields = [
+  { field = "pagination", default = "Pages" },
+  { field = "previous_page", default = "Previous page" },
+  { field = "next_page", default = "Next page" },
+  { field = "page", default = "Page {page} of {pages}" },
+  { field = "breadcrumbs", default = "Path" },
+  { field = "more_crumbs", default = "Show the whole path" },
+  { field = "steps", default = "Steps" },
+  { field = "step", default = "Step {step} of {steps}: {label}, {state}" },
+  { field = "step_done", default = "done" },
+  { field = "step_current", default = "current" },
+  { field = "step_upcoming", default = "not started" },
+  { field = "step_error", default = "has an error" },
+  { field = "loading", default = "Loading" },
+  { field = "empty", default = "Nothing here yet" },
+  { field = "no_results", default = "No results" },
+  { field = "failed", default = "This could not be loaded" },
+]
+
+# --- Components: module view.patterns, feature patterns ---
+
+[pagination]
+new = "Pagination::new(key, page: usize, pages: usize)"
+methods = ["on_select(Fn(&mut S, usize, &mut Tx))", "build(&Kit) -> El"]
+page_numbers = "1-based"
+shown = "first, last, the page and one on each side; a gap of one page shows that page, a longer gap an ellipsis"
+roles = { root = "navigation, name messages.pagination", page = "button, name messages.page, current page on the page shown", previous = "button, name messages.previous_page", next = "button, name messages.next_page" }
+keys = { previous = "<key>/previous", next = "<key>/next", page = "<key>/page-<number>" }
+requirements = ["NAV-010", "NAV-011", "NAV-012", "NAV-013"]
+
+[breadcrumbs]
+item = "Crumb { id: Id, label: String }"
+new = "Breadcrumbs::new(key, &[Crumb])"
+methods = ["expanded(bool)", "on_event(Fn(&mut S, BreadcrumbEvent, &mut Tx))", "build(&Kit) -> El"]
+event = "BreadcrumbEvent::{Selected(Id), Expanded}"
+collapsed = "with more than 4 crumbs and not expanded: the first, a button for the rest, and the last two"
+roles = { root = "navigation, name messages.breadcrumbs", crumb = "link, name its label", last = "text, its label, current page; no link", more = "button, name messages.more_crumbs" }
+keys = { crumb = "<key>/<id>", more = "<key>/more" }
+requirements = ["NAV-020", "NAV-021", "NAV-022"]
+
+[stepper]
+item = "Step { id: Id, label: String, state: StepState }"
+states = "StepState::{Done, Current, Upcoming, Error}"
+new = "Stepper::new(key, &[Step])"
+methods = ["on_select(Fn(&mut S, Id, &mut Tx))", "build(&Kit) -> El"]
+signs = { Done = "check mark", Current = "its number in a filled circle", Upcoming = "its number in an outlined circle", Error = "warning sign" }
+roles = { root = "list, name messages.steps", step = "button, name messages.step, current step where the state is Current" }
+keys = { step = "<key>/<id>" }
+requirements = ["NAV-030", "NAV-031", "NAV-032"]
+
+[state_panel]
+new = ["StatePanel::loading(key)", "StatePanel::empty(key)", "StatePanel::no_results(key)", "StatePanel::failed(key)"]
+methods = ["title(text)", "detail(text)", "action(label, Fn(&mut S, &mut Tx))", "build(&Kit) -> El"]
+roles = { loading = "status, busy", empty = "status", no_results = "status", failed = "alert" }
+name = "the title, by default the message of the same name"
+keys = { action = "<key>/action" }
+wrapper = "loadable(key, &Loadable<T>, &Kit, impl FnOnce(&T) -> El) -> El: the element of Ready, otherwise the preset; Failed shows its text as the detail"
+requirements = ["NAV-040", "NAV-041", "NAV-042", "NAV-043"]
+
+[[story]]
+ids = ["patterns.pagination.middle", "patterns.breadcrumbs.collapsed", "patterns.stepper.error", "patterns.state-panel.loading", "patterns.state-panel.empty", "patterns.state-panel.no-results", "patterns.state-panel.failed"]
+requirements = ["NAV-050"]
