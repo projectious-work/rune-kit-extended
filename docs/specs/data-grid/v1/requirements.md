@@ -38,7 +38,10 @@ Normative, *EARS* style. IDs `DGR-NNN` are unique in this slug and never reused.
 - **DGR-032** The user SHALL be able to sort by one or several columns, and to show, hide, move, freeze and resize
   columns, by pointer and by keyboard. Each completed change SHALL emit `ConfigChanged` once.
 - **DGR-033** A committed edit SHALL emit `Edited` with one change, a paste `Edited` with all its changes. Text that
-  the editor cannot read SHALL show an error and emit nothing.
+  the editor cannot read SHALL show an error and emit nothing. An entry that the user did not change is no edit.
+  A press beside the editor SHALL commit an entry that can be read, and SHALL otherwise keep the editor, its error and
+  the cursor where they are. An editor of the host has no entry that the grid knows: selecting another row closes it
+  without a change.
 - **DGR-034** If a paste does not fit the target cells or contains a value that a column cannot read, then nothing SHALL
   be emitted and the error SHALL be shown.
 - **DGR-035** The grid SHALL draw the host's values only. Rows that the host marks as pending SHALL show a sign.

@@ -289,7 +289,8 @@ impl<S: 'static, R: RowSource + 'static> DataGrid<S, R> {
                 } else if state.column.is_none() {
                     state.step_column(true);
                 }
-                let selection = state.selection();
+                selects.keep_editor(s, tx);
+                let selection = (selects.get)(s).selection();
                 selects.send(s, DataGridEvent::SelectionChanged(selection), tx);
             })
             .on_open(move |s: &mut S, _, tx| opens.open(s, tx))
@@ -455,7 +456,16 @@ impl<S: 'static, R: RowSource + 'static> Painter<S, R> {
                 tokens.focus
             };
             let input = input.build(&self.kit).key(place).w_full();
-            let frame = row().w_full().fill(self.kit.c.bg_base).border(1.5, edge);
+            let away = self.link.clone();
+            let frame = row()
+                .w_full()
+                .fill(self.kit.c.bg_base)
+                .border(1.5, edge)
+                .on_any_press(move |s: &mut S, button, at, tx| {
+                    if button == PointerButton::Primary && !within(at) {
+                        away.leave(s, tx);
+                    }
+                });
             return Cell::el(frame.radius(self.kit.radius.xs).child(input));
         }
         let value = source.value(at, column);

@@ -160,6 +160,42 @@ impl<S: 'static, R: RowSource + 'static> Link<S, R> {
         }))
     }
 
+    /// A press beside the editor, as a spreadsheet takes it: an entry that can be read is
+    /// proposed, any other stays in its editor with the error. An editor of the host has no
+    /// entry that the grid knows; only another row closes it.
+    pub(super) fn leave(&self, s: &mut S, tx: &mut Tx) {
+        let editing = (self.get)(s).editing.as_ref();
+        if editing.is_none_or(|e| self.editors.contains_key(&e.column)) {
+            return;
+        }
+        let change = self.with(s, DataGridState::commit);
+        self.edited(s, change.into_iter().collect(), tx);
+    }
+
+    /// Ends the editing when the table selected another cell than the edited one. Whether the
+    /// editor stays, because its entry is refused; the cursor then stays with it.
+    pub(super) fn keep_editor(&self, s: &mut S, tx: &mut Tx) -> bool {
+        let state = (self.get)(s);
+        let Some(editing) = &state.editing else {
+            return false;
+        };
+        let here = |(row, column): (Id, Id)| row == editing.row && column == editing.column;
+        if state.cursor().is_some_and(here) {
+            return false;
+        }
+        if self.editors.contains_key(&editing.column) {
+            (self.get_mut)(s).editing = None;
+            return false;
+        }
+        self.leave(s, tx);
+        let state = (self.get_mut)(s);
+        if !state.back_to_editor() {
+            return false;
+        }
+        tx.focus_when_shown(format!("{}/editor", state.key), false);
+        true
+    }
+
     fn edited(&self, s: &mut S, changes: Vec<CellChange>, tx: &mut Tx) {
         if !changes.is_empty() {
             self.send(s, DataGridEvent::Edited(changes), tx);

@@ -1123,3 +1123,56 @@ fn dgr039_the_cursor_stays_clear_of_frozen_columns() {
     press(&mut rt, Key::Right);
     in_view(&mut rt, "r/0/0/c2", 280.0);
 }
+
+/// The open editor of `row` in the first or second column, with `entry` typed over its value.
+fn editing(column: &str, entry: &str) -> Runtime<App> {
+    let mut rt = nested(app());
+    point(&mut rt, &format!("r/0/a/{column}"), 2);
+    write(&mut rt, entry);
+    events(&mut rt);
+    rt
+}
+
+#[test]
+fn dgr033_a_press_elsewhere_proposes_a_readable_entry() {
+    for target in ["r/0/c/c0", "elsewhere"] {
+        let mut rt = editing("c0", "Ulm");
+        point(&mut rt, target, 1);
+        assert_eq!(changes(&mut rt), [["a.c0 Berlin>Ulm"]], "{target}");
+        assert!(rt.find("grid/editor").is_none(), "{target}");
+    }
+    // The grid has its keys again.
+    let mut rt = editing("c0", "Ulm");
+    point(&mut rt, "r/0/c/c0", 1);
+    press(&mut rt, Key::Down);
+    assert_eq!(cursor(&rt), "d.c0");
+}
+
+#[test]
+fn dgr033_a_press_elsewhere_keeps_an_entry_that_cannot_be_read() {
+    for target in ["r/0/c/c0", "elsewhere"] {
+        let mut rt = editing("c1", "much");
+        point(&mut rt, target, 1);
+        assert!(changes(&mut rt).is_empty(), "{target}");
+        assert!(rt.find("grid/editor").is_some(), "{target}");
+        assert_eq!(names(&mut rt, "alert").len(), 1, "{target}");
+        assert_eq!(cursor(&rt), "a.c1", "{target}");
+    }
+    // Escape still ends it, and Enter edits nothing else.
+    let mut rt = editing("c1", "much");
+    point(&mut rt, "r/0/c/c0", 1);
+    press(&mut rt, Key::Escape);
+    assert!(rt.find("grid/editor").is_none());
+    assert!(changes(&mut rt).is_empty());
+}
+
+#[test]
+fn dgr033_opening_and_closing_an_empty_text_proposes_nothing() {
+    let mut app = app();
+    app.rows.0[0].1[0] = text("");
+    let mut rt = nested(app);
+    point(&mut rt, "r/0/a/c0", 2);
+    press(&mut rt, Key::Enter);
+    assert!(rt.find("grid/editor").is_none());
+    assert!(changes(&mut rt).is_empty());
+}

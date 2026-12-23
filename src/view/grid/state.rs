@@ -698,6 +698,18 @@ impl DataGridState {
         true
     }
 
+    /// Puts the cursor and the selection back on the cell of the open editor; `false` without
+    /// one.
+    pub(super) fn back_to_editor(&mut self) -> bool {
+        let Some(editing) = &self.editing else {
+            return false;
+        };
+        let line = self.row_key(&editing.row);
+        self.column = Some(editing.column.clone());
+        self.table.select(line);
+        true
+    }
+
     /// The position in the source of a planned row.
     fn source_row(&self, id: &Id) -> Option<usize> {
         match self.planned(*self.places.get(id)?)? {
@@ -710,6 +722,15 @@ impl DataGridState {
     /// An unchanged value gives no change.
     pub(super) fn commit(&mut self, source: &impl RowSource) -> Option<CellChange> {
         let editing = self.editing.as_ref()?;
+        // What was not touched is no edit, also where the text reads as another value, as an
+        // empty text does.
+        let untouched = self.source_row(&editing.row).is_some_and(|row| {
+            source.value(row, &editing.column).to_string() == editing.text.text
+        });
+        if untouched {
+            self.editing = None;
+            return None;
+        }
         let spec = self.columns.iter().find(|c| c.id == editing.column);
         let after = spec
             .and_then(|c| c.editor)
