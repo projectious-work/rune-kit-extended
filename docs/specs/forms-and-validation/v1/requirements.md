@@ -40,7 +40,8 @@ which prevails for them.
 - **FRM-030** `Form` SHALL draw the visible fields in order with their labels, and mark required ones by text.
 - **FRM-031** The shown error of a field SHALL be part of the accessible description of its control, and a text
   field SHALL carry the invalid state.
-- **FRM-032** On submit, the focus SHALL move to the first invalid field.
+- **FRM-032** On submit, the focus SHALL move to the first invalid field, and the field SHALL be scrolled
+  into view.
 - **FRM-033** Each completed user action SHALL report one `FormEvent`, and the view SHALL NOT change the `FormState`.
 - **FRM-034** Every action SHALL be possible by keyboard; Enter in a text field submits.
 - **FRM-035** Every supplied text SHALL come from `Messages`.
