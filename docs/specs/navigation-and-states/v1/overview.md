@@ -16,6 +16,8 @@ the property inspector is F-07.
   `Kit::with_ext`, and every component follows. Later features add fields.
 - **Rune's own controls.** Buttons, links and the spinner are Rune Kit's, so focus ring, keyboard and reduced
   motion are the same as in the rest of the host.
+- **A ring marks the current step, not a filled circle.** In neutral light, a number on the accent color has only
+  3.99:1, too little for text.
 
 ## Open questions for the owner
 
