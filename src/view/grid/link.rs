@@ -261,29 +261,26 @@ impl<S: 'static, R: RowSource + 'static> Link<S, R> {
             Key::Home | Key::End if !event.mods.alt => {
                 let last = event.key == Key::End;
                 if state.edge_row(last, tx) {
-                    let selection = state.selection();
-                    self.send(s, DataGridEvent::SelectionChanged(selection), tx);
+                    self.report_selection(s, tx);
                 }
             }
             Key::Enter if plain => self.open(s, tx),
             Key::Text(c) if plain && c == " " => {
-                let before = state.selection();
                 if !state.select_cursor() {
                     return false;
                 }
-                self.selected(s, &before, tx);
+                self.report_selection(s, tx);
             }
             Key::Escape if plain => {
-                let before = state.selection();
                 if !state.collapse_selection() {
                     return false;
                 }
-                self.selected(s, &before, tx);
+                self.report_selection(s, tx);
             }
             // The table selects the rows after this and reports nothing (`DGR-040`).
             _ if event.is_command('a') && !event.mods.alt => {
                 let all = state.all_rows();
-                if !all.is_empty() && all != state.selection() {
+                if !all.is_empty() && state.note_selection(&all) {
                     self.send(s, DataGridEvent::SelectionChanged(all), tx);
                 }
                 return false;
@@ -304,10 +301,11 @@ impl<S: 'static, R: RowSource + 'static> Link<S, R> {
         true
     }
 
-    /// Reports the selection if it is no longer `before`.
-    fn selected(&self, s: &mut S, before: &[Id], tx: &mut Tx) {
-        let selection = (self.get)(s).selection();
-        if selection != before {
+    /// Reports the selection if the host does not know it yet.
+    pub(super) fn report_selection(&self, s: &mut S, tx: &mut Tx) {
+        let state = (self.get_mut)(s);
+        let selection = state.selection();
+        if state.note_selection(&selection) {
             self.send(s, DataGridEvent::SelectionChanged(selection), tx);
         }
     }

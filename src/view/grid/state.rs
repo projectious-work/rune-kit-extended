@@ -105,6 +105,8 @@ pub struct DataGridState {
     /// How often a row disappeared while it was selected. The number is part of the row's key, so
     /// that a row that comes back is not selected: Rune's table cannot forget a single row.
     left: BTreeMap<Id, usize>,
+    /// The selection that the host knows: the one reported last, or left by the last refresh.
+    reported: BTreeSet<Id>,
     error: Option<ModelError>,
     pub(super) table: TableState,
     pub(super) column: Option<Id>,
@@ -143,6 +145,7 @@ impl DataGridState {
             numbers: BTreeMap::new(),
             groups_made: 0,
             left: BTreeMap::new(),
+            reported: BTreeSet::new(),
             error: None,
             column: None,
             pressed: None,
@@ -277,6 +280,7 @@ impl DataGridState {
         }
         self.plan = plan;
         self.lay_out(source);
+        self.reported = self.selection().into_iter().collect();
     }
 
     /// Finds the lines that are shown and gives each its key.
@@ -494,6 +498,14 @@ impl DataGridState {
     /// that are folded away come last.
     pub fn selection(&self) -> Vec<Id> {
         self.in_order(self.table.selected())
+    }
+
+    /// Whether this selection is news to the host, which then knows it.
+    pub(super) fn note_selection(&mut self, selection: &[Id]) -> bool {
+        let now: BTreeSet<Id> = selection.iter().cloned().collect();
+        let news = now != self.reported;
+        self.reported = now;
+        news
     }
 
     /// Every row of the current lines, as [`Self::selection`] gives them.

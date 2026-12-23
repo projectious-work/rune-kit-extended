@@ -1259,3 +1259,23 @@ fn dgr032_a_column_is_dragged_to_another_place() {
     assert_eq!(order, ["c1", "c0", "c2"]);
     assert_eq!(arranged(&mut rt), 1);
 }
+
+#[test]
+fn dgr040_the_same_selection_is_reported_once() {
+    let mut rt = nested(app());
+    point(&mut rt, "r/0/b/c0", 1);
+    assert_eq!(reported(&mut rt).unwrap(), ["b"]);
+    point(&mut rt, "r/0/b/c1", 1);
+    assert_eq!(reported(&mut rt), None, "nothing changed");
+    point(&mut rt, "r/0/c/c0", 1);
+    assert_eq!(reported(&mut rt).unwrap(), ["c"]);
+    // A row that the data lost and got again is news when it is selected again.
+    let App { grid, rows, .. } = &mut rt.state;
+    let gone = rows.0.remove(2);
+    grid.refresh(rows).unwrap();
+    rows.0.insert(2, gone);
+    grid.refresh(rows).unwrap();
+    settle(&mut rt);
+    point(&mut rt, "r/1/c/c0", 1);
+    assert_eq!(reported(&mut rt).unwrap(), ["c"]);
+}

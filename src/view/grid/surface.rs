@@ -297,8 +297,7 @@ impl<S: 'static, R: RowSource + 'static> DataGrid<S, R> {
                     state.step_column(true);
                 }
                 selects.keep_editor(s, tx);
-                let selection = (selects.get)(s).selection();
-                selects.send(s, DataGridEvent::SelectionChanged(selection), tx);
+                selects.report_selection(s, tx);
             })
             .on_open(move |s: &mut S, _, tx| opens.open(s, tx))
             .build(s, kit);
