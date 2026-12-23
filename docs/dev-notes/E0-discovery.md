@@ -62,7 +62,7 @@ Two independent reviewers read commit `0a35a28`. Both approved it; this was the 
 | The upgrade steps did not name `RUNE_REV` | minor | corrected |
 | A color written as `<rune::Color>::hex(...)` passes the source checks | minor | proposal below |
 
-## 2026-12-22 Proposals for later specification versions
+## 2026-12-23 Proposals for later specification versions
 
 - `workspace-and-checks`: `one-rune-revision` should also check the nested workspaces that `WSC-027` names, and
   `output.help` should say when the placeholder for extension commands is left out.
