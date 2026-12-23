@@ -552,7 +552,7 @@ fn the_data_grid_page_accepts_and_rejects_edits() {
     shows(&mut rt, Page::from_id("data-grid").unwrap());
     let mut said = Vec::new();
     for name in ["X", "Y"] {
-        click(&mut rt, "r/0/0");
+        click(&mut rt, "r/0/0/order");
         for key in [Key::Right, Key::Enter, Key::Text(name.into()), Key::Enter] {
             rt.key(KeyEvent {
                 key,
@@ -583,7 +583,7 @@ fn the_data_grid_page_folds_groups_and_undoes_an_edit() {
         ctrl: true,
         ..Mods::default()
     };
-    click(&mut rt, "r/0/0");
+    click(&mut rt, "r/0/0/order");
     for key in [Key::Right, Key::Enter, Key::Text("X".into()), Key::Enter] {
         press(&mut rt, key, Mods::default());
     }
@@ -603,8 +603,9 @@ fn the_data_grid_page_folds_groups_and_undoes_an_edit() {
     click(&mut rt, "orders/group");
     // The table stays at the row that was on top: the first order of Köln, the fifth city.
     // Its group is the line above, which the cursor brings into view.
-    click(&mut rt, "r/0/0");
-    assert_eq!(shown_text(&rt, "orders/said"), "Selected rows: 1");
+    click(&mut rt, "r/0/0/order");
+    // The row is selected since the edit above, so this is no news to the host.
+    assert_eq!(shown_text(&rt, "orders/said"), "Redone, cells changed: 1");
     press(&mut rt, Key::Up, Mods::default());
     press(&mut rt, Key::Left, Mods::default());
     assert_eq!(shown_text(&rt, "orders/said"), "Folded groups: 1");
