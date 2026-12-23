@@ -2,12 +2,13 @@
 //!
 //! The host keeps the rows and a [`DataGridState`]; the grid draws the planned rows and reports each
 //! completed action as one [`DataGridEvent`]. [`ColumnManager`] and [`FilterBar`] arrange the same state
-//! by pointer and keyboard.
+//! by pointer and keyboard, and group rows fold.
 
 mod controls;
 mod link;
 mod state;
 mod surface;
+mod totals;
 
 pub use controls::{ColumnManager, FilterBar};
 pub use link::CellEdit;

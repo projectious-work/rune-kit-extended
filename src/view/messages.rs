@@ -80,6 +80,30 @@ pub struct Messages {
     pub grid_clear_filters: String,
     /// A value to filter by; knows `{label}` and `{count}`.
     pub grid_filter_value: String,
+    /// Title of the group levels in the column manager.
+    pub grid_group_by: String,
+    /// Adds `{label}` as a group level.
+    pub grid_group_add: String,
+    /// Takes `{label}` out of the groups.
+    pub grid_group_remove: String,
+    /// Moves the group level of `{label}` outward.
+    pub grid_group_outer: String,
+    /// Moves the group level of `{label}` inward.
+    pub grid_group_inner: String,
+    /// Name of the band of totals over `{count}` rows.
+    pub grid_totals: String,
+    /// One total: `{label}` of the column, the `{aggregate}` and the `{value}`.
+    pub grid_total: String,
+    /// The aggregate that counts values.
+    pub grid_count: String,
+    /// The aggregate that adds values up.
+    pub grid_sum: String,
+    /// The aggregate of the smallest value.
+    pub grid_min: String,
+    /// The aggregate of the largest value.
+    pub grid_max: String,
+    /// The aggregate of the average.
+    pub grid_mean: String,
 }
 
 impl Default for Messages {
@@ -122,6 +146,18 @@ impl Default for Messages {
             grid_search: "Search".into(),
             grid_clear_filters: "Clear filters".into(),
             grid_filter_value: "{label} ({count})".into(),
+            grid_group_by: "Group by".into(),
+            grid_group_add: "Group by {label}".into(),
+            grid_group_remove: "Stop grouping by {label}".into(),
+            grid_group_outer: "Move group {label} outward".into(),
+            grid_group_inner: "Move group {label} inward".into(),
+            grid_totals: "Totals of {count} rows".into(),
+            grid_total: "{label}, {aggregate}: {value}".into(),
+            grid_count: "count".into(),
+            grid_sum: "sum".into(),
+            grid_min: "smallest".into(),
+            grid_max: "largest".into(),
+            grid_mean: "average".into(),
         }
     }
 }
