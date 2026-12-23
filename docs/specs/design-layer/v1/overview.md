@@ -1,0 +1,59 @@
+# design-layer: overview (feature, v1)
+
+Non-normative. Requirements (`DSL-NNN`) are in `requirements.md`, names and values in `interfaces.toml`.
+
+## Goal
+
+A theme can define the complete look of an application once: type, spacing, shape, depth, sizes, motion, states and
+colors. Every component of this library follows it, and a host can use the same values for its own screens.
+
+## Why
+
+Rune's `Kit` holds colors, a type scale for controls, corner radii, shadows, springs and the sizes of its own controls.
+A brand defines more. The owner asked on 2026-12-23 for a layer on top of the Rune theme instead of a fix for spacing
+alone. On that day about 50 distances, 2 corner radii and some 20 sizes were written as numbers in our views.
+
+| Area | Brand (`brand-theme-hugo-vanilla`, 2026-08-26) | Rune `Kit` (`6e57ad7`) | This layer |
+|---|---|---|---|
+| Spacing | a scale of nine steps | none | `space`, by step and by purpose |
+| Type | display, h1 to h5, large body, body, caption, overline, code; three families | control sizes 11 to 14, one mono style | `text`, with a family for each purpose |
+| Shape | five radii with a full one | five radii, no full one, no line widths | `shape` |
+| Depth | four levels of surface, light edge and shadow | shadows only | `level` |
+| Sizes | touch target, reading width, content width, gutter | sizes of single controls | `size` |
+| Breakpoints | four widths | none | `breakpoint` |
+| Motion | four durations, two curves | springs, curves for hover and press | `motion` |
+| States | focus ring, tints, text on solid status colors | hover, pressed, focus; no text on solid status colors | `state` |
+| Control edges | border too weak for the edge of a field, by its own theme's notes | about 1.1 to 1 in dark | `state.control_edge`, at least 3 to 1 |
+| Covers behind overlays | dialog, palette, image view | one | `scrim` |
+| Icons | one outline set with fixed stroke and sizes | glyphs without sizes | `icon` |
+| Code and terminal colors | ten roles, 16 terminal colors | syntax theme and ANSI palette exist | not here: Rune has them |
+| Chart colors | no palette for data | none | not here: `ChartTokens` |
+| Logo, voice, pictures | yes | no | not here: no component draws them |
+
+## Who does what
+
+- **This library** defines the types and neutral defaults, and uses them in every component.
+- **A theme**, such as `rune-theme-projectious`, supplies brand values. Its frozen specification already says that this
+  library defines the token types and the theme their values. No brand value is copied here (`UID-009`);
+  the neutral numbers are common ones: a 4 point scale and usual screen widths.
+- **Rune** keeps drawing its own controls from the `Kit`. Where the `Kit` has a field for a value, `Design::apply` passes it
+  on, so that Rune's buttons and our components match.
+
+## Design notes
+
+- **Purpose before step.** Components ask for `space.control` or `space.section`, not for "8". A theme can then loosen
+  sections without touching buttons. The steps exist for hosts.
+- **Density is a choice, not a second theme.** `Density` scales the spacing by purpose and the row heights.
+- **One group.** The layer is one `KitExt` group, `Design`, beside the groups for single areas in
+  `token-contract-and-stories`. Those derive from it where they hold sizes.
+- **Nothing changes by itself.** The neutral values are the ones in use today, except where a control's edge or a text is
+  too weak to read.
+
+## Open questions for the owner
+
+| No. | Question | Proposal until answered |
+|---|---|---|
+| D1 | The architecture lists the token groups. Adding `Design` needs `rune-kit-extended-architecture@v3`. | Draft it with this specification and freeze both together |
+| D2 | Should the default look have readable control edges, or keep Rune's weak ones and offer the strong ones? | Readable by default |
+| D3 | Rune's own controls ignore some values, such as heading families. Report the gaps to Rune? | Yes, after the layer is built, each with a small example; the owner approves each report |
+| D4 | Which densities? | `Compact`, `Regular`, `Comfortable` |

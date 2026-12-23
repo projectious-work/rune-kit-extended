@@ -1,0 +1,137 @@
+# Interface catalog of design-layer (feature v1). Sizes are points; ratios are contrast ratios of WCAG 2.2.
+
+[design]
+type = "view.tokens::Design"
+implements = "rune_kit::KitExt"
+fields = ["space", "text", "shape", "level", "size", "breakpoint", "motion", "state", "scrim", "icon", "density"]
+derive = "Design::derive(&Kit): the neutral values below; colors, radii and control text come from the Kit"
+apply = "Design::apply(self, Kit) -> Kit: attaches the group and sets the Kit fields of kit_target"
+requirements = ["DSL-001", "DSL-002", "DSL-003", "DSL-010"]
+
+[[group]]
+name = "space"
+type = "Space"
+steps = { s1 = 4.0, s2 = 8.0, s3 = 12.0, s4 = 16.0, s5 = 24.0, s6 = 32.0, s7 = 48.0, s8 = 64.0, s9 = 96.0 }
+purposes = [
+  { field = "hairline", neutral = 2.0, use = "between a sign and what it marks" },
+  { field = "control", neutral = "s1", use = "between the parts of one control" },
+  { field = "related", neutral = "s2", use = "between controls that belong together" },
+  { field = "group", neutral = "s4", use = "between groups" },
+  { field = "section", neutral = "s5", use = "between sections, and around an empty state" },
+  { field = "panel", neutral = "s2", use = "inside a panel or notice" },
+  { field = "page", neutral = "s4", use = "inside a page" },
+]
+requirements = ["DSL-001", "DSL-004", "DSL-012"]
+
+[[group]]
+name = "text"
+type = "TextRoles"
+styles = ["display", "h1", "h2", "h3", "h4", "h5", "body_large", "body", "caption", "overline", "code"]
+families = { heading = ["display", "h1", "h2", "h3", "h4", "h5"], body = ["body_large", "body", "caption", "overline"], code = ["code"] }
+style = "size, weight, line height, letter spacing and family"
+neutral = "derived from kit.ty: body from ui, caption from small, code from mono; headings step up from ui_medium"
+requirements = ["DSL-001", "DSL-005"]
+
+[[group]]
+name = "shape"
+type = "Shape"
+fields = [
+  { field = "small", neutral = "kit.radius.sm" },
+  { field = "control", neutral = "kit.radius.md" },
+  { field = "panel", neutral = "kit.radius.lg" },
+  { field = "overlay", neutral = "kit.radius.xl" },
+  { field = "full", neutral = 9999.0 },
+  { field = "line", neutral = 1.0 },
+  { field = "line_strong", neutral = 2.0 },
+]
+requirements = ["DSL-001"]
+
+[[group]]
+name = "level"
+type = "[Level; 4]"
+fields = ["surface: Color", "rim: Vec<Shadow>", "shadow: Vec<Shadow>"]
+levels = ["page", "card", "floating", "dialog"]
+neutral = "surfaces page, bg_base, bg_base, bg_base; shadows none, raised, floating, overlay of kit.elevation; no rim"
+requirements = ["DSL-001"]
+
+[[group]]
+name = "size"
+type = "Size"
+fields = [
+  { field = "row", neutral = 28.0, use = "row of a grid or list" },
+  { field = "touch", neutral = 44.0, use = "least size of a target for touch" },
+  { field = "reading", neutral = 680.0, use = "widest running text" },
+  { field = "content", neutral = 1200.0, use = "widest page content" },
+  { field = "gutter", neutral = 16.0, use = "between the columns of a page" },
+]
+requirements = ["DSL-001", "DSL-007", "DSL-012"]
+
+[[group]]
+name = "breakpoint"
+type = "Breakpoint"
+fields = { small = 640.0, medium = 768.0, large = 1024.0, wide = 1280.0 }
+function = "Breakpoint::class(width) -> WidthClass { Narrow, Small, Medium, Large, Wide }"
+requirements = ["DSL-001", "DSL-008"]
+
+[[group]]
+name = "motion"
+type = "MotionRoles"
+fields = { micro = "100 ms", standard = "200 ms", expand = "300 ms", page = "400 ms", enter = "curve that slows down", leave = "curve that speeds up" }
+requirements = ["DSL-001", "DSL-009"]
+
+[[group]]
+name = "state"
+type = "StateRoles"
+fields = [
+  { field = "control_edge", neutral = "the first of border_strong, icon_faint, icon_muted, icon_base that reaches 3.0 on page and bg_base", least = 3.0 },
+  { field = "text_quiet", neutral = "text_muted, moved toward text_base until it reaches 4.5 on page and bg_base", least = 4.5 },
+  { field = "focus", neutral = "border_focus", least = 3.0 },
+  { field = "focus_width", neutral = 2.0 },
+  { field = "focus_offset", neutral = 2.0 },
+  { field = "disabled_opacity", neutral = 0.5 },
+  { field = "on_success, on_warning, on_danger, on_info", neutral = "white or black, whichever has more contrast on the solid color", least = 4.5 },
+]
+requirements = ["DSL-001", "DSL-006"]
+
+[[group]]
+name = "scrim"
+type = "Scrim"
+fields = ["dialog", "palette", "image"]
+neutral = "kit.c.scrim for each"
+requirements = ["DSL-001"]
+
+[[group]]
+name = "icon"
+type = "IconRoles"
+fields = { small = 12.0, regular = 16.0, large = 24.0, sign = 28.0, stroke = 1.5 }
+requirements = ["DSL-001"]
+
+[density]
+type = "Density"
+variants = { Compact = 0.75, Regular = 1.0, Comfortable = 1.25 }
+default = "Regular"
+scales = ["the purposes of space", "size.row"]
+rounding = "to whole points, never below 1"
+requirements = ["DSL-012"]
+
+[[kit_target]]
+kit = "c.border_weak and elevation.input"
+from = "state.control_edge"
+[[kit_target]]
+kit = "c.text_muted"
+from = "state.text_quiet"
+[[kit_target]]
+kit = "c.border_focus, metrics.focus_ring, metrics.field"
+from = "state.focus, state.focus_width, state.focus_offset"
+[[kit_target]]
+kit = "radius.sm, radius.md, radius.lg, radius.xl"
+from = "shape.small, shape.control, shape.panel, shape.overlay"
+[[kit_target]]
+kit = "c.scrim"
+from = "scrim.dialog"
+
+[[fitness]]
+id = "no-literal-size"
+rule = "in files of the view layer outside view.tokens, no call of a method that sets a gap, padding, margin, corner radius, border width, font size or duration has a number other than 0 as its argument, and no f32 constant is passed to one"
+example_violation = "no-literal-size: src/view/grid/controls.rs:57: .gap(4.0)"
+requirements = ["DSL-011"]
