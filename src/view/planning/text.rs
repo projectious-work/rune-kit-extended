@@ -1,0 +1,155 @@
+//! What the view says about a task: dates, kind, progress and dependencies (`GNT-041`).
+
+use std::rc::Rc;
+
+use super::state::GanttState;
+use crate::model::plan::{DependencyKind, Kind, Scheduled};
+use crate::model::time::{DAY_MS, Date};
+use crate::view::messages::{Messages, fill};
+
+pub(super) type Dates = Rc<dyn Fn(Date) -> String>;
+
+/// The date of a wall-clock time.
+fn date(ms: i64, dates: &Dates) -> String {
+    Date::from_day_number(ms.div_euclid(DAY_MS)).map_or_else(String::new, |d| dates(d))
+}
+
+/// The date of a time, with the time of day.
+fn moment(ms: i64, dates: &Dates) -> String {
+    let minutes = ms.rem_euclid(DAY_MS) / 60_000;
+    format!(
+        "{} {:02}:{:02}",
+        date(ms, dates),
+        minutes / 60,
+        minutes % 60
+    )
+}
+
+/// The start and the end as the columns show them: a task of days names its last day, not the
+/// day after it (`GNT-002`).
+pub(super) fn columns(task: &Scheduled, dates: &Dates) -> [String; 2] {
+    let Some(span) = task.span else {
+        return [String::new(), String::new()];
+    };
+    let start = date(span.start_ms, dates);
+    let end = if task.timed || span.start_ms == span.end_ms {
+        date(span.end_ms, dates)
+    } else {
+        date(span.end_ms - DAY_MS, dates)
+    };
+    [start, end]
+}
+
+/// When a task is, in words.
+fn when(task: &Scheduled, messages: &Messages, dates: &Dates) -> String {
+    let Some(span) = task.span else {
+        return messages.gantt_no_dates.clone();
+    };
+    let [start, end] = if task.timed {
+        [moment(span.start_ms, dates), moment(span.end_ms, dates)]
+    } else {
+        columns(task, dates)
+    };
+    if task.kind == Kind::Milestone || (!task.timed && start == end) {
+        start
+    } else {
+        fill(&messages.gantt_range, &[("start", &start), ("end", &end)])
+    }
+}
+
+/// A lag in the largest unit that holds it exactly.
+fn lag(minutes: i64, messages: &Messages) -> String {
+    if minutes == 0 {
+        return String::new();
+    }
+    let (count, unit) = if minutes % (24 * 60) == 0 {
+        (minutes / (24 * 60), &messages.gantt_days)
+    } else if minutes % 60 == 0 {
+        (minutes / 60, &messages.gantt_hours)
+    } else {
+        (minutes, &messages.gantt_minutes)
+    };
+    let amount = fill(unit, &[("count", &count.to_string())]);
+    fill(&messages.gantt_lag, &[("lag", &amount)])
+}
+
+/// The tasks that the task at `at` depends on, or nothing.
+fn depends(state: &GanttState, at: usize, messages: &Messages) -> Option<String> {
+    let plan = state.plan();
+    let list: Vec<String> = plan
+        .dependencies()
+        .iter()
+        .zip(plan.links())
+        .filter(|(_, link)| link[1] == at)
+        .map(|(dependency, link)| {
+            let kind = match dependency.dependency_kind() {
+                DependencyKind::FinishToStart => &messages.gantt_finish_to_start,
+                DependencyKind::StartToStart => &messages.gantt_start_to_start,
+                DependencyKind::FinishToFinish => &messages.gantt_finish_to_finish,
+                DependencyKind::StartToFinish => &messages.gantt_start_to_finish,
+            };
+            let lag = lag(dependency.lag(), messages);
+            let title = plan.tasks()[link[0]].title();
+            fill(
+                &messages.gantt_after,
+                &[("title", title), ("type", kind), ("lag", &lag)],
+            )
+        })
+        .collect();
+    let list = list.join(", ");
+    (!list.is_empty()).then(|| fill(&messages.gantt_depends, &[("list", &list)]))
+}
+
+/// The name of the row of the task at `at`.
+pub(super) fn row_name(
+    state: &GanttState,
+    at: usize,
+    pending: bool,
+    messages: &Messages,
+    dates: &Dates,
+) -> String {
+    let task = &state.schedule()[at];
+    let kind = match task.kind {
+        Kind::Task | Kind::Unscheduled => &messages.gantt_task,
+        Kind::Summary => &messages.gantt_summary,
+        Kind::Milestone => &messages.gantt_milestone,
+    };
+    let done = format!("{:.0}", task.progress * 100.0);
+    let mut name = fill(
+        &messages.gantt_row,
+        &[
+            ("title", state.plan().tasks()[at].title()),
+            ("kind", kind),
+            ("when", &when(task, messages, dates)),
+            ("progress", &done),
+        ],
+    );
+    let pending = pending.then(|| messages.gantt_pending.clone());
+    for more in [depends(state, at, messages), pending]
+        .into_iter()
+        .flatten()
+    {
+        name = format!("{name}, {more}");
+    }
+    name
+}
+
+/// The summary of the whole plan: how many tasks, and from when to when.
+pub(super) fn summary(state: &GanttState, messages: &Messages, dates: &Dates) -> String {
+    let count = state.plan().tasks().len().to_string();
+    let spans = state.schedule().iter().filter_map(|t| t.span);
+    let span = spans.reduce(|a, b| crate::model::plot::Span {
+        start_ms: a.start_ms.min(b.start_ms),
+        end_ms: a.end_ms.max(b.end_ms),
+    });
+    let Some(span) = span else {
+        return fill(&messages.gantt_count, &[("count", &count)]);
+    };
+    let start = date(span.start_ms, dates);
+    let last = span.start_ms.max(span.end_ms - 1);
+    let end = date(last, dates);
+    fill(
+        &messages.gantt_plan,
+        &[("count", &count), ("start", &start), ("end", &end)],
+    )
+}
