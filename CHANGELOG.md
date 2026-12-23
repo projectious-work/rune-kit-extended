@@ -19,6 +19,7 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Gallery application for desktop browsers and macOS, with recordings of speed and events, and scripts that
   build it.
 - Program that measures drawing speed on a named computer, in `trial/`.
+- Compatibility record `compatibility.toml`, with a check that compares it with the manifests.
 - Inventory of what Rune provides, with compiled evidence, and a capability matrix.
 - A first slice of the plot engine (`model.plot`): scales, ticks, zoom, pan, line, bar, scatter,
   candle and interval layers, hit testing and a Gantt drag that ends in a proposal; and

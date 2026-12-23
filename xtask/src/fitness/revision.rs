@@ -7,7 +7,7 @@ use crate::files;
 
 /// The dependency sections of a manifest, each with its name: the three kinds, the same per
 /// target, and the workspace's.
-fn sections(m: &toml::Table) -> Vec<(String, &toml::Table)> {
+pub(super) fn sections(m: &toml::Table) -> Vec<(String, &toml::Table)> {
     let kinds = ["dependencies", "dev-dependencies", "build-dependencies"];
     let targets = m.get("target").and_then(toml::Value::as_table);
     let mut found: Vec<(String, Option<&toml::Value>)> = kinds
