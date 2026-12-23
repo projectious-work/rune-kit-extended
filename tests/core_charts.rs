@@ -397,6 +397,25 @@ fn steps(rt: &Runtime<App>) -> EngineStats {
 // --- J1: read a chart by pointer ---
 
 #[test]
+fn cht023_the_title_stands_above_unless_the_host_turns_it_off() {
+    fn untitled(app: &App, _: &mut Cx<App>) -> El {
+        let chart = Chart::new(|a: &App| &a.chart, |a: &mut App| &mut a.chart).title(false);
+        col()
+            .size(760.0, 460.0)
+            .child(chart.build(app, &Kit::neutral(false)))
+    }
+    let rt = run(app_of(mixed()));
+    let [_, top, _, height] = rect(&rt, "chart/title");
+    assert!(top + height <= area(&rt)[1]);
+
+    let size = (SIZE.0 as f32, SIZE.1 as f32);
+    let mut rt = Runtime::new(app_of(mixed()), untitled, size, Env::new(false, 1.0));
+    settle(&mut rt);
+    assert!(rt.find("chart/title").is_none());
+    assert!(rt.find("chart/plot").is_some());
+}
+
+#[test]
 fn cht002_cht020_cht021_every_series_differs_and_the_references_lie_below() {
     let mut rt = run(app_of(mixed()));
     let primitives = rt.state.chart.plot().scene().primitives().to_vec();
