@@ -54,6 +54,18 @@ pub struct Messages {
     pub grid_missing: String,
     /// The name of the sign of a pending row.
     pub grid_pending: String,
+    /// The name of the outline of a document.
+    pub document_outline: String,
+    /// The name of the search field of a document.
+    pub document_search: String,
+    /// A button of the search.
+    pub document_previous: String,
+    /// A button of the search.
+    pub document_next: String,
+    /// The current match; knows `{place}` and `{count}`.
+    pub document_matches: String,
+    /// The button that copies the Markdown text.
+    pub document_copy: String,
     /// The button that exports the shown rows.
     pub grid_export: String,
     /// The name of the column manager.
@@ -109,6 +121,12 @@ impl Default for Messages {
             grid_group: "{label} ({count})".into(),
             grid_missing: "No value".into(),
             grid_pending: "Waiting for confirmation".into(),
+            document_outline: "Contents".into(),
+            document_search: "Search in the document".into(),
+            document_previous: "Previous match".into(),
+            document_next: "Next match".into(),
+            document_matches: "{place} of {count}".into(),
+            document_copy: "Copy source".into(),
             grid_export: "Export".into(),
             grid_columns: "Columns".into(),
             grid_show: "Show {label}".into(),

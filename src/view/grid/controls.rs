@@ -3,7 +3,9 @@
 use std::cmp::Ordering;
 
 use rune::{El, TextEdit, Tx, col, row, text};
-use rune_kit::{Button, ButtonVariant, Checkbox, Kit, TextInput};
+use rune_kit::{
+    Button, ButtonVariant, Checkbox, IconButton, IconButtonVariant, Kit, TextInput, glyphs,
+};
 
 use super::link::Link;
 use super::state::{DataGridEvent, DataGridState};
@@ -106,15 +108,22 @@ impl<S: 'static, R: RowSource + 'static> ColumnManager<S, R> {
         let shown = views.iter().filter(|v| v.visible).count();
         let last = view.visible && shown == 1;
         let show = Checkbox::new(view.visible)
-            .label(named(&messages.grid_show))
+            .label(title)
             // A grid without columns could not be read or brought back.
             .disabled(last)
             .on_toggle_tx(self.views_step(views, move |v| v[at].visible = !v[at].visible));
-        let freeze = Checkbox::new(view.frozen)
+        let freeze = IconButton::new(&glyphs::LOCK)
+            .variant(IconButtonVariant::Ghost)
             .label(named(&messages.grid_freeze))
-            .on_toggle_tx(self.views_step(views, move |v| v[at].frozen = !v[at].frozen));
-        row().gap(8.0).items_center().children([
-            show.build(kit).key(key("show")),
+            .pressed(view.frozen)
+            .press_on_return(true)
+            .on_press(self.views_step(views, move |v| v[at].frozen = !v[at].frozen));
+        row().gap(2.0).items_center().children([
+            show.build(kit)
+                .key(key("show"))
+                .label(named(&messages.grid_show))
+                .grow(1.0)
+                .min_w(0.0),
             freeze.build(kit).key(key("freeze")),
             step(
                 "↑",

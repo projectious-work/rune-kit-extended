@@ -5,7 +5,7 @@ architecture_catalog = "docs/specs/rune-kit-extended-architecture/v2/interfaces.
 [document_state]
 type = "DocumentState"
 new = "DocumentState::new(key)"
-methods = ["set_source(text, &DocumentLimits) -> Result<(), ModelError>", "source() -> &str", "outline() -> &[Heading]", "set_query(text)", "matches() -> usize", "current() -> Option<usize>", "next(tx)", "previous(tx)"]
+methods = ["set_source(text, &DocumentLimits) -> Result<(), ModelError>", "source() -> &str", "outline() -> &[Heading]", "set_query(text)", "matches() -> usize", "current() -> Option<usize>", "next(tx)", "previous(tx)", "go_to(heading, tx)"]
 heading = ["level: u8", "text: String", "key: String"]
 
 [limits]
@@ -17,8 +17,10 @@ defaults = "the limits of the architecture"
 rule = "Rune's search over drawn text, within one block, without regard to case and to accents that the query leaves out"
 
 [document_view]
-types = ["DocumentView", "DocumentOutline", "DocumentSearch", "DocumentEvent", "ResourceResolver"]
-events = ["Link(LinkTarget)", "CopySource"]
+types = ["DocumentView", "DocumentOutline", "DocumentSearch", "DocumentEvent", "LinkTarget"]
+events = ["Link(LinkTarget)"]
+copy_source = "a button of DocumentSearch puts the source on the clipboard itself; there is no event"
+images = "DocumentView::images(Fn(&str) -> Option<Image>): the resolver of the host"
 link_kinds = ["Address(String): a scheme of the allow list", "Relative(String)", "Anchor(String): without the #"]
 link_schemes = "policy.link_schemes of the architecture; the host can replace them"
 renderers = "Rune's MarkdownRenderers, passed to one view"
