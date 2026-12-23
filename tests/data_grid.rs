@@ -787,13 +787,13 @@ fn dgr039_the_keys_of_the_grid() {
 
 /// The last selection that the grid reported since the last call.
 fn reported(rt: &mut Runtime<App>) -> Option<Vec<String>> {
-    let all = events(rt).into_iter().filter_map(|e| match e {
+    let mut all = events(rt).into_iter().filter_map(|e| match e {
         DataGridEvent::SelectionChanged(rows) => {
             Some(ids(&rows).iter().map(ToString::to_string).collect())
         }
         _ => None,
     });
-    all.last()
+    all.next_back()
 }
 
 #[test]
