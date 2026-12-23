@@ -16,7 +16,7 @@ Normative, *EARS* style. IDs `DSH-NNN` are unique in this slug and never reused.
 - **DSH-010** The user SHALL be able to move, resize, close and restore panels by pointer and by keyboard.
 - **DSH-011** Each completed change SHALL emit `LayoutChanged` once. A drag of a divider SHALL emit nothing until it
   ends, and nothing if it ends where it began or is cancelled. A release outside the dashboard SHALL be reported no later
-  than the next pointer movement over it.
+  than the next pointer movement over it; a drag of a finger no later than the next touch of the dashboard.
 - **DSH-012** The content of a panel SHALL be built by the host from the panel identity. The dashboard SHALL NOT
   depend on a data view.
 - **DSH-013** A panel SHALL take only drops of panels of its own dashboard.
