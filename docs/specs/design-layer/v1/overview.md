@@ -53,10 +53,9 @@ alone. On that day about 50 distances, 2 corner radii and some 20 sizes were wri
 
 | No. | Question | Proposal until answered |
 |---|---|---|
-| D1 | The architecture lists the token groups. Adding `Design` needs `rune-kit-extended-architecture@v3`. | Draft it with this specification and freeze both together |
 | D3 | Rune's own controls ignore some values, such as heading families. Report the gaps to Rune? | Yes, after the layer is built, each with a small example; the owner approves each report |
 
 ## Decisions of the owner
 
 On 2026-12-23: the default look has readable control edges, not Rune's weak ones, and of the three densities `Compact`
-is the default.
+is the default. The token group `Design` is part of `rune-kit-extended-architecture@v3`, approved and frozen before this.
