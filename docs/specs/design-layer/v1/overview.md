@@ -43,17 +43,20 @@ alone. On that day about 50 distances, 2 corner radii and some 20 sizes were wri
 
 - **Purpose before step.** Components ask for `space.control` or `space.section`, not for "8". A theme can then loosen
   sections without touching buttons. The steps exist for hosts.
-- **Density is a choice, not a second theme.** `Density` scales the spacing by purpose and the row heights.
+- **Density is a choice, not a second theme.** `Density` scales the spacing by purpose and sets the row height, never below 24 points.
 - **One group.** The layer is one `KitExt` group, `Design`, beside the groups for single areas in
   `token-contract-and-stories`. Those derive from it where they hold sizes.
-- **Nothing changes by itself.** The neutral values are the ones in use today, except where a control's edge or a text is
-  too weak to read.
+- **What looks different at first.** The density `Regular` has today's distances. The default `Compact` is tighter, and
+  weak edges and texts get stronger.
 
 ## Open questions for the owner
 
 | No. | Question | Proposal until answered |
 |---|---|---|
 | D1 | The architecture lists the token groups. Adding `Design` needs `rune-kit-extended-architecture@v3`. | Draft it with this specification and freeze both together |
-| D2 | Should the default look have readable control edges, or keep Rune's weak ones and offer the strong ones? | Readable by default |
 | D3 | Rune's own controls ignore some values, such as heading families. Report the gaps to Rune? | Yes, after the layer is built, each with a small example; the owner approves each report |
-| D4 | Which densities? | `Compact`, `Regular`, `Comfortable` |
+
+## Decisions of the owner
+
+On 2026-12-23: the default look has readable control edges, not Rune's weak ones, and of the three densities `Compact`
+is the default.

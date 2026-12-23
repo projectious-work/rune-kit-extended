@@ -15,7 +15,7 @@
 
 ## J3 A user chooses a density
 
-1. Select a row, scroll, and switch from `Regular` to `Compact`: rows get lower and distances smaller; the row stays
+1. Select a row, scroll, and switch from `Compact` to `Comfortable`: rows get higher and distances larger; the row stays
    selected and in view (`DSL-012`).
 2. On a touch screen every button can be hit at 44 points (`DSL-007`).
 3. With reduced motion, a panel opens without movement (`DSL-009`).

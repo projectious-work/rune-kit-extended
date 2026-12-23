@@ -28,7 +28,8 @@ Normative, *EARS* style. IDs `DSL-NNN` are unique in this slug and never reused.
   corners, focus and quiet text. It SHALL change no other field.
 - **DSL-011** Components SHALL take each distance, corner, line width, text size, duration and depth from the layer, a token
   group or the `Kit`. The fitness function `no-literal-size` SHALL report a number in its place.
-- **DSL-012** The density SHALL scale what `density.scales` lists. A change SHALL keep selection, scroll position and focus.
+- **DSL-012** The density SHALL scale what `density.scales` lists and set the row height of `density.row`; it is
+  `Compact` unless the host or theme chooses another. A change SHALL keep selection, scroll position and focus.
 - **DSL-013** `docs/token-contract.md` SHALL describe each field like those of the other token groups, and the catalogue of
   stories SHALL show each group of the layer.
 

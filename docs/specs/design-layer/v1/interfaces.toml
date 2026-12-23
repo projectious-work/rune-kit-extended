@@ -58,7 +58,7 @@ requirements = ["DSL-001"]
 name = "size"
 type = "Size"
 fields = [
-  { field = "row", neutral = 28.0, use = "row of a grid or list" },
+  { field = "row", neutral = "density.row", use = "row of a grid or list" },
   { field = "touch", neutral = 44.0, use = "least size of a target for touch" },
   { field = "reading", neutral = 680.0, use = "widest running text" },
   { field = "content", neutral = 1200.0, use = "widest page content" },
@@ -109,9 +109,10 @@ requirements = ["DSL-001"]
 [density]
 type = "Density"
 variants = { Compact = 0.75, Regular = 1.0, Comfortable = 1.25 }
-default = "Regular"
-scales = ["the purposes of space", "size.row"]
+default = "Compact"
+scales = ["the purposes of space"]
 rounding = "to whole points, never below 1"
+row = { Compact = 24.0, Regular = 28.0, Comfortable = 36.0 } # 24 is the least height of a target in WCAG 2.2 (2.5.8)
 requirements = ["DSL-012"]
 
 [[kit_target]]
