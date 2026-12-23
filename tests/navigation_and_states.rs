@@ -332,6 +332,7 @@ fn j5_every_text_can_be_replaced() {
         empty: x("empty"),
         no_results: x("none"),
         failed: x("failed"),
+        ..Messages::default()
     };
     let mut host = app();
     host.steps = vec![Step {

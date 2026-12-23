@@ -40,6 +40,20 @@ pub struct Messages {
     pub no_results: String,
     /// The title when loading failed.
     pub failed: String,
+    /// Shown when typed text is no value of its column.
+    pub grid_invalid: String,
+    /// Shown when a paste does not fit.
+    pub grid_paste_shape: String,
+    /// Shown when a pasted text is no value of its column.
+    pub grid_paste_invalid: String,
+    /// Shown when a paste exceeds a limit.
+    pub grid_paste_limit: String,
+    /// A group; knows `{label}` and `{count}`.
+    pub grid_group: String,
+    /// The name of a group without a value.
+    pub grid_missing: String,
+    /// The name of the sign of a pending row.
+    pub grid_pending: String,
 }
 
 impl Default for Messages {
@@ -61,6 +75,14 @@ impl Default for Messages {
             empty: "Nothing here yet".into(),
             no_results: "No results".into(),
             failed: "This could not be loaded".into(),
+            grid_invalid: "This is no valid value for the column".into(),
+            grid_paste_shape: "The copied cells do not fit here".into(),
+            grid_paste_invalid:
+                "A copied cell is no valid value for its column. Nothing was changed.".into(),
+            grid_paste_limit: "The copied text is too large".into(),
+            grid_group: "{label}: {count} rows".into(),
+            grid_missing: "No value".into(),
+            grid_pending: "Waiting for confirmation".into(),
         }
     }
 }

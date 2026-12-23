@@ -1,0 +1,400 @@
+//! What a data grid remembers, and the steps that change it. Nothing here draws.
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use rune::TextEdit;
+use rune_kit::{SortDir, TableState};
+
+use crate::model::base::{Id, ModelError};
+use crate::model::export::{ReadLimits, WriteOptions};
+use crate::model::grid::{
+    CellChange, ColumnSpec, ColumnView, PlanRow, RowPlan, RowSource, SortSpec, ViewConfig, copy,
+    paste, plan,
+};
+
+/// A completed action of the user.
+#[derive(Clone, Debug, PartialEq)]
+pub enum DataGridEvent {
+    /// The user arranged the table in another way; the state shows it already.
+    ConfigChanged(ViewConfig),
+    /// These rows are selected now.
+    SelectionChanged(Vec<Id>),
+    /// The user proposes these changes, all from one edit or one paste.
+    Edited(Vec<CellChange>),
+}
+
+/// Why the grid shows a message.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Notice {
+    Shape,
+    Invalid,
+    Limit,
+}
+
+/// The open editor.
+pub(super) struct Editing {
+    pub(super) row: Id,
+    pub(super) column: Id,
+    pub(super) text: TextEdit,
+    pub(super) invalid: bool,
+}
+
+/// The state of a [`DataGrid`](super::DataGrid). The host calls [`DataGridState::refresh`] after it
+/// changed the data.
+pub struct DataGridState {
+    pub(super) key: String,
+    columns: Vec<ColumnSpec>,
+    config: ViewConfig,
+    plan: RowPlan,
+    /// The keys of the lines, and where the line of a row is.
+    lines: Vec<String>,
+    places: BTreeMap<Id, usize>,
+    /// How often a row disappeared while it was selected. The number is part of the row's key, so
+    /// that a row that comes back is not selected: Rune's table cannot forget a single row.
+    left: BTreeMap<Id, usize>,
+    error: Option<ModelError>,
+    pub(super) table: TableState,
+    pub(super) column: Option<Id>,
+    pub(super) editing: Option<Editing>,
+    pub(super) notice: Option<Notice>,
+}
+
+impl DataGridState {
+    /// The state of a grid with the element key `key` and these columns. It is empty until
+    /// [`DataGridState::refresh`].
+    pub fn new(key: impl Into<String>, columns: Vec<ColumnSpec>) -> DataGridState {
+        let key = key.into();
+        DataGridState {
+            table: TableState::new().key(key.clone()).multi_select(true),
+            key,
+            columns,
+            config: ViewConfig::default(),
+            plan: RowPlan::default(),
+            lines: Vec::new(),
+            places: BTreeMap::new(),
+            left: BTreeMap::new(),
+            error: None,
+            column: None,
+            editing: None,
+            notice: None,
+        }
+    }
+
+    /// Plans the rows again, after the data changed. The selection keeps the rows that still exist.
+    /// An error stays visible until the next call that succeeds.
+    pub fn refresh(&mut self, source: &impl RowSource) -> Result<(), ModelError> {
+        match plan(source, &self.columns, &self.config) {
+            Ok(plan) => {
+                self.take(plan, source);
+                Ok(())
+            }
+            Err(error) => {
+                self.error = Some(error.clone());
+                Err(error)
+            }
+        }
+    }
+
+    /// The key of the line of a row. Groups have another prefix, so that no identity can collide.
+    fn row_key(&self, id: &Id) -> String {
+        format!("r/{}/{id}", self.left.get(id).copied().unwrap_or(0))
+    }
+
+    /// The row of a key, if the key is still valid.
+    fn row_of(&self, key: &str) -> Option<Id> {
+        let (_, id) = key.strip_prefix("r/")?.split_once('/')?;
+        let id = Id::new(id);
+        (self.row_key(&id) == key).then_some(id)
+    }
+
+    fn take(&mut self, plan: RowPlan, source: &impl RowSource) {
+        self.error = None;
+        let existing: BTreeSet<&Id> = (0..source.len()).map(|i| source.id(i)).collect();
+        let known = self.selection().into_iter().chain(self.cursor_row());
+        let gone: BTreeSet<Id> = known.filter(|id| !existing.contains(id)).collect();
+        if self.cursor_row().is_some_and(|id| gone.contains(&id)) {
+            self.table.clear_cursor();
+            self.table.clear_anchor();
+        }
+        if self
+            .editing
+            .as_ref()
+            .is_some_and(|e| !existing.contains(&e.row))
+        {
+            self.editing = None;
+        }
+        for id in gone {
+            *self.left.entry(id).or_default() += 1;
+        }
+        self.places.clear();
+        self.lines = Vec::with_capacity(plan.rows.len());
+        for (line, row) in plan.rows.iter().enumerate() {
+            let key = match row {
+                PlanRow::Data { row } => {
+                    let id = source.id(*row);
+                    self.places.insert(id.clone(), line);
+                    self.row_key(id)
+                }
+                PlanRow::Group { .. } => format!("g/{line}"),
+            };
+            self.lines.push(key);
+        }
+        self.plan = plan;
+    }
+
+    /// How the table is arranged.
+    pub fn config(&self) -> &ViewConfig {
+        &self.config
+    }
+
+    /// Arranges the table; [`DataGridState::refresh`] applies it to the rows. With an unknown column
+    /// nothing changes.
+    pub fn set_config(&mut self, config: ViewConfig) -> Result<(), ModelError> {
+        let known = |id: &Id| self.columns.iter().any(|c| c.id == *id);
+        if let Some(view) = config.columns.iter().find(|c| !known(&c.id)) {
+            return Err(ModelError::UnknownId {
+                id: view.id.clone(),
+            });
+        }
+        self.config = config;
+        self.sync_table();
+        Ok(())
+    }
+
+    /// Hands the arrangement to Rune's table, which draws it.
+    fn sync_table(&mut self) {
+        match self.config.sort.first() {
+            Some(sort) => {
+                let direction = if sort.descending {
+                    SortDir::Descending
+                } else {
+                    SortDir::Ascending
+                };
+                self.table.set_sort(sort.column.as_str(), direction);
+            }
+            None => self.table.clear_sort(),
+        }
+        let views = self.views();
+        self.table
+            .set_column_order(views.iter().map(|v| v.id.as_str().to_owned()));
+        for view in &views {
+            self.table.set_column_width(view.id.as_str(), view.width);
+            self.table
+                .set_column_hidden(view.id.as_str(), !view.visible);
+        }
+    }
+
+    /// Every column in the order that is shown: frozen ones first, unlisted ones last.
+    pub fn views(&self) -> Vec<ColumnView> {
+        let listed = self.config.columns.iter().cloned();
+        let missing = self
+            .columns
+            .iter()
+            .filter(|c| !self.config.columns.iter().any(|v| v.id == c.id));
+        let missing = missing.map(|c| ColumnView {
+            id: c.id.clone(),
+            visible: true,
+            width: c.width,
+            frozen: false,
+        });
+        let mut all: Vec<ColumnView> = listed.chain(missing).collect();
+        all.sort_by_key(|v| !v.frozen);
+        all
+    }
+
+    /// The columns of the host.
+    pub fn columns(&self) -> &[ColumnSpec] {
+        &self.columns
+    }
+
+    /// The planned rows.
+    pub fn plan(&self) -> &RowPlan {
+        &self.plan
+    }
+
+    /// Why there are no rows, if the last refresh failed.
+    pub fn error(&self) -> Option<&ModelError> {
+        self.error.as_ref()
+    }
+
+    /// The identities of the selected rows.
+    pub fn selection(&self) -> Vec<Id> {
+        self.table
+            .selected()
+            .filter_map(|key| self.row_of(key))
+            .collect()
+    }
+
+    /// The row and column of the cursor.
+    pub fn cursor(&self) -> Option<(Id, Id)> {
+        Some((self.cursor_row()?, self.column.clone()?))
+    }
+
+    fn cursor_row(&self) -> Option<Id> {
+        self.row_of(self.table.cursor()?)
+    }
+
+    pub(super) fn line_key(&self, line: usize) -> &str {
+        self.lines.get(line).map_or("", String::as_str)
+    }
+
+    /// The visible columns in order.
+    fn visible(&self) -> Vec<ColumnSpec> {
+        let views = self.views().into_iter().filter(|v| v.visible);
+        views
+            .filter_map(|v| self.columns.iter().find(|c| c.id == v.id).cloned())
+            .collect()
+    }
+
+    /// Moves the cursor by columns; to the first column when it is in none.
+    pub(super) fn step_column(&mut self, forward: bool) {
+        let columns = self.visible();
+        let at = columns
+            .iter()
+            .position(|c| Some(&c.id) == self.column.as_ref());
+        let next = match (at, forward) {
+            (None, _) => 0,
+            (Some(i), true) => (i + 1).min(columns.len().saturating_sub(1)),
+            (Some(i), false) => i.saturating_sub(1),
+        };
+        self.column = columns.get(next).map(|c| c.id.clone());
+    }
+
+    /// Sorts by one column.
+    pub(super) fn sort_by(&mut self, column: &str, direction: SortDir) {
+        let descending = direction == SortDir::Descending;
+        self.config.sort = vec![SortSpec {
+            column: Id::new(column),
+            descending,
+        }];
+    }
+
+    pub(super) fn reorder(&mut self) {
+        let order = self.table.column_order().to_vec();
+        let mut views = self.views();
+        let place = |v: &ColumnView| order.iter().position(|id| id == v.id.as_str());
+        views.sort_by_key(|v| (!v.frozen, place(v).unwrap_or(usize::MAX)));
+        self.config.columns = views;
+        self.sync_table();
+    }
+
+    pub(super) fn resize(&mut self, widths: &[(&str, f32)]) {
+        let mut views = self.views();
+        for view in &mut views {
+            let new = widths.iter().find(|(id, _)| *id == view.id.as_str());
+            view.width = new.map_or(view.width, |(_, w)| *w);
+        }
+        self.config.columns = views;
+    }
+
+    /// Opens the editor in the cell of the cursor, if its column can be edited.
+    pub(super) fn open_editor(&mut self, source: &impl RowSource) -> bool {
+        let Some((row, column)) = self.cursor() else {
+            return false;
+        };
+        let editable = self
+            .columns
+            .iter()
+            .any(|c| c.id == column && c.editor.is_some());
+        let Some(at) = self.source_row(&row).filter(|_| editable) else {
+            return false;
+        };
+        let text = source.value(at, &column).to_string();
+        let mut edit = TextEdit::new(text.clone());
+        edit.set_selection(0, text.len());
+        self.notice = None;
+        self.editing = Some(Editing {
+            row,
+            column,
+            text: edit,
+            invalid: false,
+        });
+        true
+    }
+
+    /// The position in the source of a planned row.
+    fn source_row(&self, id: &Id) -> Option<usize> {
+        match self.plan.rows.get(*self.places.get(id)?)? {
+            PlanRow::Data { row } => Some(*row),
+            PlanRow::Group { .. } => None,
+        }
+    }
+
+    /// Closes the editor and gives its change; keeps it open with an error when the text is no value.
+    /// An unchanged value gives no change.
+    pub(super) fn commit(&mut self, source: &impl RowSource) -> Option<CellChange> {
+        let editing = self.editing.as_ref()?;
+        let spec = self.columns.iter().find(|c| c.id == editing.column);
+        let after = spec
+            .and_then(|c| c.editor)
+            .and_then(|e| e.read(&editing.text.text));
+        let row = self.source_row(&editing.row);
+        let (Some(after), Some(row)) = (after, row) else {
+            // A row that is no longer shown has no editor either.
+            let open = row.is_some();
+            self.editing = self.editing.take().filter(|_| open);
+            if let Some(editing) = &mut self.editing {
+                editing.invalid = true;
+            }
+            return None;
+        };
+        let editing = self.editing.take()?;
+        let before = source.value(row, &editing.column);
+        (before != after).then_some(CellChange {
+            row: editing.row,
+            column: editing.column,
+            before,
+            after,
+        })
+    }
+
+    /// The selected rows, or the row of the cursor, as tab-separated text.
+    pub(super) fn copied(&self, source: &impl RowSource, options: WriteOptions) -> Option<String> {
+        let mut lines: Vec<usize> = self
+            .selection()
+            .iter()
+            .filter_map(|id| self.places.get(id).copied())
+            .collect();
+        lines.sort_unstable();
+        let rows: Vec<usize> = lines
+            .iter()
+            .filter_map(|line| match self.plan.rows.get(*line) {
+                Some(PlanRow::Data { row }) => Some(*row),
+                _ => None,
+            })
+            .collect();
+        let columns = self.visible();
+        let columns: Vec<&Id> = columns.iter().map(|c| &c.id).collect();
+        (!rows.is_empty()).then(|| copy(source, &rows, &columns, options))
+    }
+
+    /// The changes of a paste at the cursor; none, and a notice, when it does not fit.
+    pub(super) fn pasted(
+        &mut self,
+        source: &impl RowSource,
+        text: &str,
+        limits: ReadLimits,
+    ) -> Vec<CellChange> {
+        self.notice = None;
+        let Some((row, column)) = self.cursor() else {
+            return Vec::new();
+        };
+        let from = self.places.get(&row).copied().unwrap_or(usize::MAX);
+        let rows: Vec<usize> = (self.plan.rows.iter().skip(from))
+            .filter_map(|row| match row {
+                PlanRow::Data { row } => Some(*row),
+                PlanRow::Group { .. } => None,
+            })
+            .collect();
+        let columns = self.visible();
+        let columns: Vec<&ColumnSpec> = columns.iter().skip_while(|c| c.id != column).collect();
+        paste(source, &rows, &columns, text, limits).unwrap_or_else(|error| {
+            self.notice = Some(match error {
+                ModelError::LimitExceeded { .. } => Notice::Limit,
+                ModelError::InvalidNumber { .. } => Notice::Invalid,
+                _ => Notice::Shape,
+            });
+            Vec::new()
+        })
+    }
+}
