@@ -34,7 +34,7 @@ which prevails for them.
 - **GNT-022** A dependency between two shown tasks SHALL be drawn as a line of horizontal and vertical parts from the
   start or end of the first to the start or end of the second that its type names, with an arrow head at the second.
   Lines SHALL be behind the bars. A dependency with a hidden end is not drawn.
-- **GNT-023** Where the host gives a work calendar and a day is at least 3 points wide, non-working days SHALL be
+- **GNT-023** Where the host gives a work calendar and a day is at least 6 points wide, non-working days SHALL be
   shaded.
 - **GNT-024** Only where the host gives today, the view SHALL draw a line in the middle of that day. The view SHALL NOT
   read a clock (`RKA-036`).
