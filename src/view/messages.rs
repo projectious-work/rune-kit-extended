@@ -158,6 +158,24 @@ pub struct Messages {
     pub grid_clear_filters: String,
     /// A value to filter by; knows `{label}` and `{count}`.
     pub grid_filter_value: String,
+    /// The handle that moves a panel; knows `{title}`.
+    pub dashboard_move: String,
+    /// What the move handle does, as its hint.
+    pub dashboard_move_hint: String,
+    /// The button that closes a panel; knows `{title}`.
+    pub dashboard_close: String,
+    /// The button that brings a closed panel back; knows `{title}`.
+    pub dashboard_restore: String,
+    /// Shown when every panel is closed.
+    pub dashboard_empty: String,
+    /// The grip that resizes the sidebar of an application shell.
+    pub shell_resize_sidebar: String,
+    /// The grip that resizes the inspector of an application shell.
+    pub shell_resize_inspector: String,
+    /// The name of the sidebar of an application shell.
+    pub shell_sidebar: String,
+    /// The name of the inspector of an application shell.
+    pub shell_inspector: String,
     /// Title of the group levels in the column manager.
     pub grid_group_by: String,
     /// Adds `{label}` as a group level.
@@ -263,6 +281,16 @@ impl Default for Messages {
             grid_search: "Search".into(),
             grid_clear_filters: "Clear filters".into(),
             grid_filter_value: "{label} ({count})".into(),
+            dashboard_move: "Move {title}".into(),
+            dashboard_move_hint: "Arrow keys move the panel; with Shift they split the neighbor"
+                .into(),
+            dashboard_close: "Close {title}".into(),
+            dashboard_restore: "Restore {title}".into(),
+            dashboard_empty: "All panels are closed".into(),
+            shell_resize_sidebar: "Resize sidebar".into(),
+            shell_resize_inspector: "Resize inspector".into(),
+            shell_sidebar: "Sidebar".into(),
+            shell_inspector: "Inspector".into(),
             grid_group_by: "Group by".into(),
             grid_group_add: "Group by {label}".into(),
             grid_group_remove: "Stop grouping by {label}".into(),

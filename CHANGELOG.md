@@ -38,6 +38,9 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Data grid (`model.grid`, `model.export`, `view.grid`, feature `data-grid`): exact decimals, sorting by several
   columns, filters, search, groups with sums, selection, editing, copy and paste, CSV and TSV, a column manager, a
   filter bar and rows that load in parts. It never changes data itself; the application decides on each proposal.
+- Dashboard layouts (`view.workbench`, feature `workbench`): panels that the user moves, resizes, closes and restores
+  by pointer and keyboard, a layout value with a schema version that the application can keep, and recipes for
+  application layouts. `model.base::LinkContext` lets linked views share a filter, a selection and a viewport.
 - Document viewer (`view.document`, feature `document-view`): Markdown with outline, search and copying. It opens no
   link and requests no image itself; it reports links to the application and refuses addresses that are not allowed.
 - Inventory of what Rune provides, with compiled evidence, and a capability matrix.

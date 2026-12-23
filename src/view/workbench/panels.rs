@@ -1,0 +1,371 @@
+//! `Dashboard`: draws a [`DashboardState`] with Rune Kit's `Dock` and turns input into events.
+
+use std::collections::BTreeMap;
+use std::rc::Rc;
+
+use rune::{DragPayload, El, Icon, Key, KeyEvent, TouchPhase, Tx, col, el, row, text};
+use rune_kit::{Button, ButtonVariant, Dock, DockPath, IconButton, Kit, glyphs};
+
+use super::layout::{DashboardLayout, PanelSide};
+use super::state::DashboardState;
+use crate::model::base::Id;
+use crate::view::messages::{Messages, fill};
+
+/// Four arrows, for the handle that moves a panel.
+static MOVE: Icon = Icon {
+    name: "dashboard-move",
+    view: 16.0,
+    body: r#"<path d="M8 2V14M2 8H14M6 4L8 2L10 4M6 12L8 14L10 12M4 6L2 8L4 10M12 6L14 8L12 10" stroke="currentColor" stroke-width="1.2" fill="none"/>"#,
+};
+
+/// The least width and height of a panel, in points.
+const SMALLEST: f32 = 96.0;
+
+/// What a [`Dashboard`] reports.
+#[derive(Clone, Debug, PartialEq)]
+pub enum DashboardEvent {
+    /// The user moved, resized, closed or restored a panel; this is the layout now.
+    LayoutChanged(DashboardLayout),
+}
+
+/// What a dragged panel carries. It names its dashboard, so that another one ignores it.
+struct PanelDrag {
+    dashboard: String,
+    panel: Id,
+}
+
+type Emit<S> = Rc<dyn Fn(&mut S, DashboardEvent, &mut Tx)>;
+
+/// Builds the content of a panel.
+type Content<'a> = Box<dyn Fn(&Id, &Kit) -> El + 'a>;
+
+/// The way from a handler to the state and the host.
+struct Link<S> {
+    get: Rc<dyn Fn(&S) -> &DashboardState>,
+    get_mut: Rc<dyn Fn(&mut S) -> &mut DashboardState>,
+    emit: Option<Emit<S>>,
+}
+
+impl<S> Clone for Link<S> {
+    fn clone(&self) -> Link<S> {
+        Link {
+            get: Rc::clone(&self.get),
+            get_mut: Rc::clone(&self.get_mut),
+            emit: self.emit.clone(),
+        }
+    }
+}
+
+impl<S: 'static> Link<S> {
+    fn commit(&self, s: &mut S, next: DashboardLayout, tx: &mut Tx) {
+        if let Some(layout) = (self.get_mut)(s).commit(next)
+            && let Some(emit) = &self.emit
+        {
+            emit(s, DashboardEvent::LayoutChanged(layout), tx);
+        }
+    }
+
+    /// One completed change of the layout.
+    fn change(&self, s: &mut S, tx: &mut Tx, step: impl FnOnce(&mut DashboardLayout)) {
+        let mut next = (self.get_mut)(s).drawn().clone();
+        step(&mut next);
+        self.commit(s, next, tx);
+    }
+
+    /// A divider moved. `Dock` does not say when a drag ends, so a pointer's change is only shown
+    /// until [`Link::release`] takes it. A key, or a change with no pointer over the dashboard, as
+    /// from assistive technology, is complete at once.
+    fn resize(&self, s: &mut S, path: &DockPath, ratio: f32, tx: &mut Tx) {
+        let state = (self.get_mut)(s);
+        let mut next = state.drawn().clone();
+        next.edit(|dock| {
+            dock.set_ratio(path, ratio);
+        });
+        if state.over && !tx.by_keys() {
+            state.preview = Some(next);
+        } else {
+            self.commit(s, next, tx);
+        }
+    }
+
+    /// Nothing holds the pointer: the preview, if any, is what the user chose.
+    fn release(&self, s: &mut S, tx: &mut Tx) {
+        if let Some(next) = (self.get_mut)(s).preview.take() {
+            self.commit(s, next, tx);
+        } else {
+            tx.live_only();
+        }
+    }
+
+    /// The pointer came over the dashboard or left it. Rune keeps a held pointer inside, so
+    /// leaving ends a drag that was released outside.
+    fn hover(&self, s: &mut S, inside: bool, tx: &mut Tx) {
+        (self.get_mut)(s).over = inside;
+        if inside {
+            tx.live_only();
+        } else {
+            self.release(s, tx);
+        }
+    }
+
+    fn touch(&self, s: &mut S, phase: TouchPhase, tx: &mut Tx) {
+        match phase {
+            TouchPhase::Started => {
+                self.release(s, tx);
+                (self.get_mut)(s).over = true;
+            }
+            TouchPhase::Ended | TouchPhase::Cancelled => self.hover(s, false, tx),
+            TouchPhase::Moved => tx.live_only(),
+        }
+    }
+
+    /// Lies over the dashboard while a drag is previewed. Rune tells an element that appears
+    /// under a held pointer about it only when the pointer is let go: that is the end of the drag.
+    fn end_of_drag(&self, key: &str) -> El {
+        let link = self.clone();
+        el().key(format!("{key}/release"))
+            .pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0))
+            .a11y_hidden()
+            .on_hover_change(move |s: &mut S, inside, tx| {
+                if inside {
+                    link.release(s, tx);
+                } else {
+                    tx.live_only();
+                }
+            })
+    }
+
+    fn key(&self, s: &mut S, panel: &Id, handle: &str, event: &KeyEvent, tx: &mut Tx) -> bool {
+        let mods = event.mods;
+        if mods.cmd || mods.ctrl || mods.alt || mods.logo {
+            return false;
+        }
+        let side = match event.key {
+            Key::Left => PanelSide::Left,
+            Key::Right => PanelSide::Right,
+            Key::Up => PanelSide::Top,
+            Key::Down => PanelSide::Bottom,
+            _ => return false,
+        };
+        self.change(s, tx, |layout| layout.step(panel, side, mods.shift));
+        tx.focus(handle, true);
+        true
+    }
+}
+
+/// Resizable panels that the user can move, close and bring back. The host builds the content of
+/// each panel from its identity.
+#[must_use = "build gives the element"]
+pub struct Dashboard<'a, S> {
+    name: String,
+    link: Link<S>,
+    titles: BTreeMap<Id, String>,
+    content: Content<'a>,
+}
+
+impl<'a, S: 'static> Dashboard<'a, S> {
+    /// The dashboard named `name` to assistive technology, whose state `get` and `get_mut` find; `content` builds a panel and may borrow
+    /// the host's data.
+    pub fn new(
+        name: impl Into<String>,
+        get: impl Fn(&S) -> &DashboardState + 'static,
+        get_mut: impl Fn(&mut S) -> &mut DashboardState + 'static,
+        content: impl Fn(&Id, &Kit) -> El + 'a,
+    ) -> Dashboard<'a, S> {
+        Dashboard {
+            name: name.into(),
+            link: Link {
+                get: Rc::new(get),
+                get_mut: Rc::new(get_mut),
+                emit: None,
+            },
+            titles: BTreeMap::new(),
+            content: Box::new(content),
+        }
+    }
+
+    /// The title of a panel. Without one the identity is shown.
+    pub fn title(mut self, panel: Id, title: impl Into<String>) -> Dashboard<'a, S> {
+        self.titles.insert(panel, title.into());
+        self
+    }
+
+    /// Reports each completed change.
+    pub fn on_event(
+        mut self,
+        f: impl Fn(&mut S, DashboardEvent, &mut Tx) + 'static,
+    ) -> Dashboard<'a, S> {
+        self.link.emit = Some(Rc::new(f));
+        self
+    }
+
+    fn title_of<'n>(&'n self, panel: &'n Id) -> &'n str {
+        self.titles
+            .get(panel)
+            .map_or(panel.as_str(), String::as_str)
+    }
+
+    /// The element, which takes the size its parent gives it.
+    pub fn build(self, s: &S, kit: &Kit) -> El {
+        let state = (self.link.get)(s);
+        let key = state.key.clone();
+        let dock = state.drawn().dock();
+        let closed: Vec<El> = state
+            .closed()
+            .into_iter()
+            .map(|id| self.restore(kit, &key, id))
+            .collect();
+        let (hover, finger) = (self.link.clone(), self.link.clone());
+        let over = state.preview.is_some().then(|| self.link.end_of_drag(&key));
+        let root = col()
+            .key(format!("{key}/root"))
+            .role("group")
+            .label(self.name.clone())
+            .fill(kit.c.bg_base)
+            .grow(1.0)
+            .self_stretch()
+            .min_h(0.0)
+            .on_hover_change(move |s: &mut S, inside, tx| hover.hover(s, inside, tx))
+            // A finger does not hover, so its touch says that it is over the dashboard. Rune
+            // does not tell the root when a drag of a finger ends; the next touch takes it.
+            .on_touch(move |s: &mut S, event, tx| {
+                finger.touch(s, event.phase, tx);
+                false
+            });
+        let bar = (!closed.is_empty()).then(|| {
+            row()
+                .key(format!("{key}/closed"))
+                .gap(8.0)
+                .padding(8.0)
+                .children(closed)
+        });
+        let body = self.dock(kit, &key, &dock);
+        root.children(bar)
+            .child(el().grow(1.0).min_h(0.0).self_stretch().child(body))
+            .children(over)
+    }
+
+    fn dock(&self, kit: &Kit, key: &str, layout: &rune_kit::DockLayout<Id>) -> El {
+        let messages = kit.ext::<Messages>();
+        let empty = col()
+            .key(format!("{key}/empty"))
+            .center()
+            .child(text(messages.dashboard_empty.clone()).color(kit.c.text_muted));
+        let (resize, drop) = (self.link.clone(), self.link.clone());
+        let (own, accepted) = (key.to_owned(), key.to_owned());
+        Dock::new(layout, |panel| self.panel(kit, key, panel))
+            .key(format!("{key}/dock"))
+            .pane_key(|panel| format!("{key}/pane/{panel}"))
+            .empty(empty)
+            .min_pane_size(SMALLEST)
+            .tab_stop(true)
+            .on_ratio_change_tx(move |s: &mut S, path, ratio, tx| {
+                resize.resize(s, &path, ratio, tx);
+            })
+            .accepts_payload(move |_: &S, payload: &DragPayload| {
+                payload
+                    .downcast_ref::<PanelDrag>()
+                    .is_some_and(|p| p.dashboard == accepted)
+            })
+            .on_drop_with_source(
+                move |p: &PanelDrag| (p.dashboard == own).then(|| p.panel.clone()),
+                move |s: &mut S, p: &PanelDrag, target, tx| {
+                    drop.change(s, tx, |layout| layout.drop_panel(&p.panel, &target));
+                },
+            )
+            .build(kit)
+    }
+
+    fn panel(&self, kit: &Kit, key: &str, panel: &Id) -> El {
+        let title = self.title_of(panel).to_owned();
+        let (dashboard, id, preview) = (key.to_owned(), panel.clone(), title.clone());
+        let header = row()
+            .key(format!("{key}/{panel}/header"))
+            .items_center()
+            .gap(4.0)
+            .padding(4.0)
+            .fill(kit.c.bg_deep)
+            .drag_preview_label(preview)
+            .on_drag_payload(move |_: &S| {
+                Some(DragPayload::new(PanelDrag {
+                    dashboard: dashboard.clone(),
+                    panel: id.clone(),
+                }))
+            })
+            .children([
+                self.handle(kit, key, panel),
+                text(title.clone())
+                    .font(kit.ty.body)
+                    .color(kit.c.text_base)
+                    .grow(1.0)
+                    .min_w(0.0),
+                self.close(kit, key, panel),
+            ]);
+        let content = (self.content)(panel, kit);
+        col()
+            .key(format!("{key}/{panel}/panel"))
+            .role("region")
+            .label(title)
+            .border(1.0, kit.c.border_muted)
+            .child(header)
+            .child(
+                el().grow(1.0)
+                    .min_h(0.0)
+                    .min_w(0.0)
+                    .clip_soft(0.0)
+                    .child(content),
+            )
+    }
+
+    fn handle(&self, kit: &Kit, key: &str, panel: &Id) -> El {
+        let messages = kit.ext::<Messages>();
+        let name = fill(&messages.dashboard_move, &[("title", self.title_of(panel))]);
+        let handle = format!("{key}/{panel}/move");
+        let (link, id, focus) = (self.link.clone(), panel.clone(), handle.clone());
+        IconButton::new(&MOVE)
+            .help(&messages.dashboard_move_hint)
+            .build(kit)
+            .key(handle)
+            .label(name)
+            .on_key(move |s: &mut S, event: &KeyEvent, tx| link.key(s, &id, &focus, event, tx))
+    }
+
+    fn close(&self, kit: &Kit, key: &str, panel: &Id) -> El {
+        let messages = kit.ext::<Messages>();
+        let name = fill(
+            &messages.dashboard_close,
+            &[("title", self.title_of(panel))],
+        );
+        let (link, id) = (self.link.clone(), panel.clone());
+        let next = format!("{key}/restore/{panel}");
+        IconButton::new(&glyphs::CLOSE)
+            .help(&name)
+            .press_on_return(true)
+            .on_press(move |s: &mut S, tx: &mut Tx| {
+                link.change(s, tx, |layout| layout.close(&id));
+                tx.focus(next.clone(), tx.by_keys());
+            })
+            .build(kit)
+            .key(format!("{key}/{panel}/close"))
+            .label(name)
+    }
+
+    fn restore(&self, kit: &Kit, key: &str, panel: &Id) -> El {
+        let messages = kit.ext::<Messages>();
+        let name = fill(
+            &messages.dashboard_restore,
+            &[("title", self.title_of(panel))],
+        );
+        let (link, id) = (self.link.clone(), panel.clone());
+        let next = format!("{key}/{panel}/move");
+        Button::new(name)
+            .variant(ButtonVariant::Ghost)
+            .press_on_return(true)
+            .on_press(move |s: &mut S, tx: &mut Tx| {
+                link.change(s, tx, |layout| layout.restore(&id));
+                tx.focus(next.clone(), tx.by_keys());
+            })
+            .build(kit)
+            .key(format!("{key}/restore/{panel}"))
+    }
+}
