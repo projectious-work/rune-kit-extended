@@ -54,15 +54,15 @@ const PAGES: [(&str, &str); 10] = [
     ("workbench", "Workbenches"),
     ("scenes", "Scenes and simulation"),
 ];
-const PLANNED: [(&str, &str); 7] = [
+const PLANNED: [(&str, &str); 5] = [
     ("patterns", "F-06, F-05, F-07"),
-    ("data-grid", "F-08, F-14, F-15"),
     ("charts", "F-10, F-11, F-12, F-16, F-17"),
     ("planning", "F-13, F-18, F-19"),
-    ("documents", "F-09, F-20"),
     ("workbench", "F-45, F-37, F-21"),
     ("scenes", "F-49, F-50, F-51, F-52, F-53, F-54"),
 ];
+/// The areas that have a component: the notice of `planned_notice` is gone.
+const BUILT: [&str; 2] = ["data-grid", "documents"];
 const SCENES: [&str; 4] = ["mixed", "large", "candles", "gantt"];
 const APPEARANCES: [&str; 2] = ["light", "dark"];
 const EVERY_SCENE: [&str; 5] = ["Zoom in", "Zoom out", "Earlier", "Later", "Reset"];
@@ -367,6 +367,16 @@ fn gal007_pages_without_a_component_name_their_roadmap_items() {
         let text = text_of(&rt, &format!("page/{id}"));
         assert!(text.contains("Not built yet"), "{id}: {text}");
         assert!(text.contains(&format!("Planned: {items}.")), "{id}: {text}");
+    }
+}
+
+#[test]
+fn gal007_pages_with_a_component_do_not_show_the_notice() {
+    for id in BUILT {
+        let rt = on_page(id);
+        let text = text_of(&rt, &format!("page/{id}"));
+        assert!(!text.is_empty(), "{id}");
+        assert!(!text.contains("Not built yet"), "{id}: {text}");
     }
 }
 

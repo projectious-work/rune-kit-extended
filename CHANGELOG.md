@@ -35,4 +35,8 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   candle and interval layers, hit testing and a Gantt drag that ends in a proposal; and
   `view::render::PlotSurface`, which draws it with Rune.
 
+### Changed
+
+- Rune is pinned to revision `6e57ad774e94` instead of `24916ef18c1f`. An application must use the same revision.
+
 [Unreleased]: https://github.com/projectious-work/rune-kit-extended/commits/main

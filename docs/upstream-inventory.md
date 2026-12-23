@@ -6,7 +6,7 @@ the pinned revision. Format: `upstream-inventory@v1`. Each entry has a tested mo
 `cargo test --manifest-path upstream/Cargo.toml --locked --target-dir target/upstream`.
 
 Rune revision: `6e57ad774e94b3409cd24ba138678b43e7e9ff5a`
-Reviewed: 2026-12-22
+Reviewed: 2026-12-23
 
 Classes: `R` reuse, `E` extend, `N` new, `V` verify (the result needs a GPU, a window or a media
 decoder and was not observed).
