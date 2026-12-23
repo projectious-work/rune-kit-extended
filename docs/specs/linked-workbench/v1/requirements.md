@@ -26,8 +26,8 @@ which prevails for them.
   SHALL be discarded, the parts SHALL stay unchanged and the page SHALL say so.
 - **LWB-022** While a part waits, it SHALL show its loading state. A panel SHALL never show data of one record under
   the name of another.
-- **LWB-023** If a part's answer is a failure, then the part SHALL show the reason and a control to retry, which asks
-  again with a new request identity.
+- **LWB-023** If a part's answer is a failure, then the part SHALL show the reason, and a control to retry SHALL stand
+  beside the record's name, so that a low panel does not cut it off. Retry asks again with a new request identity.
 - **LWB-024** While *Hold answers back* is on, the page SHALL list the held requests and let the user deliver or fail
   each, in any order. While it is off, each request SHALL be answered at once; turning it off SHALL deliver the held
   ones in the order they were asked. No clock and no network SHALL take part.
