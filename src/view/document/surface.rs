@@ -1,0 +1,147 @@
+//! `DocumentView`: draws the document.
+
+use std::rc::Rc;
+
+use rune::{El, Image, ScrollSpec, Tx, col};
+use rune_kit::{Highlight, Kit, Markdown, MarkdownRenderers, MissingImage};
+
+use super::link::{LINK_SCHEMES, LinkTarget};
+use super::state::{DocumentLimits, DocumentState, dialect};
+use crate::model::base::Loadable;
+use crate::view::patterns::{StatePanel, loadable};
+use crate::view::tokens::DocumentTokens;
+
+/// What the user did in a document.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum DocumentEvent {
+    /// The user activated a link. The host decides whether and how to open it.
+    Link(LinkTarget),
+}
+
+type Handler<S> = Rc<dyn Fn(&mut S, DocumentEvent, &mut Tx)>;
+/// Gives the picture for the source of an image, as the document writes it.
+type Resolver = Rc<dyn Fn(&str) -> Option<Image>>;
+
+/// A document that the user can read, select and copy.
+#[must_use = "build gives the element"]
+pub struct DocumentView<S> {
+    emit: Option<Handler<S>>,
+    schemes: Vec<String>,
+    images: Option<Resolver>,
+    limits: DocumentLimits,
+    renderers: MarkdownRenderers,
+    data: Loadable<()>,
+}
+
+impl<S: 'static> Default for DocumentView<S> {
+    fn default() -> Self {
+        DocumentView::new()
+    }
+}
+
+impl<S: 'static> DocumentView<S> {
+    /// A view whose links do nothing and whose images are placeholders.
+    pub fn new() -> DocumentView<S> {
+        DocumentView {
+            emit: None,
+            schemes: LINK_SCHEMES.map(String::from).into(),
+            images: None,
+            limits: DocumentLimits::default(),
+            renderers: MarkdownRenderers::new(),
+            data: Loadable::Ready(()),
+        }
+    }
+
+    /// Reports what the user does.
+    pub fn on_event(mut self, f: impl Fn(&mut S, DocumentEvent, &mut Tx) + 'static) -> Self {
+        self.emit = Some(Rc::new(f));
+        self
+    }
+
+    /// The schemes of addresses that a link may have, instead of [`LINK_SCHEMES`].
+    pub fn link_schemes(mut self, schemes: impl IntoIterator<Item = String>) -> Self {
+        self.schemes = schemes.into_iter().collect();
+        self
+    }
+
+    /// Asks the host for the picture of an image. The host decides whether to load it.
+    pub fn images(mut self, f: impl Fn(&str) -> Option<Image> + 'static) -> Self {
+        self.images = Some(Rc::new(f));
+        self
+    }
+
+    /// The limits; the view uses the one for images.
+    pub fn limits(mut self, limits: DocumentLimits) -> Self {
+        self.limits = limits;
+        self
+    }
+
+    /// Renderers of fenced blocks for this document only (`RKA-043`).
+    pub fn renderers(mut self, renderers: MarkdownRenderers) -> Self {
+        self.renderers = renderers;
+        self
+    }
+
+    /// Whether the document is there; the view shows the preset for anything but `Ready`.
+    pub fn data(mut self, data: Loadable<()>) -> Self {
+        self.data = data;
+        self
+    }
+
+    /// The element, which takes the size its parent gives it and scrolls.
+    pub fn build(self, state: &DocumentState, kit: &Kit) -> El {
+        let place = format!("{}/state", state.key);
+        if !matches!(self.data, Loadable::Ready(())) {
+            return loadable(place, &self.data, kit, |()| col());
+        }
+        if state.source().trim().is_empty() {
+            return StatePanel::empty(place).build(kit);
+        }
+        let tokens = kit.ext::<DocumentTokens>();
+        let current = state.current();
+        let marks = state.ranges().iter().enumerate().map(|(at, ranges)| {
+            let mark = Highlight::new().bg(tokens.search_match);
+            let mark = if Some(at) == current {
+                mark.current_match(true).ring(tokens.search_current, 2.0)
+            } else {
+                mark
+            };
+            (ranges.clone(), mark)
+        });
+        let schemes = Rc::new(self.schemes);
+        let allowed = Rc::clone(&schemes);
+        let (images, limit) = (self.images, self.limits.image_bytes);
+        let mut text = Markdown::new(state.source())
+            .key(format!("{}/text", state.key))
+            .dialect(dialect())
+            .highlights(marks)
+            .windowed(true)
+            .selectable(true)
+            .renderers(self.renderers)
+            .missing_image(MissingImage::AltText)
+            .link_targets(move |target| LinkTarget::read(target, &allowed).is_some())
+            // Rune's own menu would open a link without asking the host.
+            .link_menu(false)
+            .images(move |source| {
+                let image = images.as_ref().and_then(|resolve| resolve(source));
+                image.filter(|image| image.decoded_bytes() <= limit)
+            });
+        if let Some(emit) = self.emit {
+            text = text.on_link_tx(move |s: &mut S, target, tx| {
+                if let Some(target) = LinkTarget::read(target, &schemes) {
+                    emit(s, DocumentEvent::Link(target), tx);
+                }
+            });
+        }
+        let text = text.build(kit).w_full().max_w(tokens.content_width);
+        col()
+            .key(state.key.clone())
+            .role("document")
+            .grow(1.0)
+            .min_h(0.0)
+            .self_stretch()
+            .fill(kit.c.bg_base)
+            .scroll(ScrollSpec::default())
+            .child(col().w_full().items_center().padding(24.0).child(text))
+    }
+}
