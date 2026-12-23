@@ -362,9 +362,17 @@ impl PlotState {
     fn release(&mut self, at: [f32; 2]) -> Option<PlotEvent> {
         let p = self.projection();
         if let Some(Gesture::Select(drag)) = &self.gesture {
+            let shown = drag.selects();
             let range = SelectDrag { to: at[0], ..*drag }.range(&p);
             self.gesture = None;
-            self.selection = range;
+            let before = std::mem::replace(&mut self.selection, range);
+            if before.is_none() && range.is_none() {
+                // A click where nothing is selected changes nothing, but a preview must go.
+                if shown {
+                    self.run_overlay();
+                }
+                return None;
+            }
             self.run_overlay();
             return Some(PlotEvent::Range(range));
         }

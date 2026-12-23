@@ -407,6 +407,13 @@ fn ple030_a_drag_selects_the_same_range_in_both_directions() {
     assert_eq!(drag(&mut plot, 100.0, 102.0), Some(PlotEvent::Range(None)));
     assert_eq!(plot.selection(), None);
     assert_eq!(selected(&plot), None);
+    // With nothing selected, a click says nothing, and a drag back to its start leaves no preview.
+    assert_eq!(drag(&mut plot, 100.0, 102.0), None);
+    plot.apply(PlotInput::Press { at: [80.0, 50.0] });
+    plot.apply(PlotInput::Drag { at: [200.0, 50.0] });
+    assert!(selected(&plot).is_some());
+    assert_eq!(plot.apply(PlotInput::Release { at: [81.0, 50.0] }), None);
+    assert_eq!(selected(&plot), None);
     // Beyond the edge the range ends at the edge.
     assert_eq!(
         drag(&mut plot, 200.0, 900.0),
