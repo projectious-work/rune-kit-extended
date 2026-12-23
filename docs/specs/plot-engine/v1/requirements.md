@@ -30,14 +30,16 @@ to `RTR-047`) hold for the engine.
 - **PLE-021** When a layer is replaced, the viewport SHALL stay, unless the plot follows the latest data.
 - **PLE-022** While the plot follows the latest data and a replaced or added layer moves the end of the data, the x
   window SHALL move by the same distance and keep its width.
-- **PLE-023** When the user pans or zooms, following SHALL end. The host can turn it on again.
+- **PLE-023** When the user pans, zooms or steps to an item outside the viewport, following SHALL end. The host can
+  turn it on again.
 - **PLE-024** `PlotState::set_x_window` SHALL change only the x window, so that a host can link the x axes of plots.
   A change by the host SHALL give no event.
 
 ## Range selection
 
 - **PLE-030** While the drag mode is `Select`, a drag SHALL select a range of x and show it above the scene. The
-  release SHALL give one `PlotEvent::Range`. A drag of less than 3 points SHALL clear the selection.
+  release SHALL give one `PlotEvent::Range`. A drag of less than 3 points SHALL clear the selection; if nothing was
+  selected, it SHALL give no event.
 - **PLE-031** Escape or a cancelled drag SHALL leave the earlier selection as it was.
 - **PLE-032** The selection SHALL be a range of values: it SHALL keep its values while the user zooms or pans.
 - **PLE-033** A change of the selection SHALL run only the overlay step (`RKA-031`).
