@@ -24,6 +24,8 @@ pub(super) struct Link<S> {
     pub(super) dates: Dates,
     /// The tasks whose change the host has not decided yet.
     pub(super) pending: Rc<BTreeSet<Id>>,
+    /// The height of a row, of the `Kit` of the last build.
+    pub(super) row: f32,
 }
 
 impl<S> Clone for Link<S> {
@@ -35,11 +37,19 @@ impl<S> Clone for Link<S> {
             today: self.today,
             dates: self.dates.clone(),
             pending: self.pending.clone(),
+            row: self.row,
         }
     }
 }
 
 impl<S: 'static> Link<S> {
+    /// The state, told how high a row is now.
+    fn state<'s>(&self, s: &'s mut S) -> &'s mut GanttState {
+        let state = (self.get_mut)(s);
+        state.row = self.row;
+        state
+    }
+
     fn send(&self, s: &mut S, event: GanttEvent, tx: &mut Tx) {
         if let Some(emit) = &self.emit {
             emit(s, event, tx);
@@ -48,7 +58,7 @@ impl<S: 'static> Link<S> {
 
     /// Runs a change of the state and reports the shown part, if it moved.
     fn moving<R>(&self, s: &mut S, tx: &mut Tx, change: impl FnOnce(&mut GanttState) -> R) -> R {
-        let state = (self.get_mut)(s);
+        let state = self.state(s);
         let before = state.viewport();
         let result = change(state);
         let after = state.viewport();
@@ -60,7 +70,7 @@ impl<S: 'static> Link<S> {
 
     /// Makes a row current, shows it and says so.
     fn move_to(&self, s: &mut S, row: usize, messages: &Messages, tx: &mut Tx) {
-        let state = (self.get_mut)(s);
+        let state = self.state(s);
         if !state.select(row) {
             return;
         }
@@ -77,7 +87,7 @@ impl<S: 'static> Link<S> {
     }
 
     pub(super) fn fold(&self, s: &mut S, task: &Id, folded: bool, tx: &mut Tx) {
-        let state = (self.get_mut)(s);
+        let state = self.state(s);
         let current = state.current().cloned();
         let before = state.viewport();
         if !state.set_folded(task, folded) {
@@ -96,7 +106,7 @@ impl<S: 'static> Link<S> {
     }
 
     pub(super) fn zoom(&self, s: &mut S, zoom: Zoom, tx: &mut Tx) {
-        let state = (self.get_mut)(s);
+        let state = self.state(s);
         let before = state.viewport();
         if !state.set_zoom(zoom) {
             return;
@@ -128,7 +138,7 @@ impl<S: 'static> Link<S> {
     /// Scrolls to a share of the way through the rows.
     pub(super) fn scroll_rows(&self, s: &mut S, along: f64, tx: &mut Tx) {
         self.moving(s, tx, |state| {
-            let shown = f64::from(state.size()[1] / super::state::ROW);
+            let shown = f64::from(state.size()[1] / state.row);
             let most = (state.rows().len() as f64 - shown).max(0.0);
             state.scroll_to(state.left(), along * most);
         });
@@ -136,7 +146,7 @@ impl<S: 'static> Link<S> {
 
     /// An input of the axis, or of the wheel beside it. A drag reports once, when it ends.
     pub(super) fn input(&self, s: &mut S, input: PlotInput, tx: &mut Tx) {
-        let state = (self.get_mut)(s);
+        let state = self.state(s);
         match input {
             PlotInput::Press { at } => {
                 let grid = format!("{}/grid", state.key);
@@ -177,7 +187,7 @@ impl<S: 'static> Link<S> {
 
     /// A press on a row of the tree.
     pub(super) fn press_row(&self, s: &mut S, task: &Id, tx: &mut Tx) {
-        let state = (self.get_mut)(s);
+        let state = self.state(s);
         tx.focus(format!("{}/grid", state.key), false);
         let row = state.shown().position(|id| id == task);
         if let Some(row) = row
@@ -222,9 +232,7 @@ impl<S: 'static> Link<S> {
     fn target(state: &GanttState, key: &Key) -> Option<usize> {
         let last = state.rows().len().checked_sub(1)?;
         let [_, height] = state.size();
-        let page = ((height / super::state::ROW) as usize)
-            .saturating_sub(1)
-            .max(1);
+        let page = ((height / state.row) as usize).saturating_sub(1).max(1);
         let Some(row) = state.current_row() else {
             // Without a current row every such key starts at an end.
             return Some(if *key == Key::End { last } else { 0 });

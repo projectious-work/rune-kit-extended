@@ -9,6 +9,7 @@ use crate::model::base::Id;
 use crate::model::grid::{Aggregate, CellValue};
 use crate::view::messages::{Messages, fill};
 use crate::view::tokens::GridTokens;
+use crate::view::tokens::measures;
 
 fn name(messages: &Messages, aggregate: Aggregate) -> &str {
     match aggregate {
@@ -58,13 +59,14 @@ pub(super) fn band(state: &DataGridState, kit: &Kit, format: Option<&Format>) ->
     }
     let count = state.plan().count.to_string();
     let title = fill(&messages.grid_totals, &[("count", &count)]);
+    let layout = measures(kit);
     let band = row()
         .key(format!("{}/totals", state.key))
         .role("group")
         .label(title.clone())
         .flex_wrap()
-        .gap(16.0)
-        .padding(6.0)
+        .gap(layout.space.group)
+        .padding(layout.space.panel)
         .self_stretch()
         .fill(tokens.total_bg)
         .child(text(title).font(kit.ty.ui).color(tokens.header_text))

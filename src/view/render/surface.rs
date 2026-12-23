@@ -10,16 +10,14 @@ use super::labels::{Edge, Label, default_text, place};
 use super::paint::{Paints, shape};
 use crate::model::plot::{Axis, PlotInput, PlotState, Primitive};
 use crate::view::tokens::ChartTokens;
+use crate::view::tokens::measures;
 
 type Format = Rc<dyn Fn(f64, f64, Axis) -> String>;
 type Wire = Box<dyn FnOnce(El, Option<String>) -> El>;
 
-/// The distance between a y label and the plot, and the step to which their room is rounded up, so
-/// that the plot does not shake while the numbers change.
-const BESIDE_PLOT: f32 = 6.0;
+/// The step to which the room of the y labels is rounded up, so that the plot does not shake while
+/// the numbers change.
 const ROOM_STEP: f32 = 8.0;
-/// The distance above and below an x label beside the plot.
-const UNDER_PLOT: f32 = 2.0;
 /// The least width and height of a plot with labels beside it.
 const LEAST_PLOT: f32 = 40.0;
 /// The share of the width that the plot keeps, so that the y labels take at most a third.
@@ -239,13 +237,16 @@ impl<'a> PlotSurface<'a> {
     /// their width alike, so that the x labels stand under their ticks.
     fn beside(&self, kit: &Kit, area: El, ticked: Ticked) -> Vec<El> {
         let (width, height) = self.plot.scene().size();
+        // Between a y label and the plot, and above and below an x label.
+        let space = measures(kit).space;
+        let (beside, under) = (space.related, space.hairline);
         // A plot of the least size has given up its room for the labels, or nearly.
         let shown = width > LEAST_PLOT + 0.5 && height > LEAST_PLOT + 0.5;
         let left = match ticked.y.is_empty() {
             true => 0.0,
-            false => ((ticked.widest + BESIDE_PLOT) / ROOM_STEP).ceil() * ROOM_STEP,
+            false => ((ticked.widest + beside) / ROOM_STEP).ceil() * ROOM_STEP,
         };
-        let bottom = ticked.line + 2.0 * UNDER_PLOT;
+        let bottom = ticked.line + 2.0 * under;
         let room = || {
             el().flex_basis(0.0)
                 .grow(ROOM_FIRST)
@@ -263,15 +264,15 @@ impl<'a> PlotSurface<'a> {
                 .map(|l| {
                     let top = l.at[1].min(lowest).max(0.0);
                     self.text(kit, "y-tick", &l)
-                        .pin(None, Some(top), Some(BESIDE_PLOT), None)
+                        .pin(None, Some(top), Some(beside), None)
                 })
                 .collect();
             let measure = |s: &str| rune::text::measure(s, &[], kit.ty.small, None).0;
             // A label further left would run into the lowest y label.
-            let least = if left > 0.0 { -BESIDE_PLOT } else { 0.0 };
+            let least = if left > 0.0 { -beside } else { 0.0 };
             x_labels = held(ticked.x, least, width, measure)
                 .into_iter()
-                .map(|l| self.text(kit, "x-tick", &l).absolute(l.at[0], UNDER_PLOT))
+                .map(|l| self.text(kit, "x-tick", &l).absolute(l.at[0], under))
                 .collect();
         }
         let upper = row()

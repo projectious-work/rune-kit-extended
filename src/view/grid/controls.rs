@@ -14,6 +14,7 @@ use crate::model::grid::{
     CellValue, ColumnView, Delimiter, Filter, FilterSpec, RowSource, SortSpec, ViewConfig, facets,
 };
 use crate::view::messages::{Messages, fill};
+use crate::view::tokens::measures;
 
 /// The most values that a filter lists.
 const VALUES: usize = 100;
@@ -54,7 +55,7 @@ impl<S: 'static, R: RowSource + 'static> ColumnManager<S, R> {
             .key(format!("{}/columns", state.key))
             .role("group")
             .label(kit.ext::<Messages>().grid_columns.clone())
-            .gap(4.0)
+            .gap(measures(kit).space.control)
             .children(lines.collect::<Vec<_>>())
             // A provider groups nothing that the grid could show.
             .children((!state.provided).then(|| self.groups(state, kit)))
@@ -120,22 +121,25 @@ impl<S: 'static, R: RowSource + 'static> ColumnManager<S, R> {
             .pressed(view.frozen)
             .press_on_return(true)
             .on_press(self.views_step(views, move |v| v[at].frozen = !v[at].frozen));
-        row().gap(2.0).items_center().children([
-            show.build(kit)
-                .key(key("show"))
-                .label(named(&messages.grid_show))
-                .grow(1.0)
-                .min_w(0.0),
-            freeze.build(kit).key(key("freeze")),
-            step(
-                "↑",
-                &messages.grid_move_earlier,
-                "earlier",
-                to(at.checked_sub(1)),
-            ),
-            step("↓", &messages.grid_move_later, "later", to(Some(at + 1))),
-            self.sort(state, kit, &id, title).key(key("sort")),
-        ])
+        row()
+            .gap(measures(kit).space.hairline)
+            .items_center()
+            .children([
+                show.build(kit)
+                    .key(key("show"))
+                    .label(named(&messages.grid_show))
+                    .grow(1.0)
+                    .min_w(0.0),
+                freeze.build(kit).key(key("freeze")),
+                step(
+                    "↑",
+                    &messages.grid_move_earlier,
+                    "earlier",
+                    to(at.checked_sub(1)),
+                ),
+                step("↓", &messages.grid_move_later, "later", to(Some(at + 1))),
+                self.sort(state, kit, &id, title).key(key("sort")),
+            ])
     }
 
     /// The group levels, the outermost first, and a button for each column that is none.
@@ -169,12 +173,15 @@ impl<S: 'static, R: RowSource + 'static> ColumnManager<S, R> {
                 .font(kit.ty.ui)
                 .color(kit.c.text_base);
             let inner = Some(at + 1).filter(|&next| next < group.len());
-            row().gap(8.0).items_center().children([
-                number,
-                step("↑", &messages.grid_group_outer, "outer", at.checked_sub(1)),
-                step("↓", &messages.grid_group_inner, "inner", inner),
-                self.regroup(state, kit, id, &name, false),
-            ])
+            row()
+                .gap(measures(kit).space.related)
+                .items_center()
+                .children([
+                    number,
+                    step("↑", &messages.grid_group_outer, "outer", at.checked_sub(1)),
+                    step("↓", &messages.grid_group_inner, "inner", inner),
+                    self.regroup(state, kit, id, &name, false),
+                ])
         });
         let free = state.views().into_iter().map(|v| v.id);
         let adds: Vec<El> = free
@@ -188,10 +195,15 @@ impl<S: 'static, R: RowSource + 'static> ColumnManager<S, R> {
             .key(format!("{}/columns/groups", state.key))
             .role("group")
             .label(messages.grid_group_by.clone())
-            .gap(4.0)
+            .gap(measures(kit).space.control)
             .child(heading)
             .children(levels.collect::<Vec<_>>())
-            .child(row().flex_wrap().gap(8.0).children(adds))
+            .child(
+                row()
+                    .flex_wrap()
+                    .gap(measures(kit).space.related)
+                    .children(adds),
+            )
     }
 
     /// The button that adds a column to the groups or takes it out. The focus goes to the button
@@ -355,11 +367,11 @@ impl<S: 'static, R: RowSource + 'static> FilterBar<S, R> {
         let lists = shown.filter_map(|id| self.list(s, state, kit, id));
         let lists: Vec<El> = lists.collect();
         col()
-            .gap(8.0)
+            .gap(measures(kit).space.related)
             .child(
                 row()
                     .flex_wrap()
-                    .gap(8.0)
+                    .gap(measures(kit).space.related)
                     .items_center()
                     .children([search, clear])
                     .children(export),
@@ -399,7 +411,7 @@ impl<S: 'static, R: RowSource + 'static> FilterBar<S, R> {
             .key(format!("{}/filter/{id}", state.key))
             .role("group")
             .label(spec.title.clone())
-            .gap(4.0)
+            .gap(measures(kit).space.control)
             .child(title);
         Some(group.children(boxes.collect::<Vec<_>>()))
     }

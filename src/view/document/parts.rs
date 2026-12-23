@@ -8,6 +8,7 @@ use rune_kit::{Button, ButtonVariant, Kit, TextInput};
 use super::state::DocumentState;
 use crate::view::messages::{Messages, fill};
 use crate::view::tokens::DocumentTokens;
+use crate::view::tokens::measures;
 
 type GetMut<S> = Rc<dyn Fn(&mut S) -> &mut DocumentState>;
 
@@ -29,6 +30,7 @@ impl<S: 'static> DocumentOutline<S> {
     pub fn build(self, state: &DocumentState, kit: &Kit) -> El {
         let tokens = kit.ext::<DocumentTokens>();
         let top = state.outline().iter().map(|h| h.level).min().unwrap_or(1);
+        let layout = measures(kit);
         let entries = state.outline().iter().enumerate().map(|(at, heading)| {
             let here = state.heading == Some(at);
             let color = if here {
@@ -46,13 +48,19 @@ impl<S: 'static> DocumentOutline<S> {
                 .key(format!("{}/outline/{at}", state.key))
                 .role("link")
                 .label(heading.text.clone())
-                .gap(8.0)
+                .gap(layout.space.related)
                 .items_center()
-                .pl(f32::from(heading.level - top) * 12.0)
+                .min_h(layout.target)
+                .pl(f32::from(heading.level - top) * layout.space.group)
                 .focusable(true)
                 .on_press(move |s: &mut S, tx: &mut Tx| get_mut(s).go_to(at, tx))
                 .press_on_return()
-                .child(col().w(2.0).h(16.0).fill(marker))
+                .child(
+                    col()
+                        .w(layout.shape.line_strong)
+                        .h(layout.icon.regular)
+                        .fill(marker),
+                )
                 .child(
                     text(heading.text.clone())
                         .font(kit.ty.ui)
@@ -69,7 +77,7 @@ impl<S: 'static> DocumentOutline<S> {
             .key(format!("{}/outline", state.key))
             .role("navigation")
             .label(kit.ext::<Messages>().document_outline.clone())
-            .gap(6.0)
+            .gap(layout.space.control)
             .children(entries.collect::<Vec<_>>())
     }
 }
@@ -145,8 +153,8 @@ impl<S: 'static> DocumentSearch<S> {
             .key(format!("{}/search", state.key))
             .role("search")
             // The frame and the focus ring of the field are drawn outside its box.
-            .padding(4.0)
-            .gap(8.0)
+            .padding(measures(kit).space.control.max(measures(kit).ring()))
+            .gap(measures(kit).space.related)
             .items_center()
             .children([
                 field,

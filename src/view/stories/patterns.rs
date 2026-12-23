@@ -12,6 +12,7 @@ use crate::view::patterns::{
     ConnectionStatus, Crumb, Pagination, PermissionNotice, SaveState, SaveStatus, SessionExpired,
     StatePanel, Step, StepState, Stepper, command_panel, command_row, story_form,
 };
+use crate::view::tokens::measures;
 
 const fn story(
     id: &'static str,
@@ -34,7 +35,10 @@ const fn story(
 }
 
 fn page(kit: &Kit, content: El) -> El {
-    col().padding(16.0).fill(kit.c.bg_base).child(content)
+    col()
+        .padding(measures(kit).space.page)
+        .fill(kit.c.bg_base)
+        .child(content)
 }
 
 /// The stories in the order of the specification.

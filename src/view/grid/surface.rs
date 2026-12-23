@@ -6,7 +6,7 @@ use std::rc::Rc;
 
 use rune::{Align, El, TextStyle, Tx, col, el, icon, row, text};
 use rune_kit::{
-    Cell, ColumnResizeMode, Kit, Table, TableColumn, TableRowNesting, TextInput, glyphs,
+    Cell, ColumnResizeMode, Kit, Table, TableColumn, TableRowNesting, TableStyle, TextInput, glyphs,
 };
 
 use super::link::{CellEdit, Link};
@@ -17,6 +17,7 @@ use crate::model::grid::{CellValue, PlanRow, ReadLimits, RowSource, WriteOptions
 use crate::view::messages::{Messages, fill};
 use crate::view::patterns::{StatePanel, loadable};
 use crate::view::tokens::GridTokens;
+use crate::view::tokens::measures;
 
 /// Draws the value of a cell in the host's way; `None` for the usual text.
 type Render = Rc<dyn Fn(&Id, &CellValue, &Kit) -> Option<El>>;
@@ -158,7 +159,7 @@ impl<S: 'static, R: RowSource + 'static> DataGrid<S, R> {
                     .role("alert")
                     .font(kit.ty.small)
                     .color(kit.c.danger.fg)
-                    .padding(6.0),
+                    .padding(measures(kit).space.panel),
             );
         }
         // Without a height of its own the table would build no rows.
@@ -187,7 +188,8 @@ impl<S: 'static, R: RowSource + 'static> DataGrid<S, R> {
         .virtual_columns(true)
         .frozen_columns(frozen)
         .resize_mode(ColumnResizeMode::Single)
-        .keyboard_resize(true);
+        .keyboard_resize(true)
+        .style(rows_of(kit));
         for view in &views {
             let Some(spec) = state.columns().iter().find(|c| c.id == view.id) else {
                 continue;
@@ -357,7 +359,7 @@ impl<S: 'static, R: RowSource + 'static> Painter<S, R> {
             let place = el()
                 .key(format!("missing/{at}/{}", state.round))
                 .w_full()
-                .h(8.0)
+                .h(measures(&self.kit).space.related)
                 .radius(self.kit.radius.xs)
                 .fill(tokens.stripe)
                 .on_mount(move |s: &mut S, tx: &mut Tx| link.need(s, at, tx));
@@ -393,8 +395,14 @@ impl<S: 'static, R: RowSource + 'static> Painter<S, R> {
             } else {
                 tokens.focus
             };
-            let input = input.build(&self.kit).key(place).w_full();
-            let frame = row().w_full().fill(self.kit.c.bg_base).border(1.5, edge);
+            let layout = measures(&self.kit);
+            // The field and its frame stay within the row.
+            let inner = layout.size.row - 2.0 * layout.shape.line_strong;
+            let input = input.height(inner).build(&self.kit).key(place).w_full();
+            let frame = row()
+                .w_full()
+                .fill(self.kit.c.bg_base)
+                .border(layout.shape.line_strong, edge);
             return Cell::el(frame.radius(self.kit.radius.xs).child(input));
         }
         let value = source.value(at, column);
@@ -415,16 +423,29 @@ impl<S: 'static, R: RowSource + 'static> Painter<S, R> {
         if custom.is_none() && !here && !pending {
             return Cell::text(label);
         }
-        let mut content = row().gap(4.0).items_center().w_full();
+        let layout = measures(&self.kit);
+        let mut content = row().gap(layout.space.control).items_center().w_full();
         if pending {
             let name = self.kit.ext::<Messages>().grid_pending.clone();
-            let sign = icon(&glyphs::CLOCK, 12.0).color(tokens.pending);
+            let sign = icon(&glyphs::CLOCK, layout.icon.small).color(tokens.pending);
             content = content.child(el().role("img").label(name).child(sign));
         }
         content = content.child(custom.unwrap_or_else(|| self.label(label.clone())));
         if here {
-            content = content.border(1.5, tokens.focus).radius(self.kit.radius.xs);
+            content = content
+                .border(layout.shape.line_strong, tokens.focus)
+                .radius(self.kit.radius.xs);
         }
         Cell::el(content).label(label)
+    }
+}
+
+/// Rune's table style with rows as high as the token says; the header is a line higher.
+fn rows_of(kit: &Kit) -> TableStyle {
+    let row = kit.text_size(kit.ext::<GridTokens>().row_height);
+    TableStyle {
+        row_height: row,
+        header_height: row + measures(kit).shape.line_strong,
+        ..TableStyle::from_kit(kit)
     }
 }

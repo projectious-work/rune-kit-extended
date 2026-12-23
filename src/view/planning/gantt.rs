@@ -15,11 +15,10 @@ use crate::model::time::Date;
 use crate::view::messages::Messages;
 use crate::view::patterns::loadable;
 use crate::view::render::plan_axis;
+use crate::view::tokens::{Density, measures};
 
 /// The height of the two lines above the rows.
 const HEAD: f32 = 40.0;
-/// The room around the view for the ring of the focus.
-const RING: f32 = 3.0;
 /// The width of the tree unless the host says otherwise.
 const TREE: f32 = 340.0;
 
@@ -72,6 +71,7 @@ impl<S: 'static> GanttView<S> {
                 emit: None,
                 today: None,
                 dates: Rc::new(|date: Date| date.to_string()),
+                row: Density::default().row(),
                 pending: Rc::default(),
             },
             data: Loadable::Ready(()),
@@ -117,7 +117,8 @@ impl<S: 'static> GanttView<S> {
     }
 
     /// The element, which takes the size its parent gives it.
-    pub fn build(self, s: &S, kit: &Kit) -> El {
+    pub fn build(mut self, s: &S, kit: &Kit) -> El {
+        self.link.row = measures(kit).size.row;
         let state = (self.link.get)(s);
         let ready = matches!(self.data, Loadable::Ready(()));
         let toolbar = parts::toolbar(&self.link, state, kit, ready);
@@ -128,17 +129,18 @@ impl<S: 'static> GanttView<S> {
                 vec![loadable(key, other, kit, |_| el())]
             }
         };
+        let layout = measures(kit);
         col()
             .key(state.key.clone())
             .grow(1.0)
             .self_stretch()
             .min_w(0.0)
             .min_h(0.0)
-            .gap(6.0)
+            .gap(layout.space.related)
             // The plot surface and the rows stand on the ground of the Kit.
             .fill(kit.c.bg_base)
-            .px(RING)
-            .pb(RING)
+            .px(layout.ring())
+            .pb(layout.ring())
             .child(toolbar)
             .children(body)
     }
@@ -183,7 +185,10 @@ impl<S: 'static> GanttView<S> {
             let id = state.plan().tasks()[at].id();
             grid = grid.active_descendant(format!("{}/row/{id}", state.key));
         }
-        let line = el().h(1.0).self_stretch().fill(kit.c.border_muted);
+        let line = el()
+            .h(measures(kit).shape.line)
+            .self_stretch()
+            .fill(kit.c.border_muted);
         vec![col().self_stretch().child(heads).child(line), grid]
     }
 

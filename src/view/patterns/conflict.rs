@@ -6,6 +6,7 @@ use rune_kit::{Button, Kit, glyphs};
 use super::Emit;
 use crate::model::base::Id;
 use crate::view::messages::{Messages, fill};
+use crate::view::tokens::{measures, text_roles};
 
 /// One side of a conflict.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -83,7 +84,11 @@ impl<'a> ConflictList<'a> {
 
     /// The element.
     pub fn build(self, kit: &Kit) -> El {
-        let list = col().key(self.key.clone()).self_stretch().gap(12.0);
+        let layout = measures(kit);
+        let list = col()
+            .key(self.key.clone())
+            .self_stretch()
+            .gap(layout.space.group);
         if self.conflicts.is_empty() {
             return list;
         }
@@ -95,9 +100,9 @@ impl<'a> ConflictList<'a> {
             .key(format!("{}/count", self.key))
             .role("status")
             .label(title.clone())
-            .gap(8.0)
+            .gap(layout.space.related)
             .items_center()
-            .child(icon(&glyphs::WARNING, 16.0).color(kit.c.warning.icon))
+            .child(icon(&glyphs::WARNING, layout.icon.regular).color(kit.c.warning.icon))
             .child(text(title).font(kit.ty.body).color(kit.c.text_base));
         let cards = self.conflicts.iter().map(|c| self.card(kit, c));
         list.child(heading).children(cards)
@@ -107,23 +112,25 @@ impl<'a> ConflictList<'a> {
         let messages = kit.ext::<Messages>();
         let mine = self.side(kit, conflict, ConflictChoice::KeepMine);
         let theirs = self.side(kit, conflict, ConflictChoice::TakeTheirs);
+        let space = measures(kit).space;
+        let roles = text_roles(kit);
         col()
             .key(format!("{}/{}", self.key, conflict.id))
             .role("group")
             .label(conflict.title.clone())
             .self_stretch()
-            .gap(8.0)
-            .padding(12.0)
-            .border(1.0, kit.c.border_base)
+            .gap(space.related)
+            .padding(space.panel)
+            .border(measures(kit).shape.line, kit.c.border_base)
             .child(
                 text(conflict.title.clone())
-                    .font(kit.ty.body)
+                    .font(roles.style(roles.h5))
                     .color(kit.c.text_base),
             )
             .child(
                 row()
                     .self_stretch()
-                    .gap(12.0)
+                    .gap(space.group)
                     .child(mine.label(messages.conflict_mine.clone()))
                     .child(theirs.label(messages.conflict_theirs.clone())),
             )
@@ -178,7 +185,7 @@ impl<'a> ConflictList<'a> {
             .w(0.0)
             .grow(1.0)
             .min_w(0.0)
-            .gap(4.0)
+            .gap(measures(kit).space.control)
             .items_start()
             .children(lines)
             .child(button)

@@ -13,20 +13,12 @@ use crate::model::plot::{
 };
 use crate::view::messages::{Messages, fill};
 use crate::view::render::{clipped, measure, swatch};
+use crate::view::tokens::{Design, measures};
 
 /// The width and height of the sign of a series.
 const SIGN: [f32; 2] = [16.0, 10.0];
-/// The distance between the tooltip and the place it speaks of.
-const APART: f32 = 12.0;
-/// The space inside the tooltip, its border and between its lines and parts.
-const PAD: [f32; 2] = [8.0, 6.0];
-/// The room around the plot for the ring of the focus, which the plot would paint over.
-pub(super) const RING: f32 = 3.0;
 /// The least plot whose reference marks have room for their labels.
 const NOTED: [f32; 2] = [120.0, 80.0];
-const EDGE: f32 = 1.0;
-const BETWEEN: f32 = 2.0;
-const AFTER_SIGN: f32 = 6.0;
 /// The least width and height of a bar that carries a sign.
 const SIGNED_BAR: [f32; 2] = [9.0, 12.0];
 
@@ -213,15 +205,17 @@ pub(super) fn tooltip<S: 'static>(link: &Link<S>, state: &ChartState, kit: &Kit,
             Some((sign(number, series.mark, true, signed), line))
         })
         .collect();
+    let layout = measures(kit);
+    let (space, edge) = (layout.space, layout.shape.line);
     let line_height = measure(kit, "0").1.ceil();
     let widest = lines
         .iter()
-        .map(|(_, l)| SIGN[0] + AFTER_SIGN + measure(kit, l).0)
+        .map(|(_, l)| SIGN[0] + space.control + measure(kit, l).0)
         .fold(measure(kit, &title).0, f32::max);
-    let wide = widest.ceil() + 2.0 * (PAD[0] + EDGE) + 1.0;
+    let wide = widest.ceil() + 2.0 * (space.panel + edge) + 1.0;
     let rows = lines.len() as f32 + 1.0;
-    let high = rows * line_height + (rows - 1.0) * BETWEEN + 2.0 * (PAD[1] + EDGE);
-    let [left, top] = beside(state, told.at, [wide, high]);
+    let high = rows * line_height + (rows - 1.0) * space.hairline + 2.0 * (space.panel + edge);
+    let [left, top] = beside(state, kit, told.at, [wide, high]);
     let words = |t: String, color| {
         text(t)
             .font(kit.ty.small)
@@ -232,38 +226,47 @@ pub(super) fn tooltip<S: 'static>(link: &Link<S>, state: &ChartState, kit: &Kit,
     let body = lines.into_iter().map(|(primitives, line)| {
         row()
             .items_center()
-            .gap(AFTER_SIGN)
+            .gap(space.control)
             .child(swatch(kit, SIGN, &primitives))
             .child(words(line, kit.c.text_base))
     });
+    // The tooltip floats, on the level of the design layer for that.
+    let [_, _, floating, _] = kit.ext::<Design>().level.clone();
     let card = col()
         .key(format!("{}/tooltip", state.key))
         .role("tooltip")
         .absolute(left, top)
         .w(wide)
-        .px(PAD[0])
-        .py(PAD[1])
-        .gap(BETWEEN)
-        .radius(6.0)
-        .fill(kit.c.bg_base)
-        .border(EDGE, kit.c.border_muted)
+        .px(space.panel)
+        .py(space.panel)
+        .gap(space.hairline)
+        .radius(layout.shape.panel)
+        .fill(floating.surface)
+        .border(edge, kit.c.border_muted)
         .child(words(title, kit.c.text_muted))
         .children(body.collect::<Vec<_>>());
-    clipped(card, 6.0)
+    let card = floating
+        .rim
+        .iter()
+        .chain(&floating.shadow)
+        .fold(card, |card, &shadow| card.box_shadow(shadow));
+    clipped(card, layout.shape.panel)
 }
 
 /// How far the plot stands from the left of its box: the ring and the labels of the y axis.
-fn left_of_plot(state: &ChartState) -> f32 {
-    (state.plot_box[0] - RING - state.plot().scene().size().0).max(0.0)
+fn left_of_plot(state: &ChartState, ring: f32) -> f32 {
+    (state.plot_box[0] - ring - state.plot().scene().size().0).max(0.0)
 }
 
 /// Where a box of `size` goes: right of the place, else left of it, never beyond the box of the
 /// plot.
-fn beside(state: &ChartState, at: [f32; 2], [wide, high]: [f32; 2]) -> [f32; 2] {
+fn beside(state: &ChartState, kit: &Kit, at: [f32; 2], [wide, high]: [f32; 2]) -> [f32; 2] {
     let [box_wide, box_high] = state.plot_box;
-    let (x, y) = (left_of_plot(state) + at[0], RING + at[1]);
-    let right = x + APART;
-    let left = x - APART - wide;
+    let layout = measures(kit);
+    let (ring, apart) = (layout.ring(), layout.space.group);
+    let (x, y) = (left_of_plot(state, ring) + at[0], ring + at[1]);
+    let right = x + apart;
+    let left = x - apart - wide;
     let along = if right + wide <= box_wide {
         right
     } else if left >= 0.0 {
@@ -283,7 +286,9 @@ pub(super) fn notes(state: &ChartState, kit: &Kit) -> Vec<El> {
     let (width, height) = plot.scene().size();
     let spec = state.spec();
     let view = plot.viewport();
-    let offset = left_of_plot(state);
+    let layout = measures(kit);
+    let (space, ring) = (layout.space, layout.ring());
+    let offset = left_of_plot(state, ring);
     let line = measure(kit, "0").1.ceil();
     if width < NOTED[0] || height < NOTED[1] {
         return Vec::new();
@@ -302,12 +307,16 @@ pub(super) fn notes(state: &ChartState, kit: &Kit) -> Vec<El> {
                 let (top, bottom) = (place(r.to), place(r.from));
                 // Above a line, inside a band.
                 let at = if r.from == r.to {
-                    top - line - 1.0
+                    top - line - layout.shape.line
                 } else {
-                    top + 1.0
+                    top + layout.shape.line
                 };
-                (bottom >= 0.0 && top <= height)
-                    .then(|| [offset + width - wide - 4.0, at.clamp(0.0, height - line)])
+                (bottom >= 0.0 && top <= height).then(|| {
+                    [
+                        offset + width - wide - space.control,
+                        at.clamp(0.0, height - line),
+                    ]
+                })
             }
             Along::X => {
                 let scale = Scale::new(spec.x().plot_axis(), view.x);
@@ -315,13 +324,13 @@ pub(super) fn notes(state: &ChartState, kit: &Kit) -> Vec<El> {
                 let to = scale.position(r.to + shift, width);
                 let seen = to >= 0.0 && from <= width;
                 // Right of its start, or left of it at the right edge.
-                let start = from.max(0.0) + 3.0;
+                let start = from.max(0.0) + space.control;
                 let start = if start + wide > width {
-                    start - wide - 6.0
+                    start - wide - 2.0 * space.control
                 } else {
                     start
                 };
-                seen.then_some([offset + start, height - line - 2.0])
+                seen.then_some([offset + start, height - line - space.hairline])
             }
         };
         let [left, top] = at?;
@@ -330,7 +339,7 @@ pub(super) fn notes(state: &ChartState, kit: &Kit) -> Vec<El> {
             .font(kit.ty.small)
             .color(kit.c.text_muted)
             .single_line();
-        Some(label.absolute(left.max(0.0), RING + top))
+        Some(label.absolute(left.max(0.0), ring + top))
     });
     notes.collect()
 }
@@ -430,7 +439,7 @@ pub(super) fn toolbar<S: 'static>(link: &Link<S>, state: &ChartState, kit: &Kit,
         .role("toolbar")
         .label(messages.chart_toolbar.clone())
         .flex_wrap()
-        .gap(4.0)
+        .gap(measures(kit).space.control)
         .children(plain.chain(toggles).collect::<Vec<_>>())
 }
 
@@ -458,7 +467,7 @@ pub(super) fn legend<S: 'static>(link: &Link<S>, state: &ChartState, kit: &Kit, 
         .role("group")
         .label(messages.chart_legend.clone())
         .flex_wrap()
-        .gap(4.0)
+        .gap(measures(kit).space.control)
         .children(entries.collect::<Vec<_>>())
 }
 

@@ -4,19 +4,18 @@ use rune::{El, TxHandler, col, el, row, text};
 use rune_kit::{Button, ButtonVariant, ControlSize, Kit};
 
 use super::link::Link;
-use super::state::{GanttState, ROW, Zoom};
+use super::state::{GanttState, Zoom};
 use super::text::{columns, row_name};
 use crate::model::base::Id;
 use crate::model::plan::{Frame, Kind};
 use crate::model::time::{DAY_MS, Date, Unit, ticks};
 use crate::view::messages::{Messages, fill};
 use crate::view::render::{clip, scroll_beside};
+use crate::view::tokens::measures;
 use crate::view::tokens::{ChartTokens, PlanningTokens};
 
 /// The width of the columns of the dates, and the room for a level of the tree.
 const DATE: f32 = 84.0;
-const INDENT: f32 = 14.0;
-const FOLD: f32 = 16.0;
 /// The least width of the tree that has room for the dates.
 const DATED: f32 = 280.0;
 /// The height of one of the two lines of the calendar header.
@@ -100,7 +99,7 @@ pub(super) fn toolbar<S: 'static>(link: &Link<S>, state: &GanttState, kit: &Kit,
         .role("toolbar")
         .label(messages.gantt_toolbar.clone())
         .flex_wrap()
-        .gap(4.0)
+        .gap(measures(kit).space.control)
         .children(
             levels
                 .into_iter()
@@ -131,13 +130,14 @@ fn widths(tree: f32) -> (f32, Option<f32>) {
 pub(super) fn column_heads(kit: &Kit, tree: f32) -> El {
     let messages = kit.ext::<Messages>();
     let (title, date) = widths(tree);
+    let space = measures(kit).space;
     let head = |label: &str, width: f32| {
         col()
             .w(width)
             .h_full()
             .justify_end()
-            .px(4.0)
-            .pb(2.0)
+            .px(space.control)
+            .pb(space.hairline)
             .role("columnheader")
             .label(label.to_string())
             .child(words(kit, label).color(kit.c.text_muted).a11y_hidden())
@@ -213,7 +213,9 @@ pub(super) fn calendar_heads(state: &GanttState, kit: &Kit, frame: &Frame) -> El
 /// The sign that folds and unfolds, or the room for it.
 fn fold<S: 'static>(link: &Link<S>, state: &GanttState, kit: &Kit, at: usize) -> El {
     let task = &state.plan().tasks()[at];
-    let room = el().w(FOLD).h_full();
+    let layout = measures(kit);
+    // A finger needs a wider place to hit than a sign.
+    let room = el().w(layout.icon.regular.max(layout.target)).h_full();
     if state.plan().children_of(at).is_empty() {
         return room;
     }
@@ -244,7 +246,9 @@ fn tree_row<S: 'static>(
     let task = &plan.tasks()[at];
     let scheduled = &state.schedule()[at];
     let (title, date) = widths(tree);
-    let indent = (plan.depth_of(at) as f32 * INDENT).min(title / 2.0);
+    let layout = measures(kit);
+    let space = layout.space;
+    let indent = (plan.depth_of(at) as f32 * space.group).min(title / 2.0);
     let mut name = words(kit, task.title()).truncate().grow(1.0).min_w(0.0);
     if scheduled.kind == Kind::Summary {
         name = name.font(kit.ty.small_medium);
@@ -254,14 +258,19 @@ fn tree_row<S: 'static>(
         .h_full()
         .items_center()
         .pl(indent)
-        .pr(4.0)
+        .pr(space.control)
         .a11y_hidden()
         .child(fold(link, state, kit, at))
         .child(name);
     let mut cells = vec![head];
     if let Some(width) = date {
         for value in columns(scheduled, &link.dates) {
-            let cell = row().w(width).h_full().items_center().px(4.0).a11y_hidden();
+            let cell = row()
+                .w(width)
+                .h_full()
+                .items_center()
+                .px(space.control)
+                .a11y_hidden();
             cells.push(cell.child(words(kit, value)));
         }
     }
@@ -271,7 +280,7 @@ fn tree_row<S: 'static>(
     let mut line = row()
         .key(format!("{}/row/{id}", state.key))
         .w(tree)
-        .h(ROW)
+        .h(layout.size.row)
         .role("row")
         .label(spoken)
         .level(u32::try_from(plan.depth_of(at) + 1).unwrap_or(u32::MAX))
@@ -317,8 +326,9 @@ pub(super) fn tree<S: 'static>(
 pub(super) fn thumb<S: 'static>(link: &Link<S>, state: &GanttState, kit: &Kit) -> El {
     let count = state.rows().len() as f64;
     let height = state.size()[1];
-    let shown = f64::from(height / ROW);
-    let room = col().w(THUMB).h_full().a11y_hidden();
+    let shown = f64::from(height / measures(kit).size.row);
+    let wide = THUMB.max(measures(kit).target);
+    let room = col().w(wide).h_full().a11y_hidden();
     if height <= 0.0 || count <= shown {
         return room;
     }
@@ -329,7 +339,7 @@ pub(super) fn thumb<S: 'static>(link: &Link<S>, state: &GanttState, kit: &Kit) -
     let bar = el()
         .w(THUMB - 4.0)
         .h(long)
-        .radius(3.0)
+        .radius(measures(kit).shape.full)
         .fill(kit.c.icon_faint)
         .absolute(2.0, way.clamp(0.0, 1.0) * (height - long));
     let link = link.clone();
@@ -351,7 +361,7 @@ pub(super) fn frame(state: &GanttState, kit: &Kit) -> Frame {
         width,
         height,
         top: state.top(),
-        row_height: ROW,
+        row_height: measures(kit).size.row,
         bar_height: kit.ext::<PlanningTokens>().bar_height,
     }
 }

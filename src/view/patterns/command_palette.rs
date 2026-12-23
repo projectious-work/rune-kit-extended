@@ -17,13 +17,12 @@ use super::StatePanel;
 use crate::model::base::Id;
 use crate::view::messages::{Messages, fill};
 use crate::view::tokens::PatternTokens;
+use crate::view::tokens::{Design, measures};
 
 /// The width of the palette, in points.
 const WIDTH: f32 = 560.0;
 /// The height of the list; it stays while the search changes, so that nothing jumps.
 const LIST: f32 = 360.0;
-/// The expected height of a command, for the rows that are not built.
-const ROW: f32 = 36.0;
 
 /// A command of the host.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -327,20 +326,24 @@ pub(in crate::view) fn command_row(kit: &Kit, command: &Command, active: bool) -
     let group = text(command.group.clone())
         .font(kit.ty.small)
         .color(kit.ext::<PatternTokens>().section_label);
+    let layout = measures(kit);
     let mut line = row()
         .w_full()
         .items_center()
-        .gap(12.0)
-        .px(12.0)
-        .py(6.0)
-        .radius(6.0)
+        .min_h(layout.target)
+        .gap(layout.space.group)
+        .px(layout.space.panel)
+        .py(layout.space.hairline)
+        .radius(layout.shape.control)
         .children([name, group]);
     if !command.shortcut.is_empty() {
         line = line.child(Keybind::new(&command.shortcut).build(kit));
     }
     if active {
         // The fill alone is too faint in a dark kit to show which command Enter runs.
-        line = line.fill(kit.c.hover).border(1.0, kit.c.icon_accent);
+        line = line
+            .fill(kit.c.hover)
+            .border(layout.shape.line, kit.c.icon_accent);
     }
     let detail: Vec<_> = command
         .disabled
@@ -355,13 +358,21 @@ pub(in crate::view) fn command_row(kit: &Kit, command: &Command, active: bool) -
         .disabled(disabled)
 }
 
+/// The height of a row: room for a title and a reason, and never less than a target for touch.
+fn row_height(kit: &Kit) -> f32 {
+    let layout = measures(kit);
+    let lines = kit.ty.body.line_height + kit.ty.small.line_height;
+    (lines + 2.0 * layout.space.hairline).max(layout.target)
+}
+
 /// The search field above the list or what stands in its place.
 pub(in crate::view) fn panel(kit: &Kit, field: El, list: El) -> El {
     let line = Divider::horizontal().build(kit);
+    let space = measures(kit).space;
     col()
         .w_full()
-        .padding(8.0)
-        .gap(8.0)
+        .padding(space.panel)
+        .gap(space.related)
         .children([field, line, list])
 }
 
@@ -422,6 +433,9 @@ impl<S: 'static> CommandPalette<S> {
             self.list(kit, &state.key, found, active)
         };
         let close = self.link.clone();
+        // The cover behind the palette is a value of its own in the design layer.
+        let mut cover = kit.clone();
+        cover.c.scrim = kit.ext::<Design>().scrim.palette;
         Dialog::new(state.key.clone(), messages.command_palette.clone())
             .open(true)
             .header(false)
@@ -432,7 +446,7 @@ impl<S: 'static> CommandPalette<S> {
                 close.leave(s, CommandPaletteEvent::Closed, tx);
             })
             .child(panel(kit, field, list))
-            .build(kit, layer);
+            .build(&cover, layer);
     }
 
     fn field(&self, kit: &Kit, state: &CommandPaletteState, chosen: Option<&Command>) -> El {
@@ -469,7 +483,7 @@ impl<S: 'static> CommandPalette<S> {
             .growth(GrowthSpec::default())
             .virtual_rows(
                 count,
-                ROW,
+                row_height(kit),
                 move |s: &S, i| match keys.get(i).and_then(|&at| commands(s).get(at)) {
                     Some(command) => command_key(&of_keys, command).into(),
                     None => format!("{of_keys}/gone/{i}").into(),

@@ -7,9 +7,7 @@ use super::Emit;
 use crate::model::base::Id;
 use crate::view::messages::{Messages, fill};
 use crate::view::tokens::PatternTokens;
-
-/// The width of the sign of a step, in points.
-const SIGN: f32 = 20.0;
+use crate::view::tokens::measures;
 
 /// How far a step is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -79,7 +77,7 @@ impl<'a> Stepper<'a> {
             .key(self.key.clone())
             .role("list")
             .label(messages.steps.clone())
-            .gap(8.0)
+            .gap(measures(kit).space.related)
             .items_center()
             .children(items)
     }
@@ -126,18 +124,20 @@ impl<'a> Stepper<'a> {
 /// A glyph or the number in a ring, so that the states differ without color.
 fn sign(kit: &Kit, state: StepState, number: String) -> El {
     let tokens = kit.ext::<PatternTokens>();
+    let layout = measures(kit);
+    let (side, shape) = (layout.icon.large, layout.shape);
     let ring = |width, color| {
-        el().size(SIGN, SIGN)
-            .radius(SIGN / 2.0)
+        el().size(side, side)
+            .radius(shape.full)
             .border(width, color)
             .items_center()
             .justify_center()
             .child(text(number).font(kit.ty.small).color(kit.c.text_base))
     };
     match state {
-        StepState::Done => icon(&glyphs::CHECK, SIGN).color(tokens.step_done),
-        StepState::Error => icon(&glyphs::WARNING, SIGN).color(tokens.step_error),
-        StepState::Current => ring(2.5, tokens.step_current),
-        StepState::Upcoming => ring(1.0, tokens.step_upcoming),
+        StepState::Done => icon(&glyphs::CHECK, side).color(tokens.step_done),
+        StepState::Error => icon(&glyphs::WARNING, side).color(tokens.step_error),
+        StepState::Current => ring(shape.line_strong, tokens.step_current),
+        StepState::Upcoming => ring(shape.line, tokens.step_upcoming),
     }
 }

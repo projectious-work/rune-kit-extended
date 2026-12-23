@@ -6,7 +6,7 @@ use rune::{El, Tx, col, el, text};
 use rune_kit::Kit;
 
 use super::link::{Handler, Link};
-use super::parts::{RING, axis_title, legend, marks, notes, told, toolbar, tooltip};
+use super::parts::{axis_title, legend, marks, notes, told, toolbar, tooltip};
 use super::state::{ChartEvent, ChartState};
 use super::table::table;
 use super::text::Formats;
@@ -15,6 +15,7 @@ use crate::model::chart::{AxisKind, ChartSpec};
 use crate::view::messages::Messages;
 use crate::view::patterns::loadable;
 use crate::view::render::{PlotSurface, clipped};
+use crate::view::tokens::{Density, measures, text_roles};
 
 /// The least width and height at which a chart shows each part (`small`).
 const AXIS_TITLES: f32 = 240.0;
@@ -40,6 +41,7 @@ impl<S: 'static> Chart<S> {
     pub fn new(get: fn(&S) -> &ChartState, get_mut: fn(&mut S) -> &mut ChartState) -> Chart<S> {
         Chart {
             link: Link {
+                row: Density::default().row(),
                 get,
                 get_mut,
                 emit: None,
@@ -105,8 +107,9 @@ impl<S: 'static> Chart<S> {
     }
 
     /// The element.
-    pub fn build(self, s: &S, kit: &Kit) -> El {
+    pub fn build(mut self, s: &S, kit: &Kit) -> El {
         let state = (self.link.get)(s);
+        self.link.row = measures(kit).size.row;
         self.element(state, kit, true)
     }
 
@@ -119,7 +122,7 @@ impl<S: 'static> Chart<S> {
             .self_stretch()
             .min_w(0.0)
             .min_h(0.0)
-            .gap(6.0);
+            .gap(measures(kit).space.related);
         root = clipped(root, 0.0);
         if live {
             root = root.on_layout_tx(move |s: &mut S, [_, _, width, height], _| {
@@ -139,7 +142,7 @@ impl<S: 'static> Chart<S> {
             children.push(
                 text(spec.title().to_string())
                     .key(format!("{key}/title"))
-                    .font(kit.ty.body_medium)
+                    .font(heading_font(kit))
                     .color(kit.c.text_base)
                     .single_line(),
             );
@@ -171,15 +174,16 @@ impl<S: 'static> Chart<S> {
         let (keys, words) = (self.link.clone(), messages.clone().into_owned());
         let get_mut = self.link.get_mut;
         let table_shown = state.shows_table();
+        let layout = measures(kit);
         let mut place = col()
             .key(key)
             .grow(1.0)
             .self_stretch()
             .min_w(0.0)
             .min_h(0.0)
-            .padding(RING)
+            .padding(layout.ring())
             .focusable(true)
-            .focus_ring(2.0, -2.0, kit.c.border_focus)
+            .focus_ring(layout.focus_width, -layout.focus_width, kit.c.border_focus)
             // Arrow keys are the chart's own; around a table they are not.
             .role(if table_shown { "group" } else { "application" })
             .label(spec.title().to_string())
@@ -232,4 +236,10 @@ impl<S: 'static> Chart<S> {
 #[cfg(feature = "stories")]
 pub(super) fn picture(state: &ChartState, kit: &Kit) -> El {
     Chart::<ChartState>::new(|s| s, |s| s).element(state, kit, false)
+}
+
+/// The style of a title, a heading of the design layer.
+fn heading_font(kit: &Kit) -> rune::TextStyle {
+    let roles = text_roles(kit);
+    roles.style(roles.h5)
 }
