@@ -25,6 +25,9 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Story catalogue `view.stories` (feature `stories`) with one specimen for each token group.
 - Pagination, breadcrumbs, a stepper and one look for loading, empty, no-result and failed data in
   `view.patterns`; every text comes from `view.messages::Messages`, which a host can replace.
+- Connection and session states in `view.patterns`: online, connecting and offline, what is being saved,
+  conflicts with both values side by side, the reason for a refused action and an expired session. The
+  application does the networking and the sign-in.
 - Data grid (`model.grid`, `model.export`, `view.grid`, feature `data-grid`): exact decimals, sorting by several
   columns, filters, search, groups with sums, selection, editing, copy and paste, CSV and TSV, a column manager, a
   filter bar and rows that load in parts. It never changes data itself; the application decides on each proposal.
