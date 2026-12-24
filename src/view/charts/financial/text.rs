@@ -6,7 +6,7 @@ use std::rc::Rc;
 use crate::model::chart::{FinancialSpec, FinancialSummary, PeriodMark};
 use crate::model::plot::Candle;
 use crate::view::messages::{Messages, fill};
-use crate::view::render::{instant_text, number_text};
+use crate::view::render::{computed_text, instant_text, number_text};
 
 type FormatTime = Rc<dyn Fn(i64) -> String>;
 type FormatNumber = Rc<dyn Fn(f64) -> String>;
@@ -17,12 +17,6 @@ pub(super) struct Formats {
     pub(super) time: Option<FormatTime>,
     pub(super) price: Option<FormatNumber>,
     pub(super) volume: Option<FormatNumber>,
-}
-
-/// The number without the digits that computing with binary fractions adds.
-fn short(value: f64) -> String {
-    let rounded = format!("{value:.9e}").parse().unwrap_or(value);
-    number_text(rounded)
 }
 
 impl Formats {
@@ -36,26 +30,34 @@ impl Formats {
     pub(super) fn price(&self, value: f64) -> String {
         self.price
             .as_ref()
-            .map_or_else(|| short(value), |f| f(value))
+            .map_or_else(|| number_text(value), |f| f(value))
     }
 
     pub(super) fn volume(&self, value: f64) -> String {
         self.volume
             .as_ref()
-            .map_or_else(|| short(value), |f| f(value))
+            .map_or_else(|| number_text(value), |f| f(value))
     }
 
     /// An average, which the library rounds to the places of the prices it comes from.
     pub(super) fn average(&self, value: f64, places: usize) -> String {
         match &self.price {
             Some(f) => f(value),
-            None => short(format!("{value:.places$}").parse().unwrap_or(value)),
+            None => number_text(format!("{value:.places$}").parse().unwrap_or(value)),
         }
     }
 
     /// A volume, or that it is missing (`FIN-002`).
     pub(super) fn known_volume(&self, messages: &Messages, value: Option<f64>) -> String {
         value.map_or_else(|| messages.chart_missing.clone(), |v| self.volume(v))
+    }
+
+    /// A sum of volumes, or that there is none.
+    fn summed_volume(&self, messages: &Messages, value: Option<f64>) -> String {
+        match (&self.volume, value) {
+            (None, Some(sum)) => computed_text(sum),
+            _ => self.known_volume(messages, value),
+        }
     }
 
     /// The direction of a period or mark in words.
@@ -100,7 +102,12 @@ impl Formats {
     /// The values of a mark, without its time: prices, direction and volume.
     pub(super) fn values(&self, messages: &Messages, mark: &PeriodMark) -> Vec<String> {
         let price = |name: &str, value: f64| Self::named(messages, name, &self.price(value));
-        let volume = self.known_volume(messages, mark.volume);
+        // The volume of one period is the host's; that of several is their sum.
+        let volume = if mark.first == mark.last {
+            self.known_volume(messages, mark.volume)
+        } else {
+            self.summed_volume(messages, mark.volume)
+        };
         let mut lines = vec![
             price(&messages.financial_open, mark.open),
             price(&messages.financial_high, mark.high),
@@ -167,7 +174,7 @@ impl Formats {
         sentences.push(fill(
             &messages.financial_summary_volume,
             &[
-                ("total", &self.known_volume(messages, facts.volume)),
+                ("total", &self.summed_volume(messages, facts.volume)),
                 ("missing", &facts.without_volume.to_string()),
             ],
         ));
@@ -186,5 +193,17 @@ impl Formats {
             )
         }));
         sentences.join(" ")
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn cht008_prices_and_volumes_are_those_the_host_gave() {
+        let formats = Formats::default();
+        assert_eq!(formats.volume(12_345_678_901.0), "12345678901");
+        assert_eq!(formats.price(1_234_567.890_12), "1234567.89012");
     }
 }

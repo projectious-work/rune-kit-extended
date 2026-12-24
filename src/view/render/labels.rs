@@ -56,13 +56,44 @@ pub(crate) fn instant_text(value: f64) -> Option<String> {
     Some(match millis {
         0.0 => date,
         m if m % 60_000.0 == 0.0 => format!("{date} {}", time_text(value, 60_000.0)?),
-        _ => format!("{date} {}", time_text(value, 1_000.0)?),
+        m if m % 1_000.0 == 0.0 => format!("{date} {}", time_text(value, 1_000.0)?),
+        m => format!("{date} {}.{:03}", time_text(value, 1_000.0)?, m % 1_000.0),
     })
 }
 
-/// A number as short as it can be written without the error of binary fractions.
+/// The largest number up to which every whole number has its own 64-bit value.
+#[cfg(feature = "charts-core")]
+const LARGEST_WHOLE: f64 = 9_007_199_254_740_992.0;
+
+/// A value that the host gave, with all digits that tell it from another (`CHT-008`,
+/// `RKA-033`); with an exponent only if it is very large or very small.
 #[cfg(feature = "charts-core")]
 pub(crate) fn number_text(value: f64) -> String {
+    let size = value.abs();
+    if value == 0.0 {
+        "0".to_owned()
+    } else if (1e-6..=LARGEST_WHOLE).contains(&size) {
+        value.to_string()
+    } else {
+        format!("{value:e}")
+    }
+}
+
+/// A value that the library computed, without the noise of binary fractions: 12 significant
+/// digits, but never fewer than two decimals, and a whole number as it is.
+#[cfg(any(feature = "charts-financial", feature = "charts-statistical"))]
+pub(crate) fn computed_text(value: f64) -> String {
+    if value.fract() == 0.0 && value.abs() <= LARGEST_WHOLE {
+        return number_text(value);
+    }
+    let whole = value.abs().max(1.0).log10().floor().clamp(0.0, 15.0) as usize;
+    let after = (whole + 2).max(11);
+    number_text(format!("{value:.after$e}").parse().unwrap_or(value))
+}
+
+/// The value of a tick, short rather than complete.
+#[cfg(feature = "charts-statistical")]
+pub(crate) fn tick_text(value: f64) -> String {
     // A logarithm has no zero, so `log_text` writes it with an exponent.
     if value == 0.0 {
         "0".to_owned()

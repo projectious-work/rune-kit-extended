@@ -453,3 +453,26 @@ fn label_work_is_limited_by_the_pixels() {
     // A plot with room for every label asks for every one.
     assert_eq!(band_labels(5.0), 6 + 5);
 }
+
+#[cfg(feature = "charts-core")]
+#[test]
+fn cht008_reported_numbers_keep_their_digits() {
+    let text = crate::view::render::number_text;
+    assert_eq!(text(1_234_567_890_123.0), "1234567890123");
+    assert_eq!(text(-9_007_199_254_740_992.0), "-9007199254740992");
+    assert_eq!(text(1_234_567.890_123_4), "1234567.8901234");
+    assert_eq!(text(0.1), "0.1");
+    assert_eq!(text(0.0), "0");
+    assert_eq!(text(1e21), "1e21");
+    assert_eq!(text(2.5e-9), "2.5e-9");
+}
+
+#[cfg(feature = "charts-core")]
+#[test]
+fn cht008_instants_show_the_milliseconds_they_have() {
+    let text = |v| crate::view::render::instant_text(v).unwrap_or_default();
+    assert_eq!(text(100.0), "1970-01-01 00:00:00.100");
+    assert_eq!(text(61_007.0), "1970-01-01 00:01:01.007");
+    assert_eq!(text(61_000.0), "1970-01-01 00:01:01");
+    assert_eq!(text(60_000.0), "1970-01-01 00:01");
+}
