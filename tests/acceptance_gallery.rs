@@ -42,7 +42,7 @@ use rune_kit_extended::rune::{Color, ElementInfo, Env, Key, KeyEvent, Mods, Runt
 use rune_kit_extended::rune_kit::Kit;
 use serde_json::Value;
 
-const PAGES: [(&str, &str); 26] = [
+const PAGES: [(&str, &str); 29] = [
     ("start", "Start"),
     ("workbench", "Customers"),
     ("analytics", "Analytics"),
@@ -61,10 +61,13 @@ const PAGES: [(&str, &str); 26] = [
     ("live", "Live chart"),
     ("price", "Price chart"),
     ("statistical", "Statistical charts"),
+    ("delivery", "Delivery charts"),
     ("planning", "Plan"),
     ("roadmap", "Roadmap"),
     ("calendar", "Calendar"),
     ("resources", "Resources"),
+    ("board", "Board"),
+    ("network", "Network"),
     ("overview", "Build and computer"),
     ("plot", "Plot trial"),
     ("video", "Video"),
@@ -72,7 +75,7 @@ const PAGES: [(&str, &str); 26] = [
 ];
 const PLANNED: [(&str, &str); 1] = [("scenes", "F-49, F-50, F-51, F-52, F-53, F-54")];
 /// The areas that have a component: the notice of `planned_notice` is gone.
-const BUILT: [&str; 20] = [
+const BUILT: [&str; 23] = [
     "workbench",
     "analytics",
     "project",
@@ -93,6 +96,9 @@ const BUILT: [&str; 20] = [
     "roadmap",
     "calendar",
     "documents",
+    "delivery",
+    "board",
+    "network",
 ];
 const SCENES: [&str; 4] = ["mixed", "large", "candles", "gantt"];
 const APPEARANCES: [&str; 2] = ["light", "dark"];
