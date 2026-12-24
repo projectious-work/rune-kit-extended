@@ -21,7 +21,7 @@ enum Answer {
 const ANSWERS: [(Answer, &str, &str); 3] = [
     (Answer::Accept, "accept", "Accept"),
     (Answer::Refuse, "refuse", "Refuse"),
-    (Answer::Later, "later", "Let me decide"),
+    (Answer::Later, "later", "Ask me"),
 ];
 
 /// The state of the page.
@@ -96,10 +96,11 @@ impl Planning {
 
     fn accept(&mut self, proposal: &PlanProposal) {
         if !self.apply(&proposal.change) {
-            self.gantt.reject(proposal.number, "The plan has changed");
+            let _ = self.gantt.reject(proposal.number, "The plan has changed");
             return;
         }
-        self.gantt.accept(proposal.number);
+        // The proposal is one that the view holds open, so the answer cannot be late.
+        let _ = self.gantt.accept(proposal.number);
         self.done.push(proposal.change.clone());
         self.said = if proposal.contradicts.is_empty() {
             "Change accepted".into()
@@ -110,7 +111,8 @@ impl Planning {
     }
 
     fn refuse(&mut self, proposal: &PlanProposal) {
-        self.gantt
+        let _ = self
+            .gantt
             .reject(proposal.number, "The host refuses changes");
         self.said = "Change refused".into();
     }
