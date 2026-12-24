@@ -1,7 +1,7 @@
 //! Module `model.base`: what every model shares.
 //!
-//! So far: identities, `Loadable` and the errors of the models. `RequestId`, `Applied`, `Limits` and
-//! `LinkContext` come with the features that use them.
+//! So far: identities and the errors of the models. `RequestId`, `Loadable`, `Applied`, `Limits`
+//! and `LinkContext` come with the features that use them.
 
 use std::fmt;
 
@@ -26,19 +26,6 @@ impl fmt::Display for Id {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(&self.0)
     }
-}
-
-/// Data that may not be there yet (`RKA-022`).
-#[derive(Clone, Debug, PartialEq)]
-pub enum Loadable<T> {
-    /// The host is still getting it.
-    Loading,
-    /// It is there.
-    Ready(T),
-    /// The host looked and there is none.
-    Empty,
-    /// Getting it failed; the text is for the user.
-    Failed(String),
 }
 
 /// Why a model refused data. `index` is the position in the slice, or 0 and 1 for the two
