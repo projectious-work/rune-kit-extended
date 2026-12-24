@@ -566,7 +566,12 @@ fn plv040_plv043_lanes_marks_and_keys() {
     typed(&mut rt, "-");
     assert_eq!(
         events(&mut rt),
-        ["LevelChanged(Quarter)", "LevelChanged(Year)"]
+        [
+            "LevelChanged(Quarter)",
+            "Scrolled",
+            "LevelChanged(Year)",
+            "Scrolled"
+        ]
     );
     typed(&mut rt, "+");
     typed(&mut rt, "+");

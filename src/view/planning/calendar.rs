@@ -47,7 +47,7 @@ fn title(state: &CalendarState, task: usize) -> &str {
 }
 
 /// The name of the cell of a day.
-fn day_name<S>(link: &Ties<S>, state: &CalendarState, day: i64, item: &DayItem) -> String {
+fn day_name<S>(link: &Ties<S>, state: &CalendarState, day: i64, all: &[usize]) -> String {
     let messages = &link.messages;
     let mut name = link.date(day);
     let date = Date::from_day_number(day);
@@ -59,23 +59,15 @@ fn day_name<S>(link: &Ties<S>, state: &CalendarState, day: i64, item: &DayItem) 
     if date.is_some_and(|d| !state.calendar().is_working(d)) {
         name = format!("{name}, {}", messages.plan_non_working);
     }
-    if !item.all.is_empty() {
-        let count = item.all.len().to_string();
+    if !all.is_empty() {
+        let count = all.len().to_string();
         let count = fill(&messages.plan_count, &[("count", &count)]);
-        let titles = item.all.iter().map(|&at| title(state, at));
+        let titles = all.iter().map(|&at| title(state, at));
         name = format!("{name}, {count}, {}", some_titles(titles, messages));
     }
-    let waits = |&&at: &&usize| link.pending.contains(state.plan().tasks()[at].id());
-    with_pending_count(name, item.all.iter().filter(waits).count(), messages)
-}
-
-/// What covers a day.
-fn day_item(state: &CalendarState, day: i64) -> DayItem {
-    let ranges = state.spans().overlapping(day, day + 1);
-    DayItem {
-        all: ranges.into_iter().map(|r| r.2).collect(),
-        hidden: 0,
-    }
+    // Over the pending ones, which the host names, not over the tasks of the day.
+    let waiting = link.pending.iter().filter(|id| state.covers(id, day));
+    with_pending_count(name, waiting.count(), messages)
 }
 
 /// Puts the cursor on a day, says it and reports it.
@@ -88,7 +80,10 @@ fn move_to<S: 'static>(link: &Ties<S>, s: &mut S, day: i64, tx: &mut Tx) {
         return;
     };
     state.show(date);
-    say(tx, day_name(link, state, day, &day_item(state, day)));
+    say(
+        tx,
+        day_name(link, state, day, &state.tasks_in(day, day + 1)),
+    );
     link.send(s, CalendarEvent::DayChanged(date), tx);
 }
 
@@ -166,7 +161,7 @@ fn summary<S>(link: &Ties<S>, state: &CalendarState) -> String {
                 fill(&link.messages.plan_week_of, &[("date", &from)])
             }
         });
-    let count = state.spans().overlapping(from, to).len().to_string();
+    let count = state.tasks_in(from, to).len().to_string();
     let count = fill(&link.messages.plan_count, &[("count", &count)]);
     format!("{shown}, {count}")
 }
@@ -331,7 +326,7 @@ fn cell<S: 'static>(
     let mut out = col()
         .key(format!("{}/day/{day}", state.key))
         .role("gridcell")
-        .label(day_name(link, state, day, item))
+        .label(day_name(link, state, day, &item.all))
         .a11y_selected(state.day == day)
         .focusable(false)
         .w(draw.width)
@@ -463,7 +458,7 @@ fn list<S: 'static>(link: &Ties<S>, state: &CalendarState, kit: &Kit) -> Option<
     if !state.open {
         return None;
     }
-    let tasks = day_item(state, state.day).all;
+    let tasks = state.tasks_in(state.day, state.day + 1);
     let page = state.page.min(tasks.len().saturating_sub(1) / PAGE);
     let entries = tasks.iter().skip(page * PAGE).take(PAGE).map(|&at| {
         let task = state.plan().tasks()[at].id().clone();
@@ -657,6 +652,12 @@ mod work {
         };
         (0..4).for_each(|_| frame(&mut rt));
         assert!(CHECKS.get() > 0);
+        CHECKS.set(0);
+        (0..4).for_each(|_| frame(&mut rt));
+        assert_eq!(CHECKS.get(), 0);
+        // The open list of a day reads its tasks once too.
+        rt.state.open = true;
+        frame(&mut rt);
         CHECKS.set(0);
         (0..4).for_each(|_| frame(&mut rt));
         assert_eq!(CHECKS.get(), 0);

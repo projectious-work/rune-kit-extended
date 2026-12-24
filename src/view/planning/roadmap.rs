@@ -105,8 +105,16 @@ fn next_row(state: &RoadmapState, down: bool) -> Option<(usize, usize)> {
 }
 
 fn set_level<S: 'static>(link: &Ties<S>, s: &mut S, level: RoadmapLevel, tx: &mut Tx) {
-    if (link.get_mut)(s).set_level(level) {
-        link.send(s, RoadmapEvent::LevelChanged(level), tx);
+    let state = (link.get_mut)(s);
+    let left = state.left;
+    if !state.set_level(level) {
+        return;
+    }
+    // The middle stays, so the start of the shown time moves (`RKA-065`).
+    let moved = state.left != left;
+    link.send(s, RoadmapEvent::LevelChanged(level), tx);
+    if moved {
+        link.send(s, RoadmapEvent::Scrolled, tx);
     }
 }
 
