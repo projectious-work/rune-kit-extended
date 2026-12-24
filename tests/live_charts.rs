@@ -15,7 +15,7 @@ use rune_kit_extended::model::plot::{Sample, Viewport, Window};
 use rune_kit_extended::rune::render::cpu_boot::{CpuPainter, Scene, Target};
 use rune_kit_extended::rune::{Cx, El, Env, Key, KeyEvent, Mods, Runtime, col, el, text};
 use rune_kit_extended::rune_kit::Kit;
-use rune_kit_extended::view::charts::{Chart, ChartEvent, ChartState};
+use rune_kit_extended::view::charts::{ChartEvent, ChartState, ChartView};
 
 const SIZE: (u32, u32) = (800, 600);
 
@@ -28,7 +28,7 @@ struct App {
 /// The chart between other elements of a page.
 fn view(app: &App, _: &mut Cx<App>) -> El {
     let kit = Kit::neutral(app.dark);
-    let chart = Chart::new(|a: &App| &a.chart, |a: &mut App| &mut a.chart)
+    let chart = ChartView::new(|a: &App| &a.chart, |a: &mut App| &mut a.chart)
         .on_event(|a: &mut App, event, _| a.events.push(event));
     col()
         .w_full()
