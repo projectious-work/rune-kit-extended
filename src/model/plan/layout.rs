@@ -5,7 +5,7 @@ use std::collections::BTreeSet;
 use super::{DependencyKind, Kind, Plan, Scheduled};
 use crate::model::base::Id;
 use crate::model::plot::{MarkerShape, PaintRole, Primitive, Span, StrokePattern};
-use crate::model::time::{DAY_MS, Date, Unit, WorkCalendar, ticks};
+use crate::model::time::{DAY_MS, Date, Unit, WorkCalendar, ticks, ticks_from};
 
 /// The height of a summary bar, the length of the points at its ends and the height of the open part.
 const SUMMARY: f32 = 8.0;
@@ -74,6 +74,8 @@ impl Frame {
 pub struct Look<'a> {
     /// The unit whose starts have a grid line.
     pub grid: Unit,
+    /// The weekday that weeks start on, 0 for Monday.
+    pub first_day: u8,
     /// Shades its non-working days.
     pub calendar: Option<&'a WorkCalendar>,
     /// Has a line in its middle.
@@ -157,7 +159,7 @@ fn ground(frame: &Frame, look: &Look<'_>, out: &mut Vec<Primitive>) {
             PaintRole::Selection,
         ));
     }
-    for day in ticks(look.grid, from, to) {
+    for day in ticks_from(look.grid, from, to, look.first_day) {
         let x = frame.x(day.day_number() * DAY_MS);
         out.push(Primitive::Segment {
             from: [x, 0.0],

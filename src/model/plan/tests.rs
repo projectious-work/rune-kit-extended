@@ -219,6 +219,7 @@ fn gnt021_to_gnt024_the_layout_draws_the_shown_rows_only() {
     let pending = BTreeSet::from([id("5001")]);
     let mut look = Look {
         grid: Unit::Week,
+        first_day: 0,
         calendar: Some(&calendar),
         today: Some(date("2026-03-03")),
         current: Some(5_001),

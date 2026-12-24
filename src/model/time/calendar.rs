@@ -141,6 +141,22 @@ pub fn ticks(unit: Unit, from: Date, to: Date) -> Vec<Date> {
         .collect()
 }
 
+/// [`ticks`], with weeks that start on the weekday `first_day` (0 is Monday). Other units are
+/// those of `ticks`.
+pub fn ticks_from(unit: Unit, from: Date, to: Date, first_day: u8) -> Vec<Date> {
+    let shift = match unit {
+        Unit::Week => i64::from(first_day % 7),
+        _ => 0,
+    };
+    let moved = |date: Date, by: i64| Date::from_day_number(date.day_number() + by);
+    // Weeks from another day are the weeks from Monday of dates moved back by that many days.
+    let Some((from, to)) = moved(from, -shift).zip(moved(to, -shift)) else {
+        return Vec::new();
+    };
+    let starts = ticks(unit, from, to).into_iter();
+    starts.filter_map(|date| moved(date, shift)).collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::{Unit, Weekday, WorkCalendar, ticks};

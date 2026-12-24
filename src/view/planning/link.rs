@@ -27,6 +27,8 @@ pub(super) struct Link<S> {
     pub(super) dates: Dates,
     /// The tasks whose change the host has not decided yet.
     pub(super) pending: Rc<BTreeSet<Id>>,
+    /// The weekday that weeks start on, from the `Locale` of the last build; 0 for Monday.
+    pub(super) first_day: u8,
     /// The height of a row, of the `Kit` of the last build.
     pub(super) row: f32,
     /// Set inside a page that scrolls: the rows take their own height, up to this much, and
@@ -50,6 +52,7 @@ impl<S> Clone for Link<S> {
             today: self.today,
             dates: self.dates.clone(),
             pending: self.pending.clone(),
+            first_day: self.first_day,
             row: self.row,
             fit: self.fit,
             bar_height: self.bar_height,

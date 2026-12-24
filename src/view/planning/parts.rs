@@ -9,8 +9,8 @@ use super::text::{columns, row_name};
 use super::words::locked_name;
 use crate::model::base::Id;
 use crate::model::plan::{Frame, Kind};
-use crate::model::time::{DAY_MS, Date, Unit, ticks};
-use crate::view::messages::{Messages, fill};
+use crate::model::time::{DAY_MS, Date, Unit, ticks, ticks_from};
+use crate::view::messages::{Locale, Messages, fill};
 use crate::view::render::{clip, scroll_beside};
 use crate::view::tokens::measures;
 use crate::view::tokens::{ChartTokens, PlanningTokens};
@@ -185,6 +185,7 @@ fn label(messages: &Messages, unit: Unit, day: Date) -> String {
 
 /// The two lines of calendar units above the axis.
 pub(super) fn calendar_heads(state: &GanttState, kit: &Kit, frame: &Frame) -> El {
+    let first_day = kit.ext::<Locale>().first_day_of_week as u8;
     let messages = kit.ext::<Messages>();
     let space = measures(kit).space;
     let (minor, major) = state.zoom().units();
@@ -205,7 +206,7 @@ pub(super) fn calendar_heads(state: &GanttState, kit: &Kit, frame: &Frame) -> El
             };
             out.push(words(kit, text).absolute(at + space.control, space.hairline));
         }
-        let lower = ticks(minor, from, to);
+        let lower = ticks_from(minor, from, to, first_day);
         for (i, &day) in lower.iter().enumerate() {
             let mut at = x(day);
             // A wide column that began left of the axis keeps its name at the edge.
