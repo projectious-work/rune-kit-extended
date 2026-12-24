@@ -6,7 +6,7 @@ use rune::{El, Key, KeyEvent, Tx, col, el, row, text};
 use rune_kit::Kit;
 
 use super::common::{Emit, Link, PAGE, say, shell, toolbar};
-use super::network_state::{NetworkEvent, NetworkItem, NetworkState, Walk};
+use super::network_state::{NetworkEvent, NetworkItem, NetworkState, TITLE_ZOOM, Walk};
 use super::network_text::{link_name, sign, task_name};
 use super::parts::{button, words};
 use super::text::{Dates, when};
@@ -18,6 +18,9 @@ use crate::view::messages::{Messages, fill};
 use crate::view::patterns::loadable;
 use crate::view::render::{clip, clipped, lines_in, plan_input};
 use crate::view::tokens::{ChartTokens, PlanningTokens, measures};
+
+/// The zoom from which a box has its dates.
+const DATES_ZOOM: f32 = 0.8;
 
 type Ties<S> = Link<S, NetworkState, NetworkEvent>;
 type Act<S> = fn(&Ties<S>, &mut S, &mut Tx);
@@ -179,6 +182,8 @@ fn press<S: 'static>(link: &Ties<S>, s: &mut S, at: [f32; 2], near: f32, tx: &mu
 fn input<S: 'static>(link: &Ties<S>, s: &mut S, input: PlotInput, near: f32, tx: &mut Tx) {
     match input {
         PlotInput::Resize { width, height, .. } => {
+            // The boxes must not glide from full size to the fitted one.
+            tx.instant();
             (link.get_mut)(s).resize([width, height], link.high.head);
         }
         PlotInput::Press { at } => {
@@ -306,22 +311,28 @@ fn node_el<S>(link: &Ties<S>, state: &NetworkState, kit: &Kit, node: usize) -> E
         .fill(kit.c.bg_base)
         .border(width, color)
         .radius(layout.shape.control);
+    // Room between title and bar where no dates stand between them and fill the box.
+    let gap = match state.zoom() {
+        zoom if zoom < DATES_ZOOM => layout.space.control,
+        _ => 0.0,
+    };
     let mut out = clipped(frame, layout.shape.control)
         .justify_center()
+        .gap(gap)
         .px(layout.space.related * state.zoom());
     if selected {
         let selection = kit.ext::<ChartTokens>().selection;
         let tint = el().w(w).h(h).fill(selection.alpha(selection.a * 0.2));
         out = out.child(tint.a11y_hidden().absolute(0.0, 0.0));
     }
-    if state.zoom() >= 0.6 {
+    if state.zoom() >= TITLE_ZOOM {
         let line = words(kit, title)
             .font(kit.ty.small_medium)
             .truncate()
             .min_w(0.0);
         out = out.child(row().min_w(0.0).a11y_hidden().child(line));
     }
-    if state.zoom() >= 0.8 {
+    if state.zoom() >= DATES_ZOOM {
         let done = format!("{:.0}%", scheduled.progress * 100.0);
         let dates = format!("{} · {done}", when(scheduled, &link.messages, &link.dates));
         let line = words(kit, dates)

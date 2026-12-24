@@ -19,7 +19,9 @@
 
 ## J4 Move in the network
 
-1. Zoom, fit and pan by buttons, wheel, drag and keys; a cancelled drag changes nothing (`TNW-022`, `TNW-040`).
+1. A new view is fitted, or shows the start of a large network with titles, and follows its pane until the user moves
+   it (`TNW-026`).
+2. Zoom, fit and pan by buttons, wheel, drag and keys; a cancelled drag changes nothing (`TNW-022`, `TNW-040`).
 
 ## J5 Large and bad data
 

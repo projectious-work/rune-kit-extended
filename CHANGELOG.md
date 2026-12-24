@@ -45,6 +45,9 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   critical tasks and links in working time; `marks` hands them to the network view and `slack_text` words them.
 - Gallery pages `delivery`, `board` and `network`, and on the page `forms` the advanced inputs: a number, tags, two
   lists, a tree that loads and a place for files.
+- Gallery page `diagrams`: a flowchart, a sequence, a diagram shown as text and a graph.
+- `NetworkState::fit()`. A new network view shows itself fitted until the user moves it, and a single choice in
+  `TreePicker` marks the chosen row at its end.
 - `DocumentLimits::diagram_bytes`: with the feature `diagrams`, a document with a longer Mermaid diagram is refused
   before it is laid out.
 - Diagram and graph views (`diagram-view@v1`, feature `diagrams`): `DiagramView` draws Mermaid text with limits,

@@ -1339,16 +1339,18 @@ fn rest(rt: &mut Runtime<Gallery>) {
     }
 }
 
-/// Pictures of the pages of the delivery charts, the board, the network and the inputs, in both
+/// Pictures of the pages of the delivery charts, the board, the network, the inputs and the
+/// diagrams, in both
 /// appearances, at the usual width, whole and narrow, in `target/gallery/new-pages/`.
 #[test]
 fn the_pictures_of_the_new_pages() {
     let folder = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("target/gallery/new-pages");
-    let pages: [(&str, u32); 4] = [
+    let pages: [(&str, u32); 5] = [
         ("delivery", 2900),
         ("board", 800),
         ("network", 800),
         ("forms", 3500),
+        ("diagrams", 2700),
     ];
     for appearance in Appearance::ALL {
         let dark = appearance == Appearance::Dark;
@@ -1517,4 +1519,34 @@ fn adv_people_move_folders_load_and_files_are_listed() {
     assert_eq!(shown_text(&rt, "inputs/file/1"), "list.csv");
     click(&mut rt, "inputs/files-clear");
     assert!(rt.find("inputs/file/0").is_none());
+}
+
+#[test]
+fn dgm_the_diagrams_are_drawn_one_is_shown_as_text_and_the_graph_says_its_selection() {
+    let mut rt = run_at(false, (1200, 2700));
+    visit(&mut rt, "diagrams");
+    assert!(has(&rt, "figure", "From order to invoice"));
+    assert!(has(&rt, "figure", "Saving a note"));
+    assert!(has(&rt, "alert", "This type of diagram cannot be drawn"));
+    assert!(tree(&rt).contains("[Write the guide]"));
+    assert_eq!(
+        shown_text(&rt, "diagrams/graph-said"),
+        "Reported: nothing yet"
+    );
+    click(&mut rt, "diagrams/graph/node/gateway");
+    assert_eq!(
+        shown_text(&rt, "diagrams/graph-said"),
+        "Reported: selected Gateway"
+    );
+    press(&mut rt, Key::Enter);
+    assert_eq!(
+        shown_text(&rt, "diagrams/graph-said"),
+        "Reported: opened Gateway"
+    );
+    press(&mut rt, Key::Escape);
+    assert_eq!(
+        shown_text(&rt, "diagrams/graph-said"),
+        "Reported: selection cleared"
+    );
+    new_picture(&mut rt, (1200, 2700), "diagrams-used-light");
 }

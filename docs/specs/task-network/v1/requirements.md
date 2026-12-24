@@ -28,6 +28,10 @@ Normative, *EARS* style. IDs `TNW-NNN` are unique in this slug and never reused.
 - **TNW-023** The arrow keys SHALL walk from a task along its links to the next tasks, and back.
 - **TNW-024** A press on a box or a line, or the walk, SHALL select that task or link by identity.
 - **TNW-025** The number of built elements and lines SHALL depend on the shown part only.
+- **TNW-026** Until the user first zooms, pans, fits, or selects something out of view, a view SHALL fit its network
+  into its pane, anew when the pane or the network changes, and never above full size. Where fitting would need a zoom
+  at which boxes lose their titles (below 0.6), it SHALL show the start of the network at that zoom. This SHALL emit no
+  event. The Fit button, key F and `fit()` SHALL show the whole network, at any zoom up to full size.
 
 ## Critical links
 

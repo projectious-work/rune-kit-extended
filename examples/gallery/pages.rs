@@ -58,6 +58,8 @@ pub enum Page {
     Network,
     /// The document viewer.
     Documents,
+    /// Mermaid diagrams and a graph of nodes and links.
+    Diagrams,
     /// The values of this build.
     Overview,
     /// The four plot scenes.
@@ -86,7 +88,7 @@ const SCENES: Page = Page::Planned(&Planned {
 });
 
 /// Every page, in the order of `page`.
-pub const PAGES: [Page; 29] = [
+pub const PAGES: [Page; 30] = [
     Page::Start,
     Page::Customers,
     Page::Analytics,
@@ -100,6 +102,7 @@ pub const PAGES: [Page; 29] = [
     Page::DataGrid,
     Page::RemoteGrid,
     Page::Documents,
+    Page::Diagrams,
     Page::Sparklines,
     Page::Charts,
     Page::Live,
@@ -155,7 +158,12 @@ pub const GROUPS: [Group; 6] = [
     Group {
         id: "data",
         title: "Data and documents",
-        pages: &[Page::DataGrid, Page::RemoteGrid, Page::Documents],
+        pages: &[
+            Page::DataGrid,
+            Page::RemoteGrid,
+            Page::Documents,
+            Page::Diagrams,
+        ],
     },
     Group {
         id: "charts",
@@ -239,6 +247,7 @@ impl Page {
             Page::Board => about("board", "Board", &glyphs::FILE_IMAGE, "Cards in columns, moved by pointer, keys or buttons."),
             Page::Network => about("network", "Network", &glyphs::RESIZE_GRIP, "The tasks of the Project workbench and what each waits for."),
             Page::Documents => about("documents", "Documents", &glyphs::FILE, "A Markdown document with outline, search, charts and plans."),
+            Page::Diagrams => about("diagrams", "Diagrams", &glyphs::FILE_CODE, "Mermaid diagrams and a graph of nodes and links to zoom, pan and fit."),
             Page::Overview => about("overview", "Build and computer", &glyphs::INFO, "What this build is and how it draws."),
             Page::Plot => about("plot", "Plot trial", &glyphs::FILE_CODE, "Four plot scenes to zoom, pan and drag."),
             Page::Video => about("video", "Video", &glyphs::TRIANGLE_RIGHT, "A short clip without sound."),

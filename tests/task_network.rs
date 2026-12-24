@@ -25,6 +25,8 @@ struct App {
     events: Vec<NetworkEvent>,
     data: Loadable<()>,
     dark: bool,
+    /// The width of the page around the view.
+    wide: f32,
 }
 
 fn view(app: &App, _: &mut Cx<App>) -> El {
@@ -35,7 +37,7 @@ fn view(app: &App, _: &mut Cx<App>) -> El {
         .build(app, &kit);
     // Nested beside other elements, as in a page.
     col()
-        .w(SIZE.0 as f32)
+        .w(app.wide)
         .h(SIZE.1 as f32)
         .fill(kit.c.bg_base)
         .padding(12.0)
@@ -104,6 +106,7 @@ fn app() -> App {
         events: Vec::new(),
         data: Loadable::Ready(()),
         dark: false,
+        wide: SIZE.0 as f32,
     }
 }
 
@@ -341,11 +344,27 @@ fn tnw030_without_marks_nothing_can_be_filtered_and_unknown_marks_are_refused() 
     assert!(rt.state.network.critical().tasks.is_empty());
 }
 
+fn chain(count: usize) -> Plan {
+    let tasks = (0..count)
+        .map(|i| task(&format!("t{i}"), &format!("T{i}"), 2, 3))
+        .collect();
+    let links = (1..count)
+        .map(|i| link(&format!("d{i}"), &format!("t{}", i - 1), &format!("t{i}")))
+        .collect();
+    Plan::new(tasks, links).unwrap()
+}
+
 #[test]
 fn tnw022_tnw040_zoom_fit_and_pan_by_keys_buttons_wheel_and_drag() {
     let mut rt = run(app());
     focus(&mut rt);
     let width = |rt: &Runtime<App>| rect(rt, "net/task/research")[2];
+    // The view opens fitted; the steps below start from full size.
+    assert!(rt.state.network.zoom() < 1.0);
+    while rt.state.network.zoom() < 1.0 {
+        typed(&mut rt, "+");
+    }
+    events(&mut rt);
     let full = width(&rt);
     typed(&mut rt, "+");
     assert_eq!(events(&mut rt), [NetworkEvent::ViewChanged]);
@@ -442,17 +461,112 @@ fn tnw051_the_list_reaches_every_task_without_the_picture() {
     }
 }
 
+/// Whether the box of `key` is wholly inside the picture.
+fn inside(rt: &Runtime<App>, key: &str) -> bool {
+    let [x, y, w, h] = rect(rt, "net/graph");
+    let [bx, by, bw, bh] = rect(rt, &format!("net/task/{key}"));
+    bx >= x && by >= y && bx + bw <= x + w && by + bh <= y + h
+}
+
+/// Makes the page around the view another width.
+fn widen(rt: &mut Runtime<App>, wide: f32) {
+    rt.state.wide = wide;
+    settle(rt);
+}
+
+#[test]
+fn tnw026_a_new_view_is_fitted_and_follows_its_pane_until_the_user_moves_it() {
+    let mut rt = run(app());
+    let opened = rt.state.network.zoom();
+    assert!((0.6..1.0).contains(&opened), "{opened}");
+    for key in ["research", "release"] {
+        assert!(inside(&rt, key), "{key}");
+    }
+    // A narrower and a wider pane are fitted anew, without an event.
+    widen(&mut rt, 700.0);
+    let narrow = rt.state.network.zoom();
+    assert!(narrow <= opened);
+    widen(&mut rt, 1000.0);
+    assert_eq!(rt.state.network.zoom(), opened);
+    assert!(events(&mut rt).is_empty());
+    // A selection in view keeps it fitted; a zoom of the user ends that.
+    click(&mut rt, "net/task/copy");
+    widen(&mut rt, 700.0);
+    assert_eq!(rt.state.network.zoom(), narrow);
+    click(&mut rt, "net/toolbar/zoom-in");
+    let chosen = rt.state.network.zoom();
+    widen(&mut rt, 1000.0);
+    assert_eq!(rt.state.network.zoom(), chosen);
+}
+
+#[test]
+fn tnw026_a_small_network_is_not_drawn_above_full_size() {
+    let mut app = app();
+    app.network.set_plan(chain(2)).unwrap();
+    let rt = run(app);
+    assert_eq!(rt.state.network.zoom(), 1.0);
+}
+
+#[test]
+fn tnw026_a_network_too_wide_to_read_opens_at_its_start_with_titles() {
+    let mut app = app();
+    app.network.set_plan(chain(40)).unwrap();
+    let mut rt = run(app);
+    assert_eq!(rt.state.network.zoom(), 0.6);
+    assert!(inside(&rt, "t0"));
+    assert!(rt.find("net/task/t30").is_none());
+    // The host asks for all of it, without an event; the view then keeps it.
+    assert!(rt.state.network.fit());
+    settle(&mut rt);
+    assert_eq!(rt.state.network.zoom(), 0.25);
+    widen(&mut rt, 900.0);
+    assert_eq!(rt.state.network.zoom(), 0.25);
+    assert!(events(&mut rt).is_empty());
+}
+
+#[test]
+fn tnw026_a_selection_out_of_view_and_a_pan_end_the_fitting() {
+    let long = || {
+        let mut app = app();
+        app.network.set_plan(chain(40)).unwrap();
+        app
+    };
+    let kept = |rt: &mut Runtime<App>, key: &str| {
+        let at = rect(rt, &format!("net/task/{key}"))[0];
+        widen(rt, 900.0);
+        widen(rt, 1000.0);
+        rect(rt, &format!("net/task/{key}"))[0] == at
+    };
+    // Selected before the first layout, and later.
+    let mut early = long();
+    assert!(early.network.go_to(&id("t30")));
+    let mut rt = run(early);
+    assert!(inside(&rt, "t30"));
+    assert!(kept(&mut rt, "t30"));
+    let mut rt = run(long());
+    assert!(rt.state.network.go_to(&id("t30")));
+    settle(&mut rt);
+    assert!(kept(&mut rt, "t30"));
+    let mut rt = run(long());
+    let [x, y, ..] = rect(&rt, "net/graph");
+    // A drag that is given up leaves the view fitted; one that moves it does not.
+    rt.pointer_down(x + 500.0, y + 300.0);
+    rt.pointer_move(x + 300.0, y + 300.0);
+    settle(&mut rt);
+    press(&mut rt, Key::Escape);
+    rt.pointer_up(x + 300.0, y + 300.0);
+    settle(&mut rt);
+    assert!(inside(&rt, "t0"));
+    rt.pointer_down(x + 500.0, y + 300.0);
+    rt.pointer_move(x + 300.0, y + 300.0);
+    rt.pointer_up(x + 300.0, y + 300.0);
+    settle(&mut rt);
+    assert_eq!(events(&mut rt), [NetworkEvent::ViewChanged]);
+    assert!(kept(&mut rt, "t2"));
+}
+
 #[test]
 fn tnw003_tnw025_a_large_network_builds_what_is_shown_and_keeps_its_plan_on_refusal() {
-    let chain = |count: usize| {
-        let tasks = (0..count)
-            .map(|i| task(&format!("t{i}"), &format!("T{i}"), 2, 3))
-            .collect();
-        let links = (1..count)
-            .map(|i| link(&format!("d{i}"), &format!("t{}", i - 1), &format!("t{i}")))
-            .collect();
-        Plan::new(tasks, links).unwrap()
-    };
     let mut app = app();
     app.network.set_plan(chain(2_000)).unwrap();
     let refused = app.network.set_plan(chain(2_001));
@@ -517,7 +631,7 @@ fn pictures_of_the_network_in_light_and_dark() {
     let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("target/gallery/task-network");
     for dark in [false, true] {
         let theme = if dark { "dark" } else { "light" };
-        for name in ["plain", "selected", "link", "only", "list", "far"] {
+        for name in ["plain", "selected", "link", "only", "list", "far", "near"] {
             let mut app = marked();
             app.dark = dark;
             let mut rt = run(app);
@@ -529,6 +643,7 @@ fn pictures_of_the_network_in_light_and_dark() {
                 }
                 "only" => click(&mut rt, "net/toolbar/only"),
                 "list" => click(&mut rt, "net/toolbar/list"),
+                "near" => (0..1).for_each(|_| click(&mut rt, "net/toolbar/zoom-in")),
                 "far" => (0..3).for_each(|_| click(&mut rt, "net/toolbar/zoom-out")),
                 _ => {}
             }
