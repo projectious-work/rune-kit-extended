@@ -115,6 +115,38 @@ impl FieldState {
     }
 }
 
+/// The error of the first rule that `value` fails.
+pub(super) fn rule_error(
+    spec: &FieldSpec,
+    value: &FieldValue,
+    values: &Values<'_>,
+) -> Option<FieldError> {
+    if value.is_empty() {
+        return spec.is_required().then_some(FieldError::Required);
+    }
+    let mut rules = spec.rules.iter();
+    rules.find_map(|rule| rule.check(value, values))
+}
+
+impl FieldState {
+    /// A visible field that only holds a value, for rules that read the settings of an object.
+    pub(super) fn holding(spec: FieldSpec, value: FieldValue) -> FieldState {
+        FieldState {
+            initial: value.clone(),
+            value,
+            spec,
+            touched: false,
+            visible: true,
+            check: Check::Unknown,
+            rejected: None,
+        }
+    }
+
+    pub(super) fn hold(&mut self, value: FieldValue) {
+        self.value = value;
+    }
+}
+
 /// The fields of a form, their values and what is known about them.
 #[derive(Clone, Debug)]
 pub struct FormState {
@@ -254,12 +286,7 @@ impl FormState {
     }
 
     fn rule_error(&self, field: &FieldState) -> Option<FieldError> {
-        if field.value.is_empty() {
-            return field.spec.is_required().then_some(FieldError::Required);
-        }
-        let values = Values(&self.fields);
-        let mut rules = field.spec.rules.iter();
-        rules.find_map(|rule| rule.check(&field.value, &values))
+        rule_error(&field.spec, &field.value, &Values(&self.fields))
     }
 
     fn remote_error(field: &FieldState) -> Option<FieldError> {

@@ -26,7 +26,7 @@ pub use design::{
     ShapeRoles, Size, Space, StateRoles, TextRoles, TypeStyle, WidthClass,
 };
 #[cfg(feature = "patterns")]
-pub(in crate::view) use design::{measures, text_roles};
+pub(in crate::view) use design::{Measures, measures, text_roles};
 #[cfg(feature = "document-view")]
 pub use document::DocumentTokens;
 #[cfg(feature = "diagrams")]

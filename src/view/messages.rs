@@ -74,6 +74,26 @@ messages! {
     form_checking: "Checking…",
     /// Shown when a check could not be made; knows `{reason}`.
     form_check_failed: "The value could not be checked: {reason}",
+    /// The name of a property inspector.
+    property_inspector: "Properties",
+    /// The name and hint of the search field of a property inspector.
+    property_search: "Search settings",
+    /// Said of a setting whose value differs between the selected objects.
+    property_mixed: "Mixed values",
+    /// Said of a setting that differs from its default.
+    property_changed: "Changed from the default",
+    /// Said of a setting that cannot be changed.
+    property_read_only: "Read only",
+    /// The button that takes a value back to its default.
+    property_reset: "Reset",
+    /// The name of that button; knows `{label}`.
+    property_reset_of: "Reset {label}",
+    /// The number of changed settings of a group; knows `{count}`.
+    property_changed_count: "{count} changed",
+    /// Shown for a value that does not fit its setting.
+    property_invalid: "This value cannot be shown",
+    /// Shown when no object is selected.
+    property_no_selection: "Nothing is selected",
     /// The title while data is loading.
     loading: "Loading",
     /// The title when there is no data.
