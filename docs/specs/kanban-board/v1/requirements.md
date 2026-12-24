@@ -1,0 +1,70 @@
+# kanban-board: requirements (feature, v1)
+
+Normative, *EARS* style. IDs `KAN-NNN` are unique in this slug and never reused. Names are in `interfaces.toml`,
+which prevails for them.
+
+## Data
+
+- **KAN-001** A board SHALL be columns (identity, title, optional work-in-progress limit) and cards (identity, column,
+  title, optional assignee, labels and due text), all given by the host. The order of the cards of a column SHALL be
+  their order in the host's list.
+- **KAN-002** A repeated identity of a column or a card SHALL give `duplicate_id`, and a card of an unknown column
+  `unknown_id`.
+- **KAN-003** A move SHALL name the card, the place it had and the place it goes to (`RKA-016`); a place is a column
+  and the card it stands before, or the end. Its inverse SHALL exchange the places. Applying a move SHALL give a new
+  board or `unknown_id`; the old board stays.
+
+## Display
+
+- **KAN-010** The view SHALL draw the columns side by side with their title, the number of their cards and, for a
+  column with a limit, count and limit as text. A column at or over its limit SHALL say so in words (and not only by
+  color).
+- **KAN-011** A column without cards SHALL say so, and a board without columns SHALL say so. Long titles SHALL be cut
+  off on screen and stay whole for assistive technology.
+- **KAN-012** Columns that do not fit the width SHALL be reachable by scrolling sideways, each column's cards by
+  scrolling up and down. The selected card and the target of a move SHALL be scrolled into view when keys or buttons
+  change them.
+- **KAN-013** The number of built cards SHALL depend on the visible height, not on the number of cards (`RKA-049`).
+
+## Selection and moving
+
+- **KAN-020** The selected card SHALL be kept by identity. A click or the keys SHALL select it and report
+  `CurrentChanged` once; a new board without it SHALL clear it.
+- **KAN-021** Moving SHALL be off unless the host turns it on. The host SHALL be able to lock cards. A locked card and a
+  card with an open proposal SHALL NOT be moved, and the view SHALL say why.
+- **KAN-022** The user SHALL be able to move a card by dragging it, by keys, and by buttons that need no drag
+  (`RKE-016`). While dragging, a mark SHALL show where the card would be inserted.
+- **KAN-023** While a card is held, the view SHALL say column and position, and the column it would exceed SHALL show
+  that. Picking up, each step by keys or buttons, proposing and cancelling SHALL be announced.
+- **KAN-024** A finished move to another place SHALL report exactly one `Proposed` with a `BoardProposal`; a move to the
+  same place, a cancelled gesture and Escape SHALL report nothing. The view SHALL change no card.
+- **KAN-025** A limit SHALL NOT prevent a move.
+
+## Answers and late updates
+
+- **KAN-030** A pending card SHALL stay where the host has it and show the column it is proposed to go to. The host
+  SHALL answer with `accept` or `reject` by the proposal's number; a repeated or unknown number SHALL be `Stale`.
+- **KAN-031** A refusal SHALL be shown with the host's reason until it is dismissed or the next move starts.
+- **KAN-032** A new board in which the held card is gone or in another column, the target column is gone, or the
+  neighbor of the target left it SHALL cancel the move with a message and report nothing. A new board without the card
+  of an open proposal SHALL drop that proposal.
+
+## Access
+
+- **KAN-040** The board SHALL be one focusable element with role, name and summary; columns SHALL be lists with a name
+  that says their count and limit, cards items with title and facts, the selected card marked (`RKA-045`).
+- **KAN-041** The keys SHALL be those of `keys`. Where moving is off, the moving keys SHALL do nothing.
+
+## Security and data
+
+**External surfaces and trust boundaries (*STRIDE*):** columns, cards and reasons of the host may come from anyone.
+*Tampering:* the view only proposes (`KAN-024`). *Elevation of privilege:* `editable` and locks are a matter of the
+interface and no authorization; the host SHALL authorize each proposal. *Denial of service:* a frame costs what is
+visible and the number of columns; an index is built once per board. Texts are drawn as plain text, never interpreted;
+identities cannot form keys of other elements. *Information disclosure:* errors name identities only (`RKA-060`).
+*Spoofing* and *repudiation* do not apply: events stay in the process and the view keeps no history.
+
+**Data and class:** titles, names and dates as given by the host, in memory only; class set by the host.
+**Retention and deletion:** nothing is stored. **Secrets, authentication, cryptography:** none.
+
+**Rules that do not apply (`PRF-036`):** `SDC-017` (no connections) and `SDC-018` (no cryptography).

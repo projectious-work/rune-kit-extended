@@ -1,6 +1,7 @@
 //! Module `view.patterns`: navigation, the presets for loading, empty and failed data
 //! (`navigation-and-states`), forms (`forms-and-validation`), the command palette
-//! (`command-palette`) and the property inspector (`property-inspector`).
+//! (`command-palette`), the property inspector (`property-inspector`) and the Kanban board
+//! (`kanban-board`).
 //!
 //! The components hold no state: the host passes the page, the path, the steps or the form and
 //! applies or ignores what the handler reports.
@@ -16,6 +17,7 @@ mod conflict;
 mod connection;
 mod form;
 mod inspector;
+mod kanban;
 mod pagination;
 mod permission;
 mod save;
@@ -37,6 +39,12 @@ pub use form::{Form, FormEdits};
 #[cfg(feature = "stories")]
 pub(super) use inspector::story_inspector;
 pub use inspector::{PropertyInspector, PropertyInspectorEvent, PropertyInspectorState};
+#[cfg(feature = "stories")]
+pub(super) use kanban::story_board;
+pub use kanban::{
+    Board, BoardCard, BoardColumn, BoardEvent, BoardProposal, BoardState, CardMove, KanbanBoard,
+    Place,
+};
 pub use pagination::Pagination;
 pub use permission::PermissionNotice;
 pub use save::{SaveState, SaveStatus};

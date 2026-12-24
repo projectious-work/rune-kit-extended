@@ -30,6 +30,64 @@ macro_rules! messages {
 }
 
 messages! {
+    /// The name of a Kanban board.
+    kanban_board: "Board",
+    /// The summary of a board.
+    kanban_summary: "Cards: {cards}, columns: {columns}",
+    /// A board without columns.
+    kanban_no_columns: "No columns",
+    /// A column without cards.
+    kanban_no_cards: "No cards",
+    /// The number of cards of a column without a limit that has one card.
+    kanban_one_card: "1 card",
+    /// The number of cards of a column without a limit.
+    kanban_count: "{count} cards",
+    /// The number of cards of a column below its limit.
+    kanban_of_limit: "{count} of {limit}",
+    /// The number of cards of a column at its limit.
+    kanban_full: "{count} of {limit}, at the limit",
+    /// The number of cards of a column over its limit.
+    kanban_over: "{count} of {limit}, over the limit",
+    /// The due text of a card.
+    kanban_due: "Due {date}",
+    /// The name of the line of buttons that move a card.
+    kanban_toolbar: "Moving cards",
+    /// The button that picks up the selected card.
+    kanban_move: "Move",
+    /// The button that moves the held card to the column before.
+    kanban_left: "Left",
+    /// The button that moves the held card to the next column.
+    kanban_right: "Right",
+    /// The button that moves the held card up.
+    kanban_up: "Up",
+    /// The button that moves the held card down.
+    kanban_down: "Down",
+    /// The button that proposes the move.
+    kanban_drop: "Drop",
+    /// The button that puts the held card back.
+    kanban_cancel: "Cancel",
+    /// Where the held card would go.
+    kanban_place: "{title}: {column}, position {at} of {count}",
+    /// What is said when a card is picked up.
+    kanban_picked: "Picked up {value}. Enter drops, Escape cancels",
+    /// What is said when a move waits for the host.
+    kanban_proposed: "Proposed, waiting for an answer: {value}",
+    /// What is said when a move is cancelled.
+    kanban_cancelled: "Cancelled",
+    /// A card whose move waits for the host.
+    kanban_waiting: "Waiting: to {column}",
+    /// A card that cannot be moved.
+    kanban_locked: "Locked",
+    /// The message for a move that the host rejected.
+    kanban_rejected: "Not moved, {title}: {reason}",
+    /// Why a locked card stays.
+    kanban_is_locked: "{title} is locked",
+    /// Why a card with an open proposal stays.
+    kanban_is_waiting: "{title} waits for an answer",
+    /// The message when the host's board ends a move.
+    kanban_changed: "The board changed; the move was cancelled",
+    /// The button that closes a message of a board.
+    kanban_dismiss: "Dismiss",
     /// The name of the page navigation.
     pagination: "Pages",
     /// The button for the page before.
