@@ -860,6 +860,39 @@ messages! {
     plan_lanes: "Lanes: {count}",
     /// Today, by its date, on a roadmap.
     plan_today_on: "Today, {date}",
+    /// Zooms into the network of tasks.
+    network_zoom_in: "Zoom in",
+    /// Zooms out of the network.
+    network_zoom_out: "Zoom out",
+    /// The button that shows the whole network.
+    network_fit: "Fit",
+    /// The switch that shows critical tasks and links only.
+    network_only: "Critical only",
+    /// The button that selects the critical task or link before.
+    network_previous: "Previous critical",
+    /// The button that selects the next critical task or link.
+    network_next: "Next critical",
+    /// The switch that shows the tasks as a list.
+    network_list: "Show as list",
+    /// The title of that list.
+    network_list_title: "Tasks of the network",
+    /// The name of a task of the network.
+    network_task: "{title}, {kind}, {when}, {progress}% done",
+    /// What the name of a critical task or link says.
+    network_critical: "critical",
+    /// The summary task that a task is part of.
+    network_part_of: "part of {title}",
+    /// The tasks that a task depends on.
+    network_before: "predecessors: {list}",
+    /// The tasks that depend on a task.
+    network_after: "successors: {list}",
+    /// The name of a link; knows `{type}` and `{lag}`.
+    network_link: "Link from {from} to {to}, {type}{lag}",
+    /// The summary of a network.
+    network_summary: "Tasks: {tasks}, links: {links}, critical: {critical}",
+    /// The signs on links for finish to start, start to start, finish to finish and start to finish,
+    /// separated by spaces.
+    network_signs: "FS SS FF SF",
 }
 
 impl KitExt for Messages {

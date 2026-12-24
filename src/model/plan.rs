@@ -3,7 +3,8 @@
 //! A [`Plan`] is valid by construction. It is data only: [`Plan::schedule`] computes where its
 //! tasks stand in a time zone, and [`draw`] which shapes show them. [`Plan::with_resources`] adds
 //! who works on them; [`Loads`] adds up that work, [`lay_week`] lays out a week of a calendar and
-//! [`pack`] the rows of a roadmap (`planning-views`). A [`Baseline`] holds planned dates to
+//! [`pack`] the rows of a roadmap (`planning-views`);
+//! [`Network`] lays out the dependencies as a network (`task-network`). A [`Baseline`] holds planned dates to
 //! compare a plan against (`gantt-view`).
 
 use std::collections::HashMap;
@@ -17,6 +18,7 @@ mod grips;
 mod layout;
 mod load;
 mod month;
+mod network;
 mod resource;
 mod roadmap;
 mod schedule;
@@ -27,6 +29,8 @@ mod tests;
 mod tests_baseline;
 #[cfg(test)]
 mod tests_edit;
+#[cfg(test)]
+mod tests_network;
 #[cfg(test)]
 mod tests_props;
 #[cfg(test)]
@@ -40,6 +44,10 @@ pub use load::{Bucket, Cause, Loads};
 #[cfg(test)]
 pub(crate) use month::CHECKS;
 pub use month::{DayItem, Segment, WeekLayout, lay_week, week_start};
+pub use network::{
+    Critical, MOST_NETWORK_LINKS, MOST_NETWORK_TASKS, Network, NetworkFrame, NetworkLink,
+    NetworkNode, NetworkStep,
+};
 pub use resource::{Assignment, Resource, Units};
 pub use roadmap::{Lane, Mark, RoadRow, default_lanes, pack};
 pub use schedule::{Kind, Scheduled};
