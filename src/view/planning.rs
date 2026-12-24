@@ -5,7 +5,8 @@
 //! [`GanttState`] and gets a [`GanttEvent`] for each thing the user did. The view changes no task:
 //! with [`GanttView::editable`] it proposes changes (`gantt-editing`), which the host answers.
 //!
-//! [`ResourceView`], [`CalendarView`] and [`RoadmapView`] show the same plan for reading. All
+//! [`ResourceView`], [`CalendarView`], [`RoadmapView`] and [`NetworkView`] show the same plan
+//! for reading; the last as a network of its dependencies (`task-network`). All
 //! share the selection by the identity of the task: each state has `current` and `go_to`.
 //!
 //! [`Plan`]: crate::model::plan::Plan
@@ -20,6 +21,9 @@ mod gantt;
 #[cfg(feature = "stories")]
 mod gantt_story;
 mod link;
+mod network;
+mod network_state;
+mod network_text;
 mod parts;
 mod resource;
 mod resource_state;
@@ -47,10 +51,12 @@ pub use edit::PlanProposal;
 pub use gantt::GanttView;
 #[cfg(feature = "stories")]
 pub(in crate::view) use gantt_story::{story_gantt, story_gantt_editing};
+pub use network::NetworkView;
+pub use network_state::{NetworkEvent, NetworkItem, NetworkState};
 pub use resource::ResourceView;
 pub use resource_state::{BucketSize, ResourceEvent, ResourceState};
 pub use roadmap::RoadmapView;
 pub use roadmap_state::{RoadmapEvent, RoadmapLevel, RoadmapState};
 pub use state::{GanttEvent, GanttState, Zoom};
 #[cfg(feature = "stories")]
-pub(in crate::view) use story::{story_calendar, story_resources, story_roadmap};
+pub(in crate::view) use story::{story_calendar, story_network, story_resources, story_roadmap};

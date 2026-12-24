@@ -1,7 +1,7 @@
 //! What planning views need of Rune's drawing and input interfaces: the drawing of a calendar
 //! axis, the wheel beside it and clipping.
 
-use rune::{El, Tx, canvas, canvas_with, el};
+use rune::{Color, El, Tx, canvas, canvas_with, el};
 use rune_kit::Kit;
 
 use super::input::{wheel, wire};
@@ -23,6 +23,17 @@ pub(crate) fn plan_picture(key: String, kit: &Kit, primitives: &[Primitive]) -> 
         .clip_rounded(0.0)
         .a11y_hidden()
         .child(drawing)
+}
+
+/// A drawing over its parent in which the lines between tasks have `color` instead of their own:
+/// the critical links of a network.
+pub(crate) fn lines_in(key: String, kit: &Kit, primitives: &[Primitive], color: Color) -> El {
+    canvas(shape(primitives, &Paints::of(kit).with_dependency(color)))
+        .key(key)
+        .absolute(0.0, 0.0)
+        .w_full()
+        .h_full()
+        .a11y_hidden()
 }
 
 /// A dashed line of this width along the edges of the parent, in the paint role `pending`, which
