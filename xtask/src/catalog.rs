@@ -8,9 +8,9 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
 /// Path of the architecture catalog, relative to the repository root.
-pub const ARCHITECTURE: &str = "docs/specs/rune-kit-extended-architecture/v2/interfaces.toml";
+pub const ARCHITECTURE: &str = "docs/specs/rune-kit-extended-architecture/v3/interfaces.toml";
 /// Path of the catalog of `workspace-and-checks`, relative to the repository root.
-pub const FEATURE: &str = "docs/specs/workspace-and-checks/v2/interfaces.toml";
+pub const FEATURE: &str = "docs/specs/workspace-and-checks/v3/interfaces.toml";
 
 /// A layer of the crate (`[[layer]]` in the catalog).
 #[derive(Debug, Clone)]
@@ -97,6 +97,8 @@ pub struct Catalog {
     pub target_dev_dependencies: BTreeMap<String, toml::Table>,
     /// `manifest.jiff_features`: the features that enable `dep:jiff`.
     pub jiff_enabled_by: BTreeSet<String>,
+    /// `manifest.serde_features`: the features that enable `dep:serde`.
+    pub serde_enabled_by: BTreeSet<String>,
     /// The feature catalog's `profile.values`.
     pub profile: toml::Table,
     /// The feature catalog's `linux_targets`.
@@ -320,6 +322,9 @@ pub fn load(root: &Path) -> Result<Catalog, String> {
         dependencies: dependency_lines(manifest, "dependencies", &rune_git, &rune_rev)?,
         dev_dependencies: dependency_lines(manifest, "dev_dependencies", &rune_git, &rune_rev)?,
         jiff_enabled_by: strings(manifest, "jiff_features", &manifest_what)?
+            .into_iter()
+            .collect(),
+        serde_enabled_by: strings(manifest, "serde_features", &manifest_what)?
             .into_iter()
             .collect(),
         rune_git,

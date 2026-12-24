@@ -240,12 +240,16 @@ pub fn build_settings(ctx: &Ctx) -> Outcome {
 }
 
 /// What a catalog feature must enable, exactly: its `enables`, `rune-kit/<f>` for its
-/// `rune_kit_features`, and `dep:jiff` when `manifest.jiff_features` lists it (`WSC-004`).
+/// `rune_kit_features`, and `dep:jiff` or `dep:serde` when `manifest.jiff_features` or
+/// `manifest.serde_features` lists it (`WSC-004`).
 fn expected_feature(ctx: &Ctx, f: &crate::catalog::Feature) -> BTreeSet<String> {
     let mut want: BTreeSet<String> = f.enables.iter().cloned().collect();
     want.extend(f.rune_kit_features.iter().map(|k| format!("rune-kit/{k}")));
     if ctx.catalog.jiff_enabled_by.contains(&f.name) {
         want.insert("dep:jiff".into());
+    }
+    if ctx.catalog.serde_enabled_by.contains(&f.name) {
+        want.insert("dep:serde".into());
     }
     want
 }

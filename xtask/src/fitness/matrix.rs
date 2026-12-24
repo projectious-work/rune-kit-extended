@@ -61,7 +61,10 @@ fn check(ctx: &Ctx, args: &[&str]) -> Result<Vec<String>, String> {
     Ok(problems)
 }
 
-fn tree_has(ctx: &Ctx, feature: &str, package: &str) -> Result<bool, String> {
+/// Whether `package` is in the normal dependency tree with `feature` alone, down to `depth` levels
+/// below the crate, or anywhere without a depth.
+fn tree_has(ctx: &Ctx, feature: &str, package: &str, depth: Option<u8>) -> Result<bool, String> {
+    let depth = depth.map(|d| format!("--depth={d}"));
     let out = cargo(ctx)
         .args([
             "tree",
@@ -77,6 +80,7 @@ fn tree_has(ctx: &Ctx, feature: &str, package: &str) -> Result<bool, String> {
             "--features",
             feature,
         ])
+        .args(depth)
         .output()
         .map_err(|e| format!("cargo tree: {e}"))?;
     if !out.status.success() {
@@ -128,18 +132,27 @@ pub fn feature_matrix(ctx: &Ctx) -> Outcome {
                         .any(|k| k == "markdown" || k == "mermaid")
             })
         });
-        if tree_has(ctx, &f.name, "jiff")? != needs_jiff {
+        if tree_has(ctx, &f.name, "jiff", None)? != needs_jiff {
             out.push(Violation::general(format!(
                 "feature {}: jiff must {}be in the tree",
                 f.name,
                 if needs_jiff { "" } else { "not " }
             )));
         }
-        if tree_has(ctx, &f.name, "rune-markdown")? != needs_markdown {
+        if tree_has(ctx, &f.name, "rune-markdown", None)? != needs_markdown {
             out.push(Violation::general(format!(
                 "feature {}: rune-markdown must {}be in the tree",
                 f.name,
                 if needs_markdown { "" } else { "not " }
+            )));
+        }
+        // Rune may use serde itself, so only the crate's own dependencies count.
+        let needs_serde = ctx.catalog.closure(&f.name).contains("serde");
+        if tree_has(ctx, &f.name, "serde", Some(1))? != needs_serde {
+            out.push(Violation::general(format!(
+                "feature {}: serde must {}be a direct dependency",
+                f.name,
+                if needs_serde { "" } else { "not " }
             )));
         }
     }

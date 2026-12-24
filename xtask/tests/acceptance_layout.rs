@@ -1,8 +1,8 @@
 //! Static acceptance tests of the workspace layout, written from the specification
-//! `workspace-and-checks@v1`, updated to the manifest of `workspace-and-checks@v2`.
+//! `workspace-and-checks@v1`, updated to the manifest of `workspace-and-checks@v3`.
 //!
 //! They read files of the repository and compare them with the values of the feature catalog
-//! (`docs/specs/workspace-and-checks/v2/interfaces.toml`, copied here as constants) and of the
+//! (`docs/specs/workspace-and-checks/v3/interfaces.toml`, copied here as constants) and of the
 //! architecture catalog, which they read: journey J1 steps 2 to 4 and `WSC-001` to `WSC-011`.
 
 #![expect(
@@ -14,7 +14,7 @@ use std::collections::BTreeSet;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-const CATALOG: &str = "docs/specs/rune-kit-extended-architecture/v2/interfaces.toml";
+const CATALOG: &str = "docs/specs/rune-kit-extended-architecture/v3/interfaces.toml";
 const RUNE_GIT: &str = "https://github.com/anomalyco/rune";
 const LINUX_TARGETS: [&str; 2] = ["x86_64-unknown-linux-gnu", "aarch64-unknown-linux-gnu"];
 const LINKER: &str = "scripts/cc-lld.sh";
@@ -265,7 +265,7 @@ fn manifest_has_dependencies() {
     let names: BTreeSet<String> = deps.keys().cloned().collect();
     assert_eq!(
         names,
-        set(&["rune", "rune-kit", "jiff", "thiserror"]),
+        set(&["rune", "rune-kit", "jiff", "serde", "thiserror"]),
         "expected exactly the dependencies of `manifest`"
     );
 
@@ -293,6 +293,11 @@ fn manifest_has_dependencies() {
         set(&["std", "tzdb-bundle-always"]),
         "expected jiff with the features std and tzdb-bundle-always"
     );
+
+    let serde = table(deps, "serde");
+    assert_eq!(str_of(serde, "version"), Some("1"));
+    assert_eq!(bool_of(serde, "optional"), Some(true));
+    assert_eq!(str_set(serde.get("features")), set(&["derive"]));
 
     let thiserror = match get(deps, "thiserror") {
         toml::Value::String(v) => v.clone(),
@@ -389,6 +394,16 @@ fn jiff_is_enabled_by_time_features() {
             list.contains("dep:jiff") || list.contains("jiff"),
             "expected the feature {f} to enable jiff, found {list:?}"
         );
+    }
+}
+
+/// WSC-004 (J7 step 1): the feature `serde` and no other enables `dep:serde`.
+#[test]
+fn serde_is_enabled_by_its_feature_only() {
+    let m = manifest();
+    for (name, list) in table(&m, "features") {
+        let enables = str_set(Some(list)).contains("dep:serde");
+        assert_eq!(enables, name == "serde", "feature {name}");
     }
 }
 
