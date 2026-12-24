@@ -860,6 +860,56 @@ messages! {
     plan_lanes: "Lanes: {count}",
     /// Today, by its date, on a roadmap.
     plan_today_on: "Today, {date}",
+    /// The name of a diagram that the host gives no title.
+    diagram_label: "Diagram",
+    /// Why a diagram of an unknown type is shown as text.
+    diagram_unsupported: "This type of diagram cannot be drawn",
+    /// Why a diagram with too many parts is shown as text.
+    diagram_too_many: "The diagram has too many parts to draw",
+    /// Why a diagram with too deep nesting is shown as text.
+    diagram_too_deep: "The diagram is nested too deeply to draw",
+    /// Why a diagram that cannot be laid out is shown as text.
+    diagram_too_complex: "The diagram is too complex to lay out",
+    /// Why a text without anything to draw is shown as text.
+    diagram_nothing: "Nothing in this text can be drawn",
+    /// Why a diagram is shown as text when the renderer is missing.
+    diagram_unavailable: "The diagram renderer is not available",
+    /// The name of the shown text of a diagram.
+    diagram_source: "Diagram text",
+    /// The name of the buttons that zoom.
+    diagram_zoom: "Zoom",
+    /// The button that zooms out.
+    diagram_zoom_out: "Zoom out",
+    /// The button that zooms in.
+    diagram_zoom_in: "Zoom in",
+    /// The button that fits everything into the pane.
+    diagram_fit: "Fit",
+    /// The button that shows the natural size.
+    diagram_natural: "Actual size",
+    /// The scale of a view; knows `{percent}`.
+    diagram_scale: "{percent}%",
+    /// A node or link with an error.
+    graph_error: "error",
+    /// The name of a link; knows `{from}` and `{to}`.
+    graph_link: "Link from {from} to {to}",
+    /// The nodes a node links to; knows `{names}`.
+    graph_to: "links to {names}",
+    /// The nodes that link to a node; knows `{names}`.
+    graph_from: "linked from {names}",
+    /// Names that a sentence leaves out; knows `{count}`.
+    graph_and_more: "and {count} more",
+    /// What a graph says without a selection.
+    graph_nothing_selected: "Nothing selected",
+    /// The name of the list of the nodes of a graph.
+    graph_list: "Nodes",
+    /// Which nodes a list shows; knows `{first}`, `{last}` and `{count}`.
+    graph_range: "{first} to {last} of {count}",
+    /// The button for the nodes before those of a list.
+    graph_previous: "Previous nodes",
+    /// The button for the nodes after those of a list.
+    graph_next: "Next nodes",
+    /// What a graph says when it does not draw all that is in the pane.
+    graph_not_all: "Not all nodes and links are drawn; zoom in",
     /// Zooms into the network of tasks.
     network_zoom_in: "Zoom in",
     /// Zooms out of the network.

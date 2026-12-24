@@ -55,6 +55,7 @@ pub use kanban::{
     Board, BoardCard, BoardColumn, BoardEvent, BoardProposal, BoardState, CardMove, KanbanBoard,
     Place,
 };
+#[cfg(feature = "stories")]
 pub(super) use number_input::story_number;
 pub use number_input::{NumberDraft, NumberEvent, NumberInput, NumberReading, number_format};
 pub use pagination::Pagination;

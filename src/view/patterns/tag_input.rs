@@ -518,4 +518,5 @@ pub(in crate::view) fn story_tags(kit: &Kit) -> El {
         .hint("Enter or a comma adds one.")
         .on_event(|s: &mut TagDraft| s, |_, _, _| {})
         .build(kit)
+        .inert()
 }

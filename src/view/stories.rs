@@ -7,6 +7,8 @@ use rune_kit::Kit;
 // Every feature with a token group enables `patterns`.
 #[cfg(feature = "patterns")]
 mod design;
+#[cfg(feature = "diagrams")]
+mod diagrams;
 #[cfg(feature = "patterns")]
 mod patterns;
 #[cfg(feature = "planning")]
@@ -89,6 +91,8 @@ pub fn stories() -> Vec<Story> {
         #[cfg(feature = "planning")]
         all.extend(planning::stories());
         all.extend(design::stories());
+        #[cfg(feature = "diagrams")]
+        all.extend(diagrams::stories());
         #[cfg(any(feature = "workbench", feature = "planning", feature = "document-view"))]
         all.extend(views::stories());
         // A stable sort: within a feature the specimen comes before the components. A feature

@@ -41,6 +41,11 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - Gallery pages `delivery`, `board` and `network`, and on the page `forms` the advanced inputs: a number, tags, two
   lists, a tree that loads and a place for files.
+- `DocumentLimits::diagram_bytes`: with the feature `diagrams`, a document with a longer Mermaid diagram is refused
+  before it is laid out.
+- Diagram and graph views (`diagram-view@v1`, feature `diagrams`): `DiagramView` draws Mermaid text with limits,
+  zoom, pan and fit and shows the text with the reason where it cannot be drawn; `GraphView` shows nodes and links
+  at the host's positions, with selection, a walk along links by keyboard and a list of the nodes.
 - Delivery charts (`charts-statistical`): burn-down, burn-up, cumulative flow, cycle time and throughput from plain
   records of work items, with a report of the records that were left out.
 - `KanbanBoard` (feature `patterns`): cards in columns with work-in-progress limits, moved by pointer, keys or
