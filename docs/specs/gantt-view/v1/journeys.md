@@ -1,0 +1,39 @@
+# gantt-view: acceptance journeys (feature, v1)
+
+## J1 Read a plan
+
+1. A plan with two phases, tasks, a milestone and dependencies of all four types. The tree shows titles and dates; the
+   phases span their tasks and show their weighted progress (`GNT-004`, `GNT-005`, `GNT-020`, `GNT-021`).
+2. Each row names title, kind, dates, progress and dependencies (`GNT-041`, `GNT-043`).
+3. With a work calendar and today, weekends are shaded and today has a line; without them neither (`GNT-023`,
+   `GNT-024`).
+
+## J2 By keyboard
+
+1. Tab to the rows; Down, End, Home: the current row moves and is announced (`GNT-030`, `GNT-042`).
+2. Left folds a phase: its rows and lines go, one `Folded`. Right opens it. Space does both.
+3. `+`, `-` change the zoom; Shift+Right pans; Enter goes to the task; T goes to today (`GNT-025`, `GNT-026`,
+   `GNT-031`).
+
+## J3 By pointer
+
+1. Press a row or a bar: it becomes current. Press the triangle: fold.
+2. Drag the axis: both sides move; one `ViewportChanged` at the end. The wheel over the tree scrolls both
+   (`GNT-020`, `GNT-032`).
+3. The zoom buttons and "Go to task" do what the keys do.
+
+## J4 Many tasks
+
+1. 10,000 tasks: only the shown rows are built. Go to the last task: it is shown and current (`GNT-026`, `GNT-027`).
+
+## J5 Bad data and states
+
+1. Each error of `errors` is returned with its code; a chain of 100,000 parents does not overflow (`GNT-001`,
+   `GNT-007`, `GNT-008`).
+2. Loading, empty and failed show their presets (`GNT-029`).
+
+## J6 Compare with a baseline
+
+1. The host sets a baseline: the rows of the dated tasks say the planned dates and the deviation in days, and thin
+   marks stand below their bars; a task without planned dates shows nothing (`GNT-050`, `GNT-052`).
+2. The button hides and shows it, one `BaselineShown` each time (`GNT-051`). Another plan leaves it (`GNT-014`).
