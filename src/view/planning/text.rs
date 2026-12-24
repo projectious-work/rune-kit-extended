@@ -87,11 +87,12 @@ pub(super) fn lag(minutes: i64, messages: &Messages) -> String {
 fn depends(state: &GanttState, at: usize, messages: &Messages) -> Option<String> {
     let plan = state.plan();
     let list: Vec<String> = plan
-        .dependencies()
+        .incoming(at)
         .iter()
-        .zip(plan.links())
-        .filter(|(_, link)| link[1] == at)
-        .map(|(dependency, link)| {
+        .map(|&index| {
+            #[cfg(test)]
+            LOOKED.set(LOOKED.get() + 1);
+            let (dependency, link) = (&plan.dependencies()[index], plan.links()[index]);
             let kind = kind_name(dependency.dependency_kind(), messages);
             let lag = lag(dependency.lag(), messages);
             let title = plan.tasks()[link[0]].title();
@@ -185,4 +186,37 @@ pub(super) fn summary(state: &GanttState, messages: &Messages, dates: &Dates) ->
         &messages.gantt_plan,
         &[("count", &count), ("start", &start), ("end", &end)],
     )
+}
+
+#[cfg(test)]
+thread_local! {
+    /// How many dependencies a row name looked at, for the test of the work.
+    static LOOKED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+#[cfg(test)]
+mod work {
+    use super::*;
+    use crate::model::base::Id;
+    use crate::model::plan::{Dependency, Plan, Task};
+    use crate::model::time::Zone;
+
+    #[test]
+    fn gnt041_a_row_name_looks_only_at_its_own_dependencies() {
+        let id = |at: usize| Id::new(format!("t{at}"));
+        let day = Date::new(2026, 3, 2).unwrap();
+        let next = Date::new(2026, 3, 3).unwrap();
+        let tasks = (0..1_000)
+            .map(|at| Task::days(id(at), format!("T{at}"), day, next))
+            .collect();
+        let links = (1..1_000)
+            .map(|at| Dependency::new(Id::new(format!("d{at}")), id(at - 1), id(at)))
+            .collect();
+        let plan = Plan::new(tasks, links).unwrap();
+        let state = GanttState::new("g", plan, Zone::utc());
+        LOOKED.set(0);
+        let said = depends(&state, 500, &Messages::default()).unwrap();
+        assert!(said.contains("T499"), "{said}");
+        assert_eq!(LOOKED.get(), 1);
+    }
 }

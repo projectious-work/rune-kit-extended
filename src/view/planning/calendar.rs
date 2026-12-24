@@ -11,7 +11,7 @@ use super::common::{
 use super::parts::{button, words};
 use super::text::Dates;
 use crate::model::base::{Id, Loadable};
-use crate::model::plan::{DayItem, Segment, WeekLayout, lay_week};
+use crate::model::plan::{DayItem, Segment};
 use crate::model::time::Date;
 use crate::view::messages::{Messages, fill};
 use crate::view::patterns::loadable;
@@ -414,9 +414,9 @@ fn bar<S: 'static>(link: &Ties<S>, draw: &Draw<'_>, week: i64, segment: Segment)
 
 /// One week: its days and the bars across them.
 fn week<S: 'static>(link: &Ties<S>, draw: &Draw<'_>, start: i64) -> El {
-    let ranges = draw.state.spans().overlapping(start, start + 7);
-    let WeekLayout { bars, days } = lay_week(&ranges, start, draw.lanes);
-    let cells = days
+    let laid = draw.state.week(start, draw.lanes);
+    let cells = laid
+        .days
         .iter()
         .zip(0..)
         .map(|(item, column)| cell(link, draw, (start, column), item));
@@ -424,7 +424,7 @@ fn week<S: 'static>(link: &Ties<S>, draw: &Draw<'_>, start: i64) -> El {
         .role("row")
         .absolute(0.0, 0.0)
         .children(cells.collect::<Vec<_>>());
-    let bars = bars.into_iter().map(|b| bar(link, draw, start, b));
+    let bars = laid.bars.iter().map(|&b| bar(link, draw, start, b));
     clip(
         el().w(draw.width * 7.0)
             .h(draw.height)
@@ -590,5 +590,39 @@ impl<S: 'static> CalendarView<S> {
             grid = grid.active_descendant(format!("{}/day/{}", state.key, state.day));
         }
         grid
+    }
+}
+
+#[cfg(test)]
+mod work {
+    use rune::{Env, Runtime};
+
+    use super::*;
+    use crate::model::plan::{CHECKS, Plan, Task};
+    use crate::model::time::Zone;
+
+    fn view(state: &CalendarState, _: &mut rune::Cx<CalendarState>) -> El {
+        let view = CalendarView::new("Month", |s| s, |s| s);
+        view.build(state, &Kit::neutral(false))
+    }
+
+    #[test]
+    fn plv054_weeks_are_laid_out_when_the_data_change_not_in_each_frame() {
+        let day = |d| Date::new(2026, 3, d).unwrap();
+        let tasks = (0..500)
+            .map(|at| Task::days(Id::new(format!("t{at}")), "Task", day(2), day(7)))
+            .collect();
+        let plan = Plan::new(tasks, Vec::new()).unwrap();
+        let state = CalendarState::new("cal", plan, Zone::utc());
+        let mut rt = Runtime::new(state, view, (900.0, 600.0), Env::new(false, 1.0));
+        let frame = |rt: &mut Runtime<CalendarState>| {
+            rt.invalidate();
+            rt.frame(1.0 / 60.0);
+        };
+        (0..4).for_each(|_| frame(&mut rt));
+        assert!(CHECKS.get() > 0);
+        CHECKS.set(0);
+        (0..4).for_each(|_| frame(&mut rt));
+        assert_eq!(CHECKS.get(), 0);
     }
 }
