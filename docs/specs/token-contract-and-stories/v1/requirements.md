@@ -8,7 +8,9 @@ values are in `interfaces.toml`, which prevails for them. **Group** means a type
 
 - **TCS-001** The module `view.tokens` SHALL provide the groups of `token_group` with exactly the fields and
   types given there, and derive the traits of `tokens.derives`.
-- **TCS-002** Each group SHALL be compiled where its feature is enabled, and only there.
+- **TCS-002** Each group SHALL be compiled where its feature is enabled, and only there. `ChartTokens` and
+  `PlanningTokens` are one exception: the plot surface, which charts and planning views share, draws with both, so
+  either of `charts-core` and `planning` compiles both, each with its specimen.
 - **TCS-003** Each group SHALL implement `rune_kit::KitExt`. `derive` SHALL give each field the value of its
   `derive` entry, taken from the `Kit` it gets.
 - **TCS-004** When a `Kit` carries a group that a theme set with `Kit::with_ext`, `Kit::ext` SHALL return that

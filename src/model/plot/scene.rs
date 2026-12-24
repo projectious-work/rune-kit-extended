@@ -193,6 +193,11 @@ fn fingerprint(primitives: &[Primitive]) -> u64 {
                 hash_points(&[*at], h);
                 (size.to_bits(), shape_number(*shape), role).hash(h);
             }
+            Primitive::Area { points, base, role } => {
+                points.len().hash(h);
+                hash_points(points, h);
+                (base.to_bits(), role).hash(h);
+            }
         }
     }
     state.finish()

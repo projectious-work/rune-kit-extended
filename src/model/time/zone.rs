@@ -1,0 +1,43 @@
+//! The time zone of a view (`GNT-009`). Its rules come from the database built into the release
+//! (`RKA-037`); the system's zone is never read (`RKA-036`).
+
+use jiff::tz::TimeZone;
+
+use super::{Date, Instant};
+use crate::model::base::ModelError;
+
+/// The length of a day of wall-clock time, in milliseconds.
+pub const DAY_MS: i64 = 86_400_000;
+
+/// A time zone that the host names.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Zone(TimeZone);
+
+impl Zone {
+    /// Coordinated universal time.
+    pub fn utc() -> Zone {
+        Zone(TimeZone::UTC)
+    }
+
+    /// The zone with this name, such as `Europe/Berlin`.
+    ///
+    /// # Errors
+    ///
+    /// [`ModelError::UnknownZone`] for a name that the built-in database does not have.
+    pub fn new(name: &str) -> Result<Zone, ModelError> {
+        TimeZone::get(name)
+            .map(Zone)
+            .map_err(|_| ModelError::UnknownZone)
+    }
+
+    /// The date and the time of day of an instant here, as wall-clock milliseconds since
+    /// 1970-01-01 00:00: every day counts as 24 hours, also one with a change of the clock.
+    pub fn wall_millis(&self, instant: Instant) -> i64 {
+        let local = self.0.to_datetime(instant.0);
+        let seconds = i64::from(local.hour()) * 3600
+            + i64::from(local.minute()) * 60
+            + i64::from(local.second());
+        let millis = i64::from(local.millisecond());
+        Date(local.date()).day_number() * DAY_MS + seconds * 1000 + millis
+    }
+}

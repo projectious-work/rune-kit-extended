@@ -5,17 +5,22 @@
 #![cfg(feature = "data-grid")]
 
 use std::ops::Range;
+use std::path::Path;
 
 use rune_kit_extended::model::base::{Applied, Id, Loadable, RequestId};
 use rune_kit_extended::model::grid::{
     Aggregate, CellValue, ColumnSpec, ColumnView, Decimal, Delimiter, Editor, Filter, FilterSpec,
-    RowSource, SortSpec, ViewConfig,
+    RowSource, SortSpec, ViewConfig, WriteOptions,
 };
-use rune_kit_extended::rune::{Cx, El, Env, Key, KeyEvent, Mods, Runtime};
-use rune_kit_extended::rune_kit::{Button, Kit};
+use rune_kit_extended::rune::render::cpu_boot::{CpuPainter, Scene, Target};
+use rune_kit_extended::rune::{
+    ClipboardContent, Color, Cx, El, Env, Key, KeyEvent, Mods, Runtime, TextEdit, col,
+};
+use rune_kit_extended::rune_kit::{Button, Kit, KitExt, TextInput};
 use rune_kit_extended::view::grid::{
     ColumnManager, DataGrid, DataGridEvent, DataGridState, FilterBar,
 };
+use rune_kit_extended::view::tokens::GridTokens;
 use serde_json::Value;
 
 /// The rows, and which part of them is there.
@@ -32,6 +37,7 @@ impl RowSource for Rows {
         &self.0[row].0
     }
     fn value(&self, row: usize, column: &Id) -> CellValue {
+        READS.set(READS.get() + 1);
         let at = column
             .as_str()
             .strip_prefix('c')
@@ -42,18 +48,30 @@ impl RowSource for Rows {
     }
 }
 
+thread_local! {
+    /// How often a value of the rows was asked for.
+    static READS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
 struct App {
     rows: Rows,
     grid: DataGridState,
     accept: bool,
     pending: Vec<Id>,
     data: Loadable<()>,
+    dark: bool,
     /// Whether the host draws, writes and edits in its own way.
     own: bool,
     events: Vec<DataGridEvent>,
+    /// The tokens of a theme, if it has its own.
+    tokens: Option<GridTokens>,
+    /// The field of the page, and what the grid said to each paste of the root.
+    note: TextEdit,
+    taken: Vec<bool>,
 }
 
-fn view(app: &App, _: &mut Cx<App>) -> El {
+/// The grid as the host of this file sets it up.
+fn orders(app: &App) -> DataGrid<App, Rows> {
     let grid = DataGrid::new(
         "Orders",
         |a: &App| &a.grid,
@@ -73,7 +91,7 @@ fn view(app: &App, _: &mut Cx<App>) -> El {
         }
         a.events.push(event);
     });
-    let grid = if app.own {
+    if app.own {
         grid.editor(Id::new("c2"), |_, kit, edit| {
             Button::new("Done")
                 .on_press(edit.commit(text("done")))
@@ -86,8 +104,39 @@ fn view(app: &App, _: &mut Cx<App>) -> El {
         .format(|_, value| value.to_string().replace("10.00", "10,00"))
     } else {
         grid
-    };
-    grid.build(app, &Kit::neutral(false))
+    }
+}
+
+/// The grid as the root of the window.
+fn view(app: &App, _: &mut Cx<App>) -> El {
+    orders(app).build(app, &kit_of(app))
+}
+
+fn kit_of(app: &App) -> Kit {
+    let kit = Kit::neutral(app.dark);
+    match &app.tokens {
+        Some(tokens) => kit.with_ext(tokens.clone()),
+        None => kit,
+    }
+}
+
+/// The grid as part of a page, as a host has it: below a field and above a button.
+fn page(app: &App, _: &mut Cx<App>) -> El {
+    let kit = kit_of(app);
+    col()
+        .size(800.0, 400.0)
+        .on_paste(|a: &mut App, text, tx| {
+            let taken = orders(a).take_paste(a, text, tx);
+            a.taken.push(taken);
+        })
+        .child(
+            TextInput::new(&app.note)
+                .on_edit(|a: &mut App| &mut a.note)
+                .build(&kit)
+                .key("note"),
+        )
+        .child(orders(app).build(app, &kit))
+        .child(Button::new("Elsewhere").build(&kit).key("elsewhere"))
 }
 
 fn text(value: &str) -> CellValue {
@@ -133,7 +182,11 @@ fn app() -> App {
         pending: Vec::new(),
         data: Loadable::Ready(()),
         own: false,
+        dark: false,
         events: Vec::new(),
+        tokens: None,
+        note: TextEdit::new(""),
+        taken: Vec::new(),
     }
 }
 
@@ -143,9 +196,22 @@ fn run(app: App) -> Runtime<App> {
     rt
 }
 
+fn nested(app: App) -> Runtime<App> {
+    let mut rt = Runtime::new(app, page, (800.0, 400.0), Env::new(false, 1.0));
+    settle(&mut rt);
+    rt
+}
+
 fn settle(rt: &mut Runtime<App>) {
     rt.invalidate();
     for _ in 0..4 {
+        rt.frame(1.0 / 60.0);
+    }
+}
+
+/// Waits until the table has made room for a message.
+fn rest(rt: &mut Runtime<App>) {
+    for _ in 0..40 {
         rt.frame(1.0 / 60.0);
     }
 }
@@ -223,7 +289,7 @@ fn names(rt: &mut Runtime<App>, role: &str) -> Vec<String> {
 #[test]
 fn dgr031_selection_follows_the_row() {
     let mut rt = run(app());
-    click(&mut rt, "r/0/c");
+    click(&mut rt, "r/0/c/c0");
     assert_eq!(ids(&rt.state.grid.selection()), ["c"]);
     let App { grid, rows, .. } = &mut rt.state;
     let sort = vec![SortSpec {
@@ -265,7 +331,7 @@ fn dgr031_selection_follows_the_row() {
 fn dgr033_an_edit_is_one_proposal_and_the_host_decides() {
     for accept in [true, false] {
         let mut rt = run(App { accept, ..app() });
-        click(&mut rt, "r/0/a");
+        click(&mut rt, "r/0/a/c0");
         press(&mut rt, Key::Right);
         press(&mut rt, Key::Enter);
         // The whole value is selected, so typing replaces it.
@@ -282,13 +348,20 @@ fn dgr033_an_edit_is_one_proposal_and_the_host_decides() {
 #[test]
 fn dgr033_unreadable_text_and_escape_propose_nothing() {
     let mut rt = run(app());
-    click(&mut rt, "r/0/a");
+    click(&mut rt, "r/0/a/c0");
     press(&mut rt, Key::Right);
     press(&mut rt, Key::Enter);
     write(&mut rt, "abc");
     press(&mut rt, Key::Enter);
     assert!(changes(&mut rt).is_empty());
     assert!(rt.find("grid/notice").is_some(), "the error is shown");
+    rest(&mut rt);
+    let [_, y, _, h] = rt.presented("grid/notice").unwrap().0;
+    let top = rt.presented("grid").unwrap().0[1];
+    assert!(
+        h >= 24.0 && top >= y + h,
+        "the error at {y} is {h} high, the table begins at {top}"
+    );
     assert!(rt.find("grid/editor").is_some(), "the editor stays open");
     press(&mut rt, Key::Escape);
     assert!(rt.find("grid/editor").is_none() && rt.find("grid/notice").is_none());
@@ -304,7 +377,7 @@ fn dgr033_unreadable_text_and_escape_propose_nothing() {
 #[test]
 fn dgr033_and_dgr034_a_paste_fits_as_a_whole_or_not_at_all() {
     let mut rt = run(app());
-    click(&mut rt, "r/0/b");
+    click(&mut rt, "r/0/b/c0");
     paste(&mut rt, "Ulm\t1\nHof\t2\n");
     let one = [
         "b.c0 Aachen>Ulm",
@@ -350,7 +423,7 @@ fn dgr039_roles_counts_and_groups() {
     let grid = all.iter().find(|n| n["role"] == "grid").unwrap();
     assert_eq!(grid["name"], "Orders");
     let text = format!("{all:?}");
-    for name in ["Bonn: 2 rows", "7.1", "City", "Amount"] {
+    for name in ["Bonn (2)", "7.1", "City", "Amount"] {
         assert!(text.contains(&format!("\"{name}\"")), "{name}");
     }
 }
@@ -397,7 +470,7 @@ fn dgr030_only_the_visible_part_is_built() {
         assert!(rt.find("r/0/5").is_some(), "rows are built");
         rt.elements().len()
     };
-    let (small, large) = (built(1_000, 20), built(20_000, 100));
+    let (small, large) = (built(1_000, 20), built(100_000, 100));
     assert!(small > 100, "{small}");
     assert!(large <= small + 10, "{large} elements instead of {small}");
 }
@@ -489,15 +562,15 @@ fn the_filter_bar_searches_and_filters_by_value() {
     let mut rt = run_controls();
     // Aachen, Berlin, Bonn in the order of the values.
     let boxes = names(&mut rt, "check-box");
-    assert!(boxes.contains(&"Bonn, 2 rows".to_owned()), "{boxes:?}");
+    assert!(boxes.contains(&"Bonn (2)".to_owned()), "{boxes:?}");
     let at = boxes
         .iter()
-        .filter(|n| n.ends_with("rows"))
+        .filter(|n| n.ends_with(')'))
         .position(|n| n.starts_with("Bonn"));
     click(&mut rt, &format!("grid/filter/c0/{}", at.unwrap()));
     assert_eq!(rt.state.grid.plan().rows.len(), 2);
     assert!(
-        names(&mut rt, "check-box").contains(&"Berlin, 1 rows".to_owned()),
+        names(&mut rt, "check-box").contains(&"Berlin (1)".to_owned()),
         "others stay"
     );
     click(&mut rt, "grid/search");
@@ -514,7 +587,7 @@ fn dgr036_the_host_draws_writes_and_edits_its_own_way() {
     let mut rt = run(App { own: true, ..app() });
     assert!(names(&mut rt, "grid-cell").contains(&"10,00".to_owned()));
     assert!(rt.find("own").is_some());
-    click(&mut rt, "r/0/a");
+    click(&mut rt, "r/0/a/c0");
     press(&mut rt, Key::End);
     press(&mut rt, Key::Enter);
     click(&mut rt, "grid/editor");
@@ -674,4 +747,677 @@ fn dgr009_a_wrong_arrangement_leaves_the_state_unchanged() {
         assert_eq!(grid.set_config(config).unwrap_err().code(), code);
         assert_eq!(*grid.config(), ViewConfig::default());
     }
+}
+
+const SIZE: (u32, u32) = (800, 400);
+
+/// The picture as RGBA bytes.
+fn picture(rt: &mut Runtime<App>) -> Vec<u8> {
+    let mut painter = CpuPainter::new(2);
+    let _ = painter.fill_masks(&mut rt.text.atlas);
+    let scene = Scene::new(
+        &rt.instances,
+        &rt.text.atlas,
+        &rt.images,
+        SIZE,
+        rt.clear_color(),
+    )
+    .srgb_blend(true)
+    .fade_stops(rt.fade_stops())
+    // Without these nothing that scrolls is clipped.
+    .spatial_nodes(rt.spatial_nodes());
+    let mut pixels = vec![0_u8; (SIZE.0 * SIZE.1 * 4) as usize];
+    let _ = painter.paint(&scene, &mut Target::new(&mut pixels, SIZE.0, SIZE.1));
+    for pixel in pixels.as_chunks_mut::<4>().0 {
+        pixel.swap(0, 2);
+    }
+    pixels
+}
+
+// The rule against file access protects the library; a test may write its pictures.
+#[allow(clippy::disallowed_methods)]
+fn save(folder: &Path, name: &str, bytes: &[u8]) {
+    std::fs::create_dir_all(folder).unwrap();
+    std::fs::write(folder.join(name), bytes).unwrap();
+}
+
+fn press_with(rt: &mut Runtime<App>, key: Key, mods: Mods) {
+    rt.key(KeyEvent { key, mods });
+    settle(rt);
+}
+
+#[test]
+fn dgr039_the_keys_of_the_grid() {
+    let mut rt = run(app());
+    click(&mut rt, "r/0/b/c0");
+    let cursor = |rt: &Runtime<App>| {
+        let (row, column) = rt.state.grid.cursor().unwrap();
+        format!("{row}.{column}")
+    };
+    let mut seen = vec![cursor(&rt)];
+    for key in [
+        Key::Right,
+        Key::End,
+        Key::Home,
+        Key::Down,
+        Key::Up,
+        Key::PageDown,
+        Key::PageUp,
+    ] {
+        press(&mut rt, key);
+        seen.push(cursor(&rt));
+    }
+    assert_eq!(
+        seen,
+        [
+            "b.c0", "b.c1", "b.c2", "b.c0", "c.c0", "b.c0", "d.c0", "a.c0"
+        ]
+    );
+    let ctrl = Mods {
+        ctrl: true,
+        ..Mods::default()
+    };
+    press_with(&mut rt, Key::End, ctrl);
+    assert_eq!(cursor(&rt), "d.c0");
+    press_with(&mut rt, Key::Home, ctrl);
+    assert_eq!(cursor(&rt), "a.c0");
+    press_with(
+        &mut rt,
+        Key::Down,
+        Mods {
+            shift: true,
+            ..Mods::default()
+        },
+    );
+    assert_eq!(ids(&rt.state.grid.selection()), ["a", "b"]);
+    press(&mut rt, Key::Text(" ".into()));
+    assert_eq!(
+        ids(&rt.state.grid.selection()),
+        ["b"],
+        "the row of the cursor"
+    );
+    press_with(&mut rt, Key::Command('c'), ctrl);
+    let copied = rt.take_copy_request().unwrap();
+    assert_eq!(copied.content().text().trim_end(), "Aachen\t2.50\tx");
+}
+
+/// The last selection that the grid reported since the last call.
+fn reported(rt: &mut Runtime<App>) -> Option<Vec<String>> {
+    let mut all = events(rt).into_iter().filter_map(|e| match e {
+        DataGridEvent::SelectionChanged(rows) => {
+            Some(ids(&rows).iter().map(ToString::to_string).collect())
+        }
+        _ => None,
+    });
+    all.next_back()
+}
+
+#[test]
+fn dgr040_every_change_of_the_selection_is_reported() {
+    let ctrl = Mods {
+        ctrl: true,
+        cmd: true,
+        ..Mods::default()
+    };
+    let mut rt = run(app());
+    click(&mut rt, "r/0/b/c0");
+    assert_eq!(reported(&mut rt).unwrap(), ["b"]);
+
+    press_with(&mut rt, Key::Command('a'), ctrl);
+    let all = reported(&mut rt).unwrap();
+    assert_eq!(all.len(), 4);
+    assert_eq!(
+        all,
+        ids(&rt.state.grid.selection()),
+        "what the table selected"
+    );
+    press_with(&mut rt, Key::Command('a'), ctrl);
+    assert_eq!(reported(&mut rt), None, "nothing changed");
+
+    press(&mut rt, Key::Escape);
+    assert_eq!(reported(&mut rt).unwrap(), ["b"], "back to the cursor");
+    press(&mut rt, Key::Text(" ".into()));
+    assert_eq!(reported(&mut rt), None);
+
+    // The selected row is filtered out: Escape lets it go and says so.
+    let filter = FilterSpec {
+        column: Id::new("c0"),
+        filter: Filter::Contains("Bonn".into()),
+    };
+    let App { rows, grid, .. } = &mut rt.state;
+    let config = ViewConfig {
+        filters: vec![filter],
+        ..ViewConfig::default()
+    };
+    grid.set_config(config).unwrap();
+    grid.refresh(rows).unwrap();
+    rt.invalidate();
+    settle(&mut rt);
+    press(&mut rt, Key::Escape);
+    assert_eq!(reported(&mut rt).unwrap(), Vec::<String>::new());
+    assert!(rt.state.grid.selection().is_empty());
+}
+
+#[test]
+fn the_grid_is_drawn_in_light_and_dark() {
+    let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("target/gallery/grid");
+    for dark in [false, true] {
+        let mut rt = run(App {
+            dark,
+            pending: vec![Id::new("c")],
+            ..app()
+        });
+        let App { grid, rows, .. } = &mut rt.state;
+        let sort = vec![SortSpec {
+            column: Id::new("c1"),
+            descending: true,
+        }];
+        grid.set_config(ViewConfig {
+            sort,
+            group: vec![Id::new("c0")],
+            ..ViewConfig::default()
+        })
+        .unwrap();
+        grid.refresh(rows).unwrap();
+        settle(&mut rt);
+        click(&mut rt, "r/0/d/c0");
+        press(&mut rt, Key::End);
+        for editing in [false, true] {
+            if editing {
+                press(&mut rt, Key::Left);
+                press(&mut rt, Key::Enter);
+                write(&mut rt, "abc");
+                press(&mut rt, Key::Enter);
+            }
+            rest(&mut rt);
+            let pixels = picture(&mut rt);
+            let png = rune_kit_extended::rune::image::encode_png_rgba8(SIZE.0, SIZE.1, &pixels);
+            save(
+                &folder,
+                &format!("{}-{editing}.png", if dark { "dark" } else { "light" }),
+                &png.unwrap(),
+            );
+        }
+    }
+}
+
+#[test]
+fn dgr030_a_narrow_grid_leaves_its_neighbor_alone() {
+    let beside = |app: &App, cx: &mut Cx<App>| {
+        rune_kit_extended::rune::row().size(300.0, 300.0).children([
+            view(app, cx),
+            rune_kit_extended::rune::el()
+                .key("beside")
+                .w(120.0)
+                .h(300.0),
+        ])
+    };
+    let mut rt = Runtime::new(app(), beside, (300.0, 300.0), Env::new(false, 1.0));
+    settle(&mut rt);
+    let place = |key: &str| rt.presented(key).unwrap().0;
+    let neighbor = place("beside");
+    assert!(neighbor[0] + neighbor[2] <= 300.5, "{neighbor:?}");
+    // Wider columns scroll inside the table, whose own box stays narrow.
+    for key in ["grid/root", "grid"] {
+        let part = place(key);
+        assert!(part[2] > 100.0, "{key} {part:?}");
+        assert!(
+            part[0] + part[2] <= neighbor[0] + 0.5,
+            "{key} {part:?} {neighbor:?}"
+        );
+    }
+}
+
+const CTRL: Mods = Mods {
+    cmd: false,
+    ctrl: true,
+    shift: false,
+    alt: false,
+    logo: false,
+};
+
+/// Presses the paste keys and answers the read of the clipboard with this text; the number of
+/// reads that were asked for.
+fn paste_keys(rt: &mut Runtime<App>, text: &str) -> usize {
+    press_with(rt, Key::Command('v'), CTRL);
+    let reads = rt.take_clipboard_read_requests();
+    for read in &reads {
+        rt.complete_clipboard_read(read.id, ClipboardContent::new(text));
+    }
+    settle(rt);
+    reads.len()
+}
+
+#[test]
+fn dgr034_the_paste_keys_work_in_a_grid_inside_a_page() {
+    let mut rt = nested(app());
+    click(&mut rt, "r/0/b/c0");
+    events(&mut rt);
+    assert_eq!(paste_keys(&mut rt, "Ulm\t4"), 1);
+    assert_eq!(changes(&mut rt), [["b.c0 Aachen>Ulm", "b.c1 2.50>4"]]);
+}
+
+#[test]
+fn dgr034_a_paste_into_a_field_of_the_page_stays_there() {
+    let mut rt = nested(app());
+    click(&mut rt, "r/0/b/c0");
+    click(&mut rt, "note");
+    events(&mut rt);
+    assert_eq!(paste_keys(&mut rt, "Ulm"), 0, "the grid reads nothing");
+    paste(&mut rt, "Ulm");
+    assert_eq!(rt.state.note.text, "Ulm");
+    assert!(changes(&mut rt).is_empty());
+    assert!(rt.state.taken.is_empty(), "the field has it");
+}
+
+#[test]
+fn dgr034_the_host_hands_a_paste_of_its_root_to_the_grid() {
+    let mut rt = nested(app());
+    click(&mut rt, "r/0/b/c0");
+    events(&mut rt);
+    paste(&mut rt, "Ulm");
+    assert_eq!(changes(&mut rt), [["b.c0 Aachen>Ulm"]]);
+    click(&mut rt, "elsewhere");
+    events(&mut rt);
+    paste(&mut rt, "Kiel");
+    assert!(changes(&mut rt).is_empty(), "the focus is not in the grid");
+    assert_eq!(rt.state.taken, [true, false]);
+}
+
+/// Presses the pointer on the middle of an element, once or twice.
+fn point(rt: &mut Runtime<App>, key: &str, times: u8) {
+    let (x, y) = rt.find(key).unwrap_or_else(|| panic!("no element {key}"));
+    for _ in 0..times {
+        rt.pointer_down(x, y);
+        rt.pointer_up(x, y);
+        rt.frame(1.0 / 60.0);
+    }
+    settle(rt);
+}
+
+fn cursor(rt: &Runtime<App>) -> String {
+    let (row, column) = rt.state.grid.cursor().unwrap();
+    format!("{row}.{column}")
+}
+
+#[test]
+fn dgr032_a_press_on_a_cell_puts_the_cursor_there() {
+    let mut rt = nested(app());
+    point(&mut rt, "r/0/b/c1", 1);
+    assert_eq!(cursor(&rt), "b.c1");
+    events(&mut rt);
+    assert_eq!(paste_keys(&mut rt, "7"), 1);
+    assert_eq!(changes(&mut rt), [["b.c1 2.50>7"]]);
+    point(&mut rt, "r/0/d/c0", 1);
+    assert_eq!(cursor(&rt), "d.c0");
+}
+
+#[test]
+fn dgr033_a_double_press_opens_the_editor_of_that_cell() {
+    let mut rt = nested(app());
+    point(&mut rt, "r/0/c/c1", 2);
+    write(&mut rt, "9");
+    press(&mut rt, Key::Enter);
+    assert_eq!(changes(&mut rt), [["c.c1 7>9"]]);
+}
+
+/// A grid of 100 columns that is wider than the window, inside a page.
+fn wide(frozen: usize) -> Runtime<App> {
+    let columns: Vec<ColumnSpec> = (0..100)
+        .map(|at| column(at, &format!("C{at}"), Some(Editor::Text)))
+        .collect();
+    let row = |r: usize| (Id::new(format!("{r}")), vec![text("v"); 100]);
+    let rows = Rows((0..20).map(row).collect(), 0..usize::MAX);
+    let mut grid = DataGridState::new("grid", columns);
+    let views = (0..frozen).map(|at| ColumnView {
+        id: Id::new(format!("c{at}")),
+        visible: true,
+        width: 140.0,
+        frozen: true,
+    });
+    grid.set_config(ViewConfig {
+        columns: views.collect(),
+        ..ViewConfig::default()
+    })
+    .unwrap();
+    grid.refresh(&rows).unwrap();
+    let mut rt = nested(App {
+        rows,
+        grid,
+        ..app()
+    });
+    point(&mut rt, "r/0/0/c0", 1);
+    rt
+}
+
+/// Whether the cell of the cursor, or the editor, is in view beside the frozen columns.
+#[track_caller]
+fn in_view(rt: &mut Runtime<App>, key: &str, frozen: f32) {
+    rest(rt);
+    let frame = rt.presented("grid/root").unwrap().0;
+    let cell = rt
+        .presented(key)
+        .unwrap_or_else(|| panic!("{key} is not built"))
+        .0;
+    let (left, right) = (frame[0] + frozen, frame[0] + frame[2]);
+    assert!(
+        cell[0] >= left - 1.0 && cell[0] + cell[2] <= right + 1.0,
+        "{key} at {} to {}, the room is {left} to {right}",
+        cell[0],
+        cell[0] + cell[2]
+    );
+}
+
+#[test]
+fn dgr039_the_cursor_stays_in_view_in_a_wide_grid() {
+    let mut rt = wide(0);
+    press(&mut rt, Key::End);
+    in_view(&mut rt, "r/0/0/c99", 0.0);
+    press(&mut rt, Key::Left);
+    in_view(&mut rt, "r/0/0/c98", 0.0);
+    press(&mut rt, Key::Home);
+    in_view(&mut rt, "r/0/0/c0", 0.0);
+    for at in 1..12 {
+        press(&mut rt, Key::Right);
+        in_view(&mut rt, &format!("r/0/0/c{at}"), 0.0);
+    }
+    press(&mut rt, Key::End);
+    rest(&mut rt);
+    press(&mut rt, Key::Enter);
+    in_view(&mut rt, "grid/editor", 0.0);
+}
+
+#[test]
+fn dgr039_the_cursor_stays_clear_of_frozen_columns() {
+    let mut rt = wide(2);
+    press(&mut rt, Key::End);
+    in_view(&mut rt, "r/0/0/c99", 280.0);
+    for at in (90..99).rev() {
+        press(&mut rt, Key::Left);
+        in_view(&mut rt, &format!("r/0/0/c{at}"), 280.0);
+    }
+    press(&mut rt, Key::Home);
+    in_view(&mut rt, "r/0/0/c0", 0.0);
+    press(&mut rt, Key::Right);
+    press(&mut rt, Key::Right);
+    in_view(&mut rt, "r/0/0/c2", 280.0);
+}
+
+/// The open editor of `row` in the first or second column, with `entry` typed over its value.
+fn editing(column: &str, entry: &str) -> Runtime<App> {
+    let mut rt = nested(app());
+    point(&mut rt, &format!("r/0/a/{column}"), 2);
+    write(&mut rt, entry);
+    events(&mut rt);
+    rt
+}
+
+#[test]
+fn dgr033_a_press_elsewhere_proposes_a_readable_entry() {
+    for target in ["r/0/c/c0", "elsewhere"] {
+        let mut rt = editing("c0", "Ulm");
+        point(&mut rt, target, 1);
+        assert_eq!(changes(&mut rt), [["a.c0 Berlin>Ulm"]], "{target}");
+        assert!(rt.find("grid/editor").is_none(), "{target}");
+    }
+    // The grid has its keys again.
+    let mut rt = editing("c0", "Ulm");
+    point(&mut rt, "r/0/c/c0", 1);
+    press(&mut rt, Key::Down);
+    assert_eq!(cursor(&rt), "d.c0");
+}
+
+#[test]
+fn dgr033_a_press_elsewhere_keeps_an_entry_that_cannot_be_read() {
+    for target in ["r/0/c/c0", "elsewhere"] {
+        let mut rt = editing("c1", "much");
+        point(&mut rt, target, 1);
+        assert!(changes(&mut rt).is_empty(), "{target}");
+        assert!(rt.find("grid/editor").is_some(), "{target}");
+        assert_eq!(names(&mut rt, "alert").len(), 1, "{target}");
+        assert_eq!(cursor(&rt), "a.c1", "{target}");
+    }
+    // Escape still ends it, and Enter edits nothing else.
+    let mut rt = editing("c1", "much");
+    point(&mut rt, "r/0/c/c0", 1);
+    press(&mut rt, Key::Escape);
+    assert!(rt.find("grid/editor").is_none());
+    assert!(changes(&mut rt).is_empty());
+}
+
+#[test]
+fn dgr033_opening_and_closing_an_empty_text_proposes_nothing() {
+    let mut app = app();
+    app.rows.0[0].1[0] = text("");
+    let mut rt = nested(app);
+    point(&mut rt, "r/0/a/c0", 2);
+    press(&mut rt, Key::Enter);
+    assert!(rt.find("grid/editor").is_none());
+    assert!(changes(&mut rt).is_empty());
+}
+
+fn width(rt: &Runtime<App>, column: &str) -> f32 {
+    let views = rt.state.grid.views();
+    views
+        .iter()
+        .find(|v| v.id.as_str() == column)
+        .unwrap()
+        .width
+}
+
+/// The arrangements that the grid reported.
+fn arranged(rt: &mut Runtime<App>) -> usize {
+    events(rt)
+        .iter()
+        .filter(|e| matches!(e, DataGridEvent::ConfigChanged(_)))
+        .count()
+}
+
+/// The middle of the divider at the end of a column.
+fn divider(rt: &mut Runtime<App>, column: &str) -> (f32, f32) {
+    rt.find(&format!("header/{column}/resize")).unwrap()
+}
+
+fn drag(rt: &mut Runtime<App>, from: (f32, f32), by: f32) {
+    rt.pointer_down(from.0, from.1);
+    settle(rt);
+    for step in [0.5, 1.0] {
+        rt.pointer_move(from.0 + by * step, from.1);
+        settle(rt);
+    }
+    rt.pointer_up(from.0 + by, from.1);
+    settle(rt);
+}
+
+#[test]
+fn dgr032_a_column_is_resized_by_pointer_and_reset_is_reported() {
+    let mut rt = nested(app());
+    let at = divider(&mut rt, "c0");
+    drag(&mut rt, at, 40.0);
+    assert_eq!(width(&rt, "c0"), 180.0);
+    assert_eq!(arranged(&mut rt), 1);
+    let (x, y) = divider(&mut rt, "c0");
+    for _ in 0..2 {
+        rt.pointer_down(x, y);
+        rt.pointer_up(x, y);
+        rt.frame(1.0 / 60.0);
+    }
+    settle(&mut rt);
+    assert_eq!(width(&rt, "c0"), 140.0);
+    assert_eq!(arranged(&mut rt), 1);
+}
+
+#[test]
+fn dgr032_a_column_is_resized_and_reset_by_keyboard() {
+    let mut rt = nested(app());
+    let at = divider(&mut rt, "c0");
+    // A press gives the divider the focus.
+    drag(&mut rt, at, 0.0);
+    events(&mut rt);
+    press(&mut rt, Key::Right);
+    press(&mut rt, Key::Tab);
+    assert!(width(&rt, "c0") > 140.0, "{}", width(&rt, "c0"));
+    assert_eq!(arranged(&mut rt), 1);
+    let at = divider(&mut rt, "c0");
+    drag(&mut rt, at, 0.0);
+    events(&mut rt);
+    press(&mut rt, Key::Enter);
+    assert_eq!(width(&rt, "c0"), 140.0);
+    assert_eq!(arranged(&mut rt), 1);
+}
+
+#[test]
+fn dgr032_a_column_is_dragged_to_another_place() {
+    let mut rt = nested(app());
+    let from = rt.find("header/c0/inner/title").unwrap();
+    drag(&mut rt, from, 200.0);
+    let order: Vec<String> = rt
+        .state
+        .grid
+        .views()
+        .iter()
+        .map(|v| v.id.to_string())
+        .collect();
+    assert_eq!(order, ["c1", "c0", "c2"]);
+    assert_eq!(arranged(&mut rt), 1);
+}
+
+#[test]
+fn dgr040_the_same_selection_is_reported_once() {
+    let mut rt = nested(app());
+    point(&mut rt, "r/0/b/c0", 1);
+    assert_eq!(reported(&mut rt).unwrap(), ["b"]);
+    point(&mut rt, "r/0/b/c1", 1);
+    assert_eq!(reported(&mut rt), None, "nothing changed");
+    point(&mut rt, "r/0/c/c0", 1);
+    assert_eq!(reported(&mut rt).unwrap(), ["c"]);
+    // A row that the data lost and got again is news when it is selected again.
+    let App { grid, rows, .. } = &mut rt.state;
+    let gone = rows.0.remove(2);
+    grid.refresh(rows).unwrap();
+    rows.0.insert(2, gone);
+    grid.refresh(rows).unwrap();
+    settle(&mut rt);
+    point(&mut rt, "r/1/c/c0", 1);
+    assert_eq!(reported(&mut rt).unwrap(), ["c"]);
+}
+
+#[test]
+fn dgr030_the_filter_bar_reads_the_rows_once() {
+    let mut rt = run_controls();
+    READS.set(0);
+    for _ in 0..5 {
+        settle(&mut rt);
+    }
+    assert_eq!(READS.get(), 0, "drawing again reads nothing");
+    // New data is read, once.
+    let App { grid, rows, .. } = &mut rt.state;
+    rows.0[0].1[0] = text("Ulm");
+    grid.refresh(rows).unwrap();
+    settle(&mut rt);
+    assert!(READS.get() > 0);
+    assert!(
+        names(&mut rt, "check-box")
+            .iter()
+            .any(|n| n.starts_with("Ulm"))
+    );
+    READS.set(0);
+    settle(&mut rt);
+    assert_eq!(READS.get(), 0);
+}
+
+#[test]
+fn dgr007_an_export_reads_no_row_that_is_gone() {
+    let titles = "City,Amount,Note\r\n";
+    // The refresh fails: two rows have one identity.
+    let mut rt = run_controls();
+    let App { grid, rows, .. } = &mut rt.state;
+    rows.0.truncate(2);
+    rows.0[1].0 = Id::new("a");
+    assert!(grid.refresh(rows).is_err());
+    settle(&mut rt);
+    click(&mut rt, "grid/export");
+    let text = titles.to_owned();
+    assert_eq!(events(&mut rt), [DataGridEvent::Export { text }]);
+    // The host replaced its rows and did not refresh.
+    let mut rt = run_controls();
+    rt.state.rows.0.truncate(1);
+    click(&mut rt, "grid/export");
+    let text = format!("{titles}Berlin,10.00,x\r\n");
+    assert_eq!(events(&mut rt), [DataGridEvent::Export { text }]);
+}
+
+fn raw(app: &App, _: &mut Cx<App>) -> El {
+    let kit = Kit::neutral(false);
+    FilterBar::new(
+        |a: &App| &a.grid,
+        |a: &mut App| &mut a.grid,
+        |a: &App| &a.rows,
+    )
+    .export(Delimiter::Csv)
+    .export_options(WriteOptions {
+        neutralize_formulas: false,
+    })
+    .on_event(|a: &mut App, event, _| a.events.push(event))
+    .build(app, &kit)
+}
+
+#[test]
+fn dgr021_the_protection_of_an_export_can_be_turned_off() {
+    let mut app = app();
+    app.rows.0.truncate(1);
+    app.rows.0[0].1[0] = text("=1+1");
+    app.grid.refresh(&app.rows).unwrap();
+    let mut rt = Runtime::new(app, raw, (800.0, 400.0), Env::new(false, 1.0));
+    settle(&mut rt);
+    click(&mut rt, "grid/export");
+    let text = "City,Amount,Note\r\n=1+1,10.00,x\r\n".into();
+    assert_eq!(events(&mut rt), [DataGridEvent::Export { text }]);
+}
+
+/// Whether any pixel of the element is pure red.
+fn red(rt: &mut Runtime<App>, key: &str) -> bool {
+    let [x, y, w, h] = rt.presented(key).unwrap().0.map(|v| v as usize);
+    let pixels = picture(rt);
+    (y..=y + h).any(|y| {
+        (x..x + w).any(|x| {
+            let at = (y * SIZE.0 as usize + x) * 4;
+            pixels[at] > 240 && pixels[at + 1] < 15 && pixels[at + 2] < 15
+        })
+    })
+}
+
+#[test]
+fn tcs005_the_tokens_of_a_theme_reach_the_table() {
+    let red_color = Color {
+        r: 1.0,
+        g: 0.0,
+        b: 0.0,
+        a: 1.0,
+    };
+    let themed = |set: fn(&mut GridTokens, Color)| {
+        let mut tokens = GridTokens::derive(&Kit::neutral(false));
+        set(&mut tokens, red_color);
+        let mut app = app();
+        app.tokens = Some(tokens);
+        let mut rt = nested(app);
+        rest(&mut rt);
+        rt
+    };
+    let mut rt = themed(|t, red| t.selection = red);
+    assert!(!red(&mut rt, "r/0/b"));
+    point(&mut rt, "r/0/b/c0", 1);
+    rest(&mut rt);
+    assert!(red(&mut rt, "r/0/b"), "selection");
+    let mut rt = themed(|t, red| t.row_hover = red);
+    let (x, y) = rt.find("r/0/c/c0").unwrap();
+    rt.pointer_move(x, y);
+    rest(&mut rt);
+    assert!(red(&mut rt, "r/0/c"), "row_hover");
+    let mut rt = themed(|t, red| t.line = red);
+    assert!(red(&mut rt, "header/rule"), "line");
+    let mut rt = themed(|t, red| t.header_text = red);
+    assert!(red(&mut rt, "header/c0"), "header_text");
+    let rt = themed(|t, _| t.row_height = 40.0);
+    assert_eq!(rt.presented("r/0/a").unwrap().0[3], 40.0, "row_height");
 }

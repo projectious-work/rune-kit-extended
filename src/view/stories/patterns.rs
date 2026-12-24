@@ -1,11 +1,18 @@
-//! The stories of navigation and state presets (`navigation-and-states`).
+//! The stories of navigation, state presets (`navigation-and-states`), forms
+//! (`forms-and-validation`) and the command palette (`command-palette`).
 
-use rune::{El, col};
-use rune_kit::Kit;
+use rune::{El, TextEdit, col};
+use rune_kit::{Kit, TextInput};
 
 use super::Story;
 use crate::model::base::Id;
-use crate::view::patterns::{Breadcrumbs, Crumb, Pagination, StatePanel, Step, StepState, Stepper};
+use crate::view::messages::Messages;
+use crate::view::patterns::{
+    Breadcrumbs, Command, Conflict, ConflictList, ConflictVersion, ConnectionState,
+    ConnectionStatus, Crumb, Pagination, PermissionNotice, SaveState, SaveStatus, SessionExpired,
+    StatePanel, Step, StepState, Stepper, command_panel, command_row, story_form,
+};
+use crate::view::tokens::measures;
 
 const fn story(
     id: &'static str,
@@ -28,11 +35,20 @@ const fn story(
 }
 
 fn page(kit: &Kit, content: El) -> El {
-    col().padding(16.0).fill(kit.c.bg_base).child(content)
+    col()
+        .padding(measures(kit).space.page)
+        .fill(kit.c.bg_base)
+        .child(content)
 }
 
 /// The stories in the order of the specification.
 pub(super) fn stories() -> Vec<Story> {
+    let mut all = navigation();
+    all.extend(session());
+    all
+}
+
+fn navigation() -> Vec<Story> {
     vec![
         Story {
             states: &["page 5 of 10"],
@@ -106,7 +122,137 @@ pub(super) fn stories() -> Vec<Story> {
                 failed,
             )
         },
+        Story {
+            states: &["required fields missing after a submit"],
+            expected: &[("form", "Form"), ("button", "Submit")],
+            ..story("patterns.form.invalid", "Form", "invalid", form)
+        },
+        Story {
+            states: &["chosen", "disabled", "shortcut"],
+            controls: &[],
+            expected: &[("list-box-option", "Save"), ("list-box-option", "Publish")],
+            ..story(
+                "patterns.command-palette.list",
+                "CommandPalette",
+                "list",
+                command_palette,
+            )
+        },
     ]
+}
+
+/// The stories of connection and session states (`connection-states`).
+fn session() -> Vec<Story> {
+    vec![
+        Story {
+            states: &["offline"],
+            expected: &[("status", "You are offline"), ("button", "Try again")],
+            ..story(
+                "patterns.connection.offline",
+                "ConnectionStatus",
+                "offline",
+                offline,
+            )
+        },
+        Story {
+            states: &["failed"],
+            expected: &[("alert", "Changes not saved: 2"), ("button", "Try again")],
+            ..story("patterns.save.failed", "SaveStatus", "failed", save_failed)
+        },
+        Story {
+            states: &["one conflict"],
+            expected: &[
+                ("status", "Changes in conflict: 1"),
+                ("button", "Keep mine: Delivery date"),
+                ("button", "Take theirs: Delivery date"),
+            ],
+            ..story("patterns.conflicts.one", "ConflictList", "one", conflicts)
+        },
+        Story {
+            states: &["refused"],
+            controls: &[],
+            expected: &[("status", "Delete is not available. Only owners may delete.")],
+            ..story(
+                "patterns.permission.refused",
+                "PermissionNotice",
+                "refused",
+                permission,
+            )
+        },
+        Story {
+            states: &["expired"],
+            expected: &[("alert", "Your session has expired"), ("button", "Sign in")],
+            ..story(
+                "patterns.session.expired",
+                "SessionExpired",
+                "expired",
+                expired,
+            )
+        },
+    ]
+}
+
+fn offline(kit: &Kit) -> El {
+    let line = ConnectionStatus::new("connection", ConnectionState::Offline);
+    page(kit, line.idle().build(kit))
+}
+
+fn save_failed(kit: &Kit) -> El {
+    let line = SaveStatus::new("save", SaveState::Failed { count: 2 });
+    page(kit, line.idle().build(kit))
+}
+
+fn conflicts(kit: &Kit) -> El {
+    let version = |value: &str, detail: &str| ConflictVersion {
+        value: value.into(),
+        detail: Some(detail.into()),
+    };
+    let all = [Conflict {
+        id: Id::new("date"),
+        title: "Delivery date".into(),
+        mine: version("12 May", "You, today at 09:14"),
+        theirs: version("19 May", "Sam, today at 09:20"),
+    }];
+    page(kit, ConflictList::new("conflicts", &all).idle().build(kit))
+}
+
+fn permission(kit: &Kit) -> El {
+    let notice = PermissionNotice::new("permission", "Delete", "Only owners may delete.");
+    page(kit, notice.build(kit))
+}
+
+fn expired(kit: &Kit) -> El {
+    page(kit, SessionExpired::new("session").idle().build(kit))
+}
+
+/// The content of the palette; the story has no host, so it shows the panel without the overlay.
+fn command_palette(kit: &Kit) -> El {
+    let messages = kit.ext::<Messages>();
+    let field = TextInput::new(&TextEdit::new(""))
+        .plain()
+        .width(None)
+        .leading_icon(kit.glyph.search)
+        .placeholder(messages.command_search.clone())
+        .label(messages.command_search.clone())
+        .build(kit);
+    let commands = [
+        Command::new("save", "Save")
+            .group("File")
+            .shortcut(["Ctrl", "S"]),
+        Command::new("publish", "Publish")
+            .group("File")
+            .disabled("Save the document first"),
+        Command::new("theme", "Change theme").group("View"),
+    ];
+    let rows = commands
+        .iter()
+        .enumerate()
+        .map(|(i, command)| command_row(kit, command, i == 0).key(command.id.as_str()));
+    let list = col()
+        .role("listbox")
+        .label(messages.command_list.clone())
+        .children(rows);
+    page(kit, command_panel(kit, field, list))
 }
 
 fn pagination(kit: &Kit) -> El {
@@ -160,4 +306,8 @@ fn no_results(kit: &Kit) -> El {
 fn failed(kit: &Kit) -> El {
     let panel = StatePanel::failed("state").detail("The server did not answer.");
     page(kit, panel.idle("Try again").build(kit))
+}
+
+fn form(kit: &Kit) -> El {
+    page(kit, story_form(kit))
 }

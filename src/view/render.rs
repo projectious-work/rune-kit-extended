@@ -2,17 +2,28 @@
 //! interfaces (`RKA-006`).
 //!
 //! [`PlotSurface`] draws the scene and overlay of a [`PlotState`] and passes pointer and wheel
-//! input on as [`PlotInput`]s. It keeps no state of its own.
+//! input on as [`PlotInput`]s. It keeps no state of its own. The tick labels stand beside the plot
+//! area, and the positions of the inputs are relative to that area.
 //!
 //! [`PlotState`]: crate::model::plot::PlotState
 //! [`PlotInput`]: crate::model::plot::PlotInput
 
+#[cfg(feature = "charts-core")]
+mod chart;
 mod input;
 mod labels;
 mod paint;
+#[cfg(feature = "planning")]
+mod plan;
 mod surface;
 
 #[cfg(test)]
 mod tests;
 
-pub use surface::PlotSurface;
+#[cfg(feature = "charts-core")]
+pub(crate) use chart::{clipped, measure, sparkline_canvas, swatch};
+#[cfg(feature = "charts-core")]
+pub(crate) use labels::{instant_text, number_text};
+#[cfg(feature = "planning")]
+pub(crate) use plan::{clip, plan_axis, scroll_beside};
+pub use surface::{LabelPlace, PlotSurface};

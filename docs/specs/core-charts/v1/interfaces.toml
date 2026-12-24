@@ -1,0 +1,127 @@
+# Interface catalog of core-charts (feature v1).
+catalog_version = 1
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v2/interfaces.toml"
+engine_catalog = "docs/specs/plot-engine/v1/interfaces.toml"
+
+# --- Module model.plot: one addition ---
+
+[reference_layer]
+constructor = "Layer::reference(id: Id, along: Along, from: f64, to: f64) -> Result<Layer, ModelError>"
+along = ["X: from and to are x values, drawn over the whole height", "Y: from and to are y values, drawn over the whole width"]
+line = "from equal to to: a line of 1 point; otherwise a filled band, at a fifth of the opacity"
+errors = ["non_finite, with index 0 or 1", "invalid_domain if to is less than from"]
+rules = "no series number, no hit, no current item, no part of the end of the data; counts for extent"
+
+# --- Module model.chart ---
+
+[series]
+type = "Series"
+fields = ["id: Id", "title: String", "mark: Mark", "samples: Arc<[Sample]>"]
+mark = ["Line", "Step: holds each value until the next sample", "Area: down to zero", "Bars", "Points"]
+builder = ["Series::new(id, title, mark, samples)", "bridged(self) -> Series"]
+
+[axis_spec]
+type = "AxisSpec"
+fields = ["title: String", "kind: AxisKind"]
+axis_kind = ["Linear", "Log", "Time", "Categories(Arc<[String]>): x only"]
+
+[chart_spec]
+type = "ChartSpec"
+builder = ["ChartSpec::new(title, x: AxisSpec, y: AxisSpec)", "series(self, Series)", "reference(self, Reference)"]
+reference = "Reference { id: Id, label: String, along: Along, from: f64, to: f64 }"
+
+[errors]
+duplicate_id = "two series or references with one identity"
+invalid_domain = "categories on the y axis"
+unknown_id = "a sample at a position without category; carries the identity of the series"
+layer = "the errors of the layers, in the order of the series and then the references"
+
+[bar_width]
+categories = "0.8 of a category, shared by the shown and hidden bar series alike"
+other = "0.8 of the smallest distance between two samples of the series, one unit for a single sample, a day on a time axis"
+
+[headroom]
+y = "5 % of the height on each side; none at zero where the data do not cross it; on a logarithmic axis 5 % of the decades"
+x = "none; half a bar on each side if there are bars; 2 % of the width on each side if there are points, so that none is cut; categories are shown whole"
+place = "in viewport and selection events the category i covers i to i + 1"
+no_data = "0 to 1 on a linear axis, 1 to 10 on a logarithmic one, the day 1970-01-01 on a time axis"
+
+[chart_state]
+type = "ChartState"
+methods = [
+  "new(key: impl Into<String>, spec: ChartSpec) -> Result<ChartState, ModelError>",
+  "set_spec(&mut self, spec: ChartSpec) -> Result<(), ModelError>: on an error nothing changes",
+  "spec(&self) -> &ChartSpec",
+  "plot(&self) -> &PlotState",
+  "plot_mut(&mut self) -> &mut PlotState: viewport, selection, following",
+  "reset_viewport(&mut self)",
+  "is_shown(&self, series: &Id) -> bool",
+  "set_shown(&mut self, series: &Id, shown: bool) -> bool",
+  "values_at(&self, x: f64) -> Vec<SeriesValue>",
+  "summary(&self) -> &ChartSummary",
+  "table(&self) -> &ChartTable",
+  "shows_table(&self) -> bool",
+  "set_table(&mut self, on: bool)",
+]
+
+[values_at]
+distance = "categories: the same category; otherwise the nearest sample of a series, at most 8 points away while the plot has a size"
+series_value = "SeriesValue { series: Id, sample: Option<Sample> }: None if the series has no sample that near"
+
+[summary]
+type = "ChartSummary { series: Vec<SeriesSummary>, x: Option<(f64, f64)> }"
+series = "SeriesSummary { id, title, count: present values only, missing, smallest: Option<Sample>, largest: Option<Sample>, first: Option<Sample>, last: Option<Sample> }"
+ties = "the earliest sample"
+
+[table]
+type = "ChartTable"
+methods = ["columns() -> &[Id]", "len() -> usize", "x(row) -> f64", "cell(row, column) -> ChartCell"]
+chart_cell = ["Absent: no sample at this x", "Missing", "Value(f64)"]
+limit = "lazy: kept as positions into the samples, no copy of values"
+
+# --- Module view.charts ---
+
+[chart]
+builder = [
+  "Chart::new(get: fn(&S) -> &ChartState, get_mut: fn(&mut S) -> &mut ChartState)",
+  "data(Loadable<()>)",
+  "format_x(Fn(f64) -> String)",
+  "format_value(Fn(&Id, f64) -> String)",
+  "title(bool)", "legend(bool)", "toolbar(bool)", "tooltip(bool)",
+  "on_event(Fn(&mut S, ChartEvent, &mut Tx))",
+  "build(s: &S, kit: &Kit) -> El",
+]
+defaults = "title, legend for two or more series, toolbar and tooltip on"
+
+[chart_event]
+variants = [
+  "ViewportChanged(Viewport)",
+  "SelectionChanged(Option<Window>)",
+  "SeriesToggled { series: Id, shown: bool }",
+  "TableToggled(bool)",
+  "Activated { series: Id, index: usize, sample: Sample }",
+]
+applied = "all but Activated are in the ChartState already when they are reported, as with the grid"
+
+[toolbar]
+buttons = ["Zoom in", "Zoom out", "Show all", "Select range (toggle)", "Show table (toggle)"]
+zoom = "by the factor 2 about the middle of the x window"
+
+[keys]
+arrows = "Left and Right: item before and after; Up and Down: nearest item of the series before and after"
+ends = "Home and End: first and last item of the series"
+zoom = "+ and - zoom about the current item, or the middle; 0 shows all"
+pan = "Page Up and Page Down: by the width of the window, earlier and later"
+select = "Shift with Left or Right: extends the selection from the current item"
+other = "Enter: Activated; Escape: clears the selection first, then the current item; T: table"
+
+[small]
+order = ["axis titles below 240 points of height or width", "legend below 200", "toolbar below 160", "chart title below 120"]
+
+[sparkline]
+builder = ["Sparkline::new(name, samples: Arc<[Sample]>)", "mark(Mark)", "mark_last(bool)", "role(PaintRole)", "build(kit)"]
+size = "the size of its parent; the samples fill the width; the values the height with the width of a line kept free"
+invalid = "samples out of order or not finite give an empty image"
+
+[keys_of_elements]
+keys = "<key>/plot, <key>/legend/<series>, <key>/toolbar/<zoom-in|zoom-out|all|select|table>, <key>/tooltip, <key>/table"

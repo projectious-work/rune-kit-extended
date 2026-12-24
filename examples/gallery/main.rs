@@ -61,6 +61,7 @@ fn run(gallery: Gallery, main_start: Instant) -> Result<(), String> {
     let mut spec = AppSpec::without_init(TITLE, SIZE, app::view);
     spec.min_size = Some(MIN_SIZE);
     spec.poll = Some(poll);
+    spec.on_key = Some(app::on_key);
     spec.setup = Some(|state: &mut Gallery, waker| state.log().set_waker(waker));
     let gate = FrameGate::new(log.running());
     log.set_gate(gate.clone());

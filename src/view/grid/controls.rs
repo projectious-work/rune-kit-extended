@@ -3,20 +3,24 @@
 use std::cmp::Ordering;
 
 use rune::{El, TextEdit, Tx, col, row, text};
-use rune_kit::{Button, ButtonVariant, Checkbox, Kit, TextInput};
+use rune_kit::{
+    Button, ButtonVariant, Checkbox, IconButton, IconButtonVariant, Kit, TextInput, glyphs,
+};
 
 use super::link::Link;
 use super::state::{DataGridEvent, DataGridState};
 use crate::model::base::Id;
 use crate::model::grid::{
-    CellValue, ColumnView, Delimiter, Filter, FilterSpec, RowSource, SortSpec, ViewConfig, facets,
+    CellValue, ColumnView, Delimiter, Filter, FilterSpec, RowSource, SortSpec, ViewConfig,
+    WriteOptions,
 };
 use crate::view::messages::{Messages, fill};
+use crate::view::tokens::measures;
 
 /// The most values that a filter lists.
 const VALUES: usize = 100;
 
-/// Shows, hides, moves, freezes and sorts the columns of a grid.
+/// Shows, hides, moves, freezes, sorts and groups the columns of a grid.
 #[must_use = "build gives the element"]
 pub struct ColumnManager<S, R> {
     link: Link<S, R>,
@@ -52,8 +56,10 @@ impl<S: 'static, R: RowSource + 'static> ColumnManager<S, R> {
             .key(format!("{}/columns", state.key))
             .role("group")
             .label(kit.ext::<Messages>().grid_columns.clone())
-            .gap(4.0)
+            .gap(measures(kit).space.control)
             .children(lines.collect::<Vec<_>>())
+            // A provider groups nothing that the grid could show.
+            .children((!state.provided).then(|| self.groups(state, kit)))
     }
 
     /// Changes the views of the columns.
@@ -106,25 +112,130 @@ impl<S: 'static, R: RowSource + 'static> ColumnManager<S, R> {
         let shown = views.iter().filter(|v| v.visible).count();
         let last = view.visible && shown == 1;
         let show = Checkbox::new(view.visible)
-            .label(named(&messages.grid_show))
+            .label(title)
             // A grid without columns could not be read or brought back.
             .disabled(last)
             .on_toggle_tx(self.views_step(views, move |v| v[at].visible = !v[at].visible));
-        let freeze = Checkbox::new(view.frozen)
+        let freeze = IconButton::new(&glyphs::LOCK)
+            .variant(IconButtonVariant::Ghost)
             .label(named(&messages.grid_freeze))
-            .on_toggle_tx(self.views_step(views, move |v| v[at].frozen = !v[at].frozen));
-        row().gap(8.0).items_center().children([
-            show.build(kit).key(key("show")),
-            freeze.build(kit).key(key("freeze")),
-            step(
-                "↑",
-                &messages.grid_move_earlier,
-                "earlier",
-                to(at.checked_sub(1)),
-            ),
-            step("↓", &messages.grid_move_later, "later", to(Some(at + 1))),
-            self.sort(state, kit, &id, title).key(key("sort")),
-        ])
+            .pressed(view.frozen)
+            .press_on_return(true)
+            .on_press(self.views_step(views, move |v| v[at].frozen = !v[at].frozen));
+        row()
+            .gap(measures(kit).space.hairline)
+            .items_center()
+            .children([
+                show.build(kit)
+                    .key(key("show"))
+                    .label(named(&messages.grid_show))
+                    .grow(1.0)
+                    .min_w(0.0),
+                freeze.build(kit).key(key("freeze")),
+                step(
+                    "↑",
+                    &messages.grid_move_earlier,
+                    "earlier",
+                    to(at.checked_sub(1)),
+                ),
+                step("↓", &messages.grid_move_later, "later", to(Some(at + 1))),
+                self.sort(state, kit, &id, title).key(key("sort")),
+            ])
+    }
+
+    /// The group levels, the outermost first, and a button for each column that is none.
+    fn groups(&self, state: &DataGridState, kit: &Kit) -> El {
+        let messages = kit.ext::<Messages>();
+        let group = &state.config().group;
+        let title = |id: &Id| {
+            let spec = state.columns().iter().find(|c| c.id == *id);
+            spec.map_or("", |c| c.title.as_str()).to_owned()
+        };
+        let levels = group.iter().enumerate().map(|(at, id)| {
+            let name = title(id);
+            let key = |part: &str| group_key(state, id, part);
+            let step = |sign: &str, template: &str, part: &str, target: Option<usize>| {
+                let button = Button::new(sign)
+                    .variant(ButtonVariant::Ghost)
+                    .press_on_return(true);
+                let button = match target {
+                    Some(target) => {
+                        let link = self.link.clone();
+                        button.on_press(move |s: &mut S, tx: &mut Tx| {
+                            link.arrange(s, tx, |config| config.group.swap(at, target));
+                        })
+                    }
+                    None => button.disabled(true),
+                };
+                let label = fill(template, &[("label", &name)]);
+                button.build(kit).key(key(part)).label(label)
+            };
+            let number = text(format!("{}. {name}", at + 1))
+                .font(kit.ty.ui)
+                .color(kit.c.text_base);
+            let inner = Some(at + 1).filter(|&next| next < group.len());
+            row()
+                .gap(measures(kit).space.related)
+                .items_center()
+                .children([
+                    number,
+                    step("↑", &messages.grid_group_outer, "outer", at.checked_sub(1)),
+                    step("↓", &messages.grid_group_inner, "inner", inner),
+                    self.regroup(state, kit, id, &name, false),
+                ])
+        });
+        let free = state.views().into_iter().map(|v| v.id);
+        let adds: Vec<El> = free
+            .filter(|id| !group.contains(id))
+            .map(|id| self.regroup(state, kit, &id, &title(&id), true))
+            .collect();
+        let heading = text(messages.grid_group_by.clone())
+            .font(kit.ty.small)
+            .color(kit.c.text_muted);
+        col()
+            .key(format!("{}/columns/groups", state.key))
+            .role("group")
+            .label(messages.grid_group_by.clone())
+            .gap(measures(kit).space.control)
+            .child(heading)
+            .children(levels.collect::<Vec<_>>())
+            .child(
+                row()
+                    .flex_wrap()
+                    .gap(measures(kit).space.related)
+                    .children(adds),
+            )
+    }
+
+    /// The button that adds a column to the groups or takes it out. The focus goes to the button
+    /// that undoes it, because this one is gone then.
+    fn regroup(&self, state: &DataGridState, kit: &Kit, id: &Id, title: &str, add: bool) -> El {
+        let messages = kit.ext::<Messages>();
+        let (template, part, other) = if add {
+            (&messages.grid_group_add, "add", "remove")
+        } else {
+            (&messages.grid_group_remove, "remove", "add")
+        };
+        let label = fill(template, &[("label", title)]);
+        let shown = if add { label.clone() } else { "×".into() };
+        let (link, id, next) = (self.link.clone(), id.clone(), group_key(state, id, other));
+        let key = group_key(state, &id, part);
+        Button::new(shown)
+            .variant(ButtonVariant::Ghost)
+            .press_on_return(true)
+            .on_press(move |s: &mut S, tx: &mut Tx| {
+                link.arrange(s, tx, |config| {
+                    if add {
+                        config.group.push(id.clone());
+                    } else {
+                        config.group.retain(|c| *c != id);
+                    }
+                });
+                tx.focus_when_shown(next.clone(), true);
+            })
+            .build(kit)
+            .key(key)
+            .label(label)
     }
 
     /// A button that goes from not sorted to ascending, descending and back. Other columns keep their
@@ -151,6 +262,10 @@ impl<S: 'static, R: RowSource + 'static> ColumnManager<S, R> {
             .build(kit)
             .label(name)
     }
+}
+
+fn group_key(state: &DataGridState, id: &Id, part: &str) -> String {
+    format!("{}/columns/groups/{id}/{part}", state.key)
 }
 
 fn next_sort(config: &mut ViewConfig, id: &Id) {
@@ -191,6 +306,12 @@ impl<S: 'static, R: RowSource + 'static> FilterBar<S, R> {
     /// Adds a button that reports the shown rows and columns as text for a file.
     pub fn export(mut self, delimiter: Delimiter) -> Self {
         self.export = Some(delimiter);
+        self
+    }
+
+    /// How the text of the export is written.
+    pub fn export_options(mut self, options: WriteOptions) -> Self {
+        self.link.options = options;
         self
     }
 
@@ -253,10 +374,11 @@ impl<S: 'static, R: RowSource + 'static> FilterBar<S, R> {
         let lists = shown.filter_map(|id| self.list(s, state, kit, id));
         let lists: Vec<El> = lists.collect();
         col()
-            .gap(8.0)
+            .gap(measures(kit).space.related)
             .child(
                 row()
-                    .gap(8.0)
+                    .flex_wrap()
+                    .gap(measures(kit).space.related)
                     .items_center()
                     .children([search, clear])
                     .children(export),
@@ -267,9 +389,9 @@ impl<S: 'static, R: RowSource + 'static> FilterBar<S, R> {
     fn list(&self, s: &S, state: &DataGridState, kit: &Kit, id: &Id) -> Option<El> {
         let messages = kit.ext::<Messages>();
         let spec = state.columns().iter().find(|c| c.id == *id)?;
-        let all = facets((self.link.source)(s), state.columns(), state.config(), id).ok()?;
+        let all = state.values_of((self.link.source)(s), id, VALUES)?;
         let chosen = chosen(state.config(), id);
-        let boxes = all.iter().take(VALUES).enumerate().map(|(at, facet)| {
+        let boxes = all.iter().enumerate().map(|(at, facet)| {
             let label = match &facet.value {
                 CellValue::Missing => messages.grid_missing.clone(),
                 value => value.to_string(),
@@ -293,9 +415,10 @@ impl<S: 'static, R: RowSource + 'static> FilterBar<S, R> {
             .font(kit.ty.small)
             .color(kit.c.text_muted);
         let group = col()
+            .key(format!("{}/filter/{id}", state.key))
             .role("group")
             .label(spec.title.clone())
-            .gap(4.0)
+            .gap(measures(kit).space.control)
             .child(title);
         Some(group.children(boxes.collect::<Vec<_>>()))
     }

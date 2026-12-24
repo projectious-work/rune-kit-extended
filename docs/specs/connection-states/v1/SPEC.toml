@@ -1,0 +1,6 @@
+slug = "connection-states"
+kind = "feature"
+version = 1
+status = "draft"
+basis = ["rune-kit-extended-architecture@v2"]
+roadmap = ["F-56"]

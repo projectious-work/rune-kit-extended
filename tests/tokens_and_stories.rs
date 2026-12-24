@@ -57,7 +57,7 @@ group!(chart, ChartTokens,
     arrays: series;
     sizes: line_width, marker_size);
 group!(planning, PlanningTokens,
-    colors: working, non_working, label, task, summary, milestone, baseline, progress, dependency, today, conflict, preview, pending;
+    colors: working, non_working, label, task, summary, milestone, baseline, open, dependency, today, conflict, preview, pending;
     arrays: ;
     sizes: bar_height);
 group!(document, DocumentTokens,
@@ -305,7 +305,9 @@ fn picture(rt: &mut Runtime<App>) -> Vec<u8> {
         rt.clear_color(),
     )
     .srgb_blend(true)
-    .fade_stops(rt.fade_stops());
+    .fade_stops(rt.fade_stops())
+    // Without these nothing that scrolls is clipped.
+    .spatial_nodes(rt.spatial_nodes());
     let mut pixels = vec![0_u8; (SIZE.0 * SIZE.1 * 4) as usize];
     let _ = painter.paint(&scene, &mut Target::new(&mut pixels, SIZE.0, SIZE.1));
     for pixel in pixels.as_chunks_mut::<4>().0 {
@@ -381,6 +383,111 @@ fn tcs014_to_tcs016_the_list_holds_the_six_specimens() {
         assert_eq!(story.id.split('.').count(), 3);
         assert!(story.id.ends_with(story.variant), "{}", story.id);
         assert!(!story.expected.is_empty() && !story.states.is_empty());
+    }
+}
+
+#[test]
+fn tcs014_the_list_is_in_the_order_of_the_features() {
+    let order = [
+        "patterns",
+        "data-grid",
+        "charts-core",
+        "planning",
+        "document-view",
+        "diagrams",
+    ];
+    let ranks: Vec<_> = stories()
+        .iter()
+        .map(|s| order.iter().position(|f| *f == s.feature).unwrap())
+        .collect();
+    assert!(ranks.is_sorted(), "{ranks:?}");
+}
+
+#[test]
+fn tcs015_each_identity_has_three_parts_of_small_letters() {
+    // `stories.id_pattern` of the catalog, spelled out.
+    for story in stories() {
+        let parts: Vec<_> = story.id.split('.').collect();
+        assert_eq!(parts.len(), 3, "{}", story.id);
+        for part in parts {
+            let small = |c: char| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-';
+            assert!(
+                part.starts_with(|c: char| c.is_ascii_lowercase()),
+                "{}",
+                story.id
+            );
+            assert!(part.chars().all(small), "{}", story.id);
+        }
+    }
+}
+
+/// The accessible names of the texts in a tree, in order.
+fn texts(node: &Value, out: &mut Vec<String>) {
+    match node {
+        Value::Object(map) => {
+            if let Some(name) = map.get("name").and_then(Value::as_str) {
+                out.push(name.to_owned());
+            }
+            map.values().for_each(|v| texts(v, out));
+        }
+        Value::Array(all) => all.iter().for_each(|v| texts(v, out)),
+        _ => {}
+    }
+}
+
+#[test]
+fn tcs018_an_override_in_every_group_leaves_the_other_rows() {
+    let kit = Kit::neutral(false);
+    let color = kit.c.danger.fg;
+    macro_rules! themed {
+        ($type:ident, $field:ident) => {
+            kit.clone().with_ext($type {
+                $field: color,
+                ..$type::derive(&kit)
+            })
+        };
+    }
+    let cases = [
+        ("patterns", "step_done", themed!(PatternTokens, step_done)),
+        ("grid", "line", themed!(GridTokens, line)),
+        ("chart", "axis", themed!(ChartTokens, axis)),
+        ("planning", "task", themed!(PlanningTokens, task)),
+        (
+            "document",
+            "embed_frame",
+            themed!(DocumentTokens, embed_frame),
+        ),
+        ("graph", "edge", themed!(GraphTokens, edge)),
+    ];
+    for (group, field, themed) in cases {
+        let id = format!("tokens.{group}.default");
+        let story = stories().into_iter().find(|s| s.id == id).unwrap();
+        let (mut a, mut b) = (drawn(story, &kit), drawn(story, &themed));
+        let [x, y, w, h] = a
+            .presented(&format!("{id}/{field}/swatch"))
+            .unwrap()
+            .0
+            .map(|v| v as usize);
+        let (before, after) = (picture(&mut a), picture(&mut b));
+        let width = SIZE.0 as usize;
+        let differing: Vec<_> = (0..before.len() / 4)
+            .filter(|i| before[i * 4..i * 4 + 4] != after[i * 4..i * 4 + 4])
+            .map(|i| (i % width, i / width))
+            .collect();
+        assert!(!differing.is_empty(), "{id}: the swatch changes");
+        let inside =
+            |&(px, py): &(usize, usize)| (x..=x + w).contains(&px) && (y..=y + h).contains(&py);
+        assert!(differing.iter().all(inside), "{id}: nothing else changes");
+        let (mut names, mut other) = (Vec::new(), Vec::new());
+        texts(
+            &serde_json::from_str(&a.accessibility_json().to_string()).unwrap(),
+            &mut names,
+        );
+        texts(
+            &serde_json::from_str(&b.accessibility_json().to_string()).unwrap(),
+            &mut other,
+        );
+        assert_eq!(names, other, "{id}");
     }
 }
 

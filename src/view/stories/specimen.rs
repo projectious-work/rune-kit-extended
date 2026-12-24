@@ -4,6 +4,7 @@ use rune::{Color, El, col, el, row, text};
 use rune_kit::Kit;
 
 use super::Story;
+use crate::view::tokens::measures;
 
 /// The longest bar of a size, in points.
 const LONGEST: f32 = 200.0;
@@ -13,7 +14,7 @@ const SWATCH: f32 = 20.0;
 /// The value of a field as the specimen shows it.
 enum Value {
     Color(Color),
-    #[cfg(feature = "charts-core")]
+    #[cfg(any(feature = "charts-core", feature = "planning"))]
     Colors(Vec<Color>),
     Size(f32),
 }
@@ -22,7 +23,7 @@ fn swatch(kit: &Kit, key: String, color: Color) -> El {
     el().key(key)
         .size(SWATCH, SWATCH)
         .fill(color)
-        .border(1.0, kit.c.border_base)
+        .border(measures(kit).shape.line, kit.c.border_base)
 }
 
 fn line(kit: &Kit, story: &str, field: &str, value: Value) -> El {
@@ -32,10 +33,14 @@ fn line(kit: &Kit, story: &str, field: &str, value: Value) -> El {
         .color(kit.c.text_base)
         .single_line()
         .w(130.0);
-    let line = row().key(key.clone()).gap(8.0).items_center().child(name);
+    let line = row()
+        .key(key.clone())
+        .gap(measures(kit).space.related)
+        .items_center()
+        .child(name);
     match value {
         Value::Color(c) => line.child(swatch(kit, format!("{key}/swatch"), c)),
-        #[cfg(feature = "charts-core")]
+        #[cfg(any(feature = "charts-core", feature = "planning"))]
         Value::Colors(all) => all.into_iter().enumerate().fold(line, |line, (i, c)| {
             line.child(swatch(kit, format!("{key}/swatch-{i}"), c))
         }),
@@ -55,8 +60,8 @@ fn specimen(kit: &Kit, story: &str, name: &str, fields: Vec<(&str, Value)>) -> E
         .key(story.to_owned())
         .role("group")
         .label(name.to_owned())
-        .padding(16.0)
-        .gap(6.0)
+        .padding(measures(kit).space.page)
+        .gap(measures(kit).space.related)
         .fill(kit.c.bg_base)
         .children(rows)
 }
@@ -90,26 +95,34 @@ pub(super) fn stories() -> Vec<Story> {
             expected: &[("group", "GridTokens")],
             build: grid,
         },
-        #[cfg(feature = "charts-core")]
+        #[cfg(any(feature = "charts-core", feature = "planning"))]
         Story {
             id: "tokens.chart.default",
             component: "ChartTokens",
             variant: "default",
             states: &["neutral"],
-            feature: "charts-core",
+            feature: if cfg!(feature = "charts-core") {
+                "charts-core"
+            } else {
+                "planning"
+            },
             fixture: "the fields of the group",
             seed: 0,
             controls: &[],
             expected: &[("group", "ChartTokens")],
             build: chart,
         },
-        #[cfg(feature = "planning")]
+        #[cfg(any(feature = "charts-core", feature = "planning"))]
         Story {
             id: "tokens.planning.default",
             component: "PlanningTokens",
             variant: "default",
             states: &["neutral"],
-            feature: "planning",
+            feature: if cfg!(feature = "planning") {
+                "planning"
+            } else {
+                "charts-core"
+            },
             fixture: "the fields of the group",
             seed: 0,
             controls: &[],
@@ -190,7 +203,7 @@ fn grid(kit: &Kit) -> El {
     )
 }
 
-#[cfg(feature = "charts-core")]
+#[cfg(any(feature = "charts-core", feature = "planning"))]
 fn chart(kit: &Kit) -> El {
     let t = kit.ext::<crate::view::tokens::ChartTokens>();
     specimen(
@@ -220,7 +233,7 @@ fn chart(kit: &Kit) -> El {
     )
 }
 
-#[cfg(feature = "planning")]
+#[cfg(any(feature = "charts-core", feature = "planning"))]
 fn planning(kit: &Kit) -> El {
     let t = kit.ext::<crate::view::tokens::PlanningTokens>();
     specimen(
@@ -235,7 +248,7 @@ fn planning(kit: &Kit) -> El {
             ("summary", Value::Color(t.summary)),
             ("milestone", Value::Color(t.milestone)),
             ("baseline", Value::Color(t.baseline)),
-            ("progress", Value::Color(t.progress)),
+            ("open", Value::Color(t.open)),
             ("dependency", Value::Color(t.dependency)),
             ("today", Value::Color(t.today)),
             ("conflict", Value::Color(t.conflict)),

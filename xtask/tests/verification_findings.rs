@@ -282,6 +282,15 @@ fn help_is_printed_to_standard_output() {
 }
 
 /// Writes a feature specification with one fitness function into the copy.
+/// Makes `compatibility-record` a function that no frozen specification defines, as it was before
+/// `compatibility-record@v1` was frozen.
+fn undefine_record(copy: &Path) {
+    let spec = copy.join("docs/specs/compatibility-record/v1/SPEC.toml");
+    let text = std::fs::read_to_string(&spec).expect("the specification");
+    assert!(text.contains("\"frozen\""), "{text}");
+    std::fs::write(&spec, text.replace("\"frozen\"", "\"draft\"")).expect("a copy to write");
+}
+
 fn add_spec(copy: &Path, slug: &str, version: u8, status: &str, fitness: &str) {
     let dir = copy.join(format!("docs/specs/{slug}/v{version}"));
     write(
@@ -300,6 +309,7 @@ fn add_spec(copy: &Path, slug: &str, version: u8, status: &str, fitness: &str) {
 #[test]
 fn functions_of_frozen_feature_specifications_are_listed() {
     let copy = fresh_copy("v-extension");
+    undefine_record(&copy);
     add_spec(&copy, "x-demo", 1, "frozen", "x-old");
     add_spec(&copy, "x-demo", 2, "frozen", "x-demo");
     add_spec(&copy, "x-demo", 3, "draft", "x-draft");
@@ -326,6 +336,7 @@ fn functions_of_frozen_feature_specifications_are_listed() {
 #[test]
 fn a_defined_pending_function_stays_at_its_pending_position() {
     let copy = fresh_copy("v-pending");
+    undefine_record(&copy);
     for rel in ["compatibility.toml", "README.md", "CHANGELOG.md"] {
         copy_path(&repo_root().join(rel), &copy.join(rel));
     }
@@ -377,7 +388,7 @@ fn a_different_shortened_or_missing_revision_fails() {
     let dev = "procwatch = { git = \"https://github.com/anomalyco/rune\", rev = \"";
     for (name, at, to) in [
         ("different", kit, "0123456789012345678901234567890123456789"),
-        ("shortened", dev, "24916ef"),
+        ("shortened", dev, "6e57ad7"),
     ] {
         let copy = fresh_copy(&format!("v-rev-{name}"));
         let old = revision(&copy);

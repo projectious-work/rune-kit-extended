@@ -1,0 +1,219 @@
+//! `GanttView`: a tree of tasks beside a calendar axis.
+
+use std::rc::Rc;
+
+use rune::{El, Tx, col, el, row};
+use rune_kit::Kit;
+
+use super::link::Link;
+use super::parts::{self, THUMB};
+use super::state::{GanttEvent, GanttState};
+use super::text::{Dates, summary};
+use crate::model::base::{Id, Loadable};
+use crate::model::plan::{Frame, Look, draw};
+use crate::model::time::Date;
+use crate::view::messages::Messages;
+use crate::view::patterns::loadable;
+use crate::view::render::plan_axis;
+use crate::view::tokens::{Density, measures};
+
+/// The height of the two lines above the rows.
+const HEAD: f32 = 40.0;
+/// The width of the tree unless the host says otherwise.
+const TREE: f32 = 340.0;
+
+/// A plan as a tree of tasks beside a calendar axis, to read.
+///
+/// ```
+/// use rune_kit_extended::model::base::Id;
+/// use rune_kit_extended::model::plan::{Plan, Task};
+/// use rune_kit_extended::model::time::{Date, Zone};
+/// use rune_kit_extended::rune::{Cx, El};
+/// use rune_kit_extended::rune_kit::Kit;
+/// use rune_kit_extended::view::planning::{GanttState, GanttView};
+///
+/// struct App {
+///     gantt: GanttState,
+/// }
+///
+/// fn view(app: &App, _: &mut Cx<App>) -> El {
+///     GanttView::new("Schedule", |a: &App| &a.gantt, |a: &mut App| &mut a.gantt)
+///         .build(app, &Kit::neutral(false))
+/// }
+/// # let day = |d| Date::new(2026, 3, d);
+/// # let task = day(2).zip(day(6)).map(|(a, b)| Task::days(Id::new("a"), "Design", a, b));
+/// # let plan = Plan::new(task.into_iter().collect(), Vec::new());
+/// # let app = plan.map(|p| App { gantt: GanttState::new("gantt", p, Zone::utc()) });
+/// # let mut rt = app.map(|a| {
+/// #     rune_kit_extended::rune::Runtime::new(a, view, (800.0, 300.0), rune_kit_extended::rune::Env::new(false, 1.0))
+/// # });
+/// ```
+#[must_use = "build gives the element"]
+pub struct GanttView<S> {
+    name: String,
+    link: Link<S>,
+    data: Loadable<()>,
+    tree: f32,
+}
+
+impl<S: 'static> GanttView<S> {
+    /// The view named `name` to assistive technology. `get` and `get_mut` find its state.
+    pub fn new(
+        name: impl Into<String>,
+        get: fn(&S) -> &GanttState,
+        get_mut: fn(&mut S) -> &mut GanttState,
+    ) -> GanttView<S> {
+        GanttView {
+            name: name.into(),
+            link: Link {
+                get,
+                get_mut,
+                emit: None,
+                today: None,
+                dates: Rc::new(|date: Date| date.to_string()),
+                row: Density::default().row(),
+                pending: Rc::default(),
+            },
+            data: Loadable::Ready(()),
+            tree: TREE,
+        }
+    }
+
+    /// Draws a line in the middle of this day and offers to go there. The view reads no clock.
+    pub fn today(mut self, today: Date) -> GanttView<S> {
+        self.link.today = Some(today);
+        self
+    }
+
+    /// Marks the tasks whose change the host has not decided yet.
+    pub fn pending(mut self, tasks: impl IntoIterator<Item = Id>) -> GanttView<S> {
+        self.link.pending = Rc::new(tasks.into_iter().collect());
+        self
+    }
+
+    /// Shows the preset of this state instead of the plan.
+    pub fn data(mut self, data: Loadable<()>) -> GanttView<S> {
+        self.data = data;
+        self
+    }
+
+    /// Writes dates in the host's way instead of `2026-03-02`.
+    pub fn format_date(mut self, format: impl Fn(Date) -> String + 'static) -> GanttView<S> {
+        let format: Dates = Rc::new(format);
+        self.link.dates = format;
+        self
+    }
+
+    /// The width of the tree, 340 points unless said otherwise. Below 280 it shows no dates.
+    pub fn tree_width(mut self, width: f32) -> GanttView<S> {
+        self.tree = width.max(120.0);
+        self
+    }
+
+    /// Reports each completed action.
+    pub fn on_event(mut self, f: impl Fn(&mut S, GanttEvent, &mut Tx) + 'static) -> GanttView<S> {
+        self.link.emit = Some(Rc::new(f));
+        self
+    }
+
+    /// The element, which takes the size its parent gives it.
+    pub fn build(mut self, s: &S, kit: &Kit) -> El {
+        self.link.row = measures(kit).size.row;
+        let state = (self.link.get)(s);
+        let ready = matches!(self.data, Loadable::Ready(()));
+        let toolbar = parts::toolbar(&self.link, state, kit, ready);
+        let body = match &self.data {
+            Loadable::Ready(()) => self.plan(state, kit),
+            other => {
+                let key = format!("{}/state", state.key);
+                vec![loadable(key, other, kit, |_| el())]
+            }
+        };
+        let layout = measures(kit);
+        col()
+            .key(state.key.clone())
+            .grow(1.0)
+            .self_stretch()
+            .min_w(0.0)
+            .min_h(0.0)
+            .gap(layout.space.related)
+            // The plot surface and the rows stand on the ground of the Kit.
+            .fill(kit.c.bg_base)
+            .px(layout.ring())
+            .pb(layout.ring())
+            .child(toolbar)
+            .children(body)
+    }
+
+    /// The headers and the rows with their axis.
+    fn plan(&self, state: &GanttState, kit: &Kit) -> Vec<El> {
+        let messages = kit.ext::<Messages>();
+        let frame = parts::frame(state, kit);
+        let heads = row()
+            .h(HEAD)
+            .self_stretch()
+            .child(parts::column_heads(kit, self.tree))
+            .child(parts::calendar_heads(state, kit, &frame))
+            .child(el().w(THUMB));
+        let pending = |id: &Id| self.link.pending.contains(id);
+        let link = self.link.clone();
+        let spoken = messages.clone().into_owned();
+        let mut grid = row()
+            .key(format!("{}/grid", state.key))
+            .role("treegrid")
+            .label(self.name.clone())
+            .description(summary(state, &messages, &self.link.dates))
+            .row_count(state.rows().len() + 1)
+            .focusable(true)
+            .grow(1.0)
+            .self_stretch()
+            .min_h(0.0)
+            .on_key(move |s: &mut S, event, tx| link.key(s, event, &spoken, tx))
+            .child(parts::tree(
+                &self.link,
+                state,
+                kit,
+                (&frame, self.tree),
+                pending,
+            ))
+            .child(self.axis(state, kit, &frame))
+            .child(parts::thumb(&self.link, state, kit));
+        let current = state.current_row();
+        if let Some(row) = current.filter(|row| frame.rows(state.rows().len()).contains(row))
+            && let Some(&at) = state.rows().get(row)
+        {
+            let id = state.plan().tasks()[at].id();
+            grid = grid.active_descendant(format!("{}/row/{id}", state.key));
+        }
+        let line = el()
+            .h(measures(kit).shape.line)
+            .self_stretch()
+            .fill(kit.c.border_muted);
+        vec![col().self_stretch().child(heads).child(line), grid]
+    }
+
+    fn axis(&self, state: &GanttState, kit: &Kit, frame: &Frame) -> El {
+        let look = Look {
+            grid: state.zoom().units().0,
+            calendar: state.calendar(),
+            today: self.link.today,
+            current: state.current_row(),
+            pending: &self.link.pending,
+        };
+        let shapes = draw(
+            state.plan(),
+            state.schedule(),
+            state.rows(),
+            state.row_of(),
+            frame,
+            &look,
+        );
+        let link = self.link.clone();
+        plan_axis(
+            format!("{}/axis", state.key),
+            kit,
+            &shapes,
+            move |s: &mut S, input, tx| link.input(s, input, tx),
+        )
+    }
+}

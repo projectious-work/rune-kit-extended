@@ -4,22 +4,33 @@ use std::borrow::Cow;
 use std::collections::BTreeSet;
 use std::rc::Rc;
 
-use rune::{Align, El, Tx, col, el, icon, row, text};
-use rune_kit::{Cell, ColumnResizeMode, Kit, Table, TableColumn, TextInput, glyphs};
+use rune::{Align, El, PointerButton, PointerEvent, TextStyle, Tx, col, el, icon, row, text};
+use rune_kit::{
+    Cell, ColumnResizeMode, Kit, Table, TableColumn, TableRowNesting, TableStyle, TextInput, glyphs,
+};
 
 use super::link::{CellEdit, Link};
 use super::state::{DataGridEvent, DataGridState, Notice};
+use super::totals;
 use crate::model::base::{Id, Loadable};
-use crate::model::grid::{CellValue, PlanRow, ReadLimits, RowSource, WriteOptions};
+use crate::model::grid::{CellValue, Editor, PlanRow, ReadLimits, RowSource, WriteOptions};
 use crate::view::messages::{Messages, fill};
 use crate::view::patterns::{StatePanel, loadable};
 use crate::view::tokens::GridTokens;
+use crate::view::tokens::measures;
 
 /// Draws the value of a cell in the host's way; `None` for the usual text.
 type Render = Rc<dyn Fn(&Id, &CellValue, &Kit) -> Option<El>>;
-type Format = Rc<dyn Fn(&Id, &CellValue) -> String>;
+pub(super) type Format = Rc<dyn Fn(&Id, &CellValue) -> String>;
 
 /// A table of the host's rows that the user can sort, arrange, select and edit.
+///
+/// # Paste
+///
+/// The paste keys work wherever the grid stands. A paste that does not come as a key, such as from
+/// the Edit menu of a window or from a browser, reaches only the root of the window, because Rune
+/// calls `on_paste` there alone. A host whose grid is not the root hands it on from its root:
+/// `.on_paste(|s, text, tx| { orders_grid().take_paste(s, text, tx); })`.
 #[must_use = "build gives the element"]
 pub struct DataGrid<S, R> {
     link: Link<S, R>,
@@ -28,6 +39,7 @@ pub struct DataGrid<S, R> {
     render: Option<Render>,
     format: Option<Format>,
     data: Loadable<()>,
+    totals: bool,
 }
 
 impl<S: 'static, R: RowSource + 'static> DataGrid<S, R> {
@@ -46,6 +58,7 @@ impl<S: 'static, R: RowSource + 'static> DataGrid<S, R> {
             render: None,
             format: None,
             data: Loadable::Ready(()),
+            totals: true,
         }
     }
 
@@ -90,6 +103,13 @@ impl<S: 'static, R: RowSource + 'static> DataGrid<S, R> {
         self
     }
 
+    /// Whether the totals of the columns that have an aggregate stay below the table; on unless
+    /// turned off.
+    pub fn totals(mut self, on: bool) -> Self {
+        self.totals = on;
+        self
+    }
+
     /// The most text that a paste may bring.
     pub fn paste_limits(mut self, limits: ReadLimits) -> Self {
         self.link.limits = limits;
@@ -100,6 +120,17 @@ impl<S: 'static, R: RowSource + 'static> DataGrid<S, R> {
     pub fn copy_options(mut self, options: WriteOptions) -> Self {
         self.link.options = options;
         self
+    }
+
+    /// Pastes text that the root of the window got, if the focus is in the grid; see
+    /// [the paste](DataGrid#paste). Whether the grid took the text.
+    pub fn take_paste(&self, s: &mut S, text: &str, tx: &mut Tx) -> bool {
+        let key = &(self.link.get)(s).key;
+        let focused = tx.focused().is_some_and(|focused| focused == key);
+        if focused {
+            self.link.paste(s, text, tx);
+        }
+        focused
     }
 
     /// The element, which takes the size its parent gives it.
@@ -133,9 +164,17 @@ impl<S: 'static, R: RowSource + 'static> DataGrid<S, R> {
         let (keys, pastes) = (self.link.clone(), self.link.clone());
         let mut root = col()
             .key(format!("{key}/root"))
+            .fill(kit.c.bg_base)
             .grow(1.0)
             .self_stretch()
             .min_h(0.0)
+            .on_layout_tx({
+                let link = self.link.clone();
+                move |s: &mut S, [x, _, width, _], tx| {
+                    (link.get_mut)(s).frame = [x, width];
+                    tx.live_only();
+                }
+            })
             .on_key_preview(move |s: &mut S, event, tx| keys.key(s, event, tx))
             .on_paste(move |s: &mut S, text, tx| pastes.paste(s, text, tx));
         if let Some(notice) = notice {
@@ -145,52 +184,53 @@ impl<S: 'static, R: RowSource + 'static> DataGrid<S, R> {
                     .role("alert")
                     .font(kit.ty.small)
                     .color(kit.c.danger.fg)
-                    .padding(6.0),
+                    .padding(measures(kit).space.panel),
             );
         }
         // Without a height of its own the table would build no rows.
+        let format = self.format.clone();
+        let band = self
+            .totals
+            .then(|| totals::band(state, kit, format.as_ref()));
         root.child(self.table(s, kit).grow(1.0).min_h(0.0).self_stretch())
+            .children(band.flatten())
     }
 
     fn table(self, s: &S, kit: &Kit) -> El {
         let link = self.link;
         let state = (link.get)(s);
-        let views = state.views();
+        let views = state.arrangement();
         let frozen = views.iter().filter(|v| v.visible && v.frozen).count();
         let (get, get_mut, len, ids) = (link.clone(), link.clone(), link.clone(), link.clone());
         let mut table = Table::new(
             move |s: &S| &(get.get)(s).table,
             move |s: &mut S| &mut (get_mut.get_mut)(s).table,
-            move |s: &S| (len.get)(s).plan().rows.len(),
+            move |s: &S| (len.get)(s).line_count(),
             move |s: &S, line| Cow::Owned((ids.get)(s).line_key(line).to_owned()),
         )
         .name(self.name)
+        .style(table_style(kit))
         .scroll_wide(true)
         .virtual_columns(true)
         .frozen_columns(frozen)
         .resize_mode(ColumnResizeMode::Single)
         .keyboard_resize(true);
-        for view in &views {
-            let Some(spec) = state.columns().iter().find(|c| c.id == view.id) else {
-                continue;
-            };
-            let numeric = matches!(
-                spec.editor,
-                Some(
-                    crate::model::grid::Editor::Integer
-                        | crate::model::grid::Editor::Decimal
-                        | crate::model::grid::Editor::Float
-                )
-            );
-            let align = if numeric { Align::End } else { Align::Start };
-            table = table.column(
-                TableColumn::new(spec.id.as_str(), &spec.title)
-                    .width(spec.width)
-                    .align(align)
-                    .sortable()
-                    .resizable(true),
-            );
+        table = with_columns(table, state);
+        // Rows have levels only where there are groups.
+        let grouped = state.grouped();
+        if grouped {
+            let (levels, folds) = (link.clone(), link.clone());
+            table = table
+                .row_nesting(move |s: &S, line| {
+                    let line = (levels.get)(s).line(line);
+                    line.map_or(TableRowNesting::leaf(0), |l| {
+                        TableRowNesting::new(l.depth, l.open)
+                    })
+                })
+                .on_toggle(move |s: &mut S, key, open, tx| folds.fold(s, key, open, tx));
         }
+        let tokens = kit.ext::<GridTokens>();
+        let (groups, total, hover) = (link.clone(), tokens.total_bg, tokens.row_hover);
         let painter = Painter {
             link: link.clone(),
             kit: kit.clone(),
@@ -198,10 +238,24 @@ impl<S: 'static, R: RowSource + 'static> DataGrid<S, R> {
             render: self.render,
             format: self.format,
         };
+        let fits = link.clone();
         let (sorts, orders, sizes, selects, opens) =
             (link.clone(), link.clone(), link.clone(), link.clone(), link);
-        table
+        let table = table
             .cell(move |s: &S, line, column| painter.cell(s, line, column))
+            .row(move |s: &S, line, element| {
+                let state = (groups.get)(s);
+                let group = matches!(state.planned(line), Some(PlanRow::Group { .. }));
+                // A selected row keeps the color of the selection.
+                let element = if state.table.is_selected(state.line_key(line)) {
+                    element
+                } else if group {
+                    element.fill(total).hover(hover)
+                } else {
+                    element.hover(hover)
+                };
+                groups.hear_presses(state, element)
+            })
             .on_sort(move |s: &mut S, column, direction, tx| {
                 (sorts.get_mut)(s).sort_by(column, direction);
                 sorts.arranged(s, tx);
@@ -214,16 +268,99 @@ impl<S: 'static, R: RowSource + 'static> DataGrid<S, R> {
                 (sizes.get_mut)(s).resize(widths);
                 sizes.arranged(s, tx);
             })
+            // Rune's own reset of a width reports nothing (`DGR-032`).
+            .on_column_fit(move |s: &mut S, column, tx| {
+                if (fits.get_mut)(s).fit(&Id::new(column)) {
+                    fits.arranged(s, tx);
+                }
+            })
             .on_select(move |s: &mut S, _, tx| {
                 let state = (selects.get_mut)(s);
-                if state.column.is_none() {
+                if let Some(column) = state.pressed.take() {
+                    state.column = Some(column);
+                } else if state.column.is_none() {
                     state.step_column(true);
                 }
-                let selection = state.selection();
-                selects.send(s, DataGridEvent::SelectionChanged(selection), tx);
+                selects.keep_editor(s, tx);
+                selects.report_selection(s, tx);
             })
             .on_open(move |s: &mut S, _, tx| opens.open(s, tx))
-            .build(s, kit)
+            .build(s, kit);
+        // Rune calls a table with levels a tree grid; the role of the grid stays `grid` (`DGR-039`).
+        if grouped { table.role("grid") } else { table }
+    }
+}
+
+impl<S: 'static, R: RowSource + 'static> Link<S, R> {
+    /// Makes a row say which of its cells was pressed: Rune's table names the row alone. Rune
+    /// has no public way to the cells of a row, so this goes through `El::children`, which it
+    /// hides from its documentation.
+    fn hear_presses(&self, state: &DataGridState, mut row: El) -> El {
+        let cells = std::mem::take(&mut row.children);
+        let cells = cells.into_iter().map(|cell| {
+            let column = cell.key_ref().and_then(|key| {
+                let found = state.column_spec(&Id::new(key));
+                found.map(|c| c.id.clone())
+            });
+            let Some(column) = column else { return cell };
+            let link = self.clone();
+            cell.on_any_press(move |s: &mut S, button, at: PointerEvent, tx| {
+                if button == PointerButton::Primary && within(at) {
+                    (link.get_mut)(s).pressed = Some(column.clone());
+                }
+                tx.live_only();
+            })
+        });
+        let link = self.clone();
+        row.children(cells)
+            .on_layout_tx(move |s: &mut S, [x, ..], tx| {
+                (link.get_mut)(s).rows_at = x;
+                tx.live_only();
+            })
+    }
+}
+
+/// Whether the press was on the element that observed it.
+fn within(at: PointerEvent) -> bool {
+    at.x >= 0.0 && at.y >= 0.0 && at.x < at.w && at.y < at.h
+}
+
+/// Adds the columns of the grid in the order they are shown.
+fn with_columns<S: 'static>(mut table: Table<S>, state: &DataGridState) -> Table<S> {
+    for view in state.arrangement() {
+        let Some(spec) = state.column_spec(&view.id) else {
+            continue;
+        };
+        let numeric = matches!(
+            spec.editor,
+            Some(Editor::Integer | Editor::Decimal | Editor::Float)
+        );
+        let align = if numeric { Align::End } else { Align::Start };
+        table = table.column(
+            TableColumn::new(spec.id.as_str(), &spec.title)
+                .width(spec.width)
+                .align(align)
+                .sortable()
+                .resizable(true),
+        );
+    }
+    table
+}
+
+/// What Rune's table takes from the tokens. It has no place for `header_bg` and `pinned_edge`:
+/// it fills the header with the base color and draws the edge of the frozen columns as a line.
+fn table_style(kit: &Kit) -> TableStyle {
+    let tokens = kit.ext::<GridTokens>();
+    let row = kit.text_size(tokens.row_height);
+    TableStyle {
+        header_text: tokens.header_text,
+        rule: tokens.line,
+        selected: tokens.selection,
+        stripe: tokens.stripe,
+        row_height: row,
+        // The header is a line higher than a row.
+        header_height: row + measures(kit).shape.line_strong,
+        ..TableStyle::from_kit(kit)
     }
 }
 
@@ -247,17 +384,17 @@ impl<S: 'static, R: RowSource + 'static> Painter<S, R> {
     fn cell(&self, s: &S, line: usize, column: &str) -> Cell {
         let state = (self.link.get)(s);
         let column = Id::new(column);
-        match state.plan().rows.get(line) {
+        match state.planned(line) {
             Some(PlanRow::Data { row }) => self.data(s, state, *row, &column),
             Some(PlanRow::Group {
-                depth,
+                depth: _,
                 column: by,
                 value,
                 count,
                 aggregates,
             }) => {
                 let first = state
-                    .views()
+                    .arrangement()
                     .iter()
                     .find(|v| v.visible)
                     .is_some_and(|v| v.id == column);
@@ -272,8 +409,7 @@ impl<S: 'static, R: RowSource + 'static> Painter<S, R> {
                         &messages.grid_group,
                         &[("label", &label), ("count", &count)],
                     );
-                    let indent = f32::from(u8::try_from(*depth).unwrap_or(u8::MAX)) * 12.0;
-                    return Cell::el(row().pl(indent).child(self.label(name.clone()))).label(name);
+                    return Cell::el(self.group_label(name.clone())).label(name);
                 }
                 let total = aggregates.iter().find(|(id, _)| *id == column);
                 total.map_or_else(
@@ -283,6 +419,16 @@ impl<S: 'static, R: RowSource + 'static> Painter<S, R> {
             }
             None => Cell::text(""),
         }
+    }
+
+    fn group_label(&self, name: String) -> El {
+        let font = TextStyle {
+            weight: 600.0,
+            ..self.kit.ty.ui
+        };
+        self.label(name)
+            .font(font)
+            .color(self.kit.ext::<GridTokens>().total_text)
     }
 
     fn label(&self, name: String) -> El {
@@ -304,7 +450,7 @@ impl<S: 'static, R: RowSource + 'static> Painter<S, R> {
             let place = el()
                 .key(format!("missing/{at}/{}", state.round))
                 .w_full()
-                .h(8.0)
+                .h(measures(&self.kit).space.related)
                 .radius(self.kit.radius.xs)
                 .fill(tokens.stripe)
                 .on_mount(move |s: &mut S, tx: &mut Tx| link.need(s, at, tx));
@@ -322,11 +468,7 @@ impl<S: 'static, R: RowSource + 'static> Painter<S, R> {
                 return Cell::el(editor(&value, &self.kit, self.link.cell_edit()).key(place));
             }
             let edits = self.link.clone();
-            let title = state
-                .columns()
-                .iter()
-                .find(|c| c.id == *column)
-                .map_or("", |c| &c.title);
+            let title = state.column_spec(column).map_or("", |c| &c.title);
             let input = TextInput::new(&editing.text)
                 .plain()
                 .width(None)
@@ -335,7 +477,26 @@ impl<S: 'static, R: RowSource + 'static> Painter<S, R> {
                 .on_edit_opt(move |s: &mut S| {
                     (edits.get_mut)(s).editing.as_mut().map(|e| &mut e.text)
                 });
-            return Cell::el(input.build(&self.kit).key(place));
+            let edge = if editing.invalid {
+                tokens.error
+            } else {
+                tokens.focus
+            };
+            let layout = measures(&self.kit);
+            // The field and its frame stay within the row.
+            let inner = layout.size.row - 2.0 * layout.shape.line_strong;
+            let input = input.height(inner).build(&self.kit).key(place).w_full();
+            let away = self.link.clone();
+            let frame = row()
+                .w_full()
+                .fill(self.kit.c.bg_base)
+                .border(layout.shape.line_strong, edge)
+                .on_any_press(move |s: &mut S, button, at, tx| {
+                    if button == PointerButton::Primary && !within(at) {
+                        away.leave(s, tx);
+                    }
+                });
+            return Cell::el(frame.radius(self.kit.radius.xs).child(input));
         }
         let value = source.value(at, column);
         let label = self.text(column, &value);
@@ -347,7 +508,7 @@ impl<S: 'static, R: RowSource + 'static> Painter<S, R> {
             .cursor()
             .is_some_and(|(r, c)| r == *id && c == *column);
         let first = state
-            .views()
+            .arrangement()
             .iter()
             .find(|v| v.visible)
             .is_some_and(|v| v.id == *column);
@@ -355,15 +516,18 @@ impl<S: 'static, R: RowSource + 'static> Painter<S, R> {
         if custom.is_none() && !here && !pending {
             return Cell::text(label);
         }
-        let mut content = row().gap(4.0).items_center().w_full();
+        let layout = measures(&self.kit);
+        let mut content = row().gap(layout.space.control).items_center().w_full();
         if pending {
             let name = self.kit.ext::<Messages>().grid_pending.clone();
-            let sign = icon(&glyphs::CLOCK, 12.0).color(tokens.pending);
+            let sign = icon(&glyphs::CLOCK, layout.icon.small).color(tokens.pending);
             content = content.child(el().role("img").label(name).child(sign));
         }
         content = content.child(custom.unwrap_or_else(|| self.label(label.clone())));
         if here {
-            content = content.border(1.5, tokens.focus).radius(self.kit.radius.xs);
+            content = content
+                .border(layout.shape.line_strong, tokens.focus)
+                .radius(self.kit.radius.xs);
         }
         Cell::el(content).label(label)
     }

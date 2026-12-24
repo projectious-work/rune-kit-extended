@@ -1,16 +1,19 @@
 //! What a data grid remembers, and the steps that change it. Nothing here draws.
 
+use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
 use std::ops::Range;
+use std::rc::Rc;
 
-use rune::TextEdit;
+use rune::{TextEdit, Tx};
 use rune_kit::{SortDir, TableState};
 
 use super::link::Editors;
 use crate::model::base::{Applied, Id, ModelError, RequestId};
 use crate::model::grid::{
-    CellChange, CellValue, ColumnSpec, ColumnView, Delimiter, PlanRow, ReadLimits, RowPlan,
-    RowSource, SortSpec, ViewConfig, WriteOptions, copy, given, paste, plan, table,
+    CellChange, CellValue, ColumnSpec, ColumnView, Delimiter, Facet, GroupPath, PlanRow,
+    ReadLimits, RowPlan, RowSource, SortSpec, ViewConfig, WriteOptions, copy, facets, given, paste,
+    plan, shown, table,
 };
 
 /// A completed action of the user.
@@ -42,6 +45,13 @@ pub enum DataGridEvent {
         /// The delimited text.
         text: String,
     },
+    /// The user folded or opened a group; these are folded now. The state shows it already.
+    CollapsedChanged(Vec<GroupPath>),
+    /// The user wants the latest edit taken back. The host proposes it to itself, such as from an
+    /// [`EditHistory`](crate::model::grid::EditHistory).
+    Undo,
+    /// The user wants the latest undone edit again.
+    Redo,
 }
 
 /// Why the grid shows a message.
@@ -61,6 +71,17 @@ struct Request {
 /// How many rows on each side of a missing row are asked for with it: more than a window shows.
 const AROUND: usize = 100;
 
+/// One line that the table shows.
+pub(super) struct Line {
+    /// Its position in the plan.
+    at: usize,
+    /// How many groups it is inside.
+    pub(super) depth: u32,
+    /// Whether a group is open; `None` for a row of data.
+    pub(super) open: Option<bool>,
+    key: String,
+}
+
 /// The open editor.
 pub(super) struct Editing {
     pub(super) row: Id,
@@ -74,17 +95,36 @@ pub(super) struct Editing {
 pub struct DataGridState {
     pub(super) key: String,
     columns: Vec<ColumnSpec>,
+    /// Where each column of the host is in `columns`.
+    at: BTreeMap<Id, usize>,
     config: ViewConfig,
+    /// The columns as shown, made when the arrangement changes and not while drawing.
+    arranged: Vec<ColumnView>,
+    /// The values to filter a column by, read from the rows once after they were planned.
+    facets: RefCell<BTreeMap<Id, Rc<[Facet]>>>,
     plan: RowPlan,
-    /// The keys of the lines, and where the line of a row is.
-    lines: Vec<String>,
+    /// The lines of the plan that are not folded away, and where the line of a row is.
+    lines: Vec<Line>,
     places: BTreeMap<Id, usize>,
+    /// The folded groups.
+    folded: BTreeSet<GroupPath>,
+    /// The number in the key of each group of the plan, so that a group keeps its key.
+    numbers: BTreeMap<GroupPath, u64>,
+    groups_made: u64,
     /// How often a row disappeared while it was selected. The number is part of the row's key, so
     /// that a row that comes back is not selected: Rune's table cannot forget a single row.
     left: BTreeMap<Id, usize>,
+    /// The selection that the host knows: the one reported last, or left by the last refresh.
+    reported: BTreeSet<Id>,
     error: Option<ModelError>,
     pub(super) table: TableState,
     pub(super) column: Option<Id>,
+    /// The column of the latest press on a cell, until the table has selected its row.
+    pub(super) pressed: Option<Id>,
+    /// Where the grid starts and how wide it is, and where its rows start, as last laid out. The
+    /// difference of the two starts is how far the table is scrolled sideways: Rune does not say.
+    pub(super) frame: [f32; 2],
+    pub(super) rows_at: f32,
     pub(super) editing: Option<Editing>,
     pub(super) notice: Option<Notice>,
     /// The text of the search field.
@@ -102,17 +142,31 @@ impl DataGridState {
     /// [`DataGridState::refresh`].
     pub fn new(key: impl Into<String>, columns: Vec<ColumnSpec>) -> DataGridState {
         let key = key.into();
+        let at = columns.iter().enumerate();
+        let at = at.map(|(at, c)| (c.id.clone(), at)).collect();
+        let config = ViewConfig::default();
+        let arranged = arrange(&columns, &config);
         DataGridState {
             table: TableState::new().key(key.clone()).multi_select(true),
             key,
             columns,
-            config: ViewConfig::default(),
+            at,
+            config,
+            arranged,
+            facets: RefCell::default(),
             plan: RowPlan::default(),
             lines: Vec::new(),
             places: BTreeMap::new(),
+            folded: BTreeSet::new(),
+            numbers: BTreeMap::new(),
+            groups_made: 0,
             left: BTreeMap::new(),
+            reported: BTreeSet::new(),
             error: None,
             column: None,
+            pressed: None,
+            frame: [0.0; 2],
+            rows_at: 0.0,
             editing: None,
             notice: None,
             search: TextEdit::new(""),
@@ -186,6 +240,7 @@ impl DataGridState {
     /// Plans the rows again, after the data changed. The selection keeps the rows that still exist.
     /// An error stays visible until the next call that succeeds.
     pub fn refresh(&mut self, source: &impl RowSource) -> Result<(), ModelError> {
+        self.facets.borrow_mut().clear();
         let planned = if self.provided {
             given(source, &self.columns, &self.config)
         } else {
@@ -240,21 +295,136 @@ impl DataGridState {
         for id in gone {
             *self.left.entry(id).or_default() += 1;
         }
-        self.places.clear();
-        self.lines = Vec::with_capacity(plan.rows.len());
-        for (line, row) in plan.rows.iter().enumerate() {
-            let key = match row {
-                PlanRow::Data { row } if self.is_missing(source, *row) => format!("u/{row}"),
-                PlanRow::Data { row } => {
-                    let id = source.id(*row);
-                    self.places.insert(id.clone(), line);
-                    self.row_key(id)
-                }
-                PlanRow::Group { .. } => format!("g/{line}"),
-            };
-            self.lines.push(key);
-        }
         self.plan = plan;
+        self.lay_out(source);
+        self.reported = self.selection().into_iter().collect();
+    }
+
+    /// Finds the lines that are shown and gives each its key.
+    fn lay_out(&mut self, source: &impl RowSource) {
+        let paths = GroupPath::of(&self.plan);
+        let mut numbers = BTreeMap::new();
+        let mut groups = paths.iter();
+        // The key and depth of the content of each group line, by its position in the plan.
+        let mut headers = BTreeMap::new();
+        for (at, row) in self.plan.rows.iter().enumerate() {
+            // Data rows take no path.
+            if let PlanRow::Group { depth, .. } = row
+                && let Some(path) = groups.next()
+            {
+                let number = self.numbers.get(path).copied().unwrap_or_else(|| {
+                    self.groups_made += 1;
+                    self.groups_made
+                });
+                numbers.insert(path.clone(), number);
+                let open = !self.folded.contains(path);
+                headers.insert(at, (number, *depth, open));
+            }
+        }
+        self.numbers = numbers;
+        self.places.clear();
+        self.lines = Vec::with_capacity(self.plan.rows.len());
+        let mut inside = 0;
+        for at in shown(&self.plan, &self.folded) {
+            let line = match &self.plan.rows[at] {
+                PlanRow::Data { row } => {
+                    let key = if self.is_missing(source, *row) {
+                        format!("u/{row}")
+                    } else {
+                        let id = source.id(*row);
+                        self.places.insert(id.clone(), self.lines.len());
+                        self.row_key(id)
+                    };
+                    Line {
+                        at,
+                        depth: inside,
+                        open: None,
+                        key,
+                    }
+                }
+                PlanRow::Group { .. } => {
+                    let (number, depth, open) = headers[&at];
+                    let depth = u32::try_from(depth).unwrap_or(u32::MAX);
+                    inside = depth.saturating_add(1);
+                    Line {
+                        at,
+                        depth,
+                        open: Some(open),
+                        key: format!("g/{number}"),
+                    }
+                }
+            };
+            self.lines.push(line);
+        }
+    }
+
+    /// The groups that are folded, in order.
+    pub fn collapsed(&self) -> Vec<GroupPath> {
+        self.folded.iter().cloned().collect()
+    }
+
+    /// Folds these groups and opens all others; [`DataGridState::refresh`] applies it. A path whose
+    /// group is not there now is kept for when it comes.
+    pub fn set_collapsed(&mut self, groups: impl IntoIterator<Item = GroupPath>) {
+        self.folded = groups.into_iter().collect();
+    }
+
+    /// Folds or opens the group of the line with this key. Whether that changed anything.
+    pub(super) fn fold(&mut self, source: &impl RowSource, key: &str, open: bool) -> bool {
+        let Some(at) = self.lines.iter().find(|l| l.key == key).map(|l| l.at) else {
+            return false;
+        };
+        let path = self.numbers.iter().find(|(_, n)| format!("g/{n}") == key);
+        let Some(path) = path.map(|(path, _)| path.clone()) else {
+            return false;
+        };
+        let changed = if open {
+            self.folded.remove(&path)
+        } else {
+            self.folded.insert(path)
+        };
+        if !changed || !matches!(self.plan.rows.get(at), Some(PlanRow::Group { .. })) {
+            return false;
+        }
+        self.lay_out(source);
+        // Nothing may act on a row that is folded away.
+        let hidden = |id: &Id| !self.places.contains_key(id);
+        if self.cursor_row().is_some_and(|id| hidden(&id)) {
+            self.table.clear_cursor();
+            self.table.clear_anchor();
+        }
+        if self.editing.as_ref().is_some_and(|e| hidden(&e.row)) {
+            self.editing = None;
+        }
+        true
+    }
+
+    /// Whether the line with this key is a group, and then whether it is open.
+    pub(super) fn group_open(&self, key: &str) -> Option<bool> {
+        self.lines
+            .iter()
+            .find(|l| l.key == key)
+            .and_then(|l| l.open)
+    }
+
+    /// Whether the table has groups.
+    pub(super) fn grouped(&self) -> bool {
+        !self.numbers.is_empty()
+    }
+
+    /// How many lines the table shows.
+    pub(super) fn line_count(&self) -> usize {
+        self.lines.len()
+    }
+
+    /// The shown line at this position.
+    pub(super) fn line(&self, line: usize) -> Option<&Line> {
+        self.lines.get(line)
+    }
+
+    /// What the plan has at the shown line.
+    pub(super) fn planned(&self, line: usize) -> Option<&PlanRow> {
+        self.plan.rows.get(self.lines.get(line)?.at)
     }
 
     /// How the table is arranged.
@@ -281,6 +451,8 @@ impl DataGridState {
             self.search = TextEdit::new(config.search.clone());
         }
         self.config = config;
+        self.arranged = arrange(&self.columns, &self.config);
+        self.facets.borrow_mut().clear();
         self.sync_table();
         Ok(())
     }
@@ -310,20 +482,35 @@ impl DataGridState {
 
     /// Every column in the order that is shown: frozen ones first, unlisted ones last.
     pub fn views(&self) -> Vec<ColumnView> {
-        let listed = self.config.columns.iter().cloned();
-        let missing = self
-            .columns
-            .iter()
-            .filter(|c| !self.config.columns.iter().any(|v| v.id == c.id));
-        let missing = missing.map(|c| ColumnView {
-            id: c.id.clone(),
-            visible: true,
-            width: c.width,
-            frozen: false,
-        });
-        let mut all: Vec<ColumnView> = listed.chain(missing).collect();
-        all.sort_by_key(|v| !v.frozen);
-        all
+        self.arranged.clone()
+    }
+
+    /// [`Self::views`] without a copy.
+    pub(super) fn arrangement(&self) -> &[ColumnView] {
+        &self.arranged
+    }
+
+    /// The column of the host with this identity.
+    pub(super) fn column_spec(&self, id: &Id) -> Option<&ColumnSpec> {
+        self.columns.get(*self.at.get(id)?)
+    }
+
+    /// The first values of a column with their counts, at most `most`. The rows are read once
+    /// after each [`Self::refresh`].
+    pub(super) fn values_of(
+        &self,
+        source: &impl RowSource,
+        column: &Id,
+        most: usize,
+    ) -> Option<Rc<[Facet]>> {
+        if let Some(known) = self.facets.borrow().get(column) {
+            return Some(Rc::clone(known));
+        }
+        let all = facets(source, &self.columns, &self.config, column).ok()?;
+        let first: Rc<[Facet]> = all.into_iter().take(most).collect();
+        let mut known = self.facets.borrow_mut();
+        known.insert(column.clone(), Rc::clone(&first));
+        Some(first)
     }
 
     /// The columns of the host.
@@ -341,12 +528,55 @@ impl DataGridState {
         self.error.as_ref()
     }
 
-    /// The identities of the selected rows.
+    /// The identities of the selected rows in the order they are shown; rows that a filter hides or
+    /// that are folded away come last.
     pub fn selection(&self) -> Vec<Id> {
-        self.table
-            .selected()
-            .filter_map(|key| self.row_of(key))
-            .collect()
+        self.in_order(self.table.selected())
+    }
+
+    /// Whether this selection is news to the host, which then knows it.
+    pub(super) fn note_selection(&mut self, selection: &[Id]) -> bool {
+        let now: BTreeSet<Id> = selection.iter().cloned().collect();
+        let news = now != self.reported;
+        self.reported = now;
+        news
+    }
+
+    /// Every row of the current lines, as [`Self::selection`] gives them.
+    pub(super) fn all_rows(&self) -> Vec<Id> {
+        self.in_order(self.lines.iter().map(|line| line.key.as_str()))
+    }
+
+    fn in_order<'k>(&self, keys: impl Iterator<Item = &'k str>) -> Vec<Id> {
+        let mut all: Vec<Id> = keys.filter_map(|key| self.row_of(key)).collect();
+        // The table keeps them in no order.
+        let place = |id: &Id| self.places.get(id).copied().unwrap_or(usize::MAX);
+        all.sort_unstable_by(|a, b| place(a).cmp(&place(b)).then_with(|| a.cmp(b)));
+        all
+    }
+
+    /// Selects the line of the cursor alone; `false` without a cursor.
+    pub(super) fn select_cursor(&mut self) -> bool {
+        let Some(line) = self.table.cursor().map(str::to_owned) else {
+            return false;
+        };
+        self.table.select(line);
+        true
+    }
+
+    /// Reduces the selection to the line of the cursor, or to nothing when that line is not
+    /// shown; `false` when there is nothing to reduce.
+    pub(super) fn collapse_selection(&mut self) -> bool {
+        let shown = self
+            .table
+            .cursor()
+            .is_some_and(|key| self.lines.iter().any(|line| line.key == key));
+        if shown {
+            return self.table.selected_len() > 1 && self.select_cursor();
+        }
+        let any = self.table.cursor().is_some() || self.table.selected_len() > 0;
+        self.table.reset_selection();
+        any
     }
 
     /// The row and column of the cursor.
@@ -359,14 +589,14 @@ impl DataGridState {
     }
 
     pub(super) fn line_key(&self, line: usize) -> &str {
-        self.lines.get(line).map_or("", String::as_str)
+        self.lines.get(line).map_or("", |l| l.key.as_str())
     }
 
     /// The visible columns in order.
     fn visible(&self) -> Vec<ColumnSpec> {
-        let views = self.views().into_iter().filter(|v| v.visible);
+        let views = self.arranged.iter().filter(|v| v.visible);
         views
-            .filter_map(|v| self.columns.iter().find(|c| c.id == v.id).cloned())
+            .filter_map(|v| self.column_spec(&v.id).cloned())
             .collect()
     }
 
@@ -387,6 +617,8 @@ impl DataGridState {
             PlanRow::Data { row } => Some(*row),
             PlanRow::Group { .. } => None,
         });
+        // After a failed refresh the plan is of other data, and the grid shows none of it.
+        let rows = rows.filter(|row| self.error.is_none() && *row < source.len());
         let rows: Vec<usize> = rows.filter(|row| !self.is_missing(source, *row)).collect();
         let columns = self.visible();
         table(
@@ -396,6 +628,20 @@ impl DataGridState {
             delimiter,
             options,
         )
+    }
+
+    /// Moves the cursor to the first or last line and selects it.
+    pub(super) fn edge_row(&mut self, last: bool, tx: &mut Tx) -> bool {
+        let line = if last {
+            self.lines.last()
+        } else {
+            self.lines.first()
+        };
+        let Some(line) = line.map(|l| l.key.clone()) else {
+            return false;
+        };
+        self.table.reveal(line, tx);
+        true
     }
 
     /// Moves the cursor to the first or last column.
@@ -423,6 +669,30 @@ impl DataGridState {
         self.column = columns.get(next).map(|c| c.id.clone());
     }
 
+    /// Scrolls sideways as far as it takes to show the whole column of the cursor beside the
+    /// frozen ones, which are always in view.
+    pub(super) fn reveal_column(&self, tx: &mut Tx) {
+        let width = self.frame[1];
+        let (mut at, mut frozen) = (0.0_f32, 0.0_f32);
+        for view in self.arranged.iter().filter(|v| v.visible) {
+            if Some(&view.id) == self.column.as_ref() {
+                if !view.frozen && width > 0.0 {
+                    let now = (self.frame[0] - self.rows_at).max(0.0);
+                    // A column wider than the room shows its start.
+                    let most = (at - frozen).max(0.0);
+                    let least = (at + view.width - width).min(most).max(0.0);
+                    // Asked for even without a change, so that a scroll under way stops here.
+                    tx.scroll_to_x(format!("{}/viewport", self.key), now.clamp(least, most));
+                }
+                return;
+            }
+            at += view.width;
+            if view.frozen {
+                frozen += view.width;
+            }
+        }
+    }
+
     /// Sorts by one column.
     pub(super) fn sort_by(&mut self, column: &str, direction: SortDir) {
         let descending = direction == SortDir::Descending;
@@ -438,6 +708,7 @@ impl DataGridState {
         let place = |v: &ColumnView| order.iter().position(|id| id == v.id.as_str());
         views.sort_by_key(|v| (!v.frozen, place(v).unwrap_or(usize::MAX)));
         self.config.columns = views;
+        self.arranged = arrange(&self.columns, &self.config);
         self.sync_table();
     }
 
@@ -448,6 +719,28 @@ impl DataGridState {
             view.width = new.map_or(view.width, |(_, w)| *w);
         }
         self.config.columns = views;
+        self.arranged = arrange(&self.columns, &self.config);
+    }
+
+    /// Gives a column the width that the host gave it. Whether that changed the arrangement.
+    pub(super) fn fit(&mut self, column: &Id) -> bool {
+        let Some(width) = self
+            .columns
+            .iter()
+            .find(|c| c.id == *column)
+            .map(|c| c.width)
+        else {
+            return false;
+        };
+        let changed = self
+            .views()
+            .iter()
+            .any(|v| v.id == *column && v.width.to_bits() != width.to_bits());
+        if changed {
+            self.resize(&[(column.as_str(), width)]);
+        }
+        self.table.set_column_width(column.as_str(), width);
+        changed
     }
 
     /// Opens the editor in the cell of the cursor, if its column can be edited: it has an editor, or
@@ -460,7 +753,8 @@ impl DataGridState {
             .columns
             .iter()
             .any(|c| c.id == column && (c.editor.is_some() || own.contains_key(&c.id)));
-        let Some(at) = self.source_row(&row).filter(|_| editable) else {
+        let at = self.source_row(&row).filter(|at| *at < source.len());
+        let Some(at) = at.filter(|_| editable) else {
             return false;
         };
         let text = source.value(at, &column).to_string();
@@ -476,9 +770,21 @@ impl DataGridState {
         true
     }
 
+    /// Puts the cursor and the selection back on the cell of the open editor; `false` without
+    /// one.
+    pub(super) fn back_to_editor(&mut self) -> bool {
+        let Some(editing) = &self.editing else {
+            return false;
+        };
+        let line = self.row_key(&editing.row);
+        self.column = Some(editing.column.clone());
+        self.table.select(line);
+        true
+    }
+
     /// The position in the source of a planned row.
     fn source_row(&self, id: &Id) -> Option<usize> {
-        match self.plan.rows.get(*self.places.get(id)?)? {
+        match self.planned(*self.places.get(id)?)? {
             PlanRow::Data { row } => Some(*row),
             PlanRow::Group { .. } => None,
         }
@@ -488,11 +794,21 @@ impl DataGridState {
     /// An unchanged value gives no change.
     pub(super) fn commit(&mut self, source: &impl RowSource) -> Option<CellChange> {
         let editing = self.editing.as_ref()?;
+        // What was not touched is no edit, also where the text reads as another value, as an
+        // empty text does.
+        let row = self.source_row(&editing.row);
+        let untouched = row
+            .filter(|row| *row < source.len())
+            .is_some_and(|row| source.value(row, &editing.column).to_string() == editing.text.text);
+        if untouched {
+            self.editing = None;
+            return None;
+        }
         let spec = self.columns.iter().find(|c| c.id == editing.column);
         let after = spec
             .and_then(|c| c.editor)
             .and_then(|e| e.read(&editing.text.text));
-        let row = self.source_row(&editing.row);
+        let row = row.filter(|row| *row < source.len());
         let (Some(after), Some(row)) = (after, row) else {
             // A row that is no longer shown has no editor either.
             let open = row.is_some();
@@ -512,6 +828,7 @@ impl DataGridState {
         value: Option<CellValue>,
     ) -> Option<CellChange> {
         let row = self.editing.as_ref().and_then(|e| self.source_row(&e.row));
+        let row = row.filter(|row| *row < source.len());
         let (Some(after), Some(row)) = (value, row) else {
             self.editing = None;
             return None;
@@ -545,10 +862,11 @@ impl DataGridState {
         lines.sort_unstable();
         let rows: Vec<usize> = lines
             .iter()
-            .filter_map(|line| match self.plan.rows.get(*line) {
+            .filter_map(|line| match self.planned(*line) {
                 Some(PlanRow::Data { row }) => Some(*row),
                 _ => None,
             })
+            .filter(|row| *row < source.len())
             .collect();
         let columns = self.visible();
         let columns: Vec<&Id> = columns.iter().map(|c| &c.id).collect();
@@ -567,13 +885,13 @@ impl DataGridState {
             return Vec::new();
         };
         let from = self.places.get(&row).copied().unwrap_or(usize::MAX);
-        let rows: Vec<usize> = (self.plan.rows.iter().skip(from))
-            .filter_map(|row| match row {
-                PlanRow::Data { row } => Some(*row),
-                PlanRow::Group { .. } => None,
+        let rows: Vec<usize> = (from.min(self.lines.len())..self.lines.len())
+            .filter_map(|line| match self.planned(line) {
+                Some(PlanRow::Data { row }) => Some(*row),
+                _ => None,
             })
             // The grid cannot propose changes of rows that it does not know.
-            .take_while(|row| !self.is_missing(source, *row))
+            .take_while(|row| *row < source.len() && !self.is_missing(source, *row))
             .collect();
         let columns = self.visible();
         let columns: Vec<&ColumnSpec> = columns.iter().skip_while(|c| c.id != column).collect();
@@ -586,4 +904,27 @@ impl DataGridState {
             Vec::new()
         })
     }
+}
+
+/// Every column in the order that is shown.
+fn arrange(columns: &[ColumnSpec], config: &ViewConfig) -> Vec<ColumnView> {
+    #[cfg(test)]
+    ARRANGED.with(|count| count.set(count.get() + 1));
+    let listed: BTreeSet<&Id> = config.columns.iter().map(|v| &v.id).collect();
+    let missing = columns.iter().filter(|c| !listed.contains(&c.id));
+    let missing = missing.map(|c| ColumnView {
+        id: c.id.clone(),
+        visible: true,
+        width: c.width,
+        frozen: false,
+    });
+    let mut all: Vec<ColumnView> = config.columns.iter().cloned().chain(missing).collect();
+    all.sort_by_key(|v| !v.frozen);
+    all
+}
+
+#[cfg(test)]
+thread_local! {
+    /// How often the columns were arranged, for the test of the work per frame.
+    pub(super) static ARRANGED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }

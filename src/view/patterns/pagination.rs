@@ -5,6 +5,7 @@ use rune_kit::{Button, ButtonVariant, IconButton, Kit, glyphs};
 
 use super::Emit;
 use crate::view::messages::{Messages, fill};
+use crate::view::tokens::measures;
 
 /// Buttons for the pages of a list. The host owns the page; the handler gets the page that the user
 /// chose.
@@ -85,7 +86,7 @@ impl Pagination {
             .key(self.key)
             .role("navigation")
             .label(messages.pagination.clone())
-            .gap(4.0)
+            .gap(measures(kit).space.control)
             .items_center()
             .children(items)
     }
@@ -127,7 +128,10 @@ impl Pagination {
             .label(name);
         if here {
             // The ring marks the page without color; the kit's own outlines are too faint for that.
-            button.border(1.5, kit.c.icon_accent).current(Current::Page)
+            let width = measures(kit).shape.line_strong;
+            button
+                .border(width, kit.c.icon_accent)
+                .current(Current::Page)
         } else {
             button
         }

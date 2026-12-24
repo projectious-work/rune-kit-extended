@@ -12,16 +12,26 @@ pub enum Axis {
     Time,
     /// Rows or categories of equal size.
     Band,
+    /// Positive numbers, placed by their decimal logarithm. A value of zero or below has no
+    /// place on such an axis and is shown as missing.
+    Log,
 }
 
 impl Axis {
-    /// The narrowest window that a viewport change may lead to.
-    pub(super) fn min_width(self) -> f64 {
+    /// Whether a viewport change may lead to this window: wide enough, and on a logarithmic axis
+    /// above zero.
+    pub(super) fn accepts(self, window: Window) -> bool {
         match self {
-            Axis::Linear => 1e-9,
-            Axis::Time => 60_000.0,
-            Axis::Band => 1.0,
+            Axis::Linear => window.width() >= 1e-9,
+            Axis::Time => window.width() >= 60_000.0,
+            Axis::Band => window.width() >= 1.0,
+            Axis::Log => window.start > 0.0 && window.end >= window.start * 1.000_001,
         }
+    }
+
+    /// Whether the axis has a place for `value`.
+    pub(super) fn shows(self, value: f64) -> bool {
+        self != Axis::Log || value > 0.0
     }
 }
 
@@ -33,6 +43,13 @@ pub struct Window {
 }
 
 impl Window {
+    /// From 0 to 1, for a view that sets its window once it knows its size.
+    #[cfg(feature = "planning")]
+    pub(crate) const UNIT: Window = Window {
+        start: 0.0,
+        end: 1.0,
+    };
+
     /// The window from `start` to `end`.
     ///
     /// # Errors
@@ -75,6 +92,15 @@ impl Window {
     pub(super) fn meets(&self, low: f64, high: f64) -> bool {
         low <= self.end && high >= self.start
     }
+}
+
+/// Which axis the values of a reference line or band belong to.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Along {
+    /// They are x values; the line or band runs over the whole height.
+    X,
+    /// They are y values; the line or band runs over the whole width.
+    Y,
 }
 
 /// The windows of both axes.

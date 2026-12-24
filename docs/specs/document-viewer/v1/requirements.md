@@ -1,0 +1,66 @@
+# document-viewer: requirements (feature, v1)
+
+Refines `RKE-043`, `RKE-052`, `RKE-053`, `RKE-066`, `RKA-042`, `RKA-043` and `RKA-056` to `RKA-060`.
+
+## Terms
+
+**source** the Markdown text, **outline** the headings at the top level of the source in their order, **match** one
+place that search finds, **current match** the one that next and previous move.
+
+## State
+
+- **DOC-001** Setting a source SHALL check `document_bytes` before parsing and `markdown_nesting` before drawing. If
+  one is exceeded, then the result SHALL be `limit_exceeded` with the name of the limit and the state SHALL keep its
+  old source.
+- **DOC-002** The outline SHALL give level, plain text and block key of each heading.
+- **DOC-003** Search SHALL find text as it is drawn, as `search` says, and SHALL give the number of matches. An empty
+  query SHALL give none.
+- **DOC-004** Next and previous SHALL move the current match and wrap at the ends.
+- **DOC-005** When the source changes, the matches SHALL be found again; the current match SHALL stay within them.
+
+## View
+
+- **DOC-010** The document SHALL be drawn with Rune Kit's Markdown renderer and `DocumentTokens`, its text at most
+  `content_width` wide.
+- **DOC-011** When the user selects an entry of the outline, the view SHALL scroll to its heading, and the outline SHALL
+  mark that entry. After the source changed, the mark SHALL stay with the heading of the same level and text, the
+  nearest one, and SHALL go when there is none. An outline of more than 200 headings SHALL build only those in view.
+- **DOC-012** Matches SHALL be marked, the current one by more than color, and the view SHALL scroll to it, also when
+  its block is far away and not drawn yet. Of more than 500 matches, the 500 around the current one SHALL be marked,
+  because the cost of drawing the marks must not grow with the document.
+- **DOC-013** The outline and the search SHALL work by keyboard and by pointer, with the roles of `roles`.
+- **DOC-014** The user SHALL be able to select and copy text, and to copy the source.
+- **DOC-015** Loading, empty and failed documents SHALL show the presets of `navigation-and-states`.
+
+## Links, images and blocks
+
+- **DOC-020** Activating a link SHALL emit one event of the kind in `link_kinds`. The view SHALL open nothing.
+- **DOC-021** A target whose scheme is not in the allow list SHALL be drawn as plain text and SHALL emit nothing. The
+  comparison SHALL ignore case, and white space or control characters in a target SHALL make it refused.
+- **DOC-022** Without a resolver of the host, each image SHALL be a placeholder with its alternative text, and nothing
+  SHALL be requested.
+- **DOC-023** An image from the resolver SHALL be drawn only if its data is within `image_bytes`.
+- **DOC-024** Raw HTML SHALL be drawn as text.
+- **DOC-025** Renderers of fenced blocks SHALL apply to one document only. A block without a renderer SHALL be drawn as
+  code.
+
+## Security
+
+**Trust boundary (*STRIDE*):** the source comes from anyone. *Denial of service:* limits before parsing (`DOC-001`,
+`DOC-023`). *Information disclosure:* nothing is requested without the host (`DOC-022`). *Spoofing:* links are only
+reported, with their real target (`DOC-020`, `DOC-021`). Errors never contain text of the document (`RKA-060`).
+
+## Security and data
+
+**External surfaces and trust boundaries (*STRIDE*):** the Markdown source may come from anyone. *Tampering* and
+*elevation of privilege:* raw HTML is drawn as text (`DOC-024`), and a renderer of blocks serves one document only
+(`DOC-025`). *Spoofing:* a link opens nothing by itself, and a target outside the allow list is plain text (`DOC-020`,
+`DOC-021`). *Information disclosure:* no image is requested without a resolver of the host (`DOC-022`), so opening a
+document tells nobody. *Denial of service:* size and nesting are checked before parsing and drawing (`DOC-001`),
+images before they are drawn (`DOC-023`). *Repudiation* does not apply.
+
+**Data and class:** the source and the search text, in memory only; class set by the host. Copy puts text on the
+clipboard when the user asks for it. **Retention and deletion:** nothing is stored. **Secrets, authentication,
+cryptography:** none.
+
+**Rules that do not apply (`PRF-036`):** `SDC-017` (no connections) and `SDC-018` (no cryptography).

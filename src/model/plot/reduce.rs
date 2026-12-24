@@ -62,19 +62,22 @@ impl Column {
     }
 }
 
-/// The columns that hold present samples, ascending. Ordered data fills each column in one go;
-/// other data is sorted and merged afterwards.
-fn fill(samples: &[Sample], window: Window, columns: u32) -> Vec<Column> {
+/// The columns that hold present samples, ascending. `place` gives how far along the window a
+/// present sample inside it is, and its value. Ordered data fills each column in one go; other
+/// data is sorted and merged afterwards.
+fn fill(
+    samples: &[Sample],
+    columns: u32,
+    place: impl Fn(&Sample) -> Option<(f64, f64)>,
+) -> Vec<Column> {
     let mut filled: Vec<Column> = Vec::new();
     let mut ordered = true;
     for (index, sample) in samples.iter().enumerate() {
-        let Some(y) = sample.y else { continue };
-        if !window.contains(sample.x) {
+        let Some((along, y)) = place(sample) else {
             continue;
-        }
-        let at = (sample.x - window.start()) / window.width() * f64::from(columns);
+        };
         // The window's end belongs to the last column.
-        let number = (at as u32).min(columns - 1);
+        let number = ((along * f64::from(columns)) as u32).min(columns - 1);
         let new = Column::new(number, index, y);
         match filled.last_mut() {
             Some(column) if column.number == number => column.merge(&new),
@@ -102,19 +105,38 @@ fn fill(samples: &[Sample], window: Window, columns: u32) -> Vec<Column> {
 /// first, the last, the lowest and the highest; and, between two of them with a gap between, the
 /// first missing sample of the gap.
 pub fn reduce_line(samples: &[Sample], window: Window, columns: u32) -> Vec<usize> {
+    let width = window.end() - window.start();
+    reduce(
+        samples,
+        columns,
+        |s| {
+            let y = s.y.filter(|_| window.contains(s.x))?;
+            Some(((s.x - window.start()) / width, y))
+        },
+        |s| s.y.is_none(),
+    )
+}
+
+/// [`reduce_line`] for any scale: `place` as for `fill`, `gap` says which samples interrupt a
+/// line.
+pub(super) fn reduce(
+    samples: &[Sample],
+    columns: u32,
+    place: impl Fn(&Sample) -> Option<(f64, f64)>,
+    gap: impl Fn(&Sample) -> bool,
+) -> Vec<usize> {
     if columns == 0 {
         return Vec::new();
     }
     let mut present = Vec::new();
-    for column in fill(samples, window, columns) {
+    for column in fill(samples, columns, place) {
         column.keep(&mut present);
     }
     present.sort_unstable();
     let mut kept = Vec::with_capacity(present.len());
     for (i, &index) in present.iter().enumerate() {
         if let Some(&before) = present[..i].last() {
-            let gap = (before + 1..index).find(|&k| samples[k].y.is_none());
-            kept.extend(gap);
+            kept.extend((before + 1..index).find(|&k| gap(&samples[k])));
         }
         kept.push(index);
     }

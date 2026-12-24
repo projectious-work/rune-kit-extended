@@ -6,6 +6,7 @@ mod layout;
 mod manifest;
 mod matrix;
 mod revision;
+mod sizes;
 mod source;
 mod tokens;
 
@@ -201,6 +202,10 @@ const EXTENSIONS: &[Fitness] = &[
     Fitness {
         id: "compatibility-record",
         run: compatibility::compatibility_record,
+    },
+    Fitness {
+        id: "no-literal-size",
+        run: sizes::no_literal_size,
     },
     Fitness {
         id: "token-contract-complete",

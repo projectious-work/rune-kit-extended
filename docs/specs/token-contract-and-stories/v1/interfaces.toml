@@ -95,7 +95,7 @@ fields = [
   { field = "summary", type = "Color", role = "mark", derive = "c.icon_base", purpose = "summary bar" },
   { field = "milestone", type = "Color", role = "mark", derive = "c.warning.icon", purpose = "milestone" },
   { field = "baseline", type = "Color", role = "mark", derive = "c.icon_faint", purpose = "planned position before changes" },
-  { field = "progress", type = "Color", role = "mark on task", derive = "c.bg_base", purpose = "finished part, drawn on the task bar" },
+  { field = "open", type = "Color", role = "mark on task", derive = "c.bg_base", purpose = "part that is still open, drawn on the task bar" },
   { field = "dependency", type = "Color", role = "mark", derive = "c.icon_muted", purpose = "line between tasks" },
   { field = "today", type = "Color", role = "mark", derive = "c.danger.icon", purpose = "line of the current day" },
   { field = "conflict", type = "Color", role = "mark", derive = "c.danger.icon", purpose = "sign of a conflict" },
