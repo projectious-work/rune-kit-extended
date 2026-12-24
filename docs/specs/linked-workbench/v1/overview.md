@@ -10,7 +10,7 @@ late answers never show the wrong record (roadmap F-45).
 ## Parts
 
 1. **Example only.** The gallery page `workbench`, in `examples/gallery/workbench.rs`. No new library interface.
-2. It joins `Dashboard`, `DataGrid`, `FilterBar`, `ColumnManager`, `Chart`, `DocumentView`, `StatePanel` and
+2. It joins `Dashboard`, `DataGrid`, `FilterBar`, `ColumnManager`, `ChartView`, `DocumentView`, `StatePanel` and
    `LinkContext`.
 
 ## Design notes
@@ -26,5 +26,5 @@ late answers never show the wrong record (roadmap F-45).
 | No. | Question | Proposal until answered |
 |---|---|---|
 | W1 | Should a record that a filter hides stop being followed? | No: the grid keeps it selected, so chart and note keep it, and the page says that it is hidden |
-| W2 | The grid reports no selection event for *Select all* and *Escape*, and *Space* does not select a row, although `data-grid` `keys` says so. | Fix both in `data-grid`; the example adds no workaround, so the linked record does not change on *Select all* and *Escape* |
-| W3 | `gallery-application@v1` still names `workbench` as a planned page. | A `gallery-application@v2` records it as built, with the other new pages |
+| W2 | Closed: did *Select all*, *Escape* and *Space* report the selection? | Yes, the grid reports them and the page follows |
+| W3 | Closed: is `workbench` recorded as built? | Yes, `gallery-application@v2` records it |
