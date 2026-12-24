@@ -29,6 +29,7 @@ mod resource;
 mod resource_state;
 mod roadmap;
 mod roadmap_state;
+mod slack;
 mod state;
 #[cfg(feature = "stories")]
 mod story;
@@ -57,6 +58,7 @@ pub use resource::ResourceView;
 pub use resource_state::{BucketSize, ResourceEvent, ResourceState};
 pub use roadmap::RoadmapView;
 pub use roadmap_state::{RoadmapEvent, RoadmapLevel, RoadmapState};
+pub use slack::slack_text;
 pub use state::{GanttEvent, GanttState, Zoom};
 #[cfg(feature = "stories")]
 pub(in crate::view) use story::{story_calendar, story_network, story_resources, story_roadmap};

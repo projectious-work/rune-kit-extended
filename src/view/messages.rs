@@ -1017,6 +1017,16 @@ messages! {
     /// The signs on links for finish to start, start to start, finish to finish and start to finish,
     /// separated by spaces.
     network_signs: "FS SS FF SF",
+    /// What the text of a task without slack says (`critical-path`).
+    slack_critical: "critical, no slack",
+    /// A task within the threshold of nearly critical; knows `{total}` and `{free}`.
+    slack_near: "nearly critical, {total} of slack",
+    /// A task with more slack; knows `{total}` and `{free}`.
+    slack_total: "{total} of slack",
+    /// The room before another task moves, added for a task with slack; knows `{free}`.
+    slack_free: ", {free} without moving another task",
+    /// A finished task.
+    slack_finished: "finished, no slack to give",
     /// Shown when a text is no number; knows `{example}`.
     number_invalid: "Enter a number such as {example}",
     /// Shown when a number has more digits than one can have.

@@ -71,6 +71,16 @@ impl WorkCalendar {
         self.working[date.weekday() as usize] && !self.holidays.contains(&date)
     }
 
+    /// Whether this day of the week is worked, apart from holidays.
+    pub fn works_on(&self, day: Weekday) -> bool {
+        self.working[day as usize]
+    }
+
+    /// The days off beside those of the week, in order.
+    pub fn holidays(&self) -> impl Iterator<Item = Date> + '_ {
+        self.holidays.iter().copied()
+    }
+
     /// How many working days there are from `from` up to and without `to`, counted without
     /// walking over them.
     pub fn working_days(&self, from: Date, to: Date) -> i64 {
