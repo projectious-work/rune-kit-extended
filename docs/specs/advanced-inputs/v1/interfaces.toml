@@ -1,0 +1,32 @@
+# Interface catalog of advanced-inputs (feature v1). Additive to the catalog of the architecture.
+catalog_version = 1
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v3/interfaces.toml"
+
+[model]
+module = "model.form"
+feature = "patterns"
+number = ["Number (parse, Display, Ord)", "NumberFormat{decimal, group}", "NumberRules{min, max, step, decimals, required}", "NumberError", "read_number", "step_number", "format_number"]
+tags = ["TagRules{max_tags, max_chars}", "TagRefusal", "TagAddition{added, refused}", "add_tags", "PASTE_LIMIT"]
+transfer = ["TransferItem", "Side{Source, Chosen}", "TransferState", "TransferEvent", "Cursor"]
+tree = ["TreeNode", "TreeState", "TreeEvent", "TreeOutput", "TreeRow", "ChildState"]
+files = ["FileInfo{name, size}", "FileRules{extensions, max_files, max_size}", "FileRefusal", "FileCheck"]
+
+[view]
+module = "view.patterns"
+NumberInput = "NumberInput::new(key, label, &NumberDraft, NumberRules).hint().required().disabled().error().on_event(draft accessor, handler(NumberEvent)).build(&Kit)"
+TagInput = "TagInput::new(key, label, &[String], &TagDraft).rules().suggestions(&[String]).…on_event(draft accessor, handler(TagEvent)).build(&Kit)"
+TransferList = "TransferList::new(key, label, state, edits, edits_mut).…on_event(handler(TransferEvent)).build(&S, &Kit)"
+TreePicker = "TreePicker::new(key, label, state, edits, edits_mut).…on_event(handler(TreeEvent)).build(&S, &Kit)"
+FileDrop = "FileDrop::new(key, label, &FileDropState, &FileRules).held(n).…on_event(state accessor, handler(FileDropEvent)).build(&Kit); FileDropState::offer(rules, held, handles); FileDrop::dialog_options(rules, title)"
+
+[locale]
+module = "view.messages"
+fields = ["decimal: char", "group: Option<char>"]
+builders = ["Locale::decimal(char)", "Locale::group(Option<char>)"]
+compiled_with = "patterns"
+
+[message_fields]
+fields = "every field of Messages that starts with number_, tag_, transfer_, tree_ or file_"
+
+[stories]
+ids = ["patterns.number-input.invalid", "patterns.tag-input.refused", "patterns.transfer-list.marked", "patterns.tree-picker.search", "patterns.file-drop.refused"]
