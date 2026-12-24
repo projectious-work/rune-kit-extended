@@ -1,0 +1,58 @@
+# Interface catalog of planning-views (feature v1).
+catalog_version = 1
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v3/interfaces.toml"
+plan_catalog = "docs/specs/gantt-view/v1/interfaces.toml"
+
+[model_time]
+calendar_added = "WorkCalendar::working_days(from: Date, to: Date) -> i64: working days from `from` up to and without `to`"
+
+[model_base]
+errors_added = ["InvalidCapacity { index }", "InvalidUnits { index }"]
+
+[resource]
+type = "Resource"
+builder = ["Resource::new(id, name, minutes_per_day: u32)", "calendar(WorkCalendar)"]
+read = ["id()", "name()", "capacity()", "work_calendar()"]
+
+[assignment]
+type = "Assignment"
+builder = ["Assignment::work(id, task, resource, minutes: u32)", "Assignment::share(id, task, resource, permille: u32)"]
+units = "Units::{Work { minutes }, Share { permille }}"
+read = ["id()", "task()", "resource()", "units()"]
+
+[plan]
+added = ["with_resources(self, Vec<Resource>, Vec<Assignment>) -> Result<Plan, ModelError>: duplicate_id, invalid_capacity, duplicate_id, unknown_id, invalid_units", "resources()", "assignments()", "applied() keeps both"]
+
+[loads]
+type = "Loads"
+methods = ["new(&Plan, &Zone, &WorkCalendar)", "bucket(&Plan, resource: usize, from: day, to: day) -> Bucket { load, capacity: thousandths of a minute, over_days }", "causes(&Plan, resource, from, to) -> Vec<Cause { assignment, task, load }>", "without_days(resource) -> usize"]
+
+[locale]
+type = "view::messages::Locale"
+fields = ["first_day_of_week: Weekday (default Monday)"]
+
+[views]
+resource = "ResourceState::new(key, plan, zone); ResourceView::new(name, get, get_mut) with today, data, format_date, on_event"
+calendar = "CalendarState::new(key, plan, zone); CalendarView likewise"
+pending = "pending(impl IntoIterator<Item = Id>) on ResourceView, CalendarView and RoadmapView, as on GanttView"
+roadmap = "RoadmapState::new(key, plan, zone); RoadmapView likewise; RoadmapState::set_lanes(Option<Vec<Lane { title, tasks }>>)"
+state_common = ["set_plan(Plan)", "plan()", "current() -> Option<&Id>", "go_to(&Id) -> bool"]
+state_resource_calendar = ["set_calendar(WorkCalendar)", "show(Date)"]
+state_resource = ["bucket() -> BucketSize", "cursor() -> Option<(&Id, Date)>", "loads() -> &Loads"]
+state_calendar = ["mode() -> CalendarMode", "day() -> Option<Date>"]
+state_roadmap = ["level() -> RoadmapLevel", "set_level(RoadmapLevel) -> bool", "lanes() -> &[Lane]"]
+resource_events = "ResourceEvent::{CursorMoved { resource, date }, Scrolled(Date), BucketChanged(BucketSize), Opened { resource, date }, Closed, CurrentChanged(Id), Activated(Id)}"
+calendar_events = "CalendarEvent::{DayChanged(Date), ModeChanged(CalendarMode), Opened(Date), Closed, CurrentChanged(Id), Activated(Id)}"
+roadmap_events = "RoadmapEvent::{CurrentChanged(Id), LevelChanged(RoadmapLevel), Scrolled, Activated(Id)}"
+
+[stories]
+ids = ["planning.resources.day", "planning.calendar.month", "planning.roadmap.month"]
+
+[keys]
+resource = "Arrows: cursor. Home, End: first and last shown column. PageUp, PageDown: resources. Shift+Left, Shift+Right: time. +, -: days or weeks. T: today. Enter: list the tasks. Escape: close the list"
+calendar = "Arrows: a day or a week. Home, End: start and end of the week. PageUp, PageDown: a month or week. M, W: month or week. T: today. Enter: list the tasks of the day. Escape: close"
+roadmap = "Up, Down: rows. Left, Right, Home, End: tasks of a row. Shift+Left, Shift+Right: pan. +, -: level. T: today. Enter: Activated"
+
+# The texts, as fields of `Messages`; the code names each one.
+[message_fields]
+fields = "every field of Messages that starts with plan_; the views share gantt_day, gantt_week, gantt_month, gantt_quarter, gantt_today and gantt_pending with gantt-view@v1"
