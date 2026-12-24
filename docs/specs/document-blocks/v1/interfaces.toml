@@ -21,15 +21,16 @@ task = ["id", "title", "parent?", "progress?: 0..1", "one of: start and end (YYY
 dependency = ["id", "from", "to", "kind?: finish_start | start_start | finish_finish | start_finish", "lag_days?: whole number"]
 
 [model_embed]
-types = ["EmbedLimits", "BlockError { fault, path, offset }", "BlockFault", "ChartBlock { title, spec }", "PlanBlock { title, plan }"]
+types = ["EmbedLimits", "BlockError { fault, path, offset }", "BlockFault", "ChartBlock { title, spec }", "PlanBlock { title, plan, zone }"]
 functions = ["ChartBlock::read(source, &EmbedLimits) -> Result<ChartBlock, BlockError>", "PlanBlock::read(source, &EmbedLimits) -> Result<PlanBlock, BlockError>"]
 
 [view_document]
-types = ["BlockKinds", "BlockViews<S>", "BlockFace<S>", "BlockRefusal"]
-methods = ["DocumentState::set_kinds(BlockKinds)", "DocumentState::block::<T>(number) -> Option<&T>", "DocumentState::block_mut::<T>(number)", "DocumentState::refusal(number)", "DocumentState::blocks() -> usize", "DocumentView::blocks(BlockViews<S>)"]
+types = ["BlockKinds", "BlockViews<S>", "BlockPlace<S, T>", "BlockFace", "Lens<S, T>", "LensMut<S, T>", "Changed<S>"]
+methods = ["DocumentState::set_kinds(BlockKinds)", "DocumentState::block::<T>(number) -> Option<&T>", "DocumentState::block_mut::<T>(number)", "DocumentState::refusal(number) -> Option<&BlockError>", "DocumentState::blocks() -> usize", "DocumentView::blocks(BlockViews<S>)"]
 events = ["DocumentEvent::Block { number }"]
 
 [view_embed]
+types = ["PlanEmbed { title, gantt }"]
 functions = ["embed_kinds(EmbedLimits) -> BlockKinds", "embed_views(get, get_mut) -> BlockViews<S>"]
 
 [message_fields]
