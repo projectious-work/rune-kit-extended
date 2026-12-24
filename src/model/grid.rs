@@ -10,6 +10,7 @@ mod edit;
 mod groups;
 mod history;
 mod plan;
+mod remote;
 #[cfg(feature = "serde")]
 mod stored;
 mod value;
@@ -23,6 +24,10 @@ pub use edit::{CellChange, copy, paste, table};
 pub use groups::{GroupPath, shown};
 pub use history::{Blocked, Conflict, Direction, EditHistory, Proposal};
 pub use plan::{ColumnSpec, Editor, Facet, PlanRow, RowPlan, RowSource, facets, given, plan};
+pub use remote::{
+    Answered, Block, BlockError, BlockRequest, Capabilities, FailureReason, LoadFailure, Query,
+    RemoteLimits, RemoteRequests, RemoteRow, RemoteRows,
+};
 pub use value::{CellValue, Finite};
 
 // The options of `copy` and `paste`, so that a user of this module needs no other.

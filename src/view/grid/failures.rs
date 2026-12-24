@@ -1,0 +1,107 @@
+//! `LoadFailures`: the blocks of a provider that could not be loaded, each with a retry
+//! (`grid-data-providers`).
+
+use std::rc::Rc;
+
+use rune::{El, Tx, TxHandler, col, row, text};
+use rune_kit::{Button, Kit};
+
+use crate::model::grid::{FailureReason, LoadFailure};
+use crate::view::messages::{Messages, fill};
+use crate::view::tokens::measures;
+
+/// The most blocks that are listed; the others follow as these are retried.
+const SHOWN: usize = 3;
+
+type Retry = Rc<dyn Fn(Option<usize>) -> TxHandler>;
+
+/// The rows that could not be loaded, shown beside a grid. The host passes
+/// [`RemoteRows::failures`](crate::model::grid::RemoteRows::failures) and carries out the retry.
+#[must_use = "build gives the element"]
+pub struct LoadFailures {
+    grid: String,
+    failures: Vec<LoadFailure>,
+    retry: Retry,
+}
+
+impl LoadFailures {
+    /// The failures of the grid whose state has the key `grid`.
+    pub fn new(grid: impl Into<String>, failures: Vec<LoadFailure>) -> LoadFailures {
+        LoadFailures {
+            grid: grid.into(),
+            failures,
+            retry: Rc::new(|_| TxHandler::any(|_| {})),
+        }
+    }
+
+    /// Reports a wish to load the block that starts at this row again. The grid gets the focus,
+    /// because the button goes away.
+    pub fn on_retry<S: 'static>(
+        mut self,
+        f: impl Fn(&mut S, usize, &mut Tx) + 'static,
+    ) -> LoadFailures {
+        let (f, grid) = (Rc::new(f), self.grid.clone());
+        self.retry = Rc::new(move |first| {
+            let (f, grid) = (Rc::clone(&f), grid.clone());
+            TxHandler::new(move |s: &mut S, tx: &mut Tx| {
+                if let Some(first) = first {
+                    f(s, first, tx);
+                    tx.focus(grid.clone(), true);
+                }
+            })
+        });
+        self
+    }
+
+    /// The element; `None` without failures.
+    pub fn build(self, kit: &Kit) -> Option<El> {
+        if self.failures.is_empty() {
+            return None;
+        }
+        let messages = kit.ext::<Messages>();
+        let layout = measures(kit);
+        let lines = self.failures.iter().take(SHOWN).map(|failure| {
+            let first = (failure.first + 1).to_string();
+            let last = (failure.first + failure.count).to_string();
+            let words = match &failure.reason {
+                FailureReason::Host(reason) => fill(
+                    &messages.grid_rows_failed,
+                    &[("first", &first), ("last", &last), ("reason", reason)],
+                ),
+                FailureReason::Refused(_) => fill(
+                    &messages.grid_rows_refused,
+                    &[("first", &first), ("last", &last)],
+                ),
+            };
+            let key = format!("{}/failures/{}", self.grid, failure.first);
+            // Each button says which rows it loads.
+            let name = format!("{}: {words}", messages.retry);
+            let button = Button::new(messages.retry.clone())
+                .press_on_return(true)
+                .on_press((self.retry)(Some(failure.first)))
+                .build(kit)
+                .key(format!("{key}/retry"))
+                .label(name);
+            let sentence = text(words)
+                .font(kit.ty.small)
+                .color(kit.c.danger.fg)
+                .grow(1.0)
+                .min_w(0.0);
+            row()
+                .key(key)
+                .gap(layout.space.related)
+                .items_center()
+                .child(sentence)
+                .child(button)
+        });
+        Some(
+            col()
+                .key(format!("{}/failures", self.grid))
+                .role("alert")
+                .gap(layout.space.control)
+                .padding(layout.space.panel)
+                .self_stretch()
+                .children(lines.collect::<Vec<_>>()),
+        )
+    }
+}

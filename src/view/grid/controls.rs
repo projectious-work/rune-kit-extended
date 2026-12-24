@@ -139,8 +139,13 @@ impl<S: 'static, R: RowSource + 'static> ColumnManager<S, R> {
                     to(at.checked_sub(1)),
                 ),
                 step("↓", &messages.grid_move_later, "later", to(Some(at + 1))),
-                self.sort(state, kit, &id, title).key(key("sort")),
             ])
+            .children(
+                state
+                    .can
+                    .sort
+                    .then(|| self.sort(state, kit, &id, title).key(key("sort"))),
+            )
     }
 
     /// The group levels, the outermost first, and a button for each column that is none.
@@ -380,7 +385,8 @@ impl<S: 'static, R: RowSource + 'static> FilterBar<S, R> {
                     .flex_wrap()
                     .gap(measures(kit).space.related)
                     .items_center()
-                    .children([search, clear])
+                    .children(state.can.search.then_some(search))
+                    .children((state.can.search || state.can.filter).then_some(clear))
                     .children(export),
             )
             .children(lists)
