@@ -47,11 +47,13 @@ const FAST: [&str; 11] = [
     "build-settings",
 ];
 
-/// Catalog functions reported as skipped, with their roadmap items (`pending_fitness`).
-/// `capability-matrix-paths` runs since `upstream-inventory` (F-01) implements it (`WSC-020`).
-const PENDING: [(&str, &str); 2] = [
-    ("compatibility-record", "F-36"),
-    ("token-contract-complete", "F-04"),
+/// Fitness functions that later specifications add. They ran as `skip` lines until those were implemented:
+/// `upstream-inventory` (F-01), `compatibility-record` (F-36) and `token-contract-and-stories` (F-04).
+const ADDED: [&str; 4] = [
+    "capability-matrix-paths",
+    "compatibility-record",
+    "no-literal-size",
+    "token-contract-complete",
 ];
 
 /// Path of the architecture catalog, relative to the repository root.
@@ -519,8 +521,8 @@ fn root_option_reads_the_copy_not_the_checkout() {
 }
 
 /// WSC-015, WSC-018, WSC-020 (J1 step 1, J3 step 5): the full fitness run on the clean checkout,
-/// including `feature-matrix`, passes; the pending functions are skipped with their roadmap
-/// items and do not fail the run; with only `patterns`, neither jiff nor rune-markdown is in the
+/// including `feature-matrix`, passes and skips nothing, because every function of a frozen
+/// specification is implemented; with only `patterns`, neither jiff nor rune-markdown is in the
 /// normal dependency tree.
 #[test]
 #[ignore = "runs feature-matrix, which type-checks the crate once per feature"]
@@ -531,27 +533,14 @@ fn full_fitness_run_with_feature_matrix_passes() {
         "expected exit code 0 on the clean checkout; output:\n{}",
         run.text
     );
-    for id in IMPLEMENTED {
+    for id in IMPLEMENTED.into_iter().chain(ADDED) {
         assert!(
             run.has_line(&format!("ok {id}")),
             "expected the line `ok {id}`; output:\n{}",
             run.text
         );
     }
-    assert!(
-        run.has_line("ok capability-matrix-paths"),
-        "expected the matrix to be checked; output:\n{}",
-        run.text
-    );
-    for (id, item) in PENDING {
-        let line = format!("skip {id}: {item}");
-        assert!(
-            run.has_line(&line),
-            "expected the line {line:?}; output:\n{}",
-            run.text
-        );
-    }
-    let expected = summary(IMPLEMENTED.len() + 1, 0, PENDING.len());
+    let expected = summary(IMPLEMENTED.len() + ADDED.len(), 0, 0);
     assert!(
         run.has_line(&expected),
         "expected the summary line {expected:?}; output:\n{}",
