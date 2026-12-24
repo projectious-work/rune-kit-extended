@@ -449,6 +449,9 @@ fn rka052_the_views_have_their_stories() {
         })
         .collect();
     let mut want = vec![
+        "planning.resources.day",
+        "planning.calendar.month",
+        "planning.roadmap.month",
         "planning.gantt.reading",
         "planning.gantt.editing",
         "document.viewer.search",
