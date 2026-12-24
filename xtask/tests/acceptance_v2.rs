@@ -24,7 +24,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-const ARCHITECTURE: &str = "docs/specs/rune-kit-extended-architecture/v2/interfaces.toml";
+const ARCHITECTURE: &str = "docs/specs/rune-kit-extended-architecture/v3/interfaces.toml";
 
 /// Fitness functions of v2 that need neither `feature-matrix`'s time nor a later specification.
 const FAST: [&str; 11] = [

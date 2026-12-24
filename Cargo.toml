@@ -44,13 +44,14 @@ diagrams = ["patterns", "rune-kit/mermaid", "rune-kit/node-graph", "rune-kit/zoo
 embeds = ["document-view", "charts-core", "planning"]
 export = []
 stories = []
-serde = []
+serde = ["dep:serde"]
 
 # One Rune revision for all Rune crates (RKA-009, ADR-0003); default features off (RKA-076).
 [dependencies]
 rune = { git = "https://github.com/anomalyco/rune", rev = "6e57ad774e94b3409cd24ba138678b43e7e9ff5a", default-features = false, features = ["a11y-tree", "accessibility"] }
 rune-kit = { git = "https://github.com/anomalyco/rune", rev = "6e57ad774e94b3409cd24ba138678b43e7e9ff5a", default-features = false }
 jiff = { version = "1.1", optional = true, default-features = false, features = ["std", "tzdb-bundle-always"] }
+serde = { version = "1", optional = true, features = ["derive"] }
 thiserror = "2"
 
 [dev-dependencies]

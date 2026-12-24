@@ -7,6 +7,8 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Feature `serde`: a table arrangement (`model.grid::ViewConfig`) can be stored and read, with a schema version;
+  filters that are functions of the application are left out.
 - Data grid: `DataGrid::take_paste`, which the root of a window calls with a paste that did not come as a key,
   and `FilterBar::export_options`.
 - Design layer (`view.tokens::Design`): spacing, type, shape, depth, sizes, breakpoints, motion, states,

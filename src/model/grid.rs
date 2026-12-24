@@ -10,6 +10,8 @@ mod edit;
 mod groups;
 mod history;
 mod plan;
+#[cfg(feature = "serde")]
+mod stored;
 mod value;
 
 pub use aggregate::Aggregate;

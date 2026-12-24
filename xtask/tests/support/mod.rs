@@ -11,7 +11,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-pub const CATALOG: &str = "docs/specs/rune-kit-extended-architecture/v2/interfaces.toml";
+pub const CATALOG: &str = "docs/specs/rune-kit-extended-architecture/v3/interfaces.toml";
 
 const COPIED: [&str; 10] = [
     "Cargo.toml",

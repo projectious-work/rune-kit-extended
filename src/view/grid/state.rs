@@ -446,6 +446,11 @@ impl DataGridState {
                 id: view.id.clone(),
             });
         }
+        // The plan refuses a column that is grouped twice, so it must not get into the state.
+        let mut grouped = BTreeSet::new();
+        if let Some(id) = config.group.iter().find(|id| !grouped.insert(*id)) {
+            return Err(ModelError::DuplicateId { id: id.clone() });
+        }
         // Text that the user is typing keeps its caret.
         if self.search.text != config.search {
             self.search = TextEdit::new(config.search.clone());

@@ -1,5 +1,5 @@
 //! Acceptance tests for `cargo xtask fitness`, written from the specification
-//! `workspace-and-checks@v1`, run against the catalogs of v2.
+//! `workspace-and-checks@v1`, run against the catalogs of v3.
 //!
 //! Journey J2 (each rule violation), journey J3 (running parts of the gate) and the output format and
 //! exit codes of `WSC-013` and `WSC-014`. Each violation test copies the repository's tracked inputs to
@@ -55,7 +55,7 @@ const PENDING: [(&str, &str); 2] = [
 ];
 
 /// Path of the architecture catalog, relative to the repository root.
-const CATALOG: &str = "docs/specs/rune-kit-extended-architecture/v2/interfaces.toml";
+const CATALOG: &str = "docs/specs/rune-kit-extended-architecture/v3/interfaces.toml";
 
 /// Repository inputs copied for a violation test. `xtask/` is copied too, because Cargo needs every
 /// workspace member to read the workspace (`no-theme-dependency` runs `cargo metadata`).
@@ -1140,6 +1140,27 @@ fn build_settings_rejects_jiff_default_features() {
         "Cargo.toml",
         None,
     );
+}
+
+/// WSC-002, WSC-004 (J7 step 1): serde must be optional and only its own feature enables it.
+#[test]
+fn build_settings_rejects_serde_outside_its_feature() {
+    let copy = fresh_copy("build_settings_rejects_required_serde");
+    edit_toml(&copy.join("Cargo.toml"), |m| {
+        dependency_mut(m, "dependencies", "serde").remove("optional");
+    });
+    let other = fresh_copy("build_settings_rejects_serde_in_another_feature");
+    edit_toml(&other.join("Cargo.toml"), |m| {
+        table_mut(m, "features").insert("export".into(), vec!["dep:serde"].into());
+    });
+    for copy in [copy, other] {
+        assert_fails_at(
+            &fitness_in(&copy, &["build-settings"]),
+            "build-settings",
+            "Cargo.toml",
+            None,
+        );
+    }
 }
 
 fn dependency_profile(manifest: &mut toml::Table) -> &mut toml::Table {
