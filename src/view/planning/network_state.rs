@@ -10,6 +10,11 @@ const NODE: f32 = 216.0;
 const ZOOMS: [f32; 7] = [0.25, 0.4, 0.6, 0.8, 1.0, 1.25, 1.5];
 /// The level of full size in [`ZOOMS`].
 const FULL: usize = 4;
+/// The level of the farthest zoom at which a box still has its title; a view that shows the
+/// network by itself goes no farther.
+const TITLED: usize = 2;
+/// The zoom of [`TITLED`].
+pub(super) const TITLE_ZOOM: f32 = ZOOMS[TITLED];
 /// How far a pointer may move and still mean a press.
 const SLOP: f32 = 4.0;
 
@@ -55,6 +60,8 @@ struct Grab {
     at: [f32; 2],
     from: [f32; 2],
     moved: bool,
+    /// Whether the view was still shown by itself, for a gesture that is given up.
+    fitting: bool,
 }
 
 /// What a [`NetworkView`](super::NetworkView) shows and where the user is in it.
@@ -75,6 +82,9 @@ pub struct NetworkState {
     /// ones beside it.
     by_target: bool,
     zoom: usize,
+    /// Whether the view still chooses zoom and place itself: until the user zooms or pans, or
+    /// selects something out of view.
+    fitting: bool,
     /// The point of the network at the left top of the view.
     pub(super) offset: [f32; 2],
     pub(super) size: [f32; 2],
@@ -105,6 +115,7 @@ impl NetworkState {
             selected: None,
             by_target: false,
             zoom: FULL,
+            fitting: true,
             offset: [0.0, 0.0],
             size: [0.0, 0.0],
             unit: 0.0,
@@ -358,6 +369,7 @@ impl NetworkState {
             .then(|| Network::critical_only(&self.plan, &self.critical).ok())
             .flatten();
         self.page = 0;
+        self.open_fitted();
         self.clamp();
         if before != self.part.is_some() {
             self.reveal();
@@ -377,6 +389,7 @@ impl NetworkState {
         if to == self.zoom {
             return false;
         }
+        self.fitting = false;
         let ratio = ZOOMS[to] / self.zoom();
         let half = self.size.map(|s| s / 2.0);
         self.zoom = to;
@@ -391,12 +404,32 @@ impl NetworkState {
         self.zoom_at(self.zoom.saturating_add_signed(by).min(last))
     }
 
-    /// Shows the whole network, at most at full size. Returns whether something changed.
-    pub(super) fn fit(&mut self) -> bool {
-        let before = (self.zoom, self.offset);
+    /// The nearest level up to full size at which the whole network is in the view, but none
+    /// farther than `farthest`.
+    fn level_of_whole(&self, farthest: usize) -> usize {
         let size = self.net().size(&self.frame()).map(|s| s / self.zoom());
         let fits = |&level: &usize| (0..2).all(|i| size[i] * ZOOMS[level] <= self.size[i]);
-        self.zoom = (0..=FULL).rev().find(fits).unwrap_or(0);
+        (farthest..=FULL).rev().find(fits).unwrap_or(farthest)
+    }
+
+    /// Shows the start of the network as near as it fits, while the user has not moved the view.
+    fn open_fitted(&mut self) {
+        if self.fitting && self.size[0] > 0.0 {
+            self.zoom = self.level_of_whole(TITLED);
+            self.offset = [0.0, 0.0];
+        }
+    }
+
+    /// Shows the whole network, at most at full size, also where the boxes then lose their text.
+    /// Returns whether something changed. Before the view has been laid out it does nothing; a new
+    /// view shows its network fitted by itself. Emits no event.
+    pub fn fit(&mut self) -> bool {
+        if self.size[0] <= 0.0 {
+            return false;
+        }
+        self.fitting = false;
+        let before = (self.zoom, self.offset);
+        self.zoom = self.level_of_whole(0);
         self.offset = [0.0, 0.0];
         before != (self.zoom, self.offset)
     }
@@ -415,7 +448,9 @@ impl NetworkState {
         let before = self.offset;
         self.offset = [self.offset[0] + by[0], self.offset[1] + by[1]];
         self.clamp();
-        before != self.offset
+        let moved = before != self.offset;
+        self.fitting &= !moved;
+        moved
     }
 
     /// A press that may become a drag.
@@ -424,6 +459,7 @@ impl NetworkState {
             at,
             from: self.offset,
             moved: false,
+            fitting: self.fitting,
         });
     }
 
@@ -434,6 +470,7 @@ impl NetworkState {
         if grab.moved {
             self.offset = [grab.from[0] + by[0], grab.from[1] + by[1]];
             self.clamp();
+            self.fitting &= self.offset == grab.from;
         }
         self.grab = Some(grab);
     }
@@ -452,6 +489,7 @@ impl NetworkState {
     pub(super) fn cancel(&mut self) {
         if let Some(grab) = self.grab.take() {
             self.offset = grab.from;
+            self.fitting = grab.fitting;
         }
     }
 
@@ -460,6 +498,7 @@ impl NetworkState {
         let first = self.size[0] <= 0.0;
         self.size = size;
         self.unit = unit;
+        self.open_fitted();
         self.clamp();
         if first {
             self.reveal();
@@ -483,6 +522,7 @@ impl NetworkState {
         let frame = self.frame();
         let [x, y, w, h] = net.rect(node, &frame);
         let (start, extent) = ([x, y], [w, h]);
+        let before = self.offset;
         for i in 0..2 {
             let margin = frame.gap[i] / 2.0;
             if start[i] - margin < self.offset[i] {
@@ -492,6 +532,7 @@ impl NetworkState {
             }
         }
         self.clamp();
+        self.fitting &= before == self.offset;
     }
 
     /// The box or line at a point of the view.

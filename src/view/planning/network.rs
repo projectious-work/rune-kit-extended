@@ -6,7 +6,7 @@ use rune::{El, Key, KeyEvent, Tx, col, el, row, text};
 use rune_kit::Kit;
 
 use super::common::{Emit, Link, PAGE, say, shell, toolbar};
-use super::network_state::{NetworkEvent, NetworkItem, NetworkState, Walk};
+use super::network_state::{NetworkEvent, NetworkItem, NetworkState, TITLE_ZOOM, Walk};
 use super::network_text::{link_name, sign, task_name};
 use super::parts::{button, words};
 use super::text::{Dates, when};
@@ -179,6 +179,8 @@ fn press<S: 'static>(link: &Ties<S>, s: &mut S, at: [f32; 2], near: f32, tx: &mu
 fn input<S: 'static>(link: &Ties<S>, s: &mut S, input: PlotInput, near: f32, tx: &mut Tx) {
     match input {
         PlotInput::Resize { width, height, .. } => {
+            // The boxes must not glide from full size to the fitted one.
+            tx.instant();
             (link.get_mut)(s).resize([width, height], link.high.head);
         }
         PlotInput::Press { at } => {
@@ -308,13 +310,14 @@ fn node_el<S>(link: &Ties<S>, state: &NetworkState, kit: &Kit, node: usize) -> E
         .radius(layout.shape.control);
     let mut out = clipped(frame, layout.shape.control)
         .justify_center()
+        .gap(layout.space.control * state.zoom())
         .px(layout.space.related * state.zoom());
     if selected {
         let selection = kit.ext::<ChartTokens>().selection;
         let tint = el().w(w).h(h).fill(selection.alpha(selection.a * 0.2));
         out = out.child(tint.a11y_hidden().absolute(0.0, 0.0));
     }
-    if state.zoom() >= 0.6 {
+    if state.zoom() >= TITLE_ZOOM {
         let line = words(kit, title)
             .font(kit.ty.small_medium)
             .truncate()

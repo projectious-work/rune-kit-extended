@@ -402,9 +402,12 @@ fn frame_line(kit: &Kit, layout: &Measures, depth: usize, current: bool) -> El {
     line
 }
 
-/// The room of the fold sign and the mark, so that a status stands where the labels of its level do.
-fn lead(layout: &Measures) -> [El; 2] {
-    [row().w(layout.size.row), row().w(layout.icon.regular)]
+/// The room of what stands before a label: the fold sign, and in a multiple choice the mark. A
+/// status then stands where the labels of its level do.
+fn lead(layout: &Measures, multiple: bool) -> Vec<El> {
+    let mut lead = vec![row().w(layout.size.row)];
+    lead.extend(multiple.then(|| row().w(layout.icon.regular)));
+    lead
 }
 
 fn line<S: 'static>(s: &S, kit: &Kit, messages: &Messages, link: &Link<S>, at: usize) -> El {
@@ -428,7 +431,7 @@ fn line<S: 'static>(s: &S, kit: &Kit, messages: &Messages, link: &Link<S>, at: u
             frame_line(kit, &layout, depth, current)
                 .key(key)
                 .role("status")
-                .children(lead(&layout))
+                .children(lead(&layout, state.is_multiple()))
                 .child(said)
         }
         Some(TreeRow::Failed {
@@ -441,7 +444,7 @@ fn line<S: 'static>(s: &S, kit: &Kit, messages: &Messages, link: &Link<S>, at: u
                 .key(key)
                 .role("treeitem")
                 .label(format!("{said}. {}", messages.retry))
-                .children(lead(&layout))
+                .children(lead(&layout, state.is_multiple()))
                 .child(text(said).font(kit.ty.small).color(kit.c.danger.fg))
                 .child(
                     text(messages.retry.clone())
@@ -460,7 +463,9 @@ fn line<S: 'static>(s: &S, kit: &Kit, messages: &Messages, link: &Link<S>, at: u
     }
 }
 
-/// The sign that folds a branch, the mark of a chosen node, its label and in a search its path.
+/// The sign that folds a branch, the label and in a search the path. The mark of a chosen node
+/// stands before the label in a multiple choice, and at the end of the row in a single one, so
+/// that no empty place parts the sign from the label.
 fn node_line<S: 'static>(
     kit: &Kit,
     layout: &Measures,
@@ -497,9 +502,12 @@ fn node_line<S: 'static>(
                 .color(kit.c.text_muted),
         );
     }
+    let line = if state.is_multiple() {
+        line.child(mark).child(name)
+    } else {
+        line.child(name).child(mark)
+    };
     let mut line = line
-        .child(mark)
-        .child(name)
         .role("treeitem")
         .label(node.label.clone())
         .description(path.unwrap_or_default())

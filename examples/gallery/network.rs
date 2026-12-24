@@ -48,7 +48,7 @@ impl Dependencies {
         state.set_critical(marks).ok()?;
         Some(Dependencies {
             state,
-            said: "Critical tasks and links carry ! and heavier lines. Drag to pan; Fit shows all."
+            said: "Critical tasks and links carry ! and heavier lines."
                 .into(),
         })
     }
