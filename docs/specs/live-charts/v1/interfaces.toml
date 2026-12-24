@@ -28,6 +28,7 @@ event_added = "ChartEvent::FollowChanged(bool)"
 [financial_state]
 methods = [
   "set_history(&mut self, history: Option<usize>) -> Result<(), ModelError>",
+  "is_live(&self) -> bool",
   "update(&mut self, periods: &[Period]) -> Result<Appended, ModelError>",
   "follows(&self) -> bool",
   "set_follow(&mut self, on: bool)",

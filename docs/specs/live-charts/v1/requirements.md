@@ -1,7 +1,8 @@
 # live-charts: requirements (feature, v1)
 
 Normative, *EARS* style. IDs `LIV-NNN` are unique in this slug and never reused. Names are in `interfaces.toml`, which
-prevails for them. A chart is *live* after the host called `go_live` or appended to it.
+prevails for them. A chart is *live* after the host called `go_live` or appended to it; a financial chart after the
+host called `set_history` or `update`.
 
 ## Data
 
@@ -16,25 +17,34 @@ prevails for them. A chart is *live* after the host called `go_live` or appended
 - **LIV-005** A chart on an axis of categories, or with a series whose x decreases, SHALL NOT become live.
 - **LIV-006** The work of one call SHALL depend on the number of new samples, the visible samples and the lateness of
   late ones, not on the length of the series, apart from one look at each block of 256 samples. `live_work` SHALL count
-  the samples read.
+  the samples and blocks read and written for the data and the windows, not for the summary.
 - **LIV-007** Values at a place, summary and table SHALL be those of the data as they are (`CHT-008`, `CHT-010`,
   `CHT-011`). The table SHALL be kept up to date only while it is shown or after it was read.
 - **LIV-008** The library SHALL start no timer or thread and SHALL read no clock (`RKA-019`, `RKA-036`).
 
 ## Following
 
-- **LIV-010** A chart that becomes live SHALL follow. While it follows, the x window SHALL end where the shown data
-  end. It SHALL show all data, or the last `span` that the host set, or the width that the user had when following
-  began again.
-- **LIV-011** While a chart is paused, appending SHALL NOT change its viewport (`RKE-036`). Data SHALL still be taken.
-- **LIV-012** Panning, zooming and stepping outside the window SHALL pause (`PLE-023`). Selecting, hovering and
-  stepping within it SHALL NOT.
+- **LIV-010** A chart that becomes live SHALL follow. But if the first append makes it live and the user, or the host
+  through `plot_mut`, has changed its viewport, then it SHALL become live paused and keep the viewport. While it
+  follows, the x window SHALL end where the shown data end: this end includes the half bars, the room beside points and
+  the reference marks along x, so that a mark in the future moves it. It SHALL show all data, or the last `span` that
+  the host set, or the width that the user had when following began again. A time axis never shows less than one
+  minute, which limits `span`.
+- **LIV-011** While a chart is paused, appending SHALL NOT change its viewport (`RKE-036`), except as `LIV-016` says.
+  Data SHALL still be taken.
+- **LIV-012** A change by panning, zooming or stepping that ends the window before the last shown sample SHALL pause
+  (`PLE-023`). Selecting, hovering and stepping within the window SHALL NOT.
 - **LIV-013** A live chart SHALL show a toggle "Follow", or "Paused" with the number of new samples as "Paused, N new".
   The toggle and the key `F` SHALL switch between both. N SHALL be the largest number of samples added to one series
   since the pause, without replacements.
-- **LIV-014** "Show all" SHALL show all data and follow.
+- **LIV-014** "Show all" SHALL show all data and follow, also where all data were in view already.
+- **LIV-016** If the history limit drops the data at the start of a paused window, or all data that it shows, then
+  the window SHALL keep its width and begin where the data begin, as far as there are data. It SHALL stay paused.
+- **LIV-017** When a change of the window by the user ends at or after the last shown sample, a paused chart SHALL
+  follow again, also after a pause by the toggle (as `LIV-041` and `LIV-042`).
 - **LIV-015** A switch by the toggle or key SHALL report one `FollowChanged`. A switch by another action SHALL report
-  only that action's event (`CHT-033`).
+  only that action's event (`CHT-033`). Where that action has no event of its own, as "Show all" with all data in view,
+  the switch SHALL report `FollowChanged` (`RKA-065`).
 
 ## Y window
 
@@ -43,7 +53,8 @@ prevails for them. A chart is *live* after the host called `go_live` or appended
 - **LIV-021** It SHALL stay while those values are inside it and take at least half of its height. Otherwise it SHALL
   become their range with 10 % more on each side, none at a zero that they do not cross. On a logarithmic axis this
   SHALL be computed in logarithms.
-- **LIV-022** While paused, the y window SHALL NOT change.
+- **LIV-022** While paused, the y window SHALL NOT change, except when `LIV-016` moves the x window: then `LIV-021`
+  applies.
 
 ## Current item and readout
 

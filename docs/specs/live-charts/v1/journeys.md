@@ -10,8 +10,10 @@
 
 1. The user zooms into an old part: the chart pauses (`LIV-012`) and says so once (`LIV-052`).
 2. Data arrive: the viewport stays exactly; the toggle reads "Paused, N new" (`LIV-011`, `LIV-013`).
-3. The history limit drops the samples in view: the viewport stays (`LIV-004`, `LIV-022`).
-4. The user presses `F`: the window returns to the end with the width of the zoom (`LIV-010`, `LIV-015`).
+3. The history limit drops the samples in view: the window keeps its width and begins where the data begin
+   (`LIV-004`, `LIV-016`).
+4. The user presses `F`: the window returns to the end with the width of the zoom (`LIV-010`, `LIV-015`). Panning back to
+   the end does the same (`LIV-017`).
 
 ## J3 A user reads one value while data arrive
 
