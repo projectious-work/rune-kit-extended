@@ -10,8 +10,8 @@ publish = false
 
 # The two Rune crates at the pinned revision of the root Cargo.toml, and nothing else.
 [dependencies]
-rune = { git = "https://github.com/anomalyco/rune", rev = "24916ef18c1ff7f7a22ba55e9cbd963193b0bb57", default-features = false, features = ["a11y-tree", "accessibility", "cpu-boot", "devtools", "embedded-fonts", "headless", "json", "media", "png"] }
-rune-kit = { git = "https://github.com/anomalyco/rune", rev = "24916ef18c1ff7f7a22ba55e9cbd963193b0bb57", default-features = false, features = ["markdown", "menu", "table"] }
+rune = { git = "https://github.com/anomalyco/rune", rev = "6e57ad774e94b3409cd24ba138678b43e7e9ff5a", default-features = false, features = ["a11y-tree", "accessibility", "cpu-boot", "devtools", "embedded-fonts", "headless", "json", "media", "png"] }
+rune-kit = { git = "https://github.com/anomalyco/rune", rev = "6e57ad774e94b3409cd24ba138678b43e7e9ff5a", default-features = false, features = ["markdown", "menu", "table"] }
 
 # Dependencies without debug information: builds Rune in a fraction of the time (ADR-0007).
 [profile.dev.package."*"]
