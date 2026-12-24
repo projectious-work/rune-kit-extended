@@ -22,6 +22,12 @@ anything is drawn; a block that fails shows the reason and its source, and the r
 and its manifest is frozen. `view.document` reads the registered blocks when the source is set, keeps their state and
 draws the frame. `view.embed` draws charts and plans with `ChartView` and `GanttView`.
 
+## Deviations from the architecture
+
+`RKA-044` is met for the two built-in kinds, `rune-chart` and `rune-plan`. A kind that an application adds may have a
+format of its own, without a schema name and version. The application is responsible for checking it: of the limits of
+the architecture only `embeds_per_document` applies to it.
+
 ## Open questions
 
 | Question | Recommendation |

@@ -22,9 +22,16 @@ shared with other charts, stacked or grouped histograms, a second y axis.
 - **One item model.** A bin, group, cell, step or category is one item: the keyboard moves over items, the readout and
   the table show the same texts of an item.
 - **Nothing disappears silently.** Missing, not finite and out of range values are counted and said.
-- **Color is never the only cue:** cells carry their value or a sign, rises are hollow and falls filled.
+- **Color is never the only cue:** cells carry their value or a sign; rises are hollow, falls striped, totals solid.
 - **Pareto without a second axis:** the cumulative sum stands on the value axis, whose tick labels also give the share of
   the total.
+
+## Deviations from the architecture
+
+`RKA-025` says that a chart value that is not finite returns `non_finite`. These charts accept such a value, leave it
+out of the statistics, count it and say so (`STA-003`, `STA-041`); only a start of a waterfall that is not finite is
+refused. Reason: one broken value in thousands of measured ones would otherwise hide the whole chart, and `RKE-034`
+asks that nothing is dropped silently. Whether this stays is a question for the owner (S8).
 
 ## Open questions for the owner
 
@@ -37,3 +44,4 @@ shared with other charts, stacked or grouped histograms, a second y axis.
 | S5 | Gather small Pareto categories in one "other" bar? | The host does that |
 | S6 | Range selection and a shared viewport (`RKE-035`)? | With linked statistical views, in v2 |
 | S7 | Zoom a heatmap along both axes? | v1 zooms along x only |
+| S8 | Should values that are not finite be counted and shown, or the whole chart be refused (`RKA-025`)? | Count and show them |

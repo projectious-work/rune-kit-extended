@@ -10,9 +10,12 @@ builder = [
   "StatSpec::heatmap(title, Heatmap)",
   "StatSpec::waterfall(title, steps: Vec<WaterfallStep>)",
   "StatSpec::pareto(title, items: Vec<ParetoItem>)",
+  "StatSpec::new(title, StatData)",
   "x_title(self, text)", "y_title(self, text)",
+  "title() -> &str", "axis_titles() -> (&str, &str)", "data() -> &StatData",
   "figures(&self) -> Result<Figures, ModelError>",
 ]
+stat_data = "StatData::{Histogram { values, binning }, Boxes(Vec<BoxGroup>), Heatmap(Heatmap), Waterfall(Arc<[WaterfallStep]>), Pareto(Arc<[ParetoItem]>)}"
 binning = ["Count(n): n bins of equal width from the smallest to the largest value; one value only: 0.5 to each side",
   "Width { width, origin }: edges at origin + k*width, around all values", "Edges(Arc<[f64]>): strictly increasing"]
 box_group = "BoxGroup { id: Id, title: String, values: Arc<[Option<f64>]> }"
@@ -29,7 +32,7 @@ reading = "Reading { Missing, NotFinite, Value(f64) }"
 [figures]
 histogram = "edges, counts, missing, not_finite, below, above"
 box_plot = "per group: count, missing, not_finite, spread: Option<Spread { low, q1, median, q3, high }>, outliers"
-heatmap = "columns, rows, cells by row then column, missing, not_finite (cells), points_missing, points_not_finite, outside, range"
+heatmap = "columns, rows, cells by row then column, missing, not_finite (cells), points_missing, points_not_finite, outside, range, smallest, largest: Option<cell position>"
 waterfall = "bars { from, to, reading, total }, start, end, rises, falls, risen, fallen, missing, not_finite"
 pareto = "bars { item, value, cumulative, share }, left_out: (item, Reading), total"
 
@@ -39,6 +42,7 @@ groups = 1000
 cells = 10000
 steps = 1000
 categories = 1000
+heat_axis_categories = "1000 categories on each axis of a heatmap (statistical.bins)"
 
 [errors]
 limit = "LimitExceeded for more than `limits`"

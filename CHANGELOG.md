@@ -7,6 +7,15 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- The first append to a chart whose viewport the user has changed keeps that viewport: the chart starts paused.
+- "Show all" ends a pause also where all data were in view, and reports the switch.
+- The current item of a chart stays on its sample when a history limit is set that is shorter than the series.
+- A retry of a failed block keeps the limit of open requests.
+- Reading a stored table arrangement or dashboard layout of another version fails with an error that names it,
+  instead of giving an empty value that could be stored over the newer file.
+- The weeks of the Gantt view start on the day that `Locale` says.
+- The resource, calendar and roadmap views mark tasks that wait for an answer (`pending`), and the calendar grid has
+  a summary.
 - The last day in the summary of a plan includes a milestone on it.
 - The borders and focus rings of a chart's buttons and legend entries are no longer cut off.
 - A link target with U+00AD, U+061C or U+180E is refused.
