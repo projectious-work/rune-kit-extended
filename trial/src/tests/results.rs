@@ -46,7 +46,7 @@ fn session(machine: Machine, seconds: u32, runs: Vec<Run>) -> Session {
 fn the_results_file_and_the_rows() {
     let s = session(reference(), 10, all_runs(8));
     let toml = s.to_toml();
-    let head = "date = \"2026-12-22\"\nevidence = true\nrune_rev = \"24916ef18c1f\"\nprofile = \"release\"\nseconds = 10\nscale = 2.0\ncold_start_ms = 120.00\nwarm_start_ms = 120.00\n";
+    let head = "date = \"2026-12-22\"\nevidence = true\nrune_rev = \"6e57ad774e94\"\nprofile = \"release\"\nseconds = 10\nscale = 2.0\ncold_start_ms = 120.00\nwarm_start_ms = 120.00\n";
     assert!(toml.starts_with(head), "{toml}");
     assert!(
         toml.contains("[machine]\nmodel = \"Mac14,15\"\nchip = \"Apple M2\"\nmemory_gb = 16\n")
@@ -58,7 +58,7 @@ fn the_results_file_and_the_rows() {
     assert_eq!(rows.len(), 5);
     assert_eq!(
         rows[0],
-        "| 2026-12-22 | 24916ef18c1f | chart-hover | 60.0 | 8.00 | 8.00 | 8.00 | 50.0 | 2.0 | 120.00 | 120.00 | yes |"
+        "| 2026-12-22 | 6e57ad774e94 | chart-hover | 60.0 | 8.00 | 8.00 | 8.00 | 50.0 | 2.0 | 120.00 | 120.00 | yes |"
     );
 }
 
