@@ -1,0 +1,24 @@
+# Interface catalog of workbench-examples (feature v1). Examples: it adds no library interface.
+catalog_version = 1
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v3/interfaces.toml"
+
+[page]
+# The page identity of each workbench, in navigation order; "workbench" is that of `linked-workbench@v1`.
+benches = ["workbench", "analytics", "project", "report"]
+smallest_usable = [1000, 700]
+
+[[example]]
+file = "examples/gallery/bench_analytics.rs"
+state = "Analytics"
+panels = ["orders", "months", "products"]
+records = 240
+
+[[example]]
+file = "examples/gallery/bench_project.rs"
+state = "Project"
+panels = ["plan", "work", "task"]
+
+[[example]]
+file = "examples/gallery/bench_report.rs"
+state = "Report"
+values = ["growth", "delay"]
