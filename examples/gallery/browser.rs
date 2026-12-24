@@ -4,7 +4,7 @@
 /// The address after `#`, without it.
 #[cfg(target_arch = "wasm32")]
 pub fn fragment() -> Option<String> {
-    let location = property(&web_sys::window()?, "location")?;
+    let location = property(&web_sys::window()?.into(), "location")?;
     let hash = property(&location, "hash")?.as_string()?;
     let hash = hash.strip_prefix('#')?;
     (!hash.is_empty()).then(|| hash.to_owned())
@@ -19,6 +19,7 @@ pub fn show(fragment: &str) {
     let Some(window) = web_sys::window() else {
         return;
     };
+    let window = JsValue::from(window);
     let history = property(&window, "history");
     let replace = history
         .as_ref()
