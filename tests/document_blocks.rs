@@ -411,3 +411,25 @@ fn dbl018_a_drag_in_a_chart_selects_no_text() {
     drag(&mut runtime, first, (left + 300.0, first.1));
     assert!(!runtime.selected_text().unwrap_or_default().is_empty());
 }
+
+#[test]
+fn dbl011_of_a_long_refused_block_only_the_start_is_drawn() {
+    let body = format!("{}TAIL", "a".repeat(5_000));
+    let mut runtime = start(&fence("rune-note", &body));
+    let tree = tree(&mut runtime);
+    assert!(
+        tree.contains("Only the start of the source is shown"),
+        "{tree:.300}"
+    );
+    assert!(tree.contains(&"a".repeat(4_096)));
+    assert!(!tree.contains(&"a".repeat(4_097)) && !tree.contains("TAIL"));
+}
+
+#[test]
+fn dbl005_an_empty_fence_of_a_registered_kind_stays_code() {
+    assert_eq!(state("```rune-note\n```\n").blocks(), 0);
+    assert_eq!(
+        state("```rune-chart\n```\n\n```rune-note\nx\n```\n").blocks(),
+        1
+    );
+}
