@@ -7,9 +7,13 @@
 mod link;
 mod parts;
 mod state;
+#[cfg(feature = "stories")]
+mod story;
 mod surface;
 
 pub use link::{LINK_SCHEMES, LinkTarget};
 pub use parts::{DocumentOutline, DocumentSearch};
 pub use state::{DocumentLimits, DocumentState, Heading};
+#[cfg(feature = "stories")]
+pub(in crate::view) use story::story_document;
 pub use surface::{DocumentEvent, DocumentView};

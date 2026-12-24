@@ -25,5 +25,5 @@ pub(crate) use chart::{clipped, measure, sparkline_canvas, swatch};
 #[cfg(feature = "charts-core")]
 pub(crate) use labels::{instant_text, number_text};
 #[cfg(feature = "planning")]
-pub(crate) use plan::{clip, plan_axis, scroll_beside};
+pub(crate) use plan::{clip, plan_input, plan_picture, scroll_beside};
 pub use surface::{LabelPlace, PlotSurface};

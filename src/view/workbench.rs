@@ -13,6 +13,8 @@ mod recipes;
 mod state;
 #[cfg(feature = "serde")]
 mod stored;
+#[cfg(feature = "stories")]
+mod story;
 
 pub use layout::{
     ClosedPanel, DashboardLayout, DashboardNode, MAX_PANELS, PanelAxis, PanelSide, SCHEMA_VERSION,
@@ -20,3 +22,5 @@ pub use layout::{
 pub use panels::{Dashboard, DashboardEvent};
 pub use recipes::{application_shell, list_and_detail};
 pub use state::DashboardState;
+#[cfg(feature = "stories")]
+pub(in crate::view) use story::story_dashboard;

@@ -14,9 +14,13 @@ mod gantt;
 mod link;
 mod parts;
 mod state;
+#[cfg(feature = "stories")]
+mod story;
 mod text;
 mod words;
 
 pub use edit::PlanProposal;
 pub use gantt::GanttView;
 pub use state::{GanttEvent, GanttState, Zoom};
+#[cfg(feature = "stories")]
+pub(in crate::view) use story::{story_gantt, story_gantt_editing};

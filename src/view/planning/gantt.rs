@@ -16,7 +16,7 @@ use crate::model::plan::{Frame, Look, draw};
 use crate::model::time::Date;
 use crate::view::messages::Messages;
 use crate::view::patterns::loadable;
-use crate::view::render::plan_axis;
+use crate::view::render::{plan_input, plan_picture};
 use crate::view::tokens::{Density, PlanningTokens, measures};
 
 /// The height of the two lines above the rows.
@@ -57,6 +57,8 @@ pub struct GanttView<S> {
     link: Link<S>,
     data: Loadable<()>,
     tree: f32,
+    /// Whether the axis takes its size and input; not in a story.
+    live: bool,
 }
 
 impl<S: 'static> GanttView<S> {
@@ -83,7 +85,15 @@ impl<S: 'static> GanttView<S> {
             },
             data: Loadable::Ready(()),
             tree: TREE,
+            live: true,
         }
+    }
+
+    /// Leaves the axis without handlers, for the stories, whose host has no state.
+    #[cfg(feature = "stories")]
+    pub(super) fn still(mut self) -> GanttView<S> {
+        self.live = false;
+        self
     }
 
     /// Draws a line in the middle of this day and offers to go there. The view reads no clock.
@@ -248,12 +258,13 @@ impl<S: 'static> GanttView<S> {
             &look,
         );
         shapes.extend(bar::marks(&self.link, state, frame));
+        let picture = plan_picture(format!("{}/axis", state.key), kit, &shapes);
+        if !self.live {
+            return picture;
+        }
         let link = self.link.clone();
-        plan_axis(
-            format!("{}/axis", state.key),
-            kit,
-            &shapes,
-            move |s: &mut S, input, tx| link.input(s, input, tx),
-        )
+        plan_input(picture, move |s: &mut S, input, tx| {
+            link.input(s, input, tx)
+        })
     }
 }
