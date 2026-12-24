@@ -1,0 +1,6 @@
+slug = "planning-views"
+kind = "feature"
+version = 1
+status = "draft"
+basis = ["rune-kit-extended-architecture@v3"]
+roadmap = ["F-19"]
