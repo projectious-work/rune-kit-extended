@@ -454,7 +454,7 @@ fn gdp003_random_orders_of_good_and_bad_answers_never_break_the_cache() {
 fn gdp005_a_retry_keeps_the_limit_of_open_requests() {
     let mut t = table();
     let asked = t.need(0, 1);
-    t.fail(asked.load[0].request_id, "no answer");
+    let _ = t.fail(asked.load[0].request_id, "no answer");
     // The other answer tells the length of the table.
     let answered = t.answer(asked.load[1].request_id, serve(&asked.load[1], 10_000));
     assert!(answered.is_ok());

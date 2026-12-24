@@ -11,7 +11,7 @@ use rune_kit_extended::model::plan::{Baseline, Dependency, DependencyKind, Plan,
 use rune_kit_extended::model::time::{DAY_MS, Date, Instant, Weekday, WorkCalendar, Zone};
 use rune_kit_extended::rune::render::cpu_boot::{CpuPainter, Scene, Target};
 use rune_kit_extended::rune::{Cx, El, Env, Key, KeyEvent, Mods, Runtime, WheelEvent};
-use rune_kit_extended::rune_kit::{Kit, KitExt};
+use rune_kit_extended::rune_kit::Kit;
 use rune_kit_extended::view::messages::Locale;
 use rune_kit_extended::view::planning::{GanttEvent, GanttState, GanttView, Zoom};
 use serde_json::Value;

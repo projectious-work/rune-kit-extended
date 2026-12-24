@@ -60,8 +60,11 @@ pub struct CalendarState {
     /// The laid out weeks by first day and number of lines, until the plan changes.
     weeks: RefCell<BTreeMap<(i64, usize), Rc<WeekLayout>>>,
     /// The tasks of the asked ranges of days, until the plan changes.
-    ranges: RefCell<BTreeMap<(i64, i64), Rc<[usize]>>>,
+    ranges: RefCell<Ranges>,
 }
+
+/// Task positions by first day and day after the last.
+type Ranges = BTreeMap<(i64, i64), Rc<[usize]>>;
 
 /// The most weeks that are kept: more than any year of scrolling back and forth needs at once.
 const WEEKS: usize = 64;

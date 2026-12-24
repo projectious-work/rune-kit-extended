@@ -655,9 +655,10 @@ mod work {
         CHECKS.set(0);
         (0..4).for_each(|_| frame(&mut rt));
         assert_eq!(CHECKS.get(), 0);
-        // The open list of a day reads its tasks once too.
+        // The open list of a day reads its tasks once too. It takes room from the weeks, which
+        // are laid out again until that has settled.
         rt.state.open = true;
-        frame(&mut rt);
+        (0..4).for_each(|_| frame(&mut rt));
         CHECKS.set(0);
         (0..4).for_each(|_| frame(&mut rt));
         assert_eq!(CHECKS.get(), 0);

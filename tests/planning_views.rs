@@ -303,7 +303,7 @@ fn rka085_resource_cells_and_their_causes_name_pending_tasks() {
 #[test]
 fn rka085_calendar_days_and_their_list_name_pending_tasks() {
     let mut rt = waiting(Shown::Calendar);
-    let day = named(&rt, "grid-cell", "Monday 2026-03-02");
+    let day = named(&rt, "grid-cell", "Mon 2026-03-02");
     assert!(day.ends_with("Tasks: 1, Research, pending: 1"), "{day}");
     tab_to(&mut rt, "cal/grid");
     press(&mut rt, Key::Enter);
@@ -322,11 +322,26 @@ fn rka085_roadmap_marks_name_pending_tasks() {
     assert!(!named(&rt, "grid-cell", "Mockups").contains("pending"));
 }
 
+/// The description of the first node of a role.
+fn description(node: &Value, role: &str) -> Option<String> {
+    match node {
+        Value::Object(map) if node["role"] == role => {
+            map.get("description")?.as_str().map(str::to_owned)
+        }
+        Value::Object(map) => map.values().find_map(|v| description(v, role)),
+        Value::Array(all) => all.iter().find_map(|v| description(v, role)),
+        _ => None,
+    }
+}
+
 #[test]
 fn plv053_the_calendar_grid_has_a_summary() {
     let rt = start(Shown::Calendar);
-    let tree = rt.accessibility_json().to_string();
-    assert!(tree.contains("March 2026, Tasks: 10"), "{tree:.600}");
+    let tree: Value = serde_json::from_str(&rt.accessibility_json().to_string()).unwrap();
+    assert_eq!(
+        description(&tree, "grid"),
+        Some("Mar 2026, Tasks: 10".into())
+    );
 }
 
 // --- J1: who is over-allocated ---

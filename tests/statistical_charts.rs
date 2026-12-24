@@ -16,7 +16,7 @@ use rune_kit_extended::rune::render::cpu_boot::{CpuPainter, Scene, Target};
 use rune_kit_extended::rune::{
     Cx, El, Env, Key, KeyEvent, Mods, Runtime, ScrollSpec, WheelEvent, col, el, row,
 };
-use rune_kit_extended::rune_kit::{Kit, KitExt};
+use rune_kit_extended::rune_kit::Kit;
 use rune_kit_extended::view::charts::{
     StatItem, StatisticalChart, StatisticalEvent, StatisticalState,
 };
@@ -612,7 +612,7 @@ fn pictures_in_light_and_dark() {
 #[test]
 fn sta012_bins_of_different_widths_are_said() {
     let spec = |edges: Vec<f64>| {
-        let values = some(&[1.0, 2.0, 3.0, 12.0]).into();
+        let values = some(&[1.0, 2.0, 3.0, 12.0]);
         StatSpec::histogram("h", values, Binning::Edges(edges.into()))
     };
     let rt = run(app_of(spec(vec![0.0, 5.0, 25.0])));
@@ -634,7 +634,7 @@ fn sta063_sta064_the_wheel_and_a_drag_move_the_range_along_x_only() {
     let mut rt = run(app_of(pareto()));
     let home = rt.state.chart.plot().viewport();
     let [x, y] = at(&rt, 0.5, 0.5);
-    let wheel = |mods: Mods| WheelEvent::new(0.0, -100.0).at(x, y).mods(mods);
+    let wheel = |mods: Mods| WheelEvent::new(0.0, 100.0).at(x, y).mods(mods);
     // Without the focus and without a modifier the wheel belongs to the page.
     rt.wheel_event(wheel(Mods::default()));
     settle(&mut rt);
@@ -694,7 +694,7 @@ fn sta073_texts_come_from_messages_and_values_from_the_host() {
     click(&mut rt, "chart/plot");
     press(&mut rt, Key::Home);
     let tip = texts(&rt, "chart%2Ftooltip");
-    assert!(tip.iter().any(|t| t.starts_with("Anzahl: <")), "{tip:?}");
+    assert_eq!(tip, ["<0> to <10>", "Anzahl: 2"]);
     let rt = start(StatSpec::pareto("p", Vec::new()));
     let said = summary(&rt);
     assert!(said.contains("Keine Daten."), "{said}");
