@@ -1,0 +1,36 @@
+# Interface catalog of gantt-editing (feature v1).
+catalog_version = 1
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v3/interfaces.toml"
+gantt_catalog = "docs/specs/gantt-view/v1/interfaces.toml"
+
+[model_time]
+added = ["Zone::instant_of_wall(wall_ms) -> Option<Instant>: of a time in a gap or a fold, the one after the gap and the earlier of the two"]
+
+[model_plan]
+change = "PlanChange::{Time { task, before: Timing, after: Timing }, Progress { task, before: f64, after: f64 }, Link(Dependency), Unlink(Dependency)}"
+change_methods = ["inverse() -> PlanChange", "tasks() -> Vec<&Id>: the task, or both ends of the dependency"]
+plan_methods_added = ["applied(&PlanChange) -> Result<Plan, ModelError>", "cycle_with(extra: &[(Id, Id)], from: &Id, to: &Id) -> Option<Vec<Id>>", "contradicted(&Zone, &PlanChange) -> Vec<Id>"]
+shift = "shift(Timing, Part::{Move, Start, End}, delta_wall_ms, step_ms, &Zone) -> Option<Timing>"
+grips = "Grips::new(left, right, done, Kind, size) with at(x) -> Option<Grip::{Move, Start, End, Progress, LinkStart, LinkEnd}>"
+
+[gantt_view]
+builder_added = ["editable(bool)", "locked(ids)"]
+
+[gantt_state]
+methods_added = ["proposals() -> &[PlanProposal]", "accept(number) -> Applied", "reject(number, reason) -> Applied"]
+
+[gantt_event]
+variants_added = ["Proposed(PlanProposal)"]
+proposal = "PlanProposal { number: u64, change: PlanChange, contradicts: Vec<Id> of dependencies }"
+new_dependency = "its identity is \"<from>-<to>\", with a number behind it if that is taken; the host may give another"
+
+[keys]
+start = "M: move. S: start. E: end. P: progress. L: link from the current task. Delete or Backspace: unlink"
+in_a_time = "Left, Right: one step. PageUp, PageDown: one column of the zoom level"
+in_progress = "Left, Right: 5 %. Home: 0 %. End: 100 %"
+in_link = "Up, Down: the other task. Left, Right: the type"
+in_unlink = "Up, Down: the dependency"
+finish = "Enter: propose. Escape: cancel, or dismiss a message"
+
+[keys_of_elements]
+keys = "<key>/toolbar/edit/<move|start|end|progress|link|unlink>, <key>/toolbar/<less|more|previous|next|type|apply|cancel>, <key>/preview, <key>/notice, <key>/notice/dismiss"
