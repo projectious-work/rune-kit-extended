@@ -1,4 +1,4 @@
-//! `Design`, the design layer over Rune's `Kit` (`design-layer@v1`): type, spacing, shape, depth,
+//! `Design`, the design layer over Rune's `Kit` (`design-layer@v2`): type, spacing, shape, depth,
 //! sizes, motion, states, covers and icons. A theme sets what it wants and derives the rest.
 //!
 //! Components read the values without color through [`measures`], which computes no contrast, so
