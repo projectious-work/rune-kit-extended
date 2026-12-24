@@ -1,0 +1,76 @@
+# data-grid: requirements (feature, v1)
+
+Normative, *EARS* style. IDs `DGR-NNN` are unique in this slug and never reused. Names, order and formats are in
+`interfaces.toml`, which prevails for them.
+
+## Values and calculations
+
+- **DGR-001** `CellValue` SHALL have the variants of `cell_value`. Creating a Decimal or Finite outside its range SHALL
+  return the error named there.
+- **DGR-002** Values SHALL be ordered as `order` says. Sorting by several columns SHALL use the later ones for ties and
+  SHALL be stable.
+- **DGR-003** Integer and Decimal SHALL be compared and summed without binary floating point. If a sum does not
+  fit, then the plan SHALL return `overflow`.
+- **DGR-004** Filters and search SHALL combine as `view_config.combination`. A missing value SHALL match only `Missing`
+  and a list that contains it.
+- **DGR-005** `plan` SHALL give the rows after filter, group and sort. Each group SHALL carry its count and the
+  aggregates of the columns.
+- **DGR-006** `facets` SHALL give each value of a column with its count as `row_plan.facets` says.
+- **DGR-007** If an identity of rows or columns occurs twice, then `plan` SHALL return `duplicate_id`; if the
+  configuration names a column that does not exist, `unknown_id`.
+- **DGR-008** Applying an answer whose request identity is not current SHALL return `Stale` and change nothing.
+- **DGR-009** Where the feature `serde` is enabled, `ViewConfig` SHALL be stored and read; reading an unknown
+  `schema_version` SHALL fail with an error that names `unsupported_version` and that number, and leave the state
+  unchanged. `Custom` filters are not stored.
+  A stored width outside `column_widths` SHALL become the nearest one inside.
+
+## Delimited text
+
+- **DGR-020** Export SHALL write as `delimited_text` of the architecture, with exact decimals.
+- **DGR-021** Text that begins with a trigger of `policy.formula_triggers` SHALL be prefixed unless the host turns it
+  off. Numbers SHALL NOT be prefixed.
+- **DGR-022** Reading SHALL check `bytes` before it parses and `cells` while it parses, and return `limit_exceeded`.
+- **DGR-023** Text written without neutralization and read again SHALL give the same fields.
+
+## View
+
+- **DGR-030** The number of built rows and cells SHALL depend on the visible area only, in both directions.
+- **DGR-031** Selection SHALL hold row identities and survive sort, filter and replaced data; identities that no
+  longer exist SHALL be dropped when the host replaces the data, except with a data provider, where a row that is not
+  there may still exist.
+- **DGR-032** The user SHALL be able to sort by one or several columns, and to show, hide, move, freeze and resize
+  columns, by pointer and by keyboard. Each completed change SHALL emit `ConfigChanged` once.
+- **DGR-033** A committed edit SHALL emit `Edited` with one change, a paste `Edited` with all its changes. Text that
+  the editor cannot read SHALL show an error and emit nothing. An entry that the user did not change is no edit.
+  `before` SHALL be the value that the editor was opened on, also for an editor of the host, even where the host has
+  stored another value since, so that the host can refuse the proposal. A value that equals it is no edit.
+  A press beside the editor SHALL commit an entry that can be read, and SHALL otherwise keep the editor, its error and
+  the cursor where they are. An editor of the host has no entry that the grid knows: selecting another row closes it
+  without a change.
+- **DGR-034** If a paste does not fit the target cells or contains a value that a column cannot read, then nothing SHALL
+  be emitted and the error SHALL be shown.
+- **DGR-035** The grid SHALL draw the host's values only. Rows that the host marks as pending SHALL show a sign.
+- **DGR-036** The host SHALL be able to supply cell renderers, editors and formatters.
+- **DGR-037** While rows of the visible area are not loaded, the grid SHALL emit one `RowsNeeded` for them, and `Cancelled`
+  when a newer request replaces it.
+- **DGR-038** Loading, empty, no-result and failed data SHALL show the presets of `navigation-and-states`.
+- **DGR-039** Keys and roles SHALL be those of `data_grid`.
+- **DGR-040** Each change of the selection by the user SHALL emit one `SelectionChanged` with the new selection.
+- **DGR-042** The host SHALL be able to select one shown row and to empty the selection, by identity, without an
+  event. An unknown row SHALL change nothing. The user SHALL be able to empty the selection by keyboard.
+- **DGR-041** Paste SHALL work wherever the grid stands in a window. For a paste that does not come as a key, the grid
+  SHALL offer the root's handler a call that takes the text only while the focus is in the grid.
+
+## Security and data
+
+**External surfaces and trust boundaries (*STRIDE*):** pasted text and host data may come from anyone. *Tampering:*
+a paste is checked whole and only proposed (`DGR-034`); exported text is neutralized (`DGR-021`). *Denial of service:*
+limits apply before parsing (`DGR-022`), widths of a stored arrangement are bounded (`DGR-009`), the host limits the
+size of the text it reads an arrangement from, and drawing depends on the visible area (`DGR-030`). *Information
+disclosure:* errors name positions and limits, never cell content (`RKA-060`). *Spoofing*, *repudiation* and
+*elevation of privilege* do not apply: the host acts on events in its own process.
+
+**Data and class:** cell values of the host, in memory only; class set by the host. Copy puts the selected cells on
+the clipboard when the user asks for it. **Retention and deletion:** nothing is stored. **Secrets, authentication, cryptography:** none.
+
+**Rules that do not apply (`PRF-036`):** `SDC-017` (no connections) and `SDC-018` (no cryptography).
