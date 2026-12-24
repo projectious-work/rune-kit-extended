@@ -118,12 +118,7 @@ impl Baseline {
 /// How many days the first and the last day of a task are after the planned ones; negative where
 /// they are earlier. `None` where either has no time.
 pub fn deviation(current: &Scheduled, planned: &Scheduled) -> Option<[i64; 2]> {
-    let days = |task: &Scheduled| {
-        let span = task.span?;
-        // The end is excluded; a milestone ends on the day it starts.
-        let last = span.start_ms.max(span.end_ms - 1);
-        Some([span.start_ms.div_euclid(DAY_MS), last.div_euclid(DAY_MS)])
-    };
+    let days = |task: &Scheduled| Some([task.span?.start_ms.div_euclid(DAY_MS), task.last_day()?]);
     let ([a, b], [c, d]) = (days(current)?, days(planned)?);
     Some([a - c, b - d])
 }
