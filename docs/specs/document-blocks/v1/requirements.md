@@ -13,7 +13,8 @@ Refines `RKE-045`, `RKE-066`, `RKA-043`, `RKA-044`, `RKA-056` and `RKA-060`.
 - **DBL-002** `rune-chart` and `rune-plan` SHALL be JSON objects with `schema` and `version` as `schemas` says.
   Unknown or repeated fields, another schema or another version SHALL be refused.
 - **DBL-003** Before reading a block `embed_bytes` SHALL be checked, while reading it `embed_depth` and `embed_items`.
-  Of more than `embeds_per_document` blocks, those after the limit SHALL be refused.
+  Of more than `embeds_per_document` blocks, as many again SHALL be refused with that reason and any further one
+  SHALL stay code.
 - **DBL-004** A refusal SHALL name the reason, the path of schema fields and the byte offset, and SHALL NOT contain
   text of the block.
 - **DBL-005** An application SHALL be able to register its own kinds. Without registered kinds every block is code.
