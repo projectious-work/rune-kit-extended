@@ -11,7 +11,7 @@ use crate::machine::Machine;
 use crate::workload::Workload;
 
 /// The first 12 characters of the Rune revision in `Cargo.toml`; a test compares them.
-pub const RUNE_REV: &str = "6e57ad774e94";
+pub const RUNE_REV: &str = "24916ef18c1f";
 
 /// The frame time within which a workload is on target (`RTR-069`), in nanoseconds.
 const TARGET_NS: u64 = 16_700_000;

@@ -12,26 +12,16 @@ pub enum Axis {
     Time,
     /// Rows or categories of equal size.
     Band,
-    /// Positive numbers, placed by their decimal logarithm. A value of zero or below has no
-    /// place on such an axis and is shown as missing.
-    Log,
 }
 
 impl Axis {
-    /// Whether a viewport change may lead to this window: wide enough, and on a logarithmic axis
-    /// above zero.
-    pub(super) fn accepts(self, window: Window) -> bool {
+    /// The narrowest window that a viewport change may lead to.
+    pub(super) fn min_width(self) -> f64 {
         match self {
-            Axis::Linear => window.width() >= 1e-9,
-            Axis::Time => window.width() >= 60_000.0,
-            Axis::Band => window.width() >= 1.0,
-            Axis::Log => window.start > 0.0 && window.end >= window.start * 1.000_001,
+            Axis::Linear => 1e-9,
+            Axis::Time => 60_000.0,
+            Axis::Band => 1.0,
         }
-    }
-
-    /// Whether the axis has a place for `value`.
-    pub(super) fn shows(self, value: f64) -> bool {
-        self != Axis::Log || value > 0.0
     }
 }
 

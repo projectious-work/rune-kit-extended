@@ -1,32 +1,5 @@
-//! Module `view.tokens`: the design tokens of the components (`token-contract-and-stories`).
+//! Module `view.tokens`.
 //!
-//! Each group is compiled with the features that use it and derives neutral values from the host's
-//! `Kit`. The plot surface, which charts and planning views share, takes colors from both of their
-//! groups. A theme sets other values with `Kit::with_ext`; `docs/token-contract.md` says what each
-//! field is for and how much contrast it needs.
-
-#[cfg(any(feature = "charts-core", feature = "planning"))]
-mod chart;
-#[cfg(feature = "document-view")]
-mod document;
-#[cfg(feature = "diagrams")]
-mod graph;
-#[cfg(feature = "data-grid")]
-mod grid;
-#[cfg(feature = "patterns")]
-mod patterns;
-#[cfg(any(feature = "charts-core", feature = "planning"))]
-mod planning;
-
-#[cfg(any(feature = "charts-core", feature = "planning"))]
-pub use chart::ChartTokens;
-#[cfg(feature = "document-view")]
-pub use document::DocumentTokens;
-#[cfg(feature = "diagrams")]
-pub use graph::GraphTokens;
-#[cfg(feature = "data-grid")]
-pub use grid::GridTokens;
-#[cfg(feature = "patterns")]
-pub use patterns::PatternTokens;
-#[cfg(any(feature = "charts-core", feature = "planning"))]
-pub use planning::PlanningTokens;
+//! Will provide: token groups, each compiled with the feature that uses it.
+//!
+//! Empty until the feature that implements it.

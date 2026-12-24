@@ -48,28 +48,28 @@ serde = []
 
 # One Rune revision for all Rune crates (RKA-009, ADR-0003); default features off (RKA-076).
 [dependencies]
-rune = { git = "https://github.com/anomalyco/rune", rev = "6e57ad774e94b3409cd24ba138678b43e7e9ff5a", default-features = false, features = ["a11y-tree", "accessibility"] }
-rune-kit = { git = "https://github.com/anomalyco/rune", rev = "6e57ad774e94b3409cd24ba138678b43e7e9ff5a", default-features = false }
+rune = { git = "https://github.com/anomalyco/rune", rev = "24916ef18c1ff7f7a22ba55e9cbd963193b0bb57", default-features = false, features = ["a11y-tree", "accessibility"] }
+rune-kit = { git = "https://github.com/anomalyco/rune", rev = "24916ef18c1ff7f7a22ba55e9cbd963193b0bb57", default-features = false }
 jiff = { version = "1.1", optional = true, default-features = false, features = ["std", "tzdb-bundle-always"] }
 thiserror = "2"
 
 [dev-dependencies]
-rune = { git = "https://github.com/anomalyco/rune", rev = "6e57ad774e94b3409cd24ba138678b43e7e9ff5a", default-features = false, features = ["a11y-tree", "accessibility", "cpu-boot", "devtools", "embedded-fonts", "headless", "json", "png"] }
+rune = { git = "https://github.com/anomalyco/rune", rev = "24916ef18c1ff7f7a22ba55e9cbd963193b0bb57", default-features = false, features = ["a11y-tree", "accessibility", "cpu-boot", "devtools", "embedded-fonts", "headless", "json", "png"] }
 serde_json = "1"
 
 # Window support for the gallery example (gallery-application@v1); the library stays backend-neutral.
 [target.'cfg(target_os = "linux")'.dev-dependencies]
-rune = { git = "https://github.com/anomalyco/rune", rev = "6e57ad774e94b3409cd24ba138678b43e7e9ff5a", default-features = false, features = ["x11"] }
+rune = { git = "https://github.com/anomalyco/rune", rev = "24916ef18c1ff7f7a22ba55e9cbd963193b0bb57", default-features = false, features = ["x11"] }
 
 [target.'cfg(target_os = "macos")'.dev-dependencies]
-rune = { git = "https://github.com/anomalyco/rune", rev = "6e57ad774e94b3409cd24ba138678b43e7e9ff5a", default-features = false, features = ["macos-media", "metal-backend"] }
+rune = { git = "https://github.com/anomalyco/rune", rev = "24916ef18c1ff7f7a22ba55e9cbd963193b0bb57", default-features = false, features = ["macos-media", "metal-backend"] }
 
 [target.'cfg(target_arch = "wasm32")'.dev-dependencies]
-rune = { git = "https://github.com/anomalyco/rune", rev = "6e57ad774e94b3409cd24ba138678b43e7e9ff5a", default-features = false, features = ["web-browser", "web-video"] }
+rune = { git = "https://github.com/anomalyco/rune", rev = "24916ef18c1ff7f7a22ba55e9cbd963193b0bb57", default-features = false, features = ["web-browser", "web-video"] }
 web-sys = { version = "0.3", features = ["Navigator", "Window"] }
 
 [target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
-procwatch = { git = "https://github.com/anomalyco/rune", rev = "6e57ad774e94b3409cd24ba138678b43e7e9ff5a" }
+procwatch = { git = "https://github.com/anomalyco/rune", rev = "24916ef18c1ff7f7a22ba55e9cbd963193b0bb57" }
 
 # The gallery (gallery-application@v1) shows every capability area, so it needs every feature.
 [[example]]

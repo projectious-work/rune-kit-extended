@@ -5,8 +5,8 @@ the pinned revision. Format: `upstream-inventory@v1`. Each entry has a tested mo
 `upstream/src/<id>.rs`; run them from the repository root with
 `cargo test --manifest-path upstream/Cargo.toml --locked --target-dir target/upstream`.
 
-Rune revision: `6e57ad774e94b3409cd24ba138678b43e7e9ff5a`
-Reviewed: 2026-12-23
+Rune revision: `24916ef18c1ff7f7a22ba55e9cbd963193b0bb57`
+Reviewed: 2026-12-22
 
 Classes: `R` reuse, `E` extend, `N` new, `V` verify (the result needs a GPU, a window or a media
 decoder and was not observed).

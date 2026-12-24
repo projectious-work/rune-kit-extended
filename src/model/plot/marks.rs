@@ -21,11 +21,11 @@ pub(super) fn body_width(data: &Data) -> BodyWidth {
         .min()
 }
 
-/// How far in x units the body of the candle at `t` reaches to each side of its time: half of
-/// 0.7 times the smallest time between two candles, and half a point at least.
-pub(super) fn candle_reach(body: BodyWidth, p: &Projection, t: f64) -> f64 {
+/// How far in x units a candle's body reaches to each side of its time: half of 0.7 times the
+/// smallest time between two candles, and half a point at least.
+pub(super) fn candle_reach(body: BodyWidth, p: &Projection) -> f64 {
     let time = body.map_or(0.0, |ms| 0.7 * ms as f64);
-    time.max(p.x_units_at(1.0, t)) / 2.0
+    time.max(p.x_units(1.0)) / 2.0
 }
 
 /// The rectangle from `left` to `right` and between two heights, in any order.
@@ -124,24 +124,12 @@ fn series(n: usize) -> (PaintRole, StrokePattern, MarkerShape) {
 }
 
 fn point(s: &Sample, p: &Projection) -> Option<[f32; 2]> {
-    p.shown(s).map(|y| [p.px(s.x), p.py(y)])
+    s.y.map(|y| [p.px(s.x), p.py(y)])
 }
 
-/// Where the area of a base value ends. A logarithm has no place for zero and below, which is
-/// then the lower edge of the plot.
-fn base_line(base: f64, p: &Projection) -> f32 {
-    if p.y.shows(base) {
-        p.py(base).clamp(-1_000.0, p.height + 1_000.0)
-    } else {
-        p.height
-    }
-}
-
-/// One run of a line, above its area if it has a `base`.
-fn push_run(
+fn push_line(
     samples: &[Sample],
     run: &[usize],
-    base: Option<f64>,
     n: usize,
     p: &Projection,
     out: &mut Vec<Primitive>,
@@ -158,17 +146,10 @@ fn push_run(
     }
     let exact: Vec<[f64; 2]> = run
         .iter()
-        .filter_map(|&i| p.shown(&samples[i]).map(|y| p.exact(samples[i].x, y)))
+        .filter_map(|&i| samples[i].y.map(|y| p.exact(samples[i].x, y)))
         .collect();
     let points = cut(&exact, p.width, p.height);
     if points.len() > 1 {
-        if let Some(base) = base {
-            out.push(Primitive::Area {
-                points: points.clone(),
-                base: base_line(base, p),
-                role: PaintRole::Area((n % 256) as u8),
-            });
-        }
         out.push(Primitive::Polyline {
             points,
             width: 1.5,
@@ -209,13 +190,10 @@ pub(super) fn push_marks(
     let items = match selection {
         Selection::Items(items) => items.as_slice(),
         Selection::Runs(runs) => {
-            let (samples, base) = match data {
-                Data::Line(samples) => (samples, None),
-                Data::Area(samples, base) => (samples, Some(*base)),
-                _ => return,
-            };
-            for run in runs {
-                push_run(samples, run, base, n, p, out);
+            if let Data::Line(samples) = data {
+                for run in runs {
+                    push_line(samples, run, n, p, out);
+                }
             }
             return;
         }
@@ -223,7 +201,7 @@ pub(super) fn push_marks(
     let (role, _, shape) = series(n);
     for &i in items {
         match data {
-            Data::Line(_) | Data::Area(..) => {}
+            Data::Line(_) => {}
             Data::Scatter(samples) => {
                 out.extend(point(&samples[i], p).map(|at| Primitive::Marker {
                     at,
@@ -233,16 +211,12 @@ pub(super) fn push_marks(
                 }));
             }
             Data::Bars(samples, width) => {
-                out.extend(p.shown(&samples[i]).map(|y| Primitive::Rect {
+                out.extend(samples[i].y.map(|y| Primitive::Rect {
                     rect: bar_rect(samples[i].x, y, *width, p),
                     role,
                 }));
             }
-            Data::Candles(candles) => {
-                let candle = &candles[i];
-                let reach = candle_reach(body, p, candle.t_ms as f64);
-                push_candle(candle, reach, p, out);
-            }
+            Data::Candles(candles) => push_candle(&candles[i], candle_reach(body, p), p, out),
             Data::Intervals(list) => {
                 let item = &list[i];
                 let shape = IntervalShape::of(item.span, item.row, p);
