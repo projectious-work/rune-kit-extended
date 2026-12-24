@@ -103,6 +103,9 @@ pub struct PlotSurface<'a> {
     wheel_within: Option<String>,
     /// How the labels of the x axis are written, if not like those of both.
     x_format: Option<Format>,
+    /// Rectangles in colors of their own, drawn above the overlay and below the marks.
+    #[cfg(feature = "charts-statistical")]
+    fills: Vec<([f32; 4], rune::Color)>,
     /// Drawn above the overlay.
     marks: Vec<Primitive>,
     /// The least room of the y labels, so that surfaces above each other line up.
@@ -125,6 +128,8 @@ impl<'a> PlotSurface<'a> {
             place: LabelPlace::default(),
             wheel_within: None,
             x_format: None,
+            #[cfg(feature = "charts-statistical")]
+            fills: Vec::new(),
             marks: Vec::new(),
             least_left: 0.0,
         }
@@ -156,6 +161,14 @@ impl<'a> PlotSurface<'a> {
         f: impl Fn(f64, f64, Axis) -> String + 'static,
     ) -> PlotSurface<'a> {
         self.x_format = Some(Rc::new(f));
+        self
+    }
+
+    /// Fills these rectangles, in points of the plot area, with colors from the tokens, above the
+    /// overlay and below the marks: a color scale needs more colors than there are roles.
+    #[cfg(feature = "charts-statistical")]
+    pub(crate) fn fills(mut self, fills: Vec<([f32; 4], rune::Color)>) -> PlotSurface<'a> {
+        self.fills = fills;
         self
     }
 
@@ -231,6 +244,11 @@ impl<'a> PlotSurface<'a> {
             .a11y_hidden()
             .children(vec![self.base(paints), self.overlay(&paints)]);
         let mut root = root;
+        #[cfg(feature = "charts-statistical")]
+        if !self.fills.is_empty() {
+            let drawn = canvas(super::paint::filled(&self.fills));
+            root = root.child(layer(drawn, format!("{}/fills", self.key)));
+        }
         if !self.marks.is_empty() {
             let drawn = canvas(shape(&self.marks, &paints));
             root = root.child(layer(drawn, format!("{}/marks", self.key)));
