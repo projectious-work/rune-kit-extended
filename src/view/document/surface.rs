@@ -5,6 +5,7 @@ use std::rc::Rc;
 use rune::{El, Image, ScrollSpec, Tx, col};
 use rune_kit::{Highlight, Kit, Markdown, MarkdownRenderers, MissingImage};
 
+use super::block_view::{BlockViews, Report, renderers};
 use super::link::{LINK_SCHEMES, LinkTarget};
 use super::state::{DocumentLimits, DocumentState, dialect};
 use crate::model::base::Loadable;
@@ -18,6 +19,12 @@ use crate::view::tokens::measures;
 pub enum DocumentEvent {
     /// The user activated a link. The host decides whether and how to open it.
     Link(LinkTarget),
+    /// The committed state of a block changed, such as the viewport of a chart. The state is
+    /// in [`DocumentState::block`] already.
+    Block {
+        /// Which block, from 0.
+        number: usize,
+    },
 }
 
 type Handler<S> = Rc<dyn Fn(&mut S, DocumentEvent, &mut Tx)>;
@@ -40,6 +47,7 @@ pub struct DocumentView<S> {
     images: Option<Resolver>,
     limits: DocumentLimits,
     renderers: MarkdownRenderers,
+    blocks: Option<BlockViews<S>>,
     data: Loadable<()>,
 }
 
@@ -58,6 +66,7 @@ impl<S: 'static> DocumentView<S> {
             images: None,
             limits: DocumentLimits::default(),
             renderers: MarkdownRenderers::new(),
+            blocks: None,
             data: Loadable::Ready(()),
         }
     }
@@ -92,6 +101,12 @@ impl<S: 'static> DocumentView<S> {
         self
     }
 
+    /// Draws the data blocks of the document, those of [`DocumentState::set_kinds`].
+    pub fn blocks(mut self, blocks: BlockViews<S>) -> Self {
+        self.blocks = Some(blocks);
+        self
+    }
+
     /// Whether the document is there; the view shows the preset for anything but `Ready`.
     pub fn data(mut self, data: Loadable<()>) -> Self {
         self.data = data;
@@ -121,6 +136,15 @@ impl<S: 'static> DocumentView<S> {
             };
             (ranges.clone(), mark)
         });
+        let fences = match self.blocks {
+            Some(blocks) => {
+                let report = self.emit.clone().map(|emit| -> Report<S> {
+                    Rc::new(move |s, number, tx| emit(s, DocumentEvent::Block { number }, tx))
+                });
+                renderers(blocks, state, report, self.renderers, kit)
+            }
+            None => self.renderers,
+        };
         let schemes = Rc::new(self.schemes);
         let allowed = Rc::clone(&schemes);
         let (images, limits) = (self.images, self.limits);
@@ -130,7 +154,7 @@ impl<S: 'static> DocumentView<S> {
             .highlights(marks)
             .windowed(true)
             .selectable(true)
-            .renderers(self.renderers)
+            .renderers(fences)
             .missing_image(MissingImage::AltText)
             .link_targets(move |target| LinkTarget::read(target, &allowed).is_some())
             // Rune's own menu would open a link without asking the host.

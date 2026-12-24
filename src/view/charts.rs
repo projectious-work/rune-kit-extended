@@ -48,6 +48,15 @@ mod table;
 mod text;
 mod window;
 
+/// What a chart shows in words, for a text beside it.
+#[cfg(feature = "embeds")]
+pub(in crate::view) fn chart_summary(
+    state: &ChartState,
+    messages: &crate::view::messages::Messages,
+) -> String {
+    text::Formats::default().summary(messages, state.spec(), state.summary())
+}
+
 pub use chart::ChartView;
 #[cfg(all(feature = "stories", feature = "charts-financial"))]
 pub(in crate::view) use financial::story_financial;

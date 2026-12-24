@@ -14,11 +14,14 @@ use crate::model::time::{DAY_MS, Date};
 use crate::view::messages::Messages;
 
 pub(super) type Handler<S> = Rc<dyn Fn(&mut S, GanttEvent, &mut Tx)>;
+/// Finds the state of a Gantt view in the host's state, also one inside another state.
+pub(in crate::view) type Get<S> = Rc<dyn Fn(&S) -> &GanttState>;
+pub(in crate::view) type GetMut<S> = Rc<dyn Fn(&mut S) -> &mut GanttState>;
 
 /// How the handlers find the state and the host.
 pub(super) struct Link<S> {
-    pub(super) get: fn(&S) -> &GanttState,
-    pub(super) get_mut: fn(&mut S) -> &mut GanttState,
+    pub(super) get: Get<S>,
+    pub(super) get_mut: GetMut<S>,
     pub(super) emit: Option<Handler<S>>,
     pub(super) today: Option<Date>,
     pub(super) dates: Dates,
@@ -38,8 +41,8 @@ pub(super) struct Link<S> {
 impl<S> Clone for Link<S> {
     fn clone(&self) -> Self {
         Link {
-            get: self.get,
-            get_mut: self.get_mut,
+            get: Rc::clone(&self.get),
+            get_mut: Rc::clone(&self.get_mut),
             emit: self.emit.clone(),
             today: self.today,
             dates: self.dates.clone(),

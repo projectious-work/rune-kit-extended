@@ -5,7 +5,7 @@ use std::rc::Rc;
 use rune::{El, Tx, col, el, text};
 use rune_kit::Kit;
 
-use super::link::{Handler, Link};
+use super::link::{Get, GetMut, Handler, Link};
 use super::parts::{axis_title, legend, marks, notes, told, toolbar, tooltip};
 use super::state::{ChartEvent, ChartState};
 use super::table::table;
@@ -39,6 +39,11 @@ pub struct ChartView<S> {
 impl<S: 'static> ChartView<S> {
     /// A chart whose state `get` and `get_mut` find.
     pub fn new(get: fn(&S) -> &ChartState, get_mut: fn(&mut S) -> &mut ChartState) -> ChartView<S> {
+        ChartView::found(Rc::new(get), Rc::new(get_mut))
+    }
+
+    /// A chart whose state the closures find, such as one inside a document.
+    pub(in crate::view) fn found(get: Get<S>, get_mut: GetMut<S>) -> ChartView<S> {
         ChartView {
             link: Link {
                 row: Density::default().row(),
@@ -107,15 +112,20 @@ impl<S: 'static> ChartView<S> {
     }
 
     /// The element.
-    pub fn build(mut self, s: &S, kit: &Kit) -> El {
-        let state = (self.link.get)(s);
+    pub fn build(self, s: &S, kit: &Kit) -> El {
+        let get = Rc::clone(&self.link.get);
+        self.build_of(get(s), kit)
+    }
+
+    /// The element of a state that the caller has at hand.
+    pub(in crate::view) fn build_of(mut self, state: &ChartState, kit: &Kit) -> El {
         self.link.row = measures(kit).size.row;
         self.element(state, kit, true)
     }
 
     fn element(self, state: &ChartState, kit: &Kit, live: bool) -> El {
         let key = state.key.clone();
-        let get_mut = self.link.get_mut;
+        let get_mut = Rc::clone(&self.link.get_mut);
         let mut root = col()
             .key(key.clone())
             .grow(1.0)
@@ -172,7 +182,7 @@ impl<S: 'static> ChartView<S> {
         let key = format!("{}/plot", state.key);
         let summary = self.link.formats.summary(&messages, spec, state.summary());
         let (keys, words) = (self.link.clone(), messages.clone().into_owned());
-        let get_mut = self.link.get_mut;
+        let get_mut = Rc::clone(&self.link.get_mut);
         let table_shown = state.shows_table();
         let layout = measures(kit);
         let mut place = col()

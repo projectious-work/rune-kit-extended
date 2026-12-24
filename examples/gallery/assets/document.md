@@ -46,3 +46,40 @@ assert_eq!(sum.to_string(), "0.30");
    - and another
 
 > A quote from Müller.
+
+## Report
+
+The application enables two kinds of data blocks. Each is checked completely before anything is drawn.
+
+```rune-chart
+{"schema": "rune-kit-extended/chart", "version": 1, "title": "Orders per month",
+ "x": {"title": "Month", "kind": "categories", "categories": ["Jan", "Feb", "Mar", "Apr", "May", "Jun"]},
+ "y": {"title": "Orders", "kind": "linear"},
+ "series": [
+   {"id": "north", "title": "North", "mark": "line", "values": [42, 48, 45, 61, 66, 72]},
+   {"id": "south", "title": "South", "mark": "line", "values": [30, 33, null, 41, 39, 52]}
+ ]}
+```
+
+```rune-plan
+{"schema": "rune-kit-extended/plan", "version": 1, "title": "Rollout plan",
+ "tasks": [
+   {"id": "prepare", "title": "Preparation", "group": true},
+   {"id": "design", "title": "Design", "parent": "prepare", "start": "2026-03-02", "end": "2026-03-16", "progress": 1},
+   {"id": "build", "title": "Build", "parent": "prepare", "start": "2026-03-16", "end": "2026-04-13", "progress": 0.4},
+   {"id": "live", "title": "Go live", "milestone": "2026-04-20"}
+ ],
+ "dependencies": [
+   {"id": "d1", "from": "design", "to": "build"},
+   {"id": "d2", "from": "build", "to": "live"}
+ ]}
+```
+
+A block that does not match its schema shows why, with its source:
+
+```rune-chart
+{"schema": "rune-kit-extended/chart", "version": 1, "title": "Broken",
+ "url": "https://example.com/data.json"}
+```
+
+The text goes on after it.

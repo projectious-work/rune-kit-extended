@@ -31,6 +31,9 @@ pub use statistical::{
     StatData, StatSpec, WaterfallFigures, WaterfallKind, WaterfallStep,
 };
 
+// The types of the plot engine that a chart's data are made of.
+#[cfg(feature = "embeds")]
+pub(crate) use crate::model::plot::{Along, Sample};
 pub(crate) use facts::{Orders, Reach, values_at};
 pub(crate) use frame::{drawn_x, home, layers};
 pub(crate) use spark::sparkline_primitives;

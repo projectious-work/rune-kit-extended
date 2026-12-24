@@ -4,6 +4,7 @@ use std::collections::BTreeSet;
 
 use rune::{El, col, row, text};
 use rune_kit_extended::model::base::{Applied, Id};
+use rune_kit_extended::model::embed::EmbedLimits;
 use rune_kit_extended::model::export::Delimiter;
 use rune_kit_extended::model::grid::{
     Aggregate, Blocked, CellChange, CellValue, ColumnSpec, Decimal, Direction, EditHistory, Editor,
@@ -14,6 +15,7 @@ use rune_kit_extended::rune_kit::{Button, Checkbox, Kit, SegmentedControl};
 use rune_kit_extended::view::document::{
     DocumentEvent, DocumentLimits, DocumentOutline, DocumentSearch, DocumentState, DocumentView,
 };
+use rune_kit_extended::view::embed::{embed_kinds, embed_views};
 use rune_kit_extended::view::grid::{
     ColumnManager, DataGrid, DataGridEvent, DataGridState, FilterBar,
 };
@@ -135,6 +137,7 @@ impl Parts {
         // An error stays in the state, which shows it.
         let _ = grid.refresh(&orders);
         let mut document = DocumentState::new("document");
+        document.set_kinds(embed_kinds(EmbedLimits::default()));
         let _ = document.set_source(DOCUMENT, &DocumentLimits::default());
         Parts {
             orders,
@@ -341,12 +344,15 @@ fn document_mut(s: &mut Gallery) -> &mut DocumentState {
 /// The page `documents`.
 pub fn document_page(state: &Gallery, k: &Kit) -> El {
     let document = &state.parts.document;
-    let view = DocumentView::new().on_event(|s: &mut Gallery, event, _| {
-        let DocumentEvent::Link(target) = event else {
-            return;
-        };
-        s.parts.linked = format!("The application was asked to open: {target:?}");
-    });
+    let blocks = embed_views(|s: &Gallery| &s.parts.document, document_mut);
+    let view = DocumentView::new()
+        .blocks(blocks)
+        .on_event(|s: &mut Gallery, event, _| {
+            let DocumentEvent::Link(target) = event else {
+                return;
+            };
+            s.parts.linked = format!("The application was asked to open: {target:?}");
+        });
     let outline = DocumentOutline::new(document_mut).build(document, k);
     row()
         .grow(1.0)

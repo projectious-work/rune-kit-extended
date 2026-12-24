@@ -31,6 +31,16 @@ mod story;
 mod text;
 mod words;
 
+/// How many tasks a plan has and from when to when, for a text beside a plan.
+#[cfg(feature = "embeds")]
+pub(in crate::view) fn plan_summary(
+    state: &GanttState,
+    messages: &crate::view::messages::Messages,
+) -> String {
+    let dates: text::Dates = std::rc::Rc::new(|date: crate::model::time::Date| date.to_string());
+    text::summary(state, messages, &dates)
+}
+
 pub use calendar::CalendarView;
 pub use calendar_state::{CalendarEvent, CalendarMode, CalendarState};
 pub use edit::PlanProposal;

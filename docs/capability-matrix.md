@@ -34,7 +34,7 @@ Format: `upstream-inventory@v1`. `available`: a maintained example shows the req
 | `RKE-063` | `planning` | Resource allocations with units; overlap and over-allocation | `new` | `planned` | — | — | — | — |
 | `RKE-064` | `planning` | Work calendars with non-working days and hours | `new` | `partial` | `src/model/time` | `examples/gallery/planning.rs` | `tests/gantt_view.rs` | The example uses the default calendar; it defines no days or hours of its own |
 | `RKE-043` | `documents` | Markdown documents with outline, search, selection, copy and link handling | `extend` | `available` | `src/view/document` | `examples/gallery/parts.rs` | `tests/document_viewer.rs` | Inventory entry kit_markdown |
-| `RKE-045` | `documents` | Charts and plans embedded from validated data blocks | `new` | `planned` | — | — | — | — |
+| `RKE-045` | `documents` | Charts and plans embedded from validated data blocks | `new` | `available` | `src/model/embed.rs`, `src/view/embed.rs`, `src/view/document` | `examples/gallery/parts.rs` | `tests/document_blocks.rs`, `tests/gallery.rs` | Line, step, area, bar and point charts; plans on whole days, to read |
 | `RKE-065` | `documents` | Markdown editor with a preview and host-owned undo | `extend` | `planned` | — | — | — | — |
 | `RKE-066` | `documents` | Copy of a document's text and source | `reuse` | `available` | `src/view/document` | `examples/gallery/parts.rs` | `tests/document_viewer.rs` | — |
 | `RKE-044` | `diagrams-graphs` | Mermaid diagrams with zoom, pan and fit | `extend` | `planned` | — | — | — | — |
