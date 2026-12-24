@@ -14,13 +14,14 @@ which prevails for them.
   default. A group SHALL report the number of changed settings below it.
 - **PRP-004** A value that does not fit the kind of its setting, or fails one of its rules, SHALL be reported as
   invalid. Rules SHALL read the other settings of the same object. A rejection by the host SHALL be shown until the
-  value of the setting changes or the selection changes.
+  value of the setting changes for a selected object, by a change or by new values of the host, or the selection
+  changes.
 - **PRP-005** A proposed edit SHALL name, for each object whose value would differ, the old and the new value. If the
   value fails a rule for one selected object, then there SHALL be no proposal.
 - **PRP-006** A reset of a setting or group SHALL propose the default for each changed, editable value below it, in
   one change. Read-only settings SHALL NOT be proposed.
-- **PRP-007** Applying a change and then its inverse SHALL restore every value. A change SHALL skip objects and
-  settings that the sheet does not have.
+- **PRP-007** Applying a change and then its inverse SHALL restore every value, also one that did not fit the kind of
+  its setting. A change SHALL skip objects and settings that the sheet does not have.
 
 ## View
 
@@ -30,6 +31,8 @@ which prevails for them.
   offer a reset. A group with changed settings SHALL show their number and offer a reset.
 - **PRP-022** A mixed setting SHALL show no value, say that values are mixed and, when edited, propose one value for
   all objects. A text field that is left empty as it was SHALL propose nothing.
+  Once the user typed into a mixed text, an empty text is a value like any other and SHALL be proposed. The error of a
+  refused choice SHALL end when the value of the sheet changes.
 - **PRP-023** A read-only setting SHALL be marked by text and reachable by keyboard, and SHALL propose nothing.
 - **PRP-024** Typed text SHALL be proposed when the user presses Enter or leaves the field, not while typing.
   Escape SHALL bring back the value. An invalid typed value SHALL stay in the field with its error.
