@@ -10,8 +10,8 @@ Mac** is the reference desktop (`RKA-048`).
 
 - **GAL-001** The gallery SHALL be the Cargo example of `example`, built with every feature of the catalog.
   It SHALL build as a native window application and for `wasm32-unknown-unknown`.
-- **GAL-002** The gallery SHALL show a navigation list of the pages, in the order of `page`, and the selected
-  page beside it. The page `overview` SHALL be selected at start.
+- **GAL-002** The gallery SHALL show a navigation of the pages below the headings of `group`, in the order of
+  `page`, each page with an icon, and the open page beside it. The page `start` SHALL be open at start.
 - **GAL-003** The page `overview` SHALL show the values of `overview`, among them how the current frame is
   drawn: the native graphics interface, WebGPU or the CPU renderer.
 - **GAL-004** The page `plot` SHALL show the scenes of `plot_scene` with the plot view of the rendering trial
@@ -25,17 +25,31 @@ Mac** is the reference desktop (`RKA-048`).
   platform is not in `clip.platforms`, then the page SHALL show the text of `clip.failure`.
 - **GAL-007** A page of a capability area without a component SHALL show the notice of `planned_notice` with
   its roadmap items, and no placeholder component.
-- **GAL-008** The gallery SHALL offer the appearances and apply the selected one to every visible part at once,
-  without losing the zoom of a plot.
+- **GAL-008** The gallery SHALL offer the choices of `choice` and apply the drawn appearance to every visible
+  part at once, without losing the zoom of a plot. With "System" it SHALL follow the computer or browser.
 - **GAL-009** Every page, control and navigation entry SHALL be usable by keyboard alone and SHALL have the
   role and name of `accessibility`.
 - **GAL-010** The gallery SHALL take colors and fonts only from the `Kit` of the selected appearance. The distances of
   its own frame and pages SHALL come from one list of steps in one module; the sizes of its own areas are constants
   of the example.
+- **GAL-055** Every `Kit` that the gallery draws with SHALL come from one function, which a host of the gallery
+  can replace (`test_entry`).
 - **GAL-042** The `Kit` of each appearance SHALL carry the design layer (`design-layer@v2`) at the density `Compact`,
   from which the components take their distances and row heights. The gallery SHALL offer no other density.
 - **GAL-043** In each appearance, the edges of fields, boxes, radio buttons and neutral buttons SHALL have a contrast
   of at least 3 to 1, and quiet text of at least 4.5 to 1, on the page and on a card.
+
+## Frame and pages
+
+- **GAL-056** The header SHALL be the window's title bar as `header` says: it keeps clear of the window's buttons
+  and moves the window.
+- **GAL-057** The navigation SHALL have the search and the options of `navigation`, list the examples of the open
+  page below it, and be hidden or shown by its button. In a window narrower than 760 points it starts hidden.
+- **GAL-058** The page `start` SHALL show what `start_page` says.
+- **GAL-059** A component page SHALL be built as `component_page` says. Each of its examples SHALL open alone
+  as a subpage. A page of `fills_page` SHALL fill the height of the window and not scroll as a whole.
+- **GAL-060** In a browser, the address SHALL name the open page and example as `address` says, and the gallery
+  SHALL open the one that the address names at start.
 
 ## Component pages
 
@@ -43,19 +57,21 @@ Mac** is the reference desktop (`RKA-048`).
   accepted ones to its own data. No answer SHALL depend on a clock or a network, except the samples of `GAL-054`; where a page shows that it waits
   for a server, a control that the user presses SHALL deliver the answer.
 - **GAL-045** The data of the component pages SHALL be made up, built into the gallery and the same on each run.
-- **GAL-046** The page `patterns` SHALL show the sections of `patterns_section` with what each lists.
-- **GAL-047** On the page `patterns`, the command palette SHALL open with its button and with Ctrl+K or Cmd+K, list the
-  commands of `command_palette`, run the chosen one and bring the section that it changes into view.
-- **GAL-048** The page `data-grid` SHALL show the data grid of `grid_page` with its filter bar, column manager and
-  controls, and SHALL accept or reject each edit as the switch "Host accepts changes" says. With the source
-  "Remote" it SHALL show the table of `remote_data`, whose rows arrive in blocks as `remote_does` says.
-- **GAL-049** The page `charts` SHALL show the sparklines, the live chart, the price chart and the charts of
-  `charts_page`, each chart with what its component offers.
+- **GAL-046** The pages `forms`, `properties`, `navigation`, `commands` and `states` SHALL show the examples of
+  `example` with what each lists.
+- **GAL-047** On the pages of the group "Components", the command palette SHALL open with Ctrl+K or Cmd+K, and
+  on `commands` also with its button. It SHALL list the commands of `command_palette`, run the chosen one, open
+  the page that it changes and bring the example into view.
+- **GAL-048** The page `data-grid` SHALL show the data grid of `grid_page` with its filter bar, column manager
+  and controls, and SHALL accept or reject each edit as the switch "Host accepts changes" says. The page
+  `data-grid-remote` SHALL show the table of `remote_data`, whose rows arrive in blocks as `remote_does` says.
+- **GAL-049** The pages `sparklines`, `charts`, `live`, `price` and `statistical` SHALL show what `charts_page`
+  lists for each, every chart with what its component offers.
 - **GAL-054** The live chart SHALL get its samples by the time of the frames, from no clock or thread of the gallery.
   While its data are stopped or another page is shown, it SHALL cause no frame.
-- **GAL-050** The page `planning` SHALL show the project of `planning_page` in the view of `views` that the user chose,
-  and keep the current task when the view changes. In "Plan" the host SHALL answer each proposed change as the choice
-  of `host` says, and an accepted change SHALL show in every view.
+- **GAL-050** The pages of the group "Planning" SHALL show the project of `planning_page`, each in its view, and
+  keep the current task from one to the other. On `planning` the host SHALL answer each proposed change as the
+  choice of `host` says, and an accepted change SHALL show in every view.
 - **GAL-051** The page `documents` SHALL show the document of `documents_page` with its outline, search and view. It
   SHALL say which link the user asked to open, and SHALL open none and load no image.
 - **GAL-052** The page `workbench` SHALL show the dashboard of `workbench_page`: a grid of customers, with a chart and
@@ -66,8 +82,9 @@ Mac** is the reference desktop (`RKA-048`).
 - **GAL-031** The native gallery SHALL accept the options of `recording.option`. With `--record` it SHALL record
   from the first frame until it is closed or `GAL-035` or `GAL-037` ends it. An invalid option or value SHALL
   be a usage error: usage on standard error, exit 2, no window.
-- **GAL-032** In a browser, the gallery SHALL show the controls of `recording.controls` on every page. "Save
-  recording" SHALL offer the finished recording as a download.
+- **GAL-032** In a browser, the gallery SHALL show the controls of `recording.controls` on every page, at the
+  foot of the navigation or, while that is hidden, in a footer. "Save recording" SHALL offer the finished
+  recording as a download.
 - **GAL-033** A recording SHALL be a text file of the lines of `recording.line`, in the order in which they
   happened. A value that the platform does not give SHALL be `null`, never an estimate.
 - **GAL-034** The gallery SHALL record every event of `recording.event`, and the last line SHALL hold the

@@ -6,6 +6,13 @@ a Mac application. It can record how well it performs; hand that file to the age
 The commands are for the Mac, in Terminal, in your checkout of this repository. First run
 `scripts/build-macos.sh check`; it names everything that is missing and the command that fixes it.
 
+## Find your way
+
+The start page has a tile for each page; the navigation beside it lists the same pages in groups and
+has a search. An example of a page opens alone with **Open**. The header hides or shows the
+navigation, changes the size (also Ctrl or Cmd with plus, minus and zero) and chooses System, Light
+or Dark. In a browser the address names the open page, so that you can send someone a link.
+
 ## See it in the browser
 
 1. Ask the agent to build the browser gallery (it runs `scripts/build-web.sh` in the container).
@@ -20,7 +27,7 @@ The commands are for the Mac, in Terminal, in your checkout of this repository. 
 ## Record in the browser and hand it over
 
 1. Start the browser gallery as above.
-2. Press **Run standard test** and wait until the word "Recording" disappears, or turn on
+2. At the foot of the navigation, press **Run standard test** and wait until the word "Recording" disappears, or turn on
    **Record**, use the gallery and turn it off.
 3. Press **Save recording**.
 4. Give the agent the saved file `gallery-….jsonl`.
