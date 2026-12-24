@@ -9,7 +9,7 @@ feature = "patterns"
 [data]
 column = "BoardColumn::new(id, title).limit(u32)"
 card = "BoardCard::new(id, column, title).assignee(text).labels(texts).due(text)"
-board = "Board::new(columns, cards) -> Result<Board, ModelError>; columns(), cards_in(column), card(id), column_of(id), applied(&CardMove)"
+board = "Board::new(columns, cards) -> Result<Board, ModelError>; columns(), cards_in(column), card(id), column_of(id), len(), is_empty(), applied(&CardMove)"
 place = "Place { column: Id, before: Option<Id> }"
 move = "CardMove { card: Id, from: Place, to: Place } with inverse()"
 
