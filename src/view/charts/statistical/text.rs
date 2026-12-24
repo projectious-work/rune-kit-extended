@@ -224,6 +224,21 @@ impl Words<'_> {
 
     /// The texts of one row of the table.
     pub(super) fn cells(&self, state: &StatisticalState, at: usize) -> Vec<String> {
+        let mut cells = self.plain_cells(state, at);
+        // A cell of a heatmap is named by two columns; the first says it.
+        if state.chosen_at() == Some(at)
+            && let Some(name) = cells.first_mut()
+        {
+            *name = self.chosen(name);
+        }
+        cells
+    }
+
+    fn chosen(&self, item: &str) -> String {
+        fill(&self.messages.stat_chosen, &[("item", item)])
+    }
+
+    fn plain_cells(&self, state: &StatisticalState, at: usize) -> Vec<String> {
         match state.figures() {
             Figures::Histogram(h) => vec![
                 self.bin(state, h.edges[at], h.edges[at + 1]),
@@ -250,6 +265,9 @@ impl Words<'_> {
     /// The name of an item.
     pub(super) fn title(&self, state: &StatisticalState, at: usize) -> String {
         match state.figures() {
+            Figures::Heatmap(h) if state.chosen_at() == Some(at) => {
+                self.chosen(&self.cell_title(state, h, at))
+            }
             Figures::Heatmap(h) => self.cell_title(state, h, at),
             _ => self.cells(state, at).into_iter().next().unwrap_or_default(),
         }
@@ -521,6 +539,14 @@ impl Words<'_> {
         };
         if empty {
             out.insert(0, self.messages.stat_empty.to_string());
+        }
+        if let Some(at) = state.chosen_at() {
+            let name = match state.figures() {
+                Figures::Heatmap(h) => self.cell_title(state, h, at),
+                _ => self.plain_cells(state, at).swap_remove(0),
+            };
+            let item = fill(&self.messages.stat_chosen_summary, &[("item", &name)]);
+            out.insert(0, item);
         }
         out.join(" ")
     }

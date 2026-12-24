@@ -63,6 +63,7 @@ pub struct StatisticalState {
     plot: PlotState,
     table_shown: bool,
     pub(super) current: Option<usize>,
+    chosen: Option<StatItem>,
     /// The place of the pointer in the plot.
     pub(super) pointer: Option<[f32; 2]>,
     /// The viewport when a press began, to tell a click from a drag.
@@ -99,6 +100,7 @@ impl StatisticalState {
             frame,
             table_shown: false,
             current: None,
+            chosen: None,
             pointer: None,
             pressed: None,
             size: [0.0, 0.0],
@@ -195,6 +197,24 @@ impl StatisticalState {
     /// The item that the keyboard is at.
     pub fn current(&self) -> Option<StatItem> {
         self.current.and_then(|at| self.item(at))
+    }
+
+    /// Marks `item` as the one the host has chosen, such as the value it filters by, or none.
+    /// The mark is an outline around the item and words in its name; it stays with the item when
+    /// the data are replaced and is not shown while the data do not have it.
+    pub fn set_chosen(&mut self, item: Option<StatItem>) {
+        self.chosen = item;
+    }
+
+    /// The item that the host has chosen, as it was set.
+    pub fn chosen(&self) -> Option<&StatItem> {
+        self.chosen.as_ref()
+    }
+
+    /// Where the chosen item is among the items.
+    pub(super) fn chosen_at(&self) -> Option<usize> {
+        let chosen = self.chosen.as_ref()?;
+        (0..self.items()).find(|&at| self.item(at).as_ref() == Some(chosen))
     }
 
     /// Whether the table takes the place of the plot.

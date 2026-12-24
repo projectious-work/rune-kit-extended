@@ -617,11 +617,7 @@ fn work_panel<S: Host>(state: &S, k: &Kit) -> El {
         view = view.today(today);
     }
     let label = text("Give task to").font(k.ty.small).color(k.c.text_muted);
-    let top = row()
-        .gap(GAP)
-        .px(GAP)
-        .items_center()
-        .children([label, give]);
+    let top = row().gap(GAP).items_center().children([label, give]);
     col()
         .w_full()
         .h_full()
@@ -641,11 +637,7 @@ fn task_panel<S: Host>(state: &S, k: &Kit) -> El {
             s.project_mut().edited(&change);
         }
     });
-    col()
-        .w_full()
-        .h_full()
-        .px(GAP / 2.0)
-        .child(inspector.build(state, k))
+    col().w_full().h_full().child(inspector.build(state, k))
 }
 
 fn action<S: Host>(k: &Kit, id: &'static str, title: &str, enabled: bool) -> El {

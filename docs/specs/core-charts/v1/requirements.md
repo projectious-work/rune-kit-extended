@@ -40,7 +40,7 @@ which prevails for them.
 - **CHT-020** Series SHALL differ by dash pattern or mark in addition to color (`RKA-040`), and the legend SHALL show
   the same pattern, mark and color.
 - **CHT-021** Reference lines and bands SHALL be drawn with the paint role `Annotation`, below the series, with their
-  label. They SHALL NOT be hit by the pointer.
+  label, which stands on a surface of its own so that it is readable over data. They SHALL NOT be hit by the pointer.
 - **CHT-022** While data are loading, empty or failed, the chart SHALL show the preset of `view.patterns` in its place
   and keep its size.
 - **CHT-023** The titles of the axes SHALL be shown beside the axes. The title of the chart SHALL be shown above it,

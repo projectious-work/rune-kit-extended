@@ -245,7 +245,10 @@ fn roles_take_the_colors_of_the_kit_and_stay_inside_the_element() {
         let c = &kit.c;
         let expected = [
             (PaintRole::Background, c.bg_base),
-            (PaintRole::Grid, c.border_muted),
+            (
+                PaintRole::Grid,
+                c.border_muted.alpha(c.border_muted.a * 0.5),
+            ),
             (PaintRole::Axis, c.icon_faint),
             (PaintRole::Series(0), c.text_accent),
             (PaintRole::Series(1), c.warning.icon),

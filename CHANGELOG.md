@@ -20,12 +20,19 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `<key>/step/<id>`, `<key>/conflict/<id>/...`, `<key>/panel/<id>/...`, `<key>/columns/column/<id>/...`.
 - Calendar weeks, Gantt row names and the column panel no longer take work that grows with the square of the data.
 - The last day in the summary of a plan includes a milestone on it, also in the row of a group that ends with one.
+- Content of a dashboard panel keeps a distance from the panel's edges, so that buttons, legends and fields are not
+  cut.
+- Grid lines of charts are quieter, a category axis has ticks between its categories instead of a grid line each, and
+  the label of a reference mark stands on a surface of its own.
 - The borders and focus rings of a chart's buttons and legend entries are no longer cut off.
 - A link target with U+00AD, U+061C or U+180E is refused.
 - The document view no longer copies its source on every build.
 
 ### Added
 
+- `DataGridState::select_row` and `clear_selection`, `FilterBar::on_clear`, and in the grid a second *Escape* that
+  empties the selection.
+- `StatisticalState::set_chosen`: the host marks one item as chosen, by a frame and in the accessible text.
 - Workbench examples to start from (`workbench-examples@v1`): the gallery page `workbench` now offers, beside the
   customer workbench, analytics (grid with totals, time chart and Pareto chart with one filter and one selection),
   project planning (plan with baseline, work of the people and task properties with one undo history) and a report

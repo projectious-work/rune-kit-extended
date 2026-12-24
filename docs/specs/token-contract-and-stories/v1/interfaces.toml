@@ -66,7 +66,7 @@ feature = "charts-core"
 fields = [
   { field = "background", type = "Color", role = "surface", derive = "c.bg_base", purpose = "plot area" },
   { field = "axis", type = "Color", role = "mark", derive = "c.icon_faint", purpose = "axis lines" },
-  { field = "grid_line", type = "Color", role = "decoration", derive = "c.border_muted", purpose = "grid lines" },
+  { field = "grid_line", type = "Color", role = "decoration", derive = "c.border_muted at half its alpha", purpose = "grid lines" },
   { field = "label", type = "Color", role = "text", derive = "c.text_muted", purpose = "axis and legend text" },
   { field = "series", type = "[Color; 5]", role = "mark", derive = "c.text_accent, c.warning.icon, c.success.icon, c.danger.icon, c.info.icon", purpose = "series in order, repeated after the fifth; shape or pattern tells series apart as well (RKA-040)" },
   { field = "sequential_low", type = "Color", role = "decoration", derive = "c.layer_03", purpose = "lowest value of a sequential ramp" },

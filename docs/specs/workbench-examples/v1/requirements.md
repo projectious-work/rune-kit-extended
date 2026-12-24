@@ -24,7 +24,7 @@ which prevails for them.
   chart SHALL filter the grid to it, and choosing it again SHALL remove that filter.
 - **WBX-012** A chart SHALL apply every filter except the one of its own column. The time chart SHALL show the
   selected rows of the grid as a series of their own.
-- **WBX-013** One action SHALL remove every filter and the search.
+- **WBX-013** One action SHALL remove every filter, the search and the selection.
 - **WBX-014** While no row passes, a chart panel SHALL say so instead of showing earlier values.
 
 ## Project

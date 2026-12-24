@@ -301,7 +301,11 @@ pub struct FilterBar<S, R> {
     link: Link<S, R>,
     columns: Vec<Id>,
     export: Option<Delimiter>,
+    cleared: Option<Cleared<S>>,
 }
+
+/// The host's part of the clear button: whether it has something to clear, and what clears it.
+type Cleared<S> = (fn(&S) -> bool, fn(&mut S, &mut Tx));
 
 impl<S: 'static, R: RowSource + 'static> FilterBar<S, R> {
     /// The filter bar of the grid whose state and rows these functions find.
@@ -314,6 +318,7 @@ impl<S: 'static, R: RowSource + 'static> FilterBar<S, R> {
             link: Link::new(get, get_mut, source),
             columns: Vec::new(),
             export: None,
+            cleared: None,
         }
     }
 
@@ -342,6 +347,14 @@ impl<S: 'static, R: RowSource + 'static> FilterBar<S, R> {
         self
     }
 
+    /// Lets the clear button also clear something of the host's, such as the selection: it can
+    /// be pressed while `any` says that there is something, and it runs `clear` after it has
+    /// removed the search and the filters.
+    pub fn on_clear(mut self, any: fn(&S) -> bool, clear: fn(&mut S, &mut Tx)) -> Self {
+        self.cleared = Some((any, clear));
+        self
+    }
+
     /// The element.
     pub fn build(self, s: &S, kit: &Kit) -> El {
         let state = (self.link.get)(s);
@@ -358,7 +371,9 @@ impl<S: 'static, R: RowSource + 'static> FilterBar<S, R> {
             .build(kit)
             .key(format!("{}/search", state.key));
         let config = state.config();
-        let none = config.filters.is_empty() && config.search.is_empty();
+        let more = self.cleared.is_some_and(|(any, _)| any(s));
+        let none = config.filters.is_empty() && config.search.is_empty() && !more;
+        let cleared = self.cleared.map(|(_, clear)| clear);
         let clear = Button::new(messages.grid_clear_filters.clone())
             .variant(ButtonVariant::Ghost)
             .press_on_return(true)
@@ -369,6 +384,9 @@ impl<S: 'static, R: RowSource + 'static> FilterBar<S, R> {
                     config.search.clear();
                     config.filters.clear();
                 });
+                if let Some(clear) = cleared {
+                    clear(s, tx);
+                }
             })
             .build(kit)
             .key(format!("{}/clear", state.key));

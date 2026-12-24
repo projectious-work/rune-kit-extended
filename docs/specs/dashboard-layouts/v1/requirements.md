@@ -25,6 +25,7 @@ Normative, *EARS* style. IDs `DSH-NNN` are unique in this slug and never reused.
   than the next pointer movement over it; a drag of a finger no later than the next touch of the dashboard.
 - **DSH-012** The content of a panel SHALL be built by the host from the panel identity. The dashboard SHALL NOT
   depend on a data view.
+- **DSH-016** Panel content SHALL keep the distance `space.panel` of the design layer from the edges of its panel.
 - **DSH-013** A panel SHALL take only drops of panels of its own dashboard.
 - **DSH-014** Texts SHALL come from `Messages`, except the name of a divider, which Rune sets. The host SHALL name each
   dashboard; each panel SHALL be a region with its title as its name. The focus SHALL stay on a control after a move,

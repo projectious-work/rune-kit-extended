@@ -5,7 +5,8 @@ use std::sync::Arc;
 
 use super::primitive::{MarkerShape, PaintRole, Primitive, StrokePattern};
 use super::project::Projection;
-use super::scale::Ticks;
+use super::scale::{MOST_TICKS, Ticks};
+use super::types::{Axis, Window};
 
 /// How often each step of the engine has run (`RKA-031`). The fifth step, paint, is in the view.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -107,7 +108,21 @@ fn segment(from: [f32; 2], to: [f32; 2], role: PaintRole) -> Primitive {
     }
 }
 
-/// Builds the scene: ground and grid, then what `layers` appends, then the axis lines.
+/// The length of the tick between two categories.
+const TICK: f32 = 4.0;
+
+/// The borders between the categories of a band axis that lie inside its window.
+fn borders(window: Window) -> impl Iterator<Item = f64> {
+    // A band window spans at least one band; the bound keeps a huge one from making many ticks.
+    let first = window.start().floor() + 1.0;
+    (0..MOST_TICKS)
+        .map(move |i| first + f64::from(i))
+        .take_while(move |&v| v < window.end())
+}
+
+/// Builds the scene: ground and grid, then what `layers` appends, then the axis lines. A band
+/// axis has no grid line for each of its categories, only a tick between two of them, where no
+/// bar lies.
 pub(super) fn build(
     p: &Projection,
     axes: &Axes,
@@ -122,19 +137,28 @@ pub(super) fn build(
         role: PaintRole::Background,
     }];
     // A band's middle can be outside the window although the band is not.
+    let (band_x, band_y) = (p.x.axis() == Axis::Band, p.y.axis() == Axis::Band);
     out.extend(
         axes.x
             .iter()
-            .filter(|(_, v)| p.view.x.contains(*v))
+            .filter(|(_, v)| !band_x && p.view.x.contains(*v))
             .map(|&(x, _)| segment([x, 0.0], [x, h], PaintRole::Grid)),
     );
     out.extend(
         axes.y
             .iter()
-            .filter(|(_, v)| p.view.y.contains(*v))
+            .filter(|(_, v)| !band_y && p.view.y.contains(*v))
             .map(|&(y, _)| segment([0.0, y], [w, y], PaintRole::Grid)),
     );
     layers(&mut out);
+    if band_x {
+        let ticks = borders(p.view.x).map(|v| p.px(v));
+        out.extend(ticks.map(|x| segment([x, h - TICK], [x, h], PaintRole::Axis)));
+    }
+    if band_y {
+        let ticks = borders(p.view.y).map(|v| p.py(v));
+        out.extend(ticks.map(|y| segment([0.0, y], [TICK, y], PaintRole::Axis)));
+    }
     out.push(segment([0.0, 0.0], [0.0, h], PaintRole::Axis));
     out.push(segment([0.0, h], [w, h], PaintRole::Axis));
     Scene {
