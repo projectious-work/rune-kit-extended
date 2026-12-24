@@ -1,6 +1,6 @@
 # Interface catalog of dashboard-layouts (feature v1).
 catalog_version = 1
-architecture_catalog = "docs/specs/rune-kit-extended-architecture/v2/interfaces.toml"
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v3/interfaces.toml"
 
 # --- Linking: module model.base ---
 
@@ -22,12 +22,20 @@ closed_panel = ["id: Id", "beside: Option<Id>", "side: PanelSide", "share: f32"]
 recipes = ["columns(ids)", "rows(ids)", "grid(ids, columns)", "main_and_side(main, side)"]
 limit = "64 panels, otherwise limit_exceeded"
 
+[stored_dashboard_layout]
+feature = "serde"
+format = "self-describing, such as JSON; its layout has types of its own"
+fields = ["schema_version: u32", "nodes", "closed"]
+nodes = "a flat list, each split before its first and then its second part; { panel: id } or { split: { axis, ratio } }; axis horizontal or vertical; empty when every panel is closed"
+closed = ["id", "beside: id or null", "side: left, right, top or bottom", "share"]
+other_version = "only the version is read; reading fails with an error that says unsupported_version and the number. DashboardLayout::check and DashboardState::set_layout give unsupported_version for a value built with another one"
+
 [dashboard]
 new = "Dashboard::new(name, get, get_mut, content(&Id, &Kit) -> El); titles with .title(id, text)"
 state = "DashboardState::new(key, panels, layout) -> Result; set_layout(layout) -> Result"
 committed_state = ["layout: DashboardLayout"]
 transient_state = ["preview of a divider drag"]
-events = ["DashboardEvent::LayoutChanged(DashboardLayout)"]
+events = ["DashboardEvent::LayoutChanged(DashboardLayout), non_exhaustive"]
 keys = { move_handle = "arrows: swap with the neighbor on that side, or go to that edge of the dashboard; with Shift: split the neighbor and take the side of it that the arrow names", divider = "arrows, Home and End", close_and_restore = "Enter or Space on the button" }
 drop = "onto the middle of a panel: swap; onto an edge: split"
 roles = { root = "group", panel = "region, named by its title", handle = "button", divider = "separator" }
@@ -35,3 +43,11 @@ roles = { root = "group", panel = "region, named by its title", handle = "button
 [recipes]
 application_shell = "application_shell(main, kit) -> SplitView with keyboard resize grips and names from Messages"
 list_and_detail = "list_and_detail(key, list, detail, kit) -> El, on MasterDetail"
+
+# The texts, as fields of `Messages`; the code names each one.
+[message_fields]
+fields = "every field of Messages that starts with dashboard_ or shell_"
+
+# Pictures of view.stories (RKA-052). They make their own data and take no input.
+[view_stories]
+ids = ["workbench.dashboard.columns"]
