@@ -30,7 +30,8 @@ which prevails for them.
 - **GNT-020** The view SHALL show the tasks as a tree, depth first in the order of the host, with title, start and end,
   and beside it a calendar axis with one row for each shown task. Both SHALL scroll vertically together.
 - **GNT-021** A task SHALL be drawn as a bar, a summary task as a thin bar with a point at each end, a milestone as a
-  diamond at its start. The finished part of a bar SHALL be solid and the open part hollow. A task without a time SHALL have no mark.
+  diamond at its start. The finished part of a bar SHALL be solid and the open part hollow. A task without a time SHALL
+  have no mark.
 - **GNT-022** A dependency between two shown tasks SHALL be drawn as a line of horizontal and vertical parts from the
   start or end of the first to the start or end of the second that its type names, with an arrow head at the second.
   Lines SHALL be behind the bars. A dependency with a hidden end is not drawn.
@@ -66,3 +67,18 @@ which prevails for them.
 - **GNT-042** Moving by keyboard SHALL announce the new current row (`RKA-045`).
 - **GNT-043** Task, summary task and milestone SHALL differ by shape and by name, not only by color.
 - **GNT-044** Every text SHALL come from `Messages`; dates SHALL be replaceable by the host (`RKA-041`).
+
+## Security and data
+
+**External surfaces and trust boundaries (*STRIDE*):** the plan of the host may come from anyone. *Tampering:* a plan
+is checked whole before it is used (`GNT-001`, `GNT-007`), and the view changes no task (`GNT-033`). *Denial of
+service:* no function recurses on the depth of the data (`GNT-008`) and only the shown part is built (`GNT-027`);
+creating a plan reads every task and dependency, so the host limits their number for untrusted data. *Information
+disclosure:* errors name identities and positions, never titles (`RKA-060`). *Spoofing*, *repudiation* and *elevation
+of privilege* do not apply: the host acts on events in its own process.
+
+**Data and class:** tasks, dates and dependencies of the host, in memory only; class set by the host. Rows and
+summaries show them to assistive technology as the view shows them to the eye. **Retention and deletion:** nothing is
+stored. **Secrets, authentication, cryptography:** none.
+
+**Rules that do not apply (`PRF-036`):** `SDC-017` (no connections) and `SDC-018` (no cryptography).
