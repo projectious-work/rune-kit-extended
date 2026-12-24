@@ -14,7 +14,8 @@ prevails for them.
 ## Histogram
 
 - **STA-010** Bins SHALL follow `binning`: a number of bins, a width, or edges. Each bin includes its lower edge and
-  not its upper edge; the last includes both.
+  not its upper edge; the last includes both. Where a number of bins cannot divide the range of the values, because
+  they are one or too close, the range SHALL be widened around their middle.
 - **STA-011** The summary SHALL state the rule of the bins, including the rule of the edges.
 - **STA-012** The height of a bin SHALL be its count. Where bins differ in width the summary SHALL say so.
 
@@ -53,8 +54,10 @@ prevails for them.
 - **STA-060** While the pointer is over an item, or an item is current, a readout SHALL give its values. It SHALL NOT
   take pointer input.
 - **STA-061** The chart SHALL be one tab stop with the keys of `keys`; every action by pointer SHALL have a key.
-- **STA-062** Each completed action SHALL report one `StatisticalEvent`. Moving the pointer or current item SHALL
-  report none.
+- **STA-062** Each completed action SHALL report one `StatisticalEvent`. Moving the pointer or the current item
+  SHALL report none, except `ViewportChanged` when a step moves the range.
+- **STA-065** The host SHALL be able to mark one item as chosen. The mark SHALL differ by shape, not only by color,
+  and the name of the item and the summary SHALL say it.
 - **STA-063** Dragging, the wheel and the zoom keys SHALL change the range along x only, within the data.
 - **STA-064** The wheel SHALL act on the chart only while it has the focus or a modifier key is held.
 
