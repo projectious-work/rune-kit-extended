@@ -154,6 +154,10 @@ impl<S: 'static> Link<S> {
         let changed = (self.get_mut)(s).show_all();
         self.viewport(s, changed, tx);
         self.switched(s, followed, tx);
+        // Without another event, the switch is what has changed (`LIV-015`, `RKA-065`).
+        if !changed && !followed && (self.get)(s).follows() {
+            self.send(s, ChartEvent::FollowChanged(true), tx);
+        }
     }
 
     pub(super) fn toggle_series(&self, s: &mut S, series: &Id, tx: &mut Tx) {

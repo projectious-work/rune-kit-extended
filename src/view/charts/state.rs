@@ -83,6 +83,8 @@ pub struct ChartState {
     pub(super) key: String,
     spec: ChartSpec,
     plot: PlotState,
+    /// The viewport that the chart chose last; another one is the user's or the host's.
+    own_view: Viewport,
     hidden: BTreeSet<Id>,
     orders: Orders,
     summary: ChartSummary,
@@ -144,6 +146,7 @@ impl ChartState {
             orders: Orders::of(&spec),
             spec,
             plot,
+            own_view: view,
             hidden,
             summary: ChartSummary::default(),
             table: OnceCell::new(),
@@ -205,7 +208,9 @@ impl ChartState {
         let view = if keep {
             self.plot.viewport()
         } else {
-            fresh(&spec, &hidden)?
+            let view = fresh(&spec, &hidden)?;
+            self.own_view = view;
+            view
         };
         let layers = layers(&spec, &hidden)?;
         let names = |s: &ChartSpec| {
@@ -282,6 +287,7 @@ impl ChartState {
             return;
         };
         self.plot.fit_viewport(view);
+        self.own_view = self.plot.viewport();
         self.refill(None);
     }
 

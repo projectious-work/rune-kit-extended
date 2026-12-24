@@ -130,8 +130,14 @@ impl<S: 'static> Link<S> {
     pub(super) fn show_all(&self, s: &mut S, tx: &mut Tx) {
         let followed = (self.get)(s).follows();
         let changed = (self.get_mut)(s).show_all();
+        // All periods may have been in view; the pause of the toggle ends even so (`LIV-014`).
+        (self.get_mut)(s).unpause();
         self.viewport(s, changed, tx);
         self.switched(s, followed, tx);
+        // Without another event, the switch is what has changed (`LIV-015`, `RKA-065`).
+        if !changed && !followed && (self.get)(s).follows() {
+            self.send(s, FinancialEvent::FollowChanged(true), tx);
+        }
     }
 
     pub(super) fn toggle_overlay(&self, s: &mut S, id: &Id, tx: &mut Tx) {

@@ -53,6 +53,13 @@ impl ChartState {
     /// positive, [`ModelError::OutOfOrder`] for a series whose x decreases. Then nothing
     /// changes.
     pub fn go_live(&mut self, live: Live) -> Result<(), ModelError> {
+        self.start_live(live, true)
+    }
+
+    /// [`ChartState::go_live`]; without `follow` the chart starts paused on its viewport.
+    fn start_live(&mut self, live: Live, follow: bool) -> Result<(), ModelError> {
+        // Its position changes where the history limit drops samples before it.
+        let current = self.current_sample();
         let mut spec = self.spec.clone();
         // The plot and table let go of the samples, so that they are copied once at most.
         let mut feed = Feed::new(&mut spec, live)?;
@@ -61,14 +68,16 @@ impl ChartState {
         self.feed = Some(feed);
         self.orders = crate::model::chart::Orders::default();
         self.anchor = None;
+        self.keep_current(current);
         self.compute();
         self.following = Following {
             width: live.span,
             ..Following::default()
         };
-        self.plot.set_follow_latest(true);
+        self.plot.set_follow_latest(follow);
+        // Also while paused, so that the width of the data is known to compare with.
         let view = self.followed(false);
-        self.refill(Some(view));
+        self.refill(follow.then_some(view));
         self.retell();
         Ok(())
     }
@@ -98,7 +107,9 @@ impl ChartState {
     pub fn append_batch(&mut self, batch: &[(Id, &[Sample])]) -> Result<Appended, ModelError> {
         let numbers = check(&self.spec, batch)?;
         if self.feed.is_none() {
-            self.go_live(Live::new())?;
+            // A window that the user chose stays, so the chart starts paused on it (`LIV-010`).
+            let chosen = self.plot.viewport() != self.own_view && !nothing(&self.spec);
+            self.start_live(Live::new(), !chosen)?;
         }
         let samples = batch.iter().flat_map(|(_, s)| s.iter());
         let Some(from) = samples.map(|s| s.x).min_by(f64::total_cmp) else {
