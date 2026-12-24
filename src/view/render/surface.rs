@@ -347,6 +347,7 @@ impl<'a> PlotSurface<'a> {
         let measure = |s: &str| rune::text::measure(s, &[], style, None);
         // One line of this style is as high whatever it says.
         let line = measure("0").1;
+        let gap = measures(kit).space.control;
         let x = place(
             scene.x_ticks().iter().copied(),
             |value| match &self.x_format {
@@ -357,12 +358,14 @@ impl<'a> PlotSurface<'a> {
                 height: scene.size().1,
             },
             measure,
+            gap,
         );
         let y = place(
             scene.y_ticks().iter().copied(),
             |value| format(value, y_step, y_axis),
             Edge::Left { line },
             measure,
+            gap,
         );
         let widest = y.iter().map(|l| measure(&l.text).0).fold(0.0, f32::max);
         Ticked { x, y, widest, line }

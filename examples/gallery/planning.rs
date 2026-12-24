@@ -1,12 +1,28 @@
-//! The page `planning`: a made-up project in the Gantt view, to read (`gantt-view@v1`).
+//! The page `planning`: a made-up project in the Gantt view, to read and to edit (`gantt-view@v1`,
+//! `gantt-editing@v1`). The gallery is the host: it accepts or refuses each proposed change.
 
+use super::patterns::button;
 use super::{Gallery, space};
-use rune::{El, col, text};
+use rune::{El, col, row, text};
 use rune_kit_extended::model::base::Id;
-use rune_kit_extended::model::plan::{Dependency, DependencyKind, Plan, Task};
+use rune_kit_extended::model::plan::{Dependency, DependencyKind, Plan, PlanChange, Task};
 use rune_kit_extended::model::time::{Date, WorkCalendar, Zone};
-use rune_kit_extended::rune_kit::Kit;
-use rune_kit_extended::view::planning::{GanttEvent, GanttState, GanttView};
+use rune_kit_extended::rune_kit::{Kit, SegmentedControl};
+use rune_kit_extended::view::planning::{GanttEvent, GanttState, GanttView, PlanProposal};
+
+/// What the host does with a proposed change.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Answer {
+    Accept,
+    Refuse,
+    Later,
+}
+
+const ANSWERS: [(Answer, &str, &str); 3] = [
+    (Answer::Accept, "accept", "Accept"),
+    (Answer::Refuse, "refuse", "Refuse"),
+    (Answer::Later, "later", "Let me decide"),
+];
 
 /// The state of the page.
 #[derive(Debug)]
@@ -14,6 +30,9 @@ pub struct Planning {
     gantt: GanttState,
     today: Option<Date>,
     said: String,
+    answer: Answer,
+    /// The accepted changes, for undo.
+    done: Vec<PlanChange>,
 }
 
 /// A day of 2026, counted from 2 March, a Monday.
@@ -61,7 +80,70 @@ impl Planning {
             gantt,
             today: day(18),
             said: "Finished work is solid, open work is hollow.".to_owned(),
+            answer: Answer::Accept,
+            done: Vec::new(),
         }
+    }
+
+    /// Takes a change into the plan. Whether the plan allows it.
+    fn apply(&mut self, change: &PlanChange) -> bool {
+        let Ok(plan) = self.gantt.plan().applied(change) else {
+            return false;
+        };
+        self.gantt.set_plan(plan);
+        true
+    }
+
+    fn accept(&mut self, proposal: &PlanProposal) {
+        if !self.apply(&proposal.change) {
+            self.gantt.reject(proposal.number, "The plan has changed");
+            return;
+        }
+        self.gantt.accept(proposal.number);
+        self.done.push(proposal.change.clone());
+        self.said = if proposal.contradicts.is_empty() {
+            "Change accepted".into()
+        } else {
+            let count = proposal.contradicts.len();
+            format!("Change accepted; dependencies it contradicts: {count}")
+        };
+    }
+
+    fn refuse(&mut self, proposal: &PlanProposal) {
+        self.gantt
+            .reject(proposal.number, "The host refuses changes");
+        self.said = "Change refused".into();
+    }
+
+    fn proposed(&mut self, proposal: &PlanProposal) {
+        match self.answer {
+            Answer::Accept => self.accept(proposal),
+            Answer::Refuse => self.refuse(proposal),
+            Answer::Later => self.said = "A change waits for the answer of the host".into(),
+        }
+    }
+
+    /// Answers the oldest open proposal.
+    fn decide(&mut self, accept: bool) {
+        let Some(proposal) = self.gantt.proposals().first().cloned() else {
+            return;
+        };
+        if accept {
+            self.accept(&proposal);
+        } else {
+            self.refuse(&proposal);
+        }
+    }
+
+    fn undo(&mut self) {
+        let Some(change) = self.done.pop() else {
+            return;
+        };
+        self.said = if self.apply(&change.inverse()) {
+            "Last change undone".into()
+        } else {
+            "The last change cannot be undone any more".into()
+        };
     }
 
     fn event(&mut self, event: &GanttEvent) {
@@ -70,9 +152,56 @@ impl Planning {
             GanttEvent::Folded { task, folded: true } => format!("Folded: {task}"),
             GanttEvent::Folded { task, .. } => format!("Opened: {task}"),
             GanttEvent::Activated(task) => format!("Went to: {task}"),
+            GanttEvent::Proposed(proposal) => {
+                self.proposed(proposal);
+                return;
+            }
             _ => return,
         };
     }
+}
+
+/// What the host answers, and undo.
+fn tools(planning: &Planning, k: &Kit) -> El {
+    let titles = ANSWERS.map(|a| a.2);
+    let selected = ANSWERS.iter().position(|a| a.0 == planning.answer);
+    let mut control = SegmentedControl::new(&titles, selected)
+        .label("Changes of the plan")
+        .key("planning/answer")
+        .width(Some(320.0));
+    for (i, (_, id, _)) in ANSWERS.iter().enumerate() {
+        control = control.segment_key(i, format!("planning/{id}"));
+    }
+    let control = control
+        .on_pick(|g: &mut Gallery, i, _| {
+            if let Some(&(answer, ..)) = ANSWERS.get(i) {
+                g.planning.answer = answer;
+            }
+        })
+        .build(k);
+    let mut parts = vec![
+        text("Host:").font(k.ty.small).color(k.c.text_muted),
+        control,
+    ];
+    if !planning.gantt.proposals().is_empty() {
+        parts.push(button(k, "planning/yes", "Accept change", |g| {
+            g.planning.decide(true);
+        }));
+        parts.push(button(k, "planning/no", "Refuse change", |g| {
+            g.planning.decide(false);
+        }));
+    }
+    if !planning.done.is_empty() {
+        parts.push(button(k, "planning/undo", "Undo last change", |g| {
+            g.planning.undo();
+        }));
+    }
+    row()
+        .self_stretch()
+        .flex_wrap()
+        .gap(space::S)
+        .items_center()
+        .children(parts)
 }
 
 /// The page.
@@ -83,6 +212,7 @@ pub fn page(state: &Gallery, k: &Kit) -> El {
         |g: &Gallery| &g.planning.gantt,
         |g: &mut Gallery| &mut g.planning.gantt,
     )
+    .editable(true)
     .on_event(|g: &mut Gallery, event, _| g.planning.event(&event));
     if let Some(today) = planning.today {
         view = view.today(today);
@@ -92,6 +222,7 @@ pub fn page(state: &Gallery, k: &Kit) -> El {
         .self_stretch()
         .grow(1.0)
         .min_h(0.0)
+        .child(tools(planning, k))
         .child(
             text(planning.said.clone())
                 .key("planning/said")

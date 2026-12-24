@@ -172,6 +172,7 @@ fn label(messages: &Messages, unit: Unit, day: Date) -> String {
 /// The two lines of calendar units above the axis.
 pub(super) fn calendar_heads(state: &GanttState, kit: &Kit, frame: &Frame) -> El {
     let messages = kit.ext::<Messages>();
+    let space = measures(kit).space;
     let (minor, major) = state.zoom().units();
     let mut out = Vec::new();
     if let Some((from, to)) = frame.days() {
@@ -188,7 +189,7 @@ pub(super) fn calendar_heads(state: &GanttState, kit: &Kit, frame: &Frame) -> El
                 Unit::Month => format!("{} {}", month_name(&messages, day.month()), day.year()),
                 _ => label(&messages, major, day),
             };
-            out.push(words(kit, text).absolute(at + 4.0, 2.0));
+            out.push(words(kit, text).absolute(at + space.control, space.hairline));
         }
         let lower = ticks(minor, from, to);
         for (i, &day) in lower.iter().enumerate() {
@@ -199,7 +200,7 @@ pub(super) fn calendar_heads(state: &GanttState, kit: &Kit, frame: &Frame) -> El
                 at = 0.0;
             }
             let text = words(kit, label(&messages, minor, day)).color(kit.c.text_muted);
-            out.push(text.absolute(at + 4.0, LINE + 2.0));
+            out.push(text.absolute(at + space.control, LINE + space.hairline));
         }
     }
     clip(
@@ -340,12 +341,16 @@ pub(super) fn thumb<S: 'static>(link: &Link<S>, state: &GanttState, kit: &Kit) -
         .max(LEAST_THUMB)
         .min(height);
     let way = (state.top() / (count - shown)) as f32;
+    let measures = measures(kit);
     let bar = el()
-        .w(THUMB - 4.0)
+        .w(THUMB - 2.0 * measures.space.hairline)
         .h(long)
-        .radius(measures(kit).shape.full)
+        .radius(measures.shape.full)
         .fill(kit.c.icon_faint)
-        .absolute(2.0, way.clamp(0.0, 1.0) * (height - long));
+        .absolute(
+            measures.space.hairline,
+            way.clamp(0.0, 1.0) * (height - long),
+        );
     let link = link.clone();
     room.key(format!("{}/thumb", state.key))
         .child(bar)
