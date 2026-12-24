@@ -1,6 +1,6 @@
 # Contributing to rune-kit-extended
 
-Contributions are welcome. The project is in its planning phase, so the most
+Contributions are welcome. The project has no release yet, so the most
 useful contributions right now are feedback on the
 [scope](docs-site/content/docs/scope.md), corrections to the documentation and
 evidence about what Rune already provides.
@@ -42,7 +42,7 @@ so that the checks read the lock file as committed. Update the lock file first, 
 `cargo check`.
 
 `rust-toolchain.toml` pins the toolchain. The rules are in
-[`workspace-and-checks@v2`](docs/specs/workspace-and-checks/v2/).
+[`workspace-and-checks@v3`](docs/specs/workspace-and-checks/v3/).
 
 - All Rune crates come from one revision, `rev` of `rune` in `Cargo.toml`. See
   [Upgrade Rune](#upgrade-rune).
@@ -100,7 +100,8 @@ Upgrade at most once per phase, best at its start, on a branch of its own:
 2. Put the full 40-digit hash into every `rev`: in `Cargo.toml`,
    `trial/Cargo.toml` and `upstream/Cargo.toml`. Put its first 12 digits into
    `RUNE_REV` in `trial/src/results.rs` and into the expected lines in
-   `trial/src/tests/results.rs`. Then run `cargo check` once in each of the three
+   `trial/src/tests/results.rs`, and the whole hash into
+   `compatibility.toml` and the section Compatibility of `README.md`. Then run `cargo check` once in each of the three
    folders, without `--locked`, which updates the lock files.
 3. Run `cargo test --manifest-path upstream/Cargo.toml`. It holds the evidence for
    [`docs/upstream-inventory.md`](docs/upstream-inventory.md): what fails there

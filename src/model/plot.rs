@@ -6,6 +6,7 @@
 //!
 //! `Transform` and `HitRegion` of the architecture are internal in this version.
 
+mod current;
 mod cut;
 mod hit;
 mod input;
@@ -14,7 +15,9 @@ mod marks;
 mod overlay;
 mod primitive;
 mod project;
+mod reach;
 mod reduce;
+mod samples;
 mod scale;
 mod scene;
 mod select;
@@ -24,12 +27,18 @@ mod types;
 #[cfg(test)]
 mod tests;
 
+pub use current::Step;
 pub use hit::{Hit, HitValue};
-pub use input::{IntervalProposal, PlotEvent, PlotInput};
+pub use input::{DragMode, IntervalProposal, PlotEvent, PlotInput};
 pub use layer::Layer;
+#[cfg(feature = "charts-core")]
+pub(crate) use marks::series_look;
 pub use primitive::{MarkerShape, PaintRole, Primitive, StrokePattern};
 pub use reduce::reduce_line;
+#[cfg(feature = "charts-core")]
+pub(crate) use samples::Put;
+pub use samples::Samples;
 pub use scale::{Scale, Ticks};
 pub use scene::{EngineStats, Scene};
 pub use state::PlotState;
-pub use types::{Axis, Candle, IntervalItem, Sample, Span, Viewport, Window};
+pub use types::{Along, Axis, Candle, IntervalItem, Sample, Span, Viewport, Window};

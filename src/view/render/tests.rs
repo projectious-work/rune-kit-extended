@@ -7,9 +7,9 @@ use std::sync::Arc;
 use rune::{Cx, El, Env, Key, KeyEvent, Runtime, Shape, WheelEvent, canvas, col, memo};
 use rune_kit::Kit;
 
-use super::PlotSurface;
 use super::labels::{Edge, Label, default_text, place};
 use super::paint::Paints;
+use super::{LabelPlace, PlotSurface};
 use crate::model::base::Id;
 use crate::model::plot::{Axis, Layer, PaintRole, PlotInput, PlotState, Sample, Viewport, Window};
 
@@ -23,8 +23,10 @@ struct App {
 
 /// The surface sits 50 points from the window's top-left corner.
 fn view(app: &App, _: &mut Cx<App>) -> El {
-    let mut surface =
-        PlotSurface::new("plot", "Trial", &app.plot).on_input(|app: &mut App, input, _| {
+    // The trial's labels lie inside the plot, and its positions are those of the whole surface.
+    let mut surface = PlotSurface::new("plot", "Trial", &app.plot)
+        .labels(LabelPlace::Inside)
+        .on_input(|app: &mut App, input, _| {
             app.inputs.push(input);
             app.plot.apply(input);
         });
@@ -240,22 +242,35 @@ fn roles_take_the_colors_of_the_kit_and_stay_inside_the_element() {
     for dark in [false, true] {
         let kit = Kit::neutral(dark);
         let paints = Paints::of(&kit);
+        let c = &kit.c;
         let expected = [
-            (PaintRole::Background, kit.c.bg_base),
-            (PaintRole::Grid, kit.c.border_muted),
-            (PaintRole::Axis, kit.c.border_strong),
-            (PaintRole::Series(0), kit.c.text_accent),
-            (PaintRole::Series(1), kit.c.info.icon),
-            (PaintRole::Series(2), kit.c.success.icon),
-            (PaintRole::Series(3), kit.c.warning.icon),
-            (PaintRole::Series(4), kit.c.danger.icon),
-            (PaintRole::Series(5), kit.c.text_accent),
-            (PaintRole::Gain, kit.c.success.icon),
-            (PaintRole::Loss, kit.c.danger.icon),
-            (PaintRole::Task, kit.c.bg_accent),
-            (PaintRole::Crosshair, kit.c.text_muted),
-            (PaintRole::Hover, kit.c.text_base),
-            (PaintRole::Preview, kit.c.border_focus),
+            (PaintRole::Background, c.bg_base),
+            (
+                PaintRole::Grid,
+                c.border_muted.alpha(c.border_muted.a * 0.5),
+            ),
+            (PaintRole::Axis, c.icon_faint),
+            (PaintRole::Series(0), c.text_accent),
+            (PaintRole::Series(1), c.warning.icon),
+            (PaintRole::Series(2), c.success.icon),
+            (PaintRole::Series(3), c.danger.icon),
+            (PaintRole::Series(4), c.info.icon),
+            (PaintRole::Series(5), c.text_accent),
+            (
+                PaintRole::Area(0),
+                c.text_accent.alpha(c.text_accent.a * 0.25),
+            ),
+            (PaintRole::Gain, c.success.icon),
+            (PaintRole::Loss, c.danger.icon),
+            (PaintRole::Task, c.bg_accent),
+            (PaintRole::Crosshair, c.icon_muted),
+            (PaintRole::Hover, c.border_focus),
+            (
+                PaintRole::Selection,
+                c.border_focus.alpha(c.border_focus.a * 0.2),
+            ),
+            (PaintRole::Annotation, c.warning.icon),
+            (PaintRole::Preview, c.border_focus),
         ];
         for (role, color) in expected {
             assert_eq!(paints.color(role), color, "{role:?}");
@@ -340,7 +355,13 @@ fn overlapping_and_empty_labels_are_left_out() {
     let kept = |labels: Vec<Label>| labels.into_iter().map(|l| l.tick).collect::<Vec<_>>();
     let bottom = Edge::Bottom { height: 100.0 };
     // 34 points apart leaves exactly 4 between the labels.
-    let x = place(ticks(&[0.0, 33.0, 34.0, 60.0, 68.0]), text, bottom, measure);
+    let x = place(
+        ticks(&[0.0, 33.0, 34.0, 60.0, 68.0]),
+        text,
+        bottom,
+        measure,
+        4.0,
+    );
     assert_eq!(x[0].at, [-15.0, 90.0]);
     assert_eq!(kept(x), [0, 2, 4]);
     // Falling positions, as on a y axis.
@@ -349,6 +370,7 @@ fn overlapping_and_empty_labels_are_left_out() {
         text,
         Edge::Left { line: 10.0 },
         measure,
+        4.0,
     );
     assert_eq!(y[1].at, [0.0, 81.0]);
     assert_eq!(kept(y), [0, 2, 3]);
@@ -358,7 +380,8 @@ fn overlapping_and_empty_labels_are_left_out() {
             ticks(&[0.0, 1.0]),
             odd,
             Edge::Left { line: 10.0 },
-            measure
+            measure,
+            4.0
         )),
         [1]
     );
@@ -380,7 +403,7 @@ fn skipping_keeps_the_same_labels() {
                     (Edge::Bottom { height: 0.0 }, width)
                 };
                 let ticks = positions.clone().zip((0..300).map(f64::from));
-                let kept = place(ticks, text, edge, width);
+                let kept = place(ticks, text, edge, width, 4.0);
                 let mut last: Option<(f32, f32)> = None;
                 let expected: Vec<usize> = positions
                     .clone()
@@ -432,4 +455,27 @@ fn label_work_is_limited_by_the_pixels() {
     assert!(asked <= 6 + 52, "{asked}");
     // A plot with room for every label asks for every one.
     assert_eq!(band_labels(5.0), 6 + 5);
+}
+
+#[cfg(feature = "charts-core")]
+#[test]
+fn cht008_reported_numbers_keep_their_digits() {
+    let text = crate::view::render::number_text;
+    assert_eq!(text(1_234_567_890_123.0), "1234567890123");
+    assert_eq!(text(-9_007_199_254_740_992.0), "-9007199254740992");
+    assert_eq!(text(1_234_567.890_123_4), "1234567.8901234");
+    assert_eq!(text(0.1), "0.1");
+    assert_eq!(text(0.0), "0");
+    assert_eq!(text(1e21), "1e21");
+    assert_eq!(text(2.5e-9), "2.5e-9");
+}
+
+#[cfg(feature = "charts-core")]
+#[test]
+fn cht008_instants_show_the_milliseconds_they_have() {
+    let text = |v| crate::view::render::instant_text(v).unwrap_or_default();
+    assert_eq!(text(100.0), "1970-01-01 00:00:00.100");
+    assert_eq!(text(61_007.0), "1970-01-01 00:01:01.007");
+    assert_eq!(text(61_000.0), "1970-01-01 00:01:01");
+    assert_eq!(text(60_000.0), "1970-01-01 00:01");
 }

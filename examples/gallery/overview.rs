@@ -1,9 +1,8 @@
-//! The page `overview` (`GAL-003`) and the pages of areas without a component (`GAL-007`).
+//! The values of the page `overview` (`GAL-003`).
 
-use super::pages::Planned;
 use super::{platform, space};
-use rune::{Cx, El, col, row, text};
-use rune_kit::{Callout, Kit};
+use rune::{El, col, row, text};
+use rune_kit::Kit;
 
 fn value(k: &Kit, name: &'static str, value: String) -> El {
     row()
@@ -20,16 +19,15 @@ fn value(k: &Kit, name: &'static str, value: String) -> El {
         )
 }
 
-/// The values of `overview`.
-pub fn overview(k: &Kit, cx: &mut Cx<super::Gallery>) -> El {
-    let drawing = platform::drawing(cx.renderer_kind(), cx.gpu_adapter_info());
+/// The values of `overview`; `drawing` is how the current frame is drawn.
+pub fn values(k: &Kit, drawing: &'static str) -> El {
     let system = if platform::BROWSER {
         "Browser".to_owned()
     } else {
         platform::platform()
     };
     col()
-        .max_w(640.0)
+        .self_stretch()
         .child(value(
             k,
             "Crate version",
@@ -39,14 +37,4 @@ pub fn overview(k: &Kit, cx: &mut Cx<super::Gallery>) -> El {
         .child(value(k, "Platform", system))
         .child(value(k, "Drawing", drawing.to_owned()))
         .child(value(k, "Build", platform::PROFILE.to_owned()))
-}
-
-/// The notice of `planned_notice`; no placeholder component.
-pub fn planned(k: &Kit, page: &Planned) -> El {
-    col().max_w(640.0).child(
-        Callout::neutral()
-            .title("Not built yet")
-            .description(format!("Planned: {}.", page.roadmap))
-            .build(k),
-    )
 }

@@ -1,5 +1,45 @@
-//! Module `model.chart`.
+//! Module `model.chart` (`core-charts`): what a chart shows and what can be asked about its data,
+//! without Rune.
 //!
-//! Will provide: Series; ChartSpec; chart layout; chart summary; tabular alternative.
-//!
-//! Empty until the feature that implements it.
+//! A [`ChartSpec`] names the axes, the series and the reference marks. From it come the layers
+//! that the plot engine draws, the viewport that shows everything, the values at a place, the
+//! [`ChartSummary`] and the [`ChartTable`]. Every value that these report is the one the host
+//! gave, whatever position the chart draws it at (`CHT-008`).
+
+mod facts;
+#[cfg(feature = "charts-financial")]
+mod financial;
+mod frame;
+mod live;
+mod spark;
+mod spec;
+#[cfg(feature = "charts-statistical")]
+mod statistical;
+
+pub use facts::{ChartCell, ChartSummary, ChartTable, SeriesSummary, SeriesValue};
+#[cfg(feature = "charts-financial")]
+pub use financial::{
+    Average, FinancialSpec, FinancialSummary, Overlay, OverlaySummary, Period, PeriodMark,
+    moving_average,
+};
+pub use live::{Appended, Live};
+pub(crate) use live::{Change, Feed, back_x, extent_x, follow, follow_y, width_of};
+pub use spec::{AxisKind, AxisSpec, ChartSpec, Mark, Reference, Series};
+#[cfg(feature = "charts-statistical")]
+pub(crate) use statistical::bin_of;
+#[cfg(feature = "charts-statistical")]
+pub use statistical::{
+    Binning, BoxFigures, BoxGroup, ColorScale, Figures, FlowBar, HeatAxis, HeatCell, HeatData,
+    HeatFigures, Heatmap, HistogramFigures, ParetoBar, ParetoFigures, ParetoItem, Reading, Spread,
+    StatData, StatSpec, WaterfallFigures, WaterfallKind, WaterfallStep,
+};
+
+// The types of the plot engine that a chart's data are made of.
+#[cfg(feature = "embeds")]
+pub(crate) use crate::model::plot::{Along, Sample};
+pub(crate) use facts::{Orders, Reach, values_at};
+pub(crate) use frame::{drawn_x, home, layers};
+pub(crate) use spark::sparkline_primitives;
+
+#[cfg(test)]
+mod tests;

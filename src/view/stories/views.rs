@@ -1,0 +1,98 @@
+//! The stories of whole views: the Gantt view (`gantt-view`, `gantt-editing`), the document viewer
+//! (`document-viewer`) with its data blocks (`document-blocks`) and the dashboard (`dashboard-layouts`). Their data is made beside each view.
+//! They are pictures and take no input.
+
+use rune::El;
+use rune_kit::Kit;
+
+use super::Story;
+use super::page;
+#[cfg(feature = "document-view")]
+use crate::view::document::story_document;
+#[cfg(feature = "embeds")]
+use crate::view::embed::story_blocks;
+#[cfg(feature = "planning")]
+use crate::view::planning::{story_gantt, story_gantt_editing};
+#[cfg(feature = "workbench")]
+use crate::view::workbench::story_dashboard;
+
+pub(super) fn stories() -> Vec<Story> {
+    let story = |id, component, variant, feature, build: fn(&Kit) -> El| Story {
+        id,
+        component,
+        variant,
+        states: &["data"],
+        feature,
+        fixture: "fixed values",
+        seed: 0,
+        controls: &[],
+        expected: &[],
+        build,
+    };
+    let mut all = Vec::new();
+    #[cfg(feature = "workbench")]
+    all.extend([Story {
+        states: &["three panels", "one closed"],
+        expected: &[("group", "Overview"), ("region", "Revenue")],
+        ..story(
+            "workbench.dashboard.columns",
+            "Dashboard",
+            "columns",
+            "workbench",
+            |kit| page(kit, story_dashboard(kit)),
+        )
+    }]);
+    #[cfg(feature = "planning")]
+    all.extend([
+        Story {
+            states: &["summary", "milestone", "progress", "dependencies"],
+            expected: &[("tree-grid", "Schedule")],
+            ..story(
+                "planning.gantt.reading",
+                "GanttView",
+                "reading",
+                "planning",
+                |kit| page(kit, story_gantt(kit)),
+            )
+        },
+        Story {
+            states: &["editable", "current task with grips"],
+            expected: &[("tree-grid", "Schedule")],
+            ..story(
+                "planning.gantt.editing",
+                "GanttView",
+                "editing",
+                "planning",
+                |kit| page(kit, story_gantt_editing(kit)),
+            )
+        },
+    ]);
+    #[cfg(feature = "document-view")]
+    all.extend([Story {
+        states: &["outline", "search with a match", "image without resolver"],
+        expected: &[("navigation", "Contents"), ("image", "A diagram")],
+        ..story(
+            "document.viewer.search",
+            "DocumentView",
+            "search",
+            "document-view",
+            |kit| page(kit, story_document(kit)),
+        )
+    }]);
+    #[cfg(feature = "embeds")]
+    all.extend([Story {
+        states: &["a drawn chart", "a refused block with its source"],
+        expected: &[
+            ("group", "Orders per month"),
+            ("group", "This block cannot be shown"),
+        ],
+        ..story(
+            "document.embed.blocks",
+            "DocumentView",
+            "blocks",
+            "embeds",
+            |kit| page(kit, story_blocks(kit)),
+        )
+    }]);
+    all
+}

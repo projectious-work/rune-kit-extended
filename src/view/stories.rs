@@ -1,5 +1,119 @@
-//! Module `view.stories`.
-//!
-//! Will provide: story catalogue of the enabled features (shape Story).
-//!
-//! Empty until the feature that implements it.
+//! Module `view.stories`: the catalogue of stories that a gallery can draw with its own `Kit`
+//! (`token-contract-and-stories`).
+
+use rune::El;
+use rune_kit::Kit;
+
+// Every feature with a token group enables `patterns`.
+#[cfg(feature = "patterns")]
+mod design;
+#[cfg(feature = "patterns")]
+mod patterns;
+#[cfg(feature = "planning")]
+mod planning;
+#[cfg(feature = "patterns")]
+mod specimen;
+
+#[cfg(feature = "charts-core")]
+mod charts;
+#[cfg(feature = "data-grid")]
+mod grid;
+#[cfg(any(feature = "workbench", feature = "planning", feature = "document-view"))]
+mod views;
+
+/// The ground that a story stands on.
+#[cfg(any(
+    feature = "charts-core",
+    feature = "workbench",
+    feature = "planning",
+    feature = "document-view"
+))]
+fn page(kit: &Kit, content: El) -> El {
+    rune::col()
+        .padding(crate::view::tokens::measures(kit).space.page)
+        .fill(kit.c.bg_base)
+        .child(content)
+}
+
+/// One picture of a component in one variant. Its identity is stable; it takes every color from the
+/// `Kit` it is built with.
+#[derive(Clone, Copy, Debug)]
+pub struct Story {
+    /// Stable identity: area, component and variant, such as `tokens.grid.default`.
+    pub id: &'static str,
+    /// The component it shows.
+    pub component: &'static str,
+    /// The variant of the component.
+    pub variant: &'static str,
+    /// The states it shows.
+    pub states: &'static [&'static str],
+    /// The Cargo feature that compiles it.
+    pub feature: &'static str,
+    /// The data it shows.
+    pub fixture: &'static str,
+    /// The seed of generated data; 0 where nothing is generated.
+    pub seed: u64,
+    /// How to operate it by keyboard; empty for a story without controls.
+    pub controls: &'static [&'static str],
+    /// Roles and names that its accessibility tree holds.
+    pub expected: &'static [(&'static str, &'static str)],
+    /// Builds the element.
+    pub build: fn(&Kit) -> El,
+}
+
+/// The features in the order of the architecture catalog.
+#[cfg(feature = "patterns")]
+const ORDER: [&str; 10] = [
+    "patterns",
+    "workbench",
+    "data-grid",
+    "charts-core",
+    "charts-financial",
+    "charts-statistical",
+    "planning",
+    "document-view",
+    "diagrams",
+    "embeds",
+];
+
+/// The stories of every enabled feature, in the order of the features, then as written.
+pub fn stories() -> Vec<Story> {
+    #[cfg(feature = "patterns")]
+    let all = {
+        let mut all = specimen::stories();
+        all.extend(patterns::stories());
+        #[cfg(feature = "data-grid")]
+        all.extend(grid::stories());
+        #[cfg(feature = "charts-core")]
+        all.extend(charts::stories());
+        #[cfg(feature = "planning")]
+        all.extend(planning::stories());
+        all.extend(design::stories());
+        #[cfg(any(feature = "workbench", feature = "planning", feature = "document-view"))]
+        all.extend(views::stories());
+        // A stable sort: within a feature the specimen comes before the components. A feature
+        // that is not listed comes last.
+        all.sort_by_key(|s| {
+            ORDER
+                .iter()
+                .position(|f| *f == s.feature)
+                .unwrap_or(ORDER.len())
+        });
+        all
+    };
+    #[cfg(not(feature = "patterns"))]
+    let all = Vec::new();
+    all
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    #[cfg(any(feature = "charts-core", feature = "planning"))]
+    fn tcs016_each_group_that_is_compiled_has_its_specimen() {
+        let ids: Vec<_> = super::stories().iter().map(|s| s.id).collect();
+        for id in ["tokens.chart.default", "tokens.planning.default"] {
+            assert!(ids.contains(&id), "{id}");
+        }
+    }
+}

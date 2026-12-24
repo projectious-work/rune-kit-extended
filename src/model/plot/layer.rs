@@ -3,23 +3,30 @@
 use std::collections::HashSet;
 use std::sync::Arc;
 
-use super::types::{Candle, IntervalItem, Sample};
+use super::samples::Samples;
+use super::types::{Along, Candle, IntervalItem, Sample};
 use crate::model::base::{Id, ModelError};
 
 /// The data of a layer. The slices are the host's own, shared without a copy.
 #[derive(Clone, Debug)]
 pub(super) enum Data {
-    Line(Arc<[Sample]>),
-    Bars(Arc<[Sample]>, f64),
-    Scatter(Arc<[Sample]>),
+    Line(Samples),
+    Bars(Samples, f64),
+    Scatter(Samples),
     Candles(Arc<[Candle]>),
     Intervals(Arc<[IntervalItem]>),
+    Area(Samples, f64),
+    /// A line or band along an axis, from one value to another.
+    Reference(Along, f64, f64),
 }
 
 impl Data {
     /// Whether the layer counts in the numbering that gives series their look.
     pub(super) fn is_series(&self) -> bool {
-        matches!(self, Data::Line(_) | Data::Bars(..) | Data::Scatter(_))
+        matches!(
+            self,
+            Data::Line(_) | Data::Bars(..) | Data::Scatter(_) | Data::Area(..)
+        )
     }
 }
 
@@ -28,6 +35,34 @@ impl Data {
 pub struct Layer {
     pub(super) id: Id,
     pub(super) data: Data,
+    /// Whether a line or area connects the neighbours of a missing value.
+    pub(super) bridged: bool,
+    /// How candles are drawn.
+    pub(super) look: CandleLook,
+    /// The period of a candle, where the host gives it.
+    pub(super) period: Option<i64>,
+}
+
+/// How the candles of a layer are drawn (`FIN-014`).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(super) enum CandleLook {
+    /// A wick and a filled body.
+    #[default]
+    Filled,
+    /// A wick and a body that is an outline where the candle rose.
+    Hollow,
+    /// A line from low to high with a tick at the opening and at the close.
+    Ohlc,
+}
+
+impl Layer {
+    /// The candles of a layer whose look is not the plain one.
+    pub(super) fn styled_candles(&self) -> Option<(&[Candle], CandleLook)> {
+        match &self.data {
+            Data::Candles(candles) if self.look != CandleLook::Filled => Some((candles, self.look)),
+            _ => None,
+        }
+    }
 }
 
 /// The first error by index, where `check` applies the rules for one index in their order.
@@ -50,9 +85,52 @@ fn finite_sample(index: usize, s: &Sample) -> Result<(), ModelError> {
     finite(&[s.x, s.y.unwrap_or(0.0)], index)
 }
 
+/// The rules of a line: finite values and an `x` that does not decrease.
+fn ordered(samples: &[Sample]) -> Result<(), ModelError> {
+    let mut before = f64::NEG_INFINITY;
+    first_error(samples, |index, s| {
+        finite_sample(index, s)?;
+        if s.x < before {
+            return Err(ModelError::OutOfOrder { index });
+        }
+        before = s.x;
+        Ok(())
+    })
+}
+
 impl Layer {
     fn checked(id: Id, data: Data, check: Result<(), ModelError>) -> Result<Layer, ModelError> {
-        check.map(|()| Layer { id, data })
+        check.map(|()| Layer {
+            id,
+            data,
+            bridged: false,
+            look: CandleLook::default(),
+            period: None,
+        })
+    }
+
+    /// The same layer with other samples, which the caller has checked: ordered by `x`, with
+    /// finite values. It has no effect on candles, intervals and references.
+    #[cfg_attr(not(feature = "charts-core"), allow(dead_code))]
+    pub(crate) fn with_samples(&mut self, samples: Samples, bar_width: Option<f64>) {
+        match &mut self.data {
+            Data::Line(s) | Data::Scatter(s) | Data::Area(s, _) => *s = samples,
+            Data::Bars(s, width) => {
+                *s = samples;
+                *width = bar_width.unwrap_or(*width);
+            }
+            Data::Candles(_) | Data::Intervals(_) | Data::Reference(..) => {}
+        }
+    }
+
+    /// Checks samples as the constructor of this layer does.
+    #[cfg(feature = "charts-core")]
+    pub(crate) fn check_samples(&self, samples: &[Sample]) -> Result<(), ModelError> {
+        match self.data {
+            Data::Line(_) | Data::Area(..) => ordered(samples),
+            Data::Bars(..) | Data::Scatter(_) => first_error(samples, finite_sample),
+            Data::Candles(_) | Data::Intervals(_) | Data::Reference(..) => Ok(()),
+        }
     }
 
     /// A line through `samples`, whose `x` must not decrease. A missing `y` breaks the line.
@@ -61,16 +139,53 @@ impl Layer {
     ///
     /// [`ModelError::NonFinite`] or [`ModelError::OutOfOrder`], whichever comes first.
     pub fn line(id: Id, samples: Arc<[Sample]>) -> Result<Layer, ModelError> {
-        let mut before = f64::NEG_INFINITY;
-        let check = first_error(&samples, |index, s| {
-            finite_sample(index, s)?;
-            if s.x < before {
-                return Err(ModelError::OutOfOrder { index });
-            }
-            before = s.x;
-            Ok(())
-        });
-        Layer::checked(id, Data::Line(samples), check)
+        let check = ordered(&samples);
+        Layer::checked(id, Data::Line(samples.into()), check)
+    }
+
+    /// The area between the line through `samples` and the value `base`, with that line above
+    /// it. The `x` of the samples must not decrease; a missing `y` interrupts the area. On a
+    /// logarithmic axis a base of zero or below is the lower edge of the plot.
+    ///
+    /// # Errors
+    ///
+    /// [`ModelError::NonFinite`] for a `base` that is not finite (with the index 0), otherwise
+    /// as [`Layer::line`].
+    pub fn area(id: Id, samples: Arc<[Sample]>, base: f64) -> Result<Layer, ModelError> {
+        let check = finite(&[base], 0).and_then(|()| ordered(&samples));
+        Layer::checked(id, Data::Area(samples.into(), base), check)
+    }
+
+    /// The same layer, where a line or area connects the present neighbours of a missing value
+    /// instead of leaving a gap. It has no effect on other layers.
+    #[must_use]
+    pub fn bridged(mut self) -> Layer {
+        self.bridged = true;
+        self
+    }
+
+    /// The same candles, where the body of one that closed at or above its opening is an outline,
+    /// so that rising and falling differ by more than color. It has no effect on other layers.
+    #[must_use]
+    pub fn hollow_rising(mut self) -> Layer {
+        self.look = CandleLook::Hollow;
+        self
+    }
+
+    /// The same candles, drawn as OHLC bars: a line from low to high, the opening to its left and
+    /// the close to its right. It has no effect on other layers.
+    #[must_use]
+    pub fn ohlc(mut self) -> Layer {
+        self.look = CandleLook::Ohlc;
+        self
+    }
+
+    /// The same candles, with bodies as wide as for periods `ms` apart, instead of the smallest
+    /// distance in the data. It has no effect on other layers, and none for `ms` of 0 or less.
+    #[must_use]
+    pub fn spaced(mut self, ms: i64) -> Layer {
+        self.period = (ms > 0).then_some(ms);
+        self
     }
 
     /// A bar per sample, `width` x units wide, from 0 to the value.
@@ -85,7 +200,7 @@ impl Layer {
         } else {
             Err(ModelError::InvalidDomain)
         };
-        Layer::checked(id, Data::Bars(samples, width), check)
+        Layer::checked(id, Data::Bars(samples.into(), width), check)
     }
 
     /// A marker per sample, in any order.
@@ -95,7 +210,26 @@ impl Layer {
     /// [`ModelError::NonFinite`].
     pub fn scatter(id: Id, samples: Arc<[Sample]>) -> Result<Layer, ModelError> {
         let check = first_error(&samples, finite_sample);
-        Layer::checked(id, Data::Scatter(samples), check)
+        Layer::checked(id, Data::Scatter(samples.into()), check)
+    }
+
+    /// A reference line where `from` equals `to`, otherwise a band between them: along
+    /// [`Along::X`] over the whole height, along [`Along::Y`] over the whole width. It is drawn
+    /// with [`PaintRole::Annotation`], has no series number, cannot be hit or be current, and is no
+    /// end of the data, but [`PlotState::extent`] includes it.
+    ///
+    /// [`PaintRole::Annotation`]: super::PaintRole::Annotation
+    /// [`PlotState::extent`]: super::PlotState::extent
+    ///
+    /// # Errors
+    ///
+    /// [`ModelError::NonFinite`] with the index 0 for `from` and 1 for `to`, and
+    /// [`ModelError::InvalidDomain`] if `to` is less than `from`.
+    pub fn reference(id: Id, along: Along, from: f64, to: f64) -> Result<Layer, ModelError> {
+        let check = finite(&[from], 0)
+            .and_then(|()| finite(&[to], 1))
+            .and_then(|()| (to >= from).then_some(()).ok_or(ModelError::InvalidDomain));
+        Layer::checked(id, Data::Reference(along, from, to), check)
     }
 
     /// Candles in strictly increasing time.
