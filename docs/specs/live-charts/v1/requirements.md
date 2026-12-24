@@ -60,6 +60,7 @@ prevails for them. A chart is *live* after the host called `go_live` or appended
   "Paused, N new" SHALL be the periods after the last one in view.
 - **LIV-042** Its toggle and `F` SHALL behave as in `LIV-013` and `LIV-015`. A change of the window by the user SHALL
   end the pause made by the toggle.
+- **LIV-044** Averages, summary and grouping of a financial chart SHALL be those of the periods held.
 - **LIV-043** Its work for one call MAY be linear in the periods held, which the history limit bounds.
 
 ## Assistive technology

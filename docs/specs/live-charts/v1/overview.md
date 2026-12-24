@@ -30,6 +30,8 @@ financial chart below linear in the periods held; thinning old data instead of d
 
 ## Open questions
 
+L6 and L7 came up while implementing.
+
 | # | Question | Recommendation (taken in v1) |
 |---|---|---|
 | L1 | Should a paused view move when its data leave the history? | No (`RKE-036`); the view shows the empty place |
@@ -37,3 +39,5 @@ financial chart below linear in the periods held; thinning old data instead of d
 | L3 | Is linear cost acceptable for the financial chart? | Yes for 10,000 periods; measure `candles-live`, then decide |
 | L4 | Should the table scroll to keep its rows when old ones are dropped? | Later; needs a transaction from the host |
 | L5 | Should a history limit be a span of x instead of a count? | A count bounds memory; add a span if asked |
+| L6 | With a history limit, grouped marks of a financial chart are counted from the oldest period held (`FIN-005`), so they regroup as old ones go; averages start again there. Keep it? | Yes in v1; group by time if it disturbs |
+| L7 | Should `core-charts` name the new type of `Series.samples` and the event `FollowChanged`? | Yes, at its next version; both are listed in `interfaces.toml` here |
