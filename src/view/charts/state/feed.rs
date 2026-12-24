@@ -2,7 +2,9 @@
 
 use super::ChartState;
 use crate::model::base::{Id, ModelError};
-use crate::model::chart::{Appended, ChartSpec, ChartSummary, Feed, Live, follow, width_of};
+use crate::model::chart::{
+    Appended, ChartSpec, ChartSummary, Feed, Live, back_x, extent_x, follow, follow_y, width_of,
+};
 use crate::model::plot::{Sample, Samples, Viewport};
 use crate::view::charts::parts::told;
 
@@ -110,6 +112,8 @@ impl ChartState {
             .into_iter()
             .zip(batch.iter().map(|(_, s)| *s))
             .collect();
+        // Where the data began before the history limit may drop some.
+        let was = self.begins();
         let change = self.take(&numbered, from);
         let appended = change.appended;
         if self.follows() {
@@ -122,7 +126,13 @@ impl ChartState {
                 .zip(change.added)
                 .for_each(|(a, b)| *a += b);
         }
-        let view = self.follows().then(|| self.followed(fresh));
+        let view = if self.follows() {
+            Some(self.followed(fresh))
+        } else if appended.dropped > 0 {
+            was.and_then(|was| self.back_into_data(was))
+        } else {
+            None
+        };
         self.refill(view);
         if fresh {
             self.retell();
@@ -185,6 +195,44 @@ impl ChartState {
         view
     }
 
+    fn begins(&self) -> Option<f64> {
+        let x = extent_x(self.feed.as_ref()?, &self.spec, &self.hidden)?;
+        Some(x.start())
+    }
+
+    /// The viewport of a paused view that the history limit has passed: the same width from
+    /// where the data begin now, which began at `was` (`LIV-016`).
+    fn back_into_data(&mut self, was: f64) -> Option<Viewport> {
+        let axis = self.spec.x().plot_axis();
+        let now = self.plot.viewport();
+        let feed = self.feed.as_mut()?;
+        let all = extent_x(feed, &self.spec, &self.hidden)?;
+        let x = back_x(axis, was, all, now.x)?;
+        // The y window stays while the values there fit it.
+        let y = follow_y(feed, &self.spec, &self.hidden, x, now.y, false);
+        Some(Viewport { x, y })
+    }
+
+    /// Follows again when the user has brought the end of the data back into view
+    /// (`LIV-017`).
+    pub(in crate::view::charts) fn back_at_end(&mut self) {
+        if !self.is_live() || self.follows() {
+            return;
+        }
+        let x = self.plot.viewport().x;
+        let shown = self.spec.all_series().iter();
+        let shown = shown.filter(|s| !self.hidden.contains(&s.id));
+        let last = shown.filter_map(|s| s.samples.last().map(|s| s.x));
+        // A view that ends at the last sample may miss it by the error of its arithmetic.
+        let slack = 1e-9 * (x.end() - x.start());
+        if last
+            .max_by(f64::total_cmp)
+            .is_some_and(|end| x.end() + slack >= end)
+        {
+            self.set_follow(true);
+        }
+    }
+
     /// Gives the plot the samples of every series again.
     pub(super) fn refill(&mut self, view: Option<Viewport>) {
         let Some(feed) = &self.feed else { return };
@@ -230,7 +278,7 @@ impl ChartState {
         // Only a width that the user chose is kept; a pause alone changes nothing.
         if (now - laid).abs() > 1e-9 * laid.abs() {
             let all = self.feed.as_ref().and_then(|feed| {
-                let x = crate::model::chart::extent_x(feed, &self.spec, &self.hidden)?;
+                let x = extent_x(feed, &self.spec, &self.hidden)?;
                 Some(width_of(axis, x))
             });
             self.following.width = all.is_none_or(|all| now < all).then_some(now);

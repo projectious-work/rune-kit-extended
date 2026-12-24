@@ -8,6 +8,7 @@ mod charts;
 mod data;
 mod dates;
 mod inspector;
+mod live_demo;
 mod log;
 mod overview;
 mod pages;
@@ -48,7 +49,7 @@ pub use workbench::{Slot, Workbench};
 
 use plots::Decided;
 use rune::time::Instant;
-use rune::{Cx, El, ScrollSpec, col, el, row};
+use rune::{Cx, El, ScrollSpec, Tx, col, el, row};
 use rune_kit_extended::model::plot::{PlotEvent, PlotInput, Viewport};
 use serde_json::json;
 use standard::{Does, Motion, Run, STEPS, Step};
@@ -83,6 +84,7 @@ pub struct Gallery {
     parts: parts::Parts,
     patterns: patterns::Patterns,
     charts: Option<charts::Charts>,
+    live: Option<live_demo::LiveDemo>,
     planning: planning::Planning,
     workbench: Option<Workbench>,
     video: Video,
@@ -111,6 +113,7 @@ impl Gallery {
             parts: parts::Parts::new(),
             patterns: patterns::Patterns::new(),
             charts: charts::Charts::new(),
+            live: live_demo::LiveDemo::new().ok(),
             planning: planning::Planning::new(),
             workbench: Workbench::new(),
             // A unit struct only where Rune has no player.
@@ -373,6 +376,21 @@ impl Gallery {
         })
     }
 
+    /// Grows the live chart while it runs and is shown, and asks for the next frame then. In
+    /// every other case it asks for nothing, so that the gallery rests.
+    fn live_frame(&mut self, clock: f64, tx: &mut Tx) -> bool {
+        let shown = self.page == Page::Charts;
+        let Some(live) = self.live.as_mut() else {
+            return false;
+        };
+        if !shown || !live.running() {
+            live.rest();
+            return false;
+        }
+        tx.wake_after(Duration::ZERO);
+        live.frame(clock)
+    }
+
     /// What has to happen with time: called once per frame and at each wake.
     pub fn tick(&mut self) -> Tick {
         self.log.tick();
@@ -415,6 +433,24 @@ impl Gallery {
             changed,
         }
     }
+}
+
+/// Runs once per frame and at each wake: the standard test, the indicator and the live chart
+/// live on it.
+pub fn poll(state: &mut Gallery, clock: f64, tx: &mut Tx) -> bool {
+    let tick = state.tick();
+    if let Some(wake) = tick.wake {
+        tx.wake_after(wake);
+    }
+    // In a browser the page stays; a native standard test ends the application (GAL-035).
+    if tick.finished && !cfg!(target_arch = "wasm32") {
+        tx.quit();
+    }
+    let grown = state.live_frame(clock, tx);
+    // A frame that is only wanted by the clock was asked for with `wake_after`; `true` would
+    // rebuild the view on each and distort `update_ms`.
+    let news = state.log().take_news();
+    tick.changed || grown || news
 }
 
 fn content(state: &Gallery, cx: &mut Cx<Gallery>, k: &rune_kit::Kit) -> El {

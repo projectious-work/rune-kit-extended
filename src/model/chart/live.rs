@@ -366,6 +366,25 @@ pub(crate) fn follow_x(axis: Axis, all: Window, width: Option<f64>) -> Window {
     Window::new(start, all.end()).unwrap_or(all)
 }
 
+/// The x window of the same width that begins where the data do, for a paused view that the
+/// history limit has passed: it began inside the data, which began at `was`, or it holds none of
+/// them any more (`LIV-016`). `None` for any other view.
+pub(crate) fn back_x(axis: Axis, was: f64, all: Window, view: Window) -> Option<Window> {
+    let passed = view.start() >= was || view.end() < all.start();
+    if view.start() >= all.start() || !passed {
+        return None;
+    }
+    let width = width_of(axis, view);
+    let end = match axis {
+        Axis::Log => all.start() * 10f64.powf(width),
+        _ => all.start() + width,
+    };
+    if end >= all.end() {
+        return Some(all);
+    }
+    Window::new(all.start(), end).ok()
+}
+
 /// The values in `x` of the shown series and the y references, with whether zero belongs to them.
 /// Returns also the samples and blocks read.
 fn needed(

@@ -30,12 +30,10 @@ financial chart below linear in the periods held; thinning old data instead of d
 
 ## Open questions
 
-L6 and L7 came up while implementing.
+L1 and L2 are decided: `LIV-016` and `LIV-017`. L6 and L7 came up while implementing.
 
 | # | Question | Recommendation (taken in v1) |
 |---|---|---|
-| L1 | Should a paused view move when its data leave the history? | No (`RKE-036`); the view shows the empty place |
-| L2 | Should panning back to the end resume following? | No for charts, as `PLE-023`; the financial chart keeps `FIN-025` |
 | L3 | Is linear cost acceptable for the financial chart? | Yes for 10,000 periods; measure `candles-live`, then decide |
 | L4 | Should the table scroll to keep its rows when old ones are dropped? | Later; needs a transaction from the host |
 | L5 | Should a history limit be a span of x instead of a count? | A count bounds memory; add a span if asked |
