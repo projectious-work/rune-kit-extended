@@ -23,7 +23,9 @@ prevails for them.
 - **FIN-011** Without `keep_gaps` each period SHALL take one slot. With it, periods SHALL stand at their times.
 - **FIN-012** The price axis SHALL fit the marks and shown overlays in view with 5 % of their range free above and
   below, and for a flat price 1 % of its value, at least 0.5. The volume axis SHALL run from zero to the largest
-  volume in view and 5 % above it.
+  volume in view and 5 % above it. A price range that 64-bit arithmetic cannot divide, such as the noise of an
+  average of one price, is flat. Prices and the volume of one period SHALL be reported as the host gave them
+  (`CHT-008`).
 - **FIN-013** No mark SHALL be given less than the slot of `marks`; periods SHALL be grouped instead (`FIN-004`).
 - **FIN-014** Rising and falling marks SHALL differ by shape as well as color (`RKA-040`), and the legend SHALL say how.
 - **FIN-015** Overlays SHALL differ by dash pattern in addition to color.

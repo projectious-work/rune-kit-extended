@@ -579,8 +579,8 @@ impl FinancialState {
         };
         let volume =
             Window::new(0.0, top.min(f64::MAX)).unwrap_or_else(|_| self.volume.viewport().y);
-        self.price.set_viewport(Viewport { x, y: price });
-        self.volume.set_viewport(Viewport { x, y: volume });
+        self.price.fit_viewport(Viewport { x, y: price });
+        self.volume.fit_viewport(Viewport { x, y: volume });
         before != x
     }
 
@@ -758,13 +758,18 @@ fn price_window(low: f64, high: f64) -> Option<Window> {
     if !(low.is_finite() && high.is_finite()) {
         return None;
     }
-    let spread = high - low;
+    // A range that is only the noise of an average is a flat price.
+    let spread = if Window::new(low, high).is_ok() {
+        high - low
+    } else {
+        0.0
+    };
     let room = if spread > 0.0 {
         spread * HEADROOM
     } else {
         (low.abs() * 0.01).max(0.5)
     };
-    Window::new(low - room, high + room).ok()
+    Window::readable(Axis::Linear, low - room, high + room)
 }
 
 #[cfg(test)]
@@ -772,7 +777,7 @@ mod tests {
     #![allow(clippy::unwrap_used)]
 
     use super::*;
-    use crate::model::chart::Period;
+    use crate::model::chart::{Average, Overlay, Period};
 
     #[test]
     fn fin041_marks_are_built_only_when_the_grouping_changes() {
@@ -796,5 +801,39 @@ mod tests {
         assert!(state.pan(1.0));
         assert_eq!(state.grouping(), group);
         assert!(Arc::ptr_eq(&built, &state.levels[&group]));
+    }
+
+    fn period(t: i64, close: f64) -> Period {
+        let candle = Candle {
+            t_ms: t * 86_400_000,
+            open: close,
+            high: close,
+            low: close,
+            close,
+        };
+        Period {
+            candle,
+            volume: None,
+        }
+    }
+
+    #[test]
+    fn fin012_nearly_flat_prices_are_in_view() {
+        for price in [1e-12, 100.1, 1234.1, 1e17] {
+            let periods: Vec<Period> = (0..5).map(|i| period(i, price)).collect();
+            let average = Overlay::new(Id::new("a"), "A", Average::Simple(3));
+            let spec = FinancialSpec::new("Price", periods).overlay(average);
+            let state = FinancialState::new("chart", spec).unwrap();
+            let y = state.price.viewport().y;
+            assert!(y.start() <= price && price <= y.end(), "{price:e}: {y:?}");
+        }
+        // A spread far below what one can zoom to is still shown.
+        let spec = FinancialSpec::new("Price", vec![period(0, 100.0), period(1, 100.0 + 2e-11)]);
+        let state = FinancialState::new("chart", spec).unwrap();
+        let y = state.price.viewport().y;
+        assert!(
+            y.start() < 100.0 + 1.0 && y.end() > 100.0 && y.end() < 102.0,
+            "{y:?}"
+        );
     }
 }

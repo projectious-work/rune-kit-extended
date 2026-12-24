@@ -70,6 +70,34 @@ impl Window {
         Ok(Window { start, end })
     }
 
+    /// The window that an axis shows around a single value: half a unit on each side, half a
+    /// day on a time axis, more beside a very large value, and from a half to twice the value on
+    /// a logarithmic axis.
+    pub(crate) fn beside(axis: Axis, middle: f64) -> Option<Window> {
+        let within = |v: f64| v.clamp(-f64::MAX, f64::MAX);
+        let (start, end) = match axis {
+            // Zero has no place on a logarithmic axis, so the smallest number above it does.
+            Axis::Log => ((middle / 2.0).max(f64::from_bits(1)), within(middle * 2.0)),
+            Axis::Time => around(middle, HALF_DAY_MS),
+            _ => around(middle, 0.5),
+        };
+        Window::new(within(start), within(end)).ok()
+    }
+
+    /// The window from `low` to `high`; where they are one value, or so close that 64-bit
+    /// arithmetic cannot divide the range, one around them (see [`Window::beside`]). `None` for
+    /// values too far apart for one window.
+    #[cfg(feature = "charts-core")]
+    pub(crate) fn readable(axis: Axis, low: f64, high: f64) -> Option<Window> {
+        // The logarithms of closer values than these can be one number.
+        let apart = axis != Axis::Log || high >= low * (1.0 + 1e-9);
+        match Window::new(low, high) {
+            Ok(window) if apart => Some(window),
+            _ if (high - low).is_finite() => Window::beside(axis, low / 2.0 + high / 2.0),
+            _ => None,
+        }
+    }
+
     /// The first value shown.
     pub fn start(&self) -> f64 {
         self.start
@@ -92,6 +120,14 @@ impl Window {
     pub(super) fn meets(&self, low: f64, high: f64) -> bool {
         low <= self.end && high >= self.start
     }
+}
+
+const HALF_DAY_MS: f64 = 43_200_000.0;
+
+/// `least` on each side of `middle`, and more where that is nothing beside the value.
+fn around(middle: f64, least: f64) -> (f64, f64) {
+    let half = (middle.abs() * 1e-12).max(least);
+    (middle - half, middle + half)
 }
 
 /// Which axis the values of a reference line or band belong to.

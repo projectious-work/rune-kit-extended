@@ -12,7 +12,8 @@ which prevails for them.
   bar series SHALL stand side by side within the category, in the order of the series.
 - **CHT-004** The first viewport, and the one after a reset, SHALL show all data of the shown series and all reference
   marks. If a shown series has bars or areas, it SHALL include zero, except on a logarithmic axis. It SHALL follow
-  `headroom`.
+  `headroom`. Values that are one, or too close for 64-bit arithmetic to divide their range, SHALL be in a window
+  around them, whatever their size.
 - **CHT-005** When the host replaces the chart with `set_spec`, then viewport, hidden series, selection and current item
   SHALL stay where the new data have them (`RKE-036`). If the kind of an axis changes, or the chart had no data, the
   viewport SHALL be that after a reset and there SHALL be no selection.
@@ -20,7 +21,9 @@ which prevails for them.
 - **CHT-007** `ChartState::values_at` SHALL give, for each shown series, the original sample nearest to an x value
   within the distance of `values_at`. It SHALL give a missing value as missing, never as zero (`RKE-034`).
 - **CHT-008** Every value that a chart reports SHALL be the one that the host gave, whatever position the chart draws
-  it at (`RKA-033`).
+  it at (`RKA-033`). The library's texts SHALL write it with the digits that identify it: a whole number in full up to
+  2^53, an exponent only below 10⁻⁶ or above 2^53, and the milliseconds of a time that has them. Labels at ticks, and
+  values that the library computes, MAY be shorter.
 
 ## Summary and table
 
@@ -71,7 +74,7 @@ which prevails for them.
 
 - **CHT-050** `Sparkline` SHALL draw one series without axes, labels and input, as a line, an area or bars, and mark the
   last value on request. A missing value SHALL be a gap.
-- **CHT-051** It SHALL be an image for assistive technology, with a name by the host and its summary as description.
+- **CHT-051** It SHALL be an image for assistive technology, with a name by the host and its summary as description. Samples that are given again as the same shared slice SHALL be read once.
 
 ## Quality
 

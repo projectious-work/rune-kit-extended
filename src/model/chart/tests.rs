@@ -167,3 +167,43 @@ fn cht004_points_have_room_beside_them() {
     let x = home(&points(AxisKind::Log), &none).unwrap().x;
     assert!((x.start().log10() + 0.04).abs() < 1e-9 && (x.end().log10() - 2.04).abs() < 1e-9);
 }
+
+/// Values from the smallest to the largest, with a neighbour that differs only by rounding.
+fn near_pairs() -> impl Iterator<Item = (f64, f64)> {
+    let sizes = (-300..=300).step_by(7).map(|e| 1.234_1 * 10f64.powi(e));
+    let special = [
+        0.0,
+        0.3,
+        100.1,
+        1234.1,
+        1e17,
+        9e15,
+        f64::MIN_POSITIVE,
+        f64::MAX,
+    ];
+    sizes
+        .chain(special)
+        .flat_map(|v| [v, -v])
+        .flat_map(|v| {
+            [0_u64, 1, 8, 300]
+                .map(|steps| (v, f64::from_bits(v.to_bits() - steps.min(v.to_bits()))))
+        })
+        .map(|(a, b)| (a.min(b), a.max(b)))
+}
+
+#[test]
+fn cht004_nearly_equal_values_of_any_size_are_in_view() {
+    let none = BTreeSet::new();
+    for (low, high) in near_pairs() {
+        let line = chart().series(series(
+            "a",
+            Mark::Line,
+            &[(0.0, Some(low)), (1.0, Some(high))],
+        ));
+        let y = home(&line, &none).unwrap().y;
+        assert!(
+            y.start() <= low && high <= y.end(),
+            "{low:e} {high:e}: {y:?}"
+        );
+    }
+}
