@@ -34,3 +34,7 @@ finish = "Enter: propose. Escape: cancel, or dismiss a message"
 
 [keys_of_elements]
 keys = "<key>/toolbar/edit/<move|start|end|progress|link|unlink>, <key>/toolbar/<less|more|previous|next|type|apply|cancel>, <key>/preview, <key>/notice, <key>/notice/dismiss"
+
+# Pictures of view.stories (RKA-052). They make their own data and take no input.
+[view_stories]
+ids = ["planning.gantt.editing"]

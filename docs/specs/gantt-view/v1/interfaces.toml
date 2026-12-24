@@ -33,7 +33,7 @@ kinds = ["FinishToStart", "StartToStart", "FinishToFinish", "StartToFinish"]
 [plan]
 type = "Plan"
 methods = ["new(tasks: Vec<Task>, dependencies: Vec<Dependency>) -> Result<Plan, ModelError>", "tasks()", "dependencies()", "task(&Id)", "schedule(&Zone) -> Vec<Scheduled>, in the order of tasks()", "position(&Id), parent_of, children_of, order, depth_of, links: by position, for views"]
-scheduled = "Scheduled { kind: Task | Summary | Milestone | Unscheduled, start_ms, end_ms (wall-clock milliseconds since 1970-01-01), progress: f64, timed: bool }"
+scheduled = "Scheduled { kind: Task | Summary | Milestone | Unscheduled, span: Option<Span> (start_ms and excluded end_ms, wall-clock milliseconds since 1970-01-01), progress: f64, timed: bool }"
 
 [errors]
 order = [
@@ -83,3 +83,7 @@ other = "Enter: go to the current task and Activated. +, -: zoom. Shift+Left, Sh
 
 [keys_of_elements]
 keys = "<key>/grid, <key>/axis, <key>/row/<task>, <key>/fold/<task>, <key>/toolbar/<day|week|month|quarter|go|today>, <key>/thumb"
+
+# Pictures of view.stories (RKA-052). They make their own data and take no input.
+[view_stories]
+ids = ["planning.gantt.reading"]

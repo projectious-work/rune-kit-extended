@@ -4,7 +4,7 @@
 use std::collections::BTreeSet;
 use std::rc::Rc;
 
-use rune::{Key, KeyEvent, LiveRegion, Tx};
+use rune::{Key, KeyEvent, LiveRegion, Phase, Tx};
 
 use super::state::{GanttEvent, GanttState, Zoom};
 use super::text::{Dates, row_name};
@@ -151,13 +151,28 @@ impl<S: 'static> Link<S> {
         });
     }
 
-    /// Scrolls to a share of the way through the rows.
-    pub(super) fn scroll_rows(&self, s: &mut S, along: f64, tx: &mut Tx) {
-        self.moving(s, tx, |state| {
+    /// A drag of the thumb to a share of the way through the rows. It reports once, when it ends,
+    /// and a cancelled one goes back.
+    pub(super) fn drag_thumb(&self, s: &mut S, along: f64, phase: Phase, keep: bool, tx: &mut Tx) {
+        let state = self.state(s);
+        if phase == Phase::Down {
+            state.thumb_from = Some(state.viewport());
+        }
+        let Some(from) = state.thumb_from else { return };
+        if keep {
             let shown = f64::from(state.size()[1] / state.row);
             let most = (state.rows().len() as f64 - shown).max(0.0);
             state.scroll_to(state.left(), along * most);
-        });
+        } else {
+            state.scroll_to(from.x.start(), from.y.start());
+        }
+        if phase == Phase::Up {
+            state.thumb_from = None;
+            let after = state.viewport();
+            if keep && after != from {
+                self.send(s, GanttEvent::ViewportChanged(after), tx);
+            }
+        }
     }
 
     /// An input of the axis, or of the wheel beside it. A drag reports once, when it ends.

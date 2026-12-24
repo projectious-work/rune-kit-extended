@@ -357,7 +357,8 @@ pub(super) fn thumb<S: 'static>(link: &Link<S>, state: &GanttState, kit: &Kit) -
         .on_drag(move |s: &mut S, drag, tx| {
             // The pointer holds the middle of the thumb.
             let along = f64::from((drag.y - long / 2.0) / (height - long).max(1.0));
-            link.scroll_rows(s, along.clamp(0.0, 1.0), tx);
+            let keep = !drag.cancelled();
+            link.drag_thumb(s, along.clamp(0.0, 1.0), drag.phase, keep, tx);
         })
 }
 
