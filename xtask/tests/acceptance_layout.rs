@@ -1,8 +1,8 @@
 //! Static acceptance tests of the workspace layout, written from the specification
-//! `workspace-and-checks@v1` only.
+//! `workspace-and-checks@v1`, updated to the manifest of `workspace-and-checks@v2`.
 //!
 //! They read files of the repository and compare them with the values of the feature catalog
-//! (`docs/specs/workspace-and-checks/v1/interfaces.toml`, copied here as constants) and of the
+//! (`docs/specs/workspace-and-checks/v2/interfaces.toml`, copied here as constants) and of the
 //! architecture catalog, which they read: journey J1 steps 2 to 4 and `WSC-001` to `WSC-011`.
 
 #![expect(
@@ -14,13 +14,25 @@ use std::collections::BTreeSet;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-const CATALOG: &str = "docs/specs/rune-kit-extended-architecture/v1/interfaces.toml";
+const CATALOG: &str = "docs/specs/rune-kit-extended-architecture/v2/interfaces.toml";
 const RUNE_GIT: &str = "https://github.com/anomalyco/rune";
-const RUNE_REV: &str = "834d403ecb1afe59c8ede55881e1de23bc844483";
 const LINUX_TARGETS: [&str; 2] = ["x86_64-unknown-linux-gnu", "aarch64-unknown-linux-gnu"];
 const LINKER: &str = "scripts/cc-lld.sh";
 
 // --- Helpers ---
+
+/// The pinned revision (WSC-027): `rev` of `[dependencies] rune`, a full commit hash.
+fn pinned_revision() -> String {
+    let m = manifest();
+    let rev = str_of(table(table(&m, "dependencies"), "rune"), "rev")
+        .unwrap_or_default()
+        .to_string();
+    assert!(
+        rev.len() == 40 && rev.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f')),
+        "expected a full commit hash, found {rev:?}"
+    );
+    rev
+}
 
 fn repo_root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -223,10 +235,11 @@ fn assert_rune_dependency(dep: &toml::Table, what: &str, features: &[&str]) {
         Some(RUNE_GIT),
         "expected {what} from {RUNE_GIT}"
     );
+    let rev = pinned_revision();
     assert_eq!(
         str_of(dep, "rev"),
-        Some(RUNE_REV),
-        "expected {what} at rev {RUNE_REV}"
+        Some(rev.as_str()),
+        "expected {what} at rev {rev}"
     );
     assert!(
         dep.get("branch").is_none() && dep.get("tag").is_none(),
@@ -289,7 +302,7 @@ fn manifest_has_dependencies() {
     assert_eq!(thiserror, "2", "expected thiserror = \"2\"");
 }
 
-/// WSC-002: the development dependency on Rune with the test features, and no other.
+/// WSC-002: the development dependencies, and no others.
 #[test]
 fn manifest_has_dev_dependencies() {
     let m = manifest();
@@ -297,14 +310,72 @@ fn manifest_has_dev_dependencies() {
     let names: BTreeSet<String> = deps.keys().cloned().collect();
     assert_eq!(
         names,
-        set(&["rune"]),
+        set(&["rune", "serde_json"]),
         "expected exactly the dev-dependencies of `manifest`"
     );
     assert_rune_dependency(
         table(deps, "rune"),
         "dev-dependency rune",
-        &["a11y-tree", "accessibility", "headless", "json"],
+        &[
+            "a11y-tree",
+            "accessibility",
+            "cpu-boot",
+            "devtools",
+            "embedded-fonts",
+            "headless",
+            "json",
+            "png",
+        ],
     );
+    assert_eq!(str_of(deps, "serde_json"), Some("1"));
+}
+
+/// WSC-002: the target-specific development dependencies, and no other target section.
+#[test]
+fn manifest_has_target_dev_dependencies() {
+    let m = manifest();
+    let targets = table(&m, "target");
+    let expected: [(&str, &[&str], &[&str]); 4] = [
+        ("cfg(target_os = \"linux\")", &["rune"], &["x11"]),
+        (
+            "cfg(target_os = \"macos\")",
+            &["rune"],
+            &["macos-media", "metal-backend"],
+        ),
+        (
+            "cfg(target_arch = \"wasm32\")",
+            &["rune", "web-sys"],
+            &["web-browser", "web-video"],
+        ),
+        ("cfg(not(target_arch = \"wasm32\"))", &["procwatch"], &[]),
+    ];
+    assert_eq!(
+        targets.keys().cloned().collect::<BTreeSet<_>>(),
+        expected.iter().map(|e| e.0.to_string()).collect()
+    );
+    for (cfg, names, features) in expected {
+        let t = table(targets, cfg);
+        assert_eq!(t.len(), 1, "only dev-dependencies under {cfg}");
+        let deps = table(t, "dev-dependencies");
+        assert_eq!(deps.keys().cloned().collect::<BTreeSet<_>>(), set(names));
+        if names.contains(&"rune") {
+            assert_rune_dependency(table(deps, "rune"), cfg, features);
+        }
+    }
+    let wasm = table(
+        table(targets, "cfg(target_arch = \"wasm32\")"),
+        "dev-dependencies",
+    );
+    let web = table(wasm, "web-sys");
+    assert_eq!(str_of(web, "version"), Some("0.3"));
+    assert_eq!(str_set(web.get("features")), set(&["Navigator", "Window"]));
+    let native = table(
+        table(targets, "cfg(not(target_arch = \"wasm32\"))"),
+        "dev-dependencies",
+    );
+    let watch = table(native, "procwatch");
+    assert_eq!(str_of(watch, "git"), Some(RUNE_GIT));
+    assert_eq!(str_of(watch, "rev"), Some(pinned_revision().as_str()));
 }
 
 /// WSC-002: jiff is enabled by the features of `jiff_features` (data-grid, charts-core, planning).

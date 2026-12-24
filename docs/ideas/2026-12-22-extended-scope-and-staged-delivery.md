@@ -1,6 +1,7 @@
 ---
 title: Extended scope and staged delivery
-status: open
+status: adopted
+roadmap: F-44
 recorded: 2026-12-22
 source: Research agent's implementation briefing v2 (2026-12-22), assessed in an agent session at the owner's request; decided by the owner on 2026-12-22
 ---

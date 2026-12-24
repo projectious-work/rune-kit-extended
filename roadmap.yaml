@@ -13,37 +13,44 @@ groups:
       - id: E0
         title: Discovery
         summary: An inventory shows what Rune already provides, one upstream revision is pinned, a trial shows which platforms the crate builds for, and the owner can open the gallery in a browser and on a Mac.
-        status: planned
+        status: in_progress
+        specs: [upstream-inventory@v1, workspace-and-checks@v2, rendering-trial@v2, platform-build-trial@v1, gallery-application@v1]
         kind: phase
         dependencies: [F-01, F-02, F-03, F-43, F-44, F-46]
       - id: F-01
         title: Upstream inventory
         summary: Developers can look up what Rune provides for E0 and E1 at the pinned revision, with compiled evidence, and a capability matrix shows what this library covers.
-        status: planned
+        status: in_progress
+        specs: [upstream-inventory@v1]
         dependencies: [F-02]
       - id: F-02
         title: Workspace and local checks
         summary: Contributors can build, test and check the crate with one command, and the structure rules are enforced.
-        status: planned
+        status: in_progress
+        specs: [workspace-and-checks@v2]
       - id: F-03
         title: Rendering and speed trial
         summary: Line, bar, scatter and candle marks and interactive Gantt bars share scales and hit tests, and measurements on a named computer show whether Rune draws them fast enough.
-        status: planned
+        status: in_progress
+        specs: [rendering-trial@v2]
         dependencies: [F-02]
       - id: F-43
         title: Platform build trial
         summary: Developers can see whether the crate with all its features builds for macOS, Windows, Linux and the web, and where its headless tests pass.
-        status: planned
+        status: in_progress
+        specs: [platform-build-trial@v1]
         dependencies: [F-02]
       - id: F-44
         title: Gallery application
         summary: Reviewers can try every available component in one application, in a desktop browser or as a native Mac application built by a script.
-        status: planned
+        status: in_progress
+        specs: [gallery-application@v1]
         dependencies: [F-02, F-03]
       - id: F-46
         title: Rune upgrade routine
         summary: Contributors can move the library to a newer Rune revision in one reviewed change that shows what broke, at most once per phase.
-        status: planned
+        status: in_progress
+        specs: [workspace-and-checks@v2]
         dependencies: [F-02]
   - id: e1-foundation
     title: E1 Foundation

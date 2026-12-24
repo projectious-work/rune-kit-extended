@@ -5,9 +5,10 @@ weight: 10
 icon: player-play
 ---
 
-No component is usable yet. The crate exists as a skeleton with every module,
-feature and check in place; installation steps and a first example will appear
-here with the first usable version. The [roadmap](roadmap.md) shows what comes
+No component is ready for use in an application yet. You can build the
+[gallery](https://github.com/projectious-work/rune-kit-extended/blob/main/docs/gallery.md)
+and try the first plots in a desktop browser or on a Mac. Installation steps and a
+first example will appear here with the first usable version. The [roadmap](roadmap.md) shows what comes
 first.
 
 ## Evaluate the project
