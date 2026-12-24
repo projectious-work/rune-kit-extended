@@ -9,9 +9,10 @@ use super::Story;
 use crate::model::base::Id;
 use crate::view::messages::Messages;
 use crate::view::patterns::{
-    Breadcrumbs, Command, Conflict, ConflictList, ConflictVersion, ConnectionState,
-    ConnectionStatus, Crumb, Pagination, PermissionNotice, SaveState, SaveStatus, SessionExpired,
-    StatePanel, Step, StepState, Stepper, command_panel, command_row, story_form, story_inspector,
+    Board, BoardCard, BoardColumn, Breadcrumbs, Command, Conflict, ConflictList, ConflictVersion,
+    ConnectionState, ConnectionStatus, Crumb, Pagination, PermissionNotice, SaveState, SaveStatus,
+    SessionExpired, StatePanel, Step, StepState, Stepper, command_panel, command_row, story_board,
+    story_form, story_inspector,
 };
 use crate::view::tokens::measures;
 
@@ -46,6 +47,15 @@ fn page(kit: &Kit, content: El) -> El {
 pub(super) fn stories() -> Vec<Story> {
     let mut all = navigation();
     all.extend(session());
+    all.push(Story {
+        states: &["selected", "over limit", "empty column"],
+        controls: &[],
+        expected: &[
+            ("list-box", "Doing, 2 of 1, over the limit"),
+            ("list-box-option", "Write the guide"),
+        ],
+        ..story("patterns.kanban.board", "KanbanBoard", "board", kanban)
+    });
     all
 }
 
@@ -325,4 +335,27 @@ fn form(kit: &Kit) -> El {
 
 fn property_inspector(kit: &Kit) -> El {
     page(kit, story_inspector(kit))
+}
+
+fn kanban(kit: &Kit) -> El {
+    let columns = vec![
+        BoardColumn::new("todo", "To do"),
+        BoardColumn::new("doing", "Doing").limit(1),
+        BoardColumn::new("done", "Done"),
+    ];
+    let cards = vec![
+        BoardCard::new("guide", "todo", "Write the guide")
+            .assignee("Sam")
+            .due("Friday")
+            .labels(["docs"]),
+        BoardCard::new(
+            "search",
+            "doing",
+            "Search finds nothing after a change of the language",
+        ),
+        BoardCard::new("export", "doing", "Export as CSV").assignee("Alex"),
+    ];
+    // The identities are fixed and distinct, so the board is never refused.
+    let board = Board::new(columns, cards).unwrap_or_default();
+    page(kit, story_board(kit, &board))
 }
