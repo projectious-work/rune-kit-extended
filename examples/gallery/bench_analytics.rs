@@ -17,7 +17,8 @@
 //! - Grid: an edit, undo, redo, a changed selection, a changed filter, sort or group.
 //! - Time chart: *Enter* on a month shows only that month.
 //! - Pareto chart: a press or *Enter* on a product shows only that product.
-//! - *Clear filters*, above the grid, removes every filter and the search in one action.
+//! - *Clear filters*, above the grid, removes every filter, the search and the selection in one
+//!   action.
 //!
 //! The grid's filter is the only filter: a choice in a chart is a filter of its column in the grid,
 //! so no view can show another set than the others. A chart does not apply the filter of its own
@@ -327,6 +328,12 @@ impl Analytics {
             let _ = self.products.set_spec(product_chart(&products));
         }
         self.drawn = (months, chosen, products);
+        // The chart marks the product that the grid is filtered to.
+        let product = match self.chosen("product") {
+            Some([CellValue::Text(name)]) => PRODUCTS.iter().position(|p| p == name),
+            _ => None,
+        };
+        self.products.set_chosen(product.map(StatItem::Category));
     }
 
     /// The values that a column is filtered to.
@@ -361,8 +368,9 @@ impl Analytics {
         }
     }
 
-    /// Removes every filter and the search.
+    /// Removes every filter, the search and the selection.
     pub fn clear(&mut self) {
+        self.grid.clear_selection();
         let mut config = self.grid.config().clone();
         config.filters.clear();
         config.search.clear();
@@ -466,12 +474,16 @@ pub fn paste<S: Host>(state: &mut S, text: &str, tx: &mut Tx) {
 fn orders_panel<S: Host>(state: &S, k: &Kit) -> El {
     let bar = FilterBar::new(grid::<S>, grid_mut::<S>, sales::<S>)
         .on_event(|s: &mut S, event, _| s.analytics_mut().grid_event(&event))
+        .on_clear(
+            |s: &S| !s.analytics().grid.selection().is_empty(),
+            |s: &mut S, _| s.analytics_mut().clear(),
+        )
         .build(state, k);
     col()
         .w_full()
         .h_full()
         .gap(GAP / 2.0)
-        .child(col().px(GAP / 2.0).child(bar))
+        .child(bar)
         .child(table::<S>().build(state, k))
 }
 
@@ -567,7 +579,7 @@ pub fn view<S: Host>(state: &S, k: &Kit) -> El {
 pub fn commands() -> Vec<Command> {
     let of = |id: &str, title: String| Command::new(id, title).group("Analytics");
     let mut all = vec![
-        of("clear", "Clear filters".into()),
+        of("clear", "Clear filters and selection".into()),
         of("undo", "Undo".into()),
         of("redo", "Redo".into()),
     ];

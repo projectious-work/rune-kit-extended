@@ -4,7 +4,7 @@
 
 1. Choose a product in the Pareto chart: the grid shows only its orders, the time chart follows (`WBX-011`).
 2. Select rows: the time chart shows them as a series of their own (`WBX-012`).
-3. *Clear filters*: all orders are back (`WBX-013`). Edit a revenue and undo it: the charts follow (`WBX-005`).
+3. *Clear filters*: all orders are back and none is selected (`WBX-013`). Edit a revenue and undo it: the charts follow (`WBX-005`).
 
 ## J2 Project
 

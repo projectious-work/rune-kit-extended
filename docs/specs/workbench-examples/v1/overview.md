@@ -20,12 +20,12 @@ Developers can start from complete analytics, planning and document applications
 - **One filter in analytics:** the filter of the grid. A choice in a chart writes it. A chart leaves out the filter
   of its own column, so another value can be chosen there.
 - **One history in planning:** the application's data are one value; each change keeps the value before it.
+- **One action clears:** *Clear filters* of analytics removes the filters, the search and the selection (was X1).
 - **The report has no data of its own:** the Markdown is written anew from two numbers.
 
 ## Open questions for the owner
 
 | No. | Question | Proposal until answered |
 |---|---|---|
-| X1 | Should *Clear filters* of analytics also clear the selection of the grid? | No: the grid has no way for a host to set its selection; *Escape* in the grid reduces it |
 | X2 | Should the resource view itself move work between people? | Not in this version: it only reads (`planning-views@v1`); the example gives a task to a person with a control above it |
 | X3 | Should the examples become their own `[[example]]` targets? | No: that changes `Cargo.toml`, which a frozen specification fixes |
