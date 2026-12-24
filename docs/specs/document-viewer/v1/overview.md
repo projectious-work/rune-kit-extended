@@ -28,3 +28,8 @@ uses the keys that Rune gives the top-level blocks, so no second parser finds he
 | V1 | Headings inside quotes and lists: in the outline? | No; only headings at the top level structure a document |
 | V2 | Is raw HTML drawn? | As text, so that a reader sees what the document contains |
 | V3 | Search without accents (*Muller* finds *Müller*)? | Yes, with Rune's folded search |
+
+## Deviations from the architecture
+
+The shared `Limits` is built here as `DocumentLimits`, and `ResourceResolver` as the closure of
+`DocumentView::images`.

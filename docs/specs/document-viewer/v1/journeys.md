@@ -16,7 +16,7 @@
 1. `https`, relative and `#` targets give one event each of their kind. `javascript:`, `JavaScript:`, `file:` and a
    target with a line break are plain text (`DOC-020`, `DOC-021`).
 2. An image shows its alternative text, and the resolver-less view requests nothing. With a resolver, an image above
-   the limit stays a placeholder (`DOC-022`, `DOC-023`).
+   a limit of bytes or pixels stays a placeholder (`DOC-022`, `DOC-023`).
 3. `<script>` is drawn as text (`DOC-024`). A block with a renderer is drawn by it in this document only (`DOC-025`).
 4. A source above each limit gives `limit_exceeded`, and the old document stays (`DOC-001`).
 

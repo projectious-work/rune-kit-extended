@@ -1,6 +1,6 @@
 # Interface catalog of document-viewer (feature v1).
 catalog_version = 1
-architecture_catalog = "docs/specs/rune-kit-extended-architecture/v2/interfaces.toml"
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v3/interfaces.toml"
 
 [document_state]
 type = "DocumentState"
@@ -10,23 +10,34 @@ heading = ["level: u8", "text: String", "key: String"]
 
 [limits]
 type = "DocumentLimits"
-fields = ["document_bytes", "markdown_nesting", "image_bytes"]
-defaults = "the limits of the architecture"
+fields = ["document_bytes", "markdown_nesting", "image_bytes", "image_pixels"]
+defaults = "the limits of the architecture, except image_bytes = 268435456, which counts decoded memory (requirements, Deviations)"
 
 [search]
 rule = "Rune's search over drawn text, within one block, without regard to case and to accents that the query leaves out"
 
 [document_view]
 types = ["DocumentView", "DocumentOutline", "DocumentSearch", "DocumentEvent", "LinkTarget"]
-events = ["Link(LinkTarget)"]
+events = ["Link(LinkTarget), non_exhaustive"]
+committed_state = ["source"]
+transient_state = ["everything else in DocumentState: query, current match, marked heading; the scroll position"]
 copy_source = "a button of DocumentSearch puts the source on the clipboard itself; there is no event"
 images = "DocumentView::images(Fn(&str) -> Option<Image>): the resolver of the host"
 link_kinds = ["Address(String): a scheme of the allow list", "Relative(String)", "Anchor(String): without the #"]
 link_schemes = "policy.link_schemes of the architecture; the host can replace them"
 renderers = "Rune's MarkdownRenderers, passed to one view"
+builder = ["DocumentView::new()", "on_event(Fn(&mut S, DocumentEvent, &mut Tx))", "link_schemes(schemes)", "images(resolver)", "limits(DocumentLimits)", "renderers(MarkdownRenderers)", "data(Loadable<()>)", "build(&DocumentState, &Kit) -> El"]
 
 [roles]
 outline = "navigation with links; the current one marked"
 search = "search with a text field, buttons for previous and next, and a status with the count"
 document = "document"
 image_placeholder = "image, named by its alternative text"
+
+# The texts, as fields of `Messages`; the code names each one.
+[message_fields]
+fields = "every field of Messages that starts with document_"
+
+# Pictures of view.stories (RKA-052). They make their own data and take no input.
+[view_stories]
+ids = ["document.viewer.search"]
