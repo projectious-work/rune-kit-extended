@@ -6,6 +6,7 @@ use rune_kit::{Button, ButtonVariant, Kit, Link, LinkVariant, glyphs};
 use super::Emit;
 use crate::model::base::Id;
 use crate::view::messages::Messages;
+use crate::view::tokens::measures;
 
 /// The longest path that is shown whole.
 const WHOLE: usize = 4;
@@ -99,7 +100,7 @@ impl<'a> Breadcrumbs<'a> {
             .key(self.key)
             .role("navigation")
             .label(messages.breadcrumbs.clone())
-            .gap(6.0)
+            .gap(measures(kit).space.control)
             .items_center()
             .children(items)
     }
@@ -112,7 +113,11 @@ impl<'a> Breadcrumbs<'a> {
             }
             None => link.disabled(true),
         };
-        link.build(kit).key(format!("{}/{}", self.key, crumb.id))
+        let target = measures(kit).target;
+        link.build(kit)
+            .min_w(target)
+            .min_h(target)
+            .key(format!("{}/{}", self.key, crumb.id))
     }
 
     fn here(&self, kit: &Kit, crumb: &Crumb) -> El {

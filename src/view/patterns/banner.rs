@@ -1,10 +1,8 @@
 //! The layout that the connection, save, permission and session notices share.
 
+use crate::view::tokens::measures;
 use rune::{El, TxHandler, col, icon, row, text};
 use rune_kit::{Button, Kit, Spinner};
-
-/// The width of the sign, in points.
-const SIGN: f32 = 16.0;
 
 /// The sign of a state. Its shape tells the state, so that the color only supports it (`CNS-003`).
 #[derive(Clone, Copy)]
@@ -37,11 +35,13 @@ pub(super) struct Banner<'a> {
 
 impl Banner<'_> {
     pub(super) fn build(self, kit: &Kit) -> El {
+        let layout = measures(kit);
+        let (space, size) = (layout.space, layout.icon.regular);
         let sign = match self.sign {
-            Sign::Glyph(glyph, color) => icon(glyph, SIGN).color(color),
+            Sign::Glyph(glyph, color) => icon(glyph, size).color(color),
             // The title says what happens; the English label of the spinner would say it again.
             Sign::Busy => Spinner::new()
-                .size(SIGN)
+                .size(size)
                 .color(kit.c.icon_accent)
                 .build(kit)
                 .role("none")
@@ -58,7 +58,14 @@ impl Banner<'_> {
             self.detail
                 .map(|detail| line(detail).font(kit.ty.small).color(kit.c.text_muted)),
         );
-        let mut children = vec![sign, col().grow(1.0).min_w(0.0).gap(2.0).children(lines)];
+        let mut children = vec![
+            sign,
+            col()
+                .grow(1.0)
+                .min_w(0.0)
+                .gap(space.hairline)
+                .children(lines),
+        ];
         children.extend(self.action.map(|action| {
             let button = Button::new(action.label.to_owned()).press_on_return(true);
             let button = match action.handler {
@@ -73,8 +80,8 @@ impl Banner<'_> {
             .label(name)
             .self_stretch()
             .items_center()
-            .gap(10.0)
-            .padding(10.0)
+            .gap(space.related)
+            .padding(space.panel)
             .children(children)
     }
 }

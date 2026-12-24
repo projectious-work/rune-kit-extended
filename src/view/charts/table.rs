@@ -4,10 +4,11 @@
 use rune::{El, GrowthSpec, ScrollSpec, col, row, text};
 use rune_kit::Kit;
 
-use super::link::{Link, ROW};
+use super::link::Link;
 use super::state::ChartState;
 use crate::model::chart::ChartCell;
 use crate::view::messages::Messages;
+use crate::view::tokens::measures;
 
 /// What a cell shows where the series has no sample.
 const DASH: &str = "–";
@@ -23,12 +24,17 @@ fn cell(kit: &Kit, role: &'static str, name: String, shown: String, first: bool)
         .color(ink)
         .single_line()
         .a11y_hidden();
-    let place = row().flex_basis(0.0).grow(1.0).min_w(0.0).px(8.0);
+    let place = row()
+        .flex_basis(0.0)
+        .grow(1.0)
+        .min_w(0.0)
+        .px(measures(kit).space.related);
     let place = if first { place } else { place.justify_end() };
     place.role(role).label(name).child(content)
 }
 
 fn header(state: &ChartState, kit: &Kit) -> El {
+    let layout = measures(kit);
     let messages = kit.ext::<Messages>();
     let spec = state.spec();
     let x = &spec.x().title;
@@ -45,9 +51,9 @@ fn header(state: &ChartState, kit: &Kit) -> El {
         .key(format!("{}/table/header", state.key))
         .role("row")
         .w_full()
-        .h(ROW)
+        .h(layout.size.row)
         .items_center()
-        .border_sides([0.0, 0.0, 1.0, 0.0], kit.c.border_muted)
+        .border_sides([0.0, 0.0, layout.shape.line, 0.0], kit.c.border_muted)
         .children(cells.collect::<Vec<_>>())
 }
 
@@ -74,7 +80,7 @@ fn line<S: 'static>(link: &Link<S>, state: &ChartState, kit: &Kit, at: usize) ->
         .key(format!("{}/table/row/{at}", state.key))
         .role("row")
         .w_full()
-        .h(ROW)
+        .h(link.row)
         .items_center()
         .children(cells)
 }
@@ -92,7 +98,7 @@ pub(super) fn table<S: 'static>(link: &Link<S>, state: &ChartState, kit: &Kit) -
         .growth(GrowthSpec::default())
         .virtual_rows(
             count,
-            ROW,
+            link.row,
             move |_: &S, i| format!("{keys}/table/row/{i}").into(),
             move |s: &S, i| line(&of_rows, get(s), &kit_of_rows, i),
         );

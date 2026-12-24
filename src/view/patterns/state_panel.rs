@@ -6,9 +6,7 @@ use rune_kit::{Button, Kit, Spinner, glyphs};
 use crate::model::base::Loadable;
 use crate::view::messages::Messages;
 use crate::view::tokens::PatternTokens;
-
-/// The width of the sign, in points.
-const SIGN: f32 = 28.0;
+use crate::view::tokens::measures;
 
 #[derive(Clone, Copy, PartialEq)]
 enum Preset {
@@ -92,12 +90,14 @@ impl StatePanel {
     pub fn build(self, kit: &Kit) -> El {
         let messages = kit.ext::<Messages>();
         let tokens = kit.ext::<PatternTokens>();
-        let glyph = |glyph, color| icon(glyph, SIGN).color(color);
+        let layout = measures(kit);
+        let size = layout.icon.sign;
+        let glyph = |glyph, color| icon(glyph, size).color(color);
         let (sign, title, role) = match self.preset {
             Preset::Loading => (
                 // The panel says that it loads; the English label of the spinner would say it again.
                 Spinner::new()
-                    .size(SIGN)
+                    .size(size)
                     .color(tokens.empty_icon)
                     .build(kit)
                     .role("none")
@@ -144,8 +144,8 @@ impl StatePanel {
             .busy(self.preset == Preset::Loading)
             .items_center()
             .justify_center()
-            .gap(8.0)
-            .padding(24.0)
+            .gap(layout.space.related)
+            .padding(layout.space.section)
             .children(children)
     }
 }

@@ -8,6 +8,7 @@ use super::{ChartState, Sparkline};
 use crate::model::base::{Id, ModelError};
 use crate::model::chart::{AxisKind, AxisSpec, ChartSpec, Mark, Series};
 use crate::model::plot::{PlotInput, Sample};
+use crate::view::tokens::measures;
 
 /// The size of the story of the chart, and of its plot within.
 const CHART: [f32; 2] = [388.0, 300.0];
@@ -67,5 +68,5 @@ pub(in crate::view) fn story_sparklines(kit: &Kit) -> El {
         one("Area", Mark::Area),
         one("Bars", Mark::Bars),
     ];
-    row().gap(16.0).children(all)
+    row().gap(measures(kit).space.group).children(all)
 }

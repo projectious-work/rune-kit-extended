@@ -10,6 +10,7 @@ use super::layout::{DashboardLayout, PanelSide};
 use super::state::DashboardState;
 use crate::model::base::Id;
 use crate::view::messages::{Messages, fill};
+use crate::view::tokens::measures;
 
 /// Four arrows, for the handle that moves a panel.
 static MOVE: Icon = Icon {
@@ -235,8 +236,8 @@ impl<'a, S: 'static> Dashboard<'a, S> {
         let bar = (!closed.is_empty()).then(|| {
             row()
                 .key(format!("{key}/closed"))
-                .gap(8.0)
-                .padding(8.0)
+                .gap(measures(kit).space.related)
+                .padding(measures(kit).space.related)
                 .children(closed)
         });
         let body = self.dock(kit, &key, &dock);
@@ -282,8 +283,8 @@ impl<'a, S: 'static> Dashboard<'a, S> {
         let header = row()
             .key(format!("{key}/{panel}/header"))
             .items_center()
-            .gap(4.0)
-            .padding(4.0)
+            .gap(measures(kit).space.control)
+            .padding(measures(kit).space.control)
             .fill(kit.c.bg_deep)
             .drag_preview_label(preview)
             .on_drag_payload(move |_: &S| {
@@ -306,7 +307,7 @@ impl<'a, S: 'static> Dashboard<'a, S> {
             .key(format!("{key}/{panel}/panel"))
             .role("region")
             .label(title)
-            .border(1.0, kit.c.border_muted)
+            .border(measures(kit).shape.line, kit.c.border_muted)
             .child(header)
             .child(
                 el().grow(1.0)

@@ -9,6 +9,7 @@ use rune_kit::{Button, ButtonVariant, Kit, TextInput};
 use super::state::{DocumentState, Heading};
 use crate::view::messages::{Messages, fill};
 use crate::view::tokens::DocumentTokens;
+use crate::view::tokens::measures;
 
 type GetMut<S> = Rc<dyn Fn(&mut S) -> &mut DocumentState>;
 
@@ -29,6 +30,7 @@ impl<S: 'static> DocumentOutline<S> {
     /// The element. A long outline scrolls by itself and builds only the headings that are in
     /// view, so it needs a height from its parent.
     pub fn build(self, state: &DocumentState, kit: &Kit) -> El {
+        let layout = measures(kit);
         let outline = state.shared_outline();
         let count = outline.len();
         let entries = Entries {
@@ -45,18 +47,22 @@ impl<S: 'static> DocumentOutline<S> {
             .label(kit.ext::<Messages>().document_outline.clone());
         if count <= WINDOWED {
             return whole
-                .gap(6.0)
+                .gap(layout.space.control)
                 .children((0..count).map(|at| entries.entry(at)).collect::<Vec<_>>());
         }
         let key = state.key.clone();
+        // Every heading has the same height here, with the room between two.
+        let height = layout
+            .target
+            .max(layout.icon.regular + layout.space.control);
         let rows = col()
             .key(format!("{key}/outline/rows"))
             .growth(GrowthSpec::default())
             .virtual_rows(
                 count,
-                ROW,
+                height,
                 move |_: &S, at| Cow::Owned(format!("{key}/outline/{at}")),
-                move |_: &S, at| entries.entry(at).h(ROW),
+                move |_: &S, at| entries.entry(at).h(height),
             );
         whole
             .grow(1.0)
@@ -69,8 +75,6 @@ impl<S: 'static> DocumentOutline<S> {
 
 /// From this many headings on, the outline builds only those in view.
 const WINDOWED: usize = 200;
-/// The height of a heading in a windowed outline, with the room between two.
-const ROW: f32 = 22.0;
 
 /// What the entries of an outline are built from.
 struct Entries<S> {
@@ -88,6 +92,7 @@ impl<S: 'static> Entries<S> {
             return row();
         };
         let tokens = self.kit.ext::<DocumentTokens>();
+        let layout = measures(&self.kit);
         let here = self.current == Some(at);
         let color = if here {
             tokens.outline_current
@@ -104,13 +109,19 @@ impl<S: 'static> Entries<S> {
             .key(format!("{}/outline/{at}", self.key))
             .role("link")
             .label(heading.text.clone())
-            .gap(8.0)
+            .gap(layout.space.related)
             .items_center()
-            .pl(f32::from(heading.level - self.top) * 12.0)
+            .min_h(layout.target)
+            .pl(f32::from(heading.level - self.top) * layout.space.group)
             .focusable(true)
             .on_press(move |s: &mut S, tx: &mut Tx| get_mut(s).go_to(at, tx))
             .press_on_return()
-            .child(col().w(2.0).h(16.0).fill(marker))
+            .child(
+                col()
+                    .w(layout.shape.line_strong)
+                    .h(layout.icon.regular)
+                    .fill(marker),
+            )
             .child(
                 text(heading.text.clone())
                     .font(self.kit.ty.ui)
@@ -196,8 +207,8 @@ impl<S: 'static> DocumentSearch<S> {
             .key(format!("{}/search", state.key))
             .role("search")
             // The frame and the focus ring of the field are drawn outside its box.
-            .padding(4.0)
-            .gap(8.0)
+            .padding(measures(kit).space.control.max(measures(kit).ring()))
+            .gap(measures(kit).space.related)
             .items_center()
             .children([
                 field,

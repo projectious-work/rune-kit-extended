@@ -7,9 +7,8 @@ use crate::model::base::Id;
 use crate::model::plan::{Plan, Scheduled};
 use crate::model::plot::{Axis, IntervalItem, Layer, PlotInput, PlotState, Viewport, Window};
 use crate::model::time::{DAY_MS, Unit, WorkCalendar, Zone};
+use crate::view::tokens::Density;
 
-/// The height of a row.
-pub(super) const ROW: f32 = 28.0;
 /// The room before the first bar when the view is first shown, and beside a bar gone to.
 const LEAD: f64 = 24.0;
 /// The layer of the engine that holds the bars.
@@ -96,6 +95,8 @@ pub struct GanttState {
     plot: PlotState,
     /// The size of the axis, zero until it is laid out.
     size: [f32; 2],
+    /// The height of a row, of the `Kit` that the view was built with last.
+    pub(super) row: f32,
     /// Whether the shown time was chosen, so that the first layout leaves it.
     placed: bool,
     calendar: Option<WorkCalendar>,
@@ -130,6 +131,7 @@ impl GanttState {
             zoom: Zoom::default(),
             plot,
             size: [0.0, 0.0],
+            row: Density::default().row(),
             placed: false,
             calendar: None,
             dragged: None,
@@ -317,7 +319,7 @@ impl GanttState {
         let Some(row) = self.current_row() else {
             return;
         };
-        let room = f64::from(self.size[1] / ROW).max(1.0);
+        let room = f64::from(self.size[1] / self.row).max(1.0);
         let row = row as f64;
         let top = self.top().min(row).max(row + 1.0 - room);
         self.scroll_to(self.left(), top);
@@ -325,7 +327,7 @@ impl GanttState {
 
     /// Shows the time and rows from here, as far as there is something to show.
     pub(super) fn scroll_to(&mut self, left: f64, top: f64) {
-        let most = self.rows.len() as f64 - f64::from(self.size[1] / ROW);
+        let most = self.rows.len() as f64 - f64::from(self.size[1] / self.row);
         let top = if self.size[1] > 0.0 {
             top.clamp(0.0, most.max(0.0))
         } else {
@@ -342,7 +344,7 @@ impl GanttState {
 
     /// The bar at a point of the axis, and the row there.
     pub(super) fn at(&self, at: [f32; 2]) -> (Option<usize>, bool) {
-        let row = self.top() + f64::from(at[1] / ROW);
+        let row = self.top() + f64::from(at[1] / self.row);
         let row = (row >= 0.0).then_some(row as usize);
         let row = row.filter(|&row| row < self.rows.len());
         (row, self.plot.hit(at).is_some())
@@ -385,7 +387,7 @@ impl GanttState {
 
     fn place(&mut self, left: f64, top: f64) {
         let width = f64::from(self.size[0].max(1.0)) * self.ms_per_point();
-        let rows = f64::from(self.size[1] / ROW).max(1.0);
+        let rows = f64::from(self.size[1] / self.row).max(1.0);
         if let (Some(x), Some(y)) = (window(left, width), window(top, rows)) {
             self.plot.set_viewport(Viewport { x, y });
         }

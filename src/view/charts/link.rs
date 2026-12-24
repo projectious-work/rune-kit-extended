@@ -13,8 +13,6 @@ use crate::view::messages::{Messages, fill};
 
 /// The factor of one step of zooming.
 pub(super) const ZOOM: f64 = 2.0;
-/// The height of a row of the table.
-pub(super) const ROW: f32 = 28.0;
 
 pub(super) type Handler<S> = Rc<dyn Fn(&mut S, ChartEvent, &mut Tx)>;
 
@@ -24,6 +22,8 @@ pub(super) struct Link<S> {
     pub(super) get_mut: fn(&mut S) -> &mut ChartState,
     pub(super) emit: Option<Handler<S>>,
     pub(super) formats: Formats,
+    /// The height of a row of the table, of the `Kit` of the last build.
+    pub(super) row: f32,
 }
 
 impl<S> Clone for Link<S> {
@@ -33,6 +33,7 @@ impl<S> Clone for Link<S> {
             get_mut: self.get_mut,
             emit: self.emit.clone(),
             formats: self.formats.clone(),
+            row: self.row,
         }
     }
 }
@@ -167,8 +168,8 @@ impl<S: 'static> Link<S> {
     fn table_key(&self, s: &mut S, key: &Key, tx: &mut Tx) -> bool {
         let rows = format!("{}/table/rows", (self.get)(s).key);
         match key {
-            Key::Up => tx.scroll_by_f64(rows, None, Some(-f64::from(ROW))),
-            Key::Down => tx.scroll_by_f64(rows, None, Some(f64::from(ROW))),
+            Key::Up => tx.scroll_by_f64(rows, None, Some(-f64::from(self.row))),
+            Key::Down => tx.scroll_by_f64(rows, None, Some(f64::from(self.row))),
             Key::PageUp => tx.scroll_page(rows, -1),
             Key::PageDown => tx.scroll_page(rows, 1),
             Key::Home => tx.scroll_to(rows, 0.0, 0.0),

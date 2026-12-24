@@ -1,5 +1,6 @@
 //! The stories of charts and sparklines (`core-charts`).
 
+use crate::view::tokens::measures;
 use rune::{El, col};
 use rune_kit::Kit;
 
@@ -7,7 +8,10 @@ use super::Story;
 use crate::view::charts::{story_chart, story_sparklines};
 
 fn page(kit: &Kit, content: El) -> El {
-    col().padding(16.0).fill(kit.c.bg_base).child(content)
+    col()
+        .padding(measures(kit).space.page)
+        .fill(kit.c.bg_base)
+        .child(content)
 }
 
 fn chart(kit: &Kit) -> El {

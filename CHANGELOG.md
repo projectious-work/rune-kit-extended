@@ -9,6 +9,11 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - Data grid: `DataGrid::take_paste`, which the root of a window calls with a paste that did not come as a key,
   and `FilterBar::export_options`.
+- Design layer (`view.tokens::Design`): spacing, type, shape, depth, sizes, breakpoints, motion, states,
+  covers, icons and a density, which a theme sets in one place and `Design::apply` passes on to Rune's
+  controls. The default density is compact: distances are tighter and rows of grids and Gantt plans are
+  24 points high instead of 28. Components take their distances, corners and line widths from the layer,
+  and `cargo xtask fitness` reports a number in their place (`no-literal-size`).
 - Gantt view (`view.planning`, feature `planning`), to read: a task tree with summary tasks, milestones, progress
   and dependencies of four types beside a calendar axis, with zoom, keyboard and time zones.
 - Gallery page "Planning": a made-up project in the Gantt view. Finished work is solid, open work hollow.

@@ -198,7 +198,7 @@ fn x_of(rt: &Runtime<App>, day: Date) -> f32 {
 
 fn y_of(rt: &Runtime<App>, row: usize) -> f32 {
     let [_, top, _, _] = rect(rt, "gantt/axis");
-    top + (row as f64 - rt.state.gantt.viewport().y.start()) as f32 * 28.0 + 14.0
+    top + (row as f64 - rt.state.gantt.viewport().y.start()) as f32 * 24.0 + 12.0
 }
 
 fn tap(rt: &mut Runtime<App>, x: f32, y: f32) {

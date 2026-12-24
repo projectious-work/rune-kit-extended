@@ -15,6 +15,7 @@ use crate::model::form::{
 #[cfg(feature = "stories")]
 use crate::model::form::{FieldSpec, Rule};
 use crate::view::messages::{Messages, fill};
+use crate::view::tokens::measures;
 
 /// The text being typed into each text field. The host owns it next to its [`FormState`]. Its debug
 /// output names the fields only.
@@ -234,7 +235,7 @@ impl<'a> Form<'a> {
             .key(self.key.clone())
             .role("form")
             .label(messages.form.clone())
-            .gap(16.0)
+            .gap(measures(kit).space.group)
             .w_full()
             .items_start();
         for field in visible {
@@ -285,7 +286,7 @@ impl<'a> Form<'a> {
         let wrapped = wrapped.control(control.key(format!("{key}/input")));
         let mut out = col()
             .key(key)
-            .gap(4.0)
+            .gap(measures(kit).space.control)
             .w_full()
             .items_start()
             .child(wrapped.build(kit));

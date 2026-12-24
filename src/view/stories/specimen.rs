@@ -4,6 +4,7 @@ use rune::{Color, El, col, el, row, text};
 use rune_kit::Kit;
 
 use super::Story;
+use crate::view::tokens::measures;
 
 /// The longest bar of a size, in points.
 const LONGEST: f32 = 200.0;
@@ -22,7 +23,7 @@ fn swatch(kit: &Kit, key: String, color: Color) -> El {
     el().key(key)
         .size(SWATCH, SWATCH)
         .fill(color)
-        .border(1.0, kit.c.border_base)
+        .border(measures(kit).shape.line, kit.c.border_base)
 }
 
 fn line(kit: &Kit, story: &str, field: &str, value: Value) -> El {
@@ -32,7 +33,11 @@ fn line(kit: &Kit, story: &str, field: &str, value: Value) -> El {
         .color(kit.c.text_base)
         .single_line()
         .w(130.0);
-    let line = row().key(key.clone()).gap(8.0).items_center().child(name);
+    let line = row()
+        .key(key.clone())
+        .gap(measures(kit).space.related)
+        .items_center()
+        .child(name);
     match value {
         Value::Color(c) => line.child(swatch(kit, format!("{key}/swatch"), c)),
         #[cfg(any(feature = "charts-core", feature = "planning"))]
@@ -55,8 +60,8 @@ fn specimen(kit: &Kit, story: &str, name: &str, fields: Vec<(&str, Value)>) -> E
         .key(story.to_owned())
         .role("group")
         .label(name.to_owned())
-        .padding(16.0)
-        .gap(6.0)
+        .padding(measures(kit).space.page)
+        .gap(measures(kit).space.related)
         .fill(kit.c.bg_base)
         .children(rows)
 }

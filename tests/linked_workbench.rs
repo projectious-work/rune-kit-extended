@@ -640,3 +640,18 @@ fn lwb_pictures_in_light_and_dark_at_both_sizes() {
         }
     }
 }
+
+#[test]
+fn dsl009_with_reduced_motion_a_panel_opens_without_movement() {
+    let mut rt = open();
+    click(&mut rt, "workbench-board/history/close");
+    rest(&mut rt);
+    rt.set_system_reduced_motion(true);
+    rt.click("workbench-board/restore/history");
+    rt.invalidate();
+    rt.frame(1.0 / 60.0);
+    let panel = |rt: &Rt| rt.presented("workbench-board/history/panel").unwrap().0;
+    let first = panel(&rt);
+    rest(&mut rt);
+    assert_eq!(panel(&rt), first);
+}

@@ -1,7 +1,8 @@
 //! The pages and appearances of `interfaces.toml`.
 
 use rune::Shadow;
-use rune_kit_extended::rune_kit::{Kit, RadioLook};
+use rune_kit_extended::rune_kit::{Kit, KitExt, RadioLook};
+use rune_kit_extended::view::tokens::Design;
 
 /// A page of the gallery, in navigation order.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -135,14 +136,26 @@ impl Appearance {
         }
     }
 
-    /// The Kit that every color, size and font comes from (`GAL-010`). The plain neutral Kit draws
-    /// the edges of controls almost in the color of the background; here they reach a contrast
-    /// of 3 to 1 and texts 4.5 to 1.
+    /// The Kit that every color, size and font comes from (`GAL-010`), with the design layer
+    /// attached. The plain neutral Kit draws the edges of controls almost in the color of the
+    /// background; here they reach a contrast of 3 to 1 and texts 4.5 to 1.
     pub fn kit(self) -> Kit {
-        let mut kit = Kit::neutral(self == Appearance::Dark).increased_contrast();
-        let edge = kit.c.icon_muted.mix(kit.c.bg_base, 0.3);
-        // Unchecked boxes, then checked ones.
-        kit.c.border_weak = edge;
+        let kit = Kit::neutral(self == Appearance::Dark).increased_contrast();
+        let mut design = Design::derive(&kit);
+        // The stronger of the gallery's own edge and the one of the layer: each falls short of
+        // 3 to 1 in one of the appearances.
+        let own = kit.c.icon_muted.mix(kit.c.bg_base, 0.3);
+        let neutral = design.state.control_edge;
+        let dark = self == Appearance::Dark;
+        let edge = if (neutral.luminance() > own.luminance()) == dark {
+            neutral
+        } else {
+            own
+        };
+        design.state.control_edge = edge;
+        // Fields, unchecked boxes, focus and quiet text.
+        let mut kit = design.apply(kit);
+        // Rune takes checked boxes, radios and buttons from fields that the layer does not set.
         kit.c.std_border = edge;
         kit.metrics.radio_look = Some(RadioLook {
             border_width: 1.0,
@@ -150,13 +163,11 @@ impl Appearance {
             checked_border: Some(edge),
             ..RadioLook::kit(&kit)
         });
-        let ring = Shadow {
+        kit.elevation.button_neutral = vec![Shadow {
             spread: 1.0,
             color: edge,
             ..Shadow::default()
-        };
-        kit.elevation.button_neutral = vec![ring];
-        kit.elevation = kit.elevation.with_input(vec![ring]);
+        }];
         kit
     }
 }

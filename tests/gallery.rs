@@ -149,6 +149,28 @@ fn contrast(color: rune::Color, on: rune::Color) -> f32 {
     (a.max(b) + 0.05) / (a.min(b) + 0.05)
 }
 
+/// The same with `Color` taken as linear light, as `token-contract-and-stories` defines it: a
+/// translucent color is first blended over its background in encoded sRGB.
+fn linear_contrast(color: rune::Color, on: rune::Color) -> f32 {
+    let encode = |v: f32| match v <= 0.003_130_8 {
+        true => v * 12.92,
+        false => 1.055 * v.powf(1.0 / 2.4) - 0.055,
+    };
+    let decode = |v: f32| match v <= 0.040_45 {
+        true => v / 12.92,
+        false => ((v + 0.055) / 1.055).powf(2.4),
+    };
+    let over = |v: f32, under: f32| decode(encode(v) * color.a + encode(under) * (1.0 - color.a));
+    let top = rune::Color {
+        r: over(color.r, on.r),
+        g: over(color.g, on.g),
+        b: over(color.b, on.b),
+        a: 1.0,
+    };
+    let (a, b) = (top.luminance() + 0.05, on.luminance() + 0.05);
+    a.max(b) / a.min(b)
+}
+
 #[test]
 fn edges_of_controls_and_quiet_text_can_be_read() {
     for appearance in Appearance::ALL {
@@ -169,8 +191,12 @@ fn edges_of_controls_and_quiet_text_can_be_read() {
             ] {
                 let found = contrast(edge, on);
                 assert!(found >= 3.0, "{appearance:?}: an edge has {found:.2}");
+                let found = linear_contrast(edge, on);
+                assert!(found >= 3.0, "{appearance:?}: an edge has {found:.2}");
             }
             let found = contrast(kit.c.text_muted, on);
+            assert!(found >= 4.5, "{appearance:?}: quiet text has {found:.2}");
+            let found = linear_contrast(kit.c.text_muted, on);
             assert!(found >= 4.5, "{appearance:?}: quiet text has {found:.2}");
         }
     }

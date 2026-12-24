@@ -17,6 +17,7 @@ use crate::model::grid::{CellValue, Editor, PlanRow, ReadLimits, RowSource, Writ
 use crate::view::messages::{Messages, fill};
 use crate::view::patterns::{StatePanel, loadable};
 use crate::view::tokens::GridTokens;
+use crate::view::tokens::measures;
 
 /// Draws the value of a cell in the host's way; `None` for the usual text.
 type Render = Rc<dyn Fn(&Id, &CellValue, &Kit) -> Option<El>>;
@@ -183,7 +184,7 @@ impl<S: 'static, R: RowSource + 'static> DataGrid<S, R> {
                     .role("alert")
                     .font(kit.ty.small)
                     .color(kit.c.danger.fg)
-                    .padding(6.0),
+                    .padding(measures(kit).space.panel),
             );
         }
         // Without a height of its own the table would build no rows.
@@ -350,12 +351,15 @@ fn with_columns<S: 'static>(mut table: Table<S>, state: &DataGridState) -> Table
 /// it fills the header with the base color and draws the edge of the frozen columns as a line.
 fn table_style(kit: &Kit) -> TableStyle {
     let tokens = kit.ext::<GridTokens>();
+    let row = kit.text_size(tokens.row_height);
     TableStyle {
         header_text: tokens.header_text,
         rule: tokens.line,
         selected: tokens.selection,
         stripe: tokens.stripe,
-        row_height: kit.text_size(tokens.row_height),
+        row_height: row,
+        // The header is a line higher than a row.
+        header_height: row + measures(kit).shape.line_strong,
         ..TableStyle::from_kit(kit)
     }
 }
@@ -446,7 +450,7 @@ impl<S: 'static, R: RowSource + 'static> Painter<S, R> {
             let place = el()
                 .key(format!("missing/{at}/{}", state.round))
                 .w_full()
-                .h(8.0)
+                .h(measures(&self.kit).space.related)
                 .radius(self.kit.radius.xs)
                 .fill(tokens.stripe)
                 .on_mount(move |s: &mut S, tx: &mut Tx| link.need(s, at, tx));
@@ -478,12 +482,15 @@ impl<S: 'static, R: RowSource + 'static> Painter<S, R> {
             } else {
                 tokens.focus
             };
-            let input = input.build(&self.kit).key(place).w_full();
+            let layout = measures(&self.kit);
+            // The field and its frame stay within the row.
+            let inner = layout.size.row - 2.0 * layout.shape.line_strong;
+            let input = input.height(inner).build(&self.kit).key(place).w_full();
             let away = self.link.clone();
             let frame = row()
                 .w_full()
                 .fill(self.kit.c.bg_base)
-                .border(1.5, edge)
+                .border(layout.shape.line_strong, edge)
                 .on_any_press(move |s: &mut S, button, at, tx| {
                     if button == PointerButton::Primary && !within(at) {
                         away.leave(s, tx);
@@ -509,15 +516,18 @@ impl<S: 'static, R: RowSource + 'static> Painter<S, R> {
         if custom.is_none() && !here && !pending {
             return Cell::text(label);
         }
-        let mut content = row().gap(4.0).items_center().w_full();
+        let layout = measures(&self.kit);
+        let mut content = row().gap(layout.space.control).items_center().w_full();
         if pending {
             let name = self.kit.ext::<Messages>().grid_pending.clone();
-            let sign = icon(&glyphs::CLOCK, 12.0).color(tokens.pending);
+            let sign = icon(&glyphs::CLOCK, layout.icon.small).color(tokens.pending);
             content = content.child(el().role("img").label(name).child(sign));
         }
         content = content.child(custom.unwrap_or_else(|| self.label(label.clone())));
         if here {
-            content = content.border(1.5, tokens.focus).radius(self.kit.radius.xs);
+            content = content
+                .border(layout.shape.line_strong, tokens.focus)
+                .radius(self.kit.radius.xs);
         }
         Cell::el(content).label(label)
     }

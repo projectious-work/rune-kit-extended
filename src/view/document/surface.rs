@@ -10,6 +10,7 @@ use super::state::{DocumentLimits, DocumentState, dialect};
 use crate::model::base::Loadable;
 use crate::view::patterns::{StatePanel, loadable};
 use crate::view::tokens::DocumentTokens;
+use crate::view::tokens::measures;
 
 /// What the user did in a document.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -144,6 +145,12 @@ impl<S: 'static> DocumentView<S> {
             .self_stretch()
             .fill(kit.c.bg_base)
             .scroll(ScrollSpec::default())
-            .child(col().w_full().items_center().padding(24.0).child(text))
+            .child(
+                col()
+                    .w_full()
+                    .items_center()
+                    .padding(measures(kit).space.section)
+                    .child(text),
+            )
     }
 }
