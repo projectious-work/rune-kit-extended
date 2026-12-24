@@ -64,6 +64,8 @@ impl FinancialState {
         live.held = live.held.or(held);
         let seen = self.seen();
         let current = self.current_time();
+        self.closes.follow(&self.spec, &spec, periods);
+        self.places = self.closes.most();
         self.take(spec);
         // The data were checked above, so the layers of the plots can be made.
         self.redraw()?;
