@@ -376,7 +376,13 @@ pub(super) fn notes(state: &ChartState, kit: &Kit) -> Vec<El> {
             .font(kit.ty.small)
             .color(kit.c.text_muted)
             .single_line();
-        Some(label.absolute(left.max(0.0), ring + top))
+        // On a surface of its own the text stays readable over bars and lines.
+        let holder = row()
+            .px(space.hairline)
+            .fill(kit.c.bg_base)
+            .radius(layout.shape.panel)
+            .child(label);
+        Some(holder.absolute((left - space.hairline).max(0.0), ring + top))
     });
     notes.collect()
 }
