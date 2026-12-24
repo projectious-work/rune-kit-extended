@@ -24,6 +24,8 @@ pub(super) struct Link<S> {
     pub(super) formats: Formats,
     /// The height of a row of the table, of the `Kit` of the last build.
     pub(super) row: f32,
+    /// What is announced when following begins and when it ends, of the last build.
+    pub(super) said: Rc<[String; 2]>,
 }
 
 impl<S> Clone for Link<S> {
@@ -34,15 +36,37 @@ impl<S> Clone for Link<S> {
             emit: self.emit.clone(),
             formats: self.formats.clone(),
             row: self.row,
+            said: Rc::clone(&self.said),
         }
     }
 }
 
 impl<S: 'static> Link<S> {
     pub(super) fn send(&self, s: &mut S, event: ChartEvent, tx: &mut Tx) {
+        // An action of the user renews what assistive technology is told.
+        (self.get_mut)(s).retell();
         if let Some(emit) = &self.emit {
             emit(s, event, tx);
         }
+    }
+
+    /// Says once that a live chart follows or pauses now, if it did not before (`LIV-052`).
+    fn switched(&self, s: &mut S, followed: bool, tx: &mut Tx) {
+        let state = (self.get_mut)(s);
+        if !state.is_live() || state.follows() == followed {
+            return;
+        }
+        state.retell();
+        let said = &self.said[usize::from(!state.follows())];
+        tx.announce(said.clone(), LiveRegion::Polite);
+    }
+
+    pub(super) fn toggle_follow(&self, s: &mut S, tx: &mut Tx) {
+        let state = (self.get_mut)(s);
+        let (before, on) = (state.follows(), !state.follows());
+        state.set_follow(on);
+        self.switched(s, before, tx);
+        self.send(s, ChartEvent::FollowChanged(on), tx);
     }
 
     fn viewport(&self, s: &mut S, changed: bool, tx: &mut Tx) {
@@ -61,7 +85,17 @@ impl<S: 'static> Link<S> {
 
     /// An input of the plot. A drag reports once, when it ends.
     pub(super) fn input(&self, s: &mut S, input: PlotInput, tx: &mut Tx) {
+        let followed = (self.get)(s).follows();
+        self.handle(s, input, tx);
+        self.switched(s, followed, tx);
+    }
+
+    fn handle(&self, s: &mut S, input: PlotInput, tx: &mut Tx) {
         let state = (self.get_mut)(s);
+        if matches!(input, PlotInput::Hover { .. } | PlotInput::Press { .. }) {
+            // The pointer moved: the readout is of what is under it again.
+            state.following.held = None;
+        }
         let event = match input {
             PlotInput::Resize {
                 width,
@@ -104,12 +138,16 @@ impl<S: 'static> Link<S> {
     }
 
     pub(super) fn zoom(&self, s: &mut S, factor: f64, at_current: bool, tx: &mut Tx) {
+        let followed = (self.get)(s).follows();
         let changed = (self.get_mut)(s).zoom(factor, at_current);
+        self.switched(s, followed, tx);
         self.viewport(s, changed, tx);
     }
 
     pub(super) fn show_all(&self, s: &mut S, tx: &mut Tx) {
+        let followed = (self.get)(s).follows();
         let changed = (self.get_mut)(s).show_all();
+        self.switched(s, followed, tx);
         self.viewport(s, changed, tx);
     }
 
@@ -197,11 +235,27 @@ impl<S: 'static> Link<S> {
             self.toggle_table(s, tx);
             return true;
         }
+        if let Key::Text(c) = &event.key
+            && c.eq_ignore_ascii_case("f")
+            && (self.get)(s).is_live()
+        {
+            self.toggle_follow(s, tx);
+            return true;
+        }
         if (self.get)(s).shows_table() {
             return self.table_key(s, &event.key, tx);
         }
+        let followed = (self.get)(s).follows();
+        let used = self.chart_key(s, event, messages, tx);
+        // Stepping or panning out of the window pauses.
+        self.switched(s, followed, tx);
+        used
+    }
+
+    /// The keys of the plot.
+    fn chart_key(&self, s: &mut S, event: &KeyEvent, messages: &Messages, tx: &mut Tx) -> bool {
         let say = &messages.chart_point;
-        let extend = mods.shift;
+        let extend = event.mods.shift;
         match &event.key {
             Key::Left => self.step(s, Step::Previous, extend, say, tx),
             Key::Right => self.step(s, Step::Next, extend, say, tx),

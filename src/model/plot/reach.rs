@@ -3,6 +3,7 @@
 
 use super::layer::Data;
 use super::marks::BodyWidth;
+use super::samples::Samples;
 use super::scale::Scale;
 use super::state::PlotState;
 use super::types::{Along, Axis, Viewport, Window};
@@ -53,8 +54,51 @@ impl Reach {
         self.end = Some(self.end.map_or(end, |before| before.max(end)));
     }
 
+    /// The reach of samples that have facts, without reading them all (`LIV-006`).
+    fn indexed(samples: &Samples, half: f64, base: Option<f64>, axes: Kinds) -> Reach {
+        // On a logarithmic x axis the samples with a place are the last ones.
+        let from = match axes.x {
+            Axis::Log => samples.partition_point(|s| s.x <= 0.0),
+            _ => 0,
+        };
+        let facts = samples.facts(from..samples.len()).0;
+        let mut reach = Reach::default();
+        let low = match axes.y {
+            Axis::Log => facts.least_positive,
+            _ => facts.low.map(|(y, _)| y),
+        };
+        let without_x = from - samples.facts(0..from).0.missing;
+        reach.left_out = without_x;
+        if axes.y == Axis::Log {
+            reach.left_out += facts.nonpositive;
+        }
+        let (Some(low), Some((high, _)), Some(first), Some(last)) =
+            (low, facts.high, facts.first, facts.last)
+        else {
+            return reach;
+        };
+        let (first, last) = (samples[first].x, samples[last].x);
+        let base = base.filter(|&b| axes.y.shows(b));
+        let (low, high) = base.map_or((low, high), |b| (low.min(b), high.max(b)));
+        reach.add(axes, last, (first - half, first + half), (low, high));
+        reach.add(axes, last, (last - half, last + half), (low, high));
+        reach
+    }
+
     pub(super) fn of(data: &Data, body: BodyWidth, axes: Kinds) -> Reach {
         let mut reach = Reach::default();
+        match data {
+            Data::Line(s) | Data::Scatter(s) if s.is_indexed() => {
+                return Reach::indexed(s, 0.0, None, axes);
+            }
+            Data::Bars(s, width) if s.is_indexed() => {
+                return Reach::indexed(s, width / 2.0, Some(0.0), axes);
+            }
+            Data::Area(s, base) if s.is_indexed() => {
+                return Reach::indexed(s, 0.0, Some(*base), axes);
+            }
+            _ => {}
+        }
         let shows = |x: f64, y: f64| axes.x.shows(x) && axes.y.shows(y);
         match data {
             Data::Line(samples) | Data::Scatter(samples) => {

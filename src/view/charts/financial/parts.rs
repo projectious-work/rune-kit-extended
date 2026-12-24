@@ -10,6 +10,7 @@ use super::text::Formats;
 use crate::model::base::Id;
 use crate::model::chart::PeriodMark;
 use crate::model::plot::{MarkerShape, PaintRole, Primitive, Scale, StrokePattern, series_look};
+use crate::view::charts::parts::follow_label;
 use crate::view::messages::{Messages, fill};
 use crate::view::render::{clipped, measure, swatch};
 use crate::view::tokens::{Design, measures};
@@ -71,12 +72,12 @@ fn mark_sign(rising: bool, ohlc: bool) -> Vec<Primitive> {
 }
 
 /// The current mark under the pointer or keyboard, with the pane and height of the pointer.
-struct Pointed {
-    number: usize,
+pub(super) struct Pointed {
+    pub(super) number: usize,
     pointer: Option<(Pane, f32)>,
 }
 
-fn pointed(state: &FinancialState) -> Option<Pointed> {
+pub(super) fn pointed(state: &FinancialState) -> Option<Pointed> {
     let level = state.marks()?;
     let Some((pane, at)) = state.pointer else {
         return state.current_mark().map(|number| Pointed {
@@ -85,6 +86,16 @@ fn pointed(state: &FinancialState) -> Option<Pointed> {
         });
     };
     let width = state.price_plot().scene().size().0;
+    // While periods arrive, the readout stays on its mark (`LIV-031`).
+    let held = state.following.as_ref().and_then(|f| f.held);
+    if let Some(time) = held {
+        let number = state.period_at(time)? / state.grouping();
+        place(state, number, width)?;
+        return Some(Pointed {
+            number,
+            pointer: Some((pane, at[1])),
+        });
+    }
     if !(0.0..=width).contains(&at[0]) {
         return None;
     }
@@ -299,6 +310,15 @@ pub(super) fn toolbar<S: 'static>(
             "all",
         ),
     ];
+    let follow = state.is_live().then(|| {
+        let follows = state.follows();
+        let label = follow_label(&messages, follows, state.unseen());
+        let link = link.clone();
+        button(&label, live, move |s: &mut S, tx| link.toggle_follow(s, tx))
+            .pressed(follows)
+            .build(kit)
+            .key(key("follow"))
+    });
     let toggle = button(&messages.chart_table, live, move |s: &mut S, tx| {
         show.toggle_table(s, tx);
     });
@@ -312,7 +332,7 @@ pub(super) fn toolbar<S: 'static>(
         .label(messages.chart_toolbar.clone())
         .flex_wrap()
         .gap(measures(kit).space.control)
-        .children(plain.chain([toggle]).collect::<Vec<_>>())
+        .children(plain.chain([toggle]).chain(follow).collect::<Vec<_>>())
 }
 
 /// The legend: how direction is shown, a toggle button for each overlay and, where marks stand

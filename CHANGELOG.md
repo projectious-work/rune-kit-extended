@@ -7,6 +7,9 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Live charts (feature `live-charts@v1`, in `charts-core` and `charts-financial`): append samples or periods to a
+  chart without giving it anew, with a history limit; follow the latest data or keep the view, with a toggle and the
+  key `F`; a steady value axis while following.
 - Statistical charts (`StatisticalChart`, feature `charts-statistical`): histogram, box plot by category, heatmap,
   waterfall and Pareto, with a summary that states the rules and what was left out, readout, legend, table and
   keyboard.

@@ -1,6 +1,8 @@
 //! The transform step: which items of a layer the viewport shows, reduced where a line has more
 //! samples than the screen has pixels (`RTR-026`, `RTR-030`).
 
+use std::ops::Range;
+
 use super::layer::Data;
 use super::marks::{BodyWidth, candle_reach};
 use super::project::Projection;
@@ -28,16 +30,22 @@ pub(super) fn select(data: &Data, bridged: bool, body: BodyWidth, p: &Projection
     }
     match data {
         Data::Line(samples) | Data::Area(samples, _) => Selection::Runs(runs(samples, bridged, p)),
-        Data::Scatter(samples) => Selection::Items(where_index(samples, |s| {
-            p.shown(s)
-                .is_some_and(|y| p.view.x.contains(s.x) && p.view.y.contains(y))
-        })),
-        Data::Bars(samples, width) => Selection::Items(where_index(samples, |s| {
-            p.shown(s).is_some_and(|y| {
-                p.view.x.meets(s.x - width / 2.0, s.x + width / 2.0)
-                    && p.view.y.meets(y.min(0.0), y.max(0.0))
-            })
-        })),
+        Data::Scatter(samples) => {
+            let near = samples.near(p.view.x.start(), p.view.x.end());
+            Selection::Items(where_within(samples, near, |s| {
+                p.shown(s)
+                    .is_some_and(|y| p.view.x.contains(s.x) && p.view.y.contains(y))
+            }))
+        }
+        Data::Bars(samples, width) => {
+            let half = width / 2.0;
+            let near = samples.near(p.view.x.start() - half, p.view.x.end() + half);
+            Selection::Items(where_within(samples, near, |s| {
+                p.shown(s).is_some_and(|y| {
+                    p.view.x.meets(s.x - half, s.x + half) && p.view.y.meets(y.min(0.0), y.max(0.0))
+                })
+            }))
+        }
         Data::Candles(candles) => Selection::Items(visible_candles(candles, body, p)),
         Data::Intervals(items) => {
             Selection::Items(where_index(items, |item| interval_visible(item, p)))
@@ -53,6 +61,13 @@ fn where_index<T>(items: &[T], keep: impl Fn(&T) -> bool) -> Vec<usize> {
         .enumerate()
         .filter_map(|(i, v)| keep(v).then_some(i))
         .collect()
+}
+
+/// [`where_index`] for the items at `range` only.
+fn where_within<T>(items: &[T], range: Range<usize>, keep: impl Fn(&T) -> bool) -> Vec<usize> {
+    let first = range.start;
+    let found = where_index(&items[range], keep);
+    found.into_iter().map(|i| first + i).collect()
 }
 
 pub(super) fn interval_visible(item: &IntervalItem, p: &Projection) -> bool {

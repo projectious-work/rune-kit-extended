@@ -17,6 +17,7 @@ mod primitive;
 mod project;
 mod reach;
 mod reduce;
+mod samples;
 mod scale;
 mod scene;
 mod select;
@@ -34,6 +35,9 @@ pub use layer::Layer;
 pub(crate) use marks::series_look;
 pub use primitive::{MarkerShape, PaintRole, Primitive, StrokePattern};
 pub use reduce::reduce_line;
+#[cfg(feature = "charts-core")]
+pub(crate) use samples::Put;
+pub use samples::Samples;
 pub use scale::{Scale, Ticks};
 pub use scene::{EngineStats, Scene};
 pub use state::PlotState;

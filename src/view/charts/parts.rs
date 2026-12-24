@@ -135,7 +135,7 @@ pub(super) fn marks(state: &ChartState) -> Vec<Primitive> {
 
 /// What the tooltip says and where it points, in points of the plot.
 pub(super) struct Told {
-    x: f64,
+    pub(super) x: f64,
     values: Vec<SeriesValue>,
     at: [f32; 2],
 }
@@ -152,7 +152,13 @@ pub(super) fn told(state: &ChartState) -> Option<Told> {
         if !inside {
             return None;
         }
-        let under = x.value_at(at[0], width);
+        // While data arrive, the readout stays on its sample (`LIV-031`).
+        let held = state.following.held;
+        let under = held.unwrap_or_else(|| x.value_at(at[0], width));
+        let at = [held.map_or(at[0], |v| x.position(v, width)), at[1]];
+        if !(0.0..=width).contains(&at[0]) {
+            return None;
+        }
         let categories = spec.categories().is_some();
         let under = if categories { under.floor() } else { under };
         let values = state.values_at(under);
@@ -459,6 +465,9 @@ pub(super) fn toolbar<S: 'static>(link: &Link<S>, state: &ChartState, kit: &Kit,
             false,
         ),
     ];
+    let follow = state
+        .is_live()
+        .then(|| follow_button(link, state, kit, live));
     let plain = plain
         .into_iter()
         .map(|(b, key)| b.disabled(table).build(kit).key(key));
@@ -471,7 +480,28 @@ pub(super) fn toolbar<S: 'static>(link: &Link<S>, state: &ChartState, kit: &Kit,
         .label(messages.chart_toolbar.clone())
         .flex_wrap()
         .gap(measures(kit).space.control)
-        .children(plain.chain(toggles).collect::<Vec<_>>())
+        .children(plain.chain(toggles).chain(follow).collect::<Vec<_>>())
+}
+
+/// What the toggle of a live chart reads (`LIV-013`).
+pub(super) fn follow_label(messages: &Messages, follows: bool, unseen: usize) -> String {
+    match unseen {
+        _ if follows => messages.live_follow.clone(),
+        0 => messages.live_paused.clone(),
+        n => fill(&messages.live_paused_new, &[("count", &n.to_string())]),
+    }
+}
+
+fn follow_button<S: 'static>(link: &Link<S>, state: &ChartState, kit: &Kit, live: bool) -> El {
+    let messages = kit.ext::<Messages>();
+    let follows = state.follows();
+    let label = follow_label(&messages, follows, state.unseen());
+    let link = link.clone();
+    let key = format!("{}/toolbar/follow", state.key);
+    let (button, key) = button(&label, key, live, move |s: &mut S, tx| {
+        link.toggle_follow(s, tx);
+    });
+    button.pressed(follows).build(kit).key(key)
 }
 
 /// The legend: a toggle button for each series (`CHT-042`).

@@ -4,7 +4,7 @@ use std::collections::HashSet;
 use std::sync::Arc;
 
 use crate::model::base::{Id, ModelError};
-use crate::model::plot::{Along, Axis, Layer, Sample};
+use crate::model::plot::{Along, Axis, Layer, Sample, Samples};
 
 /// How a series is drawn.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -32,7 +32,7 @@ pub struct Series {
     pub mark: Mark,
     /// Its values; a `y` of `None` is missing. Lines, steps and areas need an `x` that does not
     /// decrease.
-    pub samples: Arc<[Sample]>,
+    pub samples: Samples,
     /// Whether a line, step or area connects the neighbours of a missing value.
     pub bridged: bool,
 }
@@ -43,7 +43,7 @@ impl Series {
         id: Id,
         title: impl Into<String>,
         mark: Mark,
-        samples: impl Into<Arc<[Sample]>>,
+        samples: impl Into<Samples>,
     ) -> Series {
         Series {
             id,
@@ -62,13 +62,16 @@ impl Series {
     }
 
     /// The layer of `samples` in this series' mark, before any place on the axis is changed.
-    pub(super) fn layer(&self, samples: Arc<[Sample]>, width: f64) -> Result<Layer, ModelError> {
-        let layer = match self.mark {
-            Mark::Line | Mark::Step => Layer::line(self.id.clone(), samples),
-            Mark::Area => Layer::area(self.id.clone(), samples, 0.0),
-            Mark::Bars => Layer::bars(self.id.clone(), samples, width),
-            Mark::Points => Layer::scatter(self.id.clone(), samples),
+    pub(super) fn layer(&self, samples: Samples, width: f64) -> Result<Layer, ModelError> {
+        let none = Arc::from([]);
+        let mut layer = match self.mark {
+            Mark::Line | Mark::Step => Layer::line(self.id.clone(), none),
+            Mark::Area => Layer::area(self.id.clone(), none, 0.0),
+            Mark::Bars => Layer::bars(self.id.clone(), none, width),
+            Mark::Points => Layer::scatter(self.id.clone(), none),
         }?;
+        layer.check_samples(&samples)?;
+        layer.with_samples(samples, None);
         Ok(if self.bridged { layer.bridged() } else { layer })
     }
 }
@@ -186,6 +189,11 @@ impl ChartSpec {
         &self.series
     }
 
+    /// The series, to append to.
+    pub(crate) fn series_mut(&mut self) -> &mut [Series] {
+        &mut self.series
+    }
+
     /// The reference marks, in order.
     pub fn references(&self) -> &[Reference] {
         &self.references
@@ -229,7 +237,7 @@ impl ChartSpec {
         }
         for series in &self.series {
             // The widths of the bars come from the data, so they are checked with one that holds.
-            series.layer(Arc::clone(&series.samples), 1.0)?;
+            series.layer(series.samples.clone(), 1.0)?;
         }
         for r in &self.references {
             Layer::reference(r.id.clone(), r.along, r.from, r.to)?;

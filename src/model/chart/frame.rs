@@ -6,22 +6,21 @@
 //! before each sample. Nothing reports a value from a layer (`CHT-008`).
 
 use std::collections::BTreeSet;
-use std::sync::Arc;
 
 use super::spec::{ChartSpec, Mark, Series};
 use crate::model::base::{Id, ModelError};
-use crate::model::plot::{Along, Axis, Layer, Sample, Viewport, Window};
+use crate::model::plot::{Along, Axis, Layer, Sample, Samples, Viewport, Window};
 
 /// The part of a category that its bars take, and of the distance between samples.
-const BAR_SHARE: f64 = 0.8;
-const DAY_MS: f64 = 86_400_000.0;
+pub(super) const BAR_SHARE: f64 = 0.8;
+pub(super) const DAY_MS: f64 = 86_400_000.0;
 /// The room above and below the data, as a part of their height.
 const HEADROOM: f64 = 0.05;
 /// The room beside points, as a part of the width, so that the edge cuts none.
-const BESIDE_POINTS: f64 = 0.02;
+pub(super) const BESIDE_POINTS: f64 = 0.02;
 
 /// The width of the bars of a series and how far they stand from the middle of their place.
-fn bar(spec: &ChartSpec, series: &Series) -> (f64, f64) {
+pub(super) fn bar(spec: &ChartSpec, series: &Series) -> (f64, f64) {
     if spec.categories().is_some() {
         // Hidden series keep their place, so that the others do not move.
         let bars = || spec.all_series().iter().filter(|s| s.mark == Mark::Bars);
@@ -56,7 +55,7 @@ pub(crate) fn drawn_x(spec: &ChartSpec, series: &Series, x: f64) -> f64 {
 }
 
 /// The corners of a step: before each sample one with the value that held until then.
-fn stepped(samples: &[Sample], bridged: bool) -> Vec<Sample> {
+pub(super) fn stepped(samples: &[Sample], bridged: bool) -> Vec<Sample> {
     let mut out = Vec::with_capacity(samples.len() * 2);
     let mut held = None;
     for &sample in samples.iter().filter(|s| !bridged || s.y.is_some()) {
@@ -78,13 +77,13 @@ fn series_layer(spec: &ChartSpec, series: &Series, shown: bool) -> Result<Layer,
         Mark::Bars => bar(spec, series),
         _ => (1.0, 0.0),
     };
-    let samples: Arc<[Sample]> = if !shown {
+    let samples: Samples = if !shown {
         // An empty layer keeps the number of the series, and so its look.
-        Arc::from([])
+        Samples::from(Vec::new())
     } else {
         let samples = match series.mark {
             Mark::Step => stepped(&series.samples, series.bridged).into(),
-            _ => Arc::clone(&series.samples),
+            _ => series.samples.clone(),
         };
         if categories {
             samples
@@ -124,7 +123,7 @@ pub(crate) fn layers(spec: &ChartSpec, hidden: &BTreeSet<Id>) -> Result<Vec<Laye
 /// A range of values, or none yet.
 type Range = Option<(f64, f64)>;
 
-fn add(range: &mut Range, value: f64, axis: Axis) {
+pub(super) fn add(range: &mut Range, value: f64, axis: Axis) {
     if value.is_finite() && (axis != Axis::Log || value > 0.0) {
         let (low, high) = range.unwrap_or((value, value));
         *range = Some((low.min(value), high.max(value)));
@@ -132,7 +131,7 @@ fn add(range: &mut Range, value: f64, axis: Axis) {
 }
 
 /// The window from `low` to `high`, wider where they are one value.
-fn window(axis: Axis, (low, high): (f64, f64)) -> Option<Window> {
+pub(super) fn window(axis: Axis, (low, high): (f64, f64)) -> Option<Window> {
     if high > low {
         return Window::new(low, high).ok();
     }
@@ -156,7 +155,7 @@ fn no_data(axis: Axis) -> (f64, f64) {
     }
 }
 
-fn or_no_data(axis: Axis, window: Option<Window>) -> Option<Window> {
+pub(super) fn or_no_data(axis: Axis, window: Option<Window>) -> Option<Window> {
     let (start, end) = no_data(axis);
     window.or_else(|| Window::new(start, end).ok())
 }
@@ -188,7 +187,7 @@ fn x_window(spec: &ChartSpec, shown: &[&Series]) -> Option<Window> {
 }
 
 /// The range with a part of its width more on each side, as wide as the axis shows it.
-fn wider(axis: Axis, (low, high): (f64, f64), part: f64) -> (f64, f64) {
+pub(super) fn wider(axis: Axis, (low, high): (f64, f64), part: f64) -> (f64, f64) {
     if axis == Axis::Log {
         let pad = (high.log10() - low.log10()) * part;
         return (

@@ -8,6 +8,8 @@ use super::overlay;
 use super::primitive::Primitive;
 use super::project::Projection;
 use super::reach::{Kinds, Reach};
+#[cfg(feature = "charts-core")]
+use super::samples::Samples;
 use super::scene::{self, Axes, EngineStats, Scene};
 use super::select::{Selection, select};
 use super::types::{Axis, Viewport, Window};
@@ -105,6 +107,48 @@ impl PlotState {
         self.layers[at] = self.index(layer);
         self.data_changed(end);
         Ok(())
+    }
+
+    /// Lets go of the samples of every layer named, so that their owner can append to them
+    /// without a copy. [`PlotState::refill`] must follow.
+    #[cfg(feature = "charts-core")]
+    pub(crate) fn let_go(&mut self, layers: &[Id]) {
+        for slot in &mut self.layers {
+            if layers.contains(&slot.layer.id) {
+                slot.layer.with_samples(Samples::from(Vec::new()), None);
+            }
+        }
+    }
+
+    /// Gives layers their samples again, with a bar width for bars, and shows `viewport` if it
+    /// is given and allowed. One pass of every step, however many samples are new. Following
+    /// does not move the window here: the owner has decided it.
+    #[cfg(feature = "charts-core")]
+    pub(crate) fn refill(
+        &mut self,
+        fills: Vec<(Id, Samples, Option<f64>)>,
+        viewport: Option<Viewport>,
+    ) {
+        let kinds = Kinds {
+            x: self.x,
+            y: self.y,
+        };
+        for (id, samples, width) in fills {
+            if let Some(slot) = self.layers.iter_mut().find(|s| s.layer.id == id) {
+                self.stats.data += 1;
+                slot.layer.with_samples(samples, width);
+                slot.reach = Reach::of(&slot.layer.data, slot.body, kinds);
+            }
+        }
+        if let Some(viewport) = viewport
+            && self.x.accepts(viewport.x)
+            && self.y.accepts(viewport.y)
+        {
+            self.viewport = viewport;
+        }
+        // The item under a resting pointer may be another one now.
+        self.hover = None;
+        self.relayout();
     }
 
     /// Checks that the plot can be drawn.

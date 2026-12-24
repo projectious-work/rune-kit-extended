@@ -6,7 +6,7 @@ use rune_kit::Kit;
 use super::chart::picture;
 use super::{ChartState, Sparkline};
 use crate::model::base::{Id, ModelError};
-use crate::model::chart::{AxisKind, AxisSpec, ChartSpec, Mark, Series};
+use crate::model::chart::{AxisKind, AxisSpec, ChartSpec, Live, Mark, Series};
 use crate::model::plot::{PlotInput, Sample};
 use crate::view::tokens::measures;
 
@@ -69,4 +69,28 @@ pub(in crate::view) fn story_sparklines(kit: &Kit) -> El {
         one("Bars", Mark::Bars),
     ];
     row().gap(measures(kit).space.group).children(all)
+}
+
+/// A live chart that was paused while three samples arrived, for the stories.
+pub(in crate::view) fn story_live(kit: &Kit) -> El {
+    paused().map_or_else(
+        |error| text(error.to_string()),
+        |state| col().size(CHART[0], CHART[1]).child(picture(&state, kit)),
+    )
+}
+
+fn paused() -> Result<ChartState, ModelError> {
+    let mut state = state()?;
+    state.go_live(Live::new())?;
+    state.set_follow(false);
+    let more = samples(&[Some(9.0), Some(7.0), Some(8.0)]);
+    let later: Vec<Sample> = more
+        .iter()
+        .map(|s| Sample {
+            x: s.x + 6.0,
+            y: s.y,
+        })
+        .collect();
+    state.append(&Id::new("north"), &later)?;
+    Ok(state)
 }
