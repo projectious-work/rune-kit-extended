@@ -12,7 +12,7 @@ ticks = "ticks(Unit::{Day, Week, Month, Quarter, Year}, from: Date, to: Date) ->
 date = "Date::{year, month, day, weekday, day_number, from_day_number}; Weekday; Instant::millis"
 
 [model_plot]
-paint_roles_added = ["NonWorking", "Summary", "Milestone", "Progress", "Dependency", "Today", "Pending"]
+paint_roles_added = ["NonWorking", "Summary", "Milestone", "Open", "Dependency", "Today", "Pending"]
 
 [model_base]
 errors_added = ["UnknownZone", "InvalidLag { index }", "DependencyCycle { ids }", "ParentCycle { ids }", "InvalidProgress { index }"]

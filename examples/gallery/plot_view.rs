@@ -8,7 +8,7 @@ use super::{Gallery, space};
 use rune::{El, col, el, row, text};
 use rune_kit::{Button, ControlSize, Kit};
 use rune_kit_extended::model::plot::{Axis, PlotInput};
-use rune_kit_extended::view::render::{LabelPlace, PlotSurface};
+use rune_kit_extended::view::render::PlotSurface;
 
 /// The page scrolls instead of squeezing a plot further. The row with the gantt scene is the
 /// taller one: below its height, not every task has room for its name. Both fit a window of
@@ -67,8 +67,6 @@ fn surface(state: &Gallery, k: &Kit, scene: Scene) -> El {
         }
     };
     let mut surface = PlotSurface::new(format!("plot/{}", scene.id()), scene.title(), &plot.state)
-        // The gallery's scenes and their checks were made with the trial's place of the labels.
-        .labels(LabelPlace::Inside)
         .on_input(move |s: &mut Gallery, input: PlotInput, _| s.plot_input(scene, input));
     let (width, _) = plot.state.scene().size();
     let x = plot.state.viewport().x;
@@ -86,7 +84,7 @@ fn surface(state: &Gallery, k: &Kit, scene: Scene) -> El {
             }
         }
         // The default text of the surface.
-        Axis::Linear | Axis::Log => {
+        Axis::Linear => {
             let decimals = (-step.log10().floor()).clamp(0.0, 30.0) as usize;
             format!("{value:.decimals$}")
         }

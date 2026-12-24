@@ -30,7 +30,7 @@ which prevails for them.
 - **GNT-020** The view SHALL show the tasks as a tree, depth first in the order of the host, with title, start and end,
   and beside it a calendar axis with one row for each shown task. Both SHALL scroll vertically together.
 - **GNT-021** A task SHALL be drawn as a bar, a summary task as a thin bar with a point at each end, a milestone as a
-  diamond at its start. Progress above 0 SHALL be drawn inside the bar. A task without a time SHALL have no mark.
+  diamond at its start. The finished part of a bar SHALL be solid and the open part hollow. A task without a time SHALL have no mark.
 - **GNT-022** A dependency between two shown tasks SHALL be drawn as a line of horizontal and vertical parts from the
   start or end of the first to the start or end of the second that its type names, with an arrow head at the second.
   Lines SHALL be behind the bars. A dependency with a hidden end is not drawn.

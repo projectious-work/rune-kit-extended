@@ -348,8 +348,7 @@ impl Plots {
                 let decided = self.decide(p.clone());
                 return (event, decided);
             }
-            // No scene of the gallery selects ranges.
-            Some(PlotEvent::Range(_)) | None => {}
+            None => {}
         }
         (event, None)
     }

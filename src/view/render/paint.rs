@@ -4,14 +4,8 @@ use rune::{Color, LineCap, Shape, StrokeStyle};
 use rune_kit::Kit;
 
 use crate::model::plot::{MarkerShape, PaintRole, Primitive, StrokePattern};
-use crate::view::tokens::{ChartTokens, PlanningTokens};
 
-/// How much of its opacity an area and the selection keep.
-const AREA_OPACITY: f32 = 0.25;
-const SELECTION_OPACITY: f32 = 0.2;
-const BAND_OPACITY: f32 = 0.2;
-
-/// The colors of all roles, taken from the design tokens (`paint_role`).
+/// The colors of all roles, resolved from a `Kit` (`paint_role`).
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Paints {
     background: Color,
@@ -23,35 +17,30 @@ pub(super) struct Paints {
     task: Color,
     crosshair: Color,
     hover: Color,
-    annotation: Color,
     preview: Color,
-}
-
-fn faded(color: Color, share: f32) -> Color {
-    color.alpha(color.a * share)
 }
 
 impl Paints {
     pub(super) fn of(kit: &Kit) -> Paints {
-        let chart = kit.ext::<ChartTokens>();
-        let planning = kit.ext::<PlanningTokens>();
+        let c = &kit.c;
         Paints {
-            background: chart.background,
-            grid: chart.grid_line,
-            axis: chart.axis,
-            series: chart.series,
-            gain: chart.gain,
-            loss: chart.loss,
-            task: planning.task,
-            crosshair: chart.crosshair,
-            hover: chart.selection,
-            annotation: chart.annotation,
-            preview: planning.preview,
+            background: c.bg_base,
+            grid: c.border_muted,
+            axis: c.border_strong,
+            series: [
+                c.text_accent,
+                c.info.icon,
+                c.success.icon,
+                c.warning.icon,
+                c.danger.icon,
+            ],
+            gain: c.success.icon,
+            loss: c.danger.icon,
+            task: c.bg_accent,
+            crosshair: c.text_muted,
+            hover: c.text_base,
+            preview: c.border_focus,
         }
-    }
-
-    fn series(&self, n: u8) -> Color {
-        self.series[usize::from(n) % self.series.len()]
     }
 
     pub(super) fn color(&self, role: PaintRole) -> Color {
@@ -59,22 +48,18 @@ impl Paints {
             PaintRole::Background => self.background,
             PaintRole::Grid => self.grid,
             PaintRole::Axis => self.axis,
-            PaintRole::Series(n) => self.series(n),
-            PaintRole::Area(n) => faded(self.series(n), AREA_OPACITY),
+            PaintRole::Series(n) => self.series[usize::from(n) % self.series.len()],
             PaintRole::Gain => self.gain,
             PaintRole::Loss => self.loss,
             PaintRole::Task => self.task,
             PaintRole::Crosshair => self.crosshair,
             PaintRole::Hover => self.hover,
-            PaintRole::Selection => faded(self.hover, SELECTION_OPACITY),
-            PaintRole::Annotation => self.annotation,
             PaintRole::Preview => self.preview,
         }
     }
 
-    /// The colors as bits: what makes a cached drawing stale besides its primitives. The faded
-    /// colors follow from the others.
-    pub(super) fn bits(&self) -> [[u32; 4]; 15] {
+    /// The colors as bits: what makes a cached drawing stale besides its primitives.
+    pub(super) fn bits(&self) -> [[u32; 4]; 14] {
         let [s0, s1, s2, s3, s4] = self.series;
         [
             self.background,
@@ -90,30 +75,10 @@ impl Paints {
             self.task,
             self.crosshair,
             self.hover,
-            self.annotation,
             self.preview,
         ]
         .map(|c| [c.r, c.g, c.b, c.a].map(f32::to_bits))
     }
-}
-
-/// The area between a line and a height, as two triangles for each segment, or two that meet on
-/// that height where the segment crosses it: a polygon around all of it would cross itself.
-fn area(shape: Shape, points: &[[f32; 2]], base: f32, color: Color) -> Shape {
-    let mut corners = Vec::with_capacity(points.len().saturating_sub(1) * 6);
-    for pair in points.windows(2) {
-        let (a, b) = (pair[0], pair[1]);
-        let (a0, b0) = ([a[0], base], [b[0], base]);
-        let (above_a, above_b) = (a[1] - base, b[1] - base);
-        if above_a * above_b < 0.0 {
-            let t = above_a / (above_a - above_b);
-            let meet = [a[0] + (b[0] - a[0]) * t, base];
-            corners.extend([a, meet, a0, meet, b, b0]);
-        } else {
-            corners.extend([a, b, b0, a, b0, a0]);
-        }
-    }
-    shape.triangles(corners, [color])
 }
 
 fn polyline(
@@ -155,11 +120,6 @@ pub(super) fn shape(primitives: &[Primitive], paints: &Paints) -> Shape {
     primitives.iter().fold(
         Shape::with_capacity(primitives.len()),
         |shape, primitive| match primitive {
-            // A reference band lies behind the data.
-            Primitive::Rect {
-                rect,
-                role: PaintRole::Annotation,
-            } => shape.rect(*rect, faded(paints.annotation, BAND_OPACITY)),
             Primitive::Rect { rect, role } => shape.rect(*rect, paints.color(*role)),
             Primitive::Polyline {
                 points,
@@ -179,9 +139,6 @@ pub(super) fn shape(primitives: &[Primitive], paints: &Paints) -> Shape {
                 shape: kind,
                 role,
             } => marker(shape, *at, *size, *kind, paints.color(*role)),
-            Primitive::Area { points, base, role } => {
-                area(shape, points, *base, paints.color(*role))
-            }
         },
     )
 }
