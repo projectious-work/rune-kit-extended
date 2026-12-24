@@ -759,22 +759,17 @@ fn dgr009_a_wrong_arrangement_leaves_the_state_unchanged() {
 #[cfg(feature = "serde")]
 #[test]
 fn dgr009_a_stored_arrangement_is_checked_before_it_is_used() {
+    let newer = r#"{"schema_version":2,"anything":true}"#;
+    let error = serde_json::from_str::<ViewConfig>(newer)
+        .unwrap_err()
+        .to_string();
+    assert!(error.contains("unsupported_version 2"), "{error}");
+    let stored = r#"{"schema_version":1,"sort":[{"column":"gone","descending":true}],"filters":[],
+        "search":"","group":[],"columns":[]}"#;
     let mut grid = app().grid;
-    for (stored, code) in [
-        (
-            r#"{"schema_version":2,"anything":true}"#,
-            "unsupported_version",
-        ),
-        (
-            r#"{"schema_version":1,"sort":[{"column":"gone","descending":true}],"filters":[],
-                "search":"","group":[],"columns":[]}"#,
-            "unknown_id",
-        ),
-    ] {
-        let config: ViewConfig = serde_json::from_str(stored).unwrap();
-        assert_eq!(grid.set_config(config).unwrap_err().code(), code);
-        assert_eq!(*grid.config(), ViewConfig::default());
-    }
+    let config: ViewConfig = serde_json::from_str(stored).unwrap();
+    assert_eq!(grid.set_config(config).unwrap_err().code(), "unknown_id");
+    assert_eq!(*grid.config(), ViewConfig::default());
 }
 
 /// A width may come from a file, so no finite width may stop the grid.
