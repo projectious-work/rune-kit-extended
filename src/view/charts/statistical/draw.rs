@@ -21,6 +21,8 @@ const BAR_SHARE: f64 = 0.7;
 const OUTLINE: f32 = 1.5;
 /// The distance between the stripes of a fall.
 const STRIPE: f32 = 6.0;
+/// The width of the frame around the chosen item.
+const CHOSEN: f32 = 2.0;
 /// The size of the ring of an outlier.
 const RING: f32 = 7.0;
 
@@ -407,7 +409,34 @@ pub(super) fn drawn(state: &StatisticalState, kit: &Kit) -> Drawn {
     if let Some(at) = state.current {
         out.marks.extend(current_mark(state, &p, at));
     }
+    if let Some(at) = state.chosen_at() {
+        out.marks.extend(chosen_mark(state, &p, at));
+    }
     out
+}
+
+/// A frame around the chosen item, apart from it, so that it shows by its shape and not only by
+/// its color.
+fn chosen_mark(state: &StatisticalState, p: &Project, at: usize) -> Vec<Primitive> {
+    let view = state.plot().viewport();
+    let Some(sides) = bounds(state.spec(), state.figures(), view, at) else {
+        return Vec::new();
+    };
+    let [x, y, w, h] = p.rect(sides);
+    if w <= 0.0 {
+        return Vec::new();
+    }
+    let apart = CHOSEN + 1.0;
+    let left = (x - apart).max(0.0);
+    let top = (y - apart).max(0.0);
+    let right = (x + w + apart).min(p.width);
+    let bottom = (y + h + apart).min(p.height);
+    outline(
+        [left, top, right - left, bottom - top],
+        CHOSEN,
+        PaintRole::Crosshair,
+    )
+    .to_vec()
 }
 
 /// The ring around the current cell, or the light over the column of the current item.

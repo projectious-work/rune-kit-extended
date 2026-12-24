@@ -463,6 +463,10 @@ messages! {
     stat_pareto_left: "Not in the total: {missing} missing, {not_finite} not finite.",
     /// Knows `{count}`.
     stat_unlisted: "Items not listed here: {count}.",
+    /// The name of the item that the host has chosen; knows `{item}`.
+    stat_chosen: "{item}, chosen",
+    /// Said before the summary while an item is chosen; knows `{item}`.
+    stat_chosen_summary: "Chosen: {item}.",
     /// The name of the pane of prices.
     financial_price: "Price",
     /// The name of the pane of volumes, and of a volume.
