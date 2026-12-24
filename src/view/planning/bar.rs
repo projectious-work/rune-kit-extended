@@ -18,6 +18,9 @@ use crate::view::tokens::measures;
 /// The size of the sign of a handle or grip.
 const SIGN: f32 = 8.0;
 
+/// The least width of the line's text, in heights of a row.
+const HINT_ROWS: f32 = 8.0;
+
 type Press<S> = Box<dyn Fn(&Link<S>, &mut S, &mut rune::Tx)>;
 
 /// A button of the line: its name in the key, its label and what it does.
@@ -91,7 +94,8 @@ pub(super) fn edit_line<S: 'static>(link: &Link<S>, state: &GanttState, kit: &Ki
         .color(color)
         .truncate()
         .grow(1.0)
-        .min_w(0.0);
+        // Where the buttons leave less, the line wraps and the text has one of its own.
+        .min_w(HINT_ROWS * layout.size.row);
     // A drag keeps the buttons as they were, so that nothing moves under the pointer.
     let held = state.grab.is_some();
     let entries = match state.draft.as_ref().filter(|_| !held) {

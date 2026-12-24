@@ -39,6 +39,7 @@ which prevails for them.
 
 ## Edits
 
+- **GDP-023** A row with an open editor SHALL count as held, so that its block is not dropped for the limit.
 - **GDP-030** An accepted edit SHALL be written into the cached row, and requests that are open then SHALL be
   cancelled, because their answers may hold the old value. A rejected edit SHALL change no value.
 
@@ -57,6 +58,9 @@ which prevails for them.
 - **GDP-051** Selection SHALL survive reloading, dropping and sorting anew of the blocks.
 - **GDP-052** A provider without rows SHALL show the empty preset, and the no-result preset while a filter or a
   search is set.
+
+- **GDP-053** For a provider, taking over an answer SHALL read the rows that are loaded and no other, so that its
+  work depends on the blocks held and the rows in view, not on the size of the table.
 
 ## Security and data
 

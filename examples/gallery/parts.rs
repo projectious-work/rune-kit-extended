@@ -10,7 +10,7 @@ use rune_kit_extended::model::grid::{
     RowSource, ViewConfig,
 };
 use rune_kit_extended::model::time::Date;
-use rune_kit_extended::rune_kit::{Button, Checkbox, Kit};
+use rune_kit_extended::rune_kit::{Button, Checkbox, Kit, SegmentedControl};
 use rune_kit_extended::view::document::{
     DocumentEvent, DocumentLimits, DocumentOutline, DocumentSearch, DocumentState, DocumentView,
 };
@@ -19,6 +19,7 @@ use rune_kit_extended::view::grid::{
 };
 
 use super::Gallery;
+use super::remote::{self, Remote};
 use super::space;
 
 /// How many orders the grid holds.
@@ -36,7 +37,8 @@ const DOCUMENT: &str = include_str!("assets/document.md");
 pub struct Orders(Vec<(Id, [CellValue; 7])>);
 
 impl Orders {
-    fn new() -> Orders {
+    /// This many made-up orders; the same on every platform.
+    pub(super) fn with(count: u64) -> Orders {
         let pick = |list: &[&str], n: u64| {
             let at = usize::try_from(n).unwrap_or(0) % list.len();
             CellValue::Text(list[at].into())
@@ -65,7 +67,7 @@ impl Orders {
             ];
             (Id::new(format!("{i}")), cells)
         };
-        Orders((0..ORDERS).map(row).collect())
+        Orders((0..count).map(row).collect())
     }
 
     fn apply(&mut self, change: &CellChange) {
@@ -92,6 +94,26 @@ impl RowSource for Orders {
     }
 }
 
+/// The columns of the orders.
+pub(super) fn columns() -> Vec<ColumnSpec> {
+    let column = |at: usize, title: &str, width: f32, editor: Editor, aggregate| ColumnSpec {
+        id: Id::new(COLUMNS[at]),
+        title: title.into(),
+        width,
+        editor: (at > 0).then_some(editor),
+        aggregate,
+    };
+    vec![
+        column(0, "Order", 90.0, Editor::Text, None),
+        column(1, "Customer", 150.0, Editor::Text, None),
+        column(2, "City", 130.0, Editor::Text, None),
+        column(3, "Date", 110.0, Editor::Date, None),
+        column(4, "Pieces", 90.0, Editor::Integer, Some(Aggregate::Sum)),
+        column(5, "Amount", 120.0, Editor::Decimal, Some(Aggregate::Sum)),
+        column(6, "Paid", 80.0, Editor::Boolean, None),
+    ]
+}
+
 /// The state of both pages.
 pub struct Parts {
     orders: Orders,
@@ -101,28 +123,15 @@ pub struct Parts {
     said: String,
     document: DocumentState,
     linked: String,
+    /// Whether the page `data-grid` shows the remote rows.
+    is_remote: bool,
+    remote: Remote,
 }
 
 impl Parts {
     pub fn new() -> Parts {
-        let column = |at: usize, title: &str, width: f32, editor: Editor, aggregate| ColumnSpec {
-            id: Id::new(COLUMNS[at]),
-            title: title.into(),
-            width,
-            editor: (at > 0).then_some(editor),
-            aggregate,
-        };
-        let columns = vec![
-            column(0, "Order", 90.0, Editor::Text, None),
-            column(1, "Customer", 150.0, Editor::Text, None),
-            column(2, "City", 130.0, Editor::Text, None),
-            column(3, "Date", 110.0, Editor::Date, None),
-            column(4, "Pieces", 90.0, Editor::Integer, Some(Aggregate::Sum)),
-            column(5, "Amount", 120.0, Editor::Decimal, Some(Aggregate::Sum)),
-            column(6, "Paid", 80.0, Editor::Boolean, None),
-        ];
-        let orders = Orders::new();
-        let mut grid = DataGridState::new("orders", columns);
+        let orders = Orders::with(ORDERS);
+        let mut grid = DataGridState::new("orders", columns());
         // An error stays in the state, which shows it.
         let _ = grid.refresh(&orders);
         let mut document = DocumentState::new("document");
@@ -135,7 +144,17 @@ impl Parts {
             said: "Nothing happened yet".into(),
             document,
             linked: "No link followed yet".into(),
+            is_remote: false,
+            remote: Remote::new(),
         }
+    }
+
+    pub(super) fn remote(&self) -> &Remote {
+        &self.remote
+    }
+
+    pub(super) fn remote_mut(&mut self) -> &mut Remote {
+        &mut self.remote
     }
 
     /// Decides about a proposal and says what happened.
@@ -220,14 +239,35 @@ fn orders_table() -> DataGrid<Gallery, Orders> {
 
 /// Hands a paste of the window to the grid of the page.
 pub fn paste(state: &mut Gallery, text: &str, tx: &mut rune::Tx) {
+    // The remote rows are only read.
+    if state.parts.is_remote {
+        return;
+    }
     orders_table().take_paste(state, text, tx);
+}
+
+/// The control that chooses where the rows of the page come from.
+fn source(state: &Gallery, k: &Kit) -> El {
+    let chosen = Some(usize::from(state.parts.is_remote));
+    SegmentedControl::new(&["Local", "Remote"], chosen)
+        .label("Source of the rows")
+        .key("orders/source")
+        .width(Some(170.0))
+        .segment_key(0, "orders/source/local".to_owned())
+        .segment_key(1, "orders/source/remote".to_owned())
+        .on_pick(|s: &mut Gallery, i, _| s.parts.is_remote = i == 1)
+        .build(k)
 }
 
 /// The page `data-grid`.
 pub fn grid_page(state: &Gallery, k: &Kit) -> El {
+    if state.parts.is_remote {
+        return remote::page(state, k, source(state, k));
+    }
     let report = orders_reported;
     let grouped = !state.parts.grid.config().group.is_empty();
     let switches = row().gap(space::L).items_center().children([
+        source(state, k),
         Checkbox::new(state.parts.accepts)
             .label("Host accepts changes")
             .on_toggle(|s: &mut Gallery| s.parts.accepts = !s.parts.accepts)

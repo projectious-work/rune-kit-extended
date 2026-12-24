@@ -18,6 +18,7 @@ mod platform;
 mod plot_view;
 mod plots;
 mod recording;
+mod remote;
 mod shell;
 mod space;
 mod standard;

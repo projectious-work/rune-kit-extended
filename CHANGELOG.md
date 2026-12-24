@@ -12,7 +12,8 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   keyboard.
 - Data grid providers (`model.grid::RemoteRows`, feature `data-grid`): a remote table read in blocks into a bounded
   cache, with answers in any order, late answers refused, known or unknown total, retry of a failed block
-  (`LoadFailures`), held rows for unanswered edits, and declared capabilities for sorting, filtering and search.
+  (`LoadFailures`), held rows for unanswered edits and the open editor, and declared capabilities for sorting,
+  filtering and search. The gallery page "Data grid" shows 100,000 made-up remote orders.
 - Resource, calendar and roadmap views (`view.planning`, feature `planning`), to read: resources with their load
   against their capacity by day or week, with over-allocation and the tasks that cause it; a month or week of days;
   lanes of tasks over months, quarters or years. `Plan::with_resources` adds resources and assignments of work or of

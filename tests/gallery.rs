@@ -730,6 +730,65 @@ fn the_data_grid_page_folds_groups_and_undoes_an_edit() {
     assert_eq!(shown_text(&rt, "orders/said"), "Folded groups: 1");
 }
 
+/// The page `data-grid` with remote rows; the server holds its answers back.
+fn remote_page(dark: bool) -> Runtime<Gallery> {
+    let mut rt = run(dark);
+    shows(&mut rt, Page::from_id("data-grid").unwrap());
+    click(&mut rt, "orders/source/remote");
+    rt
+}
+
+#[test]
+fn gdp_the_data_grid_page_does_not_show_a_late_answer_after_a_new_sort() {
+    let mut rt = remote_page(false);
+    assert!(
+        has(&rt, "grid-cell", "A-00001"),
+        "answers come at once at first"
+    );
+    click(&mut rt, "remote/hold");
+    // One sort, whose requests wait, and a second that makes them outdated.
+    click(&mut rt, "order");
+    click(&mut rt, "order");
+    assert!(!has(&rt, "grid-cell", "A-00001"), "the rows are dropped");
+    click(&mut rt, "remote/oldest");
+    assert!(shown_text(&rt, "remote/said").starts_with("Thrown away"));
+    assert!(
+        !has(&rt, "grid-cell", "A-00001"),
+        "the old order is not shown"
+    );
+    click(&mut rt, "remote/newest");
+    click(&mut rt, "remote/newest");
+    click(&mut rt, "remote/hold");
+    // Descending by text: A-99999 comes before A-100000.
+    assert!(has(&rt, "grid-cell", "A-99999"));
+}
+
+#[test]
+fn gdp_the_data_grid_page_asks_again_for_a_failed_block() {
+    let mut rt = remote_page(false);
+    click(&mut rt, "remote/hold");
+    click(&mut rt, "order");
+    click(&mut rt, "remote/fail");
+    assert!(has(
+        &rt,
+        "button",
+        "Try again: Rows 1 to 100 could not be loaded: The server did not answer"
+    ));
+    for dark in [false, true] {
+        let mut rt = remote_page(dark);
+        click(&mut rt, "remote/hold");
+        click(&mut rt, "order");
+        click(&mut rt, "remote/fail");
+        let mode = if dark { "dark" } else { "light" };
+        snapshot(&mut rt, &format!("data-grid-remote-{mode}"));
+    }
+    click(&mut rt, "remote/failures/0/retry");
+    click(&mut rt, "remote/oldest");
+    click(&mut rt, "remote/oldest");
+    assert!(has(&rt, "grid-cell", "A-00001"));
+    snapshot(&mut rt, "data-grid-remote-rows");
+}
+
 /// A window tall enough for the whole page `patterns`, so that every control can be clicked.
 fn patterns_page() -> Runtime<Gallery> {
     let mut rt = run_at(false, (1200, 3900));

@@ -1,5 +1,6 @@
 //! What a data grid remembers, and the steps that change it. Nothing here draws.
 
+use std::borrow::Cow;
 use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
 use std::ops::Range;
@@ -107,6 +108,9 @@ pub struct DataGridState {
     /// The lines of the plan that are not folded away, and where the line of a row is.
     lines: Vec<Line>,
     places: BTreeMap<Id, usize>,
+    /// The rows of a provider that are there, by position, which is their line. A provider has no
+    /// `lines`: there is one for each row, and most rows are not there.
+    there: BTreeMap<usize, Id>,
     /// The folded groups.
     folded: BTreeSet<GroupPath>,
     /// The number in the key of each group of the plan, so that a group keeps its key.
@@ -160,6 +164,7 @@ impl DataGridState {
             plan: RowPlan::default(),
             lines: Vec::new(),
             places: BTreeMap::new(),
+            there: BTreeMap::new(),
             folded: BTreeSet::new(),
             numbers: BTreeMap::new(),
             groups_made: 0,
@@ -268,6 +273,10 @@ impl DataGridState {
             plan(source, &self.columns, &self.config)
         };
         match planned {
+            Ok(plan) if self.provided => {
+                self.take_given(plan, source);
+                Ok(())
+            }
             Ok(plan) => {
                 self.take(plan, source);
                 Ok(())
@@ -291,17 +300,36 @@ impl DataGridState {
         (self.row_key(&id) == key).then_some(id)
     }
 
+    /// Tells the source which row has an open editor.
+    pub(super) fn keep_row(&self, source: &impl RowSource) {
+        source.keep(self.editing.as_ref().map(|e| &e.row));
+    }
+
+    /// Takes the plan of a provider; reads the rows that are there and no other. A row that is not
+    /// there may still exist, so the selection stays.
+    fn take_given(&mut self, plan: RowPlan, source: &impl RowSource) {
+        self.error = None;
+        self.plan = plan;
+        self.places.clear();
+        self.there.clear();
+        for row in source.loaded_positions() {
+            let id = source.id(row).clone();
+            self.places.insert(id.clone(), row);
+            self.there.insert(row, id);
+        }
+        let open = self.editing.as_ref();
+        if open.is_some_and(|e| !self.places.contains_key(&e.row)) {
+            self.editing = None;
+        }
+        self.keep_row(source);
+        self.reported = self.selection().into_iter().collect();
+    }
+
     fn take(&mut self, plan: RowPlan, source: &impl RowSource) {
         self.error = None;
-        let existing: BTreeSet<&Id> = (0..source.len())
-            .filter(|row| !self.is_missing(source, *row))
-            .map(|row| source.id(row))
-            .collect();
+        let existing: BTreeSet<&Id> = (0..source.len()).map(|row| source.id(row)).collect();
         let known = self.selection().into_iter().chain(self.cursor_row());
-        let gone: BTreeSet<Id> = known
-            // A row of a provider that is not there may still exist.
-            .filter(|id| !self.provided && !existing.contains(id))
-            .collect();
+        let gone: BTreeSet<Id> = known.filter(|id| !existing.contains(id)).collect();
         if self.cursor_row().is_some_and(|id| gone.contains(&id)) {
             self.table.clear_cursor();
             self.table.clear_anchor();
@@ -318,6 +346,7 @@ impl DataGridState {
         }
         self.plan = plan;
         self.lay_out(source);
+        self.keep_row(source);
         self.reported = self.selection().into_iter().collect();
     }
 
@@ -349,13 +378,9 @@ impl DataGridState {
         for at in shown(&self.plan, &self.folded) {
             let line = match &self.plan.rows[at] {
                 PlanRow::Data { row } => {
-                    let key = if self.is_missing(source, *row) {
-                        format!("u/{row}")
-                    } else {
-                        let id = source.id(*row);
-                        self.places.insert(id.clone(), self.lines.len());
-                        self.row_key(id)
-                    };
+                    let id = source.id(*row);
+                    self.places.insert(id.clone(), self.lines.len());
+                    let key = self.row_key(id);
                     Line {
                         at,
                         depth: inside,
@@ -417,6 +442,7 @@ impl DataGridState {
         if self.editing.as_ref().is_some_and(|e| hidden(&e.row)) {
             self.editing = None;
         }
+        self.keep_row(source);
         true
     }
 
@@ -435,7 +461,11 @@ impl DataGridState {
 
     /// How many lines the table shows.
     pub(super) fn line_count(&self) -> usize {
-        self.lines.len()
+        if self.provided {
+            self.plan.count
+        } else {
+            self.lines.len()
+        }
     }
 
     /// The shown line at this position.
@@ -444,8 +474,13 @@ impl DataGridState {
     }
 
     /// What the plan has at the shown line.
-    pub(super) fn planned(&self, line: usize) -> Option<&PlanRow> {
-        self.plan.rows.get(self.lines.get(line)?.at)
+    pub(super) fn planned(&self, line: usize) -> Option<Cow<'_, PlanRow>> {
+        if self.provided {
+            let row = Cow::Owned(PlanRow::Data { row: line });
+            return (line < self.plan.count).then_some(row);
+        }
+        let line = self.lines.get(line)?;
+        self.plan.rows.get(line.at).map(Cow::Borrowed)
     }
 
     /// How the table is arranged.
@@ -585,6 +620,9 @@ impl DataGridState {
 
     /// Every row of the current lines, as [`Self::selection`] gives them.
     pub(super) fn all_rows(&self) -> Vec<Id> {
+        if self.provided {
+            return self.there.values().cloned().collect();
+        }
         self.in_order(self.lines.iter().map(|line| line.key.as_str()))
     }
 
@@ -608,16 +646,25 @@ impl DataGridState {
     /// Reduces the selection to the line of the cursor, or to nothing when that line is not
     /// shown; `false` when there is nothing to reduce.
     pub(super) fn collapse_selection(&mut self) -> bool {
-        let shown = self
-            .table
-            .cursor()
-            .is_some_and(|key| self.lines.iter().any(|line| line.key == key));
+        let shown = self.table.cursor().is_some_and(|key| self.has_line(key));
         if shown {
             return self.table.selected_len() > 1 && self.select_cursor();
         }
         let any = self.table.cursor().is_some() || self.table.selected_len() > 0;
         self.table.reset_selection();
         any
+    }
+
+    /// Whether a shown line has this key.
+    fn has_line(&self, key: &str) -> bool {
+        if !self.provided {
+            return self.lines.iter().any(|line| line.key == key);
+        }
+        let missing = key.strip_prefix("u/").and_then(|n| n.parse::<usize>().ok());
+        missing.is_some_and(|n| n < self.plan.count && !self.there.contains_key(&n))
+            || self
+                .row_of(key)
+                .is_some_and(|id| self.places.contains_key(&id))
     }
 
     /// The row and column of the cursor.
@@ -629,8 +676,15 @@ impl DataGridState {
         self.row_of(self.table.cursor()?)
     }
 
-    pub(super) fn line_key(&self, line: usize) -> &str {
-        self.lines.get(line).map_or("", |l| l.key.as_str())
+    pub(super) fn line_key(&self, line: usize) -> Cow<'_, str> {
+        if self.provided {
+            return match self.there.get(&line) {
+                Some(id) => Cow::Owned(self.row_key(id)),
+                None if line < self.plan.count => Cow::Owned(format!("u/{line}")),
+                None => Cow::Borrowed(""),
+            };
+        }
+        Cow::Borrowed(self.lines.get(line).map_or("", |l| l.key.as_str()))
     }
 
     /// The visible columns in order.
@@ -654,10 +708,11 @@ impl DataGridState {
         delimiter: Delimiter,
         options: WriteOptions,
     ) -> String {
-        let rows = self.plan.rows.iter().filter_map(|row| match row {
+        let listed = self.plan.rows.iter().filter_map(|row| match row {
             PlanRow::Data { row } => Some(*row),
             PlanRow::Group { .. } => None,
         });
+        let rows = listed.chain(self.there.keys().copied());
         // After a failed refresh the plan is of other data, and the grid shows none of it.
         let rows = rows.filter(|row| self.error.is_none() && *row < source.len());
         let rows: Vec<usize> = rows.filter(|row| !self.is_missing(source, *row)).collect();
@@ -673,14 +728,10 @@ impl DataGridState {
 
     /// Moves the cursor to the first or last line and selects it.
     pub(super) fn edge_row(&mut self, last: bool, tx: &mut Tx) -> bool {
-        let line = if last {
-            self.lines.last()
-        } else {
-            self.lines.first()
-        };
-        let Some(line) = line.map(|l| l.key.clone()) else {
+        let Some(count) = self.line_count().checked_sub(1) else {
             return false;
         };
+        let line = self.line_key(if last { count } else { 0 }).into_owned();
         self.table.reveal(line, tx);
         true
     }
@@ -808,6 +859,7 @@ impl DataGridState {
             text: edit,
             invalid: false,
         });
+        self.keep_row(source);
         true
     }
 
@@ -825,8 +877,8 @@ impl DataGridState {
 
     /// The position in the source of a planned row.
     fn source_row(&self, id: &Id) -> Option<usize> {
-        match self.planned(*self.places.get(id)?)? {
-            PlanRow::Data { row } => Some(*row),
+        match *self.planned(*self.places.get(id)?)? {
+            PlanRow::Data { row } => Some(row),
             PlanRow::Group { .. } => None,
         }
     }
@@ -903,7 +955,7 @@ impl DataGridState {
         lines.sort_unstable();
         let rows: Vec<usize> = lines
             .iter()
-            .filter_map(|line| match self.planned(*line) {
+            .filter_map(|line| match self.planned(*line).as_deref() {
                 Some(PlanRow::Data { row }) => Some(*row),
                 _ => None,
             })
@@ -926,8 +978,9 @@ impl DataGridState {
             return Vec::new();
         };
         let from = self.places.get(&row).copied().unwrap_or(usize::MAX);
-        let rows: Vec<usize> = (from.min(self.lines.len())..self.lines.len())
-            .filter_map(|line| match self.planned(line) {
+        let count = self.line_count();
+        let rows: Vec<usize> = (from.min(count)..count)
+            .filter_map(|line| match self.planned(line).as_deref() {
                 Some(PlanRow::Data { row }) => Some(*row),
                 _ => None,
             })

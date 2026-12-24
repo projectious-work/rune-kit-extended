@@ -112,7 +112,10 @@ impl<S: 'static, R: RowSource + 'static> Link<S, R> {
     pub(super) fn with<T>(&self, s: &mut S, step: impl FnOnce(&mut DataGridState, &R) -> T) -> T {
         let empty = DataGridState::new("", Vec::new());
         let mut state = std::mem::replace((self.get_mut)(s), empty);
-        let out = step(&mut state, (self.source)(s));
+        let source = (self.source)(s);
+        let out = step(&mut state, source);
+        // The step may have closed the editor.
+        state.keep_row(source);
         *(self.get_mut)(s) = state;
         out
     }
@@ -184,7 +187,7 @@ impl<S: 'static, R: RowSource + 'static> Link<S, R> {
             return false;
         }
         if self.editors.contains_key(&editing.column) {
-            (self.get_mut)(s).editing = None;
+            self.close_editor(s);
             return false;
         }
         self.leave(s, tx);
@@ -194,6 +197,14 @@ impl<S: 'static, R: RowSource + 'static> Link<S, R> {
         }
         tx.focus_when_shown(format!("{}/editor", state.key), false);
         true
+    }
+
+    /// Closes the editor without a change.
+    fn close_editor(&self, s: &mut S) {
+        self.with(s, |state, source| {
+            state.editing = None;
+            state.keep_row(source);
+        });
     }
 
     fn edited(&self, s: &mut S, changes: Vec<CellChange>, tx: &mut Tx) {
@@ -320,7 +331,7 @@ impl<S: 'static, R: RowSource + 'static> Link<S, R> {
                 let change = self.with(s, DataGridState::commit);
                 self.edited(s, change.into_iter().collect(), tx);
             }
-            Key::Escape => (self.get_mut)(s).editing = None,
+            Key::Escape => self.close_editor(s),
             _ => return false,
         }
         let state = (self.get_mut)(s);

@@ -4,7 +4,7 @@
 //! The library carries out no request: [`RemoteRows::need`] names the blocks to fetch, and the host
 //! hands each answer back to [`RemoteRows::answer`] or [`RemoteRows::fail`].
 
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::collections::{BTreeMap, BTreeSet};
 use std::ops::RangeInclusive;
 
@@ -232,6 +232,8 @@ pub struct RemoteRows {
     /// The row that was read or needed last: what is in view.
     view: Cell<usize>,
     requests: u64,
+    /// The row with an open editor in the grid.
+    editing: RefCell<Option<Id>>,
     /// The identity of a row that is not there, so that `id` cannot fail.
     none: Id,
 }
@@ -254,6 +256,7 @@ impl RemoteRows {
             end: 0,
             view: Cell::new(0),
             requests: 0,
+            editing: RefCell::default(),
             none: Id::new(""),
         }
     }
@@ -615,8 +618,11 @@ impl RemoteRows {
         gone
     }
 
+    /// The blocks that stay: those with an unanswered edit or the open editor.
     fn held_blocks(&self) -> BTreeSet<usize> {
-        let places = self.held.keys().filter_map(|id| self.places.get(id));
+        let editing = self.editing.borrow();
+        let rows = self.held.keys().chain(editing.as_ref());
+        let places = rows.filter_map(|id| self.places.get(id));
         places.map(|at| at / self.limits.block).collect()
     }
 
@@ -667,7 +673,15 @@ impl RowSource for RemoteRows {
     }
 
     fn value(&self, row: usize, column: &Id) -> CellValue {
-        self.view.set(row);
+        // The row of an open editor is drawn also while it is far away; it does not say what is in
+        // view.
+        let editing = self.editing.borrow();
+        let edited = self
+            .row(row)
+            .is_some_and(|r| editing.as_ref() == Some(&r.id));
+        if !edited {
+            self.view.set(row);
+        }
         let at = self.columns.iter().position(|c| c == column);
         let value = self.row(row).and_then(|row| row.values.get(at?));
         value.cloned().unwrap_or(CellValue::Missing)
@@ -675,6 +689,20 @@ impl RowSource for RemoteRows {
 
     fn is_loaded(&self, row: usize) -> bool {
         self.row(row).is_some()
+    }
+
+    fn loaded_positions(&self) -> Vec<usize> {
+        let size = self.limits.block;
+        let of = |(number, rows): (&usize, &Vec<Option<RemoteRow>>)| {
+            let first = number * size;
+            let there = rows.iter().enumerate().filter(|(_, row)| row.is_some());
+            there.map(move |(at, _)| first + at).collect::<Vec<_>>()
+        };
+        self.blocks.iter().flat_map(of).collect()
+    }
+
+    fn keep(&self, row: Option<&Id>) {
+        self.editing.replace(row.cloned());
     }
 
     fn is_failed(&self, row: usize) -> bool {
