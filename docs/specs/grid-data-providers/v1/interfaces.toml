@@ -21,7 +21,7 @@ shapes = [
   "BlockRequest { request_id, first, count, query: Query { sort, filters, search } }",
   "Block { rows: Vec<RemoteRow { id, values }>, total: Option<usize> }; values in the order of the columns",
   "LoadFailure { first, count, reason: FailureReason::{Host(String), Refused(BlockError)} }",
-  "BlockError::{TooManyRows, Shape { row }, Duplicate { id }}, codes limit_exceeded, invalid_block, duplicate_id",
+  "BlockError::{TooManyRows, Malformed { row }, Duplicate { id }}, codes limit_exceeded, invalid_block, duplicate_id",
   "Capabilities { sort, filter, search }; default none; Capabilities::ALL",
 ]
 limits = [
