@@ -21,7 +21,7 @@ builder = [
 ]
 overlay = "Overlay { id: Id, title: String, average: Average }"
 average = ["Simple(n): mean of the last n closes", "Exponential(n): factor 2/(n+1), started with the simple mean of the first n"]
-function = "moving_average(closes: impl Iterator<Item = f64>, Average) -> Vec<Option<f64>>"
+function = "moving_average(closes: &[f64], Average) -> Vec<Option<f64>>"
 
 [errors]
 order = "periods by position, then overlays"
@@ -47,6 +47,8 @@ function = "FinancialSpec::mark(first: usize, last: usize) -> Option<PeriodMark>
 # --- Module view.charts ---
 [marks]
 least_slot = "7 points"
+groups = "steps of about a fifth: 1 to 10, 12, 14 and so on"
+averages = "written with the decimal places of the closes, between 2 and 8, unless the host formats prices"
 
 [financial_state]
 methods = [
