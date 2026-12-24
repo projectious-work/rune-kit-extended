@@ -28,6 +28,8 @@ fn state() -> Result<StatisticalState, ModelError> {
     let mut state = StatisticalState::new("statistics", spec)?;
     // A story has no input, which would tell the plot its size.
     state.resize(PLOT[0], PLOT[1], 1.0);
+    // Nor a layout, which would tell where the texts on the marks stand.
+    state.plot_box = CHART;
     Ok(state)
 }
 

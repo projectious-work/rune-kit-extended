@@ -7,8 +7,9 @@ use crate::model::chart::{
 };
 use crate::model::plot::{Axis, Viewport, Window};
 
-/// The room above and below the values, as a part of their height.
-const HEADROOM: f64 = 0.05;
+/// The room above and below the values, as a part of their height: a value above the tallest bar
+/// needs a line.
+const HEADROOM: f64 = 0.1;
 
 /// What the axes of a chart show.
 #[derive(Clone, Debug)]
