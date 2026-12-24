@@ -10,8 +10,8 @@ added = ["Zone::instant_of_wall(wall_ms) -> Option<Instant>: of a time in a gap 
 change = "PlanChange::{Time { task, before: Timing, after: Timing }, Progress { task, before: f64, after: f64 }, Link(Dependency), Unlink(Dependency)}"
 change_methods = ["inverse() -> PlanChange", "tasks() -> Vec<&Id>: the task, or both ends of the dependency"]
 plan_methods_added = ["applied(&PlanChange) -> Result<Plan, ModelError>", "cycle_with(extra: &[(Id, Id)], from: &Id, to: &Id) -> Option<Vec<Id>>", "contradicted(&Zone, &PlanChange) -> Vec<Id>"]
-shift = "shift(Timing, Part::{Move, Start, End}, delta_wall_ms, step_ms, &Zone) -> Option<Timing>"
-grips = "Grips::new(left, right, done, Kind, size) with at(x) -> Option<Grip::{Move, Start, End, Progress, LinkStart, LinkEnd}>"
+shift = "shift(Timing, Part::{Move, Start, End}, (delta_wall_ms, step_ms), &Zone) -> Option<Timing>"
+grips = "Grips::new([left, right], done, Kind, size) with at(x) -> Option<Grip::{Move, Start, End, Progress, LinkStart, LinkEnd}>"
 
 [gantt_view]
 builder_added = ["editable(bool)", "locked(ids)"]
@@ -34,3 +34,11 @@ finish = "Enter: propose. Escape: cancel, or dismiss a message"
 
 [keys_of_elements]
 keys = "<key>/toolbar/edit/<move|start|end|progress|link|unlink>, <key>/toolbar/<less|more|previous|next|type|apply|cancel>, <key>/preview, <key>/notice, <key>/notice/dismiss"
+
+# Pictures of view.stories (RKA-052). They make their own data and take no input.
+[view_stories]
+ids = ["planning.gantt.editing"]
+
+# The texts, as fields of `Messages`; the code names each one.
+[message_fields]
+fields = "the fields of Messages that start with gantt_ and are used by editing, from gantt_edit_bar to gantt_locked"
