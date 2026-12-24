@@ -22,9 +22,9 @@ use crate::view::tokens::{ChartTokens, PlanningTokens, measures};
 
 /// The widths of a column of time and of the names.
 pub(super) const COLUMN: f32 = 108.0;
-const NAMES: f32 = 168.0;
+pub(super) const NAMES: f32 = 168.0;
 /// Where the capacity stands on the bar of a cell, as a share of its width.
-const LIMIT: f32 = 0.7;
+pub(super) const LIMIT: f32 = 0.7;
 
 type Ties<S> = Link<S, ResourceState, ResourceEvent>;
 

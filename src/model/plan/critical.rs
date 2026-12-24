@@ -135,6 +135,8 @@ struct Edge {
     from: Side,
     to: Side,
     lag: i64,
+    /// Both tasks are told in days, so that whole days of the lag are working days.
+    days: bool,
     dependency: Option<usize>,
 }
 
@@ -162,7 +164,10 @@ struct Node {
     whole_days: bool,
     /// The earliest start before any dependency.
     floor: i64,
+    /// Its working time; of a task of days, that of the days it has in the plan.
     length: i64,
+    /// Of a task of days without children, how many working days it takes, wherever it stands.
+    days: Option<i64>,
     early: [i64; 2],
     late: [i64; 2],
     free: i64,
@@ -175,22 +180,39 @@ impl Node {
             whole_days: false,
             floor: NEVER,
             length: 0,
+            days: None,
             early: [NEVER; 2],
             late: [0; 2],
             free: 0,
         }
     }
 
-    fn up(&self, at: i64) -> i64 {
+    fn up(&self, axis: &Axis, at: i64) -> i64 {
+        if self.whole_days { axis.day_up(at) } else { at }
+    }
+
+    fn down(&self, axis: &Axis, at: i64) -> i64 {
         if self.whole_days {
-            down_to_day(at.saturating_add(DAY_MS - 1))
+            axis.day_down(at)
         } else {
             at
         }
     }
 
-    fn down(&self, at: i64) -> i64 {
-        if self.whole_days { down_to_day(at) } else { at }
+    /// When it finishes if it starts at `start`.
+    fn finish_after(&self, axis: &Axis, start: i64) -> i64 {
+        match self.days {
+            Some(days) => axis.days_on(start, days),
+            None => start.saturating_add(self.length),
+        }
+    }
+
+    /// When it starts if it finishes at `finish`.
+    fn start_before(&self, axis: &Axis, finish: i64) -> i64 {
+        match self.days {
+            Some(days) => axis.days_on(finish, -days),
+            None => finish.saturating_sub(self.length),
+        }
     }
 
     /// Whether an edge tied to this side can still move the node.
@@ -207,8 +229,15 @@ impl Node {
     }
 }
 
-fn down_to_day(at: i64) -> i64 {
-    at.div_euclid(DAY_MS) * DAY_MS
+/// The position `lag` milliseconds of working time after `at`. Between tasks of days a day of
+/// lag is a working day, however many hours it has.
+fn later(axis: &Axis, at: i64, lag: i64, days: bool) -> i64 {
+    if days {
+        let whole = axis.days_on(at, lag / DAY_MS);
+        whole.saturating_add(lag % DAY_MS)
+    } else {
+        at.saturating_add(lag)
+    }
 }
 
 fn side(at: [i64; 2], side: Side) -> i64 {
@@ -227,6 +256,7 @@ fn leaf(shown: Scheduled, span: Span, axis: &Axis, as_of: Option<i64>) -> Node {
         length: end - start,
         ..Node::of(State::Open)
     };
+    node.days = node.whole_days.then(|| axis.days_between(start, end));
     if shown.progress >= 1.0 {
         node.state = State::Finished;
         node.early = [start, end];
@@ -236,9 +266,14 @@ fn leaf(shown: Scheduled, span: Span, axis: &Axis, as_of: Option<i64>) -> Node {
         if shown.progress > 0.0 && node.length > 0 {
             node.state = State::Started;
             // Rounded to milliseconds first, so that 40 % of five days are two days.
-            let left = (node.length as f64 * (1.0 - shown.progress)).round() as i64;
-            node.length = node.up(left);
-            node.early = [start, start.max(as_of) + node.length];
+            let open = 1.0 - shown.progress;
+            if let Some(days) = node.days {
+                let left = ((days * DAY_MS) as f64 * open).round() as i64;
+                node.days = Some((left + DAY_MS - 1) / DAY_MS);
+            } else {
+                node.length = (node.length as f64 * open).round() as i64;
+            }
+            node.early = [start, node.finish_after(axis, start.max(as_of))];
         } else {
             node.floor = start.max(as_of);
         }
@@ -307,6 +342,7 @@ impl Graph {
                     from: at,
                     to: at,
                     lag: 0,
+                    days: false,
                     dependency: None,
                 });
             }
@@ -343,7 +379,7 @@ impl Graph {
     }
 
     /// Adds the dependencies; returns the positions of those that are not taken (`CRP-031`).
-    fn link(&mut self, plan: &Plan) -> Vec<usize> {
+    fn link(&mut self, plan: &Plan, shown: &[Scheduled]) -> Vec<usize> {
         let ranges = ranges(plan);
         let inside =
             |a: usize, b: usize| ranges[b][0] <= ranges[a][0] && ranges[a][0] < ranges[b][1];
@@ -373,6 +409,7 @@ impl Graph {
                 from: first,
                 to: second,
                 lag: dependency.lag() * MINUTE_MS,
+                days: in_days(shown, from, to),
                 dependency: Some(at),
             });
         }
@@ -432,7 +469,7 @@ impl Graph {
             .collect()
     }
 
-    fn forward(&mut self, order: &[usize]) {
+    fn forward(&mut self, order: &[usize], axis: &Axis) {
         for &at in order {
             let mut node = self.nodes[at];
             if matches!(node.state, State::Finished | State::Absent) {
@@ -441,27 +478,27 @@ impl Graph {
             let (mut start, mut finish) = (node.floor, node.early[1]);
             for &edge in &self.into[at] {
                 let edge = self.edges[edge];
-                let bound =
-                    side(self.nodes[edge.nodes[0]].early, edge.from).saturating_add(edge.lag);
+                let from = side(self.nodes[edge.nodes[0]].early, edge.from);
+                let bound = later(axis, from, edge.lag, edge.days);
                 match edge.to {
                     Side::Start => start = start.max(bound),
                     Side::Finish => {
-                        start = start.max(bound.saturating_sub(node.length));
+                        start = start.max(node.start_before(axis, bound));
                         finish = finish.max(bound);
                     }
                 }
             }
             node.early = if node.state == State::Started {
-                [node.early[0], node.up(finish)]
+                [node.early[0], node.up(axis, finish)]
             } else {
-                let start = node.up(start);
-                [start, start.saturating_add(node.length)]
+                let start = node.up(axis, start);
+                [start, node.finish_after(axis, start)]
             };
             self.nodes[at] = node;
         }
     }
 
-    fn backward(&mut self, order: &[usize], end: i64) {
+    fn backward(&mut self, order: &[usize], end: i64, axis: &Axis) {
         for &at in order.iter().rev() {
             let mut node = self.nodes[at];
             if matches!(node.state, State::Finished | State::Absent) {
@@ -477,42 +514,51 @@ impl Graph {
                 if !node.moves(edge.from) || !to.moves(edge.to) {
                     continue;
                 }
-                let limit = side(to.late, edge.to).saturating_sub(edge.lag);
-                let length = match edge.from {
-                    Side::Start => node.length,
-                    Side::Finish => 0,
-                };
-                finish = finish.min(limit.saturating_add(length));
+                let limit = later(axis, side(to.late, edge.to), -edge.lag, edge.days);
+                finish = finish.min(match edge.from {
+                    Side::Start => node.finish_after(axis, limit),
+                    Side::Finish => limit,
+                });
                 let behind = if to.state == State::Gate { to.free } else { 0 };
-                free = free.min(self.gap(&edge).saturating_add(behind));
+                free = free.min(self.gap(&edge, axis).saturating_add(behind));
             }
-            let finish = node.down(finish);
+            let finish = node.down(axis, finish);
             node.late = match node.state {
                 State::Started => [node.early[0], finish],
-                _ => [finish.saturating_sub(node.length), finish],
+                _ => [node.start_before(axis, finish), finish],
             };
-            node.free = node.down(free);
+            let free_to = node.early[1].saturating_add(free);
+            node.free = node.down(axis, free_to).saturating_sub(node.early[1]);
             self.nodes[at] = node;
         }
     }
 
     /// The room that an edge leaves in the earliest times.
-    fn gap(&self, edge: &Edge) -> i64 {
+    fn gap(&self, edge: &Edge, axis: &Axis) -> i64 {
         let [from, to] = edge.nodes.map(|n| self.nodes[n]);
-        side(to.early, edge.to)
-            .saturating_sub(edge.lag)
-            .saturating_sub(side(from.early, edge.from))
+        let bound = later(axis, side(from.early, edge.from), edge.lag, edge.days);
+        side(to.early, edge.to).saturating_sub(bound)
     }
 
     /// Whether the edge of a dependency joins two critical nodes without room between them.
-    fn drives(&self, edge: &Edge) -> bool {
+    fn drives(&self, edge: &Edge, axis: &Axis) -> bool {
         let [from, to] = edge.nodes.map(|n| self.nodes[n]);
-        from.moves(edge.from)
-            && to.moves(edge.to)
-            && from.total() == 0
-            && to.total() == 0
-            && from.down(self.gap(edge)) == 0
+        from.moves(edge.from) && to.moves(edge.to) && from.total() == 0 && to.total() == 0 && {
+            let gap = self.gap(edge, axis);
+            let bound = later(axis, side(from.early, edge.from), edge.lag, edge.days);
+            // Of a first task of days, less than a working day of room is none.
+            if from.whole_days {
+                gap >= 0 && bound.saturating_add(gap) < axis.days_on(bound, 1)
+            } else {
+                gap == 0
+            }
+        }
     }
+}
+
+/// Whether a lag between these two tasks counts whole days as working days.
+fn in_days(shown: &[Scheduled], from: usize, to: usize) -> bool {
+    !shown[from].timed && !shown[to].timed
 }
 
 /// For each task its place in the depth-first order and the place after its last descendant.
@@ -539,7 +585,12 @@ fn level(total: Option<i64>, near_minutes: u32) -> SlackLevel {
 }
 
 /// The span of two points of working time on the wall clock; one point if they are the same.
-fn wall(axis: &Axis, [start, finish]: [i64; 2]) -> Result<Span, ModelError> {
+/// With `days`, the whole days between them.
+fn wall(axis: &Axis, [start, finish]: [i64; 2], days: bool) -> Result<Span, ModelError> {
+    if days {
+        let [start_ms, end_ms] = axis.day_span([start, finish])?;
+        return Ok(Span { start_ms, end_ms });
+    }
     let start_ms = axis.start_of(start)?;
     let end_ms = if finish > start {
         axis.finish_of(finish)?
@@ -560,8 +611,8 @@ fn entry(node: Node, given: Span, axis: &Axis, near: u32) -> Result<TaskSlack, M
             level: SlackLevel::Finished,
         });
     }
-    let mut early = wall(axis, node.early)?;
-    let mut late = wall(axis, node.late)?;
+    let mut early = wall(axis, node.early, node.whole_days)?;
+    let mut late = wall(axis, node.late, node.whole_days)?;
     if node.state == State::Started {
         // The start is the given one, also where it is not a working time.
         early.start_ms = given.start_ms;
@@ -639,7 +690,8 @@ fn contradicted(plan: &Plan, shown: &[Scheduled], axis: &Axis) -> Vec<Id> {
                 DependencyKind::FinishToFinish => (first.end_ms, second.end_ms),
                 DependencyKind::StartToFinish => (first.start_ms, second.end_ms),
             };
-            let least = axis.working(bound) + dependency.lag() * MINUTE_MS;
+            let lag = dependency.lag() * MINUTE_MS;
+            let least = later(axis, axis.working(bound), lag, in_days(shown, from, to));
             (axis.working(value) < least).then(|| dependency.id().clone())
         })
         .collect()
@@ -664,18 +716,18 @@ impl Plan {
         let shown = self.schedule(zone);
         let as_of = rules.as_of.map(|d| axis.working(d.day_number() * DAY_MS));
         let mut graph = Graph::new(self, &shown, &axis, as_of);
-        let ignored = graph.link(self);
+        let ignored = graph.link(self, &shown);
         let order = graph.order(self)?;
-        graph.forward(&order);
+        graph.forward(&order, &axis);
         let leaves = (0..self.tasks().len()).map(|t| &graph.nodes[2 * t]);
         let end = leaves
             .filter(|n| !matches!(n.state, State::Gate | State::Absent))
             .map(|n| n.early[1])
             .max();
-        graph.backward(&order, end.unwrap_or(0));
+        graph.backward(&order, end.unwrap_or(0), &axis);
         let tasks = entries(self, &shown, &graph, &axis, rules.near_minutes)?;
         let id = |at: usize| self.dependencies()[at].id().clone();
-        let driving = graph.edges.iter().filter(|e| graph.drives(e));
+        let driving = graph.edges.iter().filter(|e| graph.drives(e, &axis));
         let mut critical: Vec<usize> = driving.filter_map(|e| e.dependency).collect();
         critical.sort_unstable();
         Ok(CriticalPath {

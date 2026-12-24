@@ -5,6 +5,13 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added (capacity analysis)
+
+- Work calendars may state working hours per weekday and exceptions per date; without them nothing changes. The
+  critical path counts them for timed tasks.
+- `Capacity` and `CapacityView`: utilization and over-allocation of resources and groups per day, week or month, with
+  the causing tasks (feature `planning`).
+
 ### Fixed
 
 - The first append to a chart whose viewport the user has changed keeps that viewport: the chart starts paused.

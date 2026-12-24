@@ -3,7 +3,8 @@
 //! A [`Plan`] is valid by construction. It is data only: [`Plan::schedule`] computes where its
 //! tasks stand in a time zone, and [`draw`] which shapes show them. [`Plan::with_resources`] adds
 //! who works on them; [`Loads`] adds up that work, [`lay_week`] lays out a week of a calendar and
-//! [`pack`] the rows of a roadmap (`planning-views`);
+//! [`pack`] the rows of a roadmap (`planning-views`); [`Capacity`] sets the work against capacity
+//! that changes over time (`capacity-analysis`);
 //! [`Network`] lays out the dependencies as a network (`task-network`). [`Plan::critical_path`] says
 //! which tasks delay the end (`critical-path`). A [`Baseline`] holds planned dates to
 //! compare a plan against (`gantt-view`).
@@ -15,6 +16,7 @@ use crate::model::time::{Date, Instant};
 
 mod axis;
 mod baseline;
+mod capacity;
 mod critical;
 mod edit;
 mod grips;
@@ -31,6 +33,8 @@ mod tests;
 #[cfg(test)]
 mod tests_baseline;
 #[cfg(test)]
+mod tests_capacity;
+#[cfg(test)]
 mod tests_critical;
 #[cfg(test)]
 mod tests_edit;
@@ -42,6 +46,10 @@ mod tests_props;
 mod tests_views;
 
 pub use baseline::{Baseline, MOST_PLANNED, Planned, baseline_marks, deviation};
+pub use capacity::{
+    Allocation, Capacity, CapacityRules, Figures, Group, Line, LineKey, MOST_LOAD_DAYS, OverDay,
+    Period,
+};
 pub use critical::{CriticalPath, SlackLevel, SlackRules, TaskSlack};
 pub use edit::{Part, PlanChange, shift};
 pub use grips::{Grip, Grips};
