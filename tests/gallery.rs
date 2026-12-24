@@ -1110,6 +1110,8 @@ fn liv_the_controls_of_the_live_chart_work_and_it_is_drawn() {
         settle(&mut rt);
         assert_eq!(rt.next_wake(), None);
         snapshot(&mut rt, &format!("charts-live-{}", appearance.id()));
+    }
+}
 
 #[test]
 fn dbl_the_page_documents_shows_a_chart_a_plan_and_a_refused_block() {
