@@ -24,6 +24,14 @@ which prevails for them.
   by its date and time of day in that zone.
 - **GNT-010** A work calendar SHALL say for each date whether it is a working day, from the working weekdays and the
   holidays that the host gives (`RKE-064`).
+- **GNT-011** A `Baseline` SHALL hold a name and planned dates by task identity, apart from the plan. Creating it
+  SHALL report, in this order, more than 100,000 entries, a task dated twice and dates that end before they start, or
+  at it without being a milestone.
+- **GNT-012** An entry of a task that the plan does not have SHALL be ignored, and the baseline SHALL tell how many
+  there are.
+- **GNT-013** The deviation of a task SHALL be the calendar days by which its first and its last day are after the
+  planned ones, negative where earlier, in the time zone of the view.
+- **GNT-014** No change of the plan, dragging or accepted edit SHALL change a baseline (`RKE-038`).
 
 ## View
 
@@ -48,6 +56,9 @@ which prevails for them.
 - **GNT-028** Items that the host marks as pending SHALL have an outline in the pending color and say so in their name
   (`RKA-085`).
 - **GNT-029** While data are loading, empty or failed, the view SHALL show the preset of `view.patterns`.
+- **GNT-050** Where a baseline is set and shown, a task that it dates SHALL have a thin bar at the foot of its row,
+  below its own, a planned milestone a small diamond there, so that they differ by place and form and not only by
+  color. A task that it does not date SHALL have neither.
 
 ## Interaction
 
@@ -55,8 +66,10 @@ which prevails for them.
 - **GNT-031** Every action by pointer SHALL also be possible by keyboard. Dragging the axis pans it; dragging the
   thumb scrolls the rows.
 - **GNT-032** Each completed action SHALL report the events of `GanttEvent`: one for each kind of committed state that
-  it changed. A drag reports when it ends.
+  it changed. A drag reports when it ends; a cancelled drag of the thumb goes back and reports nothing.
 - **GNT-033** The view SHALL change no task.
+- **GNT-051** Only where a baseline is set, the toolbar SHALL have a button that shows and hides it, reported as
+  `BaselineShown`. It is shown until the user hides it.
 
 ## Assistive technology
 
@@ -67,6 +80,8 @@ which prevails for them.
 - **GNT-042** Moving by keyboard SHALL announce the new current row (`RKA-045`).
 - **GNT-043** Task, summary task and milestone SHALL differ by shape and by name, not only by color.
 - **GNT-044** Every text SHALL come from `Messages`; dates SHALL be replaceable by the host (`RKA-041`).
+- **GNT-052** Where a baseline is shown, the name of a row that it dates SHALL say the name of the baseline, the
+  planned dates and the deviation of start and end in days (`GNT-013`).
 
 ## Security and data
 
