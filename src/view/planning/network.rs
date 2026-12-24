@@ -19,6 +19,9 @@ use crate::view::patterns::loadable;
 use crate::view::render::{clip, clipped, lines_in, plan_input};
 use crate::view::tokens::{ChartTokens, PlanningTokens, measures};
 
+/// The zoom from which a box has its dates.
+const DATES_ZOOM: f32 = 0.8;
+
 type Ties<S> = Link<S, NetworkState, NetworkEvent>;
 type Act<S> = fn(&Ties<S>, &mut S, &mut Tx);
 /// A button of the toolbar: its text, the end of its key, whether it is pressed, whether it can
@@ -308,9 +311,14 @@ fn node_el<S>(link: &Ties<S>, state: &NetworkState, kit: &Kit, node: usize) -> E
         .fill(kit.c.bg_base)
         .border(width, color)
         .radius(layout.shape.control);
+    // Room between title and bar where no dates stand between them and fill the box.
+    let gap = match state.zoom() {
+        zoom if zoom < DATES_ZOOM => layout.space.control,
+        _ => 0.0,
+    };
     let mut out = clipped(frame, layout.shape.control)
         .justify_center()
-        .gap(layout.space.control * state.zoom())
+        .gap(gap)
         .px(layout.space.related * state.zoom());
     if selected {
         let selection = kit.ext::<ChartTokens>().selection;
@@ -324,7 +332,7 @@ fn node_el<S>(link: &Ties<S>, state: &NetworkState, kit: &Kit, node: usize) -> E
             .min_w(0.0);
         out = out.child(row().min_w(0.0).a11y_hidden().child(line));
     }
-    if state.zoom() >= 0.8 {
+    if state.zoom() >= DATES_ZOOM {
         let done = format!("{:.0}%", scheduled.progress * 100.0);
         let dates = format!("{} · {done}", when(scheduled, &link.messages, &link.dates));
         let line = words(kit, dates)

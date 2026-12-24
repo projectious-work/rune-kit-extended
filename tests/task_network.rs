@@ -631,7 +631,7 @@ fn pictures_of_the_network_in_light_and_dark() {
     let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("target/gallery/task-network");
     for dark in [false, true] {
         let theme = if dark { "dark" } else { "light" };
-        for name in ["plain", "selected", "link", "only", "list", "far"] {
+        for name in ["plain", "selected", "link", "only", "list", "far", "near"] {
             let mut app = marked();
             app.dark = dark;
             let mut rt = run(app);
@@ -643,6 +643,7 @@ fn pictures_of_the_network_in_light_and_dark() {
                 }
                 "only" => click(&mut rt, "net/toolbar/only"),
                 "list" => click(&mut rt, "net/toolbar/list"),
+                "near" => (0..1).for_each(|_| click(&mut rt, "net/toolbar/zoom-in")),
                 "far" => (0..3).for_each(|_| click(&mut rt, "net/toolbar/zoom-out")),
                 _ => {}
             }

@@ -15,6 +15,7 @@ mod charts;
 mod data;
 mod dates;
 mod delivery;
+mod diagrams;
 mod inputs;
 mod inspector;
 mod kit;
@@ -127,6 +128,7 @@ pub struct Gallery {
     board: board::Sprint,
     network: Option<network::Dependencies>,
     inputs: inputs::Inputs,
+    diagrams: diagrams::Diagrams,
     planning: planning::Planning,
     workbench: Option<Workbench>,
     benches: Benches,
@@ -176,6 +178,7 @@ impl Gallery {
             board: board::Sprint::new(),
             network,
             inputs: inputs::Inputs::new(),
+            diagrams: diagrams::Diagrams::new(),
             workbench: Workbench::new(),
             benches,
             // A unit struct only where Rune has no player.
