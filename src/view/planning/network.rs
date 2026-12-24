@@ -16,7 +16,7 @@ use crate::model::plot::{PaintRole, PlotInput, Primitive, StrokePattern};
 use crate::model::time::Date;
 use crate::view::messages::{Messages, fill};
 use crate::view::patterns::loadable;
-use crate::view::render::{clip, lines_in, plan_input};
+use crate::view::render::{clip, clipped, lines_in, plan_input};
 use crate::view::tokens::{ChartTokens, PlanningTokens, measures};
 
 type Ties<S> = Link<S, NetworkState, NetworkEvent>;
@@ -296,7 +296,7 @@ fn node_el<S>(link: &Ties<S>, state: &NetworkState, kit: &Kit, node: usize) -> E
     };
     let mark = if critical { "! " } else { "" };
     let title = format!("{mark}{kind}{}", task.title());
-    let mut out = col()
+    let frame = col()
         .key(format!("{}/task/{}", state.key, task.id()))
         .role("option")
         .label(task_name(state, at, &link.messages, &link.dates))
@@ -305,8 +305,8 @@ fn node_el<S>(link: &Ties<S>, state: &NetworkState, kit: &Kit, node: usize) -> E
         .size(w, h)
         .fill(kit.c.bg_base)
         .border(width, color)
-        .radius(layout.shape.control)
-        .clip_rounded(layout.shape.control)
+        .radius(layout.shape.control);
+    let mut out = clipped(frame, layout.shape.control)
         .justify_center()
         .px(layout.space.related * state.zoom());
     if selected {
@@ -615,14 +615,14 @@ fn list<S: 'static>(link: &Ties<S>, state: &NetworkState, kit: &Kit) -> El {
         }
     }
     let keys_of = link.clone();
-    let mut out = col()
+    let list = col()
         .key(format!("{}/list", state.key))
         .focusable(link.live)
         .grow(1.0)
         .self_stretch()
         .min_h(0.0)
-        .gap(space.related)
-        .clip_rounded(0.0)
+        .gap(space.related);
+    let mut out = clip(list)
         .child(row().gap(space.control).children(ways))
         .child(
             col()
