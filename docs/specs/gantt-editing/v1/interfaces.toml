@@ -26,7 +26,7 @@ new_dependency = "its identity is \"<from>-<to>\", with a number behind it if th
 
 [keys]
 start = "M: move. S: start. E: end. P: progress. L: link from the current task. Delete or Backspace: unlink"
-in_a_time = "Left, Right: one step. PageUp, PageDown: one column of the zoom level"
+in_a_time = "Left, Right: one step. PageUp, PageDown: one column of the zoom level, taken as 1, 7, 28 or 91 days"
 in_progress = "Left, Right: 5 %. Home: 0 %. End: 100 %"
 in_link = "Up, Down: the other task. Left, Right: the type"
 in_unlink = "Up, Down: the dependency"
