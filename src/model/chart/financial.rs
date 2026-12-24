@@ -4,6 +4,7 @@
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
+use super::live::Appended;
 use crate::model::base::{Id, ModelError};
 use crate::model::plot::Candle;
 
@@ -168,20 +169,7 @@ impl FinancialSpec {
         let mut before = None;
         for (index, period) in self.periods.iter().enumerate() {
             let c = period.candle;
-            let volume = period.volume.unwrap_or(0.0);
-            if ![c.open, c.high, c.low, c.close, volume]
-                .iter()
-                .all(|v| v.is_finite())
-            {
-                return Err(ModelError::NonFinite { index });
-            }
-            let range = c.low..=c.high;
-            if !range.contains(&c.open) || !range.contains(&c.close) {
-                return Err(ModelError::InvalidCandle { index });
-            }
-            if volume < 0.0 {
-                return Err(ModelError::InvalidDomain);
-            }
+            check_period(index, period)?;
             if before.is_some_and(|t| c.t_ms <= t) {
                 return Err(ModelError::OutOfOrder { index });
             }
@@ -199,6 +187,50 @@ impl FinancialSpec {
             }
         }
         Ok(())
+    }
+
+    /// The same chart with `incoming` periods taken in: one at a known time replaces that
+    /// period, any other is put in the order of time; with `history`, the oldest beyond it go
+    /// (`LIV-040`). Returns also what that did.
+    ///
+    /// # Errors
+    ///
+    /// The first error of the incoming periods by position.
+    pub(crate) fn merged(
+        &self,
+        incoming: &[Period],
+        history: Option<usize>,
+    ) -> Result<(FinancialSpec, Appended), ModelError> {
+        for (index, period) in incoming.iter().enumerate() {
+            check_period(index, period)?;
+        }
+        let mut periods = self.periods.to_vec();
+        let mut done = Appended::default();
+        for &period in incoming {
+            let time = period.candle.t_ms;
+            // The newest period is the common case.
+            let found = match periods.last() {
+                Some(last) if time > last.candle.t_ms => Err(periods.len()),
+                _ => periods.binary_search_by_key(&time, |p| p.candle.t_ms),
+            };
+            match found {
+                Ok(at) => {
+                    periods[at] = period;
+                    done.replaced += 1;
+                }
+                Err(at) => {
+                    periods.insert(at, period);
+                    done.added += 1;
+                }
+            }
+        }
+        done.dropped = periods.len().saturating_sub(history.unwrap_or(usize::MAX));
+        periods.drain(..done.dropped);
+        let spec = FinancialSpec {
+            periods: periods.into(),
+            ..self.clone()
+        };
+        Ok((spec, done))
     }
 
     /// The values of each overlay at each period.
@@ -235,6 +267,26 @@ impl FinancialSpec {
         }
         Some(mark)
     }
+}
+
+/// The rules of one period by itself; its time against the others is checked apart.
+fn check_period(index: usize, period: &Period) -> Result<(), ModelError> {
+    let c = period.candle;
+    let volume = period.volume.unwrap_or(0.0);
+    if ![c.open, c.high, c.low, c.close, volume]
+        .iter()
+        .all(|v| v.is_finite())
+    {
+        return Err(ModelError::NonFinite { index });
+    }
+    let range = c.low..=c.high;
+    if !range.contains(&c.open) || !range.contains(&c.close) {
+        return Err(ModelError::InvalidCandle { index });
+    }
+    if volume < 0.0 {
+        return Err(ModelError::InvalidDomain);
+    }
+    Ok(())
 }
 
 /// One or more periods drawn as one candle.

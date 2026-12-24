@@ -60,4 +60,4 @@ pub(in crate::view) use statistical::story_statistical;
 #[cfg(feature = "charts-statistical")]
 pub use statistical::{StatItem, StatisticalChart, StatisticalEvent, StatisticalState};
 #[cfg(feature = "stories")]
-pub(in crate::view) use story::{story_chart, story_sparklines};
+pub(in crate::view) use story::{story_chart, story_live, story_sparklines};

@@ -3,18 +3,19 @@
 use std::collections::HashSet;
 use std::sync::Arc;
 
+use super::samples::Samples;
 use super::types::{Along, Candle, IntervalItem, Sample};
 use crate::model::base::{Id, ModelError};
 
 /// The data of a layer. The slices are the host's own, shared without a copy.
 #[derive(Clone, Debug)]
 pub(super) enum Data {
-    Line(Arc<[Sample]>),
-    Bars(Arc<[Sample]>, f64),
-    Scatter(Arc<[Sample]>),
+    Line(Samples),
+    Bars(Samples, f64),
+    Scatter(Samples),
     Candles(Arc<[Candle]>),
     Intervals(Arc<[IntervalItem]>),
-    Area(Arc<[Sample]>, f64),
+    Area(Samples, f64),
     /// A line or band along an axis, from one value to another.
     Reference(Along, f64, f64),
 }
@@ -108,6 +109,30 @@ impl Layer {
         })
     }
 
+    /// The same layer with other samples, which the caller has checked: ordered by `x`, with
+    /// finite values. It has no effect on candles, intervals and references.
+    #[cfg_attr(not(feature = "charts-core"), allow(dead_code))]
+    pub(crate) fn with_samples(&mut self, samples: Samples, bar_width: Option<f64>) {
+        match &mut self.data {
+            Data::Line(s) | Data::Scatter(s) | Data::Area(s, _) => *s = samples,
+            Data::Bars(s, width) => {
+                *s = samples;
+                *width = bar_width.unwrap_or(*width);
+            }
+            Data::Candles(_) | Data::Intervals(_) | Data::Reference(..) => {}
+        }
+    }
+
+    /// Checks samples as the constructor of this layer does.
+    #[cfg(feature = "charts-core")]
+    pub(crate) fn check_samples(&self, samples: &[Sample]) -> Result<(), ModelError> {
+        match self.data {
+            Data::Line(_) | Data::Area(..) => ordered(samples),
+            Data::Bars(..) | Data::Scatter(_) => first_error(samples, finite_sample),
+            Data::Candles(_) | Data::Intervals(_) | Data::Reference(..) => Ok(()),
+        }
+    }
+
     /// A line through `samples`, whose `x` must not decrease. A missing `y` breaks the line.
     ///
     /// # Errors
@@ -115,7 +140,7 @@ impl Layer {
     /// [`ModelError::NonFinite`] or [`ModelError::OutOfOrder`], whichever comes first.
     pub fn line(id: Id, samples: Arc<[Sample]>) -> Result<Layer, ModelError> {
         let check = ordered(&samples);
-        Layer::checked(id, Data::Line(samples), check)
+        Layer::checked(id, Data::Line(samples.into()), check)
     }
 
     /// The area between the line through `samples` and the value `base`, with that line above
@@ -128,7 +153,7 @@ impl Layer {
     /// as [`Layer::line`].
     pub fn area(id: Id, samples: Arc<[Sample]>, base: f64) -> Result<Layer, ModelError> {
         let check = finite(&[base], 0).and_then(|()| ordered(&samples));
-        Layer::checked(id, Data::Area(samples, base), check)
+        Layer::checked(id, Data::Area(samples.into(), base), check)
     }
 
     /// The same layer, where a line or area connects the present neighbours of a missing value
@@ -175,7 +200,7 @@ impl Layer {
         } else {
             Err(ModelError::InvalidDomain)
         };
-        Layer::checked(id, Data::Bars(samples, width), check)
+        Layer::checked(id, Data::Bars(samples.into(), width), check)
     }
 
     /// A marker per sample, in any order.
@@ -185,7 +210,7 @@ impl Layer {
     /// [`ModelError::NonFinite`].
     pub fn scatter(id: Id, samples: Arc<[Sample]>) -> Result<Layer, ModelError> {
         let check = first_error(&samples, finite_sample);
-        Layer::checked(id, Data::Scatter(samples), check)
+        Layer::checked(id, Data::Scatter(samples.into()), check)
     }
 
     /// A reference line where `from` equals `to`, otherwise a band between them: along

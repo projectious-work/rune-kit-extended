@@ -112,14 +112,25 @@ fn hit_data(
         Data::Line(samples) | Data::Area(samples, _) => {
             line_index(samples, at[0], p).map(|i| sample(samples, i))
         }
-        Data::Scatter(samples) => scatter_index(samples, at, p).map(|i| sample(samples, i)),
-        Data::Bars(samples, width) => samples
-            .iter()
-            .rposition(|s| {
-                p.shown(s)
-                    .is_some_and(|y| contains(bar_rect(s.x, y, *width, p), at))
-            })
-            .map(|i| sample(samples, i)),
+        Data::Scatter(samples) => {
+            // A point more than the reach, so that rounding cannot lose a sample.
+            let near = samples.near(
+                p.x.value_at(at[0] - 8.0, p.width),
+                p.x.value_at(at[0] + 8.0, p.width),
+            );
+            scatter_index(&samples[near.clone()], at, p).map(|i| sample(samples, near.start + i))
+        }
+        Data::Bars(samples, width) => {
+            let under = p.x.value_at(at[0], p.width);
+            let near = samples.near(under - width, under + width);
+            samples[near.clone()]
+                .iter()
+                .rposition(|s| {
+                    p.shown(s)
+                        .is_some_and(|y| contains(bar_rect(s.x, y, *width, p), at))
+                })
+                .map(|i| sample(samples, near.start + i))
+        }
         Data::Candles(candles) => {
             candle_index(candles, body, at, p).map(|i| (i, HitValue::Candle(candles[i])))
         }

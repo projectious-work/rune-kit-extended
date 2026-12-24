@@ -8,10 +8,14 @@ use super::{Story, page};
 use crate::view::charts::story_financial;
 #[cfg(feature = "charts-statistical")]
 use crate::view::charts::story_statistical;
-use crate::view::charts::{story_chart, story_sparklines};
+use crate::view::charts::{story_chart, story_live, story_sparklines};
 
 fn chart(kit: &Kit) -> El {
     page(kit, story_chart(kit))
+}
+
+fn live(kit: &Kit) -> El {
+    page(kit, story_live(kit))
 }
 
 fn sparkline(kit: &Kit) -> El {
@@ -41,6 +45,16 @@ pub(super) fn stories() -> Vec<Story> {
             controls: &["Tab", "Arrow keys"],
             expected: &[("application", "Sales per week"), ("button", "North")],
             ..story("charts.chart.line", "ChartView", chart)
+        },
+        Story {
+            variant: "live",
+            states: &["paused", "new samples"],
+            controls: &["Tab", "F"],
+            expected: &[
+                ("application", "Sales per week"),
+                ("button", "Paused, 3 new"),
+            ],
+            ..story("charts.chart.live", "Chart", live)
         },
         Story {
             expected: &[("image", "Line"), ("image", "Bars")],

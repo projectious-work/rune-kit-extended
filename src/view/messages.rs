@@ -281,6 +281,16 @@ messages! {
     chart_facts: "{count} values, {missing} missing, smallest {smallest}, largest {largest}, first {first}, last {last}",
     /// The facts of a series without a value; knows `{missing}`.
     chart_no_values: "no values, {missing} missing",
+    /// The toggle of a live chart while it follows its data.
+    live_follow: "Follow",
+    /// The toggle while the chart is paused and nothing new has arrived.
+    live_paused: "Paused",
+    /// The toggle while paused; knows `{count}`.
+    live_paused_new: "Paused, {count} new",
+    /// Announced when a chart begins to follow.
+    live_following_said: "Following the latest data",
+    /// Announced when a chart pauses.
+    live_paused_said: "Paused",
     /// The name of the legend of a statistical chart.
     stat_legend: "Legend",
     /// The column of bins.

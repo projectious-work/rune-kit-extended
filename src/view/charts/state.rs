@@ -1,11 +1,16 @@
 //! `ChartState`: what the host keeps of one chart, and what each action does to it.
 
+use std::cell::OnceCell;
 use std::collections::BTreeSet;
+
+mod feed;
+
+use feed::Following;
 
 use super::window::change_x;
 use crate::model::base::{Id, ModelError};
 use crate::model::chart::{
-    AxisKind, ChartSpec, ChartSummary, ChartTable, Mark, Orders, Reach, Series, SeriesValue,
+    AxisKind, ChartSpec, ChartSummary, ChartTable, Feed, Mark, Orders, Reach, Series, SeriesValue,
     drawn_x, home, layers, values_at,
 };
 use crate::model::plot::{DragMode, Layer, PlotInput, PlotState, Sample, Scale, Viewport, Window};
@@ -29,6 +34,8 @@ pub enum ChartEvent {
     },
     /// The table took the place of the plot, or gave it back.
     TableToggled(bool),
+    /// The user paused a live chart or let it follow its data again.
+    FollowChanged(bool),
     /// The user chose a value.
     Activated {
         /// Its series.
@@ -79,7 +86,11 @@ pub struct ChartState {
     hidden: BTreeSet<Id>,
     orders: Orders,
     summary: ChartSummary,
-    table: ChartTable,
+    /// Made when it is first read.
+    table: OnceCell<ChartTable>,
+    /// What appending needs, of a live chart.
+    feed: Option<Feed>,
+    pub(super) following: Following,
     /// How often the summary and table were computed.
     computed: u64,
     table_shown: bool,
@@ -135,7 +146,9 @@ impl ChartState {
             plot,
             hidden,
             summary: ChartSummary::default(),
-            table: ChartTable::default(),
+            table: OnceCell::new(),
+            feed: None,
+            following: Following::default(),
             computed: 0,
             table_shown: false,
             current: None,
@@ -157,7 +170,7 @@ impl ChartState {
     fn compute(&mut self) {
         self.computed += 1;
         self.summary = ChartSummary::of(&self.spec, &self.orders, &self.hidden);
-        self.table = ChartTable::of(&self.spec, &self.orders, &self.hidden);
+        self.table = OnceCell::new();
     }
 
     /// Replaces the chart. The viewport, hidden series, selection and current item stay where
@@ -167,8 +180,17 @@ impl ChartState {
     /// # Errors
     ///
     /// As [`ChartState::new`]; then nothing changes.
-    pub fn set_spec(&mut self, spec: ChartSpec) -> Result<(), ModelError> {
+    pub fn set_spec(&mut self, mut spec: ChartSpec) -> Result<(), ModelError> {
         spec.check()?;
+        // A live chart stays live, so the new data must be fit for it too.
+        let feed = match &self.feed {
+            Some(old) => {
+                let mut feed = Feed::new(&mut spec, old.live)?;
+                feed.work += old.work;
+                Some(feed)
+            }
+            None => None,
+        };
         let ids = || spec.all_series().iter().map(|s| &s.id);
         let mut hidden: BTreeSet<Id> = ids()
             .filter(|id| self.hidden.contains(id))
@@ -212,7 +234,11 @@ impl ChartState {
         self.hidden = hidden;
         self.anchor = None;
         self.keep_current(before);
+        self.feed = feed;
         self.compute();
+        let view = self.follows().then(|| self.followed(false));
+        self.refill(view);
+        self.retell();
         Ok(())
     }
 
@@ -260,11 +286,13 @@ impl ChartState {
             let layers = layers(&self.spec, &self.hidden);
             if let Ok(mut plot) = layers.and_then(|l| plot_of(&self.spec, view, l)) {
                 plot.set_selection(self.plot.selection());
+                plot.set_follow_latest(self.plot.follows_latest());
                 self.plot = plot;
                 self.apply_size();
                 self.apply_drag_mode();
             }
         }
+        self.refill(None);
     }
 
     /// Whether the series is shown; `false` for an unknown one.
@@ -301,6 +329,8 @@ impl ChartState {
         }
         self.plot.set_follow_latest(follows);
         self.compute();
+        self.refill(None);
+        self.retell();
         true
     }
 
@@ -324,7 +354,8 @@ impl ChartState {
 
     /// The values of the shown series as a table.
     pub fn table(&self) -> &ChartTable {
-        &self.table
+        self.table
+            .get_or_init(|| ChartTable::of(&self.spec, &self.orders, &self.hidden))
     }
 
     /// Whether the table takes the place of the plot.
@@ -606,6 +637,7 @@ impl ChartState {
     pub(super) fn show_all(&mut self) -> bool {
         let before = self.plot.viewport();
         self.reset_viewport();
+        self.follow_all();
         self.plot.viewport() != before
     }
 

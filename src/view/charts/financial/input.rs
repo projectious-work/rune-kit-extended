@@ -23,6 +23,8 @@ pub(super) struct Link<S> {
     pub(super) formats: Formats,
     /// The height of a row of the table, of the `Kit` of the last build.
     pub(super) row: f32,
+    /// What is announced when following begins and when it ends, of the last build.
+    pub(super) said: Rc<[String; 2]>,
 }
 
 impl<S> Clone for Link<S> {
@@ -33,18 +35,44 @@ impl<S> Clone for Link<S> {
             emit: self.emit.clone(),
             formats: self.formats.clone(),
             row: self.row,
+            said: Rc::clone(&self.said),
         }
     }
 }
 
 impl<S: 'static> Link<S> {
     fn send(&self, s: &mut S, event: FinancialEvent, tx: &mut Tx) {
+        // An action of the user renews what assistive technology is told.
+        (self.get_mut)(s).retell();
         if let Some(emit) = &self.emit {
             emit(s, event, tx);
         }
     }
 
+    /// Says once that a live chart follows or pauses now, if it did not before (`LIV-052`).
+    fn switched(&self, s: &mut S, followed: bool, tx: &mut Tx) {
+        let state = (self.get_mut)(s);
+        if !state.is_live() || state.follows() == followed {
+            return;
+        }
+        state.retell();
+        let said = &self.said[usize::from(!state.follows())];
+        tx.announce(said.clone(), LiveRegion::Polite);
+    }
+
+    pub(super) fn toggle_follow(&self, s: &mut S, tx: &mut Tx) {
+        let state = (self.get_mut)(s);
+        let (before, on) = (state.follows(), !state.follows());
+        state.set_follow(on);
+        self.switched(s, before, tx);
+        self.send(s, FinancialEvent::FollowChanged(on), tx);
+    }
+
     fn viewport(&self, s: &mut S, changed: bool, tx: &mut Tx) {
+        if changed {
+            // The user chose a window, which ends the pause of the toggle (`LIV-042`).
+            (self.get_mut)(s).unpause();
+        }
         if let Some((first, last)) = (self.get)(s).shown_periods().filter(|_| changed) {
             self.send(s, FinancialEvent::ViewportChanged { first, last }, tx);
         }
@@ -52,7 +80,17 @@ impl<S: 'static> Link<S> {
 
     /// An input of one pane. A drag reports once, when it ends.
     pub(super) fn input(&self, s: &mut S, pane: Pane, input: PlotInput, tx: &mut Tx) {
+        let followed = (self.get)(s).follows();
+        self.handle(s, pane, input, tx);
+        self.switched(s, followed, tx);
+    }
+
+    fn handle(&self, s: &mut S, pane: Pane, input: PlotInput, tx: &mut Tx) {
         let state = (self.get_mut)(s);
+        if matches!(input, PlotInput::Hover { .. } | PlotInput::Press { .. }) {
+            // The pointer moved: the readout is of what is under it again.
+            state.release_readout();
+        }
         match input {
             // The chart draws its own crosshair through both panes.
             PlotInput::Hover { at: Some(at) } => state.pointer = Some((pane, at)),
@@ -83,13 +121,17 @@ impl<S: 'static> Link<S> {
     }
 
     pub(super) fn zoom(&self, s: &mut S, factor: f64, tx: &mut Tx) {
+        let followed = (self.get)(s).follows();
         let changed = (self.get_mut)(s).zoom(factor);
         self.viewport(s, changed, tx);
+        self.switched(s, followed, tx);
     }
 
     pub(super) fn show_all(&self, s: &mut S, tx: &mut Tx) {
+        let followed = (self.get)(s).follows();
         let changed = (self.get_mut)(s).show_all();
         self.viewport(s, changed, tx);
+        self.switched(s, followed, tx);
     }
 
     pub(super) fn toggle_overlay(&self, s: &mut S, id: &Id, tx: &mut Tx) {
@@ -187,16 +229,32 @@ impl<S: 'static> Link<S> {
             self.toggle_table(s, tx);
             return true;
         }
+        if let Key::Text(c) = &event.key
+            && c.eq_ignore_ascii_case("f")
+            && (self.get)(s).is_live()
+        {
+            self.toggle_follow(s, tx);
+            return true;
+        }
         if (self.get)(s).shows_table() {
             return self.table_key(s, &event.key, tx);
         }
-        match &event.key {
+        let followed = (self.get)(s).follows();
+        let used = self.chart_key(s, &event.key, messages, tx);
+        // Stepping or panning out of the window pauses.
+        self.switched(s, followed, tx);
+        used
+    }
+
+    /// The keys of the panes.
+    fn chart_key(&self, s: &mut S, key: &Key, messages: &Messages, tx: &mut Tx) -> bool {
+        match key {
             Key::Left => self.step(s, Some(false), None, messages, tx),
             Key::Right => self.step(s, Some(true), None, messages, tx),
             Key::Home => self.step(s, None, Some(false), messages, tx),
             Key::End => self.step(s, None, Some(true), messages, tx),
             Key::PageUp | Key::PageDown => {
-                let by = if event.key == Key::PageUp { -1.0 } else { 1.0 };
+                let by = if *key == Key::PageUp { -1.0 } else { 1.0 };
                 let changed = (self.get_mut)(s).pan(by);
                 self.viewport(s, changed, tx);
             }

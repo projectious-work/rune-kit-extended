@@ -1,17 +1,17 @@
 //! What can be asked about the data of a chart: the values at a place, the summary and the
 //! table (`CHT-007`, `CHT-010` to `CHT-012`).
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, VecDeque};
 use std::sync::Arc;
 
 use super::spec::{ChartSpec, Series};
 use crate::model::base::Id;
-use crate::model::plot::{Sample, Scale};
+use crate::model::plot::{Sample, Samples, Scale};
 
 /// How near to a place a sample must be drawn, in points.
 const NEAR: f32 = 8.0;
 /// The mark of a cell without a sample.
-const ABSENT: u32 = u32::MAX;
+const ABSENT: u64 = u64::MAX;
 
 /// The order of the samples of each series by x; `None` for samples that are in order already.
 #[derive(Clone, Debug, Default)]
@@ -190,6 +190,18 @@ impl SeriesSummary {
             first: None,
             last: None,
         };
+        if series.samples.is_indexed() {
+            // Appended samples have their facts at hand (`LIV-006`).
+            let found = series.samples.facts(0..along.len()).0;
+            let sample = |at: usize| series.samples.get(at).copied();
+            facts.count = found.present;
+            facts.missing = found.missing;
+            facts.first = found.first.and_then(sample);
+            facts.last = found.last.and_then(sample);
+            facts.smallest = found.low.and_then(|(_, at)| sample(at));
+            facts.largest = found.high.and_then(|(_, at)| sample(at));
+            return facts;
+        }
         for at in 0..along.len() {
             let sample = along.sample(at);
             let Some(y) = sample.y else {
@@ -252,9 +264,12 @@ pub enum ChartCell {
 #[derive(Clone, Debug, Default)]
 pub struct ChartTable {
     columns: Vec<Id>,
-    samples: Vec<Arc<[Sample]>>,
-    /// Row by row, the position of the sample of each column.
-    cells: Vec<u32>,
+    samples: Vec<Samples>,
+    /// The x of each row.
+    xs: VecDeque<f64>,
+    /// Row by row, the position of the sample of each column, counted from the first sample
+    /// that the series ever had.
+    cells: VecDeque<u64>,
 }
 
 impl ChartTable {
@@ -266,8 +281,19 @@ impl ChartTable {
             .filter(|(_, s)| !hidden.contains(&s.id))
             .collect();
         let columns: Vec<Along<'_>> = shown.iter().map(|&(n, s)| orders.along(s, n)).collect();
-        let mut next = vec![0; columns.len()];
-        let mut cells = Vec::new();
+        let mut table = ChartTable {
+            columns: shown.iter().map(|(_, s)| s.id.clone()).collect(),
+            samples: shown.iter().map(|(_, s)| s.samples.clone()).collect(),
+            xs: VecDeque::new(),
+            cells: VecDeque::new(),
+        };
+        table.merge(&columns, vec![0; shown.len()]);
+        table
+    }
+
+    /// Adds rows for the samples of each column from its place in `next` on.
+    fn merge(&mut self, columns: &[Along<'_>], mut next: Vec<usize>) {
+        let dropped: Vec<u64> = self.samples.iter().map(Samples::dropped).collect();
         loop {
             let x = columns
                 .iter()
@@ -276,21 +302,73 @@ impl ChartTable {
                 .map(|(c, &at)| c.sample(at).x)
                 .min_by(f64::total_cmp);
             let Some(x) = x else { break };
+            self.xs.push_back(x);
             // A series with several samples at one x gives several rows.
-            for (column, at) in columns.iter().zip(&mut next) {
+            for ((column, at), dropped) in columns.iter().zip(&mut next).zip(&dropped) {
                 if *at < column.len() && column.sample(*at).x == x {
-                    cells.push(column.index(*at) as u32);
+                    self.cells.push_back(column.index(*at) as u64 + dropped);
                     *at += 1;
                 } else {
-                    cells.push(ABSENT);
+                    self.cells.push_back(ABSENT);
                 }
             }
         }
-        ChartTable {
-            columns: shown.iter().map(|(_, s)| s.id.clone()).collect(),
-            samples: shown.iter().map(|(_, s)| Arc::clone(&s.samples)).collect(),
-            cells,
+    }
+
+    /// Removes the rows from `x` on and lets go of the samples, which are about to change from
+    /// there on.
+    pub(crate) fn release_from(&mut self, x: f64) {
+        let rows = self.xs.partition_point(|&at| at < x);
+        self.xs.truncate(rows);
+        self.cells.truncate(rows * self.columns.len());
+        self.samples.clear();
+    }
+
+    /// Takes the samples of the columns again, ordered by x, after [`ChartTable::release_from`]:
+    /// rows from `x` on, and none that the history no longer holds. `cut` is the largest first
+    /// x of a series that lost samples.
+    pub(crate) fn resume(&mut self, series: &[Series], x: f64, cut: Option<f64>) {
+        let shown: Vec<&Series> = self
+            .columns
+            .iter()
+            .filter_map(|id| series.iter().find(|s| &s.id == id))
+            .collect();
+        self.samples = shown.iter().map(|s| s.samples.clone()).collect();
+        let orders = Orders::default();
+        let columns: Vec<Along<'_>> = shown.iter().map(|s| orders.along(s, 0)).collect();
+        let next = shown
+            .iter()
+            .map(|s| s.samples.partition_point(|v| v.x < x))
+            .collect();
+        self.merge(&columns, next);
+        if let Some(cut) = cut {
+            self.forget(cut);
         }
+    }
+
+    /// Removes the rows up to `x` whose samples were all dropped.
+    fn forget(&mut self, x: f64) {
+        let width = self.columns.len();
+        let rows = self.xs.partition_point(|&at| at <= x);
+        let kept: Vec<usize> = (0..rows)
+            .filter(|&row| (0..width).any(|column| self.sample(row, column).is_some()))
+            .collect();
+        if kept.len() == rows {
+            return;
+        }
+        let xs: Vec<f64> = kept.iter().map(|&row| self.xs[row]).collect();
+        let cells: Vec<u64> = kept
+            .iter()
+            .flat_map(|&row| (0..width).map(move |column| row * width + column))
+            .map(|at| self.cells[at])
+            .collect();
+        self.xs.drain(..rows);
+        self.cells.drain(..rows * width);
+        xs.into_iter().rev().for_each(|v| self.xs.push_front(v));
+        cells
+            .into_iter()
+            .rev()
+            .for_each(|v| self.cells.push_front(v));
     }
 
     /// The series of the columns.
@@ -300,10 +378,7 @@ impl ChartTable {
 
     /// The number of rows.
     pub fn len(&self) -> usize {
-        self.cells
-            .len()
-            .checked_div(self.columns.len())
-            .unwrap_or(0)
+        self.xs.len()
     }
 
     /// Whether the table has no row.
@@ -315,15 +390,15 @@ impl ChartTable {
         if column >= self.columns.len() || row >= self.len() {
             return None;
         }
-        let at = self.cells[row * self.columns.len() + column];
-        self.samples[column].get(at as usize).copied()
+        let cell = self.cells[row * self.columns.len() + column];
+        let samples = self.samples.get(column)?;
+        let at = cell.checked_sub(samples.dropped())?;
+        samples.get(usize::try_from(at).ok()?).copied()
     }
 
     /// The x value of a row; 0 for a row that the table does not have.
     pub fn x(&self, row: usize) -> f64 {
-        (0..self.columns.len())
-            .find_map(|column| self.sample(row, column))
-            .map_or(0.0, |s| s.x)
+        self.xs.get(row).copied().unwrap_or(0.0)
     }
 
     /// The cell of a row and column.

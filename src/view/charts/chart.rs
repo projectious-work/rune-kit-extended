@@ -46,6 +46,7 @@ impl<S: 'static> ChartView<S> {
                 get_mut,
                 emit: None,
                 formats: Formats::default(),
+                said: Rc::default(),
             },
             data: Loadable::Ready(()),
             title: true,
@@ -110,6 +111,11 @@ impl<S: 'static> ChartView<S> {
     pub fn build(mut self, s: &S, kit: &Kit) -> El {
         let state = (self.link.get)(s);
         self.link.row = measures(kit).size.row;
+        let messages = kit.ext::<Messages>();
+        self.link.said = Rc::new([
+            messages.live_following_said.clone(),
+            messages.live_paused_said.clone(),
+        ]);
         self.element(state, kit, true)
     }
 
@@ -170,7 +176,10 @@ impl<S: 'static> ChartView<S> {
         let messages = kit.ext::<Messages>();
         let spec = state.spec();
         let key = format!("{}/plot", state.key);
-        let summary = self.link.formats.summary(&messages, spec, state.summary());
+        let summary = self
+            .link
+            .formats
+            .summary(&messages, spec, state.described());
         let (keys, words) = (self.link.clone(), messages.clone().into_owned());
         let get_mut = self.link.get_mut;
         let table_shown = state.shows_table();

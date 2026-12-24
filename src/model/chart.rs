@@ -10,6 +10,7 @@ mod facts;
 #[cfg(feature = "charts-financial")]
 mod financial;
 mod frame;
+mod live;
 mod spark;
 mod spec;
 #[cfg(feature = "charts-statistical")]
@@ -21,6 +22,8 @@ pub use financial::{
     Average, FinancialSpec, FinancialSummary, Overlay, OverlaySummary, Period, PeriodMark,
     moving_average,
 };
+pub use live::{Appended, Live};
+pub(crate) use live::{Change, Feed, extent_x, follow, width_of};
 pub use spec::{AxisKind, AxisSpec, ChartSpec, Mark, Reference, Series};
 #[cfg(feature = "charts-statistical")]
 pub(crate) use statistical::bin_of;

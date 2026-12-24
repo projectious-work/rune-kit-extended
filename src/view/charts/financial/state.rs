@@ -1,8 +1,12 @@
 //! `FinancialState`: what the host keeps of one chart. It holds two plots, of prices and of
 //! volumes, which always show the same window of time (`FIN-010`).
 
+mod feed;
+
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
+
+use feed::Following;
 
 use crate::model::base::{Id, ModelError};
 use crate::model::chart::{FinancialSpec, FinancialSummary, PeriodMark};
@@ -39,6 +43,8 @@ pub enum FinancialEvent {
     },
     /// The table took the place of the panes, or gave them back.
     TableToggled(bool),
+    /// The user paused a live chart or let it follow its data again.
+    FollowChanged(bool),
     /// The user chose a mark.
     Activated {
         /// Its first period.
@@ -95,6 +101,20 @@ pub struct FinancialState {
     sizes: [[f32; 3]; 2],
     /// The window where the running drag began.
     pub(super) dragging: Option<Window>,
+    /// What a live chart keeps.
+    pub(super) following: Option<Following>,
+}
+
+/// What a window showed, to show the same after the data changed.
+struct Seen {
+    first_time: i64,
+    first_at: i64,
+    x: Window,
+    /// Whether the window moves with the end.
+    at_end: bool,
+    /// Whether it shows all periods and keeps doing so.
+    all: bool,
+    gaps: bool,
 }
 
 /// The most decimal places of a close, between 2 and 8.
@@ -150,6 +170,7 @@ impl FinancialState {
             boxed: [0.0, 0.0],
             sizes: [[0.0; 3]; 2],
             dragging: None,
+            following: None,
         };
         state.fill()?;
         state.fit(state.full());
@@ -174,43 +195,81 @@ impl FinancialState {
         next.size = self.size;
         next.boxed = self.boxed;
         next.table_shown = self.table_shown;
+        next.following = self.following.clone();
         for (pane, size) in [Pane::Price, Pane::Volume].into_iter().zip(self.sizes) {
             next.tell_size(pane, size);
         }
         next.levels.clear();
         next.redraw()?;
-        let x = self.kept_window(&next).unwrap_or_else(|| next.full());
+        let x = self.seen().and_then(|seen| next.kept_window(&seen));
+        let x = x.unwrap_or_else(|| next.full());
         next.fit(x);
-        next.current = self.current.and_then(|i| {
-            let time = self.spec.periods().get(i)?.candle.t_ms;
-            let periods = next.spec.periods();
-            periods.binary_search_by_key(&time, |p| p.candle.t_ms).ok()
-        });
+        next.current = self.current_time().and_then(|time| next.period_at(time));
+        next.retell();
         *self = next;
         Ok(())
     }
 
-    /// The window of `next` that shows what this one does.
-    fn kept_window(&self, next: &FinancialState) -> Option<Window> {
+    fn seen(&self) -> Option<Seen> {
         let (first, last) = self.shown_periods()?;
-        let x = self.x();
-        let width = x.end() - x.start();
-        let at_end = last + 1 == self.spec.periods().len();
-        let all = first == 0 && at_end;
-        if all || self.spec.keeps_gaps() != next.spec.keeps_gaps() {
+        let paused = self.following.as_ref().is_some_and(|f| f.paused);
+        let at_end = last + 1 == self.spec.periods().len() && !paused;
+        Some(Seen {
+            first_time: self.spec.periods()[first].candle.t_ms,
+            first_at: self.at(first),
+            x: self.x(),
+            at_end,
+            all: first == 0 && at_end,
+            gaps: self.spec.keeps_gaps(),
+        })
+    }
+
+    /// The window that shows what `seen` did; `None` for all periods.
+    fn kept_window(&self, seen: &Seen) -> Option<Window> {
+        if seen.all || seen.gaps != self.spec.keeps_gaps() {
             return None;
         }
-        let shift = if at_end {
-            next.full().end() - x.end()
+        let x = seen.x;
+        let width = x.end() - x.start();
+        let shift = if seen.at_end {
+            self.full().end() - x.end()
         } else {
-            let time = self.spec.periods()[first].candle.t_ms;
-            let found = next
+            let found = self
                 .spec
                 .periods()
-                .partition_point(|p| p.candle.t_ms < time);
-            next.at(found) as f64 - self.at(first) as f64
+                .partition_point(|p| p.candle.t_ms < seen.first_time);
+            self.at(found) as f64 - seen.first_at as f64
         };
         Window::new(x.start() + shift, x.start() + shift + width).ok()
+    }
+
+    fn current_time(&self) -> Option<i64> {
+        let period = self.spec.periods().get(self.current?)?;
+        Some(period.candle.t_ms)
+    }
+
+    pub(super) fn period_at(&self, time: i64) -> Option<usize> {
+        let periods = self.spec.periods();
+        periods.binary_search_by_key(&time, |p| p.candle.t_ms).ok()
+    }
+
+    /// The time of the first period of the mark under the pointer.
+    fn pointed_time(&self) -> Option<i64> {
+        self.pointer?;
+        let number = super::parts::pointed(self)?.number;
+        let first = self.marks()?.marks.get(number)?.first;
+        Some(self.spec.periods().get(first)?.candle.t_ms)
+    }
+
+    /// Puts other data in place; the layers and the window are still those of the old.
+    fn take(&mut self, spec: FinancialSpec) {
+        self.places = places_of(&spec);
+        self.times = spec.periods().iter().map(|p| p.candle.t_ms).collect();
+        self.averages = spec.averages().into();
+        self.summary = FinancialSummary::of(&spec, &self.averages);
+        self.spec = spec;
+        self.levels.clear();
+        self.level(self.group);
     }
 
     /// The description of the chart.
