@@ -25,7 +25,8 @@ which prevails for them.
 - **WBX-012** A chart SHALL apply every filter except the one of its own column. The time chart SHALL show the
   selected rows of the grid as a series of their own.
 - **WBX-013** One action SHALL remove every filter, the search and the selection.
-- **WBX-014** While no row passes, a chart panel SHALL say so instead of showing earlier values.
+- **WBX-014** While no row passes the filters that a chart applies (`WBX-012`), its panel SHALL say so instead of
+  showing earlier values.
 
 ## Project
 
@@ -49,7 +50,8 @@ which prevails for them.
 
 **External surfaces and trust boundaries (*STRIDE*):** none of its own: all data are made up in the program, and no
 network or file takes part. *Tampering:* values typed into the properties are read and checked before they are taken
-(`WBX-022`); blocks of the report are read by `document-blocks@v1` with its limits. *Information disclosure:* the
+(`WBX-022`); edits and pasted text of the orders are untrusted and are checked by `data-grid@v1` before they are
+taken; blocks of the report are read by `document-blocks@v1` with its limits. *Information disclosure:* the
 clipboard gets the report only on the user's action (`WBX-032`). *Denial of service*, *spoofing*, *repudiation* and
 *elevation of privilege* do not apply: one process, no accounts, data of a fixed size.
 

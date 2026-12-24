@@ -256,6 +256,26 @@ fn wbx014_a_search_without_a_hit_leaves_no_old_chart() {
     assert!(has(&rt, "analytics-months/plot"));
 }
 
+#[test]
+fn wbx014_a_month_without_orders_can_be_chosen_and_undone_in_its_chart() {
+    let mut rt = open("analytics");
+    focus(&mut rt, "analytics-grid/search");
+    write(&mut rt, "S-001");
+    let filled = analytics(&rt).by_month()[0].iter().position(|v| *v > 0.0);
+    let empty = if filled == Some(0) {
+        Key::End
+    } else {
+        Key::Home
+    };
+    focus(&mut rt, "analytics-months/plot");
+    press(&mut rt, empty);
+    press(&mut rt, Key::Enter);
+    assert_eq!(analytics(&rt).grid().plan().count, 0);
+    assert!(has(&rt, "analytics-months/plot"), "the chart stays");
+    press(&mut rt, Key::Enter);
+    assert_eq!(analytics(&rt).grid().plan().count, 1);
+}
+
 fn project(rt: &Rt) -> &app::Project {
     rt.state.benches().project().unwrap()
 }

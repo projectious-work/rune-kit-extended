@@ -492,7 +492,8 @@ fn nothing(k: &Kit, key: &str) -> El {
 }
 
 fn months_panel<S: Host>(state: &S, k: &Kit) -> El {
-    if state.analytics().totals.0 == 0 {
+    // The rows that this chart draws, not those of the grid: the chart undoes its own filter.
+    if state.analytics().drawn.0.iter().all(|&v| v == 0.0) {
         return nothing(k, "analytics/months/none");
     }
     ChartView::new(months::<S>, months_mut::<S>)
