@@ -238,6 +238,8 @@ impl<S: 'static> StatisticalChart<S> {
             .role("toolbar")
             .label(messages.chart_toolbar.clone())
             .flex_wrap()
+            // The chart clips at its edge; the borders and focus rings of the buttons need room.
+            .padding(measures(kit).ring())
             .gap(measures(kit).space.control)
             .children(buttons)
     }

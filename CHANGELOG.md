@@ -33,7 +33,7 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   cut.
 - Grid lines of charts are quieter, a category axis has ticks between its categories instead of a grid line each, and
   the label of a reference mark stands on a surface of its own.
-- The borders and focus rings of a chart's buttons and legend entries are no longer cut off.
+- The borders and focus rings of the buttons and legend entries of charts and price charts are no longer cut off.
 - A link target with U+00AD, U+061C or U+180E is refused.
 - The document view no longer copies its source on every build.
 
