@@ -449,3 +449,37 @@ fn gdp003_random_orders_of_good_and_bad_answers_never_break_the_cache() {
         }
     }
 }
+
+#[test]
+fn gdp041_a_block_refused_after_rows_moved_can_be_retried() {
+    let mut t = table();
+    let asked = t.need(0, 60);
+    answer_all(&mut t, &asked, 200);
+    // The server puts a row at the top: every row moves one place down.
+    let moved = |request: &BlockRequest| {
+        let new = RemoteRow {
+            id: Id::new("new"),
+            values: vec![CellValue::Missing],
+        };
+        let mut all = vec![new];
+        all.extend(rows(0, 200));
+        Block {
+            rows: all[request.first..request.first + request.count].to_vec(),
+            total: Some(201),
+        }
+    };
+    let next = t.need(100, 1);
+    let request = &next.load[0];
+    assert_eq!(request.first, 100);
+    let _ = t.answer(request.request_id, moved(request)).unwrap();
+    let again = t.need(50, 1);
+    let request = again.load.iter().find(|r| r.first == 50).unwrap();
+    let refused = t.answer(request.request_id, moved(request));
+    assert!(matches!(refused, Err(BlockError::Duplicate { .. })));
+    let retried = t.retry(50);
+    let request = &retried.load[0];
+    let answer = t.answer(request.request_id, moved(request));
+    assert_eq!(answer.map(|a| a.applied), Ok(Applied::Accepted));
+    assert!(t.failures().is_empty() && !t.is_failed(50));
+    invariants(&t);
+}
