@@ -11,6 +11,12 @@ Normative, *EARS* style. IDs `DSH-NNN` are unique in this slug and never reused.
 - **DSH-003** A closed panel SHALL be restored beside the panel it sat beside, with its former share. If that panel is
   not shown, then it SHALL go to the right of all panels.
 
+- **DSH-004** Where the feature `serde` is enabled, `DashboardLayout` SHALL be stored and read, as
+  `stored_dashboard_layout` says, so that what is read equals what was stored.
+- **DSH-005** Reading SHALL refuse with an error, without panic, what is no layout: a wrong form, parts that make no
+  tree, more than 127 parts or 64 closed panels. Of a layout with another `schema_version` only the number SHALL be
+  read. Applying what was read SHALL check it as `DSH-002` says.
+
 ## View
 
 - **DSH-010** The user SHALL be able to move, resize, close and restore panels by pointer and by keyboard.
@@ -35,7 +41,8 @@ Normative, *EARS* style. IDs `DSH-NNN` are unique in this slug and never reused.
 ## Security and data
 
 **External surfaces and trust boundaries (*STRIDE*):** a stored layout is untrusted input. *Tampering* and *denial of
-service:* it is checked whole, with a limit of 64 panels, before it replaces the current one (`DSH-002`). *Elevation
+service:* reading it is bounded and does not nest (`DSH-005`), and it is checked whole, with a limit of 64 panels,
+before it replaces the current one (`DSH-002`); the host limits the size of the text it reads. *Elevation
 of privilege:* a layout names only panels that the host has declared, so it cannot show another one; a drop from
 another dashboard is ignored (`DSH-013`). *Information disclosure:* errors name identities and limits only
 (`RKA-060`). *Spoofing* and *repudiation* do not apply.

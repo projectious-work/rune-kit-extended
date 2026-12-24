@@ -18,8 +18,10 @@
 
 ## J4 Keep a layout
 
-1. Keep the layout of an event, change the dashboard, apply it again: as before (`DSH-001`).
-2. Apply one with version 99, an unknown panel or a panel twice: an error, nothing changes (`DSH-002`).
+1. Keep the layout of an event, change the dashboard, apply it again: as before (`DSH-001`). With `serde`, also after
+   storing and reading it (`DSH-004`).
+2. Apply one with version 99, an unknown panel or a panel twice: an error, nothing changes (`DSH-002`). A stored text that is no layout is an
+   error of reading (`DSH-005`).
 
 ## J5 Linked panels
 
