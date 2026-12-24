@@ -1,6 +1,6 @@
 //! The stories of navigation, state presets (`navigation-and-states`), forms
 //! (`forms-and-validation`), the command palette (`command-palette`) and the property inspector
-//! (`property-inspector`).
+//! (`property-inspector`) and the advanced inputs (`advanced-inputs`).
 
 use rune::{El, TextEdit, col};
 use rune_kit::{Kit, TextInput};
@@ -11,7 +11,8 @@ use crate::view::messages::Messages;
 use crate::view::patterns::{
     Breadcrumbs, Command, Conflict, ConflictList, ConflictVersion, ConnectionState,
     ConnectionStatus, Crumb, Pagination, PermissionNotice, SaveState, SaveStatus, SessionExpired,
-    StatePanel, Step, StepState, Stepper, command_panel, command_row, story_form, story_inspector,
+    StatePanel, Step, StepState, Stepper, command_panel, command_row, story_files, story_form,
+    story_inspector, story_number, story_tags, story_transfer, story_tree,
 };
 use crate::view::tokens::measures;
 
@@ -46,7 +47,68 @@ fn page(kit: &Kit, content: El) -> El {
 pub(super) fn stories() -> Vec<Story> {
     let mut all = navigation();
     all.extend(session());
+    all.extend(inputs());
     all
+}
+
+/// The stories of the advanced inputs (`advanced-inputs`).
+fn inputs() -> Vec<Story> {
+    vec![
+        Story {
+            states: &["invalid", "required"],
+            controls: &["Tab", "Enter", "Up", "Down"],
+            expected: &[("group", "Price (required)")],
+            ..story(
+                "patterns.number-input.invalid",
+                "NumberInput",
+                "invalid",
+                number_input,
+            )
+        },
+        Story {
+            states: &["a refused duplicate"],
+            controls: &["Tab", "Enter", "Backspace"],
+            expected: &[("list", "Labels"), ("list-item", "urgent")],
+            ..story(
+                "patterns.tag-input.refused",
+                "TagInput",
+                "refused",
+                tag_input,
+            )
+        },
+        Story {
+            states: &["marked", "chosen"],
+            controls: &["Tab", "Up", "Down", "Space", "Enter"],
+            expected: &[("list-box", "Available"), ("list-box", "Chosen")],
+            ..story(
+                "patterns.transfer-list.marked",
+                "TransferList",
+                "marked",
+                transfer_list,
+            )
+        },
+        Story {
+            states: &["search", "chosen"],
+            controls: &["Tab", "Up", "Down", "Right", "Left", "Space"],
+            expected: &[("tree", "File"), ("tree-item", "lib.rs")],
+            ..story(
+                "patterns.tree-picker.search",
+                "TreePicker",
+                "search",
+                tree_picker,
+            )
+        },
+        Story {
+            states: &["a refused file"],
+            expected: &[("button", "Choose files…")],
+            ..story(
+                "patterns.file-drop.refused",
+                "FileDrop",
+                "refused",
+                file_drop,
+            )
+        },
+    ]
 }
 
 fn navigation() -> Vec<Story> {
@@ -325,4 +387,24 @@ fn form(kit: &Kit) -> El {
 
 fn property_inspector(kit: &Kit) -> El {
     page(kit, story_inspector(kit))
+}
+
+fn number_input(kit: &Kit) -> El {
+    page(kit, story_number(kit))
+}
+
+fn tag_input(kit: &Kit) -> El {
+    page(kit, story_tags(kit))
+}
+
+fn transfer_list(kit: &Kit) -> El {
+    page(kit, story_transfer(kit))
+}
+
+fn tree_picker(kit: &Kit) -> El {
+    page(kit, story_tree(kit))
+}
+
+fn file_drop(kit: &Kit) -> El {
+    page(kit, story_files(kit))
 }

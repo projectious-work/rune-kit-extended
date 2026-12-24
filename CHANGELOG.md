@@ -39,6 +39,11 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Advanced inputs (`advanced-inputs`, draft): `NumberInput` in the separators of `Locale` with exact decimals,
+  `TagInput`, `TransferList`, `TreePicker` for large hierarchies with later loaded branches, and `FileDrop`,
+  which hands Rune's file handles to the host and reads nothing. `Locale` has `decimal` and `group` and is compiled
+  with `patterns`.
+
 - `DataGridState::select_row` and `clear_selection`, `FilterBar::on_clear`, and in the grid a second *Escape* that
   empties the selection.
 - `StatisticalState::set_chosen`: the host marks one item as chosen, by a frame and in the accessible text.

@@ -1,7 +1,7 @@
 //! Module `view.messages`: the texts that the library supplies (`navigation-and-states`).
 //!
-//! `Locale` holds the conventions of the host's locale; more of them and the formatters of numbers
-//! come with the features that use them.
+//! `Locale` holds the conventions of the host's locale; more of them come with the features that
+//! use them.
 
 use rune_kit::{Kit, KitExt};
 
@@ -720,6 +720,82 @@ messages! {
     plan_lanes: "Lanes: {count}",
     /// Today, by its date, on a roadmap.
     plan_today_on: "Today, {date}",
+    /// Shown when a text is no number; knows `{example}`.
+    number_invalid: "Enter a number such as {example}",
+    /// Shown when a number has more digits than one can have.
+    number_too_long: "This number has too many digits",
+    /// Knows `{places}`.
+    number_places: "Use at most {places} decimal places",
+    /// Shown when only whole numbers are allowed.
+    number_whole: "Enter a whole number",
+    /// Knows `{min}`.
+    number_below: "Enter {min} or more",
+    /// Knows `{max}`.
+    number_above: "Enter {max} or less",
+    /// The button that removes a tag; knows `{tag}`.
+    tag_remove: "Remove {tag}",
+    /// The name of the list of suggested tags.
+    tag_suggestions: "Suggestions",
+    /// Knows `{tag}`.
+    tag_duplicate: "{tag} is already added",
+    /// Knows `{tag}` and `{max}`.
+    tag_too_long: "{tag} is longer than {max} characters",
+    /// Knows `{tag}` and `{max}`.
+    tag_too_many: "{tag} was not added: at most {max} tags",
+    /// Shown when a pasted text is too large.
+    tag_text_too_long: "The text is too large to add",
+    /// Said after tags were added; knows `{tags}`.
+    tag_added: "Added: {tags}",
+    /// Said after a tag was removed; knows `{tag}`.
+    tag_removed: "Removed: {tag}",
+    /// The name of the list of items not chosen.
+    transfer_source: "Available",
+    /// The name of the list of chosen items.
+    transfer_chosen: "Chosen",
+    /// The heading of a list; knows `{list}` and `{count}`.
+    transfer_heading: "{list} ({count})",
+    /// The name and hint of the search of a list; knows `{list}`.
+    transfer_search: "Search in {list}",
+    /// The button that moves the marked items into the chosen list.
+    transfer_add: "Add marked",
+    /// The button that moves all shown items into the chosen list.
+    transfer_add_all: "Add all",
+    /// The button that moves the marked items out of the chosen list.
+    transfer_remove: "Remove marked",
+    /// The button that moves all shown items out of the chosen list.
+    transfer_remove_all: "Remove all",
+    /// Said after a move; knows `{count}`.
+    transfer_moved: "Chosen items: {count}",
+    /// The name and hint of the search of a tree.
+    tree_search: "Search the tree",
+    /// Shown while nodes are loaded.
+    tree_loading: "Loading…",
+    /// Knows `{reason}`.
+    tree_failed: "Could not be loaded: {reason}",
+    /// The number of chosen nodes; knows `{count}`.
+    tree_selected: "Chosen: {count}",
+    /// The text of a place to drop files.
+    file_drop: "Drop files here",
+    /// The same while files are over it.
+    file_drop_over: "Release to add the files",
+    /// The button that asks for a file dialog.
+    file_browse: "Choose files…",
+    /// The allowed endings; knows `{endings}`.
+    file_endings: "Allowed: {endings}",
+    /// Knows `{name}`.
+    file_ending: "{name}: this kind of file is not allowed",
+    /// Knows `{name}` and `{max}`.
+    file_too_large: "{name}: larger than {max}",
+    /// Knows `{name}`.
+    file_size_unknown: "{name}: the size is unknown",
+    /// Knows `{name}` and `{max}`.
+    file_too_many: "{name}: at most {max} files",
+    /// A size in bytes; knows `{count}`.
+    file_bytes: "{count} B",
+    /// A size in thousands of bytes; knows `{count}`.
+    file_kilobytes: "{count} kB",
+    /// A size in millions of bytes; knows `{count}`.
+    file_megabytes: "{count} MB",
 }
 
 impl KitExt for Messages {
@@ -730,34 +806,59 @@ impl KitExt for Messages {
 
 /// The conventions of the host's locale (`RKA-082`). The `Kit` carries it, as it does
 /// [`Messages`].
-#[cfg(feature = "planning")]
+#[cfg(any(feature = "patterns", feature = "planning"))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct Locale {
     /// The day that weeks start on; Monday unless the host says otherwise.
+    #[cfg(feature = "planning")]
     pub first_day_of_week: Weekday,
+    /// Between the whole part of a number and its decimal places; `.` unless the host says
+    /// otherwise.
+    pub decimal: char,
+    /// Between groups of three digits of a number, or `None` for no grouping; `,` unless the
+    /// host says otherwise.
+    pub group: Option<char>,
 }
 
-#[cfg(feature = "planning")]
+#[cfg(any(feature = "patterns", feature = "planning"))]
 impl Default for Locale {
     fn default() -> Locale {
         Locale {
+            #[cfg(feature = "planning")]
             first_day_of_week: Weekday::Monday,
+            decimal: '.',
+            group: Some(','),
         }
     }
 }
 
-#[cfg(feature = "planning")]
+#[cfg(any(feature = "patterns", feature = "planning"))]
 impl Locale {
     /// The same conventions with weeks that start on `day`.
+    #[cfg(feature = "planning")]
     #[must_use]
     pub fn first_day_of_week(mut self, day: Weekday) -> Locale {
         self.first_day_of_week = day;
         self
     }
+
+    /// The same conventions with this decimal separator.
+    #[must_use]
+    pub fn decimal(mut self, separator: char) -> Locale {
+        self.decimal = separator;
+        self
+    }
+
+    /// The same conventions with this group separator.
+    #[must_use]
+    pub fn group(mut self, separator: Option<char>) -> Locale {
+        self.group = separator;
+        self
+    }
 }
 
-#[cfg(feature = "planning")]
+#[cfg(any(feature = "patterns", feature = "planning"))]
 impl KitExt for Locale {
     fn derive(_: &Kit) -> Locale {
         Locale::default()
