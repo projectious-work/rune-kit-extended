@@ -14,7 +14,7 @@ requirements = ["GAL-001"]
 [test_entry]
 file = "examples/gallery/app.rs, included by tests with #[path]; it re-exports the items of recording.item"
 items = ["pub struct Gallery", "pub fn new() -> Gallery", "pub fn start_recording(&mut self, standard_test: bool, host: Option<String>)", "pub fn recording_text(&self) -> Option<String>", "pub fn view(state: &Gallery, cx: &mut rune::Cx<Gallery>) -> rune::El", "pub fn on_key(state: &mut Gallery, event: &rune::KeyEvent, tx: &mut rune::Tx) -> bool"]
-keys = "nav/<page id>, nav/<page id>/<example id>, page/<page id>, tile/<page id>, example/<example id>, open/<example id>, trail/page, page-previous, page-next, navigation-toggle, home, search, search/clear, size/smaller, size/reset, size/larger, appearance/<choice id>, less-motion, plot/<plot_scene id>, control/<plot_scene id>/<label>, gantt-switch, hover-text, decision-text, gantt, planning/said, orders/said, orders/accepts, orders/group, document/linked, pat/commands, order/<field>, workbench/hold, workbench/tools, workbench/said"
+keys = "nav/<page id>, nav/<page id>/<example id>, page/<page id>, tile/<page id>, example/<example id>, open/<example id>, trail/page, page-previous, page-next, navigation-toggle, home, search, search/clear, size/smaller, size/reset, size/larger, appearance/<choice id>, less-motion, plot/<plot_scene id>, control/<plot_scene id>/<label>, gantt-switch, hover-text, decision-text, gantt, planning/said, orders/said, orders/accepts, orders/group, document/linked, pat/commands, order/<field>, workbench/hold, workbench/tools, workbench/said, bench/commands"
 more = "Gallery::{set_page, open_address, address, set_appearance, appearance, choice, zoom, set_kit}"
 frames = "a plot learns its size in the first frame; tests and snapshots use the second frame or a later one"
 requirements = ["GAL-009", "GAL-011", "GAL-012", "GAL-013"]
@@ -39,16 +39,13 @@ id = "components"
 title = "Components"
 [[group]]
 id = "data"
-title = "Data"
+title = "Data and documents"
 [[group]]
 id = "charts"
 title = "Charts"
 [[group]]
 id = "planning"
 title = "Planning"
-[[group]]
-id = "documents"
-title = "Documents"
 [[group]]
 id = "internals"
 title = "Under the hood"
@@ -58,9 +55,24 @@ id = "start"
 title = "Start"
 [[page]]
 id = "workbench"
-title = "Workbenches"
+title = "Customers"
 group = "workbenches"
 shows = ["F-45", "F-37"]
+[[page]]
+id = "analytics"
+title = "Analytics"
+group = "workbenches"
+shows = ["F-21"]
+[[page]]
+id = "project"
+title = "Project"
+group = "workbenches"
+shows = ["F-21"]
+[[page]]
+id = "report"
+title = "Report"
+group = "workbenches"
+shows = ["F-21"]
 [[page]]
 id = "forms"
 title = "Forms"
@@ -96,6 +108,11 @@ id = "data-grid-remote"
 title = "Remote data grid"
 group = "data"
 shows = ["F-15"]
+[[page]]
+id = "documents"
+title = "Documents"
+group = "data"
+shows = ["F-09"]
 [[page]]
 id = "sparklines"
 title = "Sparklines"
@@ -142,11 +159,6 @@ title = "Resources"
 group = "planning"
 shows = ["F-19"]
 [[page]]
-id = "documents"
-title = "Documents"
-group = "documents"
-shows = ["F-09"]
-[[page]]
 id = "overview"
 title = "Build and computer"
 group = "internals"
@@ -182,10 +194,11 @@ id = "dark"
 title = "Dark"
 
 [navigation]
-shows = "a search field with a button that clears it; Start and the groups with their pages; below the open page its examples; at the foot the switch Less motion and in a browser the recording controls"
+shows = "a search field, hinted and named Search pages, with a button that clears it; Start and the groups with their pages; below the open page its examples; at the foot the switch Less motion and in a browser the recording controls"
 search = "every word of the query is in the title, sentence or group of a page, or in the name of an example; what was found is listed, or a line that says that nothing was"
 less_motion = "asks Rune for less motion; off, the system's own setting applies"
 widths = "232 points, 200 below 900; hidden at start below 760"
+follows = "the list scrolls to the line of the open page or example, however it was opened"
 requirements = ["GAL-057"]
 
 [start_page]
@@ -198,7 +211,7 @@ subpage = "the trail with a button to the page, the example's name, and the exam
 requirements = ["GAL-059"]
 
 [fills_page]
-pages = ["workbench", "data-grid", "data-grid-remote", "planning", "roadmap", "calendar", "resources", "documents"]
+pages = ["workbench", "analytics", "project", "report", "data-grid", "data-grid-remote", "documents", "planning", "roadmap", "calendar", "resources"]
 shows = "one line with title, sentence and buttons to the page before and after, then the component"
 note = "plot has the same line and scrolls, so that its four plots keep their least height"
 requirements = ["GAL-059"]

@@ -11,7 +11,7 @@ use rune_kit_extended::model::chart::{
 use rune_kit_extended::model::plot::{Along, Candle, Sample};
 use rune_kit_extended::rune_kit::Kit;
 use rune_kit_extended::view::charts::{
-    ChartState, ChartView, FinancialChart, FinancialState, Sparkline,
+    ChartState, ChartView, FinancialChart, FinancialState, Sparkline, SparklineData,
 };
 
 /// 2025-01-01 UTC in milliseconds.
@@ -257,22 +257,35 @@ pub fn price_chart(state: &Gallery, k: &Kit) -> El {
         .child(chart.build(state, k))
 }
 
-/// The sparklines in a row.
-pub fn sparklines(k: &Kit) -> El {
-    let entries = [
-        ("Visits", Mark::Line, 60.0),
-        ("Sign-ups", Mark::Area, 30.0),
-        ("Tickets", Mark::Bars, 12.0),
-        ("Response time", Mark::Step, 8.0),
-    ];
-    let entries = entries.into_iter().map(|(name, mark, base)| {
+/// The sparklines: name, mark and the middle of their values.
+const SPARKLINES: [(&str, Mark, f64); 4] = [
+    ("Visits", Mark::Line, 60.0),
+    ("Sign-ups", Mark::Area, 30.0),
+    ("Tickets", Mark::Bars, 12.0),
+    ("Response time", Mark::Step, 8.0),
+];
+
+/// The samples of the sparklines. The gallery keeps them in its state, as a host does: what a
+/// sparkline reads from a [`SparklineData`] stays with it, so its samples are read once and not
+/// on every build.
+pub fn sparkline_data() -> [SparklineData; 4] {
+    SPARKLINES.map(|(_, _, base)| {
         let samples: Vec<Sample> = (0..30)
             .map(|i| Sample {
                 x: f64::from(i),
                 y: (i != 11).then(|| wave(i * 9, base, base / 2.0)),
             })
             .collect();
-        let line = Sparkline::new(name, samples)
+        SparklineData::new(samples)
+    })
+}
+
+/// The sparklines in a row.
+pub fn sparklines(state: &Gallery, k: &Kit) -> El {
+    let entries = SPARKLINES.iter().zip(&state.sparklines);
+    let entries = entries.map(|(&(name, mark, _), data)| {
+        // A clone shares the samples and what was read from them.
+        let line = Sparkline::new(name, data.clone())
             .mark(mark)
             .mark_last(true)
             .build(k);

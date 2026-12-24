@@ -63,7 +63,7 @@ const STATES: &[Example] = &[
     example("connection", "Connection and save", patterns::connection),
     example("session", "Conflicts and session", patterns::session),
 ];
-const SPARKLINES: &[Example] = &[example("row", "In a row", |_, k| charts::sparklines(k))];
+const SPARKLINES: &[Example] = &[example("row", "In a row", charts::sparklines)];
 const CHARTS: &[Example] = &[
     example("daily", "Lines and area", chart!(charts::chart::<0>)),
     example("regions", "Bars", chart!(charts::chart::<1>)),

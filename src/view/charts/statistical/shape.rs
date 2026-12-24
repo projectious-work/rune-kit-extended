@@ -36,16 +36,18 @@ pub(super) fn count(figures: &Figures) -> usize {
 /// The window from `low` to `high` with room around it; `zero` stays an edge where the values do
 /// not cross it.
 fn values(low: f64, high: f64, zero: bool) -> Option<Window> {
-    let (mut low, mut high) = if zero {
+    let (low, high) = if zero {
         (low.min(0.0), high.max(0.0))
     } else {
         (low, high)
     };
-    if high <= low {
-        let half = (low.abs() * 1e-12).max(0.5);
-        high = low + if zero { 2.0 * half } else { half };
-        low -= if zero { 0.0 } else { half };
-    }
+    // Zeros only stand on the lower edge; other values that are as one are in the middle.
+    let range = if zero && low == 0.0 && high == 0.0 {
+        Window::new(0.0, 1.0).ok()?
+    } else {
+        Window::readable(Axis::Linear, low, high)?
+    };
+    let (mut low, mut high) = (range.start(), range.end());
     let pad = (high - low) * HEADROOM;
     if !(zero && low == 0.0) {
         low -= pad;
@@ -53,7 +55,7 @@ fn values(low: f64, high: f64, zero: bool) -> Option<Window> {
     if !(zero && high == 0.0) {
         high += pad;
     }
-    Window::new(low, high).ok()
+    Window::new(low.max(-f64::MAX), high.min(f64::MAX)).ok()
 }
 
 fn bands(count: usize) -> Option<Window> {
@@ -68,7 +70,7 @@ fn heat_axis(axis: &HeatAxis) -> (Axis, Option<Window>) {
             let ends = edges.first().zip(edges.last());
             (
                 Axis::Linear,
-                ends.and_then(|(&a, &b)| Window::new(a, b).ok()),
+                ends.and_then(|(&a, &b)| Window::readable(Axis::Linear, a, b)),
             )
         }
     }
@@ -131,7 +133,7 @@ pub(super) fn frame(spec: &StatSpec, figures: &Figures) -> Option<Frame> {
     let (x_axis, x) = match figures {
         Figures::Histogram(h) => {
             let ends = h.edges.first().zip(h.edges.last());
-            let window = ends.and_then(|(&a, &b)| Window::new(a, b).ok());
+            let window = ends.and_then(|(&a, &b)| Window::readable(Axis::Linear, a, b));
             (Axis::Linear, window.or_else(|| Window::new(0.0, 1.0).ok()))
         }
         _ => (Axis::Band, bands(count(figures))),
@@ -254,5 +256,25 @@ pub(super) fn step_kind(spec: &StatSpec, at: usize) -> Option<WaterfallKind> {
     match spec.data() {
         StatData::Waterfall(steps) => steps.get(at).map(|s| s.kind),
         _ => None,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #![allow(clippy::unwrap_used)]
+
+    use super::*;
+
+    #[test]
+    fn sta001_a_window_for_nearly_equal_values_of_any_size() {
+        for v in [0.3_f64, 100.1, 1234.1, 1e17, -1e17, f64::MAX / 2.0] {
+            let next = f64::from_bits(v.abs().to_bits() + 1).copysign(v);
+            let (low, high) = (v.min(next), v.max(next));
+            for zero in [false, true] {
+                let window = values(low, high, zero);
+                let window = window.unwrap_or_else(|| panic!("{v:e} {zero}"));
+                assert!(window.start() <= low && high <= window.end(), "{window:?}");
+            }
+        }
     }
 }

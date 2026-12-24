@@ -19,6 +19,9 @@ states what is built.
    `start` is new and open at start; `overview` keeps its values under the title "Build and computer".
 9. The appearance has the choice "System", the default. The view has sizes and a choice of less motion.
 10. Every `Kit` comes from one function that a host can replace.
+11. The four workbenches of `workbench-examples@v1` are four pages, `workbench` (now titled "Customers"),
+    `analytics`, `project` and `report`. `documents` stands in the group "Data and documents", so that no group
+    has one page. The navigation follows the open page, and its search says "Search pages".
 
 **Added requirements:** `GAL-055`, `GAL-056`, `GAL-057`, `GAL-058`, `GAL-059`, `GAL-060`, `GAL-042`, `GAL-043`, `GAL-044`, `GAL-045`, `GAL-046`, `GAL-047`, `GAL-048`, `GAL-049`,
 `GAL-050`, `GAL-051`, `GAL-052`, `GAL-053`, `GAL-054`.

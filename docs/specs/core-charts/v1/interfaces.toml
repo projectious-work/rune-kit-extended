@@ -121,7 +121,7 @@ table = "Up and Down: by a row; Page Up and Page Down: by a page; Home and End: 
 order = ["axis titles below 240 points of height or width", "legend below 200", "toolbar below 160", "chart title below 120"]
 
 [sparkline]
-builder = ["Sparkline::new(name, samples: Arc<[Sample]>)", "mark(Mark)", "mark_last(bool)", "role(PaintRole)", "build(kit)"]
+builder = ["Sparkline::new(name, samples: impl Into<SparklineData>)", "SparklineData::new(samples), kept by the host; also from Vec<Sample> and Arc<[Sample]>", "mark(Mark)", "mark_last(bool)", "role(PaintRole)", "build(kit)"]
 size = "the size of its parent; the samples fill the width; the values the height with the width of a line kept free"
 invalid = "samples out of order or not finite give an empty image"
 

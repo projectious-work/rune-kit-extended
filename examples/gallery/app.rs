@@ -4,6 +4,10 @@
 // A test build uses a part of what `main.rs` uses.
 #![cfg_attr(test, allow(dead_code, unused_imports))]
 
+mod bench_analytics;
+mod bench_project;
+mod bench_report;
+mod benches;
 mod browser;
 mod catalog;
 mod charts;
@@ -34,10 +38,17 @@ mod video_view;
 mod web;
 mod workbench;
 
+use rune_kit_extended::view::charts::SparklineData;
 use std::cell::{Cell, RefCell};
 use std::time::Duration;
 
 // The names the tests, the window and the browser build use; each uses a part.
+#[allow(unused_imports)]
+pub use bench_analytics::Analytics;
+#[allow(unused_imports)]
+pub use bench_project::{Item, Project};
+#[allow(unused_imports)]
+pub use benches::Benches;
 #[allow(unused_imports)]
 pub use log::{Info, Log, Report};
 #[allow(unused_imports)]
@@ -105,9 +116,12 @@ pub struct Gallery {
     parts: parts::Parts,
     patterns: patterns::Patterns,
     charts: Option<charts::Charts>,
+    /// The samples of the sparklines, with what was read from them.
+    sparklines: [SparklineData; 4],
     live: Option<live_demo::LiveDemo>,
     planning: planning::Planning,
     workbench: Option<Workbench>,
+    benches: Benches,
     video: Video,
     log: Log,
     test: Option<Run>,
@@ -143,9 +157,11 @@ impl Gallery {
             parts: parts::Parts::new(),
             patterns: patterns::Patterns::new(),
             charts: charts::Charts::new(),
+            sparklines: charts::sparkline_data(),
             live: live_demo::LiveDemo::new().ok(),
             planning: planning::Planning::new(),
             workbench: Workbench::new(),
+            benches: Benches::new(),
             // A unit struct only where Rune has no player.
             #[allow(clippy::default_constructed_unit_structs)]
             video: Video::default(),
@@ -365,10 +381,16 @@ impl Gallery {
         &self.plots
     }
 
-    /// The state of the page `workbench`.
+    /// The state of the page `workbench`, the customers.
     #[allow(dead_code)] // Used by the tests.
     pub fn workbench(&self) -> Option<&Workbench> {
         self.workbench.as_ref()
+    }
+
+    /// The state of the other workbenches.
+    #[allow(dead_code)] // Used by the tests.
+    pub fn benches(&self) -> &Benches {
+        &self.benches
     }
 
     fn video(&self) -> &Video {
@@ -625,9 +647,10 @@ pub fn poll(state: &mut Gallery, clock: f64, tx: &mut Tx) -> bool {
     tick.changed || grown || news
 }
 
-/// The window's keys: the size, and on the pages of the group "Components" Ctrl+K or Cmd+K.
+/// The window's keys: the size, and Ctrl+K or Cmd+K on the pages of the workbenches and of the
+/// group "Components".
 pub fn on_key(state: &mut Gallery, event: &KeyEvent, tx: &mut Tx) -> bool {
-    state.zoom_key(event) || patterns::on_key(state, event, tx)
+    state.zoom_key(event) || benches::on_key(state, event, tx)
 }
 
 /// The view of the gallery.
@@ -704,7 +727,7 @@ pub fn view(state: &Gallery, cx: &mut Cx<Gallery>) -> El {
         // Rune gives pasted text to the root alone; a grid gets it from here.
         .on_paste(|s: &mut Gallery, text, tx| match s.page() {
             Page::DataGrid => parts::paste(s, text, tx),
-            Page::Workbench => workbench::paste(s, text, tx),
+            Page::Customers | Page::Analytics => benches::paste(s, text, tx),
             _ => {}
         })
         .child(shell::header(state, cx, &k))
@@ -712,5 +735,8 @@ pub fn view(state: &Gallery, cx: &mut Cx<Gallery>) -> El {
     if platform::BROWSER && !open {
         window = window.child(shell::footer(state, &k));
     }
-    window.child(probe).children(patterns::palette(state, &k))
+    window
+        .child(probe)
+        .children(patterns::palette(state, &k))
+        .children(benches::palette(state, &k))
 }

@@ -17,12 +17,6 @@ use rune_kit::{
 pub fn go(s: &mut Gallery, tx: &mut Tx, page: Page, example: Option<&'static str>) {
     s.open(page, example);
     tx.scroll_to_instant(format!("page/{}", page.id()), 0.0, 0.0);
-    // The navigation follows, so that the open page is in sight there too.
-    let line = match example {
-        Some(example) => format!("nav/{}/{example}", page.id()),
-        None => format!("nav/{}", page.id()),
-    };
-    tx.scroll_into_view_in("nav-scroll", line);
 }
 
 fn ghost(k: &Kit, glyph: &'static Icon, label: &str, key: &str, press: fn(&mut Gallery)) -> El {
@@ -326,8 +320,8 @@ fn list(state: &Gallery, k: &Kit) -> El {
 
 fn search(state: &Gallery, k: &Kit) -> El {
     let field = TextInput::new(&state.search)
-        .label("Search")
-        .placeholder("Search")
+        .label("Search pages")
+        .placeholder("Search pages")
         .width(None)
         .on_edit(|s: &mut Gallery| &mut s.search)
         .build(k)
@@ -394,6 +388,21 @@ fn options(state: &Gallery, k: &Kit) -> El {
     options
 }
 
+/// Brings the line of the open page into sight whenever another page or example is opened,
+/// however that happened: by a link, by the address, by the standard test or with the navigation
+/// shown again. It draws nothing.
+fn follow(state: &Gallery) -> El {
+    let page = state.page().id();
+    let line = match state.example() {
+        Some(example) => format!("nav/{page}/{example}"),
+        None => format!("nav/{page}"),
+    };
+    el().key(format!("at/{line}"))
+        .on_mount(move |_: &mut Gallery, tx: &mut Tx| {
+            tx.scroll_into_view_in("nav-scroll", line.clone());
+        })
+}
+
 /// The navigation: search, the list of pages and the options.
 pub fn navigation(state: &Gallery, k: &Kit, width: f32) -> El {
     let wide = width >= space::COMPACT;
@@ -415,7 +424,8 @@ pub fn navigation(state: &Gallery, k: &Kit, width: f32) -> El {
                 .px(space::S)
                 .pb(space::M)
                 .scroll(ScrollSpec::default())
-                .child(list(state, k)),
+                .child(list(state, k))
+                .child(follow(state)),
         )
         .child(options(state, k))
 }

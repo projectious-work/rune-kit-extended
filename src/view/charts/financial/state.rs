@@ -9,7 +9,7 @@ use std::sync::Arc;
 use feed::Following;
 
 use crate::model::base::{Id, ModelError};
-use crate::model::chart::{FinancialSpec, FinancialSummary, PeriodMark};
+use crate::model::chart::{FinancialSpec, FinancialSummary, Period, PeriodMark};
 use crate::model::plot::{Axis, Candle, Layer, PlotInput, PlotState, Sample, Viewport, Window};
 
 /// The x units of one period where each takes one slot.
@@ -81,6 +81,7 @@ pub struct FinancialState {
     spec: FinancialSpec,
     /// The decimal places that averages are written with: those of the closes, at least 2.
     pub(super) places: usize,
+    closes: Places,
     /// The time of each period.
     times: Arc<[i64]>,
     pub(super) averages: Arc<[Vec<Option<f64>>]>,
@@ -117,13 +118,64 @@ struct Seen {
     gaps: bool,
 }
 
-/// The most decimal places of a close, between 2 and 8.
-fn places_of(spec: &FinancialSpec) -> usize {
-    let places = spec.periods().iter().map(|p| {
-        let text = p.candle.close.to_string();
-        text.split_once('.').map_or(0, |(_, after)| after.len())
-    });
-    places.max().unwrap_or(0).clamp(2, 8)
+#[cfg(test)]
+thread_local! {
+    /// How many closes were written out to count their decimal places.
+    static WRITTEN: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+/// How many closes have each number of decimal places; the last counts 8 and more. Kept, so
+/// that an update reads only the closes that it changes.
+#[derive(Clone, Debug, Default)]
+struct Places([usize; 9]);
+
+/// The decimal places of a close, at most 8.
+fn decimals(close: f64) -> usize {
+    #[cfg(test)]
+    WRITTEN.set(WRITTEN.get() + 1);
+    let text = close.to_string();
+    text.split_once('.')
+        .map_or(0, |(_, after)| after.len())
+        .min(8)
+}
+
+impl Places {
+    fn of(spec: &FinancialSpec) -> Places {
+        let mut places = Places::default();
+        for period in spec.periods() {
+            places.0[decimals(period.candle.close)] += 1;
+        }
+        places
+    }
+
+    /// The places that averages are written with: the most of a close, between 2 and 8.
+    fn most(&self) -> usize {
+        self.0.iter().rposition(|&n| n > 0).unwrap_or(0).max(2)
+    }
+
+    /// Follows the change from `old` to `new`, which is `old` with `incoming` merged in and
+    /// the oldest periods dropped.
+    fn follow(&mut self, old: &FinancialSpec, new: &FinancialSpec, incoming: &[Period]) {
+        let close = |spec: &FinancialSpec, t: i64| {
+            let periods = spec.periods();
+            let at = periods.binary_search_by_key(&t, |p| p.candle.t_ms).ok()?;
+            Some(periods[at].candle.close)
+        };
+        let from = new.periods().first().map_or(i64::MAX, |p| p.candle.t_ms);
+        let dropped = old.periods().partition_point(|p| p.candle.t_ms < from);
+        for period in &old.periods()[..dropped] {
+            self.0[decimals(period.candle.close)] -= 1;
+        }
+        let times = incoming.iter().map(|p| p.candle.t_ms);
+        for t in times.filter(|&t| t >= from).collect::<BTreeSet<_>>() {
+            if let Some(value) = close(old, t) {
+                self.0[decimals(value)] -= 1;
+            }
+            if let Some(value) = close(new, t) {
+                self.0[decimals(value)] += 1;
+            }
+        }
+    }
 }
 
 /// The smallest time between two periods.
@@ -151,9 +203,11 @@ impl FinancialState {
         let unit = Window::new(0.0, 1.0)?;
         let view = Viewport { x: unit, y: unit };
         let averages: Arc<[_]> = spec.averages().into();
+        let closes = Places::of(&spec);
         let mut state = FinancialState {
             key: key.into(),
-            places: places_of(&spec),
+            places: closes.most(),
+            closes,
             times: spec.periods().iter().map(|p| p.candle.t_ms).collect(),
             summary: FinancialSummary::of(&spec, &averages),
             spec,
@@ -263,7 +317,6 @@ impl FinancialState {
 
     /// Puts other data in place; the layers and the window are still those of the old.
     fn take(&mut self, spec: FinancialSpec) {
-        self.places = places_of(&spec);
         self.times = spec.periods().iter().map(|p| p.candle.t_ms).collect();
         self.averages = spec.averages().into();
         self.summary = FinancialSummary::of(&spec, &self.averages);
@@ -579,8 +632,8 @@ impl FinancialState {
         };
         let volume =
             Window::new(0.0, top.min(f64::MAX)).unwrap_or_else(|_| self.volume.viewport().y);
-        self.price.set_viewport(Viewport { x, y: price });
-        self.volume.set_viewport(Viewport { x, y: volume });
+        self.price.fit_viewport(Viewport { x, y: price });
+        self.volume.fit_viewport(Viewport { x, y: volume });
         before != x
     }
 
@@ -758,13 +811,18 @@ fn price_window(low: f64, high: f64) -> Option<Window> {
     if !(low.is_finite() && high.is_finite()) {
         return None;
     }
-    let spread = high - low;
+    // A range that is only the noise of an average is a flat price.
+    let spread = if Window::new(low, high).is_ok() {
+        high - low
+    } else {
+        0.0
+    };
     let room = if spread > 0.0 {
         spread * HEADROOM
     } else {
         (low.abs() * 0.01).max(0.5)
     };
-    Window::new(low - room, high + room).ok()
+    Window::readable(Axis::Linear, low - room, high + room)
 }
 
 #[cfg(test)]
@@ -772,7 +830,7 @@ mod tests {
     #![allow(clippy::unwrap_used)]
 
     use super::*;
-    use crate::model::chart::Period;
+    use crate::model::chart::{Average, Overlay};
 
     #[test]
     fn fin041_marks_are_built_only_when_the_grouping_changes() {
@@ -796,5 +854,69 @@ mod tests {
         assert!(state.pan(1.0));
         assert_eq!(state.grouping(), group);
         assert!(Arc::ptr_eq(&built, &state.levels[&group]));
+    }
+
+    fn period(t: i64, close: f64) -> Period {
+        let candle = Candle {
+            t_ms: t * 86_400_000,
+            open: close,
+            high: close,
+            low: close,
+            close,
+        };
+        Period {
+            candle,
+            volume: None,
+        }
+    }
+
+    #[test]
+    fn liv043_an_update_writes_out_only_the_closes_it_changes() {
+        let periods: Vec<Period> = (0..1000).map(|i| period(i, 1.5)).collect();
+        let spec = FinancialSpec::new("Price", periods);
+        let mut state = FinancialState::new("chart", spec).unwrap();
+        WRITTEN.set(0);
+        state.update(&[period(1000, 1.25)]).unwrap();
+        assert!(WRITTEN.get() <= 1, "{}", WRITTEN.get());
+        assert_eq!(state.places, 2);
+    }
+
+    #[test]
+    fn liv043_the_places_follow_replaced_and_dropped_closes() {
+        let spec = FinancialSpec::new("Price", vec![period(0, 1.125), period(1, 1.5)]);
+        let mut state = FinancialState::new("chart", spec).unwrap();
+        assert_eq!(state.places, 3);
+        state
+            .update(&[period(1, 1.000_05), period(1, 1.000_005)])
+            .unwrap();
+        assert_eq!(state.places, 6);
+        state.update(&[period(1, 1.5)]).unwrap();
+        assert_eq!(state.places, 3);
+        state.set_history(Some(2)).unwrap();
+        state.update(&[period(2, 2.5)]).unwrap();
+        assert_eq!(state.places, 2);
+        // An older period that the history drops at once leaves no trace.
+        state.update(&[period(0, 1.000_000_1)]).unwrap();
+        assert_eq!(state.places, 2);
+    }
+
+    #[test]
+    fn fin012_nearly_flat_prices_are_in_view() {
+        for price in [1e-12, 100.1, 1234.1, 1e17] {
+            let periods: Vec<Period> = (0..5).map(|i| period(i, price)).collect();
+            let average = Overlay::new(Id::new("a"), "A", Average::Simple(3));
+            let spec = FinancialSpec::new("Price", periods).overlay(average);
+            let state = FinancialState::new("chart", spec).unwrap();
+            let y = state.price.viewport().y;
+            assert!(y.start() <= price && price <= y.end(), "{price:e}: {y:?}");
+        }
+        // A spread far below what one can zoom to is still shown.
+        let spec = FinancialSpec::new("Price", vec![period(0, 100.0), period(1, 100.0 + 2e-11)]);
+        let state = FinancialState::new("chart", spec).unwrap();
+        let y = state.price.viewport().y;
+        assert!(
+            y.start() < 100.0 + 1.0 && y.end() > 100.0 && y.end() < 102.0,
+            "{y:?}"
+        );
     }
 }

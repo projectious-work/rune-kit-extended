@@ -44,7 +44,8 @@ Mac** is the reference desktop (`RKA-048`).
 - **GAL-056** The header SHALL be the window's title bar as `header` says: it keeps clear of the window's buttons
   and moves the window.
 - **GAL-057** The navigation SHALL have the search and the options of `navigation`, list the examples of the open
-  page below it, and be hidden or shown by its button. In a window narrower than 760 points it starts hidden.
+  page below it, keep the line of the open page in sight, and be hidden or shown by its button. In a window
+  narrower than 760 points it starts hidden.
 - **GAL-058** The page `start` SHALL show what `start_page` says.
 - **GAL-059** A component page SHALL be built as `component_page` says. Each of its examples SHALL open alone
   as a subpage. A page of `fills_page` SHALL fill the height of the window and not scroll as a whole.

@@ -285,6 +285,10 @@ fn start(k: &Kit, width: f32) -> El {
 
 /// The head of a page that fills the window: one line, so that the component has the room.
 fn slim(k: &Kit, page: Page) -> El {
+    let commands = page
+        .group()
+        .filter(|g| g.id == "workbenches")
+        .map(|_| super::benches::commands_button(k));
     row()
         .key("head")
         .w_full()
@@ -300,6 +304,7 @@ fn slim(k: &Kit, page: Page) -> El {
                 .grow(1.0)
                 .min_w(0.0),
         )
+        .children(commands)
         .child(steps(k, page))
 }
 
@@ -309,7 +314,9 @@ fn whole(state: &Gallery, cx: &mut Cx<Gallery>, k: &Kit, page: Page) -> El {
         Page::DataGrid => super::parts::grid_page(state, k),
         Page::RemoteGrid => super::remote::page(state, k),
         Page::Documents => super::parts::document_page(state, k),
-        Page::Workbench => super::workbench::page(state, k, cx.window_size().0),
+        Page::Customers | Page::Analytics | Page::Project | Page::Report => {
+            super::benches::page(state, k, cx.window_size().0)
+        }
         _ => super::planning::page(state, k),
     }
 }

@@ -1166,6 +1166,28 @@ fn the_navigation_hides_and_starts_hidden_in_a_narrow_window() {
     assert!(narrow.find("search").is_some());
 }
 
+/// Whether the line of the page is inside the part of the navigation that is in sight.
+fn in_sight(rt: &Runtime<Gallery>, key: &str) -> bool {
+    let rect = |key: &str| {
+        let mut all = rt.elements().into_iter();
+        all.find(|e| e.key.as_deref() == Some(key)).unwrap().rect
+    };
+    let (area, line) = (rect("nav-scroll"), rect(key));
+    line[1] >= area[1] - 0.5 && line[1] + line[3] <= area[1] + area[3] + 0.5
+}
+
+#[test]
+fn the_navigation_follows_a_page_that_was_opened_elsewhere() {
+    let mut rt = run_at(false, (1200, 560));
+    assert!(!in_sight(&rt, "nav/video"));
+    rt.update(|g: &mut Gallery, _| g.open_address("video"));
+    settle(&mut rt);
+    assert!(in_sight(&rt, "nav/video"));
+    rt.update(|g: &mut Gallery, _| g.open_address("workbench"));
+    settle(&mut rt);
+    assert!(in_sight(&rt, "nav/workbench"));
+}
+
 #[test]
 fn the_system_appearance_is_followed_until_one_is_chosen() {
     let mut gallery = Gallery::new();

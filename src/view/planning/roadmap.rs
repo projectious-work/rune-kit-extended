@@ -474,14 +474,18 @@ fn body<S: 'static>(link: &Ties<S>, state: &RoadmapState, kit: &Kit) -> El {
         return clip(all);
     }
     let turn = link.clone();
-    scroll_beside(clip(all), move |s: &mut S, input, tx| {
-        if let PlotInput::Wheel { dx, dy, .. } = input {
-            let state = (turn.get)(s);
-            let left = state.left - f64::from(dx) * state.ms_per_point();
-            let top = state.top - f64::from(dy / turn.high.road);
-            scroll(&turn, s, left, top, tx);
-        }
-    })
+    scroll_beside(
+        clip(all),
+        move |s: &mut S, input, tx| {
+            if let PlotInput::Wheel { dx, dy, .. } = input {
+                let state = (turn.get)(s);
+                let left = state.left - f64::from(dx) * state.ms_per_point();
+                let top = state.top - f64::from(dy / turn.high.road);
+                scroll(&turn, s, left, top, tx);
+            }
+        },
+        None,
+    )
 }
 
 impl<S: 'static> RoadmapView<S> {

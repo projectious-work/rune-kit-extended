@@ -78,7 +78,7 @@ Each journey is observable; the cited requirements make it testable.
 7. On "Remote data grid", choose "Hold answers back", sort by another column, deliver the newest answer and then
    the oldest: the outdated one is not shown (`GAL-048`).
 8. On "Documents", search for "muller" and follow a link: the page names the target and opens nothing (`GAL-051`).
-9. On "Workbenches", hold the answers back, select two customers one after the other and deliver the answers of the
+9. On "Customers", hold the answers back, select two customers one after the other and deliver the answers of the
    first: they are thrown away (`GAL-044`, `GAL-052`).
 10. Start the gallery again: the same data are there (`GAL-045`). Switch to dark: edges and quiet text stay readable,
    and rows are as high as before (`GAL-042`, `GAL-043`).

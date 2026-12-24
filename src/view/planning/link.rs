@@ -29,6 +29,9 @@ pub(super) struct Link<S> {
     pub(super) pending: Rc<BTreeSet<Id>>,
     /// The height of a row, of the `Kit` of the last build.
     pub(super) row: f32,
+    /// Set inside a page that scrolls: the rows take their own height, up to this much, and
+    /// leave the wheel to the page until the view has the focus.
+    pub(super) fit: Option<f32>,
     /// The height of a task bar, of the `Kit` of the last build.
     pub(super) bar_height: f32,
     /// Whether the host lets the user edit, and the tasks it locks.
@@ -48,6 +51,7 @@ impl<S> Clone for Link<S> {
             dates: self.dates.clone(),
             pending: self.pending.clone(),
             row: self.row,
+            fit: self.fit,
             bar_height: self.bar_height,
             editable: self.editable,
             locked: self.locked.clone(),

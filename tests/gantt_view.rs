@@ -264,7 +264,8 @@ fn gnt020_gnt040_gnt041_the_rows_say_the_plan() {
     assert_eq!(tree[0]["name"], "Schedule");
     assert_eq!(
         tree[0]["description"],
-        "9 tasks from 2026-03-02 to 2026-04-12"
+        // The last day is that of the milestone "Release".
+        "9 tasks from 2026-03-02 to 2026-04-13"
     );
     assert_eq!(nodes(&rt, "column-header").len(), 3);
     let first = &nodes(&rt, "row")[0];

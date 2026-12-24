@@ -42,9 +42,12 @@ use rune_kit_extended::rune::{Color, ElementInfo, Env, Key, KeyEvent, Mods, Runt
 use rune_kit_extended::rune_kit::Kit;
 use serde_json::Value;
 
-const PAGES: [(&str, &str); 23] = [
+const PAGES: [(&str, &str); 26] = [
     ("start", "Start"),
-    ("workbench", "Workbenches"),
+    ("workbench", "Customers"),
+    ("analytics", "Analytics"),
+    ("project", "Project"),
+    ("report", "Report"),
     ("forms", "Forms"),
     ("properties", "Properties"),
     ("navigation", "Navigation"),
@@ -52,6 +55,7 @@ const PAGES: [(&str, &str); 23] = [
     ("states", "States and notices"),
     ("data-grid", "Local data grid"),
     ("data-grid-remote", "Remote data grid"),
+    ("documents", "Documents"),
     ("sparklines", "Sparklines"),
     ("charts", "Core charts"),
     ("live", "Live chart"),
@@ -61,7 +65,6 @@ const PAGES: [(&str, &str); 23] = [
     ("roadmap", "Roadmap"),
     ("calendar", "Calendar"),
     ("resources", "Resources"),
-    ("documents", "Documents"),
     ("overview", "Build and computer"),
     ("plot", "Plot trial"),
     ("video", "Video"),
@@ -69,8 +72,11 @@ const PAGES: [(&str, &str); 23] = [
 ];
 const PLANNED: [(&str, &str); 1] = [("scenes", "F-49, F-50, F-51, F-52, F-53, F-54")];
 /// The areas that have a component: the notice of `planned_notice` is gone.
-const BUILT: [&str; 17] = [
+const BUILT: [&str; 20] = [
     "workbench",
+    "analytics",
+    "project",
+    "report",
     "forms",
     "properties",
     "navigation",
@@ -108,16 +114,20 @@ fn settle(rt: &mut Rt) {
     }
 }
 
+/// Tall enough that every line of the navigation is inside the window.
+const HEIGHT: f32 = 1200.0;
 /// Tall enough that every scene of the plot page is laid out inside the window.
-fn gallery() -> Rt {
-    let mut rt = Runtime::new(
-        Gallery::new(),
-        app::view,
-        (1200.0, 4000.0),
-        Env::new(false, 1.0),
-    );
+const PLOT_HEIGHT: f32 = 4000.0;
+
+fn gallery_of(height: f32) -> Rt {
+    let env = Env::new(false, 1.0);
+    let mut rt = Runtime::new(Gallery::new(), app::view, (1200.0, height), env);
     settle(&mut rt);
     rt
+}
+
+fn gallery() -> Rt {
+    gallery_of(HEIGHT)
 }
 
 fn click(rt: &mut Rt, key: &str) {
@@ -129,7 +139,7 @@ fn click(rt: &mut Rt, key: &str) {
 }
 
 fn on_page(id: &str) -> Rt {
-    let mut rt = gallery();
+    let mut rt = gallery_of(if id == "plot" { PLOT_HEIGHT } else { HEIGHT });
     click(&mut rt, &format!("nav/{id}"));
     rt
 }
@@ -370,19 +380,28 @@ fn gal002_navigation_lists_the_pages_in_order_with_the_start_page_selected() {
     );
 }
 
-#[test]
-fn gal009_every_page_renders_in_every_appearance_with_its_roles_and_names() {
-    for appearance in APPEARANCES {
-        let mut rt = gallery();
-        click(&mut rt, &format!("appearance/{appearance}"));
-        for (id, title) in PAGES {
-            click(&mut rt, &format!("nav/{id}"));
-            assert_only_page(&rt, id, title);
-            assert!(names(&rt, "list").iter().any(|n| n == "Pages"));
-            // Rune prints radiogroup as radio-group.
-            assert!(names(&rt, "radio-group").iter().any(|n| n == "Appearance"));
-        }
+/// Every page with its roles and names; one test for each appearance, which run beside each
+/// other.
+fn every_page_renders_in(appearance: &str) {
+    let mut rt = gallery();
+    click(&mut rt, &format!("appearance/{appearance}"));
+    for (id, title) in PAGES {
+        click(&mut rt, &format!("nav/{id}"));
+        assert_only_page(&rt, id, title);
+        assert!(names(&rt, "list").iter().any(|n| n == "Pages"));
+        // Rune prints radiogroup as radio-group.
+        assert!(names(&rt, "radio-group").iter().any(|n| n == "Appearance"));
     }
+}
+
+#[test]
+fn gal009_every_page_renders_in_light_with_its_roles_and_names() {
+    every_page_renders_in(APPEARANCES[0]);
+}
+
+#[test]
+fn gal009_every_page_renders_in_dark_with_its_roles_and_names() {
+    every_page_renders_in(APPEARANCES[1]);
 }
 
 #[test]

@@ -56,12 +56,8 @@ pub(super) fn wire<S: 'static>(
     })
     .on_drag(move |s: &mut S, d: &mut Drag, tx| drag(s, drag_input(d), tx))
     .on_wheel(move |s: &mut S, e: WheelEvent, tx| {
-        // Without the focus or a modifier key the wheel belongs to the page around the plot.
-        if let Some(key) = &wheel_within {
-            let held = e.mods.shift || e.mods.cmd || e.mods.ctrl || e.mods.alt;
-            if !held && !tx.focus_within(key) {
-                return false;
-            }
+        if leaves_wheel(wheel_within.as_deref(), &e, tx) {
+            return false;
         }
         let input = PlotInput::Wheel {
             at: [e.x, e.y],
@@ -74,14 +70,25 @@ pub(super) fn wire<S: 'static>(
     })
 }
 
+/// Whether the wheel belongs to the page around a plot: `within` is set, the focus is not inside
+/// that element and no modifier key is held.
+fn leaves_wheel(within: Option<&str>, e: &WheelEvent, tx: &mut Tx) -> bool {
+    let held = e.mods.shift || e.mods.cmd || e.mods.ctrl || e.mods.alt;
+    within.is_some_and(|key| !held && !tx.focus_within(key))
+}
+
 /// Makes `element` pass the wheel over it to `handler` as an input of a plot beside it, whose
 /// position means nothing then.
 #[cfg(feature = "planning")]
 pub(super) fn wheel<S: 'static>(
     element: El,
     handler: impl Fn(&mut S, PlotInput, &mut Tx) + 'static,
+    within: Option<String>,
 ) -> El {
     element.on_wheel(move |s: &mut S, e: WheelEvent, tx| {
+        if leaves_wheel(within.as_deref(), &e, tx) {
+            return false;
+        }
         let input = PlotInput::Wheel {
             at: [0.0, 0.0],
             dx: e.dx,

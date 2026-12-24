@@ -18,7 +18,7 @@ use crate::view::charts::chart::{AXIS_TITLES, LEGEND, TITLE, TOOLBAR, heading_fo
 use crate::view::charts::parts::{axis_title, beside, button, card};
 use crate::view::messages::{Messages, fill};
 use crate::view::patterns::loadable;
-use crate::view::render::{PlotSurface, clipped, number_text};
+use crate::view::render::{PlotSurface, clipped, tick_text};
 use crate::view::tokens::{Density, measures};
 
 /// A histogram, box plot, heatmap, waterfall or Pareto chart of the host's
@@ -349,7 +349,7 @@ impl<S: 'static> StatisticalChart<S> {
                 // There is no half a value.
                 let whole = value.fract() == 0.0;
                 return if whole {
-                    number_text(value)
+                    tick_text(value)
                 } else {
                     String::new()
                 };
@@ -357,10 +357,10 @@ impl<S: 'static> StatisticalChart<S> {
             let shown = formats
                 .value
                 .as_ref()
-                .map_or_else(|| number_text(value), |f| f(value));
+                .map_or_else(|| tick_text(value), |f| f(value));
             match total {
                 Some(total) if value >= 0.0 && value <= total => {
-                    let part = number_text((value / total * 100.0).round());
+                    let part = tick_text((value / total * 100.0).round());
                     let part = fill(&percent, &[("value", &part)]);
                     fill(&share, &[("value", &shown), ("share", &part)])
                 }
