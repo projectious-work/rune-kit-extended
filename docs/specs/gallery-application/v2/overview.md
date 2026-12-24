@@ -10,12 +10,15 @@ they see instead of from reports.
 ## What this feature delivers
 
 - One example, `gallery`, that builds for the browser and as a native application.
-- An overview, a plot page with zoomable lines, bars, points, candles and draggable Gantt bars, and a video page.
-- Pages for the components that exist: forms and patterns with the property inspector and the command palette,
-  the data grid, charts with a price chart, planning, documents and a linked workbench.
+- A small website in the window: a title bar with size and appearance, a navigation in groups with search, a start
+  page with tiles, and component pages whose examples also open alone.
+- Under the hood: the values of the build, a plot page with zoomable lines, bars, points, candles and draggable
+  Gantt bars, and a video page.
+- Pages by topic for the components that exist: workbenches, forms, properties, navigation, command palette,
+  states, the data grid with local and remote rows, charts, planning in four views with editing, and documents.
 - One notice, "Scenes and simulation", for the area that has no component.
 - `scripts/build-web.sh` for the container, and `scripts/build-macos.sh` for the Mac with the commands
-  `check`, `web`, `gallery` and `trial`. It checks everything first and says how to install what is missing.
+  `check`, `web`, `gallery`, `record` and `trial`. It checks everything first and says how to install what is missing.
 - Recordings: a switch in the browser and `--record` on the command line write frame times, the computer,
   processor and memory use and an event log to a text file. A standard test makes computers comparable.
 - Headless tests of every page, with pictures an agent can look at.
@@ -33,8 +36,7 @@ they see instead of from reports.
 - **The recording interfaces were tried.** On 2026-12-22 a prototype with Rune's frame report, the save dialog,
   `procwatch` and `web-sys` passed `cargo check` for Linux and `wasm32`; it was not run.
 - **The pages are small applications.** They show the components as a host uses them, not the story catalogue.
-- **A page says what exists.** A built page has no notice for the parts of its area that are not built yet, such
-  as live charts or editing in the Gantt view.
+- **A page says what exists.** A built page has no notice for the parts of its area that are not built yet.
 - **The gallery raises the contrast.** It takes the `Kit` with more contrast and a stronger edge than the layer's
   own where that one falls short of 3 to 1.
 - **Without WebGPU** Rune draws on the CPU. Rune draws video with WebGPU, so the video page may only show its
@@ -45,7 +47,7 @@ they see instead of from reports.
 ## Out of scope
 
 Signing for distribution, Windows and Linux applications, an Intel Mac build, pages for the story catalogue, a
-control for the density, and publishing the gallery on the internet.
+control for the density, a theme of its own, and publishing the gallery on the internet.
 
 ## Decisions by the owner
 
