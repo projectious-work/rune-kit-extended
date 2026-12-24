@@ -431,7 +431,7 @@ impl<S: 'static> Draw<'_, S> {
             let count = count.to_string();
             let note = fill(&self.messages.property_changed_count, &[("count", &count)]);
             line = line.child(self.note(note, format!("{}/count/{id}", self.state.key)));
-            if self.enabled && self.sheet.propose_reset(id.as_str()).is_some() {
+            if self.enabled && self.sheet.resettable(id.as_str()) {
                 line = line.child(self.reset_button(id, label, key));
             }
         }

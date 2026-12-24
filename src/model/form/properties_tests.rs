@@ -130,8 +130,9 @@ fn prp006_reset_of_a_group_spares_read_only_settings() {
     let change = sheet.propose_reset("general").unwrap();
     assert_eq!(change.kind, ChangeKind::Reset);
     assert_eq!(change.changes.len(), 3);
+    assert!(sheet.resettable("general") && sheet.changed("kind") && !sheet.resettable("kind"));
     sheet.apply(&change);
-    assert!(!sheet.changed("general"));
+    assert!(!sheet.changed("general") && !sheet.resettable("general"));
     assert_eq!(sheet.propose_reset("general"), None);
     assert_eq!(sheet.propose_reset("kind"), None);
     assert_eq!(sheet.propose_reset("nowhere"), None);

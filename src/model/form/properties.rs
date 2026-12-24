@@ -235,6 +235,8 @@ struct Summary {
     reading: Option<Reading>,
     problem: Option<Problem>,
     changed: usize,
+    /// The changed settings that a reset would write.
+    resettable: usize,
 }
 
 /// The settings of a sheet and the values of the selected objects. The host owns it, fills it with
@@ -480,6 +482,12 @@ impl PropertySheet {
         self.summary(id).map_or(0, |s| s.changed)
     }
 
+    /// Whether [`PropertySheet::propose_reset`] would propose something. Unlike that call, it
+    /// costs nothing, so that a view can ask in each frame.
+    pub fn resettable(&self, id: &str) -> bool {
+        self.summary(id).is_some_and(|s| s.resettable > 0)
+    }
+
     /// Why the value of a setting is not accepted: the first object with a problem decides.
     pub fn problem(&self, setting: &str) -> Option<&Problem> {
         self.summary(setting)?.problem.as_ref()
@@ -524,6 +532,7 @@ impl PropertySheet {
                     Some(_) => Reading::Mixed,
                 });
                 summary.changed |= usize::from(*value != setting.default);
+                summary.resettable |= usize::from(*value != setting.default && !setting.read_only);
                 if summary.problem.is_none() {
                     summary.problem = if setting.spec.kind.takes(value) {
                         rule_error(&setting.spec, value, &Values(&holders)).map(Problem::Invalid)
@@ -546,6 +555,7 @@ impl PropertySheet {
                 let mut child = node + 1;
                 while child < self.nodes[node].end {
                     summaries[node].changed += summaries[child].changed;
+                    summaries[node].resettable += summaries[child].resettable;
                     child = self.nodes[child].end;
                 }
             }
