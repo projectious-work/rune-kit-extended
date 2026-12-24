@@ -211,3 +211,12 @@ pub(super) fn shape(primitives: &[Primitive], paints: &Paints) -> Shape {
         },
     )
 }
+
+/// Rectangles in the given colors.
+#[cfg(feature = "charts-statistical")]
+pub(super) fn filled(rects: &[([f32; 4], Color)]) -> Shape {
+    rects.iter().fold(
+        Shape::with_capacity(rects.len()),
+        |shape, &(rect, color)| shape.rect(rect, color),
+    )
+}

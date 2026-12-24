@@ -191,7 +191,7 @@ pub(super) fn tooltip<S: 'static>(link: &Link<S>, state: &ChartState, kit: &Kit,
     let messages = kit.ext::<Messages>();
     let spec = state.spec();
     let title = link.formats.x(spec, told.x);
-    let lines: Vec<(Vec<Primitive>, String)> = told
+    let lines: Vec<Line> = told
         .values
         .iter()
         .filter_map(|v| {
@@ -204,20 +204,41 @@ pub(super) fn tooltip<S: 'static>(link: &Link<S>, state: &ChartState, kit: &Kit,
                 &[("series", &series.title), ("value", &value)],
             );
             let signed = state.several_bars();
-            Some((sign(number, series.mark, true, signed), line))
+            Some((Some(sign(number, series.mark, true, signed)), line))
         })
         .collect();
+    card(kit, &state.key, title, lines, |size| {
+        let plot = state.plot().scene().size().0;
+        beside(state.plot_box, plot, kit, told.at, size)
+    })
+}
+
+/// A line of a tooltip, with the sign of what it speaks of, if it has one.
+pub(super) type Line = (Option<Vec<Primitive>>, String);
+
+/// The tooltip of the chart under `key`: a title and lines, where `place` puts a box of its
+/// size. It has no handlers, so it takes no pointer input.
+pub(super) fn card(
+    kit: &Kit,
+    key: &str,
+    title: String,
+    lines: Vec<Line>,
+    place: impl FnOnce([f32; 2]) -> [f32; 2],
+) -> El {
     let layout = measures(kit);
     let (space, edge) = (layout.space, layout.shape.line);
     let line_height = measure(kit, "0").1.ceil();
     let widest = lines
         .iter()
-        .map(|(_, l)| SIGN[0] + space.control + measure(kit, l).0)
+        .map(|(sign, l)| {
+            let lead = sign.as_ref().map_or(0.0, |_| SIGN[0] + space.control);
+            lead + measure(kit, l).0
+        })
         .fold(measure(kit, &title).0, f32::max);
     let wide = widest.ceil() + 2.0 * (space.panel + edge) + 1.0;
     let rows = lines.len() as f32 + 1.0;
     let high = rows * line_height + (rows - 1.0) * space.hairline + 2.0 * (space.panel + edge);
-    let [left, top] = beside(state, kit, told.at, [wide, high]);
+    let [left, top] = place([wide, high]);
     let words = |t: String, color| {
         text(t)
             .font(kit.ty.small)
@@ -229,13 +250,13 @@ pub(super) fn tooltip<S: 'static>(link: &Link<S>, state: &ChartState, kit: &Kit,
         row()
             .items_center()
             .gap(space.control)
-            .child(swatch(kit, SIGN, &primitives))
+            .children(primitives.map(|p| swatch(kit, SIGN, &p)))
             .child(words(line, kit.c.text_base))
     });
     // The tooltip floats, on the level of the design layer for that.
     let [_, _, floating, _] = kit.ext::<Design>().level.clone();
     let card = col()
-        .key(format!("{}/tooltip", state.key))
+        .key(format!("{key}/tooltip"))
         .role("tooltip")
         .absolute(left, top)
         .w(wide)
@@ -256,17 +277,25 @@ pub(super) fn tooltip<S: 'static>(link: &Link<S>, state: &ChartState, kit: &Kit,
 }
 
 /// How far the plot stands from the left of its box: the ring and the labels of the y axis.
-fn left_of_plot(state: &ChartState, ring: f32) -> f32 {
-    (state.plot_box[0] - ring - state.plot().scene().size().0).max(0.0)
+pub(super) fn left_of_plot(box_wide: f32, plot_wide: f32, ring: f32) -> f32 {
+    (box_wide - ring - plot_wide).max(0.0)
 }
 
 /// Where a box of `size` goes: right of the place, else left of it, never beyond the box of the
 /// plot.
-fn beside(state: &ChartState, kit: &Kit, at: [f32; 2], [wide, high]: [f32; 2]) -> [f32; 2] {
-    let [box_wide, box_high] = state.plot_box;
+pub(super) fn beside(
+    [box_wide, box_high]: [f32; 2],
+    plot_wide: f32,
+    kit: &Kit,
+    at: [f32; 2],
+    [wide, high]: [f32; 2],
+) -> [f32; 2] {
     let layout = measures(kit);
     let (ring, apart) = (layout.ring(), layout.space.group);
-    let (x, y) = (left_of_plot(state, ring) + at[0], ring + at[1]);
+    let (x, y) = (
+        left_of_plot(box_wide, plot_wide, ring) + at[0],
+        ring + at[1],
+    );
     let right = x + apart;
     let left = x - apart - wide;
     let along = if right + wide <= box_wide {
@@ -290,7 +319,7 @@ pub(super) fn notes(state: &ChartState, kit: &Kit) -> Vec<El> {
     let view = plot.viewport();
     let layout = measures(kit);
     let (space, ring) = (layout.space, layout.ring());
-    let offset = left_of_plot(state, ring);
+    let offset = left_of_plot(state.plot_box[0], width, ring);
     let line = measure(kit, "0").1.ceil();
     if width < NOTED[0] || height < NOTED[1] {
         return Vec::new();
@@ -347,7 +376,7 @@ pub(super) fn notes(state: &ChartState, kit: &Kit) -> Vec<El> {
 }
 
 /// A small button of the chart; without `live` it does nothing.
-fn button<S: 'static>(
+pub(super) fn button<S: 'static>(
     label: &str,
     key: String,
     live: bool,

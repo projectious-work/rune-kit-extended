@@ -2,6 +2,7 @@
 
 use std::collections::BTreeSet;
 
+use super::window::change_x;
 use crate::model::base::{Id, ModelError};
 use crate::model::chart::{
     AxisKind, ChartSpec, ChartSummary, ChartTable, Mark, Orders, Reach, Series, SeriesValue,
@@ -568,23 +569,9 @@ impl ChartState {
         self.current.take().is_some()
     }
 
-    /// Changes the x window by `f`, which gets its ends in the units in which the axis is even.
-    /// Whether the viewport changed.
     fn change_x(&mut self, f: impl Fn(f64, f64) -> (f64, f64)) -> bool {
-        let view = self.plot.viewport();
         let log = self.spec.x().kind == AxisKind::Log;
-        let to = |v: f64| if log { v.log10() } else { v };
-        let from = |v: f64| if log { 10f64.powf(v) } else { v };
-        let (start, end) = f(to(view.x.start()), to(view.x.end()));
-        let Ok(x) = Window::new(from(start), from(end)) else {
-            return false;
-        };
-        let next = Viewport { x, y: view.y };
-        let changed = next != view && self.plot.set_viewport(next);
-        if changed {
-            self.plot.set_follow_latest(false);
-        }
-        changed
+        change_x(&mut self.plot, log, f)
     }
 
     /// Zooms x by `factor` about the current item, or else the middle.

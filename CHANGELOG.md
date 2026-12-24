@@ -7,6 +7,9 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Statistical charts (`StatisticalChart`, feature `charts-statistical`): histogram, box plot by category, heatmap,
+  waterfall and Pareto, with a summary that states the rules and what was left out, readout, legend, table and
+  keyboard.
 - Feature `serde`: a table arrangement (`model.grid::ViewConfig`) can be stored and read, with a schema version;
   filters that are functions of the application are left out, and column widths are kept from 24 to 4000 points.
 - Property inspector (`PropertyInspector`, feature `patterns`): the settings of one or several objects in nested

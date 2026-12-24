@@ -21,6 +21,7 @@ mod recording;
 mod shell;
 mod space;
 mod standard;
+mod statistics;
 mod video;
 mod video_view;
 #[cfg(target_arch = "wasm32")]

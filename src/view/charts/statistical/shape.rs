@@ -1,0 +1,258 @@
+//! Where each item of a statistical chart stands, in values of the axes.
+
+use std::sync::Arc;
+
+use crate::model::chart::{
+    Figures, HeatAxis, HeatData, Heatmap, StatData, StatSpec, WaterfallKind, bin_of,
+};
+use crate::model::plot::{Axis, Viewport, Window};
+
+/// The room above and below the values, as a part of their height: a value above the tallest bar
+/// needs a line.
+const HEADROOM: f64 = 0.1;
+
+/// What the axes of a chart show.
+#[derive(Clone, Debug)]
+pub(super) struct Frame {
+    pub(super) axes: (Axis, Axis),
+    /// The viewport that shows everything.
+    pub(super) home: Viewport,
+    /// The names of the categories of each axis; empty for an axis of numbers.
+    pub(super) x_names: Arc<[String]>,
+    pub(super) y_names: Arc<[String]>,
+}
+
+/// The number of items: bins, groups, cells, steps or categories.
+pub(super) fn count(figures: &Figures) -> usize {
+    match figures {
+        Figures::Histogram(h) => h.counts.len(),
+        Figures::Boxes(groups) => groups.len(),
+        Figures::Heatmap(h) => h.cells.len(),
+        Figures::Waterfall(w) => w.bars.len(),
+        Figures::Pareto(p) => p.bars.len() + p.left_out.len(),
+    }
+}
+
+/// The window from `low` to `high` with room around it; `zero` stays an edge where the values do
+/// not cross it.
+fn values(low: f64, high: f64, zero: bool) -> Option<Window> {
+    let (mut low, mut high) = if zero {
+        (low.min(0.0), high.max(0.0))
+    } else {
+        (low, high)
+    };
+    if high <= low {
+        let half = (low.abs() * 1e-12).max(0.5);
+        high = low + if zero { 2.0 * half } else { half };
+        low -= if zero { 0.0 } else { half };
+    }
+    let pad = (high - low) * HEADROOM;
+    if !(zero && low == 0.0) {
+        low -= pad;
+    }
+    if !(zero && high == 0.0) {
+        high += pad;
+    }
+    Window::new(low, high).ok()
+}
+
+fn bands(count: usize) -> Option<Window> {
+    Window::new(0.0, count.max(1) as f64).ok()
+}
+
+/// The range of the edges, or of the categories.
+fn heat_axis(axis: &HeatAxis) -> (Axis, Option<Window>) {
+    match axis {
+        HeatAxis::Categories(names) => (Axis::Band, bands(names.len())),
+        HeatAxis::Edges(edges) => {
+            let ends = edges.first().zip(edges.last());
+            (
+                Axis::Linear,
+                ends.and_then(|(&a, &b)| Window::new(a, b).ok()),
+            )
+        }
+    }
+}
+
+fn names(axis: &HeatAxis) -> Arc<[String]> {
+    match axis {
+        HeatAxis::Categories(names) => Arc::clone(names),
+        HeatAxis::Edges(_) => Arc::from([]),
+    }
+}
+
+/// The range of the values of a chart with a linear value axis.
+fn reach(figures: &Figures) -> Option<(f64, f64)> {
+    let all: Vec<f64> = match figures {
+        Figures::Histogram(h) => h.counts.iter().map(|&c| c as f64).collect(),
+        Figures::Boxes(groups) => groups
+            .iter()
+            .filter_map(|g| Some((g, g.spread?)))
+            .flat_map(|(g, s)| {
+                let ends = [g.outliers.first(), g.outliers.last()];
+                [s.low, s.q1, s.q3, s.high]
+                    .into_iter()
+                    .chain(ends.into_iter().flatten().copied())
+            })
+            .collect(),
+        Figures::Waterfall(w) => w.bars.iter().flat_map(|b| [b.from, b.to]).collect(),
+        Figures::Pareto(p) => vec![p.total],
+        Figures::Heatmap(_) => Vec::new(),
+    };
+    let first = *all.first()?;
+    Some(
+        all.iter()
+            .fold((first, first), |(a, b), &v| (a.min(v), b.max(v))),
+    )
+}
+
+/// The axes of a chart; `None` for values too far apart for one window.
+pub(super) fn frame(spec: &StatSpec, figures: &Figures) -> Option<Frame> {
+    let empty: Arc<[String]> = Arc::from([]);
+    if let StatData::Heatmap(Heatmap { columns, rows, .. }) = spec.data() {
+        let ((x_axis, x), (y_axis, y)) = (heat_axis(columns), heat_axis(rows));
+        return Some(Frame {
+            axes: (x_axis, y_axis),
+            home: Viewport { x: x?, y: y? },
+            x_names: names(columns),
+            y_names: names(rows),
+        });
+    }
+    let x_names: Arc<[String]> = match (spec.data(), figures) {
+        (StatData::Boxes(groups), _) => groups.iter().map(|g| g.title.clone()).collect(),
+        (StatData::Waterfall(steps), _) => steps.iter().map(|s| s.title.clone()).collect(),
+        (StatData::Pareto(items), Figures::Pareto(p)) => {
+            let sorted = p.bars.iter().map(|b| b.item);
+            let order = sorted.chain(p.left_out.iter().map(|l| l.0));
+            order.map(|i| items[i].title.clone()).collect()
+        }
+        _ => Arc::clone(&empty),
+    };
+    let (x_axis, x) = match figures {
+        Figures::Histogram(h) => {
+            let ends = h.edges.first().zip(h.edges.last());
+            let window = ends.and_then(|(&a, &b)| Window::new(a, b).ok());
+            (Axis::Linear, window.or_else(|| Window::new(0.0, 1.0).ok()))
+        }
+        _ => (Axis::Band, bands(count(figures))),
+    };
+    let zero = !matches!(figures, Figures::Boxes(_));
+    let (low, high) = reach(figures).unwrap_or((0.0, 1.0));
+    Some(Frame {
+        axes: (x_axis, Axis::Linear),
+        home: Viewport {
+            x: x?,
+            y: values(low, high, zero)?,
+        },
+        x_names,
+        y_names: empty,
+    })
+}
+
+/// The column and row of the cell at `at`.
+pub(super) fn cell_of(at: usize, columns: usize) -> (usize, usize) {
+    (at % columns.max(1), at / columns.max(1))
+}
+
+fn map_of(spec: &StatSpec) -> Option<&Heatmap> {
+    match spec.data() {
+        StatData::Heatmap(map) => Some(map),
+        _ => None,
+    }
+}
+
+/// The values that place `index` covers along a heatmap axis; `flipped` puts the first category
+/// at the far end (`STA-034`).
+pub(super) fn span(axis: &HeatAxis, index: usize, flipped: bool) -> [f64; 2] {
+    match axis {
+        HeatAxis::Edges(edges) => [edges[index], edges[index + 1]],
+        HeatAxis::Categories(names) => {
+            let at = if flipped {
+                names.len() - 1 - index
+            } else {
+                index
+            };
+            [at as f64, at as f64 + 1.0]
+        }
+    }
+}
+
+/// The box of the item at `at` as `[left, right, bottom, top]`; items without a height of their
+/// own take the whole height of `view`.
+pub(super) fn bounds(
+    spec: &StatSpec,
+    figures: &Figures,
+    view: Viewport,
+    at: usize,
+) -> Option<[f64; 4]> {
+    if at >= count(figures) {
+        return None;
+    }
+    let band = [at as f64, at as f64 + 1.0];
+    let whole = [view.y.start(), view.y.end()];
+    let between = |a: f64, b: f64| [a.min(b), a.max(b)];
+    let (x, y) = match figures {
+        Figures::Histogram(h) => (
+            [h.edges[at], h.edges[at + 1]],
+            between(0.0, h.counts[at] as f64),
+        ),
+        Figures::Boxes(groups) => {
+            let group = &groups[at];
+            let y = group.spread.map_or(whole, |s| {
+                let low = group.outliers.first().map_or(s.low, |&v| v.min(s.low));
+                let high = group.outliers.last().map_or(s.high, |&v| v.max(s.high));
+                [low, high]
+            });
+            (band, y)
+        }
+        Figures::Heatmap(h) => {
+            let map = map_of(spec)?;
+            let (column, row) = cell_of(at, h.columns);
+            (
+                span(&map.columns, column, false),
+                span(&map.rows, row, true),
+            )
+        }
+        Figures::Waterfall(w) => (band, between(w.bars[at].from, w.bars[at].to)),
+        Figures::Pareto(p) => (band, p.bars.get(at).map_or(whole, |b| [0.0, b.value])),
+    };
+    Some([x[0], x[1], y[0], y[1]])
+}
+
+fn place_on(axis: &HeatAxis, value: f64, flipped: bool) -> Option<usize> {
+    match axis {
+        HeatAxis::Edges(edges) => bin_of(edges, value),
+        HeatAxis::Categories(names) => {
+            let at = (value >= 0.0 && value < names.len() as f64).then_some(value as usize)?;
+            Some(if flipped { names.len() - 1 - at } else { at })
+        }
+    }
+}
+
+/// The item under the values `x` and `y`: in a heatmap the cell, elsewhere the item of that
+/// column, whatever its height.
+pub(super) fn item_at(spec: &StatSpec, figures: &Figures, x: f64, y: f64) -> Option<usize> {
+    match figures {
+        Figures::Histogram(h) => bin_of(&h.edges, x),
+        Figures::Heatmap(h) => {
+            let map = map_of(spec)?;
+            let column = place_on(&map.columns, x, false)?;
+            let row = place_on(&map.rows, y, true)?;
+            Some(row * h.columns + column)
+        }
+        _ => (x >= 0.0 && x < count(figures) as f64).then_some(x as usize),
+    }
+}
+
+/// Whether the cells hold counted points.
+pub(super) fn counted(spec: &StatSpec) -> bool {
+    map_of(spec).is_some_and(|m| matches!(m.data, HeatData::Points(_)))
+}
+
+/// What the step at `at` of a waterfall is.
+pub(super) fn step_kind(spec: &StatSpec, at: usize) -> Option<WaterfallKind> {
+    match spec.data() {
+        StatData::Waterfall(steps) => steps.get(at).map(|s| s.kind),
+        _ => None,
+    }
+}

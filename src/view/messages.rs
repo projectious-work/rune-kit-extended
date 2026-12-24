@@ -271,6 +271,152 @@ messages! {
     chart_facts: "{count} values, {missing} missing, smallest {smallest}, largest {largest}, first {first}, last {last}",
     /// The facts of a series without a value; knows `{missing}`.
     chart_no_values: "no values, {missing} missing",
+    /// The name of the legend of a statistical chart.
+    stat_legend: "Legend",
+    /// The column of bins.
+    stat_bin: "Bin",
+    /// The column of counts, and of the values of a group.
+    stat_count: "Count",
+    /// The column of groups.
+    stat_group: "Group",
+    /// The end of the lower whisker.
+    stat_low: "Low",
+    /// The lower quartile.
+    stat_q1: "Q1",
+    /// The median.
+    stat_median: "Median",
+    /// The upper quartile.
+    stat_q3: "Q3",
+    /// The end of the upper whisker.
+    stat_high: "High",
+    /// The values beyond the whiskers.
+    stat_outliers: "Outliers",
+    /// The column of missing values.
+    stat_missing: "Missing",
+    /// The column of values that are not finite.
+    stat_not_finite: "Not finite",
+    /// The column of a cell, where its axis has no title.
+    stat_column: "Column",
+    /// The row of a cell, where its axis has no title.
+    stat_row: "Row",
+    /// The column of values.
+    stat_value: "Value",
+    /// The column of steps.
+    stat_step: "Step",
+    /// The column that says what a step is.
+    stat_kind: "Kind",
+    /// The column of running totals.
+    stat_total_after: "Total after",
+    /// The column of categories.
+    stat_category: "Category",
+    /// The column of cumulative sums.
+    stat_cumulative: "Cumulative",
+    /// The column of cumulative shares.
+    stat_share: "Cumulative share",
+    /// A bin; knows `{from}` and `{to}`.
+    stat_interval: "{from} to {to}",
+    /// A cell; knows `{column}` and `{row}`.
+    stat_cell: "{column}, {row}",
+    /// A share; knows `{value}`.
+    stat_percent: "{value}%",
+    /// A label of the value axis of a Pareto chart; knows `{value}` and `{share}`.
+    stat_share_tick: "{value} ({share})",
+    /// Said of a missing value.
+    stat_no_value: "no value",
+    /// Said of a value that is not finite.
+    stat_not_finite_value: "not finite",
+    /// A list without entries.
+    stat_none: "none",
+    /// A shortened list; knows `{shown}` and `{count}`.
+    stat_more: "{shown} and {count} more",
+    /// A change above zero.
+    stat_rise: "Rise",
+    /// A change below zero.
+    stat_fall: "Fall",
+    /// A change of zero.
+    stat_level: "No change",
+    /// The first step.
+    stat_start: "Start",
+    /// A total on the way.
+    stat_subtotal: "Subtotal",
+    /// The last total.
+    stat_end: "End",
+    /// A change without a value.
+    stat_change: "Change",
+    /// The current item as announced; knows `{title}` and `{values}`.
+    stat_point: "{title}: {values}",
+    /// How the legend explains rises.
+    stat_legend_rise: "Rise: hollow",
+    /// How the legend explains falls.
+    stat_legend_fall: "Fall: striped",
+    /// How the legend explains totals.
+    stat_legend_total: "Total: solid",
+    /// How the legend explains boxes.
+    stat_legend_box: "Box: Q1 to Q3",
+    /// How the legend explains the median.
+    stat_legend_median: "Line: median",
+    /// How the legend explains whiskers.
+    stat_legend_whisker: "Whiskers: within 1.5 IQR",
+    /// How the legend explains outliers.
+    stat_legend_outlier: "Ring: outlier",
+    /// How the legend explains Pareto bars.
+    stat_legend_bar: "Bar: value",
+    /// How the legend explains the Pareto line.
+    stat_legend_line: "Line: cumulative sum",
+    /// The middle of a diverging scale; knows `{value}`.
+    stat_legend_middle: "Middle: {value}",
+    /// How the legend explains a missing value.
+    stat_legend_missing: "Cross: no value",
+    /// How the legend explains a value that is not finite.
+    stat_legend_not_finite: "Slash: not finite",
+    /// The summary of a chart without items.
+    stat_empty: "No data.",
+    /// Of a histogram; knows `{count}`, `{bins}` and `{rule}`.
+    stat_histogram_summary: "{count} values in {bins} bins. {rule} Each bin includes its lower edge and not its upper; the last includes both.",
+    /// The rule of bins by number; knows `{width}`, `{from}` and `{to}`.
+    stat_rule_count: "Bins of equal width {width} from {from} to {to}.",
+    /// The rule of bins by width; knows `{width}` and `{origin}`.
+    stat_rule_width: "Bins of width {width} with an edge at {origin}.",
+    /// The rule of bins by edges.
+    stat_rule_edges: "Bins between given edges.",
+    /// Said where the widths of bins differ.
+    stat_uneven: "Bins differ in width; heights are counts.",
+    /// The fullest bin; knows `{bin}` and `{count}`.
+    stat_largest_bin: "Largest bin {bin}: {count}.",
+    /// Values that no item holds; knows `{missing}` and `{not_finite}`.
+    stat_left_out: "Left out: {missing} missing, {not_finite} not finite.",
+    /// Knows `{below}` and `{above}`.
+    stat_outside: "Outside the edges: {below} below, {above} above.",
+    /// Of a box plot; knows `{count}`.
+    stat_box_summary: "{count} groups. Quartiles by linear interpolation between ordered values. Whiskers reach the furthest value within 1.5 interquartile ranges of the box; values beyond are outliers.",
+    /// One group; knows `{group}`, `{count}`, `{median}`, `{q1}`, `{q3}`, `{low}`, `{high}`, `{outliers}`, `{missing}` and `{not_finite}`.
+    stat_box_group: "{group}: {count} values, median {median}, quartiles {q1} and {q3}, whiskers {low} to {high}, {outliers} outliers, {missing} missing, {not_finite} not finite.",
+    /// A group without values; knows `{group}`, `{missing}` and `{not_finite}`.
+    stat_box_empty: "{group}: no values, {missing} missing, {not_finite} not finite.",
+    /// Of a heatmap; knows `{columns}`, `{rows}`, `{missing}` and `{not_finite}`.
+    stat_heat_summary: "{columns} columns by {rows} rows. {missing} cells without a value, {not_finite} not finite.",
+    /// Knows `{smallest}`, `{at_smallest}`, `{largest}` and `{at_largest}`.
+    stat_heat_range: "Smallest {smallest} at {at_smallest}, largest {largest} at {at_largest}.",
+    /// Knows `{from}` and `{to}`.
+    stat_heat_sequential: "Color runs from {from} to {to}.",
+    /// Knows `{from}`, `{middle}` and `{to}`.
+    stat_heat_diverging: "Color runs from {from} through {middle} to {to}.",
+    /// Knows `{missing}`, `{not_finite}` and `{outside}`.
+    stat_heat_points: "Values are counts of points. Points left out: {missing} missing, {not_finite} not finite, {outside} outside the edges.",
+    /// Of a waterfall; knows `{start}`, `{end}`, `{rises}`, `{risen}`, `{falls}` and `{fallen}`.
+    stat_flow_summary: "Start {start}, end {end}. Rises: {rises}, {risen} in total. Falls: {falls}, {fallen} in total.",
+    /// Knows `{missing}` and `{not_finite}`.
+    stat_flow_gaps: "Changes without a value: {missing} missing, {not_finite} not finite. Totals count only the other changes.",
+    /// A subtotal; knows `{title}` and `{value}`.
+    stat_flow_subtotal: "{title}: {value}.",
+    /// Of a Pareto chart; knows `{count}` and `{total}`.
+    stat_pareto_summary: "{count} categories with a value, total {total}.",
+    /// Knows `{category}`, `{value}` and `{share}`.
+    stat_pareto_item: "{category}: {value}, cumulative share {share}.",
+    /// Knows `{missing}` and `{not_finite}`.
+    stat_pareto_left: "Not in the total: {missing} missing, {not_finite} not finite.",
+    /// Knows `{count}`.
+    stat_unlisted: "Items not listed here: {count}.",
     /// The name of the pane of prices.
     financial_price: "Price",
     /// The name of the pane of volumes, and of a volume.

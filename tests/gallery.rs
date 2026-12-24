@@ -293,6 +293,11 @@ fn cht_the_page_charts_shows_every_chart_and_sparklines() {
             "Orders by region",
             "Delivery time by distance",
             "Requests and errors (logarithmic)",
+            "Answer times",
+            "Delivery days by region",
+            "Orders against plan, in percent",
+            "Cash in the quarter",
+            "Complaints by cause",
         ] {
             assert!(has(&rt, "application", title), "{title}");
         }
@@ -303,11 +308,11 @@ fn cht_the_page_charts_shows_every_chart_and_sparklines() {
         assert!(tree(&rt).contains("SMA 20"));
         snapshot(&mut rt, &format!("charts-prices-{}", appearance.id()));
         // A tall window shows the whole page at once.
-        let mut tall = run_at(appearance == Appearance::Dark, (1200, 2500));
+        let mut tall = run_at(appearance == Appearance::Dark, (1200, 4600));
         shows(&mut tall, Page::from_id("charts").unwrap());
         snapshot_at(
             &mut tall,
-            (1200, 2500),
+            (1200, 4600),
             &format!("charts-whole-{}", appearance.id()),
         );
     }
