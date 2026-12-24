@@ -50,3 +50,7 @@ keys = "<key>/toolbar/follow"
 
 [messages]
 fields = ["live_follow", "live_paused", "live_paused_new ({count})", "live_following_said", "live_paused_said"]
+
+# Pictures of view.stories (RKA-052).
+[view_stories]
+ids = ["charts.chart.live"]
