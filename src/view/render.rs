@@ -29,5 +29,5 @@ pub(crate) use labels::tick_text;
 #[cfg(feature = "charts-core")]
 pub(crate) use labels::{instant_text, number_text};
 #[cfg(feature = "planning")]
-pub(crate) use plan::{clip, pending_outline, plan_input, plan_picture, scroll_beside};
+pub(crate) use plan::{clip, lines_in, pending_outline, plan_input, plan_picture, scroll_beside};
 pub use surface::{LabelPlace, PlotSurface};

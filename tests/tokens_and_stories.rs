@@ -453,6 +453,7 @@ fn rka052_the_views_have_their_stories() {
         "planning.resources.day",
         "planning.calendar.month",
         "planning.roadmap.month",
+        "planning.network.default",
         "planning.gantt.reading",
         "planning.gantt.editing",
         "document.viewer.search",

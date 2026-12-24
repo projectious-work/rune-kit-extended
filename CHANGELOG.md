@@ -42,6 +42,16 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Diagram and graph views (`diagram-view@v1`, feature `diagrams`): `DiagramView` draws Mermaid text with limits,
   zoom, pan and fit and shows the text with the reason where it cannot be drawn; `GraphView` shows nodes and links
   at the host's positions, with selection, a walk along links by keyboard and a list of the nodes.
+- Delivery charts (`charts-statistical`): burn-down, burn-up, cumulative flow, cycle time and throughput from plain
+  records of work items, with a report of the records that were left out.
+- `KanbanBoard` (feature `patterns`): cards in columns with work-in-progress limits, moved by pointer, keys or
+  buttons; the application accepts or rejects each proposed move.
+- Task dependency network (`NetworkView`, feature `planning`): a plan's tasks in layers from left to right,
+  walking and selecting links by keyboard and pointer, and critical tasks and links as the host marks them.
+- Advanced inputs (`advanced-inputs`, draft): `NumberInput` in the separators of `Locale` with exact decimals,
+  `TagInput`, `TransferList`, `TreePicker` for large hierarchies with later loaded branches, and `FileDrop`,
+  which hands Rune's file handles to the host and reads nothing. `Locale` has `decimal` and `group` and is compiled
+  with `patterns`.
 - `DataGridState::select_row` and `clear_selection`, `FilterBar::on_clear`, and in the grid a second *Escape* that
   empties the selection.
 - `StatisticalState::set_chosen`: the host marks one item as chosen, by a frame and in the accessible text.

@@ -1,6 +1,8 @@
 //! Module `view.patterns`: navigation, the presets for loading, empty and failed data
 //! (`navigation-and-states`), forms (`forms-and-validation`), the command palette
-//! (`command-palette`) and the property inspector (`property-inspector`).
+//! (`command-palette`), the property inspector (`property-inspector`), the Kanban board
+//! (`kanban-board`) and the inputs for numbers, tags, two lists, trees and files
+//! (`advanced-inputs`).
 //!
 //! The components hold no state: the host passes the page, the path, the steps or the form and
 //! applies or ignores what the handler reports.
@@ -14,14 +16,21 @@ mod breadcrumbs;
 mod command_palette;
 mod conflict;
 mod connection;
+mod field_frame;
+mod file_drop;
 mod form;
 mod inspector;
+mod kanban;
+mod number_input;
 mod pagination;
 mod permission;
 mod save;
 mod session;
 mod state_panel;
 mod stepper;
+mod tag_input;
+mod transfer_list;
+mod tree_picker;
 
 pub use breadcrumbs::{BreadcrumbEvent, Breadcrumbs, Crumb};
 pub use command_palette::{
@@ -32,17 +41,37 @@ pub(in crate::view) use command_palette::{command_row, panel as command_panel};
 pub use conflict::{Conflict, ConflictChoice, ConflictEvent, ConflictList, ConflictVersion};
 pub use connection::{ConnectionState, ConnectionStatus};
 #[cfg(feature = "stories")]
+pub(super) use file_drop::story_files;
+pub use file_drop::{FileDrop, FileDropEvent, FileDropState};
+#[cfg(feature = "stories")]
 pub(super) use form::story_form;
 pub use form::{Form, FormEdits};
 #[cfg(feature = "stories")]
 pub(super) use inspector::story_inspector;
 pub use inspector::{PropertyInspector, PropertyInspectorEvent, PropertyInspectorState};
+#[cfg(feature = "stories")]
+pub(super) use kanban::story_board;
+pub use kanban::{
+    Board, BoardCard, BoardColumn, BoardEvent, BoardProposal, BoardState, CardMove, KanbanBoard,
+    Place,
+};
+pub(super) use number_input::story_number;
+pub use number_input::{NumberDraft, NumberEvent, NumberInput, NumberReading, number_format};
 pub use pagination::Pagination;
 pub use permission::PermissionNotice;
 pub use save::{SaveState, SaveStatus};
 pub use session::SessionExpired;
 pub use state_panel::{StatePanel, loadable};
 pub use stepper::{Step, StepState, Stepper};
+#[cfg(feature = "stories")]
+pub(super) use tag_input::story_tags;
+pub use tag_input::{TagDraft, TagEvent, TagInput};
+#[cfg(feature = "stories")]
+pub(super) use transfer_list::story_transfer;
+pub use transfer_list::{TransferEdits, TransferList};
+#[cfg(feature = "stories")]
+pub(super) use tree_picker::story_tree;
+pub use tree_picker::{TreeEdits, TreePicker};
 
 /// Turns an event into the press handler that reports it; `None` gives a handler that does nothing,
 /// which keeps the control focusable.
