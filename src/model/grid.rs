@@ -15,7 +15,9 @@ mod stored;
 mod value;
 
 pub use aggregate::Aggregate;
-pub use config::{ColumnView, Filter, FilterSpec, SCHEMA_VERSION, SortSpec, ViewConfig};
+pub use config::{
+    COLUMN_WIDTHS, ColumnView, Filter, FilterSpec, SCHEMA_VERSION, SortSpec, ViewConfig,
+};
 pub use decimal::Decimal;
 pub use edit::{CellChange, copy, paste, table};
 pub use groups::{GroupPath, shown};

@@ -57,7 +57,7 @@ fields = [
   { field = "pinned_edge", type = "Color", role = "mark", derive = "c.icon_faint", purpose = "edge between pinned and scrolling columns" },
   { field = "total_bg", type = "Color", role = "surface", derive = "c.layer_02", purpose = "total rows" },
   { field = "total_text", type = "Color", role = "text on total_bg", derive = "c.text_base", purpose = "values of total rows" },
-  { field = "row_height", type = "f32", role = "size", derive = "28.0", purpose = "height of a row, in points" },
+  { field = "row_height", type = "f32", role = "size", derive = "size.row of design-layer, which follows the density", purpose = "height of a row, in points" },
 ]
 
 [[token_group]]

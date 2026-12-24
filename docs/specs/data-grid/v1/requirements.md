@@ -21,6 +21,7 @@ Normative, *EARS* style. IDs `DGR-NNN` are unique in this slug and never reused.
 - **DGR-008** Applying an answer whose request identity is not current SHALL return `Stale` and change nothing.
 - **DGR-009** Where the feature `serde` is enabled, `ViewConfig` SHALL be stored and read; an unknown
   `schema_version` SHALL give `unsupported_version` and leave the state unchanged. `Custom` filters are not stored.
+  A stored width outside `column_widths` SHALL become the nearest one inside.
 
 ## Delimited text
 
@@ -58,7 +59,8 @@ Normative, *EARS* style. IDs `DGR-NNN` are unique in this slug and never reused.
 
 **External surfaces and trust boundaries (*STRIDE*):** pasted text and host data may come from anyone. *Tampering:*
 a paste is checked whole and only proposed (`DGR-034`); exported text is neutralized (`DGR-021`). *Denial of service:*
-limits apply before parsing (`DGR-022`) and drawing depends on the visible area (`DGR-030`). *Information
+limits apply before parsing (`DGR-022`), widths of a stored arrangement are bounded (`DGR-009`), the host limits the
+size of the text it reads an arrangement from, and drawing depends on the visible area (`DGR-030`). *Information
 disclosure:* errors name positions and limits, never cell content (`RKA-060`). *Spoofing*, *repudiation* and
 *elevation of privilege* do not apply: the host acts on events in its own process.
 

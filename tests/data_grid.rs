@@ -793,6 +793,12 @@ fn dgr009_any_finite_width_can_be_drawn() {
             ..ViewConfig::default()
         };
         rt.state.grid.set_config(config).unwrap();
+        let used = rt.state.grid.config().columns.iter().map(|c| c.width);
+        assert_eq!(
+            used.collect::<Vec<_>>(),
+            [width.clamp(24.0, 4000.0); 3],
+            "a width outside the bounds becomes the nearest one inside"
+        );
         rt.invalidate();
         settle(&mut rt);
         click(&mut rt, "r/0/c/c0");

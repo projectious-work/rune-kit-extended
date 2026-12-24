@@ -11,9 +11,9 @@ use rune_kit::{SortDir, TableState};
 use super::link::Editors;
 use crate::model::base::{Applied, Id, ModelError, RequestId};
 use crate::model::grid::{
-    CellChange, CellValue, ColumnSpec, ColumnView, Delimiter, Facet, GroupPath, PlanRow,
-    ReadLimits, RowPlan, RowSource, SortSpec, ViewConfig, WriteOptions, copy, facets, given, paste,
-    plan, shown, table,
+    COLUMN_WIDTHS, CellChange, CellValue, ColumnSpec, ColumnView, Delimiter, Facet, GroupPath,
+    PlanRow, ReadLimits, RowPlan, RowSource, SortSpec, ViewConfig, WriteOptions, copy, facets,
+    given, paste, plan, shown, table,
 };
 
 /// A completed action of the user.
@@ -433,8 +433,9 @@ impl DataGridState {
     }
 
     /// Arranges the table; [`DataGridState::refresh`] applies it to the rows. With an unknown column
-    /// nothing changes.
-    pub fn set_config(&mut self, config: ViewConfig) -> Result<(), ModelError> {
+    /// nothing changes. A width outside [`COLUMN_WIDTHS`] becomes the nearest one inside, because an
+    /// arrangement from a file must not hide a column or push the others out of reach.
+    pub fn set_config(&mut self, mut config: ViewConfig) -> Result<(), ModelError> {
         config.check()?;
         let known = |id: &Id| self.columns.iter().any(|c| c.id == *id);
         if let Some(id) = config.named().find(|id| !known(id)) {
@@ -454,6 +455,11 @@ impl DataGridState {
         // Text that the user is typing keeps its caret.
         if self.search.text != config.search {
             self.search = TextEdit::new(config.search.clone());
+        }
+        for view in &mut config.columns {
+            view.width = view
+                .width
+                .clamp(*COLUMN_WIDTHS.start(), *COLUMN_WIDTHS.end());
         }
         self.config = config;
         self.arranged = arrange(&self.columns, &self.config);

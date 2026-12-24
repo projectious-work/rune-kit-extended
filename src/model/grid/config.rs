@@ -135,6 +135,9 @@ pub struct ViewConfig {
     pub columns: Vec<ColumnView>,
 }
 
+/// The widths, in points, that a stored arrangement can give a column.
+pub const COLUMN_WIDTHS: std::ops::RangeInclusive<f32> = 24.0..=4000.0;
+
 impl Default for ViewConfig {
     fn default() -> ViewConfig {
         ViewConfig {
