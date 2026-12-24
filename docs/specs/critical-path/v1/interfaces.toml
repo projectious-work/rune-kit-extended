@@ -1,0 +1,24 @@
+# Interface catalog of critical-path (feature v1). All items are additive.
+catalog_version = 1
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v3/interfaces.toml"
+plan_catalog = "docs/specs/gantt-view/v1/interfaces.toml"
+feature = "planning"
+
+[model_time]
+calendar_added = ["WorkCalendar::works_on(Weekday) -> bool", "WorkCalendar::holidays() -> impl Iterator<Item = Date>, in order"]
+
+[model_plan]
+rules = "SlackRules { calendar: WorkCalendar, as_of: Option<Date>, near_minutes: u32 }, Default"
+function = "Plan::critical_path(&Zone, &SlackRules) -> Result<CriticalPath, ModelError>"
+result = "CriticalPath: tasks() -> &[Option<TaskSlack>] in the order of Plan::tasks, end_ms() -> Option<i64>, critical_links(), contradicted(), ignored() -> &[Id] in the order of the dependencies, marks(&Plan, near: bool) -> Critical"
+task = "TaskSlack { early: Span, late: Span, total_minutes: Option<i64>, free_minutes: Option<i64>, level: SlackLevel }; spans in wall-clock milliseconds, end excluded"
+level = "SlackLevel::{Critical, NearlyCritical, Slack, Finished}"
+
+[errors]
+codes = ["invalid_domain", "dependency_cycle", "overflow"]
+
+[view_planning]
+function = "slack_text(&TaskSlack, &Messages) -> String"
+
+[message_fields]
+fields = ["slack_critical", "slack_near", "slack_total", "slack_free", "slack_finished"]
