@@ -29,7 +29,9 @@ struct App {
 fn view(app: &App, _: &mut Cx<App>) -> El {
     let kit = Kit::neutral(app.dark);
     let chart = ChartView::new(|a: &App| &a.chart, |a: &mut App| &mut a.chart)
-        .on_event(|a: &mut App, event, _| a.events.push(event));
+        .on_event(|a: &mut App, event, _| a.events.push(event))
+        // Values as an application writes them: by default they are exact (`RKA-033`).
+        .format_value(|_, v| format!("{v:.1}"));
     col()
         .w_full()
         .h_full()
@@ -338,7 +340,7 @@ fn liv012_keys_that_leave_the_window_pause_and_show_all_follows() {
 }
 
 #[test]
-fn liv004_the_history_limit_drops_the_part_in_view_and_the_view_stays() {
+fn liv016_a_paused_view_that_the_history_passes_moves_with_the_data() {
     let mut rt = run(one(wave(0, 200), Live::new().history(300)));
     let view = zoom_old(&mut rt);
     for batch in 0..20 {
@@ -346,13 +348,71 @@ fn liv004_the_history_limit_drops_the_part_in_view_and_the_view_stays() {
     }
     let samples = &rt.state.chart.spec().all_series()[0].samples;
     assert_eq!((samples.len(), samples[0].x), (300, 1_900.0));
-    assert_eq!(view_of(&rt.state.chart), view);
+    let moved = view_of(&rt.state.chart);
+    let width = view.x.end() - view.x.start();
+    assert_eq!(moved.x, window(1_900.0, 1_900.0 + width));
+    assert!(!rt.state.chart.follows());
     let summary = &rt.state.chart.summary().series[0];
     assert_eq!((summary.count, summary.first.unwrap().x), (300, 1_900.0));
     assert_eq!(rt.state.chart.table().len(), 300);
     // A late sample older than all that are kept is dropped at once.
     let done = append(&mut rt, "a", &[sample(3, 1.0)]);
     assert_eq!((done.added, done.dropped), (1, 1));
+}
+
+#[test]
+fn liv016_a_view_that_began_before_the_data_stays_while_it_holds_some() {
+    let mut rt = run(one(wave(0, 20), Live::new().history(50).span(100.0)));
+    rt.state.chart.set_follow(false);
+    let paused = view_of(&rt.state.chart);
+    assert_eq!(paused.x, window(-81.0, 19.0));
+    append(&mut rt, "a", &wave(20, 60));
+    assert_eq!(view_of(&rt.state.chart), paused);
+    // The history has dropped everything that it showed.
+    append(&mut rt, "a", &wave(60, 80));
+    assert_eq!(view_of(&rt.state.chart).x, window(30.0, 79.0));
+    assert!(!rt.state.chart.follows());
+}
+
+#[test]
+fn liv017_panning_back_to_the_end_follows_again() {
+    let mut rt = run(one(wave(0, 500), Live::new().span(100.0)));
+    focus_plot(&mut rt);
+    press(&mut rt, Key::PageUp);
+    press(&mut rt, Key::PageUp);
+    assert!(!rt.state.chart.follows());
+    append(&mut rt, "a", &wave(500, 520));
+    events(&mut rt);
+    said(&mut rt);
+    press(&mut rt, Key::PageDown);
+    assert!(!rt.state.chart.follows(), "not at the end yet");
+    for _ in 0..3 {
+        press(&mut rt, Key::PageDown);
+    }
+    assert!(rt.state.chart.follows());
+    assert_eq!(view_of(&rt.state.chart).x, window(419.0, 519.0));
+    assert_eq!(said(&mut rt), ["Following the latest data"]);
+    let changed = events(&mut rt);
+    assert!(
+        changed
+            .iter()
+            .all(|e| matches!(e, ChartEvent::ViewportChanged(_)))
+    );
+    assert_eq!(follow_text(&rt), "Follow");
+    append(&mut rt, "a", &wave(520, 530));
+    assert_eq!(view_of(&rt.state.chart).x.end(), 529.0);
+}
+
+#[test]
+fn liv017_a_change_that_holds_the_end_ends_a_pause_by_the_toggle() {
+    let mut rt = run(one(wave(0, 500), Live::new().span(100.0)));
+    rt.click("chart/toolbar/follow");
+    settle(&mut rt);
+    assert!(!rt.state.chart.follows());
+    rt.click("chart/toolbar/zoom-out");
+    settle(&mut rt);
+    assert!(rt.state.chart.follows());
+    assert_eq!(view_of(&rt.state.chart).x, window(299.0, 499.0));
 }
 
 // --- J3: read one value while data arrive ---

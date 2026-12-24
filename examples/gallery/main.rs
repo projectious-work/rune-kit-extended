@@ -8,28 +8,12 @@ mod native;
 
 use app::{Frame, Gallery, Log, Outcome, Report};
 use rune::time::Instant;
-use rune::{AppSpec, FrameEncoded, FrameGate, FrameObservation, FrameOutcome, Tx};
+use rune::{AppSpec, FrameEncoded, FrameGate, FrameObservation, FrameOutcome};
 
 /// `example.window`.
 const TITLE: &str = "rune-kit-extended gallery";
 const SIZE: (f32, f32) = (1200.0, 800.0);
 const MIN_SIZE: (f32, f32) = (800.0, 560.0);
-
-/// Runs once per frame and at each wake: the standard test and the indicator live on it.
-fn poll(state: &mut Gallery, _: f64, tx: &mut Tx) -> bool {
-    let tick = state.tick();
-    if let Some(wake) = tick.wake {
-        tx.wake_after(wake);
-    }
-    // In a browser the page stays; a native standard test ends the application (GAL-035).
-    if tick.finished && !cfg!(target_arch = "wasm32") {
-        tx.quit();
-    }
-    // A frame that is only wanted by the clock was asked for with `wake_after`; `true` would
-    // rebuild the view on each and distort `update_ms`.
-    let news = state.log().take_news();
-    tick.changed || news
-}
 
 fn report(frame: &FrameEncoded) -> Report {
     let outcome = match frame.outcome() {
@@ -60,7 +44,7 @@ fn run(gallery: Gallery, main_start: Instant) -> Result<(), String> {
     let log: Log = gallery.log().clone();
     let mut spec = AppSpec::without_init(TITLE, SIZE, app::view);
     spec.min_size = Some(MIN_SIZE);
-    spec.poll = Some(poll);
+    spec.poll = Some(app::poll);
     spec.on_key = Some(app::on_key);
     spec.setup = Some(|state: &mut Gallery, waker| state.log().set_waker(waker));
     let gate = FrameGate::new(log.running());

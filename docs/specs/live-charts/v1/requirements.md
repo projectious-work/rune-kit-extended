@@ -26,13 +26,18 @@ prevails for them. A chart is *live* after the host called `go_live` or appended
 - **LIV-010** A chart that becomes live SHALL follow. While it follows, the x window SHALL end where the shown data
   end. It SHALL show all data, or the last `span` that the host set, or the width that the user had when following
   began again.
-- **LIV-011** While a chart is paused, appending SHALL NOT change its viewport (`RKE-036`). Data SHALL still be taken.
-- **LIV-012** Panning, zooming and stepping outside the window SHALL pause (`PLE-023`). Selecting, hovering and
-  stepping within it SHALL NOT.
+- **LIV-011** While a chart is paused, appending SHALL NOT change its viewport (`RKE-036`), except as `LIV-016` says.
+  Data SHALL still be taken.
+- **LIV-012** Panning, zooming and stepping that leave the last shown sample before the end of the window out of view
+  SHALL pause (`PLE-023`). Selecting, hovering and stepping within the window SHALL NOT.
 - **LIV-013** A live chart SHALL show a toggle "Follow", or "Paused" with the number of new samples as "Paused, N new".
   The toggle and the key `F` SHALL switch between both. N SHALL be the largest number of samples added to one series
   since the pause, without replacements.
 - **LIV-014** "Show all" SHALL show all data and follow.
+- **LIV-016** If the history limit drops the data at the start of a paused window, or all data that it shows, then
+  the window SHALL keep its width and begin where the data begin, as far as there are data. It SHALL stay paused.
+- **LIV-017** When a change of the window by the user ends at or after the last shown sample, a paused chart SHALL
+  follow again, also after a pause by the toggle (as `LIV-041` and `LIV-042`).
 - **LIV-015** A switch by the toggle or key SHALL report one `FollowChanged`. A switch by another action SHALL report
   only that action's event (`CHT-033`).
 
@@ -43,7 +48,8 @@ prevails for them. A chart is *live* after the host called `go_live` or appended
 - **LIV-021** It SHALL stay while those values are inside it and take at least half of its height. Otherwise it SHALL
   become their range with 10 % more on each side, none at a zero that they do not cross. On a logarithmic axis this
   SHALL be computed in logarithms.
-- **LIV-022** While paused, the y window SHALL NOT change.
+- **LIV-022** While paused, the y window SHALL NOT change, except when `LIV-016` moves the x window: then `LIV-021`
+  applies.
 
 ## Current item and readout
 

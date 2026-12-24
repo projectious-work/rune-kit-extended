@@ -71,6 +71,8 @@ impl<S: 'static> Link<S> {
 
     fn viewport(&self, s: &mut S, changed: bool, tx: &mut Tx) {
         if changed {
+            // A user who brought the end of the data back into view follows it again.
+            (self.get_mut)(s).back_at_end();
             let view = (self.get)(s).plot().viewport();
             self.send(s, ChartEvent::ViewportChanged(view), tx);
         }
@@ -140,15 +142,15 @@ impl<S: 'static> Link<S> {
     pub(super) fn zoom(&self, s: &mut S, factor: f64, at_current: bool, tx: &mut Tx) {
         let followed = (self.get)(s).follows();
         let changed = (self.get_mut)(s).zoom(factor, at_current);
-        self.switched(s, followed, tx);
         self.viewport(s, changed, tx);
+        self.switched(s, followed, tx);
     }
 
     pub(super) fn show_all(&self, s: &mut S, tx: &mut Tx) {
         let followed = (self.get)(s).follows();
         let changed = (self.get_mut)(s).show_all();
-        self.switched(s, followed, tx);
         self.viewport(s, changed, tx);
+        self.switched(s, followed, tx);
     }
 
     pub(super) fn toggle_series(&self, s: &mut S, series: &Id, tx: &mut Tx) {

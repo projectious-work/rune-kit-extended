@@ -75,6 +75,17 @@ fn events(rt: &Runtime<Gallery>, name: &str) -> Vec<Value> {
         .collect()
 }
 
+/// The text of every element whose path holds `part`.
+fn shown_key_text(rt: &Runtime<Gallery>, part: &str) -> String {
+    let found = rt.elements().into_iter().filter(|e| e.path.contains(part));
+    found
+        .filter_map(|e| {
+            let details = rt.element_details(&e.path)?;
+            details.displayed_text().map(str::to_owned)
+        })
+        .collect()
+}
+
 /// Whether the accessibility tree has an element of the role with the name.
 fn has(rt: &Runtime<Gallery>, role: &str, name: &str) -> bool {
     fn find(node: &Value, role: &str, name: &str) -> bool {
@@ -1033,5 +1044,71 @@ fn the_pictures_of_the_patterns_page() {
         let pixels = picture(&mut rt, (1200, 3900));
         let png = rune::image::encode_png_rgba8(1200, 3900, &pixels).unwrap();
         write(&folder, &format!("whole-used-{appearance}.png"), &png);
+    }
+}
+
+/// A click with one short frame: while data arrive, each frame draws the page.
+fn tap(rt: &mut Runtime<Gallery>, key: &str) {
+    rt.click(key);
+    rt.frame(1.0 / 60.0);
+}
+
+/// The gallery as its window runs it: the poll of each frame is that of the application.
+fn live_page(dark: bool) -> Runtime<Gallery> {
+    let mut rt = run(dark);
+    rt.poll = Some(app::poll);
+    shows(&mut rt, Page::from_id("charts").unwrap());
+    rt
+}
+
+/// A quarter of a second of frames, no more: a test build takes long for each.
+fn a_while(rt: &mut Runtime<Gallery>) {
+    rt.frame(0.25);
+}
+
+#[test]
+fn liv_the_live_chart_grows_with_the_frames_and_rests_otherwise() {
+    let mut rt = live_page(false);
+    assert!(has(&rt, "application", "Live measurements"));
+    assert_eq!(rt.next_wake(), None, "stopped");
+    tap(&mut rt, "live/start");
+    assert!(rt.next_wake().is_some());
+    let before = rt.accessibility_json().to_string();
+    tap(&mut rt, "chart-live/toolbar/follow");
+    a_while(&mut rt);
+    let shown = shown_key_text(&rt, "chart-live%2Ftoolbar%2Ffollow");
+    let new: u32 = shown
+        .trim_start_matches("Paused, ")
+        .trim_end_matches(" new")
+        .parse()
+        .unwrap_or_else(|_| panic!("{shown:?}"));
+    assert!(new >= 15, "a quarter second at 60 samples a second: {new}");
+    assert_ne!(rt.accessibility_json().to_string(), before);
+    // Another page: no frames are asked for, and no time passes for the chart.
+    shows(&mut rt, Page::Plot);
+    assert_eq!(rt.next_wake(), None, "on another page");
+    tap(&mut rt, "nav/charts");
+    assert!(rt.next_wake().is_some());
+    tap(&mut rt, "live/start");
+    settle(&mut rt);
+    assert_eq!(rt.next_wake(), None, "stopped again");
+    assert!(!rt.animating());
+}
+
+#[test]
+fn liv_the_controls_of_the_live_chart_work_and_it_is_drawn() {
+    for appearance in Appearance::ALL {
+        let mut rt = live_page(appearance == Appearance::Dark);
+        click(&mut rt, "live/rate/600");
+        tap(&mut rt, "live/start");
+        a_while(&mut rt);
+        tap(&mut rt, "live/gap");
+        a_while(&mut rt);
+        tap(&mut rt, "live/late");
+        a_while(&mut rt);
+        tap(&mut rt, "live/start");
+        settle(&mut rt);
+        assert_eq!(rt.next_wake(), None);
+        snapshot(&mut rt, &format!("charts-live-{}", appearance.id()));
     }
 }

@@ -2,7 +2,7 @@
 //! not measured (`core-charts@v1`, `financial-charts@v1`).
 
 use super::statistics::{self, Statistics};
-use super::{Gallery, space};
+use super::{Gallery, live_demo, space};
 use rune::{El, col, row, text};
 use rune_kit_extended::model::base::{Id, ModelError};
 use rune_kit_extended::model::chart::{
@@ -287,7 +287,11 @@ fn sparklines(k: &Kit) -> El {
 
 /// The page.
 pub fn page(state: &Gallery, k: &Kit) -> El {
-    let mut page = col().gap(space::L).self_stretch().child(sparklines(k));
+    let mut page = col()
+        .gap(space::L)
+        .self_stretch()
+        .child(sparklines(k))
+        .child(live_demo::view(state, k));
     if state.charts.is_some() {
         page = page.children([
             price_chart(state, k),

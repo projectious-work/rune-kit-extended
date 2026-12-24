@@ -23,7 +23,7 @@ pub use financial::{
     moving_average,
 };
 pub use live::{Appended, Live};
-pub(crate) use live::{Change, Feed, extent_x, follow, width_of};
+pub(crate) use live::{Change, Feed, back_x, extent_x, follow, follow_y, width_of};
 pub use spec::{AxisKind, AxisSpec, ChartSpec, Mark, Reference, Series};
 #[cfg(feature = "charts-statistical")]
 pub(crate) use statistical::bin_of;
