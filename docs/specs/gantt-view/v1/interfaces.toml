@@ -1,0 +1,103 @@
+# Interface catalog of gantt-view (feature v1).
+catalog_version = 1
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v3/interfaces.toml"
+engine_catalog = "docs/specs/plot-engine/v1/interfaces.toml"
+
+# --- Additions to other modules ---
+
+[model_time]
+zone = "Zone::new(name) -> Result<Zone, ModelError>: unknown_zone for a name not in the built-in database; Zone::utc()"
+calendar = "WorkCalendar::new(working: &[Weekday]), holiday(self, Date); is_working(Date). Default: Monday to Friday"
+ticks = "ticks(Unit::{Day, Week, Month, Quarter, Year}, from: Date, to: Date) -> Vec<Date>: the unit starts from the one that holds `from` to the last one before `to`"
+date = "Date::{year, month, day, weekday, day_number, from_day_number}; Weekday; Instant::millis"
+
+[model_plot]
+paint_roles_added = ["NonWorking", "Summary", "Milestone", "Open", "Dependency", "Today", "Pending", "Baseline"]
+
+[model_base]
+errors_added = ["UnknownZone", "InvalidLag { index }", "DependencyCycle { ids }", "ParentCycle { ids }", "InvalidProgress { index }"]
+
+# --- Module model.plan ---
+
+[task]
+type = "Task"
+builder = ["Task::days(id, title, start: Date, end: Date)", "Task::timed(id, title, start: Instant, end: Instant)", "Task::milestone(id, title, Date)", "Task::timed_milestone(id, title, Instant)", "Task::group(id, title): no time", "parent(Id)", "progress(f64)"]
+timing = "Timing::{Days { start, end }, Times { start, end }}"
+read = ["id()", "parent_id()", "title()", "timing()", "is_milestone()", "done()"]
+
+[dependency]
+type = "Dependency"
+builder = ["Dependency::new(id, from, to): finish to start, no lag", "kind(DependencyKind)", "lag_minutes(i64)"]
+kinds = ["FinishToStart", "StartToStart", "FinishToFinish", "StartToFinish"]
+
+[plan]
+type = "Plan"
+methods = ["new(tasks: Vec<Task>, dependencies: Vec<Dependency>) -> Result<Plan, ModelError>", "tasks()", "dependencies()", "task(&Id)", "schedule(&Zone) -> Vec<Scheduled>, in the order of tasks()", "position(&Id), parent_of, children_of, order, depth_of, links: by position, for views"]
+scheduled = "Scheduled { kind: Task | Summary | Milestone | Unscheduled, span: Option<Span> (start_ms and excluded end_ms, wall-clock milliseconds since 1970-01-01), progress: f64, timed: bool, through_end: bool (a summary that ends with a milestone takes the day at which its span ends) }; last_day() -> Option<i64>"
+
+[errors]
+order = [
+  "duplicate_id: a task identity twice",
+  "unknown_id: a parent that no task has",
+  "invalid_interval: a task that ends before its start, or at it without being a milestone (index: its position)",
+  "non_finite or invalid_domain: a progress that is not a number, or outside 0 to 1 (index: its position)",
+  "dependency_cycle: tasks that are their own ancestors (ParentCycle)",
+  "duplicate_id, then unknown_id: of dependencies",
+  "invalid_lag (index: the position of the dependency)",
+  "dependency_cycle (DependencyCycle)",
+]
+
+[baseline]
+type = "Baseline"
+entry = ["Planned::days(task: Id, start: Date, end: Date)", "Planned::timed(task, start: Instant, end: Instant)", "Planned::milestone(task, Date)", "Planned::timed_milestone(task, Instant)", "task()"]
+methods = ["new(name, Vec<Planned>) -> Result<Baseline, ModelError>", "name()", "planned()", "unknown(&Plan) -> usize: entries of tasks the plan does not have", "schedule(&Plan, &Zone) -> Vec<Option<Scheduled>>, in the order of tasks()"]
+limit = "MOST_PLANNED = 100000 entries"
+errors = ["limit_exceeded (baseline_tasks)", "duplicate_id: a task dated twice", "invalid_interval (index: the position of the entry)"]
+functions = ["deviation(current: &Scheduled, planned: &Scheduled) -> Option<[i64; 2]>: days of start and of end, positive where later", "baseline_marks(rows, planned, &Frame) -> Vec<Primitive>"]
+
+[layout]
+function = "draw(&Plan, &[Scheduled], rows, row_of, &Frame, &Look) -> Vec<Primitive>: the shapes of the shown part"
+frame = "Frame { left_ms, ms_per_point, width, height, top, row_height, bar_height }"
+look = "Look { grid: Unit, first_day: weekday that weeks start on, 0 Monday, calendar, today, current, pending }"
+week_ticks = "ticks_from(Unit, from, to, first_day: u8): as ticks, with weeks that start on that weekday"
+
+# --- Module view.planning ---
+
+[gantt_state]
+type = "GanttState"
+methods = [
+  "new(key, plan: Plan, zone: Zone) -> GanttState",
+  "set_plan(&mut self, Plan): fold state, current row and viewport stay where the tasks still exist",
+  "plan()", "zone()", "current() -> Option<&Id>", "is_folded(&Id)", "set_folded(&Id, bool) -> bool",
+  "zoom() -> Zoom", "set_zoom(Zoom) -> bool", "go_to(&Id) -> bool", "shown() -> impl Iterator<Item = &Id>",
+  "set_calendar(Option<WorkCalendar>)", "viewport() -> Viewport",
+  "set_baseline(Option<Baseline>)", "baseline() -> Option<&Baseline>", "baseline_shown() -> bool", "set_baseline_shown(bool) -> bool",
+]
+zoom = "Zoom::{Day, Week, Month, Quarter}: 32, 12, 3.5 and 1.2 points per day; Week at first"
+
+[gantt_view]
+builder = [
+  "GanttView::new(name, get: fn(&S) -> &GanttState, get_mut: fn(&mut S) -> &mut GanttState)",
+  "today(Date)", "pending(ids)", "tree_width(f32): 340; below 280 without the date columns", "data(Loadable<()>)", "format_date(Fn(Date) -> String)",
+  "on_event(Fn(&mut S, GanttEvent, &mut Tx))", "build(&S, &Kit) -> El",
+]
+
+[gantt_event]
+variants = ["CurrentChanged(Id)", "Folded { task: Id, folded: bool }", "Zoomed(Zoom)", "BaselineShown(bool)", "ViewportChanged(Viewport)", "Activated(Id)"]
+note = "non_exhaustive: F-18 adds its proposals. State changes are applied before they are reported"
+
+[keys]
+move = "Up, Down, Home, End, PageUp, PageDown"
+fold = "Right: unfold, else first child. Left: fold, else parent. Space: fold or unfold"
+other = "Enter: go to the current task and Activated. +, -: zoom. Shift+Left, Shift+Right: pan by a quarter of the width. T: go to today"
+
+[keys_of_elements]
+keys = "<key>/grid, <key>/axis, <key>/row/<task>, <key>/fold/<task>, <key>/toolbar/<day|week|month|quarter|go|today|baseline>, <key>/thumb"
+
+# The texts, as fields of `Messages`; the code names each one.
+[message_fields]
+fields = "every field of Messages that starts with gantt_; gantt-editing@v1 adds those of its editor"
+
+# Pictures of view.stories (RKA-052). They make their own data and take no input.
+[view_stories]
+ids = ["planning.gantt.reading"]
