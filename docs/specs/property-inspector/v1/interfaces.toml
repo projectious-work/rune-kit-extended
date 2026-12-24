@@ -8,7 +8,7 @@ feature = "patterns"
 types = { Setting = "new(id, label, kind).rule(Rule).help(text).default(FieldValue).read_only()", PropertyGroup = "new(id, label, children)", Property = "Group, Setting", PropertyObject = "new(id).value(setting, FieldValue)", PropertyChange = "kind (Edit, Reset), changes: ValueChange{object, setting, before, after}; inverse()", Reading = "Same(FieldValue), Mixed", Problem = "Unreadable, Invalid(FieldError)" }
 
 [sheet]
-methods = ["new(Vec<Property>)", "set_objects(Vec<PropertyObject>)", "objects()", "apply(&PropertyChange)", "propose_edit(setting, FieldValue) -> Result<Option<PropertyChange>, FieldError>", "propose_reset(id) -> Option<PropertyChange>", "value(setting) -> Option<Reading>", "changed(setting)", "changed_count(group)", "problem(setting)", "reject(setting, text)"]
+methods = ["new(Vec<Property>)", "set_objects(Vec<PropertyObject>)", "objects()", "apply(&PropertyChange)", "propose_edit(setting, FieldValue) -> Result<Option<PropertyChange>, FieldError>", "propose_reset(id) -> Option<PropertyChange>", "value(setting) -> Option<Reading>", "changed(setting)", "changed_count(group)", "resettable(id)", "problem(setting)", "reject(setting, text)"]
 
 [view]
 module = "view.patterns"
