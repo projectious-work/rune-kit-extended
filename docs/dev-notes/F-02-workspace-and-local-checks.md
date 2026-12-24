@@ -80,7 +80,7 @@ finding has a negative test in `xtask/tests/review_findings.rs` (named `f<N>_...
   `.cargo/config.toml` without the symbolic-link check of F9; v2 could extend `WSC-023`'s reading rule to
   them.
 
-## Version 2 and the verification of the review fixes
+## 2026-12-22 Version 2 and the verification of the review fixes
 
 **Roadmap item:** F-02. **Specification:** `workspace-and-checks@v2` (frozen), basis
 `rune-kit-extended-architecture@v2` (frozen). **Branch:** `feat/e0-impl`. **Reader:** contributors who
