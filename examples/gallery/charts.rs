@@ -1,25 +1,32 @@
-//! The page `charts`: four charts and a row of sparklines from data that is computed, not
-//! measured (`core-charts@v1`).
+//! The page `charts`: a row of sparklines, a price chart and four charts from data that is computed,
+//! not measured (`core-charts@v1`, `financial-charts@v1`).
 
 use super::{Gallery, space};
 use rune::{El, col, row, text};
 use rune_kit_extended::model::base::{Id, ModelError};
-use rune_kit_extended::model::chart::{AxisKind, AxisSpec, ChartSpec, Mark, Reference, Series};
-use rune_kit_extended::model::plot::{Along, Sample};
+use rune_kit_extended::model::chart::{
+    Average, AxisKind, AxisSpec, ChartSpec, FinancialSpec, Mark, Overlay, Period, Reference, Series,
+};
+use rune_kit_extended::model::plot::{Along, Candle, Sample};
 use rune_kit_extended::rune_kit::Kit;
-use rune_kit_extended::view::charts::{Chart, ChartState, Sparkline};
+use rune_kit_extended::view::charts::{
+    Chart, ChartState, FinancialChart, FinancialState, Sparkline,
+};
 
 /// 2025-01-01 UTC in milliseconds.
 const START_MS: f64 = 1_735_689_600_000.0;
 const DAY_MS: f64 = 86_400_000.0;
 const DAYS: u32 = 730;
 const CHART_HEIGHT: f32 = 380.0;
+/// Two panes stand in it.
+const PRICE_HEIGHT: f32 = 560.0;
 
 /// The charts of the page.
 #[derive(Debug)]
 pub struct Charts {
     /// Daily, by region, points and logarithmic.
     states: [ChartState; 4],
+    prices: FinancialState,
 }
 
 /// A value of a smooth, made-up curve with a weekly rhythm.
@@ -168,13 +175,49 @@ fn growth() -> Result<ChartState, ModelError> {
     ChartState::new("chart-growth", spec)
 }
 
+/// Weekdays of a made-up share; one day's volume is missing.
+fn prices() -> Result<FinancialState, ModelError> {
+    // 2025-01-01 is a Wednesday.
+    let weekdays = (0..365_u32).filter(|day| !matches!(day % 7, 3 | 4));
+    let mut close = 100.0;
+    let periods: Vec<Period> = weekdays
+        .map(|day| {
+            let noise = |factor: f64| (f64::from(day + 1) * factor).fract();
+            let open = close;
+            let step = (f64::from(day) / 40.0).sin() * 0.6 + (noise(0.618_034) - 0.48) * 4.0;
+            close = ((open + step) * 100.0).round() / 100.0;
+            let wick = |factor| (noise(factor) * 150.0).round() / 100.0;
+            let candle = Candle {
+                #[allow(clippy::cast_possible_truncation)] // Whole milliseconds.
+                t_ms: (START_MS + f64::from(day) * DAY_MS) as i64,
+                open,
+                high: open.max(close) + wick(0.754_878),
+                low: open.min(close) - wick(0.569_84),
+                close,
+            };
+            let volume = (day != 342).then(|| (400.0 + noise(0.414_214) * 900.0).round());
+            Period { candle, volume }
+        })
+        .collect();
+    let average = |id: &str, title: &str, average| Overlay::new(Id::new(id), title, average);
+    let spec = FinancialSpec::new("Made-up share price", periods)
+        .overlay(average("sma", "SMA 20", Average::Simple(20)))
+        .overlay(average("ema", "EMA 50", Average::Exponential(50)));
+    let mut state = FinancialState::new("chart-prices", spec)?;
+    let last = state.spec().periods().len().saturating_sub(1);
+    state.show_periods(last.saturating_sub(69), last);
+    Ok(state)
+}
+
 impl Charts {
     /// The charts as the page first shows them. Their data are fixed; an error would be one of
     /// this file, which the tests of the page would show.
     pub fn new() -> Option<Charts> {
         let states = [daily(), regions(), points(), growth()];
         let states: Vec<ChartState> = states.into_iter().collect::<Result<_, _>>().ok()?;
-        states.try_into().ok().map(|states| Charts { states })
+        let states = states.try_into().ok()?;
+        let prices = prices().ok()?;
+        Some(Charts { states, prices })
     }
 }
 
@@ -192,6 +235,17 @@ fn chart<const N: usize>(state: &Gallery, k: &Kit) -> El {
         .h(CHART_HEIGHT)
         .self_stretch()
         .child(Chart::new(get::<N>, get_mut::<N>).build(state, k))
+}
+
+fn price_chart(state: &Gallery, k: &Kit) -> El {
+    let chart = FinancialChart::new(
+        |g: &Gallery| &g.charts.as_ref().unwrap_or_else(|| unreachable!()).prices,
+        |g: &mut Gallery| &mut g.charts.as_mut().unwrap_or_else(|| unreachable!()).prices,
+    );
+    col()
+        .h(PRICE_HEIGHT)
+        .self_stretch()
+        .child(chart.build(state, k))
 }
 
 fn sparklines(k: &Kit) -> El {
@@ -229,6 +283,7 @@ pub fn page(state: &Gallery, k: &Kit) -> El {
     let mut page = col().gap(space::L).self_stretch().child(sparklines(k));
     if state.charts.is_some() {
         page = page.children([
+            price_chart(state, k),
             chart::<0>(state, k),
             chart::<1>(state, k),
             chart::<2>(state, k),

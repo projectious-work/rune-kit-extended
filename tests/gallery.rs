@@ -284,7 +284,7 @@ fn gnt_the_page_planning_folds_a_phase() {
 }
 
 #[test]
-fn cht_the_page_charts_shows_four_charts_and_sparklines() {
+fn cht_the_page_charts_shows_every_chart_and_sparklines() {
     for appearance in Appearance::ALL {
         let mut rt = run(appearance == Appearance::Dark);
         shows(&mut rt, Page::from_id("charts").unwrap());
@@ -299,12 +299,15 @@ fn cht_the_page_charts_shows_four_charts_and_sparklines() {
         for name in ["Visits", "Sign-ups", "Tickets", "Response time"] {
             assert!(has(&rt, "image", name), "{name}");
         }
+        assert!(tree(&rt).contains("Made-up share price"));
+        assert!(tree(&rt).contains("SMA 20"));
+        snapshot(&mut rt, &format!("charts-prices-{}", appearance.id()));
         // A tall window shows the whole page at once.
-        let mut tall = run_at(appearance == Appearance::Dark, (1200, 1900));
+        let mut tall = run_at(appearance == Appearance::Dark, (1200, 2500));
         shows(&mut tall, Page::from_id("charts").unwrap());
         snapshot_at(
             &mut tall,
-            (1200, 1900),
+            (1200, 2500),
             &format!("charts-whole-{}", appearance.id()),
         );
     }
