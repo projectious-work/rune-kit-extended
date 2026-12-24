@@ -13,6 +13,7 @@ view = ["DiagramView::new(label, get, get_mut)", "data(Loadable<()>)", "build(&S
 state = "GraphState::new(key)"
 node = "GraphNode::new(id, name, [x, y]).detail(text).error(bool)"
 link = "GraphLink::new(id, from, to).label(text).error(bool)"
+read = ["GraphNode: id(), name(), second_line(), at(), has_error()", "GraphLink: id(), from(), to(), name(), has_error()"]
 item = "GraphItem::{Node(Id), Link(Id)}"
 methods = ["set_data(Vec<GraphNode>, Vec<GraphLink>) -> Result<(), ModelError>", "nodes()", "links()", "selected() -> Option<&GraphItem>", "select(Option<GraphItem>)", "scale()"]
 events = "GraphEvent::{Selected(Option<GraphItem>), Activated(GraphItem)}, non_exhaustive"
