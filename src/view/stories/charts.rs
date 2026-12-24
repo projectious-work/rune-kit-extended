@@ -1,22 +1,14 @@
 //! The stories of charts and sparklines (`core-charts`).
 
-use crate::view::tokens::measures;
-use rune::{El, col};
+use rune::El;
 use rune_kit::Kit;
 
-use super::Story;
+use super::{Story, page};
 #[cfg(feature = "charts-financial")]
 use crate::view::charts::story_financial;
 #[cfg(feature = "charts-statistical")]
 use crate::view::charts::story_statistical;
 use crate::view::charts::{story_chart, story_sparklines};
-
-fn page(kit: &Kit, content: El) -> El {
-    col()
-        .padding(measures(kit).space.page)
-        .fill(kit.c.bg_base)
-        .child(content)
-}
 
 fn chart(kit: &Kit) -> El {
     page(kit, story_chart(kit))

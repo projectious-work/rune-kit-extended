@@ -13,7 +13,15 @@ stay exact (`RKE-026` to `RKE-032`, `RKE-059`).
    plain functions without Rune. A host can run them on its own thread (`RKA-019`).
 2. **View** (`view.grid`): draws the part of the plan that is visible and reports events.
 
+## Not in scope
+
+- Aggregates of the host: `Aggregate` is a closed set. The extension point `Aggregator` of the architecture (`RKA-067`,
+  `RKE-061`) does not exist yet.
+
 ## Design notes
+
+- **The cursor and the scroll position are transient** (`RKA-065`): no event reports them. The architecture lists a
+  viewport as committed state; for the grid this is a deviation, because a host keeps them in `DataGridState` anyway.
 
 - **A decimal is an integer and a scale.** 0.1 + 0.2 is 0.3. A sum that does not fit is an error, never a
   rounded number.
@@ -32,8 +40,8 @@ stay exact (`RKE-026` to `RKE-032`, `RKE-059`).
 | D1 | Text order is by lower case and code point, so Ä comes after Z. A language-aware order needs a large data package. | Accept for v1; the host can sort its source itself |
 | D2 | Does an empty cell match `Contains("")`? | No; missing never matches a text |
 | D3 | Copied text that looks like a formula also gets a leading `'`, so a copy pasted back into the grid shows it. | Keep it: the safe choice for spreadsheets; the host can turn it off |
-| D4 | Storing a `ViewConfig` (`DGR-009`) needs the crate `serde`, which the frozen manifest of `workspace-and-checks@v2` does not list. | A `workspace-and-checks@v3` that adds `serde`, optional, with `derive`; the code waits on `feat/e1-f08-serde` |
-| D5 | A story is built from a `Kit` alone, but a grid needs the state of its host. | The grid has no story in v1; its pictures come from the acceptance tests, and the workbench example (F-45) shows it live |
+| D4 | Closed: `workspace-and-checks@v3` allows the crate `serde`, and a `ViewConfig` is stored with the feature `serde` (`DGR-009`). | — |
+| D5 | Open against `RKA-052`: the grid has no story. A story is built from a `Kit` alone, and Rune's table builds its rows from the state of the app that draws it. | Accept for v1: the pictures of the acceptance tests and the workbench example (F-45) show it. A story that brings its state needs a later architecture version or a table over fixed rows in Rune |
 
 ## Deviations from the architecture
 

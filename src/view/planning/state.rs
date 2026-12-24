@@ -106,6 +106,8 @@ pub struct GanttState {
     calendar: Option<WorkCalendar>,
     /// Whether the running drag moved anything; `None` without a drag.
     pub(super) dragged: Option<bool>,
+    /// What was shown when the thumb was taken.
+    pub(super) thumb_from: Option<Viewport>,
     /// The preview of an unfinished edit, and the press that may drag it.
     pub(super) draft: Option<Draft>,
     pub(super) grab: Option<Grab>,
@@ -146,6 +148,7 @@ impl GanttState {
             placed: false,
             calendar: None,
             dragged: None,
+            thumb_from: None,
             draft: None,
             grab: None,
             proposals: Vec::new(),

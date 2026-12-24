@@ -14,7 +14,8 @@ out. `view.planning` adds `GanttView`: a tree at the left, the calendar axis at 
 for both. `model.time` gets time zones, work calendars and calendar ticks.
 
 Not in scope: moving, resizing and linking tasks (F-18), resources (F-19), the critical path (F-31), baselines,
-editing, export, serialization of the view state. The view reads only.
+editing, export, serialization of the view state, decorations of the host (the extension point `Decoration` of the
+architecture, `RKA-067`, `RKE-061`, does not exist yet). The view reads only.
 
 ## Design notes
 

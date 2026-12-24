@@ -17,6 +17,8 @@ mod common;
 mod edit;
 mod editing;
 mod gantt;
+#[cfg(feature = "stories")]
+mod gantt_story;
 mod link;
 mod parts;
 mod resource;
@@ -33,6 +35,8 @@ pub use calendar::CalendarView;
 pub use calendar_state::{CalendarEvent, CalendarMode, CalendarState};
 pub use edit::PlanProposal;
 pub use gantt::GanttView;
+#[cfg(feature = "stories")]
+pub(in crate::view) use gantt_story::{story_gantt, story_gantt_editing};
 pub use resource::ResourceView;
 pub use resource_state::{BucketSize, ResourceEvent, ResourceState};
 pub use roadmap::RoadmapView;

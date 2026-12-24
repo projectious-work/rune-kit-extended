@@ -403,6 +403,7 @@ fn plv_each_planning_view_has_a_story() {
 fn tcs014_the_list_is_in_the_order_of_the_features() {
     let order = [
         "patterns",
+        "workbench",
         "data-grid",
         "charts-core",
         "charts-financial",
@@ -434,6 +435,28 @@ fn tcs015_each_identity_has_three_parts_of_small_letters() {
             assert!(part.chars().all(small), "{}", story.id);
         }
     }
+}
+
+#[test]
+fn rka052_the_views_have_their_stories() {
+    let ids: Vec<_> = stories()
+        .iter()
+        .map(|s| s.id)
+        .filter(|id| {
+            ["workbench.", "planning.", "document."]
+                .iter()
+                .any(|area| id.starts_with(area))
+        })
+        .collect();
+    let mut want = vec![
+        "planning.gantt.reading",
+        "planning.gantt.editing",
+        "document.viewer.search",
+    ];
+    if cfg!(feature = "workbench") {
+        want.insert(0, "workbench.dashboard.columns");
+    }
+    assert_eq!(ids, want);
 }
 
 /// The accessible names of the texts in a tree, in order.

@@ -18,6 +18,7 @@ use crate::model::grid::{
 
 /// A completed action of the user.
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub enum DataGridEvent {
     /// The user arranged the table in another way; the state shows it already.
     ConfigChanged(ViewConfig),

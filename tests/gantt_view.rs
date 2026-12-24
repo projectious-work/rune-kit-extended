@@ -537,6 +537,33 @@ fn gnt026_gnt027_ten_thousand_tasks_build_only_the_shown_rows() {
 }
 
 #[test]
+fn gnt032_a_drag_of_the_thumb_reports_once_when_it_ends() {
+    let mut rt = run(app_of(many(200)));
+    let top = |rt: &Runtime<App>| rt.state.gantt.viewport().y.start();
+    let [x, y, _, height] = rect(&rt, "gantt/thumb");
+    events(&mut rt);
+    rt.pointer_down(x + 5.0, y + 5.0);
+    for part in [0.25, 0.5, 0.75] {
+        rt.pointer_move(x + 5.0, y + height * part);
+        settle(&mut rt);
+    }
+    assert!(top(&rt) > 50.0, "the rows follow the pointer");
+    assert_eq!(events(&mut rt), []);
+    rt.pointer_up(x + 5.0, y + height * 0.75);
+    settle(&mut rt);
+    let after = rt.state.gantt.viewport();
+    assert_eq!(events(&mut rt), [GanttEvent::ViewportChanged(after)]);
+    // Back where it began, there is nothing to report.
+    rt.pointer_down(x + 5.0, y + height * 0.75);
+    rt.pointer_move(x + 5.0, y + height * 0.25);
+    rt.pointer_move(x + 5.0, y + height * 0.75);
+    rt.pointer_up(x + 5.0, y + height * 0.75);
+    settle(&mut rt);
+    assert_eq!(rt.state.gantt.viewport(), after);
+    assert_eq!(events(&mut rt), []);
+}
+
+#[test]
 fn gnt026_going_to_a_task_unfolds_what_holds_it() {
     let mut app = app();
     assert!(app.gantt.set_folded(&id("build"), true));

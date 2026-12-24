@@ -545,10 +545,8 @@ impl Workbench {
             DataGridEvent::ConfigChanged(_) => {
                 self.said = format!("Records shown: {}", self.grid.plan().count);
             }
-            DataGridEvent::Export { .. }
-            | DataGridEvent::CollapsedChanged(_)
-            | DataGridEvent::RowsNeeded { .. }
-            | DataGridEvent::Cancelled { .. } => {}
+            // The exports, folds and requests of a provider, and what a later version adds.
+            _ => {}
         }
     }
 

@@ -55,7 +55,7 @@ which prevails for them.
 - **GNT-031** Every action by pointer SHALL also be possible by keyboard. Dragging the axis pans it; dragging the
   thumb scrolls the rows.
 - **GNT-032** Each completed action SHALL report the events of `GanttEvent`: one for each kind of committed state that
-  it changed. A drag reports when it ends.
+  it changed. A drag reports when it ends; a cancelled drag of the thumb goes back and reports nothing.
 - **GNT-033** The view SHALL change no task.
 
 ## Assistive technology

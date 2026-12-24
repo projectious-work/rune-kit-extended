@@ -14,6 +14,7 @@ use crate::view::tokens::measures;
 
 /// What the user did in a document.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum DocumentEvent {
     /// The user activated a link. The host decides whether and how to open it.
     Link(LinkTarget),
@@ -22,6 +23,14 @@ pub enum DocumentEvent {
 type Handler<S> = Rc<dyn Fn(&mut S, DocumentEvent, &mut Tx)>;
 /// Gives the picture for the source of an image, as the document writes it.
 type Resolver = Rc<dyn Fn(&str) -> Option<Image>>;
+
+/// Whether an image that the host decoded may be drawn. One that has no size yet, because it is
+/// still decoding or failed, cannot be checked and may not.
+fn fits(image: &Image, limits: DocumentLimits) -> bool {
+    image.size().is_some_and(|[width, height]| {
+        u64::from(width) * u64::from(height) <= limits.image_pixels as u64
+    }) && image.decoded_bytes() <= limits.image_bytes
+}
 
 /// A document that the user can read, select and copy.
 #[must_use = "build gives the element"]
@@ -71,7 +80,7 @@ impl<S: 'static> DocumentView<S> {
         self
     }
 
-    /// The limits; the view uses the one for images.
+    /// The limits; the view uses those for images.
     pub fn limits(mut self, limits: DocumentLimits) -> Self {
         self.limits = limits;
         self
@@ -99,13 +108,14 @@ impl<S: 'static> DocumentView<S> {
             return StatePanel::empty(place).build(kit);
         }
         let tokens = kit.ext::<DocumentTokens>();
+        let ring = measures(kit).shape.line_strong;
         let current = state.current();
         let (first, marked) = state.marked();
         let marks = marked.iter().enumerate().map(|(at, ranges)| {
             let at = first + at;
             let mark = Highlight::new().bg(tokens.search_match);
             let mark = if Some(at) == current {
-                mark.current_match(true).ring(tokens.search_current, 2.0)
+                mark.current_match(true).ring(tokens.search_current, ring)
             } else {
                 mark
             };
@@ -113,7 +123,7 @@ impl<S: 'static> DocumentView<S> {
         });
         let schemes = Rc::new(self.schemes);
         let allowed = Rc::clone(&schemes);
-        let (images, limit) = (self.images, self.limits.image_bytes);
+        let (images, limits) = (self.images, self.limits);
         let mut text = Markdown::new(state.source())
             .key(format!("{}/text", state.key))
             .dialect(dialect())
@@ -127,7 +137,7 @@ impl<S: 'static> DocumentView<S> {
             .link_menu(false)
             .images(move |source| {
                 let image = images.as_ref().and_then(|resolve| resolve(source));
-                image.filter(|image| image.decoded_bytes() <= limit)
+                image.filter(|image| fits(image, limits))
             });
         if let Some(emit) = self.emit {
             text = text.on_link_tx(move |s: &mut S, target, tx| {
@@ -152,5 +162,22 @@ impl<S: 'static> DocumentView<S> {
                     .padding(measures(kit).space.section)
                     .child(text),
             )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::Arc;
+
+    use rune::image::ImageCache;
+
+    use super::{DocumentLimits, fits};
+
+    #[test]
+    fn doc023_an_image_without_a_size_may_not_be_drawn() {
+        let cache = ImageCache::new(Arc::new(|| {}));
+        let broken = cache.load(&b"no picture"[..]);
+        assert!(broken.wait().is_err());
+        assert!(!fits(&broken, DocumentLimits::default()));
     }
 }

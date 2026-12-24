@@ -18,6 +18,22 @@ mod specimen;
 mod charts;
 #[cfg(feature = "data-grid")]
 mod grid;
+#[cfg(any(feature = "workbench", feature = "planning", feature = "document-view"))]
+mod views;
+
+/// The ground that a story stands on.
+#[cfg(any(
+    feature = "charts-core",
+    feature = "workbench",
+    feature = "planning",
+    feature = "document-view"
+))]
+fn page(kit: &Kit, content: El) -> El {
+    rune::col()
+        .padding(crate::view::tokens::measures(kit).space.page)
+        .fill(kit.c.bg_base)
+        .child(content)
+}
 
 /// One picture of a component in one variant. Its identity is stable; it takes every color from the
 /// `Kit` it is built with.
@@ -47,8 +63,9 @@ pub struct Story {
 
 /// The features in the order of the architecture catalog.
 #[cfg(feature = "patterns")]
-const ORDER: [&str; 7] = [
+const ORDER: [&str; 8] = [
     "patterns",
+    "workbench",
     "data-grid",
     "charts-core",
     "charts-financial",
@@ -70,6 +87,8 @@ pub fn stories() -> Vec<Story> {
         #[cfg(feature = "planning")]
         all.extend(planning::stories());
         all.extend(design::stories());
+        #[cfg(any(feature = "workbench", feature = "planning", feature = "document-view"))]
+        all.extend(views::stories());
         // A stable sort: within a feature the specimen comes before the components. A feature
         // that is not listed, such as `diagrams`, comes last.
         all.sort_by_key(|s| {

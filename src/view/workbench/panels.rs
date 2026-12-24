@@ -24,6 +24,7 @@ const SMALLEST: f32 = 96.0;
 
 /// What a [`Dashboard`] reports.
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub enum DashboardEvent {
     /// The user moved, resized, closed or restored a panel; this is the layout now.
     LayoutChanged(DashboardLayout),

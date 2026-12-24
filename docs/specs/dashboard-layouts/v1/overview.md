@@ -26,9 +26,9 @@ Users arrange grids, charts and plans in resizable panels that share a filter an
 | No. | Question | Proposal until answered |
 |---|---|---|
 | S1 | The dividers are named "Resize panes" in English: `Dock` gives no way to pass a name. | Keep; ask Rune for `Dock::divider_label` |
-| S2 | Storing the layout needs `serde`, which no frozen spec allows yet. | The value and its version are ready; add it with the `serde` feature of the architecture |
+| S2 | Closed: can a layout be stored? | Yes, with the feature `serde` (`DSH-004`, `RKA-018`) |
 | S3 | A link filter holds texts or a number range, not the cell values of the grid (`model.base` cannot use `model.grid`). | Accept; the host maps between them |
 | S4 | No maximize and no tabbed panels, although `Dock` can maximize. | Leave out of v1 |
 | S5 | `Dock` does not say when a divider drag ends, and the views may not read the pointer (`RKA-006`). The dashboard uses a hover notice that Rune holds back until the release. A finger gets no such notice: its resize is reported at the next touch, so a host that saves right away misses it. | Accept for desktop; ask Rune for `Dock::on_ratio_change_end` before touch is a target |
-| S6 | No story: a story is built from a `Kit` alone, and the handlers of a dashboard need the state type of the host. | Add one with the gallery work |
+| S6 | Closed: is there a story (`RKA-052`)? | Yes, `workbench.dashboard.columns`: a picture with its own layout that takes no input |
 | S7 | The sidebar toggle of `SplitView` takes only `&'static str` names. | The host sets them on the returned `SplitView` |

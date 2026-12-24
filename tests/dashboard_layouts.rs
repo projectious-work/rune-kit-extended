@@ -83,8 +83,9 @@ fn view(app: &App, _: &mut Cx<App>) -> El {
         },
     )
     .on_event(|a: &mut App, event, _| {
-        let DashboardEvent::LayoutChanged(layout) = event;
-        a.log.push(layout);
+        if let DashboardEvent::LayoutChanged(layout) = event {
+            a.log.push(layout);
+        }
     });
     for (name, title) in PANELS {
         dashboard = dashboard.title(id(name), title);
