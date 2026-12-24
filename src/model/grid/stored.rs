@@ -19,7 +19,8 @@ enum Value {
     Boolean(bool),
     Integer(i64),
     Decimal(String),
-    Float(f64),
+    /// Text, because not every JSON reader gives back the float that was written.
+    Float(String),
     Date(String),
     Instant(String),
 }
@@ -75,7 +76,7 @@ impl From<&CellValue> for Value {
             CellValue::Boolean(v) => Value::Boolean(*v),
             CellValue::Integer(v) => Value::Integer(*v),
             CellValue::Decimal(v) => Value::Decimal(v.to_string()),
-            CellValue::Float(v) => Value::Float(v.get()),
+            CellValue::Float(v) => Value::Float(format!("{:?}", v.get())),
             CellValue::Date(v) => Value::Date(v.to_string()),
             CellValue::Instant(v) => Value::Instant(v.to_string()),
         }
@@ -106,7 +107,7 @@ impl Value {
             Value::Boolean(v) => CellValue::Boolean(v),
             Value::Integer(v) => CellValue::Integer(v),
             Value::Decimal(v) => CellValue::Decimal(Decimal::parse(&v)?),
-            Value::Float(v) => CellValue::Float(Finite::new(v).ok()?),
+            Value::Float(v) => CellValue::Float(Finite::new(v.parse().ok()?).ok()?),
             Value::Date(v) => CellValue::Date(date(&v)?),
             Value::Instant(v) => CellValue::Instant(Instant::parse(&v)?),
         })
@@ -229,7 +230,7 @@ mod tests {
 
     use crate::model::base::Id;
     use crate::model::grid::{
-        CellValue, ColumnView, Decimal, Filter, FilterSpec, SortSpec, ViewConfig,
+        CellValue, ColumnView, Decimal, Filter, FilterSpec, Finite, SortSpec, ViewConfig,
     };
     use crate::model::time::Date;
 
@@ -282,6 +283,31 @@ mod tests {
         let read: ViewConfig = serde_json::from_str(&text).unwrap();
         assert_eq!(read, config(), "all but the custom filter");
         assert!(read.check().is_ok());
+    }
+
+    #[test]
+    fn dgr009_a_float_keeps_every_digit_with_any_reader() {
+        let mut seed = 0x9e37_79b9_7f4a_7c15_u64;
+        let mut values = vec![0.952_244_455_291_193_7, -0.0, 1e300, f64::MIN_POSITIVE];
+        values.extend((0..2_000).map(|_| {
+            seed ^= seed << 13;
+            seed ^= seed >> 7;
+            seed ^= seed << 17;
+            (seed >> 11) as f64 / (1_u64 << 53) as f64
+        }));
+        let float = |v: &f64| CellValue::Float(Finite::new(*v).unwrap());
+        let mut stored = config();
+        stored.filters = vec![FilterSpec {
+            column: Id::new("a"),
+            filter: Filter::Is(values.iter().map(float).collect()),
+        }];
+        let text = serde_json::to_string(&stored).unwrap();
+        let read: ViewConfig = serde_json::from_str(&text).unwrap();
+        let Filter::Is(read) = &read.filters[0].filter else {
+            panic!("{read:?}");
+        };
+        let wrong = read.iter().zip(&values).filter(|(r, v)| **r != float(v));
+        assert_eq!(wrong.count(), 0);
     }
 
     #[test]
