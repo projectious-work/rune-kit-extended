@@ -38,3 +38,16 @@ which prevails for them.
 
 - **LWB-030** When the host accepts an edit, an undo or a redo, the chart and the names in the panels SHALL show the new
   values at once, without a new request.
+
+## Security and data
+
+**External surfaces and trust boundaries (*STRIDE*):** the page has none of its own: records, histories and notes are
+made up in the program (`LWB-002`), and no network takes part (`LWB-024`). *Tampering:* an answer that no part waits
+for is discarded (`LWB-021`). *Denial of service:* the held requests are limited (`LWB-025`). *Information
+disclosure:* no panel shows data of one record under the name of another (`LWB-022`). *Spoofing*, *repudiation* and
+*elevation of privilege* do not apply: one process, no accounts.
+
+**Data and class:** made-up customers, class public. **Retention and deletion:** nothing is stored. **Secrets,
+authentication, cryptography:** none.
+
+**Rules that do not apply (`PRF-036`):** `SDC-017` (no connections) and `SDC-018` (no cryptography).
