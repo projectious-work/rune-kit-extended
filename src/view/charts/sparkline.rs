@@ -1,8 +1,6 @@
 //! `Sparkline`: one series in a small place (`CHT-050`, `CHT-051`).
 
-use std::cell::{OnceCell, RefCell};
-use std::rc::Rc;
-use std::sync::{Arc, Weak};
+use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 
 use rune::{El, el};
 use rune_kit::Kit;
@@ -23,11 +21,42 @@ thread_local! {
     static READS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }
 
+/// The samples of a [`Sparkline`] with what was read from them. A host that keeps it beside its
+/// data has the samples read once; samples given directly are read on every build. A clone
+/// shares both.
+#[derive(Clone, Debug)]
+pub struct SparklineData {
+    samples: Arc<[Sample]>,
+    read: Arc<Read>,
+}
+
+impl SparklineData {
+    /// The samples, in the order of x.
+    pub fn new(samples: impl Into<Arc<[Sample]>>) -> SparklineData {
+        SparklineData {
+            samples: samples.into(),
+            read: Arc::default(),
+        }
+    }
+}
+
+impl From<Arc<[Sample]>> for SparklineData {
+    fn from(samples: Arc<[Sample]>) -> SparklineData {
+        SparklineData::new(samples)
+    }
+}
+
+impl From<Vec<Sample>> for SparklineData {
+    fn from(samples: Vec<Sample>) -> SparklineData {
+        SparklineData::new(samples)
+    }
+}
+
 /// One series without axes, labels and input, which takes the size of its parent.
 #[must_use = "build gives the element"]
 pub struct Sparkline {
     name: String,
-    samples: Arc<[Sample]>,
+    data: SparklineData,
     mark: Mark,
     mark_last: bool,
     role: PaintRole,
@@ -35,12 +64,11 @@ pub struct Sparkline {
 
 impl Sparkline {
     /// A line through `samples`, named `name` to assistive technology. Samples out of order or
-    /// not finite give an empty image. Give the same `Arc` on every build and the samples are
-    /// read only once.
-    pub fn new(name: impl Into<String>, samples: impl Into<Arc<[Sample]>>) -> Sparkline {
+    /// not finite give an empty image. A [`SparklineData`] that the host keeps is read only once.
+    pub fn new(name: impl Into<String>, samples: impl Into<SparklineData>) -> Sparkline {
         Sparkline {
             name: name.into(),
-            samples: samples.into(),
+            data: samples.into(),
             mark: Mark::Line,
             mark_last: false,
             role: PaintRole::Series(0),
@@ -66,10 +94,14 @@ impl Sparkline {
     }
 
     /// The facts of the samples in words.
-    fn description(&self, kit: &Kit, read: &Read) -> String {
+    fn description(&self, kit: &Kit) -> String {
         let messages = kit.ext::<Messages>();
         let formats = Formats::default();
-        let facts = read.facts.get_or_init(|| facts_of(&self.samples));
+        let facts = self
+            .data
+            .read
+            .facts
+            .get_or_init(|| facts_of(&self.data.samples));
         facts.as_ref().map_or_else(String::new, |f| {
             formats.facts(&messages, &spec_without_series(), f)
         })
@@ -77,9 +109,9 @@ impl Sparkline {
 
     /// The element.
     pub fn build(self, kit: &Kit) -> El {
-        let read = read_of(&self.samples);
-        let description = self.description(kit, &read);
-        let (samples, mark, mark_last, role) = (self.samples, self.mark, self.mark_last, self.role);
+        let description = self.description(kit);
+        let SparklineData { samples, read } = self.data;
+        let (mark, mark_last, role) = (self.mark, self.mark_last, self.role);
         let drawn = sparkline_canvas(kit, move |size| {
             read.drawn((mark, mark_last, role, size), || {
                 sparkline_primitives(&samples, mark, mark_last, role, size)
@@ -117,15 +149,15 @@ type Look = (Mark, bool, PaintRole, [f32; 2]);
 const LOOKS: usize = 4;
 
 /// What was read from one set of samples.
-#[derive(Default)]
+#[derive(Debug, Default)]
 struct Read {
-    facts: OnceCell<Option<SeriesSummary>>,
-    drawn: RefCell<Vec<(Look, Vec<Primitive>)>>,
+    facts: OnceLock<Option<SeriesSummary>>,
+    drawn: Mutex<Vec<(Look, Vec<Primitive>)>>,
 }
 
 impl Read {
     fn drawn(&self, look: Look, draw: impl FnOnce() -> Vec<Primitive>) -> Vec<Primitive> {
-        let mut drawn = self.drawn.borrow_mut();
+        let mut drawn = self.drawn.lock().unwrap_or_else(PoisonError::into_inner);
         if let Some((_, kept)) = drawn.iter().find(|(l, _)| *l == look) {
             return kept.clone();
         }
@@ -138,28 +170,6 @@ impl Read {
     }
 }
 
-/// What was read from samples that the host still holds, by their place in memory.
-type Kept = Vec<(Weak<[Sample]>, Rc<Read>)>;
-
-thread_local! {
-    /// A sparkline is made anew on every build and has no state of the host's, so what it read
-    /// is kept here for as long as the samples live. Shared samples cannot change.
-    static KEPT: RefCell<Kept> = const { RefCell::new(Vec::new()) };
-}
-
-fn read_of(samples: &Arc<[Sample]>) -> Rc<Read> {
-    let this = Arc::downgrade(samples);
-    KEPT.with_borrow_mut(|kept| {
-        if let Some((_, read)) = kept.iter().find(|(data, _)| data.ptr_eq(&this)) {
-            return Rc::clone(read);
-        }
-        kept.retain(|(data, _)| data.strong_count() > 0);
-        let read = Rc::default();
-        kept.push((this, Rc::clone(&read)));
-        read
-    })
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -167,18 +177,17 @@ mod tests {
     #[test]
     fn cht051_the_samples_are_read_once_for_each_data() {
         let kit = Kit::neutral(false);
-        let data = |n: u32| -> Arc<[Sample]> {
-            (0..n)
-                .map(|i| Sample {
-                    x: f64::from(i),
-                    y: Some(1.0),
-                })
-                .collect()
+        let data = |n: u32| {
+            let sample = |i| Sample {
+                x: f64::from(i),
+                y: Some(1.0),
+            };
+            SparklineData::new((0..n).map(sample).collect::<Vec<_>>())
         };
         let (first, second) = (data(10_000), data(10_000));
         for _ in 0..5 {
-            let _ = Sparkline::new("a", Arc::clone(&first)).build(&kit);
-            let _ = Sparkline::new("b", Arc::clone(&second)).build(&kit);
+            let _ = Sparkline::new("a", first.clone()).build(&kit);
+            let _ = Sparkline::new("b", second.clone()).build(&kit);
         }
         assert_eq!(READS.get(), 2);
         let _ = Sparkline::new("a", data(3)).build(&kit);

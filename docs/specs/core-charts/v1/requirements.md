@@ -74,7 +74,8 @@ which prevails for them.
 
 - **CHT-050** `Sparkline` SHALL draw one series without axes, labels and input, as a line, an area or bars, and mark the
   last value on request. A missing value SHALL be a gap.
-- **CHT-051** It SHALL be an image for assistive technology, with a name by the host and its summary as description. Samples that are given again as the same shared slice SHALL be read once.
+- **CHT-051** It SHALL be an image for assistive technology, with a name by the host and its summary as
+  description. The samples of a `SparklineData` that the host keeps SHALL be read once.
 
 ## Quality
 
