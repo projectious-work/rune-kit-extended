@@ -480,6 +480,17 @@ fn wsc025_defined_functions_run_after_fitness_by_slug_then_table_order() {
     );
 }
 
+/// Makes the pending functions undefined by any frozen specification, as they were before
+/// `compatibility-record@v1` and `token-contract-and-stories@v1` were frozen.
+fn undefine_pending(copy: &Path) {
+    for slug in ["compatibility-record", "token-contract-and-stories"] {
+        let spec = copy.join(format!("docs/specs/{slug}/v1/SPEC.toml"));
+        let text = std::fs::read_to_string(&spec).expect("the specification");
+        assert!(text.contains("\"frozen\""), "{text}");
+        std::fs::write(&spec, text.replace("\"frozen\"", "\"draft\"")).expect("a copy to write");
+    }
+}
+
 #[test]
 fn wsc025_only_the_highest_frozen_feature_version_defines_functions() {
     let copy = fresh_copy("ext-versions");
@@ -498,6 +509,7 @@ fn wsc025_only_the_highest_frozen_feature_version_defines_functions() {
 #[test]
 fn wsc025_unknown_identity_lists_fitness_and_extension_identities_only() {
     let copy = fresh_copy("ext-known");
+    undefine_pending(&copy);
     spec(&copy, "aa-demo", 1, "feature", "frozen", &["x-demo"]);
     let run = fitness(&copy, &["no-such-check"]);
     assert_eq!(run.code, 2);
@@ -515,6 +527,7 @@ fn wsc025_unknown_identity_lists_fitness_and_extension_identities_only() {
 #[test]
 fn wsc020_undefined_pending_identities_are_not_accepted() {
     let copy = fresh_copy("pending-undefined");
+    undefine_pending(&copy);
     for id in ["compatibility-record", "token-contract-complete"] {
         assert_eq!(fitness(&copy, &[id]).code, 2, "{id}");
     }
@@ -546,6 +559,7 @@ fn wsc025_a_defined_pending_function_is_accepted_once() {
 #[test]
 fn wsc025_a_function_that_is_also_pending_keeps_its_pending_position() {
     let copy = fresh_copy("ext-pending");
+    undefine_pending(&copy);
     spec(
         &copy,
         "aa-demo",
