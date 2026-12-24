@@ -2,7 +2,7 @@
 //! the user lets them. Time comes from the frames that Rune draws; the gallery reads no clock
 //! and starts no thread for it.
 
-use rune::{El, col, row, text};
+use rune::{El, col, row};
 use rune_kit_extended::model::base::{Id, ModelError};
 use rune_kit_extended::model::chart::{AxisKind, AxisSpec, ChartSpec, Live, Mark, Series};
 use rune_kit_extended::model::plot::Sample;
@@ -211,7 +211,7 @@ fn controls(demo: &LiveDemo, k: &Kit) -> El {
     ])
 }
 
-/// The heading, the controls and the chart.
+/// The controls and the chart.
 pub fn view(state: &Gallery, k: &Kit) -> El {
     if state.live.is_none() {
         return col();
@@ -223,7 +223,6 @@ pub fn view(state: &Gallery, k: &Kit) -> El {
     .format_x(|x| format!("{x:.2} s"))
     .format_value(|_, v| format!("{v:.1}"));
     col().gap(space::S).self_stretch().children([
-        text("Live").font(k.ty.ui_medium).color(k.c.text_base),
         controls(get(state), k),
         col().h(HEIGHT).self_stretch().child(chart.build(state, k)),
     ])

@@ -1,8 +1,9 @@
-//! The page `planning`: a made-up project as a plan, a roadmap, a calendar and a resource view
+//! The pages of the group "Planning": a made-up project as a plan, a roadmap, a calendar and a resource view
 //! (`gantt-view@v1`, `gantt-editing@v1`, `planning-views@v1`). The gallery is the host: it accepts
 //! or refuses each change that the Gantt view proposes, shows the accepted plan in all four views
 //! and keeps the selected task when the view changes.
 
+use super::pages::Page;
 use super::patterns::button;
 use super::{Gallery, space};
 use rune::{El, col, row, text};
@@ -39,13 +40,6 @@ enum Shown {
     Calendar,
     Resources,
 }
-
-const VIEWS: [(Shown, &str, &str); 4] = [
-    (Shown::Plan, "plan", "Plan"),
-    (Shown::Roadmap, "roadmap", "Roadmap"),
-    (Shown::Calendar, "calendar", "Calendar"),
-    (Shown::Resources, "resources", "Resources"),
-];
 
 /// The state of the page.
 #[derive(Debug)]
@@ -183,8 +177,15 @@ impl Planning {
         true
     }
 
-    /// Shows another view, with the chosen task in it.
-    fn switch(&mut self, shown: Shown) {
+    /// Shows the view of a page, with the chosen task in it; other pages change nothing.
+    pub(super) fn show(&mut self, page: Page) {
+        let shown = match page {
+            Page::Planning => Shown::Plan,
+            Page::Roadmap => Shown::Roadmap,
+            Page::Calendar => Shown::Calendar,
+            Page::Resources => Shown::Resources,
+            _ => return,
+        };
         self.shown = shown;
         let Some(task) = self.chosen.clone() else {
             return;
@@ -272,26 +273,6 @@ impl Planning {
             _ => return,
         };
     }
-}
-
-/// Which of the four views is shown.
-fn switch(planning: &Planning, k: &Kit) -> El {
-    let titles = VIEWS.map(|v| v.2);
-    let selected = VIEWS.iter().position(|v| v.0 == planning.shown);
-    let mut control = SegmentedControl::new(&titles, selected)
-        .label("View of the plan")
-        .key("planning/view")
-        .width(Some(360.0));
-    for (i, (_, id, _)) in VIEWS.iter().enumerate() {
-        control = control.segment_key(i, format!("planning/view/{id}"));
-    }
-    control
-        .on_pick(|g: &mut Gallery, i, _| {
-            if let Some(&(shown, ..)) = VIEWS.get(i) {
-                g.planning.switch(shown);
-            }
-        })
-        .build(k)
 }
 
 /// The view that is shown.
@@ -415,7 +396,6 @@ pub fn page(state: &Gallery, k: &Kit) -> El {
         .self_stretch()
         .grow(1.0)
         .min_h(0.0)
-        .child(row().self_stretch().child(switch(planning, k)))
         .children(edits)
         .child(
             text(planning.said.clone())

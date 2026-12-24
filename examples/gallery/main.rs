@@ -53,6 +53,7 @@ fn run(gallery: Gallery, main_start: Instant) -> Result<(), String> {
     let times = log;
     let app = spec
         .with_state(gallery)
+        .titlebar(rune::Titlebar::new(app::BAR))
         // Rune reads options of its own from the arguments; the gallery's are read already.
         .args([])
         .on_frame_encoded(move |frame| frames.frame(report(frame), main_start))
@@ -82,7 +83,9 @@ fn start(app: rune::App<Gallery>) -> Result<(), String> {
 #[cfg(target_arch = "wasm32")]
 fn main() {
     let main_start = Instant::now();
-    if let Err(error) = run(Gallery::new(), main_start) {
+    let mut gallery = Gallery::new();
+    gallery.open_browser_address();
+    if let Err(error) = run(gallery, main_start) {
         web_sys::console::error_1(&error.into());
     }
 }

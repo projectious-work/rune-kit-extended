@@ -1,4 +1,4 @@
-//! The page `data-grid` with remote rows (`grid-data-providers@v1`): 100,000 made-up orders that the
+//! The page `data-grid-remote` (`grid-data-providers@v1`): 100,000 made-up orders that the
 //! grid reads in blocks.
 //!
 //! The gallery is also the server: it sorts and filters, and it can hold its answers back, so that
@@ -327,11 +327,10 @@ fn queue(k: &Kit, page: &Remote) -> El {
     ])
 }
 
-/// The page with remote rows; `source` is the control that chooses between these and local ones.
-pub fn page(state: &Gallery, k: &Kit, source: El) -> El {
+/// The page `data-grid-remote`.
+pub fn page(state: &Gallery, k: &Kit) -> El {
     let page = page_of(state);
     let switches = row().gap(space::L).items_center().children([
-        source,
         Checkbox::new(page.holding)
             .label("Hold answers back")
             .on_toggle(|g: &mut Gallery| page_mut(g).toggle_holding())

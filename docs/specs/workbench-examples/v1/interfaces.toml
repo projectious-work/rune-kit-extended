@@ -3,8 +3,8 @@ catalog_version = 1
 architecture_catalog = "docs/specs/rune-kit-extended-architecture/v3/interfaces.toml"
 
 [page]
-id = "workbench"
-benches = ["customers", "analytics", "project", "report"]
+# The page identity of each workbench, in navigation order; "workbench" is that of `linked-workbench@v1`.
+benches = ["workbench", "analytics", "project", "report"]
 smallest_usable = [1000, 700]
 
 [[example]]

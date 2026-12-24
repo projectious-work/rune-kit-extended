@@ -1,0 +1,112 @@
+//! What each component page shows: its examples, each in a frame and alone on a subpage.
+
+use rune::{El, col};
+use rune_kit_extended::rune_kit::{Callout, Kit};
+
+use super::pages::Page;
+use super::{Gallery, charts, inspector, live_demo, overview, patterns, statistics, video_view};
+
+/// One example of a page.
+#[derive(Clone, Copy)]
+pub struct Example {
+    /// The identity in keys and the address; no two examples have the same.
+    pub id: &'static str,
+    /// The name above its frame.
+    pub title: &'static str,
+    build: fn(&Gallery, &Kit) -> El,
+}
+
+impl Example {
+    /// The example with the gallery's state.
+    pub fn view(&self, state: &Gallery, k: &Kit) -> El {
+        (self.build)(state, k)
+    }
+}
+
+const fn example(
+    id: &'static str,
+    title: &'static str,
+    build: fn(&Gallery, &Kit) -> El,
+) -> Example {
+    Example { id, title, build }
+}
+
+/// A chart of the page, or nothing where its data could not be made.
+fn charted(state: &Gallery, build: impl FnOnce() -> El) -> El {
+    if state.charts.is_some() {
+        build()
+    } else {
+        col()
+    }
+}
+
+macro_rules! chart {
+    ($view:expr) => {
+        |s: &Gallery, k: &Kit| charted(s, || $view(s, k))
+    };
+}
+
+const FORMS: &[Example] = &[example("order", "New order", patterns::order)];
+const PROPERTIES: &[Example] = &[example("inspector", "Property inspector", inspector::view)];
+const NAVIGATION: &[Example] = &[
+    example("breadcrumbs", "Breadcrumbs", patterns::breadcrumbs),
+    example("stepper", "Stepper", patterns::stepper),
+    example("pagination", "Pagination", patterns::pagination),
+];
+const COMMANDS: &[Example] = &[example(
+    "palette",
+    "Open the palette",
+    patterns::commands_intro,
+)];
+const STATES: &[Example] = &[
+    example("data", "Data states", patterns::data_states),
+    example("connection", "Connection and save", patterns::connection),
+    example("session", "Conflicts and session", patterns::session),
+];
+const SPARKLINES: &[Example] = &[example("row", "In a row", charts::sparklines)];
+const CHARTS: &[Example] = &[
+    example("daily", "Lines and area", chart!(charts::chart::<0>)),
+    example("regions", "Bars", chart!(charts::chart::<1>)),
+    example("points", "Points", chart!(charts::chart::<2>)),
+    example("growth", "Logarithmic", chart!(charts::chart::<3>)),
+];
+const LIVE: &[Example] = &[example("measurements", "Measurements", live_demo::view)];
+const PRICE: &[Example] = &[example("share", "Share price", chart!(charts::price_chart))];
+const STATISTICAL: &[Example] = &[
+    example("histogram", "Histogram", chart!(statistics::chart::<0>)),
+    example("boxes", "Box plot", chart!(statistics::chart::<1>)),
+    example("heatmap", "Heatmap", chart!(statistics::chart::<2>)),
+    example("waterfall", "Waterfall", chart!(statistics::chart::<3>)),
+    example("pareto", "Pareto", chart!(statistics::chart::<4>)),
+];
+const OVERVIEW: &[Example] = &[example("values", "Values", |s, k| {
+    overview::values(k, s.drawing.get())
+})];
+const VIDEO: &[Example] = &[example("clip", "Clip", video_view::page)];
+
+/// The examples of a page; none for a page that is one whole.
+pub fn examples(page: Page) -> &'static [Example] {
+    match page {
+        Page::Forms => FORMS,
+        Page::Properties => PROPERTIES,
+        Page::Navigation => NAVIGATION,
+        Page::Commands => COMMANDS,
+        Page::States => STATES,
+        Page::Sparklines => SPARKLINES,
+        Page::Charts => CHARTS,
+        Page::Live => LIVE,
+        Page::Price => PRICE,
+        Page::Statistical => STATISTICAL,
+        Page::Overview => OVERVIEW,
+        Page::Video => VIDEO,
+        _ => &[],
+    }
+}
+
+/// The notice of `planned_notice`; no placeholder component.
+pub fn planned(k: &Kit, roadmap: &str) -> El {
+    Callout::neutral()
+        .title("Not built yet")
+        .description(format!("Planned: {roadmap}."))
+        .build(k)
+}

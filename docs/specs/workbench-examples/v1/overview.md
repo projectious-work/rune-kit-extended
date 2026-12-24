@@ -8,12 +8,11 @@ Developers can start from complete analytics, planning and document applications
 
 ## Parts
 
-1. **Examples only.** The gallery page `workbench` gets a choice: `Customers` (`linked-workbench@v1`, unchanged),
-   `Analytics`, `Project` and `Report`. No new library interface.
+1. **Examples only.** The gallery group *Workbenches* gets four pages: `Customers` (`linked-workbench@v1`,
+   unchanged, page `workbench`), `Analytics`, `Project` and `Report`. No new library interface.
 2. Each new workbench is one file, `examples/gallery/bench_<name>.rs`: state, made-up data, view and commands. An
    application copies the file and implements the two methods of its `Host` trait.
-3. `examples/gallery/benches.rs` is the gallery's own glue: the choice, the three `Host` implementations and the
-   command palette. A copy does not need it.
+3. `examples/gallery/benches.rs` is the gallery's own glue: the three `Host` implementations and the command palette. A copy does not need it.
 
 ## Design notes
 

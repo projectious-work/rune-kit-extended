@@ -96,10 +96,18 @@ fn open_at(size: (u32, u32), appearance: Appearance, bench: &str) -> Rt {
     let mut rt = Runtime::new(gallery, app::view, size, Env::new(dark, 1.0));
     rt.on_key = Some(app::on_key);
     settle(&mut rt);
-    click(&mut rt, "nav/workbench");
-    click(&mut rt, &format!("bench/{bench}"));
+    click(&mut rt, &format!("nav/{}", page_of(bench)));
     rest(&mut rt);
     rt
+}
+
+/// The page of a workbench; that of the customers keeps the identity of `linked-workbench@v1`.
+fn page_of(bench: &str) -> &str {
+    if bench == "customers" {
+        "workbench"
+    } else {
+        bench
+    }
 }
 
 fn open(bench: &str) -> Rt {
@@ -122,11 +130,11 @@ fn has(rt: &Rt, key: &str) -> bool {
 fn wbx001_each_workbench_keeps_its_state_while_another_is_shown() {
     let mut rt = open("customers");
     assert!(has(&rt, "workbench/hold"));
-    enter(&mut rt, "bench/report");
+    enter(&mut rt, "nav/report");
     enter(&mut rt, "report/growth-more");
-    enter(&mut rt, "bench/project");
+    enter(&mut rt, "nav/project");
     assert!(has(&rt, "project-plan/grid"), "the plan is shown");
-    enter(&mut rt, "bench/report");
+    enter(&mut rt, "nav/report");
     assert_eq!(rt.state.benches().report().values().growth, 9);
 }
 

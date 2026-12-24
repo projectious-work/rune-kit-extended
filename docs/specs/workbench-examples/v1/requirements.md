@@ -5,15 +5,15 @@ which prevails for them.
 
 ## Page
 
-- **WBX-001** The gallery page `workbench` SHALL offer the workbenches of `page.benches` and show one of them,
-  `customers` first. Choosing another SHALL keep the state of each.
+- **WBX-001** The gallery SHALL show each workbench of `page.benches` on a page of its own, listed below the
+  heading *Workbenches* and saying in one sentence what it shows. The state of each SHALL stay when pages change.
 - **WBX-002** Each workbench but `customers` SHALL be one file with its own state, made-up data and view, which uses
   no other file of the gallery. Its head comment SHALL name the parts it uses, where an application's data go in and
   which events it answers.
 - **WBX-003** Every action of a workbench SHALL be possible by keyboard, and each SHALL stay usable in a window of
   `page.smallest_usable`.
 - **WBX-004** *Ctrl*+*K* or *Cmd*+*K* and the button *Commands* SHALL open a command palette with the main actions
-  of the shown workbench.
+  of the shown workbench and the ways to the other three.
 - **WBX-005** Data that several views show SHALL have one owner; after a change no view SHALL show the value before.
 
 ## Analytics
