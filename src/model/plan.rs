@@ -3,13 +3,15 @@
 //! A [`Plan`] is valid by construction. It is data only: [`Plan::schedule`] computes where its
 //! tasks stand in a time zone, and [`draw`] which shapes show them. [`Plan::with_resources`] adds
 //! who works on them; [`Loads`] adds up that work, [`lay_week`] lays out a week of a calendar and
-//! [`pack`] the rows of a roadmap (`planning-views`).
+//! [`pack`] the rows of a roadmap (`planning-views`). A [`Baseline`] holds planned dates to
+//! compare a plan against (`gantt-view`).
 
 use std::collections::HashMap;
 
 use crate::model::base::{Id, ModelError};
 use crate::model::time::{Date, Instant};
 
+mod baseline;
 mod edit;
 mod grips;
 mod layout;
@@ -22,12 +24,15 @@ mod spans;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]
+mod tests_baseline;
+#[cfg(test)]
 mod tests_edit;
 #[cfg(test)]
 mod tests_props;
 #[cfg(test)]
 mod tests_views;
 
+pub use baseline::{Baseline, MOST_PLANNED, Planned, baseline_marks, deviation};
 pub use edit::{Part, PlanChange, shift};
 pub use grips::{Grip, Grips};
 pub use layout::{Frame, Look, draw, ends, line_of};

@@ -620,6 +620,12 @@ messages! {
     gantt_no_links: "{title} has no dependency to delete",
     /// A task that editing may not change, in the name of its row.
     gantt_locked: "locked",
+    /// The button that shows and hides the baseline.
+    gantt_baseline: "Baseline",
+    /// The planned time of a task, by the name of the baseline.
+    gantt_planned: "{name}: {when}",
+    /// How many days the start and the end are after the planned ones.
+    gantt_deviation: "deviation in days: start {start}, end {end}",
     /// The names of the days of the week from Monday, separated by spaces.
     plan_weekdays: "Mon Tue Wed Thu Fri Sat Sun",
     /// The name of the toolbar of a resource, calendar or roadmap view.

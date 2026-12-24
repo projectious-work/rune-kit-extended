@@ -51,7 +51,8 @@ pub(super) fn button<S: 'static>(
     button.build(kit).key(key)
 }
 
-/// The zoom levels, "go to task" and, where the host gives today, "today".
+/// The zoom levels, "go to task", where the host gives today "today" and, with a baseline, the
+/// switch that shows it.
 pub(super) fn toolbar<S: 'static>(link: &Link<S>, state: &GanttState, kit: &Kit, live: bool) -> El {
     let messages = kit.ext::<Messages>();
     let key = |name: &str| format!("{}/toolbar/{name}", state.key);
@@ -95,6 +96,18 @@ pub(super) fn toolbar<S: 'static>(link: &Link<S>, state: &GanttState, kit: &Kit,
             move |s: &mut S, tx| link.go_to_today(s, tx),
         )
     });
+    let baseline = state.baseline().map(|_| {
+        let link = link.clone();
+        let shown = state.baseline_shown();
+        button(
+            kit,
+            &messages.gantt_baseline,
+            key("baseline"),
+            Some(shown),
+            live,
+            move |s: &mut S, tx| link.baseline(s, !shown, tx),
+        )
+    });
     row()
         .key(format!("{}/toolbar", state.key))
         .role("toolbar")
@@ -106,6 +119,7 @@ pub(super) fn toolbar<S: 'static>(link: &Link<S>, state: &GanttState, kit: &Kit,
                 .into_iter()
                 .chain([go])
                 .chain(today)
+                .chain(baseline)
                 .collect::<Vec<_>>(),
         )
 }

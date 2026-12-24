@@ -25,13 +25,13 @@ Format: `upstream-inventory@v1`. `available`: a maintained example shows the req
 | `RKE-036` | `charts` | Appended data keeps the viewport unless it follows the latest data | `new` | `planned` | — | — | — | Following the latest data is built; no example appends data |
 | `RKE-037` | `charts` | Text summary and access to values by keyboard and as a table | `new` | `available` | `src/model/chart`, `src/view/charts` | `examples/gallery/charts.rs` | `tests/core_charts.rs`, `tests/financial_charts.rs` | — |
 | `RKE-060` | `charts` | CSV export of chart data and PNG export of the picture | `new` | `planned` | — | — | — | — |
-| `RKE-038` | `planning` | Task hierarchy beside a time axis with progress, milestones, dependencies and baselines | `new` | `partial` | `src/model/plan`, `src/view/planning` | `examples/gallery/planning.rs` | `tests/gantt_view.rs` | No baselines |
+| `RKE-038` | `planning` | Task hierarchy beside a time axis with progress, milestones, dependencies and baselines | `new` | `available` | `src/model/plan`, `src/view/planning` | `examples/gallery/planning.rs` | `tests/gantt_view.rs` | — |
 | `RKE-039` | `planning` | Dates and instants with correct positions across calendar boundaries | `new` | `partial` | `src/model/time`, `src/model/plan` | `examples/gallery/planning.rs` | `tests/gantt_view.rs` | The example is in UTC and crosses no daylight-saving change or leap day |
 | `RKE-040` | `planning` | Move or resize with a preview and one proposed change | `new` | `available` | `src/model/plan/edit.rs`, `src/view/planning` | `examples/gallery/planning.rs` | `tests/gantt_editing.rs` | — |
-| `RKE-041` | `planning` | Roadmap, calendar and resource views on one planning model | `new` | `planned` | — | — | — | — |
+| `RKE-041` | `planning` | Roadmap, calendar and resource views on one planning model | `new` | `available` | `src/model/plan`, `src/view/planning` | `examples/gallery/planning.rs` | `tests/planning_views.rs` | — |
 | `RKE-042` | `planning` | Report of the tasks in a dependency cycle | `new` | `available` | `src/model/plan`, `src/view/planning` | `examples/gallery/planning.rs` | `tests/gantt_editing.rs` | — |
 | `RKE-062` | `planning` | Four dependency types, each with a lag | `new` | `available` | `src/model/plan`, `src/view/planning` | `examples/gallery/planning.rs` | `tests/gantt_editing.rs` | — |
-| `RKE-063` | `planning` | Resource allocations with units; overlap and over-allocation | `new` | `planned` | — | — | — | — |
+| `RKE-063` | `planning` | Resource allocations with units; overlap and over-allocation | `new` | `available` | `src/model/plan`, `src/view/planning` | `examples/gallery/planning.rs` | `tests/planning_views.rs` | — |
 | `RKE-064` | `planning` | Work calendars with non-working days and hours | `new` | `partial` | `src/model/time` | `examples/gallery/planning.rs` | `tests/gantt_view.rs` | The example uses the default calendar; it defines no days or hours of its own |
 | `RKE-043` | `documents` | Markdown documents with outline, search, selection, copy and link handling | `extend` | `available` | `src/view/document` | `examples/gallery/parts.rs` | `tests/document_viewer.rs` | Inventory entry kit_markdown |
 | `RKE-045` | `documents` | Charts and plans embedded from validated data blocks | `new` | `planned` | — | — | — | — |

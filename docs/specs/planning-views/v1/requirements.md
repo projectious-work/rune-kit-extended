@@ -37,6 +37,9 @@ which prevails for them.
   say by how much and name the tasks that load it, at most three by title and the rest as a number.
 - **PLV-023** For a cell, the view SHALL list the tasks that load it with their amounts, reachable by keyboard, right
   below the rows.
+- **PLV-024** Only where the host gives today, the header of the column that holds it SHALL show a dot and the date in
+  the accent color and SHALL be named with the date and today. It SHALL NOT use the color or the border of an
+  over-allocated cell.
 
 ## Calendar view
 

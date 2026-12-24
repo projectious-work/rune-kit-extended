@@ -7,7 +7,7 @@
 use std::path::Path;
 
 use rune_kit_extended::model::base::{Id, Loadable};
-use rune_kit_extended::model::plan::{Dependency, DependencyKind, Plan, Task};
+use rune_kit_extended::model::plan::{Baseline, Dependency, DependencyKind, Plan, Planned, Task};
 use rune_kit_extended::model::time::{DAY_MS, Date, Instant, WorkCalendar, Zone};
 use rune_kit_extended::rune::render::cpu_boot::{CpuPainter, Scene, Target};
 use rune_kit_extended::rune::{Cx, El, Env, Key, KeyEvent, Mods, Runtime, WheelEvent};
@@ -705,5 +705,103 @@ fn gnt022_picture_of_the_four_types_scrolled() {
         settle(&mut rt);
         let look = if dark { "dark" } else { "light" };
         save(&folder, &format!("scrolled-{look}.png"), &picture(&mut rt));
+    }
+}
+
+/// Research was planned as it is, the interface two days earlier and shorter by one, the release
+/// three days earlier; one entry is of a task that is gone.
+fn planned() -> Baseline {
+    let days = |name, from, to| Planned::days(id(name), from, to);
+    let entries = vec![
+        days("research", march(2), march(7)),
+        days("api", march(15), march(25)),
+        Planned::milestone(id("release"), april(10)),
+        days("gone", march(2), march(3)),
+    ];
+    Baseline::new("First plan", entries).unwrap()
+}
+
+fn row_label(rt: &Runtime<App>, title: &str) -> String {
+    let start = format!("{title}, ");
+    rows(rt)
+        .into_iter()
+        .find(|name| name.starts_with(&start))
+        .unwrap_or_default()
+}
+
+#[test]
+fn gnt052_a_row_says_the_planned_dates_and_the_deviation() {
+    let mut rt = run(app());
+    let plain = row_label(&rt, "Interface");
+    assert!(!plain.contains("deviation"), "{plain}");
+    rt.state.gantt.set_baseline(Some(planned()));
+    settle(&mut rt);
+    let api = row_label(&rt, "Interface");
+    let said = "First plan: 2026-03-15 to 2026-03-24, deviation in days: start +2, end +3";
+    assert!(api.ends_with(said), "{api}");
+    let release = row_label(&rt, "Release");
+    assert!(release.contains("First plan: 2026-04-10, deviation in days: start +3, end +3"));
+    assert!(row_label(&rt, "Research").contains("start 0, end 0"));
+    // A task that the baseline does not date says nothing of it.
+    assert!(!row_label(&rt, "Screens").contains("First plan"));
+}
+
+#[test]
+fn gnt031_gnt051_the_button_shows_and_hides_the_baseline() {
+    let mut rt = run(app());
+    assert!(
+        rt.find("gantt/toolbar/baseline").is_none(),
+        "no baseline, no button"
+    );
+    let without = picture(&mut rt);
+    rt.state.gantt.set_baseline(Some(planned()));
+    settle(&mut rt);
+    let with = picture(&mut rt);
+    assert!(without != with, "the planned marks are drawn");
+    click(&mut rt, "gantt/toolbar/baseline");
+    assert_eq!(events(&mut rt), [GanttEvent::BaselineShown(false)]);
+    assert!(!rt.state.gantt.baseline_shown());
+    assert!(!row_label(&rt, "Interface").contains("First plan"));
+    click(&mut rt, "gantt/toolbar/baseline");
+    assert_eq!(events(&mut rt), [GanttEvent::BaselineShown(true)]);
+    assert!(row_label(&rt, "Interface").contains("First plan"));
+}
+
+#[test]
+fn gnt014_another_plan_leaves_the_baseline() {
+    let mut rt = run(app());
+    rt.state.gantt.set_baseline(Some(planned()));
+    let moved = vec![task(
+        "api",
+        "Interface",
+        march(20),
+        march(30),
+        "api-parent",
+        0.0,
+    )];
+    let mut tasks = moved;
+    tasks.push(Task::group(id("api-parent"), "Build"));
+    rt.state
+        .gantt
+        .set_plan(Plan::new(tasks, Vec::new()).unwrap());
+    settle(&mut rt);
+    assert_eq!(rt.state.gantt.baseline(), Some(&planned()));
+    assert!(row_label(&rt, "Interface").contains("start +5, end +5"));
+}
+
+#[test]
+fn gnt050_pictures_with_a_baseline_in_light_and_dark() {
+    let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("target/gallery/gantt-view");
+    for (dark, look) in [(false, "light"), (true, "dark")] {
+        let mut app = app();
+        app.dark = dark;
+        app.today = Some(march(19));
+        app.gantt.set_baseline(Some(planned()));
+        let mut rt = run(app);
+        // Past the fading in of the rows.
+        for _ in 0..40 {
+            rt.frame(1.0 / 60.0);
+        }
+        save(&folder, &format!("baseline-{look}.png"), &picture(&mut rt));
     }
 }

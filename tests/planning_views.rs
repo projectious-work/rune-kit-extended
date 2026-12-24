@@ -686,6 +686,24 @@ fn plv052_today_has_a_name_on_the_roadmap() {
     assert_eq!(names(&rt, "image"), ["Today, 2026-03-20"]);
 }
 
+#[test]
+fn plv024_the_column_of_today_says_so_and_holds_its_text() {
+    let mut app = app_of(Shown::Resources, &plan());
+    app.today = Some(march(20));
+    app.resources.go_to(&id("api"));
+    let mut rt = run(app);
+    rt.state.resources.show(march(19));
+    settle(&mut rt);
+    let today = "2026-03-20 · Today";
+    assert!(names(&rt, "column-header").iter().any(|n| n == today));
+    let [x, _, width, _] = rt.presented("res/today").unwrap().0;
+    let [_, _, column, _] = rt
+        .presented(&format!("res/cell/ana/{}", march(20).day_number()))
+        .unwrap()
+        .0;
+    assert!((width - column).abs() < 0.5 && x > 0.0, "{width} {column}");
+}
+
 // --- Pictures ---
 
 fn picture(rt: &mut Runtime<App>) -> Vec<u8> {

@@ -54,7 +54,7 @@ pub(super) fn stories() -> Vec<Story> {
                 ("application", "Sales per week"),
                 ("button", "Paused, 3 new"),
             ],
-            ..story("charts.chart.live", "Chart", live)
+            ..story("charts.chart.live", "ChartView", live)
         },
         Story {
             expected: &[("image", "Line"), ("image", "Bars")],
