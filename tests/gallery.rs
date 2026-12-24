@@ -296,7 +296,12 @@ fn move_research(rt: &mut Runtime<Gallery>) {
 fn ged_the_host_accepts_refuses_and_undoes_a_move() {
     let mut rt = run(false);
     shows(&mut rt, Page::from_id("planning").unwrap());
-    let start = |rt: &Runtime<Gallery>, day: &str| tree(rt).contains(day);
+    // The plan alone: the last announcement stays in the tree beside it.
+    let start = |rt: &Runtime<Gallery>, day: &str| {
+        let tree = tree(rt);
+        let end = tree.find("tree-grid").unwrap();
+        tree[..end].contains(day)
+    };
     assert!(!start(&rt, "2026-03-04"));
     move_research(&mut rt);
     assert!(start(&rt, "2026-03-04"));
