@@ -11,7 +11,8 @@ crossing_passes = 4
 
 [model_plan]
 type = "Network"
-methods = ["new(&Plan) -> Result<Network, ModelError>", "critical_only(&Plan, &Critical) -> Result<Network, ModelError>", "nodes() -> &[NetworkNode { task, layer, row }]", "links() -> &[NetworkLink { dependency, from, to }]", "node_of(task) -> Option<usize>", "route(link, &NetworkFrame) -> Vec<[f32; 2]>", "rect(node, &NetworkFrame) -> [f32; 4]"]
+methods = ["new(&Plan) -> Result<Network, ModelError>", "critical_only(&Plan, &Critical) -> Result<Network, ModelError>", "nodes() -> &[NetworkNode { task, layer, row }]", "links() -> &[NetworkLink { dependency, from, to }]", "node_of(task) -> Option<usize>", "route(link, &NetworkFrame) -> Vec<[f32; 2]>", "rect(node, &NetworkFrame) -> [f32; 4]", "size(&NetworkFrame)", "layers()", "rows()", "layer(n) -> Range<usize>", "outgoing(node)", "incoming(node)", "nodes_in(layers, rows)", "links_in(layers)", "critical_steps(&Plan, &Critical) -> Vec<NetworkStep::{Node, Link}>"]
+frame = "NetworkFrame { node: [f32; 2], gap: [f32; 2] }"
 critical = "Critical { tasks: BTreeSet<Id>, links: BTreeSet<Id> }"
 constants = ["MOST_NETWORK_TASKS", "MOST_NETWORK_LINKS"]
 
@@ -26,7 +27,7 @@ type = "NetworkEvent"
 variants = ["Selected(Option<NetworkItem>)", "Activated(NetworkItem)", "ViewChanged", "FilterChanged(bool)", "ListChanged(bool)"]
 
 [keys]
-network = "Right, Left: from a task to its first outgoing or incoming link, from a link to the task there. Up, Down: the other links of the task left behind, or the box above or below. Home, End: first and last box. Shift+arrows: pan. +, -: zoom. F: fit. O: critical only. N, P: next and previous critical. L: list. Enter: Activated. Escape: clear the selection"
+network = "Right, Left: from a task to its first outgoing or incoming link, from a link to the task there. Up, Down: the other links of the task left behind, or the box above or below. Home, End: first and last box. Shift+arrows: pan. +, -: zoom. F: fit. O: critical only. N, P: next and previous critical. L: list. Enter: Activated. Escape: clear the selection. In the list the arrows belong to its buttons"
 
 [stories]
 ids = ["planning.network.default"]
