@@ -6,6 +6,8 @@
 //! [`ChartSummary`] and the [`ChartTable`]. Every value that these report is the one the host
 //! gave, whatever position the chart draws it at (`CHT-008`).
 
+#[cfg(feature = "charts-statistical")]
+mod delivery;
 mod facts;
 #[cfg(feature = "charts-financial")]
 mod financial;
@@ -16,6 +18,11 @@ mod spec;
 #[cfg(feature = "charts-statistical")]
 mod statistical;
 
+#[cfg(feature = "charts-statistical")]
+pub use delivery::{
+    Audit, BurnDay, BurnValues, CyclePoint, CycleTimes, Delivery, DeliveryRange, Fault, FlowDay,
+    Grain, Measure, PERCENTILES, Throughput, WorkItem, day_of,
+};
 pub use facts::{ChartCell, ChartSummary, ChartTable, SeriesSummary, SeriesValue};
 #[cfg(feature = "charts-financial")]
 pub use financial::{

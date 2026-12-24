@@ -467,6 +467,88 @@ messages! {
     stat_chosen: "{item}, chosen",
     /// Said before the summary while an item is chosen; knows `{item}`.
     stat_chosen_summary: "Chosen: {item}.",
+    /// The x axis of burn-down and burn-up, and the column of days.
+    delivery_date: "Day",
+    /// The value axis when items are counted.
+    delivery_items: "Items",
+    /// The value axis when points are added up.
+    delivery_points: "Points",
+    /// The series of open work.
+    delivery_remaining: "Remaining",
+    /// The series of even progress.
+    delivery_ideal: "Ideal",
+    /// The series of the scope.
+    delivery_scope: "Scope",
+    /// The series of work that joined the scope.
+    delivery_added: "Added",
+    /// The series of work that left the scope, drawn below zero.
+    delivery_removed: "Removed",
+    /// Finished work: a series and a band.
+    delivery_done: "Done",
+    /// The band of started work.
+    delivery_progress: "In progress",
+    /// The band of work that has not started.
+    delivery_waiting: "Waiting",
+    /// The column of the sum of the bands.
+    delivery_total: "Total",
+    /// The series of finished items in the cycle time chart.
+    delivery_cycle: "Cycle time",
+    /// The value axis of the cycle time chart.
+    delivery_cycle_days: "Days",
+    /// The x axis of the cycle time chart.
+    delivery_finished_on: "Finished on",
+    /// A percentile line; knows `{percent}` and `{value}`.
+    delivery_percentile: "{percent}% within {value} days",
+    /// The x axis of throughput.
+    delivery_period: "Period",
+    /// The same where a week is marked as partial.
+    delivery_period_partial: "Period (* part of a week)",
+    /// The series of throughput.
+    delivery_throughput: "Finished",
+    /// An ISO week; knows `{year}` and `{week}`.
+    delivery_week: "{year}-W{week}",
+    /// A week that the range cuts; knows `{period}`.
+    delivery_partial: "{period}*",
+    /// Of a cumulative flow; knows `{from}`, `{to}`, `{waiting}`, `{progress}` and `{done}`.
+    delivery_flow_summary: "From {from} to {to}. At the end: {waiting} waiting, {progress} in progress, {done} done. A day without changes repeats the day before.",
+    /// The title of the cumulative flow unless the host gives one.
+    delivery_flow_title: "Cumulative flow",
+    /// Said of a cumulative flow without work.
+    delivery_flow_empty: "No work items in this range.",
+    /// One day as announced; knows `{day}`, `{waiting}`, `{progress}` and `{done}`.
+    delivery_flow_day: "{day}: {waiting} waiting, {progress} in progress, {done} done",
+    /// The legend of the done band.
+    delivery_edge_done: "Done: solid edge",
+    /// The legend of the band of started work.
+    delivery_edge_progress: "In progress: dashed edge",
+    /// The legend of the waiting band.
+    delivery_edge_waiting: "Waiting: dotted edge",
+    /// The name of the report of records.
+    delivery_report: "Data report",
+    /// Knows `{count}`.
+    delivery_counted: "Records counted: {count}.",
+    /// Knows `{count}`.
+    delivery_later: "Created after the last known day: {count}.",
+    /// Knows `{reason}` and `{items}`.
+    delivery_left_out: "Left out, {reason}: {items}.",
+    /// Knows `{items}`.
+    delivery_reopened: "Reopened, shown as they stand now: {items}.",
+    /// Knows `{items}`.
+    delivery_without_start: "Finished without a start, so without a cycle time: {items}.",
+    /// Knows `{items}`.
+    delivery_without_points: "Without points, counted as 0: {items}.",
+    /// A reason for leaving a record out.
+    delivery_started_early: "started before it was created",
+    /// A reason for leaving a record out.
+    delivery_finished_early: "finished before it was created",
+    /// A reason for leaving a record out.
+    delivery_wrong_order: "finished before it was started",
+    /// A reason for leaving a record out.
+    delivery_removed_early: "removed before it was created",
+    /// A reason for leaving a record out.
+    delivery_worked_after: "worked on after it was removed",
+    /// A reason for leaving a record out.
+    delivery_bad_points: "points negative or not finite",
     /// The name of the pane of prices.
     financial_price: "Price",
     /// The name of the pane of volumes, and of a volume.

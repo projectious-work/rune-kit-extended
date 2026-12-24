@@ -4,6 +4,8 @@ use rune::El;
 use rune_kit::Kit;
 
 use super::{Story, page};
+#[cfg(feature = "charts-statistical")]
+use crate::view::charts::story_delivery;
 #[cfg(feature = "charts-financial")]
 use crate::view::charts::story_financial;
 #[cfg(feature = "charts-statistical")]
@@ -81,6 +83,17 @@ pub(super) fn stories() -> Vec<Story> {
         expected: &[("application", "Cash in the quarter")],
         ..story("charts.statistical.waterfall", "StatisticalChart", |kit| {
             page(kit, story_statistical(kit))
+        })
+    });
+    #[cfg(feature = "charts-statistical")]
+    all.push(Story {
+        variant: "flow",
+        states: &["three bands"],
+        feature: "charts-statistical",
+        controls: &["Tab", "Arrow keys", "T"],
+        expected: &[("application", "Cumulative flow"), ("button", "Show table")],
+        ..story("charts.delivery.flow", "FlowChart", |kit| {
+            page(kit, story_delivery(kit))
         })
     });
     all

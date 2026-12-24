@@ -39,6 +39,8 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Delivery charts (`charts-statistical`): burn-down, burn-up, cumulative flow, cycle time and throughput from plain
+  records of work items, with a report of the records that were left out.
 - `DataGridState::select_row` and `clear_selection`, `FilterBar::on_clear`, and in the grid a second *Escape* that
   empties the selection.
 - `StatisticalState::set_chosen`: the host marks one item as chosen, by a frame and in the accessible text.

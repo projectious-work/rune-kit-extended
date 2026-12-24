@@ -34,6 +34,8 @@
 //! ```
 
 mod chart;
+#[cfg(feature = "charts-statistical")]
+mod delivery;
 #[cfg(feature = "charts-financial")]
 mod financial;
 mod link;
@@ -58,6 +60,13 @@ pub(in crate::view) fn chart_summary(
 }
 
 pub use chart::ChartView;
+#[cfg(all(feature = "stories", feature = "charts-statistical"))]
+pub(in crate::view) use delivery::story_delivery;
+#[cfg(feature = "charts-statistical")]
+pub use delivery::{
+    FlowChart, FlowEvent, FlowState, burn_down_spec, burn_up_spec, cycle_time_spec, delivery_notes,
+    throughput_spec,
+};
 #[cfg(all(feature = "stories", feature = "charts-financial"))]
 pub(in crate::view) use financial::story_financial;
 #[cfg(feature = "charts-financial")]
