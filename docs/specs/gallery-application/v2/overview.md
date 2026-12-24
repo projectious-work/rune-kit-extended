@@ -10,10 +10,12 @@ they see instead of from reports.
 ## What this feature delivers
 
 - One example, `gallery`, that builds for the browser and as a native application.
-- An overview, a plot page with zoomable lines, bars, points, candles and draggable Gantt bars, and a video page.
-- Pages for the components that exist: forms and patterns with the property inspector and the command palette,
-  the data grid with local and remote rows, charts with live, price and statistical charts, planning in four
-  views with editing, documents and a linked workbench.
+- A small website in the window: a title bar with size and appearance, a navigation in groups with search, a start
+  page with tiles, and component pages whose examples also open alone.
+- Under the hood: the values of the build, a plot page with zoomable lines, bars, points, candles and draggable
+  Gantt bars, and a video page.
+- Pages by topic for the components that exist: workbenches, forms, properties, navigation, command palette,
+  states, the data grid with local and remote rows, charts, planning in four views with editing, and documents.
 - One notice, "Scenes and simulation", for the area that has no component.
 - `scripts/build-web.sh` for the container, and `scripts/build-macos.sh` for the Mac with the commands
   `check`, `web`, `gallery`, `record` and `trial`. It checks everything first and says how to install what is missing.
@@ -45,7 +47,7 @@ they see instead of from reports.
 ## Out of scope
 
 Signing for distribution, Windows and Linux applications, an Intel Mac build, pages for the story catalogue, a
-control for the density, and publishing the gallery on the internet.
+control for the density, a theme of its own, and publishing the gallery on the internet.
 
 ## Decisions by the owner
 

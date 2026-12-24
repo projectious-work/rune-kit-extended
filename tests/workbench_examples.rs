@@ -96,10 +96,18 @@ fn open_at(size: (u32, u32), appearance: Appearance, bench: &str) -> Rt {
     let mut rt = Runtime::new(gallery, app::view, size, Env::new(dark, 1.0));
     rt.on_key = Some(app::on_key);
     settle(&mut rt);
-    click(&mut rt, "nav/workbench");
-    click(&mut rt, &format!("bench/{bench}"));
+    click(&mut rt, &format!("nav/{}", page_of(bench)));
     rest(&mut rt);
     rt
+}
+
+/// The page of a workbench; that of the customers keeps the identity of `linked-workbench@v1`.
+fn page_of(bench: &str) -> &str {
+    if bench == "customers" {
+        "workbench"
+    } else {
+        bench
+    }
 }
 
 fn open(bench: &str) -> Rt {
@@ -122,11 +130,11 @@ fn has(rt: &Rt, key: &str) -> bool {
 fn wbx001_each_workbench_keeps_its_state_while_another_is_shown() {
     let mut rt = open("customers");
     assert!(has(&rt, "workbench/hold"));
-    enter(&mut rt, "bench/report");
+    enter(&mut rt, "nav/report");
     enter(&mut rt, "report/growth-more");
-    enter(&mut rt, "bench/project");
+    enter(&mut rt, "nav/project");
     assert!(has(&rt, "project-plan/grid"), "the plan is shown");
-    enter(&mut rt, "bench/report");
+    enter(&mut rt, "nav/report");
     assert_eq!(rt.state.benches().report().values().growth, 9);
 }
 
@@ -172,6 +180,37 @@ fn wbx011_a_choice_in_a_chart_filters_every_view_and_one_action_clears_it() {
     assert_eq!(analytics(&rt).grid().plan().count, all);
     assert_eq!(analytics(&rt).by_product(), products);
     assert_eq!(sum(&analytics(&rt).by_month()[0]), total);
+}
+
+#[test]
+fn wbx013_one_action_clears_the_filter_and_the_selection() {
+    let mut rt = open("analytics");
+    let chosen = |rt: &Rt| rt.accessibility_json().to_string().contains("Chosen: ");
+    assert!(!chosen(&rt));
+    focus(&mut rt, "analytics-products/plot");
+    press(&mut rt, Key::Home);
+    press(&mut rt, Key::Enter);
+    assert!(chosen(&rt), "the chart marks the product of the filter");
+    // The first line is the group, the second its first order.
+    focus(&mut rt, "analytics-grid");
+    press(&mut rt, Key::Down);
+    press(&mut rt, Key::Down);
+    press(&mut rt, Key::Text(" ".into()));
+    assert!(!analytics(&rt).grid().selection().is_empty());
+
+    enter(&mut rt, "analytics-grid/clear");
+    assert_eq!(analytics(&rt).grid().plan().count, 240);
+    assert!(analytics(&rt).grid().selection().is_empty());
+    assert_eq!(sum(&analytics(&rt).by_month()[1]), 0.0);
+    assert!(!chosen(&rt));
+
+    // With a selection and no filter the button clears the selection.
+    focus(&mut rt, "analytics-grid");
+    press(&mut rt, Key::Text(" ".into()));
+    assert!(!analytics(&rt).grid().selection().is_empty());
+    enter(&mut rt, "analytics-grid/clear");
+    assert!(analytics(&rt).grid().selection().is_empty());
+    assert!(!text(&rt, "analytics/caption").contains("selected"));
 }
 
 #[test]
@@ -242,6 +281,45 @@ fn wbx020_the_current_task_is_the_same_in_the_three_panels() {
     press(&mut rt, Key::Down);
     assert_eq!(project(&rt).current(), Some(&Id::new("manual")));
     assert_eq!(project(&rt).gantt().current(), Some(&Id::new("manual")));
+}
+
+#[test]
+fn wbx020_a_task_chosen_in_the_resources_is_current_in_the_plan_and_the_properties() {
+    let mut rt = open("project");
+    focus(&mut rt, "project-work/grid");
+    press(&mut rt, Key::Up);
+    press(&mut rt, Key::Enter);
+    press(&mut rt, Key::Enter);
+    let chosen = project(&rt).current().cloned().unwrap();
+    assert_ne!(chosen, Id::new("screens"));
+    assert_eq!(project(&rt).gantt().current(), Some(&chosen));
+    // The properties are about it: what is typed there changes this task.
+    set(&mut rt, "title", "Chosen");
+    assert_eq!(item(&rt, chosen.as_str()).title, "Chosen");
+}
+
+#[test]
+fn wbx023_the_baseline_is_hidden_and_shown_again() {
+    let mut rt = open("project");
+    assert!(project(&rt).gantt().baseline_shown());
+    enter(&mut rt, "project-plan/toolbar/baseline");
+    assert!(!project(&rt).gantt().baseline_shown());
+    enter(&mut rt, "project-plan/toolbar/baseline");
+    assert!(project(&rt).gantt().baseline_shown());
+}
+
+#[test]
+fn wbx021_a_dependency_is_taken_away_and_brought_back() {
+    let mut rt = open("project");
+    let start = project(&rt).data().clone();
+    focus(&mut rt, "project-plan/grid");
+    press(&mut rt, Key::Delete);
+    press(&mut rt, Key::Enter);
+    assert_eq!(project(&rt).data().links.len(), start.links.len() - 1);
+    command(&mut rt, 'z');
+    assert_eq!(*project(&rt).data(), start);
+    command(&mut rt, 'y');
+    assert_eq!(project(&rt).data().links.len(), start.links.len() - 1);
 }
 
 #[test]

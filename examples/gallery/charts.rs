@@ -1,8 +1,8 @@
-//! The page `charts`: a row of sparklines, a price chart, four charts and five of statistics from data that is computed,
+//! The sparklines, the price chart and four core charts, from data that is computed,
 //! not measured (`core-charts@v1`, `financial-charts@v1`).
 
 use super::statistics::{self, Statistics};
-use super::{Gallery, live_demo, space};
+use super::{Gallery, space};
 use rune::{El, col, row, text};
 use rune_kit_extended::model::base::{Id, ModelError};
 use rune_kit_extended::model::chart::{
@@ -11,7 +11,7 @@ use rune_kit_extended::model::chart::{
 use rune_kit_extended::model::plot::{Along, Candle, Sample};
 use rune_kit_extended::rune_kit::Kit;
 use rune_kit_extended::view::charts::{
-    ChartState, ChartView, FinancialChart, FinancialState, Sparkline,
+    ChartState, ChartView, FinancialChart, FinancialState, Sparkline, SparklineData,
 };
 
 /// 2025-01-01 UTC in milliseconds.
@@ -228,7 +228,7 @@ impl Charts {
     }
 }
 
-/// The chart at `N` of the page. The page asks only while the charts are there.
+/// The state of the chart at `N`. The page asks only while the charts are there.
 fn get<const N: usize>(g: &Gallery) -> &ChartState {
     &g.charts.as_ref().unwrap_or_else(|| unreachable!()).states[N]
 }
@@ -237,14 +237,16 @@ fn get_mut<const N: usize>(g: &mut Gallery) -> &mut ChartState {
     &mut g.charts.as_mut().unwrap_or_else(|| unreachable!()).states[N]
 }
 
-fn chart<const N: usize>(state: &Gallery, k: &Kit) -> El {
+/// The chart at `N` of the page.
+pub fn chart<const N: usize>(state: &Gallery, k: &Kit) -> El {
     col()
         .h(CHART_HEIGHT)
         .self_stretch()
         .child(ChartView::new(get::<N>, get_mut::<N>).build(state, k))
 }
 
-fn price_chart(state: &Gallery, k: &Kit) -> El {
+/// The price chart.
+pub fn price_chart(state: &Gallery, k: &Kit) -> El {
     let chart = FinancialChart::new(
         |g: &Gallery| &g.charts.as_ref().unwrap_or_else(|| unreachable!()).prices,
         |g: &mut Gallery| &mut g.charts.as_mut().unwrap_or_else(|| unreachable!()).prices,
@@ -255,21 +257,35 @@ fn price_chart(state: &Gallery, k: &Kit) -> El {
         .child(chart.build(state, k))
 }
 
-fn sparklines(k: &Kit) -> El {
-    let entries = [
-        ("Visits", Mark::Line, 60.0),
-        ("Sign-ups", Mark::Area, 30.0),
-        ("Tickets", Mark::Bars, 12.0),
-        ("Response time", Mark::Step, 8.0),
-    ];
-    let entries = entries.into_iter().map(|(name, mark, base)| {
+/// The sparklines: name, mark and the middle of their values.
+const SPARKLINES: [(&str, Mark, f64); 4] = [
+    ("Visits", Mark::Line, 60.0),
+    ("Sign-ups", Mark::Area, 30.0),
+    ("Tickets", Mark::Bars, 12.0),
+    ("Response time", Mark::Step, 8.0),
+];
+
+/// The samples of the sparklines. The gallery keeps them in its state, as a host does: what a
+/// sparkline reads from a [`SparklineData`] stays with it, so its samples are read once and not
+/// on every build.
+pub fn sparkline_data() -> [SparklineData; 4] {
+    SPARKLINES.map(|(_, _, base)| {
         let samples: Vec<Sample> = (0..30)
             .map(|i| Sample {
                 x: f64::from(i),
                 y: (i != 11).then(|| wave(i * 9, base, base / 2.0)),
             })
             .collect();
-        let line = Sparkline::new(name, samples)
+        SparklineData::new(samples)
+    })
+}
+
+/// The sparklines in a row.
+pub fn sparklines(state: &Gallery, k: &Kit) -> El {
+    let entries = SPARKLINES.iter().zip(&state.sparklines);
+    let entries = entries.map(|(&(name, mark, _), data)| {
+        // A clone shares the samples and what was read from them.
+        let line = Sparkline::new(name, data.clone())
             .mark(mark)
             .mark_last(true)
             .build(k);
@@ -283,24 +299,4 @@ fn sparklines(k: &Kit) -> El {
         .flex_wrap()
         .gap(space::L)
         .children(entries.collect::<Vec<_>>())
-}
-
-/// The page.
-pub fn page(state: &Gallery, k: &Kit) -> El {
-    let mut page = col()
-        .gap(space::L)
-        .self_stretch()
-        .child(sparklines(k))
-        .child(live_demo::view(state, k));
-    if state.charts.is_some() {
-        page = page.children([
-            price_chart(state, k),
-            chart::<0>(state, k),
-            chart::<1>(state, k),
-            chart::<2>(state, k),
-            chart::<3>(state, k),
-        ]);
-        page = page.children(statistics::view(state, k));
-    }
-    page
 }

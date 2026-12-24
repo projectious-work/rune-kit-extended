@@ -1,4 +1,4 @@
-//! The section "Properties" of the page `patterns`: the settings of the parts of a made-up poster.
+//! The example "Property inspector" of the page `properties`: the settings of the parts of a made-up poster.
 //! The gallery is the host: it applies each change and keeps it, so that the user can undo it.
 
 use rune::{El, col};
@@ -205,5 +205,5 @@ pub fn view(state: &Gallery, k: &Kit) -> El {
         )]));
     }
     children.push(note(k, "pat/inspector-said", &shown.said));
-    section(k, "properties", "Properties", children)
+    section(children)
 }

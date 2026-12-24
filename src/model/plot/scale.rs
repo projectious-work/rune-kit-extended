@@ -4,7 +4,7 @@ use super::types::{Axis, Window};
 
 /// An upper bound of ticks, so that an absurd window or target cannot exhaust the memory
 /// (`RKA-026`). No screen has room for this many.
-const MOST_TICKS: u32 = 100_000;
+pub(super) const MOST_TICKS: u32 = 100_000;
 
 const DAY_MS: f64 = 86_400_000.0;
 
@@ -35,6 +35,10 @@ fn usable(length: f32) -> bool {
 }
 
 impl Scale {
+    pub(super) fn axis(&self) -> Axis {
+        self.axis
+    }
+
     /// Whether the axis has a place for `value`.
     pub(super) fn shows(&self, value: f64) -> bool {
         self.axis.shows(value)

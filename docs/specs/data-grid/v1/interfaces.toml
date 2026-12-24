@@ -71,15 +71,17 @@ host_parts = ["render(column, value, kit) -> Option<El>", "format(column, value)
 data = "data(Loadable<()>) shows the preset for anything but Ready"
 requests = "one request covers the missing rows within 100 rows of the first one that comes into view; DataGridState::answer(RequestId) -> Applied"
 column_manager = "show, freeze, move and sort each column with buttons and check boxes; one press on sort goes from none to ascending, descending and none; the last visible column cannot be hidden"
-filter_bar = "search, lists of at most 100 values with counts (not for a provider), clear, and export of the shown rows with a row of titles"
+filter_bar = "search, lists of at most 100 values with counts (not for a provider), clear (with `on_clear(any, clear)` also something of the host's), and export of the shown rows with a row of titles"
 committed_state = ["config: ViewConfig", "selection: BTreeSet<Id>"]
+# Rune's table lets code select one row only, so a host cannot set a larger selection.
+host_selection = ["DataGridState::select_row(&Id) -> bool", "DataGridState::clear_selection()"]
 transient_state = ["cursor: Option<(Id, Id)>", "scroll", "hover", "resize or move of a column", "text of the open editor"]
 events = ["ConfigChanged(ViewConfig)", "SelectionChanged(Vec<Id>)", "Edited(Vec<CellChange>)", "RowsNeeded { request_id, first, count }", "Cancelled { request_id }", "Export { text }"]
 events_note = "DataGridEvent is non_exhaustive: later versions add variants without breaking a host"
 cell_change = ["row: Id", "column: Id", "before: CellValue", "after: CellValue"]
 cell_change_before = "the value that the user saw: for an edit the one the editor was opened on, for a paste the one at the paste; a host that applies an outdated change records the value it replaced in its EditHistory"
 element_keys = "row: r/<n>/<row id>; column panel: <key>/columns/column/<column id>/<part> and <key>/columns/groups/<column id>/<part>; filter list: <key>/filter/<column id>[/<n>]; total: <key>/total/<column id>; in an identity % is written %25 and / is written %2F"
-keys = { arrows = "move the cursor", home_end = "first and last column; with Ctrl or Cmd first and last row", page = "one page up or down", space = "select the row", shift_arrows = "extend the selection", enter = "edit, and commit", select_all = "Ctrl or Cmd with A selects every row", escape = "cancel the edit; else reduce the selection to the row of the cursor", copy_paste = "Ctrl or Cmd with C and V, as TSV" }
+keys = { arrows = "move the cursor", home_end = "first and last column; with Ctrl or Cmd first and last row", page = "one page up or down", space = "select the row", shift_arrows = "extend the selection", enter = "edit, and commit", select_all = "Ctrl or Cmd with A selects every row", escape = "cancel the edit; else reduce the selection to the row of the cursor, and empty it when it is that already", copy_paste = "Ctrl or Cmd with C and V, as TSV" }
 roles = { root = "grid, with row and column count", header = "columnheader with sort direction", row = "row, selected", cell = "gridcell" }
 
 # The texts, as fields of `Messages`; the code names each one.

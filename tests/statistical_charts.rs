@@ -736,3 +736,38 @@ fn sta_loading_empty_and_failed_show_their_preset_instead_of_the_plot() {
         assert!(rt.presented("chart/plot").is_none(), "{words}");
     }
 }
+
+#[test]
+fn sta065_the_chosen_item_is_framed_and_named() {
+    let mut rt = run(app_of(pareto()));
+    let (plain, drawn) = (summary(&rt), picture(&mut rt));
+    rt.state.chart.set_chosen(Some(StatItem::Category(3)));
+    settle(&mut rt);
+    assert_eq!(rt.state.chart.chosen(), Some(&StatItem::Category(3)));
+    assert!(
+        summary(&rt).starts_with("Chosen: Wrong item. "),
+        "{}",
+        summary(&rt)
+    );
+    assert!(summary(&rt).ends_with(&plain));
+    assert!(picture(&mut rt) != drawn, "the frame is drawn");
+
+    click(&mut rt, "chart/plot");
+    said(&mut rt);
+    press(&mut rt, Key::Home);
+    let spoken = said(&mut rt);
+    assert!(
+        spoken
+            .last()
+            .is_some_and(|s| s.starts_with("Wrong item, chosen: "))
+    );
+
+    // It stays with the item when the data are replaced, and says nothing where it is not.
+    rt.state.chart.set_spec(waterfall()).unwrap();
+    settle(&mut rt);
+    assert!(!summary(&rt).contains("Chosen"));
+    rt.state.chart.set_spec(pareto()).unwrap();
+    rt.state.chart.set_chosen(None);
+    settle(&mut rt);
+    assert_eq!(summary(&rt), plain);
+}

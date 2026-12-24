@@ -9,9 +9,11 @@ Each journey is observable; the cited requirements make it testable.
    (`GAL-028`).
 2. On the Mac, `scripts/build-macos.sh web` opens `http://localhost:8000` in the browser; another computer
    cannot reach it (`GAL-021`, `GAL-025`).
-3. The overview shows the Rune revision and "WebGPU" (`GAL-002`, `GAL-003`).
+3. The start page shows a tile of each page; "Build and computer" shows the Rune revision and "WebGPU" (`GAL-002`,
+   `GAL-003`, `GAL-058`).
 4. On the page "Plot trial", zoom into 100,000 samples, then switch to dark: the zoom stays (`GAL-004`,
-   `GAL-008`).
+   `GAL-008`). The address ends in `#plot`; open "Core charts", "Open" one chart and reload: the same chart
+   stands alone (`GAL-059`, `GAL-060`).
 5. Drag a Gantt bar: it stays and the text says "Accepted". Turn the switch off and drag again: the bar jumps
    back and the text says "Rejected" (`GAL-005`). Zoom, and move a task by a day, with the keyboard alone
    (`GAL-009`).
@@ -62,21 +64,24 @@ Each journey is observable; the cited requirements make it testable.
 
 ## J5 The owner tries the components
 
-1. On "Forms and patterns", place an empty order: the first invalid field has the focus. Fill it in, answer the
+1. On "Forms", place an empty order: the first invalid field has the focus. Fill it in, answer the
    check with its button: the order is placed (`GAL-044`, `GAL-046`).
-2. Change a property of both parts, select one part and undo: both have their values again (`GAL-046`).
-3. Press Ctrl+K or Cmd+K, type "fail" and run "Show failure": the data section shows it (`GAL-047`).
+2. On "Properties", change a property of both parts, select one part and undo: both have their values again
+   (`GAL-046`).
+3. Press Ctrl+K or Cmd+K, type "fail" and run "Show failure": "States and notices" opens and shows it (`GAL-047`).
 4. On "Data grid", edit a cell: it stays. Turn "Host accepts changes" off and edit again: the cell keeps its value
    (`GAL-048`).
-5. On "Charts", see the sparklines, the price chart with its volume, the charts and the statistical charts; press
+5. See "Sparklines", "Price chart" with its volume, "Core charts" and "Statistical charts"; on "Live chart" press
    "Start data", see the live chart move, and press "Stop data" (`GAL-049`, `GAL-054`).
-6. On "Planning", fold the phase "Design" by keyboard, move "Interface" by a day with "Ask me" and accept it, and see
+6. On "Plan", fold the phase "Design" by keyboard, move "Interface" by a day with "Ask me" and accept it, and see
    the new date in "Calendar" (`GAL-050`).
-7. On "Data grid", choose "Remote" and "Hold answers back", sort by another column, deliver the newest answer and then
+7. On "Remote data grid", choose "Hold answers back", sort by another column, deliver the newest answer and then
    the oldest: the outdated one is not shown (`GAL-048`).
 8. On "Documents", search for "muller" and follow a link: the page names the target and opens nothing (`GAL-051`).
-9. On "Workbenches", hold the answers back, select two customers one after the other and deliver the answers of the
+9. On "Customers", hold the answers back, select two customers one after the other and deliver the answers of the
    first: they are thrown away (`GAL-044`, `GAL-052`).
 10. Start the gallery again: the same data are there (`GAL-045`). Switch to dark: edges and quiet text stay readable,
    and rows are as high as before (`GAL-042`, `GAL-043`).
 11. Type a name into a field while recording: the recording does not hold it (`GAL-053`).
+12. Search for "heat", open the heatmap, hide the navigation, make the view larger twice and reset it; all by
+    keyboard (`GAL-009`, `GAL-056`, `GAL-057`).

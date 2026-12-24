@@ -50,7 +50,8 @@ impl KitExt for ChartTokens {
         ChartTokens {
             background: c.bg_base,
             axis: c.icon_faint,
-            grid_line: c.border_muted,
+            // Half as strong as a border, so that grid lines stay clearly behind axes and data.
+            grid_line: c.border_muted.alpha(c.border_muted.a * 0.5),
             label: c.text_muted,
             series: [
                 c.text_accent,

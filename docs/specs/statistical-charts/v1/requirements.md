@@ -56,6 +56,8 @@ prevails for them.
 - **STA-061** The chart SHALL be one tab stop with the keys of `keys`; every action by pointer SHALL have a key.
 - **STA-062** Each completed action SHALL report one `StatisticalEvent`. Moving the pointer or the current item
   SHALL report none, except `ViewportChanged` when a step moves the range.
+- **STA-065** The host SHALL be able to mark one item as chosen. The mark SHALL differ by shape, not only by color,
+  and the name of the item and the summary SHALL say it.
 - **STA-063** Dragging, the wheel and the zoom keys SHALL change the range along x only, within the data.
 - **STA-064** The wheel SHALL act on the chart only while it has the focus or a modifier key is held.
 

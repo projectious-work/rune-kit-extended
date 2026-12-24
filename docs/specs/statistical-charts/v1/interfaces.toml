@@ -56,7 +56,8 @@ overflow = "a sum that is not finite"
 [statistical_state]
 methods = ["new(key, spec) -> Result<StatisticalState, ModelError>", "set_spec(&mut self, spec) -> Result<(), ModelError>",
   "spec(&self)", "figures(&self)", "plot(&self) -> &PlotState", "items(&self) -> usize",
-  "current(&self) -> Option<StatItem>", "show_all(&mut self) -> bool", "shows_table(&self)", "set_table(&mut self, bool)"]
+  "current(&self) -> Option<StatItem>", "show_all(&mut self) -> bool", "shows_table(&self)", "set_table(&mut self, bool)",
+  "set_chosen(&mut self, Option<StatItem>)", "chosen(&self) -> Option<&StatItem>"]
 stat_item = ["Bin(usize)", "Group(Id)", "Cell { column, row }", "Step(usize)", "Category(usize): position as given"]
 
 [statistical_chart]
