@@ -16,6 +16,8 @@ use crate::view::render::{clipped, measure, swatch};
 use crate::view::tokens::{Design, measures};
 
 /// The width and height of the sign of a series.
+/// The size of the sign on a bar, and how far its middle stands from the end of the bar.
+const ON_BAR: f32 = 6.0;
 const SIGN: [f32; 2] = [16.0, 10.0];
 /// The least plot whose reference marks have room for their labels.
 const NOTED: [f32; 2] = [120.0, 80.0];
@@ -61,7 +63,7 @@ fn sign(number: usize, mark: Mark, shown: bool, signed_bars: bool) -> Vec<Primit
                 rect: [(width - height) / 2.0, 0.0, height, height],
                 role,
             };
-            let inner = signed_bars.then(|| marker(shape, 6.0, PaintRole::Background));
+            let inner = signed_bars.then(|| marker(shape, ON_BAR, PaintRole::Background));
             std::iter::once(bar).chain(inner).collect()
         }
     }
@@ -95,14 +97,14 @@ pub(super) fn marks(state: &ChartState) -> Vec<Primitive> {
             }
             // At the end of the bar that shows the value.
             let at_y = if top < zero - 0.5 {
-                top + 6.0
+                top + ON_BAR
             } else {
-                top + h - 6.0
+                top + h - ON_BAR
             };
             if (0.0..=height).contains(&at_y) {
                 out.push(Primitive::Marker {
                     at: [at_x, at_y],
-                    size: 6.0,
+                    size: ON_BAR,
                     shape: series_look(number).2,
                     role: PaintRole::Background,
                 });

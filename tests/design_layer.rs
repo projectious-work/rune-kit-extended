@@ -10,7 +10,7 @@ use rune_kit_extended::model::base::Id;
 use rune_kit_extended::model::grid::{CellValue, ColumnSpec, RowSource};
 use rune_kit_extended::rune::render::cpu_boot::{CpuPainter, Scene, Target};
 use rune_kit_extended::rune::{Color, Cx, El, Env, Family, Runtime, col};
-use rune_kit_extended::rune_kit::{Button, Checkbox, Kit, KitExt};
+use rune_kit_extended::rune_kit::{Button, Checkbox, Kit, KitExt, PaletteSeed};
 use rune_kit_extended::view::grid::{DataGrid, DataGridState};
 use rune_kit_extended::view::patterns::{Pagination, StatePanel, Step, StepState, Stepper};
 use rune_kit_extended::view::stories::stories;
@@ -98,13 +98,49 @@ fn j1_apply_passes_edges_and_corners_to_runes_controls_and_changes_no_other_fiel
         palette.text_muted = before.c.text_muted;
         palette.border_focus = before.c.border_focus;
         palette.scrim = before.c.scrim;
+        palette.std_border = before.c.std_border;
         assert_eq!(format!("{palette:?}"), format!("{:?}", before.c));
         assert_eq!(format!("{:?}", after.ty), format!("{:?}", before.ty));
         assert_eq!(after.radius.xs, before.radius.xs);
+        let radio = after.metrics.radio_look.unwrap();
+        assert_eq!(radio.unchecked_border, Some(edge));
+        assert_eq!(after.elevation.button_neutral[0].color, edge);
+        let blurred = |kit: &Kit| {
+            let all = kit.elevation.button_neutral.iter();
+            let kept: Vec<_> = all.filter(|s| s.blur > 0.0).copied().collect();
+            format!("{kept:?}")
+        };
+        assert_eq!(blurred(&after), blurred(&before), "the shadow stays");
         assert_eq!(
-            format!("{:?}", after.elevation.button_neutral),
-            format!("{:?}", before.elevation.button_neutral)
+            format!("{:?}", after.elevation.raised),
+            format!("{:?}", before.elevation.raised)
         );
+    }
+}
+
+/// A palette's `Kit` paints every ring in one of its colors, unless the layer settles them.
+#[test]
+fn j1_the_edge_of_a_field_is_painted_on_a_kit_from_a_palette() {
+    let hex = |s| rune_kit_extended::rune::color::hex(s).unwrap();
+    for (bg, fg) in [("#fffaf0", "#201a10"), ("#101418", "#e8eef4")] {
+        let before = Kit::from_palette(PaletteSeed {
+            bg: hex(bg),
+            fg: hex(fg),
+            accent: hex("#3366cc"),
+        });
+        let design = Design::derive(&before);
+        let after = design.clone().apply(before.clone());
+        let edge = after.shadow_layers(after.elevation.input()).next().unwrap();
+        assert_eq!(edge.color, design.state.control_edge);
+        assert!(contrast(edge.color, after.c.bg_base) >= 3.0, "{bg}");
+        // Every other ring looks as before.
+        let painted = |kit: &Kit| {
+            let raised = kit.shadow_layers(&kit.elevation.raised);
+            let overlay = kit.shadow_layers(&kit.elevation.overlay);
+            format!("{:?}", raised.chain(overlay).collect::<Vec<_>>())
+        };
+        assert_eq!(painted(&after), painted(&before));
+        assert_eq!(design.level[1].shadow, after.elevation.raised);
     }
 }
 

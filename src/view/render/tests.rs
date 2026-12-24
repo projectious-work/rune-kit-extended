@@ -352,7 +352,13 @@ fn overlapping_and_empty_labels_are_left_out() {
     let kept = |labels: Vec<Label>| labels.into_iter().map(|l| l.tick).collect::<Vec<_>>();
     let bottom = Edge::Bottom { height: 100.0 };
     // 34 points apart leaves exactly 4 between the labels.
-    let x = place(ticks(&[0.0, 33.0, 34.0, 60.0, 68.0]), text, bottom, measure);
+    let x = place(
+        ticks(&[0.0, 33.0, 34.0, 60.0, 68.0]),
+        text,
+        bottom,
+        measure,
+        4.0,
+    );
     assert_eq!(x[0].at, [-15.0, 90.0]);
     assert_eq!(kept(x), [0, 2, 4]);
     // Falling positions, as on a y axis.
@@ -361,6 +367,7 @@ fn overlapping_and_empty_labels_are_left_out() {
         text,
         Edge::Left { line: 10.0 },
         measure,
+        4.0,
     );
     assert_eq!(y[1].at, [0.0, 81.0]);
     assert_eq!(kept(y), [0, 2, 3]);
@@ -370,7 +377,8 @@ fn overlapping_and_empty_labels_are_left_out() {
             ticks(&[0.0, 1.0]),
             odd,
             Edge::Left { line: 10.0 },
-            measure
+            measure,
+            4.0
         )),
         [1]
     );
@@ -392,7 +400,7 @@ fn skipping_keeps_the_same_labels() {
                     (Edge::Bottom { height: 0.0 }, width)
                 };
                 let ticks = positions.clone().zip((0..300).map(f64::from));
-                let kept = place(ticks, text, edge, width);
+                let kept = place(ticks, text, edge, width, 4.0);
                 let mut last: Option<(f32, f32)> = None;
                 let expected: Vec<usize> = positions
                     .clone()

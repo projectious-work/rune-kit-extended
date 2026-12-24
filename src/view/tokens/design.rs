@@ -5,7 +5,7 @@
 //! that rows built in a loop stay cheap.
 
 use rune::{Color, Easing, Family, Shadow, TextStyle};
-use rune_kit::{FieldMetrics, FocusRingMetrics, Kit, KitExt};
+use rune_kit::{FieldMetrics, FocusRingMetrics, Kit, KitExt, RadioLook};
 
 /// The design layer. Attach it with [`Design::apply`]; without one, `Kit::ext` derives the
 /// neutral layer.
@@ -601,6 +601,8 @@ impl StateRoles {
 }
 
 fn levels(kit: &Kit) -> [Level; 4] {
+    let mut kit = kit.clone();
+    settle_rings(&mut kit);
     let level = |surface, shadow: &[Shadow]| Level {
         surface,
         rim: Vec::new(),
@@ -613,6 +615,30 @@ fn levels(kit: &Kit) -> [Level; 4] {
         level(kit.c.bg_base, &e.floating),
         level(kit.c.bg_base, &e.overlay),
     ]
+}
+
+/// Gives the rings of `kit` the color that they would be painted in, and leaves them as they are from
+/// then on.
+fn settle_rings(kit: &mut Kit) {
+    let Some(color) = kit.ring.take().map(|ring| ring(&kit.c)) else {
+        return;
+    };
+    let e = &mut kit.elevation;
+    let all = [
+        &mut e.raised,
+        &mut e.floating,
+        &mut e.overlay,
+        &mut e.button_neutral,
+        &mut e.button_contrast,
+        &mut e.elements,
+        &mut e.switch_off,
+        &mut e.switch_on,
+        &mut e.md,
+        &mut e.knob,
+    ];
+    for shadow in all.into_iter().flatten().filter(|s| s.blur == 0.0) {
+        shadow.color = color;
+    }
 }
 
 impl KitExt for Design {
@@ -664,8 +690,13 @@ impl Design {
     }
 
     /// `kit` with this layer attached and with the edges, corners, focus, quiet text and dialog
-    /// cover that Rune's own controls read. No other field of the `Kit` changes.
+    /// cover that Rune's own controls read. No other field of the `Kit` changes its look.
+    ///
+    /// A `Kit` with [`Kit::ring`], such as one from a palette, draws every ring in one color of the
+    /// palette, which would hide the edge of fields. Its rings get that color here, once, so change
+    /// the palette before and not after.
     pub fn apply(self, mut kit: Kit) -> Kit {
+        settle_rings(&mut kit);
         let edge = self.state.control_edge;
         kit.c.border_weak = edge;
         let ring = Shadow {
@@ -673,6 +704,18 @@ impl Design {
             color: edge,
             ..Shadow::default()
         };
+        // Checked boxes and switches, radio buttons, and neutral buttons, which keep their shadow.
+        kit.c.std_border = edge;
+        let radio = kit.metrics.radio_look;
+        kit.metrics.radio_look = Some(RadioLook {
+            border_width: self.shape.line,
+            unchecked_border: Some(edge),
+            checked_border: Some(edge),
+            ..radio.unwrap_or_else(|| RadioLook::kit(&kit))
+        });
+        let button = &mut kit.elevation.button_neutral;
+        button.retain(|shadow| shadow.blur > 0.0);
+        button.insert(0, ring);
         kit.elevation = std::mem::take(&mut kit.elevation).with_input(vec![ring]);
         kit.c.text_muted = self.state.text_quiet;
         kit.radius.sm = self.shape.small;
