@@ -61,6 +61,8 @@ to `RTR-047`) hold for the engine.
 - **PLE-042** The pointer positions of every `PlotInput` SHALL be relative to the plot area without the label room.
 - **PLE-043** While the numbers of the ticks change but keep their length, the plot area SHALL keep its size.
 - **PLE-044** An area SHALL be drawn in the color of its series with the opacity of `paint_role`, and its line above it.
+- **PLE-045** A band axis SHALL have no grid line for its categories, only a short tick between two of them.
+  Grid lines SHALL be quieter than axes and data.
 
 ## Quality
 

@@ -1,6 +1,6 @@
 # Interface catalog of plot-engine (feature v1).
 catalog_version = 1
-architecture_catalog = "docs/specs/rune-kit-extended-architecture/v2/interfaces.toml"
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v3/interfaces.toml"
 trial_catalog = "docs/specs/rendering-trial/v2/interfaces.toml"
 
 # --- Module model.plot ---
@@ -79,7 +79,7 @@ methods = ["PlotSurface::labels(self, place: LabelPlace) -> Self"]
 label_place = ["Beside (default)", "Inside"]
 
 [label_room]
-left = "the widest label of the y ticks and 6 points, rounded up to a multiple of 8 points"
-bottom = "the height of one label and 4 points"
+left = "the widest label of the y ticks and space.related of the design layer, rounded up to a multiple of 8 points"
+bottom = "the height of one label and twice space.hairline of the design layer"
 most = "left at most a third of the width; without room for a plot of 40 by 40 points the labels are left out"
 ends = "an x label at an edge is moved inside the surface and left out if it then comes too close to another"
