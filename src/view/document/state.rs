@@ -22,8 +22,10 @@ pub struct DocumentLimits {
     pub document_bytes: usize,
     /// Depth of nested lists and quotes.
     pub markdown_nesting: usize,
-    /// Bytes of one decoded image.
+    /// Bytes of memory that one decoded image holds, with its smaller levels and frames.
     pub image_bytes: usize,
+    /// Width times height of one image.
+    pub image_pixels: usize,
 }
 
 impl Default for DocumentLimits {
@@ -31,7 +33,9 @@ impl Default for DocumentLimits {
         DocumentLimits {
             document_bytes: 8_388_608,
             markdown_nesting: 32,
-            image_bytes: 16_777_216,
+            // Room for `image_pixels` at 4 bytes and the smaller levels, a third more.
+            image_bytes: 268_435_456,
+            image_pixels: 40_000_000,
         }
     }
 }

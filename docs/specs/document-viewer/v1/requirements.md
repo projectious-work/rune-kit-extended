@@ -18,6 +18,9 @@ place that search finds, **current match** the one that next and previous move.
 - **DOC-004** Next and previous SHALL move the current match and wrap at the ends.
 - **DOC-005** When the source changes, the matches SHALL be found again; the current match SHALL stay within them.
 
+- **DOC-006** The source is the only committed state of `DocumentState` (`RKA-065`). Query, current match, marked
+  heading and scroll position are transient; no event reports them.
+
 ## View
 
 - **DOC-010** The document SHALL be drawn with Rune Kit's Markdown renderer and `DocumentTokens`, its text at most
@@ -39,7 +42,10 @@ place that search finds, **current match** the one that next and previous move.
   comparison SHALL ignore case, and white space or control characters in a target SHALL make it refused.
 - **DOC-022** Without a resolver of the host, each image SHALL be a placeholder with its alternative text, and nothing
   SHALL be requested.
-- **DOC-023** An image from the resolver SHALL be drawn only if its data is within `image_bytes`.
+- **DOC-023** An image from the resolver SHALL be drawn only if it is decoded, its width times height is within
+  `image_pixels` and the memory that its decoded form holds (`Image::decoded_bytes`: pixels, smaller levels and
+  frames) is within `image_bytes`. Otherwise it SHALL be a placeholder; an image that is still decoding has no size yet
+  and is one until the view is built again.
 - **DOC-024** Raw HTML SHALL be drawn as text.
 - **DOC-025** Renderers of fenced blocks SHALL apply to one document only. A block without a renderer SHALL be drawn as
   code.
@@ -58,6 +64,12 @@ reported, with their real target (`DOC-020`, `DOC-021`). Errors never contain te
 `DOC-021`). *Information disclosure:* no image is requested without a resolver of the host (`DOC-022`), so opening a
 document tells nobody. *Denial of service:* size and nesting are checked before parsing and drawing (`DOC-001`),
 images before they are drawn (`DOC-023`). *Repudiation* does not apply.
+
+**Deviations from the architecture (`RKA-056`):** the host decodes images, so the view checks them after decoding and
+not from the header, and it sees no encoded bytes. An image over a limit is a placeholder instead of the error
+`limit_exceeded`. `image_bytes` counts decoded memory, with a default of 256 MiB instead of 16 MiB, so that an image
+of 40 million pixels at 4 bytes with its smaller levels fits. A host that reads images from strangers limits the file
+and the header before it decodes.
 
 **Data and class:** the source and the search text, in memory only; class set by the host. Copy puts text on the
 clipboard when the user asks for it. **Retention and deletion:** nothing is stored. **Secrets, authentication,

@@ -158,7 +158,8 @@ impl Parts {
             DataGridEvent::CollapsedChanged(folded) => format!("Folded groups: {}", folded.len()),
             DataGridEvent::Undo => self.step(Direction::Undo),
             DataGridEvent::Redo => self.step(Direction::Redo),
-            DataGridEvent::RowsNeeded { .. } | DataGridEvent::Cancelled { .. } => return,
+            // Also what a later version adds.
+            _ => return,
         };
     }
 
@@ -301,7 +302,9 @@ fn document_mut(s: &mut Gallery) -> &mut DocumentState {
 pub fn document_page(state: &Gallery, k: &Kit) -> El {
     let document = &state.parts.document;
     let view = DocumentView::new().on_event(|s: &mut Gallery, event, _| {
-        let DocumentEvent::Link(target) = event;
+        let DocumentEvent::Link(target) = event else {
+            return;
+        };
         s.parts.linked = format!("The application was asked to open: {target:?}");
     });
     let outline = DocumentOutline::new(document_mut).build(document, k);

@@ -32,6 +32,7 @@ struct App {
     /// The picture that the host gives for every image, and the most bytes of it.
     image: Option<Image>,
     image_bytes: usize,
+    image_pixels: usize,
 }
 
 fn app(source: &str) -> App {
@@ -48,6 +49,7 @@ fn app(source: &str) -> App {
         events: Vec::new(),
         image: None,
         image_bytes: DocumentLimits::default().image_bytes,
+        image_pixels: DocumentLimits::default().image_pixels,
     }
 }
 
@@ -58,6 +60,7 @@ fn view(app: &App, _: &mut Cx<App>) -> El {
     let document = DocumentView::new()
         .limits(DocumentLimits {
             image_bytes: app.image_bytes,
+            image_pixels: app.image_pixels,
             ..DocumentLimits::default()
         })
         .on_event(|a: &mut App, event, _| a.events.push(event))
@@ -456,10 +459,11 @@ fn doc023_an_image_is_drawn_only_within_its_limit() {
     let image = cache.rgba(64, 64, pixels);
     let bytes = image.decoded_bytes();
     assert!(bytes > 0, "the size is known");
-    let red = |limit: usize| {
+    let red = |limit: usize, pixels: usize| {
         let mut app = app("![A tree](tree.png)");
         app.image = Some(image.clone());
         app.image_bytes = limit;
+        app.image_pixels = pixels;
         let mut rt = run(app);
         let drawn = picture(&mut rt);
         let pixels = drawn.as_chunks::<4>().0.iter();
@@ -467,8 +471,13 @@ fn doc023_an_image_is_drawn_only_within_its_limit() {
             .filter(|p| p[0] > 240 && p[1] < 15 && p[2] < 15)
             .count()
     };
-    assert!(red(bytes) > 1_000, "within the limit");
-    assert_eq!(red(bytes - 1), 0, "above the limit");
+    assert!(red(bytes, 64 * 64) > 1_000, "within both limits");
+    assert_eq!(red(bytes - 1, 64 * 64), 0, "above the limit of bytes");
+    assert_eq!(red(bytes, 64 * 64 - 1), 0, "above the limit of pixels");
+    // The default of bytes holds the default of pixels at 4 bytes with its smaller levels.
+    let limits = DocumentLimits::default();
+    assert_eq!(limits.image_pixels, 40_000_000);
+    assert!(limits.image_bytes >= limits.image_pixels * 4 * 4 / 3);
 }
 
 #[test]

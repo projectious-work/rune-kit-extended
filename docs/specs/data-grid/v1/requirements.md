@@ -35,7 +35,8 @@ Normative, *EARS* style. IDs `DGR-NNN` are unique in this slug and never reused.
 
 - **DGR-030** The number of built rows and cells SHALL depend on the visible area only, in both directions.
 - **DGR-031** Selection SHALL hold row identities and survive sort, filter and replaced data; identities that no
-  longer exist SHALL be dropped when the host replaces the data.
+  longer exist SHALL be dropped when the host replaces the data, except with a data provider, where a row that is not
+  there may still exist.
 - **DGR-032** The user SHALL be able to sort by one or several columns, and to show, hide, move, freeze and resize
   columns, by pointer and by keyboard. Each completed change SHALL emit `ConfigChanged` once.
 - **DGR-033** A committed edit SHALL emit `Edited` with one change, a paste `Edited` with all its changes. Text that
