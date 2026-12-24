@@ -1,14 +1,21 @@
-//! The page `planning`: a made-up project in the Gantt view, to read and to edit (`gantt-view@v1`,
-//! `gantt-editing@v1`). The gallery is the host: it accepts or refuses each proposed change.
+//! The page `planning`: a made-up project as a plan, a roadmap, a calendar and a resource view
+//! (`gantt-view@v1`, `gantt-editing@v1`, `planning-views@v1`). The gallery is the host: it accepts
+//! or refuses each change that the Gantt view proposes, shows the accepted plan in all four views
+//! and keeps the selected task when the view changes.
 
 use super::patterns::button;
 use super::{Gallery, space};
 use rune::{El, col, row, text};
 use rune_kit_extended::model::base::Id;
-use rune_kit_extended::model::plan::{Dependency, DependencyKind, Plan, PlanChange, Task};
+use rune_kit_extended::model::plan::{
+    Assignment, Dependency, DependencyKind, Plan, PlanChange, Resource, Task,
+};
 use rune_kit_extended::model::time::{Date, WorkCalendar, Zone};
 use rune_kit_extended::rune_kit::{Kit, SegmentedControl};
-use rune_kit_extended::view::planning::{GanttEvent, GanttState, GanttView, PlanProposal};
+use rune_kit_extended::view::planning::{
+    CalendarEvent, CalendarState, CalendarView, GanttEvent, GanttState, GanttView, PlanProposal,
+    ResourceEvent, ResourceState, ResourceView, RoadmapEvent, RoadmapState, RoadmapView,
+};
 
 /// What the host does with a proposed change.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -24,10 +31,32 @@ const ANSWERS: [(Answer, &str, &str); 3] = [
     (Answer::Later, "later", "Ask me"),
 ];
 
+/// The view of the plan that is shown.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Shown {
+    Plan,
+    Roadmap,
+    Calendar,
+    Resources,
+}
+
+const VIEWS: [(Shown, &str, &str); 4] = [
+    (Shown::Plan, "plan", "Plan"),
+    (Shown::Roadmap, "roadmap", "Roadmap"),
+    (Shown::Calendar, "calendar", "Calendar"),
+    (Shown::Resources, "resources", "Resources"),
+];
+
 /// The state of the page.
 #[derive(Debug)]
 pub struct Planning {
     gantt: GanttState,
+    roadmap: RoadmapState,
+    calendar: CalendarState,
+    resources: ResourceState,
+    shown: Shown,
+    /// The task that the user chose last, in any of the views.
+    chosen: Option<Id>,
     today: Option<Date>,
     said: String,
     answer: Answer,
@@ -69,15 +98,55 @@ fn plan() -> Option<Plan> {
         link("5", "screens", "manual").kind(DependencyKind::FinishToFinish),
         link("6", "manual", "release"),
     ];
-    Plan::new(tasks, links).ok()
+    Plan::new(tasks, links)
+        .ok()?
+        .with_resources(people(), work())
+        .ok()
+}
+
+/// Three made-up people.
+fn people() -> Vec<Resource> {
+    let person = |id: &str, name: &str, minutes| Resource::new(Id::new(id), name, minutes);
+    vec![
+        person("mira", "Mira Vale", 480),
+        person("noor", "Noor Hale", 360),
+        person("theo", "Theo Brandt", 480),
+    ]
+}
+
+/// Who works on what. Mira has more than a day's work where the interface and the screens run
+/// side by side.
+fn work() -> Vec<Assignment> {
+    let id = |name: &str| Id::new(name);
+    let share =
+        |n: &str, task: &str, who: &str, part| Assignment::share(id(n), id(task), id(who), part);
+    vec![
+        share("a1", "research", "mira", 1_000),
+        Assignment::work(id("a2"), id("sketches"), id("noor"), 20 * 60),
+        share("a3", "interface", "mira", 750),
+        share("a4", "screens", "mira", 500),
+        share("a5", "screens", "noor", 500),
+        share("a6", "manual", "theo", 500),
+    ]
 }
 
 impl Planning {
     pub fn new() -> Planning {
-        let mut gantt = GanttState::new("gantt", plan().unwrap_or_default(), Zone::utc());
+        let plan = plan().unwrap_or_default();
+        let mut gantt = GanttState::new("gantt", plan.clone(), Zone::utc());
         gantt.set_calendar(Some(WorkCalendar::default()));
+        let mut resources = ResourceState::new("resources", plan.clone(), Zone::utc());
+        // The weeks in which the over-allocation is.
+        if let Some(monday) = day(14) {
+            resources.show(monday);
+        }
         Planning {
             gantt,
+            roadmap: RoadmapState::new("roadmap", plan.clone(), Zone::utc()),
+            calendar: CalendarState::new("calendar", plan, Zone::utc()),
+            resources,
+            shown: Shown::Plan,
+            chosen: None,
             today: day(18),
             said: "Finished work is solid, open work is hollow.".to_owned(),
             answer: Answer::Accept,
@@ -90,8 +159,31 @@ impl Planning {
         let Ok(plan) = self.gantt.plan().applied(change) else {
             return false;
         };
+        self.roadmap.set_plan(plan.clone());
+        self.calendar.set_plan(plan.clone());
+        self.resources.set_plan(plan.clone());
         self.gantt.set_plan(plan);
         true
+    }
+
+    /// Shows another view, with the chosen task in it.
+    fn switch(&mut self, shown: Shown) {
+        self.shown = shown;
+        let Some(task) = self.chosen.clone() else {
+            return;
+        };
+        // A task that a view cannot show leaves it where it was.
+        let _found = match shown {
+            Shown::Plan => self.gantt.go_to(&task),
+            Shown::Roadmap => self.roadmap.go_to(&task),
+            Shown::Calendar => self.calendar.go_to(&task),
+            Shown::Resources => self.resources.go_to(&task),
+        };
+    }
+
+    fn choose(&mut self, task: &Id) {
+        self.chosen = Some(task.clone());
+        self.said = format!("Current: {task}");
     }
 
     fn accept(&mut self, proposal: &PlanProposal) {
@@ -150,7 +242,7 @@ impl Planning {
 
     fn event(&mut self, event: &GanttEvent) {
         self.said = match event {
-            GanttEvent::CurrentChanged(task) => format!("Current: {task}"),
+            GanttEvent::CurrentChanged(task) => return self.choose(task),
             GanttEvent::Folded { task, folded: true } => format!("Folded: {task}"),
             GanttEvent::Folded { task, .. } => format!("Opened: {task}"),
             GanttEvent::Activated(task) => format!("Went to: {task}"),
@@ -160,6 +252,95 @@ impl Planning {
             }
             _ => return,
         };
+    }
+}
+
+/// Which of the four views is shown.
+fn switch(planning: &Planning, k: &Kit) -> El {
+    let titles = VIEWS.map(|v| v.2);
+    let selected = VIEWS.iter().position(|v| v.0 == planning.shown);
+    let mut control = SegmentedControl::new(&titles, selected)
+        .label("View of the plan")
+        .key("planning/view")
+        .width(Some(360.0));
+    for (i, (_, id, _)) in VIEWS.iter().enumerate() {
+        control = control.segment_key(i, format!("planning/view/{id}"));
+    }
+    control
+        .on_pick(|g: &mut Gallery, i, _| {
+            if let Some(&(shown, ..)) = VIEWS.get(i) {
+                g.planning.switch(shown);
+            }
+        })
+        .build(k)
+}
+
+/// The view that is shown.
+fn view(state: &Gallery, k: &Kit) -> El {
+    let planning = &state.planning;
+    let today = planning.today;
+    match planning.shown {
+        Shown::Plan => {
+            let mut view = GanttView::new(
+                "Project plan",
+                |g: &Gallery| &g.planning.gantt,
+                |g: &mut Gallery| &mut g.planning.gantt,
+            )
+            .editable(true)
+            .on_event(|g: &mut Gallery, event, _| g.planning.event(&event));
+            if let Some(today) = today {
+                view = view.today(today);
+            }
+            view.build(state, k)
+        }
+        Shown::Roadmap => {
+            let mut view = RoadmapView::new(
+                "Project roadmap",
+                |g: &Gallery| &g.planning.roadmap,
+                |g| &mut g.planning.roadmap,
+            )
+            .on_event(|g: &mut Gallery, event, _| {
+                if let RoadmapEvent::CurrentChanged(task) = event {
+                    g.planning.choose(&task);
+                }
+            });
+            if let Some(today) = today {
+                view = view.today(today);
+            }
+            view.build(state, k)
+        }
+        Shown::Calendar => {
+            let mut view = CalendarView::new(
+                "Project calendar",
+                |g: &Gallery| &g.planning.calendar,
+                |g| &mut g.planning.calendar,
+            )
+            .on_event(|g: &mut Gallery, event, _| {
+                if let CalendarEvent::CurrentChanged(task) = event {
+                    g.planning.choose(&task);
+                }
+            });
+            if let Some(today) = today {
+                view = view.today(today);
+            }
+            view.build(state, k)
+        }
+        Shown::Resources => {
+            let mut view = ResourceView::new(
+                "Team",
+                |g: &Gallery| &g.planning.resources,
+                |g| &mut g.planning.resources,
+            )
+            .on_event(|g: &mut Gallery, event, _| {
+                if let ResourceEvent::CurrentChanged(task) = event {
+                    g.planning.choose(&task);
+                }
+            });
+            if let Some(today) = today {
+                view = view.today(today);
+            }
+            view.build(state, k)
+        }
     }
 }
 
@@ -209,22 +390,14 @@ fn tools(planning: &Planning, k: &Kit) -> El {
 /// The page.
 pub fn page(state: &Gallery, k: &Kit) -> El {
     let planning = &state.planning;
-    let mut view = GanttView::new(
-        "Project plan",
-        |g: &Gallery| &g.planning.gantt,
-        |g: &mut Gallery| &mut g.planning.gantt,
-    )
-    .editable(true)
-    .on_event(|g: &mut Gallery, event, _| g.planning.event(&event));
-    if let Some(today) = planning.today {
-        view = view.today(today);
-    }
+    let edits = (planning.shown == Shown::Plan).then(|| tools(planning, k));
     col()
         .gap(space::S)
         .self_stretch()
         .grow(1.0)
         .min_h(0.0)
-        .child(tools(planning, k))
+        .child(row().self_stretch().child(switch(planning, k)))
+        .children(edits)
         .child(
             text(planning.said.clone())
                 .key("planning/said")
@@ -232,5 +405,5 @@ pub fn page(state: &Gallery, k: &Kit) -> El {
                 .font(k.ty.small)
                 .color(k.c.text_muted),
         )
-        .child(view.build(state, k).grow(1.0).min_h(0.0).self_stretch())
+        .child(view(state, k).grow(1.0).min_h(0.0).self_stretch())
 }

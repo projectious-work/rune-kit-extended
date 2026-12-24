@@ -386,6 +386,19 @@ fn tcs014_to_tcs016_the_list_holds_the_six_specimens() {
     }
 }
 
+/// The views that take their data from a host have stories of their own (`RKA-052`).
+#[test]
+fn plv_each_planning_view_has_a_story() {
+    let ids: Vec<_> = stories().iter().map(|s| s.id).collect();
+    for id in [
+        "planning.resources.day",
+        "planning.calendar.month",
+        "planning.roadmap.month",
+    ] {
+        assert!(ids.contains(&id), "{id}");
+    }
+}
+
 #[test]
 fn tcs014_the_list_is_in_the_order_of_the_features() {
     let order = [

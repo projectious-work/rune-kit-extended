@@ -16,6 +16,43 @@ use crate::view::tokens::measures;
 /// How many entries a list of tasks shows at once.
 pub(super) const PAGE: usize = 5;
 
+/// The heights of the three views, from the rows and targets of the design layer.
+#[derive(Clone, Copy, Debug, Default)]
+pub(super) struct Heights {
+    /// A line of headers.
+    pub(super) head: f32,
+    /// A resource with its two lines.
+    pub(super) resource: f32,
+    /// A line of bars of a calendar, which a finger can press.
+    pub(super) lane: f32,
+    /// A row of a roadmap.
+    pub(super) road: f32,
+    /// A line of text within a mark or a day.
+    pub(super) title: f32,
+    /// A bar below a title.
+    pub(super) strip: f32,
+}
+
+impl Heights {
+    pub(super) fn of(kit: &Kit) -> Heights {
+        let layout = measures(kit);
+        let (space, row) = (layout.space, layout.size.row);
+        Heights {
+            head: row,
+            resource: 2.0 * row,
+            lane: (row - space.control).max(layout.target),
+            road: (row + space.group).max(layout.target + space.control),
+            title: layout.icon.regular + space.control,
+            strip: space.related,
+        }
+    }
+}
+
+/// The element with what `add` puts on it, where the view has handlers: a story has none.
+pub(super) fn handled(live: bool, element: El, add: impl FnOnce(El) -> El) -> El {
+    if live { add(element) } else { element }
+}
+
 pub(super) type Emit<S, E> = Rc<dyn Fn(&mut S, E, &mut Tx)>;
 
 /// How the handlers of a view find its state `T` and its host.
@@ -28,6 +65,10 @@ pub(super) struct Link<S, T, E> {
     /// Texts and first day of the week of the `Kit` of the last build.
     pub(super) messages: Rc<Messages>,
     pub(super) first: u8,
+    /// The heights of the `Kit` of the last build.
+    pub(super) high: Heights,
+    /// Whether the elements get handlers.
+    pub(super) live: bool,
 }
 
 impl<S, T, E> Clone for Link<S, T, E> {
@@ -40,6 +81,8 @@ impl<S, T, E> Clone for Link<S, T, E> {
             dates: self.dates.clone(),
             messages: self.messages.clone(),
             first: self.first,
+            high: self.high,
+            live: self.live,
         }
     }
 }
@@ -54,6 +97,8 @@ impl<S, T, E> Link<S, T, E> {
             dates: Rc::new(|date: Date| date.to_string()),
             messages: Rc::default(),
             first: 0,
+            high: Heights::default(),
+            live: true,
         }
     }
 
@@ -61,6 +106,7 @@ impl<S, T, E> Link<S, T, E> {
     pub(super) fn dressed(&mut self, kit: &Kit) {
         self.messages = Rc::new(kit.ext::<Messages>().into_owned());
         self.first = kit.ext::<Locale>().first_day_of_week as u8;
+        self.high = Heights::of(kit);
     }
 
     pub(super) fn send(&self, s: &mut S, event: E, tx: &mut Tx) {

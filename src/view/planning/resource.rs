@@ -4,7 +4,8 @@ use rune::{El, Key, KeyEvent, Tx, TxHandler, col, el, row};
 use rune_kit::Kit;
 
 use super::common::{
-    Emit, Entry, Link, ListAction, PAGE, amount, say, shell, some_titles, task_list, toolbar,
+    Emit, Entry, Heights, Link, ListAction, PAGE, amount, handled, say, shell, some_titles,
+    task_list, toolbar,
 };
 use super::parts::{button, words};
 use super::resource_state::{BucketSize, ResourceEvent, ResourceState};
@@ -17,13 +18,9 @@ use crate::view::patterns::loadable;
 use crate::view::render::{clip, scroll_beside};
 use crate::view::tokens::{ChartTokens, PlanningTokens, measures};
 
-/// The width of a column of time and of the names, and the height of a resource.
+/// The widths of a column of time and of the names.
 pub(super) const COLUMN: f32 = 108.0;
 const NAMES: f32 = 168.0;
-pub(super) const ROW: f32 = 52.0;
-/// The height of the header and of the bar of a cell.
-const HEAD: f32 = 24.0;
-const METER: f32 = 8.0;
 /// Where the capacity stands on the bar of a cell, as a share of its width.
 const LIMIT: f32 = 0.7;
 
@@ -100,6 +97,7 @@ fn cell_name(
 /// Moves the cursor, keeps it shown, says where it is and reports it.
 fn move_to<S: 'static>(link: &Ties<S>, s: &mut S, row: usize, day: i64, tx: &mut Tx) {
     let state = (link.get_mut)(s);
+    state.row_height = link.high.resource;
     let row = row.min(state.count().saturating_sub(1));
     if state.count() == 0 || (row == state.row && day == state.day) {
         return;
@@ -222,10 +220,11 @@ fn keys<S: 'static>(link: &Ties<S>, s: &mut S, event: &KeyEvent, tx: &mut Tx) ->
 /// The wheel: rows downwards, time sideways.
 fn wheel<S: 'static>(link: &Ties<S>, s: &mut S, dx: f32, dy: f32, tx: &mut Tx) {
     let state = (link.get_mut)(s);
+    state.row_height = link.high.resource;
     let before = (state.left.floor(), state.top.floor());
     state.left -= f64::from(dx / COLUMN) * state.step() as f64;
     let most = state.count().saturating_sub(state.rows_shown().max(1)) as f64;
-    state.top = (state.top - f64::from(dy / ROW)).clamp(0.0, most);
+    state.top = (state.top - f64::from(dy / link.high.resource)).clamp(0.0, most);
     if (state.left.floor(), state.top.floor()) != before {
         scrolled(link, s, tx);
     }
@@ -286,7 +285,7 @@ fn heads<S>(link: &Ties<S>, draw: &Draw<'_>) -> El {
     let head = |label: String, width: f32| {
         col()
             .w(width)
-            .h(HEAD)
+            .h(link.high.head)
             .justify_center()
             .px(space.control)
             .role("columnheader")
@@ -303,7 +302,8 @@ fn heads<S>(link: &Ties<S>, draw: &Draw<'_>) -> El {
         }
         let mut cell = head(label, COLUMN);
         if here {
-            cell = cell.border(
+            // The word needs the room of the padding.
+            cell = cell.px(space.hairline).border(
                 measures(kit).shape.line_strong,
                 kit.ext::<PlanningTokens>().today,
             );
@@ -315,6 +315,7 @@ fn heads<S>(link: &Ties<S>, draw: &Draw<'_>) -> El {
 
 /// The bar of a cell: the load from the left against the mark of the capacity.
 fn meter(kit: &Kit, sums: Bucket) -> El {
+    let high = Heights::of(kit).strip;
     let tokens = kit.ext::<PlanningTokens>();
     let layout = measures(kit);
     let width = COLUMN - 2.0 * layout.space.control;
@@ -332,13 +333,13 @@ fn meter(kit: &Kit, sums: Bucket) -> El {
         tokens.task
     };
     el().w(width)
-        .h(METER)
+        .h(high)
         .fill(kit.c.layer_02)
         .radius(layout.shape.small)
-        .child(el().w(long).h(METER).fill(color).absolute(0.0, 0.0))
+        .child(el().w(long).h(high).fill(color).absolute(0.0, 0.0))
         .child(
             el().w(layout.shape.line_strong)
-                .h(METER)
+                .h(high)
                 .fill(kit.c.text_base)
                 .absolute(LIMIT * width, 0.0),
         )
@@ -385,12 +386,14 @@ fn cell<S: 'static>(link: &Ties<S>, draw: &Draw<'_>, resource: usize, from: i64)
         .a11y_selected(cursor)
         .focusable(false)
         .w(COLUMN)
-        .h(ROW)
+        .h(link.high.resource)
         .justify_center()
         .items_center()
         .gap(layout.space.control)
         .fill(ground)
-        .on_press(TxHandler::new(move |s: &mut S, tx| {
+        .children(inside);
+    out = handled(link.live, out, |out| {
+        out.on_press(TxHandler::new(move |s: &mut S, tx| {
             let state = (press.get_mut)(s);
             tx.focus(format!("{}/grid", state.key), false);
             if state.row == resource && state.column_start(state.day, press.first) == from {
@@ -399,7 +402,7 @@ fn cell<S: 'static>(link: &Ties<S>, draw: &Draw<'_>, resource: usize, from: i64)
                 move_to(&press, s, resource, from, tx);
             }
         }))
-        .children(inside);
+    });
     let holds_current = state.current().is_some_and(|current| {
         let causes = state.loads().causes(state.plan(), resource, from, to);
         causes
@@ -421,6 +424,7 @@ fn cell<S: 'static>(link: &Ties<S>, draw: &Draw<'_>, resource: usize, from: i64)
 
 /// The name of a resource with its capacity.
 fn name_cell(draw: &Draw<'_>, resource: usize) -> El {
+    let high = Heights::of(draw.kit).resource;
     let (state, kit) = (draw.state, draw.kit);
     let messages = kit.ext::<Messages>();
     let space = measures(kit).space;
@@ -435,7 +439,7 @@ fn name_cell(draw: &Draw<'_>, resource: usize) -> El {
     }
     col()
         .w(NAMES)
-        .h(ROW)
+        .h(high)
         .justify_center()
         .px(space.control)
         .role("rowheader")
@@ -460,11 +464,14 @@ fn body<S: 'static>(link: &Ties<S>, draw: &Draw<'_>) -> El {
             .key(format!("{}/row/{resource}", draw.state.key))
             .role("row")
             .row_index(resource + 2)
-            .h(ROW)
+            .h(link.high.resource)
             .child(name_cell(draw, resource))
             .children(cells.collect::<Vec<_>>())
     });
     let rows = clip(col().w_full().h_full().children(rows.collect::<Vec<_>>()));
+    if !link.live {
+        return rows;
+    }
     let turn = link.clone();
     scroll_beside(rows, move |s: &mut S, input, tx| {
         if let crate::model::plot::PlotInput::Wheel { dx, dy, .. } = input {
@@ -574,6 +581,15 @@ impl<S: 'static> ResourceView<S> {
         .children(list(&self.link, state, kit))
     }
 
+    /// The cells alone, without handlers, for a story whose host has no state.
+    #[cfg(feature = "stories")]
+    pub(super) fn picture(mut self, state: &ResourceState, kit: &Kit) -> El {
+        self.link.dressed(kit);
+        self.link.live = false;
+        let link = self.link.clone();
+        self.grid(state, kit, link)
+    }
+
     fn grid(&self, state: &ResourceState, kit: &Kit, link: Ties<S>) -> El {
         let step = state.step();
         let left = state.column_start(state.left.floor() as i64, link.first);
@@ -584,21 +600,25 @@ impl<S: 'static> ResourceView<S> {
             columns: (0..state.columns_shown() as i64)
                 .map(|i| left + i * step)
                 .collect(),
-            rows: top..(top + state.rows_shown()).min(state.count()),
+            rows: top..(top + state.rows_in(link.high.resource)).min(state.count()),
         };
         let count = state.count().to_string();
         let summary = fill(&link.messages.plan_resources, &[("count", &count)]);
-        let measure = link.clone();
-        // The room of the cells is that of the body, without the names.
-        let room = el()
+        let mut room = el()
             .grow(1.0)
             .self_stretch()
             .min_h(0.0)
-            .child(body(&link, &draw).absolute(0.0, 0.0).w_full().h_full())
-            .on_layout_tx(move |s: &mut S, [_, _, width, height], _| {
-                (measure.get_mut)(s).resize([(width - NAMES).max(0.0), height]);
-            });
-        let keys_of = link.clone();
+            .child(body(&link, &draw).absolute(0.0, 0.0).w_full().h_full());
+        let measure = link.clone();
+        room = handled(link.live, room, |room| {
+            // The room of the cells is that of the body, without the names.
+            room.on_layout_tx(move |s: &mut S, [_, _, width, height], _| {
+                let size = [(width - NAMES).max(0.0), height];
+                (measure.get_mut)(s).resize(size, measure.high.resource);
+            })
+        });
+        // No higher than its rows, so that the list of a cell stands right below them.
+        let most = link.high.head + state.count() as f32 * link.high.resource;
         let mut grid = col()
             .key(format!("{}/grid", state.key))
             .role("grid")
@@ -609,9 +629,13 @@ impl<S: 'static> ResourceView<S> {
             .grow(1.0)
             .self_stretch()
             .min_h(0.0)
-            .on_key(move |s: &mut S, event, tx| keys(&keys_of, s, event, tx))
+            .max_h(most)
             .child(heads(&link, &draw))
             .child(room);
+        let keys_of = link.clone();
+        grid = handled(link.live, grid, |grid| {
+            grid.on_key(move |s: &mut S, event, tx| keys(&keys_of, s, event, tx))
+        });
         let from = state.column_start(state.day, link.first);
         if draw.rows.contains(&state.row)
             && draw.columns.contains(&from)

@@ -5,8 +5,8 @@ use rune_kit::Kit;
 
 use super::calendar_state::{CalendarEvent, CalendarMode, CalendarState};
 use super::common::{
-    Emit, Entry, Link, ListAction, PAGE, month_of, say, shell, some_titles, task_list, toolbar,
-    weekday_name,
+    Emit, Entry, Link, ListAction, PAGE, handled, month_of, say, shell, some_titles, task_list,
+    toolbar, weekday_name,
 };
 use super::parts::{button, words};
 use super::text::Dates;
@@ -17,11 +17,6 @@ use crate::view::messages::{Messages, fill};
 use crate::view::patterns::loadable;
 use crate::view::render::clip;
 use crate::view::tokens::{ChartTokens, PlanningTokens, measures};
-
-/// The heights of the header, of the line of the day numbers and of a line of bars.
-const HEAD: f32 = 24.0;
-const NUMBER: f32 = 20.0;
-const LANE: f32 = 20.0;
 
 type Ties<S> = Link<S, CalendarState, CalendarEvent>;
 
@@ -68,7 +63,7 @@ fn day_name<S>(link: &Ties<S>, state: &CalendarState, day: i64, item: &DayItem) 
         let count = item.all.len().to_string();
         let count = fill(&messages.plan_count, &[("count", &count)]);
         let titles = item.all.iter().map(|&at| title(state, at));
-        name = format!("{name}, {count}: {}", some_titles(titles, messages));
+        name = format!("{name}, {count}, {}", some_titles(titles, messages));
     }
     name
 }
@@ -255,7 +250,7 @@ fn heads<S>(link: &Ties<S>, draw: &Draw<'_>) -> El {
         let name = weekday_name(link.first + column, &link.messages);
         col()
             .w(draw.width)
-            .h(HEAD)
+            .h(link.high.head)
             .justify_center()
             .px(space.control)
             .role("columnheader")
@@ -291,7 +286,10 @@ fn cell<S: 'static>(
         number = number.color(kit.c.text_muted);
     }
     let today = link.today.is_some_and(|t| t.day_number() == day);
-    let mut head = row().h(NUMBER).items_center().px(layout.space.control);
+    let mut head = row()
+        .h(link.high.title)
+        .items_center()
+        .px(layout.space.control);
     if today {
         let mark = words(kit, format!("● {}", link.messages.gantt_today));
         head = head.gap(layout.space.control).child(number).child(
@@ -317,32 +315,34 @@ fn cell<S: 'static>(
         .w(draw.width)
         .h(draw.height)
         .fill(ground)
-        .on_press(TxHandler::new(move |s: &mut S, tx| {
+        .child(head);
+    out = handled(link.live, out, |out| {
+        out.on_press(TxHandler::new(move |s: &mut S, tx| {
             let state = (press.get_mut)(s);
             tx.focus(format!("{}/grid", state.key), false);
             move_to(&press, s, day, tx);
         }))
-        .child(head);
+    });
     if item.hidden > 0 {
         let count = item.hidden.to_string();
         let more = fill(&link.messages.plan_more, &[("count", &count)]);
         let open_day = link.clone();
-        let top = NUMBER + draw.lanes.saturating_sub(1) as f32 * LANE;
-        out = out.child(
-            row()
-                .key(format!("{}/more/{day}", state.key))
-                .focusable(false)
-                .w(draw.width)
-                .h(LANE)
-                .items_center()
-                .px(layout.space.control)
-                .a11y_hidden()
-                .on_press(TxHandler::new(move |s: &mut S, tx| {
-                    open(&open_day, s, day, false, tx);
-                }))
-                .child(words(kit, more).color(kit.c.text_accent))
-                .absolute(0.0, top),
-        );
+        let top = link.high.title + draw.lanes.saturating_sub(1) as f32 * link.high.lane;
+        let mut hidden = row()
+            .key(format!("{}/more/{day}", state.key))
+            .focusable(false)
+            .w(draw.width)
+            .h(link.high.lane)
+            .items_center()
+            .px(layout.space.control)
+            .a11y_hidden()
+            .child(words(kit, more).color(kit.c.text_accent));
+        hidden = handled(link.live, hidden, |hidden| {
+            hidden.on_press(TxHandler::new(move |s: &mut S, tx| {
+                open(&open_day, s, day, false, tx);
+            }))
+        });
+        out = out.child(hidden.absolute(0.0, top));
     }
     if state.day == day {
         out.border(layout.shape.line_strong, kit.c.border_focus)
@@ -387,17 +387,19 @@ fn bar<S: 'static>(link: &Ties<S>, draw: &Draw<'_>, week: i64, segment: Segment)
         .focusable(false)
         .a11y_hidden()
         .w(width.max(0.0))
-        .h(LANE - inset)
+        .h(link.high.lane - inset)
         .items_center()
         .gap(layout.space.control)
         .radius(layout.shape.small)
         .fill(kit.c.layer_02)
-        .on_press(TxHandler::new(move |s: &mut S, tx| {
+        .children(inside);
+    out = handled(link.live, out, |out| {
+        out.on_press(TxHandler::new(move |s: &mut S, tx| {
             let state = (press.get_mut)(s);
             tx.focus(format!("{}/grid", state.key), false);
             choose(&press, s, id.clone(), tx);
         }))
-        .children(inside);
+    });
     if current {
         let selection = kit.ext::<ChartTokens>().selection;
         out = out
@@ -406,7 +408,7 @@ fn bar<S: 'static>(link: &Ties<S>, draw: &Draw<'_>, week: i64, segment: Segment)
     }
     out.absolute(
         f32::from(segment.column) * draw.width + inset,
-        NUMBER + segment.lane as f32 * LANE,
+        link.high.title + segment.lane as f32 * link.high.lane,
     )
 }
 
@@ -526,12 +528,22 @@ impl<S: 'static> CalendarView<S> {
         .children(list(&self.link, state, kit))
     }
 
+    /// The days alone, without handlers, for a story whose host has no state.
+    #[cfg(feature = "stories")]
+    pub(super) fn picture(mut self, state: &CalendarState, kit: &Kit) -> El {
+        self.link.dressed(kit);
+        self.link.live = false;
+        self.grid(state, kit)
+    }
+
     fn grid(&self, state: &CalendarState, kit: &Kit) -> El {
         let link = self.link.clone();
         let weeks = state.weeks(link.first);
         let width = (state.size[0] / 7.0).floor();
         let height = (state.size[1] / weeks.len().max(1) as f32).floor();
-        let lanes = ((height - NUMBER) / LANE).floor().max(1.0) as usize;
+        let lanes = ((height - link.high.title) / link.high.lane)
+            .floor()
+            .max(1.0) as usize;
         let draw = Draw {
             state,
             kit,
@@ -550,18 +562,15 @@ impl<S: 'static> CalendarView<S> {
         } else {
             Vec::new()
         };
+        let mut room = el().grow(1.0).self_stretch().min_h(0.0).child(clip(
+            col().absolute(0.0, 0.0).w_full().h_full().children(shown),
+        ));
         let measure = link.clone();
-        let room = el()
-            .grow(1.0)
-            .self_stretch()
-            .min_h(0.0)
-            .child(clip(
-                col().absolute(0.0, 0.0).w_full().h_full().children(shown),
-            ))
-            .on_layout_tx(move |s: &mut S, [_, _, width, height], _| {
+        room = handled(link.live, room, |room| {
+            room.on_layout_tx(move |s: &mut S, [_, _, width, height], _| {
                 (measure.get_mut)(s).size = [width, height];
-            });
-        let keys_of = link.clone();
+            })
+        });
         let mut grid = col()
             .key(format!("{}/grid", state.key))
             .role("grid")
@@ -571,9 +580,12 @@ impl<S: 'static> CalendarView<S> {
             .grow(1.0)
             .self_stretch()
             .min_h(0.0)
-            .on_key(move |s: &mut S, event, tx| keys(&keys_of, s, event, tx))
             .child(heads(&link, &draw))
             .child(room);
+        let keys_of = link.clone();
+        grid = handled(link.live, grid, |grid| {
+            grid.on_key(move |s: &mut S, event, tx| keys(&keys_of, s, event, tx))
+        });
         if width > 0.0 {
             grid = grid.active_descendant(format!("{}/day/{}", state.key, state.day));
         }

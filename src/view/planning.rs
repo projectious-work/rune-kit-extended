@@ -24,6 +24,8 @@ mod resource_state;
 mod roadmap;
 mod roadmap_state;
 mod state;
+#[cfg(feature = "stories")]
+mod story;
 mod text;
 mod words;
 
@@ -36,3 +38,5 @@ pub use resource_state::{BucketSize, ResourceEvent, ResourceState};
 pub use roadmap::RoadmapView;
 pub use roadmap_state::{RoadmapEvent, RoadmapLevel, RoadmapState};
 pub use state::{GanttEvent, GanttState, Zoom};
+#[cfg(feature = "stories")]
+pub(in crate::view) use story::{story_calendar, story_resources, story_roadmap};

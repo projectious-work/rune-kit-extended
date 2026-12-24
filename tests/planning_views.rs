@@ -14,13 +14,14 @@ use rune_kit_extended::rune::render::cpu_boot::{CpuPainter, Scene, Target};
 use rune_kit_extended::rune::{
     Cx, El, Env, Key, KeyEvent, Mods, Runtime, WheelEvent, col, el, row,
 };
-use rune_kit_extended::rune_kit::Kit;
+use rune_kit_extended::rune_kit::{Kit, KitExt};
 use rune_kit_extended::view::messages::Locale;
 use rune_kit_extended::view::planning::{
     BucketSize, CalendarEvent, CalendarMode, CalendarState, CalendarView, GanttState,
     ResourceEvent, ResourceState, ResourceView, RoadmapEvent, RoadmapLevel, RoadmapState,
     RoadmapView,
 };
+use rune_kit_extended::view::tokens::{Density, Design};
 use serde_json::Value;
 
 const SIZE: (u32, u32) = (1000, 600);
@@ -42,10 +43,17 @@ struct App {
     data: Loadable<()>,
     sunday: bool,
     dark: bool,
+    density: Option<Density>,
+    touch: bool,
 }
 
 fn kit(app: &App) -> Kit {
-    let kit = Kit::neutral(app.dark);
+    let mut kit = Kit::neutral(app.dark).with_touch_controls(app.touch);
+    if let Some(density) = app.density {
+        kit = Design::derive(&kit)
+            .with_density(density)
+            .apply(kit.clone());
+    }
     if app.sunday {
         kit.with_ext(Locale::default().first_day_of_week(Weekday::Sunday))
     } else {
@@ -159,6 +167,8 @@ fn app_of(shown: Shown, plan: &Plan) -> App {
         data: Loadable::Ready(()),
         sunday: false,
         dark: false,
+        density: None,
+        touch: false,
     }
 }
 
@@ -284,7 +294,7 @@ fn plv020_plv022_cells_say_load_capacity_and_conflicts() {
     assert_eq!(names(&rt, "grid"), ["Team"]);
     assert_eq!(
         named(&rt, "row-header", "Ana"),
-        "Ana Ruiz, 8 h per day, 1 without dates"
+        "Ana Ruiz, 8 h per day, without dates: 1"
     );
 }
 
@@ -328,7 +338,7 @@ fn plv008_plv020_weeks_start_where_the_host_says() {
     assert_eq!(events(&mut rt), ["BucketChanged(Week)"]);
     assert_eq!(
         named(&rt, "grid-cell", "Ana Ruiz, week of 2026-03-02"),
-        "Ana Ruiz, week of 2026-03-02, 32 h of 40 h, over-allocated on 2 days, \
+        "Ana Ruiz, week of 2026-03-02, 32 h of 40 h, over-allocated days: 2, \
          from Research, Mockups, Review"
     );
     rt.state.sunday = true;
@@ -373,7 +383,7 @@ fn plv030_plv031_plv034_a_month_of_weeks() {
     assert_eq!(names(&rt, "column-header")[0], "Mon");
     assert_eq!(
         named(&rt, "grid-cell", "Sat 2026-03-07"),
-        "Sat 2026-03-07, non-working day, 2 tasks: Mockups, Icons"
+        "Sat 2026-03-07, non-working day, Tasks: 2, Mockups, Icons"
     );
     assert!(
         rt.presented(&bar(march(2))).is_some(),
@@ -401,7 +411,7 @@ fn plv032_plv033_more_than_fits_is_counted_and_reached_by_keyboard() {
     }
     assert_eq!(
         said(&mut rt),
-        "Thu 2026-03-05, 6 tasks: Research, Mockups, Icons and 3 more"
+        "Thu 2026-03-05, Tasks: 6, Research, Mockups, Icons and 3 more"
     );
     assert_eq!(rt.state.calendar.day(), Some(march(5)));
     press(&mut rt, Key::Enter);
@@ -619,6 +629,61 @@ fn plv051_selection_passes_between_the_views_and_the_gantt_view() {
     assert_eq!(app.roadmap.current(), Some(&chosen));
     assert!(!app.calendar.go_to(&id("nobody")));
     assert_eq!(app.resources.bucket(), BucketSize::Day);
+}
+
+// --- Density, touch, layout ---
+
+#[test]
+fn plv057_rows_follow_the_density_and_the_touch_target() {
+    let tall = |shown, density, touch, key: &str| {
+        let mut app = app_of(shown, &plan());
+        (app.density, app.touch) = (density, touch);
+        let mut rt = run(app);
+        // A week has the room for bars that a low month has not on touch.
+        if shown == Shown::Calendar {
+            click(&mut rt, "cal/toolbar/week");
+            for _ in 0..60 {
+                rt.invalidate();
+                rt.frame(1.0 / 60.0);
+            }
+        }
+        rt.presented(key).unwrap_or_else(|| panic!("no {key}")).0[3]
+    };
+    let cell = format!("res/cell/ana/{}", march(2).day_number());
+    let cell = |density, touch| tall(Shown::Resources, density, touch, &cell);
+    assert!((cell(None, false) - 48.0).abs() < 0.5);
+    assert!((cell(Some(Density::Comfortable), false) - 72.0).abs() < 0.5);
+    assert!(cell(None, true) >= 88.0);
+    let bar = format!("cal/bar/research/{}", march(2).day_number());
+    let bar = |density, touch| tall(Shown::Calendar, density, touch, &bar);
+    assert!(bar(Some(Density::Comfortable), false) > bar(None, false));
+    assert!(bar(None, true) >= 40.0);
+    let mark = |density, touch| tall(Shown::Roadmap, density, touch, "road/mark/0/research");
+    assert!(mark(Some(Density::Comfortable), false) > mark(None, false));
+    assert!(mark(None, true) >= 44.0);
+}
+
+#[test]
+fn plv023_the_list_stands_right_below_the_rows() {
+    let mut rt = start(Shown::Resources);
+    tab_to(&mut rt, "res/grid");
+    press(&mut rt, Key::Enter);
+    let last = format!("res/cell/rig/{}", march(2).day_number());
+    let [_, top, _, height] = rt.presented(&last).unwrap().0;
+    let [_, list, ..] = rt.presented("res/list").unwrap().0;
+    assert!(
+        (0.0..=12.0).contains(&(list - top - height)),
+        "{list} {top} {height}"
+    );
+}
+
+#[test]
+fn plv052_today_has_a_name_on_the_roadmap() {
+    let mut app = app_of(Shown::Roadmap, &plan());
+    app.today = Some(march(20));
+    let rt = run(app);
+    assert!(rt.presented("road/today").is_some());
+    assert_eq!(names(&rt, "image"), ["Today, 2026-03-20"]);
 }
 
 // --- Pictures ---

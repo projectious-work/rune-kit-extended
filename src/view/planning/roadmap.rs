@@ -3,7 +3,7 @@
 use rune::{El, Key, KeyEvent, Tx, TxHandler, col, el, row};
 use rune_kit::Kit;
 
-use super::common::{Emit, Link, month_of, say, shell, toolbar};
+use super::common::{Emit, Link, handled, month_of, say, shell, toolbar};
 use super::parts::{button, words};
 use super::roadmap_state::{RoadmapEvent, RoadmapLevel, RoadmapState};
 use super::text::{Dates, when};
@@ -16,12 +16,8 @@ use crate::view::patterns::loadable;
 use crate::view::render::{clip, scroll_beside};
 use crate::view::tokens::{ChartTokens, PlanningTokens, measures};
 
-/// The width of the names of the lanes and the heights of the header, a row and a bar.
+/// The width of the names of the lanes.
 const LANES: f32 = 140.0;
-const HEAD: f32 = 24.0;
-pub(super) const ROW: f32 = 40.0;
-const TITLE: f32 = 22.0;
-const STRIP: f32 = 8.0;
 
 type Ties<S> = Link<S, RoadmapState, RoadmapEvent>;
 
@@ -68,6 +64,7 @@ fn mark_name<S>(link: &Ties<S>, state: &RoadmapState, row: &RoadRow, mark: &Mark
 /// Makes the mark there current, says it and reports it.
 fn move_to<S: 'static>(link: &Ties<S>, s: &mut S, at: (usize, usize), tx: &mut Tx) {
     let state = (link.get_mut)(s);
+    state.row_height = link.high.road;
     let before = state.current.clone();
     let Some(id) = state.select(at) else {
         return;
@@ -273,13 +270,13 @@ fn heads<S>(link: &Ties<S>, state: &RoadmapState, kit: &Kit) -> El {
     let axis = clip(
         el().grow(1.0)
             .min_w(0.0)
-            .h(HEAD)
+            .h(link.high.head)
             .a11y_hidden()
             .children(labels.collect::<Vec<_>>()),
     );
     row()
         .self_stretch()
-        .child(el().w(LANES).h(HEAD))
+        .child(el().w(LANES).h(link.high.head))
         .child(axis)
 }
 
@@ -309,10 +306,10 @@ fn mark_el<S: 'static>(
         task.title().to_owned()
     };
     let strip = if milestone {
-        el().h(STRIP)
+        el().h(link.high.strip)
     } else {
         el().w(long.max(layout.shape.line_strong))
-            .h(STRIP)
+            .h(link.high.strip)
             .radius(layout.shape.small)
             .fill(tokens.task)
     };
@@ -324,9 +321,33 @@ fn mark_el<S: 'static>(
         .a11y_selected(current)
         .focusable(false)
         .w(width.max(0.0))
-        .h(ROW - layout.space.control)
-        .justify_center()
-        .on_press(TxHandler::new(move |s: &mut S, tx| {
+        .h(link.high.road - layout.space.control)
+        .justify_center();
+    // The ground of the title breaks the lines of the units and of today behind it.
+    let mut name = row().min_w(0.0);
+    if current {
+        // An opaque ground under the tint, so that no line shows through the mark.
+        let selection = kit.ext::<ChartTokens>().selection;
+        let tint = el()
+            .w_full()
+            .h_full()
+            .fill(selection.alpha(selection.a * 0.2));
+        out = out
+            .fill(kit.c.bg_base)
+            .border(layout.shape.line_strong, kit.c.border_focus)
+            .child(tint.absolute(0.0, 0.0));
+    } else {
+        name = name.fill(kit.c.bg_base);
+    }
+    let line_of_title = row()
+        .h(link.high.title)
+        .items_center()
+        .px(layout.space.control)
+        .a11y_hidden()
+        .child(name.child(words(kit, title).truncate().min_w(0.0)));
+    out = out.child(line_of_title).child(strip.a11y_hidden());
+    handled(link.live, out, |out| {
+        out.on_press(TxHandler::new(move |s: &mut S, tx| {
             let state = (press.get_mut)(s);
             tx.focus(format!("{}/grid", state.key), false);
             if state.current_at() == Some((row_at, mark_at)) {
@@ -337,22 +358,7 @@ fn mark_el<S: 'static>(
                 move_to(&press, s, (row_at, mark_at), tx);
             }
         }))
-        .child(
-            row()
-                .h(TITLE)
-                .items_center()
-                .px(layout.space.control)
-                .a11y_hidden()
-                .child(words(kit, title).truncate().grow(1.0).min_w(0.0)),
-        )
-        .child(strip.a11y_hidden());
-    if current {
-        let selection = kit.ext::<ChartTokens>().selection;
-        out = out
-            .fill(selection.alpha(selection.a * 0.2))
-            .border(layout.shape.line_strong, kit.c.border_focus);
-    }
-    out
+    })
 }
 
 /// One row: the name of its lane where the lane begins, and the marks in the shown time.
@@ -362,7 +368,7 @@ fn row_el<S: 'static>(link: &Ties<S>, state: &RoadmapState, kit: &Kit, at: usize
     // The lane is named where it begins, and at the top where it began before.
     let mut name = row()
         .w(LANES)
-        .h(ROW)
+        .h(link.high.road)
         .items_center()
         .px(layout.space.control);
     if line.number == 0 || top {
@@ -392,7 +398,7 @@ fn row_el<S: 'static>(link: &Ties<S>, state: &RoadmapState, kit: &Kit, at: usize
     let axis = clip(
         el().grow(1.0)
             .min_w(0.0)
-            .h(ROW)
+            .h(link.high.road)
             .children(marks.collect::<Vec<_>>()),
     );
     let lines = if line.number == 0 {
@@ -404,10 +410,16 @@ fn row_el<S: 'static>(link: &Ties<S>, state: &RoadmapState, kit: &Kit, at: usize
         .key(format!("{}/row/{at}", state.key))
         .role("row")
         .row_index(at + 1)
-        .h(ROW)
+        .h(link.high.road)
         .self_stretch()
         .child(el().h(lines).self_stretch().fill(kit.c.border_muted))
-        .child(row().h(ROW - lines).child(name).child(axis))
+        .child(row().h(link.high.road - lines).child(name).child(axis))
+}
+
+/// What assistive technology reads of today.
+fn today_name<S>(link: &Ties<S>, day: Date) -> String {
+    let date = (link.dates)(day);
+    fill(&link.messages.plan_today_on, &[("date", &date)])
 }
 
 /// The shown rows, with the lines of the units and of today behind them.
@@ -415,8 +427,8 @@ fn body<S: 'static>(link: &Ties<S>, state: &RoadmapState, kit: &Kit) -> El {
     let layout = measures(kit);
     let tokens = kit.ext::<PlanningTokens>();
     let top = (state.top.floor() as usize).min(state.rows().len());
-    let end = (top + state.rows_shown()).min(state.rows().len());
-    let height = (end - top) as f32 * ROW;
+    let end = (top + state.rows_in(link.high.road)).min(state.rows().len());
+    let height = (end - top) as f32 * link.high.road;
     let line = |at: f32, width: f32, color| {
         (at >= 0.0 && at <= state.size[0]).then(|| {
             el().w(width)
@@ -433,9 +445,18 @@ fn body<S: 'static>(link: &Ties<S>, state: &RoadmapState, kit: &Kit) -> El {
             line(at, layout.shape.line, kit.c.border_muted)
         })
         .collect();
-    let today = link.today.and_then(|d| {
-        let at = x(state, d.day_number() * DAY_MS + DAY_MS / 2);
-        line(at, layout.shape.line_strong, tokens.today)
+    let today = link.today.and_then(|day| {
+        let at = x(state, day.day_number() * DAY_MS + DAY_MS / 2);
+        let shown = at >= 0.0 && at <= state.size[0];
+        shown.then(|| {
+            el().key(format!("{}/today", state.key))
+                .role("img")
+                .label(today_name(link, day))
+                .w(layout.shape.line_strong)
+                .h(height)
+                .fill(tokens.today)
+                .absolute(LANES + at, 0.0)
+        })
     });
     let rows = (top..end).map(|at| row_el(link, state, kit, at, at == top));
     let all = el()
@@ -449,12 +470,15 @@ fn body<S: 'static>(link: &Ties<S>, state: &RoadmapState, kit: &Kit) -> El {
                 .w_full()
                 .children(rows.collect::<Vec<_>>()),
         );
+    if !link.live {
+        return clip(all);
+    }
     let turn = link.clone();
     scroll_beside(clip(all), move |s: &mut S, input, tx| {
         if let PlotInput::Wheel { dx, dy, .. } = input {
             let state = (turn.get)(s);
             let left = state.left - f64::from(dx) * state.ms_per_point();
-            let top = state.top - f64::from(dy / ROW);
+            let top = state.top - f64::from(dy / turn.high.road);
             scroll(&turn, s, left, top, tx);
         }
     })
@@ -517,35 +541,52 @@ impl<S: 'static> RoadmapView<S> {
         root.child(self.grid(state, kit))
     }
 
+    /// The lanes alone, without handlers, for a story whose host has no state.
+    #[cfg(feature = "stories")]
+    pub(super) fn picture(mut self, state: &RoadmapState, kit: &Kit) -> El {
+        self.link.dressed(kit);
+        self.link.live = false;
+        self.grid(state, kit)
+    }
+
     fn grid(&self, state: &RoadmapState, kit: &Kit) -> El {
         let link = self.link.clone();
         let count = state.lanes().len().to_string();
-        let measure = link.clone();
-        let room = el()
+        let mut room = el()
             .grow(1.0)
             .self_stretch()
             .min_h(0.0)
-            .child(body(&link, state, kit).absolute(0.0, 0.0).w_full().h_full())
-            .on_layout_tx(move |s: &mut S, [_, _, width, height], _| {
-                (measure.get_mut)(s).resize([(width - LANES).max(0.0), height]);
-            });
-        let keys_of = link.clone();
+            .child(body(&link, state, kit).absolute(0.0, 0.0).w_full().h_full());
+        let measure = link.clone();
+        room = handled(link.live, room, |room| {
+            room.on_layout_tx(move |s: &mut S, [_, _, width, height], _| {
+                let size = [(width - LANES).max(0.0), height];
+                (measure.get_mut)(s).resize(size, measure.high.road);
+            })
+        });
+        let mut summary = fill(&link.messages.plan_lanes, &[("count", &count)]);
+        if let Some(today) = link.today {
+            summary = format!("{summary}, {}", today_name(&link, today));
+        }
         let mut grid = col()
             .key(format!("{}/grid", state.key))
             .role("grid")
             .label(self.name.clone())
-            .description(fill(&link.messages.plan_lanes, &[("count", &count)]))
+            .description(summary)
             .row_count(state.rows().len())
             .focusable(true)
             .grow(1.0)
             .self_stretch()
             .min_h(0.0)
-            .on_key(move |s: &mut S, event, tx| keys(&keys_of, s, event, tx))
             .child(heads(&link, state, kit))
             .child(room);
+        let keys_of = link.clone();
+        grid = handled(link.live, grid, |grid| {
+            grid.on_key(move |s: &mut S, event, tx| keys(&keys_of, s, event, tx))
+        });
         let top = state.top.floor() as usize;
         if let Some((row, mark)) = state.current_at()
-            && (top..top + state.rows_shown()).contains(&row)
+            && (top..top + state.rows_in(link.high.road)).contains(&row)
         {
             let task = &state.plan().tasks()[state.rows()[row].marks[mark].task];
             grid = grid.active_descendant(format!("{}/mark/{row}/{}", state.key, task.id()));

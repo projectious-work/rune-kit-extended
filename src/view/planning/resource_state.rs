@@ -61,6 +61,8 @@ pub struct ResourceState {
     pub(super) top: f64,
     /// The room of the cells, zero until it is laid out.
     pub(super) size: [f32; 2],
+    /// The height of a resource, of the `Kit` of the last build.
+    pub(super) row_height: f32,
     pub(super) current: Option<Id>,
     /// Whether the tasks of the cursor's cell are listed, and which page of them.
     pub(super) open: bool,
@@ -86,6 +88,7 @@ impl ResourceState {
             left: day as f64,
             top: 0.0,
             size: [0.0, 0.0],
+            row_height: 0.0,
             current: None,
             open: false,
             page: 0,
@@ -195,7 +198,16 @@ impl ResourceState {
     }
 
     pub(super) fn rows_shown(&self) -> usize {
-        (self.size[1] / super::resource::ROW).floor().max(0.0) as usize
+        self.rows_in(self.row_height)
+    }
+
+    /// How many resources of this height fit.
+    pub(super) fn rows_in(&self, height: f32) -> usize {
+        if height <= 0.0 {
+            return 0;
+        }
+        // A room of exactly some rows must not lose one to rounding.
+        (self.size[1] / height + 0.01).floor().max(0.0) as usize
     }
 
     /// Scrolls so that the cursor is in the shown part.
@@ -213,9 +225,10 @@ impl ResourceState {
     }
 
     /// Takes the room of the cells; a resource gone to before the first layout is shown now.
-    pub(super) fn resize(&mut self, size: [f32; 2]) {
+    pub(super) fn resize(&mut self, size: [f32; 2], row_height: f32) {
         let first = self.size[1] <= 0.0;
         self.size = size;
+        self.row_height = row_height;
         if first {
             self.reveal_row();
         }

@@ -483,11 +483,11 @@ messages! {
     /// What a resource can work on a working day.
     plan_per_day: "{amount} per day",
     /// The assignments of a resource whose tasks have no days.
-    plan_without_days: "{count} without dates",
+    plan_without_days: "without dates: {count}",
     /// The header of the column of the resources.
     plan_resource: "Resource",
     /// The summary of a resource view.
-    plan_resources: "{count} resources",
+    plan_resources: "Resources: {count}",
     /// The name of a cell of a resource view.
     plan_cell: "{name}, {when}, {load} of {capacity}",
     /// The cell of a week, by its first day.
@@ -495,7 +495,7 @@ messages! {
     /// How much more work than capacity a day has.
     plan_over: "over-allocated by {amount}",
     /// How many days of a week are over-allocated.
-    plan_over_days: "over-allocated on {count} days",
+    plan_over_days: "over-allocated days: {count}",
     /// The tasks that load a cell.
     plan_from: "from {list}",
     /// The entries that a name leaves out.
@@ -509,7 +509,7 @@ messages! {
     /// The tasks of a day that have no bar.
     plan_more: "+{count} more",
     /// The number of tasks of a day.
-    plan_count: "{count} tasks",
+    plan_count: "Tasks: {count}",
     /// The title of the list of the tasks of a day.
     plan_day_list: "Tasks on {date}",
     /// The lane of the tasks below no summary task.
@@ -517,7 +517,9 @@ messages! {
     /// The name of a task or milestone of a roadmap.
     plan_mark: "{title}, {kind}, {when}, lane {lane}",
     /// The summary of a roadmap.
-    plan_lanes: "{count} lanes",
+    plan_lanes: "Lanes: {count}",
+    /// Today, by its date, on a roadmap.
+    plan_today_on: "Today, {date}",
 }
 
 impl KitExt for Messages {

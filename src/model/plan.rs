@@ -24,6 +24,8 @@ mod tests;
 #[cfg(test)]
 mod tests_edit;
 #[cfg(test)]
+mod tests_props;
+#[cfg(test)]
 mod tests_views;
 
 pub use edit::{Part, PlanChange, shift};
