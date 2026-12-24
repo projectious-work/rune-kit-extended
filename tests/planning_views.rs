@@ -45,6 +45,7 @@ struct App {
     dark: bool,
     density: Option<Density>,
     touch: bool,
+    pending: Vec<Id>,
 }
 
 fn kit(app: &App) -> Kit {
@@ -66,6 +67,7 @@ fn view(app: &App, _: &mut Cx<App>) -> El {
     let inner = match app.shown {
         Shown::Resources => {
             let view = ResourceView::new("Team", |a: &App| &a.resources, |a| &mut a.resources)
+                .pending(app.pending.clone())
                 .data(app.data.clone())
                 .on_event(|a: &mut App, e: ResourceEvent, _| a.events.push(format!("{e:?}")));
             app.today
@@ -75,6 +77,7 @@ fn view(app: &App, _: &mut Cx<App>) -> El {
         }
         Shown::Calendar => {
             let view = CalendarView::new("Month", |a: &App| &a.calendar, |a| &mut a.calendar)
+                .pending(app.pending.clone())
                 .data(app.data.clone())
                 .on_event(|a: &mut App, e: CalendarEvent, _| a.events.push(format!("{e:?}")));
             app.today
@@ -84,6 +87,7 @@ fn view(app: &App, _: &mut Cx<App>) -> El {
         }
         Shown::Roadmap => {
             let view = RoadmapView::new("Roadmap", |a: &App| &a.roadmap, |a| &mut a.roadmap)
+                .pending(app.pending.clone())
                 .data(app.data.clone())
                 .on_event(|a: &mut App, e: RoadmapEvent, _| a.events.push(format!("{e:?}")));
             app.today
@@ -169,6 +173,7 @@ fn app_of(shown: Shown, plan: &Plan) -> App {
         dark: false,
         density: None,
         touch: false,
+        pending: Vec::new(),
     }
 }
 
@@ -265,6 +270,78 @@ fn tab_to(rt: &mut Runtime<App>, key: &str) {
         press(rt, Key::Tab);
     }
     panic!("{key} is no tab stop");
+}
+
+// --- Tasks that wait for an answer ---
+
+fn waiting(shown: Shown) -> Runtime<App> {
+    let mut app = app_of(shown, &plan());
+    app.pending = vec![id("research")];
+    run(app)
+}
+
+#[test]
+fn rka085_resource_cells_and_their_causes_name_pending_tasks() {
+    let mut rt = waiting(Shown::Resources);
+    assert_eq!(
+        named(&rt, "grid-cell", "Ana Ruiz, 2026-03-02"),
+        "Ana Ruiz, 2026-03-02, 4 h of 8 h, pending: 1"
+    );
+    assert_eq!(
+        named(&rt, "grid-cell", "Test rig, 2026-03-02"),
+        "Test rig, 2026-03-02, 0 h of 24 h"
+    );
+    tab_to(&mut rt, "res/grid");
+    press(&mut rt, Key::Enter);
+    let buttons = names(&rt, "button");
+    assert!(
+        buttons.iter().any(|n| n == "Research: 4 h, pending"),
+        "{buttons:?}"
+    );
+}
+
+#[test]
+fn rka085_calendar_days_and_their_list_name_pending_tasks() {
+    let mut rt = waiting(Shown::Calendar);
+    let day = named(&rt, "grid-cell", "Mon 2026-03-02");
+    assert!(day.ends_with("Tasks: 1, Research, pending: 1"), "{day}");
+    tab_to(&mut rt, "cal/grid");
+    press(&mut rt, Key::Enter);
+    let buttons = names(&rt, "button");
+    assert!(
+        buttons.iter().any(|n| n == "Research, pending"),
+        "{buttons:?}"
+    );
+}
+
+#[test]
+fn rka085_roadmap_marks_name_pending_tasks() {
+    let rt = waiting(Shown::Roadmap);
+    let mark = named(&rt, "grid-cell", "Research");
+    assert!(mark.ends_with(", pending"), "{mark}");
+    assert!(!named(&rt, "grid-cell", "Mockups").contains("pending"));
+}
+
+/// The description of the first node of a role.
+fn description(node: &Value, role: &str) -> Option<String> {
+    match node {
+        Value::Object(map) if node["role"] == role => {
+            map.get("description")?.as_str().map(str::to_owned)
+        }
+        Value::Object(map) => map.values().find_map(|v| description(v, role)),
+        Value::Array(all) => all.iter().find_map(|v| description(v, role)),
+        _ => None,
+    }
+}
+
+#[test]
+fn plv053_the_calendar_grid_has_a_summary() {
+    let rt = start(Shown::Calendar);
+    let tree: Value = serde_json::from_str(&rt.accessibility_json().to_string()).unwrap();
+    assert_eq!(
+        description(&tree, "grid"),
+        Some("Mar 2026, Tasks: 10".into())
+    );
 }
 
 // --- J1: who is over-allocated ---
@@ -504,7 +581,12 @@ fn plv040_plv043_lanes_marks_and_keys() {
     typed(&mut rt, "-");
     assert_eq!(
         events(&mut rt),
-        ["LevelChanged(Quarter)", "LevelChanged(Year)"]
+        [
+            "LevelChanged(Quarter)",
+            "Scrolled",
+            "LevelChanged(Year)",
+            "Scrolled"
+        ]
     );
     typed(&mut rt, "+");
     typed(&mut rt, "+");

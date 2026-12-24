@@ -14,12 +14,13 @@ use rune_kit_extended::model::chart::{
 };
 use rune_kit_extended::rune::render::cpu_boot::{CpuPainter, Scene, Target};
 use rune_kit_extended::rune::{
-    Cx, El, Env, Key, KeyEvent, Mods, Runtime, ScrollSpec, col, el, row,
+    Cx, El, Env, Key, KeyEvent, Mods, Runtime, ScrollSpec, WheelEvent, col, el, row,
 };
 use rune_kit_extended::rune_kit::Kit;
 use rune_kit_extended::view::charts::{
     StatItem, StatisticalChart, StatisticalEvent, StatisticalState,
 };
+use rune_kit_extended::view::messages::Messages;
 use serde_json::Value;
 
 const SIZE: (u32, u32) = (800, 600);
@@ -605,6 +606,134 @@ fn pictures_in_light_and_dark() {
             let pixels = picture(&mut rt);
             save(&folder, &format!("{name}-table-{shade}.png"), &pixels);
         }
+    }
+}
+
+#[test]
+fn sta012_bins_of_different_widths_are_said() {
+    let spec = |edges: Vec<f64>| {
+        let values = some(&[1.0, 2.0, 3.0, 12.0]);
+        StatSpec::histogram("h", values, Binning::Edges(edges.into()))
+    };
+    let rt = run(app_of(spec(vec![0.0, 5.0, 25.0])));
+    let said = summary(&rt);
+    assert!(
+        said.contains("Bins differ in width; heights are counts."),
+        "{said}"
+    );
+    let Figures::Histogram(figures) = rt.state.chart.figures() else {
+        panic!("no histogram");
+    };
+    assert_eq!(figures.counts, [3, 1], "counts, not densities");
+    let rt = run(app_of(spec(vec![0.0, 10.0, 20.0])));
+    assert!(!summary(&rt).contains("differ in width"));
+}
+
+#[test]
+fn sta063_sta064_the_wheel_and_a_drag_move_the_range_along_x_only() {
+    let mut rt = run(app_of(pareto()));
+    let home = rt.state.chart.plot().viewport();
+    let [x, y] = at(&rt, 0.5, 0.5);
+    let wheel = |mods: Mods| WheelEvent::new(0.0, 100.0).at(x, y).mods(mods);
+    // Without the focus and without a modifier the wheel belongs to the page.
+    rt.wheel_event(wheel(Mods::default()));
+    settle(&mut rt);
+    assert_eq!(rt.state.chart.plot().viewport(), home);
+    let ctrl = Mods {
+        ctrl: true,
+        ..Mods::default()
+    };
+    rt.wheel_event(wheel(ctrl));
+    settle(&mut rt);
+    let zoomed = rt.state.chart.plot().viewport();
+    assert!(zoomed.x.end() - zoomed.x.start() < home.x.end() - home.x.start());
+    assert_eq!(zoomed.y, home.y);
+    // With the focus on the chart the wheel needs no modifier.
+    click_at(&mut rt, [x, y]);
+    rt.wheel_event(wheel(Mods::default()));
+    settle(&mut rt);
+    let closer = rt.state.chart.plot().viewport();
+    assert!(closer.x.end() - closer.x.start() < zoomed.x.end() - zoomed.x.start());
+    // A drag pans, and not past the data.
+    rt.pointer_move(x, y);
+    rt.pointer_down(x, y);
+    rt.pointer_move(x + 2_000.0, y + 100.0);
+    rt.pointer_up(x + 2_000.0, y + 100.0);
+    settle(&mut rt);
+    let dragged = rt.state.chart.plot().viewport();
+    assert_eq!(dragged.x.start(), home.x.start());
+    assert_eq!(dragged.y, home.y);
+    let width = |v: f64| (v * 1e9).round();
+    assert_eq!(
+        width(dragged.x.end() - dragged.x.start()),
+        width(closer.x.end() - closer.x.start())
+    );
+}
+
+#[test]
+fn sta073_texts_come_from_messages_and_values_from_the_host() {
+    let view = |app: &App, _: &mut Cx<App>| -> El {
+        let messages = Messages {
+            stat_count: "Anzahl".into(),
+            stat_empty: "Keine Daten.".into(),
+            ..Messages::default()
+        };
+        let kit = Kit::neutral(app.dark).with_ext(messages);
+        let chart = StatisticalChart::new(|a: &App| &a.chart, |a: &mut App| &mut a.chart)
+            .format_value(|v| format!("<{v}>"));
+        col().size(760.0, 520.0).child(chart.build(app, &kit))
+    };
+    let start = |spec| {
+        let mut rt = Runtime::new(app_of(spec), view, (800.0, 600.0), Env::new(false, 1.0));
+        rune_kit_extended::rune::render::cpu_boot::attach_text(&mut rt.text.atlas);
+        settle(&mut rt);
+        settle(&mut rt);
+        rt
+    };
+    let mut rt = start(histogram());
+    click(&mut rt, "chart/plot");
+    press(&mut rt, Key::Home);
+    let tip = texts(&rt, "chart%2Ftooltip");
+    assert_eq!(tip, ["<0> to <10>", "Anzahl: 2"]);
+    let rt = start(StatSpec::pareto("p", Vec::new()));
+    let said = summary(&rt);
+    assert!(said.contains("Keine Daten."), "{said}");
+}
+
+#[test]
+fn sta080_the_numbers_are_computed_only_when_the_data_change() {
+    let mut rt = run(app_of(histogram()));
+    let counts = |rt: &Runtime<App>| match rt.state.chart.figures() {
+        Figures::Histogram(figures) => figures.counts.as_ptr(),
+        _ => panic!("no histogram"),
+    };
+    let before = counts(&rt);
+    click(&mut rt, "chart/plot");
+    for key in [Key::Home, Key::Right, Key::PageDown] {
+        press(&mut rt, key);
+    }
+    for text in ["+", "-", "0", "t", "t"] {
+        typed(&mut rt, text);
+    }
+    assert_eq!(counts(&rt), before);
+    // New data: the old numbers are still there while the new ones are made.
+    rt.state.chart.set_spec(histogram()).unwrap();
+    assert_ne!(counts(&rt), before);
+}
+
+#[test]
+fn sta_loading_empty_and_failed_show_their_preset_instead_of_the_plot() {
+    for (data, words) in [
+        (Loadable::Loading, "Loading"),
+        (Loadable::Empty, "Nothing here yet"),
+        (Loadable::Failed("no answer".to_owned()), "no answer"),
+    ] {
+        let mut app = app_of(histogram());
+        app.data = data;
+        let rt = run(app);
+        let tree = rt.accessibility_json().to_string();
+        assert!(tree.contains(words), "{words}: {tree}");
+        assert!(rt.presented("chart/plot").is_none(), "{words}");
     }
 }
 

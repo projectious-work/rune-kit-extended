@@ -415,6 +415,74 @@ fn liv017_a_change_that_holds_the_end_ends_a_pause_by_the_toggle() {
     assert_eq!(view_of(&rt.state.chart).x, window(299.0, 499.0));
 }
 
+// --- Becoming live by appending, and "Show all" with all data in view ---
+
+#[test]
+fn liv010_a_first_append_keeps_a_chosen_viewport_and_starts_paused() {
+    let chart = ChartState::new("chart", spec(&[("a", Mark::Line, wave(0, 200))])).unwrap();
+    let mut rt = run(chart);
+    let view = zoom_old(&mut rt);
+    append(&mut rt, "a", &wave(200, 210));
+    assert!(rt.state.chart.is_live() && !rt.state.chart.follows());
+    assert_eq!(view_of(&rt.state.chart), view);
+    assert_eq!(rt.state.chart.unseen(), 10);
+    assert_eq!(follow_text(&rt), "Paused, 10 new");
+    // Following again keeps the width that the user chose.
+    rt.click("chart/toolbar/follow");
+    settle(&mut rt);
+    let x = view_of(&rt.state.chart).x;
+    assert_eq!(x.end(), 209.0);
+    assert!((x.end() - x.start() - (view.x.end() - view.x.start())).abs() < 1e-6);
+}
+
+#[test]
+fn liv010_a_first_append_to_an_untouched_chart_follows() {
+    let chart = ChartState::new("chart", spec(&[("a", Mark::Line, wave(0, 200))])).unwrap();
+    let mut rt = run(chart);
+    append(&mut rt, "a", &wave(200, 210));
+    assert!(rt.state.chart.follows());
+    assert_eq!(view_of(&rt.state.chart).x, window(0.0, 209.0));
+}
+
+#[test]
+fn liv014_show_all_ends_a_pause_with_all_data_in_view_and_says_so() {
+    let mut rt = run(one(wave(0, 200), Live::new()));
+    rt.click("chart/toolbar/follow");
+    settle(&mut rt);
+    events(&mut rt);
+    said(&mut rt);
+    rt.click("chart/toolbar/all");
+    settle(&mut rt);
+    assert!(rt.state.chart.follows());
+    assert_eq!(events(&mut rt), [ChartEvent::FollowChanged(true)]);
+    assert_eq!(said(&mut rt).len(), 1);
+}
+
+#[test]
+fn liv030_a_shorter_history_keeps_the_current_item_on_its_sample() {
+    let mut rt = run(one(wave(0, 50), Live::new()));
+    focus_plot(&mut rt);
+    for _ in 0..40 {
+        press(&mut rt, Key::Right);
+    }
+    let activated = |rt: &mut Runtime<App>| {
+        events(rt);
+        press(rt, Key::Enter);
+        match events(rt).pop() {
+            Some(ChartEvent::Activated { sample, .. }) => Some(sample.x),
+            _ => None,
+        }
+    };
+    let before = activated(&mut rt);
+    assert!(before.is_some());
+    rt.state.chart.go_live(Live::new().history(30)).unwrap();
+    settle(&mut rt);
+    assert_eq!(activated(&mut rt), before);
+    rt.state.chart.go_live(Live::new().history(5)).unwrap();
+    settle(&mut rt);
+    assert_eq!(activated(&mut rt), None, "its sample was dropped");
+}
+
 // --- J3: read one value while data arrive ---
 
 #[test]
@@ -816,6 +884,23 @@ mod prices {
         settle(&mut rt);
         assert!(rt.state.chart.follows());
         assert_eq!(times(&rt.state.chart), (83, 102));
+    }
+
+    #[test]
+    fn liv014_show_all_ends_a_pause_of_the_toggle_with_all_periods_in_view() {
+        let mut rt = run(state(20));
+        rt.state.chart.set_history(None).unwrap();
+        settle(&mut rt);
+        rt.click("chart/toolbar/follow");
+        settle(&mut rt);
+        assert!(!rt.state.chart.follows());
+        rt.state.events.clear();
+        rt.take_announcements();
+        rt.click("chart/toolbar/all");
+        settle(&mut rt);
+        assert!(rt.state.chart.follows());
+        assert_eq!(rt.state.events, [FinancialEvent::FollowChanged(true)]);
+        assert_eq!(rt.take_announcements().len(), 1);
     }
 
     #[test]

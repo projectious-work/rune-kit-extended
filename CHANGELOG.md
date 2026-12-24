@@ -7,6 +7,15 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- The first append to a chart whose viewport the user has changed keeps that viewport: the chart starts paused.
+- "Show all" ends a pause also where all data were in view, and reports the switch.
+- The current item of a chart stays on its sample when a history limit is set that is shorter than the series.
+- A retry of a failed block keeps the limit of open requests.
+- Reading a stored table arrangement or dashboard layout of another version fails with an error that names it,
+  instead of giving an empty value that could be stored over the newer file.
+- The weeks of the Gantt view start on the day that `Locale` says.
+- The resource, calendar and roadmap views mark tasks that wait for an answer (`pending`), and the calendar grid has
+  a summary.
 - Data grid: an editor no longer proposes to undo a value that the host stored while it was open; `before` is the value
   that the user saw.
 - Data grid providers: a block that was refused after rows moved on the server can be retried.

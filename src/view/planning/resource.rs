@@ -1,16 +1,18 @@
 //! `ResourceView`: resources against their capacity (`PLV-020` to `PLV-023`).
 
+use std::collections::BTreeSet;
+
 use rune::{Color, El, Key, KeyEvent, Tx, TxHandler, col, el, row};
 use rune_kit::Kit;
 
 use super::common::{
     Emit, Entry, Heights, Link, ListAction, PAGE, amount, handled, say, shell, some_titles,
-    task_list, toolbar,
+    task_list, toolbar, waiting_outline, with_pending, with_pending_count,
 };
 use super::parts::{button, words};
 use super::resource_state::{BucketSize, ResourceEvent, ResourceState};
 use super::text::Dates;
-use crate::model::base::Loadable;
+use crate::model::base::{Id, Loadable};
 use crate::model::plan::Bucket;
 use crate::model::time::Date;
 use crate::view::messages::{Messages, fill};
@@ -50,11 +52,25 @@ fn title(state: &ResourceState, task: usize) -> &str {
     state.plan().tasks()[task].title()
 }
 
+/// How many tasks of a cell of a resource wait for an answer.
+fn waiting(state: &ResourceState, pending: &BTreeSet<Id>, resource: usize, from: i64) -> usize {
+    if pending.is_empty() {
+        return 0;
+    }
+    let to = from + state.step();
+    let causes = state.loads().causes(state.plan(), resource, from, to);
+    let tasks: BTreeSet<&Id> = causes
+        .iter()
+        .map(|c| state.plan().tasks()[c.task].id())
+        .filter(|id| pending.contains(id))
+        .collect();
+    tasks.len()
+}
+
 /// The name of the cell of a resource from a day.
 fn cell_name(
     state: &ResourceState,
-    messages: &Messages,
-    dates: &Dates,
+    (messages, dates, pending): (&Messages, &Dates, &BTreeSet<Id>),
     at: (usize, i64),
 ) -> String {
     let (resource, from) = at;
@@ -91,7 +107,7 @@ fn cell_name(
         let from = fill(&messages.plan_from, &[("list", &list)]);
         name = format!("{name}, {over}, {from}");
     }
-    name
+    with_pending_count(name, waiting(state, pending, resource, from), messages)
 }
 
 /// Moves the cursor, keeps it shown, says where it is and reports it.
@@ -111,7 +127,11 @@ fn move_to<S: 'static>(link: &Ties<S>, s: &mut S, row: usize, day: i64, tx: &mut
     let from = state.column_start(state.day, link.first);
     say(
         tx,
-        cell_name(state, &link.messages, &link.dates, (state.row, from)),
+        cell_name(
+            state,
+            (&link.messages, &link.dates, &link.pending),
+            (state.row, from),
+        ),
     );
 }
 
@@ -401,7 +421,11 @@ fn cell<S: 'static>(link: &Ties<S>, draw: &Draw<'_>, resource: usize, from: i64)
     let mut out = col()
         .key(format!("{}/cell/{id}/{from}", state.key))
         .role("gridcell")
-        .label(cell_name(state, messages, &link.dates, (resource, from)))
+        .label(cell_name(
+            state,
+            (messages, &link.dates, &link.pending),
+            (resource, from),
+        ))
         .a11y_selected(cursor)
         .focusable(false)
         .w(COLUMN)
@@ -431,6 +455,9 @@ fn cell<S: 'static>(link: &Ties<S>, draw: &Draw<'_>, resource: usize, from: i64)
     if holds_current {
         let selection = kit.ext::<ChartTokens>().selection;
         out = out.fill(selection.alpha(selection.a * 0.2));
+    }
+    if waiting(state, &link.pending, resource, from) > 0 {
+        out = out.child(waiting_outline(kit));
     }
     if cursor {
         out.border(layout.shape.line_strong, kit.c.border_focus)
@@ -521,7 +548,11 @@ fn list<S: 'static>(link: &Ties<S>, state: &ResourceState, kit: &Kit) -> Option<
         let values = values.each_ref().map(|(n, v)| (*n, v.as_str()));
         Entry {
             current: state.current() == Some(&task),
-            text: fill(&messages.plan_cause, &values),
+            text: with_pending(
+                fill(&messages.plan_cause, &values),
+                link.pending.contains(&task),
+                messages,
+            ),
             task,
         }
     });
@@ -554,6 +585,12 @@ impl<S: 'static> ResourceView<S> {
     /// Marks this day and offers to go there. The view reads no clock.
     pub fn today(mut self, today: Date) -> ResourceView<S> {
         self.link.today = Some(today);
+        self
+    }
+
+    /// Marks the tasks whose change the host has not decided yet (`RKA-085`).
+    pub fn pending(mut self, tasks: impl IntoIterator<Item = Id>) -> ResourceView<S> {
+        self.link.pending = std::rc::Rc::new(tasks.into_iter().collect());
         self
     }
 

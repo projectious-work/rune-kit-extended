@@ -3,11 +3,13 @@
 use rune::{El, Key, KeyEvent, Tx, TxHandler, col, el, row};
 use rune_kit::Kit;
 
-use super::common::{Emit, Link, handled, month_of, say, shell, toolbar};
+use super::common::{
+    Emit, Link, handled, month_of, say, shell, toolbar, waiting_outline, with_pending,
+};
 use super::parts::{button, words};
 use super::roadmap_state::{RoadmapEvent, RoadmapLevel, RoadmapState};
 use super::text::{Dates, when};
-use crate::model::base::Loadable;
+use crate::model::base::{Id, Loadable};
 use crate::model::plan::{Kind, Mark, RoadRow};
 use crate::model::plot::PlotInput;
 use crate::model::time::{DAY_MS, Date, ticks};
@@ -50,7 +52,7 @@ fn mark_name<S>(link: &Ties<S>, state: &RoadmapState, row: &RoadRow, mark: &Mark
         Kind::Summary => &messages.gantt_summary,
         _ => &messages.gantt_task,
     };
-    fill(
+    let name = fill(
         &messages.plan_mark,
         &[
             ("title", state.plan().tasks()[mark.task].title()),
@@ -58,7 +60,9 @@ fn mark_name<S>(link: &Ties<S>, state: &RoadmapState, row: &RoadRow, mark: &Mark
             ("when", &when(scheduled, messages, &link.dates)),
             ("lane", lane_title(state, row.lane, messages)),
         ],
-    )
+    );
+    let pending = link.pending.contains(state.plan().tasks()[mark.task].id());
+    with_pending(name, pending, messages)
 }
 
 /// Makes the mark there current, says it and reports it.
@@ -101,8 +105,16 @@ fn next_row(state: &RoadmapState, down: bool) -> Option<(usize, usize)> {
 }
 
 fn set_level<S: 'static>(link: &Ties<S>, s: &mut S, level: RoadmapLevel, tx: &mut Tx) {
-    if (link.get_mut)(s).set_level(level) {
-        link.send(s, RoadmapEvent::LevelChanged(level), tx);
+    let state = (link.get_mut)(s);
+    let left = state.left;
+    if !state.set_level(level) {
+        return;
+    }
+    // The middle stays, so the start of the shown time moves (`RKA-065`).
+    let moved = state.left != left;
+    link.send(s, RoadmapEvent::LevelChanged(level), tx);
+    if moved {
+        link.send(s, RoadmapEvent::Scrolled, tx);
     }
 }
 
@@ -356,6 +368,9 @@ fn mark_el<S: 'static>(
         .a11y_hidden()
         .child(name.child(words(kit, title).truncate().min_w(0.0)));
     out = out.child(line_of_title).child(strip.a11y_hidden());
+    if link.pending.contains(task.id()) {
+        out = out.child(waiting_outline(kit));
+    }
     handled(link.live, out, |out| {
         out.on_press(TxHandler::new(move |s: &mut S, tx| {
             let state = (press.get_mut)(s);
@@ -515,6 +530,12 @@ impl<S: 'static> RoadmapView<S> {
     /// Draws a line in the middle of this day and offers to go there. The view reads no clock.
     pub fn today(mut self, today: Date) -> RoadmapView<S> {
         self.link.today = Some(today);
+        self
+    }
+
+    /// Marks the tasks whose change the host has not decided yet (`RKA-085`).
+    pub fn pending(mut self, tasks: impl IntoIterator<Item = Id>) -> RoadmapView<S> {
+        self.link.pending = std::rc::Rc::new(tasks.into_iter().collect());
         self
     }
 

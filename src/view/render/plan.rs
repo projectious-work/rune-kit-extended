@@ -1,12 +1,12 @@
 //! What planning views need of Rune's drawing and input interfaces: the drawing of a calendar
 //! axis, the wheel beside it and clipping.
 
-use rune::{El, Tx, canvas, el};
+use rune::{El, Tx, canvas, canvas_with, el};
 use rune_kit::Kit;
 
 use super::input::{wheel, wire};
 use super::paint::{Paints, shape};
-use crate::model::plot::{PlotInput, Primitive};
+use crate::model::plot::{PaintRole, PlotInput, Primitive, StrokePattern};
 
 /// An axis that fills its room with `primitives`, in points from its top-left corner. Assistive
 /// technology does not see it: the rows say the same.
@@ -23,6 +23,34 @@ pub(crate) fn plan_picture(key: String, kit: &Kit, primitives: &[Primitive]) -> 
         .clip_rounded(0.0)
         .a11y_hidden()
         .child(drawing)
+}
+
+/// A dashed line of this width along the edges of the parent, in the paint role `pending`, which
+/// marks without color alone that a task waits for an answer (`PLV-059`).
+pub(crate) fn pending_outline(kit: &Kit, width: f32) -> El {
+    let paints = Paints::of(kit);
+    canvas_with(move |[w, h], _| {
+        // Inside the border of the parent, which would hide it.
+        let near = 1.5 * width;
+        let (right, bottom) = (w - near, h - near);
+        let outline = Primitive::Polyline {
+            points: vec![
+                [near, near],
+                [right, near],
+                [right, bottom],
+                [near, bottom],
+                [near, near],
+            ],
+            width,
+            pattern: StrokePattern::Dashed,
+            role: PaintRole::Pending,
+        };
+        shape(&[outline], &paints)
+    })
+    .absolute(0.0, 0.0)
+    .w_full()
+    .h_full()
+    .a11y_hidden()
 }
 
 /// The axis, which passes its size and input on. With `within` the wheel reaches it only while the

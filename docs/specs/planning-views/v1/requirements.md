@@ -72,7 +72,8 @@ which prevails for them.
   An action that also moves the cursor or the shown time SHALL report each of these too (`RKA-065`). The views stay
   within the years that a date can name.
 - **PLV-051** The current task is the selection. `go_to` SHALL make a task current and show it; the views mark it where
-  it is shown.
+  it is shown. It returns true for every task of the plan: one without an assignment, a time or a lane becomes
+  current, but no view has a place to show it.
 - **PLV-052** Only where the host gives today, the views SHALL mark it and offer to go there. No view reads a clock
   (`RKA-036`).
 - **PLV-053** Each view has one tab stop for its content; its buttons are tab stops of their own. Every action by
@@ -85,6 +86,12 @@ which prevails for them.
 - **PLV-057** The heights of rows, lines of bars and marks SHALL follow the density and the target size on touch of
   the design layer.
 - **PLV-058** Each view SHALL have a story of the catalogue, without handlers (`RKA-052`).
+
+- **PLV-059** The views SHALL accept from the host the identities of tasks that wait for an answer (`RKA-085`). A
+  cell, bar or mark with such a task SHALL have a dashed outline in the paint role `pending`, so that it does not
+  differ by color only. The names of cells and days SHALL say how many of their tasks are pending; the names of marks
+  and of list entries SHALL say that the task is pending. A day does not outline a task that it only counts in
+  "+N more".
 
 ## Security and data
 

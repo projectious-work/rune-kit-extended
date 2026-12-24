@@ -7,7 +7,7 @@ use std::fmt;
 mod calendar;
 mod zone;
 
-pub use calendar::{Unit, Weekday, WorkCalendar, ticks};
+pub use calendar::{Unit, Weekday, WorkCalendar, ticks, ticks_from};
 pub use zone::{DAY_MS, Zone};
 
 /// A calendar date without a time zone.

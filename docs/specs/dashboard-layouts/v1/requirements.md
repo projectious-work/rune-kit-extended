@@ -7,15 +7,18 @@ Normative, *EARS* style. IDs `DSH-NNN` are unique in this slug and never reused.
 - **DSH-001** `DashboardLayout` SHALL be a plain value of splits, panels and closed panels with a `schema_version`.
 - **DSH-002** Applying a layout with an unknown `schema_version` SHALL return `unsupported_version`; one that names a
   panel the state does not know, `unknown_id`; one that names a panel twice, `duplicate_id`; a split ratio outside
-  0 to 1, `invalid_domain`. The state SHALL stay unchanged.
+  0 to 1, or a share of a closed panel outside 0 to 1, `invalid_domain`; more than 64 panels, `limit_exceeded`. The
+  state SHALL stay unchanged.
 - **DSH-003** A closed panel SHALL be restored beside the panel it sat beside, with its former share. If that panel is
   not shown, then it SHALL go to the right of all panels.
 
 - **DSH-004** Where the feature `serde` is enabled, `DashboardLayout` SHALL be stored and read, as
-  `stored_dashboard_layout` says, so that what is read equals what was stored.
+  `stored_dashboard_layout` says, so that what is read equals what was stored, for a layout that passes `check`.
+  Unknown fields of version 1 are ignored.
 - **DSH-005** Reading SHALL refuse with an error, without panic, what is no layout: a wrong form, parts that make no
   tree, more than 127 parts or 64 closed panels. Of a layout with another `schema_version` only the number SHALL be
-  read. Applying what was read SHALL check it as `DSH-002` says.
+  read, and reading SHALL fail with an error that names `unsupported_version` and that number (`RKA-018`), so that no
+  empty layout takes the place of a newer file. Applying what was read SHALL check it as `DSH-002` says.
 
 ## View
 

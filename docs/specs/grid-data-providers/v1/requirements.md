@@ -11,10 +11,10 @@ which prevails for them.
 - **GDP-003** Answers SHALL be accepted in any order. An answer to a request that is not open SHALL be `Stale` and
   change nothing.
 - **GDP-004** If the query (sort, filters, search) changes, or the host resets the data, then all blocks, failures
-  and the total SHALL be dropped and every open request SHALL be named as cancelled. An arrangement with the same
-  query SHALL change nothing.
+  and the total SHALL be dropped and every open request SHALL be named as cancelled. Held edits survive. An
+  arrangement with the same query SHALL change nothing.
 - **GDP-005** At most as many requests as the limit of blocks SHALL be open; the farthest from the rows in view
-  SHALL be cancelled.
+  SHALL be cancelled. This holds for a retry too.
 
 ## Answers
 
@@ -25,7 +25,7 @@ which prevails for them.
   total is unknown, one block of rows that are not loaded SHALL follow the last known row.
 - **GDP-012** When the total shrinks, rows and requests beyond it SHALL be dropped.
 - **GDP-013** Each identity SHALL be at one position. A newer block that holds an identity of an older one SHALL
-  replace that one. If a block that was replaced so comes back with an identity of another, then it SHALL be
+  replace that one; of a block with unanswered edits only that row is dropped. If a block that was replaced so comes back with an identity of another, then it SHALL be
   refused with `duplicate_id`. So two broken answers cannot ask for each other without end.
 
 ## Memory
@@ -49,7 +49,8 @@ which prevails for them.
   changes. At most 16 SHALL be listed; a reason of the host SHALL be cut after 200 characters.
 - **GDP-041** A retry SHALL ask for that block only.
 - **GDP-042** The grid SHALL name rows of a failed block as not loaded, not as loading. `LoadFailures` SHALL offer
-  a retry for each listed block by pointer and keyboard, and SHALL give the focus to the grid after it.
+  a retry, by pointer and keyboard, for the three listed blocks nearest to the rows in view, and SHALL give the focus to
+  the grid after it. The others follow as these are retried.
 
 ## View
 
@@ -60,15 +61,17 @@ which prevails for them.
   search is set.
 
 - **GDP-053** For a provider, taking over an answer SHALL read the rows that are loaded and no other, so that its
-  work depends on the blocks held and the rows in view, not on the size of the table.
+  work depends on the blocks held and the rows in view, not on the size of the table. A source of the host has this
+  only if it overrides `loaded_positions`: the default walks all rows.
 
 ## Security and data
 
 **External surfaces and trust boundaries (*STRIDE*):** the host's answers carry data of a server. *Tampering:*
-sizes, widths and identities are checked before a block is stored (`GDP-010`, `GDP-013`); no answer panics.
+sizes, widths and identities are checked before a block is stored (`GDP-010`, `GDP-013`); no answer panics. The kind
+of a value is not checked against its column; the host does that.
 *Denial of service:* rows, blocks, open requests, failures and held edits are limited (`GDP-005`, `GDP-020` to
 `GDP-022`, `GDP-040`). The size of one text value is not limited here; the host limits what it reads.
-*Information disclosure:* errors name positions, not values. *Spoofing*, *repudiation* and *elevation of
+*Information disclosure:* errors name positions and identities, not values. *Spoofing*, *repudiation* and *elevation of
 privilege* do not apply: transport and authorization are the host's.
 
 **Data and class:** rows of the host in memory only, class set by the host. **Retention:** until dropped or reset.

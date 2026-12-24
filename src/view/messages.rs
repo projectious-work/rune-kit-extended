@@ -702,6 +702,8 @@ messages! {
     plan_cause: "{title}: {amount}",
     /// What a list says without entries.
     plan_no_tasks: "No tasks",
+    /// How many tasks of a cell or day wait for an answer; knows `{count}`.
+    plan_pending_count: "pending: {count}",
     /// A day without work, in the name of its cell.
     plan_non_working: "non-working day",
     /// The tasks of a day that have no bar.

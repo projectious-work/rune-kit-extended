@@ -14,7 +14,7 @@ use super::text::{Dates, summary};
 use crate::model::base::{Id, Loadable};
 use crate::model::plan::{Frame, Look, baseline_marks, draw};
 use crate::model::time::Date;
-use crate::view::messages::Messages;
+use crate::view::messages::{Locale, Messages};
 use crate::view::patterns::loadable;
 use crate::view::render::{plan_input, plan_picture};
 use crate::view::tokens::{Density, PlanningTokens, measures};
@@ -88,6 +88,7 @@ impl<S: 'static> GanttView<S> {
                 row: Density::default().row(),
                 fit: None,
                 pending: Rc::default(),
+                first_day: 0,
                 bar_height: 0.0,
                 editable: false,
                 locked: Rc::default(),
@@ -175,6 +176,7 @@ impl<S: 'static> GanttView<S> {
         self.link.row = measures(kit).size.row;
         self.link.bar_height = kit.ext::<PlanningTokens>().bar_height;
         self.link.messages = Rc::new(kit.ext::<Messages>().into_owned());
+        self.link.first_day = kit.ext::<Locale>().first_day_of_week as u8;
         let proposed = state.proposals().iter().flat_map(|p| p.change.tasks());
         let mut pending: BTreeSet<Id> = proposed.cloned().collect();
         pending.extend(self.link.pending.iter().cloned());
@@ -276,6 +278,7 @@ impl<S: 'static> GanttView<S> {
     fn axis(&self, state: &GanttState, kit: &Kit, frame: &Frame) -> El {
         let look = Look {
             grid: state.zoom().units().0,
+            first_day: self.link.first_day,
             calendar: state.calendar(),
             today: self.link.today,
             current: state.current_row(),

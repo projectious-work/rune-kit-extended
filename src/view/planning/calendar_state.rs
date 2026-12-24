@@ -5,6 +5,8 @@ use std::collections::BTreeMap;
 use std::rc::Rc;
 
 use crate::model::base::Id;
+#[cfg(test)]
+use crate::model::plan::CHECKS;
 use crate::model::plan::{Kind, Plan, Spans, WeekLayout, days_of, lay_week, week_start};
 use crate::model::time::{Date, Unit, WorkCalendar, Zone, ticks};
 
@@ -45,6 +47,8 @@ pub struct CalendarState {
     calendar: WorkCalendar,
     /// The days of the tasks that are no summaries.
     spans: Spans,
+    /// The days of each task by position, none for a summary.
+    days: Vec<Option<[i64; 2]>>,
     pub(super) mode: CalendarMode,
     /// The day under the cursor.
     pub(super) day: i64,
@@ -55,31 +59,47 @@ pub struct CalendarState {
     pub(super) page: usize,
     /// The laid out weeks by first day and number of lines, until the plan changes.
     weeks: RefCell<BTreeMap<(i64, usize), Rc<WeekLayout>>>,
+    /// The tasks of the asked ranges of days, until the plan changes.
+    ranges: RefCell<Ranges>,
 }
+
+/// Task positions by first day and day after the last.
+type Ranges = BTreeMap<(i64, i64), Rc<[usize]>>;
 
 /// The most weeks that are kept: more than any year of scrolling back and forth needs at once.
 const WEEKS: usize = 64;
 
-fn spans_of(plan: &Plan, zone: &Zone) -> Spans {
+/// The days of each task, none for a summary.
+fn days_in(plan: &Plan, zone: &Zone) -> Vec<Option<[i64; 2]>> {
     let schedule = plan.schedule(zone);
-    let shown = schedule.iter().enumerate();
-    let items = shown
-        .filter(|(_, task)| task.kind != Kind::Summary)
-        .filter_map(|(at, task)| days_of(task).map(|[first, end]| (first, end, at)));
-    Spans::new(items.collect())
+    let tasks = schedule.iter();
+    tasks
+        .map(|task| days_of(task).filter(|_| task.kind != Kind::Summary))
+        .collect()
+}
+
+fn spans_of(days: &[Option<[i64; 2]>]) -> Spans {
+    let items = days.iter().enumerate();
+    Spans::new(
+        items
+            .filter_map(|(at, days)| days.map(|[first, end]| (first, end, at)))
+            .collect(),
+    )
 }
 
 impl CalendarState {
     /// The state of the view under the element key `key`, which shows `plan` in the time zone
     /// `zone`. It starts at the first day of the first task.
     pub fn new(key: impl Into<String>, plan: Plan, zone: Zone) -> CalendarState {
-        let spans = spans_of(&plan, &zone);
+        let days = days_in(&plan, &zone);
+        let spans = spans_of(&days);
         let day = spans.extent().map_or(0, |e| e[0]);
         CalendarState {
             key: key.into(),
             plan,
             zone,
             calendar: WorkCalendar::default(),
+            days,
             spans,
             mode: CalendarMode::Month,
             day,
@@ -88,13 +108,16 @@ impl CalendarState {
             open: false,
             page: 0,
             weeks: RefCell::default(),
+            ranges: RefCell::default(),
         }
     }
 
     /// Shows another plan; the cursor stays.
     pub fn set_plan(&mut self, plan: Plan) {
-        self.spans = spans_of(&plan, &self.zone);
+        self.days = days_in(&plan, &self.zone);
+        self.spans = spans_of(&self.days);
         self.weeks.get_mut().clear();
+        self.ranges.get_mut().clear();
         self.current = self.current.take().filter(|id| plan.task(id).is_some());
         self.plan = plan;
         self.page = 0;
@@ -148,8 +171,27 @@ impl CalendarState {
         &self.calendar
     }
 
-    pub(super) fn spans(&self) -> &Spans {
-        &self.spans
+    /// The positions of the tasks on the days from `from` to `to`, read once, because a day
+    /// can hold every task of the plan (`PLV-054`).
+    pub(super) fn tasks_in(&self, from: i64, to: i64) -> Rc<[usize]> {
+        let mut ranges = self.ranges.borrow_mut();
+        if ranges.len() >= WEEKS && !ranges.contains_key(&(from, to)) {
+            ranges.clear();
+        }
+        let tasks = ranges.entry((from, to)).or_insert_with(|| {
+            #[cfg(test)]
+            CHECKS.set(CHECKS.get() + 1);
+            let found = self.spans.overlapping(from, to);
+            found.into_iter().map(|r| r.2).collect()
+        });
+        Rc::clone(tasks)
+    }
+
+    /// Whether the task is on this day; summaries are on none.
+    pub(super) fn covers(&self, task: &Id, day: i64) -> bool {
+        let at = self.plan.position(task);
+        let days = at.and_then(|at| self.days.get(at).copied().flatten());
+        days.is_some_and(|[first, end]| first <= day && day < end)
     }
 
     /// The bars and days of the week from `start` on `lanes` lines, laid out once.

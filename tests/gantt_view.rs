@@ -8,10 +8,11 @@ use std::path::Path;
 
 use rune_kit_extended::model::base::{Id, Loadable};
 use rune_kit_extended::model::plan::{Baseline, Dependency, DependencyKind, Plan, Planned, Task};
-use rune_kit_extended::model::time::{DAY_MS, Date, Instant, WorkCalendar, Zone};
+use rune_kit_extended::model::time::{DAY_MS, Date, Instant, Weekday, WorkCalendar, Zone};
 use rune_kit_extended::rune::render::cpu_boot::{CpuPainter, Scene, Target};
 use rune_kit_extended::rune::{Cx, El, Env, Key, KeyEvent, Mods, Runtime, WheelEvent};
 use rune_kit_extended::rune_kit::Kit;
+use rune_kit_extended::view::messages::Locale;
 use rune_kit_extended::view::planning::{GanttEvent, GanttState, GanttView, Zoom};
 use serde_json::Value;
 
@@ -24,6 +25,7 @@ struct App {
     pending: Vec<Id>,
     data: Loadable<()>,
     dark: bool,
+    first: Weekday,
 }
 
 fn view(app: &App, _: &mut Cx<App>) -> El {
@@ -35,7 +37,8 @@ fn view(app: &App, _: &mut Cx<App>) -> El {
         Some(day) => view.today(day),
         None => view,
     };
-    view.build(app, &Kit::neutral(app.dark))
+    let locale = Locale::default().first_day_of_week(app.first);
+    view.build(app, &Kit::neutral(app.dark).with_ext(locale))
 }
 
 fn id(text: &str) -> Id {
@@ -92,6 +95,7 @@ fn app_of(plan: Plan) -> App {
         pending: Vec::new(),
         data: Loadable::Ready(()),
         dark: false,
+        first: Weekday::Monday,
     }
 }
 
@@ -805,4 +809,26 @@ fn gnt050_pictures_with_a_baseline_in_light_and_dark() {
         }
         save(&folder, &format!("baseline-{look}.png"), &picture(&mut rt));
     }
+}
+
+#[test]
+fn rka082_week_columns_start_on_the_day_of_the_locale() {
+    let days = |first: Weekday| -> Vec<String> {
+        let mut rt = run(app_of(plan()));
+        rt.state.first = first;
+        rt.state.gantt.set_zoom(Zoom::Week);
+        settle(&mut rt);
+        rt.elements()
+            .into_iter()
+            .filter_map(|e| {
+                let details = rt.element_details(&e.path)?;
+                details.displayed_text().map(str::to_owned)
+            })
+            .filter(|t| t.parse::<u8>().is_ok())
+            .collect()
+    };
+    let (monday, sunday) = (days(Weekday::Monday), days(Weekday::Sunday));
+    assert!(monday.iter().any(|d| d == "9"), "{monday:?}");
+    assert!(sunday.iter().any(|d| d == "8"), "{sunday:?}");
+    assert!(!sunday.iter().any(|d| d == "9"), "{sunday:?}");
 }

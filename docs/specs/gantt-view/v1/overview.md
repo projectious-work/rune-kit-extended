@@ -47,7 +47,7 @@ Choices made where `RKE-038` says nothing, each the simplest one:
 | No. | Question | Proposal until answered |
 |---|---|---|
 | G1 | A dependency whose end is inside a folded task: hide it, or draw it to the folded task? | Hide it: the types would mislead. The name of the shown end still names it |
-| G2 | First day of the week? `Locale` of `RKA-082` does not exist yet | Monday, until `Locale` comes |
+| G2 | First day of the week? | Decided: that of `Locale` (`RKA-082`), Monday unless the host says otherwise, as in the other planning views |
 | G3 | The architecture has no error code of its own for a cycle among parents or a bad progress | Use `dependency_cycle` and `invalid_domain` (`non_finite` for not a number) |
 | G4 | A native scrollbar? The rows are placed by the engine's viewport, not by a scroll view | An own thumb, which a pointer can drag |
 | G5 | Route lines around the bars of other tasks? | No; lines bend at the ends of their own bars and run behind others |
