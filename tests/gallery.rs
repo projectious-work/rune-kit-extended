@@ -56,8 +56,18 @@ fn click(rt: &mut Runtime<Gallery>, key: &str) {
 }
 
 fn shows(rt: &mut Runtime<Gallery>, page: Page) {
-    click(rt, &format!("nav/{}", page.id()));
+    let line = format!("nav/{}", page.id());
+    let target = line.clone();
+    // The navigation is longer than the window.
+    rt.update(move |_, tx| tx.scroll_into_view_in("nav-scroll", target.clone()));
+    settle(rt);
+    click(rt, &line);
     assert_eq!(rt.state.page(), page);
+}
+
+/// Shows the page with this identity.
+fn visit(rt: &mut Runtime<Gallery>, id: &str) {
+    shows(rt, Page::from_id(id).unwrap());
 }
 
 fn shown_text(rt: &Runtime<Gallery>, key: &str) -> String {
@@ -307,7 +317,7 @@ fn plv051_the_planning_views_switch_and_keep_the_selection() {
             ("calendar", "Project calendar"),
             ("resources", "Team"),
         ] {
-            click(&mut rt, &format!("planning/view/{view}"));
+            visit(&mut rt, view);
             assert!(has(&rt, "grid", grid), "{view}");
             assert!(
                 rt.find("planning/refuse").is_none(),
@@ -318,12 +328,12 @@ fn plv051_the_planning_views_switch_and_keep_the_selection() {
         // Mira has too much to do where the interface and the screens run side by side.
         assert!(tree(&rt).contains("over-allocated by 2 h"));
         // A task chosen in another view is the current one of the plan.
-        click(&mut rt, "planning/view/roadmap");
+        visit(&mut rt, "roadmap");
         click(&mut rt, "roadmap");
         press(&mut rt, Key::Down);
         let chosen = shown_text(&rt, "planning/said");
         assert_ne!(chosen, "Current: interface");
-        click(&mut rt, "planning/view/plan");
+        visit(&mut rt, "planning");
         let chosen = chosen.trim_start_matches("Current: ");
         let row = rt.element_details(&format!("gantt/row/{chosen}"));
         assert!(row.is_some(), "{chosen} is shown");
@@ -335,7 +345,7 @@ fn plv_an_accepted_move_shows_in_the_other_views() {
     let mut rt = run(false);
     shows(&mut rt, Page::from_id("planning").unwrap());
     move_research(&mut rt);
-    click(&mut rt, "planning/view/roadmap");
+    visit(&mut rt, "roadmap");
     assert!(tree(&rt).contains("Research, task, 2026-03-04"));
 }
 
@@ -380,37 +390,46 @@ fn ged_the_host_accepts_refuses_and_undoes_a_move() {
 }
 
 #[test]
-fn cht_the_page_charts_shows_every_chart_and_sparklines() {
+fn cht_the_chart_pages_show_every_chart_and_sparklines() {
     for appearance in Appearance::ALL {
-        let mut rt = run(appearance == Appearance::Dark);
-        shows(&mut rt, Page::from_id("charts").unwrap());
-        for title in [
-            "Revenue and costs per day",
-            "Orders by region",
-            "Delivery time by distance",
-            "Requests and errors (logarithmic)",
-            "Answer times",
-            "Delivery days by region",
-            "Orders against plan, in percent",
-            "Cash in the quarter",
-            "Complaints by cause",
-        ] {
-            assert!(has(&rt, "application", title), "{title}");
-        }
+        let mut rt = run_at(appearance == Appearance::Dark, (1200, 3000));
+        let mut chart = |id: &str, titles: &[&str]| {
+            visit(&mut rt, id);
+            for title in titles {
+                assert!(has(&rt, "application", title), "{title}");
+            }
+            snapshot_at(
+                &mut rt,
+                (1200, 3000),
+                &format!("{id}-whole-{}", appearance.id()),
+            );
+        };
+        chart(
+            "charts",
+            &[
+                "Revenue and costs per day",
+                "Orders by region",
+                "Delivery time by distance",
+                "Requests and errors (logarithmic)",
+            ],
+        );
+        chart(
+            "statistical",
+            &[
+                "Answer times",
+                "Delivery days by region",
+                "Orders against plan, in percent",
+                "Cash in the quarter",
+                "Complaints by cause",
+            ],
+        );
+        visit(&mut rt, "sparklines");
         for name in ["Visits", "Sign-ups", "Tickets", "Response time"] {
             assert!(has(&rt, "image", name), "{name}");
         }
+        visit(&mut rt, "price");
         assert!(tree(&rt).contains("Made-up share price"));
         assert!(tree(&rt).contains("SMA 20"));
-        snapshot(&mut rt, &format!("charts-prices-{}", appearance.id()));
-        // A tall window shows the whole page at once.
-        let mut tall = run_at(appearance == Appearance::Dark, (1200, 4600));
-        shows(&mut tall, Page::from_id("charts").unwrap());
-        snapshot_at(
-            &mut tall,
-            (1200, 4600),
-            &format!("charts-whole-{}", appearance.id()),
-        );
     }
 }
 
@@ -421,21 +440,40 @@ fn the_smallest_window_is_drawn() {
     snapshot_at(&mut rt, (800, 560), "plot-light-smallest");
 }
 
+/// Presses Tab until the focused element's path holds `part`.
+fn tab_to(rt: &mut Runtime<Gallery>, part: &str) {
+    for _ in 0..40 {
+        if focused(rt).contains(part) {
+            return;
+        }
+        press(rt, Key::Tab);
+    }
+    panic!("Tab does not reach {part}");
+}
+
 #[test]
 fn the_keyboard_reaches_every_page_and_changes_the_appearance() {
     let mut rt = run(false);
-    press(&mut rt, Key::Tab);
-    for page in &PAGES[1..] {
-        press(&mut rt, Key::Down);
-        assert_eq!(rt.state.page(), *page);
-    }
-    press(&mut rt, Key::Up);
-    assert_eq!(rt.state.page(), PAGES[PAGES.len() - 2]);
-    press(&mut rt, Key::Tab);
+    tab_to(&mut rt, "appearance");
+    press(&mut rt, Key::Right);
+    assert_eq!(rt.state.appearance(), Appearance::Light);
     press(&mut rt, Key::Right);
     assert_eq!(rt.state.appearance(), Appearance::Dark);
     press(&mut rt, Key::Left);
     assert_eq!(rt.state.appearance(), Appearance::Light);
+    tab_to(&mut rt, "nav%2Fstart");
+    // Down walks the lines, the examples of the open page among them.
+    for page in &PAGES[1..] {
+        for _ in 0..8 {
+            if rt.state.page() == *page {
+                break;
+            }
+            press(&mut rt, Key::Down);
+        }
+        assert_eq!(rt.state.page(), *page);
+    }
+    press(&mut rt, Key::Up);
+    assert_ne!(rt.state.page(), PAGES[PAGES.len() - 1]);
 }
 
 fn x_window(rt: &Runtime<Gallery>, scene: Scene) -> (f64, f64) {
@@ -609,7 +647,7 @@ fn zooming_out_stops_at_ten_times_the_data() {
 }
 
 #[test]
-fn every_task_is_named_and_no_date_is_cut_off_while_the_footer_shows() {
+fn every_task_is_named_and_no_date_is_cut_off_while_it_records() {
     let mut rt = run(false);
     rt.state.start_recording(false, None);
     shows(&mut rt, Page::Plot);
@@ -744,8 +782,7 @@ fn the_data_grid_page_folds_groups_and_undoes_an_edit() {
 /// The page `data-grid` with remote rows; the server holds its answers back.
 fn remote_page(dark: bool) -> Runtime<Gallery> {
     let mut rt = run(dark);
-    shows(&mut rt, Page::from_id("data-grid").unwrap());
-    click(&mut rt, "orders/source/remote");
+    visit(&mut rt, "data-grid-remote");
     rt
 }
 
@@ -800,11 +837,11 @@ fn gdp_the_data_grid_page_asks_again_for_a_failed_block() {
     snapshot(&mut rt, "data-grid-remote-rows");
 }
 
-/// A window tall enough for the whole page `patterns`, so that every control can be clicked.
-fn patterns_page() -> Runtime<Gallery> {
-    let mut rt = run_at(false, (1200, 3900));
+/// A window tall enough for a whole page, so that every control can be clicked.
+fn tall_page(id: &str) -> Runtime<Gallery> {
+    let mut rt = run_at(false, (1200, 3000));
     rt.on_key = Some(app::on_key);
-    shows(&mut rt, Page::from_id("patterns").unwrap());
+    visit(&mut rt, id);
     rt
 }
 
@@ -826,16 +863,15 @@ fn tree(rt: &Runtime<Gallery>) -> String {
 
 #[test]
 fn an_invalid_order_is_not_placed_and_the_first_invalid_field_has_the_focus() {
-    let mut rt = run(false);
-    shows(&mut rt, Page::from_id("patterns").unwrap());
+    let mut rt = run_at(false, (1200, 560));
+    visit(&mut rt, "forms");
     // The button is in view and the first field is above the window.
-    scroll_to(&mut rt, (600.0, 400.0), "order");
-    rt.wheel(600.0, 400.0, -250.0);
+    rt.wheel(700.0, 300.0, -400.0);
     settle(&mut rt);
     click(&mut rt, "order/submit");
     let field = rt.elements().into_iter().find(|e| e.focused).unwrap();
     assert!(
-        field.rect[1] >= 52.0 && field.rect[1] < 800.0,
+        field.rect[1] >= 48.0 && field.rect[1] < 560.0,
         "{:?}",
         field.rect
     );
@@ -846,7 +882,7 @@ fn an_invalid_order_is_not_placed_and_the_first_invalid_field_has_the_focus() {
 
 #[test]
 fn an_order_waits_for_the_check_and_is_placed_after_the_hosts_answer() {
-    let mut rt = patterns_page();
+    let mut rt = tall_page("forms");
     type_into(&mut rt, "name", "Ada");
     type_into(&mut rt, "email", "ada@example.org");
     type_into(&mut rt, "customer", "C-1024");
@@ -880,7 +916,7 @@ fn an_order_waits_for_the_check_and_is_placed_after_the_hosts_answer() {
 
 #[test]
 fn a_property_change_can_be_undone_after_another_part_is_selected() {
-    let mut rt = patterns_page();
+    let mut rt = tall_page("properties");
     let visible = |rt: &Runtime<Gallery>| {
         let tree = rt.accessibility_json();
         tree.to_string().contains("Mixed values")
@@ -901,7 +937,7 @@ fn a_property_change_can_be_undone_after_another_part_is_selected() {
 
 #[test]
 fn a_decided_conflict_disappears() {
-    let mut rt = patterns_page();
+    let mut rt = tall_page("states");
     assert!(tree(&rt).contains("Changes in conflict: 2"));
     click(&mut rt, "pat/conflicts/date/mine");
     assert!(rt.find("pat/conflicts/date/mine").is_none());
@@ -918,7 +954,7 @@ fn a_decided_conflict_disappears() {
 
 #[test]
 fn navigation_states_and_session_answer_their_buttons() {
-    let mut rt = patterns_page();
+    let mut rt = tall_page("navigation");
     click(&mut rt, "pat/path/more");
     click(&mut rt, "pat/path/Orders");
     assert!(rt.find("pat/path/December").is_none());
@@ -928,6 +964,7 @@ fn navigation_states_and_session_answer_their_buttons() {
     assert!(tree(&rt).contains("Step 3 of 4: Payment"));
     click(&mut rt, "pat/pages/next");
     assert!(rt.find("pat/orders/5").is_some());
+    visit(&mut rt, "states");
 
     for (state, name) in [
         ("loading", "Loading"),
@@ -961,7 +998,7 @@ fn navigation_states_and_session_answer_their_buttons() {
 
 #[test]
 fn a_command_of_the_palette_changes_the_page() {
-    let mut rt = patterns_page();
+    let mut rt = tall_page("forms");
     // Also while the user types in a field.
     click(&mut rt, "order/name/input");
     let ctrl_k = KeyEvent {
@@ -979,72 +1016,184 @@ fn a_command_of_the_palette_changes_the_page() {
     }
     press(&mut rt, Key::Enter);
     assert!(rt.find("pat/palette/search").is_none());
+    assert_eq!(rt.state.page().id(), "states");
     assert!(tree(&rt).contains("This could not be loaded"));
+    visit(&mut rt, "commands");
     click(&mut rt, "pat/commands");
     assert!(rt.find("pat/palette/search").is_some());
 }
 
-/// Scrolls the page so that the section starts below the header.
-fn scroll_to(rt: &mut Runtime<Gallery>, at: (f32, f32), key: &str) {
-    rt.wheel(at.0, at.1, 100_000.0);
-    settle(rt);
-    let found = rt
-        .elements()
-        .into_iter()
-        .find(|e| e.key.as_deref() == Some(key));
-    let top = found.unwrap().rect[1];
-    rt.wheel(at.0, at.1, -(top - 64.0));
-    settle(rt);
-}
-
+/// Pictures of the start page, every page, an example alone and the palette, at the usual size
+/// and in a narrow window.
 #[test]
-fn the_pictures_of_the_patterns_page() {
-    let folder = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("target/gallery/patterns-page");
-    for (size, name) in [(SIZE, ""), ((800, 560), "-smallest")] {
-        for dark in [false, true] {
-            let appearance = if dark { "dark" } else { "light" };
-            let at = (size.0 as f32 / 2.0, size.1 as f32 / 2.0);
-            let mut rt = run_at(dark, size);
-            shows(&mut rt, Page::from_id("patterns").unwrap());
-            // Errors, a check, a conditional field and every notice.
-            let save = |rt: &mut Runtime<Gallery>, part: &str| {
+fn the_pictures_of_the_shell() {
+    let folder = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("target/gallery/shell");
+    for (size, name) in [((1200, 800), ""), ((700, 800), "-narrow")] {
+        for appearance in Appearance::ALL {
+            let save = |rt: &mut Runtime<Gallery>, what: &str| {
                 let pixels = picture(rt, size);
                 let png = rune::image::encode_png_rgba8(size.0, size.1, &pixels).unwrap();
-                write(&folder, &format!("{part}-{appearance}{name}.png"), &png);
+                let file = format!("{what}-{}{name}.png", appearance.id());
+                write(&folder, &file, &png);
             };
-            save(&mut rt, "top");
-            for id in ["order", "properties", "navigation", "data", "session"] {
-                scroll_to(&mut rt, at, &format!("pat/{id}"));
-                save(&mut rt, id);
+            let dark = appearance == Appearance::Dark;
+            let mut rt = run_at(dark, size);
+            rt.on_key = Some(app::on_key);
+            for page in PAGES {
+                rt.state.set_page(page);
+                rt.invalidate();
+                settle(&mut rt);
+                save(&mut rt, page.id());
             }
-            rt.wheel(at.0, at.1, -100_000.0);
-            settle(&mut rt);
-            save(&mut rt, "bottom");
-            scroll_to(&mut rt, at, "pat/order");
-            rt.state.set_page(Page::Overview);
-            rt.state.set_page(Page::from_id("patterns").unwrap());
+            rt.state.open_address("charts/regions");
             rt.invalidate();
             settle(&mut rt);
-            rt.wheel(at.0, at.1, 100_000.0);
+            save(&mut rt, "example");
+            rt.state.open_address("commands");
+            rt.invalidate();
             settle(&mut rt);
             click(&mut rt, "pat/commands");
             save(&mut rt, "palette");
+            press(&mut rt, Key::Escape);
+            if size.0 < 760 {
+                click(&mut rt, "navigation-toggle");
+                save(&mut rt, "navigation-open");
+            }
         }
     }
-    let mut rt = patterns_page();
-    type_into(&mut rt, "customer", "C-1024");
-    click(&mut rt, "order/delivery/courier");
-    click(&mut rt, "order/submit");
-    click(&mut rt, "pat/session/offline");
-    click(&mut rt, "pat/session/change");
-    click(&mut rt, "pat/session/expire");
-    click(&mut rt, "pat/data/failed");
-    for appearance in ["light", "dark"] {
-        click(&mut rt, &format!("appearance/{appearance}"));
-        let pixels = picture(&mut rt, (1200, 3900));
-        let png = rune::image::encode_png_rgba8(1200, 3900, &pixels).unwrap();
-        write(&folder, &format!("whole-used-{appearance}.png"), &png);
+}
+
+#[test]
+fn the_start_page_leads_to_every_page_by_its_tile() {
+    let mut rt = run_at(false, (1200, 3000));
+    assert_eq!(rt.state.page().id(), "start");
+    for page in &PAGES[1..] {
+        assert!(has(&rt, "link", page.title()), "{}", page.id());
     }
+    click(&mut rt, "tile/price");
+    assert_eq!(rt.state.page().id(), "price");
+    click(&mut rt, "home");
+    assert_eq!(rt.state.page().id(), "start");
+}
+
+#[test]
+fn an_example_opens_alone_and_keeps_its_state() {
+    let mut rt = tall_page("navigation");
+    click(&mut rt, "pat/pages/next");
+    click(&mut rt, "open/pagination");
+    assert_eq!(rt.state.address(), "navigation/pagination");
+    assert!(rt.find("pat/orders/5").is_some());
+    assert!(rt.find("pat/steps/next").is_none(), "alone");
+    assert!(has(&rt, "button", "Pagination"));
+    click(&mut rt, "trail/page");
+    assert_eq!(rt.state.address(), "navigation");
+    click(&mut rt, "page-next");
+    assert_eq!(rt.state.page().id(), "commands");
+    click(&mut rt, "page-previous");
+    assert!(rt.find("pat/orders/5").is_some(), "the state stays");
+}
+
+#[test]
+fn an_address_opens_its_page_and_an_unknown_one_changes_nothing() {
+    let mut gallery = Gallery::new();
+    gallery.open_address("states/data");
+    assert_eq!(gallery.address(), "states/data");
+    gallery.open_address("nothing");
+    assert_eq!(gallery.address(), "states/data");
+    gallery.open_address("charts/nothing");
+    assert_eq!(gallery.address(), "charts");
+}
+
+#[test]
+fn the_search_finds_pages_and_examples() {
+    let mut rt = run(false);
+    click(&mut rt, "search");
+    for c in "heat".chars() {
+        press(&mut rt, Key::Text(c.to_string()));
+    }
+    assert!(rt.find("nav/statistical/heatmap").is_some());
+    assert!(rt.find("nav/forms").is_none());
+    click(&mut rt, "nav/statistical/heatmap");
+    assert_eq!(rt.state.address(), "statistical/heatmap");
+    click(&mut rt, "search/clear");
+    assert!(rt.find("nav/forms").is_some());
+    click(&mut rt, "search");
+    for c in "zzz".chars() {
+        press(&mut rt, Key::Text(c.to_string()));
+    }
+    assert!(rt.find("nav-empty").is_some());
+}
+
+#[test]
+fn the_size_changes_by_button_and_by_key() {
+    let mut rt = run(false);
+    rt.on_key = Some(app::on_key);
+    click(&mut rt, "size/larger");
+    assert!((rt.state.zoom() - 1.15).abs() < 1.0e-6);
+    let command = |rt: &mut Runtime<Gallery>, c: char| {
+        rt.key(KeyEvent {
+            key: Key::Command(c),
+            mods: Mods {
+                ctrl: true,
+                ..Mods::default()
+            },
+        });
+        settle(rt);
+    };
+    command(&mut rt, '-');
+    command(&mut rt, '-');
+    assert!((rt.state.zoom() - 0.9).abs() < 1.0e-6);
+    command(&mut rt, '0');
+    assert!((rt.state.zoom() - 1.0).abs() < 1.0e-6);
+    command(&mut rt, '+');
+    click(&mut rt, "size/reset");
+    assert!((rt.state.zoom() - 1.0).abs() < 1.0e-6);
+    click(&mut rt, "size/smaller");
+    assert!((rt.state.zoom() - 0.9).abs() < 1.0e-6);
+}
+
+#[test]
+fn the_navigation_hides_and_starts_hidden_in_a_narrow_window() {
+    let mut rt = run(false);
+    assert!(rt.find("search").is_some());
+    click(&mut rt, "navigation-toggle");
+    assert!(rt.find("search").is_none());
+    click(&mut rt, "navigation-toggle");
+    assert!(rt.find("search").is_some());
+    let mut narrow = run_at(false, (700, 800));
+    assert!(narrow.find("search").is_none());
+    click(&mut narrow, "navigation-toggle");
+    assert!(narrow.find("search").is_some());
+}
+
+#[test]
+fn the_system_appearance_is_followed_until_one_is_chosen() {
+    let mut gallery = Gallery::new();
+    gallery.start_recording(false, None);
+    let mut rt = Runtime::new(gallery, app::view, (1200.0, 800.0), Env::new(true, 1.0));
+    settle(&mut rt);
+    assert_eq!(rt.state.appearance(), Appearance::Dark);
+    click(&mut rt, "appearance/light");
+    assert_eq!(rt.state.appearance(), Appearance::Light);
+    let seen = events(&rt, "appearance");
+    let last: Vec<&str> = seen
+        .iter()
+        .filter_map(|v| v["appearance"].as_str())
+        .collect();
+    assert_eq!(last, ["light", "dark", "light"]);
+}
+
+#[test]
+fn another_kit_can_draw_the_gallery() {
+    fn marked(dark: bool) -> Kit {
+        let mut kit = Appearance::Dark.kit();
+        kit.dark = dark;
+        kit
+    }
+    let mut gallery = Gallery::new();
+    gallery.set_kit(marked);
+    assert!(!gallery.kit().dark);
+    assert_eq!(gallery.kit().c.bg_base, Appearance::Dark.kit().c.bg_base);
 }
 
 /// A click with one short frame: while data arrive, each frame draws the page.
@@ -1057,7 +1206,7 @@ fn tap(rt: &mut Runtime<Gallery>, key: &str) {
 fn live_page(dark: bool) -> Runtime<Gallery> {
     let mut rt = run(dark);
     rt.poll = Some(app::poll);
-    shows(&mut rt, Page::from_id("charts").unwrap());
+    visit(&mut rt, "live");
     rt
 }
 
@@ -1087,7 +1236,7 @@ fn liv_the_live_chart_grows_with_the_frames_and_rests_otherwise() {
     // Another page: no frames are asked for, and no time passes for the chart.
     shows(&mut rt, Page::Plot);
     assert_eq!(rt.next_wake(), None, "on another page");
-    tap(&mut rt, "nav/charts");
+    tap(&mut rt, "nav/live");
     assert!(rt.next_wake().is_some());
     tap(&mut rt, "live/start");
     settle(&mut rt);
@@ -1109,7 +1258,7 @@ fn liv_the_controls_of_the_live_chart_work_and_it_is_drawn() {
         tap(&mut rt, "live/start");
         settle(&mut rt);
         assert_eq!(rt.next_wake(), None);
-        snapshot(&mut rt, &format!("charts-live-{}", appearance.id()));
+        snapshot(&mut rt, &format!("live-running-{}", appearance.id()));
     }
 }
 

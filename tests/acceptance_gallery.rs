@@ -42,27 +42,51 @@ use rune_kit_extended::rune::{Color, ElementInfo, Env, Key, KeyEvent, Mods, Runt
 use rune_kit_extended::rune_kit::Kit;
 use serde_json::Value;
 
-const PAGES: [(&str, &str); 10] = [
-    ("overview", "Overview"),
+const PAGES: [(&str, &str); 23] = [
+    ("start", "Start"),
+    ("workbench", "Workbenches"),
+    ("forms", "Forms"),
+    ("properties", "Properties"),
+    ("navigation", "Navigation"),
+    ("commands", "Command palette"),
+    ("states", "States and notices"),
+    ("data-grid", "Local data grid"),
+    ("data-grid-remote", "Remote data grid"),
+    ("sparklines", "Sparklines"),
+    ("charts", "Core charts"),
+    ("live", "Live chart"),
+    ("price", "Price chart"),
+    ("statistical", "Statistical charts"),
+    ("planning", "Plan"),
+    ("roadmap", "Roadmap"),
+    ("calendar", "Calendar"),
+    ("resources", "Resources"),
+    ("documents", "Documents"),
+    ("overview", "Build and computer"),
     ("plot", "Plot trial"),
     ("video", "Video"),
-    ("patterns", "Forms and patterns"),
-    ("data-grid", "Data grid"),
-    ("charts", "Charts"),
-    ("planning", "Planning"),
-    ("documents", "Documents"),
-    ("workbench", "Workbenches"),
     ("scenes", "Scenes and simulation"),
 ];
 const PLANNED: [(&str, &str); 1] = [("scenes", "F-49, F-50, F-51, F-52, F-53, F-54")];
 /// The areas that have a component: the notice of `planned_notice` is gone.
-const BUILT: [&str; 6] = [
-    "patterns",
-    "data-grid",
-    "charts",
-    "planning",
-    "documents",
+const BUILT: [&str; 17] = [
     "workbench",
+    "forms",
+    "properties",
+    "navigation",
+    "commands",
+    "states",
+    "data-grid",
+    "data-grid-remote",
+    "sparklines",
+    "charts",
+    "live",
+    "price",
+    "statistical",
+    "planning",
+    "roadmap",
+    "calendar",
+    "documents",
 ];
 const SCENES: [&str; 4] = ["mixed", "large", "candles", "gantt"];
 const APPEARANCES: [&str; 2] = ["light", "dark"];
@@ -319,7 +343,7 @@ fn day(date: &str) -> i64 {
 // --- GAL-002, GAL-007, GAL-009: pages, roles and names ---
 
 #[test]
-fn gal002_navigation_lists_the_pages_in_order_with_the_overview_selected() {
+fn gal002_navigation_lists_the_pages_in_order_with_the_start_page_selected() {
     let rt = gallery();
     assert!(names(&rt, "list").iter().any(|n| n == "Pages"));
     let buttons = names(&rt, "button");
@@ -337,9 +361,9 @@ fn gal002_navigation_lists_the_pages_in_order_with_the_overview_selected() {
         })
         .collect();
     assert!(tops.windows(2).all(|w| w[0] < w[1]), "{tops:?}");
-    assert_only_page(&rt, "overview", "Overview");
-    let nav = element(&rt, "nav/overview").expect("entry").rect;
-    let page = element(&rt, "page/overview").expect("page").rect;
+    assert_only_page(&rt, "start", "Start");
+    let nav = element(&rt, "nav/start").expect("entry").rect;
+    let page = element(&rt, "page/start").expect("page").rect;
     assert!(
         page[0] >= nav[0] + nav[2],
         "the page is beside the navigation"
@@ -431,13 +455,35 @@ fn gal009_up_and_down_reach_every_page_by_keyboard_alone() {
     let mut rt = gallery();
     tab_to(&mut rt, |k| k.starts_with("nav/"));
     for (id, title) in &PAGES[1..] {
-        press(&mut rt, Key::Down, false);
+        move_to(&mut rt, Key::Down, id);
         assert_only_page(&rt, id, title);
     }
-    for (id, title) in PAGES[..9].iter().rev() {
-        press(&mut rt, Key::Up, false);
+    for (id, title) in PAGES[..PAGES.len() - 1].iter().rev() {
+        move_to(&mut rt, Key::Up, id);
         assert_only_page(&rt, id, title);
     }
+}
+
+/// Presses the arrow until the page changes, over the examples of the open page, and expects
+/// that the next page is `id`.
+fn move_to(rt: &mut Rt, key: Key, id: &str) {
+    let before = rt.state.page();
+    for _ in 0..10 {
+        press(rt, key.clone(), false);
+        if rt.state.page() != before {
+            break;
+        }
+    }
+    // Up from the first example below a page reaches the page itself.
+    if rt.state.example().is_some() {
+        for _ in 0..10 {
+            press(rt, key.clone(), false);
+            if rt.state.example().is_none() {
+                break;
+            }
+        }
+    }
+    assert_eq!(rt.state.page().id(), id);
 }
 
 #[test]
@@ -455,7 +501,7 @@ fn gal009_left_and_right_change_the_appearance() {
 
 #[test]
 fn gal003_overview_shows_version_revision_platform_drawing_and_build() {
-    let rt = gallery();
+    let rt = on_page("overview");
     let text = text_of(&rt, "page/overview");
     let manifest = include_str!("../Cargo.toml");
     let line = manifest
@@ -732,7 +778,7 @@ fn gal040_page_appearance_and_button_are_recorded() {
     let pages = values(events(&rt, "page"), "page");
     assert_eq!(pages.len(), 2, "{pages:?}");
     assert!(
-        pages[0] == "overview" && pages[1].starts_with("plot"),
+        pages[0] == "start" && pages[1].starts_with("plot"),
         "{pages:?}"
     );
     let controls = events(&rt, "control");
