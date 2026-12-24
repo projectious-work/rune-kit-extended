@@ -12,7 +12,7 @@ states what is built.
 6. The catalog references are those of architecture v3.
 
 **Added requirements:** `GAL-042`, `GAL-043`, `GAL-044`, `GAL-045`, `GAL-046`, `GAL-047`, `GAL-048`, `GAL-049`,
-`GAL-050`, `GAL-051`, `GAL-052`, `GAL-053`.
+`GAL-050`, `GAL-051`, `GAL-052`, `GAL-053`, `GAL-054`.
 
 **Changed requirements:** `GAL-010`, `GAL-026`.
 

@@ -46,15 +46,15 @@ shows = ["F-05", "F-06", "F-07", "F-22", "F-56"]
 [[page]]
 id = "data-grid"
 title = "Data grid"
-shows = ["F-08", "F-14"]
+shows = ["F-08", "F-14", "F-15"]
 [[page]]
 id = "charts"
 title = "Charts"
-shows = ["F-10", "F-11", "F-12"]
+shows = ["F-10", "F-11", "F-12", "F-16", "F-17"]
 [[page]]
 id = "planning"
 title = "Planning"
-shows = ["F-13"]
+shows = ["F-13", "F-18", "F-19"]
 [[page]]
 id = "documents"
 title = "Documents"
@@ -105,6 +105,9 @@ requirements = ["GAL-047"]
 data = "10,000 orders with number, customer, city, date, pieces, amount and paid, some values missing; one row carries the sign of a pending change"
 does = "sort, search, filter, choose and size columns, select, edit every column but the number, copy, paste, undo, redo, group by city, fold groups with their sums, export as CSV (the page says how many lines)"
 switch = "Host accepts changes, on at start"
+source = ["Local, at start", "Remote"]
+remote_data = "100,000 orders that a server made up in the gallery sorts, searches and filters; to read only"
+remote_does = "Hold answers back keeps the requests, each listed; Deliver oldest, Deliver newest and Fail one answer them; a failed block offers Try again; Only paid filters"
 requirements = ["GAL-048"]
 
 [charts_page]
@@ -112,10 +115,16 @@ sparklines = ["Visits", "Sign-ups", "Tickets", "Response time"]
 price_chart = "Made-up share price: candles of the weekdays of 2025 and volume with one value missing, averages SMA 20 and EMA 50; the last 70 periods at start"
 charts = ["Revenue and costs per day", "Orders by region", "Delivery time by distance", "Requests and errors (logarithmic)"]
 does = "read values, show and hide series, zoom, pan, use the toolbar and the keyboard, read the table and summary, as the components offer them"
-requirements = ["GAL-049"]
+live = "Live measurements: two made-up series, the last 10 s in view, at most 6,000 samples each"
+live_does = "Start data and Stop data, 10, 60 or 600 samples a second, Send late sample, Break the line; Follow or pause"
+statistical_charts = ["Answer times", "Delivery days by region", "Orders against plan, in percent", "Cash in the quarter", "Complaints by cause"]
+requirements = ["GAL-049", "GAL-054"]
 
 [planning_page]
-data = "a project of March and April 2026: two phases with five tasks, two milestones, dependencies of three types, a working calendar and a fixed day as today"
+data = "a project of March and April 2026: two phases with five tasks, two milestones, dependencies of three types, a working calendar, a baseline, three made-up people, one with too much work, and a fixed day as today"
+views = ["Plan, at start", "Roadmap", "Calendar", "Resources"]
+host = ["Accept, at start", "Refuse", "Ask me"]
+does = "in Plan: fold, zoom, move, resize, change progress, link and unlink by pointer or keyboard, show the baseline, undo the last change; with Ask me: Accept change and Refuse change answer it; in the others: read, page through time, choose a task"
 requirements = ["GAL-050"]
 
 [documents_page]

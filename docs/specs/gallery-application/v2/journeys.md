@@ -68,11 +68,15 @@ Each journey is observable; the cited requirements make it testable.
 3. Press Ctrl+K or Cmd+K, type "fail" and run "Show failure": the data section shows it (`GAL-047`).
 4. On "Data grid", edit a cell: it stays. Turn "Host accepts changes" off and edit again: the cell keeps its value
    (`GAL-048`).
-5. On "Charts", see the sparklines, the price chart with its volume and four charts; on "Planning", fold the phase
-   "Design" by keyboard (`GAL-049`, `GAL-050`).
-6. On "Documents", search for "muller" and follow a link: the page names the target and opens nothing (`GAL-051`).
-7. On "Workbenches", hold the answers back, select two customers one after the other and deliver the answers of the
+5. On "Charts", see the sparklines, the price chart with its volume, the charts and the statistical charts; press
+   "Start data", see the live chart move, and press "Stop data" (`GAL-049`, `GAL-054`).
+6. On "Planning", fold the phase "Design" by keyboard, move "Interface" by a day with "Ask me" and accept it, and see
+   the new date in "Calendar" (`GAL-050`).
+7. On "Data grid", choose "Remote" and "Hold answers back", sort by another column, deliver the newest answer and then
+   the oldest: the outdated one is not shown (`GAL-048`).
+8. On "Documents", search for "muller" and follow a link: the page names the target and opens nothing (`GAL-051`).
+9. On "Workbenches", hold the answers back, select two customers one after the other and deliver the answers of the
    first: they are thrown away (`GAL-044`, `GAL-052`).
-8. Start the gallery again: the same data are there (`GAL-045`). Switch to dark: edges and quiet text stay readable,
+10. Start the gallery again: the same data are there (`GAL-045`). Switch to dark: edges and quiet text stay readable,
    and rows are as high as before (`GAL-042`, `GAL-043`).
-9. Type a name into a field while recording: the recording does not hold it (`GAL-053`).
+11. Type a name into a field while recording: the recording does not hold it (`GAL-053`).

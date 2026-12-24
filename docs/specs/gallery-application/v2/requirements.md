@@ -40,18 +40,22 @@ Mac** is the reference desktop (`RKA-048`).
 ## Component pages
 
 - **GAL-044** The gallery is the host of every component it shows: it SHALL decide about each proposal and apply the
-  accepted ones to its own data. No answer SHALL depend on a clock or a network; where a page shows that it waits
+  accepted ones to its own data. No answer SHALL depend on a clock or a network, except the samples of `GAL-054`; where a page shows that it waits
   for a server, a control that the user presses SHALL deliver the answer.
 - **GAL-045** The data of the component pages SHALL be made up, built into the gallery and the same on each run.
 - **GAL-046** The page `patterns` SHALL show the sections of `patterns_section` with what each lists.
 - **GAL-047** On the page `patterns`, the command palette SHALL open with its button and with Ctrl+K or Cmd+K, list the
   commands of `command_palette`, run the chosen one and bring the section that it changes into view.
 - **GAL-048** The page `data-grid` SHALL show the data grid of `grid_page` with its filter bar, column manager and
-  controls, and SHALL accept or reject each edit as the switch "Host accepts changes" says.
-- **GAL-049** The page `charts` SHALL show the sparklines, the price chart and the charts of `charts_page`, each chart
-  with what its component offers.
-- **GAL-050** The page `planning` SHALL show the project of `planning_page` in the Gantt view, to read: the user moves
-  through it, folds phases and zooms, and no date changes.
+  controls, and SHALL accept or reject each edit as the switch "Host accepts changes" says. With the source
+  "Remote" it SHALL show the table of `remote_data`, whose rows arrive in blocks as `remote_does` says.
+- **GAL-049** The page `charts` SHALL show the sparklines, the live chart, the price chart and the charts of
+  `charts_page`, each chart with what its component offers.
+- **GAL-054** The live chart SHALL get its samples by the time of the frames, from no clock or thread of the gallery.
+  While its data are stopped or another page is shown, it SHALL cause no frame.
+- **GAL-050** The page `planning` SHALL show the project of `planning_page` in the view of `views` that the user chose,
+  and keep the current task when the view changes. In "Plan" the host SHALL answer each proposed change as the choice
+  of `host` says, and an accepted change SHALL show in every view.
 - **GAL-051** The page `documents` SHALL show the document of `documents_page` with its outline, search and view. It
   SHALL say which link the user asked to open, and SHALL open none and load no image.
 - **GAL-052** The page `workbench` SHALL show the dashboard of `workbench_page`: a grid of customers, with a chart and
