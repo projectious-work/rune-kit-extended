@@ -21,6 +21,7 @@ Normative, *EARS* style. IDs `DGR-NNN` are unique in this slug and never reused.
 - **DGR-008** Applying an answer whose request identity is not current SHALL return `Stale` and change nothing.
 - **DGR-009** Where the feature `serde` is enabled, `ViewConfig` SHALL be stored and read; an unknown
   `schema_version` SHALL give `unsupported_version` and leave the state unchanged. `Custom` filters are not stored.
+  A stored width outside `column_widths` SHALL become the nearest one inside.
 
 ## Delimited text
 
@@ -38,7 +39,10 @@ Normative, *EARS* style. IDs `DGR-NNN` are unique in this slug and never reused.
 - **DGR-032** The user SHALL be able to sort by one or several columns, and to show, hide, move, freeze and resize
   columns, by pointer and by keyboard. Each completed change SHALL emit `ConfigChanged` once.
 - **DGR-033** A committed edit SHALL emit `Edited` with one change, a paste `Edited` with all its changes. Text that
-  the editor cannot read SHALL show an error and emit nothing.
+  the editor cannot read SHALL show an error and emit nothing. An entry that the user did not change is no edit.
+  A press beside the editor SHALL commit an entry that can be read, and SHALL otherwise keep the editor, its error and
+  the cursor where they are. An editor of the host has no entry that the grid knows: selecting another row closes it
+  without a change.
 - **DGR-034** If a paste does not fit the target cells or contains a value that a column cannot read, then nothing SHALL
   be emitted and the error SHALL be shown.
 - **DGR-035** The grid SHALL draw the host's values only. Rows that the host marks as pending SHALL show a sign.
@@ -47,12 +51,16 @@ Normative, *EARS* style. IDs `DGR-NNN` are unique in this slug and never reused.
   when a newer request replaces it.
 - **DGR-038** Loading, empty, no-result and failed data SHALL show the presets of `navigation-and-states`.
 - **DGR-039** Keys and roles SHALL be those of `data_grid`.
+- **DGR-040** Each change of the selection by the user SHALL emit one `SelectionChanged` with the new selection.
+- **DGR-041** Paste SHALL work wherever the grid stands in a window. For a paste that does not come as a key, the grid
+  SHALL offer the root's handler a call that takes the text only while the focus is in the grid.
 
 ## Security and data
 
 **External surfaces and trust boundaries (*STRIDE*):** pasted text and host data may come from anyone. *Tampering:*
 a paste is checked whole and only proposed (`DGR-034`); exported text is neutralized (`DGR-021`). *Denial of service:*
-limits apply before parsing (`DGR-022`) and drawing depends on the visible area (`DGR-030`). *Information
+limits apply before parsing (`DGR-022`), widths of a stored arrangement are bounded (`DGR-009`), the host limits the
+size of the text it reads an arrangement from, and drawing depends on the visible area (`DGR-030`). *Information
 disclosure:* errors name positions and limits, never cell content (`RKA-060`). *Spoofing*, *repudiation* and
 *elevation of privilege* do not apply: the host acts on events in its own process.
 
