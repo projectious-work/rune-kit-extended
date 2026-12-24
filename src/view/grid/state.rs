@@ -610,6 +610,24 @@ impl DataGridState {
         self.in_order(self.table.selected())
     }
 
+    /// Selects this row alone and puts the cursor on it; reports nothing, since the host did it.
+    /// A row that is not shown, such as an unknown, filtered or folded one, changes nothing.
+    /// Returns whether the row is selected now.
+    pub fn select_row(&mut self, row: &Id) -> bool {
+        if !self.places.contains_key(row) {
+            return false;
+        }
+        self.table.select(self.row_key(row));
+        self.reported = self.selection().into_iter().collect();
+        true
+    }
+
+    /// Empties the selection and keeps the cursor; reports nothing, since the host did it.
+    pub fn clear_selection(&mut self) {
+        self.table.clear_selection();
+        self.reported.clear();
+    }
+
     /// Whether this selection is news to the host, which then knows it.
     pub(super) fn note_selection(&mut self, selection: &[Id]) -> bool {
         let now: BTreeSet<Id> = selection.iter().cloned().collect();
@@ -643,12 +661,19 @@ impl DataGridState {
         true
     }
 
-    /// Reduces the selection to the line of the cursor, or to nothing when that line is not
-    /// shown; `false` when there is nothing to reduce.
+    /// Reduces the selection to the line of the cursor, and empties it when it is that already
+    /// or that line is not shown; `false` when there is nothing to reduce.
     pub(super) fn collapse_selection(&mut self) -> bool {
         let shown = self.table.cursor().is_some_and(|key| self.has_line(key));
         if shown {
-            return self.table.selected_len() > 1 && self.select_cursor();
+            return match self.table.selected_len() {
+                0 => false,
+                1 => {
+                    self.table.clear_selection();
+                    true
+                }
+                _ => self.select_cursor(),
+            };
         }
         let any = self.table.cursor().is_some() || self.table.selected_len() > 0;
         self.table.reset_selection();

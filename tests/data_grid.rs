@@ -1484,3 +1484,29 @@ fn tcs005_the_tokens_of_a_theme_reach_the_table() {
     let rt = themed(|t, _| t.row_height = 40.0);
     assert_eq!(rt.presented("r/0/a").unwrap().0[3], 40.0, "row_height");
 }
+
+#[test]
+fn dgr042_the_host_selects_and_clears_without_an_event_and_escape_empties() {
+    let mut rt = run(app());
+    assert!(rt.state.grid.select_row(&Id::new("c")));
+    assert!(!rt.state.grid.select_row(&Id::new("nobody")));
+    settle(&mut rt);
+    assert_eq!(ids(&rt.state.grid.selection()), ["c"]);
+    assert_eq!(reported(&mut rt), None, "the host did it");
+
+    click(&mut rt, "r/0/b/c0");
+    assert_eq!(reported(&mut rt).unwrap(), ["b"]);
+    rt.state.grid.clear_selection();
+    settle(&mut rt);
+    assert!(rt.state.grid.selection().is_empty());
+    assert_eq!(reported(&mut rt), None);
+    // The selection that the host emptied is not news when the user makes it again.
+    press(&mut rt, Key::Text(" ".into()));
+    assert_eq!(reported(&mut rt).unwrap(), ["b"]);
+
+    press(&mut rt, Key::Escape);
+    assert_eq!(reported(&mut rt).unwrap(), Vec::<String>::new());
+    assert!(rt.state.grid.selection().is_empty());
+    press(&mut rt, Key::Text(" ".into()));
+    assert_eq!(reported(&mut rt).unwrap(), ["b"], "the cursor stayed");
+}
