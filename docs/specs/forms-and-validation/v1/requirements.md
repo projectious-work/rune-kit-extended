@@ -20,8 +20,9 @@ which prevails for them.
 
 ## Asynchronous checks
 
-- **FRM-010** A field with a check SHALL request it when the user leaves it, chooses or submits, its rules pass and
-  its value was not checked yet. Request identities SHALL increase.
+- **FRM-010** A visible field with a check SHALL request it when the user leaves it, chooses or submits, if its value
+  is not empty, its rules pass, no rejection by the host stands, and the value has no open request and no answer
+  other than `Failed`. Request identities SHALL increase.
 - **FRM-011** When the value of a field with an open request changes, or the field stops being visible, the form
   SHALL report the request as cancelled.
 - **FRM-012** An answer whose request identity is not open SHALL return `Stale` and change nothing.
