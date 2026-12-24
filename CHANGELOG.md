@@ -39,6 +39,9 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Diagram and graph views (`diagram-view@v1`, feature `diagrams`): `DiagramView` draws Mermaid text with limits,
+  zoom, pan and fit and shows the text with the reason where it cannot be drawn; `GraphView` shows nodes and links
+  at the host's positions, with selection, a walk along links by keyboard and a list of the nodes.
 - `DataGridState::select_row` and `clear_selection`, `FilterBar::on_clear`, and in the grid a second *Escape* that
   empties the selection.
 - `StatisticalState::set_chosen`: the host marks one item as chosen, by a frame and in the accessible text.
