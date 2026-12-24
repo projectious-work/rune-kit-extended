@@ -22,6 +22,8 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   controls. The default density is compact: distances are tighter and rows of grids and Gantt plans are
   24 points high instead of 28. Components take their distances, corners and line widths from the layer,
   and `cargo xtask fitness` reports a number in their place (`no-literal-size`).
+- Gantt editing (`GanttView::editable`): move tasks, change start, end and progress, and create or delete
+  dependencies by pointer or keyboard. Each action is one proposal that the application accepts or rejects.
 - Gantt view (`view.planning`, feature `planning`), to read: a task tree with summary tasks, milestones, progress
   and dependencies of four types beside a calendar axis, with zoom, keyboard and time zones.
 - Gallery page "Planning": a made-up project in the Gantt view. Finished work is solid, open work hollow.

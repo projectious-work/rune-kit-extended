@@ -168,8 +168,8 @@ fn ground(frame: &Frame, look: &Look<'_>, out: &mut Vec<Primitive>) {
     }
 }
 
-/// The left and right end of the mark of a task.
-fn ends(task: &Scheduled, frame: &Frame) -> Option<[f32; 2]> {
+/// The left and right end of the mark of a task, from the left edge of the axis.
+pub fn ends(task: &Scheduled, frame: &Frame) -> Option<[f32; 2]> {
     let span = task.span?;
     Some(if task.kind == Kind::Milestone {
         let half = (frame.bar_height - 2.0) / 2.0;
@@ -287,6 +287,34 @@ fn route(start: [f32; 2], end: [f32; 2], out: f32, into: f32, row_height: f32) -
     }
 }
 
+/// The corners of the line of a dependency of the task at position `to` on the one at `from`, if
+/// both are shown, and on which side of the second it arrives: -1 left, 1 right.
+pub fn line_of(
+    schedule: &[Scheduled],
+    row_of: &[Option<usize>],
+    [from, to]: [usize; 2],
+    kind: DependencyKind,
+    frame: &Frame,
+) -> Option<(Vec<[f32; 2]>, f32)> {
+    let row = |task: usize| row_of.get(task).copied().flatten();
+    let mark = |task: usize| schedule.get(task).and_then(|t| ends(t, frame));
+    let (first, second) = (mark(from)?, mark(to)?);
+    let (leaves, arrives) = match kind {
+        DependencyKind::FinishToStart => (1.0, -1.0),
+        DependencyKind::StartToStart => (-1.0, -1.0),
+        DependencyKind::FinishToFinish => (1.0, 1.0),
+        DependencyKind::StartToFinish => (-1.0, 1.0),
+    };
+    let at = |ends: [f32; 2], side: f32, row: usize| {
+        let x = if side < 0.0 { ends[0] } else { ends[1] };
+        [x, frame.y(row) + frame.row_height / 2.0]
+    };
+    let start = at(first, leaves, row(from)?);
+    let end = at(second, arrives, row(to)?);
+    let points = route(start, end, leaves, arrives, frame.row_height);
+    Some((points, arrives))
+}
+
 fn dependencies(
     plan: &Plan,
     schedule: &[Scheduled],
@@ -303,26 +331,15 @@ fn dependencies(
         if a.max(b) < shown.start || a.min(b) >= shown.end {
             continue;
         }
-        let ends = |task: usize| schedule.get(task).and_then(|t| ends(t, frame));
-        let (Some(first), Some(second)) = (ends(from), ends(to)) else {
+        let kind = dependency.dependency_kind();
+        let Some((points, arrives)) = line_of(schedule, row_of, [from, to], kind, frame) else {
             continue;
         };
-        let (leaves, arrives) = match dependency.dependency_kind() {
-            DependencyKind::FinishToStart => (1.0, -1.0),
-            DependencyKind::StartToStart => (-1.0, -1.0),
-            DependencyKind::FinishToFinish => (1.0, 1.0),
-            DependencyKind::StartToFinish => (-1.0, 1.0),
-        };
-        let at = |ends: [f32; 2], side: f32, row: usize| {
-            let x = if side < 0.0 { ends[0] } else { ends[1] };
-            [x, frame.y(row) + frame.row_height / 2.0]
-        };
-        let (start, end) = (at(first, leaves, a), at(second, arrives, b));
-        let points = route(start, end, leaves, arrives, frame.row_height);
         let beyond = |p: &[f32; 2]| p[0] > frame.width;
         if points.iter().all(|p| p[0] < 0.0) || points.iter().all(beyond) {
             continue;
         }
+        let Some(&end) = points.last() else { continue };
         out.push(line(points, 1.5, PaintRole::Dependency));
         let back = end[0] + arrives * ARROW;
         let head = vec![[back, end[1] - ARROW], end, [back, end[1] + ARROW]];
