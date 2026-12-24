@@ -32,7 +32,7 @@ Mac** is the reference desktop (`RKA-048`).
 - **GAL-010** The gallery SHALL take colors and fonts only from the `Kit` of the selected appearance. The distances of
   its own frame and pages SHALL come from one list of steps in one module; the sizes of its own areas are constants
   of the example.
-- **GAL-042** The `Kit` of each appearance SHALL carry the design layer (`design-layer@v1`) at the density `Compact`,
+- **GAL-042** The `Kit` of each appearance SHALL carry the design layer (`design-layer@v2`) at the density `Compact`,
   from which the components take their distances and row heights. The gallery SHALL offer no other density.
 - **GAL-043** In each appearance, the edges of fields, boxes, radio buttons and neutral buttons SHALL have a contrast
   of at least 3 to 1, and quiet text of at least 4.5 to 1, on the page and on a card.

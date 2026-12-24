@@ -16,6 +16,9 @@ kind of layer, for reference lines and bands.
 Not in scope: candlesticks (F-12), statistical charts (F-16), stacked bars and areas, a second y axis, writing CSV or
 PNG files. The table gives the values that the file export will write.
 
+Also not in scope, although the architecture names them as extension points (`RKA-067`, `RKE-061`): a `Tooltip` of
+the host, and marks of the host. `Mark` is a closed set.
+
 ## Design notes
 
 - **One chart, one tab stop.** The arrow keys walk through the values, as in a grid. Everything that the pointer can do

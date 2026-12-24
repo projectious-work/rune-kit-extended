@@ -19,7 +19,7 @@ use rune_kit_extended::rune::{
     Cx, El, Env, Key, KeyEvent, Mods, Runtime, ScrollSpec, WheelEvent, col, el,
 };
 use rune_kit_extended::rune_kit::{Kit, KitExt};
-use rune_kit_extended::view::charts::{Chart, ChartEvent, ChartState, Sparkline};
+use rune_kit_extended::view::charts::{ChartEvent, ChartState, ChartView, Sparkline};
 use rune_kit_extended::view::messages::Messages;
 use serde_json::Value;
 
@@ -46,7 +46,7 @@ fn view(app: &App, _: &mut Cx<App>) -> El {
     if app.own {
         kit = kit.with_ext(german(&Messages::derive(&kit)));
     }
-    let mut chart = Chart::new(|a: &App| &a.chart, |a: &mut App| &mut a.chart)
+    let mut chart = ChartView::new(|a: &App| &a.chart, |a: &mut App| &mut a.chart)
         .data(app.data.clone())
         .on_event(|a: &mut App, event, _| a.events.push(event));
     if app.own {
@@ -399,7 +399,7 @@ fn steps(rt: &Runtime<App>) -> EngineStats {
 #[test]
 fn cht023_the_title_stands_above_unless_the_host_turns_it_off() {
     fn untitled(app: &App, _: &mut Cx<App>) -> El {
-        let chart = Chart::new(|a: &App| &a.chart, |a: &mut App| &mut a.chart).title(false);
+        let chart = ChartView::new(|a: &App| &a.chart, |a: &mut App| &mut a.chart).title(false);
         col()
             .size(760.0, 460.0)
             .child(chart.build(app, &Kit::neutral(false)))
@@ -1216,4 +1216,43 @@ fn cht061_no_data_and_no_input_panics() {
             settle(&mut rt);
         }
     }
+}
+
+#[test]
+fn cht033_a_step_that_moves_the_window_reports_it() {
+    let mut rt = run(app_of(mixed()));
+    focus_plot(&mut rt);
+    typed(&mut rt, "+");
+    typed(&mut rt, "+");
+    events(&mut rt);
+    // The first step takes a value inside the window.
+    press(&mut rt, Key::Right);
+    assert!(events(&mut rt).is_empty(), "still within the window");
+    press(&mut rt, Key::Home);
+    let start = rt.state.chart.plot().viewport();
+    assert_eq!(events(&mut rt), [ChartEvent::ViewportChanged(start)]);
+    press(&mut rt, Key::Right);
+    assert!(events(&mut rt).is_empty(), "the next value is in view");
+    press(&mut rt, Key::End);
+    let end = rt.state.chart.plot().viewport();
+    assert!(end.x.start() > start.x.start());
+    assert_eq!(events(&mut rt), [ChartEvent::ViewportChanged(end)]);
+    // Extending past the edge reports the window and the selection, once each.
+    let shift = Mods {
+        shift: true,
+        ..Mods::default()
+    };
+    for _ in 0..10 {
+        key_with(&mut rt, Key::Left, shift);
+        let heard = events(&mut rt);
+        let window = rt.state.chart.plot().viewport();
+        if window != end {
+            assert_eq!(heard.len(), 2, "{heard:?}");
+            assert_eq!(heard[0], ChartEvent::ViewportChanged(window));
+            assert!(matches!(heard[1], ChartEvent::SelectionChanged(Some(_))));
+            return;
+        }
+        assert_eq!(heard.len(), 1, "{heard:?}");
+    }
+    panic!("the selection never left the window");
 }

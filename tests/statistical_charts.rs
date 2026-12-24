@@ -447,8 +447,13 @@ fn j4_the_keys_of_a_chart() {
     // The range stays inside the data.
     assert_eq!(rt.state.chart.plot().viewport().x.end(), 6.0);
     events(&mut rt);
+    // A step out of the range moves it and reports that once (`STA-062`).
     press(&mut rt, Key::Home);
-    assert_eq!(rt.state.chart.plot().viewport().x.start(), 0.0);
+    let moved = rt.state.chart.plot().viewport().x;
+    assert_eq!(moved.start(), 0.0);
+    assert_eq!(events(&mut rt), [StatisticalEvent::ViewportChanged(moved)]);
+    press(&mut rt, Key::Right);
+    assert!(events(&mut rt).is_empty(), "still inside the range");
     typed(&mut rt, "0");
     assert_eq!(rt.state.chart.plot().viewport().x.end(), 6.0);
     events(&mut rt);

@@ -92,7 +92,8 @@ impl<'a> Breadcrumbs<'a> {
                 self.link(kit, crumb)
             };
             if i > 0 {
-                items.push(icon(&glyphs::CHEVRON_RIGHT, 12.0).color(kit.c.icon_muted));
+                let size = measures(kit).icon.small;
+                items.push(icon(&glyphs::CHEVRON_RIGHT, size).color(kit.c.icon_muted));
             }
             items.push(place);
         }

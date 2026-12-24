@@ -17,6 +17,7 @@ use super::form::describe;
 use crate::model::base::Id;
 use crate::model::form::{
     FieldError, FieldKind, FieldValue, Problem, PropertyChange, PropertySheet, Reading, Setting,
+    SheetStamp,
 };
 #[cfg(feature = "stories")]
 use crate::model::form::{PropertyGroup, PropertyObject, Rule};
@@ -46,12 +47,12 @@ struct Draft {
     /// The text of the host when typing began, or what was proposed since.
     base: String,
     /// The selection that the text was typed for.
-    selection: u64,
+    selection: SheetStamp,
     error: Option<FieldError>,
 }
 
 impl Draft {
-    fn new(current: String, selection: u64) -> Draft {
+    fn new(current: String, selection: SheetStamp) -> Draft {
         Draft {
             edit: TextEdit::new(current.clone()),
             base: current,
@@ -65,12 +66,12 @@ impl Draft {
     }
 
     /// Whether this text, not the host's, is what the field shows.
-    fn holds(&self, current: &str, selection: u64) -> bool {
-        self.selection == selection && (self.typed() || self.base == current)
+    fn holds(&self, current: &str, selection: &SheetStamp) -> bool {
+        self.selection == *selection && (self.typed() || self.base == current)
     }
 
     /// Takes over a new value of the host unless the user has typed.
-    fn follow(&mut self, current: String, selection: u64) {
+    fn follow(&mut self, current: String, selection: SheetStamp) {
         if self.selection != selection {
             *self = Draft::new(current, selection);
         } else if !self.typed() && self.base != current {
@@ -82,7 +83,7 @@ impl Draft {
 
 /// The rows of the last build, and what they were built from.
 struct Cache {
-    instance: u64,
+    instance: SheetStamp,
     version: u64,
     rows: Rc<Vec<usize>>,
 }
@@ -154,7 +155,7 @@ impl PropertyInspectorState {
         let (instance, version) = (sheet.instance(), self.version);
         let mut cache = self.cache.borrow_mut();
         if let Some(cache) = cache.as_ref()
-            && (cache.instance, cache.version) == (instance, version)
+            && (&cache.instance, cache.version) == (&instance, version)
         {
             return Rc::clone(&cache.rows);
         }
@@ -322,7 +323,7 @@ impl<S: 'static> Link<S> {
                 let drafts = &mut (edits.state_mut)(s).drafts;
                 let draft = drafts
                     .entry(of_edit.clone())
-                    .or_insert_with(|| Draft::new(current.clone(), selection));
+                    .or_insert_with(|| Draft::new(current.clone(), selection.clone()));
                 draft.follow(current, selection);
                 &mut draft.edit
             })
@@ -631,7 +632,7 @@ impl<S: 'static> Draw<'_, S> {
         let selection = self.sheet.selection();
         let draft = self.state.drafts.get(&spec.id);
         let of_host;
-        let edit = if let Some(draft) = draft.filter(|d| d.holds(&current, selection)) {
+        let edit = if let Some(draft) = draft.filter(|d| d.holds(&current, &selection)) {
             &draft.edit
         } else {
             of_host = TextEdit::new(current);

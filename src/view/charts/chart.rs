@@ -1,4 +1,4 @@
-//! `Chart`: the builder and the layout of a chart (`CHT-022` to `CHT-024`, `CHT-040`).
+//! `ChartView`: the builder and the layout of a chart (`CHT-022` to `CHT-024`, `CHT-040`).
 
 use std::rc::Rc;
 
@@ -27,7 +27,7 @@ pub(super) const TITLE: f32 = 120.0;
 ///
 /// It takes the size its parent gives it, so that parent needs a height.
 #[must_use = "build gives the element"]
-pub struct Chart<S> {
+pub struct ChartView<S> {
     link: Link<S>,
     data: Loadable<()>,
     title: bool,
@@ -36,10 +36,10 @@ pub struct Chart<S> {
     tooltip: bool,
 }
 
-impl<S: 'static> Chart<S> {
+impl<S: 'static> ChartView<S> {
     /// A chart whose state `get` and `get_mut` find.
-    pub fn new(get: fn(&S) -> &ChartState, get_mut: fn(&mut S) -> &mut ChartState) -> Chart<S> {
-        Chart {
+    pub fn new(get: fn(&S) -> &ChartState, get_mut: fn(&mut S) -> &mut ChartState) -> ChartView<S> {
+        ChartView {
             link: Link {
                 row: Density::default().row(),
                 get,
@@ -235,7 +235,7 @@ impl<S: 'static> Chart<S> {
 /// A chart without handlers, for the stories, whose host has no state.
 #[cfg(feature = "stories")]
 pub(super) fn picture(state: &ChartState, kit: &Kit) -> El {
-    Chart::<ChartState>::new(|s| s, |s| s).element(state, kit, false)
+    ChartView::<ChartState>::new(|s| s, |s| s).element(state, kit, false)
 }
 
 /// The style of a title, a heading of the design layer.

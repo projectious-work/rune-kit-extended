@@ -1,6 +1,6 @@
 # Interface catalog of dashboard-layouts (feature v1).
 catalog_version = 1
-architecture_catalog = "docs/specs/rune-kit-extended-architecture/v2/interfaces.toml"
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v3/interfaces.toml"
 
 # --- Linking: module model.base ---
 
@@ -35,3 +35,7 @@ roles = { root = "group", panel = "region, named by its title", handle = "button
 [recipes]
 application_shell = "application_shell(main, kit) -> SplitView with keyboard resize grips and names from Messages"
 list_and_detail = "list_and_detail(key, list, detail, kit) -> El, on MasterDetail"
+
+# The texts, as fields of `Messages`; the code names each one.
+[message_fields]
+fields = "every field of Messages that starts with dashboard_ or shell_"

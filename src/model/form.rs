@@ -14,7 +14,7 @@ mod state;
 
 pub use properties::{
     ChangeKind, Problem, Property, PropertyChange, PropertyGroup, PropertyNode, PropertyObject,
-    PropertySheet, Reading, Setting, ValueChange,
+    PropertySheet, Reading, Setting, SheetStamp, ValueChange,
 };
 pub use spec::{
     ChoiceOption, Condition, FieldError, FieldKind, FieldSpec, FieldValue, Rule, Values,

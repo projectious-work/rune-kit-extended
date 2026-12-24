@@ -1,6 +1,6 @@
 # Interface catalog of data-grid (feature v1).
 catalog_version = 1
-architecture_catalog = "docs/specs/rune-kit-extended-architecture/v2/interfaces.toml"
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v3/interfaces.toml"
 
 [time]
 module = "model.time"
@@ -78,3 +78,7 @@ events = ["ConfigChanged(ViewConfig)", "SelectionChanged(Vec<Id>)", "Edited(Vec<
 cell_change = ["row: Id", "column: Id", "before: CellValue", "after: CellValue"]
 keys = { arrows = "move the cursor", home_end = "first and last column; with Ctrl or Cmd first and last row", page = "one page up or down", space = "select the row", shift_arrows = "extend the selection", enter = "edit, and commit", select_all = "Ctrl or Cmd with A selects every row", escape = "cancel the edit; else reduce the selection to the row of the cursor", copy_paste = "Ctrl or Cmd with C and V, as TSV" }
 roles = { root = "grid, with row and column count", header = "columnheader with sort direction", row = "row, selected", cell = "gridcell" }
+
+# The texts, as fields of `Messages`; the code names each one.
+[message_fields]
+fields = "every field of Messages that starts with grid_, except those that grid-analysis@v1 lists"

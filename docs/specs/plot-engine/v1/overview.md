@@ -22,6 +22,11 @@ data, a current item for the keyboard, labels beside the plot, and colors from t
 - **The user wins over the data.** Following new data stops when the user pans or zooms.
 - **The engine draws and reports.** Summary, table, legend, tooltip text and announcements belong to the charts (F-11).
 
+## Not in scope
+
+The extension point `Mark` of the architecture (`RKA-067`, `RKE-061`): the layers are a closed set, and a host cannot
+add a kind of its own.
+
 ## Relation to rendering-trial
 
 The trial's mapping of paint roles to colors is replaced by the token mapping of `paint_role` (`PLE-040`). Its

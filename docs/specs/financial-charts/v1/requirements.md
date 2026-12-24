@@ -21,8 +21,9 @@ prevails for them.
 - **FIN-010** The price pane and the volume pane SHALL always show the same window of time, and their plot areas SHALL
   have the same left edge and width.
 - **FIN-011** Without `keep_gaps` each period SHALL take one slot. With it, periods SHALL stand at their times.
-- **FIN-012** The price axis SHALL fit the marks and shown overlays in view; the volume axis SHALL run from zero to the
-  largest volume in view.
+- **FIN-012** The price axis SHALL fit the marks and shown overlays in view with 5 % of their range free above and
+  below, and for a flat price 1 % of its value, at least 0.5. The volume axis SHALL run from zero to the largest
+  volume in view and 5 % above it.
 - **FIN-013** No mark SHALL be given less than the slot of `marks`; periods SHALL be grouped instead (`FIN-004`).
 - **FIN-014** Rising and falling marks SHALL differ by shape as well as color (`RKA-040`), and the legend SHALL say how.
 - **FIN-015** Overlays SHALL differ by dash pattern in addition to color.
@@ -36,10 +37,11 @@ prevails for them.
   stay within the data.
 - **FIN-022** The panes SHALL be one tab stop with the keys of `keys`; every action by pointer SHALL have a key.
 - **FIN-023** Each completed action SHALL report one `FinancialEvent`. Moving the pointer or current mark SHALL report
-  none.
+  none, except `ViewportChanged` when a step moves the window.
 - **FIN-024** The wheel SHALL zoom only while the chart has the focus or a modifier key is held.
 - **FIN-025** When the host replaces the data, the window SHALL keep its periods; if the last period was in view, the
-  window SHALL move with the new end.
+  window SHALL move with the new end. If all periods were in view, or `keep_gaps` changes, the window SHALL show all
+  periods.
 
 ## Assistive technology
 
@@ -52,8 +54,10 @@ prevails for them.
 
 ## Quality
 
-- **FIN-040** Moving the pointer or current mark SHALL run no step of the engine except the overlay.
-- **FIN-041** Work per frame SHALL depend on what is in view. Marks SHALL be built only when the grouping changes.
+- **FIN-040** Moving the pointer, or the current mark within the window, SHALL run no step of the engine except the
+  overlay.
+- **FIN-041** Work per frame SHALL depend on what is in view. Marks SHALL be built only when the grouping, the data or the
+  shown overlays change.
 - **FIN-042** No data and no input SHALL make the chart panic.
 
 ## Security and data

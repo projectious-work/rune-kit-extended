@@ -1,7 +1,7 @@
 //! Module `view.charts` (`core-charts`): line, step, area, bar and scatter charts that the user
 //! explores by pointer and keyboard or reads as a table, and sparklines.
 //!
-//! The host keeps a [`ChartState`] and draws it with [`Chart`], which reports each completed
+//! The host keeps a [`ChartState`] and draws it with [`ChartView`], which reports each completed
 //! action as one [`ChartEvent`].
 //!
 //! ```
@@ -10,14 +10,14 @@
 //! use rune_kit_extended::model::plot::Sample;
 //! use rune_kit_extended::rune::{Cx, El};
 //! use rune_kit_extended::rune_kit::Kit;
-//! use rune_kit_extended::view::charts::{Chart, ChartState};
+//! use rune_kit_extended::view::charts::{ChartView, ChartState};
 //!
 //! struct App {
 //!     chart: ChartState,
 //! }
 //!
 //! fn view(app: &App, _: &mut Cx<App>) -> El {
-//!     Chart::new(|a: &App| &a.chart, |a: &mut App| &mut a.chart).build(app, &Kit::neutral(false))
+//!     ChartView::new(|a: &App| &a.chart, |a: &mut App| &mut a.chart).build(app, &Kit::neutral(false))
 //! }
 //!
 //! let samples: Vec<Sample> = (0..3).map(|i| Sample { x: f64::from(i), y: Some(1.0) }).collect();
@@ -48,7 +48,7 @@ mod table;
 mod text;
 mod window;
 
-pub use chart::Chart;
+pub use chart::ChartView;
 #[cfg(all(feature = "stories", feature = "charts-financial"))]
 pub(in crate::view) use financial::story_financial;
 #[cfg(feature = "charts-financial")]

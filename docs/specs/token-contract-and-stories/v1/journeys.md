@@ -19,7 +19,8 @@
 ## J3 A theme gallery shows the stories
 
 1. Build with `stories` and `data-grid` only: the list holds `tokens.patterns.default` and
-   `tokens.grid.default`, because `data-grid` enables `patterns`, and nothing else (`TCS-002`, `TCS-014`, `TCS-016`).
+   `tokens.grid.default`, because `data-grid` enables `patterns`; of the specimens, only these two (`TCS-002`,
+   `TCS-014`, `TCS-016`).
 2. Build with all features: six specimens in the order of `specimen.ids`; every `id` matches the pattern and
    none occurs twice (`TCS-015`).
 3. Draw every story in neutral light, neutral dark and the test `Kit`: the tree holds the role and name of

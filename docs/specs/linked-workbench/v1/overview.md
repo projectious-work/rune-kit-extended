@@ -10,7 +10,7 @@ late answers never show the wrong record (roadmap F-45).
 ## Parts
 
 1. **Example only.** The gallery page `workbench`, in `examples/gallery/workbench.rs`. No new library interface.
-2. It joins `Dashboard`, `DataGrid`, `FilterBar`, `ColumnManager`, `Chart`, `DocumentView`, `StatePanel` and
+2. It joins `Dashboard`, `DataGrid`, `FilterBar`, `ColumnManager`, `ChartView`, `DocumentView`, `StatePanel` and
    `LinkContext`.
 
 ## Design notes

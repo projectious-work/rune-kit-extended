@@ -11,7 +11,7 @@ use rune_kit_extended::view::messages::Messages;
 use rune_kit_extended::view::patterns::{
     BreadcrumbEvent, Breadcrumbs, Crumb, Pagination, StatePanel, Step, StepState, Stepper, loadable,
 };
-use rune_kit_extended::view::tokens::PatternTokens;
+use rune_kit_extended::view::tokens::{Design, PatternTokens};
 use serde_json::Value;
 
 /// The host: what it passes to the components and what it got back.
@@ -373,4 +373,18 @@ fn nav052_the_error_sign_uses_the_token() {
     themed.kit = themed.kit.with_ext(tokens);
     let pictures = [app(), themed].map(|a| format!("{:?}", run(a).instances));
     assert_ne!(pictures[0], pictures[1]);
+}
+
+#[test]
+fn rka092_the_separators_take_their_size_from_the_design_layer() {
+    let last = |icon: f32| {
+        let mut app = app();
+        let mut layer = Design::derive(&app.kit);
+        layer.icon.small = icon;
+        app.kit = app.kit.clone().with_ext(layer);
+        run(app).presented("path/f").unwrap().0[0]
+    };
+    // Three separators stand before the last place of a path that hides its middle.
+    let moved = last(36.0) - last(12.0);
+    assert!((moved - 72.0).abs() < 0.5, "{moved}");
 }

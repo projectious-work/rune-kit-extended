@@ -61,6 +61,7 @@ builder = ["StatisticalChart::new(get, get_mut)", "data(Loadable<()>)", "format_
   "build(s, kit) -> El"]
 
 [statistical_event]
+non_exhaustive = "later versions can add variants without breaking a host"
 variants = ["ViewportChanged(Window): the x range in view", "TableToggled(bool)", "Activated(StatItem): Enter or a click"]
 
 [keys]
@@ -69,6 +70,15 @@ ends = "Home and End: first and last item"
 zoom = "+ and - zoom about the current item, or the middle; 0 shows all"
 pan = "Page Up and Page Down: by the width of the window"
 other = "Enter: Activated; Escape: clears the current item; T: table"
+table = "Up and Down: by a row; Page Up and Page Down: by a page; Home and End: to the first and last row; T: back to the plot"
 
 [keys_of_elements]
 keys = "<key>/plot, <key>/surface, <key>/legend, <key>/toolbar/<zoom-in|zoom-out|all|table>, <key>/tooltip, <key>/table"
+
+# Story identities (RKA-064).
+[stories]
+ids = ["charts.statistical.waterfall"]
+
+# The texts, as fields of `Messages`; the code names each one.
+[message_fields]
+fields = "every field of Messages that starts with stat_"

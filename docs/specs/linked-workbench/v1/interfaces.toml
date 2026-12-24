@@ -1,6 +1,6 @@
 # Interface catalog of linked-workbench (feature v1). An example: it adds no library interface.
 catalog_version = 1
-architecture_catalog = "docs/specs/rune-kit-extended-architecture/v2/interfaces.toml"
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v3/interfaces.toml"
 
 [page]
 id = "workbench"

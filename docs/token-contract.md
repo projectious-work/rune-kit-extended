@@ -123,7 +123,7 @@ Feature `diagrams`.
 
 # The design layer
 
-The groups below make `Design` (`design-layer@v1`), which every feature compiles. It holds what several
+The groups below make `Design` (`design-layer@v2`), which every feature compiles. It holds what several
 components share. `Design::derive(&kit)` gives the neutral values; a theme sets some fields, derives the
 rest and calls `apply`:
 

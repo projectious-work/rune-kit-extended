@@ -627,3 +627,66 @@ fn fin042_odd_data_and_small_boxes_do_not_panic() {
     settle(&mut rt);
     assert!(rt.find("chart/plot").is_none());
 }
+
+/// The rectangles of rising bodies in the price pane.
+fn rising_bodies(chart: &FinancialState) -> Vec<[f32; 4]> {
+    let drawn = chart.price_plot().scene().primitives();
+    drawn
+        .iter()
+        .filter_map(|p| match p {
+            Primitive::Rect {
+                rect,
+                role: PaintRole::Gain,
+            } => Some(*rect),
+            _ => None,
+        })
+        .collect()
+}
+
+#[test]
+fn fin016_a_small_rise_with_a_wick_is_tall_enough_for_its_outline() {
+    let periods: Vec<Period> = (0..10)
+        .map(|i| Period {
+            candle: Candle {
+                t_ms: T0 + i * DAY,
+                open: 100.0,
+                high: 150.0,
+                low: 50.0,
+                close: 100.01,
+            },
+            volume: None,
+        })
+        .collect();
+    let rt = run(app_of(spec_of(periods)));
+    let bodies = rising_bodies(&rt.state.chart);
+    assert_eq!(bodies.len(), 10);
+    assert!(bodies.iter().all(|r| r[3] >= 3.5), "{bodies:?}");
+}
+
+#[test]
+fn fin032_the_table_builds_only_the_rows_near_the_view() {
+    let mut rt = run(app_of(spec_of(days(5000))));
+    click(&mut rt, "chart/plot");
+    typed(&mut rt, "t");
+    let rows = of_role(&rt, "row").len();
+    assert!(rows > 3 && rows < 100, "{rows} rows of 5000");
+}
+
+#[test]
+fn fin041_the_work_of_a_frame_depends_on_what_is_in_view() {
+    let shown = |count: usize| {
+        let mut rt = run(app_of(spec_of(days(count))));
+        assert!(rt.state.chart.show_periods(100, 119));
+        settle(&mut rt);
+        let chart = &rt.state.chart;
+        (
+            chart.grouping(),
+            chart.price_plot().scene().primitives().len(),
+        )
+    };
+    let (small, large) = (shown(200), shown(5000));
+    assert_eq!(small.0, 1);
+    assert_eq!(large.0, 1);
+    // The same periods in view cost the same, give or take a grid line.
+    assert!(large.1 <= small.1 + 8, "{small:?} {large:?}");
+}

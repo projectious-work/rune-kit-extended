@@ -48,7 +48,7 @@ pub(super) fn stories() -> Vec<Story> {
             states: &["two series", "missing value"],
             controls: &["Tab", "Arrow keys"],
             expected: &[("application", "Sales per week"), ("button", "North")],
-            ..story("charts.chart.line", "Chart", chart)
+            ..story("charts.chart.line", "ChartView", chart)
         },
         Story {
             expected: &[("image", "Line"), ("image", "Bars")],

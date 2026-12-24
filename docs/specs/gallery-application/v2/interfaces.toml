@@ -22,6 +22,7 @@ requirements = ["GAL-009", "GAL-011", "GAL-012", "GAL-013"]
 [rune_features]
 # cpu-boot and png are needed to write the pictures of GAL-013 without a GPU.
 all = ["a11y-tree", "accessibility", "cpu-boot", "devtools", "embedded-fonts", "headless", "json", "png"]
+linux = ["x11"]
 macos = ["macos-media", "metal-backend"]
 web = ["web-browser", "web-video"]
 other_dependencies = "serde_json; procwatch outside wasm32; web-sys on wasm32 (GAL-033)"
@@ -41,7 +42,7 @@ title = "Video"
 [[page]]
 id = "patterns"
 title = "Forms and patterns"
-shows = ["F-05", "F-06", "F-07"]
+shows = ["F-05", "F-06", "F-07", "F-22", "F-56"]
 [[page]]
 id = "data-grid"
 title = "Data grid"
