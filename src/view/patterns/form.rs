@@ -268,7 +268,11 @@ impl<'a> Form<'a> {
         } else {
             spec.label.clone()
         };
-        let mut wrapped = Field::new().error_opt(error.map(|e| self.describe(messages, &e)));
+        let label_of = |id: &Id| {
+            let field = self.form.field(id.as_str());
+            field.map(|f| f.spec().label.clone())
+        };
+        let mut wrapped = Field::new().error_opt(error.map(|e| describe(messages, &e, label_of)));
         if let Some(help) = &spec.help {
             wrapped = wrapped.prefix(help.clone());
         }
@@ -362,34 +366,29 @@ impl<'a> Form<'a> {
         }
         group.build(kit)
     }
+}
 
-    /// The text of an error.
-    fn describe(&self, messages: &Messages, error: &FieldError) -> String {
-        let name = |id: &Id| {
-            let field = self.form.field(id.as_str());
-            field.map_or_else(|| id.to_string(), |f| f.spec().label.clone())
-        };
-        match error {
-            FieldError::Required => messages.form_required.clone(),
-            FieldError::TooShort { min } => {
-                fill(&messages.form_too_short, &[("min", &min.to_string())])
-            }
-            FieldError::TooLong { max } => {
-                fill(&messages.form_too_long, &[("max", &max.to_string())])
-            }
-            FieldError::Email => messages.form_email.clone(),
-            FieldError::Differs { other } => {
-                fill(&messages.form_differs, &[("label", &name(other))])
-            }
-            FieldError::Date => messages.form_date.clone(),
-            FieldError::DateBefore { other } => {
-                fill(&messages.form_date_before, &[("label", &name(other))])
-            }
-            FieldError::Custom(text) | FieldError::Rejected(text) => text.clone(),
-            FieldError::CheckFailed(reason) => {
-                fill(&messages.form_check_failed, &[("reason", reason)])
-            }
+/// The text of an error; `label` gives the label of another field that the error names.
+pub(super) fn describe(
+    messages: &Messages,
+    error: &FieldError,
+    label: impl Fn(&Id) -> Option<String>,
+) -> String {
+    let name = |id: &Id| label(id).unwrap_or_else(|| id.to_string());
+    match error {
+        FieldError::Required => messages.form_required.clone(),
+        FieldError::TooShort { min } => {
+            fill(&messages.form_too_short, &[("min", &min.to_string())])
         }
+        FieldError::TooLong { max } => fill(&messages.form_too_long, &[("max", &max.to_string())]),
+        FieldError::Email => messages.form_email.clone(),
+        FieldError::Differs { other } => fill(&messages.form_differs, &[("label", &name(other))]),
+        FieldError::Date => messages.form_date.clone(),
+        FieldError::DateBefore { other } => {
+            fill(&messages.form_date_before, &[("label", &name(other))])
+        }
+        FieldError::Custom(text) | FieldError::Rejected(text) => text.clone(),
+        FieldError::CheckFailed(reason) => fill(&messages.form_check_failed, &[("reason", reason)]),
     }
 }
 

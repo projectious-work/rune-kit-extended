@@ -4,10 +4,18 @@
 //! The host owns a [`FormState`], applies each [`FormEvent`] of the view to it and carries out the
 //! [`FormOutput`]s: it runs checks, answers them and receives the submitted values. Date rules are
 //! compiled where `model.time` is.
+//!
+//! A [`PropertySheet`] holds the settings of one or several objects in nested groups
+//! (`property-inspector`).
 
+mod properties;
 mod spec;
 mod state;
 
+pub use properties::{
+    ChangeKind, Problem, Property, PropertyChange, PropertyGroup, PropertyNode, PropertyObject,
+    PropertySheet, Reading, Setting, ValueChange,
+};
 pub use spec::{
     ChoiceOption, Condition, FieldError, FieldKind, FieldSpec, FieldValue, Rule, Values,
 };

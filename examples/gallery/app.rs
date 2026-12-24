@@ -7,6 +7,7 @@
 mod charts;
 mod data;
 mod dates;
+mod inspector;
 mod log;
 mod overview;
 mod pages;

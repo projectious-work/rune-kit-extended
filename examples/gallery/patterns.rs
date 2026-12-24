@@ -1,4 +1,4 @@
-//! The page `patterns`: an order form, navigation, data states, connection and session notices and
+//! The page `patterns`: an order form, properties, navigation, data states, connection and session notices and
 //! the command palette. The gallery is the host: every answer comes from a button, never from a
 //! clock or a network.
 
@@ -18,7 +18,7 @@ use rune_kit_extended::view::patterns::{
 };
 
 use super::pages::{Appearance, Page};
-use super::{Gallery, space};
+use super::{Gallery, inspector, space};
 
 /// The widest a section grows, so that lines stay short in a wide window.
 const WIDTH: f32 = 720.0;
@@ -98,6 +98,7 @@ pub struct Patterns {
     navigation: Navigation,
     data: Data,
     session: Session,
+    pub(super) inspector: inspector::Inspector,
     palette: CommandPaletteState,
     commands: Vec<Command>,
 }
@@ -341,6 +342,7 @@ impl Patterns {
             },
             data: Data::Ready,
             session: Session::new(),
+            inspector: inspector::Inspector::new(),
             palette: CommandPaletteState::new("pat/palette"),
             commands: commands(false),
         }
@@ -440,7 +442,12 @@ pub fn palette(state: &Gallery, k: &Kit) -> Vec<El> {
     layer
 }
 
-fn button(k: &Kit, key: &str, label: &str, press: impl Fn(&mut Gallery) + 'static) -> El {
+pub(super) fn button(
+    k: &Kit,
+    key: &str,
+    label: &str,
+    press: impl Fn(&mut Gallery) + 'static,
+) -> El {
     Button::new(label.to_owned())
         .press_on_return(true)
         .on_press(press)
@@ -448,7 +455,7 @@ fn button(k: &Kit, key: &str, label: &str, press: impl Fn(&mut Gallery) + 'stati
         .key(key.to_owned())
 }
 
-fn buttons(children: impl IntoIterator<Item = El>) -> El {
+pub(super) fn buttons(children: impl IntoIterator<Item = El>) -> El {
     row()
         .self_stretch()
         .flex_wrap()
@@ -457,7 +464,7 @@ fn buttons(children: impl IntoIterator<Item = El>) -> El {
         .children(children)
 }
 
-fn words(k: &Kit, content: impl Into<String>) -> El {
+pub(super) fn words(k: &Kit, content: impl Into<String>) -> El {
     text(content.into())
         .wrap()
         .self_stretch()
@@ -465,11 +472,11 @@ fn words(k: &Kit, content: impl Into<String>) -> El {
         .color(k.c.text_muted)
 }
 
-fn note(k: &Kit, key: &str, content: &str) -> El {
+pub(super) fn note(k: &Kit, key: &str, content: &str) -> El {
     words(k, content).key(key.to_owned()).role("status")
 }
 
-fn section(k: &Kit, id: &str, title: &str, children: Vec<El>) -> El {
+pub(super) fn section(k: &Kit, id: &str, title: &str, children: Vec<El>) -> El {
     col()
         .key(format!("pat/{id}"))
         .self_stretch()
@@ -787,6 +794,7 @@ pub fn page(state: &Gallery, k: &Kit) -> El {
     col().w_full().max_w(WIDTH).gap(space::XL).children([
         intro,
         order_section(state, k),
+        inspector::view(state, k),
         navigation_section(state, k),
         data_section(state, k),
         session_section(state, k),

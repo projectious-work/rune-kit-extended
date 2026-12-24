@@ -9,6 +9,9 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - Feature `serde`: a table arrangement (`model.grid::ViewConfig`) can be stored and read, with a schema version;
   filters that are functions of the application are left out, and column widths are kept from 24 to 4000 points.
+- Property inspector (`PropertyInspector`, feature `patterns`): the settings of one or several objects in nested
+  groups that fold, with reset of a setting or group, marks for changed values, mixed, read-only and invalid
+  values, search, and one change with old and new values for each completed action.
 - Data grid: `DataGrid::take_paste`, which the root of a window calls with a paste that did not come as a key,
   and `FilterBar::export_options`.
 - Design layer (`view.tokens::Design`): spacing, type, shape, depth, sizes, breakpoints, motion, states,
@@ -21,7 +24,7 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Gallery page "Planning": a made-up project in the Gantt view. Finished work is solid, open work hollow.
 - Gallery page "Workbenches": a grid of made-up customers whose chart and Markdown note follow the selected one,
   with a control that holds the answers back and delivers or fails them in any order.
-- Gallery page "Forms and patterns": an order form, navigation, data states, connection and session notices
+- Gallery page "Forms and patterns": an order form, the properties of made-up parts, navigation, data states, connection and session notices
   and the command palette, which Ctrl+K or Cmd+K also opens.
 - Core charts (`view.charts`, feature `charts-core`): line, step, area, bar and scatter charts with legend,
   tooltip, toolbar, keyboard, table and summary, reference lines and bands, and sparklines.

@@ -639,7 +639,7 @@ fn the_data_grid_page_folds_groups_and_undoes_an_edit() {
 
 /// A window tall enough for the whole page `patterns`, so that every control can be clicked.
 fn patterns_page() -> Runtime<Gallery> {
-    let mut rt = run_at(false, (1200, 3200));
+    let mut rt = run_at(false, (1200, 3900));
     rt.on_key = Some(app::on_key);
     shows(&mut rt, Page::from_id("patterns").unwrap());
     rt
@@ -713,6 +713,27 @@ fn an_order_waits_for_the_check_and_is_placed_after_the_hosts_answer() {
         "Order placed with 7 fields"
     );
     assert!(rt.find("pat/order/answer").is_none());
+}
+
+#[test]
+fn a_property_change_can_be_undone_after_another_part_is_selected() {
+    let mut rt = patterns_page();
+    let visible = |rt: &Runtime<Gallery>| {
+        let tree = rt.accessibility_json();
+        tree.to_string().contains("Mixed values")
+    };
+    assert!(visible(&rt), "title and logo differ");
+    click(&mut rt, "pat/inspector/reset/layout");
+    assert_eq!(shown_text(&rt, "pat/inspector-said"), "Values changed: 2");
+    click(&mut rt, "pat/parts/logo");
+    assert!(!visible(&rt), "one part has no mixed values");
+    click(&mut rt, "pat/inspector-undo");
+    assert_eq!(shown_text(&rt, "pat/inspector-said"), "Last change undone");
+    assert!(rt.find("pat/inspector-undo").is_none());
+    click(&mut rt, "pat/parts/title");
+    assert!(tree(&rt).contains("180"), "the width is back");
+    click(&mut rt, "pat/parts/none");
+    assert!(!tree(&rt).contains("180"));
 }
 
 #[test]
@@ -829,7 +850,7 @@ fn the_pictures_of_the_patterns_page() {
                 write(&folder, &format!("{part}-{appearance}{name}.png"), &png);
             };
             save(&mut rt, "top");
-            for id in ["order", "navigation", "data", "session"] {
+            for id in ["order", "properties", "navigation", "data", "session"] {
                 scroll_to(&mut rt, at, &format!("pat/{id}"));
                 save(&mut rt, id);
             }
@@ -857,8 +878,8 @@ fn the_pictures_of_the_patterns_page() {
     click(&mut rt, "pat/data/failed");
     for appearance in ["light", "dark"] {
         click(&mut rt, &format!("appearance/{appearance}"));
-        let pixels = picture(&mut rt, (1200, 3200));
-        let png = rune::image::encode_png_rgba8(1200, 3200, &pixels).unwrap();
+        let pixels = picture(&mut rt, (1200, 3900));
+        let png = rune::image::encode_png_rgba8(1200, 3900, &pixels).unwrap();
         write(&folder, &format!("whole-used-{appearance}.png"), &png);
     }
 }

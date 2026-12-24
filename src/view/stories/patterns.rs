@@ -1,5 +1,6 @@
 //! The stories of navigation, state presets (`navigation-and-states`), forms
-//! (`forms-and-validation`) and the command palette (`command-palette`).
+//! (`forms-and-validation`), the command palette (`command-palette`) and the property inspector
+//! (`property-inspector`).
 
 use rune::{El, TextEdit, col};
 use rune_kit::{Kit, TextInput};
@@ -10,7 +11,7 @@ use crate::view::messages::Messages;
 use crate::view::patterns::{
     Breadcrumbs, Command, Conflict, ConflictList, ConflictVersion, ConnectionState,
     ConnectionStatus, Crumb, Pagination, PermissionNotice, SaveState, SaveStatus, SessionExpired,
-    StatePanel, Step, StepState, Stepper, command_panel, command_row, story_form,
+    StatePanel, Step, StepState, Stepper, command_panel, command_row, story_form, story_inspector,
 };
 use crate::view::tokens::measures;
 
@@ -126,6 +127,16 @@ fn navigation() -> Vec<Story> {
             states: &["required fields missing after a submit"],
             expected: &[("form", "Form"), ("button", "Submit")],
             ..story("patterns.form.invalid", "Form", "invalid", form)
+        },
+        Story {
+            states: &["changed", "mixed", "read-only"],
+            expected: &[("group", "Properties"), ("button", "Reset Width")],
+            ..story(
+                "patterns.property-inspector.mixed",
+                "PropertyInspector",
+                "mixed",
+                property_inspector,
+            )
         },
         Story {
             states: &["chosen", "disabled", "shortcut"],
@@ -310,4 +321,8 @@ fn failed(kit: &Kit) -> El {
 
 fn form(kit: &Kit) -> El {
     page(kit, story_form(kit))
+}
+
+fn property_inspector(kit: &Kit) -> El {
+    page(kit, story_inspector(kit))
 }
