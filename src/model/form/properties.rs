@@ -280,15 +280,10 @@ fn next_stamp() -> u64 {
     STAMP.fetch_add(1, Ordering::Relaxed)
 }
 
-impl PropertySheet {
-    /// A sheet without selected objects.
-    ///
-    /// # Errors
-    ///
-    /// `duplicate_id` if two groups or settings have one identity, `unknown_id` if a rule names a
-    /// setting that the sheet lacks or a default does not fit the kind of its setting.
-    pub fn new(properties: Vec<Property>) -> Result<PropertySheet, ModelError> {
-        let mut sheet = PropertySheet {
+impl Default for PropertySheet {
+    /// A sheet without settings.
+    fn default() -> PropertySheet {
+        PropertySheet {
             nodes: Vec::new(),
             settings: Vec::new(),
             by_id: BTreeMap::new(),
@@ -298,7 +293,19 @@ impl PropertySheet {
             holders: Vec::new(),
             instance: next_stamp(),
             selection: next_stamp(),
-        };
+        }
+    }
+}
+
+impl PropertySheet {
+    /// A sheet without selected objects.
+    ///
+    /// # Errors
+    ///
+    /// `duplicate_id` if two groups or settings have one identity, `unknown_id` if a rule names a
+    /// setting that the sheet lacks or a default does not fit the kind of its setting.
+    pub fn new(properties: Vec<Property>) -> Result<PropertySheet, ModelError> {
+        let mut sheet = PropertySheet::default();
         sheet.add(properties, 0)?;
         sheet.check_settings()?;
         sheet.recompute();
