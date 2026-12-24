@@ -23,8 +23,8 @@ shared with other charts, stacked or grouped histograms, a second y axis.
   the table show the same texts of an item.
 - **Nothing disappears silently.** Missing, not finite and out of range values are counted and said.
 - **Color is never the only cue:** cells carry their value or a sign, rises are hollow and falls filled.
-- **Pareto without a second axis:** the cumulative sum stands on the value axis, whose top tick labels also give the
-  share of the total.
+- **Pareto without a second axis:** the cumulative sum stands on the value axis, whose tick labels also give the share of
+  the total.
 
 ## Open questions for the owner
 
