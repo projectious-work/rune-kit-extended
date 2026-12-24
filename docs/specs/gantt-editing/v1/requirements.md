@@ -51,7 +51,7 @@ which prevails for them.
 ## Pointer and keys
 
 - **GED-040** On the current task the view SHALL show grips for start and end outside its bar, handles for new
-  dependencies beyond them and, where the bar is at least three grips wide, one for progress. Every grip and the part
+  dependencies beyond them and, where the bar is at least four grips wide, one for progress. Every grip and the part
   that moves SHALL be at least 24 by 24 points, and a touch target on touch (WCAG 2.2, 2.5.8). No grip SHALL cover the
   part that moves of a bar narrower than three grips.
 - **GED-041** A dependency SHALL be drawn from the handle to the start or end of a task; the two ends give its type.
