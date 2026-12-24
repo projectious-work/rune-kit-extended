@@ -1,0 +1,91 @@
+# gallery-application: acceptance journeys (feature, v3)
+
+Each journey is observable; the cited requirements make it testable.
+
+## J1 The owner opens the gallery in the browser
+
+1. In the container, `scripts/build-web.sh` writes `target/gallery/web` and prints the `web ok` line
+   (`GAL-001`, `GAL-027`, `GAL-024`). Without `wasm-bindgen` it exits with 1 and prints the install command
+   (`GAL-028`).
+2. On the Mac, `scripts/build-macos.sh web` opens `http://localhost:8000` in the browser; another computer
+   cannot reach it (`GAL-021`, `GAL-025`).
+3. The start page shows a tile of each page; "Build and computer" shows the Rune revision and "WebGPU" (`GAL-002`,
+   `GAL-003`, `GAL-058`).
+4. On the page "Plot trial", zoom into 100,000 samples, then switch to dark: the zoom stays (`GAL-004`,
+   `GAL-008`). The address ends in `#plot`; open "Core charts", "Open" one chart and reload: the same chart
+   stands alone (`GAL-059`, `GAL-060`).
+5. Drag a Gantt bar: it stays and the text says "Accepted". Turn the switch off and drag again: the bar jumps
+   back and the text says "Rejected" (`GAL-005`). Zoom, and move a task by a day, with the keyboard alone
+   (`GAL-009`).
+6. On the page "Video", press Play: the clip runs without sound (`GAL-006`).
+7. On the page "Scenes and simulation", the notice names F-49 to F-54 (`GAL-007`).
+8. Start a browser with WebGPU turned off: the overview says "CPU", and plots still work (`GAL-029`).
+9. The browser's network view shows only requests for the gallery's own files (`GAL-026`).
+
+## J2 The owner prepares the Mac and builds the application
+
+1. `scripts/build-macos.sh` without a command prints the usage and exits with 2 (`GAL-018`).
+2. `scripts/build-macos.sh check` without Rust prints `MISSING` with the install command and exits with 1;
+   nothing was installed (`GAL-019`, `GAL-030`).
+3. With everything present, `gallery` builds `Gallery.app` under `target/`; the container's build folders are
+   unchanged (`GAL-018`, `GAL-022`).
+4. Break the source and build: the last 40 log lines and the log's path are printed, exit 1 (`GAL-020`).
+5. In the container, every command exits with 1 and says to use the Mac (`GAL-019`).
+
+## J3 An agent checks every page without a window
+
+1. `cargo test` renders every page in both appearances, checks roles and names, and writes the PNG files
+   (`GAL-011`, `GAL-013`).
+2. A test reaches every page by keyboard and drags a bar with an accepting and a rejecting host (`GAL-009`,
+   `GAL-012`).
+3. A literal color in the gallery's source is found in review (`GAL-010`).
+4. `docs/gallery.md` has at most five steps for each way to open the gallery (`GAL-023`).
+
+## J4 The owner records how the gallery performs and hands the file to an agent
+
+1. On the Mac, `scripts/build-macos.sh record --standard-test` builds, plays the test in about 30 s, closes the
+   gallery and prints the path of a new file under `target/gallery/recordings/`, which an agent in the
+   container can read (`GAL-031`, `GAL-035`, `GAL-039`).
+2. `scripts/build-macos.sh record` records free use until the window is closed; the window shows the indicator
+   (`GAL-031`, `GAL-038`).
+3. In the browser, turn on "Record", use some pages, turn it off and press "Save recording": the browser
+   downloads the file. "Run standard test" plays the same steps as on the Mac (`GAL-032`, `GAL-035`).
+4. The file begins with the start line and ends with the summary; between them are frames, samples and the
+   events of J1 step 4 and 5. In a browser, `refresh_hz` is `null` (`GAL-033`, `GAL-034`).
+5. End the native gallery with a forced quit: the file holds everything up to the last second. Start it with
+   the path of an existing file: it exits with 1 and leaves the file unchanged. Start it with
+   `--standard-test` alone: exit 2 (`GAL-031`, `GAL-036`).
+6. Record for longer than 15 minutes: the last line has the reason `limit` (`GAL-037`).
+7. Search a recording for the user name, the host name and the home folder: none is found; the browser's
+   network view shows no request (`GAL-041`).
+8. A test gives the recorder 100 drawn frames with known times on two pages, one gap of 300 ms and one skipped
+   frame, and finds the expected lines, percentiles, `slow` and `fps`; `redact` replaces a path in
+   a text (`GAL-040`, `GAL-041`).
+
+## J5 The owner tries the components
+
+1. On "Forms", place an empty order: the first invalid field has the focus. Fill it in, answer the
+   check with its button: the order is placed (`GAL-044`, `GAL-046`).
+2. On "Properties", change a property of both parts, select one part and undo: both have their values again
+   (`GAL-046`).
+3. Press Ctrl+K or Cmd+K, type "fail" and run "Show failure": "States and notices" opens and shows it (`GAL-047`).
+4. On "Data grid", edit a cell: it stays. Turn "Host accepts changes" off and edit again: the cell keeps its value
+   (`GAL-048`).
+5. See "Sparklines", "Price chart" with its volume, "Core charts" and "Statistical charts"; on "Live chart" press
+   "Start data", see the live chart move, and press "Stop data" (`GAL-049`, `GAL-054`).
+6. On "Plan", fold the phase "Design" by keyboard, move "Interface" by a day with "Ask me" and accept it, and see
+   the new date in "Calendar" (`GAL-050`).
+7. On "Remote data grid", choose "Hold answers back", sort by another column, deliver the newest answer and then
+   the oldest: the outdated one is not shown (`GAL-048`).
+8. On "Documents", search for "muller" and follow a link: the page names the target and opens nothing (`GAL-051`).
+9. On "Customers", hold the answers back, select two customers one after the other and deliver the answers of the
+   first: they are thrown away (`GAL-044`, `GAL-052`).
+10. Start the gallery again: the same data are there (`GAL-045`). Switch to dark: edges and quiet text stay readable,
+   and rows are as high as before (`GAL-042`, `GAL-043`).
+11. Type a name into a field while recording: the recording does not hold it (`GAL-053`).
+12. Search for "heat", open the heatmap, hide the navigation, make the view larger twice and reset it; all by
+    keyboard (`GAL-009`, `GAL-056`, `GAL-057`).
+13. On "Delivery charts" read the records that the burn-down left out; on "Board" move a card from "To do" straight to
+    "Done": it stays, with the reason; on "Network" step to the next critical task (`GAL-049`, `GAL-061`, `GAL-062`).
+14. On "Diagrams", select a service of the graph: the page names it; the board of the third example is shown as text
+    (`GAL-046`).
