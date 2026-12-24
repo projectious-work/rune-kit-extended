@@ -1,7 +1,6 @@
 //! The pages and appearances of `interfaces.toml`.
 
-use rune::Shadow;
-use rune_kit_extended::rune_kit::{Kit, KitExt, RadioLook};
+use rune_kit_extended::rune_kit::{Kit, KitExt};
 use rune_kit_extended::view::tokens::Design;
 
 /// A page of the gallery, in navigation order.
@@ -153,21 +152,6 @@ impl Appearance {
             own
         };
         design.state.control_edge = edge;
-        // Fields, unchecked boxes, focus and quiet text.
-        let mut kit = design.apply(kit);
-        // Rune takes checked boxes, radios and buttons from fields that the layer does not set.
-        kit.c.std_border = edge;
-        kit.metrics.radio_look = Some(RadioLook {
-            border_width: 1.0,
-            unchecked_border: Some(edge),
-            checked_border: Some(edge),
-            ..RadioLook::kit(&kit)
-        });
-        kit.elevation.button_neutral = vec![Shadow {
-            spread: 1.0,
-            color: edge,
-            ..Shadow::default()
-        }];
-        kit
+        design.apply(kit)
     }
 }

@@ -5,9 +5,6 @@ use jiff::tz::TimeZone;
 
 use crate::model::plot::Axis;
 
-/// Labels keep at least this distance, in points.
-const GAP: f32 = 4.0;
-
 /// The text of a tick without a `tick_format`.
 pub(super) fn default_text(value: f64, step: f64, axis: Axis) -> String {
     match axis {
@@ -103,6 +100,7 @@ pub(super) fn place(
     text: impl Fn(f64) -> String,
     edge: Edge,
     measure: impl Fn(&str) -> (f32, f32),
+    gap: f32,
 ) -> Vec<Label> {
     // How far a label reaches to each side of its tick, as far as that is known beforehand.
     let reach = match edge {
@@ -113,7 +111,7 @@ pub(super) fn place(
     // Where the last kept label starts and ends along the axis.
     let mut last: Option<(f32, f32)> = None;
     for (tick, (position, value)) in ticks.enumerate() {
-        if last.is_some_and(|(from, to)| (position - reach - to).max(from - position - reach) < GAP)
+        if last.is_some_and(|(from, to)| (position - reach - to).max(from - position - reach) < gap)
         {
             continue;
         }
@@ -128,7 +126,7 @@ pub(super) fn place(
         };
         let (start, end) = (position - length / 2.0, position + length / 2.0);
         // Positions fall along a linear y axis, so the gap may lie on either side.
-        if last.is_some_and(|(from, to)| (start - to).max(from - end) < GAP) {
+        if last.is_some_and(|(from, to)| (start - to).max(from - end) < gap) {
             continue;
         }
         last = Some((start, end));
