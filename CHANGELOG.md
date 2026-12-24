@@ -12,6 +12,9 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Property inspector (`PropertyInspector`, feature `patterns`): the settings of one or several objects in nested
   groups that fold, with reset of a setting or group, marks for changed values, mixed, read-only and invalid
   values, search, and one change with old and new values for each completed action.
+- Financial charts (`view.charts`, feature `charts-financial`): candles or OHLC bars and volume in two panes on one
+  time axis, moving averages, one readout for both panes, keyboard, table and summary. Many periods are drawn as
+  fewer marks that keep the highs and lows.
 - Data grid: `DataGrid::take_paste`, which the root of a window calls with a paste that did not come as a key,
   and `FilterBar::export_options`.
 - Design layer (`view.tokens::Design`): spacing, type, shape, depth, sizes, breakpoints, motion, states,

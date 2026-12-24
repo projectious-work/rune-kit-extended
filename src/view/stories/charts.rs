@@ -5,6 +5,8 @@ use rune::{El, col};
 use rune_kit::Kit;
 
 use super::Story;
+#[cfg(feature = "charts-financial")]
+use crate::view::charts::story_financial;
 use crate::view::charts::{story_chart, story_sparklines};
 
 fn page(kit: &Kit, content: El) -> El {
@@ -35,7 +37,8 @@ pub(super) fn stories() -> Vec<Story> {
         expected: &[],
         build,
     };
-    vec![
+    #[cfg_attr(not(feature = "charts-financial"), allow(unused_mut))]
+    let mut all = vec![
         Story {
             states: &["two series", "missing value"],
             controls: &["Tab", "Arrow keys"],
@@ -46,5 +49,17 @@ pub(super) fn stories() -> Vec<Story> {
             expected: &[("image", "Line"), ("image", "Bars")],
             ..story("charts.sparkline.line", "Sparkline", sparkline)
         },
-    ]
+    ];
+    #[cfg(feature = "charts-financial")]
+    all.push(Story {
+        variant: "candles",
+        states: &["two panes", "missing volume"],
+        feature: "charts-financial",
+        controls: &["Tab", "Arrow keys"],
+        expected: &[("application", "Share price"), ("button", "Average of 3")],
+        ..story("charts.financial.candles", "FinancialChart", |kit| {
+            page(kit, story_financial(kit))
+        })
+    });
+    all
 }

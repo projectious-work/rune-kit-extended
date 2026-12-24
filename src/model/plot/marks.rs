@@ -1,7 +1,7 @@
 //! The look of every item (`mark`), shared by the scene, the overlay and the hit test.
 
 use super::cut::cut;
-use super::layer::Data;
+use super::layer::{CandleLook, Data};
 use super::primitive::{MarkerShape, PaintRole, Primitive, StrokePattern};
 use super::project::Projection;
 use super::select::Selection;
@@ -195,6 +195,89 @@ fn push_candle(c: &Candle, reach: f64, p: &Projection, out: &mut Vec<Primitive>)
         rect: candle_body(c, reach, p),
         role,
     });
+}
+
+/// The width of the outline of a hollow body, and the least side of one that can be hollow.
+const OUTLINE: f32 = 1.25;
+const LEAST_HOLLOW: f32 = 3.5;
+
+fn line(from: [f32; 2], to: [f32; 2], width: f32, role: PaintRole) -> Primitive {
+    Primitive::Segment {
+        from,
+        to,
+        width,
+        role,
+    }
+}
+
+/// A candle as an outline or as an OHLC bar (`FIN-014`). The wick of an outline ends at the body,
+/// so that the inside stays empty.
+fn push_look(c: &Candle, look: CandleLook, reach: f64, p: &Projection, out: &mut Vec<Primitive>) {
+    let rising = c.close >= c.open;
+    let role = if rising {
+        PaintRole::Gain
+    } else {
+        PaintRole::Loss
+    };
+    let x = p.px(c.t_ms as f64);
+    let (high, low) = (p.py(c.high), p.py(c.low));
+    let [left, mut top, wide, mut tall] = candle_body(c, reach, p);
+    // A small rise would look filled, like a fall. A candle with a wick, which a bar from zero
+    // has not, is given the height that an outline needs.
+    let wick = c.high > c.open.max(c.close) || c.low < c.open.min(c.close);
+    let hollow = look == CandleLook::Hollow && c.close > c.open && wide >= LEAST_HOLLOW;
+    if hollow && wick && tall < LEAST_HOLLOW {
+        top -= (LEAST_HOLLOW - tall) / 2.0;
+        tall = LEAST_HOLLOW;
+    }
+    let body = [left, top, wide, tall];
+    if look == CandleLook::Ohlc {
+        let stroke = (wide / 4.0).clamp(1.0, 2.0);
+        let (open, close) = (p.py(c.open), p.py(c.close));
+        out.push(line([x, high], [x, low], stroke, role));
+        out.push(line([left, open], [x, open], stroke, role));
+        out.push(line([x, close], [left + wide, close], stroke, role));
+        return;
+    }
+    if !(hollow && tall >= LEAST_HOLLOW) {
+        out.push(line([x, high], [x, low], 1.0, role));
+        out.push(Primitive::Rect { rect: body, role });
+        return;
+    }
+    if high < top {
+        out.push(line([x, high], [x, top], 1.0, role));
+    }
+    if low > top + tall {
+        out.push(line([x, top + tall], [x, low], 1.0, role));
+    }
+    out.push(Primitive::Rect { rect: body, role });
+    out.push(Primitive::Rect {
+        rect: [
+            left + OUTLINE,
+            top + OUTLINE,
+            wide - 2.0 * OUTLINE,
+            tall - 2.0 * OUTLINE,
+        ],
+        role: PaintRole::Background,
+    });
+}
+
+/// The visible candles of a layer that is not drawn in the plain way.
+pub(super) fn push_styled(
+    candles: &[Candle],
+    look: CandleLook,
+    selection: &Selection,
+    body: BodyWidth,
+    p: &Projection,
+    out: &mut Vec<Primitive>,
+) {
+    let Selection::Items(items) = selection else {
+        return;
+    };
+    for candle in items.iter().filter_map(|&i| candles.get(i)) {
+        let reach = candle_reach(body, p, candle.t_ms as f64);
+        push_look(candle, look, reach, p, out);
+    }
 }
 
 /// A line of 1 point where `from` equals `to`, otherwise a band, both as far as they are inside

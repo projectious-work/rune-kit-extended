@@ -36,6 +36,32 @@ pub struct Layer {
     pub(super) data: Data,
     /// Whether a line or area connects the neighbours of a missing value.
     pub(super) bridged: bool,
+    /// How candles are drawn.
+    pub(super) look: CandleLook,
+    /// The period of a candle, where the host gives it.
+    pub(super) period: Option<i64>,
+}
+
+/// How the candles of a layer are drawn (`FIN-014`).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(super) enum CandleLook {
+    /// A wick and a filled body.
+    #[default]
+    Filled,
+    /// A wick and a body that is an outline where the candle rose.
+    Hollow,
+    /// A line from low to high with a tick at the opening and at the close.
+    Ohlc,
+}
+
+impl Layer {
+    /// The candles of a layer whose look is not the plain one.
+    pub(super) fn styled_candles(&self) -> Option<(&[Candle], CandleLook)> {
+        match &self.data {
+            Data::Candles(candles) if self.look != CandleLook::Filled => Some((candles, self.look)),
+            _ => None,
+        }
+    }
 }
 
 /// The first error by index, where `check` applies the rules for one index in their order.
@@ -77,6 +103,8 @@ impl Layer {
             id,
             data,
             bridged: false,
+            look: CandleLook::default(),
+            period: None,
         })
     }
 
@@ -108,6 +136,30 @@ impl Layer {
     #[must_use]
     pub fn bridged(mut self) -> Layer {
         self.bridged = true;
+        self
+    }
+
+    /// The same candles, where the body of one that closed at or above its opening is an outline,
+    /// so that rising and falling differ by more than color. It has no effect on other layers.
+    #[must_use]
+    pub fn hollow_rising(mut self) -> Layer {
+        self.look = CandleLook::Hollow;
+        self
+    }
+
+    /// The same candles, drawn as OHLC bars: a line from low to high, the opening to its left and
+    /// the close to its right. It has no effect on other layers.
+    #[must_use]
+    pub fn ohlc(mut self) -> Layer {
+        self.look = CandleLook::Ohlc;
+        self
+    }
+
+    /// The same candles, with bodies as wide as for periods `ms` apart, instead of the smallest
+    /// distance in the data. It has no effect on other layers, and none for `ms` of 0 or less.
+    #[must_use]
+    pub fn spaced(mut self, ms: i64) -> Layer {
+        self.period = (ms > 0).then_some(ms);
         self
     }
 
