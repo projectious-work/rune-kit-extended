@@ -6,7 +6,7 @@ Normative, *EARS* style. IDs `HRC-NNN` are unique in this slug and never reused.
 
 - **HRC-001** A hierarchy SHALL be built from a flat list of items, each with identity, title, optional parent and
   optional value. A repeated identity SHALL give `duplicate_id`, an unknown parent `unknown_id`, a chain of parents
-  that returns to itself `parent_cycle`, and more items or levels than `limits` `limit_exceeded`.
+  that returns to itself `dependency_cycle`, and more items or levels than `limits` `limit_exceeded`.
 - **HRC-002** A value SHALL be classified as a number of zero or more, missing, negative or not finite. Only numbers
   above zero take area. The others SHALL be listed with what they are, never silently left out.
 - **HRC-003** The size of an item without children SHALL be its value; of a parent, the sum of the sizes of its
