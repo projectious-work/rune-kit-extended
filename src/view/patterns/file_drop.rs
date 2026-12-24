@@ -323,4 +323,5 @@ pub(in crate::view) fn story_files(kit: &Kit) -> El {
     FileDrop::new("files", "Import", &state, &rules)
         .on_event(|s: &mut FileDropState| s, |_, _, _| {})
         .build(kit)
+        .inert()
 }

@@ -312,12 +312,20 @@ fn list<S: 'static>(s: &S, kit: &Kit, link: &Link<S>, side: Side, name: &str) ->
     let (keys, rows) = (link.clone(), link.clone());
     let kit_of_rows = kit.clone();
     let get = link.state;
-    let lines = col().w_full().growth(GrowthSpec::default()).virtual_rows(
-        count,
-        height,
-        move |s: &S, at| row_key(&keys.key, get(s), side, at).into(),
-        move |s: &S, at| line(s, &kit_of_rows, &rows, side, at).h(height),
-    );
+    // Rows in view are built from the state of the window's host, which a story does not have. What
+    // fits without scrolling and takes no input needs no such rows.
+    let whole = link.emit.is_none() && count as f32 <= ROWS_SHOWN;
+    let lines = col().w_full();
+    let lines = if whole {
+        lines.children((0..count).map(|at| line(s, kit, link, side, at).h(height)))
+    } else {
+        lines.growth(GrowthSpec::default()).virtual_rows(
+            count,
+            height,
+            move |s: &S, at| row_key(&keys.key, get(s), side, at).into(),
+            move |s: &S, at| line(s, &kit_of_rows, &rows, side, at).h(height),
+        )
+    };
     let key = side_key(&link.key, side);
     let cursor = (count > 0).then(|| row_key(&link.key, state, side, state.cursor(side)));
     let mut list = col()
@@ -475,6 +483,6 @@ pub(in crate::view) fn story_transfer(kit: &Kit) -> El {
         |s: &Story| &s.edits,
         |s: &mut Story| &mut s.edits,
     )
-    .on_event(|_, _, _| {})
     .build(&story, kit)
+    .inert()
 }

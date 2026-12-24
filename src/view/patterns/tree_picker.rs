@@ -332,12 +332,20 @@ fn tree<S: 'static>(
     let count = state.len();
     let (keys, rows) = (link.clone(), link.clone());
     let (kit_of_rows, said) = (kit.clone(), Rc::clone(messages));
-    let lines = col().w_full().growth(GrowthSpec::default()).virtual_rows(
-        count,
-        height,
-        move |s: &S, at| row_key(&keys.key, (keys.state)(s), at).into(),
-        move |s: &S, at| line(s, &kit_of_rows, &said, &rows, at).h(height),
-    );
+    // Rows in view are built from the state of the window's host, which a story does not have. What
+    // fits without scrolling and takes no input needs no such rows.
+    let whole = link.emit.is_none() && count as f32 <= ROWS_SHOWN;
+    let lines = col().w_full();
+    let lines = if whole {
+        lines.children((0..count).map(|at| line(s, kit, messages, link, at).h(height)))
+    } else {
+        lines.growth(GrowthSpec::default()).virtual_rows(
+            count,
+            height,
+            move |s: &S, at| row_key(&keys.key, (keys.state)(s), at).into(),
+            move |s: &S, at| line(s, &kit_of_rows, &said, &rows, at).h(height),
+        )
+    };
     let cursor = (count > 0).then(|| row_key(&link.key, state, state.cursor()));
     let shown = ROWS_SHOWN * layout.size.row;
     let mut tree = col()
@@ -585,6 +593,6 @@ pub(in crate::view) fn story_tree(kit: &Kit) -> El {
         |s: &Story| &s.edits,
         |s: &mut Story| &mut s.edits,
     )
-    .on_event(|_, _, _| {})
     .build(&story, kit)
+    .inert()
 }
