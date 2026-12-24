@@ -42,7 +42,7 @@ so that the checks read the lock file as committed. Update the lock file first, 
 `cargo check`.
 
 `rust-toolchain.toml` pins the toolchain. The rules are in
-[`workspace-and-checks@v2`](docs/specs/workspace-and-checks/v2/).
+[`workspace-and-checks@v3`](docs/specs/workspace-and-checks/v3/).
 
 - All Rune crates come from one revision, `rev` of `rune` in `Cargo.toml`. See
   [Upgrade Rune](#upgrade-rune).
