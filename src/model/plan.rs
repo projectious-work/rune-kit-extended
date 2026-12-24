@@ -1,8 +1,9 @@
 //! Module `model.plan`: tasks, dependencies and their checks (`gantt-view`).
 //!
 //! A [`Plan`] is valid by construction. It is data only: [`Plan::schedule`] computes where its
-//! tasks stand in a time zone, and [`draw`] which shapes show them. Resources and assignments come
-//! with the features that use them.
+//! tasks stand in a time zone, and [`draw`] which shapes show them. [`Plan::with_resources`] adds
+//! who works on them; [`Loads`] adds up that work, [`lay_week`] lays out a week of a calendar and
+//! [`pack`] the rows of a roadmap (`planning-views`).
 
 use std::collections::HashMap;
 
@@ -12,16 +13,30 @@ use crate::model::time::{Date, Instant};
 mod edit;
 mod grips;
 mod layout;
+mod load;
+mod month;
+mod resource;
+mod roadmap;
 mod schedule;
+mod spans;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]
 mod tests_edit;
+#[cfg(test)]
+mod tests_props;
+#[cfg(test)]
+mod tests_views;
 
 pub use edit::{Part, PlanChange, shift};
 pub use grips::{Grip, Grips};
 pub use layout::{Frame, Look, draw, ends, line_of};
+pub use load::{Bucket, Cause, Loads};
+pub use month::{DayItem, Segment, WeekLayout, lay_week, week_start};
+pub use resource::{Assignment, Resource, Units};
+pub use roadmap::{Lane, Mark, RoadRow, default_lanes, pack};
 pub use schedule::{Kind, Scheduled};
+pub use spans::{Spans, days_of};
 
 /// The longest lag of a dependency in either direction, in minutes: 3,650 days.
 const MOST_LAG: i64 = 3_650 * 24 * 60;
@@ -251,6 +266,10 @@ pub struct Plan {
     depths: Vec<usize>,
     /// For each dependency the positions of its two tasks.
     links: Vec<[usize; 2]>,
+    resources: Vec<Resource>,
+    assignments: Vec<Assignment>,
+    /// For each assignment the positions of its task and resource.
+    assigned: Vec<[usize; 2]>,
 }
 
 impl Plan {
@@ -314,6 +333,9 @@ impl Plan {
             order,
             depths,
             links,
+            resources: Vec::new(),
+            assignments: Vec::new(),
+            assigned: Vec::new(),
         })
     }
 

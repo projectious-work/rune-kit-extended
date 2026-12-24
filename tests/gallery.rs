@@ -283,6 +283,51 @@ fn gnt_the_page_planning_folds_a_phase() {
     assert_eq!(shown_text(&rt, "planning/said"), "Folded: design");
 }
 
+#[test]
+fn plv051_the_planning_views_switch_and_keep_the_selection() {
+    for dark in [false, true] {
+        let look = if dark { "dark" } else { "light" };
+        let mut rt = run(dark);
+        shows(&mut rt, Page::from_id("planning").unwrap());
+        click(&mut rt, "gantt/row/interface");
+        snapshot(&mut rt, &format!("planning-plan-{look}"));
+        for (view, grid) in [
+            ("roadmap", "Project roadmap"),
+            ("calendar", "Project calendar"),
+            ("resources", "Team"),
+        ] {
+            click(&mut rt, &format!("planning/view/{view}"));
+            assert!(has(&rt, "grid", grid), "{view}");
+            assert!(
+                rt.find("planning/refuse").is_none(),
+                "the answers are of the plan"
+            );
+            snapshot(&mut rt, &format!("planning-{view}-{look}"));
+        }
+        // Mira has too much to do where the interface and the screens run side by side.
+        assert!(tree(&rt).contains("over-allocated by 2 h"));
+        // A task chosen in another view is the current one of the plan.
+        click(&mut rt, "planning/view/roadmap");
+        click(&mut rt, "roadmap");
+        press(&mut rt, Key::Down);
+        let chosen = shown_text(&rt, "planning/said");
+        assert_ne!(chosen, "Current: interface");
+        click(&mut rt, "planning/view/plan");
+        let chosen = chosen.trim_start_matches("Current: ");
+        let row = rt.element_details(&format!("gantt/row/{chosen}"));
+        assert!(row.is_some(), "{chosen} is shown");
+    }
+}
+
+#[test]
+fn plv_an_accepted_move_shows_in_the_other_views() {
+    let mut rt = run(false);
+    shows(&mut rt, Page::from_id("planning").unwrap());
+    move_research(&mut rt);
+    click(&mut rt, "planning/view/roadmap");
+    assert!(tree(&rt).contains("Research, task, 2026-03-04"));
+}
+
 /// Moves the task that comes second in the list two days with the keyboard.
 fn move_research(rt: &mut Runtime<Gallery>) {
     click(rt, "gantt/row/research");

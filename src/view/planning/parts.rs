@@ -111,7 +111,7 @@ pub(super) fn toolbar<S: 'static>(link: &Link<S>, state: &GanttState, kit: &Kit,
 }
 
 /// A line of text in the small style.
-fn words(kit: &Kit, value: impl Into<String>) -> El {
+pub(super) fn words(kit: &Kit, value: impl Into<String>) -> El {
     text(value.into())
         .font(kit.ty.small)
         .color(kit.ext::<PlanningTokens>().label)
@@ -151,7 +151,7 @@ pub(super) fn column_heads(kit: &Kit, tree: f32) -> El {
     row().w(tree).h_full().children(heads)
 }
 
-fn month_name(messages: &Messages, month: i8) -> String {
+pub(super) fn month_name(messages: &Messages, month: i8) -> String {
     let names = messages.gantt_months.split_whitespace();
     let at = usize::from(month.unsigned_abs()).saturating_sub(1);
     names.clone().nth(at).unwrap_or_default().to_owned()

@@ -9,6 +9,8 @@ use rune_kit::Kit;
 mod design;
 #[cfg(feature = "patterns")]
 mod patterns;
+#[cfg(feature = "planning")]
+mod planning;
 #[cfg(feature = "patterns")]
 mod specimen;
 
@@ -65,6 +67,8 @@ pub fn stories() -> Vec<Story> {
         all.extend(grid::stories());
         #[cfg(feature = "charts-core")]
         all.extend(charts::stories());
+        #[cfg(feature = "planning")]
+        all.extend(planning::stories());
         all.extend(design::stories());
         // A stable sort: within a feature the specimen comes before the components. A feature
         // that is not listed, such as `diagrams`, comes last.

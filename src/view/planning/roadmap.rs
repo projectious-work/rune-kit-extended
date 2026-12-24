@@ -1,0 +1,596 @@
+//! `RoadmapView`: lanes of tasks and milestones on a coarse axis (`PLV-040` to `PLV-043`).
+
+use rune::{El, Key, KeyEvent, Tx, TxHandler, col, el, row};
+use rune_kit::Kit;
+
+use super::common::{Emit, Link, handled, month_of, say, shell, toolbar};
+use super::parts::{button, words};
+use super::roadmap_state::{RoadmapEvent, RoadmapLevel, RoadmapState};
+use super::text::{Dates, when};
+use crate::model::base::Loadable;
+use crate::model::plan::{Kind, Mark, RoadRow};
+use crate::model::plot::PlotInput;
+use crate::model::time::{DAY_MS, Date, ticks};
+use crate::view::messages::{Messages, fill};
+use crate::view::patterns::loadable;
+use crate::view::render::{clip, scroll_beside};
+use crate::view::tokens::{ChartTokens, PlanningTokens, measures};
+
+/// The width of the names of the lanes.
+const LANES: f32 = 140.0;
+
+type Ties<S> = Link<S, RoadmapState, RoadmapEvent>;
+
+/// Lanes of tasks and milestones over months, quarters or years.
+///
+/// Give it room to grow into: it takes the size its parent gives it.
+#[must_use = "build gives the element"]
+pub struct RoadmapView<S> {
+    name: String,
+    link: Ties<S>,
+    data: Loadable<()>,
+}
+
+/// The title of a lane, or the word for the tasks below none.
+fn lane_title<'a>(state: &'a RoadmapState, lane: usize, messages: &'a Messages) -> &'a str {
+    let title = state.lanes().get(lane).map_or("", |l| l.title.as_str());
+    if title.is_empty() {
+        &messages.plan_other_lane
+    } else {
+        title
+    }
+}
+
+/// The name of a mark.
+fn mark_name<S>(link: &Ties<S>, state: &RoadmapState, row: &RoadRow, mark: &Mark) -> String {
+    let messages = &link.messages;
+    let scheduled = &state.schedule()[mark.task];
+    let kind = match scheduled.kind {
+        Kind::Milestone => &messages.gantt_milestone,
+        Kind::Summary => &messages.gantt_summary,
+        _ => &messages.gantt_task,
+    };
+    fill(
+        &messages.plan_mark,
+        &[
+            ("title", state.plan().tasks()[mark.task].title()),
+            ("kind", kind),
+            ("when", &when(scheduled, messages, &link.dates)),
+            ("lane", lane_title(state, row.lane, messages)),
+        ],
+    )
+}
+
+/// Makes the mark there current, says it and reports it.
+fn move_to<S: 'static>(link: &Ties<S>, s: &mut S, at: (usize, usize), tx: &mut Tx) {
+    let state = (link.get_mut)(s);
+    state.row_height = link.high.road;
+    let before = state.current.clone();
+    let Some(id) = state.select(at) else {
+        return;
+    };
+    let row = &state.rows()[at.0];
+    say(tx, mark_name(link, state, row, &row.marks[at.1]));
+    if before.as_ref() != Some(&id) {
+        link.send(s, RoadmapEvent::CurrentChanged(id), tx);
+    }
+}
+
+/// The nearest mark of the next row with marks, up or down.
+fn next_row(state: &RoadmapState, down: bool) -> Option<(usize, usize)> {
+    let rows = state.rows();
+    let Some((row, mark)) = state.current_at() else {
+        let first = rows.iter().position(|r| !r.marks.is_empty())?;
+        return Some((first, 0));
+    };
+    let start = rows[row].marks[mark].start_ms;
+    let mut others: Box<dyn Iterator<Item = usize>> = if down {
+        Box::new(row + 1..rows.len())
+    } else {
+        Box::new((0..row).rev())
+    };
+    let to = others.find(|&r| !rows[r].marks.is_empty())?;
+    let near = rows[to].marks.iter().enumerate();
+    let near = near.min_by_key(|(_, m)| m.start_ms.abs_diff(start))?;
+    Some((to, near.0))
+}
+
+fn set_level<S: 'static>(link: &Ties<S>, s: &mut S, level: RoadmapLevel, tx: &mut Tx) {
+    if (link.get_mut)(s).set_level(level) {
+        link.send(s, RoadmapEvent::LevelChanged(level), tx);
+    }
+}
+
+/// Runs a change of the shown part and reports it, if it moved.
+fn scroll<S: 'static>(link: &Ties<S>, s: &mut S, left: f64, top: f64, tx: &mut Tx) {
+    let state = (link.get_mut)(s);
+    let before = (state.left, state.top);
+    state.scroll_to(left, top);
+    if (state.left, state.top) != before {
+        link.send(s, RoadmapEvent::Scrolled, tx);
+    }
+}
+
+/// Shows the time `share` widths later.
+fn pan<S: 'static>(link: &Ties<S>, s: &mut S, share: f64, tx: &mut Tx) {
+    let state = (link.get)(s);
+    let width = f64::from(state.size[0]) * state.ms_per_point();
+    let (left, top) = (state.left + share * width, state.top);
+    scroll(link, s, left, top, tx);
+}
+
+fn go_today<S: 'static>(link: &Ties<S>, s: &mut S, tx: &mut Tx) {
+    let Some(today) = link.today else { return };
+    let state = (link.get)(s);
+    let quarter = f64::from(state.size[0]) / 4.0 * state.ms_per_point();
+    let left = (today.day_number() * DAY_MS) as f64 - quarter;
+    let top = state.top;
+    scroll(link, s, left, top, tx);
+}
+
+/// The keys of the marks.
+fn keys<S: 'static>(link: &Ties<S>, s: &mut S, event: &KeyEvent, tx: &mut Tx) -> bool {
+    let mods = event.mods;
+    if mods.cmd || mods.ctrl || mods.alt {
+        return false;
+    }
+    let state = (link.get)(s);
+    let at = state.current_at();
+    let level = state.level;
+    let in_row = |to: fn(usize, usize) -> usize| {
+        let (row, mark) = at?;
+        let last = state.rows()[row].marks.len().saturating_sub(1);
+        Some((row, to(mark, last)))
+    };
+    let target = match &event.key {
+        Key::Left | Key::Right if mods.shift => {
+            let share = if event.key == Key::Left { -0.25 } else { 0.25 };
+            pan(link, s, share, tx);
+            return true;
+        }
+        Key::Up => next_row(state, false),
+        Key::Down => next_row(state, true),
+        Key::Left => in_row(|mark, _| mark.saturating_sub(1)).or_else(|| next_row(state, true)),
+        Key::Right => in_row(|mark, last| (mark + 1).min(last)).or_else(|| next_row(state, true)),
+        Key::Home => in_row(|_, _| 0).or_else(|| next_row(state, true)),
+        Key::End => in_row(|_, last| last).or_else(|| next_row(state, true)),
+        Key::Enter => {
+            if let Some(id) = state.current.clone() {
+                (link.get_mut)(s).go_to(&id);
+                link.send(s, RoadmapEvent::Activated(id), tx);
+            }
+            return true;
+        }
+        Key::Text(c) if c == "+" || c == "=" => {
+            set_level(link, s, level.farther(-1), tx);
+            return true;
+        }
+        Key::Text(c) if c == "-" => {
+            set_level(link, s, level.farther(1), tx);
+            return true;
+        }
+        Key::Text(c) if c.eq_ignore_ascii_case("t") && link.today.is_some() => {
+            go_today(link, s, tx);
+            return true;
+        }
+        _ => return false,
+    };
+    if let Some(target) = target {
+        move_to(link, s, target, tx);
+    }
+    true
+}
+
+fn buttons<S: 'static>(link: &Ties<S>, state: &RoadmapState, kit: &Kit, live: bool) -> Vec<El> {
+    let messages = kit.ext::<Messages>();
+    let key = |name: &str| format!("{}/toolbar/{name}", state.key);
+    let mut out: Vec<El> = [
+        (RoadmapLevel::Month, &messages.gantt_month, "month"),
+        (RoadmapLevel::Quarter, &messages.gantt_quarter, "quarter"),
+        (RoadmapLevel::Year, &messages.plan_year, "year"),
+    ]
+    .into_iter()
+    .map(|(level, label, name)| {
+        let link = link.clone();
+        let on = Some(state.level() == level);
+        button(kit, label, key(name), on, live, move |s: &mut S, tx| {
+            set_level(&link, s, level, tx);
+        })
+    })
+    .collect();
+    for (share, label, name) in [
+        (-0.5, &messages.plan_previous, "previous"),
+        (0.5, &messages.plan_next, "next"),
+    ] {
+        let link = link.clone();
+        out.push(button(
+            kit,
+            label,
+            key(name),
+            None,
+            live,
+            move |s: &mut S, tx| {
+                pan(&link, s, share, tx);
+            },
+        ));
+    }
+    if link.today.is_some() {
+        let link = link.clone();
+        out.push(button(
+            kit,
+            &messages.gantt_today,
+            key("today"),
+            None,
+            live,
+            move |s: &mut S, tx| go_today(&link, s, tx),
+        ));
+    }
+    out
+}
+
+/// Where a time stands on the axis.
+fn x(state: &RoadmapState, ms: i64) -> f32 {
+    ((ms as f64 - state.left) / state.ms_per_point()) as f32
+}
+
+/// The first days of the shown units.
+fn units(state: &RoadmapState) -> Vec<Date> {
+    let day = |ms: f64| Date::from_day_number((ms / DAY_MS as f64).floor() as i64);
+    let right = state.left + f64::from(state.size[0]) * state.ms_per_point();
+    match day(state.left).zip(day(right)) {
+        Some((from, to)) => ticks(state.level().unit(), from, to),
+        None => Vec::new(),
+    }
+}
+
+/// The labels of the units above the axis.
+fn heads<S>(link: &Ties<S>, state: &RoadmapState, kit: &Kit) -> El {
+    let messages = &link.messages;
+    let space = measures(kit).space;
+    let shown = units(state);
+    let labels = shown.iter().enumerate().filter_map(|(i, &date)| {
+        let at = x(state, date.day_number() * DAY_MS).max(0.0);
+        // The first label gives way to the next one.
+        let next = shown.get(i + 1);
+        let next = next.map_or(f32::INFINITY, |d| x(state, d.day_number() * DAY_MS));
+        if next - at < LANES / 2.0 {
+            return None;
+        }
+        let label = match state.level() {
+            RoadmapLevel::Month => month_of(date, messages),
+            RoadmapLevel::Quarter => {
+                let quarter = ((date.month() - 1) / 3 + 1).to_string();
+                let quarter = fill(&messages.gantt_quarter_label, &[("quarter", &quarter)]);
+                format!("{quarter} {}", date.year())
+            }
+            RoadmapLevel::Year => date.year().to_string(),
+        };
+        Some(words(kit, label).absolute(at + space.control, space.control))
+    });
+    let axis = clip(
+        el().grow(1.0)
+            .min_w(0.0)
+            .h(link.high.head)
+            .a11y_hidden()
+            .children(labels.collect::<Vec<_>>()),
+    );
+    row()
+        .self_stretch()
+        .child(el().w(LANES).h(link.high.head))
+        .child(axis)
+}
+
+/// One mark: its title and, below it, the time it takes.
+fn mark_el<S: 'static>(
+    link: &Ties<S>,
+    state: &RoadmapState,
+    kit: &Kit,
+    (row_at, mark_at): (usize, usize),
+) -> El {
+    let layout = measures(kit);
+    let tokens = kit.ext::<PlanningTokens>();
+    let line = &state.rows()[row_at];
+    let mark = &line.marks[mark_at];
+    let task = &state.plan().tasks()[mark.task];
+    let scheduled = &state.schedule()[mark.task];
+    let milestone = scheduled.kind == Kind::Milestone;
+    let span = scheduled
+        .span
+        .map_or([mark.start_ms; 2], |s| [s.start_ms, s.end_ms]);
+    let long = x(state, span[1]) - x(state, span[0]);
+    let width = x(state, mark.end_ms) - x(state, mark.start_ms) - layout.space.hairline;
+    let current = state.current_at() == Some((row_at, mark_at));
+    let title = if milestone {
+        format!("◆ {}", task.title())
+    } else {
+        task.title().to_owned()
+    };
+    let strip = if milestone {
+        el().h(link.high.strip)
+    } else {
+        el().w(long.max(layout.shape.line_strong))
+            .h(link.high.strip)
+            .radius(layout.shape.small)
+            .fill(tokens.task)
+    };
+    let press = link.clone();
+    let mut out = col()
+        .key(format!("{}/mark/{row_at}/{}", state.key, task.id()))
+        .role("gridcell")
+        .label(mark_name(link, state, line, mark))
+        .a11y_selected(current)
+        .focusable(false)
+        .w(width.max(0.0))
+        .h(link.high.road - layout.space.control)
+        .justify_center();
+    // The ground of the title breaks the lines of the units and of today behind it.
+    let mut name = row().min_w(0.0);
+    if current {
+        // An opaque ground under the tint, so that no line shows through the mark.
+        let selection = kit.ext::<ChartTokens>().selection;
+        let tint = el()
+            .w_full()
+            .h_full()
+            .fill(selection.alpha(selection.a * 0.2));
+        out = out
+            .fill(kit.c.bg_base)
+            .border(layout.shape.line_strong, kit.c.border_focus)
+            .child(tint.absolute(0.0, 0.0));
+    } else {
+        name = name.fill(kit.c.bg_base);
+    }
+    let line_of_title = row()
+        .h(link.high.title)
+        .items_center()
+        .px(layout.space.control)
+        .a11y_hidden()
+        .child(name.child(words(kit, title).truncate().min_w(0.0)));
+    out = out.child(line_of_title).child(strip.a11y_hidden());
+    handled(link.live, out, |out| {
+        out.on_press(TxHandler::new(move |s: &mut S, tx| {
+            let state = (press.get_mut)(s);
+            tx.focus(format!("{}/grid", state.key), false);
+            if state.current_at() == Some((row_at, mark_at)) {
+                if let Some(id) = state.current.clone() {
+                    press.send(s, RoadmapEvent::Activated(id), tx);
+                }
+            } else {
+                move_to(&press, s, (row_at, mark_at), tx);
+            }
+        }))
+    })
+}
+
+/// One row: the name of its lane where the lane begins, and the marks in the shown time.
+fn row_el<S: 'static>(link: &Ties<S>, state: &RoadmapState, kit: &Kit, at: usize, top: bool) -> El {
+    let layout = measures(kit);
+    let line = &state.rows()[at];
+    // The lane is named where it begins, and at the top where it began before.
+    let mut name = row()
+        .w(LANES)
+        .h(link.high.road)
+        .items_center()
+        .px(layout.space.control);
+    if line.number == 0 || top {
+        let title = lane_title(state, line.lane, &link.messages).to_owned();
+        name = name.role("rowheader").label(title.clone()).child(
+            words(kit, title)
+                .font(kit.ty.small_medium)
+                .truncate()
+                .grow(1.0)
+                .min_w(0.0)
+                .a11y_hidden(),
+        );
+    }
+    let right = state.left + f64::from(state.size[0]) * state.ms_per_point();
+    // The marks of a row do not overlap, so their ends are in order too.
+    let first = line
+        .marks
+        .partition_point(|m| (m.end_ms as f64) <= state.left);
+    let marks = line.marks[first..]
+        .iter()
+        .take_while(|m| (m.start_ms as f64) < right)
+        .enumerate()
+        .map(|(i, mark)| {
+            mark_el(link, state, kit, (at, first + i))
+                .absolute(x(state, mark.start_ms), layout.space.hairline)
+        });
+    let axis = clip(
+        el().grow(1.0)
+            .min_w(0.0)
+            .h(link.high.road)
+            .children(marks.collect::<Vec<_>>()),
+    );
+    let lines = if line.number == 0 {
+        layout.shape.line
+    } else {
+        0.0
+    };
+    col()
+        .key(format!("{}/row/{at}", state.key))
+        .role("row")
+        .row_index(at + 1)
+        .h(link.high.road)
+        .self_stretch()
+        .child(el().h(lines).self_stretch().fill(kit.c.border_muted))
+        .child(row().h(link.high.road - lines).child(name).child(axis))
+}
+
+/// What assistive technology reads of today.
+fn today_name<S>(link: &Ties<S>, day: Date) -> String {
+    let date = (link.dates)(day);
+    fill(&link.messages.plan_today_on, &[("date", &date)])
+}
+
+/// The shown rows, with the lines of the units and of today behind them.
+fn body<S: 'static>(link: &Ties<S>, state: &RoadmapState, kit: &Kit) -> El {
+    let layout = measures(kit);
+    let tokens = kit.ext::<PlanningTokens>();
+    let top = (state.top.floor() as usize).min(state.rows().len());
+    let end = (top + state.rows_in(link.high.road)).min(state.rows().len());
+    let height = (end - top) as f32 * link.high.road;
+    let line = |at: f32, width: f32, color| {
+        (at >= 0.0 && at <= state.size[0]).then(|| {
+            el().w(width)
+                .h(height)
+                .fill(color)
+                .a11y_hidden()
+                .absolute(LANES + at, 0.0)
+        })
+    };
+    let lines: Vec<El> = units(state)
+        .iter()
+        .filter_map(|d| {
+            let at = x(state, d.day_number() * DAY_MS);
+            line(at, layout.shape.line, kit.c.border_muted)
+        })
+        .collect();
+    let today = link.today.and_then(|day| {
+        let at = x(state, day.day_number() * DAY_MS + DAY_MS / 2);
+        let shown = at >= 0.0 && at <= state.size[0];
+        shown.then(|| {
+            el().key(format!("{}/today", state.key))
+                .role("img")
+                .label(today_name(link, day))
+                .w(layout.shape.line_strong)
+                .h(height)
+                .fill(tokens.today)
+                .absolute(LANES + at, 0.0)
+        })
+    });
+    let rows = (top..end).map(|at| row_el(link, state, kit, at, at == top));
+    let all = el()
+        .w_full()
+        .h_full()
+        .children(lines)
+        .children(today)
+        .child(
+            col()
+                .absolute(0.0, 0.0)
+                .w_full()
+                .children(rows.collect::<Vec<_>>()),
+        );
+    if !link.live {
+        return clip(all);
+    }
+    let turn = link.clone();
+    scroll_beside(clip(all), move |s: &mut S, input, tx| {
+        if let PlotInput::Wheel { dx, dy, .. } = input {
+            let state = (turn.get)(s);
+            let left = state.left - f64::from(dx) * state.ms_per_point();
+            let top = state.top - f64::from(dy / turn.high.road);
+            scroll(&turn, s, left, top, tx);
+        }
+    })
+}
+
+impl<S: 'static> RoadmapView<S> {
+    /// The view named `name` to assistive technology. `get` and `get_mut` find its state.
+    pub fn new(
+        name: impl Into<String>,
+        get: fn(&S) -> &RoadmapState,
+        get_mut: fn(&mut S) -> &mut RoadmapState,
+    ) -> RoadmapView<S> {
+        RoadmapView {
+            name: name.into(),
+            link: Link::new(get, get_mut),
+            data: Loadable::Ready(()),
+        }
+    }
+
+    /// Draws a line in the middle of this day and offers to go there. The view reads no clock.
+    pub fn today(mut self, today: Date) -> RoadmapView<S> {
+        self.link.today = Some(today);
+        self
+    }
+
+    /// Shows the preset of this state instead of the roadmap.
+    pub fn data(mut self, data: Loadable<()>) -> RoadmapView<S> {
+        self.data = data;
+        self
+    }
+
+    /// Writes dates in the host's way instead of `2026-03-02`.
+    pub fn format_date(mut self, format: impl Fn(Date) -> String + 'static) -> RoadmapView<S> {
+        let format: Dates = std::rc::Rc::new(format);
+        self.link.dates = format;
+        self
+    }
+
+    /// Reports each completed action.
+    pub fn on_event(
+        mut self,
+        f: impl Fn(&mut S, RoadmapEvent, &mut Tx) + 'static,
+    ) -> RoadmapView<S> {
+        let emit: Emit<S, RoadmapEvent> = std::rc::Rc::new(f);
+        self.link.emit = Some(emit);
+        self
+    }
+
+    /// The element.
+    pub fn build(mut self, s: &S, kit: &Kit) -> El {
+        self.link.dressed(kit);
+        let state = (self.link.get)(s);
+        let ready = matches!(self.data, Loadable::Ready(()));
+        let tools = toolbar(&state.key, kit, buttons(&self.link, state, kit, ready));
+        let root = shell(&state.key, kit).child(tools);
+        if !ready {
+            let key = format!("{}/state", state.key);
+            return root.child(loadable(key, &self.data, kit, |()| el()));
+        }
+        root.child(self.grid(state, kit))
+    }
+
+    /// The lanes alone, without handlers, for a story whose host has no state.
+    #[cfg(feature = "stories")]
+    pub(super) fn picture(mut self, state: &RoadmapState, kit: &Kit) -> El {
+        self.link.dressed(kit);
+        self.link.live = false;
+        self.grid(state, kit)
+    }
+
+    fn grid(&self, state: &RoadmapState, kit: &Kit) -> El {
+        let link = self.link.clone();
+        let count = state.lanes().len().to_string();
+        let mut room = el()
+            .grow(1.0)
+            .self_stretch()
+            .min_h(0.0)
+            .child(body(&link, state, kit).absolute(0.0, 0.0).w_full().h_full());
+        let measure = link.clone();
+        room = handled(link.live, room, |room| {
+            room.on_layout_tx(move |s: &mut S, [_, _, width, height], _| {
+                let size = [(width - LANES).max(0.0), height];
+                (measure.get_mut)(s).resize(size, measure.high.road);
+            })
+        });
+        let mut summary = fill(&link.messages.plan_lanes, &[("count", &count)]);
+        if let Some(today) = link.today {
+            summary = format!("{summary}, {}", today_name(&link, today));
+        }
+        let mut grid = col()
+            .key(format!("{}/grid", state.key))
+            .role("grid")
+            .label(self.name.clone())
+            .description(summary)
+            .row_count(state.rows().len())
+            .focusable(true)
+            .grow(1.0)
+            .self_stretch()
+            .min_h(0.0)
+            .child(heads(&link, state, kit))
+            .child(room);
+        let keys_of = link.clone();
+        grid = handled(link.live, grid, |grid| {
+            grid.on_key(move |s: &mut S, event, tx| keys(&keys_of, s, event, tx))
+        });
+        let top = state.top.floor() as usize;
+        if let Some((row, mark)) = state.current_at()
+            && (top..top + state.rows_in(link.high.road)).contains(&row)
+        {
+            let task = &state.plan().tasks()[state.rows()[row].marks[mark].task];
+            grid = grid.active_descendant(format!("{}/mark/{row}/{}", state.key, task.id()));
+        }
+        grid
+    }
+}

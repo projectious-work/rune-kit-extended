@@ -13,6 +13,10 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Data grid providers (`model.grid::RemoteRows`, feature `data-grid`): a remote table read in blocks into a bounded
   cache, with answers in any order, late answers refused, known or unknown total, retry of a failed block
   (`LoadFailures`), held rows for unanswered edits, and declared capabilities for sorting, filtering and search.
+- Resource, calendar and roadmap views (`view.planning`, feature `planning`), to read: resources with their load
+  against their capacity by day or week, with over-allocation and the tasks that cause it; a month or week of days;
+  lanes of tasks over months, quarters or years. `Plan::with_resources` adds resources and assignments of work or of
+  a share of capacity, and `Locale` gives the first day of the week.
 - Feature `serde`: a table arrangement (`model.grid::ViewConfig`) can be stored and read, with a schema version;
   filters that are functions of the application are left out, and column widths are kept from 24 to 4000 points.
 - Property inspector (`PropertyInspector`, feature `patterns`): the settings of one or several objects in nested

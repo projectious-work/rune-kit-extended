@@ -170,7 +170,8 @@ impl Plan {
                 dependencies.remove(found);
             }
         }
-        Plan::new(tasks, dependencies)
+        // No change touches a resource or removes a task, so the assignments stay valid.
+        Plan::new(tasks, dependencies).map(|plan| plan.keeping_resources(self))
     }
 
     /// The tasks of the cycle that a dependency of `to` on `from` would close, from `to` to
