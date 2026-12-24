@@ -1,10 +1,12 @@
 //! `GanttView`: a tree of tasks beside a calendar axis.
 
+use std::collections::BTreeSet;
 use std::rc::Rc;
 
 use rune::{El, Tx, col, el, row};
 use rune_kit::Kit;
 
+use super::bar;
 use super::link::Link;
 use super::parts::{self, THUMB};
 use super::state::{GanttEvent, GanttState};
@@ -15,14 +17,15 @@ use crate::model::time::Date;
 use crate::view::messages::Messages;
 use crate::view::patterns::loadable;
 use crate::view::render::plan_axis;
-use crate::view::tokens::{Density, measures};
+use crate::view::tokens::{Density, PlanningTokens, measures};
 
 /// The height of the two lines above the rows.
 const HEAD: f32 = 40.0;
 /// The width of the tree unless the host says otherwise.
 const TREE: f32 = 340.0;
 
-/// A plan as a tree of tasks beside a calendar axis, to read.
+/// A plan as a tree of tasks beside a calendar axis, to read and, where the host allows it, to
+/// propose changes of.
 ///
 /// ```
 /// use rune_kit_extended::model::base::Id;
@@ -73,6 +76,10 @@ impl<S: 'static> GanttView<S> {
                 dates: Rc::new(|date: Date| date.to_string()),
                 row: Density::default().row(),
                 pending: Rc::default(),
+                bar_height: 0.0,
+                editable: false,
+                locked: Rc::default(),
+                messages: Rc::default(),
             },
             data: Loadable::Ready(()),
             tree: TREE,
@@ -88,6 +95,20 @@ impl<S: 'static> GanttView<S> {
     /// Marks the tasks whose change the host has not decided yet.
     pub fn pending(mut self, tasks: impl IntoIterator<Item = Id>) -> GanttView<S> {
         self.link.pending = Rc::new(tasks.into_iter().collect());
+        self
+    }
+
+    /// Lets the user move, resize and link tasks, each as a [`GanttEvent::Proposed`]. Off unless
+    /// turned on.
+    pub fn editable(mut self, editable: bool) -> GanttView<S> {
+        self.link.editable = editable;
+        self
+    }
+
+    /// The tasks whose time, progress and incoming dependencies editing may not change. This is
+    /// no authorization: the host checks each proposal.
+    pub fn locked(mut self, tasks: impl IntoIterator<Item = Id>) -> GanttView<S> {
+        self.link.locked = Rc::new(tasks.into_iter().collect());
         self
     }
 
@@ -119,7 +140,13 @@ impl<S: 'static> GanttView<S> {
     /// The element, which takes the size its parent gives it.
     pub fn build(mut self, s: &S, kit: &Kit) -> El {
         self.link.row = measures(kit).size.row;
+        self.link.bar_height = kit.ext::<PlanningTokens>().bar_height;
+        self.link.messages = Rc::new(kit.ext::<Messages>().into_owned());
         let state = (self.link.get)(s);
+        let proposed = state.proposals().iter().flat_map(|p| p.change.tasks());
+        let mut pending: BTreeSet<Id> = proposed.cloned().collect();
+        pending.extend(self.link.pending.iter().cloned());
+        self.link.pending = Rc::new(pending);
         let ready = matches!(self.data, Loadable::Ready(()));
         let toolbar = parts::toolbar(&self.link, state, kit, ready);
         let body = match &self.data {
@@ -142,6 +169,8 @@ impl<S: 'static> GanttView<S> {
             .px(layout.ring())
             .pb(layout.ring())
             .child(toolbar)
+            .children((ready && self.link.editable).then(|| bar::edit_line(&self.link, state, kit)))
+            .children(bar::notice(&self.link, state, kit))
             .children(body)
     }
 
@@ -162,7 +191,7 @@ impl<S: 'static> GanttView<S> {
             .key(format!("{}/grid", state.key))
             .role("treegrid")
             .label(self.name.clone())
-            .description(summary(state, &messages, &self.link.dates))
+            .description(self.description(state, &messages))
             .row_count(state.rows().len() + 1)
             .focusable(true)
             .grow(1.0)
@@ -189,7 +218,17 @@ impl<S: 'static> GanttView<S> {
             .h(measures(kit).shape.line)
             .self_stretch()
             .fill(kit.c.border_muted);
-        vec![col().self_stretch().child(heads).child(line), grid]
+        let head = col().key(format!("{}/head", state.key)).self_stretch();
+        vec![head.child(heads).child(line), grid]
+    }
+
+    fn description(&self, state: &GanttState, messages: &Messages) -> String {
+        let plan = summary(state, messages, &self.link.dates);
+        if self.link.editable {
+            format!("{plan}. {}", messages.gantt_edit_keys)
+        } else {
+            plan
+        }
     }
 
     fn axis(&self, state: &GanttState, kit: &Kit, frame: &Frame) -> El {
@@ -200,7 +239,7 @@ impl<S: 'static> GanttView<S> {
             current: state.current_row(),
             pending: &self.link.pending,
         };
-        let shapes = draw(
+        let mut shapes = draw(
             state.plan(),
             state.schedule(),
             state.rows(),
@@ -208,6 +247,7 @@ impl<S: 'static> GanttView<S> {
             frame,
             &look,
         );
+        shapes.extend(bar::marks(&self.link, state, frame));
         let link = self.link.clone();
         plan_axis(
             format!("{}/axis", state.key),

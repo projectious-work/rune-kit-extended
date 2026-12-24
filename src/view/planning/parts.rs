@@ -6,6 +6,7 @@ use rune_kit::{Button, ButtonVariant, ControlSize, Kit};
 use super::link::Link;
 use super::state::{GanttState, Zoom};
 use super::text::{columns, row_name};
+use super::words::locked_name;
 use crate::model::base::Id;
 use crate::model::plan::{Frame, Kind};
 use crate::model::time::{DAY_MS, Date, Unit, ticks};
@@ -28,7 +29,7 @@ const MAJOR: f32 = 68.0;
 /// The room a name of a month or quarter needs.
 const MINOR: f32 = 32.0;
 
-fn button<S: 'static>(
+pub(super) fn button<S: 'static>(
     kit: &Kit,
     label: &str,
     key: String,
@@ -277,7 +278,10 @@ fn tree_row<S: 'static>(
     }
     let id = task.id().clone();
     let link_row = link.clone();
-    let spoken = row_name(state, at, pending, &messages, &link.dates);
+    let mut spoken = row_name(state, at, pending, &messages, &link.dates);
+    if link.editable {
+        spoken = locked_name(spoken, &id, state, &link.locked, &messages);
+    }
     let mut line = row()
         .key(format!("{}/row/{id}", state.key))
         .w(tree)

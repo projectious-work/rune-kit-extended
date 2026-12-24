@@ -26,6 +26,13 @@ pub(super) struct Link<S> {
     pub(super) pending: Rc<BTreeSet<Id>>,
     /// The height of a row, of the `Kit` of the last build.
     pub(super) row: f32,
+    /// The height of a task bar, of the `Kit` of the last build.
+    pub(super) bar_height: f32,
+    /// Whether the host lets the user edit, and the tasks it locks.
+    pub(super) editable: bool,
+    pub(super) locked: Rc<BTreeSet<Id>>,
+    /// The texts of the `Kit` of the last build, for what the handlers say.
+    pub(super) messages: Rc<Messages>,
 }
 
 impl<S> Clone for Link<S> {
@@ -38,26 +45,35 @@ impl<S> Clone for Link<S> {
             dates: self.dates.clone(),
             pending: self.pending.clone(),
             row: self.row,
+            bar_height: self.bar_height,
+            editable: self.editable,
+            locked: self.locked.clone(),
+            messages: self.messages.clone(),
         }
     }
 }
 
 impl<S: 'static> Link<S> {
     /// The state, told how high a row is now.
-    fn state<'s>(&self, s: &'s mut S) -> &'s mut GanttState {
+    pub(super) fn state<'s>(&self, s: &'s mut S) -> &'s mut GanttState {
         let state = (self.get_mut)(s);
         state.row = self.row;
         state
     }
 
-    fn send(&self, s: &mut S, event: GanttEvent, tx: &mut Tx) {
+    pub(super) fn send(&self, s: &mut S, event: GanttEvent, tx: &mut Tx) {
         if let Some(emit) = &self.emit {
             emit(s, event, tx);
         }
     }
 
     /// Runs a change of the state and reports the shown part, if it moved.
-    fn moving<R>(&self, s: &mut S, tx: &mut Tx, change: impl FnOnce(&mut GanttState) -> R) -> R {
+    pub(super) fn moving<R>(
+        &self,
+        s: &mut S,
+        tx: &mut Tx,
+        change: impl FnOnce(&mut GanttState) -> R,
+    ) -> R {
         let state = self.state(s);
         let before = state.viewport();
         let result = change(state);
@@ -146,6 +162,9 @@ impl<S: 'static> Link<S> {
 
     /// An input of the axis, or of the wheel beside it. A drag reports once, when it ends.
     pub(super) fn input(&self, s: &mut S, input: PlotInput, tx: &mut Tx) {
+        if self.edit_input(s, input, tx) {
+            return;
+        }
         let state = self.state(s);
         match input {
             PlotInput::Press { at } => {
@@ -185,10 +204,32 @@ impl<S: 'static> Link<S> {
         }
     }
 
+    /// Whether editing takes this input of the axis.
+    fn edit_input(&self, s: &mut S, input: PlotInput, tx: &mut Tx) -> bool {
+        let held = self.state(s).grab.is_some();
+        match input {
+            PlotInput::Press { at } => {
+                let taken = self.press_edit(s, at, tx);
+                if taken {
+                    tx.focus(format!("{}/grid", self.state(s).key), false);
+                }
+                return taken;
+            }
+            PlotInput::Drag { at } if held => self.drag_edit(s, at),
+            PlotInput::Release { at } if held => self.release_edit(s, at, tx),
+            PlotInput::Cancel if held => {
+                self.cancel(s, tx);
+            }
+            _ => return false,
+        }
+        true
+    }
+
     /// A press on a row of the tree.
     pub(super) fn press_row(&self, s: &mut S, task: &Id, tx: &mut Tx) {
         let state = self.state(s);
         tx.focus(format!("{}/grid", state.key), false);
+        state.cancel_draft();
         let row = state.shown().position(|id| id == task);
         if let Some(row) = row
             && state.select(row)
@@ -258,6 +299,9 @@ impl<S: 'static> Link<S> {
         let mods = event.mods;
         if mods.cmd || mods.ctrl || mods.alt {
             return false;
+        }
+        if let Some(taken) = self.edit_key(s, event, tx) {
+            return taken;
         }
         match &event.key {
             Key::Left if mods.shift => self.pan(s, -1.0, tx),

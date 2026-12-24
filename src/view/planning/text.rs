@@ -41,7 +41,7 @@ pub(super) fn columns(task: &Scheduled, dates: &Dates) -> [String; 2] {
 }
 
 /// When a task is, in words.
-fn when(task: &Scheduled, messages: &Messages, dates: &Dates) -> String {
+pub(super) fn when(task: &Scheduled, messages: &Messages, dates: &Dates) -> String {
     let Some(span) = task.span else {
         return messages.gantt_no_dates.clone();
     };
@@ -57,8 +57,18 @@ fn when(task: &Scheduled, messages: &Messages, dates: &Dates) -> String {
     }
 }
 
+/// The name of a dependency type.
+pub(super) fn kind_name(kind: DependencyKind, messages: &Messages) -> &str {
+    match kind {
+        DependencyKind::FinishToStart => &messages.gantt_finish_to_start,
+        DependencyKind::StartToStart => &messages.gantt_start_to_start,
+        DependencyKind::FinishToFinish => &messages.gantt_finish_to_finish,
+        DependencyKind::StartToFinish => &messages.gantt_start_to_finish,
+    }
+}
+
 /// A lag in the largest unit that holds it exactly.
-fn lag(minutes: i64, messages: &Messages) -> String {
+pub(super) fn lag(minutes: i64, messages: &Messages) -> String {
     if minutes == 0 {
         return String::new();
     }
@@ -82,12 +92,7 @@ fn depends(state: &GanttState, at: usize, messages: &Messages) -> Option<String>
         .zip(plan.links())
         .filter(|(_, link)| link[1] == at)
         .map(|(dependency, link)| {
-            let kind = match dependency.dependency_kind() {
-                DependencyKind::FinishToStart => &messages.gantt_finish_to_start,
-                DependencyKind::StartToStart => &messages.gantt_start_to_start,
-                DependencyKind::FinishToFinish => &messages.gantt_finish_to_finish,
-                DependencyKind::StartToFinish => &messages.gantt_start_to_finish,
-            };
+            let kind = kind_name(dependency.dependency_kind(), messages);
             let lag = lag(dependency.lag(), messages);
             let title = plan.tasks()[link[0]].title();
             fill(

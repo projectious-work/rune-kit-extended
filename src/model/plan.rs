@@ -9,12 +9,18 @@ use std::collections::HashMap;
 use crate::model::base::{Id, ModelError};
 use crate::model::time::{Date, Instant};
 
+mod edit;
+mod grips;
 mod layout;
 mod schedule;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod tests_edit;
 
-pub use layout::{Frame, Look, draw};
+pub use edit::{Part, PlanChange, shift};
+pub use grips::{Grip, Grips};
+pub use layout::{Frame, Look, draw, ends, line_of};
 pub use schedule::{Kind, Scheduled};
 
 /// The longest lag of a dependency in either direction, in minutes: 3,650 days.
