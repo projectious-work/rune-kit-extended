@@ -1,6 +1,6 @@
 # Interface catalog of grid-analysis (feature v1). Extends data-grid@v1.
 catalog_version = 1
-architecture_catalog = "docs/specs/rune-kit-extended-architecture/v2/interfaces.toml"
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v3/interfaces.toml"
 
 [folding]
 module = "model.grid"

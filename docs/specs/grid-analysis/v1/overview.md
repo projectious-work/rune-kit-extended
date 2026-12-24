@@ -8,9 +8,12 @@ Users group rows, fold groups away, read totals that stay in view and take edits
 
 ## Scope
 
-This feature builds on the draft `data-grid@v1`, which already has grouping in the plan, group aggregates, totals in
+This feature builds on `data-grid@v1`, which already has grouping in the plan, group aggregates, totals in
 `RowPlan` and value counts in the filter bar. It adds: folding groups, grouping by control, a row of totals and an
 edit history.
+
+Not in scope: aggregates of the host. `Aggregate` is a closed set, and the extension point `Aggregator` of the
+architecture (`RKA-067`, `RKE-061`) does not exist yet.
 
 ## Design notes
 
@@ -28,4 +31,4 @@ edit history.
 | G2 | The totals are a band of named values below the table, not cells under their columns. | Keep it: it stays whole when columns scroll; aligned cells need a footer in Rune's table |
 | G3 | Should folded groups be stored with the layout? | Not in v1; the host can read and set them |
 | G4 | Ctrl or Cmd with Z and Shift+Z are reported as events. A host with its own undo has to handle them. | Keep: the grid holds no history |
-| G5 | New variants of `DataGridEvent` break a host that matches it without a fallback. | Accept while the API is a draft |
+| G5 | Closed: do new variants of `DataGridEvent` break a host? | No; it is `non_exhaustive` |
