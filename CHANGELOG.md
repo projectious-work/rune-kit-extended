@@ -13,6 +13,8 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   chart without giving it anew, with a history limit; follow the latest data or keep the view, with a toggle and the
   key `F`; a steady value axis while following. Panning back to the end follows again. The gallery page `charts`
   has a live chart to try.
+- Charts and plans in documents (`view.embed`, feature `embeds`): fenced `rune-chart` and `rune-plan` blocks with
+  checked JSON data, a refused block with its reason and source, and block kinds that an application adds.
 - Statistical charts (`StatisticalChart`, feature `charts-statistical`): histogram, box plot by category, heatmap,
   waterfall and Pareto, with a summary that states the rules and what was left out, readout, legend, table and
   keyboard.

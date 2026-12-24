@@ -20,6 +20,8 @@ pub struct DocumentTokens {
     pub embed_frame: Color,
     /// Message in place of an embed that was refused.
     pub embed_error: Color,
+    /// Height of a drawn chart or plan, in points.
+    pub embed_height: f32,
     /// Largest width of the text, in points.
     pub content_width: f32,
 }
@@ -35,6 +37,7 @@ impl KitExt for DocumentTokens {
             search_current: c.warning.icon,
             embed_frame: c.border_base,
             embed_error: c.danger.fg,
+            embed_height: 360.0,
             content_width: 720.0,
         }
     }

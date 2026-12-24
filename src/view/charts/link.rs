@@ -15,11 +15,14 @@ use crate::view::messages::{Messages, fill};
 pub(super) const ZOOM: f64 = 2.0;
 
 pub(super) type Handler<S> = Rc<dyn Fn(&mut S, ChartEvent, &mut Tx)>;
+/// Finds the state of a chart in the host's state, also one that is inside another state.
+pub(in crate::view) type Get<S> = Rc<dyn Fn(&S) -> &ChartState>;
+pub(in crate::view) type GetMut<S> = Rc<dyn Fn(&mut S) -> &mut ChartState>;
 
 /// How the handlers find the state and the host.
 pub(super) struct Link<S> {
-    pub(super) get: fn(&S) -> &ChartState,
-    pub(super) get_mut: fn(&mut S) -> &mut ChartState,
+    pub(super) get: Get<S>,
+    pub(super) get_mut: GetMut<S>,
     pub(super) emit: Option<Handler<S>>,
     pub(super) formats: Formats,
     /// The height of a row of the table, of the `Kit` of the last build.
@@ -31,8 +34,8 @@ pub(super) struct Link<S> {
 impl<S> Clone for Link<S> {
     fn clone(&self) -> Self {
         Link {
-            get: self.get,
-            get_mut: self.get_mut,
+            get: Rc::clone(&self.get),
+            get_mut: Rc::clone(&self.get_mut),
             emit: self.emit.clone(),
             formats: self.formats.clone(),
             row: self.row,

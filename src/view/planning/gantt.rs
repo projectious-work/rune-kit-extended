@@ -7,7 +7,7 @@ use rune::{El, Tx, col, el, row};
 use rune_kit::Kit;
 
 use super::bar;
-use super::link::Link;
+use super::link::{Get, GetMut, Link};
 use super::parts::{self, THUMB};
 use super::state::{GanttEvent, GanttState};
 use super::text::{Dates, summary};
@@ -67,6 +67,15 @@ impl<S: 'static> GanttView<S> {
         name: impl Into<String>,
         get: fn(&S) -> &GanttState,
         get_mut: fn(&mut S) -> &mut GanttState,
+    ) -> GanttView<S> {
+        GanttView::found(name, Rc::new(get), Rc::new(get_mut))
+    }
+
+    /// The view whose state the closures find, such as one inside a document.
+    pub(in crate::view) fn found(
+        name: impl Into<String>,
+        get: Get<S>,
+        get_mut: GetMut<S>,
     ) -> GanttView<S> {
         GanttView {
             name: name.into(),
@@ -148,11 +157,16 @@ impl<S: 'static> GanttView<S> {
     }
 
     /// The element, which takes the size its parent gives it.
-    pub fn build(mut self, s: &S, kit: &Kit) -> El {
+    pub fn build(self, s: &S, kit: &Kit) -> El {
+        let get = Rc::clone(&self.link.get);
+        self.build_of(get(s), kit)
+    }
+
+    /// The element of a state that the caller has at hand.
+    pub(in crate::view) fn build_of(mut self, state: &GanttState, kit: &Kit) -> El {
         self.link.row = measures(kit).size.row;
         self.link.bar_height = kit.ext::<PlanningTokens>().bar_height;
         self.link.messages = Rc::new(kit.ext::<Messages>().into_owned());
-        let state = (self.link.get)(s);
         let proposed = state.proposals().iter().flat_map(|p| p.change.tasks());
         let mut pending: BTreeSet<Id> = proposed.cloned().collect();
         pending.extend(self.link.pending.iter().cloned());

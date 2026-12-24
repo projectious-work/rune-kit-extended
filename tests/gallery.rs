@@ -1110,5 +1110,42 @@ fn liv_the_controls_of_the_live_chart_work_and_it_is_drawn() {
         settle(&mut rt);
         assert_eq!(rt.next_wake(), None);
         snapshot(&mut rt, &format!("charts-live-{}", appearance.id()));
+
+#[test]
+fn dbl_the_page_documents_shows_a_chart_a_plan_and_a_refused_block() {
+    for dark in [false, true] {
+        let look = if dark { "dark" } else { "light" };
+        let mut rt = run(dark);
+        shows(&mut rt, Page::from_id("documents").unwrap());
+        // The keyboard reaches a block that is far down and scrolls to it.
+        for (number, part, name) in [
+            (1, "plot", "chart"),
+            (2, "grid", "plan"),
+            (3, "", "refused"),
+        ] {
+            let key = format!("document/block/{number}");
+            let target = if part.is_empty() {
+                key
+            } else {
+                format!("{key}/{part}")
+            };
+            rt.update(move |_: &mut Gallery, tx| {
+                tx.scroll_into_view_in("document", target.clone());
+                if !part.is_empty() {
+                    tx.focus(target.clone(), true);
+                }
+            });
+            for _ in 0..40 {
+                rt.frame(1.0 / 60.0);
+            }
+            snapshot(&mut rt, &format!("documents-{name}-{look}"));
+        }
+        for words in [
+            "Orders per month",
+            "Rollout plan",
+            "This block cannot be shown",
+        ] {
+            assert!(tree(&rt).contains(words), "{words}");
+        }
     }
 }

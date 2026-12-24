@@ -180,6 +180,32 @@ messages! {
     document_matches: "{place} of {count}",
     /// The button that copies the Markdown text.
     document_copy: "Copy source",
+    /// A block of a document that is not drawn.
+    block_refused: "This block cannot be shown",
+    /// Why: the text is no JSON.
+    block_not_json: "The data is not valid JSON",
+    /// Why: a field that the schema does not have.
+    block_unknown_field: "The data has a field that is not expected",
+    /// Why: a field twice.
+    block_repeated_field: "The data has a field twice",
+    /// Why: a field is not there.
+    block_missing_field: "A field is missing",
+    /// Why: a value of another kind.
+    block_wrong_kind: "A value is of the wrong kind",
+    /// Why: a value that does not fit.
+    block_bad_value: "A value is not allowed",
+    /// Why: another schema.
+    block_other_schema: "The data is for another kind of block",
+    /// Why: an unknown version.
+    block_version: "The version of the data is not supported",
+    /// Why: too large; knows `{limit}`.
+    block_limit: "The data is larger than the limit {limit}",
+    /// Where a block was refused; knows `{path}` and `{byte}`.
+    block_place: "At {path}, byte {byte}",
+    /// The place of a whole block.
+    block_whole: "the block",
+    /// Shown when only the start of a long source is drawn.
+    block_shortened: "Only the start of the source is shown. Copy source gives all of it.",
     /// The button that exports the shown rows.
     grid_export: "Export",
     /// The name of the column manager.

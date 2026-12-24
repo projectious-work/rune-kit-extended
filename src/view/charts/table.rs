@@ -1,6 +1,8 @@
 //! The table in the place of the plot, of which only the rows in view are built (`CHT-013`,
 //! `CHT-043`).
 
+use std::rc::Rc;
+
 use rune::{El, GrowthSpec, ScrollSpec, col, row, text};
 use rune_kit::Kit;
 
@@ -146,7 +148,7 @@ fn line<S: 'static>(link: &Link<S>, state: &ChartState, kit: &Kit, at: usize) ->
 
 /// The table of the chart.
 pub(super) fn table<S: 'static>(link: &Link<S>, state: &ChartState, kit: &Kit) -> El {
-    let get = link.get;
+    let get = Rc::clone(&link.get);
     let (of_rows, kit_of_rows) = (link.clone(), kit.clone());
     frame(
         &state.key,

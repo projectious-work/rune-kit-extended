@@ -4,6 +4,9 @@
 //! Rune Kit draws, parses and searches. This module adds the limits, the outline, the current match
 //! and the rules for links and images. Nothing in a document opens or loads anything by itself.
 
+mod block_state;
+mod block_view;
+mod blocks;
 mod link;
 mod parts;
 mod state;
@@ -11,6 +14,8 @@ mod state;
 mod story;
 mod surface;
 
+pub use block_view::{BlockFace, BlockPlace, BlockViews, Changed, Lens, LensMut};
+pub use blocks::BlockKinds;
 pub use link::{LINK_SCHEMES, LinkTarget};
 pub use parts::{DocumentOutline, DocumentSearch};
 pub use state::{DocumentLimits, DocumentState, Heading};

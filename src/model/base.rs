@@ -5,8 +5,10 @@
 
 use std::fmt;
 
+mod block;
 mod link;
 
+pub use block::{BlockError, BlockFault};
 pub use link::{LinkChange, LinkContext, LinkEvent, LinkFilter, LinkRange};
 
 /// The identity of a layer, an item or another member of a collection: an opaque string

@@ -8,6 +8,7 @@ use rune_kit::markdown::{Block, Dialect, find_with, parse_cached_with};
 use rune_kit::search::Fold;
 use rune_kit::{Case, Markdown};
 
+use super::blocks::Blocks;
 use crate::model::base::ModelError;
 
 /// How a document is read: raw HTML is text (`DOC-024`).
@@ -59,6 +60,7 @@ pub struct Heading {
 pub struct DocumentState {
     pub(super) key: String,
     source: String,
+    pub(super) blocks: Blocks,
     outline: Rc<[Heading]>,
     /// The highest level among the headings.
     pub(super) top: u8,
@@ -80,9 +82,10 @@ fn deeper(blocks: &[Block], limit: usize) -> bool {
 }
 
 /// Adds up what `hits` gives for each text of a block, in the way Rune searches.
-fn count(block: &Block, hits: &impl Fn(&str) -> usize) -> usize {
-    let all = |blocks: &[Block]| blocks.iter().map(|b| count(b, hits)).sum::<usize>();
+fn count(block: &Block, hidden: &impl Fn(&str) -> bool, hits: &impl Fn(&str) -> usize) -> usize {
+    let all = |blocks: &[Block]| blocks.iter().map(|b| count(b, hidden, hits)).sum::<usize>();
     match block {
+        Block::Code(text) if hidden(text) => 0,
         Block::Para(inline) | Block::Heading(_, inline) => hits(&inline.text),
         Block::Code(text) | Block::Diff(text) | Block::Mermaid(text) => hits(text),
         Block::Image { alt, .. } => hits(alt),
@@ -102,6 +105,7 @@ impl DocumentState {
         DocumentState {
             key: key.into(),
             source: String::new(),
+            blocks: Blocks::default(),
             outline: Rc::default(),
             top: 1,
             heading: None,
@@ -149,8 +153,14 @@ impl DocumentState {
         self.top = outline.iter().map(|h| h.level).min().unwrap_or(1);
         self.outline = outline;
         self.source = source;
-        self.search();
+        self.reread(false);
         Ok(())
+    }
+
+    /// Reads the blocks again, then finds the matches, which leave out their text.
+    pub(super) fn reread(&mut self, fresh: bool) {
+        self.blocks.read(&self.source, &self.key, fresh);
+        self.search();
     }
 
     /// The Markdown text.
@@ -180,11 +190,18 @@ impl DocumentState {
         let fold = Fold::default();
         let query = &self.query.text;
         self.matches = find_with(&self.source, query, Case::Folded(fold), dialect());
+        // A drawn block cannot show a mark (`DBL-015`).
+        let slots = &self.blocks.slots;
+        self.matches.retain(|ranges| {
+            let inside = |r: &Range<usize>| slots.iter().any(|s| s.span.contains(&r.start));
+            !ranges.iter().any(inside)
+        });
+        let hidden = |code: &str| slots.iter().any(|s| *s.source == *code);
         self.places.clear();
         if !self.matches.is_empty() {
             let blocks = parse_cached_with(&self.source, dialect());
             for (at, block) in blocks.iter().enumerate() {
-                let count = count(block, &|text| fold.find(text, query).len());
+                let count = count(block, &hidden, &|text| fold.find(text, query).len());
                 self.places.extend(std::iter::repeat_n(at, count));
             }
         }
