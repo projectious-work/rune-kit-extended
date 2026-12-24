@@ -39,18 +39,47 @@ pub struct Story {
     pub build: fn(&Kit) -> El,
 }
 
-/// The stories of every enabled feature.
+/// The features in the order of the architecture catalog.
+#[cfg(feature = "patterns")]
+const ORDER: [&str; 5] = [
+    "patterns",
+    "data-grid",
+    "charts-core",
+    "planning",
+    "document-view",
+];
+
+/// The stories of every enabled feature, in the order of the features, then as written.
 pub fn stories() -> Vec<Story> {
     #[cfg(feature = "patterns")]
     let all = {
-        // The stories of `patterns` come first; the other specimens follow.
         let mut all = specimen::stories();
-        all.splice(1..1, patterns::stories());
+        all.extend(patterns::stories());
         #[cfg(feature = "charts-core")]
         all.extend(charts::stories());
+        // A stable sort: within a feature the specimen comes before the components. A feature
+        // that is not listed, such as `diagrams`, comes last.
+        all.sort_by_key(|s| {
+            ORDER
+                .iter()
+                .position(|f| *f == s.feature)
+                .unwrap_or(ORDER.len())
+        });
         all
     };
     #[cfg(not(feature = "patterns"))]
     let all = Vec::new();
     all
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    #[cfg(any(feature = "charts-core", feature = "planning"))]
+    fn tcs016_each_group_that_is_compiled_has_its_specimen() {
+        let ids: Vec<_> = super::stories().iter().map(|s| s.id).collect();
+        for id in ["tokens.chart.default", "tokens.planning.default"] {
+            assert!(ids.contains(&id), "{id}");
+        }
+    }
 }

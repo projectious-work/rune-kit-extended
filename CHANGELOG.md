@@ -7,6 +7,8 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Data grid: `DataGrid::take_paste`, which the root of a window calls with a paste that did not come as a key,
+  and `FilterBar::export_options`.
 - Gantt view (`view.planning`, feature `planning`), to read: a task tree with summary tasks, milestones, progress
   and dependencies of four types beside a calendar axis, with zoom, keyboard and time zones.
 - Gallery page "Planning": a made-up project in the Gantt view. Finished work is solid, open work hollow.

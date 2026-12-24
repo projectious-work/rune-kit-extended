@@ -337,7 +337,7 @@ fn gra001_and_gra002_a_group_stays_folded_when_the_table_changes() {
 fn gra003_left_right_and_enter_fold_and_open_a_group() {
     let mut rt = run(grouped(&["c0"]));
     let bonn = group_row(&rt, 2);
-    click(&mut rt, &bonn);
+    click(&mut rt, &format!("{bonn}/c0"));
     events(&mut rt);
     let folded = |rt: &Runtime<App>| rt.state.grid.collapsed().len();
     press(&mut rt, Key::Left);
@@ -468,7 +468,7 @@ fn gra035_the_keys_undo_and_redo_through_the_host() {
         shift: true,
         ..Mods::default()
     };
-    click(&mut rt, "r/0/a");
+    click(&mut rt, "r/0/a/c0");
     press(&mut rt, Key::Right);
     press(&mut rt, Key::Enter);
     for c in "3.25".chars() {

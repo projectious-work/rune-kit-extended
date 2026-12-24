@@ -160,6 +160,42 @@ impl<S: 'static, R: RowSource + 'static> Link<S, R> {
         }))
     }
 
+    /// A press beside the editor, as a spreadsheet takes it: an entry that can be read is
+    /// proposed, any other stays in its editor with the error. An editor of the host has no
+    /// entry that the grid knows; only another row closes it.
+    pub(super) fn leave(&self, s: &mut S, tx: &mut Tx) {
+        let editing = (self.get)(s).editing.as_ref();
+        if editing.is_none_or(|e| self.editors.contains_key(&e.column)) {
+            return;
+        }
+        let change = self.with(s, DataGridState::commit);
+        self.edited(s, change.into_iter().collect(), tx);
+    }
+
+    /// Ends the editing when the table selected another cell than the edited one. Whether the
+    /// editor stays, because its entry is refused; the cursor then stays with it.
+    pub(super) fn keep_editor(&self, s: &mut S, tx: &mut Tx) -> bool {
+        let state = (self.get)(s);
+        let Some(editing) = &state.editing else {
+            return false;
+        };
+        let here = |(row, column): (Id, Id)| row == editing.row && column == editing.column;
+        if state.cursor().is_some_and(here) {
+            return false;
+        }
+        if self.editors.contains_key(&editing.column) {
+            (self.get_mut)(s).editing = None;
+            return false;
+        }
+        self.leave(s, tx);
+        let state = (self.get_mut)(s);
+        if !state.back_to_editor() {
+            return false;
+        }
+        tx.focus_when_shown(format!("{}/editor", state.key), false);
+        true
+    }
+
     fn edited(&self, s: &mut S, changes: Vec<CellChange>, tx: &mut Tx) {
         if !changes.is_empty() {
             self.send(s, DataGridEvent::Edited(changes), tx);
@@ -183,6 +219,8 @@ impl<S: 'static, R: RowSource + 'static> Link<S, R> {
             self.fold(s, &key, !open, tx);
             return;
         }
+        // The user may have scrolled the column of the cursor away.
+        (self.get)(s).reveal_column(tx);
         if self.with(s, |state, source| state.open_editor(source, &self.editors)) {
             let key = format!("{}/editor", (self.get)(s).key);
             tx.focus_when_shown(key, false);
@@ -208,37 +246,41 @@ impl<S: 'static, R: RowSource + 'static> Link<S, R> {
         if tx.focused().is_some_and(|focused| focused != state.key) {
             return false;
         }
+        state.pressed = None;
         match &event.key {
             // The table folds and opens the group of the cursor.
             Key::Left | Key::Right if plain && on_group => return false,
-            Key::Left | Key::Right if plain => state.step_column(event.key == Key::Right),
-            Key::Home | Key::End if plain => state.edge_column(event.key == Key::End),
+            Key::Left | Key::Right if plain => {
+                state.step_column(event.key == Key::Right);
+                state.reveal_column(tx);
+            }
+            Key::Home | Key::End if plain => {
+                state.edge_column(event.key == Key::End);
+                state.reveal_column(tx);
+            }
             Key::Home | Key::End if !event.mods.alt => {
                 let last = event.key == Key::End;
                 if state.edge_row(last, tx) {
-                    let selection = state.selection();
-                    self.send(s, DataGridEvent::SelectionChanged(selection), tx);
+                    self.report_selection(s, tx);
                 }
             }
             Key::Enter if plain => self.open(s, tx),
             Key::Text(c) if plain && c == " " => {
-                let before = state.selection();
                 if !state.select_cursor() {
                     return false;
                 }
-                self.selected(s, &before, tx);
+                self.report_selection(s, tx);
             }
             Key::Escape if plain => {
-                let before = state.selection();
                 if !state.collapse_selection() {
                     return false;
                 }
-                self.selected(s, &before, tx);
+                self.report_selection(s, tx);
             }
             // The table selects the rows after this and reports nothing (`DGR-040`).
             _ if event.is_command('a') && !event.mods.alt => {
                 let all = state.all_rows();
-                if !all.is_empty() && all != state.selection() {
+                if !all.is_empty() && state.note_selection(&all) {
                     self.send(s, DataGridEvent::SelectionChanged(all), tx);
                 }
                 return false;
@@ -249,15 +291,21 @@ impl<S: 'static, R: RowSource + 'static> Link<S, R> {
                     tx.copy(text);
                 }
             }
+            // Rune gives pasted text to the root alone, so a grid inside a page reads it itself.
+            _ if event.is_command('v') && !event.mods.alt && !event.mods.shift => {
+                let link = self.clone();
+                tx.read_clipboard(move |s: &mut S, content, tx| link.paste(s, content.text(), tx));
+            }
             _ => return false,
         }
         true
     }
 
-    /// Reports the selection if it is no longer `before`.
-    fn selected(&self, s: &mut S, before: &[Id], tx: &mut Tx) {
-        let selection = (self.get)(s).selection();
-        if selection != before {
+    /// Reports the selection if the host does not know it yet.
+    pub(super) fn report_selection(&self, s: &mut S, tx: &mut Tx) {
+        let state = (self.get_mut)(s);
+        let selection = state.selection();
+        if state.note_selection(&selection) {
             self.send(s, DataGridEvent::SelectionChanged(selection), tx);
         }
     }

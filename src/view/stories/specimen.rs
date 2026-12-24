@@ -13,7 +13,7 @@ const SWATCH: f32 = 20.0;
 /// The value of a field as the specimen shows it.
 enum Value {
     Color(Color),
-    #[cfg(feature = "charts-core")]
+    #[cfg(any(feature = "charts-core", feature = "planning"))]
     Colors(Vec<Color>),
     Size(f32),
 }
@@ -35,7 +35,7 @@ fn line(kit: &Kit, story: &str, field: &str, value: Value) -> El {
     let line = row().key(key.clone()).gap(8.0).items_center().child(name);
     match value {
         Value::Color(c) => line.child(swatch(kit, format!("{key}/swatch"), c)),
-        #[cfg(feature = "charts-core")]
+        #[cfg(any(feature = "charts-core", feature = "planning"))]
         Value::Colors(all) => all.into_iter().enumerate().fold(line, |line, (i, c)| {
             line.child(swatch(kit, format!("{key}/swatch-{i}"), c))
         }),
@@ -90,26 +90,34 @@ pub(super) fn stories() -> Vec<Story> {
             expected: &[("group", "GridTokens")],
             build: grid,
         },
-        #[cfg(feature = "charts-core")]
+        #[cfg(any(feature = "charts-core", feature = "planning"))]
         Story {
             id: "tokens.chart.default",
             component: "ChartTokens",
             variant: "default",
             states: &["neutral"],
-            feature: "charts-core",
+            feature: if cfg!(feature = "charts-core") {
+                "charts-core"
+            } else {
+                "planning"
+            },
             fixture: "the fields of the group",
             seed: 0,
             controls: &[],
             expected: &[("group", "ChartTokens")],
             build: chart,
         },
-        #[cfg(feature = "planning")]
+        #[cfg(any(feature = "charts-core", feature = "planning"))]
         Story {
             id: "tokens.planning.default",
             component: "PlanningTokens",
             variant: "default",
             states: &["neutral"],
-            feature: "planning",
+            feature: if cfg!(feature = "planning") {
+                "planning"
+            } else {
+                "charts-core"
+            },
             fixture: "the fields of the group",
             seed: 0,
             controls: &[],
@@ -190,7 +198,7 @@ fn grid(kit: &Kit) -> El {
     )
 }
 
-#[cfg(feature = "charts-core")]
+#[cfg(any(feature = "charts-core", feature = "planning"))]
 fn chart(kit: &Kit) -> El {
     let t = kit.ext::<crate::view::tokens::ChartTokens>();
     specimen(
@@ -220,7 +228,7 @@ fn chart(kit: &Kit) -> El {
     )
 }
 
-#[cfg(feature = "planning")]
+#[cfg(any(feature = "charts-core", feature = "planning"))]
 fn planning(kit: &Kit) -> El {
     let t = kit.ext::<crate::view::tokens::PlanningTokens>();
     specimen(

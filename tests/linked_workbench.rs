@@ -122,7 +122,8 @@ fn record(number: u32) -> String {
 }
 
 fn select(rt: &mut Rt, number: u32) {
-    click(rt, &record(number));
+    // The first cell: a press puts the cursor into its column.
+    click(rt, &format!("{}/number", record(number)));
 }
 
 fn linked(rt: &Rt) -> Option<String> {

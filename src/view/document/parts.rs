@@ -1,11 +1,12 @@
 //! `DocumentOutline` and `DocumentSearch`: the ways through a document.
 
+use std::borrow::Cow;
 use std::rc::Rc;
 
-use rune::{Current, El, Key, KeyEvent, Tx, col, row, text};
+use rune::{Current, El, GrowthSpec, Key, KeyEvent, ScrollSpec, Tx, col, row, text};
 use rune_kit::{Button, ButtonVariant, Kit, TextInput};
 
-use super::state::DocumentState;
+use super::state::{DocumentState, Heading};
 use crate::view::messages::{Messages, fill};
 use crate::view::tokens::DocumentTokens;
 
@@ -25,52 +26,102 @@ impl<S: 'static> DocumentOutline<S> {
         }
     }
 
-    /// The element.
+    /// The element. A long outline scrolls by itself and builds only the headings that are in
+    /// view, so it needs a height from its parent.
     pub fn build(self, state: &DocumentState, kit: &Kit) -> El {
-        let tokens = kit.ext::<DocumentTokens>();
-        let top = state.outline().iter().map(|h| h.level).min().unwrap_or(1);
-        let entries = state.outline().iter().enumerate().map(|(at, heading)| {
-            let here = state.heading == Some(at);
-            let color = if here {
-                tokens.outline_current
-            } else {
-                tokens.outline_text
-            };
-            let get_mut = Rc::clone(&self.get_mut);
-            let marker = if here {
-                tokens.outline_marker
-            } else {
-                tokens.outline_marker.alpha(0.0)
-            };
-            let entry = row()
-                .key(format!("{}/outline/{at}", state.key))
-                .role("link")
-                .label(heading.text.clone())
-                .gap(8.0)
-                .items_center()
-                .pl(f32::from(heading.level - top) * 12.0)
-                .focusable(true)
-                .on_press(move |s: &mut S, tx: &mut Tx| get_mut(s).go_to(at, tx))
-                .press_on_return()
-                .child(col().w(2.0).h(16.0).fill(marker))
-                .child(
-                    text(heading.text.clone())
-                        .font(kit.ty.ui)
-                        .color(color)
-                        .single_line(),
-                );
-            if here {
-                entry.current(Current::Location)
-            } else {
-                entry
-            }
-        });
-        col()
+        let outline = state.shared_outline();
+        let count = outline.len();
+        let entries = Entries {
+            get_mut: self.get_mut,
+            outline,
+            key: state.key.clone(),
+            top: state.top,
+            current: state.heading,
+            kit: kit.clone(),
+        };
+        let whole = col()
             .key(format!("{}/outline", state.key))
             .role("navigation")
-            .label(kit.ext::<Messages>().document_outline.clone())
-            .gap(6.0)
-            .children(entries.collect::<Vec<_>>())
+            .label(kit.ext::<Messages>().document_outline.clone());
+        if count <= WINDOWED {
+            return whole
+                .gap(6.0)
+                .children((0..count).map(|at| entries.entry(at)).collect::<Vec<_>>());
+        }
+        let key = state.key.clone();
+        let rows = col()
+            .key(format!("{key}/outline/rows"))
+            .growth(GrowthSpec::default())
+            .virtual_rows(
+                count,
+                ROW,
+                move |_: &S, at| Cow::Owned(format!("{key}/outline/{at}")),
+                move |_: &S, at| entries.entry(at).h(ROW),
+            );
+        whole
+            .grow(1.0)
+            .min_h(0.0)
+            .self_stretch()
+            .scroll(ScrollSpec::default())
+            .child(rows)
+    }
+}
+
+/// From this many headings on, the outline builds only those in view.
+const WINDOWED: usize = 200;
+/// The height of a heading in a windowed outline, with the room between two.
+const ROW: f32 = 22.0;
+
+/// What the entries of an outline are built from.
+struct Entries<S> {
+    get_mut: GetMut<S>,
+    outline: Rc<[Heading]>,
+    key: String,
+    top: u8,
+    current: Option<usize>,
+    kit: Kit,
+}
+
+impl<S: 'static> Entries<S> {
+    fn entry(&self, at: usize) -> El {
+        let Some(heading) = self.outline.get(at) else {
+            return row();
+        };
+        let tokens = self.kit.ext::<DocumentTokens>();
+        let here = self.current == Some(at);
+        let color = if here {
+            tokens.outline_current
+        } else {
+            tokens.outline_text
+        };
+        let get_mut = Rc::clone(&self.get_mut);
+        let marker = if here {
+            tokens.outline_marker
+        } else {
+            tokens.outline_marker.alpha(0.0)
+        };
+        let entry = row()
+            .key(format!("{}/outline/{at}", self.key))
+            .role("link")
+            .label(heading.text.clone())
+            .gap(8.0)
+            .items_center()
+            .pl(f32::from(heading.level - self.top) * 12.0)
+            .focusable(true)
+            .on_press(move |s: &mut S, tx: &mut Tx| get_mut(s).go_to(at, tx))
+            .press_on_return()
+            .child(col().w(2.0).h(16.0).fill(marker))
+            .child(
+                text(heading.text.clone())
+                    .font(self.kit.ty.ui)
+                    .color(color)
+                    .single_line(),
+            );
+        if here {
+            entry.current(Current::Location)
+        } else {
+            entry
+        }
     }
 }
 

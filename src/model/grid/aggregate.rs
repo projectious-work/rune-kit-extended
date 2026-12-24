@@ -27,10 +27,7 @@ fn sum(values: &[CellValue]) -> Result<Option<CellValue>, ModelError> {
     }
     let exact: Option<Vec<Decimal>> = values.iter().map(CellValue::exact).collect();
     if let Some(exact) = exact {
-        let mut total = Decimal::from(0);
-        for value in exact {
-            total = total.checked_add(value)?;
-        }
+        let total = Decimal::sum(&exact)?;
         let whole = values.iter().all(|v| matches!(v, CellValue::Integer(_)));
         // A sum of integers stays an Integer while it fits.
         let integer = i64::try_from(total.mantissa()).ok().filter(|_| whole);

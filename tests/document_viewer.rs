@@ -10,7 +10,9 @@ use std::rc::Rc;
 
 use rune_kit_extended::model::base::Loadable;
 use rune_kit_extended::rune::render::cpu_boot::{CpuPainter, Scene, Target};
-use rune_kit_extended::rune::{Cx, El, Env, Key, KeyEvent, Mods, Runtime, col, row, text};
+use rune_kit_extended::rune::{
+    Cx, El, Env, Image, ImageCache, Key, KeyEvent, Mods, Runtime, col, row, text,
+};
 use rune_kit_extended::rune_kit::{Kit, MarkdownRenderers};
 use rune_kit_extended::view::document::{
     DocumentEvent, DocumentLimits, DocumentOutline, DocumentSearch, DocumentState, DocumentView,
@@ -27,6 +29,9 @@ struct App {
     renderers: MarkdownRenderers,
     asked: Rc<RefCell<Vec<String>>>,
     events: Vec<DocumentEvent>,
+    /// The picture that the host gives for every image, and the most bytes of it.
+    image: Option<Image>,
+    image_bytes: usize,
 }
 
 fn app(source: &str) -> App {
@@ -41,17 +46,24 @@ fn app(source: &str) -> App {
         renderers: MarkdownRenderers::new(),
         asked: Rc::default(),
         events: Vec::new(),
+        image: None,
+        image_bytes: DocumentLimits::default().image_bytes,
     }
 }
 
 fn view(app: &App, _: &mut Cx<App>) -> El {
     let kit = Kit::neutral(app.dark);
     let asked = Rc::clone(&app.asked);
+    let image = app.image.clone();
     let document = DocumentView::new()
+        .limits(DocumentLimits {
+            image_bytes: app.image_bytes,
+            ..DocumentLimits::default()
+        })
         .on_event(|a: &mut App, event, _| a.events.push(event))
         .images(move |source| {
             asked.borrow_mut().push(source.into());
-            None
+            image.clone()
         })
         .renderers(app.renderers.clone())
         .data(app.data.clone());
@@ -386,4 +398,97 @@ fn doc010_the_document_is_drawn_in_light_and_dark() {
             &png.unwrap(),
         );
     }
+}
+
+/// A document of this many headings.
+fn headings(count: usize) -> String {
+    (0..count).map(|i| format!("# H{i}\n\n")).collect()
+}
+
+#[test]
+fn doc002_a_long_outline_builds_only_what_is_in_view() {
+    let built = |count: usize| {
+        let mut rt = run(app(&headings(count)));
+        assert!(rt.find("doc/outline/0").is_some(), "{count}");
+        names(&mut rt, "link").len()
+    };
+    let (some, many) = (built(1_000), built(20_000));
+    assert!(some < 60, "{some}");
+    assert!(many <= some + 2, "{many} entries instead of {some}");
+    // The keyboard goes on past what was built at first.
+    let mut rt = run(app(&headings(1_000)));
+    click(&mut rt, "doc/outline/0");
+    for _ in 0..40 {
+        press(&mut rt, Key::Tab);
+    }
+    press(&mut rt, Key::Enter);
+    let marked = nodes(&mut rt)
+        .into_iter()
+        .find(|n| n["current"] == "location")
+        .unwrap();
+    assert_eq!(marked["name"], "H40");
+}
+
+#[test]
+fn doc012_a_match_far_among_many_is_marked_and_shown() {
+    // One paragraph far higher than the window: only the mark itself says where to scroll.
+    let mut rt = run(app(&"e and some more words. ".repeat(2_000)));
+    rt.state.document.set_query("e");
+    settle(&mut rt);
+    rt.update(|a: &mut App, tx| a.document.previous(tx));
+    settle(&mut rt);
+    assert_eq!(
+        rt.state.document.current(),
+        Some(rt.state.document.matches() - 1)
+    );
+    let block = rt.presented("b0").unwrap().0;
+    let bottom = block[1] + block[3];
+    assert!(
+        block[1] < -1000.0 && bottom <= SIZE.1 as f32 + 1.0,
+        "the end of the paragraph is in view: {block:?}"
+    );
+}
+
+#[test]
+fn doc023_an_image_is_drawn_only_within_its_limit() {
+    let cache = ImageCache::new(std::sync::Arc::new(|| {}));
+    let pixels = [255, 0, 0, 255].repeat(64 * 64);
+    let image = cache.rgba(64, 64, pixels);
+    let bytes = image.decoded_bytes();
+    assert!(bytes > 0, "the size is known");
+    let red = |limit: usize| {
+        let mut app = app("![A tree](tree.png)");
+        app.image = Some(image.clone());
+        app.image_bytes = limit;
+        let mut rt = run(app);
+        let drawn = picture(&mut rt);
+        let pixels = drawn.as_chunks::<4>().0.iter();
+        pixels
+            .filter(|p| p[0] > 240 && p[1] < 15 && p[2] < 15)
+            .count()
+    };
+    assert!(red(bytes) > 1_000, "within the limit");
+    assert_eq!(red(bytes - 1), 0, "above the limit");
+}
+
+#[test]
+fn doc014_text_can_be_selected_and_copied() {
+    let mut rt = run(app("Some words to select."));
+    let [x, y, w, h] = rt.presented("b0").unwrap().0;
+    rt.pointer_down(x + 1.0, y + h / 2.0);
+    settle(&mut rt);
+    rt.pointer_move(x + w - 1.0, y + h / 2.0);
+    settle(&mut rt);
+    rt.pointer_up(x + w - 1.0, y + h / 2.0);
+    settle(&mut rt);
+    rt.key(KeyEvent {
+        key: Key::Command('c'),
+        mods: Mods {
+            ctrl: true,
+            ..Mods::default()
+        },
+    });
+    settle(&mut rt);
+    let copied = rt.take_copy_request().unwrap();
+    assert_eq!(copied.content().text(), "Some words to select.");
 }

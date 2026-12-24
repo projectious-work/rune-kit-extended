@@ -487,6 +487,12 @@ pub fn view(state: &Gallery, cx: &mut Cx<Gallery>) -> El {
         .h_full()
         .items_stretch()
         .fill(k.c.bg_base)
+        // Rune gives pasted text to the root alone; a grid gets it from here.
+        .on_paste(|s: &mut Gallery, text, tx| match s.page() {
+            Page::DataGrid => parts::paste(s, text, tx),
+            Page::Workbench => workbench::paste(s, text, tx),
+            _ => {}
+        })
         .child(shell::navigation(state, &k))
         .child(main)
         .child(probe)

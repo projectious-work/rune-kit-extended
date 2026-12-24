@@ -31,7 +31,7 @@ pub(super) fn band(state: &DataGridState, kit: &Kit, format: Option<&Format>) ->
     };
     let entry = |id: &Id| {
         let (_, value) = state.plan().totals.iter().find(|(total, _)| total == id)?;
-        let spec = state.columns().iter().find(|c| c.id == *id)?;
+        let spec = state.column_spec(id)?;
         let value = match value {
             CellValue::Missing => messages.grid_missing.clone(),
             value => format.map_or_else(|| value.to_string(), |format| format(id, value)),
@@ -51,7 +51,7 @@ pub(super) fn band(state: &DataGridState, kit: &Kit, format: Option<&Format>) ->
             .single_line();
         Some(entry)
     };
-    let views = state.views().into_iter().filter(|v| v.visible);
+    let views = state.arrangement().iter().filter(|v| v.visible);
     let entries: Vec<El> = views.filter_map(|v| entry(&v.id)).collect();
     if entries.is_empty() {
         return None;
