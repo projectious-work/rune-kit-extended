@@ -8,7 +8,7 @@ which prevails for them.
 - **ADV-001** Each input SHALL show its label, marked as required by text when the host says so, its hint and its
   error text, and SHALL be disabled when the host says so or gives no handler.
 - **ADV-002** Each completed user action SHALL report one event; a refused or cancelled gesture that changes nothing
-  SHALL report none. The view SHALL NOT change the data of the host.
+  of the host SHALL report none. The view SHALL NOT change the data of the host.
 - **ADV-003** Every action SHALL be possible by keyboard, and every supplied text SHALL come from `Messages`.
 - **ADV-004** Work per frame SHALL depend on what is visible, not on the number of items.
 
@@ -24,7 +24,8 @@ which prevails for them.
 - **ADV-013** A value below the least or above the greatest SHALL be reported and give no value.
 - **ADV-014** Arrow up and down SHALL add and subtract one step, PageUp and PageDown ten, held within the bounds. An
   empty field SHALL take zero held within the bounds. Text that is invalid SHALL NOT be changed by these keys.
-- **ADV-015** An error of the text SHALL be shown once the user left the field or pressed Enter.
+- **ADV-015** An error of the text SHALL be shown once the user left the field or pressed Enter. A commit SHALL be
+  reported on Enter, and on leaving only if the text changed since the last commit.
 
 ## Tags
 
