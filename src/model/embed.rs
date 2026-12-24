@@ -4,7 +4,7 @@
 //! (`RKA-044`): JSON with a schema name and version, no unknown field, within [`EmbedLimits`]
 //! (`RKA-056`). A refusal names a reason and a place, never the text of the block (`RKA-060`).
 //!
-//! The crate has no JSON parser among its dependencies, so [`json`] is a small one.
+//! The crate has no JSON parser among its dependencies, so `json` is a small one.
 
 mod chart;
 mod json;

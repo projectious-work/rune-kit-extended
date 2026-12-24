@@ -102,6 +102,7 @@ impl<S: 'static> GanttView<S> {
 
     /// For a view inside a page that scrolls: it takes the height of its rows, at most `most`
     /// points of them, and the wheel only while it has the focus or a modifier key is held.
+    #[cfg(feature = "embeds")]
     pub(in crate::view) fn embedded(mut self, most: f32) -> GanttView<S> {
         self.link.fit = Some(most);
         self

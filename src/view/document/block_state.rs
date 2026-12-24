@@ -126,8 +126,8 @@ impl DocumentState {
 
 #[cfg(test)]
 mod tests {
-    use super::super::blocks::BlockKinds;
-    use super::super::state::{DocumentLimits, DocumentState};
+    use crate::view::document::blocks::BlockKinds;
+    use crate::view::document::state::{DocumentLimits, DocumentState};
 
     #[test]
     fn dbl016_late_inputs_keep_one_spare_state_of_each_type() {

@@ -22,11 +22,11 @@ mod tests;
 
 #[cfg(feature = "charts-core")]
 pub(crate) use chart::{clipped, measure, sparkline_canvas, swatch};
-#[cfg(feature = "charts-core")]
 #[cfg(any(feature = "charts-financial", feature = "charts-statistical"))]
 pub(crate) use labels::computed_text;
 #[cfg(feature = "charts-statistical")]
 pub(crate) use labels::tick_text;
+#[cfg(feature = "charts-core")]
 pub(crate) use labels::{instant_text, number_text};
 #[cfg(feature = "planning")]
 pub(crate) use plan::{clip, pending_outline, plan_input, plan_picture, scroll_beside};

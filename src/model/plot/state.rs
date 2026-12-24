@@ -157,8 +157,9 @@ impl PlotState {
     /// [`ModelError::InvalidDomain`] if the window of a logarithmic axis does not start above
     /// zero. Such a plot draws nothing.
     pub fn check(&self) -> Result<(), ModelError> {
-        let ok = self.x.shows(self.viewport.x.start()) && self.y.shows(self.viewport.y.start());
-        ok.then_some(()).ok_or(ModelError::InvalidDomain)
+        self.holds(self.viewport)
+            .then_some(())
+            .ok_or(ModelError::InvalidDomain)
     }
 
     /// The windows of both axes.

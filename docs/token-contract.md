@@ -104,6 +104,7 @@ Feature `document-view`.
 | `search_current` | Outline of the current match | `Color` | — | `c.warning.icon` | light and dark; needs 3:1 | the neutral derivation applies |
 | `embed_frame` | Frame around an embedded chart or plan | `Color` | — | `c.border_base` | light and dark; none needed: it carries no information alone | the neutral derivation applies |
 | `embed_error` | Message in place of an embed that was refused | `Color` | — | `c.danger.fg` | light and dark; needs 4.5:1 | the neutral derivation applies |
+| `embed_height` | Height of a drawn chart or plan, in points | `f32` | points | `360.0` | light and dark alike | the neutral derivation applies |
 | `content_width` | Largest width of the text, in points | `f32` | points | `720.0` | light and dark alike | the neutral derivation applies |
 
 ## GraphTokens

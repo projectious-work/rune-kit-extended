@@ -269,7 +269,6 @@ fn panel<S: Host>(k: &Kit, own: &Report) -> El {
     );
     let copy = button::<S>(k, "copy", "Copy source", "Copy source of the report", true);
     let said = text(own.said.clone())
-        .w(SIDE)
         .wrap()
         .key("report/said")
         .role("status")
@@ -281,6 +280,8 @@ fn panel<S: Host>(k: &Kit, own: &Report) -> El {
         .label("Assumptions")
         .w(SIDE)
         .min_h(0.0)
+        // A part that scrolls clips: without this the borders of the buttons would be cut.
+        .px(GAP)
         .gap(GAP * 2.0)
         .scroll(ScrollSpec::default())
         .children([growth, delay, row().child(copy), said])
