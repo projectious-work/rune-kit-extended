@@ -18,7 +18,7 @@ constants = ["MOST_NETWORK_TASKS", "MOST_NETWORK_LINKS"]
 
 [view_planning]
 state = "NetworkState::new(key, Plan, Zone) -> Result<NetworkState, ModelError>"
-state_methods = ["set_plan(Plan) -> Result<(), ModelError>", "set_critical(Critical) -> Result<(), ModelError>: unknown_id", "plan()", "critical()", "current() -> Option<&Id>", "go_to(&Id) -> bool", "selected() -> Option<&NetworkItem>", "select(Option<NetworkItem>) -> bool", "zoom() -> f32", "critical_only() -> bool", "listed() -> bool"]
+state_methods = ["set_plan(Plan) -> Result<(), ModelError>", "set_critical(Critical) -> Result<(), ModelError>: unknown_id", "plan()", "critical()", "current() -> Option<&Id>", "go_to(&Id) -> bool", "selected() -> Option<&NetworkItem>", "select(Option<NetworkItem>) -> bool", "zoom() -> f32", "critical_only() -> bool", "listed() -> bool", "fit() -> bool"]
 view = "NetworkView::new(name, get, get_mut) with data(Loadable), format_date, on_event, build(&S, &Kit)"
 item = "NetworkItem::{Task(Id), Link(Id)}"
 
