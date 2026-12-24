@@ -1,0 +1,50 @@
+# Interface catalog of grid-data-providers (feature v1). Extends data-grid@v1.
+catalog_version = 1
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v3/interfaces.toml"
+
+[remote]
+module = "model.grid"
+type = "RemoteRows: new(columns: Vec<Id>, Capabilities, RemoteLimits); implements RowSource"
+methods = [
+  "need(first, count) / retry(first) -> RemoteRequests { load: Vec<BlockRequest>, cancel: Vec<RequestId> }",
+  "answer(RequestId, Block) -> Result<Answered { applied: Applied, cancel: Vec<RequestId> }, BlockError>",
+  "fail(RequestId, reason) -> Applied",
+  "arrange(&ViewConfig) / reset() -> Vec<RequestId>",
+  "hold(&[CellChange]) -> Result<(), ModelError>",
+  "accept(&[CellChange]) -> Vec<RequestId>",
+  "reject(&[CellChange])",
+  "pending() -> Vec<Id>",
+  "failures() -> Vec<LoadFailure>, nearest to the rows in view first",
+  "capabilities(), limits(), query(), total(), loaded_rows()",
+]
+shapes = [
+  "BlockRequest { request_id, first, count, query: Query { sort, filters, search } }",
+  "Block { rows: Vec<RemoteRow { id, values }>, total: Option<usize> }; values in the order of the columns",
+  "LoadFailure { first, count, reason: FailureReason::{Host(String), Refused(BlockError)} }",
+  "BlockError::{TooManyRows, Malformed { row }, Duplicate { id }}, codes limit_exceeded, invalid_block, duplicate_id",
+  "Capabilities { sort, filter, search }; default none; Capabilities::ALL",
+]
+limits = [
+  "block: rows of one block, 100 by default, 50 to 500",
+  "blocks: blocks kept besides those with held edits, 10 by default, 6 to 200",
+  "pending: rows with unanswered edits, 100 by default, 0 to 1000",
+  "rows: the most rows offered to the grid, 100000 by default, 1 to 1000000",
+]
+
+[model]
+module = "model.grid"
+additions = [
+  "RowSource::is_failed(row) -> bool, false by default",
+  "RowSource::loaded_positions() -> Vec<usize>, by default every loaded position; RemoteRows names those of its blocks",
+  "RowSource::keep(editing row), nothing by default; RemoteRows keeps that row's block",
+  "given(): RowPlan with count and no rows",
+]
+
+[view]
+module = "view.grid"
+additions = [
+  "DataGridState::provided_with(Capabilities); provided() declares all",
+  "DataGridState::reload(&source): closes the open request and refreshes",
+  "LoadFailures::new(grid_key, failures).on_retry(f(state, first, tx)).build(&kit) -> Option<El>; at most 3 lines",
+]
+messages = ["grid_rows_failed", "grid_rows_refused", "grid_row_failed"]

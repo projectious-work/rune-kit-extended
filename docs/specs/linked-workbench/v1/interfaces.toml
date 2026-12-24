@@ -1,0 +1,20 @@
+# Interface catalog of linked-workbench (feature v1). An example: it adds no library interface.
+catalog_version = 1
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v3/interfaces.toml"
+
+[page]
+id = "workbench"
+panels = ["records", "history", "note"]
+records = 200
+held_requests = 12
+
+[record]
+columns = ["number", "name", "city", "status", "orders", "target"]
+editable = ["name", "city", "status", "orders", "target"]
+chart = "eleven past months from the answer; the current month is `orders`; a reference line is `target`"
+
+[request]
+id = "model.base.RequestId"
+applied = "model.base.Applied"
+state = "model.base.Loadable"
+parts = ["history", "note"]
