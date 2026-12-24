@@ -12,6 +12,16 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   publishes it to GitHub Pages.
 - Company standards v4.1.0 and a machine-readable roadmap.
 - aibox development container configuration.
-- Development roadmap with 43 items across milestones E0 to E5.
+- Development roadmap with stop points at which the owner tries a compiled gallery.
+- Local checks: `cargo xtask check`, `fitness`, `budget` and `platform`.
+- Plot engine for lines, points, bars, candles and Gantt bars, with zoom, pan, hover and drag. It is a trial;
+  its interface can still change.
+- Gallery application for desktop browsers and macOS, with recordings of speed and events, and scripts that
+  build it.
+- Program that measures drawing speed on a named computer, in `trial/`.
+- Inventory of what Rune provides, with compiled evidence, and a capability matrix.
+- A first slice of the plot engine (`model.plot`): scales, ticks, zoom, pan, line, bar, scatter,
+  candle and interval layers, hit testing and a Gantt drag that ends in a proposal; and
+  `view::render::PlotSurface`, which draws it with Rune.
 
 [Unreleased]: https://github.com/projectious-work/rune-kit-extended/commits/main
