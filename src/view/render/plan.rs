@@ -30,7 +30,8 @@ pub(crate) fn plan_picture(key: String, kit: &Kit, primitives: &[Primitive]) -> 
 pub(crate) fn pending_outline(kit: &Kit, width: f32) -> El {
     let paints = Paints::of(kit);
     canvas_with(move |[w, h], _| {
-        let near = width / 2.0;
+        // Inside the border of the parent, which would hide it.
+        let near = 1.5 * width;
         let (right, bottom) = (w - near, h - near);
         let outline = Primitive::Polyline {
             points: vec![
