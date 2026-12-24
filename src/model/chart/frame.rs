@@ -130,22 +130,6 @@ pub(super) fn add(range: &mut Range, value: f64, axis: Axis) {
     }
 }
 
-/// The window from `low` to `high`, wider where they are one value.
-pub(super) fn window(axis: Axis, (low, high): (f64, f64)) -> Option<Window> {
-    if high > low {
-        return Window::new(low, high).ok();
-    }
-    let (low, high) = match axis {
-        Axis::Log => (low / 2.0, low * 2.0),
-        Axis::Time => (low - DAY_MS / 2.0, low + DAY_MS / 2.0),
-        _ => {
-            let half = (low.abs() * 1e-12).max(0.5);
-            (low - half, low + half)
-        }
-    };
-    Window::new(low, high).ok()
-}
-
 /// The window of an axis without data.
 fn no_data(axis: Axis) -> (f64, f64) {
     match axis {
@@ -183,7 +167,7 @@ fn x_window(spec: &ChartSpec, shown: &[&Series]) -> Option<Window> {
     if shown.iter().any(|s| s.mark == Mark::Points) {
         range = range.map(|r| wider(axis, r, BESIDE_POINTS));
     }
-    or_no_data(axis, range.and_then(|r| window(axis, r)))
+    or_no_data(axis, range.and_then(|(a, b)| Window::readable(axis, a, b)))
 }
 
 /// The range with a part of its width more on each side, as wide as the axis shows it.
@@ -235,7 +219,9 @@ fn y_window(spec: &ChartSpec, shown: &[&Series]) -> Option<Window> {
             high += pad;
         }
     }
-    or_no_data(axis, window(axis, (low, high)))
+    // The room beside values at the end of the numbers stays within them.
+    let (low, high) = (low.max(-f64::MAX), high.min(f64::MAX));
+    or_no_data(axis, Window::readable(axis, low, high))
 }
 
 /// The viewport that shows all data of the shown series and all reference marks; `None` only for

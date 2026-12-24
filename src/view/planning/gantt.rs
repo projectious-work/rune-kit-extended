@@ -86,6 +86,7 @@ impl<S: 'static> GanttView<S> {
                 today: None,
                 dates: Rc::new(|date: Date| date.to_string()),
                 row: Density::default().row(),
+                fit: None,
                 pending: Rc::default(),
                 bar_height: 0.0,
                 editable: false,
@@ -96,6 +97,13 @@ impl<S: 'static> GanttView<S> {
             tree: TREE,
             live: true,
         }
+    }
+
+    /// For a view inside a page that scrolls: it takes the height of its rows, at most `most`
+    /// points of them, and the wheel only while it has the focus or a modifier key is held.
+    pub(in crate::view) fn embedded(mut self, most: f32) -> GanttView<S> {
+        self.link.fit = Some(most);
+        self
     }
 
     /// Leaves the axis without handlers, for the stories, whose host has no state.
@@ -181,9 +189,8 @@ impl<S: 'static> GanttView<S> {
             }
         };
         let layout = measures(kit);
-        col()
+        let root = col()
             .key(state.key.clone())
-            .grow(1.0)
             .self_stretch()
             .min_w(0.0)
             .min_h(0.0)
@@ -195,7 +202,11 @@ impl<S: 'static> GanttView<S> {
             .child(toolbar)
             .children((ready && self.link.editable).then(|| bar::edit_line(&self.link, state, kit)))
             .children(bar::notice(&self.link, state, kit))
-            .children(body)
+            .children(body);
+        match self.link.fit {
+            Some(_) => root,
+            None => root.grow(1.0),
+        }
     }
 
     /// The headers and the rows with their axis.
@@ -218,7 +229,6 @@ impl<S: 'static> GanttView<S> {
             .description(self.description(state, &messages))
             .row_count(state.rows().len() + 1)
             .focusable(true)
-            .grow(1.0)
             .self_stretch()
             .min_h(0.0)
             .on_key(move |s: &mut S, event, tx| link.key(s, event, &spoken, tx))
@@ -231,6 +241,14 @@ impl<S: 'static> GanttView<S> {
             ))
             .child(self.axis(state, kit, &frame))
             .child(parts::thumb(&self.link, state, kit));
+        grid = match self.link.fit {
+            // One row at least, so that a plan without tasks still shows its place.
+            Some(most) => {
+                let rows = state.rows().len().max(1) as f32;
+                grid.h((rows * self.link.row).min(most))
+            }
+            None => grid.grow(1.0),
+        };
         let current = state.current_row();
         if let Some(row) = current.filter(|row| frame.rows(state.rows().len()).contains(row))
             && let Some(&at) = state.rows().get(row)
@@ -278,8 +296,8 @@ impl<S: 'static> GanttView<S> {
             return picture;
         }
         let link = self.link.clone();
-        plan_input(picture, move |s: &mut S, input, tx| {
-            link.input(s, input, tx)
-        })
+        let within = link.fit.map(|_| state.key.clone());
+        let handler = move |s: &mut S, input, tx: &mut Tx| link.input(s, input, tx);
+        plan_input(picture, handler, within)
     }
 }

@@ -265,3 +265,32 @@ fn gnt021_finished_work_is_solid_and_open_work_hollow() {
     assert_eq!(widths(0.0).len(), 1);
     assert_ne!(widths(0.25), widths(0.75));
 }
+
+#[test]
+fn gnt004_the_last_day_of_a_plan_includes_its_milestones() {
+    let last_of = |tasks: Vec<Task>| {
+        let plan = Plan::new(tasks, vec![]).unwrap();
+        super::plan_days(&plan.schedule(&Zone::utc()))
+    };
+    let day = |text| date(text).day_number();
+    let milestone = |task: &str, at: &str| Task::milestone(id(task), task, date(at));
+    let bar = days("a", "2026-03-02", "2026-04-20");
+    // The end of a bar is excluded; a milestone on the day after it is a day of the plan.
+    assert_eq!(
+        last_of(vec![bar, milestone("m", "2026-04-20")]),
+        Some([day("2026-03-02"), day("2026-04-20")])
+    );
+    assert_eq!(
+        last_of(vec![milestone("m", "2026-04-20")]),
+        Some([day("2026-04-20"); 2])
+    );
+    assert_eq!(
+        last_of(vec![
+            group("p"),
+            milestone("m", "2026-03-02").parent(id("p")),
+            milestone("n", "2026-03-09").parent(id("p")),
+        ]),
+        Some([day("2026-03-02"), day("2026-03-09")])
+    );
+    assert_eq!(last_of(vec![group("g")]), None);
+}

@@ -63,7 +63,7 @@ pub struct Story {
 
 /// The features in the order of the architecture catalog.
 #[cfg(feature = "patterns")]
-const ORDER: [&str; 8] = [
+const ORDER: [&str; 10] = [
     "patterns",
     "workbench",
     "data-grid",
@@ -72,6 +72,8 @@ const ORDER: [&str; 8] = [
     "charts-statistical",
     "planning",
     "document-view",
+    "diagrams",
+    "embeds",
 ];
 
 /// The stories of every enabled feature, in the order of the features, then as written.
@@ -90,7 +92,7 @@ pub fn stories() -> Vec<Story> {
         #[cfg(any(feature = "workbench", feature = "planning", feature = "document-view"))]
         all.extend(views::stories());
         // A stable sort: within a feature the specimen comes before the components. A feature
-        // that is not listed, such as `diagrams`, comes last.
+        // that is not listed comes last.
         all.sort_by_key(|s| {
             ORDER
                 .iter()

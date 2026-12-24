@@ -19,9 +19,17 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Element keys cannot collide with identities of the host. Keys changed: `<key>/field/<id>`, `<key>/crumb/<id>`,
   `<key>/step/<id>`, `<key>/conflict/<id>/...`, `<key>/panel/<id>/...`, `<key>/columns/column/<id>/...`.
 - Calendar weeks, Gantt row names and the column panel no longer take work that grows with the square of the data.
+- The last day in the summary of a plan includes a milestone on it.
+- The borders and focus rings of a chart's buttons and legend entries are no longer cut off.
+- A link target with U+00AD, U+061C or U+180E is refused.
+- The document view no longer copies its source on every build.
 
 ### Added
 
+- Workbench examples to start from (`workbench-examples@v1`): the gallery page `workbench` now offers, beside the
+  customer workbench, analytics (grid with totals, time chart and Pareto chart with one filter and one selection),
+  project planning (plan with baseline, work of the people and task properties with one undo history) and a report
+  made from two assumptions. Each is one file, `examples/gallery/bench_<name>.rs`.
 - Baselines in the Gantt view: `Baseline` of planned dates by task identity, marks below the bars, the deviation in
   days in each row's name and a button that hides them (`GNT-011` to `GNT-014`, `GNT-050` to `GNT-052`).
 - Live charts (feature `live-charts@v1`, in `charts-core` and `charts-financial`): append samples or periods to a

@@ -479,6 +479,8 @@ pub(super) fn toolbar<S: 'static>(link: &Link<S>, state: &ChartState, kit: &Kit,
         .role("toolbar")
         .label(messages.chart_toolbar.clone())
         .flex_wrap()
+        // The chart clips at its edge; the borders and focus rings of the buttons need room.
+        .padding(measures(kit).ring())
         .gap(measures(kit).space.control)
         .children(plain.chain(toggles).chain(follow).collect::<Vec<_>>())
 }
@@ -528,6 +530,8 @@ pub(super) fn legend<S: 'static>(link: &Link<S>, state: &ChartState, kit: &Kit, 
         .role("group")
         .label(messages.chart_legend.clone())
         .flex_wrap()
+        // The chart clips at its edge; the borders and focus rings of the buttons need room.
+        .padding(measures(kit).ring())
         .gap(measures(kit).space.control)
         .children(entries.collect::<Vec<_>>())
 }

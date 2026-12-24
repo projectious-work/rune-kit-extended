@@ -38,7 +38,7 @@ Format: `upstream-inventory@v1`. `available`: a maintained example shows the req
 | `RKE-065` | `documents` | Markdown editor with a preview and host-owned undo | `extend` | `planned` | — | — | — | — |
 | `RKE-066` | `documents` | Copy of a document's text and source | `reuse` | `available` | `src/view/document` | `examples/gallery/parts.rs` | `tests/document_viewer.rs` | — |
 | `RKE-044` | `diagrams-graphs` | Mermaid diagrams with zoom, pan and fit | `extend` | `planned` | — | — | — | — |
-| `RKE-067` | `workbench` | Dashboard and application layouts with shared filter and selection | `extend` | `partial` | `src/view/workbench` | `examples/gallery/workbench.rs` | `tests/dashboard_layouts.rs`, `tests/linked_workbench.rs` | No example shows the application layouts on the dock and shell components |
+| `RKE-067` | `workbench` | Dashboard and application layouts with shared filter and selection | `extend` | `partial` | `src/view/workbench` | `examples/gallery/workbench.rs`, `examples/gallery/bench_analytics.rs`, `examples/gallery/bench_project.rs` | `tests/dashboard_layouts.rs`, `tests/linked_workbench.rs`, `tests/workbench_examples.rs` | No example shows the application layouts on the dock and shell components |
 | `RKE-074` | `scenes` | 2D and 3D host scenes in a layout with camera control | `extend` | `planned` | — | — | — | Inventory entry effect_slot; class V |
 | `RKE-075` | `scenes` | Scene objects with stable identities and shared selection | `new` | `planned` | — | — | — | — |
 | `RKE-076` | `scenes` | Accessible object list for every scene | `new` | `planned` | — | — | — | — |

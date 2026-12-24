@@ -6,6 +6,13 @@ a Mac application. It can record how well it performs; hand that file to the age
 The commands are for the Mac, in Terminal, in your checkout of this repository. First run
 `scripts/build-macos.sh check`; it names everything that is missing and the command that fixes it.
 
+## Workbenches to start from
+
+The page **Workbenches** offers four: **Customers**, **Analytics**, **Project** and **Report**. The last three are
+each one file, `examples/gallery/bench_<name>.rs`. To start an application from one, copy the file, keep its state in
+yours, implement the two methods of its `Host` trait and call its `view`. The head of each file says which parts it
+uses, where your data go in and which events it answers. **Commands** (Ctrl-K or Cmd-K) lists the main actions.
+
 ## See it in the browser
 
 1. Ask the agent to build the browser gallery (it runs `scripts/build-web.sh` in the container).

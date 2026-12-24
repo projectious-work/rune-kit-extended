@@ -29,6 +29,12 @@
 //! # Ok::<(), rune_kit_extended::model::base::ModelError>(())
 //! ```
 
+#[cfg(feature = "stories")]
+mod story;
+
+#[cfg(feature = "stories")]
+pub(in crate::view) use story::story_blocks;
+
 use std::rc::Rc;
 
 use rune::{El, Tx};
@@ -37,7 +43,7 @@ use rune_kit::Kit;
 use crate::model::embed::{BlockError, BlockFault, ChartBlock, EmbedLimits, PlanBlock};
 use crate::view::charts::{ChartEvent, ChartState, ChartView, chart_summary};
 use crate::view::document::{
-    BlockFace, BlockKinds, BlockPlace, BlockViews, DocumentState, Lens, LensMut,
+    BlockFace, BlockKinds, BlockPlace, BlockViews, DocumentState, Lens, LensMut, embed_height,
 };
 use crate::view::messages::Messages;
 use crate::view::planning::{GanttEvent, GanttState, GanttView, plan_summary};
@@ -84,6 +90,7 @@ fn chart<S: 'static>(place: BlockPlace<S, ChartState>, kit: &Kit) -> BlockFace {
     let messages = kit.ext::<Messages>();
     let state = place.content;
     let caption = state.spec().title().to_owned();
+    let height = embed_height(kit);
     let summary = chart_summary(&state, &messages);
     let (get, get_mut, changed) = (place.get, place.get_mut, place.changed);
     let kit = kit.clone();
@@ -102,6 +109,7 @@ fn chart<S: 'static>(place: BlockPlace<S, ChartState>, kit: &Kit) -> BlockFace {
         caption,
         summary,
         focus: Some("plot"),
+        height: Some(height),
         body: Box::new(body),
     }
 }
@@ -122,8 +130,10 @@ fn plan<S: 'static>(place: BlockPlace<S, PlanEmbed>, kit: &Kit) -> BlockFace {
     let (get, get_mut, changed) = (place.get, place.get_mut, place.changed);
     let kit = kit.clone();
     let name = caption.clone();
+    let most = embed_height(&kit);
     let body = move || -> El {
         GanttView::found(name, gantt_of(get), gantt_of_mut(get_mut))
+            .embedded(most)
             .on_event(move |s: &mut S, event: GanttEvent, tx: &mut Tx| {
                 if !matches!(event, GanttEvent::Activated(_)) {
                     changed(s, tx);
@@ -135,6 +145,7 @@ fn plan<S: 'static>(place: BlockPlace<S, PlanEmbed>, kit: &Kit) -> BlockFace {
         caption,
         summary,
         focus: Some("grid"),
+        height: None,
         body: Box::new(body),
     }
 }

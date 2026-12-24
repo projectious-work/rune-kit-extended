@@ -9,8 +9,6 @@ use super::state::PlotState;
 use super::types::{Along, Axis, Viewport, Window};
 use crate::model::base::Id;
 
-const DAY_MS: f64 = 86_400_000.0;
-
 /// A closed range of values, or none yet.
 type Range = Option<(f64, f64)>;
 
@@ -167,26 +165,14 @@ impl Reach {
     }
 }
 
-/// The window from `low` to `high`, widened around them where the axis needs a wider one: by half
-/// a unit on each side, half a day on a time axis, and from a half to twice the value on a
-/// logarithmic axis.
+/// The window from `low` to `high`, or one around them where the axis needs a wider one.
 fn window_of(axis: Axis, (low, high): (f64, f64)) -> Option<Window> {
     if let Ok(window) = Window::new(low, high)
         && axis.accepts(window)
     {
         return Some(window);
     }
-    let middle = low / 2.0 + high / 2.0;
-    let (start, end) = match axis {
-        Axis::Log => (middle / 2.0, middle * 2.0),
-        Axis::Time => (middle - DAY_MS / 2.0, middle + DAY_MS / 2.0),
-        // Half a unit is nothing beside a very large value.
-        _ => {
-            let half = (middle.abs() * 1e-12).max(0.5);
-            (middle - half, middle + half)
-        }
-    };
-    Window::new(start, end).ok()
+    Window::beside(axis, low / 2.0 + high / 2.0)
 }
 
 impl PlotState {

@@ -79,6 +79,8 @@ A block that does not match its schema shows why, with its source:
 
 ```rune-chart
 {"schema": "rune-kit-extended/chart", "version": 1, "title": "Broken",
+ "x": {"kind": "linear"}, "y": {"kind": "linear"},
+ "series": [{"id": "a", "title": "A", "mark": "line", "points": [[1, 2], [2, 3]]}],
  "url": "https://example.com/data.json"}
 ```
 

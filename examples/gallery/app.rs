@@ -4,6 +4,10 @@
 // A test build uses a part of what `main.rs` uses.
 #![cfg_attr(test, allow(dead_code, unused_imports))]
 
+mod bench_analytics;
+mod bench_project;
+mod bench_report;
+mod benches;
 mod charts;
 mod data;
 mod dates;
@@ -34,11 +38,15 @@ use std::time::Duration;
 
 // The names the tests, the window and the browser build use; each uses a part.
 #[allow(unused_imports)]
+pub use bench_analytics::Analytics;
+#[allow(unused_imports)]
+pub use bench_project::{Item, Project};
+#[allow(unused_imports)]
+pub use benches::{Benches, on_key};
+#[allow(unused_imports)]
 pub use log::{Info, Log, Report};
 #[allow(unused_imports)]
 pub use pages::{Appearance, PAGES, Page};
-#[allow(unused_imports)]
-pub use patterns::on_key;
 #[allow(unused_imports)]
 pub use platform::file_name;
 pub use plots::{Move, Plots, Scene};
@@ -87,6 +95,7 @@ pub struct Gallery {
     live: Option<live_demo::LiveDemo>,
     planning: planning::Planning,
     workbench: Option<Workbench>,
+    benches: Benches,
     video: Video,
     log: Log,
     test: Option<Run>,
@@ -116,6 +125,7 @@ impl Gallery {
             live: live_demo::LiveDemo::new().ok(),
             planning: planning::Planning::new(),
             workbench: Workbench::new(),
+            benches: Benches::new(),
             // A unit struct only where Rune has no player.
             #[allow(clippy::default_constructed_unit_structs)]
             video: Video::default(),
@@ -197,6 +207,12 @@ impl Gallery {
     #[allow(dead_code)] // Used by the tests.
     pub fn workbench(&self) -> Option<&Workbench> {
         self.workbench.as_ref()
+    }
+
+    /// The other workbenches of the page `workbench`.
+    #[allow(dead_code)] // Used by the tests.
+    pub fn benches(&self) -> &Benches {
+        &self.benches
     }
 
     fn video(&self) -> &Video {
@@ -464,7 +480,7 @@ fn content(state: &Gallery, cx: &mut Cx<Gallery>, k: &rune_kit::Kit) -> El {
         Page::Documents => parts::document_page(state, k),
         Page::Charts => charts::page(state, k),
         Page::Planning => planning::page(state, k),
-        Page::Workbench => workbench::page(state, k, cx.window_size().0),
+        Page::Workbench => benches::page(state, k, cx.window_size().0),
         Page::Planned(planned) => overview::planned(k, planned),
     };
     let region = col()
@@ -529,11 +545,12 @@ pub fn view(state: &Gallery, cx: &mut Cx<Gallery>) -> El {
         // Rune gives pasted text to the root alone; a grid gets it from here.
         .on_paste(|s: &mut Gallery, text, tx| match s.page() {
             Page::DataGrid => parts::paste(s, text, tx),
-            Page::Workbench => workbench::paste(s, text, tx),
+            Page::Workbench => benches::paste(s, text, tx),
             _ => {}
         })
         .child(shell::navigation(state, &k))
         .child(main)
         .child(probe)
         .children(patterns::palette(state, &k))
+        .children(benches::palette(state, &k))
 }

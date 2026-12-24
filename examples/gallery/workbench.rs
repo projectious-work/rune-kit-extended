@@ -488,6 +488,15 @@ impl Workbench {
         }
     }
 
+    /// A command of the gallery's palette.
+    pub fn command(&mut self, id: &str) {
+        match id {
+            "hold" => self.toggle_holding(),
+            "tools" => self.tools = !self.tools,
+            _ => {}
+        }
+    }
+
     fn toggle_holding(&mut self) {
         self.holding = !self.holding;
         if !self.holding {

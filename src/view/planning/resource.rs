@@ -492,11 +492,15 @@ fn body<S: 'static>(link: &Ties<S>, draw: &Draw<'_>) -> El {
         return rows;
     }
     let turn = link.clone();
-    scroll_beside(rows, move |s: &mut S, input, tx| {
-        if let crate::model::plot::PlotInput::Wheel { dx, dy, .. } = input {
-            wheel(&turn, s, dx, dy, tx);
-        }
-    })
+    scroll_beside(
+        rows,
+        move |s: &mut S, input, tx| {
+            if let crate::model::plot::PlotInput::Wheel { dx, dy, .. } = input {
+                wheel(&turn, s, dx, dy, tx);
+            }
+        },
+        None,
+    )
 }
 
 /// The tasks of the cursor's cell.

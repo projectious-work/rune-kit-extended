@@ -1,5 +1,5 @@
 //! The stories of whole views: the Gantt view (`gantt-view`, `gantt-editing`), the document viewer
-//! (`document-viewer`) and the dashboard (`dashboard-layouts`). Their data is made beside each view.
+//! (`document-viewer`) with its data blocks (`document-blocks`) and the dashboard (`dashboard-layouts`). Their data is made beside each view.
 //! They are pictures and take no input.
 
 use rune::El;
@@ -9,6 +9,8 @@ use super::Story;
 use super::page;
 #[cfg(feature = "document-view")]
 use crate::view::document::story_document;
+#[cfg(feature = "embeds")]
+use crate::view::embed::story_blocks;
 #[cfg(feature = "planning")]
 use crate::view::planning::{story_gantt, story_gantt_editing};
 #[cfg(feature = "workbench")]
@@ -75,6 +77,21 @@ pub(super) fn stories() -> Vec<Story> {
             "search",
             "document-view",
             |kit| page(kit, story_document(kit)),
+        )
+    }]);
+    #[cfg(feature = "embeds")]
+    all.extend([Story {
+        states: &["a drawn chart", "a refused block with its source"],
+        expected: &[
+            ("group", "Orders per month"),
+            ("group", "This block cannot be shown"),
+        ],
+        ..story(
+            "document.embed.blocks",
+            "DocumentView",
+            "blocks",
+            "embeds",
+            |kit| page(kit, story_blocks(kit)),
         )
     }]);
     all

@@ -3,7 +3,7 @@
 
 use std::collections::BTreeSet;
 
-use super::frame::{BAR_SHARE, BESIDE_POINTS, DAY_MS, or_no_data, wider, window};
+use super::frame::{BAR_SHARE, BESIDE_POINTS, DAY_MS, or_no_data, wider};
 use super::spec::{ChartSpec, Mark, Series};
 use crate::model::base::{Id, ModelError};
 use crate::model::plot::{Along, Axis, Put, Sample, Samples, Viewport, Window};
@@ -344,7 +344,8 @@ pub(crate) fn extent_x(feed: &Feed, spec: &ChartSpec, hidden: &BTreeSet<Id>) -> 
     if shown(spec, hidden).any(|(_, s)| s.mark == Mark::Points) {
         range = range.map(|r| wider(axis, r, BESIDE_POINTS));
     }
-    window(axis, range?)
+    let (low, high) = range?;
+    Window::readable(axis, low, high)
 }
 
 /// The x window while following: all data, or the last `width` of it.
@@ -459,7 +460,7 @@ pub(crate) fn follow_y(
     let start = if zero && low == 0.0 { a } else { a - pad };
     let end = if zero && high == 0.0 { b } else { b + pad };
     let from = |v: f64| if log { 10f64.powf(v) } else { v };
-    or_no_data(axis, window(axis, (from(start), from(end)))).unwrap_or(held)
+    or_no_data(axis, Window::readable(axis, from(start), from(end))).unwrap_or(held)
 }
 
 /// The viewport of a chart that follows its data, from the one it has.

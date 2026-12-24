@@ -281,17 +281,7 @@ impl ChartState {
         let Some(view) = home(&self.spec, &self.hidden) else {
             return;
         };
-        if !self.plot.set_viewport(view) {
-            // Data closer together than one can zoom to still are shown.
-            let layers = layers(&self.spec, &self.hidden);
-            if let Ok(mut plot) = layers.and_then(|l| plot_of(&self.spec, view, l)) {
-                plot.set_selection(self.plot.selection());
-                plot.set_follow_latest(self.plot.follows_latest());
-                self.plot = plot;
-                self.apply_size();
-                self.apply_drag_mode();
-            }
-        }
+        self.plot.fit_viewport(view);
         self.refill(None);
     }
 

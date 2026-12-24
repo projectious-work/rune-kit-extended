@@ -10,7 +10,7 @@ use crate::model::chart::{
     ParetoFigures, Reading, StatData, WaterfallFigures, WaterfallKind,
 };
 use crate::view::messages::{Messages, fill};
-use crate::view::render::number_text;
+use crate::view::render::{computed_text, number_text};
 
 /// The most items that a summary names one by one.
 const LISTED: usize = 12;
@@ -37,6 +37,14 @@ impl Words<'_> {
         }
     }
 
+    /// A value that the library computed, such as a quartile or a total.
+    fn computed(&self, value: f64) -> String {
+        match &self.formats.value {
+            Some(format) => format(value),
+            None => computed_text(value),
+        }
+    }
+
     pub(super) fn reading(&self, reading: Reading) -> String {
         match reading {
             Reading::Value(v) => self.value(v),
@@ -47,12 +55,26 @@ impl Words<'_> {
 
     /// A share from 0 to 1 in percent with at most one decimal.
     pub(super) fn percent(&self, share: f64) -> String {
-        let value = number_text((share * 1000.0).round() / 10.0);
+        let value = computed_text((share * 1000.0).round() / 10.0);
         fill(&self.messages.stat_percent, &[("value", &value)])
     }
 
     fn interval(&self, from: f64, to: f64) -> String {
-        let (from, to) = (self.value(from), self.value(to));
+        self.between(self.value(from), self.value(to))
+    }
+
+    /// A bin of a histogram, whose edges are computed unless the host gave them.
+    fn bin(&self, state: &StatisticalState, from: f64, to: f64) -> String {
+        match state.spec().data() {
+            StatData::Histogram {
+                binning: Binning::Edges(_),
+                ..
+            } => self.interval(from, to),
+            _ => self.between(self.computed(from), self.computed(to)),
+        }
+    }
+
+    fn between(&self, from: String, to: String) -> String {
         fill(
             &self.messages.stat_interval,
             &[("from", &from), ("to", &to)],
@@ -147,8 +169,12 @@ impl Words<'_> {
         let spread = group.spread.map_or_else(
             || vec![none.clone(); 5],
             |s| {
-                let all = [s.low, s.q1, s.median, s.q3, s.high];
-                all.map(|v| self.value(v)).to_vec()
+                // The whiskers end at values of the data; the rest is computed.
+                let middle = [s.q1, s.median, s.q3].map(|v| self.computed(v));
+                let mut all = vec![self.value(s.low)];
+                all.extend(middle);
+                all.push(self.value(s.high));
+                all
             },
         );
         let mut cells = vec![group.title.clone(), group.count.to_string()];
@@ -183,7 +209,7 @@ impl Words<'_> {
             Some(bar) => vec![
                 name,
                 self.value(bar.value),
-                self.value(bar.cumulative),
+                self.computed(bar.cumulative),
                 bar.share.map_or(none, |s| self.percent(s)),
             ],
             None => {
@@ -200,7 +226,7 @@ impl Words<'_> {
     pub(super) fn cells(&self, state: &StatisticalState, at: usize) -> Vec<String> {
         match state.figures() {
             Figures::Histogram(h) => vec![
-                self.interval(h.edges[at], h.edges[at + 1]),
+                self.bin(state, h.edges[at], h.edges[at + 1]),
                 h.counts[at].to_string(),
             ],
             Figures::Boxes(groups) => self.box_cells(&groups[at]),
@@ -214,7 +240,7 @@ impl Words<'_> {
                     state.frame.x_names.get(at).cloned().unwrap_or_default(),
                     self.kind(state, at, bar.reading),
                     self.reading(bar.reading),
-                    self.value(bar.to),
+                    self.computed(bar.to),
                 ]
             }
             Figures::Pareto(p) => self.pareto_cells(state, p, at),
@@ -272,9 +298,9 @@ impl Words<'_> {
                 fill(
                     &m.stat_rule_count,
                     &[
-                        ("width", &self.value((to - from) / bins.max(1) as f64)),
-                        ("from", &self.value(from)),
-                        ("to", &self.value(to)),
+                        ("width", &self.computed((to - from) / bins.max(1) as f64)),
+                        ("from", &self.computed(from)),
+                        ("to", &self.computed(to)),
                     ],
                 )
             }
@@ -316,7 +342,7 @@ impl Words<'_> {
             out.push(fill(
                 &m.stat_largest_bin,
                 &[
-                    ("bin", &self.interval(h.edges[i], h.edges[i + 1])),
+                    ("bin", &self.bin(state, h.edges[i], h.edges[i + 1])),
                     ("count", &h.counts[i].to_string()),
                 ],
             ));
@@ -343,9 +369,9 @@ impl Words<'_> {
             &[
                 ("group", &g.title),
                 ("count", &g.count.to_string()),
-                ("median", &self.value(s.median)),
-                ("q1", &self.value(s.q1)),
-                ("q3", &self.value(s.q3)),
+                ("median", &self.computed(s.median)),
+                ("q1", &self.computed(s.q1)),
+                ("q3", &self.computed(s.q3)),
                 ("low", &self.value(s.low)),
                 ("high", &self.value(s.high)),
                 ("outliers", &g.outliers.len().to_string()),
@@ -410,9 +436,9 @@ impl Words<'_> {
             out.push(fill(
                 template,
                 &[
-                    ("from", &self.value(from)),
+                    ("from", &self.computed(from)),
                     ("middle", &self.value(middle)),
-                    ("to", &self.value(to)),
+                    ("to", &self.computed(to)),
                 ],
             ));
         }
@@ -428,12 +454,12 @@ impl Words<'_> {
         let mut out = vec![fill(
             &m.stat_flow_summary,
             &[
-                ("start", &self.value(w.start)),
-                ("end", &self.value(w.end)),
+                ("start", &self.computed(w.start)),
+                ("end", &self.computed(w.end)),
                 ("rises", &w.rises.to_string()),
-                ("risen", &self.value(w.risen)),
+                ("risen", &self.computed(w.risen)),
                 ("falls", &w.falls.to_string()),
-                ("fallen", &self.value(w.fallen)),
+                ("fallen", &self.computed(w.fallen)),
             ],
         )];
         out.push(self.left_out(w.missing, w.not_finite, &m.stat_flow_gaps));
@@ -444,7 +470,7 @@ impl Words<'_> {
             let title = state.frame.x_names.get(i).cloned().unwrap_or_default();
             fill(
                 &m.stat_flow_subtotal,
-                &[("title", &title), ("value", &self.value(w.bars[i].to))],
+                &[("title", &title), ("value", &self.computed(w.bars[i].to))],
             )
         }));
         out.extend(self.unlisted(subtotals.len()));
@@ -457,7 +483,7 @@ impl Words<'_> {
             &m.stat_pareto_summary,
             &[
                 ("count", &p.bars.len().to_string()),
-                ("total", &self.value(p.total)),
+                ("total", &self.computed(p.total)),
             ],
         )];
         out.extend(p.bars.iter().enumerate().take(LISTED).map(|(i, bar)| {

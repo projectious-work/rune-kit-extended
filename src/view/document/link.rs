@@ -16,7 +16,7 @@ pub enum LinkTarget {
 
 /// Characters that make a target look like another one, or that programs drop before they open it.
 fn deceives(c: char) -> bool {
-    let invisible = matches!(c, '\u{200B}'..='\u{200F}' | '\u{202A}'..='\u{202E}' | '\u{2060}'..='\u{2069}' | '\u{FEFF}');
+    let invisible = matches!(c, '\u{00AD}' | '\u{061C}' | '\u{180E}' | '\u{200B}'..='\u{200F}' | '\u{202A}'..='\u{202E}' | '\u{2060}'..='\u{2069}' | '\u{FEFF}');
     c.is_whitespace() || c.is_control() || invisible
 }
 
@@ -77,6 +77,9 @@ mod tests {
             "/\\evil.example",
             "\\\\server\\share",
             "https://a.example/\u{202E}gpj.exe",
+            "https://a.example/\u{061C}x",
+            "https://a.exa\u{00AD}mple",
+            "https://a.example\u{180E}.evil",
             ":",
         ] {
             assert_eq!(read(target), None, "{target:?}");

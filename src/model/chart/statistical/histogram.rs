@@ -4,12 +4,14 @@ use std::sync::Arc;
 
 use super::{BINS, Reading, bin_of, check_edges, limit};
 use crate::model::base::ModelError;
+use crate::model::plot::Window;
 
 /// How the bins of a histogram or of a binned axis are made.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Binning {
     /// This many bins of equal width, from the smallest to the largest finite value. Where all
-    /// values are one, the range reaches 0.5 to each side of it.
+    /// values are one, or too close to be divided, the range reaches 0.5 to each side of their
+    /// middle, and further beside a very large value.
     Count(usize),
     /// Bins of this width with edges at `origin + k * width`, around all finite values.
     Width {
@@ -35,16 +37,15 @@ impl Binning {
                     return Err(ModelError::InvalidDomain);
                 }
                 limit(*count, BINS, "statistical.bins")?;
-                let Some((mut low, mut high)) = range else {
+                let Some((low, high)) = range else {
                     return Ok(Vec::new());
                 };
-                if low == high {
-                    (low, high) = (low - 0.5, high + 0.5);
+                let mut edges = equal_bins((low, high), *count);
+                // Values that are one, or too close to be told apart by so many bins.
+                let close = Window::new(low, high).is_err() || check_edges(&edges).is_err();
+                if close && (high - low).is_finite() {
+                    edges = equal_bins(widened((low, high), *count), *count);
                 }
-                let width = (high - low) / *count as f64;
-                let mut edges: Vec<f64> = (0..*count).map(|i| low + i as f64 * width).collect();
-                // The largest value itself, so that rounding cannot leave it outside.
-                edges.push(high);
                 edges
             }
             Binning::Width { width, origin } => {
@@ -60,6 +61,25 @@ impl Binning {
         check_edges(&edges)?;
         Ok(edges)
     }
+}
+
+/// `count` bins of equal width from `low` to `high`.
+fn equal_bins((low, high): (f64, f64), count: usize) -> Vec<f64> {
+    let width = (high - low) / count as f64;
+    let mut edges: Vec<f64> = (0..count).map(|i| low + i as f64 * width).collect();
+    // The largest value itself, so that rounding cannot leave it outside.
+    edges.push(high);
+    edges
+}
+
+/// A range around the middle of `low` and `high` that `count` bins can divide: 0.5 to each
+/// side, and more where that is too little beside the value for so many edges.
+fn widened((low, high): (f64, f64), count: usize) -> (f64, f64) {
+    let middle = low / 2.0 + high / 2.0;
+    let part = (count as f64 * 4.0 * f64::EPSILON).max(1e-12);
+    let half = (middle.abs() * part).max(0.5);
+    let within = |v: f64| v.clamp(-f64::MAX, f64::MAX);
+    (within(middle - half), within(middle + half))
 }
 
 /// The edges at `origin + k * width` that hold `low` to `high`.
@@ -136,4 +156,35 @@ pub(super) fn figures(
         }
     }
     Ok(figures)
+}
+
+#[cfg(test)]
+mod tests {
+    #![allow(clippy::unwrap_used)]
+
+    use super::*;
+
+    #[test]
+    fn sta010_counted_bins_of_nearly_equal_values_of_any_size() {
+        let cases = [
+            vec![0.3, 0.300_000_000_000_000_04],
+            vec![1e17],
+            vec![-1e300, -1e300],
+            vec![f64::MAX],
+            vec![0.0, 5e-324],
+            vec![1e12, 1e12 + 0.000_2],
+        ];
+        for values in cases {
+            for count in [1, 10, 1000] {
+                let given: Vec<Option<f64>> = values.iter().copied().map(Some).collect();
+                let made = figures(&given, &Binning::Count(count));
+                let made = made.unwrap_or_else(|e| panic!("{values:?} {count}: {e:?}"));
+                assert_eq!(
+                    made.counts.iter().sum::<usize>(),
+                    values.len(),
+                    "{values:?}"
+                );
+            }
+        }
+    }
 }

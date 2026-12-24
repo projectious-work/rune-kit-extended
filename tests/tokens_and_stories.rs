@@ -411,6 +411,7 @@ fn tcs014_the_list_is_in_the_order_of_the_features() {
         "planning",
         "document-view",
         "diagrams",
+        "embeds",
     ];
     let ranks: Vec<_> = stories()
         .iter()
@@ -456,6 +457,9 @@ fn rka052_the_views_have_their_stories() {
         "planning.gantt.editing",
         "document.viewer.search",
     ];
+    if cfg!(feature = "embeds") {
+        want.push("document.embed.blocks");
+    }
     if cfg!(feature = "workbench") {
         want.insert(0, "workbench.dashboard.columns");
     }
