@@ -87,6 +87,8 @@ impl LoadFailures {
             let sentence = text(words)
                 .font(kit.ty.small)
                 .color(kit.c.danger.fg)
+                .wrap()
+                .flex_basis(0.0)
                 .grow(1.0)
                 .min_w(0.0);
             row()
