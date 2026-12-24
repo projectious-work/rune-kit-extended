@@ -526,6 +526,80 @@ messages! {
     gantt_count: "{count} tasks",
     /// The summary of a plan; knows `{count}`, `{start}` and `{end}`.
     gantt_plan: "{count} tasks from {start} to {end}",
+    /// The name of the line of editing actions of a Gantt view.
+    gantt_edit_bar: "Editing",
+    /// The button that moves a task.
+    gantt_move: "Move",
+    /// The button that changes the start of a task.
+    gantt_change_start: "Change start",
+    /// The button that changes the end of a task.
+    gantt_change_end: "Change end",
+    /// The button that changes the progress of a task.
+    gantt_change_progress: "Progress",
+    /// The button that makes a dependency.
+    gantt_link: "Link",
+    /// The button that deletes a dependency.
+    gantt_unlink: "Delete link",
+    /// The button that moves a preview back in time.
+    gantt_earlier: "Earlier",
+    /// The button that moves a preview on in time.
+    gantt_later: "Later",
+    /// The button that lowers the progress of a preview.
+    gantt_less: "Less",
+    /// The button that raises the progress of a preview.
+    gantt_more: "More",
+    /// The button that chooses the task or dependency before.
+    gantt_previous: "Previous",
+    /// The button that chooses the task or dependency after.
+    gantt_next: "Next",
+    /// The button that changes the type of a new dependency.
+    gantt_type: "Type",
+    /// The button that proposes the previewed change.
+    gantt_apply: "Apply",
+    /// The button that drops the previewed change.
+    gantt_cancel: "Cancel",
+    /// The button that closes a message of a Gantt view.
+    gantt_dismiss: "Dismiss",
+    /// The keys of editing.
+    gantt_edit_keys: "M move, S start, E end, P progress, L link, Delete deletes a link",
+    /// What is said when an action by keys starts.
+    gantt_mode: "{value}. Enter proposes, Escape cancels",
+    /// The preview of new dates.
+    gantt_preview_time: "{title}: {when}",
+    /// The preview of a new progress.
+    gantt_preview_progress: "{title}: {progress}% done",
+    /// The preview of a new dependency.
+    gantt_preview_link: "{to} depends on {from}, {type}",
+    /// A new dependency before its other end is chosen.
+    gantt_preview_choose: "Link from {from}: choose a task",
+    /// The preview of a deletion of a dependency.
+    gantt_preview_unlink: "Delete: {to} depends on {from}, {type}",
+    /// What is said when a change was proposed.
+    gantt_proposed: "Proposed, waiting for an answer: {value}",
+    /// What is said when a preview was dropped.
+    gantt_cancelled: "Cancelled",
+    /// The message for a change that the host rejected.
+    gantt_rejected: "Not changed, {title}: {reason}",
+    /// Why a summary task keeps its values.
+    gantt_no_summary: "{title} is a summary task and follows its parts",
+    /// Why a milestone has no start, end or progress to change.
+    gantt_no_milestone: "{title} is a milestone and can only be moved",
+    /// Why a locked task keeps its values.
+    gantt_no_locked: "{title} is locked",
+    /// Why a pending task cannot be changed.
+    gantt_no_waiting: "{title} waits for an answer",
+    /// Why a task without dates cannot be moved.
+    gantt_no_dates_to_change: "{title} has no dates",
+    /// Why a dependency is refused.
+    gantt_no_cycle: "Not linked, it would close a cycle: {tasks}",
+    /// Why a dependency of a task on itself is refused.
+    gantt_no_self: "A task cannot depend on itself",
+    /// Why a dependency that exists is refused.
+    gantt_no_twice: "{to} already depends on {from} in this way",
+    /// Why there is nothing to delete.
+    gantt_no_links: "{title} has no dependency to delete",
+    /// A task that editing may not change, in the name of its row.
+    gantt_locked: "locked",
 }
 
 impl KitExt for Messages {

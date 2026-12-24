@@ -40,4 +40,17 @@ impl Zone {
         let millis = i64::from(local.millisecond());
         Date(local.date()).day_number() * DAY_MS + seconds * 1000 + millis
     }
+
+    /// The instant of a wall-clock time here, in milliseconds since 1970-01-01 00:00. A time that
+    /// a change of the clock skips gives the one after the gap, a time that occurs twice the
+    /// earlier one.
+    pub fn instant_of_wall(&self, wall: i64) -> Option<Instant> {
+        let date = Date::from_day_number(wall.div_euclid(DAY_MS))?.0;
+        let rest = jiff::SignedDuration::from_millis(wall.rem_euclid(DAY_MS));
+        let time = jiff::civil::Time::midnight().checked_add(rest).ok()?;
+        self.0
+            .to_timestamp(date.to_datetime(time))
+            .ok()
+            .map(Instant)
+    }
 }

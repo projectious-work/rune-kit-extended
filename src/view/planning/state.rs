@@ -3,6 +3,7 @@
 
 use std::collections::BTreeSet;
 
+use super::edit::{Draft, Grab, Notice, PlanProposal};
 use crate::model::base::Id;
 use crate::model::plan::{Plan, Scheduled};
 use crate::model::plot::{Axis, IntervalItem, Layer, PlotInput, PlotState, Viewport, Window};
@@ -58,7 +59,8 @@ impl Zoom {
     }
 }
 
-/// One thing the user did. The state holds the change already.
+/// One thing the user did. The state holds the change already; a proposed change of the plan it
+/// only holds as pending.
 #[derive(Clone, Debug, PartialEq)]
 #[non_exhaustive]
 pub enum GanttEvent {
@@ -77,6 +79,8 @@ pub enum GanttEvent {
     ViewportChanged(Viewport),
     /// The user asked for a task, with Enter.
     Activated(Id),
+    /// The user asks for a change of the plan, which the host answers.
+    Proposed(PlanProposal),
 }
 
 /// What a [`GanttView`](super::GanttView) shows and where the user is in it.
@@ -102,6 +106,13 @@ pub struct GanttState {
     calendar: Option<WorkCalendar>,
     /// Whether the running drag moved anything; `None` without a drag.
     pub(super) dragged: Option<bool>,
+    /// The preview of an unfinished edit, and the press that may drag it.
+    pub(super) draft: Option<Draft>,
+    pub(super) grab: Option<Grab>,
+    /// The proposals without an answer, and how many there were.
+    pub(super) proposals: Vec<PlanProposal>,
+    pub(super) made: u64,
+    pub(super) notice: Option<Notice>,
 }
 
 /// The window from `from` over `width`, which the callers keep positive.
@@ -135,6 +146,11 @@ impl GanttState {
             placed: false,
             calendar: None,
             dragged: None,
+            draft: None,
+            grab: None,
+            proposals: Vec::new(),
+            made: 0,
+            notice: None,
         };
         state.refresh();
         state.place(state.first_left(), 0.0);
@@ -152,6 +168,7 @@ impl GanttState {
                 .is_some_and(|at| !plan.children_of(at).is_empty())
         });
         self.current = self.current.take().filter(|id| plan.task(id).is_some());
+        self.reconcile();
         self.refresh();
         self.scroll_to(self.left(), self.top());
     }

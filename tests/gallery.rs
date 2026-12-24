@@ -283,6 +283,46 @@ fn gnt_the_page_planning_folds_a_phase() {
     assert_eq!(shown_text(&rt, "planning/said"), "Folded: design");
 }
 
+/// Moves the task that comes second in the list two days with the keyboard.
+fn move_research(rt: &mut Runtime<Gallery>) {
+    click(rt, "gantt/row/research");
+    press(rt, Key::Text("m".into()));
+    press(rt, Key::Right);
+    press(rt, Key::Right);
+    press(rt, Key::Enter);
+}
+
+#[test]
+fn ged_the_host_accepts_refuses_and_undoes_a_move() {
+    let mut rt = run(false);
+    shows(&mut rt, Page::from_id("planning").unwrap());
+    // The plan alone: the last announcement stays in the tree beside it.
+    let start = |rt: &Runtime<Gallery>, day: &str| {
+        let tree = tree(rt);
+        let end = tree.find("tree-grid").unwrap();
+        tree[..end].contains(day)
+    };
+    assert!(!start(&rt, "2026-03-04"));
+    move_research(&mut rt);
+    assert!(start(&rt, "2026-03-04"));
+    assert!(shown_text(&rt, "planning/said").starts_with("Change accepted"));
+    click(&mut rt, "planning/undo");
+    assert!(!start(&rt, "2026-03-04"));
+    assert!(rt.find("planning/undo").is_none());
+
+    click(&mut rt, "planning/refuse");
+    move_research(&mut rt);
+    assert!(tree(&rt).contains("The host refuses changes"));
+    assert!(!start(&rt, "2026-03-04"));
+
+    click(&mut rt, "planning/later");
+    move_research(&mut rt);
+    snapshot(&mut rt, "planning-pending");
+    click(&mut rt, "planning/yes");
+    assert!(start(&rt, "2026-03-04"));
+    assert!(rt.find("planning/yes").is_none());
+}
+
 #[test]
 fn cht_the_page_charts_shows_every_chart_and_sparklines() {
     for appearance in Appearance::ALL {
