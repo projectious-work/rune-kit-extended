@@ -198,10 +198,16 @@ impl FormState {
 
     /// Sets the value that the form starts with and returns to on [`FormState::reset`].
     ///
+    /// Gives what the host has to do, such as to forget a check that is open (`RKA-066`).
+    ///
     /// # Errors
     ///
     /// `unknown_id` if the field is missing or does not take such a value.
-    pub fn set_initial(&mut self, id: &str, value: FieldValue) -> Result<(), ModelError> {
+    pub fn set_initial(
+        &mut self,
+        id: &str,
+        value: FieldValue,
+    ) -> Result<Vec<FormOutput>, ModelError> {
         let index = self.index(id);
         let field = index
             .map(|i| &mut self.fields[i])
@@ -209,12 +215,13 @@ impl FormState {
         let Some(field) = field else {
             return Err(ModelError::UnknownId { id: Id::new(id) });
         };
+        let mut out = Vec::new();
+        field.cancel(&mut out);
         field.initial = value.clone();
         field.value = value;
-        field.check = Check::Unknown;
         field.rejected = None;
-        self.settle(&mut Vec::new());
-        Ok(())
+        self.settle(&mut out);
+        Ok(out)
     }
 
     /// Sets a value for the host, without marking the field as touched. A field or value that the

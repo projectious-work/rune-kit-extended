@@ -513,8 +513,8 @@ fn shown(rt: &Runtime<App>) -> Vec<String> {
 #[test]
 fn the_column_manager_sorts_by_several_columns() {
     let mut rt = run_controls();
-    click(&mut rt, "grid/columns/c0/sort");
-    click(&mut rt, "grid/columns/c1/sort");
+    click(&mut rt, "grid/columns/column/c0/sort");
+    click(&mut rt, "grid/columns/column/c1/sort");
     // The second press by keyboard, on the button that has the focus.
     press(&mut rt, Key::Enter);
     let sort = |id: &str, descending| SortSpec {
@@ -531,20 +531,20 @@ fn the_column_manager_sorts_by_several_columns() {
         names.contains(&"Sort by Amount: descending, place 2".to_owned()),
         "{names:?}"
     );
-    click(&mut rt, "grid/columns/c0/sort");
-    click(&mut rt, "grid/columns/c0/sort");
+    click(&mut rt, "grid/columns/column/c0/sort");
+    click(&mut rt, "grid/columns/column/c0/sort");
     assert_eq!(rt.state.grid.config().sort, [sort("c1", true)]);
 }
 
 #[test]
 fn the_column_manager_moves_freezes_and_hides() {
     let mut rt = run_controls();
-    click(&mut rt, "grid/columns/c0/later");
+    click(&mut rt, "grid/columns/column/c0/later");
     assert_eq!(shown(&rt), ["c1", "c0", "c2"]);
-    click(&mut rt, "grid/columns/c2/freeze");
+    click(&mut rt, "grid/columns/column/c2/freeze");
     assert_eq!(shown(&rt), ["c2", "c1", "c0"]);
     events(&mut rt);
-    click(&mut rt, "grid/columns/c1/earlier");
+    click(&mut rt, "grid/columns/column/c1/earlier");
     assert_eq!(
         shown(&rt),
         ["c2", "c1", "c0"],
@@ -552,7 +552,7 @@ fn the_column_manager_moves_freezes_and_hides() {
     );
     assert!(events(&mut rt).is_empty());
     for id in ["c2", "c1", "c0"] {
-        click(&mut rt, &format!("grid/columns/{id}/show"));
+        click(&mut rt, &format!("grid/columns/column/{id}/show"));
     }
     assert_eq!(shown(&rt), ["c0"], "the last column stays");
 }
@@ -615,7 +615,7 @@ fn dgr038_the_host_says_whether_the_data_is_there() {
 fn the_filter_bar_exports_what_is_shown() {
     let mut rt = run_controls();
     rt.state.rows.0[0].1[0] = text("=1+1");
-    click(&mut rt, "grid/columns/c2/show");
+    click(&mut rt, "grid/columns/column/c2/show");
     events(&mut rt);
     click(&mut rt, "grid/export");
     let text = "City,Amount\r\n'=1+1,10.00\r\nAachen,2.50\r\nBonn,7\r\nBonn,0.1\r\n".into();
@@ -1328,6 +1328,34 @@ fn dgr033_a_paste_after_new_data_carries_the_present_value() {
     store(&mut rt, 0, text("Ulm"));
     paste(&mut rt, "Hof");
     assert_eq!(changes(&mut rt), [["a.c0 Ulm>Hof"]]);
+}
+
+fn filters(app: &App, _: &mut Cx<App>) -> El {
+    let bar = FilterBar::new(
+        |a: &App| &a.grid,
+        |a: &mut App| &mut a.grid,
+        |a: &App| &a.rows,
+    )
+    .values_of([Id::new("c0"), Id::new("c0/0")]);
+    bar.build(app, &kit_of(app))
+}
+
+#[test]
+fn filter_lists_of_columns_with_slashes_have_their_own_keys() {
+    let mut app = app();
+    let mut nested = column(1, "Nested", None);
+    nested.id = Id::new("c0/0");
+    app.grid = DataGridState::new("grid", vec![column(0, "City", None), nested]);
+    app.grid.refresh(&app.rows).unwrap();
+    let mut rt = Runtime::new(app, filters, (800.0, 600.0), Env::new(false, 1.0));
+    settle(&mut rt);
+    let mut seen = std::collections::BTreeSet::new();
+    let keys = rt.elements().into_iter().filter_map(|e| e.key);
+    let twice: Vec<_> = keys
+        .filter(|k| k.starts_with("grid/filter") && !seen.insert(k.clone()))
+        .collect();
+    assert!(seen.iter().any(|k| k == "grid/filter/c0"), "{seen:?}");
+    assert_eq!(twice, Vec::<String>::new());
 }
 
 fn width(rt: &Runtime<App>, column: &str) -> f32 {

@@ -641,3 +641,87 @@ fn prp026_typed_text_and_rows_do_not_pass_to_a_sheet_that_replaces_this_one() {
     press(&mut rt, Key::Tab);
     assert_eq!(changes(&mut rt), []);
 }
+
+/// A sheet with a choice whose rule refuses one option.
+fn picky(objects: Vec<PropertyObject>) -> App {
+    let option = |id: &str, label: &str| ChoiceOption {
+        id: Id::new(id),
+        label: label.into(),
+    };
+    let side = FieldKind::Choice(vec![
+        option("left", "Left"),
+        option("right", "Right"),
+        option("center", "Center"),
+    ]);
+    let side = Setting::new("side", "Side", side)
+        .default(chosen("left"))
+        .rule(Rule::custom("side", |value, _| {
+            (*value == chosen("right")).then(|| "Not on the right".into())
+        }));
+    let mut app = app();
+    app.sheet = PropertySheet::new(vec![side.into()]).unwrap();
+    app.sheet.set_objects(objects).unwrap();
+    app
+}
+
+#[test]
+fn prp020_an_error_of_a_choice_ends_with_the_value_it_was_about() {
+    let holding = |side: &str| vec![PropertyObject::new("a").value("side", chosen(side))];
+    let mut rt = run(picky(holding("left")));
+    click(&mut rt, "p/input/side/right");
+    assert!(has_name(&mut rt, "Not on the right"));
+    assert_eq!(changes(&mut rt), []);
+    // The same value again keeps the error.
+    rt.state.sheet.set_objects(holding("left")).unwrap();
+    settle(&mut rt);
+    assert!(has_name(&mut rt, "Not on the right"));
+    for side in ["center", "left"] {
+        rt.state.sheet.set_objects(holding(side)).unwrap();
+        settle(&mut rt);
+        assert!(!has_name(&mut rt, "Not on the right"), "{side}");
+    }
+}
+
+#[test]
+fn prp021_a_mixed_text_can_be_set_to_nothing() {
+    let notes = Setting::new("notes", "Notes", FieldKind::Text);
+    let mut app = app();
+    app.sheet = PropertySheet::new(vec![notes.into()]).unwrap();
+    let holding = |id: &str, text: &str| PropertyObject::new(id).value("notes", text_value(text));
+    app.sheet
+        .set_objects(vec![holding("a", "x"), holding("b", "y")])
+        .unwrap();
+    let mut rt = run(app);
+    click(&mut rt, "p/input/notes");
+    type_text(&mut rt, "z");
+    press(&mut rt, Key::Backspace);
+    press(&mut rt, Key::Enter);
+    let done = changes(&mut rt);
+    assert_eq!(done.len(), 1);
+    assert_eq!(told(&done[0]), ["a.notes x>", "b.notes y>"]);
+}
+
+/// Every element key that starts so; a key twice is one element that cannot be told from another.
+fn doubled(rt: &Runtime<App>, start: &str) -> Vec<String> {
+    let mut seen = std::collections::BTreeSet::new();
+    let keys = rt.elements().into_iter().filter_map(|e| e.key);
+    keys.filter(|k| k.starts_with(start) && !seen.insert(k.clone()))
+        .collect()
+}
+
+#[test]
+fn settings_and_options_with_slashes_have_their_own_keys() {
+    let option = ChoiceOption {
+        id: Id::new("b"),
+        label: "B".into(),
+    };
+    let first = Setting::new("a", "First", FieldKind::Choice(vec![option]));
+    let second = Setting::new("a/b", "Second", FieldKind::Text);
+    let mut app = app();
+    app.sheet = PropertySheet::new(vec![first.into(), second.into()]).unwrap();
+    app.sheet
+        .set_objects(vec![PropertyObject::new("o")])
+        .unwrap();
+    let rt = run(app);
+    assert_eq!(doubled(&rt, "p/"), Vec::<String>::new());
+}

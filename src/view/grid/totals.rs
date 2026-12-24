@@ -46,7 +46,7 @@ pub(super) fn band(state: &DataGridState, kit: &Kit, format: Option<&Format>) ->
             ],
         );
         let entry = text(all)
-            .key(format!("{}/total/{id}", state.key))
+            .key(format!("{}/total/{}", state.key, id.key_part()))
             .font(font)
             .color(tokens.total_text)
             .single_line();

@@ -213,7 +213,7 @@ const PASSWORD: &str = "Password (required)";
 #[test]
 fn fj1_errors_follow_the_input_and_are_linked_to_the_field() {
     let mut rt = run(app());
-    click(&mut rt, "f/user/input");
+    click(&mut rt, "f/field/user/input");
     type_text(&mut rt, "ab");
     let changed: Vec<_> = events(&mut rt);
     assert_eq!(changed.len(), 2, "one event for each keystroke");
@@ -224,7 +224,7 @@ fn fj1_errors_follow_the_input_and_are_linked_to_the_field() {
     let user = named(&mut rt, USER);
     assert!(description(&mut rt, USER).contains("Enter at least 3 characters"));
     assert!(user.to_string().contains("invalid"), "{user}");
-    click(&mut rt, "f/user/input");
+    click(&mut rt, "f/field/user/input");
     press(&mut rt, Key::End);
     type_text(&mut rt, "c");
     assert!(!description(&mut rt, USER).contains("at least"));
@@ -233,7 +233,7 @@ fn fj1_errors_follow_the_input_and_are_linked_to_the_field() {
 #[test]
 fn fj1_submit_focuses_the_first_invalid_field_and_keeps_the_input() {
     let mut rt = run(app());
-    click(&mut rt, "f/password/input");
+    click(&mut rt, "f/field/password/input");
     type_text(&mut rt, "long enough");
     let _ = events(&mut rt);
     let _ = outputs(&mut rt);
@@ -257,7 +257,7 @@ fn fj1_enter_submits_and_focuses_a_later_field() {
     let _ = rt.state.form.set("account", chosen("private"));
     rt.state.edits.sync(&rt.state.form);
     settle(&mut rt);
-    click(&mut rt, "f/user/input");
+    click(&mut rt, "f/field/user/input");
     press(&mut rt, Key::Enter);
     assert!(events(&mut rt).contains(&FormEvent::Submit));
     assert_eq!(focused(&mut rt)["name"], PASSWORD);
@@ -267,25 +267,25 @@ fn fj1_enter_submits_and_focuses_a_later_field() {
 fn fj2_a_conditional_field_appears_and_goes() {
     let mut rt = run(app());
     assert!(!has_name(&mut rt, "Company name (required)"));
-    click(&mut rt, "f/account/company");
+    click(&mut rt, "f/field/account/option/company");
     assert_eq!(
         events(&mut rt),
         [FormEvent::Changed(Id::new("account"), chosen("company"))]
     );
     assert!(has_name(&mut rt, "Company name (required)"));
-    click(&mut rt, "f/account/private");
+    click(&mut rt, "f/field/account/option/private");
     assert!(!has_name(&mut rt, "Company name (required)"));
 }
 
 #[test]
 fn fj3_checks_by_the_host() {
     let mut rt = run(app());
-    click(&mut rt, "f/user/input");
+    click(&mut rt, "f/field/user/input");
     type_text(&mut rt, "anna");
     press(&mut rt, Key::Tab);
     let first = request(&outputs(&mut rt));
     assert!(has_name(&mut rt, "Checking…"));
-    click(&mut rt, "f/user/input");
+    click(&mut rt, "f/field/user/input");
     press(&mut rt, Key::End);
     type_text(&mut rt, "s");
     let cancelled = FormOutput::Cancelled { request_id: first };
@@ -305,7 +305,7 @@ fn fj3_checks_by_the_host() {
 #[test]
 fn fj4_fj5_a_form_filled_and_submitted_by_keyboard() {
     let mut rt = run(app());
-    click(&mut rt, "f/user/input");
+    click(&mut rt, "f/field/user/input");
     type_text(&mut rt, "anna");
     press(&mut rt, Key::Tab);
     let id = request(&outputs(&mut rt));
@@ -436,7 +436,7 @@ fn pictures_in_light_and_dark() {
 #[test]
 fn a_slow_press_on_submit_survives_the_error_that_leaving_a_field_adds() {
     let mut rt = run(app());
-    click(&mut rt, "f/user/input");
+    click(&mut rt, "f/field/user/input");
     type_text(&mut rt, "ab");
     let button = named(&mut rt, "Submit");
     let at = |i: usize| button["bounds"][i].as_f64().unwrap() as f32;
@@ -491,4 +491,28 @@ fn frm040_typed_text_stays_out_of_the_debug_output() {
     );
     assert!(printed.contains("CheckNeeded") && printed.contains("password"));
     assert!(!printed.contains(word), "{printed}");
+}
+
+#[test]
+fn fields_and_options_with_any_identity_have_their_own_keys() {
+    let option = |id: &str| ChoiceOption {
+        id: Id::new(id),
+        label: id.into(),
+    };
+    let choice = FieldKind::Choice(vec![option("input"), option("b")]);
+    let specs = vec![
+        FieldSpec::new("submit", "Send copy", FieldKind::Flag),
+        FieldSpec::new("a", "Choice", choice),
+        FieldSpec::new("a/b", "Text", FieldKind::Text),
+    ];
+    let mut app = app();
+    app.form = FormState::new(specs).unwrap();
+    app.edits = FormEdits::new(&app.form);
+    let rt = run(app);
+    let mut seen = std::collections::BTreeSet::new();
+    let keys = rt.elements().into_iter().filter_map(|e| e.key);
+    let twice: Vec<_> = keys
+        .filter(|k| k.starts_with("f/") && !seen.insert(k.clone()))
+        .collect();
+    assert_eq!(twice, Vec::<String>::new());
 }

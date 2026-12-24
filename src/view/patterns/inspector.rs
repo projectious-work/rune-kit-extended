@@ -49,6 +49,12 @@ struct Draft {
     /// The selection that the text was typed for.
     selection: SheetStamp,
     error: Option<FieldError>,
+    /// For the error of a choice: the value of the host that it was made at, with which it ends.
+    of: Option<SheetStamp>,
+    /// The objects had different texts, which the field shows as empty, and the user typed. Then
+    /// also an empty text is typed text.
+    mixed: bool,
+    edited: bool,
 }
 
 impl Draft {
@@ -58,11 +64,14 @@ impl Draft {
             base: current,
             selection,
             error: None,
+            of: None,
+            mixed: false,
+            edited: false,
         }
     }
 
     fn typed(&self) -> bool {
-        self.edit.text != self.base
+        self.edit.text != self.base || (self.mixed && self.edited)
     }
 
     /// Whether this text, not the host's, is what the field shows.
@@ -71,12 +80,16 @@ impl Draft {
     }
 
     /// Takes over a new value of the host unless the user has typed.
-    fn follow(&mut self, current: String, selection: SheetStamp) {
+    fn follow(&mut self, current: String, mixed: bool, selection: SheetStamp) {
         if self.selection != selection {
             *self = Draft::new(current, selection);
-        } else if !self.typed() && self.base != current {
-            self.edit.replace_text(current.clone());
-            self.base = current;
+            self.mixed = mixed;
+        } else if !self.typed() {
+            self.mixed = mixed;
+            if self.base != current {
+                self.edit.replace_text(current.clone());
+                self.base = current;
+            }
         }
     }
 }
@@ -216,6 +229,7 @@ impl<S: 'static> Link<S> {
                 let selection = (self.sheet)(s).selection();
                 let mut draft = Draft::new(String::new(), selection);
                 draft.error = Some(error);
+                draft.of = Some((self.sheet)(s).value_stamp(setting.as_str()));
                 (self.state_mut)(s).drafts.insert(setting.clone(), draft);
             }
         }
@@ -243,6 +257,7 @@ impl<S: 'static> Link<S> {
                 if let Some(draft) = drafts.get_mut(setting) {
                     draft.base = typed;
                     draft.error = None;
+                    draft.mixed = false;
                 }
                 self.report(s, PropertyInspectorEvent::Changed(change), tx);
             }
@@ -319,17 +334,19 @@ impl<S: 'static> Link<S> {
             .on_edit(move |s: &mut S| {
                 let sheet = (edits.sheet)(s);
                 let current = shown_text(sheet, of_edit.as_str());
+                let mixed = sheet.value(of_edit.as_str()) == Some(&Reading::Mixed);
                 let selection = sheet.selection();
                 let drafts = &mut (edits.state_mut)(s).drafts;
                 let draft = drafts
                     .entry(of_edit.clone())
                     .or_insert_with(|| Draft::new(current.clone(), selection.clone()));
-                draft.follow(current, selection);
+                draft.follow(current, mixed, selection);
                 &mut draft.edit
             })
             .on_change(move |s: &mut S, _: &mut Tx| {
                 if let Some(draft) = (changes.state_mut)(s).drafts.get_mut(&of_change) {
                     draft.error = None;
+                    draft.edited = true;
                 }
             })
             .on_submit(move |s: &mut S, tx: &mut Tx| submits.commit(s, &of_submit, tx))
@@ -381,7 +398,7 @@ impl<S: 'static> Draw<'_, S> {
 
     fn row(&self, id: &Id, depth: usize, layout: &Measures) -> El {
         row()
-            .key(format!("{}/row/{id}", self.state.key))
+            .key(format!("{}/row/{}", self.state.key, id.key_part()))
             .w_full()
             .gap(layout.space.related)
             .py(layout.space.hairline)
@@ -404,7 +421,7 @@ impl<S: 'static> Draw<'_, S> {
         }
         button
             .build(self.kit)
-            .key(format!("{}/reset/{id}", self.state.key))
+            .key(format!("{}/reset/{}", self.state.key, id.key_part()))
             .label(name)
     }
 
@@ -413,7 +430,7 @@ impl<S: 'static> Draw<'_, S> {
         let entry = &self.sheet.nodes()[node];
         let id = entry.id();
         let label = self.sheet.label(id.as_str()).unwrap_or_default();
-        let key = format!("{}/group/{id}", self.state.key);
+        let key = format!("{}/group/{}", self.state.key, id.key_part());
         let searching = !self.state.query().trim().is_empty();
         let heading = if searching {
             // A search shows its matches, so the group cannot fold.
@@ -431,7 +448,8 @@ impl<S: 'static> Draw<'_, S> {
         if count > 0 {
             let count = count.to_string();
             let note = fill(&self.messages.property_changed_count, &[("count", &count)]);
-            line = line.child(self.note(note, format!("{}/count/{id}", self.state.key)));
+            line =
+                line.child(self.note(note, format!("{}/count/{}", self.state.key, id.key_part())));
             if self.enabled && self.sheet.resettable(id.as_str()) {
                 line = line.child(self.reset_button(id, label, key));
             }
@@ -487,7 +505,12 @@ impl<S: 'static> Draw<'_, S> {
         let draft = self.state.drafts.get(id);
         let draft = draft.filter(|d| d.selection == self.sheet.selection());
         let label_of = |other: &Id| self.sheet.label(other.as_str()).map(str::to_string);
-        let typed = draft.and_then(|d| d.error.as_ref());
+        let typed = draft
+            .filter(|d| {
+                let stamp = || self.sheet.value_stamp(id.as_str());
+                d.of.as_ref().is_none_or(|of| *of == stamp())
+            })
+            .and_then(|d| d.error.as_ref());
         let error = match (typed, self.sheet.problem(id.as_str())) {
             (Some(error), _) | (None, Some(Problem::Invalid(error))) => {
                 Some(describe(self.messages, error, label_of))
@@ -510,7 +533,7 @@ impl<S: 'static> Draw<'_, S> {
         let description: Vec<&str> = states.into_iter().flatten().map(String::as_str).collect();
         Shown {
             setting,
-            key: format!("{}/input/{id}", self.state.key),
+            key: format!("{}/input/{}", self.state.key, id.key_part()),
             value: match reading {
                 Some(Reading::Same(value)) => Some(value),
                 _ => None,
@@ -535,7 +558,7 @@ impl<S: 'static> Draw<'_, S> {
             .items_start()
             .gap(layout.space.hairline)
             .child(self.control(&shown));
-        let note = |part: &str| format!("{}/{part}/{id}", self.state.key);
+        let note = |part: &str| format!("{}/{part}/{}", self.state.key, id.key_part());
         let text_kind = matches!(setting.spec().kind, FieldKind::Text | FieldKind::Secret);
         // A text field says it in its placeholder.
         if shown.mixed && !text_kind {
@@ -575,7 +598,7 @@ impl<S: 'static> Draw<'_, S> {
         let mut mark = el().size(layout.space.related, layout.space.related);
         if changed {
             mark = mark
-                .key(format!("{}/mark/{id}", self.state.key))
+                .key(format!("{}/mark/{}", self.state.key, id.key_part()))
                 .radius(layout.shape.full)
                 .fill(self.kit.c.icon_accent);
         }
@@ -608,11 +631,12 @@ impl<S: 'static> Draw<'_, S> {
     fn focus_after_reset(&self, shown: &Shown<'_>) -> String {
         match (&shown.setting.spec().kind, shown.setting.default_value()) {
             (FieldKind::Choice(_), FieldValue::Choice(Some(option))) => {
-                format!("{}/{option}", shown.key)
+                format!("{}/{}", shown.key, option.key_part())
             }
-            (FieldKind::Choice(options), _) => options
-                .first()
-                .map_or_else(|| shown.key.clone(), |o| format!("{}/{}", shown.key, o.id)),
+            (FieldKind::Choice(options), _) => options.first().map_or_else(
+                || shown.key.clone(),
+                |o| format!("{}/{}", shown.key, o.id.key_part()),
+            ),
             _ => shown.key.clone(),
         }
     }
@@ -698,7 +722,7 @@ impl<S: 'static> Draw<'_, S> {
         for option in options {
             let chosen = shown.value == Some(&FieldValue::Choice(Some(option.id.clone())));
             let mut item = RadioItem::new(option.label.clone(), chosen)
-                .key(format!("{}/{}", shown.key, option.id))
+                .key(format!("{}/{}", shown.key, option.id.key_part()))
                 .aria_disabled(shown.read_only);
             if let Some(link) = self.link.filter(|_| !shown.read_only) {
                 let (link, id, option) = (link.clone(), spec.id.clone(), option.id.clone());
@@ -844,7 +868,7 @@ impl<S: 'static> PropertyInspector<S> {
                     let sheet = (of_link.sheet)(s);
                     let node = keys.get(i).and_then(|&at| sheet.nodes().get(at));
                     match node {
-                        Some(node) => format!("{of_keys}/row/{}", node.id()).into(),
+                        Some(node) => format!("{of_keys}/row/{}", node.id().key_part()).into(),
                         None => format!("{of_keys}/gone/{i}").into(),
                     }
                 },

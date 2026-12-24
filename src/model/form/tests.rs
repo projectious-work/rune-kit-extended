@@ -230,3 +230,13 @@ fn date_rules_compare_dates() {
     let _ = form.set("to", text("2.3.2026"));
     assert_eq!(form.error("to"), Some(FieldError::Date));
 }
+
+#[test]
+fn set_initial_reports_that_an_open_check_is_void() {
+    let mut form = form();
+    let _ = form.set("name", text("other"));
+    let id = request(&leave(&mut form, "name"));
+    let told = format!("{:?}", form.set_initial("name", text("start")));
+    let cancelled = format!("{:?}", FormOutput::Cancelled { request_id: id });
+    assert!(told.contains(&cancelled), "{told}");
+}
