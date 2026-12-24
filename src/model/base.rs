@@ -1,7 +1,7 @@
 //! Module `model.base`: what every model shares.
 //!
-//! So far: identities, `Loadable` and the errors of the models. `RequestId`, `Applied`, `Limits` and
-//! `LinkContext` come with the features that use them.
+//! So far: identities and the errors of the models. `RequestId`, `Loadable`, `Applied`, `Limits`
+//! and `LinkContext` come with the features that use them.
 
 use std::fmt;
 
@@ -26,33 +26,6 @@ impl fmt::Display for Id {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(&self.0)
     }
-}
-
-/// The identity of a request to the host. It increases for each view (`RKA-020`).
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub struct RequestId(pub u64);
-
-/// What a state did with the host's answer to a request (`RKA-021`).
-#[must_use = "a stale answer has to be thrown away"]
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Applied {
-    /// It is the answer to the open request.
-    Accepted,
-    /// The request was replaced or answered before. Nothing changed.
-    Stale,
-}
-
-/// Data that may not be there yet (`RKA-022`).
-#[derive(Clone, Debug, PartialEq)]
-pub enum Loadable<T> {
-    /// The host is still getting it.
-    Loading,
-    /// It is there.
-    Ready(T),
-    /// The host looked and there is none.
-    Empty,
-    /// Getting it failed; the text is for the user.
-    Failed(String),
 }
 
 /// Why a model refused data. `index` is the position in the slice, or 0 and 1 for the two
@@ -98,30 +71,6 @@ pub enum ModelError {
         /// The identity that was asked for.
         id: Id,
     },
-    /// An exact number that does not fit.
-    #[error("an exact number exceeds the decimal range")]
-    Overflow,
-    /// Input larger than a limit.
-    #[error("the input exceeds the limit {limit}")]
-    LimitExceeded {
-        /// The name of the limit.
-        limit: &'static str,
-    },
-    /// Text that a column cannot read. The text itself is not part of the error (`RKA-060`).
-    #[error("the text at index {index} is no value of its column")]
-    InvalidNumber {
-        /// Which field, counted row by row.
-        index: usize,
-    },
-    /// A pasted range that does not fit the cells at the cursor.
-    #[error("the pasted range does not fit the target cells")]
-    PasteShape,
-    /// Stored data of a layout that this release does not know.
-    #[error("the schema version {version} is not supported")]
-    UnsupportedVersion {
-        /// The version that was found.
-        version: u32,
-    },
 }
 
 impl ModelError {
@@ -135,11 +84,6 @@ impl ModelError {
             ModelError::InvalidInterval { .. } => "invalid_interval",
             ModelError::DuplicateId { .. } => "duplicate_id",
             ModelError::UnknownId { .. } => "unknown_id",
-            ModelError::Overflow => "overflow",
-            ModelError::LimitExceeded { .. } => "limit_exceeded",
-            ModelError::InvalidNumber { .. } => "invalid_number",
-            ModelError::PasteShape => "paste_shape",
-            ModelError::UnsupportedVersion { .. } => "unsupported_version",
         }
     }
 }

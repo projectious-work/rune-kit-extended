@@ -19,15 +19,6 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Gallery application for desktop browsers and macOS, with recordings of speed and events, and scripts that
   build it.
 - Program that measures drawing speed on a named computer, in `trial/`.
-- Compatibility record `compatibility.toml`, with a check that compares it with the manifests.
-- Design tokens of all component groups in `view.tokens`, which a theme can override field by field, with the
-  documented contract `docs/token-contract.md` and a check that keeps it complete.
-- Story catalogue `view.stories` (feature `stories`) with one specimen for each token group.
-- Pagination, breadcrumbs, a stepper and one look for loading, empty, no-result and failed data in
-  `view.patterns`; every text comes from `view.messages::Messages`, which a host can replace.
-- Data grid (`model.grid`, `model.export`, `view.grid`, feature `data-grid`): exact decimals, sorting by several
-  columns, filters, search, groups with sums, selection, editing, copy and paste, CSV and TSV, a column manager, a
-  filter bar and rows that load in parts. It never changes data itself; the application decides on each proposal.
 - Inventory of what Rune provides, with compiled evidence, and a capability matrix.
 - A first slice of the plot engine (`model.plot`): scales, ticks, zoom, pan, line, bar, scatter,
   candle and interval layers, hit testing and a Gantt drag that ends in a proposal; and
