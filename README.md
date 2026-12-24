@@ -2,33 +2,34 @@
 
 **Higher-level, brand-independent UI components and data visualization for [Rune](https://github.com/anomalyco/rune), the native Rust UI framework.**
 
-![Status: discovery](https://img.shields.io/badge/status-discovery-E05232)
+![Status: unreleased](https://img.shields.io/badge/status-unreleased-E05232)
 [![License: MIT](https://img.shields.io/badge/license-MIT-1d3352)](LICENSE)
 
 > [!IMPORTANT]
-> **Project status: discovery.** The crate exists as a skeleton: every module and
-> feature is declared, but none has components yet. Nothing is released or
-> published on crates.io. Everything below marked as planned describes intent,
-> not shipped behavior.
+> **Project status: not released yet.** The components of the table below are built
+> and tested headless on Linux, and the [gallery](docs/gallery.md) shows them. Their
+> interfaces can still change. Speed on a real desktop has not been measured, and
+> nothing is published on crates.io. The
+> [capability matrix](docs/capability-matrix.md) says what is complete and what is partial.
 
 Rune Kit already provides a broad set of components: inputs, virtualized
 tables, an editable grid, dock layouts, a node graph, a timeline, Markdown and
 basic line and bar charts. Professional desktop tools need more on top of that:
 integrated data grids, interactive charts, planning views and document viewers.
 
-`rune-kit-extended` is a Rust library that will fill those gaps for developers
+`rune-kit-extended` is a Rust library that fills those gaps for developers
 who build data-intensive desktop applications. It builds on Rune Kit and does
 not fork or replace it.
 
-## Planned scope
+## Scope
 
-| Area | What it will add |
+| Area | What it adds |
 | --- | --- |
 | UI patterns and forms | Form state and validation, property inspector, pagination, command palette |
 | Data grid | Filter, sort, group and facet models, column management, async data providers, export |
 | Charts | A shared native chart engine with scales, axes, marks and interaction |
 | Planning | Gantt, roadmap, calendar and resource views |
-| Documents | Document viewer, diagram view and typed chart embeds in Markdown |
+| Documents | Document viewer and typed chart and plan embeds in Markdown; a diagram view is planned for v0.2.0 |
 
 The [scope page](docs-site/content/docs/scope.md) has the details and the
 non-goals. The [roadmap](docs-site/content/docs/roadmap.md) shows the order of work.

@@ -4,6 +4,7 @@
 # A phase depends on the phase before it and on its planned features; ideas do not block it.
 # Each phase ends at a stop point: the owner tries the gallery (F-44) before the next phase starts.
 # E5 (stable release) depends on E3, so that the open-ended breadth of E4 does not delay it.
+# The target v0.2.0 marks parts that are built or started on branches and wait until v0.1.0 is released.
 # E6 (scenes, simulation and games) lives in packages of its own, so neither E5 nor any other area waits for it.
 schemaVersion: 1
 groups:
@@ -218,26 +219,31 @@ groups:
         title: Advanced inputs
         summary: Users can pick from large hierarchies, move items between lists, enter tags, drop files and type numbers in their own locale.
         status: idea
+        target: "v0.2.0"
         dependencies: [F-05]
       - id: F-38
         title: Task dependency network
         summary: Users can see a plan's tasks as a network and pick its critical links.
         status: idea
+        target: "v0.2.0"
         dependencies: [F-13]
       - id: F-39
         title: Kanban board
         summary: Users can move cards between columns by pointer or keyboard.
         status: idea
+        target: "v0.2.0"
         dependencies: [F-06]
       - id: F-23
         title: Diagram view
         summary: Users can zoom, pan and fit Mermaid diagrams and graphs.
         status: idea
+        target: "v0.2.0"
         dependencies: [F-09]
       - id: F-24
         title: Delivery charts
         summary: Teams can see burn-down, cumulative flow, cycle time and throughput.
         status: idea
+        target: "v0.2.0"
         dependencies: [F-11]
   - id: e4-breadth
     title: E4 Breadth
@@ -252,11 +258,13 @@ groups:
         title: Pivot tables
         summary: Users can arrange rows, columns and measures freely and drill into totals.
         status: idea
+        target: "v0.2.0"
         dependencies: [F-14]
       - id: F-27
         title: Hierarchy and flow charts
         summary: Users can read treemaps, sunbursts and Sankey diagrams with exact values.
         status: idea
+        target: "v0.2.0"
         dependencies: [F-11]
       - id: F-28
         title: Network layouts
@@ -277,6 +285,7 @@ groups:
         title: Critical path and slack
         summary: Planners can see which tasks delay the end of a plan, under stated calendar rules.
         status: idea
+        target: "v0.2.0"
         dependencies: [F-18]
       - id: F-32
         title: Markdown editor
@@ -287,6 +296,7 @@ groups:
         title: Capacity analysis
         summary: Planners can see utilization and over-allocation of resources over time.
         status: idea
+        target: "v0.2.0"
         dependencies: [F-19]
       - id: F-41
         title: Portfolio views

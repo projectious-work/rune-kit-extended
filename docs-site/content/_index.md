@@ -1,6 +1,6 @@
 ---
 title: rune-kit-extended
-eyebrow: "Rust library · discovery phase"
+eyebrow: "Rust library · not released yet"
 tagline: "Higher-level, brand-independent UI components and data visualization for Rune, the native Rust UI framework."
 cta:
   - label: Getting started
@@ -10,13 +10,14 @@ cta:
     variant: secondary
 ---
 
-{{< callout type="warning" title="Discovery phase" >}}
-No component is usable yet. The concept and architecture are frozen, and the crate
-exists as a skeleton. These pages describe what the library is meant to do, not
-what it does today.
+{{< callout type="warning" title="Not released yet" >}}
+The first components are built and tested, but there is no release, and interfaces
+can still change. The
+[capability matrix](https://github.com/projectious-work/rune-kit-extended/blob/main/docs/capability-matrix.md)
+says what is complete, partial or planned.
 {{< /callout >}}
 
-## Planned capabilities
+## Capabilities
 
 {{< cards >}}
 {{< card title="Data grid" subtitle="Filter, sort, group and facet models on top of Rune's virtualized table and editable grid." link="/docs/scope/#capability-areas" icon="table" >}}

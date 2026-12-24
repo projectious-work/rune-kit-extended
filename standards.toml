@@ -8,12 +8,6 @@ classification = "public"
 # Rust is the language of the planned crate; the shell script maintains the documentation site.
 languages = ["rust", "shell"]
 
-[[repository.exceptions]]
-rule = "SSC-011"
-reason = "Only the crate unicode-ident: its licence Unicode-3.0 is not classified yet. Its terms are permissive. Proposed for SSC-008 in projectious-work/standards#75."
-approved_by = "projectious (owner)"
-expires = "2027-03-31"
-
 [writing]
 language = "en"
 
