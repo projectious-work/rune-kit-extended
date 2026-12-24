@@ -156,3 +156,56 @@ fn prp027_rows_follow_folding_and_search() {
     assert_eq!(ids(&[], "limits lo"), ["general", "limits", "low"]);
     assert!(ids(&[], "zebra").is_empty());
 }
+
+#[test]
+fn prp004_a_rejection_ends_with_the_value_that_it_was_about() {
+    let refused = Problem::Invalid(FieldError::Rejected("taken".into()));
+    let object = |id: &str, name: &str| PropertyObject::new(id).value("name", text(name));
+    let mut sheet = two();
+    sheet.reject("name", "taken").unwrap();
+    let selection = sheet.selection();
+    // The same values, in another order.
+    let same = vec![
+        object("b", "Bob").value("low", text("c")),
+        object("a", "Ada"),
+    ];
+    sheet.set_objects(same).unwrap();
+    assert_eq!(sheet.problem("name"), Some(&refused));
+    // Another setting changes.
+    let other = vec![object("a", "Ada"), object("b", "Bob")];
+    sheet.set_objects(other).unwrap();
+    assert_eq!(sheet.problem("name"), Some(&refused));
+    let replaced = vec![object("a", "Ada"), object("b", "Ben")];
+    sheet.set_objects(replaced).unwrap();
+    assert_eq!(sheet.problem("name"), None);
+    assert_eq!(sheet.selection(), selection, "the same selection");
+}
+
+#[test]
+fn prp007_the_inverse_restores_a_value_that_did_not_fit_its_kind() {
+    let mut sheet = PropertySheet::new(properties()).unwrap();
+    let wrong = PropertyObject::new("a").value("name", FieldValue::Flag(true));
+    sheet.set_objects(vec![wrong]).unwrap();
+    let change = sheet.propose_edit("name", text("Cy")).unwrap().unwrap();
+    sheet.apply(&change);
+    assert_eq!(sheet.problem("name"), None);
+    sheet.apply(&change.inverse());
+    let held = Reading::Same(FieldValue::Flag(true));
+    assert_eq!(sheet.value("name"), Some(&held));
+    assert_eq!(sheet.problem("name"), Some(&Problem::Unreadable));
+}
+
+#[test]
+fn prp026_a_sheet_that_replaces_another_has_stamps_of_its_own() {
+    let (first, second) = (two(), two());
+    assert_ne!(first.instance(), second.instance());
+    assert_ne!(first.selection(), second.selection());
+    let (mut left, mut right) = (first.clone(), first.clone());
+    assert_eq!(left.selection(), first.selection(), "a copy is the same");
+    // Two copies that select something else differ from each other.
+    left.set_objects(vec![PropertyObject::new("x")]).unwrap();
+    right.set_objects(vec![PropertyObject::new("y")]).unwrap();
+    assert_ne!(left.selection(), right.selection());
+    assert_ne!(left.selection(), first.selection());
+    assert_eq!(left.instance(), first.instance(), "the same settings");
+}

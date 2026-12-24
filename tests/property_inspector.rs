@@ -621,3 +621,23 @@ fn pictures_in_light_and_dark() {
         save(&folder, &format!("{name}.png"), &image.unwrap());
     }
 }
+
+#[test]
+fn prp026_typed_text_and_rows_do_not_pass_to_a_sheet_that_replaces_this_one() {
+    let mut rt = run(app());
+    click(&mut rt, "p/input/name");
+    replace(&mut rt, "Mine");
+    // Another sheet with an object of the same identity and other settings.
+    let name = Setting::new("name", "Name", FieldKind::Text);
+    let colour = Setting::new("colour", "Colour", FieldKind::Text);
+    let mut other = PropertySheet::new(vec![colour.into(), name.into()]).unwrap();
+    other.set_objects(vec![object("a", "Other")]).unwrap();
+    rt.state.sheet = other;
+    settle(&mut rt);
+    assert_eq!(shown(&mut rt, "Name"), "Other");
+    assert!(has_name(&mut rt, "Colour"), "the rows of the new sheet");
+    assert!(!has_name(&mut rt, "Width"));
+    press(&mut rt, Key::Enter);
+    press(&mut rt, Key::Tab);
+    assert_eq!(changes(&mut rt), []);
+}

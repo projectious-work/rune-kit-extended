@@ -1,7 +1,8 @@
 //! The settings of one or several objects in nested groups (`property-inspector`).
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::hash::{Hash, Hasher};
+use std::sync::Arc;
 
 use super::spec::{FieldError, FieldKind, FieldSpec, FieldValue, Rule, Values};
 use super::state::{FieldState, rule_error};
@@ -239,6 +240,26 @@ struct Summary {
     resettable: usize,
 }
 
+/// Stands for one sheet or one selection of it, so that a view notices a change. Two stamps are
+/// equal only if one is a copy of the other: the library needs no counter for them, and a sheet
+/// that takes the place of another one never has its stamps.
+#[derive(Clone, Debug, Default)]
+pub struct SheetStamp(Arc<()>);
+
+impl PartialEq for SheetStamp {
+    fn eq(&self, other: &SheetStamp) -> bool {
+        Arc::ptr_eq(&self.0, &other.0)
+    }
+}
+
+impl Eq for SheetStamp {}
+
+impl Hash for SheetStamp {
+    fn hash<H: Hasher>(&self, state: &mut H) {
+        Arc::as_ptr(&self.0).hash(state);
+    }
+}
+
 /// The settings of a sheet and the values of the selected objects. The host owns it, fills it with
 /// [`PropertySheet::set_objects`] and applies the changes that it accepts.
 ///
@@ -270,14 +291,8 @@ pub struct PropertySheet {
     rejected: BTreeMap<Id, String>,
     /// The settings of one object, for rules that read others; empty without such a rule.
     holders: Vec<FieldState>,
-    instance: u64,
-    selection: u64,
-}
-
-/// Unique in the process, so that a view notices when the host replaces its sheet.
-fn next_stamp() -> u64 {
-    static STAMP: AtomicU64 = AtomicU64::new(1);
-    STAMP.fetch_add(1, Ordering::Relaxed)
+    instance: SheetStamp,
+    selection: SheetStamp,
 }
 
 impl Default for PropertySheet {
@@ -291,8 +306,8 @@ impl Default for PropertySheet {
             summaries: Vec::new(),
             rejected: BTreeMap::new(),
             holders: Vec::new(),
-            instance: next_stamp(),
-            selection: next_stamp(),
+            instance: SheetStamp::default(),
+            selection: SheetStamp::default(),
         }
     }
 }
@@ -384,13 +399,35 @@ impl PropertySheet {
         // New values of the same objects are not another selection: typed text stays.
         let same = objects.len() == self.objects.len()
             && self.objects.iter().all(|o| seen.contains(&o.id));
+        let refused = self.refused_values();
         if !same {
-            self.selection = next_stamp();
+            self.selection = SheetStamp::default();
             self.rejected.clear();
         }
         self.objects = objects;
+        // A rejection ends with the value that it was about (`PRP-004`).
+        let now = self.refused_values();
+        self.rejected.retain(|setting, _| {
+            let of = |(key, _): &(&(Id, Id), &FieldValue)| key.0 == *setting;
+            refused.iter().filter(of).eq(now.iter().filter(of))
+        });
         self.recompute();
         Ok(())
+    }
+
+    /// The values of the rejected settings, by setting and object.
+    fn refused_values(&self) -> BTreeMap<(Id, Id), FieldValue> {
+        let mut values = BTreeMap::new();
+        for id in self.rejected.keys() {
+            let Some(setting) = self.setting(id.as_str()) else {
+                continue;
+            };
+            for object in &self.objects {
+                let value = PropertySheet::effective(object, setting);
+                values.insert((id.clone(), object.id.clone()), value.clone());
+            }
+        }
+        values
     }
 
     /// The selected objects.
@@ -398,8 +435,9 @@ impl PropertySheet {
         &self.objects
     }
 
-    /// Writes the new values of a change. Objects and settings that the sheet lacks, and values
-    /// that do not fit, are skipped.
+    /// Writes the new values of a change. Objects and settings that the sheet lacks are skipped.
+    /// A value that does not fit its kind is written as given, so that the inverse of a change
+    /// restores what was there; the sheet reports it as a [`Problem`].
     pub fn apply(&mut self, change: &PropertyChange) {
         let at: BTreeMap<&Id, usize> = self
             .objects
@@ -413,8 +451,7 @@ impl PropertySheet {
             .filter_map(|c| Some((*at.get(&c.object)?, c)))
             .collect();
         for (object, value) in found {
-            let setting = self.setting(value.setting.as_str());
-            if setting.is_some_and(|s| s.spec.kind.takes(&value.after)) {
+            if self.setting(value.setting.as_str()).is_some() {
                 self.rejected.remove(&value.setting);
                 let values = &mut self.objects[object].values;
                 values.insert(value.setting.clone(), value.after.clone());
@@ -501,13 +538,13 @@ impl PropertySheet {
     }
 
     /// A stamp of the groups and settings; it differs for each new sheet.
-    pub fn instance(&self) -> u64 {
-        self.instance
+    pub fn instance(&self) -> SheetStamp {
+        self.instance.clone()
     }
 
     /// A stamp that changes when other objects are selected.
-    pub fn selection(&self) -> u64 {
-        self.selection
+    pub fn selection(&self) -> SheetStamp {
+        self.selection.clone()
     }
 
     fn effective<'a>(object: &'a PropertyObject, setting: &'a Setting) -> &'a FieldValue {
