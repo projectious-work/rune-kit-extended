@@ -70,6 +70,23 @@ impl WorkCalendar {
     pub fn is_working(&self, date: Date) -> bool {
         self.working[date.weekday() as usize] && !self.holidays.contains(&date)
     }
+
+    /// How many working days there are from `from` up to and without `to`, counted without
+    /// walking over them.
+    pub fn working_days(&self, from: Date, to: Date) -> i64 {
+        let days = to.day_number() - from.day_number();
+        if days <= 0 {
+            return 0;
+        }
+        let per_week: i64 = self.working.iter().map(|&w| i64::from(w)).sum();
+        let first = from.weekday() as usize;
+        let rest = (0..(days % 7) as usize).filter(|i| self.working[(first + i) % 7]);
+        let holidays = self
+            .holidays
+            .range(from..to)
+            .filter(|d| self.working[d.weekday() as usize]);
+        days / 7 * per_week + rest.count() as i64 - holidays.count() as i64
+    }
 }
 
 /// A unit of the calendar.

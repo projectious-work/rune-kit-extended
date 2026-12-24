@@ -1,8 +1,12 @@
 //! Module `view.messages`: the texts that the library supplies (`navigation-and-states`).
 //!
-//! `Locale` and the formatters of numbers and dates come with the features that use them.
+//! `Locale` holds the conventions of the host's locale; more of them and the formatters of numbers
+//! come with the features that use them.
 
 use rune_kit::{Kit, KitExt};
+
+#[cfg(feature = "planning")]
+use crate::model::time::Weekday;
 
 /// Makes [`Messages`] from a table: the description of each text, its field and its English
 /// default stand together, so that none can be forgotten.
@@ -454,11 +458,107 @@ messages! {
     gantt_no_links: "{title} has no dependency to delete",
     /// A task that editing may not change, in the name of its row.
     gantt_locked: "locked",
+    /// The names of the days of the week from Monday, separated by spaces.
+    plan_weekdays: "Mon Tue Wed Thu Fri Sat Sun",
+    /// The name of the toolbar of a resource, calendar or roadmap view.
+    plan_toolbar: "View",
+    /// The button that goes back in time.
+    plan_previous: "Previous",
+    /// The button that goes forward in time.
+    plan_next: "Next",
+    /// The zoom level of a roadmap in years.
+    plan_year: "Year",
+    /// The button that closes a list of tasks.
+    plan_close: "Close",
+    /// The button that shows the entries before those of a list.
+    plan_list_previous: "Earlier entries",
+    /// The button that shows the entries after those of a list.
+    plan_list_next: "More entries",
+    /// A number of hours.
+    plan_hours: "{hours} h",
+    /// A number of hours and minutes.
+    plan_hours_minutes: "{hours} h {minutes} min",
+    /// The load of a resource against what it can work.
+    plan_load: "{load} / {capacity}",
+    /// What a resource can work on a working day.
+    plan_per_day: "{amount} per day",
+    /// The assignments of a resource whose tasks have no days.
+    plan_without_days: "{count} without dates",
+    /// The header of the column of the resources.
+    plan_resource: "Resource",
+    /// The summary of a resource view.
+    plan_resources: "{count} resources",
+    /// The name of a cell of a resource view.
+    plan_cell: "{name}, {when}, {load} of {capacity}",
+    /// The cell of a week, by its first day.
+    plan_week_of: "week of {date}",
+    /// How much more work than capacity a day has.
+    plan_over: "over-allocated by {amount}",
+    /// How many days of a week are over-allocated.
+    plan_over_days: "over-allocated on {count} days",
+    /// The tasks that load a cell.
+    plan_from: "from {list}",
+    /// The entries that a name leaves out.
+    plan_and_more: "and {count} more",
+    /// One entry of the list of the tasks of a cell.
+    plan_cause: "{title}: {amount}",
+    /// What a list says without entries.
+    plan_no_tasks: "No tasks",
+    /// A day without work, in the name of its cell.
+    plan_non_working: "non-working day",
+    /// The tasks of a day that have no bar.
+    plan_more: "+{count} more",
+    /// The number of tasks of a day.
+    plan_count: "{count} tasks",
+    /// The title of the list of the tasks of a day.
+    plan_day_list: "Tasks on {date}",
+    /// The lane of the tasks below no summary task.
+    plan_other_lane: "Other",
+    /// The name of a task or milestone of a roadmap.
+    plan_mark: "{title}, {kind}, {when}, lane {lane}",
+    /// The summary of a roadmap.
+    plan_lanes: "{count} lanes",
 }
 
 impl KitExt for Messages {
     fn derive(_: &Kit) -> Messages {
         Messages::default()
+    }
+}
+
+/// The conventions of the host's locale (`RKA-082`). The `Kit` carries it, as it does
+/// [`Messages`].
+#[cfg(feature = "planning")]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct Locale {
+    /// The day that weeks start on; Monday unless the host says otherwise.
+    pub first_day_of_week: Weekday,
+}
+
+#[cfg(feature = "planning")]
+impl Default for Locale {
+    fn default() -> Locale {
+        Locale {
+            first_day_of_week: Weekday::Monday,
+        }
+    }
+}
+
+#[cfg(feature = "planning")]
+impl Locale {
+    /// The same conventions with weeks that start on `day`.
+    #[must_use]
+    pub fn first_day_of_week(mut self, day: Weekday) -> Locale {
+        self.first_day_of_week = day;
+        self
+    }
+}
+
+#[cfg(feature = "planning")]
+impl KitExt for Locale {
+    fn derive(_: &Kit) -> Locale {
+        Locale::default()
     }
 }
 

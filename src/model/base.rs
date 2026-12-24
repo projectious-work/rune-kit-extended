@@ -153,6 +153,18 @@ pub enum ModelError {
         /// Which task.
         index: usize,
     },
+    /// A resource whose capacity of a day is outside 1 minute to 24 hours.
+    #[error("the capacity of the resource at index {index} is out of range")]
+    InvalidCapacity {
+        /// Which resource.
+        index: usize,
+    },
+    /// An assignment whose work or share is zero or beyond its limit.
+    #[error("the units of the assignment at index {index} are out of range")]
+    InvalidUnits {
+        /// Which assignment.
+        index: usize,
+    },
 }
 
 impl ModelError {
@@ -173,6 +185,8 @@ impl ModelError {
             ModelError::UnsupportedVersion { .. } => "unsupported_version",
             ModelError::UnknownZone => "unknown_zone",
             ModelError::InvalidLag { .. } => "invalid_lag",
+            ModelError::InvalidCapacity { .. } => "invalid_capacity",
+            ModelError::InvalidUnits { .. } => "invalid_units",
             ModelError::DependencyCycle { .. } | ModelError::ParentCycle { .. } => {
                 "dependency_cycle"
             }

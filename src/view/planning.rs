@@ -1,22 +1,38 @@
-//! Module `view.planning`: the Gantt view (`gantt-view`).
+//! Module `view.planning`: the Gantt view (`gantt-view`) and the resource, calendar and roadmap
+//! views (`planning-views`).
 //!
 //! [`GanttView`] shows a [`Plan`] as a tree of tasks beside a calendar axis. A host keeps a
 //! [`GanttState`] and gets a [`GanttEvent`] for each thing the user did. The view changes no task:
 //! with [`GanttView::editable`] it proposes changes (`gantt-editing`), which the host answers.
-//! RoadmapView, CalendarView and ResourceView come with their features.
+//!
+//! [`ResourceView`], [`CalendarView`] and [`RoadmapView`] show the same plan for reading. All
+//! share the selection by the identity of the task: each state has `current` and `go_to`.
 //!
 //! [`Plan`]: crate::model::plan::Plan
 
 mod bar;
+mod calendar;
+mod calendar_state;
+mod common;
 mod edit;
 mod editing;
 mod gantt;
 mod link;
 mod parts;
+mod resource;
+mod resource_state;
+mod roadmap;
+mod roadmap_state;
 mod state;
 mod text;
 mod words;
 
+pub use calendar::CalendarView;
+pub use calendar_state::{CalendarEvent, CalendarMode, CalendarState};
 pub use edit::PlanProposal;
 pub use gantt::GanttView;
+pub use resource::ResourceView;
+pub use resource_state::{BucketSize, ResourceEvent, ResourceState};
+pub use roadmap::RoadmapView;
+pub use roadmap_state::{RoadmapEvent, RoadmapLevel, RoadmapState};
 pub use state::{GanttEvent, GanttState, Zoom};
