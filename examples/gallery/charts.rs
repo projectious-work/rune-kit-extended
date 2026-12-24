@@ -11,7 +11,7 @@ use rune_kit_extended::model::chart::{
 use rune_kit_extended::model::plot::{Along, Candle, Sample};
 use rune_kit_extended::rune_kit::Kit;
 use rune_kit_extended::view::charts::{
-    Chart, ChartState, FinancialChart, FinancialState, Sparkline,
+    ChartState, ChartView, FinancialChart, FinancialState, Sparkline,
 };
 
 /// 2025-01-01 UTC in milliseconds.
@@ -241,7 +241,7 @@ fn chart<const N: usize>(state: &Gallery, k: &Kit) -> El {
     col()
         .h(CHART_HEIGHT)
         .self_stretch()
-        .child(Chart::new(get::<N>, get_mut::<N>).build(state, k))
+        .child(ChartView::new(get::<N>, get_mut::<N>).build(state, k))
 }
 
 fn price_chart(state: &Gallery, k: &Kit) -> El {

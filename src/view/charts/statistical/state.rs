@@ -29,6 +29,7 @@ pub enum StatItem {
 /// What the user did with a chart. Everything but [`StatisticalEvent::Activated`] is in the
 /// [`StatisticalState`] already when it is reported.
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub enum StatisticalEvent {
     /// The chart shows another range of x now.
     ViewportChanged(Window),

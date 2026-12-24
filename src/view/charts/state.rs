@@ -13,6 +13,7 @@ use crate::model::plot::{DragMode, Layer, PlotInput, PlotState, Sample, Scale, V
 /// What the user did with a chart. Everything but [`ChartEvent::Activated`] is in the
 /// [`ChartState`] already when it is reported.
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub enum ChartEvent {
     /// The chart shows other windows now.
     ViewportChanged(Viewport),
@@ -67,9 +68,9 @@ pub(super) struct Item<'a> {
     pub(super) sample: Sample,
 }
 
-/// The state of one chart (`CHT-001`). The host keeps it and passes it to [`Chart`].
+/// The state of one chart (`CHT-001`). The host keeps it and passes it to [`ChartView`].
 ///
-/// [`Chart`]: super::Chart
+/// [`ChartView`]: super::ChartView
 #[derive(Clone, Debug)]
 pub struct ChartState {
     pub(super) key: String,

@@ -144,13 +144,20 @@ impl<S: 'static> Link<S> {
 
     fn step(&self, s: &mut S, step: Step, extend: bool, template: &str, tx: &mut Tx) {
         let state = (self.get_mut)(s);
-        if extend {
-            let changed = state.extend(step);
-            self.announce(s, tx, template);
-            self.selection(s, changed, tx);
-        } else if state.step(step) {
+        let before = state.plot().viewport();
+        let (done, selected) = if extend {
+            (true, state.extend(step))
+        } else {
+            (state.step(step), false)
+        };
+        // Read before the host hears of anything, which may change the window itself.
+        let moved = state.plot().viewport() != before;
+        if done {
             self.announce(s, tx, template);
         }
+        // A step that leaves the window moves it, and that is committed state (`RKA-065`).
+        self.viewport(s, moved, tx);
+        self.selection(s, selected, tx);
     }
 
     fn activate(&self, s: &mut S, tx: &mut Tx) {

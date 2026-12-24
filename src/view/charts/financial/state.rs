@@ -21,6 +21,7 @@ const MINUTE_MS: f64 = 60_000.0;
 
 /// What the user did with a chart of prices.
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub enum FinancialEvent {
     /// Other periods are in view, from `first` to `last`.
     ViewportChanged {
@@ -705,4 +706,36 @@ fn price_window(low: f64, high: f64) -> Option<Window> {
         (low.abs() * 0.01).max(0.5)
     };
     Window::new(low - room, high + room).ok()
+}
+
+#[cfg(test)]
+mod tests {
+    #![allow(clippy::unwrap_used)]
+
+    use super::*;
+    use crate::model::chart::Period;
+
+    #[test]
+    fn fin041_marks_are_built_only_when_the_grouping_changes() {
+        let periods: Vec<Period> = (0..1000)
+            .map(|i| Period {
+                candle: Candle {
+                    t_ms: i * 86_400_000,
+                    open: 1.0,
+                    high: 2.0,
+                    low: 0.5,
+                    close: 1.5,
+                },
+                volume: None,
+            })
+            .collect();
+        let spec = FinancialSpec::new("Price", periods);
+        let mut state = FinancialState::new("chart", spec).unwrap();
+        assert!(state.show_periods(100, 199));
+        let group = state.grouping();
+        let built = Arc::clone(&state.levels[&group]);
+        assert!(state.pan(1.0));
+        assert_eq!(state.grouping(), group);
+        assert!(Arc::ptr_eq(&built, &state.levels[&group]));
+    }
 }

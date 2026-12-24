@@ -13,7 +13,7 @@ use rune_kit_extended::model::grid::{
 };
 use rune_kit_extended::model::plot::{Along, Sample};
 use rune_kit_extended::rune_kit::{Button, Checkbox, ControlSize, Kit};
-use rune_kit_extended::view::charts::{Chart, ChartState};
+use rune_kit_extended::view::charts::{ChartState, ChartView};
 use rune_kit_extended::view::document::{DocumentLimits, DocumentState, DocumentView};
 use rune_kit_extended::view::grid::{
     ColumnManager, DataGrid, DataGridEvent, DataGridState, FilterBar,
@@ -852,7 +852,9 @@ fn scrolled(key: &str, preset: El) -> El {
 fn history_panel(state: &Gallery, k: &Kit) -> El {
     let page = page_of(state);
     linked_panel(k, page, Part::History, |record| match page.history.data() {
-        Loadable::Ready(_) => Chart::new(chart, chart_mut).title(false).build(state, k),
+        Loadable::Ready(_) => ChartView::new(chart, chart_mut)
+            .title(false)
+            .build(state, k),
         Loadable::Failed(reason) => {
             scrolled("workbench/history/state", failed(k, Part::History, reason))
         }
