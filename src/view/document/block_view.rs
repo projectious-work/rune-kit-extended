@@ -46,6 +46,9 @@ pub struct BlockFace {
     /// The part of the key, after the block's, that takes the keyboard in `body`; while the
     /// block is far away an empty place with the same key takes it.
     pub focus: Option<&'static str>,
+    /// The height of the content; `None` where it has one of its own, such as rows of a table.
+    /// What grows to fill its place, such as a chart, needs one.
+    pub height: Option<f32>,
     /// The content, built only when the block is near the view.
     pub body: Box<dyn FnOnce() -> El>,
 }
@@ -80,6 +83,8 @@ pub(super) type Report<S> = Rc<dyn Fn(&mut S, usize, &mut Tx)>;
 pub struct BlockViews<S> {
     lenses: Lenses<S>,
     draws: Vec<(Rc<str>, Draw<S>)>,
+    /// Without handlers, for the stories, whose host has no state.
+    still: bool,
 }
 
 /// One block as the last build of the view saw it.
@@ -89,6 +94,8 @@ struct Shown {
     source: Rc<str>,
     fence: usize,
     near: bool,
+    /// The height of the content when it was last drawn.
+    height: Option<f32>,
     content: Result<Rc<dyn Any>, BlockError>,
 }
 
@@ -101,7 +108,15 @@ impl<S: 'static> BlockViews<S> {
         BlockViews {
             lenses: Lenses { get, get_mut },
             draws: Vec::new(),
+            still: false,
         }
+    }
+
+    /// Draws every block as a picture that takes no input, for the stories.
+    #[cfg(all(feature = "stories", feature = "embeds"))]
+    pub(in crate::view) fn still(mut self) -> BlockViews<S> {
+        self.still = true;
+        self
     }
 
     /// Draws the blocks of `language`, whose state is a `T`, with `draw`.
@@ -138,18 +153,10 @@ fn place<S: 'static, T: Clone + 'static>(content: Rc<T>, given: Given<'_, S>) ->
     } = given;
     let id = shown.id;
     let (spare, spare_mut) = (Rc::clone(&content), Rc::clone(&content));
-    // A handler of a block that has just left the source finds no state. It then gets a copy
-    // that nothing keeps: this leaks one state per such late input instead of panicking.
-    let get = lens(move |s: &S| match (lenses.get)(s).slot::<T>(id) {
-        Some(state) => state,
-        None => Box::leak(Box::new((*spare).clone())),
-    });
-    let get_mut = lens_mut(
-        move |s: &mut S| match (lenses.get_mut)(s).slot_mut::<T>(id) {
-            Some(state) => state,
-            None => Box::leak(Box::new((*spare_mut).clone())),
-        },
-    );
+    // A handler of a block that has just left the source gets a spare state of the document,
+    // which nothing draws.
+    let get = lens(move |s: &S| (lenses.get)(s).state_of::<T>(id, &spare));
+    let get_mut = lens_mut(move |s: &mut S| (lenses.get_mut)(s).state_of_mut::<T>(id, &spare_mut));
     BlockPlace {
         key: block_key(document, shown.id),
         content,
@@ -157,6 +164,12 @@ fn place<S: 'static, T: Clone + 'static>(content: Rc<T>, given: Given<'_, S>) ->
         get_mut,
         changed,
     }
+}
+
+/// The height of a drawn chart, and the most that the rows of a plan take.
+#[cfg(feature = "embeds")]
+pub(in crate::view) fn embed_height(kit: &Kit) -> f32 {
+    kit.ext::<DocumentTokens>().embed_height
 }
 
 fn block_key(document: &str, id: u64) -> String {
@@ -180,7 +193,8 @@ pub(super) fn renderers<S: 'static>(
             language: Rc::clone(&slot.language),
             source: Rc::clone(&slot.source),
             fence: slot.fence,
-            near: slot.near,
+            near: slot.near || views.still,
+            height: slot.height,
             content: slot.content.clone(),
         })
         .collect();
@@ -257,7 +271,7 @@ impl<S: 'static> Drawing<S> {
         let spec = IntersectionSpec::new()
             .root(self.root.clone())
             .root_margin([height, 0.0, height, 0.0]);
-        col()
+        let frame = col()
             .key(block_key(&self.root, shown.id))
             .role("group")
             .label(name)
@@ -265,14 +279,17 @@ impl<S: 'static> Drawing<S> {
             .gap(layout.space.related)
             .padding(layout.space.panel.max(layout.ring()))
             .radius(layout.shape.panel)
-            .border(layout.shape.line, edge)
-            .on_intersection(spec, move |s: &mut S, entry, tx| {
-                get_mut(s).set_near(id, entry.is_intersecting);
-                // The drawn block replaces the empty place; the keyboard stays with it.
-                if let Some(key) = takes.as_ref().filter(|key| tx.focus_within(key)) {
-                    tx.focus(key.clone(), false);
-                }
-            })
+            .border(layout.shape.line, edge);
+        if self.views.still {
+            return frame;
+        }
+        frame.on_intersection(spec, move |s: &mut S, entry, tx| {
+            get_mut(s).set_near(id, entry.is_intersecting);
+            // The drawn block replaces the empty place; the keyboard stays with it.
+            if let Some(key) = takes.as_ref().filter(|key| tx.focus_within(key)) {
+                tx.focus(key.clone(), false);
+            }
+        })
     }
 
     fn line(&self, words: String, color: rune::Color) -> El {
@@ -289,28 +306,38 @@ impl<S: 'static> Drawing<S> {
 
     fn drawn(&self, shown: &Shown, face: BlockFace) -> El {
         let tokens = self.kit.ext::<DocumentTokens>();
+        let mut place = col().w_full().self_stretch();
+        if shown.near {
+            if let Some(height) = face.height {
+                place = place.h(height);
+            }
+            let (id, get_mut) = (shown.id, self.views.lenses.get_mut);
+            // Kept, so that the empty place is as high and nothing around it moves.
+            if !self.views.still {
+                place = place.on_layout_tx(move |s: &mut S, [_, _, _, height], _| {
+                    get_mut(s).set_height(id, height);
+                });
+            }
+        } else {
+            let height = shown.height.or(face.height);
+            place = place.h(height.unwrap_or(tokens.embed_height));
+        }
         let body = if shown.near {
             (face.body)()
         } else {
-            self.stand_in(shown, &face)
+            self.stand_in(shown, face.focus, &face.caption)
         };
         self.frame(shown, face.caption.clone(), tokens.embed_frame, face.focus)
             .child(self.caption(face.caption))
             .child(self.line(face.summary, self.kit.c.text_muted))
-            .child(
-                col()
-                    .w_full()
-                    .h(tokens.embed_height)
-                    .self_stretch()
-                    .child(body),
-            )
+            .child(place.child(body))
     }
 
     /// The empty place of a block that is far from the view. It takes the keyboard under the key
     /// that the drawn block takes it under, so that Tab reaches it; a key brings it back.
-    fn stand_in(&self, shown: &Shown, face: &BlockFace) -> El {
+    fn stand_in(&self, shown: &Shown, focus: Option<&str>, caption: &str) -> El {
         let place = el().grow(1.0).self_stretch();
-        let Some(part) = face.focus else {
+        let Some(part) = focus else {
             return place;
         };
         let key = format!("{}/{part}", block_key(&self.root, shown.id));
@@ -318,7 +345,7 @@ impl<S: 'static> Drawing<S> {
         place
             .key(key)
             .role("group")
-            .label(face.caption.clone())
+            .label(caption.to_owned())
             .focusable(true)
             .on_key(move |_: &mut S, _, tx| {
                 tx.scroll_into_view_in(root.clone(), target.clone());
@@ -358,7 +385,8 @@ impl<S: 'static> Drawing<S> {
                 .role("code")
                 .font(self.kit.ty.mono)
                 .color(self.kit.c.text_base)
-                .wrap()
+                // Data has long stretches without a space, which must not leave the frame.
+                .wrap_anywhere()
                 .selectable(true),
         );
         if end < shown.source.len() {

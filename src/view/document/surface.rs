@@ -148,7 +148,7 @@ impl<S: 'static> DocumentView<S> {
         let schemes = Rc::new(self.schemes);
         let allowed = Rc::clone(&schemes);
         let (images, limits) = (self.images, self.limits);
-        let mut text = Markdown::new(state.source())
+        let mut text = Markdown::from_shared(state.shared_source())
             .key(format!("{}/text", state.key))
             .dialect(dialect())
             .highlights(marks)

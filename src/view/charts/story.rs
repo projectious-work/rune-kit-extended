@@ -3,6 +3,8 @@
 use rune::{El, col, row, text};
 use rune_kit::Kit;
 
+#[cfg(feature = "embeds")]
+use super::chart::block_picture;
 use super::chart::picture;
 use super::{ChartState, Sparkline};
 use crate::model::base::{Id, ModelError};
@@ -93,4 +95,16 @@ fn paused() -> Result<ChartState, ModelError> {
         .collect();
     state.append(&Id::new("north"), &later)?;
     Ok(state)
+}
+
+/// The chart of a data block, without handlers, in a plot of `plot` points.
+#[cfg(feature = "embeds")]
+pub(in crate::view) fn story_block_chart(mut state: ChartState, plot: [f32; 2], kit: &Kit) -> El {
+    let [width, height] = plot;
+    state.plot_mut().apply(PlotInput::Resize {
+        width,
+        height,
+        scale: 1.0,
+    });
+    block_picture(&state, kit)
 }

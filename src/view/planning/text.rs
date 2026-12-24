@@ -3,7 +3,7 @@
 use std::rc::Rc;
 
 use super::state::GanttState;
-use crate::model::plan::{DependencyKind, Kind, Scheduled, deviation};
+use crate::model::plan::{DependencyKind, Kind, Scheduled, deviation, plan_days};
 use crate::model::time::{DAY_MS, Date};
 use crate::view::messages::{Messages, fill};
 
@@ -170,17 +170,11 @@ pub(super) fn row_name(
 /// The summary of the whole plan: how many tasks, and from when to when.
 pub(super) fn summary(state: &GanttState, messages: &Messages, dates: &Dates) -> String {
     let count = state.plan().tasks().len().to_string();
-    let spans = state.schedule().iter().filter_map(|t| t.span);
-    let span = spans.reduce(|a, b| crate::model::plot::Span {
-        start_ms: a.start_ms.min(b.start_ms),
-        end_ms: a.end_ms.max(b.end_ms),
-    });
-    let Some(span) = span else {
+    let Some([first, last]) = plan_days(state.schedule()) else {
         return fill(&messages.gantt_count, &[("count", &count)]);
     };
-    let start = date(span.start_ms, dates);
-    let last = span.start_ms.max(span.end_ms - 1);
-    let end = date(last, dates);
+    let start = date(first * DAY_MS, dates);
+    let end = date(last * DAY_MS, dates);
     fill(
         &messages.gantt_plan,
         &[("count", &count), ("start", &start), ("end", &end)],

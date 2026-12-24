@@ -257,6 +257,14 @@ pub(super) fn picture(state: &ChartState, kit: &Kit) -> El {
     ChartView::<ChartState>::new(|s| s, |s| s).element(state, kit, false)
 }
 
+/// The same without the title, for the story of a data block, whose frame has the caption.
+#[cfg(all(feature = "stories", feature = "embeds"))]
+pub(super) fn block_picture(state: &ChartState, kit: &Kit) -> El {
+    ChartView::<ChartState>::new(|s| s, |s| s)
+        .title(false)
+        .element(state, kit, false)
+}
+
 /// The style of a title, a heading of the design layer.
 pub(super) fn heading_font(kit: &Kit) -> rune::TextStyle {
     let roles = text_roles(kit);

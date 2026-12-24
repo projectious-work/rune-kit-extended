@@ -2,6 +2,7 @@
 
 use std::ops::Range;
 use std::rc::Rc;
+use std::sync::Arc;
 
 use rune::{TextEdit, Tx};
 use rune_kit::markdown::{Block, Dialect, find_with, parse_cached_with};
@@ -59,7 +60,8 @@ pub struct Heading {
 /// The state of a [`DocumentView`](super::DocumentView), its outline and its search.
 pub struct DocumentState {
     pub(super) key: String,
-    source: String,
+    /// Shared with the elements of each build, so that none copies the text.
+    source: Arc<str>,
     pub(super) blocks: Blocks,
     outline: Rc<[Heading]>,
     /// The highest level among the headings.
@@ -104,7 +106,7 @@ impl DocumentState {
     pub fn new(key: impl Into<String>) -> DocumentState {
         DocumentState {
             key: key.into(),
-            source: String::new(),
+            source: Arc::from(""),
             blocks: Blocks::default(),
             outline: Rc::default(),
             top: 1,
@@ -152,7 +154,7 @@ impl DocumentState {
             .and_then(|at| same_heading(&self.outline, at, &outline));
         self.top = outline.iter().map(|h| h.level).min().unwrap_or(1);
         self.outline = outline;
-        self.source = source;
+        self.source = source.into();
         self.reread(false);
         Ok(())
     }
@@ -166,6 +168,10 @@ impl DocumentState {
     /// The Markdown text.
     pub fn source(&self) -> &str {
         &self.source
+    }
+
+    pub(super) fn shared_source(&self) -> Arc<str> {
+        Arc::clone(&self.source)
     }
 
     /// The headings at the top level.
@@ -335,5 +341,18 @@ mod tests {
         assert_eq!(state.places.len(), state.matches());
         assert_eq!(state.matches(), 13);
         assert!(state.places.is_sorted());
+    }
+
+    // That a build takes no copy cannot be seen from outside: Rune keeps nothing of the text.
+    // What the view hands to it can.
+    #[test]
+    fn doc_the_source_is_handed_out_without_a_copy() {
+        let mut state = DocumentState::new("d");
+        state
+            .set_source("# A title\n", &DocumentLimits::default())
+            .unwrap();
+        let (first, second) = (state.shared_source(), state.shared_source());
+        assert!(std::ptr::eq(first.as_ptr(), state.source().as_ptr()));
+        assert!(std::sync::Arc::ptr_eq(&first, &second));
     }
 }

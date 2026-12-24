@@ -25,20 +25,23 @@ pub(crate) fn plan_picture(key: String, kit: &Kit, primitives: &[Primitive]) -> 
         .child(drawing)
 }
 
-/// The axis, which passes its size and input on.
+/// The axis, which passes its size and input on. With `within` the wheel reaches it only while the
+/// focus is inside the element with that key or a modifier key is held.
 pub(crate) fn plan_input<S: 'static>(
     axis: El,
     handler: impl Fn(&mut S, PlotInput, &mut Tx) + 'static,
+    within: Option<String>,
 ) -> El {
-    wire(axis, handler, None)
+    wire(axis, handler, within)
 }
 
-/// The element, whose wheel scrolls the axis beside it.
+/// The element, whose wheel scrolls the axis beside it; `within` as for [`plan_input`].
 pub(crate) fn scroll_beside<S: 'static>(
     element: El,
     handler: impl Fn(&mut S, PlotInput, &mut Tx) + 'static,
+    within: Option<String>,
 ) -> El {
-    wheel(element, handler)
+    wheel(element, handler, within)
 }
 
 /// The element, which draws nothing of its children outside itself.

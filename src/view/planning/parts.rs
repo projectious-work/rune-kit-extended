@@ -338,7 +338,12 @@ pub(super) fn tree<S: 'static>(
     });
     let body = clip(el().w(tree).h_full().children(rows.collect::<Vec<_>>()));
     let link = link.clone();
-    scroll_beside(body, move |s: &mut S, input, tx| link.input(s, input, tx))
+    let within = link.fit.map(|_| state.key.clone());
+    scroll_beside(
+        body,
+        move |s: &mut S, input, tx| link.input(s, input, tx),
+        within,
+    )
 }
 
 /// The thumb beside the axis, which a pointer drags to scroll; the keys scroll as they move.

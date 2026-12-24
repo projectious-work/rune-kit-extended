@@ -17,6 +17,15 @@ pub fn days_of(task: &Scheduled) -> Option<[i64; 2]> {
     Some([first, last + 1])
 }
 
+/// The first and the last day that any task takes, as day numbers of the zone, both included.
+/// A milestone after all bars, or without any bar, counts with the day it is on. `None` where no
+/// task has a time.
+pub fn plan_days(schedule: &[Scheduled]) -> Option<[i64; 2]> {
+    let days = schedule.iter().filter_map(days_of);
+    let whole = days.reduce(|a, b| [a[0].min(b[0]), a[1].max(b[1])]);
+    whole.map(|[first, after]| [first, after - 1])
+}
+
 /// Ranges arranged so that those of a shown range are found without reading all, also when a
 /// long one began far before.
 #[derive(Clone, Debug, Default)]

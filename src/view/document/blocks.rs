@@ -12,6 +12,7 @@ use std::rc::Rc;
 
 use rune_kit::markdown::{Block, Rendered, parse_cached_with};
 
+use super::block_state::Spares;
 use super::state::dialect;
 use crate::model::base::{BlockError, BlockFault};
 
@@ -76,6 +77,8 @@ pub(super) struct Slot {
     pub(super) span: Range<usize>,
     /// Whether it is close enough to the view to be drawn.
     pub(super) near: bool,
+    /// The height of its content when it was last drawn.
+    pub(super) height: Option<f32>,
     pub(super) content: Content,
 }
 
@@ -85,6 +88,7 @@ pub(super) struct Blocks {
     pub(super) kinds: BlockKinds,
     pub(super) slots: Vec<Slot>,
     made: u64,
+    pub(super) spares: Spares,
 }
 
 /// The code blocks in the order that Rune numbers them; `None` for the other kinds it counts.
@@ -210,6 +214,7 @@ impl Blocks {
                         fence: block.fence,
                         span: block.span,
                         near: false,
+                        height: None,
                         content,
                     }
                 }
