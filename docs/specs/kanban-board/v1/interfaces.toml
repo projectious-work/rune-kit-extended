@@ -1,0 +1,35 @@
+# Interface catalog of kanban-board (feature v1). All items are additive.
+catalog_version = 1
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v3/interfaces.toml"
+
+[module]
+id = "view.patterns"
+feature = "patterns"
+
+[data]
+column = "BoardColumn::new(id, title).limit(u32)"
+card = "BoardCard::new(id, column, title).assignee(text).labels(texts).due(text)"
+board = "Board::new(columns, cards) -> Result<Board, ModelError>; columns(), cards_in(column), card(id), column_of(id), applied(&CardMove)"
+place = "Place { column: Id, before: Option<Id> }"
+move = "CardMove { card: Id, from: Place, to: Place } with inverse()"
+
+[view]
+builder = "KanbanBoard::new(state, state_mut).editable(bool).locked(ids).on_event(handler).build(&state, &kit)"
+state = "BoardState::new(key); set_board(Board); board(); select(id) -> bool; selected(); holding() -> Option<CardMove>; proposals(); accept(number) -> Applied; reject(number, reason) -> Applied"
+events = "BoardEvent::{CurrentChanged(Id), Proposed(BoardProposal)}"
+proposal = "BoardProposal { number: u64, change: CardMove }"
+
+[keys]
+select = "Up, Down: the card above or below. Left, Right: the next column with cards. Home, End: first and last of the column"
+pick_up = "Enter, Space or M"
+held = "Up, Down: the position. Left, Right: the column. Home, End: top and end. Enter or Space: drop. Escape: cancel"
+other = "Escape: dismiss a message"
+
+[keys_of_elements]
+keys = "<key> (the component), <key>/board (focus), <key>/column/<column>, <key>/list/<column>, <key>/card/<card>, <key>/toolbar/<move|left|right|up|down|drop|cancel>, <key>/notice, <key>/notice/dismiss. An identity has % and / escaped"
+
+[view_stories]
+ids = ["patterns.kanban.board"]
+
+[message_fields]
+fields = "the fields of Messages that start with kanban_"
