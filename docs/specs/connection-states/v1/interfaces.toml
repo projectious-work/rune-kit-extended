@@ -19,7 +19,7 @@ save = "SaveStatus::new(key, state).detail(text).on_retry(f)"
 conflicts = "ConflictList::new(key, &[Conflict]).on_decide(f)"
 permission = "PermissionNotice::new(key, action, reason)"
 session = "SessionExpired::new(key).detail(text).on_sign_in(f)"
-element_keys = ["{key}/retry", "{key}/sign-in", "{key}/{id}/mine", "{key}/{id}/theirs"]
+element_keys = ["{key}/retry", "{key}/sign-in", "{key}/conflict/{id}/mine", "{key}/conflict/{id}/theirs"]
 
 [messages]
 fields = ["connection_online", "connection_connecting", "connection_offline", "save_saved", "save_saving", "save_waiting", "save_failed", "retry", "conflicts", "conflict_mine", "conflict_theirs", "conflict_keep_mine", "conflict_take_theirs", "conflict_decision", "permission_denied", "session_expired", "sign_in"]

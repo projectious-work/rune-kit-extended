@@ -35,7 +35,8 @@ pub(super) fn columns(task: &Scheduled, dates: &Dates) -> [String; 2] {
     let end = if task.timed || span.start_ms == span.end_ms {
         date(span.end_ms, dates)
     } else {
-        date(span.end_ms - DAY_MS, dates)
+        task.last_day()
+            .map_or_else(String::new, |day| date(day * DAY_MS, dates))
     };
     [start, end]
 }
@@ -87,11 +88,12 @@ pub(super) fn lag(minutes: i64, messages: &Messages) -> String {
 fn depends(state: &GanttState, at: usize, messages: &Messages) -> Option<String> {
     let plan = state.plan();
     let list: Vec<String> = plan
-        .dependencies()
+        .incoming(at)
         .iter()
-        .zip(plan.links())
-        .filter(|(_, link)| link[1] == at)
-        .map(|(dependency, link)| {
+        .map(|&index| {
+            #[cfg(test)]
+            LOOKED.set(LOOKED.get() + 1);
+            let (dependency, link) = (&plan.dependencies()[index], plan.links()[index]);
             let kind = kind_name(dependency.dependency_kind(), messages);
             let lag = lag(dependency.lag(), messages);
             let title = plan.tasks()[link[0]].title();
@@ -179,4 +181,61 @@ pub(super) fn summary(state: &GanttState, messages: &Messages, dates: &Dates) ->
         &messages.gantt_plan,
         &[("count", &count), ("start", &start), ("end", &end)],
     )
+}
+
+#[cfg(test)]
+thread_local! {
+    /// How many dependencies a row name looked at, for the test of the work.
+    static LOOKED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+#[cfg(test)]
+mod work {
+    use super::*;
+    use crate::model::base::Id;
+    use crate::model::plan::{Dependency, Plan, Task};
+    use crate::model::time::Zone;
+
+    #[test]
+    fn gnt004_a_group_that_ends_with_a_milestone_takes_its_day() {
+        let id = |id: &str| Id::new(id);
+        let date = |month, day| Date::new(2026, month, day).unwrap();
+        let group = |last: Task| {
+            let bar = Task::days(id("bar"), "Bar", date(3, 2), date(4, 20));
+            let tasks = vec![Task::group(id("p"), "P"), bar, last.parent(id("p"))];
+            let tasks = tasks.into_iter().map(|t| {
+                let bar = t.id().as_str() == "bar";
+                if bar { t.parent(id("p")) } else { t }
+            });
+            let plan = Plan::new(tasks.collect(), Vec::new()).unwrap();
+            plan.schedule(&Zone::utc())[0]
+        };
+        let ends = group(Task::milestone(id("m"), "M", date(4, 20)));
+        let dates: Dates = Rc::new(|day| day.to_string());
+        assert_eq!(columns(&ends, &dates), ["2026-03-02", "2026-04-20"]);
+        let said = when(&ends, &Messages::default(), &dates);
+        assert!(said.contains("2026-04-20"), "{said}");
+        let before = group(Task::milestone(id("m"), "M", date(4, 1)));
+        assert_eq!(columns(&before, &dates), ["2026-03-02", "2026-04-19"]);
+        assert_eq!(deviation(&ends, &before), Some([0, 1]));
+    }
+
+    #[test]
+    fn gnt041_a_row_name_looks_only_at_its_own_dependencies() {
+        let id = |at: usize| Id::new(format!("t{at}"));
+        let day = Date::new(2026, 3, 2).unwrap();
+        let next = Date::new(2026, 3, 3).unwrap();
+        let tasks = (0..1_000)
+            .map(|at| Task::days(id(at), format!("T{at}"), day, next))
+            .collect();
+        let links = (1..1_000)
+            .map(|at| Dependency::new(Id::new(format!("d{at}")), id(at - 1), id(at)))
+            .collect();
+        let plan = Plan::new(tasks, links).unwrap();
+        let state = GanttState::new("g", plan, Zone::utc());
+        LOOKED.set(0);
+        let said = depends(&state, 500, &Messages::default()).unwrap();
+        assert!(said.contains("T499"), "{said}");
+        assert_eq!(LOOKED.get(), 1);
+    }
 }

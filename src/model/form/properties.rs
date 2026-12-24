@@ -238,6 +238,8 @@ struct Summary {
     changed: usize,
     /// The changed settings that a reset would write.
     resettable: usize,
+    /// Another one whenever the reading changes.
+    stamp: SheetStamp,
 }
 
 /// Stands for one sheet or one selection of it, so that a view notices a change. Two stamps are
@@ -537,6 +539,14 @@ impl PropertySheet {
         self.summary(setting)?.problem.as_ref()
     }
 
+    /// A stamp that changes when the value of a setting does, so that a view can tell what it
+    /// knew about an earlier value.
+    #[cfg(feature = "patterns")]
+    pub(crate) fn value_stamp(&self, setting: &str) -> SheetStamp {
+        self.summary(setting)
+            .map_or_else(SheetStamp::default, |s| s.stamp.clone())
+    }
+
     /// A stamp of the groups and settings; it differs for each new sheet.
     pub fn instance(&self) -> SheetStamp {
         self.instance.clone()
@@ -602,6 +612,11 @@ impl PropertySheet {
                     summaries[node].resettable += summaries[child].resettable;
                     child = self.nodes[child].end;
                 }
+            }
+        }
+        for (new, old) in summaries.iter_mut().zip(&self.summaries) {
+            if new.reading == old.reading {
+                new.stamp = old.stamp.clone();
             }
         }
         self.summaries = summaries;

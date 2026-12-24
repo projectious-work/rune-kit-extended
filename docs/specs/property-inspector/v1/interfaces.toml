@@ -16,7 +16,7 @@ module = "view.patterns"
 PropertyInspector = "PropertyInspector::new(state, state_mut, sheet).on_event(handler).build(&state, &Kit)"
 PropertyInspectorState = "new(key); query(), set_query(text), is_folded(group), set_folded(group, bool)"
 events = ["Changed(PropertyChange)", "Folded{group, folded}", "Searched(String)"]
-keys = "search: <key>/search; list: <key>/list; group heading: <key>/group/<id>; control: <key>/input/<id>; option: <key>/input/<id>/<option>; reset: <key>/reset/<id>"
+keys = "search: <key>/search; list: <key>/list; group heading: <key>/group/<id>; control: <key>/input/<id>; option: <key>/input/<id>/<option>; reset: <key>/reset/<id>; in an identity % is written %25 and / is written %2F"
 
 # Story identities (RKA-064).
 [stories]

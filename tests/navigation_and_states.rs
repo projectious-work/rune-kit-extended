@@ -197,12 +197,13 @@ fn j1_the_ends_and_impossible_pages() {
 #[test]
 fn j2_a_long_path_hides_its_middle() {
     let mut rt = run(app());
-    let visible =
-        |rt: &Runtime<App>| ["a", "b", "c", "d", "e", "f"].map(|c| shown(rt, &format!("path/{c}")));
+    let visible = |rt: &Runtime<App>| {
+        ["a", "b", "c", "d", "e", "f"].map(|c| shown(rt, &format!("path/crumb/{c}")))
+    };
     assert_eq!(visible(&rt), [true, false, false, false, true, true]);
     click(&mut rt, "path/more");
-    click(&mut rt, "path/a");
-    click(&mut rt, "path/f");
+    click(&mut rt, "path/crumb/a");
+    click(&mut rt, "path/crumb/f");
     assert_eq!(log(&mut rt), ["expanded", "crumb a"]);
     node(&mut rt, "button", "Show the whole path");
     node(&mut rt, "link", "Place a");
@@ -250,7 +251,7 @@ fn j3_steps_tell_their_state() {
         4
     );
     for step in ["one", "three", "four"] {
-        click(&mut rt, &format!("steps/{step}"));
+        click(&mut rt, &format!("steps/step/{step}"));
     }
     assert_eq!(log(&mut rt), ["step one", "step four"]);
 }
@@ -382,9 +383,18 @@ fn rka092_the_separators_take_their_size_from_the_design_layer() {
         let mut layer = Design::derive(&app.kit);
         layer.icon.small = icon;
         app.kit = app.kit.clone().with_ext(layer);
-        run(app).presented("path/f").unwrap().0[0]
+        run(app).presented("path/crumb/f").unwrap().0[0]
     };
     // Three separators stand before the last place of a path that hides its middle.
     let moved = last(36.0) - last(12.0);
     assert!((moved - 72.0).abs() < 0.5, "{moved}");
+}
+
+#[test]
+fn a_crumb_may_have_any_identity() {
+    let mut app = app();
+    app.crumbs[0].id = Id::new("more");
+    // Rune refuses two siblings with one key.
+    let mut rt = Runtime::new(app, view, (900.0, 700.0), Env::new(false, 1.0)).strict_keys(true);
+    settle(&mut rt);
 }

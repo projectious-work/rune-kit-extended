@@ -290,8 +290,8 @@ fn j2_selection_survives_a_sort_and_late_answers_are_stale() {
     assert!(asked_before.load.is_empty());
     let _ = rt.state.rows.reset();
     let old = rt.state.rows.need(0, 10).load.remove(0);
-    click(&mut rt, "grid/columns/city/sort");
-    click(&mut rt, "grid/columns/city/sort");
+    click(&mut rt, "grid/columns/column/city/sort");
+    click(&mut rt, "grid/columns/column/city/sort");
     let late = rt.state.rows.answer(old.request_id, serve(&old, 100));
     assert_eq!(
         late.unwrap().applied,

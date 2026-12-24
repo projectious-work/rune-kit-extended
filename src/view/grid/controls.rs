@@ -62,16 +62,22 @@ impl<S: 'static, R: RowSource + 'static> ColumnManager<S, R> {
             .children((!state.provided).then(|| self.groups(state, kit)))
     }
 
-    /// Changes the views of the columns.
+    /// Changes the views that the grid has when the user acts. Only what the step needs is kept:
+    /// a copy of all settings in each button would make a frame grow with their square.
     fn views_step(
         &self,
-        views: &[ColumnView],
-        step: impl Fn(&mut Vec<ColumnView>) + 'static,
+        id: &Id,
+        step: impl Fn(&mut Vec<ColumnView>, usize) + 'static,
     ) -> impl Fn(&mut S, &mut Tx) + 'static {
-        let (link, views) = (self.link.clone(), views.to_vec());
+        #[cfg(test)]
+        COPIED.set(COPIED.get() + 1);
+        let (link, id) = (self.link.clone(), id.clone());
         move |s: &mut S, tx: &mut Tx| {
-            let mut views = views.clone();
-            step(&mut views);
+            let mut views = (link.get)(s).views();
+            let Some(at) = views.iter().position(|v| v.id == id) else {
+                return;
+            };
+            step(&mut views, at);
             link.arrange(s, tx, |config| config.columns = views);
         }
     }
@@ -92,7 +98,7 @@ impl<S: 'static, R: RowSource + 'static> ColumnManager<S, R> {
             .find(|c| c.id == id)
             .map_or("", |c| c.title.as_str());
         let named = |template: &str| fill(template, &[("label", title)]);
-        let key = |part: &str| format!("{}/columns/{id}/{part}", state.key);
+        let key = |part: &str| format!("{}/columns/column/{}/{part}", state.key, id.key_part());
         // Frozen columns stay before the others, so a column moves among its own sort.
         let to = |other: Option<usize>| {
             other.filter(|o| views.get(*o).is_some_and(|v| v.frozen == view.frozen))
@@ -101,10 +107,13 @@ impl<S: 'static, R: RowSource + 'static> ColumnManager<S, R> {
             let button = Button::new(label)
                 .variant(ButtonVariant::Ghost)
                 .press_on_return(true);
-            let button = match target {
-                Some(target) => {
-                    button.on_press(self.views_step(views, move |v| v.swap(at, target)))
-                }
+            let other = target.and_then(|target| views.get(target));
+            let button = match other.map(|v| v.id.clone()) {
+                Some(other) => button.on_press(self.views_step(&view.id, move |v, at| {
+                    if let Some(target) = v.iter().position(|v| v.id == other) {
+                        v.swap(at, target);
+                    }
+                })),
                 None => button.disabled(true),
             };
             button.build(kit).key(key(part)).label(named(name))
@@ -115,13 +124,13 @@ impl<S: 'static, R: RowSource + 'static> ColumnManager<S, R> {
             .label(title)
             // A grid without columns could not be read or brought back.
             .disabled(last)
-            .on_toggle_tx(self.views_step(views, move |v| v[at].visible = !v[at].visible));
+            .on_toggle_tx(self.views_step(&view.id, |v, at| v[at].visible = !v[at].visible));
         let freeze = IconButton::new(&glyphs::LOCK)
             .variant(IconButtonVariant::Ghost)
             .label(named(&messages.grid_freeze))
             .pressed(view.frozen)
             .press_on_return(true)
-            .on_press(self.views_step(views, move |v| v[at].frozen = !v[at].frozen));
+            .on_press(self.views_step(&view.id, |v, at| v[at].frozen = !v[at].frozen));
         row()
             .gap(measures(kit).space.hairline)
             .items_center()
@@ -270,7 +279,7 @@ impl<S: 'static, R: RowSource + 'static> ColumnManager<S, R> {
 }
 
 fn group_key(state: &DataGridState, id: &Id, part: &str) -> String {
-    format!("{}/columns/groups/{id}/{part}", state.key)
+    format!("{}/columns/groups/{}/{part}", state.key, id.key_part())
 }
 
 fn next_sort(config: &mut ViewConfig, id: &Id) {
@@ -407,7 +416,7 @@ impl<S: 'static, R: RowSource + 'static> FilterBar<S, R> {
                 &messages.grid_filter_value,
                 &[("label", &label), ("count", &count)],
             );
-            let key = format!("{}/filter/{id}/{at}", state.key);
+            let key = format!("{}/filter/{}/{at}", state.key, id.key_part());
             let (link, id, value) = (self.link.clone(), id.clone(), facet.value.clone());
             Checkbox::new(chosen.iter().any(|v| same(v, &facet.value)))
                 .label(name)
@@ -421,7 +430,7 @@ impl<S: 'static, R: RowSource + 'static> FilterBar<S, R> {
             .font(kit.ty.small)
             .color(kit.c.text_muted);
         let group = col()
-            .key(format!("{}/filter/{id}", state.key))
+            .key(format!("{}/filter/{}", state.key, id.key_part()))
             .role("group")
             .label(spec.title.clone())
             .gap(measures(kit).space.control)
@@ -465,4 +474,10 @@ fn toggle(config: &mut ViewConfig, id: &Id, value: &CellValue) {
             filter: Filter::Is(values),
         });
     }
+}
+
+#[cfg(test)]
+thread_local! {
+    /// How many column settings the buttons of the panel hold, for the test of the work per frame.
+    pub(super) static COPIED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }

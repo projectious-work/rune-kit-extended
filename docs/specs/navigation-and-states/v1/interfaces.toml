@@ -56,7 +56,7 @@ methods = ["expanded(bool)", "on_event(Fn(&mut S, BreadcrumbEvent, &mut Tx))", "
 event = "BreadcrumbEvent::{Selected(Id), Expanded}"
 collapsed = "with more than 4 crumbs and not expanded: the first, a button for the rest, and the last two"
 roles = { root = "navigation, name messages.breadcrumbs", crumb = "link, name its label", last = "text, its label, current page; no link", more = "button, name messages.more_crumbs" }
-keys = { crumb = "<key>/<id>", more = "<key>/more" }
+keys = { crumb = "<key>/crumb/<id>, in which % is written %25 and / is written %2F", more = "<key>/more" }
 requirements = ["NAV-020", "NAV-021", "NAV-022"]
 
 [stepper]
@@ -66,7 +66,7 @@ new = "Stepper::new(key, &[Step])"
 methods = ["on_select(Fn(&mut S, Id, &mut Tx))", "build(&Kit) -> El"]
 signs = { Done = "check mark", Current = "its number in a thick ring", Upcoming = "its number in a thin ring", Error = "warning sign" }
 roles = { root = "list, name messages.steps", item = "listitem around each step", step = "button, name messages.step, current step where the state is Current" }
-keys = { step = "<key>/<id>" }
+keys = { step = "<key>/step/<id>, the identity written as for a crumb" }
 requirements = ["NAV-030", "NAV-031", "NAV-032"]
 
 [state_panel]

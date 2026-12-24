@@ -115,7 +115,7 @@ impl<'a> ConflictList<'a> {
         let space = measures(kit).space;
         let roles = text_roles(kit);
         col()
-            .key(format!("{}/{}", self.key, conflict.id))
+            .key(format!("{}/conflict/{}", self.key, conflict.id.key_part()))
             .role("group")
             .label(conflict.title.clone())
             .self_stretch()
@@ -177,7 +177,11 @@ impl<'a> ConflictList<'a> {
         };
         let button = button
             .build(kit)
-            .key(format!("{}/{}/{slug}", self.key, conflict.id))
+            .key(format!(
+                "{}/conflict/{}/{slug}",
+                self.key,
+                conflict.id.key_part()
+            ))
             .label(name);
         col()
             .role("group")

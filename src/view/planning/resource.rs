@@ -118,31 +118,49 @@ fn move_to<S: 'static>(link: &Ties<S>, s: &mut S, row: usize, day: i64, tx: &mut
     if state.count() == 0 || (row == state.row && day == state.day) {
         return;
     }
-    (state.row, state.day, state.page) = (row, day, 0);
-    state.reveal(link.first);
-    let from = state.column_start(day, link.first);
+    act(link, s, tx, |state| {
+        (state.row, state.day, state.page) = (row, day, 0);
+        state.keep_dated();
+        state.reveal(link.first);
+    });
+    let state = (link.get)(s);
+    let from = state.column_start(state.day, link.first);
     say(
         tx,
         cell_name(
             state,
             (&link.messages, &link.dates, &link.pending),
-            (row, from),
+            (state.row, from),
         ),
     );
-    if let Some((resource, date)) = state.cursor() {
+}
+
+/// Takes a step and reports what it did to the cursor and to the shown part (`RKA-065`).
+fn act<S: 'static>(link: &Ties<S>, s: &mut S, tx: &mut Tx, step: impl FnOnce(&mut ResourceState)) {
+    let state = (link.get_mut)(s);
+    let cursor = (state.row, state.day);
+    let shown = [state.left.floor(), state.top.floor()];
+    step(state);
+    let moved = (state.row, state.day) != cursor;
+    let scrolled_away = [state.left.floor(), state.top.floor()] != shown;
+    if let Some((resource, date)) = state.cursor().filter(|_| moved) {
         let resource = resource.clone();
         link.send(s, ResourceEvent::CursorMoved { resource, date }, tx);
+    }
+    if scrolled_away {
+        scrolled(link, s, tx);
     }
 }
 
 /// Shows the shown time `columns` columns later, the cursor with it.
 fn pan<S: 'static>(link: &Ties<S>, s: &mut S, columns: i64, tx: &mut Tx) {
-    let state = (link.get_mut)(s);
-    let by = columns * state.step();
-    state.left += by as f64;
-    state.day += by;
-    state.page = 0;
-    scrolled(link, s, tx);
+    act(link, s, tx, |state| {
+        let by = columns * state.step();
+        state.left += by as f64;
+        state.day += by;
+        state.page = 0;
+        state.keep_dated();
+    });
 }
 
 fn scrolled<S: 'static>(link: &Ties<S>, s: &mut S, tx: &mut Tx) {
@@ -158,14 +176,16 @@ fn set_bucket<S: 'static>(link: &Ties<S>, s: &mut S, bucket: BucketSize, tx: &mu
         return;
     }
     state.bucket = bucket;
-    state.left = state.day as f64;
     link.send(s, ResourceEvent::BucketChanged(bucket), tx);
+    act(link, s, tx, |state| {
+        state.left = state.day as f64;
+        state.keep_dated();
+    });
 }
 
 fn go_today<S: 'static>(link: &Ties<S>, s: &mut S, tx: &mut Tx) {
     let Some(today) = link.today else { return };
-    (link.get_mut)(s).show(today);
-    scrolled(link, s, tx);
+    act(link, s, tx, |state| state.show(today));
 }
 
 /// Lists the tasks of the cursor's cell and, by keyboard, puts the focus on the first.
@@ -243,6 +263,7 @@ fn wheel<S: 'static>(link: &Ties<S>, s: &mut S, dx: f32, dy: f32, tx: &mut Tx) {
     state.row_height = link.high.resource;
     let before = (state.left.floor(), state.top.floor());
     state.left -= f64::from(dx / COLUMN) * state.step() as f64;
+    state.keep_dated();
     let most = state.count().saturating_sub(state.rows_shown().max(1)) as f64;
     state.top = (state.top - f64::from(dy / link.high.resource)).clamp(0.0, most);
     if (state.left.floor(), state.top.floor()) != before {

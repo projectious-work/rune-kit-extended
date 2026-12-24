@@ -70,11 +70,16 @@ fn move_to<S: 'static>(link: &Ties<S>, s: &mut S, at: (usize, usize), tx: &mut T
     let state = (link.get_mut)(s);
     state.row_height = link.high.road;
     let before = state.current.clone();
+    let shown = (state.left, state.top);
     let Some(id) = state.select(at) else {
         return;
     };
     let row = &state.rows()[at.0];
     say(tx, mark_name(link, state, row, &row.marks[at.1]));
+    let scrolled = (state.left, state.top) != shown;
+    if scrolled {
+        link.send(s, RoadmapEvent::Scrolled, tx);
+    }
     if before.as_ref() != Some(&id) {
         link.send(s, RoadmapEvent::CurrentChanged(id), tx);
     }
@@ -160,7 +165,12 @@ fn keys<S: 'static>(link: &Ties<S>, s: &mut S, event: &KeyEvent, tx: &mut Tx) ->
         Key::End => in_row(|_, last| last).or_else(|| next_row(state, true)),
         Key::Enter => {
             if let Some(id) = state.current.clone() {
-                (link.get_mut)(s).go_to(&id);
+                let state = (link.get_mut)(s);
+                let shown = (state.left, state.top);
+                state.go_to(&id);
+                if (state.left, state.top) != shown {
+                    link.send(s, RoadmapEvent::Scrolled, tx);
+                }
                 link.send(s, RoadmapEvent::Activated(id), tx);
             }
             return true;

@@ -814,7 +814,7 @@ fn focused(rt: &Runtime<Gallery>) -> String {
 }
 
 fn type_into(rt: &mut Runtime<Gallery>, field: &str, value: &str) {
-    click(rt, &format!("order/{field}/input"));
+    click(rt, &format!("order/field/{field}/input"));
     for c in value.chars() {
         press(rt, Key::Text(c.to_string()));
     }
@@ -840,7 +840,11 @@ fn an_invalid_order_is_not_placed_and_the_first_invalid_field_has_the_focus() {
         field.rect
     );
     assert_eq!(shown_text(&rt, "pat/order/said"), "Fix the marked fields");
-    assert!(focused(&rt).contains("order%2Fname"), "{}", focused(&rt));
+    assert!(
+        focused(&rt).contains("order%2Ffield%2Fname"),
+        "{}",
+        focused(&rt)
+    );
     assert!(tree(&rt).contains("This field is required"));
 }
 
@@ -850,15 +854,19 @@ fn an_order_waits_for_the_check_and_is_placed_after_the_hosts_answer() {
     type_into(&mut rt, "name", "Ada");
     type_into(&mut rt, "email", "ada@example.org");
     type_into(&mut rt, "customer", "C-1024");
-    assert!(rt.find("order/address/input").is_none());
-    click(&mut rt, "order/delivery/courier");
+    assert!(rt.find("order/field/address/input").is_none());
+    click(&mut rt, "order/field/delivery/option/courier");
     type_into(&mut rt, "address", "1 Long Road");
     type_into(&mut rt, "wanted", "2026-12-01");
     click(&mut rt, "order/submit");
     assert!(tree(&rt).contains("This date is before Order date"));
-    assert!(focused(&rt).contains("order%2Fwanted"), "{}", focused(&rt));
+    assert!(
+        focused(&rt).contains("order%2Ffield%2Fwanted"),
+        "{}",
+        focused(&rt)
+    );
 
-    click(&mut rt, "order/wanted/input");
+    click(&mut rt, "order/field/wanted/input");
     for _ in 0..2 {
         press(&mut rt, Key::Backspace);
     }
@@ -903,14 +911,14 @@ fn a_property_change_can_be_undone_after_another_part_is_selected() {
 fn a_decided_conflict_disappears() {
     let mut rt = patterns_page();
     assert!(tree(&rt).contains("Changes in conflict: 2"));
-    click(&mut rt, "pat/conflicts/date/mine");
-    assert!(rt.find("pat/conflicts/date/mine").is_none());
+    click(&mut rt, "pat/conflicts/conflict/date/mine");
+    assert!(rt.find("pat/conflicts/conflict/date/mine").is_none());
     assert!(tree(&rt).contains("Changes in conflict: 1"));
     assert_eq!(
         shown_text(&rt, "pat/session/said"),
         "Delivery date: kept yours"
     );
-    click(&mut rt, "pat/conflicts/pieces/theirs");
+    click(&mut rt, "pat/conflicts/conflict/pieces/theirs");
     assert!(!tree(&rt).contains("Changes in conflict"));
     click(&mut rt, "pat/session/conflicts");
     assert!(tree(&rt).contains("Changes in conflict: 2"));
@@ -920,10 +928,10 @@ fn a_decided_conflict_disappears() {
 fn navigation_states_and_session_answer_their_buttons() {
     let mut rt = patterns_page();
     click(&mut rt, "pat/path/more");
-    click(&mut rt, "pat/path/Orders");
-    assert!(rt.find("pat/path/December").is_none());
+    click(&mut rt, "pat/path/crumb/Orders");
+    assert!(rt.find("pat/path/crumb/December").is_none());
     click(&mut rt, "pat/path/back");
-    assert!(rt.find("pat/path/Order 1024").is_some());
+    assert!(rt.find("pat/path/crumb/Order 1024").is_some());
     click(&mut rt, "pat/steps/next");
     assert!(tree(&rt).contains("Step 3 of 4: Payment"));
     click(&mut rt, "pat/pages/next");
@@ -963,7 +971,7 @@ fn navigation_states_and_session_answer_their_buttons() {
 fn a_command_of_the_palette_changes_the_page() {
     let mut rt = patterns_page();
     // Also while the user types in a field.
-    click(&mut rt, "order/name/input");
+    click(&mut rt, "order/field/name/input");
     let ctrl_k = KeyEvent {
         key: Key::Command('k'),
         mods: Mods {
@@ -1033,7 +1041,7 @@ fn the_pictures_of_the_patterns_page() {
     }
     let mut rt = patterns_page();
     type_into(&mut rt, "customer", "C-1024");
-    click(&mut rt, "order/delivery/courier");
+    click(&mut rt, "order/field/delivery/option/courier");
     click(&mut rt, "order/submit");
     click(&mut rt, "pat/session/offline");
     click(&mut rt, "pat/session/change");

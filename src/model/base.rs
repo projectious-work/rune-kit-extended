@@ -3,6 +3,8 @@
 //! So far: identities, `Loadable` and the errors of the models. `RequestId`, `Applied`, `Limits` and
 //! `LinkContext` come with the features that use them.
 
+#[cfg(feature = "patterns")]
+use std::borrow::Cow;
 use std::fmt;
 
 mod block;
@@ -25,6 +27,17 @@ impl Id {
     /// The text, unchanged.
     pub fn as_str(&self) -> &str {
         &self.0
+    }
+
+    /// The identity as one part of an element key, whose parts `/` separates: without that sign,
+    /// so that no identity can make the key of another element.
+    #[cfg(feature = "patterns")]
+    pub(crate) fn key_part(&self) -> Cow<'_, str> {
+        if self.0.contains(['%', '/']) {
+            self.0.replace('%', "%25").replace('/', "%2F").into()
+        } else {
+            self.0.as_str().into()
+        }
     }
 }
 

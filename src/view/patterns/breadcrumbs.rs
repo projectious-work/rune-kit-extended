@@ -115,17 +115,18 @@ impl<'a> Breadcrumbs<'a> {
             None => link.disabled(true),
         };
         let target = measures(kit).target;
-        link.build(kit)
-            .min_w(target)
-            .min_h(target)
-            .key(format!("{}/{}", self.key, crumb.id))
+        link.build(kit).min_w(target).min_h(target).key(format!(
+            "{}/crumb/{}",
+            self.key,
+            crumb.id.key_part()
+        ))
     }
 
     fn here(&self, kit: &Kit, crumb: &Crumb) -> El {
         text(crumb.label.clone())
             .font(kit.ty.ui)
             .color(kit.c.text_base)
-            .key(format!("{}/{}", self.key, crumb.id))
+            .key(format!("{}/crumb/{}", self.key, crumb.id.key_part()))
             .current(Current::Page)
     }
 

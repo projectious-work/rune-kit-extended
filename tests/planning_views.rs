@@ -827,3 +827,64 @@ fn plv_pictures_in_light_and_dark() {
         }
     }
 }
+
+/// The kinds of the events since the last call.
+fn kinds(rt: &mut Runtime<App>) -> Vec<String> {
+    let kind = |e: String| e.split(['(', ' ']).next().unwrap().to_owned();
+    events(rt).into_iter().map(kind).collect()
+}
+
+#[test]
+fn rka065_the_resource_view_reports_each_change_of_cursor_and_shown_time() {
+    let mut app = app_of(Shown::Resources, &plan());
+    app.today = Some(april(20));
+    let mut rt = run(app);
+    tab_to(&mut rt, "res/grid");
+    events(&mut rt);
+    press_with(&mut rt, Key::Right, shift());
+    assert_eq!(kinds(&mut rt), ["CursorMoved", "Scrolled"], "pan");
+    typed(&mut rt, "t");
+    assert_eq!(kinds(&mut rt), ["CursorMoved", "Scrolled"], "today");
+    press(&mut rt, Key::Left);
+    assert_eq!(kinds(&mut rt), ["CursorMoved", "Scrolled"], "out of view");
+    press(&mut rt, Key::Right);
+    assert_eq!(kinds(&mut rt), ["CursorMoved"], "within view");
+    typed(&mut rt, "-");
+    assert_eq!(kinds(&mut rt), ["BucketChanged", "Scrolled"], "weeks");
+}
+
+#[test]
+fn rka065_the_roadmap_reports_a_move_of_the_shown_time() {
+    let mut rt = start(Shown::Roadmap);
+    tab_to(&mut rt, "road/grid");
+    press(&mut rt, Key::Down);
+    let away = |rt: &mut Runtime<App>| {
+        for _ in 0..12 {
+            press_with(rt, Key::Right, shift());
+        }
+        events(rt);
+    };
+    away(&mut rt);
+    press(&mut rt, Key::Down);
+    assert_eq!(kinds(&mut rt), ["Scrolled", "CurrentChanged"]);
+    away(&mut rt);
+    press(&mut rt, Key::Enter);
+    assert_eq!(kinds(&mut rt), ["Scrolled", "Activated"]);
+}
+
+#[test]
+fn plv051_the_resource_view_stays_within_the_years_it_can_date() {
+    let mut rt = start(Shown::Resources);
+    let [x, y, _, height] = rt.presented("res/grid").unwrap().0;
+    for far in [-1e12, 1e12] {
+        for _ in 0..3 {
+            rt.wheel_event(WheelEvent::new(far, 0.0).at(x + 400.0, y + height / 2.0));
+            settle(&mut rt);
+        }
+        assert!(!names(&rt, "column-header").iter().any(String::is_empty));
+        events(&mut rt);
+        rt.wheel_event(WheelEvent::new(-far.signum() * 216.0, 0.0).at(x + 400.0, y + height / 2.0));
+        settle(&mut rt);
+        assert_eq!(kinds(&mut rt), ["Scrolled"], "{far}");
+    }
+}
