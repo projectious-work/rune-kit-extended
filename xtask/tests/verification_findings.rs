@@ -281,6 +281,7 @@ fn help_is_printed_to_standard_output() {
     assert_eq!(xtask(&["nothing", "--help"]).code, 2);
 }
 
+/// Writes a feature specification with one fitness function into the copy.
 /// Makes `compatibility-record` a function that no frozen specification defines, as it was before
 /// `compatibility-record@v1` was frozen.
 fn undefine_record(copy: &Path) {
@@ -290,7 +291,6 @@ fn undefine_record(copy: &Path) {
     std::fs::write(&spec, text.replace("\"frozen\"", "\"draft\"")).expect("a copy to write");
 }
 
-/// Writes a feature specification with one fitness function into the copy.
 fn add_spec(copy: &Path, slug: &str, version: u8, status: &str, fitness: &str) {
     let dir = copy.join(format!("docs/specs/{slug}/v{version}"));
     write(
@@ -337,11 +337,17 @@ fn functions_of_frozen_feature_specifications_are_listed() {
 fn a_defined_pending_function_stays_at_its_pending_position() {
     let copy = fresh_copy("v-pending");
     undefine_record(&copy);
-    add_spec(&copy, "x-demo", 1, "frozen", "compatibility-record");
-    let run = fitness_in(&copy, &["compatibility-record"]);
+    for rel in ["compatibility.toml", "README.md", "CHANGELOG.md"] {
+        copy_path(&repo_root().join(rel), &copy.join(rel));
+    }
+    // By the order of the specifications, the function of `a-first` would come first.
+    add_spec(&copy, "a-first", 1, "frozen", "compatibility-record");
+    add_spec(&copy, "x-demo", 1, "frozen", "x-other");
+    let run = fitness_in(&copy, &["compatibility-record", "x-other"]);
     assert_eq!(run.code, 0, "{}", run.text);
     assert_eq!(
-        run.stdout[0], "skip compatibility-record: F-99",
+        run.stdout[..2],
+        ["skip x-other: F-99", "ok compatibility-record"],
         "{}",
         run.text
     );
@@ -382,7 +388,7 @@ fn a_different_shortened_or_missing_revision_fails() {
     let dev = "procwatch = { git = \"https://github.com/anomalyco/rune\", rev = \"";
     for (name, at, to) in [
         ("different", kit, "0123456789012345678901234567890123456789"),
-        ("shortened", dev, "24916ef"),
+        ("shortened", dev, "6e57ad7"),
     ] {
         let copy = fresh_copy(&format!("v-rev-{name}"));
         let old = revision(&copy);

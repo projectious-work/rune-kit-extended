@@ -13,7 +13,7 @@ use std::path::PathBuf;
 
 use app::{Appearance, Gallery, PAGES, Page, Scene};
 use rune::render::cpu_boot::{CpuPainter, Scene as Picture, Target, attach_text};
-use rune::{Cx, El, Env, Key, KeyEvent, Runtime, el};
+use rune::{Cx, El, Env, Key, KeyEvent, Mods, Runtime, el};
 use rune_kit_extended::model::plot::PlotInput;
 use rune_kit_extended::rune_kit::Kit;
 use serde_json::Value;
@@ -56,8 +56,18 @@ fn click(rt: &mut Runtime<Gallery>, key: &str) {
 }
 
 fn shows(rt: &mut Runtime<Gallery>, page: Page) {
-    click(rt, &format!("nav/{}", page.id()));
+    let line = format!("nav/{}", page.id());
+    let target = line.clone();
+    // The navigation is longer than the window.
+    rt.update(move |_, tx| tx.scroll_into_view_in("nav-scroll", target.clone()));
+    settle(rt);
+    click(rt, &line);
     assert_eq!(rt.state.page(), page);
+}
+
+/// Shows the page with this identity.
+fn visit(rt: &mut Runtime<Gallery>, id: &str) {
+    shows(rt, Page::from_id(id).unwrap());
 }
 
 fn shown_text(rt: &Runtime<Gallery>, key: &str) -> String {
@@ -72,6 +82,17 @@ fn events(rt: &Runtime<Gallery>, name: &str) -> Vec<Value> {
         .filter_map(|line| serde_json::from_str::<Value>(line).ok())
         .filter(|v| v["type"] == "event" && v["name"] == name)
         .map(|v| v["data"].clone())
+        .collect()
+}
+
+/// The text of every element whose path holds `part`.
+fn shown_key_text(rt: &Runtime<Gallery>, part: &str) -> String {
+    let found = rt.elements().into_iter().filter(|e| e.path.contains(part));
+    found
+        .filter_map(|e| {
+            let details = rt.element_details(&e.path)?;
+            details.displayed_text().map(str::to_owned)
+        })
         .collect()
 }
 
@@ -107,7 +128,9 @@ fn picture<S>(rt: &mut Runtime<S>, size: (u32, u32)) -> Vec<u8> {
         rt.clear_color(),
     )
     .srgb_blend(true)
-    .fade_stops(rt.fade_stops());
+    .fade_stops(rt.fade_stops())
+    // Without these nothing that scrolls is clipped.
+    .spatial_nodes(rt.spatial_nodes());
     let mut pixels = vec![0_u8; (size.0 * size.1 * 4) as usize];
     let _ = painter.paint(&scene, &mut Target::new(&mut pixels, size.0, size.1));
     // The CPU painter writes B, G, R, A.
@@ -122,6 +145,82 @@ fn snapshot_at(rt: &mut Runtime<Gallery>, size: (u32, u32), name: &str) {
     let folder = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("target/gallery/snapshots");
     let png = rune::image::encode_png_rgba8(size.0, size.1, &pixels).unwrap();
     write(&folder, &format!("{name}.png"), &png);
+}
+
+/// The contrast of WCAG 2.2 between a color drawn over a background and that background.
+fn contrast(color: rune::Color, on: rune::Color) -> f32 {
+    let channel = |v: f32| {
+        if v <= 0.04045 {
+            v / 12.92
+        } else {
+            ((v + 0.055) / 1.055).powf(2.4)
+        }
+    };
+    let light = |c: [f32; 3]| {
+        let [r, g, b] = c.map(channel);
+        0.2126 * r + 0.7152 * g + 0.0722 * b
+    };
+    let over = |v: f32, under: f32| v * color.a + under * (1.0 - color.a);
+    let a = light([
+        over(color.r, on.r),
+        over(color.g, on.g),
+        over(color.b, on.b),
+    ]);
+    let b = light([on.r, on.g, on.b]);
+    (a.max(b) + 0.05) / (a.min(b) + 0.05)
+}
+
+/// The same with `Color` taken as linear light, as `token-contract-and-stories` defines it: a
+/// translucent color is first blended over its background in encoded sRGB.
+fn linear_contrast(color: rune::Color, on: rune::Color) -> f32 {
+    let encode = |v: f32| match v <= 0.003_130_8 {
+        true => v * 12.92,
+        false => 1.055 * v.powf(1.0 / 2.4) - 0.055,
+    };
+    let decode = |v: f32| match v <= 0.040_45 {
+        true => v / 12.92,
+        false => ((v + 0.055) / 1.055).powf(2.4),
+    };
+    let over = |v: f32, under: f32| decode(encode(v) * color.a + encode(under) * (1.0 - color.a));
+    let top = rune::Color {
+        r: over(color.r, on.r),
+        g: over(color.g, on.g),
+        b: over(color.b, on.b),
+        a: 1.0,
+    };
+    let (a, b) = (top.luminance() + 0.05, on.luminance() + 0.05);
+    a.max(b) / a.min(b)
+}
+
+#[test]
+fn edges_of_controls_and_quiet_text_can_be_read() {
+    for appearance in Appearance::ALL {
+        let kit = appearance.kit();
+        let field = kit.elevation.input()[0].color;
+        let button = kit.elevation.button_neutral[0].color;
+        let radio = kit
+            .metrics
+            .radio_look
+            .and_then(|look| look.unchecked_border);
+        for on in [kit.c.page, kit.c.bg_base] {
+            for edge in [
+                field,
+                button,
+                radio.unwrap(),
+                kit.c.border_weak,
+                kit.c.std_border,
+            ] {
+                let found = contrast(edge, on);
+                assert!(found >= 3.0, "{appearance:?}: an edge has {found:.2}");
+                let found = linear_contrast(edge, on);
+                assert!(found >= 3.0, "{appearance:?}: an edge has {found:.2}");
+            }
+            let found = contrast(kit.c.text_muted, on);
+            assert!(found >= 4.5, "{appearance:?}: quiet text has {found:.2}");
+            let found = linear_contrast(kit.c.text_muted, on);
+            assert!(found >= 4.5, "{appearance:?}: quiet text has {found:.2}");
+        }
+    }
 }
 
 #[test]
@@ -179,14 +278,159 @@ fn every_page_renders_in_every_appearance_with_its_roles_and_names() {
 #[test]
 fn a_page_without_a_component_says_what_is_planned() {
     let mut rt = run(false);
-    let page = Page::from_id("data-grid").unwrap();
+    let page = Page::from_id("scenes").unwrap();
     shows(&mut rt, page);
-    rt.click_by_role("button", "Data grid");
+    rt.click_by_role("button", "Scenes and simulation");
     assert!(
         rt.accessibility_json()
             .to_string()
-            .contains("Planned: F-08, F-14, F-15.")
+            .contains("Planned: F-49, F-50, F-51, F-52, F-53, F-54.")
     );
+}
+
+#[test]
+fn gnt_the_page_planning_folds_a_phase() {
+    let mut rt = run(false);
+    shows(&mut rt, Page::from_id("planning").unwrap());
+    for title in ["Design", "Research", "Release"] {
+        assert!(tree(&rt).contains(title), "{title}");
+    }
+    let row = "Interface";
+    assert!(tree(&rt).contains(row));
+    click(&mut rt, "gantt");
+    press(&mut rt, Key::Home);
+    press(&mut rt, Key::Left);
+    assert!(!tree(&rt).contains("Research"));
+    assert_eq!(shown_text(&rt, "planning/said"), "Folded: design");
+}
+
+#[test]
+fn plv051_the_planning_views_switch_and_keep_the_selection() {
+    for dark in [false, true] {
+        let look = if dark { "dark" } else { "light" };
+        let mut rt = run(dark);
+        shows(&mut rt, Page::from_id("planning").unwrap());
+        click(&mut rt, "gantt/row/interface");
+        snapshot(&mut rt, &format!("planning-plan-{look}"));
+        for (view, grid) in [
+            ("roadmap", "Project roadmap"),
+            ("calendar", "Project calendar"),
+            ("resources", "Team"),
+        ] {
+            visit(&mut rt, view);
+            assert!(has(&rt, "grid", grid), "{view}");
+            assert!(
+                rt.find("planning/refuse").is_none(),
+                "the answers are of the plan"
+            );
+            snapshot(&mut rt, &format!("planning-{view}-{look}"));
+        }
+        // Mira has too much to do where the interface and the screens run side by side.
+        assert!(tree(&rt).contains("over-allocated by 2 h"));
+        // A task chosen in another view is the current one of the plan.
+        visit(&mut rt, "roadmap");
+        click(&mut rt, "roadmap");
+        press(&mut rt, Key::Down);
+        let chosen = shown_text(&rt, "planning/said");
+        assert_ne!(chosen, "Current: interface");
+        visit(&mut rt, "planning");
+        let chosen = chosen.trim_start_matches("Current: ");
+        let row = rt.element_details(&format!("gantt/row/{chosen}"));
+        assert!(row.is_some(), "{chosen} is shown");
+    }
+}
+
+#[test]
+fn plv_an_accepted_move_shows_in_the_other_views() {
+    let mut rt = run(false);
+    shows(&mut rt, Page::from_id("planning").unwrap());
+    move_research(&mut rt);
+    visit(&mut rt, "roadmap");
+    assert!(tree(&rt).contains("Research, task, 2026-03-04"));
+}
+
+/// Moves the task that comes second in the list two days with the keyboard.
+fn move_research(rt: &mut Runtime<Gallery>) {
+    click(rt, "gantt/row/research");
+    press(rt, Key::Text("m".into()));
+    press(rt, Key::Right);
+    press(rt, Key::Right);
+    press(rt, Key::Enter);
+}
+
+#[test]
+fn ged_the_host_accepts_refuses_and_undoes_a_move() {
+    let mut rt = run(false);
+    shows(&mut rt, Page::from_id("planning").unwrap());
+    // The plan alone: the last announcement stays in the tree beside it.
+    let start = |rt: &Runtime<Gallery>, day: &str| {
+        let tree = tree(rt);
+        let end = tree.find("tree-grid").unwrap();
+        tree[..end].contains(day)
+    };
+    assert!(!start(&rt, "2026-03-04"));
+    move_research(&mut rt);
+    assert!(start(&rt, "2026-03-04"));
+    assert!(shown_text(&rt, "planning/said").starts_with("Change accepted"));
+    click(&mut rt, "planning/undo");
+    assert!(!start(&rt, "2026-03-04"));
+    assert!(rt.find("planning/undo").is_none());
+
+    click(&mut rt, "planning/refuse");
+    move_research(&mut rt);
+    assert!(tree(&rt).contains("The host refuses changes"));
+    assert!(!start(&rt, "2026-03-04"));
+
+    click(&mut rt, "planning/later");
+    move_research(&mut rt);
+    snapshot(&mut rt, "planning-pending");
+    click(&mut rt, "planning/yes");
+    assert!(start(&rt, "2026-03-04"));
+    assert!(rt.find("planning/yes").is_none());
+}
+
+#[test]
+fn cht_the_chart_pages_show_every_chart_and_sparklines() {
+    for appearance in Appearance::ALL {
+        let mut rt = run_at(appearance == Appearance::Dark, (1200, 3000));
+        let mut chart = |id: &str, titles: &[&str]| {
+            visit(&mut rt, id);
+            for title in titles {
+                assert!(has(&rt, "application", title), "{title}");
+            }
+            snapshot_at(
+                &mut rt,
+                (1200, 3000),
+                &format!("{id}-whole-{}", appearance.id()),
+            );
+        };
+        chart(
+            "charts",
+            &[
+                "Revenue and costs per day",
+                "Orders by region",
+                "Delivery time by distance",
+                "Requests and errors (logarithmic)",
+            ],
+        );
+        chart(
+            "statistical",
+            &[
+                "Answer times",
+                "Delivery days by region",
+                "Orders against plan, in percent",
+                "Cash in the quarter",
+                "Complaints by cause",
+            ],
+        );
+        visit(&mut rt, "sparklines");
+        for name in ["Visits", "Sign-ups", "Tickets", "Response time"] {
+            assert!(has(&rt, "image", name), "{name}");
+        }
+        visit(&mut rt, "price");
+        assert!(tree(&rt).contains("Made-up share price"));
+        assert!(tree(&rt).contains("SMA 20"));
+    }
 }
 
 #[test]
@@ -196,21 +440,40 @@ fn the_smallest_window_is_drawn() {
     snapshot_at(&mut rt, (800, 560), "plot-light-smallest");
 }
 
+/// Presses Tab until the focused element's path holds `part`.
+fn tab_to(rt: &mut Runtime<Gallery>, part: &str) {
+    for _ in 0..40 {
+        if focused(rt).contains(part) {
+            return;
+        }
+        press(rt, Key::Tab);
+    }
+    panic!("Tab does not reach {part}");
+}
+
 #[test]
 fn the_keyboard_reaches_every_page_and_changes_the_appearance() {
     let mut rt = run(false);
-    press(&mut rt, Key::Tab);
-    for page in &PAGES[1..] {
-        press(&mut rt, Key::Down);
-        assert_eq!(rt.state.page(), *page);
-    }
-    press(&mut rt, Key::Up);
-    assert_eq!(rt.state.page(), PAGES[PAGES.len() - 2]);
-    press(&mut rt, Key::Tab);
+    tab_to(&mut rt, "appearance");
+    press(&mut rt, Key::Right);
+    assert_eq!(rt.state.appearance(), Appearance::Light);
     press(&mut rt, Key::Right);
     assert_eq!(rt.state.appearance(), Appearance::Dark);
     press(&mut rt, Key::Left);
     assert_eq!(rt.state.appearance(), Appearance::Light);
+    tab_to(&mut rt, "nav%2Fstart");
+    // Down walks the lines, the examples of the open page among them.
+    for page in &PAGES[1..] {
+        for _ in 0..8 {
+            if rt.state.page() == *page {
+                break;
+            }
+            press(&mut rt, Key::Down);
+        }
+        assert_eq!(rt.state.page(), *page);
+    }
+    press(&mut rt, Key::Up);
+    assert_ne!(rt.state.page(), PAGES[PAGES.len() - 1]);
 }
 
 fn x_window(rt: &Runtime<Gallery>, scene: Scene) -> (f64, f64) {
@@ -384,7 +647,7 @@ fn zooming_out_stops_at_ten_times_the_data() {
 }
 
 #[test]
-fn every_task_is_named_and_no_date_is_cut_off_while_the_footer_shows() {
+fn every_task_is_named_and_no_date_is_cut_off_while_it_records() {
     let mut rt = run(false);
     rt.state.start_recording(false, None);
     shows(&mut rt, Page::Plot);
@@ -449,4 +712,621 @@ fn a_wheel_at_the_zoom_limit_keeps_the_data_where_it_is() {
     }
     assert_eq!(x_window(&rt, Scene::Large), limit);
     assert_eq!(events(&rt, "viewport"), recorded);
+}
+
+#[test]
+fn the_data_grid_page_accepts_and_rejects_edits() {
+    let mut rt = run(false);
+    shows(&mut rt, Page::from_id("data-grid").unwrap());
+    let mut said = Vec::new();
+    for name in ["X", "Y"] {
+        click(&mut rt, "r/0/0/order");
+        for key in [Key::Right, Key::Enter, Key::Text(name.into()), Key::Enter] {
+            rt.key(KeyEvent {
+                key,
+                mods: Mods::default(),
+            });
+            rt.invalidate();
+            rt.frame(1.0 / 60.0);
+        }
+        said.push(shown_text(&rt, "orders/said"));
+        click(&mut rt, "orders/accepts");
+    }
+    assert_eq!(
+        said,
+        ["Accepted, cells changed: 1", "Rejected, cells kept: 1"]
+    );
+}
+
+#[test]
+fn the_data_grid_page_folds_groups_and_undoes_an_edit() {
+    let mut rt = run(false);
+    shows(&mut rt, Page::from_id("data-grid").unwrap());
+    let press = |rt: &mut Runtime<Gallery>, key: Key, mods: Mods| {
+        rt.key(KeyEvent { key, mods });
+        rt.invalidate();
+        rt.frame(1.0 / 60.0);
+    };
+    let ctrl = Mods {
+        ctrl: true,
+        ..Mods::default()
+    };
+    click(&mut rt, "r/0/0/order");
+    for key in [Key::Right, Key::Enter, Key::Text("X".into()), Key::Enter] {
+        press(&mut rt, key, Mods::default());
+    }
+    let mut said = Vec::new();
+    for key in ['z', 'z', 'y'] {
+        press(&mut rt, Key::Command(key), ctrl);
+        said.push(shown_text(&rt, "orders/said"));
+    }
+    assert_eq!(
+        said,
+        [
+            "Undone, cells changed: 1",
+            "No edit left in this direction",
+            "Redone, cells changed: 1"
+        ]
+    );
+    click(&mut rt, "orders/group");
+    // The table stays at the row that was on top: the first order of Köln, the fifth city.
+    // Its group is the line above, which the cursor brings into view.
+    click(&mut rt, "r/0/0/order");
+    // The row is selected since the edit above, so this is no news to the host.
+    assert_eq!(shown_text(&rt, "orders/said"), "Redone, cells changed: 1");
+    press(&mut rt, Key::Up, Mods::default());
+    press(&mut rt, Key::Left, Mods::default());
+    assert_eq!(shown_text(&rt, "orders/said"), "Folded groups: 1");
+}
+
+/// The page `data-grid` with remote rows; the server holds its answers back.
+fn remote_page(dark: bool) -> Runtime<Gallery> {
+    let mut rt = run(dark);
+    visit(&mut rt, "data-grid-remote");
+    rt
+}
+
+#[test]
+fn gdp_the_data_grid_page_does_not_show_a_late_answer_after_a_new_sort() {
+    let mut rt = remote_page(false);
+    assert!(
+        has(&rt, "grid-cell", "A-00001"),
+        "answers come at once at first"
+    );
+    click(&mut rt, "remote/hold");
+    // One sort, whose requests wait, and a second that makes them outdated.
+    click(&mut rt, "order");
+    click(&mut rt, "order");
+    assert!(!has(&rt, "grid-cell", "A-00001"), "the rows are dropped");
+    click(&mut rt, "remote/oldest");
+    assert!(shown_text(&rt, "remote/said").starts_with("Thrown away"));
+    assert!(
+        !has(&rt, "grid-cell", "A-00001"),
+        "the old order is not shown"
+    );
+    click(&mut rt, "remote/newest");
+    click(&mut rt, "remote/newest");
+    click(&mut rt, "remote/hold");
+    // Descending by text: A-99999 comes before A-100000.
+    assert!(has(&rt, "grid-cell", "A-99999"));
+}
+
+#[test]
+fn gdp_the_data_grid_page_asks_again_for_a_failed_block() {
+    let mut rt = remote_page(false);
+    click(&mut rt, "remote/hold");
+    click(&mut rt, "order");
+    click(&mut rt, "remote/fail");
+    assert!(has(
+        &rt,
+        "button",
+        "Try again: Rows 1 to 100 could not be loaded: The server did not answer"
+    ));
+    for dark in [false, true] {
+        let mut rt = remote_page(dark);
+        click(&mut rt, "remote/hold");
+        click(&mut rt, "order");
+        click(&mut rt, "remote/fail");
+        let mode = if dark { "dark" } else { "light" };
+        snapshot(&mut rt, &format!("data-grid-remote-{mode}"));
+    }
+    click(&mut rt, "remote/failures/0/retry");
+    click(&mut rt, "remote/oldest");
+    click(&mut rt, "remote/oldest");
+    assert!(has(&rt, "grid-cell", "A-00001"));
+    snapshot(&mut rt, "data-grid-remote-rows");
+}
+
+/// A window tall enough for a whole page, so that every control can be clicked.
+fn tall_page(id: &str) -> Runtime<Gallery> {
+    let mut rt = run_at(false, (1200, 3000));
+    rt.on_key = Some(app::on_key);
+    visit(&mut rt, id);
+    rt
+}
+
+fn focused(rt: &Runtime<Gallery>) -> String {
+    let found = rt.elements().into_iter().find(|e| e.focused);
+    found.map(|e| e.path.clone()).unwrap_or_default()
+}
+
+fn type_into(rt: &mut Runtime<Gallery>, field: &str, value: &str) {
+    click(rt, &format!("order/field/{field}/input"));
+    for c in value.chars() {
+        press(rt, Key::Text(c.to_string()));
+    }
+}
+
+fn tree(rt: &Runtime<Gallery>) -> String {
+    rt.accessibility_json().to_string()
+}
+
+#[test]
+fn an_invalid_order_is_not_placed_and_the_first_invalid_field_has_the_focus() {
+    let mut rt = run_at(false, (1200, 560));
+    visit(&mut rt, "forms");
+    // The button is in view and the first field is above the window.
+    rt.wheel(700.0, 300.0, -400.0);
+    settle(&mut rt);
+    click(&mut rt, "order/submit");
+    let field = rt.elements().into_iter().find(|e| e.focused).unwrap();
+    assert!(
+        field.rect[1] >= 48.0 && field.rect[1] < 560.0,
+        "{:?}",
+        field.rect
+    );
+    assert_eq!(shown_text(&rt, "pat/order/said"), "Fix the marked fields");
+    assert!(
+        focused(&rt).contains("order%2Ffield%2Fname"),
+        "{}",
+        focused(&rt)
+    );
+    assert!(tree(&rt).contains("This field is required"));
+}
+
+#[test]
+fn an_order_waits_for_the_check_and_is_placed_after_the_hosts_answer() {
+    let mut rt = tall_page("forms");
+    type_into(&mut rt, "name", "Ada");
+    type_into(&mut rt, "email", "ada@example.org");
+    type_into(&mut rt, "customer", "C-1024");
+    assert!(rt.find("order/field/address/input").is_none());
+    click(&mut rt, "order/field/delivery/option/courier");
+    type_into(&mut rt, "address", "1 Long Road");
+    type_into(&mut rt, "wanted", "2026-12-01");
+    click(&mut rt, "order/submit");
+    assert!(tree(&rt).contains("This date is before Order date"));
+    assert!(
+        focused(&rt).contains("order%2Ffield%2Fwanted"),
+        "{}",
+        focused(&rt)
+    );
+
+    click(&mut rt, "order/field/wanted/input");
+    for _ in 0..2 {
+        press(&mut rt, Key::Backspace);
+    }
+    for c in ["3", "0"] {
+        press(&mut rt, Key::Text(c.into()));
+    }
+    click(&mut rt, "order/submit");
+    assert_eq!(
+        shown_text(&rt, "pat/order/said"),
+        "Waiting for the customer number check"
+    );
+    click(&mut rt, "pat/order/answer");
+    assert_eq!(
+        shown_text(&rt, "pat/order/said"),
+        "Order placed with 7 fields"
+    );
+    assert!(rt.find("pat/order/answer").is_none());
+}
+
+#[test]
+fn a_property_change_can_be_undone_after_another_part_is_selected() {
+    let mut rt = tall_page("properties");
+    let visible = |rt: &Runtime<Gallery>| {
+        let tree = rt.accessibility_json();
+        tree.to_string().contains("Mixed values")
+    };
+    assert!(visible(&rt), "title and logo differ");
+    click(&mut rt, "pat/inspector/reset/layout");
+    assert_eq!(shown_text(&rt, "pat/inspector-said"), "Values changed: 2");
+    click(&mut rt, "pat/parts/logo");
+    assert!(!visible(&rt), "one part has no mixed values");
+    click(&mut rt, "pat/inspector-undo");
+    assert_eq!(shown_text(&rt, "pat/inspector-said"), "Last change undone");
+    assert!(rt.find("pat/inspector-undo").is_none());
+    click(&mut rt, "pat/parts/title");
+    assert!(tree(&rt).contains("180"), "the width is back");
+    click(&mut rt, "pat/parts/none");
+    assert!(!tree(&rt).contains("180"));
+}
+
+#[test]
+fn a_decided_conflict_disappears() {
+    let mut rt = tall_page("states");
+    assert!(tree(&rt).contains("Changes in conflict: 2"));
+    click(&mut rt, "pat/conflicts/conflict/date/mine");
+    assert!(rt.find("pat/conflicts/conflict/date/mine").is_none());
+    assert!(tree(&rt).contains("Changes in conflict: 1"));
+    assert_eq!(
+        shown_text(&rt, "pat/session/said"),
+        "Delivery date: kept yours"
+    );
+    click(&mut rt, "pat/conflicts/conflict/pieces/theirs");
+    assert!(!tree(&rt).contains("Changes in conflict"));
+    click(&mut rt, "pat/session/conflicts");
+    assert!(tree(&rt).contains("Changes in conflict: 2"));
+}
+
+#[test]
+fn navigation_states_and_session_answer_their_buttons() {
+    let mut rt = tall_page("navigation");
+    click(&mut rt, "pat/path/more");
+    click(&mut rt, "pat/path/crumb/Orders");
+    assert!(rt.find("pat/path/crumb/December").is_none());
+    click(&mut rt, "pat/path/back");
+    assert!(rt.find("pat/path/crumb/Order 1024").is_some());
+    click(&mut rt, "pat/steps/next");
+    assert!(tree(&rt).contains("Step 3 of 4: Payment"));
+    click(&mut rt, "pat/pages/next");
+    assert!(rt.find("pat/orders/5").is_some());
+    visit(&mut rt, "states");
+
+    for (state, name) in [
+        ("loading", "Loading"),
+        ("empty", "Nothing here yet"),
+        ("no-results", "No results"),
+        ("failed", "This could not be loaded"),
+    ] {
+        click(&mut rt, &format!("pat/data/{state}"));
+        assert!(tree(&rt).contains(name), "{state}");
+    }
+
+    click(&mut rt, "pat/session/offline");
+    click(&mut rt, "pat/session/change");
+    assert!(tree(&rt).contains("Changes waiting to be saved: 1"));
+    click(&mut rt, "pat/connection/retry");
+    click(&mut rt, "pat/session/connect");
+    click(&mut rt, "pat/session/refuse");
+    assert!(tree(&rt).contains("Changes not saved: 1"));
+    click(&mut rt, "pat/save/retry");
+    click(&mut rt, "pat/session/saved");
+    assert!(tree(&rt).contains("All changes saved"));
+
+    assert!(tree(&rt).contains("Only owners may delete orders."));
+    click(&mut rt, "pat/session/owner");
+    click(&mut rt, "pat/session/delete");
+    assert_eq!(shown_text(&rt, "pat/session/said"), "Order deleted");
+    click(&mut rt, "pat/session/expire");
+    click(&mut rt, "pat/expired/sign-in");
+    assert_eq!(shown_text(&rt, "pat/session/said"), "Signed in again");
+}
+
+#[test]
+fn a_command_of_the_palette_changes_the_page() {
+    let mut rt = tall_page("forms");
+    // Also while the user types in a field.
+    click(&mut rt, "order/field/name/input");
+    let ctrl_k = KeyEvent {
+        key: Key::Command('k'),
+        mods: Mods {
+            ctrl: true,
+            ..Mods::default()
+        },
+    };
+    rt.key(ctrl_k);
+    settle(&mut rt);
+    assert!(tree(&rt).contains("Switch light or dark"));
+    for c in "failure".chars() {
+        press(&mut rt, Key::Text(c.to_string()));
+    }
+    press(&mut rt, Key::Enter);
+    assert!(rt.find("pat/palette/search").is_none());
+    assert_eq!(rt.state.page().id(), "states");
+    assert!(tree(&rt).contains("This could not be loaded"));
+    visit(&mut rt, "commands");
+    click(&mut rt, "pat/commands");
+    assert!(rt.find("pat/palette/search").is_some());
+}
+
+/// Pictures of the start page, every page, an example alone and the palette, at the usual size
+/// and in a narrow window.
+#[test]
+fn the_pictures_of_the_shell() {
+    let folder = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("target/gallery/shell");
+    for (size, name) in [((1200, 800), ""), ((700, 800), "-narrow")] {
+        for appearance in Appearance::ALL {
+            let save = |rt: &mut Runtime<Gallery>, what: &str| {
+                let pixels = picture(rt, size);
+                let png = rune::image::encode_png_rgba8(size.0, size.1, &pixels).unwrap();
+                let file = format!("{what}-{}{name}.png", appearance.id());
+                write(&folder, &file, &png);
+            };
+            let dark = appearance == Appearance::Dark;
+            let mut rt = run_at(dark, size);
+            rt.on_key = Some(app::on_key);
+            for page in PAGES {
+                rt.state.set_page(page);
+                rt.invalidate();
+                settle(&mut rt);
+                save(&mut rt, page.id());
+            }
+            rt.state.open_address("charts/regions");
+            rt.invalidate();
+            settle(&mut rt);
+            save(&mut rt, "example");
+            rt.state.open_address("commands");
+            rt.invalidate();
+            settle(&mut rt);
+            click(&mut rt, "pat/commands");
+            save(&mut rt, "palette");
+            press(&mut rt, Key::Escape);
+            if size.0 < 760 {
+                click(&mut rt, "navigation-toggle");
+                save(&mut rt, "navigation-open");
+            }
+        }
+    }
+}
+
+#[test]
+fn the_start_page_leads_to_every_page_by_its_tile() {
+    let mut rt = run_at(false, (1200, 3000));
+    assert_eq!(rt.state.page().id(), "start");
+    for page in &PAGES[1..] {
+        assert!(has(&rt, "link", page.title()), "{}", page.id());
+    }
+    click(&mut rt, "tile/price");
+    assert_eq!(rt.state.page().id(), "price");
+    click(&mut rt, "home");
+    assert_eq!(rt.state.page().id(), "start");
+}
+
+#[test]
+fn an_example_opens_alone_and_keeps_its_state() {
+    let mut rt = tall_page("navigation");
+    click(&mut rt, "pat/pages/next");
+    click(&mut rt, "open/pagination");
+    assert_eq!(rt.state.address(), "navigation/pagination");
+    assert!(rt.find("pat/orders/5").is_some());
+    assert!(rt.find("pat/steps/next").is_none(), "alone");
+    assert!(has(&rt, "button", "Pagination"));
+    click(&mut rt, "trail/page");
+    assert_eq!(rt.state.address(), "navigation");
+    click(&mut rt, "page-next");
+    assert_eq!(rt.state.page().id(), "commands");
+    click(&mut rt, "page-previous");
+    assert!(rt.find("pat/orders/5").is_some(), "the state stays");
+}
+
+#[test]
+fn an_address_opens_its_page_and_an_unknown_one_changes_nothing() {
+    let mut gallery = Gallery::new();
+    gallery.open_address("states/data");
+    assert_eq!(gallery.address(), "states/data");
+    gallery.open_address("nothing");
+    assert_eq!(gallery.address(), "states/data");
+    gallery.open_address("charts/nothing");
+    assert_eq!(gallery.address(), "charts");
+}
+
+#[test]
+fn the_search_finds_pages_and_examples() {
+    let mut rt = run(false);
+    click(&mut rt, "search");
+    for c in "heat".chars() {
+        press(&mut rt, Key::Text(c.to_string()));
+    }
+    assert!(rt.find("nav/statistical/heatmap").is_some());
+    assert!(rt.find("nav/forms").is_none());
+    click(&mut rt, "nav/statistical/heatmap");
+    assert_eq!(rt.state.address(), "statistical/heatmap");
+    click(&mut rt, "search/clear");
+    assert!(rt.find("nav/forms").is_some());
+    click(&mut rt, "search");
+    for c in "zzz".chars() {
+        press(&mut rt, Key::Text(c.to_string()));
+    }
+    assert!(rt.find("nav-empty").is_some());
+}
+
+#[test]
+fn the_size_changes_by_button_and_by_key() {
+    let mut rt = run(false);
+    rt.on_key = Some(app::on_key);
+    click(&mut rt, "size/larger");
+    assert!((rt.state.zoom() - 1.15).abs() < 1.0e-6);
+    let command = |rt: &mut Runtime<Gallery>, c: char| {
+        rt.key(KeyEvent {
+            key: Key::Command(c),
+            mods: Mods {
+                ctrl: true,
+                ..Mods::default()
+            },
+        });
+        settle(rt);
+    };
+    command(&mut rt, '-');
+    command(&mut rt, '-');
+    assert!((rt.state.zoom() - 0.9).abs() < 1.0e-6);
+    command(&mut rt, '0');
+    assert!((rt.state.zoom() - 1.0).abs() < 1.0e-6);
+    command(&mut rt, '+');
+    click(&mut rt, "size/reset");
+    assert!((rt.state.zoom() - 1.0).abs() < 1.0e-6);
+    click(&mut rt, "size/smaller");
+    assert!((rt.state.zoom() - 0.9).abs() < 1.0e-6);
+}
+
+#[test]
+fn the_navigation_hides_and_starts_hidden_in_a_narrow_window() {
+    let mut rt = run(false);
+    assert!(rt.find("search").is_some());
+    click(&mut rt, "navigation-toggle");
+    assert!(rt.find("search").is_none());
+    click(&mut rt, "navigation-toggle");
+    assert!(rt.find("search").is_some());
+    let mut narrow = run_at(false, (700, 800));
+    assert!(narrow.find("search").is_none());
+    click(&mut narrow, "navigation-toggle");
+    assert!(narrow.find("search").is_some());
+}
+
+/// Whether the line of the page is inside the part of the navigation that is in sight.
+fn in_sight(rt: &Runtime<Gallery>, key: &str) -> bool {
+    let rect = |key: &str| {
+        let mut all = rt.elements().into_iter();
+        all.find(|e| e.key.as_deref() == Some(key)).unwrap().rect
+    };
+    let (area, line) = (rect("nav-scroll"), rect(key));
+    line[1] >= area[1] - 0.5 && line[1] + line[3] <= area[1] + area[3] + 0.5
+}
+
+#[test]
+fn the_navigation_follows_a_page_that_was_opened_elsewhere() {
+    let mut rt = run_at(false, (1200, 560));
+    assert!(!in_sight(&rt, "nav/video"));
+    rt.update(|g: &mut Gallery, _| g.open_address("video"));
+    settle(&mut rt);
+    assert!(in_sight(&rt, "nav/video"));
+    rt.update(|g: &mut Gallery, _| g.open_address("workbench"));
+    settle(&mut rt);
+    assert!(in_sight(&rt, "nav/workbench"));
+}
+
+#[test]
+fn the_system_appearance_is_followed_until_one_is_chosen() {
+    let mut gallery = Gallery::new();
+    gallery.start_recording(false, None);
+    let mut rt = Runtime::new(gallery, app::view, (1200.0, 800.0), Env::new(true, 1.0));
+    settle(&mut rt);
+    assert_eq!(rt.state.appearance(), Appearance::Dark);
+    click(&mut rt, "appearance/light");
+    assert_eq!(rt.state.appearance(), Appearance::Light);
+    let seen = events(&rt, "appearance");
+    let last: Vec<&str> = seen
+        .iter()
+        .filter_map(|v| v["appearance"].as_str())
+        .collect();
+    assert_eq!(last, ["light", "dark", "light"]);
+}
+
+#[test]
+fn another_kit_can_draw_the_gallery() {
+    fn marked(dark: bool) -> Kit {
+        let mut kit = Appearance::Dark.kit();
+        kit.dark = dark;
+        kit
+    }
+    let mut gallery = Gallery::new();
+    gallery.set_kit(marked);
+    assert!(!gallery.kit().dark);
+    assert_eq!(gallery.kit().c.bg_base, Appearance::Dark.kit().c.bg_base);
+}
+
+/// A click with one short frame: while data arrive, each frame draws the page.
+fn tap(rt: &mut Runtime<Gallery>, key: &str) {
+    rt.click(key);
+    rt.frame(1.0 / 60.0);
+}
+
+/// The gallery as its window runs it: the poll of each frame is that of the application.
+fn live_page(dark: bool) -> Runtime<Gallery> {
+    let mut rt = run(dark);
+    rt.poll = Some(app::poll);
+    visit(&mut rt, "live");
+    rt
+}
+
+/// A quarter of a second of frames, no more: a test build takes long for each.
+fn a_while(rt: &mut Runtime<Gallery>) {
+    rt.frame(0.25);
+}
+
+#[test]
+fn liv_the_live_chart_grows_with_the_frames_and_rests_otherwise() {
+    let mut rt = live_page(false);
+    assert!(has(&rt, "application", "Live measurements"));
+    assert_eq!(rt.next_wake(), None, "stopped");
+    tap(&mut rt, "live/start");
+    assert!(rt.next_wake().is_some());
+    let before = rt.accessibility_json().to_string();
+    tap(&mut rt, "chart-live/toolbar/follow");
+    a_while(&mut rt);
+    let shown = shown_key_text(&rt, "chart-live%2Ftoolbar%2Ffollow");
+    let new: u32 = shown
+        .trim_start_matches("Paused, ")
+        .trim_end_matches(" new")
+        .parse()
+        .unwrap_or_else(|_| panic!("{shown:?}"));
+    assert!(new >= 15, "a quarter second at 60 samples a second: {new}");
+    assert_ne!(rt.accessibility_json().to_string(), before);
+    // Another page: no frames are asked for, and no time passes for the chart.
+    shows(&mut rt, Page::Plot);
+    assert_eq!(rt.next_wake(), None, "on another page");
+    tap(&mut rt, "nav/live");
+    assert!(rt.next_wake().is_some());
+    tap(&mut rt, "live/start");
+    settle(&mut rt);
+    assert_eq!(rt.next_wake(), None, "stopped again");
+    assert!(!rt.animating());
+}
+
+#[test]
+fn liv_the_controls_of_the_live_chart_work_and_it_is_drawn() {
+    for appearance in Appearance::ALL {
+        let mut rt = live_page(appearance == Appearance::Dark);
+        click(&mut rt, "live/rate/600");
+        tap(&mut rt, "live/start");
+        a_while(&mut rt);
+        tap(&mut rt, "live/gap");
+        a_while(&mut rt);
+        tap(&mut rt, "live/late");
+        a_while(&mut rt);
+        tap(&mut rt, "live/start");
+        settle(&mut rt);
+        assert_eq!(rt.next_wake(), None);
+        snapshot(&mut rt, &format!("live-running-{}", appearance.id()));
+    }
+}
+
+#[test]
+fn dbl_the_page_documents_shows_a_chart_a_plan_and_a_refused_block() {
+    for dark in [false, true] {
+        let look = if dark { "dark" } else { "light" };
+        let mut rt = run(dark);
+        shows(&mut rt, Page::from_id("documents").unwrap());
+        // The keyboard reaches a block that is far down and scrolls to it.
+        for (number, part, name) in [
+            (1, "plot", "chart"),
+            (2, "grid", "plan"),
+            (3, "", "refused"),
+        ] {
+            let key = format!("document/block/{number}");
+            let target = if part.is_empty() {
+                key
+            } else {
+                format!("{key}/{part}")
+            };
+            rt.update(move |_: &mut Gallery, tx| {
+                tx.scroll_into_view_in("document", target.clone());
+                if !part.is_empty() {
+                    tx.focus(target.clone(), true);
+                }
+            });
+            for _ in 0..40 {
+                rt.frame(1.0 / 60.0);
+            }
+            snapshot(&mut rt, &format!("documents-{name}-{look}"));
+        }
+        for words in [
+            "Orders per month",
+            "Rollout plan",
+            "This block cannot be shown",
+        ] {
+            assert!(tree(&rt).contains(words), "{words}");
+        }
+    }
 }

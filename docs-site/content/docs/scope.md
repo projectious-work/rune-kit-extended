@@ -7,7 +7,7 @@ icon: list
 
 This page follows the frozen concept,
 [`rune-kit-extended@v2`](https://github.com/projectious-work/rune-kit-extended/tree/main/docs/specs/rune-kit-extended/v2).
-No component is finished yet. The [roadmap](roadmap.md) shows the order of work.
+Nothing is released yet. The [roadmap](roadmap.md) shows the order of work.
 
 ## Who it is for
 

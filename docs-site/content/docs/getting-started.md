@@ -5,9 +5,9 @@ weight: 10
 icon: player-play
 ---
 
-No component is ready for use in an application yet. You can build the
+There is no release yet, and interfaces can still change. You can build the
 [gallery](https://github.com/projectious-work/rune-kit-extended/blob/main/docs/gallery.md)
-and try the first plots in a desktop browser or on a Mac. Installation steps and a
+and try the components in a desktop browser or on a Mac. Installation steps and a
 first example will appear here with the first usable version. The [roadmap](roadmap.md) shows what comes
 first.
 

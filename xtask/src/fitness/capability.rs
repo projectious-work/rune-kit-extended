@@ -1,7 +1,7 @@
 //! `capability-matrix-paths` (`upstream-inventory@v1`, `UPI-035`): the capability matrix has one row
 //! for every requirement of the concept's areas, and the paths it names exist.
 
-mod table;
+pub(super) mod table;
 
 use super::{Ctx, Outcome, Violation};
 use crate::files::{self, Entry, FileText, LINK_MESSAGE};

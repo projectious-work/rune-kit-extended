@@ -1,5 +1,74 @@
-//! Module `view.charts`.
+//! Module `view.charts` (`core-charts`): line, step, area, bar and scatter charts that the user
+//! explores by pointer and keyboard or reads as a table, and sparklines.
 //!
-//! Will provide: ChartView; ChartState; ChartEvent; Sparkline.
+//! The host keeps a [`ChartState`] and draws it with [`ChartView`], which reports each completed
+//! action as one [`ChartEvent`].
 //!
-//! Empty until the feature that implements it.
+//! ```
+//! use rune_kit_extended::model::base::Id;
+//! use rune_kit_extended::model::chart::{AxisKind, AxisSpec, ChartSpec, Mark, Series};
+//! use rune_kit_extended::model::plot::Sample;
+//! use rune_kit_extended::rune::{Cx, El};
+//! use rune_kit_extended::rune_kit::Kit;
+//! use rune_kit_extended::view::charts::{ChartView, ChartState};
+//!
+//! struct App {
+//!     chart: ChartState,
+//! }
+//!
+//! fn view(app: &App, _: &mut Cx<App>) -> El {
+//!     ChartView::new(|a: &App| &a.chart, |a: &mut App| &mut a.chart).build(app, &Kit::neutral(false))
+//! }
+//!
+//! let samples: Vec<Sample> = (0..3).map(|i| Sample { x: f64::from(i), y: Some(1.0) }).collect();
+//! let spec = ChartSpec::new(
+//!     "Sales",
+//!     AxisSpec::new("Day", AxisKind::Linear),
+//!     AxisSpec::new("Amount", AxisKind::Linear),
+//! )
+//! .series(Series::new(Id::new("north"), "North", Mark::Line, samples));
+//! let chart = ChartState::new("sales", spec)?;
+//! assert_eq!(chart.summary().series[0].count, 3);
+//! # let _ = view;
+//! # Ok::<(), rune_kit_extended::model::base::ModelError>(())
+//! ```
+
+mod chart;
+#[cfg(feature = "charts-financial")]
+mod financial;
+mod link;
+mod parts;
+mod sparkline;
+mod state;
+#[cfg(feature = "charts-statistical")]
+mod statistical;
+#[cfg(feature = "stories")]
+mod story;
+mod table;
+mod text;
+mod window;
+
+/// What a chart shows in words, for a text beside it.
+#[cfg(feature = "embeds")]
+pub(in crate::view) fn chart_summary(
+    state: &ChartState,
+    messages: &crate::view::messages::Messages,
+) -> String {
+    text::Formats::default().summary(messages, state.spec(), state.summary())
+}
+
+pub use chart::ChartView;
+#[cfg(all(feature = "stories", feature = "charts-financial"))]
+pub(in crate::view) use financial::story_financial;
+#[cfg(feature = "charts-financial")]
+pub use financial::{FinancialChart, FinancialEvent, FinancialState};
+pub use sparkline::{Sparkline, SparklineData};
+pub use state::{ChartEvent, ChartState};
+#[cfg(all(feature = "stories", feature = "charts-statistical"))]
+pub(in crate::view) use statistical::story_statistical;
+#[cfg(feature = "charts-statistical")]
+pub use statistical::{StatItem, StatisticalChart, StatisticalEvent, StatisticalState};
+#[cfg(all(feature = "stories", feature = "embeds"))]
+pub(in crate::view) use story::story_block_chart;
+#[cfg(feature = "stories")]
+pub(in crate::view) use story::{story_chart, story_live, story_sparklines};

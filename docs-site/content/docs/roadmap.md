@@ -5,7 +5,7 @@ weight: 40
 icon: map
 ---
 
-Work has started with phase E0, Discovery. Milestones are ordered by dependency and
+The components of phases E1 to E3 are built; no phase is released yet. Milestones are ordered by dependency and
 value. The order is not a promise of dates.
 
 "Planned" means the outcome is agreed and the item is in sequence. "Idea" means it

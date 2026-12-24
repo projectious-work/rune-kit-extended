@@ -130,9 +130,9 @@ fn f3b_dev_rune_without_headless_fails() {
 fn f3c_wrong_or_extra_dependency_fails() {
     assert_build_settings_fails("thiserror-1", "thiserror = \"2\"", "thiserror = \"1\"");
     assert_build_settings_fails(
-        "extra-serde",
+        "extra-dependency",
         "thiserror = \"2\"",
-        "thiserror = \"2\"\nserde = \"1\"",
+        "thiserror = \"2\"\nanyhow = \"1\"",
     );
 }
 

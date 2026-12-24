@@ -1,4 +1,4 @@
-//! Development checks of rune-kit-extended (`workspace-and-checks@v2`):
+//! Development checks of rune-kit-extended (`workspace-and-checks@v3`):
 //!
 //! - `cargo xtask check`: the fast gate, every step of `check_steps`;
 //! - `cargo xtask fitness [--root <dir>] [<id>...]`: the fitness functions;

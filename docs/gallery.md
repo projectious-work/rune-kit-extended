@@ -6,6 +6,20 @@ a Mac application. It can record how well it performs; hand that file to the age
 The commands are for the Mac, in Terminal, in your checkout of this repository. First run
 `scripts/build-macos.sh check`; it names everything that is missing and the command that fixes it.
 
+## Find your way
+
+The start page has a tile for each page; the navigation beside it lists the same pages in groups and
+has a search. An example of a page opens alone with **Open**. The header hides or shows the
+navigation, changes the size (also Ctrl or Cmd with plus, minus and zero) and chooses System, Light
+or Dark. In a browser the address names the open page, so that you can send someone a link.
+
+## Workbenches to start from
+
+The group **Workbenches** has four pages: **Customers**, **Analytics**, **Project** and **Report**. The last three are
+each one file, `examples/gallery/bench_<name>.rs`. To start an application from one, copy the file, keep its state in
+yours, implement the two methods of its `Host` trait and call its `view`. The head of each file says which parts it
+uses, where your data go in and which events it answers. **Commands** (Ctrl-K or Cmd-K) lists the main actions.
+
 ## See it in the browser
 
 1. Ask the agent to build the browser gallery (it runs `scripts/build-web.sh` in the container).
@@ -20,7 +34,7 @@ The commands are for the Mac, in Terminal, in your checkout of this repository. 
 ## Record in the browser and hand it over
 
 1. Start the browser gallery as above.
-2. Press **Run standard test** and wait until the word "Recording" disappears, or turn on
+2. At the foot of the navigation, press **Run standard test** and wait until the word "Recording" disappears, or turn on
    **Record**, use the gallery and turn it off.
 3. Press **Save recording**.
 4. Give the agent the saved file `gallery-….jsonl`.
@@ -48,6 +62,14 @@ Two things to keep in mind when you read the figures. A frame that takes longer 
 second can stand after events that happened later than its time. And the first frame of a new
 page or step counts for the one before, because its time is the time it started; so `idle` can
 look slow in the standard test.
+
+## The gallery in another look
+
+Another repository, such as that of a theme, can show this gallery with its own Kit. It needs a checkout of this
+repository (a submodule will do) and the same revision of Rune, and declares an example like the `gallery` example in
+`Cargo.toml`, with its features and dev-dependencies. That example includes `examples/gallery/app.rs` with `#[path]`,
+is otherwise a copy of `examples/gallery/main.rs`, and calls `gallery.set_kit(its_kit)` before it runs, where
+`its_kit` is a `fn(dark: bool) -> Kit`. Every page draws with that Kit; this repository depends on no theme.
 
 ## The clip
 
