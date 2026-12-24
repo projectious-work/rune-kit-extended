@@ -131,18 +131,8 @@ fn get_mut<const N: usize>(g: &mut Gallery) -> &mut StatisticalState {
     &mut charts.statistics[N]
 }
 
-fn chart<const N: usize>(state: &Gallery, k: &Kit) -> El {
+/// The chart at `N` of the page.
+pub fn chart<const N: usize>(state: &Gallery, k: &Kit) -> El {
     let chart = StatisticalChart::new(get::<N>, get_mut::<N>);
     col().h(HEIGHT).self_stretch().child(chart.build(state, k))
-}
-
-/// Every chart, one below the other.
-pub fn view(state: &Gallery, k: &Kit) -> [El; 5] {
-    [
-        chart::<0>(state, k),
-        chart::<1>(state, k),
-        chart::<2>(state, k),
-        chart::<3>(state, k),
-        chart::<4>(state, k),
-    ]
 }

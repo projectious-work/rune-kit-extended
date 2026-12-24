@@ -1,29 +1,57 @@
-//! The pages and appearances of `interfaces.toml`.
+//! The pages, groups and appearances of `interfaces.toml`.
 
-use rune_kit_extended::rune_kit::{Kit, KitExt};
-use rune_kit_extended::view::tokens::Design;
+use rune::Icon;
+use rune_kit_extended::rune_kit::{Kit, glyphs, shell};
+
+use super::kit;
 
 /// A page of the gallery, in navigation order.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Page {
+    /// The tiles of every page.
+    Start,
+    /// A choice of workbenches.
+    Workbench,
+    /// A form.
+    Forms,
+    /// The property inspector.
+    Properties,
+    /// Breadcrumbs, a stepper and pagination.
+    Navigation,
+    /// The command palette.
+    Commands,
+    /// Data states, connection and session notices.
+    States,
+    /// The data grid with 10,000 orders.
+    DataGrid,
+    /// The data grid with rows that arrive in blocks.
+    RemoteGrid,
+    /// Sparklines.
+    Sparklines,
+    /// Four core charts.
+    Charts,
+    /// A chart that grows while it is watched.
+    Live,
+    /// A price chart.
+    Price,
+    /// Five statistical charts.
+    Statistical,
+    /// The plan of a project as a Gantt chart.
+    Planning,
+    /// The same project as a roadmap.
+    Roadmap,
+    /// The same project as a calendar.
+    Calendar,
+    /// The people of the same project.
+    Resources,
+    /// The document viewer.
+    Documents,
     /// The values of this build.
     Overview,
     /// The four plot scenes.
     Plot,
     /// The clip.
     Video,
-    /// Forms, navigation, states and the command palette.
-    Patterns,
-    /// The data grid with 10,000 orders.
-    DataGrid,
-    /// The document viewer.
-    Documents,
-    /// Charts and sparklines.
-    Charts,
-    /// A Gantt chart.
-    Planning,
-    /// A grid with a linked chart and note.
-    Workbench,
     /// A capability area without a component yet.
     Planned(&'static Planned),
 }
@@ -39,65 +67,196 @@ pub struct Planned {
     pub roadmap: &'static str,
 }
 
-macro_rules! planned {
-    ($id:literal, $title:literal, $roadmap:literal) => {
-        Page::Planned(&Planned {
-            id: $id,
-            title: $title,
-            roadmap: $roadmap,
-        })
-    };
-}
+const SCENES: Page = Page::Planned(&Planned {
+    id: "scenes",
+    title: "Scenes and simulation",
+    roadmap: "F-49, F-50, F-51, F-52, F-53, F-54",
+});
 
 /// Every page, in the order of `page`.
-pub const PAGES: [Page; 10] = [
+pub const PAGES: [Page; 23] = [
+    Page::Start,
+    Page::Workbench,
+    Page::Forms,
+    Page::Properties,
+    Page::Navigation,
+    Page::Commands,
+    Page::States,
+    Page::DataGrid,
+    Page::RemoteGrid,
+    Page::Sparklines,
+    Page::Charts,
+    Page::Live,
+    Page::Price,
+    Page::Statistical,
+    Page::Planning,
+    Page::Roadmap,
+    Page::Calendar,
+    Page::Resources,
+    Page::Documents,
     Page::Overview,
     Page::Plot,
     Page::Video,
-    Page::Patterns,
-    Page::DataGrid,
-    Page::Charts,
-    Page::Planning,
-    Page::Documents,
-    Page::Workbench,
-    planned!(
-        "scenes",
-        "Scenes and simulation",
-        "F-49, F-50, F-51, F-52, F-53, F-54"
-    ),
+    SCENES,
 ];
 
+/// A heading of the navigation with its pages.
+#[derive(Debug)]
+pub struct Group {
+    /// The identity used in keys.
+    pub id: &'static str,
+    /// The heading.
+    pub title: &'static str,
+    /// The pages below it, in order.
+    pub pages: &'static [Page],
+}
+
+/// The groups of `interfaces.toml`; the start page stands above them.
+pub const GROUPS: [Group; 7] = [
+    Group {
+        id: "workbenches",
+        title: "Workbenches",
+        pages: &[Page::Workbench],
+    },
+    Group {
+        id: "components",
+        title: "Components",
+        pages: &[
+            Page::Forms,
+            Page::Properties,
+            Page::Navigation,
+            Page::Commands,
+            Page::States,
+        ],
+    },
+    Group {
+        id: "data",
+        title: "Data",
+        pages: &[Page::DataGrid, Page::RemoteGrid],
+    },
+    Group {
+        id: "charts",
+        title: "Charts",
+        pages: &[
+            Page::Sparklines,
+            Page::Charts,
+            Page::Live,
+            Page::Price,
+            Page::Statistical,
+        ],
+    },
+    Group {
+        id: "planning",
+        title: "Planning",
+        pages: &[
+            Page::Planning,
+            Page::Roadmap,
+            Page::Calendar,
+            Page::Resources,
+        ],
+    },
+    Group {
+        id: "documents",
+        title: "Documents",
+        pages: &[Page::Documents],
+    },
+    Group {
+        id: "internals",
+        title: "Under the hood",
+        pages: &[Page::Overview, Page::Plot, Page::Video, SCENES],
+    },
+];
+
+/// What a page says about itself.
+struct About {
+    id: &'static str,
+    title: &'static str,
+    lead: &'static str,
+    icon: &'static Icon,
+}
+
+const fn about(
+    id: &'static str,
+    title: &'static str,
+    icon: &'static Icon,
+    lead: &'static str,
+) -> About {
+    About {
+        id,
+        title,
+        lead,
+        icon,
+    }
+}
+
 impl Page {
-    /// The identity used in keys and recordings.
-    pub fn id(self) -> &'static str {
+    #[rustfmt::skip] // One page to a line reads as the table it is.
+    fn about(self) -> About {
         match self {
-            Page::Overview => "overview",
-            Page::Plot => "plot",
-            Page::Video => "video",
-            Page::Patterns => "patterns",
-            Page::DataGrid => "data-grid",
-            Page::Documents => "documents",
-            Page::Charts => "charts",
-            Page::Planning => "planning",
-            Page::Workbench => "workbench",
-            Page::Planned(p) => p.id,
+            Page::Start => about("start", "Start", &glyphs::SPARKLE, "Every component of rune-kit-extended."),
+            Page::Workbench => about("workbench", "Workbenches", &shell::INSPECTOR, "Several components that follow one selection."),
+            Page::Forms => about("forms", "Forms", &glyphs::CIRCLE_CHECK, "A form with rules, a dependent field and a check by the host."),
+            Page::Properties => about("properties", "Properties", &glyphs::CURSOR_TEXT, "The settings of one part or of several at once."),
+            Page::Navigation => about("navigation", "Navigation", &glyphs::ARROW_RIGHT, "Ways through a path, through steps and through long lists."),
+            Page::Commands => about("commands", "Command palette", &glyphs::KEYBOARD, "Every command in one searchable list."),
+            Page::States => about("states", "States and notices", &glyphs::WARNING, "What a view says while data are missing or changes are not saved."),
+            Page::DataGrid => about("data-grid", "Local data grid", &glyphs::FILE_TEXT, "10,000 orders to sort, filter, group, edit and export."),
+            Page::RemoteGrid => about("data-grid-remote", "Remote data grid", &glyphs::FOLDER_OPEN, "100,000 orders that arrive in blocks when the server answers."),
+            Page::Sparklines => about("sparklines", "Sparklines", &glyphs::DASH, "A trend in the height of a line of text."),
+            Page::Charts => about("charts", "Core charts", &glyphs::STAR, "Lines, areas, bars and points with values that can be read."),
+            Page::Live => about("live", "Live chart", &glyphs::CLOCK, "A chart that follows its newest sample until you look back."),
+            Page::Price => about("price", "Price chart", &glyphs::CHEVRON_UP, "Candles, volume and averages of a made-up share."),
+            Page::Statistical => about("statistical", "Statistical charts", &glyphs::FILE_IMAGE, "Distributions, differences and causes."),
+            Page::Planning => about("planning", "Plan", &glyphs::COPY, "Tasks and their dependencies over time, changed by hand or keyboard."),
+            Page::Roadmap => about("roadmap", "Roadmap", &glyphs::FIT, "The same project by phase, over months."),
+            Page::Calendar => about("calendar", "Calendar", &glyphs::CALENDAR, "The same project by day."),
+            Page::Resources => about("resources", "Resources", &glyphs::EYE, "Who works how much, and who has too much to do."),
+            Page::Documents => about("documents", "Documents", &glyphs::FILE, "A Markdown document with outline, search, charts and plans."),
+            Page::Overview => about("overview", "Build and computer", &glyphs::INFO, "What this build is and how it draws."),
+            Page::Plot => about("plot", "Plot trial", &glyphs::FILE_CODE, "Four plot scenes to zoom, pan and drag."),
+            Page::Video => about("video", "Video", &glyphs::TRIANGLE_RIGHT, "A short clip without sound."),
+            Page::Planned(p) => about(p.id, p.title, &glyphs::FOLDER, "Scenes in three dimensions, simulation and games."),
         }
     }
 
-    /// The title in the navigation and the header.
+    /// The identity used in keys and recordings.
+    pub fn id(self) -> &'static str {
+        self.about().id
+    }
+
+    /// The title in the navigation and above the page.
     pub fn title(self) -> &'static str {
-        match self {
-            Page::Overview => "Overview",
-            Page::Plot => "Plot trial",
-            Page::Video => "Video",
-            Page::Patterns => "Forms and patterns",
-            Page::DataGrid => "Data grid",
-            Page::Documents => "Documents",
-            Page::Charts => "Charts",
-            Page::Planning => "Planning",
-            Page::Workbench => "Workbenches",
-            Page::Planned(p) => p.title,
-        }
+        self.about().title
+    }
+
+    /// One sentence below the title.
+    pub fn lead(self) -> &'static str {
+        self.about().lead
+    }
+
+    /// The icon in the navigation and on the start page.
+    pub fn icon(self) -> &'static Icon {
+        self.about().icon
+    }
+
+    /// The group whose heading it stands below.
+    pub fn group(self) -> Option<&'static Group> {
+        GROUPS.iter().find(|group| group.pages.contains(&self))
+    }
+
+    /// Whether the page fills the height of the window instead of scrolling.
+    pub fn fills(self) -> bool {
+        matches!(
+            self,
+            Page::Workbench
+                | Page::DataGrid
+                | Page::RemoteGrid
+                | Page::Planning
+                | Page::Roadmap
+                | Page::Calendar
+                | Page::Resources
+                | Page::Documents
+        )
     }
 
     /// The page with this identity.
@@ -106,20 +265,21 @@ impl Page {
     }
 }
 
-/// An appearance of `interfaces.toml`.
+/// An appearance that the gallery draws.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Appearance {
-    /// The light neutral Kit with more contrast.
+    /// The light Kit.
     Light,
-    /// The dark neutral Kit with more contrast.
+    /// The dark Kit.
     Dark,
 }
 
 impl Appearance {
-    /// Both, in the order of the control.
+    /// Both.
+    #[allow(dead_code)] // Used by the tests.
     pub const ALL: [Appearance; 2] = [Appearance::Light, Appearance::Dark];
 
-    /// The identity used in keys and recordings.
+    /// The identity used in recordings.
     pub fn id(self) -> &'static str {
         match self {
             Appearance::Light => "light",
@@ -127,31 +287,44 @@ impl Appearance {
         }
     }
 
-    /// The label of the control.
-    pub fn title(self) -> &'static str {
+    /// The neutral Kit of this appearance.
+    #[allow(dead_code)] // Used by the tests.
+    pub fn kit(self) -> Kit {
+        kit::neutral(self == Appearance::Dark)
+    }
+}
+
+/// What the user chose: one appearance, or that of the system.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Choice {
+    /// As the computer or browser says.
+    #[default]
+    System,
+    /// Always light.
+    Light,
+    /// Always dark.
+    Dark,
+}
+
+impl Choice {
+    /// All, in the order of the control.
+    pub const ALL: [Choice; 3] = [Choice::System, Choice::Light, Choice::Dark];
+
+    /// The identity used in keys.
+    pub fn id(self) -> &'static str {
         match self {
-            Appearance::Light => "Light",
-            Appearance::Dark => "Dark",
+            Choice::System => "system",
+            Choice::Light => "light",
+            Choice::Dark => "dark",
         }
     }
 
-    /// The Kit that every color, size and font comes from (`GAL-010`), with the design layer
-    /// attached. The plain neutral Kit draws the edges of controls almost in the color of the
-    /// background; here they reach a contrast of 3 to 1 and texts 4.5 to 1.
-    pub fn kit(self) -> Kit {
-        let kit = Kit::neutral(self == Appearance::Dark).increased_contrast();
-        let mut design = Design::derive(&kit);
-        // The stronger of the gallery's own edge and the one of the layer: each falls short of
-        // 3 to 1 in one of the appearances.
-        let own = kit.c.icon_muted.mix(kit.c.bg_base, 0.3);
-        let neutral = design.state.control_edge;
-        let dark = self == Appearance::Dark;
-        let edge = if (neutral.luminance() > own.luminance()) == dark {
-            neutral
-        } else {
-            own
-        };
-        design.state.control_edge = edge;
-        design.apply(kit)
+    /// The label of the control.
+    pub fn title(self) -> &'static str {
+        match self {
+            Choice::System => "System",
+            Choice::Light => "Light",
+            Choice::Dark => "Dark",
+        }
     }
 }

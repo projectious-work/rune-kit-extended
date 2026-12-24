@@ -1,0 +1,363 @@
+//! The open page: the start page with its tiles, a component page with its examples, one example
+//! alone, or a component that fills the window.
+
+use super::catalog::{Example, examples, planned};
+use super::pages::{GROUPS, PAGES, Page};
+use super::shell::go;
+use super::{Gallery, plot_view, space};
+use rune::{Color, Cx, El, ScrollSpec, TextStyle, Tx, col, el, icon, row, text};
+use rune_kit::{Button, ButtonVariant, ControlSize, IconButton, IconButtonVariant, Kit, glyphs};
+
+/// A title: the body text, larger.
+fn title(k: &Kit, key: &str, words: &str, scale: f32) -> El {
+    let style = TextStyle {
+        size: k.ty.body.size * scale,
+        line_height: k.ty.body.line_height * scale,
+        weight: k.ty.body_medium.weight,
+        ..k.ty.body
+    };
+    text(words.to_owned())
+        .key(key.to_owned())
+        .role("heading")
+        .font(style)
+        .color(k.c.text_base)
+}
+
+fn lead(k: &Kit, words: &str) -> El {
+    text(words.to_owned())
+        .font(k.ty.body)
+        .color(k.c.text_muted)
+        .wrap()
+}
+
+/// Where the page stands: its group, and above an example the page.
+fn trail(k: &Kit, page: Page, example: bool) -> El {
+    let small = |words: &str| {
+        text(words.to_owned())
+            .font(k.ty.small)
+            .color(k.c.text_muted)
+            .single_line()
+    };
+    let group = page.group().map_or("", |group| group.title);
+    let mut trail = row()
+        .key("trail")
+        .gap(space::XS)
+        .center_y()
+        .child(small(group));
+    if example {
+        let parent = Button::new(page.title())
+            .variant(ButtonVariant::Ghost)
+            .control_size(ControlSize::Small)
+            .press_on_return(true)
+            .on_press(move |s: &mut Gallery, tx: &mut Tx| go(s, tx, page, None))
+            .build(k)
+            .key("trail/page");
+        trail = trail
+            .child(icon(&glyphs::CHEVRON_RIGHT, space::ICON).color(k.c.icon_muted))
+            .child(parent);
+    }
+    trail
+}
+
+/// The pages before and after the open one in the navigation.
+fn around(page: Page) -> [Option<Page>; 2] {
+    let at = PAGES.iter().position(|&p| p == page).unwrap_or(0);
+    [
+        at.checked_sub(1).map(|i| PAGES[i]),
+        PAGES.get(at + 1).copied(),
+    ]
+}
+
+/// Links to the page before and after, below a page that scrolls.
+fn neighbours(k: &Kit, page: Page) -> El {
+    let link = |to: Option<Page>, forward: bool| match to {
+        None => el(),
+        Some(to) => {
+            let glyph = if forward {
+                &glyphs::CHEVRON_RIGHT
+            } else {
+                &glyphs::CHEVRON_LEFT
+            };
+            let glyph = icon(glyph, space::ICON).color(k.c.icon_muted);
+            let button = Button::new(to.title()).variant(ButtonVariant::Neutral);
+            let button = if forward {
+                button.trailing(glyph)
+            } else {
+                button.leading(glyph)
+            };
+            button
+                .press_on_return(true)
+                .on_press(move |s: &mut Gallery, tx: &mut Tx| go(s, tx, to, None))
+                .build(k)
+                .role("link")
+                .label(if forward {
+                    format!("Next page: {}", to.title())
+                } else {
+                    format!("Previous page: {}", to.title())
+                })
+                .key(if forward {
+                    "page-next"
+                } else {
+                    "page-previous"
+                })
+        }
+    };
+    let [before, after] = around(page);
+    row()
+        .key("neighbours")
+        .w_full()
+        .pt(space::M)
+        .justify_between()
+        .child(link(before, false))
+        .child(link(after, true))
+}
+
+/// The same as two small buttons, for a page that fills the window.
+fn steps(k: &Kit, page: Page) -> El {
+    let button = |to: Option<Page>, forward: bool| {
+        let (glyph, key, words) = if forward {
+            (&glyphs::CHEVRON_RIGHT, "page-next", "Next page")
+        } else {
+            (&glyphs::CHEVRON_LEFT, "page-previous", "Previous page")
+        };
+        let label = to.map_or_else(|| words.to_owned(), |to| format!("{words}: {}", to.title()));
+        IconButton::new(glyph)
+            .label(label)
+            .variant(IconButtonVariant::Ghost)
+            .control_size(ControlSize::Small)
+            .disabled(to.is_none())
+            .on_press(move |s: &mut Gallery, tx: &mut Tx| {
+                if let Some(to) = to {
+                    go(s, tx, to, None);
+                }
+            })
+            .build(k)
+            .press_on_return()
+            .key(key)
+    };
+    let [before, after] = around(page);
+    row()
+        .child(button(before, false))
+        .child(button(after, true))
+}
+
+/// An example in its frame, below its name and the button that opens it alone.
+fn framed(state: &Gallery, k: &Kit, page: Page, example: &'static Example) -> El {
+    let open = Button::new("Open")
+        .variant(ButtonVariant::Ghost)
+        .control_size(ControlSize::Small)
+        .press_on_return(true)
+        .on_press(move |s: &mut Gallery, tx: &mut Tx| go(s, tx, page, Some(example.id)))
+        .build(k)
+        .label(format!("Open {}", example.title))
+        .key(format!("open/{}", example.id));
+    let head = row()
+        .w_full()
+        .gap(space::M)
+        .center_y()
+        .justify_between()
+        .child(title(
+            k,
+            &format!("name/{}", example.id),
+            example.title,
+            1.1,
+        ))
+        .child(open);
+    col()
+        .key(format!("example/{}", example.id))
+        .w_full()
+        .gap(space::S)
+        .child(head)
+        .child(frame(k, example.view(state, k)))
+}
+
+fn frame(k: &Kit, body: El) -> El {
+    col()
+        .w_full()
+        .padding(space::XL)
+        .radius(k.radius.lg)
+        .border(1.0, k.c.border_muted)
+        .child(body)
+}
+
+/// A component page: trail, title, sentence, the examples and the pages around it.
+fn component(state: &Gallery, k: &Kit, page: Page) -> El {
+    let all = examples(page);
+    let alone = state
+        .example()
+        .and_then(|id| all.iter().find(|e| e.id == id));
+    let name = alone.map_or(page.title(), |e| e.title);
+    let head = col()
+        .w_full()
+        .gap(space::XS)
+        .child(trail(k, page, alone.is_some()))
+        .child(title(k, "page-title", name, 1.9))
+        .child(lead(k, page.lead()));
+    let body = col().w_full().gap(space::XXL).child(head);
+    let body = match (alone, page) {
+        (Some(example), _) => body.child(frame(k, example.view(state, k))),
+        (None, Page::Planned(p)) => body.child(planned(k, p.roadmap)),
+        (None, _) => body.children(all.iter().map(|e| framed(state, k, page, e))),
+    };
+    body.child(neighbours(k, page))
+}
+
+fn tile(k: &Kit, page: Page) -> El {
+    let count = examples(page).len();
+    let mut head = row()
+        .w_full()
+        .center_y()
+        .justify_between()
+        .child(icon(page.icon(), space::ICON_TILE).color(k.c.text_base));
+    if count > 0 {
+        let words = if count == 1 {
+            "1 example".to_owned()
+        } else {
+            format!("{count} examples")
+        };
+        head = head.child(text(words).font(k.ty.small).color(k.c.text_muted));
+    }
+    col()
+        .key(format!("tile/{}", page.id()))
+        .role("link")
+        .label(page.title())
+        .focusable(true)
+        .press_on_return()
+        .w(0.0)
+        .grow(1.0)
+        .min_w(0.0)
+        .padding(space::L)
+        .gap(space::S)
+        .radius(k.radius.lg)
+        .border(1.0, k.c.border_muted)
+        .hover(k.c.hover)
+        .on_press(move |s: &mut Gallery, tx: &mut Tx| go(s, tx, page, None))
+        .child(head)
+        .child(
+            text(page.title())
+                .font(k.ty.body_medium)
+                .color(k.c.text_base)
+                .single_line(),
+        )
+        .child(
+            text(page.lead())
+                .font(k.ty.small)
+                .color(k.c.text_muted)
+                .wrap(),
+        )
+}
+
+/// The start page: every group with a tile of each page. `width` is the room for the tiles.
+fn start(k: &Kit, width: f32) -> El {
+    let columns = (((width + space::M) / (space::TILE + space::M)) as usize).clamp(1, 4);
+    let head = col()
+        .w_full()
+        .gap(space::XS)
+        .child(title(k, "page-title", "rune-kit-extended", 1.9))
+        .child(lead(
+            k,
+            "Components on top of Rune Kit for data, charts, plans and documents, to try by pointer and keyboard.",
+        ));
+    let groups = GROUPS.iter().map(|group| {
+        let rows = group.pages.chunks(columns).map(|pages| {
+            // Empty places keep the tiles of the last row as wide as the others.
+            let blank = || el().w(0.0).grow(1.0).min_w(0.0).px(space::L);
+            let empty = (pages.len()..columns).map(|_| blank().border(1.0, Color::TRANSPARENT));
+            row()
+                .w_full()
+                .gap(space::M)
+                .items_stretch()
+                .children(pages.iter().map(|&page| tile(k, page)))
+                .children(empty)
+        });
+        col()
+            .w_full()
+            .gap(space::M)
+            .child(title(k, &format!("group/{}", group.id), group.title, 1.1))
+            .children(rows)
+    });
+    col()
+        .w_full()
+        .gap(space::XXL)
+        .child(head)
+        .children(groups.collect::<Vec<_>>())
+}
+
+/// The head of a page that fills the window: one line, so that the component has the room.
+fn slim(k: &Kit, page: Page) -> El {
+    row()
+        .key("head")
+        .w_full()
+        .gap(space::M)
+        .center_y()
+        .child(title(k, "page-title", page.title(), 1.25).single_line())
+        .child(
+            text(page.lead())
+                .font(k.ty.small)
+                .color(k.c.text_muted)
+                .truncate()
+                .w(0.0)
+                .grow(1.0)
+                .min_w(0.0),
+        )
+        .child(steps(k, page))
+}
+
+/// The component of a page that fills the window.
+fn whole(state: &Gallery, cx: &mut Cx<Gallery>, k: &Kit, page: Page) -> El {
+    match page {
+        Page::DataGrid => super::parts::grid_page(state, k),
+        Page::RemoteGrid => super::remote::page(state, k),
+        Page::Documents => super::parts::document_page(state, k),
+        Page::Workbench => super::workbench::page(state, k, cx.window_size().0),
+        _ => super::planning::page(state, k),
+    }
+}
+
+/// The open page as the main region of the window. `room` is the width beside the navigation.
+pub fn content(state: &Gallery, cx: &mut Cx<Gallery>, k: &Kit, room: f32) -> El {
+    let page = state.page();
+    let side = if room < space::NARROW {
+        space::L
+    } else {
+        space::XXL
+    };
+    let region = col()
+        .key(format!("page/{}", page.id()))
+        .role("region")
+        .label(page.title())
+        .focusable(true)
+        .w_full()
+        .grow(1.0)
+        .min_h(0.0);
+    let region = if page.fills() {
+        region
+            .padding(space::L)
+            .gap(space::M)
+            .child(slim(k, page))
+            .child(whole(state, cx, k, page))
+    } else if page == Page::Plot {
+        // The plots need the whole width.
+        region
+            .padding(space::L)
+            .gap(space::M)
+            .scroll(ScrollSpec::default())
+            .child(slim(k, page))
+            .child(plot_view::page(state, k))
+    } else {
+        let (body, most) = match page {
+            Page::Start => (
+                start(k, (room - 2.0 * side).min(space::START)),
+                space::START,
+            ),
+            _ => (component(state, k, page), space::PAGE),
+        };
+        region
+            .px(side)
+            .py(space::XXL)
+            .items_center()
+            .scroll(ScrollSpec::default())
+            .child(col().w_full().max_w(most).child(body))
+    };
+    region.focus_ring(2.0, -2.0, k.c.border_focus)
+}

@@ -11,7 +11,7 @@ use rune_kit_extended::model::grid::{
     RowSource, ViewConfig,
 };
 use rune_kit_extended::model::time::Date;
-use rune_kit_extended::rune_kit::{Button, Checkbox, Kit, SegmentedControl};
+use rune_kit_extended::rune_kit::{Button, Checkbox, Kit};
 use rune_kit_extended::view::document::{
     DocumentEvent, DocumentLimits, DocumentOutline, DocumentSearch, DocumentState, DocumentView,
 };
@@ -21,7 +21,7 @@ use rune_kit_extended::view::grid::{
 };
 
 use super::Gallery;
-use super::remote::{self, Remote};
+use super::remote::Remote;
 use super::space;
 
 /// How many orders the grid holds.
@@ -125,8 +125,6 @@ pub struct Parts {
     said: String,
     document: DocumentState,
     linked: String,
-    /// Whether the page `data-grid` shows the remote rows.
-    is_remote: bool,
     remote: Remote,
 }
 
@@ -147,7 +145,6 @@ impl Parts {
             said: "Nothing happened yet".into(),
             document,
             linked: "No link followed yet".into(),
-            is_remote: false,
             remote: Remote::new(),
         }
     }
@@ -242,35 +239,14 @@ fn orders_table() -> DataGrid<Gallery, Orders> {
 
 /// Hands a paste of the window to the grid of the page.
 pub fn paste(state: &mut Gallery, text: &str, tx: &mut rune::Tx) {
-    // The remote rows are only read.
-    if state.parts.is_remote {
-        return;
-    }
     orders_table().take_paste(state, text, tx);
-}
-
-/// The control that chooses where the rows of the page come from.
-fn source(state: &Gallery, k: &Kit) -> El {
-    let chosen = Some(usize::from(state.parts.is_remote));
-    SegmentedControl::new(&["Local", "Remote"], chosen)
-        .label("Source of the rows")
-        .key("orders/source")
-        .width(Some(170.0))
-        .segment_key(0, "orders/source/local".to_owned())
-        .segment_key(1, "orders/source/remote".to_owned())
-        .on_pick(|s: &mut Gallery, i, _| s.parts.is_remote = i == 1)
-        .build(k)
 }
 
 /// The page `data-grid`.
 pub fn grid_page(state: &Gallery, k: &Kit) -> El {
-    if state.parts.is_remote {
-        return remote::page(state, k, source(state, k));
-    }
     let report = orders_reported;
     let grouped = !state.parts.grid.config().group.is_empty();
     let switches = row().gap(space::L).items_center().children([
-        source(state, k),
         Checkbox::new(state.parts.accepts)
             .label("Host accepts changes")
             .on_toggle(|s: &mut Gallery| s.parts.accepts = !s.parts.accepts)

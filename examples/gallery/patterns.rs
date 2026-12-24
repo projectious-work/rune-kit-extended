@@ -1,4 +1,4 @@
-//! The page `patterns`: an order form, properties, navigation, data states, connection and session notices and
+//! The examples of the group "Components": an order form, properties, navigation, data states, connection and session notices and
 //! the command palette. The gallery is the host: every answer comes from a button, never from a
 //! clock or a network.
 
@@ -18,10 +18,9 @@ use rune_kit_extended::view::patterns::{
 };
 
 use super::pages::{Appearance, Page};
+use super::shell::go;
 use super::{Gallery, inspector, space};
 
-/// The widest a section grows, so that lines stay short in a wide window.
-const WIDTH: f32 = 720.0;
 /// The height of the data box; it stays while the state changes, so that nothing below jumps.
 const DATA_HEIGHT: f32 = 200.0;
 const ROWS: usize = 5;
@@ -92,7 +91,7 @@ struct Session {
     said: String,
 }
 
-/// The state of the page.
+/// The state of the examples.
 pub struct Patterns {
     order: Order,
     navigation: Navigation,
@@ -354,24 +353,26 @@ impl Patterns {
     }
 }
 
-/// Runs a command and brings the section it changes into view.
+/// Runs a command, opens the page that it changes and brings the example into view.
 fn run(s: &mut Gallery, id: &str, tx: &mut Tx) {
     let p = &mut s.patterns;
-    let section = match id {
+    let (page, example) = match id {
         "place" => {
-            match p.order.event(FormEvent::Submit) {
-                Some(field) => reveal(tx, &format!("order/{field}")),
-                None => reveal(tx, "pat/order"),
+            let field = p.order.event(FormEvent::Submit);
+            go(s, tx, Page::Forms, None);
+            match field {
+                Some(field) => reveal(tx, Page::Forms, &format!("order/{field}")),
+                None => reveal(tx, Page::Forms, "example/order"),
             }
             return;
         }
         "clear" => {
             p.order.reset();
-            "order"
+            (Page::Forms, "order")
         }
         "delete" => {
             p.session.said = "Order deleted".into();
-            "session"
+            (Page::States, "session")
         }
         "loading" | "failed" => {
             p.data = if id == "loading" {
@@ -379,19 +380,19 @@ fn run(s: &mut Gallery, id: &str, tx: &mut Tx) {
             } else {
                 Data::Failed
             };
-            "data"
+            (Page::States, "data")
         }
         "offline" => {
             p.session.connect(ConnectionState::Offline);
-            "session"
+            (Page::States, "connection")
         }
         "conflicts" => {
             p.session.conflicts = conflicts();
-            "session"
+            (Page::States, "session")
         }
         "expire" => {
             p.session.expired = true;
-            "session"
+            (Page::States, "session")
         }
         "appearance" => {
             let next = match s.appearance() {
@@ -403,12 +404,13 @@ fn run(s: &mut Gallery, id: &str, tx: &mut Tx) {
         }
         _ => return,
     };
-    reveal(tx, &format!("pat/{section}"));
+    go(s, tx, page, None);
+    reveal(tx, page, &format!("example/{example}"));
 }
 
 /// Scrolls the page, and nothing else, until the element shows.
-fn reveal(tx: &mut Tx, key: &str) {
-    tx.scroll_into_view_in(format!("page/{}", Page::Patterns.id()), key.to_owned());
+fn reveal(tx: &mut Tx, page: Page, key: &str) {
+    tx.scroll_into_view_in(format!("page/{}", page.id()), key.to_owned());
 }
 
 /// What the form reports. The form itself brings the field that stops a submit into view.
@@ -416,9 +418,10 @@ fn form_event(s: &mut Gallery, event: FormEvent, _: &mut Tx) {
     s.patterns.order.event(event);
 }
 
-/// The window's keys: Ctrl+K, or Cmd+K, opens the command palette on this page.
+/// Ctrl+K, or Cmd+K, opens the command palette on the pages of the group "Components".
 pub fn on_key(state: &mut Gallery, event: &KeyEvent, _: &mut Tx) -> bool {
-    let opens = event.is_command('k') && state.page() == Page::Patterns;
+    let components = state.page().group().is_some_and(|g| g.id == "components");
+    let opens = event.is_command('k') && components;
     if opens {
         state.patterns.palette.open();
     }
@@ -476,24 +479,17 @@ pub(super) fn note(k: &Kit, key: &str, content: &str) -> El {
     words(k, content).key(key.to_owned()).role("status")
 }
 
-pub(super) fn section(k: &Kit, id: &str, title: &str, children: Vec<El>) -> El {
+/// The parts of an example, one below the other.
+pub(super) fn section(children: Vec<El>) -> El {
     col()
-        .key(format!("pat/{id}"))
         .self_stretch()
         .gap(space::M)
         .items_start()
-        .pt(space::L)
-        .border_sides([1.0, 0.0, 0.0, 0.0], k.c.border_muted)
-        .child(
-            text(title.to_owned())
-                .role("heading")
-                .font(k.ty.body_medium)
-                .color(k.c.text_base),
-        )
         .children(children)
 }
 
-fn order_section(state: &Gallery, k: &Kit) -> El {
+/// The example `order`.
+pub(super) fn order(state: &Gallery, k: &Kit) -> El {
     let order = &state.patterns.order;
     let mut children = Vec::new();
     if let Some(form) = &order.form {
@@ -514,7 +510,7 @@ fn order_section(state: &Gallery, k: &Kit) -> El {
     }));
     children.push(buttons(actions));
     children.push(note(k, "pat/order/said", &order.said));
-    section(k, "order", "New order", children)
+    section(children)
 }
 
 fn crumbs(depth: usize) -> Vec<Crumb> {
@@ -599,20 +595,23 @@ fn order_rows(page: usize, k: &Kit) -> El {
     col().gap(space::XS).children(lines)
 }
 
-fn navigation_section(state: &Gallery, k: &Kit) -> El {
-    let navigation = &state.patterns.navigation;
-    let pages = Pagination::new("pat/pages", navigation.page, PAGES_OF_ORDERS)
+/// The example `breadcrumbs`.
+pub(super) fn breadcrumbs(state: &Gallery, k: &Kit) -> El {
+    section(vec![path(&state.patterns.navigation, k)])
+}
+
+/// The example `stepper`.
+pub(super) fn stepper(state: &Gallery, k: &Kit) -> El {
+    section(steps(state.patterns.navigation.step, k).into())
+}
+
+/// The example `pagination`.
+pub(super) fn pagination(state: &Gallery, k: &Kit) -> El {
+    let page = state.patterns.navigation.page;
+    let pages = Pagination::new("pat/pages", page, PAGES_OF_ORDERS)
         .on_select(|s: &mut Gallery, page, _| s.patterns.navigation.page = page)
         .build(k);
-    let [stepper, moves] = steps(navigation.step, k);
-    let children = vec![
-        path(navigation, k),
-        stepper,
-        moves,
-        order_rows(navigation.page, k),
-        pages,
-    ];
-    section(k, "navigation", "Navigation", children)
+    section(vec![order_rows(page, k), pages])
 }
 
 fn data_content(state: &Gallery, k: &Kit) -> El {
@@ -638,7 +637,8 @@ fn data_content(state: &Gallery, k: &Kit) -> El {
     panel.build(k).grow(1.0)
 }
 
-fn data_section(state: &Gallery, k: &Kit) -> El {
+/// The example `data`.
+pub(super) fn data_states(state: &Gallery, k: &Kit) -> El {
     let titles = DATA.map(|d| d.2);
     let selected = DATA.iter().position(|d| d.0 == state.patterns.data);
     let mut control = SegmentedControl::new(&titles, selected)
@@ -667,7 +667,7 @@ fn data_section(state: &Gallery, k: &Kit) -> El {
             s.patterns.data = Data::Ready;
         }));
     }
-    section(k, "data", "Data states", children)
+    section(children)
 }
 
 fn connection_and_save(session: &Session, k: &Kit) -> Vec<El> {
@@ -752,9 +752,15 @@ fn expiry(session: &Session, k: &Kit) -> El {
         .build(k)
 }
 
-fn session_section(state: &Gallery, k: &Kit) -> El {
+/// The example `connection`.
+pub(super) fn connection(state: &Gallery, k: &Kit) -> El {
+    section(connection_and_save(&state.patterns.session, k))
+}
+
+/// The example `session`: conflicts, a refused action and an expired session.
+pub(super) fn session(state: &Gallery, k: &Kit) -> El {
     let session = &state.patterns.session;
-    let mut children = connection_and_save(session, k);
+    let mut children = Vec::new();
     let list = ConflictList::new("pat/conflicts", &session.conflicts)
         .on_decide(|s: &mut Gallery, event, _| s.patterns.session.decide(&event))
         .build(k);
@@ -773,13 +779,13 @@ fn session_section(state: &Gallery, k: &Kit) -> El {
     children.extend(permission(session, k));
     children.push(expiry(session, k));
     children.push(note(k, "pat/session/said", &session.said));
-    section(k, "session", "Connection and session", children)
+    section(children)
 }
 
-/// The page `patterns`.
-pub fn page(state: &Gallery, k: &Kit) -> El {
+/// The example `palette`: the button that opens it. The palette itself lies over the window.
+pub(super) fn commands_intro(_: &Gallery, k: &Kit) -> El {
     let open = button(k, "pat/commands", "Commands", |s| s.patterns.palette.open());
-    let intro = col().self_stretch().gap(space::S).items_start().children([
+    section(vec![
         words(
             k,
             "Made-up data. Buttons that start with Host answer for a server.",
@@ -790,13 +796,5 @@ pub fn page(state: &Gallery, k: &Kit) -> El {
                 .font(k.ty.small)
                 .color(k.c.text_muted),
         ]),
-    ]);
-    col().w_full().max_w(WIDTH).gap(space::XL).children([
-        intro,
-        order_section(state, k),
-        inspector::view(state, k),
-        navigation_section(state, k),
-        data_section(state, k),
-        session_section(state, k),
     ])
 }

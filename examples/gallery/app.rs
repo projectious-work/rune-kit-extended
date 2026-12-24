@@ -4,10 +4,13 @@
 // A test build uses a part of what `main.rs` uses.
 #![cfg_attr(test, allow(dead_code, unused_imports))]
 
+mod browser;
+mod catalog;
 mod charts;
 mod data;
 mod dates;
 mod inspector;
+mod kit;
 mod live_demo;
 mod log;
 mod overview;
@@ -22,6 +25,7 @@ mod recording;
 mod remote;
 mod shell;
 mod space;
+mod stage;
 mod standard;
 mod statistics;
 mod video;
@@ -30,27 +34,29 @@ mod video_view;
 mod web;
 mod workbench;
 
+use std::cell::{Cell, RefCell};
 use std::time::Duration;
 
 // The names the tests, the window and the browser build use; each uses a part.
 #[allow(unused_imports)]
 pub use log::{Info, Log, Report};
 #[allow(unused_imports)]
-pub use pages::{Appearance, PAGES, Page};
-#[allow(unused_imports)]
-pub use patterns::on_key;
+pub use pages::{Appearance, Choice, PAGES, Page};
 #[allow(unused_imports)]
 pub use platform::file_name;
 pub use plots::{Move, Plots, Scene};
 #[allow(unused_imports)]
 pub use recording::{Frame, Outcome, Reason, Recorder, redact};
 #[allow(unused_imports)]
+pub use space::BAR;
+#[allow(unused_imports)]
 pub use workbench::{Slot, Workbench};
 
 use plots::Decided;
 use rune::time::Instant;
-use rune::{Cx, El, ScrollSpec, Tx, col, el, row};
+use rune::{ColorScheme, Cx, El, KeyEvent, TextEdit, Tx, col, el, row};
 use rune_kit_extended::model::plot::{PlotEvent, PlotInput, Viewport};
+use rune_kit_extended::rune_kit::Kit;
 use serde_json::json;
 use standard::{Does, Motion, Run, STEPS, Step};
 use video::{Control, Stop, Video};
@@ -79,7 +85,22 @@ struct Shown {
 /// The whole state of the gallery.
 pub struct Gallery {
     page: Page,
-    appearance: Appearance,
+    /// The example that stands alone, if one does.
+    example: Option<&'static str>,
+    choice: Choice,
+    /// Whether the computer or browser asks for dark, as the last view read it.
+    system_dark: Cell<bool>,
+    kit_of: fn(bool) -> Kit,
+    /// `None` until the user shows or hides the navigation: it follows the window's width.
+    navigation: Option<bool>,
+    zoom: f32,
+    less_motion: bool,
+    search: TextEdit,
+    /// How the last view was drawn (`GAL-003`).
+    drawing: Cell<&'static str>,
+    /// The address that the browser shows.
+    #[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
+    address: RefCell<String>,
     plots: Plots,
     parts: parts::Parts,
     patterns: patterns::Patterns,
@@ -104,11 +125,20 @@ impl Default for Gallery {
 }
 
 impl Gallery {
-    /// The gallery as it starts: the overview, in light appearance, recording nothing.
+    /// The gallery as it starts: the start page, in the system's appearance, recording nothing.
     pub fn new() -> Gallery {
         Gallery {
-            page: Page::Overview,
-            appearance: Appearance::Light,
+            page: Page::Start,
+            example: None,
+            choice: Choice::System,
+            system_dark: Cell::new(false),
+            kit_of: kit::neutral,
+            navigation: None,
+            zoom: space::ZOOM,
+            less_motion: false,
+            search: TextEdit::new(""),
+            drawing: Cell::new("Unknown"),
+            address: RefCell::new(String::new()),
             plots: Plots::new(),
             parts: parts::Parts::new(),
             patterns: patterns::Patterns::new(),
@@ -133,8 +163,7 @@ impl Gallery {
         self.log.start(standard_test, host);
         self.test = standard_test.then(Run::default);
         self.log.event("page", json!({ "page": self.page.id() }));
-        self.log
-            .event("appearance", json!({ "appearance": self.appearance.id() }));
+        self.log_appearance();
         for code in self.plots.refused() {
             self.log.event("error", json!({ "code": code }));
         }
@@ -168,24 +197,167 @@ impl Gallery {
 
     /// Shows a page.
     pub fn set_page(&mut self, page: Page) {
+        self.open(page, None);
+    }
+
+    /// Shows a page, or one of its examples alone.
+    pub fn open(&mut self, page: Page, example: Option<&'static str>) {
+        self.example = example;
         if page != self.page {
             self.page = page;
+            self.planning.show(page);
             self.log.event("page", json!({ "page": page.id() }));
         }
     }
 
-    /// The selected appearance.
+    /// The example that stands alone, if one does.
+    #[allow(dead_code)] // Used by the tests.
+    pub fn example(&self) -> Option<&'static str> {
+        self.example
+    }
+
+    /// The page and example as the address of a browser names them.
+    #[allow(dead_code)] // Used by the tests and in a browser.
+    pub fn address(&self) -> String {
+        match self.example {
+            Some(example) => format!("{}/{example}", self.page.id()),
+            None => self.page.id().to_owned(),
+        }
+    }
+
+    /// Opens what an address names; an unknown one changes nothing.
+    #[allow(dead_code)] // Used by the tests and in a browser.
+    pub fn open_address(&mut self, address: &str) {
+        let (page, example) = address
+            .split_once('/')
+            .map_or((address, None), |(p, e)| (p, Some(e)));
+        if let Some(page) = Page::from_id(page) {
+            let found = catalog::examples(page)
+                .iter()
+                .find(|e| Some(e.id) == example);
+            self.open(page, found.map(|e| e.id));
+        }
+    }
+
+    /// Opens the page that the browser's address names.
+    #[cfg(target_arch = "wasm32")]
+    pub fn open_browser_address(&mut self) {
+        if let Some(address) = browser::fragment() {
+            self.open_address(&address);
+        }
+    }
+
+    /// The appearance that is drawn.
     pub fn appearance(&self) -> Appearance {
-        self.appearance
+        match self.choice {
+            Choice::Light => Appearance::Light,
+            Choice::Dark => Appearance::Dark,
+            Choice::System if self.system_dark.get() => Appearance::Dark,
+            Choice::System => Appearance::Light,
+        }
+    }
+
+    /// What the user chose.
+    pub fn choice(&self) -> Choice {
+        self.choice
+    }
+
+    /// The Kit of the appearance that is drawn.
+    pub fn kit(&self) -> Kit {
+        (self.kit_of)(self.appearance() == Appearance::Dark)
+    }
+
+    /// Draws the gallery with another Kit; the function gets whether it is to be dark.
+    #[allow(dead_code)] // For a repository that shows the gallery in its own look.
+    pub fn set_kit(&mut self, kit_of: fn(bool) -> Kit) {
+        self.kit_of = kit_of;
+    }
+
+    fn log_appearance(&self) {
+        let appearance = self.appearance().id();
+        self.log
+            .event("appearance", json!({ "appearance": appearance }));
+    }
+
+    fn set_choice(&mut self, choice: Choice) {
+        let before = self.appearance();
+        self.choice = choice;
+        if before != self.appearance() {
+            self.log_appearance();
+        }
     }
 
     /// Applies an appearance to every part; the plots keep their viewports.
     pub fn set_appearance(&mut self, appearance: Appearance) {
-        if appearance != self.appearance {
-            self.appearance = appearance;
-            self.log
-                .event("appearance", json!({ "appearance": appearance.id() }));
+        self.set_choice(match appearance {
+            Appearance::Light => Choice::Light,
+            Appearance::Dark => Choice::Dark,
+        });
+    }
+
+    /// The choice of the header, which the window's own parts follow too.
+    fn choose(&mut self, choice: Choice, tx: &mut Tx) {
+        self.set_choice(choice);
+        tx.set_color_scheme(match choice {
+            Choice::System => ColorScheme::System,
+            Choice::Light => ColorScheme::Light,
+            Choice::Dark => ColorScheme::Dark,
+        });
+    }
+
+    /// Takes what the computer or browser asks for.
+    fn follow_system(&self, dark: bool) {
+        if self.system_dark.replace(dark) != dark && self.choice == Choice::System {
+            self.log_appearance();
         }
+    }
+
+    /// The size of the view, 1 at the start.
+    pub fn zoom(&self) -> f32 {
+        self.zoom
+    }
+
+    fn step_zoom(&mut self, larger: bool) {
+        let next = if larger {
+            space::ZOOMS.iter().find(|&&z| z > self.zoom + 0.01)
+        } else {
+            space::ZOOMS.iter().rev().find(|&&z| z < self.zoom - 0.01)
+        };
+        self.zoom = next.copied().unwrap_or(self.zoom);
+    }
+
+    fn reset_zoom(&mut self) {
+        self.zoom = space::ZOOM;
+    }
+
+    /// The keys of a browser for the size: Cmd or Ctrl with plus, minus and zero.
+    fn zoom_key(&mut self, event: &KeyEvent) -> bool {
+        if event.is_command('+') || event.is_command('=') {
+            self.step_zoom(true);
+        } else if event.is_command('-') {
+            self.step_zoom(false);
+        } else if event.is_command('0') {
+            self.reset_zoom();
+        } else {
+            return false;
+        }
+        true
+    }
+
+    fn navigation_open(&self, width: f32) -> bool {
+        self.navigation.unwrap_or(width >= space::NARROW)
+    }
+
+    fn show_navigation(&mut self, open: bool) {
+        self.navigation = Some(open);
+    }
+
+    fn less_motion(&self) -> bool {
+        self.less_motion
+    }
+
+    fn toggle_motion(&mut self) {
+        self.less_motion = !self.less_motion;
     }
 
     /// The plots of the page `plot`.
@@ -379,7 +551,7 @@ impl Gallery {
     /// Grows the live chart while it runs and is shown, and asks for the next frame then. In
     /// every other case it asks for nothing, so that the gallery rests.
     fn live_frame(&mut self, clock: f64, tx: &mut Tx) -> bool {
-        let shown = self.page == Page::Charts;
+        let shown = self.page == Page::Live;
         let Some(live) = self.live.as_mut() else {
             return false;
         };
@@ -453,35 +625,9 @@ pub fn poll(state: &mut Gallery, clock: f64, tx: &mut Tx) -> bool {
     tick.changed || grown || news
 }
 
-fn content(state: &Gallery, cx: &mut Cx<Gallery>, k: &rune_kit::Kit) -> El {
-    let page = state.page();
-    let inner = match page {
-        Page::Overview => overview::overview(k, cx),
-        Page::Plot => plot_view::page(state, k),
-        Page::Video => video_view::page(state, k),
-        Page::Patterns => patterns::page(state, k),
-        Page::DataGrid => parts::grid_page(state, k),
-        Page::Documents => parts::document_page(state, k),
-        Page::Charts => charts::page(state, k),
-        Page::Planning => planning::page(state, k),
-        Page::Workbench => workbench::page(state, k, cx.window_size().0),
-        Page::Planned(planned) => overview::planned(k, planned),
-    };
-    let region = col()
-        .key(format!("page/{}", page.id()))
-        .role("region")
-        .label(page.title())
-        .focusable(true)
-        .grow(1.0)
-        .min_h(0.0)
-        .padding(space::L)
-        .child(inner);
-    // These scroll by themselves and need the height of the window.
-    let region = match page {
-        Page::DataGrid | Page::Documents | Page::Planning | Page::Workbench => region,
-        _ => region.scroll(ScrollSpec::default()),
-    };
-    region.focus_ring(2.0, -2.0, k.c.border_focus)
+/// The window's keys: the size, and on the pages of the group "Components" Ctrl+K or Cmd+K.
+pub fn on_key(state: &mut Gallery, event: &KeyEvent, tx: &mut Tx) -> bool {
+    state.zoom_key(event) || patterns::on_key(state, event, tx)
 }
 
 /// The view of the gallery.
@@ -490,8 +636,16 @@ pub fn view(state: &Gallery, cx: &mut Cx<Gallery>) -> El {
     if platform::BROWSER {
         cx.press_on_return();
     }
-    let k = state.appearance().kit();
+    cx.zoom(state.zoom());
+    cx.titlebar_height(space::BAR * state.zoom());
+    // Only the wish for less: the system's own setting stays as it is.
+    if state.less_motion() {
+        cx.reduced_motion(true);
+    }
+    state.follow_system(cx.system_dark());
+    let k = state.kit();
     let drawing = platform::drawing(cx.renderer_kind(), cx.gpu_adapter_info());
+    state.drawing.set(drawing);
     let adapter = cx
         .gpu_adapter_info()
         .map(|a| (a.name.clone(), a.driver.clone()));
@@ -503,15 +657,32 @@ pub fn view(state: &Gallery, cx: &mut Cx<Gallery>) -> El {
         info.driver = adapter.and_then(|(_, d)| named(d));
         info.window = Some(size);
     });
-    let mut main = col()
+    #[cfg(target_arch = "wasm32")]
+    {
+        let address = state.address();
+        if *state.address.borrow() != address {
+            browser::show(&address);
+            state.address.replace(address);
+        }
+    }
+    let open = state.navigation_open(size.0);
+    let nav = match (open, size.0 >= space::COMPACT) {
+        (false, _) => 0.0,
+        (true, true) => space::NAV,
+        (true, false) => space::NAV_NARROW,
+    };
+    let mut body = row().w_full().grow(1.0).min_h(0.0).items_stretch();
+    if open {
+        body = body.child(shell::navigation(state, &k, size.0));
+    }
+    let main = col()
+        .key("main")
         .grow(1.0)
         .min_w(0.0)
         .self_stretch()
-        .child(shell::header(state, &k))
-        .child(content(state, cx, &k));
-    if let Some(footer) = shell::footer(state, cx, &k) {
-        main = main.child(footer);
-    }
+        .child(stage::content(state, cx, &k, size.0 - nav));
+    let [top, right, bottom, left] = cx.safe_area();
+    let insets = cx.chrome_insets();
     // An element of no size, whose layout tells the device pixels per point.
     let probe = el()
         .size(1.0, 1.0)
@@ -521,10 +692,14 @@ pub fn view(state: &Gallery, cx: &mut Cx<Gallery>) -> El {
             let scale = tx.scale();
             s.log().observe(|info| info.scale = Some(scale));
         });
-    row()
+    let mut window = col()
         .w_full()
         .h_full()
-        .items_stretch()
+        // The header stands in the title bar, which a Mac counts as unsafe.
+        .pt(if insets.height > 0.0 { insets.top } else { top })
+        .pr(right)
+        .pb(bottom)
+        .pl(left)
         .fill(k.c.bg_base)
         // Rune gives pasted text to the root alone; a grid gets it from here.
         .on_paste(|s: &mut Gallery, text, tx| match s.page() {
@@ -532,8 +707,10 @@ pub fn view(state: &Gallery, cx: &mut Cx<Gallery>) -> El {
             Page::Workbench => workbench::paste(s, text, tx),
             _ => {}
         })
-        .child(shell::navigation(state, &k))
-        .child(main)
-        .child(probe)
-        .children(patterns::palette(state, &k))
+        .child(shell::header(state, cx, &k))
+        .child(body.child(main));
+    if platform::BROWSER && !open {
+        window = window.child(shell::footer(state, &k));
+    }
+    window.child(probe).children(patterns::palette(state, &k))
 }
