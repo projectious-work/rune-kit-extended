@@ -5,8 +5,8 @@ which prevails for them. Refines `RKE-044`, `RKA-056` and `RKA-060`.
 
 ## Zoom and pan, both views
 
-- **DGM-001** A view SHALL offer buttons to zoom out, zoom in, fit and show 100%, and SHALL show the scale.
-- **DGM-002** With the pane focused, `+` and `-` SHALL zoom, `0` SHALL fit, `1` SHALL show 100% and arrow keys
+- **DGM-001** A view SHALL offer buttons to zoom out, zoom in, fit and show the actual size (100%), and SHALL show the scale.
+- **DGM-002** With the pane focused, `+` and `-` SHALL zoom, `0` SHALL fit, `1` SHALL show the actual size and arrow keys
   (in a graph: Shift and arrows) SHALL pan.
 - **DGM-003** A drag SHALL pan, a double click SHALL fit, Ctrl or Cmd with the wheel or a pinch SHALL zoom.
 - **DGM-004** New data of the same drawn size SHALL keep the zoom and pan; otherwise the view SHALL fit.
@@ -30,10 +30,10 @@ which prevails for them. Refines `RKE-044`, `RKA-056` and `RKA-060`.
 - **DGM-021** A duplicate identity, a link to an unknown node or a position that is not finite or beyond 10,000,000
   SHALL be refused with an error of `model.base`; the view then keeps what it showed.
 - **DGM-022** A press on a node or on the middle of a link SHALL select it. Each change of the selection by the user
-  SHALL report one event; Enter SHALL report one activation.
+  SHALL report one event; Enter, or a press on the selected one, SHALL report one activation.
 - **DGM-023** By keyboard: from a node, Right and Left select its first outgoing or incoming link; from a link, Up and
   Down select the next link of the same node, Right its target and Left its source. Home and End select the first and
-  last node; Escape clears. A newly selected item SHALL be brought into view and announced.
+  last node; from a node, Up and Down select the previous and next node; Escape clears. A newly selected item SHALL be brought into view and announced.
 - **DGM-024** A list SHALL name the selected node with the nodes it links to and from, and its neighbours in the
   host's order, in pages; a press selects.
 - **DGM-025** A node or link with an error SHALL differ by a sign and its name, not only by color.
