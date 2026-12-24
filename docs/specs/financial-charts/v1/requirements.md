@@ -26,6 +26,7 @@ prevails for them.
 - **FIN-013** No mark SHALL be given less than the slot of `marks`; periods SHALL be grouped instead (`FIN-004`).
 - **FIN-014** Rising and falling marks SHALL differ by shape as well as color (`RKA-040`), and the legend SHALL say how.
 - **FIN-015** Overlays SHALL differ by dash pattern in addition to color.
+- **FIN-016** A rising candle with a wick SHALL be at least 3.5 points tall, so that its outline can be seen.
 
 ## Input
 
@@ -52,7 +53,7 @@ prevails for them.
 ## Quality
 
 - **FIN-040** Moving the pointer or current mark SHALL run no step of the engine except the overlay.
-- **FIN-041** Work per frame SHALL depend on the number of visible marks, not of periods.
+- **FIN-041** Work per frame SHALL depend on what is in view. Marks SHALL be built only when the grouping changes.
 - **FIN-042** No data and no input SHALL make the chart panic.
 
 ## Security and data
