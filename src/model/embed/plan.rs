@@ -43,6 +43,16 @@ fn timed(object: &mut Object<'_>, id: Id, title: String) -> Result<Task, BlockEr
 
 fn task(field: Field<'_>) -> Result<Task, BlockError> {
     let mut object = field.object()?;
+    object.known(&[
+        "id",
+        "title",
+        "parent",
+        "progress",
+        "start",
+        "end",
+        "milestone",
+        "group",
+    ])?;
     let id = Id::new(object.text("id")?);
     let title = object.text("title")?;
     let mut task = timed(&mut object, id, title)?;
@@ -58,6 +68,7 @@ fn task(field: Field<'_>) -> Result<Task, BlockError> {
 
 fn dependency(field: Field<'_>) -> Result<Dependency, BlockError> {
     let mut object = field.object()?;
+    object.known(&["id", "from", "to", "kind", "lag_days"])?;
     let id = Id::new(object.text("id")?);
     let from = Id::new(object.text("from")?);
     let to = Id::new(object.text("to")?);
@@ -103,6 +114,7 @@ impl PlanBlock {
     pub fn read(source: &str, limits: &EmbedLimits) -> Result<PlanBlock, BlockError> {
         let root = json::read(source, *limits)?;
         let mut object = head(&root, SCHEMA)?;
+        object.known(&["title", "tasks", "dependencies"])?;
         let title = object.text("title")?;
         let list = object.take("tasks")?.list()?;
         let tasks = list.into_iter().map(task).collect::<Result<Vec<_>, _>>()?;

@@ -118,6 +118,20 @@ impl<'a> Object<'a> {
         BlockError::new(fault, self.path.clone(), self.at)
     }
 
+    /// Refuses a field outside `names` before any other fault of the object is looked for: a
+    /// misspelled or forbidden name says more than the field that is then missing.
+    pub(super) fn known(&self, names: &[&str]) -> Result<(), BlockError> {
+        let strange = self.fields.iter().filter(|(n, _)| !names.contains(n));
+        match strange.map(|(_, node)| node.at).min() {
+            Some(at) => Err(BlockError::new(
+                BlockFault::UnknownField,
+                self.path.clone(),
+                at,
+            )),
+            None => Ok(()),
+        }
+    }
+
     /// Refuses the first field that nothing took. Its name is not part of the error.
     pub(super) fn done(self) -> Result<(), BlockError> {
         let first = self.fields.iter().map(|(_, node)| node.at).min();

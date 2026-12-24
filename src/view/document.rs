@@ -14,6 +14,8 @@ mod state;
 mod story;
 mod surface;
 
+#[cfg(feature = "embeds")]
+pub(in crate::view) use block_view::embed_height;
 pub use block_view::{BlockFace, BlockPlace, BlockViews, Changed, Lens, LensMut};
 pub use blocks::BlockKinds;
 pub use link::{LINK_SCHEMES, LinkTarget};

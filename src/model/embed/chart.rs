@@ -31,6 +31,7 @@ enum Kind {
 
 fn axis(field: Field<'_>, x: bool) -> Result<AxisSpec, BlockError> {
     let mut object = field.object()?;
+    object.known(&["title", "kind", "categories"])?;
     let title = match object.optional("title") {
         Some(title) => title.text()?.to_owned(),
         None => String::new(),
@@ -97,6 +98,7 @@ fn samples(object: &mut Object<'_>, x: &AxisKind) -> Result<Vec<Sample>, BlockEr
 
 fn series(field: Field<'_>, x: &AxisKind) -> Result<Series, BlockError> {
     let mut object = field.object()?;
+    object.known(&["id", "title", "mark", "bridged", "values", "points"])?;
     let id = object.text("id")?;
     let title = object.text("title")?;
     let marks = [
@@ -117,6 +119,7 @@ fn series(field: Field<'_>, x: &AxisKind) -> Result<Series, BlockError> {
 
 fn reference(field: Field<'_>, x: &AxisKind) -> Result<Reference, BlockError> {
     let mut object = field.object()?;
+    object.known(&["id", "label", "along", "from", "to"])?;
     let id = Id::new(object.text("id")?);
     let label = object.text("label")?;
     let along = object.take("along")?;
@@ -147,6 +150,7 @@ impl ChartBlock {
     pub fn read(source: &str, limits: &EmbedLimits) -> Result<ChartBlock, BlockError> {
         let root = json::read(source, *limits)?;
         let mut object = head(&root, SCHEMA)?;
+        object.known(&["title", "x", "y", "series", "references"])?;
         let title = object.text("title")?;
         let x = axis(object.take("x")?, true)?;
         let y = axis(object.take("y")?, false)?;

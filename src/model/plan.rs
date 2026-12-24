@@ -41,7 +41,7 @@ pub use month::{DayItem, Segment, WeekLayout, lay_week, week_start};
 pub use resource::{Assignment, Resource, Units};
 pub use roadmap::{Lane, Mark, RoadRow, default_lanes, pack};
 pub use schedule::{Kind, Scheduled};
-pub use spans::{Spans, days_of};
+pub use spans::{Spans, days_of, plan_days};
 
 /// The longest lag of a dependency in either direction, in minutes: 3,650 days.
 const MOST_LAG: i64 = 3_650 * 24 * 60;

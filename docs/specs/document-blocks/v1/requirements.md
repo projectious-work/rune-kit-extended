@@ -11,7 +11,8 @@ Refines `RKE-045`, `RKE-066`, `RKA-043`, `RKA-044`, `RKA-056` and `RKA-060`.
 - **DBL-001** A block SHALL be read completely when the source or the kinds are set, never while drawing. A change of
   the source SHALL keep the state of each block whose kind and text are unchanged.
 - **DBL-002** `rune-chart` and `rune-plan` SHALL be JSON objects with `schema` and `version` as `schemas` says.
-  Unknown or repeated fields, another schema or another version SHALL be refused.
+  Unknown or repeated fields, another schema or another version SHALL be refused. Where an object has an unknown field,
+  that SHALL be the reason rather than a field that is missing from it.
 - **DBL-003** Before reading a block `embed_bytes` SHALL be checked, while reading it `embed_depth` and `embed_items`.
   Of more than `embeds_per_document` blocks, as many again SHALL be refused with that reason and any further one
   SHALL stay code.
@@ -29,7 +30,14 @@ Refines `RKE-045`, `RKE-066`, `RKA-043`, `RKA-044`, `RKA-056` and `RKA-060`.
 - **DBL-013** The state of a block, such as the viewport of a chart, SHALL belong to `DocumentState`.
 - **DBL-014** Each completed action on a block that changes its committed state SHALL emit one
   `DocumentEvent::Block` with the number of the block.
-- **DBL-015** The search SHALL leave out the source of blocks, because it could not mark it.
+- **DBL-015** The search SHALL leave out blocks: their source, because it could not mark it, and as a limit of this
+  version also their captions, summaries and drawn content, which are not part of the Markdown that it searches.
+- **DBL-016** An input for a block that is no longer in the source SHALL change nothing that is shown, and the states
+  kept for such inputs SHALL number at most one of each type, however many inputs come.
+- **DBL-017** The frame of a block SHALL be as high as its content. A chart and the rows of a plan SHALL take at most
+  `embed_height`; a plan with fewer rows takes less.
+- **DBL-018** Over a block without the focus and without a modifier key the wheel SHALL scroll the document. A drag in
+  a chart SHALL NOT select text of the document.
 
 ## Security and data
 
