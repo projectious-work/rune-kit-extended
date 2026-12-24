@@ -40,7 +40,7 @@ combination = "all filters and the search hold; search holds when any visible co
 
 [stored_view_config]
 column_widths = "COLUMN_WIDTHS: 24.0 to 4000.0 points"
-format = "self-describing, such as JSON; its layout has types of its own; decimals, dates and instants as text"
+format = "self-describing, such as JSON; its layout has types of its own; decimals, floats, dates and instants as text"
 other_version = "only the version is read; ViewConfig::check and DataGridState::set_config give unsupported_version"
 
 [row_plan]
@@ -77,6 +77,8 @@ transient_state = ["cursor: Option<(Id, Id)>", "scroll", "hover", "resize or mov
 events = ["ConfigChanged(ViewConfig)", "SelectionChanged(Vec<Id>)", "Edited(Vec<CellChange>)", "RowsNeeded { request_id, first, count }", "Cancelled { request_id }", "Export { text }"]
 events_note = "DataGridEvent is non_exhaustive: later versions add variants without breaking a host"
 cell_change = ["row: Id", "column: Id", "before: CellValue", "after: CellValue"]
+cell_change_before = "the value that the user saw: for an edit the one the editor was opened on, for a paste the one at the paste; a host that applies an outdated change records the value it replaced in its EditHistory"
+element_keys = "row: r/<n>/<row id>; column panel: <key>/columns/column/<column id>/<part> and <key>/columns/groups/<column id>/<part>; filter list: <key>/filter/<column id>[/<n>]; total: <key>/total/<column id>; in an identity % is written %25 and / is written %2F"
 keys = { arrows = "move the cursor", home_end = "first and last column; with Ctrl or Cmd first and last row", page = "one page up or down", space = "select the row", shift_arrows = "extend the selection", enter = "edit, and commit", select_all = "Ctrl or Cmd with A selects every row", escape = "cancel the edit; else reduce the selection to the row of the cursor", copy_paste = "Ctrl or Cmd with C and V, as TSV" }
 roles = { root = "grid, with row and column count", header = "columnheader with sort direction", row = "row, selected", cell = "gridcell" }
 

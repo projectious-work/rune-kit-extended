@@ -31,6 +31,8 @@ which prevails for them.
   offer a reset. A group with changed settings SHALL show their number and offer a reset.
 - **PRP-022** A mixed setting SHALL show no value, say that values are mixed and, when edited, propose one value for
   all objects. A text field that is left empty as it was SHALL propose nothing.
+  Once the user typed into a mixed text, an empty text is a value like any other and SHALL be proposed. The error of a
+  refused choice SHALL end when the value of the sheet changes.
 - **PRP-023** A read-only setting SHALL be marked by text and reachable by keyboard, and SHALL propose nothing.
 - **PRP-024** Typed text SHALL be proposed when the user presses Enter or leaves the field, not while typing.
   Escape SHALL bring back the value. An invalid typed value SHALL stay in the field with its error.

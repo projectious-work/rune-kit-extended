@@ -7,7 +7,19 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
-- The last day in the summary of a plan includes a milestone on it.
+- Data grid: an editor no longer proposes to undo a value that the host stored while it was open; `before` is the value
+  that the user saw.
+- Data grid providers: a block that was refused after rows moved on the server can be retried.
+- Stored table arrangements keep every digit of a float.
+- Resource view and roadmap report every change of the cursor and of the shown time, and the resource view stays within
+  the years that have dates.
+- Forms: `FormState::set_initial` returns what the host has to do, such as `Cancelled` for an open check.
+- Property inspector: the error of a refused choice ends with the value it was about; a mixed text can be set to
+  nothing.
+- Element keys cannot collide with identities of the host. Keys changed: `<key>/field/<id>`, `<key>/crumb/<id>`,
+  `<key>/step/<id>`, `<key>/conflict/<id>/...`, `<key>/panel/<id>/...`, `<key>/columns/column/<id>/...`.
+- Calendar weeks, Gantt row names and the column panel no longer take work that grows with the square of the data.
+- The last day in the summary of a plan includes a milestone on it, also in the row of a group that ends with one.
 - The borders and focus rings of a chart's buttons and legend entries are no longer cut off.
 - A link target with U+00AD, U+061C or U+180E is refused.
 - The document view no longer copies its source on every build.

@@ -37,6 +37,8 @@ pub use edit::{Part, PlanChange, shift};
 pub use grips::{Grip, Grips};
 pub use layout::{Frame, Look, draw, ends, line_of};
 pub use load::{Bucket, Cause, Loads};
+#[cfg(test)]
+pub(crate) use month::CHECKS;
 pub use month::{DayItem, Segment, WeekLayout, lay_week, week_start};
 pub use resource::{Assignment, Resource, Units};
 pub use roadmap::{Lane, Mark, RoadRow, default_lanes, pack};
@@ -271,6 +273,8 @@ pub struct Plan {
     depths: Vec<usize>,
     /// For each dependency the positions of its two tasks.
     links: Vec<[usize; 2]>,
+    /// For each task the positions of the dependencies that lead to it.
+    incoming: Vec<Vec<usize>>,
     resources: Vec<Resource>,
     assignments: Vec<Assignment>,
     /// For each assignment the positions of its task and resource.
@@ -329,7 +333,12 @@ impl Plan {
             let ids = cycle.into_iter().map(|i| tasks[i].id.clone()).collect();
             return Err(ModelError::DependencyCycle { ids });
         }
+        let mut incoming = vec![Vec::new(); tasks.len()];
+        for (at, &[_, to]) in links.iter().enumerate() {
+            incoming[to].push(at);
+        }
         Ok(Plan {
+            incoming,
             tasks,
             dependencies,
             places,
@@ -387,6 +396,12 @@ impl Plan {
     /// For each dependency the positions of the task that comes first and of the one that depends.
     pub fn links(&self) -> &[[usize; 2]] {
         &self.links
+    }
+
+    /// The positions of the dependencies that lead to the task at `task`, in the order of the
+    /// host.
+    pub fn incoming(&self, task: usize) -> &[usize] {
+        self.incoming.get(task).map_or(&[], Vec::as_slice)
     }
 }
 

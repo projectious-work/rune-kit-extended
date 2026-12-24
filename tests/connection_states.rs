@@ -229,23 +229,28 @@ fn j3_both_sides_show_and_only_the_host_removes_a_conflict() {
     for text in ["12 May", "19 May", "You, 09:14", "Sam, 09:20"] {
         assert!(tree.contains(text), "{text}");
     }
-    let mine = rt.find("conflicts/date/mine").unwrap();
-    let theirs = rt.find("conflicts/date/theirs").unwrap();
+    let mine = rt.find("conflicts/conflict/date/mine").unwrap();
+    let theirs = rt.find("conflicts/conflict/date/theirs").unwrap();
     assert!(
         mine.0 < theirs.0 && (mine.1 - theirs.1).abs() < 1.0,
         "side by side"
     );
     node(&mut rt, "button", "Keep mine: Delivery date");
     node(&mut rt, "button", "Take theirs: Note");
-    assert_eq!(pressed(&mut rt, "conflicts/date/mine"), ["date mine"; 3]);
     assert_eq!(
-        pressed(&mut rt, "conflicts/note/theirs"),
+        pressed(&mut rt, "conflicts/conflict/date/mine"),
+        ["date mine"; 3]
+    );
+    assert_eq!(
+        pressed(&mut rt, "conflicts/conflict/note/theirs"),
         ["note theirs"; 3]
     );
-    assert!(shown(&rt, "conflicts/date/mine") && shown(&rt, "conflicts/note/mine"));
+    assert!(
+        shown(&rt, "conflicts/conflict/date/mine") && shown(&rt, "conflicts/conflict/note/mine")
+    );
     rt.state.conflicts.clear();
     settle(&mut rt);
-    assert!(!shown(&rt, "conflicts/count") && !shown(&rt, "conflicts/date/mine"));
+    assert!(!shown(&rt, "conflicts/count") && !shown(&rt, "conflicts/conflict/date/mine"));
     let tree = format!("{:?}", nodes(&mut rt));
     assert!(!tree.contains("in conflict"), "{tree}");
 }
@@ -401,4 +406,18 @@ fn the_states_are_drawn_light_and_dark() {
             save(&folder, &format!("{name}-{mode}.png"), &png.unwrap());
         }
     }
+}
+
+#[test]
+fn a_conflict_may_have_any_identity() {
+    let mut app = app();
+    app.conflicts[0].id = Id::new("count");
+    app.conflicts[1].id = Id::new("count/mine");
+    let rt = run(app);
+    let keys = rt.elements().into_iter().filter_map(|e| e.key);
+    let mut seen = std::collections::BTreeSet::new();
+    let twice: Vec<_> = keys
+        .filter(|k| k.starts_with("conflicts/") && !seen.insert(k.clone()))
+        .collect();
+    assert_eq!(twice, Vec::<String>::new());
 }

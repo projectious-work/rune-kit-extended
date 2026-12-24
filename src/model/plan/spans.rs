@@ -1,19 +1,13 @@
 //! The days that tasks take, and which of many ranges reach into a shown one.
 
-use super::{Kind, Scheduled};
+use super::Scheduled;
 use crate::model::time::DAY_MS;
 
 /// The first day of a task and the day after its last one, as day numbers of the zone. A
 /// milestone takes the day it is on. `None` without a time.
 pub fn days_of(task: &Scheduled) -> Option<[i64; 2]> {
-    let span = task.span?;
-    let first = span.start_ms.div_euclid(DAY_MS);
-    let last = if task.kind == Kind::Milestone {
-        first
-    } else {
-        // The end is excluded: a task that ends at midnight does not touch the new day.
-        (span.end_ms - 1).div_euclid(DAY_MS).max(first)
-    };
+    let first = task.span?.start_ms.div_euclid(DAY_MS);
+    let last = task.last_day()?.max(first);
     Some([first, last + 1])
 }
 

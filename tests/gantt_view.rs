@@ -244,7 +244,7 @@ fn gnt020_gnt040_gnt041_the_rows_say_the_plan() {
     // The phase spans its tasks; five days done, five at 60 %, the milestone weighs nothing.
     assert_eq!(
         all[0],
-        "Design, summary task, 2026-03-02 to 2026-03-15, 80% done"
+        "Design, summary task, 2026-03-02 to 2026-03-16, 80% done"
     );
     assert_eq!(
         all[2],

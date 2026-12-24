@@ -125,6 +125,9 @@ impl EditHistory {
 
     /// Records the changes of one edit or paste that the host applied, with the values that it
     /// stored. The undone steps are gone then.
+    ///
+    /// The `before` of a change is what the user saw. A host that applies a change although it
+    /// holds another value by then records that value as `before`, so that undo restores it.
     pub fn accepted(&mut self, changes: Vec<CellChange>) {
         let changes = merged(changes);
         if changes.is_empty() {

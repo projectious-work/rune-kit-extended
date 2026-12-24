@@ -111,7 +111,7 @@ impl<'a> Stepper<'a> {
         };
         let button = button
             .build(kit)
-            .key(format!("{}/{}", self.key, step.id))
+            .key(format!("{}/step/{}", self.key, step.id.key_part()))
             .label(name);
         if here {
             button.current(Current::Step)

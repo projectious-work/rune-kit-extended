@@ -217,20 +217,20 @@ fn lwb001_three_panels_close_move_and_come_back_with_the_linked_record() {
     select(&mut rt, 2);
     for panel in ["records", "history", "note"] {
         assert!(
-            has(&rt, &format!("workbench-board/{panel}/panel")),
+            has(&rt, &format!("workbench-board/panel/{panel}/panel")),
             "{panel}"
         );
     }
-    click(&mut rt, "workbench-board/history/close");
+    click(&mut rt, "workbench-board/panel/history/close");
     assert_eq!(chart_of(&rt), None);
     // A record chosen while the panel is closed is there when it comes back.
     select(&mut rt, 3);
     click(&mut rt, "workbench-board/restore/history");
     rest(&mut rt);
     assert_eq!(chart_of(&rt).as_deref(), Some("Cedar Foods"));
-    let left = |rt: &Rt| place(rt, "workbench-board/note/panel").unwrap().0;
+    let left = |rt: &Rt| place(rt, "workbench-board/panel/note/panel").unwrap().0;
     let before = left(&rt);
-    focus(&mut rt, "workbench-board/note/move");
+    focus(&mut rt, "workbench-board/panel/note/move");
     press(&mut rt, Key::Left);
     rest(&mut rt);
     assert!(left(&rt) < before, "{} {before}", left(&rt));
@@ -294,7 +294,7 @@ fn lwb011_sorting_and_editing_keep_the_record_by_its_identity() {
     let top = |rt: &Rt| place(rt, &record(2)).map(|at| at.1);
     let before = top(&rt);
     click(&mut rt, "workbench/tools");
-    let sort = "workbench-grid/columns/name/sort";
+    let sort = "workbench-grid/columns/column/name/sort";
     click(&mut rt, sort);
     click(&mut rt, sort);
     rest(&mut rt);
@@ -644,13 +644,17 @@ fn lwb_pictures_in_light_and_dark_at_both_sizes() {
 #[test]
 fn dsl009_with_reduced_motion_a_panel_opens_without_movement() {
     let mut rt = open();
-    click(&mut rt, "workbench-board/history/close");
+    click(&mut rt, "workbench-board/panel/history/close");
     rest(&mut rt);
     rt.set_system_reduced_motion(true);
     rt.click("workbench-board/restore/history");
     rt.invalidate();
     rt.frame(1.0 / 60.0);
-    let panel = |rt: &Rt| rt.presented("workbench-board/history/panel").unwrap().0;
+    let panel = |rt: &Rt| {
+        rt.presented("workbench-board/panel/history/panel")
+            .unwrap()
+            .0
+    };
     let first = panel(&rt);
     rest(&mut rt);
     assert_eq!(panel(&rt), first);

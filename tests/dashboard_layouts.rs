@@ -190,7 +190,7 @@ const DIVIDER: &str = "dash/dock-split-root-handle";
 #[test]
 fn j1_a_panel_moves_by_keyboard_and_keeps_the_focus() {
     let mut rt = run(app());
-    click(&mut rt, "dash/chart/move");
+    click(&mut rt, "dash/panel/chart/move");
     press(&mut rt, Key::Down, false);
     let events = log(&mut rt);
     assert_eq!(events.len(), 1);
@@ -296,7 +296,7 @@ fn j2_assistive_technology_resizes_with_one_event() {
 #[test]
 fn j2_a_panel_is_dragged_onto_another() {
     let mut rt = run(app());
-    let from = center(&rt, "dash/grid/header");
+    let from = center(&rt, "dash/panel/grid/header");
     let to = center(&rt, "dash/pane/plan");
     drag(&mut rt, from, to);
     assert!(log(&mut rt).is_empty());
@@ -305,7 +305,7 @@ fn j2_a_panel_is_dragged_onto_another() {
     assert_eq!(events.len(), 1, "{events:?}");
     assert_eq!(order(&events[0]), ["plan", "chart", "grid"]);
     // Onto itself is nothing.
-    let from = center(&rt, "dash/grid/header");
+    let from = center(&rt, "dash/panel/grid/header");
     let to = center(&rt, "dash/pane/grid");
     drag(&mut rt, from, to);
     release(&mut rt, to);
@@ -316,7 +316,7 @@ fn j2_a_panel_is_dragged_onto_another() {
 fn j3_panels_are_closed_and_restored() {
     let mut rt = run(app());
     assert!(has(&mut rt, "region", "Revenue"));
-    click(&mut rt, "dash/chart/move");
+    click(&mut rt, "dash/panel/chart/move");
     press(&mut rt, Key::Tab, false);
     press(&mut rt, Key::Enter, false);
     let events = log(&mut rt);
@@ -327,7 +327,7 @@ fn j3_panels_are_closed_and_restored() {
     press(&mut rt, Key::Text(" ".into()), false);
     assert_eq!(log(&mut rt), [start()]);
     for name in ["grid", "chart", "plan"] {
-        click(&mut rt, &format!("dash/{name}/close"));
+        click(&mut rt, &format!("dash/panel/{name}/close"));
     }
     assert_eq!(log(&mut rt).len(), 3);
     assert!(rt.find("dash/empty").is_some());
@@ -339,7 +339,7 @@ fn j3_panels_are_closed_and_restored() {
 #[test]
 fn j4_a_kept_layout_is_applied_and_a_wrong_one_refused() {
     let mut rt = run(app());
-    click(&mut rt, "dash/chart/close");
+    click(&mut rt, "dash/panel/chart/close");
     let kept = log(&mut rt).remove(0);
     click(&mut rt, "dash/restore/chart");
     log(&mut rt);
@@ -473,13 +473,13 @@ fn the_dashboard_is_drawn_in_light_and_dark() {
         state.kit = Kit::neutral(dark);
         let mut rt = run(state);
         save(&format!("{mode}.png"), &mut rt);
-        click(&mut rt, "dash/chart/close");
+        click(&mut rt, "dash/panel/chart/close");
         click(&mut rt, DIVIDER);
         save(&format!("{mode}-closed.png"), &mut rt);
         rt.state.dashboard =
             DashboardState::new("dash", PANELS.map(|(name, _)| id(name)), start()).unwrap();
         settle(&mut rt);
-        let from = center(&rt, "dash/grid/header");
+        let from = center(&rt, "dash/panel/grid/header");
         let to = center(&rt, "dash/pane/plan");
         drag(&mut rt, from, (to.0, to.1 + 40.0));
         for _ in 0..40 {
@@ -488,7 +488,7 @@ fn the_dashboard_is_drawn_in_light_and_dark() {
         save(&format!("{mode}-drop.png"), &mut rt);
         release(&mut rt, to);
         for name in ["grid", "chart", "plan"] {
-            click(&mut rt, &format!("dash/{name}/close"));
+            click(&mut rt, &format!("dash/panel/{name}/close"));
         }
         save(&format!("{mode}-empty.png"), &mut rt);
     }
@@ -551,7 +551,7 @@ fn dsh013_a_panel_of_another_dashboard_is_ignored() {
     for _ in 0..4 {
         rt.frame(1.0 / 60.0);
     }
-    let from = rt.find("left/a/header").unwrap();
+    let from = rt.find("left/panel/a/header").unwrap();
     let to = rt.find("right/pane/b").unwrap();
     rt.pointer_down(from.0, from.1);
     for step in 1..=8 {
@@ -566,4 +566,23 @@ fn dsh013_a_panel_of_another_dashboard_is_ignored() {
     rt.frame(1.0 / 60.0);
     assert_eq!(rt.state.events, 0);
     assert_eq!(rt.state.right.layout().panels(), [&id("b")]);
+}
+
+#[test]
+fn panels_may_have_any_identity() {
+    let mut app = app();
+    let panels = ["restore", "header", "panel"].map(id);
+    let layout = DashboardLayout::main_and_side(id("restore"), [id("header"), id("panel")]);
+    app.dashboard = DashboardState::new("dash", panels, layout).unwrap();
+    let mut rt = run(app);
+    let twice = |rt: &Runtime<App>| {
+        let mut seen = std::collections::BTreeSet::new();
+        let keys = rt.elements().into_iter().filter_map(|e| e.key);
+        keys.filter(|k| k.starts_with("dash/") && !seen.insert(k.clone()))
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(twice(&rt), Vec::<String>::new());
+    // Closed, a panel has a button that no header may share its key with.
+    click(&mut rt, "dash/panel/header/close");
+    assert_eq!(twice(&rt), Vec::<String>::new());
 }

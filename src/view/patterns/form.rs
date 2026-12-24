@@ -229,7 +229,7 @@ impl<'a> Form<'a> {
     pub fn build(self, kit: &Kit) -> El {
         let messages = kit.ext::<Messages>();
         let focus = self.form.first_invalid();
-        let focus = focus.map(|id| format!("{}/{}", self.key, id.as_str()));
+        let focus = focus.map(|id| format!("{}/field/{}", self.key, id.key_part()));
         let visible = self.form.fields().iter().filter(|f| f.visible());
         let mut root = col()
             .key(self.key.clone())
@@ -260,7 +260,7 @@ impl<'a> Form<'a> {
         focus: Option<String>,
     ) -> El {
         let spec = field.spec();
-        let key = format!("{}/{}", self.key, spec.id.as_str());
+        let key = format!("{}/field/{}", self.key, spec.id.key_part());
         let error = self.form.shown_error(spec.id.as_str());
         let invalid = error.is_some();
         let label = if spec.is_required() {
@@ -354,10 +354,10 @@ impl<'a> Form<'a> {
         for option in options {
             let chosen = *field.value() == FieldValue::Choice(Some(option.id.clone()));
             let item = RadioItem::new(option.label.clone(), chosen).key(format!(
-                "{}/{}/{}",
+                "{}/field/{}/option/{}",
                 self.key,
-                id.as_str(),
-                option.id.as_str()
+                id.key_part(),
+                option.id.key_part()
             ));
             group = group.item(match &self.wire {
                 Some(wire) => wire.radio(item, id, &option.id),

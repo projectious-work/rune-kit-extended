@@ -257,7 +257,7 @@ impl<'a, S: 'static> Dashboard<'a, S> {
         let (own, accepted) = (key.to_owned(), key.to_owned());
         Dock::new(layout, |panel| self.panel(kit, key, panel))
             .key(format!("{key}/dock"))
-            .pane_key(|panel| format!("{key}/pane/{panel}"))
+            .pane_key(|panel| format!("{key}/pane/{}", panel.key_part()))
             .empty(empty)
             .min_pane_size(SMALLEST)
             .tab_stop(true)
@@ -282,7 +282,7 @@ impl<'a, S: 'static> Dashboard<'a, S> {
         let title = self.title_of(panel).to_owned();
         let (dashboard, id, preview) = (key.to_owned(), panel.clone(), title.clone());
         let header = row()
-            .key(format!("{key}/{panel}/header"))
+            .key(format!("{key}/panel/{}/header", panel.key_part()))
             .items_center()
             .gap(measures(kit).space.control)
             .padding(measures(kit).space.control)
@@ -305,7 +305,7 @@ impl<'a, S: 'static> Dashboard<'a, S> {
             ]);
         let content = (self.content)(panel, kit);
         col()
-            .key(format!("{key}/{panel}/panel"))
+            .key(format!("{key}/panel/{}/panel", panel.key_part()))
             .role("region")
             .label(title)
             .border(measures(kit).shape.line, kit.c.border_muted)
@@ -322,7 +322,7 @@ impl<'a, S: 'static> Dashboard<'a, S> {
     fn handle(&self, kit: &Kit, key: &str, panel: &Id) -> El {
         let messages = kit.ext::<Messages>();
         let name = fill(&messages.dashboard_move, &[("title", self.title_of(panel))]);
-        let handle = format!("{key}/{panel}/move");
+        let handle = format!("{key}/panel/{}/move", panel.key_part());
         let (link, id, focus) = (self.link.clone(), panel.clone(), handle.clone());
         IconButton::new(&MOVE)
             .help(&messages.dashboard_move_hint)
@@ -339,7 +339,7 @@ impl<'a, S: 'static> Dashboard<'a, S> {
             &[("title", self.title_of(panel))],
         );
         let (link, id) = (self.link.clone(), panel.clone());
-        let next = format!("{key}/restore/{panel}");
+        let next = format!("{key}/restore/{}", panel.key_part());
         IconButton::new(&glyphs::CLOSE)
             .help(&name)
             .press_on_return(true)
@@ -348,7 +348,7 @@ impl<'a, S: 'static> Dashboard<'a, S> {
                 tx.focus(next.clone(), tx.by_keys());
             })
             .build(kit)
-            .key(format!("{key}/{panel}/close"))
+            .key(format!("{key}/panel/{}/close", panel.key_part()))
             .label(name)
     }
 
@@ -359,7 +359,7 @@ impl<'a, S: 'static> Dashboard<'a, S> {
             &[("title", self.title_of(panel))],
         );
         let (link, id) = (self.link.clone(), panel.clone());
-        let next = format!("{key}/{panel}/move");
+        let next = format!("{key}/panel/{}/move", panel.key_part());
         Button::new(name)
             .variant(ButtonVariant::Ghost)
             .press_on_return(true)
@@ -368,6 +368,6 @@ impl<'a, S: 'static> Dashboard<'a, S> {
                 tx.focus(next.clone(), tx.by_keys());
             })
             .build(kit)
-            .key(format!("{key}/restore/{panel}"))
+            .key(format!("{key}/restore/{}", panel.key_part()))
     }
 }

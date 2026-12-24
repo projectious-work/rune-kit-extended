@@ -1,6 +1,8 @@
 //! Where the tasks of a plan stand in a time zone, and what summary tasks span (`GNT-004`,
 //! `GNT-005`).
 
+use std::cmp::Ordering;
+
 use super::{Plan, Task, Timing};
 use crate::model::plot::Span;
 use crate::model::time::{DAY_MS, Zone};
@@ -30,6 +32,23 @@ pub struct Scheduled {
     pub progress: f64,
     /// Whether it is told in instants rather than days.
     pub timed: bool,
+    /// Whether the day at which `span` ends is one of its days: for a summary that ends with a
+    /// milestone, which takes the day that it starts.
+    pub through_end: bool,
+}
+
+impl Scheduled {
+    /// The last day that it takes, as a day number of the zone; `None` without a time.
+    pub fn last_day(&self) -> Option<i64> {
+        let span = self.span?;
+        // Otherwise the end is excluded: what ends at midnight does not touch the new day.
+        let end = if self.through_end || self.kind == Kind::Milestone {
+            span.end_ms
+        } else {
+            span.end_ms - 1
+        };
+        Some(end.max(span.start_ms).div_euclid(DAY_MS))
+    }
 }
 
 /// What the tasks below a summary add up to.
@@ -37,6 +56,8 @@ pub struct Scheduled {
 struct Sum {
     span: Option<Span>,
     timed: bool,
+    /// Whether a milestone stands where the span ends.
+    through_end: bool,
     /// Duration and duration times progress of the tasks without children.
     weight: f64,
     weighted: f64,
@@ -47,6 +68,12 @@ struct Sum {
 
 impl Sum {
     fn add(&mut self, other: Sum) {
+        let end = |sum: &Sum| sum.span.map(|s| s.end_ms);
+        self.through_end = match end(&other).cmp(&end(self)) {
+            Ordering::Greater => other.through_end,
+            Ordering::Equal => self.through_end || other.through_end,
+            Ordering::Less => self.through_end,
+        };
         self.span = match (self.span, other.span) {
             (Some(a), Some(b)) => Some(Span {
                 start_ms: a.start_ms.min(b.start_ms),
@@ -84,6 +111,7 @@ impl Sum {
         Sum {
             span,
             timed,
+            through_end: task.milestone,
             weight,
             weighted: weight * task.progress,
             count: 1.0,
@@ -111,6 +139,7 @@ impl Plan {
                 span: None,
                 progress: 0.0,
                 timed: false,
+                through_end: false,
             };
             self.tasks().len()
         ];
@@ -133,6 +162,7 @@ impl Plan {
                 span: sum.span,
                 progress: if leaf { task.progress } else { sum.progress() },
                 timed: sum.timed,
+                through_end: !leaf && sum.through_end,
             };
             if let Some(parent) = self.parent_of(at) {
                 sums[parent].add(sum);

@@ -355,6 +355,9 @@ impl RemoteRows {
         let number = first / self.limits.block;
         let mut out = RemoteRequests::default();
         if self.failed.remove(&number).is_some() {
+            // The user asks, so a block that lost rows before may take rows of others again;
+            // otherwise a block refused for that could never arrive.
+            self.displaced.remove(&number);
             self.view.set(first);
             out.load.extend(self.ask(number));
         }

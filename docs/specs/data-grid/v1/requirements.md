@@ -41,6 +41,8 @@ Normative, *EARS* style. IDs `DGR-NNN` are unique in this slug and never reused.
   columns, by pointer and by keyboard. Each completed change SHALL emit `ConfigChanged` once.
 - **DGR-033** A committed edit SHALL emit `Edited` with one change, a paste `Edited` with all its changes. Text that
   the editor cannot read SHALL show an error and emit nothing. An entry that the user did not change is no edit.
+  `before` SHALL be the value that the editor was opened on, also for an editor of the host, even where the host has
+  stored another value since, so that the host can refuse the proposal. A value that equals it is no edit.
   A press beside the editor SHALL commit an entry that can be read, and SHALL otherwise keep the editor, its error and
   the cursor where they are. An editor of the host has no entry that the grid knows: selecting another row closes it
   without a change.

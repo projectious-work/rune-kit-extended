@@ -1,7 +1,11 @@
 //! The state of a calendar view.
 
+use std::cell::RefCell;
+use std::collections::BTreeMap;
+use std::rc::Rc;
+
 use crate::model::base::Id;
-use crate::model::plan::{Kind, Plan, Spans, days_of, week_start};
+use crate::model::plan::{Kind, Plan, Spans, WeekLayout, days_of, lay_week, week_start};
 use crate::model::time::{Date, Unit, WorkCalendar, Zone, ticks};
 
 /// Whether a month or a week is shown.
@@ -49,7 +53,12 @@ pub struct CalendarState {
     pub(super) size: [f32; 2],
     pub(super) open: bool,
     pub(super) page: usize,
+    /// The laid out weeks by first day and number of lines, until the plan changes.
+    weeks: RefCell<BTreeMap<(i64, usize), Rc<WeekLayout>>>,
 }
+
+/// The most weeks that are kept: more than any year of scrolling back and forth needs at once.
+const WEEKS: usize = 64;
 
 fn spans_of(plan: &Plan, zone: &Zone) -> Spans {
     let schedule = plan.schedule(zone);
@@ -78,12 +87,14 @@ impl CalendarState {
             size: [0.0, 0.0],
             open: false,
             page: 0,
+            weeks: RefCell::default(),
         }
     }
 
     /// Shows another plan; the cursor stays.
     pub fn set_plan(&mut self, plan: Plan) {
         self.spans = spans_of(&plan, &self.zone);
+        self.weeks.get_mut().clear();
         self.current = self.current.take().filter(|id| plan.task(id).is_some());
         self.plan = plan;
         self.page = 0;
@@ -139,6 +150,19 @@ impl CalendarState {
 
     pub(super) fn spans(&self) -> &Spans {
         &self.spans
+    }
+
+    /// The bars and days of the week from `start` on `lanes` lines, laid out once.
+    pub(super) fn week(&self, start: i64, lanes: usize) -> Rc<WeekLayout> {
+        let mut weeks = self.weeks.borrow_mut();
+        if weeks.len() >= WEEKS && !weeks.contains_key(&(start, lanes)) {
+            weeks.clear();
+        }
+        let laid = weeks.entry((start, lanes)).or_insert_with(|| {
+            let ranges = self.spans.overlapping(start, start + 7);
+            Rc::new(lay_week(&ranges, start, lanes))
+        });
+        Rc::clone(laid)
     }
 
     /// The first days of the shown weeks, which start on the weekday `first`.

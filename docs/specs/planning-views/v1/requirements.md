@@ -69,6 +69,8 @@ which prevails for them.
 
 - **PLV-050** The views SHALL change no task, resource or assignment. Each completed action of the user SHALL report
   one event, after the state holds the change.
+  An action that also moves the cursor or the shown time SHALL report each of these too (`RKA-065`). The views stay
+  within the years that a date can name.
 - **PLV-051** The current task is the selection. `go_to` SHALL make a task current and show it; the views mark it where
   it is shown.
 - **PLV-052** Only where the host gives today, the views SHALL mark it and offer to go there. No view reads a clock

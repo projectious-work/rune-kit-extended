@@ -360,7 +360,7 @@ fn run(s: &mut Gallery, id: &str, tx: &mut Tx) {
     let section = match id {
         "place" => {
             match p.order.event(FormEvent::Submit) {
-                Some(field) => reveal(tx, &format!("order/{field}")),
+                Some(field) => reveal(tx, &format!("order/field/{field}")),
                 None => reveal(tx, "pat/order"),
             }
             return;
