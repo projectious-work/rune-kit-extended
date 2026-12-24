@@ -39,6 +39,8 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- `DocumentLimits::diagram_bytes`: with the feature `diagrams`, a document with a longer Mermaid diagram is refused
+  before it is laid out.
 - Diagram and graph views (`diagram-view@v1`, feature `diagrams`): `DiagramView` draws Mermaid text with limits,
   zoom, pan and fit and shows the text with the reason where it cannot be drawn; `GraphView` shows nodes and links
   at the host's positions, with selection, a walk along links by keyboard and a list of the nodes.
