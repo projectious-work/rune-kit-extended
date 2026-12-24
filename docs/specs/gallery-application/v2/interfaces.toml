@@ -190,7 +190,7 @@ requirements = ["GAL-006", "GAL-026"]
 [[appearance]]
 id = "light"
 title = "Light"
-kit = "rune_kit::Kit::neutral(false).increased_contrast(), then the design layer applied with the stronger edge of its own and the layer's, also in c.std_border, metrics.radio_look and elevation.button_neutral"
+kit = "rune_kit::Kit::neutral(false).increased_contrast(), then the design layer applied with the stronger edge of its own and the layer's"
 [[appearance]]
 id = "dark"
 title = "Dark"

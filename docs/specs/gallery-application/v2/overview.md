@@ -35,8 +35,8 @@ they see instead of from reports.
 - **The pages are small applications.** They show the components as a host uses them, not the story catalogue.
 - **A page says what exists.** A built page has no notice for the parts of its area that are not built yet, such
   as live charts or editing in the Gantt view.
-- **The gallery strengthens some edges itself.** The design layer leaves radio buttons and neutral buttons as the
-  `Kit` draws them, so the gallery sets these fields. It also raises the `Kit`'s contrast.
+- **The gallery raises the contrast.** It takes the `Kit` with more contrast and a stronger edge than the layer's
+  own where that one falls short of 3 to 1.
 - **Without WebGPU** Rune draws on the CPU. Rune draws video with WebGPU, so the video page may only show its
   message there.
 - **The manifest was tried.** On 2026-12-22 an example with these Rune features, revision `24916ef`, passed
