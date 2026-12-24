@@ -7,7 +7,8 @@
 2. The catalog names what v1 left open: `TypeStyle`, `FontPurpose`, `Families`, `TextRoles::style`, `Design::spacing`,
    `Design::with_density`, `Density::scale` and `row`, the units of `motion` and the neutral derivations in detail.
 3. `state.focus` is not `border_focus` as it is: it is moved toward `text_base` until it reaches 3 to 1.
-4. `apply` leaves some of Rune's controls as they are, and `Kit::ring` overrides the edge of a field (`not_applied`).
+4. `apply` also gives checked boxes, radio buttons and neutral buttons the readable edge, which v1 left to the host, and
+   it works on a `Kit` from a palette, whose own ring colour hid the edge of fields.
 5. `no-literal-size` covers the calls that its rule now lists, not every number in a view.
 6. Many values of the layer have no component that reads them (`use.not_read`).
 7. The density is changed with `with_density`; setting the field alone leaves the row height.

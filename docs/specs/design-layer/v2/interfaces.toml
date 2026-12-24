@@ -128,6 +128,12 @@ requirements = ["DSL-012"]
 kit = "c.border_weak and elevation.input"
 from = "state.control_edge; elevation.input is replaced by one shadow without offset or blur, spread shape.line"
 [[kit_target]]
+kit = "c.std_border, metrics.radio_look, elevation.button_neutral"
+from = "state.control_edge; the radio look keeps its other fields and gets border_width shape.line; a neutral button keeps its shadows with blur and gets the shadow of elevation.input in front"
+[[kit_target]]
+kit = "ring"
+from = "None; before that, each elevation shadow without blur gets the colour that ring gave, so that it is painted as before"
+[[kit_target]]
 kit = "c.text_muted"
 from = "state.text_quiet"
 [[kit_target]]
@@ -142,8 +148,8 @@ from = "scrim.dialog"
 
 # What `apply` leaves alone, so that Rune draws it from the Kit as before.
 [not_applied]
-fields = ["metrics.radio_look", "c.std_border", "elevation.button_neutral", "ring", "ty", "elevation.raised, floating, overlay", "radius.xs"]
-note = "where Kit::ring is set, as Kit::from_palette sets it, Rune paints a shadow without blur in the colour of that function, so the edge of a field from elevation.input is not state.control_edge"
+fields = ["ty", "elevation.raised, floating, overlay (but see ring)", "radius.xs"]
+note = "a change of the palette after apply does not reach the elevation shadows of a Kit whose ring was set, as Kit::from_palette sets it; change the palette first"
 requirements = ["DSL-010"]
 
 # How components read the layer, and the values that no component reads at this version.

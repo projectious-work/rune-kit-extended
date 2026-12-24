@@ -24,9 +24,9 @@ Normative, *EARS* style. IDs `DSL-NNN` are unique in this slug and never reused.
 - **DSL-008** `Breakpoint::class` SHALL give the largest class whose width is not above the given one, and `Narrow` below the
   first.
 - **DSL-009** While the system asks for reduced motion, components SHALL change without movement.
-- **DSL-010** `Design::apply` SHALL attach the layer and set the `Kit` fields of `kit_target`, so that Rune's text fields
-  and unchecked boxes show the same edges, and its controls the same corners, focus and quiet text. It SHALL change no
-  other field, such as those of `not_applied`. A `Kit` whose `ring` is set paints the edge of a field in its own colour.
+- **DSL-010** `Design::apply` SHALL attach the layer and set the `Kit` fields of `kit_target`, so that Rune's text fields,
+  boxes, radio buttons and neutral buttons show the same edges, and its controls the same corners, focus and quiet text.
+  It SHALL change the look of no other field, such as those of `not_applied`. This holds for a `Kit` from a palette too.
 - **DSL-011** Components SHALL take each distance, corner, line width, text size, duration and depth from the layer, a token
   group or the `Kit`. The fitness function `no-literal-size` SHALL report what its `rule` describes; it does not see a
   number in another place, such as in a position that a view computes.

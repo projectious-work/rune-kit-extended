@@ -53,8 +53,7 @@ alone. On that day about 50 distances, 2 corner radii and some 20 sizes were wri
 
 | Limit | What follows |
 |---|---|
-| `apply` leaves the look of radio buttons (`metrics.radio_look`), `c.std_border` and `elevation.button_neutral` | checked boxes, radio buttons and neutral buttons keep the edges of the `Kit`; a host that needs 3 to 1 sets these fields itself, as the gallery does |
-| `Kit::ring`, set by `Kit::from_palette`, recolours every shadow without blur | on such a `Kit` the edge of a field is `c.border_base`, not `state.control_edge`; `ring = None` avoids it |
+| `apply` settles the colour of the rings of a `Kit` from a palette | a later change of `c.border_base` does not reach cards and menus; change the palette first |
 | Rune's table has no place for `GridTokens::header_bg` and `pinned_edge` | the grid header has the base colour, and the edge of pinned columns is a line |
 | Many values have no reader yet (`use.not_read`) | a theme that sets them sees no change in the components; hosts can read them |
 | Components draw headings with `text.h5` only; other text comes from `Kit::ty` | a change of `families.heading` reaches those titles, not the text of `Kit::ty` or of Rune's controls |
