@@ -11,9 +11,9 @@ use rune_kit::{SortDir, TableState};
 use super::link::Editors;
 use crate::model::base::{Applied, Id, ModelError, RequestId};
 use crate::model::grid::{
-    COLUMN_WIDTHS, CellChange, CellValue, ColumnSpec, ColumnView, Delimiter, Facet, GroupPath,
-    PlanRow, ReadLimits, RowPlan, RowSource, SortSpec, ViewConfig, WriteOptions, copy, facets,
-    given, paste, plan, shown, table,
+    COLUMN_WIDTHS, Capabilities, CellChange, CellValue, ColumnSpec, ColumnView, Delimiter, Facet,
+    GroupPath, PlanRow, ReadLimits, RowPlan, RowSource, SortSpec, ViewConfig, WriteOptions, copy,
+    facets, given, paste, plan, shown, table,
 };
 
 /// A completed action of the user.
@@ -131,6 +131,8 @@ pub struct DataGridState {
     pub(super) search: TextEdit,
     /// Whether a provider filters, sorts and groups the rows.
     pub(super) provided: bool,
+    /// What the arrangement may hold: everything, unless a provider can do less.
+    pub(super) can: Capabilities,
     open: Option<Request>,
     requests: u64,
     /// Changes when rows that are still missing have to be asked for again.
@@ -171,6 +173,7 @@ impl DataGridState {
             notice: None,
             search: TextEdit::new(""),
             provided: false,
+            can: Capabilities::ALL,
             open: None,
             requests: 0,
             round: 0,
@@ -183,6 +186,23 @@ impl DataGridState {
     pub fn provided(mut self) -> DataGridState {
         self.provided = true;
         self
+    }
+
+    /// Like [`DataGridState::provided`], for a provider that can do only this; what it cannot do
+    /// is not offered and not part of an arrangement.
+    #[must_use]
+    pub fn provided_with(mut self, can: Capabilities) -> DataGridState {
+        self.can = can;
+        self.provided()
+    }
+
+    /// Takes over rows of a provider that keeps its own requests, such as
+    /// [`RemoteRows`](crate::model::grid::RemoteRows), after an answer, a failure or a new query:
+    /// gives up the grid's request, so that rows still missing are asked for again, and plans.
+    pub fn reload(&mut self, source: &impl RowSource) -> Result<(), ModelError> {
+        self.open = None;
+        self.round += 1;
+        self.refresh(source)
     }
 
     /// Whether the host may use this answer. After `Accepted` it stores the rows and calls
@@ -451,6 +471,15 @@ impl DataGridState {
         let mut grouped = BTreeSet::new();
         if let Some(id) = config.group.iter().find(|id| !grouped.insert(*id)) {
             return Err(ModelError::DuplicateId { id: id.clone() });
+        }
+        if !self.can.sort {
+            config.sort.clear();
+        }
+        if !self.can.filter {
+            config.filters.clear();
+        }
+        if !self.can.search {
+            config.search.clear();
         }
         // Text that the user is typing keeps its caret.
         if self.search.text != config.search {

@@ -156,6 +156,12 @@ messages! {
     grid_group: "{label} ({count})",
     /// The name of a group without a value.
     grid_missing: "No value",
+    /// Rows of a provider that could not be loaded. `{first}`, `{last}` and `{reason}`.
+    grid_rows_failed: "Rows {first} to {last} could not be loaded: {reason}",
+    /// Rows of a provider whose answer was refused. `{first}` and `{last}`.
+    grid_rows_refused: "Rows {first} to {last} could not be loaded: the data was not valid",
+    /// The place of a row that could not be loaded.
+    grid_row_failed: "Not loaded",
     /// The name of the sign of a pending row.
     grid_pending: "Waiting for confirmation",
     /// The name of the outline of a document.

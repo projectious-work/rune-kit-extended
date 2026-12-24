@@ -30,6 +30,12 @@ pub trait RowSource {
         let _ = row;
         true
     }
+
+    /// Whether a row that is not there could not be loaded, so that it is not on its way.
+    fn is_failed(&self, row: usize) -> bool {
+        let _ = row;
+        false
+    }
 }
 
 /// How the text of a user becomes a value.

@@ -146,7 +146,10 @@ impl<S: 'static, R: RowSource + 'static> DataGrid<S, R> {
         }
         if state.plan().rows.is_empty() {
             let place = format!("{key}/state");
-            let none = (self.link.source)(s).is_empty();
+            let config = state.config();
+            // A provider counts only what passes its filters.
+            let asked = state.provided && !(config.filters.is_empty() && config.search.is_empty());
+            let none = (self.link.source)(s).is_empty() && !asked;
             let panel = if none {
                 StatePanel::empty(place)
             } else {
@@ -336,13 +339,14 @@ fn with_columns<S: 'static>(mut table: Table<S>, state: &DataGridState) -> Table
             Some(Editor::Integer | Editor::Decimal | Editor::Float)
         );
         let align = if numeric { Align::End } else { Align::Start };
-        table = table.column(
-            TableColumn::new(spec.id.as_str(), &spec.title)
-                .width(spec.width)
-                .align(align)
-                .sortable()
-                .resizable(true),
-        );
+        let mut column = TableColumn::new(spec.id.as_str(), &spec.title)
+            .width(spec.width)
+            .align(align)
+            .resizable(true);
+        if state.can.sort {
+            column = column.sortable();
+        }
+        table = table.column(column);
     }
     table
 }
@@ -438,6 +442,31 @@ impl<S: 'static, R: RowSource + 'static> Painter<S, R> {
             .single_line()
     }
 
+    /// The place of a row that a provider has not given; it asks for the row when it comes into view.
+    fn missing(&self, state: &DataGridState, at: usize, failed: bool) -> Cell {
+        let messages = self.kit.ext::<Messages>();
+        // Words, not another color of the bar, tell a row that failed from one that is on its way.
+        let (place, name) = if failed {
+            let words = text(messages.grid_row_failed.clone())
+                .font(self.kit.ty.small)
+                .color(self.kit.c.text_muted)
+                .single_line();
+            (words, &messages.grid_row_failed)
+        } else {
+            let bar = el()
+                .w_full()
+                .h(measures(&self.kit).space.related)
+                .radius(self.kit.radius.xs)
+                .fill(self.kit.ext::<GridTokens>().stripe);
+            (bar, &messages.loading)
+        };
+        let link = self.link.clone();
+        let place = place
+            .key(format!("missing/{at}/{}", state.round))
+            .on_mount(move |s: &mut S, tx: &mut Tx| link.need(s, at, tx));
+        Cell::el(place).label(name.clone())
+    }
+
     fn data(&self, s: &S, state: &DataGridState, at: usize, column: &Id) -> Cell {
         let source = (self.link.source)(s);
         // The host may have replaced its rows without a refresh.
@@ -446,15 +475,7 @@ impl<S: 'static, R: RowSource + 'static> Painter<S, R> {
         }
         let tokens = self.kit.ext::<GridTokens>();
         if state.is_missing(source, at) {
-            let link = self.link.clone();
-            let place = el()
-                .key(format!("missing/{at}/{}", state.round))
-                .w_full()
-                .h(measures(&self.kit).space.related)
-                .radius(self.kit.radius.xs)
-                .fill(tokens.stripe)
-                .on_mount(move |s: &mut S, tx: &mut Tx| link.need(s, at, tx));
-            return Cell::el(place).label(self.kit.ext::<Messages>().loading.clone());
+            return self.missing(state, at, source.is_failed(at));
         }
         let id = source.id(at);
         if let Some(editing) = state

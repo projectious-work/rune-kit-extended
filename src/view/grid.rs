@@ -5,12 +5,16 @@
 //! by pointer and keyboard, and group rows fold.
 
 mod controls;
+mod failures;
 mod link;
 mod state;
 mod surface;
 mod totals;
 
 pub use controls::{ColumnManager, FilterBar};
+pub use failures::LoadFailures;
+#[cfg(feature = "stories")]
+pub(in crate::view) use failures::story_failures;
 pub use link::CellEdit;
 pub use state::{DataGridEvent, DataGridState};
 pub use surface::DataGrid;

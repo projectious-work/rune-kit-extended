@@ -14,6 +14,8 @@ mod specimen;
 
 #[cfg(feature = "charts-core")]
 mod charts;
+#[cfg(feature = "data-grid")]
+mod grid;
 
 /// One picture of a component in one variant. Its identity is stable; it takes every color from the
 /// `Kit` it is built with.
@@ -59,6 +61,8 @@ pub fn stories() -> Vec<Story> {
     let all = {
         let mut all = specimen::stories();
         all.extend(patterns::stories());
+        #[cfg(feature = "data-grid")]
+        all.extend(grid::stories());
         #[cfg(feature = "charts-core")]
         all.extend(charts::stories());
         all.extend(design::stories());

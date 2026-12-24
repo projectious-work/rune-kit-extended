@@ -10,6 +10,9 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Statistical charts (`StatisticalChart`, feature `charts-statistical`): histogram, box plot by category, heatmap,
   waterfall and Pareto, with a summary that states the rules and what was left out, readout, legend, table and
   keyboard.
+- Data grid providers (`model.grid::RemoteRows`, feature `data-grid`): a remote table read in blocks into a bounded
+  cache, with answers in any order, late answers refused, known or unknown total, retry of a failed block
+  (`LoadFailures`), held rows for unanswered edits, and declared capabilities for sorting, filtering and search.
 - Feature `serde`: a table arrangement (`model.grid::ViewConfig`) can be stored and read, with a schema version;
   filters that are functions of the application are left out, and column widths are kept from 24 to 4000 points.
 - Property inspector (`PropertyInspector`, feature `patterns`): the settings of one or several objects in nested
