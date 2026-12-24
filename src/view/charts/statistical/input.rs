@@ -120,9 +120,18 @@ impl<S: 'static> Link<S> {
 
     /// Moves to another item and says it (`STA-071`).
     fn step(&self, s: &mut S, step: Step, messages: &Messages, tx: &mut Tx) {
+        let before = (self.get)(s).plot().viewport();
         if !(self.get_mut)(s).step(step) {
             return;
         }
+        // Read before the host hears of anything, which may change the window itself.
+        let moved = (self.get)(s).plot().viewport() != before;
+        self.say_current(s, messages, tx);
+        // A step that leaves the window moves it, and that is committed state (`RKA-065`).
+        self.viewport(s, moved, tx);
+    }
+
+    fn say_current(&self, s: &S, messages: &Messages, tx: &mut Tx) {
         let state = (self.get)(s);
         let words = Words {
             formats: &self.formats,
