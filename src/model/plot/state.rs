@@ -1,25 +1,31 @@
 //! The plot a host keeps (`RKA-014`), and which steps each change runs (`steps`).
 
 use super::hit::{self, Hit};
-use super::input::{DragMode, Gesture, Preview};
+use super::input::Gesture;
 use super::layer::Layer;
 use super::marks::{BodyWidth, body_width, push_marks};
 use super::overlay;
 use super::primitive::Primitive;
 use super::project::Projection;
-use super::reach::{Kinds, Reach};
 use super::scene::{self, Axes, EngineStats, Scene};
 use super::select::{Selection, select};
-use super::types::{Axis, Viewport, Window};
-use crate::model::base::{Id, ModelError};
+use super::types::{Axis, IntervalItem, Span, Viewport};
+use crate::model::base::ModelError;
 
 /// A layer with what the data and transform steps found out about it.
 #[derive(Clone, Debug)]
-pub(super) struct Slot {
-    pub(super) layer: Layer,
-    pub(super) body: BodyWidth,
-    pub(super) reach: Reach,
+struct Slot {
+    layer: Layer,
+    body: BodyWidth,
     selection: Selection,
+}
+
+/// The item a gesture shows at another place, and that place.
+fn preview(gesture: Option<&Gesture>) -> Option<(&IntervalItem, Span)> {
+    match gesture {
+        Some(Gesture::Interval(drag)) => Some((&drag.item, drag.shifted())),
+        _ => None,
+    }
 }
 
 /// The committed and transient state of one plot, with its computed scene and overlay. The plot
@@ -28,22 +34,17 @@ pub(super) struct Slot {
 /// [`PlotInput::Resize`]: super::PlotInput::Resize
 #[derive(Clone, Debug)]
 pub struct PlotState {
-    pub(super) x: Axis,
-    pub(super) y: Axis,
-    pub(super) viewport: Viewport,
+    x: Axis,
+    y: Axis,
+    viewport: Viewport,
     /// Width, height and device scale.
     size: [f32; 3],
-    pub(super) layers: Vec<Slot>,
+    layers: Vec<Slot>,
     axes: Axes,
     scene: Scene,
     pointer: Option<[f32; 2]>,
     hover: Option<Hit>,
-    pub(super) current: Option<Hit>,
-    pub(super) gesture: Option<Gesture>,
-    pub(super) drag_mode: DragMode,
-    pub(super) selection: Option<Window>,
-    /// Whether the x window moves with the end of the data.
-    pub(super) follow: bool,
+    gesture: Option<Gesture>,
     overlay: Vec<Primitive>,
     stats: EngineStats,
 }
@@ -61,11 +62,7 @@ impl PlotState {
             scene: Scene::default(),
             pointer: None,
             hover: None,
-            current: None,
             gesture: None,
-            drag_mode: DragMode::default(),
-            selection: None,
-            follow: false,
             overlay: Vec::new(),
             stats: EngineStats::default(),
         }
@@ -80,15 +77,13 @@ impl PlotState {
         if self.position(&layer).is_some() {
             return Err(ModelError::DuplicateId { id: layer.id });
         }
-        let end = self.data_end();
         let slot = self.index(layer);
         self.layers.push(slot);
-        self.data_changed(end);
+        self.rebuild();
         Ok(())
     }
 
     /// Replaces the layer with the same identity, in its place. A drag of one of its items ends.
-    /// The viewport stays, unless the plot follows the latest data.
     ///
     /// # Errors
     ///
@@ -100,22 +95,9 @@ impl PlotState {
         if matches!(&self.gesture, Some(Gesture::Interval(drag)) if drag.layer == layer.id) {
             self.gesture = None;
         }
-        let end = self.data_end();
-        self.keep_current(&layer);
         self.layers[at] = self.index(layer);
-        self.data_changed(end);
+        self.rebuild();
         Ok(())
-    }
-
-    /// Checks that the plot can be drawn.
-    ///
-    /// # Errors
-    ///
-    /// [`ModelError::InvalidDomain`] if the window of a logarithmic axis does not start above
-    /// zero. Such a plot draws nothing.
-    pub fn check(&self) -> Result<(), ModelError> {
-        let ok = self.x.shows(self.viewport.x.start()) && self.y.shows(self.viewport.y.start());
-        ok.then_some(()).ok_or(ModelError::InvalidDomain)
     }
 
     /// The windows of both axes.
@@ -124,14 +106,15 @@ impl PlotState {
     }
 
     /// Shows other windows. Returns `false`, and changes nothing, for a window narrower than the
-    /// axis allows (`RTR-013`), and on a logarithmic axis for one that does not start above zero.
+    /// axis allows (`RTR-013`).
     pub fn set_viewport(&mut self, viewport: Viewport) -> bool {
-        let allowed = self.x.accepts(viewport.x) && self.y.accepts(viewport.y);
-        if allowed && viewport != self.viewport {
+        let wide_enough =
+            viewport.x.width() >= self.x.min_width() && viewport.y.width() >= self.y.min_width();
+        if wide_enough && viewport != self.viewport {
             self.viewport = viewport;
             self.relayout();
         }
-        allowed
+        wide_enough
     }
 
     /// The hit of the last hover input.
@@ -150,8 +133,7 @@ impl PlotState {
         &self.scene
     }
 
-    /// Selection, crosshair, the markers of the current and the hovered item and the drag
-    /// preview, to draw above the scene.
+    /// Crosshair, hover marker and drag preview, to draw above the scene.
     pub fn overlay(&self) -> &[Primitive] {
         &self.overlay
     }
@@ -197,7 +179,7 @@ impl PlotState {
     /// Puts `next` in place of the running gesture and returns that one. The overlay is built
     /// again only if the preview differs, so that one input never builds it twice.
     pub(super) fn set_gesture(&mut self, next: Option<Gesture>) -> Option<Gesture> {
-        let changed = Preview::of(next.as_ref()) != Preview::of(self.gesture.as_ref());
+        let changed = preview(next.as_ref()) != preview(self.gesture.as_ref());
         let before = std::mem::replace(&mut self.gesture, next);
         if changed {
             self.run_overlay();
@@ -209,47 +191,27 @@ impl PlotState {
         self.layers.iter().position(|s| s.layer.id == layer.id)
     }
 
-    pub(super) fn slot(&self, layer: &Id) -> Option<&Slot> {
-        self.layers.iter().find(|s| &s.layer.id == layer)
-    }
-
     /// The data and transform steps of one layer.
     fn index(&mut self, layer: Layer) -> Slot {
         self.stats.data += 1;
         let body = body_width(&layer.data);
-        let kinds = Kinds {
-            x: self.x,
-            y: self.y,
-        };
-        let reach = Reach::of(&layer.data, body, kinds);
         self.stats.transform += 1;
-        let selection = select(&layer.data, layer.bridged, body, &self.projection());
+        let selection = select(&layer.data, body, &self.projection());
         Slot {
             layer,
             body,
-            reach,
             selection,
         }
     }
 
-    /// The steps after new data: a new layout if the plot follows the end of the data, which was
-    /// at `end`, and it moved.
-    fn data_changed(&mut self, end: Option<f64>) {
-        if self.follow_end(end) {
-            self.relayout();
-        } else {
-            self.rebuild();
-        }
-    }
-
     /// The steps of a new size or viewport: scale, then transform for every layer.
-    pub(super) fn relayout(&mut self) {
+    fn relayout(&mut self) {
         let p = self.projection();
         self.stats.scale += 1;
         self.axes = Axes::of(&p);
         for slot in &mut self.layers {
             self.stats.transform += 1;
-            slot.selection = select(&slot.layer.data, slot.layer.bridged, slot.body, &p);
+            slot.selection = select(&slot.layer.data, slot.body, &p);
         }
         self.rebuild();
     }
@@ -272,14 +234,11 @@ impl PlotState {
 
     pub(super) fn run_overlay(&mut self) {
         self.stats.overlay += 1;
-        let preview = Preview::of(self.gesture.as_ref());
-        let marks = overlay::Marks {
-            pointer: self.pointer,
-            hover: self.hover.as_ref(),
-            current: self.current.as_ref(),
-            selection: self.selection,
-            preview,
-        };
-        self.overlay = overlay::build(&self.projection(), &marks);
+        self.overlay = overlay::build(
+            &self.projection(),
+            self.pointer,
+            self.hover.as_ref(),
+            preview(self.gesture.as_ref()),
+        );
     }
 }

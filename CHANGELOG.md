@@ -7,13 +7,6 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
-- Gallery page "Forms and patterns": an order form, navigation, data states, connection and session notices
-  and the command palette, which Ctrl+K or Cmd+K also opens.
-- Core charts (`view.charts`, feature `charts-core`): line, step, area, bar and scatter charts with legend,
-  tooltip, toolbar, keyboard, table and summary, reference lines and bands, and sparklines.
-- Plot engine: logarithmic axes, areas, bridged gaps, a selected range of x, following new data, a current item
-  for the keyboard, tick labels beside the plot, and colors from the design tokens.
-- Command palette (`CommandPalette`): find and run any command by keyboard.
 - README, contribution guide, security policy, code of conduct and MIT license.
 - Hugo documentation site with the projectious.work brand theme, and a command that
   publishes it to GitHub Pages.
@@ -26,34 +19,9 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Gallery application for desktop browsers and macOS, with recordings of speed and events, and scripts that
   build it.
 - Program that measures drawing speed on a named computer, in `trial/`.
-- Compatibility record `compatibility.toml`, with a check that compares it with the manifests.
-- Design tokens of all component groups in `view.tokens`, which a theme can override field by field, with the
-  documented contract `docs/token-contract.md` and a check that keeps it complete.
-- Story catalogue `view.stories` (feature `stories`) with one specimen for each token group.
-- Pagination, breadcrumbs, a stepper and one look for loading, empty, no-result and failed data in
-  `view.patterns`; every text comes from `view.messages::Messages`, which a host can replace.
-- Connection and session states in `view.patterns`: online, connecting and offline, what is being saved,
-  conflicts with both values side by side, the reason for a refused action and an expired session. The
-  application does the networking and the sign-in.
-- Forms (`model.form`, `view.patterns::Form`, feature `patterns`): conditional fields, immediate, cross-field
-  and asynchronous validation, errors linked to their field, and focus on the first invalid field on submit.
-- Grid analysis (feature `data-grid`): groups that fold, grouping from the column manager, totals that stay
-  below the table, and an edit history that proposes undo and redo.
-- Data grid (`model.grid`, `model.export`, `view.grid`, feature `data-grid`): exact decimals, sorting by several
-  columns, filters, search, groups with sums, selection, editing, copy and paste, CSV and TSV, a column manager, a
-  filter bar and rows that load in parts. It never changes data itself; the application decides on each proposal.
-- Dashboard layouts (`view.workbench`, feature `workbench`): panels that the user moves, resizes, closes and restores
-  by pointer and keyboard, a layout value with a schema version that the application can keep, and recipes for
-  application layouts. `model.base::LinkContext` lets linked views share a filter, a selection and a viewport.
-- Document viewer (`view.document`, feature `document-view`): Markdown with outline, search and copying. It opens no
-  link and requests no image itself; it reports links to the application and refuses addresses that are not allowed.
 - Inventory of what Rune provides, with compiled evidence, and a capability matrix.
 - A first slice of the plot engine (`model.plot`): scales, ticks, zoom, pan, line, bar, scatter,
   candle and interval layers, hit testing and a Gantt drag that ends in a proposal; and
   `view::render::PlotSurface`, which draws it with Rune.
-
-### Changed
-
-- Rune is pinned to revision `6e57ad774e94` instead of `24916ef18c1f`. An application must use the same revision.
 
 [Unreleased]: https://github.com/projectious-work/rune-kit-extended/commits/main

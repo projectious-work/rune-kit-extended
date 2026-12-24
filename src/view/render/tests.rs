@@ -7,9 +7,9 @@ use std::sync::Arc;
 use rune::{Cx, El, Env, Key, KeyEvent, Runtime, Shape, WheelEvent, canvas, col, memo};
 use rune_kit::Kit;
 
+use super::PlotSurface;
 use super::labels::{Edge, Label, default_text, place};
 use super::paint::Paints;
-use super::{LabelPlace, PlotSurface};
 use crate::model::base::Id;
 use crate::model::plot::{Axis, Layer, PaintRole, PlotInput, PlotState, Sample, Viewport, Window};
 
@@ -23,10 +23,8 @@ struct App {
 
 /// The surface sits 50 points from the window's top-left corner.
 fn view(app: &App, _: &mut Cx<App>) -> El {
-    // The trial's labels lie inside the plot, and its positions are those of the whole surface.
-    let mut surface = PlotSurface::new("plot", "Trial", &app.plot)
-        .labels(LabelPlace::Inside)
-        .on_input(|app: &mut App, input, _| {
+    let mut surface =
+        PlotSurface::new("plot", "Trial", &app.plot).on_input(|app: &mut App, input, _| {
             app.inputs.push(input);
             app.plot.apply(input);
         });
@@ -242,32 +240,22 @@ fn roles_take_the_colors_of_the_kit_and_stay_inside_the_element() {
     for dark in [false, true] {
         let kit = Kit::neutral(dark);
         let paints = Paints::of(&kit);
-        let c = &kit.c;
         let expected = [
-            (PaintRole::Background, c.bg_base),
-            (PaintRole::Grid, c.border_muted),
-            (PaintRole::Axis, c.icon_faint),
-            (PaintRole::Series(0), c.text_accent),
-            (PaintRole::Series(1), c.warning.icon),
-            (PaintRole::Series(2), c.success.icon),
-            (PaintRole::Series(3), c.danger.icon),
-            (PaintRole::Series(4), c.info.icon),
-            (PaintRole::Series(5), c.text_accent),
-            (
-                PaintRole::Area(0),
-                c.text_accent.alpha(c.text_accent.a * 0.25),
-            ),
-            (PaintRole::Gain, c.success.icon),
-            (PaintRole::Loss, c.danger.icon),
-            (PaintRole::Task, c.bg_accent),
-            (PaintRole::Crosshair, c.icon_muted),
-            (PaintRole::Hover, c.border_focus),
-            (
-                PaintRole::Selection,
-                c.border_focus.alpha(c.border_focus.a * 0.2),
-            ),
-            (PaintRole::Annotation, c.warning.icon),
-            (PaintRole::Preview, c.border_focus),
+            (PaintRole::Background, kit.c.bg_base),
+            (PaintRole::Grid, kit.c.border_muted),
+            (PaintRole::Axis, kit.c.border_strong),
+            (PaintRole::Series(0), kit.c.text_accent),
+            (PaintRole::Series(1), kit.c.info.icon),
+            (PaintRole::Series(2), kit.c.success.icon),
+            (PaintRole::Series(3), kit.c.warning.icon),
+            (PaintRole::Series(4), kit.c.danger.icon),
+            (PaintRole::Series(5), kit.c.text_accent),
+            (PaintRole::Gain, kit.c.success.icon),
+            (PaintRole::Loss, kit.c.danger.icon),
+            (PaintRole::Task, kit.c.bg_accent),
+            (PaintRole::Crosshair, kit.c.text_muted),
+            (PaintRole::Hover, kit.c.text_base),
+            (PaintRole::Preview, kit.c.border_focus),
         ];
         for (role, color) in expected {
             assert_eq!(paints.color(role), color, "{role:?}");

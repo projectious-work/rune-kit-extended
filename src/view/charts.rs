@@ -1,50 +1,5 @@
-//! Module `view.charts` (`core-charts`): line, step, area, bar and scatter charts that the user
-//! explores by pointer and keyboard or reads as a table, and sparklines.
+//! Module `view.charts`.
 //!
-//! The host keeps a [`ChartState`] and draws it with [`Chart`], which reports each completed
-//! action as one [`ChartEvent`].
+//! Will provide: ChartView; ChartState; ChartEvent; Sparkline.
 //!
-//! ```
-//! use rune_kit_extended::model::base::Id;
-//! use rune_kit_extended::model::chart::{AxisKind, AxisSpec, ChartSpec, Mark, Series};
-//! use rune_kit_extended::model::plot::Sample;
-//! use rune_kit_extended::rune::{Cx, El};
-//! use rune_kit_extended::rune_kit::Kit;
-//! use rune_kit_extended::view::charts::{Chart, ChartState};
-//!
-//! struct App {
-//!     chart: ChartState,
-//! }
-//!
-//! fn view(app: &App, _: &mut Cx<App>) -> El {
-//!     Chart::new(|a: &App| &a.chart, |a: &mut App| &mut a.chart).build(app, &Kit::neutral(false))
-//! }
-//!
-//! let samples: Vec<Sample> = (0..3).map(|i| Sample { x: f64::from(i), y: Some(1.0) }).collect();
-//! let spec = ChartSpec::new(
-//!     "Sales",
-//!     AxisSpec::new("Day", AxisKind::Linear),
-//!     AxisSpec::new("Amount", AxisKind::Linear),
-//! )
-//! .series(Series::new(Id::new("north"), "North", Mark::Line, samples));
-//! let chart = ChartState::new("sales", spec)?;
-//! assert_eq!(chart.summary().series[0].count, 3);
-//! # let _ = view;
-//! # Ok::<(), rune_kit_extended::model::base::ModelError>(())
-//! ```
-
-mod chart;
-mod link;
-mod parts;
-mod sparkline;
-mod state;
-#[cfg(feature = "stories")]
-mod story;
-mod table;
-mod text;
-
-pub use chart::Chart;
-pub use sparkline::Sparkline;
-pub use state::{ChartEvent, ChartState};
-#[cfg(feature = "stories")]
-pub(in crate::view) use story::{story_chart, story_sparklines};
+//! Empty until the feature that implements it.

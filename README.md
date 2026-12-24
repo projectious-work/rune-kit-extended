@@ -61,19 +61,6 @@ codegen-units = 16
 On Linux, linking with `lld` is also much faster than with GNU `ld`; see
 [`scripts/cc-lld.sh`](scripts/cc-lld.sh).
 
-## Compatibility
-
-[`compatibility.toml`](compatibility.toml) states which Rune revision, features,
-toolchain and platforms this version supports, and how far each platform was
-tested. A theme or an application that depends on Rune directly must use the same
-revision, `6e57ad774e94b3409cd24ba138678b43e7e9ff5a`:
-
-```toml
-[dependencies]
-rune = { git = "https://github.com/anomalyco/rune", rev = "6e57ad774e94b3409cd24ba138678b43e7e9ff5a" }
-rune-kit = { git = "https://github.com/anomalyco/rune", rev = "6e57ad774e94b3409cd24ba138678b43e7e9ff5a" }
-```
-
 ## Development
 
 Run the fast gate before every pull request. It checks formatting, Clippy,

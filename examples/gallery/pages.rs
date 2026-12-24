@@ -11,14 +11,6 @@ pub enum Page {
     Plot,
     /// The clip.
     Video,
-    /// Forms, navigation, states and the command palette.
-    Patterns,
-    /// The data grid with 10,000 orders.
-    DataGrid,
-    /// The document viewer.
-    Documents,
-    /// Charts and sparklines.
-    Charts,
     /// A capability area without a component yet.
     Planned(&'static Planned),
 }
@@ -49,11 +41,11 @@ pub const PAGES: [Page; 10] = [
     Page::Overview,
     Page::Plot,
     Page::Video,
-    Page::Patterns,
-    Page::DataGrid,
-    Page::Charts,
+    planned!("patterns", "Forms and patterns", "F-06, F-05, F-07"),
+    planned!("data-grid", "Data grid", "F-08, F-14, F-15"),
+    planned!("charts", "Charts", "F-10, F-11, F-12, F-16, F-17"),
     planned!("planning", "Planning", "F-13, F-18, F-19"),
-    Page::Documents,
+    planned!("documents", "Documents", "F-09, F-20"),
     planned!("workbench", "Workbenches", "F-45, F-37, F-21"),
     planned!(
         "scenes",
@@ -69,10 +61,6 @@ impl Page {
             Page::Overview => "overview",
             Page::Plot => "plot",
             Page::Video => "video",
-            Page::Patterns => "patterns",
-            Page::DataGrid => "data-grid",
-            Page::Documents => "documents",
-            Page::Charts => "charts",
             Page::Planned(p) => p.id,
         }
     }
@@ -83,10 +71,6 @@ impl Page {
             Page::Overview => "Overview",
             Page::Plot => "Plot trial",
             Page::Video => "Video",
-            Page::Patterns => "Forms and patterns",
-            Page::DataGrid => "Data grid",
-            Page::Documents => "Documents",
-            Page::Charts => "Charts",
             Page::Planned(p) => p.title,
         }
     }

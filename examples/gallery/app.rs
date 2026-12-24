@@ -4,14 +4,11 @@
 // A test build uses a part of what `main.rs` uses.
 #![cfg_attr(test, allow(dead_code, unused_imports))]
 
-mod charts;
 mod data;
 mod dates;
 mod log;
 mod overview;
 mod pages;
-mod parts;
-mod patterns;
 mod platform;
 mod plot_view;
 mod plots;
@@ -31,8 +28,6 @@ use std::time::Duration;
 pub use log::{Info, Log, Report};
 #[allow(unused_imports)]
 pub use pages::{Appearance, PAGES, Page};
-#[allow(unused_imports)]
-pub use patterns::on_key;
 #[allow(unused_imports)]
 pub use platform::file_name;
 pub use plots::{Move, Plots, Scene};
@@ -73,9 +68,6 @@ pub struct Gallery {
     page: Page,
     appearance: Appearance,
     plots: Plots,
-    parts: parts::Parts,
-    patterns: patterns::Patterns,
-    charts: Option<charts::Charts>,
     video: Video,
     log: Log,
     test: Option<Run>,
@@ -99,9 +91,6 @@ impl Gallery {
             page: Page::Overview,
             appearance: Appearance::Light,
             plots: Plots::new(),
-            parts: parts::Parts::new(),
-            patterns: patterns::Patterns::new(),
-            charts: charts::Charts::new(),
             // A unit struct only where Rune has no player.
             #[allow(clippy::default_constructed_unit_structs)]
             video: Video::default(),
@@ -216,7 +205,7 @@ impl Gallery {
         let (event, decided) = self.plots.input(scene, input);
         match event {
             Some(PlotEvent::Viewport(view)) => self.record_viewport(scene, view),
-            Some(PlotEvent::Proposal(_) | PlotEvent::Range(_)) | None => {}
+            Some(PlotEvent::Proposal(_)) | None => {}
         }
         if let Some(decided) = decided {
             self.record_proposal(&decided);
@@ -406,10 +395,6 @@ fn content(state: &Gallery, cx: &mut Cx<Gallery>, k: &rune_kit::Kit) -> El {
         Page::Overview => overview::overview(k, cx),
         Page::Plot => plot_view::page(state, k),
         Page::Video => video_view::page(state, k),
-        Page::Patterns => patterns::page(state, k),
-        Page::DataGrid => parts::grid_page(state, k),
-        Page::Documents => parts::document_page(state, k),
-        Page::Charts => charts::page(state, k),
         Page::Planned(planned) => overview::planned(k, planned),
     };
     let region = col()
@@ -417,15 +402,11 @@ fn content(state: &Gallery, cx: &mut Cx<Gallery>, k: &rune_kit::Kit) -> El {
         .role("region")
         .label(page.title())
         .focusable(true)
+        .scroll(ScrollSpec::default())
         .grow(1.0)
         .min_h(0.0)
         .padding(space::L)
         .child(inner);
-    // These two scroll by themselves and need the height of the window.
-    let region = match page {
-        Page::DataGrid | Page::Documents => region,
-        _ => region.scroll(ScrollSpec::default()),
-    };
     region.focus_ring(2.0, -2.0, k.c.border_focus)
 }
 
@@ -474,5 +455,4 @@ pub fn view(state: &Gallery, cx: &mut Cx<Gallery>) -> El {
         .child(shell::navigation(state, &k))
         .child(main)
         .child(probe)
-        .children(patterns::palette(state, &k))
 }

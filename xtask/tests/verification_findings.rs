@@ -326,17 +326,11 @@ fn functions_of_frozen_feature_specifications_are_listed() {
 #[test]
 fn a_defined_pending_function_stays_at_its_pending_position() {
     let copy = fresh_copy("v-pending");
-    for rel in ["compatibility.toml", "README.md", "CHANGELOG.md"] {
-        copy_path(&repo_root().join(rel), &copy.join(rel));
-    }
-    // By the order of the specifications, the function of `a-first` would come first.
-    add_spec(&copy, "a-first", 1, "frozen", "compatibility-record");
-    add_spec(&copy, "x-demo", 1, "frozen", "x-other");
-    let run = fitness_in(&copy, &["compatibility-record", "x-other"]);
+    add_spec(&copy, "x-demo", 1, "frozen", "compatibility-record");
+    let run = fitness_in(&copy, &["compatibility-record"]);
     assert_eq!(run.code, 0, "{}", run.text);
     assert_eq!(
-        run.stdout[..2],
-        ["skip x-other: F-99", "ok compatibility-record"],
+        run.stdout[0], "skip compatibility-record: F-99",
         "{}",
         run.text
     );
@@ -377,7 +371,7 @@ fn a_different_shortened_or_missing_revision_fails() {
     let dev = "procwatch = { git = \"https://github.com/anomalyco/rune\", rev = \"";
     for (name, at, to) in [
         ("different", kit, "0123456789012345678901234567890123456789"),
-        ("shortened", dev, "6e57ad7"),
+        ("shortened", dev, "24916ef"),
     ] {
         let copy = fresh_copy(&format!("v-rev-{name}"));
         let old = revision(&copy);
