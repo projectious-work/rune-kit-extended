@@ -1,0 +1,604 @@
+//! `SankeyChart`: the builder, the drawing, the words and the input (`HRC-030` to `HRC-035`).
+
+use std::rc::Rc;
+
+use rune::{Color, El, Key, KeyEvent, LiveRegion, Tx, col, el, text};
+use rune_kit::Kit;
+
+use super::frame;
+use super::sankey_state::{FlowItem, SankeyEvent, SankeyState, Spot};
+use super::words::counted;
+use crate::model::base::Loadable;
+use crate::model::chart::{Amount, FlowSizes, NodeBox};
+use crate::model::plot::PlotInput;
+use crate::view::charts::parts::{beside, button, card};
+use crate::view::charts::table::{data_row, frame as table_frame, header_row};
+use crate::view::messages::{Messages, fill};
+use crate::view::patterns::loadable;
+use crate::view::render::{Patch, clipped, computed_text, measure, patches, pointed};
+use crate::view::tokens::{ChartTokens, measures};
+
+/// How much of its color a link keeps, so that names stay readable on it, and the current one.
+const FILL: f32 = 0.22;
+const CURRENT_FILL: f32 = 0.55;
+/// The distance between the stripes of a difference.
+const STRIPE: f32 = 5.0;
+
+type Handler<S> = Rc<dyn Fn(&mut S, SankeyEvent, &mut Tx)>;
+
+/// How the handlers find the state and the host.
+struct Link<S> {
+    get: fn(&S) -> &SankeyState,
+    get_mut: fn(&mut S) -> &mut SankeyState,
+    emit: Option<Handler<S>>,
+    /// The height of a row of the table, of the `Kit` of the last build.
+    row: f32,
+}
+
+impl<S> Clone for Link<S> {
+    fn clone(&self) -> Self {
+        Link {
+            get: self.get,
+            get_mut: self.get_mut,
+            emit: self.emit.clone(),
+            row: self.row,
+        }
+    }
+}
+
+fn node_name(state: &SankeyState, node: usize) -> String {
+    state.graph().nodes()[node].node.title.clone()
+}
+
+fn link_name(state: &SankeyState, link: usize, messages: &Messages) -> String {
+    let facts = state.graph().links()[link];
+    let (from, to) = (node_name(state, facts.from), node_name(state, facts.to));
+    fill(&messages.net_link, &[("from", &from), ("to", &to)])
+}
+
+fn link_value(state: &SankeyState, link: usize, messages: &Messages) -> String {
+    super::words::amount_text(state.graph().links()[link].amount, messages)
+}
+
+fn line(messages: &Messages, name: &str, value: &str) -> String {
+    fill(&messages.chart_value, &[("series", name), ("value", value)])
+}
+
+/// Whether a link is drawn wider than its value.
+fn widened(state: &SankeyState, link: usize) -> bool {
+    let size = state.graph().links()[link].amount.size();
+    let ribbons = &state.layout().ribbons;
+    let ribbon = ribbons.iter().find(|r| r.link == link);
+    ribbon.is_some_and(|r| size * state.layout().scale < r.width * (1.0 - 1e-9))
+}
+
+/// The name of a spot and the lines about it (`HRC-050`).
+fn facts(state: &SankeyState, spot: Spot, messages: &Messages) -> Option<(String, Vec<String>)> {
+    Some(match state.item(spot)? {
+        FlowItem::Link(link) => {
+            let value = link_value(state, link, messages);
+            let mut lines = vec![line(messages, &messages.net_value, &value)];
+            if widened(state, link) {
+                lines.push(messages.net_widened.clone());
+            }
+            (link_name(state, link, messages), lines)
+        }
+        FlowItem::Node(id) => {
+            let at = state.graph().find(&id)?;
+            let node = &state.graph().nodes()[at];
+            let mut lines = vec![
+                line(messages, &messages.net_in, &computed_text(node.inflow)),
+                line(messages, &messages.net_out, &computed_text(node.outflow)),
+            ];
+            if let Some(difference) = node.difference() {
+                let value = computed_text(difference);
+                lines.push(fill(&messages.net_unbalanced, &[("value", &value)]));
+            }
+            (node.node.title.clone(), lines)
+        }
+    })
+}
+
+/// What the diagram does not show as given.
+fn note(state: &SankeyState, messages: &Messages) -> String {
+    let graph = state.graph();
+    let amounts = || graph.links().iter().map(|l| l.amount);
+    let count = |f: fn(Amount) -> bool| amounts().filter(|&a| f(a)).count();
+    let nodes = graph.nodes();
+    counted(&[
+        (&messages.net_count_missing, count(|a| a == Amount::Missing)),
+        (
+            &messages.net_count_negative,
+            count(|a| matches!(a, Amount::Negative(_))),
+        ),
+        (
+            &messages.net_count_not_finite,
+            count(|a| a == Amount::NotFinite),
+        ),
+        (&messages.net_count_zero, count(|a| a == Amount::Value(0.0))),
+        (&messages.net_count_widened, state.layout().widened),
+        (
+            &messages.net_count_unbalanced,
+            nodes.iter().filter(|n| n.difference().is_some()).count(),
+        ),
+        (
+            &messages.net_count_alone,
+            nodes.iter().filter(|n| !n.linked).count(),
+        ),
+    ])
+}
+
+fn summary(state: &SankeyState, messages: &Messages) -> String {
+    let graph = state.graph();
+    let linked = graph.nodes().iter().filter(|n| n.linked);
+    let layers = linked.map(|n| n.layer + 1).max().unwrap_or(0);
+    let drawn = graph.links().iter().filter(|l| l.amount.size() > 0.0);
+    let (nodes, links) = (graph.nodes().len(), drawn.count());
+    let summary = if links == 0 {
+        messages.net_empty.clone()
+    } else {
+        fill(
+            &messages.net_flow_summary,
+            &[
+                ("nodes", &nodes.to_string()),
+                ("links", &links.to_string()),
+                ("layers", &layers.to_string()),
+            ],
+        )
+    };
+    format!("{summary} {}", note(state, messages))
+        .trim()
+        .to_owned()
+}
+
+impl<S: 'static> Link<S> {
+    fn send(&self, s: &mut S, event: SankeyEvent, tx: &mut Tx) {
+        if let Some(emit) = &self.emit {
+            emit(s, event, tx);
+        }
+    }
+
+    fn say(&self, s: &S, messages: &Messages, tx: &mut Tx) {
+        let state = (self.get)(s);
+        let spot = state.current_spot();
+        if let Some((name, lines)) = spot.and_then(|sp| facts(state, sp, messages)) {
+            let values = lines.join(", ");
+            let said = fill(&messages.net_point, &[("name", &name), ("values", &values)]);
+            tx.announce(said, LiveRegion::Polite);
+        }
+    }
+
+    fn toggle_table(&self, s: &mut S, tx: &mut Tx) {
+        let state = (self.get_mut)(s);
+        let on = !state.shows_table();
+        state.set_table(on);
+        self.send(s, SankeyEvent::TableToggled(on), tx);
+    }
+
+    fn activate(&self, s: &mut S, tx: &mut Tx) {
+        if let Some(item) = (self.get)(s).current() {
+            self.send(s, SankeyEvent::Activated(item), tx);
+        }
+    }
+
+    fn input(&self, s: &mut S, input: PlotInput, sizes: FlowSizes, tx: &mut Tx) {
+        let state = (self.get_mut)(s);
+        match input {
+            PlotInput::Resize { width, height, .. } => state.resize([width, height], sizes),
+            PlotInput::Hover { at } => state.pointer = at,
+            PlotInput::Press { at } => {
+                state.pointer = None;
+                state.pressed = state.spot_under(at);
+                if let Some(spot) = state.pressed {
+                    state.current = state.place_of(spot);
+                }
+                tx.focus(format!("{}/plot", state.key), false);
+            }
+            PlotInput::Release { at } => {
+                let pressed = state.pressed.take();
+                if pressed.is_some() && state.spot_under(at) == pressed {
+                    self.activate(s, tx);
+                }
+            }
+            PlotInput::Cancel => state.pressed = None,
+            PlotInput::Drag { .. } | PlotInput::Wheel { .. } => {}
+        }
+    }
+
+    /// The keys of the diagram. `true` keeps the key from what is around it.
+    fn key(&self, s: &mut S, event: &KeyEvent, messages: &Messages, tx: &mut Tx) -> bool {
+        let mods = event.mods;
+        if mods.cmd || mods.ctrl || mods.alt {
+            return false;
+        }
+        if let Key::Text(c) = &event.key
+            && c.eq_ignore_ascii_case("t")
+        {
+            self.toggle_table(s, tx);
+            return true;
+        }
+        let state = (self.get_mut)(s);
+        if state.shows_table() {
+            return frame::table_key(&state.key, self.row, &event.key, tx);
+        }
+        let moved = match &event.key {
+            Key::Left => state.step(-1),
+            Key::Right => state.step(1),
+            Key::Home => state.step(isize::MIN),
+            Key::End => state.step(isize::MAX),
+            Key::Up => state.step_column(false),
+            Key::Down => state.step_column(true),
+            Key::Enter => {
+                self.activate(s, tx);
+                return true;
+            }
+            // Without anything to clear the key belongs to what is around the chart.
+            Key::Escape => return state.current.take().is_some(),
+            _ => return false,
+        };
+        if moved {
+            self.say(s, messages, tx);
+        }
+        true
+    }
+}
+
+fn faded(color: Color, share: f32) -> Color {
+    color.alpha(color.a * share)
+}
+
+fn rect_of(rect: [f64; 4]) -> [f32; 4] {
+    rect.map(|v| v as f32)
+}
+
+/// The stripes over the part of a node that only one side of its links fills (`HRC-035`).
+fn difference(state: &SankeyState, node: &NodeBox, kit: &Kit, out: &mut Vec<Patch>) {
+    let Some(difference) = state.graph().nodes()[node.node].difference() else {
+        return;
+    };
+    let [x, y, w, h] = rect_of(node.rect);
+    let high = ((difference.abs() * state.layout().scale) as f32)
+        .max(measures(kit).shape.line_strong)
+        .min(h);
+    let top = y + h - high;
+    let color = kit.ext::<ChartTokens>().background;
+    out.push(Patch::Rect([x, top, w, high], kit.c.text_base));
+    let count = (high / STRIPE).ceil().max(1.0) as usize;
+    for i in 0..count.min(400) {
+        let at = top + i as f32 * STRIPE + STRIPE / 2.0;
+        if at < y + h {
+            let width = measures(kit).shape.line_strong;
+            out.push(Patch::Line(vec![[x, at], [x + w, at]], width, color));
+        }
+    }
+}
+
+/// The links with their edges, the nodes and the mark of the current item.
+fn marks(state: &SankeyState, kit: &Kit) -> Vec<Patch> {
+    let tokens = kit.ext::<ChartTokens>();
+    let layout = measures(kit);
+    let color = |node: usize| tokens.series[node % tokens.series.len()];
+    let current = state.current_spot();
+    let mut out = Vec::new();
+    for (i, ribbon) in state.layout().ribbons.iter().enumerate() {
+        let series = color(state.graph().links()[ribbon.link].from);
+        let upper: Vec<[f32; 2]> = ribbon.edge.iter().map(|p| p.map(|v| v as f32)).collect();
+        let width = ribbon.width as f32;
+        let lower: Vec<[f32; 2]> = upper.iter().map(|p| [p[0], p[1] + width]).collect();
+        let on = current == Some(Spot::Ribbon(i));
+        let share = if on { CURRENT_FILL } else { FILL };
+        out.push(Patch::Band(
+            upper.clone(),
+            lower.clone(),
+            faded(series, share),
+        ));
+        // Edges, so that links that lie beside or across each other part without their colors.
+        let (line, ink) = match on {
+            true => (layout.focus_width, kit.c.border_focus),
+            false => (layout.shape.line, series),
+        };
+        out.push(Patch::Line(upper, line, ink));
+        out.push(Patch::Line(lower, line, ink));
+    }
+    for (i, node) in state.layout().nodes.iter().enumerate() {
+        let rect = rect_of(node.rect);
+        out.push(Patch::Rect(rect, color(node.node)));
+        difference(state, node, kit, &mut out);
+        if current == Some(Spot::Node(i)) {
+            let [x, y, w, h] = rect;
+            let around = vec![[x, y], [x + w, y], [x + w, y + h], [x, y + h], [x, y]];
+            out.push(Patch::Line(around, layout.focus_width, kit.c.border_focus));
+        }
+    }
+    out
+}
+
+/// The names and values beside the nodes, where they fit (`HRC-014`).
+fn labels(state: &SankeyState, kit: &Kit) -> Vec<El> {
+    let pad = measures(kit).space.control;
+    let line = measure(kit, "0").1.ceil();
+    let graph = state.graph();
+    let last = state.layout().nodes.iter();
+    let last = last.map(|n| graph.nodes()[n.node].layer).max().unwrap_or(0);
+    let width = state.area[0];
+    let mut out = Vec::new();
+    for (i, node) in state.layout().nodes.iter().enumerate() {
+        let facts = &graph.nodes()[node.node];
+        let [x, y, w, h] = rect_of(node.rect);
+        // From one column to the next, shared where the labels of both point at each other.
+        let room = (width - w) / last.max(1) as f32 - w - 2.0 * pad;
+        let shared = facts.layer == last || facts.layer + 1 == last;
+        let room = if shared && last > 1 { room / 2.0 } else { room };
+        let name = facts.node.title.clone();
+        let value = computed_text(facts.size());
+        let together = format!("{name}  {value}");
+        let mut choices = vec![vec![together], vec![name.clone(), value], vec![name]];
+        choices.retain(|lines| lines.len() as f32 * line <= h.max(line));
+        let found = choices.into_iter().find_map(|lines| {
+            let wide = lines.iter().map(|l| measure(kit, l).0).fold(0.0, f32::max);
+            (wide <= room && h >= line).then_some((lines, wide.ceil()))
+        });
+        let Some((lines, wide)) = found else { continue };
+        let left = match facts.layer == last && last > 0 {
+            true => x - pad - wide,
+            false => x + w + pad,
+        };
+        let top = y + (h - lines.len() as f32 * line) / 2.0;
+        let words = lines.into_iter().map(|said| {
+            text(said)
+                .font(kit.ty.small)
+                .color(kit.c.text_base)
+                .single_line()
+                .h(line)
+        });
+        out.push(
+            col()
+                .key(format!("{}/label/{i}", state.key))
+                .absolute(left, top.max(0.0))
+                .w(wide + measures(kit).space.hairline)
+                .a11y_hidden()
+                .children(words.collect::<Vec<_>>()),
+        );
+    }
+    out
+}
+
+/// What is at the pointer, or else at the current item.
+fn readout(state: &SankeyState, kit: &Kit, messages: &Messages) -> Option<El> {
+    let (spot, point) = match state.pointer {
+        Some(point) => (state.spot_under(point)?, point),
+        None => {
+            let spot = state.current_spot()?;
+            let layout = state.layout();
+            let point = match spot {
+                Spot::Node(i) => {
+                    let [x, y, w, h] = rect_of(layout.nodes.get(i)?.rect);
+                    [x + w / 2.0, y + h / 2.0]
+                }
+                Spot::Ribbon(i) => {
+                    let ribbon = layout.ribbons.get(i)?;
+                    let p = ribbon.edge.get(ribbon.edge.len() / 2)?;
+                    [p[0] as f32, (p[1] + ribbon.width / 2.0) as f32]
+                }
+            };
+            (spot, point)
+        }
+    };
+    let (title, lines) = facts(state, spot, messages)?;
+    let lines = lines.into_iter().map(|l| (None, l)).collect();
+    let width = state.area[0];
+    Some(card(kit, &state.key, title, lines, |size| {
+        beside(state.plot_box, width, kit, point, size)
+    }))
+}
+
+/// The cells of one row: the nodes first, then the links.
+fn row_cells(state: &SankeyState, at: usize, messages: &Messages) -> Vec<(String, String)> {
+    let nodes = state.graph().nodes();
+    let cells = if let Some(node) = nodes.get(at) {
+        let note = node.difference().map_or_else(String::new, |d| {
+            fill(&messages.net_unbalanced, &[("value", &computed_text(d))])
+        });
+        [
+            node.node.title.clone(),
+            computed_text(node.size()),
+            computed_text(node.inflow),
+            computed_text(node.outflow),
+            note,
+        ]
+    } else {
+        let link = at - nodes.len();
+        let note = match state.graph().links()[link].amount {
+            _ if widened(state, link) => messages.net_widened.clone(),
+            a if a.size() > 0.0 => String::new(),
+            _ => messages.net_not_drawn.clone(),
+        };
+        let none = String::new;
+        [
+            link_name(state, link, messages),
+            link_value(state, link, messages),
+            none(),
+            none(),
+            note,
+        ]
+    };
+    cells.map(|c| (c.clone(), c)).to_vec()
+}
+
+/// A Sankey diagram of the host's [`SankeyState`], with readout, table and keyboard. It takes the
+/// size its parent gives it, so that parent needs a height.
+///
+/// ```
+/// use rune_kit_extended::model::chart::{FlowGraph, FlowLink, FlowNode};
+/// use rune_kit_extended::rune::{Cx, El};
+/// use rune_kit_extended::rune_kit::Kit;
+/// use rune_kit_extended::view::charts::{SankeyChart, SankeyState};
+///
+/// struct App {
+///     budget: SankeyState,
+/// }
+///
+/// fn view(app: &App, _: &mut Cx<App>) -> El {
+///     SankeyChart::new(|a: &App| &a.budget, |a: &mut App| &mut a.budget)
+///         .build(app, &Kit::neutral(false))
+/// }
+///
+/// let graph = FlowGraph::new(
+///     vec![FlowNode::new("in", "Income"), FlowNode::new("rent", "Rent")],
+///     vec![FlowLink::new("in", "rent", 900.0)],
+/// )?;
+/// let budget = SankeyState::new("budget", "Budget", graph);
+/// assert_eq!(budget.graph().links().len(), 1);
+/// # let _ = view;
+/// # Ok::<(), rune_kit_extended::model::base::ModelError>(())
+/// ```
+#[must_use = "build gives the element"]
+pub struct SankeyChart<S> {
+    link: Link<S>,
+    data: Loadable<()>,
+}
+
+impl<S: 'static> SankeyChart<S> {
+    /// A diagram whose state `get` and `get_mut` find.
+    pub fn new(
+        get: fn(&S) -> &SankeyState,
+        get_mut: fn(&mut S) -> &mut SankeyState,
+    ) -> SankeyChart<S> {
+        SankeyChart {
+            link: Link {
+                get,
+                get_mut,
+                emit: None,
+                row: 0.0,
+            },
+            data: Loadable::Ready(()),
+        }
+    }
+
+    /// Whether the data are there; the chart shows the preset for anything but `Ready`.
+    pub fn data(mut self, data: Loadable<()>) -> Self {
+        self.data = data;
+        self
+    }
+
+    /// Reports each completed action.
+    pub fn on_event(mut self, f: impl Fn(&mut S, SankeyEvent, &mut Tx) + 'static) -> Self {
+        self.link.emit = Some(Rc::new(f));
+        self
+    }
+
+    /// The element.
+    pub fn build(mut self, s: &S, kit: &Kit) -> El {
+        let state = (self.link.get)(s);
+        self.link.row = measures(kit).size.row;
+        self.element(state, kit, true)
+    }
+
+    fn element(self, state: &SankeyState, kit: &Kit, live: bool) -> El {
+        let key = state.key.clone();
+        let get_mut = self.link.get_mut;
+        let mut root = frame::root(&key, kit);
+        if live {
+            root = root.on_layout_tx(move |s: &mut S, [_, _, width, height], _| {
+                get_mut(s).size = [width, height];
+            });
+        }
+        if !matches!(self.data, Loadable::Ready(())) {
+            let preset = loadable(format!("{key}/state"), &self.data, kit, |()| el());
+            return root.child(preset.grow(1.0).self_stretch());
+        }
+        let messages = kit.ext::<Messages>();
+        let show = self.link.clone();
+        let (toggle, toggle_key) = button(
+            &messages.chart_table,
+            format!("{key}/toolbar/table"),
+            live,
+            move |s: &mut S, tx| show.toggle_table(s, tx),
+        );
+        let toggle = toggle.pressed(state.shows_table()).build(kit);
+        let mut children = vec![
+            frame::title(&key, &state.title, kit),
+            frame::toolbar(&key, kit, vec![toggle.key(toggle_key)]),
+            self.plot_box(state, kit, live),
+        ];
+        let note = note(state, &messages);
+        if !note.is_empty() && !state.shows_table() {
+            children.push(frame::note(&key, note, kit));
+        }
+        root.children(children)
+    }
+
+    fn plot_box(&self, state: &SankeyState, kit: &Kit, live: bool) -> El {
+        let messages = kit.ext::<Messages>();
+        let table = state.shows_table();
+        let summary = summary(state, &messages);
+        let mut place = frame::plot_box(&state.key, kit, table, &state.title, summary);
+        if live {
+            let (keys, words) = (self.link.clone(), messages.clone().into_owned());
+            let get_mut = self.link.get_mut;
+            place = place
+                .on_key(move |s: &mut S, event, tx| keys.key(s, event, &words, tx))
+                .on_layout_tx(move |s: &mut S, [_, _, width, height], _| {
+                    get_mut(s).plot_box = [width, height];
+                });
+        }
+        if table {
+            return place.child(self.table(state, kit));
+        }
+        let mut children = vec![self.surface(state, kit, live)];
+        children.extend(readout(state, kit, &messages));
+        clipped(place, 0.0).children(children)
+    }
+
+    fn surface(&self, state: &SankeyState, kit: &Kit, live: bool) -> El {
+        let key = format!("{}/surface", state.key);
+        let mut surface = col()
+            .key(key.clone())
+            .grow(1.0)
+            .self_stretch()
+            .min_w(0.0)
+            .min_h(0.0)
+            .a11y_hidden();
+        if live {
+            let layout = measures(kit);
+            let sizes = FlowSizes {
+                node: f64::from(layout.space.panel),
+                gap: f64::from(layout.space.related),
+                least: f64::from(layout.shape.line),
+            };
+            let link = self.link.clone();
+            surface = pointed(surface, move |s: &mut S, input, tx| {
+                link.input(s, input, sizes, tx);
+            });
+        }
+        let mut children = vec![patches(format!("{key}/marks"), &marks(state, kit))];
+        children.extend(labels(state, kit));
+        clipped(surface, 0.0).children(children)
+    }
+
+    fn table(&self, state: &SankeyState, kit: &Kit) -> El {
+        let messages = kit.ext::<Messages>();
+        let columns = [
+            &messages.net_item,
+            &messages.net_value,
+            &messages.net_in,
+            &messages.net_out,
+            &messages.net_note,
+        ];
+        let header = header_row(kit, &state.key, columns.map(String::clone).to_vec());
+        let (get, row, of) = (self.link.get, self.link.row, kit.clone());
+        let count = state.graph().nodes().len() + state.graph().links().len();
+        let name = state.title.clone();
+        table_frame(&state.key, name, header, count, row, move |s: &S, at| {
+            let state = get(s);
+            let messages = of.ext::<Messages>();
+            data_row(&of, &state.key, at, row, row_cells(state, at, &messages))
+        })
+    }
+}
+
+/// A diagram without handlers, for the stories, whose host has no state.
+#[cfg(feature = "stories")]
+pub(super) fn picture(state: &SankeyState, kit: &Kit) -> El {
+    SankeyChart::<SankeyState>::new(|s| s, |s| s).element(state, kit, false)
+}

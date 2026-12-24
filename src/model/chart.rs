@@ -13,6 +13,8 @@ mod facts;
 mod financial;
 mod frame;
 mod live;
+#[cfg(feature = "charts-network")]
+mod network;
 mod spark;
 mod spec;
 #[cfg(feature = "charts-statistical")]
@@ -31,6 +33,12 @@ pub use financial::{
 };
 pub use live::{Appended, Live};
 pub(crate) use live::{Change, Feed, back_x, extent_x, follow, follow_y, width_of};
+#[cfg(feature = "charts-network")]
+pub use network::{
+    Amount, FLOW_LAYERS, FLOW_LINKS, FLOW_NODES, FlowGraph, FlowLayout, FlowLink, FlowNode,
+    FlowSizes, HIERARCHY_DEPTH, HIERARCHY_ITEMS, Hierarchy, HierarchyItem, HierarchyNode,
+    LinkFacts, NodeBox, NodeFacts, Part, Ribbon, Sector, Tile, flow_layout, sunburst, treemap,
+};
 pub use spec::{AxisKind, AxisSpec, ChartSpec, Mark, Reference, Series};
 #[cfg(feature = "charts-statistical")]
 pub(crate) use statistical::bin_of;

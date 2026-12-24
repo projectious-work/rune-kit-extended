@@ -39,6 +39,8 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Treemap, sunburst and Sankey diagram (feature `charts-network`): `HierarchyChart` and `SankeyChart` with exact
+  values in readout and table, drill-down, keyboard, and small parts merged into "Other" (`hierarchy-charts@v1`).
 - Gallery pages `delivery`, `board` and `network`, and on the page `forms` the advanced inputs: a number, tags, two
   lists, a tree that loads and a place for files.
 - `DocumentLimits::diagram_bytes`: with the feature `diagrams`, a document with a longer Mermaid diagram is refused

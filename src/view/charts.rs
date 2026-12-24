@@ -39,6 +39,8 @@ mod delivery;
 #[cfg(feature = "charts-financial")]
 mod financial;
 mod link;
+#[cfg(feature = "charts-network")]
+mod network;
 mod parts;
 mod sparkline;
 mod state;
@@ -71,6 +73,13 @@ pub use delivery::{
 pub(in crate::view) use financial::story_financial;
 #[cfg(feature = "charts-financial")]
 pub use financial::{FinancialChart, FinancialEvent, FinancialState};
+#[cfg(feature = "charts-network")]
+pub use network::{
+    FlowItem, HierarchyChart, HierarchyEvent, HierarchyKind, HierarchyState, SankeyChart,
+    SankeyEvent, SankeyState,
+};
+#[cfg(all(feature = "stories", feature = "charts-network"))]
+pub(in crate::view) use network::{story_hierarchy, story_sankey};
 pub use sparkline::{Sparkline, SparklineData};
 pub use state::{ChartEvent, ChartState};
 #[cfg(all(feature = "stories", feature = "charts-statistical"))]

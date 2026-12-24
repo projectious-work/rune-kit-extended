@@ -332,6 +332,80 @@ messages! {
     grid_max: "largest",
     /// The aggregate of the average.
     grid_mean: "average",
+    /// The name of the drawing of a hierarchy as rectangles.
+    net_treemap: "Treemap",
+    /// The button and the picture of rings.
+    net_sunburst: "Sunburst",
+    /// The button that leads one group up.
+    net_up: "Up",
+    /// The first place of the path: all data.
+    net_all: "All",
+    /// The merged small parts.
+    net_other: "Other ({count})",
+    /// What a group has of its own beyond its parts.
+    net_rest: "Not assigned",
+    /// Between the names of a path.
+    net_path: "{parent} / {name}",
+    /// The value in a readout and in a table.
+    net_value: "Value",
+    /// The share of what is shown.
+    net_share: "Share",
+    /// A share in percent.
+    net_percent: "{value}%",
+    /// The column of names.
+    net_item: "Item",
+    /// The column of remarks.
+    net_note: "Note",
+    /// The sum that enters a node.
+    net_in: "In",
+    /// The sum that leaves a node.
+    net_out: "Out",
+    /// A link from one node to another.
+    net_link: "{from} to {to}",
+    /// A value that is missing.
+    net_missing: "missing",
+    /// A value below zero.
+    net_negative: "negative: {value}",
+    /// A value that is not finite.
+    net_not_finite: "not finite",
+    /// A value of zero.
+    net_zero: "zero, not drawn",
+    /// A value that is not drawn as it is below zero or not there.
+    net_not_drawn: "not drawn",
+    /// A group whose own value differs from the sum of its parts.
+    net_differs: "own value {value}, parts {parts}",
+    /// A part that is drawn within "Other".
+    net_in_other: "in Other on the chart",
+    /// A link drawn wider than its value.
+    net_widened: "drawn wider than its value",
+    /// A node whose two sums differ.
+    net_unbalanced: "in minus out: {value}",
+    /// The note below a chart: values that are missing.
+    net_count_missing: "Missing: {count}.",
+    /// The note: values below zero.
+    net_count_negative: "Negative: {count}.",
+    /// The note: values that are not finite.
+    net_count_not_finite: "Not finite: {count}.",
+    /// The note: values of zero.
+    net_count_zero: "Zero: {count}.",
+    /// The note: parts in "Other".
+    net_count_other: "Small parts in Other: {count}.",
+    /// The note: groups with another value of their own.
+    net_count_differs: "Own values that differ from their parts: {count}.",
+    /// The note: links drawn at the smallest width.
+    net_count_widened: "Links drawn wider than their value: {count}.",
+    /// The note: nodes whose sums differ.
+    net_count_unbalanced: "Nodes with more in than out, or less: {count}.",
+    /// The note: nodes without a drawn link.
+    net_count_alone: "Nodes without a drawn link: {count}.",
+    /// The description of a treemap or sunburst.
+    net_summary: "{name}: {count} parts, total {total}. Largest: {largest}, {value}.",
+    /// The description of a chart with nothing to draw.
+    net_empty: "Nothing to draw.",
+    /// The description of a Sankey diagram.
+    net_flow_summary: "{nodes} nodes and {links} links in {layers} columns.",
+    /// What is said for a part or a node.
+    net_point: "{name}: {values}",
     /// The toolbar button that narrows the range of x.
     chart_zoom_in: "Zoom in",
     /// The toolbar button that widens the range of x.

@@ -65,13 +65,14 @@ pub struct Story {
 
 /// The features in the order of the architecture catalog.
 #[cfg(feature = "patterns")]
-const ORDER: [&str; 10] = [
+const ORDER: [&str; 11] = [
     "patterns",
     "workbench",
     "data-grid",
     "charts-core",
     "charts-financial",
     "charts-statistical",
+    "charts-network",
     "planning",
     "document-view",
     "diagrams",
