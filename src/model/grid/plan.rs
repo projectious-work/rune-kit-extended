@@ -31,6 +31,17 @@ pub trait RowSource {
         true
     }
 
+    /// The positions of the rows that are there, in order; only asked for a provider. A source that
+    /// holds few of many rows names them itself, so that nothing looks at every position.
+    fn loaded_positions(&self) -> Vec<usize> {
+        (0..self.len()).filter(|&row| self.is_loaded(row)).collect()
+    }
+
+    /// The row that has an open editor, or none. A source that drops rows keeps this one.
+    fn keep(&self, row: Option<&Id>) {
+        let _ = row;
+    }
+
     /// Whether a row that is not there could not be loaded, so that it is not on its way.
     fn is_failed(&self, row: usize) -> bool {
         let _ = row;
@@ -96,7 +107,7 @@ pub enum PlanRow {
 /// The planned table.
 #[derive(Clone, Debug, PartialEq, Default)]
 pub struct RowPlan {
-    /// The lines in order.
+    /// The lines in order; empty for a provider, whose lines are its `count` rows.
     pub rows: Vec<PlanRow>,
     /// How many rows of the source passed the filters.
     pub count: usize,
@@ -177,24 +188,20 @@ fn passing(
     (0..source.len()).filter(|&row| passes(row)).collect()
 }
 
-/// The rows of a provider, which filtered and sorted them already, in their order. There are no groups
-/// and no totals, because the grid does not know every row.
+/// The plan of a provider, which filtered and sorted its rows already: its lines are the rows in their
+/// order and are not listed, so that the work does not grow with the table. There are no groups and no
+/// totals, because the grid does not know every row. The rows that are there are checked.
 pub fn given(
     source: &impl RowSource,
     columns: &[ColumnSpec],
     config: &ViewConfig,
 ) -> Result<RowPlan, ModelError> {
     check(columns, config)?;
-    let count = source.len();
-    unique(
-        (0..count)
-            .filter(|row| source.is_loaded(*row))
-            .map(|row| source.id(row)),
-    )?;
-    let rows = (0..count).map(|row| PlanRow::Data { row }).collect();
+    let loaded = source.loaded_positions();
+    unique(loaded.iter().map(|&row| source.id(row)))?;
     Ok(RowPlan {
-        rows,
-        count,
+        rows: Vec::new(),
+        count: source.len(),
         totals: Vec::new(),
     })
 }

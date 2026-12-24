@@ -144,7 +144,7 @@ impl<S: 'static, R: RowSource + 'static> DataGrid<S, R> {
         if state.error().is_some() {
             return StatePanel::failed(format!("{key}/state")).build(kit);
         }
-        if state.plan().rows.is_empty() {
+        if state.line_count() == 0 {
             let place = format!("{key}/state");
             let config = state.config();
             // A provider counts only what passes its filters.
@@ -209,7 +209,7 @@ impl<S: 'static, R: RowSource + 'static> DataGrid<S, R> {
             move |s: &S| &(get.get)(s).table,
             move |s: &mut S| &mut (get_mut.get_mut)(s).table,
             move |s: &S| (len.get)(s).line_count(),
-            move |s: &S, line| Cow::Owned((ids.get)(s).line_key(line).to_owned()),
+            move |s: &S, line| Cow::Owned((ids.get)(s).line_key(line).into_owned()),
         )
         .name(self.name)
         .style(table_style(kit))
@@ -248,9 +248,9 @@ impl<S: 'static, R: RowSource + 'static> DataGrid<S, R> {
             .cell(move |s: &S, line, column| painter.cell(s, line, column))
             .row(move |s: &S, line, element| {
                 let state = (groups.get)(s);
-                let group = matches!(state.planned(line), Some(PlanRow::Group { .. }));
+                let group = matches!(state.planned(line).as_deref(), Some(PlanRow::Group { .. }));
                 // A selected row keeps the color of the selection.
-                let element = if state.table.is_selected(state.line_key(line)) {
+                let element = if state.table.is_selected(&state.line_key(line)) {
                     element
                 } else if group {
                     element.fill(total).hover(hover)
@@ -388,7 +388,7 @@ impl<S: 'static, R: RowSource + 'static> Painter<S, R> {
     fn cell(&self, s: &S, line: usize, column: &str) -> Cell {
         let state = (self.link.get)(s);
         let column = Id::new(column);
-        match state.planned(line) {
+        match state.planned(line).as_deref() {
             Some(PlanRow::Data { row }) => self.data(s, state, *row, &column),
             Some(PlanRow::Group {
                 depth: _,

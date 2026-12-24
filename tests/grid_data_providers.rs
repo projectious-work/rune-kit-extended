@@ -414,6 +414,92 @@ fn j4_an_edited_row_stays_until_the_server_answers() {
     assert!(shows(&mut rt, "Z"), "written into the cached row");
 }
 
+/// A source that counts how often a row is looked at.
+struct Counted(RemoteRows, std::cell::Cell<usize>);
+
+impl Counted {
+    fn read(&self) -> &RemoteRows {
+        self.1.set(self.1.get() + 1);
+        &self.0
+    }
+}
+
+impl RowSource for Counted {
+    fn len(&self) -> usize {
+        self.0.len()
+    }
+    fn id(&self, row: usize) -> &Id {
+        self.read().id(row)
+    }
+    fn value(&self, row: usize, column: &Id) -> CellValue {
+        self.read().value(row, column)
+    }
+    fn is_loaded(&self, row: usize) -> bool {
+        self.read().is_loaded(row)
+    }
+    fn loaded_positions(&self) -> Vec<usize> {
+        self.0.loaded_positions()
+    }
+}
+
+#[test]
+fn gdp053_an_answer_costs_what_is_loaded_not_what_the_table_has() {
+    let cost = |total: usize| {
+        let limits = RemoteLimits {
+            rows: total,
+            ..RemoteLimits::default()
+        };
+        let columns = vec![column("city", "City"), column("note", "Note")];
+        let ids = columns.iter().map(|c| c.id.clone()).collect();
+        let mut rows = RemoteRows::new(ids, Capabilities::ALL, limits);
+        for request in &rows.need(0, 20).load {
+            let _ = rows
+                .answer(request.request_id, serve(request, total))
+                .unwrap();
+        }
+        let source = Counted(rows, 0.into());
+        let mut grid = DataGridState::new("grid", columns).provided();
+        grid.reload(&source).unwrap();
+        assert_eq!(grid.plan().count, total);
+        source.1.get()
+    };
+    let small = cost(1_000);
+    assert_eq!(small, cost(1_000_000));
+    // Two blocks of 100 rows, each looked at a few times.
+    assert!(small <= 3 * 200, "{small}");
+}
+
+#[test]
+fn gdp023_a_row_with_an_open_editor_is_not_dropped() {
+    let mut rt = run(app_with(Capabilities::ALL));
+    answer(&mut rt, 2_000);
+    click(&mut rt, "r/0/2/city");
+    press(&mut rt, Key::Enter);
+    press(&mut rt, Key::Text("Z".into()));
+    for _ in 0..12 {
+        rt.wheel(400.0, 200.0, -2_000.0);
+        for _ in 0..60 {
+            settle(&mut rt);
+        }
+        answer(&mut rt, 2_000);
+    }
+    assert!(rt.state.rows.is_loaded(2), "the editor is open");
+    assert!(!rt.state.rows.is_loaded(60));
+    rt.wheel(400.0, 200.0, 100_000.0);
+    for _ in 0..60 {
+        settle(&mut rt);
+    }
+    answer(&mut rt, 2_000);
+    click(&mut rt, "grid/editor");
+    press(&mut rt, Key::Enter);
+    let change = &rt.state.edits[0][0];
+    assert_eq!(
+        change.after,
+        CellValue::Text("Z".into()),
+        "nothing typed is lost"
+    );
+}
+
 /// The picture as RGBA bytes.
 fn picture(rt: &mut Runtime<App>) -> Vec<u8> {
     let mut painter = CpuPainter::new(2);
