@@ -1,0 +1,36 @@
+# Interface catalog of document-blocks (feature v1).
+catalog_version = 1
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v3/interfaces.toml"
+
+[limits]
+type = "EmbedLimits"
+fields = ["embed_bytes", "embed_depth", "embed_items", "embeds_per_document", "plan_days"]
+defaults = "the limits of the architecture; plan_days = 3660"
+
+[schemas.chart]
+fence = "rune-chart"
+object = ["schema = rune-kit-extended/chart", "version = 1", "title", "x: axis", "y: axis", "series: [series]", "references?: [reference]"]
+axis = ["title?", "kind: linear | log | time | categories", "categories?: [text], with kind categories only"]
+series = ["id", "title", "mark: line | step | area | bars | points", "bridged?: bool", "values?: [number|null], one per category", "points?: [[x, number|null]], x a number, or YYYY-MM-DD on a time axis"]
+reference = ["id", "label", "along: x | y", "from", "to"]
+
+[schemas.plan]
+fence = "rune-plan"
+object = ["schema = rune-kit-extended/plan", "version = 1", "title", "tasks: [task]", "dependencies?: [dependency]"]
+task = ["id", "title", "parent?", "progress?: 0..1", "one of: start and end (YYYY-MM-DD, end excluded) | milestone: YYYY-MM-DD | group: true"]
+dependency = ["id", "from", "to", "kind?: finish_start | start_start | finish_finish | start_finish", "lag_days?: whole number"]
+
+[model_embed]
+types = ["EmbedLimits", "BlockError { fault, path, offset }", "BlockFault", "ChartBlock { title, spec }", "PlanBlock { title, plan }"]
+functions = ["ChartBlock::read(source, &EmbedLimits) -> Result<ChartBlock, BlockError>", "PlanBlock::read(source, &EmbedLimits) -> Result<PlanBlock, BlockError>"]
+
+[view_document]
+types = ["BlockKinds", "BlockViews<S>", "BlockFace<S>", "BlockRefusal"]
+methods = ["DocumentState::set_kinds(BlockKinds)", "DocumentState::block::<T>(number) -> Option<&T>", "DocumentState::block_mut::<T>(number)", "DocumentState::refusal(number)", "DocumentState::blocks() -> usize", "DocumentView::blocks(BlockViews<S>)"]
+events = ["DocumentEvent::Block { number }"]
+
+[view_embed]
+functions = ["embed_kinds(EmbedLimits) -> BlockKinds", "embed_views(get, get_mut) -> BlockViews<S>"]
+
+[message_fields]
+fields = "every field of Messages that starts with block_"
