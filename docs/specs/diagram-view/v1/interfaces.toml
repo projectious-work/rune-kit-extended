@@ -19,7 +19,7 @@ events = "GraphEvent::{Selected(Option<GraphItem>), Activated(GraphItem)}, non_e
 view = ["GraphView::new(label, get, get_mut)", "on_event(Fn(&mut S, GraphEvent, &mut Tx))", "node_size([width, height])", "list(bool)", "data(Loadable<()>)", "build(&S, &Kit) -> El"]
 
 [keys]
-both = "+, -: zoom. 0: fit. 1: 100%. Shift+arrows: pan"
+both = "+, -: zoom. 0: fit. 1: actual size. Shift+arrows: pan"
 diagram = "Arrows: pan"
 graph = "Right, Left, Up, Down, Home, End, Escape, Enter: see DGM-023"
 
