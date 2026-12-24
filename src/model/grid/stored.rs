@@ -82,6 +82,22 @@ impl From<&CellValue> for Value {
     }
 }
 
+/// Reads what a [`Date`] writes. A year before 0 has a sign and six digits, which [`Date::parse`]
+/// does not take.
+fn date(text: &str) -> Option<Date> {
+    let Some(rest) = text.strip_prefix("-00") else {
+        return Date::parse(text);
+    };
+    let year: i16 = rest.get(..4)?.parse().ok()?;
+    let mut parts = rest.get(4..)?.strip_prefix('-')?.split('-');
+    let month = parts.next()?.parse().ok()?;
+    let day = parts.next()?.parse().ok()?;
+    match parts.next() {
+        Some(_) => None,
+        None => Date::new(year.checked_neg()?, month, day),
+    }
+}
+
 impl Value {
     fn read(self) -> Option<CellValue> {
         Some(match self {
@@ -91,7 +107,7 @@ impl Value {
             Value::Integer(v) => CellValue::Integer(v),
             Value::Decimal(v) => CellValue::Decimal(Decimal::parse(&v)?),
             Value::Float(v) => CellValue::Float(Finite::new(v).ok()?),
-            Value::Date(v) => CellValue::Date(Date::parse(&v)?),
+            Value::Date(v) => CellValue::Date(date(&v)?),
             Value::Instant(v) => CellValue::Instant(Instant::parse(&v)?),
         })
     }
@@ -266,6 +282,36 @@ mod tests {
         let read: ViewConfig = serde_json::from_str(&text).unwrap();
         assert_eq!(read, config(), "all but the custom filter");
         assert!(read.check().is_ok());
+    }
+
+    #[test]
+    fn dgr009_a_date_before_the_year_zero_survives_storing() {
+        let mut stored = config();
+        stored.filters = vec![FilterSpec {
+            column: Id::new("a"),
+            filter: Filter::AtLeast(CellValue::Date(Date::new(-44, 3, 15).unwrap())),
+        }];
+        let text = serde_json::to_string(&stored).unwrap();
+        assert_eq!(serde_json::from_str::<ViewConfig>(&text).unwrap(), stored);
+        let wrong = text.replace("-000044-03-15", "-000044-02-30");
+        assert!(serde_json::from_str::<ViewConfig>(&wrong).is_err());
+    }
+
+    #[test]
+    fn dgr009_hostile_input_is_an_error() {
+        let text = serde_json::to_string(&config()).unwrap();
+        let twice = text.replacen('{', r#"{"schema_version":99,"#, 1);
+        let large = text.replace(&i64::MAX.to_string(), "9223372036854775808");
+        let long = text.replace("12.50", &"9".repeat(10_000));
+        let deep = format!(r#"{{"schema_version":99,"x":{}"#, "[".repeat(100_000));
+        let negative = text.replace("\"schema_version\":1", "\"schema_version\":-1");
+        for wrong in [&twice, &large, &long, &deep, &negative] {
+            assert!(serde_json::from_str::<ViewConfig>(wrong).is_err());
+        }
+        // A width beyond f32 becomes infinite, which the check refuses.
+        let wide = text.replace("80.5", "1e39");
+        let read: ViewConfig = serde_json::from_str(&wide).unwrap();
+        assert_eq!(read.check().unwrap_err().code(), "non_finite");
     }
 
     #[test]

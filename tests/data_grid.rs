@@ -743,9 +743,66 @@ fn dgr009_a_wrong_arrangement_leaves_the_state_unchanged() {
             },
             "unknown_id",
         ),
+        (
+            ViewConfig {
+                group: vec![Id::new("c0"), Id::new("c0")],
+                ..ViewConfig::default()
+            },
+            "duplicate_id",
+        ),
     ] {
         assert_eq!(grid.set_config(config).unwrap_err().code(), code);
         assert_eq!(*grid.config(), ViewConfig::default());
+    }
+}
+
+#[cfg(feature = "serde")]
+#[test]
+fn dgr009_a_stored_arrangement_is_checked_before_it_is_used() {
+    let mut grid = app().grid;
+    for (stored, code) in [
+        (
+            r#"{"schema_version":2,"anything":true}"#,
+            "unsupported_version",
+        ),
+        (
+            r#"{"schema_version":1,"sort":[{"column":"gone","descending":true}],"filters":[],
+                "search":"","group":[],"columns":[]}"#,
+            "unknown_id",
+        ),
+    ] {
+        let config: ViewConfig = serde_json::from_str(stored).unwrap();
+        assert_eq!(grid.set_config(config).unwrap_err().code(), code);
+        assert_eq!(*grid.config(), ViewConfig::default());
+    }
+}
+
+/// A width may come from a file, so no finite width may stop the grid.
+#[test]
+fn dgr009_any_finite_width_can_be_drawn() {
+    for width in [f32::MIN, -1.0, 0.0, f32::MAX] {
+        let mut rt = run(app());
+        let columns = ["c0", "c1", "c2"].map(|id| ColumnView {
+            id: Id::new(id),
+            visible: true,
+            width,
+            frozen: id == "c0",
+        });
+        let config = ViewConfig {
+            columns: columns.to_vec(),
+            ..ViewConfig::default()
+        };
+        rt.state.grid.set_config(config).unwrap();
+        rt.invalidate();
+        settle(&mut rt);
+        click(&mut rt, "r/0/c/c0");
+        for _ in 0..3 {
+            rt.key(KeyEvent {
+                key: Key::Right,
+                mods: Mods::default(),
+            });
+            settle(&mut rt);
+        }
     }
 }
 
