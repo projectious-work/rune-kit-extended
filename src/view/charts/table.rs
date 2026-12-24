@@ -33,22 +33,15 @@ fn cell(kit: &Kit, role: &'static str, name: String, shown: String, first: bool)
     place.role(role).label(name).child(content)
 }
 
-fn header(state: &ChartState, kit: &Kit) -> El {
+/// The row of column headers.
+pub(super) fn header_row(kit: &Kit, key: &str, titles: Vec<String>) -> El {
     let layout = measures(kit);
-    let messages = kit.ext::<Messages>();
-    let spec = state.spec();
-    let x = &spec.x().title;
-    let x = if x.is_empty() { &messages.chart_x } else { x };
-    let titles = state.table().columns().iter().filter_map(|id| {
-        let series = spec.all_series().iter().find(|s| &s.id == id)?;
-        Some(series.title.clone())
-    });
-    let cells = std::iter::once(x.clone())
-        .chain(titles)
+    let cells = titles
+        .into_iter()
         .enumerate()
         .map(|(i, t)| cell(kit, "columnheader", t.clone(), t, i == 0));
     row()
-        .key(format!("{}/table/header", state.key))
+        .key(format!("{key}/table/header"))
         .role("row")
         .w_full()
         .h(layout.size.row)
@@ -57,50 +50,46 @@ fn header(state: &ChartState, kit: &Kit) -> El {
         .children(cells.collect::<Vec<_>>())
 }
 
-fn line<S: 'static>(link: &Link<S>, state: &ChartState, kit: &Kit, at: usize) -> El {
-    let messages = kit.ext::<Messages>();
-    let table = state.table();
-    let x = link.formats.x(state.spec(), table.x(at));
-    let mut cells = vec![cell(kit, "cell", x.clone(), x, true)];
-    for (column, series) in table.columns().iter().enumerate() {
-        let (name, shown) = match table.cell(at, column) {
-            ChartCell::Absent => (messages.chart_absent.clone(), DASH.to_string()),
-            ChartCell::Missing => (
-                messages.chart_missing.clone(),
-                messages.chart_missing.clone(),
-            ),
-            ChartCell::Value(v) => {
-                let value = link.formats.value(series, v);
-                (value.clone(), value)
-            }
-        };
-        cells.push(cell(kit, "cell", name, shown, false));
-    }
+/// A row of values, each with its name for assistive technology and what it shows.
+pub(super) fn data_row(
+    kit: &Kit,
+    key: &str,
+    at: usize,
+    height: f32,
+    values: Vec<(String, String)>,
+) -> El {
+    let cells = values
+        .into_iter()
+        .enumerate()
+        .map(|(i, (name, shown))| cell(kit, "cell", name, shown, i == 0));
     row()
-        .key(format!("{}/table/row/{at}", state.key))
+        .key(format!("{key}/table/row/{at}"))
         .role("row")
         .w_full()
-        .h(link.row)
+        .h(height)
         .items_center()
-        .children(cells)
+        .children(cells.collect::<Vec<_>>())
 }
 
-/// The table of the chart.
-pub(super) fn table<S: 'static>(link: &Link<S>, state: &ChartState, kit: &Kit) -> El {
-    let key = state.key.clone();
-    let count = state.table().len();
-    let get = link.get;
-    let (of_rows, kit_of_rows) = (link.clone(), kit.clone());
-    let keys = key.clone();
+/// The table: the headers above `count` rows, of which only those in view are built.
+pub(super) fn frame<S: 'static>(
+    key: &str,
+    label: String,
+    header: El,
+    count: usize,
+    height: f32,
+    line: impl Fn(&S, usize) -> El + 'static,
+) -> El {
+    let keys = key.to_string();
     let rows = col()
         .role("rowgroup")
         .w_full()
         .growth(GrowthSpec::default())
         .virtual_rows(
             count,
-            link.row,
+            height,
             move |_: &S, i| format!("{keys}/table/row/{i}").into(),
-            move |s: &S, i| line(&of_rows, get(s), &kit_of_rows, i),
+            line,
         );
     let body = col()
         .key(format!("{key}/table/rows"))
@@ -114,9 +103,57 @@ pub(super) fn table<S: 'static>(link: &Link<S>, state: &ChartState, kit: &Kit) -
     col()
         .key(format!("{key}/table"))
         .role("table")
-        .label(state.spec().title().to_string())
+        .label(label)
         .grow(1.0)
         .self_stretch()
         .min_h(0.0)
-        .children([header(state, kit), body])
+        .children([header, body])
+}
+
+fn header(state: &ChartState, kit: &Kit) -> El {
+    let messages = kit.ext::<Messages>();
+    let spec = state.spec();
+    let x = &spec.x().title;
+    let x = if x.is_empty() { &messages.chart_x } else { x };
+    let titles = state.table().columns().iter().filter_map(|id| {
+        let series = spec.all_series().iter().find(|s| &s.id == id)?;
+        Some(series.title.clone())
+    });
+    let titles = std::iter::once(x.clone()).chain(titles).collect();
+    header_row(kit, &state.key, titles)
+}
+
+fn line<S: 'static>(link: &Link<S>, state: &ChartState, kit: &Kit, at: usize) -> El {
+    let messages = kit.ext::<Messages>();
+    let table = state.table();
+    let x = link.formats.x(state.spec(), table.x(at));
+    let mut cells = vec![(x.clone(), x)];
+    for (column, series) in table.columns().iter().enumerate() {
+        cells.push(match table.cell(at, column) {
+            ChartCell::Absent => (messages.chart_absent.clone(), DASH.to_string()),
+            ChartCell::Missing => (
+                messages.chart_missing.clone(),
+                messages.chart_missing.clone(),
+            ),
+            ChartCell::Value(v) => {
+                let value = link.formats.value(series, v);
+                (value.clone(), value)
+            }
+        });
+    }
+    data_row(kit, &state.key, at, link.row, cells)
+}
+
+/// The table of the chart.
+pub(super) fn table<S: 'static>(link: &Link<S>, state: &ChartState, kit: &Kit) -> El {
+    let get = link.get;
+    let (of_rows, kit_of_rows) = (link.clone(), kit.clone());
+    frame(
+        &state.key,
+        state.spec().title().to_string(),
+        header(state, kit),
+        state.table().len(),
+        link.row,
+        move |s: &S, i| line(&of_rows, get(s), &kit_of_rows, i),
+    )
 }

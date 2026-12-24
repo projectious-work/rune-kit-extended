@@ -1,6 +1,7 @@
-//! The page `charts`: a row of sparklines, a price chart and four charts from data that is computed,
+//! The page `charts`: a row of sparklines, a price chart, four charts and five of statistics from data that is computed,
 //! not measured (`core-charts@v1`, `financial-charts@v1`).
 
+use super::statistics::{self, Statistics};
 use super::{Gallery, space};
 use rune::{El, col, row, text};
 use rune_kit_extended::model::base::{Id, ModelError};
@@ -27,6 +28,7 @@ pub struct Charts {
     /// Daily, by region, points and logarithmic.
     states: [ChartState; 4],
     prices: FinancialState,
+    pub(super) statistics: Statistics,
 }
 
 /// A value of a smooth, made-up curve with a weekly rhythm.
@@ -217,7 +219,12 @@ impl Charts {
         let states: Vec<ChartState> = states.into_iter().collect::<Result<_, _>>().ok()?;
         let states = states.try_into().ok()?;
         let prices = prices().ok()?;
-        Some(Charts { states, prices })
+        let statistics = statistics::statistics().ok()?;
+        Some(Charts {
+            states,
+            prices,
+            statistics,
+        })
     }
 }
 
@@ -289,6 +296,7 @@ pub fn page(state: &Gallery, k: &Kit) -> El {
             chart::<2>(state, k),
             chart::<3>(state, k),
         ]);
+        page = page.children(statistics::view(state, k));
     }
     page
 }

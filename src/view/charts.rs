@@ -40,10 +40,13 @@ mod link;
 mod parts;
 mod sparkline;
 mod state;
+#[cfg(feature = "charts-statistical")]
+mod statistical;
 #[cfg(feature = "stories")]
 mod story;
 mod table;
 mod text;
+mod window;
 
 pub use chart::Chart;
 #[cfg(all(feature = "stories", feature = "charts-financial"))]
@@ -52,5 +55,9 @@ pub(in crate::view) use financial::story_financial;
 pub use financial::{FinancialChart, FinancialEvent, FinancialState};
 pub use sparkline::Sparkline;
 pub use state::{ChartEvent, ChartState};
+#[cfg(all(feature = "stories", feature = "charts-statistical"))]
+pub(in crate::view) use statistical::story_statistical;
+#[cfg(feature = "charts-statistical")]
+pub use statistical::{StatItem, StatisticalChart, StatisticalEvent, StatisticalState};
 #[cfg(feature = "stories")]
 pub(in crate::view) use story::{story_chart, story_sparklines};

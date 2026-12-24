@@ -18,10 +18,10 @@ use crate::view::render::{PlotSurface, clipped};
 use crate::view::tokens::{Density, measures, text_roles};
 
 /// The least width and height at which a chart shows each part (`small`).
-const AXIS_TITLES: f32 = 240.0;
-const LEGEND: f32 = 200.0;
-const TOOLBAR: f32 = 160.0;
-const TITLE: f32 = 120.0;
+pub(super) const AXIS_TITLES: f32 = 240.0;
+pub(super) const LEGEND: f32 = 200.0;
+pub(super) const TOOLBAR: f32 = 160.0;
+pub(super) const TITLE: f32 = 120.0;
 
 /// A chart of the host's [`ChartState`] with legend, toolbar, tooltip and keyboard.
 ///
@@ -239,7 +239,7 @@ pub(super) fn picture(state: &ChartState, kit: &Kit) -> El {
 }
 
 /// The style of a title, a heading of the design layer.
-fn heading_font(kit: &Kit) -> rune::TextStyle {
+pub(super) fn heading_font(kit: &Kit) -> rune::TextStyle {
     let roles = text_roles(kit);
     roles.style(roles.h5)
 }

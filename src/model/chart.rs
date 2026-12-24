@@ -12,6 +12,8 @@ mod financial;
 mod frame;
 mod spark;
 mod spec;
+#[cfg(feature = "charts-statistical")]
+mod statistical;
 
 pub use facts::{ChartCell, ChartSummary, ChartTable, SeriesSummary, SeriesValue};
 #[cfg(feature = "charts-financial")]
@@ -20,6 +22,14 @@ pub use financial::{
     moving_average,
 };
 pub use spec::{AxisKind, AxisSpec, ChartSpec, Mark, Reference, Series};
+#[cfg(feature = "charts-statistical")]
+pub(crate) use statistical::bin_of;
+#[cfg(feature = "charts-statistical")]
+pub use statistical::{
+    Binning, BoxFigures, BoxGroup, ColorScale, Figures, FlowBar, HeatAxis, HeatCell, HeatData,
+    HeatFigures, Heatmap, HistogramFigures, ParetoBar, ParetoFigures, ParetoItem, Reading, Spread,
+    StatData, StatSpec, WaterfallFigures, WaterfallKind, WaterfallStep,
+};
 
 pub(crate) use facts::{Orders, Reach, values_at};
 pub(crate) use frame::{drawn_x, home, layers};
