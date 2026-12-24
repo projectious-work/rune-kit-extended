@@ -12,14 +12,18 @@ which prevails for them.
   bar series SHALL stand side by side within the category, in the order of the series.
 - **CHT-004** The first viewport, and the one after a reset, SHALL show all data of the shown series and all reference
   marks. If a shown series has bars or areas, it SHALL include zero, except on a logarithmic axis. It SHALL follow
-  `headroom`.
+  `headroom`. Values that are one, or too close for 64-bit arithmetic to divide their range, SHALL be in a window
+  around them, whatever their size.
 - **CHT-005** When the host replaces the chart with `set_spec`, then viewport, hidden series, selection and current item
-  SHALL stay where the new data have them (`RKE-036`).
+  SHALL stay where the new data have them (`RKE-036`). If the kind of an axis changes, or the chart had no data, the
+  viewport SHALL be that after a reset and there SHALL be no selection.
 - **CHT-006** Hiding or showing a series SHALL NOT change the viewport. The last shown series cannot be hidden.
 - **CHT-007** `ChartState::values_at` SHALL give, for each shown series, the original sample nearest to an x value
   within the distance of `values_at`. It SHALL give a missing value as missing, never as zero (`RKE-034`).
 - **CHT-008** Every value that a chart reports SHALL be the one that the host gave, whatever position the chart draws
-  it at (`RKA-033`).
+  it at (`RKA-033`). The library's texts SHALL write it with the digits that identify it: a whole number in full up to
+  2^53, an exponent only below 10⁻⁶ or above 2^53, and the milliseconds of a time that has them. Labels at ticks, and
+  values that the library computes, MAY be shorter.
 
 ## Summary and table
 
@@ -36,7 +40,7 @@ which prevails for them.
 - **CHT-020** Series SHALL differ by dash pattern or mark in addition to color (`RKA-040`), and the legend SHALL show
   the same pattern, mark and color.
 - **CHT-021** Reference lines and bands SHALL be drawn with the paint role `Annotation`, below the series, with their
-  label. They SHALL NOT be hit by the pointer.
+  label, which stands on a surface of its own so that it is readable over data. They SHALL NOT be hit by the pointer.
 - **CHT-022** While data are loading, empty or failed, the chart SHALL show the preset of `view.patterns` in its place
   and keep its size.
 - **CHT-023** The titles of the axes SHALL be shown beside the axes. The title of the chart SHALL be shown above it,
@@ -52,7 +56,8 @@ which prevails for them.
   tab stops of their own.
 - **CHT-032** Every action by pointer SHALL also be possible by keyboard.
 - **CHT-033** Each completed action SHALL report one `ChartEvent`. Moving the pointer or the current item SHALL report
-  none.
+  none, except `ViewportChanged` when a step moves the window; a step that also extends the selection SHALL then
+  report `ViewportChanged` and `SelectionChanged`.
 - **CHT-034** Turning the wheel over a chart SHALL zoom it only while the chart has the focus or a modifier key is held.
   Otherwise the page around it SHALL scroll.
 
@@ -69,7 +74,8 @@ which prevails for them.
 
 - **CHT-050** `Sparkline` SHALL draw one series without axes, labels and input, as a line, an area or bars, and mark the
   last value on request. A missing value SHALL be a gap.
-- **CHT-051** It SHALL be an image for assistive technology, with a name by the host and its summary as description.
+- **CHT-051** It SHALL be an image for assistive technology, with a name by the host and its summary as
+  description. The samples of a `SparklineData` that the host keeps SHALL be read once.
 
 ## Quality
 
