@@ -5,8 +5,8 @@ Non-normative. Requirements (`NAV-NNN`) are in `requirements.md`; names, texts a
 ## Goal
 
 Developers get pagination, breadcrumbs, a stepper and one look for loading, empty, no-result and error states
-(`RKE-020`, `RKE-025`; `RKA-022`, `RKA-041`). The command palette of `RKE-025` comes with F-15 or later;
-the property inspector is F-07.
+(`RKE-020`, `RKE-025`; `RKA-022`, `RKA-041`). The command palette of `RKE-025` is F-22
+(`command-palette`); the property inspector is F-07 (`property-inspector`).
 
 ## Design notes
 
