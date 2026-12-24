@@ -1,0 +1,54 @@
+#!/usr/bin/env bash
+# Build the browser gallery into target/gallery/web (gallery-application@v1), in the development
+# container. The folder holds static files only; scripts/build-macos.sh web serves them.
+set -euo pipefail
+
+root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
+cd -- "$root"
+
+out="target/gallery/web"
+features="patterns,workbench,data-grid,charts-core,charts-financial,charts-statistical"
+features="$features,charts-network,planning,document-view,diagrams,embeds,export,stories,serde"
+
+fail() {
+  printf 'build-web: %s\n' "$1" >&2
+  printf '  Install: %s\n' "$2" >&2
+  exit 1
+}
+
+# GAL-028: each tool is checked before anything is built.
+python3 -c 'import sys; sys.exit(sys.version_info < (3, 11))' 2>/dev/null ||
+  fail "python3 3.11 or newer is missing" "apt-get install python3 (Debian 12 or newer)"
+version=$(python3 -c 'import tomllib
+with open("Cargo.lock", "rb") as lock:
+    print(next(p["version"] for p in tomllib.load(lock)["package"] if p["name"] == "wasm-bindgen"))')
+found=$(wasm-bindgen --version 2>/dev/null || true)
+[[ "$found" == "wasm-bindgen $version" ]] ||
+  fail "wasm-bindgen $version is missing (found: ${found:-none})" \
+    "cargo install wasm-bindgen-cli --version $version --locked"
+target_libdir=$(rustc --print target-libdir --target wasm32-unknown-unknown 2>/dev/null || true)
+[[ -n "$target_libdir" && -d "$target_libdir" ]] ||
+  fail "the Rust target wasm32-unknown-unknown is missing" "rustup target add wasm32-unknown-unknown"
+
+# The builder is the script of the pinned Rune revision.
+builder=$(cargo metadata --format-version 1 --locked | python3 -c 'import json, pathlib, sys
+packages = json.load(sys.stdin)["packages"]
+rune = next(p for p in packages if p["name"] == "rune")
+print(pathlib.Path(rune["manifest_path"]).parents[2] / "scripts" / "web-build.sh")')
+
+bash "$builder" rune-kit-extended --example gallery --features "$features" --out "$out"
+
+cp examples/gallery/assets/clip.mp4 "$out/clip.mp4"
+# The builder titles the page "Rune".
+sed -i 's|<title>Rune</title>|<title>rune-kit-extended gallery</title>|' "$out/index.html"
+
+rev=$(sed -n 's/.*anomalyco\/rune?rev=\([0-9a-f]\{12\}\).*/\1/p' Cargo.lock | head -n 1)
+python3 - "$out" "$rev" <<'PY'
+import gzip, pathlib, sys
+
+folder, rev = pathlib.Path(sys.argv[1]), sys.argv[2]
+files = [p.read_bytes() for p in folder.rglob("*") if p.is_file()]
+size = sum(len(data) for data in files) / 1e6
+packed = sum(len(gzip.compress(data, 9)) for data in files) / 1e6
+print(f"web ok: {folder}, {size:.1f} MB ({packed:.1f} MB with gzip), Rune {rev}")
+PY

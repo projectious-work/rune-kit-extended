@@ -27,3 +27,29 @@ running: no browser, Mac or Windows machine was used.
 the owner's Mac); running the headless suite for `wasm32` (a WebAssembly test runner); `x86_64-unknown-
 linux-gnu` from this aarch64 container (needs a cross C compiler for linking); which Rune features a
 browser build needs (WebGPU or `webgl`).
+
+## 2026-12-22 The trial in the development container
+
+**Roadmap item:** F-43. **Specification:** `platform-build-trial@v1` (frozen), basis
+`rune-kit-extended-architecture@v2` (frozen). **Reader:** the owner and whoever compares a later run.
+
+`cargo xtask platform` exists. It was run in the development container (Linux, aarch64, 8 cores, 10 GB
+memory, `CARGO_BUILD_JOBS=4`) at commit `beb96e7cb537`, with Rune at `24916ef`: 10 steps passed, none
+failed, 8 were skipped, exit code 0. The standard libraries of all six targets were installed with
+`rustup target add`.
+
+The times are not comparable measurements: other builds ran on the same machine (load about 60 during
+the `wasm32` build), and the target folder was partly filled. The rows of the owner's Mac are still
+missing. This result says nothing about code that later features add, and nothing about a browser, a Mac
+or a Windows machine.
+
+## 2026-12-22 Results of cargo xtask platform
+
+| Date | Commit | Host | Target | Check | Build | Headless | Level | Note |
+|---|---|---|---|---|---|---|---|---|
+| 2026-12-22 | beb96e7cb537 | aarch64-unknown-linux-gnu | x86_64-unknown-linux-gnu | ok 239.6 s | ok 228.3 s | skip | build | headless: this host cannot run it |
+| 2026-12-22 | beb96e7cb537 | aarch64-unknown-linux-gnu | aarch64-unknown-linux-gnu | ok 46.5 s | ok 87.4 s | ok 75.5 s | headless | — |
+| 2026-12-22 | beb96e7cb537 | aarch64-unknown-linux-gnu | aarch64-apple-darwin | ok 98.6 s | skip | skip | build | this host cannot link or run it |
+| 2026-12-22 | beb96e7cb537 | aarch64-unknown-linux-gnu | x86_64-apple-darwin | ok 135.3 s | skip | skip | build | this host cannot link or run it |
+| 2026-12-22 | beb96e7cb537 | aarch64-unknown-linux-gnu | x86_64-pc-windows-msvc | ok 167.2 s | skip | skip | build | this host cannot link or run it |
+| 2026-12-22 | beb96e7cb537 | aarch64-unknown-linux-gnu | wasm32-unknown-unknown | ok 136.6 s | ok 1822.5 s | skip | build | headless: no web test runner |
