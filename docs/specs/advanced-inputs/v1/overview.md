@@ -24,3 +24,4 @@ items, a check box that chooses a whole branch of a tree, search of unloaded bra
 | 3 | Search of the tree sees loaded nodes only. | Keep; a host that must find more loads more. |
 | 4 | Rune asks the file system for the size of a dropped desktop file (`FileHandle::size`). The library calls it only when the host sets a size limit. Is that within `RKA-055`? | Yes: it is Rune's metadata query, and no content is read. |
 | 5 | "Move all" moves what the search shows, not hidden items. | Keep: nothing moves unseen. |
+| 6 | An action whose tags or files are all refused reports no event; the input names the reasons and keeps them in its state. | Keep (`ADV-002`); a host that logs refusals reads the state. |
