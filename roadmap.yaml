@@ -14,7 +14,7 @@ groups:
         title: Discovery
         summary: An inventory shows what Rune already provides, one upstream revision is pinned, a trial shows which platforms the crate builds for, and the owner can open the gallery in a browser and on a Mac.
         status: in_progress
-        specs: [upstream-inventory@v1, workspace-and-checks@v2, rendering-trial@v2, platform-build-trial@v1, gallery-application@v1]
+        specs: [upstream-inventory@v1, workspace-and-checks@v3, rendering-trial@v2, platform-build-trial@v1, gallery-application@v2]
         kind: phase
         dependencies: [F-01, F-02, F-03, F-43, F-44, F-46]
       - id: F-01
@@ -27,7 +27,7 @@ groups:
         title: Workspace and local checks
         summary: Contributors can build, test and check the crate with one command, and the structure rules are enforced.
         status: in_progress
-        specs: [workspace-and-checks@v2]
+        specs: [workspace-and-checks@v3]
       - id: F-03
         title: Rendering and speed trial
         summary: Line, bar, scatter and candle marks and interactive Gantt bars share scales and hit tests, and measurements on a named computer show whether Rune draws them fast enough.
@@ -44,13 +44,13 @@ groups:
         title: Gallery application
         summary: Reviewers can try every available component in one application, in a desktop browser or as a native Mac application built by a script.
         status: in_progress
-        specs: [gallery-application@v1]
+        specs: [gallery-application@v2]
         dependencies: [F-02, F-03]
       - id: F-46
         title: Rune upgrade routine
         summary: Contributors can move the library to a newer Rune revision in one reviewed change that shows what broke, at most once per phase.
         status: in_progress
-        specs: [workspace-and-checks@v2]
+        specs: [workspace-and-checks@v3]
         dependencies: [F-02]
   - id: e1-foundation
     title: E1 Foundation
@@ -58,48 +58,57 @@ groups:
       - id: E1
         title: Foundation
         summary: Developers can link a data grid, core charts and a Markdown viewer in one workbench, usable by keyboard with neutral defaults, and theme authors get a frozen token contract and story catalogue.
-        status: planned
+        status: in_progress
+        specs: [compatibility-record@v1, token-contract-and-stories@v1, design-layer@v2, navigation-and-states@v1, data-grid@v1, document-viewer@v1, plot-engine@v1, core-charts@v1, linked-workbench@v1]
         kind: phase
         dependencies: [E0, F-36, F-04, F-06, F-08, F-09, F-10, F-11, F-45]
       - id: F-36
         title: Compatibility record
         summary: Theme authors and hosts can read which Rune revision, packages, features, toolchain and platforms a version supports.
-        status: planned
+        status: in_progress
+        specs: [compatibility-record@v1]
         dependencies: [F-02, F-43]
       - id: F-04
         title: Token contract and story catalogue
         summary: Theme authors can restyle every component from a documented, frozen token contract and render every story in their own gallery; developers see each one in light and dark.
-        status: planned
+        status: in_progress
+        specs: [token-contract-and-stories@v1, design-layer@v2]
         dependencies: [F-01, F-02, F-36]
       - id: F-06
         title: Navigation and state patterns
         summary: Developers can use pagination, breadcrumbs, a stepper and standard empty, loading and error states.
-        status: planned
+        status: in_progress
+        specs: [navigation-and-states@v1]
         dependencies: [F-04]
       - id: F-08
         title: Data grid
         summary: Users can sort, filter, select, edit, arrange and export large tables, and selection follows the row.
-        status: planned
+        status: in_progress
+        specs: [data-grid@v1]
         dependencies: [F-04, F-06]
       - id: F-09
         title: Document viewer
         summary: Users can read Markdown documents with outline, search and safe links.
-        status: planned
+        status: in_progress
+        specs: [document-viewer@v1]
         dependencies: [F-04, F-06]
       - id: F-10
         title: Plot engine
         summary: Charts and plans share scales, time axes, zoom, hit testing and drawing.
-        status: planned
+        status: in_progress
+        specs: [plot-engine@v1]
         dependencies: [F-03, F-04]
       - id: F-11
         title: Core charts
         summary: Users can explore line, area, bar, scatter and sparkline charts by pointer and keyboard, and read them as a table.
-        status: planned
+        status: in_progress
+        specs: [core-charts@v1]
         dependencies: [F-10]
       - id: F-45
         title: Linked workbench example
         summary: Users can edit, sort and filter records in a grid while a chart and a Markdown note follow the selected record, and late answers never show the wrong record.
-        status: planned
+        status: in_progress
+        specs: [linked-workbench@v1]
         dependencies: [F-08, F-09, F-11, F-44]
   - id: e2-visualization
     title: E2 Planning, finance and forms
@@ -107,28 +116,33 @@ groups:
       - id: E2
         title: Planning, finance and forms
         summary: Developers can build candlestick charts, a basic Gantt view, validated forms and a property inspector.
-        status: planned
+        status: in_progress
+        specs: [forms-and-validation@v1, property-inspector@v1, financial-charts@v1, gantt-view@v1]
         kind: phase
         dependencies: [E1, F-05, F-07, F-12, F-13]
       - id: F-12
         title: Financial charts
         summary: Users can read candlesticks with volume and overlays in linked panes.
-        status: planned
+        status: in_progress
+        specs: [financial-charts@v1]
         dependencies: [F-11]
       - id: F-13
         title: Gantt view
         summary: Users can read a task tree with milestones, progress and dependencies on a calendar axis.
-        status: planned
+        status: in_progress
+        specs: [gantt-view@v1]
         dependencies: [F-10]
       - id: F-05
         title: Forms and validation
         summary: Developers can build forms with conditional fields and immediate, cross-field and asynchronous validation.
-        status: planned
+        status: in_progress
+        specs: [forms-and-validation@v1]
         dependencies: [F-04]
       - id: F-07
         title: Property inspector
         summary: Users can edit the settings of an object in nested groups and reset them.
-        status: planned
+        status: in_progress
+        specs: [property-inspector@v1]
         dependencies: [F-05]
   - id: e3-workbench
     title: E3 Workbench
@@ -136,58 +150,69 @@ groups:
       - id: E3
         title: Workbench
         summary: Complete analytics, planning and document workbenches work, with the full data grid, chart embeds, an editable Gantt, calendar and resource views, and persistence through the host.
-        status: planned
+        status: in_progress
+        specs: [grid-analysis@v1, grid-data-providers@v1, live-charts@v1, statistical-charts@v1, gantt-editing@v1, planning-views@v1, document-blocks@v1, workbench-examples@v1, dashboard-layouts@v1]
         kind: phase
         dependencies: [E2, F-14, F-15, F-16, F-17, F-18, F-19, F-20, F-21, F-37]
       - id: F-14
         title: Grid analysis
         summary: Users can group rows, see totals and facet counts, and undo edits.
-        status: planned
+        status: in_progress
+        specs: [grid-analysis@v1]
         dependencies: [F-08]
       - id: F-15
         title: Grid data providers
         summary: Users can work with remote data that arrives in parts, without seeing outdated answers.
-        status: planned
+        status: in_progress
+        specs: [grid-data-providers@v1]
         dependencies: [F-08]
       - id: F-16
         title: Live charts
         summary: Users can follow data as it arrives, or keep their view while it does.
-        status: planned
+        status: in_progress
+        specs: [live-charts@v1]
         dependencies: [F-11]
       - id: F-17
         title: Statistical and business charts
         summary: Users can read distributions, heatmaps, waterfall and Pareto charts.
-        status: planned
+        status: in_progress
+        specs: [statistical-charts@v1]
         dependencies: [F-11]
       - id: F-18
         title: Gantt editing
         summary: Users can move, resize and link tasks by pointer or keyboard, and the application decides about each change.
-        status: planned
+        status: in_progress
+        specs: [gantt-editing@v1]
         dependencies: [F-13]
       - id: F-19
         title: Roadmap, calendar and resource views
         summary: Users can see one plan as a roadmap, a calendar or a resource allocation with conflicts.
-        status: planned
+        status: in_progress
+        specs: [planning-views@v1]
         dependencies: [F-13]
       - id: F-20
         title: Charts and plans in documents
         summary: Documents can contain charts and plans that are drawn from checked data.
-        status: planned
+        status: in_progress
+        specs: [document-blocks@v1]
         dependencies: [F-09, F-11, F-13]
       - id: F-21
         title: Workbench examples
         summary: Developers can start from complete analytics, planning and document applications.
-        status: planned
+        status: in_progress
+        specs: [workbench-examples@v1]
         dependencies: [F-12, F-14, F-15, F-16, F-17, F-18, F-19, F-20, F-37]
       - id: F-37
         title: Dashboard layouts
         summary: Users can arrange grids, charts and plans in resizable panels that share filters and selection.
-        status: planned
+        status: in_progress
+        specs: [dashboard-layouts@v1]
         dependencies: [F-06]
       - id: F-22
         title: Command palette
         summary: Users can find and run any command by keyboard.
-        status: idea
+        status: in_progress
+        specs: [command-palette@v1]
         dependencies: [F-04]
       - id: F-26
         title: Advanced inputs
@@ -291,7 +316,8 @@ groups:
       - id: F-56
         title: Connection and session states
         summary: Users can see that they are offline, what is still being saved, which changes conflict and why an action is not allowed; the host does the networking and the sign-in.
-        status: idea
+        status: in_progress
+        specs: [connection-states@v1]
         dependencies: [F-06]
       - id: F-57
         title: Host adapters
