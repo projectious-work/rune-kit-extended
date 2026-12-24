@@ -1,7 +1,7 @@
 # Interface catalog of token-contract-and-stories (feature v1).
 # It refines token_group, token_entry and the shape Story of the architecture catalog.
 catalog_version = 1
-architecture_catalog = "docs/specs/rune-kit-extended-architecture/v2/interfaces.toml"
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v3/interfaces.toml"
 
 # --- Token groups (TCS-001 to TCS-009) ---
 
@@ -144,7 +144,7 @@ requirements = ["TCS-010", "TCS-011"]
 
 [[fitness]]
 id = "token-contract-complete"
-rule = "for every public struct field of view.tokens whose struct is named <...>Tokens, docs/token-contract.md has exactly one row in the section of the struct, no cell of which is empty; it has no row without such a field"
+rule = "for every public struct field of view.tokens whose struct is named <...>Tokens, and of every public struct of src/view/tokens/design.rs (design-layer, DSL-013), docs/token-contract.md has exactly one row in the section of the struct, no cell of which is empty; it has no row without such a field"
 
 [check]
 reads = ["src/, from which only src/view/tokens.rs and the files below src/view/tokens/ count", "docs/token-contract.md"]

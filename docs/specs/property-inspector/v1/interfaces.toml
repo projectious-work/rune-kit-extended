@@ -8,7 +8,8 @@ feature = "patterns"
 types = { Setting = "new(id, label, kind).rule(Rule).help(text).default(FieldValue).read_only()", PropertyGroup = "new(id, label, children)", Property = "Group, Setting", PropertyObject = "new(id).value(setting, FieldValue)", PropertyChange = "kind (Edit, Reset), changes: ValueChange{object, setting, before, after}; inverse()", Reading = "Same(FieldValue), Mixed", Problem = "Unreadable, Invalid(FieldError)" }
 
 [sheet]
-methods = ["new(Vec<Property>)", "set_objects(Vec<PropertyObject>)", "objects()", "apply(&PropertyChange)", "propose_edit(setting, FieldValue) -> Result<Option<PropertyChange>, FieldError>", "propose_reset(id) -> Option<PropertyChange>", "value(setting) -> Option<Reading>", "changed(setting)", "changed_count(group)", "resettable(id)", "problem(setting)", "reject(setting, text)"]
+methods = ["new(Vec<Property>)", "set_objects(Vec<PropertyObject>)", "objects()", "apply(&PropertyChange)", "propose_edit(setting, FieldValue) -> Result<Option<PropertyChange>, FieldError>", "propose_reset(id) -> Option<PropertyChange>", "value(setting) -> Option<Reading>", "changed(setting)", "changed_count(group)", "resettable(id)", "problem(setting)", "reject(setting, text)", "nodes() -> &[PropertyNode]: id(), depth()", "setting_at(node) -> Option<&Setting>", "setting(id) -> Option<&Setting>", "label(id) -> Option<&str>", "rows(folded, query) -> Vec<usize>: the nodes to show", "instance() -> SheetStamp: of the groups and settings", "selection() -> SheetStamp: of the selected objects"]
+stamp = "SheetStamp: Clone, Eq, Hash; equal only between copies, so no counter is kept in the library (RKA-014)"
 
 [view]
 module = "view.patterns"
@@ -16,3 +17,11 @@ PropertyInspector = "PropertyInspector::new(state, state_mut, sheet).on_event(ha
 PropertyInspectorState = "new(key); query(), set_query(text), is_folded(group), set_folded(group, bool)"
 events = ["Changed(PropertyChange)", "Folded{group, folded}", "Searched(String)"]
 keys = "search: <key>/search; list: <key>/list; group heading: <key>/group/<id>; control: <key>/input/<id>; option: <key>/input/<id>/<option>; reset: <key>/reset/<id>"
+
+# Story identities (RKA-064).
+[stories]
+ids = ["patterns.property-inspector.mixed"]
+
+# The texts, as fields of `Messages`; the code names each one.
+[message_fields]
+fields = "every field of Messages that starts with property_"

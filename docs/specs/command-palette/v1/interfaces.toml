@@ -15,6 +15,7 @@ operations = ["new(key)", "open()", "close()", "is_open()", "query()", "set_quer
 type = "CommandPalette<S>"
 new = "new(state: fn(&S) -> &CommandPaletteState, state_mut: fn(&mut S) -> &mut CommandPaletteState, commands: fn(&S) -> &[Command])"
 events = ["CommandPaletteEvent::Run(Id)", "CommandPaletteEvent::Closed"]
+on_event = "on_event(Fn(&mut S, CommandPaletteEvent, &mut Tx))"
 build = "build(self, host: &S, kit: &Kit, layer: &mut Vec<El>), as Rune Kit's Dialog"
 
 [search]
@@ -29,3 +30,7 @@ search = "<state key>/search"
 list = "<state key>/list"
 command = "<state key>/command/<command id>"
 empty = "<state key>/empty"
+
+# Story identities (RKA-064).
+[stories]
+ids = ["patterns.command-palette.list"]

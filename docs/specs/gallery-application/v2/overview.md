@@ -15,7 +15,7 @@ they see instead of from reports.
   the data grid, charts with a price chart, planning, documents and a linked workbench.
 - One notice, "Scenes and simulation", for the area that has no component.
 - `scripts/build-web.sh` for the container, and `scripts/build-macos.sh` for the Mac with the commands
-  `check`, `web`, `gallery` and `trial`. It checks everything first and says how to install what is missing.
+  `check`, `web`, `gallery`, `record` and `trial`. It checks everything first and says how to install what is missing.
 - Recordings: a switch in the browser and `--record` on the command line write frame times, the computer,
   processor and memory use and an event log to a text file. A standard test makes computers comparable.
 - Headless tests of every page, with pictures an agent can look at.

@@ -34,3 +34,7 @@ stay exact (`RKE-026` to `RKE-032`, `RKE-059`).
 | D3 | Copied text that looks like a formula also gets a leading `'`, so a copy pasted back into the grid shows it. | Keep it: the safe choice for spreadsheets; the host can turn it off |
 | D4 | Storing a `ViewConfig` (`DGR-009`) needs the crate `serde`, which the frozen manifest of `workspace-and-checks@v2` does not list. | A `workspace-and-checks@v3` that adds `serde`, optional, with `derive`; the code waits on `feat/e1-f08-serde` |
 | D5 | A story is built from a `Kit` alone, but a grid needs the state of its host. | The grid has no story in v1; its pictures come from the acceptance tests, and the workbench example (F-45) shows it live |
+
+## Deviations from the architecture
+
+The shared `Limits` is built for delimited text as `model::export::ReadLimits`.

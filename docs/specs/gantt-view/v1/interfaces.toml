@@ -1,6 +1,6 @@
 # Interface catalog of gantt-view (feature v1).
 catalog_version = 1
-architecture_catalog = "docs/specs/rune-kit-extended-architecture/v2/interfaces.toml"
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v3/interfaces.toml"
 engine_catalog = "docs/specs/plot-engine/v1/interfaces.toml"
 
 # --- Additions to other modules ---
@@ -83,3 +83,7 @@ other = "Enter: go to the current task and Activated. +, -: zoom. Shift+Left, Sh
 
 [keys_of_elements]
 keys = "<key>/grid, <key>/axis, <key>/row/<task>, <key>/fold/<task>, <key>/toolbar/<day|week|month|quarter|go|today>, <key>/thumb"
+
+# The texts, as fields of `Messages`; the code names each one.
+[message_fields]
+fields = "every field of Messages that starts with gantt_; gantt-editing@v1 adds those of its editor"

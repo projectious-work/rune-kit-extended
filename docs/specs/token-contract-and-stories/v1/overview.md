@@ -14,7 +14,7 @@ story in their own gallery; a developer sees each story in light and dark (`RKE-
 - Six token groups in `view.tokens`, each compiled with the feature that uses it. Each is a plain struct that
   implements Rune's `KitExt`: without a theme it derives its values from the host's `Kit`; a theme sets
   another value with `Kit::with_ext`.
-- `docs/token-contract.md` and the fitness function `token-contract-complete`, which stops being skipped.
+- `docs/token-contract.md` and the fitness function `token-contract-complete`.
 - The type `Story`, the list `stories()`, and one specimen story for each token group.
 
 ## Design notes
@@ -26,13 +26,13 @@ story in their own gallery; a developer sees each story in light and dark (`RKE-
   light and 1.2:1 in dark. A token that carries meaning, such as an axis or the edge of pinned columns,
   derives from an icon color instead.
 - **The order of the series** puts the two blues of the neutral palette first and last. The trial's paint
-  roles (`rendering-trial@v2`) have them side by side; F-10 moves the plot engine to `ChartTokens`.
-- **Components come later.** F-06, F-08, F-09, F-10 and F-11 use these groups. They may add a field in a new
-  version of this specification; removing or renaming one after E1 is a breaking change (`RKA-064`).
+  roles (`rendering-trial@v2`) have them side by side; the plot engine takes `ChartTokens` (`plot-engine`).
+- **Components use these groups.** A later feature may add a field in a new version of this specification;
+  removing or renaming one after E1 is a breaking change (`RKA-064`).
 
 ## Out of scope
 
-- Components, and moving `view.render` to `ChartTokens` and `PlanningTokens` (F-10).
+- Components, and the colors of `view.render` (`plot-engine`, F-10).
 - Themes. A theme is a crate of its own (`no-theme-dependency`).
 
 ## Open questions for the owner

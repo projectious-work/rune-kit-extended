@@ -14,7 +14,8 @@ which prevails for them.
   marks. If a shown series has bars or areas, it SHALL include zero, except on a logarithmic axis. It SHALL follow
   `headroom`.
 - **CHT-005** When the host replaces the chart with `set_spec`, then viewport, hidden series, selection and current item
-  SHALL stay where the new data have them (`RKE-036`).
+  SHALL stay where the new data have them (`RKE-036`). If the kind of an axis changes, or the chart had no data, the
+  viewport SHALL be that after a reset and there SHALL be no selection.
 - **CHT-006** Hiding or showing a series SHALL NOT change the viewport. The last shown series cannot be hidden.
 - **CHT-007** `ChartState::values_at` SHALL give, for each shown series, the original sample nearest to an x value
   within the distance of `values_at`. It SHALL give a missing value as missing, never as zero (`RKE-034`).
@@ -52,7 +53,8 @@ which prevails for them.
   tab stops of their own.
 - **CHT-032** Every action by pointer SHALL also be possible by keyboard.
 - **CHT-033** Each completed action SHALL report one `ChartEvent`. Moving the pointer or the current item SHALL report
-  none.
+  none, except `ViewportChanged` when a step moves the window; a step that also extends the selection SHALL then
+  report `ViewportChanged` and `SelectionChanged`.
 - **CHT-034** Turning the wheel over a chart SHALL zoom it only while the chart has the focus or a modifier key is held.
   Otherwise the page around it SHALL scroll.
 

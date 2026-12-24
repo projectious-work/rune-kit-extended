@@ -168,3 +168,7 @@ rule = "in files under src/view/ outside view.tokens, without test code, no call
 sizes = "every argument of gap, gap_x, gap_y, padding, padding_x, padding_y, p, px, py, pt, pb, pl, pr, ps, pe, margin, m, mx, my, mt, mb, ml, mr, radius, radii, rounded, border_width, focus_ring_radius, font_size, text_size, delay, duration; the first of border, border_sides, tween, from_millis, from_secs, from_secs_f32, from_secs_f64; the first two of outline, focus_ring, focus_ring_always"
 example_violation = "no-literal-size: src/view/grid/controls.rs:57: .gap(4.0)"
 requirements = ["DSL-011"]
+
+# Story identities (RKA-064).
+[stories]
+ids = ["design.space.default", "design.text.default", "design.shape.default", "design.level.default", "design.size.default", "design.breakpoint.default", "design.motion.default", "design.state.default", "design.scrim.default", "design.icon.default", "design.density.default"]
