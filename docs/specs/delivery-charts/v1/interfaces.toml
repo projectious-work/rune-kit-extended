@@ -27,7 +27,7 @@ items = [
   "cycle_time_spec(title, &CycleTimes, &Messages) -> ChartSpec",
   "throughput_spec(title, &[Throughput], Measure, &Messages) -> ChartSpec",
   "delivery_notes(key, &Audit, &Kit) -> El",
-  "FlowState::new(key, Vec<FlowDay>)", "set_days, days(), current() -> Option<Date>, shows_table, set_table",
+  "FlowState::new(key, Vec<FlowDay>) -> Result<FlowState, ModelError>", "set_days(days) -> Result<(), ModelError>, days(), current() -> Option<Date>, shows_table, set_table",
   "FlowChart::new(get, get_mut), title(text), data(Loadable<()>), on_event(Fn(&mut S, FlowEvent, &mut Tx)), build(s, kit) -> El",
   "FlowEvent (non_exhaustive)::{Activated(Date), TableToggled(bool)}",
 ]
