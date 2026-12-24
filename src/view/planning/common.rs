@@ -1,6 +1,7 @@
 //! What the resource, calendar and roadmap views share: how handlers reach the state, texts of
 //! amounts and dates, the toolbar and the list of tasks.
 
+use std::collections::BTreeSet;
 use std::rc::Rc;
 
 use rune::{El, LiveRegion, Tx, col, row, text};
@@ -11,6 +12,7 @@ use super::text::Dates;
 use crate::model::base::Id;
 use crate::model::time::Date;
 use crate::view::messages::{Locale, Messages, fill};
+use crate::view::render::pending_outline;
 use crate::view::tokens::measures;
 
 /// How many entries a list of tasks shows at once.
@@ -48,6 +50,30 @@ impl Heights {
     }
 }
 
+/// The outline of a cell, bar or mark with a task that waits for an answer.
+pub(super) fn waiting_outline(kit: &Kit) -> El {
+    pending_outline(kit, measures(kit).shape.line_strong)
+}
+
+/// The text of a list entry or mark, with the word for pending where its task waits.
+pub(super) fn with_pending(text: String, pending: bool, messages: &Messages) -> String {
+    if pending {
+        format!("{text}, {}", messages.gantt_pending)
+    } else {
+        text
+    }
+}
+
+/// The name of a cell or day, with how many of its tasks wait.
+pub(super) fn with_pending_count(name: String, count: usize, messages: &Messages) -> String {
+    if count == 0 {
+        return name;
+    }
+    let count = count.to_string();
+    let count = fill(&messages.plan_pending_count, &[("count", &count)]);
+    format!("{name}, {count}")
+}
+
 /// The element with what `add` puts on it, where the view has handlers: a story has none.
 pub(super) fn handled(live: bool, element: El, add: impl FnOnce(El) -> El) -> El {
     if live { add(element) } else { element }
@@ -61,6 +87,8 @@ pub(super) struct Link<S, T, E> {
     pub(super) get_mut: fn(&mut S) -> &mut T,
     pub(super) emit: Option<Emit<S, E>>,
     pub(super) today: Option<Date>,
+    /// The tasks whose change the host has not decided yet.
+    pub(super) pending: Rc<BTreeSet<Id>>,
     pub(super) dates: Dates,
     /// Texts and first day of the week of the `Kit` of the last build.
     pub(super) messages: Rc<Messages>,
@@ -78,6 +106,7 @@ impl<S, T, E> Clone for Link<S, T, E> {
             get_mut: self.get_mut,
             emit: self.emit.clone(),
             today: self.today,
+            pending: self.pending.clone(),
             dates: self.dates.clone(),
             messages: self.messages.clone(),
             first: self.first,
@@ -94,6 +123,7 @@ impl<S, T, E> Link<S, T, E> {
             get_mut,
             emit: None,
             today: None,
+            pending: Rc::default(),
             dates: Rc::new(|date: Date| date.to_string()),
             messages: Rc::default(),
             first: 0,

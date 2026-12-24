@@ -6,7 +6,7 @@ use rune_kit::Kit;
 use super::calendar_state::{CalendarEvent, CalendarMode, CalendarState};
 use super::common::{
     Emit, Entry, Link, ListAction, PAGE, handled, month_of, say, shell, some_titles, task_list,
-    toolbar, weekday_name,
+    toolbar, waiting_outline, weekday_name, with_pending, with_pending_count,
 };
 use super::parts::{button, words};
 use super::text::Dates;
@@ -65,7 +65,8 @@ fn day_name<S>(link: &Ties<S>, state: &CalendarState, day: i64, item: &DayItem) 
         let titles = item.all.iter().map(|&at| title(state, at));
         name = format!("{name}, {count}, {}", some_titles(titles, messages));
     }
-    name
+    let waits = |&&at: &&usize| link.pending.contains(state.plan().tasks()[at].id());
+    with_pending_count(name, item.all.iter().filter(waits).count(), messages)
 }
 
 /// What covers a day.
@@ -147,6 +148,27 @@ fn list_action<S: 'static>(link: &Ties<S>, s: &mut S, action: ListAction, tx: &m
         ListAction::Page(page) => (link.get_mut)(s).page = page,
         ListAction::Task(task) => choose(link, s, task, tx),
     }
+}
+
+/// What the grid is described with (`RKA-045`): what is shown and how many tasks it has.
+fn summary<S>(link: &Ties<S>, state: &CalendarState) -> String {
+    let start = crate::model::plan::week_start(state.day, link.first);
+    let (from, to) = match (state.mode(), state.month()) {
+        (CalendarMode::Month, Some([from, to])) => (from, to),
+        _ => (start, start + 7),
+    };
+    let shown = state
+        .day()
+        .map_or_else(String::new, |date| match state.mode() {
+            CalendarMode::Month => month_of(date, &link.messages),
+            CalendarMode::Week => {
+                let from = link.date(start);
+                fill(&link.messages.plan_week_of, &[("date", &from)])
+            }
+        });
+    let count = state.spans().overlapping(from, to).len().to_string();
+    let count = fill(&link.messages.plan_count, &[("count", &count)]);
+    format!("{shown}, {count}")
 }
 
 /// The keys of the days.
@@ -400,6 +422,9 @@ fn bar<S: 'static>(link: &Ties<S>, draw: &Draw<'_>, week: i64, segment: Segment)
             choose(&press, s, id.clone(), tx);
         }))
     });
+    if link.pending.contains(task.id()) {
+        out = out.child(waiting_outline(kit));
+    }
     if current {
         let selection = kit.ext::<ChartTokens>().selection;
         out = out
@@ -444,7 +469,11 @@ fn list<S: 'static>(link: &Ties<S>, state: &CalendarState, kit: &Kit) -> Option<
         let task = state.plan().tasks()[at].id().clone();
         Entry {
             current: state.current() == Some(&task),
-            text: title(state, at).to_owned(),
+            text: with_pending(
+                title(state, at).to_owned(),
+                link.pending.contains(&task),
+                &link.messages,
+            ),
             task,
         }
     });
@@ -479,6 +508,12 @@ impl<S: 'static> CalendarView<S> {
     /// Marks this day and offers to go there. The view reads no clock.
     pub fn today(mut self, today: Date) -> CalendarView<S> {
         self.link.today = Some(today);
+        self
+    }
+
+    /// Marks the tasks whose change the host has not decided yet (`RKA-085`).
+    pub fn pending(mut self, tasks: impl IntoIterator<Item = Id>) -> CalendarView<S> {
+        self.link.pending = std::rc::Rc::new(tasks.into_iter().collect());
         self
     }
 
@@ -575,6 +610,7 @@ impl<S: 'static> CalendarView<S> {
             .key(format!("{}/grid", state.key))
             .role("grid")
             .label(self.name.clone())
+            .description(summary(&link, state))
             .row_count(weeks.len() + 1)
             .focusable(true)
             .grow(1.0)

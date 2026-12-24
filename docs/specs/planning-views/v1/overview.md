@@ -15,6 +15,14 @@ host passes the identity on.
 Editing in these views, rescheduling or leveling of resources, hours within a day (a day is the smallest unit), partial
 working days (the capacity of a working day is one number for a resource), grouping of the calendar by resource, export.
 
+## Deviations from the architecture
+
+- **`RKA-034`:** the three views do not use the engine's time scale, viewport, scene or hit testing. They place Rune
+  elements themselves (cells, day bars, marks), so that each item is an element with a role and a name; of the plot
+  engine they take only the input of the wheel.
+- **`RKA-026`, addition:** the error codes `invalid_capacity` and `invalid_units` are not in the `[[error]]` list of
+  the architecture catalog. Its next version should name them.
+
 ## Open questions
 
 | No. | Question | Recommendation |
