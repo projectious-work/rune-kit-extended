@@ -1,0 +1,164 @@
+# Interface catalog of design-layer (feature v2). Sizes are points; ratios are contrast ratios of WCAG 2.2.
+
+[design]
+type = "view.tokens::Design"
+implements = "rune_kit::KitExt"
+fields = ["space", "text", "shape", "level", "size", "breakpoint", "motion", "state", "scrim", "icon", "density"]
+derive = "Design::derive(&Kit): the neutral values below; colors, radii and control text come from the Kit"
+apply = "Design::apply(self, Kit) -> Kit: attaches the group and sets the Kit fields of kit_target"
+spacing = "Design::spacing(&self) -> Space: the purposes scaled by density, the steps unchanged"
+with_density = "Design::with_density(self, Density) -> Design: sets density and size.row; setting the field density alone leaves size.row"
+compiled = "always, with or without features"
+requirements = ["DSL-001", "DSL-002", "DSL-003", "DSL-010"]
+
+[[group]]
+name = "space"
+type = "Space"
+steps = { s1 = 4.0, s2 = 8.0, s3 = 12.0, s4 = 16.0, s5 = 24.0, s6 = 32.0, s7 = 48.0, s8 = 64.0, s9 = 96.0 }
+purposes = [
+  { field = "hairline", neutral = 2.0, use = "between a sign and what it marks" },
+  { field = "control", neutral = "s1", use = "between the parts of one control" },
+  { field = "related", neutral = "s2", use = "between controls that belong together" },
+  { field = "group", neutral = "s4", use = "between groups" },
+  { field = "section", neutral = "s5", use = "between sections, and around an empty state" },
+  { field = "panel", neutral = "s2", use = "inside a panel or notice" },
+  { field = "page", neutral = "s4", use = "inside a page" },
+]
+requirements = ["DSL-001", "DSL-004", "DSL-012"]
+
+[[group]]
+name = "text"
+type = "TextRoles"
+styles = ["display", "h1", "h2", "h3", "h4", "h5", "body_large", "body", "caption", "overline", "code"]
+families = { heading = ["display", "h1", "h2", "h3", "h4", "h5"], body = ["body_large", "body", "caption", "overline"], code = ["code"] }
+style = "TypeStyle { size, weight, line_height, letter_spacing: f32, family: FontPurpose }; line_height 0 means 1.25 times the size"
+purpose = "FontPurpose { Heading, Body, Code }"
+families_type = "Families { heading, body, code: rune::Family }, the field families of TextRoles"
+function = "TextRoles::style(&self, TypeStyle) -> rune::TextStyle, with the family of the style's purpose"
+neutral = "body = kit.ty.ui; body_large = ui + 2; caption = small; overline = small_medium; code = mono; h5 = ui_medium; h4, h3, h2, h1, display = ui_medium + 2, 4, 7, 11, 19 points"
+neutral_line_height = "of body_large and h1 to h5 and display: the size times the line height of ui_medium over its size, that ratio at most 1.4 (1.25 if ui_medium gives none), rounded"
+neutral_families = "heading = the family of ui_medium, body = of ui, code = of mono"
+requirements = ["DSL-001", "DSL-005"]
+
+[[group]]
+name = "shape"
+type = "ShapeRoles" # not Shape: the fitness function render-boundary keeps that name of Rune to view.render
+fields = [
+  { field = "small", neutral = "kit.radius.sm" },
+  { field = "control", neutral = "kit.radius.md" },
+  { field = "panel", neutral = "kit.radius.lg" },
+  { field = "overlay", neutral = "kit.radius.xl" },
+  { field = "full", neutral = 9999.0 },
+  { field = "line", neutral = 1.0 },
+  { field = "line_strong", neutral = 2.0 },
+]
+requirements = ["DSL-001"]
+
+[[group]]
+name = "level"
+type = "[Level; 4]"
+fields = ["surface: Color", "rim: Vec<Shadow>", "shadow: Vec<Shadow>"] # type Level
+levels = ["page", "card", "floating", "dialog"]
+neutral = "surfaces page, bg_base, bg_base, bg_base; shadows none, raised, floating, overlay of kit.elevation; no rim"
+requirements = ["DSL-001"]
+
+[[group]]
+name = "size"
+type = "Size"
+fields = [
+  { field = "row", neutral = "density.row", use = "row of a grid or list" },
+  { field = "touch", neutral = 44.0, use = "least size of a target for touch" },
+  { field = "reading", neutral = 680.0, use = "widest running text" },
+  { field = "content", neutral = 1200.0, use = "widest page content" },
+  { field = "gutter", neutral = 16.0, use = "between the columns of a page" },
+]
+requirements = ["DSL-001", "DSL-007", "DSL-012"]
+
+[[group]]
+name = "breakpoint"
+type = "Breakpoint"
+fields = { small = 640.0, medium = 768.0, large = 1024.0, wide = 1280.0 }
+function = "Breakpoint::class(&self, width: f32) -> WidthClass { Narrow, Small, Medium, Large, Wide }"
+requirements = ["DSL-001", "DSL-008"]
+
+[[group]]
+name = "motion"
+type = "MotionRoles"
+fields = { micro = 0.1, standard = 0.2, expand = 0.3, page = 0.4, enter = "Easing::EASE_OUT", leave = "Easing::EASE_IN" } # durations are f32 seconds
+requirements = ["DSL-001", "DSL-009"]
+
+[[group]]
+name = "state"
+type = "StateRoles"
+fields = [
+  { field = "control_edge", neutral = "the first of border_strong, icon_faint, icon_muted, icon_base that reaches 3.0 on page and bg_base; if none does, icon_base moved toward text_base until it reaches 3.0", least = 3.0 },
+  { field = "text_quiet", neutral = "text_muted, moved toward text_base in steps of a twentieth until it reaches 4.5 on page and bg_base; text_base at last", least = 4.5 },
+  { field = "focus", neutral = "border_focus, moved toward text_base in the same steps until it reaches 3.0 on page and bg_base", least = 3.0 },
+  { field = "focus_width", neutral = 2.0 },
+  { field = "focus_offset", neutral = 2.0 },
+  { field = "disabled_opacity", neutral = 0.5 },
+  { field = "on_success, on_warning, on_danger, on_info", neutral = "kit.c.white or kit.c.black, whichever has more contrast on the solid color (success.icon, warning.icon, danger.icon, info.icon) drawn on a card", least = 4.5 },
+]
+requirements = ["DSL-001", "DSL-006"]
+
+[[group]]
+name = "scrim"
+type = "Scrim"
+fields = ["dialog", "palette", "image"]
+neutral = "kit.c.scrim for each"
+requirements = ["DSL-001"]
+
+[[group]]
+name = "icon"
+type = "IconRoles"
+fields = { small = 12.0, regular = 16.0, large = 24.0, sign = 28.0, stroke = 1.5 }
+requirements = ["DSL-001"]
+
+[density]
+type = "Density"
+variants = { Compact = 0.75, Regular = 1.0, Comfortable = 1.25 }
+default = "Compact"
+scales = ["the purposes of space"]
+functions = "Density::scale(self) -> f32 (the factor of variants); Density::row(self) -> f32 (the height of row)"
+rounding = "to whole points, never below 1"
+row = { Compact = 24.0, Regular = 28.0, Comfortable = 36.0 } # 24 is the least height of a target in WCAG 2.2 (2.5.8)
+requirements = ["DSL-012"]
+
+[[kit_target]]
+kit = "c.border_weak and elevation.input"
+from = "state.control_edge; elevation.input is replaced by one shadow without offset or blur, spread shape.line"
+[[kit_target]]
+kit = "c.text_muted"
+from = "state.text_quiet"
+[[kit_target]]
+kit = "c.border_focus, metrics.focus_ring, metrics.field"
+from = "state.focus, state.focus_width, state.focus_offset; metrics.field is the one the Kit has, or FieldMetrics::kit with the new corners, with these focus width and offset"
+[[kit_target]]
+kit = "radius.sm, radius.md, radius.lg, radius.xl"
+from = "shape.small, shape.control, shape.panel, shape.overlay"
+[[kit_target]]
+kit = "c.scrim"
+from = "scrim.dialog"
+
+# What `apply` leaves alone, so that Rune draws it from the Kit as before.
+[not_applied]
+fields = ["metrics.radio_look", "c.std_border", "elevation.button_neutral", "ring", "ty", "elevation.raised, floating, overlay", "radius.xs"]
+note = "where Kit::ring is set, as Kit::from_palette sets it, Rune paints a shadow without blur in the colour of that function, so the edge of a field from elevation.input is not state.control_edge"
+requirements = ["DSL-010"]
+
+# How components read the layer, and the values that no component reads at this version.
+[use]
+distances = "the purposes of space scaled by the density; size.row, raised to size.touch where Kit::touch_controls; size.touch as the least target on touch"
+grid = "GridTokens::derive takes row_height from size.row"
+headings = "only text.h5, for the titles of charts, of price charts and of a conflict"
+level = "only floating, for the tooltips of charts"
+scrim = "dialog through apply; palette by CommandPalette"
+not_read = ["space.s1 to s9 (for hosts)", "space.page (stories only)", "text except h5 and families", "level page, card and dialog", "size.reading, content, gutter", "breakpoint", "motion", "state.disabled_opacity, on_success, on_warning, on_danger, on_info", "scrim.image", "icon.stroke"]
+requirements = ["DSL-011", "DSL-014"]
+
+[[fitness]]
+id = "no-literal-size"
+rule = "in files under src/view/ outside view.tokens, without test code, no call of a method or path function of sizes has a number other than 0, or a constant of type f32 or [f32; n], in a size argument"
+sizes = "every argument of gap, gap_x, gap_y, padding, padding_x, padding_y, p, px, py, pt, pb, pl, pr, ps, pe, margin, m, mx, my, mt, mb, ml, mr, radius, radii, rounded, border_width, focus_ring_radius, font_size, text_size, delay, duration; the first of border, border_sides, tween, from_millis, from_secs, from_secs_f32, from_secs_f64; the first two of outline, focus_ring, focus_ring_always"
+example_violation = "no-literal-size: src/view/grid/controls.rs:57: .gap(4.0)"
+requirements = ["DSL-011"]
