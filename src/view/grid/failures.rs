@@ -6,6 +6,8 @@ use std::rc::Rc;
 use rune::{El, Tx, TxHandler, col, row, text};
 use rune_kit::{Button, Kit};
 
+#[cfg(feature = "stories")]
+use crate::model::grid::BlockError;
 use crate::model::grid::{FailureReason, LoadFailure};
 use crate::view::messages::{Messages, fill};
 use crate::view::tokens::measures;
@@ -104,4 +106,23 @@ impl LoadFailures {
                 .children(lines.collect::<Vec<_>>()),
         )
     }
+}
+
+/// The story of the list: one block without an answer and one whose answer was refused.
+#[cfg(feature = "stories")]
+pub(in crate::view) fn story_failures(kit: &Kit) -> El {
+    let failed = |first, reason| LoadFailure {
+        first,
+        count: 100,
+        reason,
+    };
+    let all = vec![
+        failed(100, FailureReason::Host("the server did not answer".into())),
+        failed(200, FailureReason::Refused(BlockError::TooManyRows)),
+    ];
+    col()
+        .self_stretch()
+        .padding(measures(kit).space.page)
+        .fill(kit.c.bg_base)
+        .children(LoadFailures::new("orders", all).build(kit))
 }

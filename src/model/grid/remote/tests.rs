@@ -129,9 +129,9 @@ fn gdp004_a_new_query_drops_everything() {
 fn gdp010_blocks_of_the_wrong_size_are_refused() {
     let cases = [
         (rows(0, 51), None, BlockError::TooManyRows),
-        (rows(0, 10), Some(100), BlockError::Shape { row: 10 }),
-        (rows(0, 20), Some(5), BlockError::Shape { row: 5 }),
-        (rows(0, 1), Some(0), BlockError::Shape { row: 0 }),
+        (rows(0, 10), Some(100), BlockError::Malformed { row: 10 }),
+        (rows(0, 20), Some(5), BlockError::Malformed { row: 5 }),
+        (rows(0, 1), Some(0), BlockError::Malformed { row: 0 }),
     ];
     for (rows, total, expected) in cases {
         let mut t = table();
@@ -149,7 +149,10 @@ fn gdp010_blocks_of_the_wrong_size_are_refused() {
         rows: wide,
         total: None,
     };
-    assert_eq!(t.answer(request, block), Err(BlockError::Shape { row: 3 }));
+    assert_eq!(
+        t.answer(request, block),
+        Err(BlockError::Malformed { row: 3 })
+    );
     let request = t.retry(0).load[0].request_id;
     let mut twice = rows(0, 50);
     twice[1].id = Id::new("0");

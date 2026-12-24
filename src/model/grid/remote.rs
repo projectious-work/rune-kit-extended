@@ -150,7 +150,7 @@ pub enum BlockError {
     TooManyRows,
     /// Another number of rows than its total allows, or of values than there are columns.
     #[error("the block does not have the expected shape at row {row}")]
-    Shape {
+    Malformed {
         /// The first row of the block that is wrong or missing, from 0.
         row: usize,
     },
@@ -167,7 +167,7 @@ impl BlockError {
     pub fn code(&self) -> &'static str {
         match self {
             BlockError::TooManyRows => "limit_exceeded",
-            BlockError::Shape { .. } => "invalid_block",
+            BlockError::Malformed { .. } => "invalid_block",
             BlockError::Duplicate { .. } => "duplicate_id",
         }
     }
@@ -525,14 +525,14 @@ impl RemoteRows {
         if let Some(total) = block.total {
             let expected = total.saturating_sub(first).min(count);
             if length != expected {
-                return Err(BlockError::Shape {
+                return Err(BlockError::Malformed {
                     row: length.min(expected),
                 });
             }
         }
         let width = self.columns.len();
         if let Some(row) = block.rows.iter().position(|r| r.values.len() != width) {
-            return Err(BlockError::Shape { row });
+            return Err(BlockError::Malformed { row });
         }
         let mut seen = BTreeSet::new();
         // A block that lost rows before and now takes others away would be asked for without end.
