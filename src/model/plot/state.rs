@@ -141,8 +141,7 @@ impl PlotState {
             }
         }
         if let Some(viewport) = viewport
-            && self.x.accepts(viewport.x)
-            && self.y.accepts(viewport.y)
+            && self.holds(viewport)
         {
             self.viewport = viewport;
         }
@@ -176,6 +175,21 @@ impl PlotState {
             self.relayout();
         }
         allowed
+    }
+
+    /// Shows a window taken from the data. Unlike a zoom of the user it may be narrower than
+    /// one can zoom to, so that values close together are still shown.
+    #[cfg(feature = "charts-core")]
+    pub(crate) fn fit_viewport(&mut self, viewport: Viewport) {
+        if self.holds(viewport) && viewport != self.viewport {
+            self.viewport = viewport;
+            self.relayout();
+        }
+    }
+
+    /// Whether both axes have a place for the window.
+    pub(super) fn holds(&self, viewport: Viewport) -> bool {
+        self.x.shows(viewport.x.start()) && self.y.shows(viewport.y.start())
     }
 
     /// The hit of the last hover input.

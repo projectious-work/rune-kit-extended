@@ -284,7 +284,7 @@ impl ChartState {
             self.following.width = all.is_none_or(|all| now < all).then_some(now);
         }
         let view = self.followed(false);
-        self.plot.set_viewport(view);
+        self.plot.fit_viewport(view);
     }
 
     /// Follows with all data in view (`LIV-014`).

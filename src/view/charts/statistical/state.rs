@@ -231,7 +231,7 @@ impl StatisticalState {
         } else {
             Window::new(start, start + wide).unwrap_or(home.x)
         };
-        self.plot.set_viewport(Viewport { x, y: home.y });
+        self.plot.fit_viewport(Viewport { x, y: home.y });
     }
 
     fn change_x(&mut self, f: impl Fn(f64, f64) -> (f64, f64)) -> bool {
@@ -273,7 +273,7 @@ impl StatisticalState {
     /// Shows all data; whether the range of x changed.
     pub fn show_all(&mut self) -> bool {
         let before = self.plot.viewport();
-        self.plot.set_viewport(self.frame.home);
+        self.plot.fit_viewport(self.frame.home);
         self.plot.viewport() != before
     }
 

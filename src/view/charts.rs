@@ -62,7 +62,7 @@ pub use chart::ChartView;
 pub(in crate::view) use financial::story_financial;
 #[cfg(feature = "charts-financial")]
 pub use financial::{FinancialChart, FinancialEvent, FinancialState};
-pub use sparkline::Sparkline;
+pub use sparkline::{Sparkline, SparklineData};
 pub use state::{ChartEvent, ChartState};
 #[cfg(all(feature = "stories", feature = "charts-statistical"))]
 pub(in crate::view) use statistical::story_statistical;
