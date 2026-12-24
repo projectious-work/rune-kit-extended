@@ -210,6 +210,15 @@ impl ResourceState {
         (self.size[1] / height + 0.01).floor().max(0.0) as usize
     }
 
+    /// Keeps the cursor and the shown columns on days that have a date, however far the user
+    /// goes.
+    pub(super) fn keep_dated(&mut self) {
+        let [first, last] = dated();
+        let shown = self.columns_shown().max(1) as i64 * self.step();
+        self.day = self.day.clamp(first, last);
+        self.left = self.left.clamp(first as f64, (last - shown) as f64);
+    }
+
     /// Scrolls so that the cursor is in the shown part.
     pub(super) fn reveal(&mut self, first: u8) {
         let columns = self.columns_shown().max(1) as i64;
@@ -247,4 +256,13 @@ impl ResourceState {
             self.top = (self.row + 1 - rows) as f64;
         }
     }
+}
+
+/// The first and last day that the views go to: a week within what [`Date`] holds, so that a week
+/// around them has its dates too.
+fn dated() -> [i64; 2] {
+    let day = |year, month, day| Date::new(year, month, day).map(Date::day_number);
+    let first = day(-9999, 1, 1).map_or(0, |d| d + 7);
+    let last = day(9999, 12, 31).map_or(0, |d| d - 7);
+    [first, last]
 }
