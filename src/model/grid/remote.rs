@@ -337,16 +337,7 @@ impl RemoteRows {
                 out.load.extend(self.ask(number));
             }
         }
-        while self.open.len() > self.limits.blocks {
-            let spare = self.open.iter();
-            let spare = spare.filter(|(_, (first, _))| !wanted.contains(&(first / size)));
-            let far = spare.max_by_key(|(_, (first, _))| self.distance(first / size));
-            let Some(id) = far.map(|(id, _)| *id) else {
-                break;
-            };
-            self.open.remove(&id);
-            out.cancel.push(id);
-        }
+        self.cancel_far(&wanted, &mut out);
         out
     }
 
@@ -357,8 +348,25 @@ impl RemoteRows {
         if self.failed.remove(&number).is_some() {
             self.view.set(first);
             out.load.extend(self.ask(number));
+            self.cancel_far(&(number..=number), &mut out);
         }
         out
+    }
+
+    /// Cancels requests above the limit of open ones, the farthest from the rows in view first,
+    /// but none for a `wanted` block.
+    fn cancel_far(&mut self, wanted: &RangeInclusive<usize>, out: &mut RemoteRequests) {
+        let size = self.limits.block;
+        while self.open.len() > self.limits.blocks {
+            let spare = self.open.iter();
+            let spare = spare.filter(|(_, (first, _))| !wanted.contains(&(first / size)));
+            let far = spare.max_by_key(|(_, (first, _))| self.distance(first / size));
+            let Some(id) = far.map(|(id, _)| *id) else {
+                break;
+            };
+            self.open.remove(&id);
+            out.cancel.push(id);
+        }
     }
 
     /// Takes the answer to a request. A request that is not open any more gives `Stale`. A block
