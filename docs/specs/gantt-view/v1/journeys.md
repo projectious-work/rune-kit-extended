@@ -31,3 +31,9 @@
 1. Each error of `errors` is returned with its code; a chain of 100,000 parents does not overflow (`GNT-001`,
    `GNT-007`, `GNT-008`).
 2. Loading, empty and failed show their presets (`GNT-029`).
+
+## J6 Compare with a baseline
+
+1. The host sets a baseline: the rows of the dated tasks say the planned dates and the deviation in days, and thin
+   marks stand below their bars; a task without planned dates shows nothing (`GNT-050`, `GNT-052`).
+2. The button hides and shows it, one `BaselineShown` each time (`GNT-051`). Another plan leaves it (`GNT-014`).

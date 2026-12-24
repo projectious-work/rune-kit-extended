@@ -8,7 +8,7 @@ use super::{Gallery, space};
 use rune::{El, col, row, text};
 use rune_kit_extended::model::base::Id;
 use rune_kit_extended::model::plan::{
-    Assignment, Dependency, DependencyKind, Plan, PlanChange, Resource, Task,
+    Assignment, Baseline, Dependency, DependencyKind, Plan, PlanChange, Planned, Resource, Task,
 };
 use rune_kit_extended::model::time::{Date, WorkCalendar, Zone};
 use rune_kit_extended::rune_kit::{Kit, SegmentedControl};
@@ -104,6 +104,22 @@ fn plan() -> Option<Plan> {
         .ok()
 }
 
+/// What was planned: the sketches took longer, so that all that follows them is late. The manual
+/// was not planned then.
+fn baseline() -> Option<Baseline> {
+    let id = |name: &str| Id::new(name);
+    let days = |name: &str, from, to| Some(Planned::days(id(name), day(from)?, day(to)?));
+    let planned = vec![
+        days("research", 0, 5)?,
+        days("sketches", 7, 9)?,
+        Planned::milestone(id("approval"), day(9)?),
+        days("interface", 10, 21)?,
+        days("screens", 17, 33)?,
+        Planned::milestone(id("release"), day(39)?),
+    ];
+    Baseline::new("Baseline of March", planned).ok()
+}
+
 /// Three made-up people.
 fn people() -> Vec<Resource> {
     let person = |id: &str, name: &str, minutes| Resource::new(Id::new(id), name, minutes);
@@ -135,6 +151,7 @@ impl Planning {
         let plan = plan().unwrap_or_default();
         let mut gantt = GanttState::new("gantt", plan.clone(), Zone::utc());
         gantt.set_calendar(Some(WorkCalendar::default()));
+        gantt.set_baseline(baseline());
         let mut resources = ResourceState::new("resources", plan.clone(), Zone::utc());
         // The weeks in which the over-allocation is.
         if let Some(monday) = day(14) {
@@ -246,6 +263,8 @@ impl Planning {
             GanttEvent::Folded { task, folded: true } => format!("Folded: {task}"),
             GanttEvent::Folded { task, .. } => format!("Opened: {task}"),
             GanttEvent::Activated(task) => format!("Went to: {task}"),
+            GanttEvent::BaselineShown(true) => "Baseline shown".into(),
+            GanttEvent::BaselineShown(false) => "Baseline hidden".into(),
             GanttEvent::Proposed(proposal) => {
                 self.proposed(proposal);
                 return;

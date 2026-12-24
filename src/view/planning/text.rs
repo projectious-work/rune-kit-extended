@@ -3,7 +3,7 @@
 use std::rc::Rc;
 
 use super::state::GanttState;
-use crate::model::plan::{DependencyKind, Kind, Scheduled};
+use crate::model::plan::{DependencyKind, Kind, Scheduled, deviation};
 use crate::model::time::{DAY_MS, Date};
 use crate::view::messages::{Messages, fill};
 
@@ -105,6 +105,33 @@ fn depends(state: &GanttState, at: usize, messages: &Messages) -> Option<String>
     (!list.is_empty()).then(|| fill(&messages.gantt_depends, &[("list", &list)]))
 }
 
+/// The planned time of the task at `at` and how far its days are from it, where a baseline is
+/// shown and dates the task.
+fn planned(state: &GanttState, at: usize, messages: &Messages, dates: &Dates) -> Option<String> {
+    let planned = state.planned().get(at)?.as_ref()?;
+    let name = state.baseline()?.name();
+    let mut out = fill(
+        &messages.gantt_planned,
+        &[("name", name), ("when", &when(planned, messages, dates))],
+    );
+    if let Some(days) = deviation(&state.schedule()[at], planned) {
+        // A sign says which way; none is needed for no deviation.
+        let [start, end] = days.map(|d| {
+            if d == 0 {
+                d.to_string()
+            } else {
+                format!("{d:+}")
+            }
+        });
+        let days = fill(
+            &messages.gantt_deviation,
+            &[("start", &start), ("end", &end)],
+        );
+        out = format!("{out}, {days}");
+    }
+    Some(out)
+}
+
 /// The name of the row of the task at `at`.
 pub(super) fn row_name(
     state: &GanttState,
@@ -130,7 +157,8 @@ pub(super) fn row_name(
         ],
     );
     let pending = pending.then(|| messages.gantt_pending.clone());
-    for more in [depends(state, at, messages), pending]
+    let planned = planned(state, at, messages, dates);
+    for more in [depends(state, at, messages), planned, pending]
         .into_iter()
         .flatten()
     {

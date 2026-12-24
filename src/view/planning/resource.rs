@@ -1,6 +1,6 @@
 //! `ResourceView`: resources against their capacity (`PLV-020` to `PLV-023`).
 
-use rune::{El, Key, KeyEvent, Tx, TxHandler, col, el, row};
+use rune::{Color, El, Key, KeyEvent, Tx, TxHandler, col, el, row};
 use rune_kit::Kit;
 
 use super::common::{
@@ -282,33 +282,31 @@ fn heads<S>(link: &Ties<S>, draw: &Draw<'_>) -> El {
     let kit = draw.kit;
     let messages = kit.ext::<Messages>();
     let space = measures(kit).space;
-    let head = |label: String, width: f32| {
+    let head = |seen: String, said: String, width: f32, color: Color| {
         col()
             .w(width)
             .h(link.high.head)
             .justify_center()
             .px(space.control)
             .role("columnheader")
-            .label(label.clone())
-            .child(words(kit, label).color(kit.c.text_muted).a11y_hidden())
+            .label(said)
+            .child(words(kit, seen).color(color).a11y_hidden())
     };
-    let mut out = vec![head(messages.plan_resource.clone(), NAMES)];
+    let title = messages.plan_resource.clone();
+    let mut out = vec![head(title.clone(), title, NAMES, kit.c.text_muted)];
     for &from in &draw.columns {
-        let mut label = link.date(from);
+        let date = link.date(from);
         let today = link.today.map(Date::day_number);
         let here = today.is_some_and(|t| t >= from && t < from + draw.state.step());
-        if here {
-            label = format!("{label} · {}", messages.gantt_today);
+        if !here {
+            out.push(head(date.clone(), date, COLUMN, kit.c.text_muted));
+            continue;
         }
-        let mut cell = head(label, COLUMN);
-        if here {
-            // The word needs the room of the padding.
-            cell = cell.px(space.hairline).border(
-                measures(kit).shape.line_strong,
-                kit.ext::<PlanningTokens>().today,
-            );
-        }
-        out.push(cell);
+        // To the eye a dot in the accent, as in the calendar: red means too much work.
+        let seen = format!("● {date}");
+        let said = format!("{date} · {}", messages.gantt_today);
+        let cell = head(seen, said, COLUMN, kit.c.text_accent);
+        out.push(cell.key(format!("{}/today", draw.state.key)));
     }
     row().role("row").self_stretch().children(out)
 }

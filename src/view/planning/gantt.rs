@@ -12,7 +12,7 @@ use super::parts::{self, THUMB};
 use super::state::{GanttEvent, GanttState};
 use super::text::{Dates, summary};
 use crate::model::base::{Id, Loadable};
-use crate::model::plan::{Frame, Look, draw};
+use crate::model::plan::{Frame, Look, baseline_marks, draw};
 use crate::model::time::Date;
 use crate::view::messages::Messages;
 use crate::view::patterns::loadable;
@@ -247,6 +247,7 @@ impl<S: 'static> GanttView<S> {
             frame,
             &look,
         );
+        shapes.extend(baseline_marks(state.rows(), state.planned(), frame));
         shapes.extend(bar::marks(&self.link, state, frame));
         let link = self.link.clone();
         plan_axis(

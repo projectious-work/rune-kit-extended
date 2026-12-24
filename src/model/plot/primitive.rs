@@ -44,6 +44,8 @@ pub enum PaintRole {
     Today,
     /// A change the host has not decided yet.
     Pending,
+    /// The planned dates of a task.
+    Baseline,
 }
 
 /// How a line is drawn, so that series differ by more than color (`RKA-040`).

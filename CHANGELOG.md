@@ -7,6 +7,8 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Baselines in the Gantt view: `Baseline` of planned dates by task identity, marks below the bars, the deviation in
+  days in each row's name and a button that hides them (`GNT-011` to `GNT-014`, `GNT-050` to `GNT-052`).
 - Statistical charts (`StatisticalChart`, feature `charts-statistical`): histogram, box plot by category, heatmap,
   waterfall and Pareto, with a summary that states the rules and what was left out, readout, legend, table and
   keyboard.

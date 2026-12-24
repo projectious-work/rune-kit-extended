@@ -84,6 +84,20 @@ impl<S: 'static> Link<S> {
         result
     }
 
+    /// Shows or hides the baseline, as the button of the toolbar does.
+    pub(super) fn baseline(&self, s: &mut S, shown: bool, tx: &mut Tx) {
+        let state = self.state(s);
+        let before = state.viewport();
+        if !state.set_baseline_shown(shown) {
+            return;
+        }
+        let after = state.viewport();
+        self.send(s, GanttEvent::BaselineShown(shown), tx);
+        if after != before {
+            self.send(s, GanttEvent::ViewportChanged(after), tx);
+        }
+    }
+
     /// Makes a row current, shows it and says so.
     fn move_to(&self, s: &mut S, row: usize, messages: &Messages, tx: &mut Tx) {
         let state = self.state(s);

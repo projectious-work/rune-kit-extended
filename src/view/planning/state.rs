@@ -5,7 +5,7 @@ use std::collections::BTreeSet;
 
 use super::edit::{Draft, Grab, Notice, PlanProposal};
 use crate::model::base::Id;
-use crate::model::plan::{Plan, Scheduled};
+use crate::model::plan::{Baseline, Plan, Scheduled};
 use crate::model::plot::{Axis, IntervalItem, Layer, PlotInput, PlotState, Viewport, Window};
 use crate::model::time::{DAY_MS, Unit, WorkCalendar, Zone};
 use crate::view::tokens::Density;
@@ -75,6 +75,8 @@ pub enum GanttEvent {
     },
     /// The axis has another zoom level.
     Zoomed(Zoom),
+    /// The user showed or hid the baseline.
+    BaselineShown(bool),
     /// Another part of the time or of the rows is shown.
     ViewportChanged(Viewport),
     /// The user asked for a task, with Enter.
@@ -104,6 +106,10 @@ pub struct GanttState {
     /// Whether the shown time was chosen, so that the first layout leaves it.
     placed: bool,
     calendar: Option<WorkCalendar>,
+    baseline: Option<Baseline>,
+    /// The planned time of each task; empty without a baseline.
+    planned: Vec<Option<Scheduled>>,
+    baseline_hidden: bool,
     /// Whether the running drag moved anything; `None` without a drag.
     pub(super) dragged: Option<bool>,
     /// The preview of an unfinished edit, and the press that may drag it.
@@ -145,6 +151,9 @@ impl GanttState {
             row: Density::default().row(),
             placed: false,
             calendar: None,
+            baseline: None,
+            planned: Vec::new(),
+            baseline_hidden: false,
             dragged: None,
             draft: None,
             grab: None,
@@ -162,6 +171,7 @@ impl GanttState {
     pub fn set_plan(&mut self, plan: Plan) {
         self.schedule = plan.schedule(&self.zone);
         self.plan = plan;
+        self.place_baseline();
         let plan = &self.plan;
         self.folded.retain(|id| {
             plan.position(id)
@@ -171,6 +181,48 @@ impl GanttState {
         self.reconcile();
         self.refresh();
         self.scroll_to(self.left(), self.top());
+    }
+
+    /// Compares the plan with this baseline, or with none. Whether it is shown stays as the user
+    /// chose it. Neither [`GanttState::set_plan`] nor an edit changes a baseline.
+    pub fn set_baseline(&mut self, baseline: Option<Baseline>) {
+        self.baseline = baseline;
+        self.place_baseline();
+        self.scroll_to(self.left(), self.top());
+    }
+
+    /// The baseline, shown or not.
+    pub fn baseline(&self) -> Option<&Baseline> {
+        self.baseline.as_ref()
+    }
+
+    /// Whether there is a baseline and it is shown.
+    pub fn baseline_shown(&self) -> bool {
+        self.baseline.is_some() && !self.baseline_hidden
+    }
+
+    /// Shows or hides the baseline. Returns whether that changed what is shown.
+    pub fn set_baseline_shown(&mut self, shown: bool) -> bool {
+        if self.baseline.is_none() || shown == self.baseline_shown() {
+            return false;
+        }
+        self.baseline_hidden = !shown;
+        self.scroll_to(self.left(), self.top());
+        true
+    }
+
+    /// The planned times that are shown, by the position of the task; empty when none are.
+    pub(super) fn planned(&self) -> &[Option<Scheduled>] {
+        if self.baseline_hidden {
+            &[]
+        } else {
+            &self.planned
+        }
+    }
+
+    fn place_baseline(&mut self) {
+        let baseline = self.baseline.as_ref();
+        self.planned = baseline.map_or_else(Vec::new, |b| b.schedule(&self.plan, &self.zone));
     }
 
     /// The plan.
@@ -391,7 +443,8 @@ impl GanttState {
     }
 
     fn extent(&self) -> Option<[f64; 2]> {
-        let spans = self.schedule.iter().filter_map(|t| t.span);
+        let planned = self.planned().iter().flatten();
+        let spans = self.schedule.iter().chain(planned).filter_map(|t| t.span);
         spans
             .map(|s| [s.start_ms as f64, s.end_ms as f64])
             .reduce(|a, b| [a[0].min(b[0]), a[1].max(b[1])])
