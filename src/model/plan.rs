@@ -4,7 +4,8 @@
 //! tasks stand in a time zone, and [`draw`] which shapes show them. [`Plan::with_resources`] adds
 //! who works on them; [`Loads`] adds up that work, [`lay_week`] lays out a week of a calendar and
 //! [`pack`] the rows of a roadmap (`planning-views`);
-//! [`Network`] lays out the dependencies as a network (`task-network`). A [`Baseline`] holds planned dates to
+//! [`Network`] lays out the dependencies as a network (`task-network`). [`Plan::critical_path`] says
+//! which tasks delay the end (`critical-path`). A [`Baseline`] holds planned dates to
 //! compare a plan against (`gantt-view`).
 
 use std::collections::HashMap;
@@ -12,7 +13,9 @@ use std::collections::HashMap;
 use crate::model::base::{Id, ModelError};
 use crate::model::time::{Date, Instant};
 
+mod axis;
 mod baseline;
+mod critical;
 mod edit;
 mod grips;
 mod layout;
@@ -28,6 +31,8 @@ mod tests;
 #[cfg(test)]
 mod tests_baseline;
 #[cfg(test)]
+mod tests_critical;
+#[cfg(test)]
 mod tests_edit;
 #[cfg(test)]
 mod tests_network;
@@ -37,6 +42,7 @@ mod tests_props;
 mod tests_views;
 
 pub use baseline::{Baseline, MOST_PLANNED, Planned, baseline_marks, deviation};
+pub use critical::{CriticalPath, SlackLevel, SlackRules, TaskSlack};
 pub use edit::{Part, PlanChange, shift};
 pub use grips::{Grip, Grips};
 pub use layout::{Frame, Look, draw, ends, line_of};

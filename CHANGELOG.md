@@ -39,6 +39,8 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Critical path and slack (`planning`): `Plan::critical_path` gives earliest and latest times, total and free slack,
+  critical tasks and links in working time; `marks` hands them to the network view and `slack_text` words them.
 - Gallery pages `delivery`, `board` and `network`, and on the page `forms` the advanced inputs: a number, tags, two
   lists, a tree that loads and a place for files.
 - `DocumentLimits::diagram_bytes`: with the feature `diagrams`, a document with a longer Mermaid diagram is refused
