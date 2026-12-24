@@ -90,6 +90,11 @@ pub(super) struct Editing {
     pub(super) column: Id,
     pub(super) text: TextEdit,
     pub(super) invalid: bool,
+    /// The value that the editor was opened on, which a proposal carries as `before`, and its
+    /// text, which tells an entry that the user did not change. The rows may change under an
+    /// open editor, so neither can be read from them later.
+    opened: CellValue,
+    offered: String,
 }
 
 /// The state of a [`DataGrid`](super::DataGrid). The host calls [`DataGridState::refresh`] after it
@@ -849,7 +854,8 @@ impl DataGridState {
         let Some(at) = at.filter(|_| editable) else {
             return false;
         };
-        let text = source.value(at, &column).to_string();
+        let opened = source.value(at, &column);
+        let text = opened.to_string();
         let mut edit = TextEdit::new(text.clone());
         edit.set_selection(0, text.len());
         self.notice = None;
@@ -858,6 +864,8 @@ impl DataGridState {
             column,
             text: edit,
             invalid: false,
+            opened,
+            offered: text,
         });
         self.keep_row(source);
         true
@@ -888,12 +896,9 @@ impl DataGridState {
     pub(super) fn commit(&mut self, source: &impl RowSource) -> Option<CellChange> {
         let editing = self.editing.as_ref()?;
         // What was not touched is no edit, also where the text reads as another value, as an
-        // empty text does.
+        // empty text does, or where the host has another value by now.
         let row = self.source_row(&editing.row);
-        let untouched = row
-            .filter(|row| *row < source.len())
-            .is_some_and(|row| source.value(row, &editing.column).to_string() == editing.text.text);
-        if untouched {
+        if editing.text.text == editing.offered {
             self.editing = None;
             return None;
         }
@@ -902,7 +907,7 @@ impl DataGridState {
             .and_then(|c| c.editor)
             .and_then(|e| e.read(&editing.text.text));
         let row = row.filter(|row| *row < source.len());
-        let (Some(after), Some(row)) = (after, row) else {
+        let (Some(after), Some(_)) = (after, row) else {
             // A row that is no longer shown has no editor either.
             let open = row.is_some();
             self.editing = self.editing.take().filter(|_| open);
@@ -911,7 +916,7 @@ impl DataGridState {
             }
             return None;
         };
-        self.change(source, row, after)
+        self.change(after)
     }
 
     /// Closes the editor and gives the change to this value of the host's editor.
@@ -922,21 +927,16 @@ impl DataGridState {
     ) -> Option<CellChange> {
         let row = self.editing.as_ref().and_then(|e| self.source_row(&e.row));
         let row = row.filter(|row| *row < source.len());
-        let (Some(after), Some(row)) = (value, row) else {
+        let (Some(after), Some(_)) = (value, row) else {
             self.editing = None;
             return None;
         };
-        self.change(source, row, after)
+        self.change(after)
     }
 
-    fn change(
-        &mut self,
-        source: &impl RowSource,
-        row: usize,
-        after: CellValue,
-    ) -> Option<CellChange> {
+    fn change(&mut self, after: CellValue) -> Option<CellChange> {
         let editing = self.editing.take()?;
-        let before = source.value(row, &editing.column);
+        let before = editing.opened;
         (before != after).then_some(CellChange {
             row: editing.row,
             column: editing.column,

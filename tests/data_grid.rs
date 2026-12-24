@@ -1259,6 +1259,77 @@ fn dgr033_opening_and_closing_an_empty_text_proposes_nothing() {
     assert!(changes(&mut rt).is_empty());
 }
 
+/// The host stores another value while an editor is open, as a second user would cause it.
+fn store(rt: &mut Runtime<App>, column: usize, value: CellValue) {
+    let App { grid, rows, .. } = &mut rt.state;
+    rows.0[0].1[column] = value;
+    grid.refresh(rows).unwrap();
+    settle(rt);
+}
+
+#[test]
+fn dgr033_an_untouched_entry_never_reverts_a_newer_value() {
+    for end in ["enter", "tab", "press"] {
+        let mut rt = nested(app());
+        point(&mut rt, "r/0/a/c1", 2);
+        store(&mut rt, 1, money("7"));
+        match end {
+            "enter" => press(&mut rt, Key::Enter),
+            "tab" => press(&mut rt, Key::Tab),
+            _ => point(&mut rt, "r/0/c/c0", 1),
+        }
+        assert!(rt.find("grid/editor").is_none(), "{end}");
+        assert!(changes(&mut rt).is_empty(), "{end}");
+    }
+}
+
+#[test]
+fn dgr033_a_typed_entry_carries_the_value_that_the_user_saw() {
+    let mut rt = run(App {
+        accept: false,
+        ..app()
+    });
+    point(&mut rt, "r/0/a/c1", 2);
+    write(&mut rt, "8");
+    store(&mut rt, 1, money("7"));
+    press(&mut rt, Key::Enter);
+    assert_eq!(changes(&mut rt), [["a.c1 10.00>8"]]);
+}
+
+#[test]
+fn dgr033_an_editor_of_the_host_carries_the_value_it_was_opened_on() {
+    // The editor of this host always commits "done".
+    for (opened, stored, proposed) in [
+        ("x", "y", Some("a.c2 x>done")),
+        ("x", "done", Some("a.c2 x>done")),
+        ("done", "y", None),
+    ] {
+        let mut app = App {
+            own: true,
+            accept: false,
+            ..app()
+        };
+        app.rows.0[0].1[2] = text(opened);
+        let mut rt = run(app);
+        click(&mut rt, "r/0/a/c0");
+        press(&mut rt, Key::End);
+        press(&mut rt, Key::Enter);
+        store(&mut rt, 2, text(stored));
+        click(&mut rt, "grid/editor");
+        let expected: Vec<_> = proposed.map(|p| vec![p.to_owned()]).into_iter().collect();
+        assert_eq!(changes(&mut rt), expected, "{opened} {stored}");
+    }
+}
+
+#[test]
+fn dgr033_a_paste_after_new_data_carries_the_present_value() {
+    let mut rt = run(app());
+    click(&mut rt, "r/0/a/c0");
+    store(&mut rt, 0, text("Ulm"));
+    paste(&mut rt, "Hof");
+    assert_eq!(changes(&mut rt), [["a.c0 Ulm>Hof"]]);
+}
+
 fn width(rt: &Runtime<App>, column: &str) -> f32 {
     let views = rt.state.grid.views();
     views
