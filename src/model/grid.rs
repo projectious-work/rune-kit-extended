@@ -1,21 +1,5 @@
-//! Module `model.grid`: the values of a table and what a grid computes from them (`data-grid`).
+//! Module `model.grid`.
 //!
-//! Everything here is a plain function over data without Rune, so that a host can run it on its own
-//! thread.
-
-mod aggregate;
-mod config;
-mod decimal;
-mod edit;
-mod plan;
-mod value;
-
-pub use aggregate::Aggregate;
-pub use config::{ColumnView, Filter, FilterSpec, SCHEMA_VERSION, SortSpec, ViewConfig};
-pub use decimal::Decimal;
-pub use edit::{CellChange, copy, paste, table};
-pub use plan::{ColumnSpec, Editor, Facet, PlanRow, RowPlan, RowSource, facets, given, plan};
-pub use value::{CellValue, Finite};
-
-// The options of `copy` and `paste`, so that a user of this module needs no other.
-pub use crate::model::export::{Delimiter, ReadLimits, WriteOptions};
+//! Will provide: CellValue; ColumnSpec; SortSpec; FilterSpec; GroupSpec; Aggregate; ViewConfig; RowPlan; copy and paste as tab-separated text.
+//!
+//! Empty until the feature that implements it.
