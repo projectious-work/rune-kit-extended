@@ -1,0 +1,169 @@
+//! The words of a pivot and the boxes of its table.
+
+use rune::{El, TextStyle, el, icon, row, text};
+use rune_kit::{Kit, glyphs};
+
+use crate::model::base::Id;
+use crate::model::grid::{CellValue, PivotAggregate, PivotWords};
+use crate::view::messages::{Messages, fill};
+use crate::view::tokens::{GridTokens, measures};
+
+/// Writes a value of a column in the host's way.
+pub(super) type Format = std::rc::Rc<dyn Fn(&Id, &CellValue) -> String>;
+
+/// The name of an aggregate.
+pub(super) fn summary(messages: &Messages, aggregate: PivotAggregate) -> &str {
+    match aggregate {
+        PivotAggregate::Count => &messages.grid_count,
+        PivotAggregate::Sum => &messages.grid_sum,
+        PivotAggregate::Min => &messages.grid_min,
+        PivotAggregate::Max => &messages.grid_max,
+        PivotAggregate::Mean => &messages.grid_mean,
+        PivotAggregate::Distinct => &messages.pivot_distinct,
+    }
+}
+
+/// The title of a measure, such as "Amount, sum".
+pub(super) fn measure_title(messages: &Messages, label: &str, aggregate: PivotAggregate) -> String {
+    let values = [
+        ("label", label),
+        ("aggregate", summary(messages, aggregate)),
+    ];
+    fill(&messages.pivot_measure, &values)
+}
+
+/// The text of a member of a field.
+pub(super) fn member(
+    messages: &Messages,
+    format: Option<&Format>,
+    column: &Id,
+    value: &CellValue,
+) -> String {
+    match value {
+        CellValue::Missing => messages.grid_missing.clone(),
+        value => format.map_or_else(|| value.to_string(), |f| f(column, value)),
+    }
+}
+
+/// The text of a value of a measure. A count is no value of its column, so the host does not write
+/// it; a mean is shown with at most two decimals.
+pub(super) fn amount(
+    format: Option<&Format>,
+    column: &Id,
+    aggregate: PivotAggregate,
+    value: &CellValue,
+) -> String {
+    let counted = matches!(aggregate, PivotAggregate::Count | PivotAggregate::Distinct);
+    match (format, value) {
+        (_, CellValue::Missing) => String::new(),
+        (Some(format), value) if !counted => format(column, value),
+        (_, CellValue::Float(mean)) if aggregate == PivotAggregate::Mean => {
+            let text = format!("{:.2}", mean.get());
+            text.trim_end_matches('0').trim_end_matches('.').to_owned()
+        }
+        (_, value) => value.to_string(),
+    }
+}
+
+/// The words of the copied text.
+pub(super) fn words(messages: &Messages, measures: Vec<String>) -> PivotWords {
+    PivotWords {
+        total: messages.pivot_total.clone(),
+        missing: messages.grid_missing.clone(),
+        measures,
+    }
+}
+
+/// How the sizes of a table come from the design layer.
+#[derive(Clone, Copy)]
+pub(super) struct Sizes {
+    /// Height of a line.
+    pub(super) line: f32,
+    /// Width of a column of values.
+    pub(super) value: f32,
+    /// Width of a column of row headers.
+    pub(super) side: f32,
+}
+
+pub(super) fn sizes(kit: &Kit) -> Sizes {
+    let size = measures(kit).size;
+    Sizes {
+        line: kit.text_size(size.row),
+        value: kit.text_size(size.touch * 3.0),
+        side: kit.text_size(size.touch * 3.0),
+    }
+}
+
+/// What a box of the table is.
+#[derive(Clone, Copy, Default)]
+pub(super) struct Look {
+    pub(super) header: bool,
+    pub(super) total: bool,
+    pub(super) current: bool,
+    pub(super) end: bool,
+}
+
+/// A box of the table at its place, with its words, which the name of the box says already.
+pub(super) fn boxed(
+    kit: &Kit,
+    words: String,
+    look: Look,
+    at: [f32; 4],
+    chevron: Option<bool>,
+) -> El {
+    let layout = measures(kit);
+    let tokens = kit.ext::<GridTokens>();
+    let font = TextStyle {
+        weight: if look.header || look.total {
+            600.0
+        } else {
+            kit.ty.ui.weight
+        },
+        ..kit.ty.ui
+    };
+    let color = if look.header {
+        tokens.header_text
+    } else {
+        tokens.total_text
+    };
+    let fill = match (look.total, look.header) {
+        (true, _) => tokens.total_bg,
+        (false, true) => tokens.header_bg,
+        (false, false) => kit.c.bg_base,
+    };
+    let label = text(words)
+        .font(font)
+        .color(color)
+        .single_line()
+        .truncate()
+        .min_w(0.0)
+        .a11y_hidden();
+    let mut content = row()
+        .items_center()
+        .gap(layout.space.hairline)
+        .px(layout.space.control)
+        .w(at[2])
+        .h(at[3]);
+    if let Some(shut) = chevron {
+        let glyph = if shut {
+            &glyphs::CHEVRON_RIGHT
+        } else {
+            &glyphs::CHEVRON_DOWN
+        };
+        content = content.child(icon(glyph, layout.icon.small).color(color));
+    }
+    if look.end {
+        content = content.child(el().grow(1.0));
+    }
+    let edge = if look.current {
+        (layout.shape.line_strong, tokens.focus)
+    } else {
+        (layout.shape.line, tokens.line)
+    };
+    content
+        .child(label)
+        .focusable(false)
+        .fill(fill)
+        .border(edge.0, edge.1)
+        .absolute(at[0], at[1])
+}

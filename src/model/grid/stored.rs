@@ -27,7 +27,7 @@ enum Value {
 
 #[derive(Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
-enum Test {
+pub(super) enum Test {
     Is(Vec<Value>),
     Contains(String),
     AtLeast(Value),
@@ -116,7 +116,7 @@ impl Value {
 
 impl Test {
     /// `None` for a test of the host, which is a function and cannot be stored.
-    fn of(filter: &Filter) -> Option<Test> {
+    pub(super) fn of(filter: &Filter) -> Option<Test> {
         Some(match filter {
             Filter::Is(all) => Test::Is(all.iter().map(Value::from).collect()),
             Filter::Contains(text) => Test::Contains(text.clone()),
@@ -128,7 +128,7 @@ impl Test {
         })
     }
 
-    fn read(self) -> Option<Filter> {
+    pub(super) fn read(self) -> Option<Filter> {
         Some(match self {
             Test::Is(all) => Filter::Is(all.into_iter().map(Value::read).collect::<Option<_>>()?),
             Test::Contains(text) => Filter::Contains(text),

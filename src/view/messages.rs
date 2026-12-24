@@ -332,6 +332,56 @@ messages! {
     grid_max: "largest",
     /// The aggregate of the average.
     grid_mean: "average",
+    /// The header of the grand totals of a pivot.
+    pivot_total: "Total",
+    /// The measure that counts different values.
+    pivot_distinct: "different values",
+    /// A measure; knows `{label}` and `{aggregate}`.
+    pivot_measure: "{label}, {aggregate}",
+    /// The name of a value of a pivot; knows `{rows}`, `{columns}`, `{measure}` and `{value}`.
+    pivot_cell: "{rows}; {columns}; {measure}: {value}",
+    /// The value of a combination without rows.
+    pivot_empty_cell: "empty",
+    /// The header of a member that is folded; knows `{label}`.
+    pivot_folded: "{label}, folded",
+    /// A pivot without a measure.
+    pivot_no_measure: "Add a field to the values to see numbers",
+    /// A change that would make a pivot too large.
+    pivot_limit: "The pivot would be too large. Nothing was changed.",
+    /// A sum that no number can hold.
+    pivot_overflow: "A sum is too large to be exact. Nothing was changed.",
+    /// The list of the fields on rows.
+    pivot_rows: "Rows",
+    /// The list of the fields on columns.
+    pivot_columns: "Columns",
+    /// The list of the measures.
+    pivot_values: "Values",
+    /// The list of the columns that stand nowhere.
+    pivot_fields: "Fields",
+    /// The list of the filters.
+    pivot_filters: "Filters",
+    /// Knows `{label}`.
+    pivot_to_rows: "Move {label} to rows",
+    /// Knows `{label}`.
+    pivot_to_columns: "Move {label} to columns",
+    /// Knows `{label}`.
+    pivot_to_values: "Add {label} to values",
+    /// Knows `{label}`.
+    pivot_remove: "Remove {label}",
+    /// The button that changes what a measure shows; knows `{label}` and `{aggregate}`.
+    pivot_aggregate: "Change the summary of {label}, now {aggregate}",
+    /// The button that changes the order of a field; knows `{label}` and `{order}`.
+    pivot_order: "Change the order of {label}, now {order}",
+    /// Members in ascending order of their values.
+    pivot_ascending: "ascending",
+    /// Members in descending order of their values.
+    pivot_descending: "descending",
+    /// Members ordered by a measure; knows `{measure}` and `{order}`.
+    pivot_order_by: "by {measure}, {order}",
+    /// Knows `{label}`.
+    pivot_remove_filter: "Remove the filter of {label}",
+    /// Said after the pivot was copied.
+    pivot_copied: "Pivot copied",
     /// The name of the drawing of a hierarchy as rectangles.
     net_treemap: "Treemap",
     /// The button and the picture of rings.

@@ -39,6 +39,9 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Pivot tables (`data-grid`): a model that totals the host's rows by fields on rows and columns, a view with both
+  headers in place, folding, drill into totals and copy, and a field list that works by pointer and keyboard.
+
 - Treemap, sunburst and Sankey diagram (feature `charts-network`): `HierarchyChart` and `SankeyChart` with exact
   values in readout and table, drill-down, keyboard, and small parts merged into "Other" (`hierarchy-charts@v1`).
 - Critical path and slack (`planning`): `Plan::critical_path` gives earliest and latest times, total and free slack,

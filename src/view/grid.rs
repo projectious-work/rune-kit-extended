@@ -2,11 +2,13 @@
 //!
 //! The host keeps the rows and a [`DataGridState`]; the grid draws the planned rows and reports each
 //! completed action as one [`DataGridEvent`]. [`ColumnManager`] and [`FilterBar`] arrange the same state
-//! by pointer and keyboard, and group rows fold.
+//! by pointer and keyboard, and group rows fold. [`PivotView`] and [`PivotFields`] show and arrange a
+//! pivot of the same rows (`pivot-tables`).
 
 mod controls;
 mod failures;
 mod link;
+mod pivot;
 mod state;
 mod surface;
 mod totals;
@@ -16,6 +18,9 @@ pub use failures::LoadFailures;
 #[cfg(feature = "stories")]
 pub(in crate::view) use failures::story_failures;
 pub use link::CellEdit;
+#[cfg(feature = "stories")]
+pub(in crate::view) use pivot::story as story_pivot;
+pub use pivot::{PivotEvent, PivotFields, PivotState, PivotTarget, PivotView};
 pub use state::{DataGridEvent, DataGridState};
 pub use surface::DataGrid;
 
