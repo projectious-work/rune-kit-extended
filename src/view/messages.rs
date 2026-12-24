@@ -251,6 +251,53 @@ messages! {
     chart_facts: "{count} values, {missing} missing, smallest {smallest}, largest {largest}, first {first}, last {last}",
     /// The facts of a series without a value; knows `{missing}`.
     chart_no_values: "no values, {missing} missing",
+    /// The name of the pane of prices.
+    financial_price: "Price",
+    /// The name of the pane of volumes, and of a volume.
+    financial_volume: "Volume",
+    /// The first price of a period.
+    financial_open: "Open",
+    /// The highest price of a period.
+    financial_high: "High",
+    /// The lowest price of a period.
+    financial_low: "Low",
+    /// The last price of a period.
+    financial_close: "Close",
+    /// The column of periods.
+    financial_period: "Period",
+    /// The column that says whether a period rose or fell.
+    financial_direction: "Direction",
+    /// A close above the opening.
+    financial_rising: "Rising",
+    /// A close below the opening.
+    financial_falling: "Falling",
+    /// A close at the opening.
+    financial_unchanged: "Unchanged",
+    /// How the legend explains rising candles.
+    financial_rising_candle: "Rising: hollow",
+    /// How the legend explains falling candles.
+    financial_falling_candle: "Falling: filled",
+    /// How the legend explains rising OHLC bars.
+    financial_rising_bar: "Rising: close tick higher",
+    /// How the legend explains falling OHLC bars.
+    financial_falling_bar: "Falling: close tick lower",
+    /// Several periods in one mark; knows `{from}`, `{to}` and `{count}`.
+    financial_span: "{from} to {to} ({count} periods)",
+    /// That marks stand for several periods; knows `{count}`.
+    financial_grouped: "1 mark = {count} periods",
+    /// Periods of a mark without a volume; knows `{count}`.
+    financial_without_volume: "{count} without volume",
+    /// The readout as it is announced; knows `{time}` and `{values}`.
+    financial_point: "{time}. {values}",
+    /// The summary of prices; knows `{count}`, `{from}`, `{to}`, `{open}`, `{close}`, `{high}`,
+    /// `{high_time}`, `{low}`, `{low_time}`, `{rising}`, `{falling}` and `{unchanged}`.
+    financial_summary: "{count} periods from {from} to {to}. First open {open}, last close {close}. Highest {high} ({high_time}), lowest {low} ({low_time}). {rising} rising, {falling} falling, {unchanged} unchanged.",
+    /// The volumes of a summary; knows `{total}` and `{missing}`.
+    financial_summary_volume: "Total volume {total}. Periods without volume: {missing}.",
+    /// An overlay of a summary; knows `{title}`, `{value}` and `{without}`.
+    financial_summary_overlay: "{title}: last {value}; no value for the first {without} periods.",
+    /// The summary of a chart without periods.
+    financial_no_periods: "No periods.",
     /// The name of the toolbar of a Gantt view.
     gantt_toolbar: "Calendar",
     /// A zoom level.

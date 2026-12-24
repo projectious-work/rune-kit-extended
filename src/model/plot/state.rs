@@ -3,7 +3,7 @@
 use super::hit::{self, Hit};
 use super::input::{DragMode, Gesture, Preview};
 use super::layer::Layer;
-use super::marks::{BodyWidth, body_width, push_marks};
+use super::marks::{BodyWidth, body_width, push_marks, push_styled};
 use super::overlay;
 use super::primitive::Primitive;
 use super::project::Projection;
@@ -216,7 +216,7 @@ impl PlotState {
     /// The data and transform steps of one layer.
     fn index(&mut self, layer: Layer) -> Slot {
         self.stats.data += 1;
-        let body = body_width(&layer.data);
+        let body = layer.period.or_else(|| body_width(&layer.data));
         let kinds = Kinds {
             x: self.x,
             y: self.y,
@@ -263,7 +263,11 @@ impl PlotState {
             let mut series = 0;
             for slot in layers {
                 let data = &slot.layer.data;
-                push_marks(data, &slot.selection, slot.body, series, &p, out);
+                if let Some((candles, look)) = slot.layer.styled_candles() {
+                    push_styled(candles, look, &slot.selection, slot.body, &p, out);
+                } else {
+                    push_marks(data, &slot.selection, slot.body, series, &p, out);
+                }
                 series += usize::from(data.is_series());
             }
         });

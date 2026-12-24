@@ -105,6 +105,8 @@ pub struct PlotSurface<'a> {
     x_format: Option<Format>,
     /// Drawn above the overlay.
     marks: Vec<Primitive>,
+    /// The least room of the y labels, so that surfaces above each other line up.
+    least_left: f32,
 }
 
 impl<'a> PlotSurface<'a> {
@@ -124,6 +126,7 @@ impl<'a> PlotSurface<'a> {
             wheel_within: None,
             x_format: None,
             marks: Vec::new(),
+            least_left: 0.0,
         }
     }
 
@@ -160,6 +163,20 @@ impl<'a> PlotSurface<'a> {
     #[cfg(feature = "charts-core")]
     pub(crate) fn marks(mut self, marks: Vec<Primitive>) -> PlotSurface<'a> {
         self.marks = marks;
+        self
+    }
+
+    /// The width of the widest y label.
+    #[cfg(feature = "charts-financial")]
+    pub(crate) fn y_label_width(&self, kit: &Kit) -> f32 {
+        self.ticked(kit).widest
+    }
+
+    /// Gives the y labels at least the room of a label this wide, so that the plot areas of
+    /// surfaces above each other start at the same place.
+    #[cfg(feature = "charts-financial")]
+    pub(crate) fn y_room(mut self, widest: f32) -> PlotSurface<'a> {
+        self.least_left = widest;
         self
     }
 
@@ -242,9 +259,10 @@ impl<'a> PlotSurface<'a> {
         let (beside, under) = (space.related, space.hairline);
         // A plot of the least size has given up its room for the labels, or nearly.
         let shown = width > LEAST_PLOT + 0.5 && height > LEAST_PLOT + 0.5;
-        let left = match ticked.y.is_empty() {
+        let widest = ticked.widest.max(self.least_left);
+        let left = match ticked.y.is_empty() && self.least_left <= 0.0 {
             true => 0.0,
-            false => ((ticked.widest + beside) / ROOM_STEP).ceil() * ROOM_STEP,
+            false => ((widest + beside) / ROOM_STEP).ceil() * ROOM_STEP,
         };
         let bottom = ticked.line + 2.0 * under;
         let room = || {

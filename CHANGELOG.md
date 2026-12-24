@@ -7,6 +7,9 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Financial charts (`view.charts`, feature `charts-financial`): candles or OHLC bars and volume in two panes on one
+  time axis, moving averages, one readout for both panes, keyboard, table and summary. Many periods are drawn as
+  fewer marks that keep the highs and lows.
 - Data grid: `DataGrid::take_paste`, which the root of a window calls with a paste that did not come as a key,
   and `FilterBar::export_options`.
 - Design layer (`view.tokens::Design`): spacing, type, shape, depth, sizes, breakpoints, motion, states,

@@ -7,11 +7,18 @@
 //! gave, whatever position the chart draws it at (`CHT-008`).
 
 mod facts;
+#[cfg(feature = "charts-financial")]
+mod financial;
 mod frame;
 mod spark;
 mod spec;
 
 pub use facts::{ChartCell, ChartSummary, ChartTable, SeriesSummary, SeriesValue};
+#[cfg(feature = "charts-financial")]
+pub use financial::{
+    Average, FinancialSpec, FinancialSummary, Overlay, OverlaySummary, Period, PeriodMark,
+    moving_average,
+};
 pub use spec::{AxisKind, AxisSpec, ChartSpec, Mark, Reference, Series};
 
 pub(crate) use facts::{Orders, Reach, values_at};

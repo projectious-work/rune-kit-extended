@@ -392,6 +392,7 @@ fn tcs014_the_list_is_in_the_order_of_the_features() {
         "patterns",
         "data-grid",
         "charts-core",
+        "charts-financial",
         "planning",
         "document-view",
         "diagrams",
