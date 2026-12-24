@@ -28,7 +28,7 @@ format = "self-describing, such as JSON; its layout has types of its own"
 fields = ["schema_version: u32", "nodes", "closed"]
 nodes = "a flat list, each split before its first and then its second part; { panel: id } or { split: { axis, ratio } }; axis horizontal or vertical; empty when every panel is closed"
 closed = ["id", "beside: id or null", "side: left, right, top or bottom", "share"]
-other_version = "only the version is read; DashboardLayout::check and DashboardState::set_layout give unsupported_version"
+other_version = "only the version is read; reading fails with an error that says unsupported_version and the number. DashboardLayout::check and DashboardState::set_layout give unsupported_version for a value built with another one"
 
 [dashboard]
 new = "Dashboard::new(name, get, get_mut, content(&Id, &Kit) -> El); titles with .title(id, text)"

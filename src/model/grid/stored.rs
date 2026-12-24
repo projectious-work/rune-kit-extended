@@ -201,8 +201,8 @@ impl Serialize for ViewConfig {
     }
 }
 
-/// Reads self-describing formats such as JSON. Of another version only the number is read;
-/// [`ViewConfig::check`] then refuses it with `unsupported_version`.
+/// Reads self-describing formats such as JSON. Of another version only the number is read, and
+/// reading fails with an error that says `unsupported_version` and the number (`RKA-018`).
 impl<'de> Deserialize<'de> for ViewConfig {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<ViewConfig, D::Error> {
         let wrong = || serde::de::Error::custom("this is no stored table arrangement");
@@ -213,10 +213,10 @@ impl<'de> Deserialize<'de> for ViewConfig {
             Stored::Known(Layout { schema_version, .. }) | Stored::Other { schema_version }
                 if schema_version != SCHEMA_VERSION =>
             {
-                Ok(ViewConfig {
-                    schema_version,
-                    ..ViewConfig::default()
-                })
+                // An empty value in its place could be stored again over the newer file.
+                Err(serde::de::Error::custom(format_args!(
+                    "unsupported_version {schema_version} of a stored table arrangement"
+                )))
             }
             _ => Err(wrong()),
         }
@@ -322,8 +322,9 @@ mod tests {
             newer.as_str(),
             r#"{"columns":{"new":1},"schema_version":99}"#,
         ] {
-            let read: ViewConfig = serde_json::from_str(newer).unwrap();
-            assert_eq!(read.check().unwrap_err().code(), "unsupported_version");
+            let error = serde_json::from_str::<ViewConfig>(newer).unwrap_err();
+            let error = error.to_string();
+            assert!(error.contains("unsupported_version 99"), "{error}");
         }
         for wrong in [
             r#"{"schema_version":1}"#,

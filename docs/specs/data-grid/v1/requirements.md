@@ -19,8 +19,9 @@ Normative, *EARS* style. IDs `DGR-NNN` are unique in this slug and never reused.
 - **DGR-007** If an identity of rows or columns occurs twice, then `plan` SHALL return `duplicate_id`; if the
   configuration names a column that does not exist, `unknown_id`.
 - **DGR-008** Applying an answer whose request identity is not current SHALL return `Stale` and change nothing.
-- **DGR-009** Where the feature `serde` is enabled, `ViewConfig` SHALL be stored and read; an unknown
-  `schema_version` SHALL give `unsupported_version` and leave the state unchanged. `Custom` filters are not stored.
+- **DGR-009** Where the feature `serde` is enabled, `ViewConfig` SHALL be stored and read; reading an unknown
+  `schema_version` SHALL fail with an error that names `unsupported_version` and that number, and leave the state
+  unchanged. `Custom` filters are not stored.
   A stored width outside `column_widths` SHALL become the nearest one inside.
 
 ## Delimited text

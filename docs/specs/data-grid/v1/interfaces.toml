@@ -41,7 +41,7 @@ combination = "all filters and the search hold; search holds when any visible co
 [stored_view_config]
 column_widths = "COLUMN_WIDTHS: 24.0 to 4000.0 points"
 format = "self-describing, such as JSON; its layout has types of its own; decimals, dates and instants as text"
-other_version = "only the version is read; ViewConfig::check and DataGridState::set_config give unsupported_version"
+other_version = "only the version is read; reading fails with an error that says unsupported_version and the number. ViewConfig::check and DataGridState::set_config give unsupported_version for a value built with another one"
 
 [row_plan]
 function = "plan(&source, &columns, &ViewConfig) -> Result<RowPlan, ModelError>"

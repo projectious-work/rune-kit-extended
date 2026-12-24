@@ -171,9 +171,9 @@ impl Serialize for DashboardLayout {
     }
 }
 
-/// Reads self-describing formats such as JSON. Of another version only the number is read;
-/// [`DashboardLayout::check`] then refuses it with `unsupported_version`. What the panels and shares
-/// of this version are worth, `check` says too.
+/// Reads self-describing formats such as JSON. Of another version only the number is read, and
+/// reading fails with an error that says `unsupported_version` and the number (`RKA-018`).
+/// What the panels and shares of this version are worth, [`DashboardLayout::check`] says.
 impl<'de> Deserialize<'de> for DashboardLayout {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<DashboardLayout, D::Error> {
         let wrong = || serde::de::Error::custom("this is no stored dashboard layout");
@@ -184,11 +184,10 @@ impl<'de> Deserialize<'de> for DashboardLayout {
             Stored::Known(Layout { schema_version, .. }) | Stored::Other { schema_version }
                 if schema_version != SCHEMA_VERSION =>
             {
-                Ok(DashboardLayout {
-                    schema_version,
-                    root: None,
-                    closed: Vec::new(),
-                })
+                // An empty value in its place could be stored again over the newer file.
+                Err(serde::de::Error::custom(format_args!(
+                    "unsupported_version {schema_version} of a stored dashboard layout"
+                )))
             }
             _ => Err(wrong()),
         }
@@ -270,12 +269,11 @@ mod tests {
         let mut state = DashboardState::new("d", known, start.clone()).unwrap();
         let good = text(&start);
         let newer = good.replace("\"schema_version\":1", "\"schema_version\":99");
+        for newer in [newer.as_str(), r#"{"nodes":{"new":1},"schema_version":99}"#] {
+            let error = read(newer).unwrap_err().to_string();
+            assert!(error.contains("unsupported_version 99"), "{error}");
+        }
         for (wrong, code) in [
-            (newer.clone(), "unsupported_version"),
-            (
-                r#"{"nodes":{"new":1},"schema_version":99}"#.to_owned(),
-                "unsupported_version",
-            ),
             (good.replace("p1", "zz"), "unknown_id"),
             (good.replace("p1", "p0"), "duplicate_id"),
             (good.replace("0.5", "1.5"), "invalid_domain"),
