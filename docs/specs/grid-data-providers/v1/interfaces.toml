@@ -33,7 +33,12 @@ limits = [
 
 [model]
 module = "model.grid"
-additions = ["RowSource::is_failed(row) -> bool, false by default"]
+additions = [
+  "RowSource::is_failed(row) -> bool, false by default",
+  "RowSource::loaded_positions() -> Vec<usize>, by default every loaded position; RemoteRows names those of its blocks",
+  "RowSource::keep(editing row), nothing by default; RemoteRows keeps that row's block",
+  "given(): RowPlan with count and no rows",
+]
 
 [view]
 module = "view.grid"

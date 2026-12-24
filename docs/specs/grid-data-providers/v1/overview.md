@@ -16,6 +16,8 @@ Users work with remote data that arrives in parts, without seeing outdated answe
 ## Added here
 
 - `RemoteRows` (`model.grid`): a ready-made `RowSource` that keeps a bounded number of blocks of a remote table.
+- The lines of a provider are no longer listed one by one (`RowPlan::rows` is empty for it): a table of a million
+  rows costs what its loaded blocks cost.
 - Declared capabilities, so that controls the server cannot serve are not offered.
 - A list of blocks that could not be loaded, each with a retry (`LoadFailures`).
 
@@ -40,7 +42,6 @@ A short example of a host:
 |---|---|---|
 | P1 | Should the server group rows? The grid would have to draw group lines that it does not compute (`GRA-011`). | Not in v1; no grouping for a provider |
 | P2 | Facet lists of values from a server? | Not in v1; a filter of the host can set `ViewConfig::filters` |
-| P3 | `reload` plans up to the row limit after each answer (default 100,000, at most 1,000,000 rows). | Keep; make the provider plan lazy if a measurement asks for it |
 | P4 | A refused block of the wrong size carries the code `invalid_block`, which the catalog describes for embedded blocks. | Widen that meaning with the next architecture version |
 | P5 | Ctrl or Cmd with A selects the loaded rows only. | Keep: the grid knows no other identities |
 | P6 | A row that the server deleted stays selected. | The host clears it; it alone knows |
