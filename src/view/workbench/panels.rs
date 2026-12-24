@@ -311,9 +311,12 @@ impl<'a, S: 'static> Dashboard<'a, S> {
             .border(measures(kit).shape.line, kit.c.border_muted)
             .child(header)
             .child(
+                // The room lies inside the clip, so that a focus ring or an edge of a control at
+                // the side of the content is not cut.
                 el().grow(1.0)
                     .min_h(0.0)
                     .min_w(0.0)
+                    .padding(measures(kit).space.panel)
                     .clip_soft(0.0)
                     .child(content),
             )
