@@ -20,6 +20,11 @@
 1. Lanes from summary tasks, packed rows, milestones; host lanes (`PLV-040`, `PLV-041`, `PLV-043`).
 2. By keyboard through rows and bars; zoom keeps the middle (`PLV-042`, `PLV-053`).
 
+## J5 A host with all four views
+
+1. The gallery shows one plan as plan, roadmap, calendar and resources; the chosen task stays chosen (`PLV-051`).
+2. A change that the host accepts in the Gantt view shows in the other views (`PLV-050`).
+
 ## J4 Large and bad data
 
 1. Thousands of tasks and resources build only what is shown (`PLV-054`).

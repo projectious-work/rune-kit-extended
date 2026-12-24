@@ -35,7 +35,8 @@ which prevails for them.
   capacity.
 - **PLV-022** An over-allocated cell SHALL differ by a sign, a border and its text, not only by color, and its name SHALL
   say by how much and name the tasks that load it, at most three by title and the rest as a number.
-- **PLV-023** For a cell, the view SHALL list the tasks that load it with their amounts, reachable by keyboard.
+- **PLV-023** For a cell, the view SHALL list the tasks that load it with their amounts, reachable by keyboard, right
+  below the rows.
 
 ## Calendar view
 
@@ -58,6 +59,8 @@ which prevails for them.
 - **PLV-042** The axis SHALL have the levels month, quarter and year. Changing the level keeps the middle of the shown
   time.
 - **PLV-043** A milestone SHALL differ from a task by a sign and by its name.
+- **PLV-044** The lines of the units and of today SHALL lie behind the titles of the marks and break at them. The line
+  of today SHALL be wider than the others and have a name with its date, which the summary of the view says too.
 
 ## All views
 
@@ -72,7 +75,11 @@ which prevails for them.
 - **PLV-054** What a frame builds SHALL depend on what is visible, not on the number of tasks, resources or days of the
   plan. What depends on all data is computed when the data change.
 - **PLV-055** While data are loading, empty or failed, the views SHALL show the preset of `view.patterns`.
-- **PLV-056** Every text SHALL come from `Messages`; dates SHALL be replaceable by the host (`RKA-041`).
+- **PLV-056** Every text SHALL come from `Messages`; dates SHALL be replaceable by the host (`RKA-041`). Texts with a
+  count SHALL be worded so that they need no plural form.
+- **PLV-057** The heights of rows, lines of bars and marks SHALL follow the density and the target size on touch of
+  the design layer.
+- **PLV-058** Each view SHALL have a story of the catalogue, without handlers (`RKA-052`).
 
 ## Security and data
 

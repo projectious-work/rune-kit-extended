@@ -41,6 +41,9 @@ resource_events = "ResourceEvent::{CursorMoved { resource, date }, Scrolled(Date
 calendar_events = "CalendarEvent::{DayChanged(Date), ModeChanged(CalendarMode), Opened(Date), Closed, CurrentChanged(Id), Activated(Id)}"
 roadmap_events = "RoadmapEvent::{CurrentChanged(Id), LevelChanged(RoadmapLevel), Scrolled, Activated(Id)}"
 
+[stories]
+ids = ["planning.resources.day", "planning.calendar.month", "planning.roadmap.month"]
+
 [keys]
 resource = "Arrows: cursor. Home, End: first and last shown column. PageUp, PageDown: resources. Shift+Left, Shift+Right: time. +, -: days or weeks. T: today. Enter: list the tasks. Escape: close the list"
 calendar = "Arrows: a day or a week. Home, End: start and end of the week. PageUp, PageDown: a month or week. M, W: month or week. T: today. Enter: list the tasks of the day. Escape: close"
