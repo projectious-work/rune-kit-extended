@@ -1,0 +1,57 @@
+# Interface catalog of live-charts (feature v1). Cargo features `charts-core` and `charts-financial`.
+catalog_version = 1
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v3/interfaces.toml"
+
+[samples]
+type = "model.plot Samples: the samples of a series, read as a slice"
+from = ["Vec<Sample>", "Arc<[Sample]>", "&[Sample]", "[Sample; N]"]
+changes = "Series.samples of core-charts becomes Samples; Series::new takes impl Into<Samples>"
+
+[live]
+type = "model.chart Live { history: Option<usize>, span: Option<f64> }"
+builder = ["Live::new()", "history(n)", "span(width of x; decades on a logarithmic axis)"]
+result = "Appended { added: usize, replaced: usize, dropped: usize }"
+
+[chart_state]
+methods = [
+  "go_live(&mut self, live: Live) -> Result<(), ModelError>",
+  "is_live(&self) -> bool",
+  "append(&mut self, series: &Id, samples: &[Sample]) -> Result<Appended, ModelError>",
+  "append_batch(&mut self, batch: &[(Id, &[Sample])]) -> Result<Appended, ModelError>",
+  "follows(&self) -> bool",
+  "set_follow(&mut self, on: bool)",
+  "unseen(&self) -> usize",
+  "live_work(&self) -> u64",
+]
+event_added = "ChartEvent::FollowChanged(bool)"
+
+[financial_state]
+methods = [
+  "set_history(&mut self, history: Option<usize>) -> Result<(), ModelError>",
+  "is_live(&self) -> bool",
+  "update(&mut self, periods: &[Period]) -> Result<Appended, ModelError>",
+  "follows(&self) -> bool",
+  "set_follow(&mut self, on: bool)",
+  "unseen(&self) -> usize",
+]
+event_added = "FinancialEvent::FollowChanged(bool)"
+
+[errors]
+non_finite = "an x or present y, a price or volume that is not finite; index within the samples of the series"
+unknown_id = "no series with this identity"
+invalid_domain = "a live chart on categories; a history of 0; a span that is not finite and positive; a negative volume"
+out_of_order = "a series whose x decreases when the chart becomes live"
+invalid_candle = "as financial-charts"
+
+[keys]
+follow = "F: follow or pause"
+
+[keys_of_elements]
+keys = "<key>/toolbar/follow"
+
+[messages]
+fields = ["live_follow", "live_paused", "live_paused_new ({count})", "live_following_said", "live_paused_said"]
+
+# Pictures of view.stories (RKA-052).
+[view_stories]
+ids = ["charts.chart.live"]
