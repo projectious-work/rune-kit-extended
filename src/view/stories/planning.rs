@@ -1,10 +1,11 @@
-//! The stories of the resource, calendar and roadmap views (`planning-views`).
+//! The stories of the resource, calendar and roadmap views (`planning-views`) and of the network
+//! (`task-network`).
 
 use rune::{El, col};
 use rune_kit::Kit;
 
 use super::Story;
-use crate::view::planning::{story_calendar, story_resources, story_roadmap};
+use crate::view::planning::{story_calendar, story_network, story_resources, story_roadmap};
 use crate::view::tokens::measures;
 
 fn page(kit: &Kit, content: El) -> El {
@@ -24,6 +25,10 @@ fn calendar(kit: &Kit) -> El {
 
 fn roadmap(kit: &Kit) -> El {
     page(kit, story_roadmap(kit))
+}
+
+fn network(kit: &Kit) -> El {
+    page(kit, story_network(kit))
 }
 
 pub(super) fn stories() -> Vec<Story> {
@@ -54,6 +59,17 @@ pub(super) fn stories() -> Vec<Story> {
             states: &["data", "milestone"],
             expected: &[("grid", "Roadmap"), ("row-header", "Design")],
             ..story("planning.roadmap.month", "RoadmapView", "month", roadmap)
+        },
+        Story {
+            states: &["data", "milestone", "critical"],
+            fixture: "a made-up project of five tasks",
+            expected: &[("list-box", "Task network")],
+            ..story(
+                "planning.network.default",
+                "NetworkView",
+                "default",
+                network,
+            )
         },
     ]
 }

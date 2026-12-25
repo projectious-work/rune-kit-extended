@@ -24,6 +24,8 @@ pub struct DocumentLimits {
     pub document_bytes: usize,
     /// Depth of nested lists and quotes.
     pub markdown_nesting: usize,
+    /// Bytes of one Mermaid diagram, where the feature `diagrams` draws them.
+    pub diagram_bytes: usize,
     /// Bytes of memory that one decoded image holds, with its smaller levels and frames.
     pub image_bytes: usize,
     /// Width times height of one image.
@@ -35,6 +37,7 @@ impl Default for DocumentLimits {
         DocumentLimits {
             document_bytes: 8_388_608,
             markdown_nesting: 32,
+            diagram_bytes: 262_144,
             // Room for `image_pixels` at 4 bytes and the smaller levels, a third more.
             image_bytes: 268_435_456,
             image_pixels: 40_000_000,
@@ -79,6 +82,16 @@ fn deeper(blocks: &[Block], limit: usize) -> bool {
     blocks.iter().any(|block| match block {
         Block::Quote(inner) => limit == 0 || deeper(inner, limit - 1),
         Block::List { items, .. } => limit == 0 || items.iter().any(|i| deeper(i, limit - 1)),
+        _ => false,
+    })
+}
+
+/// Whether a diagram is longer than `limit`, also one in a list or quote.
+fn diagram_above(blocks: &[Block], limit: usize) -> bool {
+    blocks.iter().any(|block| match block {
+        Block::Mermaid(text) => text.len() > limit,
+        Block::Quote(inner) => diagram_above(inner, limit),
+        Block::List { items, .. } => items.iter().any(|item| diagram_above(item, limit)),
         _ => false,
     })
 }
@@ -134,6 +147,12 @@ impl DocumentState {
         if deeper(&blocks, limits.markdown_nesting) {
             return Err(ModelError::LimitExceeded {
                 limit: "markdown_nesting",
+            });
+        }
+        // Without the feature a diagram is drawn as code, which costs no layout.
+        if cfg!(feature = "diagrams") && diagram_above(&blocks, limits.diagram_bytes) {
+            return Err(ModelError::LimitExceeded {
+                limit: "diagram_bytes",
             });
         }
         let headings = blocks
@@ -310,6 +329,29 @@ mod tests {
             .set_source("# Three\n\n# Four\n\n# Five\n", &limits)
             .unwrap();
         assert_eq!(state.heading, None, "another document");
+    }
+
+    // `DOC-007`: a list and a quote hide nothing, and other code may be longer.
+    #[cfg(feature = "diagrams")]
+    #[test]
+    fn doc007_a_diagram_above_its_limit_leaves_the_old_document() {
+        let limits = DocumentLimits {
+            diagram_bytes: 20,
+            ..DocumentLimits::default()
+        };
+        let mut state = DocumentState::new("d");
+        let long = "x".repeat(40);
+        let fits = format!("```mermaid\npie\n```\n\n```\n{long}\n```\n");
+        state.set_source(fits.clone(), &limits).unwrap();
+        for source in [
+            format!("```mermaid\npie\n{long}\n```\n"),
+            format!("> ```mermaid\n> pie\n> {long}\n> ```\n"),
+            format!("- a\n  - b\n\n    ```mermaid\n    pie\n    {long}\n    ```\n"),
+        ] {
+            let refused = state.set_source(source, &limits).unwrap_err();
+            assert!(refused.to_string().contains("diagram_bytes"), "{refused}");
+            assert_eq!(state.source(), fits);
+        }
     }
 
     #[test]

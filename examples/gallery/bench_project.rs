@@ -368,6 +368,11 @@ fn layout() -> DashboardLayout {
 }
 
 impl Project {
+    /// The plan as it is now, for other views of it.
+    pub fn plan(&self) -> &Plan {
+        self.gantt.plan()
+    }
+
     /// The application as it starts, with the screens selected. `None` would be a mistake in this
     /// file.
     pub fn new() -> Option<Project> {

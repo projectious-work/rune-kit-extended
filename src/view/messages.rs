@@ -1,7 +1,7 @@
 //! Module `view.messages`: the texts that the library supplies (`navigation-and-states`).
 //!
-//! `Locale` holds the conventions of the host's locale; more of them and the formatters of numbers
-//! come with the features that use them.
+//! `Locale` holds the conventions of the host's locale; more of them come with the features that
+//! use them.
 
 use rune_kit::{Kit, KitExt};
 
@@ -30,6 +30,64 @@ macro_rules! messages {
 }
 
 messages! {
+    /// The name of a Kanban board.
+    kanban_board: "Board",
+    /// The summary of a board.
+    kanban_summary: "Cards: {cards}, columns: {columns}",
+    /// A board without columns.
+    kanban_no_columns: "No columns",
+    /// A column without cards.
+    kanban_no_cards: "No cards",
+    /// The number of cards of a column without a limit that has one card.
+    kanban_one_card: "1 card",
+    /// The number of cards of a column without a limit.
+    kanban_count: "{count} cards",
+    /// The number of cards of a column below its limit.
+    kanban_of_limit: "{count} of {limit}",
+    /// The number of cards of a column at its limit.
+    kanban_full: "{count} of {limit}, at the limit",
+    /// The number of cards of a column over its limit.
+    kanban_over: "{count} of {limit}, over the limit",
+    /// The due text of a card.
+    kanban_due: "Due {date}",
+    /// The name of the line of buttons that move a card.
+    kanban_toolbar: "Moving cards",
+    /// The button that picks up the selected card.
+    kanban_move: "Move",
+    /// The button that moves the held card to the column before.
+    kanban_left: "Left",
+    /// The button that moves the held card to the next column.
+    kanban_right: "Right",
+    /// The button that moves the held card up.
+    kanban_up: "Up",
+    /// The button that moves the held card down.
+    kanban_down: "Down",
+    /// The button that proposes the move.
+    kanban_drop: "Drop",
+    /// The button that puts the held card back.
+    kanban_cancel: "Cancel",
+    /// Where the held card would go.
+    kanban_place: "{title}: {column}, position {at} of {count}",
+    /// What is said when a card is picked up.
+    kanban_picked: "Picked up {value}. Enter drops, Escape cancels",
+    /// What is said when a move waits for the host.
+    kanban_proposed: "Proposed, waiting for an answer: {value}",
+    /// What is said when a move is cancelled.
+    kanban_cancelled: "Cancelled",
+    /// A card whose move waits for the host.
+    kanban_waiting: "Waiting: to {column}",
+    /// A card that cannot be moved.
+    kanban_locked: "Locked",
+    /// The message for a move that the host rejected.
+    kanban_rejected: "Not moved, {title}: {reason}",
+    /// Why a locked card stays.
+    kanban_is_locked: "{title} is locked",
+    /// Why a card with an open proposal stays.
+    kanban_is_waiting: "{title} waits for an answer",
+    /// The message when the host's board ends a move.
+    kanban_changed: "The board changed; the move was cancelled",
+    /// The button that closes a message of a board.
+    kanban_dismiss: "Dismiss",
     /// The name of the page navigation.
     pagination: "Pages",
     /// The button for the page before.
@@ -274,6 +332,80 @@ messages! {
     grid_max: "largest",
     /// The aggregate of the average.
     grid_mean: "average",
+    /// The name of the drawing of a hierarchy as rectangles.
+    net_treemap: "Treemap",
+    /// The button and the picture of rings.
+    net_sunburst: "Sunburst",
+    /// The button that leads one group up.
+    net_up: "Up",
+    /// The first place of the path: all data.
+    net_all: "All",
+    /// The merged small parts.
+    net_other: "Other ({count})",
+    /// What a group has of its own beyond its parts.
+    net_rest: "Not assigned",
+    /// Between the names of a path.
+    net_path: "{parent} / {name}",
+    /// The value in a readout and in a table.
+    net_value: "Value",
+    /// The share of what is shown.
+    net_share: "Share",
+    /// A share in percent.
+    net_percent: "{value}%",
+    /// The column of names.
+    net_item: "Item",
+    /// The column of remarks.
+    net_note: "Note",
+    /// The sum that enters a node.
+    net_in: "In",
+    /// The sum that leaves a node.
+    net_out: "Out",
+    /// A link from one node to another.
+    net_link: "{from} to {to}",
+    /// A value that is missing.
+    net_missing: "missing",
+    /// A value below zero.
+    net_negative: "negative: {value}",
+    /// A value that is not finite.
+    net_not_finite: "not finite",
+    /// A value of zero.
+    net_zero: "zero, not drawn",
+    /// A value that is not drawn as it is below zero or not there.
+    net_not_drawn: "not drawn",
+    /// A group whose own value differs from the sum of its parts.
+    net_differs: "own value {value}, parts {parts}",
+    /// A part that is drawn within "Other".
+    net_in_other: "in Other on the chart",
+    /// A link drawn wider than its value.
+    net_widened: "drawn wider than its value",
+    /// A node whose two sums differ.
+    net_unbalanced: "in minus out: {value}",
+    /// The note below a chart: values that are missing.
+    net_count_missing: "Missing: {count}.",
+    /// The note: values below zero.
+    net_count_negative: "Negative: {count}.",
+    /// The note: values that are not finite.
+    net_count_not_finite: "Not finite: {count}.",
+    /// The note: values of zero.
+    net_count_zero: "Zero: {count}.",
+    /// The note: parts in "Other".
+    net_count_other: "Small parts in Other: {count}.",
+    /// The note: groups with another value of their own.
+    net_count_differs: "Own values that differ from their parts: {count}.",
+    /// The note: links drawn at the smallest width.
+    net_count_widened: "Links drawn wider than their value: {count}.",
+    /// The note: nodes whose sums differ.
+    net_count_unbalanced: "Nodes with more in than out, or less: {count}.",
+    /// The note: nodes without a drawn link.
+    net_count_alone: "Nodes without a drawn link: {count}.",
+    /// The description of a treemap or sunburst.
+    net_summary: "{name}: {count} parts, total {total}. Largest: {largest}, {value}.",
+    /// The description of a chart with nothing to draw.
+    net_empty: "Nothing to draw.",
+    /// The description of a Sankey diagram.
+    net_flow_summary: "{nodes} nodes and {links} links in {layers} columns.",
+    /// What is said for a part or a node.
+    net_point: "{name}: {values}",
     /// The toolbar button that narrows the range of x.
     chart_zoom_in: "Zoom in",
     /// The toolbar button that widens the range of x.
@@ -467,6 +599,88 @@ messages! {
     stat_chosen: "{item}, chosen",
     /// Said before the summary while an item is chosen; knows `{item}`.
     stat_chosen_summary: "Chosen: {item}.",
+    /// The x axis of burn-down and burn-up, and the column of days.
+    delivery_date: "Day",
+    /// The value axis when items are counted.
+    delivery_items: "Items",
+    /// The value axis when points are added up.
+    delivery_points: "Points",
+    /// The series of open work.
+    delivery_remaining: "Remaining",
+    /// The series of even progress.
+    delivery_ideal: "Ideal",
+    /// The series of the scope.
+    delivery_scope: "Scope",
+    /// The series of work that joined the scope.
+    delivery_added: "Added",
+    /// The series of work that left the scope, drawn below zero.
+    delivery_removed: "Removed",
+    /// Finished work: a series and a band.
+    delivery_done: "Done",
+    /// The band of started work.
+    delivery_progress: "In progress",
+    /// The band of work that has not started.
+    delivery_waiting: "Waiting",
+    /// The column of the sum of the bands.
+    delivery_total: "Total",
+    /// The series of finished items in the cycle time chart.
+    delivery_cycle: "Cycle time",
+    /// The value axis of the cycle time chart.
+    delivery_cycle_days: "Days",
+    /// The x axis of the cycle time chart.
+    delivery_finished_on: "Finished on",
+    /// A percentile line; knows `{percent}` and `{value}`.
+    delivery_percentile: "{percent}% within {value} days",
+    /// The x axis of throughput.
+    delivery_period: "Period",
+    /// The same where a week is marked as partial.
+    delivery_period_partial: "Period (* part of a week)",
+    /// The series of throughput.
+    delivery_throughput: "Finished",
+    /// An ISO week; knows `{year}` and `{week}`.
+    delivery_week: "{year}-W{week}",
+    /// A week that the range cuts; knows `{period}`.
+    delivery_partial: "{period}*",
+    /// Of a cumulative flow; knows `{from}`, `{to}`, `{waiting}`, `{progress}` and `{done}`.
+    delivery_flow_summary: "From {from} to {to}. At the end: {waiting} waiting, {progress} in progress, {done} done. A day without changes repeats the day before.",
+    /// The title of the cumulative flow unless the host gives one.
+    delivery_flow_title: "Cumulative flow",
+    /// Said of a cumulative flow without work.
+    delivery_flow_empty: "No work items in this range.",
+    /// One day as announced; knows `{day}`, `{waiting}`, `{progress}` and `{done}`.
+    delivery_flow_day: "{day}: {waiting} waiting, {progress} in progress, {done} done",
+    /// The legend of the done band.
+    delivery_edge_done: "Done: solid edge",
+    /// The legend of the band of started work.
+    delivery_edge_progress: "In progress: dashed edge",
+    /// The legend of the waiting band.
+    delivery_edge_waiting: "Waiting: dotted edge",
+    /// The name of the report of records.
+    delivery_report: "Data report",
+    /// Knows `{count}`.
+    delivery_counted: "Records counted: {count}.",
+    /// Knows `{count}`.
+    delivery_later: "Created after the last known day: {count}.",
+    /// Knows `{reason}` and `{items}`.
+    delivery_left_out: "Left out, {reason}: {items}.",
+    /// Knows `{items}`.
+    delivery_reopened: "Reopened, shown as they stand now: {items}.",
+    /// Knows `{items}`.
+    delivery_without_start: "Finished without a start, so without a cycle time: {items}.",
+    /// Knows `{items}`.
+    delivery_without_points: "Without points, counted as 0: {items}.",
+    /// A reason for leaving a record out.
+    delivery_started_early: "started before it was created",
+    /// A reason for leaving a record out.
+    delivery_finished_early: "finished before it was created",
+    /// A reason for leaving a record out.
+    delivery_wrong_order: "finished before it was started",
+    /// A reason for leaving a record out.
+    delivery_removed_early: "removed before it was created",
+    /// A reason for leaving a record out.
+    delivery_worked_after: "worked on after it was removed",
+    /// A reason for leaving a record out.
+    delivery_bad_points: "points negative or not finite",
     /// The name of the pane of prices.
     financial_price: "Price",
     /// The name of the pane of volumes, and of a volume.
@@ -720,6 +934,175 @@ messages! {
     plan_lanes: "Lanes: {count}",
     /// Today, by its date, on a roadmap.
     plan_today_on: "Today, {date}",
+    /// The name of a diagram that the host gives no title.
+    diagram_label: "Diagram",
+    /// Why a diagram of an unknown type is shown as text.
+    diagram_unsupported: "This type of diagram cannot be drawn",
+    /// Why a diagram with too many parts is shown as text.
+    diagram_too_many: "The diagram has too many parts to draw",
+    /// Why a diagram with too deep nesting is shown as text.
+    diagram_too_deep: "The diagram is nested too deeply to draw",
+    /// Why a diagram that cannot be laid out is shown as text.
+    diagram_too_complex: "The diagram is too complex to lay out",
+    /// Why a text without anything to draw is shown as text.
+    diagram_nothing: "Nothing in this text can be drawn",
+    /// Why a diagram is shown as text when the renderer is missing.
+    diagram_unavailable: "The diagram renderer is not available",
+    /// The name of the shown text of a diagram.
+    diagram_source: "Diagram text",
+    /// The name of the buttons that zoom.
+    diagram_zoom: "Zoom",
+    /// The button that zooms out.
+    diagram_zoom_out: "Zoom out",
+    /// The button that zooms in.
+    diagram_zoom_in: "Zoom in",
+    /// The button that fits everything into the pane.
+    diagram_fit: "Fit",
+    /// The button that shows the natural size.
+    diagram_natural: "Actual size",
+    /// The scale of a view; knows `{percent}`.
+    diagram_scale: "{percent}%",
+    /// A node or link with an error.
+    graph_error: "error",
+    /// The name of a link; knows `{from}` and `{to}`.
+    graph_link: "Link from {from} to {to}",
+    /// The nodes a node links to; knows `{names}`.
+    graph_to: "links to {names}",
+    /// The nodes that link to a node; knows `{names}`.
+    graph_from: "linked from {names}",
+    /// Names that a sentence leaves out; knows `{count}`.
+    graph_and_more: "and {count} more",
+    /// What a graph says without a selection.
+    graph_nothing_selected: "Nothing selected",
+    /// The name of the list of the nodes of a graph.
+    graph_list: "Nodes",
+    /// Which nodes a list shows; knows `{first}`, `{last}` and `{count}`.
+    graph_range: "{first} to {last} of {count}",
+    /// The button for the nodes before those of a list.
+    graph_previous: "Previous nodes",
+    /// The button for the nodes after those of a list.
+    graph_next: "Next nodes",
+    /// What a graph says when it does not draw all that is in the pane.
+    graph_not_all: "Not all nodes and links are drawn; zoom in",
+    /// Zooms into the network of tasks.
+    network_zoom_in: "Zoom in",
+    /// Zooms out of the network.
+    network_zoom_out: "Zoom out",
+    /// The button that shows the whole network.
+    network_fit: "Fit",
+    /// The switch that shows critical tasks and links only.
+    network_only: "Critical only",
+    /// The button that selects the critical task or link before.
+    network_previous: "Previous critical",
+    /// The button that selects the next critical task or link.
+    network_next: "Next critical",
+    /// The switch that shows the tasks as a list.
+    network_list: "Show as list",
+    /// The title of that list.
+    network_list_title: "Tasks of the network",
+    /// The name of a task of the network.
+    network_task: "{title}, {kind}, {when}, {progress}% done",
+    /// What the name of a critical task or link says.
+    network_critical: "critical",
+    /// The summary task that a task is part of.
+    network_part_of: "part of {title}",
+    /// The tasks that a task depends on.
+    network_before: "predecessors: {list}",
+    /// The tasks that depend on a task.
+    network_after: "successors: {list}",
+    /// The name of a link; knows `{type}` and `{lag}`.
+    network_link: "Link from {from} to {to}, {type}{lag}",
+    /// The summary of a network.
+    network_summary: "Tasks: {tasks}, links: {links}, critical: {critical}",
+    /// The signs on links for finish to start, start to start, finish to finish and start to finish,
+    /// separated by spaces.
+    network_signs: "FS SS FF SF",
+    /// What the text of a task without slack says (`critical-path`).
+    slack_critical: "critical, no slack",
+    /// A task within the threshold of nearly critical; knows `{total}` and `{free}`.
+    slack_near: "nearly critical, {total} of slack",
+    /// A task with more slack; knows `{total}` and `{free}`.
+    slack_total: "{total} of slack",
+    /// The room before another task moves, added for a task with slack; knows `{free}`.
+    slack_free: ", {free} without moving another task",
+    /// A finished task.
+    slack_finished: "finished, no slack to give",
+    /// Shown when a text is no number; knows `{example}`.
+    number_invalid: "Enter a number such as {example}",
+    /// Shown when a number has more digits than one can have.
+    number_too_long: "This number has too many digits",
+    /// Knows `{places}`.
+    number_places: "Use at most {places} decimal places",
+    /// Shown when only whole numbers are allowed.
+    number_whole: "Enter a whole number",
+    /// Knows `{min}`.
+    number_below: "Enter {min} or more",
+    /// Knows `{max}`.
+    number_above: "Enter {max} or less",
+    /// The button that removes a tag; knows `{tag}`.
+    tag_remove: "Remove {tag}",
+    /// The name of the list of suggested tags.
+    tag_suggestions: "Suggestions",
+    /// Knows `{tag}`.
+    tag_duplicate: "{tag} is already added",
+    /// Knows `{tag}` and `{max}`.
+    tag_too_long: "{tag} is longer than {max} characters",
+    /// Knows `{tag}` and `{max}`.
+    tag_too_many: "{tag} was not added: at most {max} tags",
+    /// Shown when a pasted text is too large.
+    tag_text_too_long: "The text is too large to add",
+    /// Said after tags were added; knows `{tags}`.
+    tag_added: "Added: {tags}",
+    /// Said after a tag was removed; knows `{tag}`.
+    tag_removed: "Removed: {tag}",
+    /// The name of the list of items not chosen.
+    transfer_source: "Available",
+    /// The name of the list of chosen items.
+    transfer_chosen: "Chosen",
+    /// The heading of a list; knows `{list}` and `{count}`.
+    transfer_heading: "{list} ({count})",
+    /// The name and hint of the search of a list; knows `{list}`.
+    transfer_search: "Search in {list}",
+    /// The button that moves the marked items into the chosen list.
+    transfer_add: "Add marked",
+    /// The button that moves all shown items into the chosen list.
+    transfer_add_all: "Add all",
+    /// The button that moves the marked items out of the chosen list.
+    transfer_remove: "Remove marked",
+    /// The button that moves all shown items out of the chosen list.
+    transfer_remove_all: "Remove all",
+    /// Said after a move; knows `{count}`.
+    transfer_moved: "Chosen items: {count}",
+    /// The name and hint of the search of a tree.
+    tree_search: "Search the tree",
+    /// Shown while nodes are loaded.
+    tree_loading: "Loading…",
+    /// Knows `{reason}`.
+    tree_failed: "Could not be loaded: {reason}",
+    /// The number of chosen nodes; knows `{count}`.
+    tree_selected: "Chosen: {count}",
+    /// The text of a place to drop files.
+    file_drop: "Drop files here",
+    /// The same while files are over it.
+    file_drop_over: "Release to add the files",
+    /// The button that asks for a file dialog.
+    file_browse: "Choose files…",
+    /// The allowed endings; knows `{endings}`.
+    file_endings: "Allowed: {endings}",
+    /// Knows `{name}`.
+    file_ending: "{name}: this kind of file is not allowed",
+    /// Knows `{name}` and `{max}`.
+    file_too_large: "{name}: larger than {max}",
+    /// Knows `{name}`.
+    file_size_unknown: "{name}: the size is unknown",
+    /// Knows `{name}` and `{max}`.
+    file_too_many: "{name}: at most {max} files",
+    /// A size in bytes; knows `{count}`.
+    file_bytes: "{count} B",
+    /// A size in thousands of bytes; knows `{count}`.
+    file_kilobytes: "{count} kB",
+    /// A size in millions of bytes; knows `{count}`.
+    file_megabytes: "{count} MB",
 }
 
 impl KitExt for Messages {
@@ -730,34 +1113,59 @@ impl KitExt for Messages {
 
 /// The conventions of the host's locale (`RKA-082`). The `Kit` carries it, as it does
 /// [`Messages`].
-#[cfg(feature = "planning")]
+#[cfg(any(feature = "patterns", feature = "planning"))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct Locale {
     /// The day that weeks start on; Monday unless the host says otherwise.
+    #[cfg(feature = "planning")]
     pub first_day_of_week: Weekday,
+    /// Between the whole part of a number and its decimal places; `.` unless the host says
+    /// otherwise.
+    pub decimal: char,
+    /// Between groups of three digits of a number, or `None` for no grouping; `,` unless the
+    /// host says otherwise.
+    pub group: Option<char>,
 }
 
-#[cfg(feature = "planning")]
+#[cfg(any(feature = "patterns", feature = "planning"))]
 impl Default for Locale {
     fn default() -> Locale {
         Locale {
+            #[cfg(feature = "planning")]
             first_day_of_week: Weekday::Monday,
+            decimal: '.',
+            group: Some(','),
         }
     }
 }
 
-#[cfg(feature = "planning")]
+#[cfg(any(feature = "patterns", feature = "planning"))]
 impl Locale {
     /// The same conventions with weeks that start on `day`.
+    #[cfg(feature = "planning")]
     #[must_use]
     pub fn first_day_of_week(mut self, day: Weekday) -> Locale {
         self.first_day_of_week = day;
         self
     }
+
+    /// The same conventions with this decimal separator.
+    #[must_use]
+    pub fn decimal(mut self, separator: char) -> Locale {
+        self.decimal = separator;
+        self
+    }
+
+    /// The same conventions with this group separator.
+    #[must_use]
+    pub fn group(mut self, separator: Option<char>) -> Locale {
+        self.group = separator;
+        self
+    }
 }
 
-#[cfg(feature = "planning")]
+#[cfg(any(feature = "patterns", feature = "planning"))]
 impl KitExt for Locale {
     fn derive(_: &Kit) -> Locale {
         Locale::default()

@@ -1,0 +1,28 @@
+# Interface catalog of hierarchy-charts (feature v1). All items are additive; no frozen specification changes.
+catalog_version = 1
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v3/interfaces.toml"
+cargo_feature = "charts-network"
+
+[limits]
+hierarchy_items = 10000
+hierarchy_depth = 32
+rings = 4
+flow_nodes = 500
+flow_links = 2000
+flow_layers = 32
+
+[model]
+module = "model.chart"
+types = ["HierarchyItem", "Hierarchy", "HierarchyNode", "Amount", "Part", "Tile", "Sector", "FlowNode", "FlowLink", "FlowGraph", "FlowLayout", "Ribbon", "NodeBox"]
+functions = ["treemap(&Hierarchy, focus, size, least, band)", "sunburst(&Hierarchy, focus, radii, least)", "flow_layout(&FlowGraph, size, FlowSizes)"]
+
+[view]
+module = "view.charts"
+types = ["HierarchyChart", "HierarchyState", "HierarchyEvent", "HierarchyKind", "SankeyChart", "SankeyState", "SankeyEvent", "FlowItem"]
+hierarchy_events = ["FocusChanged(Option<Id>)", "KindChanged(HierarchyKind)", "Activated(Id)", "TableToggled(bool)"]
+sankey_events = ["Activated(FlowItem)", "TableToggled(bool)"]
+messages = "fields of Messages that begin with net_"
+
+[keys]
+hierarchy = "Left/Up previous part, Right/Down next, Home/End first/last, Enter open or activate, Backspace/Escape back, V other picture, T table"
+sankey = "Left/Right previous/next node or link, Up/Down node in the same layer, Home/End, Enter activate, Escape clear, T table"

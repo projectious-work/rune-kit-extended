@@ -71,7 +71,7 @@ pub struct BoxFigures {
 
 /// The quantile `p` of ordered values by linear interpolation: at `h = (n - 1) p`, counted from
 /// 0, the value between those at `floor h` and the next.
-fn quantile(sorted: &[f64], p: f64) -> f64 {
+pub(in crate::model::chart) fn quantile(sorted: &[f64], p: f64) -> f64 {
     let h = (sorted.len() - 1) as f64 * p;
     let at = h.floor() as usize;
     let next = (at + 1).min(sorted.len() - 1);

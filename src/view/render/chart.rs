@@ -7,11 +7,6 @@ use rune_kit::Kit;
 use super::paint::{Paints, shape};
 use crate::model::plot::Primitive;
 
-/// The element, which draws nothing of its children outside itself, with corners of `radius`.
-pub(crate) fn clipped(element: El, radius: f32) -> El {
-    element.clip_rounded(radius)
-}
-
 /// The width and height of one line of `text` in the small style of the Kit.
 pub(crate) fn measure(kit: &Kit, text: &str) -> (f32, f32) {
     rune::text::measure(text, &[], kit.ty.small, None)

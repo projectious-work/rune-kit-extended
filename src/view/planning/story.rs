@@ -5,16 +5,20 @@ use rune::{El, col, text};
 use rune_kit::Kit;
 
 use super::common::Heights;
-use super::{CalendarState, CalendarView, ResourceState, ResourceView, RoadmapState, RoadmapView};
+use super::{
+    CalendarState, CalendarView, NetworkState, NetworkView, ResourceState, ResourceView,
+    RoadmapState, RoadmapView,
+};
 use crate::model::base::{Id, ModelError};
-use crate::model::plan::{Assignment, Plan, Resource, Task};
+use crate::model::plan::{Assignment, Critical, Dependency, Plan, Resource, Task};
 use crate::model::time::{Date, Zone};
 
-/// The sizes of the three stories.
+/// The sizes of the stories.
 const RESOURCES: [f32; 2] = [388.0, 200.0];
 const CALENDAR: [f32; 2] = [388.0, 480.0];
 const ROADMAP: [f32; 2] = [388.0, 320.0];
 /// The room for the names beside the cells and lanes of a story.
+const NETWORK: [f32; 2] = [388.0, 160.0];
 const NAMES: f32 = 168.0;
 const LANES: f32 = 140.0;
 
@@ -94,4 +98,38 @@ pub(in crate::view) fn story_roadmap(kit: &Kit) -> El {
         RoadmapView::<RoadmapState>::new("Roadmap", |s| s, |s| s).picture(&state, kit)
     });
     framed(ROADMAP, kit, view)
+}
+
+/// A task with two that follow it; the way to one of them is critical.
+fn network_plan() -> Result<(Plan, Critical), ModelError> {
+    let id = |name: &str| Id::new(name);
+    let task = |name: &str, title: &str, from, to| {
+        Ok::<_, ModelError>(Task::days(id(name), title, day(from)?, day(to)?))
+    };
+    let tasks = vec![
+        task("research", "Research", 0, 5)?.progress(1.0),
+        task("sketches", "Sketches", 7, 12)?.progress(0.5),
+        Task::milestone(id("approval"), "Approval", day(14)?),
+    ];
+    let link = |name: &str, to: &str| Dependency::new(id(name), id("research"), id(to));
+    let links = vec![link("1", "sketches"), link("2", "approval")];
+    let critical = Critical {
+        tasks: ["research", "sketches"].into_iter().map(id).collect(),
+        links: ["1"].into_iter().map(id).collect(),
+    };
+    Ok((Plan::new(tasks, links)?, critical))
+}
+
+/// A network with a critical way, for the stories.
+pub(in crate::view) fn story_network(kit: &Kit) -> El {
+    let view = network_plan().and_then(|(plan, critical)| {
+        let mut state = NetworkState::new("story-network", plan, Zone::utc())?;
+        state.set_critical(critical)?;
+        state.resize(NETWORK, Heights::of(kit).head);
+        // Far enough for two layers beside each other.
+        state.zoom_by(-2);
+        let view = NetworkView::<NetworkState>::new("Task network", |s| s, |s| s);
+        Ok(view.picture(&state, kit))
+    });
+    framed(NETWORK, kit, view)
 }

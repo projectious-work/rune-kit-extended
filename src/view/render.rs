@@ -12,6 +12,8 @@
 mod chart;
 mod input;
 mod labels;
+#[cfg(feature = "charts-network")]
+mod network;
 mod paint;
 #[cfg(feature = "planning")]
 mod plan;
@@ -21,13 +23,25 @@ mod surface;
 mod tests;
 
 #[cfg(feature = "charts-core")]
-pub(crate) use chart::{clipped, measure, sparkline_canvas, swatch};
-#[cfg(any(feature = "charts-financial", feature = "charts-statistical"))]
+pub(crate) use chart::{measure, sparkline_canvas, swatch};
+#[cfg(any(
+    feature = "charts-financial",
+    feature = "charts-network",
+    feature = "charts-statistical"
+))]
 pub(crate) use labels::computed_text;
 #[cfg(feature = "charts-statistical")]
 pub(crate) use labels::tick_text;
 #[cfg(feature = "charts-core")]
 pub(crate) use labels::{instant_text, number_text};
+#[cfg(feature = "charts-network")]
+pub(crate) use network::{Patch, patches, pointed};
 #[cfg(feature = "planning")]
-pub(crate) use plan::{clip, pending_outline, plan_input, plan_picture, scroll_beside};
+pub(crate) use plan::{clip, lines_in, pending_outline, plan_input, plan_picture, scroll_beside};
 pub use surface::{LabelPlace, PlotSurface};
+
+/// The element, which draws nothing of its children outside itself, with corners of `radius`.
+#[cfg(any(feature = "charts-core", feature = "planning"))]
+pub(crate) fn clipped(element: rune::El, radius: f32) -> rune::El {
+    element.clip_rounded(radius)
+}

@@ -8,15 +8,20 @@ mod bench_analytics;
 mod bench_project;
 mod bench_report;
 mod benches;
+mod board;
 mod browser;
 mod catalog;
 mod charts;
 mod data;
 mod dates;
+mod delivery;
+mod diagrams;
+mod inputs;
 mod inspector;
 mod kit;
 mod live_demo;
 mod log;
+mod network;
 mod overview;
 mod pages;
 mod parts;
@@ -119,6 +124,11 @@ pub struct Gallery {
     /// The samples of the sparklines, with what was read from them.
     sparklines: [SparklineData; 4],
     live: Option<live_demo::LiveDemo>,
+    delivery: Option<delivery::DeliveryCharts>,
+    board: board::Sprint,
+    network: Option<network::Dependencies>,
+    inputs: inputs::Inputs,
+    diagrams: diagrams::Diagrams,
     planning: planning::Planning,
     workbench: Option<Workbench>,
     benches: Benches,
@@ -141,6 +151,10 @@ impl Default for Gallery {
 impl Gallery {
     /// The gallery as it starts: the start page, in the system's appearance, recording nothing.
     pub fn new() -> Gallery {
+        let benches = Benches::new();
+        let network = benches
+            .project()
+            .and_then(|p| network::Dependencies::new(p.plan().clone()));
         Gallery {
             page: Page::Start,
             example: None,
@@ -160,8 +174,13 @@ impl Gallery {
             sparklines: charts::sparkline_data(),
             live: live_demo::LiveDemo::new().ok(),
             planning: planning::Planning::new(),
+            delivery: delivery::DeliveryCharts::new(),
+            board: board::Sprint::new(),
+            network,
+            inputs: inputs::Inputs::new(),
+            diagrams: diagrams::Diagrams::new(),
             workbench: Workbench::new(),
-            benches: Benches::new(),
+            benches,
             // A unit struct only where Rune has no player.
             #[allow(clippy::default_constructed_unit_structs)]
             video: Video::default(),
@@ -222,6 +241,11 @@ impl Gallery {
         if page != self.page {
             self.page = page;
             self.planning.show(page);
+            if page == Page::Network
+                && let (Some(network), Some(project)) = (&mut self.network, self.benches.project())
+            {
+                network.show(project.plan());
+            }
             self.log.event("page", json!({ "page": page.id() }));
         }
     }

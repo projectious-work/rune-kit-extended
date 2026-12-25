@@ -42,6 +42,8 @@ pub enum Page {
     Price,
     /// Five statistical charts.
     Statistical,
+    /// Burn-down, burn-up, cumulative flow, cycle time and throughput.
+    Delivery,
     /// The plan of a project as a Gantt chart.
     Planning,
     /// The same project as a roadmap.
@@ -50,8 +52,14 @@ pub enum Page {
     Calendar,
     /// The people of the same project.
     Resources,
+    /// A Kanban board.
+    Board,
+    /// The dependencies of the Project workbench as a network.
+    Network,
     /// The document viewer.
     Documents,
+    /// Mermaid diagrams and a graph of nodes and links.
+    Diagrams,
     /// The values of this build.
     Overview,
     /// The four plot scenes.
@@ -80,7 +88,7 @@ const SCENES: Page = Page::Planned(&Planned {
 });
 
 /// Every page, in the order of `page`.
-pub const PAGES: [Page; 26] = [
+pub const PAGES: [Page; 30] = [
     Page::Start,
     Page::Customers,
     Page::Analytics,
@@ -94,15 +102,19 @@ pub const PAGES: [Page; 26] = [
     Page::DataGrid,
     Page::RemoteGrid,
     Page::Documents,
+    Page::Diagrams,
     Page::Sparklines,
     Page::Charts,
     Page::Live,
     Page::Price,
     Page::Statistical,
+    Page::Delivery,
     Page::Planning,
     Page::Roadmap,
     Page::Calendar,
     Page::Resources,
+    Page::Board,
+    Page::Network,
     Page::Overview,
     Page::Plot,
     Page::Video,
@@ -146,7 +158,12 @@ pub const GROUPS: [Group; 6] = [
     Group {
         id: "data",
         title: "Data and documents",
-        pages: &[Page::DataGrid, Page::RemoteGrid, Page::Documents],
+        pages: &[
+            Page::DataGrid,
+            Page::RemoteGrid,
+            Page::Documents,
+            Page::Diagrams,
+        ],
     },
     Group {
         id: "charts",
@@ -157,6 +174,7 @@ pub const GROUPS: [Group; 6] = [
             Page::Live,
             Page::Price,
             Page::Statistical,
+            Page::Delivery,
         ],
     },
     Group {
@@ -167,6 +185,8 @@ pub const GROUPS: [Group; 6] = [
             Page::Roadmap,
             Page::Calendar,
             Page::Resources,
+            Page::Board,
+            Page::Network,
         ],
     },
     Group {
@@ -207,7 +227,7 @@ impl Page {
             Page::Analytics => about("analytics", "Analytics", &shell::SIDEBAR, "Orders in a grid that filters two charts."),
             Page::Project => about("project", "Project", &shell::SIDEBAR, "A plan, the work of its people and the properties of a task."),
             Page::Report => about("report", "Report", &shell::SIDEBAR, "A document whose text, chart and plan follow two assumptions."),
-            Page::Forms => about("forms", "Forms", &glyphs::CIRCLE_CHECK, "A form with rules, a dependent field and a check by the host."),
+            Page::Forms => about("forms", "Forms", &glyphs::CIRCLE_CHECK, "A form with rules, and single inputs for numbers, tags, lists, folders and files."),
             Page::Properties => about("properties", "Properties", &shell::INSPECTOR, "The settings of one part or of several at once."),
             Page::Navigation => about("navigation", "Navigation", &glyphs::ARROW_RIGHT, "Ways through a path, through steps and through long lists."),
             Page::Commands => about("commands", "Command palette", &glyphs::KEYBOARD, "Every command in one searchable list."),
@@ -223,7 +243,11 @@ impl Page {
             Page::Roadmap => about("roadmap", "Roadmap", &glyphs::CHEVRONS_RIGHT, "The same project by phase, over months."),
             Page::Calendar => about("calendar", "Calendar", &glyphs::CALENDAR, "The same project by day."),
             Page::Resources => about("resources", "Resources", &glyphs::EYE, "Who works how much, and who has too much to do."),
+            Page::Delivery => about("delivery", "Delivery charts", &glyphs::CLOCK, "How the work of a team moves: burn-down, flow, cycle time and throughput."),
+            Page::Board => about("board", "Board", &glyphs::FILE_IMAGE, "Cards in columns, moved by pointer, keys or buttons."),
+            Page::Network => about("network", "Network", &glyphs::RESIZE_GRIP, "The tasks of the Project workbench and what each waits for."),
             Page::Documents => about("documents", "Documents", &glyphs::FILE, "A Markdown document with outline, search, charts and plans."),
+            Page::Diagrams => about("diagrams", "Diagrams", &glyphs::FILE_CODE, "Mermaid diagrams and a graph of nodes and links to zoom, pan and fit."),
             Page::Overview => about("overview", "Build and computer", &glyphs::INFO, "What this build is and how it draws."),
             Page::Plot => about("plot", "Plot trial", &glyphs::FILE_CODE, "Four plot scenes to zoom, pan and drag."),
             Page::Video => about("video", "Video", &glyphs::TRIANGLE_RIGHT, "A short clip without sound."),
@@ -270,6 +294,8 @@ impl Page {
                 | Page::Roadmap
                 | Page::Calendar
                 | Page::Resources
+                | Page::Board
+                | Page::Network
                 | Page::Documents
         )
     }
