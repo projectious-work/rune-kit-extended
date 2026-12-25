@@ -26,12 +26,14 @@ mod overview;
 mod pages;
 mod parts;
 mod patterns;
+mod pivot;
 mod planning;
 mod platform;
 mod plot_view;
 mod plots;
 mod recording;
 mod remote;
+mod shares;
 mod shell;
 mod space;
 mod stage;
@@ -42,6 +44,7 @@ mod video_view;
 #[cfg(target_arch = "wasm32")]
 mod web;
 mod workbench;
+mod workload;
 
 use rune_kit_extended::view::charts::SparklineData;
 use std::cell::{Cell, RefCell};
@@ -127,6 +130,9 @@ pub struct Gallery {
     delivery: Option<delivery::DeliveryCharts>,
     board: board::Sprint,
     network: Option<network::Dependencies>,
+    workload: Option<workload::Workload>,
+    totals: Option<pivot::Totals>,
+    shares: Option<shares::Shares>,
     inputs: inputs::Inputs,
     diagrams: diagrams::Diagrams,
     planning: planning::Planning,
@@ -155,6 +161,9 @@ impl Gallery {
         let network = benches
             .project()
             .and_then(|p| network::Dependencies::new(p.plan().clone()));
+        let workload = benches
+            .project()
+            .and_then(|p| workload::Workload::new(p.plan().clone()));
         Gallery {
             page: Page::Start,
             example: None,
@@ -177,6 +186,9 @@ impl Gallery {
             delivery: delivery::DeliveryCharts::new(),
             board: board::Sprint::new(),
             network,
+            workload,
+            totals: pivot::Totals::new(),
+            shares: shares::Shares::new(),
             inputs: inputs::Inputs::new(),
             diagrams: diagrams::Diagrams::new(),
             workbench: Workbench::new(),
@@ -245,6 +257,12 @@ impl Gallery {
                 && let (Some(network), Some(project)) = (&mut self.network, self.benches.project())
             {
                 network.show(project.plan());
+            }
+            if page == Page::Capacity
+                && let (Some(workload), Some(project)) =
+                    (&mut self.workload, self.benches.project())
+            {
+                workload.show(project.plan());
             }
             self.log.event("page", json!({ "page": page.id() }));
         }

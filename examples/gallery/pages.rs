@@ -32,6 +32,8 @@ pub enum Page {
     DataGrid,
     /// The data grid with rows that arrive in blocks.
     RemoteGrid,
+    /// Orders totalled by the fields of rows and columns.
+    Pivot,
     /// Sparklines.
     Sparklines,
     /// Four core charts.
@@ -44,6 +46,8 @@ pub enum Page {
     Statistical,
     /// Burn-down, burn-up, cumulative flow, cycle time and throughput.
     Delivery,
+    /// A treemap, a sunburst and a Sankey diagram.
+    Shares,
     /// The plan of a project as a Gantt chart.
     Planning,
     /// The same project as a roadmap.
@@ -56,6 +60,8 @@ pub enum Page {
     Board,
     /// The dependencies of the Project workbench as a network.
     Network,
+    /// The people of the Project workbench against the hours that they have.
+    Capacity,
     /// The document viewer.
     Documents,
     /// Mermaid diagrams and a graph of nodes and links.
@@ -88,7 +94,7 @@ const SCENES: Page = Page::Planned(&Planned {
 });
 
 /// Every page, in the order of `page`.
-pub const PAGES: [Page; 30] = [
+pub const PAGES: [Page; 33] = [
     Page::Start,
     Page::Customers,
     Page::Analytics,
@@ -101,6 +107,7 @@ pub const PAGES: [Page; 30] = [
     Page::States,
     Page::DataGrid,
     Page::RemoteGrid,
+    Page::Pivot,
     Page::Documents,
     Page::Diagrams,
     Page::Sparklines,
@@ -109,12 +116,14 @@ pub const PAGES: [Page; 30] = [
     Page::Price,
     Page::Statistical,
     Page::Delivery,
+    Page::Shares,
     Page::Planning,
     Page::Roadmap,
     Page::Calendar,
     Page::Resources,
     Page::Board,
     Page::Network,
+    Page::Capacity,
     Page::Overview,
     Page::Plot,
     Page::Video,
@@ -161,6 +170,7 @@ pub const GROUPS: [Group; 6] = [
         pages: &[
             Page::DataGrid,
             Page::RemoteGrid,
+            Page::Pivot,
             Page::Documents,
             Page::Diagrams,
         ],
@@ -175,6 +185,7 @@ pub const GROUPS: [Group; 6] = [
             Page::Price,
             Page::Statistical,
             Page::Delivery,
+            Page::Shares,
         ],
     },
     Group {
@@ -187,6 +198,7 @@ pub const GROUPS: [Group; 6] = [
             Page::Resources,
             Page::Board,
             Page::Network,
+            Page::Capacity,
         ],
     },
     Group {
@@ -246,6 +258,9 @@ impl Page {
             Page::Delivery => about("delivery", "Delivery charts", &glyphs::CLOCK, "How the work of a team moves: burn-down, flow, cycle time and throughput."),
             Page::Board => about("board", "Board", &glyphs::FILE_IMAGE, "Cards in columns, moved by pointer, keys or buttons."),
             Page::Network => about("network", "Network", &glyphs::RESIZE_GRIP, "The tasks of the Project workbench and what each waits for."),
+            Page::Capacity => about("capacity", "Capacity", &glyphs::CLOCK, "How full the days, weeks and months of the Project workbench's people are."),
+            Page::Pivot => about("pivot", "Pivot table", &glyphs::FILE_TEXT, "5,000 orders totalled by the fields that you put on rows and columns."),
+            Page::Shares => about("shares", "Shares and flows", &glyphs::FIT, "What a whole is made of, and where it flows."),
             Page::Documents => about("documents", "Documents", &glyphs::FILE, "A Markdown document with outline, search, charts and plans."),
             Page::Diagrams => about("diagrams", "Diagrams", &glyphs::FILE_CODE, "Mermaid diagrams and a graph of nodes and links to zoom, pan and fit."),
             Page::Overview => about("overview", "Build and computer", &glyphs::INFO, "What this build is and how it draws."),
@@ -296,6 +311,8 @@ impl Page {
                 | Page::Resources
                 | Page::Board
                 | Page::Network
+                | Page::Capacity
+                | Page::Pivot
                 | Page::Documents
         )
     }

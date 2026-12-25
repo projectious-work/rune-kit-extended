@@ -1,12 +1,10 @@
 //! The page `network`: the tasks of the Project workbench as a network of their dependencies
-//! (`task-network@v1`). What the workbench changes shows here too. The gallery is the host: it
-//! says which tasks and links are critical.
-
-use std::collections::BTreeSet;
+//! (`task-network@v1`). What the workbench changes shows here too. The library
+//! computes which tasks and links are critical.
 
 use rune::{El, col};
 use rune_kit_extended::model::base::Id;
-use rune_kit_extended::model::plan::{Critical, Plan};
+use rune_kit_extended::model::plan::{Critical, Plan, SlackRules};
 use rune_kit_extended::model::time::Zone;
 use rune_kit_extended::rune_kit::Kit;
 use rune_kit_extended::view::planning::{NetworkEvent, NetworkItem, NetworkState, NetworkView};
@@ -14,9 +12,9 @@ use rune_kit_extended::view::planning::{NetworkEvent, NetworkItem, NetworkState,
 use super::patterns::note;
 use super::{Gallery, space};
 
-/// The tasks that decide when the design is done, and the links between them.
-const CRITICAL_TASKS: [&str; 4] = ["research", "sketches", "approval", "interface"];
-const CRITICAL_LINKS: [&str; 3] = ["1", "2", "3"];
+/// Five working days: a task that can slip no further is marked too. The slack counts 24 hours to
+/// a working day.
+const NEAR: u32 = 5 * 24 * 60;
 
 /// The state of the page.
 pub struct Dependencies {
@@ -24,20 +22,16 @@ pub struct Dependencies {
     said: String,
 }
 
-/// What of the critical tasks and links the plan still has.
+/// The tasks and links that delay the end first (`critical-path@v1`). None where the
+/// plan has no path, which the view then shows without marks.
 fn critical(plan: &Plan) -> Critical {
-    let tasks = CRITICAL_TASKS.iter().map(|id| Id::new(*id));
-    let links: BTreeSet<&str> = CRITICAL_LINKS.into();
-    Critical {
-        tasks: tasks.filter(|id| plan.task(id).is_some()).collect(),
-        links: plan
-            .dependencies()
-            .iter()
-            .map(|d| d.id())
-            .filter(|id| links.contains(id.as_str()))
-            .cloned()
-            .collect(),
-    }
+    let rules = SlackRules {
+        near_minutes: NEAR,
+        ..SlackRules::default()
+    };
+    plan.critical_path(&Zone::utc(), &rules)
+        .map(|path| path.marks(plan, true))
+        .unwrap_or_default()
 }
 
 impl Dependencies {
@@ -48,7 +42,7 @@ impl Dependencies {
         state.set_critical(marks).ok()?;
         Some(Dependencies {
             state,
-            said: "Critical tasks and links carry ! and heavier lines.".into(),
+            said: "Marked with !: what can slip by at most five working days before the release is late.".into(),
         })
     }
 

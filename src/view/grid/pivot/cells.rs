@@ -87,10 +87,12 @@ pub(super) struct Sizes {
 
 pub(super) fn sizes(kit: &Kit) -> Sizes {
     let size = measures(kit).size;
+    // Wide enough for a number of ten digits or a short name.
+    let across = size.touch * 3.0;
     Sizes {
         line: kit.text_size(size.row),
-        value: kit.text_size(size.touch * 3.0),
-        side: kit.text_size(size.touch * 3.0),
+        value: kit.text_size(across),
+        side: kit.text_size(across),
     }
 }
 

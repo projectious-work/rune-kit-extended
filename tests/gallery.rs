@@ -1345,10 +1345,13 @@ fn rest(rt: &mut Runtime<Gallery>) {
 #[test]
 fn the_pictures_of_the_new_pages() {
     let folder = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("target/gallery/new-pages");
-    let pages: [(&str, u32); 5] = [
+    let pages: [(&str, u32); 8] = [
         ("delivery", 2900),
         ("board", 800),
         ("network", 800),
+        ("capacity", 800),
+        ("pivot", 800),
+        ("shares", 1900),
         ("forms", 3500),
         ("diagrams", 2700),
     ];
@@ -1451,14 +1454,62 @@ fn tnw_the_network_shows_the_project_and_its_critical_tasks() {
     click(&mut rt, "network/toolbar/fit");
     new_picture(&mut rt, SIZE, "network-fitted-light");
     click(&mut rt, "network/toolbar/next");
-    assert_eq!(shown_text(&rt, "network/said"), "Selected: Research");
+    assert_eq!(shown_text(&rt, "network/said"), "Selected: Screens");
     click(&mut rt, "network/toolbar/only");
     assert_eq!(
         shown_text(&rt, "network/said"),
         "Only the critical tasks are shown"
     );
-    assert!(rt.find("network/task/manual").is_none());
-    assert!(rt.find("network/task/interface").is_some());
+    assert!(rt.find("network/task/sketches").is_none());
+    assert!(rt.find("network/task/screens").is_some());
+}
+
+#[test]
+fn cpa_the_capacity_shows_who_has_too_much_to_do() {
+    let mut rt = run(false);
+    visit(&mut rt, "capacity");
+    assert!(tree(&rt).contains("Design and build"));
+    click(&mut rt, "capacity/toolbar/next-over");
+    assert!(shown_text(&rt, "capacity/said").starts_with("Selected: "));
+    new_picture(&mut rt, SIZE, "capacity-selected-light");
+    click(&mut rt, "capacity/toolbar/table");
+    assert_eq!(shown_text(&rt, "capacity/said"), "Shown as a table");
+    click(&mut rt, "capacity/toolbar/day");
+    assert_eq!(shown_text(&rt, "capacity/said"), "Shown by day");
+}
+
+#[test]
+fn pvt_the_pivot_takes_another_layout_and_names_the_orders_behind_a_value() {
+    let mut rt = run_at(false, (1200, 1000));
+    visit(&mut rt, "pivot");
+    assert!(tree(&rt).contains("Hamburg"));
+    click(&mut rt, "pivot/fields/field/customer/across");
+    assert_eq!(
+        shown_text(&rt, "pivot/said"),
+        "Fields on rows: 1, on columns: 2, values: 2"
+    );
+    click(&mut rt, "pivot/cell/0/0");
+    press(&mut rt, Key::Enter);
+    let said = shown_text(&rt, "pivot/said");
+    assert!(said.starts_with("Orders behind Aachen"), "{said}");
+}
+
+#[test]
+fn hrc_the_shares_show_their_tables() {
+    let mut rt = run_at(false, (1200, 2000));
+    visit(&mut rt, "shares");
+    for (chart, said) in [
+        ("shares-treemap", "shares/treemap"),
+        ("shares-sunburst", "shares/sunburst"),
+        ("shares-sankey", "shares/sankey"),
+    ] {
+        click(&mut rt, &format!("{chart}/toolbar/table"));
+        assert_eq!(shown_text(&rt, said), "Table shown");
+    }
+    new_picture(&mut rt, (1200, 2000), "shares-tables-light");
+    for name in ["Europe / Germany", "Salaries"] {
+        assert!(tree(&rt).contains(name), "{name}");
+    }
 }
 
 #[test]
