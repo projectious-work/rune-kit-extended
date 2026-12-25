@@ -91,15 +91,16 @@ Each journey is observable; the cited requirements make it testable.
 ## J6 The owner compares themes and components
 
 1. Open the gallery: the start page shows the components of rune-kit-extended first and Rune's standard components below
-   (`GAL-067`, `GAL-069`).
+   (`GAL-067`, `GAL-069`). The first carry the mark "Extended", which a line under the title explains, and say what they add to
+   Rune; the second carry none. Search for "extended": only marked pages are listed (`GAL-072`, `GAL-073`).
 2. Choose "projectious.work" in the title bar: colors, fonts and distances change on every part at once; the zoom of a plot
    and the selected row stay (`GAL-066`). Choose Dark, then "projectious.work Deep": the darker look appears.
 3. Search for "switch", open "Switches" and turn one on, by pointer and by keyboard (`GAL-067`, `GAL-068`).
 4. Open "Tables": every table shows its rows (`GAL-070`). Follow a link in "Markdown": the page names the target and opens
    nothing (`GAL-071`).
 5. Open `#rune-buttons` in the browser's address: the page "Buttons" is open (`GAL-068`).
-6. Put the gallery beside the kitchen sink of `rune-theme-projectious`: the same standard component looks the same in both
-   (`GAL-066`, `GAL-067`).
+6. Put the gallery beside the kitchen sink of `rune-theme-projectious`: the same standard component looks the same in both, and
+   each of its standard pages is here too (`GAL-066`, `GAL-067`).
 
 ## Verification
 
@@ -112,5 +113,5 @@ A requirement stands at the first journey that shows it.
 | `GAL-010`, `GAL-064`, `GAL-065`, `GAL-011`, `GAL-012`, `GAL-013`, `GAL-023` | test | journey J3 |
 | `GAL-031`, `GAL-032`, `GAL-033`, `GAL-034`, `GAL-035`, `GAL-036`, `GAL-037`, `GAL-038`, `GAL-039`, `GAL-040`, `GAL-041` | test | journey J4 |
 | `GAL-042`, `GAL-043`, `GAL-063`, `GAL-056`, `GAL-057`, `GAL-044`, `GAL-045`, `GAL-046`, `GAL-047`, `GAL-048`, `GAL-049`, `GAL-054`, `GAL-050`, `GAL-051`, `GAL-052`, `GAL-053` | test | journey J5 |
-| `GAL-066`, `GAL-067`, `GAL-068`, `GAL-069`, `GAL-070`, `GAL-071` | test | journey J6 |
+| `GAL-066`, `GAL-067`, `GAL-068`, `GAL-069`, `GAL-070`, `GAL-071`, `GAL-072`, `GAL-073` | test | journey J6 |
 | `GAL-055` | test | a headless test draws a page with a `Kit` given through `test_entry` |

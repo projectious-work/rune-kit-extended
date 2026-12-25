@@ -95,10 +95,16 @@ Mac** is the reference desktop (`RKA-048`).
 ## Standard components
 
 - **GAL-067** The gallery SHALL have a page for each entry of `standard_page`, with the examples listed there. The examples
-  SHALL be those of Rune's own gallery with the same identity (`RKA-096`), and SHALL react to pointer and keyboard as there.
+  SHALL be those of Rune's own gallery with the same identity or, where `theme_example` lists them, those of the theme's kitchen
+  sink (`RKA-096`), and SHALL react to pointer and keyboard as there.
 - **GAL-068** The pages of `standard_page` SHALL be component pages (`GAL-059`) and SHALL be found by the search, reached by
   address and listed on the start page like the others.
 - **GAL-069** The navigation and the start page SHALL show the groups in two parts, with the headings of `part`.
+- **GAL-072** Every page that shows components of this library SHALL carry the mark of `mark` at each of its `places`, with the
+  sentence of `adds` that says what the page adds to Rune. No other page SHALL carry it. The mark SHALL be a text, not a color
+  alone, and SHALL be part of the accessible names that `mark.name` says.
+- **GAL-073** The start page SHALL explain the mark as `mark.legend` says, and the search SHALL find the marked pages as
+  `mark.search` says.
 - **GAL-070** Each table and list of a standard example SHALL show its rows, and each example SHALL fit into its frame at the
   size of `example.window`, except what a scrolling area holds.
 - **GAL-071** Standard examples SHALL take icons only from Rune Kit and from the theme's package, SHALL load nothing from a

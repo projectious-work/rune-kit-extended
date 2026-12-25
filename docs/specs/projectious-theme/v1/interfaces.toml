@@ -21,6 +21,13 @@ requirements = ["PTH-003", "PTH-004"]
 values = ["nine spacing steps", "text styles display, h1 to h5, body large, body, caption, overline, code: size, weight, line height as a ratio", "four breakpoints", "durations micro, standard, expand, page change in seconds", "curves ease-out, ease-in", "surfaces of the levels page, card, floating, dialog", "opacity of the light edge of card, floating, dialog", "five series colors, gain, loss"]
 requirements = ["PTH-004", "PTH-006", "PTH-007"]
 
+# Every token group of this library, and where its values come from with this theme (PTH-008).
+[groups]
+assigned = ["Design", "ChartTokens", "PlanningTokens"]
+derived = ["GridTokens", "PatternTokens", "DocumentTokens", "GraphTokens"]
+rule = "a derived group is not attached; its own derive reads the Kit of the theme"
+requirements = ["PTH-008"]
+
 [[item]]
 rust = "pub fn kit(choice: AppearanceChoice, env: &rune_kit::KitEnv) -> rune_kit::Kit"
 [[item]]
@@ -34,6 +41,15 @@ note = "so that a host uses the same version, for example for the icons"
 # Fields of Design (design-layer@v3). Names on the right are those of needs.
 [design]
 "space.s1 to space.s9" = "the nine spacing steps"
+# The purposes after the brand's rules for spacing and its density for tools: controls of 32, cards with 16, sections 24 apart.
+"space.control" = "space.s1"
+"space.related" = "space.s2"
+"space.panel" = "space.s4"
+"space.group" = "space.s4"
+"space.page" = "space.s5"
+"space.section" = "space.s5"
+"space.hairline" = "Design::derive, because the brand has no step below 4"
+density = "Regular"
 "text.display, text.h1 to text.h5" = "the style of the same name, family Heading"
 "text.body_large, text.body, text.caption, text.overline" = "the style of the same name, family Body"
 "text.code" = "the style code, family Code"
@@ -60,6 +76,13 @@ diverging_low = "the second series color"
 diverging_high = "the first series color"
 others = "ChartTokens::derive"
 requirements = ["PTH-005", "PTH-007", "PTH-009"]
+
+[planning]
+where = "the feature planning is enabled"
+non_working = { light = "c.layer_02", navy = "PlanningTokens::derive", deep = "PlanningTokens::derive" }
+reason = "in Light the neutral rule would give weekends white, brighter than the working days on the tinted page of the brand"
+others = "PlanningTokens::derive"
+requirements = ["PTH-016"]
 
 [[deviation]]
 target = "c.text_muted"

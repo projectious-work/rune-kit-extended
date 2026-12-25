@@ -36,8 +36,8 @@ its modules `view.*` (under `src/view/`).
   development dependency, with one exception: `rune-theme-projectious`, as an optional dependency that only the feature
   `theme-projectious` enables. The module `view.themes` is part of the crate and not a theme crate.
 - **RKA-094** The projectious.work theme SHALL be reached through the module `view.theme_projectious` behind the feature
-  `theme-projectious`. The module SHALL hold the assignment of the theme's values to the token groups and no value of its
-  own. No other module SHALL use that module or name the theme.
+  `theme-projectious`. The module SHALL decide for every token group of the crate whether the theme's values are assigned to it or it derives
+  from the `Kit`, and SHALL hold no value of its own. No other module SHALL use that module or name the theme.
 - **RKA-095** The dependency on `rune-theme-projectious` SHALL name a tag or a commit. That version SHALL depend neither
   directly nor through another package, development dependencies included, on the crate, and SHALL pin the Rune revision of
   `RKA-009`. When the Rune revision changes, the theme SHALL change first.
@@ -252,8 +252,8 @@ its modules `view.*` (under `src/view/`).
   no GPU, window or theme.
 - **RKA-052** Each view SHALL have headless tests for keyboard, pointer, accessibility tree and
   rejected changes, and a gallery story with a stable identity in light and dark.
-- **RKA-096** Code that the gallery takes from Rune's own gallery SHALL stand in the folder of `upstream_examples`, with the
-  license text, the Rune revision it comes from and a list of the changes. The library SHALL contain none of it. The lints
+- **RKA-096** Code that the gallery takes from Rune's own gallery or from the kitchen sink of `rune-theme-projectious` SHALL stand
+  in the folder of `upstream_examples`, with the license texts, the revisions it comes from and a list of the changes. The library SHALL contain none of it. The lints
   of the workspace that `upstream_examples.lints_off` names need not hold there.
 - **RKA-053** Where a native machine or browser of a configuration in the compatibility record is
   available, the gallery example SHALL be run and inspected on it before a release, and the result

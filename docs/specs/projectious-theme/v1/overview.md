@@ -9,7 +9,10 @@ A developer offers the projectious.work look as a choice, and the components of 
 ## What this feature delivers
 
 - A Cargo feature that is off by default, and a module with the `Kit` of the theme in Light, Navy Dark and Deep Dark.
-- The brand's distances, text styles, levels, breakpoints and motion for `Design`, and its series colors for charts.
+- The brand's distances, text styles, levels, breakpoints and motion for `Design`, its series colors for charts, and
+  quiet weekends for plans.
+- A list of every token group of this library that says whether the brand assigns it or it follows from the theme's `Kit`. So the
+  theme here is the one of `rune-theme-projectious`, extended by everything that this library adds to the theming of Rune.
 - Contrast tests and pictures of every story in the three appearances.
 
 ## Where it comes from
@@ -34,11 +37,19 @@ On the same day the assignment was built against the theme's commit `d0fb9c7`, w
 `ChartTokens` were equal to those of the first trial in each appearance, with and without increased contrast. That commit
 still has the old optional dependency on this crate, so it serves development only (`RKA-095`).
 
+A second look on 2026-12-25 found two gaps, tried in the same trial. The nine steps alone had no effect, because components read
+only the purposes of `space`; they are now assigned after the brand's rules. In Light, weekends were brighter than working days.
+With the assignment of `planning`, every mark of a plan on a non-working day reaches at least 3.05 to 1 in the three appearances,
+with and without increased contrast. All pages of the gallery were drawn again.
+
 Not measured in the trial: the pairs of `fixtures/contrast.toml` other than quiet text, native windows, browsers, and the
 change of fonts while the application runs.
 
 ## Design notes
 
+- **Density of the brand.** The brand has a comfortable density for reading and a compact one for tools. The theme uses the
+  compact control height of 32, so the distances here follow the compact rules: 16 inside of a card, 24 between sections.
+- **The purposes are assigned here, not in the theme.** Only this library has purposes; the theme gives the steps.
 - **Order of releases.** First the theme without its dependency on this crate, then this feature. The other way round Cargo
   would find a circle.
 - **`Appearance` of the theme may grow** (it is `non_exhaustive`), so the theme gives its values for an appearance and this
@@ -53,6 +64,7 @@ change of fonts while the application runs.
 |---|---|---|
 | 2026-12-25 | On what may `rune-theme-projectious` depend? | on Rune only |
 | 2026-12-25 | Where is it offered? | here, as one of the themes to choose from |
+| 2026-12-25 | What does the theme cover here? | everything that this library adds to the theming of Rune, distances included |
 
 ## Scope and non-goals
 
@@ -69,7 +81,7 @@ scope: the values themselves, icons, a place where the choice of the user is sto
 
 - A version of `rune-theme-projectious` that depends on Rune only and publishes the values of `needs` for each appearance.
 - Both packages pin the same Rune revision.
-- `design-layer@v3` and the chart tokens stay as they are.
+- `design-layer@v3` and the token groups of `groups` stay as they are.
 
 ## Decisions and alternatives
 

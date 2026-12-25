@@ -139,7 +139,8 @@ Each journey is observable; the cited requirements make it testable.
 
 ## J15 A reviewer compares standard and extended components
 
-1. Open the gallery: it lists the components of this product and Rune's standard components (`RKE-090`).
+1. Open the gallery: it lists the components of this product, each marked and with what it adds to Rune, and Rune's standard
+   components without a mark (`RKE-090`).
 2. Choose the projectious.work theme and open "Buttons" and "Core charts": both are drawn in it (`RKE-087`, `RKE-090`).
 
 `RKE-001`, `RKE-002`, `RKE-007`, `RKE-009` to `RKE-011`, `RKE-056`, `RKE-057` and `RKE-073` are checked by

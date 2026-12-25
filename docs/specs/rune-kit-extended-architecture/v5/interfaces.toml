@@ -410,11 +410,11 @@ levels = ["build: the crate builds for the target", "headless: the headless test
 graphics = ["Metal", "Vulkan", "DirectX 12", "WebGPU", "software"]
 tiers = ["supported", "investigated"]
 
-# Code taken from Rune's own gallery, for the example gallery only (RKA-096).
+# Code taken from Rune's own gallery and from the theme's kitchen sink, for the example gallery only (RKA-096).
 [upstream_examples]
 folder = "examples/gallery/standard_components/"
-source = "examples/kit-gallery/src/stories of the pinned Rune revision, MIT"
-files = ["LICENSE-RUNE", "README.md (revision and changes)"]
+source = "examples/kit-gallery/src/stories of the pinned Rune revision, MIT; demo/kitchen-sink/src/stories of the recorded version of rune-theme-projectious, MIT"
+files = ["LICENSE-RUNE", "LICENSE-THEME", "README.md (revisions and changes)"]
 lints_off = ["missing_docs", "clippy::unwrap_used", "clippy::expect_used", "clippy::too_many_lines"]
 requirements = ["RKA-096"]
 

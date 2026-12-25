@@ -15,8 +15,10 @@ they see instead of from reports.
 - Under the hood: the values of the build, a plot page with zoomable lines, bars, points, candles and draggable
   Gantt bars, and a video page.
 - A choice of themes: neutral, and the projectious.work theme with Navy Dark or Deep Dark.
-- 29 pages with 191 examples of Rune's standard components, taken from Rune's own gallery, so that this gallery is the
-  kitchen sink for both. The kitchen sink of `rune-theme-projectious` shows the standard components only.
+- 38 pages with 214 examples of Rune's standard components: 191 from Rune's own gallery and 23 from the kitchen sink of
+  `rune-theme-projectious`, for components that Rune's gallery does not show. So this gallery holds everything that the kitchen
+  sink of the theme shows, which has the standard components only.
+- A mark, "Extended", on every page with components of this library, with a sentence that says what they add to Rune.
 - Pages by topic for the components that exist: workbenches, forms, properties, navigation, command palette,
   states, the data grid with local and remote rows, charts, planning in four views with editing, and documents.
 - One notice, "Scenes and simulation", for the area that has no component.
@@ -52,9 +54,13 @@ they see instead of from reports.
 - **One application, not two.** The gallery already has navigation, search, start page and subpages like the kitchen sink of
   the theme. A second application would need all of it again.
 - **Own components first.** They are what this repository is about; the standard ones serve comparison.
+- **The mark is quiet.** A trial on 2026-12-25 showed it filled in the accent color first: 21 red badges looked like warnings. A
+  thin edge and colored text are enough. In the navigation there is room for "Ext" only; the accessible name has the whole word.
+- **The mark means the page, not each part.** The buttons and fields inside of a marked page are Rune's own.
 - **Copied, not shared.** Rune's handlers know one type of application state, so the examples of another application cannot
   be put into this one as a library. A trial on 2026-12-25 took about 7,800 lines of examples over almost unchanged; every
-  page was drawn in both themes, and a switch reacted. Two tables showed no rows; the theme repository has solved that.
+  page was drawn in both themes, and a switch reacted. Two tables showed no rows; the theme repository has solved that. The 23
+  examples of the theme's kitchen sink were not part of the trial; they run there on the same Rune revision.
 
 ## Scope and non-goals
 
@@ -65,6 +71,7 @@ control for the density, the color themes of `color-themes` (its next version ad
 
 ## Success criteria
 
+- The owner sees at a glance which components come from this library and what they add.
 - The owner finds each standard component of Rune and each component of this product in one application.
 - Changing the theme changes every visible part at once and loses nothing.
 - Each page is drawn by a test in each theme and appearance, without a cut-off control.
@@ -72,7 +79,7 @@ control for the density, the color themes of `color-themes` (its next version ad
 ## Assumptions and dependencies
 
 - `projectious-theme@v1` is implemented, and the theme is there in a version without a dependency on this crate.
-- The examples of Rune's gallery at the pinned revision, under the MIT license.
+- The examples of Rune's gallery at the pinned revision and those of the theme's kitchen sink, both under the MIT license.
 - The distances of `design-layer@v3` are implemented in the gallery.
 
 ## Decisions and alternatives
@@ -82,13 +89,14 @@ control for the density, the color themes of `color-themes` (its next version ad
 | Extend the gallery | a second application as kitchen sink | navigation, search, start page and subpages would exist twice |
 | Copy Rune's examples | use Rune's gallery as a library | its handlers know one type of application state |
 | Own components first, Rune's below | Rune's first | this repository is about the own ones |
+| A mark with a sentence on each own page | headings of the two parts alone | an open page or a search result did not show where it comes from |
 | Three entries for the theme, light and dark apart | one entry for each appearance | light, dark and system stay one choice for every theme |
 
 ## Risks
 
 | Risk | Level | Response |
 |---|---|---|
-| 29 more pages make the gallery slower to build and to load | low | the build of the pages is part of the budget that `RKA-080` measures |
+| 38 more pages make the gallery slower to build and to load | low | the build of the pages is part of the budget that `RKA-080` measures |
 | Fonts do not change while the gallery runs in a browser | medium | tried in headless tests only; checked in a browser before the release |
 | Some examples of Rune do not fit into the frame | low | a test looks at each; two tables are known, and the theme's repository has solved them |
 
@@ -110,4 +118,6 @@ choice can be removed without a change in the library.
 | 2026-12-22 | Prerequisites on the Mac? | the script checks them first and explains what to install |
 | 2026-12-22 | Measuring on other computers? | a command line switch, and a switch in the browser, record speed, computer and events for the agent |
 | 2026-12-25 | Look of the gallery? | distances from the design layer, density `Regular`; then page layouts and chart colors |
+| 2026-12-25 | Which standard components? | all that the kitchen sink of the theme shows |
+| 2026-12-25 | How does one see what this product adds? | its elements are marked in the gallery |
 | 2026-12-25 | What does the gallery show? | a kitchen sink like that of `rune-theme-projectious`, extended by the components of this product, with that theme as a choice |

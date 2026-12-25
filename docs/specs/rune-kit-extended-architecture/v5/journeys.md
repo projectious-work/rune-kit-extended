@@ -174,7 +174,7 @@ Each journey is observable; the cited requirements make it testable.
    `RKA-094`, `RKA-095`).
 3. Take the `Kit` of the theme and draw the grid and a chart with it: both have the values of the brand (`RKA-094`).
 4. Point the dependency to a version of the theme that depends on this crate: the gate fails (`RKA-095`).
-5. Open the folder of the examples taken from Rune: license, revision and changes are there (`RKA-096`).
+5. Open the folder of the examples taken from Rune and from the theme's kitchen sink: licenses, revisions and changes are there (`RKA-096`).
 
 ## Verification
 

@@ -26,3 +26,8 @@ minimum = 4.5
 fields = ["PlanningTokens.open"]
 on = ["PlanningTokens.task"]
 minimum = 3.0
+
+[[pair]]
+fields = ["PlanningTokens.task", "PlanningTokens.summary", "PlanningTokens.milestone", "PlanningTokens.baseline", "PlanningTokens.dependency", "PlanningTokens.today"]
+on = ["PlanningTokens.non_working"]
+minimum = 3.0

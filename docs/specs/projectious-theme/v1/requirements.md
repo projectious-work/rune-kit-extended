@@ -16,14 +16,18 @@ Normative, *EARS* style. IDs `PTH-NNN` are unique in this slug and never reused.
 
 ## Values
 
-- **PTH-005** `kit` SHALL give the `Kit` of the theme for the choice and environment, with the token groups of `design` and
-  `chart` attached. Every other field of the `Kit` SHALL equal that of the theme's own `Kit`.
+- **PTH-005** `kit` SHALL give the `Kit` of the theme for the choice and environment, with the token groups that
+  `groups` calls assigned attached. Every other field of the `Kit` SHALL equal that of the theme's own `Kit`.
 - **PTH-006** `Design` SHALL have the values that `design` assigns. Every other field SHALL equal `Design::derive` of the
   theme's `Kit`.
 - **PTH-007** Where charts or plans are enabled, `ChartTokens` SHALL have the values that `chart` assigns. Every other field
   SHALL equal `ChartTokens::derive` of the theme's `Kit`.
-- **PTH-008** The token groups that `design` and `chart` do not name SHALL NOT be attached; they derive from the `Kit`.
-- **PTH-009** While increased contrast is requested, both groups SHALL be derived from the theme's `Kit` with increased
+- **PTH-016** Where plans are enabled, `PlanningTokens` SHALL have the values that `planning` assigns, so that non-working days
+  are never lighter than working days in Light. Every other field SHALL equal `PlanningTokens::derive` of the theme's `Kit`.
+- **PTH-008** Every token group of this library SHALL stand in `groups`, as assigned or as derived. The assigned ones SHALL be
+  attached to the `Kit`, the derived ones SHALL NOT. A token group that is missing there SHALL fail a test, so that nothing
+  that this library adds to the theming of Rune is left without a decision for this theme.
+- **PTH-009** While increased contrast is requested, the assigned groups SHALL be derived from the theme's `Kit` with increased
   contrast, and the assigned fields SHALL keep the values of the brand, except shadows, which SHALL be those of that `Kit`.
 - **PTH-010** `kit_theme` SHALL give a `KitTheme` whose `Kit` equals that of `kit` for each environment.
 - **PTH-011** The library SHALL NOT keep which appearance is chosen, and SHALL NOT register fonts itself. The host does both.
@@ -35,7 +39,7 @@ Normative, *EARS* style. IDs `PTH-NNN` are unique in this slug and never reused.
 
 ## Tests and documentation
 
-- **PTH-013** Tests SHALL check `PTH-005` to `PTH-010` and `PTH-012` for each appearance, without a window. The expected
+- **PTH-013** Tests SHALL check `PTH-005` to `PTH-010`, `PTH-012` and `PTH-016` for each appearance, without a window. The expected
   values SHALL be read from the theme, not copied.
 - **PTH-014** A test SHALL draw every story of the enabled features in each appearance and write the pictures of `stories`.
 - **PTH-015** The documentation SHALL show how a host turns on the feature, gives the fonts to its application, offers the

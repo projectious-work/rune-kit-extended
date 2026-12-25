@@ -45,5 +45,5 @@ the program.
 The library names an exact version of the theme. That version must not depend on the library, and it must use the same revision of
 Rune. When Rune moves on, the theme changes first. Checks refuse a version that breaks these rules.
 
-The gallery takes examples from Rune's own gallery. They stand in one folder with the license, the revision they come from and a
+The gallery takes examples from Rune's own gallery and from the kitchen sink of the theme. They stand in one folder with the licenses, the revisions they come from and a
 list of the changes. The library itself contains none of them.

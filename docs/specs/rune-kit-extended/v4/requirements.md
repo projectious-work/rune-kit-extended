@@ -212,8 +212,9 @@ Normative, *EARS* style. IDs `RKE-NNN` are unique in this slug and never reused.
 
 ## The projectious.work theme
 
-- **RKE-087** Where the host selects it, the product SHALL offer the theme of `rune-theme-projectious` as a choice, with
-  the values of that brand for the product's own components too. Without that selection, neither its name nor its values
+- **RKE-087** Where the host selects it, the product SHALL offer the theme of `rune-theme-projectious` as a choice, adapted
+  so that everything that the product adds to the theming of Rune, such as distances, has the values of that brand or follows
+  from them. Without that selection, neither its name nor its values
   SHALL be in the host's program. The neutral look SHALL stay the default in both cases.
 - **RKE-088** The product SHALL read the values of that theme from its package and SHALL NOT hold copies of them. It SHALL
   need nothing from that package that a user of plain Rune does not get as well.
@@ -223,7 +224,8 @@ Normative, *EARS* style. IDs `RKE-NNN` are unique in this slug and never reused.
 ## Gallery
 
 - **RKE-090** The product's gallery SHALL show the standard components of Rune beside those of the product, so that a
-  reviewer sees both in one application and in each theme that the product offers.
+  reviewer sees both in one application and in each theme that the product offers. The standard components SHALL be at least those
+  that the gallery of `rune-theme-projectious` shows. The gallery SHALL mark what the product adds to Rune, and say what it adds.
 
 ## Theme integration
 

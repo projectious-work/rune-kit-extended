@@ -186,18 +186,139 @@ roadmap = ["F-49", "F-50", "F-51", "F-52", "F-53", "F-54"]
 
 # A page with `shows` holds the components of those roadmap items; a page with `roadmap` holds the notice.
 
-# --- Pages of Rune's standard components, below the part "Rune" and in this order (GAL-067). The examples are identities of
-# Rune's own gallery at the pinned revision. ---
+# --- What this library adds to Rune. Every page of the part "rune-kit-extended" stands here once (GAL-072). ---
 
+[mark]
+text = "Extended"
+short = "Ext"
+look = "a badge of Rune Kit: fill c.layer_01, text and edge c.text_accent"
+places = ["navigation: the short text at the end of the page's line", "start page: the text on the page's tile, whose sentence is that of adds", "component page and each of its examples opened alone: the text with the sentence of adds, below the page's sentence", "a page of fills_page: the text beside the title"]
+legend = "on the start page, below the title: the badge and the words marks what rune-kit-extended adds to Rune."
+name = "the accessible name of the line and of the tile is <page title>, Extended"
+search = "the word extended finds every marked page"
+requirements = ["GAL-072", "GAL-073"]
+
+[[adds]]
+page = "workbench"
+sentence = "Keeps grid, chart and note on the same customer, and throws away answers that come too late."
+[[adds]]
+page = "analytics"
+sentence = "Links a grid with charts, so that a filter reaches both."
+[[adds]]
+page = "project"
+sentence = "Links a plan, the work of the people and the properties of a task, with undo across all of them."
+[[adds]]
+page = "report"
+sentence = "Puts live charts and plans into a document and recalculates them from its assumptions."
+[[adds]]
+page = "forms"
+sentence = "Rules within and across fields, checks by the host, and the way to the first error."
+[[adds]]
+page = "properties"
+sentence = "An inspector that edits several parts at once and shows where they differ."
+[[adds]]
+page = "navigation"
+sentence = "Breadcrumbs, a stepper and pagination."
+[[adds]]
+page = "commands"
+sentence = "A searchable palette of every command, with its shortcuts."
+[[adds]]
+page = "states"
+sentence = "One look for loading, empty, failed, unsaved, conflicting and signed-out states."
+[[adds]]
+page = "data-grid"
+sentence = "Filter, group, total, edit, paste and export, on top of a table."
+[[adds]]
+page = "data-grid-remote"
+sentence = "Rows that load in blocks from a server and never show an outdated answer."
+[[adds]]
+page = "documents"
+sentence = "A viewer with outline, search and embedded charts and plans."
+[[adds]]
+page = "sparklines"
+sentence = "Small charts for a line of text or the cell of a table."
+[[adds]]
+page = "charts"
+sentence = "Axes that zoom and pan, areas, points, logarithmic scales, crosshair and selection."
+[[adds]]
+page = "live"
+sentence = "A chart that follows new samples without a pause and lets you look back."
+[[adds]]
+page = "price"
+sentence = "Candles with volume and averages."
+[[adds]]
+page = "statistical"
+sentence = "Histogram, box plot, heatmap, waterfall and Pareto chart."
+[[adds]]
+page = "planning"
+sentence = "A Gantt chart with dependencies, baseline and changes that the host decides."
+[[adds]]
+page = "roadmap"
+sentence = "A project by phase, over months."
+[[adds]]
+page = "calendar"
+sentence = "The tasks of a project by day."
+[[adds]]
+page = "resources"
+sentence = "The work of each person against the hours they have."
+
+# --- Pages of Rune's standard components, below the part "Rune" and in this order (GAL-067). They are the standard pages of
+# the kitchen sink of rune-theme-projectious. The examples are identities of Rune's own gallery at the pinned revision; those
+# of theme_example are identities of that kitchen sink, for components without an example in Rune's gallery. ---
+
+[theme_example]
+ids = ["projectious-form--sign-up", "projectious-settings--page", "projectious-dashboard--projects", "projectious-article--text", "projectious-brand--overview", "projectious-icons--tabler", "projectious-svg--drawings", "projectious-card--gallery", "projectious-colour-choice--palette-and-dialog", "rune-callout--variants", "rune-chart--basic", "rune-code-view--basic", "rune-color-picker--basic", "rune-copy-button--basic", "rune-date-picker--basic", "rune-description-list--basic", "rune-find-bar--basic", "rune-list-row--settings", "rune-menubar--basic", "rune-number-pad--basic", "rune-range-slider--basic", "rune-skeleton--basic", "rune-tab-strip--basic"]
+source = "https://github.com/projectious-work/rune-theme-projectious, folder demo/kitchen-sink, in the version of the theme that compatibility.toml names"
+requirements = ["GAL-067"]
+
+[[standard_group]]
+id = "rune-examples"
+title = "Examples"
+[[standard_page]]
+id = "rune-form"
+title = "Form"
+group = "rune-examples"
+sentence = "Every standard form control together, with validation."
+examples = ["projectious-form--sign-up"]
+[[standard_page]]
+id = "rune-settings"
+title = "Settings"
+group = "rune-examples"
+sentence = "Switches, selects and sliders on a settings page."
+examples = ["projectious-settings--page"]
+[[standard_page]]
+id = "rune-dashboard"
+title = "Dashboard"
+group = "rune-examples"
+sentence = "Figures, charts, a table and a list of activity."
+examples = ["projectious-dashboard--projects"]
+[[standard_page]]
+id = "rune-article"
+title = "Article"
+group = "rune-examples"
+sentence = "Headings, running text, lists, quotes, code and tables."
+examples = ["projectious-article--text"]
 [[standard_group]]
 id = "rune-foundations"
 title = "Foundations"
+[[standard_page]]
+id = "rune-brand"
+title = "Brand"
+group = "rune-foundations"
+sentence = "Colors, type, radii and shadows of projectious.work."
+examples = ["projectious-brand--overview"]
 [[standard_page]]
 id = "rune-icons"
 title = "Icons"
 group = "rune-foundations"
 sentence = "The icons of Rune Kit and of the theme."
-examples = ["components-file-icon--samples", "components-file-icon--folder", "ui-icon--gallery", "rune-icon--catalog", "rune-file-icon--catalog", "rune-tree-icon--catalog"]
+examples = ["projectious-icons--tabler", "components-file-icon--samples", "components-file-icon--folder", "ui-icon--gallery", "rune-icon--catalog", "rune-file-icon--catalog", "rune-tree-icon--catalog"]
+[[standard_page]]
+id = "rune-svg"
+title = "SVG"
+group = "rune-foundations"
+sentence = "Drawings that stay sharp at every size."
+examples = ["projectious-svg--drawings"]
 [[standard_page]]
 id = "rune-images"
 title = "Images"
@@ -230,7 +351,7 @@ id = "rune-icon-buttons"
 title = "Icon buttons"
 group = "rune-actions"
 sentence = "Compact actions with an icon and a spoken name."
-examples = ["ui-icon-button--playground", "ui-icon-button--variants", "ui-icon-button--sizes", "ui-icon-button--all-states"]
+examples = ["rune-copy-button--basic", "ui-icon-button--playground", "ui-icon-button--variants", "ui-icon-button--sizes", "ui-icon-button--all-states"]
 [[standard_group]]
 id = "rune-inputs"
 title = "Inputs"
@@ -269,7 +390,19 @@ id = "rune-numbers"
 title = "Sliders and numbers"
 group = "rune-inputs"
 sentence = "Set a value or a range."
-examples = ["rune-number-field--scrub", "rune-slider--basic", "rune-slider--sizes", "rune-slider--states"]
+examples = ["rune-range-slider--basic", "rune-number-pad--basic", "rune-number-field--scrub", "rune-slider--basic", "rune-slider--sizes", "rune-slider--states"]
+[[standard_page]]
+id = "rune-dates"
+title = "Dates"
+group = "rune-inputs"
+sentence = "Fields and a calendar for days and times."
+examples = ["rune-date-picker--basic"]
+[[standard_page]]
+id = "rune-colors"
+title = "Colors"
+group = "rune-inputs"
+sentence = "Choose a color from a palette or by its exact values."
+examples = ["projectious-colour-choice--palette-and-dialog", "rune-color-picker--basic"]
 [[standard_group]]
 id = "rune-navigation"
 title = "Navigation"
@@ -278,13 +411,13 @@ id = "rune-tabs"
 title = "Tabs and segments"
 group = "rune-navigation"
 sentence = "Switch between views of the same place."
-examples = ["ui-segmented-control--basic", "ui-segmented-control--controlled", "rune-segmented-control--rich"]
+examples = ["rune-tab-strip--basic", "ui-segmented-control--basic", "ui-segmented-control--controlled", "rune-segmented-control--rich"]
 [[standard_page]]
 id = "rune-menus"
 title = "Menus"
 group = "rune-navigation"
 sentence = "Commands in a list that opens on demand."
-examples = ["ui-menu--basic", "ui-menu--appearances", "ui-menu--rich", "ui-menu--with-checkbox", "ui-menu--with-radio", "ui-menu--with-submenu", "rune-menu--submenu-options", "rune-menu--submenu-small-window", "rune-menu--field-menu-fallback", "rune-menu--popup-menu-fallback"]
+examples = ["rune-menubar--basic", "ui-menu--basic", "ui-menu--appearances", "ui-menu--rich", "ui-menu--with-checkbox", "ui-menu--with-radio", "ui-menu--with-submenu", "rune-menu--submenu-options", "rune-menu--submenu-small-window", "rune-menu--field-menu-fallback", "rune-menu--popup-menu-fallback"]
 [[standard_page]]
 id = "rune-trees"
 title = "Sidebars and trees"
@@ -305,13 +438,13 @@ id = "rune-messages"
 title = "Messages"
 group = "rune-feedback"
 sentence = "Tell people what happened and what to do next."
-examples = ["ui-toast--all-examples"]
+examples = ["rune-callout--variants", "ui-toast--all-examples"]
 [[standard_page]]
 id = "rune-progress"
 title = "Progress"
 group = "rune-feedback"
 sentence = "Show that work goes on, and how far it is."
-examples = ["components-spinner--basic", "components-spinner--sizes", "ui-loader--basic", "ui-loader--sizes", "components-progress--basic", "components-progress--no-label", "components-progress--indeterminate"]
+examples = ["rune-skeleton--basic", "components-spinner--basic", "components-spinner--sizes", "ui-loader--basic", "ui-loader--sizes", "components-progress--basic", "components-progress--no-label", "components-progress--indeterminate"]
 [[standard_page]]
 id = "rune-badges"
 title = "Badges and keys"
@@ -340,17 +473,23 @@ group = "rune-data-and-content"
 sentence = "Compare many entries: sort, select, resize."
 examples = ["rune-table--options", "rune-table--wide", "rune-table--overscan", "rune-table--virtual-columns"]
 [[standard_page]]
+id = "rune-charts"
+title = "Charts"
+group = "rune-data-and-content"
+sentence = "Bars and lines."
+examples = ["rune-chart--basic"]
+[[standard_page]]
 id = "rune-lists"
 title = "Lists"
 group = "rune-data-and-content"
 sentence = "Entries below each other, with search and actions."
-examples = ["components-list--basic", "components-list--grouped", "components-list--empty", "components-list--with-add", "components-list--divider", "components-list--active-icon", "components-list--no-search", "rune-list--delegated-a11y"]
+examples = ["rune-list-row--settings", "rune-description-list--basic", "components-list--basic", "components-list--grouped", "components-list--empty", "components-list--with-add", "components-list--divider", "components-list--active-icon", "components-list--no-search", "rune-list--delegated-a11y"]
 [[standard_page]]
 id = "rune-cards"
 title = "Cards and sections"
 group = "rune-data-and-content"
 sentence = "Group content, or fold it away."
-examples = ["components-card--normal", "components-card--error", "components-card--warning", "components-card--success", "components-card--info", "ui-accordion--basic", "ui-accordion--multiple", "ui-accordion--non-collapsible", "components-collapsible--basic", "components-collapsible--ghost"]
+examples = ["projectious-card--gallery", "components-card--normal", "components-card--error", "components-card--warning", "components-card--success", "components-card--info", "ui-accordion--basic", "ui-accordion--multiple", "ui-accordion--non-collapsible", "components-collapsible--basic", "components-collapsible--ghost"]
 [[standard_page]]
 id = "rune-markdown"
 title = "Markdown"
@@ -368,7 +507,7 @@ id = "rune-code"
 title = "Code and differences"
 group = "rune-data-and-content"
 sentence = "Source text, terminal output and comparisons."
-examples = ["rune-diff--localized", "rune-diff--custom", "rune-diff--scroll-bars"]
+examples = ["rune-code-view--basic", "rune-find-bar--basic", "rune-diff--localized", "rune-diff--custom", "rune-diff--scroll-bars"]
 [[standard_group]]
 id = "rune-text-and-keyboard"
 title = "Text and keyboard"
@@ -420,7 +559,7 @@ id = "dark"
 title = "Dark"
 
 [navigation]
-shows = "a search field, hinted and named Search pages, with a button that clears it; Start and the groups with their pages; below the open page its examples; at the foot the switch Less motion and in a browser the recording controls"
+shows = "a search field, hinted and named Search pages, with a button that clears it; Start and the groups with their pages; below the open page its examples; the mark of GAL-072; at the foot the switch Less motion and in a browser the recording controls"
 search = "every word of the query is in the title, sentence or group of a page, or in the name of an example; what was found is listed, or a line that says that nothing was"
 less_motion = "asks Rune for less motion; off, the system's own setting applies"
 widths = "232 points, 200 below 900; hidden at start below 760"
@@ -428,7 +567,7 @@ follows = "the list scrolls to the line of the open page or example, however it 
 requirements = ["GAL-057"]
 
 [start_page]
-shows = "the title rune-kit-extended, one sentence and, below each group's heading, a tile of each page with icon, title, one sentence and the number of its examples"
+shows = "the title rune-kit-extended, one sentence and, below each group's heading, a tile of each page with icon, title, one sentence, the number of its examples and the mark of GAL-072"
 requirements = ["GAL-058"]
 
 [component_page]

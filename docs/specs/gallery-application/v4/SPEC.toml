@@ -26,11 +26,18 @@ costs = false
 [[view]]
 kind = "screen"
 title = "Start page"
-caption = "The choice of the look stands in the title bar, and Rune has its own part."
+caption = "Components of the library carry the mark Extended; the choice of the look stands in the title bar."
 file = "design/start.png"
-alt = "The start page in the look of projectious.work with the open list of three looks and the pages of the library first."
+alt = "The start page in the look of projectious.work with the open list of three looks and the pages of the library first, each with the mark Extended."
 before = "design/start-before.png"
 before_alt = "The start page before: only the neutral look and only the components of the library."
+
+[[view]]
+kind = "screen"
+title = "A component of the library"
+caption = "Below the title stands what the page adds to Rune."
+file = "design/marked.png"
+alt = "The page Core charts with the mark Extended and the sentence: Axes that zoom and pan, areas, points, logarithmic scales, crosshair and selection."
 
 [[view]]
 kind = "screen"
@@ -38,10 +45,3 @@ title = "A standard component"
 caption = "Buttons of Rune in the dark look of the brand."
 file = "design/buttons.png"
 alt = "The page Buttons with seven examples in Navy Dark."
-
-[[view]]
-kind = "screen"
-title = "Charts in the darkest look"
-caption = "The components of the library follow the same choice."
-file = "design/charts.png"
-alt = "The page Core charts in Deep Dark with the series colors of the brand."

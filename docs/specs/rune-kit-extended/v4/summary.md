@@ -11,7 +11,7 @@ gallery, the application for trying things out, also shows the standard componen
 |---|---|---|
 | Brand looks | The product knows none | It may know one, projectious.work, as an optional choice |
 | The theme's package | Could need this product | Needs only Rune |
-| Gallery | Shows only the components of this product | Shows them and Rune's standard components |
+| Gallery | Shows only the components of this product | Shows them and Rune's standard components, and marks what this product adds |
 
 ## What it looks like
 
@@ -31,7 +31,7 @@ gallery, the application for trying things out, also shows the standard componen
 | Whoever does not choose the brand look does not get it. | `RKE-087` |
 | The values of the brand are not copied. | `RKE-088` |
 | Text stays readable with the look, except in named cases that the brand has to solve. | `RKE-089` |
-| One gallery shows both kinds of components in every offered look. | `RKE-090` |
+| One gallery shows both kinds of components in every offered look and marks those of this product. | `RKE-090` |
 
 ## The contract in prose
 
@@ -43,6 +43,6 @@ Until now the product contained no brand at all. That rule stays, with one excep
 developer can choose the look of projectious.work. Its values stay in a separate package, which knows only Rune, so
 applications without this product can use it as well. Without that choice, neither the name nor the values are in the program.
 
-The gallery becomes the place where a reviewer sees everything together: first the components of this product, then the standard
-components of Rune, all in each look that the product offers. The gallery of the theme's own repository shows only Rune's
+The gallery becomes the place where a reviewer sees everything together: first the components of this product, marked and with a sentence that says what they add,
+then the standard components of Rune, all in each look that the product offers. The gallery of the theme's own repository shows only Rune's
 standard components.
