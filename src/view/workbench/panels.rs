@@ -280,29 +280,21 @@ impl<'a, S: 'static> Dashboard<'a, S> {
 
     fn panel(&self, kit: &Kit, key: &str, panel: &Id) -> El {
         let title = self.title_of(panel).to_owned();
-        let (dashboard, id, preview) = (key.to_owned(), panel.clone(), title.clone());
         let header = row()
             .key(format!("{key}/panel/{}/header", panel.key_part()))
             .items_center()
             .gap(measures(kit).space.control)
             .padding(measures(kit).space.control)
-            .fill(kit.c.bg_deep)
-            .drag_preview_label(preview)
-            .on_drag_payload(move |_: &S| {
-                Some(DragPayload::new(PanelDrag {
-                    dashboard: dashboard.clone(),
-                    panel: id.clone(),
-                }))
-            })
-            .children([
-                self.handle(kit, key, panel),
-                text(title.clone())
-                    .font(kit.ty.body)
-                    .color(kit.c.text_base)
-                    .grow(1.0)
-                    .min_w(0.0),
-                self.close(kit, key, panel),
-            ]);
+            .fill(kit.c.bg_deep);
+        let header = self.draggable(header, key, panel).children([
+            self.handle(kit, key, panel),
+            text(title.clone())
+                .font(kit.ty.body)
+                .color(kit.c.text_base)
+                .grow(1.0)
+                .min_w(0.0),
+            self.close(kit, key, panel),
+        ]);
         let content = (self.content)(panel, kit);
         col()
             .key(format!("{key}/panel/{}/panel", panel.key_part()))
@@ -322,16 +314,31 @@ impl<'a, S: 'static> Dashboard<'a, S> {
             )
     }
 
+    /// Lets a drag of `source` carry the panel. Rune starts a drag only from the element under the
+    /// pointer, not from its parents, so the header and the move handle in it each need this.
+    fn draggable(&self, source: El, key: &str, panel: &Id) -> El {
+        let (dashboard, id) = (key.to_owned(), panel.clone());
+        source
+            .drag_preview_label(self.title_of(panel).to_owned())
+            .on_drag_payload(move |_: &S| {
+                Some(DragPayload::new(PanelDrag {
+                    dashboard: dashboard.clone(),
+                    panel: id.clone(),
+                }))
+            })
+    }
+
     fn handle(&self, kit: &Kit, key: &str, panel: &Id) -> El {
         let messages = kit.ext::<Messages>();
         let name = fill(&messages.dashboard_move, &[("title", self.title_of(panel))]);
         let handle = format!("{key}/panel/{}/move", panel.key_part());
         let (link, id, focus) = (self.link.clone(), panel.clone(), handle.clone());
-        IconButton::new(&MOVE)
+        let button = IconButton::new(&MOVE)
             .help(&messages.dashboard_move_hint)
             .build(kit)
             .key(handle)
-            .label(name)
+            .label(name);
+        self.draggable(button, key, panel)
             .on_key(move |s: &mut S, event: &KeyEvent, tx| link.key(s, &id, &focus, event, tx))
     }
 

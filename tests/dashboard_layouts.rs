@@ -312,6 +312,20 @@ fn j2_a_panel_is_dragged_onto_another() {
     assert!(log(&mut rt).is_empty());
 }
 
+/// The handle is a button and takes the press, so it has to start the drag itself.
+#[test]
+fn j2_a_panel_is_dragged_by_its_move_handle() {
+    let mut rt = run(app());
+    let from = center(&rt, "dash/panel/grid/move");
+    let to = center(&rt, "dash/pane/plan");
+    drag(&mut rt, from, to);
+    assert!(log(&mut rt).is_empty());
+    release(&mut rt, to);
+    let events = log(&mut rt);
+    assert_eq!(events.len(), 1, "{events:?}");
+    assert_eq!(order(&events[0]), ["plan", "chart", "grid"]);
+}
+
 #[test]
 fn j3_panels_are_closed_and_restored() {
     let mut rt = run(app());
