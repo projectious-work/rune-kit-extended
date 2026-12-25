@@ -118,7 +118,8 @@ To create or update the design file:
   breakpoints.
 - **UID-021** Spacing from the brand scale groups related elements and
   separates unrelated ones (*Gestalt Principles*). Touch targets for primary
-  actions SHOULD be at least 44 by 44 CSS pixels.
+  actions SHOULD be at least 44 by 44 CSS pixels (setting `design.touch_target`,
+  [layered settings](application-profiles.md#layered-settings)).
 
 ## Typography
 
@@ -173,6 +174,76 @@ accessibility; other standards point here.
   out: it shows what is happening and offers cancel or recovery, or it ends
   in an error state with a next step.
 
+## Generic AI look
+
+Generated interfaces tend to look alike, because a model falls back on its most
+frequent patterns. The patterns below are not wrong in themselves. They become a
+defect when nobody chose them. The brand release wins over this list (`UID-009`).
+
+- **UID-037** Before an interface is designed or generated, the work names what
+  its look comes from: the brand release, the design file, and the real content,
+  not filler text. A new kind of view also names at least one existing view or
+  real product as its reference.
+- **UID-038** A graphical or web interface MUST NOT contain a pattern of this
+  table, unless the brand defines it or the design file gives a reason under
+  `Do and don't`:
+
+  | Area | Pattern |
+  |---|---|
+  | Color | purple, indigo, or blue gradients; gradient text; glows and blurred color blobs; a cream background with terracotta accents as the replacement |
+  | Type | a default font nobody chose; uppercase monospace labels above headings; one italic or colored word in a headline |
+  | Layout | a badge, a centered headline, and two buttons as the opening; three equal cards with an icon each; every piece of content in a card; everything centered |
+  | Components | a colored stripe on one side of a card; pills and numbering without meaning; the same large radius and shadow everywhere; glass effects |
+  | Icons and images | emoji or sparkles as icons; abstract 3D shapes in place of the product |
+  | Motion | fade-in of every section on scroll; elements that lift, pulse, or glow without a reason |
+
+- **UID-039** Interface text MUST NOT claim what is not true or say what any
+  product could say: invented figures, customers, ratings, or testimonials; status
+  dots and "verified" marks without a real state behind them; advertising verbs
+  such as "elevate" or "unleash"; and instructions of the developer that ended up
+  in the interface.
+- **UID-040** A change that adds a view or alters the visual language MUST pass a
+  look review before merge, by a person or an agent that did not design it. The
+  reviewer works on the screenshots of `UID-029`:
+  1. Compare each view with `UID-038` and `UID-039`. Each hit is a finding with
+     view, place, and rule.
+  2. Cover the name and logo. If the view could belong to any other product, name
+     what is missing from the brand, the content, or the task.
+  3. Check each repair again. Replacing one default look by the next one is not a
+     repair.
+
+  The result, also "no findings", is part of the evidence of `UID-029`.
+
+## Theme of generated pages
+
+The tool generates pages, such as the page for an approval (`SDD-052`). Their content and
+their look are kept apart, so that each company can use its own look.
+
+- **UID-044** A theme is one TOML file with the look: colors by role, each for light and
+  dark, typefaces, corner radius, and a logo. Content never holds any of these values.
+- **UID-045** The setting `theme.file` in `standards.toml` names the theme of a repository.
+  Without it, `theme.toml` of the bundle applies. That one is neutral: the standards hold no
+  brand value of a company (`UID-009`). A company theme is copied from the brand release.
+- **UID-046** A theme has the fields of `theme.toml`, and no others. It MAY add typefaces and
+  a logo, with paths relative to its own file:
+
+  ```toml
+  [[typeface]]
+  family = "Example Sans"
+  weight = "400 700"
+  file = "fonts/example.woff2"
+
+  [logo]
+  file = ["logo-light.svg", "logo-dark.svg"]
+  alt = "Example company"
+  ```
+
+- **UID-047** The tool refuses a theme with a missing or unknown role, a value in another
+  form, a file that is a link, outside its directory, or larger than 1,000,000 bytes, or a
+  contrast that is too low in light or dark: 4.5 to 1 for text, 3 to 1 for `accent` and
+  `series-1` to `series-3`. A typeface or a logo can still mislead a reader, so a change of a
+  theme is reviewed (`SDD-051`), and each page names the theme and its digest.
+
 ## User-interface evidence
 
 **UID-029** The evidence of a user-interface change (`VER-014`, `VER-016`)
@@ -191,4 +262,4 @@ the evidence format.
 > literals. Design every state and empty/loading/error view; support every
 > appearance. *WCAG 2.2 AA* plus reduced motion; terminals: 80 columns,
 > `NO_COLOR`. Review with *Nielsen's 10 Usability Heuristics*; no deceptive
-> patterns; evidence per appearance.
+> patterns, no generic AI look (`UID-038`); evidence per appearance.

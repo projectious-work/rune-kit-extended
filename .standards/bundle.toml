@@ -58,7 +58,7 @@ files = ["human-controlled-host-phase-execution.md", "host-gated-release-conform
 [[skill]]
 name = "s-spec-driven-development"
 description = "Spec-driven cycle and specification layout. Use for concept, architecture, and feature specs, basis, requirements, work packages, freezing, tags, docs/specs/<slug>/vN/, SPEC.toml, Spec: references, phase evidence. Not for ADRs (s-architecture) or roadmap status (s-roadmap)."
-files = ["spec-driven-development-cycle.md", "specification-layout-and-lifecycle.md", "migrations.md"]
+files = ["spec-driven-development-cycle.md", "specification-layout-and-lifecycle.md"]
 
 [[skill]]
 name = "s-architecture"
@@ -102,7 +102,7 @@ files = ["model-routing.md"]
 
 [[skill]]
 name = "s-ui-design"
-description = "User-interface design for GUIs, TUIs, CLI output, and sites: tokens, states, appearances, layout, motion, icons, charts, WCAG 2.2 AA, prohibited patterns, evidence. Not for writing DESIGN.md (s-design-system)."
+description = "User-interface design for GUIs, TUIs, CLI output, and sites: tokens, states, appearances, layout, motion, icons, charts, WCAG 2.2 AA, prohibited patterns, generic AI look, evidence. Not for writing DESIGN.md (s-design-system)."
 files = ["user-interface-design.md"]
 
 [[skill]]
@@ -124,6 +124,11 @@ files = ["repository-documentation.md", "open-source-documentation-strategy.md",
 name = "s-roadmap"
 description = "Ideas, roadmap, and development evidence. Use when recording an idea in docs/ideas/, changing roadmap.yaml or item status, linking tickets, or writing docs/dev-notes/. Not for release tags (s-git-branching) or release evidence (s-release-engineering)."
 files = ["product-roadmap-and-development-evidence.md"]
+
+[[skill]]
+name = "s-evidence"
+description = "Work whose result must match or describe something existing: migration, UI rebuilt from screenshots, reverse engineering, performance analysis, research. Not for refactoring (s-architecture) or pull-request proof (s-release-engineering)."
+files = ["evidence-led-work.md"]
 
 # Procedure skills: the skill holds the section's introduction and the
 # subsection's rules verbatim.
@@ -158,7 +163,7 @@ subsection = "Procedure"
 
 [[procedure]]
 name = "s-security-test"
-description = "Security test runs on our own code and test instances. Use for scope checks, fuzzing, authorization matrices, DAST, finding verification, evidence. Not for change reviews (s-security-review)."
+description = "Security tests, penetration tests (pentest), and AI red-team runs on our own code and test instances, also before a release. Use for scope, fuzzing, authorization matrices, DAST, finding verification. Not for change reviews (s-security-review)."
 file = "security-testing.md"
 section = "Security test run"
 subsection = "Procedure"
@@ -190,9 +195,15 @@ file = "architecture-style-decisions.md"
 section = "Deciding an architecture style"
 subsection = "Procedure"
 
+[[procedure]]
+name = "s-learn"
+description = "Learning run over finished sessions and pull requests: finds recurring mistakes and proposes checks, skill pitfalls, or notes with evidence. Not for one failing check, one retrospective, or evaluating an agent (s-agent-building)."
+file = "agent-use.md"
+section = "Learning run"
+subsection = "Procedure"
+
 # Reference files a skill lists by title and path, not inlined (bundle globs).
 [on_demand]
 "s-architecture" = ["architecture-style-decisions.md", "realtime-simulation.md"]
-"s-git-branching" = ["migrations.md"]
 "s-language-guides" = ["languages/*.md"]
-"s-security" = ["iso-27001-control-mapping.md"]
+"s-security" = ["iso-27001-control-mapping.md", "eu-obligations.md"]

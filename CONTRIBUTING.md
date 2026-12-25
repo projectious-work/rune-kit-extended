@@ -125,6 +125,18 @@ shfmt -i 2 -ci -d scripts/*.sh
 shellcheck scripts/*.sh
 ```
 
+When dependencies change, and before every release, also check the licenses. The
+script needs [`cargo-deny`](https://github.com/EmbarkStudios/cargo-deny) and the network:
+
+```bash
+./scripts/check-licenses.sh
+```
+
+It checks the Rust crates with `deny.toml` and the npm packages of the documentation
+site. A new license outside the permissive row needs a recorded review first (`SSC-009` to
+`SSC-011`). The script reads what a package declares. After a Rune upgrade, compare
+Rune's `THIRD_PARTY_NOTICES.md` with [ours](THIRD_PARTY_NOTICES.md) by hand.
+
 All checks run locally. This repository does not use GitHub Actions.
 
 ## Company standards
@@ -135,6 +147,14 @@ This repository follows the
 are copied into `.standards/`, with generated agent skills in `.agents/skills/` and
 links in `.claude/skills/`. Do not edit those copies. To upgrade, run the `install`
 command from a newer release of the standards repository.
+
+## Dependencies
+
+A new version of a dependency has to be public for seven days before it enters a
+lock file, unless it fixes a known vulnerability (`SSC-031`). npm enforces this
+through `docs-site/.npmrc`. The pinned Cargo cannot do so yet, so name the release
+date of each new version from crates.io in the pull request. Look a new package up
+in its registry before you add it (`SSC-032`).
 
 ## Design rules
 
@@ -169,6 +189,9 @@ Maintainers release from `main`, as the
 
 1. Run `cargo xtask check` and `cargo xtask platform`, and an audit of the
    dependencies.
+   A reviewer who did not write the change tests the surfaces that
+   take outside data, such as documents, pasted text and stored files (`SCT-022`,
+   `SCT-024`). No finding of medium severity or higher may stay open.
 2. On `release/vX.Y.Z`, change the version in `Cargo.toml`, the lock files and
    `compatibility.toml`, and turn `Unreleased` in the changelog into the release
    notes. Name the first 12 characters of the Rune revision there.
