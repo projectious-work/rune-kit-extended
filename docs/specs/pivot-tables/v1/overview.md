@@ -12,6 +12,9 @@ a total (`F-25`).
 Beside the data grid, under the Cargo feature `data-grid`: a model without Rune (`model.grid`), a view and a field
 list (`view.grid`). It uses the rows, columns, values and filters of `data-grid@v1` unchanged.
 
+**Deviation from the architecture:** `RKA-085` asks grid views to mark items that wait for an answer. The pivot does not: a
+total has no single row that waits, and the data grid marks them. A later version can add it.
+
 **Non-goals:** calculated fields, percentages of totals, date buckets (month, quarter; the host adds such a column),
 a choice of filter values in the field list, export to a file, rows from a provider, pivot charts.
 
@@ -61,5 +64,6 @@ None. The questions of the draft are settled above.
 
 ## Release and rollback
 
-Hosts have to do nothing: the component is new and is used only where a host asks for it. It is taken back by a release without it; no stored data depend on it. An arrangement that a host has stored
-carries a version number, so that a later release can refuse or convert it.
+`Messages` gets more fields. A host that writes out all of them ends the list with `..Messages::default()`; other hosts
+have to do nothing. The feature is taken back by a release without it. Arrangements that hosts have stored cannot be read
+then; their users set them up anew. The version number lets a later release refuse or convert older arrangements.

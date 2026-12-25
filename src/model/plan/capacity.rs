@@ -326,7 +326,7 @@ fn day_loads(
     for (first, end, assignment) in loads.assigned_days(resource) {
         let days = usize::try_from(end - first).unwrap_or(usize::MAX);
         *room = room.checked_sub(days).ok_or(ModelError::LimitExceeded {
-            limit: "capacity load days",
+            limit: "capacity_load_days",
         })?;
         for day in first..end {
             let load = loads.on(plan, resource, assignment, day);

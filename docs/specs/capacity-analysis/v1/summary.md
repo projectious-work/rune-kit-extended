@@ -9,10 +9,10 @@ marks it and names the tasks. Working hours, days off and part-time shares are t
 
 | Topic | Before | After |
 |---|---|---|
-| Load of people | Amounts per day against fixed minutes | Share of the real capacity per day, week and month |
+| Capacity of people | The same fixed minutes on every working day | Stated hours, days off and shares, day by day |
+| Periods and teams | Days and weeks of single people | Also months and teams, with the load in percent |
 | Working hours | Only whole working days | Hours per weekday and exceptions for single dates |
-| Too much work on one day | Can vanish in a free week | Marked, even if the week as a whole has room |
-| Causes | Searched by hand | Tasks and amounts below the selected period |
+| Finding overloads | Looking through the rows | Buttons and keys lead from one to the next; the causes stand below, as before |
 
 ## What it looks like
 
@@ -26,7 +26,9 @@ marks it and names the tasks. Working hours, days off and part-time shares are t
 | The older resource view stays as it is | It keeps counting fixed minutes per day, so with stated hours the two views can differ until its next version. |
 | A share counts of the full day | 50 % on a short Friday is half of a normal day and can therefore be too much. |
 | Work is spread evenly over the days | Not in proportion to the hours of each day. |
+| Proposed changes are not marked | Tasks that wait for an answer look like all others in this view; the resource view marks them. |
 | Shown only, not solved | The view does not move work to other people or days. |
+| New texts | An application that lists every text of the library itself has to add the new ones, or it no longer compiles. |
 
 ## Status
 
@@ -36,6 +38,13 @@ marks it and names the tasks. Working hours, days off and part-time shares are t
 | Page in the gallery | done | None |
 | Trial on the Mac and in a browser | not started | None |
 | Security test of the release | not started | None |
+
+## What you or others have to do
+
+| Who | What to do |
+|---|---|
+| Applications that list every text of the library | Add the new texts, or use the default for the rest. Going back means removing them. |
+| All others | Nothing |
 
 ## Promises
 

@@ -29,6 +29,7 @@ values and says openly what does not add up.
 | The larger value counts | If a group states more than its parts add up to, the group's value is used and the rest is drawn as "Not assigned". |
 | No circles in a flow | Data in which something flows back to its start are refused. |
 | Plain numbers only | Currency signs and units come with a later version. |
+| New texts | An application that lists every text of the library itself has to add the new ones, or it no longer compiles. |
 
 ## Terms and idea explained
 
@@ -47,6 +48,13 @@ countries alone.
 | Page in the gallery | done | None |
 | Trial on the Mac and in a browser | not started | None |
 | Security test of the release | not started | None |
+
+## What you or others have to do
+
+| Who | What to do |
+|---|---|
+| Applications that list every text of the library | Add the new texts, or use the default for the rest. Going back means removing them. |
+| All others | Nothing |
 
 ## Promises
 

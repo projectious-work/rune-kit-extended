@@ -36,8 +36,9 @@ items = [
 fields = "additive fields named delivery_*"
 
 [limits]
-items = 100000
-days = 3660
+# The keys are the names in the error `limit_exceeded`.
+"delivery.items" = 100000
+"delivery.days" = 3660
 
 [stories]
 items = ["charts.delivery.flow (FlowChart, cumulative flow)"]

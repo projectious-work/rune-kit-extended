@@ -27,7 +27,9 @@ the arrows with the keyboard. Tasks that decide the end of the plan can be highl
 | At most 2,000 tasks and 8,000 dependencies | Larger plans are refused; they need another way to place the boxes. |
 | No folding of groups | Replacing a group by one box can show a circle that the plan does not have. |
 | Only for reading | The plan is changed in the Gantt chart, not in the network. |
+| Proposed changes are not marked | Tasks that wait for an answer look like all others here; the Gantt chart marks them. |
 | Red as for conflicts | Critical tasks use the color of conflicts until the color contract gets one of its own. |
+| New texts | An application that lists every text of the library itself has to add the new ones, or it no longer compiles. |
 
 ## Status
 
@@ -37,6 +39,13 @@ the arrows with the keyboard. Tasks that decide the end of the plan can be highl
 | Page in the gallery | done | None |
 | Trial on the Mac and in a browser | not started | None |
 | Security test of the release | not started | None |
+
+## What you or others have to do
+
+| Who | What to do |
+|---|---|
+| Applications that list every text of the library | Add the new texts, or use the default for the rest. Going back means removing them. |
+| All others | Nothing |
 
 ## Promises
 

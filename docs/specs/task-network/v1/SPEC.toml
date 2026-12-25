@@ -19,19 +19,19 @@ data = "Nothing is stored; all data stay in the memory of the host."
 process = "The network is only looked at and walked; nothing is changed in steps."
 messages = "Only the host and the component talk to each other."
 code = false
-breaking = "Everything is new; nothing that exists changes."
+breaking = true
 costs = false
 
 [[view]]
 kind = "screen"
 title = "A network with a selected task"
 caption = "Critical tasks and links are red and carry a sign."
-alt = "Boxes from left to right joined by arrows. Research, Sketches, Interface and Release are marked with an exclamation mark and wide red lines. Copy text is selected."
+alt = "Boxes from left to right joined by arrows. Sketches, Interface and Release are marked with an exclamation mark and wide red lines. Copy text is selected."
 file = "design/network.png"
 
 [[view]]
 kind = "screen"
 title = "The same tasks as a list"
-caption = "Every task with its dates and its neighbours in words."
+caption = "Tasks with their dates and their neighbours in words, page by page."
 alt = "A list of tasks; each line names dates, progress, whether it is critical, predecessors and successors."
 file = "design/network-list.png"

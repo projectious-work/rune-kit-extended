@@ -19,7 +19,7 @@ Planners see which tasks delay the end of a plan, under stated calendar rules (F
 
 - For the plans of the tests, calculated by hand, every slack and every critical task agrees.
 - A planner names the tasks that delay the release on the gallery's page without calculating.
-- Moving a task later by its total slack does not move the end; one minute more does (model tests).
+- Moving a task later by its total slack does not move the end; one day more does (model tests).
 
 ## Assumptions and dependencies
 
@@ -63,4 +63,5 @@ None. The questions of the draft are settled above.
 
 ## Release and rollback
 
-Hosts have to do nothing: the component is new and is used only where a host asks for it. It is taken back by a release without it; no stored data depend on it.
+`Messages` gets more fields. A host that writes out all of them ends the list with `..Messages::default()`; other hosts
+have to do nothing, because the component is used only where a host asks for it. It is taken back by a release without it; no stored data depend on it.

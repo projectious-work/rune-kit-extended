@@ -15,6 +15,9 @@ Planners see utilization and over-allocation of resources over time (F-40).
 3. **View** (`view.planning`): `CapacityView`, a histogram per row and period with the line of the capacity, the
    causes of the selected period, and a table.
 
+**Deviation from the architecture:** `RKA-085` asks planning views to mark items that wait for an answer. This view does
+not: it shows sums of many tasks, and `ResourceView` already marks them. A later version can add it.
+
 **Non-goals:** editing, levelling, hours in the resource, calendar, roadmap and Gantt views, forecasts, several plans (F-41), export,
 pending marks (`RKA-085`).
 
@@ -61,5 +64,6 @@ None. The questions of the draft are settled above.
 
 ## Release and rollback
 
-Hosts have to do nothing: the component is new and is used only where a host asks for it. It is taken back by a release without it; no stored data depend on it. Calendars without stated hours behave as
+`Messages` gets more fields. A host that writes out all of them ends the list with `..Messages::default()`; other hosts
+have to do nothing, because the component is used only where a host asks for it. It is taken back by a release without it; no stored data depend on it. Calendars without stated hours behave as
 before.

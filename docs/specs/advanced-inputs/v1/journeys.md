@@ -14,7 +14,7 @@
 | Requirements | Method | Proof |
 |---|---|---|
 | `ADV-001` to `ADV-004` | test | Journeys 1 to 5 and view tests of disabled inputs and texts |
-| `ADV-010` to `ADV-015` | test | Journey 1, model tests with generated numbers |
+| `ADV-010` to `ADV-015` | test | Journey 1, model tests with limits and unclear texts |
 | `ADV-020` to `ADV-023` | test | Journey 2 |
 | `ADV-030` to `ADV-033` | test | Journey 3 |
 | `ADV-040` to `ADV-045` | test | Journey 4, view test with 10,000 nodes |

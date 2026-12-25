@@ -8,9 +8,9 @@ Teams see burn-down and burn-up, cumulative flow, cycle time and throughput from
 
 ## Scope and non-goals
 
-`model.chart` computes the four charts from records and states what it left out. `view.charts` shows burn-down,
+`model.chart` computes the five charts from records and states what it left out. `view.charts` shows burn-down,
 burn-up, cycle time and throughput with the chart of `core-charts` (keyboard, table, summary, tooltip, legend), and
-cumulative flow with a view of its own, because stacked areas are not in `core-charts@v1` (question C1). Both belong
+cumulative flow with a view of its own, because stacked areas are not in `core-charts@v1`. Both belong
 to the Cargo feature `charts-statistical`.
 
 **Non-goals:** forecasts, cycle time in working days, control limits and moving averages, zoom in the cumulative flow, a
@@ -20,7 +20,8 @@ history of status changes, export of the values.
 
 - The five charts of the same records agree: work done at a day is the same number in burn-down, burn-up and flow.
 - For the sprint of journey J1 a person can recompute each value by hand from the records.
-- No record is left out without being named: counted plus listed records are all records.
+- No record is left out silently: the records in the charts, those listed as contradicting and the number of later ones
+  add up to all records.
 
 ## Assumptions and dependencies
 
@@ -54,7 +55,7 @@ Approving this version settles these questions as written:
 |---|---|---|
 | A reopened item looks as if it had never been finished, because a record has no history | medium | The report names reopened items; the summary of the version says so |
 | Readers take calendar days for working days in cycle time | low | The axis says days; working days are a later wish |
-| Wrong dates in the source make a chart misleading | low | Contradicting records are left out and named with the reason |
+| Wrong dates in the source make a chart misleading | low | Contradicting records are left out and listed with the reason |
 
 ## Open points
 
@@ -62,4 +63,5 @@ None. The questions of the draft are settled above.
 
 ## Release and rollback
 
-Hosts have to do nothing: the component is new and is used only where a host asks for it. It is taken back by a release without it; no stored data depend on it.
+`Messages` gets more fields. A host that writes out all of them ends the list with `..Messages::default()`; other hosts
+have to do nothing, because the component is used only where a host asks for it. It is taken back by a release without it; no stored data depend on it.

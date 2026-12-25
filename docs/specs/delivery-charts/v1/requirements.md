@@ -45,7 +45,7 @@ Normative, *EARS* style. IDs `DLV-NNN` are unique in this slug and never reused.
 - **DLV-031** A percentile `p` of `n` ordered times SHALL be interpolated at position `h = (n - 1) p / 100`, the rule of
   the quartiles of `statistical-charts`. Without an item there SHALL be no percentile.
 - **DLV-032** Throughput SHALL be the items finished per day or per ISO week (Monday to Sunday) of the range up to
-  `as_of`, including periods with none. A week that the range cuts SHALL be marked as partial.
+  `as_of`, including periods with none. A week that the range or `as_of` cuts SHALL be marked as partial.
 
 ## Views
 
@@ -56,7 +56,8 @@ Normative, *EARS* style. IDs `DLV-NNN` are unique in this slug and never reused.
   button SHALL switch between plot and table.
 - **DLV-042** It SHALL describe itself in text: range, the values of the three bands at the end, and the rule for days.
 - **DLV-043** All texts SHALL come from `Messages`, all colors from tokens or the `Kit`.
-- **DLV-044** The report SHALL be available as a list of text lines.
+- **DLV-044** The report SHALL be available as a list of text lines. A line SHALL name at most 10 identities and
+  say how many more there are; the `Audit` SHALL hold all of them, and of records created after `as_of` the number.
 
 ## Quality
 
@@ -71,7 +72,7 @@ Normative, *EARS* style. IDs `DLV-NNN` are unique in this slug and never reused.
 
 - **DLV-050** More than 100,000 records or a range of more than 3,660 days SHALL give `limit_exceeded`. A repeated
   identity SHALL give `duplicate_id`; a percentile outside 0 to 100 `invalid_domain`; a sum that is not finite
-  `overflow`.
+  `overflow`; bands whose sum no axis can show `invalid_domain`.
 
 Data: the host's records stay in memory and keep the host's class; identities appear on screen in the report. No
 files, network, processes or clock (`as_of` is an input). No secrets, authentication or cryptography.

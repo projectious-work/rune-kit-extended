@@ -18,13 +18,27 @@ types = [
 functions = [
   "PivotLayout::place(column, PivotPlace, at, PivotAggregate) -> bool",
   "PivotLayout::take_measure(index, PivotPlace, at) -> bool",
+  "PivotLayout::move_field(PivotAxis, from, to) -> bool",
   "PivotLayout::move_measure(from, to) -> bool",
+  "PivotLayout::fields(PivotAxis) -> &[PivotField]",
+  "PivotAggregate::next() -> PivotAggregate (the order of the variants, round)",
   "PivotLayout::check(&[ColumnSpec], PivotLimits) -> Result<(), ModelError>",
   "Pivot::new(&source, &[ColumnSpec], &PivotLayout, PivotLimits) -> Result<Pivot, ModelError>",
   "Pivot::{node, value, has_rows, rows, path, lines, count, measures, text}",
 ]
 
+[errors]
+codes = ["unknown_id", "duplicate_id", "invalid_domain", "limit_exceeded", "overflow", "unsupported_version"]
+
+[stored]
+schema_version = 1
+layout = "{ schema_version, rows: [field], columns: [field], measures: [{ column, aggregate }], filters: [[column, test]] }"
+field = "{ column, by_measure (left out without one), descending }"
+aggregate = ["count", "sum", "min", "max", "mean", "distinct"]
+test = "as a filter of the stored ViewConfig of data-grid@v1"
+
 [limits]
+# The keys are the names in the error `limit_exceeded`.
 source_rows = 1000000
 row_headers = 200000
 column_headers = 2000
@@ -35,7 +49,7 @@ measures = 16
 [view]
 module = "view.grid"
 types = [
-  "PivotState: new(key, columns), set_layout(layout, &source), refresh(&source), layout(), pivot(), limits(limits), folded(), set_folded(rows, columns), cursor()",
+  "PivotState: new(key, columns), set_layout(layout, &source), refresh(&source), layout(), columns(), pivot(), error() -> Option<&ModelError> of the last refused change, limits(limits), folded(), set_folded(rows, columns), cursor()",
   "PivotView: new(name, get, get_mut, source), on_event, format, inert, build(&S, &Kit)",
   "PivotFields: new(get, get_mut, source), on_event, build(&S, &Kit)",
   "PivotEvent (non_exhaustive)::{LayoutChanged(PivotLayout), FoldChanged { rows, columns }, CursorChanged(PivotTarget), Drill { target, rows: Vec<Id> }}",

@@ -8,7 +8,7 @@ Normative, *EARS* style. IDs `TNW-NNN` are unique in this slug and never reused.
 - **TNW-001** The network SHALL take the plan of `gantt-view` (`Plan`): tasks and the four dependency types. A cycle
   is refused by the plan with `dependency_cycle`.
 - **TNW-002** A task without children SHALL have a box. A summary task SHALL have a box only if a dependency names it.
-- **TNW-003** If there would be more than `limits.tasks` boxes, or the plan has more than `limits.dependencies`
+- **TNW-003** If there would be more than `limits.network_tasks` boxes, or the plan has more than `limits.network_dependencies`
   dependencies, then the network SHALL return `limit_exceeded` with the limit's name and SHALL keep what it showed.
 
 ## Layout

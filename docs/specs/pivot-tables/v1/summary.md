@@ -25,7 +25,9 @@ columns and values, read totals on every level and open a total to get the rows 
 | Totals cannot be hidden | An option for that is left for later. |
 | No percentages and no months | The application can add a column "month"; percentages of totals are missing in this version. |
 | Filters can only be removed | Choosing filter values in the field list comes later. |
+| Rows with a proposed change are not marked | A total has no single row that waits; the data grid marks them. |
 | Rows must be in memory | Lists that are loaded page by page cannot be totalled. |
+| New texts | An application that lists every text of the library itself has to add the new ones, or it no longer compiles. |
 
 ## Terms and idea explained
 
@@ -43,6 +45,20 @@ Example: the average of a total is the average of all its orders, not the averag
 | Page in the gallery | done | None |
 | Trial on the Mac and in a browser | not started | None |
 | Security test of the release | not started | None |
+
+## Data
+
+| Data | Kept for | About people |
+|---|---|---|
+| Arrangement: names of columns, choices, filter values | As long as the application keeps it; the library keeps none | Only if a filter value names a person |
+
+## What you or others have to do
+
+| Who | What to do |
+|---|---|
+| Applications that list every text of the library | Add the new texts, or use the default for the rest. Going back means removing them. |
+| Applications that keep an arrangement | Keep it as the library writes it. After going back to an older release it cannot be read and is set up anew. |
+| All others | Nothing |
 
 ## Promises
 

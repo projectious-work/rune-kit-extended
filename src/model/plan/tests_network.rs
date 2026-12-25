@@ -139,6 +139,31 @@ fn tnw002_a_summary_has_a_box_only_if_a_dependency_names_it() {
 }
 
 #[test]
+fn tnw003_a_plan_at_both_limits_has_a_layout() {
+    // Forty layers of fifty tasks, each linked to tasks of the next two layers.
+    let (wide, count) = (50, MOST_NETWORK_TASKS);
+    let mut edges = Vec::new();
+    for from in 0..count {
+        let next = (from / wide + 1) * wide;
+        for step in 0..5 {
+            let to = next + (from * 7 + step * 11) % (2 * wide);
+            if to < count {
+                edges.push((from, to));
+            }
+        }
+    }
+    edges.truncate(MOST_NETWORK_LINKS);
+    assert_eq!(edges.len(), MOST_NETWORK_LINKS);
+    let net = Network::new(&plan_of(count, &edges)).unwrap();
+    assert_eq!((net.nodes().len(), net.links().len()), (count, edges.len()));
+    assert!(
+        net.links()
+            .iter()
+            .all(|l| net.nodes()[l.from].layer < net.nodes()[l.to].layer)
+    );
+}
+
+#[test]
 fn tnw003_too_many_tasks_or_dependencies_are_refused() {
     let named = |limit| Err::<(), _>(ModelError::LimitExceeded { limit });
     let most = Network::new(&plan_of(MOST_NETWORK_TASKS, &[])).map(|_| ());

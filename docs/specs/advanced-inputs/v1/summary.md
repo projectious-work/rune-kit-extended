@@ -28,6 +28,7 @@ tree to choose from, and a place to drop files. They look like the existing fiel
 | Search in the tree | It finds only what has been loaded. |
 | Not inside the existing form component | An application places these inputs beside the form; the frozen form stays as it is. |
 | Size of a dropped file | The library asks the system for the size of a file, but never reads what is in it. |
+| New texts | An application that lists every text of the library itself has to add the new ones, or it no longer compiles. |
 
 ## Status
 
@@ -37,6 +38,13 @@ tree to choose from, and a place to drop files. They look like the existing fiel
 | Page in the gallery | done | None |
 | Trial on the Mac and in a browser | not started | None |
 | Security test of the release | not started | None |
+
+## What you or others have to do
+
+| Who | What to do |
+|---|---|
+| Applications that list every text of the library | Add the new texts, or use the default for the rest. Going back means removing them. |
+| All others | Nothing |
 
 ## Promises
 
@@ -50,7 +58,7 @@ tree to choose from, and a place to drop files. They look like the existing fiel
 ## The contract in prose
 
 All five inputs show a label, a hint and an error text like the other fields, can be marked as required and can be disabled. Each
-finished action is reported once; the input never changes the application's data itself.
+finished action is reported once, and typing at each change of the text; the input never changes the application's data itself.
 
 **Number.** The text is read with the separators of the user's country into an exact decimal number. Wrong characters, wrong
 groups, too many digits or a value outside the bounds are reported and give no number. The arrow keys add or subtract a step. An

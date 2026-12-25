@@ -25,7 +25,7 @@ Normative, *EARS* style. IDs `HRC-NNN` are unique in this slug and never reused.
   children under a band with the group's name.
 - **HRC-012** A sunburst SHALL give each part an angle proportional to its size inside the angle of its parent, one ring
   per level, at most `limits.rings` rings, starting at the top and clockwise.
-- **HRC-013** A part smaller than the smallest size (treemap: the area of a square of that side; sunburst: that arc
+- **HRC-013** A part smaller than the smallest size of `smallest_sizes` (treemap: the area of a square of that side; sunburst: that arc
   length at the middle of its ring) SHALL be merged with others of its parent into "Other (n)", which grows by the next
   smallest part until it is large enough. The note below the chart SHALL say how many parts are merged.
 - **HRC-014** A label SHALL be drawn only where it fits its part.
@@ -45,7 +45,7 @@ Normative, *EARS* style. IDs `HRC-NNN` are unique in this slug and never reused.
   room in the layers between.
 - **HRC-033** Link widths SHALL be proportional to values with one scale for all; a node is as high as the larger of
   what enters and what leaves. Nodes of one layer do not overlap.
-- **HRC-034** A link that would be thinner than the smallest width SHALL be drawn with that width, and the note SHALL
+- **HRC-034** A link that would be thinner than the smallest width of `smallest_sizes` SHALL be drawn with that width, and the note SHALL
   say how many. Where links and gaps do not fit the height, the smallest width and the gaps SHALL shrink until they do.
 - **HRC-035** If links enter and leave a node and the two sums differ by more than one part in 10^9, the difference
   (in minus out) SHALL be shown: striped on the node, in the readout, in the table and in the note.

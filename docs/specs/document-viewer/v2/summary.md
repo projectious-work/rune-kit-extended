@@ -51,7 +51,7 @@ let limits = DocumentLimits {
 |---|---|
 | No diagram above the limit is drawn, also not inside a list or a quote. | `DOC-007` |
 | After a refusal the old document is still there. | `DOC-001` |
-| Nothing else in the viewer changes. | `DOC-002`, `DOC-020` |
+| Links are still only reported, and pictures still come only through the application. | `DOC-020`, `DOC-022` |
 
 ## The contract in prose
 

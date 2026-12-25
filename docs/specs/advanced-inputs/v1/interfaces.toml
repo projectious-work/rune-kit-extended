@@ -5,19 +5,56 @@ architecture_catalog = "docs/specs/rune-kit-extended-architecture/v4/interfaces.
 [model]
 module = "model.form"
 feature = "patterns"
-number = ["Number (parse, Display, Ord)", "NumberFormat{decimal, group}", "NumberRules{min, max, step, decimals, required}", "NumberError", "read_number", "step_number", "format_number"]
-tags = ["TagRules{max_tags, max_chars}", "TagRefusal", "TagAddition{added, refused}", "add_tags", "PASTE_LIMIT"]
-transfer = ["TransferItem", "Side{Source, Chosen}", "TransferState", "TransferEvent", "Cursor"]
-tree = ["TreeNode", "TreeState", "TreeEvent", "TreeOutput", "TreeRow", "ChildState"]
-files = ["FileInfo{name, size}", "FileRules{extensions, max_files, max_size}", "FileRefusal", "FileCheck"]
+number = [
+  "Number: ZERO, ONE, whole(i64), parse(&str) -> Option<Number> (with a point), places() -> u32, Display, Ord",
+  "NumberFormat { decimal: char, group: Option<char> }, default '.' and ','",
+  "NumberRules { min, max: Option<Number>, step: Number, places: Option<u32>, required: bool }, default no bounds, step 1, any places, not required",
+  "NumberError::{Required, Invalid, TooLong, TooPrecise(u32), BelowMin(Number), AboveMax(Number)}",
+  "read_number(&str, &NumberFormat, &NumberRules) -> Result<Option<Number>, NumberError>",
+  "step_number(&str, &NumberFormat, &NumberRules, by: i32) -> Option<Number>",
+  "format_number(Number, &NumberFormat) -> String",
+]
+tags = [
+  "TagRules { max_tags, max_chars: Option<usize> }, default no limits",
+  "TagRefusal::{Duplicate, TooLong(usize), TooMany(usize), TextTooLong}",
+  "TagAddition { added: Vec<String>, refused: Vec<(String, TagRefusal)> }",
+  "add_tags(&[String], text, &TagRules) -> TagAddition", "separates_tags(char) -> bool", "PASTE_LIMIT = 10000 characters",
+]
+transfer = [
+  "TransferItem { id, label, disabled }, new(id, label)", "Side::{Source, Chosen}", "Cursor::{By(isize), First, Last}",
+  "TransferEvent::{Searched(Side, String), Cursor(Side, Cursor), Toggled(Side, Id), MarkedAll(Side), MoveMarked(Side), MoveAll(Side), Move(Side, Id)}",
+  "TransferState: new(items) -> Result, with_chosen(&[Id]) -> Result, chosen(), query(side), len(side), is_empty(side), item(side, row), cursor(side), is_marked(side, id), marked_shown(side), movable_shown(side), apply(&TransferEvent) -> bool",
+]
+tree = [
+  "TreeNode { id, label, has_children, disabled }, leaf(id, label), branch(id, label)",
+  "TreeRow::{Node { node, depth, open }, Loading { parent, depth }, Failed { parent, depth, reason }}",
+  "TreeEvent::{Searched(String), Expanded(Id), Collapsed(Id), Retried(Option<Id>), Cursor(Cursor), Chose(Id)}",
+  "TreeOutput::{NeedChildren { request_id: RequestId, parent: Option<Id> }, Selected(Vec<Id>)}",
+  "TreeState: new(multiple), set_roots(nodes) -> Result, set_children(&Id, nodes) -> Result, request_roots() -> Option<TreeOutput>, answer(RequestId, Result<Vec<TreeNode>, String>) -> Result<Applied, ModelError>, apply(&TreeEvent) -> Vec<TreeOutput>, select(&[Id]), selected(), is_selected(id), is_multiple(), query(), is_searching(), len(), is_empty(), cursor(), row(at), path(id)",
+]
+files = [
+  "FileInfo { name: String, size: Option<u64> }",
+  "FileRules { extensions: Vec<String>, max_files: Option<usize>, max_size: Option<u64> }, default everything allowed; endings without the dot",
+  "FileRefusal::{Ending, TooLarge(u64), SizeUnknown, TooMany(usize)}",
+  "FileCheck { accepted: Vec<usize>, refused: Vec<(usize, FileRefusal)> }", "FileRules::check(&[FileInfo], held: usize) -> FileCheck",
+]
+
+[errors]
+duplicate_id = "an identity twice among the items of a transfer list or the nodes of a tree"
+unknown_id = "with_chosen names an item that is not there; set_children names a parent that is not loaded"
 
 [view]
 module = "view.patterns"
-NumberInput = "NumberInput::new(key, label, &NumberDraft, NumberRules).hint().required().disabled().error().on_event(draft accessor, handler(NumberEvent)).build(&Kit)"
-TagInput = "TagInput::new(key, label, &[String], &TagDraft).rules().suggestions(&[String]).…on_event(draft accessor, handler(TagEvent)).build(&Kit)"
-TransferList = "TransferList::new(key, label, state, edits, edits_mut).…on_event(handler(TransferEvent)).build(&S, &Kit)"
-TreePicker = "TreePicker::new(key, label, state, edits, edits_mut).…on_event(handler(TreeEvent)).build(&S, &Kit)"
-FileDrop = "FileDrop::new(key, label, &FileDropState, &FileRules).held(n).…on_event(state accessor, handler(FileDropEvent)).build(&Kit); FileDropState::offer(rules, held, handles); FileDrop::dialog_options(rules, title)"
+all = "Each input has the builders hint(text), required(bool), disabled(bool), error(Option<text>) and on_event; without on_event it is disabled"
+NumberInput = "NumberInput::new(key, label, &NumberDraft, NumberRules).on_event(draft accessor, handler(NumberEvent)).build(&Kit)"
+number = ["NumberDraft::new(text), text(), touched()", "NumberReading { text, value: Result<Option<Number>, NumberError> }", "NumberEvent::{Changed(NumberReading), Committed(NumberReading)}", "number_format(&Kit) -> NumberFormat"]
+TagInput = "TagInput::new(key, label, &[String], &TagDraft).rules(TagRules).suggestions(&[String]).on_event(draft accessor, handler(TagEvent)).build(&Kit)"
+tag = ["TagDraft::default(), text(), clear(), refused()", "TagEvent::{Typed(String), Added { tags, refused }, Removed { index, tag }}"]
+TransferList = "TransferList::new(key, label, state, edits, edits_mut).on_event(handler(TransferEvent)).build(&S, &Kit); TransferEdits::default()"
+TreePicker = "TreePicker::new(key, label, state, edits, edits_mut).on_event(handler(TreeEvent)).build(&S, &Kit); TreeEdits::default()"
+FileDrop = "FileDrop::new(key, label, &FileDropState, &FileRules).held(n).on_event(state accessor, handler(FileDropEvent)).build(&Kit)"
+file = ["FileDropState::default(), offer(&FileRules, held, &[FileHandle]) -> Option<FileDropEvent>, is_over(), refused()", "FileDrop::dialog_options(&FileRules, title) -> FileDialogOptions", "FileDropEvent::{Files { accepted: Vec<FileHandle>, refused: Vec<(String, FileRefusal)> }, Browse}"]
+page = "PageUp and PageDown move by 8 rows"
 
 [locale]
 module = "view.messages"

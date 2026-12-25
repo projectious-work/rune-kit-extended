@@ -30,7 +30,10 @@ care.
 | Own graph view instead of Rune's editor | More code of our own, but the texts can be translated and nothing can be changed by accident. |
 | No automatic placing | The application says where each node stands. |
 | The mouse wheel | It zooms in a graph and moves a diagram, until Rune allows the same for both. |
+| Zoom is not reported | The application can ask for the scale but is not told when it changes. The network of tasks does tell it. |
+| Browser applications | They must offer the file of Rune's diagram renderer at an address they choose, as for diagrams in documents. |
 | Skipped lines are not reported | Rune leaves out lines it does not understand and does not say which. |
+| New texts | An application that lists every text of the library itself has to add the new ones, or it no longer compiles. |
 
 ## Status
 
@@ -40,6 +43,13 @@ care.
 | Page in the gallery | done | None |
 | Trial on the Mac and in a browser | not started | None |
 | Security test of the release | not started | None |
+
+## What you or others have to do
+
+| Who | What to do |
+|---|---|
+| Applications that list every text of the library | Add the new texts, or use the default for the rest. Going back means removing them. |
+| All others | Nothing |
 
 ## Promises
 
@@ -67,4 +77,5 @@ list below names the selected node with everything it is linked to. A node with 
 by color.
 
 In a large graph only what is near the visible part is built, at most 1,000 nodes and 2,000 links, and the view says when it left
-some out. The views change no data and store nothing.
+some out. The views change no data and store nothing. In a browser, Rune loads its renderer from the address that the application
+sets; the library opens no other connection.

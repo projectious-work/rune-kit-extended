@@ -29,6 +29,7 @@ refuses it.
 | No editing on the board | Cards are not created, changed or deleted there. The application opens its own form. |
 | No swimlanes | Rows across all columns would need a version of their own. |
 | One card at a time | Several cards cannot be moved together. |
+| New texts | An application that lists every text of the library itself has to add the new ones, or it no longer compiles. |
 
 ## Status
 
@@ -38,6 +39,13 @@ refuses it.
 | Page in the gallery | done | None |
 | Trial on the Mac and in a browser | not started | None |
 | Security test of the release | not started | None |
+
+## What you or others have to do
+
+| Who | What to do |
+|---|---|
+| Applications that list every text of the library | Add the new texts, or use the default for the rest. Going back means removing them. |
+| All others | Nothing |
 
 ## Promises
 

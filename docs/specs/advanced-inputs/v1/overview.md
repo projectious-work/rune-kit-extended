@@ -61,5 +61,6 @@ None. The questions of the draft are settled above.
 
 ## Release and rollback
 
-Hosts have to do nothing for the five inputs. A host that writes out all fields of `Locale` by hand adds the two
-separators, as `RKA-082` announced. The change is taken back by a release without the inputs; no stored data depend on it.
+`Messages` gets more fields. A host that writes out all of them ends the list with `..Messages::default()`; other hosts
+have to do nothing. `Locale` gets two fields with English defaults. The change is taken back by a release without the
+inputs; no stored data depend on it.

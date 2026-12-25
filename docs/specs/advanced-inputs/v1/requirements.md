@@ -7,7 +7,7 @@ which prevails for them.
 
 - **ADV-001** Each input SHALL show its label, marked as required by text when the host says so, its hint and its
   error text, and SHALL be disabled when the host says so or gives no handler.
-- **ADV-002** Each completed user action SHALL report one event; a refused or cancelled gesture that changes nothing
+- **ADV-002** Each completed user action SHALL report one event, typing one for each change of the text; a refused or cancelled gesture that changes nothing
   of the host SHALL report none. The view SHALL NOT change the data of the host.
 - **ADV-003** Every action SHALL be possible by keyboard, and every supplied text SHALL come from `Messages`.
 - **ADV-004** Work per frame SHALL depend on what is visible, not on the number of items.
@@ -18,7 +18,7 @@ which prevails for them.
   floating point SHALL be used, and the typed text SHALL be kept.
 - **ADV-011** If text has another character, a second decimal separator, a group separator that does not split the
   whole part into a first group of 1 to 3 digits and further groups of 3, or no digit, then it SHALL be reported as
-  invalid and SHALL give no value.
+  `NumberError::Invalid` and SHALL give no value. This is the `invalid_number` of `RKA-082` for a field.
 - **ADV-012** A number of more than 28 digits or 10 decimal places, or more places than the host allows, SHALL be
   reported, not rounded.
 - **ADV-013** A value below the least or above the greatest SHALL be reported and give no value.
@@ -49,7 +49,8 @@ which prevails for them.
 
 ## Tree
 
-- **ADV-040** The host SHALL give nodes by identity. An identity twice SHALL be refused and change nothing.
+- **ADV-040** The host SHALL give nodes by identity. An identity twice SHALL be refused with
+  `duplicate_id`, a parent that is not loaded with `unknown_id`, and both change nothing.
 - **ADV-041** When a node with unloaded children is unfolded, the tree SHALL request them once, show that it loads,
   and show a failure with a way to try again. An answer to a request that is not open SHALL change nothing.
 - **ADV-042** A search SHALL list the loaded nodes whose label matches, case ignored, each with the path to it.

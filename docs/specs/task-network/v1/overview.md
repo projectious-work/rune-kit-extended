@@ -12,6 +12,9 @@ The plan is the one of `gantt-view`. Which tasks and links are critical, the hos
 1. **Model** (`model.plan`): which tasks have a box, their layers and rows, and the lines of the links. No Rune.
 2. **View** (`view.planning`): `NetworkView` beside the Gantt view, Cargo feature `planning`.
 
+**Deviation from the architecture:** `RKA-085` asks planning views to mark items that wait for an answer. The network does
+not: it is only read, and `GanttView` marks them where they are changed. A later version can add it.
+
 **Non-goals:**
 
 - Slack, the critical path or any calculation on dates (`F-31`).
@@ -21,7 +24,8 @@ The plan is the one of `gantt-view`. Which tasks and links are critical, the hos
 
 - A user names the predecessors and successors of any task of the gallery's plan without opening another view.
 - The marks of `critical-path` are visible in the network without extra code in the host beyond handing them over.
-- A network of 2,000 tasks and 8,000 links opens and can be moved (limits of `interfaces.toml`).
+- A network of 2,000 tasks and 8,000 links has a layout, and a network of 2,000 tasks opens and can be
+  moved (tests at the limits of `interfaces.toml`).
 
 ## Assumptions and dependencies
 
@@ -63,4 +67,5 @@ None. The questions of the draft are settled above.
 
 ## Release and rollback
 
-Hosts have to do nothing: the component is new and is used only where a host asks for it. It is taken back by a release without it; no stored data depend on it.
+`Messages` gets more fields. A host that writes out all of them ends the list with `..Messages::default()`; other hosts
+have to do nothing, because the component is used only where a host asks for it. It is taken back by a release without it; no stored data depend on it.

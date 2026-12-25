@@ -5,9 +5,12 @@ plan_catalog = "docs/specs/gantt-view/v1/interfaces.toml"
 feature = "planning"
 
 [limits]
-tasks = 2000
-dependencies = 8000
+# The first two keys are the names in the error `limit_exceeded`.
+network_tasks = 2000
+network_dependencies = 8000
 crossing_passes = 4
+zooms = [0.25, 0.4, 0.6, 0.8, 1.0, 1.25, 1.5]
+list_page = 5
 
 [model_plan]
 type = "Network"

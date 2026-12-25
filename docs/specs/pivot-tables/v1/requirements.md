@@ -8,7 +8,8 @@ which prevails for them.
 - **PVT-001** A pivot SHALL be computed from a `RowSource`, the columns of the host and a `PivotLayout`, without Rune.
 - **PVT-002** A layout SHALL name the fields on rows, the fields on columns, the measures and the filters. A field
   SHALL stand at most once on rows and columns together; a measure (column and aggregate) at most once. An unknown
-  column, a repeated field, measure or row identity SHALL be an error.
+  column SHALL be refused with `unknown_id`, a repeated field, measure or row identity with `duplicate_id`, and an order by
+  a measure that the layout does not have with `invalid_domain`.
 - **PVT-003** Only rows that pass every filter SHALL count, with the rules of `data-grid` (`Filter::accepts`).
 - **PVT-004** The members of a field SHALL be its different values as `CellValue::compare` tells them apart. Missing
   values SHALL form one member of their own.
@@ -64,8 +65,10 @@ which prevails for them.
 - **PVT-032** The user SHALL change the aggregate of a measure, the order of a field and remove a filter.
 - **PVT-033** Each committed change SHALL emit `LayoutChanged` once with the new layout. A change that the model
   refuses SHALL change nothing, emit nothing and say why.
-- **PVT-034** With the feature `serde` a `PivotLayout` SHALL be stored with `schema_version`; another version SHALL be
-  the error `unsupported_version`. Filters of the host (`Custom`) are left out, as in `data-grid`.
+- **PVT-034** With the feature `serde` a `PivotLayout` SHALL be written and read in the form of `stored`. Reading a text
+  with another `schema_version` SHALL fail with an error of the format that names the version, whatever its other fields.
+  A `PivotLayout` whose `schema_version` the host set to another value SHALL be refused with `unsupported_version`. Filters
+  of the host (`Custom`) are left out, as in `data-grid`.
 
 ## Quality
 

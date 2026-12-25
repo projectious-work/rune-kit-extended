@@ -11,7 +11,7 @@ to hold, and how much room the others have. The network of tasks shows the resul
 |---|---|---|
 | Tasks that decide the end | Found by hand | Calculated and marked |
 | Room of the other tasks | Unknown | Stated in words for each task, for example in days |
-| Dates that contradict a dependency | Not noticed | Listed |
+| Dates that contradict a dependency | Reported only for a change that is being proposed | Listed for the whole plan |
 
 ## What it looks like
 
@@ -25,14 +25,15 @@ to hold, and how much room the others have. The network of tasks shows the resul
 | Delays count working time | "Two days after" a Friday ends after Tuesday. The Gantt editing still counts plain days, so the two can differ. |
 | No date is moved | The library only calculates; it does not reschedule. |
 | Not shown in the Gantt chart yet | The marks appear in the network of tasks; the Gantt chart follows in a later version. |
+| New texts | An application that lists every text of the library itself has to add the new ones, or it no longer compiles. |
 
 ## Terms and idea explained
 
 - **Critical path:** the chain of tasks that decides when the plan ends. If one of them takes a day longer, the end moves by a day.
 - **Slack:** the time by which a task may slip without moving the end.
 
-Example: the release waits for "Interface" (six days) and for "Copy text" (two days), and both can start on the same day. Then
-"Interface" is critical, and "Copy text" has four days of slack.
+Example: a move waits for "Paint the rooms" (six days) and for "Order the van" (two days), and both can start on the same day.
+Then painting is critical, and ordering the van has four days of slack.
 
 ## Status
 
@@ -42,6 +43,13 @@ Example: the release waits for "Interface" (six days) and for "Copy text" (two d
 | Page in the gallery | done | None |
 | Trial on the Mac and in a browser | not started | None |
 | Security test of the release | not started | None |
+
+## What you or others have to do
+
+| Who | What to do |
+|---|---|
+| Applications that list every text of the library | Add the new texts, or use the default for the rest. Going back means removing them. |
+| All others | Nothing |
 
 ## Promises
 

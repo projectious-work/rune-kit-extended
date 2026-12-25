@@ -10,7 +10,8 @@ which prevails for them. Refines `RKE-044`, `RKA-056` and `RKA-060`.
   (in a graph: Shift and arrows) SHALL pan.
 - **DGM-003** A drag SHALL pan, a double click SHALL fit, Ctrl or Cmd with the wheel or a pinch SHALL zoom.
 - **DGM-004** New data of the same drawn size SHALL keep the zoom and pan; otherwise the view SHALL fit.
-- **DGM-005** Zoom and pan SHALL NOT report events.
+- **DGM-005** Zoom and pan SHALL NOT report events; the host can read the scale. This deviates from `RKA-065`: like the
+  scroll position of a document, the view is no state that a host keeps.
 
 ## Diagram view
 
@@ -27,8 +28,8 @@ which prevails for them. Refines `RKE-044`, `RKA-056` and `RKA-060`.
 
 - **DGM-020** The view SHALL show nodes at the positions of the host and a line with a direction for each link. It
   SHALL NOT change the host's data.
-- **DGM-021** A duplicate identity, a link to an unknown node or a position that is not finite or beyond 10,000,000
-  SHALL be refused with an error of `model.base`; the view then keeps what it showed.
+- **DGM-021** An identity that occurs twice SHALL be refused with `duplicate_id`, a link to an unknown node with
+  `unknown_id`, a position that is not finite with `non_finite`, and one beyond 10,000,000 with `invalid_domain`; the view then keeps what it showed.
 - **DGM-022** A press on a node or on the middle of a link SHALL select it. Each change of the selection by the user
   SHALL report one event; Enter, or a press on the selected one, SHALL report one activation.
 - **DGM-023** By keyboard: from a node, Right and Left select its first outgoing or incoming link; from a link, Up and

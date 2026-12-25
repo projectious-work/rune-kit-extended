@@ -44,6 +44,8 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- `Messages` and `DocumentLimits` have more fields. An application that writes out all fields of one of them no longer
+  compiles; end the list with `..Messages::default()` or `..DocumentLimits::default()`.
 - The notes of 0.1.0 are grouped by area, without the corrections made before that first release.
 - Documentation: new pages for reference and troubleshooting. Pages that still called the library unreleased are
   corrected.

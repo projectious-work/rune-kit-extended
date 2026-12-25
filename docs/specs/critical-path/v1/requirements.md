@@ -62,8 +62,9 @@ which prevails for them.
 
 - **CRP-050** The result SHALL give `Critical` marks: the critical tasks without children, on request also the nearly
   critical ones, the critical links and the tasks at their ends.
-- **CRP-051** The library SHALL give the slack of a task as a text of `Messages`, amounts in the largest unit that
-  holds them exactly.
+- **CRP-051** The library SHALL give the slack of a task as a text of `Messages`, amounts in the largest unit of
+  days, hours and minutes that holds them exactly, a day being 24 hours of working time, also where the calendar states
+  shorter hours.
 
 ## Quality
 

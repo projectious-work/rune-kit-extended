@@ -4,24 +4,59 @@ architecture_catalog = "docs/specs/rune-kit-extended-architecture/v4/interfaces.
 cargo_feature = "charts-network"
 
 [limits]
-hierarchy_items = 10000
-hierarchy_depth = 32
+# The keys are the names in the error `limit_exceeded`, except `rings`, which bounds the picture.
+"hierarchy.items" = 10000
+"hierarchy.depth" = 32
 rings = 4
-flow_nodes = 500
-flow_links = 2000
-flow_layers = 32
+"flow.nodes" = 500
+"flow.links" = 2000
+"flow.layers" = 32
+
+[smallest_sizes]
+treemap = "side of a square: space.section of the design layer"
+sunburst = "arc length: space.section, but at most half of the first ring's circle"
+sankey = "width of a link: shape.line of the design layer"
 
 [model]
 module = "model.chart"
-types = ["HierarchyItem", "Hierarchy", "HierarchyNode", "Amount", "Part", "Tile", "Sector", "FlowNode", "FlowLink", "FlowGraph", "FlowLayout", "Ribbon", "NodeBox"]
-functions = ["treemap(&Hierarchy, focus, size, least, band)", "sunburst(&Hierarchy, focus, radii, least)", "flow_layout(&FlowGraph, size, FlowSizes)"]
+hierarchy = [
+  "HierarchyItem { id, parent: Option<Id>, title, value: Option<f64> }, new(id, title).parent(id).value(f64)",
+  "Hierarchy::new(Vec<HierarchyItem>) -> Result<Hierarchy, ModelError>; nodes(), find(&Id), children(focus), total(focus), size_of(Part), parts(focus), path(at), below(focus)",
+  "HierarchyNode { item, parent, children, depth, total, parts, difference: Option<f64> }, amount(), rest(), is_group()",
+  "Amount::{Value(f64), Missing, Negative(f64), NotFinite}, of(Option<f64>), size()",
+  "Part::{Node(usize), Rest(usize), Other { parent, count }}; Rest is \"Not assigned\"",
+  "Tile { part, rect: [x, y, width, height], value, level, group }", "Sector { part, turn: [from, to], ring, value, group }",
+  "treemap(&Hierarchy, focus, size, least, band) -> Vec<Tile>", "sunburst(&Hierarchy, focus, radii, least) -> Vec<Sector>",
+]
+flow = [
+  "FlowNode { id, title }, new(id, title)", "FlowLink { from, to, value: Option<f64> }, new(from, to, value)",
+  "FlowGraph::new(Vec<FlowNode>, Vec<FlowLink>) -> Result<FlowGraph, ModelError>; nodes() -> &[NodeFacts], links() -> &[LinkFacts], find(&Id)",
+  "NodeFacts { node, inflow, outflow, layer, linked }, size(), difference()", "LinkFacts { from, to, amount: Amount }",
+  "FlowSizes { node, gap, least }", "FlowLayout { nodes: Vec<NodeBox>, ribbons: Vec<Ribbon>, scale, widened, crossings }",
+  "NodeBox { node, rect }", "Ribbon { link, width, edge }", "flow_layout(&FlowGraph, size, FlowSizes) -> FlowLayout",
+]
+
+[errors]
+codes = ["duplicate_id", "unknown_id", "dependency_cycle", "limit_exceeded", "overflow"]
 
 [view]
 module = "view.charts"
-types = ["HierarchyChart", "HierarchyState", "HierarchyEvent", "HierarchyKind", "SankeyChart", "SankeyState", "SankeyEvent", "FlowItem"]
+hierarchy = [
+  "HierarchyState::new(key, title, Hierarchy); data(), set_data(Hierarchy), focus_id(), set_focus(Option<&Id>) -> bool, kind(), set_kind(kind), shows_table(), set_table(bool), current() -> Option<Id>",
+  "HierarchyKind::{Treemap, Sunburst}",
+  "HierarchyChart::new(get, get_mut).data(Loadable<()>).on_event(Fn(&mut S, HierarchyEvent, &mut Tx)).build(&S, &Kit)",
+]
+sankey = [
+  "SankeyState::new(key, title, FlowGraph); graph(), set_graph(FlowGraph), current() -> Option<FlowItem>, shows_table(), set_table(bool)",
+  "FlowItem::{Node(Id), Link(usize)}",
+  "SankeyChart::new(get, get_mut).data(Loadable<()>).on_event(Fn(&mut S, SankeyEvent, &mut Tx)).build(&S, &Kit)",
+]
 hierarchy_events = ["FocusChanged(Option<Id>)", "KindChanged(HierarchyKind)", "Activated(Id)", "TableToggled(bool)"]
 sankey_events = ["Activated(FlowItem)", "TableToggled(bool)"]
 messages = "fields of Messages that begin with net_"
+
+[stories]
+ids = ["charts.hierarchy.treemap", "charts.sankey.flow"]
 
 [keys]
 hierarchy = "Left/Up previous part, Right/Down next, Home/End first/last, Enter open or activate, Backspace/Escape back, V other picture, T table"

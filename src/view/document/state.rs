@@ -354,6 +354,20 @@ mod tests {
         }
     }
 
+    // `DOC-007`: without the feature a diagram is code like any other.
+    #[cfg(not(feature = "diagrams"))]
+    #[test]
+    fn doc007_without_diagrams_a_long_one_is_only_code() {
+        let limits = DocumentLimits {
+            diagram_bytes: 20,
+            ..DocumentLimits::default()
+        };
+        let mut state = DocumentState::new("d");
+        let source = format!("```mermaid\npie\n{}\n```\n", "x".repeat(40));
+        state.set_source(source.clone(), &limits).unwrap();
+        assert_eq!(state.source(), source);
+    }
+
     #[test]
     fn doc012_the_marks_stay_few_however_many_matches_there_are() {
         let mut state = DocumentState::new("d");

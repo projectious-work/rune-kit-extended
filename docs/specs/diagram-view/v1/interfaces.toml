@@ -19,6 +19,15 @@ methods = ["set_data(Vec<GraphNode>, Vec<GraphLink>) -> Result<(), ModelError>",
 events = "GraphEvent::{Selected(Option<GraphItem>), Activated(GraphItem)}, non_exhaustive"
 view = ["GraphView::new(label, get, get_mut)", "on_event(Fn(&mut S, GraphEvent, &mut Tx))", "node_size([width, height])", "list(bool)", "data(Loadable<()>)", "build(&S, &Kit) -> El"]
 
+[errors]
+codes = ["limit_exceeded (limit diagram_bytes)", "duplicate_id", "unknown_id", "non_finite", "invalid_domain"]
+
+[values]
+scale = "0.05 to 8; one step is a factor of the square root of 2"
+pan = "one arrow key pans by the pan step of the design layer"
+list_page = 8
+select_unknown = "select() with an item that is not there clears the selection"
+
 [keys]
 both = "+, -: zoom. 0: fit. 1: actual size. Shift+arrows: pan"
 diagram = "Arrows: pan"

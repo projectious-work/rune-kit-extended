@@ -11,7 +11,8 @@ which prevails for them.
 - **CPA-002** Intervals of one day that are empty, end after midnight, or overlap or touch each other SHALL be refused
   with `invalid_interval`. A shift over midnight is one interval on each of its two days.
 - **CPA-003** An exception SHALL win over weekday and holiday: none is a day off, any interval makes the date a
-  working day.
+  working day. Hours that are stated for a day of the week on which the calendar
+  does not work SHALL have no effect.
 - **CPA-004** A calendar without stated hours and exceptions SHALL behave as before; a working day without stated hours
   is worked for the whole day.
 - **CPA-005** The library SHALL give the capacity of a date in minutes, the working minutes between two instants and
@@ -38,7 +39,9 @@ which prevails for them.
   that of the rules) states for the date, else the minutes per day of the resource, times the percent of the
   allocation that holds on that date (100 without one).
 - **CPA-023** An allocation SHALL be 0 to 1,000 percent over a period that is not empty; periods of one resource SHALL
-  not overlap.
+  not overlap. A higher percent SHALL be refused with `invalid_units`, an empty or overlapping period with
+  `invalid_interval`, and a resource that the plan does not have with `unknown_id`. A group that occurs twice, or a member
+  twice in it, SHALL be refused with `duplicate_id`, an unknown member with `unknown_id`.
 - **CPA-024** A resource is over-allocated on a day if its load, rounded down to whole minutes, exceeds its capacity. A
   range, and a group, is over-allocated if one of its days and members is, whatever their sums; the excess SHALL not be
   reduced by room elsewhere.
@@ -46,7 +49,9 @@ which prevails for them.
   over-allocation those on the over-allocated days only.
 - **CPA-026** The capacity, load and excess of days SHALL add up to those of weeks and months, and those of the members
   to those of a group.
-- **CPA-027** An analysis of more than 2,000,000 days of assignments SHALL be refused with `limit_exceeded`.
+- **CPA-027** The analysis SHALL count for each assignment all days from the first to the last of its task, days off
+  included. More than 2,000,000 of them together SHALL be refused with `limit_exceeded` and the name
+  `capacity_load_days`.
 
 ## View
 

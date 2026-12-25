@@ -17,7 +17,7 @@ Users look at a Mermaid diagram or a graph of nodes and links that the host supp
 
 ## Success criteria
 
-- The Mermaid diagrams of this repository's own documentation are drawn, or shown as text with a reason.
+- Every diagram of the gallery page is drawn, or shown as text with a reason.
 - A user finds and follows a link of the graph of the gallery page by keyboard alone (journey J3).
 - No text, whatever it holds, stops the application (tests with hostile texts).
 
@@ -38,7 +38,7 @@ Approving this version settles these questions as written:
 | Question | Decision |
 |---|---|
 | Rune Kit's node graph instead of an own `GraphView`? | Own view until Rune's texts can be replaced and links need no ports |
-| Are zoom and pan events? | No; transient view state, like the scroll position of `document-viewer@v1` |
+| Are zoom and pan events? (deviates from `RKA-065`) | No; transient view state, like the scroll position of `document-viewer@v1` |
 | `diagram_bytes` for Mermaid fences in `DocumentView`? Rune draws them when `diagrams` is on | Add the check in `document-viewer@v2` |
 | The wheel in the graph view zooms, in the diagram view it pans | Keep, until Rune tells a view about a live pan |
 | Text of skipped Mermaid lines | Not reported: Rune draws the rest and does not say which lines it skipped |
@@ -57,4 +57,5 @@ None. The questions of the draft are settled above.
 
 ## Release and rollback
 
-Hosts have to do nothing: the component is new and is used only where a host asks for it. It is taken back by a release without it; no stored data depend on it.
+`Messages` gets more fields. A host that writes out all of them ends the list with `..Messages::default()`; other hosts
+have to do nothing, because the component is used only where a host asks for it. It is taken back by a release without it; no stored data depend on it.
