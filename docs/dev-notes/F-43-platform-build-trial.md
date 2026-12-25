@@ -53,3 +53,22 @@ or a Windows machine.
 | 2026-12-22 | beb96e7cb537 | aarch64-unknown-linux-gnu | x86_64-apple-darwin | ok 135.3 s | skip | skip | build | this host cannot link or run it |
 | 2026-12-22 | beb96e7cb537 | aarch64-unknown-linux-gnu | x86_64-pc-windows-msvc | ok 167.2 s | skip | skip | build | this host cannot link or run it |
 | 2026-12-22 | beb96e7cb537 | aarch64-unknown-linux-gnu | wasm32-unknown-unknown | ok 136.6 s | ok 1822.5 s | skip | build | headless: no web test runner |
+| 2026-12-25 | 43b456c88b0b | x86_64-unknown-linux-gnu | x86_64-unknown-linux-gnu | ok 103.8 s | ok 164.7 s | ok 756.8 s | headless | — |
+| 2026-12-25 | 43b456c88b0b | x86_64-unknown-linux-gnu | aarch64-unknown-linux-gnu | ok 68.7 s | ok 110.3 s | skip | build | headless: this host cannot run it |
+| 2026-12-25 | 43b456c88b0b | x86_64-unknown-linux-gnu | aarch64-apple-darwin | ok 70.2 s | skip | skip | build | this host cannot link or run it |
+| 2026-12-25 | 43b456c88b0b | x86_64-unknown-linux-gnu | x86_64-apple-darwin | ok 71.3 s | skip | skip | build | this host cannot link or run it |
+| 2026-12-25 | 43b456c88b0b | x86_64-unknown-linux-gnu | x86_64-pc-windows-msvc | ok 79.7 s | skip | skip | build | this host cannot link or run it |
+| 2026-12-25 | 43b456c88b0b | x86_64-unknown-linux-gnu | wasm32-unknown-unknown | ok 83.6 s | ok 113.6 s | skip | build | headless: no web test runner |
+
+## 2026-12-25 The components of E1 to E3 before v0.1.0
+
+**Roadmap item:** F-43, specification `platform-build-trial@v1`. **Reader:** whoever prepares the release.
+
+The rows of 2026-12-25 above are the first with the components of E1 to E3 and Rune at `6e57ad774e94`, run in a
+cloud container (Linux, x86_64, 4 cores): 10 steps passed, none failed, 8 were skipped. Other builds ran at the same
+time, so the times are no measurements. The rows of the owner's Mac are still missing.
+
+The slow tests of the checks (`cargo test -p xtask -- --ignored`) pass except `build_with_ld_lld_on_path_uses_it`
+(`WSC-010`). On x86_64 an `ld.lld` on the `PATH` is not started by the build; PR #61 names the reason: `rustc` puts its own
+`lld` first. The binary is linked with `lld` all the same. The correction needs a new version of
+`workspace-and-checks`. Both linker tests also need a `PATH` whose folder with `cc` has no `ld.lld`.

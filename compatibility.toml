@@ -34,12 +34,12 @@ architecture = "x86_64"
 graphics = "Vulkan"
 rune_features = []
 tier = "supported"
-level = "build"
+level = "headless"
 result = "passed"
 linked = true
-date = 2026-12-22
+date = 2026-12-25
 version = "0.0.0"
-host = "Linux development container, aarch64"
+host = "Linux cloud container, x86_64"
 
 [[platform]]
 target = "aarch64-unknown-linux-gnu"
@@ -54,6 +54,7 @@ linked = true
 date = 2026-12-22
 version = "0.0.0"
 host = "Linux development container, aarch64"
+note = "tested with an older Rune revision; at this one it was built on 2026-12-25, not tested"
 
 [[platform]]
 target = "aarch64-apple-darwin"
@@ -65,9 +66,9 @@ tier = "supported"
 level = "build"
 result = "passed"
 linked = false
-date = 2026-12-22
+date = 2026-12-25
 version = "0.0.0"
-host = "Linux development container, aarch64"
+host = "Linux cloud container, x86_64"
 
 [[platform]]
 target = "x86_64-apple-darwin"
@@ -79,9 +80,9 @@ tier = "supported"
 level = "build"
 result = "passed"
 linked = false
-date = 2026-12-22
+date = 2026-12-25
 version = "0.0.0"
-host = "Linux development container, aarch64"
+host = "Linux cloud container, x86_64"
 
 [[platform]]
 target = "x86_64-pc-windows-msvc"
@@ -93,9 +94,9 @@ tier = "supported"
 level = "build"
 result = "passed"
 linked = false
-date = 2026-12-22
+date = 2026-12-25
 version = "0.0.0"
-host = "Linux development container, aarch64"
+host = "Linux cloud container, x86_64"
 
 [[platform]]
 target = "wasm32-unknown-unknown"
@@ -107,9 +108,9 @@ tier = "supported"
 level = "build"
 result = "passed"
 linked = true
-date = 2026-12-23
+date = 2026-12-25
 version = "0.0.0"
-host = "Linux development container, aarch64"
+host = "Linux cloud container, x86_64"
 note = "the gallery example was built; WebGPU drawing is not inspected yet"
 
 [[platform]]
@@ -122,7 +123,7 @@ tier = "supported"
 level = "build"
 result = "passed"
 linked = true
-date = 2026-12-23
+date = 2026-12-25
 version = "0.0.0"
-host = "Linux development container, aarch64"
-note = "the gallery example was built; it also ran in headless Chromium 161"
+host = "Linux cloud container, x86_64"
+note = "the gallery example was built; every page also opened in headless Chromium"
