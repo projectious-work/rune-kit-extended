@@ -341,7 +341,7 @@ groups:
         target: "v0.3.0"
         specs: [color-themes@v1]
         dependencies: [F-04, F-44]
-      - id: F-60
+      - id: F-65
         title: projectious.work theme and kitchen sink
         summary: Users can choose the projectious.work theme in every component, and the gallery shows Rune's standard components beside those of this library.
         status: planned

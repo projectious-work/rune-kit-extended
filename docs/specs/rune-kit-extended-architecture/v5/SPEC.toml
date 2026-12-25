@@ -4,5 +4,5 @@ version = 5
 status = "draft"
 supersedes = "rune-kit-extended-architecture@v4"
 basis = ["rune-kit-extended@v4"]
-roadmap = ["F-60"]
+roadmap = ["F-65"]
 decisions = ["ADR-0001", "ADR-0002", "ADR-0003", "ADR-0004", "ADR-0005", "ADR-0006", "ADR-0007", "ADR-0008", "ADR-0009"]

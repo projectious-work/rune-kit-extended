@@ -4,4 +4,4 @@ version = 4
 status = "draft"
 supersedes = "gallery-application@v3"
 basis = ["rune-kit-extended-architecture@v5"]
-roadmap = ["F-44", "F-60"]
+roadmap = ["F-44", "F-65"]

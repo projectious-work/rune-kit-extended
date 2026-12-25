@@ -3,5 +3,5 @@ kind = "feature"
 version = 1
 status = "draft"
 basis = ["rune-kit-extended-architecture@v5"]
-roadmap = ["F-60"]
+roadmap = ["F-65"]
 decisions = ["ADR-0009"]
