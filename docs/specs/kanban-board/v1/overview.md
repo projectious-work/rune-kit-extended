@@ -6,7 +6,7 @@ Non-normative. Requirements (`KAN-NNN`) are in `requirements.md`; names in `inte
 
 Users move cards between columns by pointer or keyboard, and the application decides about each move.
 
-## Scope
+## Scope and non-goals
 
 Module `view.patterns`, Cargo feature `patterns`: a board of host-owned columns and cards, a selection, moving a card
 within and between columns, work-in-progress limits shown in text, pending and refused moves.
@@ -17,10 +17,23 @@ board uses, and the roadmap gives F-39 only the dependency F-06 (navigation and 
 `model.*` module for boards either, so the board's data and move rules are plain Rust beside the view, in
 `view/patterns/kanban/model.rs`, without any Rune type.
 
-Not in scope: editing, creating or deleting cards and columns; swimlanes; moving columns; moving several cards;
+**Non-goals:** editing, creating or deleting cards and columns; swimlanes; moving columns; moving several cards;
 filtering; collapsing columns.
 
-## Design notes
+## Success criteria
+
+- A host shows its board and answers a proposed move with fewer than 200 lines of its own code; the page `board` of the
+  gallery is the measure.
+- Every move that is possible with the pointer is possible with keys and with buttons (journeys J2 and J3).
+- The owner moves a card on the gallery page on the Mac without reading instructions beyond the line on the page.
+
+## Assumptions and dependencies
+
+- `navigation-and-states` (F-06) is frozen and built; its presets show a board without data.
+- The host owns columns and cards, has at most about 20 columns, and answers each proposal.
+- Rune reports pointer capture and scrolling as in the pinned revision.
+
+## Decisions and alternatives
 
 - **As `gantt-editing`:** one action, one proposal; `accept` and `reject` by number; editing is off until the host turns
   it on; locked items; a mode for keys with buttons that do the same, so that no action needs a drag (WCAG 2.2, 2.5.7).
@@ -30,13 +43,29 @@ filtering; collapsing columns.
 - **Cards have one height**, so that only the visible ones are built and a pointer position gives a place without
   measuring.
 
-## Open questions for the owner
+Approving this version settles these questions as written:
 
-| No. | Question | Proposal until answered |
+| Question | Decision |
+|---|---|
+| Editing a card on the board? | Not in v1; the host opens its own form for the selected card |
+| Swimlanes? | Not in v1; they change the geometry and the keys and need a version of their own |
+| A later architecture version: a module `model.board` for the data and rules? | Yes, when the architecture is next revised |
+| Columns are all built, cards only where visible. Virtualize columns too? | Not until a host has more columns than about 20 |
+| May a card with an open proposal be moved again? | No, until the host answers (as `gantt-editing`) |
+| Scroll by itself while a drag rests at an edge? | v1 scrolls only while the pointer moves there; a timer needs an animation hook |
+
+## Risks
+
+| Risk | Level | Response |
 |---|---|---|
-| K1 | Editing a card on the board? | Not in v1; the host opens its own form for the selected card |
-| K2 | Swimlanes? | Not in v1; they change the geometry and the keys and need a version of their own |
-| K3 | A later architecture version: a module `model.board` for the data and rules? | Yes, when the architecture is next revised |
-| K4 | Columns are all built, cards only where visible. Virtualize columns too? | Not until a host has more columns than about 20 |
-| K5 | May a card with an open proposal be moved again? | No, until the host answers (as `gantt-editing`) |
-| K6 | Scroll by itself while a drag rests at an edge? | v1 scrolls only while the pointer moves there; a timer needs an animation hook |
+| A host takes the lock of a card for a permission and does not check moves itself | medium | The security section says that the host authorizes each proposal |
+| A board with many columns becomes slow, because all columns are built | low | The limit of about 20 columns is stated; columns can be virtualized later without a new interface |
+| Moving a card to a far column needs several drags, because the board scrolls only while the pointer moves | low | Keys and buttons reach every column |
+
+## Open points
+
+None. The questions of the draft are settled above.
+
+## Release and rollback
+
+Hosts have to do nothing: the component is new and is used only where a host asks for it. It is taken back by a release without it; no stored data depend on it.

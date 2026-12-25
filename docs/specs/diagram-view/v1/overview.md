@@ -1,32 +1,60 @@
 # diagram-view: overview (feature, v1)
 
-Basis: `rune-kit-extended-architecture@v3`. Roadmap: F-23.
+Basis: `rune-kit-extended-architecture@v4`. Roadmap: F-23.
 
-## Purpose
+## Goal
 
 Users look at a Mermaid diagram or a graph of nodes and links that the host supplies, and zoom, pan and fit it
 (`RKE-044`). Mermaid text can come from anyone.
 
-## Scope
+## Scope and non-goals
 
-| In | Out |
+| In scope | Non-goal |
 |---|---|
 | `DiagramView`: Mermaid text drawn by Rune's renderer | Editing diagrams or graphs |
 | `GraphView`: nodes and links by identity, positions from the host | Automatic layout (F-28) |
 | Zoom, pan, fit and 100% by pointer, buttons and keyboard | Fences inside documents (`document-viewer@v1` is frozen) |
 
-## Approach
+## Success criteria
+
+- The Mermaid diagrams of this repository's own documentation are drawn, or shown as text with a reason.
+- A user finds and follows a link of the graph of the gallery page by keyboard alone (journey J3).
+- No text, whatever it holds, stops the application (tests with hostile texts).
+
+## Assumptions and dependencies
+
+- Rune's Mermaid renderer of the pinned revision draws the diagram; what it cannot draw cannot be drawn here.
+- The host gives positions for the nodes of a graph; automatic layout is a later feature (F-28).
+- The Cargo feature `diagrams` is on.
+
+## Decisions and alternatives
 
 Module `view.graph`, feature `diagrams`. Both views use Rune Kit's zoom and pan state and pane (`ZoomPan`, `Canvas`),
 with one set of buttons and keys. Rune's Mermaid renderer parses and lays out; the view bounds the text before that.
 `GraphView` is its own read-only view: Rune's node graph is an editor with English texts and ports.
 
-## Open questions
+Approving this version settles these questions as written:
 
-| ID | Question | Recommendation |
+| Question | Decision |
+|---|---|
+| Rune Kit's node graph instead of an own `GraphView`? | Own view until Rune's texts can be replaced and links need no ports |
+| Are zoom and pan events? | No; transient view state, like the scroll position of `document-viewer@v1` |
+| `diagram_bytes` for Mermaid fences in `DocumentView`? Rune draws them when `diagrams` is on | Add the check in `document-viewer@v2` |
+| The wheel in the graph view zooms, in the diagram view it pans | Keep, until Rune tells a view about a live pan |
+| Text of skipped Mermaid lines | Not reported: Rune draws the rest and does not say which lines it skipped |
+
+## Risks
+
+| Risk | Level | Response |
 |---|---|---|
-| D1 | Rune Kit's node graph instead of an own `GraphView`? | Own view until Rune's texts can be replaced and links need no ports |
-| D2 | Are zoom and pan events? | No; transient view state, like the scroll position of `document-viewer@v1` |
-| D3 | `diagram_bytes` for Mermaid fences in `DocumentView`? Rune draws them when `diagrams` is on | Add the check in `document-viewer@v2` |
-| D4 | The wheel in the graph view zooms, in the diagram view it pans | Keep, until Rune tells a view about a live pan |
-| D5 | Text of skipped Mermaid lines | Not reported: Rune draws the rest and does not say which lines it skipped |
+| Rune draws only some kinds of Mermaid diagrams | medium | Other kinds are shown as text with a message, and nothing is lost |
+| Rune skips lines it does not understand without saying so | medium | Stated in the summary; the text of the diagram is part of its description |
+| A hostile diagram takes much time | low | The length is checked before reading; Rune limits items to 400 and nesting to 8 |
+
+## Open points
+
+None. The questions of the draft are settled above.
+
+## Release and rollback
+
+Hosts have to do nothing: the component is new and is used only where a host asks for it. It is taken back by a release without it; no stored data depend on it.

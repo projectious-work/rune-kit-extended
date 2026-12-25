@@ -10,7 +10,9 @@ which prevails for them.
 - **CRP-010** The rules SHALL be a work calendar, an optional as-of day and a threshold in minutes of working time
   for nearly critical tasks, 0 for none.
 - **CRP-011** Durations, lags, leads and slack SHALL count working time only: each working day is 24 hours of wall
-  clock time of the zone, other days take none. A change of the clock adds nothing. The duration of a task SHALL be
+  clock time of the zone, other days take none. Where the calendar states working hours (`capacity-analysis@v1`),
+  timed tasks count only the time within them (`CPA-010`) and tasks of days keep their days (`CPA-011`). A change of the
+  clock adds nothing. The duration of a task SHALL be
   the working time between its dates, which MAY be none.
 - **CRP-012** The start that a task is given SHALL be its earliest possible start. A task of days SHALL start and
   end at midnight: a bound within a day moves it to the next working day.
@@ -62,6 +64,15 @@ which prevails for them.
   critical ones, the critical links and the tasks at their ends.
 - **CRP-051** The library SHALL give the slack of a task as a text of `Messages`, amounts in the largest unit that
   holds them exactly.
+
+## Quality
+
+- **Functional suitability (correctness):** in every tested plan, a delay by the total slack moves the end by 0 minutes
+  (`CRP-022`).
+- **Performance efficiency (time behaviour):** the work grows linearly with tasks plus dependencies; 10,000 tasks are
+  calculated in a test (`CRP-041`).
+- **Reliability (fault tolerance):** cycles, empty calendars and impossible times give one of 3 errors, never a result
+  (`CRP-040`).
 
 ## Security and data
 

@@ -17,3 +17,17 @@
 
 1. A cycle through a summary, a calendar without work and a time beyond the calendar are refused; 10,000 tasks are
    calculated (`CRP-040`, `CRP-041`).
+
+## Verification
+
+| Requirements | Method | Proof |
+|---|---|---|
+| `CRP-001` | test | J3 |
+| `CRP-010` to `CRP-014` | test | Model tests with weekends, holidays, clock changes and progress |
+| `CRP-020` to `CRP-024` | test | J1, model tests with plans calculated by hand |
+| `CRP-025` | test | J3 |
+| `CRP-030` to `CRP-032` | test | J4, model tests of summary tasks |
+| `CRP-040` | test | J4 |
+| `CRP-041` | analysis | Review of the passes; J4 calculates 10,000 tasks |
+| `CRP-050`, `CRP-051` | test | J1 and J2 |
+| `CRP-050` | demonstration | The page `network` of the gallery |

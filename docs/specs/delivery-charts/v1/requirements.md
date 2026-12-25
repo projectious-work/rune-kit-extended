@@ -58,6 +58,15 @@ Normative, *EARS* style. IDs `DLV-NNN` are unique in this slug and never reused.
 - **DLV-043** All texts SHALL come from `Messages`, all colors from tokens or the `Kit`.
 - **DLV-044** The report SHALL be available as a list of text lines.
 
+## Quality
+
+- **Functional suitability (correctness):** the values of the sprint of J1 equal the values computed by hand, with a
+  difference of 0 (`DLV-010` to `DLV-013`).
+- **Performance efficiency (capacity):** 100,000 records and a range of 3,660 days are accepted; one more is refused
+  (`DLV-050`).
+- **Interaction capability (accessibility):** 100 % of the values can be read in a table and by keyboard (`DLV-040`,
+  `DLV-041`).
+
 ## Security and data
 
 - **DLV-050** More than 100,000 records or a range of more than 3,660 days SHALL give `limit_exceeded`. A repeated

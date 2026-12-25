@@ -23,3 +23,14 @@
 
 1. During a drag the host deletes the card, removes the target column or the neighbor: a message, no `Proposed`
    (`KAN-032`). A proposal of a deleted card is gone.
+
+## Verification
+
+| Requirements | Method | Proof |
+|---|---|---|
+| `KAN-001` to `KAN-003` | test | J1, model tests of the board |
+| `KAN-010` to `KAN-013` | test | J1, view tests with the tree of names |
+| `KAN-020` to `KAN-025` | test | J2 and J3 |
+| `KAN-030` to `KAN-032` | test | J2 and J4 |
+| `KAN-040`, `KAN-041` | test | J1 and J2 |
+| `KAN-010`, `KAN-022`, `KAN-031` | demonstration | The page `board` of the gallery |

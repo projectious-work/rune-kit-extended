@@ -1,0 +1,37 @@
+# Interface catalog of capacity-analysis (feature v1). All items are additive.
+catalog_version = 1
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v4/interfaces.toml"
+plan_catalog = "docs/specs/planning-views/v1/interfaces.toml"
+feature = "planning"
+
+[model_time]
+interval = "WorkInterval { start: u16, end: u16 } in minutes after midnight; new(start, end), minutes()"
+calendar_added = ["hours(self, &[WorkInterval]) -> Result<WorkCalendar, ModelError>", "hours_on(self, Weekday, &[WorkInterval]) -> Result", "exception(self, Date, &[WorkInterval]) -> Result", "exceptions()", "has_hours()", "intervals_of(Weekday)", "intervals_on(Date)", "stated_minutes(Date) -> Option<u32>", "minutes_on(Date) -> u32", "working_minutes(&Zone, Instant, Instant) -> i64", "add_working_minutes(&Zone, Instant, i64) -> Result<Instant, ModelError>"]
+work_time = "WorkTime::new(&WorkCalendar); calendar(), working(wall_ms) -> position, start_of(position), finish_of(position), days_before(position), day_of(count), position_of_day(count)"
+
+[model_plan]
+rules = "CapacityRules { calendar: WorkCalendar, allocations: Vec<Allocation>, groups: Vec<Group> }, Default; Allocation { resource: Id, percent: u32, from: Date, to: Date }; Group { id: Id, name: String, resources: Vec<Id> }"
+analysis = "Capacity::new(&Plan, &Zone, &CapacityRules); lines() -> &[Line { key: LineKey, name, members }], line_of(&LineKey), day_capacity(resource, day), figures(line, from, to) -> Figures, over_days(line, from, to) -> Vec<OverDay>, all_over(line), causes(&Plan, line, from, to), over_causes(&Plan, line, from, to) -> Vec<Cause>, without_days(line), first_day()"
+figures = "Figures { capacity, load, excess: thousandths of a minute, over_days }; permille(), is_over(), is_hidden()"
+over_day = "OverDay { day, resource, load, capacity }"
+line = "LineKey::{Group(Id), Resource(Id)}"
+period = "Period::{Day, Week (default), Month}; start(day, first_weekday), step(start, by)"
+constants = ["MOST_LOAD_DAYS"]
+
+[errors]
+codes = ["invalid_interval", "invalid_units", "unknown_id", "duplicate_id", "limit_exceeded", "overflow"]
+
+[view_planning]
+state = "CapacityState::new(key, plan, zone, rules) -> Result; set_data(plan, rules) -> Result, plan(), rules(), capacity(), period(), mode(), current(), selection() -> Option<(&LineKey, Date)>, show(Date), go_to(&Id) -> bool"
+view = "CapacityView::new(name, get, get_mut) with today, data, format_date, on_event, build(&S, &Kit)"
+events = "CapacityEvent::{Selected { line, from, to }, Cleared, Scrolled(Date), PeriodChanged(Period), ModeChanged(CapacityMode), CurrentChanged(Id), Activated(Id)}"
+modes = "CapacityMode::{Histogram, Table}"
+
+[stories]
+ids = ["planning.capacity.week"]
+
+[keys]
+capacity = "Left, Right: period. Up, Down, PageUp, PageDown: rows (in the table Up, Down: period; PageUp, PageDown: row). Home, End: first and last shown period. Shift+Left, Shift+Right: time. D, W, M: period. N, P: next and previous over-allocation. T: today. Enter: to the tasks. Escape: clear the selection"
+
+[message_fields]
+fields = "every field of Messages that starts with capacity_; the view shares gantt_day, gantt_week, gantt_month, gantt_today and the plan_ texts with planning-views@v1"

@@ -59,6 +59,12 @@ place that search finds, **current match** the one that next and previous move.
 `DOC-007`, `DOC-023`). *Information disclosure:* nothing is requested without the host (`DOC-022`). *Spoofing:* links are only
 reported, with their real target (`DOC-020`, `DOC-021`). Errors never contain text of the document (`RKA-060`).
 
+## Quality
+
+- **Security (resistance):** a diagram above 262,144 bytes is refused before it is laid out (`DOC-007`), in lists and quotes
+  too.
+- **Compatibility (co-existence):** 0 tests of version 1 had to change.
+
 ## Security and data
 
 **External surfaces and trust boundaries (*STRIDE*):** the Markdown source may come from anyone. *Tampering* and

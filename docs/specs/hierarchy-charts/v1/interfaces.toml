@@ -1,6 +1,6 @@
 # Interface catalog of hierarchy-charts (feature v1). All items are additive; no frozen specification changes.
 catalog_version = 1
-architecture_catalog = "docs/specs/rune-kit-extended-architecture/v3/interfaces.toml"
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v4/interfaces.toml"
 cargo_feature = "charts-network"
 
 [limits]

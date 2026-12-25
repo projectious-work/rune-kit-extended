@@ -1,6 +1,6 @@
 # Interface catalog of delivery-charts (feature v1). Cargo feature `charts-statistical`. All items are additive.
 catalog_version = 1
-architecture_catalog = "docs/specs/rune-kit-extended-architecture/v3/interfaces.toml"
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v4/interfaces.toml"
 
 # --- Module model.chart ---
 [model]

@@ -40,6 +40,13 @@ which prevails for them. Refines `RKE-044`, `RKA-056` and `RKA-060`.
 - **DGM-026** The view SHALL build only nodes and links near the pane, at most 1,000 nodes and 2,000 links, and SHALL
   say when it left some out. The work to find them SHALL depend on what is near the pane.
 
+## Quality
+
+- **Security (resistance):** text above 262,144 bytes is refused before it is read (`DGM-011`).
+- **Performance efficiency (resource use):** at most 1,000 nodes and 2,000 links are built, whatever the size of the graph
+  (`DGM-026`).
+- **Interaction capability (accessibility):** 100 % of the nodes and links can be reached by keyboard (`DGM-023`).
+
 ## Security and data
 
 **External surfaces and trust boundaries (*STRIDE*):** Mermaid text may come from anyone. *Denial of service:* it is

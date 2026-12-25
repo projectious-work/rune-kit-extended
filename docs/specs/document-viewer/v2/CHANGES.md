@@ -13,5 +13,7 @@ the whole document. `RKA-056` asks for `diagram_bytes`.
 
 **Retired requirements:** none.
 
-**Files that differ from v1:** `SPEC.toml`, `interfaces.toml`, `journeys.md`, `overview.md`, `requirements.md`.
+**Sections:** the sections that the standards require since version 5.0.0 were added; they change no requirement.
+
+**Files that differ from v1:** `SPEC.toml`, `interfaces.toml`, `journeys.md`, `overview.md`, `requirements.md`. New: `summary.md`.
 `FREEZE.sha256` of v1 is not copied.

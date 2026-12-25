@@ -63,6 +63,15 @@ Normative, *EARS* style. IDs `HRC-NNN` are unique in this slug and never reused.
 - **HRC-054** Each completed user action SHALL be one event; the components change no host data.
 - **HRC-055** Layouts SHALL be computed when data, focus or size change, not each frame.
 
+## Quality
+
+- **Functional suitability (correctness):** computed sums are written to at least eleven decimals, and a difference above
+  one part in 10^9 is shown (`HRC-004`, `HRC-050`).
+- **Performance efficiency (capacity):** 10,000 items with 32 levels, and 500 nodes with 2,000 links, are accepted; more
+  are refused (`HRC-001`, `HRC-030`).
+- **Interaction capability (accessibility):** 100 % of the items stand in the table and can be reached by keyboard
+  (`HRC-051`, `HRC-052`).
+
 ## Security and data
 
 Input is the host's and may be hostile: size limits, cycles, huge and non-finite numbers are refused or listed

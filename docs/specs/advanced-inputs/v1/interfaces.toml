@@ -1,6 +1,6 @@
 # Interface catalog of advanced-inputs (feature v1). Additive to the catalog of the architecture.
 catalog_version = 1
-architecture_catalog = "docs/specs/rune-kit-extended-architecture/v3/interfaces.toml"
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v4/interfaces.toml"
 
 [model]
 module = "model.form"

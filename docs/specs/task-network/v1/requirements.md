@@ -56,6 +56,14 @@ Normative, *EARS* style. IDs `TNW-NNN` are unique in this slug and never reused.
 - **TNW-051** The user SHALL be able to show the tasks as a list of these names, page by page, without the picture.
 - **TNW-052** Every text SHALL come from `Messages`, every color and distance from tokens.
 
+## Quality
+
+- **Performance efficiency (capacity):** 2,000 boxes and 8,000 dependencies are accepted; what is built depends on the
+  shown part only (`TNW-003`, `TNW-025`).
+- **Functional suitability (correctness):** 0 overlapping boxes and 0 lines through a box in every tested plan (`TNW-011`).
+- **Interaction capability (accessibility):** 100 % of the tasks and links can be reached by keyboard, and 100 % of the
+  tasks in the list (`TNW-023`, `TNW-051`).
+
 ## Security and data
 
 The component holds the host's plan in memory, changes none of it, reads no clock, and opens no file or network

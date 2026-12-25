@@ -8,3 +8,15 @@
 4. **Folder.** The user unfolds a folder, waits while it loads, searches for a file and sees its path, chooses it.
 5. **Attachment.** The user drops three files; one has a wrong ending and is named. By keyboard they press "Choose
    files"; the host opens its dialog and the same rules apply.
+
+## Verification
+
+| Requirements | Method | Proof |
+|---|---|---|
+| `ADV-001` to `ADV-004` | test | Journeys 1 to 5 and view tests of disabled inputs and texts |
+| `ADV-010` to `ADV-015` | test | Journey 1, model tests with generated numbers |
+| `ADV-020` to `ADV-023` | test | Journey 2 |
+| `ADV-030` to `ADV-033` | test | Journey 3 |
+| `ADV-040` to `ADV-045` | test | Journey 4, view test with 10,000 nodes |
+| `ADV-050` to `ADV-053` | test | Journey 5 |
+| `ADV-010`, `ADV-053` | demonstration | The page `forms` of the gallery |

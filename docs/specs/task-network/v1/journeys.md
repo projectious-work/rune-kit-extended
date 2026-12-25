@@ -27,3 +27,16 @@
 
 1. Too many tasks or links are refused with the limit's name; a large network builds only what is shown
    (`TNW-003`, `TNW-025`). Loading, empty and failed show presets.
+
+## Verification
+
+| Requirements | Method | Proof |
+|---|---|---|
+| `TNW-001` to `TNW-003` | test | J1 and J5, model tests |
+| `TNW-010` to `TNW-013` | test | J1, model tests of the layout with generated plans |
+| `TNW-020` to `TNW-026` | test | J1, J2, J4 and J5 |
+| `TNW-030` to `TNW-033` | test | J3 |
+| `TNW-040`, `TNW-041` | test | J2 and J4 |
+| `TNW-050`, `TNW-051` | test | J1 |
+| `TNW-052` | inspection | Review of texts and colors, and `cargo xtask fitness` |
+| `TNW-021`, `TNW-026` | demonstration | The page `network` of the gallery |

@@ -67,6 +67,14 @@ which prevails for them.
 - **PVT-034** With the feature `serde` a `PivotLayout` SHALL be stored with `schema_version`; another version SHALL be
   the error `unsupported_version`. Filters of the host (`Custom`) are left out, as in `data-grid`.
 
+## Quality
+
+- **Functional suitability (correctness):** sums of whole and decimal numbers are exact, with a difference of 0; a sum that
+  does not fit is an error (`PVT-006`).
+- **Performance efficiency (capacity):** 1,000,000 rows, 200,000 row headers and 2,000,000 cells are the limits; above them
+  no pivot is computed (`PVT-011`). Only cells near the visible part are built (`PVT-021`).
+- **Interaction capability (accessibility):** 100 % of the actions of the field list work without dragging (`PVT-031`).
+
 ## Security and data
 
 The pivot holds values and row identities of the host in memory until it is replaced; nothing is stored or sent. A

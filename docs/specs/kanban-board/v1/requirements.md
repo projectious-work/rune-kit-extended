@@ -55,6 +55,14 @@ which prevails for them.
   that says their count and limit, cards items with title and facts, the selected card marked (`RKA-045`).
 - **KAN-041** The keys SHALL be those of `keys`. Where moving is off, the moving keys SHALL do nothing.
 
+## Quality
+
+- **Performance efficiency (resource use):** 5,000 cards in 6 columns build no more card elements than 60 cards in the
+  same window (`KAN-013`).
+- **Interaction capability (accessibility):** 100 % of the actions work without a drag and without a pointer (`KAN-022`,
+  `KAN-041`).
+- **Reliability (fault tolerance):** each of the four late updates of `KAN-032` ends a move with a message and 0 events.
+
 ## Security and data
 
 **External surfaces and trust boundaries (*STRIDE*):** columns, cards and reasons of the host may come from anyone.

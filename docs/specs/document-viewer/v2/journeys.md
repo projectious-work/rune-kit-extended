@@ -24,3 +24,12 @@
 ## J4 States
 
 1. Loading, empty and failed show their presets, in light and dark (`DOC-010`, `DOC-015`).
+
+## Verification
+
+| Requirements | Method | Proof |
+|---|---|---|
+| `DOC-001` to `DOC-006` | test | J1 to J3 |
+| `DOC-007` | test | J3, step 4, with and without the feature `diagrams` |
+| `DOC-010` to `DOC-015` | test | J1, J2 and J4 |
+| `DOC-020` to `DOC-025` | test | J3 |

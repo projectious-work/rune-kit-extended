@@ -19,3 +19,14 @@
 ## J4 Refused data
 
 1. A cycle, an unknown node, a repeated identity and too many items are errors, not pictures (`HRC-001`, `HRC-030`).
+
+## Verification
+
+| Requirements | Method | Proof |
+|---|---|---|
+| `HRC-001` to `HRC-005` | test | J1 and J4, model tests |
+| `HRC-010` to `HRC-016` | test | J1 and J2, model tests of the layouts |
+| `HRC-030` to `HRC-035` | test | J3 and J4, model tests of the layout |
+| `HRC-050` to `HRC-054` | test | J1 to J3 |
+| `HRC-055` | inspection | Review of the code that computes layouts |
+| `HRC-013`, `HRC-034` | demonstration | The page `shares` of the gallery |

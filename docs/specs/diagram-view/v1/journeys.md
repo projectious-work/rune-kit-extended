@@ -21,3 +21,14 @@
 
 1. Thousands of nodes build only those near the pane (`DGM-026`).
 2. Duplicate or unknown identities and bad positions are refused (`DGM-021`).
+
+## Verification
+
+| Requirements | Method | Proof |
+|---|---|---|
+| `DGM-001` to `DGM-005` | test | J1 and J3 |
+| `DGM-010` to `DGM-013` | test | J1 and J2, tests with hostile texts |
+| `DGM-014` | test | View test of the presets |
+| `DGM-020` to `DGM-025` | test | J3 and J4 |
+| `DGM-026` | test | J4 |
+| `DGM-003`, `DGM-010` | demonstration | The page `diagrams` of the gallery |

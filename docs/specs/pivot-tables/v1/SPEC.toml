@@ -2,5 +2,29 @@ slug = "pivot-tables"
 kind = "feature"
 version = 1
 status = "draft"
-basis = ["rune-kit-extended-architecture@v3"]
+basis = ["rune-kit-extended-architecture@v4"]
 roadmap = ["F-25"]
+
+[answers]
+figures = false
+options = false
+plan = false
+concept = true
+incident = false
+running = true
+architecture = "The pivot is part of the library, beside the data grid."
+module = "The pivot stands in the existing modules for the grid."
+network = "The library opens no connection."
+data = "The library stores nothing; it only gives the application a text of the arrangement that it may keep."
+process = "The user arranges fields and reads; no fixed order of steps."
+messages = "Only the host and the component talk to each other."
+code = false
+breaking = "Everything is new; nothing that exists changes."
+costs = false
+
+[[view]]
+kind = "screen"
+title = "A pivot table with its fields"
+caption = "5,000 orders totalled by city, customer and whether they are paid."
+alt = "A table with cities and customers in rows, paid or not in columns, and sums of amount and pieces. Beside it lists of fields on rows, columns and values."
+file = "design/pivot.png"

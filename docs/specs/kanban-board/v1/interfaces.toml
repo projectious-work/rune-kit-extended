@@ -1,6 +1,6 @@
 # Interface catalog of kanban-board (feature v1). All items are additive.
 catalog_version = 1
-architecture_catalog = "docs/specs/rune-kit-extended-architecture/v3/interfaces.toml"
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v4/interfaces.toml"
 
 [module]
 id = "view.patterns"

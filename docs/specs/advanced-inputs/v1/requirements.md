@@ -69,6 +69,14 @@ which prevails for them.
 - **ADV-052** A button SHALL ask the host to open a file dialog; files from the dialog SHALL pass the same rules.
 - **ADV-053** While files are dragged over the place, it SHALL say so by edge and text.
 
+## Quality
+
+- **Functional suitability (correctness):** numbers up to 28 digits and 10 decimal places are read exactly, with a
+  difference of 0 (`ADV-010`, `ADV-012`).
+- **Performance efficiency (resource use):** with 10,000 nodes only the rows in view are built (`ADV-045`).
+- **Interaction capability (accessibility):** 100 % of the actions work by keyboard (`ADV-003`).
+- **Security (resistance):** a pasted text above 10,000 characters is refused (`ADV-021`).
+
 ## Security and data
 
 **External surfaces and trust boundaries (*STRIDE*):** the user types and pastes text and drops files; the host gives

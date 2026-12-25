@@ -2,5 +2,43 @@ slug = "diagram-view"
 kind = "feature"
 version = 1
 status = "draft"
-basis = ["rune-kit-extended-architecture@v3"]
+basis = ["rune-kit-extended-architecture@v4"]
 roadmap = ["F-23"]
+
+[answers]
+figures = false
+options = false
+plan = false
+concept = false
+incident = false
+running = true
+architecture = "The views are part of the library and use the renderer that Rune already has."
+module = "The architecture already names the module for graphs; this version fills it."
+network = "The library opens no connection."
+data = "Nothing is stored; all data stay in the memory of the host."
+process = "The user only looks, zooms and selects."
+messages = "Only the host and the component talk to each other."
+code = false
+breaking = "Everything is new; nothing that exists changes."
+costs = false
+
+[[view]]
+kind = "screen"
+title = "A diagram from text"
+caption = "A flowchart, drawn from its description in Mermaid."
+alt = "Boxes from Order received over a question In stock to Pack, Send and Invoice, with buttons to zoom and fit."
+file = "design/diagram.png"
+
+[[view]]
+kind = "screen"
+title = "Text that cannot be drawn"
+caption = "The view says so and shows the text."
+alt = "A warning, This type of diagram cannot be drawn, above the unchanged text."
+file = "design/diagram-as-text.png"
+
+[[view]]
+kind = "screen"
+title = "A graph of nodes and links"
+caption = "Nodes at the places that the application gives, and a list of them."
+alt = "Twelve boxes of a computer system joined by lines, with a paged list of names below."
+file = "design/graph.png"

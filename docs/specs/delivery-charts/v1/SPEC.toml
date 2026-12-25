@@ -2,5 +2,57 @@ slug = "delivery-charts"
 kind = "feature"
 version = 1
 status = "draft"
-basis = ["rune-kit-extended-architecture@v3"]
+basis = ["rune-kit-extended-architecture@v4"]
 roadmap = ["F-24"]
+
+[answers]
+figures = false
+options = false
+plan = false
+concept = true
+incident = false
+running = true
+architecture = "The charts are part of the library and use its existing charts."
+module = "The charts stand in the existing modules for charts."
+network = "The library opens no connection."
+data = "Nothing is stored; all data stay in the memory of the host."
+process = "A chart is computed and shown in one step."
+messages = "Only the host and the component talk to each other."
+code = false
+breaking = "Everything is new; nothing that exists changes."
+costs = false
+
+[[view]]
+kind = "screen"
+title = "Burn-down"
+caption = "How much work is left in a sprint, against an even pace."
+alt = "A line of remaining work falls from 19 to 8 items beside a dashed ideal line; bars mark items that were added and removed. Below, the chart names a record it left out."
+file = "design/burn-down.png"
+
+[[view]]
+kind = "screen"
+title = "Burn-up"
+caption = "How much work is done, against the total."
+alt = "A line of finished work rises towards a dotted line of the scope."
+file = "design/burn-up.png"
+
+[[view]]
+kind = "screen"
+title = "Cumulative flow"
+caption = "How much work waits, is in progress and is done, day by day."
+alt = "Three stacked bands with different edges grow over ten weeks."
+file = "design/cumulative-flow.png"
+
+[[view]]
+kind = "screen"
+title = "Cycle time"
+caption = "How long each finished item took."
+alt = "Points for items, and four lines that say within how many days 50, 70, 85 and 95 percent were finished."
+file = "design/cycle-time.png"
+
+[[view]]
+kind = "screen"
+title = "Throughput"
+caption = "How many items were finished per week."
+alt = "Bars per week; a week without finished work stays empty, and a cut week is marked."
+file = "design/throughput.png"
