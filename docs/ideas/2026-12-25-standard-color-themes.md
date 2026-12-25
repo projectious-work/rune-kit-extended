@@ -79,7 +79,10 @@ part of this library.
 aibox itself marks five entries as doubtful: Aurora X, Dracula Soft, Min Dark, Min Light and Red. The four that
 remain have to be compared with their sources.
 
+## Decisions by the owner
+
+- 2026-12-25: the themes live in this crate, behind an optional feature.
+
 ## Open questions
 
-1. Feature in this crate (recommended), second crate, or separate repository?
-2. Is Aurora X left out?
+1. Is Aurora X left out?
