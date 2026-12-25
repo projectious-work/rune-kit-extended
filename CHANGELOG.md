@@ -95,6 +95,7 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Plot engine: logarithmic axes, areas, bridged gaps, a selected range of x, following new data, a current item
   for the keyboard, tick labels beside the plot, and colors from the design tokens.
 - Command palette (`CommandPalette`): find and run any command by keyboard.
+- Guide on the site to draw a first chart in a program of your own.
 - README, contribution guide, security policy, code of conduct and MIT license.
 - Hugo documentation site with the projectious.work brand theme, and a command that
   publishes it to GitHub Pages.
