@@ -1,0 +1,42 @@
+slug = "token-contract-and-stories"
+kind = "feature"
+version = 2
+status = "draft"
+supersedes = "token-contract-and-stories@v1"
+basis = ["rune-kit-extended-architecture@v4"]
+roadmap = ["F-04"]
+
+[answers]
+figures = false
+options = false
+plan = false
+concept = false
+incident = false
+running = false
+architecture = "No module and no connection between modules changes."
+module = "The colors stay in the module that already holds them."
+network = "The library opens no connection."
+data = "Nothing is stored."
+process = "Nothing runs in steps."
+messages = "No messages are exchanged."
+code = false
+breaking = "Names and types stay; only the default colors of chart series change."
+costs = false
+
+[[view]]
+kind = "screen"
+title = "The five series colors"
+caption = "Five colors that stay apart, on a light and on a dark background."
+file = "design/series.png"
+alt = "Five lines and five bars in blue, orange, teal, violet and magenta, on white and on dark gray."
+before = "design/series-before.png"
+before_alt = "The same lines and bars in blue, brown, green, red and a second blue; in dark in blue, yellow, green, salmon and light blue."
+
+[[view]]
+kind = "screen"
+title = "A chart page"
+caption = "Costs are orange instead of the brown of a warning."
+file = "design/core-charts.png"
+alt = "The page Core charts with revenue in blue and costs in orange."
+before = "design/core-charts-before.png"
+before_alt = "The same page with costs in brown."
