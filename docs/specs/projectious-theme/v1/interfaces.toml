@@ -10,14 +10,15 @@ requirements = ["PTH-001", "PTH-002"]
 [dependency]
 name = "rune-theme-projectious"
 repository = "https://github.com/projectious-work/rune-theme-projectious"
-# OPEN until the theme has this version: its first tag without a dependency on rune-kit-extended and with public values.
-version = "OPEN"
-values_path = "OPEN"
+# The tag, or before the release of this crate the commit, that compatibility.toml records. RKA-095 says what it has to meet.
+version = "the one that compatibility.toml names"
+# As in the theme's commit d0fb9c730d000f69705e21849de0fe6a7ffda4a8. The names inside of the theme are those of its own contract.
+values_path = "rune_theme_projectious::values, BrandValues::of(appearance)"
 requirements = ["PTH-003", "PTH-004"]
 
 # What the theme publishes for this module: plain numbers and types of rune, for each appearance, without a Cargo feature.
 [needs]
-values = ["nine spacing steps", "text styles display, h1 to h5, body large, body, caption, overline, code: size, weight, line height as a ratio", "four breakpoints", "durations micro, standard, expand, page change", "curves ease-out, ease-in", "surfaces of the levels page, card, floating, dialog", "opacity of the light edge of card, floating, dialog", "five series colors, gain, loss"]
+values = ["nine spacing steps", "text styles display, h1 to h5, body large, body, caption, overline, code: size, weight, line height as a ratio", "four breakpoints", "durations micro, standard, expand, page change in seconds", "curves ease-out, ease-in", "surfaces of the levels page, card, floating, dialog", "opacity of the light edge of card, floating, dialog", "five series colors, gain, loss"]
 requirements = ["PTH-004", "PTH-006", "PTH-007"]
 
 [[item]]

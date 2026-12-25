@@ -30,6 +30,10 @@ dependency on this crate and with public values.
 | Edges of controls on the page and on a card | 3.13 to 4.06 to 1 in the three appearances |
 | Dependency tree without the feature | holds no theme |
 
+On the same day the assignment was built against the theme's commit `d0fb9c7`, whose module `values` is public. `Design` and
+`ChartTokens` were equal to those of the first trial in each appearance, with and without increased contrast. That commit
+still has the old optional dependency on this crate, so it serves development only (`RKA-095`).
+
 Not measured in the trial: the pairs of `fixtures/contrast.toml` other than quiet text, native windows, browsers, and the
 change of fonts while the application runs.
 
@@ -89,7 +93,7 @@ scope: the values themselves, icons, a place where the choice of the user is sto
 
 | Point | Who decides | By when |
 |---|---|---|
-| The version of the theme and the name of its module with the values (`dependency` in `interfaces.toml`) | the project of the theme | before the freeze of this version |
+| Which tag of the theme is used; it changes no requirement | the owner, with the project of the theme | before the release of v0.2.0 |
 
 ## Release and rollback
 
