@@ -1,4 +1,4 @@
-//! `no-literal-size` (`design-layer@v1`, journey J5).
+//! `no-literal-size` (`design-layer@v3`, journey J5).
 
 mod support;
 
@@ -14,6 +14,23 @@ fn j5_a_number_in_a_view_is_reported_with_file_and_line() {
     let line = append(
         &copy.join(file),
         "fn spaced(a: El) -> El {\n    a.gap(7.0)\n}\n",
+    );
+    let run = fitness_in(&copy, &[ID]);
+    assert_fails_with(&run, ID, &format!("{file}:{}: .gap(7.0)", line + 1));
+}
+
+#[test]
+fn j5_a_number_on_a_page_of_the_gallery_is_reported() {
+    let copy = fresh_copy("sizes-gallery");
+    copy_path(
+        &repo_root().join("examples/gallery"),
+        &copy.join("examples/gallery"),
+    );
+    assert_passes(&fitness_in(&copy, &[ID]), ID);
+    let file = "examples/gallery/stage.rs";
+    let line = append(
+        &copy.join(file),
+        "fn spaced(a: El) -> El {\n    a.gap(7.0).radius(3.0)\n}\n",
     );
     let run = fitness_in(&copy, &[ID]);
     assert_fails_with(&run, ID, &format!("{file}:{}: .gap(7.0)", line + 1));

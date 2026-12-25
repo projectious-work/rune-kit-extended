@@ -1,4 +1,4 @@
-//! `Design`, the design layer over Rune's `Kit` (`design-layer@v2`): type, spacing, shape, depth,
+//! `Design`, the design layer over Rune's `Kit` (`design-layer@v3`): type, spacing, shape, depth,
 //! sizes, motion, states, covers and icons. A theme sets what it wants and derives the rest.
 //!
 //! Components read the values without color through [`measures`], which computes no contrast, so
@@ -60,11 +60,11 @@ pub struct Space {
     pub s9: f32,
     /// Between a sign and what it marks.
     pub hairline: f32,
-    /// Between the parts of one control.
+    /// Between the parts of one control, a field and its help, a heading and its group.
     pub control: f32,
-    /// Between controls that belong together.
+    /// Between separate controls, beside and below each other.
     pub related: f32,
-    /// Between groups.
+    /// Between groups of controls with a topic of their own.
     pub group: f32,
     /// Between sections, and around an empty state.
     pub section: f32,
@@ -156,7 +156,7 @@ impl TextRoles {
         }
     }
 
-    /// Body from the control text, caption from the small text, code from the mono text, and
+    /// Body from the control text, caption from the small text but legible, code from the mono text, and
     /// headings that step up from the medium control text.
     fn derive(kit: &Kit) -> TextRoles {
         let ty = &kit.ty;
@@ -183,6 +183,12 @@ impl TextRoles {
             }
         };
         let heading = |by| larger(medium, by, FontPurpose::Heading);
+        // Rune's neutral small text, 11 on 12 points, is too tight to read in lines.
+        let legible = |small: TextStyle| TypeStyle {
+            size: small.size.max(SMALL_SIZE),
+            line_height: small.line_height.max(SMALL_LINE),
+            ..from(small, FontPurpose::Body)
+        };
         TextRoles {
             display: heading(19.0),
             h1: heading(11.0),
@@ -192,8 +198,8 @@ impl TextRoles {
             h5: heading(0.0),
             body_large: larger(ty.ui, 2.0, FontPurpose::Body),
             body: from(ty.ui, FontPurpose::Body),
-            caption: from(ty.small, FontPurpose::Body),
-            overline: from(ty.small_medium, FontPurpose::Body),
+            caption: legible(ty.small),
+            overline: legible(ty.small_medium),
             code: from(ty.mono, FontPurpose::Code),
             families: Families {
                 heading: medium.family,
@@ -366,9 +372,9 @@ pub struct IconRoles {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Density {
     /// Three quarters of the distances of `Regular`, rows of 24 points.
-    #[default]
     Compact,
     /// The neutral distances, rows of 28 points.
+    #[default]
     Regular,
     /// A quarter more, rows of 36 points.
     Comfortable,
@@ -421,6 +427,9 @@ const ICON: IconRoles = IconRoles {
     stroke: 1.5,
 };
 
+/// The least size and line height of the neutral small text.
+const SMALL_SIZE: f32 = 12.0;
+const SMALL_LINE: f32 = 16.0;
 const FOCUS_WIDTH: f32 = 2.0;
 const FOCUS_OFFSET: f32 = 2.0;
 const TOUCH: f32 = 44.0;
@@ -518,6 +527,20 @@ pub(in crate::view) fn measures(kit: &Kit) -> Measures {
 pub(in crate::view) fn text_roles(kit: &Kit) -> TextRoles {
     kit.ext_override::<Design>()
         .map_or_else(|| TextRoles::derive(kit), |d| d.text)
+}
+
+/// The style of small text: captions, details and labels.
+#[cfg(feature = "patterns")]
+pub(in crate::view) fn caption(kit: &Kit) -> TextStyle {
+    let roles = text_roles(kit);
+    roles.style(roles.caption)
+}
+
+/// The style of small text that stands out.
+#[cfg(feature = "planning")]
+pub(in crate::view) fn overline(kit: &Kit) -> TextStyle {
+    let roles = text_roles(kit);
+    roles.style(roles.overline)
 }
 
 fn encode(v: f32) -> f32 {
@@ -689,7 +712,7 @@ impl Design {
         self
     }
 
-    /// `kit` with this layer attached and with the edges, corners, focus, quiet text and dialog
+    /// `kit` with this layer attached and with the edges, corners, focus, small and quiet text and dialog
     /// cover that Rune's own controls read. No other field of the `Kit` changes its look.
     ///
     /// A `Kit` with [`Kit::ring`], such as one from a palette, draws every ring in one color of the
@@ -723,6 +746,8 @@ impl Design {
         kit.radius.lg = self.shape.panel;
         kit.radius.xl = self.shape.overlay;
         kit.c.scrim = self.scrim.dialog;
+        kit.ty.small = self.text.style(self.text.caption);
+        kit.ty.small_medium = self.text.style(self.text.overline);
         kit.c.border_focus = self.state.focus;
         let (width, offset) = (self.state.focus_width, self.state.focus_offset);
         kit.metrics.focus_ring = Some(FocusRingMetrics { width, offset });

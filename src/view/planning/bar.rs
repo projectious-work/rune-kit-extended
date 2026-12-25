@@ -13,7 +13,7 @@ use crate::model::base::Id;
 use crate::model::plan::{Dependency, DependencyKind, Frame, Kind, PlanChange, line_of};
 use crate::model::plot::{MarkerShape, PaintRole, Primitive, StrokePattern};
 use crate::view::messages::{Messages, fill};
-use crate::view::tokens::measures;
+use crate::view::tokens::{caption, measures};
 
 /// The size of the sign of a handle or grip.
 const SIGN: f32 = 8.0;
@@ -90,7 +90,7 @@ pub(super) fn edit_line<S: 'static>(link: &Link<S>, state: &GanttState, kit: &Ki
     };
     let said = text(preview.unwrap_or_else(|| messages.gantt_edit_keys.clone()))
         .key(format!("{}/preview", state.key))
-        .font(kit.ty.small)
+        .font(caption(kit))
         .color(color)
         .truncate()
         .grow(1.0)
@@ -119,7 +119,7 @@ pub(super) fn edit_line<S: 'static>(link: &Link<S>, state: &GanttState, kit: &Ki
         .min_h(layout.size.row)
         .items_center()
         .flex_wrap()
-        .gap(layout.space.control)
+        .gap(layout.space.related)
         .on_key(move |s: &mut S, event, tx| event.key == rune::Key::Escape && escape.cancel(s, tx))
         .child(said)
         .children(buttons.collect::<Vec<_>>())
@@ -149,7 +149,7 @@ pub(super) fn notice<S: 'static>(link: &Link<S>, state: &GanttState, kit: &Kit) 
         },
     );
     let line = text(said.clone())
-        .font(kit.ty.small)
+        .font(caption(kit))
         .color(kit.c.danger.fg)
         .wrap()
         .grow(1.0)

@@ -39,7 +39,7 @@ fn gantt_controls(k: &Kit) -> El {
     let scene = Scene::Gantt;
     row()
         .flex_wrap()
-        .gap(space::XS)
+        .gap(space::of(k).related)
         .center_y()
         .child(small(k, scene, "Previous task", |s| {
             s.task_select("Previous task", -1);
@@ -96,7 +96,7 @@ fn surface(state: &Gallery, k: &Kit, scene: Scene) -> El {
 
 /// The title of a panel; for the gantt scene also the task that the buttons move.
 fn title(state: &Gallery, k: &Kit, scene: Scene) -> El {
-    let title = row().gap(space::S).child(
+    let title = row().gap(space::of(k).related).child(
         text(scene.title())
             .font(k.ty.ui_medium)
             .color(k.c.text_base)
@@ -124,8 +124,8 @@ fn panel(state: &Gallery, k: &Kit, scene: Scene) -> El {
     let mut panel = col()
         .grow(1.0)
         .min_w(PANEL_MIN_W)
-        .padding(space::M)
-        .gap(space::S)
+        .padding(space::of(k).panel)
+        .gap(space::of(k).related)
         .radius(k.radius.lg)
         .border(1.0, k.c.border_muted)
         .child(title(state, k, scene))
@@ -138,7 +138,7 @@ fn panel(state: &Gallery, k: &Kit, scene: Scene) -> El {
         .child(
             row()
                 .flex_wrap()
-                .gap(space::XS)
+                .gap(space::of(k).related)
                 .children(Move::ALL.map(|step| step_button(k, scene, step))),
         );
     if scene == Scene::Gantt {
@@ -164,7 +164,7 @@ fn status(state: &Gallery, k: &Kit) -> El {
             .role("status")
     };
     row()
-        .gap(space::XL)
+        .gap(space::of(k).group)
         .center_y()
         .child(
             switch(k, plots.accepts)
@@ -186,7 +186,7 @@ fn pair(state: &Gallery, k: &Kit, scenes: [Scene; 2]) -> El {
     row()
         .w_full()
         .grow(1.0)
-        .gap(space::M)
+        .gap(space::of(k).group)
         .flex_wrap()
         .items_stretch()
         .children(scenes.map(|scene| panel(state, k, scene)))
@@ -198,7 +198,7 @@ pub fn page(state: &Gallery, k: &Kit) -> El {
         .w_full()
         .min_w(0.0)
         .grow(1.0)
-        .gap(space::M)
+        .gap(space::of(k).group)
         .child(status(state, k))
         .child(pair(state, k, [Scene::Mixed, Scene::Large]))
         .child(pair(state, k, [Scene::Candles, Scene::Gantt]))

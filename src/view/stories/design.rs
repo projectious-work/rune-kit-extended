@@ -4,7 +4,7 @@ use rune::{Color, El, col, el, row, text};
 use rune_kit::Kit;
 
 use super::Story;
-use crate::view::tokens::{Density, Design, measures};
+use crate::view::tokens::{Density, Design, caption, measures};
 
 /// What a story shows beside a name.
 enum Show {
@@ -31,7 +31,7 @@ fn line(kit: &Kit, story: &str, name: &str, show: Show) -> El {
     let key = format!("{story}/{name}");
     let small = |s: String| {
         text(s)
-            .font(kit.ty.small)
+            .font(caption(kit))
             .color(kit.c.text_base)
             .single_line()
     };
@@ -192,7 +192,7 @@ fn levels(kit: &Kit) -> El {
                 .radius(shape.panel)
                 .fill(level.surface)
                 .border(shape.line, kit.c.border_muted)
-                .child(text(name).font(kit.ty.small).color(kit.c.text_base));
+                .child(text(name).font(caption(kit)).color(kit.c.text_base));
             level
                 .rim
                 .iter()

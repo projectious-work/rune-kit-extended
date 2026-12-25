@@ -16,7 +16,7 @@ use crate::model::time::Date;
 use crate::view::messages::{Messages, fill};
 use crate::view::patterns::loadable;
 use crate::view::render::clip;
-use crate::view::tokens::{ChartTokens, PlanningTokens, measures};
+use crate::view::tokens::{ChartTokens, PlanningTokens, measures, overline};
 
 type Ties<S> = Link<S, CalendarState, CalendarEvent>;
 
@@ -255,7 +255,7 @@ fn buttons<S: 'static>(link: &Ties<S>, state: &CalendarState, kit: &Kit, live: b
             .px(measures(kit).space.control)
             .role("status")
             .label(shown.clone())
-            .child(words(kit, shown).font(kit.ty.small_medium).a11y_hidden()),
+            .child(words(kit, shown).font(overline(kit)).a11y_hidden()),
     );
     out
 }
@@ -311,7 +311,7 @@ fn cell<S: 'static>(
         let mark = words(kit, format!("● {}", link.messages.gantt_today));
         head = head.gap(layout.space.control).child(number).child(
             mark.color(kit.c.text_base)
-                .font(kit.ty.small_medium)
+                .font(overline(kit))
                 .a11y_hidden(),
         );
     } else {

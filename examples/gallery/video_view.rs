@@ -39,7 +39,7 @@ pub fn page(state: &Gallery, k: &Kit) -> El {
     });
     col()
         .max_w(720.0)
-        .gap(space::M)
+        .gap(space::of(k).related)
         .child(
             col()
                 .h(405.0)
@@ -48,5 +48,5 @@ pub fn page(state: &Gallery, k: &Kit) -> El {
                 .border(1.0, k.c.border_muted)
                 .child(picture),
         )
-        .child(row().gap(space::S).children(controls))
+        .child(row().gap(space::of(k).related).children(controls))
 }

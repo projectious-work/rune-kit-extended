@@ -8,7 +8,7 @@ use super::input::Link;
 use super::state::FinancialState;
 use super::text::Formats;
 use crate::view::messages::Messages;
-use crate::view::tokens::measures;
+use crate::view::tokens::{caption, measures};
 
 fn cell(kit: &Kit, role: &'static str, shown: String, first: bool) -> El {
     let ink = if role == "columnheader" {
@@ -17,7 +17,7 @@ fn cell(kit: &Kit, role: &'static str, shown: String, first: bool) -> El {
         kit.c.text_base
     };
     let content = text(shown.clone())
-        .font(kit.ty.small)
+        .font(caption(kit))
         .color(ink)
         .single_line()
         .a11y_hidden();

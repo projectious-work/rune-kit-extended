@@ -1,4 +1,4 @@
-//! The design layer (`design-layer@v1`) without a window, along the journeys J1 to J4; J5 is in
+//! The design layer (`design-layer@v3`) without a window, along the journeys J1 to J4; J5 is in
 //! `xtask/tests/no_literal_size.rs`.
 
 // Helpers of a test are test code too.
@@ -6,12 +6,15 @@
 #![cfg(all(feature = "data-grid", feature = "charts-core", feature = "planning"))]
 #![cfg(all(feature = "workbench", feature = "stories"))]
 
+#[path = "support/spacing.rs"]
+mod spacing;
+
 use rune_kit_extended::model::base::Id;
 use rune_kit_extended::model::grid::{CellValue, ColumnSpec, RowSource};
 use rune_kit_extended::rune::render::cpu_boot::{CpuPainter, Scene, Target};
 use rune_kit_extended::rune::{Color, Cx, El, Env, Family, Runtime, col};
 use rune_kit_extended::rune_kit::{Button, Checkbox, Kit, KitExt, PaletteSeed};
-use rune_kit_extended::view::grid::{DataGrid, DataGridState};
+use rune_kit_extended::view::grid::{ColumnManager, DataGrid, DataGridState, FilterBar};
 use rune_kit_extended::view::patterns::{Pagination, StatePanel, Step, StepState, Stepper};
 use rune_kit_extended::view::stories::stories;
 use rune_kit_extended::view::tokens::{
@@ -100,7 +103,13 @@ fn j1_apply_passes_edges_and_corners_to_runes_controls_and_changes_no_other_fiel
         palette.scrim = before.c.scrim;
         palette.std_border = before.c.std_border;
         assert_eq!(format!("{palette:?}"), format!("{:?}", before.c));
-        assert_eq!(format!("{:?}", after.ty), format!("{:?}", before.ty));
+        // The small text is that of the layer; every other style stays.
+        let text = design.text;
+        assert_eq!(after.ty.small, text.style(text.caption), "dsl010");
+        assert_eq!(after.ty.small_medium, text.style(text.overline), "dsl010");
+        let mut ty = after.ty;
+        (ty.small, ty.small_medium) = (before.ty.small, before.ty.small_medium);
+        assert_eq!(format!("{ty:?}"), format!("{:?}", before.ty));
         assert_eq!(after.radius.xs, before.radius.xs);
         let radio = after.metrics.radio_look.unwrap();
         assert_eq!(radio.unchecked_border, Some(edge));
@@ -296,7 +305,7 @@ fn order_grid(kit: Kit) -> Runtime<Orders> {
 fn j3_a_change_of_density_keeps_the_selected_row_in_view() {
     let neutral = Kit::neutral(false);
     let mut rt = order_grid(at_density(&neutral, Density::Compact));
-    assert_eq!(neutral.ext::<GridTokens>().row_height, 24.0, "dsl012");
+    assert_eq!(neutral.ext::<GridTokens>().row_height, 28.0, "dsl012");
     rt.wheel(100.0, 150.0, -480.0);
     settle(&mut rt);
     let row = "r/0/r24";
@@ -389,7 +398,7 @@ fn dsl004_steps_increase_and_density_rounds_to_whole_points() {
     let s = design.space;
     let steps = [s.s1, s.s2, s.s3, s.s4, s.s5, s.s6, s.s7, s.s8, s.s9];
     assert!(steps.windows(2).all(|w| w[0] < w[1]));
-    assert_eq!(design.density, Density::Compact);
+    assert_eq!(design.density, Density::Regular);
     let spaced = |d| {
         let s = design.clone().with_density(d).spacing();
         [
@@ -411,6 +420,205 @@ fn dsl004_steps_increase_and_density_rounds_to_whole_points() {
     let mut none = design.clone();
     none.space.hairline = 0.0;
     assert_eq!(none.spacing().hairline, 1.0, "never below 1");
+}
+
+/// The controls of the grid beside the table, as a host shows them.
+fn grid_tools(app: &Orders, _: &mut Cx<Orders>) -> El {
+    let get: fn(&Orders) -> &DataGridState = |a| &a.grid;
+    let get_mut: fn(&mut Orders) -> &mut DataGridState = |a| &mut a.grid;
+    let rows: fn(&Orders) -> &Rows = |a| &a.rows;
+    let filters = FilterBar::new(get, get_mut, rows)
+        .values_of([Id::new("c0")])
+        .export(rune_kit_extended::model::grid::Delimiter::Csv)
+        .build(app, &app.kit);
+    let columns = ColumnManager::new(get, get_mut, rows).build(app, &app.kit);
+    let space = app.kit.ext::<Design>().spacing();
+    col().w_full().gap(space.group).children([filters, columns])
+}
+
+#[test]
+fn dsl016_separate_controls_stand_apart_at_each_density_and_when_a_row_wraps() {
+    let mut measured = 0;
+    let mut close = Vec::new();
+    for density in [Density::Compact, Density::Regular, Density::Comfortable] {
+        let kit = at_density(&Kit::neutral(false), density);
+        let space = kit.ext::<Design>().spacing();
+        for width in [900.0, 300.0] {
+            let size = (width, 1400.0);
+            for story in stories() {
+                let page = Built {
+                    kit: kit.clone(),
+                    build: story.build,
+                };
+                let rt = run(page, |p: &Built, _| (p.build)(&p.kit), size);
+                measured += spacing::controls(&rt.elements()).len();
+                let found = spacing::too_close(&rt, space, |_, _| false);
+                close.extend(
+                    found
+                        .into_iter()
+                        .map(|f| format!("{} at {width}, {density:?}: {f}", story.id)),
+                );
+            }
+            let rows = Rows((0..6).map(|n| Id::new(format!("r{n}"))).collect());
+            let column = |id: &str| ColumnSpec {
+                id: Id::new(id),
+                title: format!("Column {id}"),
+                width: 140.0,
+                editor: None,
+                aggregate: None,
+            };
+            let mut grid = DataGridState::new("grid", ["c0", "c1", "c2"].map(column).to_vec());
+            let mut config = grid.config().clone();
+            config.group = vec![Id::new("c1"), Id::new("c2")];
+            grid.set_config(config).unwrap();
+            grid.refresh(&rows).unwrap();
+            let kit = kit.clone();
+            let rt = run(Orders { rows, grid, kit }, grid_tools, size);
+            let controls = spacing::controls(&rt.elements()).len();
+            assert!(controls > 20, "{controls}");
+            let found = spacing::too_close(&rt, space, |_, _| false);
+            close.extend(
+                found
+                    .into_iter()
+                    .map(|f| format!("grid at {width}, {density:?}: {f}")),
+            );
+        }
+    }
+    assert!(measured > 300, "{measured}");
+    assert!(close.is_empty(), "{}", close.join("\n"));
+}
+
+#[test]
+fn dsl015_one_changed_purpose_moves_the_controls_and_not_their_parts() {
+    let plain = Kit::neutral(false);
+    let mut wide = Design::derive(&plain);
+    wide.space.related = 12.0;
+    let space = wide.spacing();
+    let kit = wide.apply(plain);
+    for story in stories() {
+        let page = Built {
+            kit: kit.clone(),
+            build: story.build,
+        };
+        let rt = run(page, |p: &Built, _| (p.build)(&p.kit), (900.0, 1400.0));
+        let found = spacing::too_close(&rt, space, |_, _| false);
+        assert!(found.is_empty(), "{}: {found:?}", story.id);
+    }
+}
+
+#[test]
+fn dsl017_small_text_can_be_read_and_the_text_of_a_theme_stays() {
+    for dark in [false, true] {
+        let kit = Kit::neutral(dark);
+        let text = Design::derive(&kit).text;
+        for style in [text.caption, text.overline] {
+            assert_eq!((style.size, style.line_height), (12.0, 16.0));
+        }
+    }
+    let mut large = Kit::neutral(false);
+    large.ty.small.size = 14.0;
+    large.ty.small.line_height = 20.0;
+    let caption = Design::derive(&large).text.caption;
+    assert_eq!((caption.size, caption.line_height), (14.0, 20.0));
+    let kit = Kit::neutral(false);
+    let mut own = Design::derive(&kit);
+    own.text.caption.size = 10.0;
+    assert_eq!(own.apply(kit).ty.small.size, 10.0, "the theme decides");
+}
+
+#[test]
+fn dsl016_the_panels_of_a_dashboard_stand_apart_by_the_distance_of_groups() {
+    let story = stories();
+    let story = story.iter().find(|s| s.id == "workbench.dashboard.columns");
+    let build = story.unwrap().build;
+    let kit = Kit::neutral(false);
+    let group = kit.ext::<Design>().spacing().group;
+    let page = Built { kit, build };
+    let rt = run(page, |p: &Built, _| (p.build)(&p.kit), (900.0, 700.0));
+    let all = rt.elements();
+    let panels = all.iter().filter(|e| {
+        let key = e.key.as_deref().unwrap_or_default();
+        key.starts_with("dashboard/panel/") && key.ends_with("/panel")
+    });
+    let panels: Vec<[f32; 4]> = panels.map(|e| e.rect).collect();
+    assert!(panels.len() > 1);
+    for (at, one) in panels.iter().enumerate() {
+        // The nearest other panel, along the axis on which the two lie apart.
+        let others = panels.iter().enumerate().filter(|(other, _)| *other != at);
+        let apart = others.map(|(_, other)| {
+            let between = |axis: usize| {
+                let end = |r: &[f32; 4]| r[axis] + r[axis + 2];
+                (other[axis] - end(one)).max(one[axis] - end(other))
+            };
+            between(0).max(between(1))
+        });
+        let nearest = apart.fold(f32::INFINITY, f32::min);
+        assert!((nearest - group).abs() < 0.6, "{nearest} {group}");
+    }
+}
+
+#[test]
+fn dsl018_the_header_of_a_panel_holds_quiet_buttons_apart_from_its_title() {
+    let story = stories();
+    let story = story.iter().find(|s| s.id == "workbench.dashboard.columns");
+    let build = story.unwrap().build;
+    for touch in [false, true] {
+        let kit = Kit::neutral(false).with_touch_controls(touch);
+        let space = kit.ext::<Design>().spacing();
+        let h5 = kit.ext::<Design>().text.h5;
+        let page = Built {
+            kit: kit.clone(),
+            build,
+        };
+        let rt = run(page, |p: &Built, _| (p.build)(&p.kit), (900.0, 700.0));
+        let all = rt.elements();
+        let header = all.iter().position(|e| {
+            let key = e.key.as_deref().unwrap_or_default();
+            key.starts_with("dashboard/panel/") && key.ends_with("/header")
+        });
+        let header = header.unwrap();
+        let of = all.iter().filter(|e| e.parent == Some(header));
+        let [handle, title, close] = <[_; 3]>::try_from(of.collect::<Vec<_>>()).unwrap();
+        assert!(handle.key.as_deref().unwrap().ends_with("/move"));
+        assert!(close.key.as_deref().unwrap().ends_with("/close"));
+        let style = title.text_style.as_ref().unwrap();
+        assert_eq!(style.size, h5.size);
+        assert!(title.truncate);
+        let right = |r: [f32; 4]| r[0] + r[2];
+        let box_of = all[header].rect;
+        let near = |a: f32, b: f32| assert!((a - b).abs() < 0.6, "{a} {b}");
+        near(handle.rect[0] - box_of[0], space.related);
+        near(title.rect[0] - right(handle.rect), space.related);
+        near(close.rect[0] - right(title.rect), space.related);
+        near(right(box_of) - right(close.rect), space.related);
+        near(box_of[3] - handle.rect[3], 2.0 * space.control);
+        for button in [handle, close] {
+            assert!(button.border_color.is_none(), "no edge at rest");
+            assert!(button.effective_fill.is_none_or(|c| c.a == 0.0));
+            assert!(button.accessible_name.is_some());
+            if touch {
+                assert!(button.rect[2] >= 44.0 && button.rect[3] >= 44.0);
+            }
+        }
+    }
+}
+
+#[test]
+fn dsl019_a_theme_of_colors_alone_keeps_the_neutral_measures() {
+    let neutral = Design::derive(&Kit::neutral(false));
+    let hex = |s| rune_kit_extended::rune::color::hex(s).unwrap();
+    let mut kit = Kit::neutral(false);
+    kit.c.page = hex("#fffaf0");
+    kit.c.bg_base = hex("#fff4dc");
+    kit.c.text_base = hex("#201a10");
+    kit.c.border_base = hex("#c0a880");
+    let own = Design::derive(&kit);
+    assert_eq!(own.space, neutral.space);
+    assert_eq!(own.text, neutral.text);
+    assert_eq!(own.shape, neutral.shape);
+    assert_eq!(own.size, neutral.size);
+    assert_eq!(own.icon, neutral.icon);
+    assert_eq!(own.density, neutral.density);
 }
 
 #[test]

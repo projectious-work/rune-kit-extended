@@ -212,8 +212,10 @@ fn x_at(rt: &Runtime<App>, day: Date) -> f32 {
 
 /// The middle of a row of the axis.
 fn y_of(rt: &Runtime<App>, row: usize) -> f32 {
-    let [_, top, _, _] = rect(rt, "gantt/axis");
-    top + (row as f64 - rt.state.gantt.viewport().y.start()) as f32 * 24.0 + 12.0
+    let [_, top, _, height] = rect(rt, "gantt/axis");
+    let view = rt.state.gantt.viewport().y;
+    let row_height = height / (view.end() - view.start()) as f32;
+    top + (row as f64 - view.start()) as f32 * row_height + row_height / 2.0
 }
 
 /// Presses, moves in two steps and releases.

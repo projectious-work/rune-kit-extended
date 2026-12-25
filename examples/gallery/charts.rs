@@ -291,12 +291,12 @@ pub fn sparklines(state: &Gallery, k: &Kit) -> El {
             .build(k);
         col()
             .w(180.0)
-            .gap(space::XS)
+            .gap(space::of(k).control)
             .child(text(name).font(k.ty.small).color(k.c.text_muted))
             .child(col().h(40.0).self_stretch().child(line))
     });
     row()
         .flex_wrap()
-        .gap(space::L)
+        .gap(space::of(k).group)
         .children(entries.collect::<Vec<_>>())
 }

@@ -240,7 +240,7 @@ impl<S: 'static> StatisticalChart<S> {
             .flex_wrap()
             // The chart clips at its edge; the borders and focus rings of the buttons need room.
             .padding(measures(kit).ring())
-            .gap(measures(kit).space.control)
+            .gap(measures(kit).space.related)
             .children(buttons)
     }
 

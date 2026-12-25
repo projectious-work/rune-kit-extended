@@ -1067,6 +1067,8 @@ fn cht022_cht024_presets_and_a_small_chart() {
     rt.state.size = [100.0, 80.0];
     settle(&mut rt);
     settle(&mut rt);
+    // The parts that went make room in a movement.
+    rest(&mut rt);
     for key in ["chart/title", "chart/toolbar", "chart/legend"] {
         assert!(rt.find(key).is_none(), "{key}");
     }
