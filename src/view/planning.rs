@@ -5,6 +5,7 @@
 //! [`GanttState`] and gets a [`GanttEvent`] for each thing the user did. The view changes no task:
 //! with [`GanttView::editable`] it proposes changes (`gantt-editing`), which the host answers.
 //!
+//! [`CapacityView`] shows utilization and over-allocation over time (`capacity-analysis`).
 //! [`ResourceView`], [`CalendarView`], [`RoadmapView`] and [`NetworkView`] show the same plan
 //! for reading; the last as a network of its dependencies (`task-network`). All
 //! share the selection by the identity of the task: each state has `current` and `go_to`.
@@ -14,6 +15,9 @@
 mod bar;
 mod calendar;
 mod calendar_state;
+mod capacity;
+mod capacity_state;
+mod capacity_table;
 mod common;
 mod edit;
 mod editing;
@@ -48,6 +52,8 @@ pub(in crate::view) fn plan_summary(
 
 pub use calendar::CalendarView;
 pub use calendar_state::{CalendarEvent, CalendarMode, CalendarState};
+pub use capacity::CapacityView;
+pub use capacity_state::{CapacityEvent, CapacityMode, CapacityState};
 pub use edit::PlanProposal;
 pub use gantt::GanttView;
 #[cfg(feature = "stories")]
@@ -61,4 +67,6 @@ pub use roadmap_state::{RoadmapEvent, RoadmapLevel, RoadmapState};
 pub use slack::slack_text;
 pub use state::{GanttEvent, GanttState, Zoom};
 #[cfg(feature = "stories")]
-pub(in crate::view) use story::{story_calendar, story_network, story_resources, story_roadmap};
+pub(in crate::view) use story::{
+    story_calendar, story_capacity, story_network, story_resources, story_roadmap,
+};

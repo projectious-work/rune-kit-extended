@@ -6,17 +6,18 @@ use rune_kit::Kit;
 
 use super::common::Heights;
 use super::{
-    CalendarState, CalendarView, NetworkState, NetworkView, ResourceState, ResourceView,
-    RoadmapState, RoadmapView,
+    CalendarState, CalendarView, CapacityState, CapacityView, NetworkState, NetworkView,
+    ResourceState, ResourceView, RoadmapState, RoadmapView,
 };
 use crate::model::base::{Id, ModelError};
-use crate::model::plan::{Assignment, Critical, Dependency, Plan, Resource, Task};
+use crate::model::plan::{Assignment, CapacityRules, Critical, Dependency, Plan, Resource, Task};
 use crate::model::time::{Date, Zone};
 
 /// The sizes of the stories.
 const RESOURCES: [f32; 2] = [388.0, 200.0];
 const CALENDAR: [f32; 2] = [388.0, 480.0];
 const ROADMAP: [f32; 2] = [388.0, 320.0];
+const CAPACITY: [f32; 2] = [388.0, 200.0];
 /// The room for the names beside the cells and lanes of a story.
 const NETWORK: [f32; 2] = [388.0, 160.0];
 const NAMES: f32 = 168.0;
@@ -76,6 +77,19 @@ pub(in crate::view) fn story_resources(kit: &Kit) -> El {
         ResourceView::<ResourceState>::new("Team", |s| s, |s| s).picture(&state, kit)
     });
     framed(RESOURCES, kit, view)
+}
+
+/// Utilization by week with an over-allocation, for the stories.
+pub(in crate::view) fn story_capacity(kit: &Kit) -> El {
+    let view = plan().and_then(|plan| {
+        let rules = CapacityRules::default();
+        let mut state = CapacityState::new("story-capacity", plan, Zone::utc(), rules)?;
+        let size = [CAPACITY[0] - NAMES, CAPACITY[1]];
+        state.resize(size, Heights::of(kit).resource);
+        let view = CapacityView::<CapacityState>::new("Capacity", |s| s, |s| s);
+        Ok(view.picture(&state, kit))
+    });
+    framed(CAPACITY, kit, view)
 }
 
 /// A month with more on some days than there is room for, for the stories.

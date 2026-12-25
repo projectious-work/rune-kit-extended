@@ -870,6 +870,57 @@ messages! {
     gantt_planned: "{name}: {when}",
     /// How many days the start and the end are after the planned ones.
     gantt_deviation: "deviation in days: start {start}, end {end}",
+    /// The utilization of a period in a cell or table; knows `{percent}`.
+    capacity_percent: "{percent} %",
+    /// A cell with more load than capacity; knows `{percent}`.
+    capacity_over_cell: "▲ {percent} % over",
+    /// A cell whose sum fits although days in it are over-allocated; knows `{percent}` and
+    /// `{count}`.
+    capacity_hidden_cell: "▲ {percent} %, {count} d over",
+    /// A cell with load where nothing can be worked.
+    capacity_no_capacity: "▲ no capacity",
+    /// A cell with neither capacity nor load.
+    capacity_off: "off",
+    /// The name of a cell; knows `{name}`, `{when}`, `{use}`, `{load}` and `{capacity}`.
+    capacity_cell: "{name}, {when}, utilization {use}, {load} of {capacity}",
+    /// The utilization of a period without capacity.
+    capacity_unknown: "none, without capacity",
+    /// In the name of a cell: days over-allocated although the sum fits; knows `{count}`.
+    capacity_hidden: "over-allocated days: {count}, although the sum fits",
+    /// Under the name of a group; knows `{count}`.
+    capacity_group: "members: {count}",
+    /// The button that goes to the over-allocation before.
+    capacity_previous_over: "Previous over-allocation",
+    /// The button that goes to the next over-allocation.
+    capacity_next_over: "Next over-allocation",
+    /// Said where there is no further over-allocation.
+    capacity_no_more: "No further over-allocation",
+    /// The button that shows the table.
+    capacity_table: "Table",
+    /// The name of the table; knows `{name}`.
+    capacity_table_of: "Capacity of {name}",
+    /// The column of the periods.
+    capacity_period: "Period",
+    /// The column of the capacity.
+    capacity_capacity: "Capacity",
+    /// The column of the load.
+    capacity_load: "Load",
+    /// The column of the utilization.
+    capacity_utilization: "Utilization",
+    /// The column of the over-allocation.
+    capacity_over: "Over-allocation",
+    /// No over-allocation, in the table.
+    capacity_none: "none",
+    /// One over-allocated day; knows `{name}`, `{date}`, `{load}` and `{capacity}`.
+    capacity_day: "{name}, {date}: {load} of {capacity}",
+    /// The summary above the rows; knows `{count}`.
+    capacity_summary: "Over-allocated days of resources: {count}",
+    /// The rows of the view; knows `{count}`.
+    capacity_rows: "Rows: {count}",
+    /// What stands below the rows before a period is chosen.
+    capacity_choose: "Choose a period to see what loads it",
+    /// A task that loads an over-allocated day; knows `{title}` and `{amount}`.
+    capacity_cause_over: "{title}: {amount}, on an over-allocated day",
     /// The names of the days of the week from Monday, separated by spaces.
     plan_weekdays: "Mon Tue Wed Thu Fri Sat Sun",
     /// The name of the toolbar of a resource, calendar or roadmap view.

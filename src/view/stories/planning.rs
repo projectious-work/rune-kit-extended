@@ -5,7 +5,9 @@ use rune::{El, col};
 use rune_kit::Kit;
 
 use super::Story;
-use crate::view::planning::{story_calendar, story_network, story_resources, story_roadmap};
+use crate::view::planning::{
+    story_calendar, story_capacity, story_network, story_resources, story_roadmap,
+};
 use crate::view::tokens::measures;
 
 fn page(kit: &Kit, content: El) -> El {
@@ -17,6 +19,10 @@ fn page(kit: &Kit, content: El) -> El {
 
 fn resources(kit: &Kit) -> El {
     page(kit, story_resources(kit))
+}
+
+fn capacity(kit: &Kit) -> El {
+    page(kit, story_capacity(kit))
 }
 
 fn calendar(kit: &Kit) -> El {
@@ -49,6 +55,11 @@ pub(super) fn stories() -> Vec<Story> {
             states: &["data", "over-allocated"],
             expected: &[("grid", "Team"), ("column-header", "Resource")],
             ..story("planning.resources.day", "ResourceView", "day", resources)
+        },
+        Story {
+            states: &["data", "over-allocated"],
+            expected: &[("grid", "Capacity"), ("column-header", "Resource")],
+            ..story("planning.capacity.week", "CapacityView", "week", capacity)
         },
         Story {
             states: &["data", "milestone"],
