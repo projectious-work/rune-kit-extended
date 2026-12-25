@@ -10,7 +10,7 @@ use rune_kit::{Button, Kit};
 use crate::model::grid::BlockError;
 use crate::model::grid::{FailureReason, LoadFailure};
 use crate::view::messages::{Messages, fill};
-use crate::view::tokens::measures;
+use crate::view::tokens::{caption, measures};
 
 /// The most blocks that are listed; the others follow as these are retried.
 const SHOWN: usize = 3;
@@ -85,7 +85,7 @@ impl LoadFailures {
                 .key(format!("{key}/retry"))
                 .label(name);
             let sentence = text(words)
-                .font(kit.ty.small)
+                .font(caption(kit))
                 .color(kit.c.danger.fg)
                 .wrap()
                 .flex_basis(0.0)
@@ -102,7 +102,7 @@ impl LoadFailures {
             col()
                 .key(format!("{}/failures", self.grid))
                 .role("alert")
-                .gap(layout.space.control)
+                .gap(layout.space.related)
                 .padding(layout.space.panel)
                 .self_stretch()
                 .children(lines.collect::<Vec<_>>()),

@@ -17,7 +17,7 @@ use crate::model::grid::{CellValue, Editor, PlanRow, ReadLimits, RowSource, Writ
 use crate::view::messages::{Messages, fill};
 use crate::view::patterns::{StatePanel, loadable};
 use crate::view::tokens::GridTokens;
-use crate::view::tokens::measures;
+use crate::view::tokens::{caption, measures};
 
 /// Draws the value of a cell in the host's way; `None` for the usual text.
 type Render = Rc<dyn Fn(&Id, &CellValue, &Kit) -> Option<El>>;
@@ -185,7 +185,7 @@ impl<S: 'static, R: RowSource + 'static> DataGrid<S, R> {
                 text(notice.clone())
                     .key(format!("{key}/notice"))
                     .role("alert")
-                    .font(kit.ty.small)
+                    .font(caption(kit))
                     .color(kit.c.danger.fg)
                     .padding(measures(kit).space.panel),
             );
@@ -448,7 +448,7 @@ impl<S: 'static, R: RowSource + 'static> Painter<S, R> {
         // Words, not another color of the bar, tell a row that failed from one that is on its way.
         let (place, name) = if failed {
             let words = text(messages.grid_row_failed.clone())
-                .font(self.kit.ty.small)
+                .font(caption(&self.kit))
                 .color(self.kit.c.text_muted)
                 .single_line();
             (words, &messages.grid_row_failed)

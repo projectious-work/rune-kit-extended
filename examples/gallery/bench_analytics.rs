@@ -42,11 +42,11 @@ use rune_kit_extended::view::charts::{
 };
 use rune_kit_extended::view::grid::{DataGrid, DataGridEvent, DataGridState, FilterBar};
 use rune_kit_extended::view::patterns::{Command, StatePanel};
+use rune_kit_extended::view::tokens::Design;
 use rune_kit_extended::view::workbench::{
     Dashboard, DashboardLayout, DashboardNode, DashboardState, PanelAxis,
 };
 
-const GAP: f32 = 8.0;
 /// The categories that the Pareto chart shows.
 pub const PRODUCTS: [&str; 5] = ["Sensors", "Valves", "Pumps", "Drives", "Cables"];
 const REGIONS: [&str; 4] = ["North", "South", "West", "East"];
@@ -482,7 +482,7 @@ fn orders_panel<S: Host>(state: &S, k: &Kit) -> El {
     col()
         .w_full()
         .h_full()
-        .gap(GAP / 2.0)
+        .gap(k.ext::<Design>().spacing().related)
         .child(bar)
         .child(table::<S>().build(state, k))
 }
@@ -549,11 +549,15 @@ pub fn view<S: Host>(state: &S, k: &Kit) -> El {
         .color(k.c.text_muted)
         .grow(1.0)
         .min_w(0.0);
-    let bar = row().gap(GAP).items_center().self_stretch().children([
-        caption,
-        action::<S>(k, "undo", "Undo", own.edits.undo_len() > 0),
-        action::<S>(k, "redo", "Redo", own.edits.redo_len() > 0),
-    ]);
+    let bar = row()
+        .gap(k.ext::<Design>().spacing().related)
+        .items_center()
+        .self_stretch()
+        .children([
+            caption,
+            action::<S>(k, "undo", "Undo", own.edits.undo_len() > 0),
+            action::<S>(k, "redo", "Redo", own.edits.redo_len() > 0),
+        ]);
     let mut board = Dashboard::new(
         "Analytics",
         |s: &S| &s.analytics().board,
@@ -571,7 +575,7 @@ pub fn view<S: Host>(state: &S, k: &Kit) -> El {
         .grow(1.0)
         .self_stretch()
         .min_h(0.0)
-        .gap(GAP)
+        .gap(k.ext::<Design>().spacing().group)
         .child(bar)
         .child(board.build(state, k))
 }

@@ -4,7 +4,7 @@ use rune::{Color, El, col, el, row, text};
 use rune_kit::Kit;
 
 use super::Story;
-use crate::view::tokens::measures;
+use crate::view::tokens::{caption, measures};
 
 /// The longest bar of a size, in points.
 const LONGEST: f32 = 200.0;
@@ -29,7 +29,7 @@ fn swatch(kit: &Kit, key: String, color: Color) -> El {
 fn line(kit: &Kit, story: &str, field: &str, value: Value) -> El {
     let key = format!("{story}/{field}");
     let name = text(field)
-        .font(kit.ty.small)
+        .font(caption(kit))
         .color(kit.c.text_base)
         .single_line()
         .w(130.0);

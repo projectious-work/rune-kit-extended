@@ -458,11 +458,11 @@ pub(super) fn button(
         .key(key.to_owned())
 }
 
-pub(super) fn buttons(children: impl IntoIterator<Item = El>) -> El {
+pub(super) fn buttons(k: &Kit, children: impl IntoIterator<Item = El>) -> El {
     row()
         .self_stretch()
         .flex_wrap()
-        .gap(space::S)
+        .gap(space::of(k).related)
         .items_center()
         .children(children)
 }
@@ -480,10 +480,10 @@ pub(super) fn note(k: &Kit, key: &str, content: &str) -> El {
 }
 
 /// The parts of an example, one below the other.
-pub(super) fn section(children: Vec<El>) -> El {
+pub(super) fn section(k: &Kit, children: Vec<El>) -> El {
     col()
         .self_stretch()
-        .gap(space::M)
+        .gap(space::of(k).related)
         .items_start()
         .children(children)
 }
@@ -508,9 +508,9 @@ pub(super) fn order(state: &Gallery, k: &Kit) -> El {
     actions.push(button(k, "pat/order/clear", "Clear form", |s| {
         s.patterns.order.reset();
     }));
-    children.push(buttons(actions));
+    children.push(buttons(k, actions));
     children.push(note(k, "pat/order/said", &order.said));
-    section(children)
+    section(k, children)
 }
 
 fn crumbs(depth: usize) -> Vec<Crumb> {
@@ -545,7 +545,7 @@ fn path(navigation: &Navigation, k: &Kit) -> El {
             s.patterns.navigation.depth = PATH.len();
         }));
     }
-    buttons(children)
+    buttons(k, children)
 }
 
 fn steps(current: usize, k: &Kit) -> [El; 2] {
@@ -570,16 +570,19 @@ fn steps(current: usize, k: &Kit) -> [El; 2] {
             }
         })
         .build(k);
-    let moves = buttons([
-        button(k, "pat/steps/back", "Back", |s| {
-            let step = &mut s.patterns.navigation.step;
-            *step = step.saturating_sub(1);
-        }),
-        button(k, "pat/steps/next", "Next", |s| {
-            let step = &mut s.patterns.navigation.step;
-            *step = (*step + 1).min(STEPS.len() - 1);
-        }),
-    ]);
+    let moves = buttons(
+        k,
+        [
+            button(k, "pat/steps/back", "Back", |s| {
+                let step = &mut s.patterns.navigation.step;
+                *step = step.saturating_sub(1);
+            }),
+            button(k, "pat/steps/next", "Next", |s| {
+                let step = &mut s.patterns.navigation.step;
+                *step = (*step + 1).min(STEPS.len() - 1);
+            }),
+        ],
+    );
     [stepper, moves]
 }
 
@@ -592,17 +595,17 @@ fn order_rows(page: usize, k: &Kit) -> El {
             .color(k.c.text_base)
             .key(format!("pat/orders/{i}"))
     });
-    col().gap(space::XS).children(lines)
+    col().gap(space::of(k).control).children(lines)
 }
 
 /// The example `breadcrumbs`.
 pub(super) fn breadcrumbs(state: &Gallery, k: &Kit) -> El {
-    section(vec![path(&state.patterns.navigation, k)])
+    section(k, vec![path(&state.patterns.navigation, k)])
 }
 
 /// The example `stepper`.
 pub(super) fn stepper(state: &Gallery, k: &Kit) -> El {
-    section(steps(state.patterns.navigation.step, k).into())
+    section(k, steps(state.patterns.navigation.step, k).into())
 }
 
 /// The example `pagination`.
@@ -611,7 +614,7 @@ pub(super) fn pagination(state: &Gallery, k: &Kit) -> El {
     let pages = Pagination::new("pat/pages", page, PAGES_OF_ORDERS)
         .on_select(|s: &mut Gallery, page, _| s.patterns.navigation.page = page)
         .build(k);
-    section(vec![order_rows(page, k), pages])
+    section(k, vec![order_rows(page, k), pages])
 }
 
 fn data_content(state: &Gallery, k: &Kit) -> El {
@@ -620,7 +623,7 @@ fn data_content(state: &Gallery, k: &Kit) -> El {
     let panel = match state.patterns.data {
         Data::Ready => {
             return col()
-                .padding(space::M)
+                .padding(space::of(k).panel)
                 .child(order_rows(state.patterns.navigation.page, k));
         }
         Data::Loading => StatePanel::loading(key),
@@ -667,7 +670,7 @@ pub(super) fn data_states(state: &Gallery, k: &Kit) -> El {
             s.patterns.data = Data::Ready;
         }));
     }
-    section(children)
+    section(k, children)
 }
 
 fn connection_and_save(session: &Session, k: &Kit) -> Vec<El> {
@@ -709,7 +712,7 @@ fn connection_and_save(session: &Session, k: &Kit) -> Vec<El> {
             session.save = SaveState::Failed { count };
         }));
     }
-    vec![connection, save, buttons(actions)]
+    vec![connection, save, buttons(k, actions)]
 }
 
 fn permission(session: &Session, k: &Kit) -> Vec<El> {
@@ -725,7 +728,7 @@ fn permission(session: &Session, k: &Kit) -> Vec<El> {
         .on_toggle(move |s: &mut Gallery| s.patterns.set_owner(!owner))
         .build(k)
         .key("pat/session/owner");
-    let mut out = vec![buttons([delete, switch])];
+    let mut out = vec![buttons(k, [delete, switch])];
     if !owner {
         let notice = PermissionNotice::new(
             "pat/permission",
@@ -754,7 +757,7 @@ fn expiry(session: &Session, k: &Kit) -> El {
 
 /// The example `connection`.
 pub(super) fn connection(state: &Gallery, k: &Kit) -> El {
-    section(connection_and_save(&state.patterns.session, k))
+    section(k, connection_and_save(&state.patterns.session, k))
 }
 
 /// The example `session`: conflicts, a refused action and an expired session.
@@ -779,22 +782,25 @@ pub(super) fn session(state: &Gallery, k: &Kit) -> El {
     children.extend(permission(session, k));
     children.push(expiry(session, k));
     children.push(note(k, "pat/session/said", &session.said));
-    section(children)
+    section(k, children)
 }
 
 /// The example `palette`: the button that opens it. The palette itself lies over the window.
 pub(super) fn commands_intro(_: &Gallery, k: &Kit) -> El {
     let open = button(k, "pat/commands", "Commands", |s| s.patterns.palette.open());
-    section(vec![
-        words(
-            k,
-            "Made-up data. Buttons that start with Host answer for a server.",
-        ),
-        row().gap(space::M).items_center().children([
-            open,
-            text("Ctrl+K or Cmd+K")
-                .font(k.ty.small)
-                .color(k.c.text_muted),
-        ]),
-    ])
+    section(
+        k,
+        vec![
+            words(
+                k,
+                "Made-up data. Buttons that start with Host answer for a server.",
+            ),
+            row().gap(space::of(k).related).items_center().children([
+                open,
+                text("Ctrl+K or Cmd+K")
+                    .font(k.ty.small)
+                    .color(k.c.text_muted),
+            ]),
+        ],
+    )
 }

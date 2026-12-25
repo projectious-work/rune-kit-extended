@@ -14,7 +14,7 @@ use crate::model::base::Loadable;
 use crate::view::messages::Messages;
 use crate::view::patterns::loadable;
 use crate::view::render::{PlotSurface, clipped};
-use crate::view::tokens::{Density, measures, text_roles};
+use crate::view::tokens::{Density, caption, measures, text_roles};
 
 /// The least width and height at which the chart shows each part (`small`).
 const PANE_TITLES: f32 = 240.0;
@@ -197,7 +197,7 @@ impl<S: 'static> FinancialChart<S> {
             .min_w(0.0)
             .min_h(0.0)
             .padding(layout.ring())
-            .gap(layout.space.control)
+            .gap(layout.space.related)
             .focusable(true)
             .focus_ring(layout.focus_width, -layout.focus_width, kit.c.border_focus)
             // Arrow keys are the chart's own; around a table they are not.
@@ -226,7 +226,7 @@ impl<S: 'static> FinancialChart<S> {
         for (surface, name, part, share) in panes {
             if titled {
                 let title = text(name.clone())
-                    .font(kit.ty.small)
+                    .font(caption(kit))
                     .color(kit.c.text_muted)
                     .single_line();
                 children.push(title);

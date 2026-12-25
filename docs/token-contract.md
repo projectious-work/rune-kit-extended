@@ -43,7 +43,7 @@ Feature `data-grid`.
 | `pinned_edge` | Edge between pinned and scrolling columns | `Color` | — | `c.icon_faint` | light and dark; needs 3:1 | the neutral derivation applies |
 | `total_bg` | Total rows | `Color` | — | `c.layer_02` | light and dark; `c.text_base` on it needs 4.5:1 | the neutral derivation applies |
 | `total_text` | Values of total rows | `Color` | — | `c.text_base` | light and dark; needs 4.5:1 on `total_bg` | the neutral derivation applies |
-| `row_height` | Height of a row, in points; at least this on touch | `f32` | points | `size.row` of the design layer: `24.0` at the default density | light and dark alike | the neutral derivation applies |
+| `row_height` | Height of a row, in points; at least this on touch | `f32` | points | `size.row` of the design layer: `28.0` at the default density | light and dark alike | the neutral derivation applies |
 
 ## ChartTokens
 
@@ -124,7 +124,7 @@ Feature `diagrams`.
 
 # The design layer
 
-The groups below make `Design` (`design-layer@v2`), which every feature compiles. It holds what several
+The groups below make `Design` (`design-layer@v3`), which every feature compiles. It holds what several
 components share. `Design::derive(&kit)` gives the neutral values; a theme sets some fields, derives the
 rest and calls `apply`:
 
@@ -137,8 +137,12 @@ let kit = design.apply(kit);
 controls match: `c.border_weak` and `elevation.input` from `state.control_edge`; `c.text_muted` from
 `state.text_quiet`; `c.border_focus`, `metrics.focus_ring` and `metrics.field` from `state.focus`,
 `state.focus_width` and `state.focus_offset`; `radius.sm`, `md`, `lg` and `xl` from `shape`;
-`c.scrim` from `scrim.dialog`. Rune takes the edges of radios, checked boxes and buttons from other
-fields (`metrics.radio_look`, `c.std_border`, `elevation.button_neutral`), which `apply` leaves alone.
+`c.scrim` from `scrim.dialog`; `ty.small` and `ty.small_medium` from `text.caption` and `text.overline`.
+The edges of radios, checked boxes and neutral buttons (`metrics.radio_look`, `c.std_border`,
+`elevation.button_neutral`) come from `state.control_edge` too.
+
+A theme that changes colors only needs no layer of its own: `derive` gives it the neutral distances,
+text styles, sizes and density.
 
 ## Design
 
@@ -156,7 +160,7 @@ The layer itself.
 | `state` | Colors and widths of control states | `StateRoles` | — | see `StateRoles` | light and dark | the neutral derivation applies |
 | `scrim` | Covers behind overlays | `Scrim` | — | see `Scrim` | light and dark | the neutral derivation applies |
 | `icon` | Icon sizes | `IconRoles` | — | see `IconRoles` | light and dark alike | the neutral derivation applies |
-| `density` | How tight the distances are; change it with `Design::with_density` | `Density` | — | `Compact` | light and dark alike | the neutral derivation applies |
+| `density` | How tight the distances are; change it with `Design::with_density` | `Density` | — | `Regular` | light and dark alike | the neutral derivation applies |
 
 ## Space
 
@@ -174,9 +178,9 @@ Distances as at the density `Regular`. `Design::spacing` gives them with the pur
 | `s8` | Step 8 of the scale, for hosts | `f32` | points | `64.0` | light and dark alike | the neutral derivation applies |
 | `s9` | Step 9 of the scale, for hosts | `f32` | points | `96.0` | light and dark alike | the neutral derivation applies |
 | `hairline` | Between a sign and what it marks | `f32` | points | `2.0` | light and dark alike | the neutral derivation applies |
-| `control` | Between the parts of one control | `f32` | points | `s1` | light and dark alike | the neutral derivation applies |
-| `related` | Between controls that belong together | `f32` | points | `s2` | light and dark alike | the neutral derivation applies |
-| `group` | Between groups | `f32` | points | `s4` | light and dark alike | the neutral derivation applies |
+| `control` | Between the parts of one control, a field and its help, a heading and its group | `f32` | points | `s1` | light and dark alike | the neutral derivation applies |
+| `related` | Between separate controls, beside and below each other | `f32` | points | `s2` | light and dark alike | the neutral derivation applies |
+| `group` | Between groups of controls with a topic of their own | `f32` | points | `s4` | light and dark alike | the neutral derivation applies |
 | `section` | Between sections, and around an empty state | `f32` | points | `s5` | light and dark alike | the neutral derivation applies |
 | `panel` | Inside a panel or notice | `f32` | points | `s2` | light and dark alike | the neutral derivation applies |
 | `page` | Inside a page | `f32` | points | `s4` | light and dark alike | the neutral derivation applies |
@@ -195,8 +199,8 @@ The text styles. `TextRoles::style` gives Rune's style of one, with the family o
 | `h5` | Heading of level 5, such as the title of a chart | `TypeStyle` | — | `ty.ui_medium` | light and dark | the neutral derivation applies |
 | `body_large` | Large running text | `TypeStyle` | — | `ty.ui` plus 2 points, body family | light and dark | the neutral derivation applies |
 | `body` | Running text | `TypeStyle` | — | `ty.ui` | light and dark | the neutral derivation applies |
-| `caption` | Captions and small labels | `TypeStyle` | — | `ty.small` | light and dark | the neutral derivation applies |
-| `overline` | A short line above a heading | `TypeStyle` | — | `ty.small_medium` | light and dark | the neutral derivation applies |
+| `caption` | Captions and small labels | `TypeStyle` | — | `ty.small`, at least 12 points on lines of 16 | light and dark | the neutral derivation applies |
+| `overline` | A short line above a heading | `TypeStyle` | — | `ty.small_medium`, at least 12 points on lines of 16 | light and dark | the neutral derivation applies |
 | `code` | Code | `TypeStyle` | — | `ty.mono`, code family | light and dark | the neutral derivation applies |
 | `families` | The family of each purpose | `Families` | — | see `Families` | light and dark alike | the neutral derivation applies |
 

@@ -6,9 +6,11 @@ use rune_kit_extended::view::tokens::Design;
 
 /// Rune's neutral Kit with the design layer attached. The plain neutral Kit draws the edges of
 /// controls almost in the color of the background; here they reach a contrast of 3 to 1 and texts
-/// 4.5 to 1.
+/// 4.5 to 1. Lines that only separate or frame stay as quiet as in the plain Kit (`GAL-063`); when
+/// the system asks for more contrast, the view raises them.
 pub fn neutral(dark: bool) -> Kit {
-    let kit = Kit::neutral(dark).increased_contrast();
+    let plain = Kit::neutral(dark);
+    let kit = plain.increased_contrast();
     let mut design = Design::derive(&kit);
     // The stronger of the gallery's own edge and the one of the layer: each falls short of
     // 3 to 1 in one of the appearances.
@@ -19,5 +21,8 @@ pub fn neutral(dark: bool) -> Kit {
     } else {
         own
     };
-    design.apply(kit)
+    let mut kit = design.apply(kit);
+    kit.c.border_muted = plain.c.border_muted;
+    kit.c.border_base = plain.c.border_base;
+    kit
 }

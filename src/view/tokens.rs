@@ -21,12 +21,14 @@ mod planning;
 
 #[cfg(any(feature = "charts-core", feature = "planning"))]
 pub use chart::ChartTokens;
+#[cfg(feature = "planning")]
+pub(in crate::view) use design::overline;
 pub use design::{
     Breakpoint, Density, Design, Families, FontPurpose, IconRoles, Level, MotionRoles, Scrim,
     ShapeRoles, Size, Space, StateRoles, TextRoles, TypeStyle, WidthClass,
 };
 #[cfg(feature = "patterns")]
-pub(in crate::view) use design::{Measures, measures, text_roles};
+pub(in crate::view) use design::{Measures, caption, measures, text_roles};
 #[cfg(feature = "document-view")]
 pub use document::DocumentTokens;
 #[cfg(feature = "diagrams")]

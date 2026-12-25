@@ -669,7 +669,7 @@ fn held(k: &Kit, page: &Workbench, request: &Request) -> El {
     };
     row()
         .key(format!("workbench/card/{}", id.0))
-        .gap(space::XS)
+        .gap(space::of(k).related)
         .items_center()
         .children([
             words(k, format!("workbench/held/{}", id.0), line),
@@ -679,7 +679,7 @@ fn held(k: &Kit, page: &Workbench, request: &Request) -> El {
 }
 
 fn controls(k: &Kit, page: &Workbench) -> El {
-    let switches = row().gap(space::L).items_center().children([
+    let switches = row().gap(space::of(k).group).items_center().children([
         Checkbox::new(page.holding)
             .label("Hold answers back")
             .on_toggle(|g: &mut Gallery| page_mut(g).toggle_holding())
@@ -692,7 +692,7 @@ fn controls(k: &Kit, page: &Workbench) -> El {
             .key("workbench/tools"),
     ]);
     let said = words(k, "workbench/said", page.said.clone()).role("status");
-    let mut all = col().gap(space::XS).children([switches, said]);
+    let mut all = col().gap(space::of(k).related).children([switches, said]);
     if page.holding {
         // The newest first, so that it is in view.
         let cards: Vec<El> = page.held.iter().rev().map(|r| held(k, page, r)).collect();
@@ -706,7 +706,7 @@ fn controls(k: &Kit, page: &Workbench) -> El {
             row()
                 .key("workbench/held/cards")
                 .flex_wrap()
-                .gap(space::S)
+                .gap(space::of(k).group)
                 .children(cards)
         };
         all = all.child(
@@ -743,8 +743,8 @@ fn records_panel(state: &Gallery, k: &Kit, tools: bool, wide: bool) -> El {
         col()
             .key("workbench/side")
             .min_h(0.0)
-            .padding(space::S)
-            .gap(space::L)
+            .padding(space::of(k).panel)
+            .gap(space::of(k).group)
             .scroll(ScrollSpec::default())
     };
     // In a narrow window there is no room for both.
@@ -759,14 +759,18 @@ fn records_panel(state: &Gallery, k: &Kit, tools: bool, wide: bool) -> El {
         .shrink()
         .min_h(0.0)
         .self_stretch()
-        .gap(space::XS)
-        .child(col().px(space::XS).child(filters(state, k, tools)))
+        .gap(space::of(k).related)
+        .child(
+            col()
+                .px(space::of(k).control)
+                .child(filters(state, k, tools)),
+        )
         .child(table);
     let all = row()
         .w_full()
         .h_full()
         .items_stretch()
-        .gap(space::S)
+        .gap(space::of(k).related)
         .child(main);
     if tools {
         all.child(side().w(TOOLS).child(column_manager(state, k)))
@@ -807,8 +811,8 @@ fn caption(k: &Kit, page: &Workbench, record: &Id, part: Part) -> El {
     });
     row()
         .key(format!("workbench/{}/caption", part.words()))
-        .px(space::S)
-        .gap(space::S)
+        .px(space::of(k).related)
+        .gap(space::of(k).related)
         .items_center()
         .child(line)
         .children(retry)
@@ -840,7 +844,7 @@ fn linked_panel(k: &Kit, page: &Workbench, part: Part, body: impl FnOnce(&Id) ->
     col()
         .w_full()
         .h_full()
-        .gap(space::XS)
+        .gap(space::of(k).related)
         .child(caption(k, page, record, part))
         .child(col().grow(1.0).min_h(0.0).self_stretch().child(body))
 }
@@ -905,7 +909,7 @@ pub fn page(state: &Gallery, k: &Kit, width: f32) -> El {
         .grow(1.0)
         .self_stretch()
         .min_h(0.0)
-        .gap(space::S)
+        .gap(space::of(k).group)
         .child(controls(k, page))
         .child(board.build(state, k))
 }

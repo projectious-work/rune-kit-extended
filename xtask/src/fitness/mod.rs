@@ -92,21 +92,21 @@ impl Ctx {
     /// Every `.rs` file under `src/`, sorted by path, and a violation for each symbolic link,
     /// which is not followed, and for each file or folder that cannot be read.
     pub fn sources(&self) -> Result<(Vec<SourceFile>, Vec<Violation>), Failure> {
+        self.sources_of("src")
+    }
+
+    /// The same for another folder of the repository, such as an example.
+    pub fn sources_of(&self, dir: &str) -> Result<(Vec<SourceFile>, Vec<Violation>), Failure> {
         let mut found = Vec::new();
         let mut problems = Vec::new();
-        match files::entry(&self.root, "src") {
-            Entry::Link => problems.push(Violation::in_file("src", LINK_MESSAGE)),
+        match files::entry(&self.root, dir) {
+            Entry::Link => problems.push(Violation::in_file(dir, LINK_MESSAGE)),
             Entry::Found(m) if m.is_dir() => {
-                collect_rs(
-                    &self.root,
-                    &self.root.join("src"),
-                    &mut found,
-                    &mut problems,
-                );
+                collect_rs(&self.root, &self.root.join(dir), &mut found, &mut problems);
             }
-            Entry::Found(_) => return Err(Failure::Setup("src: not a directory".into())),
-            Entry::Missing => return Err(Failure::Setup("src: the folder is missing".into())),
-            Entry::Unreadable(e) => return Err(Failure::Setup(format!("src: {e}"))),
+            Entry::Found(_) => return Err(Failure::Setup(format!("{dir}: not a directory"))),
+            Entry::Missing => return Err(Failure::Setup(format!("{dir}: the folder is missing"))),
+            Entry::Unreadable(e) => return Err(Failure::Setup(format!("{dir}: {e}"))),
         }
         found.sort();
         let mut sources = Vec::new();

@@ -10,7 +10,7 @@ use super::link::Link;
 use super::state::ChartState;
 use crate::model::chart::ChartCell;
 use crate::view::messages::Messages;
-use crate::view::tokens::measures;
+use crate::view::tokens::{caption, measures};
 
 /// What a cell shows where the series has no sample.
 const DASH: &str = "–";
@@ -22,7 +22,7 @@ fn cell(kit: &Kit, role: &'static str, name: String, shown: String, first: bool)
         kit.c.text_base
     };
     let content = text(shown)
-        .font(kit.ty.small)
+        .font(caption(kit))
         .color(ink)
         .single_line()
         .a11y_hidden();

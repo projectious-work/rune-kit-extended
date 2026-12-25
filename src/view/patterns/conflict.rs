@@ -6,7 +6,7 @@ use rune_kit::{Button, Kit, glyphs};
 use super::Emit;
 use crate::model::base::Id;
 use crate::view::messages::{Messages, fill};
-use crate::view::tokens::{measures, text_roles};
+use crate::view::tokens::{caption, measures, text_roles};
 
 /// One side of a conflict.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -155,14 +155,17 @@ impl<'a> ConflictList<'a> {
         };
         // Stretched, so that a long value wraps inside its column.
         let line = |s: String| text(s).wrap().self_stretch();
-        let small = |s: String| line(s).font(kit.ty.small).color(kit.c.text_muted);
-        let mut lines = vec![
-            small(heading.clone()),
-            line(version.value.clone())
-                .font(kit.ty.body)
-                .color(kit.c.text_base),
-        ];
-        lines.extend(version.detail.clone().map(small));
+        let small = |s: String| line(s).font(caption(kit)).color(kit.c.text_muted);
+        let space = measures(kit).space;
+        let value = line(version.value.clone())
+            .font(kit.ty.body)
+            .color(kit.c.text_base);
+        let lines = col()
+            .self_stretch()
+            .gap(space.hairline)
+            .child(small(heading.clone()))
+            .child(value)
+            .children(version.detail.clone().map(small));
         let name = fill(
             &messages.conflict_decision,
             &[("decision", decision), ("title", &conflict.title)],
@@ -189,9 +192,9 @@ impl<'a> ConflictList<'a> {
             .w(0.0)
             .grow(1.0)
             .min_w(0.0)
-            .gap(measures(kit).space.control)
+            .gap(space.related)
             .items_start()
-            .children(lines)
+            .child(lines)
             .child(button)
     }
 }

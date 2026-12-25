@@ -12,8 +12,8 @@ use crate::model::plan::{Frame, Kind};
 use crate::model::time::{DAY_MS, Date, Unit, ticks, ticks_from};
 use crate::view::messages::{Locale, Messages, fill};
 use crate::view::render::{clip, scroll_beside};
-use crate::view::tokens::measures;
 use crate::view::tokens::{ChartTokens, PlanningTokens};
+use crate::view::tokens::{caption, measures, overline};
 
 /// The width of the columns of the dates, and the room for a level of the tree.
 const DATE: f32 = 84.0;
@@ -113,7 +113,7 @@ pub(super) fn toolbar<S: 'static>(link: &Link<S>, state: &GanttState, kit: &Kit,
         .role("toolbar")
         .label(messages.gantt_toolbar.clone())
         .flex_wrap()
-        .gap(measures(kit).space.control)
+        .gap(measures(kit).space.related)
         .children(
             levels
                 .into_iter()
@@ -127,7 +127,7 @@ pub(super) fn toolbar<S: 'static>(link: &Link<S>, state: &GanttState, kit: &Kit,
 /// A line of text in the small style.
 pub(super) fn words(kit: &Kit, value: impl Into<String>) -> El {
     text(value.into())
-        .font(kit.ty.small)
+        .font(caption(kit))
         .color(kit.ext::<PlanningTokens>().label)
         .single_line()
 }
@@ -268,7 +268,7 @@ fn tree_row<S: 'static>(
     let indent = (plan.depth_of(at) as f32 * space.group).min(title / 2.0);
     let mut name = words(kit, task.title()).truncate().grow(1.0).min_w(0.0);
     if scheduled.kind == Kind::Summary {
-        name = name.font(kit.ty.small_medium);
+        name = name.font(overline(kit));
     }
     let head = row()
         .w(title)

@@ -4,13 +4,15 @@ use std::collections::BTreeMap;
 use std::rc::Rc;
 
 use rune::{DragPayload, El, Icon, Key, KeyEvent, TouchPhase, Tx, col, el, row, text};
-use rune_kit::{Button, ButtonVariant, Dock, DockPath, IconButton, Kit, glyphs};
+use rune_kit::{
+    Button, ButtonVariant, ControlSize, Dock, DockPath, IconButton, IconButtonVariant, Kit, glyphs,
+};
 
 use super::layout::{DashboardLayout, PanelSide};
 use super::state::DashboardState;
 use crate::model::base::Id;
 use crate::view::messages::{Messages, fill};
-use crate::view::tokens::measures;
+use crate::view::tokens::{measures, text_roles};
 
 /// Four arrows, for the handle that moves a panel.
 static MOVE: Icon = Icon {
@@ -18,6 +20,13 @@ static MOVE: Icon = Icon {
     view: 16.0,
     body: r#"<path d="M8 2V14M2 8H14M6 4L8 2L10 4M6 12L8 14L10 12M4 6L2 8L4 10M12 6L14 8L12 10" stroke="currentColor" stroke-width="1.2" fill="none"/>"#,
 };
+
+/// A button in the header of a panel: without an edge at rest, so that the title stands out.
+fn header_button(icon: &'static Icon) -> IconButton {
+    IconButton::new(icon)
+        .variant(IconButtonVariant::Ghost)
+        .control_size(ControlSize::Small)
+}
 
 /// The least width and height of a panel, in points.
 const SMALLEST: f32 = 96.0;
@@ -254,12 +263,19 @@ impl<'a, S: 'static> Dashboard<'a, S> {
             .center()
             .child(text(messages.dashboard_empty.clone()).color(kit.c.text_muted));
         let (resize, drop) = (self.link.clone(), self.link.clone());
+        let between = measures(kit).space.group;
         let (own, accepted) = (key.to_owned(), key.to_owned());
         Dock::new(layout, |panel| self.panel(kit, key, panel))
             .key(format!("{key}/dock"))
             .pane_key(|panel| format!("{key}/pane/{}", panel.key_part()))
             .empty(empty)
             .min_pane_size(SMALLEST)
+            // The panels stand apart like cards. The whole room between two of them resizes them; it
+            // is filled only while it is dragged.
+            .divider_width(between)
+            .handle_size(between)
+            .divider_color(kit.c.border_muted.alpha(0.0))
+            .active_divider_color(kit.c.border_muted)
             .tab_stop(true)
             .on_ratio_change_tx(move |s: &mut S, path, ratio, tx| {
                 resize.resize(s, &path, ratio, tx);
@@ -280,17 +296,24 @@ impl<'a, S: 'static> Dashboard<'a, S> {
 
     fn panel(&self, kit: &Kit, key: &str, panel: &Id) -> El {
         let title = self.title_of(panel).to_owned();
+        let (space, shape) = (measures(kit).space, measures(kit).shape);
+        let roles = text_roles(kit);
+        let corner = shape.panel - shape.line;
         let header = row()
             .key(format!("{key}/panel/{}/header", panel.key_part()))
             .items_center()
-            .gap(measures(kit).space.control)
-            .padding(measures(kit).space.control)
-            .fill(kit.c.bg_deep);
+            .gap(space.related)
+            .px(space.related)
+            .py(space.control)
+            .fill(kit.c.bg_deep)
+            // Round at the top like the panel, inside its line.
+            .corners([corner, corner, 0.0, 0.0]);
         let header = self.draggable(header, key, panel).children([
             self.handle(kit, key, panel),
             text(title.clone())
-                .font(kit.ty.body)
+                .font(roles.style(roles.h5))
                 .color(kit.c.text_base)
+                .truncate()
                 .grow(1.0)
                 .min_w(0.0),
             self.close(kit, key, panel),
@@ -300,7 +323,8 @@ impl<'a, S: 'static> Dashboard<'a, S> {
             .key(format!("{key}/panel/{}/panel", panel.key_part()))
             .role("region")
             .label(title)
-            .border(measures(kit).shape.line, kit.c.border_muted)
+            .radius(shape.panel)
+            .border(shape.line, kit.c.border_muted)
             .child(header)
             .child(
                 // The room lies inside the clip, so that a focus ring or an edge of a control at
@@ -333,7 +357,7 @@ impl<'a, S: 'static> Dashboard<'a, S> {
         let name = fill(&messages.dashboard_move, &[("title", self.title_of(panel))]);
         let handle = format!("{key}/panel/{}/move", panel.key_part());
         let (link, id, focus) = (self.link.clone(), panel.clone(), handle.clone());
-        let button = IconButton::new(&MOVE)
+        let button = header_button(&MOVE)
             .help(&messages.dashboard_move_hint)
             .build(kit)
             .key(handle)
@@ -350,7 +374,7 @@ impl<'a, S: 'static> Dashboard<'a, S> {
         );
         let (link, id) = (self.link.clone(), panel.clone());
         let next = format!("{key}/restore/{}", panel.key_part());
-        IconButton::new(&glyphs::CLOSE)
+        header_button(&glyphs::CLOSE)
             .help(&name)
             .press_on_return(true)
             .on_press(move |s: &mut S, tx: &mut Tx| {

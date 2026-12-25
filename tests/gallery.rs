@@ -7,6 +7,8 @@
 
 #[path = "../examples/gallery/app.rs"]
 mod app;
+#[path = "support/spacing.rs"]
+mod spacing;
 
 use std::collections::BTreeSet;
 use std::path::PathBuf;
@@ -16,6 +18,7 @@ use rune::render::cpu_boot::{CpuPainter, Scene as Picture, Target, attach_text};
 use rune::{Cx, El, Env, Key, KeyEvent, Mods, Runtime, el};
 use rune_kit_extended::model::plot::PlotInput;
 use rune_kit_extended::rune_kit::Kit;
+use rune_kit_extended::view::tokens::{Density, Design};
 use serde_json::Value;
 
 const SIZE: (u32, u32) = (1200, 800);
@@ -221,6 +224,112 @@ fn edges_of_controls_and_quiet_text_can_be_read() {
             assert!(found >= 4.5, "{appearance:?}: quiet text has {found:.2}");
         }
     }
+}
+
+#[test]
+fn gal042_gal063_the_kit_is_regular_and_its_dividing_lines_are_quiet() {
+    for appearance in Appearance::ALL {
+        let kit = appearance.kit();
+        let plain = Kit::neutral(kit.dark);
+        assert_eq!(kit.ext::<Design>().density, Density::Regular);
+        assert_eq!(kit.c.border_muted, plain.c.border_muted);
+        assert_eq!(kit.c.border_base, plain.c.border_base);
+    }
+    let line = |more: bool| {
+        let mut rt = run(false);
+        rt.set_system_increased_contrast(more);
+        settle(&mut rt);
+        let header = rt.elements().into_iter().find(|e| {
+            let key = e.key.as_deref();
+            key == Some("tile/workbench")
+        });
+        header.unwrap().border_color.unwrap()
+    };
+    assert_eq!(line(false), Kit::neutral(false).c.border_muted);
+    assert_ne!(line(true), line(false), "the system asks for more");
+}
+
+/// Every page at the size of the window, and each with its movements at rest.
+fn each_page(size: (u32, u32), mut look: impl FnMut(Page, &Runtime<Gallery>)) {
+    for page in PAGES {
+        // A window of its own: a check of Rune's debug build stops in a high window that goes from
+        // one page to the next.
+        let mut rt = run_at(false, size);
+        rt.state.set_page(page);
+        rt.invalidate();
+        settle(&mut rt);
+        rt.invalidate();
+        settle(&mut rt);
+        look(page, &rt);
+    }
+}
+
+#[test]
+fn gal064_separate_controls_stand_apart_on_every_page() {
+    let mut close = Vec::new();
+    let mut measured = 0;
+    // High, so that nothing is left below the window, and narrow, so that rows wrap.
+    for size in [(1200, 3000), (700, 1600)] {
+        each_page(size, |page, rt| {
+            let space = rt.state.kit().ext::<Design>().spacing();
+            measured += spacing::controls(&rt.elements()).len();
+            // Buttons without an edge that step through one thing, and the list of pages.
+            let cluster = |a: &str, b: &str| {
+                let of = |part: &str| a.starts_with(part) && b.starts_with(part);
+                of("page-") || of("size/")
+            };
+            let found = spacing::too_close(rt, space, cluster);
+            let list = |f: &String| f.matches(" nav/").count() == 2;
+            let found = found.into_iter().filter(|f| !list(f));
+            close.extend(found.map(|f| format!("{} at {size:?}: {f}", page.id())));
+        });
+    }
+    assert!(measured > 1500, "{measured}");
+    assert!(close.is_empty(), "{}", close.join("\n"));
+}
+
+#[test]
+fn gal065_no_control_is_cut_off_or_in_the_margin_of_its_page() {
+    let mut cut = Vec::new();
+    each_page(SIZE, |page, rt| {
+        let all = rt.elements();
+        let key = format!("page/{}", page.id());
+        let region = all.iter().position(|e| e.key.as_deref() == Some(&key));
+        let region = region.unwrap();
+        let ([left, top, width, height], inset) = (all[region].rect, all[region].inset);
+        let inside = [
+            left + inset[0],
+            top + inset[1],
+            left + width - inset[2],
+            top + height - inset[3],
+        ];
+        for control in spacing::controls(&all) {
+            let up = std::iter::successors(all[control].parent, |&at| all[at].parent);
+            let above: Vec<usize> = up.collect();
+            // The rows of a plan scroll with its axis.
+            let row = all[control]
+                .key
+                .as_ref()
+                .is_some_and(|k| k.contains("/fold/"));
+            if !above.contains(&region) || row {
+                continue;
+            }
+            // What a scrolling area holds can be brought into view.
+            let scrolls = above.iter().map(|&at| all[at].scroll_axes);
+            let [x, y] = scrolls.fold([false; 2], |a, b| [a[0] || b[0], a[1] || b[1]]);
+            let [l, t, w, h] = all[control].rect;
+            let [vl, vt, vw, vh] = all[control].visible;
+            let out = |low: f32, high: f32, from: f32, to: f32| low < from - 0.5 || high > to + 0.5;
+            let beside = out(l, l + w, inside[0], inside[2]) || out(l, l + w, vl, vl + vw);
+            let below = out(t, t + h, inside[1], inside[3]) || out(t, t + h, vt, vt + vh);
+            if (beside && !x) || (below && !y) {
+                let name = all[control].key.clone().unwrap_or_default();
+                let rect = all[control].rect;
+                cut.push(format!("{}: {name} {rect:?} in {inside:?}", page.id()));
+            }
+        }
+    });
+    assert!(cut.is_empty(), "{}", cut.join("\n"));
 }
 
 #[test]

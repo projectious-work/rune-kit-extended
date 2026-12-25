@@ -13,7 +13,7 @@ use crate::model::base::Id;
 use crate::model::time::Date;
 use crate::view::messages::{Locale, Messages, fill};
 use crate::view::render::pending_outline;
-use crate::view::tokens::measures;
+use crate::view::tokens::{measures, overline};
 
 /// How many entries a list of tasks shows at once.
 pub(super) const PAGE: usize = 5;
@@ -207,7 +207,7 @@ pub(super) fn toolbar(key: &str, kit: &Kit, buttons: Vec<El>) -> El {
         .role("toolbar")
         .label(messages.plan_toolbar.clone())
         .flex_wrap()
-        .gap(measures(kit).space.control)
+        .gap(measures(kit).space.related)
         .children(buttons)
 }
 
@@ -305,10 +305,14 @@ pub(super) fn task_list<S: 'static>(
         .gap(space.control)
         .child(
             text(title)
-                .font(kit.ty.small_medium)
+                .font(overline(kit))
                 .color(kit.c.text_base)
                 .a11y_hidden(),
         )
-        .child(row().flex_wrap().gap(space.control).children(buttons))
-        .child(row().flex_wrap().gap(space.control).children(ways))
+        .child(
+            col()
+                .gap(space.related)
+                .child(row().flex_wrap().gap(space.related).children(buttons))
+                .child(row().flex_wrap().gap(space.related).children(ways)),
+        )
 }

@@ -283,7 +283,7 @@ fn queue(k: &Kit, page: &Remote) -> El {
     let newest = page.held.last().map(|r| r.request_id);
     let waited = page.held.iter().map(|r| r.request_id);
     let failing = waited.filter(|id| page.open.contains(id)).min();
-    let buttons = row().gap(space::S).items_center().children([
+    let buttons = row().gap(space::of(k).related).items_center().children([
         button("Deliver oldest", "oldest", oldest, false),
         button("Deliver newest", "newest", newest, false),
         button("Fail one", "fail", failing, true),
@@ -310,10 +310,10 @@ fn queue(k: &Kit, page: &Remote) -> El {
         row()
             .key("remote/held/cards")
             .flex_wrap()
-            .gap(space::L)
+            .gap(space::of(k).group)
             .children(cards)
     };
-    col().gap(space::XS).children([
+    col().gap(space::of(k).related).children([
         buttons,
         col()
             .key("remote/queue")
@@ -330,7 +330,7 @@ fn queue(k: &Kit, page: &Remote) -> El {
 /// The page `data-grid-remote`.
 pub fn page(state: &Gallery, k: &Kit) -> El {
     let page = page_of(state);
-    let switches = row().gap(space::L).items_center().children([
+    let switches = row().gap(space::of(k).group).items_center().children([
         Checkbox::new(page.holding)
             .label("Hold answers back")
             .on_toggle(|g: &mut Gallery| page_mut(g).toggle_holding())
@@ -369,19 +369,19 @@ pub fn page(state: &Gallery, k: &Kit) -> El {
         .self_stretch()
         .child(table)
         .children(failures);
-    let side = col().w(270.0).gap(space::L).children([filters, manager]);
+    let side = super::parts::side(k, [filters, manager]);
     let body = row()
         .grow(1.0)
         .self_stretch()
         .min_h(0.0)
-        .gap(space::L)
+        .gap(space::of(k).group)
         .items_stretch()
         .children([main, side]);
     col()
         .grow(1.0)
         .self_stretch()
         .min_h(0.0)
-        .gap(space::M)
+        .gap(space::of(k).group)
         .child(switches)
         .children(page.holding.then(|| queue(k, page)))
         .child(body)

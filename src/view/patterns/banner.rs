@@ -1,6 +1,6 @@
 //! The layout that the connection, save, permission and session notices share.
 
-use crate::view::tokens::measures;
+use crate::view::tokens::{caption, measures};
 use rune::{El, TxHandler, col, icon, row, text};
 use rune_kit::{Button, Kit, Spinner};
 
@@ -56,7 +56,7 @@ impl Banner<'_> {
         let mut lines = vec![line(self.title).font(kit.ty.body).color(kit.c.text_base)];
         lines.extend(
             self.detail
-                .map(|detail| line(detail).font(kit.ty.small).color(kit.c.text_muted)),
+                .map(|detail| line(detail).font(caption(kit)).color(kit.c.text_muted)),
         );
         let mut children = vec![
             sign,
