@@ -105,7 +105,12 @@ fn start(dark: bool) -> Runtime<App> {
         data: Loadable::Ready(()),
         dark,
     };
-    let mut rt = Runtime::new(app, view, SIZE, Env::new(false, 1.0));
+    let mut rt = Runtime::new(
+        app,
+        view,
+        (SIZE.0 as f32, SIZE.1 as f32),
+        Env::new(false, 1.0),
+    );
     frames(&mut rt, 3);
     rt
 }
@@ -140,7 +145,7 @@ fn events(rt: &mut Runtime<App>) -> Vec<CapacityEvent> {
 }
 
 fn tree(rt: &mut Runtime<App>) -> String {
-    serde_json::from_str::<Value>(&rt.accessibility_json())
+    serde_json::from_str::<Value>(&rt.accessibility_json().to_string())
         .unwrap()
         .to_string()
 }
@@ -292,13 +297,7 @@ fn j4_periods_time_and_the_table() {
 fn j5_the_wheel_scrolls_and_the_states_of_data_show_presets() {
     let mut rt = start(false);
     let before = rt.state.state.clone();
-    rt.wheel(WheelEvent {
-        x: 500.0,
-        y: 180.0,
-        dx: -250.0,
-        dy: 0.0,
-        mods: Mods::default(),
-    });
+    rt.wheel_event(WheelEvent::new(-250.0, 0.0).at(500.0, 180.0));
     frames(&mut rt, 3);
     let found = events(&mut rt);
     assert!(
@@ -359,6 +358,7 @@ fn picture(rt: &mut Runtime<App>) -> Vec<u8> {
     pixels
 }
 
+#[allow(clippy::disallowed_methods)]
 fn save(folder: &Path, name: &str, pixels: &[u8]) {
     std::fs::create_dir_all(folder).unwrap();
     let png = rune_kit_extended::rune::image::encode_png_rgba8(SIZE.0, SIZE.1, pixels).unwrap();

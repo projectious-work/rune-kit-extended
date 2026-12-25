@@ -1,0 +1,46 @@
+# Interface catalog of pivot-tables (feature v1). Extends data-grid@v1 and changes nothing of it.
+catalog_version = 1
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v3/interfaces.toml"
+
+[model]
+module = "model.grid"
+types = [
+  "PivotLayout { schema_version: u32, rows: Vec<PivotField>, columns: Vec<PivotField>, measures: Vec<Measure>, filters: Vec<FilterSpec> }",
+  "PivotField { column: Id, order: PivotOrder }",
+  "PivotOrder { measure: Option<usize>, descending: bool }",
+  "Measure { column: Id, aggregate: PivotAggregate::{Count, Sum, Min, Max, Mean, Distinct} }",
+  "PivotPlace::{Rows, Columns, Values, Unused}",
+  "PivotAxis::{Rows, Columns}",
+  "PivotLimits { source_rows, row_headers, column_headers, cells, fields, measures }",
+  "PivotNode { parent, depth, value, count, children }",
+  "PivotWords { total, missing, measures }",
+]
+functions = [
+  "PivotLayout::place(column, PivotPlace, at, PivotAggregate) -> bool",
+  "PivotLayout::take_measure(index, PivotPlace, at) -> bool",
+  "PivotLayout::move_measure(from, to) -> bool",
+  "PivotLayout::check(&[ColumnSpec], PivotLimits) -> Result<(), ModelError>",
+  "Pivot::new(&source, &[ColumnSpec], &PivotLayout, PivotLimits) -> Result<Pivot, ModelError>",
+  "Pivot::{node, value, has_rows, rows, path, lines, count, measures, text}",
+]
+
+[limits]
+source_rows = 1000000
+row_headers = 200000
+column_headers = 2000
+cells = 2000000
+fields = 8
+measures = 16
+
+[view]
+module = "view.grid"
+types = [
+  "PivotState: new(key, columns), set_layout(layout, &source), refresh(&source), layout(), pivot(), limits(limits), folded(), set_folded(rows, columns), cursor()",
+  "PivotView: new(name, get, get_mut, source), on_event, format, inert, build(&S, &Kit)",
+  "PivotFields: new(get, get_mut, source), on_event, build(&S, &Kit)",
+  "PivotEvent (non_exhaustive)::{LayoutChanged(PivotLayout), FoldChanged { rows, columns }, CursorChanged(PivotTarget), Drill { target, rows: Vec<Id> }}",
+  "PivotTarget { rows: Vec<(Id, CellValue)>, columns: Vec<(Id, CellValue)>, measure: Option<usize> }",
+]
+keys = { move = "arrows, Home, End, Page Up, Page Down; Ctrl or Cmd with Home and End", fold = "Enter or Space on a header with members; Left and Right on a row header", drill = "Enter on a value or on a header without members", copy = "Ctrl or Cmd with C" }
+messages = "fields of Messages that begin with pivot_"
+stories = ["grid.pivot.default"]

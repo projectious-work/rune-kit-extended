@@ -1,0 +1,601 @@
+//! The pivot (`pivot-tables@v1`) without a window.
+
+// Helpers of a test are test code too.
+#![allow(clippy::unwrap_used)]
+#![cfg(feature = "data-grid")]
+
+use std::collections::BTreeSet;
+use std::path::Path;
+
+use rune_kit_extended::model::base::Id;
+use rune_kit_extended::model::grid::{
+    CellValue, ColumnSpec, Editor, Measure, PivotAggregate, PivotAxis, PivotField, PivotLayout,
+    PivotLimits, RowSource,
+};
+use rune_kit_extended::rune::render::cpu_boot::{CpuPainter, Scene, Target};
+use rune_kit_extended::rune::{Cx, El, Env, Key, KeyEvent, Mods, Runtime, ScrollSpec, col, row};
+use rune_kit_extended::rune_kit::Kit;
+use rune_kit_extended::view::grid::{PivotEvent, PivotFields, PivotState, PivotView};
+use serde_json::Value;
+
+struct Rows(Vec<(Id, [CellValue; 4])>);
+
+impl RowSource for Rows {
+    fn len(&self) -> usize {
+        self.0.len()
+    }
+    fn id(&self, row: usize) -> &Id {
+        &self.0[row].0
+    }
+    fn value(&self, row: usize, column: &Id) -> CellValue {
+        let at = ["region", "city", "year", "amount"]
+            .iter()
+            .position(|c| *c == column.as_str());
+        at.map_or(CellValue::Missing, |at| self.0[row].1[at].clone())
+    }
+}
+
+struct App {
+    rows: Rows,
+    pivot: PivotState,
+    events: Vec<PivotEvent>,
+    dark: bool,
+}
+
+fn text(value: &str) -> CellValue {
+    CellValue::Text(value.into())
+}
+
+fn record(region: &str, city: &str, year: i64, amount: i64) -> [CellValue; 4] {
+    [
+        text(region),
+        text(city),
+        CellValue::Integer(year),
+        CellValue::Integer(amount),
+    ]
+}
+
+fn rows(records: Vec<[CellValue; 4]>) -> Rows {
+    let records = records.into_iter().enumerate();
+    Rows(
+        records
+            .map(|(at, r)| (Id::new(format!("o{at}")), r))
+            .collect(),
+    )
+}
+
+fn sales() -> Rows {
+    rows(vec![
+        record("North", "Bonn", 2025, 10),
+        record("North", "Bonn", 2025, 20),
+        record("North", "Kiel", 2026, 6),
+        record("South", "Ulm", 2025, 30),
+    ])
+}
+
+fn columns() -> Vec<ColumnSpec> {
+    let column = |id: &str, title: &str, editor| ColumnSpec {
+        id: Id::new(id),
+        title: title.into(),
+        width: 100.0,
+        editor,
+        aggregate: None,
+    };
+    vec![
+        column("region", "Region", Some(Editor::Text)),
+        column("city", "City", Some(Editor::Text)),
+        column("year", "Year", None),
+        column("amount", "Amount", Some(Editor::Integer)),
+    ]
+}
+
+fn measure(column: &str, aggregate: PivotAggregate) -> Measure {
+    Measure {
+        column: Id::new(column),
+        aggregate,
+    }
+}
+
+fn layout() -> PivotLayout {
+    PivotLayout {
+        rows: vec![PivotField::new("region"), PivotField::new("city")],
+        columns: vec![PivotField::new("year")],
+        measures: vec![measure("amount", PivotAggregate::Sum)],
+        ..PivotLayout::default()
+    }
+}
+
+fn app_of(rows: Rows, layout: PivotLayout) -> App {
+    let mut pivot = PivotState::new("sales", columns());
+    pivot.set_layout(layout, &rows).unwrap();
+    App {
+        rows,
+        pivot,
+        events: Vec::new(),
+        dark: false,
+    }
+}
+
+fn app() -> App {
+    app_of(sales(), layout())
+}
+
+fn view_of() -> PivotView<App, Rows> {
+    PivotView::new(
+        "Sales",
+        |a: &App| &a.pivot,
+        |a: &mut App| &mut a.pivot,
+        |a: &App| &a.rows,
+    )
+    .on_event(|a: &mut App, event, _| a.events.push(event))
+}
+
+/// The pivot beside its field lists, nested in a page.
+fn page(app: &App, _: &mut Cx<App>) -> El {
+    let kit = Kit::neutral(app.dark);
+    let fields = PivotFields::new(
+        |a: &App| &a.pivot,
+        |a: &mut App| &mut a.pivot,
+        |a: &App| &a.rows,
+    )
+    .on_event(|a: &mut App, event, _| a.events.push(event));
+    let side = col()
+        .key("side")
+        .w(330.0)
+        .self_stretch()
+        .min_h(0.0)
+        .scroll(ScrollSpec::default())
+        .child(fields.build(app, &kit));
+    row()
+        .key("page")
+        .fill(kit.c.bg_base)
+        .grow(1.0)
+        .self_stretch()
+        .items_stretch()
+        .child(side)
+        .child(view_of().build(app, &kit))
+}
+
+const SIZE: (u32, u32) = (1000, 640);
+
+fn settle(rt: &mut Runtime<App>) {
+    rt.invalidate();
+    for _ in 0..4 {
+        rt.frame(1.0 / 60.0);
+    }
+}
+
+fn run(app: App) -> Runtime<App> {
+    #[allow(clippy::cast_precision_loss)]
+    let size = (SIZE.0 as f32, SIZE.1 as f32);
+    let mut rt = Runtime::new(app, page, size, Env::new(false, 1.0));
+    settle(&mut rt);
+    rt
+}
+
+fn press_with(rt: &mut Runtime<App>, key: Key, mods: Mods) {
+    rt.key(KeyEvent { key, mods });
+    settle(rt);
+}
+
+fn press(rt: &mut Runtime<App>, key: Key) {
+    press_with(rt, key, Mods::default());
+}
+
+fn click(rt: &mut Runtime<App>, key: &str) {
+    rt.click(key);
+    settle(rt);
+}
+
+fn walk(value: &Value, out: &mut Vec<Value>) {
+    match value {
+        Value::Object(map) => {
+            if map.contains_key("role") {
+                out.push(value.clone());
+            }
+            map.values().for_each(|v| walk(v, out));
+        }
+        Value::Array(all) => all.iter().for_each(|v| walk(v, out)),
+        _ => {}
+    }
+}
+
+/// The names of the nodes with this role.
+fn names(rt: &mut Runtime<App>, role: &str) -> Vec<String> {
+    let tree: Value = serde_json::from_str(&rt.accessibility_json().to_string()).unwrap();
+    let mut nodes = Vec::new();
+    walk(&tree, &mut nodes);
+    let all = nodes.iter().filter(|n| n["role"] == role);
+    all.map(|n| n["name"].as_str().unwrap_or_default().to_owned())
+        .collect()
+}
+
+fn drills(app: &App) -> Vec<Vec<String>> {
+    let rows = app.events.iter().filter_map(|e| match e {
+        PivotEvent::Drill { rows, .. } => Some(rows.iter().map(ToString::to_string).collect()),
+        _ => None,
+    });
+    rows.collect()
+}
+
+/// The layouts that were reported, and no other event.
+fn taken(rt: &mut Runtime<App>) -> Vec<PivotEvent> {
+    std::mem::take(&mut rt.state.events)
+}
+
+#[test]
+fn j1_cells_are_named_by_their_headers() {
+    let mut rt = run(app());
+    let cells = names(&mut rt, "grid-cell");
+    for wanted in [
+        "North; 2025; Amount, sum: 30",
+        "North, Bonn; Total; Amount, sum: 30",
+        "North, Kiel; 2025; Amount, sum: empty",
+        "Total; Total; Amount, sum: 66",
+    ] {
+        assert!(cells.iter().any(|c| c == wanted), "{wanted} in {cells:?}");
+    }
+    let rows = names(&mut rt, "row-header");
+    assert_eq!(rows, ["North", "Bonn", "Kiel", "South", "Ulm", "Total"]);
+    let columns = names(&mut rt, "column-header");
+    for wanted in ["2025", "2026", "Total", "Amount, sum", "Region", "Year"] {
+        assert!(
+            columns.iter().any(|c| c == wanted),
+            "{wanted} in {columns:?}"
+        );
+    }
+}
+
+#[test]
+fn j2_fold_by_pointer_and_keyboard_and_move_the_cursor() {
+    let mut rt = run(app());
+    click(&mut rt, "sales/row/0");
+    assert!(matches!(
+        taken(&mut rt)[..],
+        [PivotEvent::FoldChanged { .. }]
+    ));
+    let rows = names(&mut rt, "row-header");
+    assert_eq!(rows, ["North, folded", "South", "Ulm", "Total"]);
+    // Folding changes no number.
+    assert!(
+        names(&mut rt, "grid-cell")
+            .iter()
+            .any(|c| c == "North; 2025; Amount, sum: 30")
+    );
+    press(&mut rt, Key::Enter);
+    assert!(matches!(
+        taken(&mut rt)[..],
+        [PivotEvent::FoldChanged { .. }]
+    ));
+    assert_eq!(names(&mut rt, "row-header").len(), 6);
+    // Right goes from the open member to its values, and Down to the next line.
+    press(&mut rt, Key::Right);
+    press(&mut rt, Key::Down);
+    let events = taken(&mut rt);
+    assert_eq!(events.len(), 2, "{events:?}");
+    let target = rt.state.pivot.cursor().unwrap();
+    assert_eq!(target.rows.len(), 2);
+    assert_eq!(target.rows[1].1, text("Bonn"));
+    assert_eq!(target.measure, Some(0));
+    // Left returns to the header of the line, and on a member without members to its parent.
+    press(&mut rt, Key::Left);
+    press(&mut rt, Key::Left);
+    assert_eq!(rt.state.pivot.cursor().unwrap().rows.len(), 1);
+    press(&mut rt, Key::Left);
+    assert_eq!(names(&mut rt, "row-header")[0], "North, folded");
+    press(&mut rt, Key::Right);
+    assert_eq!(names(&mut rt, "row-header")[0], "North");
+    // At the first line Left of the parent has nowhere to go and reports nothing.
+    taken(&mut rt);
+    press(&mut rt, Key::Home);
+    press_with(
+        &mut rt,
+        Key::Home,
+        Mods {
+            ctrl: true,
+            ..Mods::default()
+        },
+    );
+    taken(&mut rt);
+    press(&mut rt, Key::Up);
+    assert!(matches!(taken(&mut rt)[..], [PivotEvent::CursorChanged(_)]));
+    assert_eq!(
+        rt.state.pivot.cursor().unwrap().columns[0].1,
+        CellValue::Integer(2025)
+    );
+    press(&mut rt, Key::Up);
+    assert!(taken(&mut rt).is_empty(), "no level above");
+}
+
+#[test]
+fn j3_drill_into_a_total_and_a_value() {
+    let mut rt = run(app());
+    click(&mut rt, "sales/cell/0/0");
+    press(&mut rt, Key::Enter);
+    assert_eq!(drills(&rt.state), [["o0", "o1"]]);
+    rt.state.events.clear();
+    // North, Kiel has no row in 2025.
+    click(&mut rt, "sales/cell/2/0");
+    press(&mut rt, Key::Enter);
+    assert!(drills(&rt.state).is_empty());
+    // A header without members gives the rows of its total.
+    click(&mut rt, "sales/row/4");
+    press(&mut rt, Key::Enter);
+    assert_eq!(drills(&rt.state), [["o3"]]);
+    rt.state.events.clear();
+    // Enough time passes that the next press is not part of a double press.
+    for _ in 0..60 {
+        rt.frame(1.0 / 60.0);
+    }
+    click(&mut rt, "sales/cell/5/2");
+    click(&mut rt, "sales/cell/5/2");
+    assert_eq!(drills(&rt.state), [["o0", "o1", "o2", "o3"]]);
+}
+
+#[test]
+fn j4_fields_move_by_button_and_change() {
+    let mut rt = run(app());
+    let layout_of = |rt: &mut Runtime<App>| match taken(rt).as_slice() {
+        [PivotEvent::LayoutChanged(layout)] => layout.clone(),
+        other => panic!("one layout change, not {other:?}"),
+    };
+    click(&mut rt, "sales/fields/field/city/across");
+    let l = layout_of(&mut rt);
+    assert_eq!(l.rows.len(), 1);
+    assert_eq!(l.columns[1].column, Id::new("city"));
+    // The focus followed the field: Enter moves it back.
+    press(&mut rt, Key::Enter);
+    let l = layout_of(&mut rt);
+    assert_eq!(l.rows[1].column, Id::new("city"));
+    click(&mut rt, "sales/fields/field/city/earlier");
+    assert_eq!(layout_of(&mut rt).rows[0].column, Id::new("city"));
+    click(&mut rt, "sales/fields/field/amount/values");
+    let l = layout_of(&mut rt);
+    assert_eq!(l.measures[1], measure("amount", PivotAggregate::Count));
+    click(&mut rt, "sales/fields/value/1/aggregate");
+    assert_eq!(
+        layout_of(&mut rt).measures[1].aggregate,
+        PivotAggregate::Mean
+    );
+    click(&mut rt, "sales/fields/field/city/order");
+    assert!(layout_of(&mut rt).rows[0].order.descending);
+    click(&mut rt, "sales/fields/field/city/order");
+    assert_eq!(layout_of(&mut rt).rows[0].order.measure, Some(0));
+    click(&mut rt, "sales/fields/value/1/remove");
+    assert_eq!(layout_of(&mut rt).measures.len(), 1);
+    click(&mut rt, "sales/fields/field/year/remove");
+    assert!(layout_of(&mut rt).columns.is_empty());
+    click(&mut rt, "sales/fields/field/year/columns");
+    assert_eq!(layout_of(&mut rt).columns[0].column, Id::new("year"));
+    let buttons = names(&mut rt, "button");
+    for wanted in [
+        "Move City to columns",
+        "Move City later",
+        "Change the summary of Amount, now sum",
+        "Change the order of City, now by Amount, sum, ascending",
+    ] {
+        assert!(
+            buttons.iter().any(|b| b == wanted),
+            "{wanted} in {buttons:?}"
+        );
+    }
+}
+
+fn centre(rt: &Runtime<App>, key: &str) -> (f32, f32) {
+    rt.find(key).unwrap_or_else(|| panic!("{key} is not shown"))
+}
+
+fn drag(rt: &mut Runtime<App>, from: &str, to: (f32, f32)) {
+    let from = centre(rt, from);
+    rt.pointer_down(from.0, from.1);
+    for step in 1..=8_u8 {
+        let share = f32::from(step) / 8.0;
+        rt.pointer_move(
+            from.0 + (to.0 - from.0) * share,
+            from.1 + (to.1 - from.1) * share,
+        );
+        rt.frame(1.0 / 60.0);
+    }
+    rt.pointer_up(to.0, to.1);
+    settle(rt);
+}
+
+#[test]
+fn j4_fields_move_by_dragging() {
+    let mut rt = run(app());
+    let columns = centre(&rt, "sales/fields/columns");
+    drag(&mut rt, "sales/fields/field/city/handle", columns);
+    let events = taken(&mut rt);
+    let [PivotEvent::LayoutChanged(l)] = events.as_slice() else {
+        panic!("one layout change, not {events:?}");
+    };
+    assert_eq!(l.columns[1].column, Id::new("city"));
+    // Onto a field: before it.
+    let year = centre(&rt, "sales/fields/field/year/handle");
+    drag(&mut rt, "sales/fields/field/city/handle", year);
+    let events = taken(&mut rt);
+    let [PivotEvent::LayoutChanged(l)] = events.as_slice() else {
+        panic!("one layout change, not {events:?}");
+    };
+    assert_eq!(l.columns[0].column, Id::new("city"));
+    // Dropped where it stands: nothing.
+    let same = centre(&rt, "sales/fields/field/city/handle");
+    drag(
+        &mut rt,
+        "sales/fields/field/city/handle",
+        (same.0 + 9.0, same.1),
+    );
+    assert!(taken(&mut rt).is_empty());
+}
+
+#[test]
+fn j4_a_change_above_a_limit_changes_nothing_and_says_why() {
+    let rows = sales();
+    let mut pivot = PivotState::new("sales", columns()).limits(PivotLimits {
+        column_headers: 3,
+        ..PivotLimits::default()
+    });
+    pivot.set_layout(layout(), &rows).unwrap();
+    let mut rt = run(App {
+        rows,
+        pivot,
+        events: Vec::new(),
+        dark: false,
+    });
+    click(&mut rt, "sales/fields/field/city/across");
+    assert!(taken(&mut rt).is_empty());
+    assert_eq!(rt.state.pivot.layout(), &layout());
+    let alerts = names(&mut rt, "alert");
+    assert_eq!(
+        alerts,
+        ["The pivot would be too large. Nothing was changed."]
+    );
+}
+
+#[test]
+fn j5_copy_with_headers_and_neutralized_formulas() {
+    let rows = rows(vec![record("=1+1", "Bonn", 2025, 4)]);
+    let mut l = layout();
+    l.rows.pop();
+    let mut rt = run(app_of(rows, l));
+    click(&mut rt, "sales/cell/0/0");
+    press_with(
+        &mut rt,
+        Key::Command('c'),
+        Mods {
+            ctrl: true,
+            ..Mods::default()
+        },
+    );
+    let copied = rt.take_copy_request().unwrap();
+    assert_eq!(
+        copied.content().text(),
+        "\t2025\tTotal\r\n\tAmount, sum\tAmount, sum\r\n'=1+1\t4\t4\r\nTotal\t4\t4\r\n"
+    );
+}
+
+/// Many members on both axes.
+fn large() -> App {
+    let records = (0..20_000_i64).map(|at| {
+        record(
+            &format!("Region {}", at % 7),
+            &format!("City {}", at % 900),
+            2000 + at % 60,
+            at % 97,
+        )
+    });
+    app_of(rows(records.collect()), layout())
+}
+
+#[test]
+fn pvt020_headers_stay_and_only_near_cells_are_built() {
+    let mut rt = run(large());
+    let built = names(&mut rt, "grid-cell").len();
+    assert!(built > 40 && built < 600, "{built} cells");
+    let top = centre(&rt, "sales/measure/0");
+    let side = centre(&rt, "sales/row/0");
+    click(&mut rt, "sales/cell/0/0");
+    press_with(
+        &mut rt,
+        Key::End,
+        Mods {
+            ctrl: true,
+            ..Mods::default()
+        },
+    );
+    settle(&mut rt);
+    let lines = rt.state.pivot.pivot().count();
+    assert_eq!(lines, 20_000);
+    let cells = names(&mut rt, "grid-cell");
+    assert!(cells.len() < 600, "{} cells", cells.len());
+    assert!(
+        cells.iter().any(|c| c.starts_with("Total; Total;")),
+        "the last corner is built"
+    );
+    let headers = names(&mut rt, "row-header");
+    assert!(headers.iter().any(|h| h == "Total"), "{headers:?}");
+    let shown = names(&mut rt, "column-header");
+    assert!(shown.iter().any(|h| h == "Total"), "{shown:?}");
+    // The headers did not leave with the values.
+    let measure = (0..61)
+        .rev()
+        .find_map(|at| rt.find(&format!("sales/measure/{at}")))
+        .unwrap();
+    assert!((measure.1 - top.1).abs() < 1.0, "{measure:?} {top:?}");
+    assert!(names(&mut rt, "row-header").len() < 40);
+    let last = rt
+        .state
+        .pivot
+        .pivot()
+        .lines(PivotAxis::Rows, &BTreeSet::new());
+    let total = centre(&rt, &format!("sales/row/{}", last.len() - 1));
+    assert!((total.0 - side.0).abs() < 30.0, "{total:?} {side:?}");
+}
+
+#[test]
+fn pvt028_what_stands_in_place_of_an_empty_table() {
+    let mut l = layout();
+    l.measures.clear();
+    let mut rt = run(app_of(sales(), l));
+    assert_eq!(
+        names(&mut rt, "status"),
+        ["Add a field to the values to see numbers"]
+    );
+    assert!(names(&mut rt, "grid").is_empty());
+}
+
+fn picture(rt: &mut Runtime<App>) -> Vec<u8> {
+    let mut painter = CpuPainter::new(2);
+    let _ = painter.fill_masks(&mut rt.text.atlas);
+    let scene = Scene::new(
+        &rt.instances,
+        &rt.text.atlas,
+        &rt.images,
+        SIZE,
+        rt.clear_color(),
+    )
+    .srgb_blend(true)
+    .fade_stops(rt.fade_stops())
+    .spatial_nodes(rt.spatial_nodes());
+    let mut pixels = vec![0_u8; (SIZE.0 * SIZE.1 * 4) as usize];
+    let _ = painter.paint(&scene, &mut Target::new(&mut pixels, SIZE.0, SIZE.1));
+    for pixel in pixels.as_chunks_mut::<4>().0 {
+        pixel.swap(0, 2);
+    }
+    pixels
+}
+
+#[allow(clippy::disallowed_methods)]
+fn save(rt: &mut Runtime<App>, name: &str) {
+    for _ in 0..60 {
+        rt.frame(1.0 / 60.0);
+    }
+    let pixels = picture(rt);
+    let folder = Path::new("target/gallery/pivot-tables");
+    std::fs::create_dir_all(folder).unwrap();
+    let bytes = rune_kit_extended::rune::image::encode_png_rgba8(SIZE.0, SIZE.1, &pixels).unwrap();
+    std::fs::write(folder.join(name), bytes).unwrap();
+}
+
+#[test]
+fn pictures_in_light_and_dark() {
+    for (dark, name) in [(false, "light"), (true, "dark")] {
+        let mut app = app();
+        app.dark = dark;
+        let mut rt = run(app);
+        click(&mut rt, "sales/cell/1/0");
+        save(&mut rt, &format!("{name}.png"));
+        let mut app = large();
+        app.dark = dark;
+        let mut rt = run(app);
+        // Far to the right and down, then back a little, so that both headers cover values.
+        let at = centre(&rt, "sales/cell/0/0");
+        click(&mut rt, "sales/cell/0/0");
+        for _ in 0..30 {
+            press(&mut rt, Key::Right);
+        }
+        rt.wheel(at.0, at.1, -333.0);
+        settle(&mut rt);
+        save(&mut rt, &format!("{name}-scrolled.png"));
+    }
+}

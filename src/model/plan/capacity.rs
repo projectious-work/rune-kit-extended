@@ -177,7 +177,7 @@ struct Held {
     calendar: WorkCalendar,
     minutes: u32,
     /// The allocations as first day, day after the last, percent; in order.
-    allocations: Vec<(i64, i64, u32)>,
+    allocations: Allocations,
     /// What loads the resource, by day and assignment.
     days: Vec<DayLoad>,
     over: Vec<OverDay>,
@@ -251,11 +251,11 @@ fn causes_of(plan: &Plan, mut all: Vec<(usize, i64)>) -> Vec<Cause> {
         .collect()
 }
 
+/// The allocations of one resource as first day, day after the last, percent; in order.
+type Allocations = Vec<(i64, i64, u32)>;
+
 /// The allocations of each resource as day numbers, checked.
-fn allocations(
-    plan: &Plan,
-    rules: &CapacityRules,
-) -> Result<Vec<Vec<(i64, i64, u32)>>, ModelError> {
+fn allocations(plan: &Plan, rules: &CapacityRules) -> Result<Vec<Allocations>, ModelError> {
     let places = unique(plan.resources().iter().map(|r| r.id()))?;
     let mut out = vec![Vec::new(); places.len()];
     for (index, a) in rules.allocations.iter().enumerate() {
