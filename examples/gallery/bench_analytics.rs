@@ -575,7 +575,7 @@ pub fn view<S: Host>(state: &S, k: &Kit) -> El {
         .grow(1.0)
         .self_stretch()
         .min_h(0.0)
-        .gap(k.ext::<Design>().spacing().related)
+        .gap(k.ext::<Design>().spacing().group)
         .child(bar)
         .child(board.build(state, k))
 }

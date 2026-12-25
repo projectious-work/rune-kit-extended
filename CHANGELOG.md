@@ -20,6 +20,7 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Small text is at least 12 points on lines of 16. `Design::apply` hands it to Rune's own controls too.
 - The header of a dashboard panel shows its buttons without a box, set apart from the title. A long title ends in an
   ellipsis.
+- The panels of a dashboard stand apart like cards with round corners. The room between two of them resizes them.
 - Gallery: all distances come from the design layer, so a theme changes them too. Dividing lines are quieter, and the
   filters beside a data grid no longer run over their edge.
 - The notes of 0.1.0 are grouped by area, without the corrections made before that first release.

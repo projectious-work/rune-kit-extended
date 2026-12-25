@@ -706,7 +706,7 @@ pub fn view<S: Host>(state: &S, k: &Kit) -> El {
         .grow(1.0)
         .self_stretch()
         .min_h(0.0)
-        .gap(k.ext::<Design>().spacing().related)
+        .gap(k.ext::<Design>().spacing().group)
         .on_key(|s: &mut S, event: &KeyEvent, _| {
             let id = if event.is_command('z') && !event.mods.shift {
                 "undo"

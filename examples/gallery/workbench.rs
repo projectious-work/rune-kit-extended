@@ -909,7 +909,7 @@ pub fn page(state: &Gallery, k: &Kit, width: f32) -> El {
         .grow(1.0)
         .self_stretch()
         .min_h(0.0)
-        .gap(space::of(k).related)
+        .gap(space::of(k).group)
         .child(controls(k, page))
         .child(board.build(state, k))
 }

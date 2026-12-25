@@ -527,6 +527,37 @@ fn dsl017_small_text_can_be_read_and_the_text_of_a_theme_stays() {
 }
 
 #[test]
+fn dsl016_the_panels_of_a_dashboard_stand_apart_by_the_distance_of_groups() {
+    let story = stories();
+    let story = story.iter().find(|s| s.id == "workbench.dashboard.columns");
+    let build = story.unwrap().build;
+    let kit = Kit::neutral(false);
+    let group = kit.ext::<Design>().spacing().group;
+    let page = Built { kit, build };
+    let rt = run(page, |p: &Built, _| (p.build)(&p.kit), (900.0, 700.0));
+    let all = rt.elements();
+    let panels = all.iter().filter(|e| {
+        let key = e.key.as_deref().unwrap_or_default();
+        key.starts_with("dashboard/panel/") && key.ends_with("/panel")
+    });
+    let panels: Vec<[f32; 4]> = panels.map(|e| e.rect).collect();
+    assert!(panels.len() > 1);
+    for (at, one) in panels.iter().enumerate() {
+        // The nearest other panel, along the axis on which the two lie apart.
+        let others = panels.iter().enumerate().filter(|(other, _)| *other != at);
+        let apart = others.map(|(_, other)| {
+            let between = |axis: usize| {
+                let end = |r: &[f32; 4]| r[axis] + r[axis + 2];
+                (other[axis] - end(one)).max(one[axis] - end(other))
+            };
+            between(0).max(between(1))
+        });
+        let nearest = apart.fold(f32::INFINITY, f32::min);
+        assert!((nearest - group).abs() < 0.6, "{nearest} {group}");
+    }
+}
+
+#[test]
 fn dsl018_the_header_of_a_panel_holds_quiet_buttons_apart_from_its_title() {
     let story = stories();
     let story = story.iter().find(|s| s.id == "workbench.dashboard.columns");
