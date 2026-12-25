@@ -3,6 +3,7 @@
 **Higher-level, brand-independent UI components and data visualization for [Rune](https://github.com/anomalyco/rune), the native Rust UI framework.**
 
 [![Release: v0.1.0](https://img.shields.io/badge/release-v0.1.0-1d3352)](https://github.com/projectious-work/rune-kit-extended/releases/tag/v0.1.0)
+[![Documentation](https://img.shields.io/badge/docs-website-1d3352)](https://projectious-work.github.io/rune-kit-extended/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-1d3352)](LICENSE)
 
 > [!IMPORTANT]
@@ -36,8 +37,10 @@ non-goals. The [roadmap](docs-site/content/docs/roadmap.md) shows the order of w
 
 ## Using the crate
 
-Releases are Git tags, because Rune itself is not on
-crates.io. Every capability area is a Cargo feature, and none is on by default:
+To draw a first chart, follow the
+[guide](docs-site/content/docs/getting-started.md).
+
+Releases are Git tags, because Rune itself is not on crates.io. Every capability area is a Cargo feature, and none is on by default:
 
 ```toml
 [dependencies]
@@ -117,8 +120,10 @@ from [`docs-site/`](docs-site/). To preview it locally:
 
 | Page | Contents |
 | --- | --- |
-| [Getting started](docs-site/content/docs/getting-started.md) | What you can do today |
-| [Scope](docs-site/content/docs/scope.md) | Planned capabilities and non-goals |
+| [Getting started](docs-site/content/docs/getting-started.md) | Draw a first chart |
+| [Reference](docs-site/content/docs/reference.md) | Cargo features, compatibility and the API documentation |
+| [Troubleshooting](docs-site/content/docs/troubleshooting.md) | Known errors and how to solve them |
+| [Scope](docs-site/content/docs/scope.md) | Capabilities, platforms and non-goals |
 | [Architecture](docs-site/content/docs/architecture.md) | Dependency direction, tokens and design principles |
 | [Roadmap](docs-site/content/docs/roadmap.md) | Milestones and their exit criteria |
 

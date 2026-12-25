@@ -356,7 +356,7 @@ fn r9_to_r11_entries_together() {
 fn r12_to_r14_claims() {
     entry_fails(
         "r12-failed",
-        MAC,
+        WINDOWS,
         "result",
         "result = \"failed\"",
         "is supported, but its build failed",

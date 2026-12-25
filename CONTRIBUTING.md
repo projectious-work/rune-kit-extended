@@ -162,6 +162,21 @@ command from a newer release of the standards repository.
 The owner approves every merge, and pull requests are squash-merged. The owner may
 accept a change, ask for changes, defer it or decline it with a reason.
 
+## Release
+
+Maintainers release from `main`, as the
+[branching standard](.standards/git-branching-and-releases.md#releases-and-tags) says:
+
+1. Run `cargo xtask check` and `cargo xtask platform`, and an audit of the
+   dependencies.
+2. On `release/vX.Y.Z`, change the version in `Cargo.toml`, the lock files and
+   `compatibility.toml`, and turn `Unreleased` in the changelog into the release
+   notes. Name the first 12 characters of the Rune revision there.
+3. After the squash merge, tag that commit, and publish the GitHub release with a
+   software bill of materials and its checksum.
+4. Publish the documentation site with `scripts/docs-deploy.sh`. Then set the
+   statuses in `roadmap.yaml` in a pull request of their own.
+
 ## Repository layout
 
 | Path | Contents |
