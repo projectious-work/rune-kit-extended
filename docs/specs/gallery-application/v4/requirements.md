@@ -1,0 +1,199 @@
+# gallery-application: requirements (feature, v4)
+
+Normative, *EARS* style. IDs `GAL-NNN` are unique in this slug and never reused. Names, pages, commands and
+texts are in `interfaces.toml`, which prevails for those values. **Catalog** means
+`docs/specs/rune-kit-extended-architecture/v5/interfaces.toml`. **The gallery** is the example `gallery` of
+the catalog (`RKA-002`, `RKA-053`). **Page** and **appearance** are entries of `page` and `appearance`. **The
+Mac** is the reference desktop (`RKA-048`).
+
+## The application
+
+- **GAL-001** The gallery SHALL be the Cargo example of `example`, built with every feature of the catalog.
+  It SHALL build as a native window application and for `wasm32-unknown-unknown`.
+- **GAL-002** The gallery SHALL show a navigation of the pages below the headings of `group`, in the order of `page`,
+  those of `standard_page` included, each page with an icon, and the open page beside it. The page `start` SHALL be open
+  at start.
+- **GAL-003** The page `overview` SHALL show the values of `overview`, among them how the current frame is
+  drawn: the native graphics interface, WebGPU or the CPU renderer.
+- **GAL-004** The page `plot` SHALL show the scenes of `plot_scene` with the plot view of the rendering trial
+  (roadmap item F-03), each with the zoom, pan, hover and drag of that view, the values under the pointer as
+  text, and the buttons of `plot_controls`, which do the same by keyboard.
+- **GAL-005** When the user drags a Gantt bar on the page `plot` or moves it with a button, the gallery SHALL
+  accept or reject the proposal as the switch of `gantt_switch` says, and SHALL show the last proposal and the
+  decision as text.
+- **GAL-006** The page `video` SHALL play the clip of `clip` with Rune's `Player`, muted and only after the
+  user starts it or the standard test does, with the controls of `clip.controls`. If the clip cannot be played, or the
+  platform is not in `clip.platforms`, then the page SHALL show the text of `clip.failure`.
+- **GAL-007** A page of a capability area without a component SHALL show the notice of `planned_notice` with
+  its roadmap items, and no placeholder component.
+- **GAL-066** The gallery SHALL offer the themes of `theme_choice` and apply the chosen one, with its fonts, to every visible
+  part at once, without losing the state of a page. It SHALL start with `neutral`. A `Kit` that a host sets (`GAL-055`) is
+  the one of `neutral`.
+- **GAL-008** The gallery SHALL offer the choices of `choice` and apply the drawn appearance to every visible
+  part at once, without losing the zoom of a plot. With "System" it SHALL follow the computer or browser.
+- **GAL-009** Every page, control and navigation entry SHALL be usable by keyboard alone and SHALL have the
+  role and name of `accessibility`.
+- **GAL-010** The gallery SHALL take colors and fonts only from the `Kit` of the selected theme and appearance. The
+  distances of its own frame and pages SHALL come from the design layer of that `Kit`, by the purposes of `space_use` in
+  `design-layer@v3` or, for the margins of a page, by its steps; the sizes of its own areas are constants of the
+  example.
+- **GAL-055** Every `Kit` that the gallery draws with SHALL come from one function, which a host of the gallery
+  can replace (`test_entry`).
+- **GAL-042** The `Kit` of the theme `neutral` in each appearance SHALL carry the design layer (`design-layer@v3`) at
+  the density `Regular`, from which the components take their distances and row heights. A `Kit` that a host sets
+  (`GAL-055`) and that of another theme keep the layer and density that they carry. The gallery SHALL offer no choice of
+  the density.
+- **GAL-043** In each theme and appearance, the edges of fields, boxes, radio buttons and neutral buttons SHALL have a
+  contrast of at least 3 to 1, and quiet text of at least 4.5 to 1, on the page and on a card.
+- **GAL-063** With the theme `neutral`, lines that only separate or frame, such as those of cards, panels, tables and
+  the navigation, SHALL have the colors that Rune's `Kit` of the appearance has without raised contrast, unless the
+  system asks for more contrast.
+- **GAL-064** On the pages of the gallery, except inside the examples of `standard_page`, separate controls SHALL stand
+  at least `space.related` apart, as `DSL-016` of `design-layer@v3` defines and measures it.
+- **GAL-065** At the size of `example.window`, no control SHALL be cut off or reach into the margin of its page, except what
+  a scrolling area holds.
+
+## Frame and pages
+
+- **GAL-056** The header SHALL be the window's title bar as `header` says: it keeps clear of the window's buttons
+  and moves the window.
+- **GAL-057** The navigation SHALL have the search and the options of `navigation`, list the examples of the open
+  page below it, keep the line of the open page in sight, and be hidden or shown by its button. In a window
+  narrower than 760 points it starts hidden.
+- **GAL-058** The page `start` SHALL show what `start_page` says.
+- **GAL-059** A component page SHALL be built as `component_page` says. Each of its examples SHALL open alone
+  as a subpage. A page of `fills_page` SHALL fill the height of the window and not scroll as a whole.
+- **GAL-060** In a browser, the address SHALL name the open page and example as `address` says, and the gallery
+  SHALL open the one that the address names at start.
+
+## Component pages
+
+- **GAL-044** The gallery is the host of every component it shows: it SHALL decide about each proposal and apply the
+  accepted ones to its own data. No answer SHALL depend on a clock or a network, except the samples of `GAL-054`; where
+  a page shows that it waits for a server, a control that the user presses SHALL deliver the answer.
+- **GAL-045** The data of the component pages SHALL be made up, built into the gallery and the same on each run.
+- **GAL-046** The pages `forms`, `properties`, `navigation`, `commands` and `states` SHALL show the examples of
+  `example` with what each lists.
+- **GAL-047** On the pages of the group "Forms and patterns", the command palette SHALL open with Ctrl+K or Cmd+K, and
+  on `commands` also with its button. It SHALL list the commands of `command_palette`, run the chosen one, open
+  the page that it changes and bring the example into view.
+- **GAL-048** The page `data-grid` SHALL show the data grid of `grid_page` with its filter bar, column manager
+  and controls, and SHALL accept or reject each edit as the switch "Host accepts changes" says. The page
+  `data-grid-remote` SHALL show the table of `remote_data`, whose rows arrive in blocks as `remote_does` says.
+- **GAL-049** The pages `sparklines`, `charts`, `live`, `price` and `statistical` SHALL show what `charts_page`
+  lists for each, every chart with what its component offers.
+- **GAL-054** The live chart SHALL get its samples by the time of the frames, from no clock or thread of the gallery.
+  While its data are stopped or another page is shown, it SHALL cause no frame.
+- **GAL-050** The pages of the group "Planning" SHALL show the project of `planning_page`, each in its view, and
+  keep the current task from one to the other. On `planning` the host SHALL answer each proposed change as the
+  choice of `host` says, and an accepted change SHALL show in every view.
+- **GAL-051** The page `documents` SHALL show the document of `documents_page` with its outline, search and view. It
+  SHALL say which link the user asked to open, and SHALL open none and load no image.
+- **GAL-052** The page `workbench` SHALL show the dashboard of `workbench_page`: a grid of customers, with a chart and
+  a note that follow the selected customer and never show an outdated answer as that of another.
+
+## Standard components
+
+- **GAL-067** The gallery SHALL have a page for each entry of `standard_page`, with the examples listed there. The examples
+  SHALL be those of Rune's own gallery with the same identity (`RKA-096`), and SHALL react to pointer and keyboard as there.
+- **GAL-068** The pages of `standard_page` SHALL be component pages (`GAL-059`) and SHALL be found by the search, reached by
+  address and listed on the start page like the others.
+- **GAL-069** The navigation and the start page SHALL show the groups in two parts, with the headings of `part`.
+- **GAL-070** Each table and list of a standard example SHALL show its rows, and each example SHALL fit into its frame at the
+  size of `example.window`, except what a scrolling area holds.
+- **GAL-071** Standard examples SHALL take icons only from Rune Kit and from the theme's package, SHALL load nothing from a
+  network, and SHALL report the target of a link instead of opening it.
+
+## Recordings
+
+- **GAL-031** The native gallery SHALL accept the options of `recording.option`. With `--record` it SHALL record
+  from the first frame until it is closed or `GAL-035` or `GAL-037` ends it. An invalid option or value SHALL
+  be a usage error: usage on standard error, exit 2, no window.
+- **GAL-032** In a browser, the gallery SHALL show the controls of `recording.controls` on every page, at the
+  foot of the navigation or, while that is hidden, in a footer. "Save recording" SHALL offer the finished
+  recording as a download.
+- **GAL-033** A recording SHALL be a text file of the lines of `recording.line`, in the order in which they
+  happened. A value that the platform does not give SHALL be `null`, never an estimate.
+- **GAL-034** The gallery SHALL record every event of `recording.event`, and the last line SHALL hold the
+  figures of `recording.summary`.
+- **GAL-035** The standard test SHALL play the steps of `standard_test` with the same data and times on every
+  platform. After its last step the recording SHALL end; the native gallery SHALL then quit with 0.
+- **GAL-036** The native gallery SHALL write each line within 1 s, so that a recording is usable up to a crash,
+  and SHALL NOT overwrite a file. If the file cannot be written, then it SHALL print the reason and exit
+  with 1. In a browser the recording is kept in memory until it is saved.
+- **GAL-037** A recording SHALL end at the first limit of `recording.limits`, with the reason in its last line.
+- **GAL-038** While it records, the gallery SHALL show the text of `recording.indicator`. While it does not, it
+  SHALL collect nothing.
+- **GAL-039** The command `record` of `scripts/build-macos.sh` SHALL start the native gallery with `--record`, a new
+  file as `recording.mac_file` names it and the host text of `recording.mac_host`, pass on `--standard-test`,
+  and print the path of the file at the end. If the gallery fails, then the script SHALL still print the path,
+  and exit with 1.
+
+## Browser build
+
+- **GAL-027** `scripts/build-web.sh` SHALL build the gallery in the development container into the folder of
+  `web.folder`: static files that need no server program, including the clip.
+- **GAL-028** If a tool of `web.tools` is missing or has another version, then `scripts/build-web.sh` SHALL
+  exit with 1 and print the tool and the command that installs it.
+- **GAL-029** Where the browser has no WebGPU, the gallery SHALL work with Rune's CPU renderer, except that
+  the page `video` MAY show `clip.failure`.
+
+## Script for the Mac
+
+- **GAL-018** `scripts/build-macos.sh` SHALL run on the Mac and have the commands of `macos.command`. Without a
+  command it SHALL print its usage and exit with 2.
+- **GAL-019** Before each command, the script SHALL check every entry of `macos.prerequisite` that the command
+  needs, print one line for each, and for each missing one the line of `macos.output.missing` with its fix. If
+  one is missing, then the script SHALL exit with 1 and build nothing.
+- **GAL-030** The script SHALL install nothing and change no setting of the Mac.
+- **GAL-020** When a build fails, the script SHALL print the last 40 lines of the build log and the path of the
+  whole log, and exit with 1.
+- **GAL-021** The command `web` SHALL serve `web.folder` on the address of `web.address` until it is stopped,
+  and open it in the default browser. If the folder is missing, then it SHALL say that the agent builds it in
+  the container, and exit with 1.
+- **GAL-022** Native builds SHALL use the build folder of `macos.build_folder`, so that the container's builds
+  stay untouched.
+
+## Tests
+
+- **GAL-011** Headless tests of the gallery SHALL run in `cargo test` without a window or GPU and SHALL check,
+  for every page in every theme and appearance, that it renders and has the roles and names of `accessibility`.
+- **GAL-012** Headless tests SHALL reach every page by keyboard alone, zoom a plot with its buttons, and move
+  a Gantt bar by drag and by button, each once with an accepting and once with a rejecting host.
+- **GAL-040** Tests SHALL check the lines and the summary of a recording from given frames and events, through the
+  items of `test_entry`. Headless tests SHALL also check that a page change, an appearance change, a plot button
+  and an accepted and a rejected proposal are recorded.
+- **GAL-013** The headless tests SHALL write one PNG per page, theme and appearance to the folder of `snapshots`.
+
+## Documentation
+
+- **GAL-023** `docs/gallery.md` SHALL explain, in at most five steps each, how to open the gallery in the browser
+  and as a Mac application, and how to make a recording in each and hand it to an agent.
+
+## Security and data
+
+- **GAL-024** The scripts SHALL write only under `target/`, which Git ignores.
+- **GAL-025** `scripts/build-macos.sh web` SHALL listen only on the loopback address.
+- **GAL-026** Apart from what the user types or pastes, the gallery SHALL show synthetic data only, and SHALL send no
+  request except, in the browser, for its own files. The clip SHALL be made from the gallery's own pictures.
+- **GAL-041** The gallery SHALL write no user name, host name, serial number, network address or path into a
+  recording, and SHALL apply `recording.redaction`. The text of `--host` is written as given; its usage text
+  SHALL say so. A recording SHALL leave the device only when a person passes it on.
+- **GAL-053** Text that the user types or pastes into a component page SHALL stay in memory. The gallery SHALL write it
+  neither into a recording nor into a file, and SHALL send it nowhere.
+
+**External surfaces and trust boundaries (*STRIDE*):** the gallery is a local review tool with built-in data. Its
+only input from outside is what the user types or pastes; a paste on the pages `data-grid` and `workbench` goes to
+their grid, which checks each value. Copying in a grid or a document writes to the clipboard on the user's command.
+The built-in document holds links and an image address as samples; `GAL-051` keeps them unused. The local web
+server could disclose files to others on the network; `GAL-025` prevents that, and it serves only `web.folder`. A
+tampered tool could change a build; the scripts install nothing and name the official sources. A recording could
+disclose more about a computer than intended; `GAL-041` limits it to its model, its capabilities and the use of the
+gallery, and it is plain text that a person can read first.
+
+**Data and class:** synthetic data, the source code of this public repository, and recordings, which describe a
+computer model and not a person; class public. **Retention:**
+build output and recordings under `target/`, removed with that folder; downloaded recordings until the person
+deletes them. **Secrets, authentication, cryptography:** none.
+
+**Rules that do not apply (`PRF-036`):** `SDC-018` (no cryptography).

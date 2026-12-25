@@ -1,0 +1,28 @@
+# Contrast of the token groups with the Kit of the projectious.work theme (PTH-012). Each color is measured against every
+# background named in `on`. "page" is c.bg_base and "surface" c.layer_01; other names are fields. The minimums are those of
+# docs/token-contract.md. Taken over from extended-values@v1 of rune-theme-projectious.
+
+[[pair]]
+fields = ["PatternTokens.section_label", "GridTokens.header_text", "ChartTokens.label", "PlanningTokens.label", "DocumentTokens.outline_text", "DocumentTokens.outline_current", "DocumentTokens.embed_error", "GraphTokens.edge_label"]
+on = ["page", "surface"]
+minimum = 4.5
+
+[[pair]]
+fields = ["PatternTokens.step_done", "PatternTokens.step_current", "PatternTokens.step_upcoming", "PatternTokens.step_error", "GridTokens.focus", "GridTokens.pending", "GridTokens.error", "GridTokens.pinned_edge", "ChartTokens.axis", "ChartTokens.series", "ChartTokens.sequential_high", "ChartTokens.gain", "ChartTokens.loss", "ChartTokens.crosshair", "ChartTokens.selection", "PlanningTokens.task", "PlanningTokens.summary", "PlanningTokens.milestone", "PlanningTokens.baseline", "PlanningTokens.dependency", "PlanningTokens.today", "DocumentTokens.outline_marker", "DocumentTokens.search_current", "GraphTokens.node_border", "GraphTokens.edge", "GraphTokens.highlight", "GraphTokens.error"]
+on = ["page", "surface"]
+minimum = 3.0
+
+[[pair]]
+fields = ["c.text_base"]
+on = ["GridTokens.header_bg", "GridTokens.total_bg", "ChartTokens.background", "PlanningTokens.working", "PlanningTokens.non_working", "DocumentTokens.search_match", "GraphTokens.node_bg", "GraphTokens.group_bg", "Design.level.page", "Design.level.card", "Design.level.floating", "Design.level.dialog"]
+minimum = 4.5
+
+[[pair]]
+fields = ["c.text_muted"]
+on = ["page", "surface", "Design.level.floating", "Design.level.dialog"]
+minimum = 4.5
+
+[[pair]]
+fields = ["PlanningTokens.open"]
+on = ["PlanningTokens.task"]
+minimum = 3.0

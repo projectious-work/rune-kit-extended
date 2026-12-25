@@ -1,0 +1,7 @@
+slug = "rune-kit-extended"
+kind = "concept"
+version = 4
+status = "draft"
+supersedes = "rune-kit-extended@v3"
+basis = []
+roadmap = ["F-60"]

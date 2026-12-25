@@ -1,0 +1,7 @@
+slug = "projectious-theme"
+kind = "feature"
+version = 1
+status = "draft"
+basis = ["rune-kit-extended-architecture@v5"]
+roadmap = ["F-60"]
+decisions = ["ADR-0009"]

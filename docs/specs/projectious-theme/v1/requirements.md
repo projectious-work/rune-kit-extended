@@ -1,0 +1,53 @@
+# projectious-theme: requirements (feature, v1)
+
+Normative, *EARS* style. IDs `PTH-NNN` are unique in this slug and never reused. Names and assignments are in
+`interfaces.toml`, which prevails for them. **The theme** means the package `rune-theme-projectious` in the version of
+`dependency`; **appearance** one of its appearances Light, Navy Dark and Deep Dark.
+
+## Module and dependency
+
+- **PTH-001** Where the feature `theme-projectious` is enabled, the module of `module` SHALL provide the items of `item`.
+- **PTH-002** Where the feature is not enabled, the dependency tree of a host SHALL NOT contain the theme because of this
+  crate, and the crate SHALL contain no item of the module.
+- **PTH-003** With the feature, the dependency tree SHALL contain one `rune`, one `rune-kit`, one `rune-kit-extended` and
+  one theme.
+- **PTH-004** The module SHALL hold no color, distance, text size or duration as a literal. It SHALL take each from the theme
+  or from the neutral derivation of the token group.
+
+## Values
+
+- **PTH-005** `kit` SHALL give the `Kit` of the theme for the choice and environment, with the token groups of `design` and
+  `chart` attached. Every other field of the `Kit` SHALL equal that of the theme's own `Kit`.
+- **PTH-006** `Design` SHALL have the values that `design` assigns. Every other field SHALL equal `Design::derive` of the
+  theme's `Kit`.
+- **PTH-007** Where charts or plans are enabled, `ChartTokens` SHALL have the values that `chart` assigns. Every other field
+  SHALL equal `ChartTokens::derive` of the theme's `Kit`.
+- **PTH-008** The token groups that `design` and `chart` do not name SHALL NOT be attached; they derive from the `Kit`.
+- **PTH-009** While increased contrast is requested, both groups SHALL be derived from the theme's `Kit` with increased
+  contrast, and the assigned fields SHALL keep the values of the brand, except shadows, which SHALL be those of that `Kit`.
+- **PTH-010** `kit_theme` SHALL give a `KitTheme` whose `Kit` equals that of `kit` for each environment.
+- **PTH-011** The library SHALL NOT keep which appearance is chosen, and SHALL NOT register fonts itself. The host does both.
+
+## Contrast
+
+- **PTH-012** In each appearance, with and without increased contrast, each pair of `fixtures/contrast.toml` SHALL reach
+  its minimum, except those of `deviation`.
+
+## Tests and documentation
+
+- **PTH-013** Tests SHALL check `PTH-005` to `PTH-010` and `PTH-012` for each appearance, without a window. The expected
+  values SHALL be read from the theme, not copied.
+- **PTH-014** A test SHALL draw every story of the enabled features in each appearance and write the pictures of `stories`.
+- **PTH-015** The documentation SHALL show how a host turns on the feature, gives the fonts to its application, offers the
+  theme beside the neutral look, and changes between them while it runs.
+
+## Security and data
+
+**External surfaces and trust boundaries (*STRIDE*):** none for data. The dependency is a repository of the same owner; a
+moved tag (*tampering*) cannot change a build with a committed lock file, and the compatibility record names the commit.
+The module reads constants and gets no input from outside. The other threats do not apply.
+
+**Data and class:** design values, class public. **Retention and deletion:** nothing is stored. **Secrets, authentication,
+cryptography:** none.
+
+**Rules that do not apply (`PRF-036`):** `SDC-017` (no connections) and `SDC-018` (no cryptography).
