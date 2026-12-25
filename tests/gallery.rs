@@ -747,8 +747,8 @@ fn the_data_grid_page_folds_groups_and_undoes_an_edit() {
         rt.invalidate();
         rt.frame(1.0 / 60.0);
     };
-    let ctrl = Mods {
-        ctrl: true,
+    let command = Mods {
+        cmd: true,
         ..Mods::default()
     };
     click(&mut rt, "r/0/0/order");
@@ -757,7 +757,7 @@ fn the_data_grid_page_folds_groups_and_undoes_an_edit() {
     }
     let mut said = Vec::new();
     for key in ['z', 'z', 'y'] {
-        press(&mut rt, Key::Command(key), ctrl);
+        press(&mut rt, Key::Command(key), command);
         said.push(shown_text(&rt, "orders/said"));
     }
     assert_eq!(
@@ -1009,14 +1009,14 @@ fn a_command_of_the_palette_changes_the_page() {
     let mut rt = tall_page("forms");
     // Also while the user types in a field.
     click(&mut rt, "order/field/name/input");
-    let ctrl_k = KeyEvent {
+    let command_k = KeyEvent {
         key: Key::Command('k'),
         mods: Mods {
-            ctrl: true,
+            cmd: true,
             ..Mods::default()
         },
     };
-    rt.key(ctrl_k);
+    rt.key(command_k);
     settle(&mut rt);
     assert!(tree(&rt).contains("Switch light or dark"));
     for c in "failure".chars() {
@@ -1142,7 +1142,7 @@ fn the_size_changes_by_button_and_by_key() {
         rt.key(KeyEvent {
             key: Key::Command(c),
             mods: Mods {
-                ctrl: true,
+                cmd: true,
                 ..Mods::default()
             },
         });

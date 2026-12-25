@@ -65,7 +65,7 @@ fn press(rt: &mut Rt, pressed: Key) {
 
 fn command(rt: &mut Rt, letter: char) {
     let mods = Mods {
-        ctrl: true,
+        cmd: true,
         ..Mods::default()
     };
     key(rt, Key::Command(letter), mods);
