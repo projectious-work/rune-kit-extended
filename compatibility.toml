@@ -63,12 +63,13 @@ architecture = "aarch64"
 graphics = "Metal"
 rune_features = []
 tier = "supported"
-level = "headless"
+level = "build"
 result = "passed"
 linked = true
 date = 2026-12-25
 version = "0.1.0"
 host = "owner's Mac, Apple silicon"
+note = "all headless tests of the library passed there too, on 2026-12-25"
 
 [[platform]]
 target = "x86_64-apple-darwin"
