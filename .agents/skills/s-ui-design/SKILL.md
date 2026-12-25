@@ -1,6 +1,6 @@
 ---
 name: s-ui-design
-description: User-interface design for GUIs, TUIs, CLI output, and sites: tokens, states, appearances, layout, motion, icons, charts, WCAG 2.2 AA, prohibited patterns, evidence. Not for writing DESIGN.md (s-design-system).
+description: User-interface design for GUIs, TUIs, CLI output, and sites: tokens, states, appearances, layout, motion, icons, charts, WCAG 2.2 AA, prohibited patterns, generic AI look, evidence. Not for writing DESIGN.md (s-design-system).
 ---
 
 # s-ui-design
@@ -16,7 +16,7 @@ it current, sections in order, brand version recorded. Role tokens, never
 literals. Design every state and empty/loading/error view; support every
 appearance. *WCAG 2.2 AA* plus reduced motion; terminals: 80 columns,
 `NO_COLOR`. Review with *Nielsen's 10 Usability Heuristics*; no deceptive
-patterns; evidence per appearance.
+patterns, no generic AI look (`UID-038`); evidence per appearance.
 
 Full standard: `.standards/user-interface-design.md`. Sections:
 
@@ -30,4 +30,6 @@ Full standard: `.standards/user-interface-design.md`. Sections:
 - Data visualization
 - Accessibility
 - Prohibited patterns
+- Generic AI look
+- Theme of generated pages
 - User-interface evidence

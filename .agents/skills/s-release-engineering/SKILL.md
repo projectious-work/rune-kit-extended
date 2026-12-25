@@ -13,7 +13,7 @@ Binding company standard. The rules below are the summary; the linked file is au
 
 Review the proof, not the diff: every change carries its evidence (commands
 and results, screenshots or recordings for UI); for UI, drive the running
-app. All gates run locally (no CI). Property-based tests for large input
+app. All gates run locally (no CI); a gate that checked nothing fails. Property-based tests for large input
 spaces; feature flags tested in both states. Select checks by application profile
 and change risk, verify exact candidate artifacts, and independently verify
 what was published.

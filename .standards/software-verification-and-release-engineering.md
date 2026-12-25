@@ -12,9 +12,9 @@ proven about the exact commit and artifacts at each gate.
 skipped non-applicable check is explicit (`PRF-036`); an unexpected skip in a required
 gate is a failure.
 
-**VER-045** A gate that checked nothing has not passed. A required gate SHOULD
+**VER-045** A gate that checked nothing has not passed. A required gate MUST
 report how many items it selected, for example tests, files, or records. Zero
-items, such as after a wrong test filter, SHOULD count as a failure unless the
+items, such as after a wrong test filter, MUST count as a failure unless the
 reason is recorded.
 
 **VER-002** The company has no CI: every gate in this standard runs locally
@@ -86,6 +86,15 @@ found that way become permanent regression examples.
 **VER-044** Parsers, decoders, and archive readers of untrusted input MUST
 have fuzz tests or tests by *Property-Based Testing*. Crashing inputs become
 permanent regression examples.
+
+**VER-047** Tests of critical code SHOULD be checked with mutation testing: a
+tool builds small faults into the code, and at least one test must fail for each.
+Code is critical when an unnoticed fault breaches security, loses or corrupts
+data, or causes a wrong payment.
+- The run covers the changed critical code, not the whole repository.
+- A fault that no test finds leads to a new test, or to a note why it does not
+  change the behavior.
+- The score is evidence for the review. It is not a gate with a fixed threshold.
 
 **VER-013** Distributed or concurrent protocols (replication, locking,
 cross-device notification, retry and ordering guarantees) MAY be specified
@@ -257,7 +266,7 @@ product, or implementation language is required.
 
 > Review the proof, not the diff: every change carries its evidence (commands
 > and results, screenshots or recordings for UI); for UI, drive the running
-> app. All gates run locally (no CI). Property-based tests for large input
+> app. All gates run locally (no CI); a gate that checked nothing fails. Property-based tests for large input
 > spaces; feature flags tested in both states. Select checks by application profile
 > and change risk, verify exact candidate artifacts, and independently verify
 > what was published.

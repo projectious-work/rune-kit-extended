@@ -5,6 +5,12 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- `THIRD_PARTY_NOTICES.md` lists the third-party parts that an application built with this library can contain, and the
+  notices that it has to ship.
+- `scripts/check-licenses.sh` checks the licenses of all dependencies against the company table.
+
 ### Changed
 
 - The default density is `Regular` instead of `Compact`: distances are a third larger, and rows are 28 points high

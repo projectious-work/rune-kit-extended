@@ -386,6 +386,9 @@ def main(argv: list[str] | None = None) -> int:
         if args.output == "-":
             sys.stdout.buffer.write(page.encode())
         else:
+            if args.output == ap.get_default("output") and Path(args.output).is_symlink():
+                raise ToolError("the default output is a symlink", args.output,
+                                "remove it, or name the file with --output")
             try:
                 Path(args.output).write_text(page, encoding="utf-8")
             except OSError as err:
