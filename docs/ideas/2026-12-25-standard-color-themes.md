@@ -82,7 +82,8 @@ remain have to be compared with their sources.
 ## Decisions by the owner
 
 - 2026-12-25: the themes live in this crate, behind an optional feature.
+- 2026-12-25: Aurora X is left out, which leaves 75 themes.
 
 ## Open questions
 
-1. Is Aurora X left out?
+None.
