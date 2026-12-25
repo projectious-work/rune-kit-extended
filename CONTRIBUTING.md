@@ -148,6 +148,14 @@ are copied into `.standards/`, with generated agent skills in `.agents/skills/` 
 links in `.claude/skills/`. Do not edit those copies. To upgrade, run the `install`
 command from a newer release of the standards repository.
 
+## Dependencies
+
+A new version of a dependency has to be public for seven days before it enters a
+lock file, unless it fixes a known vulnerability (`SSC-031`). npm enforces this
+through `docs-site/.npmrc`. The pinned Cargo cannot do so yet, so name the release
+date of each new version from crates.io in the pull request. Look a new package up
+in its registry before you add it (`SSC-032`).
+
 ## Design rules
 
 - **Reuse Rune first.** Look for an existing Rune or Rune Kit component before
@@ -181,6 +189,9 @@ Maintainers release from `main`, as the
 
 1. Run `cargo xtask check` and `cargo xtask platform`, and an audit of the
    dependencies.
+   A reviewer who did not write the change tests the surfaces that
+   take outside data, such as documents, pasted text and stored files (`SCT-022`,
+   `SCT-024`). No finding of medium severity or higher may stay open.
 2. On `release/vX.Y.Z`, change the version in `Cargo.toml`, the lock files and
    `compatibility.toml`, and turn `Unreleased` in the changelog into the release
    notes. Name the first 12 characters of the Rune revision there.

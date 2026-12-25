@@ -285,7 +285,9 @@ test style follows the
 - **ARC-046** Structure per *arc42 Architecture Documentation*. Fill only
   sections that carry information; at minimum context and scope (§3),
   building blocks (§5), crosscutting concepts (§8), architecture decisions
-  (§9), and risks and technical debt (§11). Quality goals and requirements,
+  (§9), and risks and technical debt (§11). The sections of `SPL-058` hold
+  their part of it under the names given there, with or without the number
+  (`## 11. Risks`). Quality goals and requirements,
   where documented, use the *ISO/IEC 25010* characteristics.
 - **ARC-047** Diagrams per *C4-Diagrams*: context and container views for
   every product, component views where a container's structure is not
@@ -324,14 +326,18 @@ diagram in a specification, in `docs/`, and in pull-request evidence
 - **ARC-051** A diagram is code: a text source in the repository, reviewed
   in the diff. Mermaid is the default because the hosts render it.
   Structurizr DSL MAY be used where one *C4-Diagrams* model must yield
-  several views; another notation needs an ADR. A rendered image is
+  several views; another notation needs an ADR. Inside
+  `docs/specs/` a diagram is a drawing (`ARC-080`) instead. A rendered image is
   committed only where a surface cannot render the source, for example an
   SVG in a README, and is regenerated with its source.
 - **ARC-052** A diagram answers one question with the view made for it:
   C4 context, container, or component for structure; a sequence diagram for
   a flow across containers; a deployment diagram for runtime placement; a
   state diagram for a lifecycle; an entity-relationship diagram for
-  persisted data. One diagram does not mix views.
+  persisted data; a flow view, a flowchart of steps and decisions, for how
+  something proceeds; a network view for zones, hosts or services, and for
+  each connection its direction, protocol, and port, and whether it crosses
+  a trust boundary. One diagram does not mix views.
 - **ARC-053** A diagram has a title, states its scope and level of
   abstraction, and has a legend for notation that is not obvious. Element
   names come from the Ubiquitous Language (`ARC-011`), the interface
@@ -344,7 +350,8 @@ diagram in a specification, in `docs/`, and in pull-request evidence
   file and line range at a pinned revision. An arrow is cited on the element
   that owns it. An unresolved point is written beside the claim; a label or
   configuration value never becomes a component nobody observed; configured,
-  injected, stubbed, and durable components are told apart.
+  injected, stubbed, and durable components are told apart. In a drawing of a
+  specification, the sources stand in the field `source`.
 - **ARC-056** A diagram has a text alternative that states what it shows,
   carries no meaning by colour alone, and is legible in light and dark
   themes.
@@ -353,6 +360,49 @@ diagram in a specification, in `docs/`, and in pull-request evidence
 - **ARC-058** An agent MAY check a diagram by rendering it locally without
   network access. Rendering is never required; the report states whether
   anyone looked at the rendered result.
+
+### Drawings in specifications
+
+**ARC-080** A diagram of a specification is a TOML file in `diagrams/` of the version. The
+tool draws it, so nobody commits a picture. For every kind except `sequence`:
+
+```toml
+[[node]]
+id = "customer"          # [a-z][a-z0-9-]*
+name = "Customer"        # two lines of 18 characters
+type = "person"          # optional, 22 characters
+text = "asks for money"  # optional, four lines of 22 characters
+column = 0               # 0 to 4
+row = 0                  # 0 to 7
+height = 1               # optional, rows the box takes
+role = "person"          # optional: person, main, outside, decision
+new = true               # optional, what the version adds
+source = "PAY-012"       # optional, not shown
+
+[[link]]                 # one per pair of boxes
+from = "customer"
+to = "shop"
+text = "asks"            # up to 40 characters; four lines of 14, or two of 22 when vertical
+both = false             # optional, an arrow at both ends; also new and source
+
+[[zone]]                 # optional, a frame around cells
+name = "Private network"
+columns = [1, 2]
+rows = [0, 1]
+trust_boundary = true
+```
+
+- A link of the kind `network` also has `protocol`, `port`, `sign_in`, and `data`.
+- A `sequence` has two to six `[[participant]]` (`id`, `name`, `type`, `role`, `new`,
+  `source`) from left to right, and `[[message]]` (`from`, `to`, `text` up to 60
+  characters, `reply`, `new`, `source`) from top to bottom.
+- A drawing has at most 12 boxes, 4 zones, and 20 links or messages. A larger one is split.
+- Boxes that are linked stand side by side or one below the other. A line runs straight in
+  a row or a column that both boxes share; otherwise along the middle row of `from`, then
+  up or down beside the column of `to`. A line through another box, two texts in one
+  place, two lines on one piece, or a text without room is an error. A box with several
+  lines on one side gets a `height` of as many rows.
+- Up to three columns, or four participants, fit on the page without scrolling.
 
 ### Procedure
 
