@@ -3,7 +3,7 @@
 use std::rc::Rc;
 
 use rune::{DragPayload, El, PointerEvent, Tx, TxHandler, col, row, text};
-use rune_kit::{Button, ButtonVariant, Kit};
+use rune_kit::{Button, ButtonVariant, ControlSize, Kit};
 
 use super::cells::{measure_title, summary};
 use super::state::{PivotEvent, PivotState};
@@ -310,6 +310,7 @@ impl<S: 'static, R: RowSource + 'static> PivotFields<S, R> {
     ) -> El {
         let button = Button::new(sign)
             .variant(ButtonVariant::Ghost)
+            .control_size(ControlSize::Small)
             .press_on_return(true);
         let button = match edit {
             Some(Edit { focus, apply }) => {
