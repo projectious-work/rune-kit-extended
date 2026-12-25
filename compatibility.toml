@@ -2,7 +2,7 @@
 # compatibility-record compares it with the manifests. A platform entry states the highest level that
 # was run; see docs/specs/compatibility-record/v1/interfaces.toml for the meaning of every key.
 schema = 1
-version = "0.0.0"
+version = "0.1.0"
 toolchain = "1.99.1"
 msrv = "1.99.1"
 
@@ -38,7 +38,7 @@ level = "headless"
 result = "passed"
 linked = true
 date = 2026-12-25
-version = "0.0.0"
+version = "0.1.0"
 host = "Linux cloud container, x86_64"
 
 [[platform]]
@@ -52,7 +52,7 @@ level = "headless"
 result = "passed"
 linked = true
 date = 2026-12-22
-version = "0.0.0"
+version = "0.1.0"
 host = "Linux development container, aarch64"
 note = "tested with an older Rune revision; at this one it was built on 2026-12-25, not tested"
 
@@ -67,8 +67,9 @@ level = "build"
 result = "passed"
 linked = true
 date = 2026-12-25
-version = "0.0.0"
+version = "0.1.0"
 host = "owner's Mac, Apple silicon"
+note = "all headless tests of the library passed there too, on 2026-12-25"
 
 [[platform]]
 target = "x86_64-apple-darwin"
@@ -81,7 +82,7 @@ level = "build"
 result = "passed"
 linked = false
 date = 2026-12-25
-version = "0.0.0"
+version = "0.1.0"
 host = "Linux cloud container, x86_64"
 note = "checked from Linux only; no Intel Mac is available to build or test on"
 
@@ -96,7 +97,7 @@ level = "build"
 result = "passed"
 linked = false
 date = 2026-12-25
-version = "0.0.0"
+version = "0.1.0"
 host = "Linux cloud container, x86_64"
 
 [[platform]]
@@ -110,7 +111,7 @@ level = "inspected"
 result = "passed"
 linked = true
 date = 2026-12-25
-version = "0.0.0"
+version = "0.1.0"
 host = "owner's Mac, Apple silicon"
 note = "the gallery example ran in Firefox 162 on macOS and was used by the owner"
 
@@ -125,6 +126,6 @@ level = "build"
 result = "passed"
 linked = true
 date = 2026-12-25
-version = "0.0.0"
+version = "0.1.0"
 host = "Linux cloud container, x86_64"
 note = "the gallery example was built; every page also opened in headless Chromium"

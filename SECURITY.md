@@ -2,8 +2,8 @@
 
 ## Supported versions
 
-There is no release yet. Once releases exist, security fixes will go into the
-latest one. Until then, reports against `main` are welcome.
+Security fixes go into the latest release, at present v0.1.0. Reports against
+`main` are welcome too.
 
 ## Report a vulnerability
 

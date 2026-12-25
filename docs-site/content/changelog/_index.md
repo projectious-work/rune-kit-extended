@@ -1,9 +1,8 @@
 ---
 title: Releases
 description: "Release history of rune-kit-extended."
-# The theme's changelog layout fails without any release page. Remove "type" with the first release.
-type: page
 ---
 
-No version has been released yet. Work in progress is recorded in the
-[changelog](https://github.com/projectious-work/rune-kit-extended/blob/main/CHANGELOG.md).
+The current release is v0.1.0. To use it, follow [Getting started](../docs/getting-started.md).
+The [changelog](https://github.com/projectious-work/rune-kit-extended/blob/main/CHANGELOG.md)
+lists every change.

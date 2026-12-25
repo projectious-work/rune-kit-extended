@@ -3,7 +3,7 @@
 Each row is one capability requirement of the
 [concept](specs/rune-kit-extended/v2/requirements.md), with what this library covers of it.
 Format: `upstream-inventory@v1`. `available`: a maintained example shows the requirement and tests pass (`RKE-047`).
-`partial`: a part of it, as the notes say. No release has been made yet.
+`partial`: a part of it, as the notes say.
 
 | Requirement | Area | Capability | Classification | Status | Source | Example | Tests | Notes |
 |---|---|---|---|---|---|---|---|---|

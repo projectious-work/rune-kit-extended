@@ -5,8 +5,8 @@ weight: 10
 icon: player-play
 ---
 
-There is no release yet, and interfaces can still change. You can already try the
-library: look at the
+Version 0.1.0 is the first release, and interfaces can still change. To try the
+library, look at the
 [gallery](https://github.com/projectious-work/rune-kit-extended/blob/main/docs/gallery.md)
 in a desktop browser or on a Mac, or draw a first chart in a program of your own.
 The [roadmap](roadmap.md) shows what comes next.
@@ -20,13 +20,13 @@ On Debian or Ubuntu, a window also needs the packages
 
 1. Create a program with `cargo new first-chart` and put this into its `Cargo.toml`.
    The entry `rune` must name the revision of Rune that the library uses. Its
-   [`compatibility.toml`](https://github.com/projectious-work/rune-kit-extended/blob/main/compatibility.toml)
+   [`compatibility.toml`](https://github.com/projectious-work/rune-kit-extended/blob/v0.1.0/compatibility.toml)
    states it:
 
    ```toml
    [dependencies]
    rune = { git = "https://github.com/anomalyco/rune", rev = "6e57ad774e94b3409cd24ba138678b43e7e9ff5a" }
-   rune-kit-extended = { git = "https://github.com/projectious-work/rune-kit-extended", branch = "main", features = ["charts-core"] }
+   rune-kit-extended = { git = "https://github.com/projectious-work/rune-kit-extended", tag = "v0.1.0", features = ["charts-core"] }
 
    # Builds the dependencies without debug information, which is much faster.
    [profile.dev.package."*"]
