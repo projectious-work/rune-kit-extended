@@ -1,0 +1,7 @@
+slug = "design-layer"
+kind = "feature"
+version = 3
+status = "frozen"
+supersedes = "design-layer@v2"
+basis = ["rune-kit-extended-architecture@v3"]
+roadmap = ["F-04"]
