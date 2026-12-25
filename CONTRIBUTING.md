@@ -77,11 +77,11 @@ cargo xtask platform
 
 On the owner's Mac, prepare once, then run it in the repository root. The build
 folder is `target/mac`, because the repository folder is shared with the
-container.
+container. `x86_64-apple-darwin` is only checked from Linux, because there is no
+Intel Mac to test on.
 
 ```bash
-rustup target add aarch64-apple-darwin x86_64-apple-darwin wasm32-unknown-unknown
-softwareupdate --install-rosetta
+rustup target add aarch64-apple-darwin wasm32-unknown-unknown
 CARGO_TARGET_DIR=target/mac cargo xtask platform
 ```
 

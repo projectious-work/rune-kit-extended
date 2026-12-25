@@ -493,7 +493,7 @@ fn doc014_text_can_be_selected_and_copied() {
     rt.key(KeyEvent {
         key: Key::Command('c'),
         mods: Mods {
-            ctrl: true,
+            cmd: true,
             ..Mods::default()
         },
     });

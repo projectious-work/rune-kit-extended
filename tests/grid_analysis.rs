@@ -459,8 +459,8 @@ fn gra020_and_gra021_the_totals_stay_below_the_table() {
 fn gra035_the_keys_undo_and_redo_through_the_host() {
     let mut rt = run(app());
     let amount = |rt: &Runtime<App>| rt.state.rows.value(0, &Id::new("c1")).to_string();
-    let ctrl = Mods {
-        ctrl: true,
+    let command = Mods {
+        cmd: true,
         ..Mods::default()
     };
     let shift = Mods {
@@ -476,7 +476,7 @@ fn gra035_the_keys_undo_and_redo_through_the_host() {
     }
     // While the editor is open the key belongs to the text.
     events(&mut rt);
-    press_with(&mut rt, Key::Command('z'), ctrl);
+    press_with(&mut rt, Key::Command('z'), command);
     assert!(events(&mut rt).is_empty());
     press(&mut rt, Key::Escape);
     press(&mut rt, Key::Enter);
@@ -486,18 +486,18 @@ fn gra035_the_keys_undo_and_redo_through_the_host() {
     press(&mut rt, Key::Enter);
     assert_eq!(amount(&rt), "3.25");
     events(&mut rt);
-    press_with(&mut rt, Key::Command('z'), ctrl);
+    press_with(&mut rt, Key::Command('z'), command);
     assert_eq!(events(&mut rt), [DataGridEvent::Undo]);
     assert_eq!(amount(&rt), "10.00");
     press_with(&mut rt, Key::Command('z'), shift);
     assert_eq!(events(&mut rt), [DataGridEvent::Redo]);
     assert_eq!(amount(&rt), "3.25");
-    press_with(&mut rt, Key::Command('z'), ctrl);
-    press_with(&mut rt, Key::Command('y'), ctrl);
+    press_with(&mut rt, Key::Command('z'), command);
+    press_with(&mut rt, Key::Command('y'), command);
     assert_eq!(amount(&rt), "3.25");
     // Somebody else changes the cell: nothing is undone.
     rt.state.rows.0[0].1[1] = money("99");
-    press_with(&mut rt, Key::Command('z'), ctrl);
+    press_with(&mut rt, Key::Command('z'), command);
     assert_eq!(amount(&rt), "99");
     assert!(matches!(&rt.state.blocked, Some(Blocked::Changed(all)) if all.len() == 1));
     assert_eq!(rt.state.history.undo_len(), 1);

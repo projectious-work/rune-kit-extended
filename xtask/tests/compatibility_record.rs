@@ -62,9 +62,31 @@ fn change_entry(copy: &Path, target: &str, from: &str, to: &str) {
     change(copy, RECORD, &old, &old.replacen(from, to, 1));
 }
 
-fn entry_fails(name: &str, target: &str, from: &str, to: &str, message: &str) {
+/// The line of `key` in the entry of `target`, whatever the last platform run recorded there.
+fn entry_line(copy: &Path, target: &str, key: &str) -> String {
+    let start = format!("{key} = ");
+    entry(copy, target)
+        .lines()
+        .find(|line| line.starts_with(&start))
+        .expect("the entry has the key")
+        .to_string()
+}
+
+/// The version of the record.
+fn version(copy: &Path) -> String {
+    read(&copy.join(RECORD))
+        .lines()
+        .find_map(|line| line.strip_prefix("version = \"")?.strip_suffix('"'))
+        .expect("the record has a version")
+        .to_string()
+}
+
+/// Replaces the line of `key` in the entry of `target` by `line`.
+fn entry_fails(name: &str, target: &str, key: &str, line: &str, message: &str) {
     let copy = copy(name);
-    change_entry(&copy, target, from, to);
+    let old = entry_line(&copy, target, key);
+    assert_ne!(old, line, "the change to {target} changes nothing");
+    change_entry(&copy, target, &old, line);
     let run = run(&copy);
     assert_fails(&run, ID);
     assert!(
@@ -78,19 +100,26 @@ fn entry_fails(name: &str, target: &str, from: &str, to: &str, message: &str) {
 
 const MAC: &str = "aarch64-apple-darwin";
 const WINDOWS: &str = "x86_64-pc-windows-msvc";
-const LINUX: &str = "aarch64-unknown-linux-gnu";
+const LINUX: [&str; 2] = ["x86_64-unknown-linux-gnu", "aarch64-unknown-linux-gnu"];
 
 #[test]
 fn the_record_and_the_fixture_pass() {
     let copy = copy("passes");
     assert_passes(&run(&copy), ID);
     let fixture = read(&copy.join(SPEC).join("fixtures/compatibility.toml"));
-    // The fixture keeps the revision of its specification; the copy has the present one.
+    // The fixture keeps the revision and version of its specification; the copy has the present
+    // ones.
+    let present = format!("version = \"{}\"", version(&copy));
     let old = fixture
         .lines()
         .find_map(|line| line.strip_prefix("rev = \"")?.strip_suffix('"'))
         .expect("the fixture names a revision");
-    write(&copy.join(RECORD), &fixture.replace(old, REV));
+    write(
+        &copy.join(RECORD),
+        &fixture
+            .replace(old, REV)
+            .replace("version = \"0.0.0\"", &present),
+    );
     assert_passes(&run(&copy), ID);
 }
 
@@ -142,12 +171,11 @@ fn r2_keys_and_schema() {
 #[test]
 fn r3_version() {
     // Only the record changes: a crate version that the lock file does not have stops Cargo.
-    record_fails(
-        "r3",
-        "version = \"0.0.0\"",
-        "version = \"0.1.0\"",
-        "version is 0.1.0",
-    );
+    let copy = copy("r3");
+    let old = format!("version = \"{}\"", version(&copy));
+    change(&copy, RECORD, &old, "version = \"99.0.0\"");
+    let message = format!("{RECORD}: version is 99.0.0");
+    assert_fails_with(&run(&copy), ID, &message);
 }
 
 #[test]
@@ -244,43 +272,37 @@ fn r8_values_of_an_entry() {
     entry_fails(
         "r8-os",
         MAC,
-        "\"macOS\"",
-        "\"Linux\"",
+        "os",
+        "os = \"Linux\"",
         "os is Linux, the target gives macOS",
     );
     entry_fails(
         "r8-graphics",
         MAC,
-        "\"Metal\"",
-        "\"OpenGL\"",
+        "graphics",
+        "graphics = \"OpenGL\"",
         "graphics is OpenGL",
     );
     entry_fails(
         "r8-feature",
         MAC,
-        "= []",
-        "= [\"no-such-feature\"]",
+        "rune_features",
+        "rune_features = [\"no-such-feature\"]",
         "Rune has no feature no-such-feature",
     );
     entry_fails(
         "r8-date",
         MAC,
-        "2026-12-22",
-        "\"yesterday\"",
+        "date",
+        "date = \"yesterday\"",
         "date must be a date",
     );
-    entry_fails(
-        "r8-host",
-        MAC,
-        "host = \"Linux development container, aarch64\"\n",
-        "",
-        "host is missing",
-    );
+    entry_fails("r8-host", MAC, "host", "", "host is missing");
     entry_fails(
         "r8-architecture",
         MAC,
-        "= \"aarch64\"",
-        "= \"x86_64\"",
+        "architecture",
+        "architecture = \"x86_64\"",
         "architecture is x86_64",
     );
     let copy = copy("r8-target");
@@ -298,8 +320,8 @@ fn r9_to_r11_entries_together() {
     entry_fails(
         "r9",
         WINDOWS,
-        "\"build\"",
-        "\"headless\"",
+        "level",
+        "level = \"headless\"",
         "level headless needs linked = true",
     );
     let twice = copy("r10");
@@ -335,16 +357,23 @@ fn r12_to_r14_claims() {
     entry_fails(
         "r12-failed",
         MAC,
-        "\"passed\"",
-        "\"failed\"",
+        "result",
+        "result = \"failed\"",
         "is supported, but its build failed",
     );
-    entry_fails(
-        "r12-linux",
-        LINUX,
-        "\"headless\"",
-        "\"build\"",
-        "no Linux entry passed the headless tests",
+    let untested = copy("r12-linux");
+    for target in LINUX {
+        let level = entry_line(&untested, target, "level");
+        change_entry(&untested, target, &level, "level = \"build\"");
+    }
+    let run_untested = run(&untested);
+    assert_fails(&run_untested, ID);
+    assert!(
+        run_untested
+            .text
+            .contains("no Linux entry passed the headless tests"),
+        "{}",
+        run_untested.text
     );
     let phone = copy("r13");
     let ios = entry(&phone, MAC)
@@ -359,9 +388,9 @@ fn r12_to_r14_claims() {
     entry_fails(
         "r14",
         MAC,
-        "version = \"0.0.0\"",
-        "version = \"0.1.0\"",
-        "was run with 0.1.0, the record is 0.0.0",
+        "version",
+        "version = \"99.0.0\"",
+        &format!("was run with 99.0.0, the record is {}", version(&phone)),
     );
 }
 
@@ -374,14 +403,16 @@ fn r15_and_r16_documents() {
         format!("README.md: section ## Compatibility does not name the Rune revision {REV}");
     assert_fails_with(&run(&readme), ID, &message);
     let log = copy("r16");
-    append(
+    // A changelog of its own, because the real one may have a section of this version.
+    let version = version(&log);
+    write(
         &log.join("CHANGELOG.md"),
-        "\n## [0.0.0] - 2026-12-23\n\nFirst.",
+        &format!("# Changelog\n\n## [{version}] - 2026-12-23\n\nFirst."),
     );
     assert_fails_with(
         &run(&log),
         ID,
-        "CHANGELOG.md: section [0.0.0] does not name Rune 6e57ad774e94",
+        &format!("CHANGELOG.md: section [{version}] does not name Rune 6e57ad774e94"),
     );
     append(&log.join("CHANGELOG.md"), "\nRune `6e57ad774e94`.");
     assert_passes(&run(&log), ID);

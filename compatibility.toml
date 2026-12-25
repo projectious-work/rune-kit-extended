@@ -65,10 +65,10 @@ rune_features = []
 tier = "supported"
 level = "build"
 result = "passed"
-linked = false
+linked = true
 date = 2026-12-25
 version = "0.0.0"
-host = "Linux cloud container, x86_64"
+host = "owner's Mac, Apple silicon"
 
 [[platform]]
 target = "x86_64-apple-darwin"
@@ -83,6 +83,7 @@ linked = false
 date = 2026-12-25
 version = "0.0.0"
 host = "Linux cloud container, x86_64"
+note = "checked from Linux only; no Intel Mac is available to build or test on"
 
 [[platform]]
 target = "x86_64-pc-windows-msvc"
@@ -105,13 +106,13 @@ architecture = "wasm32"
 graphics = "WebGPU"
 rune_features = ["web-browser"]
 tier = "supported"
-level = "build"
+level = "inspected"
 result = "passed"
 linked = true
 date = 2026-12-25
 version = "0.0.0"
-host = "Linux cloud container, x86_64"
-note = "the gallery example was built; WebGPU drawing is not inspected yet"
+host = "owner's Mac, Apple silicon"
+note = "the gallery example ran in Firefox 162 on macOS and was used by the owner"
 
 [[platform]]
 target = "wasm32-unknown-unknown"

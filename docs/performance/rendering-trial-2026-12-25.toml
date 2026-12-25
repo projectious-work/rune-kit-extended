@@ -1,0 +1,72 @@
+date = "2026-12-25"
+evidence = true
+rune_rev = "6e57ad774e94"
+profile = "release"
+seconds = 10
+scale = 2.0
+cold_start_ms = 195.37
+warm_start_ms = 100.57
+
+[machine]
+model = "Mac14,15"
+chip = "Apple M2"
+memory_gb = 16
+macos = "27.3.1"
+display = "built-in"
+resolution = "1710 x 1107 points at 60 Hz"
+uptime_min = 3037
+
+[[workload]]
+id = "chart-hover"
+frames = 1800
+frames_per_s = 60.0
+p50_ms = 2.50
+p95_ms = 3.29
+p99_ms = 3.44
+cpu_percent = 27.8
+memory_peak_mb = 92.7
+within_target = "yes"
+
+[[workload]]
+id = "chart-zoom"
+frames = 1798
+frames_per_s = 59.9
+p50_ms = 4.38
+p95_ms = 5.35
+p99_ms = 5.82
+cpu_percent = 36.4
+memory_peak_mb = 85.9
+within_target = "yes"
+
+[[workload]]
+id = "candles-live"
+frames = 1800
+frames_per_s = 60.0
+p50_ms = 3.05
+p95_ms = 3.66
+p99_ms = 3.91
+cpu_percent = 27.4
+memory_peak_mb = 78.2
+within_target = "yes"
+
+[[workload]]
+id = "gantt-drag"
+frames = 1800
+frames_per_s = 60.0
+p50_ms = 2.51
+p95_ms = 3.38
+p99_ms = 3.69
+cpu_percent = 24.8
+memory_peak_mb = 78.9
+within_target = "yes"
+
+[[workload]]
+id = "chart-history"
+frames = 1790
+frames_per_s = 59.7
+p50_ms = 4.20
+p95_ms = 7.07
+p99_ms = 9.38
+cpu_percent = 32.6
+memory_peak_mb = 130.0
+within_target = "no target"

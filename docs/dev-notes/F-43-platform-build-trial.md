@@ -59,6 +59,8 @@ or a Windows machine.
 | 2026-12-25 | 43b456c88b0b | x86_64-unknown-linux-gnu | x86_64-apple-darwin | ok 71.3 s | skip | skip | build | this host cannot link or run it |
 | 2026-12-25 | 43b456c88b0b | x86_64-unknown-linux-gnu | x86_64-pc-windows-msvc | ok 79.7 s | skip | skip | build | this host cannot link or run it |
 | 2026-12-25 | 43b456c88b0b | x86_64-unknown-linux-gnu | wasm32-unknown-unknown | ok 83.6 s | ok 113.6 s | skip | build | headless: no web test runner |
+| 2026-12-25 | not recorded | aarch64-apple-darwin | aarch64-apple-darwin | ok 33.6 s | ok 51.8 s | FAIL 203.4 s | build | one test assumed the Ctrl key, see below |
+| 2026-12-25 | not recorded | aarch64-apple-darwin | wasm32-unknown-unknown | ok 43.7 s | ok 57.5 s | skip | build | headless: no web test runner |
 
 ## 2026-12-25 The components of E1 to E3 before v0.1.0
 
@@ -66,9 +68,25 @@ or a Windows machine.
 
 The rows of 2026-12-25 above are the first with the components of E1 to E3 and Rune at `6e57ad774e94`, run in a
 cloud container (Linux, x86_64, 4 cores): 10 steps passed, none failed, 8 were skipped. Other builds ran at the same
-time, so the times are no measurements. The rows of the owner's Mac are still missing.
+time, so the times are no measurements.
 
 The slow tests of the checks (`cargo test -p xtask -- --ignored`) pass except `build_with_ld_lld_on_path_uses_it`
 (`WSC-010`). On x86_64 an `ld.lld` on the `PATH` is not started by the build; PR #61 names the reason: `rustc` puts its own
 `lld` first. The binary is linked with `lld` all the same. The correction needs a new version of
 `workspace-and-checks`. Both linker tests also need a `PATH` whose folder with `cc` has no `ld.lld`.
+
+## 2026-12-25 First run on the owner's Mac
+
+**Roadmap item:** F-43, specification `platform-build-trial@v1`. **Reader:** whoever prepares the release.
+
+`cargo xtask platform` ran on the owner's Mac (Apple silicon, macOS 27.3.1), on a fresh clone of `main`; the output does
+not name the commit: 4 steps passed, 1 failed, 13 were skipped
+because the standard library of the target was not installed. `doc014_text_can_be_selected_and_copied` failed. It
+pressed Ctrl+C, and on macOS Rune copies with Command+C. The fault was in the test: the owner copied text of a report
+page and of a data table with Command+C in the web gallery on the same Mac. The tests that send a shortcut now hold
+Rune's primary modifier (`Mods::cmd`), which is Command on macOS and Ctrl elsewhere.
+
+Cargo stops at the first test file that fails, so the files after `document_viewer` did not run in this trial.
+
+There is no Intel Mac to test on, so the owner decided to leave `x86_64-apple-darwin` out of the runs on the Mac. That
+target is only checked from Linux.

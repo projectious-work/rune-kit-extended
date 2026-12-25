@@ -80,13 +80,20 @@ fn place(rt: &Rt, key: &str) -> Option<(f32, f32)> {
         .map(|e| (e.rect[0], e.rect[1]))
 }
 
-/// A click with Ctrl held, which takes a selected row out of the selection.
-fn ctrl_click(rt: &mut Rt, key: &str) {
-    let control = |rt: &mut Rt, pressed: bool| {
+/// A click with the primary modifier held (Command on macOS, Ctrl elsewhere), which takes a
+/// selected row out of the selection.
+fn command_click(rt: &mut Rt, key: &str) {
+    let mac = cfg!(target_os = "macos");
+    let hold = |rt: &mut Rt, pressed: bool| {
         rt.physical_input(PhysicalInput::Key {
-            key: PhysicalKeyCode::ControlLeft,
+            key: if mac {
+                PhysicalKeyCode::SuperLeft
+            } else {
+                PhysicalKeyCode::ControlLeft
+            },
             mods: Mods {
-                ctrl: pressed,
+                ctrl: pressed && !mac,
+                logo: pressed && mac,
                 cmd: pressed,
                 ..Mods::default()
             },
@@ -97,9 +104,9 @@ fn ctrl_click(rt: &mut Rt, key: &str) {
         });
         settle(rt);
     };
-    control(rt, true);
+    hold(rt, true);
     click(rt, key);
-    control(rt, false);
+    hold(rt, false);
 }
 
 fn open_at(size: (u32, u32), appearance: Appearance) -> Rt {
@@ -280,9 +287,9 @@ fn lwb010_pointer_and_keyboard_select_the_record_that_the_panels_follow() {
     settle(&mut rt);
     assert_eq!(linked(&rt).as_deref(), Some("C-004"));
     // The cursor's row leaves the selection: the first selected row takes its place.
-    ctrl_click(&mut rt, &record(4));
+    command_click(&mut rt, &record(4));
     assert_eq!(linked(&rt).as_deref(), Some("C-003"));
-    ctrl_click(&mut rt, &record(3));
+    command_click(&mut rt, &record(3));
     assert_eq!(linked(&rt), None);
     assert!(has(&rt, "workbench/history/empty"));
 }
@@ -403,7 +410,7 @@ fn lwb021_answers_with_no_record_selected_are_thrown_away() {
     let mut rt = open();
     hold(&mut rt);
     select(&mut rt, 1);
-    ctrl_click(&mut rt, &record(1));
+    command_click(&mut rt, &record(1));
     deliver(&mut rt, 1);
     deliver(&mut rt, 2);
     assert!(said(&rt).starts_with("Thrown away:"));
@@ -523,7 +530,7 @@ fn lwb030_an_edit_of_what_the_chart_uses_shows_at_once_and_undo_takes_it_back() 
     let undo = KeyEvent {
         key: Key::Command('z'),
         mods: Mods {
-            ctrl: true,
+            cmd: true,
             ..Mods::default()
         },
     };
