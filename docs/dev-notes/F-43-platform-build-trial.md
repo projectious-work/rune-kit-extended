@@ -90,3 +90,7 @@ Cargo stops at the first test file that fails, so the files after `document_view
 
 There is no Intel Mac to test on, so the owner decided to leave `x86_64-apple-darwin` out of the runs on the Mac. That
 target is only checked from Linux.
+
+After the correction, `cargo test --lib --tests --all-features --locked --target aarch64-apple-darwin --no-fail-fast` ran
+on the same Mac at `6c87a17`: all 840 tests of the library passed. The record therefore lists `aarch64-apple-darwin` at
+level `headless`.

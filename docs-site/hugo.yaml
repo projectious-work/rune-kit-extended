@@ -78,7 +78,7 @@ taxonomies:
   tag: tags
 
 params:
-  version: planning
+  version: v0.1.0
   description: "Higher-level, brand-independent UI components and data visualization for the Rune UI framework."
   github: "https://github.com/projectious-work/rune-kit-extended"
   brand:

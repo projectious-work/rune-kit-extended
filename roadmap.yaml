@@ -334,6 +334,12 @@ groups:
         summary: Developers can add separate packages that connect data providers to common sources, such as an HTTP service or an SQLite file, once two applications need the same one.
         status: idea
         dependencies: [F-15]
+      - id: F-59
+        title: Standard color themes
+        summary: Users can choose among well-known color themes, such as Tokyo Night and Catppuccin, in every component; the neutral look stays the default.
+        status: idea
+        target: "v0.3.0"
+        dependencies: [F-04, F-44]
   - id: e5-stable-release
     title: E5 Stable release
     items:

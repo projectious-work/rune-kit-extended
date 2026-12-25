@@ -76,17 +76,18 @@ On Debian or Ubuntu, a window also needs the packages
 3. Start it with `cargo run`. The first build takes several minutes.
 
 Every capability area is a Cargo feature, and none is on by default. The
-[scope](scope.md) lists the areas, and `Cargo.toml` of the library lists the features.
+[reference](reference.md) lists the features and what each contains. If something does
+not work, see [Troubleshooting](troubleshooting.md).
 
 ## Evaluate the project
 
-1. Read the [scope](scope.md) to see whether the library will fit your use case.
-2. Read the [architecture](architecture.md) to see how it will relate to Rune Kit
+1. Read the [scope](scope.md) to see whether the library fits your use case.
+2. Read the [architecture](architecture.md) to see how it relates to Rune Kit
    and to themes.
 3. [Open an issue](https://github.com/projectious-work/rune-kit-extended/issues)
    if you need something that is missing.
 
-## Use Rune Kit in the meantime
+## When Rune Kit is enough
 
 Rune Kit already has a virtualized table, an editable grid, a timeline, a node
 graph, Markdown rendering, and line and bar charts. Start with the
