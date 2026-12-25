@@ -18,7 +18,7 @@ use crate::model::time::Date;
 use crate::view::messages::{Messages, fill};
 use crate::view::patterns::loadable;
 use crate::view::render::{clip, scroll_beside};
-use crate::view::tokens::{ChartTokens, PlanningTokens, measures};
+use crate::view::tokens::{ChartTokens, PlanningTokens, measures, overline};
 
 /// The widths of a column of time and of the names.
 pub(super) const COLUMN: f32 = 108.0;
@@ -406,7 +406,7 @@ fn cell<S: 'static>(link: &Ties<S>, draw: &Draw<'_>, resource: usize, from: i64)
         }
         let mut shown = words(kit, line);
         if sums.is_over() {
-            shown = shown.font(kit.ty.small_medium);
+            shown = shown.font(overline(kit));
         }
         inside.push(shown.a11y_hidden());
         inside.push(meter(kit, sums).a11y_hidden());

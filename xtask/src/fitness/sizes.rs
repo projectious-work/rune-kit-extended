@@ -1,12 +1,13 @@
-//! `no-literal-size` (`design-layer@v1`, `DSL-011`): the view layer outside `view.tokens` writes no
-//! number as a distance, corner, line width, text size or duration.
+//! `no-literal-size` (`design-layer@v3`, `DSL-011`): the view layer outside `view.tokens` writes no
+//! number as a distance, corner, line width, text size or duration, and the gallery none as a distance.
 
 use super::{Ctx, Outcome, SourceFile, Violation};
+use crate::files::{Entry, entry};
 use crate::scan::{Tok, Token};
 use std::collections::BTreeSet;
 
-/// Methods of which every argument is a size or a duration.
-const EVERY_ARGUMENT: &[&str] = &[
+/// Methods of which every argument is a distance. They count in the gallery too.
+const DISTANCES: &[&str] = &[
     "gap",
     "gap_x",
     "gap_y",
@@ -30,6 +31,10 @@ const EVERY_ARGUMENT: &[&str] = &[
     "mb",
     "ml",
     "mr",
+];
+
+/// Further methods of which every argument is a size or a duration.
+const EVERY_ARGUMENT: &[&str] = &[
     "radius",
     "radii",
     "rounded",
@@ -199,7 +204,7 @@ fn written(toks: &[Token]) -> String {
 }
 
 /// The calls of one file that are given a number or an `f32` constant as a size.
-fn check(rel: &str, toks: &[Token], constants: &BTreeSet<String>) -> Vec<Violation> {
+fn check(rel: &str, toks: &[Token], constants: &BTreeSet<String>, scope: Scope) -> Vec<Violation> {
     let mut out = Vec::new();
     for i in 0..toks.len() {
         let Some(name) = toks[i].ident() else {
@@ -210,10 +215,12 @@ fn check(rel: &str, toks: &[Token], constants: &BTreeSet<String>) -> Vec<Violati
             && (punct(toks.get(i - 1)) == Some('.') || toks[i - 1].tok == Tok::PathSep)
             && punct(toks.get(i + 1)) == Some('(');
         let first = FIRST_ARGUMENTS.iter().find(|(n, _)| *n == name);
-        let sizes = match first {
-            Some((_, n)) => *n,
-            None if EVERY_ARGUMENT.contains(&name) => usize::MAX,
-            None => continue,
+        let sizes = match (scope, first) {
+            _ if DISTANCES.contains(&name) => usize::MAX,
+            (Scope::Gallery, _) => continue,
+            (Scope::View, Some((_, n))) => *n,
+            (Scope::View, None) if EVERY_ARGUMENT.contains(&name) => usize::MAX,
+            (Scope::View, None) => continue,
         };
         if !called {
             continue;
@@ -232,25 +239,48 @@ fn check(rel: &str, toks: &[Token], constants: &BTreeSet<String>) -> Vec<Violati
     out
 }
 
-fn in_scope(file: &SourceFile) -> bool {
-    file.rel.starts_with("src/view/")
+/// The example whose distances come from the design layer too (`GAL-010`).
+const GALLERY: &str = "examples/gallery";
+
+/// Which sizes count in a file.
+#[derive(Clone, Copy, PartialEq)]
+enum Scope {
+    /// Every size of a component.
+    View,
+    /// The distances; the sizes of its areas are the gallery's own.
+    Gallery,
+}
+
+fn scope(file: &SourceFile) -> Option<Scope> {
+    if file.rel.starts_with(GALLERY) {
+        return Some(Scope::Gallery);
+    }
+    let view = file.rel.starts_with("src/view/")
         && !file.rel.starts_with("src/view/tokens/")
         && file.rel != "src/view/tokens.rs"
         && !file.rel.ends_with("/tests.rs")
-        && !file.rel.contains("/tests/")
+        && !file.rel.contains("/tests/");
+    view.then_some(Scope::View)
 }
 
 /// `no-literal-size`.
 pub fn no_literal_size(ctx: &Ctx) -> Outcome {
-    let (files, mut out) = ctx.sources()?;
-    let files: Vec<(String, Vec<Token>)> = files
-        .iter()
-        .filter(|f| in_scope(f))
-        .map(|f| (f.rel.clone(), without_tests(&f.tokens)))
-        .collect();
-    let constants: BTreeSet<String> = files.iter().flat_map(|(_, t)| constants(t)).collect();
-    for (rel, toks) in &files {
-        out.extend(check(rel, toks, &constants));
+    let (mut files, mut out) = ctx.sources()?;
+    if !matches!(entry(&ctx.root, GALLERY), Entry::Missing) {
+        let (gallery, problems) = ctx.sources_of(GALLERY)?;
+        files.extend(gallery);
+        out.extend(problems);
+    }
+    for wanted in [Scope::View, Scope::Gallery] {
+        let files: Vec<(&str, Vec<Token>)> = files
+            .iter()
+            .filter(|f| scope(f) == Some(wanted))
+            .map(|f| (f.rel.as_str(), without_tests(&f.tokens)))
+            .collect();
+        let constants: BTreeSet<String> = files.iter().flat_map(|(_, t)| constants(t)).collect();
+        for (rel, toks) in &files {
+            out.extend(check(rel, toks, &constants, wanted));
+        }
     }
     Ok(out)
 }
@@ -261,9 +291,13 @@ mod tests {
     use crate::scan::{strip, tokens};
 
     fn found(source: &str) -> Vec<String> {
+        found_in(source, Scope::View)
+    }
+
+    fn found_in(source: &str, scope: Scope) -> Vec<String> {
         let toks = without_tests(&tokens(&strip(source)));
         let constants = constants(&toks).collect();
-        let all = check("a.rs", &toks, &constants);
+        let all = check("a.rs", &toks, &constants, scope);
         all.into_iter().map(|v| v.message).collect()
     }
 
@@ -278,6 +312,16 @@ mod tests {
         assert_eq!(found("Curve::tween(0.2, easing)").len(), 1);
         assert_eq!(found("const PAD: [f32; 2] = x; a.px(PAD[0])").len(), 1);
         assert_eq!(found("const SIGN: f32 = x; a.radius(SIGN / two)").len(), 1);
+    }
+
+    #[test]
+    fn in_the_gallery_only_distances_count() {
+        let source =
+            "const GAP: f32 = 8.0; a.gap(GAP / 2.0).px(4.0).radius(6.0).border(1.0, c).w(270.0)";
+        assert_eq!(
+            found_in(source, Scope::Gallery),
+            [".gap(GAP/2.0)", ".px(4.0)"]
+        );
     }
 
     #[test]

@@ -15,7 +15,7 @@ groups:
         title: Discovery
         summary: An inventory shows what Rune already provides, one upstream revision is pinned, a trial shows which platforms the crate builds for, and the owner can open the gallery in a browser and on a Mac.
         status: in_progress
-        specs: [upstream-inventory@v1, workspace-and-checks@v3, rendering-trial@v2, platform-build-trial@v1, gallery-application@v2]
+        specs: [upstream-inventory@v1, workspace-and-checks@v3, rendering-trial@v2, platform-build-trial@v1, gallery-application@v3]
         kind: phase
         dependencies: [F-01, F-02, F-03, F-43, F-44, F-46]
       - id: F-01
@@ -45,7 +45,7 @@ groups:
         title: Gallery application
         summary: Reviewers can try every available component in one application, in a desktop browser or as a native Mac application built by a script.
         status: in_progress
-        specs: [gallery-application@v2]
+        specs: [gallery-application@v3]
         dependencies: [F-02, F-03]
       - id: F-46
         title: Rune upgrade routine
@@ -60,7 +60,7 @@ groups:
         title: Foundation
         summary: Developers can link a data grid, core charts and a Markdown viewer in one workbench, usable by keyboard with neutral defaults, and theme authors get a frozen token contract and story catalogue.
         status: in_progress
-        specs: [compatibility-record@v1, token-contract-and-stories@v1, design-layer@v2, navigation-and-states@v1, data-grid@v1, document-viewer@v1, plot-engine@v1, core-charts@v1, linked-workbench@v1]
+        specs: [compatibility-record@v1, token-contract-and-stories@v1, design-layer@v3, navigation-and-states@v1, data-grid@v1, document-viewer@v1, plot-engine@v1, core-charts@v1, linked-workbench@v1]
         kind: phase
         dependencies: [E0, F-36, F-04, F-06, F-08, F-09, F-10, F-11, F-45]
       - id: F-36
@@ -73,7 +73,7 @@ groups:
         title: Token contract and story catalogue
         summary: Theme authors can restyle every component from a documented, frozen token contract and render every story in their own gallery; developers see each one in light and dark.
         status: in_progress
-        specs: [token-contract-and-stories@v1, design-layer@v2]
+        specs: [token-contract-and-stories@v1, design-layer@v3]
         dependencies: [F-01, F-02, F-36]
       - id: F-06
         title: Navigation and state patterns
@@ -322,7 +322,7 @@ groups:
         title: AI conversation and approval views
         summary: Users can follow a streamed answer, open its sources, see what an agent did and approve or reject its actions; the host talks to the AI service.
         status: idea
-        dependencies: [F-09]
+        dependencies: [F-09, F-62]
       - id: F-56
         title: Connection and session states
         summary: Users can see that they are offline, what is still being saved, which changes conflict and why an action is not allowed; the host does the networking and the sign-in.
@@ -341,6 +341,36 @@ groups:
         target: "v0.3.0"
         specs: [color-themes@v1]
         dependencies: [F-04, F-44]
+      - id: F-60
+        title: Maximize a dashboard panel
+        summary: Users can enlarge one panel to the whole dashboard and return to the layout before, by pointer and keyboard.
+        status: planned
+        target: "v0.3.0"
+        dependencies: [F-37]
+      - id: F-61
+        title: Gallery on the documentation site
+        summary: Visitors can try the gallery in their browser from the documentation site, without building or downloading it.
+        status: planned
+        target: "v0.3.0"
+        dependencies: [F-44]
+      - id: F-62
+        title: Checked approval of agent actions
+        summary: Users can read exactly what an AI agent wants to do and approve or reject it; actions that the host does not know never reach them.
+        status: planned
+        target: "v0.3.0"
+        dependencies: [F-05, F-06]
+      - id: F-63
+        title: Access overview
+        summary: Users can see what the application can reach right now, such as folders, services and agents, and end each access.
+        status: planned
+        target: "v0.3.0"
+        dependencies: [F-56]
+      - id: F-64
+        title: Version history
+        summary: Users can look at earlier versions of a record or document, compare them with the present one and restore them.
+        status: planned
+        target: "v0.3.0"
+        dependencies: [F-06, F-09]
   - id: e5-stable-release
     title: E5 Stable release
     items:

@@ -29,8 +29,8 @@ use rune_kit_extended::view::document::{
 };
 use rune_kit_extended::view::embed::{embed_kinds, embed_views};
 use rune_kit_extended::view::patterns::Command;
+use rune_kit_extended::view::tokens::Design;
 
-const GAP: f32 = 8.0;
 const OUTLINE: f32 = 150.0;
 const SIDE: f32 = 180.0;
 const MONTHS: [&str; 6] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun"];
@@ -233,22 +233,22 @@ fn assumption<S: Host>(
     ids: [&'static str; 2],
     room: [bool; 2],
 ) -> El {
+    let space = k.ext::<Design>().spacing();
     let shown = text(value)
         .key(format!("report/value/{}", ids[0]))
         .font(k.ty.body_medium)
         .color(k.c.text_base);
     let name = |word: &str| format!("{word}: {label}");
-    let buttons = row().gap(GAP).items_center().children([
+    let buttons = row().gap(space.related).items_center().children([
         button::<S>(k, ids[0], "Less", &name("Less"), room[0]),
         button::<S>(k, ids[1], "More", &name("More"), room[1]),
     ]);
-    col().gap(GAP / 2.0).children([
-        text(label.to_owned())
-            .font(k.ty.small)
-            .color(k.c.text_muted),
-        shown,
-        buttons,
-    ])
+    let label = text(label.to_owned())
+        .font(k.ty.small)
+        .color(k.c.text_muted);
+    col()
+        .gap(space.related)
+        .children([col().gap(space.hairline).children([label, shown]), buttons])
 }
 
 fn panel<S: Host>(k: &Kit, own: &Report) -> El {
@@ -281,8 +281,8 @@ fn panel<S: Host>(k: &Kit, own: &Report) -> El {
         .w(SIDE)
         .min_h(0.0)
         // A part that scrolls clips: without this the borders of the buttons would be cut.
-        .px(GAP)
-        .gap(GAP * 2.0)
+        .px(k.ext::<Design>().spacing().panel)
+        .gap(k.ext::<Design>().spacing().group)
         .scroll(ScrollSpec::default())
         .children([growth, delay, row().child(copy), said])
 }
@@ -304,7 +304,7 @@ pub fn view<S: Host>(state: &S, k: &Kit) -> El {
         .grow(1.0)
         .self_stretch()
         .min_h(0.0)
-        .gap(GAP * 2.0)
+        .gap(k.ext::<Design>().spacing().group)
         .items_stretch()
         .children([
             col().w(OUTLINE).min_h(0.0).child(outline),

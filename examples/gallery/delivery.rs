@@ -175,7 +175,7 @@ pub fn burn_down(state: &Gallery, k: &Kit) -> El {
     };
     col()
         .self_stretch()
-        .gap(space::M)
+        .gap(space::of(k).related)
         .child(chart::<0>(state, k))
         .child(delivery_notes("delivery/notes", &charts.audit, k))
 }
@@ -200,7 +200,7 @@ pub fn flow(state: &Gallery, k: &Kit) -> El {
         .build(state, k);
     col()
         .self_stretch()
-        .gap(space::M)
+        .gap(space::of(k).related)
         .child(words(
             k,
             "Ten weeks: work that waits, is in progress and is done.",

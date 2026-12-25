@@ -202,9 +202,12 @@ pub(super) fn graph(state: &Gallery, k: &Kit) -> El {
     )
     .on_event(|g: &mut Gallery, event, _| g.diagrams.event(&event))
     .build(state, k);
-    section(vec![
-        note(k, "diagrams/graph-said", &state.diagrams.said),
-        tall(GRAPH_HEIGHT, view),
-    ])
-    .gap(space::S)
+    section(
+        k,
+        vec![
+            note(k, "diagrams/graph-said", &state.diagrams.said),
+            tall(GRAPH_HEIGHT, view),
+        ],
+    )
+    .gap(space::of(k).related)
 }

@@ -15,7 +15,7 @@ use crate::model::grid::{
     WriteOptions,
 };
 use crate::view::messages::{Messages, fill};
-use crate::view::tokens::measures;
+use crate::view::tokens::{caption, measures};
 
 /// The most values that a filter lists.
 const VALUES: usize = 100;
@@ -56,8 +56,12 @@ impl<S: 'static, R: RowSource + 'static> ColumnManager<S, R> {
             .key(format!("{}/columns", state.key))
             .role("group")
             .label(kit.ext::<Messages>().grid_columns.clone())
-            .gap(measures(kit).space.control)
-            .children(lines.collect::<Vec<_>>())
+            .gap(measures(kit).space.group)
+            .child(
+                col()
+                    .gap(measures(kit).space.related)
+                    .children(lines.collect::<Vec<_>>()),
+            )
             // A provider groups nothing that the grid could show.
             .children((!state.provided).then(|| self.groups(state, kit)))
     }
@@ -131,15 +135,12 @@ impl<S: 'static, R: RowSource + 'static> ColumnManager<S, R> {
             .pressed(view.frozen)
             .press_on_return(true)
             .on_press(self.views_step(&view.id, |v, at| v[at].frozen = !v[at].frozen));
-        row()
-            .gap(measures(kit).space.hairline)
+        let space = measures(kit).space;
+        // The buttons of one column stand together, apart from its box.
+        let cluster = row()
+            .gap(space.control)
             .items_center()
             .children([
-                show.build(kit)
-                    .key(key("show"))
-                    .label(named(&messages.grid_show))
-                    .grow(1.0)
-                    .min_w(0.0),
                 freeze.build(kit).key(key("freeze")),
                 step(
                     "↑",
@@ -154,7 +155,18 @@ impl<S: 'static, R: RowSource + 'static> ColumnManager<S, R> {
                     .can
                     .sort
                     .then(|| self.sort(state, kit, &id, title).key(key("sort"))),
+            );
+        row()
+            .gap(space.related)
+            .items_center()
+            .child(
+                show.build(kit)
+                    .key(key("show"))
+                    .label(named(&messages.grid_show))
+                    .grow(1.0)
+                    .min_w(0.0),
             )
+            .child(cluster)
     }
 
     /// The group levels, the outermost first, and a button for each column that is none.
@@ -188,15 +200,16 @@ impl<S: 'static, R: RowSource + 'static> ColumnManager<S, R> {
                 .font(kit.ty.ui)
                 .color(kit.c.text_base);
             let inner = Some(at + 1).filter(|&next| next < group.len());
+            let space = measures(kit).space;
+            let cluster = row().gap(space.control).items_center().children([
+                step("↑", &messages.grid_group_outer, "outer", at.checked_sub(1)),
+                step("↓", &messages.grid_group_inner, "inner", inner),
+                self.regroup(state, kit, id, &name, false),
+            ]);
             row()
-                .gap(measures(kit).space.related)
+                .gap(space.related)
                 .items_center()
-                .children([
-                    number,
-                    step("↑", &messages.grid_group_outer, "outer", at.checked_sub(1)),
-                    step("↓", &messages.grid_group_inner, "inner", inner),
-                    self.regroup(state, kit, id, &name, false),
-                ])
+                .children([number, cluster])
         });
         let free = state.views().into_iter().map(|v| v.id);
         let adds: Vec<El> = free
@@ -204,7 +217,7 @@ impl<S: 'static, R: RowSource + 'static> ColumnManager<S, R> {
             .map(|id| self.regroup(state, kit, &id, &title(&id), true))
             .collect();
         let heading = text(messages.grid_group_by.clone())
-            .font(kit.ty.small)
+            .font(caption(kit))
             .color(kit.c.text_muted);
         col()
             .key(format!("{}/columns/groups", state.key))
@@ -212,12 +225,16 @@ impl<S: 'static, R: RowSource + 'static> ColumnManager<S, R> {
             .label(messages.grid_group_by.clone())
             .gap(measures(kit).space.control)
             .child(heading)
-            .children(levels.collect::<Vec<_>>())
             .child(
-                row()
-                    .flex_wrap()
+                col()
                     .gap(measures(kit).space.related)
-                    .children(adds),
+                    .children(levels.collect::<Vec<_>>())
+                    .child(
+                        row()
+                            .flex_wrap()
+                            .gap(measures(kit).space.related)
+                            .children(adds),
+                    ),
             )
     }
 
@@ -406,7 +423,7 @@ impl<S: 'static, R: RowSource + 'static> FilterBar<S, R> {
         let lists = shown.filter_map(|id| self.list(s, state, kit, id));
         let lists: Vec<El> = lists.collect();
         col()
-            .gap(measures(kit).space.related)
+            .gap(measures(kit).space.group)
             .child(
                 row()
                     .flex_wrap()
@@ -445,7 +462,7 @@ impl<S: 'static, R: RowSource + 'static> FilterBar<S, R> {
                 .key(key)
         });
         let title = text(spec.title.clone())
-            .font(kit.ty.small)
+            .font(caption(kit))
             .color(kit.c.text_muted);
         let group = col()
             .key(format!("{}/filter/{}", state.key, id.key_part()))

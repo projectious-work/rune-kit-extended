@@ -9,7 +9,7 @@ use rune_kit::{Button, ButtonVariant, Kit, TextInput};
 use super::state::{DocumentState, Heading};
 use crate::view::messages::{Messages, fill};
 use crate::view::tokens::DocumentTokens;
-use crate::view::tokens::measures;
+use crate::view::tokens::{caption, measures};
 
 type GetMut<S> = Rc<dyn Fn(&mut S) -> &mut DocumentState>;
 
@@ -222,7 +222,7 @@ impl<S: 'static> DocumentSearch<S> {
                 text(status)
                     .role("status")
                     .key(format!("{}/count", state.key))
-                    .font(kit.ty.small)
+                    .font(caption(kit))
                     .color(kit.c.text_muted),
                 copy,
             ])

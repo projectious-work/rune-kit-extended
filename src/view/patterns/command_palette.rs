@@ -17,7 +17,7 @@ use super::StatePanel;
 use crate::model::base::Id;
 use crate::view::messages::{Messages, fill};
 use crate::view::tokens::PatternTokens;
-use crate::view::tokens::{Design, measures};
+use crate::view::tokens::{Design, caption, measures};
 
 /// The width of the palette, in points.
 const WIDTH: f32 = 560.0;
@@ -319,12 +319,12 @@ pub(in crate::view) fn command_row(kit: &Kit, command: &Command, active: bool) -
     if let Some(reason) = &command.disabled {
         name = name.child(
             text(reason.clone())
-                .font(kit.ty.small)
+                .font(caption(kit))
                 .color(kit.c.text_muted),
         );
     }
     let group = text(command.group.clone())
-        .font(kit.ty.small)
+        .font(caption(kit))
         .color(kit.ext::<PatternTokens>().section_label);
     let layout = measures(kit);
     let mut line = row()
@@ -361,7 +361,7 @@ pub(in crate::view) fn command_row(kit: &Kit, command: &Command, active: bool) -
 /// The height of a row: room for a title and a reason, and never less than a target for touch.
 fn row_height(kit: &Kit) -> f32 {
     let layout = measures(kit);
-    let lines = kit.ty.body.line_height + kit.ty.small.line_height;
+    let lines = kit.ty.body.line_height + caption(kit).line_height;
     (lines + 2.0 * layout.space.hairline).max(layout.target)
 }
 

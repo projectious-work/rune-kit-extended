@@ -288,11 +288,14 @@ pub(super) fn number(state: &Gallery, k: &Kit) -> El {
             |s, event, _| s.inputs.number(event),
         )
         .build(&kit);
-    section(vec![
-        control,
-        narrow(input),
-        note(k, "inputs/price-said", &price.said),
-    ])
+    section(
+        k,
+        vec![
+            control,
+            narrow(input),
+            note(k, "inputs/price-said", &price.said),
+        ],
+    )
 }
 
 /// The example `tags`.
@@ -305,7 +308,10 @@ pub(super) fn tags(state: &Gallery, k: &Kit) -> El {
             |s, event, _| s.inputs.tag(event),
         )
         .build(k);
-    section(vec![narrow(input), note(k, "inputs/tags-said", &own.said)])
+    section(
+        k,
+        vec![narrow(input), note(k, "inputs/tags-said", &own.said)],
+    )
 }
 
 fn team_state(s: &Gallery) -> &TransferState {
@@ -335,10 +341,13 @@ pub(super) fn transfer(state: &Gallery, k: &Kit) -> El {
         }
     })
     .build(state, k);
-    section(vec![
-        row().self_stretch().child(list),
-        note(k, "inputs/team-said", &team.said),
-    ])
+    section(
+        k,
+        vec![
+            row().self_stretch().child(list),
+            note(k, "inputs/team-said", &team.said),
+        ],
+    )
 }
 
 /// The example `tree`.
@@ -355,17 +364,20 @@ pub(super) fn tree(state: &Gallery, k: &Kit) -> El {
     .build(state, k);
     let mut children = vec![narrow(picker)];
     if !folders.asked.is_empty() {
-        children.push(buttons([
-            button(k, "inputs/tree/deliver", "Host: load folder", |s| {
-                s.inputs.deliver(false);
-            }),
-            button(k, "inputs/tree/fail", "Host: fail", |s| {
-                s.inputs.deliver(true);
-            }),
-        ]));
+        children.push(buttons(
+            k,
+            [
+                button(k, "inputs/tree/deliver", "Host: load folder", |s| {
+                    s.inputs.deliver(false);
+                }),
+                button(k, "inputs/tree/fail", "Host: fail", |s| {
+                    s.inputs.deliver(true);
+                }),
+            ],
+        ));
     }
     children.push(note(k, "inputs/tree-said", &folders.said));
-    section(children)
+    section(k, children)
 }
 
 /// Opens the file dialog and offers what was chosen to the same rules as a drop.
@@ -408,7 +420,12 @@ pub(super) fn files(state: &Gallery, k: &Kit) -> El {
             .color(k.c.text_base)
             .key(format!("inputs/file/{i}"))
     });
-    children.push(col().self_stretch().gap(space::XS).children(names));
+    children.push(
+        col()
+            .self_stretch()
+            .gap(space::of(k).control)
+            .children(names),
+    );
     if !own.names.is_empty() {
         children.push(button(k, "inputs/files-clear", "Clear list", |s| {
             s.inputs.files.names.clear();
@@ -416,5 +433,5 @@ pub(super) fn files(state: &Gallery, k: &Kit) -> El {
         }));
     }
     children.push(note(k, "inputs/files-said", &own.said));
-    section(children)
+    section(k, children)
 }

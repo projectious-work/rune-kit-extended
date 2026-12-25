@@ -203,12 +203,16 @@ fn controls(demo: &LiveDemo, k: &Kit) -> El {
     } else {
         "Start data"
     };
-    row().flex_wrap().gap(space::S).items_center().children([
-        button(start, "live/start", k, LiveDemo::toggle),
-        rate,
-        button("Send late sample", "live/late", k, LiveDemo::send_late),
-        button("Break the line", "live/gap", k, LiveDemo::break_line),
-    ])
+    row()
+        .flex_wrap()
+        .gap(space::of(k).related)
+        .items_center()
+        .children([
+            button(start, "live/start", k, LiveDemo::toggle),
+            rate,
+            button("Send late sample", "live/late", k, LiveDemo::send_late),
+            button("Break the line", "live/gap", k, LiveDemo::break_line),
+        ])
 }
 
 /// The controls and the chart.
@@ -222,7 +226,7 @@ pub fn view(state: &Gallery, k: &Kit) -> El {
     )
     .format_x(|x| format!("{x:.2} s"))
     .format_value(|_, v| format!("{v:.1}"));
-    col().gap(space::S).self_stretch().children([
+    col().gap(space::of(k).related).self_stretch().children([
         controls(get(state), k),
         col().h(HEIGHT).self_stretch().child(chart.build(state, k)),
     ])

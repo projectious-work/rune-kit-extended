@@ -128,14 +128,14 @@ pub fn page(state: &Gallery, k: &Kit) -> El {
         .scroll(ScrollSpec::default())
         .child(fields);
     col()
-        .gap(space::S)
+        .gap(space::of(k).related)
         .self_stretch()
         .grow(1.0)
         .min_h(0.0)
         .child(note(k, "pivot/said", &totals.said))
         .child(
             row()
-                .gap(space::L)
+                .gap(space::of(k).group)
                 .grow(1.0)
                 .min_h(0.0)
                 .self_stretch()

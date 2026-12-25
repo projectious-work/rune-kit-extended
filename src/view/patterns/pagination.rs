@@ -86,7 +86,7 @@ impl Pagination {
             .key(self.key)
             .role("navigation")
             .label(messages.pagination.clone())
-            .gap(measures(kit).space.control)
+            .gap(measures(kit).space.related)
             .items_center()
             .children(items)
     }

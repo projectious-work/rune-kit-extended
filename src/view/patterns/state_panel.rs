@@ -6,7 +6,7 @@ use rune_kit::{Button, Kit, Spinner, glyphs};
 use crate::model::base::Loadable;
 use crate::view::messages::Messages;
 use crate::view::tokens::PatternTokens;
-use crate::view::tokens::measures;
+use crate::view::tokens::{caption, measures};
 
 #[derive(Clone, Copy, PartialEq)]
 enum Preset {
@@ -122,14 +122,15 @@ impl StatePanel {
             ),
         };
         let title = self.title.unwrap_or_else(|| title.clone());
-        let mut children = vec![
-            sign,
-            text(title.clone()).font(kit.ty.body).color(kit.c.text_base),
-        ];
-        children.extend(
-            self.detail
-                .map(|detail| text(detail).font(kit.ty.small).color(kit.c.text_muted)),
-        );
+        let words = col()
+            .items_center()
+            .gap(layout.space.hairline)
+            .child(text(title.clone()).font(kit.ty.body).color(kit.c.text_base))
+            .children(
+                self.detail
+                    .map(|detail| text(detail).font(caption(kit)).color(kit.c.text_muted)),
+            );
+        let mut children = vec![sign, words];
         children.extend(self.action.map(|(label, handler)| {
             Button::new(label)
                 .press_on_return(true)

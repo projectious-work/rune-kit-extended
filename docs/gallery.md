@@ -85,7 +85,8 @@ Another repository, such as that of a theme, can show this gallery with its own 
 repository (a submodule will do) and the same revision of Rune, and declares an example like the `gallery` example in
 `Cargo.toml`, with its features and dev-dependencies. That example includes `examples/gallery/app.rs` with `#[path]`,
 is otherwise a copy of `examples/gallery/main.rs`, and calls `gallery.set_kit(its_kit)` before it runs, where
-`its_kit` is a `fn(dark: bool) -> Kit`. Every page draws with that Kit; this repository depends on no theme.
+`its_kit` is a `fn(dark: bool) -> Kit`. Every page draws with that Kit, its distances and density
+included; this repository depends on no theme.
 
 ## The clip
 

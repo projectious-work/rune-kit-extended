@@ -157,7 +157,7 @@ fn flowed(g: &mut Gallery, event: SankeyEvent, _: &mut Tx) {
 fn framed(k: &Kit, lead: &str, chart: El, key: &str, said: &str) -> El {
     col()
         .self_stretch()
-        .gap(space::M)
+        .gap(space::of(k).related)
         .child(words(k, lead))
         .child(col().h(HEIGHT).self_stretch().child(chart))
         .child(note(k, key, said))

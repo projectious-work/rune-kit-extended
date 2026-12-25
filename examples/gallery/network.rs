@@ -107,7 +107,7 @@ pub fn page(state: &Gallery, k: &Kit) -> El {
         })
         .build(state, k);
     col()
-        .gap(space::S)
+        .gap(space::of(k).related)
         .self_stretch()
         .grow(1.0)
         .min_h(0.0)

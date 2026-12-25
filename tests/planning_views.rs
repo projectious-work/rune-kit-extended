@@ -453,7 +453,10 @@ fn plv051_plv052_cursor_pages_today_and_the_wheel() {
 
 #[test]
 fn plv030_plv031_plv034_a_month_of_weeks() {
-    let mut rt = start(Shown::Calendar);
+    let mut app = app_of(Shown::Calendar, &plan());
+    // The low window of the test has room for three lines in a week only at this density.
+    app.density = Some(Density::Compact);
+    let mut rt = run(app);
     let bar = |monday: Date| format!("cal/bar/mockups/{}", monday.day_number());
     // March 2026 starts on a Sunday: six weeks from Monday 23 February.
     assert_eq!(names(&rt, "grid-cell").len(), 42);
@@ -733,7 +736,7 @@ fn plv057_rows_follow_the_density_and_the_touch_target() {
     };
     let cell = format!("res/cell/ana/{}", march(2).day_number());
     let cell = |density, touch| tall(Shown::Resources, density, touch, &cell);
-    assert!((cell(None, false) - 48.0).abs() < 0.5);
+    assert!((cell(None, false) - 56.0).abs() < 0.5);
     assert!((cell(Some(Density::Comfortable), false) - 72.0).abs() < 0.5);
     assert!(cell(None, true) >= 88.0);
     let bar = format!("cal/bar/research/{}", march(2).day_number());

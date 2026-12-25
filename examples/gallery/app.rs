@@ -708,7 +708,10 @@ pub fn view(state: &Gallery, cx: &mut Cx<Gallery>) -> El {
         cx.reduced_motion(true);
     }
     state.follow_system(cx.system_dark());
-    let k = state.kit();
+    let mut k = state.kit();
+    if cx.system_increased_contrast() {
+        k = k.increased_contrast();
+    }
     let drawing = platform::drawing(cx.renderer_kind(), cx.gpu_adapter_info());
     state.drawing.set(drawing);
     let adapter = cx

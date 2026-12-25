@@ -68,6 +68,7 @@ fn zoom_control(state: &Gallery, k: &Kit) -> El {
         .key("size")
         .role("group")
         .label("Size")
+        .gap(space::of(k).control)
         .center_y()
         .child(ghost(k, &glyphs::MINUS, "Smaller", "size/smaller", |s| {
             s.step_zoom(false);
@@ -100,7 +101,7 @@ fn indicator(state: &Gallery, k: &Kit) -> Vec<El> {
     }
     if let Some(seconds) = state.log().elapsed() {
         // A dot in the danger colour beside the words, so that colour alone says nothing.
-        let dot = el().size(space::S, space::S).radius(space::XS);
+        let dot = el().size(space::DOT, space::DOT).radius(space::DOT / 2.0);
         out.push(dot.fill(k.c.danger.icon).a11y_hidden());
         out.push(
             text(indicator_text(seconds))
@@ -141,8 +142,8 @@ pub fn header(state: &Gallery, cx: &mut Cx<Gallery>, k: &Kit) -> El {
         .label("Gallery, start page")
         .focusable(true)
         .press_on_return()
-        .px(space::S)
-        .py(space::XS)
+        .px(space::of(k).related)
+        .py(space::of(k).control)
         .radius(k.radius.md)
         .hover(k.c.hover)
         .on_press(|s: &mut Gallery, tx: &mut Tx| go(s, tx, Page::Start, None))
@@ -152,7 +153,11 @@ pub fn header(state: &Gallery, cx: &mut Cx<Gallery>, k: &Kit) -> El {
                 .color(k.c.text_muted)
                 .single_line(),
         );
-    let mut left = row().gap(space::S).center_y().child(toggle).child(name);
+    let mut left = row()
+        .gap(space::of(k).related)
+        .center_y()
+        .child(toggle)
+        .child(name);
     if width >= space::NARROW {
         left = left.child(home);
     }
@@ -161,9 +166,9 @@ pub fn header(state: &Gallery, cx: &mut Cx<Gallery>, k: &Kit) -> El {
         .role("banner")
         .w_full()
         .h(space::BAR)
-        .pl(insets.leading + space::M)
-        .pr(insets.trailing + space::M)
-        .gap(space::M)
+        .pl(insets.leading + space::of(k).page)
+        .pr(insets.trailing + space::of(k).page)
+        .gap(space::of(k).group)
         .center_y()
         .fill(k.c.bg_deep)
         .border_sides([0.0, 0.0, 1.0, 0.0], k.c.border_muted)
@@ -263,7 +268,7 @@ fn list(state: &Gallery, k: &Kit) -> El {
         .role("list")
         .label("Pages")
         .w_full()
-        .gap(1.0)
+        .gap(space::of(k).hairline)
         .focus_group()
         .on_focus_group_move(|s: &mut Gallery, moved: FocusGroupMove, tx: &mut Tx| {
             let id = moved.key.as_deref().and_then(|k| k.strip_prefix("nav/"));
@@ -296,9 +301,9 @@ fn list(state: &Gallery, k: &Kit) -> El {
                 .role("heading")
                 .font(k.ty.small_medium)
                 .color(k.c.text_muted)
-                .px(space::S)
-                .pt(space::M)
-                .pb(space::XS),
+                .px(space::of(k).related)
+                .pt(space::of(k).group)
+                .pb(space::of(k).control),
         );
         for line in lines {
             list = list.child(line.build(k, line.page == state.page()));
@@ -311,7 +316,7 @@ fn list(state: &Gallery, k: &Kit) -> El {
                 .role("status")
                 .font(k.ty.small)
                 .color(k.c.text_muted)
-                .padding(space::S)
+                .padding(space::of(k).related)
                 .wrap(),
         );
     }
@@ -329,7 +334,7 @@ fn search(state: &Gallery, k: &Kit) -> El {
         .key("search");
     let mut line = row()
         .w_full()
-        .gap(space::XS)
+        .gap(space::of(k).related)
         .center_y()
         .child(col().w(0.0).grow(1.0).min_w(0.0).child(field));
     if !state.search.text.is_empty() {
@@ -377,8 +382,8 @@ fn options(state: &Gallery, k: &Kit) -> El {
     let mut options = col()
         .key("options")
         .w_full()
-        .padding(space::M)
-        .gap(space::S)
+        .padding(space::of(k).panel)
+        .gap(space::of(k).related)
         .items_start()
         .border_sides([1.0, 0.0, 0.0, 0.0], k.c.border_muted)
         .child(motion);
@@ -414,15 +419,20 @@ pub fn navigation(state: &Gallery, k: &Kit, width: f32) -> El {
         .self_stretch()
         .fill(k.c.bg_deep)
         .border_sides([0.0, 1.0, 0.0, 0.0], k.c.border_muted)
-        .child(col().w_full().padding(space::S).child(search(state, k)))
+        .child(
+            col()
+                .w_full()
+                .padding(space::of(k).panel)
+                .child(search(state, k)),
+        )
         .child(
             col()
                 .key("nav-scroll")
                 .w_full()
                 .grow(1.0)
                 .min_h(0.0)
-                .px(space::S)
-                .pb(space::M)
+                .px(space::of(k).panel)
+                .pb(space::of(k).group)
                 .scroll(ScrollSpec::default())
                 .child(list(state, k))
                 .child(follow(state)),
@@ -435,8 +445,8 @@ pub fn footer(state: &Gallery, k: &Kit) -> El {
     row()
         .key("footer")
         .h(space::FOOT)
-        .px(space::L)
-        .gap(space::M)
+        .px(space::of(k).page)
+        .gap(space::of(k).related)
         .center_y()
         .fill(k.c.bg_deep)
         .border_sides([1.0, 0.0, 0.0, 0.0], k.c.border_muted)

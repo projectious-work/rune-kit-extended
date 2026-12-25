@@ -1,12 +1,13 @@
-//! The gallery's own distances and sizes (`GAL-010`). A `Kit` has no distance scale, so the frame
-//! and the pages take theirs from here.
+//! The distances and the sizes of the gallery (`GAL-010`). Distances come from the design layer of the
+//! `Kit`, so that a theme or density of the host changes them; the sizes of areas are the gallery's own.
 
-pub const XS: f32 = 4.0;
-pub const S: f32 = 8.0;
-pub const M: f32 = 12.0;
-pub const L: f32 = 16.0;
-pub const XL: f32 = 24.0;
-pub const XXL: f32 = 32.0;
+use rune_kit_extended::rune_kit::Kit;
+use rune_kit_extended::view::tokens::{Design, Space};
+
+/// The distances by what they separate, and the steps for the margins of a page.
+pub fn of(k: &Kit) -> Space {
+    k.ext::<Design>().spacing()
+}
 
 /// The height of the title bar.
 pub const BAR: f32 = 48.0;
@@ -30,3 +31,12 @@ pub const ICON_TILE: f32 = 20.0;
 /// The sizes of the whole view, and the one at the start.
 pub const ZOOMS: [f32; 7] = [0.8, 0.9, 1.0, 1.15, 1.3, 1.5, 1.75];
 pub const ZOOM: f32 = 1.0;
+/// The width of the column with the filters and the columns of a grid.
+pub const SIDE: f32 = 300.0;
+/// The room at the side of that column, inside of what scrolls: the focus rings need it.
+pub fn ring(k: &Kit) -> f32 {
+    let state = k.ext::<Design>().state;
+    state.focus_width + state.focus_offset
+}
+/// The dot that says that the gallery records.
+pub const DOT: f32 = 8.0;

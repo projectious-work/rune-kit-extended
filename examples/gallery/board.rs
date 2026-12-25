@@ -139,7 +139,7 @@ pub fn page(state: &Gallery, k: &Kit) -> El {
         .build(state, k);
     let mut line = row()
         .self_stretch()
-        .gap(space::M)
+        .gap(space::of(k).related)
         .items_center()
         .flex_wrap()
         .child(
@@ -154,7 +154,7 @@ pub fn page(state: &Gallery, k: &Kit) -> El {
         }));
     }
     col()
-        .gap(space::S)
+        .gap(space::of(k).related)
         .self_stretch()
         .grow(1.0)
         .min_h(0.0)

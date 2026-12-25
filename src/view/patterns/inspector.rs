@@ -22,7 +22,7 @@ use crate::model::form::{
 #[cfg(feature = "stories")]
 use crate::model::form::{PropertyGroup, PropertyObject, Rule};
 use crate::view::messages::{Messages, fill};
-use crate::view::tokens::{Measures, PatternTokens, measures};
+use crate::view::tokens::{Measures, PatternTokens, caption, measures};
 
 /// What the user did.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -397,11 +397,12 @@ impl<S: 'static> Draw<'_, S> {
     }
 
     fn row(&self, id: &Id, depth: usize, layout: &Measures) -> El {
+        let half = layout.space.related / 2.0;
         row()
             .key(format!("{}/row/{}", self.state.key, id.key_part()))
             .w_full()
             .gap(layout.space.related)
-            .py(layout.space.hairline)
+            .py(half)
             // The list clips; the focus ring of a control at its edge needs this room.
             .pl(layout.ring() + depth as f32 * layout.space.group)
             .pr(layout.ring())
@@ -494,7 +495,7 @@ impl<S: 'static> Draw<'_, S> {
     fn note(&self, note: String, key: String) -> El {
         text(note)
             .key(key)
-            .font(self.kit.ty.small)
+            .font(caption(self.kit))
             .color(self.kit.c.text_muted)
     }
 
@@ -556,7 +557,7 @@ impl<S: 'static> Draw<'_, S> {
             .shrink()
             .min_w(0.0)
             .items_start()
-            .gap(layout.space.hairline)
+            .gap(layout.space.control)
             .child(self.control(&shown));
         let note = |part: &str| format!("{}/{part}/{}", self.state.key, id.key_part());
         let text_kind = matches!(setting.spec().kind, FieldKind::Text | FieldKind::Secret);
@@ -575,7 +576,7 @@ impl<S: 'static> Draw<'_, S> {
             let line = text(error)
                 .key(note("error"))
                 .role("status")
-                .font(self.kit.ty.small)
+                .font(caption(self.kit))
                 .color(self.kit.c.danger.fg)
                 .wrap()
                 .w_full();
@@ -618,7 +619,7 @@ impl<S: 'static> Draw<'_, S> {
             .w(width)
             .min_h(field_height(self.kit).max(layout.target))
             .items_center()
-            .gap(layout.space.control)
+            .gap(layout.space.related)
             .child(mark.a11y_hidden())
             .child(name);
         let resettable = changed && !shown.read_only;
@@ -854,7 +855,7 @@ impl<S: 'static> PropertyInspector<S> {
         rows: Rc<Vec<usize>>,
     ) -> El {
         let layout = measures(kit);
-        let estimate = field_height(kit).max(layout.size.row) + 2.0 * layout.space.hairline;
+        let estimate = field_height(kit).max(layout.size.row) + layout.space.related;
         let (link, keys) = (self.link.clone(), Rc::clone(&rows));
         let (kit_of_rows, texts) = (kit.clone(), messages.clone());
         let (of_keys, of_link) = (state.key.clone(), self.link.clone());

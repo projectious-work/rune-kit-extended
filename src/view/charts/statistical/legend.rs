@@ -11,7 +11,7 @@ use crate::model::chart::{ColorScale, Figures, Reading, StatData};
 use crate::model::plot::{MarkerShape, PaintRole, Primitive};
 use crate::view::messages::fill;
 use crate::view::render::swatch;
-use crate::view::tokens::{ChartTokens, measures};
+use crate::view::tokens::{ChartTokens, caption, measures};
 
 /// The width and height of a sign.
 const SIGN: [f32; 2] = [16.0, 12.0];
@@ -20,7 +20,7 @@ const RAMP: usize = 9;
 
 fn label(kit: &Kit, words: String) -> El {
     text(words)
-        .font(kit.ty.small)
+        .font(caption(kit))
         .color(kit.c.text_muted)
         .single_line()
 }
