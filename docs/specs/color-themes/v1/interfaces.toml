@@ -1,0 +1,842 @@
+# color-themes: interface catalog (feature, v1). Prevails for the names and values it holds.
+catalog_version = 1
+
+[module]
+id = "view.themes"
+path = "rune_kit_extended::view::themes"
+feature = "themes"
+requirements = ["CTH-001", "CTH-002"]
+
+[[item]]
+rust = "pub struct ColorTheme"
+methods = [
+  "pub fn id(&self) -> &'static str",
+  "pub fn name(&self) -> &'static str",
+  "pub fn family(&self) -> &'static str",
+  "pub fn family_name(&self) -> &'static str",
+  "pub fn appearance(&self) -> ThemeAppearance",
+  "pub fn colors(&self) -> ThemeColors",
+  "pub fn kit(&self) -> rune_kit::Kit",
+]
+note = "implements Debug; the fields are private"
+[[item]]
+rust = "pub enum ThemeAppearance { Light, Dark }"
+note = "implements Clone, Copy, Debug, PartialEq, Eq"
+[[item]]
+rust = "pub struct ThemeColors { pub background: Color, pub text: Color, pub quiet: Color, pub accent: Color, pub green: Color, pub red: Color, pub yellow: Color, pub orange: Color, pub cyan: Color, pub magenta: Color }"
+note = "the values of the theme table, before the mapping; for samples in a list. Implements Clone, Copy, Debug, PartialEq"
+[[item]]
+rust = "pub fn color_themes() -> &'static [ColorTheme]"
+[[item]]
+rust = "pub fn color_theme(id: &str) -> Option<&'static ColorTheme>"
+note = "None for an unknown identity"
+[[item]]
+rust = "pub fn family_theme(family: &str, appearance: ThemeAppearance) -> Option<&'static ColorTheme>"
+note = "the default of the family for that appearance; None if the family is unknown or has no theme of it"
+[[item]]
+rust = "pub const NOTICE: &str"
+note = "the text of notice.path"
+
+# --- From the ten colors to the Kit (CTH-010 to CTH-016) ---
+
+[mapping]
+gray = "the color with the OKLab lightness of text and a = b = 0"
+start = "Kit::from_palette_focus(PaletteSeed { bg: background, fg: gray, accent }, PaletteFocus::Accent), of the pinned Rune revision; gray, so that raised surfaces keep the hue of the background and do not take that of the text"
+surfaces = ["c.bg_base", "c.layer_01", "c.layer_02"]
+held = "held(color, least) is rune_kit::legible_on_all(color, surfaces, least): the color itself where it reaches the contrast on every surface, else the nearest that does"
+tint = "tint(color) is the background mixed with color (Color::mix) by the largest whole percentage from 14 down to 1 at which text has 4.5 to 1 on it; the background itself if none does"
+least = { text = 4.5, mark = 3.0 }
+fields = [
+  { kit = ["c.text_base", "c.text_strong", "c.std_text", "c.icon_base", "c.std_icon_strong", "c.bg_inverse", "c.bg_contrast", "c.bg_icon_button_contrast", "c.surface_float", "c.knob", "c.knob_on"], value = "text" },
+  { kit = ["c.text_muted", "c.text_weak", "c.icon_muted", "c.std_icon"], value = "held(quiet, text)" },
+  { kit = ["c.text_faint", "c.icon_faint", "c.icon_weaker"], value = "held(the value of start, mark)" },
+  { kit = ["c.text_accent"], value = "held(accent, text)" },
+  { kit = ["c.icon_accent", "c.border_focus", "c.bg_accent"], value = "held(accent, mark)" },
+  { kit = ["c.submit_fg", "c.submit_icon"], value = "legible_on_all(background, [c.bg_accent], text)" },
+  { kit = ["c.success"], from = "green" },
+  { kit = ["c.warning"], from = "yellow" },
+  { kit = ["c.danger"], from = "red" },
+  { kit = ["c.info"], from = "cyan" },
+]
+status = { bg = "tint(color)", fg = "legible_on_all(color, surfaces and bg, text)", border = "background mixed with color by 40 percent", icon = "held(color, mark)" }
+other_fields = "every field of the Kit that is not named keeps the value of start"
+requirements = ["CTH-010", "CTH-011", "CTH-012", "CTH-015"]
+
+[series]
+where = "the features charts-core or planning are enabled"
+token = "ChartTokens::series; the other fields of ChartTokens as derived from the mapped Kit, attached with Kit::with_ext"
+candidates = ["accent", "orange", "green", "magenta", "cyan", "yellow", "red"]
+distance = "100 times the Euclidean distance in OKLab (Color::to_oklab: L, a, b)"
+least_distance = 7.0
+steps = [
+  "take held(candidate, mark) in the order of candidates if its distance to every color taken so far is at least least_distance, until five are taken",
+  "while fewer than five are taken: go through the lightness L of OKLab in steps of 0.01, from 1 to 0 in a dark theme and from 0 to 1 in a light one, with a and b of the first color taken, each channel limited to 0 to 1, and take the color if it reaches mark on every surface and least_distance to every color taken",
+]
+requirements = ["CTH-013", "CTH-014"]
+
+[contrast]
+rules = "for each group of docs/token-contract.md, each color against the background that its row names; a translucent color is first blended over its background in encoded sRGB"
+text = 4.5
+mark = 3.0
+also = "c.submit_fg on c.bg_accent, and fg on bg of success, warning, danger and info: 4.5"
+variants = ["kit()", "kit().increased_contrast()", "each of both after Design::derive(&kit).apply(kit)"]
+requirements = ["CTH-011"]
+
+[notice]
+path = "THIRD_PARTY_THEMES.md"
+shows = "for each family of family with a source: name, source, copyright line, license name and the full license text once per license and copyright; that the colors were changed; that names belong to their owners and no connection exists"
+own = "families without a source are named as made for aibox by projectious.work"
+requirements = ["CTH-020", "CTH-021"]
+
+[stories]
+picture = "target/gallery/themes/<theme id>-<story id>.png"
+drawn = "every specimen story of the enabled features, with the Kit of each theme"
+requirements = ["CTH-018"]
+
+# --- Families, in the order of the list ---
+
+[[family]]
+id = "andromeeda"
+name = "Andromeeda"
+source = "EliverLara/Andromeda"
+license = "MIT"
+copyright = "2017 eliverlara"
+[[family]]
+id = "ayu"
+name = "Ayu"
+source = "ayu-theme/vscode-ayu"
+license = "MIT"
+copyright = "2016 Ike Kurghinyan"
+[[family]]
+id = "catppuccin"
+name = "Catppuccin"
+source = "catppuccin/vscode"
+license = "MIT"
+copyright = "2021 Catppuccin"
+[[family]]
+id = "dracula"
+name = "Dracula"
+source = "dracula/visual-studio-code"
+license = "MIT"
+copyright = "2016 Dracula Theme"
+[[family]]
+id = "everforest"
+name = "Everforest"
+source = "sainnhe/everforest-vscode"
+license = "MIT"
+copyright = "2020 sainnhe"
+[[family]]
+id = "github"
+name = "GitHub"
+source = "primer/github-vscode-theme"
+license = "MIT"
+copyright = "2020 Primer"
+[[family]]
+id = "gruvbox"
+name = "Gruvbox"
+source = "jdinhify/vscode-theme-gruvbox"
+license = "MIT"
+copyright = "2017 JD"
+[[family]]
+id = "houston"
+name = "Houston"
+source = "withastro/houston-vscode"
+license = "MIT"
+copyright = "2022 The Astro Technology Company"
+[[family]]
+id = "kanagawa"
+name = "Kanagawa"
+source = "rebelot/kanagawa.nvim"
+license = "MIT"
+copyright = "2021 Tommaso Laurenzi"
+[[family]]
+id = "laserwave"
+name = "LaserWave"
+source = "Jaredk3nt/laserwave"
+license = "MIT"
+copyright = "2019 Jared Jones"
+[[family]]
+id = "material"
+name = "Material"
+source = "antfu/vsc-material-theme"
+license = "Apache-2.0"
+copyright = "2017 Mattia Astorino"
+[[family]]
+id = "min"
+name = "Min"
+source = "miguelsolorio/min-theme"
+license = "MIT"
+copyright = "2018-2021 Miguel Solorio"
+[[family]]
+id = "monokai"
+name = "Monokai"
+source = "microsoft/vscode"
+license = "MIT"
+copyright = "2015 - present Microsoft Corporation"
+[[family]]
+id = "moonlight"
+name = "Moonlight"
+source = "atomiks/moonlight-vscode-theme"
+license = "MIT"
+copyright = "2018 atomiks"
+[[family]]
+id = "night-owl"
+name = "Night Owl"
+source = "sdras/night-owl-vscode-theme"
+license = "MIT"
+copyright = "2018 Sarah Drasner"
+[[family]]
+id = "nord"
+name = "Nord"
+source = "nordtheme/visual-studio-code"
+license = "MIT"
+copyright = "2016-present Sven Greb"
+[[family]]
+id = "one-dark"
+name = "One"
+source = "Binaryify/OneDark-Pro; akamud/vscode-theme-onelight"
+license = "MIT"
+copyright = "2013-2022 Binaryify; 2015 Mahmoud Ali"
+[[family]]
+id = "plastic"
+name = "Plastic"
+source = "will-stone/plastic"
+license = "MIT"
+copyright = "2017-present, Will Stone"
+[[family]]
+id = "poimandres"
+name = "Poimandres"
+source = "drcmda/poimandres-theme"
+license = "MIT"
+copyright = "2023 drcmda"
+[[family]]
+id = "red"
+name = "Red"
+source = "microsoft/vscode"
+license = "MIT"
+copyright = "2015 - present Microsoft Corporation"
+[[family]]
+id = "rose-pine"
+name = "Rosé Pine"
+source = "rose-pine/vscode"
+license = "MIT"
+copyright = "2021 Rosé Pine"
+[[family]]
+id = "slack"
+name = "Slack"
+source = "slack-theme/visual-studio-code"
+license = "MIT"
+copyright = "2017 Felipe Mendes"
+[[family]]
+id = "snazzy"
+name = "Snazzy"
+source = "loilo/vscode-snazzy-light"
+license = "MIT"
+copyright = "2020 Florian Reuschel"
+[[family]]
+id = "solarized"
+name = "Solarized"
+source = "altercation/solarized"
+license = "MIT"
+copyright = "2011 Ethan Schoonover"
+[[family]]
+id = "synthwave-84"
+name = "SynthWave '84"
+source = "robb0wen/synthwave-vscode"
+license = "MIT"
+copyright = "2019 Robb Owen"
+[[family]]
+id = "tokyo-night"
+name = "Tokyo Night"
+source = "tokyo-night/tokyo-night-vscode-theme; folke/tokyonight.nvim"
+license = "MIT; Apache-2.0"
+copyright = "2018-present Enkia; the authors of tokyonight.nvim"
+[[family]]
+id = "vesper"
+name = "Vesper"
+source = "raunofreiberg/vesper"
+license = "MIT"
+copyright = "2023 Rauno Freiberg"
+[[family]]
+id = "vitesse"
+name = "Vitesse"
+source = "antfu/vscode-theme-vitesse"
+license = "MIT"
+copyright = "2020 Primer; 2021 Anthony Fu"
+[[family]]
+id = "vscode"
+name = "VS Code"
+source = "microsoft/vscode"
+license = "MIT"
+copyright = "2015 - present Microsoft Corporation"
+[[family]]
+id = "mono"
+name = "Mono"
+source = ""
+license = "MIT"
+copyright = "projectious.work"
+[[family]]
+id = "contrast"
+name = "Contrast"
+source = ""
+license = "MIT"
+copyright = "projectious.work"
+[[family]]
+id = "contrast-mono"
+name = "Contrast Mono"
+source = ""
+license = "MIT"
+copyright = "projectious.work"
+[[family]]
+id = "borland"
+name = "Borland"
+source = ""
+license = "MIT"
+copyright = "projectious.work"
+[[family]]
+id = "norton"
+name = "Norton"
+source = ""
+license = "MIT"
+copyright = "projectious.work"
+[[family]]
+id = "phosphor"
+name = "Phosphor"
+source = ""
+license = "MIT"
+copyright = "projectious.work"
+
+# --- Themes, in the order of the list ---
+# default: the theme that family_theme gives for its family and appearance.
+# colors: background, text, quiet, accent, green, red, yellow, orange, cyan, magenta (sRGB).
+
+[theme_table]
+columns = ["background", "text", "quiet", "accent", "green", "red", "yellow", "orange", "cyan", "magenta"]
+count = 75
+requirements = ["CTH-003", "CTH-004", "CTH-005"]
+
+[[theme]]
+id = "andromeeda"
+name = "Andromeeda"
+family = "andromeeda"
+appearance = "dark"
+default = true
+colors = ["#23262E", "#D5CED9", "#A0A1A7", "#00E8C6", "#96E072", "#EE5D43", "#FFE66D", "#F39C12", "#00E8C6", "#CB5BEE"]
+[[theme]]
+id = "ayu-dark"
+name = "Ayu Dark"
+family = "ayu"
+appearance = "dark"
+default = true
+colors = ["#0A0E14", "#B3B1AD", "#757C84", "#39BAE6", "#AAD94C", "#F07178", "#FFB454", "#FF8F40", "#95E6CB", "#D2A6FF"]
+[[theme]]
+id = "ayu-mirage"
+name = "Ayu Mirage"
+family = "ayu"
+appearance = "dark"
+default = false
+colors = ["#1F2430", "#CCCAC2", "#848D9C", "#5CCFE6", "#BAE67E", "#F28779", "#FFD173", "#FFAD66", "#95E6CB", "#D4BFFF"]
+[[theme]]
+id = "ayu-light"
+name = "Ayu Light"
+family = "ayu"
+appearance = "light"
+default = true
+colors = ["#FAFAFA", "#4D5761", "#6D7174", "#3A7A90", "#5E7D00", "#B95255", "#AA602A", "#B65656", "#327E65", "#8664A7"]
+[[theme]]
+id = "catppuccin-mocha"
+name = "Catppuccin Mocha"
+family = "catppuccin"
+appearance = "dark"
+default = true
+colors = ["#1E1E2E", "#CDD6F4", "#9399B2", "#89B4FA", "#A6E3A1", "#F38BA8", "#F9E2AF", "#FAB387", "#94E2D5", "#CBA6F7"]
+[[theme]]
+id = "catppuccin-macchiato"
+name = "Catppuccin Macchiato"
+family = "catppuccin"
+appearance = "dark"
+default = false
+colors = ["#24273A", "#CAD3F5", "#939AB7", "#8AADF4", "#A6DA95", "#ED8796", "#EED49F", "#F5A97F", "#8BD5CA", "#C6A0F6"]
+[[theme]]
+id = "catppuccin-frappe"
+name = "Catppuccin Frappé"
+family = "catppuccin"
+appearance = "dark"
+default = false
+colors = ["#303446", "#C6D0F5", "#949CBB", "#8CAAEE", "#A6D189", "#E78284", "#E5C890", "#EF9F76", "#81C8BE", "#CA9EE6"]
+[[theme]]
+id = "catppuccin-latte"
+name = "Catppuccin Latte"
+family = "catppuccin"
+appearance = "light"
+default = true
+colors = ["#EFF1F5", "#4C4F69", "#6A6D82", "#1D62EB", "#327D22", "#D20F39", "#986114", "#BC4A08", "#13787D", "#8839EF"]
+[[theme]]
+id = "dracula"
+name = "Dracula"
+family = "dracula"
+appearance = "dark"
+default = true
+colors = ["#282A36", "#F8F8F2", "#8591B8", "#BD93F9", "#50FA7B", "#FF5555", "#F1FA8C", "#FFB86C", "#8BE9FD", "#FF79C6"]
+[[theme]]
+id = "dracula-soft"
+name = "Dracula Soft"
+family = "dracula"
+appearance = "dark"
+default = false
+colors = ["#282A36", "#F6F6F4", "#7B7F8B", "#BF9EEE", "#62E884", "#EE6666", "#E7EE98", "#FFB86C", "#97E1F1", "#F286C4"]
+[[theme]]
+id = "everforest-dark"
+name = "Everforest Dark"
+family = "everforest"
+appearance = "dark"
+default = true
+colors = ["#2D353B", "#D3C6AA", "#949F97", "#7FBBB3", "#A7C080", "#E67E80", "#DBBC7F", "#E69875", "#83C092", "#D699B6"]
+[[theme]]
+id = "everforest-light"
+name = "Everforest Light"
+family = "everforest"
+appearance = "light"
+default = true
+colors = ["#FDF6E3", "#4A555B", "#6A7268", "#2E769E", "#687701", "#C64442", "#936A00", "#B05A1B", "#287F5E", "#A9508D"]
+[[theme]]
+id = "github-dark"
+name = "GitHub Dark"
+family = "github"
+appearance = "dark"
+default = true
+colors = ["#0D1117", "#E6EDF3", "#8B949E", "#58A6FF", "#3FB950", "#F85149", "#D29922", "#DB6D28", "#79C0FF", "#D2A8FF"]
+[[theme]]
+id = "github-light"
+name = "GitHub Light"
+family = "github"
+appearance = "light"
+default = true
+colors = ["#FFFFFF", "#24292F", "#6E7781", "#0969DA", "#1A7F37", "#CF222E", "#9A6700", "#BC4C00", "#1C75D6", "#8250DF"]
+[[theme]]
+id = "github-dark-dimmed"
+name = "GitHub Dark Dimmed"
+family = "github"
+appearance = "dark"
+default = false
+colors = ["#22272E", "#ADBAC7", "#848F9B", "#539BF5", "#57AB5A", "#F47067", "#C69026", "#E0823D", "#6CB6FF", "#DCBDFB"]
+[[theme]]
+id = "github-dark-high-contrast"
+name = "GitHub Dark High Contrast"
+family = "github"
+appearance = "dark"
+default = false
+colors = ["#0A0C10", "#F0F3F6", "#9198A1", "#71B7FF", "#26CD4D", "#FF6A69", "#F0B72F", "#FFA657", "#91CBFF", "#DBB7FF"]
+[[theme]]
+id = "github-light-high-contrast"
+name = "GitHub Light High Contrast"
+family = "github"
+appearance = "light"
+default = false
+colors = ["#FFFFFF", "#0E1116", "#69717B", "#1A69DB", "#104F24", "#A0111F", "#7D4E00", "#702C00", "#034188", "#5A1E96"]
+[[theme]]
+id = "gruvbox-dark"
+name = "Gruvbox Dark"
+family = "gruvbox"
+appearance = "dark"
+default = true
+colors = ["#282828", "#EBDBB2", "#A89984", "#FABD2F", "#B8BB26", "#FB5440", "#FABD2F", "#FE8019", "#8EC07C", "#D3869B"]
+[[theme]]
+id = "gruvbox-light"
+name = "Gruvbox Light"
+family = "gruvbox"
+appearance = "light"
+default = true
+colors = ["#FBF1C7", "#3C3836", "#786B5F", "#AF3A03", "#746F0D", "#9D0006", "#946110", "#AF3A03", "#417956", "#8F3F71"]
+[[theme]]
+id = "houston"
+name = "Houston"
+family = "houston"
+appearance = "dark"
+default = true
+colors = ["#17191E", "#CDD6F4", "#7D8098", "#F9C86A", "#4AF2C8", "#FF5370", "#FFA726", "#81D4FA", "#4AF2C8", "#FF6BCB"]
+[[theme]]
+id = "kanagawa-wave"
+name = "Kanagawa Wave"
+family = "kanagawa"
+appearance = "dark"
+default = true
+colors = ["#1F1F28", "#DCD7BA", "#938AA9", "#7E9CD8", "#98BB6C", "#E46876", "#E6C384", "#FFA066", "#7AA89F", "#957FB8"]
+[[theme]]
+id = "kanagawa-dragon"
+name = "Kanagawa Dragon"
+family = "kanagawa"
+appearance = "dark"
+default = false
+colors = ["#181616", "#C5C9C5", "#9E9B93", "#8BA4B0", "#87A987", "#C4746E", "#C4B28A", "#B6927B", "#8EA4A2", "#A292A3"]
+[[theme]]
+id = "kanagawa-lotus"
+name = "Kanagawa Lotus"
+family = "kanagawa"
+appearance = "light"
+default = true
+colors = ["#F2ECBC", "#4C4C5A", "#6C6A5D", "#4D699B", "#5B7040", "#B83B4C", "#796644", "#9F5500", "#506F69", "#9E506A"]
+[[theme]]
+id = "laserwave"
+name = "LaserWave"
+family = "laserwave"
+appearance = "dark"
+default = true
+colors = ["#27212E", "#FFFFFF", "#91889B", "#EB64B9", "#74DFC4", "#FF3E7B", "#FFE261", "#FFB85B", "#B4DCE7", "#B381C5"]
+[[theme]]
+id = "material"
+name = "Material"
+family = "material"
+appearance = "dark"
+default = true
+colors = ["#263238", "#EEFFFF", "#8B9CA5", "#82AAFF", "#C3E88D", "#F07178", "#FFCB6B", "#F78C6C", "#89DDFF", "#C792EA"]
+[[theme]]
+id = "material-ocean"
+name = "Material Ocean"
+family = "material"
+appearance = "dark"
+default = false
+colors = ["#0F111A", "#A6ACCD", "#7A7D8A", "#82AAFF", "#C3E88D", "#F07178", "#FFCB6B", "#F78C6C", "#89DDFF", "#C792EA"]
+[[theme]]
+id = "material-palenight"
+name = "Material Palenight"
+family = "material"
+appearance = "dark"
+default = false
+colors = ["#292D3E", "#B4B9D5", "#8F94B1", "#82AAFF", "#C3E88D", "#F07178", "#FFCB6B", "#F78C6C", "#89DDFF", "#C792EA"]
+[[theme]]
+id = "material-lighter"
+name = "Material Lighter"
+family = "material"
+appearance = "light"
+default = true
+colors = ["#FAFAFA", "#435862", "#65737A", "#5572A2", "#60793B", "#D73632", "#996620", "#BC5336", "#297D82", "#7C4DFF"]
+[[theme]]
+id = "material-darker"
+name = "Material Darker"
+family = "material"
+appearance = "dark"
+default = false
+colors = ["#212121", "#EEFFFF", "#768B95", "#89DDFF", "#C3E88D", "#FF5370", "#FFCB6B", "#F78C6C", "#82AAFF", "#C792EA"]
+[[theme]]
+id = "min-dark"
+name = "Min Dark"
+family = "min"
+appearance = "dark"
+default = true
+colors = ["#1F1F1F", "#F8F8F8", "#6B737C", "#79B8FF", "#22863A", "#F97583", "#FF9800", "#FFAB70", "#9DB1C5", "#B392F0"]
+[[theme]]
+id = "min-light"
+name = "Min Light"
+family = "min"
+appearance = "light"
+default = true
+colors = ["#FFFFFF", "#212121", "#757575", "#1976D2", "#22863A", "#D32F2F", "#CD9731", "#F29718", "#4DBF99", "#6F42C1"]
+[[theme]]
+id = "monokai"
+name = "Monokai"
+family = "monokai"
+appearance = "dark"
+default = true
+colors = ["#272822", "#F8F8F2", "#939081", "#FA4989", "#A6E22E", "#FA4989", "#E6DB74", "#FD971F", "#66D9EF", "#AE81FF"]
+[[theme]]
+id = "moonlight"
+name = "Moonlight"
+family = "moonlight"
+appearance = "dark"
+default = true
+colors = ["#212337", "#C8D3F5", "#7A88CF", "#82AAFF", "#C3E88D", "#FF757F", "#FFC777", "#F78C6C", "#86E1FC", "#C099FF"]
+[[theme]]
+id = "night-owl"
+name = "Night Owl"
+family = "night-owl"
+appearance = "dark"
+default = true
+colors = ["#011627", "#D6DEEB", "#6F8282", "#82AAFF", "#22DA6E", "#EF5350", "#ECC48D", "#F78C6C", "#21C7A8", "#C792EA"]
+[[theme]]
+id = "night-owl-light"
+name = "Night Owl Light"
+family = "night-owl"
+appearance = "light"
+default = true
+colors = ["#FBFBFB", "#403F53", "#6D727F", "#4571CD", "#217E77", "#CF413D", "#906D15", "#B55748", "#07835F", "#994CC3"]
+[[theme]]
+id = "nord"
+name = "Nord"
+family = "nord"
+appearance = "dark"
+default = true
+colors = ["#2E3440", "#D8DEE9", "#979DA9", "#88C0D0", "#A3BE8C", "#D08A91", "#EBCB8B", "#D28C76", "#8FBCBB", "#B690AF"]
+[[theme]]
+id = "one-dark-pro"
+name = "One Dark Pro"
+family = "one-dark"
+appearance = "dark"
+default = true
+colors = ["#282C34", "#B2B8C4", "#90959E", "#61AFEF", "#98C379", "#E1727B", "#E5C07B", "#D19A66", "#56B6C2", "#C678DD"]
+[[theme]]
+id = "one-light"
+name = "One Light"
+family = "one-dark"
+appearance = "light"
+default = true
+colors = ["#FAFAFA", "#383A42", "#707175", "#3A6CDA", "#40813F", "#CA1243", "#9A6A01", "#986801", "#0179AD", "#A626A4"]
+[[theme]]
+id = "plastic"
+name = "Plastic"
+family = "plastic"
+appearance = "dark"
+default = true
+colors = ["#1B1D23", "#ABB2BF", "#828691", "#61AFEF", "#98C379", "#E06C75", "#E5C07B", "#D19A66", "#56B6C2", "#C678DD"]
+[[theme]]
+id = "poimandres"
+name = "Poimandres"
+family = "poimandres"
+appearance = "dark"
+default = true
+colors = ["#1B1E28", "#A6ACCD", "#7E84A3", "#A6DA95", "#5DE4C7", "#D0679D", "#FFFAC2", "#D0679D", "#ADD7FF", "#FCC5E9"]
+[[theme]]
+id = "red"
+name = "Red"
+family = "red"
+appearance = "dark"
+default = true
+colors = ["#390000", "#F8F8F8", "#E7C0C0", "#FF6666", "#9DF39F", "#F12727", "#FEC758", "#FB9A4B", "#EB939A", "#CD8D8D"]
+[[theme]]
+id = "rose-pine"
+name = "Rosé Pine"
+family = "rose-pine"
+appearance = "dark"
+default = true
+colors = ["#191724", "#E0DEF4", "#908CAA", "#C4A7E7", "#528AA1", "#EB6F92", "#F6C177", "#EA9A97", "#9CCFD8", "#C4A7E7"]
+[[theme]]
+id = "rose-pine-moon"
+name = "Rosé Pine Moon"
+family = "rose-pine"
+appearance = "dark"
+default = false
+colors = ["#232136", "#E0DEF4", "#908CAA", "#C4A7E7", "#4693B3", "#EB6F92", "#F6C177", "#EA9A97", "#9CCFD8", "#C4A7E7"]
+[[theme]]
+id = "rose-pine-dawn"
+name = "Rosé Pine Dawn"
+family = "rose-pine"
+appearance = "light"
+default = true
+colors = ["#FAF4ED", "#524D72", "#706D7A", "#79668E", "#45767F", "#A2596E", "#966421", "#9B5E5B", "#286983", "#79668E"]
+[[theme]]
+id = "slack-dark"
+name = "Slack Dark"
+family = "slack"
+appearance = "dark"
+default = true
+colors = ["#222529", "#D1D2D3", "#898D91", "#8CC4FF", "#AFE3A4", "#E07070", "#DFC55A", "#DFC55A", "#98D1E0", "#D6A6E0"]
+[[theme]]
+id = "slack-ochin"
+name = "Slack Ochin"
+family = "slack"
+appearance = "light"
+default = true
+colors = ["#F9F9F9", "#383A3C", "#707376", "#0070D1", "#248327", "#D0104C", "#C64B10", "#C64B10", "#007A7A", "#8E4EC6"]
+[[theme]]
+id = "snazzy-light"
+name = "Snazzy Light"
+family = "snazzy"
+appearance = "light"
+default = true
+colors = ["#FAFBFC", "#2D2D2D", "#727272", "#367B9E", "#2F804A", "#C74844", "#A3662B", "#B84C8B", "#367B9E", "#B84C8B"]
+[[theme]]
+id = "solarized-dark"
+name = "Solarized Dark"
+family = "solarized"
+appearance = "dark"
+default = true
+colors = ["#002B36", "#A9B4B4", "#7E9097", "#3794D6", "#859900", "#E56765", "#B58900", "#D67349", "#2AA198", "#DD629E"]
+[[theme]]
+id = "solarized-light"
+name = "Solarized Light"
+family = "solarized"
+appearance = "light"
+default = true
+colors = ["#FDF6E3", "#45565B", "#677171", "#2075B0", "#687700", "#D3302D", "#8D6B00", "#C34815", "#217E77", "#C6337A"]
+[[theme]]
+id = "synthwave-84"
+name = "SynthWave '84"
+family = "synthwave-84"
+appearance = "dark"
+default = true
+colors = ["#2A2139", "#FFFFFF", "#908D8F", "#36F9F6", "#72F1B8", "#FE4854", "#FEDE5D", "#F97E72", "#36F9F6", "#FF7EDB"]
+[[theme]]
+id = "tokyo-night"
+name = "Tokyo Night"
+family = "tokyo-night"
+appearance = "dark"
+default = true
+colors = ["#1A1B26", "#C0CAF5", "#7982A9", "#7AA2F7", "#9ECE6A", "#F7768E", "#E0AF68", "#FF9E64", "#7DCFFF", "#BB9AF7"]
+[[theme]]
+id = "tokyo-night-storm"
+name = "Tokyo Night Storm"
+family = "tokyo-night"
+appearance = "dark"
+default = false
+colors = ["#24283B", "#C0CAF5", "#898FAC", "#7AA2F7", "#9ECE6A", "#F7768E", "#E0AF68", "#FF9E64", "#7DCFFF", "#BB9AF7"]
+[[theme]]
+id = "tokyo-night-day"
+name = "Tokyo Night Day"
+family = "tokyo-night"
+appearance = "light"
+default = true
+colors = ["#E1E2E7", "#28458A", "#5D6472", "#2462B6", "#516C34", "#BF214F", "#7B5F37", "#9C5100", "#006C91", "#7D45C6"]
+[[theme]]
+id = "vesper"
+name = "Vesper"
+family = "vesper"
+appearance = "dark"
+default = true
+colors = ["#101010", "#FFFFFF", "#A0A0A0", "#FFC799", "#99FFE4", "#FF8080", "#FFC799", "#FFC799", "#99FFE4", "#FFC799"]
+[[theme]]
+id = "vitesse-dark"
+name = "Vitesse Dark"
+family = "vitesse"
+appearance = "dark"
+default = true
+colors = ["#121212", "#DBD7CA", "#758575", "#4D9375", "#4D9375", "#CB7676", "#E6CC77", "#D4976C", "#5EAAB5", "#D9739F"]
+[[theme]]
+id = "vitesse-light"
+name = "Vitesse Light"
+family = "vitesse"
+appearance = "light"
+default = true
+colors = ["#FFFFFF", "#393A34", "#767658", "#1E754F", "#1E754F", "#AB5959", "#BDA437", "#B07D48", "#2993A3", "#A13865"]
+[[theme]]
+id = "vitesse-black"
+name = "Vitesse Black"
+family = "vitesse"
+appearance = "dark"
+default = false
+colors = ["#000000", "#DBD7CA", "#767676", "#4D9375", "#4D9375", "#CB7676", "#E6CC77", "#D4976C", "#5EAAB5", "#D9739F"]
+[[theme]]
+id = "vs-code-dark-plus"
+name = "VS Code Dark+"
+family = "vscode"
+appearance = "dark"
+default = true
+colors = ["#1E1E1E", "#D4D4D4", "#A6A6A6", "#569CD6", "#B5CEA8", "#F44747", "#CCA700", "#CE9178", "#4EC9B0", "#C586C0"]
+[[theme]]
+id = "vs-code-light-plus"
+name = "VS Code Light+"
+family = "vscode"
+appearance = "light"
+default = true
+colors = ["#FFFFFF", "#000000", "#6F6F6F", "#0000FF", "#098658", "#CD3131", "#A65E00", "#A31515", "#267F99", "#AF00DB"]
+[[theme]]
+id = "mono-dark"
+name = "Mono Dark"
+family = "mono"
+appearance = "dark"
+default = true
+colors = ["#121212", "#EDEDED", "#8A8A8A", "#FFFFFF", "#BDBDBD", "#EDEDED", "#D6D6D6", "#D6D6D6", "#BDBDBD", "#A3A3A3"]
+[[theme]]
+id = "mono-light"
+name = "Mono Light"
+family = "mono"
+appearance = "light"
+default = true
+colors = ["#FAFAFA", "#1A1A1A", "#6B6B6B", "#000000", "#545454", "#1A1A1A", "#383838", "#383838", "#545454", "#454545"]
+[[theme]]
+id = "contrast-dark"
+name = "Contrast Dark"
+family = "contrast"
+appearance = "dark"
+default = true
+colors = ["#0B0B0B", "#F5F5F5", "#B0B8C0", "#7FB8FF", "#5FD98A", "#FF8A80", "#F2D65C", "#FFAB5E", "#6FE0E0", "#F09AE0"]
+[[theme]]
+id = "contrast-dark-max"
+name = "Contrast Dark Max"
+family = "contrast"
+appearance = "dark"
+default = false
+colors = ["#000000", "#FFFFFF", "#D0D0D0", "#A8D4FF", "#7CF0A8", "#FFB3AC", "#FFE066", "#FFC98A", "#8FF5F5", "#FFB3F0"]
+[[theme]]
+id = "contrast-light"
+name = "Contrast Light"
+family = "contrast"
+appearance = "light"
+default = true
+colors = ["#FFFFFF", "#121212", "#4A4A4A", "#0B4FA8", "#14663D", "#A3121A", "#6B4C00", "#8A3200", "#0B5C5C", "#7A0F6B"]
+[[theme]]
+id = "contrast-light-max"
+name = "Contrast Light Max"
+family = "contrast"
+appearance = "light"
+default = false
+colors = ["#FFFFFF", "#000000", "#262626", "#002B6B", "#003D22", "#6B0008", "#3D2A00", "#4F1A00", "#00363A", "#4A0040"]
+[[theme]]
+id = "contrast-mono-dark"
+name = "Contrast Mono Dark"
+family = "contrast-mono"
+appearance = "dark"
+default = true
+colors = ["#000000", "#F0F0F0", "#959595", "#FFFFFF", "#A6A6A6", "#F0F0F0", "#D4D4D4", "#D4D4D4", "#A6A6A6", "#BFBFBF"]
+[[theme]]
+id = "contrast-mono-dark-max"
+name = "Contrast Mono Dark Max"
+family = "contrast-mono"
+appearance = "dark"
+default = false
+colors = ["#000000", "#E6E6E6", "#CCCCCC", "#FFFFFF", "#CCCCCC", "#FFFFFF", "#E6E6E6", "#CCCCCC", "#E6E6E6", "#FFFFFF"]
+[[theme]]
+id = "contrast-mono-light"
+name = "Contrast Mono Light"
+family = "contrast-mono"
+appearance = "light"
+default = true
+colors = ["#FFFFFF", "#141414", "#595959", "#000000", "#4F4F4F", "#141414", "#333333", "#333333", "#4F4F4F", "#404040"]
+[[theme]]
+id = "contrast-mono-light-max"
+name = "Contrast Mono Light Max"
+family = "contrast-mono"
+appearance = "light"
+default = false
+colors = ["#FFFFFF", "#1A1A1A", "#333333", "#000000", "#333333", "#000000", "#1A1A1A", "#333333", "#1A1A1A", "#000000"]
+[[theme]]
+id = "borland-classic"
+name = "Borland Classic"
+family = "borland"
+appearance = "dark"
+default = false
+colors = ["#0000AA", "#FFFF55", "#AAAAAA", "#FFFFFF", "#55FF55", "#FF5555", "#FFFF55", "#AA5500", "#55FFFF", "#FF55FF"]
+[[theme]]
+id = "borland-optimized"
+name = "Borland Optimized"
+family = "borland"
+appearance = "dark"
+default = true
+colors = ["#0000AA", "#FFFF55", "#C4C4C4", "#FFFFFF", "#55FF55", "#FF7B7B", "#FFFF55", "#FFAA55", "#55FFFF", "#FF8AFF"]
+[[theme]]
+id = "norton-classic"
+name = "Norton Classic"
+family = "norton"
+appearance = "dark"
+default = false
+colors = ["#0000AA", "#55FFFF", "#AAAAAA", "#FFFF55", "#55FF55", "#FF5555", "#FFFF55", "#AA5500", "#55FFFF", "#FF55FF"]
+[[theme]]
+id = "norton-optimized"
+name = "Norton Optimized"
+family = "norton"
+appearance = "dark"
+default = true
+colors = ["#0000AA", "#55FFFF", "#C4C4C4", "#FFFF55", "#55FF55", "#FF7B7B", "#FFFF55", "#FFAA55", "#55FFFF", "#FF8AFF"]
+[[theme]]
+id = "phosphor-classic"
+name = "Phosphor Classic"
+family = "phosphor"
+appearance = "dark"
+default = false
+colors = ["#001300", "#33FF33", "#33FF33", "#C8FFC8", "#33FF33", "#C8FFC8", "#C8FFC8", "#33FF33", "#33FF33", "#C8FFC8"]
+[[theme]]
+id = "phosphor-optimized"
+name = "Phosphor Optimized"
+family = "phosphor"
+appearance = "dark"
+default = true
+colors = ["#001807", "#33FF33", "#2EAE2E", "#D6FFD6", "#33FF33", "#D6FFD6", "#8CFF8C", "#8CFF8C", "#33FF33", "#D6FFD6"]

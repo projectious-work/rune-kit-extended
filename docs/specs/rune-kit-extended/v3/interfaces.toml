@@ -1,0 +1,135 @@
+# Public surfaces of rune-kit-extended at user level (concept v3).
+# Nothing here is implemented yet. The architecture specification defines module interfaces.
+
+[[surface]]
+id = "library"
+name = "Rust libraries"
+audience = "application developers"
+requirements = ["RKE-003", "RKE-004", "RKE-005", "RKE-006", "RKE-014", "RKE-049", "RKE-061"]
+check = "an external crate with a neutral Rune Kit builds and shows each capability area"
+
+[[surface]]
+id = "tokens"
+name = "Design token contract"
+audience = "theme authors"
+requirements = ["RKE-008", "RKE-012", "RKE-013", "RKE-055", "RKE-068", "RKE-071"]
+check = "replacing one token changes the rendered component; removing the theme restores the neutral value"
+
+[[surface]]
+id = "color-themes"
+name = "Optional color themes"
+audience = "application developers and, through a choice that the host offers, users"
+requirements = ["RKE-083", "RKE-084", "RKE-085", "RKE-086"]
+check = "a host that selects them lists them by name and draws every component in each; the program of a host that does not holds none of their names"
+
+[[surface]]
+id = "gallery"
+name = "Component gallery and workbench examples"
+audience = "developers, theme authors, reviewers"
+requirements = ["RKE-003", "RKE-047", "RKE-070", "RKE-071"]
+check = "each available capability has an example whose headless tests pass, and which is run in a window where a machine is available; a downstream crate renders a story with its own Kit"
+
+[[surface]]
+id = "documentation"
+name = "Documentation site and API documentation"
+audience = "all"
+location = "https://projectious-work.github.io/rune-kit-extended/"
+requirements = ["RKE-003", "RKE-047", "RKE-049", "RKE-057", "RKE-072"]
+check = "the site names the supported Rune revision and shows no capability as available without an example"
+
+[[surface]]
+id = "compatibility"
+name = "Compatibility record"
+audience = "theme authors, hosts, release reviewers"
+requirements = ["RKE-046", "RKE-049", "RKE-069"]
+check = "the record parses and names the same Rune revision as the lock file"
+
+[[area]]
+id = "forms-patterns"
+name = "Forms and patterns"
+requirements = ["RKE-023", "RKE-024", "RKE-025", "RKE-058"]
+
+[[area]]
+id = "data-grid"
+name = "Data grid"
+requirements = ["RKE-026", "RKE-027", "RKE-028", "RKE-029", "RKE-030", "RKE-031", "RKE-032", "RKE-059"]
+
+[[area]]
+id = "charts"
+name = "Charts"
+requirements = ["RKE-033", "RKE-034", "RKE-035", "RKE-036", "RKE-037", "RKE-060"]
+
+[[area]]
+id = "planning"
+name = "Planning"
+requirements = ["RKE-038", "RKE-039", "RKE-040", "RKE-041", "RKE-042", "RKE-062", "RKE-063", "RKE-064"]
+
+[[area]]
+id = "documents"
+name = "Documents"
+requirements = ["RKE-043", "RKE-045", "RKE-065", "RKE-066"]
+
+[[area]]
+id = "diagrams-graphs"
+name = "Diagrams and graphs"
+requirements = ["RKE-044"]
+
+[[area]]
+id = "workbench"
+name = "Workbench layouts"
+requirements = ["RKE-067"]
+
+[[area]]
+id = "scenes"
+name = "Scenes"
+requirements = ["RKE-074", "RKE-075", "RKE-076", "RKE-077"]
+
+[[area]]
+id = "simulation"
+name = "Simulation"
+requirements = ["RKE-078", "RKE-079", "RKE-080", "RKE-081"]
+
+[[platform]]
+tier = "supported"
+targets = ["macOS", "Windows", "Linux", "WebAssembly in desktop browsers"]
+requirements = ["RKE-046", "RKE-069"]
+graphics = "the platform's native interface; in browsers WebGPU, or Rune's CPU renderer without it"
+promise = "builds for each configuration in the compatibility record, and the headless tests pass; native inspection is recorded where a machine is available"
+
+[[platform]]
+tier = "investigated"
+targets = ["iOS", "Android", "mobile browsers"]
+requirements = ["RKE-046"]
+promise = "a trial shows whether it builds and what breaks; no support claimed"
+
+# Rules that hold for every surface and area.
+
+[[rule]]
+id = "scenes-and-simulation-optional"
+requirements = ["RKE-073", "RKE-082"]
+check = "the dependency tree of a host that selects only grid, charts and planning names no scene, simulation, physics or engine package"
+
+[[rule]]
+id = "host-owns-data"
+requirements = ["RKE-009", "RKE-010", "RKE-014", "RKE-015", "RKE-050", "RKE-056"]
+check = "a rejected proposal leaves host data and the drawn data unchanged"
+
+[[rule]]
+id = "accessible"
+requirements = ["RKE-016", "RKE-017", "RKE-018", "RKE-019"]
+check = "each journey can be completed by keyboard, and the accessibility tree names each control"
+
+[[rule]]
+id = "honest-states"
+requirements = ["RKE-020", "RKE-021", "RKE-022"]
+check = "empty, loading, error and invalid input each give the defined state or typed error, without a panic"
+
+[[rule]]
+id = "untrusted-content"
+requirements = ["RKE-051", "RKE-052", "RKE-053", "RKE-054"]
+check = "an untrusted document causes no code execution, request or navigation"
+
+[[rule]]
+id = "fluent"
+requirements = ["RKE-048"]
+check = "measured as the architecture specification defines"
