@@ -8,8 +8,7 @@ icon: sitemap
 This page follows the frozen architecture,
 [`rune-kit-extended-architecture@v2`](https://github.com/projectious-work/rune-kit-extended/tree/main/docs/specs/rune-kit-extended-architecture/v2),
 and its [decision records](https://github.com/projectious-work/rune-kit-extended/tree/main/docs/adrs).
-Every module of the crate is in place. The plot engine has a first trial version;
-the other modules stay empty until the roadmap item that fills them.
+Version 0.1.0 fills most modules. `view::graph` and `view::export` are still empty.
 
 ## Dependency direction
 
@@ -49,28 +48,15 @@ rules of their own to it.
 ## Cargo features
 
 Everything beyond the basics is optional, so an application compiles only what it
-uses:
-
-| Feature | Provides |
-|---|---|
-| `patterns` | forms, property inspector, pagination, command palette, states |
-| `workbench` | dashboard and application layouts |
-| `data-grid` | the data grid, with copy, paste and delimited text |
-| `charts-core` | the plot engine and charts; `charts-financial`, `charts-statistical` and `charts-network` add chart families |
-| `planning` | Gantt, roadmap, calendar and resource views |
-| `document-view` | the document viewer |
-| `diagrams` | diagram and graph views |
-| `embeds` | chart and plan blocks inside documents |
-| `export` | CSV, TSV and PNG export actions |
-| `stories` | the story catalogue for galleries |
-| `serde` | serialization of models and view states |
+uses. The [reference](reference.md#cargo-features) lists the features.
 
 ## Design tokens
 
 Rune Kit lets other crates attach typed tokens to its `Kit` through the `KitExt`
 trait. Each component group has a token type with a neutral default derived from
 the base `Kit`. A theme overrides values with `Kit::with_ext` or `Kit::set_ext`.
-The token contract is frozen before the first release, so themes can rely on it.
+The [token contract](https://github.com/projectious-work/rune-kit-extended/blob/main/docs/token-contract.md)
+lists every token, so that themes can rely on it.
 
 ## The application owns the data
 
@@ -84,8 +70,9 @@ style. Undo is a matter of keeping the proposals.
 
 Charts and planning views share one engine for scales, ticks, viewports and hit
 testing, drawn with Rune's own shapes. It follows ideas from D3 and Vega-Lite but
-uses no code from them. Its trial version draws lines, points, bars, candles and
-Gantt bars. Its speed is measured on a named computer before it is built in detail.
+uses no code from them. It draws lines, areas, points, bars, candles and Gantt bars.
+Its [speed is measured](https://github.com/projectious-work/rune-kit-extended/blob/main/docs/performance.md)
+on a named computer.
 
 ## Build settings
 
