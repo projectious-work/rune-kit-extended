@@ -1,6 +1,6 @@
 ---
 title: rune-kit-extended
-eyebrow: "Rust library · not released yet"
+eyebrow: "Rust library · v0.1.0"
 tagline: "Higher-level, brand-independent UI components and data visualization for Rune, the native Rust UI framework."
 cta:
   - label: Getting started
@@ -10,9 +10,8 @@ cta:
     variant: secondary
 ---
 
-{{< callout type="warning" title="Not released yet" >}}
-The first components are built and tested, but there is no release, and interfaces
-can still change. The
+{{< callout type="warning" title="First release" >}}
+Version 0.1.0 is the first release, and interfaces can still change. The
 [capability matrix](https://github.com/projectious-work/rune-kit-extended/blob/main/docs/capability-matrix.md)
 says what is complete, partial or planned.
 {{< /callout >}}

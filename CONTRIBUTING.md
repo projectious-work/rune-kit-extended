@@ -1,6 +1,6 @@
 # Contributing to rune-kit-extended
 
-Contributions are welcome. The project has no release yet, so the most
+Contributions are welcome. The project is at its first release, so the most
 useful contributions right now are feedback on the
 [scope](docs-site/content/docs/scope.md), corrections to the documentation and
 evidence about what Rune already provides.

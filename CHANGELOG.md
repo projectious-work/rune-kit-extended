@@ -5,37 +5,19 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
-### Fixed
+## [0.1.0] - 2026-12-25
 
-- The first append to a chart whose viewport the user has changed keeps that viewport: the chart starts paused.
-- "Show all" ends a pause also where all data were in view, and reports the switch.
-- The current item of a chart stays on its sample when a history limit is set that is shorter than the series.
-- A retry of a failed block keeps the limit of open requests.
-- Reading a stored table arrangement or dashboard layout of another version fails with an error that names it,
-  instead of giving an empty value that could be stored over the newer file.
-- The weeks of the Gantt view start on the day that `Locale` says.
-- The resource, calendar and roadmap views mark tasks that wait for an answer (`pending`), and the calendar grid has
-  a summary.
-- Data grid: an editor no longer proposes to undo a value that the host stored while it was open; `before` is the value
-  that the user saw.
-- Data grid providers: a block that was refused after rows moved on the server can be retried.
-- Stored table arrangements keep every digit of a float.
-- Resource view and roadmap report every change of the cursor and of the shown time, and the resource view stays within
-  the years that have dates.
-- Forms: `FormState::set_initial` returns what the host has to do, such as `Cancelled` for an open check.
-- Property inspector: the error of a refused choice ends with the value it was about; a mixed text can be set to
-  nothing.
-- Element keys cannot collide with identities of the host. Keys changed: `<key>/field/<id>`, `<key>/crumb/<id>`,
-  `<key>/step/<id>`, `<key>/conflict/<id>/...`, `<key>/panel/<id>/...`, `<key>/columns/column/<id>/...`.
-- Calendar weeks, Gantt row names and the column panel no longer take work that grows with the square of the data.
-- The last day in the summary of a plan includes a milestone on it, also in the row of a group that ends with one.
-- Content of a dashboard panel keeps a distance from the panel's edges, so that buttons, legends and fields are not
-  cut.
-- Grid lines of charts are quieter, a category axis has ticks between its categories instead of a grid line each, and
-  the label of a reference mark stands on a surface of its own.
-- The borders and focus rings of the buttons and legend entries of charts and price charts are no longer cut off.
-- A link target with U+00AD, U+061C or U+180E is refused.
-- The document view no longer copies its source on every build.
+The first release, for developers who build data-intensive applications with Rune. It brings data grids, charts,
+planning views, forms, dashboard layouts and a document viewer, built on Rune Kit. It is built for Rune
+`6e57ad774e94` and needs Rust 1.99.1; an application must use the same Rune revision. Interfaces can still change
+before version 1.0.
+
+### Highlights
+
+- Data grid with sorting, filters, groups, editing with undo, and remote data read in blocks.
+- Native charts, from line charts to candles and Pareto charts, and an editable Gantt view. On the reference desktop
+  they draw at 60 frames per second.
+- One set of design tokens that a theme overrides without a fork.
 
 ### Added
 
@@ -138,4 +120,48 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - Rune is pinned to revision `6e57ad774e94` instead of `24916ef18c1f`. An application must use the same revision.
 
-[Unreleased]: https://github.com/projectious-work/rune-kit-extended/commits/main
+### Fixed
+
+Corrections made during development, before this release.
+
+- The first append to a chart whose viewport the user has changed keeps that viewport: the chart starts paused.
+- "Show all" ends a pause also where all data were in view, and reports the switch.
+- The current item of a chart stays on its sample when a history limit is set that is shorter than the series.
+- A retry of a failed block keeps the limit of open requests.
+- Reading a stored table arrangement or dashboard layout of another version fails with an error that names it,
+  instead of giving an empty value that could be stored over the newer file.
+- The weeks of the Gantt view start on the day that `Locale` says.
+- The resource, calendar and roadmap views mark tasks that wait for an answer (`pending`), and the calendar grid has
+  a summary.
+- Data grid: an editor no longer proposes to undo a value that the host stored while it was open; `before` is the value
+  that the user saw.
+- Data grid providers: a block that was refused after rows moved on the server can be retried.
+- Stored table arrangements keep every digit of a float.
+- Resource view and roadmap report every change of the cursor and of the shown time, and the resource view stays within
+  the years that have dates.
+- Forms: `FormState::set_initial` returns what the host has to do, such as `Cancelled` for an open check.
+- Property inspector: the error of a refused choice ends with the value it was about; a mixed text can be set to
+  nothing.
+- Element keys cannot collide with identities of the host. Keys changed: `<key>/field/<id>`, `<key>/crumb/<id>`,
+  `<key>/step/<id>`, `<key>/conflict/<id>/...`, `<key>/panel/<id>/...`, `<key>/columns/column/<id>/...`.
+- Calendar weeks, Gantt row names and the column panel no longer take work that grows with the square of the data.
+- The last day in the summary of a plan includes a milestone on it, also in the row of a group that ends with one.
+- Content of a dashboard panel keeps a distance from the panel's edges, so that buttons, legends and fields are not
+  cut.
+- Grid lines of charts are quieter, a category axis has ticks between its categories instead of a grid line each, and
+  the label of a reference mark stands on a surface of its own.
+- The borders and focus rings of the buttons and legend entries of charts and price charts are no longer cut off.
+- A link target with U+00AD, U+061C or U+180E is refused.
+- The document view no longer copies its source on every build.
+
+### Known issues
+
+- Spacing, typography and layout of the default look need work. That is planned for v0.2.0.
+- In the project example of the gallery, a panel was reported not to move with its handle in a browser. The cause is
+  not known yet.
+- The headless tests passed on Linux and on macOS (Apple silicon). For Windows and Intel Macs the crate was only
+  compiled from Linux.
+- Some capabilities are partial; the [capability matrix](docs/capability-matrix.md) names them.
+
+[Unreleased]: https://github.com/projectious-work/rune-kit-extended/compare/v0.1.0...main
+[0.1.0]: https://github.com/projectious-work/rune-kit-extended/releases/tag/v0.1.0

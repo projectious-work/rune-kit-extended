@@ -2,12 +2,12 @@
 
 **Higher-level, brand-independent UI components and data visualization for [Rune](https://github.com/anomalyco/rune), the native Rust UI framework.**
 
-![Status: unreleased](https://img.shields.io/badge/status-unreleased-E05232)
+[![Release: v0.1.0](https://img.shields.io/badge/release-v0.1.0-1d3352)](https://github.com/projectious-work/rune-kit-extended/releases/tag/v0.1.0)
 [![License: MIT](https://img.shields.io/badge/license-MIT-1d3352)](LICENSE)
 
 > [!IMPORTANT]
-> **Project status: not released yet.** The components of the table below are built
-> and tested headless on Linux, and the [gallery](docs/gallery.md) shows them. Their
+> **Project status: first release, v0.1.0.** The components of the table below are built
+> and tested headless on Linux and macOS, and the [gallery](docs/gallery.md) shows them. Their
 > interfaces can still change. Charts and Gantt bars draw at 60 frames per second on
 > the [reference desktop](docs/performance.md). Nothing is published on crates.io. The
 > [capability matrix](docs/capability-matrix.md) says what is complete and what is partial.
@@ -36,7 +36,7 @@ non-goals. The [roadmap](docs-site/content/docs/roadmap.md) shows the order of w
 
 ## Using the crate
 
-There is no release yet. Releases will be Git tags, because Rune itself is not on
+Releases are Git tags, because Rune itself is not on
 crates.io. Every capability area is a Cargo feature, and none is on by default:
 
 ```toml
