@@ -1,0 +1,608 @@
+# gallery-application: interface catalog (feature, v3). Prevails for the values it names.
+catalog_version = 1
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v3/interfaces.toml"
+
+[example]
+name = "gallery"
+path = "examples/gallery/main.rs"
+modules = "further files under examples/gallery/, each with a module documentation comment"
+required_features = "every feature of the catalog, in Cargo's required-features"
+window = { title = "rune-kit-extended gallery", size = [1200, 800], min_size = [800, 560] }
+requirements = ["GAL-001"]
+
+# What tests may use, so that they can be written without seeing the implementation.
+[test_entry]
+file = "examples/gallery/app.rs, included by tests with #[path]; it re-exports the items of recording.item"
+items = ["pub struct Gallery", "pub fn new() -> Gallery", "pub fn start_recording(&mut self, standard_test: bool, host: Option<String>)", "pub fn recording_text(&self) -> Option<String>", "pub fn view(state: &Gallery, cx: &mut rune::Cx<Gallery>) -> rune::El", "pub fn on_key(state: &mut Gallery, event: &rune::KeyEvent, tx: &mut rune::Tx) -> bool"]
+keys = "nav/<page id>, nav/<page id>/<example id>, page/<page id>, tile/<page id>, example/<example id>, open/<example id>, trail/page, page-previous, page-next, navigation-toggle, home, search, search/clear, size/smaller, size/reset, size/larger, appearance/<choice id>, less-motion, plot/<plot_scene id>, control/<plot_scene id>/<label>, gantt-switch, hover-text, decision-text, gantt, planning/said, orders/said, orders/accepts, orders/group, document/linked, pat/commands, order/<field>, workbench/hold, workbench/tools, workbench/said, bench/commands"
+more = "Gallery::{set_page, open_address, address, set_appearance, appearance, choice, zoom, set_kit}"
+frames = "a plot learns its size in the first frame; tests and snapshots use the second frame or a later one"
+requirements = ["GAL-009", "GAL-011", "GAL-012", "GAL-013"]
+
+# Beyond the crate's own Rune features, as target-specific development dependencies.
+[rune_features]
+# cpu-boot and png are needed to write the pictures of GAL-013 without a GPU.
+all = ["a11y-tree", "accessibility", "cpu-boot", "devtools", "embedded-fonts", "headless", "json", "png"]
+linux = ["x11"]
+macos = ["macos-media", "metal-backend"]
+web = ["web-browser", "web-video"]
+other_dependencies = "serde_json; procwatch outside wasm32; web-sys on wasm32 (GAL-033)"
+requirements = ["GAL-001", "GAL-006", "GAL-029"]
+
+# --- Pages, in navigation order ---
+
+[[group]]
+id = "workbenches"
+title = "Workbenches"
+[[group]]
+id = "components"
+title = "Components"
+[[group]]
+id = "data"
+title = "Data and documents"
+[[group]]
+id = "charts"
+title = "Charts"
+[[group]]
+id = "planning"
+title = "Planning"
+[[group]]
+id = "internals"
+title = "Under the hood"
+
+[[page]]
+id = "start"
+title = "Start"
+[[page]]
+id = "workbench"
+title = "Customers"
+group = "workbenches"
+shows = ["F-45", "F-37"]
+[[page]]
+id = "analytics"
+title = "Analytics"
+group = "workbenches"
+shows = ["F-21"]
+[[page]]
+id = "project"
+title = "Project"
+group = "workbenches"
+shows = ["F-21"]
+[[page]]
+id = "report"
+title = "Report"
+group = "workbenches"
+shows = ["F-21"]
+[[page]]
+id = "forms"
+title = "Forms"
+group = "components"
+shows = ["F-05"]
+[[page]]
+id = "properties"
+title = "Properties"
+group = "components"
+shows = ["F-22"]
+[[page]]
+id = "navigation"
+title = "Navigation"
+group = "components"
+shows = ["F-06"]
+[[page]]
+id = "commands"
+title = "Command palette"
+group = "components"
+shows = ["F-56"]
+[[page]]
+id = "states"
+title = "States and notices"
+group = "components"
+shows = ["F-07"]
+[[page]]
+id = "data-grid"
+title = "Local data grid"
+group = "data"
+shows = ["F-08", "F-14"]
+[[page]]
+id = "data-grid-remote"
+title = "Remote data grid"
+group = "data"
+shows = ["F-15"]
+[[page]]
+id = "documents"
+title = "Documents"
+group = "data"
+shows = ["F-09"]
+[[page]]
+id = "sparklines"
+title = "Sparklines"
+group = "charts"
+shows = ["F-10"]
+[[page]]
+id = "charts"
+title = "Core charts"
+group = "charts"
+shows = ["F-10"]
+[[page]]
+id = "live"
+title = "Live chart"
+group = "charts"
+shows = ["F-16"]
+[[page]]
+id = "price"
+title = "Price chart"
+group = "charts"
+shows = ["F-11"]
+[[page]]
+id = "statistical"
+title = "Statistical charts"
+group = "charts"
+shows = ["F-12", "F-17"]
+[[page]]
+id = "planning"
+title = "Plan"
+group = "planning"
+shows = ["F-13", "F-18"]
+[[page]]
+id = "roadmap"
+title = "Roadmap"
+group = "planning"
+shows = ["F-19"]
+[[page]]
+id = "calendar"
+title = "Calendar"
+group = "planning"
+shows = ["F-19"]
+[[page]]
+id = "resources"
+title = "Resources"
+group = "planning"
+shows = ["F-19"]
+[[page]]
+id = "overview"
+title = "Build and computer"
+group = "internals"
+[[page]]
+id = "plot"
+title = "Plot trial"
+group = "internals"
+[[page]]
+id = "video"
+title = "Video"
+group = "internals"
+[[page]]
+id = "scenes"
+title = "Scenes and simulation"
+group = "internals"
+roadmap = ["F-49", "F-50", "F-51", "F-52", "F-53", "F-54"]
+
+# A page with `shows` holds the components of those roadmap items; a page with `roadmap` holds the notice.
+
+[header]
+shows = "a button that hides or shows the navigation; the name rune-kit-extended with the link Gallery to the start page (left out below 760 points); the recording indicator; Smaller, the size in percent as reset, Larger; the appearance"
+size = { steps = [0.8, 0.9, 1.0, 1.15, 1.3, 1.5, 1.75], start = 1.0, keys = "Ctrl or Cmd with plus, minus and zero" }
+requirements = ["GAL-056"]
+
+[[choice]]
+id = "system"
+title = "System"
+[[choice]]
+id = "light"
+title = "Light"
+[[choice]]
+id = "dark"
+title = "Dark"
+
+[navigation]
+shows = "a search field, hinted and named Search pages, with a button that clears it; Start and the groups with their pages; below the open page its examples; at the foot the switch Less motion and in a browser the recording controls"
+search = "every word of the query is in the title, sentence or group of a page, or in the name of an example; what was found is listed, or a line that says that nothing was"
+less_motion = "asks Rune for less motion; off, the system's own setting applies"
+widths = "232 points, 200 below 900; hidden at start below 760"
+follows = "the list scrolls to the line of the open page or example, however it was opened"
+requirements = ["GAL-057"]
+
+[start_page]
+shows = "the title rune-kit-extended, one sentence and, below each group's heading, a tile of each page with icon, title, one sentence and the number of its examples"
+requirements = ["GAL-058"]
+
+[component_page]
+shows = "the group as a trail, a large title, one sentence, each example in a frame with its name and the button Open, and links to the page before and after"
+subpage = "the trail with a button to the page, the example's name, and the example alone"
+requirements = ["GAL-059"]
+
+[fills_page]
+pages = ["workbench", "analytics", "project", "report", "data-grid", "data-grid-remote", "documents", "planning", "roadmap", "calendar", "resources"]
+shows = "one line with title, sentence and buttons to the page before and after, then the component"
+note = "plot has the same line and scrolls, so that its four plots keep their least height"
+requirements = ["GAL-059"]
+
+[address]
+form = "#<page id> or #<page id>/<example id>; an unknown page changes nothing, an unknown example opens the page"
+history = "replaced, not added to"
+requirements = ["GAL-060"]
+
+[[sample]]
+page = "forms"
+id = "order"
+title = "New order"
+shows = "a form with required fields, a field that depends on another, rules across fields and a customer number that the host checks"
+does = "fill in, place the order, answer the check with a button, clear the form"
+[[sample]]
+page = "properties"
+id = "inspector"
+title = "Property inspector"
+shows = "the settings of two made-up parts of a poster, in nested groups"
+does = "select Title, Logo, Both or None, change, reset, fold, search, undo the last change"
+[[sample]]
+page = "navigation"
+id = "breadcrumbs"
+title = "Breadcrumbs"
+shows = "a path of six places"
+does = "go up the path and back"
+[[sample]]
+page = "navigation"
+id = "stepper"
+title = "Stepper"
+shows = "four steps with Back and Next"
+does = "choose a step"
+[[sample]]
+page = "navigation"
+id = "pagination"
+title = "Pagination"
+shows = "a list of orders in ten pages"
+does = "move to a page"
+[[sample]]
+page = "commands"
+id = "palette"
+title = "Open the palette"
+shows = "the button Commands and its keys"
+does = "open the palette"
+[[sample]]
+page = "states"
+id = "data"
+title = "Data states"
+shows = "a list of orders that is shown, loading, empty, without results or failed"
+does = "choose the state, use the action of the state, deliver the data with a button"
+[[sample]]
+page = "states"
+id = "connection"
+title = "Connection and save"
+shows = "connection and save status"
+does = "make a change, lose and regain the connection, save or fail"
+[[sample]]
+page = "states"
+id = "session"
+title = "Conflicts and session"
+shows = "two conflicts, a refused action with its reason and an expired session"
+does = "decide conflicts, switch the owner role, end the session and sign in"
+# The examples of the chart pages are named in `charts_page`; overview has "values" and video "clip".
+
+[command_palette]
+keys = "Ctrl+K or Cmd+K on the pages of the group Components; the button Commands on commands"
+commands = ["Place order", "Clear form", "Delete order (disabled with its reason unless signed in as owner)", "Show loading", "Show failure", "Lose connection", "Bring back conflicts", "End session", "Switch light or dark"]
+requirements = ["GAL-047"]
+
+[grid_page]
+data = "10,000 orders with number, customer, city, date, pieces, amount and paid, some values missing; one row carries the sign of a pending change"
+does = "sort, search, filter, choose and size columns, select, edit every column but the number, copy, paste, undo, redo, group by city, fold groups with their sums, export as CSV (the page says how many lines)"
+switch = "Host accepts changes, on at start"
+pages = "data-grid holds the local rows, data-grid-remote the remote ones"
+remote_data = "100,000 orders that a server made up in the gallery sorts, searches and filters; to read only"
+remote_does = "Hold answers back keeps the requests, each listed; Deliver oldest, Deliver newest and Fail one answer them; a failed block offers Try again; Only paid filters"
+requirements = ["GAL-048"]
+
+[charts_page]
+sparklines = ["Visits", "Sign-ups", "Tickets", "Response time"]
+price_chart = "Made-up share price: candles of the weekdays of 2025 and volume with one value missing, averages SMA 20 and EMA 50; the last 70 periods at start"
+charts = ["Revenue and costs per day", "Orders by region", "Delivery time by distance", "Requests and errors (logarithmic)"]
+examples = { sparklines = ["row"], charts = ["daily", "regions", "points", "growth"], live = ["measurements"], price = ["share"], statistical = ["histogram", "boxes", "heatmap", "waterfall", "pareto"] }
+does = "read values, show and hide series, zoom, pan, use the toolbar and the keyboard, read the table and summary, as the components offer them"
+live = "Live measurements: two made-up series, the last 10 s in view, at most 6,000 samples each"
+live_does = "Start data and Stop data, 10, 60 or 600 samples a second, Send late sample, Break the line; Follow or pause"
+statistical_charts = ["Answer times", "Delivery days by region", "Orders against plan, in percent", "Cash in the quarter", "Complaints by cause"]
+requirements = ["GAL-049", "GAL-054"]
+
+[planning_page]
+data = "a project of March and April 2026: two phases with five tasks, two milestones, dependencies of three types, a working calendar, a baseline, three made-up people, one with too much work, and a fixed day as today"
+views = "the pages planning, roadmap, calendar and resources"
+host = ["Accept, at start", "Refuse", "Ask me"]
+does = "on planning: fold, zoom, move, resize, change progress, link and unlink by pointer or keyboard, show the baseline, undo the last change; with Ask me: Accept change and Refuse change answer it; in the others: read, page through time, choose a task"
+requirements = ["GAL-050"]
+
+[documents_page]
+data = "one Markdown document of the repository, examples/gallery/assets/document.md"
+does = "jump by the outline, search, copy, follow a link, which the page only reports"
+requirements = ["GAL-051"]
+
+[workbench_page]
+data = "200 customers with number, name, city, status, orders and target; for each, a history of orders per month and a note"
+panels = ["Records", "Order history", "Note"]
+does = "edit, sort, filter and undo in the grid; select a customer; move, resize, close and restore panels; Filters and columns shows the tools, which in a window narrower than 1000 points take the place of the grid"
+holding = "Hold answers back keeps at most 12 requests, each with Deliver and Fail, outdated ones marked and thrown away when delivered; a failed part offers Retry"
+requirements = ["GAL-052"]
+
+[planned_notice]
+title = "Not built yet"
+body = "Planned: <roadmap items, comma-separated>."
+requirements = ["GAL-007"]
+
+[overview]
+values = ["Crate version", "Rune revision (first 12 characters)", "Platform (operating system and architecture, or Browser)", "Drawing (Metal, Vulkan, DirectX 12, WebGPU, CPU, or Unknown without a window)", "Build (release or debug)"]
+requirements = ["GAL-003"]
+
+# --- Plot page: names of the scenes; the view and its input come from the rendering trial (F-03) ---
+
+[[plot_scene]]
+id = "mixed"
+title = "Line, bars and points"
+data = "200 daily values with a line, bars and points on one time axis"
+[[plot_scene]]
+id = "large"
+title = "100,000 samples"
+data = "one line with 100,000 samples"
+[[plot_scene]]
+id = "candles"
+title = "Candles"
+data = "500 daily candles"
+[[plot_scene]]
+id = "gantt"
+title = "Gantt bars"
+data = "12 tasks in 12 rows over 60 days"
+
+[plot_data]
+seed = "generated with a fixed seed, equal on every platform"
+requirements = ["GAL-004", "GAL-026"]
+
+# The plot view itself has no keyboard control yet; these buttons change the viewport or propose a new span.
+[plot_controls]
+every_scene = ["Zoom in", "Zoom out", "Earlier", "Later", "Reset"]
+gantt = ["Previous task", "Next task", "Move one day earlier", "Move one day later"]
+steps = "zoom the x window by the factor 2 about its centre; Earlier and Later by a quarter of the visible time; Reset shows all data"
+hover_text = "the values of the item under the pointer, or: Nothing under the pointer"
+requirements = ["GAL-004", "GAL-005", "GAL-009"]
+
+[gantt_switch]
+label = "Host accepts changes"
+default = true
+accepted = "Accepted: <task>, <old start> to <new start>"
+rejected = "Rejected: <task> stays at <old start>"
+date_format = "YYYY-MM-DD"
+requirements = ["GAL-005"]
+
+[clip]
+path = "examples/gallery/assets/clip.mp4"
+native_source = "embedded with include_bytes! and played with Player::stream, because an application opened from the Finder does not start in the repository"
+limits = { seconds = 10, bytes = 1000000 }
+format = "H.264, no audio track"
+platforms = ["macos", "wasm32"] # Rune has no Player elsewhere without a media feature
+controls = ["Play", "Pause", "Restart"]
+failure = "This device cannot play the clip."
+requirements = ["GAL-006", "GAL-026"]
+
+[[appearance]]
+id = "light"
+title = "Light"
+kit = "one function of the gallery (GAL-055): rune_kit::Kit::neutral(false).increased_contrast(), then the design layer applied with the stronger edge of its own and the layer's"
+[[appearance]]
+id = "dark"
+title = "Dark"
+kit = "as light, from rune_kit::Kit::neutral(true)"
+
+[accessibility]
+role_names = "as passed to El::role; Runtime::accessibility_json prints radiogroup as radio-group"
+header = { role = "banner" }
+navigation = { role = "list", name = "Pages", inside = "the region navigation named Gallery" }
+navigation_entry = { role = "button", name = "<page or example title>", state = "selected for the open page or example" }
+group_heading = { role = "heading", name = "<group title>" }
+appearance_control = { role = "radiogroup", name = "Appearance" }
+size = { role = "group", name = "Size" }
+tile = { role = "link", name = "<page title>" }
+neighbour = { role = "link", name = "Next page: <title> or Previous page: <title>; a button on a page that fills the window" }
+open_button = { role = "button", name = "Open <example title>" }
+page = { role = "region", name = "<page title>" }
+keys = "Tab and Shift+Tab move through header, search, navigation, options and page; in the navigation, Up and Down open the page or example above or below; Left and Right change the appearance"
+requirements = ["GAL-009", "GAL-011", "GAL-012"]
+
+[snapshots]
+folder = "target/gallery/snapshots"
+file = "<page id>-<appearance id>.png"
+size = "1200x800 at scale 1"
+requirements = ["GAL-013"]
+
+# --- Recordings ---
+
+[recording]
+format = "JSON Lines, UTF-8: one JSON object per line, each with the fields type and t"
+time = "t is seconds since the recording began, with 4 decimals; durations end in _ms, with 3 decimals"
+names = "a key is the field name without the text in parentheses; every listed key is always present"
+redaction = "in panic messages and video reasons, every word that contains / or \\ is replaced by <path>"
+indicator = "Recording <minutes>:<seconds>, in the header"
+limits = { minutes = 15, megabytes = 30, rule = "1 MB = 1,000,000 bytes; the line that would pass a limit is not written, the end line follows; the gallery stays open" }
+file_name = "gallery-<UTC YYYY-MM-DDTHHMMSSZ>.jsonl"
+mac_file = "target/gallery/recordings/<file_name>, as an absolute path"
+mac_host = "<hw.model>; <chip>; <memory> GB; macOS <version>; <resolution of the main display>"
+source = "App::on_frame_encoded for frames, App::on_frame_observation_when for GPU times, AppHandle::gpu_adapter_info for the graphics adapter, procwatch for processor time, memory and system version, web_sys Navigator for the browser"
+requirements = ["GAL-031", "GAL-033", "GAL-036", "GAL-037", "GAL-038", "GAL-039", "GAL-041"]
+
+[[recording.option]]
+name = "--record <file>"
+does = "records to a new file; its folder must exist"
+[[recording.option]]
+name = "--standard-test"
+does = "plays the standard test; only with --record"
+[[recording.option]]
+name = "--host <text>"
+does = "describes the computer in the start line, at most 200 characters, written as given; only with --record"
+
+# Browser only (GAL-032).
+[recording.controls]
+switch = "Record: on starts a recording, off ends it"
+buttons = ["Run standard test", "Save recording"]
+place = "at the foot of the navigation; in a footer while that is hidden"
+save = "Tx::pick_save_file with file_name, then the async FileHandle::write, run with web_sys::js_sys::futures::spawn_local; never write_bytes, which needs JSPI. A failure is shown as text and keeps the recording. Enabled while an ended recording is kept; a new recording replaces it"
+keys = "recording/switch, recording/standard-test, recording/save"
+
+[[recording.line]]
+type = "start"
+fields = ["format (1)", "started_at (UTC)", "crate_version", "rune_rev (12 characters)", "profile", "standard_test (true or false)", "platform (operating system and architecture, or browser)", "system (version of the operating system, or the browser's user agent)", "host (text of --host)", "processors", "drawing (as on the overview)", "adapter (name of the graphics adapter)", "driver", "window (width and height in points)", "scale", "start_ms (from the start of main to the first drawn frame)"]
+[[recording.line]]
+type = "frame"
+fields = ["seq", "outcome (drawn, unchanged or skipped)", "skipped (reason)", "gap_ms (since the start of the drawn frame before)", "update_ms", "encode_ms", "input_ms (from input to frame)", "refresh_hz", "draw_calls", "passes"]
+note = "one line per report of App::on_frame_encoded"
+[[recording.line]]
+type = "gpu-time"
+fields = ["seq", "gpu_ms"]
+note = "from FrameObservation::GpuTime; arrives after its frame; none where the device has no timestamps"
+[[recording.line]]
+type = "sample"
+fields = ["cpu_s (processor time since the recording began)", "memory_mb (footprint on macOS, else resident; 1 MB = 1,000,000 bytes)", "memory_peak_mb (highest memory_mb of the samples)"]
+note = "once per second; native only"
+[[recording.line]]
+type = "event"
+fields = ["name", "data (object)"]
+[[recording.line]]
+type = "end"
+fields = ["reason (stopped, closed, test-complete or limit)", "summary"]
+
+# What an agent needs to follow what happened (GAL-034).
+[recording.event] # name = shape of data
+page = "{page}; also once at the start, for the page then shown"
+appearance = "{appearance}; also once at the start"
+control = "{scene, label}"
+viewport = "{scene, x: [start, end], y: [start, end]}; at most 10 per second and scene, and always the last one"
+hover = "{scene, layer}, layer null for nothing; at most 10 per second"
+proposal = "{scene, item, old: [start, end], new: [start, end], accepted: true or false}"
+video = "{action: play, pause, restart, ended or failed, reason: text or null}"
+window = "{width, height, scale}"
+drawing = "{drawing, adapter, driver}, when the renderer changed, for example from CPU to WebGPU"
+step = "{step}"
+error = "{code}: ModelError::code of a plot, or clip_failed"
+panic = "{message, file (name only), line}; native only"
+
+[recording.summary]
+per_page = ["page", "seconds", "drawn", "skipped", "work_p50_ms", "work_p95_ms", "work_p99_ms", "gap_p50_ms", "gap_p95_ms", "gap_p99_ms", "slow", "fps"]
+per_step = "the same fields, with step instead of page"
+shape = "{pages: [per_page], steps: [per_step], cpu_percent, memory_peak_mb, errors}; steps is empty without a standard test; one entry per page or step, in the order of the first visit, all visits together"
+seconds = "time between the event that began the page or step and the next such event or the end, 3 decimals"
+missing = "a frame without update_ms or encode_ms has no work value; a percentile without values is null"
+work = "update_ms + encode_ms of a drawn frame"
+gap = "gap_ms of a drawn frame. The first drawn frame after an event page or step has no gap that counts. Outside the steps of standard_test.moving, a gap above 250 ms is a rest and does not count either."
+percentile = "nearest rank: position ceil(p / 100 * n), counting from 1, of the n values, ascending"
+slow = "drawn frames with a gap that counts and is above 25 ms"
+fps = "1000 * number of gaps that count / their sum, one decimal; null without one"
+whole = ["cpu_percent (100 * processor time / wall time; above 100 with several busy cores)", "memory_peak_mb", "errors (number of error and panic events)"]
+
+# The same on every platform. Moves depend only on the time since the step began, once per frame. Each step
+# starts with all data in view.
+[standard_test]
+moves = "s runs from 0 to 1 in each second. 1: set_viewport with the x window about its centre, width = all * 4^(-s). 2: that window moved right by s * half its width. 3: back. 4: the reverse of 1. 5: PlotInput::Hover at x = s * plot width, half height. y stays. A step ends on time even if no frame is drawn"
+steps = [
+  { id = "idle", page = "overview", seconds = 3, does = "nothing; shows whether the gallery rests" },
+  { id = "mixed", page = "plot", seconds = 5, does = "moves on the scene mixed" },
+  { id = "large", page = "plot", seconds = 5, does = "moves on the scene large" },
+  { id = "candles", page = "plot", seconds = 5, does = "moves on the scene candles" },
+  { id = "gantt", page = "plot", seconds = 5, does = "moves on the scene gantt" },
+  { id = "video", page = "video", seconds = 5, does = "plays the clip; left out where clip.platforms does not name the platform" },
+]
+moving = ["mixed", "large", "candles", "gantt"]
+requirements = ["GAL-035"]
+
+# Public in the gallery for its tests (GAL-040). Times are seconds since the start of the recording.
+[[recording.item]]
+rust = "pub struct Frame { pub t: f64, pub seq: u64, pub outcome: Outcome, pub gap_ms: Option<f64>, pub update_ms: Option<f64>, pub encode_ms: Option<f64>, pub input_ms: Option<f64>, pub refresh_hz: Option<f64>, pub skipped: Option<String>, pub draw_calls: Option<u64>, pub passes: Option<u64> }"
+[[recording.item]]
+rust = "pub fn redact(text: &str) -> String"
+note = "applies redaction"
+[[recording.item]]
+rust = "pub enum Outcome { Drawn, Unchanged, Skipped }"
+[[recording.item]]
+rust = "pub enum Reason { Stopped, Closed, TestComplete, Limit }"
+[[recording.item]]
+rust = "pub struct Recorder"
+methods = [
+  "pub fn new(standard_test: bool, host: Option<String>) -> Recorder",
+  "pub fn start(&mut self, values: serde_json::Map<String, serde_json::Value>)",
+  "pub fn frame(&mut self, frame: Frame)",
+  "pub fn sample(&mut self, t: f64, cpu_s: Option<f64>, memory_mb: Option<f64>, memory_peak_mb: Option<f64>)",
+  "pub fn gpu_time(&mut self, t: f64, seq: u64, gpu_ms: f64)",
+  "pub fn event(&mut self, t: f64, name: &str, data: serde_json::Value)",
+  "pub fn end(&mut self, t: f64, reason: Reason)",
+  "pub fn text(&self) -> String",
+  "pub fn ended(&self) -> bool",
+]
+note = "text is everything recorded so far; the start line holds null where a test gives no value; frame and event after the end do nothing; the event page sets the page, and the event step the step, of the frames that follow; reaching a limit ends the recording; start fills fields of the start line and is called at most once, before any other line; new sets format, standard_test and host"
+
+# --- Browser build ---
+
+[web]
+script = "scripts/build-web.sh"
+folder = "target/gallery/web"
+address = "http://localhost:8000"
+tools = ["wasm-bindgen of the version in Cargo.lock", "python3 3.11 or newer", "Rust target wasm32-unknown-unknown"]
+builder = "scripts/web-build.sh of the pinned Rune revision, found through cargo metadata"
+output = "web ok: target/gallery/web, <size> MB (<size> MB with gzip), Rune <12 characters>"
+requirements = ["GAL-027", "GAL-028"]
+
+# --- Script for the Mac ---
+
+[macos]
+script = "scripts/build-macos.sh"
+build_folder = "target/macos"
+architecture = "the Mac's own"
+profile = "release"
+toolchain = "checked with rustup toolchain list; cargo runs with RUSTUP_TOOLCHAIN=<version>, so that rustup installs nothing"
+requirements = ["GAL-018", "GAL-022"]
+
+[[macos.command]]
+name = "check"
+does = "prints the Mac's chip, memory, macOS version and display, then checks all prerequisites"
+[[macos.command]]
+name = "web"
+does = "serves and opens the browser gallery"
+[[macos.command]]
+name = "gallery"
+does = "builds target/gallery/macos/Gallery.app and prints: macos ok: <path>, Rune <12 characters>, <seconds> s; open it with: open <path>"
+[[macos.command]]
+name = "record [--standard-test]"
+does = "builds the application as gallery does, starts it with a recording and prints: recording ok: <path>"
+[[macos.command]]
+name = "trial"
+does = "builds the measuring program of the rendering trial (F-03) and prints the command that runs it"
+
+[[macos.prerequisite]]
+name = "macOS"
+needed_by = "all"
+fix = "Run this script on the Mac, in Terminal, not in the container."
+[[macos.prerequisite]]
+name = "Xcode command line tools"
+needed_by = "check, web, gallery, record, trial"
+fix = "xcode-select --install"
+[[macos.prerequisite]]
+name = "python3"
+needed_by = "check, web"
+fix = "xcode-select --install"
+[[macos.prerequisite]]
+name = "rustup"
+needed_by = "check, gallery, record, trial"
+fix = "curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh, then open a new Terminal window"
+[[macos.prerequisite]]
+name = "the Rust version of rust-toolchain.toml"
+needed_by = "check, gallery, record, trial"
+fix = "rustup toolchain install <version> --target wasm32-unknown-unknown"
+[[macos.prerequisite]]
+name = "15 GB of free disk space"
+needed_by = "check, gallery, record, trial"
+fix = "free some space, then run this again"
+
+[macos.output]
+present = "  ok       <name>"
+missing = "  MISSING  <name>, then on the next line: Fix: <fix>"
+ready = "Ready. Nothing else to install."
+exit = { pass = 0, fail = 1, usage = 2 }
+requirements = ["GAL-019", "GAL-020", "GAL-021"]
+
+[macos.bundle]
+path = "target/gallery/macos/Gallery.app"
+info_plist = { CFBundleName = "rune-kit-extended Gallery", CFBundleIdentifier = "work.projectious.rune-kit-extended.gallery", CFBundleExecutable = "gallery", CFBundlePackageType = "APPL", NSHighResolutionCapable = true }
+signing = "ad hoc, by the Mac's linker; not for distribution"
+requirements = ["GAL-018"]
