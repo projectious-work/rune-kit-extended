@@ -5,9 +5,8 @@ Measurements that count as evidence for `rune-kit-extended-architecture@v2` (`RK
 
 ## Reference desktop
 
-MacBook Air, 15-inch, M2, 2023 (`Mac14,15`), Apple M2, 16 GB, built-in display at its default refresh
-rate. macOS version, resolution, refresh rate and scale: to be completed from the first evidence
-session's results, before its rows are added (`RKA-048`).
+MacBook Air, 15-inch, M2, 2023 (`Mac14,15`), Apple M2, 16 GB, built-in display. In the first evidence
+session of 2026-12-25: macOS 27.3.1, 1710 x 1107 points at 60 Hz, scale 2.0 (`RKA-048`).
 
 ## Frame-time harness
 
@@ -27,13 +26,21 @@ times, and reads Rune's frame log, which needs the feature `frame-profile`.
 
 ## Frame times
 
-No evidence session yet: only the reference desktop can give one. Each will add its rows, its uptime, a
-link to its results file (`docs/performance/rendering-trial-<date>.toml`) and a verdict line:
-`Verdict <date>: within target: <ids>; not within target: <ids or none>; no target: chart-history.`
-When a workload is not within target, the line adds: ADR-0004 is to be reopened before F-10 starts.
+Each evidence session on the reference desktop adds its rows, its uptime, a link to its results file and a
+verdict line. When a workload is not within target, the line adds: ADR-0004 is to be reopened before F-10 starts.
 
 | date | Rune revision | workload | frames/s | p50 ms | p95 ms | p99 ms | CPU % | memory MB | cold start ms | warm start ms | within target |
 |---|---|---|---|---|---|---|---|---|---|---|---|
+| 2026-12-25 | 6e57ad774e94 | chart-hover | 60.0 | 2.50 | 3.29 | 3.44 | 27.8 | 92.7 | 195.37 | 100.57 | yes |
+| 2026-12-25 | 6e57ad774e94 | chart-zoom | 59.9 | 4.38 | 5.35 | 5.82 | 36.4 | 85.9 | 195.37 | 100.57 | yes |
+| 2026-12-25 | 6e57ad774e94 | candles-live | 60.0 | 3.05 | 3.66 | 3.91 | 27.4 | 78.2 | 195.37 | 100.57 | yes |
+| 2026-12-25 | 6e57ad774e94 | gantt-drag | 60.0 | 2.51 | 3.38 | 3.69 | 24.8 | 78.9 | 195.37 | 100.57 | yes |
+| 2026-12-25 | 6e57ad774e94 | chart-history | 59.7 | 4.20 | 7.07 | 9.38 | 32.6 | 130.0 | 195.37 | 100.57 | no target |
+
+Session 2026-12-25: uptime 3,037 minutes, [results](performance/rendering-trial-2026-12-25.toml).
+
+Verdict 2026-12-25: within target: chart-hover, chart-zoom, candles-live, gantt-drag; not within target: none; no
+target: chart-history.
 
 ### Rehearsals in the container, not evidence: rows with the same columns
 

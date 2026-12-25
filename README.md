@@ -8,8 +8,8 @@
 > [!IMPORTANT]
 > **Project status: not released yet.** The components of the table below are built
 > and tested headless on Linux, and the [gallery](docs/gallery.md) shows them. Their
-> interfaces can still change. Speed on a real desktop has not been measured, and
-> nothing is published on crates.io. The
+> interfaces can still change. Charts and Gantt bars draw at 60 frames per second on
+> the [reference desktop](docs/performance.md). Nothing is published on crates.io. The
 > [capability matrix](docs/capability-matrix.md) says what is complete and what is partial.
 
 Rune Kit already provides a broad set of components: inputs, virtualized
