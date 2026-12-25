@@ -235,7 +235,7 @@ messages! {
     /// The handle that moves a panel; knows `{title}`.
     dashboard_move: "Move {title}",
     /// What the move handle does, as its hint.
-    dashboard_move_hint: "Arrow keys move the panel; with Shift they split the neighbor",
+    dashboard_move_hint: "Drag to move the panel, or use the arrow keys; with Shift they split the neighbor",
     /// The button that closes a panel; knows `{title}`.
     dashboard_close: "Close {title}",
     /// The button that brings a closed panel back; knows `{title}`.

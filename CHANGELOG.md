@@ -11,6 +11,11 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Documentation: new pages for reference and troubleshooting. Pages that still called the library unreleased are
   corrected.
 
+### Fixed
+
+- A dashboard panel can be dragged by the move handle in its header, not only by the rest of the header. The hint of the
+  handle now names dragging too.
+
 ## [0.1.0] - 2026-12-25
 
 The first release, for developers who build data-intensive applications with Rune. It brings data grids, charts,
