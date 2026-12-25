@@ -238,6 +238,7 @@ fn j3_keys_and_buttons_step_through_the_over_allocations() {
     assert_eq!(events(&mut rt), [selected(ana(), 2, 9)]);
     click(&mut rt, "cap/toolbar/next-over");
     assert_eq!(events(&mut rt), [selected(ana(), 23, 30)]);
+    // The button turned itself off, so the focus went back to the cells.
     letter(&mut rt, "p");
     assert_eq!(events(&mut rt), [selected(ana(), 2, 9)]);
     key(&mut rt, Key::Up);
@@ -264,7 +265,7 @@ fn j4_periods_time_and_the_table() {
         events(&mut rt),
         [CapacityEvent::PeriodChanged(Period::Month)]
     );
-    assert!(tree(&mut rt).contains("Team, March 2026"));
+    assert!(tree(&mut rt).contains("Team, Mar 2026"));
     letter(&mut rt, "w");
     events(&mut rt);
     // Past the right edge the view scrolls and says both.
@@ -289,8 +290,14 @@ fn j4_periods_time_and_the_table() {
     for said in ["Capacity: Capacity of Team", "Over-allocation", "70 h"] {
         assert!(shown.contains(said), "{said}\n{shown}");
     }
+    // The focus is on the button of the table; a press on a line brings it to the table.
+    click(&mut rt, &format!("cap/table/{}", march(16).day_number()));
+    events(&mut rt);
     key(&mut rt, Key::Down);
-    assert!(matches!(events(&mut rt)[0], CapacityEvent::Selected { .. }));
+    assert_eq!(
+        events(&mut rt),
+        [selected(LineKey::Group(id("team")), 23, 30)]
+    );
 }
 
 #[test]

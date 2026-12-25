@@ -385,6 +385,17 @@ fn centre(rt: &Runtime<App>, key: &str) -> (f32, f32) {
     rt.find(key).unwrap_or_else(|| panic!("{key} is not shown"))
 }
 
+/// The middle of the lower edge of an element, inside it.
+#[allow(clippy::cast_possible_truncation)]
+fn foot(rt: &mut Runtime<App>, key: &str) -> (f32, f32) {
+    let tree: Value = serde_json::from_str(&rt.accessibility_json().to_string()).unwrap();
+    let mut nodes = Vec::new();
+    walk(&tree, &mut nodes);
+    let found = nodes.iter().find(|n| n["key"] == key).unwrap();
+    let [x, y, width, height] = [0, 1, 2, 3].map(|at| found["bounds"][at].as_f64().unwrap() as f32);
+    (x + width / 2.0, y + height - 2.0)
+}
+
 fn drag(rt: &mut Runtime<App>, from: &str, to: (f32, f32)) {
     let from = centre(rt, from);
     rt.pointer_down(from.0, from.1);
@@ -397,13 +408,17 @@ fn drag(rt: &mut Runtime<App>, from: &str, to: (f32, f32)) {
         rt.frame(1.0 / 60.0);
     }
     rt.pointer_up(to.0, to.1);
-    settle(rt);
+    // The lists glide to their new places.
+    for _ in 0..15 {
+        settle(rt);
+    }
 }
 
 #[test]
 fn j4_fields_move_by_dragging() {
     let mut rt = run(app());
-    let columns = centre(&rt, "sales/fields/columns");
+    // Below the last field of the list, onto the list itself: at its end.
+    let columns = foot(&mut rt, "sales/fields/columns");
     drag(&mut rt, "sales/fields/field/city/handle", columns);
     let events = taken(&mut rt);
     let [PivotEvent::LayoutChanged(l)] = events.as_slice() else {
@@ -503,7 +518,10 @@ fn pvt020_headers_stay_and_only_near_cells_are_built() {
             ..Mods::default()
         },
     );
-    settle(&mut rt);
+    // The view glides to the corner.
+    for _ in 0..15 {
+        settle(&mut rt);
+    }
     let lines = rt.state.pivot.pivot().count();
     assert_eq!(lines, 20_000);
     let cells = names(&mut rt, "grid-cell");
@@ -537,10 +555,10 @@ fn pvt028_what_stands_in_place_of_an_empty_table() {
     let mut l = layout();
     l.measures.clear();
     let mut rt = run(app_of(sales(), l));
-    assert_eq!(
-        names(&mut rt, "status"),
-        ["Add a field to the values to see numbers"]
-    );
+    // Beside the live region of the runtime, which has no name.
+    let mut said = names(&mut rt, "status");
+    said.retain(|name| !name.is_empty());
+    assert_eq!(said, ["Add a field to the values to see numbers"]);
     assert!(names(&mut rt, "grid").is_empty());
 }
 

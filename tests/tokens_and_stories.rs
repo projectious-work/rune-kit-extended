@@ -452,6 +452,7 @@ fn rka052_the_views_have_their_stories() {
         .collect();
     let mut want = vec![
         "planning.resources.day",
+        "planning.capacity.week",
         "planning.calendar.month",
         "planning.roadmap.month",
         "planning.network.default",

@@ -368,6 +368,11 @@ fn buttons<S: 'static>(link: &Ties<S>, state: &CapacityState, kit: &Kit, live: b
         let id = key(name);
         out.push(button(kit, label, id, None, on, move |s: &mut S, tx| {
             over(&link, s, forward, tx);
+            // The last one turns the button off; the keys must not end there with it.
+            let state = (link.get)(s);
+            if state.next_over(forward, link.first).is_none() {
+                tx.focus(format!("{}/grid", state.key), true);
+            }
         }));
     }
     if link.today.is_some() {
