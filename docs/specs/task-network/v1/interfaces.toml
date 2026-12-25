@@ -1,0 +1,36 @@
+# Interface catalog of task-network (feature v1). All items are additive.
+catalog_version = 1
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v3/interfaces.toml"
+plan_catalog = "docs/specs/gantt-view/v1/interfaces.toml"
+feature = "planning"
+
+[limits]
+tasks = 2000
+dependencies = 8000
+crossing_passes = 4
+
+[model_plan]
+type = "Network"
+methods = ["new(&Plan) -> Result<Network, ModelError>", "critical_only(&Plan, &Critical) -> Result<Network, ModelError>", "nodes() -> &[NetworkNode { task, layer, row }]", "links() -> &[NetworkLink { dependency, from, to }]", "node_of(task) -> Option<usize>", "route(link, &NetworkFrame) -> Vec<[f32; 2]>", "rect(node, &NetworkFrame) -> [f32; 4]", "size(&NetworkFrame)", "layers()", "rows()", "layer(n) -> Range<usize>", "outgoing(node)", "incoming(node)", "nodes_in(layers, rows)", "links_in(layers)", "critical_steps(&Plan, &Critical) -> Vec<NetworkStep::{Node, Link}>"]
+frame = "NetworkFrame { node: [f32; 2], gap: [f32; 2] }"
+critical = "Critical { tasks: BTreeSet<Id>, links: BTreeSet<Id> }"
+constants = ["MOST_NETWORK_TASKS", "MOST_NETWORK_LINKS"]
+
+[view_planning]
+state = "NetworkState::new(key, Plan, Zone) -> Result<NetworkState, ModelError>"
+state_methods = ["set_plan(Plan) -> Result<(), ModelError>", "set_critical(Critical) -> Result<(), ModelError>: unknown_id", "plan()", "critical()", "current() -> Option<&Id>", "go_to(&Id) -> bool", "selected() -> Option<&NetworkItem>", "select(Option<NetworkItem>) -> bool", "zoom() -> f32", "critical_only() -> bool", "listed() -> bool", "fit() -> bool"]
+view = "NetworkView::new(name, get, get_mut) with data(Loadable), format_date, on_event, build(&S, &Kit)"
+item = "NetworkItem::{Task(Id), Link(Id)}"
+
+[events]
+type = "NetworkEvent"
+variants = ["Selected(Option<NetworkItem>)", "Activated(NetworkItem)", "ViewChanged", "FilterChanged(bool)", "ListChanged(bool)"]
+
+[keys]
+network = "Right, Left: from a task to its first outgoing or incoming link, from a link to the task there. Up, Down: the other links of the task left behind, or the box above or below. Home, End: first and last box. Shift+arrows: pan. +, -: zoom. F: fit. O: critical only. N, P: next and previous critical. L: list. Enter: Activated. Escape: clear the selection. In the list the arrows belong to its buttons"
+
+[stories]
+ids = ["planning.network.default"]
+
+[message_fields]
+fields = "every field of Messages that starts with network_; the view shares gantt_* texts of tasks and dependencies"
