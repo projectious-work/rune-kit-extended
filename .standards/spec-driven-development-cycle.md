@@ -30,7 +30,9 @@ cycle. The agent:
    `v1`, if none exists) on its own `spec/` branch and freezes it; the owner's
    request approves its content, the squash merge follows the
    [Git standard](git-branching-and-releases.md#approval-and-merge-authority),
-   and the version must still be test-ready;
+   and the version must still be test-ready. The author compares its answers and
+   summary with the contract (`SDD-051`), and the page accompanies the request to merge
+   (`SDD-052`);
 2. implements the change against that version, with the affected tests, on a
    `feat/` or `fix/` branch;
 3. decides open details with sensible defaults and lists them afterwards.
@@ -103,7 +105,9 @@ For changes to the product concept or architecture, see `SPL-006`.
 **SDD-017** Owner decisions a specification depends on are made here, not
 during implementation. While drafting, the agent asks why each requested attribute
 matters until the owner's goal is clear (*Laddering (Interview Technique)*),
-batching the questions per round, and records that goal in `overview.md`.
+batching the questions per round, and records that goal under `Goal` in
+`overview.md`. The options that were weighed and the plan stand in the summary, if the
+answers bring them (`SPL-066`).
 
 **SDD-018** A specification version that is not **test-ready**, as the
 [layout standard](specification-layout-and-lifecycle.md#lifecycle) defines it,
@@ -117,8 +121,8 @@ documentation, test level, external dependency, and implementation order.
 Quality requirements name their *ISO/IEC 25010* characteristic.
 
 **SDD-020** Produce a traceability matrix that maps every normative requirement to planned
-work, expected evidence, and verification method (end-to-end journey, unit or
-component test, or visual check). End-to-end journeys cover main paths and
+work, expected evidence, and test layer. The method and the proof of each requirement
+come from `Verification` in `journeys.md` (`SPL-060`). End-to-end journeys cover main paths and
 security-critical cases; everything else uses lower test layers (*Testing
 Pyramid*).
 
@@ -183,6 +187,14 @@ routing is recorded the same way.
 **SDD-029** The reviewer also confirms that every specification version in
 the baseline is test-ready.
 
+**SDD-051** The reviewer compares the answers, the summary, and the views with the
+contract: every answer is right, every promise is kept by the requirements it cites,
+`What you decide` is complete (`SPL-054`), pictures of the state before and of the options
+are there where they are needed (`SPL-057`, `SPL-067`), and nothing goes beyond the
+contract. A wrong no hides a part from the person who approves; it blocks the freeze. A
+change of a theme (`UID-044`) is reviewed like a change of a contract, its typefaces and
+its logo included.
+
 **SDD-030** Each normative requirement is classified:
 
 ```text
@@ -207,6 +219,31 @@ the reviewed specification versions, which are then frozen as the
 cycle record holds their `<slug>@v<N>` references; both tracks (`SDD-034`) start
 from the commit that carries all their tags. Baselining makes changes
 visible; it does not prohibit learning.
+
+### The page for the approval
+
+- **SDD-052** An agent that asks a person to review or approve specification versions
+  hands over one HTML page for all of them, made by
+  `python3 .standards/standards.py spec-page <slug>@v<N>...` (in the standards repository
+  `python3 scripts/standards.py`) from a work tree in which they are committed and
+  unchanged; `--findings <file>` adds the result of the review. The versions stand in the
+  order in which the person should read them. The message says in the language of the
+  reader what the contract is about, what changes, and what is to be approved. If that is
+  not `writing.language`, the agent adds a translation of each `summary.md` with
+  `--translation <slug>@v<N>:<language>=<file>`.
+- **SDD-053** Where the environment offers private pages on which the reader can comment,
+  the agent SHOULD hand over the page there and answers each comment with a change or a
+  reason. The service must be allowed to receive the class of the repository (`SDC-026`),
+  and only people who may read the repository have access. Otherwise the agent hands over
+  the file. It deletes the page there when the version is frozen or dropped.
+- **SDD-054** The request names the fingerprint of each version, which the page shows: the
+  SHA-256 of the `FREEZE.sha256` that a freeze of this content writes. The agent records
+  the approval with these fingerprints in the pull request. If the content changes
+  afterwards, other than `status` and `FREEZE.sha256`, it makes a new page and asks again.
+  After the freeze it compares `sha256sum FREEZE.sha256` with the approved fingerprint.
+- **SDD-055** A person approves in any words, also without opening the page. The page does
+  not change the approval rules of the
+  [Git standard](git-branching-and-releases.md#approval-and-merge-authority).
 
 ## 6. Implement in controlled waves
 
@@ -367,9 +404,9 @@ accepted baseline changes, gap closures, and completion approval.
 
 ## Agent briefing
 
-> Baseline frozen, test-ready feature versions and their `basis`; concept or
-> architecture changes come first. Map each normative requirement, plan, and
-> review independently. For user-facing behavior, write acceptance tests in a
-> fresh session from the specifications only; implement in parallel without
-> seeing them; loop until all pass. Verify against the same baseline. No
-> requirement changes silently; small changes first freeze the next version.
+> Baseline frozen, test-ready feature versions and their `basis`; concept or architecture first.
+> Map each requirement, plan, and review independently. Ask for approval with one page from
+> `spec-page` and the fingerprints. For user-facing behavior, write acceptance tests in a fresh
+> session from the specifications only; implement in parallel without seeing them; loop until all
+> pass. Verify against the same baseline. No requirement changes silently; small changes first
+> freeze the next version.

@@ -29,6 +29,26 @@ follow the [application security scale](application-security.md#security-review-
 - **SSC-004** Dependency updates MUST include the relevant tests, advisory
   review, and changelog or migration review. An upgrade is merged only when
   the tests pass on the upgraded versions.
+- **SSC-031** A new version of a dependency, direct or transitive, MUST have
+  been public for at least **7 days** before it enters a manifest or lockfile,
+  because malicious releases are often found within days.
+  - The package manager and the update service of the repository host enforce
+    the wait where they support it. Otherwise the release date is checked in
+    the pull request.
+  - A version that fixes a known vulnerability of the version in use is taken
+    without waiting. The pull request names the advisory.
+  - The company's own packages are exempt. Repositories MAY set a longer wait.
+- **SSC-032** Before a new dependency is added, the person or agent MUST look it
+  up in the registry and confirm that:
+  - a package with exactly this name exists;
+  - its publisher and its linked source repository belong to the intended
+    project; and
+  - its age, releases, and use fit that project.
+
+  A name that a model, a web page, or a skill suggests is not evidence, because
+  models invent package names and attackers register them. The pull request
+  records the result. A package that fails the check is not installed, not even
+  as a trial.
 - **SSC-006** Vendored source, fonts, media, binaries, and generated bundles
   MUST retain their licence, required notices, and provenance.
 
@@ -128,7 +148,7 @@ Supported dependency versions are tested in the release test matrix
   languages, frameworks, runtimes, and base images in their stack.
 - **SSC-028** A known vulnerability in released or deployed code MUST be
   fixed or mitigated within these deadlines, counted from the day it
-  becomes known:
+  becomes known (settings `security.fix_days.<severity>`):
 
   | Severity | Deadline |
   |---|---|
@@ -141,8 +161,9 @@ Supported dependency versions are tested in the release test matrix
   (`SEC-023`) before the deadline; at its expiry the finding is fixed,
   mitigated, or re-accepted.
 
-- **SSC-029** Repositories MAY tighten these deadlines and MUST NOT loosen
-  them.
+- **SSC-029** Repositories MAY tighten these deadlines in `standards.toml`
+  and MUST NOT loosen them without an exception to `SSC-028`
+  ([layered settings](application-profiles.md#layered-settings), `PRF-040`).
 
 ## Retired rules
 
@@ -150,9 +171,9 @@ Supported dependency versions are tested in the release test matrix
 
 ## Agent briefing
 
-> Every direct dependency has a purpose; applications pin it in a committed
-> lockfile, libraries declare ranges; test upgrades. Check licences against the
-> table, except programs users get from their producer. Dependency alerts and
-> updates are host settings; static security analysis runs locally on pull
-> requests; no CI. Published artifacts ship an SBOM, checksums, and signatures or
-> attestations; verify them once published. Fix vulnerabilities within the deadlines.
+> Every direct dependency has a purpose; applications commit a lockfile,
+> libraries declare ranges; test upgrades. New versions wait 7 days, security
+> fixes do not. Look up a new package in its registry before installing it. Check
+> licences against the table. Alerts and updates are host settings; static
+> security analysis runs locally; no CI. Artifacts ship an SBOM, checksums, and
+> signatures or attestations; verify them once published. Fix vulnerabilities in time.
