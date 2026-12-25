@@ -1,0 +1,6 @@
+slug = "color-themes"
+kind = "feature"
+version = 1
+status = "draft"
+basis = ["rune-kit-extended-architecture@v4"]
+roadmap = ["F-59"]
