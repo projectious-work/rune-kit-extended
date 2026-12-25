@@ -122,6 +122,11 @@ const GANTT: [&str; 4] = [
 
 type Rt = Runtime<Gallery>;
 
+/// How many pages a test opens in one run. Rune `6e57ad7` loses parts of its tree after some longer
+/// walks and stops debug builds there (`TreeState::rollback_undo` masks the wrong word of
+/// `parked_bits`). One run for all pages is right again once Rune is corrected.
+const WALK: usize = 8;
+
 fn settle(rt: &mut Rt) {
     for _ in 0..3 {
         rt.frame(1.0 / 60.0);
@@ -129,7 +134,7 @@ fn settle(rt: &mut Rt) {
 }
 
 /// Tall enough that every line of the navigation is inside the window.
-const HEIGHT: f32 = 1200.0;
+const HEIGHT: f32 = 1320.0;
 /// Tall enough that every scene of the plot page is laid out inside the window.
 const PLOT_HEIGHT: f32 = 4000.0;
 
@@ -398,8 +403,11 @@ fn gal002_navigation_lists_the_pages_in_order_with_the_start_page_selected() {
 /// other.
 fn every_page_renders_in(appearance: &str) {
     let mut rt = gallery();
-    click(&mut rt, &format!("appearance/{appearance}"));
-    for (id, title) in PAGES {
+    for (at, (id, title)) in PAGES.into_iter().enumerate() {
+        if at % WALK == 0 {
+            rt = gallery();
+            click(&mut rt, &format!("appearance/{appearance}"));
+        }
         click(&mut rt, &format!("nav/{id}"));
         assert_only_page(&rt, id, title);
         assert!(names(&rt, "list").iter().any(|n| n == "Pages"));
@@ -851,17 +859,19 @@ fn gal040_accepted_and_rejected_proposals_are_recorded() {
 
 #[test]
 fn gal041_a_recording_of_the_gallery_holds_no_path() {
-    let mut rt = gallery();
-    start_recording(&mut rt);
-    for (id, _) in PAGES {
-        click(&mut rt, &format!("nav/{id}"));
-    }
-    let text = rt.state.recording_text().expect("a recording");
-    assert!(
-        !text.contains(env!("CARGO_MANIFEST_DIR")),
-        "the source folder"
-    );
-    for line in recording(&rt) {
-        assert!(line["type"].is_string() && line["t"].is_number(), "{line}");
+    for pages in PAGES.chunks(WALK) {
+        let mut rt = gallery();
+        start_recording(&mut rt);
+        for (id, _) in pages {
+            click(&mut rt, &format!("nav/{id}"));
+        }
+        let text = rt.state.recording_text().expect("a recording");
+        assert!(
+            !text.contains(env!("CARGO_MANIFEST_DIR")),
+            "the source folder"
+        );
+        for line in recording(&rt) {
+            assert!(line["type"].is_string() && line["t"].is_number(), "{line}");
+        }
     }
 }

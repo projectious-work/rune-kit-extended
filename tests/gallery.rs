@@ -251,11 +251,19 @@ fn write(folder: &PathBuf, name: &str, bytes: &[u8]) {
     std::fs::write(folder.join(name), bytes).unwrap();
 }
 
+/// How many pages a test opens in one run. Rune `6e57ad7` loses parts of its tree after some longer
+/// walks and stops debug builds there (`TreeState::rollback_undo` masks the wrong word of
+/// `parked_bits`). One run for all pages is right again once Rune is corrected.
+const WALK: usize = 8;
+
 #[test]
 fn every_page_renders_in_every_appearance_with_its_roles_and_names() {
     for appearance in Appearance::ALL {
         let mut rt = run(appearance == Appearance::Dark);
-        for page in PAGES {
+        for (at, page) in PAGES.into_iter().enumerate() {
+            if at % WALK == 0 {
+                rt = run(appearance == Appearance::Dark);
+            }
             shows(&mut rt, page);
             let region = format!("page/{}", page.id());
             assert!(rt.find(&region).is_some(), "{region}");
