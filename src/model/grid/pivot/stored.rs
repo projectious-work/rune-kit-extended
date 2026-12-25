@@ -141,8 +141,11 @@ impl Serialize for PivotLayout {
 impl<'de> Deserialize<'de> for PivotLayout {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<PivotLayout, D::Error> {
         use serde::de::Error;
-        let unsupported =
-            |version| D::Error::custom(format!("schema version {version} is not supported"));
+        let unsupported = |version: u32| {
+            D::Error::custom(format_args!(
+                "unsupported_version {version} of a stored pivot layout"
+            ))
+        };
         match Stored::deserialize(deserializer)? {
             Stored::Known(layout) if layout.schema_version == VERSION => layout
                 .read()

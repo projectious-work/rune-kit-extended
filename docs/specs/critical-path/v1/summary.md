@@ -23,6 +23,7 @@ to hold, and how much room the others have. The network of tasks shows the resul
 |---|---|
 | The dates of the plan count | A task starts no earlier than its date in the plan, even if its predecessors end sooner. |
 | Delays count working time | "Two days after" a Friday ends after Tuesday. The Gantt editing still counts plain days, so the two can differ. |
+| Slack in words counts days of 24 hours | With eight working hours a day, three free working days read as "1 day" and four as "32 hours". Without stated hours a day is a day. |
 | No date is moved | The library only calculates; it does not reschedule. |
 | Not shown in the Gantt chart yet | The marks appear in the network of tasks; the Gantt chart follows in a later version. |
 | New texts | An application that lists every text of the library itself has to add the new ones, or it no longer compiles. |
@@ -78,5 +79,6 @@ clear meaning, such as a dependency between a group and its own part; they are n
 smallest slack of its parts.
 
 Circles, a calendar without working days and dates beyond the calendar are refused with an error. The work grows evenly with the
-number of tasks. The result can be handed to the network view as marks, and the slack of each task is available as a text.
+number of tasks. The result can be handed to the network view as marks, and the slack of each task is available as a text, in
+which a day always means 24 hours of working time.
 Nothing is stored or sent.

@@ -40,12 +40,12 @@ files = [
 ]
 
 [errors]
-duplicate_id = "an identity twice among the items of a transfer list or the nodes of a tree"
+duplicate_id = "an identity twice among the items of a transfer list or the nodes of a tree, or in with_chosen; set_children for a parent whose children are already there"
 unknown_id = "with_chosen names an item that is not there; set_children names a parent that is not loaded"
 
 [view]
 module = "view.patterns"
-all = "Each input has the builders hint(text), required(bool), disabled(bool), error(Option<text>) and on_event; without on_event it is disabled"
+all = "Each input has the builders hint(text), required(), disabled(bool), error(Option<text>) and on_event; without on_event it is disabled"
 NumberInput = "NumberInput::new(key, label, &NumberDraft, NumberRules).on_event(draft accessor, handler(NumberEvent)).build(&Kit)"
 number = ["NumberDraft::new(text), text(), touched()", "NumberReading { text, value: Result<Option<Number>, NumberError> }", "NumberEvent::{Changed(NumberReading), Committed(NumberReading)}", "number_format(&Kit) -> NumberFormat"]
 TagInput = "TagInput::new(key, label, &[String], &TagDraft).rules(TagRules).suggestions(&[String]).on_event(draft accessor, handler(TagEvent)).build(&Kit)"

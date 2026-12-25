@@ -46,6 +46,7 @@ Approving this version settles these questions as written:
 | Some lags are elapsed time (curing concrete), not working time. | Working time in v1; later a flag on the dependency |
 | Do working hours count? | Yes for timed tasks, where the calendar states them (`CRP-011`); tasks of days keep their days |
 | `gantt-editing` counts lags in elapsed time, this feature in working time, so their lists of broken dependencies can differ. | Accepted; a later `gantt-editing` takes the calendar |
+| What is a day in the slack text? | 24 hours of working time, also where the calendar states shorter hours (`CRP-051`); a later version can take the hours of the calendar |
 | Should a deadline of the host give negative slack? | Not in v1 |
 | `view.planning` of the architecture does not list `slack_text`. | Additive; the next architecture version lists it |
 

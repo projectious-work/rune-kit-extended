@@ -10,6 +10,7 @@ calendar_added = ["hours(self, &[WorkInterval]) -> Result<WorkCalendar, ModelErr
 work_time = "WorkTime::new(&WorkCalendar); calendar(), working(wall_ms) -> position, start_of(position), finish_of(position), days_before(position), day_of(count), position_of_day(count)"
 
 [model_plan]
+ranges = "every `to` of a range of days, also in events, is the day after the last one"
 rules = "CapacityRules { calendar: WorkCalendar, allocations: Vec<Allocation>, groups: Vec<Group> }, Default; Allocation { resource: Id, percent: u32, from: Date, to: Date }; Group { id: Id, name: String, resources: Vec<Id> }"
 analysis = "Capacity::new(&Plan, &Zone, &CapacityRules); lines() -> &[Line { key: LineKey, name, members }], line_of(&LineKey), day_capacity(resource, day), figures(line, from, to) -> Figures, over_days(line, from, to) -> Vec<OverDay>, all_over(line), causes(&Plan, line, from, to), over_causes(&Plan, line, from, to) -> Vec<Cause>, without_days(line), first_day()"
 figures = "Figures { capacity, load, excess: thousandths of a minute, over_days }; permille(), is_over(), is_hidden()"

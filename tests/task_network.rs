@@ -634,7 +634,7 @@ fn pictures_of_the_network_in_light_and_dark() {
         for name in ["plain", "selected", "link", "only", "list", "far", "near"] {
             let mut app = marked();
             app.dark = dark;
-            // As `critical-path` marks them: a finished task is not critical.
+            // A finished task is not critical.
             let mut marks = critical();
             marks.tasks.remove(&id("research"));
             marks.links.remove(&id("1"));

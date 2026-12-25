@@ -9,7 +9,7 @@ which prevails for them.
   single dates exceptions with intervals or none. Times are whole minutes of wall-clock time of the plan's zone; an
   interval ends at most at the midnight that ends its day.
 - **CPA-002** Intervals of one day that are empty, end after midnight, or overlap or touch each other SHALL be refused
-  with `invalid_interval`. A shift over midnight is one interval on each of its two days.
+  with `invalid_interval`, and so SHALL stated hours without any interval. A shift over midnight is one interval on each of its two days.
 - **CPA-003** An exception SHALL win over weekday and holiday: none is a day off, any interval makes the date a
   working day. Hours that are stated for a day of the week on which the calendar
   does not work SHALL have no effect.
@@ -38,7 +38,8 @@ which prevails for them.
 - **CPA-022** The capacity of a day SHALL be 0 on a day off; otherwise the minutes that the resource's calendar (or
   that of the rules) states for the date, else the minutes per day of the resource, times the percent of the
   allocation that holds on that date (100 without one).
-- **CPA-023** An allocation SHALL be 0 to 1,000 percent over a period that is not empty; periods of one resource SHALL
+- **CPA-023** An allocation SHALL be 0 to 1,000 percent over a period from its first day up to and without
+  `to` that is not empty; periods of one resource SHALL
   not overlap. A higher percent SHALL be refused with `invalid_units`, an empty or overlapping period with
   `invalid_interval`, and a resource that the plan does not have with `unknown_id`. A group that occurs twice, or a member
   twice in it, SHALL be refused with `duplicate_id`, an unknown member with `unknown_id`.

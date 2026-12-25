@@ -21,21 +21,24 @@ functions = [
   "PivotLayout::move_field(PivotAxis, from, to) -> bool",
   "PivotLayout::move_measure(from, to) -> bool",
   "PivotLayout::fields(PivotAxis) -> &[PivotField]",
-  "PivotAggregate::next() -> PivotAggregate (the order of the variants, round)",
+  "PivotAggregate::next() -> PivotAggregate (round, in the order of PivotAggregate::ALL: Sum, Count, Mean, Min, Max, Distinct)",
   "PivotLayout::check(&[ColumnSpec], PivotLimits) -> Result<(), ModelError>",
   "Pivot::new(&source, &[ColumnSpec], &PivotLayout, PivotLimits) -> Result<Pivot, ModelError>",
-  "Pivot::{node, value, has_rows, rows, path, lines, count, measures, text}",
+  "Pivot (node 0 of each axis is the grand total): node(PivotAxis, node) -> Option<&PivotNode>, fields(PivotAxis) -> &[Id], measures() -> usize, count() -> usize (rows that pass the filters)",
+  "Pivot (row and column are nodes): value(row, column, measure) -> Option<&CellValue>, has_rows(row, column) -> bool, rows(row, column) -> Vec<Id>",
+  "Pivot: path(PivotAxis, node) -> Vec<(Id, CellValue)>, lines(PivotAxis, &BTreeSet<GroupPath> folded) -> Vec<usize>, text(rows, columns, &PivotWords, WriteOptions) -> String",
 ]
 
 [errors]
 codes = ["unknown_id", "duplicate_id", "invalid_domain", "limit_exceeded", "overflow", "unsupported_version"]
+change_refused = "set_layout returns the error and changes nothing; it does not set error(). refresh returns it and leaves no pivot"
 
 [stored]
 schema_version = 1
 layout = "{ schema_version, rows: [field], columns: [field], measures: [{ column, aggregate }], filters: [[column, test]] }"
 field = "{ column, by_measure (left out without one), descending }"
 aggregate = ["count", "sum", "min", "max", "mean", "distinct"]
-test = "as a filter of the stored ViewConfig of data-grid@v1"
+test = "as a filter of the stored ViewConfig of data-grid@v1, for example [\"city\", {\"is\": [{\"text\": \"Bonn\"}]}]"
 
 [limits]
 # The keys are the names in the error `limit_exceeded`.
@@ -49,7 +52,7 @@ measures = 16
 [view]
 module = "view.grid"
 types = [
-  "PivotState: new(key, columns), set_layout(layout, &source), refresh(&source), layout(), columns(), pivot(), error() -> Option<&ModelError> of the last refused change, limits(limits), folded(), set_folded(rows, columns), cursor()",
+  "PivotState: new(key, columns), set_layout(layout, &source), refresh(&source), layout(), columns(), pivot(), error() -> Option<&ModelError>: why there is no pivot after refresh failed, limits(limits), folded(), set_folded(rows, columns), cursor()",
   "PivotView: new(name, get, get_mut, source), on_event, format, inert, build(&S, &Kit)",
   "PivotFields: new(get, get_mut, source), on_event, build(&S, &Kit)",
   "PivotEvent (non_exhaustive)::{LayoutChanged(PivotLayout), FoldChanged { rows, columns }, CursorChanged(PivotTarget), Drill { target, rows: Vec<Id> }}",

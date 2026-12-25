@@ -617,3 +617,22 @@ fn pictures_in_light_and_dark() {
         save(&mut rt, &format!("{name}-scrolled.png"));
     }
 }
+
+#[cfg(feature = "serde")]
+#[test]
+fn pvt034_a_stored_layout_reads_back_and_names_another_version() {
+    use rune_kit_extended::model::grid::{CellValue, Filter, FilterSpec};
+    let mut arranged = layout();
+    arranged.filters = vec![FilterSpec {
+        column: Id::new("region"),
+        filter: Filter::Is(vec![CellValue::Text("North".into())]),
+    }];
+    let stored = serde_json::to_string(&arranged).unwrap();
+    let filters = r#""filters":[["region",{"is":[{"text":"North"}]}]]"#;
+    assert!(stored.contains(filters), "{stored}");
+    let read: PivotLayout = serde_json::from_str(&stored).unwrap();
+    assert_eq!(serde_json::to_string(&read).unwrap(), stored);
+    let newer = r#"{"schema_version":7,"anything":true}"#;
+    let refused = serde_json::from_str::<PivotLayout>(newer).unwrap_err();
+    assert!(refused.to_string().contains("unsupported_version 7"));
+}

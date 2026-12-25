@@ -26,7 +26,8 @@ Normative, *EARS* style. IDs `TNW-NNN` are unique in this slug and never reused.
 - **TNW-021** A link SHALL be an arrow; a type other than finish to start SHALL be written on it, with its lag.
 - **TNW-022** The user SHALL be able to pan, zoom and fit by pointer and by keyboard.
 - **TNW-023** The arrow keys SHALL walk from a task along its links to the next tasks, and back.
-- **TNW-024** A press on a box or a line, or the walk, SHALL select that task or link by identity.
+- **TNW-024** A press on a box or a line, or the walk, SHALL select that task or link by identity. A
+  press on the selected one SHALL report `Activated`, a press on an empty place SHALL clear the selection.
 - **TNW-025** The number of built elements and lines SHALL depend on the shown part only.
 - **TNW-026** Until the user first zooms, pans, fits, or selects something out of view, a view SHALL fit its network
   into its pane, anew when the pane or the network changes, and never above full size. Where fitting would need a zoom

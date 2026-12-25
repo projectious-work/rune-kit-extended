@@ -66,7 +66,7 @@ which prevails for them.
 - **PVT-033** Each committed change SHALL emit `LayoutChanged` once with the new layout. A change that the model
   refuses SHALL change nothing, emit nothing and say why.
 - **PVT-034** With the feature `serde` a `PivotLayout` SHALL be written and read in the form of `stored`. Reading a text
-  with another `schema_version` SHALL fail with an error of the format that names the version, whatever its other fields.
+  with another `schema_version` SHALL fail with an error that names `unsupported_version` and that number, whatever its other fields.
   A `PivotLayout` whose `schema_version` the host set to another value SHALL be refused with `unsupported_version`. Filters
   of the host (`Custom`) are left out, as in `data-grid`.
 

@@ -49,6 +49,7 @@ care.
 | Who | What to do |
 |---|---|
 | Applications that list every text of the library | Add the new texts, or use the default for the rest. Going back means removing them. |
+| Browser applications that show diagrams | Offer the file of the renderer at an address and set it, unless they already do so for documents. |
 | All others | Nothing |
 
 ## Promises
