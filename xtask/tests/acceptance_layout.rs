@@ -204,6 +204,24 @@ fn workspace_has_crate_and_xtask_only() {
 
 // --- J1 step 3: manifest and toolchain (WSC-002, WSC-003) ---
 
+/// The version in `manifest` of the specification is the one before the first release. A release
+/// is a tag `vX.Y.Z` (RKA-054), so a later version needs its section in the changelog.
+#[test]
+fn a_released_version_is_in_the_changelog() {
+    let m = manifest();
+    let version = str_of(table(&m, "package"), "version").unwrap_or_default();
+    let numbers: Vec<&str> = version.split('.').collect();
+    assert!(
+        numbers.len() == 3 && numbers.iter().all(|n| n.parse::<u32>().is_ok()),
+        "expected package.version X.Y.Z, found {version}"
+    );
+    let changelog = read("CHANGELOG.md");
+    assert!(
+        version == "0.0.0" || changelog.contains(&format!("\n## [{version}]")),
+        "expected a section [{version}] in CHANGELOG.md"
+    );
+}
+
 /// WSC-002 (J1 step 3): the package values of `manifest`.
 #[test]
 fn manifest_has_package_values() {
@@ -211,7 +229,6 @@ fn manifest_has_package_values() {
     let p = table(&m, "package");
     for (key, expected) in [
         ("name", "rune-kit-extended"),
-        ("version", "0.0.0"),
         ("edition", "2024"),
         ("rust-version", "1.99.1"),
         ("license", "MIT"),
