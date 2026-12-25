@@ -41,6 +41,14 @@ Normative, *EARS* style. IDs `PTH-NNN` are unique in this slug and never reused.
 - **PTH-015** The documentation SHALL show how a host turns on the feature, gives the fonts to its application, offers the
   theme beside the neutral look, and changes between them while it runs.
 
+## Quality
+
+| Characteristic (*ISO/IEC 25010*) | Value | Requirement |
+|---|---|---|
+| Interaction capability: accessibility | text at least 4.5 to 1, edges at least 3 to 1, except the entries of `deviation` | `PTH-012` |
+| Maintainability: modifiability | 0 literal colors, distances, text sizes or durations in the module | `PTH-004` |
+| Flexibility: installability | 0 theme packages in the dependency tree without the feature, exactly 1 with it | `PTH-002`, `PTH-003` |
+
 ## Security and data
 
 **External surfaces and trust boundaries (*STRIDE*):** none for data. The dependency is a repository of the same owner; a

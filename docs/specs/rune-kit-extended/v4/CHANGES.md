@@ -15,4 +15,8 @@ optional for hosts, and forbids a circle).
 **Also:** journeys J14 and J15, step 5 of J2.
 
 **Files that differ from v3:** `CHANGES.md`, `SPEC.toml`, `interfaces.toml`, `journeys.md`, `overview.md`,
-`requirements.md`. `FREEZE.sha256` of v3 is not copied.
+`requirements.md`,
+`summary.md`, `diagrams/container.toml`, `diagrams/context.toml`. `FREEZE.sha256` of v3 is not copied.
+
+**Format:** the summary, the answers in `SPEC.toml`, the pictures and the sections that company standards v5.0.0 asks for are
+new. They add no requirement.

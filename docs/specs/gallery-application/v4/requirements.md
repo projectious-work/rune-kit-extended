@@ -170,6 +170,15 @@ Mac** is the reference desktop (`RKA-048`).
 - **GAL-023** `docs/gallery.md` SHALL explain, in at most five steps each, how to open the gallery in the browser
   and as a Mac application, and how to make a recording in each and hand it to an agent.
 
+## Quality
+
+| Characteristic (*ISO/IEC 25010*) | Value | Requirement |
+|---|---|---|
+| Interaction capability: accessibility | edges of controls at least 3 to 1, quiet text at least 4.5 to 1, in each theme and appearance | `GAL-043` |
+| Interaction capability: operability | every page and control by keyboard alone | `GAL-009` |
+| Reliability: recoverability | a recording holds everything up to 1 s before a crash | `GAL-036` |
+| Security: confidentiality | 0 requests to other computers | `GAL-026` |
+
 ## Security and data
 
 - **GAL-024** The scripts SHALL write only under `target/`, which Git ignores.

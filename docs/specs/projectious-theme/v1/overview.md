@@ -49,3 +49,49 @@ change of fonts while the application runs.
 |---|---|---|
 | 2026-12-25 | On what may `rune-theme-projectious` depend? | on Rune only |
 | 2026-12-25 | Where is it offered? | here, as one of the themes to choose from |
+
+## Scope and non-goals
+
+In scope: the assignment of the brand's values to the token groups of this library, with tests and documentation. Not in
+scope: the values themselves, icons, a place where the choice of the user is stored, and any other brand.
+
+## Success criteria
+
+- An application gets the look with one feature and two calls, and its user can change it while the application runs.
+- A new release of the theme needs no changed number here (journey J3).
+- No contrast below the minimum except those of `deviation`, measured by the tests in each appearance.
+
+## Assumptions and dependencies
+
+- A version of `rune-theme-projectious` that depends on Rune only and publishes the values of `needs` for each appearance.
+- Both packages pin the same Rune revision.
+- `design-layer@v3` and the chart tokens stay as they are.
+
+## Decisions and alternatives
+
+| Choice | Rejected | Why |
+|---|---|---|
+| The assignment stands here, behind a feature | in the theme, as before | the theme shall serve applications that do not use this library |
+| The values are read from the theme | a copy of the values here | two sources for one brand drift apart |
+| Known contrast gaps are listed as deviations | other colors set here | the brand has to solve them, for Rune's own components as well |
+
+`ADR-0009` holds the options for the direction in full.
+
+## Risks
+
+| Risk | Level | Response |
+|---|---|---|
+| Quiet text on dialog surfaces is hard to read in the two dark looks | medium | listed as a deviation and reported to the brand; no component of this library draws on that surface yet |
+| A new Rune revision reaches this library late, because the theme has to change first | low | both belong to the same owner; the order is written down |
+| A value of the brand changes and a component looks wrong | low | contrast tests, and pictures of every story in each appearance |
+
+## Open points
+
+| Point | Who decides | By when |
+|---|---|---|
+| The version of the theme and the name of its module with the values (`dependency` in `interfaces.toml`) | the project of the theme | before the freeze of this version |
+
+## Release and rollback
+
+Nobody has to do anything: the feature is off by default. An application takes it back by removing the feature. This library
+takes it back by removing the feature in a later minor version, with a line in the changelog.

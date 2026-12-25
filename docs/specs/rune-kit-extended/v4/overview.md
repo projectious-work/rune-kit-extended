@@ -54,6 +54,45 @@ product already defines for its other views.
 | Other brands use the token contract | A theme that this product does not know can still set every token (`RKE-013`, `RKE-068`) |
 | Stories are published as a catalogue | A theme renders them with its own `Kit` without this product depending on the theme |
 
+## Scope and non-goals
+
+The nine areas and the non-goals stand in `requirements.md`. New in this version: one brand theme as an optional choice, and
+Rune's standard components in the gallery. Not meant by that: other brands in this product, and copies of brand values.
+
+## Success criteria
+
+- An application with plain Rune can use `rune-theme-projectious` without loading this product.
+- A user of an application with this product can choose that theme, and every component follows.
+- A reviewer finds every standard component of Rune and every component of this product in one gallery.
+
+## Assumptions and dependencies
+
+- The theme gives up its dependency on this product before this product uses the theme.
+- Theme and product use the same Rune revision; the theme changes it first.
+- Rune's own gallery stays under a license that allows copies with a notice (MIT today).
+
+## Decisions and alternatives
+
+The table under "Choices made in this concept" holds the choices with their reasons, `ADR-0009` the options for the direction
+between theme and product. Rejected: the theme depends on the product; a third package; copied values.
+
+## Risks
+
+| Risk | Level | Response |
+|---|---|---|
+| Rune changes daily and promises no stability | medium | one pinned revision and releases as Git tags |
+| The product becomes tied to one brand | low | one named exception, optional and off by default; other brands use the token contract |
+| The copied examples of Rune grow old | low | they are taken again with each new Rune revision |
+
+## Open points
+
+None.
+
+## Release and rollback
+
+The version is delivered with v0.2.0. Existing users have to do nothing, because both additions are optional or part of the
+gallery. It is taken back by removing the feature and the pages; no data are involved.
+
 ## Later, not in this version
 
 Pivot tables; spreadsheet-like entry; hierarchical, network, multidimensional, scientific and geographic

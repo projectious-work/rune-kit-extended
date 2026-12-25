@@ -5,3 +5,34 @@ status = "draft"
 supersedes = "rune-kit-extended@v3"
 basis = []
 roadmap = ["F-65"]
+
+[answers]
+figures = false
+options = false
+plan = false
+concept = false
+incident = false
+running = false
+architecture = true
+module = "The modules are a matter of the architecture."
+network = "The library opens no connection."
+data = "Nothing is stored."
+process = "Nothing runs in steps."
+messages = "No messages are exchanged."
+code = false
+breaking = "Both additions are new; the neutral look stays the default."
+costs = false
+
+[[view]]
+kind = "context"
+title = "Who uses whom"
+caption = "The library knows the theme, and the theme knows only Rune."
+file = "diagrams/context.toml"
+alt = "An application uses rune-kit-extended. The library is built on Rune and, if the application chooses it, offers the separate theme package. The theme needs only Rune."
+
+[[view]]
+kind = "container"
+title = "The packages"
+caption = "The theme stays a package of its own and is loaded only if it is chosen."
+file = "diagrams/container.toml"
+alt = "Four packages: application, rune-kit-extended, the theme and Rune. New is the optional arrow from rune-kit-extended to the theme."

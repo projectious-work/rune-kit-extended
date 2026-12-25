@@ -237,6 +237,15 @@ Normative, *EARS* style. IDs `RKE-NNN` are unique in this slug and never reused.
 - **RKE-071** The token contract and the story identities SHALL be frozen before a theme integrates
   them. Later changes SHALL be listed in the changelog with migration notes.
 
+## Quality
+
+| Characteristic (*ISO/IEC 25010*) | Value | Requirement |
+|---|---|---|
+| Performance efficiency: capacity | fluent with 100,000 grid rows, 100,000 visible samples and 10,000 tasks | `RKE-048` |
+| Interaction capability: accessibility | text at least 4.5 to 1, large text and other elements at least 3 to 1 | `RKE-012`, `RKE-085`, `RKE-089` |
+| Interaction capability: operability | every pointer action has a keyboard equivalent | `RKE-016` |
+| Flexibility: installability | 0 packages of an area that the host did not select | `RKE-082`, `RKE-087` |
+
 ## Security and data
 
 - **RKE-050** The product SHALL NOT open network connections, start processes, or read or write files.

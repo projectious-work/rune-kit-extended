@@ -23,3 +23,13 @@ Each journey is observable; the cited requirements make it testable.
    components follow (`PTH-004`, `PTH-013`).
 2. Compare the pictures of the stories in the three appearances (`PTH-014`).
 3. A token group that the theme has no values for follows the new `Kit` (`PTH-008`).
+
+## Verification
+
+A requirement stands at the first journey that shows it.
+
+| Requirements | Method | Proof |
+|---|---|---|
+| `PTH-001`, `PTH-002`, `PTH-003`, `PTH-005`, `PTH-006`, `PTH-007`, `PTH-010`, `PTH-011`, `PTH-015` | test | journey J1 |
+| `PTH-009`, `PTH-012` | test | journey J2 |
+| `PTH-004`, `PTH-008`, `PTH-013`, `PTH-014` | test | journey J3 |

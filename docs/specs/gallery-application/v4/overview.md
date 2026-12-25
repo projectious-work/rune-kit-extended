@@ -56,10 +56,50 @@ they see instead of from reports.
   be put into this one as a library. A trial on 2026-12-25 took about 7,800 lines of examples over almost unchanged; every
   page was drawn in both themes, and a switch reacted. Two tables showed no rows; the theme repository has solved that.
 
-## Out of scope
+## Scope and non-goals
 
-Signing for distribution, Windows and Linux applications, an Intel Mac build, pages for the story catalogue, a
+In scope: the gallery with its pages, its choice of themes, its recordings and its build scripts. Not in scope:
+
+signing for distribution, Windows and Linux applications, an Intel Mac build, pages for the story catalogue, a
 control for the density, the color themes of `color-themes` (its next version adds them to the choice), and publishing the gallery on the internet.
+
+## Success criteria
+
+- The owner finds each standard component of Rune and each component of this product in one application.
+- Changing the theme changes every visible part at once and loses nothing.
+- Each page is drawn by a test in each theme and appearance, without a cut-off control.
+
+## Assumptions and dependencies
+
+- `projectious-theme@v1` is implemented, and the theme is there in a version without a dependency on this crate.
+- The examples of Rune's gallery at the pinned revision, under the MIT license.
+- The distances of `design-layer@v3` are implemented in the gallery.
+
+## Decisions and alternatives
+
+| Choice | Rejected | Why |
+|---|---|---|
+| Extend the gallery | a second application as kitchen sink | navigation, search, start page and subpages would exist twice |
+| Copy Rune's examples | use Rune's gallery as a library | its handlers know one type of application state |
+| Own components first, Rune's below | Rune's first | this repository is about the own ones |
+| Three entries for the theme, light and dark apart | one entry for each appearance | light, dark and system stay one choice for every theme |
+
+## Risks
+
+| Risk | Level | Response |
+|---|---|---|
+| 29 more pages make the gallery slower to build and to load | low | the build of the pages is part of the budget that `RKA-080` measures |
+| Fonts do not change while the gallery runs in a browser | medium | tried in headless tests only; checked in a browser before the release |
+| Some examples of Rune do not fit into the frame | low | a test looks at each; two tables are known, and the theme's repository has solved them |
+
+## Open points
+
+None.
+
+## Release and rollback
+
+The gallery is an example, so users of the library have nothing to do. Addresses of existing pages stay valid. The pages and the
+choice can be removed without a change in the library.
 
 ## Decisions by the owner
 

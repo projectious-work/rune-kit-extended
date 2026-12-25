@@ -275,6 +275,15 @@ its modules `view.*` (under `src/view/`).
   registry, the documentation SHALL describe the dependency by Git tag. Themes SHALL depend on a tag or
   a commit, not on a branch.
 
+## Quality
+
+| Characteristic (*ISO/IEC 25010*) | Value | Requirement |
+|---|---|---|
+| Performance efficiency: time behavior | 95th percentile of the frame time at most 16.7 ms on the reference desktop | `RKA-047` |
+| Maintainability: modifiability | one Rune revision in the lock file; drawing changes only in `view.render` | `RKA-006`, `RKA-009` |
+| Maintainability: testability | model tests without window, GPU and Rune | `RKA-051` |
+| Flexibility: installability | 0 dependencies of features that are not enabled | `RKA-008` |
+
 ## Security and data
 
 - **RKA-055** The library SHALL NOT use the file system, network or process interfaces of the standard

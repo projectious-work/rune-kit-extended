@@ -100,3 +100,17 @@ Each journey is observable; the cited requirements make it testable.
 5. Open `#rune-buttons` in the browser's address: the page "Buttons" is open (`GAL-068`).
 6. Put the gallery beside the kitchen sink of `rune-theme-projectious`: the same standard component looks the same in both
    (`GAL-066`, `GAL-067`).
+
+## Verification
+
+A requirement stands at the first journey that shows it.
+
+| Requirements | Method | Proof |
+|---|---|---|
+| `GAL-001`, `GAL-002`, `GAL-003`, `GAL-004`, `GAL-005`, `GAL-006`, `GAL-007`, `GAL-008`, `GAL-009`, `GAL-058`, `GAL-059`, `GAL-060`, `GAL-027`, `GAL-028`, `GAL-029`, `GAL-021`, `GAL-024`, `GAL-025`, `GAL-026` | test | journey J1 |
+| `GAL-018`, `GAL-019`, `GAL-030`, `GAL-020`, `GAL-022` | test | journey J2 |
+| `GAL-010`, `GAL-064`, `GAL-065`, `GAL-011`, `GAL-012`, `GAL-013`, `GAL-023` | test | journey J3 |
+| `GAL-031`, `GAL-032`, `GAL-033`, `GAL-034`, `GAL-035`, `GAL-036`, `GAL-037`, `GAL-038`, `GAL-039`, `GAL-040`, `GAL-041` | test | journey J4 |
+| `GAL-042`, `GAL-043`, `GAL-063`, `GAL-056`, `GAL-057`, `GAL-044`, `GAL-045`, `GAL-046`, `GAL-047`, `GAL-048`, `GAL-049`, `GAL-054`, `GAL-050`, `GAL-051`, `GAL-052`, `GAL-053` | test | journey J5 |
+| `GAL-066`, `GAL-067`, `GAL-068`, `GAL-069`, `GAL-070`, `GAL-071` | test | journey J6 |
+| `GAL-055` | test | a headless test draws a page with a `Kit` given through `test_entry` |

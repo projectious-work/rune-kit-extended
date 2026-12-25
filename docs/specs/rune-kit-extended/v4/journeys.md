@@ -144,3 +144,26 @@ Each journey is observable; the cited requirements make it testable.
 
 `RKE-001`, `RKE-002`, `RKE-007`, `RKE-009` to `RKE-011`, `RKE-056`, `RKE-057` and `RKE-073` are checked by
 review of the scope.
+
+## Verification
+
+A requirement stands at the first journey that shows it.
+
+| Requirements | Method | Proof |
+|---|---|---|
+| `RKE-003`, `RKE-004`, `RKE-006`, `RKE-012` | test | journey J1 |
+| `RKE-008`, `RKE-055`, `RKE-013`, `RKE-068`, `RKE-069`, `RKE-070`, `RKE-071` | test | journey J2 |
+| `RKE-061`, `RKE-026`, `RKE-027`, `RKE-059`, `RKE-028`, `RKE-029`, `RKE-030`, `RKE-031`, `RKE-032`, `RKE-054` | test | journey J3 |
+| `RKE-016`, `RKE-017`, `RKE-018`, `RKE-033`, `RKE-034`, `RKE-035`, `RKE-036`, `RKE-037`, `RKE-060` | test | journey J4 |
+| `RKE-014`, `RKE-015`, `RKE-038`, `RKE-039`, `RKE-040`, `RKE-041`, `RKE-042`, `RKE-062`, `RKE-063`, `RKE-064` | test | journey J5 |
+| `RKE-043`, `RKE-044`, `RKE-045`, `RKE-065`, `RKE-066`, `RKE-050`, `RKE-051`, `RKE-052`, `RKE-053` | test | journey J6 |
+| `RKE-019`, `RKE-020`, `RKE-021`, `RKE-022` | test | journey J7 |
+| `RKE-023`, `RKE-024`, `RKE-025`, `RKE-058` | test | journey J8 |
+| `RKE-005`, `RKE-046`, `RKE-047`, `RKE-048`, `RKE-049`, `RKE-072` | test | journey J9 |
+| `RKE-067` | test | journey J10 |
+| `RKE-074`, `RKE-075`, `RKE-076`, `RKE-077`, `RKE-078`, `RKE-080` | test | journey J11 |
+| `RKE-079`, `RKE-081`, `RKE-082` | test | journey J12 |
+| `RKE-083`, `RKE-084`, `RKE-085`, `RKE-086` | test | journey J13 |
+| `RKE-087`, `RKE-088`, `RKE-089` | test | journey J14 |
+| `RKE-090` | test | journey J15 |
+| `RKE-001`, `RKE-002`, `RKE-007`, `RKE-009`, `RKE-010`, `RKE-011`, `RKE-056`, `RKE-057`, `RKE-073` | inspection | review of the scope |

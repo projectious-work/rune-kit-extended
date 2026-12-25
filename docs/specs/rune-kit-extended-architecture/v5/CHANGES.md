@@ -17,4 +17,8 @@ version before the module is implemented, as they already do for `view.themes`.
 **Decisions:** `ADR-0009`.
 
 **Files that differ from v4:** `CHANGES.md`, `SPEC.toml`, `interfaces.toml`, `journeys.md`, `overview.md`,
-`requirements.md`. `FREEZE.sha256` of v4 is not copied.
+`requirements.md`,
+`summary.md`, `diagrams/component.toml`, `diagrams/container.toml`, `diagrams/context.toml`. `FREEZE.sha256` of v4 is not copied.
+
+**Format:** the summary, the answers in `SPEC.toml`, the pictures and the sections that company standards v5.0.0 asks for are
+new. They add no requirement.

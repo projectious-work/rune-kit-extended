@@ -213,6 +213,29 @@ The library is compiled into the host. Its release is a Git tag (ADR-0003). Ther
 | ADR-0006 | `jiff` with a built-in time zone database |
 | ADR-0007 | Lean build settings |
 | ADR-0008 | Scenes and simulation in packages of their own |
+| ADR-0009 | This crate knows the projectious.work theme, not the reverse |
+
+## Scope and non-goals
+
+In scope: packages, modules, features, shared rules and checks of the whole crate. New is the optional module
+`view.theme_projectious` and the place for examples taken from Rune. Not in scope: the behavior of single features, which their
+own specifications hold, and the brand's values.
+
+## Success criteria
+
+- `cargo xtask fitness` proves that only the new feature brings the theme, and that it brings it once.
+- No existing module changes for the theme.
+- An upgrade of Rune stays one revision in all packages.
+
+## Assumptions and dependencies
+
+- A version of the theme that does not depend on this crate, by tag or commit.
+- The next version of `workspace-and-checks`, which knows the new module, before the module is implemented.
+
+## Decisions and alternatives
+
+The decisions stand in section 9 and in the records it names. For this version: `ADR-0009`, this crate knows the theme.
+Rejected: the theme knows this crate; a third package that connects both; a copy of the values.
 
 ## 10. Evidence
 
@@ -242,6 +265,26 @@ Rune's sources already downloaded):
 
 The settings were changed together, so the table shows their combined effect. They are ADR-0007 and
 `RKA-076` to `RKA-080`. With them, build time no longer argues for a second crate (ADR-0002).
+
+## Risks
+
+| Risk | Level | Response |
+|---|---|---|
+| Rune changes often and promises no stability | medium | one pin, a narrow render module, a model layer without Rune |
+| Theme and crate end up on different Rune revisions | low | a check compares them; the theme changes first |
+| Crate and theme depend on each other again | low | a check refuses such a version of the theme |
+| About 7,800 copied lines of examples need care | low | they stand in one folder with their revision and a list of changes, outside of the library |
+
+Section 11 has the further risks of the whole crate.
+
+## Open points
+
+None.
+
+## Release and rollback
+
+Existing users have to do nothing: the new feature is off by default. It is taken back by removing the feature, the module and
+the dependency; no other module uses them.
 
 ## 11. Risks and technical debt
 

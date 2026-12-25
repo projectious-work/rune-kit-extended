@@ -17,5 +17,9 @@ pages, which becomes version 5.
 
 **Retired requirements:** none.
 
-**Files that differ from v3:** `CHANGES.md`, `SPEC.toml`, `interfaces.toml`, `journeys.md`, `overview.md`, `requirements.md`.
+**Files that differ from v3:** `CHANGES.md`, `SPEC.toml`, `interfaces.toml`, `journeys.md`, `overview.md`, `requirements.md`,
+`summary.md`, `design/buttons.png`, `design/charts.png`, `design/start-before.png`, `design/start.png`.
 `FREEZE.sha256` of v3 is not copied.
+
+**Format:** the summary, the answers in `SPEC.toml`, the pictures and the sections that company standards v5.0.0 asks for are
+new. They add no requirement.

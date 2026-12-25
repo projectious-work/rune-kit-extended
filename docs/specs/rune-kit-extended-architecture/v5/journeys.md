@@ -175,3 +175,27 @@ Each journey is observable; the cited requirements make it testable.
 3. Take the `Kit` of the theme and draw the grid and a chart with it: both have the values of the brand (`RKA-094`).
 4. Point the dependency to a version of the theme that depends on this crate: the gate fails (`RKA-095`).
 5. Open the folder of the examples taken from Rune: license, revision and changes are there (`RKA-096`).
+
+## Verification
+
+A requirement stands at the first journey that shows it.
+
+| Requirements | Method | Proof |
+|---|---|---|
+| `RKA-003`, `RKA-004`, `RKA-007`, `RKA-008`, `RKA-068`, `RKA-010`, `RKA-072` | test | journey J1 |
+| `RKA-005`, `RKA-006`, `RKA-074`, `RKA-076`, `RKA-077`, `RKA-061`, `RKA-062`, `RKA-027`, `RKA-039`, `RKA-050`, `RKA-051`, `RKA-069`, `RKA-055` | test | journey J2 |
+| `RKA-001`, `RKA-002`, `RKA-009`, `RKA-011`, `RKA-012`, `RKA-013`, `RKA-071`, `RKA-075`, `RKA-054` | test | journey J3 |
+| `RKA-014`, `RKA-065`, `RKA-015`, `RKA-016`, `RKA-017` | test | journey J4 |
+| `RKA-018`, `RKA-019`, `RKA-020`, `RKA-021`, `RKA-022`, `RKA-066` | test | journey J5 |
+| `RKA-023`, `RKA-024`, `RKA-025`, `RKA-026`, `RKA-067` | test | journey J6 |
+| `RKA-028`, `RKA-029`, `RKA-030`, `RKA-031`, `RKA-032`, `RKA-033`, `RKA-034`, `RKA-040` | test | journey J7 |
+| `RKA-035`, `RKA-036`, `RKA-037` | test | journey J8 |
+| `RKA-042`, `RKA-043`, `RKA-044`, `RKA-056`, `RKA-057`, `RKA-058`, `RKA-059`, `RKA-060` | test | journey J9 |
+| `RKA-038`, `RKA-092`, `RKA-041`, `RKA-045`, `RKA-046` | test | journey J10 |
+| `RKA-063`, `RKA-064`, `RKA-073` | test | journey J11 |
+| `RKA-047`, `RKA-048`, `RKA-049`, `RKA-070`, `RKA-052`, `RKA-053`, `RKA-079` | test | journey J12 |
+| `RKA-078`, `RKA-080` | test | journey J13 |
+| `RKA-081`, `RKA-082`, `RKA-083`, `RKA-084`, `RKA-085` | test | journey J14 |
+| `RKA-086`, `RKA-087`, `RKA-088`, `RKA-089`, `RKA-090`, `RKA-091` | test | journey J15 |
+| `RKA-093` | test | journey J16 |
+| `RKA-094`, `RKA-095`, `RKA-096` | test | journey J17 |

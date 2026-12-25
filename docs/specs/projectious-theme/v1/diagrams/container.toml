@@ -1,0 +1,60 @@
+[[node]]
+id = "app"
+name = "Application"
+type = "built by a developer"
+text = "chooses which looks it offers"
+column = 0
+row = 0
+role = "main"
+source = "RKE-014"
+
+[[node]]
+id = "kit"
+name = "rune-kit-extended"
+type = "library"
+text = "grids, charts, plans"
+column = 1
+row = 0
+role = "main"
+source = "RKE-001"
+
+[[node]]
+id = "theme"
+name = "projectious.work theme"
+type = "separate package"
+text = "colors, fonts and distances of the brand"
+column = 1
+row = 1
+role = "outside"
+source = "RKE-087"
+
+[[node]]
+id = "rune"
+name = "Rune"
+type = "user interface base"
+column = 2
+row = 0
+height = 2
+role = "outside"
+source = "RKE-006"
+
+[[link]]
+from = "app"
+to = "kit"
+text = "uses"
+
+[[link]]
+from = "kit"
+to = "theme"
+text = "offers, if chosen"
+new = true
+
+[[link]]
+from = "kit"
+to = "rune"
+text = "is built on"
+
+[[link]]
+from = "theme"
+to = "rune"
+text = "needs only"
