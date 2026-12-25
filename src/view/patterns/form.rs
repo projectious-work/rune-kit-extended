@@ -15,7 +15,7 @@ use crate::model::form::{
 #[cfg(feature = "stories")]
 use crate::model::form::{FieldSpec, Rule};
 use crate::view::messages::{Messages, fill};
-use crate::view::tokens::measures;
+use crate::view::tokens::{caption, measures};
 
 /// The text being typed into each text field. The host owns it next to its [`FormState`]. Its debug
 /// output names the fields only.
@@ -298,7 +298,7 @@ impl<'a> Form<'a> {
             let note = text(messages.form_checking.clone())
                 .key("checking")
                 .role("status")
-                .font(kit.ty.small)
+                .font(caption(kit))
                 .color(kit.c.text_muted);
             out = out.child(note);
         }

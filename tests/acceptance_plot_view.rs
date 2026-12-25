@@ -31,7 +31,7 @@ use rune_kit_extended::rune::{
 };
 use rune_kit_extended::rune_kit::Kit;
 use rune_kit_extended::view::render::{LabelPlace, PlotSurface};
-use rune_kit_extended::view::tokens::ChartTokens;
+use rune_kit_extended::view::tokens::{ChartTokens, Design};
 
 const T0: i64 = 1_772_323_200_000;
 const HOUR: i64 = 3_600_000;
@@ -742,7 +742,8 @@ fn rtr046_labels_sit_at_their_tick_in_small_muted_text() {
         })
         .expect("label text");
     assert_eq!(run.color, kit.c.text_muted);
-    assert_eq!(run.style.size, kit.ty.small.size);
+    let text = kit.ext::<Design>().text;
+    assert_eq!(run.style.size, text.caption.size);
 }
 
 #[test]

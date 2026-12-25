@@ -13,7 +13,7 @@ use crate::model::chart::{
 use crate::model::plot::{MarkerShape, PaintRole, Primitive, Scale, StrokePattern};
 use crate::view::charts::parts::left_of_plot;
 use crate::view::render::measure;
-use crate::view::tokens::{ChartTokens, measures};
+use crate::view::tokens::{ChartTokens, caption, measures};
 
 /// The part of a category that its bar or box takes.
 const BAR_SHARE: f64 = 0.7;
@@ -570,7 +570,7 @@ pub(super) fn notes(state: &StatisticalState, kit: &Kit, words: &Words<'_>) -> V
                 return None;
             }
             let label = text(note.text)
-                .font(kit.ty.small)
+                .font(caption(kit))
                 .color(kit.c.text_base)
                 .single_line();
             let mut holder = row()

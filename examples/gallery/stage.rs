@@ -41,7 +41,7 @@ fn trail(k: &Kit, page: Page, example: bool) -> El {
     let group = page.group().map_or("", |group| group.title);
     let mut trail = row()
         .key("trail")
-        .gap(space::XS)
+        .gap(space::of(k).control)
         .center_y()
         .child(small(group));
     if example {
@@ -106,7 +106,8 @@ fn neighbours(k: &Kit, page: Page) -> El {
     row()
         .key("neighbours")
         .w_full()
-        .pt(space::M)
+        .pt(space::of(k).related)
+        .gap(space::of(k).related)
         .justify_between()
         .child(link(before, false))
         .child(link(after, true))
@@ -137,6 +138,7 @@ fn steps(k: &Kit, page: Page) -> El {
     };
     let [before, after] = around(page);
     row()
+        .gap(space::of(k).control)
         .child(button(before, false))
         .child(button(after, true))
 }
@@ -153,7 +155,7 @@ fn framed(state: &Gallery, k: &Kit, page: Page, example: &'static Example) -> El
         .key(format!("open/{}", example.id));
     let head = row()
         .w_full()
-        .gap(space::M)
+        .gap(space::of(k).related)
         .center_y()
         .justify_between()
         .child(title(
@@ -166,7 +168,7 @@ fn framed(state: &Gallery, k: &Kit, page: Page, example: &'static Example) -> El
     col()
         .key(format!("example/{}", example.id))
         .w_full()
-        .gap(space::S)
+        .gap(space::of(k).related)
         .child(head)
         .child(frame(k, example.view(state, k)))
 }
@@ -174,7 +176,7 @@ fn framed(state: &Gallery, k: &Kit, page: Page, example: &'static Example) -> El
 fn frame(k: &Kit, body: El) -> El {
     col()
         .w_full()
-        .padding(space::XL)
+        .padding(space::of(k).s5)
         .radius(k.radius.lg)
         .border(1.0, k.c.border_muted)
         .child(body)
@@ -189,11 +191,11 @@ fn component(state: &Gallery, k: &Kit, page: Page) -> El {
     let name = alone.map_or(page.title(), |e| e.title);
     let head = col()
         .w_full()
-        .gap(space::XS)
+        .gap(space::of(k).control)
         .child(trail(k, page, alone.is_some()))
         .child(title(k, "page-title", name, 1.9))
         .child(lead(k, page.lead()));
-    let body = col().w_full().gap(space::XXL).child(head);
+    let body = col().w_full().gap(space::of(k).section).child(head);
     let body = match (alone, page) {
         (Some(example), _) => body.child(frame(k, example.view(state, k))),
         (None, Page::Planned(p)) => body.child(planned(k, p.roadmap)),
@@ -226,8 +228,8 @@ fn tile(k: &Kit, page: Page) -> El {
         .w(0.0)
         .grow(1.0)
         .min_w(0.0)
-        .padding(space::L)
-        .gap(space::S)
+        .padding(space::of(k).page)
+        .gap(space::of(k).related)
         .radius(k.radius.lg)
         .border(1.0, k.c.border_muted)
         .hover(k.c.hover)
@@ -249,10 +251,11 @@ fn tile(k: &Kit, page: Page) -> El {
 
 /// The start page: every group with a tile of each page. `width` is the room for the tiles.
 fn start(k: &Kit, width: f32) -> El {
-    let columns = (((width + space::M) / (space::TILE + space::M)) as usize).clamp(1, 4);
+    let gap = space::of(k).group;
+    let columns = (((width + gap) / (space::TILE + gap)) as usize).clamp(1, 4);
     let head = col()
         .w_full()
-        .gap(space::XS)
+        .gap(space::of(k).control)
         .child(title(k, "page-title", "rune-kit-extended", 1.9))
         .child(lead(
             k,
@@ -261,24 +264,25 @@ fn start(k: &Kit, width: f32) -> El {
     let groups = GROUPS.iter().map(|group| {
         let rows = group.pages.chunks(columns).map(|pages| {
             // Empty places keep the tiles of the last row as wide as the others.
-            let blank = || el().w(0.0).grow(1.0).min_w(0.0).px(space::L);
+            let blank = || el().w(0.0).grow(1.0).min_w(0.0).px(space::of(k).page);
             let empty = (pages.len()..columns).map(|_| blank().border(1.0, Color::TRANSPARENT));
             row()
                 .w_full()
-                .gap(space::M)
+                .gap(gap)
                 .items_stretch()
                 .children(pages.iter().map(|&page| tile(k, page)))
                 .children(empty)
         });
+        let tiles = col().w_full().gap(gap).children(rows);
         col()
             .w_full()
-            .gap(space::M)
+            .gap(space::of(k).related)
             .child(title(k, &format!("group/{}", group.id), group.title, 1.1))
-            .children(rows)
+            .child(tiles)
     });
     col()
         .w_full()
-        .gap(space::XXL)
+        .gap(space::of(k).section)
         .child(head)
         .children(groups.collect::<Vec<_>>())
 }
@@ -292,7 +296,7 @@ fn slim(k: &Kit, page: Page) -> El {
     row()
         .key("head")
         .w_full()
-        .gap(space::M)
+        .gap(space::of(k).related)
         .center_y()
         .child(title(k, "page-title", page.title(), 1.25).single_line())
         .child(
@@ -324,10 +328,11 @@ fn whole(state: &Gallery, cx: &mut Cx<Gallery>, k: &Kit, page: Page) -> El {
 /// The open page as the main region of the window. `room` is the width beside the navigation.
 pub fn content(state: &Gallery, cx: &mut Cx<Gallery>, k: &Kit, room: f32) -> El {
     let page = state.page();
+    let steps = space::of(k);
     let side = if room < space::NARROW {
-        space::L
+        steps.s4
     } else {
-        space::XXL
+        steps.s6
     };
     let region = col()
         .key(format!("page/{}", page.id()))
@@ -339,15 +344,15 @@ pub fn content(state: &Gallery, cx: &mut Cx<Gallery>, k: &Kit, room: f32) -> El 
         .min_h(0.0);
     let region = if page.fills() {
         region
-            .padding(space::L)
-            .gap(space::M)
+            .padding(space::of(k).page)
+            .gap(space::of(k).group)
             .child(slim(k, page))
             .child(whole(state, cx, k, page))
     } else if page == Page::Plot {
         // The plots need the whole width.
         region
-            .padding(space::L)
-            .gap(space::M)
+            .padding(space::of(k).page)
+            .gap(space::of(k).group)
             .scroll(ScrollSpec::default())
             .child(slim(k, page))
             .child(plot_view::page(state, k))
@@ -361,7 +366,7 @@ pub fn content(state: &Gallery, cx: &mut Cx<Gallery>, k: &Kit, room: f32) -> El 
         };
         region
             .px(side)
-            .py(space::XXL)
+            .py(steps.s6)
             .items_center()
             .scroll(ScrollSpec::default())
             .child(col().w_full().max_w(most).child(body))

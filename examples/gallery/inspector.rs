@@ -185,7 +185,7 @@ pub fn view(state: &Gallery, k: &Kit) -> El {
         .self_stretch()
         .max_w(WIDTH)
         .h(HEIGHT)
-        .padding(space::S)
+        .padding(space::of(k).panel)
         .border(1.0, k.c.border_base)
         .child(panel);
     let mut children = vec![
@@ -197,13 +197,13 @@ pub fn view(state: &Gallery, k: &Kit) -> El {
         frame,
     ];
     if !shown.done.is_empty() {
-        children.push(buttons([button(
+        children.push(buttons(
             k,
-            "pat/inspector-undo",
-            "Undo last change",
-            |s| s.patterns.inspector.undo(),
-        )]));
+            [button(k, "pat/inspector-undo", "Undo last change", |s| {
+                s.patterns.inspector.undo()
+            })],
+        ));
     }
     children.push(note(k, "pat/inspector-said", &shown.said));
-    section(children)
+    section(k, children)
 }

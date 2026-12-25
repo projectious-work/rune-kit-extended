@@ -13,7 +13,7 @@ use crate::model::plot::{MarkerShape, PaintRole, Primitive, Scale, StrokePattern
 use crate::view::charts::parts::follow_label;
 use crate::view::messages::{Messages, fill};
 use crate::view::render::{clipped, measure, swatch};
-use crate::view::tokens::{Design, measures};
+use crate::view::tokens::{Design, caption, measures};
 
 /// The width and height of the sign of a legend entry.
 const SIGN: [f32; 2] = [16.0, 12.0];
@@ -218,7 +218,7 @@ pub(super) fn readout<S: 'static>(link: &Link<S>, state: &FinancialState, kit: &
     let wide = widest.ceil() + 2.0 * (space.panel + edge) + 1.0;
     let words = |t: String, color| {
         text(t)
-            .font(kit.ty.small)
+            .font(caption(kit))
             .color(color)
             .single_line()
             .h(line_height)
@@ -333,7 +333,7 @@ pub(super) fn toolbar<S: 'static>(
         .flex_wrap()
         // The chart clips at its edge; the borders and focus rings of the buttons need room.
         .padding(measures(kit).ring())
-        .gap(measures(kit).space.control)
+        .gap(measures(kit).space.related)
         .children(plain.chain([toggle]).chain(follow).collect::<Vec<_>>())
 }
 
@@ -350,7 +350,7 @@ pub(super) fn legend<S: 'static>(
     let ohlc = state.spec().is_ohlc();
     let words = |t: &str| {
         text(t.to_string())
-            .font(kit.ty.small)
+            .font(caption(kit))
             .color(kit.c.text_muted)
             .single_line()
     };

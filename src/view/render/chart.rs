@@ -1,6 +1,7 @@
 //! What charts need of Rune's drawing and text measurement interfaces: the sign of a series in a
 //! legend, the drawing of a sparkline and the size of a text.
 
+use crate::view::tokens::caption;
 use rune::{El, canvas, canvas_with};
 use rune_kit::Kit;
 
@@ -14,7 +15,7 @@ pub(crate) fn clipped(element: El, radius: f32) -> El {
 
 /// The width and height of one line of `text` in the small style of the Kit.
 pub(crate) fn measure(kit: &Kit, text: &str) -> (f32, f32) {
-    rune::text::measure(text, &[], kit.ty.small, None)
+    rune::text::measure(text, &[], caption(kit), None)
 }
 
 /// A drawing of `primitives` of a fixed size, as the sign of a series.

@@ -10,7 +10,7 @@ use super::labels::{Edge, Label, default_text, place};
 use super::paint::{Paints, shape};
 use crate::model::plot::{Axis, PlotInput, PlotState, Primitive};
 use crate::view::tokens::ChartTokens;
-use crate::view::tokens::measures;
+use crate::view::tokens::{caption, measures};
 
 type Format = Rc<dyn Fn(f64, f64, Axis) -> String>;
 type Wire = Box<dyn FnOnce(El, Option<String>) -> El>;
@@ -303,7 +303,7 @@ impl<'a> PlotSurface<'a> {
                         .pin(None, Some(top), Some(beside), None)
                 })
                 .collect();
-            let measure = |s: &str| rune::text::measure(s, &[], kit.ty.small, None).0;
+            let measure = |s: &str| rune::text::measure(s, &[], caption(kit), None).0;
             // A label further left would run into the lowest y label.
             let least = if left > 0.0 { -beside } else { 0.0 };
             x_labels = held(ticked.x, least, width, measure)
@@ -355,7 +355,7 @@ impl<'a> PlotSurface<'a> {
     /// they stand inside it.
     fn ticked(&self, kit: &Kit) -> Ticked {
         let scene = self.plot.scene();
-        let style = kit.ty.small;
+        let style = caption(kit);
         let (x_axis, y_axis) = self.plot.axes();
         let (x_step, y_step) = scene.steps();
         let format = |value, step, axis| match &self.format {
@@ -393,7 +393,7 @@ impl<'a> PlotSurface<'a> {
     fn text(&self, kit: &Kit, name: &str, label: &Label) -> El {
         text(label.text.clone())
             .key(format!("{}/{name}-{}", self.key, label.tick))
-            .font(kit.ty.small)
+            .font(caption(kit))
             .color(kit.ext::<ChartTokens>().label)
             .single_line()
             .a11y_hidden()

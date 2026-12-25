@@ -2,7 +2,7 @@
 
 use std::collections::BTreeSet;
 
-use rune::{El, col, row, text};
+use rune::{El, ScrollSpec, col, row, text};
 use rune_kit_extended::model::base::{Applied, Id};
 use rune_kit_extended::model::embed::EmbedLimits;
 use rune_kit_extended::model::export::Delimiter;
@@ -242,11 +242,23 @@ pub fn paste(state: &mut Gallery, text: &str, tx: &mut rune::Tx) {
     orders_table().take_paste(state, text, tx);
 }
 
+/// The filters and the columns beside a grid. They scroll where the window is low.
+pub(super) fn side(k: &Kit, parts: [El; 2]) -> El {
+    col()
+        .key("grid-side")
+        .w(space::SIDE)
+        .min_h(0.0)
+        .padding(space::ring(k))
+        .gap(space::of(k).group)
+        .scroll(ScrollSpec::default())
+        .children(parts)
+}
+
 /// The page `data-grid`.
 pub fn grid_page(state: &Gallery, k: &Kit) -> El {
     let report = orders_reported;
     let grouped = !state.parts.grid.config().group.is_empty();
-    let switches = row().gap(space::L).items_center().children([
+    let switches = row().gap(space::of(k).group).items_center().children([
         Checkbox::new(state.parts.accepts)
             .label("Host accepts changes")
             .on_toggle(|s: &mut Gallery| s.parts.accepts = !s.parts.accepts)
@@ -286,19 +298,19 @@ pub fn grid_page(state: &Gallery, k: &Kit) -> El {
         .build(state, k);
     let pending: BTreeSet<Id> = [Id::new("2")].into();
     let table = orders_table().pending(pending);
-    let side = col().w(270.0).gap(space::L).children([filters, columns]);
+    let side = side(k, [filters, columns]);
     col()
         .grow(1.0)
         .self_stretch()
         .min_h(0.0)
-        .gap(space::M)
+        .gap(space::of(k).group)
         .children([
             switches,
             row()
                 .grow(1.0)
                 .self_stretch()
                 .min_h(0.0)
-                .gap(space::L)
+                .gap(space::of(k).group)
                 .items_stretch()
                 .children([
                     col()
@@ -334,7 +346,7 @@ pub fn document_page(state: &Gallery, k: &Kit) -> El {
         .grow(1.0)
         .self_stretch()
         .min_h(0.0)
-        .gap(space::XL)
+        .gap(space::of(k).section)
         .items_stretch()
         .children([
             col().w(200.0).child(outline),
@@ -344,7 +356,7 @@ pub fn document_page(state: &Gallery, k: &Kit) -> El {
                 .shrink()
                 .min_h(0.0)
                 .self_stretch()
-                .gap(space::M)
+                .gap(space::of(k).related)
                 .children([
                     DocumentSearch::new(document_mut).build(document, k),
                     note(k, "document/linked", &state.parts.linked),

@@ -6,8 +6,8 @@ use rune_kit::Kit;
 
 fn value(k: &Kit, name: &'static str, value: String) -> El {
     row()
-        .py(space::S)
-        .gap(space::L)
+        .py(space::of(k).related)
+        .gap(space::of(k).group)
         .border_sides([0.0, 0.0, 1.0, 0.0], k.c.border_muted)
         .child(text(name).font(k.ty.ui).color(k.c.text_muted).w(240.0))
         .child(

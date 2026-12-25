@@ -16,7 +16,7 @@ use crate::model::time::{DAY_MS, Date, ticks};
 use crate::view::messages::{Messages, fill};
 use crate::view::patterns::loadable;
 use crate::view::render::{clip, scroll_beside};
-use crate::view::tokens::{ChartTokens, PlanningTokens, measures};
+use crate::view::tokens::{ChartTokens, PlanningTokens, measures, overline};
 
 /// The width of the names of the lanes.
 const LANES: f32 = 140.0;
@@ -400,7 +400,7 @@ fn row_el<S: 'static>(link: &Ties<S>, state: &RoadmapState, kit: &Kit, at: usize
         let title = lane_title(state, line.lane, &link.messages).to_owned();
         name = name.role("rowheader").label(title.clone()).child(
             words(kit, title)
-                .font(kit.ty.small_medium)
+                .font(overline(kit))
                 .truncate()
                 .grow(1.0)
                 .min_w(0.0)

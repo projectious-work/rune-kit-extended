@@ -382,7 +382,7 @@ fn tools(planning: &Planning, k: &Kit) -> El {
     row()
         .self_stretch()
         .flex_wrap()
-        .gap(space::S)
+        .gap(space::of(k).related)
         .items_center()
         .children(parts)
 }
@@ -392,7 +392,7 @@ pub fn page(state: &Gallery, k: &Kit) -> El {
     let planning = &state.planning;
     let edits = (planning.shown == Shown::Plan).then(|| tools(planning, k));
     col()
-        .gap(space::S)
+        .gap(space::of(k).related)
         .self_stretch()
         .grow(1.0)
         .min_h(0.0)

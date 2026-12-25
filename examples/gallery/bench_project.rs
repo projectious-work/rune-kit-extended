@@ -40,11 +40,11 @@ use rune_kit_extended::view::patterns::{
 use rune_kit_extended::view::planning::{
     GanttEvent, GanttState, GanttView, PlanProposal, ResourceEvent, ResourceState, ResourceView,
 };
+use rune_kit_extended::view::tokens::Design;
 use rune_kit_extended::view::workbench::{
     Dashboard, DashboardLayout, DashboardNode, DashboardState, PanelAxis,
 };
 
-const GAP: f32 = 8.0;
 /// The people: identity, name and short name.
 pub const PEOPLE: [(&str, &str, &str); 3] = [
     ("mira", "Mira Vale", "Mira"),
@@ -617,11 +617,14 @@ fn work_panel<S: Host>(state: &S, k: &Kit) -> El {
         view = view.today(today);
     }
     let label = text("Give task to").font(k.ty.small).color(k.c.text_muted);
-    let top = row().gap(GAP).items_center().children([label, give]);
+    let top = row()
+        .gap(k.ext::<Design>().spacing().related)
+        .items_center()
+        .children([label, give]);
     col()
         .w_full()
         .h_full()
-        .gap(GAP / 2.0)
+        .gap(k.ext::<Design>().spacing().related)
         .child(top)
         .child(view.build(state, k).grow(1.0).min_h(0.0).self_stretch())
 }
@@ -677,11 +680,15 @@ pub fn view<S: Host>(state: &S, k: &Kit) -> El {
         .grow(1.0)
         .min_w(0.0)
         .children([over, line(k, "project/said", own.said.clone())]);
-    let bar = row().gap(GAP).items_center().self_stretch().children([
-        lines,
-        action::<S>(k, "undo", "Undo", !own.done.is_empty()),
-        action::<S>(k, "redo", "Redo", !own.undone.is_empty()),
-    ]);
+    let bar = row()
+        .gap(k.ext::<Design>().spacing().related)
+        .items_center()
+        .self_stretch()
+        .children([
+            lines,
+            action::<S>(k, "undo", "Undo", !own.done.is_empty()),
+            action::<S>(k, "redo", "Redo", !own.undone.is_empty()),
+        ]);
     let mut board = Dashboard::new(
         "Project",
         |s: &S| &s.project().board,
@@ -699,7 +706,7 @@ pub fn view<S: Host>(state: &S, k: &Kit) -> El {
         .grow(1.0)
         .self_stretch()
         .min_h(0.0)
-        .gap(GAP)
+        .gap(k.ext::<Design>().spacing().related)
         .on_key(|s: &mut S, event: &KeyEvent, _| {
             let id = if event.is_command('z') && !event.mods.shift {
                 "undo"

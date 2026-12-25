@@ -13,7 +13,7 @@ use crate::model::plot::{
 };
 use crate::view::messages::{Messages, fill};
 use crate::view::render::{clipped, measure, swatch};
-use crate::view::tokens::{Design, measures};
+use crate::view::tokens::{Design, caption, measures};
 
 /// The width and height of the sign of a series.
 /// The size of the sign on a bar, and how far its middle stands from the end of the bar.
@@ -247,7 +247,7 @@ pub(super) fn card(
     let [left, top] = place([wide, high]);
     let words = |t: String, color| {
         text(t)
-            .font(kit.ty.small)
+            .font(caption(kit))
             .color(color)
             .single_line()
             .h(line_height)
@@ -373,7 +373,7 @@ pub(super) fn notes(state: &ChartState, kit: &Kit) -> Vec<El> {
         let [left, top] = at?;
         let label = text(r.label.clone())
             .key(format!("{}/note/{}", state.key, r.id))
-            .font(kit.ty.small)
+            .font(caption(kit))
             .color(kit.c.text_muted)
             .single_line();
         // On a surface of its own the text stays readable over bars and lines.
@@ -487,7 +487,7 @@ pub(super) fn toolbar<S: 'static>(link: &Link<S>, state: &ChartState, kit: &Kit,
         .flex_wrap()
         // The chart clips at its edge; the borders and focus rings of the buttons need room.
         .padding(measures(kit).ring())
-        .gap(measures(kit).space.control)
+        .gap(measures(kit).space.related)
         .children(plain.chain(toggles).chain(follow).collect::<Vec<_>>())
 }
 
@@ -538,14 +538,14 @@ pub(super) fn legend<S: 'static>(link: &Link<S>, state: &ChartState, kit: &Kit, 
         .flex_wrap()
         // The chart clips at its edge; the borders and focus rings of the buttons need room.
         .padding(measures(kit).ring())
-        .gap(measures(kit).space.control)
+        .gap(measures(kit).space.related)
         .children(entries.collect::<Vec<_>>())
 }
 
 /// The title of an axis, a line of its own.
 pub(super) fn axis_title(kit: &Kit, title: &str, centred: bool) -> El {
     let title = text(title.to_string())
-        .font(kit.ty.small)
+        .font(caption(kit))
         .color(kit.c.text_muted)
         .single_line();
     let line = row().self_stretch();

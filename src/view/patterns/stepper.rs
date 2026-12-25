@@ -7,7 +7,7 @@ use super::Emit;
 use crate::model::base::Id;
 use crate::view::messages::{Messages, fill};
 use crate::view::tokens::PatternTokens;
-use crate::view::tokens::measures;
+use crate::view::tokens::{caption, measures};
 
 /// How far a step is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -132,7 +132,7 @@ fn sign(kit: &Kit, state: StepState, number: String) -> El {
             .border(width, color)
             .items_center()
             .justify_center()
-            .child(text(number).font(kit.ty.small).color(kit.c.text_base))
+            .child(text(number).font(caption(kit)).color(kit.c.text_base))
     };
     match state {
         StepState::Done => icon(&glyphs::CHECK, side).color(tokens.step_done),
