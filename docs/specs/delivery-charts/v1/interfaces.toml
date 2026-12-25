@@ -1,0 +1,43 @@
+# Interface catalog of delivery-charts (feature v1). Cargo feature `charts-statistical`. All items are additive.
+catalog_version = 1
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v3/interfaces.toml"
+
+# --- Module model.chart ---
+[model]
+items = [
+  "WorkItem { id, created, started, finished, removed: Option<Date>, points: Option<f64>, reopened: bool }",
+  "WorkItem::new(id, created), started(day), finished(day), removed(day), points(f64), reopened()",
+  "day_of(Instant, &Zone) -> Option<Date>",
+  "Measure::{Items, Points}", "DeliveryRange { from, to, as_of }",
+  "Delivery::new(&[WorkItem], DeliveryRange, Measure) -> Result<Delivery, ModelError>",
+  "Delivery::{range(), measure(), audit(), burn(&WorkCalendar) -> Vec<BurnDay>, flow() -> Vec<FlowDay>, cycle_times(&[f64]) -> Result<CycleTimes, ModelError>, throughput(Grain) -> Vec<Throughput>}",
+  "Audit { counted, later, left_out: Vec<(Id, Fault)>, reopened, without_start, without_points: Vec<Id> }",
+  "Fault::{StartedBeforeCreated, FinishedBeforeCreated, FinishedBeforeStarted, RemovedBeforeCreated, WorkedAfterRemoval, BadPoints}",
+  "BurnDay { date, actual: Option<BurnValues>, ideal: Option<f64> }", "BurnValues { scope, done, remaining, added, removed }",
+  "FlowDay { date, waiting, progress, done }, FlowDay::total()",
+  "CycleTimes { points: Vec<CyclePoint { id, finished, days }>, percentiles: Vec<(f64, f64)> }", "PERCENTILES = [50, 70, 85, 95]",
+  "Grain::{Day, Week}", "Throughput { first: Date, iso: Option<(i16, u8)>, value: f64, partial: bool }",
+]
+
+# --- Module view.charts ---
+[view]
+items = [
+  "burn_down_spec(title, &[BurnDay], Measure, &Messages) -> ChartSpec",
+  "burn_up_spec(title, &[BurnDay], Measure, &Messages) -> ChartSpec",
+  "cycle_time_spec(title, &CycleTimes, &Messages) -> ChartSpec",
+  "throughput_spec(title, &[Throughput], Measure, &Messages) -> ChartSpec",
+  "delivery_notes(key, &Audit, &Kit) -> El",
+  "FlowState::new(key, Vec<FlowDay>) -> Result<FlowState, ModelError>", "set_days(days) -> Result<(), ModelError>, days(), current() -> Option<Date>, shows_table, set_table",
+  "FlowChart::new(get, get_mut), title(text), data(Loadable<()>), on_event(Fn(&mut S, FlowEvent, &mut Tx)), build(s, kit) -> El",
+  "FlowEvent (non_exhaustive)::{Activated(Date), TableToggled(bool)}",
+]
+
+[messages]
+fields = "additive fields named delivery_*"
+
+[limits]
+items = 100000
+days = 3660
+
+[stories]
+items = ["charts.delivery.flow (FlowChart, cumulative flow)"]
