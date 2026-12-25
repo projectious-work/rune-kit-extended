@@ -2,7 +2,7 @@
 
 use std::rc::Rc;
 
-use rune::{El, Tx, col, el, row, text};
+use rune::{El, Tx, col, el};
 use rune_kit::Kit;
 
 use super::draw::{anchor, drawn, notes};
@@ -14,8 +14,9 @@ use super::text::{Formats, Words};
 use crate::model::base::Loadable;
 use crate::model::chart::Figures;
 use crate::model::plot::Axis;
-use crate::view::charts::chart::{AXIS_TITLES, LEGEND, TITLE, TOOLBAR, heading_font};
-use crate::view::charts::parts::{axis_title, beside, button, card};
+use crate::view::charts::chart::{AXIS_TITLES, LEGEND, TITLE, TOOLBAR};
+use crate::view::charts::head::{Tool, bar, head, tool};
+use crate::view::charts::parts::{axis_title, beside, card};
 use crate::view::messages::{Messages, fill};
 use crate::view::patterns::loadable;
 use crate::view::render::{PlotSurface, clipped, tick_text};
@@ -160,18 +161,9 @@ impl<S: 'static> StatisticalChart<S> {
         };
         let spec = state.spec();
         let mut children = Vec::new();
-        if self.title && room(TITLE) && !spec.title().is_empty() {
-            children.push(
-                text(spec.title().to_string())
-                    .key(format!("{key}/title"))
-                    .font(heading_font(kit))
-                    .color(kit.c.text_base)
-                    .single_line(),
-            );
-        }
-        if self.toolbar && room(TOOLBAR) {
-            children.push(self.toolbar_row(state, kit, live));
-        }
+        let title = (self.title && room(TITLE)).then(|| spec.title());
+        let bar = (self.toolbar && room(TOOLBAR)).then(|| self.toolbar_row(state, kit, live));
+        children.extend(head(kit, &key, title, bar));
         if self.legend && room(LEGEND) {
             children.extend(legend(state, kit, &words));
         }
@@ -189,59 +181,51 @@ impl<S: 'static> StatisticalChart<S> {
 
     /// Zoom, all data and the table.
     fn toolbar_row(&self, state: &StatisticalState, kit: &Kit, live: bool) -> El {
-        let messages = kit.ext::<Messages>();
-        let key = |name: &str| format!("{}/toolbar/{name}", state.key);
-        let table = state.shows_table();
-        let link = || self.link.clone();
-        let (zoom_in, zoom_out, all, show) = (link(), link(), link(), link());
-        let plain = [
-            button(
-                &messages.chart_zoom_in,
-                key("zoom-in"),
-                live,
+        let (chart, table) = (state.key.as_str(), state.shows_table());
+        let [zoom_in, zoom_out, all, show] = [(); 4].map(|()| self.link.clone());
+        let buttons = vec![
+            tool(
+                kit,
+                chart,
+                Tool::ZoomIn,
+                [live, table],
+                None,
                 move |s: &mut S, tx| {
                     zoom_in.zoom(s, ZOOM, tx);
                 },
             ),
-            button(
-                &messages.chart_zoom_out,
-                key("zoom-out"),
-                live,
+            tool(
+                kit,
+                chart,
+                Tool::ZoomOut,
+                [live, table],
+                None,
                 move |s: &mut S, tx| {
                     zoom_out.zoom(s, 1.0 / ZOOM, tx);
                 },
             ),
-            button(
-                &messages.chart_show_all,
-                key("all"),
-                live,
+            tool(
+                kit,
+                chart,
+                Tool::All,
+                [live, table],
+                None,
                 move |s: &mut S, tx| {
                     all.show_all(s, tx);
                 },
             ),
+            tool(
+                kit,
+                chart,
+                Tool::Table,
+                [live, false],
+                Some(table),
+                move |s: &mut S, tx| {
+                    show.toggle_table(s, tx);
+                },
+            ),
         ];
-        let (toggle, toggle_key) = button(
-            &messages.chart_table,
-            key("table"),
-            live,
-            move |s: &mut S, tx| {
-                show.toggle_table(s, tx);
-            },
-        );
-        let mut buttons: Vec<El> = plain
-            .into_iter()
-            .map(|(b, key)| b.disabled(table).build(kit).key(key))
-            .collect();
-        buttons.push(toggle.pressed(table).build(kit).key(toggle_key));
-        row()
-            .key(format!("{}/toolbar", state.key))
-            .role("toolbar")
-            .label(messages.chart_toolbar.clone())
-            .flex_wrap()
-            // The chart clips at its edge; the borders and focus rings of the buttons need room.
-            .padding(measures(kit).ring())
-            .gap(measures(kit).space.related)
-            .children(buttons)
+        bar(kit, chart, buttons)
     }
 
     /// The one tab stop of the chart: the plot with what lies on it, or the table.

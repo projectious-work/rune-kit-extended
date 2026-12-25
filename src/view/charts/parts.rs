@@ -2,8 +2,9 @@
 //! reference marks and the markers (`CHT-020`, `CHT-030`, `CHT-042`).
 
 use rune::{El, Tx, TxHandler, col, el, row, text};
-use rune_kit::{Button, ControlSize, Kit};
+use rune_kit::{Button, ButtonVariant, ControlSize, Kit};
 
+use super::head::{Tool, bar, tool};
 use super::link::{Link, ZOOM};
 use super::state::ChartState;
 use crate::model::base::Id;
@@ -407,88 +408,67 @@ pub(super) fn button<S: 'static>(
 
 /// The toolbar: zoom, all data, selecting and the table.
 pub(super) fn toolbar<S: 'static>(link: &Link<S>, state: &ChartState, kit: &Kit, live: bool) -> El {
-    let messages = kit.ext::<Messages>();
-    let key = |name: &str| format!("{}/toolbar/{name}", state.key);
-    let table = state.shows_table();
-    let (zoom_in, zoom_out, all, select, show) = (
-        link.clone(),
-        link.clone(),
-        link.clone(),
-        link.clone(),
-        link.clone(),
-    );
-    let plain = [
-        button(
-            &messages.chart_zoom_in,
-            key("zoom-in"),
-            live,
+    let (chart, table) = (state.key.as_str(), state.shows_table());
+    let links = [(); 5].map(|()| link.clone());
+    let [zoom_in, zoom_out, all, select, show] = links;
+    let mut buttons = vec![
+        tool(
+            kit,
+            chart,
+            Tool::ZoomIn,
+            [live, table],
+            None,
             move |s: &mut S, tx| {
                 zoom_in.zoom(s, ZOOM, true, tx);
             },
         ),
-        button(
-            &messages.chart_zoom_out,
-            key("zoom-out"),
-            live,
+        tool(
+            kit,
+            chart,
+            Tool::ZoomOut,
+            [live, table],
+            None,
             move |s: &mut S, tx| {
                 zoom_out.zoom(s, 1.0 / ZOOM, true, tx);
             },
         ),
-        button(
-            &messages.chart_show_all,
-            key("all"),
-            live,
+        tool(
+            kit,
+            chart,
+            Tool::All,
+            [live, table],
+            None,
             move |s: &mut S, tx| {
                 all.show_all(s, tx);
             },
         ),
-    ];
-    let toggles = [
-        (
-            button(
-                &messages.chart_select,
-                key("select"),
-                live,
-                move |s: &mut S, _| {
-                    let state = (select.get_mut)(s);
-                    let on = !state.selecting;
-                    state.set_selecting(on);
-                },
-            ),
-            state.selecting,
-            table,
+        tool(
+            kit,
+            chart,
+            Tool::Select,
+            [live, table],
+            Some(state.selecting),
+            move |s: &mut S, _| {
+                let state = (select.get_mut)(s);
+                let on = !state.selecting;
+                state.set_selecting(on);
+            },
         ),
-        (
-            button(
-                &messages.chart_table,
-                key("table"),
-                live,
-                move |s: &mut S, tx| {
-                    show.toggle_table(s, tx);
-                },
-            ),
-            table,
-            false,
+        tool(
+            kit,
+            chart,
+            Tool::Table,
+            [live, false],
+            Some(table),
+            move |s: &mut S, tx| {
+                show.toggle_table(s, tx);
+            },
         ),
     ];
-    let follow = state
-        .is_live()
-        .then(|| follow_button(link, state, kit, live));
-    let plain = plain
-        .into_iter()
-        .map(|(b, key)| b.disabled(table).build(kit).key(key));
-    let toggles = toggles
-        .into_iter()
-        .map(|((b, key), on, off)| b.pressed(on).disabled(off).build(kit).key(key));
-    row()
-        .key(format!("{}/toolbar", state.key))
-        .role("toolbar")
-        .label(messages.chart_toolbar.clone())
-        .flex_wrap()
-        // The chart clips at its edge; the borders and focus rings of the buttons need room.
-        .padding(measures(kit).ring())
-        .gap(measures(kit).space.related)
-        .children(plain.chain(toggles).chain(follow).collect::<Vec<_>>())
+    if state.is_live() {
+        buttons.push(follow_button(link, state, kit, live));
+    }
+    bar(kit, chart, buttons)
 }
 
 /// What the toggle of a live chart reads (`LIV-013`).
@@ -525,6 +505,7 @@ pub(super) fn legend<S: 'static>(link: &Link<S>, state: &ChartState, kit: &Kit, 
             link.toggle_series(s, &id, tx);
         });
         button
+            .variant(ButtonVariant::Ghost)
             .leading(swatch(kit, SIGN, &sign(number, series.mark, shown, signed)))
             .pressed(shown)
             .build(kit)
