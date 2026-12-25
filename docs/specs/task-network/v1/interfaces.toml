@@ -14,8 +14,8 @@ list_page = 5
 
 [model_plan]
 type = "Network"
-methods = ["new(&Plan) -> Result<Network, ModelError>", "critical_only(&Plan, &Critical) -> Result<Network, ModelError>", "nodes() -> &[NetworkNode { task, layer, row }]", "links() -> &[NetworkLink { dependency, from, to }]", "node_of(task) -> Option<usize>", "route(link, &NetworkFrame) -> Vec<[f32; 2]>", "rect(node, &NetworkFrame) -> [f32; 4]", "size(&NetworkFrame)", "layers()", "rows()", "layer(n) -> Range<usize>", "outgoing(node)", "incoming(node)", "nodes_in(layers, rows)", "links_in(layers)", "critical_steps(&Plan, &Critical) -> Vec<NetworkStep::{Node, Link}>"]
-frame = "NetworkFrame { node: [f32; 2], gap: [f32; 2] }"
+methods = ["new(&Plan) -> Result<Network, ModelError>", "critical_only(&Plan, &Critical) -> Result<Network, ModelError>", "nodes() -> &[NetworkNode { task, layer, row }]", "links() -> &[NetworkLink { dependency, from, to }]", "node_of(task) -> Option<usize>", "route(link, &NetworkFrame) -> Vec<[f32; 2]>", "rect(node, &NetworkFrame) -> [f32; 4]", "size(&NetworkFrame)", "layers()", "rows()", "layer(n) -> Range<usize>", "outgoing(node)", "incoming(node)", "nodes_in(layers, rows)", "within([f32; 2], [f32; 2], &NetworkFrame) -> (Range<usize>, Range<usize>): layers and rows between two points", "links_in(layers)", "critical_steps(&Plan, &Critical) -> Vec<NetworkStep::{Node, Link}>"]
+frame = "NetworkFrame { node: [f32; 2], gap: [f32; 2], line: f32 }: line is the distance between two lines side by side; the gaps grow with their number"
 critical = "Critical { tasks: BTreeSet<Id>, links: BTreeSet<Id> }"
 constants = ["MOST_NETWORK_TASKS", "MOST_NETWORK_LINKS"]
 

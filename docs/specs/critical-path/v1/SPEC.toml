@@ -26,5 +26,5 @@ costs = false
 kind = "screen"
 title = "Critical tasks in the network"
 caption = "The calculation gives the marks; the network view shows them."
-alt = "Research and Copy text are plain. Sketches, Interface and Release are red, carry an exclamation mark and are joined by wide red arrows."
+alt = "Research and Copy text are plain. Sketches, Interface and Release are red, carry a warning sign and are joined by wide red arrows."
 file = "design/critical-tasks.png"

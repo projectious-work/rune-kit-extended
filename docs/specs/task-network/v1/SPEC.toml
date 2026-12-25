@@ -26,12 +26,12 @@ costs = false
 kind = "screen"
 title = "A network with a selected task"
 caption = "Critical tasks and links are red and carry a sign."
-alt = "Boxes from left to right joined by arrows. Sketches, Interface and Release are marked with an exclamation mark and wide red lines. Copy text is selected."
+alt = "Boxes from left to right joined by arrows. Sketches, Interface and Release are marked with a warning sign and red borders. Copy text is selected."
 file = "design/network.png"
 
 [[view]]
 kind = "screen"
 title = "The same tasks as a list"
-caption = "Tasks with their dates and their neighbours in words, page by page."
-alt = "A list of tasks; each line names dates, progress, whether it is critical, predecessors and successors."
+caption = "The same tasks as a table, page by page."
+alt = "A table of tasks with dates, progress, what each waits for and what follows; critical tasks have a warning sign."
 file = "design/network-list.png"

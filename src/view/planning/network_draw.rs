@@ -110,7 +110,7 @@ pub(super) fn node_el<S>(link: &Ties<S>, state: &NetworkState, kit: &Kit, node: 
             row()
                 .self_stretch()
                 .min_w(0.0)
-                .gap(layout.space.related)
+                .gap(layout.space.control)
                 .a11y_hidden()
                 .child(muted(dates).truncate().grow(1.0).min_w(0.0))
                 .child(muted(done(link, state, at))),

@@ -69,8 +69,9 @@ stated minutes per day, times the share that the person works, for example 80 pe
 overloaded on a day if the work exceeds the capacity. A week, a month or a team is marked as soon as one of its days and people is
 overloaded; room elsewhere does not count against it.
 
-The view has a row for each team and person and a column for each day, week or month. A bar shows the load, a line the capacity, and
-a text the share in percent. An overloaded period differs by sign, text and border, not only by color. Buttons and keys lead to the
+The view has a row for each team and person and a column for each day, week or month. The track of a bar is
+the capacity, its filled part the load, and a text gives the share in percent. An overloaded period differs by sign, text and a red
+part after the end of the track, not only by color. Buttons and keys lead to the
 next and the previous one. A selected period shows its figures, the overloaded days and the tasks with their amounts. The same
 figures are available as a table and as a summary.
 

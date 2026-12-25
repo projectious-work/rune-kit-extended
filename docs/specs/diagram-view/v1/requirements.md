@@ -26,7 +26,8 @@ which prevails for them. Refines `RKE-044`, `RKA-056` and `RKA-060`.
 
 ## Graph view
 
-- **DGM-020** The view SHALL show nodes at the positions of the host and a line with a direction for each link. It
+- **DGM-020** The view SHALL show nodes at the positions of the host and a line with an arrow for each link. Where the
+  nodes stand in rows and columns, no line SHALL run along another one, and a line SHALL go around the nodes in its way. The view
   SHALL NOT change the host's data.
 - **DGM-021** An identity that occurs twice SHALL be refused with `duplicate_id`, a link to an unknown node with
   `unknown_id`, a position that is not finite with `non_finite`, and one beyond 10,000,000 with `invalid_domain`; the view then keeps what it showed.

@@ -26,5 +26,5 @@ costs = false
 kind = "screen"
 title = "Capacity of a team by week"
 caption = "One week of one person is over-allocated, and its causes stand below."
-alt = "Rows for two groups and three people, columns for seven weeks, bars against a line at the capacity. Noor Hale has 125 percent in one week, marked in red with a sign; below stand the days and the task that cause it."
+alt = "Rows for two groups and three people, columns for seven weeks, bars whose full length is the capacity. Noor Hale has 125 percent in one week, marked in red with a sign; below stand the days and the task that cause it."
 file = "design/capacity.png"

@@ -58,7 +58,7 @@ Normative, *EARS* style. IDs `HRC-NNN` are unique in this slug and never reused.
   (key T) with every item, and a text summary.
 - **HRC-052** Every action SHALL be possible by keyboard as `interfaces.keys` says, and a new current part SHALL be
   announced.
-- **HRC-053** Parts SHALL be told apart by more than color: borders and names; stripes for "Other", "Not assigned" and
+- **HRC-053** Parts SHALL be told apart by more than color: gaps and names; stripes for "Other", "Not assigned" and
   differences.
 - **HRC-054** Each completed user action SHALL be one event; the components change no host data.
 - **HRC-055** Layouts SHALL be computed when data, focus or size change, not each frame.

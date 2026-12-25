@@ -146,8 +146,9 @@ struct App {
 
 fn view(app: &App, _: &mut Cx<App>) -> El {
     let kit = Kit::neutral(app.dark);
-    let inner =
-        NetworkView::new("Dependencies", |a: &App| &a.network, |a| &mut a.network).build(app, &kit);
+    let inner = NetworkView::new("Dependencies", |a: &App| &a.network, |a| &mut a.network)
+        .format_date(|date| format!("{}/{}", date.day(), date.month()))
+        .build(app, &kit);
     // Nested beside other elements, as in a page.
     col()
         .w(SIZE.0 as f32)

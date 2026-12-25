@@ -51,7 +51,7 @@ the arrows with the keyboard. Tasks that decide the end of the plan can be highl
 
 | Promise | Kept by |
 |---|---|
-| Boxes never overlap, and no line runs through a box. | `TNW-011` |
+| Boxes never overlap, and no line runs through a box or along another line. | `TNW-011` |
 | The same plan always gives the same picture. | `TNW-012` |
 | Every task can be reached without the picture. | `TNW-050`, `TNW-051` |
 | A plan that is too large is refused, and the old picture stays. | `TNW-003` |

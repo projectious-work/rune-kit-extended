@@ -11,7 +11,12 @@ pub(super) fn short_when(task: &Scheduled, messages: &Messages, dates: &Dates) -
     if task.timed || task.span.is_none() || start == end {
         return when(task, messages, dates);
     }
-    fill(&messages.network_range, &[("start", &start), ("end", &end)])
+    // The year of an ISO date stands once where it is the same.
+    let end = match end.split_once('-') {
+        Some((year, rest)) if year.len() == 4 && start.starts_with(&format!("{year}-")) => rest,
+        _ => &end,
+    };
+    fill(&messages.network_range, &[("start", &start), ("end", end)])
 }
 
 /// The tasks at the other end of these dependencies, as short as the columns of the list need them.

@@ -57,8 +57,9 @@ which prevails for them.
 ## View
 
 - **CPA-030** The view SHALL show one row for each group and resource and one column for each day, week or month, with
-  a bar of the load against a line at the capacity and the utilization in words.
-- **CPA-031** An over-allocated cell SHALL differ by a sign, text and border, not only by color, and SHALL say so where
+  the utilization in words above a bar. The track of the bar SHALL be the capacity and equally long in every cell; a load
+  beyond it SHALL go on after its end, as far as there is room.
+- **CPA-031** An over-allocated cell SHALL differ by a sign, text and a second part of its bar, not only by color, and SHALL say so where
   the sum of its period fits. Its name SHALL give load, capacity, excess and at most three causing tasks.
 - **CPA-032** By button and key the user SHALL reach the next and previous over-allocated period of a resource, in the
   order of time and then of rows; where there is none, the button is off.

@@ -44,6 +44,7 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- The details below the resource and the calendar view name their title first, with a button beside it that closes them.
 - `Messages` and `DocumentLimits` have more fields. An application that writes out all fields of one of them no longer
   compiles; end the list with `..Messages::default()` or `..DocumentLimits::default()`.
 - The default density is `Regular` instead of `Compact`: distances are a third larger, and rows are 28 points high
