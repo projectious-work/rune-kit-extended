@@ -331,6 +331,8 @@ pub(super) fn toolbar<S: 'static>(
         .role("toolbar")
         .label(messages.chart_toolbar.clone())
         .flex_wrap()
+        // The chart clips at its edge; the borders and focus rings of the buttons need room.
+        .padding(measures(kit).ring())
         .gap(measures(kit).space.control)
         .children(plain.chain([toggle]).chain(follow).collect::<Vec<_>>())
 }
@@ -393,6 +395,8 @@ pub(super) fn legend<S: 'static>(
         .role("group")
         .label(messages.chart_legend.clone())
         .flex_wrap()
+        // The chart clips at its edge; the borders and focus rings of the buttons need room.
+        .padding(layout.ring())
         .items_center()
         .gap(layout.space.related)
         .children(explain)

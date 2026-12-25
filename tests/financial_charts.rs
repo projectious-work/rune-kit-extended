@@ -664,6 +664,22 @@ fn fin016_a_small_rise_with_a_wick_is_tall_enough_for_its_outline() {
 }
 
 #[test]
+fn the_borders_and_focus_rings_of_the_buttons_have_room_in_the_chart() {
+    let rt = run(app_of(spec_of(days(40))));
+    let chart = rect(&rt, "chart");
+    for key in ["chart/toolbar/zoom-in", "chart/legend/fast"] {
+        let button = rect(&rt, key);
+        // The chart clips at its edge, and a focus ring is two points wide.
+        assert!(button[0] >= chart[0] + 2.0, "{key}: {button:?} {chart:?}");
+    }
+    let (toolbar, first) = (
+        rect(&rt, "chart/toolbar"),
+        rect(&rt, "chart/toolbar/zoom-in"),
+    );
+    assert!(first[1] >= toolbar[1] + 2.0, "{first:?} {toolbar:?}");
+}
+
+#[test]
 fn fin032_the_table_builds_only_the_rows_near_the_view() {
     let mut rt = run(app_of(spec_of(days(5000))));
     click(&mut rt, "chart/plot");
