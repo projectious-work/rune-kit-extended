@@ -1,0 +1,49 @@
+# diagram-view: requirements (feature, v1)
+
+Normative, *EARS* style. IDs `DGM-NNN` are unique in this slug and never reused. Names are in `interfaces.toml`,
+which prevails for them. Refines `RKE-044`, `RKA-056` and `RKA-060`.
+
+## Zoom and pan, both views
+
+- **DGM-001** A view SHALL offer buttons to zoom out, zoom in, fit and show the actual size (100%), and SHALL show the scale.
+- **DGM-002** With the pane focused, `+` and `-` SHALL zoom, `0` SHALL fit, `1` SHALL show the actual size and arrow keys
+  (in a graph: Shift and arrows) SHALL pan.
+- **DGM-003** A drag SHALL pan, a double click SHALL fit, Ctrl or Cmd with the wheel or a pinch SHALL zoom.
+- **DGM-004** New data of the same drawn size SHALL keep the zoom and pan; otherwise the view SHALL fit.
+- **DGM-005** Zoom and pan SHALL NOT report events.
+
+## Diagram view
+
+- **DGM-010** The view SHALL draw the Mermaid text with Rune's renderer in the colors of the `Kit`.
+- **DGM-011** Text longer than `diagram_bytes` (262,144 by default) SHALL be refused with `limit_exceeded` before it is
+  parsed; the view then keeps what it showed.
+- **DGM-012** If Rune cannot draw the text, then the view SHALL say why in the words of `Messages` and SHALL show the
+  text, unchanged and readable, building only the lines in view.
+- **DGM-013** The drawing SHALL have the host's title, or a name from `Messages`, and the host's description and the
+  text as its accessible description.
+- **DGM-014** Loading and failed data SHALL show the presets of `navigation-and-states`; empty text the empty preset.
+
+## Graph view
+
+- **DGM-020** The view SHALL show nodes at the positions of the host and a line with a direction for each link. It
+  SHALL NOT change the host's data.
+- **DGM-021** A duplicate identity, a link to an unknown node or a position that is not finite or beyond 10,000,000
+  SHALL be refused with an error of `model.base`; the view then keeps what it showed.
+- **DGM-022** A press on a node or on the middle of a link SHALL select it. Each change of the selection by the user
+  SHALL report one event; Enter, or a press on the selected one, SHALL report one activation.
+- **DGM-023** By keyboard: from a node, Right and Left select its first outgoing or incoming link; from a link, Up and
+  Down select the next link of the same node, Right its target and Left its source. Home and End select the first and
+  last node; from a node, Up and Down select the previous and next node; Escape clears. A newly selected item SHALL be brought into view and announced.
+- **DGM-024** A list SHALL name the selected node with the nodes it links to and from, and its neighbours in the
+  host's order, in pages; a press selects.
+- **DGM-025** A node or link with an error SHALL differ by a sign and its name, not only by color.
+- **DGM-026** The view SHALL build only nodes and links near the pane, at most 1,000 nodes and 2,000 links, and SHALL
+  say when it left some out. The work to find them SHALL depend on what is near the pane.
+
+## Security and data
+
+**External surfaces and trust boundaries (*STRIDE*):** Mermaid text may come from anyone. *Denial of service:* it is
+bounded before parsing (`DGM-011`); Rune bounds items (400) and nesting (8). *Tampering:* the views change no data.
+*Information disclosure:* errors hold limits, positions and identities, never the text (`RKA-060`). Rune's native
+renderer loads nothing and runs no script; links and `click` statements are not followed. On the web, Rune fetches its
+own renderer module from the address that the host sets. Graph data is the host's and keeps its class.
