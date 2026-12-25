@@ -1,0 +1,44 @@
+slug = "kanban-board"
+kind = "feature"
+version = 1
+status = "draft"
+basis = ["rune-kit-extended-architecture@v4"]
+roadmap = ["F-39"]
+
+[answers]
+figures = false
+options = false
+plan = false
+concept = false
+incident = false
+running = true
+architecture = "The board is one more component inside the library."
+module = "The board stands in the existing module for patterns."
+network = "The library opens no connection."
+data = "Nothing is stored; all data stay in the memory of the host."
+process = true
+messages = "Only the host and the component talk to each other."
+code = false
+breaking = true
+costs = false
+
+[[view]]
+kind = "screen"
+title = "A board with three columns"
+caption = "The board as the gallery shows it, with one column at its limit."
+alt = "Three columns To do, Doing and Done with cards. Doing says 2 of 2, at the limit."
+file = "design/board.png"
+
+[[view]]
+kind = "screen"
+title = "A refused move"
+caption = "The application refused the move, and the board says why."
+alt = "The column Doing says 3 of 2, over the limit, in red. Above the board stands: Not moved, Export the list as CSV: Start it first. A button dismisses the message."
+file = "design/board-refused.png"
+
+[[view]]
+kind = "flow"
+title = "How a card is moved"
+caption = "The board proposes, the application decides."
+alt = "The user picks up a card and drops it. If the place is new, the board reports a proposal. The application accepts, and the card moves, or refuses, and the card stays with the reason."
+file = "diagrams/move.toml"

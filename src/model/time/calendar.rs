@@ -1,8 +1,18 @@
 //! Work calendars and the calendar units of a time axis.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
-use super::Date;
+use super::{Date, Instant, WorkTime, Zone};
+use crate::model::base::ModelError;
+
+/// The minutes of a day of wall-clock time.
+const DAY_MINUTES: u16 = 24 * 60;
+const MINUTE_MS: i64 = 60_000;
+/// A working day without stated hours.
+const WHOLE_DAY: [WorkInterval; 1] = [WorkInterval {
+    start: 0,
+    end: DAY_MINUTES,
+}];
 
 /// A day of the week.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -36,12 +46,58 @@ impl Weekday {
     ];
 }
 
+/// A time of work within one day, in minutes of wall-clock time after midnight; the end is
+/// excluded and may be 1,440, the midnight that ends the day. A shift over midnight is one
+/// interval on each of its two days.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct WorkInterval {
+    /// The first minute.
+    pub start: u16,
+    /// The minute after the last one.
+    pub end: u16,
+}
+
+impl WorkInterval {
+    /// From minute `start` up to and without minute `end`; [`WorkCalendar`] checks them.
+    pub const fn new(start: u16, end: u16) -> WorkInterval {
+        WorkInterval { start, end }
+    }
+
+    /// How long it is.
+    pub fn minutes(self) -> u32 {
+        u32::from(self.end.saturating_sub(self.start))
+    }
+}
+
 /// Which days are worked: days of the week, without the holidays (`GNT-010`). The default works
 /// from Monday to Friday.
+///
+/// It may state the hours of work (`RKE-064`): intervals for days of the week and exceptions for
+/// single dates, in the wall-clock time of the plan's zone. A working day without stated hours is
+/// worked for the whole day. A change of the clock therefore adds and removes no working time.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct WorkCalendar {
     working: [bool; 7],
     holidays: BTreeSet<Date>,
+    week_hours: [Option<Vec<WorkInterval>>; 7],
+    /// The hours of single dates; an empty list is a day off.
+    exceptions: BTreeMap<Date, Vec<WorkInterval>>,
+}
+
+/// The intervals in order, if each is within the day and no two overlap or touch.
+fn ordered(intervals: &[WorkInterval]) -> Result<Vec<WorkInterval>, ModelError> {
+    let outside = |i: &WorkInterval| i.start >= i.end || i.end > DAY_MINUTES;
+    if let Some(index) = intervals.iter().position(outside) {
+        return Err(ModelError::InvalidInterval { index });
+    }
+    let mut by_start: Vec<(WorkInterval, usize)> = intervals.iter().copied().zip(0..).collect();
+    by_start.sort_unstable();
+    for pair in by_start.windows(2) {
+        if pair[0].0.end >= pair[1].0.start {
+            return Err(ModelError::InvalidInterval { index: pair[1].1 });
+        }
+    }
+    Ok(by_start.into_iter().map(|(interval, _)| interval).collect())
 }
 
 impl Default for WorkCalendar {
@@ -56,7 +112,154 @@ impl WorkCalendar {
         WorkCalendar {
             working: Weekday::ALL.map(|day| working.contains(&day)),
             holidays: BTreeSet::new(),
+            week_hours: Default::default(),
+            exceptions: BTreeMap::new(),
         }
+    }
+
+    /// The same calendar with these hours on every day of the week. Which days are worked does
+    /// not change.
+    ///
+    /// # Errors
+    ///
+    /// [`ModelError::InvalidInterval`] with the position of an interval that is empty, ends
+    /// after midnight, or overlaps or touches another one; 0 for no interval at all.
+    pub fn hours(mut self, intervals: &[WorkInterval]) -> Result<WorkCalendar, ModelError> {
+        for day in Weekday::ALL {
+            self = self.hours_on(day, intervals)?;
+        }
+        Ok(self)
+    }
+
+    /// The same calendar with these hours on one day of the week. It has no effect on a day of
+    /// the week that is not worked.
+    ///
+    /// # Errors
+    ///
+    /// As [`WorkCalendar::hours`].
+    pub fn hours_on(
+        mut self,
+        day: Weekday,
+        intervals: &[WorkInterval],
+    ) -> Result<WorkCalendar, ModelError> {
+        if intervals.is_empty() {
+            return Err(ModelError::InvalidInterval { index: 0 });
+        }
+        self.week_hours[day as usize] = Some(ordered(intervals)?);
+        Ok(self)
+    }
+
+    /// The same calendar with these hours on one date, whatever its day of the week and the
+    /// holidays say: no interval is a day off, any interval makes it a working day. A later
+    /// exception for the same date replaces the earlier one.
+    ///
+    /// # Errors
+    ///
+    /// As [`WorkCalendar::hours`], but no interval is allowed.
+    pub fn exception(
+        mut self,
+        date: Date,
+        intervals: &[WorkInterval],
+    ) -> Result<WorkCalendar, ModelError> {
+        self.exceptions.insert(date, ordered(intervals)?);
+        Ok(self)
+    }
+
+    /// The dates with hours of their own, in order; none means a day off.
+    pub fn exceptions(&self) -> impl Iterator<Item = (Date, &[WorkInterval])> + '_ {
+        self.exceptions.iter().map(|(&d, i)| (d, i.as_slice()))
+    }
+
+    /// Whether some day has stated hours, so that working time is not whole days.
+    pub fn has_hours(&self) -> bool {
+        self.week_hours.iter().any(Option::is_some)
+            || self.exceptions.values().any(|i| !i.is_empty())
+    }
+
+    /// The hours of a day of the week, apart from holidays and exceptions; the whole day where
+    /// none are stated, nothing where it is not worked.
+    pub fn intervals_of(&self, day: Weekday) -> &[WorkInterval] {
+        if !self.works_on(day) {
+            return &[];
+        }
+        self.week_hours[day as usize]
+            .as_deref()
+            .unwrap_or(&WHOLE_DAY)
+    }
+
+    /// The times of work of a date, in order; nothing on a day off.
+    pub fn intervals_on(&self, date: Date) -> &[WorkInterval] {
+        match self.exceptions.get(&date) {
+            Some(intervals) => intervals,
+            None if self.holidays.contains(&date) => &[],
+            None => self.intervals_of(date.weekday()),
+        }
+    }
+
+    /// The minutes of work that the calendar states for a date: `None` for a working day whose
+    /// hours it does not state, 0 for a day off.
+    pub fn stated_minutes(&self, date: Date) -> Option<u32> {
+        let stated = self.exceptions.contains_key(&date)
+            || self.week_hours[date.weekday() as usize].is_some();
+        if !stated && self.is_working(date) {
+            return None;
+        }
+        Some(self.minutes_on(date))
+    }
+
+    /// The capacity of a date: its minutes of wall-clock working time.
+    pub fn minutes_on(&self, date: Date) -> u32 {
+        self.intervals_on(date).iter().map(|i| i.minutes()).sum()
+    }
+
+    /// The minutes of work from `from` to `to`, on the wall clock of `zone`; negative where `to`
+    /// is before `from`, and 0 between the two passes of a repeated hour. Parts of a minute are
+    /// left out. Its time grows with the holidays and exceptions; keep a result, not the call,
+    /// where there are very many of both.
+    pub fn working_minutes(&self, zone: &Zone, from: Instant, to: Instant) -> i64 {
+        let time = WorkTime::new(self);
+        let [a, b] = [from, to].map(|at| time.working(zone.wall_millis(at)));
+        let apart = if to >= from {
+            (b - a).max(0)
+        } else {
+            (b - a).min(0)
+        };
+        apart / MINUTE_MS
+    }
+
+    /// The instant at which `minutes` of work from `from` on are done; with negative `minutes`,
+    /// the one from which that much work leads to `from`. Work that fills an interval ends at its
+    /// end, not at the start of the next one. A wall-clock result that the clock skips gives the
+    /// instant after the gap, one that occurs twice the earlier one, but never an instant on the
+    /// wrong side of `from`.
+    ///
+    /// # Errors
+    ///
+    /// [`ModelError::Overflow`] where the calendar has no such time, also because it never works.
+    pub fn add_working_minutes(
+        &self,
+        zone: &Zone,
+        from: Instant,
+        minutes: i64,
+    ) -> Result<Instant, ModelError> {
+        if minutes == 0 {
+            return Ok(from);
+        }
+        let time = WorkTime::new(self);
+        let by = minutes.checked_mul(MINUTE_MS).ok_or(ModelError::Overflow)?;
+        let at = time.working(zone.wall_millis(from)).checked_add(by);
+        let at = at.ok_or(ModelError::Overflow)?;
+        let wall = if minutes > 0 {
+            time.finish_of(at)?
+        } else {
+            time.start_of(at)?
+        };
+        let found = zone.instant_of_wall(wall).ok_or(ModelError::Overflow)?;
+        Ok(if minutes > 0 {
+            found.max(from)
+        } else {
+            found.min(from)
+        })
     }
 
     /// The same calendar with one more day off.
@@ -68,7 +271,25 @@ impl WorkCalendar {
 
     /// Whether the date is a working day.
     pub fn is_working(&self, date: Date) -> bool {
+        match self.exceptions.get(&date) {
+            Some(intervals) => !intervals.is_empty(),
+            None => self.usual(date),
+        }
+    }
+
+    /// Whether the date is a working day apart from exceptions.
+    fn usual(&self, date: Date) -> bool {
         self.working[date.weekday() as usize] && !self.holidays.contains(&date)
+    }
+
+    /// Whether this day of the week is worked, apart from holidays.
+    pub fn works_on(&self, day: Weekday) -> bool {
+        self.working[day as usize]
+    }
+
+    /// The days off beside those of the week, in order.
+    pub fn holidays(&self) -> impl Iterator<Item = Date> + '_ {
+        self.holidays.iter().copied()
     }
 
     /// How many working days there are from `from` up to and without `to`, counted without
@@ -85,7 +306,12 @@ impl WorkCalendar {
             .holidays
             .range(from..to)
             .filter(|d| self.working[d.weekday() as usize]);
-        days / 7 * per_week + rest.count() as i64 - holidays.count() as i64
+        let changed: i64 = self
+            .exceptions
+            .range(from..to)
+            .map(|(&date, i)| i64::from(!i.is_empty()) - i64::from(self.usual(date)))
+            .sum();
+        days / 7 * per_week + rest.count() as i64 - holidays.count() as i64 + changed
     }
 }
 

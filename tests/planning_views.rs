@@ -507,17 +507,17 @@ fn plv032_plv033_more_than_fits_is_counted_and_reached_by_keyboard() {
     assert_eq!(
         listed(&rt),
         [
+            "Close",
             "Research",
             "Mockups",
             "Icons",
             "Review",
             "Copy text",
-            "More entries",
-            "Close"
+            "More entries"
         ]
     );
     click(&mut rt, "cal/list/more");
-    assert_eq!(listed(&rt), ["Product tour", "Earlier entries", "Close"]);
+    assert_eq!(listed(&rt), ["Close", "Product tour", "Earlier entries"]);
     events(&mut rt);
     tab_to(&mut rt, "cal/list/item/0");
     press(&mut rt, Key::Enter);

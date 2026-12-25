@@ -1,0 +1,344 @@
+//! The elements of a board. Each column lists only the cards that are in view (`KAN-013`).
+
+use std::collections::BTreeSet;
+use std::rc::Rc;
+
+use rune::{Drag, El, GrowthSpec, ScrollPos, ScrollSpec, Tx, TxHandler, col, row, text};
+use rune_kit::{Button, ButtonVariant, ControlSize, Kit};
+
+use super::input::{Act, Link};
+use super::model::{BoardColumn, Geometry};
+use super::parts::{self, Marks};
+use super::state::{BoardEvent, BoardState, Notice};
+use crate::model::base::Id;
+use crate::view::messages::{Messages, fill};
+use crate::view::patterns::StatePanel;
+use crate::view::tokens::{caption, measures};
+
+/// Cards in columns. The host owns the board; the handler gets what the user did.
+#[must_use = "build gives the element"]
+pub struct KanbanBoard<S> {
+    link: Link<S>,
+}
+
+impl<S: 'static> KanbanBoard<S> {
+    /// The board of the state that the host keeps.
+    pub fn new(
+        state: fn(&S) -> &BoardState,
+        state_mut: fn(&mut S) -> &mut BoardState,
+    ) -> KanbanBoard<S> {
+        KanbanBoard {
+            link: Link {
+                get: state,
+                get_mut: state_mut,
+                emit: None,
+                editable: false,
+                locked: Rc::default(),
+                geometry: Geometry::default(),
+                messages: Rc::default(),
+            },
+        }
+    }
+
+    /// Lets the user move cards. Off unless set.
+    pub fn editable(mut self, editable: bool) -> KanbanBoard<S> {
+        self.link.editable = editable;
+        self
+    }
+
+    /// The cards that cannot be moved.
+    pub fn locked(mut self, ids: impl IntoIterator<Item = Id>) -> KanbanBoard<S> {
+        self.link.locked = Rc::new(ids.into_iter().collect::<BTreeSet<_>>());
+        self
+    }
+
+    /// Reports what the user did, once for each action.
+    pub fn on_event(mut self, f: impl Fn(&mut S, BoardEvent, &mut Tx) + 'static) -> KanbanBoard<S> {
+        self.link.emit = Some(Rc::new(f));
+        self
+    }
+
+    /// The element. It fills the room that it gets.
+    pub fn build(mut self, s: &S, kit: &Kit) -> El {
+        self.link.geometry = parts::geometry(kit);
+        self.link.messages = Rc::new(kit.ext::<Messages>().into_owned());
+        let state = (self.link.get)(s);
+        let toolbar = self.link.editable.then(|| self.toolbar(state, kit));
+        col()
+            .key(state.key.clone())
+            .grow(1.0)
+            .min_h(0.0)
+            .min_w(0.0)
+            .self_stretch()
+            .gap(measures(kit).space.group)
+            .children(toolbar)
+            .children(self.notice(state, kit))
+            .child(self.surface(state, kit))
+    }
+
+    /// The focusable area with the columns, which takes the keys and the drag.
+    fn surface(&self, state: &BoardState, kit: &Kit) -> El {
+        let board = &state.board;
+        let messages = &self.link.messages;
+        let summary = fill(
+            &messages.kanban_summary,
+            &[
+                ("cards", &board.len().to_string()),
+                ("columns", &board.columns().len().to_string()),
+            ],
+        );
+        let key = format!("{}/board", state.key);
+        let surface = col()
+            .key(key)
+            .role("application")
+            .label(messages.kanban_board.clone())
+            .description(summary)
+            .grow(1.0)
+            .min_h(0.0)
+            .min_w(0.0)
+            .self_stretch();
+        if board.columns().is_empty() {
+            let empty = StatePanel::empty(format!("{}/empty", state.key))
+                .title(messages.kanban_no_columns.clone());
+            return surface.child(empty.build(kit));
+        }
+        let (keys, drags, scrolls) = (self.link.clone(), self.link.clone(), self.link.clone());
+        let columns = board.columns().iter().enumerate();
+        let columns = columns.map(|(number, column)| self.column(state, kit, number, column));
+        let strip = row()
+            .key(format!("{}/strip", state.key))
+            .grow(1.0)
+            .min_h(0.0)
+            .min_w(0.0)
+            .self_stretch()
+            .items_stretch()
+            .gap(self.link.geometry.between)
+            .scroll_x()
+            .on_scroll_offset_state(move |s: &mut S, at: ScrollPos, tx| {
+                (scrolls.get_mut)(s).across = [at.offset[0], at.viewport[0]];
+                tx.live_only();
+            })
+            .children(columns.collect::<Vec<_>>());
+        let selected = state
+            .selected
+            .as_ref()
+            .map(|id| self.link.card_key(state, id));
+        let mut surface = surface
+            .focusable(true)
+            .on_key(move |s: &mut S, event, tx| keys.key(s, event, tx))
+            .on_drag(move |s: &mut S, drag: &mut Drag, tx| drags.drag(s, drag, tx))
+            .child(strip);
+        if let Some(selected) = selected {
+            surface = surface.active_descendant(selected);
+        }
+        surface
+    }
+
+    fn column(&self, state: &BoardState, kit: &Kit, number: usize, column: &BoardColumn) -> El {
+        let board = &state.board;
+        let count = board.count(number);
+        // A held card counts where it would go (`KAN-023`).
+        let held = state.held.as_ref();
+        let here = held.is_some_and(|h| h.to.column == column.id);
+        let after = held.map_or(count, |h| {
+            count + usize::from(here && h.from != column.id)
+                - usize::from(!here && h.from == column.id)
+        });
+        let (said, over) = parts::count_text(&self.link.messages, after, column.limit);
+        let part = column.id.key_part();
+        let name = format!("{}, {said}", column.title);
+        let list = col()
+            .key(format!("{}/list/{part}", state.key))
+            .role("listbox")
+            .label(name)
+            .w_full();
+        let list = if count == 0 {
+            list.child(parts::slot(kit, here))
+                .child(parts::no_cards(kit, &self.link.messages))
+        } else {
+            self.rows(state, kit, number, list)
+        };
+        parts::column_box(kit, over)
+            .key(format!("{}/column/{part}", state.key))
+            .child(parts::header(kit, &self.link.messages, column, after))
+            .child(list)
+    }
+
+    /// The scrolled list of a column: a row for each card and one for the end.
+    fn rows(&self, state: &BoardState, kit: &Kit, number: usize, list: El) -> El {
+        let count = state.board.count(number);
+        let column = state.board.columns()[number].id.clone();
+        let part = column.key_part().into_owned();
+        let (keys, rows, scrolls) = (self.link.clone(), self.link.clone(), self.link.clone());
+        let (kit, tail) = (kit.clone(), format!("{}/tail/{part}", state.key));
+        let geometry = self.link.geometry;
+        let content = col()
+            .w_full()
+            .growth(GrowthSpec::default())
+            .virtual_rows_version(state.revision)
+            .virtual_rows(
+                count + 1,
+                geometry.row(),
+                move |s: &S, i| {
+                    let state = (keys.get)(s);
+                    match state.board.card_in(number, i) {
+                        Some(card) => format!("{}/row/{}", state.key, card.id.key_part()).into(),
+                        None => tail.clone().into(),
+                    }
+                },
+                move |s: &S, i| rows.row_of(s, &kit, number, i),
+            );
+        col()
+            .key(format!("{}/scroll/{part}", state.key))
+            .grow(1.0)
+            .min_h(0.0)
+            .self_stretch()
+            .scroll(ScrollSpec {
+                stick_bottom: false,
+            })
+            .on_scroll_offset_state(move |s: &mut S, at: ScrollPos, tx| {
+                let offset = [at.offset[1], at.viewport[1]];
+                (scrolls.get_mut)(s).down.insert(column.clone(), offset);
+                tx.live_only();
+            })
+            .child(list.child(content))
+    }
+
+    /// The buttons that move a card without a drag (`KAN-022`).
+    fn toolbar(&self, state: &BoardState, kit: &Kit) -> El {
+        let messages = &self.link.messages;
+        let holding = state.held.is_some() && state.grab.is_none();
+        let entries: Vec<(&str, &String, Act)> = if holding {
+            vec![
+                ("left", &messages.kanban_left, Act::Left),
+                ("up", &messages.kanban_up, Act::Up),
+                ("down", &messages.kanban_down, Act::Down),
+                ("right", &messages.kanban_right, Act::Right),
+                ("drop", &messages.kanban_drop, Act::Drop),
+                ("cancel", &messages.kanban_cancel, Act::Cancel),
+            ]
+        } else {
+            vec![("move", &messages.kanban_move, Act::PickUp)]
+        };
+        let live = holding || state.selected.is_some();
+        let buttons = entries.into_iter().map(|(name, label, act)| {
+            let link = self.link.clone();
+            let button = Button::new(label.clone())
+                .control_size(ControlSize::Small)
+                .press_on_return(true)
+                .disabled(!live)
+                .on_press(TxHandler::new(move |s: &mut S, tx: &mut Tx| {
+                    link.act(s, act, tx);
+                }));
+            button
+                .build(kit)
+                .key(format!("{}/toolbar/{name}", state.key))
+        });
+        let said = self
+            .link
+            .said(state)
+            .filter(|_| holding)
+            .unwrap_or_default();
+        let layout = measures(kit);
+        row()
+            .key(format!("{}/toolbar", state.key))
+            .role("toolbar")
+            .label(messages.kanban_toolbar.clone())
+            .self_stretch()
+            .min_h(layout.size.row)
+            .items_center()
+            .flex_wrap()
+            .gap(layout.space.related)
+            .children(buttons.collect::<Vec<_>>())
+            .child(
+                text(said)
+                    .font(caption(kit))
+                    .color(kit.c.text_muted)
+                    .wrap()
+                    .min_w(0.0)
+                    .shrink(),
+            )
+    }
+
+    /// Why a card was not moved, until it is dismissed. Its role makes it heard at once.
+    fn notice(&self, state: &BoardState, kit: &Kit) -> Option<El> {
+        let messages = &self.link.messages;
+        let title = |id: &Id| {
+            state
+                .board
+                .card(id)
+                .map_or_else(String::new, |c| c.title.clone())
+        };
+        let said = match state.notice.as_ref()? {
+            Notice::Rejected { card, reason } => fill(
+                &messages.kanban_rejected,
+                &[("title", &title(card)), ("reason", reason)],
+            ),
+            Notice::Locked(card) => fill(&messages.kanban_is_locked, &[("title", &title(card))]),
+            Notice::Waiting(card) => fill(&messages.kanban_is_waiting, &[("title", &title(card))]),
+            Notice::Changed => messages.kanban_changed.clone(),
+        };
+        let dismiss = self.link.clone();
+        let dismiss = Button::new(messages.kanban_dismiss.clone())
+            .variant(ButtonVariant::Ghost)
+            .control_size(ControlSize::Small)
+            .press_on_return(true)
+            .on_press(TxHandler::new(move |s: &mut S, tx: &mut Tx| {
+                dismiss.dismiss(s, tx);
+            }))
+            .build(kit)
+            .key(format!("{}/notice/dismiss", state.key));
+        let line = text(said.clone())
+            .font(caption(kit))
+            .color(kit.c.danger.fg)
+            .wrap()
+            .min_w(0.0)
+            .a11y_hidden();
+        let message = col()
+            .key(format!("{}/notice", state.key))
+            .role("alert")
+            .label(said)
+            .grow(1.0)
+            .min_w(0.0)
+            .child(line);
+        let layout = measures(kit);
+        Some(
+            row()
+                .self_stretch()
+                .items_center()
+                .gap(layout.space.related)
+                .child(message)
+                .child(dismiss),
+        )
+    }
+}
+
+impl<S: 'static> Link<S> {
+    /// One row of a column, or the end of the column.
+    fn row_of(&self, s: &S, kit: &Kit, number: usize, at: usize) -> El {
+        let state = (self.get)(s);
+        let board = &state.board;
+        let held = state.held.as_ref();
+        let marked = held.is_some_and(|h| {
+            board.column_position(&h.to.column) == Some(number) && board.row_of(&h.to) == Some(at)
+        });
+        let slot = parts::slot(kit, marked);
+        let Some(card) = board.card_in(number, at) else {
+            return col().w_full().child(slot);
+        };
+        let target = state.proposal_of(&card.id).and_then(|p| {
+            let at = board.column_position(&p.change.to.column)?;
+            Some(board.columns()[at].title.as_str())
+        });
+        let marks = Marks {
+            selected: state.selected.as_ref() == Some(&card.id),
+            held: held.is_some_and(|h| h.card == card.id),
+            locked: self.locked.contains(&card.id),
+            waiting: target,
+        };
+        let face = parts::card(kit, &self.messages, card, marks)
+            .key(self.card_key(state, &card.id))
+            .position_in_set(at + 1, board.count(number));
+        col().w_full().child(slot).child(face)
+    }
+}

@@ -1,0 +1,30 @@
+slug = "capacity-analysis"
+kind = "feature"
+version = 1
+status = "draft"
+basis = ["rune-kit-extended-architecture@v4"]
+roadmap = ["F-40"]
+
+[answers]
+figures = false
+options = false
+plan = false
+concept = false
+incident = false
+running = true
+architecture = "The analysis and its view are part of the library."
+module = "Both stand in the existing modules for time and plans."
+network = "The library opens no connection."
+data = "Nothing is stored; working hours come from the application for each call."
+process = "The user only looks and selects."
+messages = "Only the host and the component talk to each other."
+code = false
+breaking = true
+costs = false
+
+[[view]]
+kind = "screen"
+title = "Capacity of a team by week"
+caption = "One week of one person is over-allocated, and its causes stand below."
+alt = "Rows for two groups and three people, columns for seven weeks, bars whose full length is the capacity. Noor Hale has 125 percent in one week, marked in red with a sign; below stand the days and the task that cause it."
+file = "design/capacity.png"

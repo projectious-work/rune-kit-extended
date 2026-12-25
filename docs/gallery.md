@@ -20,6 +20,22 @@ each one file, `examples/gallery/bench_<name>.rs`. To start an application from 
 yours, implement the two methods of its `Host` trait and call its `view`. The head of each file says which parts it
 uses, where your data go in and which events it answers. **Commands** (Ctrl-K or Cmd-K) lists the main actions.
 
+## Where the newer parts are
+
+- **Delivery charts** (group Charts, `#delivery`): burn-down with the records it left out, burn-up, cumulative flow,
+  cycle time and throughput of a made-up team. One example alone: `#delivery/flow`.
+- **Board** (group Planning, `#board`): move cards by drag, buttons or keys. The gallery refuses a move from **To do**
+  straight to **Done** and says why; **Undo last move** takes accepted moves back.
+- **Network** (group Planning, `#network`): the plan of the **Project** workbench as a network of its dependencies,
+  with some tasks and links marked critical. It opens fitted into the window, or at its start where fitting would
+  leave no titles.
+- **Diagrams** (group Data and documents, `#diagrams`): a flowchart and a sequence from Mermaid text, a text of a kind
+  that is not drawn, shown with the reason, and a graph of made-up services whose selected node or link is named above
+  it. One example alone: `#diagrams/graph`.
+- **Forms** (group Components): below the order form, single inputs for a number with German or English separators
+  (`#forms/number`), tags, two lists, a tree whose folders arrive when you press **Host: load folder**, and a place
+  for files that only lists their names (`#forms/files`).
+
 ## See it in the browser
 
 1. Ask the agent to build the browser gallery (it runs `scripts/build-web.sh` in the container).

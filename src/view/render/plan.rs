@@ -74,5 +74,5 @@ pub(crate) fn scroll_beside<S: 'static>(
 
 /// The element, which draws nothing of its children outside itself.
 pub(crate) fn clip(element: El) -> El {
-    element.clip_rounded(0.0)
+    super::clipped(element, 0.0)
 }

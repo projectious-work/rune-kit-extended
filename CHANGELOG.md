@@ -10,9 +10,43 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `THIRD_PARTY_NOTICES.md` lists the third-party parts that an application built with this library can contain, and the
   notices that it has to ship.
 - `scripts/check-licenses.sh` checks the licenses of all dependencies against the company table.
+- Pivot tables (`data-grid`): a model that totals the host's rows by fields on rows and columns, a view with both
+  headers in place, folding, drill into totals and copy, and a field list that works by pointer and keyboard.
+- `Capacity` and `CapacityView` (`planning`): utilization and over-allocation of resources and groups per day, week or
+  month, with the causing tasks.
+- Work calendars may state working hours per weekday and exceptions per date; without them nothing changes. The
+  critical path counts them for timed tasks.
+- Treemap, sunburst and Sankey diagram (feature `charts-network`): `HierarchyChart` and `SankeyChart` with exact
+  values in readout and table, drill-down, keyboard, and small parts merged into "Other".
+- Critical path and slack (`planning`): `Plan::critical_path` gives earliest and latest times, total and free slack,
+  critical tasks and links in working time; `marks` hands them to the network view and `slack_text` words them.
+- Gallery pages `delivery`, `board`, `network`, `pivot`, `capacity` and `shares`, and on the page `forms` the
+  advanced inputs: a number, tags, two
+  lists, a tree that loads and a place for files.
+- Gallery page `diagrams`: a flowchart, a sequence, a diagram shown as text and a graph.
+- `NetworkState::fit()`. A new network view shows itself fitted until the user moves it, and a single choice in
+  `TreePicker` marks the chosen row at its end.
+- `DocumentLimits::diagram_bytes`: with the feature `diagrams`, a document with a longer Mermaid diagram is refused
+  before it is laid out.
+- Diagram and graph views (feature `diagrams`): `DiagramView` draws Mermaid text with limits,
+  zoom, pan and fit and shows the text with the reason where it cannot be drawn; `GraphView` shows nodes and links
+  at the host's positions, with selection, a walk along links by keyboard and a list of the nodes.
+- Delivery charts (`charts-statistical`): burn-down, burn-up, cumulative flow, cycle time and throughput from plain
+  records of work items, with a report of the records that were left out.
+- `KanbanBoard` (feature `patterns`): cards in columns with work-in-progress limits, moved by pointer, keys or
+  buttons; the application accepts or rejects each proposed move.
+- Task dependency network (`NetworkView`, feature `planning`): a plan's tasks in layers from left to right,
+  walking and selecting links by keyboard and pointer, and critical tasks and links as the host marks them.
+- Advanced inputs (feature `patterns`): `NumberInput` in the separators of `Locale` with exact decimals,
+  `TagInput`, `TransferList`, `TreePicker` for large hierarchies with later loaded branches, and `FileDrop`,
+  which hands Rune's file handles to the host and reads nothing. `Locale` has `decimal` and `group` and is compiled
+  with `patterns`.
 
 ### Changed
 
+- The details below the resource and the calendar view name their title first, with a button beside it that closes them.
+- `Messages` and `DocumentLimits` have more fields. An application that writes out all fields of one of them no longer
+  compiles; end the list with `..Messages::default()` or `..DocumentLimits::default()`.
 - The default density is `Regular` instead of `Compact`: distances are a third larger, and rows are 28 points high
   instead of 24. `Design::with_density(Density::Compact)` gives the look of 0.1.0.
 - Separate controls stand further apart in toolbars, legends, inspectors, forms, filters and the column manager. All

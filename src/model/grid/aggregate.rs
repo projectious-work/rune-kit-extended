@@ -21,11 +21,11 @@ pub enum Aggregate {
 }
 
 /// The sum of numbers of one sort, `None` when there are none or other values are among them.
-fn sum(values: &[CellValue]) -> Result<Option<CellValue>, ModelError> {
+fn sum(values: &[&CellValue]) -> Result<Option<CellValue>, ModelError> {
     if values.is_empty() {
         return Ok(None);
     }
-    let exact: Option<Vec<Decimal>> = values.iter().map(CellValue::exact).collect();
+    let exact: Option<Vec<Decimal>> = values.iter().map(|v| v.exact()).collect();
     if let Some(exact) = exact {
         let total = Decimal::sum(&exact)?;
         let whole = values.iter().all(|v| matches!(v, CellValue::Integer(_)));
@@ -47,7 +47,7 @@ fn sum(values: &[CellValue]) -> Result<Option<CellValue>, ModelError> {
     Ok(Some(CellValue::Float(total)))
 }
 
-fn mean(values: &[CellValue]) -> Result<Option<CellValue>, ModelError> {
+fn mean(values: &[&CellValue]) -> Result<Option<CellValue>, ModelError> {
     let total = match sum(values)? {
         Some(CellValue::Float(total)) => total.get(),
         // The text of an exact number always reads as a finite one.
@@ -62,14 +62,19 @@ fn mean(values: &[CellValue]) -> Result<Option<CellValue>, ModelError> {
 impl Aggregate {
     /// The aggregate of the values, `Missing` where it has no meaning.
     pub fn of(self, values: &[CellValue]) -> Result<CellValue, ModelError> {
-        let present: Vec<CellValue> = values.iter().filter(|v| !v.is_missing()).cloned().collect();
-        let order = |a: &&CellValue, b: &&CellValue| -> Ordering { a.compare(b) };
+        let present: Vec<&CellValue> = values.iter().filter(|v| !v.is_missing()).collect();
+        self.of_present(&present)
+    }
+
+    /// The same for values of which none is missing, without copies of them.
+    pub(super) fn of_present(self, present: &[&CellValue]) -> Result<CellValue, ModelError> {
+        let order = |a: &&&CellValue, b: &&&CellValue| -> Ordering { a.compare(b) };
         let found = match self {
             Aggregate::Count => i64::try_from(present.len()).ok().map(CellValue::Integer),
-            Aggregate::Sum => sum(&present)?,
-            Aggregate::Min => present.iter().min_by(order).cloned(),
-            Aggregate::Max => present.iter().max_by(order).cloned(),
-            Aggregate::Mean => mean(&present)?,
+            Aggregate::Sum => sum(present)?,
+            Aggregate::Min => present.iter().min_by(order).map(|v| (*v).clone()),
+            Aggregate::Max => present.iter().max_by(order).map(|v| (*v).clone()),
+            Aggregate::Mean => mean(present)?,
         };
         Ok(found.unwrap_or(CellValue::Missing))
     }

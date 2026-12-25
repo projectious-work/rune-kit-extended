@@ -16,7 +16,7 @@ use std::collections::BTreeSet;
 use std::path::Path;
 
 use rune_kit_extended::rune::render::cpu_boot::{CpuPainter, Scene, Target, attach_text};
-use rune_kit_extended::rune::{Color, Cx, El, Env, Runtime};
+use rune_kit_extended::rune::{Color, Cx, El, Env, Key, KeyEvent, Mods, Runtime};
 use rune_kit_extended::rune_kit::{Kit, KitExt};
 use rune_kit_extended::view::stories::{Story, stories};
 use rune_kit_extended::view::tokens::{
@@ -408,6 +408,7 @@ fn tcs014_the_list_is_in_the_order_of_the_features() {
         "charts-core",
         "charts-financial",
         "charts-statistical",
+        "charts-network",
         "planning",
         "document-view",
         "diagrams",
@@ -451,8 +452,10 @@ fn rka052_the_views_have_their_stories() {
         .collect();
     let mut want = vec![
         "planning.resources.day",
+        "planning.capacity.week",
         "planning.calendar.month",
         "planning.roadmap.month",
+        "planning.network.default",
         "planning.gantt.reading",
         "planning.gantt.editing",
         "document.viewer.search",
@@ -477,6 +480,29 @@ fn texts(node: &Value, out: &mut Vec<String>) {
         }
         Value::Array(all) => all.iter().for_each(|v| texts(v, out)),
         _ => {}
+    }
+}
+
+/// A theme's gallery has a state of its own type: a handler or row of a story that expects another
+/// one would stop it.
+#[test]
+fn rka052_no_story_stops_the_window_when_it_is_used() {
+    for story in stories() {
+        let mut rt = drawn(story, &Kit::neutral(false));
+        for y in (8..SIZE.1).step_by(24) {
+            for x in (8..SIZE.0).step_by(60) {
+                let (x, y) = (x as f32, y as f32);
+                rt.pointer_move(x, y);
+                rt.pointer_down(x, y);
+                rt.pointer_up(x, y);
+            }
+            rt.frame(1.0 / 60.0);
+        }
+        for key in [Key::Tab, Key::Down, Key::Text("a".into()), Key::Enter] {
+            let mods = Mods::default();
+            rt.key(KeyEvent { key, mods });
+            rt.frame(1.0 / 60.0);
+        }
     }
 }
 

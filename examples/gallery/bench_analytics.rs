@@ -50,7 +50,8 @@ use rune_kit_extended::view::workbench::{
 /// The categories that the Pareto chart shows.
 pub const PRODUCTS: [&str; 5] = ["Sensors", "Valves", "Pumps", "Drives", "Cables"];
 const REGIONS: [&str; 4] = ["North", "South", "West", "East"];
-const MONTHS: [&str; 12] = [
+/// The short names of the months.
+pub const MONTHS: [&str; 12] = [
     "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
 ];
 const COLUMNS: [&str; 6] = ["order", "region", "product", "month", "units", "revenue"];

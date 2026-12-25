@@ -360,11 +360,19 @@ fn write(folder: &PathBuf, name: &str, bytes: &[u8]) {
     std::fs::write(folder.join(name), bytes).unwrap();
 }
 
+/// How many pages a test opens in one run. Rune `6e57ad7` loses parts of its tree after some longer
+/// walks and stops debug builds there (`TreeState::rollback_undo` masks the wrong word of
+/// `parked_bits`). One run for all pages is right again once Rune is corrected.
+const WALK: usize = 8;
+
 #[test]
 fn every_page_renders_in_every_appearance_with_its_roles_and_names() {
     for appearance in Appearance::ALL {
         let mut rt = run(appearance == Appearance::Dark);
-        for page in PAGES {
+        for (at, page) in PAGES.into_iter().enumerate() {
+            if at % WALK == 0 {
+                rt = run(appearance == Appearance::Dark);
+            }
             shows(&mut rt, page);
             let region = format!("page/{}", page.id());
             assert!(rt.find(&region).is_some(), "{region}");
@@ -1154,9 +1162,16 @@ fn the_pictures_of_the_shell() {
                 write(&folder, &file, &png);
             };
             let dark = appearance == Appearance::Dark;
-            let mut rt = run_at(dark, size);
-            rt.on_key = Some(app::on_key);
-            for page in PAGES {
+            let start = || {
+                let mut rt = run_at(dark, size);
+                rt.on_key = Some(app::on_key);
+                rt
+            };
+            let mut rt = start();
+            for (at, page) in PAGES.into_iter().enumerate() {
+                if at % WALK == 0 {
+                    rt = start();
+                }
                 rt.state.set_page(page);
                 rt.invalidate();
                 settle(&mut rt);
@@ -1438,4 +1453,275 @@ fn dbl_the_page_documents_shows_a_chart_a_plan_and_a_refused_block() {
             assert!(tree(&rt).contains(words), "{words}");
         }
     }
+}
+
+/// Frames of one sixtieth of a second, until motion has ended.
+fn rest(rt: &mut Runtime<Gallery>) {
+    for _ in 0..40 {
+        rt.invalidate();
+        rt.frame(1.0 / 60.0);
+    }
+}
+
+/// Pictures of the pages of the delivery charts, the board, the network, the inputs and the
+/// diagrams, in both
+/// appearances, at the usual width, whole and narrow, in `target/gallery/new-pages/`.
+#[test]
+fn the_pictures_of_the_new_pages() {
+    let folder = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("target/gallery/new-pages");
+    let pages: [(&str, u32); 8] = [
+        ("delivery", 2900),
+        ("board", 800),
+        ("network", 800),
+        ("capacity", 800),
+        ("pivot", 800),
+        ("shares", 1900),
+        ("forms", 3500),
+        ("diagrams", 2700),
+    ];
+    for appearance in Appearance::ALL {
+        let dark = appearance == Appearance::Dark;
+        for (address, tall) in pages {
+            for (size, name) in [
+                ((1200, 800), ""),
+                ((1200, tall), "-whole"),
+                ((800, 700), "-narrow"),
+            ] {
+                let mut rt = run_at(dark, size);
+                rt.state.open_address(address);
+                rest(&mut rt);
+                let pixels = picture(&mut rt, size);
+                let png = rune::image::encode_png_rgba8(size.0, size.1, &pixels).unwrap();
+                write(
+                    &folder,
+                    &format!("{address}-{}{name}.png", appearance.id()),
+                    &png,
+                );
+            }
+        }
+    }
+}
+
+/// A picture for `target/gallery/new-pages/`, of a page after something was done on it.
+fn new_picture(rt: &mut Runtime<Gallery>, size: (u32, u32), name: &str) {
+    rest(rt);
+    let folder = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("target/gallery/new-pages");
+    let pixels = picture(rt, size);
+    let png = rune::image::encode_png_rgba8(size.0, size.1, &pixels).unwrap();
+    write(&folder, &format!("{name}.png"), &png);
+}
+
+#[test]
+fn dlv_the_delivery_charts_show_their_records_and_tables() {
+    let mut rt = run_at(false, (1200, 3000));
+    visit(&mut rt, "delivery");
+    assert!(tree(&rt).contains("Left out, finished before it was created: S-22."));
+    for key in [
+        "delivery-burn-down",
+        "delivery-burn-up",
+        "delivery-flow",
+        "delivery-cycle",
+        "delivery-throughput",
+    ] {
+        let table = format!("{key}/toolbar/table");
+        let cells = tree(&rt).matches("\"table\"").count();
+        click(&mut rt, &table);
+        assert!(tree(&rt).matches("\"table\"").count() > cells, "{key}");
+        click(&mut rt, &table);
+    }
+    assert_eq!(shown_text(&rt, "delivery/said"), "Chart shown");
+}
+
+#[test]
+fn kan_the_board_accepts_a_move_refuses_one_and_undoes() {
+    let mut rt = run(false);
+    visit(&mut rt, "board");
+    let lane = |rt: &Runtime<Gallery>, name: &str| tree(rt).contains(name);
+    assert!(lane(&rt, "To do, 3 cards"));
+    // One column to the right: from "To do" to "Doing".
+    click(&mut rt, "board/card/guide");
+    click(&mut rt, "board/toolbar/move");
+    click(&mut rt, "board/toolbar/right");
+    click(&mut rt, "board/toolbar/drop");
+    assert_eq!(
+        shown_text(&rt, "board/said"),
+        "Accepted: Write the user guide to Doing"
+    );
+    assert!(lane(&rt, "To do, 2 cards"));
+    // Two columns: the host does not let work skip "Doing".
+    click(&mut rt, "board/card/export");
+    click(&mut rt, "board/toolbar/move");
+    click(&mut rt, "board/toolbar/right");
+    click(&mut rt, "board/toolbar/right");
+    click(&mut rt, "board/toolbar/drop");
+    assert_eq!(
+        shown_text(&rt, "board/said"),
+        "Refused: Export the list as CSV to Done"
+    );
+    assert!(tree(&rt).contains("Start it first: a card reaches Done from Doing"));
+    assert!(lane(&rt, "To do, 2 cards"));
+    new_picture(&mut rt, SIZE, "board-refused-light");
+    click(&mut rt, "board-undo");
+    assert_eq!(
+        shown_text(&rt, "board/said"),
+        "Undone: Write the user guide back to To do"
+    );
+    assert!(lane(&rt, "To do, 3 cards"));
+    assert!(rt.find("board-undo").is_none());
+}
+
+#[test]
+fn tnw_the_network_shows_the_project_and_its_critical_tasks() {
+    let mut rt = run(false);
+    visit(&mut rt, "network");
+    assert!(tree(&rt).contains("Research"));
+    click(&mut rt, "network/toolbar/fit");
+    new_picture(&mut rt, SIZE, "network-fitted-light");
+    click(&mut rt, "network/toolbar/next");
+    assert_eq!(shown_text(&rt, "network/said"), "Selected: Screens");
+    click(&mut rt, "network/toolbar/only");
+    assert_eq!(
+        shown_text(&rt, "network/said"),
+        "Only the critical tasks are shown"
+    );
+    assert!(rt.find("network/task/sketches").is_none());
+    assert!(rt.find("network/task/screens").is_some());
+}
+
+#[test]
+fn cpa_the_capacity_shows_who_has_too_much_to_do() {
+    let mut rt = run(false);
+    visit(&mut rt, "capacity");
+    assert!(tree(&rt).contains("Design and build"));
+    click(&mut rt, "capacity/toolbar/next-over");
+    assert!(shown_text(&rt, "capacity/said").starts_with("Selected: "));
+    new_picture(&mut rt, SIZE, "capacity-selected-light");
+    click(&mut rt, "capacity/toolbar/table");
+    assert_eq!(shown_text(&rt, "capacity/said"), "Shown as a table");
+    click(&mut rt, "capacity/toolbar/day");
+    assert_eq!(shown_text(&rt, "capacity/said"), "Shown by day");
+}
+
+#[test]
+fn pvt_the_pivot_takes_another_layout_and_names_the_orders_behind_a_value() {
+    let mut rt = run_at(false, (1200, 1000));
+    visit(&mut rt, "pivot");
+    assert!(tree(&rt).contains("Hamburg"));
+    click(&mut rt, "pivot/fields/field/customer/across");
+    assert_eq!(
+        shown_text(&rt, "pivot/said"),
+        "Fields on rows: 1, on columns: 2, values: 2"
+    );
+    click(&mut rt, "pivot/cell/0/0");
+    press(&mut rt, Key::Enter);
+    let said = shown_text(&rt, "pivot/said");
+    assert!(said.starts_with("Orders behind Aachen"), "{said}");
+}
+
+#[test]
+fn hrc_the_shares_show_their_tables() {
+    let mut rt = run_at(false, (1200, 2000));
+    visit(&mut rt, "shares");
+    for (chart, said) in [
+        ("shares-treemap", "shares/treemap"),
+        ("shares-sunburst", "shares/sunburst"),
+        ("shares-sankey", "shares/sankey"),
+    ] {
+        click(&mut rt, &format!("{chart}/toolbar/table"));
+        assert_eq!(shown_text(&rt, said), "Table shown");
+    }
+    new_picture(&mut rt, (1200, 2000), "shares-tables-light");
+    for name in ["Europe / Germany", "Salaries"] {
+        assert!(tree(&rt).contains(name), "{name}");
+    }
+}
+
+#[test]
+fn adv_a_number_keeps_its_value_in_both_separators_and_a_tag_is_added() {
+    let mut rt = run_at(false, (1200, 3500));
+    visit(&mut rt, "forms");
+    click(&mut rt, "inputs/price/input");
+    press(&mut rt, Key::Up);
+    press(&mut rt, Key::Enter);
+    assert_eq!(
+        shown_text(&rt, "inputs/price-said"),
+        "Value reported: 1235.50"
+    );
+    assert!(tree(&rt).contains("1.235,50"));
+    click(&mut rt, "inputs/english");
+    assert!(tree(&rt).contains("1,235.50"));
+
+    click(&mut rt, "inputs/tags/input");
+    for c in "Ben".chars() {
+        press(&mut rt, Key::Text(c.to_string()));
+    }
+    press(&mut rt, Key::Enter);
+    assert_eq!(shown_text(&rt, "inputs/tags-said"), "Added: Ben");
+}
+
+#[test]
+fn adv_people_move_folders_load_and_files_are_listed() {
+    let mut rt = run_at(false, (1200, 3500));
+    visit(&mut rt, "forms");
+    click(&mut rt, "inputs/team/add-all");
+    assert_eq!(shown_text(&rt, "inputs/team-said"), "In the team: 5");
+
+    click(&mut rt, "inputs/tree/toggle/plans");
+    assert!(
+        !tree(&rt).contains("Sprints"),
+        "not before the host delivers"
+    );
+    click(&mut rt, "inputs/tree/deliver");
+    assert!(tree(&rt).contains("Sprints"));
+    click(&mut rt, "inputs/tree/toggle/reports");
+    click(&mut rt, "inputs/tree/fail");
+    assert!(tree(&rt).contains("The server did not answer"));
+
+    let files = [("notes.txt", 10), ("photo.png", 10)]
+        .map(|(name, size)| rune::FileHandle::from_bytes(name, vec![0; size]));
+    let at = rt.find("inputs/files/zone");
+    rt.drop_file_handles(files.to_vec(), at);
+    settle(&mut rt);
+    assert_eq!(shown_text(&rt, "inputs/file/0"), "notes.txt");
+    assert_eq!(shown_text(&rt, "inputs/files-said"), "Added: 1, refused: 1");
+    new_picture(&mut rt, (1200, 3500), "forms-used-light");
+
+    // The dialog of the button follows the same rules.
+    click(&mut rt, "inputs/files/browse");
+    let chosen = rune::FileHandle::from_bytes("list.csv", vec![0; 3]);
+    rt.resolve_file_dialog_handles(Some(vec![chosen])).unwrap();
+    settle(&mut rt);
+    assert_eq!(shown_text(&rt, "inputs/file/1"), "list.csv");
+    click(&mut rt, "inputs/files-clear");
+    assert!(rt.find("inputs/file/0").is_none());
+}
+
+#[test]
+fn dgm_the_diagrams_are_drawn_one_is_shown_as_text_and_the_graph_says_its_selection() {
+    let mut rt = run_at(false, (1200, 2700));
+    visit(&mut rt, "diagrams");
+    assert!(has(&rt, "figure", "From order to invoice"));
+    assert!(has(&rt, "figure", "Saving a note"));
+    assert!(has(&rt, "alert", "This type of diagram cannot be drawn"));
+    assert!(tree(&rt).contains("[Write the guide]"));
+    assert_eq!(
+        shown_text(&rt, "diagrams/graph-said"),
+        "Reported: nothing yet"
+    );
+    click(&mut rt, "diagrams/graph/node/gateway");
+    assert_eq!(
+        shown_text(&rt, "diagrams/graph-said"),
+        "Reported: selected Gateway"
+    );
+    press(&mut rt, Key::Enter);
+    assert_eq!(
+        shown_text(&rt, "diagrams/graph-said"),
+        "Reported: opened Gateway"
+    );
+    press(&mut rt, Key::Escape);
+    assert_eq!(
+        shown_text(&rt, "diagrams/graph-said"),
+        "Reported: selection cleared"
+    );
+    new_picture(&mut rt, (1200, 2700), "diagrams-used-light");
 }

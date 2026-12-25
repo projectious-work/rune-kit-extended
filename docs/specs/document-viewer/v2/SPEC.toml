@@ -1,0 +1,28 @@
+slug = "document-viewer"
+kind = "feature"
+version = 2
+status = "draft"
+supersedes = "document-viewer@v1"
+basis = ["rune-kit-extended-architecture@v4"]
+roadmap = ["F-09"]
+
+[answers]
+figures = false
+options = false
+plan = false
+concept = false
+incident = false
+running = true
+architecture = "One check inside the library."
+module = "The check stands in the existing module for documents."
+network = "The library opens no connection."
+data = "Nothing is stored; all data stay in the memory of the host."
+process = "One check when a document is set."
+messages = "Only the host and the component talk to each other."
+code = false
+breaking = true
+costs = false
+
+[[view]]
+kind = "screen"
+none = "The check returns an error to the application; the view keeps showing what it showed before."
