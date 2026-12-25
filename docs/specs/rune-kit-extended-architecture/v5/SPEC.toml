@@ -1,0 +1,46 @@
+slug = "rune-kit-extended-architecture"
+kind = "architecture"
+version = 5
+status = "draft"
+supersedes = "rune-kit-extended-architecture@v4"
+basis = ["rune-kit-extended@v4"]
+roadmap = ["F-65"]
+decisions = ["ADR-0001", "ADR-0002", "ADR-0003", "ADR-0004", "ADR-0005", "ADR-0006", "ADR-0007", "ADR-0008", "ADR-0009"]
+
+[answers]
+figures = false
+options = false
+plan = false
+concept = false
+incident = false
+running = false
+architecture = true
+module = true
+network = "The library opens no connection."
+data = "Nothing is stored."
+process = "Nothing runs in steps."
+messages = "No messages are exchanged."
+code = false
+breaking = "The new module is optional and off by default."
+costs = false
+
+[[view]]
+kind = "context"
+title = "Who uses whom"
+caption = "The library knows the theme, and the theme knows only Rune."
+file = "diagrams/context.toml"
+alt = "An application uses rune-kit-extended. The library is built on Rune and, if the application chooses it, offers the separate theme package. The theme needs only Rune."
+
+[[view]]
+kind = "container"
+title = "The packages"
+caption = "The theme stays a package of its own and is loaded only if it is chosen."
+file = "diagrams/container.toml"
+alt = "Four packages: application, rune-kit-extended, the theme and Rune. New is the optional arrow from rune-kit-extended to the theme."
+
+[[view]]
+kind = "component"
+title = "Inside the library"
+caption = "One new optional module puts the values of the brand where all components already read them."
+file = "diagrams/component.toml"
+alt = "Grids, charts and plans take their values from the design tokens. The new theme module reads the theme package and fills the tokens."

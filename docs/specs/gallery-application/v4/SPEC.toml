@@ -1,0 +1,47 @@
+slug = "gallery-application"
+kind = "feature"
+version = 4
+status = "draft"
+supersedes = "gallery-application@v3"
+basis = ["rune-kit-extended-architecture@v5"]
+roadmap = ["F-44", "F-65"]
+
+[answers]
+figures = true
+options = true
+plan = false
+concept = false
+incident = false
+running = false
+architecture = "Library, theme and Rune are connected as the architecture says."
+module = "The library gets no new part."
+network = "The library opens no connection."
+data = "The gallery stores nothing new."
+process = "Nothing runs in steps."
+messages = "No messages are exchanged."
+code = false
+breaking = "Existing pages and their addresses stay."
+costs = false
+
+[[view]]
+kind = "screen"
+title = "Start page"
+caption = "Components of the library carry the mark Extended; the choice of the look stands in the title bar."
+file = "design/start.png"
+alt = "The start page in the look of projectious.work with the open list of three looks and the pages of the library first, each with the mark Extended."
+before = "design/start-before.png"
+before_alt = "The start page before: only the neutral look and only the components of the library."
+
+[[view]]
+kind = "screen"
+title = "A component of the library"
+caption = "Below the title stands what the page adds to Rune."
+file = "design/marked.png"
+alt = "The page Core charts with the mark Extended and the sentence: Axes that zoom and pan, areas, points, logarithmic scales, crosshair and selection."
+
+[[view]]
+kind = "screen"
+title = "A standard component"
+caption = "Buttons of Rune in the dark look of the brand."
+file = "design/buttons.png"
+alt = "The page Buttons with seven examples in Navy Dark."
