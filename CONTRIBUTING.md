@@ -125,6 +125,18 @@ shfmt -i 2 -ci -d scripts/*.sh
 shellcheck scripts/*.sh
 ```
 
+When dependencies change, and before every release, also check the licenses. The
+script needs [`cargo-deny`](https://github.com/EmbarkStudios/cargo-deny) and the network:
+
+```bash
+./scripts/check-licenses.sh
+```
+
+It checks the Rust crates with `deny.toml` and the npm packages of the documentation
+site. A new license outside the permissive row needs a recorded review first (`SSC-009` to
+`SSC-011`). The script reads what a package declares. After a Rune upgrade, compare
+Rune's `THIRD_PARTY_NOTICES.md` with [ours](THIRD_PARTY_NOTICES.md) by hand.
+
 All checks run locally. This repository does not use GitHub Actions.
 
 ## Company standards

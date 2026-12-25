@@ -143,5 +143,8 @@ Notable changes are recorded in [CHANGELOG.md](CHANGELOG.md).
 
 MIT. See [LICENSE](LICENSE).
 
+An application that you build with this library also contains parts from others, such as fonts.
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) says what to ship with it.
+
 Rune is a separate project with its own MIT license. This project is not
 affiliated with its maintainers.
