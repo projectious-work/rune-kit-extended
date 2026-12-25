@@ -8,7 +8,7 @@
 //! [`PlotState`]: crate::model::plot::PlotState
 //! [`PlotInput`]: crate::model::plot::PlotInput
 
-#[cfg(any(feature = "diagrams", feature = "planning"))]
+#[cfg(feature = "planning")]
 mod arrows;
 #[cfg(feature = "charts-core")]
 mod chart;
@@ -24,7 +24,7 @@ mod surface;
 #[cfg(test)]
 mod tests;
 
-#[cfg(any(feature = "diagrams", feature = "planning"))]
+#[cfg(feature = "planning")]
 pub(crate) use arrows::{Arrow, arrows};
 #[cfg(feature = "charts-network")]
 pub(crate) use chart::measure_name;

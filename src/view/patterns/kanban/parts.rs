@@ -22,11 +22,7 @@ pub(super) fn geometry(kit: &Kit) -> Geometry {
         inside: layout.space.panel,
         header: layout.size.row,
         // Two lines of title and two of facts, so that every card has the same height.
-        card: (2.0 * title
-            + layout.space.related
-            + 2.0 * small
-            + layout.space.control
-            + 2.0 * inside)
+        card: (2.0 * title + 2.0 * layout.space.related + 2.0 * small + 2.0 * inside)
             .max(layout.target),
         slot: layout.space.related,
     }
@@ -241,7 +237,7 @@ pub(super) fn card(kit: &Kit, messages: &Messages, card: &BoardCard, marks: Mark
         )
         .child(
             col()
-                .gap(layout.space.control)
+                .gap(layout.space.related)
                 .a11y_hidden()
                 .child(line(facts, kit.c.text_muted))
                 .child(last),

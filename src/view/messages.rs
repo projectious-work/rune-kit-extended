@@ -431,13 +431,13 @@ messages! {
     /// A node whose two sums differ.
     net_unbalanced: "in minus out: {value}",
     /// The note below a chart: values that are missing.
-    net_count_missing: "Missing: {count}.",
+    net_count_missing: "Without a value: {count}.",
     /// The note: values below zero.
-    net_count_negative: "Negative: {count}.",
+    net_count_negative: "Negative, not drawn: {count}.",
     /// The note: values that are not finite.
-    net_count_not_finite: "Not finite: {count}.",
+    net_count_not_finite: "Not a number: {count}.",
     /// The note: values of zero.
-    net_count_zero: "Zero: {count}.",
+    net_count_zero: "Zero, not drawn: {count}.",
     /// The note: parts in "Other".
     net_count_other: "Small parts in Other: {count}.",
     /// The note: groups with another value of their own.
@@ -445,7 +445,7 @@ messages! {
     /// The note: links drawn at the smallest width.
     net_count_widened: "Links drawn wider than their value: {count}.",
     /// The note: nodes whose sums differ.
-    net_count_unbalanced: "Nodes with more in than out, or less: {count}.",
+    net_count_unbalanced: "Striped, in and out differ: {count}.",
     /// The note: nodes without a drawn link.
     net_count_alone: "Nodes without a drawn link: {count}.",
     /// The description of a treemap or sunburst.
@@ -926,7 +926,7 @@ messages! {
     capacity_over_cell: "▲ {percent} %",
     /// A cell whose sum fits although days in it are over-allocated; knows `{percent}` and
     /// `{count}`.
-    capacity_hidden_cell: "▲ {percent} %, {count} d",
+    capacity_hidden_cell: "{percent} %, ▲ {count} d",
     /// A cell with load where nothing can be worked.
     capacity_no_capacity: "▲ no capacity",
     /// A cell with neither capacity nor load.
@@ -939,6 +939,8 @@ messages! {
     capacity_hidden: "over-allocated days: {count}, although the sum fits",
     /// Under the name of a group; knows `{count}`.
     capacity_group: "members: {count}",
+    /// Under the name of a resource; knows `{amount}`.
+    capacity_up_to: "up to {amount} per day",
     /// The button that goes to the over-allocation before.
     capacity_previous_over: "Previous over-allocation",
     /// The button that goes to the next over-allocation.

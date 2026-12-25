@@ -1,11 +1,10 @@
 //! The elements of a graph: nodes, lines with their arrows, and the words for them.
 
-use rune::{El, TxHandler, col, el, icon, row, text};
+use rune::{Color, El, Icon, TxHandler, col, el, icon, row, text};
 use rune_kit::{Kit, glyphs};
 
 use super::data::{Graph, GraphItem};
 use crate::view::messages::{Messages, fill};
-use crate::view::render::{Arrow, arrows};
 use crate::view::tokens::{GraphTokens, Measures, caption, measures};
 
 /// The most nodes and links that one build draws.
@@ -17,6 +16,8 @@ const READABLE: f32 = 0.35;
 const NAMES: usize = 5;
 /// How much of their color the lines keep that the selection does not touch.
 const ASIDE: f32 = 0.4;
+/// How much wider than its line the band around it is.
+const BAND: f32 = 4.0;
 
 /// What the elements of a graph are built from.
 pub(super) struct Picture<'a> {
@@ -63,19 +64,24 @@ pub(super) fn draw(p: &Picture<'_>) -> Drawn {
     let mut marks = Vec::new();
     for &at in links.iter().take(MAX_LINKS) {
         let (order, line, mark) = link(p, &look, at, &routes[at]);
-        lines.push((order, line));
+        lines.push((order, at, line));
         if p.scale >= READABLE {
             marks.push(mark);
         }
     }
     // Those of the selection stand above the others.
-    lines.sort_by_key(|(order, _)| *order);
-    let lines: Vec<Arrow> = lines.into_iter().map(|(_, line)| line).collect();
-    let lines = arrows(format!("{}/lines", p.key), &lines, p.kit.c.bg_base);
+    lines.sort_by_key(|(order, at, _)| (*order, *at));
+    let lines = lines
+        .into_iter()
+        .map(|(_, at, line)| {
+            let key = format!("{}/line/{}", p.key, p.graph.links[at].id().key_part());
+            arrow_el(key, line, p.kit.c.bg_base)
+        })
+        .collect::<Vec<_>>();
     let nodes = nodes.iter().take(MAX_NODES).map(|&at| node(p, &look, at));
     let el = el()
         .size(p.size[0], p.size[1])
-        .child(lines)
+        .children(lines)
         .children(marks)
         .children(nodes.collect::<Vec<_>>());
     Drawn { el, left_out }
@@ -133,6 +139,88 @@ fn node(p: &Picture<'_>, look: &Look, at: usize) -> El {
     pressable(p, body, item)
 }
 
+/// A line with an arrow at its end, in points of the picture.
+struct Arrow {
+    /// Its corners; each part runs along an axis.
+    points: Vec<[f32; 2]>,
+    width: f32,
+    color: Color,
+    /// The length of the arrow head; none for 0.
+    head: f32,
+}
+
+/// An arrow head that points to one side and fills its square to that side.
+const fn head(name: &'static str, body: &'static str) -> Icon {
+    Icon {
+        name,
+        view: 8.0,
+        body,
+    }
+}
+
+static RIGHT: Icon = head(
+    "rke-head-right",
+    r#"<path d="M0 0L8 4L0 8Z" fill="currentColor"/>"#,
+);
+static LEFT: Icon = head(
+    "rke-head-left",
+    r#"<path d="M8 0L0 4L8 8Z" fill="currentColor"/>"#,
+);
+static DOWN: Icon = head(
+    "rke-head-down",
+    r#"<path d="M0 0L4 8L8 0Z" fill="currentColor"/>"#,
+);
+static UP: Icon = head(
+    "rke-head-up",
+    r#"<path d="M0 8L4 0L8 8Z" fill="currentColor"/>"#,
+);
+
+/// The elements of an arrow. A band of the color `ground` keeps it apart from the lines below.
+fn arrow_el(key: String, arrow: Arrow, ground: Color) -> El {
+    let mut points = arrow.points;
+    let mut tip = None;
+    if let [.., before, end] = points.as_mut_slice() {
+        let (dx, dy) = (end[0] - before[0], end[1] - before[1]);
+        let (size, half) = (arrow.head, arrow.head / 2.0);
+        let (icon_of, x, y) = if dx.abs() >= dy.abs() {
+            let (glyph, left) = if dx >= 0.0 {
+                (&RIGHT, size)
+            } else {
+                (&LEFT, 0.0)
+            };
+            (glyph, end[0] - left, end[1] - half)
+        } else {
+            let (glyph, above) = if dy >= 0.0 { (&DOWN, size) } else { (&UP, 0.0) };
+            (glyph, end[0] - half, end[1] - above)
+        };
+        if size > 0.0 {
+            tip = Some(icon(icon_of, size).color(arrow.color).absolute(x, y));
+            // The line ends inside the head, whose tip would else be blunt.
+            let long = dx.hypot(dy).max(half);
+            *end = [end[0] - dx / long * half, end[1] - dy / long * half];
+        }
+    }
+    let line = |width: f32, color: Color| {
+        let parts = points.windows(2).map(|part| {
+            let (a, b) = (part[0], part[1]);
+            let at = [0, 1].map(|i| a[i].min(b[i]) - width / 2.0);
+            let size = [0, 1].map(|i| (a[i] - b[i]).abs() + width);
+            el().absolute(at[0], at[1])
+                .size(size[0], size[1])
+                .fill(color)
+        });
+        parts.collect::<Vec<_>>()
+    };
+    // From afar it would hide too much.
+    let band = tip.is_some().then(|| line(arrow.width + BAND, ground));
+    el().key(key)
+        .absolute(0.0, 0.0)
+        .a11y_hidden()
+        .children(band.into_iter().flatten())
+        .children(line(arrow.width, arrow.color))
+        .children(tip)
+}
+
 /// Whether a link is the selection or hangs on the selected node.
 fn chosen(p: &Picture<'_>, at: usize) -> bool {
     match p.selected {
@@ -155,7 +243,8 @@ fn link(p: &Picture<'_>, look: &Look, at: usize, points: &[[f32; 2]]) -> ((bool,
         (false, false) => tokens.edge,
     };
     let color = if p.selected.is_some() && !chosen {
-        color.alpha(color.a * ASIDE)
+        // Opaque, since the parts of a line lie over each other.
+        p.kit.c.bg_base.mix(color, ASIDE)
     } else {
         color
     };
@@ -179,7 +268,6 @@ fn link(p: &Picture<'_>, look: &Look, at: usize, points: &[[f32; 2]]) -> ((bool,
         } else {
             layout.space.related
         },
-        bend: layout.shape.control,
     };
     ((chosen, link.has_error()), arrow, mark)
 }

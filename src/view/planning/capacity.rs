@@ -457,8 +457,12 @@ fn heads<S>(link: &Ties<S>, state: &CapacityState, kit: &Kit, columns: &[i64]) -
         .children(out)
 }
 
-/// The bar of a cell: the room is the capacity, and the load fills it. A load beyond the capacity
-/// fills all of it; its part beyond stands apart at the end in the color of conflicts.
+/// How much of the width of a cell its capacity takes; the rest is for a load beyond it.
+const TRACK: f32 = 0.8;
+
+/// The bar of a cell. Its track is the capacity, equally long in every cell. A load beyond the
+/// capacity fills it and goes on after its end, in the color of conflicts and at the same scale, as
+/// far as there is room.
 fn bar(kit: &Kit, figures: Figures, width: f32) -> El {
     let layout = measures(kit);
     let tokens = kit.ext::<PlanningTokens>();
@@ -474,20 +478,21 @@ fn bar(kit: &Kit, figures: Figures, width: f32) -> El {
             .radius(layout.shape.small)
             .fill(color)
     };
-    let room = part(width, kit.c.layer_02);
-    if share <= 1.0 {
-        return room.child(part(share * width, tokens.task).absolute(0.0, 0.0));
-    }
     let apart = layout.space.hairline;
-    // However small the excess is, it can be seen.
-    let within = (width / share).min(width - 2.0 * high);
-    let beyond = width - within - apart;
-    row()
+    let track = width * TRACK;
+    let filled = part(share.min(1.0) * track, tokens.task).absolute(0.0, 0.0);
+    let out = row()
         .w(width)
         .h(high)
         .gap(apart)
-        .child(part(within, tokens.task))
-        .child(part(beyond, tokens.conflict))
+        .child(part(track, kit.c.layer_02).child(filled));
+    if share <= 1.0 {
+        return out;
+    }
+    // However small the excess is, it can be seen.
+    let room = width - track - apart;
+    let beyond = ((share - 1.0) * track).max(high / 2.0).min(room);
+    out.child(part(beyond, tokens.conflict))
 }
 
 /// One cell: the utilization above its bar.
@@ -571,7 +576,7 @@ fn name_cell(state: &CapacityState, kit: &Kit, line: usize) -> El {
         LineKey::Resource(_) => {
             let who = &state.plan().resources()[row.members[0]];
             let per = amount(i64::from(who.capacity()) * 1_000, &messages);
-            fill(&messages.plan_per_day, &[("amount", &per)])
+            fill(&messages.capacity_up_to, &[("amount", &per)])
         }
     };
     let without = state.capacity().without_days(line);

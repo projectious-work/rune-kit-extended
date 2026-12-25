@@ -1,4 +1,4 @@
-//! Lines with arrows between boxes (`task-network`, `diagram-view`), in points of the drawing.
+//! Lines with arrows between boxes (`task-network`), in points of the drawing.
 
 use rune::{Color, El, LineCap, Shape, canvas};
 

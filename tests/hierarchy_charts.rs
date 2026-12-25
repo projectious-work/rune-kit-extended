@@ -205,9 +205,9 @@ fn id(text: &str) -> Id {
 fn j1_the_treemap_drills_by_keyboard_and_lists_every_value() {
     let mut rt = map();
     let first = tree(&mut rt);
-    assert!(first.contains("Negative: 1."), "{first}");
-    assert!(first.contains("Missing: 1."), "{first}");
-    assert!(first.contains("Not finite: 1."), "{first}");
+    assert!(first.contains("Negative, not drawn: 1."), "{first}");
+    assert!(first.contains("Without a value: 1."), "{first}");
+    assert!(first.contains("Not a number: 1."), "{first}");
     click(&mut rt, "chart/plot");
     rt.state.events.clear();
     press(&mut rt, Key::Escape);
@@ -332,7 +332,7 @@ fn j3_the_flow_is_read_by_keyboard_and_as_a_table() {
         first.contains("10 nodes and 10 links in 4 columns."),
         "{first}"
     );
-    assert!(first.contains("Negative: 1."), "{first}");
+    assert!(first.contains("Negative, not drawn: 1."), "{first}");
     assert!(first.contains("Nodes without a drawn link: 1."), "{first}");
     assert!(
         first.contains("Links drawn wider than their value: 1."),

@@ -450,8 +450,8 @@ pub(super) fn routes(graph: &Graph, size: [f32; 2], step: f32) -> Routes {
 
 #[cfg(test)]
 mod tests {
-    use super::super::data::{Graph, GraphLink, GraphNode};
-    use super::{Routes, routes};
+    use super::{Graph, Routes, routes};
+    use crate::view::graph::{GraphLink, GraphNode};
 
     const SIZE: [f32; 2] = [100.0, 40.0];
 

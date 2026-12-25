@@ -177,7 +177,7 @@ fn j1_the_rows_show_utilization_in_words_and_the_day_that_a_week_hides() {
         "Capacity",
         "Over-allocated days of resources: 6",
         "Team, members: 2",
-        "Ana, 8 h per day",
+        "Ana, up to 8 h per day",
         "Ana, week of 2026-03-02, utilization 42 %, 17 h of 40 h, over-allocated by 1 h, \
          over-allocated days: 1, although the sum fits, from Design, Review",
         "Team, week of 2026-03-23",

@@ -21,7 +21,7 @@ mod planning;
 
 #[cfg(any(feature = "charts-core", feature = "planning"))]
 pub use chart::ChartTokens;
-#[cfg(feature = "planning")]
+#[cfg(any(feature = "charts-network", feature = "planning"))]
 pub(in crate::view) use design::overline;
 pub use design::{
     Breakpoint, Density, Design, Families, FontPurpose, IconRoles, Level, MotionRoles, Scrim,
