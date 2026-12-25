@@ -3,8 +3,8 @@
 > Planned milestones in order, without dates.
 
 
-Work has started with phase E0, Discovery. Milestones are ordered by dependency and
-value. The order is not a promise of dates.
+The components of phases E1 to E3 are in v0.1.0. Their items stay "In progress"
+until the evidence for each is reviewed. Milestones are ordered by dependency and value. The order is not a promise of dates.
 
 "Planned" means the outcome is agreed and the item is in sequence. "Idea" means it
 is a candidate that nobody has committed to yet. "Done" means finished on the main

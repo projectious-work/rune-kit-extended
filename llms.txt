@@ -2,7 +2,7 @@
 
 > Higher-level, brand-independent UI components and data visualization for the Rune UI framework.
 
-Version: planning
+Version: v0.1.0
 
 
 ## Documentation
@@ -10,7 +10,9 @@ Version: planning
 What rune-kit-extended is meant to become, and how it is designed.
 
 - [Getting started](https://projectious-work.github.io/rune-kit-extended/docs/getting-started/): What you can do with the project today.
-- [Scope](https://projectious-work.github.io/rune-kit-extended/docs/scope/): What the library will provide, on which platforms, and what it will not do.
+- [Reference](https://projectious-work.github.io/rune-kit-extended/docs/reference/): Cargo features, API documentation, compatibility and files of the library.
+- [Troubleshooting](https://projectious-work.github.io/rune-kit-extended/docs/troubleshooting/): Errors you can meet when you build with rune-kit-extended, and how to solve them.
+- [Scope](https://projectious-work.github.io/rune-kit-extended/docs/scope/): What the library provides, on which platforms, and what it will not do.
 - [Architecture](https://projectious-work.github.io/rune-kit-extended/docs/architecture/): Dependencies, layers, Cargo features, design tokens, state ownership and build settings.
 - [Roadmap](https://projectious-work.github.io/rune-kit-extended/docs/roadmap/): Planned milestones in order, without dates.
 
@@ -18,6 +20,7 @@ What rune-kit-extended is meant to become, and how it is designed.
 
 Release history of rune-kit-extended.
 
+- [v0.1.0: Data grids, charts and plans for Rune](https://projectious-work.github.io/rune-kit-extended/changelog/release-v0-1-0/): The first release: data grids, charts, planning views, forms, dashboard layouts and a document viewer.
 
 ## Optional
 

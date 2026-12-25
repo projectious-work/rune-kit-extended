@@ -1,11 +1,13 @@
 # Scope
 
-> What the library will provide, on which platforms, and what it will not do.
+> What the library provides, on which platforms, and what it will not do.
 
 
 This page follows the frozen concept,
-[`rune-kit-extended@v1`](https://github.com/projectious-work/rune-kit-extended/tree/main/docs/specs/rune-kit-extended/v1).
-No component is available yet. The [roadmap](roadmap.md) shows the order of work.
+[`rune-kit-extended@v2`](https://github.com/projectious-work/rune-kit-extended/tree/main/docs/specs/rune-kit-extended/v2).
+It describes the whole plan. Version 0.1.0 has a part of it: the
+[reference](reference.md) lists what each Cargo feature contains today, and the
+[roadmap](roadmap.md) shows the order of work.
 
 ## Who it is for
 
@@ -25,8 +27,9 @@ No component is available yet. The [roadmap](roadmap.md) shows the order of work
 | Charts | One engine for linear, time, logarithmic and category scales; lines, areas, bars, points and candlesticks; tooltips, zoom, pan, linked views; streaming data; a text summary and keyboard access to the data |
 | Planning | Gantt, roadmap, calendar and resource views with work calendars and dependencies, on the same time axis as the charts |
 | Documents | A document viewer with outline, search and link handling, built on Rune Kit's Markdown renderer, with typed chart and plan blocks |
-| Diagrams and graphs | A diagram view with pan and zoom, and a read-only graph view |
+| Diagrams and graphs (not in v0.1.0) | A diagram view with pan and zoom, and a read-only graph view |
 | Workbench layouts | Dashboard layouts and application layout recipes on Rune Kit's dock and split views |
+| Scenes and simulation (not in v0.1.0) | 2D and 3D scene views, a simulation clock and snapshots, linked to grids, charts and plans. Optional: an application without them does not pay for them |
 
 Rune Kit's own `LineChart`, `BarChart`, `Table` and `EditableGrid` remain the right
 choice for small cases. The library reuses Rune and Rune Kit wherever they already
@@ -49,11 +52,12 @@ do the job.
 
 | Tier | Platforms | What it means |
 |---|---|---|
-| Supported | macOS, Windows, Linux, WebAssembly in desktop browsers | The crate builds for each, and the headless tests pass. A component is also run in a window where a machine is available. |
+| Supported | macOS, Windows, Linux, WebAssembly in desktop browsers | The crate compiles for each, and the headless tests pass on Linux. For v0.1.0 they also passed on macOS with Apple silicon. A component is also run in a window where a machine is available. |
 | Investigated | iOS, Android, mobile browsers | A trial shows whether it builds and what breaks. No support is claimed. |
 
 No WebView is needed on the desktop. In a browser, the library uses only Rune's
-own WebAssembly target.
+own WebAssembly target. It draws with WebGPU, or on the processor where WebGPU is
+missing.
 
 ## Non-goals
 

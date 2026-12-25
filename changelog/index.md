@@ -3,7 +3,9 @@
 > Release history of rune-kit-extended.
 
 
-No version has been released yet. Work in progress is recorded in the
-[changelog](https://github.com/projectious-work/rune-kit-extended/blob/main/CHANGELOG.md).
+The current release is v0.1.0. To use it, follow [Getting started](../docs/getting-started.md).
+The [changelog](https://github.com/projectious-work/rune-kit-extended/blob/main/CHANGELOG.md)
+lists every change.
 
 
+- [v0.1.0: Data grids, charts and plans for Rune](https://projectious-work.github.io/rune-kit-extended/changelog/release-v0-1-0/index.md) — The first release: data grids, charts, planning views, forms, dashboard layouts and a document viewer.
