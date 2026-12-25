@@ -1,11 +1,12 @@
 //! The elements of a graph: nodes, lines with their arrows, and the words for them.
 
-use rune::{Color, El, TxHandler, col, el, icon, row, text};
+use rune::{El, TxHandler, col, el, icon, row, text};
 use rune_kit::{Kit, glyphs};
 
 use super::data::{Graph, GraphItem};
 use crate::view::messages::{Messages, fill};
-use crate::view::tokens::{GraphTokens, Measures, measures};
+use crate::view::render::{Arrow, arrows};
+use crate::view::tokens::{GraphTokens, Measures, caption, measures};
 
 /// The most nodes and links that one build draws.
 const MAX_NODES: usize = 1_000;
@@ -14,6 +15,8 @@ const MAX_LINKS: usize = 2_000;
 const READABLE: f32 = 0.35;
 /// The most names that a sentence lists.
 const NAMES: usize = 5;
+/// How much of their color the lines keep that the selection does not touch.
+const ASIDE: f32 = 0.4;
 
 /// What the elements of a graph are built from.
 pub(super) struct Picture<'a> {
@@ -54,15 +57,25 @@ pub(super) fn draw(p: &Picture<'_>) -> Drawn {
     // A node whose corner lies left of or above the part can still reach into it.
     let (nodes, links) = p.graph.near([x0 - p.node[0], y0 - p.node[1], x1, y1]);
     let left_out = nodes.len() > MAX_NODES || links.len() > MAX_LINKS;
+    let step = look.layout.space.related + look.layout.space.control;
+    let routes = p.graph.lines(p.node, step);
     let mut lines = Vec::new();
     let mut marks = Vec::new();
     for &at in links.iter().take(MAX_LINKS) {
-        link(p, &look, at, &mut lines, &mut marks);
+        let (order, line, mark) = link(p, &look, at, &routes[at]);
+        lines.push((order, line));
+        if p.scale >= READABLE {
+            marks.push(mark);
+        }
     }
+    // Those of the selection stand above the others.
+    lines.sort_by_key(|(order, _)| *order);
+    let lines: Vec<Arrow> = lines.into_iter().map(|(_, line)| line).collect();
+    let lines = arrows(format!("{}/lines", p.key), &lines, p.kit.c.bg_base);
     let nodes = nodes.iter().take(MAX_NODES).map(|&at| node(p, &look, at));
     let el = el()
         .size(p.size[0], p.size[1])
-        .children(lines)
+        .child(lines)
         .children(marks)
         .children(nodes.collect::<Vec<_>>());
     Drawn { el, left_out }
@@ -99,7 +112,8 @@ fn node(p: &Picture<'_>, look: &Look, at: usize) -> El {
         .absolute(x - p.corner[0], y - p.corner[1])
         .size(p.node[0], p.node[1])
         .justify_center()
-        .px(layout.space.panel)
+        .gap(layout.space.hairline)
+        .px(layout.space.related + layout.space.control)
         .radius(layout.shape.control)
         .fill(tokens.node_bg)
         .border(width, border);
@@ -108,151 +122,119 @@ fn node(p: &Picture<'_>, look: &Look, at: usize) -> El {
         if node.has_error() {
             first = first.child(icon(&glyphs::WARNING, layout.icon.small).color(tokens.error));
         }
-        let name = text(node.name().to_owned()).max_lines(1);
-        body = body.child(first.child(name.font(p.kit.ty.body).color(tokens.node_text)));
+        let name = text(node.name().to_owned()).font(p.kit.ty.ui_medium);
+        let name = name.color(tokens.node_text).truncate().min_w(0.0);
+        body = body.child(first.child(name));
         if let Some(detail) = node.second_line() {
-            let detail = text(detail.to_owned()).max_lines(1);
-            body = body.child(detail.font(p.kit.ty.small).color(tokens.node_text));
+            let detail = text(detail.to_owned()).font(caption(p.kit));
+            body = body.child(detail.color(p.kit.c.text_muted).truncate().min_w(0.0));
         }
     }
     pressable(p, body, item)
 }
 
-/// A straight piece of a line from `a` to `b`, one of which coordinates is equal.
-fn piece(p: &Picture<'_>, a: [f32; 2], b: [f32; 2], width: f32, color: Color) -> El {
-    let x = a[0].min(b[0]) - p.corner[0] - width / 2.0;
-    let y = a[1].min(b[1]) - p.corner[1] - width / 2.0;
-    el().absolute(x, y)
-        .size((a[0] - b[0]).abs() + width, (a[1] - b[1]).abs() + width)
-        .fill(color)
-}
-
-/// The corners of the line of a link: out of the side of its source that faces the target, with
-/// two turns, into the facing side of the target.
-fn route(a: [f32; 2], b: [f32; 2], [w, h]: [f32; 2]) -> [[f32; 2]; 4] {
-    let (dx, dy) = (b[0] - a[0], b[1] - a[1]);
-    if dx.abs() >= w || dy.abs() < h {
-        let right = dx >= 0.0;
-        let from = [a[0] + if right { w } else { 0.0 }, a[1] + h / 2.0];
-        let to = [b[0] + if right { 0.0 } else { w }, b[1] + h / 2.0];
-        let middle = (from[0] + to[0]) / 2.0;
-        [from, [middle, from[1]], [middle, to[1]], to]
-    } else {
-        let down = dy >= 0.0;
-        let from = [a[0] + w / 2.0, a[1] + if down { h } else { 0.0 }];
-        let to = [b[0] + w / 2.0, b[1] + if down { 0.0 } else { h }];
-        let middle = (from[1] + to[1]) / 2.0;
-        [from, [from[0], middle], [to[0], middle], to]
+/// Whether a link is the selection or hangs on the selected node.
+fn chosen(p: &Picture<'_>, at: usize) -> bool {
+    match p.selected {
+        Some(GraphItem::Link(id)) => p.graph.links[at].id() == id,
+        Some(GraphItem::Node(id)) => p.graph.ends[at]
+            .map(|n| p.graph.nodes[n].id())
+            .contains(&id),
+        None => false,
     }
 }
 
-/// The loop of a link from a node to itself, above its right end.
-fn around(a: [f32; 2], [w, h]: [f32; 2]) -> [[f32; 2]; 4] {
-    let (inner, above) = (a[0] + w - h, a[1] - h / 2.0);
-    let right = a[0] + w - h / 4.0;
-    [[inner, a[1]], [inner, above], [right, above], [right, a[1]]]
-}
-
-/// The arrow at the end of a line that comes from `before`.
-fn arrow(p: &Picture<'_>, before: [f32; 2], end: [f32; 2], size: f32, color: Color) -> El {
-    let (dx, dy) = (end[0] - before[0], end[1] - before[1]);
-    let (glyph, shift) = if dx.abs() > dy.abs() {
-        if dx > 0.0 {
-            (&glyphs::CHEVRON_RIGHT, [size, size / 2.0])
-        } else {
-            (&glyphs::CHEVRON_LEFT, [0.0, size / 2.0])
-        }
-    } else if dy >= 0.0 {
-        (&glyphs::CHEVRON_DOWN, [size / 2.0, size])
-    } else {
-        (&glyphs::CHEVRON_UP, [size / 2.0, 0.0])
-    };
-    let x = end[0] - p.corner[0] - shift[0];
-    let y = end[1] - p.corner[1] - shift[1];
-    icon(glyph, size).color(color).absolute(x, y)
-}
-
-fn link(p: &Picture<'_>, look: &Look, at: usize, lines: &mut Vec<El>, marks: &mut Vec<El>) {
-    let (Some(link), Some(&[from, to])) = (p.graph.links.get(at), p.graph.ends.get(at)) else {
-        return;
-    };
-    let item = GraphItem::Link(link.id().clone());
-    let selected = p.selected == Some(&item);
+/// The line of a link, with whether it belongs to the selection, and what can be pressed on it.
+fn link(p: &Picture<'_>, look: &Look, at: usize, points: &[[f32; 2]]) -> ((bool, bool), Arrow, El) {
     let (tokens, layout) = (&look.tokens, &look.layout);
-    let color = match (selected, link.has_error()) {
-        (true, _) => tokens.highlight,
-        (false, true) => tokens.error,
+    let link = &p.graph.links[at];
+    let chosen = chosen(p, at);
+    let color = match (chosen, link.has_error()) {
+        (_, true) => tokens.error,
+        (true, false) => tokens.highlight,
         (false, false) => tokens.edge,
     };
-    let line = if selected {
+    let color = if p.selected.is_some() && !chosen {
+        color.alpha(color.a * ASIDE)
+    } else {
+        color
+    };
+    let line = if chosen {
         layout.shape.line_strong
     } else {
         layout.shape.line
     };
-    // A line keeps its width on the screen when the picture is small.
-    let width = line / p.scale.min(1.0);
-    let (a, b) = (p.graph.nodes[from].at(), p.graph.nodes[to].at());
-    let points = if from == to {
-        around(a, p.node)
-    } else {
-        route(a, b, p.node)
+    let points: Vec<_> = points
+        .iter()
+        .map(|[x, y]| [x - p.corner[0], y - p.corner[1]])
+        .collect();
+    let mark = chip(p, look, at, longest(&points));
+    let arrow = Arrow {
+        points,
+        // A line keeps its width on the screen when the picture is small.
+        width: line / p.scale.min(1.0),
+        color,
+        head: if p.scale < READABLE {
+            0.0
+        } else {
+            layout.space.related
+        },
+        bend: layout.shape.control,
     };
-    lines.extend(
-        points
-            .windows(2)
-            .map(|w| piece(p, w[0], w[1], width, color)),
-    );
-    if p.scale < READABLE {
-        return;
-    }
-    lines.push(arrow(p, points[2], points[3], layout.icon.regular, color));
-    let [x, y] = [
-        (points[1][0] + points[2][0]) / 2.0 - p.corner[0],
-        (points[1][1] + points[2][1]) / 2.0 - p.corner[1],
-    ];
-    marks.push(chip(p, look, at, [x, y], color, item));
+    ((chosen, link.has_error()), arrow, mark)
 }
 
-/// The mark in the middle of a line, which names it and can be pressed.
-fn chip(
-    p: &Picture<'_>,
-    look: &Look,
-    at: usize,
-    [x, y]: [f32; 2],
-    color: Color,
-    item: GraphItem,
-) -> El {
+/// The middle of the longest part of a line, and how long that part is where it is level.
+fn longest(points: &[[f32; 2]]) -> ([f32; 2], Option<f32>) {
+    let long = |w: &[[f32; 2]]| (w[1][0] - w[0][0]).abs() + (w[1][1] - w[0][1]).abs();
+    let part = points
+        .windows(2)
+        .max_by(|a, b| long(a).total_cmp(&long(b)))
+        .unwrap_or(&[[0.0; 2]; 2]);
+    let level = (part[1][1] - part[0][1]).abs() < (part[1][0] - part[0][0]).abs();
+    (
+        [0, 1].map(|i| f32::midpoint(part[0][i], part[1][i])),
+        level.then(|| long(part)),
+    )
+}
+
+/// The place on a line that can be pressed, with the name of the link and the sign of an error.
+fn chip(p: &Picture<'_>, look: &Look, at: usize, ([x, y], room): ([f32; 2], Option<f32>)) -> El {
     let (tokens, layout) = (&look.tokens, &look.layout);
     let link = &p.graph.links[at];
     let target = layout.icon.large;
     let mut body = row().justify_center().items_center().h(target);
-    let width = match link.name() {
-        Some(_) => p.node[0] / 2.0,
-        None => target,
-    };
-    let sign = match link.name() {
-        Some(name) => row()
+    // On the screen it stays apart from the nodes at both ends.
+    let apart = 2.0 * layout.space.related / p.scale.min(1.0);
+    let mut width = room.map_or(target, |room| {
+        target.min((room - apart).max(layout.space.related))
+    });
+    if link.name().is_some() || link.has_error() {
+        // The arrow and a piece of the line stay in sight.
+        let named = room.map_or(p.node[0] / 2.0, |room| {
+            room - apart.max(4.0 * layout.space.related)
+        });
+        width = width.max(named);
+        let mut sign = row()
+            .items_center()
+            .min_w(0.0)
+            .gap(layout.space.hairline)
             .px(layout.space.control)
-            .radius(layout.shape.small)
-            .fill(p.kit.c.bg_base)
-            .border(layout.shape.line, color)
-            .child(
-                text(name.to_owned())
-                    .max_lines(1)
-                    .font(p.kit.ty.small)
-                    .color(tokens.edge_label),
-            ),
-        None => el()
-            .size(layout.space.related, layout.space.related)
-            .radius(layout.shape.full)
-            .fill(color),
-    };
-    body = body
+            .fill(p.kit.c.bg_base);
+        if link.has_error() {
+            sign = sign.child(icon(&glyphs::WARNING, layout.icon.small).color(tokens.error));
+        }
+        if let Some(name) = link.name() {
+            let name = text(name.to_owned()).font(caption(p.kit));
+            sign = sign.child(name.color(tokens.edge_label).truncate().min_w(0.0));
+        }
+        body = body.child(sign);
+    }
+    let body = body
         .key(format!("{}/link/{}", p.key, link.id().key_part()))
         .absolute(x - width / 2.0, y - target / 2.0)
-        .w(width)
-        .child(sign);
-    pressable(p, body, item)
+        .w(width);
+    pressable(p, body, GraphItem::Link(link.id().clone()))
 }
 
 /// A node or link in words.
@@ -317,21 +299,4 @@ pub(super) fn summary(graph: &Graph, selected: Option<&GraphItem>, messages: &Me
         said = format!("{said}; {}", fill(template, &[("names", &names)]));
     }
     said
-}
-
-#[cfg(test)]
-mod tests {
-    use super::{around, route};
-
-    #[test]
-    fn dgm020_a_line_leaves_and_enters_the_facing_sides() {
-        let size = [100.0, 40.0];
-        let right = route([0.0, 0.0], [300.0, 100.0], size);
-        assert_eq!(right[0], [100.0, 20.0]);
-        assert_eq!(right[3], [300.0, 120.0]);
-        let up = route([0.0, 200.0], [10.0, 0.0], size);
-        assert_eq!(up[0], [50.0, 200.0]);
-        assert_eq!(up[3], [60.0, 40.0]);
-        assert_eq!(around([0.0, 0.0], size)[0], [60.0, 0.0]);
-    }
 }

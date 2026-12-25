@@ -3,11 +3,11 @@
 use std::collections::HashSet;
 use std::rc::Rc;
 
-use rune::{El, Key, KeyEvent, LiveRegion, Tx, col, el, text};
+use rune::{El, Key, KeyEvent, LiveRegion, Tx, col, el};
 use rune_kit::Kit;
 
 use super::frame;
-use super::geometry::{Place, block, patches};
+use super::geometry::{Label, Place, patches};
 use super::hierarchy_state::{HierarchyEvent, HierarchyKind, HierarchyState};
 use super::words;
 use crate::model::base::{Id, Loadable};
@@ -276,8 +276,7 @@ impl<S: 'static> HierarchyChart<S> {
         }
         let messages = kit.ext::<Messages>();
         let mut children = vec![
-            frame::title(&key, &state.title, kit),
-            self.toolbar(state, kit, live),
+            self.head(state, kit, live),
             self.path(state, kit, live),
             self.plot_box(state, kit, live),
         ];
@@ -288,7 +287,7 @@ impl<S: 'static> HierarchyChart<S> {
         root.children(children)
     }
 
-    fn toolbar(&self, state: &HierarchyState, kit: &Kit, live: bool) -> El {
+    fn head(&self, state: &HierarchyState, kit: &Kit, live: bool) -> El {
         let messages = kit.ext::<Messages>();
         let name = |n: &str| format!("{}/toolbar/{n}", state.key);
         let (up, kind, table) = (self.link.clone(), self.link.clone(), self.link.clone());
@@ -311,10 +310,12 @@ impl<S: 'static> HierarchyChart<S> {
         let sunburst = state.kind() == HierarchyKind::Sunburst;
         let buttons = vec![
             up.disabled(state.focus().is_none()).build(kit).key(up_key),
-            kind.pressed(sunburst).build(kit).key(kind_key),
-            table.pressed(state.shows_table()).build(kit).key(table_key),
+            frame::toggle(kind, sunburst).build(kit).key(kind_key),
+            frame::toggle(table, state.shows_table())
+                .build(kit)
+                .key(table_key),
         ];
-        frame::toolbar(&state.key, kit, buttons)
+        frame::head(&state.key, &state.title, kit, buttons)
     }
 
     /// The path from all data to the focus.
@@ -398,8 +399,8 @@ impl<S: 'static> HierarchyChart<S> {
             .a11y_hidden();
         if live {
             let layout = measures(kit);
-            let line = block(&["0".to_owned()], kit)[1];
-            let sizes = [layout.space.section, line + layout.space.hairline];
+            let band = Label::line(kit) + 2.0 * layout.space.control;
+            let sizes = [layout.space.section, band];
             let (link, words) = (self.link.clone(), messages.clone().into_owned());
             surface = pointed(surface, move |s: &mut S, input, tx| {
                 link.input(s, input, sizes, &words, tx);
@@ -467,9 +468,8 @@ fn row_cells(state: &HierarchyState, at: usize, merged: bool, kit: &Kit) -> Vec<
 
 /// The names and values on the parts, where they fit (`HRC-014`).
 fn labels(state: &HierarchyState, kit: &Kit, messages: &Messages) -> Vec<El> {
-    let pad = measures(kit).space.control;
+    let space = measures(kit).space;
     let pieces = state.pieces();
-    let line = block(&["0".to_owned()], kit)[1];
     // The groups that have parts drawn inside them.
     let inner = pieces.iter().filter(|p| p.level > 0).map(|p| p.group);
     let inner: HashSet<usize> = inner.collect();
@@ -483,48 +483,30 @@ fn labels(state: &HierarchyState, kit: &Kit, messages: &Messages) -> Vec<El> {
         // A group with parts inside has the height of its band for both.
         let rect = matches!(piece.place, Place::Rect(_));
         let banded = rect && piece.level == 0 && inner.contains(&piece.group);
-        let choices = if banded {
-            vec![vec![format!("{name}  {value}")], vec![name]]
-        } else {
-            vec![vec![name.clone(), value], vec![name]]
-        };
-        let fitting = choices.into_iter().find_map(|lines| {
-            let size = block(&lines, kit);
-            piece.place.label(size, pad).map(|at| (lines, at, size))
+        let choices = [
+            Label::new(name.clone(), Some(value), banded),
+            Label::new(name, None, false),
+        ];
+        // A flat part has room for its name where it has none for the distance above it.
+        let pads = [space.control, 0.0].map(|above| [space.related, above]);
+        let fitting = choices.into_iter().find_map(|label| {
+            let size = label.size(kit);
+            let mut places = pads.iter().filter_map(|&pad| piece.place.label(size, pad));
+            places.next().map(|at| (label, at))
         });
-        if let Some((lines, at, [wide, _])) = fitting {
-            let key = format!("{}/label/{i}", state.key);
-            let label = written(key, lines, at, wide, line, kit);
+        if let Some((label, at)) = fitting {
             // Stripes must not run through the words.
-            out.push(match piece.part {
-                Part::Node(_) => label,
-                _ => label.fill(kit.ext::<ChartTokens>().background),
-            });
+            let ground = match piece.part {
+                Part::Node(_) => None,
+                _ => Some(kit.ext::<ChartTokens>().background),
+            };
+            out.push(label.build(format!("{}/label/{i}", state.key), at, ground, kit));
         }
     }
     if state.kind() == HierarchyKind::Sunburst {
         out.extend(center(state, kit, messages));
     }
     out
-}
-
-fn written(key: String, lines: Vec<String>, at: [f32; 2], wide: f32, line: f32, kit: &Kit) -> El {
-    let color = kit.ext::<ChartTokens>().label;
-    let words = lines.into_iter().enumerate().map(|(i, said)| {
-        let ink = if i == 0 { kit.c.text_base } else { color };
-        text(said)
-            .font(kit.ty.small)
-            .color(ink)
-            .single_line()
-            .h(line)
-    });
-    col()
-        .key(key)
-        .absolute(at[0], at[1])
-        // Room for what rounding adds, so that no text is cut.
-        .w(wide + measures(kit).space.hairline)
-        .a11y_hidden()
-        .children(words.collect::<Vec<_>>())
 }
 
 /// The focus and its total in the hole of a sunburst.
@@ -538,16 +520,12 @@ fn center(state: &HierarchyState, kit: &Kit, messages: &Messages) -> Option<El> 
         None => messages.net_all.clone(),
     };
     let total = crate::view::render::computed_text(state.data().total(state.focus()));
-    let line = block(&["0".to_owned()], kit)[1];
-    let fits = |lines: &[String]| {
-        let [wide, high] = block(lines, kit);
-        (wide.hypot(high) <= 2.0 * hole).then_some([wide, high])
-    };
-    let lines = [vec![name, total.clone()], vec![total]];
-    let (lines, [wide, high]) = lines.into_iter().find_map(|l| fits(&l).map(|s| (l, s)))?;
+    let label = Label::new(name, Some(total), false);
+    let [wide, high] = label.size(kit);
     let at = [center[0] - wide / 2.0, center[1] - high / 2.0];
-    let key = format!("{}/center", state.key);
-    Some(written(key, lines, at, wide, line, kit))
+    let fits = wide.hypot(high) <= 2.0 * hole;
+    let label = label.build(format!("{}/center", state.key), at, None, kit);
+    fits.then(|| label.items_center())
 }
 
 /// What is at the pointer, or else at the current part.

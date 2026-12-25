@@ -10,7 +10,7 @@ use rune_kit_extended::view::planning::{CapacityEvent, CapacityMode, CapacitySta
 
 use super::bench_project::day;
 use super::patterns::note;
-use super::{Gallery, space};
+use super::{Gallery, dates, space};
 
 /// The state of the page.
 pub struct Workload {
@@ -80,7 +80,7 @@ impl Workload {
     fn event(&mut self, event: &CapacityEvent) {
         self.said = match event {
             CapacityEvent::Selected { line, from, .. } => {
-                format!("Selected: {} from {from}", self.line(line))
+                format!("Selected: {} from {}", self.line(line), dates::short(*from))
             }
             CapacityEvent::Cleared => "Nothing selected".into(),
             CapacityEvent::PeriodChanged(Period::Day) => "Shown by day".into(),
@@ -111,6 +111,7 @@ pub fn page(state: &Gallery, k: &Kit) -> El {
         return col();
     };
     let view = CapacityView::new("Capacity", |g| &own(g).state, |g| &mut own_mut(g).state)
+        .format_date(dates::short)
         .on_event(|g: &mut Gallery, event, _: &mut Tx| own_mut(g).event(&event))
         .build(state, k);
     col()

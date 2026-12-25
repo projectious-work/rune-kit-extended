@@ -6,6 +6,8 @@ use crate::model::time::Zone;
 
 /// The width of a box at full size.
 const NODE: f32 = 216.0;
+/// The room that each line beside others takes at full size.
+const LINE: f32 = 12.0;
 /// The zoom levels, from far to near.
 const ZOOMS: [f32; 7] = [0.25, 0.4, 0.6, 0.8, 1.0, 1.25, 1.5];
 /// The level of full size in [`ZOOMS`].
@@ -248,7 +250,8 @@ impl NetworkState {
         let (zoom, unit) = (self.zoom(), self.unit);
         NetworkFrame {
             node: [NODE * zoom, 2.0 * unit * zoom],
-            gap: [3.5 * unit * zoom, unit * zoom / 2.0],
+            gap: [3.5 * unit * zoom, unit * zoom],
+            line: LINE * zoom,
         }
     }
 
@@ -556,17 +559,8 @@ impl NetworkState {
 
     /// The layers and rows that reach into the view.
     pub(super) fn shown(&self) -> (std::ops::Range<usize>, std::ops::Range<usize>) {
-        let frame = self.frame();
-        let range = |i: usize, most: usize| {
-            let pitch = frame.node[i] + frame.gap[i];
-            if pitch <= 0.0 {
-                return 0..0;
-            }
-            let first = (self.offset[i] / pitch).floor().max(0.0) as usize;
-            let end = ((self.offset[i] + self.size[i]) / pitch).ceil() as usize;
-            first.saturating_sub(1).min(most)..(end + 1).min(most)
-        };
-        (range(0, self.net().layers()), range(1, self.net().rows()))
+        let end = [0, 1].map(|i| self.offset[i] + self.size[i]);
+        self.net().within(self.offset, end, &self.frame())
     }
 }
 

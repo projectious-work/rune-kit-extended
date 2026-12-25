@@ -15,7 +15,7 @@ use crate::view::charts::table::{data_row, frame, header_row};
 use crate::view::messages::{Messages, fill};
 use crate::view::patterns::loadable;
 use crate::view::render::{PlotSurface, clipped, computed_text, swatch};
-use crate::view::tokens::{Design, measures};
+use crate::view::tokens::{Design, caption, measures};
 
 /// The size of the sign of a band in the legend.
 const SIGN: [f32; 2] = [16.0, 10.0];
@@ -318,7 +318,7 @@ impl<S: 'static> FlowChart<S> {
             .role("toolbar")
             .label(messages.chart_toolbar.clone())
             .padding(measures(kit).ring())
-            .gap(measures(kit).space.control)
+            .gap(measures(kit).space.related)
             .child(toggle.pressed(state.shows_table()).build(kit).key(key))
     }
 
@@ -442,7 +442,7 @@ fn legend(state: &FlowState, kit: &Kit, messages: &Messages) -> El {
                 .child(swatch(kit, SIGN, &sign))
                 .child(
                     text(name.clone())
-                        .font(kit.ty.small)
+                        .font(caption(kit))
                         .color(kit.c.text_base)
                         .single_line()
                         .a11y_hidden(),

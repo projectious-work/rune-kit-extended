@@ -481,6 +481,7 @@ fn list<S: 'static>(link: &Ties<S>, state: &CalendarState, kit: &Kit) -> Option<
         &format!("{}/list", state.key),
         kit,
         (heading, page, tasks.len()),
+        Vec::new(),
         entries.collect(),
         move |s: &mut S, action, tx| list_action(&act, s, action, tx),
     ))

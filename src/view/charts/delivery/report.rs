@@ -6,7 +6,7 @@ use rune_kit::Kit;
 use crate::model::base::Id;
 use crate::model::chart::{Audit, Fault};
 use crate::view::messages::{Messages, fill};
-use crate::view::tokens::measures;
+use crate::view::tokens::{caption, measures};
 
 /// The most identities that one line names.
 const NAMED: usize = 10;
@@ -87,7 +87,7 @@ pub fn delivery_notes(key: impl Into<String>, audit: &Audit, kit: &Kit) -> El {
                 .key(format!("{key}/{i}"))
                 .role("list-item")
                 .label(line)
-                .font(kit.ty.small)
+                .font(caption(kit))
                 .color(kit.c.text_muted)
         });
     col()

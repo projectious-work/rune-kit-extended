@@ -2,16 +2,16 @@
 //! causes of the selected period.
 
 use rune::{El, Key, KeyEvent, Tx, TxHandler, col, el, row};
-use rune_kit::Kit;
+use rune_kit::{Kit, glyphs};
 
 use super::capacity_state::{CapacityEvent, CapacityMode, CapacityState};
 use super::capacity_table;
 use super::common::{
-    Emit, Entry, Heights, Link, ListAction, PAGE, amount, handled, month_of, say, shell,
-    some_titles, task_list, toolbar,
+    Emit, Entry, Link, ListAction, PAGE, amount, button_group, grouped_toolbar, handled, month_of,
+    rule, say, shell, sign_button, some_titles, task_list,
 };
 use super::parts::{button, words};
-use super::resource::{COLUMN, LIMIT, NAMES};
+use super::resource::{COLUMN, NAMES};
 use super::text::Dates;
 use crate::model::base::Loadable;
 use crate::model::plan::{Cause, Figures, LineKey, Period};
@@ -19,7 +19,7 @@ use crate::model::time::Date;
 use crate::view::messages::{Messages, fill};
 use crate::view::patterns::loadable;
 use crate::view::render::{clip, scroll_beside};
-use crate::view::tokens::{ChartTokens, PlanningTokens, measures};
+use crate::view::tokens::{ChartTokens, PlanningTokens, measures, overline};
 
 pub(super) type Ties<S> = Link<S, CapacityState, CapacityEvent>;
 
@@ -330,73 +330,91 @@ fn wheel<S: 'static>(link: &Ties<S>, s: &mut S, dx: f32, dy: f32, tx: &mut Tx) {
     });
 }
 
-/// The buttons of the periods, of time, of the over-allocations and of the table.
-fn buttons<S: 'static>(link: &Ties<S>, state: &CapacityState, kit: &Kit, live: bool) -> Vec<El> {
+/// The groups of the toolbar: the periods, time, the over-allocations and the table.
+fn tools<S: 'static>(link: &Ties<S>, state: &CapacityState, kit: &Kit, live: bool) -> Vec<El> {
     let messages = kit.ext::<Messages>();
     let key = |name: &str| format!("{}/toolbar/{name}", state.key);
-    let mut out: Vec<El> = [
+    let periods = [
         (Period::Day, &messages.gantt_day, "day"),
         (Period::Week, &messages.gantt_week, "week"),
         (Period::Month, &messages.gantt_month, "month"),
     ]
-    .into_iter()
     .map(|(period, label, name)| {
         let link = link.clone();
         let on = Some(state.period == period);
         button(kit, label, key(name), on, live, move |s: &mut S, tx| {
             set_period(&link, s, period, tx);
         })
-    })
-    .collect();
-    for (by, label, name) in [
-        (-1, &messages.plan_previous, "previous"),
-        (1, &messages.plan_next, "next"),
-    ] {
+    });
+    let step = |sign, label: &str, name, by: i64| {
         let link = link.clone();
-        let id = key(name);
-        out.push(button(kit, label, id, None, live, move |s: &mut S, tx| {
+        sign_button(kit, sign, label, key(name), live, move |s: &mut S, tx| {
             let columns = (link.get)(s).columns_shown().max(1) as i64;
             pan(&link, s, by * columns, tx);
-        }));
-    }
-    for (forward, label, name) in [
+        })
+    };
+    let today = link.today.map(|_| {
+        let link = link.clone();
+        let label = &messages.gantt_today;
+        button(
+            kit,
+            label,
+            key("today"),
+            None,
+            live,
+            move |s: &mut S, tx| {
+                go_today(&link, s, tx);
+            },
+        )
+    });
+    let mut time = vec![step(
+        &glyphs::CHEVRON_LEFT,
+        &messages.plan_previous,
+        "previous",
+        -1,
+    )];
+    time.extend(today);
+    time.push(step(&glyphs::CHEVRON_RIGHT, &messages.plan_next, "next", 1));
+    let overs = [
         (false, &messages.capacity_previous_over, "previous-over"),
         (true, &messages.capacity_next_over, "next-over"),
-    ] {
+    ]
+    .map(|(forward, label, name)| {
         let link = link.clone();
         let on = live && state.next_over(forward, link.first).is_some();
-        let id = key(name);
-        out.push(button(kit, label, id, None, on, move |s: &mut S, tx| {
+        button(kit, label, key(name), None, on, move |s: &mut S, tx| {
             over(&link, s, forward, tx);
             // The last one turns the button off; the keys must not end there with it.
             let state = (link.get)(s);
             if state.next_over(forward, link.first).is_none() {
                 tx.focus(format!("{}/grid", state.key), true);
             }
-        }));
-    }
-    if link.today.is_some() {
-        let link = link.clone();
-        let label = &messages.gantt_today;
-        let id = key("today");
-        out.push(button(kit, label, id, None, live, move |s: &mut S, tx| {
-            go_today(&link, s, tx);
-        }));
-    }
+        })
+    });
     let table = state.mode == CapacityMode::Table;
     let link = link.clone();
     let label = &messages.capacity_table;
-    let id = key("table");
-    let on = Some(table);
-    out.push(button(kit, label, id, on, live, move |s: &mut S, tx| {
-        let mode = if table {
-            CapacityMode::Histogram
-        } else {
-            CapacityMode::Table
-        };
-        set_mode(&link, s, mode, tx);
-    }));
-    out
+    let table = button(
+        kit,
+        label,
+        key("table"),
+        Some(table),
+        live,
+        move |s: &mut S, tx| {
+            let mode = if table {
+                CapacityMode::Histogram
+            } else {
+                CapacityMode::Table
+            };
+            set_mode(&link, s, mode, tx);
+        },
+    );
+    vec![
+        button_group(kit, periods.into()),
+        button_group(kit, time),
+        button_group(kit, overs.into()),
+        table,
+    ]
 }
 
 /// The dates above the columns.
@@ -406,13 +424,13 @@ fn heads<S>(link: &Ties<S>, state: &CapacityState, kit: &Kit, columns: &[i64]) -
     let says = Says::of(link, state);
     let head = |seen: String, said: String, width: f32, color| {
         col()
-            .w(width)
+            .w(width - space.control)
             .h(link.high.head)
             .justify_center()
-            .px(space.control)
+            .px(space.related)
             .role("columnheader")
             .label(said)
-            .child(words(kit, seen).color(color).a11y_hidden())
+            .child(words(kit, seen).color(color).truncate().a11y_hidden())
     };
     let title = messages.plan_resource.clone();
     let mut out = vec![head(title.clone(), title, NAMES, kit.c.text_muted)];
@@ -432,42 +450,47 @@ fn heads<S>(link: &Ties<S>, state: &CapacityState, kit: &Kit, columns: &[i64]) -
         let cell = head(format!("● {seen}"), said, COLUMN, kit.c.text_accent);
         out.push(cell.key(format!("{}/today", state.key)));
     }
-    row().role("row").self_stretch().children(out)
+    row()
+        .role("row")
+        .self_stretch()
+        .gap(space.control)
+        .children(out)
 }
 
-/// The histogram of a cell: the load from the ground up against the line of the capacity.
-fn bar(kit: &Kit, figures: Figures) -> El {
+/// The bar of a cell: the room is the capacity, and the load fills it. A load beyond the capacity
+/// fills all of it; its part beyond stands apart at the end in the color of conflicts.
+fn bar(kit: &Kit, figures: Figures, width: f32) -> El {
     let layout = measures(kit);
     let tokens = kit.ext::<PlanningTokens>();
-    let (width, high) = (COLUMN - 2.0 * layout.space.control, layout.size.row);
+    let high = layout.space.related;
     let share = match figures.permille() {
         Some(permille) => permille as f32 / 1_000.0,
         None if figures.load > 0 => f32::INFINITY,
         None => 0.0,
     };
-    let tall = (share * LIMIT).min(1.0) * high;
-    let color = if figures.is_over() {
-        tokens.conflict
-    } else {
-        tokens.task
+    let part = |wide: f32, color| {
+        el().w(wide.max(0.0))
+            .h(high)
+            .radius(layout.shape.small)
+            .fill(color)
     };
-    let mut out = el()
+    let room = part(width, kit.c.layer_02);
+    if share <= 1.0 {
+        return room.child(part(share * width, tokens.task).absolute(0.0, 0.0));
+    }
+    let apart = layout.space.hairline;
+    // However small the excess is, it can be seen.
+    let within = (width / share).min(width - 2.0 * high);
+    let beyond = width - within - apart;
+    row()
         .w(width)
         .h(high)
-        .fill(kit.c.layer_02)
-        .radius(layout.shape.small)
-        .child(el().w(width).h(tall).fill(color).absolute(0.0, high - tall));
-    if figures.capacity > 0 {
-        let line = el().w(width).h(layout.shape.line_strong);
-        out = out.child(
-            line.fill(kit.c.text_base)
-                .absolute(0.0, (1.0 - LIMIT) * high),
-        );
-    }
-    out
+        .gap(apart)
+        .child(part(within, tokens.task))
+        .child(part(beyond, tokens.conflict))
 }
 
-/// One cell.
+/// One cell: the utilization above its bar.
 fn cell<S: 'static>(
     link: &Ties<S>,
     state: &CapacityState,
@@ -476,20 +499,19 @@ fn cell<S: 'static>(
     from: i64,
 ) -> El {
     let layout = measures(kit);
-    let tokens = kit.ext::<PlanningTokens>();
     let says = Says::of(link, state);
     let [from, to] = state.bounds(from, link.first);
     let figures = state.capacity().figures(line, from, to);
     let cursor = state.row == line && state.bounds(state.day, link.first)[0] == from;
-    let mut shown = words(kit, says.short(figures));
-    if figures.is_over() {
-        shown = shown.font(kit.ty.small_medium);
-    }
-    let ground = if figures.capacity == 0 {
-        tokens.non_working
+    let shown = words(kit, says.short(figures)).truncate();
+    let shown = if figures.is_over() {
+        shown.font(overline(kit)).color(kit.c.danger.fg)
+    } else if figures.load == 0 {
+        shown.color(kit.c.text_muted)
     } else {
-        tokens.working
+        shown
     };
+    let wide = COLUMN - layout.space.control;
     let press = link.clone();
     let key = format!("{}/cell/{line}/{from}", state.key);
     let mut out = col()
@@ -498,14 +520,18 @@ fn cell<S: 'static>(
         .label(says.cell(line, from))
         .a11y_selected(cursor && state.selected)
         .focusable(false)
-        .w(COLUMN)
-        .h(link.high.resource)
+        .w(wide)
+        .self_stretch()
         .justify_center()
-        .items_center()
         .gap(layout.space.control)
-        .fill(ground)
-        .child(shown.a11y_hidden())
-        .child(bar(kit, figures).a11y_hidden());
+        .px(layout.space.related)
+        .radius(layout.shape.control)
+        .child(shown.a11y_hidden());
+    // A day off has no room that could be filled.
+    if figures.capacity > 0 || figures.load > 0 {
+        let width = wide - 2.0 * layout.space.related;
+        out = out.child(bar(kit, figures, width).a11y_hidden());
+    }
     out = handled(link.live, out, |out| {
         out.on_press(TxHandler::new(move |s: &mut S, tx| {
             let focus = format!("{}/grid", (press.get)(s).key);
@@ -519,16 +545,16 @@ fn cell<S: 'static>(
             .iter()
             .any(|c| state.plan().tasks()[c.task].id() == current)
     });
-    if holds_current {
+    if figures.is_over() {
+        out = out.fill(kit.c.danger.bg);
+    } else if holds_current {
         let selection = kit.ext::<ChartTokens>().selection;
         out = out.fill(selection.alpha(selection.a * 0.2));
     }
     if cursor {
         out.border(layout.shape.line_strong, kit.c.border_focus)
-    } else if figures.is_over() {
-        out.border(layout.shape.line_strong, tokens.conflict)
     } else {
-        out.border(layout.shape.line, kit.c.border_muted)
+        out
     }
 }
 
@@ -556,14 +582,14 @@ fn name_cell(state: &CapacityState, kit: &Kit, line: usize) -> El {
     }
     let name = words(kit, row.name.clone()).truncate();
     let name = match row.key {
-        LineKey::Group(_) => name.font(kit.ty.small_medium),
-        LineKey::Resource(_) => name,
+        LineKey::Group(_) => name.font(kit.ty.ui_medium),
+        LineKey::Resource(_) => name.font(kit.ty.ui),
     };
     col()
-        .w(NAMES)
-        .h(Heights::of(kit).resource)
+        .w(NAMES - space.control)
+        .self_stretch()
         .justify_center()
-        .px(space.control)
+        .px(space.related)
         .role("rowheader")
         .label(format!("{}, {under}", row.name))
         .child(name.a11y_hidden())
@@ -583,6 +609,7 @@ fn body<S: 'static>(
     columns: &[i64],
     rows: std::ops::Range<usize>,
 ) -> El {
+    let space = measures(kit).space;
     let rows = rows.map(|line| {
         let cells = columns
             .iter()
@@ -592,6 +619,9 @@ fn body<S: 'static>(
             .role("row")
             .row_index(line + 2)
             .h(link.high.resource)
+            .child(rule(kit).absolute(0.0, 0.0).w_full())
+            .gap(space.control)
+            .py(space.control)
             .child(name_cell(state, kit, line))
             .children(cells.collect::<Vec<_>>())
     });
@@ -670,17 +700,42 @@ fn details<S: 'static>(link: &Ties<S>, state: &CapacityState, kit: &Kit) -> Opti
     let [from, to] = state.bounds(state.day, link.first);
     let line = state.row;
     let figures = state.capacity().figures(line, from, to);
-    let mut facts = format!(
-        "{}: {}, {} {}, {} {}",
-        messages.capacity_utilization,
-        says.usage(figures),
-        messages.capacity_load,
-        amount(figures.load, messages),
-        messages.capacity_capacity,
-        amount(figures.capacity, messages),
-    );
-    if let Some(over) = says.excess(figures) {
-        facts = format!("▲ {facts}, {over}");
+    let layout = measures(kit);
+    let fact = |label: &str, value: String, color| {
+        let said = format!("{label}: {value}");
+        let label = words(kit, label).color(kit.c.text_muted);
+        let value = words(kit, value).font(kit.ty.ui_medium).color(color);
+        col()
+            .gap(layout.space.hairline)
+            .role("label")
+            .label(said)
+            .child(label.a11y_hidden())
+            .child(value.a11y_hidden())
+    };
+    let ink = kit.c.text_base;
+    let mut facts = vec![
+        fact(&messages.capacity_utilization, says.usage(figures), ink),
+        fact(&messages.capacity_load, amount(figures.load, messages), ink),
+        fact(
+            &messages.capacity_capacity,
+            amount(figures.capacity, messages),
+            ink,
+        ),
+    ];
+    if figures.is_over() {
+        let by = format!("▲ {}", amount(figures.excess, messages));
+        facts.push(fact(&messages.capacity_over, by, kit.c.danger.fg));
+    }
+    let facts = row().flex_wrap().gap(layout.space.section).children(facts);
+    let mut above = vec![facts];
+    let mut days = days_of_excess(says, kit, line, [from, to]);
+    if figures.is_hidden() {
+        let count = figures.over_days.to_string();
+        let hidden = fill(&messages.capacity_hidden, &[("count", &count)]);
+        days.insert(0, words(kit, hidden));
+    }
+    if !days.is_empty() {
+        above.push(col().gap(layout.space.hairline).children(days));
     }
     let causes = state.capacity().causes(state.plan(), line, from, to);
     let excess = state.capacity().over_causes(state.plan(), line, from, to);
@@ -710,17 +765,11 @@ fn details<S: 'static>(link: &Ties<S>, state: &CapacityState, kit: &Kit) -> Opti
         &format!("{}/list", state.key),
         kit,
         (heading, page, causes.len()),
+        above,
         entries.collect(),
         move |s: &mut S, action, tx| list_action(&act, s, action, tx),
     );
-    Some(
-        col()
-            .key(format!("{}/details", state.key))
-            .gap(measures(kit).space.control)
-            .child(words(kit, facts).wrap())
-            .children(days_of_excess(says, kit, line, [from, to]))
-            .child(list),
-    )
+    Some(list.gap(layout.space.group))
 }
 
 impl<S: 'static> CapacityView<S> {
@@ -771,8 +820,9 @@ impl<S: 'static> CapacityView<S> {
         self.link.dressed(kit);
         let state = (self.link.get)(s);
         let ready = matches!(self.data, Loadable::Ready(()));
-        let tools = toolbar(&state.key, kit, buttons(&self.link, state, kit, ready));
-        let root = shell(&state.key, kit).child(tools);
+        let bar = grouped_toolbar(&state.key, kit, tools(&self.link, state, kit, ready));
+        let space = measures(kit).space;
+        let root = shell(&state.key, kit).gap(space.group).child(bar);
         if !ready {
             let key = format!("{}/state", state.key);
             return root.child(loadable(key, &self.data, kit, |()| el()));
@@ -796,7 +846,11 @@ impl<S: 'static> CapacityView<S> {
             }
             take
         })
-        .child(words(kit, summary).key(format!("{}/summary", state.key)))
+        .child(
+            words(kit, summary)
+                .color(kit.c.text_muted)
+                .key(format!("{}/summary", state.key)),
+        )
         .child(content)
         .child(below)
     }

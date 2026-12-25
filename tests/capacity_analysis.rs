@@ -197,7 +197,10 @@ fn j2_a_press_selects_a_period_and_lists_its_causes() {
     let shown = tree(&mut rt);
     for said in [
         "Ana, week of 2026-03-02",
-        "Utilization: 42 %, Load 17 h, Capacity 40 h",
+        "Utilization: 42 %",
+        "Load: 17 h",
+        "Capacity: 40 h",
+        "Over-allocation: ▲ 1 h",
         "Ana, 2026-03-02: 9 h of 8 h",
         "Design: 16 h, on an over-allocated day",
         "Review: 1 h, on an over-allocated day",

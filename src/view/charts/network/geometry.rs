@@ -3,21 +3,23 @@
 
 use std::f32::consts::{PI, TAU};
 
-use rune::Color;
+use rune::{Color, El, col, row, text};
 use rune_kit::Kit;
 
 use crate::model::chart::{Part, Sector, Tile};
-use crate::view::render::{Patch, measure};
-use crate::view::tokens::{ChartTokens, measures};
+use crate::view::render::{Patch, measure, measure_name};
+use crate::view::tokens::{ChartTokens, caption, measures, overline};
 
 /// How much of its color a part keeps, so that text stays readable on it.
-const FILL: f32 = 0.22;
+const FILL: f32 = 0.24;
 /// The angle of one straight piece of an arc.
 const ARC_STEP: f32 = PI / 60.0;
 /// The distance between stripes, in points.
 const STRIPE: f32 = 7.0;
 /// The most stripes of one part.
 const STRIPES: usize = 400;
+/// How many places towards each end of a piece of a ring a label tries.
+const LABEL_PLACES: usize = 12;
 
 /// Where a part lies.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -110,27 +112,35 @@ impl Place {
     }
 
     /// Where a text of `size` goes, if it fits (`HRC-014`): in a rectangle at its top left with
-    /// `pad` around it, in a piece of a ring about its middle.
-    pub(super) fn label(&self, [wide, high]: [f32; 2], pad: f32) -> Option<[f32; 2]> {
+    /// `pad` beside and above it, in a piece of a ring as near to its middle as there is room.
+    pub(super) fn label(&self, [wide, high]: [f32; 2], pad: [f32; 2]) -> Option<[f32; 2]> {
         match *self {
             Place::Rect([x, y, w, h]) => {
-                (wide + 2.0 * pad <= w && high <= h).then_some([x + pad, y])
+                let fits = wide + 2.0 * pad[0] <= w && high + 2.0 * pad[1] <= h;
+                fits.then_some([x + pad[0], y + pad[1]])
             }
-            Place::Arc { .. } => {
-                let [cx, cy] = self.middle();
-                let (left, top) = (cx - wide / 2.0, cy - high / 2.0);
-                let corners = [
-                    [left, top],
-                    [left + wide, top],
-                    [left, top + high],
-                    [left + wide, top + high],
-                    [cx, top],
-                    [cx, top + high],
-                ];
-                corners
-                    .iter()
-                    .all(|&c| self.contains(c))
-                    .then_some([left, top])
+            Place::Arc {
+                center,
+                radii,
+                angles,
+            } => {
+                let radius = f32::midpoint(radii[0], radii[1]);
+                // From the middle towards both ends: a ring has more room at its top and bottom.
+                let shares = (0..LABEL_PLACES).flat_map(|n| {
+                    let off = 0.5 * n as f32 / LABEL_PLACES as f32;
+                    [0.5 - off, 0.5 + off]
+                });
+                let mut places = shares.map(|share| {
+                    let angle = angles[0] + (angles[1] - angles[0]) * share;
+                    let [x, y] = polar(center, radius, angle);
+                    [x - wide / 2.0, y - high / 2.0]
+                });
+                places.find(|&[left, top]| {
+                    [0.0, 0.5, 1.0].into_iter().all(|share| {
+                        let x = left + wide * share;
+                        self.contains([x, top]) && self.contains([x, top + high])
+                    })
+                })
             }
         }
     }
@@ -259,27 +269,87 @@ pub(super) fn patches(pieces: &[Piece], current: Option<usize>, kit: &Kit) -> Ve
                     .stripes(true, layout.shape.line, tokens.axis, &mut out)
             }
         }
-        out.push(piece.place.outline(layout.shape.line, series));
-        if piece.level == 0 {
-            // A gap between the groups, so that they part without their colors.
-            out.push(
-                piece
-                    .place
-                    .outline(layout.shape.line_strong, tokens.background),
-            );
-        }
+        // A gap between neighbours in place of a line around each.
+        out.push(piece.place.outline(layout.shape.line, tokens.background));
     }
+    // A wider gap between the groups, so that they part without their colors.
+    let groups = pieces.iter().filter(|p| p.level == 0);
+    let wide = 1.5 * layout.shape.line_strong;
+    out.extend(groups.map(|p| p.place.outline(wide, tokens.background)));
     if let Some(piece) = current.and_then(|at| pieces.iter().filter(|p| p.level == 0).nth(at)) {
-        // In the color of text, which no series has, and wider than any outline of a part.
-        let width = layout.focus_width + layout.shape.line;
-        out.push(piece.place.outline(width, kit.c.text_base));
+        // In the color of text, which no series has.
+        out.push(piece.place.outline(layout.focus_width, kit.c.text_base));
     }
     out
 }
 
-/// The size of the widest of `lines` and the height of all of them.
-pub(super) fn block(lines: &[String], kit: &Kit) -> [f32; 2] {
-    let line = measure(kit, "0").1.ceil();
-    let wide = lines.iter().map(|l| measure(kit, l).0).fold(0.0, f32::max);
-    [wide.ceil(), line * lines.len() as f32]
+/// A name and perhaps a value, as they stand on a part.
+#[derive(Clone, Debug, PartialEq)]
+pub(super) struct Label {
+    pub(super) name: String,
+    pub(super) value: Option<String>,
+    /// Whether the value stands beside the name, not below it.
+    pub(super) beside: bool,
+}
+
+impl Label {
+    pub(super) fn new(name: String, value: Option<String>, beside: bool) -> Label {
+        Label {
+            name,
+            value,
+            beside,
+        }
+    }
+
+    /// The height of one line.
+    pub(super) fn line(kit: &Kit) -> f32 {
+        measure(kit, "0").1.ceil()
+    }
+
+    /// The width and height that it takes.
+    pub(super) fn size(&self, kit: &Kit) -> [f32; 2] {
+        let line = Label::line(kit);
+        let name = measure_name(kit, &self.name).0.ceil();
+        let Some(value) = &self.value else {
+            return [name, line];
+        };
+        let value = measure(kit, value).0.ceil();
+        if self.beside {
+            [name + measures(kit).space.related + value, line]
+        } else {
+            [name.max(value), 2.0 * line]
+        }
+    }
+
+    /// The element at a place, on a ground of its own where one is given.
+    pub(super) fn build(self, key: String, at: [f32; 2], ground: Option<Color>, kit: &Kit) -> El {
+        let [wide, _] = self.size(kit);
+        let space = measures(kit).space;
+        let line = Label::line(kit);
+        let words = |said: String, font| {
+            text(said)
+                .font(font)
+                .color(kit.c.text_base)
+                .single_line()
+                .h(line)
+        };
+        let frame = if self.beside {
+            row().gap(space.related)
+        } else {
+            col()
+        };
+        let around = ground.map_or(0.0, |_| space.control);
+        let frame = match ground {
+            Some(color) => frame.fill(color).px(around),
+            None => frame,
+        };
+        frame
+            .key(key)
+            .absolute(at[0] - around, at[1])
+            // Room for what rounding adds, so that no text is cut.
+            .w(wide + space.hairline + 2.0 * around)
+            .a11y_hidden()
+            .child(words(self.name, overline(kit)))
+            .children(self.value.map(|value| words(value, caption(kit))))
+    }
 }

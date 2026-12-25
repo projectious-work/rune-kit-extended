@@ -33,8 +33,8 @@ fn selected(kit: &Kit) -> El {
     let mut state = GraphState::new("story-graph");
     let nodes = vec![
         GraphNode::new("web", "Web shop", [60.0, 0.0]).detail("frontend"),
-        GraphNode::new("api", "Order API", [60.0, 110.0]),
-        GraphNode::new("mail", "Mail", [60.0, 220.0]).error(true),
+        GraphNode::new("api", "Order API", [60.0, 130.0]),
+        GraphNode::new("mail", "Mail", [60.0, 260.0]).error(true),
     ];
     let links = vec![
         GraphLink::new("w-a", "web", "api").label("HTTPS"),

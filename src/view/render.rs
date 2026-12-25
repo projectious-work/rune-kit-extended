@@ -8,6 +8,8 @@
 //! [`PlotState`]: crate::model::plot::PlotState
 //! [`PlotInput`]: crate::model::plot::PlotInput
 
+#[cfg(any(feature = "diagrams", feature = "planning"))]
+mod arrows;
 #[cfg(feature = "charts-core")]
 mod chart;
 mod input;
@@ -22,6 +24,10 @@ mod surface;
 #[cfg(test)]
 mod tests;
 
+#[cfg(any(feature = "diagrams", feature = "planning"))]
+pub(crate) use arrows::{Arrow, arrows};
+#[cfg(feature = "charts-network")]
+pub(crate) use chart::measure_name;
 #[cfg(feature = "charts-core")]
 pub(crate) use chart::{measure, sparkline_canvas, swatch};
 #[cfg(any(
@@ -37,7 +43,7 @@ pub(crate) use labels::{instant_text, number_text};
 #[cfg(feature = "charts-network")]
 pub(crate) use network::{Patch, patches, pointed};
 #[cfg(feature = "planning")]
-pub(crate) use plan::{clip, lines_in, pending_outline, plan_input, plan_picture, scroll_beside};
+pub(crate) use plan::{clip, pending_outline, plan_input, plan_picture, scroll_beside};
 pub use surface::{LabelPlace, PlotSurface};
 
 /// The element, which draws nothing of its children outside itself, with corners of `radius`.

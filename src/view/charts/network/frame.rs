@@ -2,12 +2,12 @@
 //! the note below.
 
 use rune::{El, Key, Tx, col, row, text};
-use rune_kit::Kit;
+use rune_kit::{Button, ButtonVariant, Kit};
 
 use crate::view::charts::chart::heading_font;
 use crate::view::messages::Messages;
 use crate::view::render::clipped;
-use crate::view::tokens::measures;
+use crate::view::tokens::{caption, measures};
 
 /// The column that holds a chart, which takes the size its parent gives it.
 pub(super) fn root(key: &str, kit: &Kit) -> El {
@@ -21,24 +21,42 @@ pub(super) fn root(key: &str, kit: &Kit) -> El {
     clipped(root, 0.0)
 }
 
-pub(super) fn title(key: &str, title: &str, kit: &Kit) -> El {
-    text(title.to_owned())
+/// The title and, at the right end of its line, the toolbar.
+pub(in crate::view::charts) fn head(key: &str, title: &str, kit: &Kit, buttons: Vec<El>) -> El {
+    let messages = kit.ext::<Messages>();
+    let layout = measures(kit);
+    let title = text(title.to_owned())
         .key(format!("{key}/title"))
         .font(heading_font(kit))
         .color(kit.c.text_base)
         .single_line()
-}
-
-pub(super) fn toolbar(key: &str, kit: &Kit, buttons: Vec<El>) -> El {
-    let messages = kit.ext::<Messages>();
-    row()
+        .truncate()
+        .grow(1.0)
+        .min_w(0.0);
+    let tools = row()
         .key(format!("{key}/toolbar"))
         .role("toolbar")
         .label(messages.chart_toolbar.clone())
-        .padding(measures(kit).ring())
+        .padding(layout.ring())
         .flex_wrap()
-        .gap(measures(kit).space.control)
-        .children(buttons)
+        .gap(layout.space.related)
+        .children(buttons);
+    row()
+        .self_stretch()
+        .items_center()
+        .gap(layout.space.group)
+        .child(title)
+        .child(tools)
+}
+
+/// A button that stays down while something is on, which its look shows too.
+pub(super) fn toggle(button: Button, on: bool) -> Button {
+    let variant = if on {
+        ButtonVariant::Contrast
+    } else {
+        ButtonVariant::default()
+    };
+    button.pressed(on).variant(variant)
 }
 
 /// The box that takes the focus: with the drawing it is an application with keys of its own.
@@ -62,7 +80,7 @@ pub(super) fn plot_box(key: &str, kit: &Kit, table: bool, name: &str, summary: S
 pub(super) fn note(key: &str, said: String, kit: &Kit) -> El {
     text(said)
         .key(format!("{key}/note"))
-        .font(kit.ty.small)
+        .font(caption(kit))
         .color(kit.c.text_muted)
         .self_stretch()
 }

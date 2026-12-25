@@ -13,7 +13,7 @@ use super::picture::{self, Picture, item_text, summary};
 use crate::model::base::{Loadable, ModelError};
 use crate::view::messages::{Messages, fill};
 use crate::view::patterns::{StatePanel, loadable};
-use crate::view::tokens::measures;
+use crate::view::tokens::{caption, measures};
 
 /// How many nodes the list shows at once.
 const PAGE: usize = 8;
@@ -422,7 +422,7 @@ impl<S: 'static> GraphView<S> {
                 text(hands.messages.graph_not_all.clone())
                     .key(format!("{}/not-all", state.key))
                     .role("status")
-                    .font(kit.ty.small)
+                    .font(caption(kit))
                     .color(kit.c.text_muted),
             );
         }
@@ -515,19 +515,19 @@ fn list<S: 'static>(state: &GraphState, hands: &Hands<S>, kit: &Kit) -> El {
         .key(format!("{}/list", state.key))
         .role("group")
         .label(messages.graph_list.clone())
-        .gap(layout.space.control)
+        .gap(layout.space.related)
         .self_stretch()
         .child(
             text(said)
                 .key(format!("{}/summary", state.key))
                 .role("status")
-                .font(kit.ty.small)
+                .font(caption(kit))
                 .color(kit.c.text_base),
         )
         .child(
             row()
                 .flex_wrap()
-                .gap(layout.space.control)
+                .gap(layout.space.related)
                 .children(entries.collect::<Vec<_>>()),
         )
         .child(pages(state, [first, last, count], hands, kit))
@@ -572,7 +572,7 @@ fn pages<S: 'static>(
         .child(
             text(range)
                 .key(format!("{}/range", state.key))
-                .font(kit.ty.small)
+                .font(caption(kit))
                 .color(kit.c.text_muted),
         )
         .child(turn("after", &messages.graph_next, after))

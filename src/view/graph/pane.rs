@@ -7,7 +7,7 @@ use rune_kit::zoom_pan::{
 use rune_kit::{Button, IconButton, Kit, glyphs};
 
 use crate::view::messages::{Messages, fill};
-use crate::view::tokens::measures;
+use crate::view::tokens::{caption, measures};
 
 /// The smallest scale: low enough to fit a long diagram, high enough to bound what a graph builds.
 pub(super) const MIN_SCALE: f32 = 0.05;
@@ -116,7 +116,7 @@ pub(super) fn toolbar(key: &str, scale: f32, kit: &Kit, press: Press<'_>) -> El 
         .key(format!("{key}/zoom"))
         .role("toolbar")
         .label(messages.diagram_zoom.clone())
-        .gap(measures(kit).space.control)
+        .gap(measures(kit).space.related)
         .items_center()
         .child(icon(
             "out",
@@ -127,7 +127,7 @@ pub(super) fn toolbar(key: &str, scale: f32, kit: &Kit, press: Press<'_>) -> El 
         .child(
             text(shown)
                 .key(format!("{key}/scale"))
-                .font(kit.ty.small)
+                .font(caption(kit))
                 .color(kit.c.text_muted)
                 .role("status"),
         )

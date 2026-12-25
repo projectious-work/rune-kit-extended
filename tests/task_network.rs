@@ -25,6 +25,8 @@ struct App {
     events: Vec<NetworkEvent>,
     data: Loadable<()>,
     dark: bool,
+    /// Whether the host writes its dates short, as in the pictures.
+    short: bool,
     /// The width of the page around the view.
     wide: f32,
 }
@@ -33,8 +35,13 @@ fn view(app: &App, _: &mut Cx<App>) -> El {
     let kit = Kit::neutral(app.dark);
     let inner = NetworkView::new("Dependencies", |a: &App| &a.network, |a| &mut a.network)
         .data(app.data.clone())
-        .on_event(|a: &mut App, e, _| a.events.push(e))
-        .build(app, &kit);
+        .on_event(|a: &mut App, e, _| a.events.push(e));
+    let inner = if app.short {
+        inner.format_date(|date| format!("{} Mar", date.day()))
+    } else {
+        inner
+    };
+    let inner = inner.build(app, &kit);
     // Nested beside other elements, as in a page.
     col()
         .w(app.wide)
@@ -106,6 +113,7 @@ fn app() -> App {
         events: Vec::new(),
         data: Loadable::Ready(()),
         dark: false,
+        short: false,
         wide: SIZE.0 as f32,
     }
 }
@@ -284,8 +292,8 @@ fn tnw024_tnw041_a_press_selects_a_box_or_a_line_and_the_host_can_follow() {
     // The line from research to sketches, halfway across the gap.
     let [ax, ay, aw, ah] = rect(&rt, "net/task/research");
     let [bx, ..] = rect(&rt, "net/task/sketches");
-    // Research has three links out; the upper one goes to the upper row.
-    let y = ay + ah / 4.0;
+    // Research has three links out; the one to the next box in its row leaves from the middle.
+    let y = ay + ah / 2.0;
     rt.pointer_down(ax + aw + 3.0, y);
     rt.pointer_up(ax + aw + 3.0, y);
     settle(&mut rt);
@@ -633,7 +641,7 @@ fn pictures_of_the_network_in_light_and_dark() {
         let theme = if dark { "dark" } else { "light" };
         for name in ["plain", "selected", "link", "only", "list", "far", "near"] {
             let mut app = marked();
-            app.dark = dark;
+            (app.dark, app.short) = (dark, true);
             // A finished task is not critical.
             let mut marks = critical();
             marks.tasks.remove(&id("research"));

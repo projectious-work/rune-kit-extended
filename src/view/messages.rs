@@ -923,10 +923,10 @@ messages! {
     /// The utilization of a period in a cell or table; knows `{percent}`.
     capacity_percent: "{percent} %",
     /// A cell with more load than capacity; knows `{percent}`.
-    capacity_over_cell: "▲ {percent} % over",
+    capacity_over_cell: "▲ {percent} %",
     /// A cell whose sum fits although days in it are over-allocated; knows `{percent}` and
     /// `{count}`.
-    capacity_hidden_cell: "▲ {percent} %, {count} d over",
+    capacity_hidden_cell: "▲ {percent} %, {count} d",
     /// A cell with load where nothing can be worked.
     capacity_no_capacity: "▲ no capacity",
     /// A cell with neither capacity nor load.
@@ -1101,6 +1101,20 @@ messages! {
     network_list: "Show as list",
     /// The title of that list.
     network_list_title: "Tasks of the network",
+    /// The heads of the columns of that list.
+    network_column_task: "Task",
+    /// When a task is.
+    network_column_when: "When",
+    /// How much of a task is done.
+    network_column_done: "Done",
+    /// What a task waits for.
+    network_column_before: "Waits for",
+    /// What waits for a task.
+    network_column_after: "Followed by",
+    /// How much of a task is done; knows `{progress}`.
+    network_done: "{progress}%",
+    /// The first and the last day of a task, short; knows `{start}` and `{end}`.
+    network_range: "{start} – {end}",
     /// The name of a task of the network.
     network_task: "{title}, {kind}, {when}, {progress}% done",
     /// What the name of a critical task or link says.
@@ -1118,6 +1132,12 @@ messages! {
     /// The signs on links for finish to start, start to start, finish to finish and start to finish,
     /// separated by spaces.
     network_signs: "FS SS FF SF",
+    /// A lag of whole days on a link, short; `{count}` has its sign.
+    network_lag_days: "{count} d",
+    /// The same in hours.
+    network_lag_hours: "{count} h",
+    /// The same in minutes.
+    network_lag_minutes: "{count} min",
     /// What the text of a task without slack says (`critical-path`).
     slack_critical: "critical, no slack",
     /// A task within the threshold of nearly critical; knows `{total}` and `{free}`.

@@ -5,28 +5,51 @@ use rune_kit::Kit;
 
 use super::capacity::{Says, Ties, select};
 use super::capacity_state::CapacityState;
-use super::common::{amount, handled};
+use super::common::{amount, handled, rule};
 use super::parts::words;
 use super::resource::{COLUMN, NAMES};
 use crate::view::messages::{Messages, fill};
-use crate::view::tokens::measures;
+use crate::view::tokens::{ChartTokens, measures, overline};
 
-/// One line of the table: the period and its four values.
-fn line(kit: &Kit, role: &'static str, height: f32, texts: [String; 5]) -> El {
-    let space = measures(kit).space;
-    let widths = [NAMES, COLUMN, COLUMN, COLUMN, NAMES];
-    let cell_role = if role == "columnheader" { role } else { "cell" };
-    let cells = texts.into_iter().zip(widths).map(|(text, width)| {
-        col()
-            .w(width)
+/// One line of the table: the period and its four values. Numbers stand at the right.
+fn line(kit: &Kit, head: bool, height: f32, texts: [String; 5]) -> El {
+    let layout = measures(kit);
+    let widths = [NAMES, COLUMN, COLUMN, COLUMN];
+    let role = if head { "columnheader" } else { "cell" };
+    let cells = texts.into_iter().enumerate().map(|(at, text)| {
+        let color = if head || at == 4 {
+            kit.c.text_muted
+        } else {
+            kit.c.text_base
+        };
+        let shown = words(kit, text.clone()).color(color).truncate();
+        let shown = if head {
+            shown.font(overline(kit))
+        } else {
+            shown
+        };
+        let cell = row()
             .h(height)
-            .justify_center()
-            .px(space.control)
-            .role(cell_role)
-            .label(text.clone())
-            .child(words(kit, text).truncate().a11y_hidden())
+            .items_center()
+            .px(layout.space.related)
+            .role(role)
+            .label(text)
+            .child(shown.min_w(0.0).a11y_hidden());
+        let cell = match widths.get(at) {
+            Some(&width) => cell.w(width),
+            None => cell.grow(1.0).min_w(0.0),
+        };
+        if (1..4).contains(&at) {
+            cell.justify_end()
+        } else {
+            cell
+        }
     });
-    row().role("row").children(cells.collect::<Vec<_>>())
+    row()
+        .role("row")
+        .self_stretch()
+        .child(rule(kit).absolute(0.0, height - layout.shape.line).w_full())
+        .children(cells.collect::<Vec<_>>())
 }
 
 /// The values of one period.
@@ -66,12 +89,7 @@ pub(super) fn table<S: 'static>(
         &messages.capacity_utilization,
         &messages.capacity_over,
     ];
-    let mut lines = vec![line(
-        kit,
-        "columnheader",
-        link.high.head,
-        head.map(Clone::clone),
-    )];
+    let mut lines = vec![line(kit, true, link.high.head, head.map(Clone::clone))];
     let cursor = state.bounds(state.day, link.first)[0];
     let shown = if state.count() == 0 {
         Vec::new()
@@ -80,17 +98,15 @@ pub(super) fn table<S: 'static>(
     };
     for from in shown {
         let bounds = state.bounds(from, link.first);
-        let mut out = line(kit, "row", link.high.head, values(says, at, bounds))
+        let mut out = line(kit, false, link.high.road, values(says, at, bounds))
             .key(format!("{}/table/{from}", state.key))
-            .a11y_selected(state.selected && from == cursor)
-            .border(
-                layout.shape.line,
-                if from == cursor {
-                    kit.c.border_focus
-                } else {
-                    kit.c.border_muted
-                },
-            );
+            .a11y_selected(state.selected && from == cursor);
+        if from == cursor {
+            let selection = kit.ext::<ChartTokens>().selection;
+            out = out.fill(selection.alpha(selection.a * 0.12));
+        } else {
+            out = out.hover(kit.c.hover);
+        }
         let press = link.clone();
         out = handled(link.live, out, |out| {
             out.focusable(false)
@@ -109,6 +125,11 @@ pub(super) fn table<S: 'static>(
         .label(format!("{name}: {title}"))
         .focusable(true)
         .self_stretch()
-        .child(words(kit, title).a11y_hidden())
+        .child(
+            words(kit, title)
+                .font(kit.ty.ui_medium)
+                .px(layout.space.related)
+                .a11y_hidden(),
+        )
         .children(lines)
 }

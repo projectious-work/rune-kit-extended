@@ -14,7 +14,7 @@ use crate::model::grid::{
     RowSource,
 };
 use crate::view::messages::{Messages, fill};
-use crate::view::tokens::{GridTokens, measures};
+use crate::view::tokens::{GridTokens, caption, measures};
 
 /// What is dragged: a field or a measure of one pivot.
 #[derive(Clone, Debug)]
@@ -196,7 +196,7 @@ impl<S: 'static, R: RowSource + 'static> PivotFields<S, R> {
                 text(words.clone())
                     .key(draw.key("notice"))
                     .role("alert")
-                    .font(kit.ty.small)
+                    .font(caption(kit))
                     .color(kit.c.danger.fg),
             );
         }
@@ -246,14 +246,14 @@ impl<S: 'static, R: RowSource + 'static> PivotFields<S, R> {
     ) -> El {
         let layout = measures(draw.kit);
         let heading = text(title.to_owned())
-            .font(draw.kit.ty.small)
+            .font(caption(draw.kit))
             .color(draw.kit.ext::<GridTokens>().header_text);
         let section = col()
             .key(draw.key(part))
             .role("group")
             .label(title.to_owned())
             .gap(layout.space.control)
-            .padding(layout.space.control)
+            .padding(layout.space.related)
             .border(layout.shape.line, draw.kit.c.border_muted)
             .radius(layout.shape.control)
             .child(heading)
@@ -353,7 +353,7 @@ impl<S: 'static, R: RowSource + 'static> PivotFields<S, R> {
         row()
             .key(draw.key(key))
             .items_center()
-            .gap(layout.space.hairline)
+            .gap(layout.space.related)
             .child(handle)
             .children(buttons)
     }

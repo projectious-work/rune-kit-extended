@@ -12,7 +12,7 @@ use rune_kit::{Button, Kit, TextInput};
 use super::field_frame::{Frame, frame_setters};
 use crate::model::form::{Cursor, Side, TransferEvent, TransferState};
 use crate::view::messages::{Messages, fill};
-use crate::view::tokens::measures;
+use crate::view::tokens::{caption, measures};
 
 /// The rows that a list shows at once; a count, not a size.
 const ROWS_SHOWN: f32 = 8.0;
@@ -296,7 +296,7 @@ fn pane<S: 'static>(s: &S, kit: &Kit, messages: &Messages, link: &Link<S>, side:
         .child(
             text(heading)
                 .key(format!("{key}/heading"))
-                .font(kit.ty.small)
+                .font(caption(kit))
                 .color(kit.c.text_muted),
         )
         .child(input.build(kit).key(format!("{key}/search")))
@@ -428,7 +428,7 @@ fn buttons<S: 'static>(s: &S, kit: &Kit, messages: &Messages, link: &Link<S>) ->
     };
     let (from, back) = (Side::Source, Side::Chosen);
     col()
-        .gap(measures(kit).space.control)
+        .gap(measures(kit).space.related)
         .items_stretch()
         .child(button(
             "add",

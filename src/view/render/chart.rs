@@ -13,6 +13,12 @@ pub(crate) fn measure(kit: &Kit, text: &str) -> (f32, f32) {
     rune::text::measure(text, &[], caption(kit), None)
 }
 
+/// The same for a name, which stands out from the values beside it.
+#[cfg(feature = "charts-network")]
+pub(crate) fn measure_name(kit: &Kit, text: &str) -> (f32, f32) {
+    rune::text::measure(text, &[], crate::view::tokens::overline(kit), None)
+}
+
 /// A drawing of `primitives` of a fixed size, as the sign of a series.
 pub(crate) fn swatch(kit: &Kit, size: [f32; 2], primitives: &[Primitive]) -> El {
     canvas(shape(primitives, &Paints::of(kit)))

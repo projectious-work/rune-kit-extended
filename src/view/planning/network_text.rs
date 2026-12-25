@@ -1,9 +1,36 @@
 //! What a network view says about tasks and links (`TNW-050`).
 
 use super::network_state::NetworkState;
-use super::text::{Dates, kind_name, lag, when};
-use crate::model::plan::{DependencyKind, Kind};
+use super::text::{Dates, columns, kind_name, lag, when};
+use crate::model::plan::{DependencyKind, Kind, Scheduled};
 use crate::view::messages::{Messages, fill};
+
+/// When a task is, as short as a box needs it.
+pub(super) fn short_when(task: &Scheduled, messages: &Messages, dates: &Dates) -> String {
+    let [start, end] = columns(task, dates);
+    if task.timed || task.span.is_none() || start == end {
+        return when(task, messages, dates);
+    }
+    fill(&messages.network_range, &[("start", &start), ("end", &end)])
+}
+
+/// The tasks at the other end of these dependencies, as short as the columns of the list need them.
+pub(super) fn beside(
+    state: &NetworkState,
+    links: &[usize],
+    end: usize,
+    messages: &Messages,
+) -> String {
+    let plan = state.plan();
+    let names = links.iter().map(|&at| {
+        let title = plan.tasks()[plan.links()[at][end]].title();
+        match sign(state, at, messages) {
+            sign if sign.is_empty() => title.to_owned(),
+            sign => format!("{title} ({sign})"),
+        }
+    });
+    names.collect::<Vec<_>>().join(", ")
+}
 
 /// The tasks at the other end of these dependencies, with the type of each.
 fn list(state: &NetworkState, links: &[usize], end: usize, messages: &Messages) -> String {
@@ -101,5 +128,20 @@ pub(super) fn sign(state: &NetworkState, at: usize, messages: &Messages) -> Stri
     };
     let signs = &messages.network_signs;
     let sign = signs.split_whitespace().nth(place).unwrap_or_default();
-    format!("{sign}{}", lag(dependency.lag(), messages))
+    match dependency.lag() {
+        0 => sign.to_owned(),
+        lag => format!("{sign} {}", short_lag(lag, messages)),
+    }
+}
+
+/// A lag in the largest unit that holds it exactly, with its sign.
+fn short_lag(minutes: i64, messages: &Messages) -> String {
+    let (count, unit) = if minutes % (24 * 60) == 0 {
+        (minutes / (24 * 60), &messages.network_lag_days)
+    } else if minutes % 60 == 0 {
+        (minutes / 60, &messages.network_lag_hours)
+    } else {
+        (minutes, &messages.network_lag_minutes)
+    };
+    fill(unit, &[("count", &format!("{count:+}"))])
 }

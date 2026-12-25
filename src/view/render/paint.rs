@@ -62,13 +62,6 @@ impl Paints {
         }
     }
 
-    /// The same colors with `color` for the lines between tasks, for those that stand out.
-    #[cfg(feature = "planning")]
-    pub(super) fn with_dependency(mut self, color: Color) -> Paints {
-        self.plan[4] = color;
-        self
-    }
-
     fn series(&self, n: u8) -> Color {
         self.series[usize::from(n) % self.series.len()]
     }

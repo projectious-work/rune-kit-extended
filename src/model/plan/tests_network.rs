@@ -10,6 +10,7 @@ use crate::model::time::Date;
 const FRAME: NetworkFrame = NetworkFrame {
     node: [160.0, 64.0],
     gap: [64.0, 24.0],
+    line: 12.0,
 };
 
 fn id(prefix: &str, at: usize) -> Id {
@@ -74,6 +75,31 @@ fn check(net: &Network) {
         }
         assert!(route.windows(2).all(|p| p[0][0] <= p[1][0] + 0.01));
     }
+    // No line covers a part of another one, and none leaves the picture.
+    let [width, height] = net.size(&FRAME);
+    let mut level = Vec::new();
+    let mut upright = Vec::new();
+    for at in 0..net.links().len() {
+        for part in net.route(at, &FRAME).windows(2) {
+            let ([x0, y0], [x1, y1]) = (part[0], part[1]);
+            assert!(x0 >= 0.0 && x1 <= width && y0 >= 0.0 && y0 <= height);
+            if y0 == y1 {
+                level.push((y0, x0, x1, at));
+            } else {
+                upright.push((x0, y0.min(y1), y0.max(y1), at));
+            }
+        }
+    }
+    for mut parts in [level, upright] {
+        parts.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.total_cmp(&b.1)));
+        for pair in parts.windows(2) {
+            let ((a, _, end, one), (b, start, _, other)) = (pair[0], pair[1]);
+            assert!(
+                (a - b).abs() > 0.01 || start >= end - 0.01,
+                "{one} and {other} run along each other"
+            );
+        }
+    }
 }
 
 #[test]
@@ -112,6 +138,21 @@ fn tnw013_crossings_of_two_swapped_pairs_are_removed_and_chains_are_straight() {
     let chain = Network::new(&plan_of(4, &[(0, 1), (1, 2), (2, 3), (0, 3)])).unwrap();
     assert_eq!((chain.layers(), chain.rows()), (4, 1));
     check(&chain);
+}
+
+#[test]
+fn tnw011_a_line_over_several_layers_stays_in_its_row_where_no_box_is_in_the_way() {
+    // 0 to 1 to 2, and 3 below them straight to 4 beside the last of them.
+    let net = Network::new(&plan_of(5, &[(0, 1), (1, 2), (3, 4), (1, 4)])).unwrap();
+    let at = |dependency| {
+        let links = net.links().iter();
+        links.clone().position(|l| l.dependency == dependency)
+    };
+    let row = |t| net.nodes()[net.node_of(t).unwrap()];
+    assert_eq!((row(3).layer, row(4).layer), (0, 2));
+    assert_eq!(row(3).row, row(4).row);
+    assert_eq!(net.route(at(2).unwrap(), &FRAME).len(), 2, "no corner");
+    check(&net);
 }
 
 #[test]

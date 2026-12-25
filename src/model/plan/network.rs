@@ -3,11 +3,12 @@
 //!
 //! All columns share one grid of rows. A line over several layers runs in the gap between two
 //! rows, where no box stands, so no line needs points of its own in the layers it passes and the
-//! work stays near linear.
+//! work stays near linear. The gaps grow with the lines that run in them.
 
 use std::collections::{BTreeSet, VecDeque};
 use std::ops::Range;
 
+use super::ways::{Way, Ways, ways};
 use super::{Plan, Spans};
 use crate::model::base::{Id, ModelError};
 
@@ -47,19 +48,17 @@ pub struct NetworkLink {
     pub from: usize,
     /// The node it arrives at, in a later layer.
     pub to: usize,
-    /// Which of the links that leave the first node it is, from the top, and how many there are.
-    out: [usize; 2],
-    /// The same at the second node.
-    into: [usize; 2],
 }
 
-/// The sizes by which boxes and lines stand, in points. The gaps must be greater than zero.
+/// The sizes by which boxes and lines stand, in points. All must be greater than zero.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct NetworkFrame {
     /// The width and height of a box.
     pub node: [f32; 2],
-    /// The room between columns and between rows.
+    /// The room between columns and between rows without the lines that run there.
     pub gap: [f32; 2],
+    /// The room that each line beside others takes.
+    pub line: f32,
 }
 
 /// One stop on the way through the critical tasks and links.
@@ -85,6 +84,7 @@ pub struct Network {
     incoming: Vec<Vec<usize>>,
     /// The links by the layers they reach over.
     reach: Spans,
+    ways: Ways,
 }
 
 fn within_limits(boxes: usize, dependencies: usize) -> Result<(), ModelError> {
@@ -216,60 +216,105 @@ impl Network {
         self.incoming.get(node).map_or(&[], Vec::as_slice)
     }
 
+    /// The left of the boxes of a layer.
+    fn left(&self, layer: usize, frame: &NetworkFrame) -> f32 {
+        let lanes = self.ways.lanes.before(layer) + 0.5;
+        layer as f32 * (frame.node[0] + frame.gap[0]) + lanes * frame.line
+    }
+
+    /// The top of the boxes of a row.
+    fn top(&self, row: usize, frame: &NetworkFrame) -> f32 {
+        let tracks = self.ways.tracks.before(row + 1) * frame.line;
+        row as f32 * (frame.node[1] + frame.gap[1]) + frame.gap[1] / 2.0 + tracks
+    }
+
     /// The width and height of the whole network.
     pub fn size(&self, frame: &NetworkFrame) -> [f32; 2] {
-        let pitch = [0, 1].map(|i| frame.node[i] + frame.gap[i]);
-        [
-            self.layers() as f32 * pitch[0],
-            self.rows as f32 * pitch[1] + frame.gap[1],
-        ]
+        if self.nodes.is_empty() {
+            return [0.0, 0.0];
+        }
+        let right = self.left(self.layers() - 1, frame) + frame.node[0];
+        // The next row would stand half a gap below the last lines.
+        let below = self.top(self.rows, frame) - frame.gap[1] / 2.0;
+        [right + frame.line / 2.0, below]
     }
 
     /// Where the box of a node stands: left, top, width and height.
     pub fn rect(&self, node: usize, frame: &NetworkFrame) -> [f32; 4] {
         let at = &self.nodes[node];
         let [width, height] = frame.node;
-        let x = frame.gap[0] / 2.0 + at.layer as f32 * (width + frame.gap[0]);
-        let y = frame.gap[1] + at.row as f32 * (height + frame.gap[1]);
-        [x, y, width, height]
+        [
+            self.left(at.layer, frame),
+            self.top(at.row, frame),
+            width,
+            height,
+        ]
+    }
+
+    /// The layers and rows that stand between two points, left top and right bottom, with the
+    /// gaps before them.
+    pub fn within(
+        &self,
+        from: [f32; 2],
+        to: [f32; 2],
+        frame: &NetworkFrame,
+    ) -> (Range<usize>, Range<usize>) {
+        let range = |count: usize, start: &dyn Fn(usize) -> f32, axis: usize| {
+            let ends = |at: usize| start(at) + frame.node[axis] + frame.gap[axis] / 2.0;
+            let first = first_where(count, |at| ends(at) > from[axis]);
+            let end = first_where(count, |at| start(at) >= to[axis]);
+            first..end.max(first)
+        };
+        (
+            range(self.layers(), &|layer| self.left(layer, frame), 0),
+            range(self.rows, &|row| self.top(row, frame), 1),
+        )
     }
 
     /// The corners of the line of a link: from the right side of the first box to the left side
-    /// of the second, without crossing any box.
+    /// of the second, without crossing any box or running along another line.
     pub fn route(&self, link: usize, frame: &NetworkFrame) -> Vec<[f32; 2]> {
+        let (way, [out, into]) = self.ways.of[link];
         let link = &self.links[link];
         let [x0, y0, width, height] = self.rect(link.from, frame);
         let [x3, y3, ..] = self.rect(link.to, frame);
-        let port = |[at, of]: [usize; 2]| (at + 1) as f32 / (of + 1) as f32;
-        let start = [x0 + width, y0 + height * port(link.out)];
-        let end = [x3, y3 + height * port(link.into)];
-        let (first, second) = (&self.nodes[link.from], &self.nodes[link.to]);
-        // The upright parts of neighbouring rows stand apart in the gap between the columns.
-        let upright = |row: usize, at| {
-            let share = ((row % 3) as f32 + port(at)) / 3.0;
-            frame.gap[0] * (0.2 + 0.5 * share)
+        let port = |port: super::ways::Port| height / 2.0 + port.offset(height, frame.line);
+        let start = [x0 + width, y0 + port(out)];
+        let end = [x3, y3 + port(into)];
+        // The lanes stand nearer to the left boxes: arrows and signs need the room at the right.
+        let lane = |layer: usize, lane| {
+            let right = self.left(layer, frame) + width;
+            right + frame.gap[0] * 0.3 + self.ways.lanes.middle(layer, lane) * frame.line
         };
-        let leaves = start[0] + upright(first.row, link.out);
-        if second.layer == first.layer + 1 {
-            return corners(vec![start, [leaves, start[1]], [leaves, end[1]], end]);
+        match way {
+            Way::Straight => vec![start, end],
+            Way::Step(at) => {
+                let x = lane(self.nodes[link.from].layer, at);
+                corners(vec![start, [x, start[1]], [x, end[1]], end])
+            }
+            Way::Around {
+                first,
+                gap,
+                track,
+                last,
+            } => {
+                let leaves = lane(self.nodes[link.from].layer, first);
+                let arrives = lane(self.nodes[link.to].layer - 1, last);
+                // From the row below up: the gap at the top has no row above it.
+                let bottom = self.top(gap, frame) - frame.gap[1] / 2.0;
+                let tracks = self.ways.tracks.before(gap + 1) - self.ways.tracks.before(gap);
+                let from_bottom = tracks - self.ways.tracks.middle(gap, track);
+                let y = bottom - from_bottom * frame.line;
+                corners(vec![
+                    start,
+                    [leaves, start[1]],
+                    [leaves, y],
+                    [arrives, y],
+                    [arrives, end[1]],
+                    end,
+                ])
+            }
         }
-        let arrives = end[0] - upright(second.row, link.into);
-        let gap = frame.gap[1];
-        let shift = ((link.dependency % 3) as f32 - 1.0) * gap / 6.0;
-        // The gap of the second box that is nearer to the first one.
-        let between = if second.row > first.row {
-            y3 - gap / 2.0 + shift
-        } else {
-            y3 + height + gap / 2.0 + shift
-        };
-        corners(vec![
-            start,
-            [leaves, start[1]],
-            [leaves, between],
-            [arrives, between],
-            [arrives, end[1]],
-            end,
-        ])
     }
 
     /// The nodes in the given layers and rows.
@@ -310,6 +355,20 @@ impl Network {
         }
         out
     }
+}
+
+/// The first of `count` places for which `found` holds, where it then holds for all after it.
+fn first_where(count: usize, found: impl Fn(usize) -> bool) -> usize {
+    let (mut low, mut high) = (0, count);
+    while low < high {
+        let middle = usize::midpoint(low, high);
+        if found(middle) {
+            high = middle;
+        } else {
+            low = middle + 1;
+        }
+    }
+    low
 }
 
 /// The line without points that are no corners: a joint within a straight part, or a part of no
@@ -434,11 +493,11 @@ fn assemble(
             dependency,
             from: sorted[from],
             to: sorted[to],
-            out: [0, 0],
-            into: [0, 0],
         })
         .collect();
-    ports(&mut net);
+    sort_sides(&mut net);
+    let ends: Vec<[usize; 2]> = net.links.iter().map(|l| [l.from, l.to]).collect();
+    net.ways = ways(&net.nodes, &ends, net.rows);
     let reach = net.links.iter().enumerate().map(|(at, l)| {
         let layer = |n: usize| net.nodes[n].layer as i64;
         (layer(l.from), layer(l.to) + 1, at)
@@ -448,7 +507,7 @@ fn assemble(
 }
 
 /// Orders the links at each side of each box by where their other end is.
-fn ports(net: &mut Network) {
+fn sort_sides(net: &mut Network) {
     net.outgoing = vec![Vec::new(); net.nodes.len()];
     net.incoming = vec![Vec::new(); net.nodes.len()];
     for (at, link) in net.links.iter().enumerate() {
@@ -465,14 +524,8 @@ fn ports(net: &mut Network) {
     let place = |n: usize| (nodes[n].row, nodes[n].layer);
     for list in outgoing.iter_mut() {
         list.sort_by_key(|&l| (place(links[l].to), links[l].dependency));
-        for (i, &l) in list.iter().enumerate() {
-            links[l].out = [i, list.len()];
-        }
     }
     for list in incoming.iter_mut() {
         list.sort_by_key(|&l| (place(links[l].from), links[l].dependency));
-        for (i, &l) in list.iter().enumerate() {
-            links[l].into = [i, list.len()];
-        }
     }
 }

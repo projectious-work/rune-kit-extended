@@ -8,6 +8,7 @@ mod diagram;
 mod network;
 mod pane;
 mod picture;
+mod routes;
 
 pub use data::{GraphItem, GraphLink, GraphNode};
 pub use diagram::{DiagramLimits, DiagramProblem, DiagramState, DiagramView};

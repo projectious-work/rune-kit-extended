@@ -2,10 +2,11 @@
 
 use std::rc::Rc;
 
-use rune::{Color, El, Key, KeyEvent, LiveRegion, Tx, col, el, text};
+use rune::{Color, El, Key, KeyEvent, LiveRegion, Tx, col, el};
 use rune_kit::Kit;
 
 use super::frame;
+use super::geometry::Label;
 use super::sankey_state::{FlowItem, SankeyEvent, SankeyState, Spot};
 use super::words::counted;
 use crate::model::base::Loadable;
@@ -15,7 +16,7 @@ use crate::view::charts::parts::{beside, button, card};
 use crate::view::charts::table::{data_row, frame as table_frame, header_row};
 use crate::view::messages::{Messages, fill};
 use crate::view::patterns::loadable;
-use crate::view::render::{Patch, clipped, computed_text, measure, patches, pointed};
+use crate::view::render::{Patch, clipped, computed_text, patches, pointed};
 use crate::view::tokens::{ChartTokens, measures};
 
 /// How much of its color a link keeps, so that names stay readable on it, and the current one.
@@ -261,8 +262,9 @@ fn difference(state: &SankeyState, node: &NodeBox, kit: &Kit, out: &mut Vec<Patc
         .max(measures(kit).shape.line_strong)
         .min(h);
     let top = y + h - high;
-    let color = kit.ext::<ChartTokens>().background;
-    out.push(Patch::Rect([x, top, w, high], kit.c.text_base));
+    let tokens = kit.ext::<ChartTokens>();
+    let color = tokens.background;
+    out.push(Patch::Rect([x, top, w, high], tokens.axis));
     let count = (high / STRIPE).ceil().max(1.0) as usize;
     for i in 0..count.min(400) {
         let at = top + i as f32 * STRIPE + STRIPE / 2.0;
@@ -286,19 +288,25 @@ fn marks(state: &SankeyState, kit: &Kit) -> Vec<Patch> {
         let width = ribbon.width as f32;
         let lower: Vec<[f32; 2]> = upper.iter().map(|p| [p[0], p[1] + width]).collect();
         let on = current == Some(Spot::Ribbon(i));
-        let share = if on { CURRENT_FILL } else { FILL };
+        let share = match on {
+            true => CURRENT_FILL,
+            // A narrow link would else hardly be seen.
+            false if width <= layout.shape.line_strong => 1.0,
+            false => FILL,
+        };
         out.push(Patch::Band(
             upper.clone(),
             lower.clone(),
             faded(series, share),
         ));
-        // Edges, so that links that lie beside or across each other part without their colors.
-        let (line, ink) = match on {
-            true => (layout.focus_width, kit.c.border_focus),
-            false => (layout.shape.line, series),
-        };
-        out.push(Patch::Line(upper, line, ink));
-        out.push(Patch::Line(lower, line, ink));
+        if on {
+            let edge = |points| Patch::Line(points, layout.focus_width, kit.c.border_focus);
+            out.extend([edge(upper), edge(lower)]);
+        } else if width > 2.0 * layout.shape.line_strong {
+            // A gap, so that links that lie beside each other part without their colors.
+            let gap = layout.shape.line;
+            out.push(Patch::Line(upper, gap, tokens.background));
+        }
     }
     for (i, node) in state.layout().nodes.iter().enumerate() {
         let rect = rect_of(node.rect);
@@ -315,8 +323,8 @@ fn marks(state: &SankeyState, kit: &Kit) -> Vec<Patch> {
 
 /// The names and values beside the nodes, where they fit (`HRC-014`).
 fn labels(state: &SankeyState, kit: &Kit) -> Vec<El> {
-    let pad = measures(kit).space.control;
-    let line = measure(kit, "0").1.ceil();
+    let pad = measures(kit).space.related;
+    let line = Label::line(kit);
     let graph = state.graph();
     let last = state.layout().nodes.iter();
     let last = last.map(|n| graph.nodes()[n.node].layer).max().unwrap_or(0);
@@ -330,35 +338,25 @@ fn labels(state: &SankeyState, kit: &Kit) -> Vec<El> {
         let shared = facts.layer == last || facts.layer + 1 == last;
         let room = if shared && last > 1 { room / 2.0 } else { room };
         let name = facts.node.title.clone();
-        let value = computed_text(facts.size());
-        let together = format!("{name}  {value}");
-        let mut choices = vec![vec![together], vec![name.clone(), value], vec![name]];
-        choices.retain(|lines| lines.len() as f32 * line <= h.max(line));
-        let found = choices.into_iter().find_map(|lines| {
-            let wide = lines.iter().map(|l| measure(kit, l).0).fold(0.0, f32::max);
-            (wide <= room && h >= line).then_some((lines, wide.ceil()))
+        let value = Some(computed_text(facts.size()));
+        let choices = [
+            Label::new(name.clone(), value.clone(), false),
+            Label::new(name.clone(), value, true),
+            Label::new(name, None, false),
+        ];
+        let found = choices.into_iter().find_map(|label| {
+            let [wide, high] = label.size(kit);
+            (wide <= room && high <= h.max(line) && h >= line).then_some((label, wide, high))
         });
-        let Some((lines, wide)) = found else { continue };
+        let Some((label, wide, high)) = found else {
+            continue;
+        };
         let left = match facts.layer == last && last > 0 {
             true => x - pad - wide,
             false => x + w + pad,
         };
-        let top = y + (h - lines.len() as f32 * line) / 2.0;
-        let words = lines.into_iter().map(|said| {
-            text(said)
-                .font(kit.ty.small)
-                .color(kit.c.text_base)
-                .single_line()
-                .h(line)
-        });
-        out.push(
-            col()
-                .key(format!("{}/label/{i}", state.key))
-                .absolute(left, top.max(0.0))
-                .w(wide + measures(kit).space.hairline)
-                .a11y_hidden()
-                .children(words.collect::<Vec<_>>()),
-        );
+        let top = (y + (h - high) / 2.0).max(0.0);
+        out.push(label.build(format!("{}/label/{i}", state.key), [left, top], None, kit));
     }
     out
 }
@@ -515,10 +513,9 @@ impl<S: 'static> SankeyChart<S> {
             live,
             move |s: &mut S, tx| show.toggle_table(s, tx),
         );
-        let toggle = toggle.pressed(state.shows_table()).build(kit);
+        let toggle = frame::toggle(toggle, state.shows_table()).build(kit);
         let mut children = vec![
-            frame::title(&key, &state.title, kit),
-            frame::toolbar(&key, kit, vec![toggle.key(toggle_key)]),
+            frame::head(&key, &state.title, kit, vec![toggle.key(toggle_key)]),
             self.plot_box(state, kit, live),
         ];
         let note = note(state, &messages);
@@ -563,7 +560,7 @@ impl<S: 'static> SankeyChart<S> {
             let layout = measures(kit);
             let sizes = FlowSizes {
                 node: f64::from(layout.space.panel),
-                gap: f64::from(layout.space.related),
+                gap: f64::from(layout.space.group),
                 least: f64::from(layout.shape.line),
             };
             let link = self.link.clone();

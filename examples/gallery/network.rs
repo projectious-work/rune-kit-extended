@@ -10,7 +10,7 @@ use rune_kit_extended::rune_kit::Kit;
 use rune_kit_extended::view::planning::{NetworkEvent, NetworkItem, NetworkState, NetworkView};
 
 use super::patterns::note;
-use super::{Gallery, space};
+use super::{Gallery, dates, space};
 
 /// Five working days: a task that can slip no further is marked too. The slack counts 24 hours to
 /// a working day.
@@ -42,7 +42,7 @@ impl Dependencies {
         state.set_critical(marks).ok()?;
         Some(Dependencies {
             state,
-            said: "Marked with !: what can slip by at most five working days before the release is late.".into(),
+            said: "Marked with a warning sign: what can slip by at most five working days before the release is late.".into(),
         })
     }
 
@@ -100,6 +100,7 @@ pub fn page(state: &Gallery, k: &Kit) -> El {
         return col();
     };
     let view = NetworkView::new("Task dependencies", own, own_mut)
+        .format_date(dates::short)
         .on_event(|g: &mut Gallery, event, _| {
             if let Some(network) = &mut g.network {
                 network.event(&event);

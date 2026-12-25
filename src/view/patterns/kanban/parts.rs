@@ -6,7 +6,7 @@ use rune_kit::{Kit, glyphs};
 
 use super::model::{BoardCard, BoardColumn, Geometry};
 use crate::view::messages::{Messages, fill};
-use crate::view::tokens::{Design, measures};
+use crate::view::tokens::{Design, caption, measures};
 
 /// The width of a column, in points.
 const COLUMN: f32 = 272.0;
@@ -14,14 +14,20 @@ const COLUMN: f32 = 272.0;
 /// The sizes of a board in a kit.
 pub(super) fn geometry(kit: &Kit) -> Geometry {
     let layout = measures(kit);
-    let (body, small) = (kit.ty.body.line_height, kit.ty.small.line_height);
+    let (title, small) = (kit.ty.ui_medium.line_height, caption(kit).line_height);
+    let inside = layout.space.related + layout.space.control;
     Geometry {
         column: COLUMN,
-        between: layout.space.related,
+        between: layout.space.group,
         inside: layout.space.panel,
-        header: body + small + layout.space.control,
+        header: layout.size.row,
         // Two lines of title and two of facts, so that every card has the same height.
-        card: (2.0 * body + 2.0 * small + 2.0 * layout.space.panel).max(layout.target),
+        card: (2.0 * title
+            + layout.space.related
+            + 2.0 * small
+            + layout.space.control
+            + 2.0 * inside)
+            .max(layout.target),
         slot: layout.space.related,
     }
 }
@@ -47,7 +53,7 @@ pub(super) fn count_text(messages: &Messages, count: usize, limit: Option<u32>) 
     (said, count > limit as usize)
 }
 
-/// The title of a column above its count.
+/// The title of a column and, at the right, its count.
 pub(super) fn header(kit: &Kit, messages: &Messages, column: &BoardColumn, count: usize) -> El {
     let (said, over) = count_text(messages, count, column.limit);
     let ink = if over {
@@ -57,33 +63,39 @@ pub(super) fn header(kit: &Kit, messages: &Messages, column: &BoardColumn, count
     };
     let layout = measures(kit);
     let sign = over.then(|| icon(&glyphs::WARNING, layout.icon.small).color(kit.c.danger.icon));
-    col()
+    row()
         .h(geometry(kit).header)
         .w_full()
-        .gap(layout.space.control)
+        .items_center()
+        .px(layout.space.control)
+        .gap(layout.space.related)
         .a11y_hidden()
         .child(
             text(column.title.clone())
                 .font(kit.ty.ui_medium)
                 .color(kit.c.text_base)
-                .truncate(),
+                .single_line()
+                .truncate()
+                .grow(1.0)
+                .min_w(0.0),
         )
         .child(
             row()
                 .items_center()
                 .gap(layout.space.control)
                 .children(sign)
-                .child(text(said).font(kit.ty.small).color(ink)),
+                .child(text(said).font(caption(kit)).color(ink).single_line()),
         )
 }
 
-/// The box of a column around its header and list.
+/// The box of a column around its header and list. Its ground alone sets it off; an edge says that
+/// it holds too many cards.
 pub(super) fn column_box(kit: &Kit, over: bool) -> El {
     let layout = measures(kit);
     let edge = if over {
         kit.c.danger.icon
     } else {
-        kit.c.border_base
+        kit.c.layer_01
     };
     col()
         .w(COLUMN)
@@ -113,8 +125,9 @@ pub(super) fn slot(kit: &Kit, marked: bool) -> El {
 /// What a column says when it has no card.
 pub(super) fn no_cards(kit: &Kit, messages: &Messages) -> El {
     text(messages.kanban_no_cards.clone())
-        .font(kit.ty.small)
+        .font(caption(kit))
         .color(kit.c.text_muted)
+        .px(measures(kit).space.control)
 }
 
 /// How a card stands.
@@ -135,6 +148,34 @@ fn facts(messages: &Messages, card: &BoardCard) -> String {
         .map(|due| fill(&messages.kanban_due, &[("date", due)]));
     let all = card.assignee.iter().cloned().chain(due);
     all.collect::<Vec<_>>().join(" · ")
+}
+
+/// The labels of a card, each on a ground of its own.
+fn tags(kit: &Kit, labels: &[String]) -> El {
+    let layout = measures(kit);
+    let style = caption(kit);
+    let tags = labels.iter().map(|label| {
+        row()
+            .h(style.line_height)
+            .items_center()
+            .px(layout.space.control)
+            .radius(layout.shape.small)
+            .fill(kit.c.layer_02)
+            .min_w(0.0)
+            .child(
+                text(label.clone())
+                    .font(style)
+                    .color(kit.c.text_muted)
+                    .single_line()
+                    .truncate()
+                    .min_w(0.0),
+            )
+    });
+    row()
+        .h(style.line_height)
+        .min_w(0.0)
+        .gap(layout.space.control)
+        .children(tags.collect::<Vec<_>>())
 }
 
 /// A card, without its key.
@@ -162,17 +203,26 @@ pub(super) fn card(kit: &Kit, messages: &Messages, card: &BoardCard, marks: Mark
         .flatten()
         .filter(|s| !s.is_empty())
         .collect();
-    let (last, ink) = state.unwrap_or((labels, kit.c.text_muted));
-    let line = |value: String, color| text(value).font(kit.ty.small).color(color).truncate();
+    let line = |value: String, color| {
+        let line = text(value).font(caption(kit)).color(color).single_line();
+        line.truncate().min_w(0.0)
+    };
+    let last = match state {
+        Some((said, ink)) => line(said, ink),
+        None => tags(kit, &card.labels),
+    };
     let (width, edge) = if marks.selected {
         (layout.shape.line_strong, kit.c.icon_accent)
     } else {
         (layout.shape.line, kit.c.border_base)
     };
+    let inside = layout.space.related + layout.space.control;
+    // The border belongs to the padding, so that the text stays where it is when it gets wider.
     let mut face = col()
         .w_full()
         .h(geometry(kit).card)
-        .padding(layout.space.panel)
+        .px(inside)
+        .py(inside)
         .radius(layout.shape.control)
         .fill(kit.c.bg_base)
         .border(width, edge)
@@ -182,15 +232,20 @@ pub(super) fn card(kit: &Kit, messages: &Messages, card: &BoardCard, marks: Mark
         .focus_selected(marks.selected)
         .child(
             text(card.title.clone())
-                .font(kit.ty.body)
+                .font(kit.ty.ui_medium)
                 .color(kit.c.text_base)
                 .wrap()
                 .max_lines(2)
-                .h(2.0 * kit.ty.body.line_height)
+                .grow(1.0)
                 .a11y_hidden(),
         )
-        .child(line(facts, kit.c.text_muted).a11y_hidden())
-        .child(line(last, ink).a11y_hidden());
+        .child(
+            col()
+                .gap(layout.space.control)
+                .a11y_hidden()
+                .child(line(facts, kit.c.text_muted))
+                .child(last),
+        );
     if marks.held {
         face = face.opacity(kit.ext::<Design>().state.disabled_opacity);
     }

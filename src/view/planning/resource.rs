@@ -563,6 +563,7 @@ fn list<S: 'static>(link: &Ties<S>, state: &ResourceState, kit: &Kit) -> Option<
         &format!("{}/list", state.key),
         kit,
         (heading, page, causes.len()),
+        Vec::new(),
         entries.collect(),
         move |s: &mut S, action, tx| list_action(&act, s, action, tx),
     ))

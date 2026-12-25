@@ -1162,9 +1162,16 @@ fn the_pictures_of_the_shell() {
                 write(&folder, &file, &png);
             };
             let dark = appearance == Appearance::Dark;
-            let mut rt = run_at(dark, size);
-            rt.on_key = Some(app::on_key);
-            for page in PAGES {
+            let start = || {
+                let mut rt = run_at(dark, size);
+                rt.on_key = Some(app::on_key);
+                rt
+            };
+            let mut rt = start();
+            for (at, page) in PAGES.into_iter().enumerate() {
+                if at % WALK == 0 {
+                    rt = start();
+                }
                 rt.state.set_page(page);
                 rt.invalidate();
                 settle(&mut rt);

@@ -26,6 +26,8 @@ mod gantt;
 mod gantt_story;
 mod link;
 mod network;
+mod network_draw;
+mod network_list;
 mod network_state;
 mod network_text;
 mod parts;

@@ -1,8 +1,10 @@
 //! The nodes and links of a graph, their checks and where they are. No Rune item is used here.
 
+use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
 use std::rc::Rc;
 
+use super::routes::{Routes, routes};
 use crate::model::base::{Id, ModelError};
 
 /// The farthest a node may be from the origin.
@@ -215,6 +217,8 @@ pub(super) struct Graph {
     pub(super) bounds: [f32; 4],
     node_tiles: Tiles,
     link_tiles: Tiles,
+    /// The lines of the links for the size of the nodes that they were last asked for.
+    lines: RefCell<Option<([f32; 2], Rc<Routes>)>>,
 }
 
 fn index<'a>(ids: impl Iterator<Item = &'a Id>) -> Result<BTreeMap<Id, usize>, ModelError> {
@@ -292,7 +296,21 @@ impl Graph {
             bounds,
             node_tiles,
             link_tiles,
+            lines: RefCell::default(),
         })
+    }
+
+    /// The lines of the links between nodes of this size, up to `step` apart.
+    pub(super) fn lines(&self, node: [f32; 2], step: f32) -> Rc<Routes> {
+        let mut kept = self.lines.borrow_mut();
+        match &*kept {
+            Some((size, lines)) if *size == node => Rc::clone(lines),
+            _ => {
+                let lines = Rc::new(routes(self, node, step));
+                *kept = Some((node, Rc::clone(&lines)));
+                lines
+            }
+        }
     }
 
     pub(super) fn node(&self, id: &Id) -> Option<usize> {

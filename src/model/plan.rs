@@ -44,6 +44,7 @@ mod tests_network;
 mod tests_props;
 #[cfg(test)]
 mod tests_views;
+mod ways;
 
 pub use baseline::{Baseline, MOST_PLANNED, Planned, baseline_marks, deviation};
 pub use capacity::{

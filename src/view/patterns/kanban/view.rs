@@ -4,7 +4,7 @@ use std::collections::BTreeSet;
 use std::rc::Rc;
 
 use rune::{Drag, El, GrowthSpec, ScrollPos, ScrollSpec, Tx, TxHandler, col, row, text};
-use rune_kit::{Button, ButtonVariant, Kit};
+use rune_kit::{Button, ButtonVariant, ControlSize, Kit};
 
 use super::input::{Act, Link};
 use super::model::{BoardColumn, Geometry};
@@ -13,7 +13,7 @@ use super::state::{BoardEvent, BoardState, Notice};
 use crate::model::base::Id;
 use crate::view::messages::{Messages, fill};
 use crate::view::patterns::StatePanel;
-use crate::view::tokens::measures;
+use crate::view::tokens::{caption, measures};
 
 /// Cards in columns. The host owns the board; the handler gets what the user did.
 #[must_use = "build gives the element"]
@@ -70,7 +70,7 @@ impl<S: 'static> KanbanBoard<S> {
             .min_h(0.0)
             .min_w(0.0)
             .self_stretch()
-            .gap(measures(kit).space.related)
+            .gap(measures(kit).space.group)
             .children(toolbar)
             .children(self.notice(state, kit))
             .child(self.surface(state, kit))
@@ -224,6 +224,7 @@ impl<S: 'static> KanbanBoard<S> {
         let buttons = entries.into_iter().map(|(name, label, act)| {
             let link = self.link.clone();
             let button = Button::new(label.clone())
+                .control_size(ControlSize::Small)
                 .press_on_return(true)
                 .disabled(!live)
                 .on_press(TxHandler::new(move |s: &mut S, tx: &mut Tx| {
@@ -247,11 +248,11 @@ impl<S: 'static> KanbanBoard<S> {
             .min_h(layout.size.row)
             .items_center()
             .flex_wrap()
-            .gap(layout.space.control)
+            .gap(layout.space.related)
             .children(buttons.collect::<Vec<_>>())
             .child(
                 text(said)
-                    .font(kit.ty.small)
+                    .font(caption(kit))
                     .color(kit.c.text_muted)
                     .wrap()
                     .min_w(0.0)
@@ -280,6 +281,7 @@ impl<S: 'static> KanbanBoard<S> {
         let dismiss = self.link.clone();
         let dismiss = Button::new(messages.kanban_dismiss.clone())
             .variant(ButtonVariant::Ghost)
+            .control_size(ControlSize::Small)
             .press_on_return(true)
             .on_press(TxHandler::new(move |s: &mut S, tx: &mut Tx| {
                 dismiss.dismiss(s, tx);
@@ -287,7 +289,7 @@ impl<S: 'static> KanbanBoard<S> {
             .build(kit)
             .key(format!("{}/notice/dismiss", state.key));
         let line = text(said.clone())
-            .font(kit.ty.small)
+            .font(caption(kit))
             .color(kit.c.danger.fg)
             .wrap()
             .min_w(0.0)
