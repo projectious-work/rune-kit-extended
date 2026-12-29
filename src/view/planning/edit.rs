@@ -100,6 +100,8 @@ pub(super) enum Refusal {
     Group(Id),
     /// A task with too little work for one more pause.
     Short(Id),
+    /// A task with as many pauses as one may have.
+    ManyPauses(Id),
     NoPauses(Id),
 }
 

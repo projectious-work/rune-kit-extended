@@ -380,7 +380,7 @@ impl<S: 'static> Says<'_, S> {
         if let Some(days) = first.filter(|_| self.state.scenario_at() > 0) {
             out.push(part(days, top + high + gap, THIN, tokens.baseline));
         }
-        for conflict in self.conflicts_of(id) {
+        for conflict in self.conflicts_of(self.state.scenario_at(), id) {
             out.push(part(
                 [conflict.from, conflict.to],
                 0.0,
@@ -393,10 +393,13 @@ impl<S: 'static> Says<'_, S> {
     }
 
     /// The conflicts in which a project takes part.
-    fn conflicts_of(&self, id: &Id) -> impl Iterator<Item = &Conflict> {
-        let projects = self.state.portfolio().map_or(&[][..], |p| p.projects());
+    /// The conflicts of a project in the scenario at a position.
+    fn conflicts_of(&self, scenario: usize, id: &Id) -> impl Iterator<Item = &Conflict> {
+        let portfolio = self.state.scenarios().get(scenario).map(|s| &s.portfolio);
+        let projects = portfolio.map_or(&[][..], |p| p.projects());
         let at = projects.iter().position(|p| p.id == *id);
-        let all = self.state.overview().map_or(&[][..], |o| o.conflicts());
+        let overview = self.state.overviews().get(scenario);
+        let all = overview.map_or(&[][..], |o| o.conflicts());
         all.iter()
             .filter(move |c| at.is_some_and(|at| c.projects.contains(&at)))
     }
@@ -578,12 +581,13 @@ impl<S: 'static> Says<'_, S> {
     }
 
     /// One conflict in words.
-    fn conflict(&self, conflict: &Conflict) -> Option<String> {
-        let portfolio = self.state.portfolio()?;
+    fn conflict(&self, scenario: usize, conflict: &Conflict) -> Option<String> {
+        let scenario = self.state.scenarios().get(scenario)?;
+        let portfolio = &scenario.portfolio;
         let resource = portfolio.plan().resources()[conflict.resource].name();
         let names = conflict.projects.iter();
         let names = names.map(|&at| portfolio.projects()[at].name.as_str());
-        Some(fill(
+        let said = fill(
             &self.texts.conflict,
             &[
                 ("resource", resource),
@@ -591,7 +595,14 @@ impl<S: 'static> Says<'_, S> {
                 ("amount", &amount(conflict.excess, self.messages())),
                 ("projects", &some_titles(names, self.messages())),
             ],
-        ))
+        );
+        // Side by side each scenario has conflicts of its own.
+        Some(if self.state.mode() == PortfolioMode::Scenarios {
+            let parts = [("scenario", scenario.name.as_str()), ("value", &said)];
+            fill(&self.texts.compared, &parts)
+        } else {
+            said
+        })
     }
 
     /// What the thin line below the bars is.
@@ -619,18 +630,29 @@ impl<S: 'static> Says<'_, S> {
         let Some(item) = self.state.current() else {
             return vec![quiet(&self.texts.choose)];
         };
-        let all: Vec<&Conflict> = match item {
-            PortfolioItem::Project(id) => self.conflicts_of(id).collect(),
+        let shown = self.state.scenario_at();
+        let all: Vec<(usize, &Conflict)> = match item {
+            PortfolioItem::Project(id) if self.state.mode() == PortfolioMode::Scenarios => {
+                let scenarios = 0..self.state.scenarios().len();
+                let each = |at| self.conflicts_of(at, id).map(move |c| (at, c));
+                scenarios.flat_map(each).collect()
+            }
+            PortfolioItem::Project(id) => {
+                let own = self.conflicts_of(shown, id);
+                own.map(|c| (shown, c)).collect()
+            }
             PortfolioItem::Resource(_) => {
                 let at = self.state.row_of(item);
                 let all = self.state.overview().map_or(&[][..], |o| o.conflicts());
-                all.iter().filter(|c| Some(c.resource) == at).collect()
+                let own = all.iter().filter(|c| Some(c.resource) == at);
+                own.map(|c| (shown, c)).collect()
             }
         };
         if all.is_empty() {
             return vec![quiet(&self.texts.no_conflict)];
         }
-        let shown = all.iter().take(MOST_SHOWN).filter_map(|c| self.conflict(c));
+        let first = all.iter().take(MOST_SHOWN);
+        let shown = first.filter_map(|&(at, conflict)| self.conflict(at, conflict));
         let mut out: Vec<El> = shown
             .map(|said| words(self.kit, said).wrap().min_w(0.0))
             .collect();

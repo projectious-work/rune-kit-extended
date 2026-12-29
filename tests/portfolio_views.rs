@@ -270,6 +270,18 @@ fn pfv031_the_current_line_names_the_conflicts_with_their_projects() {
 }
 
 #[test]
+fn pfv031_side_by_side_the_conflicts_of_every_scenario_are_named() {
+    let mut rt = run(app(), WIDE);
+    // The scenario that was chosen before does not matter.
+    click(&mut rt, "folio/toolbar/scenario/late");
+    click(&mut rt, "folio/toolbar/scenarios");
+    click(&mut rt, "folio/project/app");
+    let text = said(&rt);
+    assert!(text.contains("Plan: Mira Vale, 2026-03-16"), "{text}");
+    assert!(!text.contains("No overloaded days"), "{text}");
+}
+
+#[test]
 fn pfv040_every_line_and_scenario_is_reached_by_keys() {
     let mut rt = run(app(), WIDE);
     // The first click gives the focus to the lines.

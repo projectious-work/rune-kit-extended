@@ -48,4 +48,4 @@ ids = ["planning.gantt.editing"]
 # The texts, as fields of `Messages`; the code names each one.
 [message_fields]
 fields = "the fields of Messages that start with gantt_ and are used by editing, from gantt_edit_bar to gantt_locked"
-details = "the fields of GanttDetailMessages from split to no_pauses"
+details = "the fields of GanttDetailMessages from split to no_pauses, many_pauses among them"

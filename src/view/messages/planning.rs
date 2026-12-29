@@ -64,6 +64,8 @@ texts! {
         no_group: "{title} is a group of this view and no task of the plan",
         /// Why a task cannot be split; knows `{title}`.
         no_split: "{title} is too short to be split",
+        /// Why a task gets no further pause; knows `{title}`.
+        many_pauses: "{title} has as many pauses as a task can have",
         /// Why there is nothing to join; knows `{title}`.
         no_pauses: "{title} has no pause to remove",
     }

@@ -171,6 +171,7 @@ pub(super) fn refusal(state: &GanttState, refusal: &Refusal, text: &RowText<'_>)
         Refusal::NoLinks(task) => one(&messages.gantt_no_links, task),
         Refusal::Group(task) => one(&details.no_group, task),
         Refusal::Short(task) => one(&details.no_split, task),
+        Refusal::ManyPauses(task) => one(&details.many_pauses, task),
         Refusal::NoPauses(task) => one(&details.no_pauses, task),
         Refusal::Myself => messages.gantt_no_self.clone(),
         Refusal::Twice(from, to) => fill(

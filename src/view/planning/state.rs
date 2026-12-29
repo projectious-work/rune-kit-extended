@@ -237,14 +237,29 @@ impl GanttState {
         self.place_baseline();
         self.find_slack();
         let plan = self.grouped.as_ref().unwrap_or(&self.plan);
+        // What is folded in the plan of the host stays so while groups are shown instead.
+        let own = &self.plan;
         self.folded.retain(|id| {
-            plan.position(id)
-                .is_some_and(|at| !plan.children_of(at).is_empty())
+            [plan, own].into_iter().any(|plan| {
+                plan.position(id)
+                    .is_some_and(|at| !plan.children_of(at).is_empty())
+            })
         });
         self.current = self.current.take().filter(|id| plan.task(id).is_some());
         self.reconcile();
         self.refresh();
+        self.show_current();
         self.scroll_to(self.left(), self.top());
+    }
+
+    /// Hands a current task that is hidden on to the folded one above it.
+    fn show_current(&mut self) {
+        let plan = self.drawn();
+        let mut at = self.current.as_ref().and_then(|id| plan.position(id));
+        while let Some(task) = at.filter(|&task| self.row_of[task].is_none()) {
+            at = plan.parent_of(task);
+        }
+        self.current = at.map(|at| plan.tasks()[at].id().clone());
     }
 
     /// Compares the plan with this baseline, or with none. Whether it is shown stays as the user

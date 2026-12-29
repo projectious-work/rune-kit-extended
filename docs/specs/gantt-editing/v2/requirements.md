@@ -37,8 +37,8 @@ which prevails for them.
 - **GED-056** Splitting, joining, deadline and constraint SHALL be off unless the host turns them on beside editing. While
   they are off, their keys SHALL do nothing and their buttons SHALL not be there.
 - **GED-054** A summary task, a locked or pending task, a group of the view (`GNT-073`), a task without the date that an
-  action needs, a task too short to be split and a task without a pause to join SHALL keep their details, and the view
-  SHALL say why.
+  action needs, a task too short to be split, a task with as many pauses as it may have (`GNT-074`) and a task without a
+  pause to join SHALL keep their details, and the view SHALL say why.
 
 ## Actions and proposals
 
@@ -62,7 +62,7 @@ which prevails for them.
 - **GED-055** Applying a deadline or a constraint that equals the old one SHALL end the action and propose nothing.
 - **GED-058** A new plan that changes the time, the pauses, the deadline or the constraint that a preview started from
   SHALL clear the preview (`GED-022`).
-- **GED-059** The split action SHALL start in the middle of the work with a pause of one step, a day or for a timed task
+- **GED-059** The split action SHALL start in the middle of the work, but behind one step of it, with a pause of one step, a day or for a timed task
   an hour, and SHALL move the place and change the length by such steps. The join action SHALL go through the pauses.
 
 ## Answers of the host

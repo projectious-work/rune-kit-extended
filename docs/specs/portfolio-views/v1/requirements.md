@@ -7,7 +7,8 @@ which prevails for them.
 
 - **PFV-001** A `Portfolio` SHALL join projects (identity, name, `Plan`) to one plan in which each project is a summary task
   with its tasks below it. Identities of tasks, dependencies and assignments SHALL stay apart between projects, whatever
-  characters they have, and the portfolio SHALL lead from a task of its plan back to the project and the task there.
+  characters they have; a task without any SHALL be refused with `duplicate_id`. The portfolio SHALL lead from a task
+  of its plan back to the project and the task there.
 - **PFV-002** Resources with one identity SHALL be one resource. A repeated project and a resource that two projects describe
   differently SHALL give `duplicate_id`, and more than 10,000 projects `limit_exceeded`.
 - **PFV-003** An `Overview` SHALL give for each project the first day and the day after the last one, the finished share
@@ -38,7 +39,8 @@ which prevails for them.
   for each column of the axis and the number of overloaded days. A column with an overloaded day SHALL be marked by a sign
   and not only by color.
 - **PFV-031** For the current line the view SHALL name its conflicts with resource, days, excess and projects, at most five and
-  the number of the others, or say that there is none.
+  the number of the others, or say that there is none. In the mode scenarios these are the conflicts of all scenarios,
+  each with the name of its scenario.
 - **PFV-032** The view SHALL change no plan. Opening the current project, by Enter or a button, SHALL report `Activated`.
 
 ## Access and states

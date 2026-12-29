@@ -39,8 +39,8 @@ which prevails for them.
   date, and the model SHALL tell whether the dates of the task keep it. Neither SHALL move a task (`RKE-102`).
 - **GNT-074** A task that is no milestone MAY have at most 100 pauses, in order, told in days or instants as its time is.
   Creating a plan SHALL refuse pauses that overlap, touch each other or leave no work before the first or behind the last.
-  A pause SHALL count neither for the weight of the progress (`GNT-005`) nor for the load of a resource. The pauses
-  of a summary task SHALL be ignored.
+  A pause SHALL not count for the weight of the progress (`GNT-005`), and the days that it takes as a whole SHALL not
+  count for the load of a resource. The pauses of a summary task SHALL be ignored.
 
 ## View
 
@@ -79,7 +79,8 @@ which prevails for them.
 - **GNT-073** The host SHALL be able to show the tasks without children under groups of its own instead of their
   parents, in the order of the groups; tasks of no group follow. Groups that share an identity with a task or each other
   or that share a task SHALL be refused, and nothing changes. The plan of the host, its outline numbers and its critical
-  path SHALL stay, and the groups SHALL stay for new plans that they fit.
+  path SHALL stay, and the groups SHALL stay for new plans that they fit. Without the groups the tree SHALL be folded as
+  it was before.
 - **GNT-075** In a view narrower than the breakpoint `small` of the `Design` the tree SHALL take at most 40 percent of
   the width, but at least 120 points.
 - **GNT-076** A deadline SHALL be a flag at the end of its day, a constraint a bracket at its date that is open to the

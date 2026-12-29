@@ -33,7 +33,7 @@ which prevails for them.
 - **KAN-054** A board with lanes SHALL scroll up and down as one and SHALL build only the lines in view, whatever the
   number of lanes and cards (`KAN-013`).
 - **KAN-055** The heading of a lane SHALL fold and open it and report `LaneFolded`; the host SHALL be able to do the same.
-  A folded lane SHALL keep its heading and hide its cards. The choice SHALL stay for new boards that have the lane.
+  A folded lane SHALL keep its heading and hide its cards, and a card in it SHALL not be picked up. The choice SHALL stay for new boards that have the lane.
 - **KAN-056** The heading of a lane SHALL stay in view at the left while the board scrolls sideways.
 
 ## Selection and moving

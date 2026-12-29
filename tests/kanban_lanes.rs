@@ -458,3 +458,19 @@ fn save(folder: &Path, name: &str, pixels: &[u8]) {
     std::fs::create_dir_all(folder).unwrap();
     std::fs::write(folder.join(name), png.unwrap()).unwrap();
 }
+
+#[test]
+fn kan055_a_card_of_a_folded_lane_is_not_picked_up() {
+    let mut rt = start();
+    focus(&mut rt);
+    rt.state.board.select(&id("a"));
+    settle(&mut rt);
+    assert!(rt.state.board.set_lane_folded(&id("web"), true));
+    settle(&mut rt);
+    said(&mut rt);
+    space(&mut rt);
+    assert!(rt.state.board.holding().is_none());
+    assert!(!said(&mut rt).contains("Picked up"));
+    press(&mut rt, Key::Down);
+    assert!(rt.state.board.proposals().is_empty());
+}

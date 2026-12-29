@@ -235,7 +235,8 @@ impl<S: 'static> KanbanBoard<S> {
         } else {
             vec![("move", &messages.kanban_move, Act::PickUp)]
         };
-        let live = holding || state.selected.is_some();
+        let selected = state.selected.as_ref();
+        let live = holding || selected.is_some_and(|card| !state.is_hidden(card));
         let buttons = entries.into_iter().map(|(name, label, act)| {
             let link = self.link.clone();
             let button = Button::new(label.clone())

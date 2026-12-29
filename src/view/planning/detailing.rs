@@ -5,7 +5,9 @@
 use super::edit::{Action, Refusal};
 use super::state::GanttState;
 use crate::model::base::Id;
-use crate::model::plan::{Constraint, ConstraintKind, Parts, Plan, PlanChange, Timing};
+use crate::model::plan::{
+    Constraint, ConstraintKind, MOST_PAUSES, Parts, Plan, PlanChange, Timing,
+};
 use crate::model::time::{DAY_MS, Date};
 
 const HOUR_MS: i64 = 3_600_000;
@@ -275,8 +277,13 @@ impl GanttState {
             }
             _ => {
                 let before = found.parts().ok_or_else(undated)?;
+                if before.pauses.len() >= MOST_PAUSES {
+                    return Err(Refusal::ManyPauses(task));
+                }
                 let step = step_of(&before);
+                // The middle in whole steps, but behind some work.
                 let half = (before.worked_ms() / 2).div_euclid(step) * step;
+                let half = half.max(step);
                 if before.split(half, step).is_none() {
                     return Err(Refusal::Short(task));
                 }

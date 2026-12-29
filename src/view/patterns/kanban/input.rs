@@ -172,6 +172,10 @@ impl<S: 'static> Link<S> {
         let locked = self.locked.contains(card);
         let state = (self.get_mut)(s);
         state.notice = None;
+        // A card of a folded lane would move unseen.
+        if state.is_hidden(card) {
+            return false;
+        }
         if state.proposal_of(card).is_some() {
             state.notice = Some(Notice::Waiting(card.clone()));
         } else if locked {

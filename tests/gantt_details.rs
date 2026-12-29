@@ -11,7 +11,7 @@ use rune_kit_extended::model::base::{Applied, Id, ModelError};
 use rune_kit_extended::model::plan::{
     Constraint, ConstraintKind, Dependency, Plan, PlanChange, SlackRules, Task, TaskGroup, Timing,
 };
-use rune_kit_extended::model::time::{Date, WorkCalendar, Zone};
+use rune_kit_extended::model::time::{Date, Instant, WorkCalendar, Zone};
 use rune_kit_extended::rune::image::encode_png_rgba8;
 use rune_kit_extended::rune::render::cpu_boot::{CpuPainter, Scene, Target};
 use rune_kit_extended::rune::{Cx, El, Env, Key, KeyEvent, Mods, Runtime};
@@ -509,4 +509,71 @@ fn pictures_of_the_details() {
         let png = encode_png_rgba8(width, 420, &pixels).unwrap();
         std::fs::write(folder.join(format!("{name}.png")), png).unwrap();
     }
+}
+
+#[test]
+fn ged054_a_task_with_all_its_pauses_is_not_split_again() {
+    let first = march(1).day_number();
+    let day = |n: i64| Date::from_day_number(first + n).unwrap();
+    let pauses = |count: i64| {
+        (0..count).map(move |n| Timing::Days {
+            start: day(2 * n + 1),
+            end: day(2 * n + 2),
+        })
+    };
+    for (count, possible) in [(99, true), (100, false)] {
+        let task = Task::days(id("long"), "Long", day(0), day(300)).pauses(pauses(count));
+        let mut app = app();
+        app.gantt = GanttState::new("gantt", Plan::new(vec![task], vec![]).unwrap(), Zone::utc());
+        let mut rt = run(app, WIDE);
+        click(&mut rt, "gantt/row/long");
+        rt.state.events.clear();
+        letter(&mut rt, "x");
+        assert_eq!(rt.find("gantt/notice").is_none(), possible, "{count}");
+        key(&mut rt, Key::Enter);
+        if possible {
+            let change = proposed(&rt).change;
+            assert!(rt.state.gantt.plan().applied(&change).is_ok());
+        } else {
+            assert!(said(&rt).contains("as many pauses as a task can have"));
+            assert!(rt.state.gantt.proposals().is_empty());
+        }
+    }
+}
+
+#[test]
+fn ged059_a_timed_task_of_little_more_than_an_hour_can_be_split() {
+    let at =
+        |minutes: i64| Instant::from_millis(march(2).day_number() * 86_400_000 + minutes * 60_000);
+    for (minutes, possible) in [(60, false), (61, true), (119, true), (180, true)] {
+        let task = Task::timed(id("call"), "Call", at(0).unwrap(), at(minutes).unwrap());
+        let mut app = app();
+        app.gantt = GanttState::new("gantt", Plan::new(vec![task], vec![]).unwrap(), Zone::utc());
+        let mut rt = run(app, WIDE);
+        click(&mut rt, "gantt/row/call");
+        letter(&mut rt, "x");
+        key(&mut rt, Key::Enter);
+        assert_eq!(
+            !rt.state.gantt.proposals().is_empty(),
+            possible,
+            "{minutes}"
+        );
+        assert_eq!(rt.find("gantt/notice").is_none(), possible, "{minutes}");
+    }
+}
+
+#[test]
+fn gnt073_folded_tasks_stay_folded_behind_groups() {
+    let mut app = app();
+    app.gantt.set_folded(&id("design"), true);
+    let shown = |app: &App| app.gantt.shown().count();
+    assert_eq!(shown(&app), 5);
+    let groups = vec![TaskGroup::new(id("team"), "Team", [id("copy"), id("api")])];
+    app.gantt.set_groups(groups).unwrap();
+    app.gantt.set_folded(&id("team"), true);
+    assert!(app.gantt.go_to(&id("copy")));
+    app.gantt.set_groups(Vec::new()).unwrap();
+    assert_eq!(shown(&app), 5);
+    // The current task is hidden now, so the one above it takes over.
+    assert_eq!(app.gantt.current(), Some(&id("design")));
 }
