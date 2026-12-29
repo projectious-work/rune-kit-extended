@@ -5,12 +5,13 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use rune::{TextEdit, Tx};
-use rune_kit::markdown::{Block, Dialect, find_with, parse_cached_with};
+use rune_kit::markdown::{Block, Dialect, Inline, find_with, parse_cached_with, parse_with};
 use rune_kit::search::Fold;
 use rune_kit::{Case, Markdown};
 
 use super::blocks::Blocks;
 use crate::model::base::ModelError;
+use crate::model::base::effort::{slow_code, slow_layout, slow_links, slow_styles};
 
 /// How a document is read: raw HTML is text (`DOC-024`).
 pub(super) fn dialect() -> Dialect {
@@ -83,6 +84,33 @@ fn deeper(blocks: &[Block], limit: usize) -> bool {
     })
 }
 
+/// Sources up to this many bytes cannot hold enough web addresses to be slow.
+const QUICK_BYTES: usize = 2_048;
+
+/// Whether a text that is drawn as a paragraph is `slow`, given with the number of its
+/// styles, or as code that is slow.
+fn any(
+    blocks: &[Block],
+    slow: &impl Fn(&str, usize) -> bool,
+    code: &impl Fn(&str) -> bool,
+) -> bool {
+    let slow_inline = |inline: &Inline| slow(&inline.text, inline.spans.len());
+    blocks.iter().any(|block| match block {
+        Block::Para(inline) | Block::Heading(_, inline) => slow_inline(inline),
+        Block::Image { alt, .. } => slow(alt, 0),
+        Block::List { items, .. } => items.iter().any(|item| any(item, slow, code)),
+        Block::Quote(inner) => any(inner, slow, code),
+        Block::Table(table) => {
+            let mut cells = table.head.iter().chain(table.rows.iter().flatten());
+            cells.any(slow_inline)
+        }
+        // The labels of a diagram are laid out like paragraphs, and each ends with its line.
+        Block::Mermaid(text) => text.lines().any(|line| slow(line, 0)),
+        Block::Code(text) | Block::Diff(text) => code(text),
+        Block::Rule => false,
+    })
+}
+
 /// Adds up what `hits` gives for each text of a block, in the way Rune searches.
 fn count(block: &Block, hidden: &impl Fn(&str) -> bool, hits: &impl Fn(&str) -> usize) -> usize {
     let all = |blocks: &[Block]| blocks.iter().map(|b| count(b, hidden, hits)).sum::<usize>();
@@ -118,7 +146,9 @@ impl DocumentState {
         }
     }
 
-    /// Shows another source, or the next version of this one. Above a limit nothing changes.
+    /// Shows another source, or the next version of this one. Above a limit nothing changes. Besides
+    /// `limits` a fixed one, `paragraph_effort`, refuses paragraphs that would stop the application:
+    /// tens of thousands of joined signs, invisible characters or web addresses without a space.
     pub fn set_source(
         &mut self,
         source: impl Into<String>,
@@ -130,11 +160,31 @@ impl DocumentState {
                 limit: "document_bytes",
             });
         }
+        let effort = ModelError::LimitExceeded {
+            limit: "paragraph_effort",
+        };
+        // Web addresses are searched while Rune parses, so they are measured without that search.
+        if source.len() > QUICK_BYTES
+            && any(
+                &parse_with(&source, dialect().autolink(false)),
+                &|text, _| slow_links(text),
+                &|_| false,
+            )
+        {
+            return Err(effort);
+        }
         let blocks = parse_cached_with(&source, dialect());
         if deeper(&blocks, limits.markdown_nesting) {
             return Err(ModelError::LimitExceeded {
                 limit: "markdown_nesting",
             });
+        }
+        if any(
+            &blocks,
+            &|text, styles| slow_layout(text) || slow_styles(text, styles),
+            &slow_code,
+        ) {
+            return Err(effort);
         }
         let headings = blocks
             .iter()

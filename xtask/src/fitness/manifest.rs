@@ -1,9 +1,14 @@
 //! Fitness functions over manifests and the lock file.
 
 use super::{Ctx, Failure, Outcome, Violation};
+use crate::catalog::{THEME, is_revision};
 use crate::files::{self, Entry, LINK_MESSAGE};
 use std::collections::{BTreeMap, BTreeSet};
 use std::process::Command;
+
+const CRATE: &str = "rune-kit-extended";
+/// The one feature that enables the theme (`RKA-094`).
+const THEME_FEATURE: &str = "theme-projectious";
 
 fn str_set(v: Option<&toml::Value>) -> BTreeSet<String> {
     v.and_then(toml::Value::as_array)
@@ -42,16 +47,49 @@ pub fn no_theme_dependency(ctx: &Ctx) -> Outcome {
     }
     let meta: serde_json::Value = serde_json::from_slice(&output.stdout)
         .map_err(|e| format!("cargo metadata output: {e}"))?;
+    Ok(theme_problems(&meta)
+        .into_iter()
+        .map(Violation::general)
+        .collect())
+}
+
+/// The rule of `no-theme-dependency` on the packages of `cargo metadata`: no theme but the one of
+/// `RKA-095`, that one only through its feature, and no way back from it to the crate.
+fn theme_problems(meta: &serde_json::Value) -> Vec<String> {
     let mut out = Vec::new();
     for p in meta["packages"].as_array().into_iter().flatten() {
         let name = p["name"].as_str().unwrap_or_default();
-        if name.starts_with("rune-theme-") {
-            out.push(Violation::general(format!(
-                "the workspace depends on the theme crate {name}"
-            )));
+        let dependencies = || p["dependencies"].as_array().into_iter().flatten();
+        if name == THEME {
+            if dependencies().any(|d| d["name"] == CRATE) {
+                out.push(format!("the theme {THEME} depends on {CRATE} itself"));
+            }
+        } else if name.starts_with("rune-theme-") {
+            out.push(format!("the workspace depends on the theme crate {name}"));
+        }
+        let own = name == CRATE || name == "xtask";
+        for d in dependencies().filter(|d| own && d["name"] == THEME) {
+            if name != CRATE || d["optional"] != true || !d["kind"].is_null() {
+                out.push(format!(
+                    "{name} must not name {THEME} except as an optional dependency of {CRATE}"
+                ));
+            }
+        }
+        if name != CRATE {
+            continue;
+        }
+        for (feature, list) in p["features"].as_object().into_iter().flatten() {
+            let enables = |item: &serde_json::Value| {
+                let item = item.as_str().unwrap_or_default();
+                let item = item.strip_prefix("dep:").unwrap_or(item);
+                item.split(['/', '?']).next() == Some(THEME)
+            };
+            if feature != THEME_FEATURE && list.as_array().into_iter().flatten().any(enables) {
+                out.push(format!("the feature {feature} must not enable {THEME}"));
+            }
         }
     }
-    Ok(out)
+    out
 }
 
 /// A dependency in a comparable form: a version string becomes `{ version = ... }` and features
@@ -174,6 +212,14 @@ fn rune_dependencies(
             ));
         }
     }
+    if let Some(theme) = deps.get(THEME) {
+        let rev = theme.get("rev").and_then(toml::Value::as_str);
+        if !rev.is_some_and(is_revision) {
+            out.push(format!(
+                "[dependencies] {THEME}: rev must have 40 lowercase hexadecimal digits"
+            ));
+        }
+    }
     match deps.get("jiff") {
         None => out.push("[dependencies] has no jiff".into()),
         Some(j) => {
@@ -240,11 +286,14 @@ pub fn build_settings(ctx: &Ctx) -> Outcome {
 }
 
 /// What a catalog feature must enable, exactly: its `enables`, `rune-kit/<f>` for its
-/// `rune_kit_features`, and `dep:jiff` or `dep:serde` when `manifest.jiff_features` or
+/// `rune_kit_features`, `rune/<f>` and `dep:<d>` for its
+/// `rune_features` and `dependencies`, and `dep:jiff` or `dep:serde` when `manifest.jiff_features` or
 /// `manifest.serde_features` lists it (`WSC-004`).
 fn expected_feature(ctx: &Ctx, f: &crate::catalog::Feature) -> BTreeSet<String> {
     let mut want: BTreeSet<String> = f.enables.iter().cloned().collect();
     want.extend(f.rune_kit_features.iter().map(|k| format!("rune-kit/{k}")));
+    want.extend(f.rune_features.iter().map(|r| format!("rune/{r}")));
+    want.extend(f.dependencies.iter().map(|d| format!("dep:{d}")));
     if ctx.catalog.jiff_enabled_by.contains(&f.name) {
         want.insert("dep:jiff".into());
     }
@@ -254,7 +303,7 @@ fn expected_feature(ctx: &Ctx, f: &crate::catalog::Feature) -> BTreeSet<String> 
     want
 }
 
-/// The features of `WSC-004`, compared exactly, so that `rune/...`, `rune-kit?/...` or an extra
+/// The features of `WSC-004`, compared exactly, so that `rune-kit?/...` or an extra
 /// feature fail.
 fn feature_messages(ctx: &Ctx, manifest: &toml::Table) -> Vec<String> {
     let mut out = Vec::new();
