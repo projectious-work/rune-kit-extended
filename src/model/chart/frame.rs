@@ -22,8 +22,9 @@ pub(super) const DAY_MS: f64 = 86_400_000.0;
 const HEADROOM: f64 = 0.05;
 /// The room beside points, as a part of the width, so that the edge cuts none.
 pub(super) const BESIDE_POINTS: f64 = 0.02;
-/// The same beside bubbles, also above and below them.
-const BESIDE_BUBBLES: f64 = 0.1;
+/// The same beside bubbles, and above and below them, where a plot is mostly shorter.
+const BESIDE_BUBBLES: f64 = 0.08;
+const ABOVE_BUBBLES: f64 = 0.15;
 
 /// The width of the bars of a series and how far they stand from the middle of their place.
 pub(super) fn bar(spec: &ChartSpec, series: &Series) -> (f64, f64) {
@@ -203,6 +204,10 @@ fn series_layer(
         }
         _ => layer,
     };
+    let layer = match spec.color_of(series) {
+        Some(number) => layer.colored_as(number),
+        None => layer,
+    };
     Ok(match spec.compared_lines() {
         Some((of, to)) if of.id == series.id && !hidden.contains(&to.id) => {
             layer.against(to.samples.clone())
@@ -324,7 +329,7 @@ fn y_window(spec: &ChartSpec, shown: &[&Series], places: &Places) -> Option<Wind
         }
     }
     let headroom = if shown.iter().any(|s| s.mark == Mark::Bubbles) {
-        BESIDE_BUBBLES
+        ABOVE_BUBBLES
     } else {
         HEADROOM
     };

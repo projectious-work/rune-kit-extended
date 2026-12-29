@@ -50,7 +50,8 @@ impl Paints {
             hover: chart.selection,
             annotation: chart.annotation,
             preview: planning.preview,
-            whisker: chart.label,
+            // It lies on bars and on the ground, so it is as strong as text.
+            whisker: kit.c.text_base,
             plan: [
                 planning.non_working,
                 planning.summary,
@@ -132,6 +133,15 @@ impl Paints {
     }
 }
 
+/// Adds a triangle, unless its corners lie on a line: where an area begins or ends in a point,
+/// one of its two triangles is empty, and Rune fills the box around such a one.
+fn facet(corners: &mut Vec<[f32; 2]>, [a, b, c]: [[f32; 2]; 3]) {
+    let twice = (b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1]);
+    if twice.abs() > 1e-3 {
+        corners.extend([a, b, c]);
+    }
+}
+
 /// The area between a line and a height, as two triangles for each segment, or two that meet on
 /// that height where the segment crosses it: a polygon around all of it would cross itself.
 fn area(shape: Shape, points: &[[f32; 2]], base: f32, color: Color) -> Shape {
@@ -143,9 +153,11 @@ fn area(shape: Shape, points: &[[f32; 2]], base: f32, color: Color) -> Shape {
         if above_a * above_b < 0.0 {
             let t = above_a / (above_a - above_b);
             let meet = [a[0] + (b[0] - a[0]) * t, base];
-            corners.extend([a, meet, a0, meet, b, b0]);
+            facet(&mut corners, [a, meet, a0]);
+            facet(&mut corners, [meet, b, b0]);
         } else {
-            corners.extend([a, b, b0, a, b0, a0]);
+            facet(&mut corners, [a, b, b0]);
+            facet(&mut corners, [a, b0, a0]);
         }
     }
     shape.triangles(corners, [color])
@@ -155,7 +167,8 @@ fn area(shape: Shape, points: &[[f32; 2]], base: f32, color: Color) -> Shape {
 fn ribbon(shape: Shape, upper: &[[f32; 2]], lower: &[[f32; 2]], color: Color) -> Shape {
     let mut corners = Vec::with_capacity(upper.len().saturating_sub(1) * 6);
     for (a, b) in upper.windows(2).zip(lower.windows(2)) {
-        corners.extend([a[0], a[1], b[1], a[0], b[1], b[0]]);
+        facet(&mut corners, [a[0], a[1], b[1]]);
+        facet(&mut corners, [a[0], b[1], b[0]]);
     }
     shape.triangles(corners, [color])
 }

@@ -71,6 +71,31 @@ pub(super) struct Extras {
     pub(super) across: bool,
     /// The line that the area of the difference reaches to, with the places of the layer.
     pub(super) against: Option<Samples>,
+    /// The number of the series layer whose color it has instead of its own.
+    pub(super) color: Option<usize>,
+}
+
+/// Gives what a layer drew the color of another one.
+pub(super) fn recolor(layer: &Layer, n: usize, drawn: &mut [Primitive]) {
+    let Some(other) = layer.extras.color else {
+        return;
+    };
+    let (own, other) = ((n % 256) as u8, (other % 256) as u8);
+    for primitive in drawn {
+        let role = match primitive {
+            Primitive::Rect { role, .. }
+            | Primitive::Polyline { role, .. }
+            | Primitive::Segment { role, .. }
+            | Primitive::Marker { role, .. }
+            | Primitive::Area { role, .. }
+            | Primitive::Ribbon { role, .. } => role,
+        };
+        *role = match *role {
+            PaintRole::Series(n) if n == own => PaintRole::Series(other),
+            PaintRole::Area(n) if n == own => PaintRole::Area(other),
+            role => role,
+        };
+    }
 }
 
 fn within(at: f32, length: f32) -> f32 {
@@ -543,6 +568,12 @@ impl Layer {
     pub(crate) fn with_ranges(mut self, ranges: Arc<[Range]>, across: bool) -> Layer {
         self.extras.ranges = Some(ranges);
         self.extras.across = across;
+        self
+    }
+
+    /// The same layer in the color of the `number`-th series layer.
+    pub(crate) fn colored_as(mut self, number: usize) -> Layer {
+        self.extras.color = Some(number);
         self
     }
 

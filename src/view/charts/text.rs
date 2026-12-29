@@ -55,7 +55,7 @@ impl Formats {
     /// The value of a series of the chart; one that the library computed is written shorter.
     fn of(&self, series: &Series, value: f64) -> String {
         if series.computed && self.value.is_none() {
-            return computed_text(value);
+            return short_text(value);
         }
         self.value(&series.id, value)
     }
@@ -245,6 +245,19 @@ impl Formats {
             .chain(series)
             .collect::<Vec<_>>()
             .join(" ")
+    }
+}
+
+/// A computed value with at most as many decimals as six digits leave.
+fn short_text(value: f64) -> String {
+    let whole = value.abs().max(1.0).log10().floor().min(6.0) as i32 + 1;
+    let step = 10f64.powi((6 - whole).max(0));
+    let rounded = (value * step).round() / step;
+    // Around zero the digits before the first other one do not count.
+    if rounded.is_finite() && rounded.abs() >= 1.0 {
+        number_text(rounded)
+    } else {
+        computed_text(value)
     }
 }
 

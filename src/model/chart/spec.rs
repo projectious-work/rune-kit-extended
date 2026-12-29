@@ -87,6 +87,8 @@ pub struct Series {
     pub(crate) ranges: Option<Arc<[Range]>>,
     /// The third value of bubbles.
     pub(crate) sizes: Option<Arc<[f64]>>,
+    /// The series whose color it has.
+    alike: Option<Id>,
 }
 
 impl Series {
@@ -106,7 +108,17 @@ impl Series {
             computed: false,
             ranges: None,
             sizes: None,
+            alike: None,
         }
+    }
+
+    /// The same series in the color of another one, because it belongs to that one: a band
+    /// around its line, or the trend of its values (`BND-004`). Its pattern stays its own. Not for
+    /// bars, which only their color and sign tell apart.
+    #[must_use]
+    pub fn colored_like(mut self, series: Id) -> Series {
+        self.alike = Some(series);
+        self
     }
 
     /// The area between the lowest and the highest value of each sample (`BND-001`). The `y` of
@@ -366,6 +378,27 @@ impl ChartSpec {
             && self.series.iter().all(plain)
     }
 
+    /// The number of the series whose color `series` has, if that is another one.
+    pub(crate) fn color_of(&self, series: &Series) -> Option<usize> {
+        let alike = series.alike.as_ref()?;
+        self.series.iter().position(|s| &s.id == alike)
+    }
+
+    fn check_colors(&self) -> Result<(), ModelError> {
+        for (series, alike) in self
+            .series
+            .iter()
+            .filter_map(|s| Some((s, s.alike.as_ref()?)))
+        {
+            let of = self.series.iter().find(|s| &s.id == alike);
+            let of = of.ok_or_else(|| ModelError::UnknownId { id: alike.clone() })?;
+            if series.mark == Mark::Bars || of.id == series.id || of.alike.is_some() {
+                return Err(ModelError::InvalidDomain);
+            }
+        }
+        Ok(())
+    }
+
     /// The two lines that are compared.
     pub(crate) fn compared_lines(&self) -> Option<(&Series, &Series)> {
         let difference = self.difference.as_ref()?;
@@ -488,6 +521,7 @@ impl ChartSpec {
         }
         self.check_horizontal()?;
         self.check_difference()?;
+        self.check_colors()?;
         stack::check(self)
     }
 }

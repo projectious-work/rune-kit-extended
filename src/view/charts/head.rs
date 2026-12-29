@@ -5,7 +5,7 @@ use rune::{El, Icon, Tx, TxHandler, el, row, text};
 use rune_kit::{ControlSize, IconButton, IconButtonVariant, Kit, glyphs};
 
 use super::chart::heading_font;
-use crate::view::messages::Messages;
+use crate::view::messages::{ChartMessages, Messages};
 use crate::view::tokens::measures;
 
 /// A lens with a plus.
@@ -33,6 +33,13 @@ static TABLE: Icon = Icon {
     body: r#"<path d="M2.5 3.5H13.5V12.5H2.5ZM2.5 6.5H13.5M2.5 9.5H13.5M6.5 6.5V12.5" stroke="currentColor" stroke-width="1.2" fill="none"/>"#,
 };
 
+/// A sheet with a plus.
+static NOTE: Icon = Icon {
+    name: "chart-note",
+    view: 16.0,
+    body: r#"<path d="M2.5 3H13.5V11H8L5 13.5V11H2.5ZM8 5V9M6 7H10" stroke="currentColor" stroke-width="1.2" fill="none"/>"#,
+};
+
 /// An arrow to the level above.
 #[cfg(feature = "charts-network")]
 static UP: Icon = Icon {
@@ -56,6 +63,7 @@ pub(super) enum Tool {
     All,
     Select,
     Table,
+    Note,
     #[cfg(feature = "charts-network")]
     Up,
     #[cfg(feature = "charts-network")]
@@ -64,13 +72,18 @@ pub(super) enum Tool {
 
 impl Tool {
     /// The last part of its key, its sign and its name.
-    fn look(self, messages: &Messages) -> (&'static str, &'static Icon, &str) {
+    fn look<'a>(
+        self,
+        messages: &'a Messages,
+        more: &'a ChartMessages,
+    ) -> (&'static str, &'static Icon, &'a str) {
         match self {
             Tool::ZoomIn => ("zoom-in", &ZOOM_IN, &messages.chart_zoom_in),
             Tool::ZoomOut => ("zoom-out", &ZOOM_OUT, &messages.chart_zoom_out),
             Tool::All => ("all", &glyphs::FIT, &messages.chart_show_all),
             Tool::Select => ("select", &SELECT, &messages.chart_select),
             Tool::Table => ("table", &TABLE, &messages.chart_table),
+            Tool::Note => ("note", &NOTE, &more.note_begin),
             #[cfg(feature = "charts-network")]
             Tool::Up => ("up", &UP, &messages.net_up),
             #[cfg(feature = "charts-network")]
@@ -90,7 +103,8 @@ pub(super) fn tool<S: 'static>(
     press: impl Fn(&mut S, &mut Tx) + 'static,
 ) -> El {
     let messages = kit.ext::<Messages>();
-    let (key, icon, name) = tool.look(&messages);
+    let more = kit.ext::<ChartMessages>();
+    let (key, icon, name) = tool.look(&messages, &more);
     let mut button = IconButton::new(icon)
         .variant(IconButtonVariant::Ghost)
         .control_size(ControlSize::Small)

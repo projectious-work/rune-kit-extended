@@ -155,6 +155,7 @@ impl ChartState {
     fn take(&mut self, batch: &[(usize, &[Sample])], from: f64) -> crate::model::chart::Change {
         let ids: Vec<Id> = self.ids();
         self.plot.let_go(&ids);
+        self.overview_let_go(&ids);
         if let Some(table) = self.table.get_mut() {
             table.release_from(from);
         }
@@ -247,7 +248,7 @@ impl ChartState {
     /// Gives the plot the samples of every series again.
     pub(super) fn refill(&mut self, view: Option<Viewport>) {
         let Some(feed) = &self.feed else { return };
-        let fills = self
+        let fills: Vec<_> = self
             .spec
             .all_series()
             .iter()
@@ -260,6 +261,7 @@ impl ChartState {
                 (series.id.clone(), samples, width)
             })
             .collect();
+        self.overview_refill(&fills);
         self.plot.refill(fills, view);
     }
 

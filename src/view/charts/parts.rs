@@ -6,9 +6,10 @@ use rune_kit::{Button, ButtonVariant, ControlSize, Kit};
 
 use super::head::{Tool, bar, tool};
 use super::link::{Link, ZOOM};
+use super::notes::{NoteMode, line as note_line};
 use super::state::ChartState;
 use crate::model::base::Id;
-use crate::model::chart::{Mark, Series, SeriesValue, Stacking};
+use crate::model::chart::{ChartSpec, Mark, Series, SeriesValue, Stacking};
 use crate::model::plot::{
     Along, MarkerShape, PaintRole, Primitive, Scale, StrokePattern, series_look,
 };
@@ -16,9 +17,9 @@ use crate::view::messages::{ChartMessages, Messages, fill};
 use crate::view::render::{clipped, measure, swatch};
 use crate::view::tokens::{Design, caption, measures};
 
-/// The width and height of the sign of a series.
 /// The size of the sign on a bar, and how far its middle stands from the end of the bar.
 const ON_BAR: f32 = 6.0;
+/// The width and height of the sign of a series.
 const SIGN: [f32; 2] = [16.0, 10.0];
 /// The least plot whose reference marks have room for their labels.
 const NOTED: [f32; 2] = [120.0, 80.0];
@@ -26,8 +27,14 @@ const NOTED: [f32; 2] = [120.0, 80.0];
 const SIGNED_BAR: [f32; 2] = [9.0, 12.0];
 
 /// The sign of the series at `number`: its dash pattern or mark in its color (`CHT-020`).
-fn sign(number: usize, mark: Mark, shown: bool, signed_bars: bool) -> Vec<Primitive> {
+fn sign(spec: &ChartSpec, number: usize, shown: bool, signed_bars: bool) -> Vec<Primitive> {
     let (mut role, pattern, shape) = series_look(number);
+    let Some(series) = spec.all_series().get(number) else {
+        return Vec::new();
+    };
+    if let Some(other) = spec.color_of(series) {
+        role = series_look(other).0;
+    }
     if !shown {
         role = PaintRole::Axis;
     }
@@ -45,7 +52,7 @@ fn sign(number: usize, mark: Mark, shown: bool, signed_bars: bool) -> Vec<Primit
         shape,
         role,
     };
-    match mark {
+    match series.mark {
         Mark::Line | Mark::Step => vec![line(pattern)],
         Mark::Area => {
             let fill = match role {
@@ -156,6 +163,25 @@ pub(super) fn marks(state: &ChartState) -> Vec<Primitive> {
     if state.several_bars() {
         bar_signs(state, &mut out);
     }
+    if let Some(x) = state.shared {
+        let (width, height) = state.plot().scene().size();
+        let spec = state.spec();
+        let shift = if spec.categories().is_some() {
+            0.5
+        } else {
+            0.0
+        };
+        let view = state.plot().viewport().x;
+        let at = Scale::new(spec.x().plot_axis(), view).position(x + shift, width);
+        if (0.0..=width).contains(&at) {
+            out.push(Primitive::Segment {
+                from: [at, 0.0],
+                to: [at, height],
+                width: 1.0,
+                role: PaintRole::Crosshair,
+            });
+        }
+    }
     let item = state.item();
     if let Some(at) = item.and_then(|i| state.point(i.number, i.index, i.sample)) {
         let ring = |size, role| Primitive::Marker {
@@ -243,13 +269,19 @@ pub(super) fn tooltip<S: 'static>(link: &Link<S>, state: &ChartState, kit: &Kit,
                 &[("series", &series.title), ("value", &value)],
             );
             let signed = state.several_bars();
-            Some((Some(sign(number, series.mark, true, signed)), line))
+            Some((Some(sign(spec, number, true, signed)), line))
         })
         .collect();
     if state.stacks_up() {
         // As they stand on each other.
         lines.reverse();
     }
+    let on = told
+        .values
+        .iter()
+        .filter_map(|(v, _)| Some((&v.series, v.sample?.x)));
+    let noted = on.flat_map(|(series, x)| state.notes_on(series, x));
+    lines.extend(noted.map(|(number, note)| (None, note_line(&more, number, note))));
     let together = link.formats.together(&more, spec, state.places(), told.x);
     lines.extend(together.into_iter().map(|line| (None, line)));
     card(kit, &state.key, title, lines, |size| {
@@ -513,9 +545,21 @@ pub(super) fn toolbar<S: 'static>(link: &Link<S>, state: &ChartState, kit: &Kit,
             },
         ),
     ];
+    if link.notes == NoteMode::Edit {
+        let begin = link.clone();
+        let full = !state.takes_note();
+        buttons.push(tool(
+            kit,
+            chart,
+            Tool::Note,
+            [live, table || full],
+            None,
+            move |s: &mut S, tx| begin.begin_note(s, tx),
+        ));
+    }
     if whole {
         // Nothing zooms or selects in a chart that is always shown whole.
-        buttons.drain(..buttons.len() - 1);
+        buttons.drain(..4);
     }
     if state.is_live() {
         buttons.push(follow_button(link, state, kit, live));
@@ -558,7 +602,11 @@ pub(super) fn legend<S: 'static>(link: &Link<S>, state: &ChartState, kit: &Kit, 
         });
         button
             .variant(ButtonVariant::Ghost)
-            .leading(swatch(kit, SIGN, &sign(number, series.mark, shown, signed)))
+            .leading(swatch(
+                kit,
+                SIGN,
+                &sign(state.spec(), number, shown, signed),
+            ))
             .pressed(shown)
             .build(kit)
             .key(key)
@@ -577,11 +625,13 @@ pub(super) fn legend<S: 'static>(link: &Link<S>, state: &ChartState, kit: &Kit, 
 
 /// The title of an axis, a line of its own.
 pub(super) fn axis_title(kit: &Kit, title: &str, centred: bool) -> El {
+    // What stands around it comes and goes, so it needs a name of its own.
+    let name = if centred { "below" } else { "beside" };
     let title = text(title.to_string())
         .font(caption(kit))
         .color(kit.c.text_muted)
         .single_line();
-    let line = row().self_stretch();
+    let line = row().key(format!("axis-title-{name}")).self_stretch();
     let line = if centred { line.justify_center() } else { line };
     line.child(title).child(el())
 }

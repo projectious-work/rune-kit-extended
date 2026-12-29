@@ -12,6 +12,7 @@ mod facts;
 #[cfg(feature = "charts-financial")]
 mod financial;
 mod frame;
+mod index;
 mod live;
 #[cfg(feature = "charts-network")]
 mod network;
@@ -20,6 +21,7 @@ mod spec;
 mod stack;
 #[cfg(feature = "charts-statistical")]
 mod statistical;
+mod trend;
 
 #[cfg(feature = "charts-statistical")]
 pub use delivery::{
@@ -53,12 +55,14 @@ pub use statistical::{
     HeatFigures, Heatmap, HistogramFigures, ParetoBar, ParetoFigures, ParetoItem, Reading, Spread,
     StatData, StatSpec, WaterfallFigures, WaterfallKind, WaterfallStep,
 };
+pub use trend::{LinearFit, Trend};
 
 // The types of the plot engine that a chart's data are made of.
 #[cfg(feature = "embeds")]
 pub(crate) use crate::model::plot::{Along, Sample};
 pub(crate) use facts::{Orders, Reach, values_at};
 pub(crate) use frame::{drawn_x, home, layers};
+pub(crate) use index::indexed;
 pub(crate) use spark::sparkline_primitives;
 
 #[cfg(test)]

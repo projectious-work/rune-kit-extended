@@ -323,6 +323,7 @@ impl PlotState {
             let mut series = 0;
             for slot in layers {
                 let data = &slot.layer.data;
+                let first = out.len();
                 spread::push_under(&slot.layer, &slot.selection, &p, out);
                 if let Some((candles, look)) = slot.layer.styled_candles() {
                     push_styled(candles, look, &slot.selection, slot.body, &p, out);
@@ -330,6 +331,7 @@ impl PlotState {
                     push_marks(data, &slot.selection, slot.body, series, &p, out);
                 }
                 spread::push_over(&slot.layer, &slot.selection, &p, out);
+                spread::recolor(&slot.layer, series, &mut out[first..]);
                 series += usize::from(data.is_series());
             }
         });

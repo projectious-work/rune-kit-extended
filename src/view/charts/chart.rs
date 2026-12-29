@@ -6,7 +6,9 @@ use rune::{El, Tx, col, el};
 use rune_kit::Kit;
 
 use super::head::head;
-use super::link::{Get, GetMut, Handler, Link};
+use super::link::{Get, GetMut, Handler, Link, Press};
+use super::notes::{NoteMode, panel, signs};
+use super::overview::overview;
 use super::parts::{axis_title, legend, marks, notes, told, toolbar, tooltip};
 use super::state::{ChartEvent, ChartState};
 use super::table::table;
@@ -14,7 +16,7 @@ use super::text::{Formats, percent_text};
 use crate::model::base::{Id, Loadable};
 use crate::model::chart::{AxisKind, ChartSpec, Stacking};
 use crate::model::plot::Axis;
-use crate::view::messages::{ChartMessages, Messages};
+use crate::view::messages::{ChartMessages, Messages, fill};
 use crate::view::patterns::loadable;
 use crate::view::render::{PlotSurface, clipped, shortened, tick_label};
 use crate::view::tokens::{Density, measures, text_roles};
@@ -38,7 +40,15 @@ pub struct ChartView<S> {
     legend: Option<bool>,
     toolbar: bool,
     tooltip: bool,
+    percent: bool,
+    /// The charts above and below, whose plots start at the same place.
+    peers: Option<Peers<S>>,
+    /// The width of the widest label at the y axis of all of them.
+    y_room: f32,
 }
+
+/// Finds the charts of the group of a chart.
+type Peers<S> = Rc<dyn Fn(&S) -> &[ChartState]>;
 
 impl<S: 'static> ChartView<S> {
     /// A chart whose state `get` and `get_mut` find.
@@ -56,13 +66,54 @@ impl<S: 'static> ChartView<S> {
                 emit: None,
                 formats: Formats::default(),
                 said: Rc::default(),
+                said_note: Rc::default(),
+                notes: NoteMode::Read,
+                press: Press::Nothing,
+                after: None,
             },
             data: Loadable::Ready(()),
             title: true,
             legend: None,
             toolbar: true,
             tooltip: true,
+            percent: false,
+            peers: None,
+            y_room: 0.0,
         }
+    }
+
+    /// Does something after everything that the user did with the chart.
+    pub(super) fn after(mut self, f: impl Fn(&mut S) + 'static) -> Self {
+        self.link.after = Some(Rc::new(f));
+        self
+    }
+
+    /// Lines the plot up with those of these charts.
+    pub(super) fn peers(mut self, f: impl Fn(&S) -> &[ChartState] + 'static) -> Self {
+        self.peers = Some(Rc::new(f));
+        self
+    }
+
+    /// What a press without a drag does.
+    pub(super) fn press(mut self, press: Press) -> Self {
+        self.link.press = press;
+        self
+    }
+
+    /// Writes the values at the y axis as percent.
+    pub(super) fn percent_axis(mut self) -> Self {
+        self.percent = true;
+        self
+    }
+
+    /// Whether the user can write and delete notes on the values, with a button, the key N and a
+    /// list below the chart; without this the notes of the state are only shown (`NOT-012`).
+    pub fn notes(mut self, mode: NoteMode) -> Self {
+        self.link.notes = mode;
+        if mode == NoteMode::Edit && self.link.press == Press::Nothing {
+            self.link.press = Press::Pick;
+        }
+        self
     }
 
     /// Whether the data are there; the chart shows the preset for anything but `Ready`.
@@ -117,7 +168,11 @@ impl<S: 'static> ChartView<S> {
     }
 
     /// The element.
-    pub fn build(self, s: &S, kit: &Kit) -> El {
+    pub fn build(mut self, s: &S, kit: &Kit) -> El {
+        if let Some(peers) = &self.peers {
+            let wide = |c: &ChartState| PlotSurface::new("", "", c.plot()).y_label_width(kit);
+            self.y_room = peers(s).iter().map(wide).fold(0.0, f32::max);
+        }
         let get = Rc::clone(&self.link.get);
         self.build_of(get(s), kit)
     }
@@ -130,6 +185,8 @@ impl<S: 'static> ChartView<S> {
             messages.live_following_said.clone(),
             messages.live_paused_said.clone(),
         ]);
+        let more = kit.ext::<ChartMessages>();
+        self.link.said_note = Rc::new([more.note_added.clone(), more.note_deleted.clone()]);
         self.element(state, kit, true)
     }
 
@@ -166,10 +223,17 @@ impl<S: 'static> ChartView<S> {
             children.push(legend(&self.link, state, kit, live));
         }
         let titled = room(AXIS_TITLES) && !state.shows_table();
-        let (beside, below) = if spec.is_horizontal() {
-            (&spec.x().title, &spec.y().title)
+        let values = &spec.y().title;
+        let values = if spec.stacking() == Stacking::Shares && !values.is_empty() {
+            let share = &kit.ext::<ChartMessages>().share_axis;
+            &fill(share, &[("title", values)])
         } else {
-            (&spec.y().title, &spec.x().title)
+            values
+        };
+        let (beside, below) = if spec.is_horizontal() {
+            (&spec.x().title, values)
+        } else {
+            (values, &spec.x().title)
         };
         if titled && !beside.is_empty() {
             children.push(axis_title(kit, beside, false));
@@ -177,6 +241,13 @@ impl<S: 'static> ChartView<S> {
         children.push(self.plot_box(state, kit, live));
         if titled && !below.is_empty() {
             children.push(axis_title(kit, below, true));
+        }
+        if room(LEGEND) {
+            if !state.shows_table() {
+                children.extend(overview(&self.link, state, kit, live));
+            }
+            let edits = self.link.notes == NoteMode::Edit;
+            children.extend(panel(&self.link, state, kit, [live, edits]));
         }
         root.children(children)
     }
@@ -221,6 +292,7 @@ impl<S: 'static> ChartView<S> {
         }
         let mut children = vec![self.surface(state, kit, live)];
         children.extend(notes(state, kit));
+        children.extend(signs(state, kit));
         let told = told(state).filter(|_| self.tooltip);
         children.extend(told.map(|told| tooltip(&self.link, state, kit, told)));
         clipped(place, 0.0).children(children)
@@ -237,12 +309,13 @@ impl<S: 'static> ChartView<S> {
             state.plot(),
         )
         .wheel_within(format!("{}{within}", state.key))
+        .y_room(self.y_room)
         .marks(marks(state));
         if live {
             let link = self.link.clone();
             surface = surface.on_input(move |s: &mut S, input, tx| link.input(s, input, tx));
         }
-        let shares = spec.stacking() == Stacking::Shares;
+        let shares = self.percent || spec.stacking() == Stacking::Shares;
         let percent = kit.ext::<ChartMessages>().into_owned();
         if across {
             // A name takes at most the third of the width that the surface leaves it.

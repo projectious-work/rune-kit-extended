@@ -4,8 +4,15 @@ use std::cell::OnceCell;
 use std::collections::BTreeSet;
 
 mod feed;
+mod notes;
+mod overview;
 
 use feed::Following;
+pub use notes::ChartNote;
+pub(super) use notes::NOTE_CHARS;
+use notes::Notes;
+use overview::Overview;
+pub(super) use overview::Part;
 
 use super::window::change_x;
 use crate::model::base::{Id, ModelError};
@@ -36,6 +43,10 @@ pub enum ChartEvent {
     TableToggled(bool),
     /// The user paused a live chart or let it follow its data again.
     FollowChanged(bool),
+    /// The user wrote a note on a value.
+    NoteAdded(ChartNote),
+    /// The user deleted the note of this identity.
+    NoteRemoved(Id),
     /// The user chose a value.
     Activated {
         /// Its series.
@@ -112,6 +123,11 @@ pub struct ChartState {
     plot_size: [f32; 2],
     /// Whether a running drag has moved the viewport; `None` without a drag.
     pub(super) dragging: Option<bool>,
+    /// The small picture of all data, if the chart has one.
+    pub(super) overview: Option<Box<Overview>>,
+    pub(super) notes: Notes,
+    /// Where the pointer is in another chart of the same group, as x.
+    pub(super) shared: Option<f64>,
 }
 
 fn fresh(spec: &ChartSpec, hidden: &BTreeSet<Id>) -> Result<Viewport, ModelError> {
@@ -167,6 +183,9 @@ impl ChartState {
             scale: 1.0,
             plot_size: [0.0, 0.0],
             dragging: None,
+            overview: None,
+            notes: Notes::default(),
+            shared: None,
         };
         state.compute();
         Ok(state)
@@ -179,6 +198,7 @@ impl ChartState {
         self.summary = ChartSummary::of(&self.spec, &self.orders, &self.hidden);
         self.places = Places::of(&self.spec, &self.hidden);
         self.table = OnceCell::new();
+        self.renew_overview();
     }
 
     /// Replaces the chart. The viewport, hidden series, selection and current item stay where
@@ -296,6 +316,26 @@ impl ChartState {
         self.plot.fit_viewport(view);
         self.own_view = self.plot.viewport();
         self.refill(None);
+    }
+
+    /// Whether the x window is the one that the chart chose to show all data.
+    pub(super) fn shows_all(&self) -> bool {
+        self.plot.viewport().x == self.own_view.x
+    }
+
+    /// The x of the present sample nearest to a place, to say where that is; the place itself
+    /// where there is none.
+    pub(super) fn nearest_place(&self, x: f64) -> f64 {
+        if let Some(names) = self.spec.categories() {
+            // The end of a window is the border behind its last category.
+            return x.floor().clamp(0.0, names.len().saturating_sub(1) as f64);
+        }
+        let near = self.nearest(self.shown_numbers(), x);
+        let of = |c: Current| {
+            let number = self.position(&c.series)?;
+            Some(self.spec.all_series()[number].samples.get(c.index)?.x)
+        };
+        near.and_then(of).unwrap_or(x)
     }
 
     /// Whether the series is shown; `false` for an unknown one.

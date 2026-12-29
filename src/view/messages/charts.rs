@@ -28,6 +28,8 @@ macro_rules! texts {
 texts! {
     /// A number of percent, at ticks and values.
     percent: "{value} %",
+    /// The title of the axis of a chart that shows shares.
+    share_axis: "{title} (share)",
     /// A value with its share of the whole.
     with_share: "{value} ({share})",
     /// The sum of a stack in the tooltip.
@@ -52,6 +54,36 @@ texts! {
     with_size: "{value}, {size}",
     /// The third value of a bubble under the title that the host gave.
     size_named: "{title}: {value}",
+    /// The name of the small picture of all data below a chart.
+    overview: "Shown range",
+    /// The names of the parts of the window on it.
+    overview_start: "Start of the shown range",
+    /// The other end.
+    overview_end: "End of the shown range",
+    /// The whole window.
+    overview_window: "Shown range, moved as a whole",
+    /// The name of the list of notes.
+    notes: "Notes",
+    /// The button that begins a note.
+    note_begin: "Add a note to this value",
+    /// What a note is about.
+    note_place: "{series}, {x}",
+    /// The name of the field for a new note.
+    note_new: "Note on {place}",
+    /// What the empty field says.
+    note_hint: "What happened here?",
+    /// The button that keeps a new note.
+    note_add: "Add",
+    /// The button that leaves it.
+    note_cancel: "Cancel",
+    /// The button that deletes a note.
+    note_delete: "Delete note {number}",
+    /// A note in the tooltip and in an announcement.
+    note_line: "Note {number}: {text}",
+    /// Said when a note was added.
+    note_added: "Note {number} added",
+    /// Said when a note was deleted.
+    note_deleted: "Note deleted",
 }
 
 impl KitExt for ChartMessages {

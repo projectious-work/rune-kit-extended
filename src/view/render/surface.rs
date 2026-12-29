@@ -180,14 +180,14 @@ impl<'a> PlotSurface<'a> {
     }
 
     /// The width of the widest y label.
-    #[cfg(feature = "charts-financial")]
+    #[cfg(feature = "charts-core")]
     pub(crate) fn y_label_width(&self, kit: &Kit) -> f32 {
         self.ticked(kit).widest
     }
 
     /// Gives the y labels at least the room of a label this wide, so that the plot areas of
     /// surfaces above each other start at the same place.
-    #[cfg(feature = "charts-financial")]
+    #[cfg(feature = "charts-core")]
     pub(crate) fn y_room(mut self, widest: f32) -> PlotSurface<'a> {
         self.least_left = widest;
         self

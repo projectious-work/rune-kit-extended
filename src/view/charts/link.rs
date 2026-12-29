@@ -5,6 +5,7 @@ use std::rc::Rc;
 
 use rune::{Key, KeyEvent, LiveRegion, Tx};
 
+use super::notes::{NoteMode, line as note_line};
 use super::state::{ChartEvent, ChartState, Step};
 use super::text::Formats;
 use crate::model::base::Id;
@@ -31,6 +32,25 @@ pub(super) struct Link<S> {
     pub(super) row: f32,
     /// What is announced when following begins and when it ends, of the last build.
     pub(super) said: Rc<[String; 2]>,
+    /// What is announced when a note was added and when one was deleted.
+    pub(super) said_note: Rc<[String; 2]>,
+    /// Whether the user can write notes.
+    pub(super) notes: NoteMode,
+    /// What a press without a drag does.
+    pub(super) press: Press,
+    /// What follows after everything that the user did, for charts that belong together.
+    pub(super) after: Option<Rc<dyn Fn(&mut S)>>,
+}
+
+/// What a press on the plot without a drag does.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(super) enum Press {
+    #[default]
+    Nothing,
+    /// It makes the value under it the current one.
+    Pick,
+    /// It also reports that value as chosen.
+    Activate,
 }
 
 impl<S> Clone for Link<S> {
@@ -42,11 +62,22 @@ impl<S> Clone for Link<S> {
             formats: self.formats.clone(),
             row: self.row,
             said: Rc::clone(&self.said),
+            said_note: Rc::clone(&self.said_note),
+            notes: self.notes,
+            press: self.press,
+            after: self.after.clone(),
         }
     }
 }
 
 impl<S: 'static> Link<S> {
+    /// Tells the charts that belong to this one that the user has done something.
+    pub(super) fn done(&self, s: &mut S) {
+        if let Some(after) = &self.after {
+            after(s);
+        }
+    }
+
     pub(super) fn send(&self, s: &mut S, event: ChartEvent, tx: &mut Tx) {
         // An action of the user renews what assistive technology is told.
         (self.get_mut)(s).retell();
@@ -56,7 +87,7 @@ impl<S: 'static> Link<S> {
     }
 
     /// Says once that a live chart follows or pauses now, if it did not before (`LIV-052`).
-    fn switched(&self, s: &mut S, followed: bool, tx: &mut Tx) {
+    pub(super) fn switched(&self, s: &mut S, followed: bool, tx: &mut Tx) {
         let state = (self.get_mut)(s);
         if !state.is_live() || state.follows() == followed {
             return;
@@ -74,7 +105,7 @@ impl<S: 'static> Link<S> {
         self.send(s, ChartEvent::FollowChanged(on), tx);
     }
 
-    fn viewport(&self, s: &mut S, changed: bool, tx: &mut Tx) {
+    pub(super) fn viewport(&self, s: &mut S, changed: bool, tx: &mut Tx) {
         if changed {
             // A user who brought the end of the data back into view follows it again.
             (self.get_mut)(s).back_at_end();
@@ -95,6 +126,7 @@ impl<S: 'static> Link<S> {
         let followed = (self.get)(s).follows();
         self.handle(s, input, tx);
         self.switched(s, followed, tx);
+        self.done(s);
     }
 
     fn handle(&self, s: &mut S, input: PlotInput, tx: &mut Tx) {
@@ -142,6 +174,18 @@ impl<S: 'static> Link<S> {
             }
             _ => state.plot_mut().apply(input),
         };
+        if let PlotInput::Release { at } = input
+            && self.press != Press::Nothing
+            && state.dragging == Some(false)
+            && !state.selecting
+            && state.pick(at)
+            && self.press == Press::Activate
+        {
+            state.dragging = None;
+            self.activate(s, tx);
+            return;
+        }
+        let state = (self.get_mut)(s);
         let ends = matches!(input, PlotInput::Release { .. } | PlotInput::Cancel);
         let dragged = match (&event, ends) {
             (_, true) => state.dragging.take() == Some(true),
@@ -165,6 +209,7 @@ impl<S: 'static> Link<S> {
         let changed = (self.get_mut)(s).zoom(factor, at_current);
         self.viewport(s, changed, tx);
         self.switched(s, followed, tx);
+        self.done(s);
     }
 
     pub(super) fn show_all(&self, s: &mut S, tx: &mut Tx) {
@@ -176,6 +221,7 @@ impl<S: 'static> Link<S> {
         if !changed && !followed && (self.get)(s).follows() {
             self.send(s, ChartEvent::FollowChanged(true), tx);
         }
+        self.done(s);
     }
 
     pub(super) fn toggle_series(&self, s: &mut S, series: &Id, tx: &mut Tx) {
@@ -207,6 +253,10 @@ impl<S: 'static> Link<S> {
             &messages.chart_point,
             &[("series", &item.series.title), ("x", &x), ("value", &value)],
         );
+        let notes = state.notes_on(&item.series.id, item.sample.x);
+        let text = notes.fold(text, |all, (number, note)| {
+            format!("{all}. {}", note_line(more, number, note))
+        });
         tx.announce(text, LiveRegion::Polite);
     }
 
@@ -279,6 +329,14 @@ impl<S: 'static> Link<S> {
             self.toggle_follow(s, tx);
             return true;
         }
+        if let Key::Text(c) = &event.key
+            && c.eq_ignore_ascii_case("n")
+            && self.notes == NoteMode::Edit
+            && !(self.get)(s).shows_table()
+        {
+            self.begin_note(s, tx);
+            return true;
+        }
         if (self.get)(s).shows_table() {
             return self.table_key(s, &event.key, tx);
         }
@@ -286,6 +344,7 @@ impl<S: 'static> Link<S> {
         let used = self.chart_key(s, event, messages, tx);
         // Stepping or panning out of the window pauses.
         self.switched(s, followed, tx);
+        self.done(s);
         used
     }
 
