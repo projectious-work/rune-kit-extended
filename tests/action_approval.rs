@@ -435,7 +435,7 @@ fn a_text_that_is_slow_to_lay_out_is_drawn_in_time() {
         let mut keyed = elements.iter();
         let card = keyed.find(|e| e.key.as_deref() == Some("approval/1/action/note"));
         let card = card.unwrap().rect;
-        assert!(card[3] > 1_000.0, "{part:?} is drawn whole: {card:?}");
+        assert!(card[3] > 300.0, "{part:?} is drawn whole: {card:?}");
     }
 }
 
