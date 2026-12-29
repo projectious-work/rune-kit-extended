@@ -1128,6 +1128,25 @@ fn a_decided_conflict_disappears() {
 }
 
 #[test]
+fn the_movements_show_what_changed() {
+    let mut rt = tall_page("states");
+    let top = |rt: &Runtime<Gallery>, id: &str| {
+        let key = format!("pat/motion/step/{id}");
+        rt.presented(&key).unwrap().0[1]
+    };
+    assert!(top(&rt, "pack") < top(&rt, "label"));
+    click(&mut rt, "pat/motion/order");
+    for _ in 0..40 {
+        rt.frame(1.0 / 60.0);
+    }
+    assert!(top(&rt, "pack") > top(&rt, "collect"));
+    click(&mut rt, "pat/motion/open");
+    assert!(!tree(&rt).contains("The parcel weighs"));
+    click(&mut rt, "pat/motion/save");
+    assert!(tree(&rt).contains("Order of steps saved"));
+}
+
+#[test]
 fn an_access_ends_only_when_the_host_says_so() {
     let mut rt = tall_page("states");
     assert!(tree(&rt).contains("Active accesses: 2. Orders 2026, Packing helper"));
@@ -1365,6 +1384,10 @@ fn the_pictures_of_the_shell() {
             rt.invalidate();
             settle(&mut rt);
             save(&mut rt, "access");
+            rt.state.open_address("states/motion");
+            rt.invalidate();
+            settle(&mut rt);
+            save(&mut rt, "motion");
             rt.state.open_address("commands");
             rt.invalidate();
             settle(&mut rt);

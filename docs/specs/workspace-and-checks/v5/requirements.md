@@ -31,8 +31,8 @@ as in `rune-kit-extended-architecture@v7`. **Source file** means a file ending i
 - **WSC-028** While a feature of the catalog is announced, as `announced` defines, the fitness functions SHALL NOT report that
   it, its modules or its dependencies are missing. When a part of it exists, `WSC-002`, `WSC-004`, `WSC-005` and `WSC-006` SHALL
   hold for the whole feature.
-- **WSC-029** The compatibility check, `one-rune-revision`, `no-unsafe` and the lints of `lints` SHALL hold for each companion package too.
-  A companion package MAY use what `no-ambient-access` forbids only if it is an adapter.
+- **WSC-029** `one-rune-revision`, `no-unsafe`, `build-settings` and the lints of `lints` SHALL hold for each companion package, as
+  `companion_packages` and the rules of `fitness` describe. `no-ambient-access` SHALL hold for each one that is no adapter.
 - **WSC-007** `src/lib.rs` SHALL contain `#![forbid(unsafe_code)]`, declare the modules `model` and
   `view`, and re-export `rune` and `rune_kit` under those names. It SHALL contain no other public item.
 - **WSC-008** The lint settings of `lints` SHALL be in the manifest and in `clippy.toml`.

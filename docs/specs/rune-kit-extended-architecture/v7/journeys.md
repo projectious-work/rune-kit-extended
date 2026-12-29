@@ -182,9 +182,10 @@ Each journey is observable; the cited requirements make it testable.
 2. Replace one text of a new module: all others keep their default (`RKA-097`).
 3. Zoom a chart with two fingers and with the wheel: both report the same change of the viewport (`RKA-098`).
 4. Give a table 360 points in a wide window: it takes its narrow layout (`RKA-099`).
-5. Run the type check for iOS and Android with all features: it passes (`RKA-100`).
+5. Run `cargo xtask platform`: the type checks for iOS and Android are among its steps and pass (`RKA-100`).
 6. Connect the SQLite adapter and filter for the text `'; DROP TABLE x`: the table still exists, and a column that the host did not
-   name is refused (`RKA-101`, `RKA-102`).
+   name is refused (`RKA-102`).
+7. Let the server refuse the credentials: neither the error nor its debug text contains them (`RKA-101`).
 
 ## Verification
 

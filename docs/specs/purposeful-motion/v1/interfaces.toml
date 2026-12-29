@@ -1,0 +1,36 @@
+# Interface catalog of purposeful-motion (feature v1).
+catalog_version = 1
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v7/interfaces.toml"
+
+[module]
+id = "view.patterns"
+feature = "patterns"
+type = "Motion::of(&Kit), a value that is copied"
+
+[[movement]]
+name = "appear(el)"
+question = "Where did this come from?"
+effect = "a fade with a rise of space.related; leaving is a fade only"
+duration = "standard; leaving micro"
+curve = "enter; leaving leave"
+[[movement]]
+name = "swap(el)"
+question = "Is this another content?"
+effect = "a fade; the caller gives each content its own key"
+duration = "standard; leaving micro"
+curve = "enter; leaving leave"
+[[movement]]
+name = "unfold(el, open)"
+question = "What belongs to this?"
+effect = "the height between nothing and that of the content"
+duration = "expand"
+curve = "enter while it opens, leave while it closes"
+[[movement]]
+name = "travel(el)"
+question = "Where did it go?"
+effect = "from the old place to the new one; the caller keeps the key"
+duration = "standard"
+curve = "enter"
+
+[stories]
+ids = ["patterns.motion.unfold"]
