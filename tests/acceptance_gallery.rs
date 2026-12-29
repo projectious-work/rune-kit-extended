@@ -36,13 +36,13 @@
 #[path = "../examples/gallery/app.rs"]
 mod app;
 
-use app::Gallery;
+use app::{Gallery, Page};
 use rune_kit_extended::rune::rune_json::Value as Json;
 use rune_kit_extended::rune::{Color, ElementInfo, Env, Key, KeyEvent, Mods, Runtime};
 use rune_kit_extended::rune_kit::Kit;
 use serde_json::Value;
 
-const PAGES: [(&str, &str); 35] = [
+const PAGES: [(&str, &str); 73] = [
     ("start", "Start"),
     ("workbench", "Customers"),
     ("analytics", "Analytics"),
@@ -74,6 +74,44 @@ const PAGES: [(&str, &str); 35] = [
     ("board", "Board"),
     ("network", "Network"),
     ("capacity", "Capacity"),
+    ("rune-form", "Form"),
+    ("rune-settings", "Settings"),
+    ("rune-dashboard", "Dashboard"),
+    ("rune-article", "Article"),
+    ("rune-brand", "Brand"),
+    ("rune-icons", "Icons"),
+    ("rune-svg", "SVG"),
+    ("rune-images", "Images"),
+    ("rune-motion", "Motion"),
+    ("rune-metrics", "Control sizes"),
+    ("rune-buttons", "Buttons"),
+    ("rune-icon-buttons", "Icon buttons"),
+    ("rune-text-fields", "Text fields"),
+    ("rune-text-areas", "Text areas"),
+    ("rune-choices", "Checkboxes and radios"),
+    ("rune-switches", "Switches"),
+    ("rune-selects", "Selects"),
+    ("rune-numbers", "Sliders and numbers"),
+    ("rune-dates", "Dates"),
+    ("rune-colors", "Colors"),
+    ("rune-tabs", "Tabs and segments"),
+    ("rune-menus", "Menus"),
+    ("rune-trees", "Sidebars and trees"),
+    ("rune-scrolling", "Panes and scrolling"),
+    ("rune-messages", "Messages"),
+    ("rune-progress", "Progress"),
+    ("rune-badges", "Badges and keys"),
+    ("rune-dialogs", "Dialogs"),
+    ("rune-popovers", "Popovers and tooltips"),
+    ("rune-tables", "Tables"),
+    ("rune-charts", "Charts"),
+    ("rune-lists", "Lists"),
+    ("rune-cards", "Cards and sections"),
+    ("rune-markdown", "Markdown"),
+    ("rune-diagrams", "Diagrams"),
+    ("rune-code", "Code and differences"),
+    ("rune-text", "Text"),
+    ("rune-keyboard", "Keyboard and screen readers"),
     ("overview", "Build and computer"),
     ("plot", "Plot trial"),
     ("video", "Video"),
@@ -138,7 +176,7 @@ fn settle(rt: &mut Rt) {
 }
 
 /// Tall enough that every line of the navigation is inside the window.
-const HEIGHT: f32 = 1400.0;
+const HEIGHT: f32 = 3500.0;
 /// Tall enough that every scene of the plot page is laid out inside the window.
 const PLOT_HEIGHT: f32 = 4000.0;
 
@@ -274,14 +312,16 @@ fn selected_page(rt: &Rt) -> Vec<String> {
 }
 
 fn assert_only_page(rt: &Rt, id: &str, title: &str) {
-    assert!(element(rt, &format!("page/{id}")).is_some(), "page/{id}");
-    let others = PAGES.iter().filter(|p| p.0 != id);
-    for (other, _) in others {
-        assert!(
-            element(rt, &format!("page/{other}")).is_none(),
-            "page/{other} beside {id}"
-        );
-    }
+    let all = rt.elements();
+    let keys = all
+        .iter()
+        .filter(|e| !e.exiting)
+        .filter_map(|e| e.key.as_deref());
+    let open: Vec<&str> = keys
+        .filter_map(|key| key.strip_prefix("page/"))
+        .filter(|key| PAGES.iter().any(|p| p.0 == *key))
+        .collect();
+    assert_eq!(open, [id]);
     assert!(
         names(rt, "region").iter().any(|n| n == title),
         "region {title}"
@@ -508,15 +548,37 @@ fn tab_to(rt: &mut Rt, wanted: impl Fn(&str) -> bool) {
     panic!("Tab did not reach the element");
 }
 
+/// The gallery in a usual window with the page open and the keyboard on its line.
+fn keyboard_on(page: usize) -> Rt {
+    let mut rt = gallery_of(800.0);
+    let id = PAGES[page].0;
+    rt.state.set_page(Page::from_id(id).expect("a page"));
+    rt.invalidate();
+    settle(&mut rt);
+    let line = format!("nav/{id}");
+    tab_to(&mut rt, |k| k == line);
+    rt
+}
+
 #[test]
-fn gal009_up_and_down_reach_every_page_by_keyboard_alone() {
-    let mut rt = gallery();
-    tab_to(&mut rt, |k| k.starts_with("nav/"));
-    for (id, title) in &PAGES[1..] {
+fn gal009_down_reaches_every_page_by_keyboard_alone() {
+    let mut rt = keyboard_on(0);
+    for (at, (id, title)) in PAGES.iter().enumerate().skip(1) {
+        if at % WALK == 0 {
+            rt = keyboard_on(at - 1);
+        }
         move_to(&mut rt, Key::Down, id);
         assert_only_page(&rt, id, title);
     }
-    for (id, title) in PAGES[..PAGES.len() - 1].iter().rev() {
+}
+
+#[test]
+fn gal009_up_reaches_every_page_by_keyboard_alone() {
+    let mut rt = keyboard_on(PAGES.len() - 1);
+    for (at, (id, title)) in PAGES[..PAGES.len() - 1].iter().enumerate().rev() {
+        if at % WALK == 0 {
+            rt = keyboard_on(at + 1);
+        }
         move_to(&mut rt, Key::Up, id);
         assert_only_page(&rt, id, title);
     }
@@ -526,7 +588,7 @@ fn gal009_up_and_down_reach_every_page_by_keyboard_alone() {
 /// that the next page is `id`.
 fn move_to(rt: &mut Rt, key: Key, id: &str) {
     let before = rt.state.page();
-    for _ in 0..10 {
+    for _ in 0..30 {
         press(rt, key.clone(), false);
         if rt.state.page() != before {
             break;
@@ -534,7 +596,7 @@ fn move_to(rt: &mut Rt, key: Key, id: &str) {
     }
     // Up from the first example below a page reaches the page itself.
     if rt.state.example().is_some() {
-        for _ in 0..10 {
+        for _ in 0..30 {
             press(rt, key.clone(), false);
             if rt.state.example().is_none() {
                 break;

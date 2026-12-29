@@ -7,6 +7,9 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Theme: the feature `theme-projectious` offers the look of projectious.work, with values also for distances, charts and plans.
+- Gallery: a list in the title bar changes the theme, with a search and samples of the colors. It offers the look of
+  projectious.work and all color themes. All of Rune's own standard components are there too, 214 examples on 38 pages.
 - A dashboard panel can fill the whole dashboard: with the new button in its header, a double click on the header or
   Alt+Enter. The same ways and Escape bring all panels back, with every divider and scroll position as before.
   `DashboardState::maximize` does it from the application, and `DashboardEvent::MaximizedChanged` reports it. `Messages`
@@ -49,7 +52,8 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `DocumentLimits::diagram_bytes`: with the feature `diagrams`, a document with a longer Mermaid diagram is refused
   before it is laid out.
 - Diagram and graph views (feature `diagrams`): `DiagramView` draws Mermaid text with limits,
-  zoom, pan and fit and shows the text with the reason where it cannot be drawn; `GraphView` shows nodes and links
+  zoom, pan and fit and shows the text with the reason where it cannot be drawn (an application for the browser also
+  serves `mermaid.wasm`, see the documentation of `DiagramView`); `GraphView` shows nodes and links
   at the host's positions, with selection, a walk along links by keyboard and a list of the nodes.
 - Delivery charts (`charts-statistical`): burn-down, burn-up, cumulative flow, cycle time and throughput from plain
   records of work items, with a report of the records that were left out.
