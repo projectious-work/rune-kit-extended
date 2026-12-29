@@ -23,6 +23,7 @@ mod field_frame;
 mod file_drop;
 mod form;
 mod history;
+mod inputs;
 mod inspector;
 mod kanban;
 mod motion;
@@ -52,14 +53,24 @@ pub use connection::{ConnectionState, ConnectionStatus};
 #[cfg(feature = "stories")]
 pub(super) use file_drop::story_files;
 pub use file_drop::{FileDrop, FileDropEvent, FileDropState};
-#[cfg(feature = "stories")]
-pub(super) use form::story_form;
 pub use form::{Form, FormEdits};
+#[cfg(feature = "stories")]
+pub(super) use form::{story_fields, story_form, story_groups};
 #[cfg(feature = "stories")]
 pub(super) use history::story_history;
 pub use history::{
     VersionComparison, VersionHistory, VersionHistoryEvent, VersionHistoryState, VersionLimits,
 };
+#[cfg(feature = "stories")]
+pub(super) use inputs::story_records;
+#[cfg(feature = "special-inputs")]
+pub use inputs::{
+    Barcode, CodeDraft, CodeEvent, CodeInput, MaskDraft, MaskEvent, MaskedInput, Rating,
+    RatingValue, SignatureDraft, SignaturePad, SignatureValue,
+};
+pub use inputs::{RecordDraft, RecordEvent, RecordPicker};
+#[cfg(all(feature = "special-inputs", feature = "stories"))]
+pub(super) use inputs::{story_barcodes, story_codes, story_rating, story_signature};
 #[cfg(feature = "stories")]
 pub(super) use inspector::story_inspector;
 pub use inspector::{PropertyInspector, PropertyInspectorEvent, PropertyInspectorState};

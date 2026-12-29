@@ -67,6 +67,7 @@ pub(super) fn stories() -> Vec<Story> {
         ..story("patterns.kanban.board", "KanbanBoard", "board", kanban)
     });
     all.extend(inputs());
+    all.extend(super::inputs::stories());
     all
 }
 

@@ -289,7 +289,7 @@ impl Page {
             Page::Analytics => about("analytics", "Analytics", &shell::SIDEBAR, "Orders in a grid that filters two charts."),
             Page::Project => about("project", "Project", &shell::SIDEBAR, "A plan, the work of its people and the properties of a task."),
             Page::Report => about("report", "Report", &shell::SIDEBAR, "A document whose text, chart and plan follow two assumptions."),
-            Page::Forms => about("forms", "Forms", &glyphs::CIRCLE_CHECK, "A form with rules, and single inputs for numbers, tags, lists, folders and files."),
+            Page::Forms => about("forms", "Forms", &glyphs::CIRCLE_CHECK, "Forms with rules and repeated lines, in English and German, and inputs for numbers, lists, files, codes and signatures."),
             Page::Properties => about("properties", "Properties", &shell::INSPECTOR, "The settings of one part or of several at once."),
             Page::Navigation => about("navigation", "Navigation", &glyphs::ARROW_RIGHT, "Ways through a path, through steps and through long lists."),
             Page::Commands => about("commands", "Command palette", &glyphs::KEYBOARD, "Every command in one searchable list."),

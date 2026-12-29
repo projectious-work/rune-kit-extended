@@ -1,0 +1,22 @@
+# Interface catalog of barcodes (feature v1). Additive to the catalog of the architecture.
+catalog_version = 1
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v7/interfaces.toml"
+
+[model]
+module = "model.form"
+feature = "special-inputs"
+functions = ["qr_code(text, QrLevel) -> Result<BarcodeModules, CodeError>", "linear_code(LinearKind, text) -> Result<BarcodeModules, CodeError>"]
+QrLevel = "Low, Medium, Quartile, High"
+LinearKind = "Code128, Code39, Ean13, Ean8, UpcA"
+BarcodeModules = "width(), height() (1 for bars), quiet_zone(), text(), is_dark(x, y), rects() -> Vec<[usize; 4]>"
+
+[view]
+module = "view.patterns"
+Barcode = "Barcode::new(label, &BarcodeModules).module(points).text(bool).build(&Kit)"
+
+[tokens]
+module = "view.tokens"
+CodeTokens = "ink, paper; black and white in every theme"
+
+[stories]
+ids = ["patterns.barcode.default"]

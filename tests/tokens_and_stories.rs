@@ -502,6 +502,7 @@ fn plv_each_planning_view_has_a_story() {
 fn tcs014_the_list_is_in_the_order_of_the_features() {
     let order = [
         "patterns",
+        "special-inputs",
         "workbench",
         "data-grid",
         "charts-core",
@@ -514,7 +515,6 @@ fn tcs014_the_list_is_in_the_order_of_the_features() {
         "embeds",
         "export",
         "charts-special",
-        "special-inputs",
         "mobile",
         "node-editor",
         "maps",

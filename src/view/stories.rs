@@ -10,6 +10,8 @@ mod design;
 #[cfg(feature = "diagrams")]
 mod diagrams;
 #[cfg(feature = "patterns")]
+mod inputs;
+#[cfg(feature = "patterns")]
 mod patterns;
 #[cfg(feature = "planning")]
 mod planning;
@@ -65,8 +67,9 @@ pub struct Story {
 
 /// The features in the order of the architecture catalog.
 #[cfg(feature = "patterns")]
-const ORDER: [&str; 11] = [
+const ORDER: [&str; 12] = [
     "patterns",
+    "special-inputs",
     "workbench",
     "data-grid",
     "charts-core",

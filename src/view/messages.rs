@@ -8,8 +8,15 @@ use rune_kit::{Kit, KitExt};
 #[cfg(feature = "planning")]
 use crate::model::time::Weekday;
 
+mod german;
+#[cfg(feature = "patterns")]
+mod inputs;
 #[cfg(feature = "workbench")]
 mod workbench;
+
+pub use german::{german, german_label};
+#[cfg(feature = "patterns")]
+pub use inputs::{DateStyle, InputMessages};
 #[cfg(feature = "workbench")]
 pub use workbench::WorkbenchMessages;
 

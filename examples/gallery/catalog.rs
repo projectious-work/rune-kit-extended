@@ -5,8 +5,8 @@ use rune_kit_extended::rune_kit::{Callout, Kit};
 
 use super::pages::Page;
 use super::{
-    Gallery, access, approval, charts, delivery, diagrams, inputs, inspector, live_demo, motion,
-    overview, patterns, shares, statistics, versions, video_view,
+    Gallery, access, approval, charts, delivery, diagrams, entries, inputs, inspector, live_demo,
+    motion, overview, patterns, shares, statistics, versions, video_view,
 };
 
 /// One example of a page.
@@ -65,6 +65,12 @@ const FORMS: &[Example] = &[
     example("transfer", "Two lists", inputs::transfer),
     example("tree", "Tree", inputs::tree),
     example("files", "Files", inputs::files),
+    example("invoice", "Invoice with lines", entries::invoice_form),
+    example("records", "Customer", entries::records),
+    example("rating", "Rating", entries::rating),
+    example("codes", "Account and code", entries::codes),
+    example("signature", "Signature", entries::signature),
+    example("barcodes", "Codes to scan", entries::codes_to_scan),
 ];
 const DELIVERY: &[Example] = &[
     example("burn-down", "Burn-down", delivery::burn_down),

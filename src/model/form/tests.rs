@@ -240,3 +240,46 @@ fn set_initial_reports_that_an_open_check_is_void() {
     let cancelled = format!("{:?}", FormOutput::Cancelled { request_id: id });
     assert!(told.contains(&cancelled), "{told}");
 }
+
+#[test]
+fn frm050_only_whole_days_of_the_calendar_are_dates() {
+    let mut form = FormState::new(vec![FieldSpec::new("day", "Day", FieldKind::Date)]).unwrap();
+    for (day, good) in [
+        ("", true),
+        ("2026-12-29", true),
+        ("2024-02-29", true),
+        ("2000-02-29", true),
+        ("2026-02-29", false),
+        ("1900-02-29", false),
+        ("2026-04-31", false),
+        ("2026-13-01", false),
+        ("2026-00-10", false),
+        ("2026-01-00", false),
+        ("2026-1-1", false),
+        ("2026-12-?", false),
+        ("2026/12/29", false),
+        ("２026-12-2", false),
+        ("tomorrow", false),
+    ] {
+        let _ = form.set("day", text(day));
+        let wanted = (!good).then_some(FieldError::IncompleteDate);
+        assert_eq!(form.error("day"), wanted, "{day}");
+    }
+}
+
+#[test]
+fn frm052_a_list_takes_its_options_only() {
+    let option = ChoiceOption {
+        id: Id::new("a"),
+        label: "A".into(),
+    };
+    let spec = FieldSpec::new("list", "List", FieldKind::List(vec![option]));
+    let mut form = FormState::new(vec![spec]).unwrap();
+    let _ = change(&mut form, "list", choice("b"));
+    assert_eq!(
+        form.field("list").unwrap().value(),
+        &FieldValue::Choice(None)
+    );
+    let _ = change(&mut form, "list", choice("a"));
+    assert!(form.field("list").unwrap().touched());
+}

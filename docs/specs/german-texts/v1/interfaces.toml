@@ -1,0 +1,13 @@
+# Interface catalog of german-texts (feature v1). Additive to the catalog of the architecture.
+catalog_version = 1
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v7/interfaces.toml"
+
+[messages]
+module = "view.messages"
+functions = ["german(Kit) -> Kit", "german_label(rune::Label) -> Option<String>, for rune::set_labels"]
+Messages = "Messages::german()"
+InputMessages = "InputMessages::german()"
+WorkbenchMessages = "WorkbenchMessages::german()"
+Locale = "Locale::german(): decimal ',', group '.', weeks from Monday"
+DateStyle = "DateStyle::german(): day, month, year with points"
+features = "german, german_label and Messages always; Locale with patterns or planning; InputMessages and DateStyle with patterns; WorkbenchMessages with workbench"

@@ -3,7 +3,7 @@
 use std::fmt;
 use std::sync::Arc;
 
-use super::state::FieldState;
+use super::state::{FieldState, Row};
 use crate::model::base::Id;
 
 /// The value of a field. Its debug output leaves typed text out, which may be a secret.
@@ -59,48 +59,139 @@ pub enum FieldKind {
     Secret,
     /// Yes or no.
     Flag,
-    /// One of a few options.
+    /// One of a few options, all in view.
     Choice(Vec<ChoiceOption>),
+    /// One of several options, in a list that opens.
+    List(Vec<ChoiceOption>),
+    /// Several lines of text.
+    Lines,
+    /// A day. Its value is a text `YYYY-MM-DD`; any other text is a date that is not complete.
+    Date,
 }
 
 impl FieldKind {
     /// The value of an empty field of this kind.
     pub(super) fn empty(&self) -> FieldValue {
         match self {
-            FieldKind::Text | FieldKind::Secret => FieldValue::Text(String::new()),
+            FieldKind::Text | FieldKind::Secret | FieldKind::Lines | FieldKind::Date => {
+                FieldValue::Text(String::new())
+            }
             FieldKind::Flag => FieldValue::Flag(false),
-            FieldKind::Choice(_) => FieldValue::Choice(None),
+            FieldKind::Choice(_) | FieldKind::List(_) => FieldValue::Choice(None),
         }
     }
 
     /// Whether the value fits the kind.
     pub(super) fn takes(&self, value: &FieldValue) -> bool {
         match (self, value) {
-            (FieldKind::Text | FieldKind::Secret, FieldValue::Text(_))
+            (
+                FieldKind::Text | FieldKind::Secret | FieldKind::Lines | FieldKind::Date,
+                FieldValue::Text(_),
+            )
             | (FieldKind::Flag, FieldValue::Flag(_))
-            | (FieldKind::Choice(_), FieldValue::Choice(None)) => true,
-            (FieldKind::Choice(options), FieldValue::Choice(Some(id))) => {
-                options.iter().any(|option| option.id == *id)
-            }
+            | (FieldKind::Choice(_) | FieldKind::List(_), FieldValue::Choice(None)) => true,
+            (
+                FieldKind::Choice(options) | FieldKind::List(options),
+                FieldValue::Choice(Some(id)),
+            ) => options.iter().any(|option| option.id == *id),
             _ => false,
         }
     }
 
     /// Whether the value is typed, so that leaving the field, not each change, ends the input.
     pub(super) fn is_typed(&self) -> bool {
-        matches!(self, FieldKind::Text | FieldKind::Secret)
+        matches!(
+            self,
+            FieldKind::Text | FieldKind::Secret | FieldKind::Lines | FieldKind::Date
+        )
+    }
+
+    /// The error that the kind itself finds in a value that is not empty, before any rule.
+    pub(super) fn check(&self, value: &FieldValue) -> Option<FieldError> {
+        match (self, value) {
+            (FieldKind::Date, FieldValue::Text(text)) if !is_day(text) => {
+                Some(FieldError::IncompleteDate)
+            }
+            _ => None,
+        }
     }
 }
 
-/// The values that a custom rule or condition may read: those of the visible fields.
-#[derive(Clone, Copy)]
-pub struct Values<'a>(pub(super) &'a [FieldState]);
+/// Whether the text is a day of the calendar, written `YYYY-MM-DD`. It stands here because
+/// `model.time` is not compiled with `patterns` alone.
+fn is_day(text: &str) -> bool {
+    let bytes = text.as_bytes();
+    let digits = |range: std::ops::Range<usize>| {
+        let part = bytes.get(range)?;
+        let whole = part.iter().all(u8::is_ascii_digit);
+        whole.then(|| part.iter().fold(0, |n, d| n * 10 + u32::from(d - b'0')))
+    };
+    let marks = bytes.len() == 10 && bytes[4] == b'-' && bytes[7] == b'-';
+    let (Some(year), Some(month), Some(day), true) =
+        (digits(0..4), digits(5..7), digits(8..10), marks)
+    else {
+        return false;
+    };
+    let leap = year % 4 == 0 && (year % 100 != 0 || year % 400 == 0);
+    let last = match month {
+        1 | 3 | 5 | 7 | 8 | 10 | 12 => 31,
+        4 | 6 | 9 | 11 => 30,
+        2 if leap => 29,
+        2 => 28,
+        _ => return false,
+    };
+    (1..=last).contains(&day)
+}
 
-impl Values<'_> {
+/// The values that a custom rule or condition may read: those of the visible fields. In a row of a
+/// group, the fields of that row are found by their short identity.
+#[derive(Clone, Copy)]
+pub struct Values<'a> {
+    fields: &'a [FieldState],
+    row: Option<&'a Row>,
+}
+
+impl<'a> Values<'a> {
+    pub(super) fn of(fields: &'a [FieldState]) -> Values<'a> {
+        Values { fields, row: None }
+    }
+
+    /// The values as the field `field` reads them.
+    pub(super) fn seen_by(fields: &'a [FieldState], field: &'a FieldState) -> Values<'a> {
+        Values {
+            fields,
+            row: field.row(),
+        }
+    }
+
     /// The value of a visible field.
-    pub fn get(&self, id: &str) -> Option<&FieldValue> {
-        let field = self.0.iter().find(|f| f.spec().id.as_str() == id);
+    pub fn get(&self, id: &str) -> Option<&'a FieldValue> {
+        let beside = |f: &&FieldState| {
+            let own = f.row();
+            own.is_some() && own == self.row && f.short_id().as_str() == id
+        };
+        let mut fields = self.fields.iter();
+        let field = self
+            .row
+            .and_then(|_| self.fields.iter().find(beside))
+            .or_else(|| fields.find(|f| f.spec().id.as_str() == id));
         field.filter(|f| f.visible()).map(FieldState::value)
+    }
+
+    /// The rows of a visible group in order, each with the values of its fields. A rule can add
+    /// them up.
+    pub fn rows(&self, group: &str) -> Vec<Values<'a>> {
+        let mut out: Vec<Values<'a>> = Vec::new();
+        for field in self.fields {
+            let row = field.row().filter(|r| r.group.as_str() == group);
+            if row.is_some() && out.last().is_none_or(|last| last.row != row) {
+                out.push(Values {
+                    fields: self.fields,
+                    row,
+                });
+            }
+        }
+        out
     }
 
     /// The text of a visible field, or the empty text.
@@ -141,6 +232,8 @@ pub enum FieldError {
         /// The field with the earliest allowed date.
         other: Id,
     },
+    /// Some parts of a date are missing, or no calendar has the day.
+    IncompleteDate,
     /// The text of a custom rule.
     Custom(String),
     /// The text of a check or of the host.
@@ -189,6 +282,15 @@ impl Rule {
 
     /// The other field that the rule reads.
     pub(super) fn other(&self) -> Option<&Id> {
+        match self {
+            Rule::SameAs(other) => Some(other),
+            #[cfg(any(feature = "charts-core", feature = "data-grid", feature = "planning"))]
+            Rule::NotBefore(other) => Some(other),
+            _ => None,
+        }
+    }
+
+    pub(super) fn other_mut(&mut self) -> Option<&mut Id> {
         match self {
             Rule::SameAs(other) => Some(other),
             #[cfg(any(feature = "charts-core", feature = "data-grid", feature = "planning"))]
@@ -285,6 +387,13 @@ impl Condition {
     }
 
     pub(super) fn other(&self) -> Option<&Id> {
+        match self {
+            Condition::Is(id, _) | Condition::IsNot(id, _) => Some(id),
+            Condition::Custom(..) => None,
+        }
+    }
+
+    pub(super) fn other_mut(&mut self) -> Option<&mut Id> {
         match self {
             Condition::Is(id, _) | Condition::IsNot(id, _) => Some(id),
             Condition::Custom(..) => None,
