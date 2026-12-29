@@ -5,6 +5,9 @@ tagline: "Higher-level, brand-independent UI components and data visualization f
 cta:
   - label: Getting started
     href: /docs/getting-started/
+  - label: Try the gallery
+    href: /gallery/
+    variant: secondary
   - label: View on GitHub
     href: https://github.com/projectious-work/rune-kit-extended
     variant: secondary
@@ -26,6 +29,8 @@ says what is complete, partial or planned.
 {{< card title="UI patterns and forms" subtitle="Validated forms, property inspector, pagination and a command palette." link="/docs/scope/#capability-areas" icon="forms" >}}
 {{< card title="Any theme" subtitle="Typed design tokens with neutral defaults. A theme overrides them without a fork." link="/docs/architecture/#design-tokens" icon="palette" >}}
 {{< /cards >}}
+
+The [gallery](gallery.md) shows them in your browser, without installing anything.
 
 ## Built on Rune Kit, not instead of it
 

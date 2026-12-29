@@ -6,6 +6,7 @@ icon: book
 ---
 
 This page describes v0.1.0. To start with an example, see [Getting started](getting-started.md).
+The [gallery](../gallery.md) shows the components in your browser.
 
 ## Cargo features
 

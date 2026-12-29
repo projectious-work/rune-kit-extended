@@ -25,6 +25,9 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Gallery: every page with components of this library carries the mark "Extended" and a sentence that says what it adds to
   Rune. The search finds these pages by that word.
 - `scripts/check-licenses.sh` checks the licenses of all dependencies against the company table.
+- The documentation site has the gallery, to try every component in the browser. Its pages link to the matching
+  examples.
+- The browser build of the gallery contains the notices and license texts of all third-party parts.
 - `AccessList` and `AccessSummary` (feature `patterns`): what the application can reach, such as folders, services and
   agents, with a button to end each active access, and one line of it for a status bar.
 - Pivot tables (`data-grid`): a model that totals the host's rows by fields on rows and columns, a view with both
