@@ -20,4 +20,4 @@
 | `CHE-020`, `CHE-021` | test | `tests/chart_export.rs`, `tests/gallery_output.rs` |
 | `CHE-030` to `CHE-032` | test | `tests/chart_export.rs` |
 | `CHE-033` | test | Unit tests of the picture; the file read by Pillow |
-| all | demonstration | The page `export` of the gallery |
+| `CHE-002`, `CHE-020`, `CHE-030` | demonstration | The page `export` of the gallery |
