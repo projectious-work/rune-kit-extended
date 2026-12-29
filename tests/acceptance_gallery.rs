@@ -42,7 +42,7 @@ use rune_kit_extended::rune::{Color, ElementInfo, Env, Key, KeyEvent, Mods, Runt
 use rune_kit_extended::rune_kit::Kit;
 use serde_json::Value;
 
-const PAGES: [(&str, &str); 34] = [
+const PAGES: [(&str, &str); 35] = [
     ("start", "Start"),
     ("workbench", "Customers"),
     ("analytics", "Analytics"),
@@ -53,6 +53,7 @@ const PAGES: [(&str, &str); 34] = [
     ("navigation", "Navigation"),
     ("commands", "Command palette"),
     ("states", "States and notices"),
+    ("approvals", "Agent actions"),
     ("versions", "Version history"),
     ("data-grid", "Local data grid"),
     ("data-grid-remote", "Remote data grid"),
@@ -80,7 +81,7 @@ const PAGES: [(&str, &str); 34] = [
 ];
 const PLANNED: [(&str, &str); 1] = [("scenes", "F-49, F-50, F-51, F-52, F-53, F-54")];
 /// The areas that have a component: the notice of `planned_notice` is gone.
-const BUILT: [&str; 28] = [
+const BUILT: [&str; 29] = [
     "workbench",
     "analytics",
     "project",
@@ -90,6 +91,7 @@ const BUILT: [&str; 28] = [
     "navigation",
     "commands",
     "states",
+    "approvals",
     "versions",
     "data-grid",
     "data-grid-remote",
@@ -136,7 +138,7 @@ fn settle(rt: &mut Rt) {
 }
 
 /// Tall enough that every line of the navigation is inside the window.
-const HEIGHT: f32 = 1360.0;
+const HEIGHT: f32 = 1400.0;
 /// Tall enough that every scene of the plot page is laid out inside the window.
 const PLOT_HEIGHT: f32 = 4000.0;
 
