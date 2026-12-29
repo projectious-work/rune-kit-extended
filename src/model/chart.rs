@@ -7,6 +7,8 @@
 //! gave, whatever position the chart draws it at (`CHT-008`).
 
 #[cfg(feature = "charts-statistical")]
+mod days;
+#[cfg(feature = "charts-statistical")]
 mod delivery;
 mod facts;
 #[cfg(feature = "charts-financial")]
@@ -24,6 +26,8 @@ mod stack;
 mod statistical;
 mod trend;
 
+#[cfg(feature = "charts-statistical")]
+pub use days::DayValues;
 #[cfg(feature = "charts-statistical")]
 pub use delivery::{
     Audit, BurnDay, BurnValues, CyclePoint, CycleTimes, Delivery, DeliveryRange, Fault, FlowDay,

@@ -33,6 +33,8 @@
 //! # Ok::<(), rune_kit_extended::model::base::ModelError>(())
 //! ```
 
+#[cfg(feature = "charts-statistical")]
+mod calendar;
 mod chart;
 #[cfg(feature = "charts-statistical")]
 mod delivery;
@@ -70,6 +72,8 @@ pub(in crate::view) fn chart_summary(
     text::Formats::default().summary(messages, &more, state.spec(), state.summary())
 }
 
+#[cfg(feature = "charts-statistical")]
+pub use calendar::{CalendarHeatmap, CalendarHeatmapEvent, CalendarHeatmapState};
 pub use chart::ChartView;
 #[cfg(all(feature = "stories", feature = "charts-statistical"))]
 pub(in crate::view) use delivery::story_delivery;

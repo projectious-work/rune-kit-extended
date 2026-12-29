@@ -83,7 +83,7 @@ pub struct SlopeState {
 
 fn checked(changes: &[Change]) -> Result<(Vec<usize>, (f64, f64)), ModelError> {
     if changes.len() > MOST {
-        return Err(ModelError::InvalidDomain);
+        return Err(ModelError::LimitExceeded { limit: "slope_lines" });
     }
     let mut seen = BTreeSet::new();
     let (mut low, mut high) = (f64::INFINITY, f64::NEG_INFINITY);
@@ -117,7 +117,7 @@ impl SlopeState {
     /// # Errors
     ///
     /// [`ModelError::DuplicateId`] for a repeated identity, [`ModelError::NonFinite`] for a value
-    /// that is not finite, and [`ModelError::InvalidDomain`] for more than 200 lines.
+    /// that is not finite, and [`ModelError::LimitExceeded`] for more than 200 lines.
     pub fn new(
         key: impl Into<String>,
         title: impl Into<String>,

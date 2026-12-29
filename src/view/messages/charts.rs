@@ -98,6 +98,16 @@ texts! {
     donut_summary: "{count} parts, {total} in total. The largest is {largest} with {share}.",
     /// The description of a donut without a value.
     donut_empty: "No part has a value.",
+    /// A day of a calendar without a value.
+    days_missing: "No value",
+    /// The headers of the table of a calendar.
+    days_day: "Day",
+    /// The value of a day.
+    days_value: "Value",
+    /// The description of a calendar.
+    days_summary: "{count} days with a value from {from} to {to}. Lowest {low} on {low_day}, highest {high} on {high_day}.",
+    /// The description of a calendar without a value.
+    days_empty: "No day from {from} to {to} has a value.",
     /// The header of the names in the table of a slope chart.
     slope_name: "Name",
     /// The difference of the two values.

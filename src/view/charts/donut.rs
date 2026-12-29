@@ -67,8 +67,8 @@ impl DonutState {
     /// # Errors
     ///
     /// [`ModelError::DuplicateId`] for a repeated identity, [`ModelError::NonFinite`] for a value
-    /// that is not finite, and [`ModelError::InvalidDomain`] for a negative one, for more than
-    /// 1000 parts and for a sum beyond all numbers.
+    /// that is not finite, [`ModelError::InvalidDomain`] for a negative one and for a sum
+    /// beyond all numbers, and [`ModelError::LimitExceeded`] for more than 1000 parts.
     pub fn new(
         key: impl Into<String>,
         title: impl Into<String>,
@@ -182,7 +182,7 @@ impl Plan {
                 list,
             }
         };
-        if width >= BESIDE && lines <= height {
+        if rows > 0 && width >= BESIDE && lines <= height {
             let wide = (width * RING_SHARE).min(height).min(LARGEST);
             let room = width * RING_SHARE;
             let list = (width - room).min(LIST);
