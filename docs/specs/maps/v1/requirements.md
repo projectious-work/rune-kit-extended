@@ -46,6 +46,10 @@ Normative, *EARS* style. IDs `MAP-NNN` are unique in this slug and never reused.
 - **MAP-037** The map SHALL have a description with the number of items, the highest and the lowest value and what is missing.
 - **MAP-038** Each completed user action SHALL be one event; the component changes no host data.
 - **MAP-039** While regions and extent stay the same, new values and other names of regions SHALL keep the part shown and the selection.
+- **MAP-040** Two fingers SHALL zoom the map around the place between them and move it in every direction, without needing the focus.
+  A finger that rests SHALL show name and value of what is under it and select nothing.
+- **MAP-041** A drag of one finger that starts upwards or downwards SHALL scroll the page and one that starts sideways SHALL move
+  the map, as `TCH-020` says for charts. Where the host turns `scrolls_page` off, one finger SHALL move the map in every direction.
 
 ## Quality
 

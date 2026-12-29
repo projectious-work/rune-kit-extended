@@ -49,13 +49,19 @@ own = ["InvalidPlace", "InvalidRing", "NegativeValue", "NotGeoJson", "MissingId"
 [view]
 module = "view.map"
 state = "MapState::new(key, MapSpec) -> Result<MapState, MapError>; spec(), set_spec(MapSpec) -> Result<(), MapError>, selected() -> Option<MapItem>, select(Option<&MapItem>) -> bool, viewport(), set_viewport(MapViewport) -> bool, show_all() -> bool, shows_table(), set_table(bool)"
-view = "MapView::new(get, get_mut).data(Loadable<()>).title(bool).toolbar(bool).legend(bool).labels(bool).format_value(Fn(f64) -> String).format_place(..).format_link(..).on_event(Fn(&mut S, MapEvent, &mut Tx)).build(&S, &Kit)"
+view = "MapView::new(get, get_mut).data(Loadable<()>).title(bool).toolbar(bool).legend(bool).labels(bool).scrolls_page(bool).format_value(Fn(f64) -> String).format_place(..).format_link(..).on_event(Fn(&mut S, MapEvent, &mut Tx)).build(&S, &Kit)"
 events = ["Selected(Option<MapItem>)", "Activated(MapItem)", "ViewChanged(MapViewport)", "TableToggled(bool)"]
 messages = "MapMessages, an extension of the Kit"
 tokens = "MapTokens { sea, land, value_low, value_high, border, grid_line, place, place_size, link, link_width }, an extension of the Kit"
 
 [stories]
 ids = ["maps.map.europe"]
+
+[touch]
+two_fingers = "apart or together zoom around the place between them, in one direction move the map"
+one_finger = "up or down scrolls the page around the map, aside moves the map; every direction moves it with scrolls_page(false)"
+held = "shows name and value of what is under the finger"
+other_way = "the buttons and keys for zoom, Shift with arrows, arrows"
 
 [keys]
 map = "arrows nearest item in that direction, N/Page Down and P/Page Up next and previous by value, Home/End highest/last, Enter activate, Escape clear, +/- zoom, 0 all, Shift with arrows move the map, T table"

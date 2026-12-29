@@ -48,6 +48,7 @@ impl Server {
             let config = ViewConfig {
                 sort: request.query.sort.clone(),
                 filters: request.query.filters.clone(),
+                condition: request.query.condition.clone(),
                 search: request.query.search.clone(),
                 ..ViewConfig::default()
             };

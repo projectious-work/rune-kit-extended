@@ -193,7 +193,7 @@ impl<S: 'static> RepeatField<S> {
             .role("group")
             .label(label.to_owned())
             .flex_wrap()
-            .gap(measures(kit).space.control)
+            .gap(measures(kit).space.related)
             .children(buttons.collect::<Vec<_>>());
         Self::labelled(kit, label, controls)
     }
@@ -290,7 +290,7 @@ impl<S: 'static> RepeatField<S> {
             .role("group")
             .label(label.clone())
             .flex_wrap()
-            .gap(layout.space.control)
+            .gap(layout.space.related)
             .children(buttons.collect::<Vec<_>>());
         Self::labelled(kit, label, controls)
     }
