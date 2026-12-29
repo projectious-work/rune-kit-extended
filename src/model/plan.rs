@@ -3,7 +3,10 @@
 //! A [`Plan`] is valid by construction. It is data only: [`Plan::schedule`] computes where its
 //! tasks stand in a time zone, and [`draw`] which shapes show them. [`Plan::with_resources`] adds
 //! who works on them; [`Loads`] adds up that work, [`lay_week`] lays out a week of a calendar and
-//! [`pack`] the rows of a roadmap (`planning-views`). A [`Baseline`] holds planned dates to
+//! [`pack`] the rows of a roadmap (`planning-views`); [`Capacity`] sets the work against capacity
+//! that changes over time (`capacity-analysis`);
+//! [`Network`] lays out the dependencies as a network (`task-network`). [`Plan::critical_path`] says
+//! which tasks delay the end (`critical-path`). A [`Baseline`] holds planned dates to
 //! compare a plan against (`gantt-view`).
 
 use std::collections::HashMap;
@@ -11,12 +14,16 @@ use std::collections::HashMap;
 use crate::model::base::{Id, ModelError};
 use crate::model::time::{Date, Instant};
 
+mod axis;
 mod baseline;
+mod capacity;
+mod critical;
 mod edit;
 mod grips;
 mod layout;
 mod load;
 mod month;
+mod network;
 mod resource;
 mod roadmap;
 mod schedule;
@@ -26,13 +33,25 @@ mod tests;
 #[cfg(test)]
 mod tests_baseline;
 #[cfg(test)]
+mod tests_capacity;
+#[cfg(test)]
+mod tests_critical;
+#[cfg(test)]
 mod tests_edit;
+#[cfg(test)]
+mod tests_network;
 #[cfg(test)]
 mod tests_props;
 #[cfg(test)]
 mod tests_views;
+mod ways;
 
 pub use baseline::{Baseline, MOST_PLANNED, Planned, baseline_marks, deviation};
+pub use capacity::{
+    Allocation, Capacity, CapacityRules, Figures, Group, Line, LineKey, MOST_LOAD_DAYS, OverDay,
+    Period,
+};
+pub use critical::{CriticalPath, SlackLevel, SlackRules, TaskSlack};
 pub use edit::{Part, PlanChange, shift};
 pub use grips::{Grip, Grips};
 pub use layout::{Frame, Look, draw, ends, line_of};
@@ -40,6 +59,10 @@ pub use load::{Bucket, Cause, Loads};
 #[cfg(test)]
 pub(crate) use month::CHECKS;
 pub use month::{DayItem, Segment, WeekLayout, lay_week, week_start};
+pub use network::{
+    Critical, MOST_NETWORK_LINKS, MOST_NETWORK_TASKS, Network, NetworkFrame, NetworkLink,
+    NetworkNode, NetworkStep,
+};
 pub use resource::{Assignment, Resource, Units};
 pub use roadmap::{Lane, Mark, RoadRow, default_lanes, pack};
 pub use schedule::{Kind, Scheduled};
