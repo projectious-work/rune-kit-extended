@@ -9,7 +9,7 @@ root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd) || exit 1
 cd -- "$root" || exit 1
 
 features="patterns,workbench,data-grid,charts-core,charts-financial,charts-statistical"
-features="$features,charts-network,planning,document-view,diagrams,embeds,export,stories,serde"
+features="$features,charts-network,planning,document-view,diagrams,embeds,export,stories,serde,theme-projectious,themes"
 min_free_gb=15
 web_folder="target/gallery/web"
 address="http://localhost:8000"

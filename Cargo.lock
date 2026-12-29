@@ -261,6 +261,11 @@ version = "0.1.0"
 source = "git+https://github.com/anomalyco/rune?rev=6e57ad774e94b3409cd24ba138678b43e7e9ff5a#6e57ad774e94b3409cd24ba138678b43e7e9ff5a"
 
 [[package]]
+name = "rune-brotli"
+version = "0.1.0"
+source = "git+https://github.com/anomalyco/rune?rev=6e57ad774e94b3409cd24ba138678b43e7e9ff5a#6e57ad774e94b3409cd24ba138678b43e7e9ff5a"
+
+[[package]]
 name = "rune-codecs"
 version = "0.1.0"
 source = "git+https://github.com/anomalyco/rune?rev=6e57ad774e94b3409cd24ba138678b43e7e9ff5a#6e57ad774e94b3409cd24ba138678b43e7e9ff5a"
@@ -519,6 +524,7 @@ dependencies = [
  "procwatch",
  "rune",
  "rune-kit",
+ "rune-theme-projectious",
  "serde",
  "serde_json",
  "thiserror",
@@ -809,6 +815,7 @@ source = "git+https://github.com/anomalyco/rune?rev=6e57ad774e94b3409cd24ba13867
 dependencies = [
  "libc",
  "procwatch",
+ "rune-brotli",
  "rune-core",
  "rune-deflate",
  "rune-font",
@@ -854,6 +861,15 @@ dependencies = [
  "rune-objc",
  "rune-unicode",
  "wasm-bindgen",
+]
+
+[[package]]
+name = "rune-theme-projectious"
+version = "0.1.0"
+source = "git+https://github.com/projectious-work/rune-theme-projectious?rev=7049e5230636a8534384a70d686e9c144ef5b982#7049e5230636a8534384a70d686e9c144ef5b982"
+dependencies = [
+ "rune",
+ "rune-kit",
 ]
 
 [[package]]

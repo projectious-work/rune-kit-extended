@@ -7,6 +7,9 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Theme: the feature `theme-projectious` offers the look of projectious.work, with values also for distances, charts and plans.
+- Gallery: a list in the title bar changes the theme, with a search and samples of the colors. It offers the look of
+  projectious.work and all color themes. All of Rune's own standard components are there too, 214 examples on 38 pages.
 - A dashboard panel can fill the whole dashboard: with the new button in its header, a double click on the header or
   Alt+Enter. The same ways and Escape bring all panels back, with every divider and scroll position as before.
   `DashboardState::maximize` does it from the application, and `DashboardEvent::MaximizedChanged` reports it. `Messages`

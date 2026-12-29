@@ -96,17 +96,17 @@ cargo xtask --help           # the commands and their options
 ```mermaid
 flowchart TD
     APP[Your application] --> EXT[rune-kit-extended]
-    APP --> TH[A theme, e.g. rune-theme-projectious]
-    TH --> EXT
+    EXT -. feature theme-projectious .-> TH[rune-theme-projectious]
     TH --> KIT[rune-kit]
     EXT --> KIT
     KIT --> RUNE[rune]
 ```
 
-Arrows mean "depends on". This library never depends on a theme. It defines
-typed design tokens with neutral defaults, and a theme can override them. The
-projectious.work brand values live in a separate repository,
-[rune-theme-projectious](https://github.com/projectious-work/rune-theme-projectious).
+Arrows mean "depends on". This library defines typed design tokens with neutral
+defaults, and a theme can override them. Only the feature `theme-projectious`
+brings in a theme, that of projectious.work. Its brand values live in a separate
+repository, [rune-theme-projectious](https://github.com/projectious-work/rune-theme-projectious),
+which knows nothing of this library.
 
 ## Documentation
 
@@ -123,6 +123,7 @@ from [`docs-site/`](docs-site/). To preview it locally:
 | [Getting started](docs-site/content/docs/getting-started.md) | Draw a first chart |
 | [Reference](docs-site/content/docs/reference.md) | Cargo features, compatibility and the API documentation |
 | [Troubleshooting](docs-site/content/docs/troubleshooting.md) | Known errors and how to solve them |
+| [Themes](docs-site/content/docs/themes.md) | Turn on the projectious.work theme and let people choose |
 | [Scope](docs-site/content/docs/scope.md) | Capabilities, platforms and non-goals |
 | [Architecture](docs-site/content/docs/architecture.md) | Dependency direction, tokens and design principles |
 | [Roadmap](docs-site/content/docs/roadmap.md) | Milestones and their exit criteria |

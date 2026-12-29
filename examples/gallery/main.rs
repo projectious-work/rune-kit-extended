@@ -9,6 +9,7 @@ mod native;
 use app::{Frame, Gallery, Log, Outcome, Report};
 use rune::time::Instant;
 use rune::{AppSpec, FrameEncoded, FrameGate, FrameObservation, FrameOutcome};
+use rune_kit_extended::view::theme_projectious;
 
 /// `example.window`.
 const TITLE: &str = "rune-kit-extended gallery";
@@ -44,19 +45,20 @@ fn run(gallery: Gallery, main_start: Instant) -> Result<(), String> {
     let log: Log = gallery.log().clone();
     let mut spec = AppSpec::without_init(TITLE, SIZE, app::view);
     spec.min_size = Some(MIN_SIZE);
+    spec.fonts = theme_projectious::FONTS;
     spec.poll = Some(app::poll);
     spec.on_key = Some(app::on_key);
     spec.setup = Some(|state: &mut Gallery, waker| {
         let diagrams = waker.clone();
         rune_kit_extended::rune_kit::mermaid::set_web_waker(move || diagrams());
+        state.images.set_waker(waker.clone());
         state.log().set_waker(waker);
     });
     let gate = FrameGate::new(log.running());
     log.set_gate(gate.clone());
     let frames = log.clone();
     let times = log;
-    let app = spec
-        .with_state(gallery)
+    let app = app::hooks(spec.with_state(gallery))
         .titlebar(rune::Titlebar::new(app::BAR))
         // Rune reads options of its own from the arguments; the gallery's are read already.
         .args([])
