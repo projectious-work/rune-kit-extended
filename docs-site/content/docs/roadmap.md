@@ -5,7 +5,7 @@ weight: 40
 icon: map
 ---
 
-The components of phases E1 to E3 are in v0.1.0. Their items stay "In progress"
+The components of phases E1 to E3 and of the items with the target v0.2.0 are in v0.2.0. Their items stay "In progress"
 until the evidence for each is reviewed. Milestones are ordered by dependency and value. The order is not a promise of dates.
 
 "Planned" means the outcome is agreed and the item is in sequence. "Idea" means it

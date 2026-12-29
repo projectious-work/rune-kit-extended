@@ -2,12 +2,12 @@
 
 **Higher-level, brand-independent UI components and data visualization for [Rune](https://github.com/anomalyco/rune), the native Rust UI framework.**
 
-[![Release: v0.1.0](https://img.shields.io/badge/release-v0.1.0-1d3352)](https://github.com/projectious-work/rune-kit-extended/releases/tag/v0.1.0)
+[![Release: v0.2.0](https://img.shields.io/badge/release-v0.2.0-1d3352)](https://github.com/projectious-work/rune-kit-extended/releases/tag/v0.2.0)
 [![Documentation](https://img.shields.io/badge/docs-website-1d3352)](https://projectious-work.github.io/rune-kit-extended/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-1d3352)](LICENSE)
 
 > [!IMPORTANT]
-> **Project status: first release, v0.1.0.** The components of the table below are built
+> **Project status: early, v0.2.0.** The components of the table below are built
 > and tested headless on Linux and macOS, and the [gallery](docs/gallery.md) shows them. Their
 > interfaces can still change. Charts and Gantt bars draw at 60 frames per second on
 > the [reference desktop](docs/performance.md). Nothing is published on crates.io. The
@@ -26,11 +26,12 @@ not fork or replace it.
 
 | Area | What it adds |
 | --- | --- |
-| UI patterns and forms | Form state and validation, property inspector, pagination, command palette |
-| Data grid | Filter, sort, group and facet models, column management, async data providers, export |
-| Charts | A shared native chart engine with scales, axes, marks and interaction |
-| Planning | Gantt, roadmap, calendar and resource views |
-| Documents | Document viewer and typed chart and plan embeds in Markdown; a diagram view is planned for v0.2.0 |
+| UI patterns and forms | Form state and validation, property inspector, pagination, command palette, tags, transfer lists, tree picker, Kanban board, version history, approval of agent actions |
+| Data grid | Filter, sort, group and facet models, column management, async data providers, export, pivot tables |
+| Charts | A shared native chart engine with scales, axes, marks and interaction; delivery charts, treemap, sunburst and Sankey diagram |
+| Planning | Gantt, roadmap, calendar and resource views, task network, critical path, capacity |
+| Documents | Document viewer and typed chart and plan embeds in Markdown; views for Mermaid diagrams and graphs |
+| Themes | 75 color themes and the look of projectious.work, each behind a feature |
 
 The [scope page](docs-site/content/docs/scope.md) has the details and the
 non-goals. The [roadmap](docs-site/content/docs/roadmap.md) shows the order of work.
@@ -44,7 +45,7 @@ Releases are Git tags, because Rune itself is not on crates.io. Every capability
 
 ```toml
 [dependencies]
-rune-kit-extended = { git = "https://github.com/projectious-work/rune-kit-extended", tag = "v0.1.0", features = ["data-grid"] }
+rune-kit-extended = { git = "https://github.com/projectious-work/rune-kit-extended", tag = "v0.2.0", features = ["data-grid"] }
 ```
 
 The crate re-exports the Rune revision it is built for, as `rune_kit_extended::rune`
