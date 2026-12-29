@@ -1,0 +1,39 @@
+# Interface catalog of host-adapters (feature v1). All items are new packages.
+catalog_version = 1
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v7/interfaces.toml"
+
+[adapter_sqlite]
+package = "rune-kit-extended-adapter-sqlite"
+path = "crates/adapter-sqlite/"
+table = "Table::new(name, key): column(Id, name, Kind)"
+kind = "Kind::{Text, Boolean, Integer, Decimal, Float, Date, Instant, InstantSeconds, InstantMillis}"
+open = "SqliteTable::new(rusqlite::Connection, Table) -> Result<_, SqliteError>: columns() -> Vec<Id>, read(&BlockRequest) -> Result<Block, SqliteError>, write(&[CellChange]) -> Result<(), SqliteError>, interrupt_handle(), into_connection()"
+functions = "adds to the connection: rke_contains and the collations rke_text, rke_decimal, rke_instant"
+codes = ["unknown_column", "invalid_name", "unsupported_filter", "invalid_value", "unreadable_value", "invalid_identity", "conflict", "limit_exceeded", "interrupted", "busy", "database"]
+
+[adapter_http]
+package = "rune-kit-extended-adapter-http"
+path = "crates/adapter-http/"
+kind = "Kind::{Text, Boolean, Integer, Decimal, Float, Date, Instant}"
+open = "HttpTable::new(ureq::Agent, address): column(Id, Kind), most_bytes(u64), columns() -> Vec<Id>, read(&BlockRequest) -> Result<Block, HttpError>, write(&[CellChange]) -> Result<(), HttpError>"
+codes = ["unknown_column", "unsupported_filter", "invalid_value", "limit_exceeded", "timeout", "connection", "access_denied", "conflict", "status", "invalid_answer", "invalid_cell"]
+
+[http_format]
+method = "POST to the address of the host, content-type application/json"
+read = '{"version": 1, "read": {"columns": [text], "first": n, "count": n, "sort": [{"column": text, "descending": bool}], "filters": [{"column": text, <test>}], "search": text}}'
+test = '"is": [value] | "contains": text | "at_least": value | "at_most": value | "missing": true | "present": true'
+answer = '{"rows": [{"id": text, "values": [value]}], "total": n or left out}'
+write = '{"version": 1, "write": [{"row": text, "column": text, "before": value, "after": value}]}'
+values = "null for none; text, date (2026-03-01) and instant (RFC 3339) as strings; decimal numbers as strings; boolean, whole and measured numbers as such"
+statuses = "2xx done, 401 and 403 access_denied, 409 conflict, others status"
+
+[limits]
+sqlite_rows = 500
+sqlite_bytes = 16777216
+http_bytes = "4_194_304 without another wish"
+http_seconds = "30 without another wish"
+values = 10000
+
+[dependencies]
+rusqlite = "0.44, bundled, MIT"
+ureq = "3.6, without default features, MIT OR Apache-2.0"

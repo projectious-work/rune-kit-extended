@@ -1,0 +1,43 @@
+[[node]]
+id = "table"
+name = "Table needs rows"
+column = 0
+row = 0
+
+[[node]]
+id = "host"
+name = "Application passes the request on"
+column = 1
+row = 0
+source = "HAD-012"
+
+[[node]]
+id = "sqlite"
+name = "Adapter for SQLite"
+column = 2
+row = 0
+new = true
+source = "HAD-001"
+
+[[node]]
+id = "http"
+name = "Adapter for HTTP"
+column = 2
+row = 1
+new = true
+source = "HAD-020"
+
+[[link]]
+from = "table"
+to = "host"
+text = "request"
+
+[[link]]
+from = "host"
+to = "sqlite"
+text = "on its own thread"
+
+[[link]]
+from = "host"
+to = "http"
+text = "on its own thread"
