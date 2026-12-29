@@ -59,7 +59,7 @@ another page fails the build.
 ./scripts/docs.sh build   # production build
 ```
 
-You need Hugo Extended, Go and Node.js. See the
+You need Hugo, Go and Node.js. See the
 [documentation site README](docs-site/README.md) for versions.
 
 ## Platform builds
