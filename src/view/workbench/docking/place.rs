@@ -11,15 +11,17 @@ pub(super) const STEP: f32 = 16.0;
 /// The size of a group that starts to float, in points.
 const FIRST: [f32; 2] = [420.0, 300.0];
 
+/// Stands for the area until it was drawn once, in points: larger than a screen, so that a
+/// sensible place stays as it is, and small enough to draw.
+const LARGEST: [f32; 2] = [16_384.0, 16_384.0];
+
 /// The distance that further floating groups keep from the one before, in points.
 const CASCADE: f32 = 32.0;
 
 impl FloatPlace {
     /// The place inside `area`: smaller where the area is, and moved in from its edges.
     pub(super) fn inside(self, area: Option<[f32; 2]>) -> FloatPlace {
-        let Some([across, down]) = area else {
-            return self;
-        };
+        let [across, down] = area.unwrap_or(LARGEST);
         let width = self.width.max(SMALLEST).min(across);
         let height = self.height.max(SMALLEST).min(down);
         FloatPlace {

@@ -114,7 +114,8 @@ impl DockingState {
     }
 
     /// Docks the group of a window that the user closed along the right edge. This reports no
-    /// event, because the host knows that the window is gone.
+    /// event, because the host knows that the window is gone. Call it when the window closes: the
+    /// number of a group that is gone may later stand for another one.
     pub fn window_closed(&mut self, group: GroupId) {
         if self.layout.windows.iter().any(|g| g.id == group) {
             let mut next = self.layout.clone();

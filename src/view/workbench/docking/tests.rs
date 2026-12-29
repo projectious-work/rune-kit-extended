@@ -174,7 +174,9 @@ fn dkg007_a_floating_group_is_drawn_inside_the_area() {
     // An area smaller than the least size still gives a place in it.
     let tiny = far.inside(Some([100.0, 50.0]));
     assert_eq!((tiny.x, tiny.width, tiny.height), (0.0, 100.0, 50.0));
-    assert_eq!(far.inside(None), far);
+    // Before the area was drawn once, a sensible place stays where it is.
+    let early = far.inside(None);
+    assert_eq!((early.x, early.y, early.width), (5000.0, 0.0, 2000.0));
 }
 
 #[test]

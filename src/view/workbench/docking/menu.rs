@@ -43,7 +43,9 @@ fn entry<S: 'static>(
             (link.get_mut)(s).menu = None;
             let area = (link.get)(s).area;
             link.change(s, tx, |layout| step(layout, area));
-            tx.announce(said.clone(), LiveRegion::Polite);
+            if !said.is_empty() {
+                tx.announce(said.clone(), LiveRegion::Polite);
+            }
             let group = (link.get)(s).layout().group_of(&panel).map(|g| g.id);
             let next = group.map_or_else(|| open_key(&key, &panel), |g| menu_key(&key, g));
             tx.focus(next, tx.by_keys());

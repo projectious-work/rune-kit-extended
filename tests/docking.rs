@@ -549,3 +549,63 @@ fn the_pictures_of_docking() {
         save(&format!("{mode}-narrow.png"), &mut run(narrow));
     }
 }
+
+#[test]
+fn dkg018_an_arrow_key_changes_nothing_while_the_handle_is_dragged() {
+    let mut rt = run(app(false));
+    let [x, y, ..] = rect(&rt, "dock/group/3");
+    let from = middle(&rt, "dock/group/3/move");
+    rt.pointer_move(from.0, from.1);
+    rt.pointer_down(from.0, from.1);
+    rt.frame(1.0 / 60.0);
+    rt.pointer_move(from.0 - 60.0, from.1);
+    rt.frame(1.0 / 60.0);
+    press(&mut rt, Key::Down, NONE);
+    assert_eq!(changes(&mut rt), 0);
+    rt.pointer_move(from.0 - 61.0, from.1);
+    rt.frame(1.0 / 60.0);
+    rt.pointer_up(from.0 - 61.0, from.1);
+    settle(&mut rt);
+    let [to_x, to_y, ..] = rect(&rt, "dock/group/3");
+    assert_eq!((to_x - x, to_y - y), (-61.0, 0.0));
+    assert_eq!(changes(&mut rt), 1);
+}
+
+#[test]
+fn dkg014_a_double_click_on_a_tab_floats_its_panel_and_docks_a_group() {
+    let mut rt = run(app(false));
+    for (title, floating) in [("Notes", 2), ("Log", 1)] {
+        let at = tab(&rt, title);
+        for _ in 0..2 {
+            rt.pointer_move(at.0, at.1);
+            rt.pointer_down(at.0, at.1);
+            rt.pointer_up(at.0, at.1);
+        }
+        settle(&mut rt);
+        assert_eq!(rt.state.docking.layout().floating.len(), floating);
+    }
+}
+
+#[test]
+fn dkg007_a_huge_place_is_drawn_small_from_the_first_picture_on() {
+    let mut app = app(false);
+    let mut layout = start();
+    let most = f32::MAX;
+    layout.floating[0].place = FloatPlace {
+        x: most,
+        y: -most,
+        width: most,
+        height: most,
+    };
+    app.docking.set_layout(layout).unwrap();
+    let mut rt = Runtime::new(app, view, (900.0, 600.0), Env::new(false, 1.0));
+    rt.frame(1.0 / 60.0);
+    assert!(
+        rect(&rt, "dock/group/3")
+            .iter()
+            .all(|side| *side < 20_000.0)
+    );
+    settle(&mut rt);
+    let [x, y, w, h] = rect(&rt, "dock/group/3");
+    assert!(x >= 0.0 && y >= 0.0 && x + w <= 900.0 && y + h <= 600.0);
+}

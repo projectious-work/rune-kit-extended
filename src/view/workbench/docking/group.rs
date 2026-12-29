@@ -417,6 +417,10 @@ impl<S: 'static> Docking<'_, S> {
                 let Some(by) = arrow(event) else {
                     return false;
                 };
+                // A drag that is under way decides alone where the group goes.
+                if (keys.get)(s).preview.is_some() {
+                    return true;
+                }
                 let next = change(place, by).inside((keys.get)(s).area);
                 keys.change(s, tx, |layout| layout.place(id, next));
                 true

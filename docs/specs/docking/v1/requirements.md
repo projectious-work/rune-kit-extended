@@ -30,7 +30,8 @@ share one place, of which one shows. **Area** means the element that `Docking::b
 - **DKG-013** Each group SHALL have a menu that reaches every place of `DKG-003` that exists, and closes and maximizes. It SHALL
   work by pointer, touch and keyboard. After a move the focus SHALL be on the menu button of the group that now has the panel.
 - **DKG-014** A floating group SHALL be moved by its handle and resized by its grip, both by pointer, touch and arrow keys. The group that
-  was used last SHALL be in front. A double click on the free part of the tabs SHALL let the group float, or dock it again.
+  has the focus SHALL be in front. A double click on a tab of a docked group SHALL let its panel float; on a tab of a floating group
+  it SHALL dock the group.
 - **DKG-015** One group SHALL be able to fill the area, by the menu and by `keys.maximize`; `keys.show_all` SHALL show all again. The
   others SHALL then not be reached by keyboard or assistive technology. This SHALL NOT be part of the layout.
 - **DKG-016** Where the host opens windows, a tab that is released outside the application's window SHALL get a window of its own, and the
@@ -39,7 +40,8 @@ share one place, of which one shows. **Area** means the element that `Docking::b
 - **DKG-017** While the area is narrower than `breakpoint.small` of the design layer, all panels SHALL share one row of tabs, and the
   layout SHALL stay as it is.
 - **DKG-018** Each completed change by the user SHALL be reported once with the new layout, then the windows that are to be opened and
-  closed. A drag SHALL report nothing until it ends.
+  closed. A drag SHALL report nothing until it ends, and an arrow key during it SHALL change nothing. That a floating group comes to the
+  front is a change of its own, reported when it gets the focus.
 - **DKG-008** A change by the host SHALL be reported by no event.
 - **DKG-019** Closed panels SHALL be offered above the groups, each with its title. When no panel is docked, the area SHALL say so.
 
