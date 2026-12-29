@@ -643,10 +643,12 @@ impl<S: 'static> Draw<'_, S> {
             (FieldKind::Choice(_) | FieldKind::List(_), FieldValue::Choice(Some(option))) => {
                 format!("{}/{}", shown.key, option.key_part())
             }
-            (FieldKind::Choice(options) | FieldKind::List(options), _) => options.first().map_or_else(
-                || shown.key.clone(),
-                |o| format!("{}/{}", shown.key, o.id.key_part()),
-            ),
+            (FieldKind::Choice(options) | FieldKind::List(options), _) => {
+                options.first().map_or_else(
+                    || shown.key.clone(),
+                    |o| format!("{}/{}", shown.key, o.id.key_part()),
+                )
+            }
             _ => shown.key.clone(),
         }
     }

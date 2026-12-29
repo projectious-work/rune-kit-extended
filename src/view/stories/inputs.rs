@@ -4,7 +4,7 @@ use rune::{El, col};
 use rune_kit::Kit;
 
 use super::Story;
-use crate::view::patterns::story_fields;
+use crate::view::patterns::{story_fields, story_groups};
 use crate::view::tokens::measures;
 
 const fn story(
@@ -36,15 +36,29 @@ fn page(kit: &Kit, content: El) -> El {
 
 /// The stories in the order of the specifications.
 pub(super) fn stories() -> Vec<Story> {
-    vec![Story {
-        states: &["filled", "required list missing after a submit"],
-        controls: &["Tab", "Enter", "Space", "Up", "Down"],
-        expected: &[
-            ("group", "Delivery day (required)"),
-            ("combo-box", "Delivery (required)"),
-        ],
-        ..story("patterns.form.fields", "Form", "fields", |kit| {
-            page(kit, story_fields(kit))
-        })
-    }]
+    vec![
+        Story {
+            states: &["filled", "required list missing after a submit"],
+            controls: &["Tab", "Enter", "Space", "Up", "Down"],
+            expected: &[
+                ("group", "Delivery day (required)"),
+                ("combo-box", "Delivery (required)"),
+            ],
+            ..story("patterns.form.fields", "Form", "fields", |kit| {
+                page(kit, story_fields(kit))
+            })
+        },
+        Story {
+            states: &["two rows", "required price missing after a submit"],
+            expected: &[
+                ("group", "Invoice lines"),
+                ("group", "Line 2"),
+                ("button", "Remove Line 2"),
+                ("button", "Add Line"),
+            ],
+            ..story("patterns.form.groups", "Form", "groups", |kit| {
+                page(kit, story_groups(kit))
+            })
+        },
+    ]
 }

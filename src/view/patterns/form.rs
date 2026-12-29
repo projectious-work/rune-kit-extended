@@ -5,6 +5,7 @@ use std::collections::BTreeMap;
 use std::fmt;
 use std::rc::Rc;
 
+mod group;
 mod kinds;
 
 use rune::{El, TextEdit, Tx, TxHandler, col, text};
@@ -13,14 +14,15 @@ use rune_kit::{
     Select, SelectState, TextArea, TextInput,
 };
 
+use group::Act;
 use kinds::Said;
 
 use crate::model::base::Id;
 use crate::model::form::{
-    ChoiceOption, FieldError, FieldKind, FieldState, FieldValue, FormEvent, FormState,
+    ChoiceOption, FieldError, FieldKind, FieldState, FieldValue, FormEvent, FormState, Shown,
 };
 #[cfg(feature = "stories")]
-use crate::model::form::{FieldSpec, Rule};
+use crate::model::form::{FieldSpec, GroupSpec, Rule};
 use crate::view::messages::{InputMessages, Messages, fill};
 use crate::view::tokens::{caption, measures};
 
@@ -38,7 +40,9 @@ pub struct FormEdits {
 impl fmt::Debug for FormEdits {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let fields = self.texts.keys().chain(self.dates.keys());
-        f.debug_set().entries(fields.chain(self.lists.keys())).finish()
+        f.debug_set()
+            .entries(fields.chain(self.lists.keys()))
+            .finish()
     }
 }
 
@@ -51,8 +55,13 @@ impl FormEdits {
     }
 
     /// Shows the values of the form again, after the host called `set` or `reset`. A field whose
-    /// text is already right keeps its cursor.
+    /// text is already right keeps its cursor. What belongs to rows that are gone is forgotten.
     pub fn sync(&mut self, form: &FormState) {
+        let known = |id: &Id| form.field(id.as_str()).is_some();
+        self.texts.retain(|id, _| known(id));
+        self.dates.retain(|id, _| known(id));
+        self.lists.retain(|id, _| known(id));
+        self.told.retain(|id, _| known(id));
         for field in form.fields() {
             let FieldValue::Text(value) = field.value() else {
                 continue;
@@ -81,14 +90,9 @@ trait Wire {
     fn flag(&self, boxed: Checkbox, id: &Id, next: bool) -> Checkbox;
     fn radio(&self, item: RadioItem, id: &Id, option: &Id) -> RadioItem;
     fn lines(&self, area: TextArea, id: &Id, focus: Option<String>) -> TextArea;
-    fn list(
-        &self,
-        list: Select,
-        id: &Id,
-        options: &[ChoiceOption],
-        state: &SelectState,
-    ) -> Select;
+    fn list(&self, list: Select, id: &Id, options: &[ChoiceOption], state: &SelectState) -> Select;
     fn date(&self, field: DateField, id: &Id) -> DateField;
+    fn act(&self, act: Act) -> TxHandler;
     fn submit(&self, focus: Option<String>) -> TxHandler;
 }
 
@@ -154,18 +158,16 @@ impl<S: 'static> Wire for Host<S> {
         self.wire_lines(area, id, focus)
     }
 
-    fn list(
-        &self,
-        list: Select,
-        id: &Id,
-        options: &[ChoiceOption],
-        state: &SelectState,
-    ) -> Select {
+    fn list(&self, list: Select, id: &Id, options: &[ChoiceOption], state: &SelectState) -> Select {
         self.wire_list(list, id, options, state)
     }
 
     fn date(&self, field: DateField, id: &Id) -> DateField {
         self.wire_date(field, id)
+    }
+
+    fn act(&self, act: Act) -> TxHandler {
+        self.act_on(act)
     }
 
     fn submit(&self, focus: Option<String>) -> TxHandler {
@@ -204,6 +206,10 @@ impl Wire for Idle {
 
     fn date(&self, field: DateField, _: &Id) -> DateField {
         field
+    }
+
+    fn act(&self, _: Act) -> TxHandler {
+        TxHandler::any(|_| {})
     }
 
     fn submit(&self, _: Option<String>) -> TxHandler {
@@ -299,7 +305,6 @@ impl<'a> Form<'a> {
         let messages = kit.ext::<Messages>();
         let focus = self.form.first_invalid();
         let focus = focus.map(|id| format!("{}/field/{}", self.key, id.key_part()));
-        let visible = self.form.fields().iter().filter(|f| f.visible());
         let mut root = col()
             .key(self.key.clone())
             .role("form")
@@ -307,8 +312,17 @@ impl<'a> Form<'a> {
             .gap(measures(kit).space.group)
             .w_full()
             .items_start();
-        for field in visible {
-            root = root.child(self.field(kit, &messages, field, focus.clone(), layer));
+        for part in self.form.layout() {
+            let shown = match part {
+                Shown::Field(field) if field.visible() => {
+                    self.field(kit, &messages, field, focus.clone(), layer)
+                }
+                Shown::Group(group) if group.visible() => {
+                    self.group(kit, &messages, group, focus.clone(), layer)
+                }
+                _ => continue,
+            };
+            root = root.child(shown);
         }
         let label = self.submit.as_ref().unwrap_or(&messages.form_submit);
         let button = Button::new(label.clone())
@@ -342,7 +356,8 @@ impl<'a> Form<'a> {
             let field = self.form.field(id.as_str());
             field.map(|f| f.spec().label.clone())
         };
-        let mut wrapped = Field::new().error_opt(error.map(|e| describe(kit, messages, &e, label_of)));
+        let mut wrapped =
+            Field::new().error_opt(error.map(|e| describe(kit, messages, &e, label_of)));
         if let Some(help) = &spec.help {
             wrapped = wrapped.prefix(help.clone());
         }
@@ -355,9 +370,7 @@ impl<'a> Form<'a> {
             invalid,
         };
         let control = match &spec.kind {
-            FieldKind::Text | FieldKind::Secret => {
-                self.input(kit, field, label, invalid, focus)
-            }
+            FieldKind::Text | FieldKind::Secret => self.input(kit, field, label, invalid, focus),
             FieldKind::Flag => self.checkbox(kit, field, label),
             FieldKind::Choice(options) => self.radios(kit, field, options, label, invalid),
             FieldKind::List(options) => self.list(kit, field, options, said(label), layer),
@@ -517,7 +530,41 @@ pub(in crate::view) fn story_fields(kit: &Kit) -> El {
         return col();
     };
     let _ = state.set("day", FieldValue::Text("2026-12-29".into()));
-    let _ = state.set("note", FieldValue::Text("Ring twice.\nLeave it inside.".into()));
+    let _ = state.set(
+        "note",
+        FieldValue::Text("Ring twice.\nLeave it inside.".into()),
+    );
+    let _ = state.apply(FormEvent::Submit);
+    let edits = FormEdits::new(&state);
+    Form::new("form", &state, &edits).idle().build(kit)
+}
+
+/// The story of a group of fields that repeats.
+#[cfg(feature = "stories")]
+pub(in crate::view) fn story_groups(kit: &Kit) -> El {
+    let lines = GroupSpec::new(
+        "lines",
+        "Invoice lines",
+        "Line",
+        vec![
+            FieldSpec::new("what", "Description", FieldKind::Text).rule(Rule::Required),
+            FieldSpec::new("price", "Price", FieldKind::Text).rule(Rule::Required),
+        ],
+    );
+    let Ok(mut state) = FormState::with_parts(vec![lines.rows(1, 20).into()]) else {
+        return col();
+    };
+    let row = |what: &str, price: &str| {
+        let text = |value: &str| FieldValue::Text(value.into());
+        vec![
+            (Id::new("what"), text(what)),
+            (Id::new("price"), text(price)),
+        ]
+    };
+    let _ = state.set_rows(
+        "lines",
+        vec![row("Bolts, M8", "12.40"), row("Nuts, M8", "")],
+    );
     let _ = state.apply(FormEvent::Submit);
     let edits = FormEdits::new(&state);
     Form::new("form", &state, &edits).idle().build(kit)

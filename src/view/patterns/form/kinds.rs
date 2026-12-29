@@ -177,7 +177,8 @@ impl Form<'_> {
     /// The control of a field for several lines.
     pub(super) fn lines(
         &self,
-        kit: &Kit, field: &FieldState,
+        kit: &Kit,
+        field: &FieldState,
         said: Said,
         focus: Option<String>,
     ) -> El {

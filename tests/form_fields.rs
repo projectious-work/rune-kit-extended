@@ -171,12 +171,19 @@ fn tab(rt: &mut Runtime<App>, times: usize) {
 fn fj6_a_form_with_the_new_fields_is_filled_by_keyboard() {
     let mut rt = run(app(true));
     click(&mut rt, "f/submit");
-    assert_eq!(focused(&rt), "f/field/start/date-year", "the first invalid field");
+    assert_eq!(
+        focused(&rt),
+        "f/field/start/date-year",
+        "the first invalid field"
+    );
     type_text(&mut rt, "20261229");
     assert_eq!(value(&rt, "start"), text("2026-12-29"));
     tab(&mut rt, 2);
     assert_eq!(focused(&rt), "f/field/country/list-trigger");
-    assert_eq!(rt.state.events.last(), Some(&FormEvent::Left(Id::new("start"))));
+    assert_eq!(
+        rt.state.events.last(),
+        Some(&FormEvent::Left(Id::new("start")))
+    );
     press(&mut rt, Key::Enter);
     press(&mut rt, Key::Down);
     press(&mut rt, Key::Enter);
@@ -186,7 +193,9 @@ fn fj6_a_form_with_the_new_fields_is_filled_by_keyboard() {
     type_text(&mut rt, "one");
     press(&mut rt, Key::Enter);
     type_text(&mut rt, "two");
-    let FieldValue::Text(note) = value(&rt, "note") else { panic!() };
+    let FieldValue::Text(note) = value(&rt, "note") else {
+        panic!()
+    };
     assert_eq!(note, "one\ntwo", "Enter breaks the line");
     tab(&mut rt, 1);
     press(&mut rt, Key::Enter);
@@ -206,7 +215,9 @@ fn frm050_an_incomplete_date_is_an_error_and_is_kept() {
     assert_eq!(error(&rt, "start"), Some(FieldError::IncompleteDate));
     assert!(says(&mut rt, "Enter a complete date"));
     click(&mut rt, "f/submit");
-    assert!(matches!(rt.state.outputs.last(), Some(FormOutput::Invalid { field }) if field.as_str() == "start"));
+    assert!(
+        matches!(rt.state.outputs.last(), Some(FormOutput::Invalid { field }) if field.as_str() == "start")
+    );
     rt.state.edits.sync(&rt.state.form);
     settle(&mut rt);
     assert!(says(&mut rt, "2026"), "the year that was typed stays");
@@ -235,7 +246,11 @@ fn frm051_a_day_is_chosen_in_the_calendar() {
     assert_eq!(focused(&rt), "f/field/start/date-picker");
     press(&mut rt, Key::Enter);
     press(&mut rt, Key::Escape);
-    assert_eq!(value(&rt, "start"), text("2026-12-28"), "Escape changes nothing");
+    assert_eq!(
+        value(&rt, "start"),
+        text("2026-12-28"),
+        "Escape changes nothing"
+    );
 }
 
 #[test]
@@ -261,11 +276,18 @@ fn frm053_dates_and_texts_follow_the_language_of_the_host() {
         .with_ext(DateStyle::german())
         .with_ext(InputMessages::german());
     let mut rt = run(app);
-    let shown = rt.elements().iter().any(|e| e.accessible_name.as_deref() == Some("Auswählen …"));
+    let shown = rt
+        .elements()
+        .iter()
+        .any(|e| e.accessible_name.as_deref() == Some("Auswählen …"));
     assert!(shown);
     click(&mut rt, "f/field/start/date-day");
     type_text(&mut rt, "29122026");
-    assert_eq!(value(&rt, "start"), text("2026-12-29"), "the value stays ISO");
+    assert_eq!(
+        value(&rt, "start"),
+        text("2026-12-29"),
+        "the value stays ISO"
+    );
     click(&mut rt, "f/field/start/date-picker");
     assert!(says(&mut rt, "Dezember 2026"));
     assert!(says(&mut rt, "Dienstag, 29. Dezember 2026"));

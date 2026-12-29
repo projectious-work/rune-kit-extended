@@ -17,6 +17,7 @@
 
 mod action;
 mod files;
+mod group;
 mod number;
 mod properties;
 mod spec;
@@ -32,6 +33,7 @@ pub use action::{
     ProposedValue, revealed,
 };
 pub use files::{FileCheck, FileInfo, FileRefusal, FileRules};
+pub use group::{FormPart, GroupSpec, GroupState, ROW_LIMIT};
 pub use number::{
     Number, NumberError, NumberFormat, NumberRules, format_number, read_number, step_number,
 };
@@ -42,6 +44,7 @@ pub use properties::{
 pub use spec::{
     ChoiceOption, Condition, FieldError, FieldKind, FieldSpec, FieldValue, Rule, Values,
 };
+pub(crate) use state::Shown;
 pub use state::{CheckResult, FieldState, FormEvent, FormOutput, FormState};
 pub use tags::{PASTE_LIMIT, TagAddition, TagRefusal, TagRules, add_tags, separates_tags};
 pub use transfer::{Cursor, Side, TransferEvent, TransferItem, TransferState};

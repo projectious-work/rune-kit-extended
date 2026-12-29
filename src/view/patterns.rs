@@ -51,9 +51,9 @@ pub use connection::{ConnectionState, ConnectionStatus};
 #[cfg(feature = "stories")]
 pub(super) use file_drop::story_files;
 pub use file_drop::{FileDrop, FileDropEvent, FileDropState};
-#[cfg(feature = "stories")]
-pub(super) use form::{story_fields, story_form};
 pub use form::{Form, FormEdits};
+#[cfg(feature = "stories")]
+pub(super) use form::{story_fields, story_form, story_groups};
 #[cfg(feature = "stories")]
 pub(super) use history::story_history;
 pub use history::{

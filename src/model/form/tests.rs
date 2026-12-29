@@ -276,7 +276,10 @@ fn frm052_a_list_takes_its_options_only() {
     let spec = FieldSpec::new("list", "List", FieldKind::List(vec![option]));
     let mut form = FormState::new(vec![spec]).unwrap();
     let _ = change(&mut form, "list", choice("b"));
-    assert_eq!(form.field("list").unwrap().value(), &FieldValue::Choice(None));
+    assert_eq!(
+        form.field("list").unwrap().value(),
+        &FieldValue::Choice(None)
+    );
     let _ = change(&mut form, "list", choice("a"));
     assert!(form.field("list").unwrap().touched());
 }

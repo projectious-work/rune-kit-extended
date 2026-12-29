@@ -3,7 +3,7 @@
 use std::fmt;
 use std::sync::Arc;
 
-use super::state::FieldState;
+use super::state::{FieldState, Row};
 use crate::model::base::Id;
 
 /// The value of a field. Its debug output leaves typed text out, which may be a secret.
@@ -143,15 +143,55 @@ fn is_day(text: &str) -> bool {
     (1..=last).contains(&day)
 }
 
-/// The values that a custom rule or condition may read: those of the visible fields.
+/// The values that a custom rule or condition may read: those of the visible fields. In a row of a
+/// group, the fields of that row are found by their short identity.
 #[derive(Clone, Copy)]
-pub struct Values<'a>(pub(super) &'a [FieldState]);
+pub struct Values<'a> {
+    fields: &'a [FieldState],
+    row: Option<&'a Row>,
+}
 
-impl Values<'_> {
+impl<'a> Values<'a> {
+    pub(super) fn of(fields: &'a [FieldState]) -> Values<'a> {
+        Values { fields, row: None }
+    }
+
+    /// The values as the field `field` reads them.
+    pub(super) fn seen_by(fields: &'a [FieldState], field: &'a FieldState) -> Values<'a> {
+        Values {
+            fields,
+            row: field.row(),
+        }
+    }
+
     /// The value of a visible field.
-    pub fn get(&self, id: &str) -> Option<&FieldValue> {
-        let field = self.0.iter().find(|f| f.spec().id.as_str() == id);
+    pub fn get(&self, id: &str) -> Option<&'a FieldValue> {
+        let beside = |f: &&FieldState| {
+            let own = f.row();
+            own.is_some() && own == self.row && f.short_id().as_str() == id
+        };
+        let mut fields = self.fields.iter();
+        let field = self
+            .row
+            .and_then(|_| self.fields.iter().find(beside))
+            .or_else(|| fields.find(|f| f.spec().id.as_str() == id));
         field.filter(|f| f.visible()).map(FieldState::value)
+    }
+
+    /// The rows of a visible group in order, each with the values of its fields. A rule can add
+    /// them up.
+    pub fn rows(&self, group: &str) -> Vec<Values<'a>> {
+        let mut out: Vec<Values<'a>> = Vec::new();
+        for field in self.fields {
+            let row = field.row().filter(|r| r.group.as_str() == group);
+            if row.is_some() && out.last().is_none_or(|last| last.row != row) {
+                out.push(Values {
+                    fields: self.fields,
+                    row,
+                });
+            }
+        }
+        out
     }
 
     /// The text of a visible field, or the empty text.
@@ -250,6 +290,15 @@ impl Rule {
         }
     }
 
+    pub(super) fn other_mut(&mut self) -> Option<&mut Id> {
+        match self {
+            Rule::SameAs(other) => Some(other),
+            #[cfg(any(feature = "charts-core", feature = "data-grid", feature = "planning"))]
+            Rule::NotBefore(other) => Some(other),
+            _ => None,
+        }
+    }
+
     /// The error of `value`, which is not empty.
     pub(super) fn check(&self, value: &FieldValue, values: &Values<'_>) -> Option<FieldError> {
         let text = match value {
@@ -338,6 +387,13 @@ impl Condition {
     }
 
     pub(super) fn other(&self) -> Option<&Id> {
+        match self {
+            Condition::Is(id, _) | Condition::IsNot(id, _) => Some(id),
+            Condition::Custom(..) => None,
+        }
+    }
+
+    pub(super) fn other_mut(&mut self) -> Option<&mut Id> {
         match self {
             Condition::Is(id, _) | Condition::IsNot(id, _) => Some(id),
             Condition::Custom(..) => None,

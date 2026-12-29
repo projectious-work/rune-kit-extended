@@ -50,6 +50,24 @@ texts! {
         list_placeholder: "Choose…" | "Auswählen …",
         /// The entry that takes the choice of a field back that is not required.
         list_none: "No choice" | "Keine Auswahl",
+        /// The name of a row of a group; knows `{item}` and `{place}`.
+        group_row: "{item} {place}" | "{item} {place}",
+        /// The button that adds a row; knows `{item}`.
+        group_add: "Add {item}" | "{item} hinzufügen",
+        /// The button that removes a row; knows `{row}`.
+        group_remove: "Remove {row}" | "{row} entfernen",
+        /// The button that moves a row toward the start; knows `{row}`.
+        group_up: "Move {row} up" | "{row} nach oben",
+        /// The button that moves a row toward the end; knows `{row}`.
+        group_down: "Move {row} down" | "{row} nach unten",
+        /// Said after a row was removed; knows `{row}`.
+        group_removed: "{row} removed" | "{row} entfernt",
+        /// Said after a row was moved; knows `{item}`, `{place}` and `{count}`.
+        group_moved: "{item} is now {place} of {count}" | "{item} steht jetzt an Stelle {place} von {count}",
+        /// Shown in a group without rows.
+        group_empty: "No entries yet" | "Noch keine Einträge",
+        /// Shown when a group takes no more rows; knows `{max}`.
+        group_full: "No more than {max} entries" | "Höchstens {max} Einträge",
         /// Shown when parts of a date are missing or the calendar has no such day.
         date_incomplete: "Enter a complete date" | "Geben Sie ein vollständiges Datum ein",
         /// The button that opens the calendar.
