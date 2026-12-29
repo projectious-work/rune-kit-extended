@@ -38,6 +38,7 @@ mod chart;
 mod delivery;
 #[cfg(feature = "charts-financial")]
 mod financial;
+mod head;
 mod link;
 #[cfg(feature = "charts-network")]
 mod network;

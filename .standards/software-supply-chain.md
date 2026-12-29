@@ -57,9 +57,9 @@ Supported dependency versions are tested in the release test matrix
 
 ## Licences
 
-- **SSC-030** The licence rules (`SSC-007` to `SSC-012`, and the licence
-  review of `SSC-013`) apply to what the repository distributes and to what
-  its software depends on:
+- **SSC-030** The licence rules (`SSC-007` to `SSC-012`, `SSC-033` to
+  `SSC-035`, and the licence review of `SSC-013`) apply to what the repository
+  distributes and to what its software depends on:
   - linked, bundled, and vendored components, and the contents of published
     packages, archives, and container images; and
   - every declared dependency (`SSC-003`), also one that a package manager
@@ -77,15 +77,34 @@ Supported dependency versions are tested in the release test matrix
 
   | ID | Category | Examples | Use |
   |---|---|---|---|
-  | **SSC-008** | Permissive | MIT, BSD-2-Clause, BSD-3-Clause, Apache-2.0, ISC, Zlib, 0BSD, BSL-1.0 (Boost), PSF-2.0, CC0-1.0, Unicode-3.0; for fonts and media also OFL-1.1 and CC-BY-4.0 | Allowed, with the required notices. |
+  | **SSC-008** | Permissive | MIT, BSD-2-Clause, BSD-3-Clause, Apache-2.0, ISC, Zlib, 0BSD, BSL-1.0 (Boost), PSF-2.0, CC0-1.0, Unlicense, BlueOak-1.0.0, Unicode-3.0, Unicode-DFS-2016; for fonts and media also OFL-1.1 and CC-BY-4.0 | Allowed, with the required notices. |
   | **SSC-009** | Weak copyleft | LGPL-2.1-only, LGPL-2.1-or-later, LGPL-3.0-only, LGPL-3.0-or-later, MPL-2.0, EPL-2.0 | Allowed after a recorded review of how the component is linked, modified, and distributed. |
-  | **SSC-010** | Strong or network copyleft, source-available | GPL-2.0-only, GPL-2.0-or-later, GPL-3.0-only, GPL-3.0-or-later, AGPL-3.0-only, AGPL-3.0-or-later, BUSL-1.1, and licences that restrict field of use | Only with recorded owner approval. |
+  | **SSC-010** | Strong or network copyleft, source-available | GPL-2.0-only, GPL-2.0-or-later, GPL-3.0-only, GPL-3.0-or-later, AGPL-3.0-only, AGPL-3.0-or-later, BUSL-1.1, SSPL-1.0, and licences that restrict field of use, such as CC-BY-NC-4.0 and the other CC-BY-NC licences | Only with recorded owner approval. |
   | **SSC-011** | Unknown or none | No licence, unclear licence, or a licence not listed here | Forbidden until classified into a row above. |
 
 - **SSC-012** A licence scan against this table MUST run as part of release
   preparation and whenever dependencies change. Findings in the rows of
   `SSC-009` and `SSC-010` block the change until the recorded review or
   approval exists; findings in `SSC-011` block it until reclassified.
+- **SSC-033** A component whose licence is an SPDX expression with several
+  licences is classified by its operators:
+  - `OR`: the repository chooses one of the licences, and the row of the chosen
+    licence applies. `MPL-2.0 OR Apache-2.0` is allowed as Apache-2.0.
+  - `AND`: every licence applies, and each one MUST meet the conditions of its
+    row. `MIT AND GPL-3.0-only` needs the owner approval of `SSC-010`.
+
+  Parentheses are resolved first, then `AND`, then `OR`. The licence scan or its
+  review SHOULD name the licence chosen for an `OR`.
+- **SSC-034** The licence review SHOULD record content embedded in a dependency
+  separately, with its own licence and origin: fonts, icons, images, grammars,
+  dictionaries, and binaries. The licence that the package declares does not
+  always cover them, and a scan that reads only package metadata does not find
+  them. A licence found this way is classified like any other (`SSC-007`).
+- **SSC-035** A distributed program, archive, or container image SHOULD contain
+  the licence texts and notices of all components it includes, for example in a
+  file `THIRD-PARTY-NOTICES` that the build generates from the resolved
+  versions. Notices that a licence requires stay mandatory (`SSC-006`,
+  `SSC-008`). An SBOM (`SSC-014`) names licences but does not replace their texts.
 
 ## Release supply chain
 
@@ -161,6 +180,15 @@ Supported dependency versions are tested in the release test matrix
   (`SEC-023`) before the deadline; at its expiry the finding is fixed,
   mitigated, or re-accepted.
 
+- **SSC-036** Severity says how bad a vulnerability is, not whether it is used in
+  attacks. For each known vulnerability in released or deployed code, the owner SHOULD
+  look up whether it is exploited, for example in the
+  [catalog of known exploited vulnerabilities](https://www.cisa.gov/known-exploited-vulnerabilities-catalog)
+  (KEV), and look again while it is open. An exploited one SHOULD be fixed or mitigated
+  within 3 days where attackers can reach the affected system from outside, and within
+  14 days otherwise, or earlier where `SSC-028` is shorter. If the source cannot be
+  reached, the answer is "unknown", never "not exploited". For products sold in the EU, see
+  also the reporting duty in the [EU checklist](eu-obligations.md).
 - **SSC-029** Repositories MAY tighten these deadlines in `standards.toml`
   and MUST NOT loosen them without an exception to `SSC-028`
   ([layered settings](application-profiles.md#layered-settings), `PRF-040`).
@@ -171,9 +199,9 @@ Supported dependency versions are tested in the release test matrix
 
 ## Agent briefing
 
-> Every direct dependency has a purpose; applications commit a lockfile,
-> libraries declare ranges; test upgrades. New versions wait 7 days, security
-> fixes do not. Look up a new package in its registry before installing it. Check
-> licences against the table. Alerts and updates are host settings; static
-> security analysis runs locally; no CI. Artifacts ship an SBOM, checksums, and
-> signatures or attestations; verify them once published. Fix vulnerabilities in time.
+> Every direct dependency has a purpose; applications commit a lockfile, libraries declare ranges;
+> test upgrades. New versions wait 7 days, security fixes do not. Look up a new package in its
+> registry before installing it. Check licences, also of embedded content, against the table. Alerts
+> are host settings; static security analysis runs locally; no CI. Artifacts ship an SBOM, checksums,
+> and signatures; verify them once published. Fix vulnerabilities in time, exploited ones first
+> (`SSC-036`).

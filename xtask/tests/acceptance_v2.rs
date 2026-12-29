@@ -484,10 +484,14 @@ fn wsc025_defined_functions_run_after_fitness_by_slug_then_table_order() {
 /// `compatibility-record@v1` and `token-contract-and-stories@v1` were frozen.
 fn undefine_pending(copy: &Path) {
     for slug in ["compatibility-record", "token-contract-and-stories"] {
-        let spec = copy.join(format!("docs/specs/{slug}/v1/SPEC.toml"));
-        let text = std::fs::read_to_string(&spec).expect("the specification");
-        assert!(text.contains("\"frozen\""), "{text}");
-        std::fs::write(&spec, text.replace("\"frozen\"", "\"draft\"")).expect("a copy to write");
+        let versions = std::fs::read_dir(copy.join("docs/specs").join(slug)).expect("the versions");
+        for version in versions {
+            let spec = version.expect("a version").path().join("SPEC.toml");
+            let text = std::fs::read_to_string(&spec).expect("the specification");
+            assert!(text.contains("\"frozen\""), "{text}");
+            std::fs::write(&spec, text.replace("\"frozen\"", "\"draft\""))
+                .expect("a copy to write");
+        }
     }
 }
 

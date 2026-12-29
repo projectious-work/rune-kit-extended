@@ -4,7 +4,9 @@
 
 This standard defines how projectious.work products look and behave for the
 people who use them. It applies to graphical user interfaces, terminal user
-interfaces, human-readable CLI output, documentation sites, and websites.
+interfaces, human-readable CLI output, documentation sites, and websites. For a page
+that presents a result of work and is not a product, `HTM-001` names the rules that
+apply.
 
 **UID-009** Brand identity (logo, colors, typefaces, voice, imagery) comes
 from the [brand repository](https://github.com/projectious-work/brand), which
@@ -29,6 +31,60 @@ Terms in *italics* are [Semantic Anchors](https://github.com/llm-coding/Semantic
   security state, and errors are never hidden behind disclosure.
 - **UID-003** Interface text follows the
   [writing quality rules](repository-documentation.md#writing-quality).
+
+## Design procedure
+
+The other sections say what an interface must meet. This one says how a person or
+an agent gets from a task to a reviewed design.
+
+- **UID-041** A design of a new view, or a change to the structure of an existing
+  one, SHOULD follow the seven steps below in order. A step starts when the result
+  of the previous one exists. A repair, a text change, or one more field in an
+  existing pattern needs no procedure.
+- **UID-042** The results of steps 1 to 5 SHOULD be kept where the reviewer finds
+  them: in the specification version, with the drafts in its `design/` folder, or
+  without a specification in the pull request.
+- **UID-043** A finding SHOULD go back to the step that caused it: a missed task to
+  the brief, a wrong structure to the variants, a wrong detail to the build. Color
+  and spacing do not repair a wrong structure. `BUD-008` limits the rounds.
+
+| Step | Result |
+|---|---|
+| 1. Brief | who does what, and how success is recognized |
+| 2. Content | the real content with its extremes |
+| 3. Reference | what the look and the behavior come from |
+| 4. Variants | drafts that differ in structure |
+| 5. Choice | one variant, with the reasons |
+| 6. Build | the running interface in all states |
+| 7. Review | findings or "no findings", with evidence |
+
+1. **Brief**: on one page, state who uses the view, in which situation and on which
+   device, the task that comes first, what the user can do afterwards, how success
+   is observed, the limits, and what is out of scope. If the first task or its user
+   is unknown, ask before you draw (`SDD-011`).
+2. **Content**: collect what the view shows, in the product's terms and ranked by
+   importance for the task. Include the extremes: nothing, one, very many, the
+   longest text, a missing value, and an error. Use synthetic data with a realistic
+   form (`UID-025`), not filler text.
+3. **Reference**: name the sources of `UID-037`. For each reference, say what the
+   design takes from it and what it does not.
+4. **Variants**: `SDD-013` sets the number: at least three for a new mental model,
+   one for the extension of an existing feature. Write down in one sentence how the
+   variants differ in place, navigation, or attention guidance before you draw the
+   first one. Draft all of them with the same content of step 2 before you refine
+   any. Variants that differ only in color or decoration count as one.
+5. **Choice**: compare the variants with the brief in a *Pugh Matrix*; the existing
+   solution, if there is one, is the reference column. Recommend one, and record why
+   the others lost. In a specification the owner chooses (`SDD-014`); otherwise the
+   choice is approved with the merge.
+6. **Build**: build the chosen variant with role tokens, in every state (`UID-017`,
+   `UID-018`) and appearance, and check it in the running application (`VER-016`).
+   Update the design file (`UID-014`). Record a deviation from the chosen variant;
+   if it changes the structure, return to step 5.
+7. **Review**: a person or an agent that did not design the view does the first task
+   of the brief in the running application, with the extremes of step 2. The same
+   reviewer then checks the heuristics (`UID-028`) and the look (`UID-040`). The
+   evidence follows `UID-029`.
 
 ## Product design file
 
@@ -107,6 +163,33 @@ To create or update the design file:
 - **UID-036** Terminal output SHOULD use only the 16 standard ANSI colors, so
   the user's terminal theme applies. 24-bit brand colors are used only when
   the user opts in.
+
+### Forms and reversible actions
+
+These rules follow the validation pattern of the
+[GOV.UK Design System](https://design-system.service.gov.uk/patterns/validation/),
+the [WCAG 2.2 criterion on error prevention](https://www.w3.org/WAI/WCAG22/Understanding/error-prevention-legal-financial-data.html),
+and the Nielsen Norman Group on
+[confirmation dialogs](https://www.nngroup.com/articles/confirmation-dialog/).
+
+- **UID-048** A form SHOULD check its fields when the user submits it, not while
+  they are still filling them in. Earlier feedback is for limits that the user
+  needs while typing, such as the remaining characters or the rules for a password.
+  A shown error disappears as soon as the value is correct.
+- **UID-049** After a failed submit, also one that the server refused, the form
+  SHOULD keep every value as the user entered it, except secrets. The focus moves
+  to a summary that links to each wrong field, and each of these fields has its own
+  message that says how to correct it.
+- **UID-050** The submit button SHOULD stay enabled while fields are missing or
+  wrong, so that the errors can say what to do. While a request runs, a second
+  click has no second effect, and the server ensures the same.
+- **UID-051** A field SHOULD accept every form of a value whose meaning is clear,
+  such as spaces in a number or accents in a name, and normalize it.
+- **UID-052** Before a view with unsaved changes is left, the interface SHOULD ask
+  whether to keep or discard them. Without changes it does not ask.
+- **UID-053** An action that can be reversed SHOULD run at once and offer undo. A
+  confirmation is for actions that cannot be undone; it names the object, and its
+  buttons name what happens, such as "Delete file" and "Keep file".
 
 ## Appearances and layout
 
@@ -242,7 +325,8 @@ their look are kept apart, so that each company can use its own look.
   form, a file that is a link, outside its directory, or larger than 1,000,000 bytes, or a
   contrast that is too low in light or dark: 4.5 to 1 for text, 3 to 1 for `accent` and
   `series-1` to `series-3`. A typeface or a logo can still mislead a reader, so a change of a
-  theme is reviewed (`SDD-051`), and each page names the theme and its digest.
+  theme is reviewed (`SDD-051`), and each page names the theme and its digest. If
+  `theme.file` cannot be read from `standards.toml`, no page is made.
 
 ## User-interface evidence
 
@@ -257,9 +341,9 @@ the evidence format.
 
 ## Agent briefing
 
-> Brand release wins; never restate its values. Read `DESIGN.md` first; keep
-> it current, sections in order, brand version recorded. Role tokens, never
-> literals. Design every state and empty/loading/error view; support every
-> appearance. *WCAG 2.2 AA* plus reduced motion; terminals: 80 columns,
-> `NO_COLOR`. Review with *Nielsen's 10 Usability Heuristics*; no deceptive
-> patterns, no generic AI look (`UID-038`); evidence per appearance.
+> Brand release wins; never restate its values. Read `DESIGN.md` first; keep it
+> current. New view: brief, real content, reference, variants, choice, build, review
+> (`UID-041`). Role tokens, never literals. Design every state and
+> empty/loading/error view; support every appearance. *WCAG 2.2 AA* plus reduced
+> motion; terminals: 80 columns, `NO_COLOR`. Review with *Nielsen's 10 Usability
+> Heuristics*; no deceptive patterns, no generic AI look (`UID-038`); evidence per appearance.

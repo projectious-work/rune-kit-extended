@@ -1,4 +1,4 @@
-//! The token groups and the story catalogue (`token-contract-and-stories@v1`). The tests also write a
+//! The token groups and the story catalogue (`token-contract-and-stories@v2`). The tests also write a
 //! picture of every story to `target/gallery/stories/`.
 
 // Helpers of a test are test code too.
@@ -24,7 +24,7 @@ use rune_kit_extended::view::tokens::{
 };
 use serde_json::Value;
 
-const CATALOG: &str = include_str!("../docs/specs/token-contract-and-stories/v1/interfaces.toml");
+const CATALOG: &str = include_str!("../docs/specs/token-contract-and-stories/v2/interfaces.toml");
 const SIZE: (u32, u32) = (420, 620);
 
 /// Group, field and value of every token; the items of an array one after the other.
@@ -175,6 +175,105 @@ fn tcs006_the_neutral_values_are_legible() {
                     ratio >= needed,
                     "{group}.{field}, dark {dark}: {ratio:.2} < {needed}"
                 );
+            }
+        }
+    }
+}
+
+/// A list of six-digit colors of `[series_colors]` in the catalog.
+fn series_colors(key: &str) -> Vec<Color> {
+    let table = CATALOG.split_once("\n[series_colors]\n").unwrap().1;
+    let line = table
+        .lines()
+        .find(|l| l.starts_with(&format!("{key} = ")))
+        .unwrap();
+    let digits = line.split('"').skip(1).step_by(2);
+    digits
+        .map(|d| Color::srgb(u32::from_str_radix(d, 16).unwrap()))
+        .collect()
+}
+
+/// A number or a matrix of `[series_distance]`, as its numbers.
+fn distances(key: &str) -> Vec<f32> {
+    let table = CATALOG.split_once("\n[series_distance]\n").unwrap().1;
+    let start = format!("{key} = ");
+    let line = table.lines().find_map(|l| l.strip_prefix(&start)).unwrap();
+    line.split([',', '[', ']', ' '])
+        .filter(|part| !part.is_empty())
+        .map(|part| part.parse().unwrap())
+        .collect()
+}
+
+fn times(matrix: &[f32], v: [f32; 3]) -> [f32; 3] {
+    [0, 3, 6].map(|i| matrix[i] * v[0] + matrix[i + 1] * v[1] + matrix[i + 2] * v[2])
+}
+
+/// Linear sRGB in OKLab.
+fn oklab(rgb: [f32; 3]) -> [f32; 3] {
+    let cones = [
+        0.412_221_46,
+        0.536_332_55,
+        0.051_445_995,
+        0.211_903_5,
+        0.680_699_5,
+        0.107_396_96,
+        0.088_302_46,
+        0.281_718_85,
+        0.629_978_7,
+    ];
+    let lab = [
+        0.210_454_26,
+        0.793_617_8,
+        -0.004_072_047,
+        1.977_998_5,
+        -2.428_592_2,
+        0.450_593_7,
+        0.025_904_037,
+        0.782_771_77,
+        -0.808_675_77,
+    ];
+    times(&lab, times(&cones, rgb.map(|c| c.max(0.0))).map(f32::cbrt))
+}
+
+fn distance(a: [f32; 3], b: [f32; 3]) -> f32 {
+    let [a, b] = [a, b].map(oklab);
+    let square: f32 = a.iter().zip(b).map(|(a, b)| (a - b).powi(2)).sum();
+    100.0 * square.sqrt()
+}
+
+#[test]
+fn tcs020_the_series_are_the_accent_and_four_colors_of_the_appearance() {
+    for (dark, key) in [(false, "light"), (true, "dark")] {
+        let mut kit = Kit::neutral(dark);
+        kit.c.text_accent = kit.c.danger.fg;
+        let [first, rest @ ..] = kit.ext::<ChartTokens>().series;
+        assert_eq!(first, kit.c.danger.fg);
+        assert_eq!(rest.to_vec(), series_colors(key));
+    }
+}
+
+#[test]
+fn tcs021_tcs022_series_differ_from_each_other_and_from_states() {
+    let limit = |key| distances(key)[0];
+    for dark in [false, true] {
+        let kit = Kit::neutral(dark);
+        let rgb = |c: Color| [c.r, c.g, c.b];
+        let series = kit.ext::<ChartTokens>().series.map(rgb);
+        for (i, a) in series.iter().enumerate() {
+            for b in &series[..i] {
+                let far = distance(*a, *b);
+                assert!(far >= limit("any_two_series"), "{far} {dark} {i}");
+                for eye in ["protanopia", "deuteranopia"] {
+                    let seen = |c: &[f32; 3]| times(&distances(eye), *c);
+                    let far = distance(seen(a), seen(b));
+                    let least = limit("any_two_series_red_green");
+                    assert!(far >= least, "{eye} {far} {dark} {i}");
+                }
+            }
+            let c = &kit.c;
+            for state in [c.warning.icon, c.success.icon, c.danger.icon] {
+                let far = distance(*a, rgb(state));
+                assert!(far >= limit("series_to_state"), "{far} {dark} {i}");
             }
         }
     }
