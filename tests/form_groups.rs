@@ -6,7 +6,7 @@
 
 use rune_kit_extended::model::base::Id;
 use rune_kit_extended::model::form::{
-    FieldKind, FieldSpec, FieldValue, FormEvent, FormOutput, FormState, GroupSpec, Rule,
+    FieldKind, FieldSpec, FieldValue, FormEvent, FormOutput, FormState, GroupSpec, ROW_LIMIT, Rule,
 };
 use rune_kit_extended::rune::{Cx, El, Env, Key, KeyEvent, Mods, Runtime, col};
 use rune_kit_extended::rune_kit::{self, Kit};
@@ -270,4 +270,20 @@ fn fgr025_without_a_handler_and_in_german() {
     rt.state.form.apply(event);
     settle(&mut rt);
     assert!(says(&mut rt, "Line 2 nach oben"));
+}
+
+/// `FGR-009`: a key is applied in far less than a picture takes, here in a debug build.
+#[test]
+#[allow(clippy::disallowed_methods, reason = "the test measures the time")]
+fn fgr009_the_most_rows_stay_quick() {
+    let mut form = app(ROW_LIMIT, ROW_LIMIT).form;
+    let last = Id::new(format!("lines/{ROW_LIMIT}/what"));
+    let value = FieldValue::Text("Bolts".into());
+    let start = std::time::Instant::now();
+    let _ = form.apply(FormEvent::Changed(last.clone(), value.clone()));
+    assert!(start.elapsed().as_millis() < 50);
+    assert_eq!(
+        form.field(last.as_str()).map(|f| f.value().clone()),
+        Some(value)
+    );
 }
