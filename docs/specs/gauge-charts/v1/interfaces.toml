@@ -31,6 +31,7 @@ codes = ["duplicate_id", "limit_exceeded", "invalid_domain", "out_of_order"]
 module = "view.charts"
 chart = [
   "SpecialState::new(key, SpecialSpec); spec(), set_spec(SpecialSpec), shape(), set_shape(usize), shows_table(), set_table(bool), is_shown(&Id), set_shown(&Id, bool), current() -> Option<SpecialItem>, ranges(), set_range(axis, Option<[f64; 2]>)",
+  "with the feature export: SpecialState::sheet(&Zone, &SpecialMessages) -> Sheet",
   "SpecialChart::new(get, get_mut).data(Loadable<()>).title(bool).legend(bool).toolbar(bool).tooltip(bool).on_event(Fn(&mut S, SpecialEvent, &mut Tx)).build(&S, &Kit)",
   "SpecialItem::{Entry(Id), Value { series, at }, Place { column, row }}",
 ]

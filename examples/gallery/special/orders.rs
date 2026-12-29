@@ -3,7 +3,8 @@
 use rune_kit_extended::model::base::ModelError;
 use rune_kit_extended::model::chart::{BuilderColumn, BuilderTable};
 
-/// Orders of half a year: the week, the region, the product, the customer, the pieces and the amount.
+/// Orders of half a year: the week, the region, the product, the customer, the pieces, the amount and
+/// the quarter.
 pub fn orders() -> Result<BuilderTable, ModelError> {
     const COUNT: usize = 240;
     let regions = ["North", "South", "East", "West"];
@@ -49,5 +50,10 @@ pub fn orders() -> Result<BuilderTable, ModelError> {
                 .collect::<Vec<_>>(),
         ),
         BuilderColumn::numbers("amount", "Amount", all.map(amount).collect::<Vec<_>>()).unit("€"),
+        BuilderColumn::names(
+            "quarter",
+            "Quarter",
+            names(&|i| format!("Quarter {}", 1 + i * 2 / COUNT)),
+        ),
     ])
 }
