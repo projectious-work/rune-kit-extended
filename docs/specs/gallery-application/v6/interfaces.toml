@@ -135,6 +135,16 @@ title = "Pivot table"
 group = "data"
 shows = ["F-25"]
 [[page]]
+id = "task-list"
+title = "Task list"
+group = "data"
+shows = ["F-71", "F-72", "F-73", "F-82", "F-83"]
+[[page]]
+id = "budget"
+title = "Budget"
+group = "data"
+shows = ["F-42", "F-93", "F-94"]
+[[page]]
 id = "documents"
 title = "Documents"
 group = "data"
@@ -288,6 +298,12 @@ sentence = "Rows that load in blocks from a server and never show an outdated an
 [[adds]]
 page = "pivot"
 sentence = "Totals by the fields that a person puts on rows and columns, with the rows behind each number."
+[[adds]]
+page = "task-list"
+sentence = "Rows below rows, details, conditions with and and or, saved views, and actions that first show what they change."
+[[adds]]
+page = "budget"
+sentence = "Blocks of cells to fill, copy and paste, checks by the host, colors and bars for values, pinned rows and a chart of the chosen cells."
 [[adds]]
 page = "documents"
 sentence = "A viewer with outline, search and embedded charts and plans."
@@ -666,7 +682,7 @@ subpage = "the head with the example's name as title, and the example alone"
 requirements = ["GAL-059"]
 
 [fills_page]
-pages = ["workbench", "analytics", "project", "report", "data-grid", "data-grid-remote", "pivot", "documents", "planning", "roadmap", "calendar", "resources", "board", "network", "capacity"]
+pages = ["workbench", "analytics", "project", "report", "data-grid", "data-grid-remote", "pivot", "task-list", "budget", "documents", "planning", "roadmap", "calendar", "resources", "board", "network", "capacity"]
 shows = "the head of every page (page_head), then the controls of the page, then the component with all the room that is left, and its settings in a column at the right"
 note = "plot has the same head and scrolls, so that its four plots keep their least height"
 requirements = ["GAL-059"]
