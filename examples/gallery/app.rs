@@ -15,6 +15,7 @@ mod data;
 mod dates;
 mod inspector;
 mod kit;
+mod layout;
 mod live_demo;
 mod log;
 mod overview;

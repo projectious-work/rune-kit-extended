@@ -23,7 +23,7 @@ use rune_kit_extended::view::workbench::{
     Dashboard, DashboardLayout, DashboardNode, DashboardState, PanelAxis,
 };
 
-use super::{Gallery, space};
+use super::{Gallery, layout, space};
 
 /// How many customers the grid holds.
 const RECORDS: u64 = 200;
@@ -679,7 +679,7 @@ fn held(k: &Kit, page: &Workbench, request: &Request) -> El {
 }
 
 fn controls(k: &Kit, page: &Workbench) -> El {
-    let switches = row().gap(space::of(k).group).items_center().children([
+    let switches = [
         Checkbox::new(page.holding)
             .label("Hold answers back")
             .on_toggle(|g: &mut Gallery| page_mut(g).toggle_holding())
@@ -690,9 +690,12 @@ fn controls(k: &Kit, page: &Workbench) -> El {
             .on_toggle(|g: &mut Gallery| page_mut(g).tools = !page_of(g).tools)
             .build(k)
             .key("workbench/tools"),
-    ]);
-    let said = words(k, "workbench/said", page.said.clone()).role("status");
-    let mut all = col().gap(space::of(k).related).children([switches, said]);
+        layout::status(k, "workbench/said", &page.said),
+    ];
+    let mut all = col()
+        .w_full()
+        .gap(space::of(k).related)
+        .child(layout::controls(k, switches));
     if page.holding {
         // The newest first, so that it is in view.
         let cards: Vec<El> = page.held.iter().rev().map(|r| held(k, page, r)).collect();

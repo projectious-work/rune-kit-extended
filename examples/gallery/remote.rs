@@ -18,7 +18,7 @@ use rune_kit_extended::view::grid::{
 };
 
 use super::parts::{Orders, columns};
-use super::{Gallery, space};
+use super::{Gallery, layout, space};
 
 /// How many orders the made-up server has.
 const ORDERS: u64 = 100_000;
@@ -330,7 +330,7 @@ fn queue(k: &Kit, page: &Remote) -> El {
 /// The page `data-grid-remote`.
 pub fn page(state: &Gallery, k: &Kit) -> El {
     let page = page_of(state);
-    let switches = row().gap(space::of(k).group).items_center().children([
+    let controls = [
         Checkbox::new(page.holding)
             .label("Hold answers back")
             .on_toggle(|g: &mut Gallery| page_mut(g).toggle_holding())
@@ -341,8 +341,8 @@ pub fn page(state: &Gallery, k: &Kit) -> El {
             .on_toggle(|g: &mut Gallery| page_mut(g).toggle_paid())
             .build(k)
             .key("remote/paid"),
-        words(k, "remote/said", page.said.clone()).role("status"),
-    ]);
+        layout::status(k, "remote/said", &page.said),
+    ];
     let report = |g: &mut Gallery, event, _: &mut Tx| page_mut(g).event(event);
     let table = DataGrid::new("Remote orders", grid, grid_mut, rows)
         .on_event(report)
@@ -362,27 +362,16 @@ pub fn page(state: &Gallery, k: &Kit) -> El {
         .on_event(report)
         .build(state, k);
     let main = col()
+        .w_full()
         .grow(1.0)
-        .min_w(0.0)
-        .shrink()
         .min_h(0.0)
-        .self_stretch()
         .child(table)
         .children(failures);
+    let controls = col()
+        .w_full()
+        .gap(space::of(k).group)
+        .child(layout::controls(k, controls))
+        .children(page.holding.then(|| queue(k, page)));
     let side = super::parts::side(k, [filters, manager]);
-    let body = row()
-        .grow(1.0)
-        .self_stretch()
-        .min_h(0.0)
-        .gap(space::of(k).group)
-        .items_stretch()
-        .children([main, side]);
-    col()
-        .grow(1.0)
-        .self_stretch()
-        .min_h(0.0)
-        .gap(space::of(k).group)
-        .child(switches)
-        .children(page.holding.then(|| queue(k, page)))
-        .child(body)
+    layout::work(k, Some(controls), main, Some(side))
 }
