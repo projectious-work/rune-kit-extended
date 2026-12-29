@@ -67,6 +67,12 @@ pub enum Page {
     Network,
     /// The people of the Project workbench against the hours that they have.
     Capacity,
+    /// Files made from a chart and a table.
+    Export,
+    /// A report, a table and a plan on paper.
+    Print,
+    /// A plan as a file of Microsoft Project.
+    Exchange,
     /// The document viewer.
     Documents,
     /// Mermaid diagrams and a graph of nodes and links.
@@ -214,6 +220,8 @@ const GROUPS: [Group; 5] = [
             Page::Pivot,
             Page::Documents,
             Page::Diagrams,
+            Page::Export,
+            Page::Print,
         ],
     },
     Group {
@@ -240,6 +248,7 @@ const GROUPS: [Group; 5] = [
             Page::Board,
             Page::Network,
             Page::Capacity,
+            Page::Exchange,
         ],
     },
 ];
@@ -308,6 +317,9 @@ impl Page {
             Page::Shares => about("shares", "Shares and flows", &glyphs::FIT, "What a whole is made of, and where it flows."),
             Page::Documents => about("documents", "Documents", &glyphs::FILE, "A Markdown document with outline, search, charts and plans."),
             Page::Diagrams => about("diagrams", "Diagrams", &glyphs::FILE_CODE, "Mermaid diagrams and a graph of nodes and links to zoom, pan and fit."),
+            Page::Export => about("export", "Export", &glyphs::FILE_IMAGE, "A chart and a table as files for other programs."),
+            Page::Print => about("print", "Print", &glyphs::FILE, "A report, a list and a plan on paper, before they are printed."),
+            Page::Exchange => about("exchange", "Project files", &glyphs::FOLDER_OPEN, "A plan that Microsoft Project opens, and files of Project as a plan."),
             Page::Overview => about("overview", "Build and computer", &glyphs::INFO, "What this build is and how it draws."),
             Page::Plot => about("plot", "Plot trial", &glyphs::FILE_CODE, "Four plot scenes to zoom, pan and drag."),
             Page::Video => about("video", "Video", &glyphs::TRIANGLE_RIGHT, "A short clip without sound."),
@@ -364,6 +376,9 @@ impl Page {
             Page::Delivery => "Burn-down, burn-up, cumulative flow, cycle time and throughput from the records of a team.",
             Page::Shares => "Treemap, sunburst and Sankey diagram.",
             Page::Board => "A board of cards with limits, moved by pointer, keys or buttons, where the host decides each move.",
+            Page::Export => "Excel and CSV files with real numbers and dates, and charts as sharp pictures.",
+            Page::Print => "Pages for reports, long tables and plans, with a preview and a PDF file.",
+            Page::Exchange => "Reads and writes the files of Microsoft Project and says what a file or a plan cannot hold.",
             Page::Network => "The tasks of a plan as a network that shows which of them delay the end.",
             Page::Capacity => "How full the days, weeks and months of people and teams are.",
             Page::Start | Page::Overview | Page::Plot | Page::Video | Page::Standard(_) | Page::Planned(_) => return None,
@@ -398,6 +413,8 @@ impl Page {
                 | Page::Network
                 | Page::Capacity
                 | Page::Pivot
+                | Page::Print
+                | Page::Exchange
                 | Page::Documents
         )
     }

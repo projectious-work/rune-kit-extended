@@ -18,6 +18,9 @@ mod data;
 mod dates;
 mod delivery;
 mod diagrams;
+mod exchange;
+mod export;
+mod files;
 mod inputs;
 mod inspector;
 mod kit;
@@ -35,6 +38,7 @@ mod planning;
 mod platform;
 mod plot_view;
 mod plots;
+mod printing;
 mod recording;
 mod remote;
 mod shares;
@@ -151,6 +155,10 @@ pub struct Gallery {
     inputs: inputs::Inputs,
     diagrams: diagrams::Diagrams,
     planning: planning::Planning,
+    export: Option<export::Exports>,
+    printing: Option<printing::Printing>,
+    exchange: Option<exchange::Exchange>,
+    chosen_files: files::Files,
     workbench: Option<Workbench>,
     benches: Benches,
     /// The state of the standard components.
@@ -202,6 +210,10 @@ impl Gallery {
             sparklines: charts::sparkline_data(),
             live: live_demo::LiveDemo::new().ok(),
             planning: planning::Planning::new(),
+            export: export::Exports::new(),
+            printing: printing::Printing::new(),
+            exchange: exchange::Exchange::new(),
+            chosen_files: files::Files::default(),
             delivery: delivery::DeliveryCharts::new(),
             board: board::Sprint::new(),
             network,
@@ -722,7 +734,7 @@ pub fn poll(state: &mut Gallery, clock: f64, tx: &mut Tx) -> bool {
     let grown = state.live_frame(clock, tx);
     // A frame that is only wanted by the clock was asked for with `wake_after`; `true` would
     // rebuild the view on each and distort `update_ms`.
-    let news = state.log().take_news();
+    let news = state.log().take_news() | files::arrived(state);
     let standard = standard_components::tick(state, clock, tx);
     tick.changed || grown || news || standard
 }
@@ -820,6 +832,8 @@ pub fn view(state: &Gallery, cx: &mut Cx<Gallery>) -> El {
         .child(probe)
         .children(patterns::palette(state, &k))
         .children(versions::question(state, &k))
+        .children(export::layer(state, &k))
+        .children(printing::layer(state, &k))
         .children(benches::palette(state, &k));
     rune_kit::root(window, standard_components::layers(state, &k))
 }

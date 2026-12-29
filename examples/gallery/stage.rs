@@ -371,6 +371,8 @@ fn whole(state: &Gallery, cx: &mut Cx<Gallery>, k: &Kit, page: Page) -> El {
         Page::Network => super::network::page(state, k),
         Page::Capacity => super::workload::page(state, k),
         Page::Pivot => super::pivot::page(state, k),
+        Page::Print => super::printing::page(state, k),
+        Page::Exchange => super::exchange::page(state, k),
         _ => super::planning::page(state, k),
     }
 }
