@@ -103,9 +103,10 @@ impl ChartGroup {
     /// Shows this part of the x axis in all charts. `false`, and nothing changes, if the axis
     /// does not allow it.
     pub fn set_window(&mut self, x: Window) -> bool {
+        // The axes are of one kind, so all charts take the window or none does.
         self.charts
             .iter_mut()
-            .fold(true, |done, chart| chart.plot_mut().set_x_window(x) && done)
+            .all(|chart| chart.plot_mut().set_x_window(x))
     }
 
     /// Shows the data of all charts.

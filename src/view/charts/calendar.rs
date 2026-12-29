@@ -166,7 +166,12 @@ impl CalendarHeatmapState {
         let mut out = Vec::new();
         let mut line = |[x, y]: [f32; 2], [right, bottom]: [f32; 2]| {
             out.push(Primitive::Rect {
-                rect: [x, y, (right - x).max(0.0) + 1.0, (bottom - y).max(0.0) + 1.0],
+                rect: [
+                    x,
+                    y,
+                    (right - x).max(0.0) + 1.0,
+                    (bottom - y).max(0.0) + 1.0,
+                ],
                 role: PaintRole::Axis,
             });
         };
@@ -198,9 +203,7 @@ impl CalendarHeatmapState {
         let mut named = None;
         for week in 0..self.days.weeks() {
             // The month of the last day of the week that is there.
-            let at = (week * 7 + 6)
-                .saturating_sub(self.days.before())
-                .min(last);
+            let at = (week * 7 + 6).saturating_sub(self.days.before()).min(last);
             let Some(day) = self.days.day(at) else {
                 continue;
             };
@@ -504,10 +507,7 @@ impl Whole for CalendarHeatmapState {
 
     fn row(&self, at: usize, kit: &Kit) -> Vec<String> {
         let more = kit.ext::<ChartMessages>();
-        vec![
-            self.when(at, &kit.ext::<Messages>()),
-            self.told(at, &more),
-        ]
+        vec![self.when(at, &kit.ext::<Messages>()), self.told(at, &more)]
     }
 }
 
@@ -578,10 +578,7 @@ impl<S: 'static> CalendarHeatmap<S> {
     }
 
     /// Reports each completed action.
-    pub fn on_event(
-        mut self,
-        f: impl Fn(&mut S, CalendarHeatmapEvent, &mut Tx) + 'static,
-    ) -> Self {
+    pub fn on_event(mut self, f: impl Fn(&mut S, CalendarHeatmapEvent, &mut Tx) + 'static) -> Self {
         let get = self.view.get;
         self.view.emit = Some(Rc::new(move |s, did, tx| {
             let event = match did {
@@ -621,7 +618,12 @@ mod tests {
         for to in ["2026-01-01", "2026-05-17", "2026-12-31", "2028-12-31"] {
             let days = DayValues::new(day("2026-01-01"), day(to), &[]).unwrap();
             let mut state = CalendarHeatmapState::new("c", "", days);
-            for area in [[1160.0, 560.0], [728.0, 330.0], [350.0, 330.0], [350.0, 640.0]] {
+            for area in [
+                [1160.0, 560.0],
+                [728.0, 330.0],
+                [350.0, 330.0],
+                [350.0, 640.0],
+            ] {
                 state.frame.area = area;
                 let plan = state.plan();
                 for at in 0..state.days.len() {

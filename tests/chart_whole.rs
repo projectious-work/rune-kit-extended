@@ -79,8 +79,16 @@ fn dots() -> Stage<ChartState, ()> {
         axis("Team", cat(&names)),
         axis("Hours per week", AxisKind::Linear),
     )
-    .series(series("before", Mark::Points, points(&[41.0, 44.0, 39.0, 38.0])))
-    .series(series("after", Mark::Points, points(&[37.0, 39.0, 38.5, 40.0])))
+    .series(series(
+        "before",
+        Mark::Points,
+        points(&[41.0, 44.0, 39.0, 38.0]),
+    ))
+    .series(series(
+        "after",
+        Mark::Points,
+        points(&[37.0, 39.0, 38.5, 40.0]),
+    ))
     .horizontal()
     .connected();
     Stage::new(ChartState::new("dots", spec).unwrap(), |s, kit| {
@@ -111,7 +119,11 @@ mod days {
         let open = days.filter(|d| d.weekday() != Weekday::Sunday);
         let value = |d: Date| {
             let n = d.day_number() as f64;
-            let week = if d.weekday() == Weekday::Saturday { 25.0 } else { 0.0 };
+            let week = if d.weekday() == Weekday::Saturday {
+                25.0
+            } else {
+                0.0
+            };
             (40.0 + 22.0 * (n / 58.0).sin() + 12.0 * (n * 1.7).sin() + week).round()
         };
         let all: Vec<_> = open.map(|d| (d, value(d))).collect();
@@ -292,7 +304,14 @@ fn ptc031_a_line_says_both_values_and_the_change() {
 
 #[test]
 fn ptc034_no_two_labels_cover_each_other() {
-    let of = |i: u32| Change::new(id(&i.to_string()), format!("Line {i}"), 5.0, f64::from(i % 3));
+    let of = |i: u32| {
+        Change::new(
+            id(&i.to_string()),
+            format!("Line {i}"),
+            5.0,
+            f64::from(i % 3),
+        )
+    };
     let mut page = slope();
     let all = (0..60).map(of).collect();
     page.rt.state.chart.set_changes(all).unwrap();

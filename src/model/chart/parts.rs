@@ -43,7 +43,9 @@ pub(crate) struct Piece {
 /// The first error of the parts.
 pub(crate) fn check(parts: &[SharePart]) -> Result<(), ModelError> {
     if parts.len() > MOST {
-        return Err(ModelError::LimitExceeded { limit: "donut_parts" });
+        return Err(ModelError::LimitExceeded {
+            limit: "donut.parts",
+        });
     }
     let mut seen = BTreeSet::new();
     for (index, part) in parts.iter().enumerate() {
@@ -59,7 +61,10 @@ pub(crate) fn check(parts: &[SharePart]) -> Result<(), ModelError> {
             return Err(ModelError::InvalidDomain);
         }
     }
-    total(parts).is_finite().then_some(()).ok_or(ModelError::InvalidDomain)
+    total(parts)
+        .is_finite()
+        .then_some(())
+        .ok_or(ModelError::InvalidDomain)
 }
 
 pub(crate) fn total(parts: &[SharePart]) -> f64 {

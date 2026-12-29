@@ -30,7 +30,9 @@ impl DayValues {
             .map_err(|_| ModelError::InvalidDomain)?
             .saturating_add(1);
         if count > MOST {
-            return Err(ModelError::LimitExceeded { limit: "chart_days" });
+            return Err(ModelError::LimitExceeded {
+                limit: "calendar.days",
+            });
         }
         let mut cells = vec![Reading::Missing; count];
         let mut range: Option<(f64, f64)> = None;
@@ -164,7 +166,10 @@ mod tests {
         let (a, b) = (day("2026-01-01"), day("2026-01-31"));
         let of = |values: &[(Date, f64)]| DayValues::new(a, b, values).map(|_| ());
         assert_eq!(of(&[]), Ok(()));
-        assert_eq!(of(&[(a, f64::NAN)]), Err(ModelError::NonFinite { index: 0 }));
+        assert_eq!(
+            of(&[(a, f64::NAN)]),
+            Err(ModelError::NonFinite { index: 0 })
+        );
         assert!(matches!(
             of(&[(a, 1.0), (a, 1.0)]),
             Err(ModelError::DuplicateId { .. })

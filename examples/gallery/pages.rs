@@ -53,6 +53,10 @@ pub enum Page {
     Delivery,
     /// A treemap, a sunburst and a Sankey diagram.
     Shares,
+    /// Stacked bars, a donut, a slope chart and a calendar.
+    Compare,
+    /// Forecasts, trends, notes and charts with one zoom.
+    Trends,
     /// The plan of a project as a Gantt chart.
     Planning,
     /// The same project as a roadmap.
@@ -227,6 +231,8 @@ const GROUPS: [Group; 5] = [
             Page::Statistical,
             Page::Delivery,
             Page::Shares,
+            Page::Compare,
+            Page::Trends,
         ],
     },
     Group {
@@ -306,6 +312,8 @@ impl Page {
             Page::Capacity => about("capacity", "Capacity", &glyphs::CLOCK, "How full the days, weeks and months of the Project workbench's people are."),
             Page::Pivot => about("pivot", "Pivot table", &glyphs::FILE_TEXT, "5,000 orders totalled by the fields that you put on rows and columns."),
             Page::Shares => about("shares", "Shares and flows", &glyphs::FIT, "What a whole is made of, and where it flows."),
+            Page::Compare => about("compare", "Comparisons", &glyphs::FIT, "Parts, rankings, changes and days side by side."),
+            Page::Trends => about("trends", "Trends and forecasts", &glyphs::FIT, "Ranges, differences, trends and notes on a course over time."),
             Page::Documents => about("documents", "Documents", &glyphs::FILE, "A Markdown document with outline, search, charts and plans."),
             Page::Diagrams => about("diagrams", "Diagrams", &glyphs::FILE_CODE, "Mermaid diagrams and a graph of nodes and links to zoom, pan and fit."),
             Page::Overview => about("overview", "Build and computer", &glyphs::INFO, "What this build is and how it draws."),
@@ -363,6 +371,8 @@ impl Page {
             Page::Diagrams => "Zoom, pan and a text form for Mermaid diagrams, and a graph whose nodes and links can be selected.",
             Page::Delivery => "Burn-down, burn-up, cumulative flow, cycle time and throughput from the records of a team.",
             Page::Shares => "Treemap, sunburst and Sankey diagram.",
+            Page::Compare => "Stacked and horizontal bars, connected points, bubbles, a donut, a slope chart and a calendar heatmap.",
+            Page::Trends => "Ranges, differences, trends and error bars, an overview, notes, one zoom for several charts and an index chart.",
             Page::Board => "A board of cards with limits, moved by pointer, keys or buttons, where the host decides each move.",
             Page::Network => "The tasks of a plan as a network that shows which of them delay the end.",
             Page::Capacity => "How full the days, weeks and months of people and teams are.",

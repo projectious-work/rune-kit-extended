@@ -14,6 +14,7 @@ mod board;
 mod browser;
 pub mod catalog;
 mod charts;
+mod compare;
 mod data;
 mod dates;
 mod delivery;
@@ -45,6 +46,7 @@ mod standard;
 mod standard_components;
 mod statistics;
 mod themes;
+mod trends;
 mod versions;
 mod video;
 mod video_view;
@@ -147,6 +149,8 @@ pub struct Gallery {
     workload: Option<workload::Workload>,
     totals: Option<pivot::Totals>,
     shares: Option<shares::Shares>,
+    compare: Option<compare::Compare>,
+    trends: Option<trends::Trends>,
     inputs: inputs::Inputs,
     diagrams: diagrams::Diagrams,
     planning: planning::Planning,
@@ -207,6 +211,8 @@ impl Gallery {
             workload,
             totals: pivot::Totals::new(),
             shares: shares::Shares::new(),
+            compare: compare::Compare::new(),
+            trends: trends::Trends::new(),
             inputs: inputs::Inputs::new(),
             diagrams: diagrams::Diagrams::new(),
             workbench: Workbench::new(),

@@ -5,8 +5,8 @@ use rune_kit_extended::rune_kit::{Callout, Kit};
 
 use super::pages::Page;
 use super::{
-    Gallery, access, approval, charts, delivery, diagrams, inputs, inspector, live_demo, overview,
-    patterns, shares, statistics, versions, video_view,
+    Gallery, access, approval, charts, compare, delivery, diagrams, inputs, inspector, live_demo,
+    overview, patterns, shares, statistics, trends, versions, video_view,
 };
 
 /// One example of a page.
@@ -84,6 +84,24 @@ const SHARES: &[Example] = &[
     example("sunburst", "Sunburst", shares::spending_chart::<1>),
     example("sankey", "Sankey diagram", shares::flow),
 ];
+const COMPARE: &[Example] = &[
+    example("stacked", "Stacked bars", compare::stacked),
+    example("ranking", "Horizontal bars", compare::chart::<1>),
+    example("donut", "Donut", compare::donut),
+    example("dots", "Connected points", compare::chart::<2>),
+    example("slope", "Slope chart", compare::slope),
+    example("bubbles", "Bubbles", compare::chart::<3>),
+    example("days", "Calendar heatmap", compare::calendar),
+];
+const TRENDS: &[Example] = &[
+    example("forecast", "Forecast", trends::chart::<0>),
+    example("against-plan", "Plan and result", trends::chart::<1>),
+    example("mean", "Mean and trend", trends::chart::<2>),
+    example("errors", "Error bars", trends::chart::<3>),
+    example("overview-notes", "Overview and notes", trends::chart::<4>),
+    example("linked-zoom", "Shared zoom", trends::linked_charts),
+    example("index-chart", "Index chart", trends::index),
+];
 const PROPERTIES: &[Example] = &[example("inspector", "Property inspector", inspector::view)];
 const NAVIGATION: &[Example] = &[
     example("breadcrumbs", "Breadcrumbs", patterns::breadcrumbs),
@@ -144,6 +162,8 @@ pub fn examples(page: Page) -> &'static [Example] {
         Page::Statistical => STATISTICAL,
         Page::Delivery => DELIVERY,
         Page::Shares => SHARES,
+        Page::Compare => COMPARE,
+        Page::Trends => TRENDS,
         Page::Diagrams => DIAGRAMS,
         Page::Overview => OVERVIEW,
         Page::Video => VIDEO,

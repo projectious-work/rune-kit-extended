@@ -442,8 +442,8 @@ impl ChartSpec {
     fn check_horizontal(&self) -> Result<(), ModelError> {
         let fits = |s: &Series| matches!(s.mark, Mark::Bars | Mark::Points);
         let ok = self.categories().is_some() && self.series.iter().all(fits);
-        let points = self.categories().is_some()
-            && self.series.iter().all(|s| s.mark == Mark::Points);
+        let points =
+            self.categories().is_some() && self.series.iter().all(|s| s.mark == Mark::Points);
         ((ok || !self.horizontal) && (points || !self.connected))
             .then_some(())
             .ok_or(ModelError::InvalidDomain)

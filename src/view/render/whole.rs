@@ -16,6 +16,11 @@ pub(crate) fn listening<S: 'static>(
     wire(element, handler, Some("whole-chart/no-wheel".to_owned()))
 }
 
+/// Whether one line of text in this style is no wider than `width`.
+pub(crate) fn fits(words: &str, style: rune::TextStyle, width: f32) -> bool {
+    rune::text::measure(words, &[], style, None).0 <= width
+}
+
 /// Rectangles in the given colors, over the whole of the parent.
 #[cfg(feature = "charts-statistical")]
 pub(crate) fn fills(rects: &[([f32; 4], rune::Color)]) -> El {

@@ -345,7 +345,7 @@ fn not010_a_note_is_written_on_the_current_value_by_keyboard() {
         (&*added.text, added.x, added.id.as_str()),
         ("First day", T0, "note-1")
     );
-    assert_eq!(page.chart().notes(), [added.clone()]);
+    assert_eq!(page.chart().notes(), std::slice::from_ref(added));
     assert!(page.said().iter().any(|t| t == "Note 1 added"));
     // The keys belong to the plot again, and the value says its note.
     page.press(Key::Right);

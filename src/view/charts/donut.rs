@@ -14,7 +14,7 @@ use crate::model::base::{Id, Loadable, ModelError};
 use crate::model::chart::{Piece, SharePart, check_parts, pieces, total};
 use crate::model::plot::{MarkerShape, PaintRole, Primitive, series_look};
 use crate::view::messages::{ChartMessages, Messages, fill};
-use crate::view::render::{computed_text, measure, shortened, swatch};
+use crate::view::render::{computed_text, fits, measure, shortened, swatch};
 use crate::view::tokens::{caption, measures, text_roles};
 
 /// The most pieces of the ring: the five series colors and one for the small parts together.
@@ -184,8 +184,7 @@ impl Plan {
         };
         if rows > 0 && width >= BESIDE && lines <= height {
             let wide = (width * RING_SHARE).min(height).min(LARGEST);
-            let room = width * RING_SHARE;
-            let list = (width - room).min(LIST);
+            let list = (width - wide - ROW).min(LIST);
             // Ring and list stand together in the middle.
             let left = ((width - wide - ROW - list) / 2.0).max(0.0);
             let at = [left + wide + ROW, (height - lines) / 2.0, list];
@@ -398,7 +397,7 @@ impl DonutState {
         let number = computed_text(value);
         // A long number is written smaller rather than into the ring.
         let large = roles.style(roles.h3);
-        let fits = rune::text::measure(&number, &[], large, None).0 <= room;
+        let fits = fits(&number, large, room);
         let font = if fits { large } else { roles.style(roles.h5) };
         col()
             .absolute(plan.middle[0] - room / 2.0, plan.middle[1] - plan.inner)
@@ -406,12 +405,7 @@ impl DonutState {
             .h(plan.inner * 2.0)
             .items_center()
             .justify_center()
-            .child(
-                text(number)
-                    .font(font)
-                    .color(kit.c.text_base)
-                    .single_line(),
-            )
+            .child(text(number).font(font).color(kit.c.text_base).single_line())
             .child(
                 text(shortened(kit, &name, room))
                     .font(caption(kit))
@@ -567,4 +561,31 @@ impl<S: 'static> DonutChart<S> {
 pub(super) fn picture(mut state: DonutState, area: [f32; 2], kit: &Kit) -> El {
     state.frame.sized(area);
     WholeView::<DonutState, DonutState>::new(|s| s, |s| s).element(&state, kit, false)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Ring and list stand beside or below one another within every area.
+    #[test]
+    fn ring_and_list_stay_within() {
+        for width in (20..1400).step_by(20) {
+            for height in (20..900).step_by(20) {
+                let (w, h) = (width as f32, height as f32);
+                let plan = Plan::of([w, h], PIECES);
+                let reach = plan.outer + OUT;
+                let [x, y] = plan.middle;
+                assert!(x - reach >= -0.01 && x + reach <= w + 0.01, "{w} {h}");
+                assert!(y - reach >= -0.01 && y + reach <= h + 0.01, "{w} {h}");
+                let Some([left, top, wide]) = plan.list else {
+                    continue;
+                };
+                let bottom = top + PIECES as f32 * ROW;
+                assert!(left >= 0.0 && left + wide <= w + 0.01, "{w} {h}");
+                assert!(top >= 0.0 && bottom <= h + 0.01, "{w} {h}");
+                assert!(left >= x + reach || top >= y + reach, "{w} {h}");
+            }
+        }
+    }
 }

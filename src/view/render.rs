@@ -46,7 +46,7 @@ pub use surface::{LabelPlace, PlotSurface};
 #[cfg(feature = "charts-statistical")]
 pub(crate) use whole::fills;
 #[cfg(feature = "charts-core")]
-pub(crate) use whole::listening;
+pub(crate) use whole::{fits, listening};
 
 /// The element, which draws nothing of its children outside itself, with corners of `radius`.
 #[cfg(any(feature = "charts-core", feature = "planning"))]

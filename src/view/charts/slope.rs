@@ -83,7 +83,9 @@ pub struct SlopeState {
 
 fn checked(changes: &[Change]) -> Result<(Vec<usize>, (f64, f64)), ModelError> {
     if changes.len() > MOST {
-        return Err(ModelError::LimitExceeded { limit: "slope_lines" });
+        return Err(ModelError::LimitExceeded {
+            limit: "slope.lines",
+        });
     }
     let mut seen = BTreeSet::new();
     let (mut low, mut high) = (f64::INFINITY, f64::NEG_INFINITY);
@@ -306,9 +308,8 @@ impl Whole for SlopeState {
             ),
         ];
         let [left, right, top, height] = self.plan();
-        let middle = (self.down(change.before, top, height)
-            + self.down(change.after, top, height))
-            / 2.0;
+        let middle =
+            (self.down(change.before, top, height) + self.down(change.after, top, height)) / 2.0;
         Some((change.title.clone(), lines, [(left + right) / 2.0, middle]))
     }
 
@@ -416,7 +417,11 @@ impl SlopeState {
         let gap = layout.space.related;
         let wide = left - gap;
         let boxed = |down: f32, label: El| {
-            let holder = rune::row().w(wide).h(line).items_center().gap(layout.space.control);
+            let holder = rune::row()
+                .w(wide)
+                .h(line)
+                .items_center()
+                .gap(layout.space.control);
             let (holder, x) = if end == 0 {
                 (holder.justify_end(), 0.0)
             } else {
@@ -425,10 +430,7 @@ impl SlopeState {
             holder.absolute(x, down).child(label)
         };
         let words = |t: String, color| text(t).font(caption(kit)).color(color).single_line();
-        let head = words(
-            shortened(kit, &self.times[end], wide),
-            kit.c.text_base,
-        );
+        let head = words(shortened(kit, &self.times[end], wide), kit.c.text_base);
         let mut out = vec![boxed(0.0, head)];
         for (&place, down) in shown.iter().zip(places) {
             let Some(change) = self.at(place) else {

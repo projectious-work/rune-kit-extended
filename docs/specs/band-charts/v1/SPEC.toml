@@ -1,0 +1,51 @@
+slug = "band-charts"
+kind = "feature"
+version = 1
+status = "draft"
+basis = ["rune-kit-extended-architecture@v6", "core-charts@v1"]
+roadmap = ["F-80", "F-101"]
+
+[answers]
+figures = false
+options = false
+plan = false
+concept = true
+incident = false
+running = true
+architecture = "The charts are part of the library and use its existing charts."
+module = "The charts stand in the existing modules for charts."
+network = "The library opens no connection."
+data = "Nothing is stored; all data stay in the memory of the host."
+process = "A chart is computed and shown in one step."
+messages = "Only the host and the component talk to each other."
+code = false
+breaking = false
+costs = false
+
+[[view]]
+kind = "screen"
+title = "Forecast"
+caption = "A line with the range in which it is likely to be."
+alt = "A line; from the middle on a pale band grows around it."
+file = "design/forecast.png"
+
+[[view]]
+kind = "screen"
+title = "Result against plan"
+caption = "Green above the plan, red below."
+alt = "Two lines cross; the area between them changes its color there."
+file = "design/against.png"
+
+[[view]]
+kind = "screen"
+title = "Mean and deviation"
+caption = "The spread around a running mean."
+alt = "A jagged line within a pale band."
+file = "design/deviation.png"
+
+[[view]]
+kind = "screen"
+title = "Error bars"
+caption = "The range of each measurement."
+alt = "Four bars with a thin line and short ends at the top of each."
+file = "design/errors.png"

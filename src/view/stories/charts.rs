@@ -5,12 +5,14 @@ use rune_kit::Kit;
 
 use super::{Story, page};
 #[cfg(feature = "charts-statistical")]
+use crate::view::charts::story_days;
+#[cfg(feature = "charts-statistical")]
 use crate::view::charts::story_delivery;
 #[cfg(feature = "charts-financial")]
 use crate::view::charts::story_financial;
 #[cfg(feature = "charts-statistical")]
 use crate::view::charts::story_statistical;
-use crate::view::charts::{story_chart, story_live, story_sparklines};
+use crate::view::charts::{story_chart, story_donut, story_live, story_slope, story_sparklines};
 #[cfg(feature = "charts-network")]
 use crate::view::charts::{story_hierarchy, story_sankey};
 
@@ -39,14 +41,6 @@ pub(super) fn stories() -> Vec<Story> {
         expected: &[],
         build,
     };
-    #[cfg_attr(
-        not(any(
-            feature = "charts-financial",
-            feature = "charts-network",
-            feature = "charts-statistical"
-        )),
-        allow(unused_mut)
-    )]
     let mut all = vec![
         Story {
             states: &["two series", "missing value"],
@@ -69,6 +63,7 @@ pub(super) fn stories() -> Vec<Story> {
             ..story("charts.sparkline.line", "Sparkline", sparkline)
         },
     ];
+    all.extend(whole(story));
     #[cfg(feature = "charts-financial")]
     all.push(Story {
         variant: "candles",
@@ -102,9 +97,44 @@ pub(super) fn stories() -> Vec<Story> {
             page(kit, story_delivery(kit))
         })
     });
+    #[cfg(feature = "charts-statistical")]
+    all.push(Story {
+        variant: "days",
+        states: &["days without a value"],
+        feature: "charts-statistical",
+        controls: &["Tab", "Arrow keys", "T"],
+        expected: &[("application", "Orders per day"), ("button", "Show table")],
+        ..story("charts.calendar.days", "CalendarHeatmap", |kit| {
+            page(kit, story_days(kit))
+        })
+    });
     #[cfg(feature = "charts-network")]
     all.extend(network(story));
     all
+}
+
+/// The stories of charts that are always shown whole, made with the `story` of the other charts.
+fn whole(story: impl Fn(&'static str, &'static str, fn(&Kit) -> El) -> Story) -> [Story; 2] {
+    [
+        Story {
+            variant: "donut",
+            states: &["small parts together"],
+            controls: &["Tab", "Arrow keys", "T"],
+            expected: &[("application", "Costs"), ("button", "Show table")],
+            ..story("charts.donut.parts", "DonutChart", |kit| {
+                page(kit, story_donut(kit))
+            })
+        },
+        Story {
+            variant: "slope",
+            states: &["one line stands out"],
+            controls: &["Tab", "Arrow keys", "T"],
+            expected: &[("application", "Satisfaction"), ("button", "Show table")],
+            ..story("charts.slope.lines", "SlopeChart", |kit| {
+                page(kit, story_slope(kit))
+            })
+        },
+    ]
 }
 
 /// The stories of hierarchies and flows, made with the `story` of the other charts.

@@ -38,9 +38,9 @@ mod calendar;
 mod chart;
 #[cfg(feature = "charts-statistical")]
 mod delivery;
+mod donut;
 #[cfg(feature = "charts-financial")]
 mod financial;
-mod donut;
 mod group;
 mod head;
 mod index;
@@ -82,11 +82,11 @@ pub use delivery::{
     FlowChart, FlowEvent, FlowState, burn_down_spec, burn_up_spec, cycle_time_spec, delivery_notes,
     throughput_spec,
 };
+pub use donut::{DonutChart, DonutEvent, DonutState};
 #[cfg(all(feature = "stories", feature = "charts-financial"))]
 pub(in crate::view) use financial::story_financial;
 #[cfg(feature = "charts-financial")]
 pub use financial::{FinancialChart, FinancialEvent, FinancialState};
-pub use donut::{DonutChart, DonutEvent, DonutState};
 pub use group::ChartGroup;
 pub use index::{IndexChart, IndexEvent, IndexState};
 #[cfg(feature = "charts-network")]
@@ -106,5 +106,9 @@ pub(in crate::view) use statistical::story_statistical;
 pub use statistical::{StatItem, StatisticalChart, StatisticalEvent, StatisticalState};
 #[cfg(all(feature = "stories", feature = "embeds"))]
 pub(in crate::view) use story::story_block_chart;
+#[cfg(all(feature = "stories", feature = "charts-statistical"))]
+pub(in crate::view) use story::story_days;
 #[cfg(feature = "stories")]
-pub(in crate::view) use story::{story_chart, story_live, story_sparklines};
+pub(in crate::view) use story::{
+    story_chart, story_donut, story_live, story_slope, story_sparklines,
+};

@@ -145,7 +145,7 @@ fn forecast() -> ChartSpec {
 
 fn against() -> ChartSpec {
     ChartSpec::new(
-        "Cost against plan",
+        "Revenue against plan",
         axis("Day", AxisKind::Time),
         axis("Thousand euros", AxisKind::Linear),
     )
@@ -262,16 +262,12 @@ fn stk001_bars_stand_on_each_other_and_the_axis_shows_the_sum() {
 
 #[test]
 fn stk002_negative_values_hang_below_zero_and_missing_ones_take_no_room() {
-    let spec = ChartSpec::new(
-        "",
-        axis("", cat(&["a"])),
-        axis("", AxisKind::Linear),
-    )
-    .series(series("up", Mark::Bars, points(&[3.0])))
-    .series(series("down", Mark::Bars, points(&[-2.0])))
-    .series(series("none", Mark::Bars, line(&[None])))
-    .series(series("more", Mark::Bars, points(&[4.0])))
-    .stacked(Stacking::Values);
+    let spec = ChartSpec::new("", axis("", cat(&["a"])), axis("", AxisKind::Linear))
+        .series(series("up", Mark::Bars, points(&[3.0])))
+        .series(series("down", Mark::Bars, points(&[-2.0])))
+        .series(series("none", Mark::Bars, line(&[None])))
+        .series(series("more", Mark::Bars, points(&[4.0])))
+        .stacked(Stacking::Values);
     let page = page(spec);
     let bars = rects(&page);
     assert_eq!(bars.len(), 3);
@@ -335,8 +331,11 @@ fn stk005_what_cannot_be_stacked_is_refused() {
     assert_eq!(areas(other(4, 1.0)), Ok(()));
     assert!(areas(other(3, 1.0)).is_err());
     assert!(areas(other(4, -1.0)).is_err());
-    let log = ChartSpec::new("", axis("", cat(&["a"])), axis("", AxisKind::Log))
-        .series(series("a", Mark::Bars, points(&[1.0])));
+    let log = ChartSpec::new("", axis("", cat(&["a"])), axis("", AxisKind::Log)).series(series(
+        "a",
+        Mark::Bars,
+        points(&[1.0]),
+    ));
     assert!(log.stacked(Stacking::Values).check().is_err());
 }
 
@@ -493,7 +492,8 @@ fn bnd010_the_difference_of_two_lines_is_filled_by_its_side() {
     page.click("chart/legend/plan");
     let left = page.chart().plot().scene().primitives().iter();
     assert_eq!(
-        left.filter(|p| matches!(p, Primitive::Ribbon { .. })).count(),
+        left.filter(|p| matches!(p, Primitive::Ribbon { .. }))
+            .count(),
         0
     );
     let same = against().difference(id("plan"), id("plan"));
@@ -558,14 +558,11 @@ fn sec006_any_numbers_are_drawn_or_refused() {
                     (Stacking::Shares, false),
                     (Stacking::Shares, true),
                 ] {
-                    let spec = ChartSpec::new(
-                        "",
-                        axis("", cat(&["a", "b"])),
-                        axis("", AxisKind::Linear),
-                    )
-                    .series(series("a", mark, points(&[a, b])))
-                    .series(series("b", mark, points(&[b, a])))
-                    .stacked(stacking);
+                    let spec =
+                        ChartSpec::new("", axis("", cat(&["a", "b"])), axis("", AxisKind::Linear))
+                            .series(series("a", mark, points(&[a, b])))
+                            .series(series("b", mark, points(&[b, a])))
+                            .stacked(stacking);
                     let spec = if across { spec.horizontal() } else { spec };
                     let Ok(mut state) = ChartState::new("c", spec) else {
                         continue;

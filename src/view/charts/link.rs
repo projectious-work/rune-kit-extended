@@ -39,8 +39,11 @@ pub(super) struct Link<S> {
     /// What a press without a drag does.
     pub(super) press: Press,
     /// What follows after everything that the user did, for charts that belong together.
-    pub(super) after: Option<Rc<dyn Fn(&mut S)>>,
+    pub(super) after: Option<After<S>>,
 }
+
+/// What follows after everything that the user did.
+pub(super) type After<S> = Rc<dyn Fn(&mut S)>;
 
 /// What a press on the plot without a drag does.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
