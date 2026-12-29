@@ -1,7 +1,7 @@
 # Interface catalog of workspace-and-checks (feature v4).
 catalog_version = 1
 # ARCHITECTURE in xtask/src/catalog.rs. WSC-017 says when it may name a later version.
-architecture_catalog = "docs/specs/rune-kit-extended-architecture/v5/interfaces.toml"
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v6/interfaces.toml"
 linux_targets = ["x86_64-unknown-linux-gnu", "aarch64-unknown-linux-gnu"]
 
 [toolchain]
@@ -32,7 +32,7 @@ dependencies = [
   'rune-theme-projectious = { git = "https://github.com/projectious-work/rune-theme-projectious", rev = theme_rev, optional = true, default-features = false }',
 ]
 dev_dependencies = [
-  'rune = { git = rune_git, rev = rune_rev, default-features = false, features = ["a11y-tree", "accessibility", "cpu-boot", "devtools", "embedded-fonts", "headless", "json", "png"] }',
+  'rune = { git = rune_git, rev = rune_rev, default-features = false, features = ["a11y-tree", "accessibility", "cpu-boot", "devtools", "embedded-fonts", "headless", "icc", "json", "png", "svg"] }',
   # For the examples of Rune's own components in the gallery (gallery-application@v4, GAL-067); the library does not get it.
   'rune-kit = { git = rune_git, rev = rune_rev, default-features = false, features = ["ansi-log", "chart", "code-editor", "extra-widgets", "number-pad", "syntax"] }',
   'serde_json = "1"',

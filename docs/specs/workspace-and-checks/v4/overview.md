@@ -58,7 +58,7 @@ In scope: the manifest, the structure rules and the command that checks them. No
 
 ## Assumptions and dependencies
 
-- `rune-kit-extended-architecture@v5` and `compatibility-record@v2`, which is approved together with this version.
+- `rune-kit-extended-architecture@v6` and `compatibility-record@v2`, which are approved together with this version.
 - A commit of `rune-theme-projectious` without a dependency on this crate, before the feature `theme-projectious` is merged.
 
 ## Decisions and alternatives

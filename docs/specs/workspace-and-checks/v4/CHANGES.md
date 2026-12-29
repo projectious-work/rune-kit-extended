@@ -1,15 +1,16 @@
 # workspace-and-checks: changes from v3 to v4
 
-**Rationale:** `rune-kit-extended-architecture@v5` has two new modules with a feature each: the color themes and the theme of
+**Rationale:** since `rune-kit-extended-architecture@v5` there are two new modules with a feature each: the color themes and the theme of
 projectious.work. The checks have to know them.
 
-1. The checks read version 5 of the architecture catalog, and a later frozen one without a new version of this specification.
+1. The checks read version 6 of the architecture catalog, and a later frozen one without a new version of this specification.
 2. A feature that the architecture names already, but whose code does not exist yet, is no violation.
 3. Color values may be written in `view.themes`.
 4. The crate may depend on `rune-theme-projectious`: optional, at a full commit hash, and only through its own feature.
    `no-theme-dependency` checks the first and the last, `build-settings` the hash, and `feature-matrix` that no other feature brings
    the theme in. `WSC-004` therefore also names what a feature enables of Rune (`rune/<f>`) and of dependencies (`dep:<d>`).
-5. The development dependencies hold Rune Kit with the features that the gallery's examples of Rune's own components need.
+5. The development dependencies hold Rune Kit, and Rune the further features `icc` and `svg`, as the gallery's examples of Rune's own
+   components need them (`rune-kit-extended-architecture@v6`).
 6. Corrected: the version of the crate is not fixed at 0.0.0, and on `x86_64` the linker is always that of the toolchain.
 
 **Added requirements:** `WSC-028`.

@@ -3,7 +3,7 @@
 Normative, *EARS* style. IDs `WSC-NNN` are unique in this slug and never reused. Names, paths, rules and
 output formats are in `interfaces.toml`, which prevails for those values. **Catalog** means
 the frozen `interfaces.toml` of `architecture_catalog`. **The crate** and **module** are used
-as in `rune-kit-extended-architecture@v5`. **Source file** means a file ending in `.rs` under `src/`.
+as in `rune-kit-extended-architecture@v6`. **Source file** means a file ending in `.rs` under `src/`.
 
 ## Workspace and crate
 
