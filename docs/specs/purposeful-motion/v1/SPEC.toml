@@ -1,0 +1,27 @@
+slug = "purposeful-motion"
+kind = "feature"
+version = 1
+status = "draft"
+basis = ["rune-kit-extended-architecture@v7"]
+roadmap = ["F-118"]
+
+[answers]
+figures = false
+options = false
+plan = false
+concept = false
+incident = false
+running = false
+architecture = "One more part inside an existing module."
+module = "It stands in the existing module for patterns."
+network = "The library opens no connection."
+data = "Nothing is stored."
+process = "Nothing runs in steps."
+messages = "No messages are exchanged."
+code = false
+breaking = "Nothing existing changes."
+costs = false
+
+[[view]]
+kind = "screen"
+none = "A movement cannot be shown in a still picture; the gallery example Movements shows them."
