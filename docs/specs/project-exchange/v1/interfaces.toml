@@ -11,9 +11,15 @@ write = "write_project(&Plan, WriteProject { name: &str, zone: &Zone, calendar: 
 loss = "Loss { kind: LossKind, count: usize, items: Vec<Id> (at most 20) }"
 
 [loss_kind]
-read = ["Constraint", "Deadline", "Cost", "Notes", "Inactive", "Dates", "LongMilestone", "Link", "WorkingLag", "Lag", "Material", "Assignment", "CalendarException", "Baselines", "Depth"]
-written = ["AssumedHours", "WrittenException", "WorkAmount", "Milliseconds", "Years", "Depth"]
+read = ["Constraint", "Deadline", "Cost", "Notes", "Inactive", "Dates", "LongMilestone", "Link", "WorkingLag", "Lag", "Material", "Assignment", "CalendarException", "Baselines", "Depth", "Pause"]
+written = ["AssumedHours", "WrittenException", "WorkAmount", "Milliseconds", "Years", "Depth", "Pause"]
 attribute = "non_exhaustive"
+
+[details]
+constraint = "ConstraintType 2 to 7 with ConstraintDate <-> ConstraintKind::{StartOn, FinishOn, StartNoEarlier, StartNoLater, FinishNoEarlier, FinishNoLater}"
+deadline = "Deadline, at the end of the work of its day"
+pauses = "gaps in the TimephasedData of type 1 and 2 of all assignments of the task"
+nobody = "ResourceUID -65535"
 
 [errors]
 error = "ExchangeError::{Xml { line }, NotAProject, Model(ModelError)}, non_exhaustive"
@@ -26,6 +32,7 @@ namespaces = 64
 task_levels = 100
 calendar_exceptions = 500_000
 resource_calendar_exceptions = 1_000_000
+pause_days = 5_000_000
 
 [dependencies]
 roxmltree = "0.21, optional, MIT OR Apache-2.0"

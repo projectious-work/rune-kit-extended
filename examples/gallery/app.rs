@@ -61,6 +61,7 @@ mod ribbon;
 mod services;
 mod shares;
 mod shell;
+mod signs;
 mod space;
 mod special;
 mod stage;

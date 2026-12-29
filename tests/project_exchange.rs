@@ -10,7 +10,8 @@ use rune_kit_extended::model::exchange::{
     ExchangeError, ExchangeLimits, LossKind, ReadProject, WriteProject, read_project, write_project,
 };
 use rune_kit_extended::model::plan::{
-    Assignment, Baseline, Dependency, DependencyKind, Plan, Planned, Resource, Task, Units,
+    Assignment, Baseline, Constraint, ConstraintKind, Dependency, DependencyKind, Plan, Planned,
+    Resource, Task, Timing, Units,
 };
 use rune_kit_extended::model::time::{Date, Instant, Weekday, WorkCalendar, WorkInterval, Zone};
 
@@ -45,6 +46,40 @@ fn dates(start: &str, end: &str) -> String {
     format!("<Start>2026-03-{start}</Start><Finish>2026-03-{end}</Finish>")
 }
 
+fn rule(kind: ConstraintKind, number: i8) -> Constraint {
+    let date = day(number);
+    Constraint { kind, date }
+}
+
+/// Dates and times of March 2026 as Project writes them, and hours of work between them.
+fn work(kind: u8, start: &str, end: &str, hours: u8) -> String {
+    format!(
+        "<TimephasedData><Type>{kind}</Type><UID>1</UID>{}<Unit>2</Unit><Value>PT{hours}H0M0S</Value>\
+         </TimephasedData>",
+        dates(start, end)
+    )
+}
+
+fn assignment(uid: u32, task: u32, resource: i32, work: &str) -> String {
+    format!(
+        "<Assignment><UID>{uid}</UID><TaskUID>{task}</TaskUID><ResourceUID>{resource}</ResourceUID>\
+         {work}</Assignment>"
+    )
+}
+
+/// The plan after it was written without a new kind of loss and read again.
+fn back(plan: &Plan, calendar: &WorkCalendar) -> ReadProject {
+    let with = WriteProject {
+        name: "",
+        zone: &Zone::utc(),
+        calendar,
+        baseline: None,
+    };
+    let (text, losses) = write_project(plan, with);
+    assert!(losses.iter().all(|l| l.kind == LossKind::WorkAmount));
+    read(&text).unwrap()
+}
+
 /// A plan with everything that both sides know.
 fn full() -> (Plan, WorkCalendar, Baseline) {
     let noon = Instant::parse("2026-03-12T10:30:00Z").unwrap();
@@ -53,12 +88,29 @@ fn full() -> (Plan, WorkCalendar, Baseline) {
         Task::group(id("1"), "Build <the> \"house\" & more"),
         Task::days(id("2"), "Dig", day(2), day(6))
             .parent(id("1"))
-            .progress(0.5),
+            .progress(0.5)
+            .deadline(day(6))
+            .constraint(rule(ConstraintKind::StartNoEarlier, 2)),
         Task::days(id("3"), "On a weekend", day(7), day(9)).parent(id("1")),
         Task::timed(id("4"), "Meeting", noon, later),
         Task::milestone(id("5"), "Done", day(30)),
         Task::timed_milestone(id("6"), "Call", noon),
-        Task::group(id("9"), "Not planned yet"),
+        Task::group(id("9"), "Not planned yet").deadline(day(31)),
+        // Over a weekend, one that begins on a day without work, and one that nobody has.
+        Task::days(id("10"), "With pauses", day(9), day(28)).pauses([
+            Timing::Days {
+                start: day(12),
+                end: day(17),
+            },
+            Timing::Days {
+                start: day(22),
+                end: day(24),
+            },
+        ]),
+        Task::timed(id("11"), "For hours", noon, later).pauses([Timing::Times {
+            start: Instant::parse("2026-03-12T12:00:00Z").unwrap(),
+            end: Instant::parse("2026-03-13T09:15:30Z").unwrap(),
+        }]),
     ];
     let link = |n: &str, from: &str, to: &str, kind, lag| {
         Dependency::new(id(n), id(from), id(to))
@@ -92,6 +144,7 @@ fn full() -> (Plan, WorkCalendar, Baseline) {
     let assignments = vec![
         Assignment::share(id("1"), id("2"), id("1"), 500),
         Assignment::share(id("2"), id("2"), id("2"), 1000),
+        Assignment::share(id("3"), id("10"), id("1"), 250),
     ];
     let plan = Plan::new(tasks, links).unwrap();
     let plan = plan.with_resources(resources, assignments).unwrap();
@@ -209,7 +262,7 @@ fn mpx003_everything_left_out_is_named() {
         task(
             1,
             &format!(
-                "{}<ConstraintType>4</ConstraintType><Deadline>2026-04-01T00:00:00</Deadline>\
+                "{}<ConstraintType>1</ConstraintType><Deadline>2026-04-01T10:30:00</Deadline>\
                  <Cost>5</Cost><Notes>Secret</Notes>{}",
                 dates("02T08:00:00", "02T17:00:00"),
                 link(2, "")
@@ -480,4 +533,243 @@ fn mpx022_levels_have_an_end() {
             .iter()
             .any(|l| l.kind == LossKind::Depth && l.count == 19_900)
     );
+}
+
+/// Every kind of rule comes back, also for a milestone, in groups and where a day ends at midnight.
+#[test]
+fn mpx009_rules_and_deadlines_come_back() {
+    let mut tasks = Vec::new();
+    for (at, kind) in ConstraintKind::ALL.into_iter().enumerate() {
+        for (more, number) in [(1, 6), (2, 9), (3, 15)] {
+            let uid = (at * 10 + more).to_string();
+            tasks.push(match more {
+                1 => Task::days(id(&uid), "Days", day(2), day(7)),
+                2 => Task::milestone(id(&uid), "Milestone", day(9)),
+                _ => Task::group(id(&uid), "Open"),
+            });
+            let task = tasks.pop().unwrap().deadline(day(number));
+            tasks.push(task.constraint(rule(kind, number)));
+        }
+    }
+    let plan = Plan::new(tasks, Vec::new()).unwrap();
+    let late = WorkCalendar::default()
+        .hours(&[WorkInterval::new(0, 1440)])
+        .unwrap()
+        .hours_on(Weekday::Monday, &[WorkInterval::new(600, 1200)])
+        .unwrap();
+    for calendar in [full().1, late] {
+        let with = WriteProject {
+            name: "",
+            zone: &Zone::utc(),
+            calendar: &calendar,
+            baseline: None,
+        };
+        let (text, losses) = write_project(&plan, with);
+        assert_eq!(losses, []);
+        let back = read(&text).unwrap();
+        assert_eq!(back.losses, []);
+        assert_eq!(back.plan.tasks(), plan.tasks());
+    }
+}
+
+/// A midnight is the end of the day before in this calendar, but not for a milestone.
+#[test]
+fn mpx009_a_milestone_keeps_the_day_of_its_rule() {
+    let whole = WorkCalendar::default()
+        .hours(&[WorkInterval::new(0, 1440)])
+        .unwrap();
+    for kind in ConstraintKind::ALL {
+        let done = Task::milestone(id("1"), "Done", day(11)).deadline(day(11));
+        let plan = Plan::new(vec![done.constraint(rule(kind, 11))], Vec::new()).unwrap();
+        let back = back(&plan, &whole);
+        assert_eq!(back.losses, []);
+        assert_eq!(back.plan.tasks(), plan.tasks());
+    }
+}
+
+/// From midnight to midnight is whole days, but pauses of hours need the times.
+#[test]
+fn mpx010_hours_of_pause_keep_the_times_of_the_task() {
+    let at = |text: &str| Instant::parse(text).unwrap();
+    let pause = Timing::Times {
+        start: at("2026-03-03T09:00:00Z"),
+        end: at("2026-03-03T15:00:00Z"),
+    };
+    let (start, end) = (at("2026-03-02T00:00:00Z"), at("2026-03-05T00:00:00Z"));
+    let task = Task::timed(id("1"), "Nights", start, end).pauses([pause]);
+    let plan = Plan::new(vec![task], Vec::new()).unwrap();
+    let back = back(&plan, &project("").calendar);
+    assert_eq!(back.losses, []);
+    assert_eq!(back.plan.tasks(), plan.tasks());
+}
+
+/// 40 hours in five days with a week of pause between them are full days of work.
+#[test]
+fn mpx011_paused_days_do_no_work() {
+    let pause = Timing::Days {
+        start: day(4),
+        end: day(11),
+    };
+    let task = Task::days(id("1"), "Walls", day(2), day(14)).pauses([pause]);
+    let plan = Plan::new(vec![task], Vec::new()).unwrap();
+    let plan = plan
+        .with_resources(
+            vec![Resource::new(id("1"), "Ada", 480)],
+            vec![Assignment::work(id("1"), id("1"), id("1"), 2400)],
+        )
+        .unwrap();
+    let back = back(&plan, &project("").calendar);
+    let units = back.plan.assignments()[0].units();
+    assert!(
+        matches!(units, Units::Share { permille: 1000 }),
+        "{units:?}"
+    );
+}
+
+#[test]
+fn mpx009_what_a_rule_says_besides_its_day_is_named() {
+    let rule = |kind: u8, time: &str| {
+        let date = format!("<ConstraintDate>2026-03-{time}</ConstraintDate>");
+        project(&format!(
+            "<Tasks>{}</Tasks>",
+            task(1, &format!("<ConstraintType>{kind}</ConstraintType>{date}"))
+        ))
+    };
+    let kept = |read: &ReadProject| read.plan.tasks()[0].constrained().map(|c| c.date);
+    let read = rule(4, "10T09:00:00");
+    assert_eq!(
+        (kept(&read), kinds(&read)),
+        (Some(day(10)), vec![LossKind::Constraint])
+    );
+    // The end of a day as a start and the start of one as an end are whole days where they can be.
+    let read = rule(7, "10T17:00:00");
+    assert_eq!((kept(&read), kinds(&read)), (Some(day(10)), vec![]));
+    for unknown in [
+        rule(1, "10T08:00:00"),
+        rule(9, "10T08:00:00"),
+        rule(2, "77"),
+    ] {
+        assert_eq!(
+            (kept(&unknown), kinds(&unknown)),
+            (None, vec![LossKind::Constraint])
+        );
+    }
+}
+
+/// Work as Project tells it: day by day, with nothing or zero hours for a pause.
+#[test]
+fn mpx010_pauses_come_from_the_work_of_the_assignments() {
+    let days = [
+        work(2, "02T08:00:00", "03T08:00:00", 8),
+        work(1, "03T08:00:00", "03T17:00:00", 8),
+        work(1, "04T08:00:00", "05T17:00:00", 0),
+        work(1, "06T08:00:00", "06T17:00:00", 8),
+        work(1, "09T08:00:00", "09T17:00:00", 8),
+        work(1, "11T08:00:00", "11T17:00:00", 8),
+        // A baseline is no work.
+        work(4, "10T08:00:00", "10T17:00:00", 8),
+    ]
+    .concat();
+    let read = |assignments: &str| {
+        let calendar = "<Calendars><Calendar><UID>5</UID><Exceptions><Exception><TimePeriod>\
+             <FromDate>2026-03-04T00:00:00</FromDate><ToDate>2026-03-05T23:59:00</ToDate></TimePeriod>\
+             <Type>1</Type><DayWorking>0</DayWorking></Exception></Exceptions></Calendar></Calendars>";
+        project(&format!(
+            "{calendar}<Tasks>{}</Tasks><Resources><Resource><UID>1</UID><Type>1</Type>\
+             <CalendarUID>5</CalendarUID></Resource><Resource><UID>2</UID><Type>1</Type></Resource>\
+             <Resource><UID>3</UID><Type>0</Type></Resource></Resources>\
+             <Assignments>{assignments}</Assignments>",
+            task(1, &dates("02T08:00:00", "11T17:00:00"))
+        ))
+    };
+    let of_days = |start, end| Timing::Days {
+        start: day(start),
+        end: day(end),
+    };
+    let first = of_days(4, 6);
+    let second = of_days(10, 11);
+    let found = read(&assignment(1, 1, -65_535, &days));
+    assert_eq!(found.plan.tasks()[0].paused(), [first, second]);
+    assert_eq!(kinds(&found), [LossKind::Material]);
+    // Free days of the person are no pause.
+    let found = read(&assignment(1, 1, 1, &days));
+    assert_eq!(found.plan.tasks()[0].paused(), [second]);
+    // Somebody else works meanwhile; material does not.
+    let whole = work(1, "02T08:00:00", "11T17:00:00", 64);
+    let two = |other| assignment(1, 1, 2, &days) + &assignment(2, 1, other, &whole);
+    assert_eq!(read(&two(1)).plan.tasks()[0].paused(), []);
+    assert_eq!(read(&two(3)).plan.tasks()[0].paused(), [first, second]);
+    // Part of a day makes it a task with times.
+    let hours =
+        work(1, "02T08:00:00", "02T10:00:00", 2) + &work(1, "02T14:00:00", "11T17:00:00", 9);
+    let found = read(&assignment(1, 1, 2, &hours));
+    let at = |text: &str| Instant::parse(text).unwrap();
+    let task = &found.plan.tasks()[0];
+    assert_eq!(
+        (task.timing().unwrap(), task.paused()),
+        (
+            Timing::Times {
+                start: at("2026-03-02T08:00:00Z"),
+                end: at("2026-03-11T17:00:00Z")
+            },
+            &[Timing::Times {
+                start: at("2026-03-02T10:00:00Z"),
+                end: at("2026-03-02T14:00:00Z")
+            }][..]
+        )
+    );
+    // Work outside the task.
+    let outside = days + &work(1, "20T08:00:00", "20T17:00:00", 8);
+    let found = read(&assignment(1, 1, 2, &outside));
+    assert_eq!(found.plan.tasks()[0].paused(), []);
+    assert_eq!(kinds(&found), [LossKind::Material, LossKind::Pause]);
+}
+
+#[test]
+fn mpx010_a_pause_without_work_to_leave_out_is_named() {
+    let pause = Timing::Days {
+        start: day(7),
+        end: day(9),
+    };
+    let paused = Task::days(id("1"), "Weekend", day(2), day(12)).pauses([pause]);
+    let plan = Plan::new(vec![paused], Vec::new()).unwrap();
+    let (_, calendar, _) = full();
+    let calendar = calendar.exception(day(8), &[]).unwrap();
+    let with = WriteProject {
+        name: "",
+        zone: &Zone::utc(),
+        calendar: &calendar,
+        baseline: None,
+    };
+    let (text, losses) = write_project(&plan, with);
+    let kinds: Vec<LossKind> = losses.iter().map(|l| l.kind).collect();
+    assert_eq!(kinds, [LossKind::Pause]);
+    assert_eq!(read(&text).unwrap().plan.tasks()[0].paused(), []);
+}
+
+/// A calendar without work and gaps of centuries take no time.
+#[test]
+#[allow(clippy::disallowed_methods)] // The time is what is tested.
+fn mpx021_gaps_without_work_take_no_time() {
+    let free: String = (1..=7)
+        .map(|day| format!("<WeekDay><DayType>{day}</DayType><DayWorking>0</DayWorking></WeekDay>"))
+        .collect();
+    let data = |year: u32| {
+        format!(
+            "<TimephasedData><Type>1</Type><Start>{year}-01-01T08:00:00</Start>\
+             <Finish>{year}-01-01T17:00:00</Finish><Value>PT8H0M0S</Value></TimephasedData>"
+        )
+    };
+    let work = data(1000) + &data(9000);
+    let tasks: String = (1..=20_000)
+        .map(|uid| task(uid, &dates("02T08:00:00", "11T17:00:00")))
+        .collect();
+    let assignments: String = (1..=20_000).map(|n| assignment(n, n, -1, &work)).collect();
+    let begun = std::time::Instant::now();
+    let read = project(&format!(
+        "<CalendarUID>1</CalendarUID><Calendars><Calendar><UID>1</UID><WeekDays>{free}</WeekDays>\
+         </Calendar></Calendars><Tasks>{tasks}</Tasks><Assignments>{assignments}</Assignments>"
+    ));
+    assert_eq!(kinds(&read), [LossKind::Pause]);
+    assert!(begun.elapsed().as_secs() < 5);
 }

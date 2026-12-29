@@ -42,7 +42,13 @@ id = "components"
 title = "Forms and patterns"
 [[group]]
 id = "data"
-title = "Data and documents"
+title = "Tables"
+[[group]]
+id = "documents"
+title = "Documents and files"
+[[group]]
+id = "systems"
+title = "Networks and operations"
 [[group]]
 id = "charts"
 title = "Charts"
@@ -182,83 +188,83 @@ shows = ["F-42", "F-93", "F-94"]
 [[page]]
 id = "documents"
 title = "Documents"
-group = "data"
+group = "documents"
 shows = ["F-09"]
-[[page]]
-id = "diagrams"
-title = "Diagrams"
-group = "data"
-shows = ["F-23"]
-[[page]]
-id = "logs"
-title = "Log"
-group = "data"
-shows = ["F-92"]
-[[page]]
-id = "services"
-title = "Services"
-group = "data"
-shows = ["F-113"]
 [[page]]
 id = "markdown-editor"
 title = "Markdown editor"
-group = "data"
+group = "documents"
 shows = ["F-32"]
 [[page]]
-id = "export"
-title = "Export"
-group = "data"
-shows = ["F-47", "F-70"]
-[[page]]
-id = "print"
-title = "Print"
-group = "data"
-shows = ["F-109"]
+id = "diagrams"
+title = "Diagrams"
+group = "documents"
+shows = ["F-23"]
 [[page]]
 id = "json-tree"
 title = "Structured data"
-group = "data"
+group = "documents"
 shows = ["F-116"]
+[[page]]
+id = "page-view"
+title = "Paged documents"
+group = "documents"
+shows = ["F-48", "F-112"]
 [[page]]
 id = "images"
 title = "Images"
-group = "data"
+group = "documents"
 shows = ["F-116"]
 [[page]]
 id = "image-editing"
 title = "Image editing"
-group = "data"
+group = "documents"
 shows = ["F-111"]
 [[page]]
 id = "file-manager"
 title = "File manager"
-group = "data"
+group = "documents"
 shows = ["F-85"]
 [[page]]
-id = "page-view"
-title = "Paged documents"
-group = "data"
-shows = ["F-48", "F-112"]
+id = "export"
+title = "Export"
+group = "documents"
+shows = ["F-47", "F-70"]
+[[page]]
+id = "print"
+title = "Print"
+group = "documents"
+shows = ["F-109"]
 [[page]]
 id = "networks"
 title = "Large networks"
-group = "data"
+group = "systems"
 shows = ["F-28"]
 [[page]]
 id = "tree-diagram"
 title = "Tree diagram"
-group = "data"
+group = "systems"
 shows = ["F-102"]
 [[page]]
 id = "topology"
 title = "Systems"
-group = "data"
+group = "systems"
 shows = ["F-91"]
 [[page]]
 id = "node-editor"
 title = "Node editor"
-group = "data"
+group = "systems"
 shows = ["F-86"]
+[[page]]
+id = "logs"
+title = "Log"
+group = "systems"
+shows = ["F-92"]
+[[page]]
+id = "services"
+title = "Services"
+group = "systems"
+shows = ["F-113"]
 [[page]]
 id = "sparklines"
 title = "Sparklines"

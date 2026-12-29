@@ -7,11 +7,15 @@
 //!
 //! Project knows times only. A task of whole days is written from the first working minute of its
 //! first day to the last one of its last day, and a task with such times is read as one of days.
+//!
+//! Project tells pauses only by the work of assignments over time. A task with pauses that nobody
+//! has is therefore written with an assignment without a resource, as Project does it.
 
 use crate::model::base::{Id, ModelError};
 use crate::model::plan::{Baseline, Plan};
 use crate::model::time::{WorkCalendar, WorkInterval};
 
+mod detail;
 mod guard;
 mod read;
 mod times;
@@ -95,9 +99,10 @@ pub struct Loss {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 #[non_exhaustive]
 pub enum LossKind {
-    /// Read: a rule for the date of a task, such as "not before". The date itself is kept.
+    /// Read: a rule for the date of a task that a plan holds in part or not at all: "as late as
+    /// possible", one without a date, or its time of day. The dates of the task are kept.
     Constraint,
-    /// Read: a deadline.
+    /// Read: the time of day of a deadline, or a deadline that is no date.
     Deadline,
     /// Read: costs.
     Cost,
@@ -140,6 +145,10 @@ pub enum LossKind {
     Milliseconds,
     /// Written: a date outside the years 1984 to 2149, which Project does not open.
     Years,
+    /// Read: pauses of a task that a plan cannot hold, such as more than 100. Written: a pause in
+    /// which the project or a resource of the task does not work anyway, so that it does not come
+    /// back.
+    Pause,
 }
 
 /// Collects losses in the order of their kinds.
