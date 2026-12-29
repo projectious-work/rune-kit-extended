@@ -294,7 +294,7 @@ impl Page {
             Page::Analytics => "Links a grid with charts, so that a filter reaches both.",
             Page::Project => "Links a plan, the work of the people and the properties of a task, with undo across all of them.",
             Page::Report => "Puts live charts and plans into a document and recalculates them from its assumptions.",
-            Page::Forms => "Rules within and across fields, checks by the host, and the way to the first error.",
+            Page::Forms => "Rules within and across fields, checks by the host, and inputs for numbers, tags, lists, folders and files.",
             Page::Properties => "An inspector that edits several parts at once and shows where they differ.",
             Page::Navigation => "Breadcrumbs, a stepper and pagination.",
             Page::Commands => "A searchable palette of every command, with its shortcuts.",
@@ -311,6 +311,13 @@ impl Page {
             Page::Roadmap => "A project by phase, over months.",
             Page::Calendar => "The tasks of a project by day.",
             Page::Resources => "The work of each person against the hours they have.",
+            Page::Pivot => "Totals by the fields that a person puts on rows and columns, with the rows behind each number.",
+            Page::Diagrams => "Zoom, pan and a text form for Mermaid diagrams, and a graph whose nodes and links can be selected.",
+            Page::Delivery => "Burn-down, burn-up, cumulative flow, cycle time and throughput from the records of a team.",
+            Page::Shares => "Treemap, sunburst and Sankey diagram.",
+            Page::Board => "A board of cards with limits, moved by pointer, keys or buttons, where the host decides each move.",
+            Page::Network => "The tasks of a plan as a network that shows which of them delay the end.",
+            Page::Capacity => "How full the days, weeks and months of people and teams are.",
             Page::Start | Page::Overview | Page::Plot | Page::Video | Page::Planned(_) => return None,
         })
     }

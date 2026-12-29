@@ -31,7 +31,7 @@ the color themes in the choice of looks. All pages get the same head, the same m
 
 ![Versions and their differences](design/versions.png)
 
-The new pages are shown before they get the new layout and the mark "Extended".
+The new pages are shown before they get the new layout; the version history also lacks the mark "Extended".
 
 ## What you decide
 

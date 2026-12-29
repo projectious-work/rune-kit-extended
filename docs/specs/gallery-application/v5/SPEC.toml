@@ -108,3 +108,10 @@ title = "New inputs"
 caption = "The five new examples on the page Forms."
 file = "design/inputs.png"
 alt = "Fields for a price, for recipients as tags, two lists of people, a tree of folders and a place for files."
+
+[[view]]
+kind = "screen"
+title = "Choice of themes"
+caption = "The list has a search and a sample of the colors of each entry; the color themes follow below these three."
+file = "design/theme-choice.png"
+alt = "The start page in the look of projectious.work with the open list: a search field, Neutral, projectious.work and projectious.work Deep, each with three samples of its colors."

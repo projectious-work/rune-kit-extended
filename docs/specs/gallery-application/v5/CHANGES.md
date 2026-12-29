@@ -22,4 +22,5 @@ build everything in parallel. This version holds what the gallery shows of them.
 **Files that differ from v4:** `CHANGES.md`, `SPEC.toml`, `interfaces.toml`, `journeys.md`, `overview.md`, `requirements.md`,
 `summary.md`, `design/approvals.png`, `design/board.png`, `design/data-grid.png`,
 `design/data-grid-before.png`, `design/capacity.png`, `design/delivery.png`, `design/diagrams.png`, `design/inputs.png`,
-`design/network.png`, `design/pivot.png`, `design/plot.png`, `design/shares.png`, `design/versions.png`. `design/buttons.png`, `design/marked.png`, `design/start-before.png` and `design/start.png` of v4 are left out, and its `FREEZE.sha256` is not copied.
+`design/network.png`, `design/pivot.png`, `design/plot.png`, `design/shares.png`, `design/theme-choice.png`,
+`design/versions.png`. `design/buttons.png`, `design/marked.png`, `design/start-before.png` and `design/start.png` of v4 are left out, and its `FREEZE.sha256` is not copied.

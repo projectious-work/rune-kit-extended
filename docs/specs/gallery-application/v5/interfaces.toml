@@ -269,7 +269,7 @@ page = "commands"
 sentence = "A searchable palette of every command, with its shortcuts."
 [[adds]]
 page = "states"
-sentence = "One look for loading, empty, failed, unsaved, conflicting and signed-out states, and for what has access."
+sentence = "One look for loading, empty, failed, unsaved, conflicting and signed-out states."
 [[adds]]
 page = "approvals"
 sentence = "The user reads exactly what an agent wants to do and approves it, action by action."
