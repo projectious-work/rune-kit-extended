@@ -142,6 +142,7 @@ fn rca021_a_press_chooses_and_a_second_one_opens() {
     let id = Id::new("web");
     let card = format!("r/resource/{}", id.as_str());
     click(&mut rt, &card);
+    assert_eq!(focused(&rt), "r/list", "the keys go on from there");
     click(&mut rt, &card);
     assert_eq!(
         rt.state.events,

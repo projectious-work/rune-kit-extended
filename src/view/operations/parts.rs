@@ -6,6 +6,7 @@ use rune_kit::{
 };
 
 use super::resource::{ResourceStatus, UsageLevel};
+use crate::model::base::effort::bounded;
 use crate::model::log::LogLevel;
 use crate::view::messages::OperationsMessages;
 use crate::view::tokens::{caption, measures};
@@ -63,6 +64,18 @@ pub(super) fn usage_color(kit: &Kit, level: UsageLevel) -> Color {
         UsageLevel::High => kit.c.warning.icon,
         UsageLevel::Critical => kit.c.danger.icon,
     }
+}
+
+/// The most letters of a word or line on a card.
+const LETTERS: usize = 200;
+
+/// The start of a text for one line of a card, with a sign if it goes on.
+pub(super) fn brief(mut words: String) -> String {
+    if let Some((end, _)) = words.char_indices().nth(LETTERS) {
+        words.truncate(end);
+        words.push('…');
+    }
+    bounded(words)
 }
 
 /// Small quiet text.

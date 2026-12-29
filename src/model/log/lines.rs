@@ -129,7 +129,7 @@ impl Log {
     }
 
     /// All lines, also those that the filter hides.
-    pub fn lines(&self) -> impl ExactSizeIterator<Item = &LogLine> {
+    pub fn lines(&self) -> impl DoubleEndedIterator<Item = &LogLine> + ExactSizeIterator {
         self.lines.iter()
     }
 

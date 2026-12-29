@@ -220,6 +220,7 @@ fn log024_the_lines_are_read_by_keys() {
 fn log021_a_selected_line_is_shown_whole_and_copied() {
     let mut rt = run(app(40));
     click(&mut rt, "log/line/40");
+    assert_eq!(focused(&rt), "log/lines", "the keys go on from there");
     node(&mut rt, "region", "Line 40");
     let words = format!("{:?}", window::nodes(&mut rt));
     assert!(words.contains("at run"), "{words}");

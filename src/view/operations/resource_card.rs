@@ -3,9 +3,8 @@
 use rune::{El, col, row, text};
 use rune_kit::{Kit, Progress};
 
-use super::parts::{quiet, status_name, status_sign, usage_color};
+use super::parts::{brief, quiet, status_name, status_sign, usage_color};
 use super::resource::{Resource, Usage, UsageLevel};
-use crate::model::base::effort::bounded;
 use crate::view::messages::{OperationsMessages, fill};
 use crate::view::tokens::{caption, measures};
 
@@ -23,7 +22,7 @@ fn usage_words(messages: &OperationsMessages, usage: &Usage) -> String {
         Some(UsageLevel::High) => format!("{}, {}", usage.value, messages.usage_high),
         Some(UsageLevel::Critical) => format!("{}, {}", usage.value, messages.usage_critical),
     };
-    bounded(value)
+    brief(value)
 }
 
 /// What a screen reader says for a resource.
@@ -39,13 +38,13 @@ pub(super) fn resource_name(messages: &OperationsMessages, resource: &Resource) 
     let mut parts: Vec<_> = parts
         .into_iter()
         .filter(|part| !part.is_empty())
-        .map(|part| bounded(part.to_owned()))
+        .map(|part| brief(part.to_owned()))
         .collect();
     parts.extend(resource.usage.iter().take(FIGURES).map(|usage| {
         let words = usage_words(messages, usage);
         fill(
             &messages.usage,
-            &[("label", &bounded(usage.label.clone())), ("value", &words)],
+            &[("label", &brief(usage.label.clone())), ("value", &words)],
         )
     }));
     parts.join(", ")
@@ -81,7 +80,7 @@ fn figure(kit: &Kit, messages: &OperationsMessages, usage: &Usage) -> El {
         .self_stretch()
         .justify_between()
         .gap(layout.space.related)
-        .child(quiet(kit, bounded(usage.label.clone())).single_line())
+        .child(quiet(kit, brief(usage.label.clone())).single_line())
         .child(
             quiet(kit, usage_words(messages, usage))
                 .color(ink)
@@ -113,14 +112,14 @@ pub(super) fn card(
 ) -> El {
     let layout = measures(kit);
     let line = |words: &str| {
-        quiet(kit, bounded(words.to_owned()))
+        quiet(kit, brief(words.to_owned()))
             .single_line()
             .self_stretch()
             .min_w(0.0)
     };
     let of = [resource.kind.as_str(), resource.place.as_str()];
     let of: Vec<_> = of.into_iter().filter(|part| !part.is_empty()).collect();
-    let title = text(bounded(resource.name.clone()))
+    let title = text(brief(resource.name.clone()))
         .font(kit.ty.ui_medium)
         .color(kit.c.text_base)
         .single_line()

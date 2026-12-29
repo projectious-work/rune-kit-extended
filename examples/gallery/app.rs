@@ -14,6 +14,7 @@ mod board;
 mod browser;
 pub mod catalog;
 mod charts;
+mod conversation;
 mod data;
 mod dates;
 mod delivery;
@@ -24,6 +25,7 @@ mod kit;
 mod layout;
 mod live_demo;
 mod log;
+mod logs;
 mod network;
 mod overview;
 mod pages;
@@ -36,6 +38,7 @@ mod plot_view;
 mod plots;
 mod recording;
 mod remote;
+mod services;
 mod shares;
 mod shell;
 mod space;
@@ -143,6 +146,9 @@ pub struct Gallery {
     live: Option<live_demo::LiveDemo>,
     delivery: Option<delivery::DeliveryCharts>,
     board: board::Sprint,
+    talk: conversation::Talk,
+    logs: logs::Logs,
+    services: services::Services,
     network: Option<network::Dependencies>,
     workload: Option<workload::Workload>,
     totals: Option<pivot::Totals>,
@@ -203,6 +209,9 @@ impl Gallery {
             planning: planning::Planning::new(),
             delivery: delivery::DeliveryCharts::new(),
             board: board::Sprint::new(),
+            talk: conversation::Talk::new(),
+            logs: logs::Logs::new(),
+            services: services::Services::new(),
             network,
             workload,
             totals: pivot::Totals::new(),
@@ -663,6 +672,30 @@ impl Gallery {
         live.frame(clock)
     }
 
+    /// The identity of the newest message of the page `conversation`.
+    #[allow(dead_code)] // Used by the tests.
+    pub fn newest_message(&self) -> Option<String> {
+        self.talk.newest().map(ToString::to_string)
+    }
+
+    /// Plays the answer and lets the lines arrive that run and are shown, like [`Self::live_frame`].
+    fn arrivals(&mut self, clock: f64, tx: &mut Tx) -> bool {
+        let mut came = false;
+        if self.page == Page::Conversation && self.talk.running() {
+            tx.wake_after(Duration::ZERO);
+            came |= self.talk.frame(clock);
+        } else {
+            self.talk.rest();
+        }
+        if self.page == Page::Logs && self.logs.running() {
+            tx.wake_after(Duration::ZERO);
+            came |= self.logs.frame(clock);
+        } else {
+            self.logs.rest();
+        }
+        came
+    }
+
     /// What has to happen with time: called once per frame and at each wake.
     pub fn tick(&mut self) -> Tick {
         self.log.tick();
@@ -719,11 +752,12 @@ pub fn poll(state: &mut Gallery, clock: f64, tx: &mut Tx) -> bool {
         tx.quit();
     }
     let grown = state.live_frame(clock, tx);
+    let arrived = state.arrivals(clock, tx);
     // A frame that is only wanted by the clock was asked for with `wake_after`; `true` would
     // rebuild the view on each and distort `update_ms`.
     let news = state.log().take_news();
     let standard = standard_components::tick(state, clock, tx);
-    tick.changed || grown || news || standard
+    tick.changed || grown || arrived || news || standard
 }
 
 /// The window's keys: the size, and Ctrl+K or Cmd+K on the pages of the workbenches and of the

@@ -31,6 +31,8 @@ pub enum Page {
     States,
     /// What an agent wants to do.
     Approvals,
+    /// A conversation with a made-up assistant.
+    Conversation,
     /// The versions of a document and of a record.
     Versions,
     /// The data grid with 10,000 orders.
@@ -71,6 +73,10 @@ pub enum Page {
     Documents,
     /// Mermaid diagrams and a graph of nodes and links.
     Diagrams,
+    /// The lines of a made-up shop as they arrive.
+    Logs,
+    /// The services of the made-up shop.
+    Services,
     /// The values of this build.
     Overview,
     /// The four plot scenes.
@@ -202,6 +208,7 @@ const GROUPS: [Group; 5] = [
             Page::Commands,
             Page::States,
             Page::Approvals,
+            Page::Conversation,
             Page::Versions,
         ],
     },
@@ -214,6 +221,8 @@ const GROUPS: [Group; 5] = [
             Page::Pivot,
             Page::Documents,
             Page::Diagrams,
+            Page::Logs,
+            Page::Services,
         ],
     },
     Group {
@@ -288,6 +297,7 @@ impl Page {
             Page::Commands => about("commands", "Command palette", &glyphs::KEYBOARD, "Every command in one searchable list."),
             Page::States => about("states", "States and notices", &glyphs::WARNING, "What a view says while data are missing or changes are not saved."),
             Page::Approvals => about("approvals", "Agent actions", &glyphs::EYE, "What an agent wants to do, to read and approve before it runs."),
+            Page::Conversation => about("conversation", "AI conversation", &glyphs::SPARKLE, "Questions and answers with sources, steps and actions to approve."),
             Page::Versions => about("versions", "Version history", &glyphs::CLOCK, "Earlier versions of a document or record, to compare and restore."),
             Page::DataGrid => about("data-grid", "Local data grid", &glyphs::FILE_TEXT, "10,000 orders to sort, filter, group, edit and export."),
             Page::RemoteGrid => about("data-grid-remote", "Remote data grid", &glyphs::FOLDER_OPEN, "100,000 orders that arrive in blocks when the server answers."),
@@ -308,6 +318,8 @@ impl Page {
             Page::Shares => about("shares", "Shares and flows", &glyphs::FIT, "What a whole is made of, and where it flows."),
             Page::Documents => about("documents", "Documents", &glyphs::FILE, "A Markdown document with outline, search, charts and plans."),
             Page::Diagrams => about("diagrams", "Diagrams", &glyphs::FILE_CODE, "Mermaid diagrams and a graph of nodes and links to zoom, pan and fit."),
+            Page::Logs => about("logs", "Log", &glyphs::FILE_TEXT, "Lines as they arrive, to filter, search and read whole."),
+            Page::Services => about("services", "Services", &glyphs::CIRCLE_CHECK, "What runs, how it does and how much it uses."),
             Page::Overview => about("overview", "Build and computer", &glyphs::INFO, "What this build is and how it draws."),
             Page::Plot => about("plot", "Plot trial", &glyphs::FILE_CODE, "Four plot scenes to zoom, pan and drag."),
             Page::Video => about("video", "Video", &glyphs::TRIANGLE_RIGHT, "A short clip without sound."),
@@ -346,6 +358,7 @@ impl Page {
             Page::Commands => "A searchable palette of every command, with its shortcuts.",
             Page::States => "One look for loading, empty, failed, unsaved, conflicting and signed-out states.",
             Page::Approvals => "The user reads exactly what an agent wants to do and approves it, action by action.",
+            Page::Conversation => "Answers that arrive word by word, with their sources, the steps of the agent and its actions to approve.",
             Page::Versions => "Rune compares two texts; the version history adds the list of versions, the comparison of records and the question before one is restored.",
             Page::DataGrid => "Filter, group, total, edit, paste and export, on top of a table.",
             Page::RemoteGrid => "Rows that load in blocks from a server and never show an outdated answer.",
@@ -366,6 +379,8 @@ impl Page {
             Page::Board => "A board of cards with limits, moved by pointer, keys or buttons, where the host decides each move.",
             Page::Network => "The tasks of a plan as a network that shows which of them delay the end.",
             Page::Capacity => "How full the days, weeks and months of people and teams are.",
+            Page::Logs => "Levels, sources, search and the whole text of a line, while the newest lines keep arriving.",
+            Page::Services => "Resources by state and use, with what needs help first.",
             Page::Start | Page::Overview | Page::Plot | Page::Video | Page::Standard(_) | Page::Planned(_) => return None,
         })
     }
@@ -399,6 +414,9 @@ impl Page {
                 | Page::Capacity
                 | Page::Pivot
                 | Page::Documents
+                | Page::Conversation
+                | Page::Logs
+                | Page::Services
         )
     }
 

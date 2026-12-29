@@ -234,6 +234,8 @@ pub(super) fn list<S: 'static>(link: &Link<S>, state: &LogState, rows: Rows) -> 
                     .focusable(false)
                     .preserve_focus_on_press(true)
                     .on_press(TxHandler::new(move |s: &mut S, tx: &mut Tx| {
+                        // The keys go on from the line that was pressed.
+                        tx.focus(scroll_key(&(link.get)(s).key), false);
                         // A second press closes the details again.
                         let again = (link.get)(s).selected == Some(number);
                         link.select(s, (!again).then_some(number), tx);

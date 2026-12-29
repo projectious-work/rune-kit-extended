@@ -5,9 +5,8 @@ use std::rc::Rc;
 use rune::{El, Tx, TxHandler, col, row, text};
 use rune_kit::Kit;
 
-use super::parts::{quiet, status_name, status_sign};
+use super::parts::{brief, quiet, status_name, status_sign};
 use super::resource::ResourceStatus;
-use crate::model::base::effort::bounded;
 use crate::view::messages::OperationsMessages;
 use crate::view::tokens::{measures, text_roles};
 
@@ -86,8 +85,8 @@ impl StatusCard {
         let layout = measures(kit);
         let messages = kit.ext::<OperationsMessages>();
         let status = status_name(&messages, self.status);
-        let (label, value) = (bounded(self.label), bounded(self.value));
-        let note = self.note.map(bounded);
+        let (label, value) = (brief(self.label), brief(self.value));
+        let note = self.note.map(brief);
         let mut said = format!("{label}: {value}");
         // The label of a card can be the state itself.
         if label != status {

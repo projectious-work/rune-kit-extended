@@ -228,6 +228,8 @@ impl<S: 'static> Link<S> {
 
     /// Chooses a resource; a second press opens it.
     fn press(&self, s: &mut S, id: &Id, tx: &mut Tx) {
+        // The keys go on from the card that was pressed.
+        tx.focus(format!("{}/list", (self.get)(s).key), false);
         if (self.get)(s).chosen() == Some(id) {
             self.tell(s, ResourceEvent::Opened(id.clone()), tx);
         } else {
