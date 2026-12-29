@@ -1,0 +1,65 @@
+//! `SimError`, with a stable code for each kind.
+
+/// Why the simulation refused something. [`SimError::code`] never changes its text.
+#[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
+#[non_exhaustive]
+pub enum SimError {
+    /// The length of a step is outside [`STEPS`](crate::STEPS).
+    #[error("a step must last between 1 microsecond and 1 day")]
+    InvalidStep,
+    /// The speed is outside [`SPEEDS`](crate::SPEEDS) or not a number.
+    #[error("the speed must be a number between 0.01 and 1,000,000")]
+    InvalidSpeed,
+    /// More than a limit allows.
+    #[error("{what}: more than {limit}")]
+    LimitExceeded {
+        /// What there is too much of.
+        what: &'static str,
+        /// How many are allowed.
+        limit: u64,
+    },
+    /// Commands cannot be sent to a run that repeats a recording.
+    #[error("this run repeats a recording and takes no commands")]
+    Replaying,
+    /// The recording contradicts itself.
+    #[error("the recording is not valid: {reason}")]
+    InvalidRecording {
+        /// What is wrong.
+        reason: &'static str,
+    },
+    /// The stored form comes from a version that this one does not know.
+    #[error("version {found} of the stored form is not known")]
+    UnsupportedVersion {
+        /// The version found.
+        found: u32,
+    },
+    /// A number is not finite, or a size not positive.
+    #[error("{what} must be a finite number in its range")]
+    InvalidNumber {
+        /// Which number.
+        what: &'static str,
+    },
+    /// The identity is in use already.
+    #[error("the identity is used twice")]
+    DuplicateId,
+    /// Nothing has this identity.
+    #[error("nothing has this identity")]
+    UnknownId,
+}
+
+impl SimError {
+    /// The stable code of the kind.
+    pub fn code(&self) -> &'static str {
+        match self {
+            SimError::InvalidStep => "invalid_step",
+            SimError::InvalidSpeed => "invalid_speed",
+            SimError::LimitExceeded { .. } => "limit_exceeded",
+            SimError::Replaying => "replaying",
+            SimError::InvalidRecording { .. } => "invalid_recording",
+            SimError::UnsupportedVersion { .. } => "unsupported_version",
+            SimError::InvalidNumber { .. } => "invalid_number",
+            SimError::DuplicateId => "duplicate_id",
+            SimError::UnknownId => "unknown_id",
+        }
+    }
+}
