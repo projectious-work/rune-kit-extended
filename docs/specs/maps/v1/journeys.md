@@ -18,6 +18,9 @@
 1. Click France: selected; click again: activated. Click a circle: the place, not the country below it (`MAP-032`).
 2. Click a country without data: nothing is selected. Drag: the map follows, one `ViewChanged` at the end (`MAP-033`).
 
+3. On a phone, in a page that scrolls: two fingers apart zoom, two fingers in one direction move the map, and the page stays (`MAP-040`).
+   One finger up scrolls the page and leaves the map, one finger aside moves the map (`MAP-041`). A finger rests: name and value appear.
+
 ## J4 New and foreign data
 
 1. New values keep the part shown and the selection; unknown countries are refused and the old map stays (`MAP-006`, `MAP-039`).
@@ -33,6 +36,6 @@
 | `MAP-012`, `MAP-014` to `MAP-016` | demonstration | Pictures of `tests/maps.rs`, page `maps` of the gallery |
 | `MAP-017`, `MAP-036` | test | J2 |
 | `MAP-030`, `MAP-031`, `MAP-037`, `MAP-038` | test | J1 |
-| `MAP-032`, `MAP-033` | test | J3 |
+| `MAP-032`, `MAP-033`, `MAP-040`, `MAP-041` | test | J3 |
 | `MAP-034` | inspection | `view.render`, shared with the charts and tested there |
 | `MAP-039` | test | J4 |
