@@ -62,6 +62,14 @@ impl<S: 'static> ChartView<S> {
         }
     }
 
+    /// The same view of another state, which reports nothing.
+    #[cfg(feature = "export")]
+    pub(super) fn over(mut self, get: Get<S>, get_mut: GetMut<S>) -> ChartView<S> {
+        (self.link.get, self.link.get_mut) = (get, get_mut);
+        self.link.emit = None;
+        self
+    }
+
     /// Whether the data are there; the chart shows the preset for anything but `Ready`.
     pub fn data(mut self, data: Loadable<()>) -> Self {
         self.data = data;

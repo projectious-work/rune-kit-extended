@@ -36,6 +36,8 @@
 mod chart;
 #[cfg(feature = "charts-statistical")]
 mod delivery;
+#[cfg(feature = "export")]
+mod export;
 #[cfg(feature = "charts-financial")]
 mod financial;
 mod head;
@@ -43,6 +45,8 @@ mod link;
 #[cfg(feature = "charts-network")]
 mod network;
 mod parts;
+#[cfg(feature = "export")]
+mod sheets;
 mod sparkline;
 mod state;
 #[cfg(feature = "charts-statistical")]
@@ -70,6 +74,8 @@ pub use delivery::{
     FlowChart, FlowEvent, FlowState, burn_down_spec, burn_up_spec, cycle_time_spec, delivery_notes,
     throughput_spec,
 };
+#[cfg(feature = "export")]
+pub use export::ChartPicture;
 #[cfg(all(feature = "stories", feature = "charts-financial"))]
 pub(in crate::view) use financial::story_financial;
 #[cfg(feature = "charts-financial")]

@@ -8,6 +8,13 @@ use rune_kit::{Kit, KitExt};
 #[cfg(feature = "planning")]
 use crate::model::time::Weekday;
 
+#[cfg(feature = "export")]
+mod export;
+#[cfg(feature = "export")]
+pub use export::ExportMessages;
+#[cfg(feature = "print")]
+pub use export::PrintMessages;
+
 /// Makes [`Messages`] from a table: the description of each text, its field and its English
 /// default stand together, so that none can be forgotten.
 macro_rules! messages {
