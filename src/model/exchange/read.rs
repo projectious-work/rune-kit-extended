@@ -5,7 +5,7 @@ use std::collections::{HashMap, HashSet};
 use roxmltree::{Document, Node, ParsingOptions};
 
 use super::detail::{Run, pauses, with_rules};
-use super::times::{after_day, border, ends_of, read_clock, read_time, starts_day};
+use super::times::{after_day, border, read_clock, read_time, starts_day};
 use super::{
     ExchangeError, ExchangeLimits, HOURS, LossKind, Losses, MOST_LEVELS, ReadProject, guard,
 };
@@ -336,7 +336,7 @@ impl<'a, 'b: 'a> Reader<'a, 'b> {
                 self.losses.add(LossKind::Depth, Some(&id));
             }
             let task = self.task(node, &id, calendar);
-            let task = self.paused(task, uid, calendar);
+            let task = self.paused(task, node, uid, calendar);
             let mut task = with_rules(task, node, calendar, &mut self.losses);
             if let Some((_, parent)) = above.last() {
                 task = task.parent(parent.clone());
@@ -418,7 +418,13 @@ impl<'a, 'b: 'a> Reader<'a, 'b> {
 
     /// The task with its pauses. One of days whose pauses are none of whole days becomes one with
     /// times.
-    fn paused(&mut self, task: Task, uid: i64, calendar: &WorkCalendar) -> Task {
+    fn paused(
+        &mut self,
+        task: Task,
+        node: Node<'_, '_>,
+        uid: i64,
+        calendar: &WorkCalendar,
+    ) -> Task {
         let Some(pauses) = self.pauses.remove(&uid) else {
             return task;
         };
@@ -426,7 +432,7 @@ impl<'a, 'b: 'a> Reader<'a, 'b> {
             .filter(|all| all.len() <= MOST_PAUSES)
             .and_then(|all| {
                 let of_days = |all| days_paused(&task, all, calendar);
-                of_days(&all).or_else(|| self.times_paused(&task, &all, calendar))
+                of_days(&all).or_else(|| self.times_paused(&task, node, &all))
             });
         found.unwrap_or_else(|| {
             self.losses.add(LossKind::Pause, Some(task.id()));
@@ -434,19 +440,12 @@ impl<'a, 'b: 'a> Reader<'a, 'b> {
         })
     }
 
-    fn times_paused(&self, task: &Task, pauses: &[Run], calendar: &WorkCalendar) -> Option<Task> {
-        let [start, end] = match task.timing()? {
-            Timing::Times { start, end } => [start, end],
-            Timing::Days { start, end } => {
-                let last = end.day_number() - 1;
-                let first = start.day_number();
-                let from = first * DAY_MS + ends_of(calendar, first)[0];
-                [
-                    self.instant(from)?,
-                    self.instant(last * DAY_MS + ends_of(calendar, last)[1])?,
-                ]
-            }
-        };
+    /// The task with its times as the file says them: those of whole days need not be the hours of
+    /// the calendar.
+    fn times_paused(&self, task: &Task, node: Node<'_, '_>, pauses: &[Run]) -> Option<Task> {
+        task.timing()?;
+        let time = |name| self.instant(read_time(value(node, name)?)?);
+        let (start, end) = (time("Start")?, time("Finish")?);
         let all = pauses
             .iter()
             .map(|&[from, to]| Some([self.instant(from)?, self.instant(to)?]))

@@ -528,7 +528,9 @@ impl Writer<'_> {
                 Units::Work { minutes } => {
                     // The share of the capacity that does this work in the time of the task.
                     let minutes = f64::from(minutes);
-                    let days = self.working_days(&schedule[task]).max(1) as f64;
+                    let days = self
+                        .working_days(&schedule[task], self.runs.get(&task))
+                        .max(1) as f64;
                     minutes / days / f64::from(minutes_per_day)
                 }
             };
@@ -576,7 +578,8 @@ impl Writer<'_> {
         }
     }
 
-    fn working_days(&self, task: &Scheduled) -> i64 {
+    /// The working days of a task without those that its pauses take whole.
+    fn working_days(&self, task: &Scheduled, runs: Option<&Vec<Run>>) -> i64 {
         let span = task.span.zip(task.last_day());
         let days = span.and_then(|(span, last)| {
             let from = Date::from_day_number(span.start_ms.div_euclid(DAY_MS))?;
@@ -585,6 +588,15 @@ impl Writer<'_> {
                     .working_days(from, Date::from_day_number(last + 1)?),
             )
         });
-        days.unwrap_or(1)
+        let paused = runs
+            .into_iter()
+            .flat_map(|runs| runs.windows(2))
+            .map(|two| {
+                let from = Date::from_day_number((two[0][1] + DAY_MS - 1).div_euclid(DAY_MS));
+                let to = Date::from_day_number(two[1][0].div_euclid(DAY_MS));
+                let whole = from.zip(to).filter(|(from, to)| from < to);
+                whole.map_or(0, |(from, to)| self.calendar.working_days(from, to))
+            });
+        days.unwrap_or(1) - paused.sum::<i64>()
     }
 }

@@ -22,7 +22,11 @@ const MOST_DAYS: usize = 5_000_000;
 pub(super) type Run = [i64; 2];
 
 /// The rule of a task as a plan holds it, and whether that is all of it. `None` for no rule.
-fn rule(node: Node<'_, '_>, calendar: &WorkCalendar) -> Option<(Option<Constraint>, bool)> {
+fn rule(
+    node: Node<'_, '_>,
+    calendar: &WorkCalendar,
+    is_milestone: bool,
+) -> Option<(Option<Constraint>, bool)> {
     let kind = match number(node, "ConstraintType")? {
         // "As soon as possible" is no rule.
         0 => return None,
@@ -37,7 +41,8 @@ fn rule(node: Node<'_, '_>, calendar: &WorkCalendar) -> Option<(Option<Constrain
     let Some(wall) = value(node, "ConstraintDate").and_then(read_time) else {
         return Some((None, false));
     };
-    let (day, whole) = if kind.is_start() {
+    // A milestone ends where it starts, so that a midnight is not the end of the day before.
+    let (day, whole) = if kind.is_start() || (is_milestone && starts_day(calendar, wall)) {
         (wall.div_euclid(DAY_MS), starts_day(calendar, wall))
     } else {
         last_day(calendar, wall)
@@ -55,7 +60,7 @@ pub(super) fn with_rules(
     losses: &mut Losses,
 ) -> Task {
     let mut task = task;
-    if let Some((constraint, whole)) = rule(node, calendar) {
+    if let Some((constraint, whole)) = rule(node, calendar, task.is_milestone()) {
         if constraint.is_none() || !whole {
             losses.add(LossKind::Constraint, Some(task.id()));
         }

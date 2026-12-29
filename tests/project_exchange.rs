@@ -67,6 +67,19 @@ fn assignment(uid: u32, task: u32, resource: i32, work: &str) -> String {
     )
 }
 
+/// The plan after it was written without a new kind of loss and read again.
+fn back(plan: &Plan, calendar: &WorkCalendar) -> ReadProject {
+    let with = WriteProject {
+        name: "",
+        zone: &Zone::utc(),
+        calendar,
+        baseline: None,
+    };
+    let (text, losses) = write_project(plan, with);
+    assert!(losses.iter().all(|l| l.kind == LossKind::WorkAmount));
+    read(&text).unwrap()
+}
+
 /// A plan with everything that both sides know.
 fn full() -> (Plan, WorkCalendar, Baseline) {
     let noon = Instant::parse("2026-03-12T10:30:00Z").unwrap();
@@ -557,6 +570,60 @@ fn mpx009_rules_and_deadlines_come_back() {
         assert_eq!(back.losses, []);
         assert_eq!(back.plan.tasks(), plan.tasks());
     }
+}
+
+/// A midnight is the end of the day before in this calendar, but not for a milestone.
+#[test]
+fn mpx009_a_milestone_keeps_the_day_of_its_rule() {
+    let whole = WorkCalendar::default()
+        .hours(&[WorkInterval::new(0, 1440)])
+        .unwrap();
+    for kind in ConstraintKind::ALL {
+        let done = Task::milestone(id("1"), "Done", day(11)).deadline(day(11));
+        let plan = Plan::new(vec![done.constraint(rule(kind, 11))], Vec::new()).unwrap();
+        let back = back(&plan, &whole);
+        assert_eq!(back.losses, []);
+        assert_eq!(back.plan.tasks(), plan.tasks());
+    }
+}
+
+/// From midnight to midnight is whole days, but pauses of hours need the times.
+#[test]
+fn mpx010_hours_of_pause_keep_the_times_of_the_task() {
+    let at = |text: &str| Instant::parse(text).unwrap();
+    let pause = Timing::Times {
+        start: at("2026-03-03T09:00:00Z"),
+        end: at("2026-03-03T15:00:00Z"),
+    };
+    let (start, end) = (at("2026-03-02T00:00:00Z"), at("2026-03-05T00:00:00Z"));
+    let task = Task::timed(id("1"), "Nights", start, end).pauses([pause]);
+    let plan = Plan::new(vec![task], Vec::new()).unwrap();
+    let back = back(&plan, &project("").calendar);
+    assert_eq!(back.losses, []);
+    assert_eq!(back.plan.tasks(), plan.tasks());
+}
+
+/// 40 hours in five days with a week of pause between them are full days of work.
+#[test]
+fn mpx011_paused_days_do_no_work() {
+    let pause = Timing::Days {
+        start: day(4),
+        end: day(11),
+    };
+    let task = Task::days(id("1"), "Walls", day(2), day(14)).pauses([pause]);
+    let plan = Plan::new(vec![task], Vec::new()).unwrap();
+    let plan = plan
+        .with_resources(
+            vec![Resource::new(id("1"), "Ada", 480)],
+            vec![Assignment::work(id("1"), id("1"), id("1"), 2400)],
+        )
+        .unwrap();
+    let back = back(&plan, &project("").calendar);
+    let units = back.plan.assignments()[0].units();
+    assert!(
+        matches!(units, Units::Share { permille: 1000 }),
+        "{units:?}"
+    );
 }
 
 #[test]

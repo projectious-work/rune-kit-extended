@@ -23,8 +23,8 @@ prevails for them.
 - **MPX-009** The deadline and the constraint of a task SHALL be read as the day that the file names. What a plan does not
   hold of them, such as another time than the start or the end of the work of that day or "as late as possible", SHALL be
   named as a loss.
-- **MPX-010** A time in which no assignment of a task has work, although the project and a resource of the task work, SHALL
-  be read as a pause. If a pause of a task of days is none of whole days, then the task SHALL become one with times.
+- **MPX-010** A time in which no assignment of a task has work, although the project and each of its resources work,
+  SHALL be read as a pause. If a pause of a task of days is none of whole days, then the task SHALL become one with times.
 
 ## Writing
 
@@ -32,7 +32,8 @@ prevails for them.
 - **MPX-008** Tasks SHALL be written as manually scheduled. Identities that are numbers from 1 to 2,147,483,647 SHALL be
   kept, otherwise all SHALL be numbered from 1.
 - **MPX-011** Pauses SHALL be written as the work of the assignments over time. A task with pauses that no resource has SHALL
-  get an assignment without a resource. The duration SHALL not count pauses.
+  get an assignment without a resource. The duration SHALL not count pauses. Pauses of a
+  summary task, which plans ignore (`GNT-074`), SHALL be left out.
 
 ## Refusing
 
