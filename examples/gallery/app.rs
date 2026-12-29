@@ -4,6 +4,8 @@
 // A test build uses a part of what `main.rs` uses.
 #![cfg_attr(test, allow(dead_code, unused_imports))]
 
+mod access;
+mod approval;
 mod bench_analytics;
 mod bench_project;
 mod bench_report;
@@ -40,6 +42,7 @@ mod space;
 mod stage;
 mod standard;
 mod statistics;
+mod versions;
 mod video;
 mod video_view;
 #[cfg(target_arch = "wasm32")]
@@ -124,6 +127,7 @@ pub struct Gallery {
     plots: Plots,
     parts: parts::Parts,
     patterns: patterns::Patterns,
+    versions: versions::Versions,
     charts: Option<charts::Charts>,
     /// The samples of the sparklines, with what was read from them.
     sparklines: [SparklineData; 4],
@@ -180,6 +184,7 @@ impl Gallery {
             plots: Plots::new(),
             parts: parts::Parts::new(),
             patterns: patterns::Patterns::new(),
+            versions: versions::Versions::new(),
             charts: charts::Charts::new(),
             sparklines: charts::sparkline_data(),
             live: live_demo::LiveDemo::new().ok(),
@@ -740,6 +745,7 @@ pub fn view(state: &Gallery, cx: &mut Cx<Gallery>) -> El {
         (true, true) => space::NAV,
         (true, false) => space::NAV_NARROW,
     };
+    state.versions.room.set(size.0 - nav);
     let mut body = row().w_full().grow(1.0).min_h(0.0).items_stretch();
     if open {
         body = body.child(shell::navigation(state, &k, size.0));
@@ -784,5 +790,6 @@ pub fn view(state: &Gallery, cx: &mut Cx<Gallery>) -> El {
     window
         .child(probe)
         .children(patterns::palette(state, &k))
+        .children(versions::question(state, &k))
         .children(benches::palette(state, &k))
 }

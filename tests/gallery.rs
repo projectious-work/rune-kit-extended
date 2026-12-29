@@ -381,7 +381,7 @@ fn write(folder: &PathBuf, name: &str, bytes: &[u8]) {
 /// How many pages a test opens in one run. Rune `6e57ad7` loses parts of its tree after some longer
 /// walks and stops debug builds there (`TreeState::rollback_undo` masks the wrong word of
 /// `parked_bits`). One run for all pages is right again once Rune is corrected.
-const WALK: usize = 8;
+const WALK: usize = 4;
 
 #[test]
 fn every_page_renders_in_every_appearance_with_its_roles_and_names() {
@@ -1086,6 +1086,30 @@ fn a_property_change_can_be_undone_after_another_part_is_selected() {
 }
 
 #[test]
+fn a_restored_version_becomes_the_present_one_and_none_is_lost() {
+    let mut rt = tall_page("versions");
+    for example in ["document", "record"] {
+        let key = |part: &str| format!("versions/{example}/{part}");
+        click(&mut rt, &key("version/1"));
+        assert!(tree(&rt).contains("The content of this version is not kept any more"));
+        click(&mut rt, &key("version/2"));
+        click(&mut rt, &key("restore"));
+        assert!(rt.find(&key("version/restored-1")).is_none(), "asks first");
+        click(&mut rt, &key("ask/confirm"));
+        assert!(tree(&rt).contains("The version of"));
+        click(&mut rt, &key("version/restored-1"));
+        assert!(tree(&rt).contains("This is the present version"));
+        click(&mut rt, &key("version/2"));
+        assert!(tree(&rt).contains("No difference from the present version"));
+        click(&mut rt, &key("version/4"));
+        assert!(
+            rt.find(&key("restore")).is_some(),
+            "the replaced one is kept"
+        );
+    }
+}
+
+#[test]
 fn a_decided_conflict_disappears() {
     let mut rt = tall_page("states");
     assert!(tree(&rt).contains("Changes in conflict: 2"));
@@ -1100,6 +1124,55 @@ fn a_decided_conflict_disappears() {
     assert!(!tree(&rt).contains("Changes in conflict"));
     click(&mut rt, "pat/session/conflicts");
     assert!(tree(&rt).contains("Changes in conflict: 2"));
+}
+
+#[test]
+fn an_access_ends_only_when_the_host_says_so() {
+    let mut rt = tall_page("states");
+    assert!(tree(&rt).contains("Active accesses: 2. Orders 2026, Packing helper"));
+    click(&mut rt, "pat/access/access/files/end");
+    assert!(tree(&rt).contains("Orders 2026. Folder, ending"));
+    click(&mut rt, "pat/access/refused");
+    assert_eq!(shown_text(&rt, "pat/access/said"), "Orders 2026: not ended");
+    assert!(tree(&rt).contains("Could not be ended: still in use"));
+    click(&mut rt, "pat/access/access/files/end");
+    click(&mut rt, "pat/access/ended");
+    assert_eq!(shown_text(&rt, "pat/access/said"), "Orders 2026: ended");
+    assert!(rt.find("pat/access/access/files").is_none());
+    assert!(tree(&rt).contains("Active accesses: 1. Packing helper"));
+    click(&mut rt, "pat/access/hide");
+    assert!(rt.find("pat/access/access/helper").is_none());
+    click(&mut rt, "pat/reach/show");
+    assert!(rt.find("pat/access/access/helper").is_some());
+    click(&mut rt, "pat/access/again");
+    assert!(tree(&rt).contains("Active accesses: 2"));
+}
+
+#[test]
+fn an_approved_proposal_runs_with_the_values_that_were_shown() {
+    let mut rt = tall_page("approvals");
+    click(&mut rt, "approval/1/action/delete/include");
+    click(&mut rt, "approval/1/action/mail/include");
+    assert!(tree(&rt).contains("Approve 2 of 3"));
+    click(&mut rt, "approval/1/approve");
+    assert_eq!(
+        shown_text(&rt, "approval/said"),
+        "The host would run:\nmove_file (from: notes/draft.md, to: archive/2026/draft.md)\n\
+         delete_file (file: notes/old-plan.md)"
+    );
+    click(&mut rt, "approval/again");
+    click(&mut rt, "approval/2/reject");
+    assert_eq!(
+        shown_text(&rt, "approval/said"),
+        "Rejected: nothing would run"
+    );
+    for (proposal, code) in [("unknown", "unknown_id"), ("large", "limit_exceeded")] {
+        click(&mut rt, &format!("approval/proposal/{proposal}"));
+        assert!(!tree(&rt).contains("Approve "), "{proposal}");
+        assert!(shown_text(&rt, "approval/said").contains(code));
+    }
+    click(&mut rt, "approval/proposal/hidden");
+    assert!(tree(&rt).contains("invoice‹U+202E›fdp.exe"));
 }
 
 #[test]
@@ -1284,6 +1357,10 @@ fn the_pictures_of_the_shell() {
             rt.invalidate();
             settle(&mut rt);
             save(&mut rt, "example");
+            rt.state.open_address("states/access");
+            rt.invalidate();
+            settle(&mut rt);
+            save(&mut rt, "access");
             rt.state.open_address("commands");
             rt.invalidate();
             settle(&mut rt);

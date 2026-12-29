@@ -198,6 +198,55 @@ messages! {
     session_expired: "Your session has expired",
     /// The button that signs in again.
     sign_in: "Sign in",
+    /// The name of the list of accesses.
+    access_list: "Accesses",
+    /// How many accesses are active; knows `{count}`.
+    access_count: "Active accesses: {count}",
+    /// Shown when the host names no access.
+    access_none: "This application has asked for no access",
+    /// An access in use.
+    access_active: "active",
+    /// An access that the host is ending.
+    access_ending: "ending",
+    /// An access that can be taken up again without asking.
+    access_remembered: "remembered",
+    /// An access that the application needs and does not have.
+    access_missing: "missing",
+    /// The line below the name of an access; knows `{kind}` and `{state}`.
+    access_facts: "{kind}, {state}",
+    /// The button that ends an access.
+    access_end: "End access",
+    /// The name of that button; knows `{end}`, `{name}` and `{kind}`.
+    access_end_name: "{end}: {name}, {kind}",
+    /// The button that opens the list.
+    access_show: "Show accesses",
+    /// The count of proposed actions; knows `{count}`.
+    actions: "Actions to approve: {count}",
+    /// The name of an action; knows `{place}`, `{count}` and `{title}`.
+    action_name: "Action {place} of {count}: {title}",
+    /// A field as it is read out; knows `{label}` and `{value}`.
+    action_field: "{label}: {value}",
+    /// A field without a value as it is read out; knows `{label}` and `{state}`, which is
+    /// `action_not_given` or `action_empty`.
+    action_no_value: "{label} has no value, {state}",
+    /// Said for a line break in a value.
+    action_line_break: " (new line) ",
+    /// The value of a set flag.
+    action_yes: "Yes",
+    /// The value of a flag that is not set.
+    action_no: "No",
+    /// Shown for a field that the agent left out.
+    action_not_given: "Not given",
+    /// Shown for a text without characters.
+    action_empty: "Empty text",
+    /// Shown for an action that the user leaves out.
+    action_left_out: "Not selected: this will not run",
+    /// The button that approves the selected actions; knows `{count}` and `{total}`.
+    action_approve: "Approve {count} of {total}",
+    /// The button that rejects every action.
+    action_reject: "Reject all",
+    /// Announced after a decision; knows `{approved}` and `{rejected}`.
+    action_decided: "Approved: {approved}, rejected: {rejected}",
     /// The name of the command palette.
     command_palette: "Command palette",
     /// The name and hint of its search field.
@@ -1037,6 +1086,96 @@ messages! {
     plan_lanes: "Lanes: {count}",
     /// Today, by its date, on a roadmap.
     plan_today_on: "Today, {date}",
+    /// The name of the version history.
+    history: "Version history",
+    /// The name of the list of versions.
+    history_list: "Versions",
+    /// Said of the version in use now.
+    history_present: "Present version",
+    /// Shown before a version is chosen.
+    history_choose: "Choose a version to compare it with the present one",
+    /// Shown instead of a comparison for the version in use now.
+    history_is_present: "This is the present version",
+    /// The heading of the comparison; knows `{time}`.
+    history_compared: "Version of {time} compared with the present one",
+    /// Shown when the chosen version and the present one are alike.
+    history_equal: "No difference from the present version",
+    /// Said of what only the chosen version has.
+    history_only_earlier: "Only in this version",
+    /// Said of what only the present version has.
+    history_only_present: "Only in the present version",
+    /// Shown when two texts have the same lines, but other characters at their ends.
+    history_line_breaks: "Only the characters at the ends of the lines differ",
+    /// Explains the lines of a text that only the chosen version has.
+    history_legend_earlier: "This version, number on the left",
+    /// Explains the lines of a text that only the present version has.
+    history_legend_present: "Present version, number on the right",
+    /// The heading of the values of the chosen version.
+    history_earlier_value: "This version",
+    /// The heading of the values of the present version.
+    history_present_value: "Present version",
+    /// The heading of the names of the fields.
+    history_field: "Field",
+    /// Said of a field whose value differs.
+    history_changed: "Changed",
+    /// Said of a field with the same value in both.
+    history_same: "Unchanged",
+    /// Said of a field without a value.
+    history_no_value: "No value",
+    /// The name of a changed field; knows `{label}`, `{earlier}` and `{present}`.
+    history_changed_field: "{label}: {earlier} in this version, {present} in the present one",
+    /// The name of any other field; knows `{label}`, `{state}` and `{value}`.
+    history_other_field: "{label}: {value}, {state}",
+    /// The button that shows the fields without a difference; knows `{count}`.
+    history_show_same: "Show unchanged fields ({count})",
+    /// The button that hides them again; knows `{count}`.
+    history_hide_same: "Hide unchanged fields ({count})",
+    /// The button that shows the lines away from every difference; knows `{count}`.
+    history_show_lines: "Show unchanged lines ({count})",
+    /// The button that hides them again; knows `{count}`.
+    history_hide_lines: "Hide unchanged lines ({count})",
+    /// The name of the choice between the two ways to show a text.
+    history_layout: "Layout",
+    /// Both versions of a text in one column.
+    history_one_column: "One column",
+    /// The versions of a text beside each other.
+    history_two_columns: "Side by side",
+    /// The button that goes to the difference before.
+    history_previous: "Previous difference",
+    /// The button that goes to the difference after.
+    history_next: "Next difference",
+    /// The name of the compared text.
+    history_text: "Compared text",
+    /// A line of a compared text; knows `{state}`, `{line}` and `{text}`.
+    history_line: "{state}, line {line}: {text}",
+    /// A line that both versions have.
+    history_same_line: "In both",
+    /// A text whose last line has no line break.
+    history_no_line_break: "No line break at the end",
+    /// The lines between two differences; knows `{count}`.
+    history_hidden: "Unchanged lines: {count}",
+    /// The button that shows them; knows `{count}`.
+    history_show_hidden: "Show unchanged lines: {count}",
+    /// The button that shows some of them above; knows `{count}`.
+    history_show_above: "Show more lines above: {count}",
+    /// The button that shows some of them below; knows `{count}`.
+    history_show_below: "Show more lines below: {count}",
+    /// The button that restores the chosen version.
+    history_restore: "Restore this version",
+    /// The question before a version is restored; knows `{time}`.
+    history_ask: "Restore the version of {time}?",
+    /// What restoring does.
+    history_ask_detail: "It replaces the present version. The present version stays in the list.",
+    /// The button that answers yes.
+    history_confirm: "Restore",
+    /// The button that answers no.
+    history_cancel: "Cancel",
+    /// Shown while the host restores a version; knows `{time}`.
+    history_restoring: "Restoring the version of {time}",
+    /// Shown when it is done; knows `{time}`.
+    history_restored: "The version of {time} is restored",
+    /// Shown when it failed; knows `{time}` and `{reason}`.
+    history_failed: "The version of {time} is not restored. {reason}",
     /// The name of a diagram that the host gives no title.
     diagram_label: "Diagram",
     /// Why a diagram of an unknown type is shown as text.
