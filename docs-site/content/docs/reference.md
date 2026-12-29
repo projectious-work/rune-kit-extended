@@ -24,6 +24,7 @@ No feature is on by default. Each one turns on the features it needs.
 | `document-view` | the Markdown document viewer | `view::document` |
 | `embeds` | chart and plan blocks inside documents | `model::embed`, `view::embed` |
 | `stories` | specimens of the design tokens for galleries | `view::stories` |
+| `themes` | the [color themes](color-themes/index.md), from v0.2.0 on | `view::themes` |
 | `serde` | stored table arrangements and dashboard layouts | `model::grid`, `view::workbench` |
 | `charts-network`, `diagrams` | no component yet | |
 | `export` | the delimited text of the data grid without its view; no picture export yet | `model::export` |

@@ -337,8 +337,8 @@ groups:
       - id: F-59
         title: Standard color themes
         summary: Users can choose among well-known color themes, such as Tokyo Night and Catppuccin, in every component; the neutral look stays the default.
-        status: planned
-        target: "v0.3.0"
+        status: in_progress
+        target: "v0.2.0"
         specs: [color-themes@v1]
         dependencies: [F-04, F-44]
       - id: F-60

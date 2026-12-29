@@ -9,6 +9,8 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - `THIRD_PARTY_NOTICES.md` lists the third-party parts that an application built with this library can contain, and the
   notices that it has to ship.
+- Color themes: 75 well-known ones, such as Tokyo Night, Catppuccin, Gruvbox and Nord, behind the feature `themes`. Each
+  gives a readable `Kit` and series colors for charts. `THIRD_PARTY_THEMES.md` names their sources and licenses.
 - Gallery: every page with components of this library carries the mark "Extended" and a sentence that says what it adds to
   Rune. The search finds these pages by that word.
 - `scripts/check-licenses.sh` checks the licenses of all dependencies against the company table.
@@ -41,6 +43,13 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - A dashboard panel can be dragged by the move handle in its header, not only by the rest of the header. The hint of the
   handle now names dragging too.
+
+### Security
+
+- A document or data block from others can no longer stop the application with one enormous paragraph or word.
+  `DocumentState::set_source` refuses it with the limit `paragraph_effort`, and a grid cell shows its beginning only.
+- CSV output also protects text from becoming a formula in a spreadsheet that is set to semicolons: an apostrophe goes in
+  front of a formula after a semicolon or line end inside a text. `neutralize_formulas` turns it off as before.
 
 ## [0.1.0] - 2026-12-25
 

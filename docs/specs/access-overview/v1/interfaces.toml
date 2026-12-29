@@ -1,0 +1,49 @@
+# Interface catalog of access-overview (feature v1). All items are additive.
+catalog_version = 1
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v5/interfaces.toml"
+
+[module]
+id = "view.patterns"
+feature = "patterns"
+
+[data]
+access = "Access { id: Id, kind: String, name: String, allows: String, state: AccessState, detail: Option<String> }; id is unique in the list, all texts are the host's"
+state = "AccessState::{Active, Ending, Remembered, Missing}; is_active() is true for Active and Ending"
+
+[components]
+list = "AccessList::new(key, &[Access]).on_end(f).build(&kit); f gets the Id of the access"
+summary = "AccessSummary::new(key, &[Access]).on_open(f).build(&kit)"
+element_keys = ["<key>/count", "<key>/access/<id>", "<key>/access/<id>/end", "<key>/show (summary)"]
+key_escape = "% and / of an identity are escaped as %25 and %2F"
+
+[signs]
+Active = "circle with a check"
+Ending = "spinner"
+Remembered = "clock"
+Missing = "circle with a cross"
+summary = "circle with a check; a lock where no access is active"
+
+[names]
+count = "role status, name access_count"
+list = "role list, name access_list"
+entry = "role list-item, name '<name>. <access_facts>'"
+end = "role button, name access_end_name"
+summary = "role status, name '<access_count>. <names of the active accesses, separated by a comma and a space>', without active accesses access_count alone"
+show = "role button, name access_show"
+
+# English defaults.
+[messages]
+access_list = "Accesses"
+access_count = "Active accesses: {count}"
+access_none = "This application has asked for no access"
+access_active = "active"
+access_ending = "ending"
+access_remembered = "remembered"
+access_missing = "missing"
+access_facts = "{kind}, {state}"
+access_end = "End access"
+access_end_name = "{end}: {name}, {kind}"
+access_show = "Show accesses"
+
+[stories]
+ids = ["patterns.access.list", "patterns.access.summary"]
