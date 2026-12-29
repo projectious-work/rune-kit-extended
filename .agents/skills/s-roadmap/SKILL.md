@@ -1,6 +1,6 @@
 ---
 name: s-roadmap
-description: Ideas, roadmap, and development evidence. Use when recording an idea in docs/ideas/, changing roadmap.yaml or item status, linking tickets, or writing docs/dev-notes/. Not for release tags (s-git-branching) or release evidence (s-release-engineering).
+description: Ideas, roadmap, and development evidence: docs/ideas/, roadmap.yaml, item status, ticket links, docs/dev-notes/. Not for release tags (s-git-branching) or release evidence (s-release-engineering).
 ---
 
 # s-roadmap

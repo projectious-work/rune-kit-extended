@@ -1,7 +1,9 @@
 # The rulebook of the approval page (specification-layout-and-lifecycle.md, SPL-065).
 # A question brings each part whose rule names it; `needs` brings further parts. The tool
 # knows the parts and questions by their id. A bundle may change the texts, `needs`,
-# `reasons`, and the order inside an area, but neither add nor remove an entry.
+# `reasons`, and the order inside an area, but neither add nor remove an entry. Only a part
+# that the reader operates (prototype, flags, tuner, priority) may be left out, together with
+# its question (interaction, flags, tuning, backlog); no part may need one of them.
 schema = 1
 reasons = ["architecture", "module", "network", "data", "process", "messages", "breaking"]
 
@@ -24,6 +26,22 @@ text = "Does a term or an idea occur that is new to you?"
 [[question]]
 id = "incident"
 text = "Is the contract the answer to an incident?"
+
+[[question]]
+id = "interaction"
+text = "Does one have to feel a movement or an interaction to judge it?"
+
+[[question]]
+id = "flags"
+text = "Can something be switched on and off?"
+
+[[question]]
+id = "tuning"
+text = "Are you to choose a text or a number yourself?"
+
+[[question]]
+id = "backlog"
+text = "Are there five or more tasks to put in order?"
 
 [[question]]
 id = "running"
@@ -84,6 +102,12 @@ shows = "Pictures before and after. Without a user interface: an example of the 
 needs = []
 
 [[block]]
+id = "prototype"
+name = "Prototype to try"
+shows = "A working sample in a sealed frame, started by the reader"
+needs = []
+
+[[block]]
 id = "options"
 name = "Options with pros and cons"
 shows = "Columns side by side, the same criteria, a recommendation"
@@ -105,6 +129,24 @@ needs = []
 id = "risks"
 name = "The main risks"
 shows = "Five at most, highest first"
+needs = []
+
+[[block]]
+id = "flags"
+name = "Switches"
+shows = "For each switch a picture for off and one for on, and the start value to choose"
+needs = []
+
+[[block]]
+id = "tuner"
+name = "Set texts and values"
+shows = "Inputs, and beside them what comes out in examples"
+needs = []
+
+[[block]]
+id = "priority"
+name = "Order of work"
+shows = "A board with the columns Now, Next, Later, and Not"
 needs = []
 
 [[block]]

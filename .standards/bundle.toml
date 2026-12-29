@@ -42,12 +42,12 @@ file = "working-agreement.md"
 
 [[skill]]
 name = "s-git-branching"
-description = "Git workflow. Use for branch names, Conventional Commits, squash-merge titles, merge approval (approval.mode, risky changes), release/* branches, tags, lts/* lines, cherry-picks, git-graph. Not for release evidence (s-release-engineering) or changelogs (s-public-docs)."
+description = "Git workflow: branch names, Conventional Commits, squash-merge titles, merge approval, risky changes, release/* branches, tags, lts/* lines, cherry-picks, git-graph. Not for release evidence (s-release-engineering) or changelogs (s-public-docs)."
 files = ["git-branching-and-releases.md"]
 
 [[skill]]
 name = "s-release-engineering"
-description = "Verification and release evidence: pull-request proof, test layers, property tests, formal methods, local gates, release candidates, artifacts, provenance. Not for branches or tags (s-git-branching) or host phases (s-host-gated-release)."
+description = "Release evidence: pull-request proof, code review, test layers, property tests, formal methods, local gates, release candidates, artifacts, provenance. Not for branches or tags (s-git-branching) or host phases (s-host-gated-release)."
 files = ["software-verification-and-release-engineering.md"]
 
 [[skill]]
@@ -72,7 +72,7 @@ files = ["language-guides.md"]
 
 [[skill]]
 name = "s-repository-settings"
-description = "Repository settings and application profiles. Use when writing standards.toml (profiles, overlays, languages, exceptions, approval, tickets) or deciding which standards apply to a repository. Not for [agents] (s-agent-building) or application configuration (s-application-engineering)."
+description = "Repository settings: standards.toml (profiles, overlays, languages, exceptions, approval, tickets) and which standards apply to a repository. Not for [agents] (s-agent-building) or application configuration (s-application-engineering)."
 files = ["application-profiles.md"]
 
 [[skill]]
@@ -87,7 +87,7 @@ files = ["agent-native-product-interfaces.md"]
 
 [[skill]]
 name = "s-agent-building"
-description = "Building agents. Use when defining an agent, sub-agent, skill, inventory entry, standards.toml [agents], AGENTS.md, or harness pointer files: persona, instructions, tools, model, evaluation. Not for delegating or running agent work (s-agent-use)."
+description = "Defining an agent, sub-agent, skill, inventory entry, standards.toml [agents], AGENTS.md, or pointer files: persona, instructions, tools, model, evaluation; vetting external skills. Not for delegating or running agent work (s-agent-use)."
 files = ["agent-building.md"]
 
 [[skill]]
@@ -97,17 +97,17 @@ files = ["agent-use.md"]
 
 [[skill]]
 name = "s-model-routing"
-description = "Which AI model does which task type. Use when creating or refreshing models.toml, researching model prices and benchmark scores, or drawing docs/models/. Not for declaring models in standards.toml (s-agent-building) or delegating work (s-agent-use)."
+description = "Which AI model does which task type: models.toml, model prices, benchmark scores, charts in docs/models/. Not for declaring models in standards.toml (s-agent-building) or delegating work (s-agent-use)."
 files = ["model-routing.md"]
 
 [[skill]]
 name = "s-ui-design"
-description = "User-interface design for GUIs, TUIs, CLI output, and sites: tokens, states, appearances, layout, motion, icons, charts, WCAG 2.2 AA, prohibited patterns, generic AI look, evidence. Not for writing DESIGN.md (s-design-system)."
+description = "User-interface design for GUIs, TUIs, CLI output, and sites: design procedure, tokens, states, forms, appearances, layout, motion, icons, charts, WCAG 2.2 AA, generic AI look, evidence. Not for writing DESIGN.md (s-design-system)."
 files = ["user-interface-design.md"]
 
 [[skill]]
 name = "s-security"
-description = "Security rules: untrusted input, paths, subprocesses, sessions, authorization, secrets, classified data, cryptography, dependencies, licences, signing, vulnerabilities, ISO 27001. Not for reviews (s-security-review), tests (s-security-test), or MCP tools (s-agent-interfaces)."
+description = "Security rules: untrusted input, paths, subprocesses, sessions, authorization, secrets, classified data, cryptography, dependencies, licences, signing, vulnerabilities. Not for reviews (s-security-review), tests (s-security-test), or MCP tools (s-agent-interfaces)."
 files = ["application-security.md", "secrets-data-and-cryptography.md", "software-supply-chain.md", "security-testing.md"]
 
 [[skill]]
@@ -122,13 +122,18 @@ files = ["repository-documentation.md", "open-source-documentation-strategy.md",
 
 [[skill]]
 name = "s-roadmap"
-description = "Ideas, roadmap, and development evidence. Use when recording an idea in docs/ideas/, changing roadmap.yaml or item status, linking tickets, or writing docs/dev-notes/. Not for release tags (s-git-branching) or release evidence (s-release-engineering)."
+description = "Ideas, roadmap, and development evidence: docs/ideas/, roadmap.yaml, item status, ticket links, docs/dev-notes/. Not for release tags (s-git-branching) or release evidence (s-release-engineering)."
 files = ["product-roadmap-and-development-evidence.md"]
 
 [[skill]]
 name = "s-evidence"
-description = "Work whose result must match or describe something existing: migration, UI rebuilt from screenshots, reverse engineering, performance analysis, research. Not for refactoring (s-architecture) or pull-request proof (s-release-engineering)."
+description = "Results that must match or describe something existing: migration, UI from screenshots, reverse engineering, performance analysis, research, converted documents. Not for refactoring (s-architecture) or pull-request proof (s-release-engineering)."
 files = ["evidence-led-work.md"]
+
+[[skill]]
+name = "s-html-pages"
+description = "HTML pages that show work results: comparisons, plans, change walk-throughs, explainers, reports, prototypes, throwaway editors. Not for product interfaces (s-ui-design) or documentation sites (s-public-docs)."
+files = ["html-result-pages.md"]
 
 # Procedure skills: the skill holds the section's introduction and the
 # subsection's rules verbatim.
@@ -177,7 +182,7 @@ subsection = "Procedure"
 
 [[procedure]]
 name = "s-standard-design"
-description = "Writing or changing a standard. Use when adding a standard, choosing its kind, prefix, rule IDs, briefing, or skill group, starting from the idea behind it. Not for editing specifications or roadmap items."
+description = "Writing or changing a standard, starting from its idea: kind, prefix, rule IDs, briefing, skill group. Not for editing specifications or roadmap items."
 file = "standard-design.md"
 section = "Authoring a standard"
 subsection = "Procedure"
@@ -197,9 +202,16 @@ subsection = "Procedure"
 
 [[procedure]]
 name = "s-learn"
-description = "Learning run over finished sessions and pull requests: finds recurring mistakes and proposes checks, skill pitfalls, or notes with evidence. Not for one failing check, one retrospective, or evaluating an agent (s-agent-building)."
+description = "Learning run over finished sessions and pull requests: proposes checks, skill pitfalls, or notes against recurring mistakes. Not for one failing check, one retrospective, or evaluating an agent (s-agent-building)."
 file = "agent-use.md"
 section = "Learning run"
+subsection = "Procedure"
+
+[[procedure]]
+name = "s-iso-audit"
+description = "ISO 27001 audit of a repository: evidence, gaps, controls left to the organization. Not for security reviews (s-security-review) or tests (s-security-test)."
+file = "iso-27001-control-mapping.md"
+section = "Evidence audit"
 subsection = "Procedure"
 
 # Reference files a skill lists by title and path, not inlined (bundle globs).
