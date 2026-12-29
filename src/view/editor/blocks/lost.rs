@@ -66,18 +66,24 @@ pub(super) fn definitions(
     let mut look = |from: usize, to: usize| {
         let mut at = from;
         let mut open = false;
-        for line in source.get(from..to).unwrap_or_default().split('\n') {
-            let words = bare(line).trim_end();
-            if words.starts_with('[') && !words.starts_with("[^") {
-                found.push((at, words.to_owned()));
-                open = true;
-            } else if words.is_empty() {
-                open = false;
-            } else if open && let Some((_, last)) = found.last_mut() {
-                last.push(' ');
-                last.push_str(words);
+        for full in source.get(from..to).unwrap_or_default().split('\n') {
+            // The reader also takes a carriage return alone for the end of a line.
+            let whole = full.strip_suffix('\r').unwrap_or(full);
+            let mut inner = at;
+            for line in whole.split('\r') {
+                let words = bare(line).trim_end();
+                if words.starts_with('[') && !words.starts_with("[^") {
+                    found.push((inner, words.to_owned()));
+                    open = true;
+                } else if words.is_empty() {
+                    open = false;
+                } else if open && let Some((_, last)) = found.last_mut() {
+                    last.push(' ');
+                    last.push_str(words);
+                }
+                inner += line.len() + 1;
             }
-            at += line.len() + 1;
+            at += full.len() + 1;
         }
     };
     for (event, range) in events {

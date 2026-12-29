@@ -252,6 +252,8 @@ fn ble004_words_that_look_like_an_address_of_a_link_stay() {
             "a\n\n[b]: c\n[d]: e\n\nf",
             vec!["a", "[b]: c", "[d]: e", "f"],
         ),
+        ("a\n\n\r[b]: c\n", vec!["a", "[b]: c"]),
+        ("[a]:\r\nb\r\n\r\nd", vec!["[a]: b", "d"]),
         ("- [Todo]: Fix\n- b", vec!["[Todo]: Fix", "b"]),
         ("> [Todo]: Fix\n>\n> b", vec!["[Todo]: Fix", "b"]),
         ("[a]: b\n[a]: c\n\n[a]", vec!["[a]: c", "a"]),
