@@ -186,17 +186,20 @@ its modules `view.*` (under `src/view/`).
 
 ## Touch and narrow windows
 
-- **RKA-098** Gestures with one or two fingers SHALL be recognized in `view.render` only and reach the other modules as the same
-  viewport and selection changes as those of mouse and wheel.
+- **RKA-098** Panning, zooming and holding on a drawn area, such as a chart, plan or map, SHALL be recognized in `view.render` only and
+  reach the other modules as the same viewport and selection changes as those of mouse and wheel. Other modules MAY use Rune's drag and
+  touch events for moving whole elements.
 - **RKA-099** A component SHALL choose its layout from the width that it gets and not from the kind of device or the size of the
   window. Its touch sizes SHALL follow `Kit::touch_controls`.
-- **RKA-100** The crate SHALL pass the type check for `aarch64-apple-ios` and `aarch64-linux-android` with all features.
+- **RKA-100** The two mobile triples SHALL be entries of `target`, so that `cargo xtask platform` checks them with all features.
 
 ## Data adapters
 
 - **RKA-101** An adapter SHALL be a package of `companion`. `RKA-019`, `RKA-055` and the ban on network and file access SHALL NOT
-  apply to it. Its connection, addresses and credentials SHALL come from the host, and it SHALL keep none of them.
-- **RKA-102** An adapter for SQL SHALL pass every value as a bound parameter and accept column names only from the list that the host gives.
+  apply to it. Its addresses and credentials SHALL come from the host. It SHALL hold them only while it is open, and SHALL NOT write them
+  to a message, log or file.
+- **RKA-102** An adapter for SQL SHALL pass every value as a bound parameter. Names of tables and columns, sort directions and operators
+  SHALL come only from fixed lists or from the list that the host gives.
 
 ## Tokens and text
 
@@ -220,11 +223,12 @@ its modules `view.*` (under `src/view/`).
   SHALL be values of the type `Locale` in `view.messages`, supplied by the host. The library SHALL
   contain values and texts for English, the default, and German, and no locale database. If locale number text cannot be
   parsed, then the result SHALL be `invalid_number`.
-- **RKA-097** Texts and tokens of a module added from version 7 on SHALL be types of their own beside `Messages` and `Design`,
-  each with a neutral default and replaceable by the host.
+- **RKA-097** Texts and tokens that are added from version 7 on SHALL be types of their own beside `Messages` and `Design`, also in
+  existing modules, each with a neutral default and replaceable by the host.
 - **RKA-083** Views linked through one `LinkContext` SHALL share filter, selection and viewport. A
   change in one view SHALL be reported once, as an event of the context.
-- **RKA-084** PNG export SHALL rasterize with Rune's `Runtime::paint_subtree_at_scale`. It SHALL be
+- **RKA-084** PNG export SHALL rasterize with Rune's `Runtime::paint_subtree_at_scale` or, from a running view, with
+  `Tx::capture_subtree_with`. It SHALL be
   offered on the targets where the platform trial shows that this call succeeds; the capability matrix
   SHALL list them.
 - **RKA-085** Grid and planning views SHALL accept from the host a set of item identities marked as

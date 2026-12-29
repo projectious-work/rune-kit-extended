@@ -126,8 +126,9 @@ fn claims(e: &Entry, s: &Sources, version: &str, linux_tested: bool) -> Vec<Stri
         out.push(format!("level {} needs linked = true", e.get("level")));
     }
     if e.get("tier") == "supported" {
-        if s.mobile.iter().any(|os| os == e.get("os")) {
-            out.push("cannot be supported".into());
+        let device = s.levels.last().map(String::as_str).unwrap_or_default();
+        if s.mobile.iter().any(|os| os == e.get("os")) && !e.reached(device, &s.levels) {
+            out.push("is supported, but did not run on a device".into());
         } else if !s.targets.iter().any(|t| t == e.target) {
             out.push("is supported, but is no target of the architecture".into());
         }

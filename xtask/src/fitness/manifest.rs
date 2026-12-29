@@ -273,7 +273,12 @@ fn manifest_messages(ctx: &Ctx, m: &toml::Table) -> Vec<String> {
 
 /// `build-settings`.
 pub fn build_settings(ctx: &Ctx) -> Outcome {
-    let msgs = match files::read_toml(&ctx.root, "Cargo.toml") {
+    let manifest = files::read_toml(&ctx.root, "Cargo.toml");
+    let companions = manifest
+        .as_ref()
+        .map(|m| super::companion::settings(ctx, m))
+        .unwrap_or_default();
+    let msgs = match manifest {
         Ok(m) => manifest_messages(ctx, &m),
         Err(e) => vec![e],
     };
@@ -281,6 +286,7 @@ pub fn build_settings(ctx: &Ctx) -> Outcome {
         .into_iter()
         .map(|msg| Violation::in_file("Cargo.toml", msg))
         .collect();
+    out.extend(companions);
     out.extend(linker_violations(ctx));
     Ok(out)
 }
