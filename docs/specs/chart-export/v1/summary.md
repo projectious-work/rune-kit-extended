@@ -44,13 +44,6 @@ wide, though the window is small.
 | Trial on the Mac and in a browser | not started | None |
 | Security test of the release | not started | None |
 
-## What you or others have to do
-
-| Who | What to do |
-|---|---|
-| Applications that want the export | Show the buttons, add the drawing place above their window and write the file. |
-| All others | Nothing |
-
 ## Promises
 
 | Promise | Kept by |

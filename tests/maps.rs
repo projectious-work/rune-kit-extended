@@ -13,7 +13,9 @@ use rune_kit_extended::model::map::{
 };
 use rune_kit_extended::rune::render::cpu_boot::{CpuPainter, Scene, Target};
 use rune_kit_extended::rune::time::Instant;
-use rune_kit_extended::rune::{Cx, El, Env, Key, KeyEvent, Mods, Runtime, col, el, row};
+use rune_kit_extended::rune::{
+    Cx, El, Env, Key, KeyEvent, Mods, Runtime, ScrollSpec, TouchPhase, col, el, row,
+};
 use rune_kit_extended::rune_kit::Kit;
 use rune_kit_extended::view::map::{MapEvent, MapState, MapView};
 
@@ -605,4 +607,150 @@ fn map015_no_name_covers_a_connection_however_many_there_are() {
     links.rotate_right(1);
     assert_eq!(last, label(links));
     assert!(last[0] + last[2] <= free[0], "{last:?} {free:?}");
+}
+
+// --- J3 on a phone: the map in a page that scrolls ---
+
+struct Phone {
+    map: MapState,
+    events: Vec<MapEvent>,
+    scrolls: bool,
+}
+
+const PHONE: (f32, f32) = (390.0, 700.0);
+
+fn phone_view(app: &Phone, _: &mut Cx<Phone>) -> El {
+    let kit = Kit::neutral(false).with_touch_controls(true);
+    let map = MapView::new(|a: &Phone| &a.map, |a: &mut Phone| &mut a.map)
+        .scrolls_page(app.scrolls)
+        .on_event(|a: &mut Phone, event, _| a.events.push(event))
+        .build(app, &kit);
+    col()
+        .key("page")
+        .w_full()
+        .h_full()
+        .scroll(ScrollSpec::default())
+        .child(col().w_full().h(500.0).child(map))
+        .child(el().h(900.0))
+}
+
+fn calm(rt: &mut Runtime<Phone>) {
+    rt.invalidate();
+    for _ in 0..12 {
+        rt.frame(1.0 / 60.0);
+    }
+}
+
+/// A phone whose map is zoomed in, so that it can be moved in every direction, and its middle.
+fn on_phone(scrolls: bool) -> (Runtime<Phone>, [f32; 2]) {
+    let app = Phone {
+        map: MapState::new("map", europe()).unwrap(),
+        events: Vec::new(),
+        scrolls,
+    };
+    let mut rt = Runtime::new(app, phone_view, PHONE, Env::new(false, 1.0));
+    rt.set_touch_controls(true);
+    calm(&mut rt);
+    calm(&mut rt);
+    rt.state.map.set_viewport(MapViewport {
+        center: [10.0, 50.0],
+        zoom: 4.0,
+    });
+    calm(&mut rt);
+    let [x, y, width, height] = rt.presented("map/surface").unwrap().0;
+    (rt, [x + width / 2.0, y + height / 2.0])
+}
+
+/// Fingers that go together from their first place to their last one.
+fn touch(rt: &mut Runtime<Phone>, fingers: &[[[f32; 2]; 2]]) {
+    let mut all = |phase, part: f32, time| {
+        for (id, [from, to]) in (1..).zip(fingers) {
+            let [x, y] = [0, 1].map(|i| from[i] + (to[i] - from[i]) * part);
+            rt.touch(id, phase, x, y, time);
+        }
+        rt.frame(1.0 / 60.0);
+    };
+    all(TouchPhase::Started, 0.0, 0.0);
+    for step in 1..=10_u8 {
+        let part = f32::from(step) / 10.0;
+        all(TouchPhase::Moved, part, 0.02 * f64::from(step));
+    }
+    // At rest before they lift, so that nothing flies on.
+    all(TouchPhase::Moved, 1.0, 0.6);
+    all(TouchPhase::Ended, 1.0, 0.8);
+    calm(rt);
+}
+
+fn page_top(rt: &Runtime<Phone>) -> f64 {
+    rt.scroll_offset_f64("page").unwrap().1
+}
+
+#[test]
+fn map040_two_fingers_zoom_and_move_the_map_and_the_page_stays() {
+    let (mut rt, [x, y]) = on_phone(true);
+    let before = rt.state.map.viewport();
+    let apart = |side: f32| [[x + side * 40.0, y], [x + side * 80.0, y]];
+    touch(&mut rt, &[apart(-1.0), apart(1.0)]);
+    let near = rt.state.map.viewport();
+    assert!((1.5..2.5).contains(&(near.zoom / before.zoom)), "{near:?}");
+    assert!((near.center[0] - before.center[0]).abs() < 1.0, "{near:?}");
+    assert!((near.center[1] - before.center[1]).abs() < 1.0, "{near:?}");
+
+    let up = |side: f32| [[x + side * 40.0, y + 60.0], [x + side * 40.0, y - 60.0]];
+    touch(&mut rt, &[up(-1.0), up(1.0)]);
+    let moved = rt.state.map.viewport();
+    assert!(moved.center[1] < near.center[1] - 0.5, "{moved:?}");
+    assert!((moved.zoom / near.zoom - 1.0).abs() < 0.02, "{moved:?}");
+    assert_eq!(page_top(&rt), 0.0);
+    assert_eq!(rt.state.events.last(), Some(&MapEvent::ViewChanged(moved)));
+    assert_eq!(rt.state.map.selected(), None);
+}
+
+#[test]
+fn map041_one_finger_up_scrolls_the_page_and_one_aside_moves_the_map() {
+    let (mut rt, [x, y]) = on_phone(true);
+    let before = rt.state.map.viewport();
+    touch(&mut rt, &[[[x, y], [x, y - 120.0]]]);
+    assert!(page_top(&rt) > 60.0, "{}", page_top(&rt));
+    assert_eq!(rt.state.map.viewport(), before);
+    assert_eq!(rt.state.events, []);
+
+    let (mut rt, [x, y]) = on_phone(true);
+    touch(&mut rt, &[[[x, y], [x - 80.0, y]]]);
+    let after = rt.state.map.viewport();
+    assert!(after.center[0] > before.center[0] + 0.5, "{after:?}");
+    assert_eq!(page_top(&rt), 0.0);
+    assert_eq!(rt.state.events, [MapEvent::ViewChanged(after)]);
+}
+
+#[test]
+fn map041_one_finger_moves_a_map_that_fills_its_window_in_every_direction() {
+    let (mut rt, [x, y]) = on_phone(false);
+    let before = rt.state.map.viewport();
+    touch(&mut rt, &[[[x, y], [x, y - 120.0]]]);
+    let after = rt.state.map.viewport();
+    assert!(after.center[1] < before.center[1] - 0.5, "{after:?}");
+    assert_eq!(page_top(&rt), 0.0);
+}
+
+#[test]
+fn map040_a_finger_that_rests_shows_the_value_and_selects_nothing() {
+    let (mut rt, [x, y]) = on_phone(true);
+    rt.touch(1, TouchPhase::Started, x, y, 0.0);
+    for _ in 0..45 {
+        rt.frame(1.0 / 60.0);
+    }
+    calm(&mut rt);
+    let told = |rt: &Runtime<Phone>| {
+        let texts = rt.elements().into_iter().filter_map(|e| {
+            let details = rt.element_details(&e.path)?;
+            details.displayed_text().map(str::to_owned)
+        });
+        texts.filter(|t| t.contains("420")).count()
+    };
+    assert!(told(&rt) > 0);
+    rt.touch(1, TouchPhase::Ended, x, y, 1.0);
+    calm(&mut rt);
+    assert!(told(&rt) > 0);
+    assert_eq!(rt.state.events, []);
 }

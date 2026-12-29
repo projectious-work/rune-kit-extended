@@ -59,6 +59,7 @@ pub struct MapView<S> {
     toolbar: bool,
     legend: bool,
     labels: bool,
+    page: bool,
 }
 
 impl<S: 'static> MapView<S> {
@@ -79,6 +80,7 @@ impl<S: 'static> MapView<S> {
             toolbar: true,
             legend: true,
             labels: true,
+            page: true,
         }
     }
 
@@ -109,6 +111,14 @@ impl<S: 'static> MapView<S> {
     /// Whether names stand on the map where they fit; on unless turned off.
     pub fn labels(mut self, on: bool) -> Self {
         self.labels = on;
+        self
+    }
+
+    /// Whether one finger that starts up or down scrolls the page around the map; on unless turned off.
+    /// Off is for a map that fills its window: there one finger moves it in every direction. Two
+    /// fingers always move and zoom the map, and a mouse always drags it.
+    pub fn scrolls_page(mut self, on: bool) -> Self {
+        self.page = on;
         self
     }
 
@@ -268,9 +278,10 @@ impl<S: 'static> MapView<S> {
             surface = surface.fill(kit.ext::<MapTokens>().sea);
         }
         if live {
-            let link = self.link.clone();
+            let (link, slide) = (self.link.clone(), self.link.clone());
             let input = move |s: &mut S, input: PlotInput, tx: &mut Tx| link.input(s, input, tx);
-            surface = map_input(surface, state.key.clone(), input);
+            let slide = move |s: &mut S, by, tx: &mut Tx| slide.slide(s, by, tx);
+            surface = map_input(surface, state.key.clone(), self.page, input, slide);
         }
         surface = surface.children(drawings(state, &look, hovered));
         if self.labels {

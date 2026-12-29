@@ -101,6 +101,12 @@ impl<S: 'static> Link<S> {
         self.send(s, MapEvent::TableToggled(on), tx);
     }
 
+    /// Two fingers move the map, on a screen that is touched.
+    pub(super) fn slide(&self, s: &mut S, [dx, dy]: [f32; 2], tx: &mut Tx) {
+        let changed = (self.get_mut)(s).frame.pan(dx, dy);
+        self.moved(s, changed, tx);
+    }
+
     pub(super) fn input(&self, s: &mut S, input: PlotInput, tx: &mut Tx) {
         let state = (self.get_mut)(s);
         match input {
