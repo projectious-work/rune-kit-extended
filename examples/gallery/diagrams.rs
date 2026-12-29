@@ -8,8 +8,8 @@ use rune_kit_extended::view::graph::{
     GraphState, GraphView,
 };
 
+use super::Gallery;
 use super::patterns::{note, section};
-use super::{Gallery, space};
 
 /// The height of a diagram, and of the graph with its list.
 const HEIGHT: f32 = 380.0;
@@ -205,9 +205,8 @@ pub(super) fn graph(state: &Gallery, k: &Kit) -> El {
     section(
         k,
         vec![
-            note(k, "diagrams/graph-said", &state.diagrams.said),
             tall(GRAPH_HEIGHT, view),
+            note(k, "diagrams/graph-said", &state.diagrams.said),
         ],
     )
-    .gap(space::of(k).related)
 }

@@ -9,8 +9,7 @@ use rune_kit_extended::model::time::Zone;
 use rune_kit_extended::rune_kit::Kit;
 use rune_kit_extended::view::planning::{NetworkEvent, NetworkItem, NetworkState, NetworkView};
 
-use super::patterns::note;
-use super::{Gallery, dates, space};
+use super::{Gallery, dates, layout};
 
 /// Five working days: a task that can slip no further is marked too. The slack counts 24 hours to
 /// a working day.
@@ -107,11 +106,7 @@ pub fn page(state: &Gallery, k: &Kit) -> El {
             }
         })
         .build(state, k);
-    col()
-        .gap(space::of(k).related)
-        .self_stretch()
-        .grow(1.0)
-        .min_h(0.0)
-        .child(note(k, "network/said", &network.said))
-        .child(view.grow(1.0).min_h(0.0).self_stretch())
+    let said = layout::status(k, "network/said", &network.said);
+    let view = view.grow(1.0).min_h(0.0).self_stretch();
+    layout::work(k, Some(layout::controls(k, [said])), view, None)
 }
