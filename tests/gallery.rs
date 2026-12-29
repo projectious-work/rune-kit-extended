@@ -1127,6 +1127,28 @@ fn a_decided_conflict_disappears() {
 }
 
 #[test]
+fn an_access_ends_only_when_the_host_says_so() {
+    let mut rt = tall_page("states");
+    assert!(tree(&rt).contains("Active accesses: 2. Orders 2026, Packing helper"));
+    click(&mut rt, "pat/access/access/files/end");
+    assert!(tree(&rt).contains("Orders 2026. Folder, ending"));
+    click(&mut rt, "pat/access/refused");
+    assert_eq!(shown_text(&rt, "pat/access/said"), "Orders 2026: not ended");
+    assert!(tree(&rt).contains("Could not be ended: still in use"));
+    click(&mut rt, "pat/access/access/files/end");
+    click(&mut rt, "pat/access/ended");
+    assert_eq!(shown_text(&rt, "pat/access/said"), "Orders 2026: ended");
+    assert!(rt.find("pat/access/access/files").is_none());
+    assert!(tree(&rt).contains("Active accesses: 1. Packing helper"));
+    click(&mut rt, "pat/access/hide");
+    assert!(rt.find("pat/access/access/helper").is_none());
+    click(&mut rt, "pat/reach/show");
+    assert!(rt.find("pat/access/access/helper").is_some());
+    click(&mut rt, "pat/access/again");
+    assert!(tree(&rt).contains("Active accesses: 2"));
+}
+
+#[test]
 fn an_approved_proposal_runs_with_the_values_that_were_shown() {
     let mut rt = tall_page("approvals");
     click(&mut rt, "approval/1/action/delete/include");
@@ -1335,6 +1357,10 @@ fn the_pictures_of_the_shell() {
             rt.invalidate();
             settle(&mut rt);
             save(&mut rt, "example");
+            rt.state.open_address("states/access");
+            rt.invalidate();
+            settle(&mut rt);
+            save(&mut rt, "access");
             rt.state.open_address("commands");
             rt.invalidate();
             settle(&mut rt);

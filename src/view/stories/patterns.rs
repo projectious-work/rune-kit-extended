@@ -10,11 +10,12 @@ use super::Story;
 use crate::model::base::Id;
 use crate::view::messages::Messages;
 use crate::view::patterns::{
-    Board, BoardCard, BoardColumn, Breadcrumbs, Command, Conflict, ConflictList, ConflictVersion,
-    ConnectionState, ConnectionStatus, Crumb, Pagination, PermissionNotice, SaveState, SaveStatus,
-    SessionExpired, StatePanel, Step, StepState, Stepper, command_panel, command_row,
-    story_approval, story_board, story_files, story_form, story_history, story_inspector,
-    story_number, story_tags, story_transfer, story_tree,
+    Access, AccessList, AccessState, AccessSummary, Board, BoardCard, BoardColumn, Breadcrumbs,
+    Command, Conflict, ConflictList, ConflictVersion, ConnectionState, ConnectionStatus, Crumb,
+    Pagination, PermissionNotice, SaveState, SaveStatus, SessionExpired, StatePanel, Step,
+    StepState, Stepper, command_panel, command_row, story_approval, story_board, story_files,
+    story_form, story_history, story_inspector, story_number, story_tags, story_transfer,
+    story_tree,
 };
 use crate::view::tokens::measures;
 
@@ -50,6 +51,7 @@ pub(super) fn stories() -> Vec<Story> {
     let mut all = navigation();
     all.extend(versions());
     all.extend(session());
+    all.extend(access());
     all.push(Story {
         states: &["selected", "over limit", "empty column"],
         controls: &[],
@@ -315,6 +317,93 @@ fn session() -> Vec<Story> {
             ..story("patterns.approval.two", "ActionApproval", "two", approval)
         },
     ]
+}
+
+/// The stories of the accesses (`access-overview`).
+fn access() -> Vec<Story> {
+    vec![
+        Story {
+            states: &["active", "ending", "remembered", "missing"],
+            expected: &[
+                ("status", "Active accesses: 2"),
+                ("list", "Accesses"),
+                ("list-item", "Project files. Folder, active"),
+                ("button", "End access: Project files, Folder"),
+            ],
+            ..story("patterns.access.list", "AccessList", "list", access_list)
+        },
+        Story {
+            states: &["two active"],
+            expected: &[
+                (
+                    "status",
+                    "Active accesses: 2. Project files, Release helper",
+                ),
+                ("button", "Show accesses"),
+            ],
+            ..story(
+                "patterns.access.summary",
+                "AccessSummary",
+                "summary",
+                access_summary,
+            )
+        },
+    ]
+}
+
+fn accesses() -> [Access; 4] {
+    let access = |id: &str, kind: &str, name: &str, allows: &str, state| Access {
+        id: Id::new(id),
+        kind: kind.into(),
+        name: name.into(),
+        allows: allows.into(),
+        state,
+        detail: None,
+    };
+    [
+        access(
+            "files",
+            "Folder",
+            "Project files",
+            "Read and change all files in it",
+            AccessState::Active,
+        ),
+        access(
+            "helper",
+            "Agent",
+            "Release helper",
+            "Start builds",
+            AccessState::Ending,
+        ),
+        access(
+            "mail",
+            "Service",
+            "Mail",
+            "Send messages in your name",
+            AccessState::Remembered,
+        ),
+        access(
+            "calendar",
+            "Service",
+            "Calendar",
+            "Read your appointments",
+            AccessState::Missing,
+        ),
+    ]
+}
+
+fn access_list(kit: &Kit) -> El {
+    page(
+        kit,
+        AccessList::new("access", &accesses()).idle().build(kit),
+    )
+}
+
+fn access_summary(kit: &Kit) -> El {
+    page(
+        kit,
+        AccessSummary::new("summary", &accesses()).idle().build(kit),
+    )
 }
 
 fn offline(kit: &Kit) -> El {
