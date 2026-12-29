@@ -38,7 +38,7 @@ pub(super) enum Spot {
 #[derive(Clone, Debug)]
 pub struct SankeyState {
     pub(super) key: String,
-    pub(super) title: String,
+    pub(in crate::view::charts) title: String,
     graph: FlowGraph,
     table_shown: bool,
     pub(super) current: Option<usize>,

@@ -102,10 +102,10 @@ pub use tree_picker::{TreeEdits, TreePicker};
 
 /// Turns an event into the press handler that reports it; `None` gives a handler that does nothing,
 /// which keeps the control focusable.
-struct Emit<T>(Rc<dyn Fn(Option<T>) -> TxHandler>);
+pub(in crate::view) struct Emit<T>(Rc<dyn Fn(Option<T>) -> TxHandler>);
 
 impl<T: Clone + 'static> Emit<T> {
-    fn new<S: 'static>(f: impl Fn(&mut S, T, &mut Tx) + 'static) -> Emit<T> {
+    pub(in crate::view) fn new<S: 'static>(f: impl Fn(&mut S, T, &mut Tx) + 'static) -> Emit<T> {
         let f = Rc::new(f);
         Emit(Rc::new(move |event: Option<T>| {
             let f = Rc::clone(&f);
@@ -123,7 +123,7 @@ impl<T: Clone + 'static> Emit<T> {
         Emit(Rc::new(|_| TxHandler::any(|_| {})))
     }
 
-    fn handler(&self, event: Option<T>) -> TxHandler {
+    pub(in crate::view) fn handler(&self, event: Option<T>) -> TxHandler {
         (self.0)(event)
     }
 }

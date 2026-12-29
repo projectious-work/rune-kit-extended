@@ -14,18 +14,48 @@ mod arrows;
 mod chart;
 #[cfg(feature = "special-inputs")]
 mod ink;
+#[cfg(any(
+    feature = "charts-core",
+    feature = "node-editor",
+    feature = "planning",
+    feature = "special-inputs",
+    feature = "viewers"
+))]
 mod input;
+#[cfg(any(
+    feature = "charts-core",
+    feature = "node-editor",
+    feature = "planning",
+    feature = "special-inputs",
+    feature = "viewers"
+))]
 mod labels;
 #[cfg(feature = "maps")]
 mod map;
 #[cfg(feature = "charts-network")]
 mod network;
+#[cfg(any(
+    feature = "charts-core",
+    feature = "node-editor",
+    feature = "planning",
+    feature = "special-inputs",
+    feature = "viewers"
+))]
 mod paint;
 #[cfg(feature = "planning")]
 mod plan;
 #[cfg(feature = "charts-special")]
 mod special;
+#[cfg(any(
+    feature = "charts-core",
+    feature = "node-editor",
+    feature = "planning",
+    feature = "special-inputs",
+    feature = "viewers"
+))]
 mod surface;
+#[cfg(feature = "print")]
+mod words;
 
 #[cfg(test)]
 mod tests;
@@ -59,10 +89,19 @@ pub(crate) use network::{Patch, patches};
 pub(crate) use plan::{clip, pending_outline, plan_input, plan_picture, scroll_beside};
 #[cfg(feature = "charts-special")]
 pub(crate) use special::{Figure, figures, kept_figures, width_of};
+#[cfg(any(
+    feature = "charts-core",
+    feature = "node-editor",
+    feature = "planning",
+    feature = "special-inputs",
+    feature = "viewers"
+))]
 pub use surface::{LabelPlace, PlotSurface};
+#[cfg(feature = "print")]
+pub(crate) use words::text_width;
 
 /// The element, which draws nothing of its children outside itself, with corners of `radius`.
-#[cfg(any(feature = "charts-core", feature = "planning"))]
+#[cfg(any(feature = "charts-core", feature = "planning", feature = "print"))]
 pub(crate) fn clipped(element: rune::El, radius: f32) -> rune::El {
     element.clip_rounded(radius)
 }

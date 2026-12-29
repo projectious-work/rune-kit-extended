@@ -1,0 +1,30 @@
+slug = "host-adapters"
+kind = "feature"
+version = 1
+status = "draft"
+basis = ["rune-kit-extended-architecture@v7"]
+roadmap = ["F-57"]
+
+[answers]
+figures = false
+options = false
+plan = false
+concept = true
+incident = false
+running = true
+architecture = "Two packages stand beside the library, which does not know them."
+module = "The packages are new; no module of the library changes."
+network = "The package for HTTP asks one address that the application names. The package for SQLite uses a file that the application opens."
+data = "The packages keep no data; changes go to the file or service that the application names."
+process = true
+messages = "The packages answer the requests of a remote table."
+code = false
+breaking = false
+costs = false
+
+[[view]]
+kind = "flow"
+title = "How rows reach the table"
+caption = "The packages stand between a remote table and its source."
+alt = "The table needs rows. The application passes the request to a package on a thread of its own. The package asks an SQLite file or an HTTP service, and the application hands the rows to the table."
+file = "diagrams/rows.toml"

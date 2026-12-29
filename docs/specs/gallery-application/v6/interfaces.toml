@@ -178,6 +178,15 @@ id = "markdown-editor"
 title = "Markdown editor"
 group = "data"
 shows = ["F-32"]
+id = "export"
+title = "Export"
+group = "data"
+shows = ["F-47", "F-70"]
+[[page]]
+id = "print"
+title = "Print"
+group = "data"
+shows = ["F-109"]
 [[page]]
 id = "sparklines"
 title = "Sparklines"
@@ -278,6 +287,11 @@ title = "Capacity"
 group = "planning"
 shows = ["F-40"]
 [[page]]
+id = "exchange"
+title = "Project files"
+group = "planning"
+shows = ["F-98"]
+[[page]]
 id = "overview"
 title = "Build and computer"
 group = "internals"
@@ -377,6 +391,11 @@ page = "services"
 sentence = "Resources by state and use, with what needs help first."
 page = "markdown-editor"
 sentence = "A toolbar, keys and lists that continue, beside a preview that follows every change. The host saves the text and decides about links and pictures."
+page = "export"
+sentence = "Excel and CSV files with real numbers and dates, and charts as sharp pictures."
+[[adds]]
+page = "print"
+sentence = "Pages for reports, long tables and plans, with a preview and a PDF file."
 [[adds]]
 page = "sparklines"
 sentence = "Small charts for a line of text or the cell of a table."
@@ -436,6 +455,9 @@ sentence = "The tasks of a plan as a network that shows which of them delay the 
 [[adds]]
 page = "capacity"
 sentence = "How full the days, weeks and months of people and teams are."
+[[adds]]
+page = "exchange"
+sentence = "Reads and writes the files of Microsoft Project and says what a file or a plan cannot hold."
 
 # --- Pages of Rune's standard components, below the part "Rune" and in this order (GAL-067). They are the standard pages of
 # the kitchen sink of rune-theme-projectious. The examples are identities of Rune's own gallery at the pinned revision; those
@@ -932,6 +954,17 @@ id = "districts"
 title = "Own regions"
 shows = "five districts of a made-up town, read from a GeoJSON text"
 does = "as the world"
+page = "export"
+id = "export-chart"
+title = "A chart"
+shows = "the orders of twelve weeks from two regions, and what happened last with their files"
+does = "hide a series, save the chart as CSV, Excel or PNG"
+[[sample]]
+page = "export"
+id = "export-table"
+title = "A table"
+shows = "forty made-up orders, and what happened last with their files"
+does = "sort, hide and move columns, save the table as CSV or Excel in the order shown"
 # The examples of the chart pages are named in `charts_page`; overview has "values" and video "clip".
 [[sample]]
 page = "goals-and-stages"

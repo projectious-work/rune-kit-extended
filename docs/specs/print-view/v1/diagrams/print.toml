@@ -1,0 +1,32 @@
+[[node]]
+id = "user"
+name = "User presses Print"
+type = "person"
+column = 0
+row = 0
+role = "person"
+
+[[node]]
+id = "draw"
+name = "Library draws a page"
+column = 1
+row = 0
+new = true
+source = "PRT-040"
+
+[[node]]
+id = "host"
+name = "Application sends the page"
+column = 2
+row = 0
+source = "PRT-001"
+
+[[link]]
+from = "user"
+to = "draw"
+text = "document and paper"
+
+[[link]]
+from = "draw"
+to = "host"
+text = "one page at a time"

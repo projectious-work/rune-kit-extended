@@ -1,0 +1,27 @@
+# Interface catalog of excel-export (feature v1). All items are additive.
+catalog_version = 1
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v7/interfaces.toml"
+feature = "export"
+
+[model_export]
+cell = "SheetCell::{Empty, Text(String), Boolean(bool), Integer(i64), Decimal { mantissa: i128, scale: u8 }, Float(f64), Date(i64 days since 1970), Time(i64 wall milliseconds since 1970)}; words() -> String"
+column = "SheetColumn { title: String, width: f32 characters }"
+sheet = "Sheet { name: String, columns: Vec<SheetColumn>, rows: Vec<Vec<SheetCell>> }; text(Delimiter, WriteOptions) -> String"
+workbook = "workbook(&[Sheet], WorkbookLimits) -> Result<Vec<u8>, ModelError>"
+
+[model_grid]
+condition = "features export and data-grid"
+sheet = "sheet(name, &impl RowSource, rows: &[usize], columns: &[&ColumnSpec], &Zone) -> Sheet"
+cell = "sheet_cell(CellValue, &Zone) -> SheetCell"
+
+[errors]
+codes = ["limit_exceeded"]
+
+[limits]
+cells = "WorkbookLimits { cells: usize }, Default 2_000_000"
+rows = 1048576
+columns = 16384
+characters_of_a_cell = 32767
+
+[dependencies]
+miniz_oxide = "0.9, optional, MIT OR Zlib OR Apache-2.0"

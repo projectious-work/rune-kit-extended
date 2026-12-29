@@ -1,0 +1,16 @@
+[package]
+name = "rune-kit-extended-adapter-sqlite"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.99.1"
+license = "MIT"
+publish = false
+description = "Reads and writes the blocks of a remote table of rune-kit-extended in an SQLite file."
+
+[lints]
+workspace = true
+
+[dependencies]
+rune-kit-extended = { path = "../..", features = ["data-grid"] }
+rusqlite = { version = "0.44", default-features = false, features = ["bundled", "collation", "functions"] }
+thiserror = "2"

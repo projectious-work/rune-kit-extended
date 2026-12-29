@@ -81,6 +81,12 @@ pub enum Page {
     Network,
     /// The people of the Project workbench against the hours that they have.
     Capacity,
+    /// Files made from a chart and a table.
+    Export,
+    /// A report, a table and a plan on paper.
+    Print,
+    /// A plan as a file of Microsoft Project.
+    Exchange,
     /// Panels in tabs that the user arranges.
     Docking,
     /// The messages of an application, to read later.
@@ -249,6 +255,8 @@ const GROUPS: [Group; 6] = [
             Page::Logs,
             Page::Services,
             Page::MarkdownEditor,
+            Page::Export,
+            Page::Print,
         ],
     },
     Group {
@@ -281,6 +289,7 @@ const GROUPS: [Group; 6] = [
             Page::Board,
             Page::Network,
             Page::Capacity,
+            Page::Exchange,
         ],
     },
 ];
@@ -362,6 +371,9 @@ impl Page {
             Page::Diagrams => about("diagrams", "Diagrams", &glyphs::FILE_CODE, "Mermaid diagrams and a graph of nodes and links to zoom, pan and fit."),
             Page::Logs => about("logs", "Log", &glyphs::FILE_TEXT, "Lines as they arrive, to filter, search and read whole."),
             Page::Services => about("services", "Services", &glyphs::CIRCLE_CHECK, "What runs, how it does and how much it uses."),
+            Page::Export => about("export", "Export", &glyphs::FILE_IMAGE, "A chart and a table as files for other programs."),
+            Page::Print => about("print", "Print", &glyphs::FILE, "A report, a list and a plan on paper, before they are printed."),
+            Page::Exchange => about("exchange", "Project files", &glyphs::FOLDER_OPEN, "A plan that Microsoft Project opens, and files of Project as a plan."),
             Page::Overview => about("overview", "Build and computer", &glyphs::INFO, "What this build is and how it draws."),
             Page::Plot => about("plot", "Plot trial", &glyphs::FILE_CODE, "Four plot scenes to zoom, pan and drag."),
             Page::Video => about("video", "Video", &glyphs::TRIANGLE_RIGHT, "A short clip without sound."),
@@ -429,6 +441,9 @@ impl Page {
             Page::ChartBuilder => "The user builds a chart from the columns of a table, without a formula.",
             Page::Maps => "Offline maps of countries or of own regions, with colored values, places and connections.",
             Page::Board => "A board of cards with limits, moved by pointer, keys or buttons, where the host decides each move.",
+            Page::Export => "Excel and CSV files with real numbers and dates, and charts as sharp pictures.",
+            Page::Print => "Pages for reports, long tables and plans, with a preview and a PDF file.",
+            Page::Exchange => "Reads and writes the files of Microsoft Project and says what a file or a plan cannot hold.",
             Page::Network => "The tasks of a plan as a network that shows which of them delay the end.",
             Page::Capacity => "How full the days, weeks and months of people and teams are.",
             Page::Logs => "Levels, sources, search and the whole text of a line, while the newest lines keep arriving.",
@@ -466,6 +481,8 @@ impl Page {
                 | Page::Capacity
                 | Page::Pivot
                 | Page::ChartBuilder
+                | Page::Print
+                | Page::Exchange
                 | Page::Docking
                 | Page::Notifications
                 | Page::Activity

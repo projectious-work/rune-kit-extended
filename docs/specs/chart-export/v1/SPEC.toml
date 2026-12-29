@@ -1,0 +1,37 @@
+slug = "chart-export"
+kind = "feature"
+version = 1
+status = "draft"
+basis = ["rune-kit-extended-architecture@v7"]
+roadmap = ["F-70"]
+
+[answers]
+figures = false
+options = false
+plan = false
+concept = true
+incident = false
+running = true
+architecture = "The export is a function and a component inside the library."
+module = "A new module of the view draws the picture; the data stand in the module for export."
+network = "The library opens no connection and no file."
+data = "Nothing is stored; the application writes the file."
+process = true
+messages = "Only the host and the component talk to each other."
+code = false
+breaking = false
+costs = false
+
+[[view]]
+kind = "screen"
+title = "A chart with a button for each file"
+caption = "CSV and Excel hold the data, PNG the picture."
+alt = "A line chart named Orders per week. Above it stand the word Export and the buttons CSV, Excel and PNG."
+file = "design/export.png"
+
+[[view]]
+kind = "flow"
+title = "How a picture is made"
+caption = "The chart is drawn once more beside the window, in the size of the file."
+alt = "The user presses PNG. The chart is drawn in the size of the picture beyond the window. The application gets the picture and saves it."
+file = "diagrams/picture.toml"

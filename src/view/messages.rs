@@ -36,6 +36,12 @@ mod special;
 
 #[cfg(feature = "charts-special")]
 pub use special::SpecialMessages;
+#[cfg(feature = "export")]
+mod export;
+#[cfg(feature = "export")]
+pub use export::ExportMessages;
+#[cfg(feature = "print")]
+pub use export::PrintMessages;
 #[cfg(feature = "workbench")]
 mod workbench;
 

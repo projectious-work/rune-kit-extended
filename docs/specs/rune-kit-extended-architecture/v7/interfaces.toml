@@ -327,8 +327,8 @@ optional_depends_on = ["model.graph", "view.graph"]
 [[module]]
 id = "view.print"
 provides = ["pages of tables, plans and reports for printing"]
-depends_on = ["model.base", "model.export", "view.tokens", "view.messages", "view.patterns", "view.export"]
-optional_depends_on = ["model.time", "model.grid", "model.plan", "model.plot", "model.chart", "view.render", "view.document", "view.charts", "view.grid", "view.planning"]
+depends_on = ["model.base", "model.export", "view.tokens", "view.messages", "view.patterns", "view.export", "view.render"]
+optional_depends_on = ["model.time", "model.grid", "model.plan", "model.plot", "model.chart", "view.document", "view.charts", "view.grid", "view.planning"]
 
 # --- Cargo features of the crate (RKA-007) ---
 
@@ -462,7 +462,7 @@ dependencies = ["roxmltree"]
 [[feature]]
 name = "print"
 enables = ["export", "patterns"]
-modules = ["view.print"]
+modules = ["view.print", "view.render"]
 rune_kit_features = []
 
 [[feature]]

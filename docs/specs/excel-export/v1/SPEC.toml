@@ -1,0 +1,30 @@
+slug = "excel-export"
+kind = "feature"
+version = 1
+status = "draft"
+basis = ["rune-kit-extended-architecture@v7"]
+roadmap = ["F-47"]
+
+[answers]
+figures = false
+options = false
+plan = false
+concept = true
+incident = false
+running = true
+architecture = "The writer is a function inside the library."
+module = "It stands in the existing module for export."
+network = "The library opens no connection and no file."
+data = "Nothing is stored; the application writes the file."
+process = "One call makes the whole file."
+messages = "Only the host and the function talk to each other."
+code = false
+breaking = false
+costs = false
+
+[[view]]
+kind = "screen"
+title = "A table with a button for each file"
+caption = "The buttons ask the application, which saves the file."
+alt = "A box named A table. Above the table stand the word Export and the buttons CSV and Excel."
+file = "design/export.png"

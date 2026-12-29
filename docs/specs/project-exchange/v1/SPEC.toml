@@ -1,0 +1,30 @@
+slug = "project-exchange"
+kind = "feature"
+version = 1
+status = "draft"
+basis = ["rune-kit-extended-architecture@v7"]
+roadmap = ["F-98"]
+
+[answers]
+figures = false
+options = false
+plan = false
+concept = true
+incident = false
+running = true
+architecture = "Reading and writing are two functions inside the library."
+module = "A new module of the model reads and writes the files."
+network = "The library opens no connection and no file."
+data = "Nothing is stored; the application reads and writes the file."
+process = "One call reads or writes a whole file."
+messages = "Only the host and the functions talk to each other."
+code = false
+breaking = false
+costs = false
+
+[[view]]
+kind = "screen"
+title = "A file of Project as a plan"
+caption = "Below the plan stands what the file has and the plan does not."
+alt = "A plan with two groups, their tasks as bars with links, and a milestone. Above it stand Open a file, Save for Project and Read the sample. Below it, under Not taken over, stand rules for a date, deadlines, costs, notes, delays in working time and material."
+file = "design/exchange.png"

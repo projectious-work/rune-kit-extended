@@ -12,6 +12,8 @@ mod history;
 mod pivot;
 mod plan;
 mod remote;
+#[cfg(feature = "export")]
+mod sheet;
 #[cfg(feature = "serde")]
 mod stored;
 mod value;
@@ -33,6 +35,8 @@ pub use remote::{
     Answered, Block, BlockError, BlockRequest, Capabilities, FailureReason, LoadFailure, Query,
     RemoteLimits, RemoteRequests, RemoteRow, RemoteRows,
 };
+#[cfg(feature = "export")]
+pub use sheet::{sheet, sheet_cell};
 pub use value::{CellValue, Finite};
 
 // The options of `copy` and `paste`, so that a user of this module needs no other.

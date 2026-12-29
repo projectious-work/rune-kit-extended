@@ -77,7 +77,7 @@ pub(super) type Sizes = [f32; 2];
 #[derive(Clone, Debug)]
 pub struct HierarchyState {
     pub(super) key: String,
-    pub(super) title: String,
+    pub(in crate::view::charts) title: String,
     data: Hierarchy,
     focus: Option<usize>,
     kind: HierarchyKind,
