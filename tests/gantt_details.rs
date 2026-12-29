@@ -454,7 +454,7 @@ fn ged058_a_new_plan_ends_the_preview_of_a_detail_that_changed() {
 }
 
 #[test]
-fn gnt074_a_narrow_view_leaves_most_of_its_width_to_the_axis() {
+fn gnt075_a_narrow_view_leaves_most_of_its_width_to_the_axis() {
     for tree in [None, Some(300.0)] {
         let mut app = app();
         app.tree = tree;

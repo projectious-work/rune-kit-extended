@@ -67,6 +67,8 @@ pub enum Page {
     Network,
     /// The people of the Project workbench against the hours that they have.
     Capacity,
+    /// Several projects, their scenarios and the people that they share.
+    Portfolio,
     /// The document viewer.
     Documents,
     /// Mermaid diagrams and a graph of nodes and links.
@@ -240,6 +242,7 @@ const GROUPS: [Group; 5] = [
             Page::Board,
             Page::Network,
             Page::Capacity,
+            Page::Portfolio,
         ],
     },
 ];
@@ -304,6 +307,7 @@ impl Page {
             Page::Board => about("board", "Board", &glyphs::FILE_IMAGE, "Cards in columns, moved by pointer, keys or buttons."),
             Page::Network => about("network", "Network", &glyphs::RESIZE_GRIP, "The tasks of the Project workbench and what each waits for."),
             Page::Capacity => about("capacity", "Capacity", &glyphs::CLOCK, "How full the days, weeks and months of the Project workbench's people are."),
+            Page::Portfolio => about("portfolio", "Portfolio", &glyphs::FOLDER_OPEN, "Three projects on one time axis, their scenarios side by side and the people that they share."),
             Page::Pivot => about("pivot", "Pivot table", &glyphs::FILE_TEXT, "5,000 orders totalled by the fields that you put on rows and columns."),
             Page::Shares => about("shares", "Shares and flows", &glyphs::FIT, "What a whole is made of, and where it flows."),
             Page::Documents => about("documents", "Documents", &glyphs::FILE, "A Markdown document with outline, search, charts and plans."),
@@ -366,6 +370,7 @@ impl Page {
             Page::Board => "A board of cards with limits, moved by pointer, keys or buttons, where the host decides each move.",
             Page::Network => "The tasks of a plan as a network that shows which of them delay the end.",
             Page::Capacity => "How full the days, weeks and months of people and teams are.",
+            Page::Portfolio => "Compares projects, their scenarios and the resources that they share.",
             Page::Start | Page::Overview | Page::Plot | Page::Video | Page::Standard(_) | Page::Planned(_) => return None,
         })
     }
@@ -397,6 +402,7 @@ impl Page {
                 | Page::Board
                 | Page::Network
                 | Page::Capacity
+                | Page::Portfolio
                 | Page::Pivot
                 | Page::Documents
         )

@@ -1,0 +1,51 @@
+slug = "portfolio-views"
+kind = "feature"
+version = 1
+status = "draft"
+basis = ["rune-kit-extended-architecture@v7"]
+roadmap = ["F-41"]
+
+[answers]
+figures = false
+options = false
+plan = false
+concept = true
+incident = false
+running = true
+architecture = "The figures and their view are part of the library."
+module = "Both stand in the existing modules for plans and planning."
+network = "The library opens no connection."
+data = "Nothing is stored; all data stay in the memory of the host."
+process = "The user only looks and chooses."
+messages = "Only the host and the component talk to each other."
+code = false
+breaking = true
+costs = false
+
+[[view]]
+kind = "screen"
+title = "Three projects on one time axis"
+caption = "The scenario App later is shown; the grey lines are the first scenario."
+alt = "Three rows with bars. App for customers begins and ends 21 days later than its grey line. New website has a warning about a date that is not kept."
+file = "design/projects.png"
+
+[[view]]
+kind = "screen"
+title = "Scenarios side by side"
+caption = "Each column says when the projects end and by how much that moved."
+alt = "Rows for all projects and each of three, columns for the scenarios Plan, App later and Without the shop, with dates, shifts and warning signs."
+file = "design/scenarios.png"
+
+[[view]]
+kind = "screen"
+title = "Shared people"
+caption = "Where the projects ask too much of a person, the periods are marked."
+alt = "Rows for three people with their load in percent for six periods. Mira Vale has 150 and 100 percent in two of them, in red with a sign."
+file = "design/capacity.png"
+
+[[view]]
+kind = "screen"
+title = "On a phone"
+caption = "Each line puts everything below its name."
+alt = "A narrow view with three projects, each with name, dates, bar and remarks below each other."
+file = "design/narrow.png"

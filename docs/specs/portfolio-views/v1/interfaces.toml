@@ -1,0 +1,68 @@
+# Interface catalog of portfolio-views (feature v1). All items are additive.
+catalog_version = 1
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v7/interfaces.toml"
+plan_catalog = "docs/specs/gantt-view/v2/interfaces.toml"
+capacity_catalog = "docs/specs/capacity-analysis/v1/interfaces.toml"
+feature = "planning"
+
+# --- Module model.plan ---
+
+[project]
+type = "Project { id: Id, name: String, plan: Plan } with new(id, name, plan)"
+
+[portfolio]
+type = "Portfolio"
+limit = "MOST_PROJECTS = 10000"
+methods = [
+  "new(Vec<Project>) -> Result<Portfolio, ModelError>",
+  "projects() -> &[Project]", "project(&Id) -> Option<&Project>", "plan() -> &Plan",
+  "root(project: &Id) -> Id and part(project: &Id, task: &Id) -> Id: identities in plan()",
+  "origin(&Id) -> Option<(&Project, Option<&Id>)>: the task is None for the summary of the project",
+]
+errors = ["limit_exceeded (portfolio_projects)", "duplicate_id: a project twice, or a resource that differs", "those of Plan::new and Plan::with_resources"]
+
+[overview]
+type = "Overview"
+methods = ["new(&Portfolio, &Zone, &CapacityRules) -> Result<Overview, ModelError>: errors of Capacity::new", "projects() -> &[ProjectFigures], in the order of the portfolio", "project(&Id)", "conflicts() -> &[Conflict], by resource and day", "capacity() -> &Capacity", "days() -> Option<[i64; 2]>", "over_days() -> u32"]
+figures = "ProjectFigures { id, name, days: Option<[i64; 2]>, done: f64, tasks: usize, off: usize, work: i64 (thousandths of a minute), over_days: u32 }"
+conflict = "Conflict { resource: usize, from: i64, to: i64, days: u32, excess: i64 (thousandths of a minute), projects: Vec<usize> } with is_shared()"
+day = "days are Date::day_number; the end is excluded"
+function = "end_shift(now: Option<[i64; 2]>, before: Option<[i64; 2]>) -> Option<i64>: days, positive where later"
+
+[scenario]
+type = "Scenario { id: Id, name: String, portfolio: Portfolio } with new(id, name, portfolio)"
+
+[capacity_added]
+methods = ["Line::is_group() -> bool"]
+
+# --- Module view.planning ---
+
+[portfolio_state]
+type = "PortfolioState"
+methods = [
+  "new(key, Vec<Scenario>, Zone, CapacityRules) -> Result<PortfolioState, ModelError>: duplicate_id for a scenario twice, and those of Overview::new",
+  "set_scenarios(Vec<Scenario>) -> Result<(), ModelError>: shown scenario, mode and current line stay where they still exist",
+  "scenarios()", "scenario() -> Option<&Scenario>", "set_scenario(&Id) -> bool",
+  "portfolio() -> Option<&Portfolio>", "overview() -> Option<&Overview>", "overviews() -> &[Overview]",
+  "mode() -> PortfolioMode", "set_mode(PortfolioMode) -> bool", "current() -> Option<&PortfolioItem>", "select(&PortfolioItem) -> bool",
+]
+mode = "PortfolioMode::{Projects, Scenarios, Capacity}; Projects at first"
+item = "PortfolioItem::{Project(Id), Resource(Id)}"
+
+[portfolio_view]
+builder = ["PortfolioView::new(name, get, get_mut)", "data(Loadable<()>)", "format_date(Fn(Date) -> String)", "on_event(Fn(&mut S, PortfolioEvent, &mut Tx))", "build(&S, &Kit) -> El"]
+
+[portfolio_event]
+variants = ["CurrentChanged(PortfolioItem)", "ModeChanged(PortfolioMode)", "ScenarioChanged(Id)", "Activated(Id) of a project"]
+note = "non_exhaustive. State changes are applied before they are reported"
+
+[keys]
+lines = "Up, Down, Home, End, PageUp, PageDown: the current line"
+scenario = "Left, Right: the scenario before or after, except in the mode scenarios"
+other = "Enter: Activated. Escape: no current line"
+
+[keys_of_elements]
+keys = "<key>/list (focus), <key>/project/<project>, <key>/resource/<resource>, <key>/total, <key>/below, <key>/empty, <key>/toolbar/<projects|scenarios|capacity|open>, <key>/toolbar/scenario/<scenario>. An identity has % and / escaped"
+
+[message_fields]
+type = "PortfolioMessages, an own type of the Kit with a default"

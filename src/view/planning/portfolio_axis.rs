@@ -25,21 +25,16 @@ impl Axis {
     pub(super) fn new([from, to]: [i64; 2], width: f32, first: u8) -> Axis {
         let room = ((width / COLUMN) as usize).clamp(1, MOST);
         let days = to.saturating_sub(from).max(1);
-        let (period, step) = [(Period::Day, 1), (Period::Week, 1), (Period::Week, 2)]
-            .into_iter()
-            .find(|&(period, step)| {
-                let long = if period == Period::Week { 7 * step } else { 1 };
-                days / long < room as i64
-            })
-            .map_or_else(
-                || {
-                    // A month has 28 days or more.
-                    let months = days / 28 + 2;
-                    let step = months.div_euclid(room as i64) + 1;
-                    (Period::Month, step)
-                },
-                |found| found,
-            );
+        let small = [(Period::Day, 1), (Period::Week, 1), (Period::Week, 2)];
+        let small = small.into_iter().find(|&(period, step)| {
+            let long = if period == Period::Week { 7 * step } else { 1 };
+            days / long < room as i64
+        });
+        let (period, step) = small.unwrap_or_else(|| {
+            // A month has 28 days or more.
+            let months = days / 28 + 2;
+            (Period::Month, months.div_euclid(room as i64) + 1)
+        });
         let mut columns = Vec::new();
         let mut at = period.start(from, first);
         while at < to && columns.len() <= MOST {

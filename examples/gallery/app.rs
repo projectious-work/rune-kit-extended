@@ -18,6 +18,7 @@ mod data;
 mod dates;
 mod delivery;
 mod diagrams;
+mod folio;
 mod inputs;
 mod inspector;
 mod kit;
@@ -145,6 +146,7 @@ pub struct Gallery {
     board: board::Sprint,
     network: Option<network::Dependencies>,
     workload: Option<workload::Workload>,
+    folio: Option<folio::Folio>,
     totals: Option<pivot::Totals>,
     shares: Option<shares::Shares>,
     inputs: inputs::Inputs,
@@ -205,6 +207,7 @@ impl Gallery {
             board: board::Sprint::new(),
             network,
             workload,
+            folio: folio::Folio::new(),
             totals: pivot::Totals::new(),
             shares: shares::Shares::new(),
             inputs: inputs::Inputs::new(),

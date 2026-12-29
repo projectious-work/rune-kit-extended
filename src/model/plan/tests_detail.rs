@@ -81,7 +81,7 @@ fn gnt072_a_deadline_counts_the_days_after_it() {
 }
 
 #[test]
-fn gnt073_a_constraint_is_kept_or_not() {
+fn gnt072_a_constraint_is_kept_or_not() {
     // From Tuesday the 3rd to Friday the 6th.
     let shown = shown(&task("a", 3, 7));
     let kept = |kind, day| {
@@ -289,7 +289,7 @@ fn ged050_the_new_changes_have_an_inverse_and_apply() {
 }
 
 #[test]
-fn ged053_a_change_tells_which_deadlines_and_constraints_it_breaks() {
+fn ged057_a_change_tells_which_deadlines_and_constraints_it_breaks() {
     let rule = Constraint {
         kind: ConstraintKind::StartNoLater,
         date: march(3),
@@ -313,7 +313,7 @@ fn ged053_a_change_tells_which_deadlines_and_constraints_it_breaks() {
 }
 
 #[test]
-fn gnt071_groups_take_the_place_of_the_tree() {
+fn gnt073_groups_take_the_place_of_the_tree() {
     let tasks = vec![
         Task::group(id("p"), "Phase"),
         task("a", 2, 4).parent(id("p")),
@@ -347,7 +347,7 @@ fn gnt071_groups_take_the_place_of_the_tree() {
 }
 
 #[test]
-fn gnt072_gnt073_marks_stand_at_the_ends_of_days_and_turn_critical() {
+fn gnt072_marks_stand_at_the_ends_of_days_and_turn_critical() {
     let rule = Constraint {
         kind: ConstraintKind::StartNoLater,
         date: march(3),
