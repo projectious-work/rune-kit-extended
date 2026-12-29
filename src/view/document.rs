@@ -29,4 +29,6 @@ pub(in crate::view) use state::dialect;
 pub use state::{DocumentLimits, DocumentState, Heading};
 #[cfg(feature = "stories")]
 pub(in crate::view) use story::story_document;
+#[cfg(feature = "editors")]
+pub(in crate::view) use surface::fits;
 pub use surface::{DocumentEvent, DocumentView};

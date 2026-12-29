@@ -10,7 +10,7 @@ use super::page;
 #[cfg(feature = "document-view")]
 use crate::view::document::story_document;
 #[cfg(feature = "editors")]
-use crate::view::editor::story_markdown;
+use crate::view::editor::{story_blocks as story_block_editor, story_markdown};
 #[cfg(feature = "embeds")]
 use crate::view::embed::story_blocks;
 #[cfg(feature = "planning")]
@@ -115,17 +115,30 @@ pub(super) fn stories() -> Vec<Story> {
 /// The stories of the document editors.
 #[cfg(feature = "editors")]
 fn editors() -> Vec<Story> {
-    vec![Story {
-        states: &["source beside its preview", "saved"],
-        expected: &[("toolbar", "Formatting"), ("document", "Preview")],
-        ..story(
-            "editor.markdown.split",
-            "MarkdownEditor",
-            "split",
-            "editors",
-            |kit| page(kit, story_markdown(kit)),
-        )
-    }]
+    vec![
+        Story {
+            states: &["source beside its preview", "saved"],
+            expected: &[("toolbar", "Formatting"), ("document", "Preview")],
+            ..story(
+                "editor.markdown.split",
+                "MarkdownEditor",
+                "split",
+                "editors",
+                |kit| page(kit, story_markdown(kit)),
+            )
+        },
+        Story {
+            states: &["every kind of block", "saved"],
+            expected: &[("toolbar", "Formatting"), ("table", "Table")],
+            ..story(
+                "editor.blocks.document",
+                "BlockEditor",
+                "document",
+                "editors",
+                |kit| page(kit, story_block_editor(kit)),
+            )
+        },
+    ]
 }
 
 /// The stories of the parts that frame an application.

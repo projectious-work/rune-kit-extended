@@ -122,6 +122,8 @@ pub enum Page {
     Services,
     /// The Markdown editor.
     MarkdownEditor,
+    /// The block editor.
+    BlockEditor,
     /// JSON as a tree.
     JsonTree,
     /// A carousel and the comparison of two images.
@@ -304,6 +306,7 @@ const GROUPS: [Group; 8] = [
         pages: &[
             Page::Documents,
             Page::MarkdownEditor,
+            Page::BlockEditor,
             Page::Diagrams,
             Page::JsonTree,
             Page::Paged,
@@ -459,6 +462,7 @@ impl Page {
             Page::JsonTree => about("json-tree", "Structured data", &signs::BRACES, "JSON as a tree to fold, search and copy from."),
             Page::Images => about("images", "Images", &signs::PICTURE, "Pictures one after the other, and two over each other to compare."),
             Page::ImageEditing => about("image-editing", "Image editing", &signs::CROP, "A picture to turn, cut and mark before it is sent on."),
+            Page::BlockEditor => about("block-editor", "Block editor", &signs::BLOCKS, "Write a document from headings, lists, tables and pictures."),
             Page::FileManager => about("file-manager", "File manager", &glyphs::FOLDER_OPEN, "Files and folders to open, rename, move and delete."),
             Page::Paged => about("page-view", "Paged documents", &signs::PAGES, "A PDF or a converted office document, page by page or as text."),
             Page::Networks => about("networks", "Large networks", &signs::GRAPH, "Up to 2,500 packages that arrange themselves, to search and to follow."),
@@ -528,6 +532,7 @@ impl Page {
             Page::Budget => "Blocks of cells to fill, copy and paste, checks by the host, colors and bars for values, pinned rows and a chart of the chosen cells.",
             Page::Diagrams => "Zoom, pan and a text form for Mermaid diagrams, and a graph whose nodes and links can be selected.",
             Page::MarkdownEditor => "A toolbar, keys and lists that continue, beside a preview that follows every change. The host saves the text and decides about links and pictures.",
+            Page::BlockEditor => "Blocks that a sign, a key or the command menu makes, tables written in place, and names behind an @. The host saves the document and finds names and pictures.",
             Page::Networks => "Five ways to arrange thousands of nodes, with a search, groups, an overview map and a list of what a node is linked with.",
             Page::Hierarchy => "A tree of cards that opens and closes in both directions, walked with the arrow keys.",
             Page::Topology => "Systems within groups, with their states in signs and words, and a filter for what does not work.",
@@ -609,6 +614,7 @@ impl Page {
                 | Page::Logs
                 | Page::Services
                 | Page::MarkdownEditor
+                | Page::BlockEditor
                 | Page::JsonTree
                 | Page::ImageEditing
                 | Page::FileManager

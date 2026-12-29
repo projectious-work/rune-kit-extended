@@ -36,6 +36,9 @@ signs! {
     /// A pen.
     PEN "pen"
         "M3 13L3.6 10.2L10.8 3L13 5.2L5.8 12.4ZM9.3 4.5L11.5 6.7"
+    /// Blocks one below the other, with a grip.
+    BLOCKS "blocks"
+        "M5.5 2H14V5H5.5ZM5.5 6.5H14V9.5H5.5ZM5.5 11H14V14H5.5ZM2 7H2.1M2 9H2.1M3.4 7H3.5M3.4 9H3.5"
     /// Boxes with lines.
     DIAGRAM "diagram"
         "M6 2H10V5H6ZM2 11H6V14H2ZM10 11H14V14H10ZM8 5V8M4 11V8H12V11"
