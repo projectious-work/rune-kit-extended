@@ -410,6 +410,7 @@ impl DataGridState {
     /// Lets a press move the corner instead of the cursor, when the user asked for that.
     pub(super) fn press_corner(&mut self, shift: bool) {
         if !self.block.on || !(shift || self.block.extending) {
+            self.block.corner = None;
             return;
         }
         self.block.extending = false;
@@ -471,6 +472,10 @@ impl<S: 'static, R: RowSource + 'static> Link<S, R> {
     /// Reports the block if the host does not know it yet.
     pub(super) fn report_block(&self, s: &mut S, tx: &mut Tx) {
         let state = (self.get_mut)(s);
+        let cursor = state.cursor();
+        let corner = state.block.corner.take();
+        // A cursor that comes back to its cell later starts anew.
+        state.block.corner = corner.filter(|(_, at)| Some(at) == cursor.as_ref());
         let block = state.block();
         if state.block.told == block {
             return;
@@ -544,7 +549,7 @@ impl<S: 'static, R: RowSource + 'static> Link<S, R> {
         let area = layout.icon.small.max(layout.target / 2.0);
         let link = self.clone();
         el().key("fill")
-            .pin(None, Some(0.0), Some(0.0), None)
+            .pin(None, None, Some(0.0), Some(0.0))
             .size(area, area)
             .items_end()
             .justify_end()

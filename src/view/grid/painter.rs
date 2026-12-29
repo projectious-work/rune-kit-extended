@@ -210,9 +210,11 @@ impl<S: 'static, R: RowSource + 'static> Painter<S, R> {
             }
             None => (custom, label),
         };
-        let here = state
-            .cursor()
-            .is_some_and(|(r, c)| r == *id && c == *column);
+        // A selected block has a frame of its own.
+        let here = !state.block.on
+            && state
+                .cursor()
+                .is_some_and(|(r, c)| r == *id && c == *column);
         let first = state.first_column() == Some(column);
         let pending = first && self.pending.contains(id);
         // What is there only for the rows below it stands back.
@@ -260,7 +262,7 @@ impl<S: 'static, R: RowSource + 'static> Painter<S, R> {
             return (custom, label);
         };
         let content = row()
-            .gap(measures(&self.kit).space.hairline)
+            .gap(measures(&self.kit).space.control)
             .items_center()
             .min_w(0.0)
             .child(looks::sign(mark, &self.kit))

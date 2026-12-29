@@ -349,7 +349,8 @@ impl<S: 'static, R: RowSource + 'static> Link<S, R> {
     fn dress_row(&self, s: &S, line: usize, row: El, height: f32, kit: &Kit) -> El {
         let state = (self.get)(s);
         if let Some(id) = state.detail_at(line) {
-            return self.measure_details(id.clone(), row);
+            let color = over(kit.c.bg_base, kit.ext::<GridTokens>().stripe);
+            return self.measure_details(id.clone(), row.fill(color).hover(color));
         }
         let tokens = kit.ext::<GridTokens>();
         let planned = state.planned(line);
@@ -361,15 +362,15 @@ impl<S: 'static, R: RowSource + 'static> Link<S, R> {
         } else {
             state.table.is_selected(&state.line_key(line)) && !state.block.on
         };
-        // Below every cell of the row, for cells that have to be opaque.
+        // Opaque, so that the frozen cells have the same color as the others.
         let mut base = kit.c.bg_base;
         // A selected row keeps the color of the selection.
         let mut row = if selected {
             base = over(base, tokens.selection);
-            row.fill(tokens.selection)
+            row.fill(base)
         } else if matches!(planned.as_deref(), Some(PlanRow::Group { .. })) {
             base = over(base, tokens.total_bg);
-            row.fill(tokens.total_bg).hover(tokens.row_hover)
+            row.fill(base).hover(tokens.row_hover)
         } else if own {
             // The table colors the row of its cursor, which is not the selection here.
             row.fill(kit.c.bg_base).hover(tokens.row_hover)
@@ -487,7 +488,7 @@ impl<S: 'static, R: RowSource + 'static> Link<S, R> {
         let edges = part.edges.map(|on| if on { strong } else { 0.0 });
         if part.refused {
             cell = cell.border(strong, tokens.error).fill(base);
-        } else if part.inside && part.edges.contains(&true) {
+        } else if part.edges.contains(&true) {
             cell = cell.border_sides(edges, tokens.focus);
         }
         if part.inside {

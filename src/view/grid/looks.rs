@@ -181,7 +181,7 @@ pub(super) fn bar(bar: ValueBar, width: f32, kit: &Kit) -> El {
         tokens.bar
     };
     el().key("bar")
-        .pin(Some(gap), None, Some(gap), Some(from * width))
+        .pin(Some(from * width), Some(gap), None, Some(gap))
         .w((to - from) * width)
         .radius(layout.shape.small)
         .fill(color)
@@ -248,19 +248,19 @@ pub(super) fn head(
             ..caption(kit)
         };
         let name = quiet(&group.title).font(strong).key("group");
-        el().pin(Some(0.0), Some(-pad), None, Some(-pad))
+        el().pin(Some(-pad), Some(0.0), Some(-pad), None)
             .h(half)
             .clip_soft(0.0)
             .child(
                 row()
                     .key("slice")
-                    .pin(Some(0.0), None, Some(0.0), Some(pad - start))
+                    .pin(Some(pad - start), Some(0.0), None, Some(0.0))
                     .items_center()
                     .child(name),
             )
             .child(
                 el().key("line")
-                    .pin(None, Some(0.0), Some(0.0), Some(0.0))
+                    .pin(Some(0.0), None, Some(0.0), Some(0.0))
                     .h(line)
                     .fill(tokens.line),
             )
