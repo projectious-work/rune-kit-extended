@@ -20,7 +20,7 @@ events = "GraphEvent::{Selected(Option<GraphItem>), Activated(GraphItem)}, non_e
 view = ["GraphView::new(label, get, get_mut)", "on_event(Fn(&mut S, GraphEvent, &mut Tx))", "node_size([width, height])", "list(bool)", "data(Loadable<()>)", "build(&S, &Kit) -> El"]
 
 [errors]
-codes = ["limit_exceeded (limit diagram_bytes)", "duplicate_id", "unknown_id", "non_finite", "invalid_domain"]
+codes = ["limit_exceeded (limit diagram_bytes or paragraph_effort)", "duplicate_id", "unknown_id", "non_finite", "invalid_domain"]
 
 [values]
 scale = "0.05 to 8; one step is a factor of the square root of 2"

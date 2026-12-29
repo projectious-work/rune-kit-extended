@@ -3,7 +3,7 @@ kind = "feature"
 version = 5
 status = "draft"
 supersedes = "gallery-application@v4"
-basis = ["rune-kit-extended-architecture@v5"]
+basis = ["rune-kit-extended-architecture@v6"]
 roadmap = ["F-44", "F-59", "F-61"]
 
 [answers]

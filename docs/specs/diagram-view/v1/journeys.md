@@ -9,7 +9,7 @@
 ## J2 Text that cannot be drawn
 
 1. An unknown type, too many items or too deep nesting shows a message and the text (`DGM-012`).
-2. Too long text is refused and the old drawing stays (`DGM-011`).
+2. Too long text, or a line above `paragraph_effort`, is refused and the old drawing stays (`DGM-011`).
 
 ## J3 Walk a graph
 

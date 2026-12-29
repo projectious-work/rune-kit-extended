@@ -49,7 +49,7 @@ Approving this version settles these questions as written:
 |---|---|---|
 | Rune draws only some kinds of Mermaid diagrams | medium | Other kinds are shown as text with a message, and nothing is lost |
 | Rune skips lines it does not understand without saying so | medium | Stated in the summary; the text of the diagram is part of its description |
-| A hostile diagram takes much time | low | The length is checked before reading; Rune limits items to 400 and nesting to 8 |
+| A hostile diagram takes much time | low | The length and the layout effort of each line are checked before reading; Rune limits items to 400 and nesting to 8 |
 
 ## Open points
 

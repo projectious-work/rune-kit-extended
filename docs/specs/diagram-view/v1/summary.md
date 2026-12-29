@@ -57,7 +57,7 @@ care.
 | Promise | Kept by |
 |---|---|
 | What cannot be drawn is still readable. | `DGM-012` |
-| Too long text is refused before it is read, and the old picture stays. | `DGM-011` |
+| Text that is too long or too much work is refused before it is read, and the old picture stays. | `DGM-011` |
 | Each link of a graph can be followed by keyboard. | `DGM-023` |
 | Large graphs build only what is near the visible part. | `DGM-026` |
 
@@ -68,7 +68,7 @@ shown. Keys do the same, a drag moves the picture, and a double click fits it. N
 otherwise it is fitted again.
 
 **Diagrams.** The application gives a text in the notation Mermaid. Rune draws it in the colors of the application. A text that
-is too long is refused before anything reads it. If Rune cannot draw it, the view says why and shows the text unchanged. A title,
+is too long is refused before anything reads it, and so is a line whose layout costs far more than its length. If Rune cannot draw it, the view says why and shows the text unchanged. A title,
 a description and the text itself stand ready for screen readers. Links and commands in the text are never followed.
 
 **Graphs.** The application gives nodes with positions, and links between them. Repeated names, links to unknown nodes and

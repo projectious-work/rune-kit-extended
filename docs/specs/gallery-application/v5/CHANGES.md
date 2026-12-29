@@ -8,6 +8,7 @@ build everything in parallel. This version holds what the gallery shows of them.
 2. The color themes in the choice of themes.
 3. One layout for all pages: head, margin, left edge, one row of controls, settings in a column at the right.
 4. The browser build carries the notices of third parties and works from any folder, for the documentation site.
+5. The basis is `rune-kit-extended-architecture@v6`, which allows Rune's features `icc` and `svg` for the copied examples.
 
 **Added requirements:** `GAL-061`, `GAL-062`, `GAL-074` to `GAL-085`.
 

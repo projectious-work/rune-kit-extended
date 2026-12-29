@@ -2,7 +2,7 @@
 
 Normative, *EARS* style. IDs `GAL-NNN` are unique in this slug and never reused. Names, pages, commands and
 texts are in `interfaces.toml`, which prevails for those values. **Catalog** means
-`docs/specs/rune-kit-extended-architecture/v5/interfaces.toml`. **The gallery** is the example `gallery` of
+`docs/specs/rune-kit-extended-architecture/v6/interfaces.toml`. **The gallery** is the example `gallery` of
 the catalog (`RKA-002`, `RKA-053`). **Page** and **appearance** are entries of `page` and `appearance`. **The
 Mac** is the reference desktop (`RKA-048`).
 

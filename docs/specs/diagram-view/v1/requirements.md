@@ -17,7 +17,9 @@ which prevails for them. Refines `RKE-044`, `RKA-056` and `RKA-060`.
 
 - **DGM-010** The view SHALL draw the Mermaid text with Rune's renderer in the colors of the `Kit`.
 - **DGM-011** Text longer than `diagram_bytes` (262,144 by default) SHALL be refused with `limit_exceeded` before it is
-  parsed; the view then keeps what it showed.
+  parsed, and so SHALL a text with a line whose layout costs far more than its length, with the limit name
+  `paragraph_effort`. This second limit is fixed; a line of 5,000 characters in any script stays below it. The view then
+  keeps what it showed.
 - **DGM-012** If Rune cannot draw the text, then the view SHALL say why in the words of `Messages` and SHALL show the
   text, unchanged and readable, building only the lines in view.
 - **DGM-013** The drawing SHALL have the host's title, or a name from `Messages`, and the host's description and the

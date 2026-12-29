@@ -1,6 +1,6 @@
 # gallery-application: interface catalog (feature, v5). Prevails for the values it names.
 catalog_version = 1
-architecture_catalog = "docs/specs/rune-kit-extended-architecture/v5/interfaces.toml"
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v6/interfaces.toml"
 
 [example]
 name = "gallery"
