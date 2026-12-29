@@ -7,7 +7,9 @@ use rune_kit::{Kit, Select, SelectAppearance};
 
 use super::choices::{ALL, Choice, gap_text};
 use super::state::{BuilderEvent, BuilderState, Shown};
-use crate::view::charts::{ChartView, SpecialChart, StatisticalChart};
+use crate::view::charts::{
+    CalendarHeatmap, ChartView, DonutChart, SlopeChart, SpecialChart, StatisticalChart,
+};
 use crate::view::messages::{SpecialMessages, fill};
 use crate::view::tokens::{caption, measures};
 
@@ -204,6 +206,21 @@ impl<S: 'static> ChartBuilder<S> {
             Shown::Special => SpecialChart::found(
                 Rc::new(move |s: &S| &get(s).charts.special),
                 Rc::new(move |s: &mut S| &mut get_mut(s).charts.special),
+            )
+            .build(s, kit),
+            Shown::Donut => DonutChart::found(
+                Rc::new(move |s: &S| &get(s).charts.donut),
+                Rc::new(move |s: &mut S| &mut get_mut(s).charts.donut),
+            )
+            .build(s, kit),
+            Shown::Calendar => CalendarHeatmap::found(
+                Rc::new(move |s: &S| &get(s).charts.calendar),
+                Rc::new(move |s: &mut S| &mut get_mut(s).charts.calendar),
+            )
+            .build(s, kit),
+            Shown::Slope => SlopeChart::found(
+                Rc::new(move |s: &S| &get(s).charts.slope),
+                Rc::new(move |s: &mut S| &mut get_mut(s).charts.slope),
             )
             .build(s, kit),
             Shown::Gap(gap) => col()

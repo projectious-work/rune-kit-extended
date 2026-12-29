@@ -573,6 +573,17 @@ impl<S: 'static> DonutChart<S> {
         }
     }
 
+    /// A chart whose state the closures find, such as one inside another state.
+    #[cfg(feature = "charts-special")]
+    pub(super) fn found(
+        get: Rc<dyn Fn(&S) -> &DonutState>,
+        get_mut: Rc<dyn Fn(&mut S) -> &mut DonutState>,
+    ) -> DonutChart<S> {
+        DonutChart {
+            view: WholeView::found(get, get_mut),
+        }
+    }
+
     /// Whether the data are there; the chart shows the preset for anything but `Ready`.
     pub fn data(mut self, data: Loadable<()>) -> Self {
         self.view.data = data;
@@ -594,7 +605,7 @@ impl<S: 'static> DonutChart<S> {
 
     /// Reports each completed action.
     pub fn on_event(mut self, f: impl Fn(&mut S, DonutEvent, &mut Tx) + 'static) -> Self {
-        let get = self.view.get;
+        let get = Rc::clone(&self.view.get);
         self.view.emit = Some(Rc::new(move |s, did, tx| {
             let event = match did {
                 Did::ToggledTable(on) => DonutEvent::TableToggled(on),

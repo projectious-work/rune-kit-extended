@@ -1,5 +1,5 @@
 use super::*;
-use crate::model::chart::SpecialData;
+use crate::model::chart::{SpecialData, Stacking};
 
 fn table() -> BuilderTable {
     let names = |all: &[&str]| all.iter().map(ToString::to_string).collect::<Vec<_>>();
@@ -83,6 +83,12 @@ fn a_line_over_numbers_is_sorted_and_joins_equal_places() {
 #[test]
 fn every_kind_is_built_from_a_fitted_recipe() {
     for chart in ChartChoice::ALL {
+        if chart == ChartChoice::Calendar {
+            // The table has no times.
+            let gap = Recipe::new(chart).fitted(&table()).build("", &table());
+            assert_eq!(gap.unwrap_err(), RecipeGap::Needs(Role::X));
+            continue;
+        }
         let fitted = Recipe::new(chart).fitted(&table());
         let mut fitted = fitted;
         if chart == ChartChoice::Radar {
@@ -98,7 +104,7 @@ fn every_kind_is_built_from_a_fitted_recipe() {
         }
         let built = fitted.build("Title", &table());
         assert!(built.is_ok(), "{chart:?}: {built:?}");
-        for role in [Role::X, Role::Y, Role::Group] {
+        for role in Role::ALL {
             if chart.needs(role) {
                 assert!(fitted.column(role).is_some(), "{chart:?} {role:?}");
             }
@@ -194,6 +200,7 @@ fn a_recipe_is_stored_and_read_back() {
     for chart in ChartChoice::ALL {
         let mut recipe = recipe(chart, "region", "sales", "");
         recipe.total = Total::Most;
+        recipe.size = Some(Id::new("cost"));
         let text = serde_json::to_string(&recipe).unwrap();
         assert_eq!(serde_json::from_str::<Recipe>(&text).unwrap(), recipe);
     }
@@ -222,4 +229,121 @@ fn a_time_is_a_place_and_no_value() {
     (stored.x, stored.y) = (Some(Id::new("n")), Some(Id::new("t")));
     let gap = stored.build("", &table).unwrap_err();
     assert_eq!(gap, RecipeGap::Unfit(Role::Y));
+}
+
+#[test]
+fn stacks_have_all_places_in_each_area() {
+    let table = BuilderTable::new(vec![
+        BuilderColumn::numbers("x", "X", vec![Some(2.0), Some(1.0), Some(3.0), Some(1.0)]),
+        BuilderColumn::numbers("y", "Y", vec![Some(5.0), Some(6.0), Some(7.0), Some(8.0)]),
+        BuilderColumn::numbers("low", "Low", vec![Some(5.0), Some(-6.0), Some(7.0), None]),
+        BuilderColumn::names("g", "G", ["a", "a", "b", "b"].map(String::from).to_vec()),
+    ])
+    .unwrap();
+    let areas = recipe(ChartChoice::StackedAreas, "x", "y", "g");
+    let built = areas.build("", &table).unwrap();
+    let expected = vec![
+        vec![Some(6.0), Some(5.0), None],
+        vec![Some(8.0), None, Some(7.0)],
+    ];
+    assert_eq!(ys(&built), expected);
+    let BuiltChart::Core(spec) = &built.chart else {
+        panic!()
+    };
+    assert_eq!(spec.stacking(), Stacking::Values);
+    // A stack of areas and shares know no value below zero; stacked bars go down.
+    let low = |chart| recipe(chart, "x", "low", "g").build("", &table);
+    for chart in [ChartChoice::StackedAreas, ChartChoice::ShareBars] {
+        let refused = low(chart).unwrap_err();
+        assert_eq!(refused, RecipeGap::Refused(ModelError::InvalidDomain));
+    }
+    assert!(low(ChartChoice::StackedBars).is_ok());
+}
+
+#[test]
+fn points_with_a_size_are_bubbles() {
+    let mut points = recipe(ChartChoice::Points, "sales", "sales", "kind");
+    points.size = Some(Id::new("cost"));
+    let built = points.build("", &table()).unwrap();
+    // One row has no value and one no finite size.
+    assert_eq!(built.left_out, 2);
+    let BuiltChart::Core(spec) = &built.chart else {
+        panic!()
+    };
+    assert_eq!(spec.sizes_mean(), "Cost");
+    assert_eq!(spec.all_series()[0].size(0), Some(3.0));
+    points.size = Some(Id::new("region"));
+    let gap = points.build("", &table()).unwrap_err();
+    assert_eq!(gap, RecipeGap::Unfit(Role::Size));
+}
+
+#[test]
+fn a_donut_has_a_part_for_each_name() {
+    let built = recipe(ChartChoice::Donut, "region", "sales", "").build("Sales", &table());
+    let built = built.unwrap();
+    assert_eq!(built.left_out, 1);
+    let BuiltChart::Donut { title, parts } = built.chart else {
+        panic!()
+    };
+    assert_eq!(title, "Sales: Sales, T€");
+    let parts: Vec<_> = parts.iter().map(|p| (&*p.title, p.value)).collect();
+    assert_eq!(parts, [("N", 13.0), ("S", 2.0)]);
+}
+
+#[test]
+fn a_slope_has_two_ends_and_only_whole_lines() {
+    let slope = |x, group| recipe(ChartChoice::Slope, x, "sales", group).build("", &table());
+    let built = slope("region", "kind").unwrap();
+    // South has no value in the second kind: its row and the one without a value are left out.
+    assert_eq!(built.left_out, 2);
+    let BuiltChart::Slope { ends, changes, .. } = built.chart else {
+        panic!()
+    };
+    assert_eq!(ends, ["a", "b"]);
+    assert_eq!(changes.len(), 1);
+    assert_eq!((changes[0].before, changes[0].after), (9.0, 4.0));
+    assert!(changes[0].marked);
+    let one = BuilderTable::new(vec![
+        BuilderColumn::names("n", "N", vec!["a".into()]),
+        BuilderColumn::names("g", "G", vec!["b".into()]),
+        BuilderColumn::numbers("v", "V", vec![Some(1.0)]),
+    ])
+    .unwrap();
+    let few = recipe(ChartChoice::Slope, "n", "v", "g").build("", &one);
+    let few = few.unwrap_err();
+    assert!(matches!(few, RecipeGap::TooFew { least: 2, .. }), "{few:?}");
+}
+
+#[test]
+fn a_calendar_has_one_value_for_each_day() {
+    const DAY: f64 = 86_400_000.0;
+    let table = |times: Vec<Option<f64>>| {
+        let values = vec![Some(1.0); times.len()];
+        BuilderTable::new(vec![
+            BuilderColumn::times("t", "T", times),
+            BuilderColumn::numbers("v", "V", values),
+        ])
+        .unwrap()
+    };
+    let build = |times| recipe(ChartChoice::Calendar, "t", "v", "").build("", &table(times));
+    let built = build(vec![Some(2.5 * DAY), Some(-1.0), Some(2.0 * DAY), None]).unwrap();
+    assert_eq!(built.left_out, 1);
+    let BuiltChart::Calendar { days, .. } = built.chart else {
+        panic!()
+    };
+    // From the last day of 1969 to the third of 1970.
+    let values: Vec<_> = (0..days.len()).map(|i| days.value(i)).collect();
+    assert_eq!(values, [Some(1.0), None, None, Some(2.0)]);
+    let many = build(vec![Some(0.0), Some(1830.0 * DAY)]).unwrap_err();
+    assert!(matches!(
+        many,
+        RecipeGap::TooMany {
+            count: 1831,
+            limit: 1830,
+            ..
+        }
+    ));
+    let far = build(vec![Some(0.0), Some(1e300)]).unwrap_err();
+    assert_eq!(far, RecipeGap::Refused(ModelError::InvalidDomain));
+    assert_eq!(build(vec![None]).unwrap_err(), RecipeGap::Empty);
 }

@@ -558,6 +558,17 @@ impl<S: 'static> CalendarHeatmap<S> {
         }
     }
 
+    /// A chart whose state the closures find, such as one inside another state.
+    #[cfg(feature = "charts-special")]
+    pub(super) fn found(
+        get: Rc<dyn Fn(&S) -> &CalendarHeatmapState>,
+        get_mut: Rc<dyn Fn(&mut S) -> &mut CalendarHeatmapState>,
+    ) -> CalendarHeatmap<S> {
+        CalendarHeatmap {
+            view: WholeView::found(get, get_mut),
+        }
+    }
+
     /// Whether the data are there; the chart shows the preset for anything but `Ready`.
     pub fn data(mut self, data: Loadable<()>) -> Self {
         self.view.data = data;
@@ -579,7 +590,7 @@ impl<S: 'static> CalendarHeatmap<S> {
 
     /// Reports each completed action.
     pub fn on_event(mut self, f: impl Fn(&mut S, CalendarHeatmapEvent, &mut Tx) + 'static) -> Self {
-        let get = self.view.get;
+        let get = Rc::clone(&self.view.get);
         self.view.emit = Some(Rc::new(move |s, did, tx| {
             let event = match did {
                 Did::ToggledTable(on) => CalendarHeatmapEvent::TableToggled(on),

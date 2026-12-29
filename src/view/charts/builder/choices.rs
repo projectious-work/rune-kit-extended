@@ -7,7 +7,7 @@ use crate::model::chart::{BuilderTable, ChartChoice, Recipe, RecipeGap, Role, To
 use crate::view::messages::{SpecialMessages, fill};
 
 /// The number of choices.
-pub(super) const PLACES: usize = 5;
+pub(super) const PLACES: usize = 6;
 
 /// One choice.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -21,6 +21,7 @@ pub(super) const ALL: [Choice; PLACES] = [
     Choice::Kind,
     Choice::Column(Role::X),
     Choice::Column(Role::Y),
+    Choice::Column(Role::Size),
     Choice::Total,
     Choice::Column(Role::Group),
 ];
@@ -36,8 +37,16 @@ fn kind_name(chart: ChartChoice, t: &SpecialMessages) -> &str {
     match chart {
         ChartChoice::Line => &t.kind_line,
         ChartChoice::Area => &t.kind_area,
+        ChartChoice::StackedAreas => &t.kind_stacked_areas,
         ChartChoice::Bars => &t.kind_bars,
+        ChartChoice::StackedBars => &t.kind_stacked_bars,
+        ChartChoice::ShareBars => &t.kind_share_bars,
+        ChartChoice::HorizontalBars => &t.kind_horizontal_bars,
         ChartChoice::Points => &t.kind_points,
+        ChartChoice::ConnectedPoints => &t.kind_connected_points,
+        ChartChoice::Slope => &t.kind_slope,
+        ChartChoice::Donut => &t.kind_donut,
+        ChartChoice::Calendar => &t.kind_calendar,
         ChartChoice::Histogram => &t.kind_histogram,
         ChartChoice::Boxes => &t.kind_boxes,
         ChartChoice::Violins => &t.kind_violins,
@@ -65,10 +74,18 @@ fn role_name(chart: ChartChoice, role: Role, t: &SpecialMessages) -> &str {
         (Role::X, ChartChoice::Funnel) => &t.builder_stages,
         (Role::X, ChartChoice::Radar) => &t.builder_axes,
         (Role::X, ChartChoice::Marimekko) => &t.builder_columns,
+        (
+            Role::X,
+            ChartChoice::HorizontalBars | ChartChoice::ConnectedPoints | ChartChoice::Slope,
+        ) => &t.builder_names,
+        (Role::X, ChartChoice::Donut) => &t.builder_parts,
+        (Role::X, ChartChoice::Calendar) => &t.builder_days,
         (Role::X, _) => &t.builder_x,
         (Role::Y, ChartChoice::Points | ChartChoice::Hexagons) => &t.builder_y,
         (Role::Y, _) => &t.builder_values,
         (Role::Group, ChartChoice::Marimekko) => &t.builder_parts,
+        (Role::Group, ChartChoice::Slope) => &t.builder_ends,
+        (Role::Size, _) => &t.builder_size,
         (Role::Group, _) => &t.builder_series,
     }
 }
@@ -81,6 +98,7 @@ impl Choice {
             Choice::Column(Role::X) => "x",
             Choice::Column(Role::Y) => "y",
             Choice::Column(Role::Group) => "group",
+            Choice::Column(Role::Size) => "size",
             Choice::Total => "total",
         }
     }

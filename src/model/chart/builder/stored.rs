@@ -12,9 +12,17 @@ const VERSION: u32 = 1;
 enum Chart {
     Line,
     Area,
+    StackedAreas,
     Bars,
+    StackedBars,
+    ShareBars,
+    HorizontalBars,
     Points,
+    ConnectedPoints,
+    Slope,
+    Donut,
     Histogram,
+    Calendar,
     Boxes,
     Violins,
     Funnel,
@@ -44,6 +52,8 @@ struct Stored {
     y: Option<String>,
     #[serde(default)]
     group: Option<String>,
+    #[serde(default)]
+    size: Option<String>,
     #[serde(with = "How")]
     total: Total,
 }
@@ -57,6 +67,7 @@ impl Serialize for Recipe {
             x: text(&self.x),
             y: text(&self.y),
             group: text(&self.group),
+            size: text(&self.size),
             total: self.total,
         };
         stored.serialize(serializer)
@@ -77,6 +88,7 @@ impl<'de> Deserialize<'de> for Recipe {
             x: stored.x.map(Id::new),
             y: stored.y.map(Id::new),
             group: stored.group.map(Id::new),
+            size: stored.size.map(Id::new),
             total: stored.total,
         })
     }

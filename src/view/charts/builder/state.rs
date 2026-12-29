@@ -5,10 +5,14 @@ use rune_kit::SelectState;
 use super::choices::PLACES;
 use crate::model::base::ModelError;
 use crate::model::chart::{
-    AxisKind, AxisSpec, BuilderTable, Built, BuiltChart, ChartSpec, Funnel, Recipe, RecipeGap,
-    SpecialSpec, StatSpec,
+    AxisKind, AxisSpec, BuilderTable, Built, BuiltChange, BuiltChart, ChartSpec, DayValues, Funnel,
+    Recipe, RecipeGap, SpecialSpec, StatSpec,
 };
-use crate::view::charts::{ChartState, SpecialState, StatisticalState};
+use crate::model::time::Date;
+use crate::view::charts::{
+    CalendarHeatmapState, Change, ChartState, DonutState, SlopeState, SpecialState,
+    StatisticalState,
+};
 
 /// What the user did with a chart builder. The [`BuilderState`] has it already when it is reported.
 #[derive(Clone, Debug, PartialEq)]
@@ -24,26 +28,36 @@ pub(super) enum Shown {
     Core,
     Statistical,
     Special,
+    Donut,
+    Calendar,
+    Slope,
     Gap(RecipeGap),
 }
 
-/// The chart of each family. All three are always there, so that a late input for a chart that another
+/// The chart of each family. All of them are always there, so that a late input for a chart that another
 /// one has replaced still finds its state.
 #[derive(Clone, Debug)]
 pub(super) struct Charts {
     pub(super) core: ChartState,
     pub(super) statistical: StatisticalState,
     pub(super) special: SpecialState,
+    pub(super) donut: DonutState,
+    pub(super) calendar: CalendarHeatmapState,
+    pub(super) slope: SlopeState,
 }
 
 impl Charts {
     fn empty() -> Result<Charts, ModelError> {
         let axis = || AxisSpec::new("", AxisKind::Linear);
         let nothing = StatSpec::box_plot("", Vec::new());
+        let day = Date::from_day_number(0).ok_or(ModelError::InvalidDomain)?;
         Ok(Charts {
             core: ChartState::new("", ChartSpec::new("", axis(), axis()))?,
             statistical: StatisticalState::new("", nothing)?,
             special: SpecialState::new("", SpecialSpec::new("", Funnel::new(Vec::new())?)),
+            donut: DonutState::new("", "", Vec::new())?,
+            calendar: CalendarHeatmapState::new("", "", DayValues::new(day, day, &[])?),
+            slope: SlopeState::new("", "", Default::default(), Vec::new())?,
         })
     }
 }
@@ -159,11 +173,38 @@ impl BuilderState {
                     charts.special = SpecialState::new(key, spec);
                     Shown::Special
                 }
+                BuiltChart::Donut { title, parts } => {
+                    charts.donut = DonutState::new(key, title, parts)?;
+                    Shown::Donut
+                }
+                BuiltChart::Calendar { title, days } => {
+                    charts.calendar = CalendarHeatmapState::new(key, title, days);
+                    Shown::Calendar
+                }
+                BuiltChart::Slope {
+                    title,
+                    ends,
+                    changes,
+                } => {
+                    let changes = changes.into_iter().map(change).collect();
+                    charts.slope = SlopeState::new(key, title, ends, changes)?;
+                    Shown::Slope
+                }
             })
         });
         self.shown = shown.unwrap_or_else(|gap| {
             self.built = Err(gap.clone());
             Shown::Gap(gap)
         });
+    }
+}
+
+fn change(from: BuiltChange) -> Change {
+    Change {
+        id: from.id,
+        title: from.title,
+        before: from.before,
+        after: from.after,
+        marked: from.marked,
     }
 }
