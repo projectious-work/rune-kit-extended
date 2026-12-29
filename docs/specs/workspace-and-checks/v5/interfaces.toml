@@ -29,6 +29,10 @@ dependencies = [
   'jiff = { version = "1.1", optional = true, default-features = false, features = ["std", "tzdb-bundle-always"] }',
   'serde = { version = "1", optional = true, features = ["derive"] }',
   'thiserror = "2"',
+  # Writes XLSX, PNG and PDF (feature export).
+  'miniz_oxide = { version = "0.9", optional = true }',
+  # Reads XML without document types (feature exchange).
+  'roxmltree = { version = "0.21", optional = true }',
   'rune-theme-projectious = { git = "https://github.com/projectious-work/rune-theme-projectious", rev = theme_rev, optional = true, default-features = false }',
 ]
 dev_dependencies = [
@@ -113,7 +117,7 @@ setup_error = "if the root lacks a catalog or cannot be read, the command prints
 # --- Source scanning (WSC-019) ---
 
 [scan]
-files = "every .rs file under src/"
+files = "every .rs file under src/; for no-ambient-access also those under src/ of each companion package that is no adapter"
 ignored = "comments (// to end of line, /* */ nested) and the contents of string, raw string, byte string and character literals"
 module_of_file = "src/<layer>/<name>.rs and files under src/<layer>/<name>/ belong to module <layer>.<name>; src/lib.rs and the layer files belong to no module"
 path_reference = "crate::<layer>::<name>, and super:: paths resolved against the file's module path, refer to module <layer>.<name>"
@@ -144,13 +148,13 @@ method = "cargo check --locked --message-format=json; a compiler message of leve
 rule = "cargo check --lib with no warning (method) succeeds with no features, with each catalog feature alone (--no-default-features --features <f>) and with --all-features; and cargo tree -e normal for each feature alone contains jiff only if the feature's closure compiles model.time, serde as a direct dependency only if its closure includes the feature serde, rune-theme-projectious only if its closure includes the feature theme-projectious, and rune-markdown only if the Rune Kit features of its closure include markdown or mermaid (Rune Kit's mermaid enables its markdown)"
 [[fitness]]
 id = "one-rune-revision"
-rule = "every package in Cargo.lock whose source begins with git+https://github.com/anomalyco/rune ends in #<rune_rev>, and there is at least one; and every dependency in Cargo.toml with that Git URL has a rev, of 40 hexadecimal digits, equal to rune_rev"
+rule = "every package in Cargo.lock whose source begins with git+https://github.com/anomalyco/rune ends in #<rune_rev>, and there is at least one; and every dependency in Cargo.toml and in the manifest of each companion package with that Git URL has a rev, of 40 hexadecimal digits, equal to rune_rev"
 [[fitness]]
 id = "no-literal-color"
 rule = "outside src/view/tokens.rs, src/view/tokens/, src/view/themes.rs and src/view/themes/, no path Color::hex, Color::srgb, Color::srgba, Color::srgba_u8, or Color:: followed by a name that begins with oklch"
 [[fitness]]
 id = "no-ambient-access"
-rule = "no path std::fs, std::net, std::process, std::thread or std::env, and no SystemTime::now or Instant::now, in source files"
+rule = "no path std::fs, std::net, std::process, std::thread or std::env, and no SystemTime::now or Instant::now, in the files of scan.files"
 [[fitness]]
 id = "no-theme-dependency"
 rule = "cargo metadata --all-features names no package whose name begins with rune-theme- but rune-theme-projectious; the crate has that one only as an optional normal dependency, no feature but theme-projectious enables it, xtask does not have it, and its own dependencies of every kind do not name rune-kit-extended"
@@ -159,10 +163,10 @@ id = "no-glob-reexport"
 rule = "no pub use whose path begins with rune or rune_kit ends in ::*"
 [[fitness]]
 id = "no-unsafe"
-rule = "src/lib.rs contains #![forbid(unsafe_code)]"
+rule = "src/lib.rs contains #![forbid(unsafe_code)], and so does src/lib.rs of each companion package"
 [[fitness]]
 id = "build-settings"
-rule = "the dependencies of manifest, the profile of profile, 40 lowercase hexadecimal digits as rev of rune-theme-projectious while it is a dependency, the features of WSC-004, the linker of WSC-010 for each of linux_targets, and an executable scripts/cc-lld.sh; the Rune features of every dependency section are exactly those of manifest"
+rule = "the dependencies of manifest, the profile of profile, 40 lowercase hexadecimal digits as rev of rune-theme-projectious while it is a dependency, the features of WSC-004, the linker of WSC-010 for each of linux_targets, and an executable scripts/cc-lld.sh; the Rune features of every dependency section are exactly those of manifest; the members and manifests of companion_packages; and no dependency of the crate on a companion package"
 
 # --- Catalog fitness functions implemented later (WSC-020) ---
 
@@ -184,7 +188,9 @@ roadmap = "F-01"
 
 [companion_packages]
 folder = "crates/"
-members = "each folder below it is a member of the workspace, with publish = false and a package of companion in the architecture catalog"
+members = "each folder below it that has a Cargo.toml; workspace.members lists xtask and exactly these"
+manifest = "package.publish = false, lints.workspace = true, and package.name = \"rune-kit-extended-<folder>\""
+adapter = "a folder whose name begins with adapter-"
 requirements = ["WSC-001", "WSC-029"]
 
 [nested_workspaces]
