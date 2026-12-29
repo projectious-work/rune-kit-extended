@@ -336,6 +336,49 @@ fn doc001_limits_keep_the_old_document() {
     );
 }
 
+/// Each source took from ten seconds to several minutes before.
+#[test]
+fn doc008_a_document_cannot_stop_the_application() {
+    let mut document = app("# Old").document;
+    let signs = "<-".repeat(200_000);
+    let closed = format!("{}{}", "http://".repeat(500), ")".repeat(8_000));
+    for source in [
+        "http://a.b".repeat(400_000),
+        // The parser puts these two addresses together only later.
+        "www&#46;a".repeat(100_000),
+        closed.clone(),
+        format!("> - {closed}"),
+        "\u{202e}".repeat(200_000),
+        "&#x202e;".repeat(200_000),
+        signs.clone(),
+        "a->b ".repeat(200_000),
+        "*_".repeat(25_000),
+        format!("```mermaid\nflowchart LR\n  A[\"{signs}\"] --> B\n```"),
+        format!("> ```\n> {}\n> ```", "\u{200d}\t".repeat(100_000)),
+        format!("# {signs}"),
+        format!("1. > {signs}"),
+        format!("|a|\n|-|\n|{signs}|"),
+        format!("![{signs}](x)"),
+    ] {
+        let start: String = source.chars().take(12).collect();
+        let error = document.set_source(source, &DocumentLimits::default());
+        let error = error.expect_err(&start).to_string();
+        assert!(error.contains("paragraph_effort"), "{start}: {error}");
+        assert_eq!((document.source(), document.outline().len()), ("# Old", 1));
+    }
+    // Code is quick to draw, and long prose stays readable.
+    let code = format!("```\n{signs}\n```\n\n");
+    let steps = "  A[\"Read <-> write\"] -->|\"a -> b\"| B\n".repeat(5_000);
+    let code = format!("{code}```mermaid\nflowchart LR\n{steps}```\n\n");
+    let prose = "See https://example.com/a_(b) -> or (c); it is fine.\n".repeat(190);
+    let long = format!("{code}{}", format!("{prose}\n").repeat(500));
+    assert!(
+        document
+            .set_source(long, &DocumentLimits::default())
+            .is_ok()
+    );
+}
+
 #[test]
 fn doc015_states_have_their_presets() {
     for (data, word) in [
