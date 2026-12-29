@@ -22,7 +22,7 @@ filter = ["All", "Unread"]
 events = ["Action(Id)", "Read(Id, bool)", "AllRead", "Removed(Id)", "Cleared", "FilterChanged(NoticeFilter)", "non_exhaustive"]
 limit = "MAX_SHOWN = 200"
 element_keys = ["<key>/filter/all", "<key>/filter/unread", "<key>/read-all", "<key>/clear", "<key>/list", "<key>/notice/<id>", "<key>/notice/<id>/action", "<key>/notice/<id>/read", "<key>/notice/<id>/remove", "<key>/empty", "<key>/limited"]
-roles = { root = "region", days = "heading", list = "list", message = "listitem" }
+roles = { root = "region", days = "heading", day = "list, named after the day", message = "listitem" }
 
 [bell]
 new = "NoticeBell::new(key, &[Notice])"

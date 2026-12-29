@@ -18,14 +18,16 @@ Normative, *EARS* style. IDs `NTF-NNN` are unique in this slug and never reused.
 ## What the user does
 
 - **NTF-007** Every action, every change of read and unread, every removal and every choice of the filter SHALL be reported once, as
-  `events` says. The center SHALL change nothing itself.
+  `events` says. The center SHALL change nothing itself. It SHALL NOT ask before a removal; the host SHOULD offer to undo it, since only the
+  host still has the message.
 - **NTF-008** After a message was removed by keyboard, or read while only unread ones show, the focus SHALL be on the same button of the next
   message, else of the one before, else on the center.
 - **NTF-009** Without messages, and where all are read under the filter `Unread`, the center SHALL say so.
 
 ## Bell and popover
 
-- **NTF-010** The bell SHALL say in its name how many messages are unread, and show the number beside it, above 99 as `99+`.
+- **NTF-010** The bell SHALL say in its name how many messages are unread, and show the number beside it, above 99 as `99+`, with a contrast of
+  at least 4.5 to 1.
 - **NTF-011** The popover SHALL show a center below the bell and stay inside the window. *Escape*, its close button and a press outside
   SHALL ask the host to close it, and the focus SHALL then be on the bell.
 - **NTF-012** Where the host announces a new message, assistive technology SHALL read its title and detail: an error at once,
@@ -35,8 +37,8 @@ Normative, *EARS* style. IDs `NTF-NNN` are unique in this slug and never reused.
 
 - **NTF-013** Where the `Kit` has touch sizes, every control SHALL be at least 44 points high and wide. In a window of 360 points nothing
   SHALL stand outside it (`RKE-092`).
-- **NTF-014** Messages SHALL be a list of named entries whose name says title, level and time, and whether they are unread. Texts SHALL come
-  from `NoticeMessages`, distances and colors from the design layer.
+- **NTF-014** The messages of a day SHALL be a list with the name of the day, of named entries whose name says
+  title, level and time, and whether they are unread. Texts SHALL come from `NoticeMessages`, distances and colors from the design layer.
 
 ## Quality
 

@@ -24,14 +24,14 @@ pub(super) fn stories() -> Vec<Story> {
     vec![
         Story {
             states: &["unread", "read", "success", "error", "with an action"],
-            expected: &[("region", "Notifications"), ("list", "Notifications")],
+            expected: &[("region", "Notifications"), ("list", "Today")],
             ..story("notices.center.days", "NoticeCenter", |kit| {
                 page(kit, story_center(kit))
             })
         },
         Story {
             states: &["two people", "with something to open"],
-            expected: &[("list", "Activities"), ("button", "Open Rye bread")],
+            expected: &[("region", "Activities"), ("button", "Open Rye bread")],
             ..story("notices.activity.days", "ActivityHistory", |kit| {
                 page(kit, story_activity(kit))
             })

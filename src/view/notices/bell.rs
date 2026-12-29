@@ -3,14 +3,14 @@
 
 use std::rc::Rc;
 
-use rune::{El, Icon, Tx, col, el, text};
+use rune::{Color, El, Icon, Tx, col, el, text};
 use rune_kit::{IconButton, IconButtonVariant, Kit, Placement, Popover};
 
 use super::Report;
 use super::center::NoticeCenter;
 use super::notice::Notice;
 use crate::view::messages::{NoticeMessages, fill};
-use crate::view::tokens::measures;
+use crate::view::tokens::{Design, measures};
 
 /// A bell.
 static BELL: Icon = Icon {
@@ -24,6 +24,11 @@ const MOST: usize = 99;
 /// The width and the greatest height of the content of the popover.
 const WIDTH: f32 = 420.0;
 const HEIGHT: f32 = 480.0;
+
+/// The ground of the number and its ink, which stands out enough on it in every theme.
+pub(super) fn number_colors(kit: &Kit) -> [Color; 2] {
+    [kit.c.info.icon, kit.ext::<Design>().state.on_info]
+}
 
 /// A button with a bell and the number of unread messages, for the bar of an application.
 #[must_use = "build gives the element"]
@@ -78,6 +83,7 @@ impl<S: 'static> NoticeBell<S> {
                 self.unread.to_string()
             };
             let style = kit.ty.small_medium;
+            let [fill, ink] = number_colors(kit);
             col()
                 .key(format!("{}/count", self.key))
                 .a11y_hidden()
@@ -87,8 +93,8 @@ impl<S: 'static> NoticeBell<S> {
                 .h(style.line_height)
                 .px(size.space.hairline)
                 .radius(size.shape.full)
-                .fill(kit.c.icon_accent)
-                .child(text(words).font(style).color(kit.c.bg_base).single_line())
+                .fill(fill)
+                .child(text(words).font(style).color(ink).single_line())
         });
         rune::row()
             .items_center()

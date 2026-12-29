@@ -171,6 +171,7 @@ fn ntf_j1_messages_stand_by_day_the_newest_first() {
         "An old one. Information. 9:00",
     ];
     assert_eq!(names(&rt, "listitem"), want);
+    assert_eq!(names(&rt, "list"), ["Today", "1 May 2026"]);
     assert_eq!(rt.state.log, []);
 }
 
@@ -208,6 +209,11 @@ fn ntf_j3_after_a_removal_the_focus_is_on_the_next_message() {
     press(&mut rt, Key::Enter);
     assert!(rt.state.notices.is_empty());
     assert_eq!(focused(&rt).as_deref(), Some("center"));
+    // Nothing can be done there, so the Tab key does not stop at it.
+    for _ in 0..12 {
+        press(&mut rt, Key::Tab);
+        assert_ne!(focused(&rt).as_deref(), Some("center"));
+    }
 }
 
 #[test]
@@ -291,6 +297,13 @@ fn ach_j1_activities_stand_by_day_and_open_what_they_are_about() {
         "Theo Brandt did first. 10:00",
     ];
     assert_eq!(names(&rt, "listitem"), want);
+    assert_eq!(names(&rt, "list"), ["Today", "Yesterday"]);
+    // The list, which scrolls, does not cut the frame around the button at its edge.
+    let ([x, _, w, _], [button, _, wide, _]) = (
+        rect(&rt, "history/list"),
+        rect(&rt, "history/activity/second/open"),
+    );
+    assert!(button >= x + 4.0 && button + wide <= x + w - 4.0);
     click(&mut rt, "history/activity/second/open");
     assert_eq!(rt.state.did, [ActivityEvent::Opened(Id::new("second"))]);
 }

@@ -184,6 +184,19 @@ fn a_new_message_is_counted_by_the_bell_and_read_in_its_popover() {
 }
 
 #[test]
+fn removed_messages_can_be_brought_back() {
+    let mut rt = open("notifications", WIDE, Appearance::Light);
+    click(&mut rt, "notices/notice/mail/remove");
+    assert!(rt.find("notices/notice/mail").is_none());
+    click(&mut rt, "notices-undo");
+    let said = text_of(&rt, "notices/said");
+    assert_eq!(said, "Back again: Three mails could not be sent");
+    click(&mut rt, "notices/clear");
+    click(&mut rt, "notices-undo");
+    assert!(rt.find("notices/notice/mail").is_some());
+}
+
+#[test]
 fn earlier_activities_come_at_the_second_try() {
     let mut rt = open("activity", WIDE, Appearance::Light);
     // Down to the end of the list.

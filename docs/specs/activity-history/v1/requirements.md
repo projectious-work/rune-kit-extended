@@ -28,8 +28,8 @@ something that a person, a team or a program did, as the host passes it. **Histo
 
 - **ACH-009** Where the `Kit` has touch sizes, every control SHALL be at least 44 points high and wide. In a window of 360 points nothing
   SHALL stand outside it (`RKE-092`).
-- **ACH-010** Activities SHALL be a list of named entries whose name says the sentence and the time. Texts SHALL come from `NoticeMessages`,
-  distances and colors from the design layer.
+- **ACH-010** The activities of a day SHALL be a list with the name of the day, of named entries whose name says the sentence
+  and the time. Texts SHALL come from `NoticeMessages`, distances and colors from the design layer.
 
 ## Quality
 

@@ -5,7 +5,7 @@
 use rune::{El, Tx, col};
 use rune_kit_extended::model::base::Id;
 use rune_kit_extended::model::time::{Instant, Zone};
-use rune_kit_extended::rune_kit::Kit;
+use rune_kit_extended::rune_kit::{Button, Kit};
 use rune_kit_extended::view::notices::{
     Activity, ActivityEvent, ActivityHistory, ActivityMore, ActivityState, Notice, NoticeBell,
     NoticeCenter, NoticeClock, NoticeEvent, NoticeFilter, NoticeLevel, NoticePopover,
@@ -85,6 +85,8 @@ const EARLIER: [Deed; 3] = [
 pub struct News {
     now: i64,
     notices: Vec<Notice>,
+    /// What was removed last, to bring it back.
+    removed: Vec<Notice>,
     filter: NoticeFilter,
     open: bool,
     said: String,
@@ -136,6 +138,7 @@ impl News {
         News {
             now: START,
             notices: start(),
+            removed: Vec::new(),
             filter: NoticeFilter::All,
             open: false,
             said: "Mark, remove or open a notification.".into(),
@@ -184,16 +187,26 @@ impl News {
             }
             NoticeEvent::Removed(id) => {
                 self.said = format!("Removed: {}", title(&self.notices, &id));
-                self.notices.retain(|n| n.id != id);
+                self.removed = self.notices.extract_if(.., |n| n.id == id).collect();
             }
             NoticeEvent::Cleared => {
-                self.notices.clear();
+                self.removed = std::mem::take(&mut self.notices);
                 self.said = "All notifications are removed.".into();
             }
             NoticeEvent::FilterChanged(filter) => self.filter = filter,
             // What a later version adds.
             _ => {}
         }
+    }
+
+    /// Brings back what was removed last.
+    fn undo(&mut self) {
+        self.said = match self.removed.as_slice() {
+            [] => return,
+            [one] => format!("Back again: {}", one.title),
+            _ => "All notifications are back.".into(),
+        };
+        self.notices.append(&mut self.removed);
     }
 
     fn mark(&mut self, id: &Id, read: bool) {
@@ -270,7 +283,6 @@ fn comes(
     level: NoticeLevel,
     words: (&'static str, &'static str),
 ) -> El {
-    use rune_kit_extended::rune_kit::Button;
     Button::new(label.to_owned())
         .press_on_return(true)
         .on_press(move |g: &mut Gallery, tx: &mut Tx| g.news.add(level, words.0, words.1, tx))
@@ -312,6 +324,13 @@ pub fn notifications(state: &Gallery, k: &Kit) -> El {
             NoticeLevel::Error,
             failed,
         ),
+        // Removing acts at once, so the page offers the way back.
+        Button::new("Undo removing")
+            .press_on_return(true)
+            .disabled(news.removed.is_empty())
+            .on_press(|g: &mut Gallery, _: &mut Tx| g.news.undo())
+            .build(k)
+            .key("notices-undo"),
         button(k, "notices-reset", "Reset", |g| {
             g.news = News::new();
         }),

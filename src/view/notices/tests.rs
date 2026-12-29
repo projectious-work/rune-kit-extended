@@ -39,3 +39,13 @@ fn ntf006_the_host_writes_dates_its_own_way() {
     assert_eq!(clock.day_name(clock.day(march), &kit), "9. März 2026");
     assert_eq!(clock.time(march, &kit), "8.07 Uhr");
 }
+
+#[test]
+fn ntf010_the_number_can_be_read_in_light_and_dark() {
+    let light = |c: rune::Color| c.luminance() + 0.05;
+    for dark in [false, true] {
+        let [ground, ink] = super::bell::number_colors(&Kit::neutral(dark)).map(light);
+        let contrast = ground.max(ink) / ground.min(ink);
+        assert!(contrast >= 4.5, "{contrast} with dark {dark}");
+    }
+}

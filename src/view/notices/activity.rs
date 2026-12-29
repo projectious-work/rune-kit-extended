@@ -9,7 +9,7 @@ use rune_kit::{
 };
 
 use super::Report;
-use super::center::{day_heading, line, pressed, quiet};
+use super::center::{Days, edge, pressed, quiet};
 use super::clock::NoticeClock;
 use crate::model::base::Id;
 use crate::model::time::Instant;
@@ -175,19 +175,11 @@ impl<'a, S: 'static> ActivityHistory<'a, S> {
         let wanted = |a: &&Activity| state.actor.as_ref().is_none_or(|name| *name == a.actor);
         let mut shown: Vec<&Activity> = self.activities.iter().filter(wanted).collect();
         shown.sort_by_key(|a| std::cmp::Reverse(a.at));
-        let mut rows: Vec<El> = Vec::with_capacity(shown.len() * 2 + 1);
-        let mut day = None;
+        let mut days = Days::default();
         for activity in &shown {
-            let own = self.clock.day(activity.at);
-            if day != Some(own) {
-                day = Some(own);
-                let first = rows.is_empty();
-                rows.push(day_heading(kit, self.clock.day_name(own, kit), first));
-            } else {
-                rows.push(line(kit));
-            }
-            rows.push(self.entry(kit, activity));
+            days.add(kit, self.clock, activity.at, self.entry(kit, activity));
         }
+        let mut rows = days.build(kit);
         if rows.is_empty() && self.more == ActivityMore::None {
             let none = StatePanel::empty(format!("{}/empty", self.key));
             rows.push(none.title(messages.activity_empty.clone()).build(kit));
@@ -195,20 +187,21 @@ impl<'a, S: 'static> ActivityHistory<'a, S> {
         rows.extend(self.end(kit));
         let list = col()
             .key(format!("{}/list", self.key))
-            .role("list")
-            .label(messages.activity.clone())
             .w_full()
+            .px(edge(kit))
             .shrink()
             .min_h(0.0)
             .scroll(ScrollSpec::default())
             .children(rows);
         col()
             .key(self.key.clone())
+            .role("region")
+            .label(messages.activity.clone())
             .w_full()
             .grow(1.0)
             .min_h(0.0)
             .gap(space.group)
-            .child(self.choice(state, kit, layer))
+            .child(row().px(edge(kit)).child(self.choice(state, kit, layer)))
             .child(list)
     }
 

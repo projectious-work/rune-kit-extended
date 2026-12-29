@@ -12,6 +12,7 @@ use super::Report;
 use super::clock::NoticeClock;
 use super::notice::{MAX_SHOWN, Notice, NoticeLevel};
 use crate::model::base::Id;
+use crate::model::time::Instant;
 use crate::view::messages::{NoticeMessages, fill};
 use crate::view::patterns::StatePanel;
 use crate::view::tokens::{caption, measures, text_roles};
@@ -117,12 +118,14 @@ impl<'a, S: 'static> NoticeCenter<'a, S> {
             .key(self.key.clone())
             .role("region")
             .label(messages.center.clone())
+            // Only the program sets the focus here, when the last message is gone.
             .focusable(true)
+            .tab_index(-1)
             .w_full()
             .grow(1.0)
             .min_h(0.0)
             .gap(space.group)
-            .child(self.controls(kit))
+            .child(self.controls(kit).px(edge(kit)))
             .child(list)
     }
 
@@ -194,21 +197,14 @@ impl<'a, S: 'static> NoticeCenter<'a, S> {
     fn list(&self, kit: &Kit, shown: &[&Notice], count: usize) -> El {
         let messages = kit.ext::<NoticeMessages>();
         let layout = measures(kit);
-        let mut rows: Vec<El> = Vec::with_capacity(shown.len() * 2);
-        let mut day = None;
+        let mut days = Days::default();
         for (at, notice) in shown.iter().enumerate() {
-            let own = self.clock.day(notice.at);
-            if day != Some(own) {
-                day = Some(own);
-                let first = rows.is_empty();
-                rows.push(day_heading(kit, self.clock.day_name(own, kit), first));
-            } else {
-                rows.push(line(kit));
-            }
             // The focus goes on to the next message when this one is removed.
             let next = shown.get(at + 1).or(at.checked_sub(1).map(|b| &shown[b]));
-            rows.push(self.entry(kit, notice, next.map(|n| &n.id)));
+            let entry = self.entry(kit, notice, next.map(|n| &n.id));
+            days.add(kit, self.clock, notice.at, entry);
         }
+        let mut rows = days.build(kit);
         if count > shown.len() {
             let (most, count) = (shown.len().to_string(), count.to_string());
             let words = fill(&messages.limited, &[("shown", &most), ("count", &count)]);
@@ -220,11 +216,10 @@ impl<'a, S: 'static> NoticeCenter<'a, S> {
         }
         col()
             .key(format!("{}/list", self.key))
-            .role("list")
-            .label(messages.center.clone())
             .w_full()
             .shrink()
             .min_h(0.0)
+            .px(edge(kit))
             .scroll(ScrollSpec::default())
             .children(rows)
     }
@@ -421,15 +416,51 @@ pub(super) fn quiet(kit: &Kit, words: String) -> El {
         .self_stretch()
 }
 
+/// The room at both sides of a list that scrolls, so that it does not cut the edge of a button or
+/// the frame of the focus.
+pub(super) fn edge(kit: &Kit) -> f32 {
+    measures(kit).space.control
+}
+
+/// Entries by day: a heading for each day, and below it a list of its entries.
+#[derive(Default)]
+pub(super) struct Days {
+    days: Vec<(i64, String, Vec<El>)>,
+}
+
+impl Days {
+    /// Adds an entry, which is not newer than the one before.
+    pub(super) fn add(&mut self, kit: &Kit, clock: &NoticeClock, at: Instant, entry: El) {
+        let own = clock.day(at);
+        match self.days.last_mut() {
+            Some((day, _, entries)) if *day == own => entries.extend([line(kit), entry]),
+            _ => {
+                let name = clock.day_name(own, kit);
+                self.days.push((own, name, vec![entry]));
+            }
+        }
+    }
+
+    pub(super) fn build(self, kit: &Kit) -> Vec<El> {
+        let mut rows = Vec::with_capacity(self.days.len() * 2);
+        for (at, (_, name, entries)) in self.days.into_iter().enumerate() {
+            rows.push(day_heading(kit, name.clone(), at == 0));
+            rows.push(col().role("list").label(name).w_full().children(entries));
+        }
+        rows
+    }
+}
+
 /// The line between two entries of a day.
 pub(super) fn line(kit: &Kit) -> El {
     el().w_full()
+        .a11y_hidden()
         .h(measures(kit).shape.line)
         .fill(kit.c.border_muted)
 }
 
 /// The day above its entries.
-pub(super) fn day_heading(kit: &Kit, name: String, first: bool) -> El {
+fn day_heading(kit: &Kit, name: String, first: bool) -> El {
     let space = measures(kit).space;
     text(name)
         .role("heading")

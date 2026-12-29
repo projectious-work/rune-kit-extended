@@ -17,7 +17,7 @@ state = ["ActivityState::default(): everyone", "actor() -> Option<&str>", "set_a
 more = ["None", "Available", "Loading", "Failed"]
 events = ["Opened(Id)", "ActorChosen(Option<String>)", "More", "non_exhaustive"]
 element_keys = ["<key>/actor-trigger", "<key>/list", "<key>/activity/<id>", "<key>/activity/<id>/open", "<key>/more", "<key>/empty"]
-roles = { days = "heading", list = "list", activity = "listitem", loading = "status" }
+roles = { days = "heading", root = "region", day = "list, named after the day", activity = "listitem", loading = "status" }
 
 [clock]
 type = "NoticeClock of notification-center"

@@ -35,6 +35,7 @@ which messages come.
 |---|---|---|
 | A limit of 200 | a list that draws only what is in sight | the entries have different heights, and more would not be read |
 | Dates in words from `NoticeMessages` | "3 hours ago" | such a text gets wrong while nobody redraws it |
+| Removing acts at once, and the host offers to undo it | a question before each removal | a message is easily brought back, and a question for each one would tire |
 | One action for each message | a row of actions | the message leads to the place where the user decides |
 
 ## Risks
