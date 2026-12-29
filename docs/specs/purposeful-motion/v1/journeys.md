@@ -11,8 +11,9 @@
 ## J2 Reduced motion and themes
 
 1. Ask for reduced motion and repeat J1: no height and no place lies between start and end (`MOT-003`).
-2. A theme sets all durations to 0.05 s: after that time everything rests (`MOT-002`).
-3. Open a window that already holds an unfolded line: nothing moves; and nothing moves without a change (`MOT-006`).
+2. A theme sets all durations to 0.05 s: after that time everything rests. A theme that asks for longer than its `page`
+   gets `page`; with another density the notice of J1 starts at another distance (`MOT-002`).
+3. Open a window that already holds an unfolded line: nothing moves, neither that line nor a notice made with `appear`; and nothing moves without a change (`MOT-006`).
 
 ## Verification
 
@@ -20,4 +21,5 @@
 |---|---|---|
 | `MOT-001`, `MOT-004`, `MOT-005`, `MOT-008` | test | J1 |
 | `MOT-002`, `MOT-003`, `MOT-006` | test | J2 |
+| `MOT-008` (documentation) | review | the comment of `unfold` |
 | `MOT-007` | test | the elements of J1 keep key, role and name |

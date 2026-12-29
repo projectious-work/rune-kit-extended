@@ -15,7 +15,8 @@ and takes their values from the design layer, so that a theme changes them for a
 
 ## Success criteria
 
-- All components move with the same durations, and a theme changes them in one place.
+- New components take these movements, so that they share their durations and a theme changes them in one place. Components from
+  before this feature change with their next version.
 - With reduced motion nothing slides or grows.
 
 ## Assumptions and dependencies
@@ -35,6 +36,7 @@ and takes their values from the design layer, so that a theme changes them for a
 | Risk | Level | Response |
 |---|---|---|
 | Movements slow down large lists | low | rows of the grid do not use them |
+| A focus inside a part that closes gets lost | medium | the caller knows the control and moves the focus there; the documentation says so |
 
 ## Open points
 
