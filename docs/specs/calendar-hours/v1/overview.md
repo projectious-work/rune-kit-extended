@@ -28,7 +28,8 @@ Users see and move appointments by time in a day or a week (F-75, `RKE-101`).
 
 ## Decisions and alternatives
 
-- **The existing `CalendarView` stays as it is.** It shows tasks of a plan by day (`planning-views`, frozen).
+- **The existing `CalendarView` stays as it is.** It shows tasks of a plan by day (`planning-views`, frozen). It shows no repeated
+  appointments; `ScheduleView` does, in every mode.
   `ScheduleView` shows appointments and has its own month, because the two have other data, events and keys.
 - **Proposals instead of changes**, as in `kanban-board` and `gantt-editing`: the host stays the owner of the data.
 - **Seven days or at most four.** Five or six would take the week apart; a narrow week begins at the day the user goes to.

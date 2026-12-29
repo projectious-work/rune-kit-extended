@@ -12,7 +12,8 @@ Users plan repeated events and read a calendar as a list or a year in any time z
 2. **View** (`view.schedule`): the modes agenda and year of `ScheduleView`, and `RepeatField`.
 
 **Non-goals:** the parts of RFC 5545 that people do not set by hand (`BYSETPOS`, `BYWEEKNO`, hours and minutes), several rules
-for one appointment, "this and all later ones", whole calendar files (`exchange`).
+for one appointment, "this and all later ones", whole calendar files (`exchange`). The `CalendarView` of `planning-views` shows no
+repeated appointments; `ScheduleView` is the view for them.
 
 ## Success criteria
 
