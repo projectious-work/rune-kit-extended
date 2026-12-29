@@ -127,6 +127,14 @@ pub enum Page {
     FileManager,
     /// A document that has pages.
     Paged,
+    /// Large networks whose nodes are arranged automatically.
+    Networks,
+    /// An organization as a tree that opens and closes.
+    Hierarchy,
+    /// The systems of a shop with their states.
+    Topology,
+    /// A graph to build from kinds of nodes.
+    NodeEditor,
     /// The values of this build.
     Overview,
     /// The four plot scenes.
@@ -288,6 +296,10 @@ const GROUPS: [Group; 6] = [
             Page::ImageEditing,
             Page::FileManager,
             Page::Paged,
+            Page::Networks,
+            Page::Hierarchy,
+            Page::Topology,
+            Page::NodeEditor,
         ],
     },
     Group {
@@ -422,6 +434,10 @@ impl Page {
             Page::ImageEditing => about("image-editing", "Image editing", &glyphs::FILE_IMAGE, "A picture to turn, cut and mark before it is sent on."),
             Page::FileManager => about("file-manager", "File manager", &glyphs::FOLDER_OPEN, "Files and folders to open, rename, move and delete."),
             Page::Paged => about("page-view", "Paged documents", &glyphs::FILE_TEXT, "A PDF or a converted office document, page by page or as text."),
+            Page::Networks => about("networks", "Large networks", &glyphs::RESIZE_GRIP, "Up to 2,500 packages that arrange themselves, to search and to follow."),
+            Page::Hierarchy => about("tree-diagram", "Tree diagram", &glyphs::FOLDER, "Who works with whom in a company, to open and close level by level."),
+            Page::Topology => about("topology", "Systems", &glyphs::CIRCLE_CHECK, "The systems of a shop, their groups and connections, and what does not work."),
+            Page::NodeEditor => about("node-editor", "Node editor", &glyphs::PLUS, "A report that is built from steps, by dragging or with buttons."),
             Page::Overview => about("overview", "Build and computer", &glyphs::INFO, "What this build is and how it draws."),
             Page::Plot => about("plot", "Plot trial", &glyphs::FILE_CODE, "Four plot scenes to zoom, pan and drag."),
             Page::Video => about("video", "Video", &glyphs::TRIANGLE_RIGHT, "A short clip without sound."),
@@ -482,6 +498,10 @@ impl Page {
             Page::Budget => "Blocks of cells to fill, copy and paste, checks by the host, colors and bars for values, pinned rows and a chart of the chosen cells.",
             Page::Diagrams => "Zoom, pan and a text form for Mermaid diagrams, and a graph whose nodes and links can be selected.",
             Page::MarkdownEditor => "A toolbar, keys and lists that continue, beside a preview that follows every change. The host saves the text and decides about links and pictures.",
+            Page::Networks => "Five ways to arrange thousands of nodes, with a search, groups, an overview map and a list of what a node is linked with.",
+            Page::Hierarchy => "A tree of cards that opens and closes in both directions, walked with the arrow keys.",
+            Page::Topology => "Systems within groups, with their states in signs and words, and a filter for what does not work.",
+            Page::NodeEditor => "Undo, arranging, copies, an overview map and a panel that does without dragging, around Rune's node graph.",
             Page::Delivery => "Burn-down, burn-up, cumulative flow, cycle time and throughput from the records of a team.",
             Page::Shares => "Treemap, sunburst and Sankey diagram.",
             Page::Goals => "Gauge, bars against targets, funnel and radar.",
@@ -560,6 +580,10 @@ impl Page {
                 | Page::ImageEditing
                 | Page::FileManager
                 | Page::Paged
+                | Page::Networks
+                | Page::Hierarchy
+                | Page::Topology
+                | Page::NodeEditor
         )
     }
 

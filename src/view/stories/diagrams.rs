@@ -67,6 +67,13 @@ const fn story(
 }
 
 pub(super) fn stories() -> Vec<Story> {
+    let mut all = own();
+    #[cfg(feature = "node-editor")]
+    all.extend(super::graphs::stories());
+    all
+}
+
+fn own() -> Vec<Story> {
     vec![
         Story {
             states: &["drawn"],

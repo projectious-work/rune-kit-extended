@@ -1,0 +1,125 @@
+//! Headless tests of the gallery's pages for large networks, the tree diagram, the systems and the
+//! node editor. They write their pictures to `target/gallery/graph-pages/`.
+
+// Helpers of a test are test code too.
+#![allow(clippy::unwrap_used, clippy::disallowed_methods)]
+#![cfg(all(feature = "charts-core", feature = "planning", feature = "node-editor"))]
+
+#[path = "../examples/gallery/app.rs"]
+mod app;
+
+use std::path::PathBuf;
+
+use app::{Appearance, Gallery, Page};
+use rune::render::cpu_boot::{CpuPainter, Scene, Target, attach_text};
+use rune::{Env, Runtime};
+
+const WIDE: (u32, u32) = (1_200, 800);
+const NARROW: (u32, u32) = (390, 844);
+const PAGES: [&str; 4] = ["networks", "tree-diagram", "topology", "node-editor"];
+
+fn open(id: &str, dark: bool, pixels: (u32, u32)) -> Runtime<Gallery> {
+    let mut gallery = Gallery::new();
+    if dark {
+        gallery.set_appearance(Appearance::Dark);
+    }
+    gallery.set_page(Page::from_id(id).unwrap());
+    let size = (pixels.0 as f32, pixels.1 as f32);
+    let mut rt = Runtime::new(gallery, app::view, size, Env::new(dark, 1.0));
+    rt.set_srgb_blend(true);
+    attach_text(&mut rt.text.atlas);
+    settle(&mut rt);
+    rt
+}
+
+fn settle(rt: &mut Runtime<Gallery>) {
+    for dt in [1.0 / 60.0, 1.0 / 60.0, 1.0, 1.0, 1.0 / 60.0] {
+        rt.frame(dt);
+    }
+}
+
+fn click(rt: &mut Runtime<Gallery>, key: &str) {
+    rt.click(key);
+    settle(rt);
+}
+
+fn said(rt: &Runtime<Gallery>, key: &str) -> String {
+    let details = rt.element_details(key).unwrap();
+    details.displayed_text().unwrap_or_default().to_owned()
+}
+
+fn tree(rt: &Runtime<Gallery>) -> String {
+    rt.accessibility_json().to_string()
+}
+
+fn picture(rt: &mut Runtime<Gallery>, size: (u32, u32), name: &str) {
+    let mut painter = CpuPainter::new(2);
+    let _ = painter.fill_masks(&mut rt.text.atlas);
+    let clear = rt.clear_color();
+    let scene = Scene::new(&rt.instances, &rt.text.atlas, &rt.images, size, clear)
+        .srgb_blend(true)
+        .fade_stops(rt.fade_stops())
+        .spatial_nodes(rt.spatial_nodes());
+    let mut pixels = vec![0_u8; (size.0 * size.1 * 4) as usize];
+    let _ = painter.paint(&scene, &mut Target::new(&mut pixels, size.0, size.1));
+    for pixel in pixels.as_chunks_mut::<4>().0 {
+        pixel.swap(0, 2);
+    }
+    let png = rune::image::encode_png_rgba8(size.0, size.1, &pixels).unwrap();
+    let folder = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("target/gallery/graph-pages");
+    std::fs::create_dir_all(&folder).unwrap();
+    std::fs::write(folder.join(format!("{name}.png")), png).unwrap();
+}
+
+#[test]
+fn every_page_is_drawn_light_dark_and_narrow() {
+    for id in PAGES {
+        for (name, dark, size) in [
+            ("light", false, WIDE),
+            ("dark", true, WIDE),
+            ("narrow", false, NARROW),
+        ] {
+            let mut rt = open(id, dark, size);
+            picture(&mut rt, size, &format!("{id}-{name}"));
+        }
+    }
+}
+
+#[test]
+fn a_network_takes_another_size_and_arrangement() {
+    let mut rt = open("networks", false, WIDE);
+    assert!(tree(&rt).contains("120"));
+    click(&mut rt, "networks/size/1");
+    click(&mut rt, "networks/way/1");
+    assert!(tree(&rt).contains("600"));
+    picture(&mut rt, WIDE, "networks-600-layers");
+}
+
+#[test]
+fn the_people_open_and_close() {
+    let mut rt = open("tree-diagram", false, WIDE);
+    assert!(!tree(&rt).contains("Mia Yilmaz"));
+    click(&mut rt, "tree/fold/eva");
+    assert!(tree(&rt).contains("Mia Yilmaz"));
+    assert_eq!(said(&rt, "tree/said"), "Opened: Eva Lind");
+    click(&mut rt, "tree/way/1");
+    picture(&mut rt, WIDE, "tree-diagram-right");
+}
+
+#[test]
+fn a_new_report_changes_the_systems() {
+    let mut rt = open("topology", false, WIDE);
+    assert!(tree(&rt).contains("Disk is full"));
+    click(&mut rt, "topology/report/0");
+    assert!(!tree(&rt).contains("Disk is full"));
+}
+
+#[test]
+fn a_step_is_added_and_taken_back() {
+    let mut rt = open("node-editor", false, WIDE);
+    click(&mut rt, "editor/add/text");
+    assert_eq!(said(&rt, "editor/said"), "Added 1 node");
+    picture(&mut rt, WIDE, "node-editor-added");
+    click(&mut rt, "editor/undo");
+    assert_eq!(said(&rt, "editor/said"), "Undone");
+}

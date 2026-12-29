@@ -387,6 +387,9 @@ fn whole(state: &Gallery, cx: &mut Cx<Gallery>, k: &Kit, page: Page, room: f32) 
         Page::ImageEditing => super::viewers::editor_page(state, k),
         Page::FileManager => super::file_manager::page(state, k),
         Page::Paged => super::viewers::offer_page(state, k),
+        Page::Networks | Page::Hierarchy | Page::Topology | Page::NodeEditor => {
+            super::graphs::page(state, k, page)
+        }
         Page::Docking => super::docking::page(state, k),
         Page::Notifications => super::notices::notifications(state, k),
         Page::Activity => super::notices::activity(state, k),

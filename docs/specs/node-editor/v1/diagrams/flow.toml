@@ -1,0 +1,45 @@
+[[node]]
+id = "user"
+name = "User changes the graph"
+column = 0
+row = 0
+role = "person"
+type = "person"
+
+[[node]]
+id = "host"
+name = "Application accepts it?"
+column = 1
+row = 0
+role = "decision"
+source = "NED-026"
+
+[[node]]
+id = "step"
+name = "A step that can be undone"
+column = 2
+row = 0
+new = true
+source = "NED-020"
+
+[[node]]
+id = "back"
+name = "View goes back"
+column = 1
+row = 1
+source = "NED-026"
+
+[[link]]
+from = "user"
+to = "host"
+text = "proposal"
+
+[[link]]
+from = "host"
+to = "step"
+text = "yes"
+
+[[link]]
+from = "host"
+to = "back"
+text = "no"

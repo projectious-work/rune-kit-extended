@@ -1,0 +1,29 @@
+# Interface catalog of network-layouts (feature v1). All items are additive.
+catalog_version = 1
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v7/interfaces.toml"
+feature = "node-editor"
+
+[model_graph]
+direction = "Direction::{Right (default), Down}"
+arrangement = "Arrangement::{Layers(Direction), Forces, Circle, Rings}, non_exhaustive"
+arrange = "arrange(Arrangement, sizes: &[[f32; 2]], links: &[[usize; 2]], gap: [f32; 2]) -> Result<Arranged, ModelError>"
+arranged = "Arranged: places() -> &[[f32; 2]], ways() -> &[Vec<[f32; 2]>], size() -> [f32; 2]"
+work = "ArrangeWork::new(as arrange) -> Result<_, ModelError>: advance(steps) -> bool, finish() -> Arranged"
+node = "NetworkNode::new(id, name): group(name), weight(f32), id(), name(), group_name()"
+network = "Network::new(Vec<NetworkNode>, &[(Id, Id)], Arrangement) -> Result<_, ModelError>, prepare(as new) -> Result<NetworkWork, ModelError>; nodes(), links(), groups(), group_of(at), position(&Id), neighbours(at), directions(at, other) -> [bool; 2], middle(at), width(at), size(), way(link), at(point, slack), beside(from, axis, back), find(&str)"
+network_work = "NetworkWork: advance(steps) -> bool, finish() -> Network"
+
+[errors]
+codes = ["duplicate_id", "unknown_id", "non_finite", "invalid_domain", "limit_exceeded"]
+
+[limits]
+nodes = "MOST_ARRANGED_NODES = 10_000"
+links = "MOST_ARRANGED_LINKS = 40_000"
+
+[view_graph]
+state = "NetworkMapState::new(key): set_network(Network), network(), selected(), select(Option<&Id>), scale(), set_overview(Option<bool>), set_query(text)"
+view = "NetworkMapView::new(label, fn(&S) -> &NetworkMapState, fn(&mut S) -> &mut NetworkMapState): on_event(..), list(bool), data(Loadable<()>), build(&S, &Kit) -> El"
+event = "NetworkMapEvent::{Selected(Option<Id>), Activated(Id)}, non_exhaustive"
+
+[element_keys]
+keys = "<key>/query, /groups, /group/<n>, /zoom, /scale, /overview, /overview-toggle, /list, /entry/<n>, /summary"

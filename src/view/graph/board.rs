@@ -1,0 +1,465 @@
+//! The pane that large networks, tree diagrams and topologies share: it zooms and pans, says what a
+//! tap hit and shows an overview map. It draws anew at each step, so that only what is near is built.
+
+use std::cell::Cell;
+use std::rc::Rc;
+
+use rune::{Color, Cursor, Drag, El, Phase, Tx, TxHandler, el, row};
+use rune_kit::zoom_pan::{DRAG_THRESHOLD, ZoomPan, ZoomPanGeom, ZoomPanView};
+use rune_kit::{IconButton, Kit, glyphs};
+
+use super::pane::{self, MAX_SCALE, MIN_SCALE, Move};
+use crate::view::messages::GraphMessages;
+use crate::view::render::{Mark, Roll, marks, rolled};
+use crate::view::tokens::{GraphTokens, measures};
+
+/// The most nodes that the overview map draws.
+const OVERVIEW: usize = 2_000;
+
+/// How a drawing is looked at.
+#[derive(Debug, Default)]
+pub(super) struct Board {
+    zoom: ZoomPan,
+    /// The view when a drag began, how far the pointer had moved, and whether it pans.
+    drag: Option<(ZoomPanView, [f32; 2], bool)>,
+    /// Whether the overview map shows; without a word of the user, where it helps.
+    overview: Option<bool>,
+    /// Whether the user has zoomed or moved, or asked for all of it.
+    touched: bool,
+    /// How far the look is moved: the first one until the user moves it, and later ones where the pane
+    /// has another size.
+    shift: Cell<[f32; 2]>,
+    /// The size of the pane for which the user chose the look; none where all of it shows.
+    anchor: Option<[f32; 2]>,
+}
+
+/// The first look at a drawing that would be too small to read if all of it was in the pane.
+#[derive(Clone, Copy, Debug)]
+pub(super) struct Start {
+    /// The least scale of the first look.
+    pub(super) least: f32,
+    /// The point of the content that it brings towards the middle.
+    pub(super) toward: [f32; 2],
+}
+
+/// A press on the pane that did not move it, in points of the content.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) struct Tap {
+    pub(super) at: [f32; 2],
+    /// Whether it is the second one of a double click.
+    pub(super) twice: bool,
+}
+
+/// The least scale of a first look at cards, by the width of the pane: on a phone they are read from
+/// nearer.
+pub(super) fn least(viewport: [f32; 2], kit: &Kit) -> f32 {
+    if viewport[0] >= measures(kit).size.touch * 12.0 {
+        0.5
+    } else {
+        0.8
+    }
+}
+
+/// How handlers reach the board in the state of the host.
+pub(super) type Reach<S> = Rc<dyn Fn(&mut S) -> &mut Board>;
+
+impl Board {
+    /// Forgets how the drawing was looked at: it starts again.
+    pub(super) fn forget(&mut self) {
+        self.zoom = ZoomPan::new();
+        self.touched = false;
+        self.shift.set([0.0; 2]);
+        self.anchor = None;
+    }
+
+    pub(super) fn scale(&self) -> f32 {
+        self.zoom.scale()
+    }
+
+    /// Makes the first look one that the user can change: the same place and scale.
+    fn take(&mut self, tx: &mut Tx) {
+        if self.touched {
+            if self.shift.get() != [0.0; 2] {
+                self.hold(tx);
+            }
+            return;
+        }
+        self.touched = true;
+        self.hold(tx);
+        let geom = self.zoom.geom();
+        self.zoom.measure(ZoomPanGeom {
+            min_scale: MIN_SCALE,
+            ..geom
+        });
+    }
+
+    pub(super) fn step(&mut self, step: Move, tx: &mut Tx) {
+        self.take(tx);
+        pane::apply(&mut self.zoom, step, tx);
+        self.anchor = (step != Move::Fit).then(|| self.zoom.geom().viewport);
+    }
+
+    /// Takes the sizes of this build.
+    pub(super) fn measure(
+        &self,
+        content: [f32; 2],
+        viewport: [f32; 2],
+        padding: f32,
+        start: Option<Start>,
+    ) {
+        let start = start.filter(|_| !self.touched);
+        let content = content.map(|v| v.max(1.0));
+        let (scale, _) = self.zoom.measure(ZoomPanGeom {
+            content,
+            viewport,
+            padding,
+            min_scale: start.map_or(MIN_SCALE, |s| s.least),
+            max_scale: MAX_SCALE,
+            grows: false,
+            ..ZoomPanGeom::default()
+        });
+        // Rune holds the middle of the pane. When a list below it grows, the drawing must not move.
+        let moved = self.anchor.map_or([0.0; 2], |before| {
+            [0, 1].map(|i| (before[i] - viewport[i]) / 2.0)
+        });
+        self.shift.set(moved);
+        if let Some(start) = start {
+            let here = self.zoom.to_viewport(start.toward);
+            self.shift.set([0, 1].map(|i| {
+                let most = (content[i] * scale + 2.0 * padding - viewport[i]).max(0.0) / 2.0;
+                (viewport[i] / 2.0 - here[i]).clamp(-most, most)
+            }));
+        }
+    }
+
+    /// Where a point of the content is in the pane.
+    pub(super) fn place(&self, at: [f32; 2]) -> [f32; 2] {
+        let [x, y] = self.shift.get();
+        let at = self.zoom.to_viewport(at);
+        [at[0] + x, at[1] + y]
+    }
+
+    /// Which point of the content is there in the pane.
+    pub(super) fn content(&self, at: [f32; 2]) -> [f32; 2] {
+        let [x, y] = self.shift.get();
+        self.zoom.to_content([at[0] - x, at[1] - y])
+    }
+
+    /// The point of the content in the middle of the pane.
+    pub(super) fn middle(&self) -> [f32; 2] {
+        self.content(self.zoom.geom().viewport.map(|v| v / 2.0))
+    }
+
+    /// The part of the content that the pane shows, as `[left, top, right, bottom]`.
+    pub(super) fn visible(&self) -> [f32; 4] {
+        let [x0, y0] = self.content([0.0, 0.0]);
+        let [x1, y1] = self.content(self.zoom.geom().viewport);
+        [x0, y0, x1, y1]
+    }
+
+    /// Pans so that a box of the content shows, if it does not.
+    pub(super) fn reveal(&mut self, [x, y, w, h]: [f32; 4], tx: &mut Tx) {
+        let viewport = self.zoom.geom().viewport;
+        if viewport[0] <= 0.0 {
+            return;
+        }
+        let low = self.place([x, y]);
+        let high = self.place([x + w, y + h]);
+        let delta = [0, 1].map(|i| {
+            if high[i] - low[i] > viewport[i] {
+                (viewport[i] - high[i] - low[i]) / 2.0
+            } else if low[i] < 0.0 || high[i] > viewport[i] {
+                // Into the middle, so that what is around it shows too.
+                (viewport[i] - high[i] - low[i]) / 2.0
+            } else {
+                0.0
+            }
+        });
+        if delta != [0.0; 2] {
+            self.take(tx);
+            self.zoom.pan_by(delta, tx);
+        }
+    }
+
+    /// Brings a point of the content to the middle of the pane.
+    fn center(&mut self, at: [f32; 2], tx: &mut Tx) {
+        self.take(tx);
+        let viewport = self.zoom.geom().viewport;
+        let here = self.place(at);
+        let delta = [0, 1].map(|i| viewport[i] / 2.0 - here[i]);
+        self.zoom.pan_by(delta, tx);
+    }
+
+    /// Keeps the scale and what is in the pane, also where the content changes its size.
+    pub(super) fn still(&mut self, tx: &mut Tx) {
+        if !self.touched {
+            self.take(tx);
+        } else if self.anchor.is_none() {
+            self.hold(tx);
+        }
+    }
+
+    fn hold(&mut self, tx: &mut Tx) {
+        let (scale, [x, y]) = self.zoom.resolved();
+        let shift = self.shift.replace([0.0; 2]);
+        let pan = [x + shift[0], y + shift[1]];
+        self.zoom.set_view(ZoomPanView::Held { scale, pan }, tx);
+        self.anchor = Some(self.zoom.geom().viewport);
+    }
+
+    /// Takes the new size of the content, and pans so that its point `at` is there in the pane.
+    pub(super) fn pin(&mut self, content: [f32; 2], at: [f32; 2], there: [f32; 2], tx: &mut Tx) {
+        let geom = self.zoom.geom();
+        self.measure(content, geom.viewport, geom.padding, None);
+        let here = self.place(at);
+        self.zoom
+            .pan_by([there[0] - here[0], there[1] - here[1]], tx);
+    }
+
+    fn roll(&mut self, roll: Roll, tx: &mut Tx) {
+        self.take(tx);
+        match roll {
+            Roll::Pan(by) => {
+                self.zoom.pan_by(by, tx);
+            }
+            Roll::Zoom(factor, at) => self.zoom.zoom_at(self.zoom.scale() * factor, at, tx),
+        }
+    }
+
+    /// Follows a drag on the pane, and says where it was only a press.
+    pub(super) fn drag(&mut self, drag: &Drag, tx: &mut Tx) -> Option<Tap> {
+        match drag.phase {
+            Phase::Down => self.drag = Some((self.zoom.view(), [0.0; 2], false)),
+            Phase::Move => {
+                let (from, last, panning) = self.drag?;
+                let travel = [drag.dx, drag.dy];
+                if panning || travel[0].hypot(travel[1]) >= DRAG_THRESHOLD {
+                    self.take(tx);
+                    let by = [travel[0] - last[0], travel[1] - last[1]];
+                    self.zoom.pan_by(by, tx);
+                    self.drag = Some((from, travel, true));
+                }
+            }
+            Phase::Up => {
+                let (from, _, panning) = self.drag.take()?;
+                if drag.cancelled() {
+                    if panning {
+                        self.zoom.set_view(from, tx);
+                    }
+                } else if !panning {
+                    return Some(Tap {
+                        at: self.content([drag.x, drag.y]),
+                        twice: drag.clicks == 2,
+                    });
+                }
+            }
+        }
+        None
+    }
+
+    /// Whether the overview map shows in this build.
+    pub(super) fn overview_shows(&self, kit: &Kit) -> bool {
+        let room = self.zoom.geom().viewport[0] >= measures(kit).size.touch * 12.0;
+        // Whether something lies outside; rounding must not count.
+        let [_, _, w, h] = self.zoom.content_rect();
+        let [across, down] = self.zoom.geom().viewport;
+        self.overview.unwrap_or(room && (w > across || h > down))
+    }
+
+    /// Shows the overview map, hides it, or leaves it to the room and the scale.
+    pub(super) fn set_overview(&mut self, shows: Option<bool>) {
+        self.overview = shows;
+    }
+}
+
+/// The pane `key`, which zooms and pans and gives itself the keys when it is pressed.
+pub(super) fn pane<S: 'static>(
+    key: &str,
+    label: String,
+    board: &Board,
+    reach: &Reach<S>,
+    tapped: impl Fn(&mut S, Tap, &mut Tx) + 'static,
+) -> El {
+    let (drags, rolls, own) = (Rc::clone(reach), Rc::clone(reach), key.to_owned());
+    let pans = board.drag.is_some_and(|(_, _, panning)| panning);
+    let pane = el()
+        .key(key.to_owned())
+        .role("group")
+        .label(label)
+        .w_full()
+        .grow(1.0)
+        .min_h(0.0)
+        .clip_soft(0.0)
+        .focusable(true)
+        .cursor(if pans {
+            Cursor::Grabbing
+        } else {
+            Cursor::Default
+        })
+        .on_drag(move |s: &mut S, drag, tx| {
+            if drag.phase == Phase::Down {
+                tx.focus(own.clone(), false);
+            }
+            if let Some(tap) = drags(s).drag(drag, tx) {
+                tapped(s, tap, tx);
+            }
+        });
+    rolled(pane, move |s: &mut S, roll, tx| rolls(s).roll(roll, tx))
+}
+
+/// The buttons that zoom, and the one that shows the overview map.
+pub(super) fn bar<S: 'static>(key: &str, board: &Board, reach: &Reach<S>, kit: &Kit) -> El {
+    let shows = board.overview_shows(kit);
+    let press = |step: Move| {
+        let reach = Rc::clone(reach);
+        TxHandler::new(move |s: &mut S, tx: &mut Tx| reach(s).step(step, tx))
+    };
+    let turns = Rc::clone(reach);
+    row()
+        .flex_wrap()
+        .items_center()
+        .gap(measures(kit).space.related)
+        .child(pane::toolbar(key, board.scale(), kit, &press))
+        .child(overview_button(
+            key,
+            shows,
+            TxHandler::new(move |s: &mut S, tx: &mut Tx| {
+                turns(s).set_overview(Some(!shows));
+                tx.instant();
+            }),
+            kit,
+        ))
+}
+
+/// The button that shows the overview map or hides it.
+pub(super) fn overview_button(key: &str, shows: bool, press: TxHandler, kit: &Kit) -> El {
+    let words = kit.ext::<GraphMessages>();
+    IconButton::new(&glyphs::EYE)
+        .help(words.overview.clone())
+        .pressed(shows)
+        .press_on_return(true)
+        .on_press(press)
+        .build(kit)
+        .key(format!("{key}/overview-toggle"))
+        .label(words.overview.clone())
+}
+
+/// The content at its natural size, drawn at the scale and place of the board.
+pub(super) fn scaled(board: &Board, size: [f32; 2], children: Vec<El>) -> El {
+    let [x, y] = board.place([0.0; 2]);
+    el().absolute(x, y)
+        .size(size[0].max(1.0), size[1].max(1.0))
+        .origin(0.0, 0.0)
+        .scale(board.scale())
+        .children(children)
+}
+
+/// Whether two boxes `[left, top, right, bottom]` touch.
+pub(super) fn touch(a: [f32; 4], b: [f32; 4]) -> bool {
+    a[0] <= b[2] && b[0] <= a[2] && a[1] <= b[3] && b[1] <= a[3]
+}
+
+/// The overview map of a board: the nodes as small boxes, and what the pane shows of them. A press or
+/// drag moves the pane there.
+pub(super) fn overview<S: 'static>(
+    key: &str,
+    board: &Board,
+    content: [f32; 2],
+    nodes: impl ExactSizeIterator<Item = ([f32; 4], Color)>,
+    reach: &Reach<S>,
+    kit: &Kit,
+) -> El {
+    let look = Overview {
+        viewport: board.zoom.geom().viewport,
+        visible: board.visible(),
+        content: [0.0, 0.0, content[0], content[1]],
+    };
+    let reach = Rc::clone(reach);
+    let center = move |s: &mut S, at, tx: &mut Tx| reach(s).center(at, tx);
+    overview_map(key, look, nodes, center, kit)
+}
+
+/// What an overview map is made from.
+#[derive(Clone, Copy, Debug)]
+pub(super) struct Overview {
+    /// The size of the pane.
+    pub(super) viewport: [f32; 2],
+    /// What the pane shows, as `[left, top, right, bottom]` of the content.
+    pub(super) visible: [f32; 4],
+    /// All of the content, as `[left, top, width, height]`.
+    pub(super) content: [f32; 4],
+}
+
+/// The overview map; `center` brings a point of the content to the middle of the pane.
+pub(super) fn overview_map<S: 'static>(
+    key: &str,
+    look: Overview,
+    nodes: impl ExactSizeIterator<Item = ([f32; 4], Color)>,
+    center: impl Fn(&mut S, [f32; 2], &mut Tx) + 'static,
+    kit: &Kit,
+) -> El {
+    let layout = measures(kit);
+    let viewport = look.viewport;
+    let (tokens, touch) = (kit.ext::<GraphTokens>(), layout.size.touch);
+    let most = [
+        (touch * 4.0).min(viewport[0] / 2.0),
+        (touch * 3.0).min(viewport[1] / 2.0),
+    ];
+    let [left, top, w, h] = look.content;
+    let content = [w, h].map(|v| v.max(1.0));
+    let scale = (most[0] / content[0]).min(most[1] / content[1]);
+    let size = content.map(|v| (v * scale).max(layout.size.row));
+    let least = layout.shape.line;
+    let every = nodes.len().div_ceil(OVERVIEW).max(1);
+    let mut drawn: Vec<Mark> = nodes
+        .step_by(every)
+        .map(|([x, y, w, h], color)| {
+            let side = [w, h].map(|v| (v * scale).max(least));
+            let at = [(x - left) * scale, (y - top) * scale];
+            Mark::Filled([at[0], at[1], side[0], side[1]], 0.0, color)
+        })
+        .collect();
+    let [x0, y0, x1, y1] = look.visible;
+    let line = layout.shape.line_strong;
+    let within = |v: f32, i: usize| v.clamp(line / 2.0, size[i] - line / 2.0);
+    let low = [
+        within((x0 - left) * scale, 0),
+        within((y0 - top) * scale, 1),
+    ];
+    let high = [
+        within((x1 - left) * scale, 0),
+        within((y1 - top) * scale, 1),
+    ];
+    let part = [
+        low[0],
+        low[1],
+        (high[0] - low[0]).max(line),
+        (high[1] - low[1]).max(line),
+    ];
+    drawn.push(Mark::Frame(part, line, tokens.highlight));
+    let margin = layout.space.related;
+    let words = kit.ext::<GraphMessages>();
+    el().key(format!("{key}/overview"))
+        .role("img")
+        .label(words.overview.clone())
+        .absolute(
+            viewport[0] - size[0] - 2.0 * margin,
+            viewport[1] - size[1] - 2.0 * margin,
+        )
+        .size(size[0] + margin, size[1] + margin)
+        .radius(layout.shape.control)
+        .fill(kit.c.bg_base)
+        .border(layout.shape.line, kit.c.border_muted)
+        .cursor(Cursor::Pointer)
+        .on_drag(move |s: &mut S, drag, tx| {
+            let at = [drag.x, drag.y].map(|v| (v - margin / 2.0) / scale);
+            if drag.phase != Phase::Up {
+                center(s, [at[0] + left, at[1] + top], tx);
+            }
+        })
+        .child(
+            el().absolute(margin / 2.0, margin / 2.0)
+                .size(size[0], size[1])
+                .child(marks(format!("{key}/overview/drawing"), drawn)),
+        )
+}

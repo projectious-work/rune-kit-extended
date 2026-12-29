@@ -1,0 +1,37 @@
+slug = "topology-view"
+kind = "feature"
+version = 1
+status = "draft"
+basis = ["rune-kit-extended-architecture@v7"]
+roadmap = ["F-91"]
+
+[answers]
+figures = false
+options = false
+plan = false
+concept = true
+incident = false
+running = true
+architecture = "One more component inside the library."
+module = "It stands in the modules for graphs that the architecture names."
+network = "The library opens no connection."
+data = "Nothing is stored; all data stay with the application."
+process = true
+messages = "Only the application and the component talk to each other."
+code = false
+breaking = true
+costs = false
+
+[[view]]
+kind = "screen"
+title = "The systems of a shop while its database fails"
+caption = "The view starts at the system with the worst state; below stand all problems."
+alt = "Boxes for groups of systems, with the systems as cards in them. Orders has a red edge and the words Failed and Disk is full. A red line with a sign leads to it. Below stand five problems as a list."
+file = "design/page.png"
+
+[[view]]
+kind = "flow"
+title = "How a new report reaches the screen"
+caption = "The view stays where it is; only states change."
+alt = "The application hands over a new report. The states of systems and groups change, the view stays in place, and the user opens a problem from the list."
+file = "diagrams/flow.toml"

@@ -31,6 +31,7 @@ mod export;
 mod file_manager;
 mod files;
 mod folio;
+mod graphs;
 mod inputs;
 mod inspector;
 mod kit;
@@ -193,6 +194,7 @@ pub struct Gallery {
     inputs: inputs::Inputs,
     entries: entries::Entries,
     diagrams: diagrams::Diagrams,
+    graphs: graphs::Graphs,
     docking: Option<docking::Desk>,
     news: notices::News,
     planning: planning::Planning,
@@ -279,6 +281,7 @@ impl Gallery {
             inputs: inputs::Inputs::new(),
             entries: entries::Entries::new(),
             diagrams: diagrams::Diagrams::new(),
+            graphs: graphs::Graphs::default(),
             docking: docking::Desk::new(),
             news: notices::News::new(),
             workbench: Workbench::new(),
@@ -348,6 +351,7 @@ impl Gallery {
         if page != self.page {
             self.page = page;
             self.planning.show(page);
+            self.graphs.open(page);
             if page == Page::Network
                 && let (Some(network), Some(project)) = (&mut self.network, self.benches.project())
             {
