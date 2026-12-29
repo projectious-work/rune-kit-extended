@@ -70,6 +70,7 @@ pub(in crate::view) fn story_docking(kit: &Kit) -> El {
     for (id, title, _) in PANELS {
         docking = docking.title(Id::new(id), title);
     }
+    docking.measures = false;
     let docking = docking.build(&state, kit, &mut Vec::new());
     col().size(VIEW[0], VIEW[1]).child(docking.inert())
 }

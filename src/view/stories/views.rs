@@ -45,7 +45,7 @@ pub(super) fn stories() -> Vec<Story> {
     #[cfg(feature = "workbench")]
     all.push(Story {
         states: &["two docked groups", "one floating", "one closed"],
-        expected: &[("group", "Workspace"), ("tabpanel", "Editor")],
+        expected: &[("group", "Workspace"), ("tab-panel", "Editor")],
         ..story(
             "workbench.docking.tabs",
             "Docking",

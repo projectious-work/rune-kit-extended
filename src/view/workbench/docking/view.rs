@@ -66,6 +66,8 @@ pub struct Docking<'a, S> {
     titles: BTreeMap<Id, String>,
     pub(super) icons: BTreeMap<Id, &'static Icon>,
     pub(super) windows: bool,
+    /// Whether the area learns its size. A story has a fixed one and no host with this state.
+    pub(super) measures: bool,
     pub(super) content: Content<'a>,
 }
 
@@ -88,6 +90,7 @@ impl<'a, S: 'static> Docking<'a, S> {
             titles: BTreeMap::new(),
             icons: BTreeMap::new(),
             windows: false,
+            measures: true,
             content: Box::new(content),
         }
     }
@@ -148,15 +151,17 @@ impl<'a, S: 'static> Docking<'a, S> {
             None => self.wide(kit, state, &key, layer),
         };
         let measured = self.link.clone();
-        let body = el()
+        let mut body = el()
             .key(format!("{key}/area"))
             .grow(1.0)
             .min_h(0.0)
             .self_stretch()
-            .on_layout_tx(move |s: &mut S, [_, _, width, height], _| {
-                (measured.get_mut)(s).area = Some([width, height]);
-            })
             .child(body);
+        if self.measures {
+            body = body.on_layout_tx(move |s: &mut S, [_, _, width, height], _| {
+                (measured.get_mut)(s).area = Some([width, height]);
+            });
+        }
         let (hover, finger, escape) = (self.link.clone(), self.link.clone(), self.link.clone());
         let all_shown = kit.ext::<WorkbenchMessages>().docking_all_shown.clone();
         col()

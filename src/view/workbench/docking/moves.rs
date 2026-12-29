@@ -164,7 +164,8 @@ impl DockingLayout {
         }
     }
 
-    pub(super) fn find(&self, id: GroupId) -> Option<&PanelGroup> {
+    /// The group with this identity, wherever it stands.
+    pub fn find(&self, id: GroupId) -> Option<&PanelGroup> {
         self.groups().into_iter().find(|g| g.id == id)
     }
 
