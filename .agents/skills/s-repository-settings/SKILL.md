@@ -1,6 +1,6 @@
 ---
 name: s-repository-settings
-description: Repository settings and application profiles. Use when writing standards.toml (profiles, overlays, languages, exceptions, approval, tickets) or deciding which standards apply to a repository. Not for [agents] (s-agent-building) or application configuration (s-application-engineering).
+description: Repository settings: standards.toml (profiles, overlays, languages, exceptions, approval, tickets) and which standards apply to a repository. Not for [agents] (s-agent-building) or application configuration (s-application-engineering).
 ---
 
 # s-repository-settings

@@ -120,6 +120,34 @@ Feature flags are tested in both states; that rule is owned by the
   An agent that cannot run the application says so; it does not claim the
   change works.
 
+### Review of a code change
+
+A security review follows its own steps (`SEC-020`) and keeps every finding
+(`SEC-024`). For every other review of a code change:
+
+- **VER-048** The review SHOULD account for each changed file. The list comes from
+  git, not from the reviewer:
+  `git diff --name-status --no-renames --ignore-submodules=none <base>...<head>`.
+  Each file ends as reviewed, or as skipped with a reason, such as "generated from X".
+  The result names the reviewed commit and the counts. A long change is read in groups
+  of files that belong together.
+  - The command `change-review --base <ref>` of `.standards/standards.py` prints this
+    list as a record to fill in, with room for findings, questions, and changed behavior.
+    With `--check <record>` it fails while a file has no answer. Reviewers SHOULD use it.
+  - The record goes with the proof of the pull request (`VER-014`) and is not committed.
+    After a fix, `--base` can name the last reviewed commit.
+- **VER-049** The reviewer SHOULD also read what the diff does not show: the callers of
+  each function whose signature, result, or behavior changed, and the tests that cover
+  it.
+- **VER-050** A finding SHOULD name the place and a concrete case: which input or state
+  leads to which wrong result. A doubt without a case is written as a question and
+  blocks nothing.
+- **VER-051** Where findings are checked a second time, by an agent or a person, one
+  SHOULD be dropped only when it is refuted, with the reason. "Not confirmed" keeps it:
+  a wrong finding costs a minute, and a lost one is never seen again.
+- **VER-052** The review SHOULD list changed behavior that users or callers notice
+  apart from the findings, with before and after, also when the change is intended.
+
 ## Verification gates
 
 ### Local fast
@@ -264,9 +292,9 @@ product, or implementation language is required.
 
 ## Agent briefing
 
-> Review the proof, not the diff: every change carries its evidence (commands
-> and results, screenshots or recordings for UI); for UI, drive the running
-> app. All gates run locally (no CI); a gate that checked nothing fails. Property-based tests for large input
-> spaces; feature flags tested in both states. Select checks by application profile
-> and change risk, verify exact candidate artifacts, and independently verify
-> what was published.
+> Review the proof, not the diff: every change carries its evidence (commands and results,
+> screenshots for UI); for UI, drive the running app. Code review: each changed file from git
+> reviewed or skipped with a reason; findings name a concrete case (`VER-048`). All gates run locally
+> (no CI); a gate that checked nothing fails. Property-based tests for large input spaces; feature
+> flags tested in both states. Select checks by profile and risk, verify exact candidate artifacts,
+> then what was published.

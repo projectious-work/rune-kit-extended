@@ -25,14 +25,12 @@ python3 - docs-site/package-lock.json <<'PYTHON' || status=1
 import json, re, sys
 
 PERMISSIVE = {
-    "0BSD", "Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "BSL-1.0", "CC0-1.0", "ISC", "MIT",
-    "PSF-2.0", "Unicode-3.0", "Zlib",
+    "0BSD", "Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "BSL-1.0", "BlueOak-1.0.0",
+    "CC0-1.0", "ISC", "MIT", "PSF-2.0", "Unicode-3.0", "Unicode-DFS-2016", "Unlicense", "Zlib",
 }
 # (package name, license in the lock file, review). None: the lock file names no license.
 REVIEWED = [
     (r"lightningcss(-.+)?", "MPL-2.0", "runs in the Tailwind CLI when the site is built; unmodified, not published"),
-    (r"graceful-fs", "BlueOak-1.0.0", "permissive; runs when the site is built, not published"),
-    (r"robust-predicates", "Unlicense", "public domain dedication; part of the published mermaid.min.js"),
     (r"khroma", None, "MIT by its file `license`; part of the published mermaid.min.js"),
 ]
 
