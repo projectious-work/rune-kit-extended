@@ -2,7 +2,7 @@ slug = "diagram-view"
 kind = "feature"
 version = 1
 status = "draft"
-basis = ["rune-kit-extended-architecture@v4"]
+basis = ["rune-kit-extended-architecture@v5"]
 roadmap = ["F-23"]
 
 [answers]

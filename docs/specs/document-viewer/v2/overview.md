@@ -1,6 +1,6 @@
 # document-viewer: overview (feature, v2)
 
-Basis: `rune-kit-extended-architecture@v4`. Roadmap: F-09.
+Basis: `rune-kit-extended-architecture@v5`. Roadmap: F-09.
 
 ## Goal
 

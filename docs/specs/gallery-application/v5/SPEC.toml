@@ -1,0 +1,38 @@
+slug = "gallery-application"
+kind = "feature"
+version = 5
+status = "draft"
+supersedes = "gallery-application@v4"
+basis = ["rune-kit-extended-architecture@v5"]
+roadmap = ["F-44", "F-59", "F-61"]
+
+[answers]
+figures = true
+options = false
+plan = false
+concept = false
+incident = false
+running = false
+architecture = "The gallery uses the library as before."
+module = "The library gets no new part."
+network = "The library opens no connection."
+data = "The gallery stores nothing new."
+process = "Nothing runs in steps."
+messages = "No messages are exchanged."
+code = false
+breaking = "Existing pages and their addresses stay."
+costs = false
+
+[[view]]
+kind = "screen"
+title = "Board"
+caption = "A page that fills the window: what happened last stands above the cards."
+file = "design/board.png"
+alt = "The page Board with the columns To do, Doing with a limit of two and Done, and the navigation with the new pages."
+
+[[view]]
+kind = "screen"
+title = "Shares and flows"
+caption = "A page of examples: treemap, sunburst and Sankey diagram, each in a frame."
+file = "design/shares.png"
+alt = "The page Shares and flows with a treemap of spending by region and its toolbar."

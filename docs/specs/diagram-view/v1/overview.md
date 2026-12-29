@@ -1,6 +1,6 @@
 # diagram-view: overview (feature, v1)
 
-Basis: `rune-kit-extended-architecture@v4`. Roadmap: F-23.
+Basis: `rune-kit-extended-architecture@v5`. Roadmap: F-23.
 
 ## Goal
 

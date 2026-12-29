@@ -3,7 +3,7 @@ kind = "feature"
 version = 2
 status = "draft"
 supersedes = "document-viewer@v1"
-basis = ["rune-kit-extended-architecture@v4"]
+basis = ["rune-kit-extended-architecture@v5"]
 roadmap = ["F-09"]
 
 [answers]
