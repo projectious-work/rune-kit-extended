@@ -13,7 +13,8 @@ use super::words;
 use crate::model::base::{Id, Loadable};
 use crate::model::chart::Part;
 use crate::model::plot::PlotInput;
-use crate::view::charts::parts::{beside, button, card};
+use crate::view::charts::head::{Tool, bar, head, tool};
+use crate::view::charts::parts::{beside, card};
 use crate::view::charts::table::{data_row, frame as table_frame, header_row};
 use crate::view::messages::{Messages, fill};
 use crate::view::patterns::{BreadcrumbEvent, Breadcrumbs, Crumb, loadable};
@@ -289,33 +290,40 @@ impl<S: 'static> HierarchyChart<S> {
 
     fn head(&self, state: &HierarchyState, kit: &Kit, live: bool) -> El {
         let messages = kit.ext::<Messages>();
-        let name = |n: &str| format!("{}/toolbar/{n}", state.key);
+        let chart = state.key.as_str();
         let (up, kind, table) = (self.link.clone(), self.link.clone(), self.link.clone());
-        let words = messages.clone().into_owned();
-        let (up, up_key) = button(&messages.net_up, name("up"), live, move |s: &mut S, tx| {
-            up.up(s, &words, tx);
-        });
-        let (kind, kind_key) = button(
-            &messages.net_sunburst,
-            name("sunburst"),
-            live,
-            move |s: &mut S, tx| kind.toggle_kind(s, tx),
-        );
-        let (table, table_key) = button(
-            &messages.chart_table,
-            name("table"),
-            live,
-            move |s: &mut S, tx| table.toggle_table(s, tx),
-        );
+        let words = messages.into_owned();
         let sunburst = state.kind() == HierarchyKind::Sunburst;
         let buttons = vec![
-            up.disabled(state.focus().is_none()).build(kit).key(up_key),
-            frame::toggle(kind, sunburst).build(kit).key(kind_key),
-            frame::toggle(table, state.shows_table())
-                .build(kit)
-                .key(table_key),
+            tool(
+                kit,
+                chart,
+                Tool::Up,
+                [live, state.focus().is_none()],
+                None,
+                move |s: &mut S, tx| {
+                    up.up(s, &words, tx);
+                },
+            ),
+            tool(
+                kit,
+                chart,
+                Tool::Sunburst,
+                [live, false],
+                Some(sunburst),
+                move |s: &mut S, tx| kind.toggle_kind(s, tx),
+            ),
+            tool(
+                kit,
+                chart,
+                Tool::Table,
+                [live, false],
+                Some(state.shows_table()),
+                move |s: &mut S, tx| table.toggle_table(s, tx),
+            ),
         ];
-        frame::head(&state.key, &state.title, kit, buttons)
+        let bar = bar(kit, chart, buttons);
+        head(kit, chart, Some(&state.title), Some(bar)).unwrap_or_else(el)
     }
 
     /// The path from all data to the focus.

@@ -9,8 +9,9 @@ use super::draw::{BANDS, drawn};
 use super::state::{FlowEvent, FlowState, Step};
 use crate::model::base::Loadable;
 use crate::model::plot::{PaintRole, PlotInput, Primitive};
-use crate::view::charts::chart::{AXIS_TITLES, LEGEND, TITLE, TOOLBAR, heading_font};
-use crate::view::charts::parts::{axis_title, beside, button, card};
+use crate::view::charts::chart::{AXIS_TITLES, LEGEND, TITLE, TOOLBAR};
+use crate::view::charts::head::{Tool, bar, head, tool};
+use crate::view::charts::parts::{axis_title, beside, card};
 use crate::view::charts::table::{data_row, frame, header_row};
 use crate::view::messages::{Messages, fill};
 use crate::view::patterns::loadable;
@@ -281,19 +282,9 @@ impl<S: 'static> FlowChart<S> {
             .title
             .clone()
             .unwrap_or_else(|| messages.delivery_flow_title.clone());
-        let mut children = Vec::new();
-        if room(TITLE) && !title.is_empty() {
-            children.push(
-                text(title.clone())
-                    .key(format!("{key}/title"))
-                    .font(heading_font(kit))
-                    .color(kit.c.text_base)
-                    .single_line(),
-            );
-        }
-        if room(TOOLBAR) {
-            children.push(self.toolbar_row(state, kit, live));
-        }
+        let bar = room(TOOLBAR).then(|| self.toolbar_row(state, kit, live));
+        let shown = room(TITLE).then_some(title.as_str());
+        let mut children: Vec<El> = head(kit, &key, shown, bar).into_iter().collect();
         if room(LEGEND) {
             children.push(legend(state, kit, &messages));
         }
@@ -305,21 +296,16 @@ impl<S: 'static> FlowChart<S> {
     }
 
     fn toolbar_row(&self, state: &FlowState, kit: &Kit, live: bool) -> El {
-        let messages = kit.ext::<Messages>();
         let show = self.link.clone();
-        let (toggle, key) = button(
-            &messages.chart_table,
-            format!("{}/toolbar/table", state.key),
-            live,
+        let toggle = tool(
+            kit,
+            &state.key,
+            Tool::Table,
+            [live, false],
+            Some(state.shows_table()),
             move |s: &mut S, tx| show.toggle_table(s, tx),
         );
-        row()
-            .key(format!("{}/toolbar", state.key))
-            .role("toolbar")
-            .label(messages.chart_toolbar.clone())
-            .padding(measures(kit).ring())
-            .gap(measures(kit).space.related)
-            .child(toggle.pressed(state.shows_table()).build(kit).key(key))
+        bar(kit, &state.key, vec![toggle])
     }
 
     /// The one tab stop of the chart: the plot with what lies on it, or the table.

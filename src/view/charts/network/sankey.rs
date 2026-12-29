@@ -12,7 +12,8 @@ use super::words::counted;
 use crate::model::base::Loadable;
 use crate::model::chart::{Amount, FlowSizes, NodeBox};
 use crate::model::plot::PlotInput;
-use crate::view::charts::parts::{beside, button, card};
+use crate::view::charts::head::{Tool, bar, head, tool};
+use crate::view::charts::parts::{beside, card};
 use crate::view::charts::table::{data_row, frame as table_frame, header_row};
 use crate::view::messages::{Messages, fill};
 use crate::view::patterns::loadable;
@@ -507,15 +508,17 @@ impl<S: 'static> SankeyChart<S> {
         }
         let messages = kit.ext::<Messages>();
         let show = self.link.clone();
-        let (toggle, toggle_key) = button(
-            &messages.chart_table,
-            format!("{key}/toolbar/table"),
-            live,
+        let toggle = tool(
+            kit,
+            &key,
+            Tool::Table,
+            [live, false],
+            Some(state.shows_table()),
             move |s: &mut S, tx| show.toggle_table(s, tx),
         );
-        let toggle = frame::toggle(toggle, state.shows_table()).build(kit);
+        let bar = bar(kit, &key, vec![toggle]);
         let mut children = vec![
-            frame::head(&key, &state.title, kit, vec![toggle.key(toggle_key)]),
+            head(kit, &key, Some(&state.title), Some(bar)).unwrap_or_else(el),
             self.plot_box(state, kit, live),
         ];
         let note = note(state, &messages);

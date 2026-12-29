@@ -1,11 +1,9 @@
-//! What both charts stand in: title, toolbar, the one tab stop with the drawing or the table, and
+//! What both charts stand in: the one tab stop with the drawing or the table, and
 //! the note below.
 
-use rune::{El, Key, Tx, col, row, text};
-use rune_kit::{Button, ButtonVariant, Kit};
+use rune::{El, Key, Tx, col, text};
+use rune_kit::Kit;
 
-use crate::view::charts::chart::heading_font;
-use crate::view::messages::Messages;
 use crate::view::render::clipped;
 use crate::view::tokens::{caption, measures};
 
@@ -19,44 +17,6 @@ pub(super) fn root(key: &str, kit: &Kit) -> El {
         .min_h(0.0)
         .gap(measures(kit).space.related);
     clipped(root, 0.0)
-}
-
-/// The title and, at the right end of its line, the toolbar.
-pub(in crate::view::charts) fn head(key: &str, title: &str, kit: &Kit, buttons: Vec<El>) -> El {
-    let messages = kit.ext::<Messages>();
-    let layout = measures(kit);
-    let title = text(title.to_owned())
-        .key(format!("{key}/title"))
-        .font(heading_font(kit))
-        .color(kit.c.text_base)
-        .single_line()
-        .truncate()
-        .grow(1.0)
-        .min_w(0.0);
-    let tools = row()
-        .key(format!("{key}/toolbar"))
-        .role("toolbar")
-        .label(messages.chart_toolbar.clone())
-        .padding(layout.ring())
-        .flex_wrap()
-        .gap(layout.space.related)
-        .children(buttons);
-    row()
-        .self_stretch()
-        .items_center()
-        .gap(layout.space.group)
-        .child(title)
-        .child(tools)
-}
-
-/// A button that stays down while something is on, which its look shows too.
-pub(super) fn toggle(button: Button, on: bool) -> Button {
-    let variant = if on {
-        ButtonVariant::Contrast
-    } else {
-        ButtonVariant::default()
-    };
-    button.pressed(on).variant(variant)
 }
 
 /// The box that takes the focus: with the drawing it is an application with keys of its own.
