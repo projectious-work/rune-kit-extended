@@ -163,5 +163,5 @@ fn broken_json_says_where() {
     click(&mut rt, "json-data/broken");
     assert!(tree(&rt).contains("The text is no JSON"));
     click(&mut rt, "json-data/log");
-    assert!(tree(&rt).contains("20,000"), "{}", tree(&rt));
+    assert!(tree(&rt).contains("List, 20000"), "{}", tree(&rt));
 }
