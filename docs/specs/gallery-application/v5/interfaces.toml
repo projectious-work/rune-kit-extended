@@ -22,7 +22,7 @@ requirements = ["GAL-009", "GAL-011", "GAL-012", "GAL-013"]
 # Beyond the crate's own Rune features, as target-specific development dependencies.
 [rune_features]
 # cpu-boot and png are needed to write the pictures of GAL-013 without a GPU.
-all = ["a11y-tree", "accessibility", "cpu-boot", "devtools", "embedded-fonts", "headless", "json", "png"]
+all = ["a11y-tree", "accessibility", "cpu-boot", "devtools", "embedded-fonts", "headless", "icc", "json", "png", "svg"]
 linux = ["x11"]
 macos = ["macos-media", "metal-backend"]
 web = ["web-browser", "web-video"]
