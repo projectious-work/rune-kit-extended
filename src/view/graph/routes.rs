@@ -105,9 +105,9 @@ impl Search<'_> {
             if low[0] >= high[0] || low[1] >= high[1] {
                 continue;
             }
-            let (nodes, _) = self.graph.near([low[0], low[1], high[0], high[1]]);
-            self.looks += nodes.len() + 1;
-            count += nodes.len();
+            let (nodes, looked) = self.graph.nodes_in([low[0], low[1], high[0], high[1]]);
+            self.looks += looked + 1;
+            count += nodes;
         }
         count
     }

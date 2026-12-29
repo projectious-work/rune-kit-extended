@@ -336,6 +336,16 @@ impl Graph {
         self.links.get(at).map(|l| GraphItem::Link(l.id.clone()))
     }
 
+    /// The nodes whose corner lies in `area`, and how many were looked at to find them.
+    pub(super) fn nodes_in(&self, area: [f32; 4]) -> (usize, usize) {
+        let found = self.node_tiles.query(area);
+        let inside = |&&n: &&usize| {
+            let [x, y] = self.nodes[n].at;
+            x <= area[2] && x >= area[0] && y <= area[3] && y >= area[1]
+        };
+        (found.iter().filter(inside).count(), found.len())
+    }
+
     /// The nodes whose corner lies in `area`, and the links whose box of corners touches it; the
     /// caller widens the area by the size of a node.
     pub(super) fn near(&self, area: [f32; 4]) -> (BTreeSet<usize>, BTreeSet<usize>) {
@@ -471,6 +481,28 @@ mod tests {
         }
         // a, link ab, link ac, c, its incoming ac, its source a, last c, before it b.
         assert_eq!(seen, ["a", "ab", "ac", "c", "ac", "a", "c", "b"]);
+    }
+
+    #[test]
+    fn dgm026_the_search_for_ways_counts_what_it_looks_at() {
+        // A link far across the graph touches the tiles of thousands of others.
+        let count = 2_500;
+        let place = |i: usize| [(i % 100) as f32 * 300.0, (i / 100) as f32 * 100.0];
+        let nodes: Vec<_> = (0..count)
+            .map(|i| GraphNode::new(format!("n{i}"), "n", place(i)))
+            .collect();
+        let links = (0..count * 3).map(|i| {
+            let (from, to) = (i % count, (i * 7_919 + 1) % count);
+            GraphLink::new(format!("l{i}"), format!("n{from}"), format!("n{to}"))
+        });
+        let graph = Graph::new(nodes, links.collect()).unwrap();
+        let area = [0.0, -90.0, 29_700.0, 10.0];
+        let (inside, looked) = graph.nodes_in(area);
+        assert_eq!(inside, graph.near(area).0.len());
+        // Of the 7,500 links none is looked at.
+        assert!(inside <= looked && looked <= count, "{inside} of {looked}");
+        // Uncounted looks made this take more than half a minute.
+        assert_eq!(graph.lines([200.0, 48.0], 12.0).len(), count * 3);
     }
 
     #[test]
