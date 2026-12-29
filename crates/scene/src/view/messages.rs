@@ -75,9 +75,9 @@ messages! {
     /// Cuts away the other side.
     section_turn: "Other side", "Andere Seite";
     /// Before the first place of a measurement.
-    measure_first: "Choose the first place", "Ersten Punkt wählen";
+    measure_first: "Press the first place, or choose an object and press Enter", "Ersten Punkt anklicken oder ein Objekt wählen und Enter drücken";
     /// Before the second place.
-    measure_second: "Choose the second place", "Zweiten Punkt wählen";
+    measure_second: "Press the second place, or choose an object and press Enter", "Zweiten Punkt anklicken oder ein Objekt wählen und Enter drücken";
     /// The result of a measurement.
     measured: "Distance {distance}; x {x}, y {y}, z {z}", "Abstand {distance}; x {x}, y {y}, z {z}";
     /// Before an object is chosen that can be moved.

@@ -10,6 +10,7 @@ use glam::{Affine3A, Mat4, Quat, Vec3};
 use serde_json::Value;
 
 use crate::error::SceneError;
+use crate::flat::MAX_OBJECTS;
 use crate::solid::{MAX_TRIANGLES, MAX_VERTICES, Mesh, Object3};
 use crate::tone::{Tone, srgb};
 use rune_kit_extended::model::base::Id;
@@ -122,7 +123,8 @@ pub fn load(
         return bad("it is not glTF 2.0");
     }
     if let Some(name) = list(&root, "extensionsRequired").first() {
-        return unsupported(name.as_str().unwrap_or("an extension"));
+        let name = name.as_str().unwrap_or("an extension");
+        return unsupported(name.chars().take(MAX_NAME).collect::<String>());
     }
     let mut left = limits.bytes - bytes.len();
     let mut buffers = Vec::new();
@@ -215,7 +217,8 @@ fn str_at<'a>(value: &'a Value, path: &[&str]) -> Option<&'a str> {
 
 /// `N` numbers of a list; `None` when they are not there or not numbers.
 fn floats<const N: usize>(value: &Value, name: &str) -> Option<[f32; N]> {
-    let list = value.get(name)?.as_array()?;
+    // Whole lists are not read, because many nodes can name a node with a long one.
+    let list = value.get(name)?.as_array().filter(|l| l.len() == N)?;
     let numbers: Option<Vec<f32>> = list.iter().map(|n| Some(n.as_f64()? as f32)).collect();
     numbers?.try_into().ok()
 }
@@ -280,7 +283,9 @@ impl File<'_> {
             .and_then(|n| n.checked_add(size * width))
             .and_then(|n| n.checked_add(start));
         let bytes = buffer.and_then(|b| b.get(from..from.checked_add(long)?));
-        let Some(bytes) = bytes.filter(|_| step > 0 && end.is_some_and(|end| end <= long)) else {
+        let Some(bytes) =
+            bytes.filter(|_| step >= size * width && end.is_some_and(|end| end <= long))
+        else {
             return bad("a mesh reaches beyond its bytes");
         };
         Ok(Numbers {
@@ -289,17 +294,6 @@ impl File<'_> {
             step,
             size,
         })
-    }
-
-    fn vectors(&self, at: usize) -> Result<Vec<[f32; 3]>, SceneError> {
-        let numbers = self.numbers(at, 3)?;
-        if numbers.size != 4 {
-            return unsupported("the kind of a number");
-        }
-        let read = |i, part| f32::from_bits(numbers.word(i, part));
-        Ok((0..numbers.count)
-            .map(|i| [read(i, 0), read(i, 1), read(i, 2)])
-            .collect())
     }
 
     /// The parts of a mesh, or nothing for lines and points.
@@ -320,23 +314,28 @@ impl File<'_> {
             let Some(positions) = place("POSITION") else {
                 return bad("a mesh has no places");
             };
-            let positions = self.vectors(positions)?;
-            // Many meshes may name the same bytes, so what they need together counts.
-            *read += positions.len().div_ceil(3);
+            let positions = self.numbers(positions, 3)?;
+            let normals = place("NORMAL").map(|at| self.numbers(at, 3)).transpose()?;
+            if normals.as_ref().is_some_and(|n| n.count != positions.count) {
+                return bad("a mesh needs one normal for each corner");
+            }
+            let corners = number(entry, "indices").map(|at| self.numbers(at, 1));
+            let corners = corners.transpose()?;
+            // Many meshes may name the same bytes, so what they need together counts, before it
+            // is read.
+            let count = corners.as_ref().map_or(positions.count, |c| c.count);
+            *read += positions.count.div_ceil(3) + count.div_ceil(3);
             if *read > limit {
                 let what = "triangles";
                 return Err(SceneError::TooMany { what, limit });
             }
-            let normals = place("NORMAL").map(|at| self.vectors(at)).transpose()?;
-            let corners: Vec<u32> = match number(entry, "indices") {
-                Some(at) => {
-                    let numbers = self.numbers(at, 1)?;
-                    (0..numbers.count).map(|i| numbers.word(i, 0)).collect()
-                }
-                None => (0..positions.len() as u32).collect(),
+            let normals = normals.map(|n| n.vectors()).transpose()?;
+            let corners: Vec<u32> = match corners {
+                Some(numbers) => (0..count).map(|i| numbers.word(i, 0)).collect(),
+                None => (0..count as u32).collect(),
             };
+            let positions = positions.vectors()?;
             let (triangles, _) = corners.as_chunks::<3>();
-            *read += triangles.len();
             let mesh = Mesh::new(positions, normals, None, triangles.to_vec())?;
             parts.push((Arc::new(mesh), self.color(entry, left_out)?));
         }
@@ -389,18 +388,16 @@ impl File<'_> {
         }
         let scene = number(self.root, "scene").unwrap_or(0);
         let roots = list(self.root, "scenes").get(scene);
-        let numbers = |entry: &Value, name: &str| -> Vec<usize> {
-            let list = list(entry, name).iter();
-            list.filter_map(|n| usize::try_from(n.as_u64()?).ok())
-                .collect()
-        };
-        let mut open: Vec<(usize, Affine3A, usize)> = roots
-            .map(|scene| numbers(scene, "nodes"))
-            .unwrap_or_default()
-            .into_iter()
-            .rev()
-            .map(|node| (node, Affine3A::IDENTITY, 0))
-            .collect();
+        let mut open = Vec::new();
+        if let Some(scene) = roots {
+            below(
+                &mut open,
+                list(scene, "nodes"),
+                Affine3A::IDENTITY,
+                0,
+                limits.nodes,
+            )?;
+        }
         let (mut nodes, mut triangles) = (0, 0);
         while let Some((at, above, depth)) = open.pop() {
             nodes += 1;
@@ -410,14 +407,13 @@ impl File<'_> {
             }
             let node = self.entry("nodes", at)?;
             let place = above * placement(node);
-            let children = numbers(node, "children");
-            if open.len() + children.len() > limits.nodes {
-                let (what, limit) = ("nodes", limits.nodes);
-                return Err(SceneError::TooMany { what, limit });
-            }
-            for child in children.into_iter().rev() {
-                open.push((child, place, depth + 1));
-            }
+            below(
+                &mut open,
+                list(node, "children"),
+                place,
+                depth + 1,
+                limits.nodes,
+            )?;
             let Some(mesh) = number(node, "mesh") else {
                 continue;
             };
@@ -429,6 +425,10 @@ impl File<'_> {
                 triangles += mesh.triangle_count();
                 if triangles > limits.triangles {
                     let (what, limit) = ("triangles", limits.triangles);
+                    return Err(SceneError::TooMany { what, limit });
+                }
+                if out.bodies.len() == MAX_OBJECTS {
+                    let (what, limit) = ("bodies", MAX_OBJECTS);
                     return Err(SceneError::TooMany { what, limit });
                 }
                 let name = node.get("name").and_then(Value::as_str);
@@ -461,6 +461,28 @@ fn note(left_out: &mut Vec<&'static str>, what: &'static str) {
     }
 }
 
+/// Puts nodes onto the pile of those to be read, the first one on top. The number is checked before
+/// the list is read.
+fn below(
+    open: &mut Vec<(usize, Affine3A, usize)>,
+    nodes: &[Value],
+    place: Affine3A,
+    depth: usize,
+    limit: usize,
+) -> Result<(), SceneError> {
+    if open.len() + nodes.len() > limit {
+        let what = "nodes";
+        return Err(SceneError::TooMany { what, limit });
+    }
+    for node in nodes.iter().rev() {
+        let Some(at) = node.as_u64().and_then(|n| usize::try_from(n).ok()) else {
+            return bad("a node is not named by its number");
+        };
+        open.push((at, place, depth));
+    }
+    Ok(())
+}
+
 /// The place of a node within the one above it.
 fn placement(node: &Value) -> Affine3A {
     if let Some(columns) = floats::<16>(node, "matrix") {
@@ -487,6 +509,16 @@ struct Numbers<'a> {
 }
 
 impl Numbers<'_> {
+    fn vectors(&self) -> Result<Vec<[f32; 3]>, SceneError> {
+        if self.size != 4 {
+            return unsupported("the kind of a number");
+        }
+        let read = |i, part| f32::from_bits(self.word(i, part));
+        Ok((0..self.count)
+            .map(|i| [read(i, 0), read(i, 1), read(i, 2)])
+            .collect())
+    }
+
     /// The bits of one number, filled up with zeros.
     fn word(&self, at: usize, part: usize) -> u32 {
         let from = at * self.step + part * self.size;

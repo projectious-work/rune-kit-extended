@@ -6,7 +6,7 @@ use rune::{Color, El, GrowthSpec, Key, KeyEvent, ScrollSpec, Tx, TxHandler, col,
 use rune_kit::Kit;
 use rune_kit_extended::model::base::Id;
 
-use super::base::{Base, Row, SceneEvent, messages};
+use super::base::{Base, Row, messages};
 use super::parts::measures;
 use crate::tone::SceneTokens;
 
@@ -55,7 +55,7 @@ impl<S: 'static, const N: usize> Base<S, N> {
                 let Some(row) = row(at) else {
                     return false;
                 };
-                self.send(s, SceneEvent::Opened(row.id), tx);
+                self.enter(s, row.id, tx);
             }
             Key::Escape if !(self.shared)(s).selection.is_empty() => {
                 self.choose(s, None, false, &messages(kit), tx);

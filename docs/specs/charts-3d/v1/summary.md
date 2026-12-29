@@ -43,9 +43,9 @@ Some data have three axes: temperature over length and width, or effort over age
 
 | Promise | Kept by |
 |---|---|
-| The number shown is the one in the data. | `CHT-001` |
-| Missing points are counted, not hidden. | `CHT-002` |
-| Colors are not the only sign. | `CHT-011` |
+| The number shown is the one in the data. | `C3D-001` |
+| Missing points are counted, not hidden. | `C3D-002` |
+| Colors are not the only sign. | `C3D-011` |
 
 ## The contract in prose
 

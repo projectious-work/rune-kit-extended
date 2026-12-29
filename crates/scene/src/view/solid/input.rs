@@ -171,7 +171,7 @@ impl<S: 'static> Link<S> {
                 let Some(id) = (self.get)(s).shared.current.clone() else {
                     return false;
                 };
-                self.base.send(s, SceneEvent::Opened(id), tx);
+                self.base.enter(s, id, tx);
                 return true;
             }
             Key::Escape if !(self.get)(s).shared.selection.is_empty() => {

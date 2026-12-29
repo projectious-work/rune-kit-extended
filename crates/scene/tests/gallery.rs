@@ -83,7 +83,7 @@ fn scv050_the_pictures_of_the_scenes() {
 }
 
 #[test]
-fn cht012_the_pictures_of_the_charts() {
+fn c3d012_the_pictures_of_the_charts() {
     pictures(Page::Charts);
 }
 

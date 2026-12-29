@@ -106,6 +106,27 @@ fn scl032_a_small_file_cannot_grow_without_end() {
         .collect();
     let nodes = format!("{}, {{}}", nodes.join(","));
     assert_eq!(code(&file(&nodes, "")), Err("limit_exceeded"));
+    // Long lists that many nodes use are not read again and again.
+    let uses = vec!["1"; 19_000].join(",");
+    let long = vec!["0"; 1_000_000].join(",");
+    let begin = std::time::Instant::now();
+    let turned = format!(r#"{{"children": [{uses}]}}, {{"translation": [{long}]}}"#);
+    assert_eq!(code(&file(&turned, "")), Ok(0));
+    let words = vec!["\"\""; 15_000].join(",");
+    let named = format!(r#"{{"children": [{words}]}}"#);
+    assert_eq!(code(&file(&named, "")), Err("bad_file"));
+    assert!(begin.elapsed().as_secs() < 20, "{:?}", begin.elapsed());
+    // Few nodes with a mesh of many parts.
+    let parts = vec![r#"{"attributes": {"POSITION": 0}}"#; 200].join(",");
+    let uses = vec!["1"; 2_000].join(",");
+    let nodes = format!(r#"{{"children": [{uses}]}}, {{"mesh": 0}}"#);
+    let text = file(&nodes, "").replace(r#"{"attributes": {"POSITION": 0}}"#, &parts);
+    assert_eq!(code(&text), Err("limit_exceeded"));
+    // The error names an extension, but not a whole book.
+    let name = "x".repeat(100_000);
+    let text = file("{}", &format!(r#", "extensionsRequired": ["{name}"]"#));
+    let error = load(text.as_bytes(), FileLimits::default(), |_| None).unwrap_err();
+    assert!(error.to_string().len() < 300);
     let limits = FileLimits {
         bytes: 100,
         ..FileLimits::default()

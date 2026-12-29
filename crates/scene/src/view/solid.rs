@@ -327,6 +327,7 @@ impl<S: 'static> SceneView3<S> {
                     shared_mut: Rc::new(move |s| &mut get_mut(s).shared),
                     row: Rc::new(row),
                     place: Rc::new(move |s, id| of_places(s).place_of(id)),
+                    enter: Rc::new(|_, _| None),
                     emit: None,
                 },
                 scene,
@@ -340,6 +341,26 @@ impl<S: 'static> SceneView3<S> {
             hud: Vec::new(),
             toolbar: true,
         }
+    }
+
+    /// With the tool for measuring, Enter on an object takes its middle, so that nobody needs a
+    /// pointer for it. What the section cuts away has no place.
+    fn measure_by_key(&mut self) {
+        let link = &self.link;
+        let (scene, get, get_mut) = (Rc::clone(&link.scene), link.get, link.get_mut);
+        self.link.base.enter = Rc::new(move |s, id| {
+            let state = get(s);
+            if state.tool != Tool::Measure {
+                return None;
+            }
+            let [low, high] = scene(s).get(id)?.bounds();
+            let middle = std::array::from_fn(|i| f32::midpoint(low[i], high[i]));
+            if state.section.is_some_and(|section| !section.keeps(middle)) {
+                return Some(None);
+            }
+            let done = get_mut(s).measuring.take(middle);
+            Some(done.map(SceneEvent::Measured))
+        });
     }
 
     /// Reports what people do.
@@ -378,6 +399,7 @@ impl<S: 'static> SceneView3<S> {
 
     /// The element.
     pub fn build(mut self, s: &S, cx: &Cx<S>, kit: &Kit) -> El {
+        self.measure_by_key();
         let layout = parts::measures(kit);
         self.link.margin = match self.link.chart {
             // Room for the numbers and the names of the axes.

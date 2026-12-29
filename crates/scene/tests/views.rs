@@ -536,6 +536,26 @@ fn scl020_measuring_takes_two_places() {
 }
 
 #[test]
+fn scl021_measuring_works_by_keys_alone() {
+    let mut rt = run(Page::Solid);
+    focus(&mut rt, "view/measure");
+    press(&mut rt, Key::Enter, Mods::NONE);
+    focus(&mut rt, "view/objects");
+    press(&mut rt, Key::Enter, Mods::NONE);
+    focus(&mut rt, "view/list");
+    press(&mut rt, Key::Down, Mods::NONE);
+    press(&mut rt, Key::Enter, Mods::NONE);
+    press(&mut rt, Key::Down, Mods::NONE);
+    press(&mut rt, Key::Enter, Mods::NONE);
+    let events = &rt.state.solid_events;
+    let Some(SceneEvent::Measured(done)) = events.last() else {
+        panic!("{events:?}");
+    };
+    assert!((done.distance() - 4.0).abs() < 0.05, "{done:?}");
+    assert!(!events.iter().any(|e| matches!(e, SceneEvent::Opened(_))));
+}
+
+#[test]
 fn scl010_the_section_hides_what_it_cuts_away() {
     let mut rt = run(Page::Solid);
     click(&mut rt, "view/section");
@@ -552,7 +572,7 @@ fn scl010_the_section_hides_what_it_cuts_away() {
 }
 
 #[test]
-fn cht011_a_press_and_the_list_read_values() {
+fn c3d011_a_press_and_the_list_read_values() {
     let mut rt = run(Page::Chart);
     click(&mut rt, "view/top");
     let at = beside(&rt, 0.0, 0.0);

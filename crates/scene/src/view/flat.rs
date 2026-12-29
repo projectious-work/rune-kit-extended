@@ -447,6 +447,7 @@ impl<S: 'static> SceneView2<S> {
                     shared_mut: Rc::new(move |s| &mut get_mut(s).shared),
                     row: Rc::new(row),
                     place: Rc::new(move |s, id| scene(s).place_of(id)),
+                    enter: Rc::new(|_, _| None),
                     emit: None,
                 },
                 scene,

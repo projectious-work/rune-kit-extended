@@ -53,11 +53,15 @@ pub(super) struct Base<S, const N: usize> {
     pub(super) row: Rows<S>,
     /// The place of an object in the scene.
     pub(super) place: Places<S>,
+    /// What Enter on an object does instead of opening it, if a tool wants that.
+    pub(super) enter: Enter<S, N>,
     pub(super) emit: Option<Emit<S, N>>,
 }
 
 type Rows<S> = Rc<dyn Fn(&S, usize) -> Option<Row>>;
 type Places<S> = Rc<dyn Fn(&S, &Id) -> Option<usize>>;
+/// Nothing where Enter opens the object, else the event of the tool, if there is one yet.
+type Enter<S, const N: usize> = Rc<dyn Fn(&mut S, &Id) -> Option<Option<SceneEvent<N>>>>;
 pub(super) type Emit<S, const N: usize> = Rc<dyn Fn(&mut S, SceneEvent<N>, &mut Tx)>;
 
 impl<S, const N: usize> Clone for Base<S, N> {
@@ -69,6 +73,7 @@ impl<S, const N: usize> Clone for Base<S, N> {
             shared_mut: Rc::clone(&self.shared_mut),
             row: Rc::clone(&self.row),
             place: Rc::clone(&self.place),
+            enter: Rc::clone(&self.enter),
             emit: self.emit.clone(),
         }
     }
@@ -88,6 +93,19 @@ impl<S: 'static, const N: usize> Base<S, N> {
     pub(super) fn send(&self, s: &mut S, event: SceneEvent<N>, tx: &mut Tx) {
         if let Some(emit) = &self.emit {
             emit(s, event, tx);
+        }
+    }
+
+    /// Enter on an object: opens it, or gives it to the tool.
+    pub(super) fn enter(&self, s: &mut S, id: Id, tx: &mut Tx) {
+        match (self.enter)(s, &id) {
+            None => self.send(s, SceneEvent::Opened(id), tx),
+            Some(event) => {
+                if let Some(event) = event {
+                    self.send(s, event, tx);
+                }
+                tx.instant();
+            }
         }
     }
 

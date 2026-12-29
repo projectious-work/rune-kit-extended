@@ -20,6 +20,7 @@ FileLimits = "{ bytes: 268_435_456, nodes: 20_000, triangles: 4_000_000 }"
 text = "64 MiB"
 name = "200 characters"
 depth = "64 nodes"
+bodies = 100000
 
 [errors]
 codes = ["limit_exceeded", "bad_number", "bad_shape", "bad_file", "unsupported"]

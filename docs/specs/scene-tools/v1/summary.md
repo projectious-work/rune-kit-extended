@@ -10,7 +10,7 @@ In a scene with three dimensions users can move an object along one direction, c
 |---|---|---|
 | Moving | Only by the application | Three arrows on the chosen object |
 | Looking inside | Not offered | A cut along one direction that can be moved |
-| Measuring | Not offered | Two presses give the distance |
+| Measuring | Not offered | Two presses, or two objects chosen by keys, give the distance |
 | Models from other programs | Not offered | glTF files, as text or in one piece |
 
 ## What it looks like
