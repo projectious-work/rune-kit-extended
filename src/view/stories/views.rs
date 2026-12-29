@@ -9,6 +9,8 @@ use super::Story;
 use super::page;
 #[cfg(feature = "document-view")]
 use crate::view::document::story_document;
+#[cfg(feature = "editors")]
+use crate::view::editor::story_markdown;
 #[cfg(feature = "embeds")]
 use crate::view::embed::story_blocks;
 #[cfg(feature = "planning")]
@@ -92,6 +94,18 @@ pub(super) fn stories() -> Vec<Story> {
             "blocks",
             "embeds",
             |kit| page(kit, story_blocks(kit)),
+        )
+    }]);
+    #[cfg(feature = "editors")]
+    all.extend([Story {
+        states: &["source beside its preview", "saved"],
+        expected: &[("toolbar", "Formatting"), ("document", "Preview")],
+        ..story(
+            "editor.markdown.split",
+            "MarkdownEditor",
+            "split",
+            "editors",
+            |kit| page(kit, story_markdown(kit)),
         )
     }]);
     all

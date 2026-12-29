@@ -1,0 +1,148 @@
+//! The pages of the editors: a made-up document in Markdown. The gallery is the host: it keeps the saved
+//! text in memory and chooses a picture for the user.
+
+use std::cell::Cell;
+
+use rune::image::{Image, ImageCache};
+use rune::{El, col};
+use rune_kit_extended::rune_kit::Kit;
+use rune_kit_extended::view::editor::{MarkdownEditor, MarkdownEditorEvent, MarkdownEditorState};
+use rune_kit_extended::view::tokens::Design;
+
+use super::{Gallery, layout, space};
+
+const MARKDOWN: &str = "\
+# Move to the new office
+
+We move on **19 June**. The lift is ours *until noon*.
+
+## Before the move
+
+- [x] Order two vans
+- [x] Tell the post office
+- [ ] Label the boxes by room
+  - Blue for the workshop
+  - Green for the kitchen
+
+## Who does what
+
+| Task | Person | Until |
+| --- | --- | --- |
+| Pack the books | Ben | 12 June |
+| Carry the plants | Ada | 18 June |
+| Hand over the keys | Chris | 20 June |
+
+> The door code changes on the day of the move. Ask Ada for it.
+
+Turn the heating on the evening before:
+
+```
+heating --room all --from 18:00
+```
+
+More about the building is on [its page](https://office.example/building).
+";
+
+/// The state of the pages.
+pub struct Editors {
+    markdown: MarkdownEditorState,
+    /// What the host says below the editor.
+    said: String,
+    picture: Image,
+    /// The width beside the navigation, as the last view had it.
+    pub(super) room: Cell<f32>,
+}
+
+/// The address of the picture that the gallery chooses.
+const PICTURE: &str = "plan.png";
+
+/// A plan of two rooms, drawn here so that nothing has to be loaded.
+fn plan() -> Image {
+    let (wide, high) = (320_u32, 160_u32);
+    let mut pixels = Vec::new();
+    for y in 0..high {
+        for x in 0..wide {
+            let edge = x < 4 || y < 4 || x >= wide - 4 || y >= high - 4;
+            let wall = (x > 190 && x < 195) && !(60..100).contains(&y);
+            let color = if edge || wall {
+                [90, 104, 128, 255]
+            } else if x <= 190 {
+                [214, 228, 246, 255]
+            } else {
+                [222, 240, 226, 255]
+            };
+            pixels.extend(color);
+        }
+    }
+    ImageCache::new(std::sync::Arc::new(|| {})).rgba(wide, high, pixels)
+}
+
+impl Editors {
+    pub fn new() -> Editors {
+        let mut markdown = MarkdownEditorState::new("markdown");
+        let _ = markdown.open(MARKDOWN);
+        Editors {
+            markdown,
+            said: String::from("Nothing saved in this session."),
+            picture: plan(),
+            room: Cell::new(f32::MAX),
+        }
+    }
+
+    fn event(&mut self, event: MarkdownEditorEvent) {
+        match event {
+            MarkdownEditorEvent::Save { request, text } => {
+                self.said = format!("Saved {} bytes in memory.", text.len());
+                let _ = self.markdown.saved(request);
+            }
+            MarkdownEditorEvent::ImageWanted(request) => {
+                let words = "The plan of the new office";
+                let _ = self.markdown.insert_image(request, words, PICTURE);
+            }
+            MarkdownEditorEvent::Link(_) => {
+                self.said = String::from("The host decides whether to open this link.");
+            }
+            _ => {}
+        }
+    }
+}
+
+/// The page `markdown-editor`; the boxes of its toolbar go to `layer`.
+fn markdown(state: &Gallery, k: &Kit, layer: &mut Vec<El>) -> El {
+    let editors = &state.editors;
+    let picture = editors.picture.clone();
+    let editor = MarkdownEditor::new(
+        |s: &Gallery| &s.editors.markdown,
+        |s: &mut Gallery| &mut s.editors.markdown,
+    )
+    .stacked(editors.room.get() < space::NARROW)
+    .image_button(true)
+    .images(move |address| (address == PICTURE).then(|| picture.clone()))
+    .on_event(|s, event, _| s.editors.event(event))
+    .build(state, k, layer);
+    let line = k.ext::<Design>().shape.line;
+    let framed = col()
+        .grow(1.0)
+        .min_h(0.0)
+        .self_stretch()
+        .border(line, k.c.border_base)
+        // The editor fills its own ground and would cover the border.
+        .padding(line)
+        .child(editor);
+    let said = layout::status(k, "markdown/said", &editors.said);
+    layout::work(k, Some(layout::controls(k, [said])), framed, None)
+}
+
+/// The page that is open.
+pub fn page(state: &Gallery, k: &Kit) -> El {
+    markdown(state, k, &mut Vec::new())
+}
+
+/// The menus and boxes of the open page, over the whole window.
+pub fn layers(state: &Gallery, k: &Kit) -> Vec<El> {
+    let mut layer = Vec::new();
+    if state.page() == super::Page::MarkdownEditor {
+        let _ = markdown(state, k, &mut layer);
+    }
+    layer
+}

@@ -71,6 +71,8 @@ pub enum Page {
     Documents,
     /// Mermaid diagrams and a graph of nodes and links.
     Diagrams,
+    /// The Markdown editor.
+    MarkdownEditor,
     /// The values of this build.
     Overview,
     /// The four plot scenes.
@@ -214,6 +216,7 @@ const GROUPS: [Group; 5] = [
             Page::Pivot,
             Page::Documents,
             Page::Diagrams,
+            Page::MarkdownEditor,
         ],
     },
     Group {
@@ -307,6 +310,7 @@ impl Page {
             Page::Pivot => about("pivot", "Pivot table", &glyphs::FILE_TEXT, "5,000 orders totalled by the fields that you put on rows and columns."),
             Page::Shares => about("shares", "Shares and flows", &glyphs::FIT, "What a whole is made of, and where it flows."),
             Page::Documents => about("documents", "Documents", &glyphs::FILE, "A Markdown document with outline, search, charts and plans."),
+            Page::MarkdownEditor => about("markdown-editor", "Markdown editor", &glyphs::FILE_TEXT, "Write Markdown beside a preview that follows every change."),
             Page::Diagrams => about("diagrams", "Diagrams", &glyphs::FILE_CODE, "Mermaid diagrams and a graph of nodes and links to zoom, pan and fit."),
             Page::Overview => about("overview", "Build and computer", &glyphs::INFO, "What this build is and how it draws."),
             Page::Plot => about("plot", "Plot trial", &glyphs::FILE_CODE, "Four plot scenes to zoom, pan and drag."),
@@ -361,6 +365,7 @@ impl Page {
             Page::Resources => "The work of each person against the hours they have.",
             Page::Pivot => "Totals by the fields that a person puts on rows and columns, with the rows behind each number.",
             Page::Diagrams => "Zoom, pan and a text form for Mermaid diagrams, and a graph whose nodes and links can be selected.",
+            Page::MarkdownEditor => "A toolbar, keys and lists that continue, beside a preview that follows every change. The host saves the text and decides about links and pictures.",
             Page::Delivery => "Burn-down, burn-up, cumulative flow, cycle time and throughput from the records of a team.",
             Page::Shares => "Treemap, sunburst and Sankey diagram.",
             Page::Board => "A board of cards with limits, moved by pointer, keys or buttons, where the host decides each move.",
@@ -399,6 +404,7 @@ impl Page {
                 | Page::Capacity
                 | Page::Pivot
                 | Page::Documents
+                | Page::MarkdownEditor
         )
     }
 

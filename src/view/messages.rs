@@ -5,6 +5,11 @@
 
 use rune_kit::{Kit, KitExt};
 
+#[cfg(feature = "editors")]
+mod editor;
+#[cfg(feature = "editors")]
+pub use editor::EditorMessages;
+
 #[cfg(feature = "planning")]
 use crate::model::time::Weekday;
 

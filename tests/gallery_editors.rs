@@ -1,0 +1,88 @@
+//! The gallery pages of the editors, without a window. The pictures go to `target/gallery/editors/`.
+
+// Helpers of a test are test code too.
+#![allow(clippy::unwrap_used)]
+#![allow(dead_code, reason = "the gallery has more than this test uses")]
+#![cfg(feature = "editors")]
+
+#[path = "../examples/gallery/app.rs"]
+mod app;
+#[path = "support/window.rs"]
+mod window;
+
+use app::{Appearance, Gallery};
+use rune::render::cpu_boot::attach_text;
+use rune::{Env, Key, Runtime};
+use window::{click, press, save, says, settle, write};
+
+const SIZES: [((f32, f32), &str); 3] = [
+    ((1200.0, 800.0), ""),
+    ((800.0, 700.0), "-narrow"),
+    ((390.0, 844.0), "-phone"),
+];
+
+fn open(dark: bool, size: (f32, f32), address: &str) -> Runtime<Gallery> {
+    let mut gallery = Gallery::new();
+    if dark {
+        gallery.set_appearance(Appearance::Dark);
+    }
+    let mut rt = Runtime::new(gallery, app::view, size, Env::new(dark, 1.0));
+    rt.set_srgb_blend(true);
+    attach_text(&mut rt.text.atlas);
+    rt.state.open_address(address);
+    settle(&mut rt);
+    rt
+}
+
+/// Pictures of a page in both appearances and all sizes.
+fn pictures(address: &str, prepare: impl Fn(&mut Runtime<Gallery>)) {
+    for dark in [false, true] {
+        for (size, name) in SIZES {
+            let mut rt = open(dark, size, address);
+            prepare(&mut rt);
+            let shade = if dark { "dark" } else { "light" };
+            save(
+                &mut rt,
+                "editors",
+                &format!("{address}-{shade}{name}.png"),
+                size,
+            );
+        }
+    }
+}
+
+#[test]
+fn the_page_of_the_markdown_editor() {
+    pictures("markdown-editor", |_| {});
+    let mut rt = open(false, (1200.0, 800.0), "markdown-editor");
+    click(&mut rt, "markdown/source");
+    write(&mut rt, "New: ");
+    assert!(says(&mut rt, "Not saved yet"));
+    click(&mut rt, "markdown/save");
+    assert!(says(&mut rt, "in memory."));
+    click(&mut rt, "markdown/tools/image");
+    assert!(says(&mut rt, "The plan of the new office"));
+    save(
+        &mut rt,
+        "editors",
+        "markdown-editor-picture.png",
+        (1200.0, 800.0),
+    );
+    click(&mut rt, "markdown/tools/link");
+    write(&mut rt, "javascript:x");
+    press(&mut rt, Key::Enter);
+    save(
+        &mut rt,
+        "editors",
+        "markdown-editor-link.png",
+        (1200.0, 800.0),
+    );
+    press(&mut rt, Key::Escape);
+    click(&mut rt, "markdown/tools/headings");
+    save(
+        &mut rt,
+        "editors",
+        "markdown-editor-headings.png",
+        (1200.0, 800.0),
+    );
+}

@@ -18,6 +18,7 @@ mod data;
 mod dates;
 mod delivery;
 mod diagrams;
+mod editors;
 mod inputs;
 mod inspector;
 mod kit;
@@ -137,6 +138,7 @@ pub struct Gallery {
     parts: parts::Parts,
     patterns: patterns::Patterns,
     versions: versions::Versions,
+    editors: editors::Editors,
     charts: Option<charts::Charts>,
     /// The samples of the sparklines, with what was read from them.
     sparklines: [SparklineData; 4],
@@ -197,6 +199,7 @@ impl Gallery {
             parts: parts::Parts::new(),
             patterns: patterns::Patterns::new(),
             versions: versions::Versions::new(),
+            editors: editors::Editors::new(),
             charts: charts::Charts::new(),
             sparklines: charts::sparkline_data(),
             live: live_demo::LiveDemo::new().ok(),
@@ -774,6 +777,7 @@ pub fn view(state: &Gallery, cx: &mut Cx<Gallery>) -> El {
         (true, false) => space::NAV_NARROW,
     };
     state.versions.room.set(size.0 - nav);
+    state.editors.room.set(size.0 - nav);
     let mut body = row().w_full().grow(1.0).min_h(0.0).items_stretch();
     if open {
         body = body.child(shell::navigation(state, &k, size.0));
@@ -819,6 +823,7 @@ pub fn view(state: &Gallery, cx: &mut Cx<Gallery>) -> El {
         .child(probe)
         .children(patterns::palette(state, &k))
         .children(versions::question(state, &k))
+        .children(editors::layers(state, &k))
         .children(benches::palette(state, &k));
     rune_kit::root(window, standard_components::layers(state, &k))
 }
