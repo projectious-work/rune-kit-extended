@@ -19,6 +19,7 @@ mod data;
 mod dates;
 mod delivery;
 mod diagrams;
+mod docking;
 mod inputs;
 mod inspector;
 mod kit;
@@ -156,6 +157,7 @@ pub struct Gallery {
     shares: Option<shares::Shares>,
     inputs: inputs::Inputs,
     diagrams: diagrams::Diagrams,
+    docking: Option<docking::Desk>,
     planning: planning::Planning,
     workbench: Option<Workbench>,
     benches: Benches,
@@ -219,6 +221,7 @@ impl Gallery {
             shares: shares::Shares::new(),
             inputs: inputs::Inputs::new(),
             diagrams: diagrams::Diagrams::new(),
+            docking: docking::Desk::new(),
             workbench: Workbench::new(),
             benches,
             standard: standard_components::state(),

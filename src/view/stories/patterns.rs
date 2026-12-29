@@ -361,12 +361,7 @@ fn unfolded(kit: &Kit) -> El {
     let details = col()
         .gap(measures(kit).space.related)
         .child(text("Ordered on 3 May").color(kit.c.text_base))
-        .child(
-            Button::new("Show the order")
-                .disabled(true)
-                .on_press(|_: &mut ()| {})
-                .build(kit),
-        );
+        .child(Button::new("Show the order").disabled(true).build(kit));
     page(kit, col().child(Motion::of(kit).unfold(details, true)))
 }
 

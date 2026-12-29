@@ -1,0 +1,37 @@
+slug = "docking"
+kind = "feature"
+version = 1
+status = "draft"
+basis = ["rune-kit-extended-architecture@v7"]
+roadmap = ["F-84"]
+
+[answers]
+figures = false
+options = false
+plan = false
+concept = false
+incident = false
+running = false
+architecture = "Docking is one more component inside the library."
+module = "It stands in the existing module for dashboards."
+network = "The library opens no connection."
+data = "Nothing is stored; the application may store the arrangement."
+process = "One action, one result."
+messages = "Only the application and the component talk to each other."
+code = false
+breaking = false
+costs = false
+
+[[view]]
+kind = "screen"
+title = "Panels in tabs, docked and floating"
+caption = "Files and outline share one place, the source stands beside its preview, the checks are below. The notes float."
+file = "design/area.png"
+alt = "The page Docking. At the left a group with the tabs Files and Outline, beside it the groups Source and Preview, below them the group Checks. The group Notes floats over the preview, with a move handle and a grip for its size."
+
+[[view]]
+kind = "screen"
+title = "The same panels on a phone"
+caption = "In 360 points of width all panels share one row of tabs."
+file = "design/phone.png"
+alt = "The page Docking in a narrow window. One row of tabs with Files, Outline and Source, which scrolls to the others. Below it the list of files."
