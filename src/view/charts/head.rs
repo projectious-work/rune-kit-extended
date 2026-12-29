@@ -33,6 +33,21 @@ static TABLE: Icon = Icon {
     body: r#"<path d="M2.5 3.5H13.5V12.5H2.5ZM2.5 6.5H13.5M2.5 9.5H13.5M6.5 6.5V12.5" stroke="currentColor" stroke-width="1.2" fill="none"/>"#,
 };
 
+/// An arrow to the level above.
+#[cfg(feature = "charts-network")]
+static UP: Icon = Icon {
+    name: "chart-up",
+    view: 16.0,
+    body: r#"<path d="M8 13V3.5M4 7.5L8 3.5L12 7.5" stroke="currentColor" stroke-width="1.2" fill="none"/>"#,
+};
+/// Two rings, of which the outer one is cut into parts.
+#[cfg(feature = "charts-network")]
+static RINGS: Icon = Icon {
+    name: "chart-rings",
+    view: 16.0,
+    body: r#"<path d="M8 2A6 6 0 1 0 8 14A6 6 0 1 0 8 2M8 5.5A2.5 2.5 0 1 0 8 10.5A2.5 2.5 0 1 0 8 5.5M8 2V5.5M2.8 11L5.8 9.3M13.2 11L10.2 9.3" stroke="currentColor" stroke-width="1.2" fill="none"/>"#,
+};
+
 /// What a button of the toolbar does.
 #[derive(Clone, Copy)]
 pub(super) enum Tool {
@@ -41,6 +56,10 @@ pub(super) enum Tool {
     All,
     Select,
     Table,
+    #[cfg(feature = "charts-network")]
+    Up,
+    #[cfg(feature = "charts-network")]
+    Sunburst,
 }
 
 impl Tool {
@@ -52,6 +71,10 @@ impl Tool {
             Tool::All => ("all", &glyphs::FIT, &messages.chart_show_all),
             Tool::Select => ("select", &SELECT, &messages.chart_select),
             Tool::Table => ("table", &TABLE, &messages.chart_table),
+            #[cfg(feature = "charts-network")]
+            Tool::Up => ("up", &UP, &messages.net_up),
+            #[cfg(feature = "charts-network")]
+            Tool::Sunburst => ("sunburst", &RINGS, &messages.net_sunburst),
         }
     }
 }

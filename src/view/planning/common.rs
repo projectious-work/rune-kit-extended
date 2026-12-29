@@ -4,8 +4,8 @@
 use std::collections::BTreeSet;
 use std::rc::Rc;
 
-use rune::{El, LiveRegion, Tx, col, row, text};
-use rune_kit::Kit;
+use rune::{El, Icon, LiveRegion, Tx, TxHandler, col, el, row, text};
+use rune_kit::{IconButton, IconButtonVariant, Kit, glyphs};
 
 use super::parts::{button, month_name, words};
 use super::text::Dates;
@@ -13,7 +13,7 @@ use crate::model::base::Id;
 use crate::model::time::Date;
 use crate::view::messages::{Locale, Messages, fill};
 use crate::view::render::pending_outline;
-use crate::view::tokens::{measures, overline};
+use crate::view::tokens::measures;
 
 /// How many entries a list of tasks shows at once.
 pub(super) const PAGE: usize = 5;
@@ -211,6 +211,51 @@ pub(super) fn toolbar(key: &str, kit: &Kit, buttons: Vec<El>) -> El {
         .children(buttons)
 }
 
+/// A quiet button with a sign in place of its text, which stands in the help and in the name.
+pub(super) fn sign_button<S: 'static>(
+    kit: &Kit,
+    sign: &'static Icon,
+    label: &str,
+    key: String,
+    live: bool,
+    press: impl Fn(&mut S, &mut Tx) + 'static,
+) -> El {
+    IconButton::new(sign)
+        .variant(IconButtonVariant::Ghost)
+        .side(measures(kit).size.row)
+        .help(label.to_owned())
+        .press_on_return(true)
+        .disabled(!live)
+        .on_press(TxHandler::new(press))
+        .build(kit)
+        .key(key)
+        .label(label.to_owned())
+}
+
+/// Buttons that belong together.
+pub(super) fn button_group(kit: &Kit, buttons: Vec<El>) -> El {
+    row()
+        .flex_wrap()
+        .items_center()
+        .gap(measures(kit).space.related)
+        .children(buttons)
+}
+
+/// The groups of a toolbar, which stand farther apart than the buttons in them.
+pub(super) fn grouped_toolbar(key: &str, kit: &Kit, groups: Vec<El>) -> El {
+    toolbar(key, kit, groups)
+        .items_center()
+        .gap(measures(kit).space.group)
+}
+
+/// The fine line between the rows of a table.
+pub(super) fn rule(kit: &Kit) -> El {
+    el().self_stretch()
+        .h(measures(kit).shape.line)
+        .fill(kit.c.border_muted)
+        .a11y_hidden()
+}
+
 /// The column that holds a view and takes the room its parent gives it.
 pub(super) fn shell(key: &str, kit: &Kit) -> El {
     let layout = measures(kit);
@@ -241,11 +286,13 @@ pub(super) enum ListAction {
     Close,
 }
 
-/// A titled list of the entries of one page, as buttons, with the way to the other pages.
+/// A titled list of the entries of one page, as buttons, with the way to the other pages. `facts`
+/// stand between the title and the entries.
 pub(super) fn task_list<S: 'static>(
     key: &str,
     kit: &Kit,
     (title, page, total): (String, usize, usize),
+    facts: Vec<El>,
     entries: Vec<Entry>,
     act: impl Fn(&mut S, ListAction, &mut Tx) + Clone + 'static,
 ) -> El {
@@ -292,27 +339,34 @@ pub(super) fn task_list<S: 'static>(
             to,
         ));
     }
-    ways.push(press(
+    let shut = act.clone();
+    let close = sign_button(
+        kit,
+        &glyphs::CLOSE,
         &messages.plan_close,
         format!("{key}/close"),
-        None,
-        ListAction::Close,
-    ));
+        true,
+        move |s: &mut S, tx| shut(s, ListAction::Close, tx),
+    );
+    let ways = (!ways.is_empty()).then(|| button_group(kit, ways));
     col()
         .key(key.to_owned())
         .role("group")
         .label(title.clone())
-        .gap(space.control)
+        .gap(space.related)
         .child(
-            text(title)
-                .font(overline(kit))
-                .color(kit.c.text_base)
-                .a11y_hidden(),
-        )
-        .child(
-            col()
+            row()
+                .items_center()
                 .gap(space.related)
-                .child(row().flex_wrap().gap(space.related).children(buttons))
-                .child(row().flex_wrap().gap(space.related).children(ways)),
+                .child(
+                    text(title)
+                        .font(kit.ty.ui_medium)
+                        .color(kit.c.text_base)
+                        .a11y_hidden(),
+                )
+                .child(close),
         )
+        .children(facts)
+        .child(button_group(kit, buttons))
+        .children(ways)
 }

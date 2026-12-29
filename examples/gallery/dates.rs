@@ -1,6 +1,9 @@
 //! Dates and times as text.
 
 use jiff::{Timestamp, tz::TimeZone};
+use rune_kit_extended::model::time::Date;
+
+use super::bench_analytics::MONTHS;
 
 /// One day in milliseconds.
 pub const DAY_MS: i64 = 86_400_000;
@@ -15,4 +18,10 @@ pub fn date(ms: i64) -> String {
         |_| String::new(),
         |t| TimeZone::UTC.to_datetime(t).date().to_string(),
     )
+}
+
+/// A date as it stands where there is little room, as in `9 Mar`.
+pub fn short(date: Date) -> String {
+    let month = MONTHS.get(date.month() as usize - 1).unwrap_or(&"");
+    format!("{} {month}", date.day())
 }
