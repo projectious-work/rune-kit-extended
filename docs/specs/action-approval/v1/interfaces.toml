@@ -1,0 +1,105 @@
+# Interface catalog of action-approval (feature v1). All items are additive, except that a host that writes out all fields
+# of Messages has to add the new ones.
+catalog_version = 1
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v5/interfaces.toml"
+
+[model]
+module = "model.form"
+feature = "patterns"
+
+[declaration]
+catalog = "ActionCatalog::new(Vec<ActionSpec>) -> Result<ActionCatalog, ModelError>; limits(ActionLimits); check(&[ProposedAction]) -> Result<ActionList, ActionRefusal>"
+action = "ActionSpec::new(id, title).warning(text).field(ActionField).at_most(count).test(Fn(&CheckedAction) -> Option<String>)"
+field = "ActionField::new(id, label, ActionFieldKind).optional(); fields id, label, kind, required"
+field_kind = ["Text { max: usize }, in characters", "Whole { min: i64, max: i64 }, both included", "Flag", "Choice(Vec<ChoiceOption>), proposed by the identity of the option"]
+
+# A limit whose value is exceeded; an equal value passes.
+[limits]
+type = "ActionLimits { actions, bytes }"
+actions = 20
+bytes = 65536
+bytes_count = "UTF-8 bytes of the identities, kinds, argument names and text values of all actions"
+
+option = "ChoiceOption { id: Id, label: String }, the type of the forms in model.form"
+
+[proposal]
+action = "ProposedAction { id: Id, kind: String, arguments: Vec<(String, ProposedValue)> }; new(id, kind).argument(name, value)"
+value = "ProposedValue::{Text(String), Whole(i64), Flag(bool), Other}; Other is anything else and fits no field"
+
+[checked]
+list = "ActionList: actions() -> &[CheckedAction], into_actions(); never empty"
+action = "CheckedAction: id(), kind(), title(), warning() -> Option<&str>, fields() -> &[CheckedField], value(field) -> Option<&ActionValue>, text(field) -> Option<&str>"
+field = "CheckedField: id(), label(), value() -> Option<&ActionValue>; None for an optional field that is not given"
+value = "ActionValue::{Text(String), Whole(i64), Flag(bool), Choice(ChoiceOption)}"
+revealed = "revealed(&str) -> Cow<str>: the text as ACA-022 shows it"
+
+[refusal]
+type = "ActionRefusal { index: usize, field: Option<Id>, fault: ActionFault }; code(); Display in English for the agent or a log"
+
+# The first fault found is reported; 3 to 8 are done for one action after the other.
+[check_order]
+steps = [
+  "1 NoAction, index 0",
+  "2 Limit(actions), then Limit(action_bytes)",
+  "3 RepeatedAction",
+  "4 UnknownAction",
+  "5 Limit(actions_of_kind)",
+  "6 each argument in the order of the proposal: UnknownField, RepeatedField, then WrongKind, TooLong, OutOfRange or UnknownOption",
+  "7 MissingField, in the declared order",
+  "8 Refused",
+]
+
+# Fault of ActionFault and the code of the refusal.
+[fault]
+NoAction = "invalid_action"
+UnknownAction = "unknown_id"
+RepeatedAction = "duplicate_id"
+UnknownField = "unknown_id"
+RepeatedField = "duplicate_id"
+MissingField = "invalid_action"
+WrongKind = "invalid_action"
+OutOfRange = "invalid_action"
+UnknownOption = "unknown_id"
+"TooLong { max }" = "limit_exceeded"
+"Limit(\"actions\")" = "limit_exceeded; index is the limit"
+"Limit(\"action_bytes\")" = "limit_exceeded; index is the action that exceeds it"
+"Limit(\"actions_of_kind\")" = "limit_exceeded"
+"Refused(String)" = "invalid_action"
+
+# Added to the codes of `error` in the architecture catalog, as RKA-026 asks.
+[error]
+invalid_action = "a proposed action does not match its declaration, or the host refuses it"
+
+# Characters that ACA-022 shows by their code.
+[unseen]
+control = "every control character except line feed (U+000A) and tab (U+0009)"
+ranges = ["00A0", "00AD", "034F", "061C", "115F-1160", "1680", "17B4-17B5", "180B-180F", "2000-200F", "2028-202F", "205F-206F", "2800", "3000", "3164", "FE00-FE0F", "FEFF", "FFA0", "FFF9-FFFB", "13430-13440", "1BCA0-1BCA3", "1D173-1D17A", "E0000-E0FFF"]
+ends = "white space (Unicode White_Space) before the first and after the last other character of the text"
+pretended = "‹ (U+2039) where U+ follows it"
+
+[view]
+module = "view.patterns"
+state = "ApprovalState::new(key); open(ActionList) -> Option<RequestId>, None while a list waits, numbers rise from 1; withdraw() -> Option<RequestId>; waiting() -> Option<RequestId>; actions() -> &[CheckedAction]; is_included(id) -> bool"
+builder = "ActionApproval::new(&ApprovalState).on_decide(fn(&mut S) -> &mut ApprovalState, Fn(&mut S, ActionDecision, &mut Tx)).build(&Kit)"
+decision = "ActionDecision { request_id: RequestId, approved: Vec<CheckedAction>, rejected: Vec<Id> }, both in the order of the list"
+element_keys = ["{key}", "{key}/{number}/count", "{key}/{number}/action/{id}", "{key}/{number}/action/{id}/include", "{key}/{number}/action/{id}/left-out", "{key}/{number}/approve", "{key}/{number}/reject"]
+key_parts = "number is the number of the list; in an identity, % and / are written as %25 and %2F"
+
+[messages]
+actions = "Actions to approve: {count}"
+action_name = "Action {place} of {count}: {title}"
+action_field = "{label}: {value}"
+action_no_value = "{label} has no value, {state}"
+action_line_break = " (new line) "
+action_yes = "Yes"
+action_no = "No"
+action_not_given = "Not given"
+action_empty = "Empty text"
+action_left_out = "Not selected: this will not run"
+action_approve = "Approve {count} of {total}"
+action_reject = "Reject all"
+action_decided = "Approved: {approved}, rejected: {rejected}"
+
+# Story identities (RKA-064).
+[stories]
+ids = ["patterns.approval.two"]
