@@ -6,7 +6,7 @@ use rune_kit_extended::rune_kit::{Callout, Kit};
 use super::pages::Page;
 use super::{
     Gallery, access, approval, charts, compare, delivery, diagrams, inputs, inspector, live_demo,
-    overview, patterns, shares, statistics, trends, versions, video_view,
+    motion, overview, patterns, shares, statistics, trends, versions, video_view,
 };
 
 /// One example of a page.
@@ -118,6 +118,7 @@ const STATES: &[Example] = &[
     example("connection", "Connection and save", patterns::connection),
     example("session", "Conflicts and session", patterns::session),
     example("access", "Accesses", access::view),
+    example("motion", "Movements", motion::view),
 ];
 const APPROVALS: &[Example] = &[example("proposal", "A proposal", approval::view)];
 const VERSIONS: &[Example] = &[
