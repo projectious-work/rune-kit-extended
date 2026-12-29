@@ -547,6 +547,7 @@ pub fn view<S: Host>(state: &S, k: &Kit) -> El {
         .role("status")
         .font(k.ty.small)
         .color(k.c.text_muted)
+        .pl(k.ext::<Design>().spacing().related)
         .grow(1.0)
         .min_w(0.0);
     let bar = row()
@@ -554,9 +555,9 @@ pub fn view<S: Host>(state: &S, k: &Kit) -> El {
         .items_center()
         .self_stretch()
         .children([
-            caption,
             action::<S>(k, "undo", "Undo", own.edits.undo_len() > 0),
             action::<S>(k, "redo", "Redo", own.edits.redo_len() > 0),
+            caption,
         ]);
     let mut board = Dashboard::new(
         "Analytics",

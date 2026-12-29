@@ -1206,6 +1206,23 @@ fn gal080_gal081_every_page_has_the_same_head_at_the_same_edge() {
 }
 
 #[test]
+fn gal082_what_happened_last_stands_at_the_end_of_the_controls() {
+    for (page, last, control) in [
+        (Page::Customers, "workbench/said", "workbench/tools"),
+        (Page::Analytics, "analytics/caption", "analytics/redo"),
+        (Page::Project, "project/said", "project/redo"),
+        (Page::DataGrid, "orders/said", "orders/group"),
+        (Page::RemoteGrid, "remote/said", "remote/paid"),
+        (Page::Planning, "planning/said", "planning/answer"),
+    ] {
+        let mut rt = run(false);
+        shows(&mut rt, page);
+        let (said, control) = (edges(&rt, last), edges(&rt, control));
+        assert!(said.0 >= control.1, "{}: {said:?} {control:?}", page.id());
+    }
+}
+
+#[test]
 fn gal083_the_tables_show_every_column() {
     for page in [Page::DataGrid, Page::RemoteGrid] {
         let mut rt = run(false);
@@ -1280,7 +1297,8 @@ fn the_start_page_leads_to_every_page_by_its_tile() {
     assert_eq!(rt.state.page().id(), "start");
 }
 
-/// `adds` of the interface catalog: the marked pages with their sentences.
+/// `adds` of the interface catalog: the marked pages with their sentences. Version 5 lists pages that
+/// other changes bring; the last of them moves this to version 5.
 #[allow(clippy::disallowed_methods)]
 fn catalog_of_the_mark() -> Vec<(String, String)> {
     let path = "docs/specs/gallery-application/v4/interfaces.toml";
