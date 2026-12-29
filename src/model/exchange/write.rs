@@ -4,7 +4,7 @@ use std::collections::{HashMap, HashSet};
 use std::fmt::Write;
 
 use super::times::{clock, ends_of, write_time};
-use super::{HOURS, Loss, LossKind, Losses};
+use super::{HOURS, Loss, LossKind, Losses, MOST_LEVELS};
 use crate::model::base::Id;
 use crate::model::export::xml;
 use crate::model::plan::{Baseline, DependencyKind, Kind, Plan, Scheduled, Units};
@@ -232,7 +232,11 @@ impl Writer<'_> {
         self.open("Tasks");
         for (row, &at) in plan.order().iter().enumerate() {
             let task = &plan.tasks()[at];
-            let depth = plan.depth_of(at);
+            let mut depth = plan.depth_of(at);
+            if depth >= MOST_LEVELS {
+                depth = MOST_LEVELS - 1;
+                self.losses.add(LossKind::Depth, Some(task.id()));
+            }
             // The place among the tasks of each level, such as 2.1.3.
             numbers.truncate(depth + 1);
             match numbers.get_mut(depth) {

@@ -15,7 +15,7 @@ prevails for them.
 - **XLS-011** A date from 1900-03-01 to 9999-12-31 SHALL be a date of Excel, an earlier or later one SHALL be text. An
   instant SHALL be the time on the clock of the zone that the host names.
 - **XLS-012** Text SHALL be written as text, so that no program takes it for a formula. Signs that XML does not know SHALL
-  be replaced by U+FFFD.
+  be written in the way of Excel, such as `_x0001_`.
 - **XLS-013** The name of a sheet SHALL be changed where Excel does not take it: forbidden signs, more than 31 characters,
   an empty name or one that is there already.
 - **XLS-014** If the sheets exceed a limit of `limits`, then the function SHALL give `limit_exceeded` and write nothing.

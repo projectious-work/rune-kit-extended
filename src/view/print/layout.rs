@@ -98,6 +98,8 @@ pub(super) struct Flow<'a> {
     /// Width and height between the margins.
     pub(super) room: [f32; 2],
     y: f32,
+    /// The height of the headings right before the next part, which share its page.
+    headed: f32,
 }
 
 /// The height of the foot of a page with the distance above it.
@@ -119,6 +121,7 @@ impl<'a> Flow<'a> {
             pages: vec![Vec::new()],
             room: [width - 2.0 * margin, height - 2.0 * margin - foot(kit)],
             y: 0.0,
+            headed: 0.0,
         }
     }
 
@@ -217,16 +220,58 @@ impl<'a> Flow<'a> {
         }
     }
 
-    fn heading(&mut self, level: u8, text: &str) -> Result<(), ModelError> {
+    /// The height of a heading with the distances around it.
+    fn heading_height(&mut self, level: u8, text: &str) -> f32 {
         let face = Face::Heading(level);
-        let all = self.wrap(text, self.room[0], face);
-        let height = self.line_height(face);
+        let lines = self.wrap(text, self.room[0], face).len() as f32;
+        let space = &self.measures.space;
+        space.section + lines * self.line_height(face) + space.related
+    }
+
+    /// The first of `parts` is a heading: it goes to the page where what follows it begins.
+    fn heading(&mut self, parts: &[PrintPart], level: u8, text: &str) -> Result<(), ModelError> {
+        if self.headed == 0.0 {
+            let mut above = 0.0;
+            let mut rest = parts.iter();
+            let mut next = rest.next();
+            // Headings that fill half a page are text of their own.
+            while let Some(PrintPart::Heading { level, text }) = next
+                && above < self.room[1] / 2.0
+            {
+                above += self.heading_height(*level, text);
+                next = rest.next();
+            }
+            if above < self.room[1] / 2.0 {
+                self.headed = above;
+                let company = self.opening(next);
+                self.need(above + company)?;
+            }
+        }
+        let face = Face::Heading(level);
         self.gap(self.measures.space.section);
-        let company = COMPANY * self.line_height(Face::Body);
-        self.need(all.len() as f32 * height + self.measures.space.related + company)?;
+        let all = self.wrap(text, self.room[0], face);
         self.paragraph(all, 0.0, face)?;
         self.down(self.measures.space.related);
         Ok(())
+    }
+
+    /// The least height of a part on the page where it begins, with the distance above it.
+    fn opening(&mut self, part: Option<&PrintPart>) -> f32 {
+        let space = self.measures.space.group;
+        let height = match part {
+            Some(PrintPart::Table(sheet)) => {
+                let first = groups(sheet, self.room[0]).into_iter().next();
+                first.map_or(0.0, |group| self.table_opening(sheet, &group))
+            }
+            Some(PrintPart::Figure(figure)) => {
+                let (_, [_, height], label) = self.figure_size(figure);
+                height + label
+            }
+            #[cfg(feature = "planning")]
+            Some(PrintPart::Plan(_)) => super::plan::opening(self),
+            _ => return COMPANY * self.line_height(Face::Body),
+        };
+        space + height
     }
 
     /// Lines over as many pages as they need. No page begins or ends with a single one of them.
@@ -283,7 +328,9 @@ impl<'a> Flow<'a> {
         Ok(())
     }
 
-    fn figure(&mut self, figure: &Figure) -> Result<(), ModelError> {
+    /// The words of a figure in lines, its size on paper, and the height of its words with the
+    /// distance above them.
+    fn figure_size(&mut self, figure: &Figure) -> (Vec<String>, [f32; 2], f32) {
         let words = if figure.label.is_empty() {
             Vec::new()
         } else {
@@ -292,9 +339,20 @@ impl<'a> Flow<'a> {
         let space = self.measures.space.related;
         let label = self.line_height(Face::Small) * words.len() as f32 + space;
         let [width, height] = figure.size.map(|side| side.max(1.0));
-        let most = (self.room[1] - label).max(1.0);
+        // A figure under a heading leaves room for it.
+        let above = if self.headed > 0.0 {
+            self.headed + self.measures.space.group
+        } else {
+            0.0
+        };
+        let most = (self.room[1] - label - above).max(1.0);
         let scale = (self.room[0] / width).min(most / height).min(1.0);
-        let (width, height) = (width * scale, height * scale);
+        (words, [width * scale, height * scale], label)
+    }
+
+    fn figure(&mut self, figure: &Figure) -> Result<(), ModelError> {
+        let (words, [width, height], label) = self.figure_size(figure);
+        let space = self.measures.space.related;
         self.need(height + label)?;
         self.put(Piece::Figure {
             rect: [0.0, 0.0, width, height],
@@ -323,30 +381,58 @@ impl<'a> Flow<'a> {
         Ok(())
     }
 
-    /// Some columns of a table with all rows.
-    fn group(&mut self, sheet: &Sheet, group: &[(usize, f32)]) -> Result<(), ModelError> {
-        let pad = self.measures.space.control;
+    /// The titles of these columns in lines, and how many of the lines are shown.
+    fn titles(&mut self, sheet: &Sheet, group: &[(usize, f32)]) -> (Vec<Vec<String>>, usize) {
         let between = 2.0 * self.measures.space.related;
-        let line = self.line_height(Face::Small);
-        let titles: Vec<Vec<String>> = group
+        let titles = group
             .iter()
             .map(|&(at, width)| self.wrap(&sheet.columns[at].title, width - between, Face::Strong))
             .collect();
         // Titles of many lines are cut, so that rows have room on every page.
-        let most = ((self.room[1] / 3.0) / line).max(1.0) as usize;
+        let most = ((self.room[1] / 3.0) / self.line_height(Face::Small)).max(1.0) as usize;
+        (titles, most)
+    }
+
+    fn row(&mut self, row: &[SheetCell], group: &[(usize, f32)]) -> Vec<Vec<String>> {
+        let between = 2.0 * self.measures.space.related;
+        let cell = |&(at, width): &(usize, f32)| match row.get(at) {
+            Some(cell) => self.wrap(&cell.words(), width - between, Face::Small),
+            None => Vec::new(),
+        };
+        group.iter().map(cell).collect()
+    }
+
+    /// The titles of a table with its first row, or with one line of a row that takes pages.
+    fn table_opening(&mut self, sheet: &Sheet, group: &[(usize, f32)]) -> f32 {
+        let pad = 2.0 * self.measures.space.control;
+        let line = self.line_height(Face::Small);
+        let (titles, most) = self.titles(sheet, group);
+        let head = tall(&titles).min(most) as f32 * line + pad;
+        let first = sheet
+            .rows
+            .first()
+            .map_or(0, |row| tall(&self.row(row, group)));
+        let whole = head + first as f32 * line + pad;
+        // As much as a heading leaves of a page.
+        if whole <= self.room[1] - self.headed - self.measures.space.group {
+            whole
+        } else {
+            head + line + pad
+        }
+    }
+
+    /// Some columns of a table with all rows.
+    fn group(&mut self, sheet: &Sheet, group: &[(usize, f32)]) -> Result<(), ModelError> {
+        let pad = self.measures.space.control;
+        let line = self.line_height(Face::Small);
+        let (titles, most) = self.titles(sheet, group);
         let right: Vec<bool> = group.iter().map(|&(at, _)| is_figures(sheet, at)).collect();
-        let tall = |cells: &[Vec<String>]| cells.iter().map(Vec::len).max().unwrap_or(0).max(1);
         let head = tall(&titles).min(most) as f32 * line + 2.0 * pad;
-        self.need(head + 2.0 * (line + 2.0 * pad))?;
+        let opening = self.table_opening(sheet, group);
+        self.need(opening)?;
         self.cells(&titles, 0..most, group, &right, Face::Strong);
         for row in &sheet.rows {
-            let cells: Vec<Vec<String>> = group
-                .iter()
-                .map(|&(at, width)| match row.get(at) {
-                    Some(cell) => self.wrap(&cell.words(), width - between, Face::Small),
-                    None => Vec::new(),
-                })
-                .collect();
+            let cells = self.row(row, group);
             let count = tall(&cells);
             let whole = count as f32 * line + 2.0 * pad;
             let page = self.room[1] - head;
@@ -417,7 +503,12 @@ impl<'a> Flow<'a> {
     }
 }
 
-/// Whether a column holds numbers, dates or nothing, but no text.
+/// The lines of the cell that has most of them, at least one.
+fn tall(cells: &[Vec<String>]) -> usize {
+    cells.iter().map(Vec::len).max().unwrap_or(0).max(1)
+}
+
+/// Whether a column holds numbers or nothing else. Its cells stand at the right.
 fn is_figures(sheet: &Sheet, at: usize) -> bool {
     let mut any = false;
     for cell in sheet.rows.iter().filter_map(|row| row.get(at)) {
@@ -474,12 +565,15 @@ pub(super) fn layout(
 ) -> Result<Layout, ModelError> {
     let mut flow = Flow::new(kit, setup);
     let mut fresh = false;
-    for part in document.parts() {
+    for (at, part) in document.parts().iter().enumerate() {
         if std::mem::take(&mut fresh) {
             flow.turn()?;
         }
         match part {
-            PrintPart::Heading { level, text } => flow.heading(*level, text)?,
+            PrintPart::Heading { level, text } => {
+                flow.heading(&document.parts()[at..], *level, text)?;
+                continue;
+            }
             PrintPart::Text(text) => {
                 let all = flow.wrap(text, flow.room[0], Face::Body);
                 flow.gap(flow.measures.space.related);
@@ -502,6 +596,7 @@ pub(super) fn layout(
             // A break at the end adds no empty page.
             PrintPart::PageBreak => fresh = true,
         }
+        flow.headed = 0.0;
     }
     Ok(Layout { pages: flow.pages })
 }

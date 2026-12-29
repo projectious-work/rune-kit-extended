@@ -214,16 +214,21 @@ pub(crate) fn update(table: &Table, change: &CellChange) -> Result<Update, Sqlit
         _ => None,
     });
     let text = format!(
-        "UPDATE {} AS t SET {} = ?1 WHERE t.{} = ?2 AND {} COLLATE {} IS ?3",
+        "UPDATE {} AS t SET {} = ?1 WHERE t.{} IN (?2, ?4) AND {} COLLATE {} IS ?3",
         quoted(&table.name),
         quoted(&column.name),
         quoted(&table.key),
         column.shown(),
         collation(column.kind),
     );
-    let key = Value::Text(change.row.as_str().to_owned());
+    // The identity does not say how the key is stored. Where the column has no type, SQLite does not
+    // take the text 1 for the number 1.
+    let row = change.row.as_str();
+    let key = Value::Text(row.to_owned());
+    let number = row.parse().ok().filter(|n: &i64| n.to_string() == row);
+    let number = number.map_or_else(|| key.clone(), Value::Integer);
     Ok(Update {
         text,
-        values: vec![after, key, seen.ok_or_else(wrong)?],
+        values: vec![after, key, seen.ok_or_else(wrong)?, number],
     })
 }

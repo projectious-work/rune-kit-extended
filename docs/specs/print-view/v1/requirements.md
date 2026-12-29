@@ -21,7 +21,7 @@ prevails for them.
   columns SHALL follow beside the first one on the same or on further pages.
 - **PRT-023** A plan SHALL print each task with its title, dates and bar, the progress, the links, the calendar and today,
   if the host names them. It SHALL take the width of the page, or go on beside itself if the host names the width of a day.
-- **PRT-024** A picture larger than a page SHALL be made smaller with its shape kept. Its words SHALL stand below it.
+- **PRT-024** A picture larger than what its page and the headings above it leave SHALL be made smaller with its shape kept. Its words SHALL stand below it.
 
 ## Printing
 

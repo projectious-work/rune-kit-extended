@@ -22,6 +22,8 @@ pub use write::{WriteProject, write_project};
 
 /// The most tasks that a loss names; it counts all of them.
 const NAMED: usize = 20;
+/// The most levels of tasks below each other: the number of a task names each level above it.
+const MOST_LEVELS: usize = 100;
 /// The hours of a working day for which nobody stated any: those of the calendar "Standard".
 const HOURS: [WorkInterval; 2] = [WorkInterval::new(480, 720), WorkInterval::new(780, 1020)];
 
@@ -120,10 +122,13 @@ pub enum LossKind {
     Material,
     /// Read: an assignment without a known task or resource, or of an amount that no plan holds.
     Assignment,
-    /// Read: a repeated or invalid exception of a calendar.
+    /// Read: a repeated or invalid exception of a calendar, or more of them than are read. A resource
+    /// whose calendar has too many follows the project.
     CalendarException,
     /// Read: baselines after the first.
     Baselines,
+    /// Read and written: a task more than 100 levels deep. It stands on level 100.
+    Depth,
     /// Written: hours were assumed, 08:00 to 12:00 and 13:00 to 17:00, because the calendar states
     /// none.
     AssumedHours,

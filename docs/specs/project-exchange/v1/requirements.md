@@ -31,7 +31,10 @@ prevails for them.
 - **MPX-020** If the text is no XML, has a document type, or is no project, then reading SHALL give the error for it. If it
   exceeds a limit, reading SHALL give `limit_exceeded`. No error SHALL hold text of the file.
 - **MPX-021** The time for reading SHALL grow no faster than the text and its limits allow: nesting, attributes and
-  namespaces SHALL be bounded before the XML is read, and exceptions of calendars while they are read.
+  namespaces SHALL be bounded before the XML is read, and exceptions of calendars while they are read, with those that
+  other calendars and resources take over.
+- **MPX-022** A task deeper than `limits.task_levels` SHALL stand on the deepest level, read and written, and be named as a
+  loss.
 
 ## Quality
 

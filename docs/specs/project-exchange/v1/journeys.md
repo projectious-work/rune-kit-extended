@@ -17,5 +17,5 @@
 |---|---|---|
 | `MPX-001` to `MPX-005`, `MPX-007`, `MPX-008` | test | `tests/project_exchange.rs`; the written file read and written by MPXJ |
 | `MPX-006` | inspection | Review of the interface; `cargo xtask fitness` |
-| `MPX-020`, `MPX-021` | test | `tests/project_exchange.rs`, with other and hostile texts |
+| `MPX-020` to `MPX-022` | test | `tests/project_exchange.rs`, with other and hostile texts |
 | all | demonstration | The page `exchange` of the gallery, `tests/gallery_output.rs` |

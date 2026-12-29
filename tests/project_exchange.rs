@@ -411,3 +411,73 @@ fn mpx021_hostile_text_takes_no_time() {
         assert!(begun.elapsed().as_secs() < 5, "{} bytes", text.len());
     }
 }
+
+/// Calendars that many others and many resources use are not copied without end.
+#[test]
+#[allow(clippy::disallowed_methods)] // The time is what is tested.
+fn mpx021_shared_calendars_stay_small() {
+    let period = "<Exception><TimePeriod><FromDate>2000-01-01T00:00:00</FromDate>\
+                  <ToDate>2009-12-31T00:00:00</ToDate></TimePeriod></Exception>";
+    // Later exceptions take the place of the same days, so each spans ten years of its own.
+    let long: String = (0..50)
+        .map(|n| period.replace("200", &format!("{}", 200 + n)))
+        .collect();
+    let base = format!(
+        "<Calendar><UID>1</UID><BaseCalendarUID>-1</BaseCalendarUID><Exceptions>{long}</Exceptions></Calendar>"
+    );
+    let derived: String = (2..40_000)
+        .map(|n| format!("<Calendar><UID>{n}</UID><BaseCalendarUID>1</BaseCalendarUID></Calendar>"))
+        .collect();
+    let people: String = (1..=40_000)
+        .map(|n| format!("<Resource><UID>{n}</UID><CalendarUID>1</CalendarUID></Resource>"))
+        .collect();
+    let begun = std::time::Instant::now();
+    let read = project(&format!(
+        "<Calendars>{base}{derived}</Calendars><Resources>{people}</Resources>"
+    ));
+    assert!(begun.elapsed().as_secs() < 10, "{:?}", begun.elapsed());
+    assert_eq!(kinds(&read), [LossKind::CalendarException]);
+    let copied: usize = read
+        .plan
+        .resources()
+        .iter()
+        .filter_map(|r| r.work_calendar())
+        .map(|c| c.exceptions().count())
+        .sum();
+    assert!((100_000..=1_000_000).contains(&copied), "{copied}");
+}
+
+/// Deep levels end at the hundredth, read and written.
+#[test]
+fn mpx022_levels_have_an_end() {
+    let tasks: String = (1..=20_000)
+        .map(|n| task(n, &format!("<OutlineLevel>{n}</OutlineLevel>")))
+        .collect();
+    let read = project(&format!("<Tasks>{tasks}</Tasks>"));
+    let depth = |plan: &Plan| {
+        let all = 0..plan.tasks().len();
+        all.map(|at| plan.depth_of(at)).max()
+    };
+    assert_eq!(depth(&read.plan), Some(99));
+    let loss = &read.losses[0];
+    assert_eq!((loss.kind, loss.count), (LossKind::Depth, 19_900));
+
+    let mut deep = vec![Task::group(id("1"), "")];
+    for n in 2..=20_000 {
+        deep.push(Task::group(id(&n.to_string()), "").parent(id(&(n - 1).to_string())));
+    }
+    let plan = Plan::new(deep, Vec::new()).unwrap();
+    let with = WriteProject {
+        name: "",
+        zone: &Zone::utc(),
+        calendar: &WorkCalendar::default(),
+        baseline: None,
+    };
+    let (text, losses) = write_project(&plan, with);
+    assert!(text.len() < 30_000_000, "{}", text.len());
+    assert!(
+        losses
+            .iter()
+            .any(|l| l.kind == LossKind::Depth && l.count == 19_900)
+    );
+}

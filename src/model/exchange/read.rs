@@ -5,7 +5,9 @@ use std::collections::{HashMap, HashSet};
 use roxmltree::{Document, Node, ParsingOptions};
 
 use super::times::{after_day, read_clock, read_time, starts_day};
-use super::{ExchangeError, ExchangeLimits, HOURS, LossKind, Losses, ReadProject, guard};
+use super::{
+    ExchangeError, ExchangeLimits, HOURS, LossKind, Losses, MOST_LEVELS, ReadProject, guard,
+};
 use crate::model::base::{Id, ModelError};
 use crate::model::plan::{
     Assignment, Baseline, Dependency, DependencyKind, Plan, Planned, Resource, Task,
@@ -16,8 +18,10 @@ use crate::model::time::{DAY_MS, Date, Instant, Weekday, WorkCalendar, WorkInter
 const MOST_LAG: i64 = 3_650 * 24 * 60;
 /// The most days that one exception of a calendar may span.
 const MOST_DAYS: i64 = 3_660;
-/// The most exceptions of all calendars.
-const MOST_EXCEPTIONS: usize = 200_000;
+/// The most exceptions of all calendars, with those that they take from others.
+const MOST_EXCEPTIONS: usize = 500_000;
+/// The most exceptions in the calendars of all resources: each resource holds its own copy.
+const MOST_COPIED: usize = 1_000_000;
 
 /// The child element with this name, whatever its namespace: older files have another one.
 fn child<'a, 'b>(node: Node<'a, 'b>, name: &str) -> Option<Node<'a, 'b>> {
@@ -128,7 +132,13 @@ struct Reader<'a, 'b> {
     limits: ExchangeLimits,
     losses: Losses,
     minutes_per_day: i64,
-    calendars: HashMap<i64, WorkCalendar>,
+    calendars: HashMap<i64, Known>,
+}
+
+/// A calendar and how many exceptions it has.
+struct Known {
+    calendar: WorkCalendar,
+    exceptions: usize,
 }
 
 /// What a file says about the hours of a day.
@@ -168,23 +178,28 @@ fn standard() -> WorkCalendar {
 impl<'a, 'b: 'a> Reader<'a, 'b> {
     fn calendar(&self, uid: Option<i64>) -> WorkCalendar {
         let known = uid.and_then(|uid| self.calendars.get(&uid));
-        known.cloned().unwrap_or_else(standard)
+        known.map_or_else(standard, |known| known.calendar.clone())
     }
 
-    fn read_calendars(&mut self) -> HashMap<i64, WorkCalendar> {
+    fn read_calendars(&mut self) -> HashMap<i64, Known> {
         let nodes: Vec<_> = children(child(self.project, "Calendars"), "Calendar")
             .filter_map(|node| Some((number(node, "UID")?, node)))
             .collect();
-        let mut out = HashMap::new();
+        let mut out: HashMap<i64, Known> = HashMap::new();
         let mut days = 0;
         // A calendar builds on another one that builds on none.
         for based in [false, true] {
             for &(uid, node) in &nodes {
                 let base = number(node, "BaseCalendarUID").filter(|&b| b >= 0 && b != uid);
                 if base.is_some() == based {
-                    let start = base.and_then(|b| out.get(&b)).cloned();
-                    let calendar = self.read_calendar(node, start, &mut days);
-                    out.insert(uid, calendar);
+                    let base = base.and_then(|b| out.get(&b));
+                    let calendar = self.read_calendar(node, base, &mut days);
+                    let exceptions = calendar.exceptions().count();
+                    let known = Known {
+                        calendar,
+                        exceptions,
+                    };
+                    out.insert(uid, known);
                 }
             }
         }
@@ -194,10 +209,11 @@ impl<'a, 'b: 'a> Reader<'a, 'b> {
     fn read_calendar(
         &mut self,
         node: Node<'_, '_>,
-        base: Option<WorkCalendar>,
+        base: Option<&Known>,
         days: &mut usize,
     ) -> WorkCalendar {
-        let base = base.unwrap_or_else(standard);
+        let plain = standard();
+        let (base, inherited) = base.map_or((&plain, 0), |b| (&b.calendar, b.exceptions));
         let mut works = Weekday::ALL.map(|day| base.works_on(day));
         let mut hours = Weekday::ALL.map(|day| base.intervals_of(day).to_vec());
         let mut single = Vec::new();
@@ -226,8 +242,8 @@ impl<'a, 'b: 'a> Reader<'a, 'b> {
             let own = if own.is_empty() { &HOURS[..] } else { own };
             out = out.hours_on(day, own).unwrap_or_else(|_| standard());
         }
-        *days += base.exceptions().count();
-        if *days <= MOST_EXCEPTIONS {
+        if *days + inherited <= MOST_EXCEPTIONS {
+            *days += inherited;
             for (date, own) in base.exceptions() {
                 out = with_exception(out, date, own);
             }
@@ -305,7 +321,13 @@ impl<'a, 'b: 'a> Reader<'a, 'b> {
             }
             self.left_out(node, &id);
             let level = number(node, "OutlineLevel").unwrap_or(1);
-            above.retain(|(of, _)| *of < level);
+            while above.last().is_some_and(|(of, _)| *of >= level) {
+                above.pop();
+            }
+            if above.len() >= MOST_LEVELS {
+                above.truncate(MOST_LEVELS - 1);
+                self.losses.add(LossKind::Depth, Some(&id));
+            }
             let mut task = self.task(node, &id, calendar);
             if let Some((_, parent)) = above.last() {
                 task = task.parent(parent.clone());
@@ -497,6 +519,13 @@ impl<'a, 'b: 'a> Reader<'a, 'b> {
         let mut out = Vec::new();
         // How much of Project's whole a resource can give.
         let mut most = HashMap::new();
+        // Which calendars differ from that of the project: comparing them takes as long as they are.
+        let own: HashMap<i64, bool> = self
+            .calendars
+            .iter()
+            .map(|(&uid, known)| (uid, known.calendar != *project))
+            .collect();
+        let mut copied = 0;
         for node in children(child(self.project, "Resources"), "Resource") {
             let Some(uid) = number(node, "UID").filter(|&uid| uid != 0) else {
                 continue;
@@ -516,9 +545,14 @@ impl<'a, 'b: 'a> Reader<'a, 'b> {
                 .clamp(1.0, 1440.0);
             let name = value(node, "Name").unwrap_or_default();
             let mut resource = Resource::new(id.clone(), name, minutes as u32);
-            let own = number(node, "CalendarUID").and_then(|uid| self.calendars.get(&uid));
-            if let Some(own) = own.filter(|own| *own != project) {
-                resource = resource.calendar(own.clone());
+            let uid = number(node, "CalendarUID").filter(|uid| own.get(uid) == Some(&true));
+            if let Some(known) = uid.and_then(|uid| self.calendars.get(&uid)) {
+                if copied + known.exceptions <= MOST_COPIED {
+                    copied += known.exceptions;
+                    resource = resource.calendar(known.calendar.clone());
+                } else {
+                    self.losses.add(LossKind::CalendarException, Some(&id));
+                }
             }
             out.push(resource);
             most.insert(id, minutes / self.minutes_per_day as f64);

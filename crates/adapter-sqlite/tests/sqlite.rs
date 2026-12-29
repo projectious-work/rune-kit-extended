@@ -385,3 +385,24 @@ fn had010_errors_name_no_content() {
     let shown = format!("{error} {error:?}");
     assert!(!shown.contains("name") && !shown.contains("der"), "{shown}");
 }
+
+#[test]
+fn had007_a_key_without_a_type_finds_its_row() {
+    let file = Connection::open_in_memory().unwrap();
+    file.execute_batch(
+        "CREATE TABLE loose (k, v INTEGER);
+         INSERT INTO loose VALUES (1, 10), ('b', 20), ('03', 30), (3, 40);",
+    )
+    .unwrap();
+    let list = Table::new("loose", "k").column(Id::new("v"), "v", Kind::Integer);
+    let table = SqliteTable::new(file, list).unwrap();
+    let whole = CellValue::Integer;
+    let changes = [("1", 10, 11), ("b", 20, 21), ("03", 30, 31), ("3", 40, 41)];
+    let changes = changes.map(|(row, from, to)| change(row, "v", whole(from), whole(to)));
+    table.write(&changes).unwrap();
+    let file = table.into_connection();
+    let sum: i64 = file
+        .query_row("SELECT sum(v) FROM loose", [], |r| r.get(0))
+        .unwrap();
+    assert_eq!(sum, 104);
+}

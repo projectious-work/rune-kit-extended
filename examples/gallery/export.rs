@@ -103,7 +103,8 @@ fn file(name: &str, sheet: &Sheet, format: ExportFormat) -> Result<(String, Vec<
             .map_err(|error| format!("No file was made: {error}"))?,
         _ => {
             let text = sheet.text(Delimiter::Csv, WriteOptions::default());
-            text.into_bytes()
+            // Excel shows letters such as ä right only behind a byte order mark.
+            format!("\u{feff}{text}").into_bytes()
         }
     };
     Ok((format!("{name}.{}", format.extension()), bytes))

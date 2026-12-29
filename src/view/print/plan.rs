@@ -164,6 +164,18 @@ fn text(at: [f32; 2], width: f32, text: String, face: Face) -> Piece {
     }
 }
 
+/// The height of the titles above the days, and of one row.
+fn heights(flow: &Flow<'_>) -> [f32; 2] {
+    let (small, pad) = (flow.line_height(Face::Small), flow.measures.space.control);
+    [2.0 * small + 2.0 * pad, small + 2.0 * pad]
+}
+
+/// The least height of a plan on the page where it begins: its titles and three rows.
+pub(super) fn opening(flow: &Flow<'_>) -> f32 {
+    let [head, row] = heights(flow);
+    head + 3.0 * row
+}
+
 /// Puts the plan on as many pages as it needs: all rows of the first days, then the next days.
 pub(super) fn put(flow: &mut Flow<'_>, print: &PrintPlan) -> Result<(), ModelError> {
     let schedule = print.plan.schedule(&print.zone);
@@ -175,8 +187,8 @@ pub(super) fn put(flow: &mut Flow<'_>, print: &PrintPlan) -> Result<(), ModelErr
     let days = print.days(&schedule);
     let names = flow.kit.ext::<PrintMessages>().into_owned();
     let room = flow.room[0];
-    let small = flow.line_height(Face::Small);
     let pad = flow.measures.space.control;
+    let [head, row] = heights(flow);
     let ends = schedule.iter().filter_map(Scheduled::last_day);
     let starts = schedule.iter().filter_map(|s| s.span);
     let starts = starts.map(|s| s.start_ms.div_euclid(DAY_MS));
@@ -202,8 +214,8 @@ pub(super) fn put(flow: &mut Flow<'_>, print: &PrintPlan) -> Result<(), ModelErr
         row_of,
         list,
         date,
-        row: small + 2.0 * pad,
-        head: 2.0 * small + 2.0 * pad,
+        row,
+        head,
     };
     let Some([first, end]) = days else {
         return sheet.rows_of(flow, None);
@@ -226,7 +238,7 @@ pub(super) fn put(flow: &mut Flow<'_>, print: &PrintPlan) -> Result<(), ModelErr
 impl Sheet<'_> {
     /// All rows beside the days from the first one on, each day this wide.
     fn rows_of(&self, flow: &mut Flow<'_>, axis: Option<(i64, f32)>) -> Result<(), ModelError> {
-        flow.need(self.head + 3.0 * self.row)?;
+        flow.need(opening(flow))?;
         let mut from = 0;
         while from < self.rows.len() {
             let fit = ((flow.left() - self.head) / self.row + 0.01).floor();

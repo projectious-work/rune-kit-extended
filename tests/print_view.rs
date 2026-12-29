@@ -310,3 +310,47 @@ fn prt023_a_plan_takes_the_width_of_the_page_or_goes_on() {
     let parts = whole(plan().day_width(40.0));
     assert!((3..=6).contains(&parts), "{parts}");
 }
+
+/// What is on each page, as text.
+fn texts(document: PrintDocument) -> Vec<String> {
+    let mut rt = run(document);
+    (1..=rt.state.print.pages().unwrap())
+        .map(|page| {
+            rt.state.print.show(page);
+            settle(&mut rt);
+            rt.accessibility_json().to_string()
+        })
+        .collect()
+}
+
+#[test]
+fn prt020_a_heading_stands_above_what_follows_it() {
+    let tall = Picture::new(300, 1200, vec![200; 300 * 1200 * 4]).unwrap();
+    let mut long = table(3);
+    long.rows[0][2] = SheetCell::Text("Ring twice. ".repeat(60));
+    let parts = [
+        (PrintPart::figure(&tall, 1.0, "Below"), "Below"),
+        (PrintPart::Table(long), "A-0001"),
+        (PrintPart::Plan(Box::new(plan())), "Dig the ground"),
+    ];
+    for (part, sign) in parts {
+        for lines in [0, 12, 24, 30, 34, 36, 38, 40, 42] {
+            let mut document = PrintDocument::new("Report");
+            if lines > 0 {
+                document = document.text("Line\n".repeat(lines));
+            }
+            let document = document
+                .heading(1, "Outer")
+                .heading(2, "Inner")
+                .part(part.clone());
+            let pages = texts(document);
+            let of = |text: &str| pages.iter().position(|page| page.contains(text));
+            assert!(of(sign).is_some());
+            assert_eq!(
+                (of("Outer"), of("Inner")),
+                (of(sign), of(sign)),
+                "{sign} {lines}"
+            );
+        }
+    }
+}

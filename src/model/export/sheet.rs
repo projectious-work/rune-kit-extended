@@ -62,6 +62,9 @@ impl SheetCell {
 impl Sheet {
     /// The titles and rows as delimited text. Numbers stand in full with a point, dates as
     /// `2026-03-02`, times as `2026-03-02 14:30:00`.
+    ///
+    /// The text has no byte order mark. A file for Excel needs one, `\u{feff}` at its start, or
+    /// Excel may show letters such as ä wrongly.
     pub fn text(&self, delimiter: Delimiter, options: WriteOptions) -> String {
         let titles = self.columns.iter().map(|c| Field::Text(c.title.clone()));
         let mut rows = vec![titles.collect::<Vec<_>>()];
