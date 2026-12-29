@@ -25,7 +25,7 @@ const CHOICE: f32 = 280.0;
 const STACKING: [(&str, Stacking); 3] = [
     ("Stacked", Stacking::Values),
     ("Shares", Stacking::Shares),
-    ("Side by side", Stacking::None),
+    ("Groups", Stacking::None),
 ];
 
 /// The charts of the page.
