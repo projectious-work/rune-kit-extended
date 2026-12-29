@@ -4,7 +4,7 @@
 
 1. Add a notice with `appear`: halfway it stands lower and is paler than at the end; its button works at once (`MOT-001`, `MOT-004`).
 2. Unfold a line: the height grows. Close it halfway: it shrinks from there and never jumps (`MOT-001`, `MOT-005`).
-   Its button can no longer be focused or pressed, and the accessibility tree does not name it (`MOT-008`).
+   Its button can no longer be focused or pressed, and the accessibility tree does not name it (`MOT-008`). The comment of `unfold` says who moves a focus that lies inside.
 3. Change the order of a list with `travel`: an entry passes between its two places (`MOT-001`).
 4. Change the content with `swap`: it stays in its place (`MOT-001`).
 
@@ -21,5 +21,4 @@
 |---|---|---|
 | `MOT-001`, `MOT-004`, `MOT-005`, `MOT-008` | test | J1 |
 | `MOT-002`, `MOT-003`, `MOT-006` | test | J2 |
-| `MOT-008` (documentation) | review | the comment of `unfold` |
 | `MOT-007` | test | the elements of J1 keep key, role and name |

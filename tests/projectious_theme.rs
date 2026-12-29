@@ -31,12 +31,12 @@ use rune_kit_extended::view::theme_projectious::{
     Appearance, AppearanceChoice, FAMILIES, FONTS, kit, kit_theme,
 };
 use rune_kit_extended::view::tokens::{
-    ChartTokens, Density, Design, DocumentTokens, FontPurpose, GraphTokens, GridTokens,
-    PatternTokens, PlanningTokens, TypeStyle,
+    ChartTokens, Density, Design, DocumentTokens, FontPurpose, GraphTokens, GridFormatTokens,
+    GridTokens, PatternTokens, PlanningTokens, TypeStyle,
 };
 
-const CATALOG: &str = include_str!("../docs/specs/projectious-theme/v1/interfaces.toml");
-const CONTRAST: &str = include_str!("../docs/specs/projectious-theme/v1/fixtures/contrast.toml");
+const CATALOG: &str = include_str!("../docs/specs/projectious-theme/v2/interfaces.toml");
+const CONTRAST: &str = include_str!("../docs/specs/projectious-theme/v2/fixtures/contrast.toml");
 const SIZE: (u32, u32) = (420, 620);
 
 const LOOKS: [(&str, AppearanceChoice, Appearance); 3] = [
@@ -309,6 +309,10 @@ fn pth008_every_token_group_is_assigned_or_derived() {
                 have.ext_override::<PlanningTokens>().is_some(),
             ),
             ("GridTokens", have.ext_override::<GridTokens>().is_some()),
+            (
+                "GridFormatTokens",
+                have.ext_override::<GridFormatTokens>().is_some(),
+            ),
             (
                 "PatternTokens",
                 have.ext_override::<PatternTokens>().is_some(),
