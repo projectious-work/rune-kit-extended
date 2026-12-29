@@ -27,6 +27,7 @@ mod live_demo;
 mod log;
 mod motion;
 mod network;
+mod notices;
 mod overview;
 mod pages;
 mod parts;
@@ -152,6 +153,7 @@ pub struct Gallery {
     inputs: inputs::Inputs,
     diagrams: diagrams::Diagrams,
     docking: Option<docking::Desk>,
+    news: notices::News,
     planning: planning::Planning,
     workbench: Option<Workbench>,
     benches: Benches,
@@ -213,6 +215,7 @@ impl Gallery {
             inputs: inputs::Inputs::new(),
             diagrams: diagrams::Diagrams::new(),
             docking: docking::Desk::new(),
+            news: notices::News::new(),
             workbench: Workbench::new(),
             benches,
             standard: standard_components::state(),
@@ -778,6 +781,7 @@ pub fn view(state: &Gallery, cx: &mut Cx<Gallery>) -> El {
         (true, false) => space::NAV_NARROW,
     };
     state.versions.room.set(size.0 - nav);
+    state.news.width.set(size.0);
     let mut body = row().w_full().grow(1.0).min_h(0.0).items_stretch();
     if open {
         body = body.child(shell::navigation(state, &k, size.0));

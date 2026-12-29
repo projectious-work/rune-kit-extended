@@ -6,6 +6,7 @@
     feature = "data-grid",
     feature = "document-view",
     feature = "embeds",
+    feature = "notices",
     feature = "planning",
     feature = "patterns",
     feature = "workbench"
@@ -25,7 +26,7 @@ type Rt = Runtime<Gallery>;
 
 const WIDE: (u32, u32) = (1200, 800);
 const PHONE: (u32, u32) = (360, 720);
-const PAGES: [&str; 1] = ["docking"];
+const PAGES: [&str; 3] = ["docking", "notifications", "activity"];
 
 fn settle(rt: &mut Rt) {
     rt.invalidate();
@@ -161,4 +162,37 @@ fn a_window_of_a_group_shows_it_and_closing_it_docks_the_group() {
     choose(&mut rt, "Move to a new window");
     click(&mut rt, "docking-reset");
     assert!(!rt.request_close_window("docking-4"));
+}
+
+#[test]
+fn a_new_message_is_counted_by_the_bell_and_read_in_its_popover() {
+    let mut rt = open("notifications", PHONE, Appearance::Light);
+    click(&mut rt, "notices-failed");
+    let said = text_of(&rt, "notices/said");
+    assert_eq!(said, "New: Order 1028 could not be paid");
+    click(&mut rt, "notices-bell");
+    save(&mut rt, PHONE, "notifications-bell-phone.png");
+    // The popover stays inside the window, however long the list is.
+    let all = rt.elements();
+    let popover = all.iter().find(|e| e.role == "dialog").unwrap();
+    let [x, y, w, h] = popover.rect;
+    assert!(x >= 0.0 && x + w <= PHONE.0 as f32, "{x} + {w}");
+    assert!(y + h <= PHONE.1 as f32, "{y} + {h}");
+    click(&mut rt, "notices-popup/read-all");
+    let said = text_of(&rt, "notices/said");
+    assert_eq!(said, "All notifications are read.");
+}
+
+#[test]
+fn earlier_activities_come_at_the_second_try() {
+    let mut rt = open("activity", WIDE, Appearance::Light);
+    // Down to the end of the list.
+    rt.wheel(700.0, 500.0, -2_000.0);
+    settle(&mut rt);
+    click(&mut rt, "activity/more");
+    let said = text_of(&rt, "activity/said");
+    assert_eq!(said, "Loading failed once; try again.");
+    click(&mut rt, "activity/more");
+    assert!(rt.find("activity/more").is_none());
+    assert!(rt.find("activity/activity/10").is_some());
 }

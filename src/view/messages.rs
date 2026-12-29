@@ -8,8 +8,12 @@ use rune_kit::{Kit, KitExt};
 #[cfg(feature = "planning")]
 use crate::model::time::Weekday;
 
+#[cfg(feature = "notices")]
+mod notices;
 #[cfg(feature = "workbench")]
 mod workbench;
+#[cfg(feature = "notices")]
+pub use notices::NoticeMessages;
 #[cfg(feature = "workbench")]
 pub use workbench::WorkbenchMessages;
 

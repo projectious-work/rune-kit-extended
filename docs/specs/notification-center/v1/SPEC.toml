@@ -1,0 +1,37 @@
+slug = "notification-center"
+kind = "feature"
+version = 1
+status = "draft"
+basis = ["rune-kit-extended-architecture@v7"]
+roadmap = ["F-107"]
+
+[answers]
+figures = false
+options = false
+plan = false
+concept = false
+incident = false
+running = false
+architecture = "The notification center is one more component inside the library."
+module = "It stands in the module for notices."
+network = "The library opens no connection."
+data = "Nothing is stored; the application keeps the messages."
+process = "One action, one result."
+messages = "Only the application and the component talk to each other."
+code = false
+breaking = false
+costs = false
+
+[[view]]
+kind = "screen"
+title = "Messages by day"
+caption = "The newest message stands first. A blue dot and a heavier title mark what is unread."
+file = "design/center.png"
+alt = "The page Notifications. A bell with the number 3 and three buttons. Below, the choice between All and Unread, the buttons Mark all as read and Remove all, and six messages below the headings Today, Yesterday and 1 May 2026."
+
+[[view]]
+kind = "screen"
+title = "The same messages from the bell, on a phone"
+caption = "The bell opens the messages over the page. They stay inside the window."
+file = "design/bell-phone.png"
+alt = "The page Notifications in a narrow window. A panel with the title Notifications lies over it and shows the newest messages, the first one of them an error about a payment."

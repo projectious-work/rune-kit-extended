@@ -9,6 +9,8 @@ use rune_kit::Kit;
 mod design;
 #[cfg(feature = "diagrams")]
 mod diagrams;
+#[cfg(feature = "notices")]
+mod notices;
 #[cfg(feature = "patterns")]
 mod patterns;
 #[cfg(feature = "planning")]
@@ -96,6 +98,8 @@ pub fn stories() -> Vec<Story> {
         all.extend(diagrams::stories());
         #[cfg(any(feature = "workbench", feature = "planning", feature = "document-view"))]
         all.extend(views::stories());
+        #[cfg(feature = "notices")]
+        all.extend(notices::stories());
         // A stable sort: within a feature the specimen comes before the components. A feature
         // that is not listed comes last.
         all.sort_by_key(|s| {
