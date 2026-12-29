@@ -36,6 +36,8 @@ pub const TILE: f32 = 220.0;
 /// panel of a dashboard there.
 pub const USABLE: f32 = 600.0;
 pub const PANEL: f32 = 440.0;
+/// The same for a picture with a long list below it.
+pub const LISTED: f32 = 1040.0;
 /// The width of a phone, for the parts that are shown as on one.
 pub const PHONE: f32 = 390.0;
 /// The width of the task names of a plan on a phone, where the time needs the room.

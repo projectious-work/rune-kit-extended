@@ -3,7 +3,7 @@
 use std::rc::Rc;
 
 use rune::{El, Tx, col, el, row, text};
-use rune_kit::{Kit, SegmentedControl, SegmentedMetrics};
+use rune_kit::{Kit, SegmentedControl};
 
 use super::input::{Link, inside_text, name, values};
 use super::legend::legend;
@@ -18,7 +18,7 @@ use crate::view::charts::table::{data_row, frame, header_row};
 use crate::view::messages::SpecialMessages;
 use crate::view::patterns::loadable;
 use crate::view::render::{Figure, clipped, figures, kept_figures, measure, pointed};
-use crate::view::tokens::{ChartTokens, caption, measures};
+use crate::view::tokens::{ChartTokens, caption, measures, segments};
 
 /// The most that one text widens the columns.
 const WIDEST: f32 = 220.0;
@@ -62,18 +62,6 @@ pub struct SpecialChart<S> {
     legend: bool,
     toolbar: bool,
     tooltip: bool,
-}
-
-/// The Kit with segments that a finger can hit where the pointer is one.
-fn for_touch(kit: &Kit) -> Kit {
-    let mut kit = kit.clone();
-    let own = kit.metrics.segmented;
-    let mut metrics = own.unwrap_or_else(|| SegmentedMetrics::kit(&kit));
-    metrics.height = metrics
-        .height
-        .max(measures(&kit).target + 2.0 * metrics.inset);
-    kit.metrics.segmented = Some(metrics);
-    kit
 }
 
 impl<S: 'static> SpecialChart<S> {
@@ -215,7 +203,7 @@ impl<S: 'static> SpecialChart<S> {
             if live {
                 choice = choice.on_pick(move |s: &mut S, at, tx| link.show_shape(s, at, tx));
             }
-            parts.push(choice.build(&for_touch(kit)));
+            parts.push(choice.build(&segments(kit)));
         }
         let link = self.link.clone();
         parts.push(tool(

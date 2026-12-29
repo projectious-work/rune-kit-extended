@@ -11,14 +11,30 @@ use crate::model::form::{ComparedField, FieldDifference};
 use crate::view::messages::{Messages, fill};
 use crate::view::tokens::{PatternTokens, caption, measures};
 
-/// The three columns of one line: the name of the field and the two values.
-fn columns(kit: &Kit, name: El, values: [El; 2]) -> El {
+/// The three columns of one line: the name of the field and the two values. In a narrow width
+/// (`stacked`) the values stand below the name.
+fn columns(kit: &Kit, name: Option<El>, values: [El; 2], stacked: bool) -> El {
     let layout = measures(kit);
+    let value = |value: El| col().w(0.0).grow(1.0).min_w(0.0).child(value);
+    let values = values.map(value);
+    if stacked {
+        let values = row()
+            .w_full()
+            .items_start()
+            .gap(layout.space.related)
+            .children(values);
+        return col()
+            .w_full()
+            .gap(layout.space.hairline)
+            .px(layout.space.related)
+            .py(layout.space.control)
+            .children(name)
+            .child(values);
+    }
     let name = col()
         .w(kit.ext::<PatternTokens>().label_width)
         .min_w(0.0)
-        .child(name);
-    let value = |value: El| col().w(0.0).grow(1.0).min_w(0.0).child(value);
+        .children(name);
     row()
         .w_full()
         .items_start()
@@ -26,29 +42,36 @@ fn columns(kit: &Kit, name: El, values: [El; 2]) -> El {
         .px(layout.space.panel)
         .py(layout.space.control)
         .child(name)
-        .children(values.map(value))
+        .children(values)
 }
 
-pub(super) fn head(kit: &Kit, messages: &Messages) -> El {
+pub(super) fn head(kit: &Kit, messages: &Messages, stacked: bool) -> El {
     let word = |word: &str| {
         text(word.to_owned())
             .font(caption(kit))
             .color(kit.c.text_muted)
+            .wrap()
     };
     columns(
         kit,
-        word(&messages.history_field),
+        (!stacked).then(|| word(&messages.history_field)),
         [
             word(&messages.history_earlier_value),
             word(&messages.history_present_value),
         ],
+        stacked,
     )
     // Each row says in its name which version a value is from.
     .a11y_hidden()
 }
 
 /// One field: what is said of it below its name, and its value in each version.
-pub(super) fn field_row(kit: &Kit, messages: &Messages, field: &ComparedField) -> El {
+pub(super) fn field_row(
+    kit: &Kit,
+    messages: &Messages,
+    field: &ComparedField,
+    stacked: bool,
+) -> El {
     let layout = measures(kit);
     let or_none = |value: &str| {
         if value.is_empty() {
@@ -125,11 +148,12 @@ pub(super) fn field_row(kit: &Kit, messages: &Messages, field: &ComparedField) -
         );
     columns(
         kit,
-        label,
+        Some(label),
         [
             value(earlier, kit.c.danger.bg),
             value(present, kit.c.success.bg),
         ],
+        stacked,
     )
     .role("listitem")
     .label(name)
@@ -147,7 +171,7 @@ pub(super) fn chosen_fields(fields: &[ComparedField], unfolded: bool) -> Vec<usi
 pub(super) fn fields<S: 'static>(
     key: &str,
     fields: &Arc<[ComparedField]>,
-    unfolded: bool,
+    [unfolded, stacked]: [bool; 2],
     version: u64,
     kit: &Kit,
     messages: &Messages,
@@ -157,7 +181,12 @@ pub(super) fn fields<S: 'static>(
     let height = kit.ty.ui_medium.line_height
         + caption(kit).line_height
         + layout.space.hairline
-        + 2.0 * layout.space.control;
+        + 2.0 * layout.space.control
+        + if stacked {
+            kit.ty.body.line_height + layout.space.hairline
+        } else {
+            0.0
+        };
     let (of_keys, keyed, places) = (key.to_owned(), Arc::clone(fields), Rc::clone(&shown));
     let (rows, kit_of_rows, texts) = (Arc::clone(fields), kit.clone(), messages.clone());
     let list = col()
@@ -171,7 +200,7 @@ pub(super) fn fields<S: 'static>(
                 None => format!("{of_keys}/gone-field/{at}").into(),
             },
             move |_: &S, at| match shown.get(at).and_then(|&at| rows.get(at)) {
-                Some(field) => field_row(&kit_of_rows, &texts, field),
+                Some(field) => field_row(&kit_of_rows, &texts, field, stacked),
                 None => col(),
             },
         )
@@ -190,6 +219,6 @@ pub(super) fn fields<S: 'static>(
         .grow(1.0)
         .min_h(0.0)
         .self_stretch()
-        .child(head(kit, messages))
+        .child(head(kit, messages, stacked))
         .child(scroll)
 }

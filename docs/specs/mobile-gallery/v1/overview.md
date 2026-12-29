@@ -14,6 +14,8 @@ the trial that decides whether the mobile systems count as supported (`RKE-046`)
 **Non-goals:** publishing in a store; crash reports; a tablet layout of its own, as tablets get the gallery of the desk or of the phone by
 their width.
 
+**Builds on:** `mobile-shell@v1` for the frame and `narrow-layouts@v1` for tables, dashboards and toolbars.
+
 ## Success criteria
 
 - No page is missing on a phone, and none needs a mouse.
@@ -37,13 +39,15 @@ their width.
 
 | Risk | Level | Response |
 |---|---|---|
-| Signing for iOS needs the owner's account | certain | the script takes identity and profile and stores neither |
+| Signing for iOS needs the owner's account | medium | the script takes identity and profile and stores neither |
 | Building all pages takes long | low | release builds only, into a folder of their own |
 
 ## Open points
 
-- The trial on devices is open: one iPhone and one Android phone. Until then the two systems stay `declared` in the compatibility record.
-- The Android script has not run to its end yet, because the SDK was not at hand; the code is checked for the triple.
+| Point | Who decides | By when |
+|---|---|---|
+| Trial on one iPhone and one Android phone; until then the two systems stay `declared` in the compatibility record | Bernhard | joint review before v1.0 |
+| The Android script has not run to its end yet, because the SDK was not at hand; the code is checked for the triple | Bernhard, on the Mac | joint review before v1.0 |
 
 ## Release and rollback
 

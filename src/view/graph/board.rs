@@ -317,6 +317,7 @@ pub(super) fn bar<S: 'static>(key: &str, board: &Board, reach: &Reach<S>, kit: &
     let turns = Rc::clone(reach);
     row()
         .flex_wrap()
+        .max_w_full()
         .items_center()
         .gap(measures(kit).space.related)
         .child(pane::toolbar(key, board.scale(), kit, &press))

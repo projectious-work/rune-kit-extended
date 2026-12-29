@@ -25,8 +25,7 @@ All windows are headless, 390 points wide unless said otherwise.
 
 | Requirements | Method | Proof |
 |---|---|---|
-| `NAR-001` to `NAR-007` | test | J1, `tests/narrow_layouts.rs` |
+| `NAR-001` to `NAR-007` | test | J1, `tests/narrow_layouts.rs`, which also counts the cards that are built (Quality) |
 | `NAR-010` to `NAR-013` | test | J2, `tests/narrow_dashboard.rs` |
 | `NAR-020` to `NAR-022` | test | J3, `tests/narrow_dashboard.rs` |
 | `NAR-030` | test | names and sizes in J1 to J3 |
-| Quality | test | the number of cards built in J1 |

@@ -308,7 +308,12 @@ impl<S: 'static> FoldedToolbar<S> {
         let button = match item.icon {
             Some(icon) if item.bare => {
                 let mut button = IconButton::new(icon)
-                    .variant(IconButtonVariant::Ghost)
+                    // A switch that is on gets a frame, because its fill alone is hard to see.
+                    .variant(if on {
+                        IconButtonVariant::Neutral
+                    } else {
+                        IconButtonVariant::Ghost
+                    })
                     .help(item.label.clone())
                     .press_on_return(true)
                     .disabled(item.disabled);

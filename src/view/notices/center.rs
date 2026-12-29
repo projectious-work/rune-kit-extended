@@ -5,7 +5,7 @@ use std::rc::Rc;
 use rune::{El, Icon, ScrollSpec, Tx, col, el, icon, row, text};
 use rune_kit::{
     Button, ButtonVariant, ControlSize, IconButton, IconButtonVariant, Kit, SegmentedControl,
-    SegmentedMetrics, glyphs,
+    glyphs,
 };
 
 use super::Report;
@@ -15,7 +15,7 @@ use crate::model::base::Id;
 use crate::model::time::Instant;
 use crate::view::messages::{NoticeMessages, fill};
 use crate::view::patterns::StatePanel;
-use crate::view::tokens::{caption, measures, text_roles};
+use crate::view::tokens::{caption, measures, segments, text_roles};
 
 /// Which messages show.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -156,15 +156,7 @@ impl<'a, S: 'static> NoticeCenter<'a, S> {
         } else {
             filter
         };
-        // Rune Kit draws this control in one height, also where fingers use it.
-        let mut fingers = kit.clone();
-        let own = kit.metrics.segmented;
-        let own = own.unwrap_or_else(|| SegmentedMetrics::kit(kit));
-        fingers.metrics.segmented = Some(SegmentedMetrics {
-            height: own.height.max(measures(kit).target),
-            ..own
-        });
-        let filter = filter.build(&fingers);
+        let filter = filter.build(&segments(kit));
         let button = |id: &str, label: &str, live: bool, event: NoticeEvent| {
             let report = self.report.clone();
             let button = Button::new(label.to_owned())

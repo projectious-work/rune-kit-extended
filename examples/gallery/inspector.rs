@@ -1,7 +1,7 @@
 //! The example "Property inspector" of the page `properties`: the settings of the parts of a made-up poster.
 //! The gallery is the host: it applies each change and keeps it, so that the user can undo it.
 
-use rune::{El, col};
+use rune::{El, col, row};
 use rune_kit_extended::model::base::{Id, ModelError};
 use rune_kit_extended::model::form::{
     ChoiceOption, FieldKind, FieldValue, PropertyChange, PropertyGroup, PropertyObject,
@@ -166,13 +166,14 @@ pub fn view(state: &Gallery, k: &Kit) -> El {
     let mut control = SegmentedControl::new(&titles, Some(shown.selected))
         .label("Selected parts")
         .key("pat/parts")
-        .width(Some(320.0));
+        .fit();
     for (i, (id, ..)) in SELECTIONS.iter().enumerate() {
         control = control.segment_key(i, format!("pat/parts/{id}"));
     }
     let control = control
         .on_pick(|s: &mut Gallery, i, _| s.patterns.inspector.select(i))
         .build(k);
+    let control = row().max_w_full().child(control);
     let panel = PropertyInspector::new(
         |s: &Gallery| &s.patterns.inspector.view,
         |s: &mut Gallery| &mut s.patterns.inspector.view,

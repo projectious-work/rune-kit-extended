@@ -1,6 +1,6 @@
 # mobile-gallery: acceptance journeys (feature, v1)
 
-## J1 Look around on a phone (headless, 390 by 844 points, touch)
+## J1 Look around on a phone (headless, 390 by 844 points and 360 by 780 points, touch)
 
 1. Open the gallery: the frame shows, not the title bar of the desk; at 1,200 by 800 points it is the other way round (`MOG-001`).
 2. Open the list and tap *Forms*: the page opens. Go back with the bar, then from another page with the system's way back (`MOG-002`, `MOG-003`).
@@ -21,7 +21,7 @@
 
 | Requirements | Method | Proof |
 |---|---|---|
-| `MOG-001` to `MOG-003`, `MOG-010` to `MOG-012` | test and review of the pictures | J1, `tests/mobile_gallery.rs` |
+| `MOG-001` to `MOG-003`, `MOG-010` to `MOG-012` | test, inspection | J1, `tests/mobile_gallery.rs` |
 | `MOG-020`, `MOG-023` | test | `tests/mobile_gallery.rs` compares manifests and lock files |
 | `MOG-021`, `MOG-022` | test | J2 |
-| `MOG-030`, `MOG-031`, Quality | trial on devices | J3, with the owner of the devices |
+| `MOG-030`, `MOG-031` | demonstration | J3, with the owner of the devices; the quality requirements are tried there too |

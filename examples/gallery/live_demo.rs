@@ -192,7 +192,8 @@ fn controls(demo: &LiveDemo, k: &Kit) -> El {
     let rate = SegmentedControl::new(&RATE_LABELS, Some(demo.rate))
         .label("Samples of each series")
         .key("live/rate")
-        .width(Some(330.0))
+        .fit()
+        .scrolls(true)
         .segment_key(0, "live/rate/10".to_owned())
         .segment_key(1, "live/rate/60".to_owned())
         .segment_key(2, "live/rate/600".to_owned())
@@ -209,7 +210,7 @@ fn controls(demo: &LiveDemo, k: &Kit) -> El {
         .items_center()
         .children([
             button(start, "live/start", k, LiveDemo::toggle),
-            rate,
+            row().max_w_full().child(rate),
             button("Send late sample", "live/late", k, LiveDemo::send_late),
             button("Break the line", "live/gap", k, LiveDemo::break_line),
         ])

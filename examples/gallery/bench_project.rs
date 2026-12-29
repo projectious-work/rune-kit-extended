@@ -670,7 +670,7 @@ fn line(k: &Kit, key: &str, words: String) -> El {
         .role("status")
         .font(k.ty.small)
         .color(k.c.text_muted)
-        .single_line()
+        .wrap()
 }
 
 /// The whole application.

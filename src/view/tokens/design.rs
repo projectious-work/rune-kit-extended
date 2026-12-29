@@ -5,7 +5,7 @@
 //! that rows built in a loop stay cheap.
 
 use rune::{Color, Easing, Family, Shadow, TextStyle};
-use rune_kit::{FieldMetrics, FocusRingMetrics, Kit, KitExt, RadioLook};
+use rune_kit::{FieldMetrics, FocusRingMetrics, Kit, KitExt, RadioLook, SegmentedMetrics};
 
 /// The design layer. Attach it with [`Design::apply`]; without one, `Kit::ext` derives the
 /// neutral layer.
@@ -519,6 +519,19 @@ pub(in crate::view) fn measures(kit: &Kit) -> Measures {
         focus_width: own.map_or(FOCUS_WIDTH, |d| d.state.focus_width),
         target,
     }
+}
+
+/// The kit for a `SegmentedControl`, whose segments are as high as a finger needs on touch. Rune
+/// keeps their height there.
+#[cfg(feature = "patterns")]
+pub(in crate::view) fn segments(kit: &Kit) -> Kit {
+    let mut kit = kit.clone();
+    let own = kit.metrics.segmented;
+    let mut metrics = own.unwrap_or_else(|| SegmentedMetrics::kit(&kit));
+    let least = measures(&kit).target + 2.0 * metrics.inset;
+    metrics.height = metrics.height.max(least);
+    kit.metrics.segmented = Some(metrics);
+    kit
 }
 
 /// The text styles of the layer of `kit`.

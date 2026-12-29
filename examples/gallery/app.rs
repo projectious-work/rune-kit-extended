@@ -114,7 +114,7 @@ use rune::time::Instant;
 use rune::{ColorScheme, Cx, El, KeyEvent, TextEdit, Tx, col, el, row};
 use rune_kit_extended::model::plot::{PlotEvent, PlotInput, Viewport};
 use rune_kit_extended::rune_kit::mermaid::web_ready_generation;
-use rune_kit_extended::rune_kit::{self, Kit};
+use rune_kit_extended::rune_kit::{self, Kit, SegmentedMetrics};
 use serde_json::json;
 use standard::{Does, Motion, Run, STEPS, Step};
 use video::{Control, Stop, Video};
@@ -857,7 +857,19 @@ pub fn view(state: &Gallery, cx: &mut Cx<Gallery>) -> El {
     }
     state.follow_system(cx.system_dark());
     let k = state.kit_with(cx.system_increased_contrast());
-    let k = k.with_touch_controls(cx.touch_controls());
+    let mut k = k.with_touch_controls(cx.touch_controls());
+    if cx.touch_controls() {
+        // Rune keeps the height of its segments on touch.
+        let own = k.metrics.segmented;
+        let own = own.unwrap_or_else(|| SegmentedMetrics::kit(&k));
+        let height = own.height.max(
+            k.ext::<rune_kit_extended::view::tokens::Design>()
+                .size
+                .touch
+                + 2.0 * own.inset,
+        );
+        k.metrics.segmented = Some(SegmentedMetrics { height, ..own });
+    }
     let drawing = platform::drawing(cx.renderer_kind(), cx.gpu_adapter_info());
     state.drawing.set(drawing);
     let adapter = cx
@@ -881,6 +893,7 @@ pub fn view(state: &Gallery, cx: &mut Cx<Gallery>) -> El {
     }
     if phone::wanted(state, cx, &k) {
         state.versions.room.set(size.0);
+        state.editors.room.set(size.0);
         let mut layer = Vec::new();
         let k = k.with_ext(phone::Compact {
             on: true,

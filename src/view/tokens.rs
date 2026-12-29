@@ -65,7 +65,7 @@ pub use design::{
     ShapeRoles, Size, Space, StateRoles, TextRoles, TypeStyle, WidthClass,
 };
 #[cfg(feature = "patterns")]
-pub(in crate::view) use design::{Measures, caption, measures, text_roles};
+pub(in crate::view) use design::{Measures, caption, measures, segments, text_roles};
 #[cfg(feature = "document-view")]
 pub use document::DocumentTokens;
 #[cfg(feature = "editors")]
@@ -90,5 +90,3 @@ pub use patterns::PatternTokens;
 pub use planning::PlanningTokens;
 #[cfg(feature = "viewers")]
 pub use viewers::ViewerTokens;
-#[cfg(feature = "viewers")]
-pub(in crate::view) use viewers::segments;

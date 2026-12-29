@@ -23,5 +23,5 @@ All windows are headless, 390 points wide, with touch controls.
 |---|---|---|
 | `TCH-001`, `TCH-002`, `TCH-010`, `TCH-011`, `TCH-020` | test | J1, `tests/touch_input.rs` |
 | `TCH-003`, `TCH-021`, `TCH-030` | test | J2, `tests/touch_input.rs` |
-| `TCH-031` | review | the column `other_way` of `interfaces.toml` against the views |
-| all, on real devices | trial | the list of `mobile-gallery` |
+| `TCH-031` | inspection | the column `other_way` of `interfaces.toml` against the views |
+| `TCH-001` to `TCH-003`, `TCH-010`, `TCH-011`, `TCH-020`, `TCH-021`, `TCH-030` | demonstration | the trial on real devices of `mobile-gallery` |

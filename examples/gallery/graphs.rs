@@ -11,10 +11,10 @@ mod topology;
 #[path = "graphs/tree.rs"]
 mod tree;
 
-use rune::{El, col};
+use rune::{El, col, row};
 use rune_kit_extended::rune_kit::{Kit, SegmentedControl};
 
-use super::{Gallery, Page};
+use super::{Gallery, Page, phone};
 
 /// The states of the pages that were open.
 #[derive(Default)]
@@ -59,14 +59,19 @@ fn choice(
     chosen: usize,
     pick: impl Fn(&mut Gallery, usize) + Clone + 'static,
 ) -> El {
-    let mut control = SegmentedControl::new(names, Some(chosen))
+    let control = SegmentedControl::new(names, Some(chosen))
         .label(label)
-        .key(key.to_owned())
-        .width(Some(each * names.len() as f32));
+        .key(key.to_owned());
+    let mut control = if phone::compact(k).on {
+        control.fit()
+    } else {
+        control.width(Some(each * names.len() as f32))
+    };
     for at in 0..names.len() {
         control = control.segment_key(at, format!("{key}/{at}"));
     }
-    control
+    let control = control
         .on_pick(move |g: &mut Gallery, at, _| pick(g, at))
-        .build(k)
+        .build(k);
+    row().max_w_full().child(control)
 }

@@ -16,6 +16,8 @@ use rune::{Env, Key, KeyEvent, Runtime};
 use serde_json::Value;
 
 const PHONE: (f32, f32) = (390.0, 844.0);
+/// The narrowest common phone.
+const NARROWEST: (f32, f32) = (360.0, 780.0);
 /// The edges of a phone with a notch, held upright.
 const EDGES: [f32; 4] = [47.0, 0.0, 34.0, 0.0];
 /// So many pages in one window: a check of Rune's debug build stops after a longer walk.
@@ -87,13 +89,55 @@ fn mog003_a_phone_held_sideways_has_its_navigation_at_the_side() {
     save(&mut rt, (844.0, 390.0), "mobile-gallery", "sideways");
 }
 
+/// The key of the drawing of a page that the user moves and zooms: what stands in it may be small
+/// and runs over its edges.
+fn drawing(page: Page) -> Option<&'static str> {
+    match page {
+        Page::Topology => Some("topology/pane"),
+        Page::NodeEditor => Some("editor/pane"),
+        Page::Hierarchy => Some("tree/pane"),
+        Page::Network => Some("network/graph"),
+        Page::Roadmap => Some("roadmap/grid"),
+        _ => None,
+    }
+}
+
+/// What a page tells assistive technology, without what stands in its drawing.
+fn told(rt: &Runtime<Gallery>, page: Page) -> Value {
+    fn empty(node: &mut Value, pane: [f64; 4]) {
+        let is_pane = (0..4).all(|k| {
+            let side = node["bounds"][k].as_f64().unwrap_or(f64::NAN);
+            (side - pane[k]).abs() < 0.5
+        });
+        if is_pane {
+            node["children"] = Value::Null;
+        }
+        for child in node["children"].as_array_mut().into_iter().flatten() {
+            empty(child, pane);
+        }
+    }
+    let mut tree = serde_json::from_str(&rt.accessibility_json().to_string()).unwrap();
+    if let Some(key) = drawing(page) {
+        empty(&mut tree, rect(rt, key).map(f64::from));
+    }
+    tree
+}
+
 /// What a finger cannot hit or see on a page: controls below 44 points and what runs out of the
 /// window without a place that scrolls sideways.
 fn faults(rt: &Runtime<Gallery>, page: Page) -> Vec<String> {
     let mut out = Vec::new();
+    let tree = told(rt, page);
     // A text field tells only its line of text, whose frame is larger; links stand in a text.
-    for role in ["button", "switch", "checkbox", "tab", "combobox"] {
-        for node in phone::nodes(rt, role) {
+    for role in [
+        "button",
+        "radio-button",
+        "switch",
+        "checkbox",
+        "tab",
+        "combobox",
+    ] {
+        for node in phone::within(&tree, role) {
             let b = &node["bounds"];
             let side = |k: usize| b[k].as_f64().unwrap_or(f64::NAN);
             if side(2) < 43.9 || side(3) < 43.9 {
@@ -124,11 +168,38 @@ fn outside(rt: &Runtime<Gallery>, page: Page, width: f32) -> Vec<String> {
             look(child, width, out);
         }
     }
-    let tree: Value = serde_json::from_str(&rt.accessibility_json().to_string()).unwrap();
+    let tree = told(rt, page);
     let mut out = Vec::new();
     look(&tree, f64::from(width), &mut out);
     out.iter()
         .map(|o| format!("{} is wider than the window: {o}", page.id()))
+        .collect()
+}
+
+/// What stands below the window without a place that scrolls up and down to it.
+fn unreachable(rt: &Runtime<Gallery>, page: Page, height: f32) -> Vec<String> {
+    fn look(node: &Value, height: f64, out: &mut Vec<String>) {
+        let has = |action: &str| {
+            let all = node["actions"].as_array();
+            all.is_some_and(|all| all.iter().any(|a| a == action))
+        };
+        if has("scroll-up") || has("scroll-down") {
+            return;
+        }
+        let b = &node["bounds"];
+        let side = |k: usize| b[k].as_f64().unwrap_or_default();
+        if side(1) + side(3) > height + 0.5 {
+            out.push(format!("{} {} {b}", node["role"], node["name"]));
+        }
+        for child in node["children"].as_array().into_iter().flatten() {
+            look(child, height, out);
+        }
+    }
+    let tree: Value = serde_json::from_str(&rt.accessibility_json().to_string()).unwrap();
+    let mut out = Vec::new();
+    look(&tree, f64::from(height), &mut out);
+    out.iter()
+        .map(|o| format!("{} cannot scroll to {o}", page.id()))
         .collect()
 }
 
@@ -138,14 +209,15 @@ fn walk(part: usize) {
     let mut found = Vec::new();
     let mut wide = Vec::new();
     for pages in PAGES.chunks(WALK * 4) {
-        let mut rt = open(false, PHONE, EDGES);
+        let mut rt = open(false, NARROWEST, EDGES);
         for page in pages.iter().skip(part).step_by(4) {
             show(&mut rt, *page);
             found.extend(faults(&rt, *page));
             if !page.id().starts_with("rune-") {
-                wide.extend(outside(&rt, *page, PHONE.0));
+                wide.extend(outside(&rt, *page, NARROWEST.0));
+                wide.extend(unreachable(&rt, *page, NARROWEST.1));
             }
-            save(&mut rt, PHONE, "mobile-gallery", page.id());
+            save(&mut rt, NARROWEST, "mobile-gallery", page.id());
         }
     }
     // The nodes of a graph are small in its picture, which grows by zooming, and the button of
@@ -182,33 +254,13 @@ fn mog010_pages_open_on_a_phone_4() {
     walk(3);
 }
 
-/// The narrowest common phone, on the pages with a table, a plan, a dashboard and a chart.
+/// The keys of a plan stand in lines of their own and are not squeezed beside its buttons.
 #[test]
-fn mog010_the_narrowest_phone() {
-    let size = (360.0, 780.0);
-    let pages = [
-        Page::Phones,
-        Page::DataGrid,
-        Page::Planning,
-        Page::Analytics,
-        Page::Charts,
-        Page::Forms,
-    ];
-    let mut wide = Vec::new();
-    for pages in pages.chunks(3) {
-        let mut rt = open(false, size, EDGES);
-        for page in pages {
-            show(&mut rt, *page);
-            wide.extend(outside(&rt, *page, size.0));
-            let name = format!("narrowest-{}", page.id());
-            save(&mut rt, size, "mobile-gallery", &name);
-            if *page == Page::Planning {
-                let keys = rect(&rt, "gantt/preview");
-                assert!(keys[2] > size.0 * 0.8, "the keys stand in a line: {keys:?}");
-            }
-        }
-    }
-    assert!(wide.is_empty(), "{}", wide.join("\n"));
+fn mog010_the_keys_of_a_plan_have_room() {
+    let mut rt = open(false, NARROWEST, EDGES);
+    show(&mut rt, Page::Planning);
+    let keys = rect(&rt, "gantt/preview");
+    assert!(keys[2] > NARROWEST.0 * 0.8, "{keys:?}");
 }
 
 #[test]
