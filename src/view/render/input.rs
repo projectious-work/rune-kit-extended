@@ -89,6 +89,26 @@ pub(super) fn wire<S: 'static>(
     fingers: Fingers,
 ) -> El {
     let handler = Rc::new(handler);
+    let moved = Rc::clone(&handler);
+    // The content of a plot follows the wheel, and up and down only where it does not zoom.
+    let moved = move |s: &mut S, at: [f32; 2], [dx, dy]: [f32; 2], tx: &mut Tx| {
+        let dy = if fingers.both_ways { dy } else { 0.0 };
+        if dx != 0.0 || dy != 0.0 {
+            moved(s, PlotInput::Wheel { at, dx, dy }, tx);
+        }
+    };
+    wire_moved(root, handler, moved, wheel_within, fingers)
+}
+
+/// Like [`wire`], with `moved` for two fingers that move the content: where they are and how far they
+/// went.
+pub(super) fn wire_moved<S: 'static>(
+    root: El,
+    handler: Rc<impl Fn(&mut S, PlotInput, &mut Tx) + 'static>,
+    moved: impl Fn(&mut S, [f32; 2], [f32; 2], &mut Tx) + 'static,
+    wheel_within: Option<String>,
+    fingers: Fingers,
+) -> El {
     let (layout, hover, leave, drag) = (
         handler.clone(),
         handler.clone(),
@@ -123,24 +143,17 @@ pub(super) fn wire<S: 'static>(
         })
         .on_drag(move |s: &mut S, d: &mut Drag, tx| drag(s, drag_input(d), tx))
         .on_wheel(move |s: &mut S, e: WheelEvent, tx| {
-            let dy = if e.touch {
+            let (at, dx, dy) = ([e.x, e.y], e.dx, e.dy);
+            if e.touch {
                 // Two fingers are meant for the surface wherever the focus is.
                 if !fingers.zoom {
                     return false;
                 }
-                if fingers.both_ways { e.dy } else { 0.0 }
+                moved(s, at, [dx, dy], tx);
             } else if leaves_wheel(wheel_within.as_deref(), &e, tx) {
                 return false;
             } else {
-                e.dy
-            };
-            let input = PlotInput::Wheel {
-                at: [e.x, e.y],
-                dx: e.dx,
-                dy,
-            };
-            if !e.touch || e.dx != 0.0 || dy != 0.0 {
-                handler(s, input, tx);
+                handler(s, PlotInput::Wheel { at, dx, dy }, tx);
             }
             // Nothing around the plot scrolls with it.
             true

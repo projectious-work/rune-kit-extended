@@ -19,7 +19,7 @@ data = "Nothing is stored; the application reads and writes the file."
 process = "One call reads or writes a whole file."
 messages = "Only the host and the functions talk to each other."
 code = false
-breaking = false
+breaking = "All items are new. Applications that want the exchange read or write the file, call one function and show the list of losses; all others change nothing."
 costs = false
 
 [[view]]

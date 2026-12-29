@@ -19,7 +19,7 @@ data = "Nothing is stored; the application writes the file."
 process = "One call makes the whole file."
 messages = "Only the host and the function talk to each other."
 code = false
-breaking = false
+breaking = "All items are new. Applications that want the export show the buttons, call one function and write the file; all others change nothing."
 costs = false
 
 [[view]]

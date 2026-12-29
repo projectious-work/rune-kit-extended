@@ -18,6 +18,8 @@ connection.
 
 ![How rows reach the table](diagrams/rows.toml)
 
+![What a service gets and answers](design/request.txt)
+
 ## What you decide
 
 | Point | What it means |
@@ -42,14 +44,6 @@ Example: Ada opens 200,000 orders in an SQLite file. Her application names six c
 | Packages and their tests | done | None |
 | Trial on the Mac and in a browser | not started | None |
 | Security test of the release | not started | None |
-
-## What you or others have to do
-
-| Who | What to do |
-|---|---|
-| Applications that want an adapter | Name the columns, run the package on a thread of their own and pass on its answers. |
-| Services for the HTTP package | Answer the described JSON requests. |
-| All others | Nothing |
 
 ## Promises
 

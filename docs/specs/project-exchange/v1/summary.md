@@ -43,14 +43,6 @@ Example: Ben opens the plan of a builder. Tasks, links, people and dates are the
 | Security test of the release | not started | None |
 | Trial with Microsoft Project | not started | None |
 
-## What you or others have to do
-
-| Who | What to do |
-|---|---|
-| Applications that want the exchange | Read or write the file, call one function and show the list of losses. |
-| Someone with Microsoft Project | Open a saved file once and save it again. |
-| All others | Nothing |
-
 ## Promises
 
 | Promise | Kept by |
