@@ -25,14 +25,44 @@ costs = false
 
 [[view]]
 kind = "screen"
-title = "Board"
-caption = "A page that fills the window: what happened last stands above the cards."
-file = "design/board.png"
-alt = "The page Board with the columns To do, Doing with a limit of two and Done, and the navigation with the new pages."
+title = "One layout for all pages"
+caption = "Title, sentence, one row of controls, and the settings in a column at the right."
+file = "design/data-grid.png"
+alt = "The page Local data grid: every column is visible, and Filters and Columns stand at the right with headings."
+before = "design/data-grid-before.png"
+before_alt = "The page before: title and sentence in one line, buttons in several rows, the settings without room and the last column cut off."
+
+[[view]]
+kind = "screen"
+title = "A page of examples"
+caption = "The controls wrap in one row, and the numbers of the axes stand beside the data."
+file = "design/plot.png"
+alt = "The page Plot trial with four scenes, each with its title and quiet buttons in one line."
 
 [[view]]
 kind = "screen"
 title = "Shares and flows"
-caption = "A page of examples: treemap, sunburst and Sankey diagram, each in a frame."
+caption = "A new page of examples: treemap, sunburst and Sankey diagram, each in a frame."
 file = "design/shares.png"
-alt = "The page Shares and flows with a treemap of spending by region and its toolbar."
+alt = "The page Shares and flows with a treemap of spending by region."
+
+[[view]]
+kind = "screen"
+title = "Board"
+caption = "A new page that fills the window: what happened last stands above the cards."
+file = "design/board.png"
+alt = "The page Board with the columns To do, Doing with a limit of two and Done."
+
+[[view]]
+kind = "screen"
+title = "Agent actions"
+caption = "A new page: what an agent wants to do, to read and approve."
+file = "design/approvals.png"
+alt = "Three actions with all their values; the deletion carries a warning and is not selected."
+
+[[view]]
+kind = "screen"
+title = "Version history"
+caption = "A new page: earlier versions, compared with the present one."
+file = "design/versions.png"
+alt = "A list of versions beside the differences of the chosen one, line by line, and the button Restore this version."

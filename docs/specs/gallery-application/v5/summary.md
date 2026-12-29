@@ -25,11 +25,13 @@ the color themes in the choice of looks. All pages get the same head, the same m
 
 ## What it looks like
 
-![The board fills the window](design/board.png)
+![The new layout: head, one row of controls, settings at the right](design/data-grid.png)
 
 ![Treemap, sunburst and Sankey diagram as examples](design/shares.png)
 
-The layout of the pages in these pictures is still the one before.
+![Versions and their differences](design/versions.png)
+
+The new pages are shown before they get the new layout and the mark "Extended".
 
 ## What you decide
 
