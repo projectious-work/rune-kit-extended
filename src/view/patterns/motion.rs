@@ -28,16 +28,16 @@ impl Motion {
         let design = kit.ext::<Design>();
         Motion {
             roles: design.motion,
-            rise: design.space.related,
+            rise: design.spacing().related,
         }
     }
 
     fn enter(&self, seconds: f32) -> Anim {
-        tween(seconds, self.roles.enter)
+        tween(seconds.min(self.roles.page), self.roles.enter)
     }
 
     fn leave(&self, seconds: f32) -> Anim {
-        tween(seconds, self.roles.leave)
+        tween(seconds.min(self.roles.page), self.roles.leave)
     }
 
     /// What comes rises a little into its place and fades in; what goes fades out. The element needs
@@ -61,7 +61,8 @@ impl Motion {
     }
 
     /// What belongs to a line opens and closes below it. The element stays in the view while it is
-    /// closed; it has no height then.
+    /// closed; it has no height then. If the focus can be inside it, the caller moves the focus to the
+    /// control that closes it, because nothing inside can keep it.
     pub fn unfold(&self, el: El, open: bool) -> El {
         let curve = if open {
             self.enter(self.roles.expand)

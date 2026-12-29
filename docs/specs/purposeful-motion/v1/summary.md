@@ -3,7 +3,7 @@
 ## In short
 
 When something on the screen comes, goes or moves, a short movement can show where. This part gives four such movements that every
-component can use, all with the same speed.
+new component uses, all with the same speed.
 
 ## What changes
 
