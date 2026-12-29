@@ -53,6 +53,8 @@ pub enum Page {
     Delivery,
     /// A treemap, a sunburst and a Sankey diagram.
     Shares,
+    /// Maps of the world, of a part of it and of own regions.
+    Maps,
     /// The plan of a project as a Gantt chart.
     Planning,
     /// The same project as a roadmap.
@@ -227,6 +229,7 @@ const GROUPS: [Group; 5] = [
             Page::Statistical,
             Page::Delivery,
             Page::Shares,
+            Page::Maps,
         ],
     },
     Group {
@@ -306,6 +309,7 @@ impl Page {
             Page::Capacity => about("capacity", "Capacity", &glyphs::CLOCK, "How full the days, weeks and months of the Project workbench's people are."),
             Page::Pivot => about("pivot", "Pivot table", &glyphs::FILE_TEXT, "5,000 orders totalled by the fields that you put on rows and columns."),
             Page::Shares => about("shares", "Shares and flows", &glyphs::FIT, "What a whole is made of, and where it flows."),
+            Page::Maps => about("maps", "Maps", &glyphs::FIT, "Values, places and connections on maps that need no network."),
             Page::Documents => about("documents", "Documents", &glyphs::FILE, "A Markdown document with outline, search, charts and plans."),
             Page::Diagrams => about("diagrams", "Diagrams", &glyphs::FILE_CODE, "Mermaid diagrams and a graph of nodes and links to zoom, pan and fit."),
             Page::Overview => about("overview", "Build and computer", &glyphs::INFO, "What this build is and how it draws."),
@@ -363,6 +367,7 @@ impl Page {
             Page::Diagrams => "Zoom, pan and a text form for Mermaid diagrams, and a graph whose nodes and links can be selected.",
             Page::Delivery => "Burn-down, burn-up, cumulative flow, cycle time and throughput from the records of a team.",
             Page::Shares => "Treemap, sunburst and Sankey diagram.",
+            Page::Maps => "Offline maps of countries or of own regions, with colored values, places and connections.",
             Page::Board => "A board of cards with limits, moved by pointer, keys or buttons, where the host decides each move.",
             Page::Network => "The tasks of a plan as a network that shows which of them delay the end.",
             Page::Capacity => "How full the days, weeks and months of people and teams are.",

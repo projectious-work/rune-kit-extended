@@ -65,9 +65,9 @@ pub(in crate::view) fn chart_summary(
 /// The head, the card and the table of a chart, for maps, which look and work like charts.
 #[cfg(feature = "maps")]
 pub(in crate::view) mod shared {
-    pub(in crate::view) use super::head::{Tool, bar, head, tool};
-    pub(in crate::view) use super::parts::{beside, card};
-    pub(in crate::view) use super::table::{data_row, frame, header_row};
+    pub(in crate::view) use crate::view::charts::head::{Tool, bar, head, tool};
+    pub(in crate::view) use crate::view::charts::parts::{beside, card};
+    pub(in crate::view) use crate::view::charts::table::{data_row, frame, header_row};
 }
 
 pub use chart::ChartView;

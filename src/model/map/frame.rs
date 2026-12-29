@@ -64,7 +64,7 @@ impl Frame {
         fit(0).min(fit(1)).max(0.0) * self.camera.zoom
     }
 
-    pub(crate) fn to_view(&self, at: [f32; 2]) -> [f32; 2] {
+    pub(crate) fn to_view(self, at: [f32; 2]) -> [f32; 2] {
         let scale = self.scale();
         [0, 1].map(|i| {
             let from_middle = (f64::from(at[i]) - self.camera.center[i]) * scale;
@@ -72,7 +72,7 @@ impl Frame {
         })
     }
 
-    pub(crate) fn to_map(&self, at: [f32; 2]) -> [f64; 2] {
+    pub(crate) fn to_map(self, at: [f32; 2]) -> [f64; 2] {
         let scale = self.scale().max(1e-12);
         [0, 1].map(|i| {
             (f64::from(at[i]) - f64::from(self.size[i]) / 2.0) / scale + self.camera.center[i]

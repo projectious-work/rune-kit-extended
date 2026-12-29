@@ -144,6 +144,23 @@ The edges of radios, checked boxes and neutral buttons (`metrics.radio_look`, `c
 A theme that changes colors only needs no layer of its own: `derive` gives it the neutral distances,
 text styles, sizes and density.
 
+## MapTokens
+
+Feature `maps`.
+
+| Field | Purpose | Type | Unit | Neutral derivation | Appearances and states | When omitted |
+|---|---|---|---|---|---|---|
+| `sea` | Sea and everything that is no region | `Color` | — | `c.bg_base`, opaque | light and dark; `c.text_base` on it needs 4.5:1 | the neutral derivation applies |
+| `land` | Region without a value | `Color` | — | `c.layer_02` over the sea, or `c.layer_03` where that has less than 1.25:1 to the sea | light and dark; 1.25:1 to the sea; none needed for its information: border, legend and table say it, too | the neutral derivation applies |
+| `value_low` | Region with the lowest value | `Color` | — | the land with 30 percent of `value_high` | light and dark; none needed: legend, readout and table say the value, too | the neutral derivation applies |
+| `value_high` | Region with the highest value | `Color` | — | `ChartTokens::sequential_high` over the sea | light and dark; needs 3:1 | the neutral derivation applies |
+| `border` | Line between regions and around circles | `Color` | — | the sea | light and dark; none needed: it carries no information alone | the neutral derivation applies |
+| `grid_line` | Meridians and parallels | `Color` | — | `ChartTokens::grid_line` | light and dark; none needed: it carries no information alone | the neutral derivation applies |
+| `place` | Circle of a place | `Color` | — | second color of `ChartTokens::series` | light and dark; needs 3:1 | the neutral derivation applies |
+| `place_size` | Diameter of the circle with the largest value | `f32` | points | `36.0` | light and dark alike | the neutral derivation applies |
+| `link` | Line of a connection | `Color` | — | fourth color of `ChartTokens::series` | light and dark; needs 3:1 | the neutral derivation applies |
+| `link_width` | Width of the line with the largest value | `f32` | points | `6.0` | light and dark alike | the neutral derivation applies |
+
 ## Design
 
 The layer itself.

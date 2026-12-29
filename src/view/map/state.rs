@@ -525,3 +525,26 @@ fn region_named(state: &MapState, at: [f64; 2]) -> bool {
     let found = state.layout.region_at(at);
     found.is_some_and(|i| state.walk.contains(&Target::Region(i)))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::model::map::{MapPlace, MapShapes};
+
+    #[test]
+    fn the_area_of_a_circle_and_the_width_of_a_line_follow_the_value() -> Result<(), MapError> {
+        let place = |id: &str, value| MapPlace::new(id, id, [0.0, 0.0]).value(value);
+        let links = vec![MapLink::new("l", "a", "b").value(10.0)];
+        let spec = MapSpec::new("Test", MapShapes::world())
+            .places("Size", vec![place("a", 100.0), place("b", 25.0)])
+            .links("Amount", links);
+        let state = MapState::new("map", spec)?;
+        let near = |a: f32, b: f32| (a - b).abs() < 1e-4;
+        assert!(near(state.radius(Some(100.0), 20.0, 4.0), 20.0));
+        assert!(near(state.radius(Some(25.0), 20.0, 4.0), 10.0));
+        assert!(near(state.radius(Some(0.0), 20.0, 4.0), 2.0));
+        assert!(near(state.width(Some(5.0), [1.0, 6.0]), 3.0));
+        assert!(near(state.width(Some(0.1), [1.0, 6.0]), 1.0));
+        Ok(())
+    }
+}

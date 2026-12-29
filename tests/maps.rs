@@ -6,13 +6,13 @@
 #![cfg(feature = "maps")]
 
 use std::path::Path;
-use std::time::Instant;
 
 use rune_kit_extended::model::base::{Id, Loadable};
 use rune_kit_extended::model::map::{
     MapExtent, MapItem, MapLink, MapPlace, MapRegion, MapScale, MapShapes, MapSpec, MapViewport,
 };
 use rune_kit_extended::rune::render::cpu_boot::{CpuPainter, Scene, Target};
+use rune_kit_extended::rune::time::Instant;
 use rune_kit_extended::rune::{Cx, El, Env, Key, KeyEvent, Mods, Runtime, col, el, row};
 use rune_kit_extended::rune_kit::Kit;
 use rune_kit_extended::view::map::{MapEvent, MapState, MapView};

@@ -1,0 +1,62 @@
+# Interface catalog of maps (feature v1). All items are additive; no frozen specification changes.
+catalog_version = 1
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v7/interfaces.toml"
+cargo_feature = "maps"
+
+[limits]
+# The keys are the names in the error `limit_exceeded`.
+map_regions = 5000
+map_points = 200000
+map_ring_points = 20000
+map_bytes = 8388608
+map_places = 5000
+map_links = 5000
+# The error map_crossings bounds each region on the map by crossings, and all of them by pairs of edges.
+map_crossings = { crossings_of_a_region = 500, pairs_of_edges = 40000000 }
+
+[bounds]
+zoom = [1, 32]
+classes = 9
+classes_on_each_side = 4
+names_on_the_map = 60
+
+[data]
+source = "Natural Earth 5.1.1, 1:50,000,000, countries, public domain"
+made_by = "scripts/world-map.py"
+countries = 242
+identity = "ISO 3166-1 alpha-2; places without one keep a code of the source"
+names = ["English", "German"]
+
+[model]
+module = "model.map"
+shapes = [
+  "MapRegion { id, title, polygons }, new(id, title).polygon(rings)",
+  "MapShapes::new(Vec<MapRegion>) -> Result<MapShapes, MapError>; world(), country(code) -> Option<Id>, german_name(&Id) -> Option<String>, from_geojson(text, id, title) -> Result<MapShapes, MapError>, renamed(Fn(&Id) -> Option<String>), regions(), find(&Id)",
+]
+spec = [
+  "MapSpec::new(title, MapShapes).extent(MapExtent).scale(MapScale).values(title, [(id, value)]).places(title, Vec<MapPlace>).links(title, Vec<MapLink>); title(), shapes(), check() -> Result<(), MapError>",
+  "MapPlace::new(id, title, [longitude, latitude]).value(f64)", "MapLink::new(id, from, to).value(f64)",
+  "MapExtent::{World, Bounds { west, south, east, north }}, EUROPE, AFRICA, ASIA, NORTH_AMERICA, SOUTH_AMERICA, OCEANIA",
+  "MapScale::{Even(usize), Quantiles(usize), Breaks(Vec<f64>), Diverging { middle, steps }}",
+  "MapItem::{Region(Id), Place(Id), Link(Id)}", "MapViewport { center: [longitude, latitude], zoom }",
+]
+
+[errors]
+type = "MapError"
+codes = ["duplicate_id", "unknown_id", "non_finite", "limit_exceeded"]
+own = ["InvalidPlace", "InvalidRing", "NegativeValue", "NotGeoJson", "MissingId", "InvalidExtent", "InvalidScale"]
+
+[view]
+module = "view.map"
+state = "MapState::new(key, MapSpec) -> Result<MapState, MapError>; spec(), set_spec(MapSpec) -> Result<(), MapError>, selected() -> Option<MapItem>, select(Option<&MapItem>) -> bool, viewport(), set_viewport(MapViewport) -> bool, show_all() -> bool, shows_table(), set_table(bool)"
+view = "MapView::new(get, get_mut).data(Loadable<()>).title(bool).toolbar(bool).legend(bool).labels(bool).format_value(Fn(f64) -> String).format_place(..).format_link(..).on_event(Fn(&mut S, MapEvent, &mut Tx)).build(&S, &Kit)"
+events = ["Selected(Option<MapItem>)", "Activated(MapItem)", "ViewChanged(MapViewport)", "TableToggled(bool)"]
+messages = "MapMessages, an extension of the Kit"
+tokens = "MapTokens { sea, land, value_low, value_high, border, grid_line, place, place_size, link, link_width }, an extension of the Kit"
+
+[stories]
+ids = ["maps.map.europe"]
+
+[keys]
+map = "arrows nearest item in that direction, N/Page Down and P/Page Up next and previous by value, Home/End highest/last, Enter activate, Escape clear, +/- zoom, 0 all, Shift with arrows move the map, T table"
+table = "Up/Down/Page Up/Page Down/Home/End scroll, T map"

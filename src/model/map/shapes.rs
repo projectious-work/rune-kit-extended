@@ -110,7 +110,7 @@ fn world() -> Vec<MapRegion> {
             let line = lines.get(which / 2).map_or(&[][..], Vec::as_slice);
             // The last point of a line is the first one of the next.
             let kept = line.len().saturating_sub(1);
-            if which % 2 == 0 {
+            if which.is_multiple_of(2) {
                 ring.extend(&line[..kept]);
             } else {
                 ring.extend(line.iter().rev().take(kept));

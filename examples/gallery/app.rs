@@ -24,6 +24,7 @@ mod kit;
 mod layout;
 mod live_demo;
 mod log;
+mod maps;
 mod network;
 mod overview;
 mod pages;
@@ -147,6 +148,7 @@ pub struct Gallery {
     workload: Option<workload::Workload>,
     totals: Option<pivot::Totals>,
     shares: Option<shares::Shares>,
+    maps: Option<maps::Maps>,
     inputs: inputs::Inputs,
     diagrams: diagrams::Diagrams,
     planning: planning::Planning,
@@ -207,6 +209,7 @@ impl Gallery {
             workload,
             totals: pivot::Totals::new(),
             shares: shares::Shares::new(),
+            maps: maps::Maps::new(),
             inputs: inputs::Inputs::new(),
             diagrams: diagrams::Diagrams::new(),
             workbench: Workbench::new(),

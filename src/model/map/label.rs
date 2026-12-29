@@ -32,9 +32,7 @@ fn chords(rings: &[Vec<[f32; 2]>], y: f32) -> Vec<[f32; 2]> {
         }
     }
     cuts.sort_by(f32::total_cmp);
-    cuts.chunks_exact(2)
-        .map(|pair| [pair[0], pair[1]])
-        .collect()
+    cuts.as_chunks::<2>().0.to_vec()
 }
 
 /// The parts that two lines share, both from left to right.
@@ -56,27 +54,26 @@ fn shared(a: &[[f32; 2]], b: &[[f32; 2]]) -> Vec<[f32; 2]> {
     out
 }
 
-/// The middle of the widest place that three lines above each other share, in rings whose box is
+/// The middle of the widest place that some lines above each other share, in rings whose box is
 /// `[left, top, right, bottom]`.
 pub(super) fn spot(rings: &[Vec<[f32; 2]>], [left, top, right, bottom]: [f32; 4]) -> [f32; 2] {
     let line = |i: usize| top + (bottom - top) * (i as f32 + 0.5) / LINES as f32;
     let rows: Vec<Vec<[f32; 2]>> = (0..LINES).map(|i| chords(rings, line(i))).collect();
-    let mut best = (
+    let wide = |part: &[f32; 2]| part[1] - part[0];
+    // Seven lines leave room above and below a name; a region with bays may share only three.
+    let found = [3, 1].into_iter().find_map(|reach| {
+        let parts = (reach..LINES - reach).filter_map(|at| {
+            let near = rows[at - reach..=at + reach].iter();
+            let common = near.fold(rows[at].clone(), |common, row| shared(&common, row));
+            let widest = common
+                .into_iter()
+                .max_by(|a, b| wide(a).total_cmp(&wide(b)))?;
+            Some((widest, line(at)))
+        });
+        parts.max_by(|a, b| wide(&a.0).total_cmp(&wide(&b.0)))
+    });
+    found.map_or(
         [f32::midpoint(left, right), f32::midpoint(top, bottom)],
-        0.0,
-    );
-    for at in 1..LINES - 1 {
-        // The parts that all three lines share.
-        let shared = shared(&shared(&rows[at], &rows[at - 1]), &rows[at + 1]);
-        let widest = shared
-            .iter()
-            .max_by(|a, b| (a[1] - a[0]).total_cmp(&(b[1] - b[0])));
-        if let Some(part) = widest.filter(|p| p[1] - p[0] > best.1) {
-            best = (
-                [f32::midpoint(part[0], part[1]), line(at)],
-                part[1] - part[0],
-            );
-        }
-    }
-    best.0
+        |(part, y)| [f32::midpoint(part[0], part[1]), y],
+    )
 }

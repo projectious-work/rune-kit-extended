@@ -36,6 +36,7 @@ use crate::model::base::{Id, ModelError};
 
 /// A region, a place or a connection of a map.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum MapItem {
     /// The region with this identity.
     Region(Id),
