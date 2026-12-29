@@ -81,11 +81,11 @@ fn plan() -> Option<Plan> {
         Task::group(id("build"), "Build"),
         task("interface", "Interface", 15, 26, "build", 0.3)?,
         // The interface comes first for a week.
-        task("screens", "Screens", 17, 33, "build", 0.1)?.pauses([Timing::Days {
+        task("screens", "Screens", 17, 40, "build", 0.1)?.pauses([Timing::Days {
             start: day(19)?,
             end: day(23)?,
         }]),
-        task("manual", "Manual", 28, 38, "build", 0.0)?.constraint(Constraint {
+        task("manual", "Manual", 28, 40, "build", 0.0)?.constraint(Constraint {
             kind: ConstraintKind::StartNoEarlier,
             date: day(28)?,
         }),
