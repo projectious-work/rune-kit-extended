@@ -25,11 +25,12 @@ struct App {
     chart: SpecialState,
     events: Vec<SpecialEvent>,
     dark: bool,
+    touch: bool,
     size: [f32; 2],
 }
 
 fn view(app: &App, _: &mut Cx<App>) -> El {
-    let kit = Kit::neutral(app.dark);
+    let kit = Kit::neutral(app.dark).with_touch_controls(app.touch);
     let chart = SpecialChart::new(|a: &App| &a.chart, |a: &mut App| &mut a.chart)
         .on_event(|a: &mut App, event, _| a.events.push(event))
         .build(app, &kit);
@@ -55,6 +56,7 @@ fn run(chart: SpecialState, size: [f32; 2], dark: bool) -> Runtime<App> {
         chart,
         events: Vec::new(),
         dark,
+        touch: false,
         size,
     };
     let mut rt = Runtime::new(app, view, (size[0], size[1]), Env::new(false, 1.0));
@@ -150,7 +152,7 @@ fn pictures_in_dark() {
 
 #[test]
 fn pictures_at_the_width_of_a_phone() {
-    pictures("narrow", (390, 440), false);
+    pictures("narrow", (360, 440), false);
 }
 
 fn press(rt: &mut Runtime<App>, key: Key) {
@@ -520,4 +522,40 @@ fn odd_data_in_any_size_are_drawn_and_read_without_a_panic() {
         }
         press(&mut rt, letter("t"));
     }
+}
+
+/// The controls that are smaller than a finger needs.
+fn small(rt: &Runtime<App>) -> Vec<String> {
+    let all = rt.elements();
+    let list = ["button", "combobox", "radio", "tab", "option"];
+    let controls: Vec<_> = all.iter().filter(|e| list.contains(&e.role)).collect();
+    assert!(!controls.is_empty());
+    let small = controls
+        .iter()
+        .filter(|e| e.rect[2] < 44.0 || e.rect[3] < 44.0);
+    small.map(|e| format!("{:?} {:?}", e.key, e.rect)).collect()
+}
+
+#[test]
+fn every_control_is_large_enough_for_a_finger() {
+    for (name, spec, shape) in samples() {
+        let mut state = SpecialState::new("chart", spec);
+        state.set_shape(shape);
+        let mut rt = run(state, [360.0, 440.0], false);
+        rt.state.touch = true;
+        settle(&mut rt);
+        assert_eq!(small(&rt), Vec::<String>::new(), "{name}");
+        save_shot(&mut rt, &format!("{name}-touch.png"), (360, 440));
+        assert!(
+            rt.presented("chart/plot")
+                .is_some_and(|(r, _)| r[3] > 100.0),
+            "{name}"
+        );
+    }
+}
+
+fn save_shot(rt: &mut Runtime<App>, name: &str, size: (u32, u32)) {
+    let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("target/gallery/special-charts");
+    let pixels = picture(rt, size);
+    save(&folder, name, size, &pixels);
 }

@@ -20,11 +20,12 @@ struct App {
     builder: BuilderState,
     events: Vec<BuilderEvent>,
     dark: bool,
+    touch: bool,
     size: [f32; 2],
 }
 
 fn view(app: &App, _: &mut Cx<App>) -> El {
-    let kit = Kit::neutral(app.dark);
+    let kit = Kit::neutral(app.dark).with_touch_controls(app.touch);
     let mut layer = Vec::new();
     let builder = ChartBuilder::new(|a: &App| &a.builder, |a: &mut App| &mut a.builder)
         .on_event(|a: &mut App, event, _| a.events.push(event))
@@ -56,6 +57,7 @@ fn run(size: [f32; 2], dark: bool) -> Runtime<App> {
         builder: BuilderState::new("builder", "Orders", table).unwrap(),
         events: Vec::new(),
         dark,
+        touch: false,
         size,
     };
     let mut rt = Runtime::new(app, view, (size[0], size[1]), Env::new(false, 1.0));
@@ -209,7 +211,7 @@ fn pictures_in_light_dark_and_narrow() {
     for (look, size, dark) in [
         ("light", (860, 460), false),
         ("dark", (860, 460), true),
-        ("narrow", (390, 640), false),
+        ("narrow", (360, 640), false),
     ] {
         let mut rt = run([size.0 as f32, size.1 as f32], dark);
         let shot = |rt: &mut Runtime<App>, name: &str| {
@@ -235,4 +237,26 @@ fn pictures_in_light_dark_and_narrow() {
         settle(&mut rt);
         shot(&mut rt, "gap");
     }
+}
+
+/// The controls that are smaller than a finger needs.
+fn small(rt: &Runtime<App>) -> Vec<String> {
+    let all = rt.elements();
+    let list = ["button", "combobox", "radio", "tab", "option"];
+    let controls: Vec<_> = all.iter().filter(|e| list.contains(&e.role)).collect();
+    assert!(!controls.is_empty());
+    let small = controls
+        .iter()
+        .filter(|e| e.rect[2] < 44.0 || e.rect[3] < 44.0);
+    small.map(|e| format!("{:?} {:?}", e.key, e.rect)).collect()
+}
+
+#[test]
+fn every_control_is_large_enough_for_a_finger() {
+    let mut rt = run([360.0, 640.0], false);
+    rt.state.touch = true;
+    settle(&mut rt);
+    assert_eq!(small(&rt), Vec::<String>::new());
+    click(&mut rt, "builder/kind-trigger");
+    assert_eq!(small(&rt), Vec::<String>::new());
 }

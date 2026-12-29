@@ -26,7 +26,7 @@ Users put a chart together from their data without code (roadmap F-105).
 ## Decisions and alternatives
 
 - **A recipe instead of a specification.** It is small, can be stored and stays valid when rows are added.
-- **Choices instead of dragging columns.** Lists work by keyboard, by touch and at 390 points. Dragging can be added later over the same recipe.
+- **Choices instead of dragging columns.** Lists work by keyboard, by touch and at 360 points. Dragging can be added later over the same recipe.
 - **Existing charts.** The builder draws nothing itself, so its charts have the same readout and table as all others.
 
 Approving this version settles these questions as written:

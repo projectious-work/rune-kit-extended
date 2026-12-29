@@ -48,7 +48,7 @@ Normative, *EARS* style. IDs `GAC-NNN` are unique in this slug and never reused.
   computed numbers rounded without a visible difference.
 - **GAC-055** Each completed user action SHALL be one event; the component changes no host data. Pictures SHALL be
   computed when data, size, texts or choices change, not each frame.
-- **GAC-056** The chart SHALL be usable at a width of 390 points. Labels that do not fit SHALL be left out or
+- **GAC-056** The chart SHALL be usable at a width of 360 points. Labels that do not fit SHALL be left out or
   shortened, never drawn over each other; their full text stands in the readout and the table.
 
 ## Quality

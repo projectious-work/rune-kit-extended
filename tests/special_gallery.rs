@@ -108,7 +108,7 @@ fn the_pages_in_dark() {
 
 #[test]
 fn the_pages_at_the_width_of_a_phone() {
-    pages(false, "narrow", 390, [3300, 844]);
+    pages(false, "narrow", 360, [3300, 844]);
 }
 
 #[test]

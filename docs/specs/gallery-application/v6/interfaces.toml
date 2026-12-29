@@ -180,6 +180,31 @@ title = "Shares and flows"
 group = "charts"
 shows = ["F-27"]
 [[page]]
+id = "goals-and-stages"
+title = "Goals and stages"
+group = "charts"
+shows = ["F-100"]
+[[page]]
+id = "distributions"
+title = "Distributions"
+group = "charts"
+shows = ["F-103"]
+[[page]]
+id = "scientific"
+title = "Scientific charts"
+group = "charts"
+shows = ["F-29"]
+[[page]]
+id = "directions"
+title = "Directions and mixtures"
+group = "charts"
+shows = ["F-104"]
+[[page]]
+id = "chart-builder"
+title = "Chart builder"
+group = "charts"
+shows = ["F-105"]
+[[page]]
 id = "planning"
 title = "Plan"
 group = "planning"
@@ -315,6 +340,21 @@ sentence = "Burn-down, burn-up, cumulative flow, cycle time and throughput from 
 [[adds]]
 page = "shares"
 sentence = "Treemap, sunburst and Sankey diagram."
+[[adds]]
+page = "goals-and-stages"
+sentence = "Gauge, bars against targets, funnel and radar."
+[[adds]]
+page = "distributions"
+sentence = "Violins, ridgelines, swarms, Marimekko and horizon charts."
+[[adds]]
+page = "scientific"
+sentence = "Scatter matrix, parallel axes with ranges, contours, spectrogram and hexagons."
+[[adds]]
+page = "directions"
+sentence = "Polar, ternary and Smith charts that can be read by keyboard and as a table."
+[[adds]]
+page = "chart-builder"
+sentence = "The user builds a chart from the columns of a table, without a formula."
 [[adds]]
 page = "planning"
 sentence = "A Gantt chart with dependencies, baseline and changes that the host decides."
@@ -666,7 +706,7 @@ subpage = "the head with the example's name as title, and the example alone"
 requirements = ["GAL-059"]
 
 [fills_page]
-pages = ["workbench", "analytics", "project", "report", "data-grid", "data-grid-remote", "pivot", "documents", "planning", "roadmap", "calendar", "resources", "board", "network", "capacity"]
+pages = ["workbench", "analytics", "project", "report", "data-grid", "data-grid-remote", "pivot", "documents", "planning", "roadmap", "calendar", "resources", "board", "network", "capacity", "chart-builder"]
 shows = "the head of every page (page_head), then the controls of the page, then the component with all the room that is left, and its settings in a column at the right"
 note = "plot has the same head and scrolls, so that its four plots keep their least height"
 requirements = ["GAL-059"]
@@ -815,6 +855,114 @@ title = "Graph"
 shows = "twelve made-up services and what they call, beside their list"
 does = "select a node or a link by pointer, by keyboard or in the list; zoom, pan, fit; the page says what was reported"
 # The examples of the chart pages are named in `charts_page`; overview has "values" and video "clip".
+[[sample]]
+page = "goals-and-stages"
+id = "gauge"
+title = "Gauge"
+shows = "how much of a hall is in use, with three bands and a target"
+does = "read values, show the table"
+[[sample]]
+page = "goals-and-stages"
+id = "goals"
+title = "Values against targets"
+shows = "four figures of a week against their targets, one of them without a value"
+does = "read values, show the table"
+[[sample]]
+page = "goals-and-stages"
+id = "funnel"
+title = "Funnel"
+shows = "five stages from a visit to an order"
+does = "read values, show the table"
+[[sample]]
+page = "goals-and-stages"
+id = "radar"
+title = "Radar"
+shows = "three robot arms over six properties, one value missing"
+does = "read values, hide a series, show the table"
+[[sample]]
+page = "distributions"
+id = "violins"
+title = "Violins"
+shows = "the time for a piece on four production lines"
+does = "read values, change the picture, show the table"
+[[sample]]
+page = "distributions"
+id = "ridgelines"
+title = "Ridgelines"
+shows = "the same times as hills"
+does = "read values, change the picture, show the table"
+[[sample]]
+page = "distributions"
+id = "swarm"
+title = "Swarm"
+shows = "the same times, each as a point"
+does = "read values, change the picture, show the table"
+[[sample]]
+page = "distributions"
+id = "marimekko"
+title = "Marimekko"
+shows = "sales by region and product"
+does = "read values, show the table"
+[[sample]]
+page = "distributions"
+id = "horizon"
+title = "Horizon"
+shows = "how far six machines are from their set temperature, some values missing"
+does = "read values, show the table"
+[[sample]]
+page = "scientific"
+id = "matrix"
+title = "Scatter matrix"
+shows = "trials with four properties in three materials, one value missing"
+does = "read values, change the picture, show the table"
+[[sample]]
+page = "scientific"
+id = "parallel"
+title = "Parallel axes"
+shows = "the same trials as lines over four axes"
+does = "read values, choose ranges on the axes by drag or keys, hide a series, show the matrix or the table"
+[[sample]]
+page = "scientific"
+id = "contours"
+title = "Contours"
+shows = "the heat of a plate with two warm places"
+does = "read values, change the picture, show the table"
+[[sample]]
+page = "scientific"
+id = "spectrogram"
+title = "Spectrogram"
+shows = "a rising tone and a short level one"
+does = "read values, change the picture, show the table"
+[[sample]]
+page = "scientific"
+id = "hexagons"
+title = "Hexagons"
+shows = "thousands of pairs of values"
+does = "read values, show the table"
+[[sample]]
+page = "directions"
+id = "wind"
+title = "Wind"
+shows = "hours of wind by direction"
+does = "read values, show the table"
+[[sample]]
+page = "directions"
+id = "antennas"
+title = "Antennas"
+shows = "the gain of two antennas in decibels"
+does = "read values, hide a series, show the table"
+[[sample]]
+page = "directions"
+id = "soils"
+title = "Ternary diagram"
+shows = "soils of two sites from clay, silt and sand"
+does = "read values, hide a series, show the table"
+[[sample]]
+page = "directions"
+id = "matching"
+title = "Smith chart"
+shows = "an antenna before and after matching"
+does = "read values, hide a series, show the table"
 
 [command_palette]
 keys = "Ctrl+K or Cmd+K on the pages of the group Forms and patterns; the button Commands on commands"
