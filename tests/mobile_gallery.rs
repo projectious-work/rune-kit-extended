@@ -13,6 +13,7 @@ mod phone;
 use app::{Appearance, Gallery, PAGES, Page};
 use phone::{names, rect, save, settle, tap, with_text};
 use rune::{Env, Key, KeyEvent, Runtime};
+use serde_json::Value;
 
 const PHONE: (f32, f32) = (390.0, 844.0);
 /// The edges of a phone with a notch, held upright.
@@ -90,15 +91,8 @@ fn mog003_a_phone_held_sideways_has_its_navigation_at_the_side() {
 /// window without a place that scrolls sideways.
 fn faults(rt: &Runtime<Gallery>, page: Page) -> Vec<String> {
     let mut out = Vec::new();
-    for role in [
-        "button",
-        "switch",
-        "checkbox",
-        "tab",
-        "link",
-        "combobox",
-        "text-input",
-    ] {
+    // A text field tells only its line of text, whose frame is larger; links stand in a text.
+    for role in ["button", "switch", "checkbox", "tab", "combobox"] {
         for node in phone::nodes(rt, role) {
             let b = &node["bounds"];
             let side = |k: usize| b[k].as_f64().unwrap_or(f64::NAN);
@@ -110,19 +104,62 @@ fn faults(rt: &Runtime<Gallery>, page: Page) -> Vec<String> {
     out
 }
 
+/// The texts and controls beside a window of this width, apart from what a place that scrolls
+/// sideways holds.
+fn outside(rt: &Runtime<Gallery>, page: Page, width: f32) -> Vec<String> {
+    fn look(node: &Value, width: f64, out: &mut Vec<String>) {
+        let has = |action: &str| {
+            let all = node["actions"].as_array();
+            all.is_some_and(|all| all.iter().any(|a| a == action))
+        };
+        if has("scroll-left") || has("scroll-right") {
+            return;
+        }
+        let b = &node["bounds"];
+        let side = |k: usize| b[k].as_f64().unwrap_or_default();
+        if side(0) < -0.5 || side(0) + side(2) > width + 0.5 {
+            out.push(format!("{} {} {b}", node["role"], node["name"]));
+        }
+        for child in node["children"].as_array().into_iter().flatten() {
+            look(child, width, out);
+        }
+    }
+    let tree: Value = serde_json::from_str(&rt.accessibility_json().to_string()).unwrap();
+    let mut out = Vec::new();
+    look(&tree, f64::from(width), &mut out);
+    out.iter()
+        .map(|o| format!("{} is wider than the window: {o}", page.id()))
+        .collect()
+}
+
 /// Opens every fourth page from `part` on; four tests share the pages, so that they run at the
 /// same time.
 fn walk(part: usize) {
     let mut found = Vec::new();
+    let mut wide = Vec::new();
     for pages in PAGES.chunks(WALK * 4) {
         let mut rt = open(false, PHONE, EDGES);
         for page in pages.iter().skip(part).step_by(4) {
             show(&mut rt, *page);
             found.extend(faults(&rt, *page));
+            if !page.id().starts_with("rune-") {
+                wide.extend(outside(&rt, *page, PHONE.0));
+            }
             save(&mut rt, PHONE, "mobile-gallery", page.id());
         }
     }
-    println!("{}", found.join("\n"));
+    // The nodes of a graph are small in its picture, which grows by zooming, and the button of
+    // the comparison of texts is Rune's.
+    found.retain(|f| {
+        let foreign = [
+            "rune-",
+            "diagrams: button",
+            "versions: button \"Show more lines",
+        ];
+        !foreign.iter().any(|start| f.starts_with(start))
+    });
+    found.extend(wide);
+    assert!(found.is_empty(), "{}", found.join("\n"));
 }
 
 #[test]
@@ -143,6 +180,31 @@ fn mog010_pages_open_on_a_phone_3() {
 #[test]
 fn mog010_pages_open_on_a_phone_4() {
     walk(3);
+}
+
+/// The narrowest common phone, on the pages with a table, a plan, a dashboard and a chart.
+#[test]
+fn mog010_the_narrowest_phone() {
+    let size = (360.0, 780.0);
+    let pages = [
+        Page::Phones,
+        Page::DataGrid,
+        Page::Planning,
+        Page::Analytics,
+        Page::Charts,
+        Page::Forms,
+    ];
+    let mut wide = Vec::new();
+    for pages in pages.chunks(3) {
+        let mut rt = open(false, size, EDGES);
+        for page in pages {
+            show(&mut rt, *page);
+            wide.extend(outside(&rt, *page, size.0));
+            let name = format!("narrowest-{}", page.id());
+            save(&mut rt, size, "mobile-gallery", &name);
+        }
+    }
+    assert!(wide.is_empty(), "{}", wide.join("\n"));
 }
 
 #[test]

@@ -183,6 +183,14 @@ fn nar001_nar002_a_narrow_grid_shows_cards_and_a_wide_one_the_table() {
 }
 
 #[test]
+fn nar001_a_long_grid_builds_only_the_cards_near_the_window() {
+    let built = |count| names(&run(app(count), PHONE, true), "row").len();
+    let (few, many) = (built(100), built(10_000));
+    assert!((2..40).contains(&many), "{many}");
+    assert_eq!(few, many);
+}
+
+#[test]
 fn nar003_a_tap_selects_two_edit_and_the_table_keeps_the_selection() {
     let narrow = Some(PHONE.0);
     let start = App {

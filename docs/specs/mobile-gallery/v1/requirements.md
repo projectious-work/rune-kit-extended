@@ -18,8 +18,8 @@ prevails for them.
   scrolls sideways holds it.
 - **MOG-011** Pages with a table, a dashboard or a side column SHALL use cards, a stack and a button that shows the side column in the place of the
   component. A component that fills its page SHALL have at least `usable` points with its controls, and the page SHALL scroll for it.
-- **MOG-012** The controls of the gallery itself and of the components of this library SHALL be at least 44 by 44 points on touch. Examples of
-  Rune's own components MAY be smaller.
+- **MOG-012** The controls of the gallery itself and of the components of this library SHALL be at least 44 by 44 points on touch. Links
+  within a text, the nodes in the picture of a graph, which grow by zooming, and Rune's own components MAY be smaller.
 
 ## The apps
 
