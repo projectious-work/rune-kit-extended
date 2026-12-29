@@ -3,15 +3,31 @@
 //!
 //! The views change no data of the host. Zoom and pan are view state and report nothing.
 
+#[cfg(feature = "node-editor")]
+mod board;
+#[cfg(feature = "node-editor")]
+mod branches;
 mod data;
 mod diagram;
+#[cfg(feature = "node-editor")]
+mod dots;
+#[cfg(feature = "node-editor")]
+mod map;
 mod network;
 mod pane;
 mod picture;
 mod routes;
+#[cfg(feature = "node-editor")]
+mod tree;
 
 pub use data::{GraphItem, GraphLink, GraphNode};
 pub use diagram::{DiagramLimits, DiagramProblem, DiagramState, DiagramView};
+#[cfg(feature = "node-editor")]
+pub use map::{NetworkMapEvent, NetworkMapState, NetworkMapView};
 pub use network::{GraphEvent, GraphState, GraphView};
+#[cfg(feature = "node-editor")]
+pub use tree::{TreeDiagramEvent, TreeDiagramState, TreeDiagramView};
 #[cfg(feature = "stories")]
 pub(in crate::view) use {diagram::story_diagram, network::story_graph};
+#[cfg(all(feature = "stories", feature = "node-editor"))]
+pub(in crate::view) use {map::story_map, tree::story_tree};

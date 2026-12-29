@@ -3,7 +3,13 @@
 //! `Locale` holds the conventions of the host's locale; more of them come with the features that
 //! use them.
 
+#[cfg(feature = "node-editor")]
+mod graph;
+
 use rune_kit::{Kit, KitExt};
+
+#[cfg(feature = "node-editor")]
+pub use graph::GraphMessages;
 
 #[cfg(feature = "planning")]
 use crate::model::time::Weekday;
