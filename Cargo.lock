@@ -46,6 +46,20 @@ name = "bytemuck"
 version = "1.25.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "95832e849adfb21180ccb6826a99da14e5d266ae5c2e668e1602cf234f153797"
+dependencies = [
+ "bytemuck_derive",
+]
+
+[[package]]
+name = "bytemuck_derive"
+version = "1.12.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "6a1f896587b6f2c069c73d2f0913e2d590c3990285cd2f0b6aa02b786b4c679c"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 3.0.10",
+]
 
 [[package]]
 name = "byteorder"
@@ -932,6 +946,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "rune-kit-extended-scene"
+version = "0.1.0"
+dependencies = [
+ "bytemuck",
+ "glam 0.33.12",
+ "rune",
+ "rune-kit",
+ "rune-kit-extended",
+ "rune-kit-extended-sim",
+ "serde_json",
+ "thiserror",
+]
+
+[[package]]
 name = "rune-kit-extended-sim"
 version = "0.1.0"
 dependencies = [
@@ -985,6 +1013,7 @@ dependencies = [
  "rune-image",
  "rune-objc",
  "rune-staging",
+ "rune-wgsl-gpu",
  "rune-win32",
  "wasm-bindgen",
  "web-sys",
@@ -1059,6 +1088,7 @@ dependencies = [
  "rune-paint",
  "rune-present",
  "rune-staging",
+ "rune-wgsl-gpu",
  "rune-win32",
  "web-sys",
 ]
@@ -1345,6 +1375,20 @@ version = "0.0.1"
 source = "git+https://github.com/anomalyco/rune?rev=6e57ad774e94b3409cd24ba138678b43e7e9ff5a#6e57ad774e94b3409cd24ba138678b43e7e9ff5a"
 dependencies = [
  "libc",
+]
+
+[[package]]
+name = "rune-wgsl"
+version = "0.0.1"
+source = "git+https://github.com/anomalyco/rune?rev=6e57ad774e94b3409cd24ba138678b43e7e9ff5a#6e57ad774e94b3409cd24ba138678b43e7e9ff5a"
+
+[[package]]
+name = "rune-wgsl-gpu"
+version = "0.0.1"
+source = "git+https://github.com/anomalyco/rune?rev=6e57ad774e94b3409cd24ba138678b43e7e9ff5a#6e57ad774e94b3409cd24ba138678b43e7e9ff5a"
+dependencies = [
+ "rune-gpu",
+ "rune-wgsl",
 ]
 
 [[package]]
