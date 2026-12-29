@@ -9,7 +9,7 @@ use std::collections::BTreeSet;
 use std::process::Command;
 
 /// The catalog of the specification that defines this function.
-const SPECIFICATION: &str = "docs/specs/compatibility-record/v2/interfaces.toml";
+const SPECIFICATION: &str = "docs/specs/compatibility-record/v3/interfaces.toml";
 
 /// A rule of `platform_os`: how a target triple is recognised.
 pub enum Match {

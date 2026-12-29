@@ -102,13 +102,17 @@ pub fn one_rune_revision(ctx: &Ctx) -> Outcome {
         ("Cargo.toml", manifest_violations),
         ("Cargo.lock", lock_violations),
     ];
-    let mut out = Vec::new();
-    for (rel, check) in inputs {
-        let messages = match files::read_toml(&ctx.root, rel) {
+    let (companions, mut out) = super::companion::companions(ctx);
+    let own = inputs.map(|(rel, check)| (rel.to_string(), check));
+    let theirs = companions
+        .iter()
+        .map(|c| (c.manifest(), manifest_violations as Check));
+    for (rel, check) in own.into_iter().chain(theirs) {
+        let messages = match files::read_toml(&ctx.root, &rel) {
             Ok(t) => check(ctx, &t),
             Err(e) => vec![e],
         };
-        out.extend(messages.into_iter().map(|m| Violation::in_file(rel, m)));
+        out.extend(messages.into_iter().map(|m| Violation::in_file(&rel, m)));
     }
     Ok(out)
 }

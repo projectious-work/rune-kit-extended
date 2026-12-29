@@ -46,6 +46,7 @@ In scope: the manifest, the structure rules and the command that checks them. No
 
 ## Assumptions and dependencies
 
+- `compatibility-record@v3`, which is approved together with this version.
 - `rune-kit-extended-architecture@v7`, which is approved together with this version.
 
 ## Decisions and alternatives
