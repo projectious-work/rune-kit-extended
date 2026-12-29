@@ -14,8 +14,9 @@ and `german_label` in `view.messages`.
 **Non-goals:** further languages, choosing a language at run time from files, plural rules, the texts of the host,
 translation of names of months in the planning views beyond their texts, and numbers and dates that a view writes with
 a function of the host or, in the conditions of a table and the correlations of a scatter plot matrix, without
-`Locale`. The texts of the crate for scenes (`SceneMessages`) are English only: it is a crate of its own, so
-`german(kit)` cannot know them.
+`Locale`. The texts of the crate for scenes are not
+set by `german(kit)`, which cannot know that crate; the host adds them with
+`kit.with_ext(SceneMessages::german())`.
 
 ## Success criteria
 
