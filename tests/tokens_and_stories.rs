@@ -578,6 +578,7 @@ fn rka052_the_views_have_their_stories() {
     }
     if cfg!(feature = "workbench") {
         want.insert(0, "workbench.dashboard.columns");
+        want.insert(1, "workbench.docking.tabs");
     }
     assert_eq!(ids, want);
 }

@@ -16,7 +16,7 @@ use crate::view::embed::story_blocks;
 #[cfg(feature = "planning")]
 use crate::view::planning::{story_gantt, story_gantt_editing};
 #[cfg(feature = "workbench")]
-use crate::view::workbench::story_dashboard;
+use crate::view::workbench::{story_dashboard, story_docking};
 
 pub(super) fn stories() -> Vec<Story> {
     let story = |id, component, variant, feature, build: fn(&Kit) -> El| Story {
@@ -44,6 +44,18 @@ pub(super) fn stories() -> Vec<Story> {
             |kit| page(kit, story_dashboard(kit)),
         )
     }]);
+    #[cfg(feature = "workbench")]
+    all.push(Story {
+        states: &["two docked groups", "one floating", "one closed"],
+        expected: &[("group", "Workspace"), ("tab-panel", "Editor")],
+        ..story(
+            "workbench.docking.tabs",
+            "Docking",
+            "tabs",
+            "workbench",
+            |kit| page(kit, story_docking(kit)),
+        )
+    });
     #[cfg(feature = "planning")]
     all.extend([
         Story {

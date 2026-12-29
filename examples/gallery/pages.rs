@@ -67,6 +67,8 @@ pub enum Page {
     Network,
     /// The people of the Project workbench against the hours that they have.
     Capacity,
+    /// Panels in tabs that the user arranges.
+    Docking,
     /// The document viewer.
     Documents,
     /// Mermaid diagrams and a graph of nodes and links.
@@ -183,7 +185,7 @@ pub struct Group {
 }
 
 /// The groups of the part `rune-kit-extended`; the start page stands above them.
-const GROUPS: [Group; 5] = [
+const GROUPS: [Group; 6] = [
     Group {
         id: "workbenches",
         title: "Workbenches",
@@ -193,6 +195,11 @@ const GROUPS: [Group; 5] = [
             Page::Project,
             Page::Report,
         ],
+    },
+    Group {
+        id: "frame",
+        title: "Application frame",
+        pages: &[Page::Docking],
     },
     Group {
         id: "components",
@@ -309,6 +316,7 @@ impl Page {
             Page::Capacity => about("capacity", "Capacity", &glyphs::CLOCK, "How full the days, weeks and months of the Project workbench's people are."),
             Page::Pivot => about("pivot", "Pivot table", &glyphs::FILE_TEXT, "5,000 orders totalled by the fields that you put on rows and columns."),
             Page::Shares => about("shares", "Shares and flows", &glyphs::FIT, "What a whole is made of, and where it flows."),
+            Page::Docking => about("docking", "Docking", &shell::INSPECTOR, "Panels in tabs to split, stack, float and move to windows of their own."),
             Page::Documents => about("documents", "Documents", &glyphs::FILE, "A Markdown document with outline, search, charts and plans."),
             Page::MarkdownEditor => about("markdown-editor", "Markdown editor", &glyphs::FILE_TEXT, "Write Markdown beside a preview that follows every change."),
             Page::Diagrams => about("diagrams", "Diagrams", &glyphs::FILE_CODE, "Mermaid diagrams and a graph of nodes and links to zoom, pan and fit."),
@@ -353,6 +361,7 @@ impl Page {
             Page::Versions => "Rune compares two texts; the version history adds the list of versions, the comparison of records and the question before one is restored.",
             Page::DataGrid => "Filter, group, total, edit, paste and export, on top of a table.",
             Page::RemoteGrid => "Rows that load in blocks from a server and never show an outdated answer.",
+            Page::Docking => "Rune docks panes; this adds tabs in every group, floating groups, windows of their own, closed panels, the whole way by keyboard, and one row of tabs on a phone.",
             Page::Documents => "A viewer with outline, search and embedded charts and plans.",
             Page::Sparklines => "Small charts for a line of text or the cell of a table.",
             Page::Charts => "Axes that zoom and pan, areas, points, logarithmic scales, crosshair and selection.",
@@ -403,6 +412,7 @@ impl Page {
                 | Page::Network
                 | Page::Capacity
                 | Page::Pivot
+                | Page::Docking
                 | Page::Documents
                 | Page::MarkdownEditor
         )
