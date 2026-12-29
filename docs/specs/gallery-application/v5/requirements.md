@@ -29,9 +29,11 @@ Mac** is the reference desktop (`RKA-048`).
 - **GAL-066** The gallery SHALL offer the themes of `theme_choice` and apply the chosen one, with its fonts, to every visible
   part at once, without losing the state of a page. It SHALL start with `neutral`. A `Kit` that a host sets (`GAL-055`) is
   the one of `neutral`.
-- **GAL-074** Below these, the gallery SHALL offer the color themes as `color_theme_choice` says, with a search.
+- **GAL-074** Below these, the gallery SHALL offer the color themes as `color_theme_choice` says, with a search, and SHALL apply
+  the chosen one as `GAL-066` says for those of `theme_choice`.
 - **GAL-008** The gallery SHALL offer the choices of `choice` and apply the drawn appearance to every visible
   part at once, without losing the zoom of a plot. With "System" it SHALL follow the computer or browser.
+  For a color theme, `color_theme_choice.appearance` says which appearance is drawn.
 - **GAL-009** Every page, control and navigation entry SHALL be usable by keyboard alone and SHALL have the
   role and name of `accessibility`.
 - **GAL-010** The gallery SHALL take colors and fonts only from the `Kit` of the selected theme and appearance. The
@@ -40,9 +42,9 @@ Mac** is the reference desktop (`RKA-048`).
   example.
 - **GAL-055** Every `Kit` that the gallery draws with SHALL come from one function, which a host of the gallery
   can replace (`test_entry`).
-- **GAL-042** The `Kit` of the theme `neutral` in each appearance SHALL carry the design layer (`design-layer@v3`) at
-  the density `Regular`, from which the components take their distances and row heights. A `Kit` that a host sets
-  (`GAL-055`) and that of another theme keep the layer and density that they carry. The gallery SHALL offer no choice of
+- **GAL-042** The `Kit` of the theme `neutral` and of each color theme, in each appearance, SHALL carry the design layer
+  (`design-layer@v3`) at the density `Regular`, from which the components take their distances and row heights. A `Kit` that a
+  host sets (`GAL-055`) and those of the other themes of `theme_choice` keep the layer and density that they carry. The gallery SHALL offer no choice of
   the density.
 - **GAL-043** In each theme and appearance, the edges of fields, boxes, radio buttons and neutral buttons SHALL have a
   contrast of at least 3 to 1, and quiet text of at least 4.5 to 1, on the page and on a card.
@@ -124,7 +126,7 @@ Mac** is the reference desktop (`RKA-048`).
   address and listed on the start page like the others.
 - **GAL-069** The navigation and the start page SHALL show the groups in two parts, with the headings of `part`.
 - **GAL-072** Every page that shows components of this library SHALL carry the mark of `mark` at each of its `places`, with the
-  sentence of `adds` that says what the page adds to Rune. No other page SHALL carry it. The mark SHALL be a text, not a color
+  sentence of `adds` where `places` says so. No other page SHALL carry it. The mark SHALL be a text, not a color
   alone, and SHALL be part of the accessible names that `mark.name` says.
 - **GAL-073** The start page SHALL explain the mark as `mark.legend` says, and the search SHALL find the marked pages as
   `mark.search` says.
@@ -164,8 +166,8 @@ Mac** is the reference desktop (`RKA-048`).
   `web.folder`: static files that need no server program, including the clip.
 - **GAL-028** If a tool of `web.tools` is missing or has another version, then `scripts/build-web.sh` SHALL
   exit with 1 and print the tool and the command that installs it.
-- **GAL-079** `scripts/build-web.sh` SHALL put the files of `web.notices` with the notices of third parties into `web.folder`. If
-  a crate of the build has no license text, then the script SHALL fail and name the crate.
+- **GAL-079** `scripts/build-web.sh` SHALL put the files of `web.notices` into `web.folder`, each with what is said there. If a crate of
+  the build has no license text, then the script SHALL exit with 1 and name the crate.
 - **GAL-085** The browser build SHALL work from any folder of a web server and load nothing from outside of that folder.
 - **GAL-029** Where the browser has no WebGPU, the gallery SHALL work with Rune's CPU renderer, except that
   the page `video` MAY show `clip.failure`.
@@ -190,7 +192,7 @@ Mac** is the reference desktop (`RKA-048`).
 
 - **GAL-011** Headless tests of the gallery SHALL run in `cargo test` without a window or GPU and SHALL check,
   for every page in every theme of `theme_choice` and appearance, that it renders and has the roles and names of
-  `accessibility`. For each color theme they SHALL check the start page.
+  `accessibility`. For each color theme they SHALL check the start page and, on its `Kit`, the contrasts of `GAL-043`.
 - **GAL-012** Headless tests SHALL reach every page by keyboard alone, zoom a plot with its buttons, and move
   a Gantt bar by drag and by button, each once with an accepting and once with a rejecting host.
 - **GAL-040** Tests SHALL check the lines and the summary of a recording from given frames and events, through the
@@ -216,16 +218,18 @@ Mac** is the reference desktop (`RKA-048`).
 
 - **GAL-024** The scripts SHALL write only under `target/`, which Git ignores.
 - **GAL-025** `scripts/build-macos.sh web` SHALL listen only on the loopback address.
-- **GAL-026** Apart from what the user types or pastes, the gallery SHALL show synthetic data only, and SHALL send no
+- **GAL-026** Apart from what the user types or pastes and the names of files that the user drops or chooses, the gallery SHALL show synthetic data only, and SHALL send no
   request except, in the browser, for its own files. The clip SHALL be made from the gallery's own pictures.
 - **GAL-041** The gallery SHALL write no user name, host name, serial number, network address or path into a
   recording, and SHALL apply `recording.redaction`. The text of `--host` is written as given; its usage text
   SHALL say so. A recording SHALL leave the device only when a person passes it on.
-- **GAL-053** Text that the user types or pastes into a component page SHALL stay in memory. The gallery SHALL write it
-  neither into a recording nor into a file, and SHALL send it nowhere.
+- **GAL-053** Text that the user types or pastes into a component page, and the names of files that the user drops or chooses
+  there, SHALL stay in memory. The gallery SHALL write them neither into a recording nor into a file, and SHALL send them
+  nowhere. It SHALL NOT read the content of such a file.
 
 **External surfaces and trust boundaries (*STRIDE*):** the gallery is a local review tool with built-in data. Its
-only input from outside is what the user types or pastes; a paste on the pages `data-grid` and `workbench` goes to
+only input from outside is what the user types or pastes and, on the page `forms`, the names and sizes of files that the user
+drops or chooses (`GAL-053`); a paste on the pages `data-grid` and `workbench` goes to
 their grid, which checks each value. Copying in a grid or a document writes to the clipboard on the user's command.
 The built-in document holds links and an image address as samples; `GAL-051` keeps them unused. The local web
 server could disclose files to others on the network; `GAL-025` prevents that, and it serves only `web.folder`. A

@@ -66,3 +66,45 @@ title = "Version history"
 caption = "A new page: earlier versions, compared with the present one."
 file = "design/versions.png"
 alt = "A list of versions beside the differences of the chosen one, line by line, and the button Restore this version."
+
+[[view]]
+kind = "screen"
+title = "Network"
+caption = "A new page: the plan of the project as a network."
+file = "design/network.png"
+alt = "The page Network: boxes for tasks, arrows between them, and a warning sign on what can delay the end."
+
+[[view]]
+kind = "screen"
+title = "Capacity"
+caption = "A new page: how full the weeks of people and teams are."
+file = "design/capacity.png"
+alt = "The page Capacity: a table of weeks with a bar and a percentage in each cell, and the tasks of the chosen cell below."
+
+[[view]]
+kind = "screen"
+title = "Pivot table"
+caption = "A new page: totals, with the lists of fields at the right."
+file = "design/pivot.png"
+alt = "The page Pivot table: orders by city and customer, paid and not paid, beside the lists of fields."
+
+[[view]]
+kind = "screen"
+title = "Diagrams"
+caption = "A new page of examples."
+file = "design/diagrams.png"
+alt = "The page Diagrams with a flowchart from an order to its invoice."
+
+[[view]]
+kind = "screen"
+title = "Delivery charts"
+caption = "A new page of examples."
+file = "design/delivery.png"
+alt = "The page Delivery charts with a burn-down chart of a sprint."
+
+[[view]]
+kind = "screen"
+title = "New inputs"
+caption = "The five new examples on the page Forms."
+file = "design/inputs.png"
+alt = "Fields for a price, for recipients as tags, two lists of people, a tree of folders and a place for files."

@@ -34,7 +34,7 @@ Each journey is observable; the cited requirements make it testable.
 
 ## J3 An agent checks every page without a window
 
-1. `cargo test` renders every page in each theme and appearance, checks roles and names, and writes the PNG files
+1. `cargo test` renders every page in each theme of `theme_choice` and appearance, and the start page in each color theme, checks roles and names, and writes the PNG files
    (`GAL-011`, `GAL-013`).
 2. A test reaches every page by keyboard and drags a bar with an accepting and a rejecting host (`GAL-009`,
    `GAL-012`).

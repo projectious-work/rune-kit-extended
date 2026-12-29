@@ -14,7 +14,7 @@ requirements = ["GAL-001"]
 [test_entry]
 file = "examples/gallery/app.rs, included by tests with #[path]; it re-exports the items of recording.item"
 items = ["pub struct Gallery", "pub fn new() -> Gallery", "pub fn start_recording(&mut self, standard_test: bool, host: Option<String>)", "pub fn recording_text(&self) -> Option<String>", "pub fn view(state: &Gallery, cx: &mut rune::Cx<Gallery>) -> rune::El", "pub fn on_key(state: &mut Gallery, event: &rune::KeyEvent, tx: &mut rune::Tx) -> bool"]
-keys = "nav/<page id>, nav/<page id>/<example id>, page/<page id>, tile/<page id>, example/<example id>, open/<example id>, trail/page, page-previous, page-next, navigation-toggle, home, search, search/clear, size/smaller, size/reset, size/larger, appearance/<choice id>, less-motion, plot/<plot_scene id>, control/<plot_scene id>/<label>, gantt-switch, hover-text, decision-text, gantt, planning/said, orders/said, orders/accepts, orders/group, pivot/said, pivot/side, document/linked, diagrams/graph-said, delivery/notes, delivery/said, shares/<example id>, board/said, board-undo, network/said, capacity/said, inputs/separators, approval/proposal/<three|hidden|unknown|large>, approval/action/<move|mail|delete>/include, approval/approve, approval/reject, approval/said, approval/again, pat/reach/show, pat/access/count, pat/access/access/<files|helper|mail|calendar>, pat/access/access/<files|helper|mail|calendar>/end, pat/access/hide, pat/access/ended, pat/access/refused, pat/access/again, pat/access/said, <dashboard key>/panel/<panel>/maximize, versions/<document|record>/version/<id>, versions/<document|record>/restore, versions/<document|record>/ask/<confirm|cancel>, versions/<document|record>/unfold, versions/<document|record>/layout/<one|two>, versions/<document|record>/<previous|next>, pat/commands, order/<field>, workbench/hold, workbench/tools, workbench/said, bench/commands"
+keys = "nav/<page id>, nav/<page id>/<example id>, page/<page id>, tile/<page id>, example/<example id>, open/<example id>, trail/page, page-previous, page-next, head, head-previous, head-next, page-title, adds, navigation-toggle, home, search, search/clear, size/smaller, size/reset, size/larger, appearance/<choice id>, less-motion, plot/<plot_scene id>, control/<plot_scene id>/<label>, gantt-switch, hover-text, decision-text, gantt, planning/said, orders/said, orders/accepts, orders/group, pivot/said, pivot/side, document/linked, diagrams/graph-said, delivery/notes, delivery/said, shares/<example id>, board/said, board-undo, network/said, capacity/said, inputs/separators, inputs/price, inputs/tags, inputs/team, inputs/tree, inputs/tree/deliver, inputs/tree/fail, inputs/files, inputs/file/<number from 0>, inputs/files-clear, inputs/<price|tags|team|tree|files>-said, approval/proposal/<three|hidden|unknown|large>, approval/action/<move|mail|delete>/include, approval/approve, approval/reject, approval/said, approval/again, pat/reach/show, pat/access/count, pat/access/access/<files|helper|mail|calendar>, pat/access/access/<files|helper|mail|calendar>/end, pat/access/hide, pat/access/ended, pat/access/refused, pat/access/again, pat/access/said, workbench-board/panel/<panel>/maximize, analytics-board/panel/<orders|months|products>/maximize, project-board/panel/<panel>/maximize, versions/<document|record>/version/<id>, versions/<document|record>/restore, versions/<document|record>/ask/<confirm|cancel>, versions/<document|record>/unfold, versions/<document|record>/layout/<one|two>, versions/<document|record>/<previous|next>, pat/commands, order/<field>, workbench/hold, workbench/tools, workbench/said, bench/commands"
 more = "Gallery::{set_page, open_address, address, set_appearance, appearance, choice, zoom, set_kit}"
 frames = "a plot learns its size in the first frame; tests and snapshots use the second frame or a later one"
 requirements = ["GAL-009", "GAL-011", "GAL-012", "GAL-013"]
@@ -237,7 +237,7 @@ roadmap = ["F-49", "F-50", "F-51", "F-52", "F-53", "F-54"]
 text = "Extended"
 short = "Ext"
 look = "a badge of Rune Kit: fill c.layer_01, text and edge c.text_accent"
-places = ["navigation: the short text at the end of the page's line", "start page: the text on the page's tile, whose sentence is that of adds", "component page and each of its examples opened alone: the text with the sentence of adds, below the page's sentence", "a page of fills_page: the text beside the title"]
+places = ["navigation: the short text at the end of the page's line", "start page: the text on the page's tile, whose sentence is that of adds", "the head of a component page and of each of its examples opened alone: the text with the sentence of adds, below the page's sentence", "the head of a page of fills_page: the text beside the title, without the sentence, for which there is no room"]
 legend = "on the start page, below the title: the badge and the words marks what rune-kit-extended adds to Rune."
 name = "the accessible name of the line and of the tile is <page title>, Extended"
 search = "the word extended finds every marked page"
@@ -616,10 +616,10 @@ kit = "view.theme_projectious: Light, and Deep Dark for dark"
 
 [color_theme_choice]
 source = "the families of color_themes() of color-themes@v1, below the entries of theme_choice, in the order of that function"
-entry = "the name of the family with samples of its background, text and accent; a family with several themes of one appearance lists each by its name"
-appearance = "Light and Dark choose the family's theme of that appearance; where the family has none, the other one is drawn and the choice of the appearance is disabled with the reason"
-search = "every word of the query is in the name of the theme or of its family"
-kit = "ColorTheme::kit, then the design layer and the stronger edges as GAL-042 says for neutral"
+entry = "one for each family, with its name, and one for each further theme that is not a default of its family (CTH-005), with the name of the theme; each with samples of background, text and accent. The key holds the identity of the theme or, for a family, of its default dark theme, or of the light one if it has no dark one"
+appearance = "a family is drawn with its default of the chosen appearance; if it has none, with its other default. A further theme is drawn in its own appearance. Where only one appearance can be drawn, the choice of the appearance is disabled and says: <title of the entry> has only a light appearance, or: only a dark appearance"
+search = "filters all entries, those of theme_choice too: every word of the query is in the title of the entry or in the name of its family; without a match the list shows: No theme found"
+kit = "ColorTheme::kit().increased_contrast(), then the design layer applied as in the entry light of appearance"
 requirements = ["GAL-074"]
 
 [theme_control]
@@ -683,13 +683,13 @@ does = "fill in, place the order, answer the check with a button, clear the form
 page = "forms"
 id = "number"
 title = "Number"
-shows = "a number field with limits, and the choice between German and English separators"
+shows = "a price from 0 to 100,000 with at most two places, and the choice between German and English separators"
 does = "type, step up and down, change the separators"
 [[sample]]
 page = "forms"
 id = "tags"
 title = "Tags"
-shows = "tags with suggestions and a limit"
+shows = "recipients as tags, with suggestions"
 does = "add, remove, choose a suggestion"
 [[sample]]
 page = "forms"
@@ -707,8 +707,8 @@ does = "open a folder, deliver or fail the answer with a button, select"
 page = "forms"
 id = "files"
 title = "Files"
-shows = "a place for files with allowed endings and limits"
-does = "drop or choose files; the page lists their names and reads nothing"
+shows = "a place for at most 4 files of at most 1 MB each, ending in csv, txt or pdf"
+does = "drop or choose files, clear the list; the page lists their names or the reason of a refusal and reads no content"
 [[sample]]
 page = "properties"
 id = "inspector"
@@ -767,7 +767,7 @@ does = "end an access, answer for the host that it ended or could not be ended, 
 page = "approvals"
 id = "proposal"
 title = "A proposal"
-shows = "three made-up actions of an agent (move a file, send an email, delete a file) with all their values, a control that chooses the proposal, and what ran last; actions with a warning start not selected"
+shows = "three made-up actions of an agent (move a file, send an email, delete a file) with all their values, a control that chooses the proposal, and what a host would have run last; actions with a warning start not selected"
 does = "choose a proposal that is valid, holds hidden characters, names an unknown action or is too large; select actions; approve or reject; bring the proposal back"
 [[sample]]
 page = "versions"
@@ -831,7 +831,7 @@ live = "Live measurements: two made-up series, the last 10 s in view, at most 6,
 live_does = "Start data and Stop data, 10, 60 or 600 samples a second, Send late sample, Break the line; Follow or pause"
 statistical_charts = ["Answer times", "Delivery days by region", "Orders against plan, in percent", "Cash in the quarter", "Complaints by cause"]
 delivery_charts = "the records of a made-up team: a sprint of two weeks with added, removed, reopened and contradictory items, whose left-out records are listed, and ten weeks of work with one week in which nothing was finished"
-shares_charts = "made-up spending by region and office with a refund, an office without a report and forty small offices that are joined, as treemap and sunburst; the income and costs of a year as a Sankey diagram"
+shares_charts = "made-up spending by region and office with a refund, an office without a report and thirty small offices that are joined, as treemap and sunburst; the income and costs of a year as a Sankey diagram"
 requirements = ["GAL-049", "GAL-054"]
 
 [planning_page]
@@ -951,7 +951,8 @@ theme_control = { role = "combobox", name = "Theme" }
 appearance_control = { role = "radiogroup", name = "Appearance" }
 size = { role = "group", name = "Size" }
 tile = { role = "link", name = "<page title>" }
-neighbour = { role = "link", name = "Next page: <title> or Previous page: <title>; a button on a page that fills the window" }
+neighbour = { role = "link", name = "Next page: <title> or Previous page: <title>; for the links at the end of a component page" }
+head_neighbour = { role = "button", name = "Next page: <title> or Previous page: <title>; for the buttons in the head, disabled where there is no such page" }
 open_button = { role = "button", name = "Open <example title>" }
 page = { role = "region", name = "<page title>" }
 keys = "Tab and Shift+Tab move through header, search, navigation, options and page; in the navigation, Up and Down open the page or example above or below; Left and Right change the appearance"
@@ -1096,7 +1097,7 @@ address = "http://localhost:8000"
 tools = ["wasm-bindgen of the version in Cargo.lock", "python3 3.11 or newer", "Rust target wasm32-unknown-unknown"]
 builder = "scripts/web-build.sh of the pinned Rune revision, found through cargo metadata"
 output = "web ok: target/gallery/web, <size> MB (<size> MB with gzip), Rune <12 characters>"
-notices = ["THIRD_PARTY_NOTICES.txt", "RUST_LIBRARY_NOTICES.html"]
+notices = ["THIRD_PARTY_NOTICES.txt: every crate of the build with its license text, and the notices of parts that are not crates, among them fonts, icons and the color themes", "RUST_LIBRARY_NOTICES.html: the notices of the Rust standard library"]
 notices_script = "scripts/gallery-notices.sh <folder> <cargo features>"
 requirements = ["GAL-027", "GAL-028", "GAL-079"]
 

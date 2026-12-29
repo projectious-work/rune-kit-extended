@@ -11,6 +11,7 @@ has a limit of its own, so that a document from a stranger cannot keep the appli
 |---|---|---|
 | Diagram in a document | Limited only by the size of the document | At most 262,144 bytes each, unless the application sets another limit |
 | Document with a diagram that is too large | Drawn, however long it takes | Refused; the old document stays |
+| Document with a paragraph that costs far too much work | Drawn, however long it takes | Refused; the old document stays |
 
 ## What it looks like
 
@@ -35,6 +36,7 @@ let limits = DocumentLimits {
 | Step | State | Deviation |
 |---|---|---|
 | Check and its tests | done | None |
+| Fixed limit for paragraphs | in progress | None |
 | Entry in the changelog | done | None |
 | Security test of the release | not started | None |
 
@@ -50,6 +52,7 @@ let limits = DocumentLimits {
 | Promise | Kept by |
 |---|---|
 | No diagram above the limit is drawn, also not inside a list or a quote. | `DOC-007` |
+| A document that would stop the application is refused. | `DOC-008` |
 | After a refusal the old document is still there. | `DOC-001` |
 | Links are still only reported, and pictures still come only through the application. | `DOC-020`, `DOC-022` |
 
@@ -65,3 +68,6 @@ viewer keeps what it showed. Long blocks of other program code are not affected.
 diagram is shown as text and is not checked.
 
 The limit is 262,144 bytes and can be changed. Applications that list all limits by hand have to add this one.
+
+A second check needs nothing from the application: a document with a paragraph whose layout costs far more work than its length
+suggests is refused as well. This limit is fixed.

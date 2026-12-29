@@ -4,8 +4,9 @@
 the whole document. `RKA-056` asks for `diagram_bytes`.
 
 1. `DocumentLimits` has the field `diagram_bytes`. A host that writes out all fields has to add it.
+2. A document that would stop the application is refused with the new limit name `paragraph_effort`.
 
-**Added requirements:** `DOC-007`.
+**Added requirements:** `DOC-007`, `DOC-008`.
 
 **Changed requirements:** none.
 

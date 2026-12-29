@@ -20,6 +20,8 @@
 3. `<script>` is drawn as text (`DOC-024`). A block with a renderer is drawn by it in this document only (`DOC-025`).
 4. A source above each limit gives `limit_exceeded`, and the old document stays (`DOC-001`). With `diagrams`, so does a
    Mermaid fence above `diagram_bytes`, also inside a list or a quote; a longer block of other code is drawn (`DOC-007`).
+5. A document with a paragraph above `paragraph_effort` is refused with that name, and the old document stays; the same text in a
+   code block is drawn (`DOC-008`).
 
 ## J4 States
 
@@ -31,5 +33,6 @@
 |---|---|---|
 | `DOC-001` to `DOC-006` | test | J1 to J3 |
 | `DOC-007` | test | J3, step 4, with and without the feature `diagrams` |
+| `DOC-008` | test | J3, step 5 |
 | `DOC-010` to `DOC-015` | test | J1, J2 and J4 |
 | `DOC-020` to `DOC-025` | test | J3 |

@@ -46,7 +46,7 @@ The new pages are shown before they get the new layout and the mark "Extended".
 | Promise | Kept by |
 |---|---|
 | The new pages show every new component with made-up data. | `GAL-046`, `GAL-049`, `GAL-061`, `GAL-062` |
-| Title, sentence and buttons stand at the same place on every page. | `GAL-080`, `GAL-081` |
+| Title, sentence and buttons stand at the same place on every page after the start page. | `GAL-080`, `GAL-081` |
 | Controls stand in one row, settings at the right. | `GAL-082` |
 | The tables of orders show all columns in a window of the usual size. | `GAL-083` |
 | A copy of the browser build names the licenses of all its parts. | `GAL-079` |
@@ -65,10 +65,10 @@ checks what an agent wants to do; "States and notices" also lists what has acces
 compares versions of a document or a record and restores one. A panel of a dashboard can fill all of it for a
 while. All these pages are marked "Extended".
 
-Every page begins with title, sentence and the buttons to the next page, at the same place. Pages with a table, a plan or a board
+Every page but the start page begins with title, sentence and the buttons to the next page, at the same place. Pages with a table, a plan or a board
 fill the window: controls above, settings at the right. Numbers on the axes of the plot page no longer cover the data.
 
 The list of looks also holds the color themes, sorted by family, with a search and samples of their colors. A choice changes all
 visible parts at once.
 
-What the gallery did before stays as it was.
+Everything that the gallery could do before, it can still do.

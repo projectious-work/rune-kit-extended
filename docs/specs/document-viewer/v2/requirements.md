@@ -21,6 +21,10 @@ place that search finds, **current match** the one that next and previous move.
 - **DOC-007** Where the feature `diagrams` is on, setting a source SHALL also check `diagram_bytes` for each Mermaid
   fence, also in lists and quotes, before one is laid out, with the result of `DOC-001`. Where it is off, a Mermaid
   fence SHALL be drawn as code and SHALL NOT be checked.
+- **DOC-008** Setting a source SHALL refuse a document with a paragraph, heading, table cell or image description whose layout or
+  search for web addresses costs far more than its length, with `limit_exceeded` and the limit name `paragraph_effort`, and keep
+  the old document. This limit is fixed: joined neighbours times characters above 300,000,000. Code blocks are not measured. A
+  string of a data block is refused by the same measure.
 - **DOC-006** The source is the only committed state of `DocumentState` (`RKA-065`). Query, current match, marked
   heading and scroll position are transient; no event reports them.
 

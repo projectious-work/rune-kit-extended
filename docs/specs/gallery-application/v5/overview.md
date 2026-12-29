@@ -61,6 +61,8 @@ they see instead of from reports.
 - **Network and capacity take the plan of the project.** So a person sees that several views show the same plan.
 - **Color themes are drawn on one page only in the tests.** All pages in 75 themes would be thousands of pictures; the stories of
   `color-themes` already show each theme.
+- **One specification, although it has more than 80 requirements.** Its pages share the frame, the head, the themes and the
+  recordings, and one test entry; a split would repeat them.
 - **One application, not two.** The gallery already has navigation, search, start page and subpages like the kitchen sink of
   the theme. A second application would need all of it again.
 - **Own components first.** They are what this repository is about; the standard ones serve comparison.
@@ -84,7 +86,8 @@ and a control for the density. How the documentation site offers the gallery is 
 - The owner sees at a glance which components come from this library and what they add.
 - The owner finds each standard component of Rune and each component of this product in one application.
 - Changing the theme changes every visible part at once and loses nothing.
-- Each page is drawn by a test in each theme and appearance, without a cut-off control.
+- Each page is drawn by a test in each theme of `theme_choice` and appearance, and the start page in each color theme, without a
+  cut-off control.
 
 ## Assumptions and dependencies
 
