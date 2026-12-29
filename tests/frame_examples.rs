@@ -1,0 +1,164 @@
+//! The pages of the group "Application frame" of the gallery, headless. They also write pictures
+//! of each page, light, dark and 360 points wide, to `target/gallery/frame/`.
+
+#![cfg(all(
+    feature = "charts-core",
+    feature = "data-grid",
+    feature = "document-view",
+    feature = "embeds",
+    feature = "planning",
+    feature = "patterns",
+    feature = "workbench"
+))]
+#![allow(clippy::unwrap_used)]
+
+#[path = "../examples/gallery/app.rs"]
+mod app;
+
+use std::path::Path;
+
+use app::{Appearance, Gallery, Page};
+use rune_kit_extended::rune::render::cpu_boot::{CpuPainter, Scene, Target};
+use rune_kit_extended::rune::{AppSpec, Env, Runtime};
+
+type Rt = Runtime<Gallery>;
+
+const WIDE: (u32, u32) = (1200, 800);
+const PHONE: (u32, u32) = (360, 720);
+const PAGES: [&str; 1] = ["docking"];
+
+fn settle(rt: &mut Rt) {
+    rt.invalidate();
+    for _ in 0..60 {
+        rt.frame(1.0 / 60.0);
+    }
+}
+
+fn click(rt: &mut Rt, key: &str) {
+    rt.click(key);
+    settle(rt);
+}
+
+fn open(page: &str, size: (u32, u32), appearance: Appearance) -> Rt {
+    let mut gallery = Gallery::new();
+    gallery.set_appearance(appearance);
+    gallery.set_page(Page::from_id(page).unwrap());
+    let env = Env::new(appearance == Appearance::Dark, 1.0);
+    let mut rt = Runtime::new(gallery, app::view, (size.0 as f32, size.1 as f32), env);
+    settle(&mut rt);
+    rt
+}
+
+fn text_of(rt: &Rt, key: &str) -> String {
+    let all = rt.elements();
+    let found = all.iter().find(|e| e.key.as_deref() == Some(key));
+    found.and_then(|e| e.text.clone()).unwrap_or_default()
+}
+
+/// Presses the entry of an open menu.
+fn choose(rt: &mut Rt, entry: &str) {
+    let all = rt.elements();
+    let found = all.iter().find(|e| {
+        let same = e.accessible_name.as_deref() == Some(entry);
+        same && e.role == "menuitem"
+    });
+    let [x, y, w, h] = found.unwrap().rect;
+    let (x, y) = (x + w / 2.0, y + h / 2.0);
+    rt.pointer_move(x, y);
+    rt.pointer_down(x, y);
+    rt.frame(1.0 / 60.0);
+    rt.pointer_up(x, y);
+    settle(rt);
+}
+
+// The rule against file access protects the library; a test may write its pictures.
+#[allow(clippy::disallowed_methods)]
+fn save(rt: &mut Rt, size: (u32, u32), name: &str) {
+    let mut painter = CpuPainter::new(2);
+    let _ = painter.fill_masks(&mut rt.text.atlas);
+    let clear = rt.clear_color();
+    let scene = Scene::new(&rt.instances, &rt.text.atlas, &rt.images, size, clear)
+        .srgb_blend(true)
+        .fade_stops(rt.fade_stops())
+        .spatial_nodes(rt.spatial_nodes());
+    let mut pixels = vec![0_u8; (size.0 * size.1 * 4) as usize];
+    let _ = painter.paint(&scene, &mut Target::new(&mut pixels, size.0, size.1));
+    for pixel in pixels.as_chunks_mut::<4>().0 {
+        pixel.swap(0, 2);
+    }
+    let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("target/gallery/frame");
+    let png = rune_kit_extended::rune::image::encode_png_rgba8(size.0, size.1, &pixels);
+    std::fs::create_dir_all(&folder).unwrap();
+    std::fs::write(folder.join(name), png.unwrap()).unwrap();
+}
+
+#[test]
+fn the_pages_are_drawn_in_light_dark_and_narrow() {
+    for page in PAGES {
+        for appearance in Appearance::ALL {
+            for (size, name) in [(WIDE, ""), (PHONE, "-phone")] {
+                let mut rt = open(page, size, appearance);
+                save(
+                    &mut rt,
+                    size,
+                    &format!("{page}-{}{name}.png", appearance.id()),
+                );
+                // Nothing makes the page wider than the window.
+                let all = rt.elements();
+                let key = format!("page/{page}");
+                let region = all.iter().find(|e| e.key.as_deref() == Some(&*key));
+                let [x, _, w, _] = region.unwrap().rect;
+                assert!(x + w <= size.0 as f32 + 0.5, "{page} {}", x + w);
+            }
+        }
+    }
+}
+
+#[test]
+fn docking_moves_panels_and_resets_them() {
+    let mut rt = open("docking", WIDE, Appearance::Light);
+    click(&mut rt, "docking/menu/4");
+    choose(&mut rt, "Float");
+    let said = "Groups: 3 docked, 2 floating, 0 in windows";
+    assert_eq!(text_of(&rt, "docking/said"), said);
+    click(&mut rt, "docking/menu/3");
+    choose(&mut rt, "Move to a new window");
+    assert_eq!(text_of(&rt, "docking/said"), "In a window: Preview");
+    click(&mut rt, "docking-reset");
+    let said = text_of(&rt, "docking/said");
+    assert_eq!(said, "The panels stand as at the start.");
+    assert!(rt.find("docking/group/3").is_some());
+}
+
+#[test]
+fn a_window_of_a_group_shows_it_and_closing_it_docks_the_group() {
+    let mut gallery = Gallery::new();
+    gallery.set_page(Page::from_id("docking").unwrap());
+    // Only the runtime of an application opens further windows.
+    let size = (WIDE.0 as f32, WIDE.1 as f32);
+    let app = AppSpec::without_init("Gallery", size, app::view).with_state(gallery);
+    let mut rt = app.headless_runtime(size, Env::new(false, 1.0));
+    settle(&mut rt);
+    click(&mut rt, "docking/menu/4");
+    choose(&mut rt, "Move to a new window");
+    let mut shown = false;
+    rt.with_window("docking-4", |rt| {
+        for _ in 0..10 {
+            rt.frame(1.0 / 60.0);
+        }
+        let all = rt.elements();
+        shown = all
+            .iter()
+            .any(|e| e.key.as_deref() == Some("docking-checks"));
+    });
+    assert!(shown);
+    assert!(rt.find("docking/group/4").is_none());
+    assert!(rt.request_close_window("docking-4"));
+    settle(&mut rt);
+    assert!(rt.find("docking/group/4").is_some());
+    // The window goes when its group does.
+    click(&mut rt, "docking/menu/4");
+    choose(&mut rt, "Move to a new window");
+    click(&mut rt, "docking-reset");
+    assert!(!rt.request_close_window("docking-4"));
+}

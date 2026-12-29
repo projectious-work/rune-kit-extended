@@ -1,0 +1,53 @@
+# Interface catalog of docking (feature v1).
+catalog_version = 1
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v7/interfaces.toml"
+module = "view.workbench"
+feature = "workbench"
+
+[docking_layout]
+schema_version = 1
+fields = ["schema_version: u32", "root: Option<DockingNode>", "floating: Vec<FloatingGroup>, back to front", "windows: Vec<PanelGroup>", "closed: Vec<ClosedTab>"]
+node = ["Group(PanelGroup)", "Split { axis: PanelAxis, ratio: f32, first, second }"]
+group = ["id: GroupId", "panels: Vec<Id>", "active: Id"]
+floating = ["group: PanelGroup", "place: FloatPlace { x, y, width, height } in points of the area"]
+closed = ["id: Id", "beside: Option<Id>", "place: Tab, or Beside(PanelSide, share)"]
+recipes = ["DockingNode::split", "DockingNode::columns", "DockingNode::rows"]
+reads = ["docked()", "groups()", "find(GroupId)", "group_of(panel)", "check(known)"]
+limit = "64 panels, open and closed together"
+smallest_group = "160 points in each direction"
+
+# What DockingLayout::check and DockingState::set_layout give.
+[errors]
+unsupported_version = "another schema_version"
+unknown_id = "a panel that the host did not declare, or a group that shows a panel it does not have"
+duplicate_id = "a panel or a group that is there twice"
+invalid_domain = "a share that is not between 0 and 1, a width or height that is not above 0"
+non_finite = "a place that is no finite number"
+limit_exceeded = "more panels than the limit"
+
+[stored_docking_layout]
+feature = "serde"
+format = "self-describing, such as JSON; its layout has types of its own; the docked groups are a flat list, each split before its first and then its second part"
+other_version = "reading fails with an error that says unsupported_version and the number"
+
+[docking]
+new = "Docking::new(name, get, get_mut, content(&Id, &Kit) -> El)"
+options = ["title(id, text)", "icon(id, icon)", "windows(bool), default false", "on_event"]
+build = ["build(state, kit, layer) -> El: the area; an open menu goes to layer", "build_window(group, state, kit, layer) -> El: a group in its own window"]
+state = ["DockingState::new(key, panels, layout) -> Result", "layout()", "set_layout(layout) -> Result", "move_panel(panel, PanelTarget) -> Result", "show(panel) -> Result", "closed()", "maximized()", "maximize(Option<GroupId>) -> Result", "window_closed(GroupId)"]
+targets = ["Tab(GroupId, index)", "Beside(GroupId, PanelSide)", "Edge(PanelSide)", "Float(FloatPlace)", "Window"]
+events = ["LayoutChanged(DockingLayout)", "WindowOpened(GroupId)", "WindowClosed(GroupId)", "MaximizedChanged(Option<GroupId>)", "non_exhaustive"]
+transient_state = ["preview of a drag", "maximized group", "open menu", "panel that shows in a narrow area"]
+keys = { tabs = "arrows, Home and End", menu = "Enter, Space or arrow down on the button", move_and_resize = "arrows on the handle or the grip, 16 points each", maximize = "Alt+Enter anywhere in the group, also to show all again", show_all = "Escape anywhere in the area, after the control that has the focus", divider = "arrows, Home and End" }
+element_keys = ["<key>/group/<id>", "<key>/menu/<id>", "<key>/panel/<panel>", "<key>/open/<panel>"]
+roles = { root = "group", tabs = "tablist", tab = "tab", panel = "tabpanel", menu = "menu", divider = "separator" }
+
+[messages]
+type = "WorkbenchMessages, an extension of the Kit; its fields that start with docking_"
+
+[view_stories]
+ids = ["workbench.docking.tabs"]
+
+[gallery]
+page = "docking"
+group = "Application frame"
