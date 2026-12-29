@@ -5,7 +5,13 @@
 //! groups. `Design` holds what several components share and is always compiled. A theme sets other values with `Kit::with_ext`; `docs/token-contract.md` says what each
 //! field is for and how much contrast it needs.
 
-#[cfg(any(feature = "charts-core", feature = "planning"))]
+#[cfg(any(
+    feature = "charts-core",
+    feature = "node-editor",
+    feature = "planning",
+    feature = "special-inputs",
+    feature = "viewers"
+))]
 mod chart;
 mod design;
 #[cfg(feature = "document-view")]
@@ -16,10 +22,22 @@ mod graph;
 mod grid;
 #[cfg(feature = "patterns")]
 mod patterns;
-#[cfg(any(feature = "charts-core", feature = "planning"))]
+#[cfg(any(
+    feature = "charts-core",
+    feature = "node-editor",
+    feature = "planning",
+    feature = "special-inputs",
+    feature = "viewers"
+))]
 mod planning;
 
-#[cfg(any(feature = "charts-core", feature = "planning"))]
+#[cfg(any(
+    feature = "charts-core",
+    feature = "node-editor",
+    feature = "planning",
+    feature = "special-inputs",
+    feature = "viewers"
+))]
 pub use chart::ChartTokens;
 #[cfg(any(feature = "charts-network", feature = "planning"))]
 pub(in crate::view) use design::overline;
@@ -37,5 +55,11 @@ pub use graph::GraphTokens;
 pub use grid::GridTokens;
 #[cfg(feature = "patterns")]
 pub use patterns::PatternTokens;
-#[cfg(any(feature = "charts-core", feature = "planning"))]
+#[cfg(any(
+    feature = "charts-core",
+    feature = "node-editor",
+    feature = "planning",
+    feature = "special-inputs",
+    feature = "viewers"
+))]
 pub use planning::PlanningTokens;

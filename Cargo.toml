@@ -43,6 +43,19 @@ document-view = ["patterns", "rune-kit/markdown"]
 diagrams = ["patterns", "rune-kit/mermaid", "rune-kit/node-graph", "rune-kit/zoom-pan"]
 embeds = ["document-view", "charts-core", "planning"]
 export = []
+charts-special = ["charts-core"]
+special-inputs = ["patterns", "dep:jiff"]
+mobile = ["patterns", "rune-kit/swipe-row", "rune-kit/wheel-picker"]
+node-editor = ["diagrams", "dep:jiff"]
+maps = ["charts-core"]
+scheduling = ["planning"]
+exchange = ["planning"]
+print = ["export", "patterns"]
+editors = ["document-view", "rune-kit/code-editor"]
+viewers = ["patterns", "dep:jiff", "rune-kit/media-viewer", "rune-kit/zoom-pan"]
+notices = ["patterns", "dep:jiff"]
+assistant = ["document-view"]
+operations = ["data-grid", "rune-kit/ansi-log"]
 stories = []
 theme-projectious = ["dep:rune-theme-projectious", "rune/woff2"]
 themes = []
@@ -94,6 +107,19 @@ required-features = [
     "diagrams",
     "embeds",
     "export",
+    "charts-special",
+    "special-inputs",
+    "mobile",
+    "node-editor",
+    "maps",
+    "scheduling",
+    "exchange",
+    "print",
+    "editors",
+    "viewers",
+    "notices",
+    "assistant",
+    "operations",
     "stories",
     "theme-projectious",
     "themes",
