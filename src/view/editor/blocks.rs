@@ -4,6 +4,7 @@ mod act;
 mod choice;
 mod field;
 mod keys;
+mod lost;
 mod menu;
 mod read;
 mod rows;

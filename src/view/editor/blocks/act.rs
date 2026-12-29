@@ -109,9 +109,11 @@ impl<S: 'static> Link<S> {
         if state.version == before {
             return;
         }
+        let waited = state.close_choice();
         if let Some(place) = place {
             state.go(place, tx);
         }
+        self.cancel(s, waited, tx);
         self.emit(s, BlockEditorEvent::Changed, tx);
     }
 

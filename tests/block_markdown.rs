@@ -210,3 +210,80 @@ fn a_document_that_was_read_is_written_and_read_the_same() {
         );
     }
 }
+
+#[test]
+#[allow(clippy::disallowed_methods, reason = "it measures")]
+fn ble003_many_styles_are_written_quickly() {
+    let part = [
+        "**a** b ",
+        "**a _b_** `c` ~~d~~ ",
+        "[a](b) **c** ",
+        "**a**\\\n",
+    ];
+    for part in part {
+        let text = part.repeat(20_000);
+        let document = read_blocks(&text).document;
+        let start = std::time::Instant::now();
+        let written = document.to_markdown();
+        assert!(
+            start.elapsed().as_secs() < 5,
+            "{part}: {:?}",
+            start.elapsed()
+        );
+        println!("{:?}", start.elapsed());
+        assert_eq!(read_blocks(&written).document.to_markdown(), written);
+    }
+}
+
+/// The words of all blocks.
+fn words(markdown: &str) -> (Vec<String>, bool) {
+    let read = read_blocks(markdown);
+    let blocks = read.document.blocks().iter();
+    let words = blocks.map(|b| b.text.text().to_owned()).collect();
+    (words, read.simplified)
+}
+
+#[test]
+fn ble004_words_that_look_like_an_address_of_a_link_stay() {
+    for (text, now) in [
+        ("[Todo]: Fix\n\nfoo", vec!["[Todo]: Fix", "foo"]),
+        ("foo\n\n[Todo]: Fix", vec!["foo", "[Todo]: Fix"]),
+        (
+            "a\n\n[b]: c\n[d]: e\n\nf",
+            vec!["a", "[b]: c", "[d]: e", "f"],
+        ),
+        ("- [Todo]: Fix\n- b", vec!["[Todo]: Fix", "b"]),
+        ("> [Todo]: Fix\n>\n> b", vec!["[Todo]: Fix", "b"]),
+        ("[a]: b\n[a]: c\n\n[a]", vec!["[a]: c", "a"]),
+        ("[a]:\n  b\n  'c'\n\nd", vec!["[a]: b 'c'", "d"]),
+    ] {
+        let (found, simplified) = words(text);
+        assert_eq!(found, now, "{text}");
+        assert!(simplified, "{text}");
+        let written = read_blocks(text).document.to_markdown();
+        assert_eq!(words(&written), (found, false), "{text}\n{written}");
+    }
+    let (found, simplified) = words("[The a]\n\n[the  A]: b");
+    assert_eq!((found, simplified), (vec!["The a".to_owned()], false));
+}
+
+#[test]
+fn ble004_numbers_and_titles_that_go_are_said() {
+    assert!(words("5. a").1 && !words("1. a").1);
+    assert!(words("[a](b 'c')").1 && !words("[a](b)").1);
+    assert!(words("![a](b 'c')").1);
+}
+
+#[test]
+fn ble003_blank_lines_of_code_in_a_list_do_not_grow() {
+    let code = BlockKind::Code {
+        language: String::new(),
+    };
+    let start = BlockDocument::new([
+        (BlockKind::Bullet, 0, "a".into()),
+        (code, 1, "b\n\t \nc".into()),
+    ]);
+    let once = start.to_markdown();
+    let twice = read_blocks(&once).document.to_markdown();
+    assert_eq!(once, twice);
+}

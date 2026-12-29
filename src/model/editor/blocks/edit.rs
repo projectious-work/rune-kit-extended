@@ -169,7 +169,7 @@ impl BlockDocument {
     }
 
     /// Makes a block another kind; its words stay where the kind has any. A divider, picture or
-    /// table comes below a block with words.
+    /// table comes below a block with words, and every kind below a picture that has an address.
     pub fn set_kind(&mut self, id: BlockId, kind: BlockKind) -> Option<BlockPlace> {
         let at = self.position(id)?;
         let block = &self.blocks[at];
@@ -177,7 +177,8 @@ impl BlockDocument {
             return None;
         }
         let whole = !kind.has_text() || matches!(kind, BlockKind::Image { .. });
-        if whole && !(block.kind.has_text() && block.text.is_empty()) {
+        let picture = matches!(&block.kind, BlockKind::Image { address } if !address.is_empty());
+        if picture || whole && !(block.kind.has_text() && block.text.is_empty()) {
             return self.insert(at + 1, kind);
         }
         if whole {
@@ -205,6 +206,24 @@ impl BlockDocument {
         let end = block.text.text().len();
         self.settle();
         Some(BlockPlace::new(id, end))
+    }
+
+    /// Gives a picture its address. Its description stays, or is `description` if it has none.
+    pub fn set_image(
+        &mut self,
+        id: BlockId,
+        address: &str,
+        description: &str,
+    ) -> Option<BlockPlace> {
+        let block = self.at_mut(self.position(id)?)?;
+        let BlockKind::Image { address: old } = &mut block.kind else {
+            return None;
+        };
+        *old = address.to_owned();
+        if block.text.is_empty() {
+            block.text = block.kind.fit(description.into());
+        }
+        Some(BlockPlace::new(id, block.text.text().len()))
     }
 
     /// Puts an empty block of a kind below another.

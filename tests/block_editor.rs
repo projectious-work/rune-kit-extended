@@ -10,7 +10,7 @@ use rune_kit_extended::rune::{Cx, El, Env, Key, Mods, Runtime, col};
 use rune_kit_extended::rune_kit::Kit;
 use rune_kit_extended::view::document::LinkTarget;
 use rune_kit_extended::view::editor::{
-    BlockEditor, BlockEditorEvent, BlockEditorState, MentionChoice,
+    BlockEditor, BlockEditorEvent, BlockEditorState, MentionChoice, read_blocks,
 };
 use rune_kit_extended::view::tokens::Design;
 
@@ -472,6 +472,98 @@ fn ble021_a_picture_comes_from_the_host() {
     );
 }
 
+/// The open request for a picture.
+fn wanted(rt: &Runtime<App>) -> RequestId {
+    let events = rt.state.events.iter().rev();
+    let mut wanted = events.filter_map(|event| match event {
+        BlockEditorEvent::ImageWanted(request) => Some(*request),
+        _ => None,
+    });
+    wanted.next().unwrap()
+}
+
+#[test]
+fn ble021_a_picture_is_never_replaced_by_another_block() {
+    for (button, there) in [("image", "![]()"), ("table", "|"), ("rule", "---")] {
+        let mut rt = run(app("![](a.png)"));
+        go(&mut rt, 0, true);
+        click(&mut rt, &format!("e/tools/{button}"));
+        let now = markdown(&rt);
+        assert!(now.starts_with("![](a.png)\n\n"), "{now}");
+        assert!(now.contains(there), "{now}");
+    }
+    let mut document = read_blocks("![](a.png)").document;
+    let id = document.blocks()[0].id;
+    document.set_kind(id, BlockKind::Heading(1)).unwrap();
+    assert!(document.to_markdown().starts_with("![](a.png)"));
+}
+
+#[test]
+fn ble021_the_picture_comes_to_the_words_that_were_typed_meanwhile() {
+    let mut rt = writing("Plan");
+    click(&mut rt, "e/tools/image");
+    let request = wanted(&rt);
+    write(&mut rt, "Ours");
+    let answer = rt.state.state.insert_image(request, "The plan", "a.png");
+    assert_eq!(answer, Applied::Accepted);
+    assert_eq!(markdown(&rt), "Plan\n\n![Ours](a.png)\n");
+}
+
+#[test]
+fn ble051_a_paste_that_fits_is_taken_after_one_that_did_not() {
+    let mut rt = writing("```\na\n```");
+    rt.state.state.set_limits(BlockLimits {
+        text_bytes: 20,
+        ..BlockLimits::default()
+    });
+    write(&mut rt, &"x\n".repeat(50));
+    assert_eq!(markdown(&rt), "```\na\n```\n");
+    write(&mut rt, "\nb\nc");
+    assert_eq!(markdown(&rt), "```\na\nb\nc\n```\n");
+}
+
+#[test]
+fn ble032_a_paste_that_begins_with_a_line_break_parts_the_block() {
+    let mut rt = writing("One");
+    write(&mut rt, "\n- b\n- c");
+    assert_eq!(markdown(&rt), "One\n\n- b\n- c\n");
+}
+
+#[test]
+fn ble022_undo_cancels_the_open_question_for_names() {
+    let mut rt = writing("One");
+    write(&mut rt, " @");
+    write(&mut rt, "b");
+    let events = rt.state.events.iter().rev();
+    let mut asked = events.filter_map(|event| match event {
+        BlockEditorEvent::MentionsWanted { request, .. } => Some(*request),
+        _ => None,
+    });
+    let asked = asked.next().unwrap();
+    chord(&mut rt, Key::Command('z'), COMMAND);
+    let cancelled = BlockEditorEvent::Cancelled(asked);
+    assert!(rt.state.events.contains(&cancelled));
+}
+
+#[test]
+fn ble050_addresses_and_languages_count() {
+    let limits = BlockLimits {
+        text_bytes: 20,
+        ..BlockLimits::default()
+    };
+    let long = "x".repeat(30);
+    for text in [
+        format!("[a]({long})"),
+        format!("[a](mention:{long})"),
+        format!("![a]({long})"),
+        format!("```{long}\na\n```"),
+        format!("|[a]({long})|\n|---|"),
+    ] {
+        let document = read_blocks(&text).document;
+        assert!(document.check(&limits).is_err(), "{text}");
+    }
+}
+
 #[test]
 fn ble040_the_host_answers_when_it_has_saved() {
     let mut rt = writing("# Title\n\nOne");
@@ -699,6 +791,9 @@ fn ble051_no_document_stops_the_application() {
         )));
         rt.frame(1.0 / 60.0);
         assert!(start.elapsed().as_secs() < 20, "{name}");
+        let start_write = std::time::Instant::now();
+        let written = rt.state.state.document().to_markdown().len();
+        assert!(start_write.elapsed().as_secs() < 5, "{name}: {written}");
         println!(
             "{name}: read {read:?}, draw {first:?}, click and key {:?}",
             start.elapsed()

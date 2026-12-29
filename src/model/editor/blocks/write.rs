@@ -4,6 +4,7 @@
 use std::ops::Range;
 
 use super::super::rich::{RichText, StyledRange, TextStyle};
+use super::marks::Marks;
 use super::{BlockDocument, BlockKind, BlockTable, CellAlign, DEEPEST, DocumentBlock};
 
 /// What the address of a mention begins with in Markdown; its identity follows.
@@ -69,8 +70,8 @@ impl BlockDocument {
             out.push_str(&room);
             out.push_str(&marker);
             for (n, line) in body.split('\n').enumerate() {
-                // A line of spaces would grow by the room each time that it is read.
-                let line = if room.is_empty() || !line.trim_matches(' ').is_empty() {
+                // A line of spaces or tabs would grow by the room each time that it is read.
+                let line = if room.is_empty() || !line.trim_matches([' ', '\t']).is_empty() {
                     line
                 } else {
                     ""
@@ -225,7 +226,7 @@ impl Inline<'_> {
             linked: false,
             guard: false,
         };
-        let styles: Vec<_> = text.styles().to_vec();
+        let mut styles = Marks::new(text.styles());
         let mut at = 0;
         let ends = [' ', '\t'];
         for (n, line) in flat.split('\n').enumerate() {
@@ -237,7 +238,7 @@ impl Inline<'_> {
             }
             let start = at + line.len() - line.trim_start_matches(ends).len();
             let end = start + line.trim_matches(ends).len();
-            inline.spans(start, end, clipped(&styles, start, end));
+            inline.spans(start, end, styles.cut(start, end));
             at += line.len() + 1;
         }
         let Inline { mut out, line, .. } = inline;
@@ -255,30 +256,18 @@ impl Inline<'_> {
         out
     }
 
-    fn spans(&mut self, start: usize, end: usize, styles: Vec<StyledRange>) {
+    fn spans(&mut self, start: usize, end: usize, mut rest: Marks) {
         let mut at = start;
-        let mut rest = styles;
-        loop {
-            // Code is the innermost, since nothing in it has a style.
-            let first = rest
-                .iter()
-                .enumerate()
-                .filter(|(_, s)| s.style != TextStyle::Code)
-                .min_by_key(|(_, s)| (s.range.start, usize::MAX - s.range.end, s.style.rank()))
-                .map(|(i, _)| i);
-            let Some(first) = first else {
-                self.code_and_words(at, end, &rest);
-                return;
-            };
-            let mut outer = rest.swap_remove(first);
+        while let Some(mut outer) = rest.next() {
             // A link stays whole, so a style that ends within one is parted before it.
             let whole = |s: &TextStyle| matches!(s, TextStyle::Link(_) | TextStyle::Mention(_));
             let Range { start, end: to } = outer.range;
-            let crossed = rest.iter().find(|s| {
-                whole(&s.style) && s.range.start > start && s.range.start < to && s.range.end > to
+            let link = rest.until(to).find_map(|s| {
+                let crosses = whole(&s.style) && s.range.start > start && s.range.end > to;
+                crosses.then_some(s.range.start)
             });
-            if let Some(link) = crossed.map(|s| s.range.start) {
-                rest.push(StyledRange {
+            if let Some(link) = link {
+                rest.put(StyledRange {
                     range: link..to,
                     style: outer.style.clone(),
                 });
@@ -290,19 +279,19 @@ impl Inline<'_> {
             if from >= to {
                 continue;
             }
-            self.code_and_words(at, from, &clipped(&rest, at, from));
+            let codes = rest.codes(at, from);
+            self.code_and_words(at, from, codes);
             // Signs of the same letter side by side would be read as one.
-            let bold = |s: &StyledRange| {
-                s.style == TextStyle::Bold && s.range.start <= to && s.range.end >= from
-            };
-            let beside = self.bold || rest.iter().any(bold) || self.out[self.from..].ends_with('*');
+            let bold = |s: &StyledRange| s.style == TextStyle::Bold && s.range.end >= from;
+            let beside =
+                self.bold || rest.until(to + 1).any(bold) || self.out[self.from..].ends_with('*');
             let sign = match &outer.style {
                 TextStyle::Bold => "**",
                 TextStyle::Strikethrough => "~~",
                 TextStyle::Italic if beside => "_",
                 _ => "*",
             };
-            let inside = clipped(&rest, from, to);
+            let inside = rest.cut(from, to);
             match &outer.style {
                 TextStyle::Link(address) => self.link(from, to, address, inside),
                 TextStyle::Mention(id) => {
@@ -310,12 +299,13 @@ impl Inline<'_> {
                 }
                 _ => self.emphasis(from, to, sign, inside),
             }
-            rest = clipped(&rest, to, end);
             at = to;
         }
+        let codes = rest.codes(at, end);
+        self.code_and_words(at, end, codes);
     }
 
-    fn link(&mut self, from: usize, to: usize, address: &str, inside: Vec<StyledRange>) {
+    fn link(&mut self, from: usize, to: usize, address: &str, inside: Marks) {
         if address.is_empty() {
             self.spans(from, to, inside);
             return;
@@ -337,7 +327,7 @@ impl Inline<'_> {
 
     /// The signs count only beside a gap or a letter, so a letter that would spoil them is written
     /// by its number.
-    fn emphasis(&mut self, from: usize, to: usize, sign: &str, inside: Vec<StyledRange>) {
+    fn emphasis(&mut self, from: usize, to: usize, sign: &str, inside: Marks) {
         self.guard = false;
         let at = self.out.len();
         let outer = (self.from, self.bold);
@@ -363,11 +353,9 @@ impl Inline<'_> {
         self.out.push_str(&format!("&#{};", u32::from(c)));
     }
 
-    fn code_and_words(&mut self, start: usize, end: usize, codes: &[StyledRange]) {
+    fn code_and_words(&mut self, start: usize, end: usize, codes: Vec<Range<usize>>) {
         let mut at = start;
-        let mut codes: Vec<_> = codes.iter().map(|s| s.range.clone()).collect();
-        codes.sort_by_key(|r| r.start);
-        for range in codes {
+        for range in codes.into_iter().rev() {
             let words = &self.text[range.clone()];
             let from = (range.start + words.len() - words.trim_start().len()).max(at);
             let to = range.start + words.trim_end().len();
@@ -441,16 +429,4 @@ impl Inline<'_> {
             _ => false,
         }
     }
-}
-
-/// The parts of the styles within a range.
-fn clipped(styles: &[StyledRange], start: usize, end: usize) -> Vec<StyledRange> {
-    let part = |s: &StyledRange| {
-        let range = s.range.start.max(start)..s.range.end.min(end);
-        (range.start < range.end).then(|| StyledRange {
-            range,
-            style: s.style.clone(),
-        })
-    };
-    styles.iter().filter_map(part).collect()
 }

@@ -110,6 +110,16 @@ impl RichText {
         &self.text
     }
 
+    /// The size of the words and of the addresses and identities in them.
+    pub(super) fn bytes(&self) -> usize {
+        let styles = self.styles.iter().map(|s| match &s.style {
+            TextStyle::Link(address) => address.len(),
+            TextStyle::Mention(id) => id.as_str().len(),
+            _ => 0,
+        });
+        self.text.len() + styles.sum::<usize>()
+    }
+
     /// The styles, ordered by where they begin.
     pub fn styles(&self) -> &[StyledRange] {
         &self.styles

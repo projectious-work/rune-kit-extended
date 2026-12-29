@@ -127,6 +127,6 @@ impl BlockTable {
 
     /// Bytes of all cells.
     pub(super) fn bytes(&self) -> usize {
-        self.rows.iter().flatten().map(|c| c.text().len()).sum()
+        self.rows.iter().flatten().map(RichText::bytes).sum()
     }
 }

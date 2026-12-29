@@ -1,9 +1,11 @@
 //! Reads Markdown as a document of blocks, with Rune's own reader (`RKA-042`).
 
+use std::collections::VecDeque;
 use std::ops::Range;
 
 use rune_markdown::{Alignment, CodeBlockKind, Event, Options, Parser, Tag, TagEnd};
 
+use super::lost::{definitions, holds};
 use crate::model::base::Id;
 use crate::model::editor::{
     BlockDocument, BlockKind, BlockTable, CellAlign, DEEPEST, MENTION, RichText, StyledRange,
@@ -26,11 +28,33 @@ pub fn read_blocks(markdown: &str) -> ReadBlocks {
         .union(Options::ENABLE_STRIKETHROUGH)
         .union(Options::ENABLE_TASKLISTS)
         .union(Options::ENABLE_FOOTNOTES);
-    let mut reader = Reader::default();
-    for event in Parser::new_ext(markdown, options) {
+    let events: Vec<_> = Parser::new_ext(markdown, options)
+        .into_offset_iter()
+        .collect();
+    let mut reader = Reader {
+        lost: definitions(markdown, &events),
+        ..Reader::default()
+    };
+    for (event, range) in events {
+        match &event {
+            Event::Start(
+                Tag::Paragraph
+                | Tag::Heading { .. }
+                | Tag::HtmlBlock
+                | Tag::CodeBlock(_)
+                | Tag::Table(_),
+            )
+            | Event::Rule => reader.found(range.start),
+            Event::Start(_) if holds(&event) => reader.found(range.start),
+            Event::End(tag) if holds(&event) && !matches!(tag, TagEnd::List(_)) => {
+                reader.found(range.end);
+            }
+            _ => {}
+        }
         reader.event(event);
     }
     reader.flush(BlockKind::Paragraph);
+    reader.found(usize::MAX);
     ReadBlocks {
         document: BlockDocument::new(reader.blocks),
         simplified: reader.simplified,
@@ -52,6 +76,8 @@ struct Reader {
     around: Option<(Words, String)>,
     table: Option<(Vec<Vec<RichText>>, Vec<CellAlign>)>,
     code: Option<String>,
+    /// What looks like the address of a link that is not there, with its place.
+    lost: VecDeque<(usize, String)>,
 }
 
 /// Words with the styles that are open.
@@ -147,6 +173,16 @@ impl Reader {
         }
     }
 
+    /// Keeps the words of the definitions before `at` that no link uses.
+    fn found(&mut self, at: usize) {
+        while let Some((_, words)) = self.lost.pop_front_if(|(place, _)| *place < at) {
+            self.flush(BlockKind::Paragraph);
+            self.simplified = true;
+            self.words.text.push_str(&words);
+            self.flush(BlockKind::Paragraph);
+        }
+    }
+
     fn event(&mut self, event: Event<'_>) {
         match event {
             Event::Start(tag) => self.start(tag),
@@ -186,6 +222,8 @@ impl Reader {
         match tag {
             Tag::List(start) => {
                 self.end_item();
+                // Numbers of a document begin with one.
+                self.simplified |= start.is_some_and(|first| first != 1);
                 self.lists.push(start.is_some());
             }
             Tag::Item => {
@@ -241,14 +279,20 @@ impl Reader {
             Tag::Emphasis => self.words.open(Some(TextStyle::Italic)),
             Tag::Strong => self.words.open(Some(TextStyle::Bold)),
             Tag::Strikethrough => self.words.open(Some(TextStyle::Strikethrough)),
-            Tag::Link { dest_url, .. } => {
+            Tag::Link {
+                dest_url, title, ..
+            } => {
+                self.simplified |= !title.is_empty();
                 let style = match dest_url.strip_prefix(MENTION) {
                     Some(id) => TextStyle::Mention(Id::new(id)),
                     None => TextStyle::Link(dest_url.into_owned()),
                 };
                 self.words.open(Some(style));
             }
-            Tag::Image { dest_url, .. } => {
+            Tag::Image {
+                dest_url, title, ..
+            } => {
+                self.simplified |= !title.is_empty();
                 if self.around.is_none() {
                     let around = std::mem::take(&mut self.words);
                     self.around = Some((around, dest_url.into_owned()));

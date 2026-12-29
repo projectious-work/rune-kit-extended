@@ -226,11 +226,13 @@ impl BlockEditorState {
 
     /// Takes the last change back.
     pub fn undo(&mut self) {
+        self.close_choice();
         self.step(true);
     }
 
     /// Does again what was taken back.
     pub fn redo(&mut self) {
+        self.close_choice();
         self.step(false);
     }
 
@@ -273,19 +275,7 @@ impl BlockEditorState {
             return Applied::Stale;
         };
         self.image = None;
-        self.act(|document| {
-            let old = document.get(block)?;
-            if !matches!(old.kind, BlockKind::Image { .. }) {
-                return None;
-            }
-            let empty = old.text.is_empty();
-            let address = address.to_owned();
-            let place = document.set_kind(block, BlockKind::Image { address })?;
-            if empty {
-                document.set_text(block, description.into());
-            }
-            Some(place)
-        });
+        self.act(|document| document.set_image(block, address, description));
         Applied::Accepted
     }
 
@@ -389,7 +379,6 @@ impl BlockEditorState {
         } else {
             self.history.redo(&mut self.document, place)
         }?;
-        self.choice = None;
         self.version += 1;
         self.refresh();
         self.sync();
@@ -508,6 +497,14 @@ impl BlockEditorState {
             let lines = lines.filter(|line| !line.is_empty());
             BlockDocument::new(lines.map(|line| (BlockKind::Paragraph, 0, line)))
         };
+        // An empty first line parts the block at the caret.
+        let parts = after.text()[start..].starts_with('\n') && !change.insert.is_empty();
+        let first = parts.then(|| (BlockKind::Paragraph, 0, RichText::default()));
+        let blocks = new.blocks().iter();
+        let blocks = blocks.map(|b| (b.kind.clone(), b.depth, b.text.clone()));
+        let new = BlockDocument::new(first.into_iter().chain(blocks));
+        // What was refused before says nothing about this paste.
+        self.refused = false;
         let place = self.act(|document| {
             document
                 .paste(field.block, start, change.range.end, &new)

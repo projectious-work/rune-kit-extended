@@ -5,7 +5,7 @@ feature = "editors"
 
 [model_editor]
 document = "BlockDocument, Default: new(impl IntoIterator<(BlockKind, u8, RichText)>), blocks() -> &[Arc<DocumentBlock>], get(BlockId), position(BlockId), numbers() -> Vec<usize>, check(&BlockLimits) -> Result<(), ModelError>, to_markdown() -> String"
-changes = "BlockDocument: set_text, edit_table -> bool; split, join_back, join_next, set_kind, insert_below, paste, indent, shift, duplicate, remove -> Option<BlockPlace>; neighbour(BlockId, back: bool) -> Option<BlockPlace>"
+changes = "BlockDocument: set_text, edit_table -> bool; split, join_back, join_next, set_kind, set_image(BlockId, address, description), insert_below, paste, indent, shift, duplicate, remove -> Option<BlockPlace>; neighbour(BlockId, back: bool) -> Option<BlockPlace>"
 block = "DocumentBlock { id: BlockId, kind: BlockKind, depth: u8, text: RichText }"
 kind = "BlockKind::{Paragraph, Heading(u8), Bullet, Numbered, Task(bool), Quote, Code { language }, Divider, Image { address }, Table(BlockTable)}, non_exhaustive; is_item(), has_text()"
 place = "BlockPlace { block, cell: Option<(usize, usize)>, at }"

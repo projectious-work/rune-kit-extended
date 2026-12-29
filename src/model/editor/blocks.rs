@@ -2,6 +2,7 @@
 
 mod edit;
 mod history;
+mod marks;
 mod table;
 #[cfg(test)]
 mod tests;
@@ -254,7 +255,12 @@ impl BlockDocument {
         }
         let mut bytes = 0;
         for block in &self.blocks {
-            bytes += block.text.text().len();
+            bytes += block.text.bytes();
+            if let BlockKind::Code { language: name } | BlockKind::Image { address: name } =
+                &block.kind
+            {
+                bytes += name.len();
+            }
             if let BlockKind::Table(table) = &block.kind {
                 if table.rows() * table.columns() > limits.table_cells {
                     return limit("table_cells");

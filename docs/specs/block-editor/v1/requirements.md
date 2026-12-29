@@ -11,7 +11,8 @@ which prevails for them.
 - **BLE-003** Markdown that a document gives SHALL make an equal document when it is read, except for spaces at the
   edges of words, line breaks at the edges of a block and empty paragraphs.
 - **BLE-004** IF Markdown holds something that blocks cannot say, THEN its words SHALL stay as plain text and the editor
-  SHALL say so.
+  SHALL say so. The same holds for a definition of an address that no link uses. Titles of links and the first number of
+  a list SHALL go, and the editor SHALL say so.
 - **BLE-005** WHEN the host opens a document, the steps of undo and the open requests SHALL go.
 
 ## Writing
@@ -37,7 +38,8 @@ which prevails for them.
 - **BLE-020** An address of a link that `document-viewer` would not open SHALL be refused with words. WHEN the user opens
   a link, the editor SHALL only report it.
 - **BLE-021** WHEN the user wants a picture, the editor SHALL report it with a new `RequestId`. The answer SHALL count
-  once and only for the open request; any other SHALL give `Stale`.
+  once and only for the open request; any other SHALL give `Stale`. Words that the user typed in the meantime SHALL stay
+  as the description. A picture with an address SHALL never be replaced by another block.
 - **BLE-022** WHEN the user types `@` at the start of a word, the editor SHALL report the letters behind it with a new
   `RequestId` and cancel the older one. It SHALL show at most 50 names of the answer, or that there are none. A chosen
   name SHALL stand in the text with its identity.
@@ -61,7 +63,7 @@ which prevails for them.
 ## Limits
 
 - **BLE-050** IF a document exceeds `BlockLimits`, or a text of it would take the layout too much work, THEN opening it
-  SHALL give `limit_exceeded` and change nothing.
+  SHALL give `limit_exceeded` and change nothing. Addresses, identities and names of languages count as text.
 - **BLE-051** IF an action, a paste or a letter would exceed a limit, THEN the document SHALL stay as it was, the caret
   SHALL stay in its text, and the editor SHALL say so.
 
