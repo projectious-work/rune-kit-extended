@@ -62,6 +62,8 @@ elevation of privilege. A letter that is missing does not apply to the surface.
 | Pasted text | T: one paste changes many cells | A paste is one proposal, which the application applies or not and which undo takes back as a whole | met: `dgr033_*`, `dgr034_*`, `gra030_*` |
 | Pasted text | D: a huge paste | `paste_bytes` and `paste_cells` | met: `tests/hostile_input.rs` |
 | Cell values | D: text that is slow to lay out | A cell shows only the beginning of such a text | met: tests of `model::base::effort` |
+| Values that an agent proposes (from v0.2.0) | S: a text hides characters or its end, so that the user approves something else | Hidden characters are shown by their code and every value is shown whole; the approved values are the checked ones | met: `tests/action_approval.rs` |
+| Values that an agent proposes (from v0.2.0) | D: a huge or slow proposal | Limits for actions and bytes, checked before anything else. Text that is slow to lay out is drawn in pieces | met: `tests/action_approval.rs`, tests of `model::base::effort` |
 | Other texts of the application, such as titles, tasks and options | D: the same | None. The application limits their length | out of scope |
 | CSV and TSV output | E: a cell becomes a formula in a spreadsheet | An apostrophe in front of text that begins like a formula; numbers stay numbers | met: `dgr020_*`, `dgr021_*`, `tests/hostile_input.rs`; see the first limitation |
 | Stored arrangements | T, D: a damaged or foreign file | A schema version, a flat list instead of nested parts, limits, and a check against the existing columns and panels before use | met: `dgr009_*`, `tests/hostile_input.rs` |

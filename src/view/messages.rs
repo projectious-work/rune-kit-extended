@@ -198,6 +198,55 @@ messages! {
     session_expired: "Your session has expired",
     /// The button that signs in again.
     sign_in: "Sign in",
+    /// The name of the list of accesses.
+    access_list: "Accesses",
+    /// How many accesses are active; knows `{count}`.
+    access_count: "Active accesses: {count}",
+    /// Shown when the host names no access.
+    access_none: "This application has asked for no access",
+    /// An access in use.
+    access_active: "active",
+    /// An access that the host is ending.
+    access_ending: "ending",
+    /// An access that can be taken up again without asking.
+    access_remembered: "remembered",
+    /// An access that the application needs and does not have.
+    access_missing: "missing",
+    /// The line below the name of an access; knows `{kind}` and `{state}`.
+    access_facts: "{kind}, {state}",
+    /// The button that ends an access.
+    access_end: "End access",
+    /// The name of that button; knows `{end}`, `{name}` and `{kind}`.
+    access_end_name: "{end}: {name}, {kind}",
+    /// The button that opens the list.
+    access_show: "Show accesses",
+    /// The count of proposed actions; knows `{count}`.
+    actions: "Actions to approve: {count}",
+    /// The name of an action; knows `{place}`, `{count}` and `{title}`.
+    action_name: "Action {place} of {count}: {title}",
+    /// A field as it is read out; knows `{label}` and `{value}`.
+    action_field: "{label}: {value}",
+    /// A field without a value as it is read out; knows `{label}` and `{state}`, which is
+    /// `action_not_given` or `action_empty`.
+    action_no_value: "{label} has no value, {state}",
+    /// Said for a line break in a value.
+    action_line_break: " (new line) ",
+    /// The value of a set flag.
+    action_yes: "Yes",
+    /// The value of a flag that is not set.
+    action_no: "No",
+    /// Shown for a field that the agent left out.
+    action_not_given: "Not given",
+    /// Shown for a text without characters.
+    action_empty: "Empty text",
+    /// Shown for an action that the user leaves out.
+    action_left_out: "Not selected: this will not run",
+    /// The button that approves the selected actions; knows `{count}` and `{total}`.
+    action_approve: "Approve {count} of {total}",
+    /// The button that rejects every action.
+    action_reject: "Reject all",
+    /// Announced after a decision; knows `{approved}` and `{rejected}`.
+    action_decided: "Approved: {approved}, rejected: {rejected}",
     /// The name of the command palette.
     command_palette: "Command palette",
     /// The name and hint of its search field.
@@ -296,6 +345,18 @@ messages! {
     dashboard_move_hint: "Drag to move the panel, or use the arrow keys; with Shift they split the neighbor",
     /// The button that closes a panel; knows `{title}`.
     dashboard_close: "Close {title}",
+    /// The button that lets a panel fill the dashboard; knows `{title}`.
+    dashboard_maximize: "Maximize {title}",
+    /// Its hint, with the other ways to do it.
+    dashboard_maximize_hint: "Fill the dashboard with this panel. A double click on the title or Alt+Enter does the same",
+    /// Announced when a panel fills the dashboard; knows `{title}`.
+    dashboard_maximized: "{title} fills the dashboard",
+    /// The button in a maximized panel that shows all panels again.
+    dashboard_show_all: "Show all panels",
+    /// Its hint, with the key that does the same.
+    dashboard_show_all_hint: "Show all panels again, as they were. Escape does the same",
+    /// Announced when all panels are shown again.
+    dashboard_all_shown: "All panels are shown",
     /// The button that brings a closed panel back; knows `{title}`.
     dashboard_restore: "Restore {title}",
     /// Shown when every panel is closed.

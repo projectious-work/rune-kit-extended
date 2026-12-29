@@ -42,6 +42,9 @@ cp examples/gallery/assets/clip.mp4 "$out/clip.mp4"
 # The builder titles the page "Rune".
 sed -i 's|<title>Rune</title>|<title>rune-kit-extended gallery</title>|' "$out/index.html"
 
+# Whoever serves or passes on the folder has to pass on these notices.
+scripts/gallery-notices.sh "$out" "$features"
+
 rev=$(sed -n 's/.*anomalyco\/rune?rev=\([0-9a-f]\{12\}\).*/\1/p' Cargo.lock | head -n 1)
 python3 - "$out" "$rev" <<'PY'
 import gzip, pathlib, sys

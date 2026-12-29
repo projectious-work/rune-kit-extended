@@ -24,6 +24,11 @@ module:
     # Self-hosted, so that the site loads nothing from another host (params.selfHostAssets).
     - source: node_modules/mermaid/dist/mermaid.min.js
       target: static/vendor/mermaid/mermaid.min.js
+    # The browser gallery and what it was built from (scripts/docs-gallery.sh). Without them, the site says so.
+    - source: gallery-build/app
+      target: static/gallery/app
+    - source: gallery-build/build.json
+      target: data/gallery.json
 
 # Tailwind reads this inventory instead of scanning templates.
 build:
@@ -97,6 +102,9 @@ menus:
     - name: Getting started
       pageRef: /docs/getting-started
       weight: 10
+    - name: Gallery
+      pageRef: /gallery
+      weight: 15
     - name: Documentation
       pageRef: /docs
       weight: 20
