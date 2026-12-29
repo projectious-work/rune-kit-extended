@@ -13,7 +13,10 @@
     feature = "charts-core",
     feature = "planning",
     feature = "document-view",
-    feature = "diagrams"
+    feature = "diagrams",
+    feature = "editors",
+    feature = "maps",
+    feature = "viewers"
 ))]
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -31,8 +34,9 @@ use rune_kit_extended::view::theme_projectious::{
     Appearance, AppearanceChoice, FAMILIES, FONTS, kit, kit_theme,
 };
 use rune_kit_extended::view::tokens::{
-    ChartTokens, CodeTokens, Density, Design, DocumentTokens, FontPurpose, GraphTokens,
-    GridFormatTokens, GridTokens, PatternTokens, PlanningTokens, TypeStyle, ViewerTokens,
+    ChartTokens, CodeTokens, Density, Design, DocumentTokens, EditorTokens, FontPurpose,
+    GraphTokens, GridFormatTokens, GridTokens, MapTokens, PatternTokens, PlanningTokens, TypeStyle,
+    ViewerTokens,
 };
 
 const CATALOG: &str = include_str!("../docs/specs/projectious-theme/v2/interfaces.toml");
@@ -323,6 +327,11 @@ fn pth008_every_token_group_is_assigned_or_derived() {
             ),
             ("GraphTokens", have.ext_override::<GraphTokens>().is_some()),
             ("CodeTokens", have.ext_override::<CodeTokens>().is_some()),
+            (
+                "EditorTokens",
+                have.ext_override::<EditorTokens>().is_some(),
+            ),
+            ("MapTokens", have.ext_override::<MapTokens>().is_some()),
             (
                 "ViewerTokens",
                 have.ext_override::<ViewerTokens>().is_some(),
