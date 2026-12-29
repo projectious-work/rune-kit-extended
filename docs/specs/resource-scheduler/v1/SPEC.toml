@@ -1,0 +1,44 @@
+slug = "resource-scheduler"
+kind = "feature"
+version = 1
+status = "draft"
+basis = ["rune-kit-extended-architecture@v7"]
+roadmap = ["F-88"]
+
+[answers]
+figures = false
+options = false
+plan = false
+concept = false
+incident = false
+running = true
+architecture = "The bookings are one more view inside the library."
+module = "They stand in the modules `model.schedule` and `view.schedule` that the architecture names."
+network = "The library opens no connection."
+data = "Nothing is stored; all data stay in the memory of the host."
+process = "A change is one proposal that the host accepts or refuses; nothing else runs in steps."
+messages = "Only the host and the component talk to each other."
+code = false
+breaking = "Nothing existing changes; the parts stand behind the new Cargo feature `scheduling`."
+costs = false
+
+[[view]]
+kind = "screen"
+title = "Rooms and people of a day"
+caption = "Each has a row; what is booked stands at its time."
+alt = "Five rows with two rooms, two people and a van. Hours outside the working hours are grey."
+file = "design/bookings-day.png"
+
+[[view]]
+kind = "screen"
+title = "A time that is taken"
+caption = "The booking is not moved, and the reason stands below."
+alt = "A dashed red box over another booking, and the line Not possible, Interview: Room Elbe is taken by Design review."
+file = "design/refused.png"
+
+[[view]]
+kind = "screen"
+title = "The same on a phone"
+caption = "The names stay while the hours are moved with a finger."
+alt = "Rows with names at the left and three hours of the morning."
+file = "design/bookings-phone.png"

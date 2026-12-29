@@ -12,6 +12,8 @@
 mod arrows;
 #[cfg(feature = "charts-core")]
 mod chart;
+#[cfg(feature = "scheduling")]
+mod drag_scroll;
 #[cfg(feature = "special-inputs")]
 mod ink;
 #[cfg(any(
@@ -66,6 +68,8 @@ pub(crate) use arrows::{Arrow, arrows};
 pub(crate) use chart::measure_name;
 #[cfg(feature = "charts-core")]
 pub(crate) use chart::{measure, sparkline_canvas, swatch};
+#[cfg(feature = "scheduling")]
+pub(crate) use drag_scroll::scroll_at_edges;
 #[cfg(feature = "special-inputs")]
 pub(crate) use ink::{digit_width, modules, pen_lines};
 #[cfg(any(feature = "charts-network", feature = "charts-special"))]

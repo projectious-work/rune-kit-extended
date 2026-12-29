@@ -5,12 +5,14 @@
 #![cfg_attr(test, allow(dead_code, unused_imports))]
 
 mod access;
+mod appointments;
 mod approval;
 mod bench_analytics;
 mod bench_project;
 mod bench_report;
 mod benches;
 mod board;
+mod bookings;
 mod browser;
 mod budget;
 pub mod catalog;
@@ -167,6 +169,8 @@ pub struct Gallery {
     talk: conversation::Talk,
     logs: logs::Logs,
     services: services::Services,
+    diary: appointments::Diary,
+    rooms: bookings::Rooms,
     network: Option<network::Dependencies>,
     workload: Option<workload::Workload>,
     totals: Option<pivot::Totals>,
@@ -248,6 +252,8 @@ impl Gallery {
             talk: conversation::Talk::new(),
             logs: logs::Logs::new(),
             services: services::Services::new(),
+            diary: appointments::Diary::new(),
+            rooms: bookings::Rooms::new(),
             network,
             workload,
             totals: pivot::Totals::new(),

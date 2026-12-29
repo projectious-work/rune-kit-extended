@@ -46,6 +46,10 @@ mod export;
 pub use export::ExportMessages;
 #[cfg(feature = "print")]
 pub use export::PrintMessages;
+#[cfg(feature = "scheduling")]
+mod schedule;
+#[cfg(feature = "scheduling")]
+pub use schedule::ScheduleMessages;
 #[cfg(feature = "workbench")]
 mod workbench;
 

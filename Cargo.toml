@@ -39,6 +39,7 @@ charts-financial = ["charts-core"]
 charts-statistical = ["charts-core"]
 charts-network = ["charts-core"]
 planning = ["patterns", "dep:jiff", "rune-kit/table"]
+scheduling = ["planning"]
 document-view = ["patterns", "rune-kit/markdown"]
 diagrams = ["patterns", "rune-kit/mermaid", "rune-kit/node-graph", "rune-kit/zoom-pan"]
 embeds = ["document-view", "charts-core", "planning"]
@@ -48,7 +49,6 @@ special-inputs = ["patterns", "dep:jiff"]
 mobile = ["patterns", "rune-kit/swipe-row", "rune-kit/wheel-picker"]
 node-editor = ["diagrams", "dep:jiff"]
 maps = ["charts-core", "dep:serde_json"]
-scheduling = ["planning"]
 exchange = ["planning", "export", "dep:roxmltree"]
 print = ["export", "patterns"]
 editors = ["document-view", "rune-kit/code-editor"]
@@ -106,6 +106,7 @@ required-features = [
     "charts-statistical",
     "charts-network",
     "planning",
+    "scheduling",
     "document-view",
     "diagrams",
     "embeds",
@@ -115,7 +116,6 @@ required-features = [
     "mobile",
     "node-editor",
     "maps",
-    "scheduling",
     "exchange",
     "print",
     "editors",

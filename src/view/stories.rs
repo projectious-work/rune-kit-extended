@@ -21,6 +21,8 @@ mod operations;
 mod patterns;
 #[cfg(feature = "planning")]
 mod planning;
+#[cfg(feature = "scheduling")]
+mod schedule;
 #[cfg(feature = "patterns")]
 mod specimen;
 
@@ -113,6 +115,8 @@ pub fn stories() -> Vec<Story> {
         all.extend(charts::stories());
         #[cfg(feature = "planning")]
         all.extend(planning::stories());
+        #[cfg(feature = "scheduling")]
+        all.extend(schedule::stories());
         all.extend(design::stories());
         #[cfg(feature = "diagrams")]
         all.extend(diagrams::stories());
