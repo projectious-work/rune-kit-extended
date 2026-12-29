@@ -5,16 +5,15 @@ use super::dates::date;
 use super::plots::{Move, Scene};
 use super::shell::switch;
 use super::{Gallery, space};
-use rune::{El, col, el, row, text};
-use rune_kit::{Button, ControlSize, Kit};
+use rune::{El, Tx, col, row, text};
+use rune_kit::{Button, ControlSize, IconButton, IconButtonVariant, Kit, glyphs};
 use rune_kit_extended::model::plot::{Axis, PlotInput};
-use rune_kit_extended::view::render::{LabelPlace, PlotSurface};
+use rune_kit_extended::view::render::PlotSurface;
 
 /// The page scrolls instead of squeezing a plot further. The row with the gantt scene is the
-/// taller one: below its height, not every task has room for its name. Both fit a window of
-/// 1200 by 800 also while the footer shows.
+/// taller one: below its height, not every task has room for its name.
 const PLOT_MIN_H: f32 = 140.0;
-const GANTT_MIN_H: f32 = 260.0;
+const GANTT_MIN_H: f32 = 290.0;
 /// Half the width of a date label; the surface centres a label on its tick and clips it.
 const HALF_DATE: f32 = 34.0;
 const PANEL_MIN_W: f32 = 380.0;
@@ -27,20 +26,39 @@ fn small(k: &Kit, scene: Scene, label: &'static str, on: fn(&mut Gallery)) -> El
         .key(format!("control/{}/{label}", scene.id()))
 }
 
+/// A sign that says its name to a pointer that rests on it and to a screen reader, as in a chart.
 fn step_button(k: &Kit, scene: Scene, step: Move) -> El {
-    Button::new(step.label())
+    let glyph = match step {
+        Move::ZoomIn => &glyphs::PLUS,
+        Move::ZoomOut => &glyphs::MINUS,
+        Move::Earlier => &glyphs::CHEVRON_LEFT,
+        Move::Later => &glyphs::CHEVRON_RIGHT,
+        Move::Reset => &glyphs::FIT,
+    };
+    IconButton::new(glyph)
+        .variant(IconButtonVariant::Ghost)
         .control_size(ControlSize::Small)
-        .on_press(move |s: &mut Gallery| s.plot_button(scene, step))
+        .help(step.label())
+        .press_on_return(true)
+        .on_press(move |s: &mut Gallery, _: &mut Tx| s.plot_button(scene, step))
         .build(k)
+        .label(step.label())
         .key(format!("control/{}/{}", scene.id(), step.label()))
 }
 
-fn gantt_controls(k: &Kit) -> El {
+/// The task that the buttons move, and the buttons.
+fn gantt_controls(state: &Gallery, k: &Kit) -> El {
     let scene = Scene::Gantt;
     row()
         .flex_wrap()
         .gap(space::of(k).related)
         .center_y()
+        .child(
+            text(format!("Task: {}", state.plots().selected_task()))
+                .font(k.ty.ui)
+                .color(k.c.text_muted)
+                .single_line(),
+        )
         .child(small(k, scene, "Previous task", |s| {
             s.task_select("Previous task", -1);
         }))
@@ -67,8 +85,6 @@ fn surface(state: &Gallery, k: &Kit, scene: Scene) -> El {
         }
     };
     let mut surface = PlotSurface::new(format!("plot/{}", scene.id()), scene.title(), &plot.state)
-        // The gallery's scenes and their checks were made with the trial's place of the labels.
-        .labels(LabelPlace::Inside)
         .on_input(move |s: &mut Gallery, input: PlotInput, _| s.plot_input(scene, input));
     let (width, _) = plot.state.scene().size();
     let x = plot.state.viewport().x;
@@ -94,23 +110,23 @@ fn surface(state: &Gallery, k: &Kit, scene: Scene) -> El {
     surface.build(k)
 }
 
-/// The title of a panel; for the gantt scene also the task that the buttons move.
-fn title(state: &Gallery, k: &Kit, scene: Scene) -> El {
-    let title = row().gap(space::of(k).related).child(
-        text(scene.title())
-            .font(k.ty.ui_medium)
-            .color(k.c.text_base)
-            .single_line(),
-    );
-    if scene != Scene::Gantt {
-        return title;
-    }
-    title.child(el().grow(1.0)).child(
-        text(format!("Task: {}", state.plots().selected_task()))
-            .font(k.ty.ui)
-            .color(k.c.text_muted)
-            .single_line(),
-    )
+/// The title of a panel and, at the end of its line, the buttons of the plot.
+fn head(k: &Kit, scene: Scene) -> El {
+    let title = text(scene.title())
+        .font(k.ty.ui_medium)
+        .color(k.c.text_base)
+        .single_line()
+        .grow(1.0);
+    let steps = row()
+        .gap(space::of(k).related)
+        .children(Move::ALL.map(|step| step_button(k, scene, step)));
+    row()
+        .w_full()
+        .flex_wrap()
+        .gap(space::of(k).related)
+        .center_y()
+        .child(title)
+        .child(steps)
 }
 
 fn plot_height(scene: Scene) -> f32 {
@@ -128,21 +144,15 @@ fn panel(state: &Gallery, k: &Kit, scene: Scene) -> El {
         .gap(space::of(k).related)
         .radius(k.radius.lg)
         .border(1.0, k.c.border_muted)
-        .child(title(state, k, scene))
+        .child(head(k, scene))
         .child(
             row()
                 .grow(1.0)
                 .min_h(plot_height(scene))
                 .child(surface(state, k, scene)),
-        )
-        .child(
-            row()
-                .flex_wrap()
-                .gap(space::of(k).related)
-                .children(Move::ALL.map(|step| step_button(k, scene, step))),
         );
     if scene == Scene::Gantt {
-        panel = panel.child(gantt_controls(k));
+        panel = panel.child(gantt_controls(state, k));
     }
     panel
 }
