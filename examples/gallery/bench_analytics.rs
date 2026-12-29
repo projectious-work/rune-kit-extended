@@ -49,6 +49,8 @@ use rune_kit_extended::view::workbench::{
 
 /// The categories that the Pareto chart shows.
 pub const PRODUCTS: [&str; 5] = ["Sensors", "Valves", "Pumps", "Drives", "Cables"];
+/// The height of a panel where the panels stand below each other, in a narrow window.
+const PANEL: f32 = 440.0;
 const REGIONS: [&str; 4] = ["North", "South", "West", "East"];
 /// The short names of the months.
 pub const MONTHS: [&str; 12] = [
@@ -485,7 +487,7 @@ fn orders_panel<S: Host>(state: &S, k: &Kit) -> El {
         .h_full()
         .gap(k.ext::<Design>().spacing().related)
         .child(bar)
-        .child(table::<S>().build(state, k))
+        .child(table::<S>().cards(k.touch_controls()).build(state, k))
 }
 
 fn nothing(k: &Kit, key: &str) -> El {
@@ -573,6 +575,7 @@ pub fn view<S: Host>(state: &S, k: &Kit) -> El {
     for (id, title) in PANELS {
         board = board.title(Id::new(id), title);
     }
+    board = board.stacked(PANEL);
     col()
         .grow(1.0)
         .self_stretch()

@@ -5,7 +5,7 @@
 
 use super::pages::Page;
 use super::patterns::button;
-use super::{Gallery, layout, space};
+use super::{Gallery, layout, phone, space};
 use rune::{El, col, text};
 use rune_kit_extended::model::base::Id;
 use rune_kit_extended::model::plan::{
@@ -291,6 +291,9 @@ fn view(state: &Gallery, k: &Kit) -> El {
             if let Some(today) = today {
                 view = view.today(today);
             }
+            if phone::compact(k).on {
+                view = view.tree_width(space::TREE);
+            }
             view.build(state, k)
         }
         Shown::Roadmap => {
@@ -348,10 +351,10 @@ fn view(state: &Gallery, k: &Kit) -> El {
 fn tools(planning: &Planning, k: &Kit) -> Vec<El> {
     let titles = ANSWERS.map(|a| a.2);
     let selected = ANSWERS.iter().position(|a| a.0 == planning.answer);
-    let mut control = SegmentedControl::new(&titles, selected)
+    let control = SegmentedControl::new(&titles, selected)
         .label("Changes of the plan")
-        .key("planning/answer")
-        .width(Some(320.0));
+        .key("planning/answer");
+    let mut control = layout::choice(k, control, 320.0);
     for (i, (_, id, _)) in ANSWERS.iter().enumerate() {
         control = control.segment_key(i, format!("planning/{id}"));
     }

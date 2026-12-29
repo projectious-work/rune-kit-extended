@@ -32,6 +32,12 @@ pub const PAGE: f32 = 880.0;
 pub const START: f32 = 960.0;
 /// The narrowest tile of the start page.
 pub const TILE: f32 = 220.0;
+/// The least height of a component that fills the window of a phone, with its controls, and of a
+/// panel of a dashboard there.
+pub const USABLE: f32 = 600.0;
+pub const PANEL: f32 = 440.0;
+/// The width of the task names of a plan on a phone, where the time needs the room.
+pub const TREE: f32 = 150.0;
 /// The size of an icon, and of one that leads a tile.
 pub const ICON: f32 = 16.0;
 pub const ICON_TILE: f32 = 20.0;
