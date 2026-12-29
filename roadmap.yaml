@@ -847,7 +847,7 @@ groups:
       - id: F-118
         title: Purposeful motion
         summary: Users can follow changes through a few quiet animations, which stop when reduced motion is asked for.
-        status: planned
+        status: in_progress
         target: "v0.6.0"
         dependencies: [F-04]
       - id: F-119
