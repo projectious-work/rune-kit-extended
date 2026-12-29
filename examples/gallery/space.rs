@@ -16,6 +16,13 @@ pub const FOOT: f32 = 44.0;
 /// The width of the navigation, and in a narrow window.
 pub const NAV: f32 = 232.0;
 pub const NAV_NARROW: f32 = 200.0;
+/// The width of the control that chooses a theme, and of its open list.
+pub const THEME: f32 = 176.0;
+pub const THEMES: f32 = 260.0;
+/// Each of the three colors that a theme shows in that list.
+pub const SAMPLE: f32 = 12.0;
+/// From this width of the window the header has room for that control; below it is a button.
+pub const WIDE: f32 = 1000.0;
 /// Below this width of the window the header and the pages are compact.
 pub const COMPACT: f32 = 900.0;
 /// Below this width of the window the navigation starts hidden.

@@ -12,7 +12,7 @@ mod bench_report;
 mod benches;
 mod board;
 mod browser;
-mod catalog;
+pub mod catalog;
 mod charts;
 mod data;
 mod dates;
@@ -41,7 +41,10 @@ mod shell;
 mod space;
 mod stage;
 mod standard;
+#[path = "../standard_components/mod.rs"]
+mod standard_components;
 mod statistics;
+mod themes;
 mod versions;
 mod video;
 mod video_view;
@@ -73,13 +76,17 @@ pub use recording::{Frame, Outcome, Reason, Recorder, redact};
 #[allow(unused_imports)]
 pub use space::BAR;
 #[allow(unused_imports)]
+pub use standard_components::{decode_pictures, hooks};
+#[allow(unused_imports)]
+pub use themes::Theme;
+#[allow(unused_imports)]
 pub use workbench::{Slot, Workbench};
 
 use plots::Decided;
 use rune::time::Instant;
 use rune::{ColorScheme, Cx, El, KeyEvent, TextEdit, Tx, col, el, row};
 use rune_kit_extended::model::plot::{PlotEvent, PlotInput, Viewport};
-use rune_kit_extended::rune_kit::Kit;
+use rune_kit_extended::rune_kit::{self, Kit};
 use serde_json::json;
 use standard::{Does, Motion, Run, STEPS, Step};
 use video::{Control, Stop, Video};
@@ -113,7 +120,9 @@ pub struct Gallery {
     choice: Choice,
     /// Whether the computer or browser asks for dark, as the last view read it.
     system_dark: Cell<bool>,
+    /// The Kit of the theme `neutral`.
     kit_of: fn(bool) -> Kit,
+    themes: themes::Themes,
     /// `None` until the user shows or hides the navigation: it follows the window's width.
     navigation: Option<bool>,
     zoom: f32,
@@ -143,6 +152,8 @@ pub struct Gallery {
     planning: planning::Planning,
     workbench: Option<Workbench>,
     benches: Benches,
+    /// The state of the standard components.
+    standard: standard_components::State,
     video: Video,
     log: Log,
     test: Option<Run>,
@@ -175,6 +186,7 @@ impl Gallery {
             choice: Choice::System,
             system_dark: Cell::new(false),
             kit_of: kit::neutral,
+            themes: themes::Themes::default(),
             navigation: None,
             zoom: space::ZOOM,
             less_motion: false,
@@ -199,6 +211,7 @@ impl Gallery {
             diagrams: diagrams::Diagrams::new(),
             workbench: Workbench::new(),
             benches,
+            standard: standard_components::state(),
             // A unit struct only where Rune has no player.
             #[allow(clippy::default_constructed_unit_structs)]
             video: Video::default(),
@@ -217,6 +230,7 @@ impl Gallery {
         self.test = standard_test.then(Run::default);
         self.log.event("page", json!({ "page": self.page.id() }));
         self.log_appearance();
+        self.log_theme();
         for code in self.plots.refused() {
             self.log.event("error", json!({ "code": code }));
         }
@@ -255,6 +269,9 @@ impl Gallery {
 
     /// Shows a page, or one of its examples alone.
     pub fn open(&mut self, page: Page, example: Option<&'static str>) {
+        if page != self.page || example != self.example {
+            standard_components::opened(self, example.unwrap_or(page.id()));
+        }
         self.example = example;
         if page != self.page {
             self.page = page;
@@ -311,8 +328,13 @@ impl Gallery {
         }
     }
 
-    /// The appearance that is drawn.
+    /// The appearance that is drawn; some color themes have only one.
     pub fn appearance(&self) -> Appearance {
+        self.theme().drawn(self.wanted_appearance())
+    }
+
+    /// The appearance that the user or the computer asks for.
+    pub fn wanted_appearance(&self) -> Appearance {
         match self.choice {
             Choice::Light => Appearance::Light,
             Choice::Dark => Appearance::Dark,
@@ -326,18 +348,19 @@ impl Gallery {
         self.choice
     }
 
-    /// The Kit of the appearance that is drawn.
+    /// The Kit of the theme and appearance that are drawn.
+    #[allow(dead_code)] // Used by some tests.
     pub fn kit(&self) -> Kit {
-        (self.kit_of)(self.appearance() == Appearance::Dark)
+        self.kit_with(false)
     }
 
-    /// Draws the gallery with another Kit; the function gets whether it is to be dark.
+    /// Draws the theme `neutral` with another Kit; the function gets whether it is to be dark.
     #[allow(dead_code)] // For a repository that shows the gallery in its own look.
     pub fn set_kit(&mut self, kit_of: fn(bool) -> Kit) {
         self.kit_of = kit_of;
     }
 
-    fn log_appearance(&self) {
+    pub fn log_appearance(&self) {
         let appearance = self.appearance().id();
         self.log
             .event("appearance", json!({ "appearance": appearance }));
@@ -362,16 +385,23 @@ impl Gallery {
     /// The choice of the header, which the window's own parts follow too.
     fn choose(&mut self, choice: Choice, tx: &mut Tx) {
         self.set_choice(choice);
-        tx.set_color_scheme(match choice {
-            Choice::System => ColorScheme::System,
-            Choice::Light => ColorScheme::Light,
-            Choice::Dark => ColorScheme::Dark,
-        });
+        tx.set_color_scheme(self.color_scheme());
+    }
+
+    /// What the window's own parts follow.
+    pub fn color_scheme(&self) -> ColorScheme {
+        match (self.theme().only(), self.choice) {
+            (Some(Appearance::Light), _) | (None, Choice::Light) => ColorScheme::Light,
+            (Some(Appearance::Dark), _) | (None, Choice::Dark) => ColorScheme::Dark,
+            (None, Choice::System) => ColorScheme::System,
+        }
     }
 
     /// Takes what the computer or browser asks for.
     fn follow_system(&self, dark: bool) {
-        if self.system_dark.replace(dark) != dark && self.choice == Choice::System {
+        let before = self.appearance();
+        self.system_dark.set(dark);
+        if before != self.appearance() {
             self.log_appearance();
         }
     }
@@ -692,7 +722,8 @@ pub fn poll(state: &mut Gallery, clock: f64, tx: &mut Tx) -> bool {
     // A frame that is only wanted by the clock was asked for with `wake_after`; `true` would
     // rebuild the view on each and distort `update_ms`.
     let news = state.log().take_news();
-    tick.changed || grown || news
+    let standard = standard_components::tick(state, clock, tx);
+    tick.changed || grown || news || standard
 }
 
 /// The window's keys: the size, and Ctrl+K or Cmd+K on the pages of the workbenches and of the
@@ -714,10 +745,7 @@ pub fn view(state: &Gallery, cx: &mut Cx<Gallery>) -> El {
         cx.reduced_motion(true);
     }
     state.follow_system(cx.system_dark());
-    let mut k = state.kit();
-    if cx.system_increased_contrast() {
-        k = k.increased_contrast();
-    }
+    let k = state.kit_with(cx.system_increased_contrast());
     let drawing = platform::drawing(cx.renderer_kind(), cx.gpu_adapter_info());
     state.drawing.set(drawing);
     let adapter = cx
@@ -787,9 +815,10 @@ pub fn view(state: &Gallery, cx: &mut Cx<Gallery>) -> El {
     if platform::BROWSER && !open {
         window = window.child(shell::footer(state, &k));
     }
-    window
+    let window = window
         .child(probe)
         .children(patterns::palette(state, &k))
         .children(versions::question(state, &k))
-        .children(benches::palette(state, &k))
+        .children(benches::palette(state, &k));
+    rune_kit::root(window, standard_components::layers(state, &k))
 }

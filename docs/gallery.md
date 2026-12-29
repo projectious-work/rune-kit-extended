@@ -91,7 +91,7 @@ repository (a submodule will do) and the same revision of Rune, and declares an 
 `Cargo.toml`, with its features and dev-dependencies. That example includes `examples/gallery/app.rs` with `#[path]`,
 is otherwise a copy of `examples/gallery/main.rs`, and calls `gallery.set_kit(its_kit)` before it runs, where
 `its_kit` is a `fn(dark: bool) -> Kit`. Every page draws with that Kit, its distances and density
-included; this repository depends on no theme.
+included. In the list of themes it takes the place of "Neutral".
 
 ## The clip
 
