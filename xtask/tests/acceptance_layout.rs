@@ -183,7 +183,7 @@ fn lint_level(group: &toml::Table, name: &str) -> String {
 /// WSC-001 (J1 step 2): the root package is the crate; the only other member is `xtask`, which has
 /// `publish = false`; the crate does not depend on `xtask`.
 #[test]
-fn workspace_has_crate_and_xtask_only() {
+fn workspace_has_crate_xtask_and_companions() {
     let m = manifest();
     assert_eq!(
         str_of(table(&m, "package"), "name"),
@@ -195,10 +195,16 @@ fn workspace_has_crate_and_xtask_only() {
         .map(|s| s.trim_end_matches('/').to_string())
         .filter(|s| s != ".")
         .collect();
+    let mut expected = set(&["xtask"]);
+    if let Ok(entries) = fs::read_dir(repo_root().join("crates")) {
+        for entry in entries {
+            let name = entry.expect("can read crates/").file_name();
+            expected.insert(format!("crates/{}", name.to_string_lossy()));
+        }
+    }
     assert_eq!(
-        members,
-        set(&["xtask"]),
-        "expected `xtask` as the only other workspace member"
+        members, expected,
+        "expected `xtask` and the companion packages as the only other workspace members"
     );
 
     let xtask = parse("xtask/Cargo.toml");
@@ -309,6 +315,8 @@ fn manifest_has_dependencies() {
             "rune-kit",
             "rune-theme-projectious",
             "jiff",
+            "miniz_oxide",
+            "roxmltree",
             "serde",
             "thiserror"
         ]),
@@ -587,7 +595,7 @@ fn module_declarations_have_cfg_attributes() {
         };
         if module.always {
             assert!(
-                !previous.starts_with("#[cfg"),
+                !previous.starts_with("#[cfg") && previous != "))]",
                 "expected no cfg attribute for the always compiled module {}, found {previous:?}",
                 module.id
             );

@@ -55,7 +55,7 @@ check = "the record parses and names the same Rune revision as the lock file"
 id = "mobile"
 name = "Touch and narrow windows"
 audience = "people who use applications on phones and tablets"
-requirements = ["RKE-091", "RKE-092", "RKE-093", "RKE-094"]
+requirements = ["RKE-091", "RKE-092", "RKE-093", "RKE-094", "RKE-115"]
 check = "each journey can be completed by touch alone at a width of 360 points"
 
 [[area]]
@@ -71,7 +71,7 @@ requirements = ["RKE-026", "RKE-027", "RKE-028", "RKE-029", "RKE-030", "RKE-031"
 [[area]]
 id = "charts"
 name = "Charts"
-requirements = ["RKE-033", "RKE-034", "RKE-035", "RKE-036", "RKE-037", "RKE-060", "RKE-099", "RKE-100"]
+requirements = ["RKE-033", "RKE-034", "RKE-035", "RKE-036", "RKE-037", "RKE-060", "RKE-099", "RKE-100", "RKE-114"]
 
 [[area]]
 id = "planning"
@@ -81,7 +81,7 @@ requirements = ["RKE-038", "RKE-039", "RKE-040", "RKE-041", "RKE-042", "RKE-062"
 [[area]]
 id = "documents"
 name = "Documents"
-requirements = ["RKE-043", "RKE-045", "RKE-065", "RKE-066"]
+requirements = ["RKE-043", "RKE-045", "RKE-065", "RKE-066", "RKE-113"]
 
 [[area]]
 id = "diagrams-graphs"
@@ -130,8 +130,8 @@ requirements = ["RKE-109"]
 
 [[area]]
 id = "adapters"
-name = "Host adapters and printing"
-requirements = ["RKE-112", "RKE-113"]
+name = "Host adapters"
+requirements = ["RKE-112"]
 
 [[platform]]
 tier = "supported"
