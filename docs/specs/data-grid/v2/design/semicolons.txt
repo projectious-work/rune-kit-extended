@@ -1,0 +1,20 @@
+BEFORE
+
+File       17,thanks;=1+1
+
+Opened by a spreadsheet that separates at semicolons:
+
+| A         | B |
+|-----------|---|
+| 17,thanks | 2 |      the formula ran
+
+
+AFTER
+
+File       17,thanks;'=1+1
+
+Opened by a spreadsheet that separates at semicolons:
+
+| A         | B     |
+|-----------|-------|
+| 17,thanks | '=1+1 |  plain text
