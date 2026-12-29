@@ -30,6 +30,13 @@ mod specimen;
 mod charts;
 #[cfg(feature = "data-grid")]
 mod grid;
+#[cfg(any(
+    feature = "document-view",
+    feature = "planning",
+    feature = "viewers",
+    feature = "workbench"
+))]
+mod viewers;
 #[cfg(any(feature = "document-view", feature = "planning", feature = "workbench"))]
 mod views;
 
@@ -38,6 +45,7 @@ mod views;
     feature = "charts-core",
     feature = "document-view",
     feature = "planning",
+    feature = "viewers",
     feature = "workbench"
 ))]
 fn page(kit: &Kit, content: El) -> El {
@@ -128,6 +136,8 @@ pub fn stories() -> Vec<Story> {
         all.extend(views::stories());
         #[cfg(feature = "notices")]
         all.extend(notices::stories());
+        #[cfg(feature = "viewers")]
+        all.extend(viewers::stories());
         // A stable sort: within a feature the specimen comes before the components. A feature
         // that is not listed comes last.
         all.sort_by_key(|s| {

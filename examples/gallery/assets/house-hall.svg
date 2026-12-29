@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="960" viewBox="0 0 640 960">
+<rect x="0" y="0" width="640" height="960" fill="#efe6d8"/>
+<path d="M0 0 H640 L480 130 H160Z" fill="#faf6ee"/>
+<path d="M0 0 L160 130 V700 L0 900Z" fill="#e0d3bf"/>
+<path d="M640 0 L480 130 V700 L640 900Z" fill="#d8c9b2"/>
+<path d="M160 700 H480 L640 900 V960 H0 V900Z" fill="#a87850"/>
+<path d="M160 700 L0 930" stroke="#8d6241" stroke-width="3"/>
+<path d="M224 700 L128 930" stroke="#8d6241" stroke-width="3"/>
+<path d="M288 700 L256 930" stroke="#8d6241" stroke-width="3"/>
+<path d="M352 700 L384 930" stroke="#8d6241" stroke-width="3"/>
+<path d="M416 700 L512 930" stroke="#8d6241" stroke-width="3"/>
+<path d="M480 700 L640 930" stroke="#8d6241" stroke-width="3"/>
+<rect x="230" y="300" width="180" height="400" fill="#ffffff"/>
+<rect x="244" y="314" width="152" height="386" fill="#2f6f73"/>
+<rect x="268" y="340" width="104" height="130" fill="#bcd9ea"/>
+<circle cx="376" cy="520" r="8" fill="#f3e3b0"/>
+<path d="M520 240 L600 190 V520 L520 500Z" fill="#8a5a3c"/>
+<path d="M530 254 L590 216 V502 L530 486Z" fill="#9cc7a8"/>
+<path d="M40 640 L110 610 V760 L40 810Z" fill="#8a5a3c"/>
+<circle cx="76" cy="560" r="46" fill="#5f8f63"/>
+<circle cx="100" cy="520" r="34" fill="#6c9c6d"/>
+<circle cx="52" cy="515" r="30" fill="#6c9c6d"/>
+<path d="M320 0 V96" stroke="#6d5a4a" stroke-width="4"/>
+<path d="M280 150 L300 96 H340 L360 150Z" fill="#f2b84b"/>
+</svg>

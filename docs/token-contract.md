@@ -377,3 +377,20 @@ Colors of barcodes. A scanner needs dark modules on a light ground, so both appe
 |---|---|---|---|---|---|---|
 | `ink` | The dark modules | `Color` | — | black | light and dark alike; needs strong contrast to `paper` | the neutral derivation applies |
 | `paper` | The ground with the quiet zone | `Color` | — | white | light and dark alike | the neutral derivation applies |
+## ViewerTokens
+
+Files, structured data, images and paged documents (feature `viewers`).
+
+| Field | Purpose | Type | Unit | Neutral derivation | Appearances and states | When omitted |
+|---|---|---|---|---|---|---|
+| `data_name` | Names in structured data | `Color` | — | `c.text_base` | light and dark; needs 4.5:1 | the neutral derivation applies |
+| `data_text` | Texts in structured data | `Color` | — | `c.success.fg` | light and dark; needs 4.5:1 | the neutral derivation applies |
+| `data_number` | Numbers in structured data | `Color` | — | `c.info.fg` | light and dark; needs 4.5:1 | the neutral derivation applies |
+| `data_word` | `true`, `false` and `null` | `Color` | — | `c.warning.fg` | light and dark; needs 4.5:1 | the neutral derivation applies |
+| `search_match` | Background of a search match | `Color` | — | `c.warning.bg` | light and dark | the neutral derivation applies |
+| `search_current` | Edge of the current match | `Color` | — | `c.warning.icon` | light and dark; needs 3:1 | the neutral derivation applies |
+| `stage` | Ground around pages and images | `Color` | — | `c.page` | light and dark | the neutral derivation applies |
+| `paper` | Paper of a page without a picture | `Color` | — | `c.white` | light and dark | the neutral derivation applies |
+| `paper_text` | Text on that paper | `Color` | — | `c.black` | light and dark; needs 4.5:1 | the neutral derivation applies |
+| `folder` | Sign of a folder | `Color` | — | `c.icon_accent` | light and dark; needs 3:1 | the neutral derivation applies |
+| `marks` | The colors to mark an image with, in the order in which they are offered | `[Color; 5]` | — | `c.danger.icon`, `c.warning.icon`, `c.info.icon`, `c.black`, `c.white` | light and dark; the color that was chosen stays in the image | the neutral derivation applies |

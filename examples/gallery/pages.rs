@@ -113,6 +113,16 @@ pub enum Page {
     Services,
     /// The Markdown editor.
     MarkdownEditor,
+    /// JSON as a tree.
+    JsonTree,
+    /// A carousel and the comparison of two images.
+    Images,
+    /// An image to turn, cut and mark.
+    ImageEditing,
+    /// The files of a project.
+    FileManager,
+    /// A document that has pages.
+    Paged,
     /// The values of this build.
     Overview,
     /// The four plot scenes.
@@ -269,6 +279,11 @@ const GROUPS: [Group; 6] = [
             Page::MarkdownEditor,
             Page::Export,
             Page::Print,
+            Page::JsonTree,
+            Page::Images,
+            Page::ImageEditing,
+            Page::FileManager,
+            Page::Paged,
         ],
     },
     Group {
@@ -394,6 +409,11 @@ impl Page {
             Page::Export => about("export", "Export", &glyphs::FILE_IMAGE, "A chart and a table as files for other programs."),
             Page::Print => about("print", "Print", &glyphs::FILE, "A report, a list and a plan on paper, before they are printed."),
             Page::Exchange => about("exchange", "Project files", &glyphs::FOLDER_OPEN, "A plan that Microsoft Project opens, and files of Project as a plan."),
+            Page::JsonTree => about("json-tree", "Structured data", &glyphs::FILE_CODE, "JSON as a tree to fold, search and copy from."),
+            Page::Images => about("images", "Images", &glyphs::FILE_IMAGE, "Pictures one after the other, and two over each other to compare."),
+            Page::ImageEditing => about("image-editing", "Image editing", &glyphs::FILE_IMAGE, "A picture to turn, cut and mark before it is sent on."),
+            Page::FileManager => about("file-manager", "File manager", &glyphs::FOLDER_OPEN, "Files and folders to open, rename, move and delete."),
+            Page::Paged => about("page-view", "Paged documents", &glyphs::FILE_TEXT, "A PDF or a converted office document, page by page or as text."),
             Page::Overview => about("overview", "Build and computer", &glyphs::INFO, "What this build is and how it draws."),
             Page::Plot => about("plot", "Plot trial", &glyphs::FILE_CODE, "Four plot scenes to zoom, pan and drag."),
             Page::Video => about("video", "Video", &glyphs::TRIANGLE_RIGHT, "A short clip without sound."),
@@ -473,6 +493,11 @@ impl Page {
             Page::Appointments => "Appointments by the hour in a day or a week, a month, a year and an agenda, in any time zone, with rules for those that repeat.",
             Page::Bookings => "Rooms and people booked by the hour; a time that is taken is refused.",
             Page::Portfolio => "Compares projects, their scenarios and the resources that they share.",
+            Page::JsonTree => "A tree of JSON that keeps every number as it was written and draws only the rows in view.",
+            Page::Images => "A carousel that takes touch and keys, and a line between two pictures.",
+            Page::ImageEditing => "Turning, cutting and marking a picture; what is covered is gone in the new one.",
+            Page::FileManager => "Rows or tiles with a path, several chosen entries, and changes that the host decides.",
+            Page::Paged => "Pages that the host draws when they come into view, with search, zoom, parts and the text for screen readers.",
             Page::Start | Page::Overview | Page::Plot | Page::Video | Page::Standard(_) | Page::Planned(_) => return None,
         })
     }
@@ -521,6 +546,10 @@ impl Page {
                 | Page::Logs
                 | Page::Services
                 | Page::MarkdownEditor
+                | Page::JsonTree
+                | Page::ImageEditing
+                | Page::FileManager
+                | Page::Paged
         )
     }
 

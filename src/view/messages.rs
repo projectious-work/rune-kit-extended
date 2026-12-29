@@ -28,6 +28,10 @@ pub use editor::EditorMessages;
 mod grid;
 #[cfg(feature = "data-grid")]
 pub use grid::GridTexts;
+#[cfg(feature = "viewers")]
+mod viewers;
+#[cfg(feature = "viewers")]
+pub use viewers::{FileManagerMessages, ViewerMessages};
 
 #[cfg(feature = "planning")]
 use crate::model::time::Weekday;

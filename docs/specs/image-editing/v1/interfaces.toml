@@ -1,0 +1,36 @@
+# Interface catalog of image-editing (feature v1). All items are additive.
+catalog_version = 1
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v7/interfaces.toml"
+feature = "viewers"
+
+[model_viewers]
+image = "RasterImage::new(width, height, rgba) -> Result: size(), rgba(), into_rgba(), reduced(side)"
+edits = "ImageEdits, Default: is_empty(), turns(), mirrored(), crop() -> [f32; 4], marks(), set_crop([f32; 4]), add(ImageMark) -> Result, replace(at, ImageMark) -> Result, remove(at), turn_left(), turn_right(), mirror(), turned_size((u32, u32)), apply(&RasterImage) -> RasterImage"
+mark = "ImageMark { form: MarkForm, color: [u8; 3], width: f32 as a share of the longer side }"
+forms = ["Pen(points)", "Arrow(from, to)", "Rectangle(area)", "Ellipse(area)", "Cover(area)"]
+places = "shares of the width and height of the turned image that is not cut yet"
+
+[errors]
+limit_exceeded = ["image_pixels", "image_marks", "mark_points"]
+others = ["invalid_domain", "non_finite"]
+
+[limits]
+image_pixels = 64_000_000
+image_marks = 500
+mark_points = 5_000
+least_cut = 0.02
+
+[view_viewers]
+state = "ImageEditorState::new(&RasterImage), with_edits(&RasterImage, ImageEdits): edits(), tool(), set_tool(ImageTool), can_undo(), can_redo(), undo(), redo()"
+view = "ImageEditor::new(key, label, state, state_mut): on_event(..), build(&S, &Kit) -> El"
+tools = ["Select", "Crop", "Pen", "Arrow", "Rectangle", "Ellipse", "Cover"]
+events = ["Saved(ImageEdits)", "Cancelled", "non_exhaustive"]
+messages = "ViewerMessages, an extension of the Kit; its fields that start with image_"
+tokens = "ViewerTokens: marks, stage"
+
+[view_stories]
+ids = ["viewers.image-editor.crop"]
+
+[gallery]
+page = "image-editing"
+group = "data"

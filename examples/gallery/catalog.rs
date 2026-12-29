@@ -7,6 +7,7 @@ use super::pages::Page;
 use super::{
     Gallery, access, approval, charts, delivery, diagrams, entries, export, inputs, inspector,
     live_demo, maps, motion, overview, patterns, shares, special, statistics, versions, video_view,
+    viewers,
 };
 
 /// One example of a page.
@@ -160,6 +161,10 @@ const STATISTICAL: &[Example] = &[
     example("waterfall", "Waterfall", chart!(statistics::chart::<3>)),
     example("pareto", "Pareto", chart!(statistics::chart::<4>)),
 ];
+const IMAGES: &[Example] = &[
+    example("carousel", "Carousel", viewers::carousel),
+    example("compare", "Before and after", viewers::compare),
+];
 const OVERVIEW: &[Example] = &[example("values", "Values", |s, k| {
     overview::values(k, s.drawing.get())
 })];
@@ -192,6 +197,7 @@ pub fn examples(page: Page) -> &'static [Example] {
         Page::Directions => DIRECTIONS,
         Page::Maps => MAPS,
         Page::Diagrams => DIAGRAMS,
+        Page::Images => IMAGES,
         Page::Overview => OVERVIEW,
         Page::Export => EXPORT,
         Page::Video => VIDEO,

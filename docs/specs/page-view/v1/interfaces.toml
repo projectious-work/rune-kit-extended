@@ -1,0 +1,38 @@
+# Interface catalog of page-view (feature v1). All items are additive.
+catalog_version = 1
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v7/interfaces.toml"
+feature = "viewers"
+
+[model_viewers]
+document = "PageDocument::new(Vec<PageSize>) -> Result: with_parts(Vec<PagePart>) -> Result, pages(), parts(), part_of(page), label_of(page), find(words)"
+size = "PageSize { width, height in points, label: Option<String> }, non_exhaustive; new(width, height), label(text)"
+part = "PagePart { name: String, first: usize }"
+zoom = "PageZoom::{Width, Page, Share(f32)}"
+match = "PageMatch { page: usize, area: [f32; 4] as left, top, width and height in shares of the page }"
+
+[errors]
+limit_exceeded = ["pages", "page_side", "page_parts", "page_matches", "page_pixels", "page_text"]
+others = ["invalid_domain", "non_finite", "out_of_order"]
+
+[limits]
+pages = 20_000
+page_side = "1 to 14_400 points"
+page_parts = 5_000
+page_matches = 10_000
+page_pixels = 40_000_000
+page_text = "200_000 bytes"
+
+[view_viewers]
+content = "PageContent::new(picture: Pixels, text)"
+state = "PageViewState::new(PageDocument): set_page(RequestId, page, Loadable<PageContent>) -> Result<Applied, _>, set_matches(RequestId, Vec<PageMatch>) -> Result<Applied, _>, document(), page(), zoom(), share(), text_only(), set_text_only(bool)"
+view = "PageView::new(key, label, state, state_mut): on_event(..), searches(), notice(text), build(&S, &Kit) -> El"
+events = ["PagesNeeded { request, pages, scale }", "Search { request, text }", "non_exhaustive"]
+messages = "ViewerMessages, an extension of the Kit; its fields that start with page_"
+tokens = "ViewerTokens: stage, paper, paper_text, search_match, search_current"
+
+[view_stories]
+ids = ["viewers.page-view.pages"]
+
+[gallery]
+page = "page-view"
+group = "data"
