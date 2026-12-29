@@ -326,7 +326,10 @@ fn nar007_rows_below_rows_and_details_open_in_cards() {
     let rows = names(&rt, "row");
     assert!(rows.iter().any(|r| r.contains("Birch & Co 2")), "{rows:#?}");
     let [left, _, width, height] = rect(&rt, "grid/details/r1");
-    assert!(left + width <= PHONE.0 && height > 32.0, "{left} {width} {height}");
+    assert!(
+        left + width <= PHONE.0 && height > 32.0,
+        "{left} {width} {height}"
+    );
     save(&mut rt, PHONE, "narrow-layouts", "cards-tree");
 }
 

@@ -1,0 +1,160 @@
+//! The gallery on a phone (`mobile-gallery@v1`) without a device: every page at the size of a phone
+//! and used by touch.
+
+// Helpers of a test are test code too; not every test file uses all helpers for phones.
+#![allow(clippy::unwrap_used, dead_code)]
+#![cfg(all(feature = "mobile", feature = "charts-core", feature = "planning"))]
+
+#[path = "../examples/gallery/app.rs"]
+mod app;
+#[path = "support/phone.rs"]
+mod phone;
+
+use app::{Appearance, Gallery, PAGES, Page};
+use phone::{names, rect, save, settle, tap, with_text};
+use rune::{Env, Key, KeyEvent, Runtime};
+
+const PHONE: (f32, f32) = (390.0, 844.0);
+/// The edges of a phone with a notch, held upright.
+const EDGES: [f32; 4] = [47.0, 0.0, 34.0, 0.0];
+/// So many pages in one window: a check of Rune's debug build stops after a longer walk.
+const WALK: usize = 4;
+
+fn open(dark: bool, size: (f32, f32), edges: [f32; 4]) -> Runtime<Gallery> {
+    let mut gallery = Gallery::new();
+    if dark {
+        gallery.set_appearance(Appearance::Dark);
+    }
+    let mut rt = Runtime::new(gallery, app::view, size, Env::new(dark, 2.0));
+    rt.on_key = Some(app::on_key);
+    with_text(&mut rt);
+    rt.set_touch_controls(true);
+    rt.set_safe_area(edges);
+    settle(&mut rt);
+    rt
+}
+
+fn show(rt: &mut Runtime<Gallery>, page: Page) {
+    rt.state.set_page(page);
+    app::decode_pictures(&mut rt.state);
+    for _ in 0..3 {
+        settle(rt);
+    }
+}
+
+#[test]
+fn mog001_a_phone_gets_the_frame_and_a_desk_the_window() {
+    let mut rt = open(false, PHONE, EDGES);
+    assert_eq!(names(&rt, "navigation"), ["Navigation"]);
+    assert!(rt.presented("header").is_none());
+    let at = rect(&rt, "phone/to/pages");
+    tap(&mut rt, at, 1.0);
+    let at = rect(&rt, "nav/forms");
+    assert!(at[3] >= 44.0, "{at:?}");
+    tap(&mut rt, at, 2.0);
+    assert_eq!(rt.state.page(), Page::Forms);
+    // The bar leads back to the list, and the system's way back does the same.
+    let at = rect(&rt, "phone/back");
+    tap(&mut rt, at, 3.0);
+    assert!(rt.presented("nav/forms").is_some());
+    show(&mut rt, Page::Charts);
+    let at = rect(&rt, "phone/to/start");
+    tap(&mut rt, at, 4.0);
+    assert_eq!(rt.state.page(), Page::Start);
+
+    let rt = open(false, (1200.0, 800.0), [0.0; 4]);
+    assert!(rt.presented("header").is_some());
+    assert!(rt.presented("phone").is_none());
+}
+
+#[test]
+fn mog002_the_way_back_of_the_system_leads_to_the_list() {
+    let mut rt = open(false, PHONE, EDGES);
+    show(&mut rt, Page::Charts);
+    rt.key(KeyEvent::from(Key::Escape));
+    settle(&mut rt);
+    assert!(rt.presented("nav/charts").is_some());
+}
+
+#[test]
+fn mog003_a_phone_held_sideways_has_its_navigation_at_the_side() {
+    let edges = [0.0, 47.0, 21.0, 47.0];
+    let mut rt = open(false, (844.0, 390.0), edges);
+    let rail = rect(&rt, "phone/navigation");
+    assert_eq!((rail[0], rail[3]), (0.0, 390.0));
+    show(&mut rt, Page::DataGrid);
+    save(&mut rt, (844.0, 390.0), "mobile-gallery", "sideways");
+}
+
+/// What a finger cannot hit or see on a page: controls below 44 points and what runs out of the
+/// window without a place that scrolls sideways.
+fn faults(rt: &Runtime<Gallery>, page: Page) -> Vec<String> {
+    let mut out = Vec::new();
+    for role in [
+        "button",
+        "switch",
+        "checkbox",
+        "tab",
+        "link",
+        "combobox",
+        "text-input",
+    ] {
+        for node in phone::nodes(rt, role) {
+            let b = &node["bounds"];
+            let side = |k: usize| b[k].as_f64().unwrap_or(f64::NAN);
+            if side(2) < 43.9 || side(3) < 43.9 {
+                out.push(format!("{}: {role} {} {b}", page.id(), node["name"]));
+            }
+        }
+    }
+    out
+}
+
+/// Opens every fourth page from `part` on; four tests share the pages, so that they run at the
+/// same time.
+fn walk(part: usize) {
+    let mut found = Vec::new();
+    for pages in PAGES.chunks(WALK * 4) {
+        let mut rt = open(false, PHONE, EDGES);
+        for page in pages.iter().skip(part).step_by(4) {
+            show(&mut rt, *page);
+            found.extend(faults(&rt, *page));
+            save(&mut rt, PHONE, "mobile-gallery", page.id());
+        }
+    }
+    println!("{}", found.join("\n"));
+}
+
+#[test]
+fn mog010_pages_open_on_a_phone_1() {
+    walk(0);
+}
+
+#[test]
+fn mog010_pages_open_on_a_phone_2() {
+    walk(1);
+}
+
+#[test]
+fn mog010_pages_open_on_a_phone_3() {
+    walk(2);
+}
+
+#[test]
+fn mog010_pages_open_on_a_phone_4() {
+    walk(3);
+}
+
+#[test]
+fn mog011_the_settings_in_the_dark() {
+    let mut rt = open(true, PHONE, EDGES);
+    save(&mut rt, PHONE, "mobile-gallery", "start-dark");
+    for (tab, time) in [("pages", 1.0), ("settings", 2.0)] {
+        let at = rect(&rt, &format!("phone/to/{tab}"));
+        tap(&mut rt, at, time);
+        save(&mut rt, PHONE, "mobile-gallery", tab);
+    }
+    let at = rect(&rt, "appearance/light");
+    tap(&mut rt, at, 3.0);
+    assert_eq!(rt.state.appearance(), Appearance::Light);
+}

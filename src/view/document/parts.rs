@@ -206,6 +206,7 @@ impl<S: 'static> DocumentSearch<S> {
         row()
             .key(format!("{}/search", state.key))
             .role("search")
+            .flex_wrap()
             // The frame and the focus ring of the field are drawn outside its box.
             .padding(measures(kit).space.control.max(measures(kit).ring()))
             .gap(measures(kit).space.related)
