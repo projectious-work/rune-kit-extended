@@ -6,27 +6,34 @@
 //! pivot of the same rows (`pivot-tables`).
 
 mod block;
+mod bulk;
 mod chart;
+mod conditions;
 mod controls;
 mod failures;
+mod filter_builder;
 mod link;
 mod looks;
 mod painter;
 mod pivot;
+mod saved;
 mod state;
 mod surface;
 mod ticks;
 mod totals;
 
+pub use bulk::{BulkAction, BulkBar};
 pub use controls::{ColumnManager, FilterBar};
 pub use failures::LoadFailures;
 #[cfg(feature = "stories")]
 pub(in crate::view) use failures::story_failures;
+pub use filter_builder::FilterBuilder;
 pub use link::CellEdit;
 pub use looks::{ColumnGroup, PINNED_ROWS};
 #[cfg(feature = "stories")]
 pub(in crate::view) use pivot::story as story_pivot;
 pub use pivot::{PivotEvent, PivotFields, PivotState, PivotTarget, PivotView};
+pub use saved::{SavedViewEvent, SavedViews};
 pub use state::{DataGridEvent, DataGridState};
 pub use surface::DataGrid;
 

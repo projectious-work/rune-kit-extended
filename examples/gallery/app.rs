@@ -12,6 +12,7 @@ mod bench_report;
 mod benches;
 mod board;
 mod browser;
+mod budget;
 pub mod catalog;
 mod charts;
 mod data;
@@ -44,6 +45,8 @@ mod standard;
 #[path = "../standard_components/mod.rs"]
 mod standard_components;
 mod statistics;
+mod tables;
+mod task_list;
 mod themes;
 mod versions;
 mod video;
@@ -146,6 +149,7 @@ pub struct Gallery {
     network: Option<network::Dependencies>,
     workload: Option<workload::Workload>,
     totals: Option<pivot::Totals>,
+    tables: Option<tables::Tables>,
     shares: Option<shares::Shares>,
     inputs: inputs::Inputs,
     diagrams: diagrams::Diagrams,
@@ -206,6 +210,7 @@ impl Gallery {
             network,
             workload,
             totals: pivot::Totals::new(),
+            tables: tables::Tables::new(),
             shares: shares::Shares::new(),
             inputs: inputs::Inputs::new(),
             diagrams: diagrams::Diagrams::new(),
@@ -807,6 +812,7 @@ pub fn view(state: &Gallery, cx: &mut Cx<Gallery>) -> El {
         // Rune gives pasted text to the root alone; a grid gets it from here.
         .on_paste(|s: &mut Gallery, text, tx| match s.page() {
             Page::DataGrid => parts::paste(s, text, tx),
+            Page::Budget => budget::paste(s, text, tx),
             Page::Customers | Page::Analytics => benches::paste(s, text, tx),
             _ => {}
         })

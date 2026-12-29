@@ -114,7 +114,8 @@ impl<S: 'static, R: RowSource + 'static> DataGrid<S, R> {
         self
     }
 
-    /// Offers a chart of the selected block and gives its description to the host, which draws it.
+    /// Offers a chart of the selected block and gives its description to the host, which draws it. Each is
+    /// a chart of its own, so the host makes a new chart state for it.
     #[cfg(feature = "charts-core")]
     pub fn on_chart(
         mut self,
@@ -544,6 +545,7 @@ pub(super) fn align_of(state: &DataGridState, column: &Id) -> Align {
     let editor = state.column_spec(column).and_then(|c| c.editor);
     match editor {
         Some(Editor::Integer | Editor::Decimal | Editor::Float) => Align::End,
+        None if state.numeric.contains(column) => Align::End,
         _ => Align::Start,
     }
 }

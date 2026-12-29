@@ -704,17 +704,14 @@ impl<S: 'static, R: RowSource + 'static> Link<S, R> {
             .py(layout.space.control)
             .self_stretch()
             .fill(tokens.total_bg)
-            .child(
-                row()
-                    .flex_wrap()
-                    .gap(layout.space.group)
-                    .grow(1.0)
-                    .children(facts),
-            )
+            .child(row().flex_wrap().gap(layout.space.group).children(facts))
             .child(
                 row()
                     .flex_wrap()
                     .gap(layout.space.control)
+                    // On a phone the buttons take several lines.
+                    .shrink()
+                    .min_w(0.0)
                     .children(buttons),
             );
         Some(bar)
