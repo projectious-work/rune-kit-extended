@@ -75,6 +75,10 @@ texts! {
     band: "Band",
     /// The scale of a value.
     scale: "Scale",
+    /// The start of a scale, in the head of a column.
+    scale_from: "Scale from",
+    /// The end of a scale, in the head of a column.
+    scale_to: "Scale to",
     /// The label of the target on a dial.
     target_at: "Target {value}",
     /// The summary of goals.
@@ -183,6 +187,12 @@ texts! {
     inductive: "{resistance} + j{reactance} Ω",
     /// A negative reactance.
     capacitive: "{resistance} − j{reactance} Ω",
+    /// The real part of an impedance, in the head of a column.
+    resistance: "Resistance, Ω",
+    /// The imaginary part of an impedance, in the head of a column.
+    reactance: "Reactance, Ω",
+    /// The angle of a reflection, in the head of a column.
+    reflection_angle: "Angle of the reflection, °",
     /// The size of a reflection.
     reflection: "Reflection",
     /// The size and angle of a reflection.
@@ -211,6 +221,16 @@ texts! {
     builder_series: "Series",
     /// The choice of the column with the parts of a Marimekko chart.
     builder_parts: "Parts",
+    /// The choice of the column with the names beside bars, points or lines.
+    builder_names: "Names",
+    /// The choice of the column with the days of a calendar.
+    builder_days: "Days",
+    /// The choice of the name at the first end of a slope chart.
+    builder_first_end: "First end",
+    /// The choice of the column with the two ends of a slope chart.
+    builder_ends: "Before and after",
+    /// The choice of the column with the size of points.
+    builder_size: "Size",
     /// The choice of how several rows become one value.
     builder_total: "Several rows become",
     /// No column for a role.
@@ -223,10 +243,26 @@ texts! {
     kind_line: "Line",
     /// The kind with areas.
     kind_area: "Area",
+    /// The kind with areas on top of each other.
+    kind_stacked_areas: "Stacked areas",
     /// The kind with bars.
     kind_bars: "Bars",
+    /// The kind with bars on top of each other.
+    kind_stacked_bars: "Stacked bars",
+    /// The kind with bars as shares of the whole.
+    kind_share_bars: "Shares as bars",
+    /// The kind with bars from left to right.
+    kind_horizontal_bars: "Horizontal bars",
     /// The kind with points.
     kind_points: "Points",
+    /// The kind with points that are connected.
+    kind_connected_points: "Connected points",
+    /// The kind with lines between two ends.
+    kind_slope: "Slope chart",
+    /// The kind with the parts of a ring.
+    kind_donut: "Donut",
+    /// The kind with a value for each day.
+    kind_calendar: "Calendar",
     /// The kind that counts values.
     kind_histogram: "Histogram",
     /// The kind with boxes.
@@ -255,10 +291,12 @@ texts! {
     gap_needs: "Choose a column for: {role}.",
     /// A role whose column is gone or has the wrong kind.
     gap_unfit: "The column chosen for \"{role}\" is gone or does not fit.",
-    /// Too many names for a role.
-    gap_many: "{role}: {count} different names are too many to tell apart. At most {limit} are shown.",
-    /// Too few names for a role.
-    gap_few: "{role}: this chart needs at least {limit} different names, there are {count}.",
+    /// Too many values for a role.
+    gap_many: "{role}: {count} different values are too many to tell apart. At most {limit} are shown.",
+    /// A calendar over too long a time.
+    gap_long: "From the first to the last day there are {count} days. A calendar shows at most {limit}.",
+    /// Too few values for a role.
+    gap_few: "{role}: this chart needs at least {limit} different values, there are {count}.",
     /// No row with a value.
     gap_empty: "No row of this column has a value.",
     /// Data that the chart refuses.

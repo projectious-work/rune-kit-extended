@@ -10,7 +10,7 @@ mod tests;
 use std::collections::HashSet;
 use std::sync::Arc;
 
-pub use make::{Built, BuiltChart};
+pub use make::{Built, BuiltChange, BuiltChart};
 
 use super::{ChartSpec, SpecialSpec, StatSpec};
 use crate::model::base::{Id, ModelError};
@@ -174,12 +174,28 @@ pub enum ChartChoice {
     Line,
     /// A line for each group with the area below it.
     Area,
+    /// The areas of the groups on top of each other.
+    StackedAreas,
     /// A bar for each group.
     Bars,
-    /// A sign for each row.
+    /// The bars of the groups on top of each other.
+    StackedBars,
+    /// The same as shares of the whole at each place.
+    ShareBars,
+    /// Bars from left to right, for long names.
+    HorizontalBars,
+    /// A sign for each row; with a column for the size, bubbles.
     Points,
+    /// A sign for each group, those at one name connected.
+    ConnectedPoints,
+    /// Lines from the first of two groups to the second.
+    Slope,
+    /// The parts of a whole as a ring.
+    Donut,
     /// How often values occur.
     Histogram,
+    /// A value for each day.
+    Calendar,
     /// Boxes with whiskers.
     Boxes,
     /// Densities by group.
@@ -203,6 +219,13 @@ pub enum Role {
     Y,
     /// What parts the values into series.
     Group,
+    /// The size of each sign.
+    Size,
+}
+
+impl Role {
+    /// All of them.
+    pub(crate) const ALL: [Role; 4] = [Role::X, Role::Y, Role::Group, Role::Size];
 }
 
 /// Which columns a role takes.
@@ -226,12 +249,20 @@ impl Want {
 
 impl ChartChoice {
     /// All kinds, in the order in which they are offered.
-    pub const ALL: [ChartChoice; 11] = [
+    pub const ALL: [ChartChoice; 19] = [
         ChartChoice::Line,
         ChartChoice::Area,
+        ChartChoice::StackedAreas,
         ChartChoice::Bars,
+        ChartChoice::StackedBars,
+        ChartChoice::ShareBars,
+        ChartChoice::HorizontalBars,
         ChartChoice::Points,
+        ChartChoice::ConnectedPoints,
+        ChartChoice::Slope,
+        ChartChoice::Donut,
         ChartChoice::Histogram,
+        ChartChoice::Calendar,
         ChartChoice::Boxes,
         ChartChoice::Violins,
         ChartChoice::Funnel,
@@ -253,14 +284,35 @@ impl ChartChoice {
             })
         };
         match (self, role) {
-            (C::Histogram, Role::X | Role::Group) => None,
+            (C::Points, Role::Size) => want(false, true, false),
+            (_, Role::Size) | (C::Histogram, Role::X | Role::Group) => None,
             (_, Role::Y) => want(false, true, true),
-            (C::Line | C::Area | C::Bars, Role::X) => want(true, true, true),
+            (
+                C::Line | C::Area | C::StackedAreas | C::Bars | C::StackedBars | C::ShareBars,
+                Role::X,
+            ) => want(true, true, true),
+            (C::Calendar, Role::X) => Some(Want {
+                names: false,
+                numbers: false,
+                times: true,
+                needed: true,
+            }),
             (C::Points | C::Hexagons, Role::X) => want(false, true, true),
             (C::Boxes | C::Violins, Role::X) => want(true, false, false),
             (_, Role::X) => want(true, false, true),
-            (C::Boxes | C::Violins | C::Funnel | C::Hexagons, Role::Group) => None,
-            (C::Marimekko, Role::Group) => want(true, false, true),
+            (
+                C::Boxes | C::Violins | C::Funnel | C::Hexagons | C::Donut | C::Calendar,
+                Role::Group,
+            ) => None,
+            (
+                C::Marimekko
+                | C::StackedAreas
+                | C::StackedBars
+                | C::ShareBars
+                | C::ConnectedPoints
+                | C::Slope,
+                Role::Group,
+            ) => want(true, false, true),
             (_, Role::Group) => want(true, false, false),
         }
     }
@@ -278,10 +330,22 @@ impl ChartChoice {
     /// Whether several rows at one place become one value.
     pub fn has_total(self) -> bool {
         use ChartChoice as C;
-        matches!(
+        !matches!(
             self,
-            C::Line | C::Area | C::Bars | C::Funnel | C::Radar | C::Marimekko
+            C::Points | C::Histogram | C::Boxes | C::Violins | C::Hexagons
         )
+    }
+
+    /// How several rows can become one value. Parts of a whole are sums or counts: means, smallest and
+    /// largest values add up to nothing.
+    pub fn totals(self) -> &'static [Total] {
+        match self {
+            _ if !self.has_total() => &[],
+            ChartChoice::Donut | ChartChoice::Marimekko | ChartChoice::ShareBars => {
+                &[Total::Sum, Total::Count]
+            }
+            _ => &Total::ALL,
+        }
     }
 }
 
@@ -324,6 +388,11 @@ pub struct Recipe {
     pub y: Option<Id>,
     /// The column of the series.
     pub group: Option<Id>,
+    /// The column of the size of points.
+    pub size: Option<Id>,
+    /// The name at the first end of a slope chart. Without one, or with one that is gone, two numbers
+    /// such as years stand in their order, and other names as the rows have them.
+    pub first_end: Option<String>,
     /// How several rows become one value.
     pub total: Total,
 }
@@ -336,6 +405,8 @@ impl Recipe {
             x: None,
             y: None,
             group: None,
+            size: None,
+            first_end: None,
             total: Total::default(),
         }
     }
@@ -346,6 +417,7 @@ impl Recipe {
             Role::X => self.x.as_ref(),
             Role::Y => self.y.as_ref(),
             Role::Group => self.group.as_ref(),
+            Role::Size => self.size.as_ref(),
         }
     }
 
@@ -355,6 +427,7 @@ impl Recipe {
             Role::X => self.x = column,
             Role::Y => self.y = column,
             Role::Group => self.group = column,
+            Role::Size => self.size = column,
         }
     }
 
@@ -362,21 +435,30 @@ impl Recipe {
     /// that it can, and a column that it needs is chosen.
     #[must_use]
     pub fn fitted(mut self, table: &BuilderTable) -> Recipe {
-        for role in [Role::Y, Role::X, Role::Group] {
-            let fitting = table.fitting(self.chart, role);
+        for role in [Role::Y, Role::X, Role::Group, Role::Size] {
+            let mut fitting = table.fitting(self.chart, role);
+            if self.chart == ChartChoice::Slope && role == Role::Group {
+                // The two ends need exactly two names, if there is such a column.
+                let ends = |c: &&BuilderColumn| make::two_names(c).is_some();
+                if fitting.iter().any(ends) {
+                    fitting.retain(ends);
+                }
+            }
             let has = self.column(role);
             if has.is_some_and(|id| fitting.iter().any(|c| c.id == *id)) || !self.chart.has(role) {
                 // A column without a role now is kept for the way back.
                 continue;
             }
-            let others = [Role::X, Role::Y, Role::Group];
-            let others = others
+            let others = Role::ALL
                 .into_iter()
                 .filter(|r| *r != role && self.chart.has(*r));
             let taken: Vec<&Id> = others.filter_map(|r| self.column(r)).collect();
             let free = fitting.iter().find(|c| !taken.contains(&&c.id));
             let first = free.or(fitting.first()).map(|c| c.id.clone());
             self.set_column(role, first.filter(|_| self.chart.needs(role)));
+        }
+        if self.chart.has_total() && !self.chart.totals().contains(&self.total) {
+            self.total = Total::Sum;
         }
         self
     }
@@ -399,6 +481,14 @@ impl Recipe {
             .or_else(|| first(|v| matches!(v, BuilderValues::Names(_))));
         recipe.y = first(|v| matches!(v, BuilderValues::Numbers(_)));
         recipe.fitted(table)
+    }
+
+    /// The names of the two ends of a slope chart, in the order without a choice of the user.
+    pub(crate) fn ends(&self, table: &BuilderTable) -> Option<[String; 2]> {
+        if self.chart != ChartChoice::Slope {
+            return None;
+        }
+        make::two_names(table.column(self.group.as_ref()?)?)
     }
 
     /// The chart that follows from the table.
@@ -440,6 +530,14 @@ pub enum RecipeGap {
         count: usize,
         /// The least that the chart needs.
         least: usize,
+    },
+    /// The days of a calendar reach over a longer time than it shows.
+    #[error("{days} days, at most {limit}")]
+    TooLong {
+        /// The days from the first to the last.
+        days: usize,
+        /// The most that the calendar shows.
+        limit: usize,
     },
     /// No row has a value.
     #[error("no row has a value")]

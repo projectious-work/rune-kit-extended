@@ -1,0 +1,337 @@
+//! The data of a special chart as a sheet, for a workbook or delimited text: the rows of its table with
+//! the values themselves instead of texts.
+
+use super::state::SpecialState;
+use crate::model::chart::{AxisKind, Goal, Reading, Smith, SpecialData};
+use crate::model::export::{Sheet, SheetCell, SheetColumn};
+use crate::model::time::Zone;
+use crate::view::charts::sheets::{NARROW, WIDE, time};
+use crate::view::messages::SpecialMessages;
+
+/// A column by its title, its width and whether its values have the unit of the chart.
+type Column<'a> = (&'a str, f32, bool);
+
+type Rows = Vec<Vec<SheetCell>>;
+
+fn text(words: &str) -> SheetCell {
+    SheetCell::Text(words.to_owned())
+}
+
+fn known(value: Option<f64>) -> SheetCell {
+    value.map_or(SheetCell::Empty, SheetCell::Float)
+}
+
+fn count(value: usize) -> SheetCell {
+    SheetCell::Integer(value as i64)
+}
+
+/// The title of a column whose values have a unit.
+fn with_unit(title: &str, unit: &str) -> String {
+    if unit.is_empty() {
+        title.to_owned()
+    } else {
+        format!("{title}, {unit}")
+    }
+}
+
+/// A chart on its way to a sheet.
+struct Export<'a> {
+    texts: &'a SpecialMessages,
+    zone: &'a Zone,
+}
+
+impl SpecialState {
+    /// The items that are shown, one row for each: the rows of the table of the chart. Shares are
+    /// numbers from 0 to 1, a missing value leaves its cell empty, and one that is not finite says
+    /// so. Times are those on the clock of `zone`.
+    pub fn sheet(&self, zone: &Zone, texts: &SpecialMessages) -> Sheet {
+        let spec = self.spec();
+        let export = Export { texts, zone };
+        let (columns, rows) = export.of(spec.data());
+        let columns = columns.into_iter().map(|(title, width, unit)| SheetColumn {
+            title: with_unit(title, if unit { spec.unit_text() } else { "" }),
+            width,
+        });
+        let mut columns: Vec<SheetColumn> = columns.collect();
+        if let SpecialData::Records(records) = spec.data() {
+            // Each variable has a unit of its own.
+            columns.extend(records.variables().iter().map(|v| SheetColumn {
+                title: with_unit(&v.title, &v.unit),
+                width: NARROW,
+            }));
+        }
+        let rows = rows.into_iter().enumerate();
+        Sheet {
+            name: spec.title().to_owned(),
+            columns,
+            rows: rows
+                .filter(|(at, _)| self.is_seen(*at))
+                .map(|(_, r)| r)
+                .collect(),
+        }
+    }
+}
+
+impl<'a> Export<'a> {
+    /// A value of the host.
+    fn given(&self, value: Option<f64>) -> SheetCell {
+        match value {
+            Some(v) if !v.is_finite() => text(&self.texts.not_finite),
+            other => known(other),
+        }
+    }
+
+    /// The columns, and a row for each item in the order of the items.
+    fn of(&self, data: &'a SpecialData) -> (Vec<Column<'a>>, Rows) {
+        let t = self.texts;
+        match data {
+            SpecialData::Gauge(d) => self.goals(std::slice::from_ref(d.goal())),
+            SpecialData::Goals(d) => self.goals(d.goals()),
+            SpecialData::Funnel(d) => {
+                let rows = d.stages().iter().zip(d.figures()).map(|(stage, f)| {
+                    vec![
+                        text(&stage.title),
+                        self.given(stage.value),
+                        known(f.of_first),
+                        known(f.of_previous),
+                    ]
+                });
+                let columns = vec![
+                    (t.stage.as_str(), WIDE, false),
+                    (&t.value, NARROW, true),
+                    (&t.of_first, NARROW, false),
+                    (&t.of_previous, NARROW, false),
+                ];
+                (columns, rows.collect())
+            }
+            SpecialData::Radar(d) => {
+                let rows = d.series().iter().flat_map(|s| {
+                    let axes = d.axes().iter().zip(s.values.iter());
+                    axes.map(|(a, &v)| vec![text(&s.title), text(&a.title), self.given(v)])
+                });
+                let columns = vec![
+                    (t.series.as_str(), WIDE, false),
+                    (&t.axis, WIDE, false),
+                    (&t.value, NARROW, true),
+                ];
+                (columns, rows.collect())
+            }
+            SpecialData::Distribution(_)
+            | SpecialData::Marimekko(_)
+            | SpecialData::Horizon(_)
+            | SpecialData::Records(_)
+            | SpecialData::Ternary(_) => self.groups(data),
+            _ => self.places(data),
+        }
+    }
+
+    fn goals(&self, goals: &[Goal]) -> (Vec<Column<'a>>, Rows) {
+        let t = self.texts;
+        let row = |goal: &Goal| {
+            let band = goal.band().map(|b| text(&b.title));
+            vec![
+                text(&goal.title),
+                self.given(goal.value),
+                known(goal.target),
+                known(goal.reached()),
+                band.unwrap_or(SheetCell::Empty),
+                SheetCell::Float(goal.scale[0]),
+                SheetCell::Float(goal.scale[1]),
+            ]
+        };
+        let columns = vec![
+            (t.name.as_str(), WIDE, false),
+            (&t.value, NARROW, true),
+            (&t.target, NARROW, true),
+            (&t.reached, NARROW, false),
+            (&t.band, WIDE, false),
+            (&t.scale_from, NARROW, true),
+            (&t.scale_to, NARROW, true),
+        ];
+        (columns, goals.iter().map(row).collect())
+    }
+
+    /// The charts of groups, series and records.
+    fn groups(&self, data: &'a SpecialData) -> (Vec<Column<'a>>, Rows) {
+        let t = self.texts;
+        match data {
+            SpecialData::Distribution(d) => {
+                let rows = d.groups().iter().map(|group| {
+                    let spread = group.figures.spread;
+                    vec![
+                        text(&group.figures.title),
+                        count(group.figures.count),
+                        known(group.values.first().copied()),
+                        known(spread.map(|s| s.q1)),
+                        known(spread.map(|s| s.median)),
+                        known(spread.map(|s| s.q3)),
+                        known(group.values.last().copied()),
+                        known(group.bandwidth),
+                    ]
+                });
+                let mut columns = vec![(t.group.as_str(), WIDE, false), (&t.count, NARROW, false)];
+                let values = [
+                    &t.smallest,
+                    &t.lower,
+                    &t.median,
+                    &t.upper,
+                    &t.largest,
+                    &t.bandwidth,
+                ];
+                columns.extend(values.map(|title| (title.as_str(), NARROW, true)));
+                (columns, rows.collect())
+            }
+            SpecialData::Marimekko(d) => {
+                let series = d.series();
+                let rows = d.cells().iter().enumerate().map(|(at, cell)| {
+                    let (column, of) = (at / series.len(), &series[at % series.len()]);
+                    vec![
+                        text(&d.columns()[column]),
+                        text(&of.title),
+                        self.given(of.values[column]),
+                        SheetCell::Float(cell.of_column),
+                        SheetCell::Float(cell.of_all),
+                    ]
+                });
+                let columns = vec![
+                    (t.column.as_str(), WIDE, false),
+                    (&t.series, WIDE, false),
+                    (&t.value, NARROW, true),
+                    (&t.of_column, NARROW, false),
+                    (&t.of_all, NARROW, false),
+                ];
+                (columns, rows.collect())
+            }
+            SpecialData::Horizon(d) => {
+                let place = |x: f64| match d.kind() {
+                    AxisKind::Time => time(x, self.zone),
+                    _ => SheetCell::Float(x),
+                };
+                let rows = d.series().iter().flat_map(|s| {
+                    let places = d.x().iter().zip(s.values.iter());
+                    places.map(move |(&x, &v)| vec![text(&s.title), place(x), self.given(v)])
+                });
+                let columns = vec![
+                    (t.row.as_str(), WIDE, false),
+                    (&t.place, WIDE, false),
+                    (&t.value, NARROW, true),
+                ];
+                (columns, rows.collect())
+            }
+            SpecialData::Records(d) => {
+                let rows = d.records().iter().map(|record| {
+                    let group = d.groups().get(record.group).map(|g| text(g));
+                    let values = record.values.iter().map(|&v| self.given(v));
+                    let name = std::iter::once(text(&record.title));
+                    name.chain(group).chain(values).collect()
+                });
+                let mut columns = vec![(t.record.as_str(), WIDE, false)];
+                columns.extend((!d.groups().is_empty()).then_some((t.group.as_str(), WIDE, false)));
+                (columns, rows.collect())
+            }
+            SpecialData::Ternary(d) => {
+                let rows = d.points().iter().map(|point| {
+                    let group = d.groups().get(point.group).map(|g| text(g));
+                    let parts = point.parts.map(|v| self.given(Some(v)));
+                    let name = std::iter::once(text(&point.title));
+                    name.chain(group).chain(parts).collect()
+                });
+                let mut columns = vec![(t.name.as_str(), WIDE, false)];
+                columns.extend((!d.groups().is_empty()).then_some((t.group.as_str(), WIDE, false)));
+                columns.extend(d.parts().iter().map(|p| (p.as_str(), NARROW, true)));
+                (columns, rows.collect())
+            }
+            _ => (Vec::new(), Vec::new()),
+        }
+    }
+
+    /// The charts of places: fields, hexagons, angles and impedances.
+    fn places(&self, data: &'a SpecialData) -> (Vec<Column<'a>>, Rows) {
+        let t = self.texts;
+        match data {
+            SpecialData::Field(d) => {
+                let cells = d.y().iter().enumerate();
+                let cells = cells.flat_map(|(row, &y)| {
+                    let columns = d.x().iter().enumerate();
+                    columns.map(move |(column, &x)| (x, y, d.reading(column, row)))
+                });
+                let rows = cells.map(|(x, y, reading)| {
+                    let value = match reading {
+                        Reading::Value(v) => SheetCell::Float(v),
+                        Reading::Missing => SheetCell::Empty,
+                        Reading::NotFinite => text(&t.not_finite),
+                    };
+                    vec![SheetCell::Float(x), SheetCell::Float(y), value]
+                });
+                let columns = vec![
+                    (t.column.as_str(), NARROW, false),
+                    (&t.row, NARROW, false),
+                    (&t.value, NARROW, true),
+                ];
+                (columns, rows.collect())
+            }
+            SpecialData::Hexbin(d) => {
+                let rows = d.cells().iter().map(|cell| {
+                    let [x, y] = cell.middle.map(SheetCell::Float);
+                    vec![x, y, count(cell.count)]
+                });
+                let columns = vec![
+                    (t.column.as_str(), NARROW, true),
+                    (&t.row, NARROW, true),
+                    (&t.points, NARROW, false),
+                ];
+                (columns, rows.collect())
+            }
+            SpecialData::Polar(d) => {
+                let rows = d.series().iter().flat_map(|s| {
+                    let points = s.points.iter();
+                    points.map(|&(angle, value)| {
+                        vec![text(&s.title), SheetCell::Float(angle), self.given(value)]
+                    })
+                });
+                let columns = vec![
+                    (t.series.as_str(), WIDE, false),
+                    (&t.angle, NARROW, false),
+                    (&t.value, NARROW, true),
+                ];
+                (columns, rows.collect())
+            }
+            SpecialData::Smith(d) => self.smith(d),
+            _ => (Vec::new(), Vec::new()),
+        }
+    }
+
+    fn smith(&self, d: &Smith) -> (Vec<Column<'a>>, Rows) {
+        let t = self.texts;
+        let rows = d.series().iter().flat_map(|s| {
+            s.points.iter().map(|point| {
+                let reflection = d.reflection(point.impedance);
+                let wave = match reflection.map(Smith::standing_wave) {
+                    Some(Some(ratio)) => SheetCell::Float(ratio),
+                    Some(None) => text(&t.infinite),
+                    None => SheetCell::Empty,
+                };
+                let [r, x] = point.impedance.map(|v| self.given(Some(v)));
+                vec![
+                    text(&s.title),
+                    self.given(point.at),
+                    r,
+                    x,
+                    known(reflection.map(|[re, im]| re.hypot(im))),
+                    known(reflection.map(|[re, im]| im.atan2(re).to_degrees())),
+                    wave,
+                ]
+            })
+        });
+        let columns = vec![
+            (t.series.as_str(), WIDE, false),
+            (&t.measured_at, NARROW, true),
+            (&t.resistance, NARROW, false),
+            (&t.reactance, NARROW, false),
+            (&t.reflection, NARROW, false),
+            (&t.reflection_angle, NARROW, false),
+            (&t.standing_wave, NARROW, false),
+        ];
+        (columns, rows.collect())
+    }
+}

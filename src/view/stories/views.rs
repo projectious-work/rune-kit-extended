@@ -16,7 +16,7 @@ use crate::view::embed::story_blocks;
 #[cfg(feature = "planning")]
 use crate::view::planning::{story_gantt, story_gantt_editing};
 #[cfg(feature = "workbench")]
-use crate::view::workbench::{story_dashboard, story_docking};
+use crate::view::workbench::{story_dashboard, story_docking, story_ribbon};
 
 fn story(
     id: &'static str,
@@ -54,17 +54,7 @@ pub(super) fn stories() -> Vec<Story> {
         )
     }]);
     #[cfg(feature = "workbench")]
-    all.push(Story {
-        states: &["two docked groups", "one floating", "one closed"],
-        expected: &[("group", "Workspace"), ("tab-panel", "Editor")],
-        ..story(
-            "workbench.docking.tabs",
-            "Docking",
-            "tabs",
-            "workbench",
-            |kit| page(kit, story_docking(kit)),
-        )
-    });
+    all.extend(frame());
     #[cfg(feature = "planning")]
     all.extend([
         Story {
@@ -136,4 +126,33 @@ fn editors() -> Vec<Story> {
             |kit| page(kit, story_markdown(kit)),
         )
     }]
+}
+
+/// The stories of the parts that frame an application.
+#[cfg(feature = "workbench")]
+fn frame() -> [Story; 2] {
+    [
+        Story {
+            states: &["two docked groups", "one floating", "one closed"],
+            expected: &[("group", "Workspace"), ("tab-panel", "Editor")],
+            ..story(
+                "workbench.docking.tabs",
+                "Docking",
+                "tabs",
+                "workbench",
+                |kit| page(kit, story_docking(kit)),
+            )
+        },
+        Story {
+            states: &["large", "small", "switch on", "menu", "disabled"],
+            expected: &[("group", "Pages"), ("button", "New page")],
+            ..story(
+                "workbench.ribbon.groups",
+                "Ribbon",
+                "groups",
+                "workbench",
+                |kit| page(kit, story_ribbon(kit)),
+            )
+        },
+    ]
 }

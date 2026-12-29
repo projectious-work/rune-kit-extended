@@ -305,6 +305,10 @@ fn ger010_each_component_shows_the_german_texts() {
         ("patterns.command-palette.list", &["Save"]),
         ("patterns.property-inspector.mixed", &["Name", "Size"]),
         ("workbench.docking.tabs", &["Files", "Log", "Preview"]),
+        (
+            "workbench.ribbon.groups",
+            &["Commands", "Pages", "Start", "Size", "Copy", "Preview"],
+        ),
         ("charts.calendar.days", &["Orders per day"]),
         ("charts.financial.candles", &["Average of 3"]),
         ("charts.special.polar", &["Hours of wind"]),
