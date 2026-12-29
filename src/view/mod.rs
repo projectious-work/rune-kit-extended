@@ -40,6 +40,7 @@ pub mod print;
     feature = "charts-core",
     feature = "node-editor",
     feature = "planning",
+    feature = "print",
     feature = "special-inputs",
     feature = "viewers"
 ))]

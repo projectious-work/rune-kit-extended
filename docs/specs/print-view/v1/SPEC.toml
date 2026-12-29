@@ -1,0 +1,37 @@
+slug = "print-view"
+kind = "feature"
+version = 1
+status = "draft"
+basis = ["rune-kit-extended-architecture@v7"]
+roadmap = ["F-109"]
+
+[answers]
+figures = false
+options = false
+plan = false
+concept = true
+incident = false
+running = true
+architecture = "The print view is one more component inside the library."
+module = "A new module of the view lays out and draws the pages."
+network = "The library opens no connection, no file and no printer."
+data = "Nothing is stored; the application sends the pages."
+process = true
+messages = "Only the host and the component talk to each other."
+code = false
+breaking = false
+costs = false
+
+[[view]]
+kind = "screen"
+title = "A report before it is printed"
+caption = "The user chooses paper and orientation, turns pages and prints."
+alt = "A sheet of paper with the heading The new hall, a paragraph, a list and a plan with bars. Above it stand A4, A3 and Letter, Portrait and Landscape, Page 1 of 2 and the button Print."
+file = "design/print.png"
+
+[[view]]
+kind = "flow"
+title = "How pages reach the printer"
+caption = "The library draws, the application prints."
+alt = "The user presses Print. The library draws page after page. The application gets each page and sends it to a printer or joins them to a PDF file."
+file = "diagrams/print.toml"
