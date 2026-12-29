@@ -26,6 +26,11 @@ Normative, *EARS* style. IDs `NOT-NNN` are unique in this slug and never reused.
 - **NOT-022** The value at the start SHALL be the last present one at or before it, or else the first after it.
 - **NOT-023** Anything but lines on a linear axis, and a line that is zero or negative at the start, SHALL be refused with `invalid_domain`; then nothing SHALL change.
 
+## Quality
+
+- **Functional suitability (correctness):** lines, means and changes equal the values computed by hand with a difference below 1e-6 (`NOT-001`, `NOT-002`, `NOT-020`).
+- **Interaction capability (accessibility):** 100 % of the actions on notes can be done by keyboard (`NOT-010`, `NOT-011`).
+
 ## Security and data
 
 - **NOT-030** The text of a note SHALL be drawn as text; it is never read as markup, link or code.

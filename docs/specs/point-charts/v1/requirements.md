@@ -35,6 +35,12 @@ Normative, *EARS* style. IDs `PTC-NNN` are unique in this slug and never reused.
 - **PTC-041** Each SHALL describe itself in text and announce the current item. All texts SHALL come from `ChartMessages`, all colors from tokens or the `Kit`.
 - **PTC-042** At 390 points of width everything SHALL stay within the chart.
 
+## Quality
+
+- **Functional suitability (correctness):** the areas of two bubbles have the ratio of their values with an error below 1 % (`PTC-001`).
+- **Interaction capability (accessibility):** 100 % of the values can be read by keyboard and in the table (`PTC-011`, `PTC-031`, `PTC-040`).
+- **Flexibility (adaptability):** ring and list stay within every area from 20 to 1400 points in width (`PTC-014`, `PTC-042`).
+
 ## Security and data
 
 - **PTC-050** More than 1000 parts or 200 lines SHALL give `limit_exceeded`.

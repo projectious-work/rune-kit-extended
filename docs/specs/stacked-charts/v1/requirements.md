@@ -18,9 +18,15 @@ Normative, *EARS* style. IDs `STK-NNN` are unique in this slug and never reused.
 - **STK-012** Horizontal SHALL be allowed only for categories with bars and points; else the description is refused with `invalid_domain`.
 - **STK-013** The names of the categories SHALL stand left of the plot and take at most a part of its width. A longer name SHALL be shortened with an ellipsis; the tooltip and the table SHALL have all of it.
 
-## Quality
+## Sizes and appearances
 
 - **STK-020** At a width of 390 points names, values and tools SHALL stay within the chart without covering each other. Light and dark SHALL both work.
+
+## Quality
+
+- **Functional suitability (correctness):** the ends of the stacks equal the sums of the shown values with a difference below 1 pixel (`STK-001`).
+- **Interaction capability (accessibility):** 100 % of the values can be read by keyboard and in the table (`STK-004`, `STK-010`).
+- **Flexibility (adaptability):** nothing leaves the chart at a width of 390 points (`STK-020`).
 
 ## Security and data
 

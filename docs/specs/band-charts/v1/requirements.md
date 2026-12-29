@@ -21,6 +21,11 @@ Normative, *EARS* style. IDs `BND-NNN` are unique in this slug and never reused.
 - **BND-020** A value with a range SHALL have a line from its lowest to its highest value with short ends. The tooltip and the table SHALL say the range with the value, and the axis SHALL reach around it.
 - **BND-021** The error bar SHALL be told apart from the bar and from the ground in light and dark.
 
+## Quality
+
+- **Functional suitability (correctness):** means and deviations equal the values computed by hand with a difference below 1e-6 (`BND-005`).
+- **Interaction capability (accessibility):** 100 % of the ranges can be read by keyboard and in the table (`BND-001`, `BND-020`).
+
 ## Security and data
 
 - **BND-030** Any finite, infinite or missing values SHALL be drawn or refused with an error, never stop the program.

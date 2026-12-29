@@ -22,6 +22,11 @@ Normative, *EARS* style. IDs `CAL-NNN` are unique in this slug and never reused.
 - **CAL-011** It SHALL describe itself in text: the range, the number of values, the lowest and the highest with their days.
 - **CAL-012** All texts SHALL come from the messages, all colors from tokens or the `Kit`. Light and dark SHALL both work.
 
+## Quality
+
+- **Functional suitability (correctness):** 100 % of the days are found by the pointer where they are drawn, in four sizes and four ranges (`CAL-002`).
+- **Interaction capability (accessibility):** 100 % of the values can be read by keyboard and in the table (`CAL-010`).
+
 ## Security and data
 
 - **CAL-020** More than 1830 days SHALL give `limit_exceeded`.

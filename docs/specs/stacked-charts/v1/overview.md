@@ -45,3 +45,12 @@ Approving this version settles these questions as written:
 |---|---|---|
 | Only the lowest part and the whole can be compared well by eye | medium | The tooltip and the table give each value; side by side is one property away |
 | Shares hide that the whole changes | low | The table keeps the values, the tooltip the sum |
+
+## Open points
+
+None.
+
+## Release and rollback
+
+The charts come with the next minor release of the library. They show only where a host asks for them, and no stored data depend on
+them, so they are taken back by a release without them.

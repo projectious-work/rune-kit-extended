@@ -216,11 +216,11 @@ impl Compare {
 
 /// The state of the page. The page asks only while the charts are there.
 fn own(g: &Gallery) -> &Compare {
-    g.compare.as_ref().unwrap_or_else(|| unreachable!())
+    g.compare.as_deref().unwrap_or_else(|| unreachable!())
 }
 
 fn own_mut(g: &mut Gallery) -> &mut Compare {
-    g.compare.as_mut().unwrap_or_else(|| unreachable!())
+    g.compare.as_deref_mut().unwrap_or_else(|| unreachable!())
 }
 
 fn table(on: bool) -> String {

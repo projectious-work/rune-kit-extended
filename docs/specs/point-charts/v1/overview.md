@@ -45,3 +45,12 @@ Approving this version settles these questions as written:
 |---|---|---|
 | A donut is used to compare parts of nearly the same size | medium | The list has the numbers; the documentation names horizontal bars for comparisons |
 | Large bubbles cover small ones | low | Bubbles are seen through, and the larger ones are drawn first |
+
+## Open points
+
+None.
+
+## Release and rollback
+
+The charts come with the next minor release of the library. They show only where a host asks for them, and no stored data depend on
+them, so they are taken back by a release without them. A host that matches every kind of `Mark`, `PaintRole` or `Primitive` has to add the new ones.

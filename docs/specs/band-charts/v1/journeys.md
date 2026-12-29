@@ -13,3 +13,4 @@
 | `BND-020` | test | `tests/chart_forms.rs` |
 | `BND-021` | inspection | Pictures of `tests/chart_forms.rs` |
 | `BND-001`, `BND-010`, `BND-020` | demonstration | The page `trends` of the gallery |
+| `BND-030` | test | `tests/chart_forms.rs`: bands and ranges of any numbers |

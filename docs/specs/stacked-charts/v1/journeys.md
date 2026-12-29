@@ -11,3 +11,4 @@
 | `STK-010` to `STK-013` | test | `tests/chart_forms.rs` |
 | `STK-020` | inspection | Pictures of `tests/chart_forms.rs` |
 | `STK-001`, `STK-010` | demonstration | The page `compare` of the gallery |
+| `STK-030` | test | `tests/chart_forms.rs`: series of any numbers in every form |

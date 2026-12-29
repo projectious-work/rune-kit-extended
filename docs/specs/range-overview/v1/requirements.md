@@ -22,6 +22,11 @@ Normative, *EARS* style. IDs `RNG-NNN` are unique in this slug and never reused.
 - **RNG-022** The plots of a group that stand below one another SHALL begin and end at the same place, whatever the widths of their value labels.
 - **RNG-023** Each chart SHALL report its own events; the host SHALL be able to read and set the common window.
 
+## Quality
+
+- **Interaction capability (accessibility):** 100 % of what the pointer does with the window can be done by keyboard (`RNG-010`).
+- **Interaction capability (operability):** an edge is taken within 22 points on its outer side, half of a finger's 44 points (`RNG-011`).
+
 ## Security and data
 
 - **RNG-030** The overview SHALL NOT copy the samples of a live chart when new ones arrive.

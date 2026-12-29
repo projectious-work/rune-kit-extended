@@ -13,3 +13,4 @@
 | `CAL-006`, `CAL-007`, `CAL-012` | inspection | Pictures of `tests/chart_whole.rs` |
 | `CAL-011` | test | The story `charts.calendar.days` |
 | `CAL-002` | demonstration | The page `compare` of the gallery |
+| `CAL-020` | test | Unit test of `days.rs` |

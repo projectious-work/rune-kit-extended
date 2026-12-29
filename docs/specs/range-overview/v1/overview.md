@@ -44,3 +44,12 @@ Approving this version settles these questions as written:
 |---|---|---|
 | The strip takes height from a low chart | low | It is off unless the host asks for it |
 | Touch and scroll compete in the strip | medium | The strip takes drags along x only; the spec `touch-input` decides the gestures |
+
+## Open points
+
+None.
+
+## Release and rollback
+
+The charts come with the next minor release of the library. They show only where a host asks for them, and no stored data depend on
+them, so they are taken back by a release without them.

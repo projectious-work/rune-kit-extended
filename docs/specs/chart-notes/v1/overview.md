@@ -46,3 +46,12 @@ Approving this version settles these questions as written:
 |---|---|---|
 | A trend line suggests more than the data hold | medium | `LinearFit` gives the part of the spread that it explains; the host can show it |
 | A note is deleted by mistake | low | The host hears of it and can restore it |
+
+## Open points
+
+None.
+
+## Release and rollback
+
+The charts come with the next minor release of the library. They show only where a host asks for them, and no stored data depend on
+them, so they are taken back by a release without them.

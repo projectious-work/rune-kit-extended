@@ -15,3 +15,4 @@
 | `PTC-040`, `PTC-041` | test | `tests/chart_whole.rs` |
 | `PTC-042` | inspection | Pictures of `tests/chart_whole.rs` |
 | `PTC-010`, `PTC-030` | demonstration | The page `compare` of the gallery |
+| `PTC-050` | test | Unit test of `parts.rs`; the check of the lines is the same rule |

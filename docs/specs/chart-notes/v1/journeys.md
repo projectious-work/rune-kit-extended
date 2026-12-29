@@ -13,3 +13,4 @@
 | `NOT-020` to `NOT-023` | test | `tests/chart_tools.rs`, unit tests of `index.rs` |
 | `NOT-003`, `NOT-014` | inspection | Pictures of `tests/chart_forms.rs` and `tests/chart_tools.rs` |
 | `NOT-001`, `NOT-010`, `NOT-020` | demonstration | The page `trends` of the gallery |
+| `NOT-030` | inspection | `src/view/charts/notes.rs` passes the text to Rune's plain text only |

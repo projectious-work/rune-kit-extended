@@ -46,3 +46,12 @@ Approving this version settles these questions as written:
 |---|---|---|
 | Days are smaller than a fingertip in a narrow window | medium | A touch chooses the day under it and the readout names it; the table has rows of full height |
 | Colors are compared less exactly than lengths | low | The readout and the table have the numbers |
+
+## Open points
+
+None.
+
+## Release and rollback
+
+The charts come with the next minor release of the library. They show only where a host asks for them, and no stored data depend on
+them, so they are taken back by a release without them.

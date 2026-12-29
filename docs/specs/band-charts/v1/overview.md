@@ -45,3 +45,12 @@ Approving this version settles these questions as written:
 |---|---|---|
 | Readers take a band for a guarantee | low | The host names it; the examples say likely range |
 | Green and red mean good and bad to many | medium | The host chooses which line is compared with which; the documentation says that above is green |
+
+## Open points
+
+None.
+
+## Release and rollback
+
+The charts come with the next minor release of the library. They show only where a host asks for them, and no stored data depend on
+them, so they are taken back by a release without them. A host that matches every kind of `Mark`, `PaintRole` or `Primitive` has to add the new ones.

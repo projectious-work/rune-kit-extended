@@ -193,11 +193,11 @@ impl Trends {
 
 /// The state of the page. The page asks only while the charts are there.
 fn own(g: &Gallery) -> &Trends {
-    g.trends.as_ref().unwrap_or_else(|| unreachable!())
+    g.trends.as_deref().unwrap_or_else(|| unreachable!())
 }
 
 fn own_mut(g: &mut Gallery) -> &mut Trends {
-    g.trends.as_mut().unwrap_or_else(|| unreachable!())
+    g.trends.as_deref_mut().unwrap_or_else(|| unreachable!())
 }
 
 fn framed(k: &Kit, lead: &str, height: f32, chart: El) -> El {

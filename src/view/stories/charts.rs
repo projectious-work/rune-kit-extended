@@ -117,7 +117,7 @@ pub(super) fn stories() -> Vec<Story> {
 fn whole(story: impl Fn(&'static str, &'static str, fn(&Kit) -> El) -> Story) -> [Story; 2] {
     [
         Story {
-            variant: "donut",
+            variant: "parts",
             states: &["small parts together"],
             controls: &["Tab", "Arrow keys", "T"],
             expected: &[("application", "Costs"), ("button", "Show table")],
@@ -126,7 +126,7 @@ fn whole(story: impl Fn(&'static str, &'static str, fn(&Kit) -> El) -> Story) ->
             })
         },
         Story {
-            variant: "slope",
+            variant: "lines",
             states: &["one line stands out"],
             controls: &["Tab", "Arrow keys", "T"],
             expected: &[("application", "Satisfaction"), ("button", "Show table")],

@@ -13,3 +13,4 @@
 | `RNG-020` to `RNG-023` | test | `tests/chart_tools.rs` |
 | `RNG-005`, `RNG-022` | inspection | Pictures of `tests/chart_tools.rs` |
 | `RNG-001`, `RNG-020` | demonstration | The page `trends` of the gallery |
+| `RNG-030` | inspection | `src/view/charts/state/feed.rs` lets go of the samples of the overview before it appends |
