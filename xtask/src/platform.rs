@@ -118,9 +118,10 @@ mod tests {
     fn targets_come_from_the_catalog_in_its_order() {
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
         let found = targets(root).unwrap();
-        assert_eq!(found.len(), 6);
+        assert_eq!(found.len(), 8);
         assert_eq!(found[0], "x86_64-unknown-linux-gnu");
         assert_eq!(found[5], "wasm32-unknown-unknown");
+        assert_eq!(found[7], "aarch64-linux-android");
 
         let copy = root.join("target/unit-tmp/platform");
         let file = copy.join(ARCHITECTURE);

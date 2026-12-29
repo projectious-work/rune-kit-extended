@@ -112,8 +112,8 @@ fn f3a_feature_enabling_rune_feature_fails() {
     );
     assert_build_settings_fails(
         "rune-optional-headless",
-        "export = []",
-        "export = [\"rune?/headless\"]",
+        "stories = []",
+        "stories = [\"rune?/headless\"]",
     );
 }
 

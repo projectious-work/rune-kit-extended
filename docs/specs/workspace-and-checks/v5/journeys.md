@@ -111,7 +111,9 @@ violation line in the format of `output`.
 ## J9 Changes of version 5
 
 1. Build with one of the new features that use dates: `jiff` is in the tree. Build with `mobile` only: it is not (`WSC-004`).
-2. Add `unsafe` to a package under `crates/`, or open a file in the simulation package: the lints fail (`WSC-029`).
+2. In a package `crates/demo`, leave out `#![forbid(unsafe_code)]`: `no-unsafe`. Read a file: `no-ambient-access`; in `crates/adapter-demo` it
+   is allowed. Name another Rune revision: `one-rune-revision`. Leave it out of the members, or leave out its lints: `build-settings`
+   (`WSC-029`).
 
 ## Verification
 

@@ -3,8 +3,8 @@
 //! (`property-inspector`), the version history (`version-history`) and the advanced inputs
 //! (`advanced-inputs`).
 
-use rune::{El, TextEdit, col};
-use rune_kit::{Kit, TextInput};
+use rune::{El, TextEdit, col, text};
+use rune_kit::{Button, Kit, TextInput};
 
 use super::Story;
 use crate::model::base::Id;
@@ -12,7 +12,7 @@ use crate::view::messages::Messages;
 use crate::view::patterns::{
     Access, AccessList, AccessState, AccessSummary, Board, BoardCard, BoardColumn, Breadcrumbs,
     Command, Conflict, ConflictList, ConflictVersion, ConnectionState, ConnectionStatus, Crumb,
-    Pagination, PermissionNotice, SaveState, SaveStatus, SessionExpired, StatePanel, Step,
+    Motion, Pagination, PermissionNotice, SaveState, SaveStatus, SessionExpired, StatePanel, Step,
     StepState, Stepper, command_panel, command_row, story_approval, story_board, story_files,
     story_form, story_history, story_inspector, story_number, story_tags, story_transfer,
     story_tree,
@@ -52,6 +52,11 @@ pub(super) fn stories() -> Vec<Story> {
     all.extend(versions());
     all.extend(session());
     all.extend(access());
+    all.push(Story {
+        states: &["open"],
+        expected: &[("button", "Show the order")],
+        ..story("patterns.motion.unfold", "Motion", "unfold", unfolded)
+    });
     all.push(Story {
         states: &["selected", "over limit", "empty column"],
         controls: &[],
@@ -349,6 +354,20 @@ fn access() -> Vec<Story> {
             )
         },
     ]
+}
+
+/// What a line unfolds, at rest.
+fn unfolded(kit: &Kit) -> El {
+    let details = col()
+        .gap(measures(kit).space.related)
+        .child(text("Ordered on 3 May").color(kit.c.text_base))
+        .child(
+            Button::new("Show the order")
+                .disabled(true)
+                .on_press(|_: &mut ()| {})
+                .build(kit),
+        );
+    page(kit, col().child(Motion::of(kit).unfold(details, true)))
 }
 
 fn accesses() -> [Access; 4] {
