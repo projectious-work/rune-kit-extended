@@ -5,7 +5,9 @@
 //! that rows built in a loop stay cheap.
 
 use rune::{Color, Easing, Family, Shadow, TextStyle};
-use rune_kit::{FieldMetrics, FocusRingMetrics, Kit, KitExt, RadioLook, SegmentedMetrics};
+#[cfg(feature = "patterns")]
+use rune_kit::SegmentedMetrics;
+use rune_kit::{FieldMetrics, FocusRingMetrics, Kit, KitExt, RadioLook};
 
 /// The design layer. Attach it with [`Design::apply`]; without one, `Kit::ext` derives the
 /// neutral layer.

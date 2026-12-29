@@ -15,7 +15,7 @@ use crate::model::plan::{DayItem, Segment};
 use crate::model::time::Date;
 use crate::view::messages::{Messages, fill};
 use crate::view::patterns::loadable;
-use crate::view::render::clip;
+use crate::view::render::{clip, text_width};
 use crate::view::tokens::{ChartTokens, PlanningTokens, caption, measures, overline};
 
 type Ties<S> = Link<S, CalendarState, CalendarEvent>;
@@ -313,7 +313,7 @@ fn cell<S: 'static>(
     if today {
         // The word stands there where the day has room for it.
         let word = format!("● {}", link.messages.gantt_today);
-        let wide = rune::text::measure(&word, &[], overline(kit), None).0;
+        let wide = text_width(&word, overline(kit));
         let beside = link.high.title + 3.0 * layout.space.control;
         let fits = wide + beside <= draw.width;
         let mark = words(kit, if fits { word } else { "●".to_owned() });
@@ -352,7 +352,7 @@ fn cell<S: 'static>(
         let count = item.hidden.to_string();
         let more = fill(&link.messages.plan_more, &[("count", &count)]);
         // A day of a phone has room for the number only.
-        let wide = rune::text::measure(&more, &[], caption(kit), None).0;
+        let wide = text_width(&more, caption(kit));
         let more = if wide + 2.0 * layout.space.control > draw.width {
             format!("+{count}")
         } else {
