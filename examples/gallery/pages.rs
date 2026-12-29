@@ -265,6 +265,7 @@ impl Page {
             Page::Navigation => "Breadcrumbs, a stepper and pagination.",
             Page::Commands => "A searchable palette of every command, with its shortcuts.",
             Page::States => "One look for loading, empty, failed, unsaved, conflicting and signed-out states.",
+            Page::Approvals => "The user reads exactly what an agent wants to do and approves it, action by action.",
             Page::DataGrid => "Filter, group, total, edit, paste and export, on top of a table.",
             Page::RemoteGrid => "Rows that load in blocks from a server and never show an outdated answer.",
             Page::Documents => "A viewer with outline, search and embedded charts and plans.",
