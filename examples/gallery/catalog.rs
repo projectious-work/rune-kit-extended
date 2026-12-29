@@ -4,9 +4,7 @@ use rune::{El, col};
 use rune_kit_extended::rune_kit::{Callout, Kit};
 
 use super::pages::Page;
-use super::{
-    Gallery, approval, charts, inspector, live_demo, overview, patterns, statistics, video_view,
-};
+use super::{Gallery, charts, inspector, live_demo, overview, patterns, statistics, video_view};
 
 /// One example of a page.
 #[derive(Clone, Copy)]
@@ -65,7 +63,6 @@ const STATES: &[Example] = &[
     example("connection", "Connection and save", patterns::connection),
     example("session", "Conflicts and session", patterns::session),
 ];
-const APPROVALS: &[Example] = &[example("proposal", "A proposal", approval::view)];
 const SPARKLINES: &[Example] = &[example("row", "In a row", charts::sparklines)];
 const CHARTS: &[Example] = &[
     example("daily", "Lines and area", chart!(charts::chart::<0>)),
@@ -95,7 +92,6 @@ pub fn examples(page: Page) -> &'static [Example] {
         Page::Navigation => NAVIGATION,
         Page::Commands => COMMANDS,
         Page::States => STATES,
-        Page::Approvals => APPROVALS,
         Page::Sparklines => SPARKLINES,
         Page::Charts => CHARTS,
         Page::Live => LIVE,

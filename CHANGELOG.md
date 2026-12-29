@@ -7,9 +7,6 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
-- `ActionCatalog` and `ActionApproval` let users approve what an AI agent wants to do. The application declares the kinds of
-  action; a proposal with anything else is refused before the user sees it. The list shows every checked value whole, marks
-  hidden characters, and hands out the same values to run. Actions with a warning have to be selected by hand.
 - `THIRD_PARTY_NOTICES.md` lists the third-party parts that an application built with this library can contain, and the
   notices that it has to ship.
 - Gallery: every page with components of this library carries the mark "Extended" and a sentence that says what it adds to

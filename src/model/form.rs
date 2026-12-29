@@ -7,20 +7,11 @@
 //!
 //! A [`PropertySheet`] holds the settings of one or several objects in nested groups
 //! (`property-inspector`).
-//!
-//! An [`ActionCatalog`] checks what an agent wants to do before a user approves it
-//! (`action-approval`).
 
-mod action;
 mod properties;
 mod spec;
 mod state;
 
-pub use action::{
-    ActionCatalog, ActionFault, ActionField, ActionFieldKind, ActionLimits, ActionList,
-    ActionRefusal, ActionSpec, ActionValue, CheckedAction, CheckedField, ProposedAction,
-    ProposedValue, revealed,
-};
 pub use properties::{
     ChangeKind, Problem, Property, PropertyChange, PropertyGroup, PropertyNode, PropertyObject,
     PropertySheet, Reading, Setting, SheetStamp, ValueChange,

@@ -28,8 +28,6 @@ pub enum Page {
     Commands,
     /// Data states, connection and session notices.
     States,
-    /// What an agent wants to do.
-    Approvals,
     /// The data grid with 10,000 orders.
     DataGrid,
     /// The data grid with rows that arrive in blocks.
@@ -82,7 +80,7 @@ const SCENES: Page = Page::Planned(&Planned {
 });
 
 /// Every page, in the order of `page`.
-pub const PAGES: [Page; 27] = [
+pub const PAGES: [Page; 26] = [
     Page::Start,
     Page::Customers,
     Page::Analytics,
@@ -93,7 +91,6 @@ pub const PAGES: [Page; 27] = [
     Page::Navigation,
     Page::Commands,
     Page::States,
-    Page::Approvals,
     Page::DataGrid,
     Page::RemoteGrid,
     Page::Documents,
@@ -144,7 +141,6 @@ pub const GROUPS: [Group; 6] = [
             Page::Navigation,
             Page::Commands,
             Page::States,
-            Page::Approvals,
         ],
     },
     Group {
@@ -216,7 +212,6 @@ impl Page {
             Page::Navigation => about("navigation", "Navigation", &glyphs::ARROW_RIGHT, "Ways through a path, through steps and through long lists."),
             Page::Commands => about("commands", "Command palette", &glyphs::KEYBOARD, "Every command in one searchable list."),
             Page::States => about("states", "States and notices", &glyphs::WARNING, "What a view says while data are missing or changes are not saved."),
-            Page::Approvals => about("approvals", "Agent actions", &glyphs::EYE, "What an agent wants to do, to read and approve before it runs."),
             Page::DataGrid => about("data-grid", "Local data grid", &glyphs::FILE_TEXT, "10,000 orders to sort, filter, group, edit and export."),
             Page::RemoteGrid => about("data-grid-remote", "Remote data grid", &glyphs::FOLDER_OPEN, "100,000 orders that arrive in blocks when the server answers."),
             Page::Sparklines => about("sparklines", "Sparklines", &glyphs::FIT, "A trend in the height of a line of text."),
