@@ -36,120 +36,58 @@
 #[path = "../examples/gallery/app.rs"]
 mod app;
 
+use std::sync::LazyLock;
+
 use app::{Gallery, Page};
 use rune_kit_extended::rune::rune_json::Value as Json;
 use rune_kit_extended::rune::{Color, ElementInfo, Env, Key, KeyEvent, Mods, Runtime};
 use rune_kit_extended::rune_kit::Kit;
 use serde_json::Value;
 
-const PAGES: [(&str, &str); 73] = [
-    ("start", "Start"),
-    ("workbench", "Customers"),
-    ("analytics", "Analytics"),
-    ("project", "Project"),
-    ("report", "Report"),
-    ("forms", "Forms"),
-    ("properties", "Properties"),
-    ("navigation", "Navigation"),
-    ("commands", "Command palette"),
-    ("states", "States and notices"),
-    ("approvals", "Agent actions"),
-    ("versions", "Version history"),
-    ("data-grid", "Local data grid"),
-    ("data-grid-remote", "Remote data grid"),
-    ("pivot", "Pivot table"),
-    ("documents", "Documents"),
-    ("diagrams", "Diagrams"),
-    ("sparklines", "Sparklines"),
-    ("charts", "Core charts"),
-    ("live", "Live chart"),
-    ("price", "Price chart"),
-    ("statistical", "Statistical charts"),
-    ("delivery", "Delivery charts"),
-    ("shares", "Shares and flows"),
-    ("planning", "Plan"),
-    ("roadmap", "Roadmap"),
-    ("calendar", "Calendar"),
-    ("resources", "Resources"),
-    ("board", "Board"),
-    ("network", "Network"),
-    ("capacity", "Capacity"),
-    ("rune-form", "Form"),
-    ("rune-settings", "Settings"),
-    ("rune-dashboard", "Dashboard"),
-    ("rune-article", "Article"),
-    ("rune-brand", "Brand"),
-    ("rune-icons", "Icons"),
-    ("rune-svg", "SVG"),
-    ("rune-images", "Images"),
-    ("rune-motion", "Motion"),
-    ("rune-metrics", "Control sizes"),
-    ("rune-buttons", "Buttons"),
-    ("rune-icon-buttons", "Icon buttons"),
-    ("rune-text-fields", "Text fields"),
-    ("rune-text-areas", "Text areas"),
-    ("rune-choices", "Checkboxes and radios"),
-    ("rune-switches", "Switches"),
-    ("rune-selects", "Selects"),
-    ("rune-numbers", "Sliders and numbers"),
-    ("rune-dates", "Dates"),
-    ("rune-colors", "Colors"),
-    ("rune-tabs", "Tabs and segments"),
-    ("rune-menus", "Menus"),
-    ("rune-trees", "Sidebars and trees"),
-    ("rune-scrolling", "Panes and scrolling"),
-    ("rune-messages", "Messages"),
-    ("rune-progress", "Progress"),
-    ("rune-badges", "Badges and keys"),
-    ("rune-dialogs", "Dialogs"),
-    ("rune-popovers", "Popovers and tooltips"),
-    ("rune-tables", "Tables"),
-    ("rune-charts", "Charts"),
-    ("rune-lists", "Lists"),
-    ("rune-cards", "Cards and sections"),
-    ("rune-markdown", "Markdown"),
-    ("rune-diagrams", "Diagrams"),
-    ("rune-code", "Code and differences"),
-    ("rune-text", "Text"),
-    ("rune-keyboard", "Keyboard and screen readers"),
-    ("overview", "Build and computer"),
-    ("plot", "Plot trial"),
-    ("video", "Video"),
-    ("scenes", "Scenes and simulation"),
-];
+const CATALOG: &str = include_str!("../docs/specs/gallery-application/v6/interfaces.toml");
+
+/// The values of one key in every table `[[table]]` of the catalog, in order; a missing key is empty.
+fn column(table: &str, key: &str) -> Vec<&'static str> {
+    let (head, key) = (format!("[[{table}]]"), format!("{key} = \""));
+    let mut found = Vec::new();
+    let mut inside = false;
+    for line in CATALOG.lines() {
+        if line.starts_with('[') {
+            inside = line == head;
+            if inside {
+                found.push("");
+            }
+        } else if inside && let Some(value) = line.strip_prefix(&key) {
+            *found.last_mut().expect("a table") = value.trim_end_matches('"');
+        }
+    }
+    found
+}
+
+/// Every page of the catalog in the order of the navigation, with its title: the groups of this
+/// library, those of Rune, and `internals` at the end.
+static PAGES: LazyLock<Vec<(&str, &str)>> = LazyLock::new(|| {
+    let below = |group: &str, table: &str| {
+        let titles = column(table, "title");
+        let pages = column(table, "id").into_iter().zip(titles);
+        let groups = column(table, "group").into_iter();
+        let mine = pages.zip(groups).filter(|(_, of)| *of == group);
+        mine.map(|(page, _)| page).collect::<Vec<_>>()
+    };
+    let (inner, own): (Vec<_>, Vec<_>) = column("group", "id")
+        .into_iter()
+        .partition(|group| *group == "internals");
+    let mut pages = vec![("start", "Start")];
+    pages.extend(own.iter().flat_map(|group| below(group, "page")));
+    let standard = column("standard_group", "id");
+    pages.extend(standard.iter().flat_map(|g| below(g, "standard_page")));
+    pages.extend(inner.iter().flat_map(|group| below(group, "page")));
+    assert!(pages.len() >= 73, "the catalog was not read: {pages:?}");
+    pages
+});
 const PLANNED: [(&str, &str); 1] = [("scenes", "F-49, F-50, F-51, F-52, F-53, F-54")];
 /// The areas that have a component: the notice of `planned_notice` is gone.
-const BUILT: [&str; 29] = [
-    "workbench",
-    "analytics",
-    "project",
-    "report",
-    "forms",
-    "properties",
-    "navigation",
-    "commands",
-    "states",
-    "approvals",
-    "versions",
-    "data-grid",
-    "data-grid-remote",
-    "sparklines",
-    "charts",
-    "live",
-    "price",
-    "statistical",
-    "planning",
-    "roadmap",
-    "calendar",
-    "documents",
-    "delivery",
-    "board",
-    "network",
-    "diagrams",
-    "pivot",
-    "shares",
-    "capacity",
-];
+static BUILT: LazyLock<Vec<&str>> = LazyLock::new(|| column("adds", "page"));
 const SCENES: [&str; 4] = ["mixed", "large", "candles", "gantt"];
 const APPEARANCES: [&str; 2] = ["light", "dark"];
 const EVERY_SCENE: [&str; 5] = ["Zoom in", "Zoom out", "Earlier", "Later", "Reset"];
@@ -437,7 +375,7 @@ fn gal002_navigation_lists_the_pages_in_order_with_the_start_page_selected() {
         .map(|n| unmarked(n))
         .filter(|n| PAGES.iter().any(|p| p.1 == *n))
         .collect();
-    assert_eq!(listed, PAGES.map(|p| p.1).to_vec());
+    assert_eq!(listed, PAGES.iter().map(|p| p.1).collect::<Vec<_>>());
     let tops: Vec<f32> = PAGES
         .iter()
         .map(|p| {
@@ -460,7 +398,7 @@ fn gal002_navigation_lists_the_pages_in_order_with_the_start_page_selected() {
 /// other.
 fn every_page_renders_in(appearance: &str) {
     let mut rt = gallery();
-    for (at, (id, title)) in PAGES.into_iter().enumerate() {
+    for (at, (id, title)) in PAGES.iter().copied().enumerate() {
         if at % WALK == 0 {
             rt = gallery();
             click(&mut rt, &format!("appearance/{appearance}"));
@@ -495,7 +433,7 @@ fn gal007_pages_without_a_component_name_their_roadmap_items() {
 
 #[test]
 fn gal007_pages_with_a_component_do_not_show_the_notice() {
-    for id in BUILT {
+    for id in BUILT.iter().copied() {
         let rt = on_page(id);
         let text = text_of(&rt, &format!("page/{id}"));
         assert!(!text.is_empty(), "{id}");
