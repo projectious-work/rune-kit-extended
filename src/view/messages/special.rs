@@ -225,6 +225,8 @@ texts! {
     builder_names: "Names",
     /// The choice of the column with the days of a calendar.
     builder_days: "Days",
+    /// The choice of the name at the first end of a slope chart.
+    builder_first_end: "First end",
     /// The choice of the column with the two ends of a slope chart.
     builder_ends: "Before and after",
     /// The choice of the column with the size of points.
@@ -291,6 +293,8 @@ texts! {
     gap_unfit: "The column chosen for \"{role}\" is gone or does not fit.",
     /// Too many values for a role.
     gap_many: "{role}: {count} different values are too many to tell apart. At most {limit} are shown.",
+    /// A calendar over too long a time.
+    gap_long: "From the first to the last day there are {count} days. A calendar shows at most {limit}.",
     /// Too few values for a role.
     gap_few: "{role}: this chart needs at least {limit} different values, there are {count}.",
     /// No row with a value.

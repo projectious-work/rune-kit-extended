@@ -335,6 +335,18 @@ impl ChartChoice {
             C::Points | C::Histogram | C::Boxes | C::Violins | C::Hexagons
         )
     }
+
+    /// How several rows can become one value. Parts of a whole are sums or counts: means, smallest and
+    /// largest values add up to nothing.
+    pub fn totals(self) -> &'static [Total] {
+        match self {
+            _ if !self.has_total() => &[],
+            ChartChoice::Donut | ChartChoice::Marimekko | ChartChoice::ShareBars => {
+                &[Total::Sum, Total::Count]
+            }
+            _ => &Total::ALL,
+        }
+    }
 }
 
 /// How several rows at one place become one value.
@@ -378,6 +390,9 @@ pub struct Recipe {
     pub group: Option<Id>,
     /// The column of the size of points.
     pub size: Option<Id>,
+    /// The name at the first end of a slope chart. Without one, or with one that is gone, two numbers
+    /// such as years stand in their order, and other names as the rows have them.
+    pub first_end: Option<String>,
     /// How several rows become one value.
     pub total: Total,
 }
@@ -391,6 +406,7 @@ impl Recipe {
             y: None,
             group: None,
             size: None,
+            first_end: None,
             total: Total::default(),
         }
     }
@@ -420,7 +436,14 @@ impl Recipe {
     #[must_use]
     pub fn fitted(mut self, table: &BuilderTable) -> Recipe {
         for role in [Role::Y, Role::X, Role::Group, Role::Size] {
-            let fitting = table.fitting(self.chart, role);
+            let mut fitting = table.fitting(self.chart, role);
+            if self.chart == ChartChoice::Slope && role == Role::Group {
+                // The two ends need exactly two names, if there is such a column.
+                let ends = |c: &&BuilderColumn| make::two_names(c).is_some();
+                if fitting.iter().any(ends) {
+                    fitting.retain(ends);
+                }
+            }
             let has = self.column(role);
             if has.is_some_and(|id| fitting.iter().any(|c| c.id == *id)) || !self.chart.has(role) {
                 // A column without a role now is kept for the way back.
@@ -433,6 +456,9 @@ impl Recipe {
             let free = fitting.iter().find(|c| !taken.contains(&&c.id));
             let first = free.or(fitting.first()).map(|c| c.id.clone());
             self.set_column(role, first.filter(|_| self.chart.needs(role)));
+        }
+        if self.chart.has_total() && !self.chart.totals().contains(&self.total) {
+            self.total = Total::Sum;
         }
         self
     }
@@ -455,6 +481,14 @@ impl Recipe {
             .or_else(|| first(|v| matches!(v, BuilderValues::Names(_))));
         recipe.y = first(|v| matches!(v, BuilderValues::Numbers(_)));
         recipe.fitted(table)
+    }
+
+    /// The names of the two ends of a slope chart, in the order without a choice of the user.
+    pub(crate) fn ends(&self, table: &BuilderTable) -> Option<[String; 2]> {
+        if self.chart != ChartChoice::Slope {
+            return None;
+        }
+        make::two_names(table.column(self.group.as_ref()?)?)
     }
 
     /// The chart that follows from the table.
@@ -496,6 +530,14 @@ pub enum RecipeGap {
         count: usize,
         /// The least that the chart needs.
         least: usize,
+    },
+    /// The days of a calendar reach over a longer time than it shows.
+    #[error("{days} days, at most {limit}")]
+    TooLong {
+        /// The days from the first to the last.
+        days: usize,
+        /// The most that the calendar shows.
+        limit: usize,
     },
     /// No row has a value.
     #[error("no row has a value")]

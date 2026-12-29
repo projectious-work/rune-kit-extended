@@ -200,7 +200,14 @@ fn a_recipe_is_stored_and_read_back() {
     for chart in ChartChoice::ALL {
         let mut recipe = recipe(chart, "region", "sales", "");
         recipe.total = Total::Most;
+        let text = serde_json::to_string(&recipe).unwrap();
+        assert!(
+            !text.contains("size") && !text.contains("first_end"),
+            "{text}"
+        );
+        assert_eq!(serde_json::from_str::<Recipe>(&text).unwrap(), recipe);
         recipe.size = Some(Id::new("cost"));
+        recipe.first_end = Some("2025".into());
         let text = serde_json::to_string(&recipe).unwrap();
         assert_eq!(serde_json::from_str::<Recipe>(&text).unwrap(), recipe);
     }
@@ -337,13 +344,80 @@ fn a_calendar_has_one_value_for_each_day() {
     let many = build(vec![Some(0.0), Some(1830.0 * DAY)]).unwrap_err();
     assert!(matches!(
         many,
-        RecipeGap::TooMany {
-            count: 1831,
-            limit: 1830,
-            ..
+        RecipeGap::TooLong {
+            days: 1831,
+            limit: 1830
         }
     ));
     let far = build(vec![Some(0.0), Some(1e300)]).unwrap_err();
     assert_eq!(far, RecipeGap::Refused(ModelError::InvalidDomain));
     assert_eq!(build(vec![None]).unwrap_err(), RecipeGap::Empty);
+}
+
+/// Two rows for each of two names, with the ends in the order of `ends`.
+fn two(ends: [&str; 2], values: [f64; 4]) -> BuilderTable {
+    let both = |[a, b]: [&str; 2]| [a, a, b, b].map(String::from).to_vec();
+    BuilderTable::new(vec![
+        BuilderColumn::names("n", "N", both(["x", "x"])),
+        BuilderColumn::names(
+            "many",
+            "Many",
+            ["1", "2", "3", "4"].map(String::from).to_vec(),
+        ),
+        BuilderColumn::names("g", "G", both(ends)),
+        BuilderColumn::numbers("v", "V", values.map(Some).to_vec()),
+        BuilderColumn::times("t", "T", [0.0, 0.0, 1.0, 1.0].map(Some).to_vec()),
+    ])
+    .unwrap()
+}
+
+#[test]
+fn the_ends_of_a_slope_stand_in_order_and_can_be_turned() {
+    let ends = |table: &BuilderTable, first: Option<&str>| {
+        let mut slope = recipe(ChartChoice::Slope, "n", "v", "g");
+        slope.first_end = first.map(String::from);
+        let BuiltChart::Slope { ends, changes, .. } = slope.build("", table).unwrap().chart else {
+            panic!()
+        };
+        (ends.join(" "), changes[0].before, changes[0].after)
+    };
+    let years = two(["2026", "2025"], [5.0, 5.0, 1.0, 2.0]);
+    assert_eq!(ends(&years, None), ("2025 2026".into(), 3.0, 10.0));
+    assert_eq!(ends(&years, Some("2026")), ("2026 2025".into(), 10.0, 3.0));
+    assert_eq!(ends(&years, Some("gone")), ("2025 2026".into(), 3.0, 10.0));
+    let words = two(["Before", "After"], [5.0, 5.0, 1.0, 2.0]);
+    assert_eq!(ends(&words, None), ("Before After".into(), 10.0, 3.0));
+    // The column with two names comes before those with more.
+    let fitted = Recipe::new(ChartChoice::Slope).fitted(&years);
+    assert_eq!(fitted.group, Some(Id::new("g")));
+}
+
+#[test]
+fn a_sum_that_is_no_number_is_refused() {
+    let table = two(["a", "b"], [f64::MAX, f64::MAX, 1.0, 2.0]);
+    let overflow = RecipeGap::Refused(ModelError::Overflow);
+    for (chart, x, group) in [
+        (ChartChoice::Donut, "g", ""),
+        (ChartChoice::Calendar, "t", ""),
+        (ChartChoice::Bars, "g", ""),
+        (ChartChoice::Line, "t", ""),
+        (ChartChoice::Funnel, "g", ""),
+        (ChartChoice::Slope, "n", "g"),
+        (ChartChoice::Marimekko, "n", "g"),
+    ] {
+        let refused = recipe(chart, x, "v", group).build("", &table);
+        assert_eq!(refused.unwrap_err(), overflow, "{chart:?}");
+    }
+}
+
+#[test]
+fn parts_of_a_whole_are_sums_or_counts() {
+    let table = two(["a", "b"], [1.0; 4]);
+    let mut mean = recipe(ChartChoice::Bars, "g", "v", "");
+    mean.total = Total::Mean;
+    assert_eq!(mean.clone().fitted(&table).total, Total::Mean);
+    mean.chart = ChartChoice::Donut;
+    let refused = mean.build("", &table).unwrap_err();
+    assert_eq!(refused, RecipeGap::Refused(ModelError::InvalidDomain));
+    assert_eq!(mean.fitted(&table).total, Total::Sum);
 }

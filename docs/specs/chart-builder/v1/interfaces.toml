@@ -16,14 +16,14 @@ calendar_days = 1830
 module = "model.chart"
 table = ["BuilderColumn::{numbers, times, names}(id, title, values).unit(unit)", "BuilderTable::new(Vec<BuilderColumn>) -> Result<BuilderTable, ModelError>; columns(), rows(), column(&Id), fitting(ChartChoice, Role)"]
 recipe = [
-  "ChartChoice::{Line, Area, StackedAreas, Bars, StackedBars, ShareBars, HorizontalBars, Points, ConnectedPoints, Slope, Donut, Histogram, Calendar, Boxes, Violins, Funnel, Radar, Marimekko, Hexagons}; ALL, has(Role), needs(Role), has_total()",
+  "ChartChoice::{Line, Area, StackedAreas, Bars, StackedBars, ShareBars, HorizontalBars, Points, ConnectedPoints, Slope, Donut, Histogram, Calendar, Boxes, Violins, Funnel, Radar, Marimekko, Hexagons}; ALL, has(Role), needs(Role), has_total(), totals()",
   "Role::{X, Y, Group, Size}", "Total::{Sum, Mean, Least, Most, Count}",
-  "Recipe { chart, x, y, group, size, total }, new(chart), column(Role), set_column(Role, Option<Id>), fitted(&table), suggested(&table), build(title, &table) -> Result<Built, RecipeGap>",
+  "Recipe { chart, x, y, group, size, first_end, total }, new(chart), column(Role), set_column(Role, Option<Id>), fitted(&table), suggested(&table), build(title, &table) -> Result<Built, RecipeGap>",
   "Built { chart: BuiltChart, left_out }", "BuiltChart::{Core(ChartSpec), Statistical(StatSpec), Special(SpecialSpec), Donut { title, parts: Vec<SharePart> }, Calendar { title, days: DayValues }, Slope { title, ends: [String; 2], changes: Vec<BuiltChange> }}",
   "BuiltChange { id, title, before, after, marked }",
-  "RecipeGap::{Needs(Role), Unfit(Role), TooMany { role, count, limit }, TooFew { role, count, least }, Empty, Refused(ModelError)}",
+  "RecipeGap::{Needs(Role), Unfit(Role), TooMany { role, count, limit }, TooFew { role, count, least }, TooLong { days, limit }, Empty, Refused(ModelError)}",
 ]
-stored = "with the feature serde: Recipe as { version = 1, chart, x, y, group, size (left out when there is none), total }"
+stored = "with the feature serde: Recipe as { version = 1, chart, x, y, group, size, first_end, total }; size and first_end are left out when there is none"
 
 [errors]
 codes = ["duplicate_id", "limit_exceeded", "invalid_domain"]

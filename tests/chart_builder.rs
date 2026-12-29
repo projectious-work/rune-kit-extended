@@ -130,11 +130,16 @@ fn every_kind_is_chosen_and_shows_its_own_choices() {
         choose(&mut rt, "kind", &at.to_string());
         assert_eq!(rt.state.builder.recipe().chart, chart);
         if chart == ChartChoice::Slope {
-            // The first groups are four regions, and a line has two ends.
+            // The column with two names is taken; a line has no more ends.
+            choose(&mut rt, "group", "/region");
             assert!(tree(&mut rt).contains("Before and after: 4 different values are too many"));
-            rt.state.builder.set_table(two_years());
-            settle(&mut rt);
-            choose(&mut rt, "y", "/amount");
+            assert!(rt.presented("builder/first-end-trigger").is_none());
+            choose(&mut rt, "group", "/quarter");
+            choose(&mut rt, "first-end", "1");
+            let Ok(BuiltChart::Slope { ends, .. }) = rt.state.builder.chart() else {
+                panic!()
+            };
+            assert_eq!(*ends, ["Quarter 2", "Quarter 1"].map(String::from));
         }
         assert!(rt.state.builder.chart().is_ok(), "{chart:?}");
         let there = |rt: &mut Runtime<App>, part: &str| {

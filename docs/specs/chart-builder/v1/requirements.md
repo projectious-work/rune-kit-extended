@@ -15,10 +15,15 @@ Normative, *EARS* style. IDs `CBU-NNN` are unique in this slug and never reused.
 - **CBU-004** Rows with the same place and series SHALL become one value: their sum, mean, smallest, largest or
   count. Rows whose place or value is missing or not finite SHALL be left out, and the builder SHALL say how many.
 - **CBU-005** More than 60 places or 12 series SHALL give `TooMany`, and fewer than 3 axes of a radar chart
-  `TooFew`, each with the number, instead of a picture that nobody can read. A slope chart needs exactly two ends,
-  and a calendar takes at most 1,830 days.
+  `TooFew`, each with the number, instead of a picture that nobody can read. A slope chart needs exactly two ends.
+  More than 1,830 days from the first to the last day of a calendar SHALL give `TooLong`. A value too large for a
+  number SHALL give `Refused` and never a missing part.
 - **CBU-006** Points MAY take a third column of numbers for their size, which makes them bubbles. A calendar SHALL
   take times only, each on its day in UTC. In a slope chart the five lines that change the most SHALL stand out.
+- **CBU-007** The ends of a slope chart SHALL stand in the order of their numbers where both names are numbers, such
+  as years, and else as the rows have them. The user SHALL be able to choose which name stands first.
+- **CBU-008** A donut, bars of shares and a Marimekko chart show parts of a whole. They SHALL offer only sum and
+  count.
 
 ## Component
 
