@@ -42,3 +42,10 @@ title = "The settings in the dark"
 caption = "Appearance, theme, size and movement."
 alt = "The settings of the gallery in the dark appearance: appearance, theme, size and less motion below each other."
 file = "design/settings.png"
+
+[[view]]
+kind = "screen"
+title = "A plan on the narrowest phone"
+caption = "At 360 points the buttons wrap and the plan stays below them."
+alt = "The page Plan on a phone 360 points wide: the buttons for the scale and for changes stand in four lines, the bars of the plan below them."
+file = "design/plan-360.png"

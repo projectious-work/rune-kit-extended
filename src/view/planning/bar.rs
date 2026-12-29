@@ -91,14 +91,13 @@ pub(super) fn edit_line<S: 'static>(link: &Link<S>, state: &GanttState, kit: &Ki
     let said = text(preview.unwrap_or_else(|| messages.gantt_edit_keys.clone()))
         .key(format!("{}/preview", state.key))
         .font(caption(kit))
-        .color(color)
-        .grow(1.0);
+        .color(color);
     let said = if kit.touch_controls() {
         // A finger needs large buttons, which leave no room beside them.
         said.w_full().wrap()
     } else {
         // Where the buttons leave less, the line wraps and the text has one of its own.
-        said.truncate().min_w(HINT_ROWS * layout.size.row)
+        said.grow(1.0).truncate().min_w(HINT_ROWS * layout.size.row)
     };
     // A drag keeps the buttons as they were, so that nothing moves under the pointer.
     let held = state.grab.is_some();

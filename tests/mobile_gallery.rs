@@ -202,6 +202,10 @@ fn mog010_the_narrowest_phone() {
             wide.extend(outside(&rt, *page, size.0));
             let name = format!("narrowest-{}", page.id());
             save(&mut rt, size, "mobile-gallery", &name);
+            if *page == Page::Planning {
+                let keys = rect(&rt, "gantt/preview");
+                assert!(keys[2] > size.0 * 0.8, "the keys stand in a line: {keys:?}");
+            }
         }
     }
     assert!(wide.is_empty(), "{}", wide.join("\n"));
