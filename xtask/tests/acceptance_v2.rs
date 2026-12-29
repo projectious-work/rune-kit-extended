@@ -42,12 +42,13 @@ const FAST: [&str; 11] = [
 ];
 
 /// What the copy holds. `upstream` and `trial` exist only once their features are built.
-const COPIED: [&str; 11] = [
+const COPIED: [&str; 12] = [
     "Cargo.toml",
     "Cargo.lock",
     "rust-toolchain.toml",
     "clippy.toml",
     ".cargo",
+    "crates",
     "src",
     "scripts",
     "docs",
