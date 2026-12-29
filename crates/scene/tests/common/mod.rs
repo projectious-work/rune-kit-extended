@@ -4,9 +4,10 @@
 
 use rune_kit_extended::rune::compose::{Compositor, EffectRegistry, Frame, StatelessCompositor};
 use rune_kit_extended::rune::image::encode_png_rgba8;
+use rune_kit_extended::rune::render::cpu_boot::{CpuPainter, Scene, Target};
 use rune_kit_extended::rune::render::{Gpu, OFFSCREEN_FORMAT, Offscreen, Renderer};
 use rune_kit_extended::rune::{Cx, El, Env, Runtime};
-use rune_kit_extended_scene::Stage;
+use rune_kit_extended_scene::{SCENE_MARK, Stage};
 
 /// Draws an app on the GPU. Without a GPU there is none.
 pub struct Window<S: 'static> {
@@ -126,4 +127,31 @@ pub fn sharp() -> f32 {
     } else {
         1.0
     }
+}
+
+/// The last frame, painted on the processor; gives the pixels as RGBA.
+pub fn paint_on_cpu<S: 'static>(
+    rt: &Runtime<S>,
+    painters: &mut EffectRegistry,
+    (width, height): (u32, u32),
+) -> Vec<u8> {
+    let mut pixels = vec![0; (width * height * 4) as usize];
+    let clear = [1.0; 4];
+    let size = (width, height);
+    let scene = Scene::new(&rt.instances, &rt.text.atlas, &rt.images, size, clear);
+    let painter = painters.painters.get_mut(&SCENE_MARK).unwrap();
+    assert!(painter.supports_cpu());
+    let mut target = Target::new(&mut pixels, width, height);
+    let mut calls = 0;
+    CpuPainter::new(1)
+        .paint_with(&scene, &mut target, &mut |site| {
+            calls += 1;
+            painter.draw_cpu(site);
+        })
+        .unwrap();
+    assert!(calls > 0, "the scene has a place");
+    for pixel in pixels.chunks_mut(4) {
+        pixel.swap(0, 2);
+    }
+    pixels
 }

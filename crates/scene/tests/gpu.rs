@@ -299,3 +299,20 @@ fn scv022_the_grid_does_not_shine_through_what_stands_above_it() {
         .count();
     assert_eq!(wrong, 0, "pixels of the grid on the boxes");
 }
+
+#[test]
+fn scv003_the_graphics_card_paints_a_scene_only_when_it_changed() {
+    let Some(mut window) = window(app(false), solid_view, (480, 400)) else {
+        return;
+    };
+    window.settled();
+    let before = window.rt.state.stage.painted();
+    assert!(before > 0, "nothing painted");
+    for _ in 0..5 {
+        window.frame();
+    }
+    assert_eq!(window.rt.state.stage.painted(), before, "the same picture");
+    window.rt.state.solid = Scene3::new(Vec::new()).unwrap();
+    window.settled();
+    assert!(window.rt.state.stage.painted() > before, "a new picture");
+}
