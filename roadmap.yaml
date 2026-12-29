@@ -350,7 +350,7 @@ groups:
       - id: F-61
         title: Gallery on the documentation site
         summary: Visitors can try the gallery in their browser from the documentation site, without building or downloading it.
-        status: planned
+        status: in_progress
         target: "v0.3.0"
         specs: [gallery-on-site@v1]
         dependencies: [F-44]
