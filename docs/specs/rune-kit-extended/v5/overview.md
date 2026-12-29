@@ -69,6 +69,7 @@ areas editors, files and media, maps, assistant, operations and host adapters. S
 
 ## Assumptions and dependencies
 
+- `compatibility-record@v3`, which lets a mobile configuration become supported.
 - Rune keeps its native iOS and Android hosts.
 - The owner has a phone or tablet to run the gallery on; until then mobile stays investigated.
 - Renderers for PDF and office files come from the host.

@@ -29,7 +29,7 @@ planning = { rune_kit = ["menu", "table"] }
 document-view = { rune_kit = ["markdown", "menu"] }
 diagrams = { rune_kit = ["menu", "mermaid", "node-graph", "zoom-pan"] }
 embeds = { rune_kit = ["markdown", "menu", "table"] }
-export = { rune_kit = [] }
+export = { rune_kit = ["menu"] }
 charts-special = { rune_kit = ["menu"] }
 special-inputs = { rune_kit = ["menu"] }
 mobile = { rune_kit = ["menu", "swipe-row", "wheel-picker"] }
@@ -42,7 +42,7 @@ editors = { rune_kit = ["code-editor", "markdown", "menu"] }
 viewers = { rune_kit = ["media-viewer", "menu", "zoom-pan"] }
 notices = { rune_kit = ["menu"] }
 assistant = { rune_kit = ["markdown", "menu"] }
-operations = { rune_kit = ["ansi-log", "menu", "table"] }
+operations = { rune_kit = ["menu"] }
 stories = { rune_kit = [] }
 theme-projectious = { rune_kit = [] }
 themes = { rune_kit = [] }
@@ -149,3 +149,33 @@ date = 2026-12-25
 version = "0.1.0"
 host = "Linux cloud container, x86_64"
 note = "the gallery example was built; every page also opened in headless Chromium"
+
+[[platform]]
+target = "aarch64-apple-ios"
+os = "iOS"
+architecture = "aarch64"
+graphics = "Metal"
+rune_features = []
+tier = "investigated"
+level = "build"
+result = "passed"
+linked = false
+date = 2026-12-29
+version = "0.1.0"
+host = "Linux cloud container, x86_64"
+note = "type check only; never run on a device"
+
+[[platform]]
+target = "aarch64-linux-android"
+os = "Android"
+architecture = "aarch64"
+graphics = "Vulkan"
+rune_features = []
+tier = "investigated"
+level = "build"
+result = "passed"
+linked = false
+date = 2026-12-29
+version = "0.1.0"
+host = "Linux cloud container, x86_64"
+note = "type check only; never run on a device"

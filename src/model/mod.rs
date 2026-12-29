@@ -10,7 +10,7 @@ pub mod editor;
 pub mod embed;
 #[cfg(feature = "exchange")]
 pub mod exchange;
-#[cfg(any(feature = "data-grid", feature = "exchange", feature = "export"))]
+#[cfg(any(feature = "data-grid", feature = "export"))]
 pub mod export;
 #[cfg(feature = "patterns")]
 pub mod form;

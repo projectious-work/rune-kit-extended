@@ -32,7 +32,7 @@ pub struct Host(pub String);
 
 /// The operating system of a triple, as far as the rules tell them apart.
 fn os(triple: &str) -> &'static str {
-    if triple.contains("-linux-") {
+    if triple.contains("-linux-") && !triple.ends_with("-android") {
         "linux"
     } else if triple.ends_with("-apple-darwin") {
         "macos"
@@ -94,6 +94,10 @@ mod tests {
         assert_eq!(runs(mac, "x86_64-unknown-linux-gnu"), ["check"]);
         assert_eq!(runs("x86_64-apple-darwin", mac), ["check", "build"]);
         assert_eq!(runs(mac, WEB), ["check", "build"]);
+        assert_eq!(
+            runs("x86_64-unknown-linux-gnu", "aarch64-linux-android"),
+            ["check"]
+        );
         let windows = "x86_64-pc-windows-msvc";
         assert_eq!(runs(windows, windows), all);
         assert_eq!(runs("aarch64-pc-windows-msvc", windows), ["check"]);

@@ -35,7 +35,7 @@ id = "rune-kit-extended"
 package = "rune-kit-extended"
 released = "Git tag"
 purpose = "models, algorithms, Rune components, tokens, rendering and the story catalogue"
-may_depend_on = ["rune", "rune-kit", "jiff", "png", "serde", "serde_json", "thiserror"]
+may_depend_on = ["rune", "rune-kit", "jiff", "miniz_oxide", "png", "roxmltree", "serde", "serde_json", "thiserror"]
 dev_dependencies = ["rune-headless", "serde_json", "procwatch (from the Rune repository, not on wasm32)", "web-sys (only on wasm32)"]
 
 # Packages for scenes and simulation (RKA-086 to RKA-090; ADR-0008). They do not exist before the roadmap
@@ -66,7 +66,7 @@ uses_rune = false
 id = "model"
 modules = "model.*"
 path = "src/model/"
-may_use = ["jiff", "serde", "serde_json", "thiserror"]
+may_use = ["jiff", "miniz_oxide", "roxmltree", "serde", "serde_json", "thiserror"]
 
 [[layer]]
 id = "view"
@@ -194,12 +194,13 @@ optional_depends_on = ["view.export", "model.plot", "view.render", "model.chart"
 id = "view.charts"
 provides = ["ChartView", "ChartState", "ChartEvent", "Sparkline"]
 depends_on = ["model.base", "model.time", "model.plot", "model.chart", "view.tokens", "view.messages", "view.render", "view.patterns"]
-optional_depends_on = ["view.export", "model.graph"]
+optional_depends_on = ["view.export", "model.export", "model.graph"]
 
 [[module]]
 id = "view.planning"
 provides = ["GanttView", "RoadmapView", "CalendarView", "ResourceView", "their state and event types"]
 depends_on = ["model.base", "model.time", "model.plot", "model.plan", "view.tokens", "view.messages", "view.render", "view.patterns"]
+optional_depends_on = ["model.schedule"]
 
 [[module]]
 id = "view.document"
@@ -215,7 +216,7 @@ optional_depends_on = ["model.time", "model.plot", "model.graph", "view.render"]
 [[module]]
 id = "view.export"
 provides = ["export actions: delimited text, PNG capture through Rune"]
-depends_on = ["model.base", "model.export", "view.messages"]
+depends_on = ["model.base", "model.export", "view.messages", "view.tokens", "view.patterns"]
 
 [[module]]
 id = "view.workbench"
@@ -257,7 +258,7 @@ depends_on = ["model.base"]
 [[module]]
 id = "model.log"
 provides = ["log lines, levels, filter and search"]
-depends_on = ["model.base", "model.time"]
+depends_on = ["model.base", "model.form"]
 
 [[module]]
 id = "model.viewers"
@@ -315,18 +316,19 @@ depends_on = ["model.base", "model.time", "view.tokens", "view.messages", "view.
 [[module]]
 id = "view.assistant"
 provides = ["conversation with an AI service of the host: answers, sources, steps, attached files, approvals"]
-depends_on = ["model.base", "view.tokens", "view.messages", "view.patterns", "view.document"]
+depends_on = ["model.base", "model.form", "view.tokens", "view.messages", "view.patterns", "view.document"]
 
 [[module]]
 id = "view.operations"
 provides = ["log view", "catalog of resources"]
-depends_on = ["model.base", "model.time", "model.log", "model.grid", "view.tokens", "view.messages", "view.patterns", "view.grid"]
+depends_on = ["model.base", "model.log", "view.tokens", "view.messages", "view.patterns"]
 optional_depends_on = ["model.graph", "view.graph"]
 
 [[module]]
 id = "view.print"
 provides = ["pages of tables, plans and reports for printing"]
 depends_on = ["model.base", "model.export", "view.tokens", "view.messages", "view.patterns", "view.export"]
+optional_depends_on = ["model.time", "model.grid", "model.plan", "model.plot", "model.chart", "view.render", "view.document", "view.charts", "view.grid", "view.planning"]
 
 # --- Cargo features of the crate (RKA-007) ---
 
@@ -403,10 +405,11 @@ rune_kit_features = []
 
 [[feature]]
 name = "export"
-enables = []
+enables = ["patterns"]
 modules = ["model.export", "view.export"]
 rune_kit_features = []
-effect = "file export actions (CSV, TSV, PNG) in the grid and in charts, where those features are enabled; copy and paste in the grid work without it"
+dependencies = ["miniz_oxide"]
+effect = "file export actions (CSV, TSV, XLSX, PNG) in the grid and in charts, where those features are enabled; copy and paste in the grid work without it"
 
 [[feature]]
 name = "charts-special"
@@ -450,9 +453,10 @@ rune_kit_features = []
 
 [[feature]]
 name = "exchange"
-enables = ["planning"]
-modules = ["model.export", "model.exchange"]
+enables = ["planning", "export"]
+modules = ["model.exchange"]
 rune_kit_features = []
+dependencies = ["roxmltree"]
 
 [[feature]]
 name = "print"
@@ -486,9 +490,9 @@ rune_kit_features = []
 
 [[feature]]
 name = "operations"
-enables = ["data-grid"]
+enables = ["patterns"]
 modules = ["model.log", "view.operations"]
-rune_kit_features = ["ansi-log"]
+rune_kit_features = []
 
 [[feature]]
 name = "stories"
@@ -636,6 +640,15 @@ triple = "wasm32-unknown-unknown"
 host = "Linux"
 command = "cargo build --all-features --target wasm32-unknown-unknown"
 browsers = "current stable Chrome, Edge, Firefox and Safari; WebGPU, or Rune's CPU renderer without it"
+
+[[target]]
+triple = "aarch64-apple-ios"
+host = "Linux (check) or macOS (build)"
+command = "cargo check --all-features --target aarch64-apple-ios"
+[[target]]
+triple = "aarch64-linux-android"
+host = "Linux (check)"
+command = "cargo check --all-features --target aarch64-linux-android"
 
 # --- Delimited text (RKA-059) ---
 
