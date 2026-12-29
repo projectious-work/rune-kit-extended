@@ -18,6 +18,7 @@ mod data;
 mod dates;
 mod delivery;
 mod diagrams;
+mod graphs;
 mod inputs;
 mod inspector;
 mod kit;
@@ -150,6 +151,7 @@ pub struct Gallery {
     shares: Option<shares::Shares>,
     inputs: inputs::Inputs,
     diagrams: diagrams::Diagrams,
+    graphs: graphs::Graphs,
     planning: planning::Planning,
     workbench: Option<Workbench>,
     benches: Benches,
@@ -210,6 +212,7 @@ impl Gallery {
             shares: shares::Shares::new(),
             inputs: inputs::Inputs::new(),
             diagrams: diagrams::Diagrams::new(),
+            graphs: graphs::Graphs::default(),
             workbench: Workbench::new(),
             benches,
             standard: standard_components::state(),
@@ -277,6 +280,7 @@ impl Gallery {
         if page != self.page {
             self.page = page;
             self.planning.show(page);
+            self.graphs.open(page);
             if page == Page::Network
                 && let (Some(network), Some(project)) = (&mut self.network, self.benches.project())
             {
