@@ -133,12 +133,11 @@ impl Dots<'_> {
             self.selected.into_iter().for_each(&mut mark);
         } else if let Some(found) = self.found.filter(|f| !f.is_empty()) {
             found.iter().copied().for_each(&mut mark);
-        } else if let Some(group) = self.group {
+        } else {
+            let group = self.group?;
             (0..self.network.nodes().len())
                 .filter(|&at| self.network.group_of(at) == Some(group))
                 .for_each(&mut mark);
-        } else {
-            return None;
         }
         Some(bright)
     }

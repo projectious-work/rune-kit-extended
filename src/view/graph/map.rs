@@ -2,7 +2,7 @@
 
 use std::rc::Rc;
 
-use rune::{El, Key, KeyEvent, LiveRegion, TextEdit, Tx, TxHandler, col, el, row, text};
+use rune::{El, Key, KeyEvent, LiveRegion, TextEdit, Tx, TxHandler, col, row, text};
 use rune_kit::{Button, ButtonVariant, Kit, TextInput};
 
 use super::board::{self, Board, Reach, Tap};
@@ -544,7 +544,7 @@ fn list<S: 'static>(state: &NetworkMapState, hands: &Hands<S>, kit: &Kit) -> El 
 
 /// A network without a pane and without handlers, for the stories.
 #[cfg(feature = "stories")]
-pub(in crate::view) fn story_map(state: &NetworkMapState, viewport: [f32; 2], kit: &Kit) -> El {
+pub(super) fn story_map(state: &NetworkMapState, viewport: [f32; 2], kit: &Kit) -> El {
     let padding = measures(kit).space.section;
     state
         .board
@@ -560,5 +560,9 @@ pub(in crate::view) fn story_map(state: &NetworkMapState, viewport: [f32; 2], ki
         found: None,
         kit,
     };
-    el().size(viewport[0], viewport[1]).children(dots.build())
+    rune::el()
+        .role("figure")
+        .label(state.summary(&kit.ext::<GraphMessages>()))
+        .size(viewport[0], viewport[1])
+        .children(dots.build())
 }

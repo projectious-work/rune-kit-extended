@@ -25,6 +25,8 @@ mod pane;
 mod parts;
 mod picture;
 mod routes;
+#[cfg(all(feature = "stories", feature = "node-editor"))]
+pub(in crate::view) mod samples;
 #[cfg(feature = "node-editor")]
 mod systems;
 #[cfg(feature = "node-editor")]
@@ -45,7 +47,3 @@ pub use topology::{TopologyEvent, TopologySelection, TopologyState, TopologyView
 pub use tree::{TreeDiagramEvent, TreeDiagramState, TreeDiagramView};
 #[cfg(feature = "stories")]
 pub(in crate::view) use {diagram::story_diagram, network::story_graph};
-#[cfg(all(feature = "stories", feature = "node-editor"))]
-pub(in crate::view) use {
-    map::story_map, parts::story_parts, topology::story_topology, tree::story_tree,
-};

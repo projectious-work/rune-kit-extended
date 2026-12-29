@@ -50,7 +50,7 @@ fn over_each_other(sizes: &[[f32; 2]], done: &Arranged) -> usize {
 }
 
 #[test]
-fn nwl_no_node_lies_over_another_and_none_is_lost() {
+fn nwl_010_no_node_lies_over_another_and_none_is_lost() {
     for how in ALL {
         for seed in 0..60 {
             let (sizes, links) = some_graph(seed);
@@ -70,7 +70,7 @@ fn nwl_no_node_lies_over_another_and_none_is_lost() {
 }
 
 #[test]
-fn nwl_links_lead_to_later_layers_and_lines_pass_beside_the_nodes() {
+fn nwl_011_links_lead_to_later_layers_and_lines_pass_beside_the_nodes() {
     for seed in 0..60 {
         let (sizes, mut links) = some_graph(seed);
         // Without cycles every link leads on.
@@ -91,7 +91,7 @@ fn nwl_links_lead_to_later_layers_and_lines_pass_beside_the_nodes() {
 }
 
 #[test]
-fn nwl_a_chain_is_straight_and_a_cross_is_undone() {
+fn nwl_012_a_chain_is_straight_and_a_cross_is_undone() {
     let sizes = vec![[80.0, 40.0]; 4];
     let how = Arrangement::Layers(Direction::Down);
     let chain = arrange(how, &sizes, &[[0, 1], [1, 2], [2, 3]], GAP).unwrap();
@@ -106,7 +106,7 @@ fn nwl_a_chain_is_straight_and_a_cross_is_undone() {
 }
 
 #[test]
-fn nwl_forces_bring_together_what_is_linked() {
+fn nwl_013_forces_bring_together_what_is_linked() {
     // Two groups of ten with every link inside, and one link between them.
     let mut links = vec![[0, 10]];
     for group in [0, 10] {
@@ -129,7 +129,7 @@ fn nwl_forces_bring_together_what_is_linked() {
 }
 
 #[test]
-fn nwl_bad_input_is_refused() {
+fn nwl_014_bad_input_is_refused() {
     let how = Arrangement::Forces;
     let error = |sizes: &[[f32; 2]], links: &[[usize; 2]], gap| {
         arrange(how, sizes, links, gap).err().map(|e| e.code())
@@ -152,7 +152,7 @@ fn nwl_bad_input_is_refused() {
 }
 
 #[test]
-fn nwl_a_large_graph_is_arranged_in_steps() {
+fn nwl_015_a_large_graph_is_arranged_in_steps() {
     let mut dice = Dice(7);
     let sizes = vec![[8.0, 8.0]; 2_000];
     let links: Vec<_> = (1..2_000).map(|n| [n, dice.below(n)]).collect();
@@ -167,7 +167,7 @@ fn nwl_a_large_graph_is_arranged_in_steps() {
 }
 
 #[test]
-fn nwl_hostile_shapes_come_to_an_end() {
+fn nwl_016_hostile_shapes_come_to_an_end() {
     // A long chain, a star and many links between the same nodes.
     let chain: Vec<_> = (1..10_000).map(|n| [n - 1, n]).collect();
     let star: Vec<_> = (1..10_000).map(|n| [0, n]).collect();

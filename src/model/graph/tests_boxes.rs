@@ -21,7 +21,7 @@ fn next(seed: &mut u64) -> usize {
 fn made(seed: &mut u64, groups: usize, systems: usize, links: usize) -> Topology {
     let all = (0..groups).map(|g| {
         let group = SystemGroup::new(format!("g{g}"), format!("Group {g}"));
-        if g > 0 && next(seed) % 3 > 0 {
+        if g > 0 && !next(seed).is_multiple_of(3) {
             group.within(format!("g{}", next(seed) % g))
         } else {
             group
@@ -32,7 +32,7 @@ fn made(seed: &mut u64, groups: usize, systems: usize, links: usize) -> Topology
         .map(|s| {
             let health = Health::ALL[(next(seed) % 9).min(3)];
             let system = System::new(format!("s{s}"), format!("System {s}"), health);
-            if groups > 0 && next(seed) % 6 > 0 {
+            if groups > 0 && !next(seed).is_multiple_of(6) {
                 system.within(format!("g{}", next(seed) % groups))
             } else {
                 system

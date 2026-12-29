@@ -1,9 +1,10 @@
 //! Places in layers, so that as many links as possible lead the same way (after Sugiyama).
 //!
-//! 1. Links that close a cycle are read backwards. 2. Each node goes to the layer after the last of
-//! those before it. 3. A link over several layers gets a stop in each. 4. The order within the layers is
-//! improved to and fro, and the one with the fewest crossings stays. 5. Within that order each stands as
-//! near to the middle of its neighbours as the room allows.
+//! 1. Links that close a cycle are read backwards.
+//! 2. Each node goes to the layer after the last of those before it.
+//! 3. A link over several layers gets a stop in each.
+//! 4. The order within the layers is improved to and fro, and the one with the fewest crossings stays.
+//! 5. Within that order each stands as near to the middle of its neighbours as the room allows.
 
 use super::arrange::{Direction, Part};
 
@@ -134,7 +135,7 @@ fn crossings(sheet: &Sheet, place: &[usize]) -> usize {
             let mut at = end + 1;
             while at < sums.len() {
                 sums[at] += 1;
-                at += at & at.wrapping_neg();
+                at += at.isolate_lowest_one();
             }
         }
     }

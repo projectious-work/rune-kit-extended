@@ -10,7 +10,7 @@ use rune_kit_extended::view::graph::{NodeEditorEvent, NodeEditorState, NodeEdito
 
 use super::{
     App, PHONE, WINDOW, click, drag, pictures, press, press_with, rect, run, settle, shows, spoken,
-    tap, typed, within,
+    tap, within,
 };
 
 struct Own {

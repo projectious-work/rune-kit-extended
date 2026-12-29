@@ -615,7 +615,7 @@ impl<S: 'static> TreeDiagramView<S> {
 
 /// A tree without a pane and without handlers, for the stories.
 #[cfg(feature = "stories")]
-pub(in crate::view) fn story_tree(state: &TreeDiagramState, viewport: [f32; 2], kit: &Kit) -> El {
+pub(super) fn story_tree(state: &TreeDiagramState, viewport: [f32; 2], kit: &Kit) -> El {
     let card = branches::card_size(kit);
     let places = state.places(card, kit);
     state.look(&places, card, viewport, kit);

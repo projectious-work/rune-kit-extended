@@ -215,10 +215,10 @@ impl Forces {
 
     fn overlap(&self, part: &Part, a: usize, b: usize) -> Option<[f64; 2]> {
         let mut over = [0.0; 2];
-        for i in 0..2 {
+        for (i, over) in over.iter_mut().enumerate() {
             let room = f64::from(part.sizes[a][i] + part.sizes[b][i]) / 2.0 + self.gap[i] / 2.0;
-            over[i] = room - (self.at[a][i] - self.at[b][i]).abs();
-            if over[i] <= 1e-6 {
+            *over = room - (self.at[a][i] - self.at[b][i]).abs();
+            if *over <= 1e-6 {
                 return None;
             }
         }

@@ -15,7 +15,7 @@ use crate::view::tokens::{GraphTokens, Measures, caption, measures};
 pub(super) struct CardSizes {
     width: f32,
     head: f32,
-    /// The height of a row with a port on each side.
+    /// The height of a row with a port on each side. The ports stand apart at half the size too.
     port: f32,
     foot: f32,
 }
@@ -25,7 +25,7 @@ impl CardSizes {
         CardSizes {
             width: layout.size.touch * 5.0,
             head: layout.size.row * 1.6,
-            port: layout.size.row.max(layout.target),
+            port: layout.size.row.max(layout.target) + layout.space.related * 2.0,
             foot: layout.space.control,
         }
     }
@@ -183,7 +183,7 @@ pub(super) fn card(node: &GraphNode, selected: bool, kit: &Kit) -> El {
 
 /// The cards of a graph where they stand, without handlers, for the stories.
 #[cfg(feature = "stories")]
-pub(in crate::view) fn story_parts(flow: &Flow, selected: &Id, kit: &Kit) -> El {
+pub(super) fn story_parts(flow: &Flow, selected: &Id, kit: &Kit) -> El {
     let sizes = CardSizes::of(&measures(kit));
     let cards = flow.nodes().map(|n| {
         let shown = node(flow, n, sizes);

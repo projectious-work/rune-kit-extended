@@ -263,8 +263,7 @@ impl Board {
         // Whether something lies outside; rounding must not count.
         let [_, _, w, h] = self.zoom.content_rect();
         let [across, down] = self.zoom.geom().viewport;
-        self.overview
-            .unwrap_or_else(|| room && (w > across || h > down))
+        self.overview.unwrap_or(room && (w > across || h > down))
     }
 
     /// Shows the overview map, hides it, or leaves it to the room and the scale.

@@ -57,7 +57,7 @@ fn trd_010_cards_stand_over_the_middle_of_those_below_and_never_over_each_other(
     let mut seed = 5;
     for count in 1..120 {
         let parents: Vec<_> = (0..count)
-            .map(|at| (at > 0 && next(&mut seed) % 9 > 0).then(|| next(&mut seed) % at))
+            .map(|at| (at > 0 && !next(&mut seed).is_multiple_of(9)).then(|| next(&mut seed) % at))
             .collect();
         let tree = tree(&parents);
         for direction in [Direction::Down, Direction::Right] {

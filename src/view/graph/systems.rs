@@ -216,7 +216,7 @@ impl Systems<'_> {
 
     fn group(&self, at: usize, place: [f32; 4], layout: &Measures, tokens: &GraphTokens) -> El {
         let side = Systems::button_size(layout);
-        let fill = if self.topology.parts().level(at) % 2 == 0 {
+        let fill = if self.topology.parts().level(at).is_multiple_of(2) {
             tokens.group_bg
         } else {
             self.kit.c.bg_base

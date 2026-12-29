@@ -283,7 +283,9 @@ impl TopologyState {
                 .ends(at)
                 .filter(|_| link.health().is_problem())
             {
-                ends.map(|end| shown[end] = true);
+                for end in ends {
+                    shown[end] = true;
+                }
             }
         }
         let boxes = self
@@ -348,10 +350,21 @@ impl TopologyState {
         }
     }
 
+    /// The place of the system that needs a look most, or of the closed group around it.
+    fn worst_place(&self, boxes: &Boxes) -> Option<[f32; 4]> {
+        let whole = |at: usize| !self.topology.is_group(at) || self.folded[at];
+        Health::ALL.iter().filter(|h| h.is_problem()).find_map(|h| {
+            let mut all = boxes.boxes().iter();
+            all.find(|(at, _)| whole(*at) && self.topology.health(*at) == *h)
+                .map(|(_, place)| *place)
+        })
+    }
+
     /// Takes the sizes of this build. A large drawing starts large enough to read.
     fn look(&self, boxes: &Boxes, viewport: [f32; 2], kit: &Kit) {
         let first = boxes.boxes().first().map_or([0.0; 4], |(_, place)| *place);
         let aim = self.aim.and_then(|pick| self.room_of(pick));
+        let aim = aim.or_else(|| self.worst_place(boxes));
         let toward = match aim {
             Some([x, y, w, h]) => [x + w / 2.0, y + h / 2.0],
             None => [0.0, first[1] + first[3] / 2.0],
@@ -963,7 +976,7 @@ fn list<S: 'static>(state: &TopologyState, hands: &Hands<S>, kit: &Kit) -> El {
 
 /// A topology without a pane and without handlers, for the stories.
 #[cfg(feature = "stories")]
-pub(in crate::view) fn story_topology(state: &TopologyState, viewport: [f32; 2], kit: &Kit) -> El {
+pub(super) fn story_topology(state: &TopologyState, viewport: [f32; 2], kit: &Kit) -> El {
     let boxes = state.boxes(kit);
     state.look(&boxes, viewport, kit);
     let words = kit.ext::<GraphMessages>();

@@ -9,6 +9,8 @@ use rune_kit::Kit;
 mod design;
 #[cfg(feature = "diagrams")]
 mod diagrams;
+#[cfg(feature = "node-editor")]
+mod graphs;
 #[cfg(feature = "patterns")]
 mod patterns;
 #[cfg(feature = "planning")]
