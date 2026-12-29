@@ -50,7 +50,7 @@ static RINGS: Icon = Icon {
 
 /// What a button of the toolbar does.
 #[derive(Clone, Copy)]
-pub(super) enum Tool {
+pub(in crate::view) enum Tool {
     ZoomIn,
     ZoomOut,
     All,
@@ -81,7 +81,7 @@ impl Tool {
 
 /// A button of the toolbar of the chart `chart`; without `live` it does nothing. A toggle has the
 /// state `pressed`.
-pub(super) fn tool<S: 'static>(
+pub(in crate::view) fn tool<S: 'static>(
     kit: &Kit,
     chart: &str,
     tool: Tool,
@@ -112,7 +112,7 @@ pub(super) fn tool<S: 'static>(
 }
 
 /// The toolbar with its buttons.
-pub(super) fn bar(kit: &Kit, chart: &str, buttons: Vec<El>) -> El {
+pub(in crate::view) fn bar(kit: &Kit, chart: &str, buttons: Vec<El>) -> El {
     row()
         .key(format!("{chart}/toolbar"))
         .role("toolbar")
@@ -126,7 +126,12 @@ pub(super) fn bar(kit: &Kit, chart: &str, buttons: Vec<El>) -> El {
 }
 
 /// Title and toolbar in one line; where both do not fit, the toolbar goes below the title.
-pub(super) fn head(kit: &Kit, chart: &str, title: Option<&str>, bar: Option<El>) -> Option<El> {
+pub(in crate::view) fn head(
+    kit: &Kit,
+    chart: &str,
+    title: Option<&str>,
+    bar: Option<El>,
+) -> Option<El> {
     let title = title.filter(|t| !t.is_empty()).map(|title| {
         text(title.to_string())
             .key(format!("{chart}/title"))

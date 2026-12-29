@@ -14,7 +14,7 @@ pub(crate) fn measure(kit: &Kit, text: &str) -> (f32, f32) {
 }
 
 /// The same for a name, which stands out from the values beside it.
-#[cfg(feature = "charts-network")]
+#[cfg(any(feature = "charts-network", feature = "maps"))]
 pub(crate) fn measure_name(kit: &Kit, text: &str) -> (f32, f32) {
     rune::text::measure(text, &[], crate::view::tokens::overline(kit), None)
 }

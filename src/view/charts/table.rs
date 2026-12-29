@@ -36,7 +36,7 @@ fn cell(kit: &Kit, role: &'static str, name: String, shown: String, first: bool)
 }
 
 /// The row of column headers.
-pub(super) fn header_row(kit: &Kit, key: &str, titles: Vec<String>) -> El {
+pub(in crate::view) fn header_row(kit: &Kit, key: &str, titles: Vec<String>) -> El {
     let layout = measures(kit);
     let cells = titles
         .into_iter()
@@ -53,7 +53,7 @@ pub(super) fn header_row(kit: &Kit, key: &str, titles: Vec<String>) -> El {
 }
 
 /// A row of values, each with its name for assistive technology and what it shows.
-pub(super) fn data_row(
+pub(in crate::view) fn data_row(
     kit: &Kit,
     key: &str,
     at: usize,
@@ -74,7 +74,7 @@ pub(super) fn data_row(
 }
 
 /// The table: the headers above `count` rows, of which only those in view are built.
-pub(super) fn frame<S: 'static>(
+pub(in crate::view) fn frame<S: 'static>(
     key: &str,
     label: String,
     header: El,

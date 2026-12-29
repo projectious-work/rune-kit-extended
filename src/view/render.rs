@@ -14,6 +14,8 @@ mod arrows;
 mod chart;
 mod input;
 mod labels;
+#[cfg(feature = "maps")]
+mod map;
 #[cfg(feature = "charts-network")]
 mod network;
 mod paint;
@@ -26,20 +28,23 @@ mod tests;
 
 #[cfg(feature = "planning")]
 pub(crate) use arrows::{Arrow, arrows};
-#[cfg(feature = "charts-network")]
+#[cfg(any(feature = "charts-network", feature = "maps"))]
 pub(crate) use chart::measure_name;
 #[cfg(feature = "charts-core")]
 pub(crate) use chart::{measure, sparkline_canvas, swatch};
 #[cfg(any(
     feature = "charts-financial",
     feature = "charts-network",
-    feature = "charts-statistical"
+    feature = "charts-statistical",
+    feature = "maps"
 ))]
 pub(crate) use labels::computed_text;
 #[cfg(feature = "charts-statistical")]
 pub(crate) use labels::tick_text;
 #[cfg(feature = "charts-core")]
 pub(crate) use labels::{instant_text, number_text};
+#[cfg(feature = "maps")]
+pub(crate) use map::{MapAreas, MapMark, map_drawing, map_input};
 #[cfg(feature = "charts-network")]
 pub(crate) use network::{Patch, patches, pointed};
 #[cfg(feature = "planning")]

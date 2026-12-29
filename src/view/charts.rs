@@ -62,6 +62,14 @@ pub(in crate::view) fn chart_summary(
     text::Formats::default().summary(messages, state.spec(), state.summary())
 }
 
+/// The head, the card and the table of a chart, for maps, which look and work like charts.
+#[cfg(feature = "maps")]
+pub(in crate::view) mod shared {
+    pub(in crate::view) use super::head::{Tool, bar, head, tool};
+    pub(in crate::view) use super::parts::{beside, card};
+    pub(in crate::view) use super::table::{data_row, frame, header_row};
+}
+
 pub use chart::ChartView;
 #[cfg(all(feature = "stories", feature = "charts-statistical"))]
 pub(in crate::view) use delivery::story_delivery;

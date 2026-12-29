@@ -20,6 +20,8 @@ mod document;
 mod graph;
 #[cfg(feature = "data-grid")]
 mod grid;
+#[cfg(feature = "maps")]
+mod map;
 #[cfg(feature = "patterns")]
 mod patterns;
 #[cfg(any(
@@ -39,7 +41,7 @@ mod planning;
     feature = "viewers"
 ))]
 pub use chart::ChartTokens;
-#[cfg(any(feature = "charts-network", feature = "planning"))]
+#[cfg(any(feature = "charts-network", feature = "maps", feature = "planning"))]
 pub(in crate::view) use design::overline;
 pub use design::{
     Breakpoint, Density, Design, Families, FontPurpose, IconRoles, Level, MotionRoles, Scrim,
@@ -53,6 +55,8 @@ pub use document::DocumentTokens;
 pub use graph::GraphTokens;
 #[cfg(feature = "data-grid")]
 pub use grid::GridTokens;
+#[cfg(feature = "maps")]
+pub use map::MapTokens;
 #[cfg(feature = "patterns")]
 pub use patterns::PatternTokens;
 #[cfg(any(

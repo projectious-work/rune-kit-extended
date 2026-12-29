@@ -5,6 +5,11 @@
 
 use rune_kit::{Kit, KitExt};
 
+#[cfg(feature = "maps")]
+mod map;
+#[cfg(feature = "maps")]
+pub use map::MapMessages;
+
 #[cfg(feature = "planning")]
 use crate::model::time::Weekday;
 
