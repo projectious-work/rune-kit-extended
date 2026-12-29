@@ -3,13 +3,24 @@
 use rune::Color;
 use rune_kit::{Kit, KitExt};
 
-/// Tokens of the feature `maps`. The colors of values come from the scales of `ChartTokens`.
+use super::design::{blend, contrast};
+
+/// How much of the color of the highest value the lowest one has: it has to stand out from land.
+const LOWEST: f32 = 0.3;
+/// The least contrast of land to the sea.
+const LAND: f32 = 1.25;
+
+/// Tokens of the feature `maps`. The two sides of a diverging scale come from `ChartTokens`.
 #[derive(Clone, Debug, PartialEq)]
 pub struct MapTokens {
     /// Sea and everything that is no region.
     pub sea: Color,
     /// Region without a value.
     pub land: Color,
+    /// Region with the lowest value.
+    pub value_low: Color,
+    /// Region with the highest value.
+    pub value_high: Color,
     /// Line between regions, and around the circles of places.
     pub border: Color,
     /// Meridians and parallels.
@@ -28,10 +39,19 @@ impl KitExt for MapTokens {
     fn derive(kit: &Kit) -> Self {
         let c = &kit.c;
         let chart = kit.ext::<super::ChartTokens>();
+        // Regions lie above lines, so no color may let something through.
+        let sea = blend(c.bg_base, c.white);
+        // The quietest color that still shows where land is.
+        let land = [c.layer_02, c.layer_03].map(|layer| blend(layer, sea));
+        let seen = contrast(land[0], sea) >= LAND;
+        let land = land[usize::from(!seen)];
+        let high = blend(chart.sequential_high, sea);
         MapTokens {
-            sea: c.bg_base,
-            land: c.layer_03,
-            border: c.bg_base,
+            sea,
+            land,
+            value_low: land.mix(high, LOWEST),
+            value_high: high,
+            border: sea,
             grid_line: chart.grid_line,
             place: chart.series[1],
             place_size: 36.0,

@@ -41,6 +41,8 @@ mod planning;
     feature = "viewers"
 ))]
 pub use chart::ChartTokens;
+#[cfg(feature = "maps")]
+pub(in crate::view) use design::contrast;
 #[cfg(any(feature = "charts-network", feature = "maps", feature = "planning"))]
 pub(in crate::view) use design::overline;
 pub use design::{

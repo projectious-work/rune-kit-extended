@@ -11,8 +11,8 @@ use crate::view::tokens::{ChartTokens, MapTokens, measures};
 
 /// The shortest piece of a line that is drawn, in points.
 const PIECE: f32 = 0.8;
-/// How strong the lowest class is: it has to stand out from land without a value.
-const WEAKEST: f64 = 0.22;
+/// How much of its color the first class beside the middle has: it has to stand out from land.
+const WEAKEST: f64 = 0.35;
 
 /// A color between two others, mixed as the eye sees it.
 fn mix(a: Color, b: Color, share: f64) -> Color {
@@ -22,22 +22,18 @@ fn mix(a: Color, b: Color, share: f64) -> Color {
 
 /// The color of a class.
 pub(super) fn class_color(state: &MapState, class: usize, kit: &Kit) -> Color {
-    let tokens = kit.ext::<ChartTokens>();
+    let tokens = kit.ext::<MapTokens>();
     let share = state.classes.share(class);
     if !state.classes.diverging {
-        let share = WEAKEST + (1.0 - WEAKEST) * share;
-        return mix(tokens.sequential_low, tokens.sequential_high, share);
+        return mix(tokens.value_low, tokens.value_high, share);
     }
+    let chart = kit.ext::<ChartTokens>();
     let (end, far) = if share < 0.5 {
-        (tokens.diverging_low, 1.0 - 2.0 * share)
+        (chart.diverging_low, 1.0 - 2.0 * share)
     } else {
-        (tokens.diverging_high, 2.0 * share - 1.0)
+        (chart.diverging_high, 2.0 * share - 1.0)
     };
-    mix(
-        tokens.diverging_middle,
-        end,
-        WEAKEST + (1.0 - WEAKEST) * far,
-    )
+    mix(tokens.land, end, WEAKEST + (1.0 - WEAKEST) * far)
 }
 
 /// The colors and sizes of one drawing.

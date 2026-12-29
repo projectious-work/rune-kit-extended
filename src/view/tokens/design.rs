@@ -560,7 +560,7 @@ fn decode(v: f32) -> f32 {
 }
 
 /// `top` over the opaque `below`, blended in encoded sRGB as windows blend by default.
-fn blend(top: Color, below: Color) -> Color {
+pub(in crate::view) fn blend(top: Color, below: Color) -> Color {
     let channel = |t: f32, b: f32| decode(encode(t) * top.a + encode(b) * (1.0 - top.a));
     Color {
         r: channel(top.r, below.r),
@@ -571,7 +571,7 @@ fn blend(top: Color, below: Color) -> Color {
 }
 
 /// The contrast of WCAG 2.2 of `color` on the opaque `below`; `Color` is linear light.
-fn contrast(color: Color, below: Color) -> f32 {
+pub(in crate::view) fn contrast(color: Color, below: Color) -> f32 {
     let light = |c: Color| c.luminance() + 0.05;
     let (a, b) = (light(blend(color, below)), light(below));
     a.max(b) / a.min(b)

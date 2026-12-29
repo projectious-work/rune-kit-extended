@@ -36,6 +36,7 @@ fn entry(kit: &Kit, sign: El, said: String) -> El {
 fn part(kit: &Kit, title: &str, entries: Vec<El>) -> El {
     row()
         .flex_wrap()
+        .max_w_full()
         .items_center()
         .gap(measures(kit).space.related)
         .child(heading(kit, title))
