@@ -5,6 +5,8 @@
 # Each phase ends at a stop point: the owner tries the gallery (F-44) before the next phase starts.
 # E5 (stable release) depends on E3, so that the open-ended breadth of E4 does not delay it.
 # The target v0.2.0 marks what that release brings; its items stay in progress until their evidence is reviewed.
+# E7 to E11 come from docs/ideas/2026-12-29-complete-library.md; their targets say in which release a part is due.
+# The owner decided on 2026-12-29 to build all of them at the same time and to review them together before v1.0.0.
 # E6 (scenes, simulation and games) lives in packages of its own, so neither E5 nor any other area waits for it.
 schemaVersion: 1
 groups:
@@ -277,17 +279,20 @@ groups:
       - id: F-28
         title: Network layouts
         summary: Users can explore large graphs and task networks that are arranged automatically.
-        status: idea
+        status: planned
+        target: "v0.5.0"
         dependencies: [F-10, F-23]
       - id: F-29
         title: Multidimensional and scientific charts
         summary: Users can compare many variables, and read contours and spectra.
-        status: idea
+        status: planned
+        target: "v0.5.0"
         dependencies: [F-17]
       - id: F-30
         title: Maps
         summary: Users can read values on maps that work offline.
-        status: idea
+        status: planned
+        target: "v0.5.0"
         dependencies: [F-11]
       - id: F-31
         title: Critical path and slack
@@ -299,7 +304,8 @@ groups:
       - id: F-32
         title: Markdown editor
         summary: Users can write Markdown beside a live preview.
-        status: idea
+        status: planned
+        target: "v0.4.0"
         dependencies: [F-09]
       - id: F-40
         title: Capacity analysis
@@ -311,27 +317,32 @@ groups:
       - id: F-41
         title: Portfolio views
         summary: Planners can compare projects, scenarios and shared capacity.
-        status: idea
+        status: planned
+        target: "v0.5.0"
         dependencies: [F-19]
       - id: F-42
         title: Spreadsheet-style entry
         summary: Users can fill, copy and validate ranges of cells as in a spreadsheet, without formulas.
-        status: idea
+        status: planned
+        target: "v0.4.0"
         dependencies: [F-14]
       - id: F-47
         title: Excel export
         summary: Users can save grid data as an Excel workbook with exact numbers and dates; the host writes the file.
-        status: idea
+        status: planned
+        target: "v0.4.0"
         dependencies: [F-08]
       - id: F-48
         title: PDF page view
         summary: Users can read PDF pages beside other documents where the host supplies a PDF provider.
-        status: idea
+        status: planned
+        target: "v0.6.0"
         dependencies: [F-09]
       - id: F-55
         title: AI conversation and approval views
         summary: Users can follow a streamed answer, open its sources, see what an agent did and approve or reject its actions; the host talks to the AI service.
-        status: idea
+        status: planned
+        target: "v0.4.0"
         dependencies: [F-09, F-62]
       - id: F-56
         title: Connection and session states
@@ -341,8 +352,9 @@ groups:
         dependencies: [F-06]
       - id: F-57
         title: Host adapters
-        summary: Developers can add separate packages that connect data providers to common sources, such as an HTTP service or an SQLite file, once two applications need the same one.
-        status: idea
+        summary: Developers can add separate packages that connect data providers to common sources, such as an HTTP service or an SQLite file.
+        status: planned
+        target: "v0.6.0"
         dependencies: [F-15]
       - id: F-59
         title: Standard color themes
@@ -400,18 +412,27 @@ groups:
         title: Stable release
         summary: A versioned release has a public API and compatibility policy, migration guides, reproducible release evidence and an SBOM, and a theme has integrated it.
         status: planned
+        target: "v1.0.0"
         kind: phase
-        dependencies: [E3, F-33, F-34]
+        dependencies: [E3, F-33, F-34, F-120]
       - id: F-33
         title: Stable interface
         summary: Developers can rely on a documented stability policy, supported platforms and migration guides.
         status: planned
+        target: "v1.0.0"
         dependencies: [F-21]
       - id: F-34
         title: Release evidence
         summary: Users can check how a release was built, what it contains (SBOM), on which systems it was tested and how a theme integrated it.
         status: planned
+        target: "v1.0.0"
         dependencies: [F-21]
+      - id: F-120
+        title: Design review of all views
+        summary: Every view follows one set of rules for spacing, type, color, contrast and narrow windows, and what broke them is corrected.
+        status: planned
+        target: "v1.0.0"
+        dependencies: [E7, E8, E9, E10, E11]
       - id: F-35
         title: Publication on crates.io
         summary: Developers can add the library from the Rust package registry. This waits until Rune is published there.
@@ -461,3 +482,377 @@ groups:
         summary: Users can follow a simulated plant in a 3D scene linked to a grid, live charts and a Gantt plan.
         status: planned
         dependencies: [F-51, F-52, F-45, F-18]
+  - id: e7-mobile
+    title: E7 Mobile
+    items:
+      - id: E7
+        title: Mobile
+        summary: Every component works by touch and in narrow windows, and the gallery runs as an application on iOS and Android.
+        status: planned
+        target: "v0.3.0"
+        kind: phase
+        dependencies: [E3, F-66, F-67, F-68, F-69]
+      - id: F-66
+        title: Touch in charts, plans and tables
+        summary: Users can zoom with two fingers, hold for details and use larger handles.
+        status: planned
+        target: "v0.3.0"
+        dependencies: [F-10, F-08]
+      - id: F-67
+        title: Narrow layouts
+        summary: Users can read tables as cards, stacked dashboards and folded toolbars in a narrow window.
+        status: planned
+        target: "v0.3.0"
+        dependencies: [F-08, F-37]
+      - id: F-68
+        title: Mobile application frame
+        summary: Developers can build an application with navigation at the bottom that leaves room for the keyboard and the edges of the display.
+        status: planned
+        target: "v0.3.0"
+        dependencies: [F-66]
+      - id: F-69
+        title: Gallery on iOS and Android
+        summary: Reviewers can try every component on a phone or tablet, with measurements from real devices.
+        status: planned
+        target: "v0.3.0"
+        dependencies: [F-66, F-67, F-68]
+  - id: e8-everyday
+    title: E8 Everyday work
+    items:
+      - id: E8
+        title: Everyday work
+        summary: The tables, forms, charts and calendars that most applications need are complete.
+        status: planned
+        target: "v0.3.0"
+        kind: phase
+        dependencies: [E3, F-70, F-71, F-72, F-73, F-74, F-75, F-76, F-77, F-78, F-79, F-80, F-81]
+      - id: F-70
+        title: Chart export
+        summary: Users can save the data of a chart as CSV and its picture as PNG.
+        status: planned
+        target: "v0.3.0"
+        dependencies: [F-11]
+      - id: F-71
+        title: Detail rows
+        summary: Users can open a row of a table to see its details in place.
+        status: planned
+        target: "v0.3.0"
+        dependencies: [F-08]
+      - id: F-72
+        title: Filters with and and or
+        summary: Users can combine conditions into groups and see what a filter does.
+        status: planned
+        target: "v0.3.0"
+        dependencies: [F-08]
+      - id: F-73
+        title: Saved views
+        summary: Users can switch between arrangements of a table that the host keeps.
+        status: planned
+        target: "v0.3.0"
+        dependencies: [F-08]
+      - id: F-74
+        title: More form fields
+        summary: Users can pick dates, choose from a list and write several lines in a form.
+        status: planned
+        target: "v0.3.0"
+        dependencies: [F-05]
+      - id: F-75
+        title: Calendar with hours
+        summary: Users can see and move appointments by time in a day or a week.
+        status: planned
+        target: "v0.3.0"
+        dependencies: [F-19]
+      - id: F-76
+        title: Critical path in the Gantt view
+        summary: Planners can see critical tasks and slack where they edit the plan.
+        status: planned
+        target: "v0.3.0"
+        dependencies: [F-31]
+      - id: F-77
+        title: German texts
+        summary: Applications can show every text of the library in German.
+        status: planned
+        target: "v0.3.0"
+        dependencies: [F-04]
+      - id: F-78
+        title: Stacked and horizontal bars and areas
+        summary: Users can compare shares and rankings, also normalized to 100 percent.
+        status: planned
+        target: "v0.3.0"
+        dependencies: [F-11]
+      - id: F-79
+        title: Bubble, donut, dot and slope charts
+        summary: Users can read a third value, a few shares and changes between two points in time.
+        status: planned
+        target: "v0.3.0"
+        dependencies: [F-11]
+      - id: F-80
+        title: Band and difference charts
+        summary: Users can read ranges, forecasts and the gap between plan and actual.
+        status: planned
+        target: "v0.3.0"
+        dependencies: [F-11]
+      - id: F-81
+        title: Calendar heatmap
+        summary: Users can see one value per day over a year.
+        status: planned
+        target: "v0.3.0"
+        dependencies: [F-17]
+  - id: e9-editors
+    title: E9 Editors and work surfaces
+    items:
+      - id: E9
+        title: Editors and work surfaces
+        summary: Users can write, connect and arrange content in editors and dockable work surfaces.
+        status: planned
+        target: "v0.4.0"
+        kind: phase
+        dependencies: [E8, F-82, F-83, F-84, F-85, F-86, F-87]
+      - id: F-82
+        title: Tree table
+        summary: Users can open and close a hierarchy of rows with columns.
+        status: planned
+        target: "v0.4.0"
+        dependencies: [F-08]
+      - id: F-83
+        title: Actions on many rows
+        summary: Users can run an action on all selected rows and see what it will change.
+        status: planned
+        target: "v0.4.0"
+        dependencies: [F-08]
+      - id: F-84
+        title: Docking with tabs
+        summary: Users can arrange panels in tabs, floating areas and windows of their own.
+        status: planned
+        target: "v0.4.0"
+        dependencies: [F-37]
+      - id: F-85
+        title: File manager
+        summary: Users can browse, select and organize files that the host provides.
+        status: planned
+        target: "v0.4.0"
+        dependencies: [F-08]
+      - id: F-86
+        title: Node editor
+        summary: Users can build and arrange a graph, with an overview map, automatic layout and undo.
+        status: planned
+        target: "v0.4.0"
+        dependencies: [F-23, F-28]
+      - id: F-87
+        title: Block editor
+        summary: Users can write documents from blocks with tables, images, mentions and a command menu.
+        status: planned
+        target: "v0.4.0"
+        dependencies: [F-32]
+  - id: e10-planning-cloud
+    title: E10 Planning, operations and breadth
+    items:
+      - id: E10
+        title: Planning, operations and breadth
+        summary: Teams can schedule people and rooms, plan in detail and watch systems.
+        status: planned
+        target: "v0.5.0"
+        kind: phase
+        dependencies: [E9, F-88, F-89, F-90, F-91, F-92]
+      - id: F-88
+        title: Resource scheduler
+        summary: Planners can book people or rooms by the hour without overlaps.
+        status: planned
+        target: "v0.5.0"
+        dependencies: [F-75]
+      - id: F-89
+        title: Detailed Gantt planning
+        summary: Planners can use outline numbers, deadlines, constraints, split tasks and groups.
+        status: planned
+        target: "v0.5.0"
+        dependencies: [F-18]
+      - id: F-90
+        title: Range overview
+        summary: Users can choose the shown range of a chart in a small picture of all data.
+        status: planned
+        target: "v0.5.0"
+        dependencies: [F-10]
+      - id: F-91
+        title: Topology view
+        summary: Operators can see systems, their groups, connections and states.
+        status: planned
+        target: "v0.5.0"
+        dependencies: [F-28]
+      - id: F-92
+        title: Log view
+        summary: Operators can follow, filter and search log lines as they arrive.
+        status: planned
+        target: "v0.5.0"
+        dependencies: [F-08]
+  - id: e11-further
+    title: E11 Further components
+    items:
+      - id: E11
+        title: Further components
+        summary: Components for special cases are available, each with a verified example.
+        status: planned
+        target: "v0.6.0"
+        kind: phase
+        dependencies: [E10, F-93, F-94, F-95, F-96, F-97, F-98, F-99, F-100, F-101, F-102, F-103, F-104, F-105, F-106, F-107, F-108, F-109, F-110, F-111, F-112, F-113, F-114, F-115, F-116, F-117, F-118, F-119]
+      - id: F-93
+        title: Column groups, pinned rows and conditional formats
+        summary: Users can read wide tables by groups, fixed rows, color scales and bars.
+        status: planned
+        target: "v0.6.0"
+        dependencies: [F-08]
+      - id: F-94
+        title: Chart from selected cells
+        summary: Users can turn a selection in a table into a chart.
+        status: planned
+        target: "v0.6.0"
+        dependencies: [F-08, F-11]
+      - id: F-95
+        title: Repeated form groups
+        summary: Users can add, remove and order groups of fields, such as invoice lines.
+        status: planned
+        target: "v0.6.0"
+        dependencies: [F-05]
+      - id: F-96
+        title: Recurring events, agenda, year and time zones
+        summary: Users can plan repeated events and read a calendar as a list or a year in any time zone.
+        status: planned
+        target: "v0.6.0"
+        dependencies: [F-75]
+      - id: F-97
+        title: Kanban swimlanes
+        summary: Teams can split a board into rows, such as one per team.
+        status: planned
+        target: "v0.6.0"
+        dependencies: [F-39]
+      - id: F-98
+        title: Exchange with MS Project
+        summary: Users can bring a plan from or to MS Project; the host reads and writes the file.
+        status: planned
+        target: "v0.6.0"
+        dependencies: [F-89]
+      - id: F-99
+        title: Shared zoom
+        summary: Users can zoom several charts together.
+        status: planned
+        target: "v0.6.0"
+        dependencies: [F-10]
+      - id: F-100
+        title: Gauge, funnel, radar and bullet charts
+        summary: Users can read progress to a goal, stages and profiles.
+        status: planned
+        target: "v0.6.0"
+        dependencies: [F-11]
+      - id: F-101
+        title: Trend lines, error bars and notes
+        summary: Users can see trends and uncertainty and add notes to a chart.
+        status: planned
+        target: "v0.6.0"
+        dependencies: [F-11]
+      - id: F-102
+        title: Tree diagram
+        summary: Users can open and close a hierarchy, such as an organization chart.
+        status: planned
+        target: "v0.6.0"
+        dependencies: [F-28]
+      - id: F-103
+        title: Index, distribution, Marimekko and horizon charts
+        summary: Users can compare many courses, distributions and shares.
+        status: planned
+        target: "v0.6.0"
+        dependencies: [F-17]
+      - id: F-104
+        title: Polar, ternary and Smith charts
+        summary: Engineers can read data in the coordinates of their field.
+        status: planned
+        target: "v0.6.0"
+        dependencies: [F-29]
+      - id: F-105
+        title: Chart builder
+        summary: Users can put a chart together from their data without code.
+        status: planned
+        target: "v0.6.0"
+        dependencies: [F-11]
+      - id: F-106
+        title: 3D charts
+        summary: Users can turn surfaces and point clouds and read their values.
+        status: planned
+        target: "v0.6.0"
+        dependencies: [F-51]
+      - id: F-107
+        title: Notification center and activity history
+        summary: Users can find earlier messages and see who did what.
+        status: planned
+        target: "v0.6.0"
+        dependencies: [F-06]
+      - id: F-108
+        title: Comments
+        summary: Users can discuss a place in a document or a record.
+        status: planned
+        target: "v0.6.0"
+        dependencies: [F-09]
+      - id: F-109
+        title: Print view
+        summary: Users can print tables, plans and reports; the host sends the pages.
+        status: planned
+        target: "v0.6.0"
+        dependencies: [F-08, F-13]
+      - id: F-110
+        title: Ribbon
+        summary: Users can reach many commands in a toolbar that folds when room is short.
+        status: planned
+        target: "v0.6.0"
+        dependencies: [F-22]
+      - id: F-111
+        title: Image editing
+        summary: Users can crop, turn and mark an image.
+        status: planned
+        target: "v0.6.0"
+        dependencies: [F-26]
+      - id: F-112
+        title: Office file view
+        summary: Users can read office files where the host supplies the converter.
+        status: planned
+        target: "v0.6.0"
+        dependencies: [F-48]
+      - id: F-113
+        title: Resource catalog and status cards
+        summary: Operators can find resources and see their state and use.
+        status: planned
+        target: "v0.6.0"
+        dependencies: [F-08]
+      - id: F-114
+        title: Guided tours
+        summary: Users can learn an application step by step.
+        status: planned
+        target: "v0.6.0"
+        dependencies: [F-06]
+      - id: F-115
+        title: Signature, rating, one-time code, input masks and barcodes
+        summary: Users can enter and show these values without a component from elsewhere.
+        status: planned
+        target: "v0.6.0"
+        dependencies: [F-26]
+      - id: F-116
+        title: Image carousel, comparison slider and JSON tree
+        summary: Users can browse and compare images and read structured data.
+        status: planned
+        target: "v0.6.0"
+        dependencies: [F-06]
+      - id: F-117
+        title: Choice list with columns
+        summary: Users can choose a record by several of its values.
+        status: planned
+        target: "v0.6.0"
+        dependencies: [F-26]
+      - id: F-118
+        title: Purposeful motion
+        summary: Users can follow changes through a few quiet animations, which stop when reduced motion is asked for.
+        status: planned
+        target: "v0.6.0"
+        dependencies: [F-04]
+      - id: F-119
+        title: 3D tools
+        summary: Users can move, cut and measure objects and load glTF models that the host provides.
+        status: planned
+        target: "v0.6.0"
+        dependencies: [F-51]
