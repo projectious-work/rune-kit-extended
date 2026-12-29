@@ -430,7 +430,7 @@ fn field_row(kit: &Kit, messages: &Messages, room: &Room, field: &CheckedField) 
     let shown = match field.value() {
         None => Err(&messages.action_not_given),
         Some(ActionValue::Text(text)) if text.is_empty() => Err(&messages.action_empty),
-        Some(ActionValue::Text(text)) => Ok(revealed(text).into_owned()),
+        Some(ActionValue::Text(text)) => Ok(room.coded(revealed(text).into_owned())),
         Some(ActionValue::Whole(number)) => Ok(number.to_string()),
         Some(ActionValue::Flag(true)) => Ok(messages.action_yes.clone()),
         Some(ActionValue::Flag(false)) => Ok(messages.action_no.clone()),

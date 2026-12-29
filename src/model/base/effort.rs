@@ -13,6 +13,8 @@ use std::sync::OnceLock;
 
 mod orphans;
 
+#[cfg(feature = "patterns")]
+use super::unseen::code;
 use orphans::{Orphans, RARE};
 
 /// The most work of one text, and of all that is in view together, in steps of about one nanosecond.
@@ -33,6 +35,10 @@ const MARKS: usize = 10;
 /// A text of a cell up to this many bytes is drawn whole unless it is slow.
 #[cfg(feature = "data-grid")]
 const SHORT: usize = 200;
+
+/// The most marks and rare signs in a cell that is too much with the others in view.
+#[cfg(feature = "data-grid")]
+const CELL_MARKS: usize = 4;
 
 /// The letters of one piece of a text that is shown in part. Work grows with the square of the
 /// length, so ten pieces are a tenth of the work.
@@ -61,17 +67,21 @@ fn mark(c: char) -> bool {
     !c.is_ascii() && kind(c) & MARK != 0
 }
 
-/// What is known about a character: `MARK` and those of `orphans`.
+/// What is known about a character: `MARK`, `ABOVE` and those of `orphans`.
 type Kinds = [u8; 256];
 
 const MARK: u8 = 1;
+const ABOVE: u8 = 16;
 
 /// The kinds of the characters, a page of 256 at a time, because finding them takes long for a
 /// document of some million letters.
 static KINDS: [OnceLock<Kinds>; 0x200] = [const { OnceLock::new() }; 0x200];
 
 fn kind(c: char) -> u8 {
-    let find = |c: char| (u8::from(finds_mark(c)) * MARK) | orphans::kind(c);
+    let find = |c: char| {
+        let above = u8::from(finds_above(c)) * ABOVE;
+        (u8::from(finds_mark(c)) * MARK) | above | orphans::kind(c)
+    };
     let code = u32::from(c);
     let [_, plane, page, at] = code.to_be_bytes();
     let Some(cell) = KINDS.get(usize::from(plane) << 8 | usize::from(page)) else {
@@ -84,6 +94,14 @@ fn kind(c: char) -> u8 {
         })
     });
     page.get(usize::from(at)).copied().unwrap_or(0)
+}
+
+fn finds_above(c: char) -> bool {
+    // Neither letters nor marks: signs and spaces, private use, and those that choose a form.
+    let other = matches!(c, '\0'..='\u{2ff}' | '\u{2000}'..='\u{20cf}' | '\u{e000}'..='\u{f8ff}'
+        | '\u{fe00}'..='\u{fe0f}' | '\u{fe30}'..='\u{ffff}' | '\u{e0000}'..);
+    // The debug form of the standard library writes these marks as a number.
+    !other && !c.is_whitespace() && c.escape_debug().next() == Some('\\')
 }
 
 fn finds_mark(c: char) -> bool {
@@ -161,6 +179,48 @@ impl Rare {
         });
         work.fold(0, usize::saturating_add)
     }
+}
+
+/// How far the marks that stand over or under a letter outnumber what everyday text has of them.
+///
+/// Drawing such a mark takes long in the large fonts of some systems, and is done again on each step while
+/// a view scrolls. How many are in view does not follow from the length of a text, but from how close
+/// they stand. Over a longer text no script has more than one for every two letters, except for Burmese
+/// with two for every three, and for the vowels of Hebrew and Arabic with one for each.
+#[derive(Clone, Copy, Default)]
+struct Piled(usize);
+
+/// The most marks over that, four for each.
+const PILED: usize = 2_000;
+
+impl Piled {
+    /// Adds a text that is in view with the others. Whether it is too much.
+    fn add(&mut self, text: &str) -> bool {
+        // Without such marks the letters only make room for others.
+        if text.is_ascii() {
+            self.0 = self.0.saturating_sub(2 * text.len());
+            return false;
+        }
+        text.chars().any(|c| self.add_letter(c))
+    }
+
+    fn add_letter(&mut self, c: char) -> bool {
+        if is_above(c) {
+            self.0 += match c {
+                '\u{590}'..='\u{6ff}' => 2,
+                '\u{1000}'..='\u{109f}' => 3,
+                _ => 4,
+            };
+        } else {
+            self.0 = self.0.saturating_sub(2);
+        }
+        self.0 > PILED
+    }
+}
+
+/// Whether a character stands over or under a letter and takes no room of its own.
+fn is_above(c: char) -> bool {
+    !c.is_ascii() && kind(c) & ABOVE != 0
 }
 
 /// Measures a paragraph letter by letter.
@@ -274,7 +334,7 @@ fn code_work(line: &str) -> usize {
 /// Adds up the work of texts that are read or drawn together.
 #[cfg(any(feature = "data-grid", feature = "diagrams", feature = "document-view"))]
 #[derive(Default)]
-pub(crate) struct Sum(usize, Rare);
+pub(crate) struct Sum(usize, Rare, Piled);
 
 #[cfg(any(feature = "data-grid", feature = "diagrams", feature = "document-view"))]
 impl Sum {
@@ -286,7 +346,7 @@ impl Sum {
         // Marks of rare scripts are laid out once, however often their text is written.
         let rare = self.1.work(text) / 10;
         self.0 = self.0.saturating_add(rare);
-        self.0 > MOST / 10
+        self.2.add(text) || self.0 > MOST / 10
     }
 
     /// Adds a text that is in view with all the others, such as a label of a diagram. Whether it is
@@ -294,7 +354,7 @@ impl Sum {
     pub(crate) fn text(&mut self, text: &str) -> bool {
         let work = layout_work(text).saturating_add(self.1.work(text));
         self.0 = self.0.saturating_add(work);
-        self.0 > MOST
+        self.2.add(text) || self.0 > MOST
     }
 
     /// Adds the search for the web addresses of a text, which is done for the whole document at
@@ -350,14 +410,14 @@ impl Sum {
         }
         // Rune may look through all styles for each letter, and does so again whenever it draws.
         let styled = text.len().saturating_mul(styles) > MOST / 30;
-        self.0 > MOST || work > MOST || styled
+        self.2.add(text) || self.0 > MOST || work > MOST || styled
     }
-}
 
-/// Whether a line of code is too much work.
-#[cfg(feature = "document-view")]
-pub(crate) fn slow_code(line: &str) -> bool {
-    code_work(line) > MOST
+    /// Adds a line of code that stands between the paragraphs. Whether it is too much.
+    #[cfg(feature = "document-view")]
+    pub(crate) fn code_line(&mut self, line: &str) -> bool {
+        self.2.add(line) || code_work(line) > MOST
+    }
 }
 
 /// The work of finding the web addresses of a text. Rune reads on to the next space
@@ -393,7 +453,7 @@ pub(crate) fn brief(mut text: String) -> String {
     let (mut measure, mut rare) = (Measure::new(), 0);
     let fits = text.chars().take(SHOWN).take_while(|&c| {
         measure.add(c);
-        rare += usize::from(is_rare(c));
+        rare += usize::from(is_rare(c) || is_above(c));
         let marks = measure.alone / RARE_WORK + rare;
         measure.work().saturating_sub(measure.alone) <= LITTLE && marks <= MARKS
     });
@@ -406,23 +466,33 @@ pub(crate) fn brief(mut text: String) -> String {
 
 /// What the texts that one view shows at the same time may cost together.
 #[cfg(feature = "patterns")]
-pub(crate) struct Room(Cell<usize>, RefCell<Rare>);
+pub(crate) struct Room(Cell<usize>, RefCell<Rare>, Cell<Piled>);
 
 #[cfg(feature = "patterns")]
 impl Room {
     /// The room of a view that is built now.
     pub(crate) fn new() -> Room {
-        Room(Cell::new(MOST), RefCell::default())
+        Room(Cell::new(MOST), RefCell::default(), Cell::default())
     }
 
     /// The room for the summary of a data block, of which several are in view.
     #[cfg(feature = "document-view")]
     pub(crate) fn of_block() -> Room {
-        Room(Cell::new(MOST / 30), RefCell::default())
+        Room(Cell::new(MOST / 30), RefCell::default(), Cell::default())
     }
 
     /// Whether a text still fits, which takes its room.
     fn takes(&self, text: &str) -> bool {
+        let mut piled = self.2.get();
+        if piled.add(text) {
+            return false;
+        }
+        self.2.set(piled);
+        self.lays_out(text)
+    }
+
+    /// The same without the marks over and under the letters.
+    fn lays_out(&self, text: &str) -> bool {
         let measure = measure(text);
         let rare = self.1.borrow_mut().work(text);
         let work = measure.work().saturating_add(rare);
@@ -464,7 +534,13 @@ impl Room {
         if quick && drawn.len() == text.len() {
             return CellText::Whole(text);
         }
-        let letters: Vec<char> = drawn.chars().take(SHOWN).chain(['…']).collect();
+        let mut marks = 0;
+        let shown = drawn.chars().take(SHOWN).take_while(|&c| {
+            let sign = mark(c) && !c.is_alphanumeric();
+            marks += usize::from(sign || is_above(c) || is_rare(c));
+            quick || marks <= CELL_MARKS
+        });
+        let letters: Vec<char> = shown.chain(['…']).collect();
         let size = if quick { letters.len() } else { PIECE };
         let pieces = letters.chunks(size).map(String::from_iter).collect();
         let mut hint = text.chars().take(SHOWN).collect();
@@ -539,10 +615,33 @@ impl CellText {
 
 #[cfg(feature = "patterns")]
 impl Room {
+    /// The text with a code in place of each mark that is too much with the others in view. Nothing of it
+    /// is lost, and it is quick to draw.
+    pub(crate) fn coded(&self, text: String) -> String {
+        let mut piled = self.2.get();
+        if !piled.clone().add(&text) {
+            piled.add(&text);
+            self.2.set(piled);
+            return text;
+        }
+        let mut out = String::with_capacity(text.len());
+        for c in text.chars() {
+            let before = piled;
+            if piled.add_letter(c) {
+                piled = before;
+                out.push_str(&code(c));
+            } else {
+                out.push(c);
+            }
+        }
+        self.2.set(piled);
+        out
+    }
+
     /// The whole text in pieces that are quick to lay out one by one. A text that fits is one piece.
     /// A piece ends after a space where it has one.
     pub(crate) fn whole<'a>(&self, text: &'a str) -> Vec<&'a str> {
-        if self.takes(text) {
+        if self.lays_out(text) {
             vec![text]
         } else {
             pieces(text)
@@ -659,7 +758,7 @@ mod tests {
         for part in ["<-", "\u{200d}", "e\u{301}"] {
             let shown = room.text(part.repeat(100_000));
             assert!(layout_work(&shown) <= LITTLE + LITTLE / 5, "{part:?}");
-            assert!(shown.chars().count() > 100 && shown.ends_with('…'));
+            assert!(shown.chars().count() > 2 * MARKS && shown.ends_with('…'));
         }
     }
 
@@ -771,6 +870,81 @@ mod tests {
         let mut orphans = Orphans::default();
         let texts = "हिन्दी में ภาษาไทยน้ำ မြန်မာစာ తెలుగు བོད་སྐད། ខ្មែរ සිංහල 🚀 → é か\u{3099}";
         assert!(!texts.chars().any(|c| orphans.is_one(c)));
+    }
+
+    /// Correct Tibetan with a mark on each letter, and marks on Chinese letters.
+    const PILES: [&str; 3] = [
+        "\u{f40}\u{f71}\u{f41}\u{f72}\u{f42}\u{f74} ",
+        "漢\u{302a}",
+        "漢\u{302a}\u{302b}\u{302c}\u{302d}",
+    ];
+
+    #[test]
+    fn more_marks_over_and_under_letters_than_any_script_has_are_found() {
+        for part in [
+            "మానవులెల్లరును జన్మతః స్వతంత్రులును ",
+            "മനുഷ്യരെല്ലാവരും തുല്യാവകാശങ്ങളോടും ",
+            "འགྲོ་བ་མིའི་རིགས་རྒྱུད་ཡོངས་ལ་སྐྱེས་ཙམ་ཉིད་ནས་",
+            "មនុស្សទាំងអស់ កើតមកមានសេរីភាព ",
+            "လူတိုင်းသည် တူညီ လွတ်လပ်သော ဂုဏ်သိက္ခာဖြင့် ",
+            "सभी मनुष्यों को गौरव और अधिकारों ",
+            "มนุษย์ทั้งหลายเกิดมามีอิสระ",
+            "בְּרֵאשִׁית בָּרָא אֱלֹהִים ",
+            "بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ",
+            "Ta\u{302}\u{301}t ca\u{309} mo\u{323}i ngu\u{31b}o\u{31b}\u{300}i ",
+            "👨\u{200d}👩\u{200d}👧 ✅\u{fe0f} ",
+        ] {
+            assert!(!Piled::default().add(&part.repeat(3_000)), "{part}");
+        }
+        for part in PILES {
+            assert!(Piled::default().add(&part.repeat(1_200)), "{part}");
+            // A few of them are fine, and so are many with other text between them.
+            assert!(!Piled::default().add(&part.repeat(100)), "{part}");
+            let apart = format!("{part}{}", "word ".repeat(4));
+            assert!(!Piled::default().add(&apart.repeat(3_000)), "{part}");
+        }
+    }
+
+    #[cfg(feature = "data-grid")]
+    #[test]
+    fn cells_with_too_many_marks_in_view_show_few_of_them() {
+        for part in PILES {
+            let room = Room::new();
+            let marks = |text: &str| text.chars().filter(|&c| is_above(c)).count();
+            let mut shown = 0;
+            for _ in 0..1_000 {
+                let text = part.repeat(20);
+                shown += match room.cell(text.clone(), 80.0) {
+                    CellText::Whole(text) => marks(&text),
+                    CellText::Part {
+                        text: name, pieces, ..
+                    } => {
+                        assert_eq!(name, text);
+                        marks(&pieces.concat())
+                    }
+                };
+            }
+            assert!(shown < 1_000 * (CELL_MARKS + 2), "{part}: {shown}");
+        }
+    }
+
+    #[cfg(feature = "patterns")]
+    #[test]
+    fn too_many_marks_are_written_as_codes_and_none_is_lost() {
+        for part in PILES {
+            let (room, text) = (Room::new(), part.repeat(3_000));
+            let coded = room.coded(text.clone());
+            let marks = coded.chars().filter(|&c| is_above(c)).count();
+            assert!(4 * marks <= 2 * (coded.chars().count() - marks) + PILED);
+            let whole = text.chars().filter(|&c| is_above(c)).map(|c| (code(c), c));
+            let known: std::collections::HashMap<_, _> = whole.collect();
+            let back = known
+                .iter()
+                .fold(coded, |t, (code, c)| t.replace(code, &c.to_string()));
+            assert_eq!(back, text);
+            let few = part.repeat(20);
+            assert_eq!(Room::new().coded(few.clone()), few);
+        }
     }
 
     #[cfg(feature = "document-view")]

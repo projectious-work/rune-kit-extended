@@ -1,5 +1,10 @@
 //! Characters that a user cannot see.
 
+/// The visible sign for a character, such as `‹U+202E›`.
+pub(crate) fn code(c: char) -> String {
+    format!("‹U+{:04X}›", u32::from(c))
+}
+
 /// Control and format characters, variation selectors, tags, letters that draw nothing, and every
 /// space but the usual one.
 pub(crate) fn is_unseen(c: char) -> bool {

@@ -11,7 +11,7 @@ use rune_kit::{Case, Markdown};
 
 use super::blocks::Blocks;
 use crate::model::base::ModelError;
-use crate::model::base::effort::{Sum, slow_code};
+use crate::model::base::effort::Sum;
 
 /// How a document is read: raw HTML is text (`DOC-024`).
 pub(super) fn dialect() -> Dialect {
@@ -130,7 +130,7 @@ fn slow(blocks: &[Block], sum: &mut Sum) -> bool {
             let mut labels = Sum::default();
             text.lines().any(|line| labels.text(line))
         }
-        Block::Code(text) | Block::Diff(text) => text.lines().any(slow_code),
+        Block::Code(text) | Block::Diff(text) => text.lines().any(|line| sum.code_line(line)),
         Block::Rule => false,
     })
 }

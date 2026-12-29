@@ -310,6 +310,35 @@ fn sec006_many_slow_texts_in_one_view_do_not_take_long() {
     }
 }
 
+/// A view that scrolls draws its texts again on each step.
+#[test]
+fn sec006_scrolling_over_marks_does_not_take_long() {
+    for part in [
+        "\u{f40}\u{f71}\u{f41}\u{f72} ",
+        "漢\u{302a}\u{302b}\u{302c}",
+    ] {
+        let rows = Same::new(500, part.repeat(20));
+        let mut grid = DataGridState::new("g", columns(3));
+        grid.refresh(&rows).unwrap();
+        let pivot = PivotState::new("p", columns(3));
+        let app = Tables { rows, grid, pivot };
+        let mut rt = Runtime::new(app, draw_grid, (1200.0, 800.0), Env::new(false, 1.0));
+        rt.frame(0.0);
+        let begun = std::time::Instant::now();
+        for page in 1..=3 {
+            rt.wheel(300.0, 400.0, -700.0);
+            rt.frame(f64::from(page));
+        }
+        let took = begun.elapsed().as_secs();
+        assert!(took < 20, "{part:?} took {took} s");
+
+        // Each paragraph is fine, but not those that are in view together.
+        let source = format!("{}\n\n", part.repeat(150)).repeat(100);
+        let error = DocumentState::new("d").set_source(source, &DocumentLimits::default());
+        assert!(error.unwrap_err().to_string().contains("paragraph_effort"));
+    }
+}
+
 /// Large documents within `document_bytes`, and letters that few fonts can draw.
 #[test]
 fn sec006_a_document_that_is_slow_as_a_whole_is_refused() {

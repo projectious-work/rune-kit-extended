@@ -10,7 +10,7 @@ use std::fmt;
 use std::sync::Arc;
 
 use super::spec::ChoiceOption;
-use crate::model::base::unseen::is_unseen;
+use crate::model::base::unseen::{code, is_unseen};
 use crate::model::base::{Id, ModelError};
 
 mod refusal;
@@ -576,7 +576,7 @@ pub fn revealed(text: &str) -> Cow<'_, str> {
     let mut out = String::with_capacity(text.len());
     for (at, c) in text.char_indices() {
         if hidden((at, c)) {
-            out.push_str(&format!("‹U+{:04X}›", u32::from(c)));
+            out.push_str(&code(c));
         } else {
             out.push(c);
         }
