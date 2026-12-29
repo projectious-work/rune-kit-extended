@@ -3,7 +3,7 @@
 use std::collections::BTreeSet;
 use std::rc::Rc;
 
-use rune::{Align, El, PointerButton, TextStyle, Tx, el, icon, row, text};
+use rune::{Align, El, PointerButton, TextStyle, Tx, col, el, icon, row, text};
 use rune_kit::{Cell, Kit, TableStyle, TextInput, glyphs};
 
 use super::link::Link;
@@ -114,28 +114,33 @@ impl<S: 'static, R: RowSource + 'static> Painter<S, R> {
 
     /// The details of a row, as wide as the grid shows and not as the row is.
     fn details(&self, s: &S, state: &DataGridState, row: &Id) -> Cell {
-        let Some(details) = &self.details else {
+        let Some((content, name)) = self.below(s, state, row) else {
             return Cell::text("");
         };
+        let layout = measures(&self.kit);
+        let pad = TableStyle::from_kit(&self.kit).cell_pad;
+        let width = (state.frame[1] - 2.0 * pad - layout.icon.regular).max(0.0);
+        Cell::el(content.w(width).sticky_left(pad)).label(name)
+    }
+
+    /// The details of a row in the width that they get, and their name.
+    pub(super) fn below(&self, s: &S, state: &DataGridState, row: &Id) -> Option<(El, String)> {
+        let details = self.details.as_ref()?;
         let source = (self.link.source)(s);
         let at = state.source_row(row).filter(|at| *at < source.len());
         let name = at.map_or_else(String::new, |at| state.row_name(source, at));
         let name = fill(&self.kit.ext::<GridTexts>().details, &[("label", &name)]);
-        let layout = measures(&self.kit);
-        let pad = TableStyle::from_kit(&self.kit).cell_pad;
-        let width = (state.frame[1] - 2.0 * pad - layout.icon.regular).max(0.0);
-        let content = el()
+        // A column, so that long words of the host wrap.
+        let content = col()
             .key(format!("{}/details/{}", state.key, row.key_part()))
             .role("group")
             .label(name.clone())
-            .w(width)
-            .py(layout.space.related)
-            .sticky_left(pad)
+            .py(measures(&self.kit).space.related)
             .child(details(s, row, &self.kit));
-        Cell::el(content).label(name)
+        Some((content, name))
     }
 
-    fn strong(&self, name: String) -> El {
+    pub(super) fn strong(&self, name: String) -> El {
         let font = TextStyle {
             weight: 600.0,
             ..self.kit.ty.ui
@@ -153,7 +158,12 @@ impl<S: 'static, R: RowSource + 'static> Painter<S, R> {
     }
 
     /// The place of a row that a provider has not given; it asks for the row when it comes into view.
-    fn missing(&self, state: &DataGridState, at: usize, failed: bool) -> (Option<El>, String) {
+    pub(super) fn missing(
+        &self,
+        state: &DataGridState,
+        at: usize,
+        failed: bool,
+    ) -> (Option<El>, String) {
         let messages = self.kit.ext::<Messages>();
         // Words, not another color of the bar, tell a row that failed from one that is on its way.
         let (place, name) = if failed {

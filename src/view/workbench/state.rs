@@ -1,5 +1,7 @@
 //! `DashboardState`: the layout of a dashboard and the drag that is under way.
 
+use std::collections::BTreeSet;
+
 use super::layout::DashboardLayout;
 use crate::model::base::{Id, ModelError};
 
@@ -15,6 +17,10 @@ pub struct DashboardState {
     maximized: Option<Id>,
     /// Whether the pointer is over the dashboard.
     pub(super) over: bool,
+    /// Whether the dashboard was narrow when it was last laid out, and the panels that are folded
+    /// then (`narrow-layouts`). Neither is a part of the layout.
+    pub(super) narrow: bool,
+    pub(super) folded: BTreeSet<Id>,
 }
 
 impl DashboardState {
@@ -34,6 +40,8 @@ impl DashboardState {
             preview: None,
             maximized: None,
             over: false,
+            narrow: false,
+            folded: BTreeSet::new(),
         })
     }
 

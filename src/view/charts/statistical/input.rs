@@ -90,7 +90,7 @@ impl<S: 'static> Link<S> {
                     .is_some_and(|v| v != state.plot().viewport());
                 self.viewport(s, moved, tx);
             }
-            PlotInput::Drag { .. } | PlotInput::Wheel { .. } => {
+            PlotInput::Drag { .. } | PlotInput::Wheel { .. } | PlotInput::Zoom { .. } => {
                 let before = state.plot().viewport();
                 state.plot_mut().apply(input);
                 state.hold();

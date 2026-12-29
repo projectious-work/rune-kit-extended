@@ -17,7 +17,7 @@ use crate::model::base::{Id, Loadable};
 use crate::model::grid::{CellValue, Editor, PlanRow, ReadLimits, RowSource, WriteOptions};
 use crate::view::messages::{GridTexts, Messages};
 use crate::view::patterns::{StatePanel, loadable};
-use crate::view::tokens::{GridFormatTokens, GridTokens, caption, measures};
+use crate::view::tokens::{Design, GridFormatTokens, GridTokens, WidthClass, caption, measures};
 
 /// A table of the host's rows that the user can sort, arrange, select and edit.
 ///
@@ -29,14 +29,15 @@ use crate::view::tokens::{GridFormatTokens, GridTokens, caption, measures};
 /// `.on_paste(|s, text, tx| { orders_grid().take_paste(s, text, tx); })`.
 #[must_use = "build gives the element"]
 pub struct DataGrid<S, R> {
-    link: Link<S, R>,
-    name: String,
-    pending: BTreeSet<Id>,
-    render: Option<Render>,
-    format: Option<Format>,
+    pub(super) link: Link<S, R>,
+    pub(super) name: String,
+    pub(super) pending: BTreeSet<Id>,
+    pub(super) render: Option<Render>,
+    pub(super) format: Option<Format>,
     data: Loadable<()>,
     totals: bool,
-    details: Option<Details<S>>,
+    pub(super) details: Option<Details<S>>,
+    pub(super) cards: bool,
 }
 
 impl<S: 'static, R: RowSource + 'static> DataGrid<S, R> {
@@ -57,6 +58,7 @@ impl<S: 'static, R: RowSource + 'static> DataGrid<S, R> {
             data: Loadable::Ready(()),
             totals: true,
             details: None,
+            cards: false,
         }
     }
 
@@ -202,7 +204,7 @@ impl<S: 'static, R: RowSource + 'static> DataGrid<S, R> {
             .self_stretch()
             .min_h(0.0)
             .on_layout_tx({
-                let link = self.link.clone();
+                let (link, breakpoint) = (self.link.clone(), kit.ext::<Design>().breakpoint);
                 move |s: &mut S, [x, _, width, _], tx| {
                     let state = (link.get_mut)(s);
                     // Open details are as wide as the grid, so another width draws them again.
@@ -210,7 +212,9 @@ impl<S: 'static, R: RowSource + 'static> DataGrid<S, R> {
                     let still = state.opened.is_empty() || same;
                     state.frame = [x, width];
                     state.lead = lead;
-                    if still {
+                    let narrow = breakpoint.class(width) == WidthClass::Narrow;
+                    let turned = std::mem::replace(&mut state.narrow, narrow) != narrow;
+                    if still && !turned {
                         tx.live_only();
                     }
                 }
@@ -232,8 +236,21 @@ impl<S: 'static, R: RowSource + 'static> DataGrid<S, R> {
         let band = self
             .totals
             .then(|| totals::band(state, kit, format.as_ref()));
-        let block = self.link.block_bar(s, self.format.as_ref(), kit);
-        root.child(self.table(s, kit).grow(1.0).min_h(0.0).self_stretch())
+        let as_cards = self.cards && state.narrow;
+        // Cards have no block of cells.
+        let block = if as_cards {
+            None
+        } else {
+            self.link.block_bar(s, self.format.as_ref(), kit)
+        };
+        let above = as_cards.then(|| self.link.cards_bar(s, kit)).flatten();
+        let table = if as_cards {
+            self.card_table(s, kit)
+        } else {
+            self.table(s, kit)
+        };
+        root.children(above)
+            .child(table.grow(1.0).min_h(0.0).self_stretch())
             .children(band.flatten())
             .children(block)
     }
@@ -337,11 +354,16 @@ impl<S: 'static, R: RowSource + 'static> Link<S, R> {
         if state.detail_at(line).is_some() {
             return TableRowNesting::leaf(0).span_columns(true);
         }
-        let (depth, open) = state.line(line).map_or((0, None), |l| (l.depth, l.open));
+        let depth = state.line(line).map_or(0, |l| l.depth);
+        TableRowNesting::new(depth, self.opens(state, line))
+    }
+
+    /// Whether what belongs to a line is shown; `None` where nothing does.
+    pub(super) fn opens(&self, state: &DataGridState, line: usize) -> Option<bool> {
+        let open = state.line(line).and_then(|l| l.open);
         let row = state.row_of(&state.line_key(line));
         let details = row.filter(|_| self.details && open.is_none());
-        let details = details.map(|row| state.opened.contains(&row));
-        TableRowNesting::new(depth, open.or(details))
+        open.or(details.map(|row| state.opened.contains(&row)))
     }
 
     /// The colors of a row and its cells, and the presses that the grid hears. Rune has no public way
@@ -503,7 +525,7 @@ impl<S: 'static, R: RowSource + 'static> Link<S, R> {
 }
 
 /// Makes the sign that opens a row as large as a finger needs it, where fingers are used.
-fn touchable(mut cell: El, height: f32, kit: &Kit) -> El {
+pub(super) fn touchable(mut cell: El, height: f32, kit: &Kit) -> El {
     let target = measures(kit).target;
     if target > 0.0 {
         for child in &mut cell.children {
@@ -605,7 +627,7 @@ fn with_levels<S: 'static, R: RowSource + 'static>(
 
 /// What Rune's table takes from the tokens. It has no place for `header_bg` and `pinned_edge`:
 /// it fills the header with the base color and draws the edge of the frozen columns as a line.
-fn table_style(state: &DataGridState, kit: &Kit) -> TableStyle {
+pub(super) fn table_style(state: &DataGridState, kit: &Kit) -> TableStyle {
     let tokens = kit.ext::<GridTokens>();
     let row = kit.text_size(tokens.row_height);
     TableStyle {

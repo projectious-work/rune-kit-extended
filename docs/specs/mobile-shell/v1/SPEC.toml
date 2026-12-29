@@ -1,0 +1,44 @@
+slug = "mobile-shell"
+kind = "feature"
+version = 1
+status = "draft"
+basis = ["rune-kit-extended-architecture@v7"]
+roadmap = ["F-68"]
+
+[answers]
+figures = false
+options = false
+plan = false
+concept = false
+incident = false
+running = false
+architecture = "One new part in a new module of the library."
+module = "The new module for phones holds only this frame."
+network = "The library opens no connection."
+data = "Nothing is stored."
+process = "Nothing runs in steps."
+messages = "No messages are exchanged."
+code = false
+breaking = "Nothing existing changes."
+costs = false
+
+[[view]]
+kind = "screen"
+title = "The frame on a phone"
+caption = "The title above, the content, and the navigation at the bottom."
+alt = "A phone with a bar that shows the title of the page, a list below it, and at the bottom five places with a sign and a name each. One of them shows a number."
+file = "design/upright.png"
+
+[[view]]
+kind = "screen"
+title = "Places without room"
+caption = "They stand in a sheet that opens from the bottom."
+alt = "The same phone. A sheet covers its lower half and lists the places that have no room at the bottom."
+file = "design/more.png"
+
+[[view]]
+kind = "screen"
+title = "Held sideways"
+caption = "The navigation stands at the side."
+alt = "A low and wide window with the navigation as a column at the left edge and the content beside it."
+file = "design/sideways.png"

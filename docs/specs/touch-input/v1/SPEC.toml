@@ -1,0 +1,30 @@
+slug = "touch-input"
+kind = "feature"
+version = 1
+status = "draft"
+basis = ["rune-kit-extended-architecture@v7", "plot-engine@v2", "gantt-editing@v1"]
+roadmap = ["F-66"]
+
+[answers]
+figures = false
+options = false
+plan = false
+concept = false
+incident = false
+running = false
+architecture = "Charts and plans take more kinds of input; no new part."
+module = "It stands in the existing module that draws."
+network = "The library opens no connection."
+data = "Nothing is stored."
+process = "Nothing runs in steps."
+messages = "No messages are exchanged."
+code = false
+breaking = "Nothing existing changes."
+costs = false
+
+[[view]]
+kind = "screen"
+title = "A finger held on a chart"
+caption = "The value under the finger, with a line through it."
+alt = "A chart at the width of a phone. A vertical line stands at a value, and a small box names the series and its value there."
+file = "design/hold.png"

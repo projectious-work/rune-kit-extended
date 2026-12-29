@@ -78,6 +78,8 @@ pub(crate) use drag_scroll::scroll_at_edges;
 pub(crate) use graph::{Mark, Roll, hovered, marks, rolled};
 #[cfg(feature = "special-inputs")]
 pub(crate) use ink::{digit_width, modules, pen_lines};
+#[cfg(feature = "planning")]
+pub(crate) use input::PinchSteps;
 #[cfg(any(feature = "charts-network", feature = "charts-special"))]
 pub(crate) use input::pointed;
 #[cfg(feature = "charts-core")]

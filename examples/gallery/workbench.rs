@@ -23,7 +23,7 @@ use rune_kit_extended::view::workbench::{
     Dashboard, DashboardLayout, DashboardNode, DashboardState, PanelAxis,
 };
 
-use super::{Gallery, layout, space};
+use super::{Gallery, layout, phone, space};
 
 /// How many customers the grid holds.
 const RECORDS: u64 = 200;
@@ -755,7 +755,7 @@ fn records_panel(state: &Gallery, k: &Kit, tools: bool, wide: bool) -> El {
         let both = [filters(state, k, true), column_manager(state, k)];
         return side().w_full().h_full().children(both);
     }
-    let table = customers().build(state, k);
+    let table = customers().cards(phone::compact(k).on).build(state, k);
     let main = col()
         .grow(1.0)
         .min_w(0.0)
@@ -908,6 +908,7 @@ pub fn page(state: &Gallery, k: &Kit, width: f32) -> El {
     for (id, title) in PANELS {
         board = board.title(Id::new(id), title);
     }
+    board = board.stacked(space::PANEL);
     col()
         .grow(1.0)
         .self_stretch()

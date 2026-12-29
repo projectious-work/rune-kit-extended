@@ -21,6 +21,7 @@ mod conflict;
 mod connection;
 mod field_frame;
 mod file_drop;
+mod folded_toolbar;
 mod form;
 mod history;
 mod inputs;
@@ -53,6 +54,7 @@ pub use connection::{ConnectionState, ConnectionStatus};
 #[cfg(feature = "stories")]
 pub(super) use file_drop::story_files;
 pub use file_drop::{FileDrop, FileDropEvent, FileDropState};
+pub use folded_toolbar::{FoldedToolbar, FoldedToolbarState, ToolChoice, ToolItem};
 pub use form::{Form, FormEdits};
 #[cfg(feature = "stories")]
 pub(super) use form::{story_fields, story_form, story_groups};

@@ -1,0 +1,80 @@
+# The gallery as an app for iOS and Android (mobile-gallery@v1): a workspace of its own, because an
+# example of the root cannot be the library that Android loads. It has no code of its own but the
+# two entries; the pages are those of examples/gallery.
+[workspace]
+
+[package]
+name = "gallery-mobile"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.99.1"
+license = "MIT"
+publish = false
+description = "The gallery of rune-kit-extended as an app for iOS and Android."
+
+# Android loads the `cdylib`; the program that iOS starts links the `rlib`.
+[lib]
+name = "gallery_mobile"
+crate-type = ["cdylib", "rlib"]
+
+[[bin]]
+name = "gallery-mobile"
+path = "src/main.rs"
+
+[lints.rust]
+missing_docs = "deny"
+unsafe_code = "forbid"
+
+[lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+too_many_lines = "deny"
+undocumented_unsafe_blocks = "deny"
+
+# Every capability area, as the example `gallery` of the root needs it.
+[dependencies.rune-kit-extended]
+path = "../.."
+features = [
+    "patterns",
+    "workbench",
+    "data-grid",
+    "charts-core",
+    "charts-financial",
+    "charts-statistical",
+    "charts-network",
+    "planning",
+    "document-view",
+    "diagrams",
+    "embeds",
+    "export",
+    "charts-special",
+    "special-inputs",
+    "mobile",
+    "node-editor",
+    "maps",
+    "scheduling",
+    "exchange",
+    "print",
+    "editors",
+    "viewers",
+    "notices",
+    "assistant",
+    "operations",
+    "stories",
+    "theme-projectious",
+    "themes",
+    "serde",
+]
+
+# The Rune revision and the features of the root's development dependencies, with the share sheet.
+[dependencies]
+rune = { git = "https://github.com/anomalyco/rune", rev = "6e57ad774e94b3409cd24ba138678b43e7e9ff5a", default-features = false, features = ["a11y-tree", "accessibility", "desktop-shell", "embedded-fonts", "icc", "json", "png", "svg", "uber-shaders"] }
+rune-kit = { git = "https://github.com/anomalyco/rune", rev = "6e57ad774e94b3409cd24ba138678b43e7e9ff5a", default-features = false, features = ["ansi-log", "chart", "code-editor", "extra-widgets", "number-pad", "syntax"] }
+procwatch = { git = "https://github.com/anomalyco/rune", rev = "6e57ad774e94b3409cd24ba138678b43e7e9ff5a" }
+serde_json = "1"
+jiff = { version = "1.1", default-features = false, features = ["std", "tzdb-bundle-always"] }
+
+# Dependencies without debug information, as in the root (ADR-0007).
+[profile.dev.package."*"]
+debug = false
+codegen-units = 16

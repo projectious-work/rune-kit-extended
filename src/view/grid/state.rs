@@ -191,6 +191,10 @@ pub struct DataGridState {
     /// How high the details of rows are, as last laid out.
     pub(super) tall: BTreeMap<Id, f32>,
     pub(super) rows_at: f32,
+    /// Whether the grid was narrow when it was last laid out (`narrow-layouts`).
+    pub(super) narrow: bool,
+    /// Whether the choices of the order stand above the cards.
+    pub(super) sorting: bool,
     pub(super) editing: Option<Editing>,
     pub(super) notice: Option<Notice>,
     /// The text of the search field.
@@ -251,6 +255,8 @@ impl DataGridState {
             lead: 0.0,
             tall: BTreeMap::new(),
             rows_at: 0.0,
+            narrow: false,
+            sorting: false,
             editing: None,
             notice: None,
             search: TextEdit::new(""),

@@ -1,0 +1,51 @@
+slug = "mobile-gallery"
+kind = "feature"
+version = 1
+status = "draft"
+basis = ["rune-kit-extended-architecture@v7", "mobile-shell@v1", "narrow-layouts@v1"]
+roadmap = ["F-69"]
+
+[answers]
+figures = false
+options = false
+plan = false
+concept = false
+incident = false
+running = false
+architecture = "One more program from the same pages, outside of the library."
+module = "It is no module of the library but an example."
+network = "The library opens no connection."
+data = "Nothing is stored."
+process = "Nothing runs in steps."
+messages = "No messages are exchanged."
+code = false
+breaking = "Nothing existing changes."
+costs = false
+
+[[view]]
+kind = "screen"
+title = "The start page on a phone"
+caption = "All pages of the gallery are there, with the navigation at the bottom."
+alt = "A phone with the start page of the gallery: a short text and one tile for each page below each other. At the bottom stand Start, Pages and Settings."
+file = "design/start.png"
+
+[[view]]
+kind = "screen"
+title = "A page with a table"
+caption = "The table shows cards; the filters stand behind a button."
+alt = "The page Local data grid on a phone with cards of orders and a button Options above them."
+file = "design/table.png"
+
+[[view]]
+kind = "screen"
+title = "The settings in the dark"
+caption = "Appearance, theme, size and movement."
+alt = "The settings of the gallery in the dark appearance: appearance, theme, size and less motion below each other."
+file = "design/settings.png"
+
+[[view]]
+kind = "screen"
+title = "A plan on the narrowest phone"
+caption = "At 360 points the buttons wrap and the plan stays below them."
+alt = "The page Plan on a phone 360 points wide: the buttons for the scale and for changes stand in four lines, the bars of the plan below them."
+file = "design/plan-360.png"

@@ -45,6 +45,8 @@ pub enum Page {
     TaskList,
     /// A table to fill in, with formats and a chart of the chosen cells.
     Budget,
+    /// The frame and the narrow layouts for phones.
+    Phones,
     /// Sparklines.
     Sparklines,
     /// Four core charts.
@@ -274,6 +276,7 @@ const GROUPS: [Group; 6] = [
             Page::States,
             Page::Approvals,
             Page::Conversation,
+            Page::Phones,
             Page::Versions,
         ],
     },
@@ -410,6 +413,7 @@ impl Page {
             Page::Bookings => about("bookings", "Bookings", &glyphs::CLOCK, "Who and which room is taken when, without two bookings at once."),
             Page::Portfolio => about("portfolio", "Portfolio", &glyphs::FOLDER_OPEN, "Three projects on one time axis, their scenarios side by side and the people that they share."),
             Page::Pivot => about("pivot", "Pivot table", &glyphs::FILE_TEXT, "5,000 orders totalled by the fields that you put on rows and columns."),
+            Page::Phones => about("phone-layouts", "Phone layouts", &super::phones::PHONE, "An application, a table, a dashboard and a toolbar as wide as a phone."),
             Page::TaskList => about("task-list", "Task list", &glyphs::CHECK, "Tasks below their phases, with saved views, conditions and actions on many tasks."),
             Page::Budget => about("budget", "Budget", &glyphs::FILE_TEXT, "A plan to fill in cell by cell or block by block, with a chart of the chosen cells."),
             Page::Shares => about("shares", "Shares and flows", &glyphs::FIT, "What a whole is made of, and where it flows."),
@@ -498,6 +502,7 @@ impl Page {
             Page::Calendar => "The tasks of a project by day.",
             Page::Resources => "The work of each person against the hours they have.",
             Page::Pivot => "Totals by the fields that a person puts on rows and columns, with the rows behind each number.",
+            Page::Phones => "A frame with navigation at the bottom, tables as cards, dashboards as a stack and toolbars that fold.",
             Page::TaskList => "Rows below rows, details, conditions with and and or, saved views, and actions that first show what they change.",
             Page::Budget => "Blocks of cells to fill, copy and paste, checks by the host, colors and bars for values, pinned rows and a chart of the chosen cells.",
             Page::Diagrams => "Zoom, pan and a text form for Mermaid diagrams, and a graph whose nodes and links can be selected.",
@@ -572,6 +577,7 @@ impl Page {
                 | Page::Print
                 | Page::Exchange
                 | Page::TaskList
+                | Page::Phones
                 | Page::Budget
                 | Page::Docking
                 | Page::Notifications

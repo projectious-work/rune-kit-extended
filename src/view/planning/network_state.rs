@@ -3,6 +3,7 @@
 use crate::model::base::{Id, ModelError};
 use crate::model::plan::{Critical, Network, NetworkFrame, NetworkStep, Plan, Scheduled};
 use crate::model::time::Zone;
+use crate::view::render::PinchSteps;
 
 /// The width of a box at full size.
 const NODE: f32 = 216.0;
@@ -95,6 +96,8 @@ pub struct NetworkState {
     listed: bool,
     pub(super) page: usize,
     grab: Option<Grab>,
+    /// What two fingers have zoomed since the last level.
+    pinch: PinchSteps,
 }
 
 impl NetworkState {
@@ -124,6 +127,7 @@ impl NetworkState {
             listed: false,
             page: 0,
             grab: None,
+            pinch: PinchSteps::default(),
         })
     }
 
@@ -387,16 +391,20 @@ impl NetworkState {
         changed
     }
 
-    /// The part of the network around `centre` stays there.
+    /// The part of the network in the middle of the view stays there.
     fn zoom_at(&mut self, to: usize) -> bool {
+        self.zoom_around(to, self.size.map(|s| s / 2.0))
+    }
+
+    /// The part of the network at `at` in the view stays there.
+    fn zoom_around(&mut self, to: usize, at: [f32; 2]) -> bool {
         if to == self.zoom {
             return false;
         }
         self.fitting = false;
         let ratio = ZOOMS[to] / self.zoom();
-        let half = self.size.map(|s| s / 2.0);
         self.zoom = to;
-        self.offset = [0, 1].map(|i| (self.offset[i] + half[i]) * ratio - half[i]);
+        self.offset = [0, 1].map(|i| (self.offset[i] + at[i]) * ratio - at[i]);
         self.clamp();
         true
     }
@@ -405,6 +413,14 @@ impl NetworkState {
     pub(super) fn zoom_by(&mut self, by: isize) -> bool {
         let last = ZOOMS.len() - 1;
         self.zoom_at(self.zoom.saturating_add_signed(by).min(last))
+    }
+
+    /// Zooms with two fingers at `at`, whose distance grew by `factor`. Returns whether the
+    /// level changed.
+    pub(super) fn zoom_about(&mut self, at: [f32; 2], factor: f32) -> bool {
+        let last = ZOOMS.len() - 1;
+        let by = self.pinch.steps(factor);
+        self.zoom_around(self.zoom.saturating_add_signed(by).min(last), at)
     }
 
     /// The nearest level up to full size at which the whole network is in the view, but none

@@ -1,0 +1,55 @@
+# Interface catalog of mobile-gallery (feature v1).
+catalog_version = 1
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v7/interfaces.toml"
+
+[values]
+low = 480 # points of height below which a window used by touch is a phone held sideways
+usable = 600 # points for a component that fills its page, with its controls
+panel = 440 # points of a panel in a stacked dashboard
+
+[[place]]
+id = "start"
+shows = "the start page"
+[[place]]
+id = "pages"
+shows = "search and list; also the current place while a page is open"
+[[place]]
+id = "settings"
+shows = "appearance, theme, size, less motion, recording"
+
+[app]
+folder = "examples/mobile"
+package = "gallery-mobile"
+library = "gallery_mobile"
+id = "work.projectious.runekitextended.gallery"
+android_min_sdk = 26
+ios_min = "15.0"
+
+[[command]]
+run = "scripts/build-ios.sh simulator"
+effect = "builds the app, installs it in the booted simulator and starts it"
+[[command]]
+run = "scripts/build-ios.sh device --sign <identity> --profile <file> --entitlements <file>"
+effect = "builds a signed app for a connected device"
+[[command]]
+run = "scripts/build-android.sh check | build | run [--abi arm64-v8a|x86_64]"
+effect = "names missing tools; builds the app; installs and starts it"
+
+[[trial]]
+name = "start"
+passes = "The app starts and the start page stands clear of notch and bars, upright and sideways."
+[[trial]]
+name = "touch"
+passes = "Each gesture of touch-input works on the pages Core charts and Plan."
+[[trial]]
+name = "narrow"
+passes = "Cards, stack and folded toolbar on Local data grid, Analytics and Phone layouts can be used with one hand."
+[[trial]]
+name = "keyboard"
+passes = "On Forms the field with the focus stays visible while the keyboard opens and closes."
+[[trial]]
+name = "reader"
+passes = "VoiceOver or TalkBack reads and presses the navigation, a card and a chart."
+[[trial]]
+name = "recording"
+passes = "Five minutes of recording over ten pages leave through the share sheet; frame times meet the budget."

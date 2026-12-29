@@ -155,6 +155,12 @@ impl<S: 'static, R: RowSource + 'static> Link<S, R> {
 
     /// The box of a row. The space key ticks the row of the cursor, so the box is no stop of its own.
     pub(super) fn row_box(&self, s: &S, row: usize, kit: &Kit) -> TableCell {
+        let (tick, name) = self.tick_box(s, row, kit);
+        TableCell::el(tick).label(name)
+    }
+
+    /// The same as an element and its name.
+    pub(super) fn tick_box(&self, s: &S, row: usize, kit: &Kit) -> (El, String) {
         let (state, source) = ((self.get)(s), (self.source)(s));
         let name = state.row_name(source, row);
         let row = source.id(row);
@@ -170,6 +176,6 @@ impl<S: 'static, R: RowSource + 'static> Link<S, R> {
             .build(kit)
             .key(format!("{}/tick/{}", state.key, row.key_part()))
             .focusable(false);
-        TableCell::el(tick).label(name)
+        (tick, name)
     }
 }

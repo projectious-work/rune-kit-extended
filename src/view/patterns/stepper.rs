@@ -77,6 +77,7 @@ impl<'a> Stepper<'a> {
             .key(self.key.clone())
             .role("list")
             .label(messages.steps.clone())
+            .flex_wrap()
             .gap(measures(kit).space.related)
             .items_center()
             .children(items)

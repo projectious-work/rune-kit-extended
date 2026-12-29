@@ -1,0 +1,30 @@
+# Interface catalog of narrow-layouts (feature v1).
+catalog_version = 1
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v7/interfaces.toml"
+
+[[module]]
+id = "view.grid"
+feature = "data-grid"
+provides = ["DataGrid::cards(bool)"]
+[[module]]
+id = "view.workbench"
+feature = "workbench"
+provides = ["Dashboard::stacked(height)"]
+[[module]]
+id = "view.patterns"
+feature = "patterns"
+provides = ["FoldedToolbar", "FoldedToolbarState", "ToolItem", "ToolChoice"]
+[[module]]
+id = "view.messages"
+feature = "patterns"
+provides = ["MobileMessages"]
+
+[values]
+narrow = "less than the first value of Breakpoints, 640 points unless a theme changes it"
+deepest = 4 # levels of a tree that a card shows by its place
+title_share = 0.38 # the part of a card's width for the titles of the columns
+
+[tool_item]
+kinds = ["action", "switch", "menu"]
+options = ["icon", "icon_only", "keep(rank)", "disabled"]
+rank = "0 unless set; a higher one stays longer"

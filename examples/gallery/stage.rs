@@ -4,7 +4,7 @@
 use super::catalog::{Example, examples, planned};
 use super::pages::{Group, PAGES, PARTS, Page};
 use super::shell::go;
-use super::{Gallery, plot_view, space};
+use super::{Gallery, phone, plot_view, space};
 use rune::{Color, Cx, El, ScrollSpec, TextStyle, Tx, col, el, icon, row, text};
 use rune_kit::{
     Badge, Button, ButtonVariant, ControlSize, IconButton, IconButtonVariant, Kit, glyphs,
@@ -218,6 +218,11 @@ fn component(state: &Gallery, k: &Kit, page: Page) -> El {
     body.child(neighbours(k, page))
 }
 
+/// The example that is open alone, if any.
+pub fn open(state: &Gallery) -> Option<&'static Example> {
+    alone(state, state.page())
+}
+
 /// The example of the page that is open alone.
 fn alone(state: &Gallery, page: Page) -> Option<&'static Example> {
     let id = state.example()?;
@@ -279,7 +284,12 @@ fn legend(k: &Kit) -> El {
         .gap(space::of(k).related)
         .center_y()
         .child(mark(k, MARK))
-        .child(lead(k, "marks what rune-kit-extended adds to Rune."))
+        .child(
+            lead(k, "marks what rune-kit-extended adds to Rune.")
+                .w(0.0)
+                .grow(1.0)
+                .min_w(0.0),
+        )
 }
 
 /// The sentence of the start page.
@@ -317,18 +327,44 @@ fn start(k: &Kit, width: f32) -> El {
     col().w_full().gap(space::of(k).section).children(groups)
 }
 
+/// The head on a phone, whose bar has the title and the way back already.
+fn short_head(state: &Gallery, k: &Kit, page: Page) -> El {
+    let marked = page.fills() && page.adds().is_some();
+    let words = lead(k, page.lead()).w(0.0).grow(1.0).min_w(0.0);
+    let line = row()
+        .w_full()
+        .gap(space::of(k).related)
+        .center_y()
+        .children(marked.then(|| mark(k, MARK)))
+        .child(words)
+        .children(commands(k, page));
+    let whole = !page.fills() && alone(state, page).is_none();
+    col()
+        .key("head")
+        .w_full()
+        .gap(space::of(k).control)
+        .child(line)
+        .children(whole.then(|| beyond(k, page)).flatten())
+}
+
+/// The button of the command palette, on the pages that have one.
+fn commands(k: &Kit, page: Page) -> Option<El> {
+    page.group()
+        .filter(|g| g.id == "workbenches")
+        .map(|_| super::benches::commands_button(k))
+}
+
 /// The head of every page: the title, the sentence below it and the buttons at the right.
 fn head(state: &Gallery, k: &Kit, page: Page) -> El {
+    if phone::compact(k).on && page != Page::Start {
+        return short_head(state, k, page);
+    }
     let alone = alone(state, page);
     let (name, words) = match (page, alone) {
         (Page::Start, _) => ("rune-kit-extended", INTRO),
         (_, Some(example)) => (example.title, page.lead()),
         (_, None) => (page.title(), page.lead()),
     };
-    let commands = page
-        .group()
-        .filter(|g| g.id == "workbenches")
-        .map(|_| super::benches::commands_button(k));
     // A page that fills the window has no room for the sentence that the others show.
     let marked = page.fills() && page.adds().is_some();
     let line = row()
@@ -345,7 +381,7 @@ fn head(state: &Gallery, k: &Kit, page: Page) -> El {
                 .child(title(k, "page-title", name, 1.6).single_line().min_w(0.0))
                 .children(marked.then(|| mark(k, MARK))),
         )
-        .children(commands)
+        .children(commands(k, page))
         .children((page != Page::Start).then(|| steps(k, page)));
     col()
         .key("head")
@@ -379,6 +415,7 @@ fn whole(state: &Gallery, cx: &mut Cx<Gallery>, k: &Kit, page: Page, room: f32) 
         Page::Services => super::services::page(state, k, cx.window_size().0 < space::NARROW),
         Page::Print => super::printing::page(state, k),
         Page::Exchange => super::exchange::page(state, k),
+        Page::Phones => super::phones::page(state, cx, k),
         Page::TaskList => super::task_list::page(state, k, cx.window_size().0),
         Page::Budget => super::budget::page(state, k, cx.window_size().0),
         Page::Appointments => super::appointments::page(state, k, room),
@@ -417,7 +454,25 @@ pub fn content(state: &Gallery, cx: &mut Cx<Gallery>, k: &Kit, room: f32) -> El 
         .min_h(0.0)
         .padding(margin);
     let head = head(state, k, page);
-    let region = if page.fills() {
+    // These scroll by themselves in a narrow window.
+    let scrolls = matches!(
+        page,
+        Page::Customers | Page::Analytics | Page::Project | Page::TaskList | Page::Budget
+    );
+    let region = if page.fills() && phone::compact(k).on && !scrolls {
+        // Little room is left below the controls: the page scrolls, the component stays usable.
+        region
+            .gap(space.group)
+            .scroll(ScrollSpec::default())
+            .child(head)
+            .child(
+                col()
+                    .w_full()
+                    .grow(1.0)
+                    .min_h(space::USABLE)
+                    .child(whole(state, cx, k, page, room)),
+            )
+    } else if page.fills() {
         region
             .gap(space.group)
             .child(head)

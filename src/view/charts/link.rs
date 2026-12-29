@@ -144,9 +144,10 @@ impl<S: 'static> Link<S> {
                     tx.focus(plot, false);
                     return;
                 }
-                PlotInput::Drag { .. } | PlotInput::Release { .. } | PlotInput::Wheel { .. } => {
-                    return;
-                }
+                PlotInput::Drag { .. }
+                | PlotInput::Release { .. }
+                | PlotInput::Wheel { .. }
+                | PlotInput::Zoom { .. } => return,
                 _ => {}
             }
         }

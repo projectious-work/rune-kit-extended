@@ -107,7 +107,10 @@ impl<S: 'static> Link<S> {
                 }
             }
             // The range is the host's: nothing zooms or pans.
-            PlotInput::Drag { .. } | PlotInput::Wheel { .. } | PlotInput::Cancel => {}
+            PlotInput::Drag { .. }
+            | PlotInput::Wheel { .. }
+            | PlotInput::Zoom { .. }
+            | PlotInput::Cancel => {}
         }
     }
 
