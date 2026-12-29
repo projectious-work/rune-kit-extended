@@ -99,6 +99,20 @@ fn shown_key_text(rt: &Runtime<Gallery>, part: &str) -> String {
         .collect()
 }
 
+/// The name of a page in the navigation and on its tile (`mark.name`).
+fn spoken(page: Page) -> String {
+    let mark = page.adds().map_or("", |_| ", Extended");
+    format!("{}{mark}", page.title())
+}
+
+/// Each text that is shown in the element with this key.
+fn texts_in(rt: &Runtime<Gallery>, key: &str) -> Vec<String> {
+    let inside = format!("{}/", key.replace('/', "%2F"));
+    let found = rt.elements().into_iter();
+    let found = found.filter(|e| e.path.contains(&inside));
+    found.filter_map(|e| e.text.clone()).collect()
+}
+
 /// Whether the accessibility tree has an element of the role with the name.
 fn has(rt: &Runtime<Gallery>, role: &str, name: &str) -> bool {
     fn find(node: &Value, role: &str, name: &str) -> bool {
@@ -222,6 +236,10 @@ fn edges_of_controls_and_quiet_text_can_be_read() {
             assert!(found >= 4.5, "{appearance:?}: quiet text has {found:.2}");
             let found = linear_contrast(kit.c.text_muted, on);
             assert!(found >= 4.5, "{appearance:?}: quiet text has {found:.2}");
+        }
+        for on in [kit.c.bg_base, kit.c.layer_01] {
+            let found = linear_contrast(kit.c.text_accent, on);
+            assert!(found >= 4.5, "{appearance:?}: the mark has {found:.2}");
         }
     }
 }
@@ -378,7 +396,7 @@ fn every_page_renders_in_every_appearance_with_its_roles_and_names() {
             assert!(rt.find(&region).is_some(), "{region}");
             for (role, name) in [
                 ("list", "Pages"),
-                ("button", page.title()),
+                ("button", spoken(page).as_str()),
                 ("radio-group", "Appearance"),
                 ("region", page.title()),
             ] {
@@ -1200,12 +1218,90 @@ fn the_start_page_leads_to_every_page_by_its_tile() {
     let mut rt = run_at(false, (1200, 3000));
     assert_eq!(rt.state.page().id(), "start");
     for page in &PAGES[1..] {
-        assert!(has(&rt, "link", page.title()), "{}", page.id());
+        assert!(has(&rt, "link", &spoken(*page)), "{}", page.id());
     }
     click(&mut rt, "tile/price");
     assert_eq!(rt.state.page().id(), "price");
     click(&mut rt, "home");
     assert_eq!(rt.state.page().id(), "start");
+}
+
+/// `adds` of the interface catalog: the marked pages with their sentences.
+#[allow(clippy::disallowed_methods)] // A test may read the specification.
+fn catalog_of_the_mark() -> Vec<(String, String)> {
+    let path = "docs/specs/gallery-application/v4/interfaces.toml";
+    let text = std::fs::read_to_string(path).unwrap();
+    let quoted = |line: &str| line.split('"').nth(1).unwrap().to_owned();
+    let entries = text.split("[[adds]]\n").skip(1).map(|entry| {
+        let mut lines = entry.lines();
+        let page = quoted(lines.next().unwrap());
+        (page, quoted(lines.next().unwrap()))
+    });
+    entries.collect()
+}
+
+#[test]
+fn gal072_the_pages_of_this_library_are_marked_as_the_catalog_says_and_no_other() {
+    let listed = catalog_of_the_mark();
+    let marked: Vec<(String, String)> = PAGES
+        .iter()
+        .filter_map(|p| Some((p.id().to_owned(), p.adds()?.to_owned())))
+        .collect();
+    assert_eq!(marked, listed);
+    for dark in [false, true] {
+        let mut rt = run_at(dark, (1200, 6000));
+        for page in PAGES {
+            let line = format!("{}, Extended", page.title());
+            assert_eq!(has(&rt, "button", &line), page.adds().is_some(), "{line}");
+        }
+        for page in PAGES {
+            rt.update(move |s, _| s.set_page(page));
+            settle(&mut rt);
+            let head = format!("page/{}", page.id());
+            let texts = texts_in(&rt, &head);
+            let shown = texts.iter().filter(|t| *t == "Extended").count();
+            let expected = match page {
+                // The legend and a tile of each marked page.
+                Page::Start => 1 + listed.len(),
+                _ => usize::from(page.adds().is_some()),
+            };
+            assert_eq!(shown, expected, "{}", page.id());
+            if !page.fills()
+                && let Some(words) = page.adds()
+            {
+                assert!(texts.iter().any(|t| t == words), "{}: {words}", page.id());
+            }
+        }
+    }
+}
+
+#[test]
+fn gal072_an_example_opened_alone_keeps_the_mark_of_its_page() {
+    let mut rt = tall_page("navigation");
+    click(&mut rt, "open/pagination");
+    let texts = texts_in(&rt, "page/navigation");
+    let words = Page::from_id("navigation").unwrap().adds().unwrap();
+    assert!(texts.iter().any(|t| t == "Extended"));
+    assert!(texts.iter().any(|t| t == words));
+}
+
+#[test]
+fn gal073_the_start_page_explains_the_mark_and_the_search_finds_it() {
+    let mut rt = run(false);
+    let texts = texts_in(&rt, "page/start");
+    let legend = "marks what rune-kit-extended adds to Rune.";
+    assert!(texts.iter().any(|t| t == legend));
+    click(&mut rt, "search");
+    for c in "extended".chars() {
+        press(&mut rt, Key::Text(c.to_string()));
+    }
+    for page in PAGES {
+        let found = rt.find(&format!("nav/{}", page.id())).is_some();
+        // The sentence of the start page names the library.
+        if page != Page::Start {
+            assert_eq!(found, page.adds().is_some(), "{}", page.id());
+        }
+    }
 }
 
 #[test]

@@ -2,7 +2,7 @@
 //! with a look of its own gives [`super::Gallery::set_kit`] another function.
 
 use rune_kit_extended::rune_kit::{Kit, KitExt};
-use rune_kit_extended::view::tokens::Design;
+use rune_kit_extended::view::tokens::{ChartTokens, Design};
 
 /// Rune's neutral Kit with the design layer attached. The plain neutral Kit draws the edges of
 /// controls almost in the color of the background; here they reach a contrast of 3 to 1 and texts
@@ -22,6 +22,12 @@ pub fn neutral(dark: bool) -> Kit {
         own
     };
     let mut kit = design.apply(kit);
+    if !dark {
+        // Rune's light accent has 3.5 to 1 as text. The charts keep it, the mark and links do not.
+        let charts = ChartTokens::derive(&kit);
+        kit.c.text_accent = kit.c.text_accent.mix(kit.c.text_base, 0.3);
+        kit = kit.with_ext(charts);
+    }
     kit.c.border_muted = plain.c.border_muted;
     kit.c.border_base = plain.c.border_base;
     kit

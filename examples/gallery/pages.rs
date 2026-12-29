@@ -155,7 +155,7 @@ pub const GROUPS: [Group; 6] = [
     },
     Group {
         id: "components",
-        title: "Components",
+        title: "Forms and patterns",
         pages: &[
             Page::Forms,
             Page::Properties,
@@ -283,6 +283,36 @@ impl Page {
     /// One sentence below the title.
     pub fn lead(self) -> &'static str {
         self.about().lead
+    }
+
+    /// What the page adds to Rune (`adds`), or `None` where it shows no component of this library.
+    /// A page with a sentence carries the mark (`GAL-072`).
+    #[rustfmt::skip] // One page to a line reads as the table it is.
+    pub fn adds(self) -> Option<&'static str> {
+        Some(match self {
+            Page::Customers => "Keeps grid, chart and note on the same customer, and throws away answers that come too late.",
+            Page::Analytics => "Links a grid with charts, so that a filter reaches both.",
+            Page::Project => "Links a plan, the work of the people and the properties of a task, with undo across all of them.",
+            Page::Report => "Puts live charts and plans into a document and recalculates them from its assumptions.",
+            Page::Forms => "Rules within and across fields, checks by the host, and the way to the first error.",
+            Page::Properties => "An inspector that edits several parts at once and shows where they differ.",
+            Page::Navigation => "Breadcrumbs, a stepper and pagination.",
+            Page::Commands => "A searchable palette of every command, with its shortcuts.",
+            Page::States => "One look for loading, empty, failed, unsaved, conflicting and signed-out states.",
+            Page::DataGrid => "Filter, group, total, edit, paste and export, on top of a table.",
+            Page::RemoteGrid => "Rows that load in blocks from a server and never show an outdated answer.",
+            Page::Documents => "A viewer with outline, search and embedded charts and plans.",
+            Page::Sparklines => "Small charts for a line of text or the cell of a table.",
+            Page::Charts => "Axes that zoom and pan, areas, points, logarithmic scales, crosshair and selection.",
+            Page::Live => "A chart that follows new samples without a pause and lets you look back.",
+            Page::Price => "Candles with volume and averages.",
+            Page::Statistical => "Histogram, box plot, heatmap, waterfall and Pareto chart.",
+            Page::Planning => "A Gantt chart with dependencies, baseline and changes that the host decides.",
+            Page::Roadmap => "A project by phase, over months.",
+            Page::Calendar => "The tasks of a project by day.",
+            Page::Resources => "The work of each person against the hours they have.",
+            Page::Start | Page::Overview | Page::Plot | Page::Video | Page::Planned(_) => return None,
+        })
     }
 
     /// The icon in the navigation and on the start page.
