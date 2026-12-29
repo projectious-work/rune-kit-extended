@@ -109,6 +109,8 @@ pub enum Page {
     Notifications,
     /// Who changed what.
     Activity,
+    /// First tasks and a tour through a page.
+    Tours,
     /// The document viewer.
     Documents,
     /// Mermaid diagrams and a graph of nodes and links.
@@ -261,7 +263,12 @@ const GROUPS: [Group; 6] = [
     Group {
         id: "frame",
         title: "Application frame",
-        pages: &[Page::Docking, Page::Notifications, Page::Activity],
+        pages: &[
+            Page::Docking,
+            Page::Notifications,
+            Page::Activity,
+            Page::Tours,
+        ],
     },
     Group {
         id: "components",
@@ -425,6 +432,7 @@ impl Page {
             Page::Docking => about("docking", "Docking", &shell::INSPECTOR, "Panels in tabs to split, stack, float and move to windows of their own."),
             Page::Notifications => about("notifications", "Notifications", &glyphs::INFO, "Messages of an application to read later, by day, with a bell that counts the new ones."),
             Page::Activity => about("activity", "Activity", &glyphs::CLOCK, "Who changed what and when, for everyone or for one person."),
+            Page::Tours => about("tours", "First steps", &glyphs::EYE, "A tour that points at the parts of a page, and a list of first tasks."),
             Page::Documents => about("documents", "Documents", &glyphs::FILE, "A Markdown document with outline, search, charts and plans."),
             Page::MarkdownEditor => about("markdown-editor", "Markdown editor", &glyphs::FILE_TEXT, "Write Markdown beside a preview that follows every change."),
             Page::Diagrams => about("diagrams", "Diagrams", &glyphs::FILE_CODE, "Mermaid diagrams and a graph of nodes and links to zoom, pan and fit."),
@@ -487,6 +495,7 @@ impl Page {
             Page::Docking => "Rune docks panes; this adds tabs in every group, floating groups, windows of their own, closed panels, the whole way by keyboard, and one row of tabs on a phone.",
             Page::Notifications => "Rune shows short messages that vanish; this keeps them by day, with a filter, actions and a count on the bell.",
             Page::Activity => "A list by day with a choice of the person, what they changed and a way to open it, loaded bit by bit.",
+            Page::Tours => "A tour that lights up one part after the other with a few words, and a list of tasks for the first day.",
             Page::Documents => "A viewer with outline, search and embedded charts and plans.",
             Page::Sparklines => "Small charts for a line of text or the cell of a table.",
             Page::Charts => "Axes that zoom and pan, areas, points, logarithmic scales, crosshair and selection.",
@@ -577,6 +586,7 @@ impl Page {
                 | Page::Docking
                 | Page::Notifications
                 | Page::Activity
+                | Page::Tours
                 | Page::Documents
                 | Page::Conversation
                 | Page::Logs
