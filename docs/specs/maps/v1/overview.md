@@ -13,7 +13,7 @@ Users see values where they belong on the earth, also without a network connecti
 2. **View** (`view.map`): `MapView` with zoom, legend, readout and table; drawing in `view.render`.
 
 **Non-goals:** streets, satellite pictures and map tiles; search for addresses; routes; time zones; drawing or editing
-regions; several maps of values above each other; pinching with two fingers, which belongs to the package for touch.
+regions; several maps of values above each other.
 
 ## Success criteria
 
@@ -45,6 +45,7 @@ Approving this version settles these questions as written:
 |---|---|
 | Whose borders? | Those of the source: who controls a place, not who claims it. A host that has to show others passes its own regions |
 | What does the wheel do? | It scrolls the page, until the map has the focus or a modifier key is held |
+| What does one finger do? | It scrolls the page or moves the map sideways, as in a chart; two fingers move and zoom. A host whose map fills the window lets one finger move it in every direction |
 | Are very small countries visible? | As dots, until the user zooms in |
 | Regions that a host has not named? | They are gray, take no selection and stand in no table |
 
@@ -58,7 +59,10 @@ Approving this version settles these questions as written:
 
 ## Open points
 
-- The rows for touch and for German texts come from their own packages and are checked again there.
+| Point | Who decides | By when |
+|---|---|---|
+| Trial with a real phone: whether one finger for the page and two for the map feel right | Bernhard | joint review before v1.0 |
+| German texts for `MapMessages` | the package for German texts | joint review before v1.0 |
 
 ## Release and rollback
 

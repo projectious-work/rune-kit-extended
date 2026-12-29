@@ -27,7 +27,7 @@ of the library, so it works without a network and without license conditions.
 |---|---|
 | Borders | They show who controls a place, not who claims it. Applications with other rules bring their own borders. |
 | Classes instead of a gradient | A value is read as "200 to 300" from the color; the exact one stands beside the selection and in the table. |
-| The wheel | It scrolls the page until the map was clicked. |
+| Wheel and finger | The wheel scrolls the page until the map was clicked. One finger scrolls it, two move and zoom the map. |
 | No streets | Streets, satellite pictures and routes are not part of it. |
 
 ## Terms and idea explained
@@ -46,13 +46,6 @@ Example: Germany sold 420, France 310. Both are blue, Germany darker, and the le
 | Page in the gallery | done | None |
 | Trial on the Mac, on a phone and in a browser | not started | None |
 
-## What you or others have to do
-
-| Who | What to do |
-|---|---|
-| Applications that want maps | Turn the feature `maps` on |
-| All others | Nothing |
-
 ## Promises
 
 | Promise | Kept by |
@@ -64,6 +57,8 @@ Example: Germany sold 420, France 310. Both are blue, Germany darker, and the le
 
 ## The contract in prose
 
+An application that wants maps switches on the feature `maps`.
+
 **Data.** The application names a title, the regions and their values. The countries of the earth are built in and found by their usual
 codes, with English and German names. Own regions come from code or from a GeoJSON text. Places have a longitude and a
 latitude, connections join two places. Wrong data are refused with a reason, and the old map stays. At most 5,000 regions, 5,000 places
@@ -73,5 +68,6 @@ and 5,000 connections are accepted.
 colors. Regions without a value are gray. Circles grow in area with their value, lines in width. Names stand only where they fit. Very
 small countries are dots until the user zooms in.
 
-**Use.** The user moves the map by dragging, zooms with buttons, keys or the wheel, and selects by a press or with the arrow keys. The name and value of
-the selection are shown and spoken. A key replaces the map by a table with every value. Nothing is stored or sent.
+**Use.** The user moves the map by dragging, zooms with buttons, keys, the wheel or two fingers, and selects by a press or with the arrow keys. The name and value of
+the selection are shown and spoken. On a phone one finger still scrolls the page around the map.
+A key replaces the map by a table with every value. Nothing is stored or sent.
