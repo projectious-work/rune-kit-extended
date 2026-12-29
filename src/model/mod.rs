@@ -44,3 +44,5 @@ pub mod schedule;
     feature = "viewers"
 ))]
 pub mod time;
+#[cfg(feature = "viewers")]
+pub mod viewers;

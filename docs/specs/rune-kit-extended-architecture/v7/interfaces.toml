@@ -260,6 +260,11 @@ provides = ["log lines, levels, filter and search"]
 depends_on = ["model.base", "model.time"]
 
 [[module]]
+id = "model.viewers"
+provides = ["JSON tree", "file list with sorting and name checks", "page document", "edits of pictures"]
+depends_on = ["model.base"]
+
+[[module]]
 id = "model.exchange"
 provides = ["plans from and to the XML format of MS Project, with a report of losses"]
 depends_on = ["model.base", "model.time", "model.plot", "model.plan", "model.export"]
@@ -295,12 +300,12 @@ depends_on = ["model.base", "view.tokens", "view.messages", "view.patterns"]
 [[module]]
 id = "view.files"
 provides = ["FileManager on a file list of the host"]
-depends_on = ["model.base", "model.time", "view.tokens", "view.messages", "view.patterns"]
+depends_on = ["model.base", "model.time", "model.viewers", "view.tokens", "view.messages", "view.patterns"]
 
 [[module]]
 id = "view.viewers"
 provides = ["page view on a provider of the host", "image cropping and marking", "image carousel and comparison", "JSON tree"]
-depends_on = ["model.base", "model.time", "model.plot", "view.tokens", "view.messages", "view.render", "view.patterns"]
+depends_on = ["model.base", "model.viewers", "model.time", "model.plot", "view.tokens", "view.messages", "view.render", "view.patterns"]
 
 [[module]]
 id = "view.notices"
@@ -405,7 +410,7 @@ effect = "file export actions (CSV, TSV, PNG) in the grid and in charts, where t
 
 [[feature]]
 name = "charts-special"
-enables = ["charts-core"]
+enables = ["charts-statistical"]
 modules = []
 rune_kit_features = []
 effect = "gauges, funnels, radars, distributions, scientific and polar charts, chart builder"
@@ -464,7 +469,7 @@ rune_kit_features = ["code-editor"]
 [[feature]]
 name = "viewers"
 enables = ["patterns"]
-modules = ["model.time", "model.plot", "view.render", "view.files", "view.viewers"]
+modules = ["model.time", "model.plot", "view.render", "model.viewers", "view.files", "view.viewers"]
 rune_kit_features = ["media-viewer", "zoom-pan"]
 
 [[feature]]

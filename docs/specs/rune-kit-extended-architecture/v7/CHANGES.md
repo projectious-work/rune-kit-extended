@@ -9,7 +9,7 @@ places before several people build them at once.
 
 **Retired requirements:** none.
 
-**Catalog:** seventeen modules, thirteen features and the adapter packages are new. Existing modules get optional dependencies only,
+**Catalog:** eighteen modules, thirteen features and the adapter packages are new. Existing modules get optional dependencies only,
 so feature specifications based on version 6 stay valid.
 
 **Files that differ from v6:** `CHANGES.md`, `SPEC.toml`, `interfaces.toml`, `journeys.md`, `overview.md`, `requirements.md`,

@@ -278,7 +278,7 @@ The settings were changed together, so the table shows their combined effect. Th
 | Risk | Level | Response |
 |---|---|---|
 | Rune changes often and promises no stability | medium | one pin, a narrow render module, a model layer without Rune |
-| Seventeen new modules raise the time of a full build | medium | features stay separate; the build budget is measured again before v1.0.0 |
+| Eighteen new modules raise the time of a full build | medium | features stay separate; the build budget is measured again before v1.0.0 |
 | Touch works in tests and not on a device | medium | mobile stays investigated until the gallery ran on one (`RKE-046`) |
 
 Section 11 has the further risks of the whole crate.
