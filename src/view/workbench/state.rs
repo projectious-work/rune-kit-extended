@@ -11,6 +11,8 @@ pub struct DashboardState {
     layout: DashboardLayout,
     /// What a drag of a divider shows before it ends.
     pub(super) preview: Option<DashboardLayout>,
+    /// The shown panel that fills the dashboard. It is no part of the layout.
+    maximized: Option<Id>,
     /// Whether the pointer is over the dashboard.
     pub(super) over: bool,
 }
@@ -30,6 +32,7 @@ impl DashboardState {
             panels,
             layout,
             preview: None,
+            maximized: None,
             over: false,
         })
     }
@@ -39,10 +42,43 @@ impl DashboardState {
         &self.layout
     }
 
-    /// Applies a kept layout. On an error nothing changes. This reports no event.
+    /// The panel that fills the dashboard, if one does.
+    pub fn maximized(&self) -> Option<&Id> {
+        self.maximized.as_ref()
+    }
+
+    /// Lets a shown panel fill the dashboard, or with `None` shows all panels again. The layout
+    /// stays as it is. A panel that is not shown is refused. This reports no event.
+    pub fn maximize(&mut self, panel: Option<Id>) -> Result<(), ModelError> {
+        if let Some(id) = panel.as_ref().filter(|id| !self.shows(id)) {
+            return Err(ModelError::UnknownId { id: id.clone() });
+        }
+        self.maximized = panel;
+        Ok(())
+    }
+
+    fn shows(&self, panel: &Id) -> bool {
+        self.layout.panels().contains(&panel)
+    }
+
+    /// Whether a control to maximize does something: one panel alone fills the dashboard anyway.
+    pub(super) fn can_maximize(&self) -> bool {
+        self.maximized.is_some() || self.layout.panels().len() > 1
+    }
+
+    /// Takes over a layout; a maximized panel that it does not show gives the dashboard back.
+    fn take(&mut self, layout: DashboardLayout) {
+        self.layout = layout;
+        if self.maximized.as_ref().is_some_and(|id| !self.shows(id)) {
+            self.maximized = None;
+        }
+    }
+
+    /// Applies a kept layout. On an error nothing changes. This reports no event. A maximized panel
+    /// stays maximized if the layout shows it.
     pub fn set_layout(&mut self, layout: DashboardLayout) -> Result<(), ModelError> {
         layout.check(&self.panels)?;
-        self.layout = layout;
+        self.take(layout);
         self.preview = None;
         Ok(())
     }
@@ -71,7 +107,7 @@ impl DashboardState {
         if next == self.layout {
             return None;
         }
-        self.layout = next;
+        self.take(next);
         Some(self.layout.clone())
     }
 }
