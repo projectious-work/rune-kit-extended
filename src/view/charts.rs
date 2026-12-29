@@ -72,12 +72,10 @@ mod window;
 
 /// What a chart shows in words, for a text beside it.
 #[cfg(feature = "embeds")]
-pub(in crate::view) fn chart_summary(
-    state: &ChartState,
-    messages: &crate::view::messages::Messages,
-) -> String {
-    let more = crate::view::messages::ChartMessages::default();
-    text::Formats::default().summary(messages, &more, state.spec(), state.summary())
+pub(in crate::view) fn chart_summary(state: &ChartState, kit: &rune_kit::Kit) -> String {
+    let messages = kit.ext::<crate::view::messages::Messages>();
+    let more = kit.ext::<crate::view::messages::ChartMessages>();
+    text::Formats::default().summary(&messages, &more, state.spec(), state.summary())
 }
 
 #[cfg(feature = "charts-special")]

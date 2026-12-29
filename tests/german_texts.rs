@@ -3,8 +3,20 @@
 #![cfg(all(
     feature = "stories",
     feature = "special-inputs",
-    feature = "planning",
-    feature = "workbench"
+    feature = "workbench",
+    feature = "assistant",
+    feature = "charts-special",
+    feature = "data-grid",
+    feature = "editors",
+    feature = "exchange",
+    feature = "maps",
+    feature = "mobile",
+    feature = "node-editor",
+    feature = "notices",
+    feature = "operations",
+    feature = "print",
+    feature = "scheduling",
+    feature = "viewers"
 ))]
 #![allow(clippy::unwrap_used, reason = "a failed test step stops the test")]
 
@@ -13,7 +25,11 @@ use std::collections::{BTreeMap, BTreeSet};
 use rune::{Cx, El, Env, Label, Runtime};
 use rune_kit_extended::rune_kit::Kit;
 use rune_kit_extended::view::messages::{
-    DateStyle, InputMessages, Locale, Messages, WorkbenchMessages, german, german_label,
+    AssistantMessages, ChartMessages, DateStyle, EditorMessages, ExportMessages,
+    FileManagerMessages, GanttDetailMessages, GraphMessages, GridTexts, InputMessages, Locale,
+    MapMessages, Messages, MobileMessages, NoticeMessages, OperationsMessages, PortfolioMessages,
+    PrintMessages, ScheduleMessages, SpecialMessages, SwimlaneMessages, ViewerMessages,
+    WorkbenchMessages, german, german_label,
 };
 use rune_kit_extended::view::stories::{Story, stories};
 use serde_json::Value;
@@ -21,7 +37,16 @@ use serde_json::Value;
 /// The fields and texts of a type of texts, read from its debug output, which names each field.
 fn fields(debug: &str) -> BTreeMap<String, String> {
     let mut out = BTreeMap::new();
+    let mut list = String::new();
     for line in debug.lines() {
+        let line = line.trim();
+        if let Some(name) = line.strip_suffix(": [") {
+            name.clone_into(&mut list);
+        } else if line.starts_with('"') {
+            // A text of a list, such as the name of a month.
+            let text = line.trim_end_matches(',').trim_matches('"');
+            out.insert(format!("{list} {}", out.len()), text.to_owned());
+        }
         if let Some((name, text)) = line.trim().trim_end_matches(',').split_once(": \"") {
             let text = text.strip_suffix('"').unwrap().replace("\\\"", "\"");
             out.insert(name.to_owned(), text.replace("\\u{a0}", "\u{a0}"));
@@ -31,22 +56,38 @@ fn fields(debug: &str) -> BTreeMap<String, String> {
 }
 
 /// The English and the German texts of every type.
-fn tables() -> [(BTreeMap<String, String>, BTreeMap<String, String>); 3] {
-    let of = |english: String, german: String| (fields(&english), fields(&german));
-    [
-        of(
-            format!("{:#?}", Messages::default()),
-            format!("{:#?}", Messages::german()),
-        ),
-        of(
-            format!("{:#?}", InputMessages::default()),
-            format!("{:#?}", InputMessages::german()),
-        ),
-        of(
-            format!("{:#?}", WorkbenchMessages::default()),
-            format!("{:#?}", WorkbenchMessages::german()),
-        ),
-    ]
+fn tables() -> Vec<(BTreeMap<String, String>, BTreeMap<String, String>)> {
+    macro_rules! of {
+        ($($name:ident)+) => {
+            vec![$((
+                fields(&format!("{:#?}", $name::default())),
+                fields(&format!("{:#?}", $name::german())),
+            ),)+]
+        };
+    }
+    of! {
+        Messages
+        InputMessages
+        WorkbenchMessages
+        AssistantMessages
+        SwimlaneMessages
+        MobileMessages
+        ChartMessages
+        EditorMessages
+        ExportMessages
+        GridTexts
+        MapMessages
+        NoticeMessages
+        OperationsMessages
+        GanttDetailMessages
+        PortfolioMessages
+        ScheduleMessages
+        SpecialMessages
+        FileManagerMessages
+        ViewerMessages
+        PrintMessages
+        GraphMessages
+    }
 }
 
 /// The places of a text that are filled in, in alphabetical order.
@@ -90,7 +131,40 @@ fn ger001_and_ger002_each_text_has_a_german_one_with_the_same_places() {
 #[test]
 fn ger003_no_text_was_left_in_english() {
     let shared = [
-        "Online", "Ideal", "Median", "Zoom", "x", "Q", "B", "kB", "MB",
+        "Online",
+        "Navigation",
+        "in",
+        "Ideal",
+        "Median",
+        "Zoom",
+        "x",
+        "Q",
+        "B",
+        "kB",
+        "MB",
+        "GB",
+        "April",
+        "August",
+        "September",
+        "November",
+        "Name",
+        "Text",
+        "Code",
+        "Link",
+        "Ellipse",
+        "Orange",
+        "Marimekko",
+        "r",
+        "j",
+        "Ω",
+        "CSV",
+        "TSV",
+        "Excel",
+        "PNG",
+        "PDF",
+        "Info",
+        "Debug",
+        "Trace",
     ];
     for (english, german) in tables() {
         for (name, text) in &english {
@@ -135,6 +209,15 @@ fn texts(node: &Value, out: &mut BTreeSet<String>) {
     }
 }
 
+/// Whether a longer text, such as a summary, holds three or more words of a text of the library in a
+/// row.
+fn holds(text: &str, own: &str) -> bool {
+    own.split(['{', '}']).step_by(2).any(|part| {
+        let part = part.trim();
+        part.split_whitespace().count() > 2 && text.contains(part)
+    })
+}
+
 /// `GER-010`: with the German kit no component shows an English text of the library. A text is
 /// recognised by its words between the places.
 #[test]
@@ -152,37 +235,33 @@ fn ger010_each_component_shows_the_german_texts() {
         "Note",
         "Try again",
         "Capacity",
+        "Link",
+    ];
+    // The same for a word of one story, so that it is still found in the others.
+    let own_data: [(&str, &[&str]); 8] = [
+        ("charts.sparkline.line", &["Line", "Area", "Bars"]),
+        ("charts.special.gauge", &["Low"]),
+        ("charts.special.violin", &["Cycle time"]),
+        ("graph.editor.nodes", &["Rows"]),
+        ("graph.topology.states", &["Search"]),
+        ("patterns.command-palette.list", &["Save"]),
+        ("patterns.property-inspector.mixed", &["Name", "Size"]),
+        ("workbench.docking.tabs", &["Files", "Log", "Preview"]),
     ];
     let mut left = BTreeSet::new();
-    // These features came after this specification; their German texts follow, and then their line
-    // goes from this list.
-    let later = [
-        "charts-special",
-        "mobile",
-        "node-editor",
-        "maps",
-        "scheduling",
-        "exchange",
-        "print",
-        "editors",
-        "viewers",
-        "notices",
-        "assistant",
-        "operations",
-    ];
     // The specimens show the names of the tokens.
-    let shown = |story: &Story| {
-        !story.id.starts_with("tokens.")
-            && !story.id.starts_with("design.")
-            && !later.contains(&story.feature)
-    };
+    let shown =
+        |story: &Story| !story.id.starts_with("tokens.") && !story.id.starts_with("design.");
     for story in stories().into_iter().filter(shown) {
         let mut shown = BTreeSet::new();
         texts(&drawn(story, &kit), &mut shown);
+        let of_story = own_data.iter().find(|(id, _)| *id == story.id);
+        let of_story = of_story.map_or(&[][..], |(_, words)| words);
+        shown.retain(|text| !data.contains(&&**text) && !of_story.contains(&&**text));
         for text in shown {
             for (names, german) in &tables {
                 for (name, own) in names {
-                    if german[name] != *own && *own == text && !data.contains(&&*text) {
+                    if german[name] != *own && (*own == text || holds(&text, own)) {
                         left.insert(format!("{}: {name}: {text}", story.id));
                     }
                 }
