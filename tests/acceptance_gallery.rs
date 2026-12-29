@@ -42,7 +42,7 @@ use rune_kit_extended::rune::{Color, ElementInfo, Env, Key, KeyEvent, Mods, Runt
 use rune_kit_extended::rune_kit::Kit;
 use serde_json::Value;
 
-const PAGES: [(&str, &str); 33] = [
+const PAGES: [(&str, &str); 34] = [
     ("start", "Start"),
     ("workbench", "Customers"),
     ("analytics", "Analytics"),
@@ -53,6 +53,7 @@ const PAGES: [(&str, &str); 33] = [
     ("navigation", "Navigation"),
     ("commands", "Command palette"),
     ("states", "States and notices"),
+    ("versions", "Version history"),
     ("data-grid", "Local data grid"),
     ("data-grid-remote", "Remote data grid"),
     ("pivot", "Pivot table"),
@@ -79,7 +80,7 @@ const PAGES: [(&str, &str); 33] = [
 ];
 const PLANNED: [(&str, &str); 1] = [("scenes", "F-49, F-50, F-51, F-52, F-53, F-54")];
 /// The areas that have a component: the notice of `planned_notice` is gone.
-const BUILT: [&str; 27] = [
+const BUILT: [&str; 28] = [
     "workbench",
     "analytics",
     "project",
@@ -89,6 +90,7 @@ const BUILT: [&str; 27] = [
     "navigation",
     "commands",
     "states",
+    "versions",
     "data-grid",
     "data-grid-remote",
     "sparklines",
@@ -134,7 +136,7 @@ fn settle(rt: &mut Rt) {
 }
 
 /// Tall enough that every line of the navigation is inside the window.
-const HEIGHT: f32 = 1320.0;
+const HEIGHT: f32 = 1360.0;
 /// Tall enough that every scene of the plot page is laid out inside the window.
 const PLOT_HEIGHT: f32 = 4000.0;
 
@@ -160,6 +162,12 @@ fn click(rt: &mut Rt, key: &str) {
 fn on_page(id: &str) -> Rt {
     let mut rt = gallery_of(if id == "plot" { PLOT_HEIGHT } else { HEIGHT });
     click(&mut rt, &format!("nav/{id}"));
+    if id == "plot" {
+        // The room of the labels beside a plot reaches its width softly.
+        for _ in 0..60 {
+            rt.frame(1.0 / 60.0);
+        }
+    }
     rt
 }
 

@@ -22,13 +22,14 @@ pub fn neutral(dark: bool) -> Kit {
         own
     };
     let mut kit = design.apply(kit);
+    kit.c.border_muted = plain.c.border_muted;
+    kit.c.border_base = plain.c.border_base;
     if !dark {
         // Rune's light accent has 3.5 to 1 as text. The charts keep it, the mark and links do not.
+        // After the borders, so that the lines of the charts stay quiet too.
         let charts = ChartTokens::derive(&kit);
         kit.c.text_accent = kit.c.text_accent.mix(kit.c.text_base, 0.3);
         kit = kit.with_ext(charts);
     }
-    kit.c.border_muted = plain.c.border_muted;
-    kit.c.border_base = plain.c.border_base;
     kit
 }

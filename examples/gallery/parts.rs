@@ -2,7 +2,7 @@
 
 use std::collections::BTreeSet;
 
-use rune::{El, ScrollSpec, col, row, text};
+use rune::{El, col, row};
 use rune_kit_extended::model::base::{Applied, Id};
 use rune_kit_extended::model::embed::EmbedLimits;
 use rune_kit_extended::model::export::Delimiter;
@@ -22,7 +22,7 @@ use rune_kit_extended::view::grid::{
 
 use super::Gallery;
 use super::remote::Remote;
-use super::space;
+use super::{layout, space};
 
 /// How many orders the grid holds.
 const ORDERS: u64 = 10_000;
@@ -106,13 +106,13 @@ pub(super) fn columns() -> Vec<ColumnSpec> {
         aggregate,
     };
     vec![
-        column(0, "Order", 90.0, Editor::Text, None),
-        column(1, "Customer", 150.0, Editor::Text, None),
-        column(2, "City", 130.0, Editor::Text, None),
-        column(3, "Date", 110.0, Editor::Date, None),
-        column(4, "Pieces", 90.0, Editor::Integer, Some(Aggregate::Sum)),
-        column(5, "Amount", 120.0, Editor::Decimal, Some(Aggregate::Sum)),
-        column(6, "Paid", 80.0, Editor::Boolean, None),
+        column(0, "Order", 85.0, Editor::Text, None),
+        column(1, "Customer", 130.0, Editor::Text, None),
+        column(2, "City", 95.0, Editor::Text, None),
+        column(3, "Date", 100.0, Editor::Date, None),
+        column(4, "Pieces", 70.0, Editor::Integer, Some(Aggregate::Sum)),
+        column(5, "Amount", 95.0, Editor::Decimal, Some(Aggregate::Sum)),
+        column(6, "Paid", 60.0, Editor::Boolean, None),
     ]
 }
 
@@ -220,14 +220,6 @@ fn orders(s: &Gallery) -> &Orders {
     &s.parts.orders
 }
 
-fn note(k: &Kit, key: &str, words: &str) -> El {
-    text(words.to_owned())
-        .key(key.to_owned())
-        .role("status")
-        .font(k.ty.small)
-        .color(k.c.text_muted)
-}
-
 fn orders_reported(s: &mut Gallery, event: DataGridEvent, _: &mut rune::Tx) {
     s.parts.grid_event(&event);
 }
@@ -242,23 +234,20 @@ pub fn paste(state: &mut Gallery, text: &str, tx: &mut rune::Tx) {
     orders_table().take_paste(state, text, tx);
 }
 
-/// The filters and the columns beside a grid. They scroll where the window is low.
-pub(super) fn side(k: &Kit, parts: [El; 2]) -> El {
-    col()
-        .key("grid-side")
-        .w(space::SIDE)
-        .min_h(0.0)
-        .padding(space::ring(k))
-        .gap(space::of(k).group)
-        .scroll(ScrollSpec::default())
-        .children(parts)
+/// The filters and the columns beside a grid.
+pub(super) fn side(k: &Kit, [filters, columns]: [El; 2]) -> El {
+    let blocks = [
+        layout::block(k, "Filters", filters),
+        layout::block(k, "Columns", columns),
+    ];
+    layout::side(k, "grid-side", blocks)
 }
 
 /// The page `data-grid`.
 pub fn grid_page(state: &Gallery, k: &Kit) -> El {
     let report = orders_reported;
     let grouped = !state.parts.grid.config().group.is_empty();
-    let switches = row().gap(space::of(k).group).items_center().children([
+    let controls = [
         Checkbox::new(state.parts.accepts)
             .label("Host accepts changes")
             .on_toggle(|s: &mut Gallery| s.parts.accepts = !s.parts.accepts)
@@ -286,8 +275,8 @@ pub fn grid_page(state: &Gallery, k: &Kit) -> El {
         })
         .build(k)
         .key("orders/group"),
-        note(k, "orders/said", &state.parts.said),
-    ]);
+        layout::status(k, "orders/said", &state.parts.said),
+    ];
     let filters = FilterBar::new(grid, grid_mut, orders)
         .values_of([Id::new("city")])
         .export(Delimiter::Csv)
@@ -298,31 +287,12 @@ pub fn grid_page(state: &Gallery, k: &Kit) -> El {
         .build(state, k);
     let pending: BTreeSet<Id> = [Id::new("2")].into();
     let table = orders_table().pending(pending);
-    let side = side(k, [filters, columns]);
-    col()
-        .grow(1.0)
-        .self_stretch()
-        .min_h(0.0)
-        .gap(space::of(k).group)
-        .children([
-            switches,
-            row()
-                .grow(1.0)
-                .self_stretch()
-                .min_h(0.0)
-                .gap(space::of(k).group)
-                .items_stretch()
-                .children([
-                    col()
-                        .grow(1.0)
-                        .min_w(0.0)
-                        .shrink()
-                        .min_h(0.0)
-                        .self_stretch()
-                        .child(table.build(state, k)),
-                    side,
-                ]),
-        ])
+    layout::work(
+        k,
+        Some(layout::controls(k, controls)),
+        table.build(state, k),
+        Some(side(k, [filters, columns])),
+    )
 }
 
 fn document_mut(s: &mut Gallery) -> &mut DocumentState {
@@ -359,7 +329,7 @@ pub fn document_page(state: &Gallery, k: &Kit) -> El {
                 .gap(space::of(k).related)
                 .children([
                     DocumentSearch::new(document_mut).build(document, k),
-                    note(k, "document/linked", &state.parts.linked),
+                    layout::status(k, "document/linked", &state.parts.linked),
                     view.build(document, k),
                 ]),
         ])
