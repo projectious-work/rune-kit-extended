@@ -14,8 +14,9 @@ which prevails for them.
 ## Actions
 
 - **MDE-010** Bold, italic, strikethrough and code SHALL apply to the selected words, in each selected line for itself,
-  or to the word at the caret. Where all of them have the format, the action SHALL take it away. Between words the signs
-  SHALL be written with the caret between them.
+  or to the word at the caret. Where all of them have the format, also as a part of more words, the action SHALL take it
+  away from them and leave it to the others. Between words the signs SHALL be written with the caret between them. Where
+  a sign would be read as a letter, or as the end of another format, the text SHALL stay as it is.
 - **MDE-011** Heading, bulleted, numbered and task list, quote and code block SHALL apply to the selected lines and
   replace the sign that a line has. Within a code block no other format SHALL change the text.
 - **MDE-012** Each action SHALL be one step of undo and SHALL keep the words of the selection selected.
@@ -24,7 +25,8 @@ which prevails for them.
 - **MDE-014** Tab and Shift+Tab SHALL indent the items of a list in the selection. In other text they SHALL move the
   focus.
 - **MDE-015** The buttons for link, picture, table and dividing line SHALL insert them so that Rune's reader reads them
-  as such, also beside other text.
+  as such, also beside other text, and with the address that the user gave. Words of several paragraphs or list items
+  SHALL NOT become a link.
 - **MDE-016** The buttons and the menu of headings SHALL show the formats at the caret.
 - **MDE-017** Primary modifier with B, I, E, K, S and with Shift+X SHALL do the same as the buttons for bold, italic,
   code, link, save and strikethrough.

@@ -3,6 +3,7 @@
 use std::ops::Range;
 
 use super::change::Edits;
+use super::spans::{Span, spans};
 
 /// One kind of sign around words, from the inside out.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -21,6 +22,16 @@ pub(super) enum Style {
 }
 
 impl Style {
+    /// The sign on each side of words, except of code.
+    fn sign(self) -> &'static str {
+        match self {
+            Style::Bold => "**",
+            Style::Italic => "*",
+            Style::Struck => "~~",
+            Style::Code => "`",
+        }
+    }
+
     fn held_by(self, layer: Layer) -> bool {
         let star = matches!(layer.sign, b'*' | b'_');
         match self {
@@ -40,101 +51,307 @@ fn is_sign(b: u8) -> bool {
 pub(super) struct Words {
     /// The words without signs.
     pub(super) core: Range<usize>,
+    /// Where the words of the line are.
+    line: Range<usize>,
+    spans: Vec<Span>,
+    /// Signs that stand around no words yet.
     layers: Vec<Layer>,
 }
 
+/// Replacements in a line, in the bytes of the whole text.
+type Changes = Vec<(Range<usize>, String)>;
+
+/// Whether the ranges have a byte in common.
+fn meet(a: &Range<usize>, b: &Range<usize>) -> bool {
+    a.start < b.end && b.start < a.end
+}
+
+fn holds(outer: &Range<usize>, inner: &Range<usize>) -> bool {
+    outer.start <= inner.start && inner.end <= outer.end
+}
+
+fn both(a: &Range<usize>, b: &Range<usize>) -> Range<usize> {
+    a.start.min(b.start)..a.end.max(b.end)
+}
+
 impl Words {
-    /// Reads the signs around and at the edges of `range`, but none outside `line`.
+    /// Reads the signs that say how `range` of the line `line` looks.
     pub(super) fn read(text: &str, range: &Range<usize>, line: &Range<usize>) -> Words {
-        let bytes = text.as_bytes();
+        let spans = spans(text, line);
+        let signs = |span: &Span| {
+            [
+                span.outer.start..span.inner.start,
+                span.inner.end..span.outer.end,
+            ]
+        };
+        let signs: Vec<_> = spans.iter().flat_map(signs).collect();
         let mut core = range.clone();
-        // Signs that are selected with the words belong to the layers.
-        while core.len() >= 3
-            && is_sign(bytes[core.start])
-            && bytes[core.start] == bytes[core.end - 1]
-        {
-            core = core.start + 1..core.end - 1;
-        }
-        let mut layers = Vec::new();
-        let (mut from, mut to) = (core.start, core.end);
-        while from > line.start && to < line.end {
-            let sign = bytes[from - 1];
-            if !is_sign(sign) || bytes[to] != sign {
-                break;
+        // Signs and spaces at the edges are no words. Beside a space a sign would be a letter.
+        let mut before = None;
+        while core.start < core.end && before.as_ref() != Some(&core) {
+            before = Some(core.clone());
+            for sign in &signs {
+                if sign.contains(&core.start) {
+                    core.start = sign.end;
+                }
+                if sign.start < core.end && core.end <= sign.end {
+                    core.end = sign.start;
+                }
             }
-            let left = bytes[line.start..from].iter().rev();
-            let left = left.take_while(|b| **b == sign).count();
-            let right = bytes[to..line.end].iter().take_while(|b| **b == sign);
-            let right = right.count();
-            let count = left.min(right);
-            // An `_` within a word is a letter.
-            let letter = |c: Option<char>| c.is_some_and(char::is_alphanumeric);
-            let before = letter(text[line.start..from - count].chars().next_back());
-            if sign == b'_' && (before || letter(text[to + count..line.end].chars().next())) {
-                break;
-            }
-            layers.push(Layer { sign, count });
-            (from, to) = (from - count, to + count);
-            if left != right {
-                break;
+            if core.start < core.end {
+                let words = &text[core.clone()];
+                let (front, back) = (words.trim_start().len(), words.trim_end().len());
+                core = core.end - front..core.start + back;
             }
         }
-        Words { core, layers }
+        if core.start >= core.end {
+            core = range.clone();
+        }
+        let layers = if core.is_empty() {
+            empty_layers(text, core.start, line)
+        } else {
+            Vec::new()
+        };
+        Words {
+            core,
+            line: line.clone(),
+            spans,
+            layers,
+        }
     }
 
     pub(super) fn has(&self, style: Style) -> bool {
-        self.layers.iter().any(|layer| style.held_by(*layer))
+        self.holding(style).next().is_some() || self.layers.iter().any(|l| style.held_by(*l))
     }
 
-    /// How many bytes of signs stand on each side within the first `layers`.
-    fn width(&self, layers: usize) -> usize {
-        self.layers[..layers].iter().map(|l| l.count).sum()
+    /// The spans of this style that all of the words are in.
+    fn holding(&self, style: Style) -> impl Iterator<Item = &Span> {
+        let of = self.spans.iter().filter(move |span| span.style == style);
+        of.filter(|span| holds(&span.inner, &self.core))
+    }
+
+    /// The least range around the words that signs may stand around: it cuts no other span and lies
+    /// in no code. A span of `style` that it touches is part of it, and so are, if `outside` is
+    /// set, the signs that stand right around it.
+    fn around(&self, style: Style, outside: bool) -> Range<usize> {
+        let mut out = self.core.clone();
+        loop {
+            let mut next = out.clone();
+            for span in &self.spans {
+                let outer = &span.outer;
+                let cut = meet(&next, outer)
+                    && !holds(&next, outer)
+                    && (!holds(&span.inner, &next)
+                        || (span.style == Style::Code && style != Style::Code));
+                let same = outside && span.inner == next && !next.is_empty();
+                let beside = span.style == style
+                    && (outer.end == next.start || outer.start == next.end)
+                    && !next.is_empty();
+                if cut || same || beside {
+                    next = both(&next, outer);
+                }
+            }
+            if next == out {
+                return out;
+            }
+            out = next;
+        }
     }
 
     pub(super) fn add(&self, text: &str, style: Style, edits: &mut Edits) {
-        let sign = match style {
-            Style::Bold => "**",
-            Style::Italic => "*",
-            Style::Struck => "~~",
-            Style::Code => return self.add_code(text, edits),
-        };
-        // In code every sign is a letter, so the others stand outside.
-        let width = self.width(self.layers.len());
-        edits.insert(self.core.start - width, sign);
-        edits.insert(self.core.end + width, sign);
-    }
-
-    fn add_code(&self, text: &str, edits: &mut Edits) {
-        let words = &text[self.core.clone()];
-        let longest = words
-            .split(|c| c != '`')
-            .map(str::len)
-            .max()
-            .unwrap_or_default();
-        let sign = "`".repeat(longest + 1);
-        let space = if words.starts_with('`') || words.ends_with('`') {
-            " "
-        } else {
-            ""
-        };
-        edits.insert(self.core.start, format!("{sign}{space}"));
-        edits.insert(self.core.end, format!("{space}{sign}"));
-    }
-
-    pub(super) fn remove(&self, style: Style, edits: &mut Edits) {
-        let Some(at) = self.layers.iter().position(|l| style.held_by(*l)) else {
+        if !self.layers.is_empty() {
+            let width: usize = self.layers.iter().map(|l| l.count).sum();
+            let sign = style.sign();
+            edits.insert(self.core.start - width, sign);
+            edits.insert(self.core.end + width, sign);
             return;
-        };
-        let inside = self.width(at);
-        let gone = match style {
-            Style::Bold => 2,
-            Style::Italic => 1,
-            Style::Struck | Style::Code => self.layers[at].count,
-        };
-        let (left, right) = (self.core.start - inside, self.core.end + inside);
-        edits.replace(left - gone..left, "");
-        edits.replace(right..right + gone, "");
+        }
+        // Signs of several styles stand next to each other, code innermost. Before a letter only
+        // one order may be readable.
+        let orders = [style != Style::Code, style == Style::Code];
+        let out = orders.map(|outside| self.signs(text, style, outside));
+        let works = |out: &&Changes| self.core.is_empty() || self.works(text, out, style, true);
+        if let Some(out) = out.iter().find(works) {
+            edits.extend(out.clone());
+        }
     }
+
+    /// What gives the words this style.
+    fn signs(&self, text: &str, style: Style, outside: bool) -> Changes {
+        let range = self.around(style, outside);
+        let mut out = Changes::new();
+        for span in &self.spans {
+            // Code has no signs in it but its own.
+            if holds(&range, &span.outer) && (span.style == style || style == Style::Code) {
+                out.push((span.outer.start..span.inner.start, String::new()));
+                out.push((span.inner.end..span.outer.end, String::new()));
+            }
+        }
+        let (open, close) = match style {
+            Style::Code => code_signs(&after(text, &range, &out)),
+            _ => (style.sign().to_owned(), style.sign().to_owned()),
+        };
+        out.push((range.start..range.start, open));
+        out.push((range.end..range.end, close));
+        out
+    }
+
+    pub(super) fn remove(&self, text: &str, style: Style, edits: &mut Edits) {
+        if let Some(at) = self.layers.iter().position(|l| style.held_by(*l)) {
+            let inside: usize = self.layers[..at].iter().map(|l| l.count).sum();
+            let gone = match style {
+                Style::Bold => 2,
+                Style::Italic => 1,
+                Style::Struck | Style::Code => self.layers[at].count,
+            };
+            let (left, right) = (self.core.start - inside, self.core.end + inside);
+            edits.replace(left - gone..left, "");
+            edits.replace(right..right + gone, "");
+            return;
+        }
+        let mut whole = Changes::new();
+        let mut parted = Changes::new();
+        for span in self.holding(style) {
+            let signs = [
+                span.outer.start..span.inner.start,
+                span.inner.end..span.outer.end,
+            ];
+            whole.extend(signs.iter().map(|sign| (sign.clone(), String::new())));
+            self.part(text, span, &mut parted);
+        }
+        // Between some letters a sign would be read as a letter. Then all of the words lose it.
+        if self.works(text, &parted, style, false) {
+            edits.extend(parted);
+        } else if self.works(text, &whole, style, false) {
+            edits.extend(whole);
+        }
+    }
+
+    /// Takes the words out of a span, so that what stands before and after them keeps its style.
+    fn part(&self, text: &str, span: &Span, out: &mut Changes) {
+        let mut range = self.core.clone();
+        for other in &self.spans {
+            if holds(&span.inner, &other.outer) && (meet(&range, &other.outer)) {
+                let cut = !holds(&range, &other.outer) && !holds(&other.inner, &range);
+                if cut || other.inner == range {
+                    range = both(&range, &other.outer);
+                }
+            }
+        }
+        let left = text[span.inner.start..range.start].trim_end().len();
+        let right = text[range.end..span.inner.end].trim_start().len();
+        let own = &text[span.outer.start..span.inner.start];
+        // Beside a letter `_` is a letter too.
+        let sign = own.replace('_', "*");
+        let mut edge = |keep: bool, old: Range<usize>, new: usize| {
+            if keep {
+                out.push((old, sign.clone()));
+                out.push((new..new, sign.clone()));
+            } else {
+                out.push((old, String::new()));
+            }
+        };
+        edge(
+            left > 0,
+            span.outer.start..span.inner.start,
+            span.inner.start + left,
+        );
+        edge(
+            right > 0,
+            span.inner.end..span.outer.end,
+            span.inner.end - right,
+        );
+    }
+
+    /// Whether the words have the style or not after these changes, and no sign became a letter.
+    /// Beside some letters and signs, a sign cannot begin or end anything.
+    fn works(&self, text: &str, changes: &Changes, style: Style, on: bool) -> bool {
+        let line = after(text, &self.line, changes);
+        // Where a place is afterwards: behind or before what comes in there.
+        let moved = |at: usize, behind: bool| {
+            // With the start of the line, so that nothing falls below zero.
+            let mut out = at;
+            for (gone, new) in changes {
+                if gone.start < at || (gone.start == at && behind) {
+                    out += new.len();
+                    out -= gone.end.min(at) - gone.start;
+                }
+            }
+            out - self.line.start
+        };
+        let core = moved(self.core.start, true)..moved(self.core.end, self.core.is_empty());
+        let new = spans(&line, &(0..line.len()));
+        let has = new
+            .iter()
+            .any(|s| s.style == style && holds(&s.inner, &core));
+        // What leaves code is read anew, so its signs may say something now.
+        let read = style == Style::Code && !on;
+        has == on && (read || plain(&line) == plain(&text[self.line.clone()]))
+    }
+}
+
+/// A part of the text with these changes in it.
+fn after(text: &str, range: &Range<usize>, changes: &Changes) -> String {
+    let mut changes: Vec<_> = changes.iter().collect();
+    changes.sort_by_key(|(range, _)| (range.start, range.end));
+    let mut out = String::new();
+    let mut at = range.start;
+    for (gone, new) in changes {
+        if gone.start < range.start || gone.end > range.end {
+            continue;
+        }
+        out.push_str(&text[at..gone.start.max(at)]);
+        out.push_str(new);
+        at = at.max(gone.end);
+    }
+    out.push_str(&text[at..range.end]);
+    out
+}
+
+/// The words of a line without its signs.
+fn plain(line: &str) -> String {
+    let mut gone = Changes::new();
+    for span in spans(line, &(0..line.len())) {
+        gone.push((span.outer.start..span.inner.start, String::new()));
+        gone.push((span.inner.end..span.outer.end, String::new()));
+    }
+    after(line, &(0..line.len()), &gone)
+}
+
+/// The signs that make `words` code, whatever signs are in them.
+fn code_signs(words: &str) -> (String, String) {
+    let longest = words.split(|c| c != '`').map(str::len).max();
+    let sign = "`".repeat(longest.unwrap_or_default() + 1);
+    let space = if words.starts_with('`') || words.ends_with('`') {
+        " "
+    } else {
+        ""
+    };
+    (format!("{sign}{space}"), format!("{space}{sign}"))
+}
+
+/// The signs on both sides of a caret, as they stand after a button was pressed between words.
+fn empty_layers(text: &str, at: usize, line: &Range<usize>) -> Vec<Layer> {
+    let bytes = text.as_bytes();
+    let mut layers = Vec::new();
+    let (mut from, mut to) = (at, at);
+    while from > line.start && to < line.end {
+        let sign = bytes[from - 1];
+        if !is_sign(sign) || bytes[to] != sign {
+            break;
+        }
+        let left = bytes[line.start..from].iter().rev();
+        let left = left.take_while(|b| **b == sign).count();
+        let right = bytes[to..line.end].iter().take_while(|b| **b == sign);
+        let right = right.count();
+        let count = left.min(right);
+        layers.push(Layer { sign, count });
+        (from, to) = (from - count, to + count);
+        if left != right {
+            break;
+        }
+    }
+    layers
 }
 
 /// The word that a caret touches; empty between two spaces.

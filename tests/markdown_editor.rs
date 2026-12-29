@@ -5,6 +5,7 @@
 #![cfg(feature = "editors")]
 
 use rune_kit_extended::model::base::{Applied, RequestId};
+use rune_kit_extended::model::editor::insert_link;
 use rune_kit_extended::rune::{Cx, El, Env, Key, Mods, Runtime, col};
 use rune_kit_extended::rune_kit::Kit;
 use rune_kit_extended::view::document::LinkTarget;
@@ -18,7 +19,7 @@ mod spacing;
 #[path = "support/window.rs"]
 mod window;
 
-use window::{COMMAND, chord, click, has, press, save, says, settle, write};
+use window::{COMMAND, chord, click, has, nodes, press, save, says, settle, write};
 
 const TEXT: &str = "# Delivery\n\nThe parts arrive on **12 May**.\n\n- [x] Room booked\n- [ ] Papers signed\n\n> Ask [Ben](https://a.example/ben) for the key.\n";
 
@@ -191,6 +192,75 @@ fn mde020_a_link_needs_an_allowed_address() {
 }
 
 #[test]
+fn mde020_an_address_cannot_become_another_one() {
+    for given in [
+        "java&#115;cript:alert(1)",
+        "javascript&colon;alert(1)",
+        "javascript\\:alert(1)",
+        "https://a.example/?a=1&copy;=2&b=3\\",
+    ] {
+        let change = insert_link("word", 0..4, given).unwrap();
+        let mut rt = run(app(&change.apply("word")));
+        rt.state.state.set_layout(EditorLayout::Read);
+        settle(&mut rt);
+        assert!(has(&mut rt, "link", "word"), "{given}");
+        rt.click_by_role("link", "word");
+        settle(&mut rt);
+        let [MarkdownEditorEvent::Link(target)] = &rt.state.events[..] else {
+            panic!("{given} is no link");
+        };
+        let read = match target {
+            LinkTarget::Address(to) | LinkTarget::Relative(to) => to,
+            other => panic!("{given} became {other:?}"),
+        };
+        assert_eq!(read, given);
+    }
+}
+
+#[test]
+fn mde051_undo_at_the_limit_takes_back_one_step() {
+    let mut rt = run(app(&"x".repeat(100)));
+    rt.state.state.set_limits(EditorLimits {
+        document_bytes: 100,
+    });
+    click(&mut rt, "e/source");
+    chord(&mut rt, Key::End, COMMAND);
+    write(&mut rt, "abcd");
+    let full = rt.state.state.text().to_owned();
+    assert_eq!(full.len(), 104);
+    for with_key in [true, false] {
+        chord(&mut rt, Key::Command('a'), COMMAND);
+        press(&mut rt, Key::Backspace);
+        assert_eq!(rt.state.state.text(), "");
+        if with_key {
+            chord(&mut rt, Key::Command('z'), COMMAND);
+        } else {
+            click(&mut rt, "e/tools/undo");
+        }
+        assert_eq!(rt.state.state.text(), full);
+    }
+}
+
+#[test]
+fn mde060_a_finger_finds_every_control() {
+    let mut app = app(TEXT);
+    app.kit = app.kit.with_touch_controls(true);
+    (app.stacked, app.size) = (true, (390.0, 700.0));
+    let mut rt = run(app);
+    let mut found = 0;
+    for node in nodes(&mut rt) {
+        let role = node["role"].as_str().unwrap_or_default();
+        if !matches!(role, "button" | "radio-button" | "menu-item") {
+            continue;
+        }
+        found += 1;
+        let height = node["bounds"][3].as_f64().unwrap();
+        assert!(height >= 44.0, "{} is {height} points high", node["key"]);
+    }
+    assert!(found > 5);
+}
+
+#[test]
 fn mde040_the_host_answers_when_it_has_saved() {
     let mut rt = run(app(TEXT));
     click(&mut rt, "e/source");
@@ -266,7 +336,7 @@ fn mde050_and_mde051_no_text_stops_the_application() {
     assert!(has(
         &mut rt,
         "alert",
-        "The text would be too long. Nothing was pasted."
+        "This would be too much text. Nothing was changed."
     ));
     // The preview may refuse what the source can hold; the text stays and can be edited.
     let nested = "> ".repeat(60) + "deep";

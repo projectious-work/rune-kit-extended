@@ -145,6 +145,11 @@ title = "Diagrams"
 group = "data"
 shows = ["F-23"]
 [[page]]
+id = "markdown-editor"
+title = "Markdown editor"
+group = "data"
+shows = ["F-32"]
+[[page]]
 id = "sparklines"
 title = "Sparklines"
 group = "charts"
@@ -294,6 +299,9 @@ sentence = "A viewer with outline, search and embedded charts and plans."
 [[adds]]
 page = "diagrams"
 sentence = "Zoom, pan and a text form for Mermaid diagrams, and a graph whose nodes and links can be selected."
+[[adds]]
+page = "markdown-editor"
+sentence = "A toolbar, keys and lists that continue, beside a preview that follows every change. The host saves the text and decides about links and pictures."
 [[adds]]
 page = "sparklines"
 sentence = "Small charts for a line of text or the cell of a table."

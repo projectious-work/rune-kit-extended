@@ -9,6 +9,7 @@ mod inline;
 mod lines;
 mod markdown;
 mod source;
+mod spans;
 #[cfg(test)]
 mod tests;
 

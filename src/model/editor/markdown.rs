@@ -5,6 +5,7 @@ use std::ops::Range;
 use super::change::{Edits, TextChange, clean, floor};
 use super::inline::{Style, Words, word_at};
 use super::lines::{Line, Sign, code_block, line, line_end, line_start, lines};
+use super::source::code_spans;
 
 /// A format that words or lines have or not.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -181,7 +182,7 @@ pub fn apply_format(
             for part in &words {
                 match (on, part.has(style)) {
                     (true, false) => part.add(text, style, &mut edits),
-                    (false, _) => part.remove(style, &mut edits),
+                    (false, _) => part.remove(text, style, &mut edits),
                     (true, true) => {}
                 }
             }
@@ -284,6 +285,17 @@ fn without_fences(text: &str, block: &Range<usize>, select: &Range<usize>) -> Te
 /// Where a link or picture leads, as it is written between its brackets.
 fn target(address: &str) -> String {
     let address: String = address.chars().filter(|c| !c.is_control()).collect();
+    // A reader makes a letter of `&colon;` and of `\:`, and so another address.
+    let address = address.replace('\\', "\\\\");
+    let mut parts = address.split('&');
+    let mut address = parts.next().unwrap_or_default().to_owned();
+    for part in parts {
+        let name = part.split_once(';').map(|(name, _)| name);
+        let letter = |c: char| c.is_ascii_alphanumeric() || c == '#';
+        let sign = name.is_some_and(|name| !name.is_empty() && name.chars().all(letter));
+        address.push_str(if sign { "&amp;" } else { "&" });
+        address.push_str(part);
+    }
     if address.is_empty() || address.contains([' ', '(', ')', '<', '>']) {
         let inside = address.replace('<', "%3C").replace('>', "%3E");
         format!("<{inside}>")
@@ -305,8 +317,49 @@ fn label(words: &str) -> String {
     out
 }
 
+/// Selected words as the words of a link. Their signs stay, but a bracket without a partner would
+/// end the link.
+fn link_words(words: &str) -> String {
+    let words = words.replace(['\n', '\r'], " ");
+    let mut code = Vec::new();
+    code_spans(&words, |range| code.push(range));
+    let mut code = code.into_iter().peekable();
+    let mut alone = Vec::new();
+    let mut open = Vec::new();
+    let mut escaped = false;
+    for (at, c) in words.char_indices() {
+        while code.next_if(|range| range.end <= at).is_some() {}
+        if code.peek().is_some_and(|range| range.contains(&at)) {
+            escaped = false;
+            continue;
+        }
+        match c {
+            _ if escaped => escaped = false,
+            '\\' => escaped = true,
+            '[' => open.push(at),
+            ']' if open.pop().is_none() => alone.push(at),
+            _ => {}
+        }
+    }
+    alone.append(&mut open);
+    if escaped {
+        // It would take the bracket behind the words for a letter.
+        alone.push(words.len() - 1);
+    }
+    alone.sort_unstable();
+    let mut out = String::with_capacity(words.len() + alone.len());
+    let mut from = 0;
+    for at in alone {
+        out.push_str(&words[from..at]);
+        out.push('\\');
+        from = at;
+    }
+    out.push_str(&words[from..]);
+    out
+}
+
 /// Makes a link of the selected words, or of the address itself where nothing is selected. `None`
-/// within lines of code.
+/// within lines of code and for words of several paragraphs, lists or other parts.
 pub fn insert_link(text: &str, select: Range<usize>, address: &str) -> Option<TextChange> {
     let range = clean(text, &select);
     if code_block(text, range.start).is_some() {
@@ -315,8 +368,12 @@ pub fn insert_link(text: &str, select: Range<usize>, address: &str) -> Option<Te
     let words = if range.is_empty() {
         label(address)
     } else {
-        // The words may hold signs of their own; only line breaks would end a paragraph.
-        text[range.clone()].replace(['\n', '\r'], " ")
+        let lines = lines(text, &range);
+        let one = |l: &Line| l.sign == Sign::None && !l.is_blank(text);
+        if lines.len() > 1 && !lines.iter().skip(1).all(one) {
+            return None;
+        }
+        link_words(&text[range.clone()])
     };
     let insert = format!("[{words}]({})", target(address));
     let start = range.start + 1;

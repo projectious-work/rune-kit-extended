@@ -79,10 +79,12 @@ pub struct MarkdownEditorState {
     pub(super) menu: bool,
     /// The address that is being typed for a link, and whether it was refused.
     pub(super) link: Option<(TextEdit, bool)>,
-    /// What the last paste was refused for.
+    /// Whether the last change was refused.
     pub(super) refused: bool,
     /// Bytes of the text at the last change.
     size: usize,
+    /// Bytes of the longest text that was taken. Undo may lead back to it.
+    longest: usize,
     /// The start of the line that the preview shows.
     line: Option<usize>,
 }
@@ -131,6 +133,7 @@ impl MarkdownEditorState {
             link: None,
             refused: false,
             size: 0,
+            longest: 0,
             line: None,
         }
     }
@@ -156,6 +159,7 @@ impl MarkdownEditorState {
         self.menu = false;
         self.refused = false;
         self.line = None;
+        self.longest = 0;
         self.refresh();
         self.catch_up();
         Ok(())
@@ -316,7 +320,7 @@ impl MarkdownEditorState {
         let text = &self.edit.text;
         // A few letters above the length do no harm, and taking them back would take more with them.
         let grown = text.len().saturating_sub(self.size) > SMALL;
-        if (grown && text.len() > self.limits.document_bytes) || slow_code(text) {
+        if (grown && text.len() > self.limits.document_bytes.max(self.longest)) || slow_code(text) {
             self.edit.undo();
             self.refresh();
             self.refused = true;
@@ -335,6 +339,7 @@ impl MarkdownEditorState {
         }
         self.refused = false;
         self.size = text.len();
+        self.longest = self.longest.max(self.size);
         self.counts = count_text(text);
         self.active = active_formats(text, self.selection());
         self.behind = true;

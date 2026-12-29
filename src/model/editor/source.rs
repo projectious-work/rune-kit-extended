@@ -69,7 +69,7 @@ pub fn source_signs(text: &str) -> Vec<SourceMark> {
 const RUNS: usize = 200;
 
 /// The inline code of one line: from a run of signs to the next run of the same length.
-fn code_spans(line: &str, mut found: impl FnMut(Range<usize>)) {
+pub(super) fn code_spans(line: &str, mut found: impl FnMut(Range<usize>)) {
     if !line.contains('`') {
         return;
     }

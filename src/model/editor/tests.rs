@@ -50,9 +50,69 @@ fn mde010_words_get_a_format_and_lose_it() {
         ("a **wo‸rd** b", F::Bold, "a wo‸rd b"),
         ("a ‸ b", F::Bold, "a **‸** b"),
         ("Gr⟦üß⟧e", F::Bold, "Gr**⟦üß⟧**e"),
+        // Words within a longer part have its format and can leave it.
+        ("on **1‸2 May** at", F::Bold, "on 1‸2 **May** at"),
+        ("**foo ⟦bar⟧ baz**", F::Bold, "**foo** ⟦bar⟧ **baz**"),
+        ("_foo ⟦bar⟧_", F::Italic, "*foo* ⟦bar⟧"),
+        ("**foo ⟦*bar*⟧ baz**", F::Bold, "**foo** ⟦*bar*⟧ **baz**"),
+        ("**fo⟦o b⟧ar**", F::Italic, "**fo*⟦o b⟧*ar**"),
+        ("**a ‸ b**", F::Bold, "**a** ‸ **b**"),
+        // A sign beside a bracket would be a letter, so all of the words lose it.
+        ("**foo (⟦bar⟧) baz**", F::Bold, "foo (⟦bar⟧) baz"),
+        // Code has no signs in it, and what is partly bold becomes one part.
+        ("`⟦foo⟧ bar`", F::Bold, "**`⟦foo⟧ bar`**"),
+        ("`foo ⟦bar⟧`", F::Code, "`foo` ⟦bar⟧"),
+        ("⟦a **b** c⟧", F::Code, "`⟦a b c⟧`"),
+        ("⟦**foo** bar⟧", F::Bold, "**⟦foo bar⟧**"),
+        ("**foo**⟦bar⟧", F::Bold, "**foo⟦bar⟧**"),
+        ("*foo ⟦bar* baz⟧", F::Bold, "***foo ⟦bar* baz⟧**"),
+        // Signs that are letters say nothing.
+        ("2 * 3 * ⟦x⟧", F::Italic, "2 * 3 * *⟦x⟧*"),
+        ("\\*⟦a⟧\\*", F::Italic, "\\**⟦a⟧*\\*"),
     ] {
         assert_eq!(format(before, with), after, "{before} {with:?}");
     }
+}
+
+#[test]
+fn mde010_a_format_changes_no_word_and_can_be_taken_back() {
+    let any = [
+        "a", "bc", " ", "é", "**", "*", "_", "~~", "`", "(", ".", "\\", "[",
+    ];
+    let usual = [
+        "a", "bc", " ", " é ", ". ", "**d e**", "*f*", " _g h_ ", "~~i~~", " `j` ",
+    ];
+    let mut random = Random(0xacce55);
+    let words = |text: &str| -> String {
+        let signs = |c: &char| !matches!(c, '*' | '_' | '~' | '`' | ' ');
+        text.chars().filter(signs).collect()
+    };
+    let (mut given, mut kept) = (0, 0);
+    for round in 0..30_000 {
+        let parts = if round % 2 == 0 { &any[..] } else { &usual[..] };
+        let text: String = (0..random.below(14))
+            .map(|_| parts[random.below(parts.len())])
+            .collect();
+        let (a, b) = (random.below(text.len() + 1), random.below(text.len() + 1));
+        let select = super::change::clean(&text, &(a..b));
+        let letters = text[select.clone()].chars().any(char::is_alphanumeric);
+        for with in [F::Bold, F::Italic, F::Strikethrough, F::Code] {
+            let had = active_formats(&text, select.clone()).has(with);
+            let Some(change) = apply_format(&text, select.clone(), with) else {
+                // Rather no change than signs that are read as letters.
+                kept += usize::from(letters && round % 2 == 1);
+                continue;
+            };
+            let after = change.apply(&text);
+            assert_eq!(words(&after), words(&text), "{text:?} {select:?} {with:?}");
+            if letters {
+                given += 1;
+                let has = active_formats(&after, change.select.clone()).has(with);
+                assert_ne!(has, had, "{text:?} {select:?} {with:?} {after:?}");
+            }
+        }
+    }
+    assert!(given > 40_000 && kept < given / 10, "{given} {kept}");
 }
 
 #[test]
@@ -179,6 +239,26 @@ fn mde015_links_pictures_and_blocks_come_in_where_they_can_be_read() {
     );
     assert_eq!(link("‸", "a b(c).md"), "[⟦a b(c).md⟧](<a b(c).md>)");
     assert_eq!(link("⟦a\nb⟧", "x>y\n"), "[⟦a b⟧](<x%3Ey>)");
+    // A bracket without a partner would end the link, and a sign at the end would keep it open.
+    for (words, written) in [
+        ("a]b", "a\\]b"),
+        ("[a", "\\[a"),
+        ("[a]]", "[a]\\]"),
+        ("a\\]", "a\\]"),
+        ("a\\", "a\\\\"),
+        ("`a]b`", "`a]b`"),
+    ] {
+        assert_eq!(
+            link(&format!("⟦{words}⟧"), "x"),
+            format!("[⟦{written}⟧](x)")
+        );
+    }
+    for several in ["a\n\nb", "a\n- b", "# a\n# b"] {
+        assert_eq!(insert_link(several, 0..several.len(), "x"), None);
+    }
+    // What a reader takes for a letter would make another address of it.
+    assert_eq!(link("⟦a⟧", "j&#97;v&b=1&c"), "[⟦a⟧](j&amp;#97;v&b=1&c)");
+    assert_eq!(link("⟦a⟧", "j\\:x"), "[⟦a⟧](j\\\\:x)");
     let image = insert_image("", 0..0, "A [cat]", "cat.png").unwrap();
     assert_eq!(image.insert, "![A \\[cat\\]](cat.png)");
     let block = |marked: &str| {

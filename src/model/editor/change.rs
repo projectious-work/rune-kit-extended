@@ -114,6 +114,10 @@ impl Edits {
         self.0.push((range, insert.into()));
     }
 
+    pub(super) fn extend(&mut self, more: Vec<(Range<usize>, String)>) {
+        self.0.extend(more);
+    }
+
     pub(super) fn insert(&mut self, at: usize, insert: impl Into<String>) {
         self.replace(at..at, insert);
     }

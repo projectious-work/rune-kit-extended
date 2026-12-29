@@ -98,7 +98,7 @@ texts! {
     /// The length of the text.
     counts: "Words: {words}, characters: {characters}",
     /// A paste above a limit.
-    too_long: "The text would be too long. Nothing was pasted.",
+    too_long: "This would be too much text. Nothing was changed.",
     /// The preview cannot draw this text.
     no_preview: "The preview cannot show this text because a part of it is too large. The text itself is safe.",
 }
