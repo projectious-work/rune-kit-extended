@@ -13,6 +13,8 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Gallery: the page "Version history" with a made-up document and order.
 - `THIRD_PARTY_NOTICES.md` lists the third-party parts that an application built with this library can contain, and the
   notices that it has to ship.
+- Gallery: every page with components of this library carries the mark "Extended" and a sentence that says what it adds to
+  Rune. The search finds these pages by that word.
 - `scripts/check-licenses.sh` checks the licenses of all dependencies against the company table.
 
 ### Changed
@@ -25,8 +27,13 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - The header of a dashboard panel shows its buttons without a box, set apart from the title. A long title ends in an
   ellipsis.
 - The panels of a dashboard stand apart like cards with round corners. The room between two of them resizes them.
+- Charts show their tools as signs at the end of the title's line instead of a row of buttons below it. Each sign has a name
+  for screen readers and as a hint. The entries of the legend have no box.
+- The series of a chart have colors of their own, which can be told apart without red or green vision and do not look like a
+  warning or an error. A theme that sets `ChartTokens::series` keeps its colors.
 - Gallery: all distances come from the design layer, so a theme changes them too. Dividing lines are quieter, and the
   filters beside a data grid no longer run over their edge.
+- Gallery: the group "Components" is called "Forms and patterns". Links in the light look are darker and easier to read.
 - The notes of 0.1.0 are grouped by area, without the corrections made before that first release.
 - Documentation: new pages for reference and troubleshooting. Pages that still called the library unreleased are
   corrected.

@@ -40,6 +40,17 @@ cycle. The agent:
 No new alternatives, review round, or phase is required. During an active
 phase, the integration owner hands the new version to both tracks (`SDD-034`).
 
+**SDD-059** While a phase is active, the integration owner MAY collect the small
+changes to one specification in a single draft of its next version, instead of one
+version per request. In this case only, the work starts before the freeze:
+
+1. The owner's request goes into the draft on its `spec/` branch, and both tracks get
+   the changed requirements at once.
+2. The owner approves the collected draft once (`SDD-052`), and it is frozen before the
+   phase branch merges into `main` (`SPL-039`).
+3. What the owner changes in this approval is corrected in tests and code, and the
+   acceptance tests pass against the frozen version.
+
 **SDD-003** A change that alters scope, public interfaces, security,
 compatibility, or persistence, or that needs a new `concept` or
 `architecture` version, is not a small change and follows the full cycle.
@@ -84,6 +95,12 @@ also defines how it looks and feels, not only what exists:
   makes easy, what it costs, when it wins, and a reasoned recommendation;
   extending an existing feature needs one alternative with a mockup;
 - the chosen alternative phrased as testable *EARS* requirements.
+
+**SDD-058** For a feature that users have to learn, the baseline SHOULD also define how
+they get to know it: for example a hint in place, a helpful empty state (`UID-018`), or a
+short introduction that does not keep them from their task. It is a requirement and ships
+with the feature. If no introduction is needed, `Decisions and alternatives` in
+`overview.md` says why.
 
 **SDD-014** The owner approves the chosen alternative with the baseline; from then on it is
 as normative as the functional requirements.
@@ -191,8 +208,11 @@ the baseline is test-ready.
 contract: every answer is right, every promise is kept by the requirements it cites,
 `What you decide` is complete (`SPL-054`), pictures of the state before and of the options
 are there where they are needed (`SPL-057`, `SPL-067`), and nothing goes beyond the
-contract. A wrong no hides a part from the person who approves; it blocks the freeze. A
-change of a theme (`UID-044`) is reviewed like a change of a contract, its typefaces and
+contract. The reviewer runs a prototype, compares it with the requirements, and reads its
+program, above all for addresses it could contact: the frame does not stop every browser
+from that. A wrong no hides a part from the person who approves; it blocks the freeze. A
+question that may stay open (`SPL-066`) but calls for a yes is a remark that blocks
+nothing. A change of a theme (`UID-044`) is reviewed like a change of a contract, its typefaces and
 its logo included.
 
 **SDD-030** Each normative requirement is classified:
@@ -230,17 +250,23 @@ visible; it does not prohibit learning.
   order in which the person should read them. The message says in the language of the
   reader what the contract is about, what changes, and what is to be approved. If that is
   not `writing.language`, the agent adds a translation of each `summary.md` with
-  `--translation <slug>@v<N>:<language>=<file>`.
+  `--translation <slug>@v<N>:<language>=<file>`. In `Switches` it keeps `Key`, `Starts` with
+  its value, and `Removed`, and in `Order of work` the words of the last column.
 - **SDD-053** Where the environment offers private pages on which the reader can comment,
   the agent SHOULD hand over the page there and answers each comment with a change or a
   reason. The service must be allowed to receive the class of the repository (`SDC-026`),
-  and only people who may read the repository have access. Otherwise the agent hands over
-  the file. It deletes the page there when the version is frozen or dropped.
+  and only people who may read the repository have access. If the service adds
+  scripts of its own to a page, for comments for example, the agent makes the page with
+  `--hosted`. Without such a service, the agent hands over the file. It deletes the page there when the version is frozen or dropped.
 - **SDD-054** The request names the fingerprint of each version, which the page shows: the
   SHA-256 of the `FREEZE.sha256` that a freeze of this content writes. The agent records
   the approval with these fingerprints in the pull request. If the content changes
   afterwards, other than `status` and `FREEZE.sha256`, it makes a new page and asks again.
   After the freeze it compares `sha256sum FREEZE.sha256` with the approved fingerprint.
+- **SDD-060** Choices from the page (`SPL-069`) that differ from the proposal are not an
+  approval. The agent names each choice that contradicts a requirement, makes the choices
+  the new proposal of the version, has it checked again (`SDD-051`), and asks again with a
+  new page. An approval without choices, or with unchanged ones, approves the proposal.
 - **SDD-055** A person approves in any words, also without opening the page. The page does
   not change the approval rules of the
   [Git standard](git-branching-and-releases.md#approval-and-merge-authority).
@@ -274,6 +300,20 @@ is a separate session or sub-agent.
   (*TDD, Chicago School*, `VER-010`),
   and does not see the acceptance tests, test plan, or test identifiers while
   the barrier lasts.
+
+Before both branches are merged for the first time, the acceptance tests are tested
+themselves:
+
+- **SDD-056** A reviewer under the rules of `SDD-027` and `SDD-028` SHOULD compare the
+  acceptance tests with the contract: each requirement whose `Verification` names an
+  acceptance test (`SPL-060`) has one, that test would fail if the requirement were
+  broken, and no test asks for more than the contract says. The reviewer sees neither the
+  implementation nor its reasoning. Findings go only to the acceptance-test track;
+  `BUD-008` limits the rounds.
+- **SDD-057** The acceptance tests SHOULD run once on the freeze commit, without the
+  implementation. Each test of new behavior fails there, because the behavior or its
+  public interface is missing and not because the setup is broken. A test that passes
+  there covers behavior that already existed and says so, or it is corrected.
 
 **SDD-037** Both tracks start after the freeze and run in parallel. An implementer who
 cannot see the tests optimizes for the contract, not for test structure. The
@@ -407,6 +447,6 @@ accepted baseline changes, gap closures, and completion approval.
 > Baseline frozen, test-ready feature versions and their `basis`; concept or architecture first.
 > Map each requirement, plan, and review independently. Ask for approval with one page from
 > `spec-page` and the fingerprints. For user-facing behavior, write acceptance tests in a fresh
-> session from the specifications only; implement in parallel without seeing them; loop until all
-> pass. Verify against the same baseline. No requirement changes silently; small changes first
-> freeze the next version.
+> session from the specifications only, have them reviewed, and see them fail first; implement in
+> parallel without seeing them; loop until all pass. Verify against the same baseline. No
+> requirement changes silently; small changes get the next version.

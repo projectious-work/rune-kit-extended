@@ -119,11 +119,7 @@ fn f3a_feature_enabling_rune_feature_fails() {
 
 #[test]
 fn f3b_dev_rune_without_headless_fails() {
-    assert_build_settings_fails(
-        "dev-headless",
-        "\"headless\", \"json\", \"png\"]",
-        "\"json\", \"png\"]",
-    );
+    assert_build_settings_fails("dev-headless", "\"headless\", \"icc\",", "\"icc\",");
 }
 
 #[test]

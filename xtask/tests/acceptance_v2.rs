@@ -24,7 +24,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-const ARCHITECTURE: &str = "docs/specs/rune-kit-extended-architecture/v3/interfaces.toml";
+const ARCHITECTURE: &str = "docs/specs/rune-kit-extended-architecture/v6/interfaces.toml";
 
 /// Fitness functions of v2 that need neither `feature-matrix`'s time nor a later specification.
 const FAST: [&str; 11] = [
@@ -340,12 +340,14 @@ fn wsc002_manifest_has_the_development_and_target_dependencies() {
         "devtools",
         "embedded-fonts",
         "headless",
+        "icc",
         "json",
         "png",
+        "svg",
     ];
     assert_eq!(features_of(&dev["rune"]), dev_features);
     assert_eq!(dev["serde_json"].as_str(), Some("1"));
-    assert_eq!(dev.as_table().map(toml::Table::len), Some(2));
+    assert_eq!(dev.as_table().map(toml::Table::len), Some(3));
 
     let target = manifest["target"].as_table().expect("target dependencies");
     assert_eq!(target.len(), 4, "{:?}", target.keys().collect::<Vec<_>>());
@@ -484,10 +486,14 @@ fn wsc025_defined_functions_run_after_fitness_by_slug_then_table_order() {
 /// `compatibility-record@v1` and `token-contract-and-stories@v1` were frozen.
 fn undefine_pending(copy: &Path) {
     for slug in ["compatibility-record", "token-contract-and-stories"] {
-        let spec = copy.join(format!("docs/specs/{slug}/v1/SPEC.toml"));
-        let text = std::fs::read_to_string(&spec).expect("the specification");
-        assert!(text.contains("\"frozen\""), "{text}");
-        std::fs::write(&spec, text.replace("\"frozen\"", "\"draft\"")).expect("a copy to write");
+        let versions = std::fs::read_dir(copy.join("docs/specs").join(slug)).expect("the versions");
+        for version in versions {
+            let spec = version.expect("a version").path().join("SPEC.toml");
+            let text = std::fs::read_to_string(&spec).expect("the specification");
+            // A later version may still be a draft.
+            std::fs::write(&spec, text.replace("\"frozen\"", "\"draft\""))
+                .expect("a copy to write");
+        }
     }
 }
 

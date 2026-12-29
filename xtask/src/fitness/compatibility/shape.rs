@@ -7,6 +7,9 @@ use toml::Value;
 /// The features table: its keys are the crate's, so the catalog writes them as `<name>`.
 const FEATURE_KEY: &str = "features.<name>.rune_kit";
 
+/// The start of the keys of the theme's table.
+const THEME_TABLE: &str = "theme.";
+
 /// The type of a key as the specification names it; every other key is a text.
 fn type_of(key: &str) -> (&'static str, fn(&Value) -> bool) {
     match key {
@@ -52,6 +55,21 @@ fn features(record: &toml::Table, out: &mut Vec<String>) {
     }
 }
 
+/// The optional table of the theme: R17 says when it has to be there. Only its tag may be left out.
+fn theme(record: &toml::Table, out: &mut Vec<String>) {
+    let Some(theme) = record.get("theme") else {
+        return;
+    };
+    let Some(theme) = theme.as_table() else {
+        return out.push("theme must be a table".into());
+    };
+    for key in ["package", "git", "rev", "tag"] {
+        if key != "tag" || theme.contains_key(key) {
+            typed(&format!("theme.{key}"), key, theme.get(key), out);
+        }
+    }
+}
+
 pub fn problems(record: &toml::Table, keys: &Keys) -> Vec<String> {
     let mut out = Vec::new();
     let top: Vec<&str> = keys
@@ -60,21 +78,27 @@ pub fn problems(record: &toml::Table, keys: &Keys) -> Vec<String> {
         .map(|k| k.split('.').next().unwrap_or(k))
         .collect();
     unknown("", record, &top, &mut out);
-    for key in keys.record.iter().filter(|k| *k != FEATURE_KEY) {
+    for key in keys
+        .record
+        .iter()
+        .filter(|k| *k != FEATURE_KEY && !k.starts_with(THEME_TABLE))
+    {
         let value = match key.split_once('.') {
             Some((table, inner)) => record.get(table).and_then(|t| t.get(inner)),
             None => record.get(key),
         };
         typed(key, key, value, &mut out);
     }
-    if let Some(rune) = record.get("rune").and_then(Value::as_table) {
-        let inner: Vec<&str> = keys
-            .record
-            .iter()
-            .filter_map(|k| k.strip_prefix("rune."))
-            .collect();
-        unknown("rune.", rune, &inner, &mut out);
+    for name in ["rune.", THEME_TABLE] {
+        let table = record.get(name.trim_end_matches('.'));
+        let Some(table) = table.and_then(Value::as_table) else {
+            continue;
+        };
+        let known = keys.record.iter().filter_map(|k| k.strip_prefix(name));
+        let known: Vec<&str> = known.collect();
+        unknown(name, table, &known, &mut out);
     }
+    theme(record, &mut out);
     if record
         .get("schema")
         .and_then(Value::as_integer)

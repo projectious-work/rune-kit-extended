@@ -2,6 +2,7 @@
 //! all features, and a feature's dependency tree holds only what it needs (`RKA-007`, `RKA-008`).
 
 use super::{Ctx, Outcome, Violation};
+use crate::catalog::THEME;
 use std::process::Command;
 
 /// Cargo in the checked root. Every command passes `--locked`, so that a fitness run never rewrites
@@ -137,6 +138,17 @@ pub fn feature_matrix(ctx: &Ctx) -> Outcome {
                 "feature {}: jiff must {}be in the tree",
                 f.name,
                 if needs_jiff { "" } else { "not " }
+            )));
+        }
+        let needs_theme = ctx.catalog.closure(&f.name).iter().any(|g| {
+            let mut all = ctx.catalog.features.iter();
+            all.any(|d| &d.name == g && d.dependencies.iter().any(|x| x == THEME))
+        });
+        if tree_has(ctx, &f.name, THEME, None)? != needs_theme {
+            out.push(Violation::general(format!(
+                "feature {}: {THEME} must {}be in the tree",
+                f.name,
+                if needs_theme { "" } else { "not " }
             )));
         }
         if tree_has(ctx, &f.name, "rune-markdown", None)? != needs_markdown {

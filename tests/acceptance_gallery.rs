@@ -230,9 +230,15 @@ fn has_state(rt: &Rt, role: &str, name: &str, state: &str) -> bool {
         .any(|(n, states)| n == name && states.iter().any(|s| s == state))
 }
 
+/// The name of a page in the navigation without the mark of `GAL-072`.
+fn unmarked(name: &str) -> &str {
+    name.strip_suffix(", Extended").unwrap_or(name)
+}
+
 fn selected_page(rt: &Rt) -> Vec<String> {
     nodes(rt, "button")
         .into_iter()
+        .map(|(name, states)| (unmarked(&name).to_owned(), states))
         .filter(|(name, states)| {
             PAGES.iter().any(|p| p.1 == name) && states.iter().any(|s| s == "selected")
         })
@@ -361,7 +367,8 @@ fn gal002_navigation_lists_the_pages_in_order_with_the_start_page_selected() {
     let buttons = names(&rt, "button");
     let listed: Vec<_> = buttons
         .iter()
-        .filter(|n| PAGES.iter().any(|p| p.1 == n.as_str()))
+        .map(|n| unmarked(n))
+        .filter(|n| PAGES.iter().any(|p| p.1 == *n))
         .collect();
     assert_eq!(listed, PAGES.map(|p| p.1).to_vec());
     let tops: Vec<f32> = PAGES

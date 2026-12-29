@@ -1,4 +1,4 @@
-//! `compatibility-record` (`compatibility-record@v1`, `CRC-018`): `compatibility.toml` says what the
+//! `compatibility-record` (`compatibility-record@v2`, `CRC-018`): `compatibility.toml` says what the
 //! manifests, the lock file and the toolchain file say, and its platform entries are consistent.
 
 mod derived;
