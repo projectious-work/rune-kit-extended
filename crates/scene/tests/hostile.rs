@@ -86,6 +86,7 @@ fn scl031_changed_numbers_of_a_file_never_panic() {
 }
 
 #[test]
+#[allow(clippy::disallowed_methods)]
 fn scl032_a_small_file_cannot_grow_without_end() {
     // A node in itself, once and many times.
     assert_eq!(
