@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 use std::rc::Rc;
 
-use rune::{El, Icon, Tx, row};
+use rune::{El, Icon, Tx, col, el, row};
 use rune_kit::{Button, ButtonVariant, IconButton, IconButtonVariant, Kit, Menu, MenuItem};
 
 use crate::model::base::Id;
@@ -248,7 +248,10 @@ impl<S: 'static> FoldedToolbar<S> {
                 item.id.clone(),
                 item.label.clone(),
             );
-            let button = button.on_layout_tx(move |s: &mut S, [_, _, width, _], tx| {
+            // A line without height tells the width. Its key holds the text, so a new text is
+            // measured even if it is as wide as the one before.
+            let measure = el().key(format!("text/{label}")).w_full().h(0.0);
+            let measure = measure.on_layout_tx(move |s: &mut S, [_, _, width, _], tx| {
                 let state = get_mut(s);
                 let place = state.widths.entry(id.clone()).or_default();
                 if place.0 == label && place.1.to_bits() == width.to_bits() {
@@ -258,7 +261,11 @@ impl<S: 'static> FoldedToolbar<S> {
                     state.open = None;
                 }
             });
-            line.push(button);
+            line.push(
+                col()
+                    .key(format!("measure/{}", item.id.key_part()))
+                    .children([button, measure]),
+            );
         }
         if shown.contains(&false) {
             line.push(self.more(state, kit, &shown, layer));

@@ -26,6 +26,7 @@ struct App {
     bold: bool,
     dark: bool,
     width: f32,
+    undo: &'static str,
     heard: Vec<DashboardEvent>,
     chosen: Vec<String>,
 }
@@ -43,6 +44,7 @@ fn app() -> App {
         bold: true,
         dark: false,
         width: PHONE.0,
+        undo: "Undo",
         heard: Vec::new(),
         chosen: Vec::new(),
     }
@@ -54,7 +56,7 @@ fn tools(app: &App) -> FoldedToolbar<App> {
         ..ToolChoice::new(id(size), size)
     });
     FoldedToolbar::new("Text", |a: &App| &a.tools, |a: &mut App| &mut a.tools)
-        .item(ToolItem::action(id("undo"), "Undo").keep(2))
+        .item(ToolItem::action(id("undo"), app.undo).keep(2))
         .item(ToolItem::switch(id("bold"), "Bold", app.bold))
         .item(ToolItem::switch(id("find"), "Find", false).icon_only(&glyphs::CLOCK))
         .item(ToolItem::menu(id("size"), "Size", sizes))
@@ -240,6 +242,21 @@ fn nar022_a_menu_whose_button_goes_does_not_come_back_open() {
         settle(&mut rt);
         assert!(names(&rt, "menu").is_empty(), "at {width}");
     }
+}
+
+#[test]
+fn nar020_a_new_text_of_the_same_width_keeps_the_line_folded() {
+    let mut start = app();
+    start.width = 130.0;
+    let mut rt = run(start, PHONE, true);
+    let wide = rect(&rt, "tools/item/undo")[2];
+    // The same letters in another order.
+    rt.state.undo = "Unod";
+    settle(&mut rt);
+    settle(&mut rt);
+    let now = rect(&rt, "tools/item/undo")[2];
+    assert_eq!(now.to_bits(), wide.to_bits(), "the text has to be as wide");
+    assert_eq!(in_line(&rt), ["undo"]);
 }
 
 #[test]
