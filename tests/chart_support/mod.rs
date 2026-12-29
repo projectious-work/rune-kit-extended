@@ -23,11 +23,13 @@ pub struct App<C, E> {
     pub chart: C,
     pub events: Vec<E>,
     pub dark: bool,
+    /// Whether the pointer is a finger.
+    pub touch: bool,
     build: fn(&App<C, E>, &Kit) -> El,
 }
 
 fn view<C: 'static, E: 'static>(app: &App<C, E>, _: &mut Cx<App<C, E>>) -> El {
-    let kit = Kit::neutral(app.dark);
+    let kit = Kit::neutral(app.dark).with_touch_controls(app.touch);
     col()
         .key("page")
         .w_full()
@@ -52,6 +54,7 @@ impl<C: 'static, E: 'static> Stage<C, E> {
             chart,
             events: Vec::new(),
             dark: false,
+            touch: false,
             build,
         };
         let mut rt = Runtime::new(

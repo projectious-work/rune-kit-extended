@@ -20,7 +20,7 @@ use super::{Gallery, layout, space};
 
 const HEIGHT: f32 = 380.0;
 /// The width of the choice how the bars stand.
-const CHOICE: f32 = 320.0;
+const CHOICE: f32 = 280.0;
 /// The ways to put the bars together.
 const STACKING: [(&str, Stacking); 3] = [
     ("Stacked", Stacking::Values),

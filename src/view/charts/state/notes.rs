@@ -4,7 +4,7 @@ use std::collections::BTreeSet;
 
 use rune::TextEdit;
 
-use super::{ChartState, Current};
+use super::ChartState;
 use crate::model::base::{Id, ModelError};
 
 /// The most notes of one chart, and the most characters of one.
@@ -24,10 +24,12 @@ pub struct ChartNote {
     pub text: String,
 }
 
-/// A note that is being written.
+/// A note that is being written, on the value of a series at an x: the position of its sample
+/// changes when data come or go.
 #[derive(Clone, Debug)]
 pub(in crate::view::charts) struct Draft {
-    pub(in crate::view::charts) at: Current,
+    pub(in crate::view::charts) series: Id,
+    pub(in crate::view::charts) x: f64,
     pub(in crate::view::charts) edit: TextEdit,
 }
 
@@ -80,11 +82,13 @@ impl ChartState {
 
     /// The place of a note in the data: its series, and the sample at its x.
     pub(in crate::view::charts) fn noted(&self, note: &ChartNote) -> Option<[usize; 2]> {
-        let number = self.position(&note.series)?;
+        self.sample_at(&note.series, note.x)
+    }
+
+    fn sample_at(&self, series: &Id, x: f64) -> Option<[usize; 2]> {
+        let number = self.position(series)?;
         let samples = &self.spec.all_series()[number].samples;
-        let index = samples
-            .iter()
-            .position(|s| s.x == note.x && self.present(*s))?;
+        let index = samples.iter().position(|s| s.x == x && self.present(*s))?;
         Some([number, index])
     }
 
@@ -109,12 +113,24 @@ impl ChartState {
         if !self.takes_note() || (self.current.is_none() && !self.step(super::Step::Next)) {
             return false;
         }
-        self.notes.draft = self.current.clone().map(|at| Draft {
-            at,
-            edit: TextEdit::new(""),
+        self.notes.draft = self.current.as_ref().and_then(|at| {
+            let series = &self.spec.all_series()[self.position(&at.series)?];
+            Some(Draft {
+                series: at.series.clone(),
+                x: series.samples.get(at.index)?.x,
+                edit: TextEdit::new(""),
+            })
         });
         self.pointer = None;
         self.notes.draft.is_some()
+    }
+
+    /// Leaves the note that is being written if new data do not have its value.
+    pub(super) fn keep_draft(&mut self) {
+        let gone = |d: &Draft| self.sample_at(&d.series, d.x).is_none();
+        if self.notes.draft.as_ref().is_some_and(gone) {
+            self.notes.draft = None;
+        }
     }
 
     /// Leaves the note that is being written. Whether there was one.
@@ -126,8 +142,6 @@ impl ChartState {
     pub(in crate::view::charts) fn keep_note(&mut self) -> Option<ChartNote> {
         let draft = self.notes.draft.take()?;
         let text: String = draft.edit.text.trim().chars().take(NOTE_CHARS).collect();
-        let number = self.position(&draft.at.series)?;
-        let sample = *self.spec.all_series()[number].samples.get(draft.at.index)?;
         if text.is_empty() || !self.takes_note() {
             return None;
         }
@@ -137,8 +151,8 @@ impl ChartState {
             .find(|id| self.notes.all.iter().all(|n| &n.id != id))?;
         let note = ChartNote {
             id: free,
-            series: draft.at.series,
-            x: sample.x,
+            series: draft.series,
+            x: draft.x,
             text,
         };
         self.notes.all.push(note.clone());

@@ -2,7 +2,7 @@
 
 use std::rc::Rc;
 
-use rune::{El, Tx};
+use rune::{El, LiveRegion, Tx};
 use rune_kit::Kit;
 
 use super::link::Press;
@@ -10,6 +10,7 @@ use super::text::percent_text;
 use super::{ChartEvent, ChartState, ChartView};
 use crate::model::base::ModelError;
 use crate::model::chart::{ChartSpec, indexed};
+use crate::model::plot::Window;
 use crate::view::messages::ChartMessages;
 
 /// The state of an index chart: the host's own values, and the start that all of them are
@@ -61,8 +62,8 @@ impl IndexState {
         self.start
     }
 
-    /// Compares with the values at another place. All data are shown, because their heights are
-    /// others now.
+    /// Compares with the values at another place. The heights are others now, so all of them are
+    /// shown; a window that the user chose on the x axis stays.
     ///
     /// # Errors
     ///
@@ -72,7 +73,8 @@ impl IndexState {
         self.show(spec, start)
     }
 
-    /// Replaces the values, with the start where it is.
+    /// Replaces the values, with the start where it is. A window that the user chose on the x axis
+    /// stays as long as it shows a part of the new values.
     ///
     /// # Errors
     ///
@@ -85,10 +87,15 @@ impl IndexState {
     }
 
     fn show(&mut self, spec: ChartSpec, start: f64) -> Result<(), ModelError> {
-        let x = self.chart.plot().viewport().x;
+        let chosen = (!self.chart.shows_all()).then(|| self.chart.plot().viewport().x);
         self.chart.set_spec(spec)?;
         self.chart.reset_viewport();
-        self.chart.plot_mut().set_x_window(x);
+        let all = self.chart.spec().all_series().iter();
+        let mut places = all.flat_map(|s| s.samples.iter()).filter(|s| s.y.is_some());
+        let has = |x: &Window| places.any(|s| (x.start()..=x.end()).contains(&s.x));
+        if let Some(x) = chosen.filter(has) {
+            self.chart.plot_mut().set_x_window(x);
+        }
         self.start = start;
         Ok(())
     }
@@ -154,6 +161,7 @@ impl<S: 'static> IndexChart<S> {
     pub fn build(self, s: &S, kit: &Kit) -> El {
         let (get, get_mut, emit) = (self.get, self.get_mut, self.emit);
         let words = kit.ext::<ChartMessages>().into_owned();
+        let refused = words.index_refused.clone();
         let mut chart = ChartView::found(
             Rc::new(move |s| &get(s).chart),
             Rc::new(move |s| &mut get_mut(s).chart),
@@ -169,7 +177,11 @@ impl<S: 'static> IndexChart<S> {
             let event = match event {
                 ChartEvent::Activated { sample, .. } => {
                     let state = get_mut(s);
-                    if state.start == sample.x || state.set_start(sample.x).is_err() {
+                    if state.start == sample.x {
+                        return;
+                    }
+                    if state.set_start(sample.x).is_err() {
+                        tx.announce(refused.clone(), LiveRegion::Polite);
                         return;
                     }
                     IndexEvent::StartChanged(sample.x)

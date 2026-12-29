@@ -184,6 +184,7 @@ impl ChartState {
             table.resume(self.spec.all_series(), from, change.cut);
         }
         self.summary = ChartSummary::of(&self.spec, &self.orders, &self.hidden);
+        self.keep_draft();
         change
     }
 

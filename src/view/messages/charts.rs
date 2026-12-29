@@ -84,6 +84,8 @@ texts! {
     note_added: "Note {number} added",
     /// Said when a note was deleted.
     note_deleted: "Note deleted",
+    /// Said when a value cannot be the start of an index chart.
+    index_refused: "This cannot be the start: a line is zero or negative there",
     /// The small parts of a donut together.
     donut_rest: "Other",
     /// What the sum in the middle of a donut is.

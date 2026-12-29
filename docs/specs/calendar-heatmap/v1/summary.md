@@ -24,7 +24,7 @@ People see the rhythm of a year at a glance: each day is a small square, and its
 | Point | What it means |
 |---|---|
 | Weeks in several rows | A year goes into two or more rows, so that nobody has to scroll. |
-| Small squares on a phone | A touch picks the nearest day and its value is named; the table is there for exact reading. |
+| Small squares on a phone | A touch picks the day under it and its value is named; the table is there for exact reading. |
 
 ## Terms and idea explained
 

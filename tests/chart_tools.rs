@@ -361,6 +361,62 @@ fn not010_a_note_is_written_on_the_current_value_by_keyboard() {
     );
 }
 
+/// Fifty more days after the 200 that the chart of `state` has at most.
+fn later() -> Vec<Sample> {
+    let day = |i: u32| T0 + f64::from(i) * DAY;
+    let of = |i| Sample {
+        x: day(i),
+        y: Some(50.0),
+    };
+    (400..450).map(of).collect()
+}
+
+#[test]
+fn not016_a_new_note_stays_on_its_value_when_data_come() {
+    let mut page = page(state());
+    page.focus("chart/plot");
+    // The first key goes to the first value, whatever it is.
+    page.press(Key::End);
+    page.press(Key::End);
+    page.press(Key::Left);
+    page.typed("n");
+    let named = page.names("text-input");
+    let all = page.chart().spec().all_series()[0].samples.clone();
+    let x = all[all.len() - 2].x;
+    let half = Live::new().history(all.len());
+    page.rt.state.chart.go_live(half).unwrap();
+    let new = later();
+    page.rt
+        .state
+        .chart
+        .append(&id("requests"), &new[..20])
+        .unwrap();
+    page.settle();
+    assert_eq!(page.names("text-input"), named);
+    page.typed("Here");
+    page.press(Key::Enter);
+    assert_eq!(page.chart().notes()[0].x, x);
+}
+
+#[test]
+fn not016_a_new_note_goes_with_its_value() {
+    let mut page = page(state());
+    page.focus("chart/plot");
+    page.press(Key::Home);
+    page.typed("n");
+    assert_eq!(page.names("text-input").len(), 1);
+    let spec = ChartSpec::new(
+        "R",
+        axis("Day", AxisKind::Time),
+        axis("T", AxisKind::Linear),
+    )
+    .series(series("requests", Mark::Line, later()));
+    page.rt.state.chart.set_spec(spec).unwrap();
+    page.settle();
+    assert!(page.names("text-input").is_empty());
+    assert!(page.chart().notes().is_empty());
+}
+
 #[test]
 fn not011_a_note_is_left_with_escape_and_deleted_with_its_button() {
     let mut state = state();
@@ -426,4 +482,71 @@ fn not021_a_click_or_enter_makes_a_value_the_start_of_the_index_chart() {
     assert_eq!(at(&page, 0, 119), Some(0.0));
     let said = page.said();
     assert!(said.iter().any(|t| t.contains(" %")), "{said:?}");
+}
+
+fn growth(from: u32, count: u32) -> ChartSpec {
+    let at = |i: u32| Sample {
+        x: T0 + f64::from(i) * DAY,
+        y: Some(100.0 + f64::from(i)),
+    };
+    ChartSpec::new(
+        "G",
+        axis("Day", AxisKind::Time),
+        axis("C", AxisKind::Linear),
+    )
+    .series(series(
+        "a",
+        Mark::Line,
+        (from..from + count).map(at).collect(),
+    ))
+}
+
+#[test]
+fn not024_an_index_chart_shows_new_data() {
+    let shown = |state: &IndexState| {
+        let x = state.chart().plot().viewport().x;
+        [x.start(), x.end()].map(|x| ((x - T0) / DAY).round() as i32)
+    };
+    let mut state = IndexState::new("index", growth(0, 100), T0, "Start").unwrap();
+    state.set_spec(growth(0, 200)).unwrap();
+    assert_eq!(shown(&state), [0, 199]);
+    // The window of the user stays, also with another start, while it shows some of the data.
+    let window = Window::new(T0 + 20.0 * DAY, T0 + 60.0 * DAY).unwrap();
+    state.chart_mut().plot_mut().set_x_window(window);
+    state.set_spec(growth(0, 150)).unwrap();
+    assert_eq!(shown(&state), [20, 60]);
+    state.set_start(T0 + 9.0 * DAY).unwrap();
+    assert_eq!(shown(&state), [20, 60]);
+    state.set_spec(growth(300, 50)).unwrap();
+    // The mark at the start is shown with them.
+    assert_eq!(shown(&state), [9, 349]);
+}
+
+#[test]
+fn not023_a_start_that_is_refused_is_said() {
+    let values = [100.0, 90.0, 0.0, 50.0].map(Some);
+    let spec = ChartSpec::new(
+        "G",
+        axis("Day", AxisKind::Time),
+        axis("C", AxisKind::Linear),
+    )
+    .series(series("a", Mark::Line, days(4, |i| values[i as usize])));
+    let state = IndexState::new("index", spec, T0, "Start").unwrap();
+    let mut page = Stage::new(state, |s, kit| {
+        IndexChart::new(|s: &App<IndexState, IndexEvent>| &s.chart, |s| &mut s.chart)
+            .on_event(|s, event, _| s.events.push(event))
+            .build(s, kit)
+    });
+    page.focus("index/plot");
+    page.press(Key::Home);
+    page.press(Key::Right);
+    page.press(Key::Right);
+    page.said();
+    page.press(Key::Enter);
+    assert_eq!(
+        page.said(),
+        ["This cannot be the start: a line is zero or negative there"]
+    );
+    assert!(page.events().is_empty());
+    assert_eq!(page.chart().start(), T0);
 }

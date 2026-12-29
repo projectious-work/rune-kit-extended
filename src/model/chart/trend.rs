@@ -66,11 +66,10 @@ impl LinearFit {
 fn windows(samples: &[Sample], count: usize) -> Vec<Option<(f64, f64)>> {
     let of = |end: usize| {
         let window = samples.get((end + 1).checked_sub(count)?..=end)?;
-        let values: Option<Vec<f64>> = window.iter().map(|s| s.y).collect();
-        let values = values?;
-        let mean = values.iter().map(|v| v / count as f64).sum::<f64>();
-        let spread = values.iter().map(|v| (v - mean).powi(2) / count as f64);
-        let deviation = spread.sum::<f64>().sqrt();
+        let part = |s: &Sample| s.y.map(|v| v / count as f64);
+        let mean = window.iter().map(part).sum::<Option<f64>>()?;
+        let away = |s: &Sample| s.y.map(|v| (v - mean).powi(2) / count as f64);
+        let deviation = window.iter().map(away).sum::<Option<f64>>()?.sqrt();
         (mean.is_finite() && deviation.is_finite()).then_some((mean, deviation))
     };
     (0..samples.len()).map(of).collect()

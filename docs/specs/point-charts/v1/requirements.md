@@ -10,11 +10,13 @@ Normative, *EARS* style. IDs `PTC-NNN` are unique in this slug and never reused.
 ## Donut
 
 - **PTC-010** A donut SHALL draw the parts above zero clockwise from the top in the host's order, each as long as its share, and SHALL show the sum in the middle.
-- **PTC-011** If more than six parts are above zero, then the smallest SHALL be one gray piece at the end. The table SHALL list every part, also those of zero.
+- **PTC-011** If more than six parts are above zero, then the smallest SHALL be one gray piece at the end; of exactly six the smallest SHALL be gray under its own name. The table SHALL list every part, also those of zero.
 - **PTC-012** A repeated identity SHALL give `duplicate_id`, a value that is not finite `non_finite`, a value below zero or a sum that is not finite `invalid_domain`.
 - **PTC-013** Without a value above zero the ring SHALL be gray and the description SHALL say so.
 - **PTC-014** The list with sign, name, value and share SHALL stand beside the ring, or below it in a narrow area. Without room for either the ring SHALL stand alone and a readout SHALL name the current part.
 - **PTC-015** A press on a piece and on its line in the list SHALL choose the same part. The current part SHALL stand out in the ring, in the list and in the middle.
+- **PTC-016** Where the pointer is a finger, each line of the list SHALL be at least 44 points high.
+- **PTC-017** A part SHALL keep its color when the host replaces the parts, as long as it is drawn in color.
 
 ## Connected points
 

@@ -29,6 +29,8 @@ pub(super) struct Frame {
     /// The size of the chart, and of the area that it draws in, as last laid out.
     size: [f32; 2],
     pub(super) area: [f32; 2],
+    /// The least height of what a finger or pointer hits, of the last input.
+    pub(super) target: f32,
 }
 
 impl Frame {
@@ -42,6 +44,7 @@ impl Frame {
             pressed: None,
             size: [0.0, 0.0],
             area: [0.0, 0.0],
+            target: 0.0,
         }
     }
 
@@ -323,7 +326,11 @@ impl<S: 'static, T: Whole> WholeView<S, T> {
             .a11y_hidden();
         if live {
             let link = self.clone();
-            area = listening(area, move |s: &mut S, input, tx| link.input(s, input, tx));
+            let target = layout.target;
+            area = listening(area, move |s: &mut S, input, tx| {
+                (link.get_mut)(s).frame_mut().target = target;
+                link.input(s, input, tx);
+            });
         }
         let drawn = frame.area[0] > 0.0 && frame.area[1] > 0.0;
         if drawn {

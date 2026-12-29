@@ -461,6 +461,7 @@ impl ChartState {
 
     /// The current item of the new data: of its series, at its x, the same position first.
     fn keep_current(&mut self, before: Option<(Current, f64)>) {
+        self.keep_draft();
         self.current = before.and_then(|(current, x)| {
             let number = self.position(&current.series)?;
             if self.hidden.contains(&current.series) {

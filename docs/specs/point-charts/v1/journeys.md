@@ -9,7 +9,7 @@
 | Requirements | Method | Proof |
 |---|---|---|
 | `PTC-001`, `PTC-002` | test | `tests/chart_forms.rs` |
-| `PTC-010` to `PTC-015` | test | `tests/chart_whole.rs`, unit tests of `parts.rs` and `donut.rs` |
+| `PTC-010` to `PTC-017` | test | `tests/chart_whole.rs`, unit tests of `parts.rs` and `donut.rs` |
 | `PTC-020` | test | `tests/chart_whole.rs` |
 | `PTC-030` to `PTC-035` | test | `tests/chart_whole.rs`, unit test of `slope.rs` |
 | `PTC-040`, `PTC-041` | test | `tests/chart_whole.rs` |

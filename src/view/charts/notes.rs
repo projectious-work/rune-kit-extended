@@ -127,9 +127,9 @@ pub(super) fn panel<S: 'static>(
             .spec()
             .all_series()
             .iter()
-            .find(|s| s.id == draft.at.series)
-            .and_then(|s| Some((s.title.clone(), s.samples.get(draft.at.index)?.x)));
-        let place = title.map_or_else(String::new, |(t, x)| about(link, state, kit, &t, x));
+            .find(|s| s.id == draft.series)
+            .map(|s| s.title.as_str());
+        let place = title.map_or_else(String::new, |t| about(link, state, kit, t, draft.x));
         panel = panel.child(field(link, state, kit, live, &place));
     }
     if !state.notes().is_empty() {

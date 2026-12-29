@@ -18,13 +18,15 @@ Normative, *EARS* style. IDs `NOT-NNN` are unique in this slug and never reused.
 - **NOT-013** A repeated identity SHALL give `duplicate_id`, a place that is not finite `non_finite`, and more than 200 notes or 500 characters in one `invalid_domain`.
 - **NOT-014** Each note SHALL be a round sign with its number at its value, and a line in the list below with number, series, place and text. The tooltip and the announcement of the value SHALL say it too.
 - **NOT-015** A note on a value that the chart does not have SHALL stay in the list and have no sign.
+- **NOT-016** If data change while a note is written, then the note SHALL stay on its value. If the value is gone, the field SHALL close and nothing SHALL be added.
 
 ## Index chart
 
 - **NOT-020** Each line SHALL show the change of its value since the start in percent, zero at the start. A line at the start SHALL carry the host's label.
 - **NOT-021** A press on a value, or Enter on the current one, SHALL make its place the start, and the host SHALL get `StartChanged`.
 - **NOT-022** The value at the start SHALL be the last present one at or before it, or else the first after it.
-- **NOT-023** Anything but lines on a linear axis, and a line that is zero or negative at the start, SHALL be refused with `invalid_domain`; then nothing SHALL change.
+- **NOT-023** Anything but lines on a linear axis, and a line that is zero or negative at the start, SHALL be refused with `invalid_domain`; then nothing SHALL change. If the user chose the start, the reason SHALL be announced.
+- **NOT-024** New values SHALL be shown whole. A window that the user chose SHALL stay as long as it has some of them.
 
 ## Quality
 

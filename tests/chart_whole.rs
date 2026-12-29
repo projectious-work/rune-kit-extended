@@ -321,3 +321,24 @@ fn ptc034_no_two_labels_cover_each_other() {
     page.save("chart-whole", "slope-many");
     assert!(shown > 20 && shown < 100, "{shown}");
 }
+
+#[test]
+fn ptc016_a_finger_hits_each_line_of_the_list() {
+    let mut page = donut(parts());
+    page.rt.state.touch = true;
+    page.resize((760, 440));
+    page.settle();
+    let area = page.rect("donut/area");
+    // The list stands in the middle of the height: 6 lines of 44 points.
+    let count = 6.0;
+    let top = (area[3] - count * 44.0) / 2.0;
+    for (line, part) in parts().iter().take(2).enumerate() {
+        for within in [3.0, 41.0] {
+            let y = top + line as f32 * 44.0 + within;
+            page.press_at("donut/area", [0.8, y / area[3]]);
+            let chosen = DonutEvent::Activated(Some(part.id.clone()));
+            assert_eq!(page.events(), [chosen], "{line} {within}");
+        }
+    }
+    page.save("chart-whole", "donut-touch");
+}

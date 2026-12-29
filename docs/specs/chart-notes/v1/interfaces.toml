@@ -20,7 +20,7 @@ items = [
 ]
 
 [messages]
-fields = "ChartMessages: notes, note_*"
+fields = "ChartMessages: notes, note_*, index_refused"
 
 [limits]
 # Broken limits give `invalid_domain`.

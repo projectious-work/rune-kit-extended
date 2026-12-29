@@ -105,6 +105,7 @@ fn pictures() {
             ("light", false, (1200, tall)),
             ("dark", true, (1200, tall)),
             ("narrow", false, (800, tall)),
+            ("phone", false, (360, tall + 400)),
         ] {
             let mut rt = open(address, dark, size);
             let pixels = picture(&mut rt, size);
