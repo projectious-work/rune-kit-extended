@@ -5,6 +5,7 @@ use super::layer::Data;
 use super::marks::BodyWidth;
 use super::samples::Samples;
 use super::scale::Scale;
+use super::spread::{Bubbles, Ribbon, Spans};
 use super::state::PlotState;
 use super::types::{Along, Axis, Viewport, Window};
 use crate::model::base::Id;
@@ -99,7 +100,9 @@ impl Reach {
         }
         let shows = |x: f64, y: f64| axes.x.shows(x) && axes.y.shows(y);
         match data {
-            Data::Line(samples) | Data::Scatter(samples) => {
+            Data::Line(samples)
+            | Data::Scatter(samples)
+            | Data::Bubbles(Bubbles { samples, .. }) => {
                 for s in samples.iter() {
                     let Some(y) = s.y else { continue };
                     if shows(s.x, y) {
@@ -138,6 +141,8 @@ impl Reach {
                     }
                 }
             }
+            Data::Spans(spans) => reach.spans(spans, axes),
+            Data::Ribbon(ribbon) => reach.ribbon(ribbon, axes),
             Data::Reference(along, from, to) => {
                 let (axis, range) = match along {
                     Along::X => (axes.x, &mut reach.x),
@@ -162,6 +167,38 @@ impl Reach {
             }
         }
         reach
+    }
+
+    fn spans(&mut self, spans: &Spans, axes: Kinds) {
+        let half = spans.width / 2.0;
+        let axis = if spans.across { axes.x } else { axes.y };
+        for (s, &base) in spans.samples.iter().zip(spans.base.iter()) {
+            let Some(y) = s.y else { continue };
+            let place = (s.x - half, s.x + half);
+            if !axis.shows(y) {
+                self.left_out += 1;
+                continue;
+            }
+            let base = if axis.shows(base) { base } else { y };
+            let value = (y.min(base), y.max(base));
+            if spans.across {
+                self.add(axes, value.1, value, place);
+            } else {
+                self.add(axes, s.x, place, value);
+            }
+        }
+    }
+
+    fn ribbon(&mut self, ribbon: &Ribbon, axes: Kinds) {
+        for (s, &base) in ribbon.samples.iter().zip(ribbon.base.iter()) {
+            let Some(y) = s.y else { continue };
+            if axes.x.shows(s.x) && axes.y.shows(y) {
+                let base = if axes.y.shows(base) { base } else { y };
+                self.add(axes, s.x, (s.x, s.x), (y.min(base), y.max(base)));
+            } else {
+                self.left_out += 1;
+            }
+        }
     }
 }
 

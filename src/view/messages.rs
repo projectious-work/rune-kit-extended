@@ -32,6 +32,11 @@ pub use grid::GridTexts;
 mod viewers;
 #[cfg(feature = "viewers")]
 pub use viewers::{FileManagerMessages, ViewerMessages};
+#[cfg(feature = "charts-core")]
+mod charts;
+
+#[cfg(feature = "charts-core")]
+pub use charts::ChartMessages;
 
 #[cfg(feature = "planning")]
 use crate::model::time::Weekday;

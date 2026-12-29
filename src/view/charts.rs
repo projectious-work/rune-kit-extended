@@ -35,20 +35,28 @@
 
 #[cfg(feature = "charts-special")]
 mod builder;
+#[cfg(feature = "charts-statistical")]
+mod calendar;
 mod chart;
 #[cfg(feature = "charts-statistical")]
 mod delivery;
+mod donut;
 #[cfg(feature = "export")]
 mod export;
 #[cfg(feature = "charts-financial")]
 mod financial;
+mod group;
 mod head;
+mod index;
 mod link;
 #[cfg(feature = "charts-network")]
 mod network;
+mod notes;
+mod overview;
 mod parts;
 #[cfg(feature = "export")]
 mod sheets;
+mod slope;
 mod sparkline;
 #[cfg(feature = "charts-special")]
 mod special;
@@ -59,6 +67,7 @@ mod statistical;
 mod story;
 mod table;
 mod text;
+mod whole;
 mod window;
 
 /// What a chart shows in words, for a text beside it.
@@ -67,7 +76,8 @@ pub(in crate::view) fn chart_summary(
     state: &ChartState,
     messages: &crate::view::messages::Messages,
 ) -> String {
-    text::Formats::default().summary(messages, state.spec(), state.summary())
+    let more = crate::view::messages::ChartMessages::default();
+    text::Formats::default().summary(messages, &more, state.spec(), state.summary())
 }
 
 #[cfg(feature = "charts-special")]
@@ -80,6 +90,8 @@ pub(in crate::view) mod shared {
     pub(in crate::view) use crate::view::charts::table::{data_row, frame, header_row};
 }
 
+#[cfg(feature = "charts-statistical")]
+pub use calendar::{CalendarHeatmap, CalendarHeatmapEvent, CalendarHeatmapState};
 pub use chart::ChartView;
 #[cfg(all(feature = "stories", feature = "charts-statistical"))]
 pub(in crate::view) use delivery::story_delivery;
@@ -88,12 +100,15 @@ pub use delivery::{
     FlowChart, FlowEvent, FlowState, burn_down_spec, burn_up_spec, cycle_time_spec, delivery_notes,
     throughput_spec,
 };
+pub use donut::{DonutChart, DonutEvent, DonutState};
 #[cfg(feature = "export")]
 pub use export::ChartPicture;
 #[cfg(all(feature = "stories", feature = "charts-financial"))]
 pub(in crate::view) use financial::story_financial;
 #[cfg(feature = "charts-financial")]
 pub use financial::{FinancialChart, FinancialEvent, FinancialState};
+pub use group::ChartGroup;
+pub use index::{IndexChart, IndexEvent, IndexState};
 #[cfg(feature = "charts-network")]
 pub use network::{
     FlowItem, HierarchyChart, HierarchyEvent, HierarchyKind, HierarchyState, SankeyChart,
@@ -101,17 +116,23 @@ pub use network::{
 };
 #[cfg(all(feature = "stories", feature = "charts-network"))]
 pub(in crate::view) use network::{story_hierarchy, story_sankey};
+pub use notes::NoteMode;
+pub use slope::{Change, SlopeChart, SlopeEvent, SlopeState};
 pub use sparkline::{Sparkline, SparklineData};
 #[cfg(all(feature = "stories", feature = "charts-special"))]
 pub(in crate::view) use special::story_special;
 #[cfg(feature = "charts-special")]
 pub use special::{SpecialChart, SpecialEvent, SpecialItem, SpecialState};
-pub use state::{ChartEvent, ChartState};
+pub use state::{ChartEvent, ChartNote, ChartState};
 #[cfg(all(feature = "stories", feature = "charts-statistical"))]
 pub(in crate::view) use statistical::story_statistical;
 #[cfg(feature = "charts-statistical")]
 pub use statistical::{StatItem, StatisticalChart, StatisticalEvent, StatisticalState};
 #[cfg(all(feature = "stories", feature = "embeds"))]
 pub(in crate::view) use story::story_block_chart;
+#[cfg(all(feature = "stories", feature = "charts-statistical"))]
+pub(in crate::view) use story::story_days;
 #[cfg(feature = "stories")]
-pub(in crate::view) use story::{story_chart, story_live, story_sparklines};
+pub(in crate::view) use story::{
+    story_chart, story_donut, story_live, story_slope, story_sparklines,
+};

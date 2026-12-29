@@ -5,9 +5,9 @@ use rune_kit_extended::rune_kit::{Callout, Kit};
 
 use super::pages::Page;
 use super::{
-    Gallery, access, approval, charts, delivery, diagrams, entries, export, inputs, inspector,
-    live_demo, maps, motion, overview, patterns, shares, special, statistics, versions, video_view,
-    viewers,
+    Gallery, access, approval, charts, compare, delivery, diagrams, entries, export, inputs,
+    inspector, live_demo, maps, motion, overview, patterns, shares, special, statistics, trends,
+    versions, video_view, viewers,
 };
 
 /// One example of a page.
@@ -122,6 +122,24 @@ const MAPS: &[Example] = &[
     example("europe", "Places and connections", maps::chart::<1>),
     example("districts", "Own regions", maps::chart::<2>),
 ];
+const COMPARE: &[Example] = &[
+    example("stacked", "Stacked bars", compare::stacked),
+    example("ranking", "Horizontal bars", compare::chart::<1>),
+    example("donut", "Donut", compare::donut),
+    example("dots", "Connected points", compare::chart::<2>),
+    example("slope", "Slope chart", compare::slope),
+    example("bubbles", "Bubbles", compare::chart::<3>),
+    example("days", "Calendar heatmap", compare::calendar),
+];
+const TRENDS: &[Example] = &[
+    example("forecast", "Forecast", trends::chart::<0>),
+    example("against-plan", "Plan and result", trends::chart::<1>),
+    example("mean", "Mean and trend", trends::chart::<2>),
+    example("errors", "Error bars", trends::chart::<3>),
+    example("overview-notes", "Overview and notes", trends::chart::<4>),
+    example("linked-zoom", "Shared zoom", trends::linked_charts),
+    example("index-chart", "Index chart", trends::index),
+];
 const PROPERTIES: &[Example] = &[example("inspector", "Property inspector", inspector::view)];
 const NAVIGATION: &[Example] = &[
     example("breadcrumbs", "Breadcrumbs", patterns::breadcrumbs),
@@ -196,6 +214,8 @@ pub fn examples(page: Page) -> &'static [Example] {
         Page::Scientific => SCIENTIFIC,
         Page::Directions => DIRECTIONS,
         Page::Maps => MAPS,
+        Page::Compare => COMPARE,
+        Page::Trends => TRENDS,
         Page::Diagrams => DIAGRAMS,
         Page::Images => IMAGES,
         Page::Overview => OVERVIEW,

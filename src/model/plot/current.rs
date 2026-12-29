@@ -5,6 +5,7 @@ use super::layer::{Data, Layer};
 use super::project::Projection;
 use super::scale::Scale;
 use super::select::interval_visible;
+use super::spread::{Bubbles, Ribbon};
 use super::state::PlotState;
 use super::types::Window;
 
@@ -30,6 +31,9 @@ fn len(data: &Data) -> usize {
         Data::Line(s) | Data::Scatter(s) | Data::Bars(s, _) | Data::Area(s, _) => s.len(),
         Data::Candles(c) => c.len(),
         Data::Intervals(i) => i.len(),
+        Data::Spans(s) => s.samples.len(),
+        Data::Ribbon(r) => r.samples.len(),
+        Data::Bubbles(b) => b.samples.len(),
         Data::Reference(..) => 0,
     }
 }
@@ -49,6 +53,14 @@ fn item(data: &Data, index: usize, p: &Projection) -> Option<HitValue> {
             .get(index)
             .filter(|i| p.x.shows(i.span.start_ms as f64))
             .map(|i| HitValue::Interval(i.clone())),
+        Data::Spans(s) => s
+            .sample(index)
+            .filter(|s| s.y.is_some())
+            .map(HitValue::Sample),
+        Data::Ribbon(Ribbon { samples, .. }) | Data::Bubbles(Bubbles { samples, .. }) => {
+            let sample = samples.get(index)?;
+            p.shown(sample).map(|_| HitValue::Sample(*sample))
+        }
         Data::Reference(..) => None,
     }
 }

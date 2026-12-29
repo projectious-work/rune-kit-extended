@@ -1,0 +1,26 @@
+# Interface catalog of calendar-heatmap (feature v1). Cargo feature `charts-statistical`. All items are additive.
+catalog_version = 1
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v6/interfaces.toml"
+
+[model]
+items = [
+  "DayValues::new(from: Date, to: Date, &[(Date, f64)]) -> Result<DayValues, ModelError>",
+  "DayValues::{week_start(Weekday), len(), is_empty(), day(at), position(Date), value(at), missing()}",
+]
+
+[view]
+items = [
+  "CalendarHeatmapState::new(key, title, DayValues), scale(ColorScale), set_days, days, current, shows_table, set_table",
+  "CalendarHeatmap::new(get, get_mut), data, title, toolbar, on_event, build",
+  "CalendarHeatmapEvent (non_exhaustive)::{Activated(Date), TableToggled(bool)}",
+]
+
+[messages]
+fields = "ChartMessages: days_*"
+
+[limits]
+# The keys are the names in the error `limit_exceeded`.
+"calendar.days" = 1830
+
+[stories]
+items = ["charts.calendar.days (CalendarHeatmap)"]

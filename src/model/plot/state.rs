@@ -12,6 +12,7 @@ use super::reach::{Kinds, Reach};
 use super::samples::Samples;
 use super::scene::{self, Axes, EngineStats, Scene};
 use super::select::{Selection, select};
+use super::spread;
 use super::types::{Axis, Viewport, Window};
 use crate::model::base::{Id, ModelError};
 
@@ -282,7 +283,7 @@ impl PlotState {
         };
         let reach = Reach::of(&layer.data, body, kinds);
         self.stats.transform += 1;
-        let selection = select(&layer.data, layer.bridged, body, &self.projection());
+        let selection = select(&layer, body, &self.projection());
         Slot {
             layer,
             body,
@@ -308,7 +309,7 @@ impl PlotState {
         self.axes = Axes::of(&p);
         for slot in &mut self.layers {
             self.stats.transform += 1;
-            slot.selection = select(&slot.layer.data, slot.layer.bridged, slot.body, &p);
+            slot.selection = select(&slot.layer, slot.body, &p);
         }
         self.rebuild();
     }
@@ -322,11 +323,15 @@ impl PlotState {
             let mut series = 0;
             for slot in layers {
                 let data = &slot.layer.data;
+                let first = out.len();
+                spread::push_under(&slot.layer, &slot.selection, &p, out);
                 if let Some((candles, look)) = slot.layer.styled_candles() {
                     push_styled(candles, look, &slot.selection, slot.body, &p, out);
                 } else {
                     push_marks(data, &slot.selection, slot.body, series, &p, out);
                 }
+                spread::push_over(&slot.layer, &slot.selection, &p, out);
+                spread::recolor(&slot.layer, series, &mut out[first..]);
                 series += usize::from(data.is_series());
             }
         });

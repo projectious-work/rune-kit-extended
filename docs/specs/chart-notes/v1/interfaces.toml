@@ -1,0 +1,29 @@
+# Interface catalog of chart-notes (feature v1). Cargo feature `charts-core`. All items are additive.
+catalog_version = 1
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v6/interfaces.toml"
+
+[model]
+items = [
+  "Trend::{Linear, Average(usize)}, Series::trend(id, title, &of, Trend) -> Result<Series, ModelError>",
+  "LinearFit { slope, r2 }, LinearFit::of(&[Sample]) -> Option<LinearFit>, at(x)",
+]
+
+[view]
+items = [
+  "ChartNote { id, series, x, text }",
+  "ChartState::{notes(), set_notes(Vec<ChartNote>) -> Result, remove_note(&Id) -> bool}",
+  "NoteMode::{Read, Edit}, ChartView::notes(NoteMode)",
+  "ChartEvent::{NoteAdded(ChartNote), NoteRemoved(Id)}",
+  "IndexState::new(key, ChartSpec, start, label) -> Result, chart, chart_mut, start, set_start, set_spec",
+  "IndexChart::new(get, get_mut), on_event, format_x, toolbar, build",
+  "IndexEvent (non_exhaustive)::{StartChanged(f64), Chart(ChartEvent)}",
+]
+
+[messages]
+fields = "ChartMessages: notes, note_*, index_refused"
+
+[limits]
+# Broken limits give `invalid_domain`.
+notes = 200
+note_characters = 500
+average_samples = 1000

@@ -56,6 +56,8 @@ mod special;
     feature = "viewers"
 ))]
 mod surface;
+#[cfg(feature = "charts-core")]
+mod whole;
 #[cfg(feature = "print")]
 mod words;
 
@@ -67,24 +69,19 @@ pub(crate) use arrows::{Arrow, arrows};
 #[cfg(any(feature = "charts-network", feature = "maps"))]
 pub(crate) use chart::measure_name;
 #[cfg(feature = "charts-core")]
-pub(crate) use chart::{measure, sparkline_canvas, swatch};
+pub(crate) use chart::{measure, shortened, sparkline_canvas, swatch};
 #[cfg(feature = "scheduling")]
 pub(crate) use drag_scroll::scroll_at_edges;
 #[cfg(feature = "special-inputs")]
 pub(crate) use ink::{digit_width, modules, pen_lines};
 #[cfg(any(feature = "charts-network", feature = "charts-special"))]
 pub(crate) use input::pointed;
-#[cfg(any(
-    feature = "charts-financial",
-    feature = "charts-network",
-    feature = "charts-statistical",
-    feature = "maps"
-))]
-pub(crate) use labels::computed_text;
+#[cfg(feature = "charts-core")]
+pub(crate) use labels::default_text as tick_label;
 #[cfg(feature = "charts-statistical")]
 pub(crate) use labels::tick_text;
 #[cfg(feature = "charts-core")]
-pub(crate) use labels::{instant_text, number_text};
+pub(crate) use labels::{computed_text, instant_text, number_text};
 #[cfg(feature = "maps")]
 pub(crate) use map::{MapAreas, MapMark, map_drawing, map_input};
 #[cfg(feature = "charts-network")]
@@ -101,6 +98,10 @@ pub(crate) use special::{Figure, figures, kept_figures, width_of};
     feature = "viewers"
 ))]
 pub use surface::{LabelPlace, PlotSurface};
+#[cfg(feature = "charts-statistical")]
+pub(crate) use whole::fills;
+#[cfg(feature = "charts-core")]
+pub(crate) use whole::{fits, listening};
 #[cfg(feature = "print")]
 pub(crate) use words::text_width;
 

@@ -48,6 +48,12 @@ pub enum PaintRole {
     Baseline,
     /// A task or a line between tasks that delays the end, or that breaks a rule of the plan.
     Critical,
+    /// The area where a line runs above the one that it is compared with.
+    Above,
+    /// The area where it runs below.
+    Below,
+    /// An error bar.
+    Whisker,
 }
 
 /// How a line is drawn, so that series differ by more than color (`RKA-040`).
@@ -123,6 +129,15 @@ pub enum Primitive {
         points: Vec<[f32; 2]>,
         /// The height of the horizontal line.
         base: f32,
+        /// What it is.
+        role: PaintRole,
+    },
+    /// The area between two lines with corners at the same x.
+    Ribbon {
+        /// The corners of the upper line, their x not decreasing.
+        upper: Vec<[f32; 2]>,
+        /// The corners of the lower line, as many.
+        lower: Vec<[f32; 2]>,
         /// What it is.
         role: PaintRole,
     },

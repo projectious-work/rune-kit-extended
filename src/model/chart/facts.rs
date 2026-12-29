@@ -110,14 +110,14 @@ pub(crate) enum Reach {
     Points(Scale, f32),
 }
 
-/// For each shown series, the sample nearest to `x` within reach.
+/// For each shown series, the sample nearest to `x` within reach, and its place in the data.
 pub(crate) fn values_at(
     spec: &ChartSpec,
     orders: &Orders,
     hidden: &BTreeSet<Id>,
     reach: &Reach,
     x: f64,
-) -> Vec<SeriesValue> {
+) -> Vec<(SeriesValue, Option<usize>)> {
     spec.all_series()
         .iter()
         .enumerate()
@@ -147,12 +147,12 @@ pub(crate) fn values_at(
                 .into_iter()
                 .flatten()
                 .filter_map(|at| distance(&at).map(|d| (d, along.index(at), along.sample(at))))
-                .min_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)))
-                .map(|(_, _, sample)| sample);
-            SeriesValue {
+                .min_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
+            let value = SeriesValue {
                 series: series.id.clone(),
-                sample,
-            }
+                sample: sample.map(|(_, _, sample)| sample),
+            };
+            (value, sample.map(|(_, index, _)| index))
         })
         .collect()
 }
@@ -386,14 +386,20 @@ impl ChartTable {
         self.len() == 0
     }
 
-    fn sample(&self, row: usize, column: usize) -> Option<Sample> {
+    /// The place in the data of the sample of a cell.
+    pub(crate) fn index(&self, row: usize, column: usize) -> Option<usize> {
         if column >= self.columns.len() || row >= self.len() {
             return None;
         }
         let cell = self.cells[row * self.columns.len() + column];
         let samples = self.samples.get(column)?;
-        let at = cell.checked_sub(samples.dropped())?;
-        samples.get(usize::try_from(at).ok()?).copied()
+        let at = usize::try_from(cell.checked_sub(samples.dropped())?).ok()?;
+        (at < samples.len()).then_some(at)
+    }
+
+    fn sample(&self, row: usize, column: usize) -> Option<Sample> {
+        let at = self.index(row, column)?;
+        self.samples.get(column)?.get(at).copied()
     }
 
     /// The x value of a row; 0 for a row that the table does not have.

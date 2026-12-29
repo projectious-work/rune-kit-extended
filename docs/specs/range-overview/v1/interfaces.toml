@@ -1,0 +1,14 @@
+# Interface catalog of range-overview (feature v1). Cargo feature `charts-core`. All items are additive.
+catalog_version = 1
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v6/interfaces.toml"
+
+[view]
+items = [
+  "ChartState::{set_overview(bool) -> bool, has_overview()}",
+  "ChartGroup::new(Vec<ChartState>) -> Result<ChartGroup, ModelError>",
+  "ChartGroup::{len(), is_empty(), charts(), chart_mut(index), window(), set_window(Window) -> bool, show_all()}",
+  "ChartGroup::view(get, get_mut, index) -> ChartView",
+]
+
+[messages]
+fields = "ChartMessages: overview, overview_start, overview_end, overview_window"

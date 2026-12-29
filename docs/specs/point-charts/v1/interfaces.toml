@@ -1,0 +1,32 @@
+# Interface catalog of point-charts (feature v1). Cargo feature `charts-core`. All items are additive.
+catalog_version = 1
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v6/interfaces.toml"
+
+[model]
+items = [
+  "Bubble { x, y: Option<f64>, size }, Series::bubbles(id, title, &[Bubble]), Series::size(index)",
+  "ChartSpec::{connected(), is_connected(), size_title(text), sizes_mean()}",
+  "SharePart { id, title, value }, SharePart::new(id, title, value)",
+]
+
+[view]
+items = [
+  "DonutState::new(key, title, Vec<SharePart>) -> Result, set_parts, parts, total, current, shows_table, set_table",
+  "DonutChart::new(get, get_mut), data, title, toolbar, on_event, build",
+  "DonutEvent (non_exhaustive)::{Activated(Option<Id>), TableToggled(bool)}",
+  "Change { id, title, before, after, marked }, Change::new(id, title, before, after), marked()",
+  "SlopeState::new(key, title, [String; 2], Vec<Change>) -> Result, set_changes, changes, current, shows_table, set_table",
+  "SlopeChart::new(get, get_mut), data, title, toolbar, on_event, build",
+  "SlopeEvent (non_exhaustive)::{Activated(Id), TableToggled(bool)}",
+]
+
+[messages]
+fields = "ChartMessages: donut_*, slope_*"
+
+[limits]
+# The keys are the names in the error `limit_exceeded`.
+"donut.parts" = 1000
+"slope.lines" = 200
+
+[stories]
+items = ["charts.donut.parts (DonutChart)", "charts.slope.lines (SlopeChart)"]

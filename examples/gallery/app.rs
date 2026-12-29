@@ -17,6 +17,7 @@ mod browser;
 mod budget;
 pub mod catalog;
 mod charts;
+mod compare;
 mod conversation;
 mod data;
 mod dates;
@@ -66,6 +67,7 @@ mod statistics;
 mod tables;
 mod task_list;
 mod themes;
+mod trends;
 mod versions;
 mod video;
 mod video_view;
@@ -165,11 +167,11 @@ pub struct Gallery {
     editors: editors::Editors,
     viewers: viewers::Viewers,
     file_manager: file_manager::Files,
-    charts: Option<charts::Charts>,
+    charts: Option<Box<charts::Charts>>,
     /// The samples of the sparklines, with what was read from them.
     sparklines: [SparklineData; 4],
     live: Option<live_demo::LiveDemo>,
-    delivery: Option<delivery::DeliveryCharts>,
+    delivery: Option<Box<delivery::DeliveryCharts>>,
     board: board::Sprint,
     talk: conversation::Talk,
     logs: logs::Logs,
@@ -186,6 +188,8 @@ pub struct Gallery {
     // On the heap: the state of so many charts is large for the stack.
     special: Option<Box<special::Special>>,
     maps: Option<maps::Maps>,
+    compare: Option<Box<compare::Compare>>,
+    trends: Option<Box<trends::Trends>>,
     inputs: inputs::Inputs,
     entries: entries::Entries,
     diagrams: diagrams::Diagrams,
@@ -247,7 +251,6 @@ impl Gallery {
             editors: editors::Editors::new(),
             viewers: viewers::Viewers::new(),
             file_manager: file_manager::Files::new(),
-            charts: charts::Charts::new(),
             sparklines: charts::sparkline_data(),
             live: live_demo::LiveDemo::new().ok(),
             planning: planning::Planning::new(),
@@ -255,7 +258,8 @@ impl Gallery {
             printing: printing::Printing::new(),
             exchange: exchange::Exchange::new(),
             chosen_files: files::Files::default(),
-            delivery: delivery::DeliveryCharts::new(),
+            charts: charts::Charts::new().map(Box::new),
+            delivery: delivery::DeliveryCharts::new().map(Box::new),
             board: board::Sprint::new(),
             talk: conversation::Talk::new(),
             logs: logs::Logs::new(),
@@ -270,6 +274,8 @@ impl Gallery {
             shares: shares::Shares::new(),
             special: special::Special::new().map(Box::new),
             maps: maps::Maps::new(),
+            compare: compare::Compare::new().map(Box::new),
+            trends: trends::Trends::new().map(Box::new),
             inputs: inputs::Inputs::new(),
             entries: entries::Entries::new(),
             diagrams: diagrams::Diagrams::new(),

@@ -71,6 +71,10 @@ pub enum Page {
     ChartBuilder,
     /// Maps of the world, of a part of it and of own regions.
     Maps,
+    /// Stacked bars, a donut, a slope chart and a calendar.
+    Compare,
+    /// Forecasts, trends, notes and charts with one zoom.
+    Trends,
     /// The plan of a project as a Gantt chart.
     Planning,
     /// The same project as a roadmap.
@@ -303,6 +307,8 @@ const GROUPS: [Group; 6] = [
             Page::Directions,
             Page::ChartBuilder,
             Page::Maps,
+            Page::Compare,
+            Page::Trends,
         ],
     },
     Group {
@@ -398,6 +404,8 @@ impl Page {
             Page::Directions => about("directions", "Directions and mixtures", &glyphs::FIT, "Values around a circle, mixtures of three parts and matched loads."),
             Page::ChartBuilder => about("chart-builder", "Chart builder", &glyphs::FIT, "A chart from the columns that you choose."),
             Page::Maps => about("maps", "Maps", &glyphs::FIT, "Values, places and connections on maps that need no network."),
+            Page::Compare => about("compare", "Comparisons", &glyphs::FIT, "Parts, rankings, changes and days side by side."),
+            Page::Trends => about("trends", "Trends and forecasts", &glyphs::FIT, "Ranges, differences, trends and notes on a course over time."),
             Page::Docking => about("docking", "Docking", &shell::INSPECTOR, "Panels in tabs to split, stack, float and move to windows of their own."),
             Page::Notifications => about("notifications", "Notifications", &glyphs::INFO, "Messages of an application to read later, by day, with a bell that counts the new ones."),
             Page::Activity => about("activity", "Activity", &glyphs::CLOCK, "Who changed what and when, for everyone or for one person."),
@@ -482,6 +490,8 @@ impl Page {
             Page::Directions => "Polar, ternary and Smith charts that can be read by keyboard and as a table.",
             Page::ChartBuilder => "The user builds a chart from the columns of a table, without a formula.",
             Page::Maps => "Offline maps of countries or of own regions, with colored values, places and connections.",
+            Page::Compare => "Stacked and horizontal bars, connected points, bubbles, a donut, a slope chart and a calendar heatmap.",
+            Page::Trends => "Ranges, differences, trends and error bars, an overview, notes, one zoom for several charts and an index chart.",
             Page::Board => "A board of cards with limits, moved by pointer, keys or buttons, where the host decides each move.",
             Page::Export => "Excel and CSV files with real numbers and dates, and charts as sharp pictures.",
             Page::Print => "Pages for reports, long tables and plans, with a preview and a PDF file.",

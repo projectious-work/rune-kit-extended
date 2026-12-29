@@ -3,7 +3,7 @@
 
 use std::ops::Range;
 
-use super::layer::Data;
+use super::layer::{Data, Layer};
 use super::marks::{BodyWidth, candle_reach};
 use super::project::Projection;
 use super::reduce::reduce;
@@ -24,12 +24,20 @@ impl Default for Selection {
     }
 }
 
-pub(super) fn select(data: &Data, bridged: bool, body: BodyWidth, p: &Projection) -> Selection {
+pub(super) fn select(layer: &Layer, body: BodyWidth, p: &Projection) -> Selection {
     if p.is_empty() {
         return Selection::default();
     }
-    match data {
-        Data::Line(samples) | Data::Area(samples, _) => Selection::Runs(runs(samples, bridged, p)),
+    let bridged = layer.bridged;
+    match &layer.data {
+        Data::Line(samples) => match &layer.extras.against {
+            Some(other) => Selection::Runs(paired(samples, |i| other.get(i).and_then(|s| s.y), p)),
+            None => Selection::Runs(runs(samples, bridged, p)),
+        },
+        Data::Area(samples, _) => Selection::Runs(runs(samples, bridged, p)),
+        Data::Ribbon(r) => Selection::Runs(paired(&r.samples, |i| r.base.get(i).copied(), p)),
+        Data::Spans(spans) => Selection::Items(spans.select(p)),
+        Data::Bubbles(bubbles) => Selection::Items(bubbles.select(p)),
         Data::Scatter(samples) => {
             let near = samples.near(p.view.x.start(), p.view.x.end());
             Selection::Items(where_within(samples, near, |s| {
@@ -91,6 +99,45 @@ fn visible_candles(candles: &[Candle], body: BodyWidth, p: &Projection) -> Vec<u
         .enumerate()
         .filter(|(_, c)| p.shows_candle(c) && p.view.y.meets(c.low, c.high))
         .map(|(i, _)| first + i)
+        .collect()
+}
+
+/// The runs of a line whose values at the same places on a second line count too: both keep the
+/// shape that the reduction leaves them. A place without a second value stays in the runs.
+fn paired(
+    samples: &[Sample],
+    other: impl Fn(usize) -> Option<f64>,
+    p: &Projection,
+) -> Vec<Vec<usize>> {
+    let first = runs(samples, false, p);
+    if first.iter().map(Vec::len).sum::<usize>() == 0 {
+        return first;
+    }
+    // Only a line that was reduced can have lost an extreme of the other one.
+    let (Some(&from), Some(&to)) = (first[0].first(), first[first.len() - 1].last()) else {
+        return first;
+    };
+    if first.iter().map(Vec::len).sum::<usize>() > to - from {
+        return first;
+    }
+    let second: Vec<Sample> = (from..=to)
+        .map(|i| Sample {
+            x: samples[i].x,
+            y: samples[i].y.and_then(|_| other(i)),
+        })
+        .collect();
+    let more = runs(&second, false, p);
+    let mut kept: Vec<usize> = more.into_iter().flatten().map(|i| i + from).collect();
+    first
+        .into_iter()
+        .map(|mut run| {
+            if let (Some(&a), Some(&b)) = (run.first(), run.last()) {
+                run.extend(kept.extract_if(.., |i| (a..=b).contains(i)));
+            }
+            run.sort_unstable();
+            run.dedup();
+            run
+        })
         .collect()
 }
 

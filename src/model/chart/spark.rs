@@ -74,14 +74,14 @@ pub(crate) fn sparkline_primitives(
                 });
             }
         }
-        Mark::Points => {
+        Mark::Points | Mark::Bubbles => {
             out.extend(
                 samples
                     .iter()
                     .filter_map(|s| s.y.map(|v| dot([x(s.x), y(v)], POINT, role))),
             );
         }
-        Mark::Line | Mark::Step | Mark::Area => {
+        Mark::Line | Mark::Step | Mark::Area | Mark::Band => {
             for run in samples.split(|s| s.y.is_none()) {
                 let at = |s: &Sample| [x(s.x), y(s.y.unwrap_or(0.0))];
                 push_run(mark, role, run.iter().map(at), y(0.0), &mut out);

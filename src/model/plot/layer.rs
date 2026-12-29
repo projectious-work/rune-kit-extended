@@ -4,6 +4,7 @@ use std::collections::HashSet;
 use std::sync::Arc;
 
 use super::samples::Samples;
+use super::spread::{Bubbles, Extras, Ribbon, Spans};
 use super::types::{Along, Candle, IntervalItem, Sample};
 use crate::model::base::{Id, ModelError};
 
@@ -18,6 +19,15 @@ pub(super) enum Data {
     Area(Samples, f64),
     /// A line or band along an axis, from one value to another.
     Reference(Along, f64, f64),
+    /// Bars with a base of their own.
+    #[cfg_attr(not(feature = "charts-core"), allow(dead_code))]
+    Spans(Spans),
+    /// The area between two lines.
+    #[cfg_attr(not(feature = "charts-core"), allow(dead_code))]
+    Ribbon(Ribbon),
+    /// Markers with sizes of their own.
+    #[cfg_attr(not(feature = "charts-core"), allow(dead_code))]
+    Bubbles(Bubbles),
 }
 
 impl Data {
@@ -25,7 +35,13 @@ impl Data {
     pub(super) fn is_series(&self) -> bool {
         matches!(
             self,
-            Data::Line(_) | Data::Bars(..) | Data::Scatter(_) | Data::Area(..)
+            Data::Line(_)
+                | Data::Bars(..)
+                | Data::Scatter(_)
+                | Data::Area(..)
+                | Data::Spans(_)
+                | Data::Ribbon(_)
+                | Data::Bubbles(_)
         )
     }
 }
@@ -41,6 +57,8 @@ pub struct Layer {
     pub(super) look: CandleLook,
     /// The period of a candle, where the host gives it.
     pub(super) period: Option<i64>,
+    /// What it shows beside its own mark.
+    pub(super) extras: Extras,
 }
 
 /// How the candles of a layer are drawn (`FIN-014`).
@@ -106,6 +124,7 @@ impl Layer {
             bridged: false,
             look: CandleLook::default(),
             period: None,
+            extras: Extras::default(),
         })
     }
 
@@ -119,7 +138,13 @@ impl Layer {
                 *s = samples;
                 *width = bar_width.unwrap_or(*width);
             }
-            Data::Candles(_) | Data::Intervals(_) | Data::Reference(..) => {}
+            // The last three have values that belong to the samples; their owner replaces the layer.
+            Data::Candles(_)
+            | Data::Intervals(_)
+            | Data::Reference(..)
+            | Data::Spans(_)
+            | Data::Ribbon(_)
+            | Data::Bubbles(_) => {}
         }
     }
 
@@ -129,7 +154,12 @@ impl Layer {
         match self.data {
             Data::Line(_) | Data::Area(..) => ordered(samples),
             Data::Bars(..) | Data::Scatter(_) => first_error(samples, finite_sample),
-            Data::Candles(_) | Data::Intervals(_) | Data::Reference(..) => Ok(()),
+            Data::Candles(_)
+            | Data::Intervals(_)
+            | Data::Reference(..)
+            | Data::Spans(_)
+            | Data::Ribbon(_)
+            | Data::Bubbles(_) => Ok(()),
         }
     }
 

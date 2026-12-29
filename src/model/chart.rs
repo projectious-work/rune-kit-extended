@@ -9,26 +9,34 @@
 #[cfg(feature = "charts-special")]
 mod builder;
 #[cfg(feature = "charts-statistical")]
+mod days;
+#[cfg(feature = "charts-statistical")]
 mod delivery;
 mod facts;
 #[cfg(feature = "charts-financial")]
 mod financial;
 mod frame;
+mod index;
 mod live;
 #[cfg(feature = "charts-network")]
 mod network;
+mod parts;
 mod spark;
 mod spec;
 #[cfg(feature = "charts-special")]
 mod special;
+mod stack;
 #[cfg(feature = "charts-statistical")]
 mod statistical;
+mod trend;
 
 #[cfg(feature = "charts-special")]
 pub use builder::{
     BuilderColumn, BuilderTable, BuilderValues, Built, BuiltChart, ChartChoice, Recipe, RecipeGap,
     Role, Total,
 };
+#[cfg(feature = "charts-statistical")]
+pub use days::DayValues;
 #[cfg(feature = "charts-statistical")]
 pub use delivery::{
     Audit, BurnDay, BurnValues, CyclePoint, CycleTimes, Delivery, DeliveryRange, Fault, FlowDay,
@@ -48,7 +56,11 @@ pub use network::{
     FlowSizes, HIERARCHY_DEPTH, HIERARCHY_ITEMS, Hierarchy, HierarchyItem, HierarchyNode,
     LinkFacts, NodeBox, NodeFacts, Part, Ribbon, Sector, Tile, flow_layout, sunburst, treemap,
 };
-pub use spec::{AxisKind, AxisSpec, ChartSpec, Mark, Reference, Series};
+pub use parts::SharePart;
+pub use spec::{
+    AxisKind, AxisSpec, BandSample, Bubble, ChartSpec, Difference, Mark, Reference, Series,
+    Stacking,
+};
 #[cfg(feature = "charts-special")]
 pub use special::{
     Contour, Curve, Distribution, DistributionGroup, Field, FieldBand, Funnel, Gauge, Goal,
@@ -57,6 +69,7 @@ pub use special::{
     SmithSeries, SpecialData, SpecialSeries, SpecialSpec, Stage, StageFigures, Ternary,
     TernaryPoint, Variable, spectrogram,
 };
+pub(crate) use stack::{Places, share};
 #[cfg(feature = "charts-statistical")]
 pub(crate) use statistical::bin_of;
 #[cfg(feature = "charts-statistical")]
@@ -65,12 +78,15 @@ pub use statistical::{
     HeatFigures, Heatmap, HistogramFigures, ParetoBar, ParetoFigures, ParetoItem, Reading, Spread,
     StatData, StatSpec, WaterfallFigures, WaterfallKind, WaterfallStep,
 };
+pub use trend::{LinearFit, Trend};
 
 // The types of the plot engine that a chart's data are made of.
 #[cfg(feature = "embeds")]
 pub(crate) use crate::model::plot::{Along, Sample};
 pub(crate) use facts::{Orders, Reach, values_at};
 pub(crate) use frame::{drawn_x, home, layers};
+pub(crate) use index::indexed;
+pub(crate) use parts::{Piece, check as check_parts, pieces, total};
 pub(crate) use spark::sparkline_primitives;
 
 #[cfg(test)]

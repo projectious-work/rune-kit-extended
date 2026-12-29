@@ -140,6 +140,12 @@ fn hit_data(
                 IntervalShape::of(item.span, item.row, p).is_some_and(|s| contains(s.rect, at))
             })
             .map(|i| (i, HitValue::Interval(items[i].clone()))),
+        Data::Spans(s) => {
+            let i = s.hit(at, p)?;
+            Some((i, HitValue::Sample(s.sample(i)?)))
+        }
+        Data::Ribbon(r) => line_index(&r.samples, at[0], p).map(|i| sample(&r.samples, i)),
+        Data::Bubbles(b) => b.hit(at, p).map(|i| sample(&b.samples, i)),
         Data::Reference(..) => None,
     }
 }

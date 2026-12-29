@@ -228,7 +228,7 @@ fn boxes(p: &Project, groups: &[BoxFigures], out: &mut Drawn) {
 }
 
 /// The color of a share of the scale (`STA-032`).
-pub(super) fn color(tokens: &ChartTokens, diverging: bool, share: f64) -> Color {
+pub(in crate::view::charts) fn color(tokens: &ChartTokens, diverging: bool, share: f64) -> Color {
     let mix = |a: Color, b: Color, t: f32| Color {
         r: a.r + (b.r - a.r) * t,
         g: a.g + (b.g - a.g) * t,
