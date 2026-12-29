@@ -13,7 +13,7 @@ use rune_kit_extended::view::editor::{
 };
 use rune_kit_extended::view::tokens::Design;
 
-use super::{Gallery, layout, space};
+use super::{Gallery, layout, phone, space};
 
 const MARKDOWN: &str = "\
 # Move to the new office
@@ -188,7 +188,7 @@ fn markdown(state: &Gallery, k: &Kit, layer: &mut Vec<El>) -> El {
         |s: &Gallery| &s.editors.markdown,
         |s: &mut Gallery| &mut s.editors.markdown,
     )
-    .stacked(editors.room.get() < space::NARROW)
+    .stacked(phone::compact(k).on || editors.room.get() < space::NARROW)
     .image_button(true)
     .images(move |address| (address == PICTURE).then(|| picture.clone()))
     .on_event(|s, event, _| s.editors.event(event))
@@ -204,7 +204,7 @@ fn blocks(state: &Gallery, k: &Kit, layer: &mut Vec<El>) -> El {
         |s: &Gallery| &s.editors.blocks,
         |s: &mut Gallery| &mut s.editors.blocks,
     )
-    .stacked(editors.room.get() < space::NARROW)
+    .stacked(phone::compact(k).on || editors.room.get() < space::NARROW)
     .image_button(true)
     .mentions(true)
     .images(move |address| (address == PICTURE).then(|| picture.clone()))
