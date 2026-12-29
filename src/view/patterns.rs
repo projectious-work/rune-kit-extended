@@ -52,7 +52,7 @@ pub use connection::{ConnectionState, ConnectionStatus};
 pub(super) use file_drop::story_files;
 pub use file_drop::{FileDrop, FileDropEvent, FileDropState};
 #[cfg(feature = "stories")]
-pub(super) use form::story_form;
+pub(super) use form::{story_fields, story_form};
 pub use form::{Form, FormEdits};
 #[cfg(feature = "stories")]
 pub(super) use history::story_history;

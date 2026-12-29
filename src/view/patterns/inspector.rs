@@ -359,6 +359,15 @@ impl<S: 'static> Link<S> {
     }
 }
 
+/// Whether the setting is typed. A date is typed as `YYYY-MM-DD` here, and a list shows as radio
+/// buttons: the inspector keeps the controls of its own specification.
+fn is_text(kind: &FieldKind) -> bool {
+    !matches!(
+        kind,
+        FieldKind::Flag | FieldKind::Choice(_) | FieldKind::List(_)
+    )
+}
+
 /// The height of a text field of the kit.
 fn field_height(kit: &Kit) -> f32 {
     let metrics = kit.metrics.field;
@@ -514,7 +523,7 @@ impl<S: 'static> Draw<'_, S> {
             .and_then(|d| d.error.as_ref());
         let error = match (typed, self.sheet.problem(id.as_str())) {
             (Some(error), _) | (None, Some(Problem::Invalid(error))) => {
-                Some(describe(self.messages, error, label_of))
+                Some(describe(self.kit, self.messages, error, label_of))
             }
             (None, Some(Problem::Unreadable)) => Some(self.messages.property_invalid.clone()),
             (None, None) => None,
@@ -560,7 +569,7 @@ impl<S: 'static> Draw<'_, S> {
             .gap(layout.space.control)
             .child(self.control(&shown));
         let note = |part: &str| format!("{}/{part}/{}", self.state.key, id.key_part());
-        let text_kind = matches!(setting.spec().kind, FieldKind::Text | FieldKind::Secret);
+        let text_kind = is_text(&setting.spec().kind);
         // A text field says it in its placeholder.
         if shown.mixed && !text_kind {
             body = body.child(self.note(self.messages.property_mixed.clone(), note("mixed")));
@@ -631,10 +640,10 @@ impl<S: 'static> Draw<'_, S> {
 
     fn focus_after_reset(&self, shown: &Shown<'_>) -> String {
         match (&shown.setting.spec().kind, shown.setting.default_value()) {
-            (FieldKind::Choice(_), FieldValue::Choice(Some(option))) => {
+            (FieldKind::Choice(_) | FieldKind::List(_), FieldValue::Choice(Some(option))) => {
                 format!("{}/{}", shown.key, option.key_part())
             }
-            (FieldKind::Choice(options), _) => options.first().map_or_else(
+            (FieldKind::Choice(options) | FieldKind::List(options), _) => options.first().map_or_else(
                 || shown.key.clone(),
                 |o| format!("{}/{}", shown.key, o.id.key_part()),
             ),
@@ -644,9 +653,11 @@ impl<S: 'static> Draw<'_, S> {
 
     fn control(&self, shown: &Shown<'_>) -> El {
         let control = match &shown.setting.spec().kind {
-            FieldKind::Text | FieldKind::Secret => self.input(shown),
+            FieldKind::Text | FieldKind::Secret | FieldKind::Lines | FieldKind::Date => {
+                self.input(shown)
+            }
             FieldKind::Flag => self.checkbox(shown),
-            FieldKind::Choice(_) => self.radios(shown),
+            FieldKind::Choice(_) | FieldKind::List(_) => self.radios(shown),
         };
         control.key(shown.key.clone())
     }
@@ -709,7 +720,7 @@ impl<S: 'static> Draw<'_, S> {
 
     fn radios(&self, shown: &Shown<'_>) -> El {
         let spec = shown.setting.spec();
-        let FieldKind::Choice(options) = &spec.kind else {
+        let (FieldKind::Choice(options) | FieldKind::List(options)) = &spec.kind else {
             return col();
         };
         let mut group = RadioGroup::new()

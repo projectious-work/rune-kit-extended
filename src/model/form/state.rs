@@ -125,7 +125,8 @@ pub(super) fn rule_error(
         return spec.is_required().then_some(FieldError::Required);
     }
     let mut rules = spec.rules.iter();
-    rules.find_map(|rule| rule.check(value, values))
+    let kind = spec.kind.check(value);
+    kind.or_else(|| rules.find_map(|rule| rule.check(value, values)))
 }
 
 impl FieldState {

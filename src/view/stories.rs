@@ -10,6 +10,8 @@ mod design;
 #[cfg(feature = "diagrams")]
 mod diagrams;
 #[cfg(feature = "patterns")]
+mod inputs;
+#[cfg(feature = "patterns")]
 mod patterns;
 #[cfg(feature = "planning")]
 mod planning;
