@@ -158,6 +158,11 @@ fn dbl003_keeps_the_limits() {
     assert_eq!(limit(CHART, few), BlockFault::Limit("embed_items"));
     let deep = "[".repeat(100_000);
     assert_eq!(limit(&deep, all), BlockFault::Limit("embed_depth"));
+    let slow = CHART.replace(
+        "\"title\":\"North\"",
+        &format!("\"title\":\"{}\"", r"\u202e".repeat(40_000)),
+    );
+    assert_eq!(limit(&slow, all), BlockFault::Limit("paragraph_effort"));
     let long = PLAN.replace("2026-01-12", "9999-01-01");
     let error = PlanBlock::read(&long, &all).err().unwrap();
     assert_eq!(error.fault, BlockFault::Limit("plan_days"));

@@ -4,6 +4,7 @@
 use std::collections::HashSet;
 
 use super::{BlockError, BlockFault, EmbedLimits};
+use crate::model::base::effort::slow_layout;
 
 /// A value and the byte where it starts.
 pub(super) struct Node {
@@ -217,6 +218,9 @@ impl Reader<'_> {
             match self.peek() {
                 Some(b'"') => {
                     self.at += 1;
+                    if slow_layout(&out) {
+                        return Err(self.fail(BlockFault::Limit("paragraph_effort")));
+                    }
                     return Ok(out);
                 }
                 Some(b'\\') => out.push(self.escape()?),

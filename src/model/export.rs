@@ -1,6 +1,8 @@
 //! Module `model.export`: delimited text, written and read by the rules of RFC 4180
 //! (`data-grid`).
 
+use std::borrow::Cow;
+
 use crate::model::base::ModelError;
 
 /// What separates the fields.
@@ -101,12 +103,37 @@ fn write_field(
     if formula && options.neutralize_formulas {
         out.push('\'');
     }
+    let inside = matches!(field, Field::Text(_)) && delimiter == Delimiter::Csv;
+    let text = if inside && options.neutralize_formulas {
+        neutralize_parts(text)
+    } else {
+        Cow::Borrowed(text.as_str())
+    };
     if quoted {
         out.push_str(&text.replace('"', "\"\""));
         out.push('"');
     } else {
-        out.push_str(text);
+        out.push_str(&text);
     }
+}
+
+/// Neutralizes each formula inside a text. A spreadsheet set to semicolons, as in much of Europe,
+/// cuts a file with commas at the semicolons and line ends of a text, also between quotes.
+fn neutralize_parts(text: &str) -> Cow<'_, str> {
+    let cut = |c: char| matches!(c, ';' | '\r' | '\n');
+    if !text.contains(cut) {
+        return Cow::Borrowed(text);
+    }
+    let mut out = String::with_capacity(text.len());
+    for (i, part) in text.split_inclusive(cut).enumerate() {
+        // Quotes and spaces before a formula do not stop every program.
+        let start = part.trim_start_matches(['"', ' ']);
+        if i > 0 && start.starts_with(['=', '+', '-', '@', '\t']) {
+            out.push('\'');
+        }
+        out.push_str(part);
+    }
+    Cow::Owned(out)
 }
 
 /// The fields of delimited text, row by row. CR, LF or both end a row outside quotes. A quote that
@@ -206,6 +233,28 @@ mod tests {
         assert!(
             write(&rows, Delimiter::Tsv, options).ends_with("\"tab\there\"\t\"'\tx\"\t\tplain\r\n")
         );
+    }
+
+    #[test]
+    fn dgr021_no_formula_appears_when_the_file_is_read_with_semicolons() {
+        let csv = |text: &str| {
+            write(
+                &[vec![t("x"), t(text)]],
+                Delimiter::Csv,
+                WriteOptions::default(),
+            )
+        };
+        assert_eq!(csv("a;=1+1"), "x,a;'=1+1\r\n");
+        assert_eq!(csv("a;\"=1\""), "x,\"a;'\"\"=1\"\"\"\r\n");
+        assert_eq!(csv("a\n@b\r\n +1"), "x,\"a\n'@b\r\n' +1\"\r\n");
+        assert_eq!(csv("a; b; c"), "x,a; b; c\r\n");
+        let off = WriteOptions {
+            neutralize_formulas: false,
+        };
+        assert_eq!(write(&[vec![t("a;=1")]], Delimiter::Csv, off), "a;=1\r\n");
+        // A table for the clipboard has tabs and stays as it is.
+        let tsv = write(&[vec![t("a;=1")]], Delimiter::Tsv, WriteOptions::default());
+        assert_eq!(tsv, "a;=1\r\n");
     }
 
     #[test]

@@ -8,6 +8,8 @@ use std::borrow::Cow;
 use std::fmt;
 
 mod block;
+#[cfg(any(feature = "data-grid", feature = "document-view"))]
+pub(crate) mod effort;
 mod link;
 
 pub use block::{BlockError, BlockFault};
