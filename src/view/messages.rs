@@ -238,6 +238,18 @@ messages! {
     dashboard_move_hint: "Drag to move the panel, or use the arrow keys; with Shift they split the neighbor",
     /// The button that closes a panel; knows `{title}`.
     dashboard_close: "Close {title}",
+    /// The button that lets a panel fill the dashboard; knows `{title}`.
+    dashboard_maximize: "Maximize {title}",
+    /// Its hint, with the other ways to do it.
+    dashboard_maximize_hint: "Fill the dashboard with this panel. A double click on the title or Alt+Enter does the same",
+    /// Announced when a panel fills the dashboard; knows `{title}`.
+    dashboard_maximized: "{title} fills the dashboard",
+    /// The button in a maximized panel that shows all panels again.
+    dashboard_show_all: "Show all panels",
+    /// Its hint, with the key that does the same.
+    dashboard_show_all_hint: "Show all panels again, as they were. Escape does the same",
+    /// Announced when all panels are shown again.
+    dashboard_all_shown: "All panels are shown",
     /// The button that brings a closed panel back; knows `{title}`.
     dashboard_restore: "Restore {title}",
     /// Shown when every panel is closed.

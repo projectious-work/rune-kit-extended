@@ -526,3 +526,35 @@ fn wbx_pictures_in_light_and_dark_at_both_sizes() {
         }
     }
 }
+
+/// `DSH-032` with real views: a grid, charts, a plan and properties look as before when all panels
+/// are back. The plan itself is not maximized here: all its rows fit then, so nothing is left to
+/// scroll, and it comes back at its top.
+#[test]
+fn dsh032_the_workbenches_look_as_before_after_a_panel_was_maximized() {
+    for (bench, board, panels) in [
+        ("analytics", "analytics-board", ["orders", "months"]),
+        ("project", "project-board", ["work", "task"]),
+    ] {
+        let mut rt = open(bench);
+        for panel in panels {
+            let button = format!("{board}/panel/{panel}/maximize");
+            rest(&mut rt);
+            let before = picture(&mut rt, WIDE);
+            click(&mut rt, &button);
+            rest(&mut rt);
+            let filled = picture(&mut rt, WIDE);
+            save(&format!("{bench}-{panel}-maximized"), WIDE, &filled);
+            assert!(filled != before, "{panel}");
+            press(&mut rt, Key::Escape);
+            // The focus is no part of what the panels show.
+            rt.update(|_, tx| tx.blur());
+            settle(&mut rt);
+            rest(&mut rt);
+            let after = picture(&mut rt, WIDE);
+            save(&format!("{bench}-{panel}-after"), WIDE, &after);
+            save(&format!("{bench}-{panel}-before"), WIDE, &before);
+            assert!(after == before, "{bench} {panel}");
+        }
+    }
+}

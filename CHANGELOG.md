@@ -7,6 +7,10 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- A dashboard panel can fill the whole dashboard: with the new button in its header, a double click on the header or
+  Alt+Enter. The same ways and Escape bring all panels back, with every divider and scroll position as before.
+  `DashboardState::maximize` does it from the application, and `DashboardEvent::MaximizedChanged` reports it. `Messages`
+  has six more fields for it.
 - `THIRD_PARTY_NOTICES.md` lists the third-party parts that an application built with this library can contain, and the
   notices that it has to ship.
 - `scripts/check-licenses.sh` checks the licenses of all dependencies against the company table.

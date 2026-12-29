@@ -344,8 +344,9 @@ groups:
       - id: F-60
         title: Maximize a dashboard panel
         summary: Users can enlarge one panel to the whole dashboard and return to the layout before, by pointer and keyboard.
-        status: planned
+        status: in_progress
         target: "v0.3.0"
+        specs: [dashboard-layouts@v2, design-layer@v4]
         dependencies: [F-37]
       - id: F-61
         title: Gallery on the documentation site
