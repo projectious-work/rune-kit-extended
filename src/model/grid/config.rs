@@ -5,6 +5,7 @@ use std::fmt;
 use std::sync::Arc;
 
 use super::CellValue;
+use crate::model::base::effort::Sum;
 use crate::model::base::{Id, ModelError};
 
 /// The version of [`ViewConfig`] that this release writes.
@@ -96,6 +97,38 @@ impl Filter {
     }
 }
 
+/// A filter prepared for many rows, so that the work does not grow with rows times values.
+pub(super) enum Prepared<'a> {
+    /// The values in ascending order.
+    Is(Vec<&'a CellValue>),
+    /// The text in lower case.
+    Contains(String),
+    Other(&'a Filter),
+}
+
+impl<'a> Prepared<'a> {
+    pub(super) fn new(filter: &'a Filter) -> Prepared<'a> {
+        match filter {
+            Filter::Is(all) => {
+                let mut all: Vec<&CellValue> = all.iter().collect();
+                all.sort_by(|a, b| a.compare(b));
+                Prepared::Is(all)
+            }
+            Filter::Contains(text) => Prepared::Contains(text.to_lowercase()),
+            other => Prepared::Other(other),
+        }
+    }
+
+    /// The same as [`Filter::accepts`].
+    pub(super) fn accepts(&self, value: &CellValue) -> bool {
+        match self {
+            Prepared::Is(all) => all.binary_search_by(|v| v.compare(value)).is_ok(),
+            Prepared::Contains(needle) => contains(value, needle),
+            Prepared::Other(filter) => filter.accepts(value),
+        }
+    }
+}
+
 /// A filter of one column.
 #[derive(Clone, Debug, PartialEq)]
 pub struct FilterSpec {
@@ -135,6 +168,39 @@ pub struct ViewConfig {
     pub columns: Vec<ColumnView>,
 }
 
+/// The most filters of an arrangement, and the most columns in its sort order.
+const MOST_FILTERS: usize = 256;
+
+/// The most values of all filters together.
+const MOST_VALUES: usize = 100_000;
+
+/// Whether the filters may come from a stored file: they are few enough to apply, and their texts and
+/// `search` are quick to draw.
+pub(super) fn check_filters(filters: &[FilterSpec], search: &str) -> Result<(), ModelError> {
+    let over = |limit| Err(ModelError::LimitExceeded { limit });
+    if filters.len() > MOST_FILTERS {
+        return over("filters");
+    }
+    let (mut values, mut effort) = (0, Sum::default());
+    let mut slow = effort.text(search);
+    for spec in filters {
+        match &spec.filter {
+            Filter::Is(all) => {
+                values += all.len();
+                if values > MOST_VALUES {
+                    return over("filter_values");
+                }
+            }
+            Filter::Contains(text) => slow |= effort.text(text),
+            _ => {}
+        }
+    }
+    if slow {
+        return over("paragraph_effort");
+    }
+    Ok(())
+}
+
 /// The widths, in points, that a stored arrangement can give a column.
 pub const COLUMN_WIDTHS: std::ops::RangeInclusive<f32> = 24.0..=4000.0;
 
@@ -153,13 +219,18 @@ impl Default for ViewConfig {
 
 impl ViewConfig {
     /// Whether this release can use the arrangement, which may come from a file: the version is known
-    /// and each width is a number.
+    /// and each width is a number. More than 256 filters or sorted columns, more than 100,000 values to
+    /// filter by, or a search text that would stop the application exceed a limit.
     pub fn check(&self) -> Result<(), ModelError> {
         if self.schema_version != SCHEMA_VERSION {
             return Err(ModelError::UnsupportedVersion {
                 version: self.schema_version,
             });
         }
+        if self.sort.len() > MOST_FILTERS {
+            return Err(ModelError::LimitExceeded { limit: "sort" });
+        }
+        check_filters(&self.filters, &self.search)?;
         match self.columns.iter().position(|c| !c.width.is_finite()) {
             Some(index) => Err(ModelError::NonFinite { index }),
             None => Ok(()),

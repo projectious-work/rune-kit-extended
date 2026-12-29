@@ -10,7 +10,7 @@ use super::restore;
 use super::state::{Alike, Restoring, Shown, VersionHistoryState};
 use super::view::Link;
 use crate::model::base::Loadable;
-use crate::model::base::effort::bounded;
+use crate::model::base::effort::Room;
 use crate::model::form::Version;
 use crate::view::messages::{Messages, fill};
 use crate::view::tokens::{caption, measures};
@@ -83,13 +83,14 @@ pub(super) fn pane<S: 'static>(
 
 /// What is compared, and the whole note of the version.
 fn heading(version: &Version, kit: &Kit, messages: &Messages) -> El {
+    let room = Room::new();
     let title = fill(&messages.history_compared, &[("time", &version.time)]);
     let about: Vec<&str> = [&version.author, &version.note]
         .into_iter()
         .flatten()
         .map(String::as_str)
         .collect();
-    let title = text(bounded(title))
+    let title = text(room.text(title))
         .role("heading")
         .font(kit.ty.body_medium)
         .color(kit.c.text_base)
@@ -101,7 +102,7 @@ fn heading(version: &Version, kit: &Kit, messages: &Messages) -> El {
         .child(title);
     if !about.is_empty() {
         out = out.child(
-            text(bounded(about.join(" · ")))
+            text(room.text(about.join(" · ")))
                 .font(caption(kit))
                 .color(kit.c.text_muted)
                 .wrap()
@@ -353,9 +354,10 @@ pub(super) fn still(
         }
         Loadable::Ready(Shown::Record(all)) => {
             let rows = fields::chosen_fields(all, true);
+            let room = Room::new();
             let rows = rows
                 .iter()
-                .map(|&at| fields::field_row(kit, messages, &all[at]));
+                .map(|&at| fields::field_row(kit, messages, &room, &all[at]));
             col()
                 .child(fields::head(kit, messages))
                 .child(col().role("list").children(rows))

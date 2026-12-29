@@ -5,11 +5,18 @@
 #![allow(clippy::unwrap_used, clippy::disallowed_methods)]
 #![cfg(all(feature = "embeds", feature = "data-grid", feature = "workbench"))]
 
+use rune_kit_extended::model::base::{BlockFault, Id};
 use rune_kit_extended::model::embed::{ChartBlock, EmbedLimits, PlanBlock};
 use rune_kit_extended::model::export::{Delimiter, Field, ReadLimits, WriteOptions, read, write};
+use rune_kit_extended::model::grid::{
+    CellValue, ColumnSpec, Editor, Filter, FilterSpec, Measure, PivotAggregate, PivotField,
+    PivotLayout, RowSource, SortSpec, ViewConfig, plan,
+};
 use rune_kit_extended::rune::{Cx, El, Env, Runtime};
 use rune_kit_extended::rune_kit::Kit;
 use rune_kit_extended::view::document::{DocumentLimits, DocumentState, DocumentView};
+use rune_kit_extended::view::embed::{embed_kinds, embed_views};
+use rune_kit_extended::view::grid::{DataGrid, DataGridState, FilterBar, PivotState, PivotView};
 
 /// A word that must never leave a refused text.
 const SECRET: &str = "hunter2";
@@ -180,6 +187,212 @@ fn sec006_no_repeated_pattern_takes_long() {
     }
 }
 
+/// A table whose cells all hold the same text, after their place.
+struct Same {
+    ids: Vec<Id>,
+    text: String,
+}
+
+impl Same {
+    fn new(rows: usize, text: String) -> Same {
+        let ids = (0..rows).map(|row| Id::new(format!("r{row}"))).collect();
+        Same { ids, text }
+    }
+}
+
+impl RowSource for Same {
+    fn len(&self) -> usize {
+        self.ids.len()
+    }
+
+    fn id(&self, row: usize) -> &Id {
+        &self.ids[row]
+    }
+
+    fn value(&self, row: usize, column: &Id) -> CellValue {
+        CellValue::Text(format!("{row}{}{}", column.as_str(), self.text))
+    }
+}
+
+fn columns(count: usize) -> Vec<ColumnSpec> {
+    let column = |at| ColumnSpec {
+        id: Id::new(format!("c{at}")),
+        title: format!("C{at}"),
+        width: 80.0,
+        editor: Some(Editor::Text),
+        aggregate: None,
+    };
+    (0..count).map(column).collect()
+}
+
+struct Tables {
+    rows: Same,
+    grid: DataGridState,
+    pivot: PivotState,
+}
+
+fn draw_grid(app: &Tables, _: &mut Cx<Tables>) -> El {
+    let grid = DataGrid::new(
+        "grid",
+        |a: &Tables| &a.grid,
+        |a: &mut Tables| &mut a.grid,
+        |a: &Tables| &a.rows,
+    );
+    grid.build(app, &Kit::neutral(false))
+}
+
+fn draw_filters(app: &Tables, _: &mut Cx<Tables>) -> El {
+    let bar = FilterBar::new(
+        |a: &Tables| &a.grid,
+        |a: &mut Tables| &mut a.grid,
+        |a: &Tables| &a.rows,
+    );
+    bar.values_of([Id::new("c0")])
+        .build(app, &Kit::neutral(false))
+}
+
+fn draw_pivot(app: &Tables, _: &mut Cx<Tables>) -> El {
+    let pivot = PivotView::new(
+        "pivot",
+        |a: &Tables| &a.pivot,
+        |a: &mut Tables| &mut a.pivot,
+        |a: &Tables| &a.rows,
+    );
+    pivot.build(app, &Kit::neutral(false))
+}
+
+/// Each text alone is quick enough, or is shown in part. Together they must not stop the window.
+#[test]
+fn sec006_many_slow_texts_in_one_view_do_not_take_long() {
+    for text in ["<-".repeat(4_000), "\u{f76} ".repeat(1_000)] {
+        for view in [draw_grid, draw_filters, draw_pivot] {
+            let rows = Same::new(30, text.clone());
+            let mut grid = DataGridState::new("g", columns(3));
+            grid.refresh(&rows).unwrap();
+            let mut pivot = PivotState::new("p", columns(3));
+            let layout = PivotLayout {
+                rows: vec![PivotField::new("c0")],
+                columns: vec![PivotField::new("c1")],
+                measures: vec![Measure {
+                    column: Id::new("c0"),
+                    aggregate: PivotAggregate::Max,
+                }],
+                ..PivotLayout::default()
+            };
+            pivot.set_layout(layout, &rows).unwrap();
+            let app = Tables { rows, grid, pivot };
+            let begun = std::time::Instant::now();
+            let mut rt = Runtime::new(app, view, (1200.0, 800.0), Env::new(false, 1.0));
+            rt.frame(0.0);
+            let took = begun.elapsed().as_secs();
+            assert!(took < 20, "{:?} took {took} s", &text[..4]);
+        }
+    }
+}
+
+struct Page {
+    document: DocumentState,
+}
+
+fn draw_page(page: &Page, _: &mut Cx<Page>) -> El {
+    let blocks = embed_views(|p: &Page| &p.document, |p: &mut Page| &mut p.document);
+    let view = DocumentView::new().blocks(blocks);
+    view.build(&page.document, &Kit::neutral(false))
+}
+
+/// The summary of a chart names its categories several times for each series.
+#[test]
+fn sec006_the_summary_of_a_chart_does_not_take_long() {
+    let block = |letters: usize, series: usize| {
+        let name = "<-".repeat(letters / 2);
+        let names: Vec<String> = (0..12).map(|at| format!("\"{at}{name}\"")).collect();
+        let series = (0..series).map(|at| {
+            let values = ["1"; 12].join(",");
+            format!(r#"{{"id":"{at}","title":"{at}","mark":"line","values":[{values}]}}"#)
+        });
+        format!(
+            "```rune-chart\n{{\"schema\":\"rune-kit-extended/chart\",\"version\":1,\"title\":\"t\",\
+             \"x\":{{\"kind\":\"categories\",\"categories\":[{}]}},\"y\":{{\"kind\":\"linear\"}},\
+             \"series\":[{}]}}\n```\n",
+            names.join(","),
+            series.collect::<Vec<_>>().join(",")
+        )
+    };
+    let read = |source: String| {
+        let mut document = DocumentState::new("d");
+        document.set_kinds(embed_kinds(EmbedLimits::default()));
+        let limits = DocumentLimits::default();
+        document.set_source(source, &limits).unwrap();
+        document
+    };
+    let document = read(block(1_400, 16));
+    assert!(document.refusal(0).is_none());
+    let begun = std::time::Instant::now();
+    let page = Page { document };
+    let mut rt = Runtime::new(page, draw_page, (900.0, 700.0), Env::new(false, 1.0));
+    rt.frame(0.0);
+    let took = begun.elapsed().as_secs();
+    assert!(took < 10, "took {took} s");
+    // All texts of a block share one limit.
+    let refused = read(block(3_000, 1));
+    let fault = refused.refusal(0).map(|e| &e.fault);
+    assert_eq!(fault, Some(&BlockFault::Limit("paragraph_effort")));
+}
+
+#[test]
+fn sec006_a_stored_arrangement_has_few_filters_and_is_applied_quickly() {
+    let filter = |filter| FilterSpec {
+        column: Id::new("c0"),
+        filter,
+    };
+    let value = |at: usize| CellValue::Text(format!("{at}c0x"));
+    let refused = |config: ViewConfig| {
+        let mut grid = DataGridState::new("g", columns(1));
+        let error = grid.set_config(config).unwrap_err().to_string();
+        assert!(grid.config().filters.is_empty());
+        error
+    };
+    let with = |filters| ViewConfig {
+        filters,
+        ..ViewConfig::default()
+    };
+    assert!(refused(with(vec![filter(Filter::Present); 257])).contains("filters"));
+    let many = Filter::Is((0..100_001).map(value).collect());
+    assert!(refused(with(vec![filter(many.clone())])).contains("filter_values"));
+    let slow = "<-".repeat(30_000);
+    assert!(refused(with(vec![filter(Filter::Contains(slow.clone()))])).contains("effort"));
+    let search = ViewConfig {
+        search: slow,
+        ..ViewConfig::default()
+    };
+    assert!(refused(search).contains("effort"));
+    let sort = SortSpec {
+        column: Id::new("c0"),
+        descending: false,
+    };
+    let sort = ViewConfig {
+        sort: vec![sort; 257],
+        ..ViewConfig::default()
+    };
+    assert!(refused(sort).contains("sort"));
+    let layout = PivotLayout {
+        filters: vec![filter(many)],
+        ..PivotLayout::default()
+    };
+    let rows = Same::new(20_000, "x".into());
+    let error = PivotState::new("p", columns(1)).set_layout(layout, &rows);
+    assert!(error.unwrap_err().to_string().contains("filter_values"));
+
+    // Rows times values would be two billion comparisons.
+    let config = with(vec![filter(Filter::Is(
+        (10_000..110_000).map(value).collect(),
+    ))]);
+    let begun = std::time::Instant::now();
+    assert_eq!(plan(&rows, &columns(1), &config).unwrap().count, 10_000);
+    let took = begun.elapsed().as_secs();
+    assert!(took < 10, "took {took} s");
+}
+
 #[test]
 fn sec006_a_damaged_data_block_is_read_or_refused_without_its_text() {
     let mut dice = Dice(0xc0de);
@@ -250,8 +463,6 @@ fn sec006_a_paste_keeps_its_limits() {
 #[cfg(feature = "serde")]
 #[test]
 fn sec006_a_damaged_stored_arrangement_is_checked_or_refused() {
-    use rune_kit_extended::model::base::Id;
-    use rune_kit_extended::model::grid::ViewConfig;
     use rune_kit_extended::view::workbench::{DashboardLayout, MAX_PANELS};
 
     let grid = r#"{"schema_version":1,"sort":[{"column":"a","descending":true}],"filters":[],

@@ -5,7 +5,7 @@ use rune_kit::Kit;
 
 use super::super::StatePanel;
 use super::view::Link;
-use crate::model::base::effort::bounded;
+use crate::model::base::effort::Room;
 use crate::model::base::{Id, Loadable};
 use crate::model::form::Version;
 use crate::view::messages::Messages;
@@ -50,15 +50,21 @@ impl<S: 'static> Link<S> {
 }
 
 /// One version of the list, without its handler.
-pub(super) fn version_row(kit: &Kit, messages: &Messages, version: &Version, chosen: bool) -> El {
+pub(super) fn version_row(
+    kit: &Kit,
+    messages: &Messages,
+    room: &Room,
+    version: &Version,
+    chosen: bool,
+) -> El {
     let layout = measures(kit);
     let quiet = |words: &str| {
-        text(bounded(words.to_owned()))
+        text(room.text(words.to_owned()))
             .font(caption(kit))
             .color(kit.c.text_muted)
     };
     let mut lines = col().w_full().min_w(0.0).gap(layout.space.hairline).child(
-        text(bounded(version.time.clone()))
+        text(room.text(version.time.clone()))
             .font(kit.ty.ui_medium)
             .color(kit.c.text_base)
             .single_line(),
@@ -125,6 +131,7 @@ pub(super) fn list<S: 'static>(link: &Link<S>, s: &S, kit: &Kit, messages: &Mess
     let (rows_of, keys_of, of_keys) = (link.clone(), link.clone(), key.clone());
     let (of_rows, kit_of_rows, texts) = (key.clone(), kit.clone(), messages.clone());
     let chosen = state.chosen.clone();
+    let room = Room::new();
     let rows = col().w_full().growth(GrowthSpec::default()).virtual_rows(
         count,
         height,
@@ -138,7 +145,7 @@ pub(super) fn list<S: 'static>(link: &Link<S>, s: &S, kit: &Kit, messages: &Mess
             };
             let is_chosen = chosen.as_ref() == Some(&version.id);
             let (link, id) = (rows_of.clone(), version.id.clone());
-            version_row(&kit_of_rows, &texts, &version, is_chosen)
+            version_row(&kit_of_rows, &texts, &room, &version, is_chosen)
                 .key(version_key(&of_rows, &version.id))
                 .position_in_set(at + 1, count)
                 .focusable(false)

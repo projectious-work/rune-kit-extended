@@ -3,6 +3,7 @@
 
 use std::collections::BTreeSet;
 
+use super::config::check_filters;
 use super::{ColumnSpec, FilterSpec};
 use crate::model::base::{Id, ModelError};
 
@@ -192,7 +193,8 @@ fn shift<T>(list: &mut Vec<T>, from: usize, to: usize) -> bool {
 }
 
 impl PivotLayout {
-    /// Whether this release can compute the layout for these columns.
+    /// Whether this release can compute the layout for these columns. Its filters have the limits of
+    /// [`ViewConfig::check`](super::ViewConfig::check).
     pub fn check(&self, columns: &[ColumnSpec], limits: PivotLimits) -> Result<(), ModelError> {
         if self.schema_version != VERSION {
             return Err(ModelError::UnsupportedVersion {
@@ -202,6 +204,7 @@ impl PivotLayout {
         within(self.rows.len(), limits.fields, "fields")?;
         within(self.columns.len(), limits.fields, "fields")?;
         within(self.measures.len(), limits.measures, "measures")?;
+        check_filters(&self.filters, "")?;
         let mut known = BTreeSet::new();
         for column in columns {
             if !known.insert(&column.id) {

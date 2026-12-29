@@ -1,5 +1,7 @@
 //! What a link of a document may point to (`RKA-057`).
 
+use crate::model::base::unseen::is_unseen;
+
 /// The schemes that are allowed unless the host names others.
 pub const LINK_SCHEMES: [&str; 3] = ["https", "http", "mailto"];
 
@@ -16,8 +18,7 @@ pub enum LinkTarget {
 
 /// Characters that make a target look like another one, or that programs drop before they open it.
 fn deceives(c: char) -> bool {
-    let invisible = matches!(c, '\u{00AD}' | '\u{061C}' | '\u{180E}' | '\u{200B}'..='\u{200F}' | '\u{202A}'..='\u{202E}' | '\u{2060}'..='\u{2069}' | '\u{FEFF}');
-    c.is_whitespace() || c.is_control() || invisible
+    c.is_whitespace() || c.is_control() || is_unseen(c)
 }
 
 impl LinkTarget {
@@ -69,6 +70,9 @@ mod tests {
             "",
             "javascript:alert(1)",
             "JavaScript:alert(1)",
+            "https://a.example/\u{3164}",
+            "https://a\u{34f}.example",
+            "https://a.example/\u{e0041}",
             "java\nscript:alert(1)",
             " https://a.example",
             "file:///etc/passwd",

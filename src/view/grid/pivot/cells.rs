@@ -4,6 +4,7 @@ use rune::{El, TextStyle, el, icon, row, text};
 use rune_kit::{Kit, glyphs};
 
 use crate::model::base::Id;
+use crate::model::base::effort::Room;
 use crate::model::grid::{CellValue, PivotAggregate, PivotWords};
 use crate::view::messages::{Messages, fill};
 use crate::view::tokens::{GridTokens, measures};
@@ -108,6 +109,7 @@ pub(super) struct Look {
 /// A box of the table at its place, with its words, which the name of the box says already.
 pub(super) fn boxed(
     kit: &Kit,
+    room: &Room,
     words: String,
     look: Look,
     at: [f32; 4],
@@ -133,7 +135,7 @@ pub(super) fn boxed(
         (false, true) => tokens.header_bg,
         (false, false) => kit.c.bg_base,
     };
-    let label = text(words)
+    let label = text(room.text(words))
         .font(font)
         .color(color)
         .single_line()

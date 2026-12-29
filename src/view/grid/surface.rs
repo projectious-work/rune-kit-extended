@@ -12,7 +12,7 @@ use rune_kit::{
 use super::link::{CellEdit, Link};
 use super::state::{DataGridEvent, DataGridState, Notice};
 use super::totals;
-use crate::model::base::effort::bounded;
+use crate::model::base::effort::{CellText, Room};
 use crate::model::base::{Id, Loadable};
 use crate::model::grid::{CellValue, Editor, PlanRow, ReadLimits, RowSource, WriteOptions};
 use crate::view::messages::{Messages, fill};
@@ -241,6 +241,7 @@ impl<S: 'static, R: RowSource + 'static> DataGrid<S, R> {
             pending: self.pending,
             render: self.render,
             format: self.format,
+            room: Room::new(),
         };
         let fits = link.clone();
         let (sorts, orders, sizes, selects, opens) =
@@ -376,14 +377,18 @@ struct Painter<S, R> {
     pending: BTreeSet<Id>,
     render: Option<Render>,
     format: Option<Format>,
+    /// What the texts of all cells in view may cost.
+    room: Room,
 }
 
 impl<S: 'static, R: RowSource + 'static> Painter<S, R> {
-    fn text(&self, column: &Id, value: &CellValue) -> String {
-        bounded(match &self.format {
+    fn text(&self, state: &DataGridState, column: &Id, value: &CellValue) -> CellText {
+        let text = match &self.format {
             Some(format) => format(column, value),
             None => value.to_string(),
-        })
+        };
+        let view = state.arrangement().iter().find(|v| v.id == *column);
+        self.room.cell(text, view.map_or(0.0, |v| v.width))
     }
 
     fn cell(&self, s: &S, line: usize, column: &str) -> Cell {
@@ -407,7 +412,7 @@ impl<S: 'static, R: RowSource + 'static> Painter<S, R> {
                     let messages = self.kit.ext::<Messages>();
                     let label = match value {
                         CellValue::Missing => messages.grid_missing.clone(),
-                        value => self.text(by, value),
+                        value => self.room.text(self.text(state, by, value).into_text()),
                     };
                     let count = count.to_string();
                     let name = fill(
@@ -419,7 +424,7 @@ impl<S: 'static, R: RowSource + 'static> Painter<S, R> {
                 let total = aggregates.iter().find(|(id, _)| *id == column);
                 total.map_or_else(
                     || Cell::text(""),
-                    |(id, value)| Cell::text(self.text(id, value)),
+                    |(id, value)| self.plain(self.text(state, id, value)),
                 )
             }
             None => Cell::text(""),
@@ -434,6 +439,23 @@ impl<S: 'static, R: RowSource + 'static> Painter<S, R> {
         self.label(name)
             .font(font)
             .color(self.kit.ext::<GridTokens>().total_text)
+    }
+
+    /// A cell with nothing but its text.
+    fn plain(&self, text: CellText) -> Cell {
+        match text {
+            CellText::Whole(text) => Cell::text(text),
+            part => Cell::el(self.line(&part)).label(part.into_text()),
+        }
+    }
+
+    fn line(&self, text: &CellText) -> El {
+        match text {
+            CellText::Whole(text) => self.label(text.clone()),
+            CellText::Part { pieces, .. } => {
+                row().children(pieces.iter().map(|piece| self.label(piece.clone())))
+            }
+        }
     }
 
     fn label(&self, name: String) -> El {
@@ -521,7 +543,7 @@ impl<S: 'static, R: RowSource + 'static> Painter<S, R> {
             return Cell::el(frame.radius(self.kit.radius.xs).child(input));
         }
         let value = source.value(at, column);
-        let label = self.text(column, &value);
+        let text = self.text(state, column, &value);
         let custom = self
             .render
             .as_ref()
@@ -536,7 +558,7 @@ impl<S: 'static, R: RowSource + 'static> Painter<S, R> {
             .is_some_and(|v| v.id == *column);
         let pending = first && self.pending.contains(id);
         if custom.is_none() && !here && !pending {
-            return Cell::text(label);
+            return self.plain(text);
         }
         let layout = measures(&self.kit);
         let mut content = row().gap(layout.space.control).items_center().w_full();
@@ -545,12 +567,12 @@ impl<S: 'static, R: RowSource + 'static> Painter<S, R> {
             let sign = icon(&glyphs::CLOCK, layout.icon.small).color(tokens.pending);
             content = content.child(el().role("img").label(name).child(sign));
         }
-        content = content.child(custom.unwrap_or_else(|| self.label(label.clone())));
+        content = content.child(custom.unwrap_or_else(|| self.line(&text)));
         if here {
             content = content
                 .border(layout.shape.line_strong, tokens.focus)
                 .radius(self.kit.radius.xs);
         }
-        Cell::el(content).label(label)
+        Cell::el(content).label(text.into_text())
     }
 }

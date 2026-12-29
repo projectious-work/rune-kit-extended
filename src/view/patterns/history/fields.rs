@@ -6,7 +6,7 @@ use std::sync::Arc;
 use rune::{El, GrowthSpec, ScrollSpec, col, row, text};
 use rune_kit::Kit;
 
-use crate::model::base::effort::bounded;
+use crate::model::base::effort::Room;
 use crate::model::form::{ComparedField, FieldDifference};
 use crate::view::messages::{Messages, fill};
 use crate::view::tokens::{PatternTokens, caption, measures};
@@ -48,7 +48,7 @@ pub(super) fn head(kit: &Kit, messages: &Messages) -> El {
 }
 
 /// One field: what is said of it below its name, and its value in each version.
-pub(super) fn field_row(kit: &Kit, messages: &Messages, field: &ComparedField) -> El {
+pub(super) fn field_row(kit: &Kit, messages: &Messages, room: &Room, field: &ComparedField) -> El {
     let layout = measures(kit);
     let or_none = |value: &str| {
         if value.is_empty() {
@@ -95,7 +95,7 @@ pub(super) fn field_row(kit: &Kit, messages: &Messages, field: &ComparedField) -
         } else {
             kit.c.text_base
         };
-        let words = text(bounded(or_none(value)))
+        let words = text(room.text(or_none(value)))
             .font(kit.ty.body)
             .color(ink)
             .wrap()
@@ -110,7 +110,7 @@ pub(super) fn field_row(kit: &Kit, messages: &Messages, field: &ComparedField) -
     let label = col()
         .gap(layout.space.hairline)
         .child(
-            text(bounded(field.label.clone()))
+            text(room.text(field.label.clone()))
                 .font(kit.ty.ui_medium)
                 .color(kit.c.text_base)
                 .wrap()
@@ -160,6 +160,7 @@ pub(super) fn fields<S: 'static>(
         + 2.0 * layout.space.control;
     let (of_keys, keyed, places) = (key.to_owned(), Arc::clone(fields), Rc::clone(&shown));
     let (rows, kit_of_rows, texts) = (Arc::clone(fields), kit.clone(), messages.clone());
+    let room = Room::new();
     let list = col()
         .w_full()
         .growth(GrowthSpec::default())
@@ -171,7 +172,7 @@ pub(super) fn fields<S: 'static>(
                 None => format!("{of_keys}/gone-field/{at}").into(),
             },
             move |_: &S, at| match shown.get(at).and_then(|&at| rows.get(at)) {
-                Some(field) => field_row(&kit_of_rows, &texts, field),
+                Some(field) => field_row(&kit_of_rows, &texts, &room, field),
                 None => col(),
             },
         )

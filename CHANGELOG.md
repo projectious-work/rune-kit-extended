@@ -101,8 +101,15 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Security
 
-- A document or data block from others can no longer stop the application with one enormous paragraph or word.
-  `DocumentState::set_source` and `DiagramState::set_source` refuse it with the limit `paragraph_effort`, and a grid cell shows its beginning only.
+- A document or data block from others can no longer stop the application with enormous paragraphs, words or lists.
+  `DocumentState::set_source` and `DiagramState::set_source` refuse it with the limit `paragraph_effort`. The limit counts
+  slow texts of the whole document together, and also refuses more than 500,000 lines, 100,000 paragraphs and other
+  elements, or 40,000 elements in one list or quote.
+- Texts that are slow to draw show their beginning only, in table cells and wherever many of them stand together: pivot
+  tables, filters, totals, the version history and the summary of a chart in a document. `ActionApproval` still shows all.
+- `ViewConfig::check` and `PivotLayout::check` refuse a stored arrangement with more than 256 filters or sorted columns,
+  more than 100,000 filter values, or texts that would stop the application. Filters with many values are applied faster.
+- `LinkTarget::read` refuses more invisible characters in the target of a link.
 - CSV output also protects text from becoming a formula in a spreadsheet that is set to semicolons: an apostrophe goes in
   front of a formula after a semicolon or line end inside a text. `neutralize_formulas` turns it off as before.
 
