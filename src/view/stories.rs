@@ -13,6 +13,8 @@ mod design;
 mod diagrams;
 #[cfg(feature = "patterns")]
 mod inputs;
+#[cfg(feature = "notices")]
+mod notices;
 #[cfg(feature = "operations")]
 mod operations;
 #[cfg(feature = "patterns")]
@@ -120,6 +122,8 @@ pub fn stories() -> Vec<Story> {
         all.extend(operations::stories());
         #[cfg(any(feature = "workbench", feature = "planning", feature = "document-view"))]
         all.extend(views::stories());
+        #[cfg(feature = "notices")]
+        all.extend(notices::stories());
         // A stable sort: within a feature the specimen comes before the components. A feature
         // that is not listed comes last.
         all.sort_by_key(|s| {

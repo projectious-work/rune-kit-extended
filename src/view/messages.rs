@@ -38,6 +38,10 @@ mod workbench;
 pub use german::{german, german_label};
 #[cfg(feature = "patterns")]
 pub use inputs::{DateStyle, InputMessages};
+#[cfg(feature = "notices")]
+mod notices;
+#[cfg(feature = "notices")]
+pub use notices::NoticeMessages;
 #[cfg(feature = "workbench")]
 pub use workbench::WorkbenchMessages;
 

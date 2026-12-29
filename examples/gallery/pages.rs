@@ -83,6 +83,10 @@ pub enum Page {
     Capacity,
     /// Panels in tabs that the user arranges.
     Docking,
+    /// The messages of an application, to read later.
+    Notifications,
+    /// Who changed what.
+    Activity,
     /// The document viewer.
     Documents,
     /// Mermaid diagrams and a graph of nodes and links.
@@ -215,7 +219,7 @@ const GROUPS: [Group; 6] = [
     Group {
         id: "frame",
         title: "Application frame",
-        pages: &[Page::Docking],
+        pages: &[Page::Docking, Page::Notifications, Page::Activity],
     },
     Group {
         id: "components",
@@ -348,6 +352,8 @@ impl Page {
             Page::ChartBuilder => about("chart-builder", "Chart builder", &glyphs::FIT, "A chart from the columns that you choose."),
             Page::Maps => about("maps", "Maps", &glyphs::FIT, "Values, places and connections on maps that need no network."),
             Page::Docking => about("docking", "Docking", &shell::INSPECTOR, "Panels in tabs to split, stack, float and move to windows of their own."),
+            Page::Notifications => about("notifications", "Notifications", &glyphs::INFO, "Messages of an application to read later, by day, with a bell that counts the new ones."),
+            Page::Activity => about("activity", "Activity", &glyphs::CLOCK, "Who changed what and when, for everyone or for one person."),
             Page::Documents => about("documents", "Documents", &glyphs::FILE, "A Markdown document with outline, search, charts and plans."),
             Page::Diagrams => about("diagrams", "Diagrams", &glyphs::FILE_CODE, "Mermaid diagrams and a graph of nodes and links to zoom, pan and fit."),
             Page::Logs => about("logs", "Log", &glyphs::FILE_TEXT, "Lines as they arrive, to filter, search and read whole."),
@@ -395,6 +401,8 @@ impl Page {
             Page::DataGrid => "Filter, group, total, edit, paste and export, on top of a table.",
             Page::RemoteGrid => "Rows that load in blocks from a server and never show an outdated answer.",
             Page::Docking => "Rune docks panes; this adds tabs in every group, floating groups, windows of their own, closed panels, the whole way by keyboard, and one row of tabs on a phone.",
+            Page::Notifications => "Rune shows short messages that vanish; this keeps them by day, with a filter, actions and a count on the bell.",
+            Page::Activity => "A list by day with a choice of the person, what they changed and a way to open it, loaded bit by bit.",
             Page::Documents => "A viewer with outline, search and embedded charts and plans.",
             Page::Sparklines => "Small charts for a line of text or the cell of a table.",
             Page::Charts => "Axes that zoom and pan, areas, points, logarithmic scales, crosshair and selection.",
@@ -454,6 +462,8 @@ impl Page {
                 | Page::Pivot
                 | Page::ChartBuilder
                 | Page::Docking
+                | Page::Notifications
+                | Page::Activity
                 | Page::Documents
                 | Page::Conversation
                 | Page::Logs

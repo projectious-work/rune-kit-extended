@@ -1,0 +1,37 @@
+slug = "activity-history"
+kind = "feature"
+version = 1
+status = "draft"
+basis = ["rune-kit-extended-architecture@v7"]
+roadmap = ["F-107"]
+
+[answers]
+figures = false
+options = false
+plan = false
+concept = false
+incident = false
+running = false
+architecture = "The activity history is one more component inside the library."
+module = "It stands in the module for notices."
+network = "The library opens no connection."
+data = "Nothing is stored; the application keeps the activities, which name people."
+process = "One action, one result."
+messages = "Only the application and the component talk to each other."
+code = false
+breaking = "It only adds a component."
+costs = false
+
+[[view]]
+kind = "screen"
+title = "Who did what, by day"
+caption = "Each line says who did something, and offers to open it."
+file = "design/history.png"
+alt = "The page Activity. A choice that says Everyone, then activities below the headings Today, Yesterday and 1 May 2026, each with the initials of a person, a sentence, a time and, for some, a button such as Open Rye bread."
+
+[[view]]
+kind = "screen"
+title = "The same on a phone"
+caption = "In 360 points of width the buttons stand below the text."
+file = "design/phone.png"
+alt = "The page Activity in a narrow window. The sentences wrap, and the button Open Rye bread stands below its sentence."

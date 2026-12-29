@@ -31,6 +31,7 @@ mod logs;
 mod maps;
 mod motion;
 mod network;
+mod notices;
 mod overview;
 mod pages;
 mod parts;
@@ -168,6 +169,7 @@ pub struct Gallery {
     entries: entries::Entries,
     diagrams: diagrams::Diagrams,
     docking: Option<docking::Desk>,
+    news: notices::News,
     planning: planning::Planning,
     workbench: Option<Workbench>,
     benches: Benches,
@@ -236,6 +238,7 @@ impl Gallery {
             entries: entries::Entries::new(),
             diagrams: diagrams::Diagrams::new(),
             docking: docking::Desk::new(),
+            news: notices::News::new(),
             workbench: Workbench::new(),
             benches,
             standard: standard_components::state(),
