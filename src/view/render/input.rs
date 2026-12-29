@@ -77,6 +77,18 @@ fn leaves_wheel(within: Option<&str>, e: &WheelEvent, tx: &mut Tx) -> bool {
     within.is_some_and(|key| !held && !tx.focus_within(key))
 }
 
+/// Makes `element` pass its size, pointer and drags to `handler`. The wheel stays with the
+/// page around it.
+#[cfg(any(feature = "charts-network", feature = "charts-special"))]
+pub(crate) fn pointed<S: 'static>(
+    element: El,
+    handler: impl Fn(&mut S, PlotInput, &mut Tx) + 'static,
+) -> El {
+    // No element has this key, so the wheel scrolls the page.
+    let none = "hierarchy-charts/no-wheel".to_owned();
+    wire(element, handler, Some(none))
+}
+
 /// Makes `element` pass the wheel over it to `handler` as an input of a plot beside it, whose
 /// position means nothing then.
 #[cfg(feature = "planning")]

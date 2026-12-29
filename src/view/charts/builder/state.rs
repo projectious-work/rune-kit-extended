@@ -1,0 +1,169 @@
+//! `BuilderState`: what the host keeps of a chart builder.
+
+use rune_kit::SelectState;
+
+use super::choices::PLACES;
+use crate::model::base::ModelError;
+use crate::model::chart::{
+    AxisKind, AxisSpec, BuilderTable, Built, BuiltChart, ChartSpec, Funnel, Recipe, RecipeGap,
+    SpecialSpec, StatSpec,
+};
+use crate::view::charts::{ChartState, SpecialState, StatisticalState};
+
+/// What the user did with a chart builder. The [`BuilderState`] has it already when it is reported.
+#[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
+pub enum BuilderEvent {
+    /// The recipe is another one now.
+    Changed(Recipe),
+}
+
+/// Which chart is shown.
+#[derive(Clone, Debug)]
+pub(super) enum Shown {
+    Core,
+    Statistical,
+    Special,
+    Gap(RecipeGap),
+}
+
+/// The chart of each family. All three are always there, so that a late input for a chart that another
+/// one has replaced still finds its state.
+#[derive(Clone, Debug)]
+pub(super) struct Charts {
+    pub(super) core: ChartState,
+    pub(super) statistical: StatisticalState,
+    pub(super) special: SpecialState,
+}
+
+impl Charts {
+    fn empty() -> Result<Charts, ModelError> {
+        let axis = || AxisSpec::new("", AxisKind::Linear);
+        let nothing = StatSpec::box_plot("", Vec::new());
+        Ok(Charts {
+            core: ChartState::new("", ChartSpec::new("", axis(), axis()))?,
+            statistical: StatisticalState::new("", nothing)?,
+            special: SpecialState::new("", SpecialSpec::new("", Funnel::new(Vec::new())?)),
+        })
+    }
+}
+
+/// The state of one chart builder. The host keeps it and passes it to [`ChartBuilder`].
+///
+/// [`ChartBuilder`]: super::ChartBuilder
+#[derive(Clone, Debug)]
+pub struct BuilderState {
+    pub(super) key: String,
+    title: String,
+    table: BuilderTable,
+    recipe: Recipe,
+    built: Result<Built, RecipeGap>,
+    pub(super) shown: Shown,
+    pub(super) charts: Charts,
+    /// Which choices are open.
+    pub(super) open: [SelectState; PLACES],
+    pub(super) size: [f32; 2],
+}
+
+impl BuilderState {
+    /// The builder under the element key `key` for a table, with a first recipe that fits it.
+    ///
+    /// # Errors
+    ///
+    /// Those of an empty chart, which has none today.
+    pub fn new(
+        key: impl Into<String>,
+        title: impl Into<String>,
+        table: BuilderTable,
+    ) -> Result<BuilderState, ModelError> {
+        let recipe = Recipe::suggested(&table);
+        let mut state = BuilderState {
+            key: key.into(),
+            title: title.into(),
+            table,
+            recipe,
+            built: Err(RecipeGap::Empty),
+            shown: Shown::Gap(RecipeGap::Empty),
+            charts: Charts::empty()?,
+            open: [SelectState::new(); PLACES],
+            size: [0.0; 2],
+        };
+        state.build();
+        Ok(state)
+    }
+
+    /// The columns that the user chooses from.
+    pub fn table(&self) -> &BuilderTable {
+        &self.table
+    }
+
+    /// Replaces the table. The recipe stays; where the table lacks its columns, the builder says so.
+    pub fn set_table(&mut self, table: BuilderTable) {
+        self.table = table;
+        self.build();
+    }
+
+    /// The title of the chart.
+    pub fn title(&self) -> &str {
+        &self.title
+    }
+
+    /// Gives the chart another title.
+    pub fn set_title(&mut self, title: impl Into<String>) {
+        self.title = title.into();
+        self.build();
+    }
+
+    /// What the user chose.
+    pub fn recipe(&self) -> &Recipe {
+        &self.recipe
+    }
+
+    /// Shows another recipe, such as a stored one.
+    pub fn set_recipe(&mut self, recipe: Recipe) {
+        self.recipe = recipe;
+        self.build();
+    }
+
+    /// The chart, for a place of its own.
+    ///
+    /// # Errors
+    ///
+    /// Why the recipe gives no chart.
+    pub fn chart(&self) -> Result<&BuiltChart, &RecipeGap> {
+        self.built.as_ref().map(|b| &b.chart)
+    }
+
+    /// How many rows the chart does not show, for their place or value is missing.
+    pub fn left_out(&self) -> usize {
+        self.built.as_ref().map_or(0, |b| b.left_out)
+    }
+
+    fn build(&mut self) {
+        self.built = self.recipe.build(&self.title, &self.table);
+        // Each kind has a key of its own, so that nothing of one stays in another.
+        let key = format!("{}/chart/{:?}", self.key, self.recipe.chart).to_lowercase();
+        let charts = &mut self.charts;
+        let shown = self.built.as_ref().map(|b| b.chart.clone());
+        let shown = shown.map_err(Clone::clone).and_then(|chart| {
+            Ok(match chart {
+                BuiltChart::Core(spec) => {
+                    charts.core = ChartState::new(key, spec)?;
+                    Shown::Core
+                }
+                BuiltChart::Statistical(spec) => {
+                    charts.statistical = StatisticalState::new(key, spec)?;
+                    Shown::Statistical
+                }
+                BuiltChart::Special(spec) => {
+                    charts.special = SpecialState::new(key, spec);
+                    Shown::Special
+                }
+            })
+        });
+        self.shown = shown.unwrap_or_else(|gap| {
+            self.built = Err(gap.clone());
+            Shown::Gap(gap)
+        });
+    }
+}

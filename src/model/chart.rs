@@ -6,6 +6,8 @@
 //! [`ChartSummary`] and the [`ChartTable`]. Every value that these report is the one the host
 //! gave, whatever position the chart draws it at (`CHT-008`).
 
+#[cfg(feature = "charts-special")]
+mod builder;
 #[cfg(feature = "charts-statistical")]
 mod delivery;
 mod facts;
@@ -17,9 +19,16 @@ mod live;
 mod network;
 mod spark;
 mod spec;
+#[cfg(feature = "charts-special")]
+mod special;
 #[cfg(feature = "charts-statistical")]
 mod statistical;
 
+#[cfg(feature = "charts-special")]
+pub use builder::{
+    BuilderColumn, BuilderTable, BuilderValues, Built, BuiltChart, ChartChoice, Recipe, RecipeGap,
+    Role, Total,
+};
 #[cfg(feature = "charts-statistical")]
 pub use delivery::{
     Audit, BurnDay, BurnValues, CyclePoint, CycleTimes, Delivery, DeliveryRange, Fault, FlowDay,
@@ -40,6 +49,14 @@ pub use network::{
     LinkFacts, NodeBox, NodeFacts, Part, Ribbon, Sector, Tile, flow_layout, sunburst, treemap,
 };
 pub use spec::{AxisKind, AxisSpec, ChartSpec, Mark, Reference, Series};
+#[cfg(feature = "charts-special")]
+pub use special::{
+    Contour, Curve, Distribution, DistributionGroup, Field, FieldBand, Funnel, Gauge, Goal,
+    GoalBand, Goals, HexCell, Hexbin, Horizon, Marimekko, MarimekkoCell, Polar, PolarMark,
+    PolarSeries, PolarZero, Quality, Radar, RadarAxis, Record, Records, Smith, SmithPoint,
+    SmithSeries, SpecialData, SpecialSeries, SpecialSpec, Stage, StageFigures, Ternary,
+    TernaryPoint, Variable, spectrogram,
+};
 #[cfg(feature = "charts-statistical")]
 pub(crate) use statistical::bin_of;
 #[cfg(feature = "charts-statistical")]

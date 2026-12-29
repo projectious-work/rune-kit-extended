@@ -1,0 +1,152 @@
+//! The legend: what the signs mean, which series are drawn, and the ends of a scale of colors.
+
+use rune::{El, el, row, text};
+use rune_kit::{ButtonVariant, Kit};
+
+use super::input::Link;
+use super::kind::{Entry, Sign, looks};
+use super::sheet::{Inks, Paint};
+use super::state::SpecialState;
+use crate::model::plot::{MarkerShape, StrokePattern};
+use crate::view::charts::parts::button;
+use crate::view::messages::{Messages, SpecialMessages};
+use crate::view::render::{Figure, figures};
+use crate::view::tokens::{caption, measures};
+
+/// The width and height of a sign.
+const SIGN: [f32; 2] = [18.0, 12.0];
+/// The number of colors by which the legend shows a scale.
+const RAMP: usize = 9;
+
+fn drawing(sign: Sign, shown: bool, inks: &Inks, kit: &Kit) -> Vec<Figure> {
+    let [wide, high] = SIGN;
+    let middle = [wide / 2.0, high / 2.0];
+    let strong = measures(kit).shape.line_strong;
+    let ink = |paint| inks.color(if shown { paint } else { Paint::Axis });
+    let marker = |n: usize| Figure::Sign(middle, high * 0.6, looks(n).1, ink(Paint::Series(n)));
+    match sign {
+        Sign::Line(n) => {
+            let line = vec![[0.0, middle[1]], [wide, middle[1]]];
+            vec![
+                Figure::Line(line, strong, looks(n).0, ink(Paint::Series(n))),
+                marker(n),
+            ]
+        }
+        Sign::Marker(n) => vec![marker(n)],
+        Sign::Area(paint) => {
+            let area = [middle[0] - high / 2.0, 0.0, high, high];
+            let mut out = vec![Figure::Rect(area, ink(paint))];
+            if let Paint::Soft(n) = paint {
+                let edge = [area[0], 0.0, strong, high];
+                out.push(Figure::Rect(edge, ink(Paint::Series(n))));
+            }
+            out
+        }
+        Sign::Tick => {
+            let line = vec![[middle[0], 0.0], [middle[0], high]];
+            vec![Figure::Line(
+                line,
+                strong,
+                StrokePattern::Solid,
+                ink(Paint::Text),
+            )]
+        }
+        Sign::Ring => vec![
+            Figure::Sign(
+                middle,
+                high * 0.8,
+                MarkerShape::Circle,
+                ink(Paint::Series(0)),
+            ),
+            Figure::Sign(middle, high * 0.5, MarkerShape::Circle, ink(Paint::Ground)),
+        ],
+    }
+}
+
+fn label(kit: &Kit, words: String) -> El {
+    text(words)
+        .font(caption(kit))
+        .color(kit.c.text_muted)
+        .single_line()
+}
+
+/// A scale of colors between the words of its ends.
+fn ramp(key: &str, [low, high]: [String; 2], inks: &Inks, kit: &Kit) -> El {
+    let steps = (0..RAMP).map(|i| {
+        let share = i as f32 / (RAMP - 1) as f32;
+        el().w(SIGN[0])
+            .h(SIGN[1])
+            .fill(inks.color(Paint::Ramp(share)))
+    });
+    row()
+        .key(format!("{key}/legend/scale"))
+        .items_center()
+        .gap(measures(kit).space.control)
+        .child(label(kit, low))
+        .child(row().children(steps.collect::<Vec<_>>()))
+        .child(label(kit, high))
+}
+
+/// The legend; `None` for a chart that needs none.
+pub(super) fn legend<S: 'static>(
+    link: &Link<S>,
+    state: &SpecialState,
+    kit: &Kit,
+    live: bool,
+) -> Option<El> {
+    let texts = kit.ext::<SpecialMessages>();
+    let look = state.look(&texts);
+    let entries = state.kind().legend(&look);
+    let ends = state.kind().ramp(&look.words);
+    // One series has the name of the chart already.
+    let one = entries.len() == 1 && entries[0].series.is_some();
+    let entries = if one { Vec::new() } else { entries };
+    if entries.is_empty() && ends.is_none() {
+        return None;
+    }
+    let inks = Inks::of(kit);
+    let space = measures(kit).space;
+    let toggles = entries.iter().any(|e| e.series.is_some());
+    let entry = |(i, entry): (usize, Entry)| {
+        let shown = entry.series.as_ref().is_none_or(|(at, _)| look.shows(*at));
+        let key = format!("{}/legend/{i}", state.key);
+        let sign = el().size(SIGN[0], SIGN[1]).shrink().child(figures(
+            format!("{key}/sign"),
+            drawing(entry.sign, shown, &inks, kit),
+        ));
+        let Some((_, id)) = entry.series else {
+            return row()
+                .key(key)
+                .items_center()
+                .gap(space.control)
+                .child(sign)
+                .child(label(kit, entry.words));
+        };
+        let link = link.clone();
+        let (button, key) = button(&entry.words, key, live, move |s: &mut S, tx| {
+            link.toggle_series(s, &id, tx);
+        });
+        button
+            .variant(ButtonVariant::Ghost)
+            .leading(sign)
+            .pressed(shown)
+            .build(kit)
+            .key(key)
+    };
+    let shown: Vec<El> = entries.into_iter().enumerate().map(entry).collect();
+    let legend = row()
+        .key(format!("{}/legend", state.key))
+        .role("group")
+        .label(kit.ext::<Messages>().chart_legend.clone())
+        .flex_wrap()
+        .items_center()
+        .gap(if toggles { space.related } else { space.group })
+        .children(shown)
+        .children(ends.map(|ends| ramp(&state.key, ends, &inks, kit)));
+    // The focus rings of the buttons need room at the edge, at which the chart clips.
+    Some(if toggles {
+        legend.padding(measures(kit).ring())
+    } else {
+        legend
+    })
+}

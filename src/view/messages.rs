@@ -11,6 +11,11 @@ use crate::model::time::Weekday;
 mod german;
 #[cfg(feature = "patterns")]
 mod inputs;
+#[cfg(feature = "charts-special")]
+mod special;
+
+#[cfg(feature = "charts-special")]
+pub use special::SpecialMessages;
 #[cfg(feature = "workbench")]
 mod workbench;
 

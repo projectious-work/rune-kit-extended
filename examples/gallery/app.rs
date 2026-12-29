@@ -42,6 +42,7 @@ mod remote;
 mod shares;
 mod shell;
 mod space;
+mod special;
 mod stage;
 mod standard;
 #[path = "../standard_components/mod.rs"]
@@ -153,6 +154,8 @@ pub struct Gallery {
     workload: Option<workload::Workload>,
     totals: Option<pivot::Totals>,
     shares: Option<shares::Shares>,
+    // On the heap: the state of so many charts is large for the stack.
+    special: Option<Box<special::Special>>,
     inputs: inputs::Inputs,
     entries: entries::Entries,
     diagrams: diagrams::Diagrams,
@@ -216,6 +219,7 @@ impl Gallery {
             workload,
             totals: pivot::Totals::new(),
             shares: shares::Shares::new(),
+            special: special::Special::new().map(Box::new),
             inputs: inputs::Inputs::new(),
             entries: entries::Entries::new(),
             diagrams: diagrams::Diagrams::new(),

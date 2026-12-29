@@ -537,7 +537,11 @@ pub(in crate::view) fn caption(kit: &Kit) -> TextStyle {
 }
 
 /// The style of small text that stands out.
-#[cfg(any(feature = "charts-network", feature = "planning"))]
+#[cfg(any(
+    feature = "charts-network",
+    feature = "charts-special",
+    feature = "planning"
+))]
 pub(in crate::view) fn overline(kit: &Kit) -> TextStyle {
     let roles = text_roles(kit);
     roles.style(roles.overline)

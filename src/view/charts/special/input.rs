@@ -1,0 +1,313 @@
+//! What pointer, touch and keyboard do to a special chart.
+
+use std::rc::Rc;
+
+use rune::{Key, KeyEvent, LiveRegion, Tx};
+
+use super::kind::Step;
+use super::state::{SpecialEvent, SpecialState};
+use crate::model::base::Id;
+use crate::model::plot::PlotInput;
+use crate::view::messages::{SpecialMessages, fill};
+use crate::view::render::computed_text;
+
+/// How far a press moves before it draws a range.
+const MOVED: f32 = 4.0;
+
+pub(super) type Handler<S> = Rc<dyn Fn(&mut S, SpecialEvent, &mut Tx)>;
+
+/// How the handlers find the state and the host.
+pub(super) struct Link<S> {
+    pub(super) get: Rc<dyn Fn(&S) -> &SpecialState>,
+    pub(super) get_mut: Rc<dyn Fn(&mut S) -> &mut SpecialState>,
+    pub(super) emit: Option<Handler<S>>,
+    /// The height of a row of the table, of the `Kit` of the last build.
+    pub(super) row: f32,
+}
+
+impl<S> Clone for Link<S> {
+    fn clone(&self) -> Self {
+        Link {
+            get: Rc::clone(&self.get),
+            get_mut: Rc::clone(&self.get_mut),
+            emit: self.emit.clone(),
+            row: self.row,
+        }
+    }
+}
+
+/// The name of an item: the cells that name it.
+pub(super) fn name(state: &SpecialState, at: usize, texts: &SpecialMessages) -> String {
+    let words = state.look(texts).words;
+    let cells = state.kind().cells(at, &words);
+    let named = cells.into_iter().take(state.kind().named());
+    named.collect::<Vec<_>>().join(", ")
+}
+
+/// The other cells of an item, each with its header.
+pub(super) fn values(state: &SpecialState, at: usize, texts: &SpecialMessages) -> Vec<String> {
+    let (kind, words) = (state.kind(), state.look(texts).words);
+    let pairs = kind.headers(&words).into_iter().zip(kind.cells(at, &words));
+    let rest = pairs.skip(kind.named());
+    rest.map(|(name, value)| words.pair(&name, &value))
+        .collect()
+}
+
+/// The range of an axis in words.
+fn range_text(state: &SpecialState, axis: usize, texts: &SpecialMessages) -> String {
+    let Some(variable) = state.records().and_then(|r| r.variables().get(axis)) else {
+        return String::new();
+    };
+    let words = state.look(texts).words;
+    let Some([from, to]) = state.ranges().get(axis).copied().flatten() else {
+        return fill(&texts.no_range, &[("name", &variable.title)]);
+    };
+    let [from, to] = [from, to].map(|v| words.with(computed_text(v), &variable.unit));
+    let ends = [
+        ("name", variable.title.as_str()),
+        ("from", &from),
+        ("to", &to),
+    ];
+    fill(&texts.range, &ends)
+}
+
+/// How many records are inside the ranges.
+pub(super) fn inside_text(state: &SpecialState, texts: &SpecialMessages) -> String {
+    let [count, all] = state.inside().map(|n| n.to_string());
+    fill(&texts.inside, &[("count", &count), ("all", &all)])
+}
+
+impl<S: 'static> Link<S> {
+    fn send(&self, s: &mut S, event: SpecialEvent, tx: &mut Tx) {
+        if let Some(emit) = &self.emit {
+            emit(s, event, tx);
+        }
+    }
+
+    pub(super) fn toggle_table(&self, s: &mut S, tx: &mut Tx) {
+        let state = (self.get_mut)(s);
+        let on = !state.shows_table();
+        state.set_table(on);
+        self.send(s, SpecialEvent::TableToggled(on), tx);
+    }
+
+    pub(super) fn show_shape(&self, s: &mut S, shape: usize, tx: &mut Tx) {
+        if (self.get_mut)(s).set_shape(shape) {
+            self.send(s, SpecialEvent::ShapeChanged(shape), tx);
+        }
+    }
+
+    pub(super) fn toggle_series(&self, s: &mut S, id: &Id, tx: &mut Tx) {
+        let state = (self.get_mut)(s);
+        let shown = !state.is_shown(id);
+        if state.set_shown(id, shown) {
+            let id = id.clone();
+            self.send(s, SpecialEvent::SeriesToggled { id, shown }, tx);
+        }
+    }
+
+    pub(super) fn clear_ranges(&self, s: &mut S, texts: &SpecialMessages, tx: &mut Tx) {
+        let state = (self.get_mut)(s);
+        for axis in 0..state.ranges().len() {
+            state.set_range(axis, None);
+        }
+        tx.announce(inside_text(state, texts), LiveRegion::Polite);
+        self.send(s, SpecialEvent::RangesChanged, tx);
+    }
+
+    fn say(&self, s: &S, texts: &SpecialMessages, tx: &mut Tx) {
+        let state = (self.get)(s);
+        let said = match state.current {
+            Some(at) => {
+                let (name, values) = (name(state, at, texts), values(state, at, texts).join(", "));
+                fill(&texts.said, &[("name", &name), ("values", &values)])
+            }
+            None => state.kind().summary(&state.look(texts).words),
+        };
+        tx.announce(said, LiveRegion::Polite);
+    }
+
+    fn ranged(&self, s: &mut S, axis: usize, texts: &SpecialMessages, tx: &mut Tx) {
+        let state = (self.get)(s);
+        let words = state.look(texts).words;
+        let said = words.both(&range_text(state, axis, texts), &inside_text(state, texts));
+        tx.announce(said, LiveRegion::Polite);
+        self.send(s, SpecialEvent::RangesChanged, tx);
+    }
+
+    fn activate(&self, s: &mut S, tx: &mut Tx) {
+        if let Some(item) = (self.get)(s).current() {
+            self.send(s, SpecialEvent::Activated(item), tx);
+        }
+    }
+
+    pub(super) fn input(&self, s: &mut S, input: PlotInput, texts: &SpecialMessages, tx: &mut Tx) {
+        let state = (self.get_mut)(s);
+        match input {
+            PlotInput::Resize { width, height, .. } => state.resize([width, height]),
+            PlotInput::Hover { at } => state.pointer = at,
+            PlotInput::Press { at } => {
+                state.pointer = None;
+                tx.focus(format!("{}/plot", state.key), false);
+                if let Some(axis) = state.axis_under(at) {
+                    state.begin(axis, at);
+                    return;
+                }
+                state.pressed = state.item_under(at);
+                if state.pressed.is_some() {
+                    // The readout stays after a finger is lifted.
+                    state.current = state.pressed;
+                }
+            }
+            PlotInput::Drag { at } => {
+                if state
+                    .pull
+                    .is_some_and(|p| (at[1] - p.from[1]).abs() > MOVED)
+                {
+                    state.pull_to(at[1]);
+                }
+            }
+            PlotInput::Release { at } => {
+                if let Some(pull) = state.finish(true) {
+                    let axis = pull.axis;
+                    if (at[1] - pull.from[1]).abs() > MOVED {
+                        self.ranged(s, axis, texts, tx);
+                    } else if state.ranges()[axis].is_some() {
+                        state.set_range(axis, None);
+                        self.ranged(s, axis, texts, tx);
+                    } else if let Some(item) = state.item_under(at) {
+                        state.current = Some(item);
+                        self.activate(s, tx);
+                    }
+                    return;
+                }
+                let pressed = state.pressed.take();
+                if pressed.is_some() && pressed == state.item_under(at) {
+                    self.activate(s, tx);
+                }
+            }
+            PlotInput::Cancel => {
+                state.pressed = None;
+                state.finish(false);
+            }
+            // The wheel stays with the page.
+            _ => {}
+        }
+    }
+
+    /// The keys of parallel axes. Whether the key was one of them.
+    fn axis_key(&self, s: &mut S, key: &Key, texts: &SpecialMessages, tx: &mut Tx) -> bool {
+        let state = (self.get_mut)(s);
+        let axis = state.axis;
+        let last = state.ranges().len().saturating_sub(1);
+        match key {
+            Key::Left | Key::Right => {
+                let back = matches!(key, Key::Left);
+                state.axis = if back {
+                    axis.saturating_sub(1)
+                } else {
+                    (axis + 1).min(last)
+                };
+                tx.announce(range_text(state, state.axis, texts), LiveRegion::Polite);
+            }
+            Key::Text(c) if c == "[" || c == "]" => {
+                let records = state.records();
+                let value = state.current.zip(records).and_then(|(at, r)| {
+                    let record = r.records().get(at)?;
+                    record.values.get(axis).copied().flatten()
+                });
+                let scale = records.and_then(|r| r.scales().get(axis).copied());
+                let (Some(value), Some(scale)) = (value.filter(|v| v.is_finite()), scale) else {
+                    return true;
+                };
+                let [from, to] = state.ranges()[axis].unwrap_or(scale);
+                let range = if c == "[" {
+                    [value, to.max(value)]
+                } else {
+                    [from.min(value), value]
+                };
+                state.set_range(axis, Some(range));
+                self.ranged(s, axis, texts, tx);
+            }
+            Key::Backspace if state.ranges()[axis].is_some() => {
+                state.set_range(axis, None);
+                self.ranged(s, axis, texts, tx);
+            }
+            _ => return false,
+        }
+        true
+    }
+
+    /// The keys of the chart. `true` keeps the key from what is around the chart.
+    pub(super) fn key(
+        &self,
+        s: &mut S,
+        event: &KeyEvent,
+        texts: &SpecialMessages,
+        tx: &mut Tx,
+    ) -> bool {
+        let mods = event.mods;
+        if mods.cmd || mods.ctrl {
+            return false;
+        }
+        if let Key::Text(c) = &event.key {
+            if c.eq_ignore_ascii_case("t") {
+                self.toggle_table(s, tx);
+                return true;
+            }
+            let state = (self.get)(s);
+            let shapes = state.kind().shapes(texts).len();
+            if c.eq_ignore_ascii_case("v") && shapes > 1 && !state.shows_table() {
+                self.show_shape(s, (state.shape() + 1) % shapes, tx);
+                return true;
+            }
+        }
+        let state = (self.get)(s);
+        if state.shows_table() {
+            return table_key(&state.key, self.row, &event.key, tx);
+        }
+        if state.ranged() && self.axis_key(s, &event.key, texts, tx) {
+            return true;
+        }
+        let step = match &event.key {
+            Key::Left => Step::Left,
+            Key::Right => Step::Right,
+            Key::Up => Step::Up,
+            Key::Down => Step::Down,
+            Key::Home => Step::First,
+            Key::End => Step::Last,
+            Key::Enter => {
+                self.activate(s, tx);
+                return true;
+            }
+            Key::Escape => {
+                let state = (self.get_mut)(s);
+                let pulled = state.finish(false).is_some();
+                return state.current.take().is_some() || pulled;
+            }
+            _ => return false,
+        };
+        if (self.get_mut)(s).step(step) {
+            self.say(s, texts, tx);
+        }
+        true
+    }
+}
+
+/// The keys that scroll the table.
+fn table_key(key: &str, row: f32, pressed: &Key, tx: &mut Tx) -> bool {
+    let rows = format!("{key}/table/rows");
+    let row = f64::from(row);
+    match pressed {
+        Key::Up => tx.scroll_by_f64(rows, None, Some(-row)),
+        Key::Down => tx.scroll_by_f64(rows, None, Some(row)),
+        Key::Left => tx.scroll_by_f64(format!("{key}/table/across"), Some(-2.0 * row), None),
+        Key::Right => tx.scroll_by_f64(format!("{key}/table/across"), Some(2.0 * row), None),
+        Key::PageUp => tx.scroll_page(rows, -1),
+        Key::PageDown => tx.scroll_page(rows, 1),
+        Key::Home => tx.scroll_to(rows, 0.0, 0.0),
+        Key::End => tx.scroll_to(rows, 0.0, f32::MAX),
+        _ => return false,
+    }
+    true
+}

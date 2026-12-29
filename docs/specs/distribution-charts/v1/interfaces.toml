@@ -1,0 +1,38 @@
+# Interface catalog of distribution-charts (feature v1). All items are additive; no frozen specification changes.
+catalog_version = 1
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v7/interfaces.toml"
+cargo_feature = "charts-special"
+
+[limits]
+# The keys are the names in the error `limit_exceeded`.
+"special.parts" = 100
+"special.many" = 100000
+"special.values" = 20000
+"special.places" = 5000
+
+[model]
+module = "model.chart"
+distribution = ["Distribution::new(Vec<BoxGroup>) -> Result<Distribution, ModelError>, with_bandwidth(groups, width); groups(), scale(), peak(), id(at)", "DistributionGroup { figures: BoxFigures, values, bandwidth: Option<f64>, curve: Option<Curve> }", "Curve { ends, density }: place(at), peak(), at(place)"]
+marimekko = ["SpecialSeries { id, title, values: Arc<[Option<f64>]> }, new(id, title, values)", "Marimekko::new(Vec<String>, Vec<SpecialSeries>) -> Result<Marimekko, ModelError>; columns(), series(), totals(), total(), cells() -> &[MarimekkoCell]"]
+horizon = ["Horizon::new(x, kind: AxisKind, Vec<SpecialSeries>) -> Result<Horizon, ModelError>; bands(1..=4), base(f64), x(), kind(), ends(), series(), band_count(), base_value(), band_height(), filled(value, band)"]
+spec = ["SpecialSpec::new(title, impl Into<SpecialData>).axes(x, y).unit(unit); title(), axis_titles(), unit_text(), data()",]
+
+[errors]
+codes = ["duplicate_id", "limit_exceeded", "invalid_domain", "overflow", "non_finite", "out_of_order"]
+
+[view]
+module = "view.charts"
+chart = [
+  "SpecialState::new(key, SpecialSpec); spec(), set_spec(SpecialSpec), shape(), set_shape(usize), shows_table(), set_table(bool), is_shown(&Id), set_shown(&Id, bool), current() -> Option<SpecialItem>, ranges(), set_range(axis, Option<[f64; 2]>)",
+  "SpecialChart::new(get, get_mut).data(Loadable<()>).title(bool).legend(bool).toolbar(bool).tooltip(bool).on_event(Fn(&mut S, SpecialEvent, &mut Tx)).build(&S, &Kit)",
+  "SpecialItem::{Entry(Id), Value { series, at }, Place { column, row }}",
+]
+events = ["Activated(SpecialItem)", "TableToggled(bool)", "ShapeChanged(usize)", "SeriesToggled { id, shown }", "RangesChanged"]
+messages = "SpecialMessages, an extension of the Kit: kit.with_ext(SpecialMessages { .. })"
+
+[stories]
+ids = ["charts.special.violin"]
+
+[keys]
+chart = "Arrows previous/next item, Home/End first/last, Enter activate, Escape clear, T table, V next picture where there is one"
+table = "Up/Down, Left/Right, Page Up/Down, Home/End scroll"

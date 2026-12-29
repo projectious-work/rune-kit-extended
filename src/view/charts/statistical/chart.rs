@@ -64,6 +64,14 @@ impl<S: 'static> StatisticalChart<S> {
         get: fn(&S) -> &StatisticalState,
         get_mut: fn(&mut S) -> &mut StatisticalState,
     ) -> StatisticalChart<S> {
+        StatisticalChart::found(Rc::new(get), Rc::new(get_mut))
+    }
+
+    /// A chart whose state the closures find, such as one inside another state.
+    pub(in crate::view) fn found(
+        get: Rc<dyn Fn(&S) -> &StatisticalState>,
+        get_mut: Rc<dyn Fn(&mut S) -> &mut StatisticalState>,
+    ) -> StatisticalChart<S> {
         StatisticalChart {
             link: Link {
                 row: Density::default().row(),
@@ -133,7 +141,7 @@ impl<S: 'static> StatisticalChart<S> {
 
     fn element(self, state: &StatisticalState, kit: &Kit, live: bool) -> El {
         let key = state.key.clone();
-        let get_mut = self.link.get_mut;
+        let get_mut = Rc::clone(&self.link.get_mut);
         let mut root = col()
             .key(key.clone())
             .grow(1.0)
@@ -231,7 +239,7 @@ impl<S: 'static> StatisticalChart<S> {
     /// The one tab stop of the chart: the plot with what lies on it, or the table.
     fn plot_box(&self, state: &StatisticalState, kit: &Kit, live: bool, words: &Words<'_>) -> El {
         let (keys, messages) = (self.link.clone(), words.messages.clone());
-        let get_mut = self.link.get_mut;
+        let get_mut = Rc::clone(&self.link.get_mut);
         let table_shown = state.shows_table();
         let layout = measures(kit);
         let mut place = col()

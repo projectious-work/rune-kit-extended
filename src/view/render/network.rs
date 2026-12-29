@@ -1,11 +1,7 @@
-//! What treemaps, sunbursts and Sankey diagrams need of Rune's drawing and input interfaces
-//! (`hierarchy-charts`): filled areas and lines in colors of the tokens, and the input of the
-//! element that holds them.
+//! What treemaps, sunbursts and Sankey diagrams need of Rune's drawing interfaces
+//! (`hierarchy-charts`): filled areas and lines in colors of the tokens.
 
-use rune::{Color, El, LineCap, Shape, Tx, canvas};
-
-use super::input::wire;
-use crate::model::plot::PlotInput;
+use rune::{Color, El, LineCap, Shape, canvas};
 
 /// One thing to draw, in points of the drawing.
 pub(crate) enum Patch {
@@ -45,18 +41,4 @@ pub(crate) fn patches(key: String, patches: &[Patch]) -> El {
         .w_full()
         .h_full()
         .a11y_hidden()
-}
-
-/// Makes `element` pass its size, pointer and drags to `handler`. The wheel stays with the
-/// page around it.
-pub(crate) fn pointed<S: 'static>(
-    element: El,
-    handler: impl Fn(&mut S, PlotInput, &mut Tx) + 'static,
-) -> El {
-    // No element has this key, so the wheel scrolls the page.
-    wire(
-        element,
-        handler,
-        Some("hierarchy-charts/no-wheel".to_owned()),
-    )
 }

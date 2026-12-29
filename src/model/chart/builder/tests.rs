@@ -1,0 +1,225 @@
+use super::*;
+use crate::model::chart::SpecialData;
+
+fn table() -> BuilderTable {
+    let names = |all: &[&str]| all.iter().map(ToString::to_string).collect::<Vec<_>>();
+    BuilderTable::new(vec![
+        BuilderColumn::names("region", "Region", names(&["N", "S", "N", "S", "N"])),
+        BuilderColumn::names("kind", "Kind", names(&["a", "a", "b", "b", "a"])),
+        BuilderColumn::numbers(
+            "sales",
+            "Sales",
+            vec![Some(1.0), Some(2.0), Some(4.0), None, Some(8.0)],
+        )
+        .unit("T€"),
+        BuilderColumn::numbers(
+            "cost",
+            "Cost",
+            vec![Some(3.0), Some(1.0), Some(2.0), Some(1.0), Some(f64::NAN)],
+        ),
+    ])
+    .unwrap()
+}
+
+fn recipe(chart: ChartChoice, x: &str, y: &str, group: &str) -> Recipe {
+    let id = |name: &str| (!name.is_empty()).then(|| Id::new(name));
+    Recipe {
+        x: id(x),
+        y: id(y),
+        group: id(group),
+        ..Recipe::new(chart)
+    }
+}
+
+fn ys(built: &Built) -> Vec<Vec<Option<f64>>> {
+    let BuiltChart::Core(spec) = &built.chart else {
+        panic!("{built:?}");
+    };
+    let all = spec.all_series().iter();
+    all.map(|s| {
+        (0..s.samples.len())
+            .map(|i| s.samples.get(i).unwrap().y)
+            .collect()
+    })
+    .collect()
+}
+
+#[test]
+fn bars_add_up_the_rows_of_each_name_and_group() {
+    let bars = recipe(ChartChoice::Bars, "region", "sales", "kind");
+    let built = bars.build("Sales", &table()).unwrap();
+    assert_eq!(built.left_out, 1);
+    let expected = vec![vec![Some(9.0), Some(2.0)], vec![Some(4.0), None]];
+    assert_eq!(ys(&built), expected);
+    let totals = [
+        (Total::Mean, Some(4.5)),
+        (Total::Least, Some(1.0)),
+        (Total::Most, Some(8.0)),
+        (Total::Count, Some(2.0)),
+    ];
+    for (total, first) in totals {
+        let bars = Recipe {
+            total,
+            ..bars.clone()
+        };
+        assert_eq!(
+            ys(&bars.build("", &table()).unwrap())[0][0],
+            first,
+            "{total:?}"
+        );
+    }
+}
+
+#[test]
+fn a_line_over_numbers_is_sorted_and_joins_equal_places() {
+    let built = recipe(ChartChoice::Line, "cost", "sales", "").build("", &table());
+    let built = built.unwrap();
+    // Cost 1 has one value, 2 and 3 one each; the row without a value and the one without a place
+    // are left out.
+    assert_eq!(built.left_out, 2);
+    assert_eq!(ys(&built), [[Some(2.0), Some(4.0), Some(1.0)]]);
+}
+
+#[test]
+fn every_kind_is_built_from_a_fitted_recipe() {
+    for chart in ChartChoice::ALL {
+        let fitted = Recipe::new(chart).fitted(&table());
+        let mut fitted = fitted;
+        if chart == ChartChoice::Radar {
+            // Two regions are too few axes.
+            let refused = fitted.build("", &table()).unwrap_err();
+            let few = RecipeGap::TooFew {
+                role: Role::X,
+                count: 2,
+                least: 3,
+            };
+            assert_eq!(refused, few);
+            fitted.chart = ChartChoice::Funnel;
+        }
+        let built = fitted.build("Title", &table());
+        assert!(built.is_ok(), "{chart:?}: {built:?}");
+        for role in [Role::X, Role::Y, Role::Group] {
+            if chart.needs(role) {
+                assert!(fitted.column(role).is_some(), "{chart:?} {role:?}");
+            }
+        }
+    }
+    let points = Recipe::new(ChartChoice::Points).fitted(&table());
+    assert_ne!(points.x, points.y);
+}
+
+#[test]
+fn a_recipe_says_what_it_lacks() {
+    let table = table();
+    let gap = |r: Recipe| r.build("", &table).unwrap_err();
+    let bars = |x, y| recipe(ChartChoice::Bars, x, y, "");
+    assert_eq!(gap(bars("region", "")), RecipeGap::Needs(Role::Y));
+    assert_eq!(gap(bars("", "sales")), RecipeGap::Needs(Role::X));
+    assert_eq!(gap(bars("region", "region")), RecipeGap::Unfit(Role::Y));
+    assert_eq!(gap(bars("gone", "sales")), RecipeGap::Unfit(Role::X));
+    let many: Vec<String> = (0..61).map(|i| i.to_string()).collect();
+    let wide = BuilderTable::new(vec![
+        BuilderColumn::names("n", "N", many),
+        BuilderColumn::numbers("v", "V", vec![Some(1.0); 61]),
+        BuilderColumn::numbers("e", "E", vec![None; 61]),
+    ])
+    .unwrap();
+    let too_many = RecipeGap::TooMany {
+        role: Role::X,
+        count: 61,
+        limit: 60,
+    };
+    let built = recipe(ChartChoice::Bars, "n", "v", "").build("", &wide);
+    assert_eq!(built.unwrap_err(), too_many);
+    let built = recipe(ChartChoice::Histogram, "", "e", "").build("", &wide);
+    assert_eq!(built.unwrap_err(), RecipeGap::Empty);
+}
+
+#[test]
+fn the_suggestion_follows_the_columns() {
+    let suggested = Recipe::suggested(&table());
+    assert_eq!(suggested, recipe(ChartChoice::Bars, "region", "sales", ""));
+    let time = BuilderTable::new(vec![
+        BuilderColumn::numbers("v", "V", vec![Some(1.0), Some(2.0)]),
+        BuilderColumn::times("t", "T", vec![Some(0.0), Some(1000.0)]),
+    ])
+    .unwrap();
+    assert_eq!(
+        Recipe::suggested(&time),
+        recipe(ChartChoice::Line, "t", "v", "")
+    );
+    let none = BuilderTable::new(Vec::new()).unwrap();
+    let empty = Recipe::suggested(&none);
+    assert_eq!(
+        empty.build("", &none).unwrap_err(),
+        RecipeGap::Needs(Role::Y)
+    );
+}
+
+#[test]
+fn a_table_checks_its_columns() {
+    let column = |id: &str, count| BuilderColumn::numbers(id, id, vec![Some(1.0); count]);
+    let twice = BuilderTable::new(vec![column("a", 1), column("a", 1)]);
+    assert_eq!(
+        twice.unwrap_err(),
+        ModelError::DuplicateId { id: Id::new("a") }
+    );
+    let uneven = BuilderTable::new(vec![column("a", 1), column("b", 2)]);
+    assert_eq!(uneven.unwrap_err(), ModelError::InvalidDomain);
+    let many = (0..201).map(|i| column(&i.to_string(), 0)).collect();
+    assert!(matches!(
+        BuilderTable::new(many),
+        Err(ModelError::LimitExceeded { .. })
+    ));
+}
+
+#[test]
+fn a_marimekko_chart_needs_a_group() {
+    let without = recipe(ChartChoice::Marimekko, "region", "sales", "");
+    assert_eq!(
+        without.build("", &table()).unwrap_err(),
+        RecipeGap::Needs(Role::Group)
+    );
+    let built = without.fitted(&table()).build("", &table()).unwrap();
+    let BuiltChart::Special(spec) = built.chart else {
+        panic!()
+    };
+    assert!(matches!(spec.data(), SpecialData::Marimekko(m) if m.total() == 15.0));
+    assert_eq!(spec.unit_text(), "T€");
+}
+
+#[cfg(feature = "serde")]
+#[test]
+fn a_recipe_is_stored_and_read_back() {
+    for chart in ChartChoice::ALL {
+        let mut recipe = recipe(chart, "region", "sales", "");
+        recipe.total = Total::Most;
+        let text = serde_json::to_string(&recipe).unwrap();
+        assert_eq!(serde_json::from_str::<Recipe>(&text).unwrap(), recipe);
+    }
+    let text = r#"{"version":2,"chart":"line","total":"sum"}"#;
+    let error = serde_json::from_str::<Recipe>(text).unwrap_err();
+    assert!(error.to_string().contains("version 2"), "{error}");
+    let text = r#"{"version":1,"chart":"cake","total":"sum"}"#;
+    assert!(serde_json::from_str::<Recipe>(text).is_err());
+}
+
+#[test]
+fn a_time_is_a_place_and_no_value() {
+    let table = BuilderTable::new(vec![
+        BuilderColumn::times("t", "T", vec![Some(0.0), Some(1000.0)]),
+        BuilderColumn::names("n", "N", vec!["a".into(), "b".into()]),
+    ])
+    .unwrap();
+    for chart in ChartChoice::ALL {
+        assert!(table.fitting(chart, Role::Y).is_empty(), "{chart:?}");
+    }
+    let suggested = Recipe::suggested(&table);
+    assert_eq!(suggested.y, None);
+    let gap = suggested.build("", &table).unwrap_err();
+    assert_eq!(gap, RecipeGap::Needs(Role::Y));
+    let mut stored = Recipe::new(ChartChoice::Bars);
+    (stored.x, stored.y) = (Some(Id::new("n")), Some(Id::new("t")));
+    let gap = stored.build("", &table).unwrap_err();
+    assert_eq!(gap, RecipeGap::Unfit(Role::Y));
+}

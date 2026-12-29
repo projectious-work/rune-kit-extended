@@ -53,6 +53,16 @@ pub enum Page {
     Delivery,
     /// A treemap, a sunburst and a Sankey diagram.
     Shares,
+    /// A gauge, bars against targets, a funnel and a radar.
+    Goals,
+    /// Violins, ridgelines, a swarm, a Marimekko chart and horizon bands.
+    Distributions,
+    /// A scatter matrix, parallel axes, contours, a spectrogram and hexagons.
+    Scientific,
+    /// Polar charts, a ternary diagram and a Smith chart.
+    Directions,
+    /// A chart from the columns that the user chooses.
+    ChartBuilder,
     /// The plan of a project as a Gantt chart.
     Planning,
     /// The same project as a roadmap.
@@ -234,6 +244,11 @@ const GROUPS: [Group; 6] = [
             Page::Statistical,
             Page::Delivery,
             Page::Shares,
+            Page::Goals,
+            Page::Distributions,
+            Page::Scientific,
+            Page::Directions,
+            Page::ChartBuilder,
         ],
     },
     Group {
@@ -313,6 +328,11 @@ impl Page {
             Page::Capacity => about("capacity", "Capacity", &glyphs::CLOCK, "How full the days, weeks and months of the Project workbench's people are."),
             Page::Pivot => about("pivot", "Pivot table", &glyphs::FILE_TEXT, "5,000 orders totalled by the fields that you put on rows and columns."),
             Page::Shares => about("shares", "Shares and flows", &glyphs::FIT, "What a whole is made of, and where it flows."),
+            Page::Goals => about("goals-and-stages", "Goals and stages", &glyphs::FIT, "How far something is, and where it gets lost."),
+            Page::Distributions => about("distributions", "Distributions", &glyphs::FIT, "How values spread, by group, by share and over time."),
+            Page::Scientific => about("scientific", "Scientific charts", &glyphs::FIT, "Many properties at once, measured fields and thousands of points."),
+            Page::Directions => about("directions", "Directions and mixtures", &glyphs::FIT, "Values around a circle, mixtures of three parts and matched loads."),
+            Page::ChartBuilder => about("chart-builder", "Chart builder", &glyphs::FIT, "A chart from the columns that you choose."),
             Page::Docking => about("docking", "Docking", &shell::INSPECTOR, "Panels in tabs to split, stack, float and move to windows of their own."),
             Page::Documents => about("documents", "Documents", &glyphs::FILE, "A Markdown document with outline, search, charts and plans."),
             Page::Diagrams => about("diagrams", "Diagrams", &glyphs::FILE_CODE, "Mermaid diagrams and a graph of nodes and links to zoom, pan and fit."),
@@ -372,6 +392,11 @@ impl Page {
             Page::Diagrams => "Zoom, pan and a text form for Mermaid diagrams, and a graph whose nodes and links can be selected.",
             Page::Delivery => "Burn-down, burn-up, cumulative flow, cycle time and throughput from the records of a team.",
             Page::Shares => "Treemap, sunburst and Sankey diagram.",
+            Page::Goals => "Gauge, bars against targets, funnel and radar.",
+            Page::Distributions => "Violins, ridgelines, swarms, Marimekko and horizon charts.",
+            Page::Scientific => "Scatter matrix, parallel axes with ranges, contours, spectrogram and hexagons.",
+            Page::Directions => "Polar, ternary and Smith charts that can be read by keyboard and as a table.",
+            Page::ChartBuilder => "The user builds a chart from the columns of a table, without a formula.",
             Page::Board => "A board of cards with limits, moved by pointer, keys or buttons, where the host decides each move.",
             Page::Network => "The tasks of a plan as a network that shows which of them delay the end.",
             Page::Capacity => "How full the days, weeks and months of people and teams are.",
@@ -407,6 +432,7 @@ impl Page {
                 | Page::Network
                 | Page::Capacity
                 | Page::Pivot
+                | Page::ChartBuilder
                 | Page::Docking
                 | Page::Documents
         )

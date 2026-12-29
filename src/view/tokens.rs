@@ -43,7 +43,11 @@ mod planning;
 pub use chart::ChartTokens;
 #[cfg(feature = "special-inputs")]
 pub use codes::CodeTokens;
-#[cfg(any(feature = "charts-network", feature = "planning"))]
+#[cfg(any(
+    feature = "charts-network",
+    feature = "charts-special",
+    feature = "planning"
+))]
 pub(in crate::view) use design::overline;
 pub use design::{
     Breakpoint, Density, Design, Families, FontPurpose, IconRoles, Level, MotionRoles, Scrim,

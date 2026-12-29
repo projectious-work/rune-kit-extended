@@ -6,7 +6,7 @@ use rune_kit_extended::rune_kit::{Callout, Kit};
 use super::pages::Page;
 use super::{
     Gallery, access, approval, charts, delivery, diagrams, entries, inputs, inspector, live_demo,
-    motion, overview, patterns, shares, statistics, versions, video_view,
+    motion, overview, patterns, shares, special, statistics, versions, video_view,
 };
 
 /// One example of a page.
@@ -90,6 +90,32 @@ const SHARES: &[Example] = &[
     example("sunburst", "Sunburst", shares::spending_chart::<1>),
     example("sankey", "Sankey diagram", shares::flow),
 ];
+const GOALS: &[Example] = &[
+    example("gauge", "Gauge", special::chart::<0>),
+    example("goals", "Values against targets", special::chart::<1>),
+    example("funnel", "Funnel", special::chart::<2>),
+    example("radar", "Radar", special::chart::<3>),
+];
+const DISTRIBUTIONS: &[Example] = &[
+    example("violins", "Violins", special::chart::<4>),
+    example("ridgelines", "Ridgelines", special::chart::<5>),
+    example("swarm", "Swarm", special::chart::<6>),
+    example("marimekko", "Marimekko", special::chart::<7>),
+    example("horizon", "Horizon", special::chart::<8>),
+];
+const SCIENTIFIC: &[Example] = &[
+    example("matrix", "Scatter matrix", special::chart::<9>),
+    example("parallel", "Parallel axes", special::chart::<10>),
+    example("contours", "Contours", special::chart::<11>),
+    example("spectrogram", "Spectrogram", special::chart::<12>),
+    example("hexagons", "Hexagons", special::chart::<13>),
+];
+const DIRECTIONS: &[Example] = &[
+    example("wind", "Wind", special::chart::<14>),
+    example("antennas", "Antennas", special::chart::<15>),
+    example("soils", "Ternary diagram", special::chart::<16>),
+    example("matching", "Smith chart", special::chart::<17>),
+];
 const PROPERTIES: &[Example] = &[example("inspector", "Property inspector", inspector::view)];
 const NAVIGATION: &[Example] = &[
     example("breadcrumbs", "Breadcrumbs", patterns::breadcrumbs),
@@ -151,6 +177,10 @@ pub fn examples(page: Page) -> &'static [Example] {
         Page::Statistical => STATISTICAL,
         Page::Delivery => DELIVERY,
         Page::Shares => SHARES,
+        Page::Goals => GOALS,
+        Page::Distributions => DISTRIBUTIONS,
+        Page::Scientific => SCIENTIFIC,
+        Page::Directions => DIRECTIONS,
         Page::Diagrams => DIAGRAMS,
         Page::Overview => OVERVIEW,
         Page::Video => VIDEO,
