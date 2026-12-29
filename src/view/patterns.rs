@@ -2,8 +2,8 @@
 //! (`navigation-and-states`), forms (`forms-and-validation`), the command palette
 //! (`command-palette`), the property inspector (`property-inspector`), the version history
 //! (`version-history`), the overview of accesses (`access-overview`), the Kanban board
-//! (`kanban-board`) and the inputs for numbers, tags, two
-//! lists, trees and files (`advanced-inputs`).
+//! (`kanban-board`), the inputs for numbers, tags, two lists, trees and files (`advanced-inputs`)
+//! and the approval of agent actions (`action-approval`).
 //!
 //! The components hold no state: the host passes the page, the path, the steps or the form and
 //! applies or ignores what the handler reports.
@@ -13,6 +13,7 @@ use std::rc::Rc;
 use rune::{Tx, TxHandler};
 
 mod access;
+mod action_approval;
 mod banner;
 mod breadcrumbs;
 mod command_palette;
@@ -36,6 +37,9 @@ mod transfer_list;
 mod tree_picker;
 
 pub use access::{Access, AccessList, AccessState, AccessSummary};
+#[cfg(feature = "stories")]
+pub(super) use action_approval::story_approval;
+pub use action_approval::{ActionApproval, ActionDecision, ApprovalState};
 pub use breadcrumbs::{BreadcrumbEvent, Breadcrumbs, Crumb};
 pub use command_palette::{
     Command, CommandPalette, CommandPaletteEvent, CommandPaletteState, rank,

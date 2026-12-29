@@ -5,6 +5,7 @@
 #![cfg_attr(test, allow(dead_code, unused_imports))]
 
 mod access;
+mod approval;
 mod bench_analytics;
 mod bench_project;
 mod bench_report;

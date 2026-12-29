@@ -28,6 +28,8 @@ pub enum Page {
     Commands,
     /// Data states, connection and session notices.
     States,
+    /// What an agent wants to do.
+    Approvals,
     /// The versions of a document and of a record.
     Versions,
     /// The data grid with 10,000 orders.
@@ -96,7 +98,7 @@ const SCENES: Page = Page::Planned(&Planned {
 });
 
 /// Every page, in the order of `page`.
-pub const PAGES: [Page; 34] = [
+pub const PAGES: [Page; 35] = [
     Page::Start,
     Page::Customers,
     Page::Analytics,
@@ -107,6 +109,7 @@ pub const PAGES: [Page; 34] = [
     Page::Navigation,
     Page::Commands,
     Page::States,
+    Page::Approvals,
     Page::Versions,
     Page::DataGrid,
     Page::RemoteGrid,
@@ -165,6 +168,7 @@ pub const GROUPS: [Group; 6] = [
             Page::Navigation,
             Page::Commands,
             Page::States,
+            Page::Approvals,
             Page::Versions,
         ],
     },
@@ -248,6 +252,7 @@ impl Page {
             Page::Navigation => about("navigation", "Navigation", &glyphs::ARROW_RIGHT, "Ways through a path, through steps and through long lists."),
             Page::Commands => about("commands", "Command palette", &glyphs::KEYBOARD, "Every command in one searchable list."),
             Page::States => about("states", "States and notices", &glyphs::WARNING, "What a view says while data are missing or changes are not saved."),
+            Page::Approvals => about("approvals", "Agent actions", &glyphs::EYE, "What an agent wants to do, to read and approve before it runs."),
             Page::Versions => about("versions", "Version history", &glyphs::CLOCK, "Earlier versions of a document or record, to compare and restore."),
             Page::DataGrid => about("data-grid", "Local data grid", &glyphs::FILE_TEXT, "10,000 orders to sort, filter, group, edit and export."),
             Page::RemoteGrid => about("data-grid-remote", "Remote data grid", &glyphs::FOLDER_OPEN, "100,000 orders that arrive in blocks when the server answers."),
@@ -304,6 +309,7 @@ impl Page {
             Page::Navigation => "Breadcrumbs, a stepper and pagination.",
             Page::Commands => "A searchable palette of every command, with its shortcuts.",
             Page::States => "One look for loading, empty, failed, unsaved, conflicting and signed-out states.",
+            Page::Approvals => "The user reads exactly what an agent wants to do and approves it, action by action.",
             Page::Versions => "Rune compares two texts; the version history adds the list of versions, the comparison of records and the question before one is restored.",
             Page::DataGrid => "Filter, group, total, edit, paste and export, on top of a table.",
             Page::RemoteGrid => "Rows that load in blocks from a server and never show an outdated answer.",
