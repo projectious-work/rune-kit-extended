@@ -11,10 +11,14 @@ use crate::model::time::Weekday;
 mod german;
 #[cfg(feature = "patterns")]
 mod inputs;
+#[cfg(feature = "workbench")]
+mod workbench;
 
 pub use german::{german, german_label};
 #[cfg(feature = "patterns")]
 pub use inputs::{DateStyle, InputMessages};
+#[cfg(feature = "workbench")]
+pub use workbench::WorkbenchMessages;
 
 /// Makes [`Messages`] from a table: the description of each text, its field and its English
 /// default stand together, so that none can be forgotten.

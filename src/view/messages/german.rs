@@ -8,11 +8,15 @@ use rune_kit::Kit;
 #[cfg(any(feature = "patterns", feature = "planning"))]
 use super::Locale;
 use super::Messages;
+#[cfg(feature = "workbench")]
+use super::WorkbenchMessages;
 #[cfg(feature = "patterns")]
 use super::{DateStyle, InputMessages};
 
 mod labels;
 mod library;
+#[cfg(feature = "workbench")]
+mod workbench;
 
 pub use labels::german_label;
 
@@ -53,5 +57,7 @@ pub fn german(kit: Kit) -> Kit {
     let kit = kit
         .with_ext(InputMessages::german())
         .with_ext(DateStyle::german());
+    #[cfg(feature = "workbench")]
+    let kit = kit.with_ext(WorkbenchMessages::german());
     kit
 }

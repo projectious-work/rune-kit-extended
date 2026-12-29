@@ -1,6 +1,11 @@
 //! Tests of `german-texts@v1`: every text of the library exists in German, says the same, and
 //! reaches the components.
-#![cfg(all(feature = "stories", feature = "special-inputs", feature = "planning"))]
+#![cfg(all(
+    feature = "stories",
+    feature = "special-inputs",
+    feature = "planning",
+    feature = "workbench"
+))]
 #![allow(clippy::unwrap_used, reason = "a failed test step stops the test")]
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -8,7 +13,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use rune::{Cx, El, Env, Label, Runtime};
 use rune_kit_extended::rune_kit::Kit;
 use rune_kit_extended::view::messages::{
-    DateStyle, InputMessages, Locale, Messages, german, german_label,
+    DateStyle, InputMessages, Locale, Messages, WorkbenchMessages, german, german_label,
 };
 use rune_kit_extended::view::stories::{Story, stories};
 use serde_json::Value;
@@ -26,7 +31,7 @@ fn fields(debug: &str) -> BTreeMap<String, String> {
 }
 
 /// The English and the German texts of every type.
-fn tables() -> [(BTreeMap<String, String>, BTreeMap<String, String>); 2] {
+fn tables() -> [(BTreeMap<String, String>, BTreeMap<String, String>); 3] {
     let of = |english: String, german: String| (fields(&english), fields(&german));
     [
         of(
@@ -36,6 +41,10 @@ fn tables() -> [(BTreeMap<String, String>, BTreeMap<String, String>); 2] {
         of(
             format!("{:#?}", InputMessages::default()),
             format!("{:#?}", InputMessages::german()),
+        ),
+        of(
+            format!("{:#?}", WorkbenchMessages::default()),
+            format!("{:#?}", WorkbenchMessages::german()),
         ),
     ]
 }
