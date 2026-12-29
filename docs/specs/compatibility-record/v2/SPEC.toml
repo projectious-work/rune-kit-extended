@@ -1,7 +1,7 @@
 slug = "compatibility-record"
 kind = "feature"
 version = 2
-status = "draft"
+status = "frozen"
 supersedes = "compatibility-record@v1"
 basis = ["rune-kit-extended-architecture@v5"]
 roadmap = ["F-36"]

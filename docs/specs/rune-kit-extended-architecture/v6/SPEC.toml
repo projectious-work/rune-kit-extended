@@ -1,7 +1,7 @@
 slug = "rune-kit-extended-architecture"
 kind = "architecture"
 version = 6
-status = "draft"
+status = "frozen"
 supersedes = "rune-kit-extended-architecture@v5"
 basis = ["rune-kit-extended@v4"]
 roadmap = ["F-65"]
