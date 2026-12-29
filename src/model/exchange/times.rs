@@ -66,3 +66,24 @@ pub(super) fn after_day(calendar: &WorkCalendar, wall: i64) -> Option<i64> {
         (rest == ends_of(calendar, day)[1]).then_some(day + 1)
     }
 }
+
+/// The last day of a time by which something is over, and whether that is all the time says. A
+/// midnight belongs to the day that it begins, for which other programs write it, unless the day
+/// before is worked on until then.
+pub(super) fn last_day(calendar: &WorkCalendar, wall: i64) -> (i64, bool) {
+    let day = wall.div_euclid(DAY_MS);
+    if wall.rem_euclid(DAY_MS) == 0 {
+        let late = ends_of(calendar, day - 1)[1] == DAY_MS;
+        return (day - i64::from(late), true);
+    }
+    let whole = starts_day(calendar, wall) || after_day(calendar, wall).is_some();
+    (day, whole)
+}
+
+/// The day at which a time stands that is the end of one day of work or the start of another.
+pub(super) fn border(calendar: &WorkCalendar, wall: i64) -> Option<i64> {
+    if starts_day(calendar, wall) {
+        return Some(wall.div_euclid(DAY_MS));
+    }
+    after_day(calendar, wall)
+}

@@ -4,13 +4,15 @@ use std::collections::{HashMap, HashSet};
 
 use roxmltree::{Document, Node, ParsingOptions};
 
-use super::times::{after_day, read_clock, read_time, starts_day};
+use super::detail::{Run, pauses, with_rules};
+use super::times::{after_day, border, read_clock, read_time, starts_day};
 use super::{
     ExchangeError, ExchangeLimits, HOURS, LossKind, Losses, MOST_LEVELS, ReadProject, guard,
 };
 use crate::model::base::{Id, ModelError};
 use crate::model::plan::{
-    Assignment, Baseline, Dependency, DependencyKind, Plan, Planned, Resource, Task,
+    Assignment, Baseline, Dependency, DependencyKind, MOST_PAUSES, Plan, Planned, Resource, Task,
+    Timing,
 };
 use crate::model::time::{DAY_MS, Date, Instant, Weekday, WorkCalendar, WorkInterval, Zone};
 
@@ -24,12 +26,12 @@ const MOST_EXCEPTIONS: usize = 500_000;
 const MOST_COPIED: usize = 1_000_000;
 
 /// The child element with this name, whatever its namespace: older files have another one.
-fn child<'a, 'b>(node: Node<'a, 'b>, name: &str) -> Option<Node<'a, 'b>> {
+pub(super) fn child<'a, 'b>(node: Node<'a, 'b>, name: &str) -> Option<Node<'a, 'b>> {
     node.children()
         .find(|c| c.is_element() && c.tag_name().name() == name)
 }
 
-fn children<'a, 'b: 'a>(
+pub(super) fn children<'a, 'b: 'a>(
     node: Option<Node<'a, 'b>>,
     name: &'static str,
 ) -> impl Iterator<Item = Node<'a, 'b>> {
@@ -37,12 +39,12 @@ fn children<'a, 'b: 'a>(
     all.filter(move |c| c.is_element() && c.tag_name().name() == name)
 }
 
-fn value<'a>(node: Node<'a, '_>, name: &str) -> Option<&'a str> {
+pub(super) fn value<'a>(node: Node<'a, '_>, name: &str) -> Option<&'a str> {
     let text = child(node, name)?.text()?.trim();
     (!text.is_empty()).then_some(text)
 }
 
-fn number(node: Node<'_, '_>, name: &str) -> Option<i64> {
+pub(super) fn number(node: Node<'_, '_>, name: &str) -> Option<i64> {
     value(node, name)?.parse().ok()
 }
 
@@ -109,9 +111,12 @@ pub fn read_project(
             .filter(|m| (1..=1440).contains(m))
             .unwrap_or(480),
         calendars: HashMap::new(),
+        pauses: HashMap::new(),
     };
     reader.calendars = reader.read_calendars();
     let calendar = reader.calendar(number(project, "CalendarUID"));
+    let known = |uid| reader.calendars.get(&uid).map(|known| &known.calendar);
+    reader.pauses = pauses(project, &calendar, known);
     let (tasks, baseline) = reader.tasks(&calendar)?;
     let links = reader.links(&tasks)?;
     let plan = Plan::new(tasks, links)?;
@@ -133,6 +138,8 @@ struct Reader<'a, 'b> {
     losses: Losses,
     minutes_per_day: i64,
     calendars: HashMap<i64, Known>,
+    /// The pauses of the tasks that have some; `None` where they could not be found out.
+    pauses: HashMap<i64, Option<Vec<Run>>>,
 }
 
 /// A calendar and how many exceptions it has.
@@ -328,7 +335,9 @@ impl<'a, 'b: 'a> Reader<'a, 'b> {
                 above.truncate(MOST_LEVELS - 1);
                 self.losses.add(LossKind::Depth, Some(&id));
             }
-            let mut task = self.task(node, &id, calendar);
+            let task = self.task(node, &id, calendar);
+            let task = self.paused(task, node, uid, calendar);
+            let mut task = with_rules(task, node, calendar, &mut self.losses);
             if let Some((_, parent)) = above.last() {
                 task = task.parent(parent.clone());
             }
@@ -351,12 +360,6 @@ impl<'a, 'b: 'a> Reader<'a, 'b> {
     fn left_out(&mut self, node: Node<'_, '_>, id: &Id) {
         let costs = ["FixedCost", "Cost", "ActualCost"];
         let losses = [
-            // "As soon as possible" is no rule.
-            (
-                LossKind::Constraint,
-                number(node, "ConstraintType").is_some_and(|t| t > 0),
-            ),
-            (LossKind::Deadline, value(node, "Deadline").is_some()),
             (
                 LossKind::Cost,
                 costs
@@ -411,6 +414,47 @@ impl<'a, 'b: 'a> Reader<'a, 'b> {
                 Task::group(id.clone(), title)
             }
         }
+    }
+
+    /// The task with its pauses. One of days whose pauses are none of whole days becomes one with
+    /// times.
+    fn paused(
+        &mut self,
+        task: Task,
+        node: Node<'_, '_>,
+        uid: i64,
+        calendar: &WorkCalendar,
+    ) -> Task {
+        let Some(pauses) = self.pauses.remove(&uid) else {
+            return task;
+        };
+        let found = pauses
+            .filter(|all| all.len() <= MOST_PAUSES)
+            .and_then(|all| {
+                let of_days = |all| days_paused(&task, all, calendar);
+                of_days(&all).or_else(|| self.times_paused(&task, node, &all))
+            });
+        found.unwrap_or_else(|| {
+            self.losses.add(LossKind::Pause, Some(task.id()));
+            task
+        })
+    }
+
+    /// The task with its times as the file says them: those of whole days need not be the hours of
+    /// the calendar.
+    fn times_paused(&self, task: &Task, node: Node<'_, '_>, pauses: &[Run]) -> Option<Task> {
+        task.timing()?;
+        let time = |name| self.instant(read_time(value(node, name)?)?);
+        let (start, end) = (time("Start")?, time("Finish")?);
+        let all = pauses
+            .iter()
+            .map(|&[from, to]| Some([self.instant(from)?, self.instant(to)?]))
+            .collect::<Option<Vec<_>>>()?;
+        within([start, end], &all).then_some(())?;
+        let pauses = all
+            .into_iter()
+            .map(|[start, end]| Timing::Times { start, end });
+        Some(Task::timed(task.id().clone(), task.title(), start, end).pauses(pauses))
     }
 
     /// The first day and the day after the last one of a time that takes whole days.
@@ -588,6 +632,30 @@ impl<'a, 'b: 'a> Reader<'a, 'b> {
         }
         plan.with_resources(out, assignments)
     }
+}
+
+/// Whether the pauses stand within the time in order, with work around each of them.
+fn within<T: PartialOrd + Copy>([start, end]: [T; 2], pauses: &[[T; 2]]) -> bool {
+    let all: Vec<T> = [start]
+        .into_iter()
+        .chain(pauses.iter().flatten().copied())
+        .chain([end])
+        .collect();
+    all.is_sorted_by(|a, b| a < b)
+}
+
+/// A task of days with pauses of whole days, if they are that.
+fn days_paused(task: &Task, pauses: &[Run], calendar: &WorkCalendar) -> Option<Task> {
+    let Some(Timing::Days { start, end }) = task.timing() else {
+        return None;
+    };
+    let day = |wall| Date::from_day_number(border(calendar, wall)?);
+    let all = pauses
+        .iter()
+        .map(|&[from, to]| Some([day(from)?, day(to)?]))
+        .collect::<Option<Vec<_>>>()?;
+    let pauses = all.iter().map(|&[start, end]| Timing::Days { start, end });
+    within([start, end], &all).then(|| task.clone().pauses(pauses))
 }
 
 /// Which of the links close a circle, so that the others form none: those to a task from which a
