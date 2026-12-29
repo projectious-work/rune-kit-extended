@@ -278,8 +278,8 @@ depends_on = ["model.base", "view.tokens", "view.messages", "view.patterns"]
 [[module]]
 id = "view.map"
 provides = ["MapView", "MapState", "MapEvent"]
-depends_on = ["model.base", "model.time", "model.plot", "model.map", "view.tokens", "view.messages", "view.render", "view.patterns"]
-optional_depends_on = ["model.chart", "view.charts", "view.export"]
+depends_on = ["model.base", "model.time", "model.plot", "model.chart", "model.map", "view.tokens", "view.messages", "view.render", "view.patterns", "view.charts"]
+optional_depends_on = ["view.export"]
 
 [[module]]
 id = "view.schedule"
@@ -444,6 +444,7 @@ name = "maps"
 enables = ["charts-core"]
 modules = ["model.map", "view.map"]
 rune_kit_features = []
+dependencies = ["serde_json"]
 
 [[feature]]
 name = "scheduling"
