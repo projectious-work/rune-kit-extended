@@ -21,7 +21,7 @@
 4. A source above each limit gives `limit_exceeded`, and the old document stays (`DOC-001`). With `diagrams`, so does a
    Mermaid fence above `diagram_bytes`, also inside a list or a quote; a longer block of other code is drawn (`DOC-007`).
 5. A document with a paragraph above `paragraph_effort` is refused with that name, and the old document stays; a paragraph of
-   10,000 characters of ordinary text is drawn (`DOC-008`).
+   5,000 characters in any script is drawn (`DOC-008`).
 
 ## J4 States
 

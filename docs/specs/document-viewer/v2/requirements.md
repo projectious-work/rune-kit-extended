@@ -24,7 +24,7 @@ place that search finds, **current match** the one that next and previous move.
 - **DOC-008** Setting a source SHALL refuse a document with a paragraph, heading, table cell or image description whose layout or
   search for web addresses costs far more than its length, with `limit_exceeded` and the limit name `paragraph_effort`, and keep
   the old document. This limit is fixed. The effort grows with the length of a paragraph and the number of its joined signs, marks
-  and styles, and with the length and marks of a line of code; ordinary text of 10,000 characters in one paragraph stays below it.
+  and styles, and with the length and marks of a line of code; text of 5,000 characters in any script in one paragraph stays below it.
   A string of a data block is refused by the same measure.
 - **DOC-006** The source is the only committed state of `DocumentState` (`RKA-065`). Query, current match, marked
   heading and scroll position are transient; no event reports them.
