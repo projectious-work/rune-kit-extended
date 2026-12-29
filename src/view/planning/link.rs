@@ -11,7 +11,7 @@ use super::text::{Dates, row_name};
 use crate::model::base::Id;
 use crate::model::plot::PlotInput;
 use crate::model::time::{DAY_MS, Date};
-use crate::view::messages::Messages;
+use crate::view::messages::{GanttDetailMessages, Messages};
 
 pub(super) type Handler<S> = Rc<dyn Fn(&mut S, GanttEvent, &mut Tx)>;
 /// Finds the state of a Gantt view in the host's state, also one inside another state.
@@ -41,6 +41,7 @@ pub(super) struct Link<S> {
     pub(super) locked: Rc<BTreeSet<Id>>,
     /// The texts of the `Kit` of the last build, for what the handlers say.
     pub(super) messages: Rc<Messages>,
+    pub(super) details: Rc<GanttDetailMessages>,
 }
 
 impl<S> Clone for Link<S> {
@@ -59,6 +60,7 @@ impl<S> Clone for Link<S> {
             editable: self.editable,
             locked: self.locked.clone(),
             messages: self.messages.clone(),
+            details: self.details.clone(),
         }
     }
 }
@@ -105,6 +107,13 @@ impl<S: 'static> Link<S> {
         self.send(s, GanttEvent::BaselineShown(shown), tx);
         if after != before {
             self.send(s, GanttEvent::ViewportChanged(after), tx);
+        }
+    }
+
+    /// Shows or hides the critical path, as the button of the toolbar does.
+    pub(super) fn critical(&self, s: &mut S, shown: bool, tx: &mut Tx) {
+        if self.state(s).set_critical_shown(shown) {
+            self.send(s, GanttEvent::CriticalShown(shown), tx);
         }
     }
 

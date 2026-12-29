@@ -4,6 +4,7 @@
 use std::collections::BTreeSet;
 
 use super::edit::{Draft, Grab, Notice, PlanProposal};
+use super::slack::Shown;
 use crate::model::base::Id;
 use crate::model::plan::{Baseline, Plan, Scheduled};
 use crate::model::plot::{Axis, IntervalItem, Layer, PlotInput, PlotState, Viewport, Window};
@@ -77,6 +78,8 @@ pub enum GanttEvent {
     Zoomed(Zoom),
     /// The user showed or hid the baseline.
     BaselineShown(bool),
+    /// The user showed or hid the critical path.
+    CriticalShown(bool),
     /// Another part of the time or of the rows is shown.
     ViewportChanged(Viewport),
     /// The user asked for a task, with Enter.
@@ -110,6 +113,8 @@ pub struct GanttState {
     /// The planned time of each task; empty without a baseline.
     planned: Vec<Option<Scheduled>>,
     baseline_hidden: bool,
+    /// The critical path of the plan, while the host gives rules for it.
+    pub(super) slack: Option<Shown>,
     /// Whether the running drag moved anything; `None` without a drag.
     pub(super) dragged: Option<bool>,
     /// What was shown when the thumb was taken.
@@ -156,6 +161,7 @@ impl GanttState {
             baseline: None,
             planned: Vec::new(),
             baseline_hidden: false,
+            slack: None,
             dragged: None,
             thumb_from: None,
             draft: None,
@@ -175,6 +181,7 @@ impl GanttState {
         self.schedule = plan.schedule(&self.zone);
         self.plan = plan;
         self.place_baseline();
+        self.find_slack();
         let plan = &self.plan;
         self.folded.retain(|id| {
             plan.position(id)

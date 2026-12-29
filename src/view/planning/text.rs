@@ -2,6 +2,7 @@
 
 use std::rc::Rc;
 
+use super::slack::slack_text;
 use super::state::GanttState;
 use crate::model::plan::{DependencyKind, Kind, Scheduled, deviation, plan_days};
 use crate::model::time::{DAY_MS, Date};
@@ -164,7 +165,8 @@ pub(super) fn row_name(
     );
     let pending = pending.then(|| messages.gantt_pending.clone());
     let planned = planned(state, at, messages, dates);
-    for more in [depends(state, at, messages), planned, pending]
+    let slack = state.shown_slack(at).map(|s| slack_text(s, messages));
+    for more in [depends(state, at, messages), planned, slack, pending]
         .into_iter()
         .flatten()
     {

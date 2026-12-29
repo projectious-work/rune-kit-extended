@@ -25,8 +25,9 @@ pub(super) struct Paints {
     hover: Color,
     annotation: Color,
     preview: Color,
-    /// Non-working time, summary, milestone, open part, dependency, today and pending.
-    plan: [Color; 8],
+    /// Non-working time, summary, milestone, open part, dependency, today, pending, the
+    /// planned dates and what is critical.
+    plan: [Color; 9],
 }
 
 fn faded(color: Color, share: f32) -> Color {
@@ -58,6 +59,7 @@ impl Paints {
                 planning.today,
                 planning.pending,
                 planning.baseline,
+                planning.conflict,
             ],
         }
     }
@@ -89,14 +91,15 @@ impl Paints {
             PaintRole::Today => self.plan[5],
             PaintRole::Pending => self.plan[6],
             PaintRole::Baseline => self.plan[7],
+            PaintRole::Critical => self.plan[8],
         }
     }
 
     /// The colors as bits: what makes a cached drawing stale besides its primitives. The faded
     /// colors follow from the others.
-    pub(super) fn bits(&self) -> [[u32; 4]; 23] {
+    pub(super) fn bits(&self) -> [[u32; 4]; 24] {
         let [s0, s1, s2, s3, s4] = self.series;
-        let [p0, p1, p2, p3, p4, p5, p6, p7] = self.plan;
+        let [p0, p1, p2, p3, p4, p5, p6, p7, p8] = self.plan;
         [
             self.background,
             self.grid,
@@ -121,6 +124,7 @@ impl Paints {
             p5,
             p6,
             p7,
+            p8,
         ]
         .map(|c| [c.r, c.g, c.b, c.a].map(f32::to_bits))
     }

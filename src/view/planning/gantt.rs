@@ -14,7 +14,7 @@ use super::text::{Dates, summary};
 use crate::model::base::{Id, Loadable};
 use crate::model::plan::{Frame, Look, baseline_marks, draw};
 use crate::model::time::Date;
-use crate::view::messages::{Locale, Messages};
+use crate::view::messages::{GanttDetailMessages, Locale, Messages, fill};
 use crate::view::patterns::loadable;
 use crate::view::render::{plan_input, plan_picture};
 use crate::view::tokens::{Density, PlanningTokens, measures};
@@ -93,6 +93,7 @@ impl<S: 'static> GanttView<S> {
                 editable: false,
                 locked: Rc::default(),
                 messages: Rc::default(),
+                details: Rc::default(),
             },
             data: Loadable::Ready(()),
             tree: TREE,
@@ -177,6 +178,7 @@ impl<S: 'static> GanttView<S> {
         self.link.row = measures(kit).size.row;
         self.link.bar_height = kit.ext::<PlanningTokens>().bar_height;
         self.link.messages = Rc::new(kit.ext::<Messages>().into_owned());
+        self.link.details = Rc::new(kit.ext::<GanttDetailMessages>().into_owned());
         self.link.first_day = kit.ext::<Locale>().first_day_of_week as u8;
         let proposed = state.proposals().iter().flat_map(|p| p.change.tasks());
         let mut pending: BTreeSet<Id> = proposed.cloned().collect();
@@ -204,6 +206,7 @@ impl<S: 'static> GanttView<S> {
             .pb(layout.ring())
             .child(toolbar)
             .children((ready && self.link.editable).then(|| bar::edit_line(&self.link, state, kit)))
+            .children(parts::no_critical(&self.link, state, kit))
             .children(bar::notice(&self.link, state, kit))
             .children(body);
         match self.link.fit {
@@ -268,7 +271,12 @@ impl<S: 'static> GanttView<S> {
     }
 
     fn description(&self, state: &GanttState, messages: &Messages) -> String {
-        let plan = summary(state, messages, &self.link.dates);
+        let mut plan = summary(state, messages, &self.link.dates);
+        if let Some(marks) = state.critical_marks() {
+            let count = marks.tasks.len().to_string();
+            let count = fill(&self.link.details.critical_count, &[("count", &count)]);
+            plan = format!("{plan}, {count}");
+        }
         if self.link.editable {
             format!("{plan}. {}", messages.gantt_edit_keys)
         } else {
@@ -284,6 +292,8 @@ impl<S: 'static> GanttView<S> {
             today: self.link.today,
             current: state.current_row(),
             pending: &self.link.pending,
+            critical: state.critical_marks(),
+            latest: state.latest(),
         };
         let mut shapes = draw(
             state.plan(),

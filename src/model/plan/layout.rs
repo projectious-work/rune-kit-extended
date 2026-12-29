@@ -2,7 +2,7 @@
 
 use std::collections::BTreeSet;
 
-use super::{DependencyKind, Kind, Plan, Scheduled};
+use super::{Critical, DependencyKind, Kind, Plan, Scheduled};
 use crate::model::base::Id;
 use crate::model::plot::{MarkerShape, PaintRole, Primitive, Span, StrokePattern};
 use crate::model::time::{DAY_MS, Date, Unit, WorkCalendar, ticks, ticks_from};
@@ -17,6 +17,8 @@ const STUB: f32 = 8.0;
 const ARROW: f32 = 4.0;
 /// The least width of a day on which non-working days are shaded.
 const LEAST_DAY: f32 = 6.0;
+/// Half the height of the stop at the end of the room of a task.
+const SLACK_STOP: f32 = 4.0;
 /// Positions stay within this, so that values far outside the window remain drawable.
 const FARTHEST: f64 = 100_000.0;
 
@@ -84,6 +86,11 @@ pub struct Look<'a> {
     pub current: Option<usize>,
     /// Tasks with an outline.
     pub pending: &'a BTreeSet<Id>,
+    /// Tasks and dependencies that delay the end.
+    pub critical: Option<&'a Critical>,
+    /// By the position of the task, the wall-clock time at which it must be finished so that the
+    /// end does not move; a line shows the room up to it. Empty for none.
+    pub latest: &'a [Option<i64>],
 }
 
 /// The shapes of the shown part, in their order: ground, dependency lines, tasks, today.
@@ -99,12 +106,19 @@ pub fn draw(
     let mut out = Vec::new();
     let shown = frame.rows(rows.len());
     ground(frame, look, &mut out);
-    dependencies(plan, schedule, row_of, &shown, frame, &mut out);
+    dependencies(plan, schedule, row_of, &shown, frame, look, &mut out);
     for row in shown {
         let Some(&at) = rows.get(row) else { continue };
-        let pending = look.pending.contains(plan.tasks()[at].id());
+        let id = plan.tasks()[at].id();
+        let marked = Marked {
+            pending: look.pending.contains(id),
+            critical: look.critical.is_some_and(|c| c.tasks.contains(id)),
+        };
         if let Some(task) = schedule.get(at) {
-            mark(task, frame.y(row), pending, frame, &mut out);
+            if let Some(latest) = look.latest.get(at).copied().flatten() {
+                slack(task, latest, frame.y(row), frame, &mut out);
+            }
+            mark(task, frame.y(row), marked, frame, &mut out);
         }
     }
     if let Some(day) = look.today {
@@ -182,8 +196,37 @@ pub fn ends(task: &Scheduled, frame: &Frame) -> Option<[f32; 2]> {
     })
 }
 
+/// How the mark of a task stands out.
+#[derive(Clone, Copy)]
+struct Marked {
+    pending: bool,
+    critical: bool,
+}
+
+/// The room of a task up to the time at which it must be finished: a dotted line from its end and
+/// a stop.
+fn slack(task: &Scheduled, latest: i64, top: f32, frame: &Frame, out: &mut Vec<Primitive>) {
+    let (Some([_, from]), Some(span)) = (ends(task, frame), task.span) else {
+        return;
+    };
+    let to = frame.x(latest);
+    if latest <= span.end_ms || to - from < 2.0 * SLACK_STOP || to < 0.0 || from > frame.width {
+        return;
+    }
+    let middle = top + frame.row_height / 2.0;
+    out.push(Primitive::Polyline {
+        // A line far outside would be cut into very many dots.
+        points: vec![[from.max(0.0), middle], [to.min(frame.width), middle]],
+        width: 1.5,
+        pattern: StrokePattern::Dotted,
+        role: PaintRole::Dependency,
+    });
+    let stop = vec![[to, middle - SLACK_STOP], [to, middle + SLACK_STOP]];
+    out.push(line(stop, 1.5, PaintRole::Dependency));
+}
+
 /// The mark of one task in the row whose top is `top`.
-fn mark(task: &Scheduled, top: f32, pending: bool, frame: &Frame, out: &mut Vec<Primitive>) {
+fn mark(task: &Scheduled, top: f32, marked: Marked, frame: &Frame, out: &mut Vec<Primitive>) {
     let (Some([left, right]), Some(Span { start_ms, .. })) = (ends(task, frame), task.span) else {
         return;
     };
@@ -194,12 +237,19 @@ fn mark(task: &Scheduled, top: f32, pending: bool, frame: &Frame, out: &mut Vec<
     let width = (right - left).max(2.0);
     let height = frame.bar_height;
     let done = task.progress as f32;
+    let role = |usual| {
+        if marked.critical {
+            PaintRole::Critical
+        } else {
+            usual
+        }
+    };
     match task.kind {
         Kind::Milestone => out.push(Primitive::Marker {
             at: [frame.x(start_ms), middle],
             size: height - 2.0,
             shape: MarkerShape::Diamond,
-            role: PaintRole::Milestone,
+            role: role(PaintRole::Milestone),
         }),
         Kind::Summary => summary(left, width, middle, done, out),
         Kind::Task | Kind::Unscheduled => {
@@ -208,12 +258,12 @@ fn mark(task: &Scheduled, top: f32, pending: bool, frame: &Frame, out: &mut Vec<
                 middle - height / 2.0,
                 width,
                 height,
-                PaintRole::Task,
+                role(PaintRole::Task),
             ));
             open(left, width, middle - OPEN / 2.0, OPEN, done, out);
         }
     }
-    if pending {
+    if marked.pending {
         let (x0, x1) = (left - 2.0, left + width + 2.0);
         let (y0, y1) = (middle - height / 2.0 - 3.0, middle + height / 2.0 + 3.0);
         out.push(Primitive::Polyline {
@@ -323,8 +373,11 @@ fn dependencies(
     row_of: &[Option<usize>],
     shown: &std::ops::Range<usize>,
     frame: &Frame,
+    look: &Look<'_>,
     out: &mut Vec<Primitive>,
 ) {
+    // Critical lines come last, so that no other line covers them.
+    let mut above = Vec::new();
     let row = |task: usize| row_of.get(task).copied().flatten();
     for (dependency, &[from, to]) in plan.dependencies().iter().zip(plan.links()) {
         let (Some(a), Some(b)) = (row(from), row(to)) else {
@@ -342,11 +395,21 @@ fn dependencies(
             continue;
         }
         let Some(&end) = points.last() else { continue };
-        out.push(line(points, 1.5, PaintRole::Dependency));
+        let critical = look
+            .critical
+            .is_some_and(|c| c.links.contains(dependency.id()));
+        // Wider too, so that it shows without color.
+        let (width, role, out) = if critical {
+            (2.5, PaintRole::Critical, &mut above)
+        } else {
+            (1.5, PaintRole::Dependency, &mut *out)
+        };
+        out.push(line(points, width, role));
         let back = end[0] + arrives * ARROW;
         let head = vec![[back, end[1] - ARROW], end, [back, end[1] + ARROW]];
-        out.push(line(head, 1.5, PaintRole::Dependency));
+        out.push(line(head, width, role));
     }
+    out.append(&mut above);
 }
 
 #[cfg(test)]

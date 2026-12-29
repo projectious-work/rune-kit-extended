@@ -46,6 +46,8 @@ pub enum PaintRole {
     Pending,
     /// The planned dates of a task.
     Baseline,
+    /// A task or a line between tasks that delays the end, or that breaks a rule of the plan.
+    Critical,
 }
 
 /// How a line is drawn, so that series differ by more than color (`RKA-040`).

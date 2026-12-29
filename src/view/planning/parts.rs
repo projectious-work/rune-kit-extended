@@ -1,7 +1,7 @@
 //! The parts of the view: toolbar, column and calendar headers, tree rows and the thumb.
 
-use rune::{El, TxHandler, col, el, row, text};
-use rune_kit::{Button, ButtonVariant, ControlSize, Kit};
+use rune::{El, TxHandler, col, el, icon, row, text};
+use rune_kit::{Button, ButtonVariant, ControlSize, Kit, glyphs};
 
 use super::link::Link;
 use super::state::{GanttState, Zoom};
@@ -51,8 +51,8 @@ pub(super) fn button<S: 'static>(
     button.build(kit).key(key)
 }
 
-/// The zoom levels, "go to task", where the host gives today "today" and, with a baseline, the
-/// switch that shows it.
+/// The zoom levels, "go to task", where the host gives today "today" and, with a baseline or rules
+/// for the critical path, the switches that show them.
 pub(super) fn toolbar<S: 'static>(link: &Link<S>, state: &GanttState, kit: &Kit, live: bool) -> El {
     let messages = kit.ext::<Messages>();
     let key = |name: &str| format!("{}/toolbar/{name}", state.key);
@@ -108,6 +108,18 @@ pub(super) fn toolbar<S: 'static>(link: &Link<S>, state: &GanttState, kit: &Kit,
             move |s: &mut S, tx| link.baseline(s, !shown, tx),
         )
     });
+    let critical = state.critical_path().map(|_| {
+        let link = link.clone();
+        let shown = state.critical_shown();
+        button(
+            kit,
+            &link.details.critical.clone(),
+            key("critical"),
+            Some(shown),
+            live,
+            move |s: &mut S, tx| link.critical(s, !shown, tx),
+        )
+    });
     row()
         .key(format!("{}/toolbar", state.key))
         .role("toolbar")
@@ -120,8 +132,22 @@ pub(super) fn toolbar<S: 'static>(link: &Link<S>, state: &GanttState, kit: &Kit,
                 .chain([go])
                 .chain(today)
                 .chain(baseline)
+                .chain(critical)
                 .collect::<Vec<_>>(),
         )
+}
+
+/// Why there is no critical path, where the host asks for one that this plan does not have.
+pub(super) fn no_critical<S>(link: &Link<S>, state: &GanttState, kit: &Kit) -> Option<El> {
+    let failed = state.critical_shown() && matches!(state.critical_path(), Some(Err(_)));
+    failed.then(|| {
+        text(link.details.no_critical.clone())
+            .key(format!("{}/critical", state.key))
+            .role("status")
+            .font(caption(kit))
+            .color(kit.c.text_muted)
+            .wrap()
+    })
 }
 
 /// A line of text in the small style.
@@ -265,6 +291,8 @@ fn tree_row<S: 'static>(
     let (title, date) = widths(tree);
     let layout = measures(kit);
     let space = layout.space;
+    let marks = state.critical_marks();
+    let critical = marks.is_some_and(|c| c.tasks.contains(task.id()));
     let indent = (plan.depth_of(at) as f32 * space.group).min(title / 2.0);
     let mut name = words(kit, task.title()).truncate().grow(1.0).min_w(0.0);
     if scheduled.kind == Kind::Summary {
@@ -278,7 +306,10 @@ fn tree_row<S: 'static>(
         .pr(space.control)
         .a11y_hidden()
         .child(fold(link, state, kit, at))
-        .child(name);
+        .child(name)
+        .children(critical.then(|| {
+            icon(&glyphs::WARNING, layout.icon.small).color(kit.ext::<PlanningTokens>().conflict)
+        }));
     let mut cells = vec![head];
     if let Some(width) = date {
         for value in columns(scheduled, &link.dates) {
