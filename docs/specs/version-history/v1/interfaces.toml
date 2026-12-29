@@ -1,6 +1,6 @@
 # Interface catalog of version-history (feature v1). All items are additive.
 catalog_version = 1
-architecture_catalog = "docs/specs/rune-kit-extended-architecture/v5/interfaces.toml"
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v6/interfaces.toml"
 feature = "patterns"
 
 [model_form]

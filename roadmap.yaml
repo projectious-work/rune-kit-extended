@@ -368,9 +368,10 @@ groups:
       - id: F-64
         title: Version history
         summary: Users can look at earlier versions of a record or document, compare them with the present one and restore them.
-        status: planned
+        status: in_progress
         target: "v0.3.0"
         dependencies: [F-06, F-09]
+        specs: [version-history@v1]
       - id: F-65
         title: projectious.work theme and kitchen sink
         summary: Users can choose the projectious.work theme in every component, and the gallery shows Rune's standard components beside those of this library, which are marked.

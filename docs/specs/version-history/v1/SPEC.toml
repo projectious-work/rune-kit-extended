@@ -1,8 +1,8 @@
 slug = "version-history"
 kind = "feature"
 version = 1
-status = "draft"
-basis = ["rune-kit-extended-architecture@v5"]
+status = "frozen"
+basis = ["rune-kit-extended-architecture@v6"]
 roadmap = ["F-64"]
 
 [answers]
