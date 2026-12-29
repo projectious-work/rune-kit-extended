@@ -265,6 +265,7 @@ impl Page {
             Page::Navigation => "Breadcrumbs, a stepper and pagination.",
             Page::Commands => "A searchable palette of every command, with its shortcuts.",
             Page::States => "One look for loading, empty, failed, unsaved, conflicting and signed-out states.",
+            Page::Versions => "Rune compares two texts; the version history adds the list of versions, the comparison of records and the question before one is restored.",
             Page::DataGrid => "Filter, group, total, edit, paste and export, on top of a table.",
             Page::RemoteGrid => "Rows that load in blocks from a server and never show an outdated answer.",
             Page::Documents => "A viewer with outline, search and embedded charts and plans.",

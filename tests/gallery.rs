@@ -1235,10 +1235,22 @@ fn the_start_page_leads_to_every_page_by_its_tile() {
     assert_eq!(rt.state.page().id(), "start");
 }
 
-/// `adds` of the interface catalog: the marked pages with their sentences.
-#[allow(clippy::disallowed_methods)] // A test may read the specification.
+/// `adds` of the interface catalog: the marked pages with their sentences. Version 5 is built page by
+/// page: the page `versions` follows it, the others follow version 4 until their code changes.
 fn catalog_of_the_mark() -> Vec<(String, String)> {
-    let path = "docs/specs/gallery-application/v4/interfaces.toml";
+    let before = adds_of(4);
+    let entries = adds_of(5).into_iter().filter_map(|(page, words)| {
+        if page == "versions" {
+            return Some((page, words));
+        }
+        before.iter().find(|(id, _)| *id == page).cloned()
+    });
+    entries.collect()
+}
+
+#[allow(clippy::disallowed_methods)] // A test may read the specification.
+fn adds_of(version: u32) -> Vec<(String, String)> {
+    let path = format!("docs/specs/gallery-application/v{version}/interfaces.toml");
     let text = std::fs::read_to_string(path).unwrap();
     let quoted = |line: &str| line.split('"').nth(1).unwrap().to_owned();
     let entries = text.split("[[adds]]\n").skip(1).map(|entry| {
