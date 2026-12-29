@@ -60,6 +60,7 @@ impl<S: 'static> Dashboard<'_, S> {
             .label(fill(name, &[("title", &title)]))
             .expanded(open)
             .focusable(true)
+            .press_on_return()
             .on_press(move |s: &mut S| {
                 let folded = &mut (link.get_mut)(s).folded;
                 if !folded.remove(&id) {

@@ -27,6 +27,14 @@ pub struct MobileMessages {
     pub back: String,
     /// The button that closes a sheet.
     pub close: String,
+    /// The handle that makes a sheet higher or lower.
+    pub resize: String,
+    /// The button that loads the content again.
+    pub refresh: String,
+    /// What pulled content says before the finger lets go.
+    pub release: String,
+    /// While the content loads again.
+    pub refreshing: String,
 }
 
 impl Default for MobileMessages {
@@ -42,6 +50,10 @@ impl Default for MobileMessages {
             badge: "{label}, {count} new".into(),
             back: "Back".into(),
             close: "Close".into(),
+            resize: "Resize".into(),
+            refresh: "Refresh".into(),
+            release: "Release to refresh".into(),
+            refreshing: "Refreshing".into(),
         }
     }
 }
