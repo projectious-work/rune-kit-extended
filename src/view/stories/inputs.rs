@@ -36,7 +36,8 @@ fn page(kit: &Kit, content: El) -> El {
 
 /// The stories in the order of the specifications.
 pub(super) fn stories() -> Vec<Story> {
-    vec![
+    #[allow(unused_mut, reason = "only the special inputs add to the list")]
+    let mut list = vec![
         Story {
             states: &["filled", "required list missing after a submit"],
             controls: &["Tab", "Enter", "Space", "Up", "Down"],
@@ -71,7 +72,7 @@ pub(super) fn stories() -> Vec<Story> {
                 "Page Down",
                 "Escape",
             ],
-            expected: &[("listbox", "Customer"), ("option", "Cedar Homes")],
+            expected: &[("list-box", "Customer"), ("list-box-option", "Cedar Homes")],
             ..story(
                 "patterns.records.default",
                 "RecordPicker",
@@ -79,5 +80,63 @@ pub(super) fn stories() -> Vec<Story> {
                 |kit| page(kit, story_records(kit)),
             )
         },
+    ];
+    #[cfg(feature = "special-inputs")]
+    list.extend(special());
+    list
+}
+
+/// The stories of `special-inputs@v1` and `barcodes@v1`.
+#[cfg(feature = "special-inputs")]
+fn special() -> Vec<Story> {
+    use crate::view::patterns::{story_barcodes, story_codes, story_rating, story_signature};
+    let own = |story: Story| Story {
+        feature: "special-inputs",
+        ..story
+    };
+    vec![
+        own(Story {
+            states: &["three of five stars", "an average"],
+            controls: &["Tab", "Left", "Right", "Home", "End"],
+            expected: &[
+                ("radio-group", "Quality"),
+                ("image", "4.3 of 5 stars (128)"),
+            ],
+            ..story("patterns.rating.default", "Rating", "default", |kit| {
+                page(kit, story_rating(kit))
+            })
+        }),
+        own(Story {
+            states: &["half full", "with an error"],
+            controls: &["Tab", "digits and letters", "Backspace"],
+            expected: &[
+                ("text-input", "Account"),
+                ("text-input", "Code from the message"),
+            ],
+            ..story(
+                "patterns.masked-input.default",
+                "MaskedInput",
+                "default",
+                |kit| page(kit, story_codes(kit)),
+            )
+        }),
+        own(Story {
+            states: &["drawn", "typed", "empty"],
+            expected: &[("image", "Signature")],
+            ..story(
+                "patterns.signature.default",
+                "SignaturePad",
+                "default",
+                |kit| page(kit, story_signature(kit)),
+            )
+        }),
+        own(Story {
+            states: &["QR code", "EAN-13", "Code 128", "Code 39"],
+            controls: &[],
+            expected: &[("image", "Ticket")],
+            ..story("patterns.barcode.default", "Barcode", "default", |kit| {
+                page(kit, story_barcodes(kit))
+            })
+        }),
     ]
 }

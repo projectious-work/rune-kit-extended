@@ -56,6 +56,28 @@ texts! {
         record_count: "{count} of {total}" | "{count} von {total}",
         /// Shown when no record holds the words of the search.
         record_none: "Nothing found" | "Nichts gefunden",
+        /// Shown when a text of a fixed form was left before its end.
+        mask_incomplete: "Something is missing here" | "Hier fehlt noch etwas",
+        /// The name of a star, and what is said of a judgement; knows `{count}` and `{total}`.
+        rating_stars: "{count} of {total} stars" | "{count} von {total} Sternen",
+        /// The button that takes the stars back.
+        rating_clear: "Remove the rating" | "Bewertung entfernen",
+        /// Shown on an empty pad for a signature.
+        signature_hint: "Sign here" | "Hier unterschreiben",
+        /// Said of an empty pad for a signature.
+        signature_empty: "Not signed yet" | "Noch nicht unterschrieben",
+        /// Said of a pad with a signature.
+        signature_there: "Signed" | "Unterschrieben",
+        /// The button that takes the last line of a signature back.
+        signature_undo: "Undo" | "Rückgängig",
+        /// The button that empties the pad.
+        signature_clear: "Clear" | "Leeren",
+        /// The button that offers a field for the name instead of the pad.
+        signature_type: "Type the name instead" | "Stattdessen Namen eintippen",
+        /// The button that offers the pad instead of the name.
+        signature_draw: "Sign by hand instead" | "Stattdessen von Hand unterschreiben",
+        /// The field for the name.
+        signature_name: "First and last name" | "Vor- und Nachname",
         /// The name of a row of a group; knows `{item}` and `{place}`.
         group_row: "{item} {place}" | "{item} {place}",
         /// The button that adds a row; knows `{item}`.

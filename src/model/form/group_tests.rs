@@ -1,10 +1,10 @@
 //! Tests of repeated groups (`form-groups`).
 
-use super::super::{
+use crate::model::base::{Applied, Id, ModelError};
+use crate::model::form::{
     CheckResult, Condition, FieldError, FieldKind, FieldSpec, FieldState, FieldValue, FormEvent,
     FormOutput, FormPart, FormState, GroupSpec, ROW_LIMIT, Rule, Values,
 };
-use crate::model::base::{Applied, Id, ModelError};
 
 fn text(value: &str) -> FieldValue {
     FieldValue::Text(value.into())

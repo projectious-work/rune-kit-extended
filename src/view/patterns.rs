@@ -62,7 +62,14 @@ pub use history::{
 };
 #[cfg(feature = "stories")]
 pub(super) use inputs::story_records;
+#[cfg(feature = "special-inputs")]
+pub use inputs::{
+    Barcode, CodeDraft, CodeEvent, CodeInput, MaskDraft, MaskEvent, MaskedInput, Rating,
+    RatingValue, SignatureDraft, SignaturePad, SignatureValue,
+};
 pub use inputs::{RecordDraft, RecordEvent, RecordPicker};
+#[cfg(all(feature = "special-inputs", feature = "stories"))]
+pub(super) use inputs::{story_barcodes, story_codes, story_rating, story_signature};
 #[cfg(feature = "stories")]
 pub(super) use inspector::story_inspector;
 pub use inspector::{PropertyInspector, PropertyInspectorEvent, PropertyInspectorState};

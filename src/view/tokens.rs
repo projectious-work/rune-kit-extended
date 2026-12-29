@@ -13,6 +13,8 @@
     feature = "viewers"
 ))]
 mod chart;
+#[cfg(feature = "special-inputs")]
+mod codes;
 mod design;
 #[cfg(feature = "document-view")]
 mod document;
@@ -39,6 +41,8 @@ mod planning;
     feature = "viewers"
 ))]
 pub use chart::ChartTokens;
+#[cfg(feature = "special-inputs")]
+pub use codes::CodeTokens;
 #[cfg(any(feature = "charts-network", feature = "planning"))]
 pub(in crate::view) use design::overline;
 pub use design::{

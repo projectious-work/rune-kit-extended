@@ -16,11 +16,17 @@
 //! tree and offered files.
 
 mod action;
+#[cfg(feature = "special-inputs")]
+mod code;
 mod files;
 mod group;
+#[cfg(feature = "special-inputs")]
+mod mask;
 mod number;
 mod properties;
 mod records;
+#[cfg(feature = "special-inputs")]
+mod signature;
 mod spec;
 mod state;
 mod tags;
@@ -33,8 +39,12 @@ pub use action::{
     ActionRefusal, ActionSpec, ActionValue, CheckedAction, CheckedField, ProposedAction,
     ProposedValue, revealed,
 };
+#[cfg(feature = "special-inputs")]
+pub use code::{BarcodeModules, CodeError, LinearKind, QrLevel, linear_code, qr_code};
 pub use files::{FileCheck, FileInfo, FileRefusal, FileRules};
 pub use group::{FormPart, GroupSpec, GroupState, ROW_LIMIT};
+#[cfg(feature = "special-inputs")]
+pub use mask::{MASK_LIMIT, Mask, MaskError};
 pub use number::{
     Number, NumberError, NumberFormat, NumberRules, format_number, read_number, step_number,
 };
@@ -43,6 +53,8 @@ pub use properties::{
     PropertySheet, Reading, Setting, SheetStamp, ValueChange,
 };
 pub use records::{RECORD_COLUMNS, RECORD_LIMIT, Record, RecordColumn, RecordList};
+#[cfg(feature = "special-inputs")]
+pub use signature::{SIGNATURE_LINES, SIGNATURE_POINTS, Signature};
 pub use spec::{
     ChoiceOption, Condition, FieldError, FieldKind, FieldSpec, FieldValue, Rule, Values,
 };

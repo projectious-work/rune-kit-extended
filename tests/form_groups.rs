@@ -107,7 +107,7 @@ fn says(rt: &mut Runtime<App>, text: &str) -> bool {
         let fields = ["name", "description", "value"];
         let own = |f: &&str| value[*f].as_str().is_some_and(|t| t.contains(text));
         let mut children = value["children"].as_array().into_iter().flatten();
-        fields.iter().any(|f| own(&f)) || children.any(|c| walk(c, text))
+        fields.iter().any(own) || children.any(|c| walk(c, text))
     }
     let tree = serde_json::from_str(&rt.accessibility_json().to_string()).unwrap();
     walk(&tree, text)

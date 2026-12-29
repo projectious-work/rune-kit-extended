@@ -324,3 +324,12 @@ Icon sizes.
 | `large` | A sign of its own | `f32` | points | `24.0` | light and dark alike | the neutral derivation applies |
 | `sign` | Sign of an empty or failed state | `f32` | points | `28.0` | light and dark alike | the neutral derivation applies |
 | `stroke` | Stroke width of an outline icon, for hosts | `f32` | points | `1.5` | light and dark alike | the neutral derivation applies |
+
+## CodeTokens
+
+Colors of barcodes. A scanner needs dark modules on a light ground, so both appearances have the same.
+
+| Field | Purpose | Type | Unit | Neutral derivation | Appearances and states | When omitted |
+|---|---|---|---|---|---|---|
+| `ink` | The dark modules | `Color` | — | black | light and dark alike; needs strong contrast to `paper` | the neutral derivation applies |
+| `paper` | The ground with the quiet zone | `Color` | — | white | light and dark alike | the neutral derivation applies |

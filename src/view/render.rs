@@ -12,6 +12,8 @@
 mod arrows;
 #[cfg(feature = "charts-core")]
 mod chart;
+#[cfg(feature = "special-inputs")]
+mod ink;
 mod input;
 mod labels;
 #[cfg(feature = "charts-network")]
@@ -30,6 +32,8 @@ pub(crate) use arrows::{Arrow, arrows};
 pub(crate) use chart::measure_name;
 #[cfg(feature = "charts-core")]
 pub(crate) use chart::{measure, sparkline_canvas, swatch};
+#[cfg(feature = "special-inputs")]
+pub(crate) use ink::{digit_width, modules, pen_lines};
 #[cfg(any(
     feature = "charts-financial",
     feature = "charts-network",
