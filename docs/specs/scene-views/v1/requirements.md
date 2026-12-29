@@ -26,8 +26,8 @@ Normative, *EARS* style. IDs `SCV-NNN` are unique in this slug and never reused.
 - **SCV-030** WHEN the user presses an object, it SHALL be chosen and reported with place and part. With Shift it
   SHALL be added or removed. Scenery SHALL NOT be chosen.
 - **SCV-031** Dragging beyond a small distance SHALL move the look and choose nothing.
-- **SCV-032** The list SHALL name every object that can be chosen, with its state. It SHALL be one stop of the Tab
-  key; Up, Down, Home and End SHALL choose and stop at the ends.
+- **SCV-032** The list SHALL name every object that can be chosen, with its state. It SHALL take the keys as `VHI-034`
+  says.
 - **SCV-033** Moving a movable object SHALL be a proposal. If the host does not change the object, it SHALL stand
   where it was.
 - **SCV-034** With the focus in the scene, the arrow keys SHALL turn or move the look, plus and minus SHALL zoom, 0

@@ -25,5 +25,5 @@
 | `SCV-002`, `SCV-003`, `SCV-004`, `SCV-010`, `SCV-020`, `SCV-021` | test | Unit tests of the models, `tests/hostile.rs` |
 | `SCV-005` | test | `tests/cpu.rs` |
 | `SCV-030`, `SCV-031`, `SCV-032`, `SCV-033`, `SCV-034`, `SCV-035`, `SCV-036`, `SCV-040`, `SCV-041` | test | `tests/views.rs`, J1 to J4 |
-| `SCV-042` | review | Pictures of `scene-gallery`; no number of a color or distance in the views |
+| `SCV-042` | inspection | Pictures of `scene-gallery`; no number of a color or distance in the views |
 | `SCV-050` | test | `tests/gallery.rs` with pictures |

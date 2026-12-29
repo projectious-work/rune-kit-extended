@@ -14,6 +14,18 @@ A simulation can have physics in two or three dimensions: bodies fall, rest on e
 
 ## What it looks like
 
+A ball falls three meters and rests on the floor:
+
+```rust
+let mut world = World::new([0.0, -9.81, 0.0], step)?;
+world.insert("floor", Body::fixed(Shape::Box { half: [10.0, 0.5, 10.0] }).at([0.0, -0.5, 0.0]))?;
+world.insert("ball", Body::dynamic(Shape::Ball { radius: 0.5 }).at([0.0, 3.0, 0.0]))?;
+for _ in 0..600 {
+    world.step();
+}
+let rests = world.placement(&"ball");
+```
+
 The bin of the digital twin and the player of the game use it.
 
 Physics draws nothing. The bin of the digital twin and the game show it.

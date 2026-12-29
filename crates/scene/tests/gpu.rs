@@ -258,12 +258,12 @@ fn scv001_the_pictures_of_a_2d_scene() {
 }
 
 #[test]
-fn c3d010_the_pictures_of_a_surface() {
+fn ctd010_the_pictures_of_a_surface() {
     pictures(chart_view, "surface");
 }
 
 #[test]
-fn c3d010_the_pictures_of_a_cloud() {
+fn ctd010_the_pictures_of_a_cloud() {
     pictures(chart_view, "cloud");
 }
 

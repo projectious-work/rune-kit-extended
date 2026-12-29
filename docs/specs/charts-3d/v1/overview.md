@@ -1,6 +1,6 @@
 # charts-3d: overview (feature, v1)
 
-Non-normative. Requirements (`C3D-NNN`) are in `requirements.md`; names in `interfaces.toml`.
+Non-normative. Requirements (`CTD-NNN`) are in `requirements.md`; names in `interfaces.toml`.
 
 ## Goal
 

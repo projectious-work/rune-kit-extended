@@ -497,7 +497,7 @@ mod tests {
     }
 
     #[test]
-    fn c3d001_a_surface_reads_the_value_under_a_place() {
+    fn ctd001_a_surface_reads_the_value_under_a_place() {
         let (xs, zs) = ([0.0, 1.0, 4.0], [10.0, 20.0]);
         let heights = [1.0, 2.0, 3.0, 4.0, 5.0, f64::NAN];
         let chart = Chart3::surface("Heat", axes(), &xs, &zs, &heights).unwrap();
@@ -512,7 +512,7 @@ mod tests {
     }
 
     #[test]
-    fn c3d002_points_that_do_not_show_still_count() {
+    fn ctd002_points_that_do_not_show_still_count() {
         let series = |name: &str, values: Vec<[f64; 3]>| Series {
             name: name.into(),
             values,
@@ -545,7 +545,7 @@ mod tests {
     }
 
     #[test]
-    fn c3d003_impossible_data_is_refused() {
+    fn ctd003_impossible_data_is_refused() {
         let code = |xs: &[f64], heights: &[f64]| {
             let chart = Chart3::surface("x", axes(), xs, &[0.0, 1.0], heights);
             chart.map(|_| ()).map_err(|e| e.code())
@@ -566,7 +566,7 @@ mod tests {
     }
 
     #[test]
-    fn c3d004_numbers_have_the_decimals_of_their_step() {
+    fn ctd004_numbers_have_the_decimals_of_their_step() {
         assert_eq!(number(0.30000000000000004, 0.1), "0.3");
         assert_eq!(number(20.0, 10.0), "20");
         assert_eq!(number(0.25, 0.05), "0.25");

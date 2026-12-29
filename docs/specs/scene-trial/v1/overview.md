@@ -38,7 +38,9 @@ The page Trial of the example `scene-gallery`, the script `scripts/scene-gallery
 
 ## Open points
 
-The results on the Mac and in a browser.
+| Point | Who decides | By when |
+|---|---|---|
+| The results on the Mac and in a browser | The owner of the library | Before the specification is frozen |
 
 ## Release and rollback
 

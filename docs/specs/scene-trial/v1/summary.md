@@ -2,7 +2,7 @@
 
 ## In short
 
-Before the scene views are promised, a program measures on Bernhard's Mac and in a browser whether they are drawn fast enough. It plays eight scenes for five seconds each and gives a text with the figures.
+Before the scene views are promised, a program measures on The owner of the library's Mac and in a browser whether they are drawn fast enough. It plays eight scenes for five seconds each and gives a text with the figures.
 
 ## What changes
 
@@ -36,7 +36,7 @@ Before the scene views are promised, a program measures on Bernhard's Mac and in
 
 | Who | What to do |
 |---|---|
-| Bernhard | Run `scripts/scene-gallery.sh run` on the Mac and `scripts/scene-gallery.sh serve` for the browser, press Start the trial, and send both results. |
+| The owner of the library | Run `scripts/scene-gallery.sh run` on the Mac and `scripts/scene-gallery.sh serve` for the browser, press Start the trial, and send both results. |
 | All others | Nothing |
 
 ## Promises

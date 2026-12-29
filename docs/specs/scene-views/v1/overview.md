@@ -42,7 +42,9 @@ The package `rune-kit-extended-scene`: models `flat` and `solid`, the views, cam
 
 ## Open points
 
-The verdict of `scene-trial`.
+| Point | Who decides | By when |
+|---|---|---|
+| Is it fast enough? The verdict of `scene-trial` | The owner of the library | Before the specification is frozen |
 
 ## Release and rollback
 

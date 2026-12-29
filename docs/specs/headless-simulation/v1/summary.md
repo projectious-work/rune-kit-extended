@@ -14,6 +14,18 @@ Developers write the rules of a small world, such as parcels in a depot. The pac
 
 ## What it looks like
 
+A small model that counts parcels runs for 1,000 steps and is repeated from its recording:
+
+```rust
+let settings = Settings::new(Duration::from_millis(10))?.seed(7);
+let mut depot = Simulation::new(Depot { parcels: 0 }, settings);
+depot.run(1000);
+
+let mut again = Simulation::replay(Depot { parcels: 0 }, depot.recording().clone())?;
+again.run(1000);
+assert_eq!(again.latest().state, depot.latest().state);
+```
+
 This package draws nothing. The digital twin and the game show it at work.
 
 ## What you decide

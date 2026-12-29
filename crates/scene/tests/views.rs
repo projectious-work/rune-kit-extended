@@ -572,7 +572,7 @@ fn scl010_the_section_hides_what_it_cuts_away() {
 }
 
 #[test]
-fn c3d011_a_press_and_the_list_read_values() {
+fn ctd011_a_press_and_the_list_read_values() {
     let mut rt = run(Page::Chart);
     click(&mut rt, "view/top");
     let at = beside(&rt, 0.0, 0.0);
