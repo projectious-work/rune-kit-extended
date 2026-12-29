@@ -171,7 +171,6 @@ fn next(seed: &mut u64) -> usize {
     usize::try_from(*seed >> 16).unwrap()
 }
 
-/// The lists that grow and shrink with each line are those that a fresh look gives.
 #[test]
 fn log004_a_search_reads_each_line_once() {
     // Each letter looks like the start of the query, and none is.
@@ -188,6 +187,7 @@ fn log004_a_search_reads_each_line_once() {
     assert_eq!(matches("aaaa", "aa", 9), [0..2, 2..4]);
 }
 
+/// The lists that grow and shrink with each line are those that a fresh look gives.
 #[test]
 fn log003_the_lists_are_right_after_any_history() {
     let parts = [
