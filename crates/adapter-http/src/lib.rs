@@ -21,8 +21,10 @@
 //! passes), `at_least`, `at_most`, `missing` and `present` (both `true`).
 //! Where the user joined tests by and and or, `condition` holds them besides the filters:
 //! `{"any": [{"column": "name", "contains": "bi"}, {"all": […]}]}`. A service that does not know a
-//! part of a request has to refuse it instead of answering with other rows. The answer has the values in the order of `columns`; `total` counts the rows that
-//! pass the filters and can be left out:
+//! part of a request has to refuse it instead of answering with other rows.
+//!
+//! The answer has the values in the order of `columns`; `total` counts the rows that pass the filters
+//! and can be left out:
 //!
 //! ```json
 //! {"rows": [{"id": "7", "values": ["Birnen", "10.50"]}], "total": 1}

@@ -19,7 +19,7 @@ data = "The packages keep no data; changes go to the file or service that the ap
 process = true
 messages = "The packages answer the requests of a remote table."
 code = false
-breaking = false
+breaking = "Both packages are new. Applications that want one name the columns, run it on a thread of their own and pass on its answers; all others change nothing."
 costs = false
 
 [[view]]
@@ -28,3 +28,10 @@ title = "How rows reach the table"
 caption = "The packages stand between a remote table and its source."
 alt = "The table needs rows. The application passes the request to a package on a thread of its own. The package asks an SQLite file or an HTTP service, and the application hands the rows to the table."
 file = "diagrams/rows.toml"
+
+[[view]]
+kind = "screen"
+title = "What a service gets and answers"
+caption = "Ada searches for cheap orders with 'bi' in the name; the service sends one row."
+alt = "Text capture of a request and its answer in JSON. The request names two columns, the first row, the number of rows, the order by price and two filters. The answer has one row with the name Birnen and the price 10.50, and the total 1."
+file = "design/request.txt"

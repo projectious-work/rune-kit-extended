@@ -44,13 +44,6 @@ more room, and prints.
 | Trial on the Mac and in a browser | not started | None |
 | Security test of the release | not started | None |
 
-## What you or others have to do
-
-| Who | What to do |
-|---|---|
-| Applications that want to print | Build the document, show the view, and pass on each page. |
-| All others | Nothing |
-
 ## Promises
 
 | Promise | Kept by |
