@@ -105,7 +105,7 @@ type Rt = Runtime<Gallery>;
 /// How many pages a test opens in one run. Rune `6e57ad7` loses parts of its tree after some longer
 /// walks and stops debug builds there (`TreeState::rollback_undo` masks the wrong word of
 /// `parked_bits`). One run for all pages is right again once Rune is corrected.
-const WALK: usize = 8;
+const WALK: usize = 4;
 
 fn settle(rt: &mut Rt) {
     for _ in 0..3 {
