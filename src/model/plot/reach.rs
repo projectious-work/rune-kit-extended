@@ -5,6 +5,7 @@ use super::layer::Data;
 use super::marks::BodyWidth;
 use super::samples::Samples;
 use super::scale::Scale;
+use super::spread::{Bubbles, Ribbon, Spans};
 use super::state::PlotState;
 use super::types::{Along, Axis, Viewport, Window};
 use crate::model::base::Id;
@@ -99,7 +100,9 @@ impl Reach {
         }
         let shows = |x: f64, y: f64| axes.x.shows(x) && axes.y.shows(y);
         match data {
-            Data::Line(samples) | Data::Scatter(samples) => {
+            Data::Line(samples)
+            | Data::Scatter(samples)
+            | Data::Bubbles(Bubbles { samples, .. }) => {
                 for s in samples.iter() {
                     let Some(y) = s.y else { continue };
                     if shows(s.x, y) {
@@ -133,6 +136,40 @@ impl Reach {
                     let t = c.t_ms as f64;
                     if shows(t, c.low) {
                         reach.add(axes, t, (t - half, t + half), (c.low, c.high));
+                    } else {
+                        reach.left_out += 1;
+                    }
+                }
+            }
+            Data::Spans(Spans {
+                samples,
+                base,
+                width,
+                across,
+            }) => {
+                for (s, &base) in samples.iter().zip(base.iter()) {
+                    let Some(y) = s.y else { continue };
+                    let place = (s.x - width / 2.0, s.x + width / 2.0);
+                    let axis = if *across { axes.x } else { axes.y };
+                    if !axis.shows(y) {
+                        reach.left_out += 1;
+                        continue;
+                    }
+                    let base = if axis.shows(base) { base } else { y };
+                    let value = (y.min(base), y.max(base));
+                    if *across {
+                        reach.add(axes, value.1, value, place);
+                    } else {
+                        reach.add(axes, s.x, place, value);
+                    }
+                }
+            }
+            Data::Ribbon(Ribbon { samples, base, .. }) => {
+                for (s, &base) in samples.iter().zip(base.iter()) {
+                    let Some(y) = s.y else { continue };
+                    if shows(s.x, y) {
+                        let base = if axes.y.shows(base) { base } else { y };
+                        reach.add(axes, s.x, (s.x, s.x), (y.min(base), y.max(base)));
                     } else {
                         reach.left_out += 1;
                     }

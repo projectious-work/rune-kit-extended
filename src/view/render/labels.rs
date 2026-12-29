@@ -6,7 +6,7 @@ use jiff::tz::TimeZone;
 use crate::model::plot::Axis;
 
 /// The text of a tick without a `tick_format`.
-pub(super) fn default_text(value: f64, step: f64, axis: Axis) -> String {
+pub(crate) fn default_text(value: f64, step: f64, axis: Axis) -> String {
     match axis {
         Axis::Linear => {
             // More decimals than this say nothing about a 64-bit number.
@@ -81,11 +81,7 @@ pub(crate) fn number_text(value: f64) -> String {
 
 /// A value that the library computed, without the noise of binary fractions: 12 significant
 /// digits, but never fewer than two decimals, and a whole number as it is.
-#[cfg(any(
-    feature = "charts-financial",
-    feature = "charts-network",
-    feature = "charts-statistical"
-))]
+#[cfg(feature = "charts-core")]
 pub(crate) fn computed_text(value: f64) -> String {
     if value.fract() == 0.0 && value.abs() <= LARGEST_WHOLE {
         return number_text(value);

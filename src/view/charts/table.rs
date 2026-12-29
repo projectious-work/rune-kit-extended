@@ -9,7 +9,7 @@ use rune_kit::Kit;
 use super::link::Link;
 use super::state::ChartState;
 use crate::model::chart::ChartCell;
-use crate::view::messages::Messages;
+use crate::view::messages::{ChartMessages, Messages};
 use crate::view::tokens::{caption, measures};
 
 /// What a cell shows where the series has no sample.
@@ -127,6 +127,7 @@ fn header(state: &ChartState, kit: &Kit) -> El {
 
 fn line<S: 'static>(link: &Link<S>, state: &ChartState, kit: &Kit, at: usize) -> El {
     let messages = kit.ext::<Messages>();
+    let more = kit.ext::<ChartMessages>();
     let table = state.table();
     let x = link.formats.x(state.spec(), table.x(at));
     let mut cells = vec![(x.clone(), x)];
@@ -137,8 +138,15 @@ fn line<S: 'static>(link: &Link<S>, state: &ChartState, kit: &Kit, at: usize) ->
                 messages.chart_missing.clone(),
                 messages.chart_missing.clone(),
             ),
-            ChartCell::Value(v) => {
-                let value = link.formats.value(series, v);
+            ChartCell::Value(_) => {
+                let all = state.spec().all_series();
+                let number = all.iter().position(|s| &s.id == series);
+                let at = number.zip(table.index(at, column));
+                let value = at.map_or_else(String::new, |(n, i)| {
+                    let words = (&*messages, &*more);
+                    link.formats
+                        .full(words, state.spec(), state.places(), [n, i])
+                });
                 (value.clone(), value)
             }
         });

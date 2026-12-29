@@ -17,6 +17,7 @@ mod live;
 mod network;
 mod spark;
 mod spec;
+mod stack;
 #[cfg(feature = "charts-statistical")]
 mod statistical;
 
@@ -39,7 +40,11 @@ pub use network::{
     FlowSizes, HIERARCHY_DEPTH, HIERARCHY_ITEMS, Hierarchy, HierarchyItem, HierarchyNode,
     LinkFacts, NodeBox, NodeFacts, Part, Ribbon, Sector, Tile, flow_layout, sunburst, treemap,
 };
-pub use spec::{AxisKind, AxisSpec, ChartSpec, Mark, Reference, Series};
+pub use spec::{
+    AxisKind, AxisSpec, BandSample, Bubble, ChartSpec, Difference, Mark, Reference, Series,
+    Stacking,
+};
+pub(crate) use stack::{Places, share};
 #[cfg(feature = "charts-statistical")]
 pub(crate) use statistical::bin_of;
 #[cfg(feature = "charts-statistical")]

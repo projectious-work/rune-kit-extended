@@ -9,11 +9,13 @@ use super::state::{ChartEvent, ChartState, Step};
 use super::text::Formats;
 use crate::model::base::Id;
 use crate::model::plot::{PlotEvent, PlotInput};
-use crate::view::messages::{Messages, fill};
+use crate::view::messages::{ChartMessages, Messages, fill};
 
 /// The factor of one step of zooming.
 pub(super) const ZOOM: f64 = 2.0;
 
+/// The texts that an announcement needs.
+pub(super) type Words<'a> = (&'a Messages, &'a ChartMessages);
 pub(super) type Handler<S> = Rc<dyn Fn(&mut S, ChartEvent, &mut Tx)>;
 /// Finds the state of a chart in the host's state, also one that is inside another state.
 pub(in crate::view) type Get<S> = Rc<dyn Fn(&S) -> &ChartState>;
@@ -97,6 +99,22 @@ impl<S: 'static> Link<S> {
 
     fn handle(&self, s: &mut S, input: PlotInput, tx: &mut Tx) {
         let state = (self.get_mut)(s);
+        if state.spec().is_horizontal() {
+            // Nothing zooms or pans; a press reads the bar under it.
+            match input {
+                PlotInput::Press { at } => {
+                    state.pointer = None;
+                    state.pick(at);
+                    let plot = format!("{}/plot", state.key);
+                    tx.focus(plot, false);
+                    return;
+                }
+                PlotInput::Drag { .. } | PlotInput::Release { .. } | PlotInput::Wheel { .. } => {
+                    return;
+                }
+                _ => {}
+            }
+        }
         if matches!(input, PlotInput::Hover { .. } | PlotInput::Press { .. }) {
             // The pointer moved: the readout is of what is under it again.
             state.following.held = None;
@@ -176,20 +194,23 @@ impl<S: 'static> Link<S> {
         self.send(s, ChartEvent::TableToggled(on), tx);
     }
 
-    fn announce(&self, s: &S, tx: &mut Tx, template: &str) {
+    fn announce(&self, s: &S, (messages, more): Words<'_>, tx: &mut Tx) {
         let state = (self.get)(s);
         let Some(item) = state.item() else { return };
         let x = self.formats.x(state.spec(), item.sample.x);
-        let value = item.sample.y.unwrap_or(0.0);
-        let value = self.formats.value(&item.series.id, value);
+        let place = [item.number, item.index];
+        let words = (messages, more);
+        let value = self
+            .formats
+            .full(words, state.spec(), state.places(), place);
         let text = fill(
-            template,
+            &messages.chart_point,
             &[("series", &item.series.title), ("x", &x), ("value", &value)],
         );
         tx.announce(text, LiveRegion::Polite);
     }
 
-    fn step(&self, s: &mut S, step: Step, extend: bool, template: &str, tx: &mut Tx) {
+    fn step(&self, s: &mut S, step: Step, extend: bool, words: Words<'_>, tx: &mut Tx) {
         let state = (self.get_mut)(s);
         let before = state.plot().viewport();
         let (done, selected) = if extend {
@@ -200,7 +221,7 @@ impl<S: 'static> Link<S> {
         // Read before the host hears of anything, which may change the window itself.
         let moved = state.plot().viewport() != before;
         if done {
-            self.announce(s, tx, template);
+            self.announce(s, words, tx);
         }
         // A step that leaves the window moves it, and that is committed state (`RKA-065`).
         self.viewport(s, moved, tx);
@@ -238,7 +259,7 @@ impl<S: 'static> Link<S> {
         &self,
         s: &mut S,
         event: &KeyEvent,
-        messages: &Messages,
+        messages: Words<'_>,
         tx: &mut Tx,
     ) -> bool {
         let mods = event.mods;
@@ -269,16 +290,36 @@ impl<S: 'static> Link<S> {
     }
 
     /// The keys of the plot.
-    fn chart_key(&self, s: &mut S, event: &KeyEvent, messages: &Messages, tx: &mut Tx) -> bool {
-        let say = &messages.chart_point;
+    fn chart_key(&self, s: &mut S, event: &KeyEvent, say: Words<'_>, tx: &mut Tx) -> bool {
         let extend = event.mods.shift;
+        let state = (self.get)(s);
+        let across = state.spec().is_horizontal();
+        // The keys go where the eye goes: up a stack is to the series above.
+        let (up, down) = if state.stacks_up() {
+            (Step::SeriesAfter, Step::SeriesBefore)
+        } else {
+            (Step::SeriesBefore, Step::SeriesAfter)
+        };
+        let turned = match &event.key {
+            Key::Up => Step::Previous,
+            Key::Down => Step::Next,
+            Key::Left => Step::SeriesBefore,
+            Key::Right => Step::SeriesAfter,
+            _ => up,
+        };
+        if across && matches!(event.key, Key::Up | Key::Down | Key::Left | Key::Right) {
+            self.step(s, turned, false, say, tx);
+            return true;
+        }
         match &event.key {
             Key::Left => self.step(s, Step::Previous, extend, say, tx),
             Key::Right => self.step(s, Step::Next, extend, say, tx),
-            Key::Up => self.step(s, Step::SeriesBefore, false, say, tx),
-            Key::Down => self.step(s, Step::SeriesAfter, false, say, tx),
+            Key::Up => self.step(s, up, false, say, tx),
+            Key::Down => self.step(s, down, false, say, tx),
             Key::Home => self.step(s, Step::First, false, say, tx),
             Key::End => self.step(s, Step::Last, false, say, tx),
+            // A chart from left to right is always shown whole.
+            Key::PageUp | Key::PageDown if across => return false,
             Key::PageUp | Key::PageDown => {
                 let by = if event.key == Key::PageUp { -1.0 } else { 1.0 };
                 let changed = (self.get_mut)(s).pan(by);
@@ -294,6 +335,7 @@ impl<S: 'static> Link<S> {
                     return state.clear_current();
                 }
             }
+            Key::Text(c) if across && "+=-0".contains(c.as_str()) => return false,
             Key::Text(c) if c == "+" || c == "=" => self.zoom(s, ZOOM, true, tx),
             Key::Text(c) if c == "-" => self.zoom(s, 1.0 / ZOOM, true, tx),
             Key::Text(c) if c == "0" => self.show_all(s, tx),

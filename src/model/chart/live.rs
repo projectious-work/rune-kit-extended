@@ -104,7 +104,7 @@ impl Feed {
     /// [`ModelError::OutOfOrder`] for a series whose x decreases. Then nothing changes.
     pub(crate) fn new(spec: &mut ChartSpec, live: Live) -> Result<Feed, ModelError> {
         live.check()?;
-        if spec.categories().is_some() {
+        if spec.categories().is_some() || !spec.is_plain() {
             return Err(ModelError::InvalidDomain);
         }
         for series in spec.all_series() {

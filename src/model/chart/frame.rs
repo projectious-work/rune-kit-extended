@@ -6,10 +6,14 @@
 //! before each sample. Nothing reports a value from a layer (`CHT-008`).
 
 use std::collections::BTreeSet;
+use std::sync::Arc;
 
-use super::spec::{ChartSpec, Mark, Series};
+use super::spec::{ChartSpec, Mark, Series, Stacking};
+use super::stack::{Placed, Places};
 use crate::model::base::{Id, ModelError};
-use crate::model::plot::{Along, Axis, Layer, Sample, Samples, Viewport, Window};
+use crate::model::plot::{
+    Along, Axis, Bubbles, Layer, Ribbon, Sample, Samples, Spans, Viewport, Window,
+};
 
 /// The part of a category that its bars take, and of the distance between samples.
 pub(super) const BAR_SHARE: f64 = 0.8;
@@ -18,18 +22,31 @@ pub(super) const DAY_MS: f64 = 86_400_000.0;
 const HEADROOM: f64 = 0.05;
 /// The room beside points, as a part of the width, so that the edge cuts none.
 pub(super) const BESIDE_POINTS: f64 = 0.02;
+/// The same beside bubbles, also above and below them.
+const BESIDE_BUBBLES: f64 = 0.1;
 
 /// The width of the bars of a series and how far they stand from the middle of their place.
 pub(super) fn bar(spec: &ChartSpec, series: &Series) -> (f64, f64) {
     if spec.categories().is_some() {
         // Hidden series keep their place, so that the others do not move.
+        if spec.stacking() != Stacking::None {
+            return (BAR_SHARE, 0.0);
+        }
         let bars = || spec.all_series().iter().filter(|s| s.mark == Mark::Bars);
         let count = bars().count().max(1);
         let slot = bars().position(|s| s.id == series.id).unwrap_or(0);
         let width = BAR_SHARE / count as f64;
         return (width, -BAR_SHARE / 2.0 + width * (slot as f64 + 0.5));
     }
-    let mut at: Vec<f64> = series.samples.iter().map(|s| s.x).collect();
+    // The bars of a stack are as wide as the narrowest of them needs.
+    let stacked = spec.stacking() != Stacking::None;
+    let of = |s: &&Series| s.id == series.id || (stacked && s.mark == Mark::Bars);
+    let mut at: Vec<f64> = spec
+        .all_series()
+        .iter()
+        .filter(of)
+        .flat_map(|s| s.samples.iter().map(|s| s.x))
+        .collect();
     at.sort_by(f64::total_cmp);
     let least = at
         .windows(2)
@@ -71,33 +88,127 @@ pub(super) fn stepped(samples: &[Sample], bridged: bool) -> Vec<Sample> {
     out
 }
 
-fn series_layer(spec: &ChartSpec, series: &Series, shown: bool) -> Result<Layer, ModelError> {
-    let categories = spec.categories().is_some();
+/// The width of the largest bubble of a chart, and the least of any, in points.
+const LARGEST: f64 = 44.0;
+const LEAST: f64 = 4.0;
+
+/// The width of each bubble, whose area is in proportion to its value over all bubbles of the
+/// chart, so that hiding a series changes no other one.
+fn bubble_sizes(spec: &ChartSpec, series: &Series) -> Arc<[f32]> {
+    let all = spec.all_series().iter().filter_map(|s| s.sizes.as_ref());
+    let most = all.flat_map(|s| s.iter().copied()).fold(0.0, f64::max);
+    let size = |v: &f64| {
+        let part = if most > 0.0 { v / most } else { 0.0 };
+        (LARGEST * part.sqrt()).max(LEAST) as f32
+    };
+    series
+        .sizes
+        .iter()
+        .flat_map(|s| s.iter().map(size))
+        .collect()
+}
+
+/// The samples at the middle of their category, moved by `offset`; as they are on other axes.
+fn moved(spec: &ChartSpec, samples: &Samples, offset: f64) -> Samples {
+    if spec.categories().is_none() {
+        return samples.clone();
+    }
+    let place = |s: &Sample| Sample {
+        x: s.x + 0.5 + offset,
+        y: s.y,
+    };
+    samples.iter().map(place).collect()
+}
+
+/// The layer of a series that is not drawn from zero or has more than one value per sample.
+fn spread_layer(spec: &ChartSpec, series: &Series, placed: Option<&Placed>) -> Option<Layer> {
+    let id = series.id.clone();
+    let zeros = || series.samples.iter().map(|_| 0.0).collect::<Arc<[f64]>>();
+    let layer = match (series.mark, placed) {
+        (Mark::Bars, placed) if placed.is_some() || spec.is_horizontal() => {
+            let (width, offset) = bar(spec, series);
+            let (tops, base) = placed.map_or_else(
+                || (&series.samples, zeros()),
+                |p| (&p.tops, Arc::clone(&p.base)),
+            );
+            let spans = Spans {
+                samples: moved(spec, tops, offset),
+                base,
+                width,
+                across: spec.is_horizontal(),
+            };
+            Layer::spans(id, spans)
+        }
+        (Mark::Area, Some(p)) => {
+            let ribbon = Ribbon {
+                samples: moved(spec, &p.tops, 0.0),
+                base: Arc::clone(&p.base),
+                edged: false,
+            };
+            Layer::ribbon(id, ribbon)
+        }
+        (Mark::Band, _) => {
+            let lows = series.ranges.iter().flat_map(|r| r.iter());
+            let ribbon = Ribbon {
+                samples: moved(spec, &series.samples, 0.0),
+                base: lows.map(|r| r.map_or(0.0, |(low, _)| low)).collect(),
+                edged: true,
+            };
+            Layer::ribbon(id, ribbon)
+        }
+        (Mark::Bubbles, _) => {
+            let bubbles = Bubbles {
+                samples: moved(spec, &series.samples, 0.0),
+                sizes: bubble_sizes(spec, series),
+            };
+            Layer::bubbles(id, bubbles)
+        }
+        (Mark::Points, _) if spec.is_horizontal() => {
+            let turned = |s: &Sample| Sample {
+                x: s.y.unwrap_or(0.0),
+                y: s.y.map(|_| s.x + 0.5),
+            };
+            Layer::scatter(id, series.samples.iter().map(turned).collect()).ok()?
+        }
+        _ => return None,
+    };
+    Some(layer)
+}
+
+fn series_layer(
+    spec: &ChartSpec,
+    series: &Series,
+    placed: Option<&Placed>,
+    hidden: &BTreeSet<Id>,
+) -> Result<Layer, ModelError> {
+    if hidden.contains(&series.id) {
+        // An empty layer keeps the number of the series, and so its look.
+        return series.layer(Samples::from(Vec::new()), 1.0);
+    }
     let (width, offset) = match series.mark {
         Mark::Bars => bar(spec, series),
         _ => (1.0, 0.0),
     };
-    let samples: Samples = if !shown {
-        // An empty layer keeps the number of the series, and so its look.
-        Samples::from(Vec::new())
-    } else {
-        let samples = match series.mark {
-            Mark::Step => stepped(&series.samples, series.bridged).into(),
-            _ => series.samples.clone(),
-        };
-        if categories {
-            samples
-                .iter()
-                .map(|s| Sample {
-                    x: s.x + 0.5 + offset,
-                    y: s.y,
-                })
-                .collect()
-        } else {
-            samples
+    let layer = match spread_layer(spec, series, placed) {
+        Some(layer) => layer,
+        None if series.mark == Mark::Step => {
+            let corners = stepped(&series.samples, series.bridged).into();
+            series.layer(moved(spec, &corners, offset), width)?
         }
+        None => series.layer(moved(spec, &series.samples, offset), width)?,
     };
-    series.layer(samples, width)
+    let layer = match &series.ranges {
+        Some(ranges) if series.mark != Mark::Band => {
+            layer.with_ranges(Arc::clone(ranges), spec.is_horizontal())
+        }
+        _ => layer,
+    };
+    Ok(match spec.compared_lines() {
+        Some((of, to)) if of.id == series.id && !hidden.contains(&to.id) => {
+            layer.against(to.samples.clone())
+        }
+        _ => layer,
+    })
 }
 
 /// The layers of a chart from the bottom up: the references, then the series.
@@ -111,12 +222,18 @@ pub(crate) fn layers(spec: &ChartSpec, hidden: &BTreeSet<Id>) -> Result<Vec<Laye
     };
     let references = spec.references().iter().map(|r| {
         let by = if r.along == Along::X { shift } else { 0.0 };
-        Layer::reference(r.id.clone(), r.along, r.from + by, r.to + by)
+        let along = match (r.along, spec.is_horizontal()) {
+            (Along::X, false) | (Along::Y, true) => Along::X,
+            _ => Along::Y,
+        };
+        Layer::reference(r.id.clone(), along, r.from + by, r.to + by)
     });
+    let places = Places::of(spec, hidden);
     let series = spec
         .all_series()
         .iter()
-        .map(|s| series_layer(spec, s, !hidden.contains(&s.id)));
+        .enumerate()
+        .map(|(n, s)| series_layer(spec, s, places.get(n), hidden));
     references.chain(series).collect()
 }
 
@@ -167,6 +284,9 @@ fn x_window(spec: &ChartSpec, shown: &[&Series]) -> Option<Window> {
     if shown.iter().any(|s| s.mark == Mark::Points) {
         range = range.map(|r| wider(axis, r, BESIDE_POINTS));
     }
+    if shown.iter().any(|s| s.mark == Mark::Bubbles) {
+        range = range.map(|r| wider(axis, r, BESIDE_BUBBLES));
+    }
     or_no_data(axis, range.and_then(|(a, b)| Window::readable(axis, a, b)))
 }
 
@@ -183,14 +303,31 @@ pub(super) fn wider(axis: Axis, (low, high): (f64, f64), part: f64) -> (f64, f64
     (low - pad, high + pad)
 }
 
-fn y_window(spec: &ChartSpec, shown: &[&Series]) -> Option<Window> {
+fn y_window(spec: &ChartSpec, shown: &[&Series], places: &Places) -> Option<Window> {
     let axis = spec.y().plot_axis();
+    let stacks = |s: &&Series| matches!(s.mark, Mark::Bars | Mark::Area);
+    if spec.stacking() == Stacking::Shares && !shown.is_empty() && shown.iter().all(stacks) {
+        return Window::new(0.0, 100.0).ok();
+    }
     let mut range = None;
-    for series in shown {
-        for y in series.samples.iter().filter_map(|s| s.y) {
+    for (number, series) in spec.all_series().iter().enumerate() {
+        if !shown.iter().any(|s| s.id == series.id) {
+            continue;
+        }
+        let samples = places.get(number).map_or(&series.samples, |p| &p.tops);
+        for y in samples.iter().filter_map(|s| s.y) {
             add(&mut range, y, axis);
         }
+        for &(low, high) in series.ranges.iter().flat_map(|r| r.iter().flatten()) {
+            add(&mut range, low, axis);
+            add(&mut range, high, axis);
+        }
     }
+    let headroom = if shown.iter().any(|s| s.mark == Mark::Bubbles) {
+        BESIDE_BUBBLES
+    } else {
+        HEADROOM
+    };
     for r in spec.references().iter().filter(|r| r.along == Along::Y) {
         add(&mut range, r.from, axis);
         add(&mut range, r.to, axis);
@@ -203,14 +340,14 @@ fn y_window(spec: &ChartSpec, shown: &[&Series]) -> Option<Window> {
         .any(|s| matches!(s.mark, Mark::Bars | Mark::Area));
     if axis == Axis::Log {
         if high > low {
-            (low, high) = wider(axis, (low, high), HEADROOM);
+            (low, high) = wider(axis, (low, high), headroom);
         }
     } else {
         if zero {
             low = low.min(0.0);
             high = high.max(0.0);
         }
-        let pad = (high - low) * HEADROOM;
+        let pad = (high - low) * headroom;
         // The bars and areas stand on the edge where the data do not cross zero.
         if !(zero && low == 0.0) {
             low -= pad;
@@ -232,8 +369,11 @@ pub(crate) fn home(spec: &ChartSpec, hidden: &BTreeSet<Id>) -> Option<Viewport> 
         .iter()
         .filter(|s| !hidden.contains(&s.id))
         .collect();
-    Some(Viewport {
-        x: x_window(spec, &shown)?,
-        y: y_window(spec, &shown)?,
+    let x = x_window(spec, &shown)?;
+    let y = y_window(spec, &shown, &Places::of(spec, hidden))?;
+    Some(if spec.is_horizontal() {
+        Viewport { x: y, y: x }
+    } else {
+        Viewport { x, y }
     })
 }

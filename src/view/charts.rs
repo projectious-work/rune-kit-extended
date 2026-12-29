@@ -59,7 +59,8 @@ pub(in crate::view) fn chart_summary(
     state: &ChartState,
     messages: &crate::view::messages::Messages,
 ) -> String {
-    text::Formats::default().summary(messages, state.spec(), state.summary())
+    let more = crate::view::messages::ChartMessages::default();
+    text::Formats::default().summary(messages, &more, state.spec(), state.summary())
 }
 
 pub use chart::ChartView;

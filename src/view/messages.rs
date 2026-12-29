@@ -5,6 +5,12 @@
 
 use rune_kit::{Kit, KitExt};
 
+#[cfg(feature = "charts-core")]
+mod charts;
+
+#[cfg(feature = "charts-core")]
+pub use charts::ChartMessages;
+
 #[cfg(feature = "planning")]
 use crate::model::time::Weekday;
 

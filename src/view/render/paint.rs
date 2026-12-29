@@ -25,6 +25,7 @@ pub(super) struct Paints {
     hover: Color,
     annotation: Color,
     preview: Color,
+    whisker: Color,
     /// Non-working time, summary, milestone, open part, dependency, today and pending.
     plan: [Color; 8],
 }
@@ -49,6 +50,7 @@ impl Paints {
             hover: chart.selection,
             annotation: chart.annotation,
             preview: planning.preview,
+            whisker: chart.label,
             plan: [
                 planning.non_working,
                 planning.summary,
@@ -89,12 +91,15 @@ impl Paints {
             PaintRole::Today => self.plan[5],
             PaintRole::Pending => self.plan[6],
             PaintRole::Baseline => self.plan[7],
+            PaintRole::Above => faded(self.gain, AREA_OPACITY),
+            PaintRole::Below => faded(self.loss, AREA_OPACITY),
+            PaintRole::Whisker => self.whisker,
         }
     }
 
     /// The colors as bits: what makes a cached drawing stale besides its primitives. The faded
     /// colors follow from the others.
-    pub(super) fn bits(&self) -> [[u32; 4]; 23] {
+    pub(super) fn bits(&self) -> [[u32; 4]; 24] {
         let [s0, s1, s2, s3, s4] = self.series;
         let [p0, p1, p2, p3, p4, p5, p6, p7] = self.plan;
         [
@@ -113,6 +118,7 @@ impl Paints {
             self.hover,
             self.annotation,
             self.preview,
+            self.whisker,
             p0,
             p1,
             p2,
@@ -141,6 +147,15 @@ fn area(shape: Shape, points: &[[f32; 2]], base: f32, color: Color) -> Shape {
         } else {
             corners.extend([a, b, b0, a, b0, a0]);
         }
+    }
+    shape.triangles(corners, [color])
+}
+
+/// The area between two lines with corners at the same x, as triangles.
+fn ribbon(shape: Shape, upper: &[[f32; 2]], lower: &[[f32; 2]], color: Color) -> Shape {
+    let mut corners = Vec::with_capacity(upper.len().saturating_sub(1) * 6);
+    for (a, b) in upper.windows(2).zip(lower.windows(2)) {
+        corners.extend([a[0], a[1], b[1], a[0], b[1], b[0]]);
     }
     shape.triangles(corners, [color])
 }
@@ -210,6 +225,9 @@ pub(super) fn shape(primitives: &[Primitive], paints: &Paints) -> Shape {
             } => marker(shape, *at, *size, *kind, paints.color(*role)),
             Primitive::Area { points, base, role } => {
                 area(shape, points, *base, paints.color(*role))
+            }
+            Primitive::Ribbon { upper, lower, role } => {
+                ribbon(shape, upper, lower, paints.color(*role))
             }
         },
     )

@@ -10,14 +10,17 @@ use super::link::{Get, GetMut, Handler, Link};
 use super::parts::{axis_title, legend, marks, notes, told, toolbar, tooltip};
 use super::state::{ChartEvent, ChartState};
 use super::table::table;
-use super::text::Formats;
+use super::text::{Formats, percent_text};
 use crate::model::base::{Id, Loadable};
-use crate::model::chart::{AxisKind, ChartSpec};
-use crate::view::messages::Messages;
+use crate::model::chart::{AxisKind, ChartSpec, Stacking};
+use crate::model::plot::Axis;
+use crate::view::messages::{ChartMessages, Messages};
 use crate::view::patterns::loadable;
-use crate::view::render::{PlotSurface, clipped};
+use crate::view::render::{PlotSurface, clipped, shortened, tick_label};
 use crate::view::tokens::{Density, measures, text_roles};
 
+/// The part of the width that the names of categories beside a chart take at most.
+const NAME_SHARE: f32 = 1.0 / 3.0;
 /// The least width and height at which a chart shows each part (`small`).
 pub(super) const AXIS_TITLES: f32 = 240.0;
 pub(super) const LEGEND: f32 = 200.0;
@@ -163,12 +166,17 @@ impl<S: 'static> ChartView<S> {
             children.push(legend(&self.link, state, kit, live));
         }
         let titled = room(AXIS_TITLES) && !state.shows_table();
-        if titled && !spec.y().title.is_empty() {
-            children.push(axis_title(kit, &spec.y().title, false));
+        let (beside, below) = if spec.is_horizontal() {
+            (&spec.x().title, &spec.y().title)
+        } else {
+            (&spec.y().title, &spec.x().title)
+        };
+        if titled && !beside.is_empty() {
+            children.push(axis_title(kit, beside, false));
         }
         children.push(self.plot_box(state, kit, live));
-        if titled && !spec.x().title.is_empty() {
-            children.push(axis_title(kit, &spec.x().title, true));
+        if titled && !below.is_empty() {
+            children.push(axis_title(kit, below, true));
         }
         root.children(children)
     }
@@ -176,13 +184,15 @@ impl<S: 'static> ChartView<S> {
     /// The one tab stop of the chart: the plot with what lies on it, or the table.
     fn plot_box(&self, state: &ChartState, kit: &Kit, live: bool) -> El {
         let messages = kit.ext::<Messages>();
+        let more = kit.ext::<ChartMessages>();
         let spec = state.spec();
         let key = format!("{}/plot", state.key);
         let summary = self
             .link
             .formats
-            .summary(&messages, spec, state.described());
-        let (keys, words) = (self.link.clone(), messages.clone().into_owned());
+            .summary(&messages, &more, spec, state.described());
+        let keys = self.link.clone();
+        let words = (messages.clone().into_owned(), more.clone().into_owned());
         let get_mut = Rc::clone(&self.link.get_mut);
         let table_shown = state.shows_table();
         let layout = measures(kit);
@@ -201,7 +211,7 @@ impl<S: 'static> ChartView<S> {
             .description(summary);
         if live {
             place = place
-                .on_key(move |s: &mut S, event, tx| keys.key(s, event, &words, tx))
+                .on_key(move |s: &mut S, event, tx| keys.key(s, event, (&words.0, &words.1), tx))
                 .on_layout_tx(move |s: &mut S, [_, _, width, height], _| {
                     get_mut(s).plot_box = [width, height];
                 });
@@ -218,18 +228,52 @@ impl<S: 'static> ChartView<S> {
 
     fn surface(&self, state: &ChartState, kit: &Kit, live: bool) -> El {
         let spec = state.spec();
+        let across = spec.is_horizontal();
+        // No element has the second key, so the wheel scrolls the page around the chart.
+        let within = if across { "/no-wheel" } else { "" };
         let mut surface = PlotSurface::new(
             format!("{}/surface", state.key),
             spec.title().to_string(),
             state.plot(),
         )
-        .wheel_within(state.key.clone())
+        .wheel_within(format!("{}{within}", state.key))
         .marks(marks(state));
         if live {
             let link = self.link.clone();
             surface = surface.on_input(move |s: &mut S, input, tx| link.input(s, input, tx));
         }
+        let shares = spec.stacking() == Stacking::Shares;
+        let percent = kit.ext::<ChartMessages>().into_owned();
+        if across {
+            // A name takes at most the third of the width that the surface leaves it.
+            let room = (state.plot_box[0] * NAME_SHARE - measures(kit).space.section).max(0.0);
+            let (formats, of) = (self.link.formats.clone(), kit.clone());
+            let axes = ChartSpec::new("", spec.x().clone(), spec.y().clone());
+            surface = surface
+                .tick_format(move |value, _, _| {
+                    shortened(&of, &formats.x(&axes, value.floor()), room)
+                })
+                .x_tick_format(move |value, step, axis| {
+                    if shares {
+                        percent_text(&percent, value)
+                    } else {
+                        tick_label(value, step, axis)
+                    }
+                });
+            return surface.build(kit).a11y_hidden();
+        }
+        if shares {
+            surface = surface.tick_format(move |value, step, axis| match axis {
+                Axis::Linear => percent_text(&percent, value),
+                _ => tick_label(value, step, axis),
+            });
+        }
         let categories = matches!(spec.x().kind, AxisKind::Categories(_));
+        // The host's format for both axes would hide the plain one of a linear x axis.
+        let linear = shares && spec.x().kind == AxisKind::Linear && self.link.formats.x.is_none();
+        if linear {
+            surface = surface.x_tick_format(tick_label);
+        }
         if categories || self.link.formats.x.is_some() {
             let formats = self.link.formats.clone();
             let axes = ChartSpec::new("", spec.x().clone(), spec.y().clone());

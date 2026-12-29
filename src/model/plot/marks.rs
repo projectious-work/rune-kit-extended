@@ -5,6 +5,7 @@ use super::layer::{CandleLook, Data};
 use super::primitive::{MarkerShape, PaintRole, Primitive, StrokePattern};
 use super::project::Projection;
 use super::select::Selection;
+use super::spread;
 use super::types::{Along, Candle, Sample, Span};
 
 /// The smallest time between two candles of a layer, found in the data step; `None` with fewer
@@ -336,6 +337,10 @@ pub(super) fn push_marks(
         push_reference(along, from, to, p, out);
         return;
     }
+    if matches!(data, Data::Spans(_) | Data::Ribbon(_) | Data::Bubbles(_)) {
+        spread::push(data, selection, n, p, out);
+        return;
+    }
     let items = match selection {
         Selection::Items(items) => items.as_slice(),
         Selection::Runs(runs) => {
@@ -353,7 +358,12 @@ pub(super) fn push_marks(
     let (role, _, shape) = series_look(n);
     for &i in items {
         match data {
-            Data::Line(_) | Data::Area(..) | Data::Reference(..) => {}
+            Data::Line(_)
+            | Data::Area(..)
+            | Data::Reference(..)
+            | Data::Spans(_)
+            | Data::Ribbon(_)
+            | Data::Bubbles(_) => {}
             Data::Scatter(samples) => {
                 out.extend(point(&samples[i], p).map(|at| Primitive::Marker {
                     at,

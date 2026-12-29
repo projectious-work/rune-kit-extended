@@ -222,6 +222,12 @@ fn fingerprint(primitives: &[Primitive]) -> u64 {
                 hash_points(points, h);
                 (base.to_bits(), role).hash(h);
             }
+            Primitive::Ribbon { upper, lower, role } => {
+                upper.len().hash(h);
+                hash_points(upper, h);
+                hash_points(lower, h);
+                role.hash(h);
+            }
         }
     }
     state.finish()

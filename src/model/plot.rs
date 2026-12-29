@@ -21,6 +21,8 @@ mod samples;
 mod scale;
 mod scene;
 mod select;
+#[cfg_attr(not(feature = "charts-core"), allow(dead_code))]
+mod spread;
 mod state;
 mod types;
 
@@ -40,5 +42,7 @@ pub(crate) use samples::Put;
 pub use samples::Samples;
 pub use scale::{Scale, Ticks};
 pub use scene::{EngineStats, Scene};
+#[cfg(feature = "charts-core")]
+pub(crate) use spread::{Bubbles, Range, Ribbon, Spans};
 pub use state::PlotState;
 pub use types::{Along, Axis, Candle, IntervalItem, Sample, Span, Viewport, Window};

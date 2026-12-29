@@ -29,17 +29,13 @@ pub(crate) use arrows::{Arrow, arrows};
 #[cfg(feature = "charts-network")]
 pub(crate) use chart::measure_name;
 #[cfg(feature = "charts-core")]
-pub(crate) use chart::{measure, sparkline_canvas, swatch};
-#[cfg(any(
-    feature = "charts-financial",
-    feature = "charts-network",
-    feature = "charts-statistical"
-))]
-pub(crate) use labels::computed_text;
+pub(crate) use chart::{measure, shortened, sparkline_canvas, swatch};
+#[cfg(feature = "charts-core")]
+pub(crate) use labels::default_text as tick_label;
 #[cfg(feature = "charts-statistical")]
 pub(crate) use labels::tick_text;
 #[cfg(feature = "charts-core")]
-pub(crate) use labels::{instant_text, number_text};
+pub(crate) use labels::{computed_text, instant_text, number_text};
 #[cfg(feature = "charts-network")]
 pub(crate) use network::{Patch, patches, pointed};
 #[cfg(feature = "planning")]
