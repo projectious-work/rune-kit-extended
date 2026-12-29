@@ -2,8 +2,8 @@
 //! (`navigation-and-states`), forms (`forms-and-validation`), the command palette
 //! (`command-palette`), the property inspector (`property-inspector`), the version history
 //! (`version-history`), the overview of accesses (`access-overview`), the Kanban board
-//! (`kanban-board`), the inputs for numbers, tags, two lists, trees and files (`advanced-inputs`)
-//! and the approval of agent actions (`action-approval`).
+//! (`kanban-board`), the inputs for numbers, tags, two lists, trees and files (`advanced-inputs`),
+//! the approval of agent actions (`action-approval`) and the movements (`purposeful-motion`).
 //!
 //! The components hold no state: the host passes the page, the path, the steps or the form and
 //! applies or ignores what the handler reports.
@@ -26,6 +26,7 @@ mod form;
 mod history;
 mod inspector;
 mod kanban;
+mod motion;
 mod number_input;
 mod pagination;
 mod permission;
@@ -70,6 +71,7 @@ pub use kanban::{
     Board, BoardCard, BoardColumn, BoardEvent, BoardProposal, BoardState, CardMove, KanbanBoard,
     Place,
 };
+pub use motion::Motion;
 #[cfg(feature = "stories")]
 pub(super) use number_input::story_number;
 pub use number_input::{NumberDraft, NumberEvent, NumberInput, NumberReading, number_format};
