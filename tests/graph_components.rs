@@ -5,6 +5,9 @@
 #![allow(clippy::unwrap_used)]
 #![cfg(feature = "node-editor")]
 
+#[path = "graph_components/editors.rs"]
+mod editors;
+
 #[path = "graph_components/networks.rs"]
 mod networks;
 
@@ -128,7 +131,7 @@ fn spoken<T: 'static>(rt: &Runtime<App<T>>) -> String {
 fn within<T: 'static>(rt: &Runtime<App<T>>, wide: f32, what: &str) {
     for e in rt.elements() {
         // What lies in a pane is clipped by it.
-        let inside = ["/name/", "/node/", "/fold/", "/group/", "/port/"];
+        let inside = ["/name/", "/node/", "/fold/", "/group/", "/port/", "/pane:"];
         let Some(key) = e
             .key
             .filter(|k| !inside.iter().any(|part| k.contains(part)))

@@ -568,11 +568,12 @@ impl<S: 'static> Hands<S> {
         }
         tx.instant();
         state.selected = pick;
+        // What shows below the pane changes its height; the drawing must not jump with it.
+        state.board.still(tx);
         state.page = 0;
         // From the list a hidden part can be chosen.
         state.open_way();
         if state.boxes.borrow().is_none() {
-            state.board.still(tx);
             let size = state.boxes(&self.kit).size();
             state.board.pin(size, [0.0; 2], [0.0; 2], tx);
         }

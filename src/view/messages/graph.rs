@@ -87,6 +87,60 @@ texts! {
     connections_of: "Connections of {name}", "Verbindungen von {name}";
     /// A system without connections.
     no_connections: "{name} has no connections", "{name} hat keine Verbindungen";
+    /// The button that takes the last step back.
+    undo: "Undo", "Rückgängig";
+    /// The button that makes an undone step again.
+    redo: "Redo", "Wiederholen";
+    /// The button that arranges the nodes.
+    arrange: "Arrange", "Anordnen";
+    /// The kinds of nodes that can be added.
+    palette: "Add", "Hinzufügen";
+    /// The button that adds a node of a kind.
+    add_kind: "Add {kind}", "{kind} hinzufügen";
+    /// The buttons for what is selected.
+    selection: "Selection", "Auswahl";
+    /// Several nodes and links that are selected.
+    several: "{count} selected", "{count} ausgewählt";
+    /// The button that adds a copy of the selected nodes.
+    duplicate: "Duplicate", "Duplizieren";
+    /// The button that removes what is selected.
+    delete: "Delete", "Löschen";
+    /// The buttons that move the selected nodes.
+    move_nodes: "Move", "Verschieben";
+    /// The button that moves them to the left.
+    move_left: "Move left", "Nach links";
+    /// The button that moves them to the right.
+    move_right: "Move right", "Nach rechts";
+    /// The button that moves them up.
+    move_up: "Move up", "Nach oben";
+    /// The button that moves them down.
+    move_down: "Move down", "Nach unten";
+    /// An input of a node and what it carries.
+    input: "Input {port}", "Eingang {port}";
+    /// An output of a node.
+    output: "Output {port}", "Ausgang {port}";
+    /// What a port carries.
+    port_with: "{port}: {content}", "{port}: {content}";
+    /// The button at a port that starts a link.
+    link: "Link", "Verbinden";
+    /// The button at a port that starts a link, with the name of the port.
+    link_port: "Link {port}", "{port} verbinden";
+    /// The choice of the other end of a link.
+    link_with: "Link {port} of {name} with", "{port} von {name} verbinden mit";
+    /// A port of another node.
+    port_of: "{name}, {port}", "{name}, {port}";
+    /// There is no port that a link could end at.
+    no_target: "No port fits", "Kein Anschluss passt";
+    /// The button that ends the choice.
+    cancel: "Cancel", "Abbrechen";
+    /// A port without a link.
+    not_linked: "Not linked", "Nicht verbunden";
+    /// A change was refused by the host.
+    refused: "Not possible", "Nicht möglich";
+    /// The last step was taken back.
+    undone: "Undone", "Rückgängig gemacht";
+    /// The step was made again.
+    redone: "Done again", "Wiederholt";
 }
 
 impl Default for GraphMessages {

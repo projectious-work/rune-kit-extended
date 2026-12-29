@@ -26,8 +26,11 @@ pub(super) struct Board {
     overview: Option<bool>,
     /// Whether the user has zoomed or moved, or asked for all of it.
     touched: bool,
-    /// How far the first look is moved, until the user moves it.
+    /// How far the look is moved: the first one until the user moves it, and later ones where the pane
+    /// has another size.
     shift: Cell<[f32; 2]>,
+    /// The size of the pane for which the user chose the look; none where all of it shows.
+    anchor: Option<[f32; 2]>,
 }
 
 /// The first look at a drawing that would be too small to read if all of it was in the pane.
@@ -66,6 +69,7 @@ impl Board {
         self.zoom = ZoomPan::new();
         self.touched = false;
         self.shift.set([0.0; 2]);
+        self.anchor = None;
     }
 
     pub(super) fn scale(&self) -> f32 {
@@ -75,6 +79,9 @@ impl Board {
     /// Makes the first look one that the user can change: the same place and scale.
     fn take(&mut self, tx: &mut Tx) {
         if self.touched {
+            if self.shift.get() != [0.0; 2] {
+                self.hold(tx);
+            }
             return;
         }
         self.touched = true;
@@ -89,6 +96,7 @@ impl Board {
     pub(super) fn step(&mut self, step: Move, tx: &mut Tx) {
         self.take(tx);
         pane::apply(&mut self.zoom, step, tx);
+        self.anchor = (step != Move::Fit).then(|| self.zoom.geom().viewport);
     }
 
     /// Takes the sizes of this build.
@@ -110,7 +118,11 @@ impl Board {
             grows: false,
             ..ZoomPanGeom::default()
         });
-        self.shift.set([0.0; 2]);
+        // Rune holds the middle of the pane. When a list below it grows, the drawing must not move.
+        let moved = self.anchor.map_or([0.0; 2], |before| {
+            [0, 1].map(|i| (before[i] - viewport[i]) / 2.0)
+        });
+        self.shift.set(moved);
         if let Some(start) = start {
             let here = self.zoom.to_viewport(start.toward);
             self.shift.set([0, 1].map(|i| {
@@ -180,8 +192,11 @@ impl Board {
 
     /// Keeps the scale and what is in the pane, also where the content changes its size.
     pub(super) fn still(&mut self, tx: &mut Tx) {
-        self.take(tx);
-        self.hold(tx);
+        if !self.touched {
+            self.take(tx);
+        } else if self.anchor.is_none() {
+            self.hold(tx);
+        }
     }
 
     fn hold(&mut self, tx: &mut Tx) {
@@ -189,6 +204,7 @@ impl Board {
         let shift = self.shift.replace([0.0; 2]);
         let pan = [x + shift[0], y + shift[1]];
         self.zoom.set_view(ZoomPanView::Held { scale, pan }, tx);
+        self.anchor = Some(self.zoom.geom().viewport);
     }
 
     /// Takes the new size of the content, and pans so that its point `at` is there in the pane.
@@ -294,7 +310,6 @@ pub(super) fn pane<S: 'static>(
 
 /// The buttons that zoom, and the one that shows the overview map.
 pub(super) fn bar<S: 'static>(key: &str, board: &Board, reach: &Reach<S>, kit: &Kit) -> El {
-    let words = kit.ext::<GraphMessages>();
     let shows = board.overview_shows(kit);
     let press = |step: Move| {
         let reach = Rc::clone(reach);
@@ -306,19 +321,28 @@ pub(super) fn bar<S: 'static>(key: &str, board: &Board, reach: &Reach<S>, kit: &
         .items_center()
         .gap(measures(kit).space.related)
         .child(pane::toolbar(key, board.scale(), kit, &press))
-        .child(
-            IconButton::new(&glyphs::EYE)
-                .help(words.overview.clone())
-                .pressed(shows)
-                .press_on_return(true)
-                .on_press(TxHandler::new(move |s: &mut S, tx: &mut Tx| {
-                    turns(s).set_overview(Some(!shows));
-                    tx.instant();
-                }))
-                .build(kit)
-                .key(format!("{key}/overview-toggle"))
-                .label(words.overview.clone()),
-        )
+        .child(overview_button(
+            key,
+            shows,
+            TxHandler::new(move |s: &mut S, tx: &mut Tx| {
+                turns(s).set_overview(Some(!shows));
+                tx.instant();
+            }),
+            kit,
+        ))
+}
+
+/// The button that shows the overview map or hides it.
+pub(super) fn overview_button(key: &str, shows: bool, press: TxHandler, kit: &Kit) -> El {
+    let words = kit.ext::<GraphMessages>();
+    IconButton::new(&glyphs::EYE)
+        .help(words.overview.clone())
+        .pressed(shows)
+        .press_on_return(true)
+        .on_press(press)
+        .build(kit)
+        .key(format!("{key}/overview-toggle"))
+        .label(words.overview.clone())
 }
 
 /// The content at its natural size, drawn at the scale and place of the board.
@@ -336,8 +360,8 @@ pub(super) fn touch(a: [f32; 4], b: [f32; 4]) -> bool {
     a[0] <= b[2] && b[0] <= a[2] && a[1] <= b[3] && b[1] <= a[3]
 }
 
-/// The overview map: the nodes as small boxes, and what the pane shows of them. A press or drag moves
-/// the pane there.
+/// The overview map of a board: the nodes as small boxes, and what the pane shows of them. A press or
+/// drag moves the pane there.
 pub(super) fn overview<S: 'static>(
     key: &str,
     board: &Board,
@@ -346,14 +370,44 @@ pub(super) fn overview<S: 'static>(
     reach: &Reach<S>,
     kit: &Kit,
 ) -> El {
+    let look = Overview {
+        viewport: board.zoom.geom().viewport,
+        visible: board.visible(),
+        content: [0.0, 0.0, content[0], content[1]],
+    };
+    let reach = Rc::clone(reach);
+    let center = move |s: &mut S, at, tx: &mut Tx| reach(s).center(at, tx);
+    overview_map(key, look, nodes, center, kit)
+}
+
+/// What an overview map is made from.
+#[derive(Clone, Copy, Debug)]
+pub(super) struct Overview {
+    /// The size of the pane.
+    pub(super) viewport: [f32; 2],
+    /// What the pane shows, as `[left, top, right, bottom]` of the content.
+    pub(super) visible: [f32; 4],
+    /// All of the content, as `[left, top, width, height]`.
+    pub(super) content: [f32; 4],
+}
+
+/// The overview map; `center` brings a point of the content to the middle of the pane.
+pub(super) fn overview_map<S: 'static>(
+    key: &str,
+    look: Overview,
+    nodes: impl ExactSizeIterator<Item = ([f32; 4], Color)>,
+    center: impl Fn(&mut S, [f32; 2], &mut Tx) + 'static,
+    kit: &Kit,
+) -> El {
     let layout = measures(kit);
-    let viewport = board.zoom.geom().viewport;
+    let viewport = look.viewport;
     let (tokens, touch) = (kit.ext::<GraphTokens>(), layout.size.touch);
     let most = [
         (touch * 4.0).min(viewport[0] / 2.0),
         (touch * 3.0).min(viewport[1] / 2.0),
     ];
-    let content = content.map(|v| v.max(1.0));
+    let [left, top, w, h] = look.content;
+    let content = [w, h].map(|v| v.max(1.0));
     let scale = (most[0] / content[0]).min(most[1] / content[1]);
     let size = content.map(|v| (v * scale).max(layout.size.row));
     let least = layout.shape.line;
@@ -362,13 +416,21 @@ pub(super) fn overview<S: 'static>(
         .step_by(every)
         .map(|([x, y, w, h], color)| {
             let side = [w, h].map(|v| (v * scale).max(least));
-            Mark::Filled([x * scale, y * scale, side[0], side[1]], 0.0, color)
+            let at = [(x - left) * scale, (y - top) * scale];
+            Mark::Filled([at[0], at[1], side[0], side[1]], 0.0, color)
         })
         .collect();
-    let [x0, y0, x1, y1] = board.visible().map(|v| v * scale);
+    let [x0, y0, x1, y1] = look.visible;
     let line = layout.shape.line_strong;
-    let low = [x0, y0].map(|v| v.max(line / 2.0));
-    let high = [x1.min(size[0] - line / 2.0), y1.min(size[1] - line / 2.0)];
+    let within = |v: f32, i: usize| v.clamp(line / 2.0, size[i] - line / 2.0);
+    let low = [
+        within((x0 - left) * scale, 0),
+        within((y0 - top) * scale, 1),
+    ];
+    let high = [
+        within((x1 - left) * scale, 0),
+        within((y1 - top) * scale, 1),
+    ];
     let part = [
         low[0],
         low[1],
@@ -376,7 +438,7 @@ pub(super) fn overview<S: 'static>(
         (high[1] - low[1]).max(line),
     ];
     drawn.push(Mark::Frame(part, line, tokens.highlight));
-    let (reach, margin) = (Rc::clone(reach), layout.space.related);
+    let margin = layout.space.related;
     let words = kit.ext::<GraphMessages>();
     el().key(format!("{key}/overview"))
         .role("img")
@@ -393,7 +455,7 @@ pub(super) fn overview<S: 'static>(
         .on_drag(move |s: &mut S, drag, tx| {
             let at = [drag.x, drag.y].map(|v| (v - margin / 2.0) / scale);
             if drag.phase != Phase::Up {
-                reach(s).center(at, tx);
+                center(s, [at[0] + left, at[1] + top], tx);
             }
         })
         .child(

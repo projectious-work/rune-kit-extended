@@ -321,6 +321,8 @@ impl<S: 'static> Hands<S> {
         }
         tx.instant();
         state.selected = at;
+        // What shows below the pane changes its height; the drawing must not jump with it.
+        state.board.still(tx);
         state.reveal(tx);
         let said = state.summary(&self.kit.ext::<GraphMessages>());
         tx.announce(said, LiveRegion::Polite);

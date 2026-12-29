@@ -12,11 +12,17 @@ mod diagram;
 #[cfg(feature = "node-editor")]
 mod dots;
 #[cfg(feature = "node-editor")]
+mod editor;
+#[cfg(feature = "node-editor")]
+mod inspector;
+#[cfg(feature = "node-editor")]
 mod listing;
 #[cfg(feature = "node-editor")]
 mod map;
 mod network;
 mod pane;
+#[cfg(feature = "node-editor")]
+mod parts;
 mod picture;
 mod routes;
 #[cfg(feature = "node-editor")]
@@ -29,6 +35,8 @@ mod tree;
 pub use data::{GraphItem, GraphLink, GraphNode};
 pub use diagram::{DiagramLimits, DiagramProblem, DiagramState, DiagramView};
 #[cfg(feature = "node-editor")]
+pub use editor::{NodeEditorEvent, NodeEditorState, NodeEditorView};
+#[cfg(feature = "node-editor")]
 pub use map::{NetworkMapEvent, NetworkMapState, NetworkMapView};
 pub use network::{GraphEvent, GraphState, GraphView};
 #[cfg(feature = "node-editor")]
@@ -38,4 +46,6 @@ pub use tree::{TreeDiagramEvent, TreeDiagramState, TreeDiagramView};
 #[cfg(feature = "stories")]
 pub(in crate::view) use {diagram::story_diagram, network::story_graph};
 #[cfg(all(feature = "stories", feature = "node-editor"))]
-pub(in crate::view) use {map::story_map, topology::story_topology, tree::story_tree};
+pub(in crate::view) use {
+    map::story_map, parts::story_parts, topology::story_topology, tree::story_tree,
+};

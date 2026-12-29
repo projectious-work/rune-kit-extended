@@ -88,6 +88,11 @@ impl FlowPort {
         self.way
     }
 
+    /// Whether more than one link may be at it.
+    pub fn takes_many(&self) -> bool {
+        self.many
+    }
+
     /// What it carries.
     pub fn content(&self) -> Option<&str> {
         self.carries.as_deref()
@@ -337,6 +342,11 @@ impl Flow {
     pub fn circles(mut self, circles: bool) -> Flow {
         self.circles = circles;
         self
+    }
+
+    /// Whether links may form circles; they may not unless the host says so.
+    pub fn allows_circles(&self) -> bool {
+        self.circles
     }
 
     /// The kinds that a node can have.
