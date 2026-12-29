@@ -505,29 +505,20 @@ sentence = "Blocks of cells to fill, copy and paste, checks by the host, colors 
 page = "documents"
 sentence = "A viewer with outline, search and embedded charts and plans."
 [[adds]]
-page = "diagrams"
-sentence = "Zoom, pan and a text form for Mermaid diagrams, and a graph whose nodes and links can be selected."
-[[adds]]
-page = "logs"
-sentence = "Levels, sources, search and the whole text of a line, while the newest lines keep arriving."
-[[adds]]
-page = "services"
-sentence = "Resources by state and use, with what needs help first."
-[[adds]]
 page = "markdown-editor"
 sentence = "A toolbar, keys and lists that continue, beside a preview that follows every change. The host saves the text and decides about links and pictures."
 [[adds]]
 page = "block-editor"
 sentence = "Blocks that a sign, a key or the command menu makes, tables written in place, and names behind an @. The host saves the document and finds names and pictures."
 [[adds]]
-page = "export"
-sentence = "Excel and CSV files with real numbers and dates, and charts as sharp pictures."
-[[adds]]
-page = "print"
-sentence = "Pages for reports, long tables and plans, with a preview and a PDF file."
+page = "diagrams"
+sentence = "Zoom, pan and a text form for Mermaid diagrams, and a graph whose nodes and links can be selected."
 [[adds]]
 page = "json-tree"
 sentence = "A tree of JSON that keeps every number as it was written and draws only the rows in view."
+[[adds]]
+page = "page-view"
+sentence = "Pages that the host draws when they come into view, with search, zoom, parts and the text for screen readers."
 [[adds]]
 page = "images"
 sentence = "A carousel that takes touch and keys, and a line between two pictures."
@@ -538,8 +529,11 @@ sentence = "Turning, cutting and marking a picture; what is covered is gone in t
 page = "file-manager"
 sentence = "Rows or tiles with a path, several chosen entries, and changes that the host decides."
 [[adds]]
-page = "page-view"
-sentence = "Pages that the host draws when they come into view, with search, zoom, parts and the text for screen readers."
+page = "export"
+sentence = "Excel and CSV files with real numbers and dates, and charts as sharp pictures."
+[[adds]]
+page = "print"
+sentence = "Pages for reports, long tables and plans, with a preview and a PDF file."
 [[adds]]
 page = "networks"
 sentence = "Five ways to arrange thousands of nodes, with a search, groups, an overview map and a list of what a node is linked with."
@@ -552,6 +546,12 @@ sentence = "Systems within groups, with their states in signs and words, and a f
 [[adds]]
 page = "node-editor"
 sentence = "Undo, arranging, copies, an overview map and a panel that does without dragging, around Rune's node graph."
+[[adds]]
+page = "logs"
+sentence = "Levels, sources, search and the whole text of a line, while the newest lines keep arriving."
+[[adds]]
+page = "services"
+sentence = "Resources by state and use, with what needs help first."
 [[adds]]
 page = "sparklines"
 sentence = "Small charts for a line of text or the cell of a table."
