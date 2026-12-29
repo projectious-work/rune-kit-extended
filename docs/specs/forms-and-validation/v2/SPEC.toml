@@ -1,0 +1,31 @@
+slug = "forms-and-validation"
+kind = "feature"
+version = 2
+status = "draft"
+supersedes = "forms-and-validation@v1"
+basis = ["rune-kit-extended-architecture@v7"]
+roadmap = ["F-74"]
+
+[answers]
+figures = false
+options = false
+plan = false
+concept = false
+incident = false
+running = true
+architecture = "The components are part of the library, which gets no new part."
+module = "They stand in the existing modules for forms, patterns and texts."
+network = "The library opens no connection."
+data = "Nothing is stored; all data stay in the memory of the host."
+process = "Each step is one action of the user that the host answers."
+messages = "Only the host and the component talk to each other."
+code = false
+breaking = true
+costs = false
+
+[[view]]
+kind = "screen"
+title = "A form with the new fields"
+caption = "Date, list and text of several lines among the fields of an invoice."
+alt = "A form in English: a date with a calendar button, a list for the payment, two lines of the invoice and a note."
+file = "design/form.png"

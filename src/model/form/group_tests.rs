@@ -292,6 +292,11 @@ fn fgr009_refused_descriptions() {
 fn fgr009_the_most_rows() {
     let mut form = form(lines().rows(ROW_LIMIT, ROW_LIMIT)).unwrap();
     assert_eq!(form.fields().len(), ROW_LIMIT * 3 + 2);
+    // A key is applied in far less than a picture takes, here in a debug build.
+    let start = std::time::Instant::now();
+    let last = Id::new(format!("lines/{ROW_LIMIT}/what"));
+    let _ = form.apply(FormEvent::Changed(last, text("Bolts")));
+    assert!(start.elapsed().as_millis() < 50);
     add(&mut form);
     moved(&mut form, 1, isize::MAX);
     assert_eq!(rows(&form).last(), Some(&1));

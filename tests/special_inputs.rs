@@ -432,6 +432,35 @@ fn spi008_disabled_and_german() {
     }
 }
 
+/// `SPI-040`: what was typed or drawn stays out of debug output.
+#[test]
+fn spi040_debug_output_holds_no_secret() {
+    let mut rt = run(app(Show::Code));
+    click(&mut rt, "i/boxes");
+    type_text(&mut rt, "471100");
+    assert_eq!(rt.state.code.code(), "471100");
+    let said = format!("{:?} {:?}", rt.state.code, rt.state.code_events);
+    assert!(!said.contains("4711"), "{said}");
+    let typed = "DE89".to_owned();
+    let said = format!(
+        "{:?}",
+        MaskEvent::Changed {
+            typed,
+            complete: false
+        }
+    );
+    assert!(!said.contains("DE89"), "{said}");
+    let drawn = Signature::from_lines(vec![vec![[0.125, 0.25], [0.5, 0.375]]]).unwrap();
+    let values = [
+        SignatureValue::Drawn(drawn),
+        SignatureValue::Typed("Ada Alder".into()),
+    ];
+    for value in values {
+        let said = format!("{value:?} {:?}", SignatureDraft::of(value.clone()));
+        assert!(!said.contains("0.125") && !said.contains("Alder"), "{said}");
+    }
+}
+
 /// `SPI-009`: on touch every part is large enough for a finger.
 #[test]
 fn spi009_sizes_on_touch() {

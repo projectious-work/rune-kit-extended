@@ -58,8 +58,8 @@ impl MaskDraft {
     }
 }
 
-/// What the user did in a masked field.
-#[derive(Clone, Debug, PartialEq, Eq)]
+/// What the user did in a masked field. Its debug output does not contain the text.
+#[derive(Clone, PartialEq, Eq)]
 pub enum MaskEvent {
     /// The value changed.
     Changed {
@@ -74,6 +74,18 @@ pub enum MaskEvent {
 
 type Handler<S, E> = Rc<dyn Fn(&mut S, E, &mut Tx)>;
 type Wired = Box<dyn FnOnce(TextInput) -> TextInput>;
+
+impl fmt::Debug for MaskEvent {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            MaskEvent::Changed { complete, .. } => f
+                .debug_struct("Changed")
+                .field("complete", complete)
+                .finish_non_exhaustive(),
+            MaskEvent::Submitted => f.write_str("Submitted"),
+        }
+    }
+}
 
 /// A field that puts the separators of a [`Mask`] into what is typed or pasted.
 ///

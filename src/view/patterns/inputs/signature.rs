@@ -34,13 +34,22 @@ impl fmt::Debug for SignatureDraft {
     }
 }
 
-/// A finished signature.
-#[derive(Clone, Debug, PartialEq)]
+/// A finished signature. Its debug output names neither the lines nor the name.
+#[derive(Clone, PartialEq)]
 pub enum SignatureValue {
     /// It was drawn.
     Drawn(Signature),
     /// The user typed the name instead.
     Typed(String),
+}
+
+impl fmt::Debug for SignatureValue {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            SignatureValue::Drawn(_) => "Drawn(..)",
+            SignatureValue::Typed(_) => "Typed(..)",
+        })
+    }
 }
 
 impl SignatureDraft {

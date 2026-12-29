@@ -1,0 +1,26 @@
+# Interface catalog of form-groups (feature v1). Additive to the catalog of the architecture.
+catalog_version = 1
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v7/interfaces.toml"
+
+[model]
+module = "model.form"
+feature = "patterns"
+GroupSpec = "GroupSpec { id, label, item, fields, min, max, condition }; new(id, label, item, fields), rows(min, max), visible_if(Condition); without rows() from 0 to 100"
+FormPart = "FormPart::{Field(FieldSpec), Group(GroupSpec)}, From for both"
+GroupState = "spec(), rows() -> &[u64], visible(), can_add(), can_remove(), next_row()"
+FormState = ["with_parts(Vec<FormPart>) -> Result<FormState, ModelError>", "groups()", "group(id)", "row_fields(group, row)", "row_values(group) -> Vec<Vec<(Id, FieldValue)>>", "set_rows(group, Vec<Vec<(Id, FieldValue)>>) -> Result"]
+FieldState = ["group_row() -> Option<(&Id, u64)>", "short_id() -> &Id"]
+Values = "rows(group): the values of each row, for custom rules"
+events = ["RowAdded(Id)", "RowRemoved { group, row }", "RowMoved { group, row, by }"]
+limits = { ROW_LIMIT = 500 }
+
+[view]
+module = "view.patterns"
+Form = "draws the groups in their place; no builder of its own"
+keys = "add button: <key>/group/<group>/add; a row: <key>/group/<group>/row/<number>, its buttons .../up, .../down, .../remove"
+
+[input_messages]
+fields = "group_*"
+
+[stories]
+ids = ["patterns.form.groups"]
