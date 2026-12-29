@@ -392,7 +392,6 @@ impl<S: 'static> Says<'_, S> {
         Some(clip(room.children(out)))
     }
 
-    /// The conflicts in which a project takes part.
     /// The conflicts of a project in the scenario at a position.
     fn conflicts_of(&self, scenario: usize, id: &Id) -> impl Iterator<Item = &Conflict> {
         let portfolio = self.state.scenarios().get(scenario).map(|s| &s.portfolio);

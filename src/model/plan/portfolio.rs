@@ -57,8 +57,8 @@ impl Portfolio {
     /// # Errors
     ///
     /// [`ModelError::DuplicateId`] for a project that occurs twice, for a task with an empty
-    /// identity and for a resource that two projects describe differently, and [`ModelError::LimitExceeded`] for more than
-    /// [`MOST_PROJECTS`] projects.
+    /// identity and for a resource that two projects describe differently, and
+    /// [`ModelError::LimitExceeded`] for more than [`MOST_PROJECTS`] projects.
     pub fn new(projects: Vec<Project>) -> Result<Portfolio, ModelError> {
         if projects.len() > MOST_PROJECTS {
             return Err(ModelError::LimitExceeded {
