@@ -90,6 +90,7 @@ use plots::Decided;
 use rune::time::Instant;
 use rune::{ColorScheme, Cx, El, KeyEvent, TextEdit, Tx, col, el, row};
 use rune_kit_extended::model::plot::{PlotEvent, PlotInput, Viewport};
+use rune_kit_extended::rune_kit::mermaid::web_ready_generation;
 use rune_kit_extended::rune_kit::{self, Kit};
 use serde_json::json;
 use standard::{Does, Motion, Run, STEPS, Step};
@@ -124,6 +125,8 @@ pub struct Gallery {
     choice: Choice,
     /// Whether the computer or browser asks for dark, as the last view read it.
     system_dark: Cell<bool>,
+    /// What Rune had drawn of the diagrams at the last frame.
+    diagrams_ready: u64,
     /// The Kit of the theme `neutral`.
     kit_of: fn(bool) -> Kit,
     themes: themes::Themes,
@@ -192,6 +195,7 @@ impl Gallery {
             example: None,
             choice: Choice::System,
             system_dark: Cell::new(false),
+            diagrams_ready: 0,
             kit_of: kit::neutral,
             themes: themes::Themes::default(),
             navigation: None,
@@ -732,8 +736,11 @@ pub fn poll(state: &mut Gallery, clock: f64, tx: &mut Tx) -> bool {
     // A frame that is only wanted by the clock was asked for with `wake_after`; `true` would
     // rebuild the view on each and distort `update_ms`.
     let news = state.log().take_news();
+    // In a browser, Rune loads what draws diagrams later and draws them beside the page.
+    let ready = web_ready_generation();
+    let drawn = std::mem::replace(&mut state.diagrams_ready, ready) != ready;
     let standard = standard_components::tick(state, clock, tx);
-    tick.changed || grown || news || standard
+    tick.changed || grown || news || drawn || standard
 }
 
 /// The window's keys: the size, and Ctrl+K or Cmd+K on the pages of the workbenches and of the
