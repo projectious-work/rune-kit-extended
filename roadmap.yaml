@@ -4,7 +4,7 @@
 # A phase depends on the phase before it and on its planned features; ideas do not block it.
 # Each phase ends at a stop point: the owner tries the gallery (F-44) before the next phase starts.
 # E5 (stable release) depends on E3, so that the open-ended breadth of E4 does not delay it.
-# The target v0.2.0 marks parts that are built or started on branches and wait until v0.1.0 is released.
+# The target v0.2.0 marks what that release brings; its items stay in progress until their evidence is reviewed.
 # E6 (scenes, simulation and games) lives in packages of its own, so neither E5 nor any other area waits for it.
 schemaVersion: 1
 groups:
@@ -60,7 +60,7 @@ groups:
         title: Foundation
         summary: Developers can link a data grid, core charts and a Markdown viewer in one workbench, usable by keyboard with neutral defaults, and theme authors get a frozen token contract and story catalogue.
         status: in_progress
-        specs: [compatibility-record@v2, token-contract-and-stories@v1, design-layer@v3, navigation-and-states@v1, data-grid@v1, document-viewer@v2, plot-engine@v1, core-charts@v1, linked-workbench@v1]
+        specs: [compatibility-record@v2, token-contract-and-stories@v2, design-layer@v4, navigation-and-states@v1, data-grid@v2, document-viewer@v2, plot-engine@v1, core-charts@v1, linked-workbench@v1]
         kind: phase
         dependencies: [E0, F-36, F-04, F-06, F-08, F-09, F-10, F-11, F-45]
       - id: F-36
@@ -73,7 +73,7 @@ groups:
         title: Token contract and story catalogue
         summary: Theme authors can restyle every component from a documented, frozen token contract and render every story in their own gallery; developers see each one in light and dark.
         status: in_progress
-        specs: [token-contract-and-stories@v1, design-layer@v3]
+        specs: [token-contract-and-stories@v2, design-layer@v4]
         dependencies: [F-01, F-02, F-36]
       - id: F-06
         title: Navigation and state patterns
@@ -85,7 +85,7 @@ groups:
         title: Data grid
         summary: Users can sort, filter, select, edit, arrange and export large tables, and selection follows the row.
         status: in_progress
-        specs: [data-grid@v1]
+        specs: [data-grid@v2]
         dependencies: [F-04, F-06]
       - id: F-09
         title: Document viewer
@@ -152,7 +152,7 @@ groups:
         title: Workbench
         summary: Complete analytics, planning and document workbenches work, with the full data grid, chart embeds, an editable Gantt, calendar and resource views, and persistence through the host.
         status: in_progress
-        specs: [grid-analysis@v1, grid-data-providers@v1, live-charts@v1, statistical-charts@v1, gantt-editing@v1, planning-views@v1, document-blocks@v1, workbench-examples@v1, dashboard-layouts@v1]
+        specs: [grid-analysis@v1, grid-data-providers@v1, live-charts@v1, statistical-charts@v1, gantt-editing@v1, planning-views@v1, document-blocks@v1, workbench-examples@v1, dashboard-layouts@v2]
         kind: phase
         dependencies: [E2, F-14, F-15, F-16, F-17, F-18, F-19, F-20, F-21, F-37]
       - id: F-14
@@ -207,7 +207,7 @@ groups:
         title: Dashboard layouts
         summary: Users can arrange grids, charts and plans in resizable panels that share filters and selection.
         status: in_progress
-        specs: [dashboard-layouts@v1]
+        specs: [dashboard-layouts@v2]
         dependencies: [F-06]
       - id: F-22
         title: Command palette
@@ -256,7 +256,8 @@ groups:
       - id: E4
         title: Breadth
         summary: Pivot tables and advanced statistical, network and geographic charts are available, each with a verified example.
-        status: planned
+        status: in_progress
+        specs: [pivot-tables@v1, hierarchy-charts@v1, critical-path@v1, capacity-analysis@v1]
         kind: phase
         dependencies: [E3]
       - id: F-25
@@ -354,21 +355,21 @@ groups:
         title: Maximize a dashboard panel
         summary: Users can enlarge one panel to the whole dashboard and return to the layout before, by pointer and keyboard.
         status: in_progress
-        target: "v0.3.0"
+        target: "v0.2.0"
         specs: [dashboard-layouts@v2, design-layer@v4]
         dependencies: [F-37]
       - id: F-61
         title: Gallery on the documentation site
         summary: Visitors can try the gallery in their browser from the documentation site, without building or downloading it.
         status: in_progress
-        target: "v0.3.0"
+        target: "v0.2.0"
         specs: [gallery-on-site@v1]
         dependencies: [F-44]
       - id: F-62
         title: Checked approval of agent actions
         summary: Users can read exactly what an AI agent wants to do and approve or reject it; actions that the host does not know never reach them.
         status: in_progress
-        target: "v0.3.0"
+        target: "v0.2.0"
         specs: [action-approval@v1]
         dependencies: [F-05, F-06]
       - id: F-63
@@ -376,20 +377,21 @@ groups:
         summary: Users can see what the application can reach right now, such as folders, services and agents, and end each access.
         status: in_progress
         specs: [access-overview@v1]
-        target: "v0.3.0"
+        target: "v0.2.0"
         dependencies: [F-56]
       - id: F-64
         title: Version history
         summary: Users can look at earlier versions of a record or document, compare them with the present one and restore them.
         status: in_progress
-        target: "v0.3.0"
+        target: "v0.2.0"
         dependencies: [F-06, F-09]
         specs: [version-history@v1]
       - id: F-65
         title: projectious.work theme and kitchen sink
         summary: Users can choose the projectious.work theme in every component, and the gallery shows Rune's standard components beside those of this library, which are marked.
-        status: planned
+        status: in_progress
         target: "v0.2.0"
+        specs: [projectious-theme@v1, gallery-application@v5]
         dependencies: [F-04, F-44]
   - id: e5-stable-release
     title: E5 Stable release
