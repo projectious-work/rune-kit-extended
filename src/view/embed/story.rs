@@ -11,7 +11,6 @@ use crate::view::charts::{ChartState, chart_summary, story_block_chart};
 use crate::view::document::{
     BlockFace, BlockPlace, BlockViews, DocumentLimits, DocumentState, DocumentView,
 };
-use crate::view::messages::Messages;
 
 /// The size of the story, and of the chart and its plot within.
 const VIEW: [f32; 2] = [388.0, 600.0];
@@ -31,11 +30,10 @@ const SOURCE: &str = r#"```rune-chart
 
 fn chart<S>(place: BlockPlace<S, ChartState>, kit: &Kit) -> BlockFace {
     let state = place.content;
-    let messages = kit.ext::<Messages>();
     let kit = kit.clone();
     BlockFace {
         caption: state.spec().title().to_owned(),
-        summary: chart_summary(&state, &messages),
+        summary: chart_summary(&state, &kit),
         focus: None,
         height: Some(CHART),
         body: Box::new(move || story_block_chart(state.as_ref().clone(), PLOT, &kit)),

@@ -5,16 +5,94 @@
 
 use rune_kit::Kit;
 
+#[cfg(feature = "assistant")]
+use super::AssistantMessages;
+#[cfg(feature = "charts-core")]
+use super::ChartMessages;
+#[cfg(feature = "editors")]
+use super::EditorMessages;
+#[cfg(feature = "export")]
+use super::ExportMessages;
+#[cfg(feature = "node-editor")]
+use super::GraphMessages;
+#[cfg(feature = "data-grid")]
+use super::GridTexts;
 #[cfg(any(feature = "patterns", feature = "planning"))]
 use super::Locale;
+#[cfg(feature = "maps")]
+use super::MapMessages;
 use super::Messages;
+#[cfg(feature = "patterns")]
+use super::MobileMessages;
+#[cfg(feature = "operations")]
+use super::OperationsMessages;
+#[cfg(feature = "print")]
+use super::PrintMessages;
+#[cfg(feature = "scheduling")]
+use super::ScheduleMessages;
+#[cfg(feature = "charts-special")]
+use super::SpecialMessages;
+#[cfg(feature = "patterns")]
+use super::SwimlaneMessages;
 #[cfg(feature = "workbench")]
 use super::WorkbenchMessages;
 #[cfg(feature = "patterns")]
 use super::{DateStyle, InputMessages};
+#[cfg(feature = "viewers")]
+use super::{FileManagerMessages, ViewerMessages};
+#[cfg(feature = "planning")]
+use super::{GanttDetailMessages, PortfolioMessages};
+#[cfg(feature = "notices")]
+use super::{NoticeMessages, TourMessages};
 
+/// Gives types of texts a function with the German ones. It lists each field and has no default to
+/// fall back to, so the compiler names each field that has no German text yet.
+#[cfg(feature = "patterns")]
+macro_rules! german_texts {
+    ($name:ident { $($field:ident: $text:literal,)+ }) => {
+        impl $name {
+            /// The same texts in German.
+            pub fn german() -> $name {
+                $name {
+                    $($field: $text.into(),)+
+                }
+            }
+        }
+    };
+}
+
+#[cfg(feature = "assistant")]
+mod assistant;
+#[cfg(feature = "patterns")]
+mod board;
+#[cfg(feature = "charts-core")]
+mod charts;
+#[cfg(feature = "editors")]
+mod editor;
+#[cfg(feature = "export")]
+mod export;
+#[cfg(feature = "data-grid")]
+mod grid;
 mod labels;
 mod library;
+#[cfg(feature = "maps")]
+mod map;
+#[cfg(feature = "patterns")]
+mod mobile;
+#[cfg(feature = "notices")]
+mod notices;
+#[cfg(feature = "operations")]
+mod operations;
+#[cfg(feature = "planning")]
+mod planning;
+#[cfg(feature = "scheduling")]
+mod schedule;
+#[cfg(feature = "charts-special")]
+mod special;
+#[cfg(feature = "notices")]
+mod tour;
+#[cfg(feature = "viewers")]
+mod viewers;
 #[cfg(feature = "workbench")]
 mod workbench;
 
@@ -59,5 +137,43 @@ pub fn german(kit: Kit) -> Kit {
         .with_ext(DateStyle::german());
     #[cfg(feature = "workbench")]
     let kit = kit.with_ext(WorkbenchMessages::german());
+    #[cfg(feature = "assistant")]
+    let kit = kit.with_ext(AssistantMessages::german());
+    #[cfg(feature = "patterns")]
+    let kit = kit
+        .with_ext(SwimlaneMessages::german())
+        .with_ext(MobileMessages::german());
+    #[cfg(feature = "charts-core")]
+    let kit = kit.with_ext(ChartMessages::german());
+    #[cfg(feature = "editors")]
+    let kit = kit.with_ext(EditorMessages::german());
+    #[cfg(feature = "export")]
+    let kit = kit.with_ext(ExportMessages::german());
+    #[cfg(feature = "data-grid")]
+    let kit = kit.with_ext(GridTexts::german());
+    #[cfg(feature = "maps")]
+    let kit = kit.with_ext(MapMessages::german());
+    #[cfg(feature = "notices")]
+    let kit = kit
+        .with_ext(NoticeMessages::german())
+        .with_ext(TourMessages::german());
+    #[cfg(feature = "operations")]
+    let kit = kit.with_ext(OperationsMessages::german());
+    #[cfg(feature = "planning")]
+    let kit = kit
+        .with_ext(GanttDetailMessages::german())
+        .with_ext(PortfolioMessages::german());
+    #[cfg(feature = "scheduling")]
+    let kit = kit.with_ext(ScheduleMessages::german());
+    #[cfg(feature = "charts-special")]
+    let kit = kit.with_ext(SpecialMessages::german());
+    #[cfg(feature = "viewers")]
+    let kit = kit
+        .with_ext(FileManagerMessages::german())
+        .with_ext(ViewerMessages::german());
+    #[cfg(feature = "print")]
+    let kit = kit.with_ext(PrintMessages::german());
+    #[cfg(feature = "node-editor")]
+    let kit = kit.with_ext(GraphMessages::german());
     kit
 }

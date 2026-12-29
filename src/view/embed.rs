@@ -87,11 +87,10 @@ pub fn embed_views<S: 'static>(
 }
 
 fn chart<S: 'static>(place: BlockPlace<S, ChartState>, kit: &Kit) -> BlockFace {
-    let messages = kit.ext::<Messages>();
     let state = place.content;
     let caption = state.spec().title().to_owned();
     let height = embed_height(kit);
-    let summary = chart_summary(&state, &messages);
+    let summary = chart_summary(&state, kit);
     let (get, get_mut, changed) = (place.get, place.get_mut, place.changed);
     let kit = kit.clone();
     let body = move || -> El {

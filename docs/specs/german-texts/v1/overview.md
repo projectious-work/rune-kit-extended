@@ -12,7 +12,11 @@ An application shows every text of the library in German (F-77).
 and `german_label` in `view.messages`.
 
 **Non-goals:** further languages, choosing a language at run time from files, plural rules, the texts of the host,
-translation of names of months in the planning views beyond their texts.
+translation of names of months in the planning views beyond their texts, and numbers and dates that a view writes with
+a function of the host or, in the conditions of a table and the correlations of a scatter plot matrix, without
+`Locale`. The texts of the crate for scenes are not
+set by `german(kit)`, which cannot know that crate; the host adds them with
+`kit.with_ext(SceneMessages::german())`.
 
 ## Success criteria
 
@@ -36,7 +40,8 @@ translation of names of months in the planning views beyond their texts.
 | Risk | Level | Response |
 |---|---|---|
 | A text sounds wrong in a place that the translator did not see | medium | Each can be replaced; the review looks at the pictures |
-| New packages forget their German texts | low | The function `german` and the test `GER-010` cover their types when they are merged |
+| New packages forget their German texts | low | The test of `GER-001` fails for a type without German texts, and that of `GER-010` for one that `german` does not set |
+| An English text stays in a component | low | The test of `GER-010` draws every story; what no story shows is only covered by the check of its type |
 
 ## Open points
 

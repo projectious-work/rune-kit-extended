@@ -1,0 +1,47 @@
+//! The German texts of [`EditorMessages`].
+
+use crate::view::messages::EditorMessages;
+
+german_texts! {
+    EditorMessages {
+        markdown: "Markdown-Editor",
+        source: "Markdown-Text",
+        placeholder: "Hier schreiben",
+        preview: "Vorschau",
+        layout: "Ansicht",
+        write: "Schreiben",
+        split: "Beides",
+        read: "Vorschau",
+        toolbar: "Formatierung",
+        undo: "Rückgängig",
+        redo: "Wiederholen",
+        heading_menu: "Textart",
+        paragraph: "Text",
+        heading: "Überschrift {level}",
+        bold: "Fett",
+        italic: "Kursiv",
+        strikethrough: "Durchgestrichen",
+        code: "Code",
+        bullet_list: "Aufzählung",
+        numbered_list: "Nummerierte Liste",
+        task_list: "Aufgabenliste",
+        quote: "Zitat",
+        code_block: "Codeblock",
+        link: "Link",
+        link_address: "Adresse",
+        link_refused: "Diese Adresse ist für einen Link nicht möglich",
+        link_insert: "Link einfügen",
+        image: "Bild",
+        table: "Tabelle",
+        column: "Spalte {number}",
+        rule: "Trennlinie",
+        save: "Speichern",
+        saved: "Gespeichert",
+        unsaved: "Noch nicht gespeichert",
+        saving: "Wird gespeichert …",
+        save_failed: "Nicht gespeichert: {reason}",
+        counts: "Wörter: {words}, Zeichen: {characters}",
+        too_long: "Das wäre zu viel Text. Es wurde nichts geändert.",
+        no_preview: "Die Vorschau kann diesen Text nicht zeigen, weil ein Teil davon zu groß ist. Der Text selbst ist sicher.",
+    }
+}
