@@ -229,6 +229,11 @@ fn orders_table() -> DataGrid<Gallery, Orders> {
     DataGrid::new("Orders", grid, grid_mut, orders).on_event(orders_reported)
 }
 
+/// The orders as cards.
+pub(super) fn cards(state: &Gallery, k: &Kit) -> El {
+    orders_table().cards(true).build(state, k)
+}
+
 /// Hands a paste of the window to the grid of the page.
 pub fn paste(state: &mut Gallery, text: &str, tx: &mut rune::Tx) {
     orders_table().take_paste(state, text, tx);

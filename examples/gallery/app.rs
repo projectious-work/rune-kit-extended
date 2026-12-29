@@ -32,6 +32,7 @@ mod pages;
 mod parts;
 mod patterns;
 mod phone;
+mod phones;
 mod pivot;
 mod planning;
 mod platform;
@@ -132,6 +133,7 @@ pub struct Gallery {
     navigation: Option<bool>,
     /// The frame that takes the place of header and navigation on a phone.
     phone: phone::Phone,
+    phones: phones::Phones,
     zoom: f32,
     less_motion: bool,
     search: TextEdit,
@@ -197,6 +199,7 @@ impl Gallery {
             themes: themes::Themes::default(),
             navigation: None,
             phone: phone::Phone::new(),
+            phones: phones::Phones::new(),
             zoom: space::ZOOM,
             less_motion: false,
             search: TextEdit::new(""),

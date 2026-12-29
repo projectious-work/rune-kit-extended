@@ -158,3 +158,69 @@ fn mog011_the_settings_in_the_dark() {
     tap(&mut rt, at, 3.0);
     assert_eq!(rt.state.appearance(), Appearance::Light);
 }
+
+#[test]
+fn mog003_every_page_stands_in_the_list() {
+    let mut rt = open(false, (390.0, 6000.0), EDGES);
+    let at = rect(&rt, "phone/to/pages");
+    tap(&mut rt, at, 1.0);
+    for page in PAGES {
+        assert!(
+            rt.presented(&format!("nav/{}", page.id())).is_some(),
+            "{} is not in the list",
+            page.id()
+        );
+    }
+}
+
+/// The page with the layouts for phones, on a desk.
+#[test]
+fn mog010_the_page_phone_layouts_shows_each_part_on_a_desk() {
+    let size = (1200.0, 800.0);
+    let mut rt = open(false, size, [0.0; 4]);
+    rt.set_touch_controls(false);
+    show(&mut rt, Page::Phones);
+    save(&mut rt, size, "mobile-gallery", "desk-frame");
+    let at = rect(&rt, "phones/app/to/Orders");
+    tap(&mut rt, at, 1.0);
+    for (part, time) in [("cards", 2.0), ("stack", 3.0), ("toolbar", 4.0)] {
+        let at = rect(&rt, &format!("phones/part/{part}"));
+        tap(&mut rt, at, time);
+        settle(&mut rt);
+        save(&mut rt, size, "mobile-gallery", &format!("desk-{part}"));
+    }
+}
+
+/// The app has no page of its own, stands on the Rune revision of the root and asks for one
+/// permission only.
+#[test]
+fn mog020_mog023_the_app_is_only_an_entry() {
+    let lock = include_str!("../Cargo.lock");
+    let own = include_str!("../examples/mobile/Cargo.lock");
+    let rune = |lock: &str| {
+        let mut all: Vec<String> = lock
+            .lines()
+            .filter(|l| {
+                l.contains("anomalyco/rune?rev=") || l.contains("rune-theme-projectious?rev=")
+            })
+            .filter_map(|l| l.split('"').nth(1).map(str::to_owned))
+            .collect();
+        all.sort();
+        all.dedup();
+        all
+    };
+    assert_eq!(rune(own), rune(lock));
+    let manifest = include_str!("../examples/mobile/AndroidManifest.xml");
+    let asked: Vec<&str> = manifest
+        .lines()
+        .filter(|l| l.contains("uses-permission"))
+        .collect();
+    assert_eq!(asked.len(), 1);
+    assert!(asked[0].contains("ACCESS_NETWORK_STATE"));
+    for file in [
+        include_str!("../examples/mobile/src/lib.rs"),
+        include_str!("../examples/mobile/src/main.rs"),
+    ] {
+        assert!(file.lines().count() < 50, "pages belong to the gallery");
+    }
+}

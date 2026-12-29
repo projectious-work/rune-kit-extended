@@ -4,6 +4,10 @@
 #![allow(clippy::unwrap_used)]
 #![cfg(all(feature = "charts-core", feature = "planning"))]
 
+#[path = "support/phone.rs"]
+#[allow(dead_code)]
+mod phone;
+
 use rune_kit_extended::model::base::Id;
 use rune_kit_extended::model::chart::{AxisKind, AxisSpec, ChartSpec, Mark, Series};
 use rune_kit_extended::model::plan::{Dependency, Plan, Task};
@@ -48,6 +52,7 @@ fn view(app: &App, _: &mut Cx<App>) -> El {
             .build(app, &kit),
         Shown::Gantt => GanttView::new("Plan", |a: &App| &a.gantt, |a| &mut a.gantt)
             .tree_width(120.0)
+            .editable(true)
             .on_event(|a: &mut App, event, _| a.planned.push(event))
             .build(app, &kit),
         Shown::Network => {
@@ -103,6 +108,10 @@ fn chart() -> ChartSpec {
 }
 
 fn run(shown: Shown) -> Runtime<App> {
+    run_at(shown, 1.0)
+}
+
+fn run_at(shown: Shown, scale: f32) -> Runtime<App> {
     let zone = Zone::utc;
     let app = App {
         shown,
@@ -113,7 +122,8 @@ fn run(shown: Shown) -> Runtime<App> {
         charted: Vec::new(),
         planned: Vec::new(),
     };
-    let mut rt = Runtime::new(app, view, SIZE, Env::new(false, 1.0));
+    let mut rt = Runtime::new(app, view, SIZE, Env::new(false, scale));
+    phone::with_text(&mut rt);
     rt.set_touch_controls(true);
     settle(&mut rt);
     settle(&mut rt);
@@ -268,6 +278,16 @@ fn tch010_tch011_a_held_finger_tells_the_value_follows_and_leaves_it_there() {
 }
 
 #[test]
+fn tch010_the_picture_of_a_held_finger() {
+    let mut rt = run_at(Shown::Chart, 2.0);
+    let at = middle(area(&rt));
+    hold(&mut rt, at);
+    settle(&mut rt);
+    assert!(!tooltip(&rt).is_empty());
+    phone::save(&mut rt, SIZE, "touch-input", "hold");
+}
+
+#[test]
 fn tch020_a_finger_up_scrolls_the_page_and_one_aside_the_chart() {
     let mut rt = run(Shown::Chart);
     let at = middle(area(&rt));
@@ -341,4 +361,31 @@ fn tch021_one_finger_scrolls_the_roadmap() {
     let at = middle(rect(&rt, "roadmap/grid"));
     swipe(&mut rt, [at[0] + 60.0, at[1]], [at[0] - 40.0, at[1]]);
     assert_ne!(places(&rt), before);
+}
+
+#[test]
+fn tch030_a_grip_is_as_large_as_a_finger() {
+    let mut rt = run(Shown::Gantt);
+    let [left, top, width, height] = rect(&rt, "gantt/axis");
+    let view = rt.state.gantt.viewport();
+    let x = |day: Date| {
+        let at = (day.day_number() * 86_400_000) as f64;
+        left + ((at - view.x.start()) / (view.x.end() - view.x.start())) as f32 * width
+    };
+    let row = height / (view.y.end() - view.y.start()) as f32;
+    assert!(row >= 44.0, "{row}");
+    let y = top + row * 1.5;
+    // The second task ends after its last day; a tap makes it the current one, whose grips show.
+    let end = x(day(9));
+    let bar = [(x(day(3)) + end) / 2.0, y];
+    rt.touch(1, TouchPhase::Started, bar[0], bar[1], 0.0);
+    rt.touch(1, TouchPhase::Ended, bar[0], bar[1], 0.05);
+    settle(&mut rt);
+    swipe(&mut rt, [end + 40.0, y], [end + 90.0, y]);
+    let proposed = |e: &GanttEvent| matches!(e, GanttEvent::Proposed(_));
+    assert!(
+        rt.state.planned.iter().any(proposed),
+        "{:?}",
+        rt.state.planned
+    );
 }
