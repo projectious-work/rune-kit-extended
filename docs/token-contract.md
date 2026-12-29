@@ -45,6 +45,22 @@ Feature `data-grid`.
 | `total_text` | Values of total rows | `Color` | — | `c.text_base` | light and dark; needs 4.5:1 on `total_bg` | the neutral derivation applies |
 | `row_height` | Height of a row, in points; at least this on touch | `f32` | points | `size.row` of the design layer: `28.0` at the default density | light and dark alike | the neutral derivation applies |
 
+## GridFormatTokens
+
+Feature `data-grid`.
+
+| Field | Purpose | Type | Unit | Neutral derivation | Appearances and states | When omitted |
+|---|---|---|---|---|---|---|
+| `scale` | Below the largest value of a color scale; smaller values get less of it | `Color` | — | `c.bg_accent with alpha 0.42` | light and dark; `c.text_base` on it needs 4.5:1 | the neutral derivation applies |
+| `scale_below` | Below the smallest value of a scale with a middle | `Color` | — | `c.warning.icon with alpha 0.42` | light and dark; `c.text_base` on it needs 4.5:1 | the neutral derivation applies |
+| `bar` | Bar of a value | `Color` | — | `c.bg_accent with alpha 0.3` | light and dark; `c.text_base` on it needs 4.5:1 | the neutral derivation applies |
+| `bar_below` | Bar of a value below zero | `Color` | — | `c.danger.icon with alpha 0.3` | light and dark; `c.text_base` on it needs 4.5:1 | the neutral derivation applies |
+| `good` | Sign of a value that is as it should be | `Color` | — | `c.success.icon` | light and dark; needs 3:1 | the neutral derivation applies |
+| `attention` | Sign of a value that is worth a look | `Color` | — | `c.warning.icon` | light and dark; needs 3:1 | the neutral derivation applies |
+| `bad` | Sign of a value that is wrong | `Color` | — | `c.danger.icon` | light and dark; needs 3:1 | the neutral derivation applies |
+| `block` | Cells of a selected block | `Color` | — | `c.bg_accent with alpha 0.16` | light and dark; `c.text_base` on it needs 4.5:1 | the neutral derivation applies |
+| `block_fill` | Cells that a fill would reach | `Color` | — | `c.bg_accent with alpha 0.08` | light and dark; `c.text_base` on it needs 4.5:1 | the neutral derivation applies |
+
 ## ChartTokens
 
 Feature `charts-core`; also compiled with `planning`, for the plot surface.
