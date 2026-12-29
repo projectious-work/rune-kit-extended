@@ -190,7 +190,9 @@ pub struct Dashboard<'a, S> {
     name: String,
     pub(super) link: Link<S>,
     titles: BTreeMap<Id, String>,
-    content: Content<'a>,
+    pub(super) content: Content<'a>,
+    /// The height of a panel in the stack, where the dashboard stacks when narrow.
+    pub(super) stacked: Option<f32>,
 }
 
 impl<'a, S: 'static> Dashboard<'a, S> {
@@ -211,6 +213,7 @@ impl<'a, S: 'static> Dashboard<'a, S> {
             },
             titles: BTreeMap::new(),
             content: Box::new(content),
+            stacked: None,
         }
     }
 
@@ -259,6 +262,7 @@ impl<'a, S: 'static> Dashboard<'a, S> {
             .grow(1.0)
             .self_stretch()
             .min_h(0.0)
+            .on_layout_tx(self.link.watch_width(kit))
             .on_hover_change(move |s: &mut S, inside, tx| hover.hover(s, inside, tx))
             // A finger does not hover, so its touch says that it is over the dashboard. Rune
             // does not tell the root when a drag of a finger ends; the next touch takes it.
@@ -271,14 +275,21 @@ impl<'a, S: 'static> Dashboard<'a, S> {
         let bar = (!closed.is_empty() && filled.is_none()).then(|| {
             row()
                 .key(format!("{key}/closed"))
+                .flex_wrap()
                 .gap(measures(kit).space.related)
                 .padding(measures(kit).space.related)
                 .children(closed)
         });
-        let mut body = self.dock(kit, &key, &dock, &|id| (can, filled == Some(id)));
-        if let Some(id) = filled {
-            show_only(&mut body, &pane_key(&key, id));
-        }
+        let stack = self.stacked.filter(|_| state.narrow && filled.is_none());
+        let body = if let Some(height) = stack {
+            self.stack(kit, state, height)
+        } else {
+            let mut body = self.dock(kit, &key, &dock, &|id| (can, filled == Some(id)));
+            if let Some(id) = filled {
+                show_only(&mut body, &pane_key(&key, id));
+            }
+            body
+        };
         root.children(bar)
             .child(el().grow(1.0).min_h(0.0).self_stretch().child(body))
             .children(over)
@@ -417,7 +428,7 @@ impl<'a, S: 'static> Dashboard<'a, S> {
             })
     }
 
-    fn close(&self, kit: &Kit, key: &str, panel: &Id) -> El {
+    pub(super) fn close(&self, kit: &Kit, key: &str, panel: &Id) -> El {
         let messages = kit.ext::<Messages>();
         let name = fill(
             &messages.dashboard_close,
