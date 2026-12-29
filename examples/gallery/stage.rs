@@ -410,6 +410,7 @@ fn whole(state: &Gallery, cx: &mut Cx<Gallery>, k: &Kit, page: Page) -> El {
         Page::Phones => super::phones::page(state, cx, k),
         Page::TaskList => super::task_list::page(state, k, cx.window_size().0),
         Page::Budget => super::budget::page(state, k, cx.window_size().0),
+        Page::Docking => super::docking::page(state, k),
         _ => super::planning::page(state, k),
     }
 }

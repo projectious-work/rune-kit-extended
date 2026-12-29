@@ -35,8 +35,8 @@ use rune_kit_extended::view::tokens::{
     PatternTokens, PlanningTokens, TypeStyle,
 };
 
-const CATALOG: &str = include_str!("../docs/specs/projectious-theme/v1/interfaces.toml");
-const CONTRAST: &str = include_str!("../docs/specs/projectious-theme/v1/fixtures/contrast.toml");
+const CATALOG: &str = include_str!("../docs/specs/projectious-theme/v2/interfaces.toml");
+const CONTRAST: &str = include_str!("../docs/specs/projectious-theme/v2/fixtures/contrast.toml");
 const SIZE: (u32, u32) = (420, 620);
 
 const LOOKS: [(&str, AppearanceChoice, Appearance); 3] = [

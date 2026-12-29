@@ -16,7 +16,7 @@ use crate::view::messages::{Messages, fill};
 use crate::view::tokens::{measures, text_roles};
 
 /// Four arrows, for the handle that moves a panel.
-static MOVE: Icon = Icon {
+pub(super) static MOVE: Icon = Icon {
     name: "dashboard-move",
     view: 16.0,
     body: r#"<path d="M8 2V14M2 8H14M6 4L8 2L10 4M6 12L8 14L10 12M4 6L2 8L4 10M12 6L14 8L12 10" stroke="currentColor" stroke-width="1.2" fill="none"/>"#,

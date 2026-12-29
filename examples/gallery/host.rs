@@ -49,6 +49,8 @@ pub fn run(gallery: Gallery, main_start: Instant) -> Result<(), String> {
     spec.poll = Some(app::poll);
     spec.on_key = Some(app::on_key);
     spec.setup = Some(|state: &mut Gallery, waker| {
+        let diagrams = waker.clone();
+        rune_kit_extended::rune_kit::mermaid::set_web_waker(move || diagrams());
         state.images.set_waker(waker.clone());
         state.log().set_waker(waker);
     });

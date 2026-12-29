@@ -13,5 +13,5 @@ grows with each feature that reaches the collecting branch; it is frozen when al
 
 **Retired requirements:** none.
 
-**Files that differ from v5:** `CHANGES.md`, `SPEC.toml`, `interfaces.toml`, and the titles of `journeys.md`, `overview.md`, `requirements.md`
-and `summary.md`. `FREEZE.sha256` of v5 is not copied.
+**Files that differ from v5:** `CHANGES.md`, `SPEC.toml`, `interfaces.toml`, and the titles of `journeys.md`, `overview.md` and
+`requirements.md`. `FREEZE.sha256` of v5 is not copied.

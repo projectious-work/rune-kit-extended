@@ -603,7 +603,8 @@ fn the_keyboard_reaches_every_page_and_changes_the_appearance() {
     tab_to(&mut rt, "nav%2Fstart");
     // Down walks the lines, the examples of the open page among them.
     for (at, page) in PAGES.iter().enumerate().skip(1) {
-        if at % WALK == 0 {
+        // The way through the lines of the navigation is longer than one from page to page.
+        if at % (WALK / 2) == 0 {
             // A new run goes on where the last one stopped.
             let before = PAGES[at - 1];
             rt = run(false);

@@ -1,0 +1,56 @@
+[[node]]
+id = "patterns"
+name = "Grids, charts, plans"
+type = "modules"
+text = "read the token groups"
+column = 0
+row = 0
+role = "main"
+source = "RKA-038"
+
+[[node]]
+id = "tokens"
+name = "Design tokens"
+type = "module"
+text = "which value has which purpose"
+column = 1
+row = 0
+role = "main"
+source = "RKA-092"
+
+[[node]]
+id = "assign"
+name = "Theme module"
+type = "module, optional"
+text = "assigns the brand's values"
+column = 1
+row = 1
+role = "main"
+new = true
+source = "RKA-094"
+
+[[node]]
+id = "theme"
+name = "projectious.work theme"
+type = "separate package"
+column = 2
+row = 1
+role = "outside"
+source = "RKA-095"
+
+[[link]]
+from = "patterns"
+to = "tokens"
+text = "take values"
+
+[[link]]
+from = "assign"
+to = "tokens"
+text = "fills"
+new = true
+
+[[link]]
+from = "assign"
+to = "theme"
+text = "reads values"
+new = true
