@@ -139,10 +139,10 @@ impl MapState {
     ///
     /// # Errors
     ///
-    /// What [`MapSpec::check`] refuses.
+    /// What [`MapSpec::check`] refuses, and regions whose edges cross each other too often.
     pub fn new(key: impl Into<String>, spec: MapSpec) -> Result<MapState, MapError> {
         spec.check()?;
-        let layout = Layout::new(&spec);
+        let layout = Layout::new(&spec)?;
         let rings = layout.regions.iter();
         let areas = MapAreas::of(rings.map(|r| r.as_ref().map(|r| r.rings.as_slice())));
         let mut state = MapState {
@@ -241,7 +241,7 @@ impl MapState {
     ///
     /// # Errors
     ///
-    /// What [`MapSpec::check`] refuses; then the old map stays.
+    /// What [`MapState::new`] refuses; then the old map stays.
     pub fn set_spec(&mut self, spec: MapSpec) -> Result<(), MapError> {
         if spec.same_ground(&self.spec) {
             spec.check()?;

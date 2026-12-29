@@ -37,6 +37,25 @@ fn chords(rings: &[Vec<[f32; 2]>], y: f32) -> Vec<[f32; 2]> {
         .collect()
 }
 
+/// The parts that two lines share, both from left to right.
+fn shared(a: &[[f32; 2]], b: &[[f32; 2]]) -> Vec<[f32; 2]> {
+    let (mut i, mut j) = (0, 0);
+    let mut out = Vec::new();
+    while let (Some(x), Some(y)) = (a.get(i), b.get(j)) {
+        let part = [x[0].max(y[0]), x[1].min(y[1])];
+        if part[1] > part[0] {
+            out.push(part);
+        }
+        // What ends first shares nothing with what follows.
+        if x[1] < y[1] {
+            i += 1;
+        } else {
+            j += 1;
+        }
+    }
+    out
+}
+
 /// The middle of the widest place that three lines above each other share, in rings whose box is
 /// `[left, top, right, bottom]`.
 pub(super) fn spot(rings: &[Vec<[f32; 2]>], [left, top, right, bottom]: [f32; 4]) -> [f32; 2] {
@@ -48,18 +67,11 @@ pub(super) fn spot(rings: &[Vec<[f32; 2]>], [left, top, right, bottom]: [f32; 4]
     );
     for at in 1..LINES - 1 {
         // The parts that all three lines share.
-        let mut shared = rows[at].clone();
-        for other in [&rows[at - 1], &rows[at + 1]] {
-            shared = shared
-                .iter()
-                .flat_map(|a| other.iter().map(|b| [a[0].max(b[0]), a[1].min(b[1])]))
-                .filter(|part| part[1] > part[0])
-                .collect();
-            // Only the widest ones matter, and there are few.
-            shared.sort_by(|a, b| (b[1] - b[0]).total_cmp(&(a[1] - a[0])));
-            shared.truncate(8);
-        }
-        if let Some(part) = shared.first().filter(|p| p[1] - p[0] > best.1) {
+        let shared = shared(&shared(&rows[at], &rows[at - 1]), &rows[at + 1]);
+        let widest = shared
+            .iter()
+            .max_by(|a, b| (a[1] - a[0]).total_cmp(&(b[1] - b[0])));
+        if let Some(part) = widest.filter(|p| p[1] - p[0] > best.1) {
             best = (
                 [f32::midpoint(part[0], part[1]), line(at)],
                 part[1] - part[0],

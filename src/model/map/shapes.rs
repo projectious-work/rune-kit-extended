@@ -1,11 +1,10 @@
 //! `MapShapes`: the regions of a map as rings on the earth, those built in or the host's own.
 
 use std::collections::HashMap;
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 
 use super::MapError;
 use super::countries::COUNTRIES;
-use super::effort::{MOST_PAIRS, can_be_filled};
 use super::extent::MapExtent;
 use super::geojson;
 use crate::model::base::{Id, ModelError};
@@ -132,7 +131,7 @@ fn world() -> Vec<MapRegion> {
         .collect()
 }
 
-fn over(limit: &'static str) -> MapError {
+pub(super) fn over(limit: &'static str) -> MapError {
     ModelError::LimitExceeded { limit }.into()
 }
 
@@ -141,7 +140,7 @@ fn checked(mut regions: Vec<MapRegion>) -> Result<Vec<MapRegion>, MapError> {
     if regions.len() > MOST_MAP_REGIONS {
         return Err(over("map_regions"));
     }
-    let (mut points, mut pairs) = (0, MOST_PAIRS);
+    let mut points = 0;
     for (index, region) in regions.iter_mut().enumerate() {
         for ring in region.polygons.iter_mut().flatten() {
             if ring.len() > 1 && ring.first() == ring.last() {
@@ -166,9 +165,6 @@ fn checked(mut regions: Vec<MapRegion>) -> Result<Vec<MapRegion>, MapError> {
         }
         if points > MOST_MAP_POINTS {
             return Err(over("map_points"));
-        }
-        if !can_be_filled(region.rings(), &mut pairs) {
-            return Err(over("map_crossings"));
         }
     }
     Ok(regions)
@@ -210,12 +206,17 @@ impl MapShapes {
     /// The borders are those of Natural Earth at 1:50,000,000, which shows who controls a place, not
     /// who claims it. A host that has to show other borders passes regions of its own.
     pub fn world() -> MapShapes {
-        MapShapes::with(world(), true).unwrap_or_else(|_| MapShapes {
-            // The identities of the list are unique, as a test shows.
-            regions: Arc::from([]),
-            places: Arc::default(),
-            world: true,
-        })
+        // Read once, so that all maps of the world share it.
+        static WORLD: OnceLock<MapShapes> = OnceLock::new();
+        let read = || {
+            MapShapes::with(world(), true).unwrap_or_else(|_| MapShapes {
+                // The identities of the list are unique, as a test shows.
+                regions: Arc::from([]),
+                places: Arc::default(),
+                world: true,
+            })
+        };
+        WORLD.get_or_init(read).clone()
     }
 
     /// The identity of a country of [`MapShapes::world`] by its ISO 3166-1 code of two or three letters

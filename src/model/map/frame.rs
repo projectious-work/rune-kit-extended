@@ -91,8 +91,8 @@ impl Frame {
             let half = f64::from(self.size[i]) / scale / 2.0;
             let (low, high) = (self.reach[i] + half, self.reach[i + 2] - half);
             let home = middle(self.home, i);
-            // A map smaller than the view stays in its middle.
-            if low > high {
+            // A map no larger than the view stays in its middle, whatever rounding adds.
+            if low > high - 1e-6 {
                 home
             } else {
                 camera.center[i].clamp(low.min(home), high.max(home))

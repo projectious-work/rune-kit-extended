@@ -1,17 +1,23 @@
 //! The map laid flat: every region, place and line of the grid in units of the map, and the way
 //! from one to the next.
 
+use super::MapError;
+use super::effort::{MOST_PAIRS, can_be_filled};
 use super::extent::MapExtent;
 use super::frame::{Frame, Rect};
 use super::label::{inside, spot};
 use super::project::Projection;
-use super::shapes::{MOST_MAP_POINTS, MapRegion};
+use super::shapes::{MapRegion, over};
 use super::spec::MapSpec;
 
 /// The longer side of what zoom 1 shows, in units of the map.
 const UNITS: f64 = 1_000.0;
 /// The longest piece of a line, in degrees: a parallel bends on the map.
 const LONGEST: f64 = 2.0;
+/// The most points that this adds to a map and to one ring. Edges beyond that stay straight, so
+/// that long ones cannot fill the memory.
+const MOST_PIECES: usize = 100_000;
+const MOST_RING_PIECES: usize = 2_000;
 /// The parallels between which the whole earth is shown at first.
 const WORLD_SOUTH: f64 = -57.0;
 const WORLD_NORTH: f64 = 84.0;
@@ -145,7 +151,11 @@ fn grid_step(span: f64) -> f64 {
 
 impl Layout {
     /// The layout of a map that [`MapSpec::check`] accepts.
-    pub(crate) fn new(spec: &MapSpec) -> Layout {
+    ///
+    /// # Errors
+    ///
+    /// Regions whose edges cross each other so often on the map that filling them takes too long.
+    pub(crate) fn new(spec: &MapSpec) -> Result<Layout, MapError> {
         let extent = spec.shown_extent();
         let projection = Projection::of(extent);
         let (south_west, wide, north) = match extent {
@@ -154,7 +164,10 @@ impl Layout {
                 west, south, north, ..
             } => ([west, south], extent.width(), north),
         };
-        let home = around(projection, rim(south_west, wide, north));
+        // The equator, which is the widest line of the whole earth.
+        let widest = (extent == MapExtent::World).then_some([[-180.0, 0.0], [180.0, 0.0]]);
+        let rim_of = rim(south_west, wide, north).chain(widest.into_iter().flatten());
+        let home = around(projection, rim_of);
         let unit = UNITS / (home[2] - home[0]).max(home[3] - home[1]).max(1e-9);
         let home = home.map(|v| v * unit);
         let whole = extent == MapExtent::World;
@@ -182,14 +195,18 @@ impl Layout {
         }
         // Lines of a small part of the earth need shorter pieces to bend as smoothly.
         let most = (wide.max(north - south_west[1]) / 40.0).clamp(1e-3, LONGEST);
-        // What pieces may add in all, so that long edges cannot fill the memory.
-        let mut spare = 2 * MOST_MAP_POINTS;
+        let (mut spare, mut pairs) = (MOST_PIECES, [MOST_PAIRS; 2]);
         let regions = spec.shapes.regions().iter();
         layout.regions = regions
             .map(|region| layout.region(region, most, &mut spare))
             .collect();
+        for region in layout.regions.iter().flatten() {
+            if !can_be_filled(region.rings.iter(), &mut pairs) {
+                return Err(over("map_crossings"));
+            }
+        }
         layout.grid = layout.lines(south_west, wide, north, whole);
-        layout
+        Ok(layout)
     }
 
     /// Where a place of the earth is, in units of the map.
@@ -298,6 +315,7 @@ impl Layout {
         let mut flat: Vec<[f32; 2]> = Vec::with_capacity(ring.len() + 1);
         let mut lines = Vec::new();
         let mut line: Vec<[f32; 2]> = Vec::new();
+        let mut own = MOST_RING_PIECES;
         let mut from = *ring.last()?;
         let mut last = self.place(from)?;
         for &to in ring {
@@ -306,10 +324,12 @@ impl Layout {
             if hidden && !line.is_empty() {
                 lines.push(std::mem::take(&mut line));
             }
-            let most = if *spare == 0 { f64::INFINITY } else { most };
-            for piece in pieces(from, to, most) {
+            let bends = own > 0 && *spare > 0;
+            let most = if bends { most } else { f64::INFINITY };
+            for (i, piece) in pieces(from, to, most).enumerate() {
                 let next = self.place(piece)?;
-                *spare = spare.saturating_sub(1);
+                let added = usize::from(i > 0);
+                (own, *spare) = (own.saturating_sub(added), spare.saturating_sub(added));
                 if !hidden {
                     if line.is_empty() {
                         line.push(last);
