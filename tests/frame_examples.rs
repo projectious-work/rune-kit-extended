@@ -26,7 +26,7 @@ type Rt = Runtime<Gallery>;
 
 const WIDE: (u32, u32) = (1200, 800);
 const PHONE: (u32, u32) = (360, 720);
-const PAGES: [&str; 4] = ["docking", "notifications", "activity", "tours"];
+const PAGES: [&str; 5] = ["docking", "ribbon", "notifications", "activity", "tours"];
 
 fn settle(rt: &mut Rt) {
     rt.invalidate();
@@ -113,6 +113,29 @@ fn the_pages_are_drawn_in_light_dark_and_narrow() {
             }
         }
     }
+}
+
+#[test]
+fn a_narrow_editor_folds_the_groups_of_its_ribbon() {
+    let mut rt = open("ribbon", WIDE, Appearance::Light);
+    for (at, width) in [(1, 800.0), (2, 650.0)] {
+        click(&mut rt, &format!("ribbon-width/{at}"));
+        save(&mut rt, WIDE, &format!("ribbon-{width}.png"));
+        let all = rt.elements();
+        let groups = all.iter().filter(|e| {
+            let key = e.key.as_deref().unwrap_or_default();
+            key.starts_with("ribbon/group/")
+        });
+        let end = groups.map(|e| e.rect[0] + e.rect[2]).fold(0.0, f32::max);
+        let ribbon = all.iter().find(|e| e.key.as_deref() == Some("ribbon"));
+        let [x, _, w, _] = ribbon.unwrap().rect;
+        assert!((w - width).abs() < 3.0, "{w} for {width}");
+        assert!(end <= x + w + 0.5, "{end} in {width}");
+    }
+    click(&mut rt, "ribbon/group/share/open");
+    save(&mut rt, WIDE, "ribbon-group.png");
+    choose(&mut rt, "Copy link");
+    assert_eq!(text_of(&rt, "ribbon/said"), "Chosen: link");
 }
 
 #[test]

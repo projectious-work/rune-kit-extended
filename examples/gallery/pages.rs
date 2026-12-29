@@ -105,6 +105,7 @@ pub enum Page {
     Portfolio,
     /// Panels in tabs that the user arranges.
     Docking,
+    Ribbon,
     /// The messages of an application, to read later.
     Notifications,
     /// Who changed what.
@@ -265,6 +266,7 @@ const GROUPS: [Group; 6] = [
         title: "Application frame",
         pages: &[
             Page::Docking,
+            Page::Ribbon,
             Page::Notifications,
             Page::Activity,
             Page::Tours,
@@ -430,6 +432,7 @@ impl Page {
             Page::Compare => about("compare", "Comparisons", &glyphs::FIT, "Parts, rankings, changes and days side by side."),
             Page::Trends => about("trends", "Trends and forecasts", &glyphs::FIT, "Ranges, differences, trends and notes on a course over time."),
             Page::Docking => about("docking", "Docking", &shell::INSPECTOR, "Panels in tabs to split, stack, float and move to windows of their own."),
+            Page::Ribbon => about("ribbon", "Ribbon", &shell::INSPECTOR, "Commands in tabs and groups that get smaller when room is short."),
             Page::Notifications => about("notifications", "Notifications", &glyphs::INFO, "Messages of an application to read later, by day, with a bell that counts the new ones."),
             Page::Activity => about("activity", "Activity", &glyphs::CLOCK, "Who changed what and when, for everyone or for one person."),
             Page::Tours => about("tours", "First steps", &glyphs::EYE, "A tour that points at the parts of a page, and a list of first tasks."),
@@ -493,6 +496,7 @@ impl Page {
             Page::DataGrid => "Filter, group, total, edit, paste and export, on top of a table.",
             Page::RemoteGrid => "Rows that load in blocks from a server and never show an outdated answer.",
             Page::Docking => "Rune docks panes; this adds tabs in every group, floating groups, windows of their own, closed panels, the whole way by keyboard, and one row of tabs on a phone.",
+            Page::Ribbon => "The commands of an editor in tabs and named groups. In a narrow window they stand in one line with a menu for the rest.",
             Page::Notifications => "Rune shows short messages that vanish; this keeps them by day, with a filter, actions and a count on the bell.",
             Page::Activity => "A list by day with a choice of the person, what they changed and a way to open it, loaded bit by bit.",
             Page::Tours => "A tour that lights up one part after the other with a few words, and a list of tasks for the first day.",
@@ -584,6 +588,7 @@ impl Page {
                 | Page::Phones
                 | Page::Budget
                 | Page::Docking
+                | Page::Ribbon
                 | Page::Notifications
                 | Page::Activity
                 | Page::Tours

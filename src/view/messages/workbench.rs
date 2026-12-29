@@ -6,6 +6,12 @@ use rune_kit::{Kit, KitExt};
 /// carries them, so a host replaces them once with `Kit::with_ext`.
 #[derive(Clone, Debug, PartialEq)]
 pub struct WorkbenchMessages {
+    /// The button that hides everything of a ribbon but its tabs.
+    pub ribbon_collapse: String,
+    /// The button that shows it again.
+    pub ribbon_expand: String,
+    /// The button of a group of a ribbon that has no room; knows `{title}`.
+    pub ribbon_group: String,
     /// Shown when no panel is docked.
     pub docking_empty: String,
     /// The name of the tabs of a group.
@@ -63,6 +69,9 @@ pub struct WorkbenchMessages {
 impl Default for WorkbenchMessages {
     fn default() -> WorkbenchMessages {
         WorkbenchMessages {
+            ribbon_collapse: "Show only the tabs".into(),
+            ribbon_expand: "Show the commands".into(),
+            ribbon_group: "Commands: {title}".into(),
             docking_empty: "No panel is docked".into(),
             docking_tabs: "Panels".into(),
             docking_close: "Close {title}".into(),
