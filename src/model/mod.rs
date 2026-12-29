@@ -4,17 +4,43 @@
 pub mod base;
 #[cfg(feature = "charts-core")]
 pub mod chart;
+#[cfg(feature = "editors")]
+pub mod editor;
 #[cfg(feature = "embeds")]
 pub mod embed;
-#[cfg(any(feature = "data-grid", feature = "export"))]
+#[cfg(feature = "exchange")]
+pub mod exchange;
+#[cfg(any(feature = "data-grid", feature = "exchange", feature = "export"))]
 pub mod export;
 #[cfg(feature = "patterns")]
 pub mod form;
+#[cfg(feature = "node-editor")]
+pub mod graph;
 #[cfg(feature = "data-grid")]
 pub mod grid;
+#[cfg(feature = "operations")]
+pub mod log;
+#[cfg(feature = "maps")]
+pub mod map;
 #[cfg(feature = "planning")]
 pub mod plan;
-#[cfg(any(feature = "charts-core", feature = "planning"))]
+#[cfg(any(
+    feature = "charts-core",
+    feature = "node-editor",
+    feature = "planning",
+    feature = "special-inputs",
+    feature = "viewers"
+))]
 pub mod plot;
-#[cfg(any(feature = "charts-core", feature = "data-grid", feature = "planning"))]
+#[cfg(feature = "scheduling")]
+pub mod schedule;
+#[cfg(any(
+    feature = "charts-core",
+    feature = "data-grid",
+    feature = "node-editor",
+    feature = "notices",
+    feature = "planning",
+    feature = "special-inputs",
+    feature = "viewers"
+))]
 pub mod time;
