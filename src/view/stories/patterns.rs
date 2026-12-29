@@ -1,6 +1,7 @@
 //! The stories of navigation, state presets (`navigation-and-states`), forms
-//! (`forms-and-validation`), the command palette (`command-palette`) and the property inspector
-//! (`property-inspector`) and the advanced inputs (`advanced-inputs`).
+//! (`forms-and-validation`), the command palette (`command-palette`), the property inspector
+//! (`property-inspector`), the version history (`version-history`) and the advanced inputs
+//! (`advanced-inputs`).
 
 use rune::{El, TextEdit, col};
 use rune_kit::{Kit, TextInput};
@@ -9,10 +10,12 @@ use super::Story;
 use crate::model::base::Id;
 use crate::view::messages::Messages;
 use crate::view::patterns::{
-    Board, BoardCard, BoardColumn, Breadcrumbs, Command, Conflict, ConflictList, ConflictVersion,
-    ConnectionState, ConnectionStatus, Crumb, Pagination, PermissionNotice, SaveState, SaveStatus,
-    SessionExpired, StatePanel, Step, StepState, Stepper, command_panel, command_row, story_board,
-    story_files, story_form, story_inspector, story_number, story_tags, story_transfer, story_tree,
+    Access, AccessList, AccessState, AccessSummary, Board, BoardCard, BoardColumn, Breadcrumbs,
+    Command, Conflict, ConflictList, ConflictVersion, ConnectionState, ConnectionStatus, Crumb,
+    Pagination, PermissionNotice, SaveState, SaveStatus, SessionExpired, StatePanel, Step,
+    StepState, Stepper, command_panel, command_row, story_approval, story_board, story_files,
+    story_form, story_history, story_inspector, story_number, story_tags, story_transfer,
+    story_tree,
 };
 use crate::view::tokens::measures;
 
@@ -46,7 +49,9 @@ fn page(kit: &Kit, content: El) -> El {
 /// The stories in the order of the specification.
 pub(super) fn stories() -> Vec<Story> {
     let mut all = navigation();
+    all.extend(versions());
     all.extend(session());
+    all.extend(access());
     all.push(Story {
         states: &["selected", "over limit", "empty column"],
         controls: &[],
@@ -58,6 +63,36 @@ pub(super) fn stories() -> Vec<Story> {
     });
     all.extend(inputs());
     all
+}
+
+fn versions() -> Vec<Story> {
+    vec![
+        Story {
+            states: &["chosen", "changed", "only earlier", "only present", "same"],
+            controls: &[],
+            expected: &[
+                ("list-box-option", "Today, 09:14, Present version, Ada"),
+                ("list-item", "Room: 2.14, Only in this version"),
+            ],
+            ..story(
+                "patterns.version-history.record",
+                "VersionHistory",
+                "record",
+                |kit| page(kit, story_history(kit, false)),
+            )
+        },
+        Story {
+            states: &["chosen", "changed lines"],
+            controls: &[],
+            expected: &[("list", "Compared text")],
+            ..story(
+                "patterns.version-history.text",
+                "VersionHistory",
+                "text",
+                |kit| page(kit, story_history(kit, true)),
+            )
+        },
+    ]
 }
 
 /// The stories of the advanced inputs (`advanced-inputs`).
@@ -271,7 +306,104 @@ fn session() -> Vec<Story> {
                 expired,
             )
         },
+        Story {
+            states: &["one included", "one left out"],
+            expected: &[
+                ("status", "Actions to approve: 2"),
+                ("check-box", "Action 2 of 2: Delete a file"),
+                ("button", "Approve 1 of 2"),
+                ("button", "Reject all"),
+            ],
+            ..story("patterns.approval.two", "ActionApproval", "two", approval)
+        },
     ]
+}
+
+/// The stories of the accesses (`access-overview`).
+fn access() -> Vec<Story> {
+    vec![
+        Story {
+            states: &["active", "ending", "remembered", "missing"],
+            expected: &[
+                ("status", "Active accesses: 2"),
+                ("list", "Accesses"),
+                ("list-item", "Project files. Folder, active"),
+                ("button", "End access: Project files, Folder"),
+            ],
+            ..story("patterns.access.list", "AccessList", "list", access_list)
+        },
+        Story {
+            states: &["two active"],
+            expected: &[
+                (
+                    "status",
+                    "Active accesses: 2. Project files, Release helper",
+                ),
+                ("button", "Show accesses"),
+            ],
+            ..story(
+                "patterns.access.summary",
+                "AccessSummary",
+                "summary",
+                access_summary,
+            )
+        },
+    ]
+}
+
+fn accesses() -> [Access; 4] {
+    let access = |id: &str, kind: &str, name: &str, allows: &str, state| Access {
+        id: Id::new(id),
+        kind: kind.into(),
+        name: name.into(),
+        allows: allows.into(),
+        state,
+        detail: None,
+    };
+    [
+        access(
+            "files",
+            "Folder",
+            "Project files",
+            "Read and change all files in it",
+            AccessState::Active,
+        ),
+        access(
+            "helper",
+            "Agent",
+            "Release helper",
+            "Start builds",
+            AccessState::Ending,
+        ),
+        access(
+            "mail",
+            "Service",
+            "Mail",
+            "Send messages in your name",
+            AccessState::Remembered,
+        ),
+        access(
+            "calendar",
+            "Service",
+            "Calendar",
+            "Read your appointments",
+            AccessState::Missing,
+        ),
+    ]
+}
+
+fn access_list(kit: &Kit) -> El {
+    page(
+        kit,
+        AccessList::new("access", &accesses()).idle().build(kit),
+    )
+}
+
+fn access_summary(kit: &Kit) -> El {
+    page(
+        kit,
+        AccessSummary::new("summary", &accesses()).idle().build(kit),
+    )
 }
 
 fn offline(kit: &Kit) -> El {
@@ -296,6 +428,10 @@ fn conflicts(kit: &Kit) -> El {
         theirs: version("19 May", "Sam, today at 09:20"),
     }];
     page(kit, ConflictList::new("conflicts", &all).idle().build(kit))
+}
+
+fn approval(kit: &Kit) -> El {
+    page(kit, story_approval(kit))
 }
 
 fn permission(kit: &Kit) -> El {

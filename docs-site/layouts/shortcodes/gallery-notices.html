@@ -1,0 +1,6 @@
+{{- /* Links to the notices beside the gallery. */ -}}
+{{- if hugo.Data.gallery -}}
+<a href="{{ "gallery/app/THIRD_PARTY_NOTICES.txt" | relURL }}">notices and license texts</a> and the <a href="{{ "gallery/app/RUST_LIBRARY_NOTICES.html" | relURL }}">notices of the Rust standard library</a>
+{{- else -}}
+notices and license texts
+{{- end -}}

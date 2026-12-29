@@ -6,6 +6,9 @@ a Mac application. It can record how well it performs; hand that file to the age
 The commands are for the Mac, in Terminal, in your checkout of this repository. First run
 `scripts/build-macos.sh check`; it names everything that is missing and the command that fixes it.
 
+The documentation site has a gallery too, at
+<https://projectious-work.github.io/rune-kit-extended/gallery/>, as of the last time the site was published.
+
 ## Find your way
 
 The start page has a tile for each page; the navigation beside it lists the same pages in groups and
@@ -41,6 +44,8 @@ uses, where your data go in and which events it answers. **Commands** (Ctrl-K or
 1. Ask the agent to build the browser gallery (it runs `scripts/build-web.sh` in the container).
 2. Run `scripts/build-macos.sh web`.
 3. The gallery opens on <http://localhost:8000>. Press Ctrl-C in Terminal when you are done.
+
+The folder `target/gallery/web` holds the notices of third parties. Pass them on with it.
 
 ## Run it as a Mac application
 
