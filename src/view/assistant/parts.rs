@@ -1,0 +1,82 @@
+//! Controls that the parts of a conversation share.
+
+use rune::{El, Icon, Tx, icon, row, text};
+use rune_kit::{Button, ButtonVariant, ControlSize, Kit, glyphs};
+
+use crate::model::base::effort::{bounded, pieces};
+use crate::model::form::revealed;
+use crate::view::tokens::{caption, measures};
+
+/// Small quiet text.
+pub(super) fn quiet(kit: &Kit, words: impl Into<String>) -> El {
+    text(words.into())
+        .font(caption(kit))
+        .color(kit.c.text_muted)
+}
+
+/// One line of a stranger, with a sign for each character that a reader could miss.
+pub(super) fn shown(words: &str) -> String {
+    bounded(revealed(words.trim()).into_owned())
+}
+
+/// All of a stranger's text. One long paragraph could stop the window, so it comes in pieces.
+pub(super) fn whole(kit: &Kit, words: &str) -> Vec<El> {
+    let words = revealed(words.trim());
+    let pieces = pieces(&words).into_iter();
+    pieces
+        .map(|piece| {
+            text(piece.to_owned())
+                .font(kit.ty.ui)
+                .color(kit.c.text_base)
+                .wrap_anywhere()
+                .selectable(true)
+                .self_stretch()
+                .min_w(0.0)
+        })
+        .collect()
+}
+
+/// A small button with words.
+pub(super) fn word_button<S: 'static>(
+    kit: &Kit,
+    key: String,
+    label: impl Into<String>,
+    variant: ButtonVariant,
+    press: impl Fn(&mut S, &mut Tx) + 'static,
+) -> El {
+    Button::new(label)
+        .variant(variant)
+        .control_size(ControlSize::Small)
+        .press_on_return(true)
+        .on_press(press)
+        .build(kit)
+        .min_h(measures(kit).target)
+        .key(key)
+}
+
+/// A file: its sign, its name and what the host says about it.
+pub(super) fn file(kit: &Kit, name: &str, detail: &str) -> El {
+    let layout = measures(kit);
+    let sign: &'static Icon = &glyphs::FILE;
+    let detail = (!detail.is_empty()).then(|| quiet(kit, shown(detail)).single_line());
+    row()
+        .items_center()
+        .min_w(0.0)
+        .max_w_full()
+        .min_h(layout.size.row)
+        .gap(layout.space.related)
+        .px(layout.space.related)
+        .radius(layout.shape.control)
+        .border(layout.shape.line, kit.c.border_base)
+        .fill(kit.c.bg_base)
+        .child(icon(sign, layout.icon.small).color(kit.c.icon_muted))
+        .child(
+            text(shown(name))
+                .font(caption(kit))
+                .color(kit.c.text_base)
+                .single_line()
+                .min_w(0.0)
+                .shrink(),
+        )
+        .children(detail)
+}

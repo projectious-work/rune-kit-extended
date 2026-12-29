@@ -9,6 +9,8 @@ mod block_view;
 mod blocks;
 mod link;
 mod parts;
+#[cfg(feature = "assistant")]
+mod passage;
 mod state;
 #[cfg(feature = "stories")]
 mod story;
@@ -20,6 +22,8 @@ pub use block_view::{BlockFace, BlockPlace, BlockViews, Changed, Lens, LensMut};
 pub use blocks::BlockKinds;
 pub use link::{LINK_SCHEMES, LinkTarget};
 pub use parts::{DocumentOutline, DocumentSearch};
+#[cfg(feature = "assistant")]
+pub(in crate::view) use passage::passage;
 pub use state::{DocumentLimits, DocumentState, Heading};
 #[cfg(feature = "stories")]
 pub(in crate::view) use story::story_document;

@@ -1,0 +1,48 @@
+# Interface catalog of ai-conversation (feature v1). All items are additive.
+catalog_version = 1
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v7/interfaces.toml"
+
+[view]
+module = "view.assistant"
+feature = "assistant"
+builder = "Conversation::new(fn(&S) -> &ConversationState, fn(&mut S) -> &mut ConversationState).on_event(Fn(&mut S, ConversationEvent, &mut Tx)).approval(Option<El>).attaches(bool).build(&S, &Kit)"
+
+[state]
+type = "ConversationState::new(key, ConversationLimits)"
+questions = "ask(id, text, Vec<AttachedFile>) -> Result<(), ModelError>; draft() -> &str; set_draft(text); files(); attach(AttachedFile); detach(&Id)"
+answers = "begin(id), restart(&Id), append(&str), step(Step), source(Source) -> Result<(), ModelError>; finish(AnswerEnd); answering() -> Option<&Message>"
+messages = "messages() -> &[Message]; remove(&Id); clear(); is_following() -> bool"
+
+# A limit whose value is exceeded; an equal value passes.
+[limits]
+type = "ConversationLimits { answer_bytes, question_letters, parts }"
+answer_bytes = 262144
+question_letters = 16000
+parts = 200 # steps of one answer, and as many sources
+
+[message]
+type = "Message: id(), author() -> Author, text() -> &str, files(), steps(), sources(), end() -> Option<&AnswerEnd>, is_cut() -> bool"
+author = ["User", "Assistant"]
+end = ["Done", "Stopped", "Failed(String), the reason"]
+file = "AttachedFile { id, name, detail }; new(id, name).detail(text)"
+step = "Step { id, title, detail, state: StepState }; new(id, title).detail(text).state(StepState)"
+step_state = ["Running", "Done", "Failed", "Rejected", "Skipped"]
+source = "Source { id, title, place, passage }; new(id, title).place(text).passage(text)"
+citation = "#source-N, N is the number of the source from 1, such as [1](#source-1)"
+
+[event]
+type = "ConversationEvent, non-exhaustive"
+Send = "{ text: String, files: Vec<AttachedFile> }"
+Stop = "end the running answer; the host calls finish"
+Retry = "(Id), ask for this answer again; the host calls restart"
+Attach = "let the user choose a file; the host calls attach"
+Link = "{ answer: Id, target: LinkTarget }"
+Source = "{ answer: Id, source: Id }"
+
+[element_keys]
+conversation = ["{key}", "{key}/messages", "{key}/question", "{key}/send", "{key}/stop", "{key}/attach", "{key}/status", "{key}/files", "{key}/file/{id}/remove", "{key}/back"]
+message = ["{key}/message/{id}", "{key}/message/{id}/steps", "{key}/message/{id}/source/{source}", "{key}/message/{id}/source-open", "{key}/message/{id}/copy", "{key}/message/{id}/retry"]
+key_parts = "in an identity, % and / are written as %25 and %2F"
+
+[messages]
+type = "AssistantMessages in view.messages, read from the kit"
