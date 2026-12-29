@@ -1,8 +1,8 @@
 //! Offline maps (`maps@v1`) without a window: journeys J1 to J4, foreign data and the cost of a
 //! frame. It also writes pictures to `target/gallery/maps/`.
 
-// Helpers of a test are test code too.
-#![allow(clippy::unwrap_used)]
+// Helpers of a test are test code too. A test may write its pictures and measure time.
+#![allow(clippy::unwrap_used, clippy::disallowed_methods)]
 #![cfg(feature = "maps")]
 
 use std::path::Path;
@@ -481,8 +481,6 @@ fn picture(rt: &mut Runtime<App>, size: (u32, u32)) -> Vec<u8> {
     pixels
 }
 
-// The rule against file access protects the library; a test may write its pictures.
-#[allow(clippy::disallowed_methods)]
 fn save(rt: &mut Runtime<App>, size: (u32, u32), name: &str) {
     let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("target/gallery/maps");
     std::fs::create_dir_all(&folder).unwrap();
