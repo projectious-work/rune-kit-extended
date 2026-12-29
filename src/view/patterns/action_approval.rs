@@ -9,6 +9,7 @@ use std::rc::Rc;
 use rune::{El, LiveRegion, Tx, TxHandler, col, icon, row, text};
 use rune_kit::{Button, ButtonVariant, Checkbox, Kit, glyphs};
 
+use crate::model::base::effort::pieces;
 use crate::model::base::{Id, RequestId};
 #[cfg(feature = "stories")]
 use crate::model::form::{
@@ -438,7 +439,20 @@ fn field_row(kit: &Kit, messages: &Messages, field: &CheckedField) -> El {
             let said = value.replace('\n', &messages.action_line_break);
             let parts = [("label", label), ("value", said.as_str())];
             let name = fill(&messages.action_field, &parts);
-            (name, words(value).color(kit.c.text_base))
+            let whole = match pieces(&value).as_slice() {
+                [_] | [] => words(value.clone()),
+                // One paragraph of it would stop the window (`ACA-021` asks for all of it).
+                many => col()
+                    .grow(1.0)
+                    .w(0.0)
+                    .min_w(0.0)
+                    .children(many.iter().map(|piece| {
+                        let piece = text((*piece).to_owned()).wrap_anywhere();
+                        let piece = piece.self_stretch().min_w(0.0).font(kit.ty.body);
+                        piece.color(kit.c.text_base)
+                    })),
+            };
+            (name, whole.color(kit.c.text_base))
         }
         // The sign and the other name tell the words of the library from a value that says the same.
         Err(state) => {

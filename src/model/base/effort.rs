@@ -7,8 +7,8 @@
 /// The most work of one text, in steps of about one nanosecond.
 const MOST: usize = 300_000_000;
 
-/// The most letters that are shown of a text over the limit.
-#[cfg(feature = "data-grid")]
+/// The most letters that are shown of a text over the limit, or that one piece of it holds.
+#[cfg(any(feature = "data-grid", feature = "patterns"))]
 const SHOWN: usize = 1_000;
 
 /// Whether two neighbours can become one glyph, which moves all that follows. Signs, invisible
@@ -126,6 +126,25 @@ pub(crate) fn bounded(mut text: String) -> String {
     text
 }
 
+/// The whole text in pieces that are quick to lay out one by one. A text that is no effort is one
+/// piece. A piece ends after a space where it has one.
+#[cfg(feature = "patterns")]
+pub(crate) fn pieces(text: &str) -> Vec<&str> {
+    if !slow_layout(text) {
+        return vec![text];
+    }
+    let (mut out, mut rest) = (Vec::new(), text);
+    while let Some((most, _)) = rest.char_indices().nth(SHOWN) {
+        let (piece, _) = rest.split_at(most);
+        let end = piece.rfind(' ').map_or(most, |at| at + 1);
+        let (piece, after) = rest.split_at(end);
+        out.push(piece);
+        rest = after;
+    }
+    out.push(rest);
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -195,6 +214,18 @@ mod tests {
         assert!(slow_links(&"www.".repeat(15_000)));
         let closed = format!("{}{}", "http://".repeat(500), ")".repeat(8_000));
         assert!(slow_links(&closed));
+    }
+
+    #[cfg(feature = "patterns")]
+    #[test]
+    fn the_pieces_of_a_slow_text_are_quick_and_hold_all_of_it() {
+        assert_eq!(pieces(&"a ".repeat(50_000)).len(), 1);
+        for part in ["<-", "->  a", "\u{200d}", "🇩🇪"] {
+            let text = part.repeat(60_000);
+            let found = pieces(&text);
+            assert!(found.len() > 1 && found.iter().all(|p| !slow_layout(p)));
+            assert_eq!(found.concat(), text);
+        }
     }
 
     #[cfg(feature = "data-grid")]

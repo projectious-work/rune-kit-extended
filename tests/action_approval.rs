@@ -415,6 +415,30 @@ fn a_proposal_at_the_limit_is_drawn() {
     }
 }
 
+/// Text of an agent that is slow to lay out as one paragraph must not stop the window.
+#[test]
+#[allow(clippy::disallowed_methods)] // The time is what is tested.
+fn a_text_that_is_slow_to_lay_out_is_drawn_in_time() {
+    let whole = ActionFieldKind::Text { max: 65_536 };
+    let kind =
+        ActionSpec::new("note", "Write a note").field(ActionField::new("text", "Text", whole));
+    let catalog = ActionCatalog::new(vec![kind]).unwrap();
+    for part in ["<-", "e\u{301}", "\u{202e}", "\u{200d}a", "क्ष", "🏻"] {
+        let long = part.repeat(65_000 / part.len());
+        let note = ProposedAction::new("note", "note").argument("text", text(&long));
+        let list = catalog.check(&[note]).unwrap();
+        let start = std::time::Instant::now();
+        let rt = run(app(list));
+        let took = start.elapsed().as_secs_f32();
+        assert!(took < 2.0, "{part:?} took {took} s");
+        let elements = rt.elements();
+        let mut keyed = elements.iter();
+        let card = keyed.find(|e| e.key.as_deref() == Some("approval/1/action/note"));
+        let card = card.unwrap().rect;
+        assert!(card[3] > 1_000.0, "{part:?} is drawn whole: {card:?}");
+    }
+}
+
 #[test]
 fn without_a_handler_every_control_is_disabled() {
     let mut rt = run(App {
