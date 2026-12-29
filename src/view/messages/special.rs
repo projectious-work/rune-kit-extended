@@ -75,6 +75,10 @@ texts! {
     band: "Band",
     /// The scale of a value.
     scale: "Scale",
+    /// The start of a scale, in the head of a column.
+    scale_from: "Scale from",
+    /// The end of a scale, in the head of a column.
+    scale_to: "Scale to",
     /// The label of the target on a dial.
     target_at: "Target {value}",
     /// The summary of goals.
@@ -183,6 +187,12 @@ texts! {
     inductive: "{resistance} + j{reactance} Ω",
     /// A negative reactance.
     capacitive: "{resistance} − j{reactance} Ω",
+    /// The real part of an impedance, in the head of a column.
+    resistance: "Resistance, Ω",
+    /// The imaginary part of an impedance, in the head of a column.
+    reactance: "Reactance, Ω",
+    /// The angle of a reflection, in the head of a column.
+    reflection_angle: "Angle of the reflection, °",
     /// The size of a reflection.
     reflection: "Reflection",
     /// The size and angle of a reflection.

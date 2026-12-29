@@ -618,3 +618,50 @@ fn a_value_between_two_gaps_is_drawn() {
     };
     assert!(drawn(records(Some(1.0)), 1) > drawn(records(None), 1));
 }
+
+#[cfg(feature = "export")]
+#[test]
+fn a_sheet_has_the_rows_of_the_table_as_values() {
+    use rune_kit_extended::model::export::{Delimiter, SheetCell, WriteOptions};
+    use rune_kit_extended::model::time::Zone;
+    use rune_kit_extended::view::messages::SpecialMessages;
+
+    let texts = SpecialMessages::default();
+    let sheet = |state: &SpecialState| state.sheet(&Zone::utc(), &texts);
+    for (name, spec, _) in samples() {
+        let made = sheet(&SpecialState::new("chart", spec));
+        assert!(!made.rows.is_empty(), "{name}");
+        for row in &made.rows {
+            assert_eq!(row.len(), made.columns.len(), "{name}");
+            assert!(
+                row.iter()
+                    .any(|c| matches!(c, SheetCell::Float(_) | SheetCell::Integer(_))),
+                "{name}: {row:?}"
+            );
+        }
+    }
+    let stages = vec![
+        Stage::new("a", "Visits", 200.0),
+        Stage::new("b", "=Carts", 50.0),
+        Stage::new("c", "Orders", None),
+        Stage::new("d", "Paid", f64::NAN),
+    ];
+    let spec = SpecialSpec::new("Shop", Funnel::new(stages).unwrap()).unit("k");
+    let made = sheet(&SpecialState::new("chart", spec));
+    let csv = made.text(Delimiter::Csv, WriteOptions::default());
+    let lines: Vec<&str> = csv.lines().collect();
+    assert!(lines[0].contains("Value, k"), "{csv}");
+    assert_eq!(lines[1], "Visits,200,1,");
+    assert_eq!(lines[2], "'=Carts,50,0.25,0.25");
+    assert_eq!(lines[3], "Orders,,,");
+    assert!(lines[4].starts_with("Paid,not finite"), "{csv}");
+    // A series that the user hides is not in the sheet.
+    let mut radar = SpecialState::new("chart", data::radar().unwrap());
+    let all = sheet(&radar).rows.len();
+    let SpecialData::Radar(of) = radar.spec().data() else {
+        panic!()
+    };
+    let id = of.series()[0].id.clone();
+    assert!(radar.set_shown(&id, false));
+    assert!(sheet(&radar).rows.len() < all);
+}
