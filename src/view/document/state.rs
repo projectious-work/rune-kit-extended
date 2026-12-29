@@ -5,12 +5,13 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use rune::{TextEdit, Tx};
-use rune_kit::markdown::{Block, Dialect, find_with, parse_cached_with};
+use rune_kit::markdown::{Block, Dialect, Inline, find_with, parse_cached_with, parse_with};
 use rune_kit::search::Fold;
 use rune_kit::{Case, Markdown};
 
 use super::blocks::Blocks;
 use crate::model::base::ModelError;
+use crate::model::base::effort::{slow_code, slow_layout, slow_links, slow_styles};
 
 /// How a document is read: raw HTML is text (`DOC-024`).
 pub(super) fn dialect() -> Dialect {
@@ -24,6 +25,8 @@ pub struct DocumentLimits {
     pub document_bytes: usize,
     /// Depth of nested lists and quotes.
     pub markdown_nesting: usize,
+    /// Bytes of one Mermaid diagram, where the feature `diagrams` draws them.
+    pub diagram_bytes: usize,
     /// Bytes of memory that one decoded image holds, with its smaller levels and frames.
     pub image_bytes: usize,
     /// Width times height of one image.
@@ -35,6 +38,7 @@ impl Default for DocumentLimits {
         DocumentLimits {
             document_bytes: 8_388_608,
             markdown_nesting: 32,
+            diagram_bytes: 262_144,
             // Room for `image_pixels` at 4 bytes and the smaller levels, a third more.
             image_bytes: 268_435_456,
             image_pixels: 40_000_000,
@@ -83,6 +87,43 @@ fn deeper(blocks: &[Block], limit: usize) -> bool {
     })
 }
 
+/// Whether a diagram is longer than `limit`, also one in a list or quote.
+fn diagram_above(blocks: &[Block], limit: usize) -> bool {
+    blocks.iter().any(|block| match block {
+        Block::Mermaid(text) => text.len() > limit,
+        Block::Quote(inner) => diagram_above(inner, limit),
+        Block::List { items, .. } => items.iter().any(|item| diagram_above(item, limit)),
+        _ => false,
+    })
+}
+
+/// Sources up to this many bytes cannot hold enough web addresses to be slow.
+const QUICK_BYTES: usize = 2_048;
+
+/// Whether a text that is drawn as a paragraph is `slow`, given with the number of its
+/// styles, or as code that is slow.
+fn any(
+    blocks: &[Block],
+    slow: &impl Fn(&str, usize) -> bool,
+    code: &impl Fn(&str) -> bool,
+) -> bool {
+    let slow_inline = |inline: &Inline| slow(&inline.text, inline.spans.len());
+    blocks.iter().any(|block| match block {
+        Block::Para(inline) | Block::Heading(_, inline) => slow_inline(inline),
+        Block::Image { alt, .. } => slow(alt, 0),
+        Block::List { items, .. } => items.iter().any(|item| any(item, slow, code)),
+        Block::Quote(inner) => any(inner, slow, code),
+        Block::Table(table) => {
+            let mut cells = table.head.iter().chain(table.rows.iter().flatten());
+            cells.any(slow_inline)
+        }
+        // The labels of a diagram are laid out like paragraphs, and each ends with its line.
+        Block::Mermaid(text) => text.lines().any(|line| slow(line, 0)),
+        Block::Code(text) | Block::Diff(text) => code(text),
+        Block::Rule => false,
+    })
+}
+
 /// Adds up what `hits` gives for each text of a block, in the way Rune searches.
 fn count(block: &Block, hidden: &impl Fn(&str) -> bool, hits: &impl Fn(&str) -> usize) -> usize {
     let all = |blocks: &[Block]| blocks.iter().map(|b| count(b, hidden, hits)).sum::<usize>();
@@ -118,7 +159,9 @@ impl DocumentState {
         }
     }
 
-    /// Shows another source, or the next version of this one. Above a limit nothing changes.
+    /// Shows another source, or the next version of this one. Above a limit nothing changes. Besides
+    /// `limits` a fixed one, `paragraph_effort`, refuses paragraphs that would stop the application:
+    /// tens of thousands of joined signs, invisible characters or web addresses without a space.
     pub fn set_source(
         &mut self,
         source: impl Into<String>,
@@ -130,11 +173,37 @@ impl DocumentState {
                 limit: "document_bytes",
             });
         }
+        let effort = ModelError::LimitExceeded {
+            limit: "paragraph_effort",
+        };
+        // Web addresses are searched while Rune parses, so they are measured without that search.
+        if source.len() > QUICK_BYTES
+            && any(
+                &parse_with(&source, dialect().autolink(false)),
+                &|text, _| slow_links(text),
+                &|_| false,
+            )
+        {
+            return Err(effort);
+        }
         let blocks = parse_cached_with(&source, dialect());
         if deeper(&blocks, limits.markdown_nesting) {
             return Err(ModelError::LimitExceeded {
                 limit: "markdown_nesting",
             });
+        }
+        // Without the feature a diagram is drawn as code, which costs no layout.
+        if cfg!(feature = "diagrams") && diagram_above(&blocks, limits.diagram_bytes) {
+            return Err(ModelError::LimitExceeded {
+                limit: "diagram_bytes",
+            });
+        }
+        if any(
+            &blocks,
+            &|text, styles| slow_layout(text) || slow_styles(text, styles),
+            &slow_code,
+        ) {
+            return Err(effort);
         }
         let headings = blocks
             .iter()
@@ -310,6 +379,43 @@ mod tests {
             .set_source("# Three\n\n# Four\n\n# Five\n", &limits)
             .unwrap();
         assert_eq!(state.heading, None, "another document");
+    }
+
+    // `DOC-007`: a list and a quote hide nothing, and other code may be longer.
+    #[cfg(feature = "diagrams")]
+    #[test]
+    fn doc007_a_diagram_above_its_limit_leaves_the_old_document() {
+        let limits = DocumentLimits {
+            diagram_bytes: 20,
+            ..DocumentLimits::default()
+        };
+        let mut state = DocumentState::new("d");
+        let long = "x".repeat(40);
+        let fits = format!("```mermaid\npie\n```\n\n```\n{long}\n```\n");
+        state.set_source(fits.clone(), &limits).unwrap();
+        for source in [
+            format!("```mermaid\npie\n{long}\n```\n"),
+            format!("> ```mermaid\n> pie\n> {long}\n> ```\n"),
+            format!("- a\n  - b\n\n    ```mermaid\n    pie\n    {long}\n    ```\n"),
+        ] {
+            let refused = state.set_source(source, &limits).unwrap_err();
+            assert!(refused.to_string().contains("diagram_bytes"), "{refused}");
+            assert_eq!(state.source(), fits);
+        }
+    }
+
+    // `DOC-007`: without the feature a diagram is code like any other.
+    #[cfg(not(feature = "diagrams"))]
+    #[test]
+    fn doc007_without_diagrams_a_long_one_is_only_code() {
+        let limits = DocumentLimits {
+            diagram_bytes: 20,
+            ..DocumentLimits::default()
+        };
+        let mut state = DocumentState::new("d");
+        let source = format!("```mermaid\npie\n{}\n```\n", "x".repeat(40));
+        state.set_source(source.clone(), &limits).unwrap();
+        assert_eq!(state.source(), source);
     }
 
     #[test]

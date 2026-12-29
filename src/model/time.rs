@@ -5,9 +5,11 @@
 use std::fmt;
 
 mod calendar;
+mod worktime;
 mod zone;
 
-pub use calendar::{Unit, Weekday, WorkCalendar, ticks, ticks_from};
+pub use calendar::{Unit, Weekday, WorkCalendar, WorkInterval, ticks, ticks_from};
+pub use worktime::WorkTime;
 pub use zone::{DAY_MS, Zone};
 
 /// A calendar date without a time zone.

@@ -1,0 +1,77 @@
+# gallery-on-site: interface catalog (feature, v1). Prevails for the names, paths and texts it holds.
+catalog_version = 1
+
+[address]
+site = "https://projectious-work.github.io/rune-kit-extended/"
+page = "gallery/"
+app = "gallery/app/"
+deep_link = "gallery/app/#<page id> or gallery/app/#<page id>/<example id>, as the table address of the gallery's catalog says"
+requirements = ["GOS-002", "GOS-006"]
+
+[page]
+source = "docs-site/content/gallery.md"
+title = "Gallery"
+button = "Open the gallery"
+size = "It loads <size> MB (<size> MB if the server compresses it), so the first start can take a moment."
+build = "Built from version <version>, commit <12 characters, linked>, with Rune <12 characters>. It can be ahead of the last release."
+modified = "with local changes, after the commit"
+sections = ["Where to start", "What you type stays with you", "Which browser", "Licenses", "Run it yourself"]
+missing = "Not in this build. This copy of the site was built without the gallery. scripts/docs-gallery.sh adds it."
+menu = "Gallery, between Getting started and Documentation"
+start_page = "a button Try the gallery and a sentence with a link below the capabilities"
+requirements = ["GOS-004", "GOS-005", "GOS-007", "GOS-008"]
+
+[app]
+loading = "Loading the gallery (<size> MB). This can take a moment."
+no_script = "in place of the loading text: The gallery needs JavaScript and WebAssembly. Back to the documentation"
+missing_file = "The gallery could not be loaded. Reload the page to try again."
+failure = "the message of the browser in place of the loading text"
+requirements = ["GOS-012", "GOS-013"]
+
+[[shortcode]]
+name = "gallery-build"
+arguments = []
+renders = "the button and the texts size and build of page, or missing"
+[[shortcode]]
+name = "gallery-link"
+arguments = ["address without #", "text"]
+renders = "a link to the app at the address; to the page if the site has no gallery"
+[[shortcode]]
+name = "gallery-notices"
+arguments = []
+renders = "links to the files of notices"
+
+[build]
+script = "scripts/docs-gallery.sh"
+options = ["(none): run scripts/build-web.sh, then take its result over", "--built: take over target/gallery/web as it is"]
+usage_error = "exit 2 and the usage on standard error"
+folder = "docs-site/gallery-build"
+app_folder = "docs-site/gallery-build/app"
+record = "docs-site/gallery-build/build.json"
+record_fields = { version = "text, of Cargo.toml", commit = "text, 40 characters", modified = "true if the checkout has uncommitted changes", rune = "text, 40 characters", size_mb = "text, one decimal", size_gzip_mb = "text, one decimal" }
+size_of = ["index.html", "app.js", "app_bg.wasm"]
+required_files = ["index.html", "app.js", "app_bg.wasm", "THIRD_PARTY_NOTICES.txt", "RUST_LIBRARY_NOTICES.html"]
+output = "docs-gallery ok: docs-site/gallery-build, version <version>, commit <12 characters>, <size> MB (<size> MB with gzip)"
+requirements = ["GOS-001", "GOS-010"]
+
+[notices]
+script = "scripts/gallery-notices.sh <folder> <cargo features>"
+called_by = "scripts/build-web.sh"
+crates = "THIRD_PARTY_NOTICES.txt"
+standard_library = "RUST_LIBRARY_NOTICES.html, the file COPYRIGHT-library.html of the Rust toolchain"
+order = ["the license of this repository", "THIRD_PARTY_NOTICES.md of this repository", "every crate with version and declared license", "each license text with the crates that it stands for"]
+sources = ["license and notice files in the folder of the crate", "those at the root of the repository that the crate comes from", "license heads of source files"]
+output = "notices ok: <file>, <number> crates, <number> texts"
+failure = "gallery-notices: no license text found for <crates>; exit 1"
+requirements = ["GOS-003"]
+
+[publish]
+script = "scripts/docs-deploy.sh"
+branch = "gh-pages"
+builds_kept = 1
+checked_after = ["gallery/", "gallery/app/", "gallery/app/app_bg.wasm"]
+requirements = ["GOS-009", "GOS-010", "GOS-011"]
+
+[test]
+links = "tests/docs_gallery.rs, run with every feature"
+requirements = ["GOS-006"]

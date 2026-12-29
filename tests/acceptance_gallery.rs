@@ -42,7 +42,7 @@ use rune_kit_extended::rune::{Color, ElementInfo, Env, Key, KeyEvent, Mods, Runt
 use rune_kit_extended::rune_kit::Kit;
 use serde_json::Value;
 
-const PAGES: [(&str, &str); 64] = [
+const PAGES: [(&str, &str); 71] = [
     ("start", "Start"),
     ("workbench", "Customers"),
     ("analytics", "Analytics"),
@@ -55,16 +55,23 @@ const PAGES: [(&str, &str); 64] = [
     ("states", "States and notices"),
     ("data-grid", "Local data grid"),
     ("data-grid-remote", "Remote data grid"),
+    ("pivot", "Pivot table"),
     ("documents", "Documents"),
+    ("diagrams", "Diagrams"),
     ("sparklines", "Sparklines"),
     ("charts", "Core charts"),
     ("live", "Live chart"),
     ("price", "Price chart"),
     ("statistical", "Statistical charts"),
+    ("delivery", "Delivery charts"),
+    ("shares", "Shares and flows"),
     ("planning", "Plan"),
     ("roadmap", "Roadmap"),
     ("calendar", "Calendar"),
     ("resources", "Resources"),
+    ("board", "Board"),
+    ("network", "Network"),
+    ("capacity", "Capacity"),
     ("rune-form", "Form"),
     ("rune-settings", "Settings"),
     ("rune-dashboard", "Dashboard"),
@@ -110,7 +117,7 @@ const PAGES: [(&str, &str); 64] = [
 ];
 const PLANNED: [(&str, &str); 1] = [("scenes", "F-49, F-50, F-51, F-52, F-53, F-54")];
 /// The areas that have a component: the notice of `planned_notice` is gone.
-const BUILT: [&str; 20] = [
+const BUILT: [&str; 27] = [
     "workbench",
     "analytics",
     "project",
@@ -131,6 +138,13 @@ const BUILT: [&str; 20] = [
     "roadmap",
     "calendar",
     "documents",
+    "delivery",
+    "board",
+    "network",
+    "diagrams",
+    "pivot",
+    "shares",
+    "capacity",
 ];
 const SCENES: [&str; 4] = ["mixed", "large", "candles", "gantt"];
 const APPEARANCES: [&str; 2] = ["light", "dark"];
@@ -146,6 +160,11 @@ const GANTT: [&str; 4] = [
 
 type Rt = Runtime<Gallery>;
 
+/// How many pages a test opens in one run. Rune `6e57ad7` loses parts of its tree after some longer
+/// walks and stops debug builds there (`TreeState::rollback_undo` masks the wrong word of
+/// `parked_bits`). One run for all pages is right again once Rune is corrected.
+const WALK: usize = 8;
+
 fn settle(rt: &mut Rt) {
     for _ in 0..3 {
         rt.frame(1.0 / 60.0);
@@ -153,9 +172,7 @@ fn settle(rt: &mut Rt) {
 }
 
 /// Tall enough that every line of the navigation is inside the window.
-const HEIGHT: f32 = 3200.0;
-/// So many pages in one window: a check of Rune's debug build stops after a longer walk.
-const WALK: usize = 8;
+const HEIGHT: f32 = 3400.0;
 /// Tall enough that every scene of the plot page is laid out inside the window.
 const PLOT_HEIGHT: f32 = 4000.0;
 
@@ -911,18 +928,19 @@ fn gal040_accepted_and_rejected_proposals_are_recorded() {
 
 #[test]
 fn gal041_a_recording_of_the_gallery_holds_no_path() {
-    let mut rt = gallery();
-    start_recording(&mut rt);
-    // Some of each part: a check of Rune's debug build stops after a longer walk.
-    for (id, _) in PAGES.into_iter().step_by(9) {
-        click(&mut rt, &format!("nav/{id}"));
-    }
-    let text = rt.state.recording_text().expect("a recording");
-    assert!(
-        !text.contains(env!("CARGO_MANIFEST_DIR")),
-        "the source folder"
-    );
-    for line in recording(&rt) {
-        assert!(line["type"].is_string() && line["t"].is_number(), "{line}");
+    for pages in PAGES.chunks(WALK) {
+        let mut rt = gallery();
+        start_recording(&mut rt);
+        for (id, _) in pages {
+            click(&mut rt, &format!("nav/{id}"));
+        }
+        let text = rt.state.recording_text().expect("a recording");
+        assert!(
+            !text.contains(env!("CARGO_MANIFEST_DIR")),
+            "the source folder"
+        );
+        for line in recording(&rt) {
+            assert!(line["type"].is_string() && line["t"].is_number(), "{line}");
+        }
     }
 }

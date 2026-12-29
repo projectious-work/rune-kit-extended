@@ -1,0 +1,44 @@
+slug = "gallery-on-site"
+kind = "feature"
+version = 1
+status = "frozen"
+basis = ["rune-kit-extended-architecture@v5"]
+roadmap = ["F-61"]
+
+[answers]
+figures = true
+options = true
+plan = false
+concept = false
+incident = false
+running = false
+architecture = "The library and its gallery stay as they are; the site serves one more folder of files."
+module = "No module of the library is added; only scripts and pages of the site."
+network = "The site is reached as before, by the same host and protocol; the gallery calls no other computer."
+data = "Nothing is stored about visitors."
+process = true
+messages = "Only the browser of the visitor and the site talk."
+code = false
+breaking = "Every page of the site keeps its address."
+costs = false
+
+[[view]]
+kind = "screen"
+title = "The page about the gallery"
+caption = "It says what is loaded, which version it is and what happens to typed text."
+file = "design/page.png"
+alt = "The documentation page Gallery with the button Open the gallery, the size, the version and a table of pages to start with."
+
+[[view]]
+kind = "screen"
+title = "The gallery in the browser"
+caption = "A link from the documentation opens the matching page of the gallery."
+file = "design/app.png"
+alt = "The page Price chart of the gallery in a browser, with the navigation on the left."
+
+[[view]]
+kind = "flow"
+title = "How the gallery reaches the site"
+caption = "One command builds everything, and nothing is published if a part is missing."
+file = "diagrams/publish.toml"
+alt = "A maintainer starts publishing. The gallery is built, the notices of third parties are added, the site is built and checked. If a part is missing, nothing is published; otherwise the site is published."
