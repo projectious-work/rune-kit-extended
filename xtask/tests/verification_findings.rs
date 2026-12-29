@@ -285,10 +285,12 @@ fn help_is_printed_to_standard_output() {
 /// Makes `compatibility-record` a function that no frozen specification defines, as it was before
 /// `compatibility-record@v1` was frozen.
 fn undefine_record(copy: &Path) {
-    let spec = copy.join("docs/specs/compatibility-record/v1/SPEC.toml");
-    let text = std::fs::read_to_string(&spec).expect("the specification");
-    assert!(text.contains("\"frozen\""), "{text}");
-    std::fs::write(&spec, text.replace("\"frozen\"", "\"draft\"")).expect("a copy to write");
+    let versions = std::fs::read_dir(copy.join("docs/specs/compatibility-record"));
+    for version in versions.expect("the versions") {
+        let spec = version.expect("a version").path().join("SPEC.toml");
+        let text = std::fs::read_to_string(&spec).expect("the specification");
+        std::fs::write(&spec, text.replace("\"frozen\"", "\"draft\"")).expect("a copy to write");
+    }
 }
 
 fn add_spec(copy: &Path, slug: &str, version: u8, status: &str, fitness: &str) {
@@ -386,16 +388,23 @@ fn another_revision_in_every_dependency_passes() {
 fn a_different_shortened_or_missing_revision_fails() {
     let kit = "rune-kit = { git = \"https://github.com/anomalyco/rune\", rev = \"";
     let dev = "procwatch = { git = \"https://github.com/anomalyco/rune\", rev = \"";
-    for (name, at, to) in [
-        ("different", kit, "0123456789012345678901234567890123456789"),
-        ("shortened", dev, "6e57ad7"),
+    // The normal dependency: the one of the tests also names features.
+    let end = "\", default-features = false }";
+    for (name, at, end, to) in [
+        (
+            "different",
+            kit,
+            end,
+            "0123456789012345678901234567890123456789",
+        ),
+        ("shortened", dev, "\"", "6e57ad7"),
     ] {
         let copy = fresh_copy(&format!("v-rev-{name}"));
         let old = revision(&copy);
         replace_once(
             &copy.join("Cargo.toml"),
-            &format!("{at}{old}"),
-            &format!("{at}{to}"),
+            &format!("{at}{old}{end}"),
+            &format!("{at}{to}{end}"),
         );
         let run = fitness_in(&copy, &["one-rune-revision"]);
         assert_fails_with(&run, "one-rune-revision", "Cargo.toml: ");
@@ -404,8 +413,8 @@ fn a_different_shortened_or_missing_revision_fails() {
     let old = revision(&copy);
     replace_once(
         &copy.join("Cargo.toml"),
-        &format!("{kit}{old}\", "),
-        "rune-kit = { git = \"https://github.com/anomalyco/rune\", ",
+        &format!("{kit}{old}{end}"),
+        "rune-kit = { git = \"https://github.com/anomalyco/rune\", default-features = false }",
     );
     let run = fitness_in(&copy, &["one-rune-revision"]);
     assert_fails_with(&run, "one-rune-revision", "Cargo.toml: ");
