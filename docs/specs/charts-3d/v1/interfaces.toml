@@ -1,0 +1,21 @@
+# Interface catalog of charts-3d (feature v1). All items are additive.
+catalog_version = 1
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v7/interfaces.toml"
+package = "rune-kit-extended-scene"
+
+[chart]
+Chart3 = "surface(name, [ChartAxis; 3], xs, zs, heights) -> Result<_, SceneError>, points([ChartAxis; 3], Vec<Series>) -> Result<_, SceneError>, scene(), axes(), ranges(), series(), len(), is_empty(), reading(index), describe(index)"
+ChartAxis = "new(name), range(low, high), format(fn(f64) -> String)"
+Series = "{ name, values: Vec<[f64; 3]> }"
+Reading = "{ index, series: Option<usize>, values: [f64; 3] }"
+
+[view]
+chart = "SceneView3::chart(name, &Stage, chart: fn(&S) -> &Chart3, get, get_mut)"
+reading = "SceneState3::reading() -> Option<usize>"
+keys = "<key>/legend"
+
+[limits]
+MAX_VALUES = 1000000
+
+[errors]
+codes = ["limit_exceeded", "bad_number", "bad_shape"]

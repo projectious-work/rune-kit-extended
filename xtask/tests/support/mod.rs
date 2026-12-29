@@ -98,6 +98,14 @@ pub fn xtask(args: &[&str]) -> Run {
     }
 }
 
+/// The manifests of the companion packages of a copy.
+pub fn companion_manifests(copy: &Path) -> Vec<PathBuf> {
+    fs::read_dir(copy.join("crates"))
+        .expect("the companion packages")
+        .map(|entry| entry.expect("an entry").path().join("Cargo.toml"))
+        .collect()
+}
+
 pub fn fitness_in(copy: &Path, ids: &[&str]) -> Run {
     let root = copy.to_str().expect("the copy path is UTF-8");
     let mut args = vec!["fitness", "--root", root];

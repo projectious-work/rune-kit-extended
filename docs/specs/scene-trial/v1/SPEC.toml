@@ -1,0 +1,31 @@
+slug = "scene-trial"
+kind = "feature"
+version = 1
+status = "draft"
+basis = ["rune-kit-extended-architecture@v7"]
+roadmap = ["F-58"]
+decisions = ["ADR-0008"]
+
+[answers]
+figures = false
+options = false
+plan = false
+concept = false
+incident = false
+running = true
+architecture = "It stands in a companion package of its own that applications add if they want it."
+module = "One module of the package `rune-kit-extended-scene`."
+network = "The library opens no connection."
+data = "Nothing is stored."
+process = "Nothing runs in steps that people have to follow."
+messages = "No messages are exchanged."
+code = false
+breaking = true
+costs = false
+
+[[view]]
+kind = "screen"
+title = "The page of the trial"
+caption = "One button starts it, one copies the result."
+alt = "A page with the buttons Start the trial and Copy the result, and the sentence that eight scenes play for about 50 seconds."
+file = "design/page-trial-light.png"

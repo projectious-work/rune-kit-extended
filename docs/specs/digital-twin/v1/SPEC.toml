@@ -1,0 +1,38 @@
+slug = "digital-twin"
+kind = "feature"
+version = 1
+status = "draft"
+basis = ["rune-kit-extended-architecture@v7"]
+roadmap = ["F-54"]
+decisions = ["ADR-0008"]
+
+[answers]
+figures = false
+options = false
+plan = false
+concept = false
+incident = false
+running = true
+architecture = "It stands in a companion package of its own that applications add if they want it."
+module = "One module of the package `rune-kit-extended-scene`."
+network = "The library opens no connection."
+data = "Nothing is stored."
+process = "Nothing runs in steps that people have to follow."
+messages = "No messages are exchanged."
+code = false
+breaking = true
+costs = false
+
+[[view]]
+kind = "screen"
+title = "The plant on one page"
+caption = "Scene, table, chart and plan in a wide window."
+alt = "At the left a row of five machines, four running and one broken in red, with parts on belts and a bin at the end. At the right a table with state, temperature and parts, below it a chart with five lines. At the bottom a plan of maintenance."
+file = "design/page-digital-twin-light.png"
+
+[[view]]
+kind = "screen"
+title = "The plant in a narrow window"
+caption = "The scene above, the table below, with a choice between table, chart and plan."
+alt = "The same machines in a narrow window; below stand the choices Table, Chart and Plan and the table."
+file = "design/page-digital-twin-narrow.png"

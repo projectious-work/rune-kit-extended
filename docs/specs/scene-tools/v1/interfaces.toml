@@ -1,0 +1,26 @@
+# Interface catalog of scene-tools (feature v1). All items are additive.
+catalog_version = 1
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v7/interfaces.toml"
+package = "rune-kit-extended-scene"
+
+[tools]
+Tool = "Turn, Pan, Move, Measure; SceneState3: tool(), set_tool(Tool), section(), set_section(Option<Section>), measurement()"
+Axis = "X, Y, Z; ALL, index(), letter()"
+Section = "{ axis, at, turned }; new(axis, at), keeps(place)"
+Measurement = "{ from, to }; distance(), along()"
+Measuring = "Empty, Started(place), Done(Measurement); take(place), done()"
+
+[files]
+load = "load(bytes: &[u8], FileLimits, buffer: FnMut(&str) -> Option<Vec<u8>>) -> Result<Bodies, SceneError>"
+Bodies = "{ bodies: Vec<Body>, left_out: Vec<&'static str> }; objects(prefix) -> Vec<Object3>"
+Body = "{ name, mesh, at, turn, scale, color }"
+
+[limits]
+FileLimits = "{ bytes: 268_435_456, nodes: 20_000, triangles: 4_000_000 }"
+text = "64 MiB"
+name = "200 characters"
+depth = "64 nodes"
+bodies = 100000
+
+[errors]
+codes = ["limit_exceeded", "bad_number", "bad_shape", "bad_file", "unsupported"]

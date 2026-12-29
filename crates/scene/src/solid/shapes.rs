@@ -1,0 +1,285 @@
+//! Meshes of simple bodies, around the origin.
+
+use std::f32::consts::{PI, TAU};
+
+use super::Mesh;
+use crate::error::SceneError;
+
+/// Corners and triangles as they are collected.
+#[derive(Default)]
+struct Parts {
+    positions: Vec<[f32; 3]>,
+    normals: Vec<[f32; 3]>,
+    triangles: Vec<[u32; 3]>,
+}
+
+impl Parts {
+    /// Adds a corner and gives its number.
+    fn corner(&mut self, position: [f32; 3], normal: [f32; 3]) -> u32 {
+        self.positions.push(position);
+        self.normals.push(normal);
+        self.positions.len() as u32 - 1
+    }
+
+    /// Adds a face with four corners against the clock.
+    fn quad(&mut self, corners: [[f32; 3]; 4], normal: [f32; 3]) {
+        let [a, b, c, d] = corners.map(|corner| self.corner(corner, normal));
+        self.triangles.extend([[a, b, c], [a, c, d]]);
+    }
+
+    /// Adds the wall between two circles around y: `low` and `high` are radius and height.
+    fn wall(&mut self, sides: u32, low: [f32; 2], high: [f32; 2]) {
+        let slope = (low[0] - high[0]).atan2(high[1] - low[1]);
+        let first = self.positions.len() as u32;
+        for side in 0..=sides {
+            let (sin, cos) = (TAU * side as f32 / sides as f32).sin_cos();
+            let normal = [sin * slope.cos(), slope.sin(), cos * slope.cos()];
+            self.corner([sin * low[0], low[1], cos * low[0]], normal);
+            self.corner([sin * high[0], high[1], cos * high[0]], normal);
+        }
+        for side in 0..sides {
+            let at = first + side * 2;
+            // Where an end is a point, one of the two triangles has no area.
+            if low[0] > 0.0 {
+                self.triangles.push([at, at + 2, at + 3]);
+            }
+            if high[0] > 0.0 {
+                self.triangles.push([at, at + 3, at + 1]);
+            }
+        }
+    }
+
+    /// Adds a disc around y at a height that looks up or down.
+    fn disc(&mut self, sides: u32, radius: f32, height: f32, up: bool) {
+        let normal = [0.0, if up { 1.0 } else { -1.0 }, 0.0];
+        let middle = self.corner([0.0, height, 0.0], normal);
+        for side in 0..=sides {
+            let (sin, cos) = (TAU * side as f32 / sides as f32).sin_cos();
+            self.corner([sin * radius, height, cos * radius], normal);
+        }
+        for side in 1..=sides {
+            let (a, b) = (middle + side, middle + side + 1);
+            self.triangles
+                .push(if up { [middle, a, b] } else { [middle, b, a] });
+        }
+    }
+
+    fn build(self) -> Result<Mesh, SceneError> {
+        Mesh::new(self.positions, Some(self.normals), None, self.triangles)
+    }
+}
+
+/// The number of sides of something round.
+const SIDES: u32 = 40;
+
+impl Mesh {
+    /// A box with these sizes along x, y and z.
+    pub fn cuboid([x, y, z]: [f32; 3]) -> Result<Mesh, SceneError> {
+        let (x, y, z) = (x / 2.0, y / 2.0, z / 2.0);
+        let mut parts = Parts::default();
+        parts.quad(
+            [[-x, -y, z], [x, -y, z], [x, y, z], [-x, y, z]],
+            [0.0, 0.0, 1.0],
+        );
+        parts.quad(
+            [[x, -y, -z], [-x, -y, -z], [-x, y, -z], [x, y, -z]],
+            [0.0, 0.0, -1.0],
+        );
+        parts.quad(
+            [[x, -y, z], [x, -y, -z], [x, y, -z], [x, y, z]],
+            [1.0, 0.0, 0.0],
+        );
+        parts.quad(
+            [[-x, -y, -z], [-x, -y, z], [-x, y, z], [-x, y, -z]],
+            [-1.0, 0.0, 0.0],
+        );
+        parts.quad(
+            [[-x, y, z], [x, y, z], [x, y, -z], [-x, y, -z]],
+            [0.0, 1.0, 0.0],
+        );
+        parts.quad(
+            [[-x, -y, -z], [x, -y, -z], [x, -y, z], [-x, -y, z]],
+            [0.0, -1.0, 0.0],
+        );
+        parts.build()
+    }
+
+    /// A ball.
+    pub fn ball(radius: f32) -> Result<Mesh, SceneError> {
+        Mesh::rough_ball(radius, SIDES, SIDES / 2)
+    }
+
+    /// A ball with fewer triangles: `sides` around and `rings` from pole to pole.
+    pub(crate) fn rough_ball(radius: f32, sides: u32, rings: u32) -> Result<Mesh, SceneError> {
+        let mut parts = Parts::default();
+        for ring in 0..=rings {
+            let (sin, cos) = (PI * ring as f32 / rings as f32).sin_cos();
+            for side in 0..=sides {
+                let (x, z) = (TAU * side as f32 / sides as f32).sin_cos();
+                let normal = [x * sin, cos, z * sin];
+                parts.corner(normal.map(|n| n * radius), normal);
+            }
+        }
+        let row = sides + 1;
+        for ring in 0..rings {
+            for side in 0..sides {
+                let (a, b) = (ring * row + side, (ring + 1) * row + side);
+                // At the poles one of the two triangles has no area.
+                if ring > 0 {
+                    parts.triangles.push([a, b, a + 1]);
+                }
+                if ring + 1 < rings {
+                    parts.triangles.push([a + 1, b, b + 1]);
+                }
+            }
+        }
+        parts.build()
+    }
+
+    /// A cylinder that stands along y.
+    pub fn cylinder(radius: f32, height: f32) -> Result<Mesh, SceneError> {
+        Mesh::cone(radius, radius, height)
+    }
+
+    /// A body that stands along y with one radius below and another above; one of them can be 0.
+    pub fn cone(below: f32, above: f32, height: f32) -> Result<Mesh, SceneError> {
+        let (low, high) = (-height / 2.0, height / 2.0);
+        let mut parts = Parts::default();
+        parts.wall(SIDES, [below, low], [above, high]);
+        if above > 0.0 {
+            parts.disc(SIDES, above, high, true);
+        }
+        if below > 0.0 {
+            parts.disc(SIDES, below, low, false);
+        }
+        parts.build()
+    }
+
+    /// An arrow from the origin along y.
+    pub fn arrow(length: f32, radius: f32) -> Result<Mesh, SceneError> {
+        let (head, neck) = (radius * 3.0, length * 0.75);
+        let mut parts = Parts::default();
+        parts.disc(SIDES, radius, 0.0, false);
+        parts.wall(SIDES, [radius, 0.0], [radius, neck]);
+        parts.disc(SIDES, head, neck, false);
+        parts.wall(SIDES, [head, neck], [0.0, length]);
+        parts.build()
+    }
+
+    /// A surface over the floor: `heights` in rows along z, each with one height for every place in
+    /// `xs`, and a value from 0 to 1 for each. Both `xs` and `zs` grow. Both sides show. A height
+    /// that is not finite leaves a hole.
+    pub fn surface(
+        xs: &[f32],
+        zs: &[f32],
+        heights: &[f32],
+        values: &[f32],
+    ) -> Result<Mesh, SceneError> {
+        let (columns, rows) = (xs.len(), zs.len());
+        if columns.min(rows) < 2 || columns.checked_mul(rows) != Some(heights.len()) {
+            let reason = "a surface needs two rows of two values or more, all of one length";
+            return Err(SceneError::BadShape { reason });
+        }
+        if values.len() != heights.len() {
+            let reason = "a surface needs one value for each height";
+            return Err(SceneError::BadShape { reason });
+        }
+        let height = |row: usize, column: usize| {
+            heights
+                .get(row * columns + column)
+                .copied()
+                .filter(|h| h.is_finite())
+        };
+        let mut parts = Parts::default();
+        // Along one axis: from the place before to the place after, or from the end itself.
+        let around = |places: &[f32], at: usize| {
+            let (from, to) = (at.saturating_sub(1), (at + 1).min(places.len() - 1));
+            (from, to, (places[to] - places[from]).max(f32::MIN_POSITIVE))
+        };
+        for (row, z) in zs.iter().enumerate() {
+            let (before, after, deep) = around(zs, row);
+            for (column, x) in xs.iter().enumerate() {
+                let own = height(row, column).unwrap_or(0.0);
+                let near = |row, column| height(row, column).unwrap_or(own);
+                let (left, right, wide) = around(xs, column);
+                let normal = [
+                    (near(row, left) - near(row, right)) / wide,
+                    1.0,
+                    (near(before, column) - near(after, column)) / deep,
+                ];
+                parts.corner([*x, own, *z], normal);
+            }
+        }
+        let at = |row: usize, column: usize| (row * columns + column) as u32;
+        for row in 0..rows - 1 {
+            for column in 0..columns - 1 {
+                let (a, b) = ([row, column], [row, column + 1]);
+                let (c, d) = ([row + 1, column], [row + 1, column + 1]);
+                for triangle in [[a, c, b], [b, c, d]] {
+                    if triangle.iter().all(|[r, c]| height(*r, *c).is_some()) {
+                        parts.triangles.push(triangle.map(|[r, c]| at(r, c)));
+                    }
+                }
+            }
+        }
+        let normals = parts
+            .normals
+            .iter()
+            .map(|n| glam::Vec3::from(*n).normalize_or(glam::Vec3::Y).to_array())
+            .collect();
+        let values = values
+            .iter()
+            .map(|v| {
+                if v.is_finite() {
+                    v.clamp(0.0, 1.0)
+                } else {
+                    0.0
+                }
+            })
+            .collect();
+        Mesh::new(
+            parts.positions,
+            Some(normals),
+            Some(values),
+            parts.triangles,
+        )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use glam::Vec3;
+
+    use super::Mesh;
+
+    /// Every triangle of a closed body looks away from the middle.
+    #[test]
+    fn scv020_the_faces_of_the_simple_bodies_look_outward() {
+        let bodies = [
+            Mesh::cuboid([1.0, 2.0, 3.0]),
+            Mesh::ball(1.0),
+            Mesh::cylinder(1.0, 2.0),
+            Mesh::cone(1.0, 0.0, 2.0),
+        ];
+        for mesh in bodies.map(Result::unwrap) {
+            for &triangle in &mesh.triangles {
+                let [a, b, c] = triangle.map(|i| Vec3::from(mesh.positions[i as usize]));
+                let direction = (b - a).cross(c - a);
+                assert!(direction.dot(a + b + c) > 0.0, "{mesh:?} {triangle:?}");
+                let normal = Vec3::from(mesh.normals[triangle[0] as usize]);
+                assert!(direction.dot(normal) > 0.0, "{mesh:?} {triangle:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn scv020_a_surface_leaves_a_hole_where_a_height_is_missing() {
+        let heights = [0.0, 1.0, 0.0, 0.0, f32::NAN, 0.0, 0.0, 0.0, 0.0];
+        let at = [0.0, 1.0, 3.0];
+        let whole = Mesh::surface(&at, &at, &[0.0; 9], &[0.0; 9]).unwrap();
+        let mesh = Mesh::surface(&at, &at, &heights, &[0.5; 9]).unwrap();
+        assert_eq!(whole.triangle_count(), 8);
+        assert_eq!(mesh.triangle_count(), 2);
+        assert!(Mesh::surface(&at, &at, &[0.0; 8], &[0.0; 8]).is_err());
+    }
+}

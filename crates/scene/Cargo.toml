@@ -1,0 +1,47 @@
+[package]
+name = "rune-kit-extended-scene"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.99.1"
+license = "MIT"
+publish = false
+description = "2D and 3D scene views for Rune, drawn inside Rune's own frame, with cameras, selection, an object list, 3D tools and 3D charts."
+repository = "https://github.com/projectious-work/rune-kit-extended"
+
+[lints]
+workspace = true
+
+[features]
+default = []
+
+[dependencies]
+rune-kit-extended = { path = "../..", features = ["charts-core", "patterns"] }
+# The same Rune revision as the crate (RKA-009). The shaders of the painter need the compiler for WGSL.
+rune = { git = "https://github.com/anomalyco/rune", rev = "6e57ad774e94b3409cd24ba138678b43e7e9ff5a", default-features = false, features = ["a11y-tree", "accessibility", "wgsl-compiler"] }
+rune-kit = { git = "https://github.com/anomalyco/rune", rev = "6e57ad774e94b3409cd24ba138678b43e7e9ff5a", default-features = false }
+bytemuck = { version = "1.25", features = ["derive"] }
+glam = { version = "0.33", default-features = false, features = ["std"] }
+serde_json = "1"
+thiserror = "2"
+
+[target.'cfg(any(target_os = "macos", target_os = "ios"))'.dependencies]
+rune = { git = "https://github.com/anomalyco/rune", rev = "6e57ad774e94b3409cd24ba138678b43e7e9ff5a", default-features = false, features = ["metal-wgsl-compiler"] }
+
+[dev-dependencies]
+rune = { git = "https://github.com/anomalyco/rune", rev = "6e57ad774e94b3409cd24ba138678b43e7e9ff5a", default-features = false, features = ["a11y-tree", "accessibility", "cpu-boot", "devtools", "embedded-fonts", "headless", "icc", "json", "png", "svg", "uber-shaders"] }
+rune-kit-extended = { path = "../..", features = ["charts-core", "data-grid", "patterns", "planning", "theme-projectious"] }
+rune-kit-extended-sim = { path = "../sim", features = ["game", "physics-2d", "physics-3d"] }
+
+# Windows for the example scene-gallery; the library stays without a host.
+[target.'cfg(target_os = "linux")'.dev-dependencies]
+rune = { git = "https://github.com/anomalyco/rune", rev = "6e57ad774e94b3409cd24ba138678b43e7e9ff5a", default-features = false, features = ["x11"] }
+
+[target.'cfg(target_os = "macos")'.dev-dependencies]
+rune = { git = "https://github.com/anomalyco/rune", rev = "6e57ad774e94b3409cd24ba138678b43e7e9ff5a", default-features = false, features = ["metal-backend"] }
+
+[target.'cfg(target_arch = "wasm32")'.dev-dependencies]
+rune = { git = "https://github.com/anomalyco/rune", rev = "6e57ad774e94b3409cd24ba138678b43e7e9ff5a", default-features = false, features = ["web-browser"] }
+
+[[example]]
+name = "scene-gallery"
+path = "examples/scene-gallery/main.rs"
