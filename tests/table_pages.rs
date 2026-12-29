@@ -6,7 +6,6 @@
 #![cfg(all(feature = "charts-core", feature = "planning"))]
 
 #[path = "../examples/gallery/app.rs"]
-#[allow(dead_code)]
 mod app;
 #[path = "support/table.rs"]
 #[allow(dead_code, reason = "each test uses a part of it")]

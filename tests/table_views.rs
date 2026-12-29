@@ -1,5 +1,8 @@
 //! The conditions, the saved views and the actions on many rows (`filter-groups`, `saved-views`,
 //! `bulk-actions`).
+
+// Helpers of a test are test code too.
+#![allow(clippy::unwrap_used)]
 #![cfg(feature = "data-grid")]
 
 #[path = "support/table.rs"]

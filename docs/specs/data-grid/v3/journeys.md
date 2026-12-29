@@ -1,0 +1,52 @@
+# data-grid: acceptance journeys (feature, v3)
+
+## J1 Exact numbers
+
+1. Sum 0.1 and 0.20: exactly `0.30`. Sort 9.99, 10 and 9.990: the equal ones keep their order (`DGR-001` to `DGR-003`).
+2. Sum two decimals near the limit: `overflow`, no number (`DGR-003`).
+
+## J2 Find and arrange
+
+1. Sort by city, then by amount descending; missing amounts are last in both directions (`DGR-002`).
+2. Filter *amount at least 10* and search *ber*; the facets of *city* count under both (`DGR-004`, `DGR-006`).
+3. Group by city: each group has its count and exact sum (`DGR-005`). A repeated row identity gives `duplicate_id` (`DGR-007`).
+4. Select two rows, sort and replace the data without one of them: the other stays selected (`DGR-031`).
+5. Hide, move, freeze and resize a column by keyboard: one `ConfigChanged` each (`DGR-032`). Store the
+   configuration, change its version to 99 and load it: `unsupported_version`. Load one that version 0.1.0 stored: it works (`DGR-009`).
+
+6. Give a provider that filters a condition: the query names it; one that cannot filter never gets it (`DGR-010`).
+
+## J3 Edit and paste
+
+1. Edit a cell; the host rejects it: the old value stays. A pending row shows its sign (`DGR-033`, `DGR-035`).
+2. Paste 2 x 2 cells: one event with four changes. Paste past the last column, or `abc` into a number: an error and no
+   event (`DGR-034`). Supply an own editor and renderer (`DGR-036`).
+
+## J4 Export
+
+1. Export text with quotes, line breaks and `=1+1`: fields are quoted and the formula is prefixed; `-12.50` is not
+   (`DGR-020`, `DGR-021`). Turn neutralization off and read it back: the same fields (`DGR-023`).
+2. Export the text `a;=1+1`: the file has `a;'=1+1`, also with a quote or a space before the formula and after a line break. The
+   clipboard and an export without neutralization have the text as it is (`DGR-024`).
+3. Read text above each limit: `limit_exceeded` (`DGR-022`).
+
+## J5 Large data
+
+1. 100,000 rows and 100 columns build no more elements than 1,000 rows and 20 columns in the same window (`DGR-030`).
+2. Scroll fast through a provider: the old request is cancelled and its late answer is `Stale` (`DGR-008`, `DGR-037`).
+3. Each of loading, empty, no result and failed shows its preset; the tree has the roles and counts (`DGR-038`, `DGR-039`).
+4. A cell holds 200,000 joined signs: the cell shows 1,000 characters and an ellipsis, and the value stays whole; an ordinary text of
+   the same length is not shortened (`DGR-043`).
+
+5. Show amounts in a column without an editor: they stand at the end. A grid without additions looks as before (`DGR-044`,
+   `DGR-045`).
+
+## Verification
+
+| Requirements | Method | Proof |
+|---|---|---|
+| `DGR-001` to `DGR-010` | test | J1 to J3, J5 |
+| `DGR-020` to `DGR-024` | test | J4, and property tests with random texts |
+| `DGR-030` to `DGR-042` | test | J2, J3 and J5 |
+| `DGR-043` | test | J5, step 4 |
+| `DGR-044` to `DGR-045` | test | J5, step 5: the tests of `data-grid@v2` pass |
