@@ -1,0 +1,332 @@
+//! The made-up data of the pages of special charts.
+
+use rune_kit_extended::model::base::{Id, ModelError};
+use rune_kit_extended::model::chart::{
+    AxisKind, BoxGroup, Distribution, Field, Funnel, Gauge, Goal, GoalBand, Goals, Hexbin, Horizon,
+    Marimekko, Polar, PolarMark, PolarSeries, Quality, Radar, RadarAxis, Record, Records, Smith,
+    SmithPoint, SmithSeries, SpecialSeries, SpecialSpec, Stage, Ternary, TernaryPoint, Variable,
+    spectrogram,
+};
+
+type Made = Result<SpecialSpec, ModelError>;
+
+/// The same row of random numbers on every start.
+struct Dice(u64);
+
+impl Dice {
+    /// From 0 to 1.
+    fn even(&mut self) -> f64 {
+        self.0 = self
+            .0
+            .wrapping_mul(6_364_136_223_846_793_005)
+            .wrapping_add(1_442_695_040_888_963);
+        (self.0 >> 33) as f64 / f64::from(1_u32 << 31)
+    }
+
+    /// Around a middle, as measurements scatter.
+    fn around(&mut self, middle: f64, spread: f64) -> f64 {
+        let sum: f64 = (0..12).map(|_| self.even()).sum();
+        middle + (sum - 6.0) * spread
+    }
+}
+
+fn round(value: f64, places: i32) -> f64 {
+    let by = 10_f64.powi(places);
+    (value * by).round() / by
+}
+
+fn bands(ends: [f64; 3], names: [&str; 3]) -> Vec<GoalBand> {
+    let good = [Quality::Poor, Quality::Fair, Quality::Good];
+    let all = names.into_iter().zip(ends).zip(good);
+    all.map(|((name, to), quality)| GoalBand::new(name, to, quality))
+        .collect()
+}
+
+/// How much of a hall is in use.
+pub fn gauge() -> Made {
+    let goal = Goal::new("hall", "Use of the hall", Some(72.0), [0.0, 100.0])
+        .target(85.0)
+        .bands(bands([50.0, 80.0, 100.0], ["Low", "Fair", "Good"]));
+    Ok(SpecialSpec::new("Use of the hall", Gauge::new(goal)?).unit("%"))
+}
+
+/// Four figures of a plant against their targets.
+pub fn goals() -> Made {
+    let names = ["Low", "Fair", "Good"];
+    let goal = |id: &str, title: &str, value, to: f64, target| {
+        Goal::new(id, title, value, [0.0, to])
+            .target(target)
+            .bands(bands([to * 0.5, to * 0.75, to], names))
+    };
+    let goals = vec![
+        goal("output", "Output", Some(268.0), 300.0, 250.0),
+        goal("yield", "First pass", Some(181.0), 240.0, 210.0),
+        goal("orders", "New orders", Some(97.0), 160.0, 120.0),
+        goal("audit", "Audits", None, 40.0, 30.0),
+    ];
+    Ok(SpecialSpec::new("Figures of the week", Goals::new(goals)?))
+}
+
+/// The way from a visit to an order.
+pub fn funnel() -> Made {
+    let stage = |id: &str, title: &str, value| Stage::new(id, title, Some(value));
+    let stages = vec![
+        stage("visit", "Visits", 12_400.0),
+        stage("product", "Product page", 7_850.0),
+        stage("cart", "Cart", 2_310.0),
+        stage("address", "Address", 1_640.0),
+        stage("order", "Order", 1_190.0),
+    ];
+    Ok(SpecialSpec::new(
+        "From a visit to an order",
+        Funnel::new(stages)?,
+    ))
+}
+
+/// Three tools compared on six properties.
+pub fn radar() -> Made {
+    let axes = [
+        "Speed",
+        "Reach",
+        "Accuracy",
+        "Payload",
+        "Ease of use",
+        "Price",
+    ];
+    let axes = axes.map(|a| RadarAxis::new(a).scale(0.0, 10.0)).to_vec();
+    let tool = |id: &str, title: &str, values: [Option<f64>; 6]| {
+        SpecialSeries::new(id, title, values.to_vec())
+    };
+    let series = vec![
+        tool("a", "Arm A", [8.0, 6.5, 9.0, 4.0, 7.0, 3.5].map(Some)),
+        tool("b", "Arm B", [5.5, 9.0, 6.0, 8.5, 5.0, 6.0].map(Some)),
+        tool(
+            "c",
+            "Arm C",
+            [Some(6.5), Some(4.0), None, Some(6.0), Some(9.0), Some(9.0)],
+        ),
+    ];
+    Ok(SpecialSpec::new("Three arms compared", Radar::new(axes, series)?).unit("points"))
+}
+
+/// The time that four lines take for a piece.
+pub fn cycle_times() -> Made {
+    let mut dice = Dice(7);
+    let mut group = |id: &str, title: &str, make: &mut dyn FnMut(&mut Dice, usize) -> f64| {
+        let values = (0..140).map(|i| Some(round(make(&mut dice, i), 1)));
+        BoxGroup {
+            id: Id::new(id),
+            title: title.into(),
+            values: values.collect(),
+        }
+    };
+    let groups = vec![
+        group("a", "Line A", &mut |d, _| d.around(42.0, 2.2)),
+        group("b", "Line B", &mut |d, i| {
+            d.around(if i % 3 == 0 { 58.0 } else { 47.0 }, 1.6)
+        }),
+        group("c", "Line C", &mut |d, _| {
+            38.0 + 14.0 * d.even().powi(3) + d.around(0.0, 0.6)
+        }),
+        group("d", "Line D", &mut |d, _| d.around(52.0, 4.0)),
+    ];
+    let spec = SpecialSpec::new("Time for a piece", Distribution::new(groups)?);
+    Ok(spec.axes("Seconds", "").unit("s"))
+}
+
+/// Sales by region and kind of product.
+pub fn sales() -> Made {
+    let regions = ["North", "South", "East", "West"]
+        .map(String::from)
+        .to_vec();
+    let part = |id: &str, title: &str, values: [f64; 4]| {
+        SpecialSeries::new(id, title, values.map(Some).to_vec())
+    };
+    let parts = vec![
+        part("pumps", "Pumps", [420.0, 180.0, 90.0, 210.0]),
+        part("valves", "Valves", [260.0, 240.0, 130.0, 60.0]),
+        part("service", "Service", [130.0, 150.0, 60.0, 90.0]),
+    ];
+    let spec = SpecialSpec::new("Sales by region", Marimekko::new(regions, parts)?);
+    Ok(spec.unit("T€"))
+}
+
+/// The deviation of six machines from their temperature over two days.
+pub fn temperatures() -> Made {
+    let start = 1_767_225_600_000.0;
+    let times: Vec<f64> = (0..192).map(|i| start + f64::from(i) * 900_000.0).collect();
+    let names = ["Mill 1", "Mill 2", "Lathe", "Press", "Saw", "Washer"];
+    let mut dice = Dice(21);
+    let series = names.iter().enumerate().map(|(n, name)| {
+        let (n, mut held) = (n as f64, 0.0);
+        let values = (0..192).map(|i| {
+            let i = f64::from(i);
+            held = held * 0.86 + dice.around(0.0, 0.55);
+            let day = 4.2 * (i / 96.0 * std::f64::consts::TAU + n * 1.1).sin();
+            let gone = n == 3.0 && (70.0..86.0).contains(&i);
+            (!gone).then(|| round(day * (0.6 + 0.12 * n) + held, 2))
+        });
+        SpecialSeries::new(name.to_lowercase(), *name, values.collect::<Vec<_>>())
+    });
+    let horizon = Horizon::new(times, AxisKind::Time, series.collect())?.bands(3)?;
+    let spec = SpecialSpec::new("Deviation from the set temperature", horizon);
+    Ok(spec.unit("K"))
+}
+
+/// Trials with three alloys: four variables of each.
+pub fn trials(parallel: bool) -> Made {
+    let mut dice = Dice(3);
+    let groups = ["Steel", "Brass", "Titanium"];
+    let records = (0..150).map(|i| {
+        let group = i % 3;
+        let at = group as f64;
+        let speed = dice.around(90.0 + 45.0 * at, 9.0);
+        let force = 520.0 - 1.7 * speed + dice.around(60.0 * at, 14.0);
+        let wear = 0.08 + 0.0011 * speed + dice.around(0.03 * at, 0.018);
+        let rough = dice.around(1.9 - 0.35 * at, 0.16);
+        let values = vec![
+            Some(round(speed, 0)),
+            Some(round(force, 0)),
+            (i != 40).then(|| round(wear, 3)),
+            Some(round(rough, 2)),
+        ];
+        Record::new(format!("t{i}"), format!("Trial {}", i + 1), values).group(group)
+    });
+    let variables = vec![
+        Variable::new("Speed").unit("m/min"),
+        Variable::new("Force").unit("N"),
+        Variable::new("Wear").unit("mm"),
+        Variable::new("Roughness").unit("µm"),
+    ];
+    let groups = groups.map(String::from).to_vec();
+    let records = Records::new(variables, groups, records.collect())?;
+    let title = if parallel {
+        "Trials along their axes"
+    } else {
+        "Trials, each against each"
+    };
+    Ok(SpecialSpec::new(title, records))
+}
+
+/// The heat in a plate with two sources.
+pub fn plate() -> Made {
+    let x: Vec<f64> = (0..41).map(|i| f64::from(i) * 5.0).collect();
+    let y: Vec<f64> = (0..25).map(|i| f64::from(i) * 5.0).collect();
+    let bump = |x: f64, y: f64, at: [f64; 2], wide: f64| {
+        let far = ((x - at[0]).powi(2) + (y - at[1]).powi(2)) / (wide * wide);
+        (-far).exp()
+    };
+    let heat = |x: f64, y: f64| {
+        22.0 + 58.0 * bump(x, y, [60.0, 70.0], 42.0) + 40.0 * bump(x, y, [150.0, 40.0], 34.0)
+    };
+    let values = y
+        .iter()
+        .flat_map(|&y| x.iter().map(move |&x| Some(round(heat(x, y), 1))));
+    let field = Field::new(x.clone(), y.clone(), values.collect::<Vec<_>>())?;
+    let spec = SpecialSpec::new("Heat in a plate", field);
+    Ok(spec.axes("Along, mm", "Across, mm").unit("°C"))
+}
+
+/// A tone that rises, with a second one that comes and goes.
+pub fn sound() -> Made {
+    let rate = 8_000.0;
+    let mut dice = Dice(11);
+    let samples = (0..16_000).map(|i| {
+        let t = f64::from(i) / rate;
+        let rising = (std::f64::consts::TAU * (400.0 * t + 600.0 * t * t)).sin();
+        let second = if (0.8..1.4).contains(&t) { 0.6 } else { 0.0 };
+        let second = second * (std::f64::consts::TAU * 3_000.0 * t).sin();
+        rising + second + dice.around(0.0, 0.02)
+    });
+    let samples: Vec<f64> = samples.collect();
+    let spec = SpecialSpec::new("A rising tone", spectrogram(&samples, rate, 256)?);
+    Ok(spec.axes("Seconds", "Hertz").unit("dB"))
+}
+
+/// Many measured pairs of length and weight.
+pub fn pairs() -> Made {
+    let mut dice = Dice(5);
+    let points = (0..6_000).map(|i| {
+        let far = if i % 4 == 0 { 1.0 } else { 0.0 };
+        let x = dice.around(40.0 + 22.0 * far, 5.0);
+        [x, 12.0 + 0.9 * x + dice.around(-18.0 * far, 5.0)]
+    });
+    let points: Vec<[f64; 2]> = points.collect();
+    let spec = SpecialSpec::new("Length and weight of 6000 parts", Hexbin::new(&points, 26)?);
+    Ok(spec.axes("Length, mm", "Weight, g"))
+}
+
+/// Hours of wind by direction.
+pub fn wind() -> Made {
+    let hours = [310.0, 180.0, 120.0, 95.0, 90.0, 130.0, 240.0, 420.0];
+    let hours = hours
+        .into_iter()
+        .chain([690.0, 910.0, 860.0, 620.0, 510.0, 430.0, 390.0, 350.0]);
+    let points = hours.enumerate().map(|(i, h)| (i as f64 * 22.5, Some(h)));
+    let wind = PolarSeries::new("wind", "Wind", PolarMark::Sectors, points.collect());
+    Ok(SpecialSpec::new("Wind by direction", Polar::new(vec![wind])?).unit("h"))
+}
+
+/// The pattern of two antennas in decibels.
+pub fn antennas() -> Made {
+    let pattern = |narrow: f64, turned: f64| {
+        let gain = move |angle: f64| {
+            let off = (angle - turned).to_radians();
+            let front = f64::midpoint(1.0, off.cos()).powf(narrow);
+            let ripple = 0.02 * (1.0 + (off * 7.0).cos());
+            (10.0 * (front + ripple).log10()).clamp(-30.0, 0.0)
+        };
+        let all = (0..=180).map(|i| f64::from(i) * 2.0);
+        all.map(|a| (a, Some(round(gain(a), 1))))
+            .collect::<Vec<_>>()
+    };
+    let series = vec![
+        PolarSeries::new("dish", "Dish", PolarMark::Line, pattern(9.0, 0.0)),
+        PolarSeries::new("panel", "Panel", PolarMark::Line, pattern(3.0, 20.0)),
+    ];
+    let polar = Polar::new(series)?.scale(-30.0, 0.0)?;
+    Ok(SpecialSpec::new("Two antennas", polar).unit("dB"))
+}
+
+/// Soils by their parts of clay, silt and sand.
+pub fn soils() -> Made {
+    let mut dice = Dice(17);
+    let sites = [
+        ("Valley", [48.0, 38.0, 14.0]),
+        ("Slope", [18.0, 32.0, 50.0]),
+    ];
+    let points = (0..44).map(|i| {
+        let (name, parts) = sites[i % 2];
+        let clay = round(dice.around(parts[0], 4.5).max(1.0), 1);
+        let silt = round(dice.around(parts[1], 4.5).max(1.0), 1);
+        let parts = [clay, silt, round(100.0 - clay - silt, 1)];
+        TernaryPoint::new(format!("s{i}"), format!("{name} {}", i / 2 + 1), parts).group(i % 2)
+    });
+    let parts = ["Clay", "Silt", "Sand"].map(String::from);
+    let groups = sites.map(|s| s.0.to_owned()).to_vec();
+    let soils = Ternary::new(parts, groups, points.collect())?;
+    Ok(SpecialSpec::new("Soils of two sites", soils).unit("%"))
+}
+
+/// The input of an antenna before and after matching, from 2.0 to 3.0 GHz.
+pub fn matching() -> Made {
+    let sweep = |r: f64, slope: f64, shift: f64| {
+        let points = (0..41).map(|i| {
+            let at = 2.0 + f64::from(i) * 0.025;
+            let off = at - 2.5;
+            let ohms = r + 60.0 * off * off;
+            SmithPoint::new(
+                Some(round(at, 3)),
+                round(ohms, 1),
+                round(slope * off + shift, 1),
+            )
+        });
+        points.collect::<Vec<_>>()
+    };
+    let series = vec![
+        SmithSeries::new("before", "Before", sweep(28.0, 190.0, 35.0)),
+        SmithSeries::new("after", "Matched", sweep(49.0, 80.0, 0.0)),
+    ];
+    let smith = Smith::new(50.0, series)?;
+    Ok(SpecialSpec::new("Input of an antenna", smith).unit("GHz"))
+}

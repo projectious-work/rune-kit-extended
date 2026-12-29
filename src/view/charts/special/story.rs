@@ -1,0 +1,88 @@
+//! What the stories of the special charts show.
+
+use rune::{El, col, text};
+use rune_kit::Kit;
+
+use super::chart::picture;
+use super::state::SpecialState;
+use crate::model::base::{Id, ModelError};
+use crate::model::chart::{
+    BoxGroup, Distribution, Gauge, Goal, GoalBand, Polar, PolarMark, PolarSeries, Quality, Record,
+    Records, SpecialSpec, Variable,
+};
+
+/// The size of a story, and of its drawing within.
+const CHART: [f32; 2] = [388.0, 340.0];
+const DRAWING: [f32; 2] = [378.0, 220.0];
+
+fn gauge() -> Result<SpecialSpec, ModelError> {
+    let bands = vec![
+        GoalBand::new("Low", 50.0, Quality::Poor),
+        GoalBand::new("Fair", 80.0, Quality::Fair),
+        GoalBand::new("Good", 100.0, Quality::Good),
+    ];
+    let goal = Goal::new("load", "Use of the hall", Some(72.0), [0.0, 100.0]);
+    let gauge = Gauge::new(goal.target(85.0).bands(bands))?;
+    Ok(SpecialSpec::new("Use of the hall", gauge).unit("%"))
+}
+
+fn violins() -> Result<SpecialSpec, ModelError> {
+    let values = |middle: f64| -> Vec<Option<f64>> {
+        let at = |i: i32| Some(middle + f64::from((i * 7) % 13 - 6) * f64::from(i % 5) * 0.4);
+        (0..60).map(at).collect()
+    };
+    let group = |id: &str, title: &str, middle| BoxGroup {
+        id: Id::new(id),
+        title: title.into(),
+        values: values(middle).into(),
+    };
+    let groups = vec![group("a", "Line A", 20.0), group("b", "Line B", 26.0)];
+    let spec = SpecialSpec::new("Cycle time", Distribution::new(groups)?);
+    Ok(spec.axes("Seconds", "").unit("s"))
+}
+
+fn matrix() -> Result<SpecialSpec, ModelError> {
+    let record = |i: i32| {
+        let x = f64::from(i);
+        let values = [x, 40.0 - x + f64::from(i % 5), f64::from((i * i) % 17)];
+        Record::new(
+            i.to_string(),
+            format!("Part {i}"),
+            values.map(Some).to_vec(),
+        )
+        .group((i % 2) as usize)
+    };
+    let variables = ["Speed", "Force", "Wear"].map(Variable::new).to_vec();
+    let groups = vec!["Steel".into(), "Brass".into()];
+    let records = Records::new(variables, groups, (0..30).map(record).collect())?;
+    Ok(SpecialSpec::new("Tool trials", records))
+}
+
+fn polar() -> Result<SpecialSpec, ModelError> {
+    let points = (0..12).map(|i| {
+        let angle = f64::from(i) * 30.0;
+        (angle, Some(6.0 + 4.0 * angle.to_radians().cos()))
+    });
+    let wind = PolarSeries::new("wind", "Wind", PolarMark::Sectors, points.collect());
+    Ok(SpecialSpec::new("Hours of wind", Polar::new(vec![wind])?).unit("h"))
+}
+
+/// A chart of each group, for the stories: `gauge`, `violin`, `matrix` or `polar`.
+pub(in crate::view) fn story_special(which: &str, kit: &Kit) -> El {
+    let spec = match which {
+        "gauge" => gauge(),
+        "violin" => violins(),
+        "matrix" => matrix(),
+        _ => polar(),
+    };
+    spec.map_or_else(
+        |error| text(error.to_string()),
+        |spec| {
+            let mut state = SpecialState::new(which, spec);
+            // A story has no input, which would tell the chart its size.
+            state.resize(DRAWING);
+            state.plot_box = DRAWING;
+            col().size(CHART[0], CHART[1]).child(picture(&state, kit))
+        },
+    )
+}

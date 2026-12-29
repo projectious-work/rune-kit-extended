@@ -40,6 +40,7 @@ mod remote;
 mod shares;
 mod shell;
 mod space;
+mod special;
 mod stage;
 mod standard;
 #[path = "../standard_components/mod.rs"]
@@ -148,6 +149,7 @@ pub struct Gallery {
     workload: Option<workload::Workload>,
     totals: Option<pivot::Totals>,
     shares: Option<shares::Shares>,
+    special: Option<special::Special>,
     inputs: inputs::Inputs,
     diagrams: diagrams::Diagrams,
     planning: planning::Planning,
@@ -208,6 +210,7 @@ impl Gallery {
             workload,
             totals: pivot::Totals::new(),
             shares: shares::Shares::new(),
+            special: special::Special::new(),
             inputs: inputs::Inputs::new(),
             diagrams: diagrams::Diagrams::new(),
             workbench: Workbench::new(),

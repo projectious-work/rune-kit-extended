@@ -16,8 +16,8 @@ pub(super) type Handler<S> = Rc<dyn Fn(&mut S, StatisticalEvent, &mut Tx)>;
 
 /// How the handlers find the state and the host.
 pub(super) struct Link<S> {
-    pub(super) get: fn(&S) -> &StatisticalState,
-    pub(super) get_mut: fn(&mut S) -> &mut StatisticalState,
+    pub(super) get: Rc<dyn Fn(&S) -> &StatisticalState>,
+    pub(super) get_mut: Rc<dyn Fn(&mut S) -> &mut StatisticalState>,
     pub(super) emit: Option<Handler<S>>,
     pub(super) formats: Formats,
     /// The height of a row of the table, of the `Kit` of the last build.
@@ -27,8 +27,8 @@ pub(super) struct Link<S> {
 impl<S> Clone for Link<S> {
     fn clone(&self) -> Self {
         Link {
-            get: self.get,
-            get_mut: self.get_mut,
+            get: Rc::clone(&self.get),
+            get_mut: Rc::clone(&self.get_mut),
             emit: self.emit.clone(),
             formats: self.formats.clone(),
             row: self.row,

@@ -8,6 +8,8 @@ use super::{Story, page};
 use crate::view::charts::story_delivery;
 #[cfg(feature = "charts-financial")]
 use crate::view::charts::story_financial;
+#[cfg(feature = "charts-special")]
+use crate::view::charts::story_special;
 #[cfg(feature = "charts-statistical")]
 use crate::view::charts::story_statistical;
 use crate::view::charts::{story_chart, story_live, story_sparklines};
@@ -43,6 +45,7 @@ pub(super) fn stories() -> Vec<Story> {
         not(any(
             feature = "charts-financial",
             feature = "charts-network",
+            feature = "charts-special",
             feature = "charts-statistical"
         )),
         allow(unused_mut)
@@ -104,7 +107,56 @@ pub(super) fn stories() -> Vec<Story> {
     });
     #[cfg(feature = "charts-network")]
     all.extend(network(story));
+    #[cfg(feature = "charts-special")]
+    all.extend(special(story));
     all
+}
+
+/// One story of each group of special charts, made with the `story` of the other charts.
+#[cfg(feature = "charts-special")]
+fn special(story: impl Fn(&'static str, &'static str, fn(&Kit) -> El) -> Story) -> [Story; 4] {
+    [
+        Story {
+            variant: "gauge",
+            states: &["three bands", "target"],
+            feature: "charts-special",
+            controls: &["Tab", "Arrow keys", "T"],
+            expected: &[("application", "Use of the hall"), ("button", "Show table")],
+            ..story("charts.special.gauge", "SpecialChart", |kit| {
+                page(kit, story_special("gauge", kit))
+            })
+        },
+        Story {
+            variant: "violin",
+            states: &["two groups"],
+            feature: "charts-special",
+            controls: &["Tab", "Arrow keys", "V", "T"],
+            expected: &[("application", "Cycle time"), ("button", "Show table")],
+            ..story("charts.special.violin", "SpecialChart", |kit| {
+                page(kit, story_special("violin", kit))
+            })
+        },
+        Story {
+            variant: "matrix",
+            states: &["two groups"],
+            feature: "charts-special",
+            controls: &["Tab", "Arrow keys", "V", "T"],
+            expected: &[("application", "Tool trials"), ("button", "Steel")],
+            ..story("charts.special.matrix", "SpecialChart", |kit| {
+                page(kit, story_special("matrix", kit))
+            })
+        },
+        Story {
+            variant: "polar",
+            states: &["sectors"],
+            feature: "charts-special",
+            controls: &["Tab", "Arrow keys", "T"],
+            expected: &[("application", "Hours of wind"), ("button", "Show table")],
+            ..story("charts.special.polar", "SpecialChart", |kit| {
+                page(kit, story_special("polar", kit))
+            })
+        },
+    ]
 }
 
 /// The stories of hierarchies and flows, made with the `story` of the other charts.

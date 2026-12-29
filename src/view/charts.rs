@@ -33,6 +33,8 @@
 //! # Ok::<(), rune_kit_extended::model::base::ModelError>(())
 //! ```
 
+#[cfg(feature = "charts-special")]
+mod builder;
 mod chart;
 #[cfg(feature = "charts-statistical")]
 mod delivery;
@@ -44,6 +46,8 @@ mod link;
 mod network;
 mod parts;
 mod sparkline;
+#[cfg(feature = "charts-special")]
+mod special;
 mod state;
 #[cfg(feature = "charts-statistical")]
 mod statistical;
@@ -62,6 +66,8 @@ pub(in crate::view) fn chart_summary(
     text::Formats::default().summary(messages, state.spec(), state.summary())
 }
 
+#[cfg(feature = "charts-special")]
+pub use builder::{BuilderEvent, BuilderState, ChartBuilder};
 pub use chart::ChartView;
 #[cfg(all(feature = "stories", feature = "charts-statistical"))]
 pub(in crate::view) use delivery::story_delivery;
@@ -82,6 +88,10 @@ pub use network::{
 #[cfg(all(feature = "stories", feature = "charts-network"))]
 pub(in crate::view) use network::{story_hierarchy, story_sankey};
 pub use sparkline::{Sparkline, SparklineData};
+#[cfg(all(feature = "stories", feature = "charts-special"))]
+pub(in crate::view) use special::story_special;
+#[cfg(feature = "charts-special")]
+pub use special::{SpecialChart, SpecialEvent, SpecialItem, SpecialState};
 pub use state::{ChartEvent, ChartState};
 #[cfg(all(feature = "stories", feature = "charts-statistical"))]
 pub(in crate::view) use statistical::story_statistical;

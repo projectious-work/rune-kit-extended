@@ -1,0 +1,42 @@
+# Interface catalog of chart-builder (feature v1). All items are additive; no frozen specification changes.
+catalog_version = 1
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v7/interfaces.toml"
+cargo_feature = "charts-special"
+
+[limits]
+# The keys are the names in the error `limit_exceeded`.
+"builder.table" = "200 columns, 2000000 values"
+places = 60
+series = 12
+radar_axes_least = 3
+
+[model]
+module = "model.chart"
+table = ["BuilderColumn::{numbers, times, names}(id, title, values).unit(unit)", "BuilderTable::new(Vec<BuilderColumn>) -> Result<BuilderTable, ModelError>; columns(), rows(), column(&Id), fitting(ChartChoice, Role)"]
+recipe = [
+  "ChartChoice::{Line, Area, Bars, Points, Histogram, Boxes, Violins, Funnel, Radar, Marimekko, Hexagons}; ALL, has(Role), needs(Role), has_total()",
+  "Role::{X, Y, Group}", "Total::{Sum, Mean, Least, Most, Count}",
+  "Recipe { chart, x, y, group, total }, new(chart), column(Role), set_column(Role, Option<Id>), fitted(&table), suggested(&table), build(title, &table) -> Result<Built, RecipeGap>",
+  "Built { chart: BuiltChart, left_out }", "BuiltChart::{Core(ChartSpec), Statistical(StatisticalSpec), Special(SpecialSpec)}",
+  "RecipeGap::{Needs(Role), Unfit(Role), TooMany { role, count, limit }, TooFew { role, count, least }, Empty, Refused(ModelError)}",
+]
+stored = "with the feature serde: Recipe as { version = 1, chart, x, y, group, total }"
+
+[errors]
+codes = ["duplicate_id", "limit_exceeded", "invalid_domain"]
+
+[view]
+module = "view.charts"
+builder = [
+  "BuilderState::new(key, title, BuilderTable) -> Result<BuilderState, ModelError>; table(), set_table(BuilderTable), title(), set_title(title), recipe(), set_recipe(Recipe), chart() -> Result<&BuiltChart, &RecipeGap>, left_out()",
+  "ChartBuilder::new(get, get_mut).on_event(Fn(&mut S, BuilderEvent, &mut Tx)).build(&S, &Kit, &mut Vec<El>)",
+]
+events = ["Changed(Recipe)"]
+messages = "SpecialMessages, an extension of the Kit: kit.with_ext(SpecialMessages { .. })"
+
+[stories]
+ids = ["charts.special.gauge"]
+
+[keys]
+builder = "Tab from choice to choice, Enter or Down opens, arrows and Enter choose, Escape closes"
+chart = "as the chart shown"

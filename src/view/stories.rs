@@ -65,7 +65,7 @@ pub struct Story {
 
 /// The features in the order of the architecture catalog.
 #[cfg(feature = "patterns")]
-const ORDER: [&str; 11] = [
+const ORDER: [&str; 12] = [
     "patterns",
     "workbench",
     "data-grid",
@@ -77,6 +77,7 @@ const ORDER: [&str; 11] = [
     "document-view",
     "diagrams",
     "embeds",
+    "charts-special",
 ];
 
 /// The stories of every enabled feature, in the order of the features, then as written.

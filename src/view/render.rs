@@ -19,6 +19,8 @@ mod network;
 mod paint;
 #[cfg(feature = "planning")]
 mod plan;
+#[cfg(feature = "charts-special")]
+mod special;
 mod surface;
 
 #[cfg(test)]
@@ -30,6 +32,8 @@ pub(crate) use arrows::{Arrow, arrows};
 pub(crate) use chart::measure_name;
 #[cfg(feature = "charts-core")]
 pub(crate) use chart::{measure, sparkline_canvas, swatch};
+#[cfg(any(feature = "charts-network", feature = "charts-special"))]
+pub(crate) use input::pointed;
 #[cfg(any(
     feature = "charts-financial",
     feature = "charts-network",
@@ -41,9 +45,11 @@ pub(crate) use labels::tick_text;
 #[cfg(feature = "charts-core")]
 pub(crate) use labels::{instant_text, number_text};
 #[cfg(feature = "charts-network")]
-pub(crate) use network::{Patch, patches, pointed};
+pub(crate) use network::{Patch, patches};
 #[cfg(feature = "planning")]
 pub(crate) use plan::{clip, pending_outline, plan_input, plan_picture, scroll_beside};
+#[cfg(feature = "charts-special")]
+pub(crate) use special::{Figure, figures, kept_figures, width_of};
 pub use surface::{LabelPlace, PlotSurface};
 
 /// The element, which draws nothing of its children outside itself, with corners of `radius`.

@@ -39,7 +39,11 @@ mod planning;
     feature = "viewers"
 ))]
 pub use chart::ChartTokens;
-#[cfg(any(feature = "charts-network", feature = "planning"))]
+#[cfg(any(
+    feature = "charts-network",
+    feature = "charts-special",
+    feature = "planning"
+))]
 pub(in crate::view) use design::overline;
 pub use design::{
     Breakpoint, Density, Design, Families, FontPurpose, IconRoles, Level, MotionRoles, Scrim,
