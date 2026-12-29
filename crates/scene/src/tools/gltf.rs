@@ -35,6 +35,10 @@ impl Default for FileLimits {
     }
 }
 
+/// Bytes of the text of a file at most, whatever the host allows: read, it needs many times its size.
+const MAX_TEXT: usize = 64 << 20;
+/// Characters of the name of a body at most, because many nodes can share one.
+const MAX_NAME: usize = 200;
 /// How deep nodes may lie within each other.
 const MAX_DEPTH: usize = 64;
 
@@ -107,6 +111,10 @@ pub fn load(
         return Err(too_large);
     }
     let (text, own) = split(bytes)?;
+    if text.len() > MAX_TEXT {
+        let (what, limit) = ("bytes of text", MAX_TEXT);
+        return Err(SceneError::TooMany { what, limit });
+    }
     let Ok(root) = serde_json::from_slice::<Value>(text) else {
         return bad("it is not valid JSON");
     };
@@ -402,7 +410,12 @@ impl File<'_> {
             }
             let node = self.entry("nodes", at)?;
             let place = above * placement(node);
-            for child in numbers(node, "children").into_iter().rev() {
+            let children = numbers(node, "children");
+            if open.len() + children.len() > limits.nodes {
+                let (what, limit) = ("nodes", limits.nodes);
+                return Err(SceneError::TooMany { what, limit });
+            }
+            for child in children.into_iter().rev() {
                 open.push((child, place, depth + 1));
             }
             let Some(mesh) = number(node, "mesh") else {
@@ -422,7 +435,10 @@ impl File<'_> {
                 let name = name.filter(|name| !name.is_empty());
                 let count = out.bodies.len() + 1;
                 let body = Body {
-                    name: name.map_or_else(|| count.to_string(), str::to_owned),
+                    name: name.map_or_else(
+                        || count.to_string(),
+                        |name| name.chars().take(MAX_NAME).collect(),
+                    ),
                     mesh: Arc::clone(mesh),
                     at: at.to_array(),
                     turn: turn.to_array(),

@@ -118,3 +118,12 @@ pub fn save(pixels: &[u8], (width, height): (u32, u32), name: &str) {
         std::fs::write(folder.join(format!("{name}.png")), png).unwrap();
     }
 }
+
+/// Two pixels for each point where people look at the pictures, else one, which is faster.
+pub fn sharp() -> f32 {
+    if std::env::var_os("SCENE_PICTURES").is_some() {
+        2.0
+    } else {
+        1.0
+    }
+}

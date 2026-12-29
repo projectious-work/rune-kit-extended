@@ -1,0 +1,134 @@
+//! The example `scene-gallery`: every page draws, and what is chosen in one view of the digital
+//! twin is chosen in all of them.
+
+#![allow(
+    clippy::unwrap_used,
+    clippy::cast_possible_truncation,
+    clippy::cast_precision_loss,
+    clippy::cast_sign_loss
+)]
+
+mod common;
+
+#[path = "../examples/scene-gallery/app.rs"]
+#[allow(dead_code)]
+mod app;
+
+// The program reads its frames, the tests do not.
+#[allow(unused_imports)]
+use app::Drawn;
+
+use app::{App, PAGES, Page};
+use common::Window;
+use rune_kit_extended::model::base::Id;
+use rune_kit_extended::rune::compose::EffectRegistry;
+use rune_kit_extended::rune::{Env, Runtime};
+
+fn on_page(page: Page, look: usize) -> App {
+    let mut app = App::new().unwrap();
+    (app.page, app.look) = (page, look);
+    app
+}
+
+/// Seconds of the pages that move, without a clock.
+fn play(app: &mut App, seconds: f64) {
+    for frame in 0..(seconds * 60.0) as u32 {
+        let clock = f64::from(frame) / 60.0;
+        match app.page {
+            Page::Twin => app.twin.frame(clock),
+            Page::Game => app.game.frame(clock),
+            _ => return,
+        };
+    }
+}
+
+fn pictures(page: Page) {
+    let name = PAGES.iter().find(|(own, _)| *own == page).unwrap().1;
+    let name = name.to_lowercase().replace(' ', "-");
+    for (look, theme, size) in [
+        (1, "light", (1200, 800)),
+        (2, "dark", (1200, 800)),
+        (1, "narrow", (390, 844)),
+    ] {
+        let app = on_page(page, look);
+        let stage = app.stage.clone();
+        let Some(mut window) =
+            Window::new(app, app::view, &stage, size, look == 2, common::sharp())
+        else {
+            return;
+        };
+        // The camera of the game follows the size of the canvas.
+        window.settled();
+        play(&mut window.rt.state, 2.0);
+        let pixels = window.settled();
+        window.save(&pixels, &format!("page-{name}-{theme}"));
+        let first = window.at(&pixels, 1.0, 1.0);
+        let differs = pixels.chunks(4).filter(|p| p[..3] != first).count();
+        assert!(
+            differs > pixels.len() / 400,
+            "{name}, {theme}: nothing drawn"
+        );
+    }
+}
+
+#[test]
+fn dtw010_the_pictures_of_the_digital_twin() {
+    pictures(Page::Twin);
+}
+
+#[test]
+fn scv050_the_pictures_of_the_scenes() {
+    pictures(Page::Solid);
+    pictures(Page::Flat);
+}
+
+#[test]
+fn cht012_the_pictures_of_the_charts() {
+    pictures(Page::Charts);
+}
+
+#[test]
+fn gbl040_the_pictures_of_the_game() {
+    pictures(Page::Game);
+    pictures(Page::Trial);
+}
+
+fn run(page: Page) -> Runtime<App> {
+    let app = on_page(page, 1);
+    app.stage.install(&mut EffectRegistry::new());
+    let mut rt = Runtime::new(app, app::view, (1200.0, 800.0), Env::new(false, 1.0));
+    settle(&mut rt);
+    rt
+}
+
+fn settle(rt: &mut Runtime<App>) {
+    for _ in 0..20 {
+        rt.invalidate();
+        rt.frame(1.0 / 60.0);
+    }
+}
+
+fn click(rt: &mut Runtime<App>, key: &str) {
+    rt.click(key);
+    settle(rt);
+}
+
+#[test]
+fn dtw002_one_selection_for_scene_table_chart_and_plan() {
+    let mut rt = run(Page::Twin);
+    click(&mut rt, "twin/scene/objects");
+    click(&mut rt, "twin/scene/object/1");
+    let chosen =
+        |rt: &Runtime<App>| -> Vec<Id> { rt.state.twin.link.selection().iter().cloned().collect() };
+    assert_eq!(chosen(&rt), [Id::new("mill")]);
+    assert_eq!(rt.state.twin.views(), ["mill"; 3], "table, chart and plan");
+    // The switch of the chosen machine is there and works.
+    click(&mut rt, "twin/toggle");
+    play(&mut rt.state, 0.5);
+    settle(&mut rt);
+    assert!(
+        rt.accessibility_json()
+            .to_string()
+            .contains("Switch on Mill")
+    );
+}

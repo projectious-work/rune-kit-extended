@@ -80,6 +80,11 @@ macro_rules! shared {
                 self.shared.hover.as_ref()
             }
 
+            /// The size of the canvas in points, once it is known.
+            pub fn size(&self) -> Option<[f32; 2]> {
+                Some(self.shared.size).filter(|size| size.iter().all(|n| *n > 0.0))
+            }
+
             /// Whether the list of the objects shows.
             pub fn is_list_open(&self) -> bool {
                 self.shared.list

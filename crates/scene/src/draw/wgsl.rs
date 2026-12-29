@@ -189,20 +189,33 @@ fn line_corner(
     @location(3) end_color: vec4<f32>,
 ) -> Line {
     var out: Line;
-    var a = view.matrix * vec4<f32>(start.xyz, 1.0);
-    var b = view.matrix * vec4<f32>(end.xyz, 1.0);
+    let a = view.matrix * vec4<f32>(start.xyz, 1.0);
+    let b = view.matrix * vec4<f32>(end.xyz, 1.0);
+    // What lies behind the camera or far beside the view is cut off before it is projected, because
+    // a thin and very long triangle loses its depth.
+    let near = view.eye.w;
+    let from_inside = array<f32, 5>(
+        a.w - near, 3.0 * a.w - a.x, 3.0 * a.w + a.x, 3.0 * a.w - a.y, 3.0 * a.w + a.y
+    );
+    let to_inside = array<f32, 5>(
+        b.w - near, 3.0 * b.w - b.x, 3.0 * b.w + b.x, 3.0 * b.w - b.y, 3.0 * b.w + b.y
+    );
     var from_part = 0.0;
     var to_part = 1.0;
-    // What lies behind the camera is cut off before it is projected.
-    let near = view.eye.w;
-    if (a.w < near && b.w < near) {
+    for (var i = 0; i < 5; i++) {
+        let p = from_inside[i];
+        let q = to_inside[i];
+        if (p < 0.0 && q < 0.0) {
+            to_part = -1.0;
+        } else if (p < 0.0) {
+            from_part = max(from_part, p / (p - q));
+        } else if (q < 0.0) {
+            to_part = min(to_part, p / (p - q));
+        }
+    }
+    if (from_part > to_part) {
         out.position = vec4<f32>(2.0, 2.0, 2.0, 1.0);
         return out;
-    }
-    if (a.w < near) {
-        from_part = (near - a.w) / (b.w - a.w);
-    } else if (b.w < near) {
-        to_part = (near - a.w) / (b.w - a.w);
     }
     let first = mix(a, b, from_part);
     let last = mix(a, b, to_part);

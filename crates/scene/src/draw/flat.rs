@@ -224,9 +224,11 @@ impl Drawing2 {
                 part: [left, top, wide, high],
                 width,
                 height,
+                mirrored,
             } => {
                 let first = self.vertices.len() as u32;
                 let (x, y) = (width / 2.0, height / 2.0);
+                let x = if *mirrored { -x } else { x };
                 let (u, v) = (*left as f32, *top as f32);
                 let (right, bottom) = (u + *wide as f32, v + *high as f32);
                 let corners = [

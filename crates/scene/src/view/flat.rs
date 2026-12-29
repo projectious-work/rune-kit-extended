@@ -326,19 +326,28 @@ impl<S: 'static> Link<S> {
         let (camera, size) = self.look(s);
         let state = (self.get)(s);
         let hover = state.shared.hover.as_ref();
-        let named = (self.scene)(s)
+        let scene = (self.scene)(s);
+        // The name under the pointer comes first, the others where there is room.
+        let under = hover.and_then(|id| scene.get(id));
+        let labelled = scene
             .from_below()
-            .filter(|object| object.labelled || hover == Some(&object.id));
-        named
+            .filter(|o| o.labelled && hover != Some(&o.id));
+        let mut room = parts::Room::new(kit);
+        under
+            .into_iter()
+            .chain(labelled)
             .filter_map(|object| {
                 let at = match &state.hold {
                     Hold2::Move(moving) if moving.id == object.id => moving.to,
                     _ => object.at,
                 };
-                let [x, y] = camera.to_view(at, size);
-                let below = object.figure.reach().min(object.half_height()) * camera.zoom;
+                let [left, _, right, bottom] = object.bounds();
+                let (dx, dy) = (at[0] - object.at[0], at[1] - object.at[1]);
+                let [x, y] = camera.to_view([(left + right) / 2.0 + dx, bottom + dy], size);
                 let inside = (0.0..=size[0]).contains(&x) && (0.0..=size[1]).contains(&y);
-                inside.then(|| parts::name_at(kit, tokens, &object.name, [x, y + below + 6.0]))
+                let place = [x, y + 6.0];
+                (inside && room.take(&object.name, place))
+                    .then(|| parts::name_at(kit, tokens, &object.name, place))
             })
             .take(NAMES)
             .collect()

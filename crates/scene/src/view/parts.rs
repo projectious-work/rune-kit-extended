@@ -203,6 +203,37 @@ pub(super) fn centered(inner: El) -> El {
 /// The width of the box that centers a name above its place.
 const NAME_WIDTH: f32 = 180.0;
 
+/// Where names stand already, so that no two lie on each other.
+pub(super) struct Room {
+    taken: Vec<[f32; 4]>,
+    height: f32,
+}
+
+impl Room {
+    pub(super) fn new(kit: &Kit) -> Room {
+        Room {
+            taken: Vec::new(),
+            height: measures(kit).caption.line_height,
+        }
+    }
+
+    /// Takes the room of a name centered below a place, unless another name is there.
+    pub(super) fn take(&mut self, words: &str, [x, y]: [f32; 2]) -> bool {
+        // About the width of the words with the space around them.
+        let half = (words.chars().count() as f32 * self.height * 0.2 + self.height * 0.4)
+            .min(NAME_WIDTH / 2.0);
+        let own = [x - half, y, x + half, y + self.height];
+        let meets = |other: &[f32; 4]| {
+            own[0] < other[2] && other[0] < own[2] && own[1] < other[3] && other[1] < own[3]
+        };
+        let free = !self.taken.iter().any(meets);
+        if free {
+            self.taken.push(own);
+        }
+        free
+    }
+}
+
 /// A name at a point of the canvas, below it.
 pub(super) fn name_at(kit: &Kit, tokens: &SceneTokens, words: &str, [x, y]: [f32; 2]) -> El {
     let layout = measures(kit);

@@ -184,11 +184,16 @@ impl<S: 'static> Link<S> {
             fits.then_some([x, y])
         };
         let shows = |at: [f32; 3]| state.section.is_none_or(|section| section.keeps(at));
-        let named = scene
-            .objects()
-            .iter()
-            .filter(|object| object.labelled || hover == Some(&object.id));
-        let names = named.filter_map(|object| {
+        // The name under the pointer comes first, the others where there is room, nearest first.
+        let under = hover.and_then(|id| scene.get(id));
+        let labelled = scene.objects().iter();
+        let labelled = labelled.filter(|o| o.labelled && hover != Some(&o.id));
+        let from = camera.place();
+        let far = |o: &Object3| (0..3).map(|i| (o.at[i] - from[i]).powi(2)).sum::<f32>();
+        let mut labelled: Vec<&Object3> = labelled.collect();
+        labelled.sort_by(|a, b| far(a).total_cmp(&far(b)));
+        let mut room = parts::Room::new(kit);
+        let names = under.into_iter().chain(labelled).filter_map(|object| {
             let [low, high] = object.bounds();
             // Below the lowest corner that the view shows of the box around the object.
             let mut lowest: Option<[f32; 2]> = None;
@@ -205,12 +210,9 @@ impl<S: 'static> Link<S> {
             let middle = std::array::from_fn(|axis| (low[axis] + high[axis]) / 2.0);
             let at = camera.to_view(middle, size)?;
             let point = inside([at[0], lowest?[1]]).filter(|_| shows(middle))?;
-            Some(parts::name_at(
-                kit,
-                tokens,
-                &object.name,
-                [point[0], point[1] + 4.0],
-            ))
+            let place = [point[0], point[1] + 4.0];
+            let fits = room.take(&object.name, place);
+            fits.then(|| parts::name_at(kit, tokens, &object.name, place))
         });
         let notes = scene.notes().iter().filter_map(|note| {
             let at = camera.to_view(note.at, size).and_then(inside)?;

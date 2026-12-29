@@ -119,6 +119,8 @@ pub enum Figure {
         width: f32,
         /// The height in the scene.
         height: f32,
+        /// Whether left and right change places, such as for a figure that walks the other way.
+        mirrored: bool,
     },
 }
 
@@ -162,6 +164,7 @@ impl Figure {
                 part: [x, y, w, h],
                 width,
                 height,
+                ..
             } => {
                 positive(&[*width, *height])?;
                 let inside = |from: u32, size: u32, all: u32| {
@@ -288,14 +291,38 @@ impl Object2 {
         self
     }
 
-    /// From its middle to its lower edge, for the place of its name.
-    pub(crate) fn half_height(&self) -> f32 {
+    /// The box around it: left, top, right and bottom.
+    pub fn bounds(&self) -> [f32; 4] {
+        let ([x, y], (sin, cos)) = (self.at, self.turn.sin_cos());
+        let around = |half: [f32; 2]| [x - half[0], y - half[1], x + half[0], y + half[1]];
+        let of_points = |points: &[[f32; 2]], wide: f32| {
+            let turned = points
+                .iter()
+                .map(|[px, py]| [px * cos - py * sin, px * sin + py * cos]);
+            let first = [
+                f32::INFINITY,
+                f32::INFINITY,
+                f32::NEG_INFINITY,
+                f32::NEG_INFINITY,
+            ];
+            let [left, top, right, bottom] = turned.fold(first, |b, [px, py]| {
+                [b[0].min(px), b[1].min(py), b[2].max(px), b[3].max(py)]
+            });
+            [
+                x + left - wide,
+                y + top - wide,
+                x + right + wide,
+                y + bottom + wide,
+            ]
+        };
         match &self.figure {
-            Figure::Box { width, height, .. } | Figure::Sprite { width, height, .. } => {
-                let (sin, cos) = self.turn.sin_cos();
-                (width * sin.abs() + height * cos.abs()) / 2.0
-            }
-            other => other.reach(),
+            Figure::Circle { radius } => around([*radius; 2]),
+            Figure::Box { width, height, .. } | Figure::Sprite { width, height, .. } => around([
+                (width * cos.abs() + height * sin.abs()) / 2.0,
+                (width * sin.abs() + height * cos.abs()) / 2.0,
+            ]),
+            Figure::Polygon(polygon) => of_points(polygon.corners(), 0.0),
+            Figure::Line { points, width } => of_points(points, width / 2.0),
         }
     }
 
@@ -416,8 +443,7 @@ impl Scene2 {
     /// The smallest box around all objects: left, top, right and bottom.
     pub fn bounds(&self) -> Option<[f32; 4]> {
         self.objects.iter().fold(None, |bounds, object| {
-            let ([x, y], r) = (object.at, object.figure.reach());
-            let own = [x - r, y - r, x + r, y + r];
+            let own = object.bounds();
             Some(bounds.map_or(own, |b: [f32; 4]| {
                 [
                     b[0].min(own[0]),

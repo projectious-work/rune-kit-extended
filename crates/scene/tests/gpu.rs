@@ -218,7 +218,7 @@ type View = fn(&App, &mut Cx<App>) -> El;
 
 fn window(app: App, view: View, size: (u32, u32)) -> Option<Window<App>> {
     let (stage, dark) = (app.stage.clone(), app.dark);
-    Window::new(app, view, &stage, size, dark, 2.0)
+    Window::new(app, view, &stage, size, dark, common::sharp())
 }
 
 fn pictures(view: View, name: &str) {
@@ -265,4 +265,37 @@ fn cht010_the_pictures_of_a_surface() {
 #[test]
 fn cht010_the_pictures_of_a_cloud() {
     pictures(chart_view, "cloud");
+}
+
+/// Boxes above the grid, like the machines of a plant.
+fn row_of_boxes(grid: f32) -> App {
+    let cube = Arc::new(Mesh::cuboid([1.3, 1.4, 1.5]).unwrap());
+    let boxes = (0..5_u8).map(|i| {
+        let x = f32::from(i) * 3.0 - 6.0;
+        let name = format!("{i}");
+        Object3::new(id(&name), name, Arc::clone(&cube)).at([x, 1.1, 0.0])
+    });
+    let mut app = app(false);
+    app.solid = Scene3::new(boxes.collect()).unwrap().grid(grid).unwrap();
+    app
+}
+
+#[test]
+fn scv022_the_grid_does_not_shine_through_what_stands_above_it() {
+    let picture = |grid| {
+        let mut window = window(row_of_boxes(grid), solid_view, (900, 560))?;
+        let pixels = window.settled();
+        window.save(&pixels, &format!("boxes-{grid}"));
+        Some(pixels)
+    };
+    let (Some(with), Some(without)) = (picture(1.0), picture(0.0)) else {
+        return;
+    };
+    // The faces of the boxes are grey between the words and the white floor.
+    let is_box = |p: &[u8]| (0x40..0x60).contains(&p[0]);
+    let pairs = with.chunks(4).zip(without.chunks(4));
+    let wrong = pairs
+        .filter(|(a, b)| is_box(b) && a[0].abs_diff(b[0]) > 2)
+        .count();
+    assert_eq!(wrong, 0, "pixels of the grid on the boxes");
 }

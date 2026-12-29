@@ -203,8 +203,14 @@ impl Camera3 {
         let half = Vec3::from(high) - middle;
         let [right, up, back] = self.axes();
         let tangent = (self.angle() / 2.0).tan();
-        let room = |points: f32| ((points - 2.0 * margin) / points.max(1.0)).max(0.1);
-        let aspect = size[0].max(1.0) / size[1].max(1.0);
+        let size = size.map(|n| if n.is_finite() { n.max(1.0) } else { 1.0 });
+        let margin = if margin.is_finite() {
+            margin.max(0.0)
+        } else {
+            0.0
+        };
+        let room = |points: f32| ((points - 2.0 * margin) / points).max(0.1);
+        let aspect = size[0] / size[1];
         // How far beside the middle the view shows for each unit away.
         let shows = [tangent * aspect * room(size[0]), tangent * room(size[1])];
         let corners = [-1.0, 1.0].map(|x| [-1.0, 1.0].map(|y| [-1.0, 1.0].map(|z| [x, y, z])));
