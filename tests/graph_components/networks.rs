@@ -1,7 +1,7 @@
 //! `network-layouts@v1`: the view of a large network.
 
 use rune_kit_extended::model::base::{Id, Loadable, ModelError};
-use rune_kit_extended::model::graph::{Arrangement, Direction, Network, NetworkNode};
+use rune_kit_extended::model::graph::{ArrangeWork, Arrangement, Direction, Network, NetworkNode};
 use rune_kit_extended::rune::{El, Key, Runtime};
 use rune_kit_extended::rune_kit::Kit;
 use rune_kit_extended::view::graph::{NetworkMapEvent, NetworkMapState, NetworkMapView};
@@ -157,6 +157,9 @@ fn nwl_023_the_list_says_what_the_selected_node_is_linked_with() {
     click(&mut rt, "net/entry/1");
     let near = spoken(&rt);
     assert!(near.contains("Linked with Order API"), "{near}");
+    // The direction of each link stands before the name.
+    assert!(near.contains("from Web shop, Front"), "{near}");
+    assert!(near.contains("to "), "{near}");
     for _ in 0..60 {
         rt.frame(1.0 / 60.0);
     }
@@ -268,4 +271,21 @@ fn the_pictures_of_a_network() {
     ] {
         pictures(name, move || own(packages(70, how)), build, |_| {});
     }
+}
+
+#[test]
+#[allow(clippy::disallowed_methods)] // The time is what is tested.
+fn nwl_015_no_step_is_long_where_one_node_is_far_larger() {
+    let mut sizes = vec![[8.0, 8.0]; 10_000];
+    sizes[0] = [1_000.0, 1_000.0];
+    let links: Vec<_> = (1..10_000).map(|n| [0, n]).collect();
+    let mut work = ArrangeWork::new(Arrangement::Forces, &sizes, &links, [8.0, 8.0]).unwrap();
+    let mut longest = std::time::Duration::ZERO;
+    let mut ended = false;
+    while !ended {
+        let start = std::time::Instant::now();
+        ended = work.advance(1);
+        longest = longest.max(start.elapsed());
+    }
+    assert!(longest.as_secs() < 5, "{longest:?}");
 }

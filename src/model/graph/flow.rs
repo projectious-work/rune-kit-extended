@@ -405,6 +405,62 @@ impl Flow {
         Ok([from, to])
     }
 
+    /// Every port that a new link from or to `port` can end at, in the order of the nodes and their
+    /// ports: those for which [`Flow::can_link`] agrees, found in one go.
+    pub fn targets(&self, port: &PortRef) -> Vec<PortRef> {
+        let Some(own) = self.port(port) else {
+            return Vec::new();
+        };
+        let mut used = BTreeSet::new();
+        let mut linked = BTreeSet::new();
+        // The links in the direction in which a new one would close a circle.
+        let mut near: BTreeMap<&Id, Vec<&Id>> = BTreeMap::new();
+        for link in self.links.values() {
+            used.extend([&link.from, &link.to]);
+            for (end, other) in [(&link.from, &link.to), (&link.to, &link.from)] {
+                if end == port {
+                    linked.insert(other);
+                }
+            }
+            let [near_end, far_end] = match own.way {
+                PortWay::Out => [&link.to.node, &link.from.node],
+                PortWay::In => [&link.from.node, &link.to.node],
+            };
+            near.entry(near_end).or_default().push(far_end);
+        }
+        if !own.many && used.contains(port) {
+            return Vec::new();
+        }
+        let mut closed = BTreeSet::new();
+        if !self.circles {
+            closed.insert(&port.node);
+            let mut next = vec![&port.node];
+            while let Some(node) = next.pop() {
+                let on = near.get(node).into_iter().flatten();
+                next.extend(on.filter(|node| closed.insert(**node)));
+            }
+        }
+        let mut out = Vec::new();
+        for node in self.nodes.values().filter(|n| !closed.contains(&n.id)) {
+            for other in self.kind_of(node).map_or(&[][..], |kind| kind.ports()) {
+                let same = own.carries.is_none()
+                    || other.carries.is_none()
+                    || own.carries == other.carries;
+                if other.way == own.way || !same {
+                    continue;
+                }
+                let at = PortRef {
+                    node: node.id.clone(),
+                    port: other.id.clone(),
+                };
+                if (other.many || !used.contains(&at)) && !linked.contains(&at) {
+                    out.push(at);
+                }
+            }
+        }
+        out
+    }
+
     fn directed(&self, a: &PortRef, b: &PortRef) -> Result<[PortRef; 2], FlowError> {
         let find = |port: &PortRef| {
             let missing = || ModelError::UnknownId {

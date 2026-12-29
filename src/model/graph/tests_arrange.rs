@@ -166,6 +166,18 @@ fn nwl_015_a_large_graph_is_arranged_in_steps() {
     assert_eq!(over_each_other(&sizes, &in_steps), 0);
 }
 
+/// One node far larger than the others: what lies over each other is found by size.
+#[test]
+fn nwl_015_nodes_of_very_different_sizes_are_parted_in_steps() {
+    let mut sizes = vec![[8.0, 8.0]; 10_000];
+    sizes[0] = [1_000.0, 1_000.0];
+    let links: Vec<_> = (1..10_000).map(|n| [0, n]).collect();
+    let mut work = ArrangeWork::new(Arrangement::Forces, &sizes, &links, [8.0, 8.0]).unwrap();
+    while !work.advance(1) {}
+    let done = work.finish();
+    assert_eq!(over_each_other(&sizes, &done), 0);
+}
+
 #[test]
 fn nwl_016_hostile_shapes_come_to_an_end() {
     // A long chain, a star and many links between the same nodes.

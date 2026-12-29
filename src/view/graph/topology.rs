@@ -40,6 +40,8 @@ pub enum TopologyEvent {
         /// Whether what is in it is hidden.
         folded: bool,
     },
+    /// The buttons opened all groups, or closed them (`true`).
+    FoldedAll(bool),
     /// Only what is not in order shows now, or everything.
     OnlyProblems(bool),
 }
@@ -723,6 +725,22 @@ impl<S: 'static> Hands<S> {
         })
     }
 
+    /// Opens or closes every group.
+    fn turn_all(&self, folded: bool) -> TxHandler {
+        let hands = self.clone();
+        TxHandler::new(move |s: &mut S, tx: &mut Tx| {
+            tx.instant();
+            let state = (hands.get_mut)(s);
+            let selected = state.selected;
+            state.fold_all(folded);
+            let moved = (state.selected != selected).then(|| state.selected());
+            hands.report(s, TopologyEvent::FoldedAll(folded), tx);
+            if let Some(selected) = moved {
+                hands.report(s, TopologyEvent::Selected(selected), tx);
+            }
+        })
+    }
+
     fn filter(&self, only: bool) -> TxHandler {
         let hands = self.clone();
         TxHandler::new(move |s: &mut S, tx: &mut Tx| {
@@ -901,12 +919,11 @@ fn bar<S: 'static>(state: &TopologyState, hands: &Hands<S>, reach: &Reach<S>, ki
         .on_press(hands.filter(!only))
         .build(kit)
         .key(format!("{}/only-problems", state.key));
-    let all = |folded: bool| hands.change(move |state| state.fold_all(folded));
     let mut buttons = row().flex_wrap().gap(layout.space.related).child(filter);
     if (0..state.folded.len()).any(|at| state.can_fold(at)) {
         buttons = buttons
-            .child(button("unfold", &words.tree_unfold, all(false)))
-            .child(button("fold", &words.tree_fold, all(true)));
+            .child(button("unfold", &words.tree_unfold, hands.turn_all(false)))
+            .child(button("fold", &words.tree_fold, hands.turn_all(true)));
     }
     row()
         .flex_wrap()

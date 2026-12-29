@@ -314,24 +314,78 @@ fn ned_027_read_only_shows_and_selects_but_changes_nothing() {
 }
 
 #[test]
-fn ned_028_the_largest_graph_shows_within_a_second_and_a_phone_has_room() {
-    let mut flow = Flow::new(kinds()).unwrap();
-    let nodes = (0..500_u16).map(|n| {
-        let at = [f32::from(n % 25) * 330.0, f32::from(n / 25) * 176.0];
-        FlowNode::new(format!("n{n}"), "filter", format!("Filter {n}"), at)
+fn ned_022_every_link_of_a_port_is_reached_page_by_page() {
+    let many = |port: FlowPort| port.many(true);
+    let ports = vec![
+        many(FlowPort::input("in", "In")),
+        many(FlowPort::output("out", "Out")),
+    ];
+    let mut flow = Flow::new(vec![FlowKind::new("k", "Kind", ports)])
+        .unwrap()
+        .circles(true);
+    let nodes = (0..12_u8).map(|n| {
+        let at = [f32::from(n % 4) * 330.0, f32::from(n / 4) * 176.0];
+        FlowNode::new(format!("n{n}"), "k", format!("Node {n}"), at)
     });
-    let links = (0..499_u16).map(|n| {
-        let from = PortRef::new(format!("n{n}"), "yes");
-        FlowLink::new(
-            format!("l{n}"),
-            from,
-            PortRef::new(format!("n{}", n + 1), "in"),
-        )
+    // From the first one to every node, itself included.
+    let links = (0..12_u8).map(|n| {
+        let to = PortRef::new(format!("n{n}"), "in");
+        FlowLink::new(format!("l{n:02}"), PortRef::new("n0", "out"), to)
     });
     let (nodes, links) = (nodes.collect(), links.collect());
     flow.apply(&FlowChange::Add { nodes, links }).unwrap();
-    let rt = run(with(flow), build, false, WINDOW);
-    assert!(rt.elements().len() < 2_500, "{}", rt.elements().len());
+    let mut rt = run(with(flow), build, false, WINDOW);
+    select(&mut rt, &["n0"]);
+    assert!(shows(&rt, "ed/link/l00") && shows(&rt, "ed/link/l00/end"));
+    assert!(!shows(&rt, "ed/link/l11"));
+    click(&mut rt, "ed/links/out/after");
+    assert!(shows(&rt, "ed/link/l11"));
+    click(&mut rt, "ed/link/l11");
+    click(&mut rt, "ed/delete");
+    assert!(now(&rt).link(&Id::new("l11")).is_none());
+}
+
+#[test]
+#[allow(clippy::disallowed_methods)] // The time is what is tested.
+fn ned_028_the_largest_graph_shows_soon_and_a_phone_has_room() {
+    // 32 ports on each node: the most that a kind can have.
+    let ports = |way: fn(String, String) -> FlowPort, name: &str| {
+        let port = |n| way(format!("{name}{n}"), format!("{name} {n}")).many(true);
+        (0..16).map(port).collect::<Vec<_>>()
+    };
+    let mut all = ports(FlowPort::input, "in");
+    all.extend(ports(FlowPort::output, "out"));
+    let mut flow = Flow::new(vec![FlowKind::new("k", "Kind", all)]).unwrap();
+    let nodes = (0..500_u16).map(|n| {
+        let at = [f32::from(n % 25) * 330.0, f32::from(n / 25) * 800.0];
+        FlowNode::new(format!("n{n}"), "k", format!("Node {n}"), at)
+    });
+    let links = (0..1_000_u16).map(|n| {
+        let (from, side) = (n % 499, n / 499);
+        let ends = [(from, "out"), (from + 1, "in")];
+        let [from, to] =
+            ends.map(|(n, port)| PortRef::new(format!("n{n}"), format!("{port}{side}")));
+        FlowLink::new(format!("l{n}"), from, to)
+    });
+    let (nodes, links) = (nodes.collect(), links.collect());
+    flow.apply(&FlowChange::Add { nodes, links }).unwrap();
+    assert_eq!((flow.nodes().len(), flow.links().len()), (500, 1_000));
+    let start = std::time::Instant::now();
+    let mut rt = run(with(flow), build, false, WINDOW);
+    let shown = start.elapsed();
+    assert!(rt.elements().len() < 6_000, "{}", rt.elements().len());
+    rt.state.own.editor.select(&[Id::new("n0")]);
+    settle(&mut rt);
+    let start = std::time::Instant::now();
+    click(&mut rt, "ed/connect/out5");
+    let linking = start.elapsed();
+    assert!(shows(&rt, "ed/targets"));
+    eprintln!("shown {shown:?}, linking {linking:?}");
+    // Each stands for several frames of an unoptimized build.
+    assert!(
+        shown.as_secs() < 5 && linking.as_secs() < 5,
+        "{shown:?} {linking:?}"
+    );
     let mut own = own();
     own.editor.select(&[Id::new("join")]);
     let rt = run(own, build, false, PHONE);

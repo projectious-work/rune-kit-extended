@@ -159,19 +159,30 @@ fn ports<S: 'static>(
             port: port.id().clone(),
         };
         let part = port.id().key_part();
-        let links = flow.links_at(&at).take(PAGE).map(|link| {
+        let count = flow.links_at(&at).count();
+        let page = match &state.turned {
+            Some((turned, page)) if *turned == at => (*page).min(count.saturating_sub(1) / PAGE),
+            _ => 0,
+        };
+        let links = flow.links_at(&at).skip(page * PAGE).take(PAGE);
+        let links = links.map(|link| {
             let other = if *link.from() == at {
                 link.to()
             } else {
                 link.from()
             };
             let id = link.id().clone();
+            // A link of a node with itself stands at both of its ports.
+            let end = match link.from().node == link.to().node && *link.to() == at {
+                true => "/end",
+                false => "",
+            };
             Button::new(port_name(flow, other, &words))
                 .variant(ButtonVariant::Ghost)
                 .press_on_return(true)
                 .on_press(hands.turn(move |state, _| state.select_link(&id)))
                 .build(kit)
-                .key(format!("{}/link/{}", state.key, link.id().key_part()))
+                .key(format!("{}/link/{}{end}", state.key, link.id().key_part()))
                 .label(link_name(flow, link, &words))
         });
         let links: Vec<El> = links.collect();
@@ -192,6 +203,18 @@ fn ports<S: 'static>(
                 .key(format!("{}/connect/{part}", state.key))
                 .label(said)
         });
+        let from = at.clone();
+        let turn = move |page| {
+            let from = from.clone();
+            hands.turn(move |state, _| state.turned = Some((from.clone(), page)))
+        };
+        let more = pages(
+            &format!("{}/links/{part}", state.key),
+            page,
+            count,
+            turn,
+            kit,
+        );
         row()
             .flex_wrap()
             .items_center()
@@ -203,6 +226,7 @@ fn ports<S: 'static>(
             )
             .children(links)
             .children(none)
+            .children(more)
             .children(start)
     });
     col()
@@ -230,14 +254,7 @@ fn targets<S: 'static>(state: &NodeEditorState, from: &PortRef, hands: &Hands<S>
     let words = kit.ext::<GraphMessages>();
     let layout = measures(kit);
     let flow = &state.flow;
-    let all = flow.nodes().flat_map(|node| {
-        let ports = flow.kind_of(node).map_or(&[][..], |kind| kind.ports());
-        ports.iter().map(|port| PortRef {
-            node: node.id().clone(),
-            port: port.id().clone(),
-        })
-    });
-    let fits: Vec<PortRef> = all.filter(|to| flow.can_link(from, to).is_ok()).collect();
+    let fits = flow.targets(from);
     let shown = fits.iter().skip(state.page * PAGE).take(PAGE).map(|to| {
         let name = port_name(flow, to, &words);
         let (from, end) = (from.clone(), to.clone());

@@ -21,7 +21,8 @@ prevails for them.
   first.
 - **TPV-021** WHERE the user asks for problems only, the view SHALL show the systems and connections that do not work,
   with the groups around them, and SHALL say so if there are none.
-- **TPV-022** A closed group SHALL show how many of its systems have each problem.
+- **TPV-022** A closed group SHALL show how many of its systems have each problem. The view SHALL report each
+  change of the closed groups, also by the buttons for all of them.
 - **TPV-025** WHEN the application gives a new report, the view SHALL keep the zoom, the place, the selection and what
   is closed.
 - **TPV-027** WHEN a drawing that does not fit is first shown without a selection, the view SHALL start at the system

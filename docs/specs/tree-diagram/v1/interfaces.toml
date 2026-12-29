@@ -18,7 +18,7 @@ items = "MOST_TREE_ITEMS = 10_000"
 [view_graph]
 state = "TreeDiagramState::new(key): set_tree(Tree), tree(), direction(), set_direction(Direction), fold_from(level), set_folded(&Id, bool), is_folded(&Id), selected(), select(Option<&Id>), scale(), set_overview(Option<bool>)"
 view = "TreeDiagramView::new(label, fn(&S) -> &TreeDiagramState, fn(&mut S) -> &mut TreeDiagramState): on_event(..), card(fn(&S, &Id, &Kit) -> El), card_size([f32; 2]), data(Loadable<()>), build(&S, &Kit) -> El"
-event = "TreeDiagramEvent::{Selected(Option<Id>), Activated(Id), Folded { id, folded }}, non_exhaustive"
+event = "TreeDiagramEvent::{Selected(Option<Id>), Activated(Id), Folded { id, folded }, FoldedAll(bool)}, non_exhaustive"
 
 [element_keys]
 keys = "<key>/node/<id>, /fold/<id>, /zoom, /scale, /overview, /overview-toggle, /summary"

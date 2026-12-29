@@ -30,6 +30,8 @@ pub enum TreeDiagramEvent {
         /// Whether what is below it is hidden.
         folded: bool,
     },
+    /// The buttons opened all entries, or closed them (`true`).
+    FoldedAll(bool),
 }
 
 /// What a [`TreeDiagramView`] shows and how it is looked at. The host owns it.
@@ -356,6 +358,19 @@ impl<S: 'static> Hands<S> {
         }
     }
 
+    /// Opens or closes everything for a button.
+    fn turn_all(&self, s: &mut S, folded: bool, tx: &mut Tx) {
+        let state = (self.get_mut)(s);
+        let selected = state.selected;
+        state.fold_from(if folded { 0 } else { usize::MAX });
+        tx.instant();
+        let moved = (state.selected != selected).then(|| state.selected().cloned());
+        self.report(s, TreeDiagramEvent::FoldedAll(folded), tx);
+        if let Some(selected) = moved {
+            self.report(s, TreeDiagramEvent::Selected(selected), tx);
+        }
+    }
+
     fn tap(&self, s: &mut S, tap: Tap, tx: &mut Tx) {
         let state = (self.get_mut)(s);
         let hit = state.places.borrow().as_ref().and_then(|(card, places)| {
@@ -522,13 +537,12 @@ impl<S: 'static> TreeDiagramView<S> {
         let get_mut = Rc::clone(&self.get_mut);
         let reach: Reach<S> = Rc::new(move |s: &mut S| &mut get_mut(s).board);
         let pane = self.pane(s, state, &hands, &reach, kit);
-        let all = |part: &str, name: &str, level: usize| {
-            let get_mut = Rc::clone(&self.get_mut);
+        let all = |part: &str, name: &str, folded: bool| {
+            let hands = hands.clone();
             Button::new(name.to_owned())
                 .press_on_return(true)
                 .on_press(TxHandler::new(move |s: &mut S, tx: &mut Tx| {
-                    get_mut(s).fold_from(level);
-                    tx.instant();
+                    hands.turn_all(s, folded, tx);
                 }))
                 .build(kit)
                 .key(format!("{}/{part}", state.key))
@@ -543,8 +557,8 @@ impl<S: 'static> TreeDiagramView<S> {
             .child(
                 row()
                     .gap(related)
-                    .child(all("unfold", &words.tree_unfold, usize::MAX))
-                    .child(all("fold", &words.tree_fold, 0)),
+                    .child(all("unfold", &words.tree_unfold, false))
+                    .child(all("fold", &words.tree_fold, true)),
             );
         frame.child(bar).child(pane).child(
             text(state.summary(&words))

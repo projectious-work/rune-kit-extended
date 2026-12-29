@@ -4,12 +4,12 @@ architecture_catalog = "docs/specs/rune-kit-extended-architecture/v7/interfaces.
 feature = "node-editor"
 
 [model_graph]
-health = "Health::{Ok (default), Unknown, Warning, Failed}, non_exhaustive; ALL with the worst first, is_problem()"
+health = "Health::{Ok, Unknown (default), Warning, Failed}; ALL with the worst first, is_problem()"
 system = "System::new(id, name, Health): within(group id), detail(text)"
 group = "SystemGroup::new(id, name): within(group id)"
 connection = "Connection::new(id, from, to, Health): name(text), id(), from(), to(), title(), health()"
 topology = "Topology::new(Vec<SystemGroup>, Vec<System>, Vec<Connection>) -> Result<_, ModelError>; parts() -> &Tree, is_group(at), health(at), count(at, Health), total(Health), connections(), ends(link)"
-arranged = "Topology::arranged(closed: &[bool], shown: &[bool], BoxSizes) -> Result<Boxes, ModelError>; Boxes: boxes() -> &[(usize, [f32; 4])], lines() -> &[BoxLine], size()"
+arranged = "Topology::arranged(closed: impl Fn(usize) -> bool, shown: impl Fn(usize) -> bool, BoxSizes) -> Result<Boxes, ModelError>; Boxes: boxes() -> &[(usize, [f32; 4])], lines() -> &[BoxLine], size()"
 
 [errors]
 codes = ["duplicate_id", "unknown_id", "dependency_cycle", "non_finite", "invalid_domain", "limit_exceeded"]
@@ -22,7 +22,7 @@ connections = "MOST_CONNECTIONS = 5_000"
 [view_graph]
 state = "TopologyState::new(key): set_topology(Topology), topology(), selected(), select(Option<&TopologySelection>), only_problems(), set_only_problems(bool), set_folded(&Id, bool), fold_all(bool), is_folded(&Id), scale(), set_overview(Option<bool>)"
 view = "TopologyView::new(label, fn(&S) -> &TopologyState, fn(&mut S) -> &mut TopologyState): on_event(..), list(bool), data(Loadable<()>), build(&S, &Kit) -> El"
-event = "TopologyEvent::{Selected(Option<TopologySelection>), Activated(TopologySelection), Folded { id, folded }, OnlyProblems(bool)}, non_exhaustive"
+event = "TopologyEvent::{Selected(Option<TopologySelection>), Activated(TopologySelection), Folded { id, folded }, FoldedAll(bool), OnlyProblems(bool)}, non_exhaustive"
 selection = "TopologySelection::{Part(Id), Connection(Id)}"
 
 [element_keys]

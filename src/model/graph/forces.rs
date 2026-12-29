@@ -27,6 +27,9 @@ struct Square {
     quarters: Option<usize>,
 }
 
+/// The cells of nodes of about one size, by the power of two above it for each axis.
+type Cells = BTreeMap<(i64, i64), Vec<usize>>;
+
 /// The work on one part.
 #[derive(Clone, Debug)]
 pub(super) struct Forces {
@@ -37,6 +40,8 @@ pub(super) struct Forces {
     gap: [f64; 2],
     round: usize,
     rounds: usize,
+    /// How often nodes were pushed apart so far.
+    pushes: usize,
     squares: Vec<Square>,
 }
 
@@ -87,18 +92,21 @@ impl Forces {
             gap,
             round: 0,
             rounds: if count < 2 { 0 } else { rounds },
+            pushes: 0,
             squares: Vec::new(),
         }
     }
 
-    /// One round, or at the end the places without nodes over each other.
+    /// One round, or one push apart; at the end the places without nodes over each other.
     pub(super) fn step(&mut self, part: &Part) -> Option<Placed> {
         if self.round < self.rounds {
             self.pull(part);
             self.round += 1;
             return None;
         }
-        self.part_nodes(part);
+        if !self.part_nodes(part) {
+            return None;
+        }
         let places = self
             .at
             .iter()
@@ -226,62 +234,78 @@ impl Forces {
     }
 
     /// The pairs of nodes that lie over each other or closer than half the gap.
+    ///
+    /// Nodes of about one size share their cells, so that one large node does not make the cells of all
+    /// small ones large.
     fn touching(&self, part: &Part) -> Vec<(usize, usize, [f64; 2])> {
-        let side = [0, 1].map(|i| {
-            let widest = part.sizes.iter().map(|s| s[i]).fold(0.0, f32::max);
-            (f64::from(widest) + self.gap[i] / 2.0).max(1.0)
-        });
-        let mut cells: BTreeMap<(i64, i64), Vec<usize>> = BTreeMap::new();
-        let cell = |at: [f64; 2]| {
-            (
-                (at[0] / side[0]).floor() as i64,
-                (at[1] / side[1]).floor() as i64,
-            )
-        };
+        let class = |size: f32| (f64::from(size).max(1.0)).log2().ceil() as i32;
+        let mut classes: BTreeMap<[i32; 2], Cells> = BTreeMap::new();
         let mut out = Vec::new();
         for (n, &at) in self.at.iter().enumerate() {
-            let (x, y) = cell(at);
-            for near in (x - 1..=x + 1).flat_map(|x| (y - 1..=y + 1).map(move |y| (x, y))) {
-                for &other in cells.get(&near).into_iter().flatten() {
-                    if let Some(over) = self.overlap(part, other, n) {
-                        out.push((other, n, over));
+            let own = part.sizes[n];
+            for (&kind, cells) in &classes {
+                let side = kind.map(|k| f64::from(k).exp2());
+                // The cells in which the middle of a node that touches this one can lie.
+                let [x, y] = [0, 1].map(|i| {
+                    let reach = (f64::from(own[i]) + side[i] + self.gap[i]) / 2.0;
+                    [at[i] - reach, at[i] + reach].map(|v| (v / side[i]).floor() as i64)
+                });
+                let mut look = |others: &[usize]| {
+                    let over = |&other: &usize| Some((other, n, self.overlap(part, other, n)?));
+                    out.extend(others.iter().filter_map(over));
+                };
+                let count = x[1].abs_diff(x[0]).saturating_mul(y[1].abs_diff(y[0]));
+                if count > cells.len() as u64 {
+                    let here = |(cx, cy): &(i64, i64)| {
+                        (x[0]..=x[1]).contains(cx) && (y[0]..=y[1]).contains(cy)
+                    };
+                    let within = cells.iter().filter(|(cell, _)| here(cell));
+                    within.for_each(|(_, others)| look(others));
+                } else {
+                    for cell in (x[0]..=x[1]).flat_map(|x| (y[0]..=y[1]).map(move |y| (x, y))) {
+                        look(cells.get(&cell).map_or(&[], Vec::as_slice));
                     }
                 }
             }
-            cells.entry((x, y)).or_default().push(n);
+            let kind = own.map(class);
+            let side = kind.map(|k| f64::from(k).exp2());
+            let cell = [0, 1].map(|i| (at[i] / side[i]).floor() as i64);
+            let cells = classes.entry(kind).or_default();
+            cells.entry((cell[0], cell[1])).or_default().push(n);
         }
         out
     }
 
-    /// Moves nodes apart until none lies over another one.
-    fn part_nodes(&mut self, part: &Part) {
-        for push in 0.. {
-            let touching = self.touching(part);
-            if touching.is_empty() {
-                return;
-            }
-            if push >= PUSHES {
-                // More room for all; places differ, so this comes to an end.
-                for at in &mut self.at {
-                    *at = at.map(|v| v * 1.2);
-                }
-                if push < 2 * PUSHES {
-                    continue;
-                }
-                return self.in_rows(part);
-            }
-            for (a, b, over) in touching {
-                let i = usize::from(over[1] < over[0]);
-                let by = over[i] / 2.0 + 1e-3;
-                let by = if self.at[a][i] <= self.at[b][i] {
-                    by
-                } else {
-                    -by
-                };
-                self.at[a][i] -= by;
-                self.at[b][i] += by;
-            }
+    /// Moves nodes that lie over each other apart once, and says whether there were none.
+    fn part_nodes(&mut self, part: &Part) -> bool {
+        let touching = self.touching(part);
+        if touching.is_empty() {
+            return true;
         }
+        self.pushes += 1;
+        if self.pushes > PUSHES {
+            // More room for all; places differ, so this comes to an end.
+            for at in &mut self.at {
+                *at = at.map(|v| v * 1.2);
+            }
+            if self.pushes <= 2 * PUSHES {
+                return false;
+            }
+            self.in_rows(part);
+            return true;
+        }
+        for (a, b, over) in touching {
+            let i = usize::from(over[1] < over[0]);
+            let by = over[i] / 2.0 + 1e-3;
+            let by = if self.at[a][i] <= self.at[b][i] {
+                by
+            } else {
+                -by
+            };
+            self.at[a][i] -= by;
+            self.at[b][i] += by;
+        }
+        false
     }
 
     /// The last way out: a grid in the order of the nodes.

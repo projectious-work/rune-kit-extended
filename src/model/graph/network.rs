@@ -255,6 +255,12 @@ impl Network {
         self.near.get(node).map_or(&[], Vec::as_slice)
     }
 
+    /// Whether links lead from one node to another one, and from that one back.
+    pub fn directions(&self, node: usize, other: usize) -> [bool; 2] {
+        let has = |from, to| self.links.contains(&[from, to]);
+        [has(node, other), has(other, node)]
+    }
+
     /// The middle of the node at this position.
     pub fn middle(&self, node: usize) -> Option<[f32; 2]> {
         self.middles.get(node).copied()

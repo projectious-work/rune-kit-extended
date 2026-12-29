@@ -195,7 +195,22 @@ fn trd_023_closing_an_entry_moves_the_selection_out_of_it() {
 #[test]
 fn trd_024_all_can_be_closed_and_opened_and_a_new_tree_keeps_what_was_closed() {
     let mut rt = start();
+    let below = people()
+        .items()
+        .iter()
+        .find(|i| i.parent().is_some())
+        .unwrap()
+        .id()
+        .clone();
+    rt.state.own.tree.select(Some(&below));
+    rt.state.own.events.clear();
     click(&mut rt, "org/fold");
+    let top = rt.state.own.tree.selected().cloned();
+    let told = [
+        TreeDiagramEvent::FoldedAll(true),
+        TreeDiagramEvent::Selected(top),
+    ];
+    assert_eq!(rt.state.own.events, told);
     let cards = |rt: &Runtime<App<Own>>| {
         let all = keys(rt);
         all.iter().filter(|k| k.starts_with("org/node/")).count()

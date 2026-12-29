@@ -1,6 +1,7 @@
 //! [`NodeEditorView`]: a graph that the user builds and arranges (`node-editor@v1`).
 
 use std::cell::{Cell, RefCell};
+use std::collections::BTreeSet;
 use std::rc::Rc;
 
 use rune::{El, Key, KeyEvent, LiveRegion, Tx, TxHandler, col, el, row};
@@ -44,6 +45,15 @@ pub enum NodeEditorEvent {
     Activated(Id),
 }
 
+/// What a port fits, see [`NodeEditorState::fits`].
+#[derive(Debug, Default)]
+struct Fits {
+    port: Option<PortRef>,
+    ends: BTreeSet<PortRef>,
+    /// The second port of the last question.
+    last: Option<PortRef>,
+}
+
 /// What a [`NodeEditorView`] shows and how it is looked at. The host owns it, beside its
 /// [`FlowHistory`].
 #[derive(Debug)]
@@ -55,6 +65,10 @@ pub struct NodeEditorState {
     sizes: Cell<Option<CardSizes>>,
     /// The port that a link starts at while its other end is chosen in the panel.
     pub(super) linking: Option<PortRef>,
+    /// The port whose links the panel turned to a later page, with that page.
+    pub(super) turned: Option<(PortRef, usize)>,
+    /// The ends that a link from one port can have, for as long as one is drawn.
+    fits: RefCell<Fits>,
     pub(super) page: usize,
     overview: Option<bool>,
     /// Whether the user has done anything on the pane: until then a new size chooses the look again.
@@ -75,6 +89,8 @@ impl NodeEditorState {
             graph: RefCell::new(NodeGraphState::new()),
             sizes: Cell::new(None),
             linking: None,
+            turned: None,
+            fits: RefCell::default(),
             page: 0,
             overview: None,
             touched: false,
@@ -87,6 +103,7 @@ impl NodeEditorState {
     /// there stays selected, and the view stays where it is.
     pub fn show(&mut self, history: &FlowHistory) {
         self.flow = history.flow().clone();
+        self.fits.take();
         self.steps = [history.can_undo(), history.can_redo()];
         self.sync();
     }
@@ -113,6 +130,26 @@ impl NodeEditorState {
         }
         self.linking = None;
         self.page = 0;
+    }
+
+    /// Whether a link between two ports is possible. While a link is drawn, one of the two stays the
+    /// same for every port of the graph, so what that one fits is looked up once.
+    fn fits(&self, a: &PortRef, b: &PortRef) -> bool {
+        let mut fits = self.fits.borrow_mut();
+        let same = |own: &PortRef, last: &Option<PortRef>| last.as_ref() == Some(own);
+        let other = if same(a, &fits.port) {
+            b
+        } else if same(b, &fits.port) {
+            a
+        } else {
+            let [own, other] = if same(b, &fits.last) { [b, a] } else { [a, b] };
+            fits.ends = self.flow.targets(own).into_iter().collect();
+            fits.port = Some(own.clone());
+            other
+        };
+        let found = fits.ends.contains(other);
+        fits.last = Some(b.clone());
+        found
     }
 
     pub(super) fn select_link(&mut self, id: &Id) {
@@ -622,7 +659,7 @@ impl<S: 'static> NodeEditorView<S> {
             .node_view(|node, ctx, kit| parts::card(node, ctx.selected || ctx.dragging, kit))
             .connection_validator(move |s, request| {
                 let [a, b] = [&request.from, &request.to].map(parts::port_ref);
-                get(s).flow.can_link(&a, &b).is_ok()
+                get(s).fits(&a, &b)
             })
             .on_change(move |s: &mut S, change, tx| changes.changed(s, change, tx))
             .on_node_activate(move |s: &mut S, id: GraphNodeId, tx| {

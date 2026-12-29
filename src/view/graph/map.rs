@@ -507,8 +507,15 @@ fn list<S: 'static>(state: &NetworkMapState, hands: &Hands<S>, kit: &Kit) -> El 
         None => state.summary(words),
     };
     let first = state.page * PAGE;
+    let selected = state.selected.filter(|_| !state.searches());
     let entries = nodes.iter().skip(first).take(PAGE).map(|&at| {
         let name = state.name(at, words);
+        let name = match selected.map(|own| state.network.directions(own, at)) {
+            Some([true, true]) => fill(&words.linked_both, &[("name", &name)]),
+            Some([true, false]) => fill(&words.linked_to, &[("name", &name)]),
+            Some([false, true]) => fill(&words.linked_from, &[("name", &name)]),
+            _ => name,
+        };
         let here = state.selected == Some(at);
         Button::new(name)
             .variant(ButtonVariant::Ghost)

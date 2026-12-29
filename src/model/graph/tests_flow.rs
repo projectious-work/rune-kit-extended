@@ -214,3 +214,50 @@ fn ned_016_arranging_sets_the_nodes_along_the_links_and_is_one_step() {
     history.undo();
     assert_eq!(*history.flow(), flow());
 }
+
+/// Finding all ends in one go agrees with asking for each one.
+#[test]
+fn ned_010_the_targets_of_a_port_are_those_that_can_be_linked() {
+    let ports = || {
+        vec![
+            FlowPort::input("a", "A").carries("Table"),
+            FlowPort::input("b", "B").many(true),
+            FlowPort::output("x", "X").carries("Table"),
+            FlowPort::output("y", "Y").carries("Text").many(true),
+        ]
+    };
+    let mut seed = 5_usize;
+    let mut next = |most: usize| {
+        seed = seed
+            .wrapping_mul(6_364_136_223_846_793_005)
+            .wrapping_add(1_442_695_040_888_963_407);
+        (seed >> 33) % most
+    };
+    let mut found = 0;
+    for round in 0..40 {
+        let kinds = vec![FlowKind::new("k", "Kind", ports())];
+        let mut flow = Flow::new(kinds).expect("a kind").circles(round % 2 == 0);
+        let nodes = (0..6).map(|n| node(&format!("n{n}"), "k", 0.0)).collect();
+        let links = Vec::new();
+        flow.apply(&FlowChange::Add { nodes, links })
+            .expect("nodes");
+        let all: Vec<PortRef> = (0..6)
+            .flat_map(|n| ["a", "b", "x", "y"].map(|p| port(&format!("n{n}"), p)))
+            .collect();
+        for _ in 0..12 {
+            let ends = [&all[next(all.len())], &all[next(all.len())]];
+            if let Ok(change) = flow.linked(ends[0], ends[1]) {
+                flow.apply(&change).expect("a link");
+            }
+        }
+        for from in &all {
+            let one_by_one = all.iter().filter(|to| flow.can_link(from, to).is_ok());
+            let one_by_one: Vec<PortRef> = one_by_one.cloned().collect();
+            let mut at_once = flow.targets(from);
+            at_once.sort();
+            found += at_once.len();
+            assert_eq!(at_once, one_by_one);
+        }
+    }
+    assert!(found > 500, "{found}");
+}

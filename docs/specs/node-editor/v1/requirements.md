@@ -25,7 +25,7 @@ prevails for them.
 - **NED-021** WHEN the user draws a link from port to port, the editor SHALL propose it if the ports fit and SHALL
   mark the ports that fit meanwhile.
 - **NED-022** A panel SHALL offer moving, copying, deleting, linking and unlinking of the selected nodes with buttons,
-  without dragging.
+  without dragging. Every link of a port SHALL be within reach there, page by page.
 - **NED-023** WHEN the user presses a kind in the palette, the editor SHALL propose a node of it in view, beside those
   that are there.
 - **NED-024** The keyboard SHALL select, move, copy, delete, undo and redo. Several moves in a row SHALL still each be
@@ -37,8 +37,8 @@ prevails for them.
 
 ## Quality
 
-- **Performance efficiency (time behaviour):** 500 nodes with 1,000 links show within 1 second in a test build
-  (`NED-028`).
+- **Performance efficiency (time behaviour):** 500 nodes with 32 ports each and 1,000 links show within 5 seconds
+  in an unoptimized test build, and the choice of ends for a new link opens within 5 seconds (`NED-028`).
 - **Interaction capability (accessibility):** 0 changes need a drag (`NED-022`).
 
 - **NED-028** The largest graph SHALL be shown and usable, and in a window of 390 points the drawing SHALL keep room.

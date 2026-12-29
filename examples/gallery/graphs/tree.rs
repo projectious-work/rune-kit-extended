@@ -73,6 +73,8 @@ impl Organization {
             TreeDiagramEvent::Selected(Some(id)) => format!("Selected: {}", name(id)),
             TreeDiagramEvent::Selected(None) => "Nobody selected".into(),
             TreeDiagramEvent::Activated(id) => format!("Went to: {}", name(id)),
+            TreeDiagramEvent::FoldedAll(true) => "Everything closed".into(),
+            TreeDiagramEvent::FoldedAll(false) => "Everything opened".into(),
             TreeDiagramEvent::Folded { id, folded: true } => format!("Closed: {}", name(id)),
             TreeDiagramEvent::Folded { id, folded: false } => format!("Opened: {}", name(id)),
             // Also what a later version adds.

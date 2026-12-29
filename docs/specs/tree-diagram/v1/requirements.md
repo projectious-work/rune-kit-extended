@@ -17,8 +17,8 @@ prevails for them.
 - **TRD-020** WHEN the user opens or closes an entry, the view SHALL keep the place of its card on the screen and
   SHALL report the change.
 - **TRD-023** WHEN an entry is closed while something below it is selected, the selection SHALL move to that entry.
-- **TRD-024** One button each SHALL open and close all entries. WHEN the application gives a new hierarchy, entries
-  that are still there SHALL stay closed or open as they were.
+- **TRD-024** One button each SHALL open and close all entries, and the view SHALL report it. WHEN the
+  application gives a new hierarchy, entries that are still there SHALL stay closed or open as they were.
 - **TRD-029** A closed entry SHALL say how many entries are below it.
 
 ## Moving and selecting

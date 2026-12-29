@@ -179,9 +179,17 @@ fn tpv_022_a_closed_group_shows_the_counts_of_what_is_in_it() {
     // The connection stands for itself only where both ends show.
     assert_eq!(selected(&rt), "connection 6");
     assert!(shows(&rt, "map/node/db"));
+    rt.state.own.map.select(Some(&part("db")));
+    rt.state.own.events.clear();
     click(&mut rt, "map/fold");
+    // The selected system is hidden, so its group is selected; the application hears of both.
+    let now = rt.state.own.map.selected();
+    assert_ne!(now, Some(part("db")));
+    let told = [TopologyEvent::FoldedAll(true), TopologyEvent::Selected(now)];
+    assert_eq!(rt.state.own.events, told);
     assert!(!shows(&rt, "map/node/apps") && shows(&rt, "map/node/eu"));
     click(&mut rt, "map/unfold");
+    assert_eq!(rt.state.own.events[2], TopologyEvent::FoldedAll(false));
     assert!(shows(&rt, "map/node/db"));
 }
 

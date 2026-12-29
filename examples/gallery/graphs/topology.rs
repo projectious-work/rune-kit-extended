@@ -137,6 +137,8 @@ impl Systems {
                 let name = self.name(&TopologySelection::Part(id.clone()));
                 format!("{}: {name}", if *folded { "Closed" } else { "Opened" })
             }
+            TopologyEvent::FoldedAll(true) => "All groups closed".into(),
+            TopologyEvent::FoldedAll(false) => "All groups opened".into(),
             TopologyEvent::OnlyProblems(true) => "Only what does not work is shown".into(),
             TopologyEvent::OnlyProblems(false) => "Everything is shown".into(),
             // Also what a later version adds.

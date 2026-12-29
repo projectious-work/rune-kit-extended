@@ -41,7 +41,13 @@ texts! {
     groups: "Groups", "Gruppen";
     /// The nodes that show in the list where one is selected.
     linked_with: "Linked with {name}", "Verbunden mit {name}";
-    /// A node that is linked with nothing.
+    /// A node that the selected one has a link to, with its name.
+    linked_to: "to {name}", "zu {name}";
+    /// A node that has a link to the selected one, with its name.
+    linked_from: "from {name}", "von {name}";
+    /// A node with links in both directions, with its name.
+    linked_both: "to and from {name}", "zu und von {name}";
+    /// The line above an empty list of links, with the name of the node.
     linked_with_nothing: "{name} is linked with nothing", "{name} ist mit nichts verbunden";
     /// A node of a group.
     in_group: "{name}, {group}", "{name}, {group}";
