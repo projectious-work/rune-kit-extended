@@ -1,5 +1,6 @@
 //! Fitness functions that scan source files (`scan` in the specification).
 
+use super::companion;
 use super::{Ctx, Failure, Outcome, SourceFile, Violation};
 use crate::catalog::Catalog;
 use crate::files::{self, FileText, LINK_MESSAGE};
@@ -266,7 +267,14 @@ pub fn no_literal_color(ctx: &Ctx) -> Outcome {
 
 /// `no-ambient-access`: on the expanded paths, so that `use std::{fs, env};` counts.
 pub fn no_ambient_access(ctx: &Ctx) -> Outcome {
-    let (files, mut out) = ctx.sources()?;
+    let (mut files, mut out) = ctx.sources()?;
+    let (companions, problems) = companion::companions(ctx);
+    out.extend(problems);
+    for c in companions.iter().filter(|c| !c.is_adapter()) {
+        let (found, problems) = ctx.sources_of(&format!("{}/src", c.dir))?;
+        files.extend(found);
+        out.extend(problems);
+    }
     each_path(
         &files,
         |_| true,
@@ -338,30 +346,27 @@ pub fn no_glob_reexport(ctx: &Ctx) -> Outcome {
 
 /// `no-unsafe`.
 pub fn no_unsafe(ctx: &Ctx) -> Outcome {
-    let rel = "src/lib.rs";
-    let raw = match files::read_rel(&ctx.root, rel) {
-        FileText::Text(t) => t,
-        FileText::Unreadable(e) => {
-            return Ok(vec![Violation::in_file(
-                rel,
-                format!("cannot be read: {e}"),
-            )]);
-        }
-        FileText::Missing => return Ok(vec![Violation::in_file(rel, "the crate root is missing")]),
-        FileText::Link => return Ok(vec![Violation::in_file(rel, LINK_MESSAGE)]),
-    };
-    let compact: String = scan::strip(&raw)
-        .chars()
-        .filter(|c| !c.is_whitespace())
-        .collect();
-    Ok(if compact.contains("#![forbid(unsafe_code)]") {
-        Vec::new()
-    } else {
-        vec![Violation::in_file(
-            rel,
-            "#![forbid(unsafe_code)] is missing",
-        )]
-    })
+    let (companions, mut out) = companion::companions(ctx);
+    let roots = companions.iter().map(|c| format!("{}/src/lib.rs", c.dir));
+    for rel in ["src/lib.rs".to_string()].into_iter().chain(roots) {
+        let problem = match files::read_rel(&ctx.root, &rel) {
+            FileText::Text(raw) => {
+                let compact: String = scan::strip(&raw)
+                    .chars()
+                    .filter(|c| !c.is_whitespace())
+                    .collect();
+                if compact.contains("#![forbid(unsafe_code)]") {
+                    continue;
+                }
+                "#![forbid(unsafe_code)] is missing".to_string()
+            }
+            FileText::Unreadable(e) => format!("cannot be read: {e}"),
+            FileText::Missing => "the crate root is missing".to_string(),
+            FileText::Link => LINK_MESSAGE.to_string(),
+        };
+        out.push(Violation::in_file(&rel, problem));
+    }
+    Ok(out)
 }
 
 #[cfg(test)]

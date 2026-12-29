@@ -1,0 +1,29 @@
+slug = "compatibility-record"
+kind = "feature"
+version = 3
+status = "draft"
+supersedes = "compatibility-record@v2"
+basis = ["rune-kit-extended-architecture@v7"]
+roadmap = ["F-36", "F-69"]
+decisions = ["ADR-0003"]
+
+[answers]
+figures = false
+options = false
+plan = false
+concept = false
+incident = false
+running = false
+architecture = "No module and no connection between modules changes."
+module = "The library itself gets no new part."
+network = "The checks open no connection of their own."
+data = "Nothing new is stored."
+process = "Nothing runs in steps."
+messages = "No messages are exchanged."
+code = false
+breaking = "Every record that passed before still passes."
+costs = false
+
+[[view]]
+kind = "screen"
+none = "It is a file and has no screen."

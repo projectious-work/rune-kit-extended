@@ -93,6 +93,9 @@ Normative, *EARS* style. IDs `RKE-NNN` are unique in this slug and never reused.
 - **RKE-094** The product SHALL provide an application frame for phones with navigation at the bottom, which keeps content
   free of the display's edges and of the on-screen keyboard.
 
+- **RKE-115** A change of place, size or order MAY be shown by a short movement that helps to follow it. While reduced motion is asked for,
+  it SHALL happen at once.
+
 ## Product capabilities: forms and patterns
 
 - **RKE-023** The product SHALL provide a form model with touched and changed state, conditional
@@ -143,8 +146,10 @@ Normative, *EARS* style. IDs `RKE-NNN` are unique in this slug and never reused.
   table.
 - **RKE-060** A chart SHALL export its data as CSV and, where Rune can capture it, its picture as PNG.
 - **RKE-099** Charts SHALL include stacked, normalized and horizontal bars, stacked areas, bubbles, donuts, bands, differences,
-  dots, slopes, distributions, calendar heatmaps, gauges, funnels, radars, contours, parallel coordinates, scatter matrices, and polar, ternary and
+  dots, slopes, distributions, index, Marimekko and horizon charts, calendar heatmaps, gauges, funnels, radars, contours, parallel coordinates, scatter matrices, and polar, ternary and
   Smith coordinates. Where a kind of chart makes values hard to compare, it SHALL show the exact values too.
+- **RKE-114** Long time series SHALL have an overview in which the user chooses the visible range. Charts SHALL show trend lines and
+  error bars from values that they compute or receive.
 - **RKE-100** A user SHALL be able to put a chart together from the fields of a table, and to add notes to a chart.
 
 ## Product capabilities: planning
@@ -183,6 +188,7 @@ Normative, *EARS* style. IDs `RKE-NNN` are unique in this slug and never reused.
 - **RKE-065** The product SHALL provide a Markdown editor with a preview beside it. The host SHALL own
   its undo history.
 - **RKE-066** A user SHALL be able to copy a document's text and source.
+- **RKE-113** The product SHALL turn tables, plans and reports into pages for printing; the host sends them to a printer or file.
 - **RKE-104** The product SHALL arrange graphs automatically, and SHALL let users build and change a graph, whose changes the
   host accepts or rejects. It SHALL show systems with their groups, connections and states.
 
@@ -247,7 +253,6 @@ Normative, *EARS* style. IDs `RKE-NNN` are unique in this slug and never reused.
 
 - **RKE-112** The product MAY offer packages of their own that connect data providers to an HTTP service or an SQLite file. No
   other package of the product SHALL depend on them.
-- **RKE-113** The product SHALL turn tables, plans and reports into pages for printing; the host sends them to a printer or file.
 
 ## Product qualities
 
@@ -256,7 +261,8 @@ Normative, *EARS* style. IDs `RKE-NNN` are unique in this slug and never reused.
 - **RKE-046** The product SHALL support macOS, Windows and Linux desktops and desktop browsers through
   WebAssembly, and iOS and Android phones and tablets, in the configurations that the compatibility record lists. A
   configuration SHALL count as supported when the product builds for it and its headless tests pass. A mobile configuration
-  SHALL in addition have run in the gallery on a device; until then the record SHALL call it investigated.
+  SHALL in addition have run in the gallery on a device; until then the record SHALL call it investigated, as it does browsers on
+  mobile devices.
 - **RKE-047** A capability SHALL be described as available only when a maintained example shows it and
   its tests pass.
 - **RKE-048** Interaction SHALL stay fluent with 100,000 grid rows, 100,000 visible chart samples and
