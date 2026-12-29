@@ -30,6 +30,7 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `scripts/check-licenses.sh` checks the licenses of all dependencies against the company table.
 - The documentation site has the gallery, to try every component in the browser. Its pages link to the matching
   examples.
+- `scripts/build-web.sh` builds Rune's program for Mermaid diagrams too; without it, a browser shows them as text.
 - The browser build of the gallery contains the notices and license texts of all third-party parts.
 - `AccessList` and `AccessSummary` (feature `patterns`): what the application can reach, such as folders, services and
   agents, with a button to end each active access, and one line of it for a status bar.
