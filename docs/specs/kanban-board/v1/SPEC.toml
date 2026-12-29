@@ -1,7 +1,7 @@
 slug = "kanban-board"
 kind = "feature"
 version = 1
-status = "draft"
+status = "frozen"
 basis = ["rune-kit-extended-architecture@v5"]
 roadmap = ["F-39"]
 

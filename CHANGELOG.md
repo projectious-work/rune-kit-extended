@@ -9,6 +9,8 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - `THIRD_PARTY_NOTICES.md` lists the third-party parts that an application built with this library can contain, and the
   notices that it has to ship.
+- Color themes: 75 well-known ones, such as Tokyo Night, Catppuccin, Gruvbox and Nord, behind the feature `themes`. Each
+  gives a readable `Kit` and series colors for charts. `THIRD_PARTY_THEMES.md` names their sources and licenses.
 - Gallery: every page with components of this library carries the mark "Extended" and a sentence that says what it adds to
   Rune. The search finds these pages by that word.
 - `scripts/check-licenses.sh` checks the licenses of all dependencies against the company table.

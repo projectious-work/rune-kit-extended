@@ -15,7 +15,7 @@ groups:
         title: Discovery
         summary: An inventory shows what Rune already provides, one upstream revision is pinned, a trial shows which platforms the crate builds for, and the owner can open the gallery in a browser and on a Mac.
         status: in_progress
-        specs: [upstream-inventory@v1, workspace-and-checks@v4, rendering-trial@v2, platform-build-trial@v1, gallery-application@v3]
+        specs: [upstream-inventory@v1, workspace-and-checks@v4, rendering-trial@v2, platform-build-trial@v1, gallery-application@v5]
         kind: phase
         dependencies: [F-01, F-02, F-03, F-43, F-44, F-46]
       - id: F-01
@@ -45,7 +45,7 @@ groups:
         title: Gallery application
         summary: Reviewers can try every available component in one application, in a desktop browser or as a native Mac application built by a script.
         status: in_progress
-        specs: [gallery-application@v3]
+        specs: [gallery-application@v5]
         dependencies: [F-02, F-03]
       - id: F-46
         title: Rune upgrade routine
@@ -60,7 +60,7 @@ groups:
         title: Foundation
         summary: Developers can link a data grid, core charts and a Markdown viewer in one workbench, usable by keyboard with neutral defaults, and theme authors get a frozen token contract and story catalogue.
         status: in_progress
-        specs: [compatibility-record@v2, token-contract-and-stories@v1, design-layer@v3, navigation-and-states@v1, data-grid@v1, document-viewer@v1, plot-engine@v1, core-charts@v1, linked-workbench@v1]
+        specs: [compatibility-record@v2, token-contract-and-stories@v1, design-layer@v3, navigation-and-states@v1, data-grid@v1, document-viewer@v2, plot-engine@v1, core-charts@v1, linked-workbench@v1]
         kind: phase
         dependencies: [E0, F-36, F-04, F-06, F-08, F-09, F-10, F-11, F-45]
       - id: F-36
@@ -91,7 +91,7 @@ groups:
         title: Document viewer
         summary: Users can read Markdown documents with outline, search and safe links.
         status: in_progress
-        specs: [document-viewer@v1]
+        specs: [document-viewer@v2]
         dependencies: [F-04, F-06]
       - id: F-10
         title: Plot engine
@@ -218,32 +218,37 @@ groups:
       - id: F-26
         title: Advanced inputs
         summary: Users can pick from large hierarchies, move items between lists, enter tags, drop files and type numbers in their own locale.
-        status: idea
+        status: in_progress
         target: "v0.2.0"
+        specs: [advanced-inputs@v1]
         dependencies: [F-05]
       - id: F-38
         title: Task dependency network
         summary: Users can see a plan's tasks as a network and pick its critical links.
-        status: idea
+        status: in_progress
         target: "v0.2.0"
+        specs: [task-network@v1]
         dependencies: [F-13]
       - id: F-39
         title: Kanban board
         summary: Users can move cards between columns by pointer or keyboard.
-        status: idea
+        status: in_progress
         target: "v0.2.0"
+        specs: [kanban-board@v1]
         dependencies: [F-06]
       - id: F-23
         title: Diagram view
         summary: Users can zoom, pan and fit Mermaid diagrams and graphs.
-        status: idea
+        status: in_progress
         target: "v0.2.0"
+        specs: [diagram-view@v1]
         dependencies: [F-09]
       - id: F-24
         title: Delivery charts
         summary: Teams can see burn-down, cumulative flow, cycle time and throughput.
-        status: idea
+        status: in_progress
         target: "v0.2.0"
+        specs: [delivery-charts@v1]
         dependencies: [F-11]
   - id: e4-breadth
     title: E4 Breadth
@@ -257,14 +262,16 @@ groups:
       - id: F-25
         title: Pivot tables
         summary: Users can arrange rows, columns and measures freely and drill into totals.
-        status: idea
+        status: in_progress
         target: "v0.2.0"
+        specs: [pivot-tables@v1]
         dependencies: [F-14]
       - id: F-27
         title: Hierarchy and flow charts
         summary: Users can read treemaps, sunbursts and Sankey diagrams with exact values.
-        status: idea
+        status: in_progress
         target: "v0.2.0"
+        specs: [hierarchy-charts@v1]
         dependencies: [F-11]
       - id: F-28
         title: Network layouts
@@ -284,8 +291,9 @@ groups:
       - id: F-31
         title: Critical path and slack
         summary: Planners can see which tasks delay the end of a plan, under stated calendar rules.
-        status: idea
+        status: in_progress
         target: "v0.2.0"
+        specs: [critical-path@v1]
         dependencies: [F-18]
       - id: F-32
         title: Markdown editor
@@ -295,8 +303,9 @@ groups:
       - id: F-40
         title: Capacity analysis
         summary: Planners can see utilization and over-allocation of resources over time.
-        status: idea
+        status: in_progress
         target: "v0.2.0"
+        specs: [capacity-analysis@v1]
         dependencies: [F-19]
       - id: F-41
         title: Portfolio views
@@ -337,8 +346,8 @@ groups:
       - id: F-59
         title: Standard color themes
         summary: Users can choose among well-known color themes, such as Tokyo Night and Catppuccin, in every component; the neutral look stays the default.
-        status: planned
-        target: "v0.3.0"
+        status: in_progress
+        target: "v0.2.0"
         specs: [color-themes@v1]
         dependencies: [F-04, F-44]
       - id: F-60
