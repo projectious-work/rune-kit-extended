@@ -249,11 +249,13 @@ impl<S: 'static> FoldedToolbar<S> {
                 item.label.clone(),
             );
             let button = button.on_layout_tx(move |s: &mut S, [_, _, width, _], tx| {
-                let place = get_mut(s).widths.entry(id.clone()).or_default();
+                let state = get_mut(s);
+                let place = state.widths.entry(id.clone()).or_default();
                 if place.0 == label && place.1.to_bits() == width.to_bits() {
                     tx.live_only();
                 } else {
                     *place = (label.clone(), width);
+                    state.open = None;
                 }
             });
             line.push(button);
@@ -271,11 +273,14 @@ impl<S: 'static> FoldedToolbar<S> {
             .items_center()
             .gap(gap)
             .on_layout_tx(move |s: &mut S, [_, _, width, _], tx| {
-                let place = &mut get_mut(s).width;
-                if place.is_some_and(|w| w.to_bits() == width.to_bits()) {
+                let state = get_mut(s);
+                if state.width.is_some_and(|w| w.to_bits() == width.to_bits()) {
                     tx.live_only();
                 } else {
-                    *place = Some(width);
+                    state.width = Some(width);
+                    // The button of an open menu may have no room now; its menu would come back
+                    // with it.
+                    state.open = None;
                 }
             })
             .children(line)

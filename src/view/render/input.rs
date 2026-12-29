@@ -176,13 +176,15 @@ fn touched<S: 'static>(
     if fingers.zoom {
         let zoom = Rc::clone(handler);
         root = root.on_magnify(move |s: &mut S, e: MagnifyEvent, tx| {
-            // The end changes nothing; the begin has no change either and says that one begins.
-            if e.phase != GesturePhase::Ended || e.wheel {
-                let input = PlotInput::Zoom {
-                    at: [e.x, e.y],
-                    factor: 1.0 + e.delta,
-                };
-                zoom(s, input, tx);
+            let at = [e.x, e.y];
+            // A factor of exactly 1 says that a gesture begins, so a movement in the middle of
+            // one that changes nothing is not passed on.
+            if e.phase == GesturePhase::Began {
+                zoom(s, PlotInput::Zoom { at, factor: 1.0 }, tx);
+            }
+            if e.delta != 0.0 {
+                let factor = 1.0 + e.delta;
+                zoom(s, PlotInput::Zoom { at, factor }, tx);
             }
             true
         });

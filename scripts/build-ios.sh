@@ -40,12 +40,8 @@ need() {
     fail "Xcode with the iOS SDK is missing: install Xcode, then: sudo xcode-select -s /Applications/Xcode.app"
   command -v python3 >/dev/null 2>&1 || fail "python3 is missing: xcode-select --install"
   command -v cargo >/dev/null 2>&1 || fail "cargo is missing: see scripts/build-macos.sh check"
-  local installed
-  installed=$(rustup target list --installed)
-  case "$installed" in
-    *"$1"*) ;;
-    *) fail "the Rust target is missing: rustup target add $1" ;;
-  esac
+  rustup target list --installed | grep -qx -- "$1" ||
+    fail "the Rust target is missing: rustup target add $1"
 }
 
 # Builds the app with the options of Rune's own script.

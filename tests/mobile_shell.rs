@@ -335,10 +335,64 @@ fn mos020_pulling_the_content_loads_it_again() {
     assert_eq!(rt.state.heard, [MobileEvent::Refresh]);
     assert_eq!(said(&rt), ["Refreshing"]);
     // While it loads, neither the button nor a pull asks again.
-    assert!(!names(&rt, "button").contains(&"Refresh".to_owned()));
+    let at = rect(&rt, "app/refresh");
+    tap(&mut rt, at, 8.0);
     pull(&mut rt, 260.0, 9.0);
     release(&mut rt, 260.0, 9.0);
     assert_eq!(rt.state.heard.len(), 1);
+}
+
+/// Loading that begins for another reason, or another place, ends a pull.
+#[test]
+fn mos020_a_pull_does_not_outlive_its_content() {
+    for elsewhere in [false, true] {
+        let mut rt = open(
+            App {
+                busy: Some(false),
+                ..app(4)
+            },
+            PHONE,
+            EDGES,
+        );
+        pull(&mut rt, 260.0, 1.0);
+        assert_eq!(said(&rt), ["Release to refresh"]);
+        if elsewhere {
+            rt.state.current = id("Plan");
+        } else {
+            rt.state.busy = Some(true);
+        }
+        settle(&mut rt);
+        release(&mut rt, 260.0, 1.0);
+        rt.state.busy = Some(false);
+        rt.state.current = id("Orders");
+        settle(&mut rt);
+        assert_eq!(said(&rt), [""; 0], "elsewhere: {elsewhere}");
+        assert!(rt.state.heard.is_empty());
+    }
+}
+
+#[test]
+fn mos021_the_button_keeps_the_focus_while_it_loads() {
+    let mut rt = open(
+        App {
+            busy: Some(false),
+            ..app(4)
+        },
+        PHONE,
+        EDGES,
+    );
+    for _ in 0..12 {
+        if focused(&rt).ends_with("refresh") {
+            break;
+        }
+        press(&mut rt, Key::Tab);
+    }
+    let before = focused(&rt);
+    press(&mut rt, Key::Enter);
+    assert_eq!(rt.state.busy, Some(true));
+    assert_eq!(focused(&rt), before);
+    press(&mut rt, Key::Enter);
+    assert_eq!(rt.state.heard, [MobileEvent::Refresh]);
 }
 
 #[test]

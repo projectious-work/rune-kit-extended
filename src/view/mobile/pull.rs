@@ -26,6 +26,11 @@ enum Step {
 }
 
 impl Pull {
+    /// Forgets that the content was pulled. Returns whether the hint has to change.
+    pub(super) fn forget(&mut self) -> bool {
+        std::mem::take(&mut self.armed)
+    }
+
     /// The content stands at `offset`, moved by `source`; `far` is how far it has to be pulled.
     fn moved(&mut self, offset: f32, source: ScrollSource, far: f32) -> Step {
         match source {
@@ -52,6 +57,14 @@ impl<S: 'static> MobileShell<S> {
         let messages = kit.ext::<MobileMessages>();
         let far = measures(kit).size.touch;
         let (get_mut, report) = (Rc::clone(&self.get_mut), Rc::clone(&self.report));
+        let placed = Rc::clone(&self.get_mut);
+        // Another place, or the line that says it loads, gives the content a new box: what was
+        // pulled before does not count for it.
+        let body = body.on_layout_tx(move |s: &mut S, _, tx: &mut Tx| {
+            if !placed(s).pull.forget() {
+                tx.live_only();
+            }
+        });
         let body = body.always_bounce_y(true).on_scroll_offset_state(
             move |s: &mut S, at: ScrollPos, tx: &mut Tx| {
                 if busy {

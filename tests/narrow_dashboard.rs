@@ -227,6 +227,22 @@ fn nar022_a_switch_in_the_menu_shows_its_state_and_reports_itself() {
 }
 
 #[test]
+fn nar022_a_menu_whose_button_goes_does_not_come_back_open() {
+    let mut start = app();
+    start.width = 1000.0;
+    let mut rt = run(start, (1000.0, 700.0), true);
+    let at = rect(&rt, "tools/item/size");
+    tap(&mut rt, at, 0.0);
+    assert_eq!(names(&rt, "menu").len(), 1);
+    for width in [130.0, 1000.0] {
+        rt.state.width = width;
+        settle(&mut rt);
+        settle(&mut rt);
+        assert!(names(&rt, "menu").is_empty(), "at {width}");
+    }
+}
+
+#[test]
 fn nar010_picture_in_the_dark() {
     let mut rt = run(
         App {

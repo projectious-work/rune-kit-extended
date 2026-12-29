@@ -7,6 +7,7 @@ prevails for them.
 
 - **MOG-001** Where the window is narrower than the first breakpoint of the design layer, or is used by touch and lower than `low`, the gallery
   SHALL stand in a `MobileShell` with the places of `place`. Otherwise it SHALL stay as `gallery-application` says.
+  The window on a desk cannot become that narrow (`example.window`); there the page "Phone layouts" and a narrow window of the browser show the layouts.
 - **MOG-002** The button of the bar and the system's way back SHALL lead from an example to its page and from a page to the list. On the
   list, the settings and the start page the system's way back SHALL leave the app to the system.
 - **MOG-003** The list SHALL hold every page of the gallery with its mark, and the search. The settings SHALL hold appearance, theme, size,

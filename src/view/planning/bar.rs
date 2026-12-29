@@ -92,11 +92,14 @@ pub(super) fn edit_line<S: 'static>(link: &Link<S>, state: &GanttState, kit: &Ki
         .key(format!("{}/preview", state.key))
         .font(caption(kit))
         .color(color)
-        .truncate()
-        .grow(1.0)
+        .grow(1.0);
+    let said = if kit.touch_controls() {
+        // A finger needs large buttons, which leave no room beside them.
+        said.w_full().wrap()
+    } else {
         // Where the buttons leave less, the line wraps and the text has one of its own.
-        .w(HINT_ROWS * layout.size.row)
-        .max_w_full();
+        said.truncate().min_w(HINT_ROWS * layout.size.row)
+    };
     // A drag keeps the buttons as they were, so that nothing moves under the pointer.
     let held = state.grab.is_some();
     let entries = match state.draft.as_ref().filter(|_| !held) {

@@ -340,6 +340,28 @@ fn tch003_two_fingers_step_the_scale_of_a_plan() {
 }
 
 #[test]
+fn tch003_fingers_that_stop_for_a_moment_keep_what_they_spread() {
+    let mut rt = run(Shown::Gantt);
+    let [x, y] = plan_area(&rt);
+    let mut spread = |apart: f32, phase, time| {
+        for (id, side) in [(1, -0.5), (2, 0.5)] {
+            rt.touch(id, phase, x + side * apart, y, time);
+        }
+        rt.frame(1.0 / 60.0);
+    };
+    spread(80.0, TouchPhase::Started, 0.0);
+    for (step, apart) in [90.0, 100.0, 105.0, 105.0, 105.0, 118.0, 118.0, 132.0, 145.0]
+        .into_iter()
+        .enumerate()
+    {
+        spread(apart, TouchPhase::Moved, 0.02 * (step + 1) as f64);
+    }
+    spread(145.0, TouchPhase::Ended, 0.8);
+    settle(&mut rt);
+    assert_eq!(rt.state.gantt.zoom(), Zoom::Day);
+}
+
+#[test]
 fn tch003_two_fingers_step_the_size_of_a_network() {
     let mut rt = run(Shown::Network);
     let at = middle(rect(&rt, "network/graph"));

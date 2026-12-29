@@ -43,12 +43,13 @@ impl<S: 'static> MobileShell<S> {
     pub(super) fn bar(&mut self, state: &MobileShellState, kit: &Kit, top: f32) -> El {
         let (layout, roles) = (measures(kit), text_roles(kit));
         let messages = kit.ext::<MobileMessages>();
-        let button = |part: &str, icon, name: &str, event: MobileEvent| {
+        let button = |part: &str, icon, name: &str, event: MobileEvent, waits: bool| {
             let report = Rc::clone(&self.report);
             IconButton::new(icon)
                 .variant(IconButtonVariant::Ghost)
                 .help(name.to_owned())
                 .press_on_return(true)
+                .aria_disabled(waits)
                 .on_press(move |s: &mut S, tx: &mut Tx| report(s, event.clone(), tx))
                 .build(kit)
                 .key(format!("{}/{part}", state.key))
@@ -56,11 +57,14 @@ impl<S: 'static> MobileShell<S> {
         };
         let back = self.back.then(|| {
             let sign = &glyphs::CHEVRON_LEFT;
-            button("back", sign, &messages.back, MobileEvent::Back)
+            button("back", sign, &messages.back, MobileEvent::Back, false)
         });
         // Loading again must not depend on a gesture (`MOS-021`).
-        let refresh = (self.refreshing == Some(false))
-            .then(|| button("refresh", &REFRESH, &messages.refresh, MobileEvent::Refresh));
+        // The button stays while it loads, so that the focus stays on it.
+        let refresh = self.refreshing.map(|busy| {
+            let event = MobileEvent::Refresh;
+            button("refresh", &REFRESH, &messages.refresh, event, busy)
+        });
         let title = text(self.title.clone())
             .font(roles.style(roles.h4))
             .color(kit.c.text_base)
