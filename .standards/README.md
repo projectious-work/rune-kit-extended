@@ -65,6 +65,7 @@ standard is listed here.
 | `evidence-led-work.md` | `EVD` |
 | `git-branching-and-releases.md` | `GIT` |
 | `host-gated-release-conformance.md` | `HGC` |
+| `html-result-pages.md` | `HTM` |
 | `human-controlled-host-phase-execution.md` | `HCP` |
 | `iso-27001-control-mapping.md` | `ISO` |
 | `language-guides.md` | `LNG` |

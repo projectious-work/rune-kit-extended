@@ -1,4 +1,4 @@
-//! `token-contract-complete` (`token-contract-and-stories@v1`, `TCS-012`): every public field of a
+//! `token-contract-complete` (`token-contract-and-stories@v2`, `TCS-012`): every public field of a
 //! token group has one row in the token contract, and the contract names no other field. The groups
 //! are the structs named `...Tokens` and every public struct of the design layer.
 

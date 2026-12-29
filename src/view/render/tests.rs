@@ -243,6 +243,7 @@ fn roles_take_the_colors_of_the_kit_and_stay_inside_the_element() {
         let kit = Kit::neutral(dark);
         let paints = Paints::of(&kit);
         let c = &kit.c;
+        let series = kit.ext::<crate::view::tokens::ChartTokens>().series;
         let expected = [
             (PaintRole::Background, c.bg_base),
             (
@@ -251,10 +252,10 @@ fn roles_take_the_colors_of_the_kit_and_stay_inside_the_element() {
             ),
             (PaintRole::Axis, c.icon_faint),
             (PaintRole::Series(0), c.text_accent),
-            (PaintRole::Series(1), c.warning.icon),
-            (PaintRole::Series(2), c.success.icon),
-            (PaintRole::Series(3), c.danger.icon),
-            (PaintRole::Series(4), c.info.icon),
+            (PaintRole::Series(1), series[1]),
+            (PaintRole::Series(2), series[2]),
+            (PaintRole::Series(3), series[3]),
+            (PaintRole::Series(4), series[4]),
             (PaintRole::Series(5), c.text_accent),
             (
                 PaintRole::Area(0),

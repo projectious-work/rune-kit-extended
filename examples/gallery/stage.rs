@@ -6,7 +6,20 @@ use super::pages::{GROUPS, PAGES, Page};
 use super::shell::go;
 use super::{Gallery, plot_view, space};
 use rune::{Color, Cx, El, ScrollSpec, TextStyle, Tx, col, el, icon, row, text};
-use rune_kit::{Button, ButtonVariant, ControlSize, IconButton, IconButtonVariant, Kit, glyphs};
+use rune_kit::{
+    Badge, Button, ButtonVariant, ControlSize, IconButton, IconButtonVariant, Kit, glyphs,
+};
+
+/// The text of the mark (`mark.text`).
+pub const MARK: &str = "Extended";
+
+/// The name of a page for a screen reader, with the mark (`mark.name`).
+pub fn spoken(page: Page) -> String {
+    match page.adds() {
+        Some(_) => format!("{}, {MARK}", page.title()),
+        None => page.title().to_owned(),
+    }
+}
 
 /// A title: the body text, larger.
 fn title(k: &Kit, key: &str, words: &str, scale: f32) -> El {
@@ -21,6 +34,33 @@ fn title(k: &Kit, key: &str, words: &str, scale: f32) -> El {
         .role("heading")
         .font(style)
         .color(k.c.text_base)
+}
+
+/// The mark of what this library adds to Rune (`mark`). `words` is its text, or the short one.
+pub fn mark(k: &Kit, words: &str) -> El {
+    Badge::new(words)
+        .colors(k.c.layer_01, k.c.text_accent, Some(k.c.text_accent))
+        .build(k)
+}
+
+/// The mark with the sentence that says what the page adds.
+fn beyond(k: &Kit, page: Page) -> Option<El> {
+    let words = text(page.adds()?)
+        .font(k.ty.body)
+        .color(k.c.text_base)
+        .wrap()
+        .w(0.0)
+        .grow(1.0)
+        .min_w(0.0);
+    Some(
+        row()
+            .key("adds")
+            .w_full()
+            .gap(space::of(k).related)
+            .center_y()
+            .child(mark(k, MARK))
+            .child(words),
+    )
 }
 
 fn lead(k: &Kit, words: &str) -> El {
@@ -194,7 +234,8 @@ fn component(state: &Gallery, k: &Kit, page: Page) -> El {
         .gap(space::of(k).control)
         .child(trail(k, page, alone.is_some()))
         .child(title(k, "page-title", name, 1.9))
-        .child(lead(k, page.lead()));
+        .child(lead(k, page.lead()))
+        .children(beyond(k, page));
     let body = col().w_full().gap(space::of(k).section).child(head);
     let body = match (alone, page) {
         (Some(example), _) => body.child(frame(k, example.view(state, k))),
@@ -208,9 +249,10 @@ fn tile(k: &Kit, page: Page) -> El {
     let count = examples(page).len();
     let mut head = row()
         .w_full()
+        .gap(space::of(k).related)
         .center_y()
-        .justify_between()
-        .child(icon(page.icon(), space::ICON_TILE).color(k.c.text_base));
+        .child(icon(page.icon(), space::ICON_TILE).color(k.c.text_base))
+        .child(el().grow(1.0));
     if count > 0 {
         let words = if count == 1 {
             "1 example".to_owned()
@@ -219,10 +261,11 @@ fn tile(k: &Kit, page: Page) -> El {
         };
         head = head.child(text(words).font(k.ty.small).color(k.c.text_muted));
     }
+    let head = head.children(page.adds().map(|_| mark(k, MARK)));
     col()
         .key(format!("tile/{}", page.id()))
         .role("link")
-        .label(page.title())
+        .label(spoken(page))
         .focusable(true)
         .press_on_return()
         .w(0.0)
@@ -242,7 +285,7 @@ fn tile(k: &Kit, page: Page) -> El {
                 .single_line(),
         )
         .child(
-            text(page.lead())
+            text(page.adds().unwrap_or(page.lead()))
                 .font(k.ty.small)
                 .color(k.c.text_muted)
                 .wrap(),
@@ -253,10 +296,18 @@ fn tile(k: &Kit, page: Page) -> El {
 fn start(k: &Kit, width: f32) -> El {
     let gap = space::of(k).group;
     let columns = (((width + gap) / (space::TILE + gap)) as usize).clamp(1, 4);
+    let legend = row()
+        .key("legend")
+        .w_full()
+        .gap(space::of(k).related)
+        .center_y()
+        .child(mark(k, MARK))
+        .child(lead(k, "marks what rune-kit-extended adds to Rune."));
     let head = col()
         .w_full()
         .gap(space::of(k).control)
         .child(title(k, "page-title", "rune-kit-extended", 1.9))
+        .child(legend)
         .child(lead(
             k,
             "Components on top of Rune Kit for data, charts, plans and documents, to try by pointer and keyboard.",
@@ -299,6 +350,7 @@ fn slim(k: &Kit, page: Page) -> El {
         .gap(space::of(k).related)
         .center_y()
         .child(title(k, "page-title", page.title(), 1.25).single_line())
+        .children(page.adds().map(|_| mark(k, MARK)))
         .child(
             text(page.lead())
                 .font(k.ty.small)

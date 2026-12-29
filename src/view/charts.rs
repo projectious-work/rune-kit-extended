@@ -36,6 +36,7 @@
 mod chart;
 #[cfg(feature = "charts-financial")]
 mod financial;
+mod head;
 mod link;
 mod parts;
 mod sparkline;
