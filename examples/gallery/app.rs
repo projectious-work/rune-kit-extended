@@ -28,6 +28,7 @@ mod layout;
 mod live_demo;
 mod log;
 mod logs;
+mod maps;
 mod motion;
 mod network;
 mod overview;
@@ -162,6 +163,7 @@ pub struct Gallery {
     shares: Option<shares::Shares>,
     // On the heap: the state of so many charts is large for the stack.
     special: Option<Box<special::Special>>,
+    maps: Option<maps::Maps>,
     inputs: inputs::Inputs,
     entries: entries::Entries,
     diagrams: diagrams::Diagrams,
@@ -229,6 +231,7 @@ impl Gallery {
             totals: pivot::Totals::new(),
             shares: shares::Shares::new(),
             special: special::Special::new().map(Box::new),
+            maps: maps::Maps::new(),
             inputs: inputs::Inputs::new(),
             entries: entries::Entries::new(),
             diagrams: diagrams::Diagrams::new(),

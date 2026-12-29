@@ -221,11 +221,11 @@ pub(super) fn tooltip<S: 'static>(link: &Link<S>, state: &ChartState, kit: &Kit,
 }
 
 /// A line of a tooltip, with the sign of what it speaks of, if it has one.
-pub(super) type Line = (Option<Vec<Primitive>>, String);
+pub(in crate::view) type Line = (Option<Vec<Primitive>>, String);
 
 /// The tooltip of the chart under `key`: a title and lines, where `place` puts a box of its
 /// size. It has no handlers, so it takes no pointer input.
-pub(super) fn card(
+pub(in crate::view) fn card(
     kit: &Kit,
     key: &str,
     title: String,
@@ -290,7 +290,7 @@ pub(super) fn left_of_plot(box_wide: f32, plot_wide: f32, ring: f32) -> f32 {
 
 /// Where a box of `size` goes: right of the place, else left of it, never beyond the box of the
 /// plot.
-pub(super) fn beside(
+pub(in crate::view) fn beside(
     [box_wide, box_high]: [f32; 2],
     plot_wide: f32,
     kit: &Kit,

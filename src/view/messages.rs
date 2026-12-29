@@ -16,6 +16,10 @@ mod set;
 pub use assistant::AssistantMessages;
 #[cfg(feature = "operations")]
 pub use operations::OperationsMessages;
+#[cfg(feature = "maps")]
+mod map;
+#[cfg(feature = "maps")]
+pub use map::MapMessages;
 
 #[cfg(feature = "planning")]
 use crate::model::time::Weekday;

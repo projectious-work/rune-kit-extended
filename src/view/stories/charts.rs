@@ -15,6 +15,8 @@ use crate::view::charts::story_statistical;
 use crate::view::charts::{story_chart, story_live, story_sparklines};
 #[cfg(feature = "charts-network")]
 use crate::view::charts::{story_hierarchy, story_sankey};
+#[cfg(feature = "maps")]
+use crate::view::map::story_map;
 
 fn chart(kit: &Kit) -> El {
     page(kit, story_chart(kit))
@@ -46,7 +48,8 @@ pub(super) fn stories() -> Vec<Story> {
             feature = "charts-financial",
             feature = "charts-network",
             feature = "charts-special",
-            feature = "charts-statistical"
+            feature = "charts-statistical",
+            feature = "maps"
         )),
         allow(unused_mut)
     )]
@@ -109,6 +112,20 @@ pub(super) fn stories() -> Vec<Story> {
     all.extend(network(story));
     #[cfg(feature = "charts-special")]
     all.extend(special(story));
+    #[cfg(feature = "maps")]
+    all.push(Story {
+        variant: "europe",
+        states: &["values", "places", "a connection"],
+        feature: "maps",
+        controls: &["Tab", "Arrow keys", "N", "P", "T"],
+        expected: &[
+            ("application", "Sales by country"),
+            ("button", "Show table"),
+        ],
+        ..story("maps.map.europe", "MapView", |kit| {
+            page(kit, story_map(kit))
+        })
+    });
     all
 }
 

@@ -22,6 +22,8 @@ mod document;
 mod graph;
 #[cfg(feature = "data-grid")]
 mod grid;
+#[cfg(feature = "maps")]
+mod map;
 #[cfg(feature = "patterns")]
 mod patterns;
 #[cfg(any(
@@ -43,9 +45,12 @@ mod planning;
 pub use chart::ChartTokens;
 #[cfg(feature = "special-inputs")]
 pub use codes::CodeTokens;
+#[cfg(feature = "maps")]
+pub(in crate::view) use design::contrast;
 #[cfg(any(
     feature = "charts-network",
     feature = "charts-special",
+    feature = "maps",
     feature = "planning"
 ))]
 pub(in crate::view) use design::overline;
@@ -61,6 +66,8 @@ pub use document::DocumentTokens;
 pub use graph::GraphTokens;
 #[cfg(feature = "data-grid")]
 pub use grid::GridTokens;
+#[cfg(feature = "maps")]
+pub use map::MapTokens;
 #[cfg(feature = "patterns")]
 pub use patterns::PatternTokens;
 #[cfg(any(

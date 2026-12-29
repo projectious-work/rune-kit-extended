@@ -65,6 +65,8 @@ pub enum Page {
     Directions,
     /// A chart from the columns that the user chooses.
     ChartBuilder,
+    /// Maps of the world, of a part of it and of own regions.
+    Maps,
     /// The plan of a project as a Gantt chart.
     Planning,
     /// The same project as a roadmap.
@@ -258,6 +260,7 @@ const GROUPS: [Group; 6] = [
             Page::Scientific,
             Page::Directions,
             Page::ChartBuilder,
+            Page::Maps,
         ],
     },
     Group {
@@ -343,6 +346,7 @@ impl Page {
             Page::Scientific => about("scientific", "Scientific charts", &glyphs::FIT, "Many properties at once, measured fields and thousands of points."),
             Page::Directions => about("directions", "Directions and mixtures", &glyphs::FIT, "Values around a circle, mixtures of three parts and matched loads."),
             Page::ChartBuilder => about("chart-builder", "Chart builder", &glyphs::FIT, "A chart from the columns that you choose."),
+            Page::Maps => about("maps", "Maps", &glyphs::FIT, "Values, places and connections on maps that need no network."),
             Page::Docking => about("docking", "Docking", &shell::INSPECTOR, "Panels in tabs to split, stack, float and move to windows of their own."),
             Page::Documents => about("documents", "Documents", &glyphs::FILE, "A Markdown document with outline, search, charts and plans."),
             Page::Diagrams => about("diagrams", "Diagrams", &glyphs::FILE_CODE, "Mermaid diagrams and a graph of nodes and links to zoom, pan and fit."),
@@ -410,6 +414,7 @@ impl Page {
             Page::Scientific => "Scatter matrix, parallel axes with ranges, contours, spectrogram and hexagons.",
             Page::Directions => "Polar, ternary and Smith charts that can be read by keyboard and as a table.",
             Page::ChartBuilder => "The user builds a chart from the columns of a table, without a formula.",
+            Page::Maps => "Offline maps of countries or of own regions, with colored values, places and connections.",
             Page::Board => "A board of cards with limits, moved by pointer, keys or buttons, where the host decides each move.",
             Page::Network => "The tasks of a plan as a network that shows which of them delay the end.",
             Page::Capacity => "How full the days, weeks and months of people and teams are.",

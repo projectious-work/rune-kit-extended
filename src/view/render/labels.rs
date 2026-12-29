@@ -84,7 +84,8 @@ pub(crate) fn number_text(value: f64) -> String {
 #[cfg(any(
     feature = "charts-financial",
     feature = "charts-network",
-    feature = "charts-statistical"
+    feature = "charts-statistical",
+    feature = "maps"
 ))]
 pub(crate) fn computed_text(value: f64) -> String {
     if value.fract() == 0.0 && value.abs() <= LARGEST_WHOLE {

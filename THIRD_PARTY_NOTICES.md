@@ -32,7 +32,8 @@ and in the crates named here. Some of these crates declare only MIT, so a tool t
 | KaTeX fonts, RaTeX, wasmi | OFL-1.1, MIT, MIT or Apache-2.0 | Rune Kit feature `math` | `rune-kit-core` |
 
 The time zone database in `jiff-tzdb` (features `data-grid`, `charts-core` and `planning`) is in the
-public domain. rune-kit-extended turns none of `embedded-fonts`, `syntax` and `math` on, and `woff2` only with
+public domain. So are the borders and names of countries in the feature `maps`, made with
+[Natural Earth](https://www.naturalearthdata.com/) 5.1.1, which asks for no notice. rune-kit-extended turns none of `embedded-fonts`, `syntax` and `math` on, and `woff2` only with
 `theme-projectious`. Another theme can bring
 fonts and icons of its own; it names their licenses itself.
 
