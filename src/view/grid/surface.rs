@@ -12,6 +12,7 @@ use rune_kit::{
 use super::link::{CellEdit, Link};
 use super::state::{DataGridEvent, DataGridState, Notice};
 use super::totals;
+use crate::model::base::effort::bounded;
 use crate::model::base::{Id, Loadable};
 use crate::model::grid::{CellValue, Editor, PlanRow, ReadLimits, RowSource, WriteOptions};
 use crate::view::messages::{Messages, fill};
@@ -379,10 +380,10 @@ struct Painter<S, R> {
 
 impl<S: 'static, R: RowSource + 'static> Painter<S, R> {
     fn text(&self, column: &Id, value: &CellValue) -> String {
-        match &self.format {
+        bounded(match &self.format {
             Some(format) => format(column, value),
             None => value.to_string(),
-        }
+        })
     }
 
     fn cell(&self, s: &S, line: usize, column: &str) -> Cell {
