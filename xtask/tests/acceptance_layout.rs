@@ -318,6 +318,7 @@ fn manifest_has_dependencies() {
             "miniz_oxide",
             "roxmltree",
             "serde",
+            "serde_json",
             "thiserror"
         ]),
         "expected exactly the dependencies of `manifest`"
