@@ -42,20 +42,20 @@ planning = ["patterns", "dep:jiff", "rune-kit/table"]
 document-view = ["patterns", "rune-kit/markdown"]
 diagrams = ["patterns", "rune-kit/mermaid", "rune-kit/node-graph", "rune-kit/zoom-pan"]
 embeds = ["document-view", "charts-core", "planning"]
-export = []
-charts-special = ["charts-core"]
+export = ["patterns", "dep:miniz_oxide"]
+charts-special = ["charts-statistical"]
 special-inputs = ["patterns", "dep:jiff"]
 mobile = ["patterns", "rune-kit/swipe-row", "rune-kit/wheel-picker"]
 node-editor = ["diagrams", "dep:jiff"]
 maps = ["charts-core"]
 scheduling = ["planning"]
-exchange = ["planning"]
+exchange = ["planning", "export", "dep:roxmltree"]
 print = ["export", "patterns"]
 editors = ["document-view", "rune-kit/code-editor"]
 viewers = ["patterns", "dep:jiff", "rune-kit/media-viewer", "rune-kit/zoom-pan"]
 notices = ["patterns", "dep:jiff"]
 assistant = ["document-view"]
-operations = ["data-grid", "rune-kit/ansi-log"]
+operations = ["patterns"]
 stories = []
 theme-projectious = ["dep:rune-theme-projectious", "rune/woff2"]
 themes = []
@@ -68,6 +68,8 @@ rune-kit = { git = "https://github.com/anomalyco/rune", rev = "6e57ad774e94b3409
 jiff = { version = "1.1", optional = true, default-features = false, features = ["std", "tzdb-bundle-always"] }
 serde = { version = "1", optional = true, features = ["derive"] }
 thiserror = "2"
+miniz_oxide = { version = "0.9", optional = true }
+roxmltree = { version = "0.21", optional = true }
 rune-theme-projectious = { git = "https://github.com/projectious-work/rune-theme-projectious", rev = "7049e5230636a8534384a70d686e9c144ef5b982", optional = true, default-features = false }
 
 [dev-dependencies]
