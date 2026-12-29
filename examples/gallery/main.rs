@@ -46,11 +46,7 @@ fn run(gallery: Gallery, main_start: Instant) -> Result<(), String> {
     spec.min_size = Some(MIN_SIZE);
     spec.poll = Some(app::poll);
     spec.on_key = Some(app::on_key);
-    spec.setup = Some(|state: &mut Gallery, waker| {
-        let diagrams = waker.clone();
-        rune_kit_extended::rune_kit::mermaid::set_web_waker(move || diagrams());
-        state.log().set_waker(waker);
-    });
+    spec.setup = Some(|state: &mut Gallery, waker| state.log().set_waker(waker));
     let gate = FrameGate::new(log.running());
     log.set_gate(gate.clone());
     let frames = log.clone();

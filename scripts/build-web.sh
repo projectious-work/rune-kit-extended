@@ -38,16 +38,6 @@ print(pathlib.Path(rune["manifest_path"]).parents[2] / "scripts" / "web-build.sh
 
 bash "$builder" rune-kit-extended --example gallery --features "$features" --out "$out"
 
-# Rune draws Mermaid diagrams in a browser with a program of its own, which the page loads as mermaid.wasm.
-# Its script builds beside itself, so it runs in a folder of links: nothing is written into Cargo's checkout.
-rune=$(cd -- "$(dirname -- "$builder")/.." && pwd)
-links="target/gallery/mermaid"
-mkdir -p "$links"
-ln -sfn "$rune/scripts" "$links/scripts"
-ln -sfn "$rune/tools" "$links/tools"
-ln -sfn "$rune/crates" "$links/crates"
-bash "$links/scripts/build-mermaid-wasm.sh" --out "$root/$out/mermaid.wasm"
-
 cp examples/gallery/assets/clip.mp4 "$out/clip.mp4"
 # The builder titles the page "Rune".
 sed -i 's|<title>Rune</title>|<title>rune-kit-extended gallery</title>|' "$out/index.html"

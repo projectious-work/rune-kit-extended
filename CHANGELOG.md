@@ -16,7 +16,6 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `scripts/check-licenses.sh` checks the licenses of all dependencies against the company table.
 - The documentation site has the gallery, to try every component in the browser. Its pages link to the matching
   examples.
-- `scripts/build-web.sh` builds Rune's program for Mermaid diagrams too; without it, a browser shows them as text.
 - The browser build of the gallery contains the notices and license texts of all third-party parts.
 - Pivot tables (`data-grid`): a model that totals the host's rows by fields on rows and columns, a view with both
   headers in place, folding, drill into totals and copy, and a field list that works by pointer and keyboard.
