@@ -16,6 +16,7 @@ mod index;
 mod live;
 #[cfg(feature = "charts-network")]
 mod network;
+mod parts;
 mod spark;
 mod spec;
 mod stack;
@@ -42,6 +43,7 @@ pub use network::{
     FlowSizes, HIERARCHY_DEPTH, HIERARCHY_ITEMS, Hierarchy, HierarchyItem, HierarchyNode,
     LinkFacts, NodeBox, NodeFacts, Part, Ribbon, Sector, Tile, flow_layout, sunburst, treemap,
 };
+pub use parts::SharePart;
 pub use spec::{
     AxisKind, AxisSpec, BandSample, Bubble, ChartSpec, Difference, Mark, Reference, Series,
     Stacking,
@@ -63,6 +65,7 @@ pub(crate) use crate::model::plot::{Along, Sample};
 pub(crate) use facts::{Orders, Reach, values_at};
 pub(crate) use frame::{drawn_x, home, layers};
 pub(crate) use index::indexed;
+pub(crate) use parts::{Piece, check as check_parts, pieces, total};
 pub(crate) use spark::sparkline_primitives;
 
 #[cfg(test)]

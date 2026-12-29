@@ -216,6 +216,24 @@ fn series_layer(
     })
 }
 
+/// For each category the lowest and the highest of the shown points, if the chart connects them.
+fn joins(spec: &ChartSpec, hidden: &BTreeSet<Id>) -> Option<Arc<[(f64, f64, f64)]>> {
+    if !spec.is_connected() {
+        return None;
+    }
+    let count = spec.categories()?.len();
+    let mut ends: Vec<Range> = vec![None; count];
+    let shown = spec.all_series().iter().filter(|s| !hidden.contains(&s.id));
+    for sample in shown.flat_map(|s| s.samples.iter()) {
+        if let (Some(y), Some(end)) = (sample.y, ends.get_mut(sample.x as usize)) {
+            add(end, y, spec.y().plot_axis());
+        }
+    }
+    let placed = (0_u32..).zip(ends);
+    let join = placed.filter_map(|(i, end)| end.map(|(a, b)| (f64::from(i) + 0.5, a, b)));
+    Some(join.filter(|(_, a, b)| a < b).collect())
+}
+
 /// The layers of a chart from the bottom up: the references, then the series.
 ///
 /// The caller has checked the description.
@@ -234,11 +252,15 @@ pub(crate) fn layers(spec: &ChartSpec, hidden: &BTreeSet<Id>) -> Result<Vec<Laye
         Layer::reference(r.id.clone(), along, r.from + by, r.to + by)
     });
     let places = Places::of(spec, hidden);
-    let series = spec
-        .all_series()
-        .iter()
-        .enumerate()
-        .map(|(n, s)| series_layer(spec, s, places.get(n), hidden));
+    // The lines between the points of a category lie below all of them.
+    let joins = joins(spec, hidden);
+    let series = spec.all_series().iter().enumerate().map(|(n, s)| {
+        let layer = series_layer(spec, s, places.get(n), hidden)?;
+        Ok(match &joins {
+            Some(joins) if n == 0 => layer.joining(Arc::clone(joins), spec.is_horizontal()),
+            _ => layer,
+        })
+    });
     references.chain(series).collect()
 }
 

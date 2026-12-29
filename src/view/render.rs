@@ -20,6 +20,8 @@ mod paint;
 #[cfg(feature = "planning")]
 mod plan;
 mod surface;
+#[cfg(feature = "charts-core")]
+mod whole;
 
 #[cfg(test)]
 mod tests;
@@ -41,6 +43,10 @@ pub(crate) use network::{Patch, patches, pointed};
 #[cfg(feature = "planning")]
 pub(crate) use plan::{clip, pending_outline, plan_input, plan_picture, scroll_beside};
 pub use surface::{LabelPlace, PlotSurface};
+#[cfg(feature = "charts-statistical")]
+pub(crate) use whole::fills;
+#[cfg(feature = "charts-core")]
+pub(crate) use whole::listening;
 
 /// The element, which draws nothing of its children outside itself, with corners of `radius`.
 #[cfg(any(feature = "charts-core", feature = "planning"))]

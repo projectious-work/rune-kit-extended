@@ -19,6 +19,8 @@ const LEAST_APART: f32 = 3.0;
 /// Half the width of the end of an error bar, and the width of its lines.
 const CAP: f32 = 3.0;
 const WHISKER: f32 = 1.0;
+/// The width of the line between the values at one place.
+const JOIN: f32 = 2.0;
 /// The size of the middle of a bubble, and the width of its outline.
 const MIDDLE: f32 = 3.0;
 const OUTLINE: f32 = 1.5;
@@ -73,6 +75,9 @@ pub(super) struct Extras {
     pub(super) against: Option<Samples>,
     /// The number of the series layer whose color it has instead of its own.
     pub(super) color: Option<usize>,
+    /// Lines below the marks that connect values at one place: the place, the lowest and the
+    /// highest value.
+    pub(super) joins: Option<Arc<[(f64, f64, f64)]>>,
 }
 
 /// Gives what a layer drew the color of another one.
@@ -450,6 +455,21 @@ pub(super) fn push_under(
     p: &Projection,
     out: &mut Vec<Primitive>,
 ) {
+    for &(place, low, high) in layer.extras.joins.iter().flat_map(|j| j.iter()) {
+        let at = |value: f64| {
+            if layer.extras.across {
+                [within(p.px(value), p.width), p.py(place)]
+            } else {
+                [p.px(place), within(p.py(value), p.height)]
+            }
+        };
+        out.push(Primitive::Segment {
+            from: at(low),
+            to: at(high),
+            width: JOIN,
+            role: PaintRole::Axis,
+        });
+    }
     if let (Data::Line(samples), Some(against), Selection::Runs(runs)) =
         (&layer.data, &layer.extras.against, selection)
     {
@@ -567,6 +587,14 @@ impl Layer {
     /// The same layer with an error bar per item, along the x axis if `across`.
     pub(crate) fn with_ranges(mut self, ranges: Arc<[Range]>, across: bool) -> Layer {
         self.extras.ranges = Some(ranges);
+        self.extras.across = across;
+        self
+    }
+
+    /// The same layer above lines that connect values at one place, along the x axis if
+    /// `across`.
+    pub(crate) fn joining(mut self, joins: Arc<[(f64, f64, f64)]>, across: bool) -> Layer {
+        self.extras.joins = Some(joins);
         self.extras.across = across;
         self
     }

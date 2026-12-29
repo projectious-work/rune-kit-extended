@@ -84,6 +84,28 @@ texts! {
     note_added: "Note {number} added",
     /// Said when a note was deleted.
     note_deleted: "Note deleted",
+    /// The small parts of a donut together.
+    donut_rest: "Other",
+    /// What the sum in the middle of a donut is.
+    donut_total: "Total",
+    /// The headers of the table of a donut.
+    donut_part: "Part",
+    /// The value of a part.
+    donut_value: "Value",
+    /// Its share of the whole.
+    donut_share: "Share",
+    /// The description of a donut.
+    donut_summary: "{count} parts, {total} in total. The largest is {largest} with {share}.",
+    /// The description of a donut without a value.
+    donut_empty: "No part has a value.",
+    /// The header of the names in the table of a slope chart.
+    slope_name: "Name",
+    /// The difference of the two values.
+    slope_change: "Change",
+    /// What is said about a line.
+    slope_said: "{name}: {before} to {after}, {change}",
+    /// The description of a slope chart.
+    slope_summary: "{count} lines from {from} to {to}: {up} rise, {down} fall.",
 }
 
 impl KitExt for ChartMessages {

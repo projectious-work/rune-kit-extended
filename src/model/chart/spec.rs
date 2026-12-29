@@ -289,6 +289,7 @@ pub struct ChartSpec {
     references: Vec<Reference>,
     stacking: Stacking,
     horizontal: bool,
+    connected: bool,
     difference: Option<Difference>,
     size_title: String,
 }
@@ -304,6 +305,7 @@ impl ChartSpec {
             references: Vec::new(),
             stacking: Stacking::None,
             horizontal: false,
+            connected: false,
             difference: None,
             size_title: String::new(),
         }
@@ -321,6 +323,14 @@ impl ChartSpec {
     #[must_use]
     pub fn horizontal(mut self) -> ChartSpec {
         self.horizontal = true;
+        self
+    }
+
+    /// Connects the points of each category by a line, so that the eye goes from one value to the
+    /// other (`PTC-020`). Only for categories with nothing but points.
+    #[must_use]
+    pub fn connected(mut self) -> ChartSpec {
+        self.connected = true;
         self
     }
 
@@ -349,6 +359,11 @@ impl ChartSpec {
         self.horizontal
     }
 
+    /// Whether the points of each category are connected.
+    pub fn is_connected(&self) -> bool {
+        self.connected
+    }
+
     /// The lines whose difference is filled.
     pub fn compared(&self) -> Option<&Difference> {
         self.difference.as_ref()
@@ -374,6 +389,7 @@ impl ChartSpec {
         let plain = |s: &Series| s.ranges.is_none() && s.sizes.is_none();
         self.stacking == Stacking::None
             && !self.horizontal
+            && !self.connected
             && self.difference.is_none()
             && self.series.iter().all(plain)
     }
@@ -426,7 +442,9 @@ impl ChartSpec {
     fn check_horizontal(&self) -> Result<(), ModelError> {
         let fits = |s: &Series| matches!(s.mark, Mark::Bars | Mark::Points);
         let ok = self.categories().is_some() && self.series.iter().all(fits);
-        (ok || !self.horizontal)
+        let points = self.categories().is_some()
+            && self.series.iter().all(|s| s.mark == Mark::Points);
+        ((ok || !self.horizontal) && (points || !self.connected))
             .then_some(())
             .ok_or(ModelError::InvalidDomain)
     }

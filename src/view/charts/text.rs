@@ -125,8 +125,7 @@ impl Formats {
             let value = |s: &Series| s.samples.get(at).filter(|s| s.x == x).and_then(|s| s.y);
             if let Some((a, b)) = value(of).zip(value(to)) {
                 let by = a - b;
-                let sign = if by > 0.0 { "+" } else { "" };
-                let value = format!("{sign}{}", computed_text(by));
+                let value = signed_text(by);
                 out.push(fill(&more.difference, &[("value", &value)]));
             }
         }
@@ -259,6 +258,12 @@ fn short_text(value: f64) -> String {
     } else {
         computed_text(value)
     }
+}
+
+/// A computed difference with its sign.
+pub(super) fn signed_text(value: f64) -> String {
+    let sign = if value > 0.0 { "+" } else { "" };
+    format!("{sign}{}", computed_text(value))
 }
 
 /// A number of percent with at most one decimal.
