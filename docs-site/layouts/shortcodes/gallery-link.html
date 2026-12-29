@@ -1,0 +1,4 @@
+{{- /* gallery-link "charts" "Charts": opens a page of the gallery, or the page about the gallery where the site has no build. tests/docs_gallery.rs checks the first argument. */ -}}
+{{- if ne (len .Params) 2 }}{{ errorf "gallery-link needs a page of the gallery and a text: %s" .Position }}{{ end -}}
+<a href="{{ if hugo.Data.gallery }}{{ printf "gallery/app/#%s" (.Get 0) | relURL }}{{ else }}{{ "gallery/" | relURL }}{{ end }}">{{ .Get 1 }}</a>
+{{- /* */ -}}

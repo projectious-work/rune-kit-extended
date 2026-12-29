@@ -7,6 +7,7 @@
 //! | WBX-005, WBX-010 to WBX-014 | `wbx011_*`, `wbx012_*`, `wbx005_*`, `wbx014_*` |
 //! | WBX-020 to WBX-023 | `wbx020_*` to `wbx023_*` |
 //! | WBX-030 to WBX-032 | `wbx031_*` |
+//! | DSH-032, GAL-075 | `dsh032_*`, `gal075_*` |
 
 #![cfg(all(
     feature = "charts-core",
@@ -22,6 +23,7 @@
 #[path = "../examples/gallery/app.rs"]
 mod app;
 
+use std::collections::BTreeSet;
 use std::path::Path;
 
 use app::{Appearance, Gallery};
@@ -523,6 +525,77 @@ fn wbx_pictures_in_light_and_dark_at_both_sizes() {
                     _ => {}
                 }
             }
+        }
+    }
+}
+
+/// `DSH-032` with real views: a grid, charts, a plan and properties look as before when all panels
+/// are back. The plan itself is not maximized here: all its rows fit then, so nothing is left to
+/// scroll, and it comes back at its top.
+#[test]
+fn dsh032_the_workbenches_look_as_before_after_a_panel_was_maximized() {
+    for (bench, board, panels) in [
+        ("analytics", "analytics-board", ["orders", "months"]),
+        ("project", "project-board", ["work", "task"]),
+    ] {
+        let mut rt = open(bench);
+        for panel in panels {
+            let button = format!("{board}/panel/{panel}/maximize");
+            rest(&mut rt);
+            let before = picture(&mut rt, WIDE);
+            click(&mut rt, &button);
+            rest(&mut rt);
+            let filled = picture(&mut rt, WIDE);
+            save(&format!("{bench}-{panel}-maximized"), WIDE, &filled);
+            assert!(filled != before, "{panel}");
+            press(&mut rt, Key::Escape);
+            // The focus is no part of what the panels show.
+            rt.update(|_, tx| tx.blur());
+            settle(&mut rt);
+            rest(&mut rt);
+            let after = picture(&mut rt, WIDE);
+            save(&format!("{bench}-{panel}-after"), WIDE, &after);
+            save(&format!("{bench}-{panel}-before"), WIDE, &before);
+            assert!(after == before, "{bench} {panel}");
+        }
+    }
+}
+
+/// `GAL-075`: on each page with a dashboard, Alt+Enter and Escape reach the dashboard and not the
+/// gallery around it.
+#[test]
+fn gal075_each_dashboard_of_the_gallery_maximizes_a_panel_by_keyboard() {
+    let alt = Mods {
+        alt: true,
+        ..Mods::default()
+    };
+    for bench in ["workbench", "analytics", "project"] {
+        let mut rt = open(bench);
+        let start = format!("{bench}-board/panel/");
+        let handles: BTreeSet<String> = rt
+            .elements()
+            .iter()
+            .filter_map(|e| e.key.as_deref().map(str::to_owned))
+            .filter(|key| key.starts_with(&start) && key.ends_with("/move"))
+            .collect();
+        assert!(handles.len() > 1, "{bench}: {handles:?}");
+        for handle in &handles {
+            // Hidden panels stay in the tree without any room.
+            let shown = |rt: &Rt| {
+                let all = rt.elements();
+                all.iter()
+                    .filter(|e| e.key.as_deref().is_some_and(|key| handles.contains(key)))
+                    .filter(|e| e.rect[2] > 0.0 && e.rect[3] > 0.0)
+                    .count()
+            };
+            focus(&mut rt, handle);
+            key(&mut rt, Key::Enter, alt);
+            rest(&mut rt);
+            assert_eq!(shown(&rt), 0, "{handle}: a filled dashboard has no handles");
+            press(&mut rt, Key::Escape);
+            rest(&mut rt);
+            assert_eq!(shown(&rt), handles.len(), "{handle}");
+            assert!(has(&rt, &format!("page/{bench}")), "the page stays open");
         }
     }
 }

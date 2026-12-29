@@ -6,9 +6,8 @@ icon: player-play
 ---
 
 Version 0.1.0 is the first release, and interfaces can still change. To try the
-library, look at the
-[gallery](https://github.com/projectious-work/rune-kit-extended/blob/main/docs/gallery.md)
-in a desktop browser or on a Mac, or draw a first chart in a program of your own.
+library, open the [gallery](../gallery.md) in a desktop browser, or draw a first chart
+in a program of your own.
 The [roadmap](roadmap.md) shows what comes next.
 
 ## Draw a first chart

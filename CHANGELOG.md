@@ -9,8 +9,18 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - Theme: the feature `theme-projectious` offers the look of projectious.work, with values also for distances, charts and plans.
 - Gallery: a list in the title bar changes the theme, with a search and samples of the colors. It offers the look of
-  projectious.work and all color themes. All of Rune's own standard
-  components are there too, 214 examples on 38 pages.
+  projectious.work and all color themes. All of Rune's own standard components are there too, 214 examples on 38 pages.
+- A dashboard panel can fill the whole dashboard: with the new button in its header, a double click on the header or
+  Alt+Enter. The same ways and Escape bring all panels back, with every divider and scroll position as before.
+  `DashboardState::maximize` does it from the application, and `DashboardEvent::MaximizedChanged` reports it. `Messages`
+  has six more fields for it.
+- `ActionCatalog` and `ActionApproval` let users approve what an AI agent wants to do. The application declares the kinds of
+  action; a proposal with anything else is refused before the user sees it. The list shows every checked value whole, marks
+  hidden characters, and hands out the same values to run. Actions with a warning have to be selected by hand.
+- `VersionHistory` (feature `patterns`) lists the earlier versions of a document or record, compares one with the present
+  version by line and word or by field, and asks before it is restored. The application keeps the versions and restores
+  them. `compare_records` compares two records without a view. `Messages` has new fields that start with `history`.
+- Gallery: the page "Version history" with a made-up document and order.
 - `THIRD_PARTY_NOTICES.md` lists the third-party parts that an application built with this library can contain, and the
   notices that it has to ship.
 - Color themes: 75 well-known ones, such as Tokyo Night, Catppuccin, Gruvbox and Nord, behind the feature `themes`. Each
@@ -18,6 +28,11 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Gallery: every page with components of this library carries the mark "Extended" and a sentence that says what it adds to
   Rune. The search finds these pages by that word.
 - `scripts/check-licenses.sh` checks the licenses of all dependencies against the company table.
+- The documentation site has the gallery, to try every component in the browser. Its pages link to the matching
+  examples.
+- The browser build of the gallery contains the notices and license texts of all third-party parts.
+- `AccessList` and `AccessSummary` (feature `patterns`): what the application can reach, such as folders, services and
+  agents, with a button to end each active access, and one line of it for a status bar.
 - Pivot tables (`data-grid`): a model that totals the host's rows by fields on rows and columns, a view with both
   headers in place, folding, drill into totals and copy, and a field list that works by pointer and keyboard.
 - `Capacity` and `CapacityView` (`planning`): utilization and over-allocation of resources and groups per day, week or

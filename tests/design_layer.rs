@@ -1,4 +1,4 @@
-//! The design layer (`design-layer@v3`) without a window, along the journeys J1 to J4; J5 is in
+//! The design layer (`design-layer@v4`) without a window, along the journeys J1 to J4; J5 is in
 //! `xtask/tests/no_literal_size.rs`.
 
 // Helpers of a test are test code too.
@@ -578,8 +578,9 @@ fn dsl018_the_header_of_a_panel_holds_quiet_buttons_apart_from_its_title() {
         });
         let header = header.unwrap();
         let of = all.iter().filter(|e| e.parent == Some(header));
-        let [handle, title, close] = <[_; 3]>::try_from(of.collect::<Vec<_>>()).unwrap();
+        let [handle, title, maximize, close] = <[_; 4]>::try_from(of.collect::<Vec<_>>()).unwrap();
         assert!(handle.key.as_deref().unwrap().ends_with("/move"));
+        assert!(maximize.key.as_deref().unwrap().ends_with("/maximize"));
         assert!(close.key.as_deref().unwrap().ends_with("/close"));
         let style = title.text_style.as_ref().unwrap();
         assert_eq!(style.size, h5.size);
@@ -589,10 +590,11 @@ fn dsl018_the_header_of_a_panel_holds_quiet_buttons_apart_from_its_title() {
         let near = |a: f32, b: f32| assert!((a - b).abs() < 0.6, "{a} {b}");
         near(handle.rect[0] - box_of[0], space.related);
         near(title.rect[0] - right(handle.rect), space.related);
-        near(close.rect[0] - right(title.rect), space.related);
+        near(maximize.rect[0] - right(title.rect), space.related);
+        near(close.rect[0] - right(maximize.rect), space.related);
         near(right(box_of) - right(close.rect), space.related);
         near(box_of[3] - handle.rect[3], 2.0 * space.control);
-        for button in [handle, close] {
+        for button in [handle, maximize, close] {
             assert!(button.border_color.is_none(), "no edge at rest");
             assert!(button.effective_fill.is_none_or(|c| c.a == 0.0));
             assert!(button.accessible_name.is_some());

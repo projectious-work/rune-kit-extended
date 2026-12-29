@@ -1,4 +1,4 @@
-//! Dashboard layouts (`dashboard-layouts@v1`), without a window.
+//! Dashboard layouts (`dashboard-layouts@v2`), without a window.
 
 // Helpers of a test are test code too.
 #![allow(clippy::unwrap_used)]
@@ -331,6 +331,8 @@ fn j3_panels_are_closed_and_restored() {
     let mut rt = run(app());
     assert!(has(&mut rt, "region", "Revenue"));
     click(&mut rt, "dash/panel/chart/move");
+    // Past the button that maximizes the panel.
+    press(&mut rt, Key::Tab, false);
     press(&mut rt, Key::Tab, false);
     press(&mut rt, Key::Enter, false);
     let events = log(&mut rt);
