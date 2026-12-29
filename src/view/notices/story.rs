@@ -5,6 +5,7 @@ use rune_kit::Kit;
 
 use super::{
     Activity, ActivityHistory, ActivityState, Notice, NoticeCenter, NoticeClock, NoticeLevel,
+    QuickStart, QuickStartTask, TourStep,
 };
 use crate::model::time::{Instant, Zone};
 
@@ -61,3 +62,32 @@ pub(in crate::view) fn story_activity(kit: &Kit) -> El {
     };
     framed(history())
 }
+
+/// The card of the second of four steps, without the window around it.
+pub(in crate::view) fn story_tour(kit: &Kit) -> El {
+    let step = TourStep::new(
+        "Find an order",
+        "Write a name or a number. The list shows what fits while you write.",
+    );
+    super::tour::picture(kit, &step, (1, 4)).w(CARD)
+}
+
+/// Three tasks, one of them done.
+pub(in crate::view) fn story_quick_start(kit: &Kit) -> El {
+    let task = QuickStartTask::new;
+    let tasks = [
+        task("name", "Name your shop", "", "").done(true),
+        task(
+            "goods",
+            "Add your first good",
+            "Customers see it at once.",
+            "Add a good",
+        ),
+        task("team", "Invite your team", "Up to five people.", "Invite"),
+    ];
+    let list = QuickStart::<()>::new("quick-start", "First steps", &tasks);
+    col().w(VIEW[0]).child(list.build(kit))
+}
+
+/// The width of a card, in points.
+const CARD: f32 = 340.0;

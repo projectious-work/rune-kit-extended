@@ -351,13 +351,13 @@ fn cell<S: 'static>(
     if item.hidden > 0 {
         let count = item.hidden.to_string();
         let more = fill(&link.messages.plan_more, &[("count", &count)]);
-        // A day of a phone has room for the number only.
-        let wide = text_width(&more, caption(kit));
-        let more = if wide + 2.0 * layout.space.control > draw.width {
-            format!("+{count}")
-        } else {
-            more
-        };
+        let room = draw.width - 2.0 * layout.space.control;
+        let wraps = text_width(&more, caption(kit)) > room;
+        let mut words = words(kit, more).color(kit.c.text_accent);
+        // A day of a phone has room for the words below each other, where a lane is high enough.
+        if wraps && link.high.lane >= 2.0 * caption(kit).line_height {
+            words = words.max_lines(2).w(room);
+        }
         let open_day = link.clone();
         let top = link.high.title + draw.lanes.saturating_sub(1) as f32 * link.high.lane;
         let mut hidden = row()
@@ -368,7 +368,7 @@ fn cell<S: 'static>(
             .items_center()
             .px(layout.space.control)
             .a11y_hidden()
-            .child(words(kit, more).color(kit.c.text_accent));
+            .child(words);
         hidden = handled(link.live, hidden, |hidden| {
             hidden.on_press(TxHandler::new(move |s: &mut S, tx| {
                 open(&open_day, s, day, false, tx);

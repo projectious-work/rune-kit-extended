@@ -529,10 +529,13 @@ pub(in crate::view) fn measures(kit: &Kit) -> Measures {
 pub(in crate::view) fn segments(kit: &Kit) -> Kit {
     let mut kit = kit.clone();
     let own = kit.metrics.segmented;
-    let mut metrics = own.unwrap_or_else(|| SegmentedMetrics::kit(&kit));
-    let least = measures(&kit).target + 2.0 * metrics.inset;
-    metrics.height = metrics.height.max(least);
-    kit.metrics.segmented = Some(metrics);
+    let own = own.unwrap_or_else(|| SegmentedMetrics::kit(&kit));
+    let target = measures(&kit).target;
+    if target > 0.0 {
+        // The segments stand inside the edge of the control.
+        let height = own.height.max(target + 2.0 * own.inset);
+        kit.metrics.segmented = Some(SegmentedMetrics { height, ..own });
+    }
     kit
 }
 

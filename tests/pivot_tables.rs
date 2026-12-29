@@ -307,6 +307,63 @@ fn j2_fold_by_pointer_and_keyboard_and_move_the_cursor() {
     assert!(taken(&mut rt).is_empty(), "no level above");
 }
 
+/// The pivot alone, whose row fields share a column where the view is narrow.
+fn shared(size: (f32, f32), on: bool) -> Runtime<App> {
+    fn on_view(app: &App, _: &mut Cx<App>) -> El {
+        view_of().shared_rows(true).build(app, &Kit::neutral(false))
+    }
+    fn off_view(app: &App, _: &mut Cx<App>) -> El {
+        view_of().build(app, &Kit::neutral(false))
+    }
+    let view = if on { on_view } else { off_view };
+    let mut rt = Runtime::new(app(), view, size, Env::new(false, 1.0));
+    settle(&mut rt);
+    settle(&mut rt);
+    rt
+}
+
+#[test]
+fn nar008_the_row_fields_share_a_column_in_a_narrow_view_of_a_host_that_asks() {
+    let across = |rt: &Runtime<App>, key: &str| {
+        let [x, _, width, _] = rt.presented(key).unwrap().0;
+        (x, width)
+    };
+    let mut rt = shared((360.0, 600.0), true);
+    let titles = names(&mut rt, "column-header");
+    assert!(titles.contains(&"Region / City".to_owned()), "{titles:?}");
+    let (outer, whole) = across(&rt, "sales/row/0");
+    let (inner, less) = across(&rt, "sales/row/1");
+    assert!(whole < 180.0, "{whole}");
+    assert!(inner > outer && inner - outer < whole / 2.0, "{inner}");
+    assert!((inner + less - outer - whole).abs() < 0.5);
+
+    // Cursor, folding and events are those of the wide table.
+    let steps = |rt: &mut Runtime<App>| {
+        click(rt, "sales/row/0");
+        for key in [Key::Enter, Key::Right, Key::Down, Key::Right, Key::Right] {
+            press(rt, key);
+        }
+        taken(rt)
+    };
+    let events = steps(&mut rt);
+    let mut wide = shared((900.0, 600.0), true);
+    assert_eq!(events, steps(&mut wide));
+    // The value under the cursor stands beside the headers and inside of the view.
+    let (first, _) = across(&rt, "sales/row/0");
+    let focus = rt.state.pivot.cursor().unwrap();
+    assert_eq!(focus.rows.len(), 2);
+    assert!((first - outer).abs() < 0.5, "the headers stay in place");
+
+    // Wide, or without the wish of the host, each field has its column.
+    for mut rt in [wide, shared((360.0, 600.0), false)] {
+        let titles = names(&mut rt, "column-header");
+        assert!(titles.contains(&"City".to_owned()), "{titles:?}");
+        let (outer, _) = across(&rt, "sales/row/0");
+        let (inner, _) = across(&rt, "sales/row/1");
+        assert!(inner - outer > 100.0, "{inner}");
+    }
+}
+
 #[test]
 fn j3_drill_into_a_total_and_a_value() {
     let mut rt = run(app());
