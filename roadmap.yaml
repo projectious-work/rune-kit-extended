@@ -850,6 +850,7 @@ groups:
         status: in_progress
         target: "v0.6.0"
         dependencies: [F-04]
+        specs: ["purposeful-motion@v1"]
       - id: F-119
         title: 3D tools
         summary: Users can move, cut and measure objects and load glTF models that the host provides.
