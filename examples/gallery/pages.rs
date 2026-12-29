@@ -71,6 +71,16 @@ pub enum Page {
     Documents,
     /// Mermaid diagrams and a graph of nodes and links.
     Diagrams,
+    /// JSON as a tree.
+    JsonTree,
+    /// A carousel and the comparison of two images.
+    Images,
+    /// An image to turn, cut and mark.
+    ImageEditing,
+    /// The files of a project.
+    FileManager,
+    /// A document that has pages.
+    Paged,
     /// The values of this build.
     Overview,
     /// The four plot scenes.
@@ -214,6 +224,11 @@ const GROUPS: [Group; 5] = [
             Page::Pivot,
             Page::Documents,
             Page::Diagrams,
+            Page::JsonTree,
+            Page::Images,
+            Page::ImageEditing,
+            Page::FileManager,
+            Page::Paged,
         ],
     },
     Group {
@@ -308,6 +323,11 @@ impl Page {
             Page::Shares => about("shares", "Shares and flows", &glyphs::FIT, "What a whole is made of, and where it flows."),
             Page::Documents => about("documents", "Documents", &glyphs::FILE, "A Markdown document with outline, search, charts and plans."),
             Page::Diagrams => about("diagrams", "Diagrams", &glyphs::FILE_CODE, "Mermaid diagrams and a graph of nodes and links to zoom, pan and fit."),
+            Page::JsonTree => about("json-tree", "Structured data", &glyphs::FILE_CODE, "JSON as a tree to fold, search and copy from."),
+            Page::Images => about("images", "Images", &glyphs::FILE_IMAGE, "Pictures one after the other, and two over each other to compare."),
+            Page::ImageEditing => about("image-editing", "Image editing", &glyphs::FILE_IMAGE, "A picture to turn, cut and mark before it is sent on."),
+            Page::FileManager => about("file-manager", "File manager", &glyphs::FOLDER_OPEN, "Files and folders to open, rename, move and delete."),
+            Page::Paged => about("page-view", "Paged documents", &glyphs::FILE_TEXT, "A PDF or a converted office document, page by page or as text."),
             Page::Overview => about("overview", "Build and computer", &glyphs::INFO, "What this build is and how it draws."),
             Page::Plot => about("plot", "Plot trial", &glyphs::FILE_CODE, "Four plot scenes to zoom, pan and drag."),
             Page::Video => about("video", "Video", &glyphs::TRIANGLE_RIGHT, "A short clip without sound."),
@@ -366,6 +386,11 @@ impl Page {
             Page::Board => "A board of cards with limits, moved by pointer, keys or buttons, where the host decides each move.",
             Page::Network => "The tasks of a plan as a network that shows which of them delay the end.",
             Page::Capacity => "How full the days, weeks and months of people and teams are.",
+            Page::JsonTree => "A tree of JSON that keeps every number as it was written and draws only the rows in view.",
+            Page::Images => "A carousel that takes touch and keys, and a line between two pictures.",
+            Page::ImageEditing => "Turning, cutting and marking a picture; what is covered is gone in the new one.",
+            Page::FileManager => "Rows or tiles with a path, several chosen entries, and changes that the host decides.",
+            Page::Paged => "Pages that the host draws when they come into view, with search, zoom, parts and the text for screen readers.",
             Page::Start | Page::Overview | Page::Plot | Page::Video | Page::Standard(_) | Page::Planned(_) => return None,
         })
     }
@@ -399,6 +424,10 @@ impl Page {
                 | Page::Capacity
                 | Page::Pivot
                 | Page::Documents
+                | Page::JsonTree
+                | Page::ImageEditing
+                | Page::FileManager
+                | Page::Paged
         )
     }
 

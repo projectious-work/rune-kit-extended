@@ -18,6 +18,7 @@ mod data;
 mod dates;
 mod delivery;
 mod diagrams;
+mod file_manager;
 mod inputs;
 mod inspector;
 mod kit;
@@ -48,6 +49,7 @@ mod themes;
 mod versions;
 mod video;
 mod video_view;
+mod viewers;
 #[cfg(target_arch = "wasm32")]
 mod web;
 mod workbench;
@@ -137,6 +139,8 @@ pub struct Gallery {
     parts: parts::Parts,
     patterns: patterns::Patterns,
     versions: versions::Versions,
+    viewers: viewers::Viewers,
+    file_manager: file_manager::Files,
     charts: Option<charts::Charts>,
     /// The samples of the sparklines, with what was read from them.
     sparklines: [SparklineData; 4],
@@ -197,6 +201,8 @@ impl Gallery {
             parts: parts::Parts::new(),
             patterns: patterns::Patterns::new(),
             versions: versions::Versions::new(),
+            viewers: viewers::Viewers::new(),
+            file_manager: file_manager::Files::new(),
             charts: charts::Charts::new(),
             sparklines: charts::sparkline_data(),
             live: live_demo::LiveDemo::new().ok(),
@@ -819,6 +825,7 @@ pub fn view(state: &Gallery, cx: &mut Cx<Gallery>) -> El {
         .child(probe)
         .children(patterns::palette(state, &k))
         .children(versions::question(state, &k))
+        .children(file_manager::question(state, &k))
         .children(benches::palette(state, &k));
     rune_kit::root(window, standard_components::layers(state, &k))
 }

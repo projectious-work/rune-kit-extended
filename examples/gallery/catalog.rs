@@ -6,7 +6,7 @@ use rune_kit_extended::rune_kit::{Callout, Kit};
 use super::pages::Page;
 use super::{
     Gallery, access, approval, charts, delivery, diagrams, inputs, inspector, live_demo, overview,
-    patterns, shares, statistics, versions, video_view,
+    patterns, shares, statistics, versions, video_view, viewers,
 };
 
 /// One example of a page.
@@ -122,6 +122,10 @@ const STATISTICAL: &[Example] = &[
     example("waterfall", "Waterfall", chart!(statistics::chart::<3>)),
     example("pareto", "Pareto", chart!(statistics::chart::<4>)),
 ];
+const IMAGES: &[Example] = &[
+    example("carousel", "Carousel", viewers::carousel),
+    example("compare", "Before and after", viewers::compare),
+];
 const OVERVIEW: &[Example] = &[example("values", "Values", |s, k| {
     overview::values(k, s.drawing.get())
 })];
@@ -145,6 +149,7 @@ pub fn examples(page: Page) -> &'static [Example] {
         Page::Delivery => DELIVERY,
         Page::Shares => SHARES,
         Page::Diagrams => DIAGRAMS,
+        Page::Images => IMAGES,
         Page::Overview => OVERVIEW,
         Page::Video => VIDEO,
         Page::Standard(page) => page.examples,

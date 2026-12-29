@@ -1,0 +1,503 @@
+//! The pages `json-tree`, `images`, `image-editing` and `page-view`. The gallery is the host: it
+//! draws the pictures and the pages of a made-up offer from the vector files in `assets`, as an
+//! application does with a library for PDF, and makes the edited image.
+
+use std::cell::LazyCell;
+
+use rune::{El, Pixels, SvgRasterOptions, col, svg_rgba_with_options};
+use rune_kit_extended::model::base::{Loadable, ModelError, RequestId};
+use rune_kit_extended::model::viewers::{
+    ImageEdits, JsonDocument, JsonError, JsonLimits, PageDocument, PageMatch, PagePart, PageSize,
+    RasterImage,
+};
+use rune_kit_extended::rune_kit::{Callout, Kit, SegmentedControl};
+use rune_kit_extended::view::viewers::{
+    Carousel, CarouselState, CompareState, ImageCompare, ImageEditor, ImageEditorEvent,
+    ImageEditorState, JsonTreeState, JsonTreeView, MediaItem, PageContent, PageView, PageViewEvent,
+    PageViewState,
+};
+
+use super::patterns::{button, words};
+use super::{Gallery, layout, space};
+
+const BEFORE: &[u8] = include_bytes!("assets/house-before.svg");
+const AFTER: &[u8] = include_bytes!("assets/house-after.svg");
+const HALL: &[u8] = include_bytes!("assets/house-hall.svg");
+const GARDEN: &[u8] = include_bytes!("assets/house-garden.svg");
+/// The pages of the offer, and the size and the words of each with their places in points.
+const PAGES: [&[u8]; 4] = [
+    include_bytes!("assets/offer-1.svgz"),
+    include_bytes!("assets/offer-2.svgz"),
+    include_bytes!("assets/offer-3.svgz"),
+    include_bytes!("assets/offer-4.svgz"),
+];
+const WORDS: &str = include_str!("assets/offer.txt");
+const ORDER: &str = include_str!("assets/order.json");
+
+/// The longer side of the pictures, and the most pixels of the longer side of a page.
+const PICTURE: u32 = 960;
+const PAGE: f32 = 4_096.0;
+
+/// The width of the choice at the top of a page: three names have room on a phone.
+const CHOICE: f32 = 340.0;
+
+/// The names of the data that the page `json-tree` can show.
+const DATA: [(&str, &str); 3] = [
+    ("order", "An order"),
+    ("log", "20,000 entries"),
+    ("broken", "Broken text"),
+];
+/// The names of the documents of the page `page-view`.
+const DOCUMENTS: [(&str, &str); 2] = [("pdf", "Offer.pdf"), ("office", "Offer.docx")];
+
+fn drawn(svg: &[u8], side: u32) -> Option<(u32, u32, Vec<u8>)> {
+    svg_rgba_with_options(svg, &SvgRasterOptions::new(side)).ok()
+}
+
+/// A picture with its words, or the reason why it is missing.
+fn item(id: &str, alt: &str, svg: &[u8]) -> MediaItem {
+    let item = MediaItem::new(id, alt);
+    match drawn(svg, PICTURE) {
+        Some((w, h, rgba)) => item.image(Pixels::from_rgba(w, h, rgba)),
+        None => item.failed("The picture cannot be drawn."),
+    }
+}
+
+/// The pictures of the house. They are drawn when the first page needs them.
+struct Pictures {
+    tour: Vec<MediaItem>,
+    small: Vec<(&'static str, Pixels)>,
+}
+
+impl Pictures {
+    fn new() -> Pictures {
+        let tour = vec![
+            item("after", "A white house with a red roof and flowers", AFTER)
+                .caption("The front after the repair"),
+            item("hall", "A hall with a blue door and a lamp", HALL)
+                .caption("The hall, with the old floor"),
+            item("garden", "A garden with a fence and an apple tree", GARDEN)
+                .caption("The garden behind the house"),
+            MediaItem::new("cellar", "The cellar").failed("The file is damaged."),
+        ];
+        let files = [
+            ("before", BEFORE),
+            ("after", AFTER),
+            ("hall", HALL),
+            ("garden", GARDEN),
+        ];
+        let small = files.into_iter().filter_map(|(id, svg)| {
+            let (w, h, rgba) = drawn(svg, 320)?;
+            Some((id, Pixels::from_rgba(w, h, rgba)))
+        });
+        Pictures {
+            tour,
+            small: small.collect(),
+        }
+    }
+}
+
+/// The two pictures of the comparison.
+fn fronts() -> [MediaItem; 2] {
+    [
+        item(
+            "front-before",
+            "The front with cracks and a gray wall",
+            BEFORE,
+        )
+        .caption("May"),
+        item(
+            "front-after",
+            "The front with a white wall and flowers",
+            AFTER,
+        )
+        .caption("July"),
+    ]
+}
+
+/// The photo of the page `image-editing`.
+struct Photo {
+    original: RasterImage,
+    /// What the user saved, for the size in the status line.
+    saved: Option<(u32, u32)>,
+    editor: ImageEditorState,
+}
+
+impl Photo {
+    fn new() -> Photo {
+        let drawn = drawn(BEFORE, PICTURE);
+        let photo = drawn.and_then(|(w, h, rgba)| RasterImage::new(w, h, rgba).ok());
+        // One white pixel stands for a picture that cannot be drawn.
+        let white = || RasterImage::new(1, 1, vec![255; 4]);
+        let photo = photo.map_or_else(white, Ok);
+        let original = photo.unwrap_or_else(|_| unreachable!());
+        Photo {
+            editor: ImageEditorState::new(&original),
+            original,
+            saved: None,
+        }
+    }
+
+    fn event(&mut self, event: ImageEditorEvent) {
+        match event {
+            ImageEditorEvent::Saved(edits) => {
+                let image = edits.apply(&self.original);
+                self.saved = Some(image.size());
+                // The user goes on with the new image.
+                self.editor = ImageEditorState::new(&image);
+                self.original = image;
+            }
+            ImageEditorEvent::Cancelled => {
+                self.editor = ImageEditorState::with_edits(&self.original, ImageEdits::default());
+            }
+            _ => {}
+        }
+    }
+
+    fn said(&self) -> String {
+        match self.saved {
+            Some((w, h)) => format!("Saved a new image of {w} × {h} pixels"),
+            None => "Nothing saved yet".into(),
+        }
+    }
+}
+
+/// A word of the offer: its page, its place in points and its text.
+struct Word {
+    page: usize,
+    area: [f32; 4],
+    text: &'static str,
+}
+
+/// The sizes of the pages and the words from `assets/offer.txt`.
+fn offer() -> (Vec<PageSize>, Vec<Word>) {
+    let (mut sizes, mut words) = (Vec::new(), Vec::new());
+    for line in WORDS.lines() {
+        let mut parts = line.splitn(5, ' ');
+        let mut number = || parts.next().and_then(|n| n.parse::<f32>().ok());
+        match (number(), number(), number(), number()) {
+            (Some(x), Some(y), Some(w), Some(h)) => words.push(Word {
+                page: sizes.len().saturating_sub(1),
+                area: [x, y, w, h],
+                text: parts.next().unwrap_or(""),
+            }),
+            // The first word of such a line is `page`.
+            (None, Some(w), Some(h), None) => sizes.push(PageSize::new(w, h)),
+            _ => {}
+        }
+    }
+    (sizes, words)
+}
+
+/// The offer of a made-up roofer, once as a PDF and once as a converted office document.
+struct Offer {
+    words: Vec<Word>,
+    office: bool,
+    state: PageViewState,
+}
+
+fn opened(sizes: Vec<PageSize>) -> Result<PageViewState, ModelError> {
+    let parts = [
+        ("Letter", 0),
+        ("Drawing", 1),
+        ("Prices", 2),
+        ("Promises", 3),
+    ];
+    let parts = parts.map(|(name, first)| PagePart {
+        name: name.into(),
+        first,
+    });
+    PageDocument::new(sizes)?
+        .with_parts(parts.into())
+        .map(PageViewState::new)
+}
+
+impl Offer {
+    fn new(office: bool) -> Offer {
+        let (sizes, words) = offer();
+        Offer {
+            words,
+            office,
+            // The file is part of the gallery, and a test reads it.
+            state: opened(sizes).unwrap_or_else(|_| unreachable!()),
+        }
+    }
+
+    /// The text of a page: a line for each line of the page.
+    fn text(&self, page: usize) -> String {
+        let mut text = String::new();
+        let mut last = f32::MIN;
+        for word in self.words.iter().filter(|w| w.page == page) {
+            let bottom = word.area[1] + word.area[3];
+            if !text.is_empty() {
+                text.push(if (bottom - last).abs() > 6.0 {
+                    '\n'
+                } else {
+                    ' '
+                });
+            }
+            text.push_str(word.text);
+            last = bottom;
+        }
+        text
+    }
+
+    fn content(&self, page: usize, scale: f32) -> Loadable<PageContent> {
+        let size = &self.state.document().pages()[page];
+        let side = (size.width.max(size.height) * scale).ceil().min(PAGE);
+        match PAGES.get(page).and_then(|svg| drawn(svg, side as u32)) {
+            Some((w, h, mut rgba)) => {
+                // The files hold no paper.
+                for pixel in rgba.as_chunks_mut::<4>().0 {
+                    let alpha = u16::from(pixel[3]);
+                    for part in &mut pixel[..3] {
+                        let mixed = (u16::from(*part) * alpha + 255 * (255 - alpha)) / 255;
+                        *part = u8::try_from(mixed).unwrap_or(255);
+                    }
+                    pixel[3] = 255;
+                }
+                let picture = Pixels::from_rgba(w, h, rgba);
+                Loadable::Ready(PageContent::new(picture, self.text(page)))
+            }
+            None => Loadable::Failed("The page cannot be drawn.".into()),
+        }
+    }
+
+    fn search(&mut self, request: RequestId, text: &str) {
+        let text = text.to_lowercase();
+        let pages = self.state.document().pages();
+        let found = self
+            .words
+            .iter()
+            .filter(|w| w.text.to_lowercase().contains(&text));
+        let matches = found.map(|word| {
+            let (size, [x, y, w, h]) = (&pages[word.page], word.area);
+            PageMatch {
+                page: word.page,
+                area: [
+                    x / size.width,
+                    y / size.height,
+                    w / size.width,
+                    h / size.height,
+                ],
+            }
+        });
+        let matches = matches.collect();
+        let _ = self.state.set_matches(request, matches);
+    }
+
+    fn event(&mut self, event: PageViewEvent) {
+        match event {
+            PageViewEvent::PagesNeeded {
+                request,
+                pages,
+                scale,
+            } => {
+                for page in pages {
+                    let content = self.content(page, scale);
+                    let _ = self.state.set_page(request, page, content);
+                }
+            }
+            PageViewEvent::Search { request, text } => self.search(request, &text),
+            _ => {}
+        }
+    }
+}
+
+/// The data that the page `json-tree` shows, with the reason if they are no JSON.
+struct Data {
+    shown: usize,
+    tree: Result<JsonTreeState, JsonError>,
+}
+
+impl Data {
+    fn new(shown: usize) -> Data {
+        let text = match shown {
+            0 => ORDER.to_owned(),
+            1 => {
+                let entry = |i: u32| {
+                    let level = ["info", "info", "warning", "info", "error"][i as usize % 5];
+                    format!(
+                        "{{\"id\": {i}, \"level\": \"{level}\", \"seconds\": {}}}",
+                        i % 97
+                    )
+                };
+                let entries: Vec<String> = (1..=20_000).map(entry).collect();
+                format!("[{}]", entries.join(",\n"))
+            }
+            // The end is missing, as after a broken connection.
+            _ => ORDER.chars().take(300).collect(),
+        };
+        let mut tree = JsonDocument::parse(text, &JsonLimits::default()).map(JsonTreeState::new);
+        if let (0, Ok(tree)) = (shown, &mut tree) {
+            tree.tree_mut().open_levels(2);
+        }
+        Data { shown, tree }
+    }
+}
+
+/// The state of the four pages.
+pub struct Viewers {
+    pictures: LazyCell<Pictures>,
+    fronts: LazyCell<[MediaItem; 2]>,
+    shown: CarouselState,
+    divider: CompareState,
+    photo: LazyCell<Photo>,
+    offer: Offer,
+    data: Data,
+}
+
+impl Viewers {
+    pub fn new() -> Viewers {
+        Viewers {
+            pictures: LazyCell::new(Pictures::new),
+            fronts: LazyCell::new(fronts),
+            shown: CarouselState::default(),
+            divider: CompareState::default(),
+            photo: LazyCell::new(Photo::new),
+            offer: Offer::new(false),
+            data: Data::new(0),
+        }
+    }
+
+    /// The small picture of a file of the page `file-manager`.
+    pub fn picture(&self, file: &str) -> Option<&Pixels> {
+        let found = self.pictures.small.iter().find(|(id, _)| *id == file);
+        found.map(|(_, picture)| picture)
+    }
+}
+
+/// A choice between the named things of a page.
+fn choice(
+    k: &Kit,
+    key: &'static str,
+    label: &str,
+    names: &[(&str, &str)],
+    chosen: usize,
+    pick: fn(&mut Gallery, usize),
+) -> El {
+    let titles: Vec<&str> = names.iter().map(|(_, title)| *title).collect();
+    let mut control = SegmentedControl::new(&titles, Some(chosen))
+        .label(label)
+        .key(key)
+        .width(Some(CHOICE));
+    for (i, (id, _)) in names.iter().enumerate() {
+        control = control.segment_key(i, format!("{key}/{id}"));
+    }
+    control
+        .on_pick(move |s: &mut Gallery, i, _| pick(s, i))
+        .build(k)
+}
+
+/// The page `json-tree`.
+pub fn json_page(state: &Gallery, k: &Kit) -> El {
+    let data = &state.viewers.data;
+    let choice = choice(k, "json-data", "Data", &DATA, data.shown, |s, i| {
+        s.viewers.data = Data::new(i);
+    });
+    // The accessors run only while the text could be read.
+    let main = match &data.tree {
+        Ok(_) => JsonTreeView::new(
+            "json",
+            DATA[data.shown].1,
+            |s: &Gallery| {
+                let own = s.viewers.data.tree.as_ref();
+                own.unwrap_or_else(|_| unreachable!())
+            },
+            |s: &mut Gallery| {
+                let own = s.viewers.data.tree.as_mut();
+                own.unwrap_or_else(|_| unreachable!())
+            },
+        )
+        .build(state, k),
+        Err(error) => col().w_full().child(
+            Callout::danger()
+                .title("The text is no JSON")
+                .description(format!("{error}."))
+                .build(k),
+        ),
+    };
+    layout::work(k, Some(layout::controls(k, [choice])), main, None)
+}
+
+/// The example `carousel`.
+pub fn carousel(state: &Gallery, k: &Kit) -> El {
+    let lead = "Pictures of a made-up house. The last file is damaged on purpose.";
+    let carousel = Carousel::new(
+        "carousel",
+        "The house",
+        |s: &Gallery| &s.viewers.shown,
+        |s: &mut Gallery| &mut s.viewers.shown,
+        |s: &Gallery| &s.viewers.pictures.tour,
+    );
+    section(k, lead, carousel.build(state, k))
+}
+
+/// The example `compare`.
+pub fn compare(state: &Gallery, k: &Kit) -> El {
+    let lead =
+        "The front before and after the repair. Drag the line, or move it with the arrow keys.";
+    let [before, after] = (*state.viewers.fronts).clone();
+    let compare = ImageCompare::new(
+        "compare",
+        before,
+        after,
+        |s: &Gallery| &s.viewers.divider,
+        |s: &mut Gallery| &mut s.viewers.divider,
+    );
+    section(k, lead, compare.build(state, k))
+}
+
+fn section(k: &Kit, lead: &str, body: El) -> El {
+    col()
+        .w_full()
+        .gap(space::of(k).group)
+        .child(words(k, lead))
+        .child(body)
+}
+
+/// The page `image-editing`.
+pub fn editor_page(state: &Gallery, k: &Kit) -> El {
+    let photo = &state.viewers.photo;
+    let items = [
+        button(k, "photo-original", "Start over", |s| {
+            s.viewers.photo = LazyCell::new(Photo::new);
+        }),
+        layout::status(k, "photo/said", &photo.said()),
+    ];
+    let editor = ImageEditor::new(
+        "photo",
+        "The front in May",
+        |s: &Gallery| &s.viewers.photo.editor,
+        |s: &mut Gallery| &mut s.viewers.photo.editor,
+    )
+    .on_event(|s, event, _| s.viewers.photo.event(event));
+    let main = editor.build(state, k);
+    layout::work(k, Some(layout::controls(k, items)), main, None)
+}
+
+/// The page `page-view`.
+pub fn offer_page(state: &Gallery, k: &Kit) -> El {
+    let offer = &state.viewers.offer;
+    let chosen = usize::from(offer.office);
+    let choice = choice(k, "offer-file", "File", &DOCUMENTS, chosen, |s, i| {
+        s.viewers.offer = Offer::new(i == 1);
+    });
+    let view = PageView::new(
+        "offer",
+        DOCUMENTS[chosen].1,
+        |s: &Gallery| &s.viewers.offer.state,
+        |s: &mut Gallery| &mut s.viewers.offer.state,
+    )
+    .on_event(|s, event, _| s.viewers.offer.event(event))
+    .searches();
+    let view = if offer.office {
+        view.notice(
+            "Converted by the application. Lines may break in other places than in the original.",
+        )
+    } else {
+        view
+    };
+    let main = view.build(state, k);
+    layout::work(k, Some(layout::controls(k, [choice])), main, None)
+}

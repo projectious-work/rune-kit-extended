@@ -371,6 +371,10 @@ fn whole(state: &Gallery, cx: &mut Cx<Gallery>, k: &Kit, page: Page) -> El {
         Page::Network => super::network::page(state, k),
         Page::Capacity => super::workload::page(state, k),
         Page::Pivot => super::pivot::page(state, k),
+        Page::JsonTree => super::viewers::json_page(state, k),
+        Page::ImageEditing => super::viewers::editor_page(state, k),
+        Page::FileManager => super::file_manager::page(state, k),
+        Page::Paged => super::viewers::offer_page(state, k),
         _ => super::planning::page(state, k),
     }
 }
