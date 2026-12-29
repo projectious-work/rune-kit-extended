@@ -11,7 +11,7 @@ use crate::model::base::Id;
 use crate::view::messages::{Messages, fill};
 
 /// Four corners that point inwards: the panel gives the space back.
-static SHOW_ALL: Icon = Icon {
+pub(super) static SHOW_ALL: Icon = Icon {
     name: "dashboard-show-all",
     view: 16.0,
     body: r#"<path d="M6 2.5V6H2.5M10 2.5V6H13.5M13.5 10H10V13.5M2.5 10H6V13.5" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" fill="none"/>"#,

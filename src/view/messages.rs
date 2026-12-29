@@ -8,6 +8,11 @@ use rune_kit::{Kit, KitExt};
 #[cfg(feature = "planning")]
 use crate::model::time::Weekday;
 
+#[cfg(feature = "workbench")]
+mod workbench;
+#[cfg(feature = "workbench")]
+pub use workbench::WorkbenchMessages;
+
 /// Makes [`Messages`] from a table: the description of each text, its field and its English
 /// default stand together, so that none can be forgotten.
 macro_rules! messages {
