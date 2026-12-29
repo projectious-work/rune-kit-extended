@@ -13,7 +13,7 @@ use crate::view::messages::{InputMessages, Messages, fill};
 use crate::view::tokens::{caption, measures, text_roles};
 
 /// How many fields of the least width stand beside each other in the width of reading text.
-const FIELDS_ACROSS: f32 = 3.0;
+const FIELDS_ACROSS: f32 = 4.0;
 
 /// What a button of a group does.
 pub(super) struct Act {

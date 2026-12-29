@@ -18,6 +18,7 @@ mod data;
 mod dates;
 mod delivery;
 mod diagrams;
+mod entries;
 mod inputs;
 mod inspector;
 mod kit;
@@ -148,6 +149,7 @@ pub struct Gallery {
     totals: Option<pivot::Totals>,
     shares: Option<shares::Shares>,
     inputs: inputs::Inputs,
+    entries: entries::Entries,
     diagrams: diagrams::Diagrams,
     planning: planning::Planning,
     workbench: Option<Workbench>,
@@ -208,6 +210,7 @@ impl Gallery {
             totals: pivot::Totals::new(),
             shares: shares::Shares::new(),
             inputs: inputs::Inputs::new(),
+            entries: entries::Entries::new(),
             diagrams: diagrams::Diagrams::new(),
             workbench: Workbench::new(),
             benches,

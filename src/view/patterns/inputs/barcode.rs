@@ -27,7 +27,7 @@ const BARS: f32 = 0.35;
 pub struct Barcode<'a> {
     label: String,
     code: &'a BarcodeModules,
-    module: f32,
+    module: Option<f32>,
     text: bool,
 }
 
@@ -38,15 +38,17 @@ impl<'a> Barcode<'a> {
         Barcode {
             label: label.into(),
             code,
-            module: if bars { MODULE.1 } else { MODULE.0 },
+            module: None,
             text: bars,
         }
     }
 
-    /// The width of a module in points. Whole numbers give the sharpest edges.
+    /// The width of a module in points. Whole numbers give the sharpest edges. Without it the
+    /// modules are 4 points wide in a square code and 2 in bars, and narrower where the window has
+    /// no room for that.
     pub fn module(mut self, points: f32) -> Self {
         if points.is_finite() {
-            self.module = points.max(1.0);
+            self.module = Some(points.max(1.0));
         }
         self
     }
@@ -60,12 +62,13 @@ impl<'a> Barcode<'a> {
     /// The element, as large as its modules and the quiet zone around them.
     pub fn build(self, kit: &Kit) -> El {
         let tokens = kit.ext::<CodeTokens>();
-        let quiet = self.code.quiet_zone() as f32 * self.module;
-        let width = self.code.width() as f32 * self.module;
+        let module = self.module.unwrap_or_else(|| fitting(kit, self.code));
+        let quiet = self.code.quiet_zone() as f32 * module;
+        let width = self.code.width() as f32 * module;
         let height = if self.code.height() == 1 {
             (width * BARS).round()
         } else {
-            self.code.height() as f32 * self.module
+            self.code.height() as f32 * module
         };
         let rects = self.code.rects();
         let drawn = modules(rects, self.code.width(), self.code.height(), tokens.ink);
@@ -83,10 +86,28 @@ impl<'a> Barcode<'a> {
                 text(self.code.text().to_owned())
                     .font(kit.ty.mono)
                     .color(tokens.ink)
-                    .wrap()
+                    .w_full()
+                    .min_w(0.0)
+                    .align(rune::Align::Center)
+                    .wrap_anywhere()
                     .a11y_hidden(),
             );
         }
         out
     }
+}
+
+/// The usual width of a module, in steps of half a point less where the window is too narrow, and
+/// never below one point.
+fn fitting(kit: &Kit, code: &BarcodeModules) -> f32 {
+    let usual = if code.height() == 1 {
+        MODULE.1
+    } else {
+        MODULE.0
+    };
+    let window = rune::memo::window_size().map_or(f32::INFINITY, |(width, _)| width);
+    let room = window - 2.0 * measures(kit).size.gutter;
+    let count = code.width() + 2 * code.quiet_zone();
+    let fits = (room / count as f32 * 2.0).floor() / 2.0;
+    fits.clamp(1.0, usual)
 }

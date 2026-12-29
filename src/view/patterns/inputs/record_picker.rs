@@ -471,7 +471,7 @@ impl<'a> RecordPicker<'a> {
             .padding(layout.space.related);
         body = body.child(input.key(format!("{}/search", parts.key)));
         if !stacked {
-            body = body.child(headings(kit, self.list));
+            body = body.child(headings(kit, self.list).pt(measures(kit).space.control));
         }
         body = body.child(self.records(kit, texts, parts, wire, &found, active, line));
         let counts = [
