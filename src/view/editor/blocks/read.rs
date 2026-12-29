@@ -1,0 +1,329 @@
+//! Reads Markdown as a document of blocks, with Rune's own reader (`RKA-042`).
+
+use std::ops::Range;
+
+use rune_markdown::{Alignment, CodeBlockKind, Event, Options, Parser, Tag, TagEnd};
+
+use crate::model::base::Id;
+use crate::model::editor::{
+    BlockDocument, BlockKind, BlockTable, CellAlign, DEEPEST, MENTION, RichText, StyledRange,
+    TextStyle,
+};
+
+/// A document of blocks that was read from Markdown.
+#[derive(Clone, Debug)]
+pub struct ReadBlocks {
+    /// The document.
+    pub document: BlockDocument,
+    /// Whether the Markdown held something that blocks cannot say, such as a list within a quote,
+    /// raw HTML or a footnote. Its words are kept, but not all of its structure.
+    pub simplified: bool,
+}
+
+/// Reads Markdown as blocks. A link whose address begins with `mention:` is a mention.
+pub fn read_blocks(markdown: &str) -> ReadBlocks {
+    let options = Options::ENABLE_TABLES
+        .union(Options::ENABLE_STRIKETHROUGH)
+        .union(Options::ENABLE_TASKLISTS)
+        .union(Options::ENABLE_FOOTNOTES);
+    let mut reader = Reader::default();
+    for event in Parser::new_ext(markdown, options) {
+        reader.event(event);
+    }
+    reader.flush(BlockKind::Paragraph);
+    ReadBlocks {
+        document: BlockDocument::new(reader.blocks),
+        simplified: reader.simplified,
+    }
+}
+
+#[derive(Default)]
+struct Reader {
+    blocks: Vec<(BlockKind, u8, RichText)>,
+    simplified: bool,
+    /// The open lists, `true` for one with numbers.
+    lists: Vec<bool>,
+    /// An item whose words were not met yet.
+    item: Option<BlockKind>,
+    /// How many blocks there were when each open quote began.
+    quotes: Vec<usize>,
+    words: Words,
+    /// The words around a picture that is being read, and its address.
+    around: Option<(Words, String)>,
+    table: Option<(Vec<Vec<RichText>>, Vec<CellAlign>)>,
+    code: Option<String>,
+}
+
+/// Words with the styles that are open.
+#[derive(Default)]
+struct Words {
+    text: String,
+    styles: Vec<StyledRange>,
+    open: Vec<(usize, Option<TextStyle>)>,
+}
+
+impl Words {
+    fn open(&mut self, style: Option<TextStyle>) {
+        self.open.push((self.text.len(), style));
+    }
+
+    fn close(&mut self) {
+        if let Some((from, Some(style))) = self.open.pop() {
+            self.style(from..self.text.len(), style);
+        }
+    }
+
+    fn style(&mut self, range: Range<usize>, style: TextStyle) {
+        self.styles.push(StyledRange { range, style });
+    }
+
+    /// The words so far. Styles that are open go on behind them.
+    fn take(&mut self) -> RichText {
+        for (from, style) in &mut self.open {
+            if let Some(style) = style {
+                self.styles.push(StyledRange {
+                    range: *from..self.text.len(),
+                    style: style.clone(),
+                });
+            }
+            *from = 0;
+        }
+        let text = RichText::with_styles(
+            std::mem::take(&mut self.text),
+            std::mem::take(&mut self.styles),
+        );
+        let ends = [' ', '\t'];
+        let from = text.text().len() - text.text().trim_start_matches(ends).len();
+        let to = text.text().trim_end_matches(ends).len();
+        text.slice(from..to.max(from))
+    }
+}
+
+impl Reader {
+    fn depth(&mut self, of_item: bool) -> u8 {
+        let depth = self.lists.len().saturating_sub(usize::from(of_item));
+        self.simplified |= depth > usize::from(DEEPEST);
+        u8::try_from(depth).unwrap_or(DEEPEST).min(DEEPEST)
+    }
+
+    fn push(&mut self, kind: BlockKind, text: RichText) {
+        // An item that begins with something else than words is an item without words.
+        if !kind.is_item()
+            && let Some(item) = self.item.take()
+        {
+            let depth = self.depth(true);
+            self.blocks.push((item, depth, RichText::default()));
+        }
+        let depth = self.depth(kind.is_item());
+        self.simplified |= !self.quotes.is_empty() && kind != BlockKind::Quote;
+        self.blocks.push((kind, depth, text));
+    }
+
+    /// Ends the words that are being read. They are an item or a quote if they stand in one.
+    fn flush(&mut self, kind: BlockKind) {
+        if self.table.is_some() {
+            return;
+        }
+        let text = self.words.take();
+        if text.is_empty() && kind == BlockKind::Paragraph {
+            return;
+        }
+        let kind = match kind {
+            BlockKind::Paragraph => match self.item.take() {
+                Some(item) => item,
+                None if self.quotes.is_empty() => BlockKind::Paragraph,
+                None => BlockKind::Quote,
+            },
+            other => other,
+        };
+        self.push(kind, text);
+    }
+
+    /// Ends the words, and an item that has none.
+    fn end_item(&mut self) {
+        self.flush(BlockKind::Paragraph);
+        if let Some(item) = self.item.take() {
+            self.push(item, RichText::default());
+        }
+    }
+
+    fn event(&mut self, event: Event<'_>) {
+        match event {
+            Event::Start(tag) => self.start(tag),
+            Event::End(tag) => self.end(tag),
+            Event::Text(text) => match &mut self.code {
+                Some(code) => code.push_str(&text),
+                None => self.words.text.push_str(&text),
+            },
+            Event::Code(text) => {
+                let from = self.words.text.len();
+                self.words.text.push_str(&text);
+                let to = self.words.text.len();
+                self.words.style(from..to, TextStyle::Code);
+            }
+            Event::InlineMath(text) | Event::DisplayMath(text) => {
+                self.words.text.push_str(&text);
+            }
+            Event::Html(text) | Event::InlineHtml(text) => {
+                self.simplified = true;
+                self.words.text.push_str(&text);
+            }
+            Event::FootnoteReference(name) => {
+                self.simplified = true;
+                self.words.text.push_str(&format!("[^{name}]"));
+            }
+            Event::SoftBreak => self.words.text.push(' '),
+            Event::HardBreak => self.words.text.push('\n'),
+            Event::Rule => self.push(BlockKind::Divider, RichText::default()),
+            Event::TaskListMarker(done) => {
+                self.simplified |= self.item == Some(BlockKind::Numbered);
+                self.item = Some(BlockKind::Task(done));
+            }
+        }
+    }
+
+    fn start(&mut self, tag: Tag<'_>) {
+        match tag {
+            Tag::List(start) => {
+                self.end_item();
+                self.lists.push(start.is_some());
+            }
+            Tag::Item => {
+                self.item = Some(match self.lists.last() {
+                    Some(true) => BlockKind::Numbered,
+                    _ => BlockKind::Bullet,
+                });
+            }
+            Tag::BlockQuote(_) => {
+                self.end_item();
+                self.simplified |= !self.quotes.is_empty();
+                self.quotes.push(self.blocks.len());
+            }
+            Tag::CodeBlock(kind) => {
+                self.flush(BlockKind::Paragraph);
+                let info = match &kind {
+                    CodeBlockKind::Fenced(info) => info.as_ref(),
+                    CodeBlockKind::Indented => "",
+                };
+                let language = info.split([' ', '\t', ',']).next().unwrap_or_default();
+                self.simplified |= language.len() < info.trim().len();
+                self.code = Some(String::new());
+                self.push(
+                    BlockKind::Code {
+                        language: language.to_owned(),
+                    },
+                    RichText::default(),
+                );
+            }
+            Tag::Table(align) => {
+                self.flush(BlockKind::Paragraph);
+                let align = align.iter().map(|a| match a {
+                    Alignment::Center => CellAlign::Center,
+                    Alignment::Right => CellAlign::End,
+                    Alignment::Left | Alignment::None => CellAlign::Start,
+                });
+                self.table = Some((Vec::new(), align.collect()));
+            }
+            Tag::TableHead | Tag::TableRow => {
+                if let Some((rows, _)) = &mut self.table {
+                    rows.push(Vec::new());
+                }
+            }
+            Tag::Paragraph | Tag::Heading { .. } | Tag::HtmlBlock => {
+                self.flush(BlockKind::Paragraph);
+            }
+            Tag::FootnoteDefinition(name) => {
+                self.flush(BlockKind::Paragraph);
+                self.simplified = true;
+                self.push(BlockKind::Paragraph, RichText::new(format!("[^{name}]:")));
+            }
+            Tag::TableCell => {}
+            Tag::Emphasis => self.words.open(Some(TextStyle::Italic)),
+            Tag::Strong => self.words.open(Some(TextStyle::Bold)),
+            Tag::Strikethrough => self.words.open(Some(TextStyle::Strikethrough)),
+            Tag::Link { dest_url, .. } => {
+                let style = match dest_url.strip_prefix(MENTION) {
+                    Some(id) => TextStyle::Mention(Id::new(id)),
+                    None => TextStyle::Link(dest_url.into_owned()),
+                };
+                self.words.open(Some(style));
+            }
+            Tag::Image { dest_url, .. } => {
+                if self.around.is_none() {
+                    let around = std::mem::take(&mut self.words);
+                    self.around = Some((around, dest_url.into_owned()));
+                } else {
+                    self.words.open(None);
+                }
+            }
+        }
+    }
+
+    fn end(&mut self, tag: TagEnd) {
+        match tag {
+            TagEnd::Paragraph | TagEnd::HtmlBlock => self.end_item(),
+            TagEnd::Heading(level) => self.flush(BlockKind::Heading(level as u8)),
+            TagEnd::Item => self.end_item(),
+            TagEnd::List(_) => {
+                self.lists.pop();
+            }
+            TagEnd::BlockQuote(_) => {
+                self.flush(BlockKind::Paragraph);
+                if self.quotes.last() == Some(&self.blocks.len()) {
+                    self.push(BlockKind::Quote, RichText::default());
+                }
+                self.quotes.pop();
+            }
+            TagEnd::CodeBlock => {
+                let mut code = self.code.take().unwrap_or_default();
+                if code.ends_with('\n') {
+                    code.pop();
+                }
+                if let Some(block) = self.blocks.last_mut() {
+                    block.2 = RichText::new(code);
+                }
+            }
+            TagEnd::TableCell => {
+                let cell = self.words.take();
+                if let Some(row) = self.table.as_mut().and_then(|t| t.0.last_mut()) {
+                    row.push(cell);
+                }
+            }
+            TagEnd::Table => {
+                if let Some((rows, align)) = self.table.take() {
+                    let table = BlockTable::new(rows).aligned(&align);
+                    self.push(BlockKind::Table(table), RichText::default());
+                }
+            }
+            TagEnd::Emphasis | TagEnd::Strong | TagEnd::Strikethrough | TagEnd::Link => {
+                self.words.close();
+            }
+            TagEnd::Image => self.picture(),
+            TagEnd::TableHead | TagEnd::TableRow | TagEnd::FootnoteDefinition => {}
+        }
+    }
+
+    /// A picture is a block of its own; the words before and behind it are others. In a table it
+    /// is a link.
+    fn picture(&mut self) {
+        if !self.words.open.is_empty() {
+            self.words.close();
+            return;
+        }
+        let Some((around, address)) = self.around.take() else {
+            return;
+        };
+        let description = std::mem::replace(&mut self.words, around).take();
+        if self.table.is_some() {
+            self.simplified = true;
+            let from = self.words.text.len();
+            self.words.text.push_str(description.text());
+            let to = self.words.text.len();
+            self.words.style(from..to, TextStyle::Link(address));
+            return;
+        }
+        self.simplified |= !self.words.open.is_empty();
+        self.flush(BlockKind::Paragraph);
+        self.push(BlockKind::Image { address }, description);
+    }
+}

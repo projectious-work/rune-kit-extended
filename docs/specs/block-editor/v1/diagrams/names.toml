@@ -1,0 +1,46 @@
+[[node]]
+id = "user"
+name = "User types @ and letters"
+type = "person"
+column = 0
+row = 0
+role = "person"
+
+[[node]]
+id = "host"
+name = "Application finds names"
+column = 1
+row = 0
+role = "decision"
+source = "BLE-022"
+
+[[node]]
+id = "list"
+name = "Editor shows a list"
+column = 2
+row = 0
+new = true
+source = "BLE-022"
+
+[[node]]
+id = "none"
+name = "The letters stay"
+column = 1
+row = 1
+new = true
+source = "BLE-022"
+
+[[link]]
+from = "user"
+to = "host"
+text = "asks"
+
+[[link]]
+from = "host"
+to = "list"
+text = "names"
+
+[[link]]
+from = "host"
+to = "none"
+text = "nothing"

@@ -12,7 +12,7 @@ use crate::view::messages::EditorMessages;
 use crate::view::tokens::measures;
 
 /// The width of the box, in points; it fits a phone.
-const WIDTH: f32 = 320.0;
+pub(super) const WIDTH: f32 = 320.0;
 
 /// Asks for an address, for the words that are selected.
 pub(super) fn open(state: &mut MarkdownEditorState, tx: &mut Tx) {
@@ -43,77 +43,116 @@ pub(super) fn popover<S: 'static>(
         .focus_return_key(source::key(state))
         .on_close(move |s: &mut S| state_mut(s).link = None);
     if let Some((address, refused)) = &state.link {
-        frame = frame.child(content(link, kit, &key, address, *refused));
+        let (enters, leaves_mut) = (link.clone(), link.state_mut);
+        let content = AddressBox {
+            key,
+            address,
+            refused: *refused,
+            of: finder(move |s: &mut S| state_mut(s).link.as_mut()),
+            insert: move |s: &mut S, tx: &mut Tx| insert(&enters, s, tx),
+            leave: move |s: &mut S, tx: &mut Tx| {
+                let state = leaves_mut(s);
+                state.link = None;
+                tx.focus(source::key(state), tx.by_keys());
+            },
+            more: Vec::new(),
+        };
+        frame = frame.child(content.build(kit));
     }
     frame.build(kit, layer)
 }
 
-fn content<S: 'static>(
-    link: &Link<S>,
-    kit: &Kit,
-    key: &str,
-    address: &TextEdit,
-    refused: bool,
-) -> El {
-    let messages = kit.ext::<EditorMessages>();
-    let space = measures(kit).space;
-    let (state_mut, typed, leaves_mut) = (link.state_mut, link.state_mut, link.state_mut);
-    let (enters, presses) = (link.clone(), link.clone());
-    let input = TextInput::new(address)
-        .label(messages.link_address.clone())
-        .placeholder("https://")
-        .width(None)
-        .invalid(refused)
-        .on_edit_opt(move |s: &mut S| state_mut(s).link.as_mut().map(|(edit, _)| edit))
-        .on_change(move |s: &mut S, _| {
-            if let Some((_, refused)) = &mut typed(s).link {
-                *refused = false;
-            }
-        })
-        .on_key(move |s: &mut S, event, tx| {
-            let leaves = event.key == Key::Escape;
-            if leaves {
-                let state = leaves_mut(s);
-                state.link = None;
-                tx.focus(source::key(state), tx.by_keys());
-            }
-            leaves
-        })
-        .on_submit(move |s: &mut S, tx| insert(&enters, s, tx));
-    let button = Button::new(messages.link_insert.clone())
-        .variant(ButtonVariant::Submit)
-        .press_on_return(true)
-        .disabled(address.text.trim().is_empty())
-        .on_press(move |s: &mut S, tx: &mut Tx| insert(&presses, s, tx));
-    let mut field = col()
-        .self_stretch()
-        .gap(space.control)
-        .child(
-            text(messages.link_address.clone())
-                .font(kit.ty.body)
-                .color(kit.c.text_base),
-        )
-        .child(input.build(kit).key(format!("{key}/address")));
-    if refused {
-        field = field.child(
-            text(messages.link_refused.clone())
-                .key(format!("{key}/refused"))
-                .role("alert")
-                .label(messages.link_refused.clone())
-                .font(kit.ty.small)
-                .color(kit.c.danger.fg)
-                .wrap(),
-        );
+/// The address that is typed, and whether it was refused.
+pub(super) type Address = (TextEdit, bool);
+
+/// Says for a closure that what it finds lives as long as the host.
+pub(super) fn finder<S, F>(find: F) -> F
+where
+    F: for<'s> Fn(&'s mut S) -> Option<&'s mut Address> + Copy + 'static,
+{
+    find
+}
+
+/// The content of a box that asks for an address.
+pub(super) struct AddressBox<'a, F, I, L> {
+    pub(super) key: String,
+    pub(super) address: &'a TextEdit,
+    pub(super) refused: bool,
+    /// Finds the address in the host.
+    pub(super) of: F,
+    pub(super) insert: I,
+    /// Escape.
+    pub(super) leave: L,
+    /// Further buttons before the one that inserts.
+    pub(super) more: Vec<El>,
+}
+
+impl<F, I, L> AddressBox<'_, F, I, L> {
+    pub(super) fn build<S: 'static>(self, kit: &Kit) -> El
+    where
+        F: for<'s> Fn(&'s mut S) -> Option<&'s mut Address> + Copy + 'static,
+        I: Fn(&mut S, &mut Tx) + Clone + 'static,
+        L: Fn(&mut S, &mut Tx) + 'static,
+    {
+        let messages = kit.ext::<EditorMessages>();
+        let space = measures(kit).space;
+        let AddressBox { key, of, leave, .. } = self;
+        let input = TextInput::new(self.address)
+            .label(messages.link_address.clone())
+            .placeholder("https://")
+            .width(None)
+            .invalid(self.refused)
+            .on_edit_opt(move |s: &mut S| of(s).map(|(edit, _)| edit))
+            .on_change(move |s: &mut S, _| {
+                if let Some((_, refused)) = of(s) {
+                    *refused = false;
+                }
+            })
+            .on_key(move |s: &mut S, event, tx| {
+                let leaves = event.key == Key::Escape;
+                if leaves {
+                    leave(s, tx);
+                }
+                leaves
+            })
+            .on_submit(self.insert.clone());
+        let button = Button::new(messages.link_insert.clone())
+            .variant(ButtonVariant::Submit)
+            .press_on_return(true)
+            .disabled(self.address.text.trim().is_empty())
+            .on_press(self.insert);
+        let mut field = col()
+            .self_stretch()
+            .gap(space.control)
+            .child(
+                text(messages.link_address.clone())
+                    .font(kit.ty.body)
+                    .color(kit.c.text_base),
+            )
+            .child(input.build(kit).key(format!("{key}/address")));
+        if self.refused {
+            field = field.child(
+                text(messages.link_refused.clone())
+                    .key(format!("{key}/refused"))
+                    .role("alert")
+                    .label(messages.link_refused.clone())
+                    .font(kit.ty.small)
+                    .color(kit.c.danger.fg)
+                    .wrap(),
+            );
+        }
+        let foot = row()
+            .self_stretch()
+            .justify_end()
+            .gap(space.related)
+            .children(self.more)
+            .child(button.build(kit).key(format!("{key}/insert")));
+        col()
+            .self_stretch()
+            .gap(space.group)
+            .child(field)
+            .child(foot)
     }
-    let foot = row()
-        .self_stretch()
-        .justify_end()
-        .child(button.build(kit).key(format!("{key}/insert")));
-    col()
-        .self_stretch()
-        .gap(space.group)
-        .child(field)
-        .child(foot)
 }
 
 /// Puts the link in the text, if a link may have this address.

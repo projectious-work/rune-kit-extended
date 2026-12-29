@@ -190,6 +190,11 @@ title = "Markdown editor"
 group = "data"
 shows = ["F-32"]
 [[page]]
+id = "block-editor"
+title = "Block editor"
+group = "data"
+shows = ["F-87"]
+[[page]]
 id = "export"
 title = "Export"
 group = "data"
@@ -481,6 +486,9 @@ sentence = "Resources by state and use, with what needs help first."
 [[adds]]
 page = "markdown-editor"
 sentence = "A toolbar, keys and lists that continue, beside a preview that follows every change. The host saves the text and decides about links and pictures."
+[[adds]]
+page = "block-editor"
+sentence = "Blocks that a sign, a key or the command menu makes, tables written in place, and names behind an @. The host saves the document and finds names and pictures."
 [[adds]]
 page = "export"
 sentence = "Excel and CSV files with real numbers and dates, and charts as sharp pictures."

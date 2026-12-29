@@ -1,12 +1,16 @@
-//! The pages of the editors: a made-up document in Markdown. The gallery is the host: it keeps the saved
+//! The pages of the editors: a made-up document in Markdown and as blocks. The gallery is the host: it keeps the saved
 //! text in memory and chooses a picture for the user.
 
 use std::cell::Cell;
 
 use rune::image::{Image, ImageCache};
 use rune::{El, col};
+use rune_kit_extended::model::base::{Id, Loadable};
 use rune_kit_extended::rune_kit::Kit;
-use rune_kit_extended::view::editor::{MarkdownEditor, MarkdownEditorEvent, MarkdownEditorState};
+use rune_kit_extended::view::editor::{
+    BlockEditor, BlockEditorEvent, BlockEditorState, MarkdownEditor, MarkdownEditorEvent,
+    MarkdownEditorState, MentionChoice,
+};
 use rune_kit_extended::view::tokens::Design;
 
 use super::{Gallery, layout, space};
@@ -43,9 +47,36 @@ heating --room all --from 18:00
 More about the building is on [its page](https://office.example/building).
 ";
 
+const BLOCKS: &str = "\
+# Open day in the workshop
+
+We show our work on **5 September**, from ten to four. Type / for a new block, or @ for a name.
+
+## Before the day
+
+- [x] Ask the neighbours for their parking places
+- [ ] Print the plan of the rooms
+  - One for the gate
+  - One for each floor
+- [ ] Try the sound in the hall
+
+## Stations
+
+| Station | Person | Seats |
+| --- | --- | ---: |
+| Wood turning | Ada | 12 |
+| Repairs | Ben | 8 |
+| Bicycle course | Chris | 20 |
+
+> Children only with their parents at the lathe.
+
+![The plan of the ground floor](plan.png)
+";
+
 /// The state of the pages.
 pub struct Editors {
     markdown: MarkdownEditorState,
+    blocks: BlockEditorState,
     /// What the host says below the editor.
     said: String,
     picture: Image,
@@ -81,8 +112,11 @@ impl Editors {
     pub fn new() -> Editors {
         let mut markdown = MarkdownEditorState::new("markdown");
         let _ = markdown.open(MARKDOWN);
+        let mut blocks = BlockEditorState::new("blocks");
+        let _ = blocks.open_markdown(BLOCKS);
         Editors {
             markdown,
+            blocks,
             said: String::from("Nothing saved in this session."),
             picture: plan(),
             room: Cell::new(f32::MAX),
@@ -105,7 +139,46 @@ impl Editors {
             _ => {}
         }
     }
+
+    fn block_event(&mut self, event: BlockEditorEvent) {
+        match event {
+            BlockEditorEvent::Save { request, document } => {
+                let bytes = document.to_markdown().len();
+                self.said = format!("Saved {bytes} bytes of Markdown in memory.");
+                let _ = self.blocks.saved(request);
+            }
+            BlockEditorEvent::ImageWanted(request) => {
+                let words = "The plan of the ground floor";
+                let _ = self.blocks.insert_image(request, words, PICTURE);
+            }
+            BlockEditorEvent::MentionsWanted { request, query } => {
+                let query = query.to_lowercase();
+                let found = PEOPLE.iter().enumerate();
+                let found = found.filter(|(_, (name, _))| name.to_lowercase().contains(&query));
+                let found = found.map(|(at, (name, detail))| MentionChoice {
+                    id: Id::new(format!("person-{at}")),
+                    name: (*name).into(),
+                    detail: (*detail).into(),
+                });
+                let _ = self
+                    .blocks
+                    .mentions(request, Loadable::Ready(found.collect()));
+            }
+            BlockEditorEvent::Link(_) => {
+                self.said = String::from("The host decides whether to open this link.");
+            }
+            _ => {}
+        }
+    }
 }
+
+/// Whom a document can name.
+const PEOPLE: [(&str, &str); 4] = [
+    ("Ada Lind", "Workshop"),
+    ("Ben Okafor", "Repairs"),
+    ("Chris Vega", "Courses"),
+    ("Dana Moreau", "Reception"),
+];
 
 /// The page `markdown-editor`; the boxes of its toolbar go to `layer`.
 fn markdown(state: &Gallery, k: &Kit, layer: &mut Vec<El>) -> El {
@@ -120,6 +193,28 @@ fn markdown(state: &Gallery, k: &Kit, layer: &mut Vec<El>) -> El {
     .images(move |address| (address == PICTURE).then(|| picture.clone()))
     .on_event(|s, event, _| s.editors.event(event))
     .build(state, k, layer);
+    framed(k, editor, layout::status(k, "markdown/said", &editors.said))
+}
+
+/// The page `block-editor`; its menus go to `layer`.
+fn blocks(state: &Gallery, k: &Kit, layer: &mut Vec<El>) -> El {
+    let editors = &state.editors;
+    let picture = editors.picture.clone();
+    let editor = BlockEditor::new(
+        |s: &Gallery| &s.editors.blocks,
+        |s: &mut Gallery| &mut s.editors.blocks,
+    )
+    .stacked(editors.room.get() < space::NARROW)
+    .image_button(true)
+    .mentions(true)
+    .images(move |address| (address == PICTURE).then(|| picture.clone()))
+    .on_event(|s, event, _| s.editors.block_event(event))
+    .build(state, k, layer);
+    framed(k, editor, layout::status(k, "blocks/said", &editors.said))
+}
+
+/// An editor that fills the page, with the words of the host above it.
+fn framed(k: &Kit, editor: El, said: El) -> El {
     let line = k.ext::<Design>().shape.line;
     let framed = col()
         .grow(1.0)
@@ -129,20 +224,25 @@ fn markdown(state: &Gallery, k: &Kit, layer: &mut Vec<El>) -> El {
         // The editor fills its own ground and would cover the border.
         .padding(line)
         .child(editor);
-    let said = layout::status(k, "markdown/said", &editors.said);
     layout::work(k, Some(layout::controls(k, [said])), framed, None)
 }
 
 /// The page that is open.
 pub fn page(state: &Gallery, k: &Kit) -> El {
-    markdown(state, k, &mut Vec::new())
+    if state.page() == super::Page::BlockEditor {
+        blocks(state, k, &mut Vec::new())
+    } else {
+        markdown(state, k, &mut Vec::new())
+    }
 }
 
 /// The menus and boxes of the open page, over the whole window.
 pub fn layers(state: &Gallery, k: &Kit) -> Vec<El> {
     let mut layer = Vec::new();
-    if state.page() == super::Page::MarkdownEditor {
-        let _ = markdown(state, k, &mut layer);
+    match state.page() {
+        super::Page::MarkdownEditor => drop(markdown(state, k, &mut layer)),
+        super::Page::BlockEditor => drop(blocks(state, k, &mut layer)),
+        _ => {}
     }
     layer
 }

@@ -4,17 +4,18 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use rune::image::Image;
-use rune::{El, Tx, TxHandler, col, el, icon, row, text};
-use rune_kit::{Button, ButtonVariant, Kit, SegmentedControl, SegmentedMetrics, glyphs};
+use rune::{El, Tx, TxHandler, col, el, row};
+use rune_kit::{Button, ButtonVariant, Kit, SegmentedControl, SegmentedMetrics};
 
-use super::state::{EditorLayout, MarkdownEditorState, Saving};
+use super::foot::{Foot, Saving};
+use super::state::{EditorLayout, MarkdownEditorState};
 use super::{source, tools};
 use crate::model::base::RequestId;
 use crate::model::editor::TextChange;
 use crate::view::document::{DocumentEvent, DocumentView, LINK_SCHEMES, LinkTarget};
-use crate::view::messages::{EditorMessages, fill};
+use crate::view::messages::EditorMessages;
 use crate::view::patterns::StatePanel;
-use crate::view::tokens::{EditorTokens, caption, measures};
+use crate::view::tokens::{EditorTokens, measures};
 
 /// What the user did.
 #[derive(Clone, PartialEq, Eq)]
@@ -391,54 +392,14 @@ impl<S: 'static> MarkdownEditor<S> {
     /// The length of the text and how saving stands.
     fn foot(&self, state: &MarkdownEditorState, kit: &Kit) -> El {
         let messages = kit.ext::<EditorMessages>();
-        let layout = measures(kit);
-        let small = caption(kit);
-        let quiet = |words: String| text(words).font(small).color(kit.c.text_muted);
-        let counts = fill(
-            &messages.counts,
-            &[
-                ("words", &state.counts.words.to_string()),
-                ("characters", &state.counts.characters.to_string()),
-            ],
-        );
-        let line = row()
-            .self_stretch()
-            .flex_wrap()
-            .items_center()
-            .px(layout.space.group)
-            .py(layout.space.related)
-            .gap(layout.space.group)
-            .child(quiet(counts).key(format!("{}/counts", state.key)).grow(1.0));
-        let warning = |key: &str, words: String| {
-            row()
-                .key(format!("{}/{key}", state.key))
-                .role("alert")
-                .label(words.clone())
-                .items_center()
-                .gap(layout.space.related)
-                .child(icon(&glyphs::WARNING, layout.icon.small).color(kit.c.danger.icon))
-                .child(text(words).font(small).color(kit.c.text_base).wrap())
-        };
-        if state.refused {
-            return line.child(warning("refused", messages.too_long.clone()));
+        Foot {
+            key: &state.key,
+            counts: state.counts,
+            refused: state.refused.then_some(&messages.too_long),
+            saving: (self.save_button && self.link.writes())
+                .then(|| state.saving.words(state.changed, &messages)),
         }
-        if !self.save_button || !self.link.writes() {
-            return line;
-        }
-        let words = match &state.saving {
-            Saving::Failed(reason) => {
-                let words = fill(&messages.save_failed, &[("reason", reason)]);
-                return line.child(warning("save-failed", words));
-            }
-            Saving::Waiting(..) => &messages.saving,
-            Saving::No if state.changed => &messages.unsaved,
-            Saving::No => &messages.saved,
-        };
-        line.child(
-            quiet(words.clone())
-                .key(format!("{}/status", state.key))
-                .role("status"),
-        )
+        .build(kit)
     }
 }
 
