@@ -11,6 +11,12 @@ git = "https://github.com/anomalyco/rune"
 rev = "6e57ad774e94b3409cd24ba138678b43e7e9ff5a"
 packages = ["rune", "rune-kit"]
 
+# The commit of the theme that the feature theme-projectious uses. Its tag follows with its release.
+[theme]
+package = "rune-theme-projectious"
+git = "https://github.com/projectious-work/rune-theme-projectious"
+rev = "d0fb9c730d000f69705e21849de0fe6a7ffda4a8"
+
 [features]
 patterns = { rune_kit = ["menu"] }
 workbench = { rune_kit = ["menu", "shell-layout"] }
@@ -25,6 +31,7 @@ diagrams = { rune_kit = ["menu", "mermaid", "node-graph", "zoom-pan"] }
 embeds = { rune_kit = ["markdown", "menu", "table"] }
 export = { rune_kit = [] }
 stories = { rune_kit = [] }
+theme-projectious = { rune_kit = [] }
 serde = { rune_kit = [] }
 
 [[platform]]

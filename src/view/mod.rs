@@ -22,6 +22,8 @@ pub mod planning;
 pub mod render;
 #[cfg(feature = "stories")]
 pub mod stories;
+#[cfg(feature = "theme-projectious")]
+pub mod theme_projectious;
 pub mod tokens;
 #[cfg(feature = "workbench")]
 pub mod workbench;
