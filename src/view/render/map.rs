@@ -6,7 +6,7 @@ use std::rc::Rc;
 
 use rune::{Area, Color, El, FillRule, Path, Shape, Tx, canvas, memo};
 
-use super::input::{Fingers, wire};
+use super::input::{Fingers, wire_moved};
 use crate::model::plot::PlotInput;
 
 /// Regions ready to be filled, by their position. Clones share them.
@@ -72,19 +72,23 @@ pub(crate) fn map_drawing(
     })
 }
 
-/// Makes `element` pass its size, pointer, drags and wheel to `handler`. The wheel scrolls the page
-/// unless the focus is inside the element `within` or a modifier key is held.
+/// Makes `element` pass its size, pointer, drags and wheel to `handler`, and the way of two fingers to
+/// `moved`. The wheel scrolls the page unless the focus is inside the element `within` or a modifier key
+/// is held. With `page`, one finger that starts up or down scrolls the page too.
 pub(crate) fn map_input<S: 'static>(
     element: El,
     within: String,
+    page: bool,
     handler: impl Fn(&mut S, PlotInput, &mut Tx) + 'static,
+    moved: impl Fn(&mut S, [f32; 2], &mut Tx) + 'static,
 ) -> El {
     let fingers = Fingers {
         zoom: true,
-        both_ways: false,
+        both_ways: true,
         hold: true,
-        // One finger moves the map in every direction.
-        page: false,
+        page,
     };
-    wire(element, handler, Some(within), fingers)
+    // The wheel zooms a map, so the way of two fingers is no wheel to it.
+    let moved = move |s: &mut S, _, by, tx: &mut Tx| moved(s, by, tx);
+    wire_moved(element, Rc::new(handler), moved, Some(within), fingers)
 }

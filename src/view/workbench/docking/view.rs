@@ -256,7 +256,7 @@ impl<'a, S: 'static> Docking<'a, S> {
         (!buttons.is_empty()).then(|| {
             row()
                 .key(format!("{key}/closed"))
-                .wrap()
+                .flex_wrap()
                 .gap(space.related)
                 .padding(space.related)
                 .children(buttons)
