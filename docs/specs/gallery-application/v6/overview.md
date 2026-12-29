@@ -21,8 +21,9 @@ they see instead of from reports.
 - A mark, "Extended", on every page with components of this library, with a sentence that says what they add to Rune.
 - Pages by topic for the components that exist: workbenches, forms, properties, navigation, command palette,
   states, the data grid with local and remote rows, charts, planning in four views with editing, and documents.
-- New pages: agent actions, version history, board, network, capacity, pivot table, diagrams, delivery charts, and shares and flows; five more inputs on "Forms", and
-  the overview of accesses on "States and notices".
+- A page for every feature up to version 1.0: panels to dock, a ribbon, notifications, activity and first steps; an AI conversation
+  and phone layouts; task list and budget; editors for Markdown and blocks, export, print, files, pictures and paged documents;
+  networks, node editor, log and services; ten more pages of charts, and maps; appointments, bookings, portfolio and project files.
 - Dashboards whose panels can fill the whole dashboard for a while.
 - The color themes of `color-themes` in the choice of themes, with a search.
 - One layout for all pages: the same head, margin and left edge, one row of controls, settings at the right.
