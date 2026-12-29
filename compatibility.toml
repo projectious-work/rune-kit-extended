@@ -25,6 +25,7 @@ diagrams = { rune_kit = ["menu", "mermaid", "node-graph", "zoom-pan"] }
 embeds = { rune_kit = ["markdown", "menu", "table"] }
 export = { rune_kit = [] }
 stories = { rune_kit = [] }
+themes = { rune_kit = [] }
 serde = { rune_kit = [] }
 
 [[platform]]
