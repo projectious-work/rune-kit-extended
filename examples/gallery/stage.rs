@@ -2,7 +2,7 @@
 //! alone, or a component that fills the window.
 
 use super::catalog::{Example, examples, planned};
-use super::pages::{GROUPS, PAGES, Page};
+use super::pages::{Group, PAGES, PARTS, Page};
 use super::shell::go;
 use super::{Gallery, plot_view, space};
 use rune::{Color, Cx, El, ScrollSpec, TextStyle, Tx, col, el, icon, row, text};
@@ -312,7 +312,7 @@ fn start(k: &Kit, width: f32) -> El {
             k,
             "Components on top of Rune Kit for data, charts, plans and documents, to try by pointer and keyboard.",
         ));
-    let groups = GROUPS.iter().map(|group| {
+    let group = |group: &Group| {
         let rows = group.pages.chunks(columns).map(|pages| {
             // Empty places keep the tiles of the last row as wide as the others.
             let blank = || el().w(0.0).grow(1.0).min_w(0.0).px(space::of(k).page);
@@ -330,12 +330,18 @@ fn start(k: &Kit, width: f32) -> El {
             .gap(space::of(k).related)
             .child(title(k, &format!("group/{}", group.id), group.title, 1.1))
             .child(tiles)
-    });
+    };
+    let mut groups = Vec::new();
+    for part in &PARTS {
+        let heading = |name| title(k, &format!("part/{name}"), name, 1.5);
+        groups.extend(part.title.map(heading));
+        groups.extend(part.groups.iter().map(group));
+    }
     col()
         .w_full()
         .gap(space::of(k).section)
         .child(head)
-        .children(groups.collect::<Vec<_>>())
+        .children(groups)
 }
 
 /// The head of a page that fills the window: one line, so that the component has the room.

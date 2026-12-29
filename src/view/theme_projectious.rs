@@ -26,7 +26,7 @@
 //!     let k = theme.kit(&KitEnv::new(cx.system_dark()));
 //!     let change = Button::new("Change the theme").on_press(|s: &mut State, tx: &mut Tx| {
 //!         s.branded = !s.branded;
-//!         let (sans, mono) = if s.branded { projectious::FAMILIES } else { ("", "") };
+//!         let (sans, mono) = if s.branded { projectious::FAMILIES } else { ("Inter", "ui-monospace") };
 //!         tx.set_font_families(sans, mono);
 //!     });
 //!     col().fill(k.c.bg_base).child(change.build(&k))

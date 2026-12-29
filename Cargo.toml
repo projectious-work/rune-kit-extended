@@ -94,6 +94,7 @@ required-features = [
     "embeds",
     "export",
     "stories",
+    "theme-projectious",
     "serde",
 ]
 

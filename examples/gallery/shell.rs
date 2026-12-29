@@ -3,8 +3,8 @@
 //! `GAL-008`, `GAL-009`, `GAL-032`, `GAL-038`).
 
 use super::catalog::{Example, examples};
-use super::pages::{Choice, GROUPS, Page};
-use super::{Gallery, platform, space, stage};
+use super::pages::{Choice, Group, PARTS, Page};
+use super::{Gallery, platform, space, stage, themes};
 use rune::{
     Current, Cx, El, FocusGroupMove, Icon, ScrollSpec, TextEdit, Tx, col, el, icon, row, text,
 };
@@ -177,6 +177,7 @@ pub fn header(state: &Gallery, cx: &mut Cx<Gallery>, k: &Kit) -> El {
         .child(el().grow(1.0))
         .children(indicator(state, k))
         .child(zoom_control(state, k))
+        .child(themes::control(state, k, width))
         .child(appearance_control(state, k))
 }
 
@@ -298,28 +299,43 @@ fn list(state: &Gallery, k: &Kit) -> El {
         found = true;
         list = list.child(line.build(k, line.selected));
     }
-    for group in &GROUPS {
-        let lines: Vec<Line> = group
-            .pages
+    for part in &PARTS {
+        let groups: Vec<(&Group, Vec<Line>)> = part
+            .groups
             .iter()
-            .flat_map(|&page| lines(state, page, query))
+            .map(|group| {
+                let pages = group.pages.iter();
+                (group, pages.flat_map(|&p| lines(state, p, query)).collect())
+            })
+            .filter(|(_, lines): &(_, Vec<Line>)| !lines.is_empty())
             .collect();
-        if lines.is_empty() {
+        if groups.is_empty() {
             continue;
         }
         found = true;
-        list = list.child(
-            text(group.title)
-                .key(format!("nav-group/{}", group.id))
+        list = list.children(part.title.map(|title| {
+            text(title)
+                .key(format!("nav-part/{title}"))
                 .role("heading")
-                .font(k.ty.small_medium)
-                .color(k.c.text_muted)
+                .font(k.ty.body_medium)
+                .color(k.c.text_base)
                 .px(space::of(k).related)
-                .pt(space::of(k).group)
-                .pb(space::of(k).control),
-        );
-        for line in lines {
-            list = list.child(line.build(k, line.page == state.page()));
+                .pt(space::of(k).section)
+        }));
+        for (group, lines) in groups {
+            list = list.child(
+                text(group.title)
+                    .key(format!("nav-group/{}", group.id))
+                    .role("heading")
+                    .font(k.ty.small_medium)
+                    .color(k.c.text_muted)
+                    .px(space::of(k).related)
+                    .pt(space::of(k).group)
+                    .pb(space::of(k).control),
+            );
+            for line in lines {
+                list = list.child(line.build(k, line.page == state.page()));
+            }
         }
     }
     if !found {

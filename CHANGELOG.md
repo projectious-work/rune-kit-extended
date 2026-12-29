@@ -7,6 +7,9 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Theme: the feature `theme-projectious` offers the look of projectious.work, with values also for distances, charts and plans.
+- Gallery: a list in the title bar changes the theme, with a search and samples of the colors. All of Rune's own standard
+  components are there too, 214 examples on 38 pages.
 - `THIRD_PARTY_NOTICES.md` lists the third-party parts that an application built with this library can contain, and the
   notices that it has to ship.
 - Gallery: every page with components of this library carries the mark "Extended" and a sentence that says what it adds to

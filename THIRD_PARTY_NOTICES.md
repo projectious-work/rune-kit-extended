@@ -1,6 +1,7 @@
 # Third-party notices
 
-rune-kit-extended contains no third-party code, fonts or icons. It fetches its dependencies through
+The library rune-kit-extended contains no third-party code, fonts or icons. Its example gallery contains copies of Rune's own
+examples (MIT, `examples/standard_components/README.md`). It fetches its dependencies through
 Cargo. All of them have permissive licenses, and `deny.toml` keeps it that way.
 
 An application that you build with it does contain third-party parts. **Ship their copyright notices and
@@ -24,11 +25,14 @@ and in the crates named here. Some of these crates declare only MIT, so a tool t
 | Path code derived from Skia and `tiny-skia-path` | BSD-3-Clause | always | `rune-svg` |
 | Fonts Inter and IBM Plex Mono | OFL-1.1 | Rune feature `embedded-fonts`, on by default in Rune | `rune-text-fonts` |
 | Decoder for Brotli, from Dropbox and the Brotli Authors | BSD-3-Clause and MIT | Rune feature `woff2`, which reads WOFF2 fonts, for example those of a theme | `rune-brotli` |
+| Fonts Plus Jakarta Sans, Source Sans 3 and IBM Plex Mono | OFL-1.1 | feature `theme-projectious` | `rune-theme-projectious`, folder `brand` |
+| Icons from Tabler Icons | MIT | feature `theme-projectious` | `rune-theme-projectious`, folder `brand` |
 | Syntax highlighter `@pierre/highlights` | Apache-2.0 | Rune Kit feature `syntax`, on by default in Rune Kit | `rune-highlights` |
 | KaTeX fonts, RaTeX, wasmi | OFL-1.1, MIT, MIT or Apache-2.0 | Rune Kit feature `math` | `rune-kit-core` |
 
 The time zone database in `jiff-tzdb` (features `data-grid`, `charts-core` and `planning`) is in the
-public domain. rune-kit-extended turns none of `embedded-fonts`, `woff2`, `syntax` and `math` on. A theme can bring
+public domain. rune-kit-extended turns none of `embedded-fonts`, `syntax` and `math` on, and `woff2` only with
+`theme-projectious`. Another theme can bring
 fonts and icons of its own; it names their licenses itself.
 
 Besides these, name the crates from your `Cargo.lock`.

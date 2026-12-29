@@ -21,6 +21,15 @@ impl Example {
     pub fn view(&self, state: &Gallery, k: &Kit) -> El {
         (self.build)(state, k)
     }
+
+    /// An example of another folder.
+    pub const fn new(
+        id: &'static str,
+        title: &'static str,
+        build: fn(&Gallery, &Kit) -> El,
+    ) -> Example {
+        Example { id, title, build }
+    }
 }
 
 const fn example(
@@ -28,7 +37,7 @@ const fn example(
     title: &'static str,
     build: fn(&Gallery, &Kit) -> El,
 ) -> Example {
-    Example { id, title, build }
+    Example::new(id, title, build)
 }
 
 /// A chart of the page, or nothing where its data could not be made.
@@ -99,6 +108,7 @@ pub fn examples(page: Page) -> &'static [Example] {
         Page::Statistical => STATISTICAL,
         Page::Overview => OVERVIEW,
         Page::Video => VIDEO,
+        Page::Standard(page) => page.examples,
         _ => &[],
     }
 }

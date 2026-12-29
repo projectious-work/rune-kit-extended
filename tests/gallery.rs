@@ -22,6 +22,8 @@ use rune_kit_extended::view::tokens::{Density, Design};
 use serde_json::Value;
 
 const SIZE: (u32, u32) = (1200, 800);
+/// So many pages in one window: a check of Rune's debug build stops after a longer walk.
+const WALK: usize = 8;
 
 fn run(dark: bool) -> Runtime<Gallery> {
     run_at(dark, SIZE)
@@ -289,6 +291,9 @@ fn gal064_separate_controls_stand_apart_on_every_page() {
     // High, so that nothing is left below the window, and narrow, so that rows wrap.
     for size in [(1200, 3000), (700, 1600)] {
         each_page(size, |page, rt| {
+            if matches!(page, Page::Standard(_)) {
+                return; // Copies with the distances of their source.
+            }
             let space = rt.state.kit().ext::<Design>().spacing();
             measured += spacing::controls(&rt.elements()).len();
             // Buttons without an edge that step through one thing, and the list of pages.
@@ -337,7 +342,8 @@ fn gal065_no_control_is_cut_off_or_in_the_margin_of_its_page() {
             let [x, y] = scrolls.fold([false; 2], |a, b| [a[0] || b[0], a[1] || b[1]]);
             let [l, t, w, h] = all[control].rect;
             let [vl, vt, vw, vh] = all[control].visible;
-            let out = |low: f32, high: f32, from: f32, to: f32| low < from - 0.5 || high > to + 0.5;
+            // A control that fills a frame stands under its line of one point.
+            let out = |low: f32, high: f32, from: f32, to: f32| low < from - 1.1 || high > to + 1.1;
             let beside = out(l, l + w, inside[0], inside[2]) || out(l, l + w, vl, vl + vw);
             let below = out(t, t + h, inside[1], inside[3]) || out(t, t + h, vt, vt + vh);
             if (beside && !x) || (below && !y) {
@@ -382,7 +388,10 @@ fn write(folder: &PathBuf, name: &str, bytes: &[u8]) {
 fn every_page_renders_in_every_appearance_with_its_roles_and_names() {
     for appearance in Appearance::ALL {
         let mut rt = run(appearance == Appearance::Dark);
-        for page in PAGES {
+        for (at, page) in PAGES.into_iter().enumerate() {
+            if at % WALK == 0 {
+                rt = run(appearance == Appearance::Dark);
+            }
             shows(&mut rt, page);
             let region = format!("page/{}", page.id());
             assert!(rt.find(&region).is_some(), "{region}");
@@ -590,8 +599,12 @@ fn the_keyboard_reaches_every_page_and_changes_the_appearance() {
     assert_eq!(rt.state.appearance(), Appearance::Light);
     tab_to(&mut rt, "nav%2Fstart");
     // Down walks the lines, the examples of the open page among them.
-    for page in &PAGES[1..] {
-        for _ in 0..8 {
+    for (at, page) in PAGES.iter().enumerate().skip(1) {
+        if at % WALK == 0 {
+            rt = run(false);
+            shows(&mut rt, PAGES[at - 1]);
+        }
+        for _ in 0..30 {
             if rt.state.page() == *page {
                 break;
             }
@@ -1173,13 +1186,18 @@ fn the_pictures_of_the_shell() {
             };
             let dark = appearance == Appearance::Dark;
             let mut rt = run_at(dark, size);
-            rt.on_key = Some(app::on_key);
-            for page in PAGES {
+            for (at, page) in PAGES.into_iter().enumerate() {
+                if at % WALK == 0 {
+                    rt = run_at(dark, size);
+                }
                 rt.state.set_page(page);
+                app::decode_pictures(&mut rt.state);
                 rt.invalidate();
                 settle(&mut rt);
                 save(&mut rt, page.id());
             }
+            rt = run_at(dark, size);
+            rt.on_key = Some(app::on_key);
             rt.state.open_address("charts/regions");
             rt.invalidate();
             settle(&mut rt);
@@ -1239,7 +1257,10 @@ fn gal072_the_pages_of_this_library_are_marked_as_the_catalog_says_and_no_other(
             let line = format!("{}, Extended", page.title());
             assert_eq!(has(&rt, "button", &line), page.adds().is_some(), "{line}");
         }
-        for page in PAGES {
+        for (at, page) in PAGES.into_iter().enumerate() {
+            if at % WALK == 0 {
+                rt = run_at(dark, (1200, 6000));
+            }
             rt.update(move |s, _| s.set_page(page));
             settle(&mut rt);
             let head = format!("page/{}", page.id());
@@ -1471,7 +1492,7 @@ fn liv_the_live_chart_grows_with_the_frames_and_rests_otherwise() {
     // Another page: no frames are asked for, and no time passes for the chart.
     shows(&mut rt, Page::Plot);
     assert_eq!(rt.next_wake(), None, "on another page");
-    tap(&mut rt, "nav/live");
+    visit(&mut rt, "live");
     assert!(rt.next_wake().is_some());
     tap(&mut rt, "live/start");
     settle(&mut rt);

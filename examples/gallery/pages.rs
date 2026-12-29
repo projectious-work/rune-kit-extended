@@ -4,6 +4,7 @@ use rune::Icon;
 use rune_kit_extended::rune_kit::{Kit, glyphs, shell};
 
 use super::kit;
+use super::standard_components::{self, Standard};
 
 /// A page of the gallery, in navigation order.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -58,6 +59,8 @@ pub enum Page {
     Plot,
     /// The clip.
     Video,
+    /// A page of Rune's own components.
+    Standard(&'static Standard),
     /// A capability area without a component yet.
     Planned(&'static Planned),
 }
@@ -79,35 +82,74 @@ const SCENES: Page = Page::Planned(&Planned {
     roadmap: "F-49, F-50, F-51, F-52, F-53, F-54",
 });
 
-/// Every page, in the order of `page`.
-pub const PAGES: [Page; 26] = [
-    Page::Start,
-    Page::Customers,
-    Page::Analytics,
-    Page::Project,
-    Page::Report,
-    Page::Forms,
-    Page::Properties,
-    Page::Navigation,
-    Page::Commands,
-    Page::States,
-    Page::DataGrid,
-    Page::RemoteGrid,
-    Page::Documents,
-    Page::Sparklines,
-    Page::Charts,
-    Page::Live,
-    Page::Price,
-    Page::Statistical,
-    Page::Planning,
-    Page::Roadmap,
-    Page::Calendar,
-    Page::Resources,
-    Page::Overview,
-    Page::Plot,
-    Page::Video,
-    SCENES,
+/// Every page, in the order of the navigation.
+pub const PAGES: [Page; COUNT] = {
+    let mut pages = [Page::Start; COUNT];
+    let mut at = 1;
+    let mut part = 0;
+    while part < PARTS.len() {
+        let groups = PARTS[part].groups;
+        let mut group = 0;
+        while group < groups.len() {
+            let below = groups[group].pages;
+            let mut page = 0;
+            while page < below.len() {
+                pages[at] = below[page];
+                at += 1;
+                page += 1;
+            }
+            group += 1;
+        }
+        part += 1;
+    }
+    pages
+};
+
+/// How many pages there are, with the start page.
+const COUNT: usize = {
+    let mut count = 1;
+    let mut part = 0;
+    while part < PARTS.len() {
+        let groups = PARTS[part].groups;
+        let mut group = 0;
+        while group < groups.len() {
+            count += groups[group].pages.len();
+            group += 1;
+        }
+        part += 1;
+    }
+    count
+};
+
+/// A part of the navigation and of the start page (`part`, `GAL-069`).
+#[derive(Debug)]
+pub struct Part {
+    /// The heading; the last part has none.
+    pub title: Option<&'static str>,
+    /// The groups below it, in order.
+    pub groups: &'static [Group],
+}
+
+/// What this library adds, Rune's own components, and what says how the gallery works.
+pub const PARTS: [Part; 3] = [
+    Part {
+        title: Some("rune-kit-extended"),
+        groups: &GROUPS,
+    },
+    Part {
+        title: Some("Rune"),
+        groups: &standard_components::GROUPS,
+    },
+    Part {
+        title: None,
+        groups: &INTERNALS,
+    },
 ];
+
+/// The groups of all parts.
+fn groups() -> impl Iterator<Item = &'static Group> {
+    PARTS.iter().flat_map(|part| part.groups)
+}
 
 /// A heading of the navigation with its pages.
 #[derive(Debug)]
@@ -120,8 +162,8 @@ pub struct Group {
     pub pages: &'static [Page],
 }
 
-/// The groups of `interfaces.toml`; the start page stands above them.
-pub const GROUPS: [Group; 6] = [
+/// The groups of the part `rune-kit-extended`; the start page stands above them.
+const GROUPS: [Group; 5] = [
     Group {
         id: "workbenches",
         title: "Workbenches",
@@ -169,12 +211,14 @@ pub const GROUPS: [Group; 6] = [
             Page::Resources,
         ],
     },
-    Group {
-        id: "internals",
-        title: "Under the hood",
-        pages: &[Page::Overview, Page::Plot, Page::Video, SCENES],
-    },
 ];
+
+/// The group below no part.
+const INTERNALS: [Group; 1] = [Group {
+    id: "internals",
+    title: "Under the hood",
+    pages: &[Page::Overview, Page::Plot, Page::Video, SCENES],
+}];
 
 /// What a page says about itself.
 struct About {
@@ -227,6 +271,7 @@ impl Page {
             Page::Overview => about("overview", "Build and computer", &glyphs::INFO, "What this build is and how it draws."),
             Page::Plot => about("plot", "Plot trial", &glyphs::FILE_CODE, "Four plot scenes to zoom, pan and drag."),
             Page::Video => about("video", "Video", &glyphs::TRIANGLE_RIGHT, "A short clip without sound."),
+            Page::Standard(p) => about(p.id, p.title, p.icon, p.lead),
             Page::Planned(p) => about(p.id, p.title, &glyphs::FOLDER, "Scenes in three dimensions, simulation and games."),
         }
     }
@@ -272,7 +317,7 @@ impl Page {
             Page::Roadmap => "A project by phase, over months.",
             Page::Calendar => "The tasks of a project by day.",
             Page::Resources => "The work of each person against the hours they have.",
-            Page::Start | Page::Overview | Page::Plot | Page::Video | Page::Planned(_) => return None,
+            Page::Start | Page::Overview | Page::Plot | Page::Video | Page::Standard(_) | Page::Planned(_) => return None,
         })
     }
 
@@ -283,7 +328,7 @@ impl Page {
 
     /// The group whose heading it stands below.
     pub fn group(self) -> Option<&'static Group> {
-        GROUPS.iter().find(|group| group.pages.contains(&self))
+        groups().find(|group| group.pages.contains(&self))
     }
 
     /// Whether the page fills the height of the window instead of scrolling.
