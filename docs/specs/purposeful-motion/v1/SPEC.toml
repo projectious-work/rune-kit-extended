@@ -24,4 +24,7 @@ costs = false
 
 [[view]]
 kind = "screen"
-none = "A movement cannot be shown in a still picture; the gallery example Movements shows them."
+title = "The example Movements"
+caption = "The buttons start the movements; a still picture shows only where they start."
+file = "design/example.png"
+alt = "Buttons to move the first step to the end, hide the details and save; below them three steps of an order and two lines of details."

@@ -1082,9 +1082,10 @@ fn a_property_change_can_be_undone_after_another_part_is_selected() {
     assert_eq!(shown_text(&rt, "pat/inspector-said"), "Last change undone");
     assert!(rt.find("pat/inspector-undo").is_none());
     click(&mut rt, "pat/parts/title");
-    assert!(tree(&rt).contains("180"), "the width is back");
+    let width = r#""value":"180""#;
+    assert!(tree(&rt).contains(width), "the width is back");
     click(&mut rt, "pat/parts/none");
-    assert!(!tree(&rt).contains("180"));
+    assert!(!tree(&rt).contains(width));
 }
 
 #[test]

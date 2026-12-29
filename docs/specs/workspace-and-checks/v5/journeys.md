@@ -67,7 +67,7 @@ violation line in the format of `output`.
 
 ## J6 Changes of version 2
 
-1. `Cargo.toml` lists `upstream` and `trial` in `workspace.exclude`; each holds a workspace of its own,
+1. `Cargo.toml` lists `upstream`, `trial` and `examples/mobile` in `workspace.exclude`; each holds a workspace of its own,
    and `cargo xtask check` neither builds nor scans them (`WSC-001`).
 2. The manifest has the development dependencies of `manifest`, including the target-specific `rune`
    entries for Linux, macOS and `wasm32`; adding any other target-specific dependency fails `build-settings`
