@@ -65,8 +65,8 @@ pub use inspector::{PropertyInspector, PropertyInspectorEvent, PropertyInspector
 #[cfg(feature = "stories")]
 pub(super) use kanban::story_board;
 pub use kanban::{
-    Board, BoardCard, BoardColumn, BoardEvent, BoardProposal, BoardState, CardMove, KanbanBoard,
-    Place,
+    Board, BoardCard, BoardColumn, BoardEvent, BoardLane, BoardProposal, BoardState, CardMove,
+    KanbanBoard, Place,
 };
 #[cfg(feature = "stories")]
 pub(super) use number_input::story_number;

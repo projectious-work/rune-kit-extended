@@ -6,10 +6,11 @@ use std::rc::Rc;
 
 use rune::{Drag, Key, KeyEvent, LiveRegion, Phase, Tx};
 
+use super::lane_input::{neighbor_in_lanes, step_in_lanes};
 use super::model::Geometry;
 use super::state::{BoardEvent, BoardState, Grab, Held, Notice};
 use crate::model::base::Id;
-use crate::view::messages::{Messages, fill};
+use crate::view::messages::{Messages, SwimlaneMessages, fill};
 
 /// How far a pointer moves before a press is a drag.
 const SLOP: f32 = 3.0;
@@ -25,6 +26,7 @@ pub(super) struct Link<S> {
     pub(super) locked: Rc<BTreeSet<Id>>,
     pub(super) geometry: Geometry,
     pub(super) messages: Rc<Messages>,
+    pub(super) lanes: Rc<SwimlaneMessages>,
 }
 
 impl<S> Clone for Link<S> {
@@ -33,6 +35,7 @@ impl<S> Clone for Link<S> {
             emit: self.emit.clone(),
             locked: Rc::clone(&self.locked),
             messages: Rc::clone(&self.messages),
+            lanes: Rc::clone(&self.lanes),
             ..*self
         }
     }
@@ -48,6 +51,8 @@ pub(super) enum Act {
     Down,
     Top,
     Bottom,
+    LaneUp,
+    LaneDown,
     Drop,
     Cancel,
 }
@@ -57,13 +62,13 @@ impl<S: 'static> Link<S> {
         format!("{}/card/{}", state.key, card.key_part())
     }
 
-    fn send(&self, s: &mut S, event: BoardEvent, tx: &mut Tx) {
+    pub(super) fn send(&self, s: &mut S, event: BoardEvent, tx: &mut Tx) {
         if let Some(emit) = &self.emit {
             emit(s, event, tx);
         }
     }
 
-    fn keep_focus(&self, s: &S, tx: &mut Tx) {
+    pub(super) fn keep_focus(&self, s: &S, tx: &mut Tx) {
         tx.focus(format!("{}/board", (self.get)(s).key), false);
     }
 
@@ -71,12 +76,18 @@ impl<S: 'static> Link<S> {
     pub(super) fn said(&self, state: &BoardState) -> Option<String> {
         let held = state.held.as_ref()?;
         let board = &state.board;
-        let (column, index, others) = board.order_of(&held.to, &held.card)?;
+        let (cell, index, others) = board.order_of(&held.to, &held.card)?;
+        let lane = board.lane_at(cell);
+        let text = match lane {
+            Some(_) => &self.lanes.place,
+            None => &self.messages.kanban_place,
+        };
         Some(fill(
-            &self.messages.kanban_place,
+            text,
             &[
                 ("title", &board.card(&held.card)?.title),
-                ("column", &board.columns()[column].title),
+                ("column", &board.columns()[board.column_at(cell)].title),
+                ("lane", lane.map_or("", |l| &l.title)),
                 ("at", &(index + 1).to_string()),
                 ("count", &(others + 1).to_string()),
             ],
@@ -90,9 +101,10 @@ impl<S: 'static> Link<S> {
     }
 
     /// Scrolls so that a card or the insertion mark in front of it is in view (`KAN-012`).
-    fn reveal(&self, s: &mut S, column: usize, row: usize, tx: &mut Tx) {
+    pub(super) fn reveal(&self, s: &mut S, cell: usize, row: usize, tx: &mut Tx) {
         let geometry = self.geometry;
         let state = (self.get_mut)(s);
+        let column = state.board.column_at(cell);
         let Some(id) = state.board.columns().get(column).map(|c| c.id.clone()) else {
             return;
         };
@@ -102,6 +114,10 @@ impl<S: 'static> Link<S> {
         if to != left {
             state.across[0] = to;
             tx.scroll_to(format!("{}/strip", state.key), to, 0.0);
+        }
+        if !state.board.lanes().is_empty() {
+            self.reveal_line(s, cell, row, tx);
+            return;
         }
         let Some([top, height]) = state.down.get(&id).copied() else {
             return;
@@ -130,6 +146,9 @@ impl<S: 'static> Link<S> {
     /// The card that an arrow goes to from the selected one.
     fn neighbor(&self, state: &BoardState, act: Act) -> Option<Id> {
         let board = &state.board;
+        if !board.lanes().is_empty() {
+            return neighbor_in_lanes(state, act);
+        }
         let columns = board.columns().len();
         let id = |column, row| board.card_in(column, row).map(|c| c.id.clone());
         let Some((column, row)) = state.selected.as_ref().and_then(|s| board.position(s)) else {
@@ -144,7 +163,7 @@ impl<S: 'static> Link<S> {
             Act::Bottom => id(column, last),
             Act::Left => (0..column).rev().find_map(beside).flatten(),
             Act::Right => (column + 1..columns).find_map(beside).flatten(),
-            Act::PickUp | Act::Drop | Act::Cancel => None,
+            _ => None,
         }
     }
 
@@ -163,6 +182,7 @@ impl<S: 'static> Link<S> {
             state.held = Some(Held {
                 card: card.clone(),
                 from: column.id.clone(),
+                lane: state.board.lane_of(card).map(|l| l.id.clone()),
                 to,
             });
             self.announce(s, &self.messages.kanban_picked, tx);
@@ -181,6 +201,21 @@ impl<S: 'static> Link<S> {
         let Some((column, index, others)) = board.order_of(&held.to, &held.card) else {
             return;
         };
+        if !board.lanes().is_empty() {
+            let at = (column, index, others);
+            let Some((to, index)) = step_in_lanes(board, &state.lines, at, act) else {
+                return;
+            };
+            let held_here = board.position(&held.card).is_some_and(|(c, _)| c == to);
+            let index = index.min(board.count(to) - usize::from(held_here));
+            if let Some(place) = board.place_among(to, index, &held.card) {
+                held.to = place;
+            }
+            let row = board.row_of(&held.to).unwrap_or(0);
+            self.reveal(s, to, row, tx);
+            self.announce(s, "{value}", tx);
+            return;
+        }
         let beside = match act {
             Act::Left => column.checked_sub(1),
             Act::Right => Some(column + 1).filter(|&c| c < board.columns().len()),
@@ -289,6 +324,8 @@ impl<S: 'static> Link<S> {
             Key::Right => Act::Right,
             Key::Home => Act::Top,
             Key::End => Act::Bottom,
+            Key::PageUp if !state.board.lanes().is_empty() => Act::LaneUp,
+            Key::PageDown if !state.board.lanes().is_empty() => Act::LaneDown,
             Key::Enter if self.editable => go,
             Key::Text(c) if self.editable && c == " " => go,
             Key::Text(c) if self.editable && !held && c.eq_ignore_ascii_case("m") => go,
@@ -307,6 +344,9 @@ impl<S: 'static> Link<S> {
         let inside = across - geometry.left_of(column);
         if inside < geometry.inside || inside > geometry.column - geometry.inside {
             return None;
+        }
+        if !state.board.lanes().is_empty() {
+            return self.card_in_lanes(state, column, y);
         }
         let down = y - geometry.list_top();
         let id = &state.board.columns()[column].id;
@@ -330,6 +370,16 @@ impl<S: 'static> Link<S> {
         let Some(column) = geometry.column_at(across, board.columns().len()) else {
             return;
         };
+        if !board.lanes().is_empty() {
+            let y = drag.y;
+            if let Some(place) = self.place_in_lanes(state, column, y)
+                && let Some(held) = &mut (self.get_mut)(s).held
+            {
+                held.to = place;
+            }
+            self.scroll_at_edge(s, drag, column, tx);
+            return;
+        }
         let id = &board.columns()[column].id;
         let offset = state.down.get(id).map_or(0.0, |d| d[0]);
         let down = drag.y - geometry.list_top() + offset;
@@ -361,6 +411,10 @@ impl<S: 'static> Link<S> {
             let to = (state.across[0] + by).min(end - state.across[1]).max(0.0);
             state.across[0] = to;
             tx.scroll_to(format!("{}/strip", state.key), to, 0.0);
+        }
+        if !state.board.lanes().is_empty() {
+            self.scroll_lanes(s, toward(drag.y, geometry.header, drag.h), tx);
+            return;
         }
         let by = toward(drag.y, geometry.list_top(), drag.h);
         let id = state.board.columns()[column].id.clone();
@@ -427,7 +481,7 @@ impl<S: 'static> Link<S> {
 }
 
 /// The offset that shows the part of length `size` at `from`, moving as little as possible.
-fn into_view(offset: f32, shown: f32, from: f32, size: f32) -> f32 {
+pub(super) fn into_view(offset: f32, shown: f32, from: f32, size: f32) -> f32 {
     if shown <= 0.0 {
         offset
     } else {

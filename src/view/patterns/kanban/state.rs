@@ -1,8 +1,9 @@
 //! What the board remembers between frames: the selected card, the card that is held, the open
 //! proposals and the scrolled parts. The host keeps it.
 
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 
+use super::lines::Lines;
 use super::model::{Board, CardMove, Place};
 use crate::model::base::{Applied, Id};
 
@@ -23,6 +24,13 @@ pub enum BoardEvent {
     CurrentChanged(Id),
     /// A card should move.
     Proposed(BoardProposal),
+    /// A lane was folded or unfolded.
+    LaneFolded {
+        /// The lane.
+        lane: Id,
+        /// Whether its cards are hidden now.
+        folded: bool,
+    },
 }
 
 /// A message that stays until dismissed or until the next move.
@@ -40,6 +48,8 @@ pub(super) struct Held {
     pub(super) card: Id,
     /// The column that the card was in when it was picked up.
     pub(super) from: Id,
+    /// The lane that it was in then.
+    pub(super) lane: Option<Id>,
     pub(super) to: Place,
 }
 
@@ -68,6 +78,11 @@ pub struct BoardState {
     pub(super) across: [f32; 2],
     /// The offset and the height of the list of each column.
     pub(super) down: HashMap<Id, [f32; 2]>,
+    /// The lanes whose cards are hidden, and the lines of a board with lanes.
+    folded: BTreeSet<Id>,
+    pub(super) lines: Lines,
+    /// The offset and the height of the list of all lanes.
+    pub(super) tall: [f32; 2],
 }
 
 impl BoardState {
@@ -88,7 +103,9 @@ impl BoardState {
     /// dropped (`KAN-032`).
     pub fn set_board(&mut self, board: Board) {
         self.board = board;
-        self.revision += 1;
+        let lanes = self.board.lanes();
+        self.folded.retain(|id| lanes.iter().any(|l| l.id == *id));
+        self.relist();
         let gone = |id: &Id| self.board.position(id).is_none();
         if self.selected.as_ref().is_some_and(gone) {
             self.selected = None;
@@ -96,7 +113,10 @@ impl BoardState {
         self.proposals.retain(|p| !gone(&p.change.card));
         let stale = self.held.as_ref().is_some_and(|held| {
             let column = self.board.column_of(&held.card).map(|c| &c.id);
-            column != Some(&held.from) || self.board.order_of(&held.to, &held.card).is_none()
+            let lane = self.board.lane_of(&held.card).map(|l| &l.id);
+            column != Some(&held.from)
+                || lane != held.lane.as_ref()
+                || self.board.order_of(&held.to, &held.card).is_none()
         });
         if stale || self.grab.as_ref().is_some_and(|grab| gone(&grab.card)) {
             // A press that has not moved yet has started nothing to tell about.
@@ -107,15 +127,51 @@ impl BoardState {
         }
     }
 
+    /// Reads the lines of the lanes again.
+    fn relist(&mut self) {
+        self.lines = Lines::new(&self.board, &self.folded);
+        self.revision += 1;
+    }
+
+    /// Whether the cards of a lane are hidden.
+    pub fn is_lane_folded(&self, lane: &Id) -> bool {
+        self.folded.contains(lane)
+    }
+
+    /// Hides or shows the cards of a lane. Returns `false`, and changes nothing, for an unknown
+    /// lane, for one that is so already and while the user holds a card.
+    pub fn set_lane_folded(&mut self, lane: &Id, folded: bool) -> bool {
+        let known = self.board.lanes().iter().any(|l| l.id == *lane);
+        if !known || folded == self.is_lane_folded(lane) || self.held.is_some() {
+            return false;
+        }
+        if folded {
+            self.folded.insert(lane.clone());
+        } else {
+            self.folded.remove(lane);
+        }
+        self.relist();
+        true
+    }
+
+    /// Whether a card is in a lane whose cards are hidden.
+    pub(super) fn is_hidden(&self, card: &Id) -> bool {
+        let lane = self.board.lane_of(card);
+        lane.is_some_and(|lane| self.folded.contains(&lane.id))
+    }
+
     /// The selected card.
     pub fn selected(&self) -> Option<&Id> {
         self.selected.as_ref()
     }
 
-    /// Selects a card of the board; `false` for another identity.
+    /// Selects a card of the board and unfolds its lane; `false` for another identity.
     pub fn select(&mut self, card: &Id) -> bool {
         let found = self.board.position(card).is_some();
         if found {
+            if let Some(lane) = self.board.lane_of(card).map(|l| l.id.clone()) {
+                self.set_lane_folded(&lane, false);
+            }
             self.selected = Some(card.clone());
         }
         found

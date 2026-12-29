@@ -9,7 +9,7 @@ use crate::view::messages::{Messages, fill};
 use crate::view::tokens::{Design, caption, measures};
 
 /// The width of a column, in points.
-const COLUMN: f32 = 272.0;
+pub(super) const COLUMN: f32 = 272.0;
 
 /// The sizes of a board in a kit.
 pub(super) fn geometry(kit: &Kit) -> Geometry {
@@ -25,6 +25,7 @@ pub(super) fn geometry(kit: &Kit) -> Geometry {
         card: (2.0 * title + 2.0 * layout.space.related + 2.0 * small + 2.0 * inside)
             .max(layout.target),
         slot: layout.space.related,
+        lane: layout.size.row.max(layout.target) + layout.space.group,
     }
 }
 

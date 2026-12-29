@@ -136,6 +136,7 @@ fn id(text: &str) -> Id {
 fn place(column: &str, before: Option<&str>) -> Place {
     Place {
         column: id(column),
+        lane: None,
         before: before.map(id),
     }
 }

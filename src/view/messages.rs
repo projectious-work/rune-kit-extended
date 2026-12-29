@@ -8,8 +8,14 @@ use rune_kit::{Kit, KitExt};
 #[cfg(feature = "planning")]
 use crate::model::time::Weekday;
 
+#[cfg(feature = "patterns")]
+mod board;
 #[cfg(feature = "planning")]
 mod planning;
+#[cfg(feature = "patterns")]
+mod texts;
+#[cfg(feature = "patterns")]
+pub use board::SwimlaneMessages;
 #[cfg(feature = "planning")]
 pub use planning::GanttDetailMessages;
 
