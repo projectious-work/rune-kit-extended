@@ -12,6 +12,19 @@ use crate::view::render::{instant_text, number_text, tick_text};
 /// The most room that names take beside the rows.
 const NAMES: f32 = 0.28;
 
+/// The triangles between an edge and the base. One without an area would still leave a mark.
+fn piece(from: [f32; 2], to: [f32; 2], base: f32) -> Vec<[f32; 2]> {
+    let mut corners = Vec::new();
+    let differs = |y: f32| y.total_cmp(&base).is_ne();
+    if differs(to[1]) {
+        corners.extend([[from[0], base], [to[0], base], to]);
+    }
+    if differs(from[1]) {
+        corners.extend([[from[0], base], to, from]);
+    }
+    corners
+}
+
 impl Horizon {
     fn place(&self, value: f64) -> String {
         match self.kind() {
@@ -66,10 +79,15 @@ impl Horizon {
         for band in 0..bands {
             let tone = (band + 1) as f32 / bands as f32;
             for run in &runs {
-                let filled: Vec<(f32, [f64; 2])> = run
+                let mut filled: Vec<(f32, [f64; 2])> = run
                     .iter()
                     .map(|&[x, y]| (axes.x(x), self.filled(y, band)))
                     .collect();
+                // A value between two gaps has no neighbour to reach: it is a narrow bar.
+                if let [(x, share)] = filled[..] {
+                    let half = sheet.gaps.series / 2.0;
+                    filled = vec![(x - half, share), (x + half, share)];
+                }
                 // Above the base from the bottom, below it from the top.
                 let sides = [
                     (0, top + high, -high, Paint::Above(tone)),
@@ -77,16 +95,8 @@ impl Horizon {
                 ];
                 for (side, base, to, paint) in sides {
                     let edge = |f: &(f32, [f64; 2])| [f.0, base + to * f.1[side] as f32];
-                    // Pieces without a height would still leave a mark at the edge.
-                    let empty = |p: &[(f32, [f64; 2])]| p.iter().all(|f| f.1[side] <= 0.0);
-                    let pieces = filled.windows(2).filter(|p| !empty(p));
-                    let corners = pieces.flat_map(|p| {
-                        let ([a, b], [c, d]) = (
-                            [p[0].0, p[1].0].map(|x| [x, base]),
-                            [edge(&p[1]), edge(&p[0])],
-                        );
-                        [a, b, c, a, c, d]
-                    });
+                    let pieces = filled.windows(2);
+                    let corners = pieces.flat_map(|p| piece(edge(&p[0]), edge(&p[1]), base));
                     let corners: Vec<[f32; 2]> = corners.collect();
                     if !corners.is_empty() {
                         sheet.triangles(corners, paint);
@@ -195,7 +205,8 @@ impl Kind for Horizon {
                     Paint::Below(tone)
                 };
                 let edge = |k: usize| base + sign * high * k as f64;
-                let span = words.span(edge(band), edge(band + 1));
+                let [from, to] = [band, band + 1].map(|k| words.rough(edge(k)));
+                let span = fill(&words.texts.span, &[("from", &from), ("to", &to)]);
                 // The first of a side says which side it is.
                 let said = if band == 0 {
                     fill(text, &[("span", &span)])
@@ -226,5 +237,28 @@ impl Kind for Horizon {
         let all = self.series().iter().flat_map(|s| s.values.iter());
         all.for_each(|&value| left.count(value));
         left
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::piece;
+
+    #[test]
+    fn no_triangle_is_without_an_area() {
+        assert!(piece([0.0, 9.0], [4.0, 9.0], 9.0).is_empty());
+        assert_eq!(piece([0.0, 9.0], [4.0, 5.0], 9.0).len(), 3);
+        assert_eq!(piece([0.0, 5.0], [4.0, 9.0], 9.0).len(), 3);
+        for (from, to) in [
+            ([0.0, 9.0], [4.0, 5.0]),
+            ([0.0, 5.0], [4.0, 9.0]),
+            ([0.0, 5.0], [4.0, 3.0]),
+        ] {
+            for t in piece(from, to, 9.0).chunks(3) {
+                let area = (t[1][0] - t[0][0]) * (t[2][1] - t[0][1])
+                    - (t[2][0] - t[0][0]) * (t[1][1] - t[0][1]);
+                assert!(area.abs() > 1.0, "{t:?}");
+            }
+        }
     }
 }

@@ -165,6 +165,16 @@ impl Records {
     /// The correlation of two variables by Pearson, over the records that have both. `None` for fewer
     /// than three of them, or where one variable is always the same.
     pub fn correlation(&self, a: usize, b: usize) -> Option<f64> {
+        self.correlation_of(a, b, |_| true)
+    }
+
+    /// The same over some of the records.
+    pub(crate) fn correlation_of(
+        &self,
+        a: usize,
+        b: usize,
+        counts: impl Fn(&Record) -> bool,
+    ) -> Option<f64> {
         // Along the scale, so that huge values do not overflow.
         let along = |record: &Record, at: usize| {
             let value = super::finite(*record.values.get(at)?)?;
@@ -174,6 +184,7 @@ impl Records {
         let pairs: Vec<[f64; 2]> = self
             .records
             .iter()
+            .filter(|r| counts(r))
             .filter_map(|r| Some([along(r, a)?, along(r, b)?]))
             .collect();
         if pairs.len() < 3 {

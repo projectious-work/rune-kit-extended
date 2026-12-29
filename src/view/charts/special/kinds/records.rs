@@ -101,7 +101,7 @@ impl Records {
                     self.scatter([column, row], inside, look, sheet);
                     // The other half of the matrix says how closely both follow each other.
                     let [x, y, w, h] = cells.rect(row, column);
-                    if let Some(r) = self.correlation(column, row) {
+                    if let Some(r) = self.correlation_of(column, row, |r| look.shows(r.group)) {
                         let r = computed_text((r * 100.0).round() / 100.0);
                         let long = fill(&look.words.texts.correlation, &[("value", &r)]);
                         let fits = sheet.width(&long, Voice::Plain) <= w;
@@ -169,6 +169,15 @@ impl Records {
                     Some(p) => line.push(p),
                     None => {
                         let piece = std::mem::take(&mut line);
+                        // A value between two gaps has no line: it is a sign.
+                        if let [alone] = piece[..] {
+                            let size = sheet.gaps.sign * 0.8;
+                            sheet.sign(alone, size, looks(group).1, paint);
+                            if within {
+                                sheet.spot(at, Area::Dot(alone), alone);
+                            }
+                            continue;
+                        }
                         if within && let Some(&middle) = piece.get(piece.len() / 2) {
                             sheet.spot(at, Area::Along(piece.clone()), middle);
                         }

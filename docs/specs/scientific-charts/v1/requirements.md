@@ -9,12 +9,14 @@ Normative, *EARS* style. IDs `SCC-NNN` are unique in this slug and never reused.
 - **SCC-002** A scatter matrix SHALL show each pair of variables once as points below the diagonal, how each
   variable spreads on the diagonal and the correlation by Pearson of each pair above it.
 - **SCC-003** A correlation SHALL use the records that have both values. For fewer than three of them, or a variable
-  that is always the same, it SHALL be left open.
-- **SCC-004** Parallel axes SHALL show each record as a line over all axes. A missing value interrupts the line.
+  that is always the same, it SHALL be left open. A hidden group SHALL take no part in the matrix, neither in its
+  histograms nor in its correlations.
+- **SCC-004** Parallel axes SHALL show each record as a line over all axes. A missing value interrupts the line; a
+  value between two gaps is a sign.
 - **SCC-005** A user SHALL choose a range on an axis by dragging along it, or by keyboard as `interfaces.keys` says.
   Records outside any range become quiet; a record without a value on that axis is outside. The note says how many
-  are inside. A press on the axis or Backspace removes the range. `RangesChanged` reports each completed change
-  once.
+  are inside. A press on the axis or Backspace removes the range. New data keep the range of a variable with the
+  same title and unit. `RangesChanged` reports each completed change once.
 - **SCC-006** Matrix and parallel axes SHALL share one state with its groups and ranges; a switch and the key V
   change the picture.
 

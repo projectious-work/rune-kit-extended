@@ -559,3 +559,62 @@ fn save_shot(rt: &mut Runtime<App>, name: &str, size: (u32, u32)) {
     let pixels = picture(rt, size);
     save(&folder, name, size, &pixels);
 }
+
+#[test]
+fn a_range_follows_its_variable_into_new_data() {
+    let records = |titles: [&str; 3]| {
+        let record = |i: u32| {
+            let value = Some(f64::from(i));
+            Record::new(i.to_string(), format!("Part {i}"), vec![value; 3])
+        };
+        let variables = titles.map(Variable::new).to_vec();
+        let records = Records::new(variables, Vec::new(), (0..9).map(record).collect());
+        SpecialSpec::new("Trials", records.unwrap())
+    };
+    let mut state = SpecialState::new("chart", records(["Speed", "Force", "Wear"]));
+    assert!(state.set_range(0, Some([2.0, 4.0])));
+    state.set_spec(records(["Price", "Speed", "Wear"]));
+    assert_eq!(state.ranges(), [None, Some([2.0, 4.0]), None]);
+    state.set_spec(records(["Price", "Weight", "Wear"]));
+    assert_eq!(state.ranges(), [None; 3]);
+}
+
+/// How many pixels are not of the most frequent color, which is the ground.
+fn drawn(spec: SpecialSpec, shape: usize) -> usize {
+    let mut state = SpecialState::new("chart", spec);
+    state.set_shape(shape);
+    let mut rt = run(state, [360.0, 440.0], false);
+    let pixels = picture(&mut rt, (360, 440));
+    let ground = pixels[..4].to_vec();
+    let colored = |p: &&[u8]| {
+        let [r, g, b] = [p[0], p[1], p[2]].map(i32::from);
+        p[..] != ground[..] && (r - g).abs().max((g - b).abs()) > 60
+    };
+    pixels.chunks(4).filter(colored).count()
+}
+
+#[test]
+fn a_value_between_two_gaps_is_drawn() {
+    let polar = |value| {
+        let points = vec![(0.0, None), (90.0, value), (180.0, None)];
+        let line = PolarSeries::new("a", "A", PolarMark::Line, points);
+        SpecialSpec::new(
+            "P",
+            Polar::new(vec![line]).unwrap().scale(0.0, 2.0).unwrap(),
+        )
+    };
+    assert!(drawn(polar(Some(1.0)), 0) > drawn(polar(None), 0));
+    let horizon = |value| {
+        let row = SpecialSeries::new("a", "A", vec![None, value, None]);
+        let x = vec![0.0, 1.0, 2.0];
+        SpecialSpec::new("H", Horizon::new(x, AxisKind::Linear, vec![row]).unwrap())
+    };
+    assert!(drawn(horizon(Some(1.0)), 0) > drawn(horizon(None), 0));
+    let records = |value| {
+        let variables = ["A", "B", "C"].map(|t| Variable::new(t).scale(0.0, 2.0));
+        let record = Record::new("r", "R", vec![None, value, None]);
+        let records = Records::new(variables.to_vec(), Vec::new(), vec![record]);
+        SpecialSpec::new("R", records.unwrap())
+    };
+    assert!(drawn(records(Some(1.0)), 1) > drawn(records(None), 1));
+}

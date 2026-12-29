@@ -51,14 +51,14 @@ impl Radar {
             let end = polar(center, radius, self.turn(axis));
             sheet.line(vec![center, end], gaps.line, Paint::Grid);
         }
-        for (along, words) in rings {
-            let at = polar(center, radius * along as f32, 0.0);
-            sheet.say(
-                &words,
-                Voice::Quiet,
-                [at[0] - gaps.control, at[1]],
-                [1.0, 0.5],
-            );
+    }
+
+    /// The numbers of the rings, above the series so that no line crosses them.
+    fn scale(&self, center: [f32; 2], radius: f32, sheet: &mut Sheet<'_>) {
+        for (along, words) in self.rings(radius, sheet) {
+            let [x, y] = polar(center, radius * along as f32, 0.0);
+            let aside = sheet.gaps.related + sheet.width(&words, Voice::Quiet) / 2.0;
+            sheet.say_over(&words, Voice::Quiet, [x - aside, y]);
         }
     }
 }
@@ -124,6 +124,7 @@ impl Kind for Radar {
                 }
             }
         }
+        self.scale(center, radius, sheet);
     }
 
     fn headers(&self, words: &Words<'_>) -> Vec<String> {

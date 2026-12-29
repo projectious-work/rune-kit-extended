@@ -16,6 +16,8 @@ Normative, *EARS* style. IDs `GAC-NNN` are unique in this slug and never reused.
   of two bands is in the upper one.
 - **GAC-005** A target SHALL be a line across the bar or arc, and its value SHALL stand in the legend, the readout
   or the table.
+- **GAC-006** A goal SHALL be met when its value is at the target or above it; where the host gives a limit instead,
+  when the value is at the limit or below it. Without a value or target nothing SHALL be said about it.
 
 ## Funnel
 

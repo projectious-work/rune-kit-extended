@@ -9,8 +9,9 @@ Normative, *EARS* style. IDs `PLC-NNN` are unique in this slug and never reused.
 - **PLC-002** The distance from the middle SHALL be proportional to how far the value lies along the scale: from
   zero, or the smallest value where that is lower, to the largest, or the scale of the host. A value beyond it is
   drawn at the end, and the readout shows the true value.
-- **PLC-003** A series SHALL be a line, points or sectors. Sectors of several series stand side by side. A missing
-  value interrupts a line. An angle that is no number SHALL give `non_finite`.
+- **PLC-003** A series SHALL be a line, points or sectors. Sectors of several series stand side by side, and sectors
+  of different angles SHALL NOT cover each other. A missing value interrupts a line; a value between two gaps is a
+  sign. An angle that is no number SHALL give `non_finite`.
 
 ## Ternary
 

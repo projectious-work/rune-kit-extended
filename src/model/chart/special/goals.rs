@@ -45,8 +45,10 @@ pub struct Goal {
     pub title: String,
     /// The value, if there is one.
     pub value: Option<f64>,
-    /// The value to reach.
+    /// The value to reach, or not to go beyond.
     pub target: Option<f64>,
+    /// Whether less is better, as for faults or waiting times: the target is a limit then.
+    pub limit: bool,
     /// Where the scale begins and ends.
     pub scale: [f64; 2],
     /// The bands, in rising order; the last one ends at the end of the scale.
@@ -66,6 +68,7 @@ impl Goal {
             title: title.into(),
             value: value.into(),
             target: None,
+            limit: false,
             scale,
             bands: Vec::new(),
         }
@@ -75,6 +78,14 @@ impl Goal {
     #[must_use]
     pub fn target(mut self, target: f64) -> Goal {
         self.target = Some(target);
+        self
+    }
+
+    /// The same with a limit: the goal is met up to this value and missed above it.
+    #[must_use]
+    pub fn limit(mut self, limit: f64) -> Goal {
+        self.target = Some(limit);
+        self.limit = true;
         self
     }
 
@@ -93,7 +104,18 @@ impl Goal {
         self.bands.get(at.min(self.bands.len().checked_sub(1)?))
     }
 
-    /// The value as a share of the target, where the target is above zero.
+    /// Whether the value is at the target or on its better side. `None` without a value or target.
+    pub fn met(&self) -> Option<bool> {
+        let (value, target) = (finite(self.value)?, self.target?);
+        Some(if self.limit {
+            value <= target
+        } else {
+            value >= target
+        })
+    }
+
+    /// The value as a share of the target, where the target is above zero. It says nothing about
+    /// whether the goal is [met](Goal::met).
     pub fn reached(&self) -> Option<f64> {
         let target = self.target.filter(|&t| t > 0.0)?;
         finite(self.value)

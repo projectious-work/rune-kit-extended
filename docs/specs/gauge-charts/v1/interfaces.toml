@@ -13,7 +13,7 @@ cargo_feature = "charts-special"
 [model]
 module = "model.chart"
 goals = [
-  "Goal { id, title, value: Option<f64>, range: [f64; 2], target, bands }, new(id, title, value, range).target(f64).bands(Vec<GoalBand>); band(), reached(), beyond(), along(f64)",
+  "Goal { id, title, value: Option<f64>, target: Option<f64>, limit: bool, scale: [f64; 2], bands }, new(id, title, value, scale).target(f64).limit(f64).bands(Vec<GoalBand>); band(), met() -> Option<bool>, reached(), beyond(), along(f64)",
   "GoalBand::new(title, to, Quality)", "Quality::{Poor, Fair, Good}",
   "Gauge::new(Goal) -> Result<Gauge, ModelError>; goal()", "Goals::new(Vec<Goal>) -> Result<Goals, ModelError>; goals()",
 ]

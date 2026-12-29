@@ -78,7 +78,7 @@ texts! {
     /// The label of the target on a dial.
     target_at: "Target {value}",
     /// The summary of goals.
-    goals_summary: "{count} goals, {reached} reached.",
+    goals_summary: "{count} goals, {reached} met.",
     /// A stage of a funnel.
     stage: "Stage",
     /// The share of the first stage.

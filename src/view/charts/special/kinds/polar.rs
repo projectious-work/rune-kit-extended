@@ -31,7 +31,9 @@ impl Polar {
             .flat_map(|s| s.points.iter().map(|p| self.turn(p.0)))
             .collect();
         turns.sort_by(f64::total_cmp);
-        let ways = turns.windows(2).map(|p| p[1] - p[0]);
+        // Around the circle: from the last one on to the first.
+        let around = turns.first().zip(turns.last()).map(|(a, b)| 1.0 + a - b);
+        let ways = turns.windows(2).map(|p| p[1] - p[0]).chain(around);
         // Two series at the same angle are not two angles.
         let least = ways.filter(|&w| w > 1e-6).fold(0.25, f64::min);
         least as f32
@@ -140,14 +142,19 @@ impl Kind for Polar {
                 continue;
             }
             let mut line = Vec::new();
+            // A point between two gaps has no line: it is a sign.
+            let draw = |line: &mut Vec<[f32; 2]>, sheet: &mut Sheet<'_>| {
+                let line = std::mem::take(line);
+                match line[..] {
+                    [at] => sheet.sign(at, gaps.sign, shape, Paint::Series(s)),
+                    _ => sheet.dashed(line, gaps.series, pattern, Paint::Series(s)),
+                }
+            };
             for (i, point) in series.points.iter().enumerate() {
                 let Some((turn, far)) = place(point) else {
-                    sheet.dashed(
-                        std::mem::take(&mut line),
-                        gaps.series,
-                        pattern,
-                        Paint::Series(s),
-                    );
+                    if series.mark == PolarMark::Line {
+                        draw(&mut line, sheet);
+                    }
                     continue;
                 };
                 let at = polar(center, far, turn);
@@ -158,7 +165,7 @@ impl Kind for Polar {
                 }
             }
             if series.mark == PolarMark::Line {
-                sheet.dashed(line, gaps.series, pattern, Paint::Series(s));
+                draw(&mut line, sheet);
             }
         }
     }
@@ -222,5 +229,24 @@ impl Kind for Polar {
             left.beyond += usize::from(beyond);
         }
         left
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::model::chart::{Polar, PolarMark, PolarSeries};
+
+    #[test]
+    fn sectors_do_not_cover_each_other_across_the_top() -> Result<(), crate::model::base::ModelError>
+    {
+        let apart = |angles: &[f64]| {
+            let points = angles.iter().map(|&a| (a, Some(1.0))).collect();
+            let series = PolarSeries::new("a", "A", PolarMark::Sectors, points);
+            Polar::new(vec![series]).map(|p| p.apart() * 360.0)
+        };
+        assert!((apart(&[0.0, 120.0, 240.0, 350.0])? - 10.0).abs() < 1e-3);
+        assert!((apart(&[0.0, 30.0, 330.0])? - 30.0).abs() < 1e-3);
+        assert!((apart(&[77.0])? - 90.0).abs() < 1e-3);
+        Ok(())
     }
 }

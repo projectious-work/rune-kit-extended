@@ -12,7 +12,7 @@ use super::kinds::records::PARALLEL;
 use super::sheet::{Gaps, Picture, Sheet, Voice};
 use super::words::Words;
 use crate::model::base::Id;
-use crate::model::chart::{Records, SpecialData, SpecialSpec};
+use crate::model::chart::{Records, SpecialData, SpecialSpec, Variable};
 use crate::view::messages::SpecialMessages;
 
 /// How near a pointer must be to an item without an area: half of what a finger needs.
@@ -125,7 +125,7 @@ impl SpecialState {
             area: [0.0; 2],
             kept: RefCell::new(None),
         };
-        state.ranges = vec![None; state.variables()];
+        state.ranges = vec![None; state.records().map_or(0, |r| r.variables().len())];
         state
     }
 
@@ -144,6 +144,7 @@ impl SpecialState {
             .filter(|s| !s.2)
             .map(|s| s.1)
             .collect();
+        let ranges = self.titled_ranges();
         self.spec = spec;
         self.hidden.clear();
         for (at, id, _) in self.series() {
@@ -153,9 +154,15 @@ impl SpecialState {
         }
         let kind = self.kind();
         self.current = current.and_then(|item| (0..kind.count()).find(|&at| kind.item(at) == item));
-        if self.ranges.len() != self.variables() {
-            self.ranges = vec![None; self.variables()];
-        }
+        // A range belongs to its variable, wherever that stands now.
+        let now = self.records().map_or(&[][..], |r| r.variables());
+        let kept = |v: &Variable| {
+            let same = ranges
+                .iter()
+                .find(|(title, unit, _)| *title == v.title && *unit == v.unit);
+            same.map(|(_, _, range)| *range)
+        };
+        self.ranges = now.iter().map(kept).collect();
         self.axis = self.axis.min(self.ranges.len().saturating_sub(1));
         let texts = SpecialMessages::default();
         let shapes = self.kind().shapes(&texts).len();
@@ -239,8 +246,12 @@ impl SpecialState {
         }
     }
 
-    fn variables(&self) -> usize {
-        self.records().map_or(0, |r| r.variables().len())
+    /// The chosen ranges with the title and unit of their variables.
+    fn titled_ranges(&self) -> Vec<(String, String, [f64; 2])> {
+        let all = self.records().map_or(&[][..], |r| r.variables());
+        let all = all.iter().zip(&self.ranges);
+        all.filter_map(|(v, range)| Some((v.title.clone(), v.unit.clone(), (*range)?)))
+            .collect()
     }
 
     /// Whether the chart has axes on which ranges are chosen.

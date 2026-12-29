@@ -210,6 +210,7 @@ pub enum Role {
 pub(crate) struct Want {
     names: bool,
     numbers: bool,
+    times: bool,
     pub(crate) needed: bool,
 }
 
@@ -217,7 +218,8 @@ impl Want {
     fn takes(self, values: &BuilderValues) -> bool {
         match values {
             BuilderValues::Names(_) => self.names,
-            BuilderValues::Numbers(_) | BuilderValues::Times(_) => self.numbers,
+            BuilderValues::Numbers(_) => self.numbers,
+            BuilderValues::Times(_) => self.times,
         }
     }
 }
@@ -245,6 +247,8 @@ impl ChartChoice {
             Some(Want {
                 names,
                 numbers,
+                // A time is a place along an axis; its sum or mean says nothing.
+                times: numbers && role == Role::X,
                 needed,
             })
         };

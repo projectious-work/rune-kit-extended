@@ -9,8 +9,9 @@ Normative, *EARS* style. IDs `CBU-NNN` are unique in this slug and never reused.
   than `limits` `limit_exceeded`.
 - **CBU-002** A recipe SHALL name the kind of chart, the column of each role and how several rows become one value.
   Building the same recipe with the same table SHALL give the same chart.
-- **CBU-003** Only columns that fit a role SHALL be offered for it. When the kind changes, columns that still fit
-  SHALL stay, and open roles SHALL get the first fitting column.
+- **CBU-003** Only columns that fit a role SHALL be offered for it; values are numbers, and a time is a place along
+  an axis. When the kind changes, columns that still fit SHALL stay, and open roles SHALL get the first fitting
+  column.
 - **CBU-004** Rows with the same place and series SHALL become one value: their sum, mean, smallest, largest or
   count. Rows whose place or value is missing or not finite SHALL be left out, and the builder SHALL say how many.
 - **CBU-005** More than 60 places or 12 series SHALL give `TooMany`, and fewer than 3 axes of a radar chart

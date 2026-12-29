@@ -320,3 +320,16 @@ fn impedances_have_the_reflections_of_the_textbook() {
     assert!(far.iter().all(|v| v.is_finite()));
     assert_eq!(code(Smith::new(0.0, Vec::new())), "invalid_domain");
 }
+
+#[test]
+fn a_limit_is_met_below_it_and_a_target_above_it() {
+    let goal = |value: Option<f64>| Goal::new("g", "G", value, [0.0, 10.0]);
+    assert_eq!(goal(Some(6.0)).target(5.0).met(), Some(true));
+    assert_eq!(goal(Some(4.0)).target(5.0).met(), Some(false));
+    assert_eq!(goal(Some(4.0)).limit(5.0).met(), Some(true));
+    assert_eq!(goal(Some(6.0)).limit(5.0).met(), Some(false));
+    assert_eq!(goal(Some(5.0)).limit(5.0).met(), Some(true));
+    assert_eq!(goal(None).limit(5.0).met(), None);
+    assert_eq!(goal(Some(f64::NAN)).target(5.0).met(), None);
+    assert_eq!(goal(Some(5.0)).met(), None);
+}

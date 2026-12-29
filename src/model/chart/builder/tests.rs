@@ -203,3 +203,23 @@ fn a_recipe_is_stored_and_read_back() {
     let text = r#"{"version":1,"chart":"cake","total":"sum"}"#;
     assert!(serde_json::from_str::<Recipe>(text).is_err());
 }
+
+#[test]
+fn a_time_is_a_place_and_no_value() {
+    let table = BuilderTable::new(vec![
+        BuilderColumn::times("t", "T", vec![Some(0.0), Some(1000.0)]),
+        BuilderColumn::names("n", "N", vec!["a".into(), "b".into()]),
+    ])
+    .unwrap();
+    for chart in ChartChoice::ALL {
+        assert!(table.fitting(chart, Role::Y).is_empty(), "{chart:?}");
+    }
+    let suggested = Recipe::suggested(&table);
+    assert_eq!(suggested.y, None);
+    let gap = suggested.build("", &table).unwrap_err();
+    assert_eq!(gap, RecipeGap::Needs(Role::Y));
+    let mut stored = Recipe::new(ChartChoice::Bars);
+    (stored.x, stored.y) = (Some(Id::new("n")), Some(Id::new("t")));
+    let gap = stored.build("", &table).unwrap_err();
+    assert_eq!(gap, RecipeGap::Unfit(Role::Y));
+}

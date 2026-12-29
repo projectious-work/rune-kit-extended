@@ -51,9 +51,7 @@ fn left<'a>(goals: impl Iterator<Item = &'a Goal>) -> Left {
 }
 
 fn summary(goals: &[&Goal], words: &Words<'_>) -> String {
-    let reached = goals
-        .iter()
-        .filter(|g| g.reached().is_some_and(|r| r >= 1.0));
+    let reached = goals.iter().filter(|g| g.met() == Some(true));
     fill(
         &words.texts.goals_summary,
         &[

@@ -22,7 +22,7 @@
 
 | Requirements | Method | Proof |
 |---|---|---|
-| `GAC-001` to `GAC-005` | test | J1, J4, model tests |
+| `GAC-001` to `GAC-006` | test | J1, J4, model tests |
 | `GAC-010` to `GAC-012` | test | J2, model tests |
 | `GAC-020` to `GAC-023` | test | J3, J4, model tests |
 | `GAC-050` to `GAC-056` | test | `tests/special_charts.rs` |

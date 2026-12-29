@@ -33,7 +33,7 @@ Normative, *EARS* style. IDs `DIC-NNN` are unique in this slug and never reused.
   `invalid_domain`. All rows share one height of a band.
 - **DIC-021** Values above the base SHALL rise from the bottom, those below SHALL hang from the top in another
   color; each further band is darker. The legend SHALL give the values of each band.
-- **DIC-022** A missing value SHALL leave a gap.
+- **DIC-022** A missing value SHALL leave a gap. A value between two gaps SHALL be a narrow bar.
 - **DIC-023** The places SHALL rise; otherwise `out_of_order`, and `non_finite` for a place that is no number.
 
 ## Reading and input
