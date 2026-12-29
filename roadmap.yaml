@@ -352,6 +352,7 @@ groups:
         summary: Visitors can try the gallery in their browser from the documentation site, without building or downloading it.
         status: planned
         target: "v0.3.0"
+        specs: [gallery-on-site@v1]
         dependencies: [F-44]
       - id: F-62
         title: Checked approval of agent actions

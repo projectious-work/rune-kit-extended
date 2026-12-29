@@ -10,6 +10,9 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `THIRD_PARTY_NOTICES.md` lists the third-party parts that an application built with this library can contain, and the
   notices that it has to ship.
 - `scripts/check-licenses.sh` checks the licenses of all dependencies against the company table.
+- The documentation site has the gallery, to try every component in the browser. Its pages link to the matching
+  examples.
+- The browser build of the gallery contains the notices and license texts of all third-party parts.
 
 ### Changed
 

@@ -35,7 +35,15 @@ Besides these, name the crates from your `Cargo.lock`.
 [`cargo-about`](https://github.com/EmbarkStudios/cargo-about) collects their license texts. It reads what
 the crates declare, so add the parts from the table by hand.
 
+## Browser build of the gallery
+
+`scripts/build-web.sh` puts `THIRD_PARTY_NOTICES.txt` and `RUST_LIBRARY_NOTICES.html` beside the program,
+with the license texts of every crate in the build and of the Rust standard library. They have to stay
+with it wherever it is served or passed on.
+
 ## Documentation site
+
+The site serves the browser build of the gallery with its notices, under `gallery/app/`.
 
 The published site contains the fonts Plus Jakarta Sans, Source Sans 3 and IBM Plex Mono (OFL-1.1, texts
 under `fonts/licenses/` on the site), icons from Tabler Icons (MIT) and Mermaid (MIT, with its

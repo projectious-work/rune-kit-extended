@@ -22,16 +22,16 @@ It describes the whole plan. Version 0.1.0 has a part of it: the
 
 ## Capability areas
 
-| Area | What it adds to Rune Kit |
-|---|---|
-| Forms and patterns | Form state with conditional fields and synchronous, cross-field and asynchronous validation; property inspector; pagination, breadcrumbs, stepper; command palette; standard empty, loading and error states |
-| Data grid | Stable row and column identity, so a selection follows its row; sorting, filters, groups and aggregates; column order, size and saved views; copy, paste and CSV or TSV export |
-| Charts | One engine for linear, time, logarithmic and category scales; lines, areas, bars, points and candlesticks; tooltips, zoom, pan, linked views; streaming data; a text summary and keyboard access to the data |
-| Planning | Gantt, roadmap, calendar and resource views with work calendars and dependencies, on the same time axis as the charts |
-| Documents | A document viewer with outline, search and link handling, built on Rune Kit's Markdown renderer, with typed chart and plan blocks |
-| Diagrams and graphs (not in v0.1.0) | A diagram view with pan and zoom, and a read-only graph view |
-| Workbench layouts | Dashboard layouts and application layout recipes on Rune Kit's dock and split views |
-| Scenes and simulation (not in v0.1.0) | 2D and 3D scene views, a simulation clock and snapshots, linked to grids, charts and plans. Optional: an application without them does not pay for them |
+| Area | What it adds to Rune Kit | In the gallery |
+|---|---|---|
+| Forms and patterns | Form state with conditional fields and synchronous, cross-field and asynchronous validation; property inspector; pagination, breadcrumbs, stepper; command palette; standard empty, loading and error states | {{< gallery-link "forms" "Forms" >}}, {{< gallery-link "properties" "Properties" >}}, {{< gallery-link "navigation" "Navigation" >}}, {{< gallery-link "commands" "Commands" >}}, {{< gallery-link "states" "States" >}} |
+| Data grid | Stable row and column identity, so a selection follows its row; sorting, filters, groups and aggregates; column order, size and saved views; copy, paste and CSV or TSV export | {{< gallery-link "data-grid" "Data grid" >}}, {{< gallery-link "data-grid-remote" "Remote data" >}} |
+| Charts | One engine for linear, time, logarithmic and category scales; lines, areas, bars, points and candlesticks; tooltips, zoom, pan, linked views; streaming data; a text summary and keyboard access to the data | {{< gallery-link "charts" "Charts" >}}, {{< gallery-link "sparklines" "Sparklines" >}}, {{< gallery-link "live" "Live" >}}, {{< gallery-link "price" "Price" >}}, {{< gallery-link "statistical" "Statistical" >}} |
+| Planning | Gantt, roadmap, calendar and resource views with work calendars and dependencies, on the same time axis as the charts | {{< gallery-link "planning" "Gantt" >}}, {{< gallery-link "roadmap" "Roadmap" >}}, {{< gallery-link "calendar" "Calendar" >}}, {{< gallery-link "resources" "Resources" >}} |
+| Documents | A document viewer with outline, search and link handling, built on Rune Kit's Markdown renderer, with typed chart and plan blocks | {{< gallery-link "documents" "Documents" >}} |
+| Diagrams and graphs (not in v0.1.0) | A diagram view with pan and zoom, and a read-only graph view | not yet |
+| Workbench layouts | Dashboard layouts and application layout recipes on Rune Kit's dock and split views | {{< gallery-link "workbench" "Customers" >}}, {{< gallery-link "analytics" "Analytics" >}}, {{< gallery-link "project" "Project" >}}, {{< gallery-link "report" "Report" >}} |
+| Scenes and simulation (not in v0.1.0) | 2D and 3D scene views, a simulation clock and snapshots, linked to grids, charts and plans. Optional: an application without them does not pay for them | not yet |
 
 Rune Kit's own `LineChart`, `BarChart`, `Table` and `EditableGrid` remain the right
 choice for small cases. The library reuses Rune and Rune Kit wherever they already
