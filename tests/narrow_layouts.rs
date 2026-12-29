@@ -12,14 +12,14 @@ use rune_kit_extended::model::base::Id;
 use rune_kit_extended::model::grid::{
     Aggregate, CellValue, ColumnSpec, Editor, RowSource, SortSpec, ViewConfig,
 };
-use rune_kit_extended::rune::{Cx, El, Env, Key, Runtime, col};
+use rune_kit_extended::rune::{Cx, El, Env, Key, Runtime, col, text};
 use rune_kit_extended::rune_kit::Kit;
 use rune_kit_extended::view::grid::{DataGrid, DataGridEvent, DataGridState};
 
 const PHONE: (f32, f32) = (390.0, 700.0);
 const DESK: (f32, f32) = (900.0, 500.0);
 
-struct Rows(Vec<(Id, [CellValue; 5])>);
+struct Rows(Vec<(Id, [CellValue; 5])>, Vec<Option<Id>>);
 
 impl RowSource for Rows {
     fn len(&self) -> usize {
@@ -27,6 +27,9 @@ impl RowSource for Rows {
     }
     fn id(&self, row: usize) -> &Id {
         &self.0[row].0
+    }
+    fn parent(&self, row: usize) -> Option<&Id> {
+        self.1.get(row)?.as_ref()
     }
     fn value(&self, row: usize, column: &Id) -> CellValue {
         let at = COLUMNS.iter().position(|(id, ..)| *id == column.as_str());
@@ -48,6 +51,7 @@ struct App {
     events: Vec<DataGridEvent>,
     dark: bool,
     cards: bool,
+    details: bool,
     /// The width that the grid gets, where it is not that of the window.
     width: Option<f32>,
 }
@@ -61,8 +65,17 @@ fn view(app: &App, cx: &mut Cx<App>) -> El {
         |a: &App| &a.rows,
     )
     .cards(app.cards)
-    .on_event(|a: &mut App, event, _| a.events.push(event))
-    .build(app, &kit);
+    .on_event(|a: &mut App, event, _| a.events.push(event));
+    let grid = if app.details {
+        grid.details(|_: &App, id: &Id, kit: &Kit| {
+            let words =
+                format!("The way of {id}: packed, handed over and on the road since Monday");
+            text(words).font(kit.ty.small).color(kit.c.text_base).wrap()
+        })
+    } else {
+        grid
+    };
+    let grid = grid.build(app, &kit);
     match app.width {
         Some(width) => col().w(width).h_full().child(grid),
         None => grid,
@@ -89,7 +102,7 @@ fn app(count: usize) -> App {
         ];
         (Id::new(format!("r{n}")), cells)
     });
-    let rows = Rows(rows.collect());
+    let rows = Rows(rows.collect(), Vec::new());
     let columns = COLUMNS.into_iter().map(|(id, title, editor)| ColumnSpec {
         id: Id::new(id),
         title: title.into(),
@@ -105,6 +118,7 @@ fn app(count: usize) -> App {
         events: Vec::new(),
         dark: false,
         cards: true,
+        details: false,
         width: None,
     }
 }
@@ -272,6 +286,48 @@ fn nar005_groups_fold_in_cards_too() {
     ));
     assert_ne!(nodes(&rt, "row").len(), 0);
     assert!(at > 0);
+}
+
+#[test]
+fn nar006_boxes_select_several_cards() {
+    let mut start = app(6);
+    start.grid = start.grid.with_boxes();
+    let mut rt = run(start, PHONE, true);
+    for (nth, row) in ["r0", "r1"].into_iter().enumerate() {
+        let at = rect(&rt, &format!("grid/tick/{row}"));
+        tap(&mut rt, at, 1.0 + nth as f64);
+    }
+    let ids = ["r0", "r1"].map(Id::new).to_vec();
+    assert_eq!(rt.state.grid.selection(), ids);
+    save(&mut rt, PHONE, "narrow-layouts", "cards-boxes");
+    let at = rect(&rt, "grid/tick-all");
+    tap(&mut rt, at, 5.0);
+    assert_eq!(rt.state.grid.selection().len(), 6);
+}
+
+#[test]
+fn nar007_rows_below_rows_and_details_open_in_cards() {
+    let mut start = app(6);
+    start.rows.1 = (0..6)
+        .map(|n| (n % 3 != 0).then(|| Id::new(format!("r{}", n / 3 * 3))))
+        .collect();
+    start.grid = start.grid.tree();
+    start.details = true;
+    start.grid.set_opened_details([Id::new("r1")]);
+    start.grid.refresh(&start.rows).unwrap();
+    let mut rt = run(start, PHONE, true);
+    // The row that belongs to another stands further to the right.
+    let left = |rt: &Runtime<App>, words: &str| {
+        let all = rt.elements();
+        let found = all.iter().find(|e| e.text.as_deref() == Some(words));
+        found.unwrap_or_else(|| panic!("no {words}")).rect[0]
+    };
+    assert!(left(&rt, "Birch & Co 2") > left(&rt, "Alpine Tools 1"));
+    let rows = names(&rt, "row");
+    assert!(rows.iter().any(|r| r.contains("Birch & Co 2")), "{rows:#?}");
+    let [left, _, width, height] = rect(&rt, "grid/details/r1");
+    assert!(left + width <= PHONE.0 && height > 32.0, "{left} {width} {height}");
+    save(&mut rt, PHONE, "narrow-layouts", "cards-tree");
 }
 
 #[test]

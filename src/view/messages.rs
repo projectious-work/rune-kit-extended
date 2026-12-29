@@ -9,6 +9,10 @@ use rune_kit::{Kit, KitExt};
 mod mobile;
 #[cfg(feature = "patterns")]
 pub use mobile::MobileMessages;
+#[cfg(feature = "data-grid")]
+mod grid;
+#[cfg(feature = "data-grid")]
+pub use grid::GridTexts;
 
 #[cfg(feature = "planning")]
 use crate::model::time::Weekday;

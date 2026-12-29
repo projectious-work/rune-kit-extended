@@ -3,8 +3,8 @@
 use rune::{El, TextStyle, row, text};
 use rune_kit::Kit;
 
+use super::painter::Format;
 use super::state::DataGridState;
-use super::surface::Format;
 use crate::model::base::Id;
 use crate::model::grid::{Aggregate, CellValue};
 use crate::view::messages::{Messages, fill};

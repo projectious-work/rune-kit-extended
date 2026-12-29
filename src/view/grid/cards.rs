@@ -13,8 +13,9 @@ use rune_kit::{
 
 use super::controls::{next_sort, sort_state};
 use super::link::Link;
+use super::painter::Painter;
 use super::state::DataGridState;
-use super::surface::{DataGrid, Painter, table_style, within};
+use super::surface::{DataGrid, table_style, touchable, within};
 use crate::model::base::Id;
 use crate::model::grid::{CellValue, PlanRow, RowSource};
 use crate::view::messages::{Messages, MobileMessages, fill};
@@ -22,6 +23,9 @@ use crate::view::tokens::{GridTokens, caption, measures, text_roles};
 
 /// The part of a card's width that the titles of the columns take.
 const TITLES: f32 = 0.38;
+
+/// The deepest level of a tree that a card shows by its place.
+const DEEPEST: u32 = 4;
 
 impl<S: 'static, R: RowSource + 'static> DataGrid<S, R> {
     /// Whether the grid shows its rows as cards while it is narrower than the first breakpoint of
@@ -51,33 +55,55 @@ impl<S: 'static, R: RowSource + 'static> DataGrid<S, R> {
         )
         .header_el("cards", el())
         .name(self.name)
-        .style(card_style(kit))
+        .style(card_style(state, kit))
         .auto_row_height(true);
-        if state.grouped() {
+        let nested = state.grouped() || state.is_tree() || link.details;
+        if nested {
             let (levels, folds) = (link.clone(), link.clone());
             table = table
                 .row_nesting(move |s: &S, line| {
-                    let line = (levels.get)(s).line(line);
-                    line.map_or(TableRowNesting::leaf(0), |l| {
-                        // A step to the right for each level would leave no room for the values.
-                        TableRowNesting::new(0, l.open)
-                    })
+                    // A step to the right for each level would leave no room for the values.
+                    TableRowNesting::new(0, levels.opens((levels.get)(s), line))
                 })
                 .on_toggle(move |s: &mut S, key, open, tx| folds.fold(s, key, open, tx));
         }
-        let grouped = state.grouped();
         let painter = Painter {
             link: link.clone(),
             kit: kit.clone(),
             pending: self.pending,
             render: self.render,
             format: self.format,
+            details: self.details,
         };
+        let (rows, row_kit, target) = (link.clone(), kit.clone(), measures(kit).target);
         let (selects, opens) = (link.clone(), link);
         let table = table
             .cell(move |s: &S, line, _| painter.card(s, line))
-            .on_select(move |s: &mut S, _, tx| {
+            .row(move |s: &S, line, mut row| {
+                let cells = std::mem::take(&mut row.children);
+                let state = (rows.get)(s);
+                let group = matches!(state.planned(line).as_deref(), Some(PlanRow::Group { .. }));
+                let cells = cells.into_iter().map(|cell| {
+                    let cell = touchable(cell, target, &row_kit);
+                    if group {
+                        cell
+                    } else {
+                        level_sign(cell, &row_kit)
+                    }
+                });
+                let row = row.children(cells.collect::<Vec<_>>());
+                if state.ticks.on {
+                    row.a11y_selected(chosen(state, line))
+                } else {
+                    row
+                }
+            })
+            .on_select(move |s: &mut S, key, tx| {
                 let state = (selects.get_mut)(s);
+                // A press on the details of a row is one on the row.
+                if let Some(row) = key.strip_prefix("d/") {
+                    state.table.select(state.row_key(&Id::new(row)));
+                }
                 if let Some(column) = state.pressed.take() {
                     state.column = Some(column);
                 } else if state.column.is_none() {
@@ -88,12 +114,35 @@ impl<S: 'static, R: RowSource + 'static> DataGrid<S, R> {
             })
             .on_open(move |s: &mut S, _, tx| opens.open(s, tx))
             .build(s, kit);
-        if grouped { table.role("grid") } else { table }
+        if nested { table.role("grid") } else { table }
     }
 }
 
+/// Whether the row at a line is selected, by its box where there are boxes.
+fn chosen(state: &DataGridState, line: usize) -> bool {
+    let key = state.line_key(line);
+    if state.ticks.on {
+        let row = state.row_of(&key);
+        row.is_some_and(|row| state.ticks.picked.contains(&row))
+    } else {
+        state.table.is_selected(&key)
+    }
+}
+
+/// Puts the sign that opens a card beside its title and not beside its middle.
+fn level_sign(mut cell: El, kit: &Kit) -> El {
+    let space = measures(kit).space;
+    for child in &mut cell.children {
+        if child.key_ref() == Some("chevron") {
+            let sign = std::mem::replace(child, el());
+            *child = sign.self_start().mt(space.control + space.panel);
+        }
+    }
+    cell
+}
+
 /// The table draws nothing of its own around the cards.
-fn card_style(kit: &Kit) -> TableStyle {
+fn card_style(state: &DataGridState, kit: &Kit) -> TableStyle {
     let clear = kit.c.bg_base.alpha(0.0);
     TableStyle {
         rule: clear,
@@ -102,13 +151,27 @@ fn card_style(kit: &Kit) -> TableStyle {
         cell_pad: measures(kit).space.panel,
         // One column needs no title; the order of the rows is chosen above the cards.
         header_height: 0.0,
-        ..table_style(kit)
+        ..table_style(state, kit)
     }
 }
 
 impl<S: 'static, R: RowSource + 'static> Link<S, R> {
+    /// What stands above the cards: the box for all rows and the order of the rows.
+    pub(super) fn cards_bar(&self, s: &S, kit: &Kit) -> Option<El> {
+        let state = (self.get)(s);
+        let space = measures(kit).space;
+        let sorts = self.sort_bar(state, kit);
+        let all = state.ticks.on.then(|| self.head_box(s, kit));
+        if sorts.is_none() && all.is_none() {
+            return None;
+        }
+        let sorts = col().grow(1.0).min_w(0.0).children(sorts);
+        let bar = row().self_stretch().gap(space.group).padding(space.panel);
+        Some(bar.children(all).child(sorts))
+    }
+
     /// A button that names the order of the cards and opens the columns to choose from.
-    pub(super) fn sort_bar(&self, state: &DataGridState, kit: &Kit) -> Option<El> {
+    fn sort_bar(&self, state: &DataGridState, kit: &Kit) -> Option<El> {
         if !state.can.sort {
             return None;
         }
@@ -175,7 +238,6 @@ impl<S: 'static, R: RowSource + 'static> Link<S, R> {
         });
         let bar = col()
             .gap(space.related)
-            .padding(space.panel)
             .self_stretch()
             .child(row().child(button))
             .children(choices);
@@ -187,6 +249,12 @@ impl<S: 'static, R: RowSource + 'static> Painter<S, R> {
     /// The line of the plan at `line` as a card.
     fn card(&self, s: &S, line: usize) -> Cell {
         let state = (self.link.get)(s);
+        if let Some(row) = state.detail_at(line) {
+            let below = self.below(s, state, row);
+            return below.map_or(Cell::text(""), |(content, name)| {
+                Cell::el(col().grow(1.0).min_w(0.0).child(content.w_full())).label(name)
+            });
+        }
         match state.planned(line).as_deref() {
             Some(PlanRow::Data { row }) => self.row_card(s, state, line, *row),
             Some(PlanRow::Group {
@@ -218,7 +286,7 @@ impl<S: 'static, R: RowSource + 'static> Painter<S, R> {
             &messages.grid_group,
             &[("label", &label), ("count", &count)],
         );
-        let heading = self.group_label(name.clone());
+        let heading = self.strong(name.clone());
         let totals = aggregates.iter().filter_map(|(id, value)| {
             let title = &state.column_spec(id)?.title;
             Some(self.pair(title, &self.text(id, value)))
@@ -251,7 +319,7 @@ impl<S: 'static, R: RowSource + 'static> Painter<S, R> {
 
     fn row_card(&self, s: &S, state: &DataGridState, line: usize, at: usize) -> Cell {
         let kit = &self.kit;
-        let (tokens, layout) = (kit.ext::<GridTokens>(), measures(kit));
+        let layout = measures(kit);
         let source = (self.link.source)(s);
         let missing = at < source.len() && state.is_missing(source, at);
         let views: Vec<&Id> = state
@@ -274,44 +342,43 @@ impl<S: 'static, R: RowSource + 'static> Painter<S, R> {
         let mut name = String::new();
         let mut lines = Vec::with_capacity(views.len());
         if missing {
-            let place = self.missing(state, at, source.is_failed(at));
-            name = place.label;
-            lines.extend(place.drawn);
+            let (place, words) = self.missing(state, at, source.is_failed(at));
+            name = words;
+            lines.extend(place);
         }
         for (nth, id) in views.into_iter().enumerate().filter(|_| !missing) {
             let Some(spec) = state.column_spec(id) else {
                 continue;
             };
-            let shown = self.data(s, state, at, id);
+            let (drawn, label) = self.content(s, line, id);
             if nth == 0 {
-                name.clone_from(&shown.label);
-                let title = shown.drawn.unwrap_or_else(|| {
+                name.clone_from(&label);
+                let title = drawn.unwrap_or_else(|| {
                     let roles = text_roles(kit);
-                    text(shown.label)
+                    text(label)
                         .font(roles.style(roles.h5))
                         .color(kit.c.text_base)
                         .wrap()
                 });
+                let tick = state.ticks.on.then(|| self.link.tick_box(s, at, kit).0);
                 let title = row()
                     .self_stretch()
                     .items_center()
+                    .gap(layout.space.related)
                     .min_h(least)
-                    .child(title);
+                    .children(tick)
+                    .child(col().grow(1.0).min_w(0.0).child(title));
                 lines.push(self.pressed(id, title));
                 continue;
             }
             name.push_str(", ");
-            name.push_str(&self.pair(&spec.title, &shown.label));
+            name.push_str(&self.pair(&spec.title, &label));
             let title = text(spec.title.clone())
                 .font(caption(kit))
                 .color(kit.c.text_muted)
                 .wrap();
-            let value = shown.drawn.unwrap_or_else(|| {
-                text(shown.label)
-                    .font(kit.ty.ui)
-                    .color(kit.c.text_base)
-                    .wrap()
-            });
+            let value =
+                drawn.unwrap_or_else(|| text(label).font(kit.ty.ui).color(kit.c.text_base).wrap());
             let line = row()
                 .self_stretch()
                 .items_center()
@@ -321,13 +388,20 @@ impl<S: 'static, R: RowSource + 'static> Painter<S, R> {
                 .child(col().grow(1.0).min_w(0.0).child(value));
             lines.push(self.pressed(id, line));
         }
-        let selected = state.table.is_selected(&state.line_key(line));
         // High lines need no more room between them.
         let gap = if least > 0.0 {
             0.0
         } else {
             layout.space.control
         };
+        Cell::el(self.frame(state, line, gap, lines)).label(name)
+    }
+
+    /// The card around the lines of a row.
+    fn frame(&self, state: &DataGridState, line: usize, gap: f32, lines: Vec<El>) -> El {
+        let (kit, layout) = (&self.kit, measures(&self.kit));
+        let tokens = kit.ext::<GridTokens>();
+        let selected = chosen(state, line);
         let card = col()
             .self_stretch()
             .gap(gap)
@@ -343,12 +417,19 @@ impl<S: 'static, R: RowSource + 'static> Painter<S, R> {
                 if selected { tokens.focus } else { tokens.line },
             )
             .children(lines);
-        let room = col()
+        // Rows below rows stand a little to the right, up to a level that leaves room.
+        let depth = state.line(line).map_or(0, |l| l.depth);
+        let step = if state.is_tree() {
+            depth.min(DEEPEST) as f32 * layout.space.group
+        } else {
+            0.0
+        };
+        col()
             .grow(1.0)
             .min_w(0.0)
+            .pl(step)
             .py(layout.space.control)
-            .child(card);
-        Cell::el(room).label(name)
+            .child(card)
     }
 
     /// Makes a line of a card say that its column was pressed; the table names the row alone.
