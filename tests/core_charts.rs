@@ -1045,6 +1045,40 @@ fn cht005_a_chart_without_data_takes_the_viewport_of_the_first_ones() {
 }
 
 #[test]
+fn the_toolbar_ends_the_line_of_the_title_and_its_signs_have_names() {
+    let mut rt = run(app_of(mixed()));
+    let [title, zoom, table] =
+        ["title", "toolbar/zoom-in", "toolbar/table"].map(|key| rect(&rt, &format!("chart/{key}")));
+    assert!(title[0] + title[2] <= zoom[0], "{title:?} {zoom:?}");
+    let middle = |r: [f32; 4]| r[1] + r[3] / 2.0;
+    assert!((middle(title) - middle(zoom)).abs() < 1.0);
+    let chart = rect(&rt, "chart");
+    assert!(
+        chart[0] + chart[2] - table[0] - table[2] < 8.0,
+        "at the end of the line"
+    );
+    let names = names(&rt, "button");
+    for name in [
+        "Zoom in",
+        "Zoom out",
+        "Show all",
+        "Select range",
+        "Show table",
+    ] {
+        assert!(names.iter().any(|n| n == name), "{name} in {names:?}");
+    }
+    // Where both do not fit, the toolbar goes below the title and stays whole.
+    rt.state.size = [210.0, 400.0];
+    settle(&mut rt);
+    let [title, zoom, table] =
+        ["title", "toolbar/zoom-in", "toolbar/table"].map(|key| rect(&rt, &format!("chart/{key}")));
+    assert!(title[1] + title[3] <= zoom[1], "{title:?} {zoom:?}");
+    let chart = rect(&rt, "chart");
+    let ends = [table[0] + table[2], chart[0] + chart[2]];
+    assert!(ends[0] <= ends[1], "{table:?} {chart:?} {title:?} {zoom:?}");
+}
+
+#[test]
 fn cht022_cht024_presets_and_a_small_chart() {
     let mut rt = run(app_of(mixed()));
     let size = rect(&rt, "chart");

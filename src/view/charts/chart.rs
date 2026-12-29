@@ -2,9 +2,10 @@
 
 use std::rc::Rc;
 
-use rune::{El, Tx, col, el, text};
+use rune::{El, Tx, col, el};
 use rune_kit::Kit;
 
+use super::head::head;
 use super::link::{Get, GetMut, Handler, Link};
 use super::parts::{axis_title, legend, marks, notes, told, toolbar, tooltip};
 use super::state::{ChartEvent, ChartState};
@@ -154,18 +155,9 @@ impl<S: 'static> ChartView<S> {
         let room = |least: f32| width <= 0.0 || (width >= least && height >= least);
         let spec = state.spec();
         let mut children = Vec::new();
-        if self.title && room(TITLE) && !spec.title().is_empty() {
-            children.push(
-                text(spec.title().to_string())
-                    .key(format!("{key}/title"))
-                    .font(heading_font(kit))
-                    .color(kit.c.text_base)
-                    .single_line(),
-            );
-        }
-        if self.toolbar && room(TOOLBAR) {
-            children.push(toolbar(&self.link, state, kit, live));
-        }
+        let title = (self.title && room(TITLE)).then(|| spec.title());
+        let bar = (self.toolbar && room(TOOLBAR)).then(|| toolbar(&self.link, state, kit, live));
+        children.extend(head(kit, &key, title, bar));
         let several = spec.all_series().len() > 1;
         if self.legend.unwrap_or(several) && room(LEGEND) {
             children.push(legend(&self.link, state, kit, live));

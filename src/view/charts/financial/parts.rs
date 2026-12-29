@@ -2,7 +2,7 @@
 //! `FIN-015`, `FIN-020`).
 
 use rune::{El, Tx, TxHandler, col, row, text};
-use rune_kit::{Button, ControlSize, Kit};
+use rune_kit::{Button, ButtonVariant, ControlSize, Kit};
 
 use super::input::{Link, ZOOM};
 use super::state::{FinancialState, Pane, SLOT};
@@ -10,6 +10,7 @@ use super::text::Formats;
 use crate::model::base::Id;
 use crate::model::chart::PeriodMark;
 use crate::model::plot::{MarkerShape, PaintRole, Primitive, Scale, StrokePattern, series_look};
+use crate::view::charts::head::{Tool, bar, tool};
 use crate::view::charts::parts::follow_label;
 use crate::view::messages::{Messages, fill};
 use crate::view::render::{clipped, measure, swatch};
@@ -286,55 +287,61 @@ pub(super) fn toolbar<S: 'static>(
     kit: &Kit,
     live: bool,
 ) -> El {
-    let messages = kit.ext::<Messages>();
-    let key = |name: &str| format!("{}/toolbar/{name}", state.key);
-    let table = state.shows_table();
-    let (zoom_in, zoom_out, all, show) = (link.clone(), link.clone(), link.clone(), link.clone());
-    let plain = [
-        (
-            button(&messages.chart_zoom_in, live, move |s: &mut S, tx| {
+    let (chart, table) = (state.key.as_str(), state.shows_table());
+    let [zoom_in, zoom_out, all, show] = [(); 4].map(|()| link.clone());
+    let mut buttons = vec![
+        tool(
+            kit,
+            chart,
+            Tool::ZoomIn,
+            [live, table],
+            None,
+            move |s: &mut S, tx| {
                 zoom_in.zoom(s, ZOOM, tx);
-            }),
-            "zoom-in",
+            },
         ),
-        (
-            button(&messages.chart_zoom_out, live, move |s: &mut S, tx| {
+        tool(
+            kit,
+            chart,
+            Tool::ZoomOut,
+            [live, table],
+            None,
+            move |s: &mut S, tx| {
                 zoom_out.zoom(s, 1.0 / ZOOM, tx);
-            }),
-            "zoom-out",
+            },
         ),
-        (
-            button(&messages.chart_show_all, live, move |s: &mut S, tx| {
+        tool(
+            kit,
+            chart,
+            Tool::All,
+            [live, table],
+            None,
+            move |s: &mut S, tx| {
                 all.show_all(s, tx);
-            }),
-            "all",
+            },
+        ),
+        tool(
+            kit,
+            chart,
+            Tool::Table,
+            [live, false],
+            Some(table),
+            move |s: &mut S, tx| {
+                show.toggle_table(s, tx);
+            },
         ),
     ];
-    let follow = state.is_live().then(|| {
+    if state.is_live() {
         let follows = state.follows();
-        let label = follow_label(&messages, follows, state.unseen());
+        let label = follow_label(&kit.ext::<Messages>(), follows, state.unseen());
         let link = link.clone();
-        button(&label, live, move |s: &mut S, tx| link.toggle_follow(s, tx))
+        let follow = button(&label, live, move |s: &mut S, tx| link.toggle_follow(s, tx))
             .pressed(follows)
             .build(kit)
-            .key(key("follow"))
-    });
-    let toggle = button(&messages.chart_table, live, move |s: &mut S, tx| {
-        show.toggle_table(s, tx);
-    });
-    let plain = plain
-        .into_iter()
-        .map(|(b, name)| b.disabled(table).build(kit).key(key(name)));
-    let toggle = toggle.pressed(table).build(kit).key(key("table"));
-    row()
-        .key(format!("{}/toolbar", state.key))
-        .role("toolbar")
-        .label(messages.chart_toolbar.clone())
-        .flex_wrap()
-        // The chart clips at its edge; the borders and focus rings of the buttons need room.
-        .padding(measures(kit).ring())
-        .gap(measures(kit).space.related)
-        .children(plain.chain([toggle]).chain(follow).collect::<Vec<_>>())
+            .key(format!("{chart}/toolbar/follow"));
+        buttons.push(follow);
+    }
+    bar(kit, chart, buttons)
 }
 
 /// The legend: how direction is shown, a toggle button for each overlay and, where marks stand
@@ -380,6 +387,7 @@ pub(super) fn legend<S: 'static>(
         button(&o.title, live, move |s: &mut S, tx| {
             link.toggle_overlay(s, &id, tx);
         })
+        .variant(ButtonVariant::Ghost)
         .leading(swatch(kit, SIGN, &line_sign(n, shown)))
         .pressed(shown)
         .build(kit)
