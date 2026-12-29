@@ -1,0 +1,46 @@
+# Interface catalog of scene-views (feature v1). All items are additive.
+catalog_version = 1
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v7/interfaces.toml"
+package = "rune-kit-extended-scene"
+
+[stage]
+Stage = "new(), install(&mut EffectRegistry), is_installed(), painted() -> u64; Clone"
+SCENE_MARK = "0x5343_4e45"
+
+[flat]
+Scene2 = "new(Vec<Object2>) -> Result<_, SceneError>, grid(distance), set(objects), change(&Id, FnOnce(&mut Object2)), objects(), get(&Id), from_below(), grid_distance(), bounds(), revision(), pick(at, slack)"
+Object2 = "new(Id, name, Figure); at, turn, tone, state, layer, scenery(), movable(), labelled(), bounds()"
+Figure = "Circle, Box, Polygon(Arc<Polygon>), Line, Sprite { picture, part, width, height, mirrored }"
+Camera2 = "{ center, zoom }"
+
+[solid]
+Scene3 = "new(Vec<Object3>) -> Result<_, SceneError>, grid(distance), set(objects), change(..), set_lines(Vec<Line3>, Vec<Note3>), lines(), notes(), objects(), get(&Id), bounds(), revision(), pick(Ray, Option<Section>)"
+Object3 = "new(Id, name, Shape); at, turn, turn_about, scale, tone, state, opacity, scenery(), movable(), labelled(), bounds()"
+Shape = "Mesh(Arc<Mesh>), Points(Arc<Points>)"
+Mesh = "new(..), cuboid, ball, cylinder, cone, arrow, surface"
+Camera3 = "{ target, around, up, distance, lens }; place, to_view, ray, orbit, pan, zoom, look(Direction), fit"
+
+[view]
+SceneView2 = "new(name, &Stage, scene: fn(&S) -> &Scene2, get, get_mut): on_event(..), hud(El), without_toolbar(), build(&S, &Cx<S>, &Kit) -> El"
+SceneView3 = "as SceneView2, with tools(), format_length(..)"
+state = "SceneState2::new(key), SceneState3::new(key); key(), selection(), select(ids), hovered(), size(), is_list_open(), open_list(bool), camera(), set_camera(..)"
+SceneEvent = "Selected(BTreeSet<Id>), Opened(Id), Moved { id, from, to }, Pressed { id, at, part }, Measured(Measurement), non_exhaustive"
+keys = "<key>/canvas, /list, and the buttons of the toolbar"
+
+[tokens]
+SceneTokens = "read with kit.ext; background, grid, axis, label, hover, selection, tool, directions, one color for each Tone, five series, low, high, shade"
+Tone = "Neutral, Quiet, Accent, Good, Warning, Critical, Series(u8), Value(f32), Ramp, Fixed([f32; 3])"
+SceneMessages = "read with kit.ext; default English, german()"
+
+[limits]
+MAX_NUMBER = 1000000.0
+MAX_OBJECTS = 100000
+MAX_POINTS = 10000
+MAX_PICTURE = 8192
+MAX_CORNERS = 512
+MAX_VERTICES = 2000000
+MAX_TRIANGLES = 4000000
+MAX_LINES = 10000
+
+[errors]
+codes = ["limit_exceeded", "bad_number", "duplicate_id", "unknown_object", "bad_shape"]

@@ -50,7 +50,7 @@ impl SceneError {
     /// The stable name of the kind.
     pub fn code(&self) -> &'static str {
         match self {
-            SceneError::TooMany { .. } => "too_many",
+            SceneError::TooMany { .. } => "limit_exceeded",
             SceneError::BadNumber { .. } => "bad_number",
             SceneError::DuplicateId(_) => "duplicate_id",
             SceneError::UnknownObject(_) => "unknown_object",

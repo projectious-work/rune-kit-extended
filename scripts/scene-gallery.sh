@@ -1,0 +1,57 @@
+#!/usr/bin/env bash
+# Build and show the scenes of rune-kit-extended (crates/scene), also for the trial of F-58.
+#
+#   scripts/scene-gallery.sh run     build it for this computer and open its window
+#   scripts/scene-gallery.sh web     build the browser version into target/scene-gallery/web
+#   scripts/scene-gallery.sh serve   show the browser version at http://localhost:8001
+#
+# It installs nothing and writes only under target/. It works with the bash 3.2 of macOS.
+set -euo pipefail
+
+root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
+cd -- "$root"
+
+package="rune-kit-extended-scene"
+example="scene-gallery"
+out="target/scene-gallery/web"
+
+fail() {
+  printf 'scene-gallery: %s\n' "$1" >&2
+  printf '  Install: %s\n' "$2" >&2
+  exit 1
+}
+
+web() {
+  local version found builder
+  version=$(sed -n '/^name = "wasm-bindgen"$/{n;s/^version = "\(.*\)"$/\1/p;}' Cargo.lock)
+  found=$(wasm-bindgen --version 2>/dev/null || true)
+  [[ "$found" == "wasm-bindgen $version" ]] ||
+    fail "wasm-bindgen $version is missing (found: ${found:-none})" \
+      "cargo install wasm-bindgen-cli --version $version --locked"
+  [[ -d "$(rustc --print target-libdir --target wasm32-unknown-unknown 2>/dev/null || true)" ]] ||
+    fail "the Rust target wasm32-unknown-unknown is missing" "rustup target add wasm32-unknown-unknown"
+  # The builder is the script of the pinned Rune revision.
+  builder=$(cargo metadata --format-version 1 --locked | python3 -c 'import json, pathlib, sys
+packages = json.load(sys.stdin)["packages"]
+rune = next(p for p in packages if p["name"] == "rune")
+print(pathlib.Path(rune["manifest_path"]).parents[2] / "scripts" / "web-build.sh")')
+  bash "$builder" "$package" --example "$example" --out "$out"
+  sed "s|<title>Rune</title>|<title>rune-kit-extended scenes</title>|" "$out/index.html" >"$out/index.new"
+  mv -- "$out/index.new" "$out/index.html"
+  printf 'web ok: %s\n' "$out"
+}
+
+case "${1:-}" in
+  run) cargo run --release --locked --package "$package" --example "$example" ;;
+  web) web ;;
+  serve)
+    [[ -f "$out/index.html" ]] || web
+    printf 'Open http://localhost:8001 (stop with Ctrl+C)\n'
+    # Only this computer can open it.
+    python3 -m http.server 8001 --bind 127.0.0.1 --directory "$out"
+    ;;
+  *)
+    sed -n '2,6p' "$0" >&2
+    exit 2
+    ;;
+esac

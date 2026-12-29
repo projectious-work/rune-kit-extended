@@ -88,10 +88,10 @@ fn scl031_changed_numbers_of_a_file_never_panic() {
 #[test]
 fn scl032_a_small_file_cannot_grow_without_end() {
     // A node in itself, once and many times.
-    assert_eq!(code(&file(r#"{"children": [0]}"#, "")), Err("too_many"));
+    assert_eq!(code(&file(r#"{"children": [0]}"#, "")), Err("limit_exceeded"));
     let many = vec!["0"; 1000].join(",");
     let node = format!(r#"{{"mesh": 0, "children": [{many}]}}"#);
-    assert_eq!(code(&file(&node, "")), Err("too_many"));
+    assert_eq!(code(&file(&node, "")), Err("limit_exceeded"));
     // Ten nodes that each name the next ten times: ten billion in the end.
     let nodes: Vec<String> = (1..=10)
         .map(|next| {
@@ -102,14 +102,14 @@ fn scl032_a_small_file_cannot_grow_without_end() {
         })
         .collect();
     let nodes = format!("{}, {{}}", nodes.join(","));
-    assert_eq!(code(&file(&nodes, "")), Err("too_many"));
+    assert_eq!(code(&file(&nodes, "")), Err("limit_exceeded"));
     let limits = FileLimits {
         bytes: 100,
         ..FileLimits::default()
     };
     let text = file("{}", "");
     let read = load(text.as_bytes(), limits, |_| None);
-    assert_eq!(read.unwrap_err().code(), "too_many");
+    assert_eq!(read.unwrap_err().code(), "limit_exceeded");
     // A name that all share is cut.
     let long = "x".repeat(100_000);
     let node = format!(r#"{{"mesh": 0, "name": "{long}"}}"#);

@@ -1,0 +1,30 @@
+# Interface catalog of game-blocks (feature v1). All items are additive.
+catalog_version = 1
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v7/interfaces.toml"
+package = "rune-kit-extended-sim"
+feature = "game"
+
+[input]
+Input = "Key(String), Button(u16); key(name)"
+InputMap = "default(), bind(Input, A) -> Result<Option<A>, SimError>, unbind(&Input), action(&Input), inputs(&A)"
+Controls = "new(InputMap<A>), map(), open(InputMap<A>), close(), press(Input), release(&Input), release_all(), is_held(&A)"
+ActionEvent = "Started(A), Ended(A)"
+
+[animation]
+SpriteSheet = "new(columns, rows) -> Result<_, SimError>, len(), is_empty(), region(picture) -> Option<[f32; 4]>"
+Clip = "new(..), timed(..) -> Result<_, SimError>, length(), picture(since) -> u32, is_over(since)"
+Repeat = "Once, Loop, BackAndForth"
+
+[sound]
+Cue = "{ tick, sound, volume: 0 to 1, pan: -1 to 1 }"
+CueList = "play(tick, sound, volume, pan), since(tick)"
+
+[save]
+SavedGame = "new(game, version, name, (tick, SimTime), state), open(game, version) -> Result<T, SimError>; name, tick, played_nanos"
+
+[limits]
+MAX_BINDINGS = 1000
+MAX_CUES = 256
+
+[errors]
+codes = ["limit_exceeded", "invalid_number", "invalid_recording", "unsupported_version"]
