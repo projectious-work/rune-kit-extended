@@ -185,6 +185,16 @@ title = "Shares and flows"
 group = "charts"
 shows = ["F-27"]
 [[page]]
+id = "compare"
+title = "Comparisons"
+group = "charts"
+shows = ["F-78", "F-79", "F-81"]
+[[page]]
+id = "trends"
+title = "Trends and forecasts"
+group = "charts"
+shows = ["F-80", "F-90", "F-99", "F-101", "F-103"]
+[[page]]
 id = "planning"
 title = "Plan"
 group = "planning"
@@ -323,6 +333,12 @@ sentence = "Burn-down, burn-up, cumulative flow, cycle time and throughput from 
 [[adds]]
 page = "shares"
 sentence = "Treemap, sunburst and Sankey diagram."
+[[adds]]
+page = "compare"
+sentence = "Stacked and horizontal bars, connected points, bubbles, a donut, a slope chart and a calendar heatmap."
+[[adds]]
+page = "trends"
+sentence = "Ranges, differences, trends and error bars, an overview, notes, one zoom for several charts and an index chart."
 [[adds]]
 page = "planning"
 sentence = "A Gantt chart with dependencies, baseline and changes that the host decides."
@@ -822,7 +838,91 @@ id = "graph"
 title = "Graph"
 shows = "twelve made-up services and what they call, beside their list"
 does = "select a node or a link by pointer, by keyboard or in the list; zoom, pan, fit; the page says what was reported"
-# The examples of the chart pages are named in `charts_page`; overview has "values" and video "clip".
+# The examples of the older chart pages are named in `charts_page`; overview has "values" and video "clip".
+[[sample]]
+page = "compare"
+id = "stacked"
+title = "Stacked bars"
+shows = "the revenue of four quarters by three channels"
+does = "show values, shares or groups, hide a channel, read a part and its share"
+[[sample]]
+page = "compare"
+id = "ranking"
+title = "Horizontal bars"
+shows = "people by team from left to right, with two long names"
+does = "read a bar, show the table"
+[[sample]]
+page = "compare"
+id = "donut"
+title = "Donut"
+shows = "the costs of a year in eight parts, of which the three smallest are one"
+does = "choose a part, show the table"
+[[sample]]
+page = "compare"
+id = "dots"
+title = "Connected points"
+shows = "the working hours of five teams before and after a change"
+does = "read a value, hide one side"
+[[sample]]
+page = "compare"
+id = "slope"
+title = "Slope chart"
+shows = "the satisfaction in seven cities in two years, with two cities that stand out"
+does = "choose a line"
+[[sample]]
+page = "compare"
+id = "bubbles"
+title = "Bubbles"
+shows = "projects by effort, gain and budget"
+does = "zoom, read a project"
+[[sample]]
+page = "compare"
+id = "days"
+title = "Calendar heatmap"
+shows = "the orders of each day of a year"
+does = "go by day and by week, show the table"
+[[sample]]
+page = "trends"
+id = "forecast"
+title = "Forecast"
+shows = "orders with a forecast and its likely range"
+does = "zoom, read a value and its range"
+[[sample]]
+page = "trends"
+id = "against-plan"
+title = "Plan and result"
+shows = "the revenue against the plan, with the difference in two colors"
+does = "zoom, read both values"
+[[sample]]
+page = "trends"
+id = "mean"
+title = "Mean and trend"
+shows = "requests with a running mean, two deviations around it and a trend line"
+does = "zoom, hide a line"
+[[sample]]
+page = "trends"
+id = "errors"
+title = "Error bars"
+shows = "the response time of four versions with its spread"
+does = "read a value and its spread"
+[[sample]]
+page = "trends"
+id = "overview-notes"
+title = "Overview and notes"
+shows = "visits per day with a strip of all data and two notes"
+does = "move and resize the window, add and remove a note"
+[[sample]]
+page = "trends"
+id = "linked-zoom"
+title = "Shared zoom"
+shows = "processor load and memory over the same time"
+does = "zoom, move or point in one, and the other follows"
+[[sample]]
+page = "trends"
+id = "index-chart"
+title = "Index chart"
+shows = "three regions as change in percent since a day"
+does = "choose the day of the start"
 
 [command_palette]
 keys = "Ctrl+K or Cmd+K on the pages of the group Forms and patterns; the button Commands on commands"
