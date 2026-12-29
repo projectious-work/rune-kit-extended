@@ -203,6 +203,22 @@ fn chr020_the_keys_go_through_days_times_and_appointments() {
 }
 
 #[test]
+fn chr021_a_slot_in_the_change_of_the_clocks_is_as_long_as_the_others() {
+    let mut rt = run(app(WIDE));
+    rt.state.calendar.show(date(29));
+    settle(&mut rt);
+    focus(&mut rt, GRID);
+    while rt.state.calendar.minute() > 150 {
+        press(&mut rt, Key::Up);
+    }
+    events(&mut rt);
+    press(&mut rt, Key::Enter);
+    // The clocks go from 2:00 to 3:00.
+    let expected = times((29, 3, 30), (29, 4, 0));
+    assert_eq!(events(&mut rt), [ScheduleEvent::Requested(expected)]);
+}
+
+#[test]
 fn chr021_enter_and_a_second_press_on_a_free_slot_ask_for_an_appointment() {
     let mut rt = run(app(WIDE));
     focus(&mut rt, GRID);

@@ -6,7 +6,7 @@ use super::booking_state::{BookingEvent, BookingState, BookingZoom};
 use super::link::Link;
 use super::words::MINUTE_MS;
 use crate::model::base::Id;
-use crate::model::schedule::{Bookable, Occurrence, When};
+use crate::model::schedule::{Bookable, Occurrence};
 use crate::model::time::{DAY_MS, Date};
 use crate::view::messages::fill;
 
@@ -178,12 +178,9 @@ impl<S: 'static> Ties<S> {
             self.choose(s, (&first.clone(), row), tx);
             return;
         }
-        let [start, end] = state.slot().map(|wall| state.zone().instant_of_wall(wall));
+        let when = state.desk.time_of(state.slot());
         let resource = state.resource().cloned();
-        if let (true, Some(start), Some(end), Some(resource)) =
-            (self.editable, start, end, resource)
-        {
-            let when = When::Times { start, end };
+        if let (true, Some(when), Some(resource)) = (self.editable, when, resource) {
             self.send(s, BookingEvent::Requested { resource, when }, tx);
         }
     }

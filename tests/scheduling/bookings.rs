@@ -195,6 +195,25 @@ fn rsc016_enter_on_a_free_slot_asks_for_a_booking() {
 }
 
 #[test]
+fn rsc016_a_slot_in_the_change_of_the_clocks_is_as_long_as_the_others() {
+    let mut rt = run(app(WIDE));
+    rt.state.plan.show(date(29));
+    settle(&mut rt);
+    focus(&mut rt, GRID);
+    for _ in 0..11 {
+        press(&mut rt, Key::Left);
+    }
+    events(&mut rt);
+    press(&mut rt, Key::Enter);
+    // From 8:00 back to 2:30, which the clocks leave out.
+    let expected = BookingEvent::Requested {
+        resource: id("elbe"),
+        when: times((29, 3, 30), (29, 4, 0)),
+    };
+    assert_eq!(events(&mut rt), [expected]);
+}
+
+#[test]
 fn rsc020_a_drag_moves_a_booking_to_another_time_and_resource() {
     let mut rt = run(app(WIDE));
     let [hour, row] = steps(&rt);

@@ -196,16 +196,17 @@ impl Schedule {
     /// The work grows with the appointments and with what is found, not with how long ago a rule
     /// started.
     pub fn within(&self, [from, to]: [i64; 2], zone: &Zone) -> Found {
-        self.search([from, to], zone, |_| true)
+        self.search([from, to], zone, |_| true, |_| true)
     }
 
-    /// As [`Schedule::within`], of the appointments that `wanted` picks. An appointment is picked
-    /// as a whole, so an exception with other resources has to be looked at after it.
+    /// As [`Schedule::within`], of the appointments that `wanted` picks and of their occurrences that
+    /// `kept` picks. Only those count towards the limit.
     fn search(
         &self,
         [from, to]: [i64; 2],
         zone: &Zone,
         wanted: impl Fn(&Appointment) -> bool,
+        kept: impl Fn(&Occurrence) -> bool,
     ) -> Found {
         let shown = [from, to].map(|day| day.saturating_mul(DAY_MS));
         let mut out: Vec<Occurrence> = Vec::new();
@@ -220,12 +221,15 @@ impl Schedule {
                 if start < shown[1] && (end > shown[0] || (start == end && start >= shown[0])) {
                     let appointment = item.id.clone();
                     let id = OccurrenceId { appointment, date };
-                    out.push(Occurrence {
+                    let found = Occurrence {
                         id,
                         at,
                         when,
                         moved,
-                    });
+                    };
+                    if kept(&found) {
+                        out.push(found);
+                    }
                 }
             };
             let Some(repeat) = &item.repeat else {
@@ -281,7 +285,7 @@ impl Schedule {
     }
 
     /// What else uses `resource` during `when`, apart from the occurrence `except`. Whole days count
-    /// as they are in `zone`.
+    /// as they are in `zone`. Of more than [`MOST_FOUND`] it gives so many.
     pub fn conflicts(
         &self,
         resource: &Id,
@@ -297,13 +301,12 @@ impl Schedule {
             });
             item.resources.contains(resource) || moved.any(|r| r.contains(resource))
         };
-        let mut found = self.search(when.days(zone), zone, uses).occurrences;
-        found.retain(|o| {
+        let taken = |o: &Occurrence| {
             Some(&o.id) != except
                 && self.resources_of(o).contains(resource)
                 && o.when.overlaps(when, zone)
-        });
-        found
+        };
+        self.search(when.days(zone), zone, uses, taken).occurrences
     }
 
     /// The schedule after a change of one time of an appointment. For one that repeats, it becomes
@@ -352,6 +355,9 @@ impl Schedule {
     /// as much on the wall clock of the rule's zone and get the new length and resource. Exceptions keep
     /// their own times and resources. For one that does not repeat it is [`Schedule::applied`].
     ///
+    /// The other times may now overlap other bookings, also where the view found the changed one
+    /// free. Ask [`Schedule::conflicts`] for those that matter.
+    ///
     /// # Errors
     ///
     /// As [`Schedule::applied`], and [`ScheduleError::NamesDay`] where a monthly rule would have to
@@ -369,8 +375,7 @@ impl Schedule {
         let by = after - before;
         let mut next = item.clone();
         next.resources = exchanged(&item.resources, change)?;
-        let moved = item.when.moved(by, zone).ok_or(ModelError::Overflow)?;
-        next.when = with_length(moved, change).ok_or(ModelError::Overflow)?;
+        next.when = first_time(item, by, change, zone).ok_or(ModelError::Overflow)?;
         let days =
             next.when.wall(zone)[0].div_euclid(DAY_MS) - item.when.wall(zone)[0].div_euclid(DAY_MS);
         let names_day = || ScheduleError::NamesDay { id: id.clone() };
@@ -393,20 +398,27 @@ impl Schedule {
     }
 }
 
-/// The time with the length that the change gives.
-fn with_length(when: When, change: &ScheduleChange) -> Option<When> {
-    match (when, change.after) {
-        (When::Times { start, .. }, When::Times { start: a, end: b }) => {
+/// The first time of a repeated appointment, moved by `by` on the wall clock, with the length and
+/// the kind of the changed time: whole days can become a time of day and the other way round.
+fn first_time(item: &Appointment, by: i64, change: &ScheduleChange, zone: &Zone) -> Option<When> {
+    let wall = item.when.wall(zone)[0].checked_add(by)?;
+    match change.after {
+        When::Times { start: a, end: b } => {
+            let start = match item.when {
+                // Of a time that occurs twice it stays the same one.
+                When::Times { start, .. } if by == 0 => start,
+                _ => zone.instant_of_wall(wall)?,
+            };
             let end = start.millis().checked_add(b.millis() - a.millis())?;
             let end = Instant::from_millis(end)?;
             Some(When::Times { start, end })
         }
-        (When::Days { start, .. }, When::Days { start: a, end: b }) => {
-            let end = Date::from_day_number(start.day_number() + b.day_number() - a.day_number())?;
+        When::Days { start: a, end: b } => {
+            let first = wall.div_euclid(DAY_MS);
+            let start = Date::from_day_number(first)?;
+            let end = Date::from_day_number(first + b.day_number() - a.day_number())?;
             Some(When::Days { start, end })
         }
-        // From whole days to a time or back: the change says all of it.
-        _ => Some(change.after),
     }
 }
 

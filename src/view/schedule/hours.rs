@@ -280,11 +280,11 @@ pub(super) fn bar<S: 'static>(
         .label(label)
         .a11y_selected(marks.selected)
         .items_center()
+        .px(layout.space.control)
         .gap(layout.space.control)
         .child(line(kit, title).grow(1.0))
         .children(signs(kit, marks, item.repeat().is_some()))
-        .children(after.then(|| line(kit, "›")))
-        .child(el().w(layout.space.hairline));
+        .children(after.then(|| line(kit, "›")));
     link.item(state, out, (&occurrence.id, None))
 }
 

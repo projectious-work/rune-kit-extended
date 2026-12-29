@@ -6,7 +6,7 @@ use std::collections::BTreeSet;
 use super::words::{MINUTE_MS, Marks};
 use crate::model::base::{Applied, Id};
 use crate::model::schedule::{Occurrence, OccurrenceId, Schedule, ScheduleChange, When};
-use crate::model::time::{DAY_MS, Zone};
+use crate::model::time::{DAY_MS, Instant, Zone};
 
 /// The step of a changed time.
 pub(super) const STEP_MS: i64 = 15 * MINUTE_MS;
@@ -89,6 +89,14 @@ pub(super) struct Desk {
 }
 
 impl Desk {
+    /// The time of a slot. It lasts as long as every slot, also where the clocks change in it.
+    pub(super) fn time_of(&self, [start, end]: [i64; 2]) -> Option<When> {
+        let long = end - start;
+        let start = self.zone.instant_of_wall(start)?;
+        let end = Instant::from_millis(start.millis().checked_add(long)?)?;
+        Some(When::Times { start, end })
+    }
+
     pub(super) fn new(schedule: Schedule, zone: Zone) -> Desk {
         Desk {
             schedule,

@@ -6,7 +6,7 @@ use rune::{Key, KeyEvent, LiveRegion, Tx};
 use super::link::Link;
 use super::state::{AGENDA_DAYS, ScheduleEvent, ScheduleMode, ScheduleState};
 use super::words::MINUTE_MS;
-use crate::model::schedule::{Occurrence, When};
+use crate::model::schedule::Occurrence;
 use crate::model::time::{DAY_MS, Date};
 use crate::view::messages::fill;
 
@@ -181,9 +181,9 @@ impl<S: 'static> Ties<S> {
     /// Asks for an appointment in the slot of the cursor.
     pub(super) fn request(&self, s: &mut S, tx: &mut Tx) {
         let state = (self.get)(s);
-        let [start, end] = state.slot().map(|wall| state.zone().instant_of_wall(wall));
-        if let (true, Some(start), Some(end)) = (self.editable, start, end) {
-            self.send(s, ScheduleEvent::Requested(When::Times { start, end }), tx);
+        let when = state.desk.time_of(state.slot());
+        if let Some(when) = when.filter(|_| self.editable) {
+            self.send(s, ScheduleEvent::Requested(when), tx);
         }
     }
 

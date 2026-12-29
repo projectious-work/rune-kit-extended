@@ -142,8 +142,13 @@ pub(super) fn handle(kit: &Kit, across: bool) -> El {
     } else {
         (grip.h(layout.space.hairline).w(long), Cursor::ResizeNs)
     };
-    col()
-        .items_center()
+    let place = if across {
+        col().items_center()
+    } else {
+        // At the right, clear of the last line of the text.
+        col().items_end().px(layout.space.control)
+    };
+    place
         .justify_center()
         .cursor(cursor)
         .focusable(false)

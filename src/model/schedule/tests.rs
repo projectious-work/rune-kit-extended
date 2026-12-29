@@ -377,3 +377,41 @@ fn chr010_overlapping_ranges_stand_beside_each_other() {
     assert_eq!(packed.placed[1].lane, 1);
     assert!(pack(&[], 1, 2).placed.is_empty());
 }
+
+#[test]
+fn rec012_whole_days_become_a_time_of_day_and_back_without_leaving_their_dates() {
+    let rule = Rule::new(Repeats::Weekly(vec![Weekday::Monday])).ends(Ends::After(10));
+    let repeat = Repeat::new(rule, berlin()).without(date("2026-03-09"));
+    let whole = days("2026-03-02", "2026-03-03");
+    let item = Appointment::new("a", "A", whole).repeating(repeat);
+    let schedule = Schedule::new(vec![item]).unwrap();
+    // The date that is changed lies behind the change of the clocks.
+    let id = OccurrenceId::repeated("a", date("2026-04-06"));
+    let before = schedule.occurrence(&id).unwrap().when;
+    let timed = times("2026-04-06T08:00:00Z", "2026-04-06T09:00:00Z");
+    let to_time = change(id.clone(), before, timed);
+    let next = schedule.applied_to_all(&to_time).unwrap();
+    assert_eq!(
+        next.appointments()[0].when(),
+        times("2026-03-02T09:00:00Z", "2026-03-02T10:00:00Z")
+    );
+    let found = between(&next, "2026-03-01", "2026-06-01", &berlin());
+    assert_eq!(found.len(), 9);
+    assert!(!starts(&found).iter().any(|s| s.starts_with("2026-03-09")));
+    assert_eq!(next.occurrence(&id).unwrap().when, timed);
+    let back = next.applied_to_all(&change(id, timed, before)).unwrap();
+    assert_eq!(back, schedule);
+}
+
+#[test]
+fn rsc021_a_conflict_is_found_behind_any_number_of_other_bookings() {
+    let morning = times("2026-03-02T00:01:00Z", "2026-03-02T00:02:00Z");
+    let late = times("2026-03-02T15:00:00Z", "2026-03-02T16:00:00Z");
+    let small = (0..=3 * MOST_FOUND)
+        .map(|n| Appointment::new(format!("s{n}"), "S", morning).resources(["room"]));
+    let last = Appointment::new("late", "Late", late).resources(["room"]);
+    let schedule = Schedule::new(small.chain([last]).collect()).unwrap();
+    let found = schedule.conflicts(&Id::new("room"), &late, None, &Zone::utc());
+    assert_eq!(found.len(), 1);
+    assert_eq!(found[0].id, OccurrenceId::single("late"));
+}

@@ -176,7 +176,9 @@ impl Rule {
             return Err(RuleError::Text);
         }
         let start = Date::from_day_number(when.days(zone)[0]).ok_or(RuleError::Text)?;
-        let parts = Parts::read(text)?;
+        // Names and values are the same in small letters.
+        let text = text.to_ascii_uppercase();
+        let parts = Parts::read(&text)?;
         let interval = parts.interval.map_or(Ok(1), number)?;
         let rule = Rule::new(parts.repeats(start)?)
             .every(interval)

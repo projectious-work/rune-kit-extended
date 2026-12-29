@@ -150,6 +150,9 @@ fn rec005_a_rule_is_written_as_it_is_read() {
         read("FREQ=MONTHLY", start).unwrap().repeats(),
         &Repeats::MonthlyOnDay(10)
     );
+    // Small letters mean the same.
+    let small = read("freq=weekly;byday=tu;until=20260310t120000z", start).unwrap();
+    assert_eq!(small.repeats(), &Repeats::Weekly(vec![Weekday::Tuesday]));
 }
 
 #[test]
