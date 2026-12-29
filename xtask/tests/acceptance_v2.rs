@@ -42,12 +42,13 @@ const FAST: [&str; 11] = [
 ];
 
 /// What the copy holds. `upstream` and `trial` exist only once their features are built.
-const COPIED: [&str; 11] = [
+const COPIED: [&str; 12] = [
     "Cargo.toml",
     "Cargo.lock",
     "rust-toolchain.toml",
     "clippy.toml",
     ".cargo",
+    "crates",
     "src",
     "scripts",
     "docs",
@@ -787,8 +788,11 @@ fn wsc027_another_revision_everywhere_passes_without_a_change_under_docs_specs()
     let copy = fresh_copy("rev-other");
     let (old, new) = (pinned(&copy), "0123456789abcdef0123456789abcdef01234567");
     assert_eq!(old.len(), 40);
-    for file in ["Cargo.toml", "Cargo.lock"] {
-        let path = copy.join(file);
+    let mut files = vec![copy.join("Cargo.toml"), copy.join("Cargo.lock")];
+    for package in fs::read_dir(copy.join("crates")).expect("the companion packages") {
+        files.push(package.expect("an entry").path().join("Cargo.toml"));
+    }
+    for path in files {
         write(&path, &read(&path).replace(&old, new));
     }
     assert_passes(&copy, "one-rune-revision");
