@@ -1,6 +1,6 @@
-# Compatibility record of rune-kit-extended (compatibility-record@v1). cargo xtask fitness
+# Compatibility record of rune-kit-extended (compatibility-record@v2). cargo xtask fitness
 # compatibility-record compares it with the manifests. A platform entry states the highest level that
-# was run; see docs/specs/compatibility-record/v1/interfaces.toml for the meaning of every key.
+# was run; see docs/specs/compatibility-record/v2/interfaces.toml for the meaning of every key.
 schema = 1
 version = "0.1.0"
 toolchain = "1.99.1"

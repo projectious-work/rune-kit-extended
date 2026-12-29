@@ -150,7 +150,7 @@ fn build_without_ld_lld_on_path_links_with_lld() {
     assert_linked_by_lld(&binary);
 }
 
-/// WSC-010 (J4 step 2): with an `ld.lld` on the `PATH`, that one is used. The `ld.lld` here records
+/// WSC-010 (J4 step 2): with an `ld.lld` on the `PATH`, that one is used, except on x86_64. The `ld.lld` here records
 /// that it ran and then links with the toolchain's `rust-lld`.
 #[test]
 #[ignore = "builds a binary; run with --ignored"]
@@ -191,9 +191,17 @@ fn build_with_ld_lld_on_path_uses_it() {
     let path = format!("{}:{}", bin.display(), path_without_ld_lld());
     let binary = build_xtask(&dir.join("target"), &path);
     let calls = fs::read_to_string(&log).unwrap_or_default();
-    assert!(
-        !calls.trim().is_empty(),
-        "expected the ld.lld on the PATH to be started by the build"
-    );
+    // On x86_64, rustc itself puts the folder of the toolchain's lld first (WSC-010 of version 4).
+    if cfg!(target_arch = "x86_64") {
+        assert!(
+            calls.trim().is_empty(),
+            "expected the lld of the toolchain, not the one on the PATH"
+        );
+    } else {
+        assert!(
+            !calls.trim().is_empty(),
+            "expected the ld.lld on the PATH to be started by the build"
+        );
+    }
     assert_linked_by_lld(&binary);
 }
