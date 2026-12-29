@@ -4,11 +4,15 @@ use rune::El;
 use rune_kit::Kit;
 
 use super::{Story, page};
+#[cfg(feature = "charts-statistical")]
+use crate::view::charts::story_delivery;
 #[cfg(feature = "charts-financial")]
 use crate::view::charts::story_financial;
 #[cfg(feature = "charts-statistical")]
 use crate::view::charts::story_statistical;
 use crate::view::charts::{story_chart, story_live, story_sparklines};
+#[cfg(feature = "charts-network")]
+use crate::view::charts::{story_hierarchy, story_sankey};
 
 fn chart(kit: &Kit) -> El {
     page(kit, story_chart(kit))
@@ -36,7 +40,11 @@ pub(super) fn stories() -> Vec<Story> {
         build,
     };
     #[cfg_attr(
-        not(any(feature = "charts-financial", feature = "charts-statistical")),
+        not(any(
+            feature = "charts-financial",
+            feature = "charts-network",
+            feature = "charts-statistical"
+        )),
         allow(unused_mut)
     )]
     let mut all = vec![
@@ -83,5 +91,48 @@ pub(super) fn stories() -> Vec<Story> {
             page(kit, story_statistical(kit))
         })
     });
+    #[cfg(feature = "charts-statistical")]
+    all.push(Story {
+        variant: "flow",
+        states: &["three bands"],
+        feature: "charts-statistical",
+        controls: &["Tab", "Arrow keys", "T"],
+        expected: &[("application", "Cumulative flow"), ("button", "Show table")],
+        ..story("charts.delivery.flow", "FlowChart", |kit| {
+            page(kit, story_delivery(kit))
+        })
+    });
+    #[cfg(feature = "charts-network")]
+    all.extend(network(story));
     all
+}
+
+/// The stories of hierarchies and flows, made with the `story` of the other charts.
+#[cfg(feature = "charts-network")]
+fn network(story: impl Fn(&'static str, &'static str, fn(&Kit) -> El) -> Story) -> [Story; 2] {
+    [
+        Story {
+            variant: "treemap",
+            states: &["two groups"],
+            feature: "charts-network",
+            controls: &["Tab", "Arrow keys", "V", "T"],
+            expected: &[
+                ("application", "Spending / Treemap"),
+                ("button", "Sunburst"),
+            ],
+            ..story("charts.hierarchy.treemap", "HierarchyChart", |kit| {
+                page(kit, story_hierarchy(kit))
+            })
+        },
+        Story {
+            variant: "flow",
+            states: &["a node that passes on less than it gets"],
+            feature: "charts-network",
+            controls: &["Tab", "Arrow keys", "T"],
+            expected: &[("application", "Budget flow"), ("button", "Show table")],
+            ..story("charts.sankey.flow", "SankeyChart", |kit| {
+                page(kit, story_sankey(kit))
+            })
+        },
+    ]
 }

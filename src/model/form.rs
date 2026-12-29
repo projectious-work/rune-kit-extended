@@ -10,16 +10,28 @@
 //!
 //! An [`ActionCatalog`] checks what an agent wants to do before a user approves it
 //! (`action-approval`).
+//!
+//! The models of the advanced inputs (`advanced-inputs`): numbers of a locale, tags, two lists, a
+//! tree and offered files.
 
 mod action;
+mod files;
+mod number;
 mod properties;
 mod spec;
 mod state;
+mod tags;
+mod transfer;
+mod tree;
 
 pub use action::{
     ActionCatalog, ActionFault, ActionField, ActionFieldKind, ActionLimits, ActionList,
     ActionRefusal, ActionSpec, ActionValue, CheckedAction, CheckedField, ProposedAction,
     ProposedValue, revealed,
+};
+pub use files::{FileCheck, FileInfo, FileRefusal, FileRules};
+pub use number::{
+    Number, NumberError, NumberFormat, NumberRules, format_number, read_number, step_number,
 };
 pub use properties::{
     ChangeKind, Problem, Property, PropertyChange, PropertyGroup, PropertyNode, PropertyObject,
@@ -29,3 +41,6 @@ pub use spec::{
     ChoiceOption, Condition, FieldError, FieldKind, FieldSpec, FieldValue, Rule, Values,
 };
 pub use state::{CheckResult, FieldState, FormEvent, FormOutput, FormState};
+pub use tags::{PASTE_LIMIT, TagAddition, TagRefusal, TagRules, add_tags, separates_tags};
+pub use transfer::{Cursor, Side, TransferEvent, TransferItem, TransferState};
+pub use tree::{TreeEvent, TreeNode, TreeOutput, TreeRow, TreeState};

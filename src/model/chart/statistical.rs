@@ -14,6 +14,7 @@ use std::sync::Arc;
 
 use crate::model::base::ModelError;
 
+pub(super) use boxes::quantile;
 pub use boxes::{BoxFigures, BoxGroup, Spread};
 pub use flow::{
     FlowBar, ParetoBar, ParetoFigures, ParetoItem, WaterfallFigures, WaterfallKind, WaterfallStep,

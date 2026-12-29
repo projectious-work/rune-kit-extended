@@ -9,6 +9,7 @@ mod decimal;
 mod edit;
 mod groups;
 mod history;
+mod pivot;
 mod plan;
 mod remote;
 #[cfg(feature = "serde")]
@@ -23,6 +24,10 @@ pub use decimal::Decimal;
 pub use edit::{CellChange, copy, paste, table};
 pub use groups::{GroupPath, shown};
 pub use history::{Blocked, Conflict, Direction, EditHistory, Proposal};
+pub use pivot::{
+    Measure, Pivot, PivotAggregate, PivotAxis, PivotField, PivotLayout, PivotLimits, PivotNode,
+    PivotOrder, PivotPlace, PivotWords,
+};
 pub use plan::{ColumnSpec, Editor, Facet, PlanRow, RowPlan, RowSource, facets, given, plan};
 pub use remote::{
     Answered, Block, BlockError, BlockRequest, Capabilities, FailureReason, LoadFailure, Query,
