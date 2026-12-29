@@ -21,7 +21,8 @@ Normative, *EARS* style. IDs `TRT-NNN` are unique in this slug and never reused.
 - **TRT-010** Rows SHALL open and close by the sign, by the arrow keys and by Enter where the cell has no editor. Each
   step of the user SHALL emit one `ClosedRowsChanged` with all closed rows.
 - **TRT-011** If the row of the cursor or of the open editor disappears because a row above it is closed, then the
-  cursor SHALL go to that row and the editor SHALL close without a change.
+  cursor SHALL go to that row and the editor SHALL close without a change. If at most one row was selected, that row
+  SHALL be the selected one then; several selected rows SHALL stay selected, and the grid SHALL have no cursor.
 - **TRT-012** Each row SHALL carry its depth and whether it is open for assistive technology.
 - **TRT-013** Sorting, filtering and new data SHALL leave a closed row closed. A call of the host that closes or opens
   rows SHALL report nothing.

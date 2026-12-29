@@ -266,6 +266,7 @@ impl<S: 'static, R: RowSource + 'static> Link<S, R> {
             } else if self.with(s, |state, source| state.close_row(source, &row, open)) {
                 let closed = (self.get)(s).closed_rows();
                 self.send(s, DataGridEvent::ClosedRowsChanged(closed), tx);
+                self.report_selection(s, tx);
             }
             return;
         }

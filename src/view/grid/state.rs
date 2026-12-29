@@ -441,6 +441,7 @@ impl DataGridState {
 
     /// Finds the lines of the rows of a provider that are there: the details of a row take one more.
     fn place_given(&mut self) {
+        self.ticks.forget_count();
         let opened = self.there.iter().filter(|(_, id)| self.opened.contains(id));
         self.opened_at = opened.map(|(row, _)| *row).collect();
         let mut before = 0;
@@ -499,6 +500,7 @@ impl DataGridState {
 
     /// Finds the lines that are shown and gives each its key.
     fn lay_out(&mut self, source: &impl RowSource) {
+        self.ticks.forget_count();
         let paths = GroupPath::of(&self.plan);
         let mut numbers = BTreeMap::new();
         let mut groups = paths.iter();
@@ -671,7 +673,13 @@ impl DataGridState {
             self.closed.insert(row.clone());
         }
         self.lay_out(source);
+        let cursor = self.cursor_row();
         self.leave_hidden(source);
+        // The cursor goes to the row that hides its own. Rune's table moves it with a selection only,
+        // so several selected rows stay selected and the cursor is gone.
+        if cursor.is_some() && self.cursor_row().is_none() && self.table.selected_len() <= 1 {
+            self.table.select(self.row_key(row));
+        }
         true
     }
 
@@ -772,6 +780,21 @@ impl DataGridState {
         if let Some(id) = config.group.iter().find(|id| !grouped.insert(*id)) {
             return Err(ModelError::DuplicateId { id: id.clone() });
         }
+        self.within_reach(&mut config);
+        // Text that the user is typing keeps its caret.
+        if self.search.text != config.search {
+            self.search = TextEdit::new(config.search.clone());
+        }
+        self.conditions.sync(&config.condition, &self.columns);
+        self.config = config;
+        self.arranged = arrange(&self.columns, &self.config);
+        self.facets.borrow_mut().clear();
+        self.sync_table();
+        Ok(())
+    }
+
+    /// Takes out of an arrangement what this grid cannot do.
+    pub(super) fn within_reach(&self, config: &mut ViewConfig) {
         if !self.can.sort {
             config.sort.clear();
         }
@@ -782,21 +805,11 @@ impl DataGridState {
         if !self.can.search {
             config.search.clear();
         }
-        // Text that the user is typing keeps its caret.
-        if self.search.text != config.search {
-            self.search = TextEdit::new(config.search.clone());
-        }
-        self.conditions.sync(&config.condition, &self.columns);
         for view in &mut config.columns {
             view.width = view
                 .width
                 .clamp(*COLUMN_WIDTHS.start(), *COLUMN_WIDTHS.end());
         }
-        self.config = config;
-        self.arranged = arrange(&self.columns, &self.config);
-        self.facets.borrow_mut().clear();
-        self.sync_table();
-        Ok(())
     }
 
     /// Hands the arrangement to Rune's table, which draws it.

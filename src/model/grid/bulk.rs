@@ -72,10 +72,12 @@ impl BulkPlan {
         all
     }
 
-    /// Whether the plan still says what will happen: every row that it touches is there, and every
+    /// Whether the plan still says what will happen: every row that it touches is loaded, and every
     /// cell that it changes still holds the value that the user read.
     pub fn is_current(&self, source: &impl RowSource) -> bool {
-        let at: BTreeMap<&Id, usize> = (0..source.len()).map(|r| (source.id(r), r)).collect();
+        // A row that a provider has not loaded has no identity here.
+        let loaded = source.loaded_positions().into_iter();
+        let at: BTreeMap<&Id, usize> = loaded.map(|row| (source.id(row), row)).collect();
         let holds = |c: &CellChange| {
             let row = at.get(&c.row);
             row.is_some_and(|row| source.value(*row, &c.column) == c.before)

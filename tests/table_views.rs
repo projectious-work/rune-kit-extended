@@ -11,15 +11,15 @@ mod table;
 
 use rune_kit_extended::model::base::Id;
 use rune_kit_extended::model::grid::{
-    BulkPlan, CellChange, CellValue, Condition, ConditionGroup, Filter, FilterSpec, Join,
-    SavedView, ViewConfig, ViewList,
+    BulkPlan, CellChange, CellValue, ColumnView, Condition, ConditionGroup, Decimal, Filter,
+    FilterSpec, Join, SavedView, ViewConfig, ViewList,
 };
 use rune_kit_extended::rune::{Cx, El, Env, Key, Runtime, col};
 use rune_kit_extended::rune_kit::Kit;
 use rune_kit_extended::view::grid::{
     BulkAction, BulkBar, DataGridEvent, FilterBar, FilterBuilder, SavedViewEvent, SavedViews,
 };
-use table::{App, PLAIN, app, click, ids, picture, press, says, settle, shown};
+use table::{App, PLAIN, app, click, command, ids, picture, press, says, settle, shown};
 
 /// A host with everything around its table.
 struct Host {
@@ -27,6 +27,8 @@ struct Host {
     views: ViewList,
     told: Vec<SavedViewEvent>,
     done: Vec<BulkPlan>,
+    /// Whether the host names each row that goes twice.
+    twice: bool,
 }
 
 fn host(app: App) -> Host {
@@ -35,6 +37,7 @@ fn host(app: App) -> Host {
         views: ViewList::default(),
         told: Vec::new(),
         done: Vec::new(),
+        twice: false,
     }
 }
 
@@ -69,7 +72,8 @@ fn plan(host: &Host, action: &Id, rows: &[Id]) -> BulkPlan {
         if row.values[1].is_missing() {
             plan.leave_out(id.clone(), "It has no amount");
         } else if action.as_str() == "delete" {
-            plan.removed.push(id.clone());
+            let times = 1 + usize::from(host.twice);
+            plan.removed.extend(vec![id.clone(); times]);
         } else {
             plan.changes.push(CellChange {
                 row: id.clone(),
@@ -367,6 +371,117 @@ fn svv012_a_view_of_lost_columns_shows_what_is_left() {
     assert_eq!(rt.state.app.grid.config().search, "draft");
     assert!(says(&mut rt, "columns that the table no longer has"));
     assert!(!says(&mut rt, "Old, changed"));
+}
+
+#[test]
+fn svv013_escape_and_the_keyboard() {
+    let mut start = host(tall(app(|g| g)));
+    start.views = views();
+    let mut rt = run(start);
+    click(&mut rt, "grid/views/view/large");
+    click(&mut rt, "grid/views/rename");
+    press(&mut rt, Key::Text("!".into()), PLAIN);
+    press(&mut rt, Key::Escape, PLAIN);
+    assert!(rt.find("grid/views/name").is_none());
+    assert_eq!(rt.state.views.views()[1].name, "Large amounts");
+    assert_eq!(rt.presented_focus_key(), Some("grid/views/add"));
+    // From there on with keys alone.
+    press(&mut rt, Key::Enter, PLAIN);
+    press(&mut rt, Key::Text("Mine".into()), PLAIN);
+    press(&mut rt, Key::Enter, PLAIN);
+    assert_eq!(rt.state.views.views()[2].name, "Mine");
+}
+
+#[test]
+fn svv014_what_the_grid_cannot_do_is_no_change() {
+    let mut start = host(tall(app(|g| g)));
+    let mut wide = ViewConfig {
+        search: "draft".into(),
+        ..ViewConfig::default()
+    };
+    wide.columns = vec![ColumnView {
+        id: Id::new("c0"),
+        visible: true,
+        width: 1.0e9,
+        frozen: false,
+    }];
+    let newer = ViewConfig {
+        schema_version: 99,
+        ..ViewConfig::default()
+    };
+    let view = |id: &str, config| SavedView {
+        id: Id::new(id),
+        name: format!("View {id}"),
+        config,
+        fixed: false,
+    };
+    start.views = ViewList::new(vec![view("wide", wide), view("newer", newer)]).unwrap();
+    let mut rt = run(start);
+    click(&mut rt, "grid/views/view/wide");
+    assert!(
+        !says(&mut rt, "View wide, changed"),
+        "the width was limited"
+    );
+    let told = rt.state.told.len();
+    click(&mut rt, "grid/views/view/newer");
+    assert_eq!(rt.state.told.len(), told, "it was not chosen");
+    assert_eq!(rt.state.app.grid.view(), Some(&Id::new("wide")));
+    assert_eq!(rt.state.app.grid.config().search, "draft");
+    assert!(says(&mut rt, "This view cannot be shown"));
+    click(&mut rt, "grid/views/view/wide");
+    assert!(!says(&mut rt, "This view cannot be shown"));
+}
+
+#[test]
+fn flg024_a_loaded_number_can_be_edited_as_the_column_holds_it() {
+    let mut start = host(tall(app(|g| g)));
+    start.views = views();
+    let mut rt = run(start);
+    click(&mut rt, "grid/views/view/large");
+    let whole = condition(&rt).clone();
+    write(&mut rt, "grid/conditions/1/value", "1");
+    press(&mut rt, Key::Command('a'), command());
+    for (typed, limit) in [("5", "5"), (".", "5"), ("5", "5.5")] {
+        press(&mut rt, Key::Text(typed.into()), PLAIN);
+        let least = Filter::AtLeast(CellValue::Decimal(Decimal::parse(limit).unwrap()));
+        let now = condition(&rt).tests();
+        assert!(
+            typed == "." || now.len() == 1 && now[0].filter == least,
+            "{now:?}"
+        );
+    }
+    assert!(says(&mut rt, "Shows 3 of 6 rows"));
+    assert_ne!(*condition(&rt), whole);
+}
+
+#[test]
+fn bka022_escape_and_cancel_change_nothing() {
+    let mut rt = run(host(tall(app(|g| g.with_boxes()))));
+    click(&mut rt, "grid/tick/b");
+    for by_key in [true, false] {
+        click(&mut rt, "grid/bulk/action/empty");
+        if by_key {
+            press(&mut rt, Key::Escape, PLAIN);
+        } else {
+            click(&mut rt, "grid/bulk/cancel");
+        }
+        assert!(rt.find("grid/bulk/preview").is_none() && rt.state.done.is_empty());
+        assert_eq!(rt.state.app.grid.selection(), ids(&["b"]));
+        // The keys reach the grid at once.
+        assert_eq!(rt.presented_focus_key(), Some("grid"));
+        press(&mut rt, Key::Down, PLAIN);
+        assert!(rt.state.app.grid.cursor().is_some());
+    }
+}
+
+#[test]
+fn bka023_a_row_that_is_named_twice_counts_once() {
+    let mut start = host(tall(app(|g| g.with_boxes())));
+    start.twice = true;
+    let mut rt = run(start);
+    click(&mut rt, "grid/tick-all");
+    click(&mut rt, "grid/bulk/action/delete");
+    assert!(says(&mut rt, "4 of 6 rows are deleted"));
 }
 
 #[test]

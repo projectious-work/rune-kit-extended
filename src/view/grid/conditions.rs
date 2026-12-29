@@ -151,14 +151,27 @@ pub(super) struct Test {
     pub(super) text: TextEdit,
     /// A filter that these controls cannot build, such as one of the host; it stays as it is.
     pub(super) kept: Option<Filter>,
+    /// The filter that was loaded, and the comparison and text that it is shown as. Until one of
+    /// them changes, it stays as it is written.
+    loaded: Option<(Op, String, Filter)>,
     pub(super) opens: [SelectState; 3],
 }
 
 impl Test {
     pub(super) fn entry(&self) -> Entry {
-        match &self.kept {
+        let same =
+            |(op, text, _): &&(Op, String, Filter)| *op == self.op && *text == self.text.text;
+        let loaded = self.loaded.as_ref().filter(same).map(|(.., filter)| filter);
+        match self.kept.as_ref().or(loaded) {
             Some(filter) => Entry::Whole(filter.clone()),
             None => self.op.filter(self.kind, &self.text.text),
+        }
+    }
+
+    /// Reads a number as the column holds it, whatever kind of number the loaded filter had.
+    pub(super) fn widen(&mut self, kind: Kind) {
+        if is_number(self.kind) && is_number(kind) {
+            self.kind = kind;
         }
     }
 
@@ -166,6 +179,7 @@ impl Test {
     pub(super) fn choose_column(&mut self, column: Id, kind: Kind) {
         self.column = column;
         self.kept = None;
+        self.loaded = None;
         self.adopt(kind);
         if matches!(self.entry(), Entry::Unread) {
             self.text = TextEdit::new("");
@@ -342,6 +356,7 @@ impl Conditions {
             op: Op::of(kind)[0],
             text: TextEdit::new(""),
             kept: None,
+            loaded: None,
             opens: Default::default(),
         };
         test.adopt(kind);
@@ -420,6 +435,13 @@ fn kind_of(value: &CellValue) -> Kind {
     }
 }
 
+fn is_number(kind: Kind) -> bool {
+    matches!(
+        kind,
+        Some(Editor::Integer | Editor::Decimal | Editor::Float)
+    )
+}
+
 fn loaded_test(id: u64, spec: &FilterSpec, columns: &[ColumnSpec]) -> Test {
     let column = columns.iter().find(|c| c.id == spec.column);
     let editor = column.and_then(|c| c.editor);
@@ -444,11 +466,17 @@ fn loaded_test(id: u64, spec: &FilterSpec, columns: &[ColumnSpec]) -> Test {
         op,
         text: TextEdit::new(text),
         kept: None,
+        loaded: None,
         opens: Default::default(),
     };
     // What these controls would write in another way stays as it is.
-    let whole = test.entry() == Entry::Whole(spec.filter.clone());
-    if !whole || !Op::of(kind).contains(&op) {
+    let read = test.entry() == Entry::Whole(spec.filter.clone());
+    test.widen(editor);
+    // The editor of the column may read the same number as one of another kind, or not at all.
+    let whole = read && matches!(test.entry(), Entry::Whole(_));
+    if whole && Op::of(kind).contains(&op) {
+        test.loaded = Some((op, test.text.text.clone(), spec.filter.clone()));
+    } else {
         test.kept = Some(spec.filter.clone());
         test.text = TextEdit::new("");
     }
@@ -674,5 +702,46 @@ mod tests {
         config.condition = ConditionGroup::default();
         state.set_config(config).unwrap();
         assert_eq!(state.condition_words(&texts), None);
+    }
+
+    /// `DGR-044`: numbers stand at the end without an editor too, other values do not.
+    #[test]
+    fn dgr044_numbers_are_found_without_an_editor() {
+        let mut state = DataGridState::new("grid", columns());
+        for column in &mut state.columns {
+            column.editor = None;
+        }
+        struct One(Id);
+        impl RowSource for One {
+            fn len(&self) -> usize {
+                1
+            }
+            fn id(&self, _: usize) -> &Id {
+                &self.0
+            }
+            fn value(&self, _: usize, column: &Id) -> CellValue {
+                match column.as_str() {
+                    "amount" => CellValue::Integer(15),
+                    "name" => CellValue::Text("5".into()),
+                    _ => CellValue::Missing,
+                }
+            }
+        }
+        state.refresh(&One(Id::new("a"))).unwrap();
+        assert!(state.numeric.iter().eq([&Id::new("amount")]));
+    }
+
+    /// A number of another kind than the column's stays as it is written until it is edited.
+    #[test]
+    fn flg014_a_loaded_number_is_read_as_the_column_holds_it() {
+        let five = ConditionGroup::all([test("amount", Filter::AtLeast(CellValue::Integer(5)))]);
+        let mut conditions = Conditions::default();
+        conditions.sync(&five, &columns());
+        assert_eq!(conditions.write(), five);
+        let id = conditions.root.parts[0].id();
+        *conditions.text_mut(id) = TextEdit::new("5.5");
+        let limit = CellValue::Decimal(crate::model::grid::Decimal::parse("5.5").unwrap());
+        let more = ConditionGroup::all([test("amount", Filter::AtLeast(limit))]);
+        assert_eq!(conditions.write(), more);
     }
 }

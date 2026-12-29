@@ -57,14 +57,24 @@ enum Step {
     Remove,
 }
 
+/// What the user has to know about the view.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+enum Note {
+    #[default]
+    None,
+    /// It named columns that the grid does not have.
+    Lost,
+    /// The grid cannot show it, for example because it is of a newer release.
+    Unusable,
+}
+
 /// What the grid knows about the saved views.
 pub(super) struct Views {
     chosen: Option<Id>,
     step: Step,
     name: TextEdit,
     refused: Option<NameRefusal>,
-    /// Whether the chosen view named columns that the grid does not have.
-    lost: bool,
+    note: Note,
 }
 
 impl Default for Views {
@@ -74,7 +84,7 @@ impl Default for Views {
             step: Step::Rest,
             name: TextEdit::new(""),
             refused: None,
-            lost: false,
+            note: Note::None,
         }
     }
 }
@@ -101,14 +111,15 @@ impl DataGridState {
         let (config, lost) = view.config.clone().fitted(known);
         self.set_config(config)?;
         self.set_view(Some(view.id.clone()));
-        self.saved.lost = lost;
+        self.saved.note = if lost { Note::Lost } else { Note::None };
         Ok(())
     }
 
     /// Whether the arrangement differs from the one of the view.
     fn differs(&self, view: &SavedView) -> bool {
         let known = |id: &Id| self.column_spec(id).is_some();
-        let (config, _) = view.config.clone().fitted(known);
+        let (mut config, _) = view.config.clone().fitted(known);
+        self.within_reach(&mut config);
         !config.same_as(self.config(), self.columns())
     }
 }
@@ -173,12 +184,18 @@ impl<S: 'static, R: RowSource + 'static> SavedViews<S, R> {
             .items_center()
             .gap(space.related)
             .children(choices.collect::<Vec<_>>());
-        let lost = state.saved.lost.then(|| {
-            text(texts.view_lost.clone())
+        let note = match state.saved.note {
+            Note::None => None,
+            Note::Lost => Some(&texts.view_lost),
+            Note::Unusable => Some(&texts.view_unusable),
+        };
+        let note = note.map(|words| {
+            text(words.clone())
                 .key(format!("{}/views/lost", state.key))
                 .role("status")
                 .font(caption(kit))
                 .color(kit.c.text_muted)
+                .wrap()
         });
         let below = match state.saved.step {
             _ if self.on_view.is_none() => None,
@@ -191,7 +208,7 @@ impl<S: 'static, R: RowSource + 'static> SavedViews<S, R> {
             .w_full()
             .gap(space.group)
             .child(choices)
-            .children(lost)
+            .children(note)
             .children(below)
     }
 
@@ -222,8 +239,8 @@ impl<S: 'static, R: RowSource + 'static> SavedViews<S, R> {
             .pressed(here)
             .press_on_return(true)
             .on_press(move |s: &mut S, tx: &mut Tx| {
-                show(&link, &list, s, &id, tx);
-                if let Some(report) = &report {
+                let shown = show(&link, &list, s, &id, tx);
+                if let Some(report) = report.as_ref().filter(|_| shown) {
                     report(s, SavedViewEvent::Chosen(id.clone()), tx);
                 }
             })
@@ -264,7 +281,7 @@ impl<S: 'static, R: RowSource + 'static> SavedViews<S, R> {
             let (link, report, id) = (self.link.clone(), self.on_view.clone(), view.id.clone());
             all.push(self.button(state, kit, "replace", label, move |s, tx| {
                 let config = (link.get)(s).config().clone();
-                (link.get_mut)(s).saved.lost = false;
+                (link.get_mut)(s).saved.note = Note::None;
                 if let Some(report) = &report {
                     let id = id.clone();
                     report(s, SavedViewEvent::Replaced { id, config }, tx);
@@ -448,23 +465,28 @@ impl<S: 'static, R: RowSource + 'static> SavedViews<S, R> {
     }
 }
 
-/// Shows a view and reports the arrangement if it is another one.
+/// Shows a view and reports the arrangement if it is another one. Whether the grid can show it.
 fn show<S: 'static, R: RowSource + 'static>(
     link: &Link<S, R>,
     list: &ListOf<S>,
     s: &mut S,
     id: &Id,
     tx: &mut Tx,
-) {
+) -> bool {
     let Some(view) = list(s).get(id).cloned() else {
-        return;
+        return false;
     };
     let state = (link.get_mut)(s);
     let before = state.config().clone();
     // A view from a newer release stays unused, and the grid as it is.
-    if state.show_view(&view).is_ok() && *state.config() != before {
+    if state.show_view(&view).is_err() {
+        state.saved.note = Note::Unusable;
+        return false;
+    }
+    if *state.config() != before {
         link.arranged(s, tx);
     }
+    true
 }
 
 /// Ends the step, and brings the focus back to a button that is there again.

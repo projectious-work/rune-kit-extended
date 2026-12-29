@@ -1,5 +1,6 @@
 //! `BulkBar`: actions on the selected rows, each with a look at what it will change (`bulk-actions`).
 
+use std::collections::BTreeSet;
 use std::rc::Rc;
 
 use rune::{El, Key, KeyEvent, Tx, col, row, text};
@@ -418,13 +419,15 @@ fn summary(plan: &BulkPlan, texts: &GridTexts) -> Vec<String> {
             &[("count", count.as_str()), ("all", all.as_str())],
         )
     };
-    let changed = plan.touched() - plan.removed.len();
+    // A row counts once, however often the host names it.
+    let removed = plan.removed.iter().collect::<BTreeSet<_>>().len();
+    let changed = plan.touched() - removed;
     let mut lines = Vec::new();
     if changed > 0 {
         lines.push(counted(&texts.bulk_changed, changed));
     }
-    if !plan.removed.is_empty() {
-        lines.push(counted(&texts.bulk_removed, plan.removed.len()));
+    if removed > 0 {
+        lines.push(counted(&texts.bulk_removed, removed));
     }
     lines
 }

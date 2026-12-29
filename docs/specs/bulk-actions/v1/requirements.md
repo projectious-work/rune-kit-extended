@@ -19,9 +19,9 @@ Normative, *EARS* style. IDs `BKA-NNN` are unique in this slug and never reused.
 
 ## Actions
 
-- **BKA-020** An action SHALL first show how many rows change, go and stay, with the reasons, and the first changes with
-  the old and the new value. Only a second press SHALL give the plan to the host. An action that does harm SHALL look
-  so.
+- **BKA-020** An action SHALL first show how many rows change, go and stay, with the reasons, and the first changes
+  with the old and the new value. A row SHALL count once, however often the plan names it. Only a second press SHALL
+  give the plan to the host. An action that does harm SHALL look so.
 - **BKA-021** If the rows or the selection differ from the preview when the user agrees, then nothing SHALL be handed
   over, and the user SHALL be told and offered a new preview.
 - **BKA-022** Escape and *Cancel* SHALL close the preview without a change, and the focus SHALL go back to the grid.

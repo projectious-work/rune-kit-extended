@@ -351,7 +351,7 @@ impl DataGridState {
     fn clear_block(&mut self, source: &impl RowSource) -> Vec<CellChange> {
         self.notice = None;
         let changes = match self.block_cells(source) {
-            Some((rows, _)) if rows.len() > MOST => {
+            Some((rows, columns)) if rows.len().saturating_mul(columns.len()) > MOST => {
                 Err(ModelError::LimitExceeded { limit: "cells" })
             }
             Some((rows, columns)) => clear(source, &rows, &columns.iter().collect::<Vec<_>>()),

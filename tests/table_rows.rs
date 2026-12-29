@@ -11,8 +11,9 @@ mod support;
 
 use rune_kit_extended::model::base::Id;
 use rune_kit_extended::model::grid::{Delimiter, ViewConfig, WriteOptions};
-use rune_kit_extended::rune::{Key, TouchPhase};
+use rune_kit_extended::rune::{Key, Runtime, TouchPhase};
 use rune_kit_extended::view::grid::{DataGridEvent, DataGridState};
+use serde_json::Value;
 use support::*;
 
 fn detailed() -> App {
@@ -42,6 +43,17 @@ fn dtr001_the_sign_opens_the_details_below_the_row() {
     click(&mut rt, "r/0/b/c0/chevron");
     assert_eq!(events(&mut rt), [DataGridEvent::DetailsChanged(vec![])]);
     assert!(rt.find("more/b").is_none());
+}
+
+#[test]
+fn dtr007_details_say_whose_they_are() {
+    let mut app = detailed();
+    app.grid.set_opened_details(ids(&["b", "e"]));
+    let App { grid, rows, .. } = &mut app;
+    grid.refresh(rows).unwrap();
+    let mut rt = run(app);
+    assert!(says(&mut rt, "Details of Draft") && says(&mut rt, "Details of Code"));
+    assert!(!says(&mut rt, "Details of Review"));
 }
 
 #[test]
@@ -174,9 +186,33 @@ fn trt011_a_closed_row_takes_the_cursor_and_the_editor_along() {
     let mut rt = run(tree());
     click(&mut rt, "r/0/b");
     press(&mut rt, Key::Enter, PLAIN);
+    events(&mut rt);
     click(&mut rt, "r/0/a/c0/chevron");
-    assert!(rt.state.grid.cursor().is_none() && rt.find("grid/editor").is_none());
-    assert_eq!(rt.state.grid.selection(), ids(&["b"]), "it stays selected");
+    let cursor = |rt: &Runtime<App>| rt.state.grid.cursor().map(|(row, _)| row);
+    assert_eq!(cursor(&rt), Some(Id::new("a")));
+    assert!(rt.find("grid/editor").is_none());
+    assert_eq!(rt.state.grid.selection(), ids(&["a"]));
+    let told = events(&mut rt);
+    assert!(told.contains(&DataGridEvent::SelectionChanged(ids(&["a"]))));
+    press(&mut rt, Key::Down, PLAIN);
+    assert_eq!(cursor(&rt), Some(Id::new("d")), "the keys go on from there");
+
+    // Several selected rows stay selected.
+    click(&mut rt, "r/0/a/c0/chevron");
+    click(&mut rt, "r/0/b");
+    press(&mut rt, Key::Down, shift());
+    assert_eq!(rt.state.grid.selection(), ids(&["b", "c"]));
+    click(&mut rt, "r/0/a/c0/chevron");
+    assert_eq!(rt.state.grid.selection(), ids(&["b", "c"]));
+    assert_eq!(cursor(&rt), None);
+
+    // The boxes select rows without the cursor.
+    let mut rt = run(app(|g| g.tree().with_boxes()));
+    click(&mut rt, "grid/tick/c");
+    click(&mut rt, "r/0/b");
+    click(&mut rt, "r/0/a/c0/chevron");
+    assert_eq!(cursor(&rt), Some(Id::new("a")));
+    assert_eq!(rt.state.grid.selection(), ids(&["c"]));
 }
 
 #[test]
@@ -256,8 +292,18 @@ fn bka010_boxes_select_rows_without_keys() {
 fn bka011_the_box_above_selects_all_and_none() {
     let mut rt = run(boxed());
     click(&mut rt, "grid/tick/b");
+    let above = |rt: &mut Runtime<App>, checked: &str| {
+        let all = nodes(rt);
+        // Every node around the box holds its words too, so the shortest one is the box.
+        let named = all.iter().map(Value::to_string);
+        let named = named.filter(|n| n.contains("Select all shown rows"));
+        let named = named.min_by_key(String::len).unwrap();
+        assert!(named.contains(checked), "{named}");
+    };
+    above(&mut rt, "mixed");
     click(&mut rt, "grid/tick-all");
     assert_eq!(rt.state.grid.selection().len(), 6);
+    above(&mut rt, "\"checked\"");
     click(&mut rt, "grid/tick-all");
     assert!(rt.state.grid.selection().is_empty());
     click(&mut rt, "r/0/a");
