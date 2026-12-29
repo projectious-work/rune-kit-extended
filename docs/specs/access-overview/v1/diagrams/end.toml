@@ -1,0 +1,59 @@
+[[node]]
+id = "user"
+name = "User ends an access"
+type = "person"
+column = 0
+row = 0
+role = "person"
+
+[[node]]
+id = "ending"
+name = "Shown as ending"
+column = 1
+row = 0
+new = true
+source = "ACC-013"
+
+[[node]]
+id = "host"
+name = "Did it end?"
+column = 2
+row = 0
+role = "decision"
+source = "ACC-012"
+
+[[node]]
+id = "gone"
+name = "No longer active"
+column = 2
+row = 1
+new = true
+source = "ACC-012"
+
+[[node]]
+id = "stays"
+name = "Active again, with the reason"
+column = 3
+row = 0
+new = true
+source = "ACC-014"
+
+[[link]]
+from = "user"
+to = "ending"
+text = "reported once"
+
+[[link]]
+from = "ending"
+to = "host"
+text = "application tries"
+
+[[link]]
+from = "host"
+to = "gone"
+text = "yes"
+
+[[link]]
+from = "host"
+to = "stays"
+text = "no"
