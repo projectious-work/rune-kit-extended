@@ -10,8 +10,8 @@ mod support;
 
 use std::path::Path;
 use support::{
-    CATALOG, assert_fails_with, assert_passes, copy_path, fitness_in, fresh_copy, read,
-    replace_once, repo_root, write,
+    CATALOG, assert_fails_with, assert_passes, companion_manifests, copy_path, fitness_in,
+    fresh_copy, read, replace_once, repo_root, write,
 };
 
 const REV: &str = "0123456789abcdef0123456789abcdef01234567";
@@ -94,6 +94,10 @@ fn without_theme(copy: &Path) {
     });
     let kept: String = lines.flat_map(|l| [l, "\n"]).collect();
     write(&manifest, &kept.replace("    \"theme-projectious\",\n", ""));
+    // The example of a companion package shows the theme.
+    for path in companion_manifests(copy) {
+        write(&path, &read(&path).replace(", \"theme-projectious\"", ""));
+    }
 }
 
 /// Brings the lock file of the copy up to date with its manifest.

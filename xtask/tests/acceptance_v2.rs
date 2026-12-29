@@ -41,7 +41,7 @@ const FAST: [&str; 11] = [
     "build-settings",
 ];
 
-/// What the copy holds. `upstream` and `trial` exist only once their features are built.
+/// What the copy holds. `upstream`, `trial` and `examples/mobile` exist only once their features are built.
 const COPIED: [&str; 12] = [
     "Cargo.toml",
     "Cargo.lock",
@@ -268,7 +268,7 @@ fn wsc001_nested_workspaces_of_the_repository_are_excluded_and_unpublished() {
     let excluded = root["workspace"]
         .get("exclude")
         .and_then(toml::Value::as_array);
-    for folder in ["upstream", "trial"] {
+    for folder in ["upstream", "trial", "examples/mobile"] {
         let manifest = repo_root().join(folder).join("Cargo.toml");
         if !manifest.exists() {
             continue;
@@ -298,14 +298,18 @@ fn wsc001_nested_workspaces_of_the_repository_are_excluded_and_unpublished() {
 fn wsc001_the_gate_does_not_scan_nested_workspaces() {
     let copy = fresh_copy("nested");
     let bad = "use std::fs;\nuse rune_kit::Kit;\npub use rune::*;\nfn f() { let _ = canvas; }\n";
-    for folder in ["upstream", "trial"] {
+    for folder in ["upstream", "trial", "examples/mobile"] {
         write(&copy.join(folder).join("src/lib.rs"), bad);
         write(&copy.join(folder).join("src/model/grid.rs"), bad);
     }
     edit_toml(&copy.join("Cargo.toml"), |m| {
         table_at(m, &["workspace"]).insert(
             "exclude".to_owned(),
-            toml::Value::Array(vec!["upstream".into(), "trial".into()]),
+            toml::Value::Array(vec![
+                "upstream".into(),
+                "trial".into(),
+                "examples/mobile".into(),
+            ]),
         );
     });
     let run = fitness(&copy, &FAST);
@@ -860,7 +864,7 @@ fn wsc027_a_shortened_or_missing_revision_fails() {
 #[test]
 fn wsc027_nested_workspaces_of_the_repository_use_the_same_revision() {
     let pinned = pinned(&repo_root());
-    for folder in ["upstream", "trial"] {
+    for folder in ["upstream", "trial", "examples/mobile"] {
         let lock = repo_root().join(folder).join("Cargo.lock");
         if !lock.exists() {
             continue;

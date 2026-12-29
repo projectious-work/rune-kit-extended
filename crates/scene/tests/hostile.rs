@@ -88,7 +88,10 @@ fn scl031_changed_numbers_of_a_file_never_panic() {
 #[test]
 fn scl032_a_small_file_cannot_grow_without_end() {
     // A node in itself, once and many times.
-    assert_eq!(code(&file(r#"{"children": [0]}"#, "")), Err("limit_exceeded"));
+    assert_eq!(
+        code(&file(r#"{"children": [0]}"#, "")),
+        Err("limit_exceeded")
+    );
     let many = vec!["0"; 1000].join(",");
     let node = format!(r#"{{"mesh": 0, "children": [{many}]}}"#);
     assert_eq!(code(&file(&node, "")), Err("limit_exceeded"));
