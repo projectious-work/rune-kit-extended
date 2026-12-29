@@ -31,8 +31,8 @@ pub const ICON_TILE: f32 = 20.0;
 /// The sizes of the whole view, and the one at the start.
 pub const ZOOMS: [f32; 7] = [0.8, 0.9, 1.0, 1.15, 1.3, 1.5, 1.75];
 pub const ZOOM: f32 = 1.0;
-/// The width of the column with the filters and the columns of a grid.
-pub const SIDE: f32 = 300.0;
+/// The width of the side column of a page (`layout::side`).
+pub const SIDE: f32 = 280.0;
 /// The room at the side of that column, inside of what scrolls: the focus rings need it.
 pub fn ring(k: &Kit) -> f32 {
     let state = k.ext::<Design>().state;
