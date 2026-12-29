@@ -43,7 +43,6 @@ impl Locale {
 /// let kit = german(Kit::neutral(false));
 /// assert_eq!(kit.ext::<Messages>().loading, "Wird geladen");
 /// rune::set_labels(german_label);
-/// rune::set_locale("de");
 /// ```
 #[must_use]
 pub fn german(kit: Kit) -> Kit {
