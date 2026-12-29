@@ -1212,6 +1212,7 @@ fn the_start_page_leads_to_every_page_by_its_tile() {
 }
 
 /// `adds` of the interface catalog: the marked pages with their sentences.
+#[allow(clippy::disallowed_methods)] // A test may read the specification.
 fn catalog_of_the_mark() -> Vec<(String, String)> {
     let path = "docs/specs/gallery-application/v4/interfaces.toml";
     let text = std::fs::read_to_string(path).unwrap();
