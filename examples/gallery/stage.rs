@@ -375,6 +375,7 @@ fn whole(state: &Gallery, cx: &mut Cx<Gallery>, k: &Kit, page: Page) -> El {
         Page::Conversation => super::conversation::page(state, k),
         Page::Logs => super::logs::page(state, k, cx.window_size().0 < space::NARROW),
         Page::Services => super::services::page(state, k, cx.window_size().0 < space::NARROW),
+        Page::MarkdownEditor => super::editors::page(state, k),
         Page::Docking => super::docking::page(state, k),
         Page::Notifications => super::notices::notifications(state, k),
         Page::Activity => super::notices::activity(state, k),

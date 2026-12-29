@@ -1,0 +1,34 @@
+# Interface catalog of markdown-editor (feature v1). All items are additive.
+catalog_version = 1
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v7/interfaces.toml"
+feature = "editors"
+
+[model_editor]
+change = "TextChange { range: Range<usize>, insert: String, select: Range<usize> }; between(before, after) -> Option<_>, apply(&str) -> String, map(at, after: bool) -> usize"
+format = "MarkdownFormat::{Bold, Italic, Strikethrough, Code, Heading(u8), BulletList, NumberedList, TaskList, Quote, CodeBlock}"
+active = "ActiveFormats: has(MarkdownFormat) -> bool, heading() -> Option<u8>; active_formats(&str, Range<usize>) -> _"
+actions = "apply_format, continue_line, indent_lines, insert_link, insert_image -> Option<TextChange>; insert_block, insert_table -> TextChange"
+source = "source_signs(&str) -> Vec<SourceMark { range, sign: SourceSign::{Heading, Marker, Code} }>"
+counts = "count_text(&str) -> TextCounts { words, characters }"
+
+[errors]
+codes = ["limit_exceeded"]
+
+[limits]
+document_bytes = "EditorLimits { document_bytes: usize }, Default 1_048_576"
+paragraph_effort = "fixed; the rule of document-viewer for lines of code"
+
+[view_editor]
+state = "MarkdownEditorState::new(key): open(text) -> Result<(), ModelError>, text(), selection(), select(Range<usize>) -> bool, is_changed(), behind(), layout(), set_layout(EditorLayout), set_limits(EditorLimits), apply(&TextChange) -> bool, undo(), redo(), saved(RequestId) -> Applied, save_failed(RequestId, reason) -> Applied, insert_image(RequestId, description, address) -> Applied, no_image(RequestId) -> Applied"
+layout = "EditorLayout::{Write, Split, Read}"
+view = "MarkdownEditor::new(state: fn(&S) -> &MarkdownEditorState, state_mut: fn(&mut S) -> &mut MarkdownEditorState): on_event(..), stacked(bool), save_button(bool), image_button(bool), images(Fn(&str) -> Option<Image>), link_schemes(..), build(&S, &Kit, layer: &mut Vec<El>) -> El"
+event = "MarkdownEditorEvent::{Changed, Save { request, text: Arc<str> }, Cancelled(RequestId), ImageWanted(RequestId), Link(LinkTarget)}, non_exhaustive"
+
+[tokens]
+EditorTokens = ["source_heading", "source_marker", "source_code", "divider"]
+
+[messages]
+EditorMessages = "a type of its own, read with kit.ext; every text of the editor"
+
+[element_keys]
+keys = "<key>/tools, /tools/{undo, redo, headings, bold, italic, strike, code, bullets, numbers, tasks, quote, block, link, image, table, rule}, /heading-<level>, /link-box/address, /link-box/insert, /layout, /save, /source, /source-scroll, /preview, /no-preview, /counts, /status, /refused, /save-failed"

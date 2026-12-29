@@ -95,6 +95,8 @@ pub enum Page {
     Logs,
     /// The services of the made-up shop.
     Services,
+    /// The Markdown editor.
+    MarkdownEditor,
     /// The values of this build.
     Overview,
     /// The four plot scenes.
@@ -246,6 +248,7 @@ const GROUPS: [Group; 6] = [
             Page::Diagrams,
             Page::Logs,
             Page::Services,
+            Page::MarkdownEditor,
         ],
     },
     Group {
@@ -355,6 +358,7 @@ impl Page {
             Page::Notifications => about("notifications", "Notifications", &glyphs::INFO, "Messages of an application to read later, by day, with a bell that counts the new ones."),
             Page::Activity => about("activity", "Activity", &glyphs::CLOCK, "Who changed what and when, for everyone or for one person."),
             Page::Documents => about("documents", "Documents", &glyphs::FILE, "A Markdown document with outline, search, charts and plans."),
+            Page::MarkdownEditor => about("markdown-editor", "Markdown editor", &glyphs::FILE_TEXT, "Write Markdown beside a preview that follows every change."),
             Page::Diagrams => about("diagrams", "Diagrams", &glyphs::FILE_CODE, "Mermaid diagrams and a graph of nodes and links to zoom, pan and fit."),
             Page::Logs => about("logs", "Log", &glyphs::FILE_TEXT, "Lines as they arrive, to filter, search and read whole."),
             Page::Services => about("services", "Services", &glyphs::CIRCLE_CHECK, "What runs, how it does and how much it uses."),
@@ -415,6 +419,7 @@ impl Page {
             Page::Resources => "The work of each person against the hours they have.",
             Page::Pivot => "Totals by the fields that a person puts on rows and columns, with the rows behind each number.",
             Page::Diagrams => "Zoom, pan and a text form for Mermaid diagrams, and a graph whose nodes and links can be selected.",
+            Page::MarkdownEditor => "A toolbar, keys and lists that continue, beside a preview that follows every change. The host saves the text and decides about links and pictures.",
             Page::Delivery => "Burn-down, burn-up, cumulative flow, cycle time and throughput from the records of a team.",
             Page::Shares => "Treemap, sunburst and Sankey diagram.",
             Page::Goals => "Gauge, bars against targets, funnel and radar.",
@@ -468,6 +473,7 @@ impl Page {
                 | Page::Conversation
                 | Page::Logs
                 | Page::Services
+                | Page::MarkdownEditor
         )
     }
 

@@ -28,15 +28,15 @@ mod specimen;
 mod charts;
 #[cfg(feature = "data-grid")]
 mod grid;
-#[cfg(any(feature = "workbench", feature = "planning", feature = "document-view"))]
+#[cfg(any(feature = "document-view", feature = "planning", feature = "workbench"))]
 mod views;
 
 /// The ground that a story stands on.
 #[cfg(any(
     feature = "charts-core",
-    feature = "workbench",
+    feature = "document-view",
     feature = "planning",
-    feature = "document-view"
+    feature = "workbench"
 ))]
 fn page(kit: &Kit, content: El) -> El {
     rune::col()
@@ -120,7 +120,7 @@ pub fn stories() -> Vec<Story> {
         all.extend(assistant::stories());
         #[cfg(feature = "operations")]
         all.extend(operations::stories());
-        #[cfg(any(feature = "workbench", feature = "planning", feature = "document-view"))]
+        #[cfg(any(feature = "document-view", feature = "planning", feature = "workbench"))]
         all.extend(views::stories());
         #[cfg(feature = "notices")]
         all.extend(notices::stories());

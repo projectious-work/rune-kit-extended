@@ -18,6 +18,8 @@ mod codes;
 mod design;
 #[cfg(feature = "document-view")]
 mod document;
+#[cfg(feature = "editors")]
+mod editor;
 #[cfg(feature = "diagrams")]
 mod graph;
 #[cfg(feature = "data-grid")]
@@ -62,6 +64,8 @@ pub use design::{
 pub(in crate::view) use design::{Measures, caption, measures, text_roles};
 #[cfg(feature = "document-view")]
 pub use document::DocumentTokens;
+#[cfg(feature = "editors")]
+pub use editor::EditorTokens;
 #[cfg(feature = "diagrams")]
 pub use graph::GraphTokens;
 #[cfg(feature = "data-grid")]

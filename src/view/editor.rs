@@ -1,5 +1,18 @@
-//! Module `view.editor`.
+//! Module `view.editor`: editors for documents (`markdown-editor`).
 //!
-//! Will provide: Markdown editor; block editor.
-//!
-//! Empty until the feature that implements it.
+//! The host owns the state of an editor and stores the text. Rune Kit draws the source and the
+//! preview; this module adds what the buttons and keys do, the limits and the way to save.
+
+mod icons;
+mod link;
+mod source;
+mod state;
+#[cfg(feature = "stories")]
+mod story;
+mod tools;
+mod view;
+
+pub use state::{EditorLayout, EditorLimits, MarkdownEditorState};
+#[cfg(feature = "stories")]
+pub(in crate::view) use story::story_markdown;
+pub use view::{MarkdownEditor, MarkdownEditorEvent};

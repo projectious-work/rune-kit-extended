@@ -24,6 +24,8 @@ pub use link::{LINK_SCHEMES, LinkTarget};
 pub use parts::{DocumentOutline, DocumentSearch};
 #[cfg(feature = "assistant")]
 pub(in crate::view) use passage::passage;
+#[cfg(feature = "editors")]
+pub(in crate::view) use state::dialect;
 pub use state::{DocumentLimits, DocumentState, Heading};
 #[cfg(feature = "stories")]
 pub(in crate::view) use story::story_document;

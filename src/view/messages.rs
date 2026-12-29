@@ -20,6 +20,10 @@ pub use operations::OperationsMessages;
 mod map;
 #[cfg(feature = "maps")]
 pub use map::MapMessages;
+#[cfg(feature = "editors")]
+mod editor;
+#[cfg(feature = "editors")]
+pub use editor::EditorMessages;
 
 #[cfg(feature = "planning")]
 use crate::model::time::Weekday;

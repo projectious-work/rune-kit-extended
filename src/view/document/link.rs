@@ -22,7 +22,7 @@ fn deceives(c: char) -> bool {
 
 impl LinkTarget {
     /// The kind of a target; `None` for one that is not allowed.
-    pub(super) fn read(target: &str, schemes: &[String]) -> Option<LinkTarget> {
+    pub(in crate::view) fn read(target: &str, schemes: &[String]) -> Option<LinkTarget> {
         if target.is_empty() || target.contains(deceives) {
             return None;
         }

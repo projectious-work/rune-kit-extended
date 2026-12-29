@@ -14,7 +14,7 @@ use crate::model::base::ModelError;
 use crate::model::base::effort::{slow_code, slow_layout, slow_links, slow_styles};
 
 /// How a document is read: raw HTML is text (`DOC-024`).
-pub(super) fn dialect() -> Dialect {
+pub(in crate::view) fn dialect() -> Dialect {
     Dialect::new().html_as_text(true)
 }
 

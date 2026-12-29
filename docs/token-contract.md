@@ -107,6 +107,17 @@ Feature `document-view`.
 | `embed_height` | Height of a drawn chart or plan, in points | `f32` | points | `360.0` | light and dark alike | the neutral derivation applies |
 | `content_width` | Largest width of the text, in points | `f32` | points | `720.0` | light and dark alike | the neutral derivation applies |
 
+## EditorTokens
+
+Feature `editors`.
+
+| Field | Purpose | Type | Unit | Neutral derivation | Appearances and states | When omitted |
+|---|---|---|---|---|---|---|
+| `source_heading` | Headings in the source of a document | `Color` | — | `c.text_accent` | light and dark; needs 4.5:1 | the neutral derivation applies |
+| `source_marker` | Signs of lists, tasks and quotes in the source | `Color` | — | `c.text_accent` | light and dark; needs 4.5:1 | the neutral derivation applies |
+| `source_code` | Code in the source | `Color` | — | `c.text_muted` | light and dark; needs 4.5:1 | the neutral derivation applies |
+| `divider` | Lines between toolbar, source, preview and the last line | `Color` | — | `c.border_base` | light and dark; none needed: it carries no information alone | the neutral derivation applies |
+
 ## GraphTokens
 
 Feature `diagrams`.
