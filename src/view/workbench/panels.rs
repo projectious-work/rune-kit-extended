@@ -9,6 +9,7 @@ use rune_kit::{
 };
 
 use super::layout::{DashboardLayout, PanelSide};
+use super::maximize::{Maximize, show_only};
 use super::state::DashboardState;
 use crate::model::base::Id;
 use crate::view::messages::{Messages, fill};
@@ -22,10 +23,14 @@ static MOVE: Icon = Icon {
 };
 
 /// A button in the header of a panel: without an edge at rest, so that the title stands out.
-fn header_button(icon: &'static Icon) -> IconButton {
+pub(super) fn header_button(icon: &'static Icon) -> IconButton {
     IconButton::new(icon)
         .variant(IconButtonVariant::Ghost)
         .control_size(ControlSize::Small)
+}
+
+fn pane_key(key: &str, panel: &Id) -> String {
+    format!("{key}/pane/{}", panel.key_part())
 }
 
 /// The least width and height of a panel, in points.
@@ -37,6 +42,9 @@ const SMALLEST: f32 = 96.0;
 pub enum DashboardEvent {
     /// The user moved, resized, closed or restored a panel; this is the layout now.
     LayoutChanged(DashboardLayout),
+    /// The user let this panel fill the dashboard, or with `None` showed all panels again. The
+    /// layout did not change by that.
+    MaximizedChanged(Option<Id>),
 }
 
 /// What a dragged panel carries. It names its dashboard, so that another one ignores it.
@@ -51,9 +59,9 @@ type Emit<S> = Rc<dyn Fn(&mut S, DashboardEvent, &mut Tx)>;
 type Content<'a> = Box<dyn Fn(&Id, &Kit) -> El + 'a>;
 
 /// The way from a handler to the state and the host.
-struct Link<S> {
-    get: Rc<dyn Fn(&S) -> &DashboardState>,
-    get_mut: Rc<dyn Fn(&mut S) -> &mut DashboardState>,
+pub(super) struct Link<S> {
+    pub(super) get: Rc<dyn Fn(&S) -> &DashboardState>,
+    pub(super) get_mut: Rc<dyn Fn(&mut S) -> &mut DashboardState>,
     emit: Option<Emit<S>>,
 }
 
@@ -69,10 +77,21 @@ impl<S> Clone for Link<S> {
 
 impl<S: 'static> Link<S> {
     fn commit(&self, s: &mut S, next: DashboardLayout, tx: &mut Tx) {
-        if let Some(layout) = (self.get_mut)(s).commit(next)
-            && let Some(emit) = &self.emit
-        {
-            emit(s, DashboardEvent::LayoutChanged(layout), tx);
+        let state = (self.get_mut)(s);
+        let filled = state.maximized().is_some();
+        let Some(layout) = state.commit(next) else {
+            return;
+        };
+        let ended = filled && state.maximized().is_none();
+        self.send(s, DashboardEvent::LayoutChanged(layout), tx);
+        if ended {
+            self.send(s, DashboardEvent::MaximizedChanged(None), tx);
+        }
+    }
+
+    pub(super) fn send(&self, s: &mut S, event: DashboardEvent, tx: &mut Tx) {
+        if let Some(emit) = &self.emit {
+            emit(s, event, tx);
         }
     }
 
@@ -100,7 +119,7 @@ impl<S: 'static> Link<S> {
     }
 
     /// Nothing holds the pointer: the preview, if any, is what the user chose.
-    fn release(&self, s: &mut S, tx: &mut Tx) {
+    pub(super) fn release(&self, s: &mut S, tx: &mut Tx) {
         if let Some(next) = (self.get_mut)(s).preview.take() {
             self.commit(s, next, tx);
         } else {
@@ -169,7 +188,7 @@ impl<S: 'static> Link<S> {
 #[must_use = "build gives the element"]
 pub struct Dashboard<'a, S> {
     name: String,
-    link: Link<S>,
+    pub(super) link: Link<S>,
     titles: BTreeMap<Id, String>,
     content: Content<'a>,
 }
@@ -210,7 +229,7 @@ impl<'a, S: 'static> Dashboard<'a, S> {
         self
     }
 
-    fn title_of<'n>(&'n self, panel: &'n Id) -> &'n str {
+    pub(super) fn title_of<'n>(&'n self, panel: &'n Id) -> &'n str {
         self.titles
             .get(panel)
             .map_or(panel.as_str(), String::as_str)
@@ -221,12 +240,16 @@ impl<'a, S: 'static> Dashboard<'a, S> {
         let state = (self.link.get)(s);
         let key = state.key.clone();
         let dock = state.drawn().dock();
+        let filled = state.maximized();
+        let can = state.can_maximize();
         let closed: Vec<El> = state
             .closed()
             .into_iter()
             .map(|id| self.restore(kit, &key, id))
             .collect();
         let (hover, finger) = (self.link.clone(), self.link.clone());
+        let escape = self.link.clone();
+        let all_shown = kit.ext::<Messages>().dashboard_all_shown.clone();
         let over = state.preview.is_some().then(|| self.link.end_of_drag(&key));
         let root = col()
             .key(format!("{key}/root"))
@@ -242,21 +265,33 @@ impl<'a, S: 'static> Dashboard<'a, S> {
             .on_touch(move |s: &mut S, event, tx| {
                 finger.touch(s, event.phase, tx);
                 false
-            });
-        let bar = (!closed.is_empty()).then(|| {
+            })
+            .on_key(move |s: &mut S, event, tx| escape.escape(s, event, &all_shown, tx));
+        // A maximized panel has the whole dashboard; the closed ones come back with the others.
+        let bar = (!closed.is_empty() && filled.is_none()).then(|| {
             row()
                 .key(format!("{key}/closed"))
                 .gap(measures(kit).space.related)
                 .padding(measures(kit).space.related)
                 .children(closed)
         });
-        let body = self.dock(kit, &key, &dock);
+        let mut body = self.dock(kit, &key, &dock, &|id| (can, filled == Some(id)));
+        if let Some(id) = filled {
+            show_only(&mut body, &pane_key(&key, id));
+        }
         root.children(bar)
             .child(el().grow(1.0).min_h(0.0).self_stretch().child(body))
             .children(over)
     }
 
-    fn dock(&self, kit: &Kit, key: &str, layout: &rune_kit::DockLayout<Id>) -> El {
+    /// `room` says of a panel whether it can be maximized and whether it is.
+    fn dock(
+        &self,
+        kit: &Kit,
+        key: &str,
+        layout: &rune_kit::DockLayout<Id>,
+        room: &dyn Fn(&Id) -> (bool, bool),
+    ) -> El {
         let messages = kit.ext::<Messages>();
         let empty = col()
             .key(format!("{key}/empty"))
@@ -265,9 +300,9 @@ impl<'a, S: 'static> Dashboard<'a, S> {
         let (resize, drop) = (self.link.clone(), self.link.clone());
         let between = measures(kit).space.group;
         let (own, accepted) = (key.to_owned(), key.to_owned());
-        Dock::new(layout, |panel| self.panel(kit, key, panel))
+        Dock::new(layout, |panel| self.panel(kit, key, panel, room(panel)))
             .key(format!("{key}/dock"))
-            .pane_key(|panel| format!("{key}/pane/{}", panel.key_part()))
+            .pane_key(|panel| pane_key(key, panel))
             .empty(empty)
             .min_pane_size(SMALLEST)
             // The panels stand apart like cards. The whole room between two of them resizes them; it
@@ -294,7 +329,8 @@ impl<'a, S: 'static> Dashboard<'a, S> {
             .build(kit)
     }
 
-    fn panel(&self, kit: &Kit, key: &str, panel: &Id) -> El {
+    /// `can` says that the panel can be maximized, `filled` that it is.
+    fn panel(&self, kit: &Kit, key: &str, panel: &Id, (can, filled): (bool, bool)) -> El {
         let title = self.title_of(panel).to_owned();
         let (space, shape) = (measures(kit).space, measures(kit).shape);
         let roles = text_roles(kit);
@@ -308,16 +344,27 @@ impl<'a, S: 'static> Dashboard<'a, S> {
             .fill(kit.c.bg_deep)
             // Round at the top like the panel, inside its line.
             .corners([corner, corner, 0.0, 0.0]);
-        let header = self.draggable(header, key, panel).children([
-            self.handle(kit, key, panel),
-            text(title.clone())
-                .font(roles.style(roles.h5))
-                .color(kit.c.text_base)
-                .truncate()
-                .grow(1.0)
-                .min_w(0.0),
-            self.close(kit, key, panel),
-        ]);
+        let way = self.maximizer(kit, key, panel);
+        let (double, keys) = (way.clone(), way.clone());
+        // Alone on the dashboard a panel has no place to go to.
+        let header = if filled {
+            header
+        } else {
+            self.draggable(header, key, panel)
+                .child(self.handle(kit, key, panel, &way))
+        };
+        let header = header
+            .on_double_press(move |s: &mut S, tx: &mut Tx| double.double_click(s, tx))
+            .child(
+                text(title.clone())
+                    .font(roles.style(roles.h5))
+                    .color(kit.c.text_base)
+                    .truncate()
+                    .grow(1.0)
+                    .min_w(0.0),
+            )
+            .children(can.then(|| self.maximize_button(kit, &way, filled)))
+            .child(self.close(kit, key, panel));
         let content = (self.content)(panel, kit);
         col()
             .key(format!("{key}/panel/{}/panel", panel.key_part()))
@@ -325,6 +372,7 @@ impl<'a, S: 'static> Dashboard<'a, S> {
             .label(title)
             .radius(shape.panel)
             .border(shape.line, kit.c.border_muted)
+            .on_key(move |s: &mut S, event, tx| keys.key(s, event, tx))
             .child(header)
             .child(
                 // The room lies inside the clip, so that a focus ring or an edge of a control at
@@ -352,7 +400,7 @@ impl<'a, S: 'static> Dashboard<'a, S> {
             })
     }
 
-    fn handle(&self, kit: &Kit, key: &str, panel: &Id) -> El {
+    fn handle(&self, kit: &Kit, key: &str, panel: &Id, way: &Maximize<S>) -> El {
         let messages = kit.ext::<Messages>();
         let name = fill(&messages.dashboard_move, &[("title", self.title_of(panel))]);
         let handle = format!("{key}/panel/{}/move", panel.key_part());
@@ -362,8 +410,11 @@ impl<'a, S: 'static> Dashboard<'a, S> {
             .build(kit)
             .key(handle)
             .label(name);
+        let way = way.clone();
         self.draggable(button, key, panel)
-            .on_key(move |s: &mut S, event: &KeyEvent, tx| link.key(s, &id, &focus, event, tx))
+            .on_key(move |s: &mut S, event: &KeyEvent, tx| {
+                way.key_of_handle(s, event, tx) || link.key(s, &id, &focus, event, tx)
+            })
     }
 
     fn close(&self, kit: &Kit, key: &str, panel: &Id) -> El {

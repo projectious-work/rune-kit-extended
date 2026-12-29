@@ -7,6 +7,10 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- A dashboard panel can fill the whole dashboard: with the new button in its header, a double click on the header or
+  Alt+Enter. The same ways and Escape bring all panels back, with every divider and scroll position as before.
+  `DashboardState::maximize` does it from the application, and `DashboardEvent::MaximizedChanged` reports it. `Messages`
+  has six more fields for it.
 - `ActionCatalog` and `ActionApproval` let users approve what an AI agent wants to do. The application declares the kinds of
   action; a proposal with anything else is refused before the user sees it. The list shows every checked value whole, marks
   hidden characters, and hands out the same values to run. Actions with a warning have to be selected by hand.
