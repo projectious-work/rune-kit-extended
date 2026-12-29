@@ -42,7 +42,7 @@ use rune_kit_extended::rune::{Color, ElementInfo, Env, Key, KeyEvent, Mods, Runt
 use rune_kit_extended::rune_kit::Kit;
 use serde_json::Value;
 
-const PAGES: [(&str, &str); 26] = [
+const PAGES: [(&str, &str); 27] = [
     ("start", "Start"),
     ("workbench", "Customers"),
     ("analytics", "Analytics"),
@@ -53,6 +53,7 @@ const PAGES: [(&str, &str); 26] = [
     ("navigation", "Navigation"),
     ("commands", "Command palette"),
     ("states", "States and notices"),
+    ("approvals", "Agent actions"),
     ("data-grid", "Local data grid"),
     ("data-grid-remote", "Remote data grid"),
     ("documents", "Documents"),
@@ -72,7 +73,7 @@ const PAGES: [(&str, &str); 26] = [
 ];
 const PLANNED: [(&str, &str); 1] = [("scenes", "F-49, F-50, F-51, F-52, F-53, F-54")];
 /// The areas that have a component: the notice of `planned_notice` is gone.
-const BUILT: [&str; 20] = [
+const BUILT: [&str; 21] = [
     "workbench",
     "analytics",
     "project",
@@ -82,6 +83,7 @@ const BUILT: [&str; 20] = [
     "navigation",
     "commands",
     "states",
+    "approvals",
     "data-grid",
     "data-grid-remote",
     "sparklines",

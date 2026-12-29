@@ -358,6 +358,7 @@ groups:
         summary: Users can read exactly what an AI agent wants to do and approve or reject it; actions that the host does not know never reach them.
         status: planned
         target: "v0.3.0"
+        specs: [action-approval@v1]
         dependencies: [F-05, F-06]
       - id: F-63
         title: Access overview
