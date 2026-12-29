@@ -3,16 +3,21 @@
 use std::collections::{HashMap, HashSet};
 use std::fmt::Write;
 
+use super::detail::{Run, has_work};
 use super::times::{clock, ends_of, write_time};
 use super::{HOURS, Loss, LossKind, Losses, MOST_LEVELS};
 use crate::model::base::Id;
 use crate::model::export::xml;
-use crate::model::plan::{Baseline, DependencyKind, Kind, Plan, Scheduled, Units};
+use crate::model::plan::{
+    Baseline, ConstraintKind, DependencyKind, Kind, Plan, Scheduled, Task, Timing, Units,
+};
 use crate::model::time::{DAY_MS, Date, Weekday, WorkCalendar, WorkInterval, Zone};
 
 /// The days that Project knows: from 1984-01-01 to 2149-12-31.
 const DAYS: std::ops::RangeInclusive<i64> = 5_113..=65_744;
 const MINUTE_MS: i64 = 60_000;
+/// The number of the resource of an assignment that nobody has.
+const NOBODY: i32 = -65_535;
 
 /// What is written besides the plan.
 #[derive(Clone, Copy, Debug)]
@@ -39,6 +44,8 @@ pub fn write_project(plan: &Plan, with: WriteProject<'_>) -> (String, Vec<Loss>)
         zone: with.zone,
         original: with.calendar,
         calendar: with.calendar.clone(),
+        own: HashMap::new(),
+        runs: HashMap::new(),
     };
     writer.calendar = writer.stated(with.calendar);
     writer.project(plan, &with);
@@ -53,6 +60,10 @@ struct Writer<'a> {
     original: &'a WorkCalendar,
     /// The same with hours for every working day.
     calendar: WorkCalendar,
+    /// The same of the resources that have an own one, by their position.
+    own: HashMap<usize, WorkCalendar>,
+    /// When the tasks with pauses are worked on, by their position.
+    runs: HashMap<usize, Vec<Run>>,
 }
 
 /// The numbers of these items: their own if all have one and no two the same.
@@ -140,6 +151,7 @@ impl Writer<'_> {
         self.value("NewTasksAreManual", 1);
         self.out.push('\n');
         self.calendars(plan);
+        self.runs = self.all_runs(plan, &schedule);
         self.tasks(plan, &schedule, with.baseline);
         self.resources(plan, &schedule, day);
         self.close("Project");
@@ -150,10 +162,11 @@ impl Writer<'_> {
         let main = self.calendar.clone();
         self.one_calendar(1, "Standard", &main);
         // Those of the resources follow in their order.
-        for (resource, uid) in plan.resources().iter().zip(2..) {
+        for (at, resource) in plan.resources().iter().enumerate() {
             if let Some(own) = resource.work_calendar().filter(|own| *own != self.original) {
                 let own = self.stated(own);
-                self.one_calendar(uid, resource.name(), &own);
+                self.one_calendar(at + 2, resource.name(), &own);
+                self.own.insert(at, own);
             }
         }
         self.close("Calendars");
@@ -257,11 +270,12 @@ impl Writer<'_> {
             self.value("WBS", &outline);
             self.value("OutlineNumber", &outline);
             self.value("OutlineLevel", depth + 1);
-            self.dates(own, task.id());
+            self.dates(own, task.id(), self.runs.get(&at).cloned());
             self.value("Milestone", u8::from(own.kind == Kind::Milestone));
             self.value("Summary", u8::from(own.kind == Kind::Summary));
             let percent = (own.progress * 100.0).round().clamp(0.0, 100.0);
             self.value("PercentComplete", percent);
+            self.rules(task, own.kind);
             for &link in plan.incoming(at) {
                 let from = &plan.tasks()[plan.links()[link][0]];
                 let uid = uids.get(from.id()).copied().unwrap_or_default();
@@ -292,18 +306,133 @@ impl Writer<'_> {
         Some([start, last * DAY_MS + ends_of(&self.calendar, last)[1]])
     }
 
-    fn dates(&mut self, task: &Scheduled, id: &Id) {
+    /// The deadline and the rule of a task.
+    fn rules(&mut self, task: &Task, kind: Kind) {
+        let start = |day: i64| day * DAY_MS + ends_of(&self.calendar, day)[0];
+        let end = |day: i64| day * DAY_MS + ends_of(&self.calendar, day)[1];
+        let rule = task.constrained().map(|rule| {
+            let number = match rule.kind {
+                ConstraintKind::StartOn => 2,
+                ConstraintKind::FinishOn => 3,
+                ConstraintKind::StartNoEarlier => 4,
+                ConstraintKind::StartNoLater => 5,
+                ConstraintKind::FinishNoEarlier => 6,
+                ConstraintKind::FinishNoLater => 7,
+            };
+            let day = rule.date.day_number();
+            // A milestone stands at the start of its day.
+            let first = rule.kind.is_start() || kind == Kind::Milestone;
+            (number, if first { start(day) } else { end(day) })
+        });
+        let due = task.due().map(|day| end(day.day_number()));
+        if let Some((number, date)) = rule {
+            self.value("ConstraintType", number);
+            self.time("ConstraintDate", date);
+        }
+        if let Some(due) = due {
+            self.time("Deadline", due);
+        }
+        let days = [task.constrained().map(|rule| rule.date), task.due()];
+        let known = |date: Date| DAYS.contains(&date.day_number());
+        if days.into_iter().flatten().any(|date| !known(date)) {
+            self.losses.add(LossKind::Years, Some(task.id()));
+        }
+    }
+
+    /// When the tasks with pauses are worked on.
+    fn all_runs(&mut self, plan: &Plan, schedule: &[Scheduled]) -> HashMap<usize, Vec<Run>> {
+        let mut resources: HashMap<usize, Vec<usize>> = HashMap::new();
+        for &[task, resource] in plan.assigned() {
+            if !plan.tasks()[task].paused().is_empty() {
+                resources.entry(task).or_default().push(resource);
+            }
+        }
+        let mut out = HashMap::new();
+        for (at, task) in plan.tasks().iter().enumerate() {
+            let own = schedule[at].kind != Kind::Summary && !task.paused().is_empty();
+            let Some([start, end]) = self.ends(&schedule[at]).filter(|_| own) else {
+                continue;
+            };
+            let resources = resources.get(&at).map_or(&[][..], Vec::as_slice);
+            let mut runs = Vec::new();
+            let mut from = start;
+            for pause in task.paused() {
+                let [begin, next] = self.pause(*pause);
+                if !self.is_told([begin, next], resources) {
+                    self.losses.add(LossKind::Pause, Some(task.id()));
+                }
+                runs.push([from, begin]);
+                from = next;
+            }
+            runs.push([from, end]);
+            out.insert(at, runs);
+        }
+        out
+    }
+
+    /// From the end of the work before a pause to the start of the work behind it.
+    fn pause(&self, pause: Timing) -> Run {
+        match pause {
+            Timing::Days { start, end } => {
+                let (last, next) = (start.day_number() - 1, end.day_number());
+                let end = last * DAY_MS + ends_of(&self.calendar, last)[1];
+                [end, next * DAY_MS + ends_of(&self.calendar, next)[0]]
+            }
+            Timing::Times { start, end } => [start, end].map(|at| self.zone.wall_millis(at)),
+        }
+    }
+
+    /// Whether the pause leaves out work of the project and of each of these resources. Otherwise
+    /// it looks like a night or a holiday.
+    fn is_told(&self, pause: Run, resources: &[usize]) -> bool {
+        let own = resources.iter().filter_map(|at| self.own.get(at));
+        let mut all = own.chain([&self.calendar]);
+        let mut room = usize::MAX;
+        all.all(|calendar| has_work(calendar, pause, &mut room) == Some(true))
+    }
+
+    /// The work of an assignment of a task with pauses, over time.
+    fn work_over_time(&mut self, uid: u32, runs: &[Run], units: f64) {
+        for (at, &[start, end]) in runs.iter().enumerate() {
+            if at > 0 {
+                self.work_between(uid, [runs[at - 1][1], start], 0);
+            }
+            let minutes = self.work_of([start, end], units);
+            self.work_between(uid, [start, end], minutes);
+        }
+    }
+
+    fn work_of(&self, [start, end]: Run, units: f64) -> i64 {
+        ((self.minutes(start, end) as f64 * units).round() as i64).max(1)
+    }
+
+    fn work_between(&mut self, uid: u32, [start, end]: Run, minutes: i64) {
+        self.open("TimephasedData");
+        // The work that remains, told for hours or for days.
+        self.value("Type", 1);
+        self.value("UID", uid);
+        self.time("Start", start);
+        self.time("Finish", end);
+        let same_day = start.div_euclid(DAY_MS) == end.div_euclid(DAY_MS);
+        self.value("Unit", if same_day { 1 } else { 2 });
+        self.value("Value", format!("PT{}H{}M0S", minutes / 60, minutes % 60));
+        self.close("TimephasedData");
+    }
+
+    fn dates(&mut self, task: &Scheduled, id: &Id, runs: Option<Vec<Run>>) {
         let Some([start, end]) = self.ends(task) else {
             return;
         };
-        if start % 1000 != 0 || end % 1000 != 0 {
+        let runs = runs.unwrap_or_else(|| vec![[start, end]]);
+        if runs.iter().flatten().any(|ms| ms % 1000 != 0) {
             self.losses.add(LossKind::Milliseconds, Some(id));
         }
         let days = [start, end].map(|ms| ms.div_euclid(DAY_MS));
         if !days.iter().all(|day| DAYS.contains(day)) {
             self.losses.add(LossKind::Years, Some(id));
         }
-        let minutes = self.minutes(start, end);
+        // Pauses are no part of the duration.
+        let minutes: i64 = runs.iter().map(|run| self.minutes(run[0], run[1])).sum();
         // Whole minutes; a task of days has whole hours most of the time.
         let duration = format!("PT{}H{}M0S", minutes / 60, minutes % 60);
         self.time("Start", start);
@@ -385,8 +514,9 @@ impl Writer<'_> {
         for (one, &[task, resource]) in plan.assignments().iter().zip(plan.assigned()) {
             let capacity = f64::from(plan.resources()[resource].capacity());
             let whole = capacity / f64::from(minutes_per_day);
+            let number = own.get(one.id()).copied().unwrap_or_default();
             self.open("Assignment");
-            self.value("UID", own.get(one.id()).copied().unwrap_or_default());
+            self.value("UID", number);
             self.value(
                 "TaskUID",
                 tasks.get(one.task()).copied().unwrap_or_default(),
@@ -402,14 +532,48 @@ impl Writer<'_> {
                     minutes / days / f64::from(minutes_per_day)
                 }
             };
+            let runs = self.runs.get(&task).cloned();
+            if let Some([first, .., last]) = runs.as_deref() {
+                self.time("Finish", last[1]);
+                self.time("Start", first[0]);
+            }
             self.value("Units", units);
             if let Units::Work { minutes } = one.units() {
                 self.losses.add(LossKind::WorkAmount, Some(one.task()));
                 self.value("Work", format!("PT{}H{}M0S", minutes / 60, minutes % 60));
             }
+            self.work_over_time(number, &runs.unwrap_or_default(), units);
             self.close("Assignment");
         }
+        let used: HashSet<u32> = own.into_values().collect();
+        self.nobodys(plan, &tasks, &used);
         self.close("Assignments");
+    }
+
+    /// The assignments without a resource, for tasks with pauses that nobody has.
+    fn nobodys(&mut self, plan: &Plan, tasks: &HashMap<&Id, u32>, used: &HashSet<u32>) {
+        let mut runs = std::mem::take(&mut self.runs);
+        for [task, _] in plan.assigned() {
+            runs.remove(task);
+        }
+        let mut free = (1..).filter(|uid| !used.contains(uid));
+        for (at, task) in plan.tasks().iter().enumerate() {
+            let (Some(runs), Some(uid)) = (runs.get(&at), free.next()) else {
+                continue;
+            };
+            let [Some(first), Some(last)] = [runs.first(), runs.last()] else {
+                continue;
+            };
+            self.open("Assignment");
+            self.value("UID", uid);
+            self.value("TaskUID", tasks.get(task.id()).copied().unwrap_or_default());
+            self.value("ResourceUID", NOBODY);
+            self.time("Finish", last[1]);
+            self.time("Start", first[0]);
+            self.value("Units", 1);
+            self.work_over_time(uid, runs, 1.0);
+            self.close("Assignment");
+        }
     }
 
     fn working_days(&self, task: &Scheduled) -> i64 {
