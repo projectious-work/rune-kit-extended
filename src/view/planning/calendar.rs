@@ -22,6 +22,9 @@ type Ties<S> = Link<S, CalendarState, CalendarEvent>;
 
 /// A month or a week of days with the tasks across them.
 ///
+/// It shows the tasks of a plan and no appointments that repeat; those, and hours, are in
+/// `view::schedule::ScheduleView`.
+///
 /// Give it room to grow into: it takes the size its parent gives it.
 #[must_use = "build gives the element"]
 pub struct CalendarView<S> {

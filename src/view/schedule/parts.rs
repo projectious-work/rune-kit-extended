@@ -64,8 +64,8 @@ pub(super) fn ink(kit: &Kit, number: usize) -> Color {
     series[number % series.len()]
 }
 
-/// The box of an appointment: a tinted ground with a strong edge at the left. Signs and lines, not
-/// colors alone, tell a chosen, a waiting and a locked one (`CHR-041`).
+/// The box of an appointment: a tinted ground with a line around it in the same color. Signs and
+/// lines, not colors alone, tell a chosen, a waiting and a locked one (`CHR-041`).
 pub(super) fn face(kit: &Kit, color: usize, marks: Marks) -> El {
     let layout = measures(kit);
     let ink = ink(kit, color);
@@ -76,7 +76,7 @@ pub(super) fn face(kit: &Kit, color: usize, marks: Marks) -> El {
         kit.c.border_focus
     } else {
         // Sets it off from one that touches it.
-        kit.c.bg_base
+        ink
     };
     let width = if marks.selected || marks.waiting {
         layout.shape.line_strong
@@ -87,11 +87,7 @@ pub(super) fn face(kit: &Kit, color: usize, marks: Marks) -> El {
         .fill(kit.c.bg_base.mix(ink, tint))
         .radius(layout.shape.small)
         .border(width, edge)
-        .child(
-            el().w(layout.space.hairline + layout.shape.line)
-                .self_stretch()
-                .fill(ink),
-        );
+        .pl(layout.space.hairline);
     if marks.waiting {
         out = out.border_dash(DASH[0], DASH[1]);
     }
