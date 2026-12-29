@@ -150,6 +150,9 @@ signs! {
     /// A clock that runs back.
     HISTORY "history"
         "M3 3.5V6.5H6M3.2 6.5A5.3 5.3 0 1 1 2.8 9M8 5.5V8.3L10 9.5"
+    /// A bar of commands above a sheet.
+    RIBBON "ribbon"
+        "M2 2.5H14V7H2ZM2 9.5H14V13.5H2ZM4.5 4.75H6M8 4.75H11.5"
     /// A bell.
     BELL "bell"
         "M4 11V7.5A4 4 0 0 1 12 7.5V11L13 12.5H3L4 11M6.7 14H9.3"

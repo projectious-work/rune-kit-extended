@@ -1,6 +1,6 @@
 //! Module `view.workbench`: dashboards of resizable panels and application layouts
 //! (`dashboard-layouts`), and panels in tabs that the user docks, floats and moves to windows of
-//! their own (`docking`).
+//! their own (`docking`), and a ribbon of commands (`ribbon`).
 //!
 //! The host keeps a [`DashboardState`] and builds the content of each panel by its identity, so
 //! this module knows no grid, chart or plan. [`Dashboard`] draws the panels with Rune Kit's `Dock`
@@ -14,6 +14,7 @@ mod layout;
 mod maximize;
 mod panels;
 mod recipes;
+mod ribbon;
 mod stack;
 mod state;
 #[cfg(feature = "serde")]
@@ -32,6 +33,9 @@ pub use layout::{
 };
 pub use panels::{Dashboard, DashboardEvent};
 pub use recipes::{application_shell, list_and_detail};
+#[cfg(feature = "stories")]
+pub(in crate::view) use ribbon::story_ribbon;
+pub use ribbon::{Ribbon, RibbonEvent, RibbonGroup, RibbonItem, RibbonState, RibbonTab};
 pub use state::DashboardState;
 #[cfg(feature = "stories")]
 pub(in crate::view) use story::story_dashboard;
