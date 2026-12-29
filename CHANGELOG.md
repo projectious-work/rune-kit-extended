@@ -14,6 +14,9 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Gallery: every page with components of this library carries the mark "Extended" and a sentence that says what it adds to
   Rune. The search finds these pages by that word.
 - `scripts/check-licenses.sh` checks the licenses of all dependencies against the company table.
+- `AccessList` and `AccessSummary` (feature `patterns`): what the application can reach, such as folders, services and
+  agents, with a button to end each active access, and one line of it for a status bar. `Messages` has eleven more
+  fields; an application that writes out all of them ends the list with `..Messages::default()`.
 
 ### Changed
 
