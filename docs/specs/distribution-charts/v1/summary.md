@@ -21,10 +21,6 @@ bands show many long courses in little height. The index chart of the same roadm
 
 ![Swarm](design/swarm.png)
 
-![Marimekko](design/marimekko.png)
-
-![Horizon](design/horizon.png)
-
 ## What you decide
 
 | Point | What it means |
@@ -50,13 +46,6 @@ violin shows two bulges.
 | Component and its tests | done | None |
 | Page in the gallery | done | None |
 | Trial on the Mac, in a browser and on a phone | not started | None |
-
-## What you or others have to do
-
-| Who | What to do |
-|---|---|
-| Applications that want these charts | Switch on the Cargo feature `charts-special` |
-| All others | Nothing |
 
 ## Promises
 

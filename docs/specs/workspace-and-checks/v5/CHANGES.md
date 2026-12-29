@@ -7,7 +7,7 @@ that packages may stand under `crates/`.
 
 **Changed requirements:** `WSC-001` (packages under `crates/`).
 
-**Changed through `interfaces.toml` only:** `WSC-002` (dependencies of the new features), `WSC-004` (`jiff_features`), `WSC-017` (the catalog is version 7).
+**Changed through `interfaces.toml` only:** `WSC-001` (the nested workspace `examples/mobile`), `WSC-002` (dependencies of the new features), `WSC-004` (`jiff_features`), `WSC-017` (the catalog is version 7).
 
 **Retired requirements:** none.
 

@@ -96,11 +96,11 @@ impl Special {
 
 /// The state of the pages. They ask only while it is there.
 fn own(g: &Gallery) -> &Special {
-    g.special.as_ref().unwrap_or_else(|| unreachable!())
+    g.special.as_deref().unwrap_or_else(|| unreachable!())
 }
 
 fn own_mut(g: &mut Gallery) -> &mut Special {
-    g.special.as_mut().unwrap_or_else(|| unreachable!())
+    g.special.as_deref_mut().unwrap_or_else(|| unreachable!())
 }
 
 fn did(event: &SpecialEvent) -> Option<String> {

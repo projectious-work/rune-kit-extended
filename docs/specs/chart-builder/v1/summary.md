@@ -42,13 +42,6 @@ product in each region.
 | Page in the gallery | done | None |
 | Trial on the Mac, in a browser and on a phone | not started | None |
 
-## What you or others have to do
-
-| Who | What to do |
-|---|---|
-| Applications that want these charts | Switch on the Cargo feature `charts-special` |
-| All others | Nothing |
-
 ## Promises
 
 | Promise | Kept by |
