@@ -1,0 +1,31 @@
+# Interface catalog of file-manager (feature v1). All items are additive.
+catalog_version = 1
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v7/interfaces.toml"
+feature = "viewers"
+
+[model_viewers]
+entry = "FileEntry { id: Id, name, folder: bool, size: Option<u64>, changed: Option<(i64, String)>, read_only: bool }, non_exhaustive; file(id, name, size), folder(id, name), changed(order, text), read_only()"
+list = "FileList::new(entries) -> Result: entries(), replace(entries), set_order(FileOrder, descending), place(&Id), cursor(), current(), is_chosen(&Id), chosen(), choose(at), choose_to(at), toggle(at), go(at), choose_all(), choose_none(), next_with(text), check_name(name, own) -> Result<String, FileNameFault>"
+order = ["Name", "Size", "Changed"]
+
+[errors]
+names = ["Empty", "Sign", "TooLong", "Taken"]
+model = ["limit_exceeded: file_entries", "duplicate_id"]
+
+[limits]
+file_entries = 200_000
+name_bytes = 255
+
+[view_files]
+state = "FileManagerState::new(root: Crumb, Loadable<Vec<FileEntry>>) -> Result: show(RequestId, Loadable<Vec<FileEntry>>) -> Result<Applied, _>, finish(RequestId, Result<Vec<FileEntry>, String>) -> Result<Applied, _>, open(path) -> Option<RequestId>, path(), folder(), list(), is_changing(), tiles(), set_tiles(bool), order(), order_by(FileOrder)"
+view = "FileManager::new(key, label, state, state_mut): on_event(..), pictures(fn(&S, &Id) -> Option<&Pixels>), build(&S, &Kit, layer: &mut Vec<El>) -> El"
+events = ["OpenFolder { request, folder }", "OpenFile(Id)", "CreateFolder { request, folder, name }", "Rename { request, entry, name }", "Move { request, entries, folder }", "Delete { request, entries }", "non_exhaustive"]
+messages = "FileManagerMessages, an extension of the Kit"
+tokens = "ViewerTokens: folder"
+
+[view_stories]
+ids = ["viewers.file-manager.rows"]
+
+[gallery]
+page = "file-manager"
+group = "data"

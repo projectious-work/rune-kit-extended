@@ -1,0 +1,37 @@
+slug = "page-view"
+kind = "feature"
+version = 1
+status = "draft"
+basis = ["rune-kit-extended-architecture@v7"]
+roadmap = ["F-48", "F-112"]
+
+[answers]
+figures = false
+options = false
+plan = false
+concept = false
+incident = false
+running = false
+architecture = "The page view is one more component inside the library; the program that draws pages belongs to the application."
+module = "It stands in the new modules for viewers."
+network = "The library opens no connection and reads no file."
+data = "Nothing is stored; pages near the visible ones stay in memory."
+process = "The view asks for pages, the application draws and answers."
+messages = "Only the application and the component talk to each other."
+code = false
+breaking = false
+costs = false
+
+[[view]]
+kind = "screen"
+title = "An offer of four pages"
+caption = "The first page fills the width; the parts of the document are above it."
+alt = "The page Paged documents with the choice between Offer.pdf and Offer.docx, a row with page number, view, zoom and search, the parts Letter, Drawing, Prices and Promises, and the first page of a letter."
+file = "design/pages.png"
+
+[[view]]
+kind = "screen"
+title = "On a phone"
+caption = "The controls wrap, the pages fill the width."
+alt = "The same letter on a narrow window, with the drawing of a house on the next page."
+file = "design/phone.png"
