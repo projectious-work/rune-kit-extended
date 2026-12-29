@@ -38,6 +38,8 @@ What the assistant wants to do stands apart from its words, below the newest mes
 
 ### Actions stand inside the answer
 
+What the assistant wants to do stands between its words, where it wrote about it.
+
 - For: It is clear which answer the action belongs to.
 - Against: Later messages move it away, and text around it can influence the user.
 - Effort: medium
@@ -63,13 +65,6 @@ What the assistant wants to do stands apart from its words, below the newest mes
 | Trial with a real AI service | not started | None |
 | Trial on the Mac, in a browser and on a phone | not started | None |
 
-## What you or others have to do
-
-| Who | What to do |
-|---|---|
-| Applications that want the conversation | Switch on the feature `assistant`, connect their AI service and say near the view that an AI answers |
-| All others | Nothing |
-
 ## Promises
 
 | Promise | Kept by |
@@ -81,6 +76,9 @@ What the assistant wants to do stands apart from its words, below the newest mes
 | A question is not lost when it cannot be sent. | `AIC-030`, `AIC-032`, `AIC-034` |
 
 ## The contract in prose
+
+An application that wants the conversation switches on the feature `assistant`, connects its AI service and says near the view that
+an AI answers.
 
 The application keeps the conversation. When the user sends a question, the application gets its text and the attached files. It
 adds the question, starts an answer and asks its AI service. Each part that arrives goes into the running answer, and so do the

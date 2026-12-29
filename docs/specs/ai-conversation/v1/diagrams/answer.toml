@@ -30,7 +30,7 @@ row = 0
 [[node]]
 id = "answer"
 name = "Answer grows on the screen"
-column = 2
+column = 3
 row = 1
 new = true
 source = "AIC-002"
@@ -38,7 +38,7 @@ source = "AIC-002"
 [[node]]
 id = "wish"
 name = "Stop, link or source is reported"
-column = 1
+column = 2
 row = 1
 new = true
 source = "AIC-040"

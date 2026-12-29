@@ -19,7 +19,7 @@ data = "Nothing is stored; the messages stay in the memory of the application."
 process = true
 messages = "Only the application talks to the AI service; the library sees what the application passes on."
 code = false
-breaking = false
+breaking = "New and optional; existing applications change nothing."
 costs = false
 
 [[view]]

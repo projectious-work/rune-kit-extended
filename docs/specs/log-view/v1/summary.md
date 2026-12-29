@@ -60,13 +60,6 @@ The view of Rune for the output of a program shows the text as it comes, with it
 | Page in the gallery | done | None |
 | Trial on the Mac, in a browser and on a phone | not started | None |
 
-## What you or others have to do
-
-| Who | What to do |
-|---|---|
-| Applications that want the log | Switch on the feature `operations` and pass the lines on |
-| All others | Nothing |
-
 ## Promises
 
 | Promise | Kept by |
@@ -77,6 +70,8 @@ The view of Rune for the output of a program shows the text as it comes, with it
 | A log never grows without a limit. | `LOG-002`, `LOG-012` |
 
 ## The contract in prose
+
+An application that wants the log switches on the feature `operations` and passes the lines on.
 
 The application keeps a log and adds a line whenever its service writes one. A line has a level, a text and, if they are known,
 a time and a source. The log gives every line a number that rises and is never used again. When it is full, the oldest line goes.

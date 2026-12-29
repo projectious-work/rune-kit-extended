@@ -60,13 +60,6 @@ The data grid of the library can show the same figures as rows.
 | Page in the gallery | done | None |
 | Trial on the Mac, in a browser and on a phone | not started | None |
 
-## What you or others have to do
-
-| Who | What to do |
-|---|---|
-| Applications that want the catalog | Switch on the feature `operations` and pass the resources on |
-| All others | Nothing |
-
 ## Promises
 
 | Promise | Kept by |
@@ -77,6 +70,8 @@ The data grid of the library can show the same figures as rows.
 | New figures do not take away what the user chose or filtered. | `RCA-002` |
 
 ## The contract in prose
+
+An application that wants the catalog switches on the feature `operations` and passes the resources on.
 
 The application passes on a list of resources. Each has a name, a kind, a state and, if they are known, a place, a note and
 figures for what it uses. When the figures change, the application passes on the list again. Search, filters and the chosen
