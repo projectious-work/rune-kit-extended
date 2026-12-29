@@ -21,6 +21,7 @@
 2. Attach two files, take one away, send (`AIC-031`).
 3. Write a question above the limit: it stays, and the view says by how much it is too long (`AIC-032`).
 4. Write while an answer runs, stop the answer, send (`AIC-033`).
+5. Paste texts that would hold the window: the field keeps its text and the view says so (`AIC-034`).
 
 ## J4 A hostile answer
 
@@ -46,7 +47,7 @@
 | `AIC-001` to `AIC-004` | test | J1 and J2, tests in `src/view/assistant/state.rs` |
 | `AIC-010` to `AIC-014` | test | J1, `tests/ai_conversation.rs` |
 | `AIC-020` to `AIC-022` | test | J2, `tests/ai_conversation.rs` |
-| `AIC-030` to `AIC-033` | test | J3, `tests/ai_conversation.rs` |
+| `AIC-030` to `AIC-034`, `AIC-070` | test | J3, `tests/ai_conversation.rs` |
 | `AIC-040` to `AIC-042` | test | J4, `tests/ai_conversation.rs` |
 | `AIC-050` | test | J5, `tests/ai_conversation.rs` |
 | `AIC-060` to `AIC-062` | test | J3 and J6, `tests/ai_conversation.rs` |

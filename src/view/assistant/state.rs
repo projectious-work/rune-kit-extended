@@ -3,8 +3,16 @@
 use rune::{ScrollPos, TextEdit};
 
 use super::message::{AnswerEnd, AttachedFile, Author, Message, Source, Step, StepState};
+use crate::model::base::effort::slow_layout;
 use crate::model::base::{Id, ModelError};
 use crate::view::document::DocumentLimits;
+
+/// No line of so few bytes takes a ninth of the most work.
+const HEAVY_BYTES: usize = 1_000;
+
+/// The most lines of a draft that take that much, so that many of them do not stop the window
+/// together.
+const HEAVY_LINES: usize = 6;
 
 /// How much a conversation takes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -34,6 +42,8 @@ pub struct ConversationState {
     messages: Vec<Message>,
     pub(super) draft: TextEdit,
     pub(super) files: Vec<AttachedFile>,
+    /// Whether the last paste into the field was taken back.
+    pub(super) refused: bool,
     /// Whether the end is in view, so that an answer that grows stays there.
     pub(super) following: bool,
 }
@@ -47,6 +57,7 @@ impl ConversationState {
             messages: Vec::new(),
             draft: TextEdit::new(""),
             files: Vec::new(),
+            refused: false,
             following: true,
         }
     }
@@ -219,9 +230,33 @@ impl ConversationState {
         &self.draft.text
     }
 
-    /// Puts a text into the field, such as an example or a question that could not be sent.
+    /// Puts a text into the field, such as an example or a question that could not be sent. A text
+    /// that no field can show changes nothing, and the view says so.
     pub fn set_draft(&mut self, text: impl Into<String>) {
-        self.draft = TextEdit::new(text.into());
+        let text = text.into();
+        self.refused = self.is_too_much(&text);
+        if !self.refused {
+            self.draft = TextEdit::new(text);
+        }
+    }
+
+    /// Whether a text would hold the window for too long.
+    fn is_too_much(&self, text: &str) -> bool {
+        if text.len() > self.limits.answer_bytes {
+            return true;
+        }
+        // Three times the length is nine times the work: lines that cost a ninth of the most.
+        let long = text.split('\n').filter(|line| line.len() > HEAVY_BYTES);
+        let heavy = long.clone().filter(|line| slow_layout(&line.repeat(3)));
+        long.clone().any(slow_layout) || heavy.count() > HEAVY_LINES
+    }
+
+    /// Reads what the user typed, pasted or dropped, and takes it back if it is too much.
+    pub(super) fn typed(&mut self) {
+        self.refused = self.is_too_much(&self.draft.text);
+        if self.refused {
+            self.draft.undo();
+        }
     }
 
     /// The files that go with the next question.

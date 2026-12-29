@@ -29,6 +29,8 @@ message_set! {
         remove_file: "Remove {name}",
         /// The question is longer than the limit; `{count}` letters too many.
         too_long: "The question is too long by {count} characters.",
+        /// What was pasted would stop the window, so the field has its text from before.
+        refused: "This text cannot be shown here. Nothing was changed.",
         /// An answer is on its way.
         answering: "Answering",
         /// An answer is there, without a word to show yet.

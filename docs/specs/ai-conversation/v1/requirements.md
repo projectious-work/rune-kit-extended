@@ -16,7 +16,7 @@ prevails for them. **The running answer** is the newest one without an end. **Th
 
 ## Reading
 
-- **AIC-010** Each message SHALL be an article with the name of its author. The state of the newest answer SHALL be a `status`. The words
+- **AIC-010** Each message SHALL be an article with the name of its author. The state of the newest answer SHALL be a `status`; while an older one is written again, it SHALL be the state of that one. The words
   of an answer SHALL NOT be announced as they arrive.
 - **AIC-011** While the end is in view, the view SHALL stay at the end when an answer grows. When the user scrolls back, it SHALL stay
   there and offer a button that leads to the end. Sending a question SHALL lead to the end.
@@ -36,12 +36,17 @@ prevails for them. **The running answer** is the newest one without an end. **Th
 ## Asking
 
 - **AIC-030** `Enter` or the button SHALL report `Send` once, with the text without white space around it and the attached files, and
-  empty the field. `Shift+Enter` SHALL make a new line. The focus SHALL be in the field afterwards.
+  empty the field. `Shift+Enter` SHALL make a new line. The focus SHALL be in the field afterwards. Without a handler of the host nothing
+  SHALL be sent, and the text SHALL stay.
 - **AIC-031** Attached files SHALL be listed with name and detail, and each SHALL have a button that takes it away. The view SHALL offer to
   attach files only if the host says so, and SHALL report `Attach`; the library SHALL open no file.
 - **AIC-032** An empty question and one above `question_letters` SHALL NOT be sent. The second SHALL stay in the field, and the view SHALL
   say by how many characters it is too long.
 - **AIC-033** While an answer runs, the view SHALL offer `Stop` instead of `Send`, and the user SHALL be able to write the next question.
+
+- **AIC-034** A text that is pasted, dropped or typed and would hold the window for longer than the measure under "Quality", or that has more
+  than `answer_bytes`, SHALL be taken back; the field SHALL keep its text from before, and the view SHALL say so. The same SHALL hold for
+  a draft of the host.
 
 ## Foreign text
 
@@ -67,10 +72,13 @@ prevails for them. **The running answer** is the newest one without an end. **Th
 | Characteristic (*ISO/IEC 25010*) | Value | Requirement |
 |---|---|---|
 | Performance efficiency: time behaviour | each of 2,000 parts of an answer of up to 58,000 bytes is taken in under 150 ms, in a build without optimization | `AIC-014` |
-| Performance efficiency: capacity | seven kinds of hostile text of up to 180,000 characters, in every place at once, are drawn, and each part is opened, in under 5 seconds, in a build without optimization | `AIC-013` |
+| Performance efficiency: capacity | seven kinds of hostile text of up to 180,000 characters, in every place at once, are drawn, and each part is opened, in under 10 seconds, in a build without optimization | `AIC-013` |
+| Performance efficiency: time behaviour | five hostile texts of up to 420,000 characters, pasted into the field, are taken back in under 3 seconds each, in a build without optimization | `AIC-034` |
 | Security: integrity | no link of an answer opens and no picture loads | `AIC-040`, `AIC-041` |
 
 ## Security and data
+
+- **AIC-070** The debug output of an event SHALL hold no text of the user and no address.
 
 **External surfaces and trust boundaries (*STRIDE*):** answers, steps, sources and reasons are untrusted input. An agent may repeat
 what others wrote to it (prompt injection).

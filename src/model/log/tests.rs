@@ -78,10 +78,15 @@ fn log010_nothing_steers_and_nothing_hides() {
         ("\u{1b}[1;31mred\u{1b}[0m plain", "red plain"),
         (
             "\u{1b}]8;;https://evil.example\u{1b}\\link\u{1b}]8;;\u{7}!",
-            "link!",
+            "‹…›link!",
         ),
-        ("\u{1b}[12\nnext", "\nnext"),
-        ("\u{1b}]0;title\nnext", "\nnext"),
+        // What is not finished hides nothing.
+        ("\u{1b}[12\nnext", "12\nnext"),
+        ("\u{1b}[10.0.0.1m", "10.0.0.1m"),
+        ("user \u{1b}]evil from 10.0.0.1", "user evil from 10.0.0.1"),
+        ("\u{1b}]0;title\nnext", "0;title\nnext"),
+        ("user \u{1b}]evil\u{7}.", "user ‹…›."),
+        ("\u{1b}(Bplain\u{1b}#8 \u{1b}cx\u{1b}é", "plain xé"),
         ("\u{1b}", ""),
         ("a\r\nb\rc\n", "a\nb\nc"),
         ("\tat main\n", "    at main"),
@@ -168,6 +173,22 @@ fn next(seed: &mut u64) -> usize {
 
 /// The lists that grow and shrink with each line are those that a fresh look gives.
 #[test]
+fn log004_a_search_reads_each_line_once() {
+    // Each letter looks like the start of the query, and none is.
+    let mut log = Log::default();
+    for _ in 0..200 {
+        log.push(&LogEntry::new(LogLevel::Info, "a".repeat(16_000)));
+    }
+    log.set_filter(LogFilter {
+        query: "a".repeat(199) + "b",
+        ..LogFilter::default()
+    });
+    assert!(log.found().is_empty());
+    assert_eq!(matches("aabaaabaab", "aab", 9), [0..3, 4..7, 7..10]);
+    assert_eq!(matches("aaaa", "aa", 9), [0..2, 2..4]);
+}
+
+#[test]
 fn log003_the_lists_are_right_after_any_history() {
     let parts = [
         "a", "B", "\u{1b}", "[", "]", "3m", "\n", "\t", "\u{202e}", "é", " ",
@@ -211,4 +232,13 @@ fn log003_the_lists_are_right_after_any_history() {
             );
         }
     }
+}
+
+#[test]
+fn log050_the_debug_output_holds_no_text() {
+    let mut log = Log::default();
+    let entry = LogEntry::new(LogLevel::Info, "secret").source("secret");
+    log.push(&entry);
+    let said = format!("{entry:?} {log:?}");
+    assert!(!said.contains("secret"), "{said}");
 }

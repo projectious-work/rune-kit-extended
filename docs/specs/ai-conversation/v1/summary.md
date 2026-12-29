@@ -78,7 +78,7 @@ What the assistant wants to do stands apart from its words, below the newest mes
 | An answer that is not whole says so. | `AIC-003`, `AIC-022` |
 | Words that the user reads do not run away from them. | `AIC-011` |
 | The assistant's words never look like an approval. | `AIC-050` |
-| A question is not lost when it cannot be sent. | `AIC-032` |
+| A question is not lost when it cannot be sent. | `AIC-030`, `AIC-032`, `AIC-034` |
 
 ## The contract in prose
 

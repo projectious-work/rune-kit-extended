@@ -33,6 +33,7 @@ event = "LogEvent::{Selected(Option<u64>), Filtered(LogFilter)}, non-exhaustive"
 row_letters = 400
 marks_in_a_row = 20
 query_letters = 200
+hidden = "‹…›"
 level_choice = ["Trace: all", "Info", "Warning", "Error"]
 element_keys = ["{key}", "{key}/lines", "{key}/query", "{key}/levels", "{key}/only-matches", "{key}/place", "{key}/count", "{key}/line/{number}", "{key}/details"]
 

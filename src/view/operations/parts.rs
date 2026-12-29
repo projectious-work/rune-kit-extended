@@ -7,7 +7,7 @@ use rune_kit::{
 
 use super::resource::{ResourceStatus, UsageLevel};
 use crate::model::base::effort::bounded;
-use crate::model::log::LogLevel;
+use crate::model::log::{LETTERS, LogLevel};
 use crate::view::messages::OperationsMessages;
 use crate::view::tokens::{caption, measures};
 
@@ -67,11 +67,11 @@ pub(super) fn usage_color(kit: &Kit, level: UsageLevel) -> Color {
 }
 
 /// The most letters of a word or line on a card.
-const LETTERS: usize = 200;
+const BRIEF: usize = 200;
 
 /// The start of a text for one line of a card, with a sign if it goes on.
 pub(super) fn brief(mut words: String) -> String {
-    if let Some((end, _)) = words.char_indices().nth(LETTERS) {
+    if let Some((end, _)) = words.char_indices().nth(BRIEF) {
         words.truncate(end);
         words.push('…');
     }
@@ -140,7 +140,7 @@ pub(super) fn search<S: 'static>(
     key: String,
     (query, compact): (&rune::TextEdit, bool),
     name: &str,
-    edit: impl for<'a> Fn(&'a mut S) -> &'a mut rune::TextEdit + 'static,
+    edit: impl for<'a> Fn(&'a mut S) -> &'a mut rune::TextEdit + Copy + 'static,
     typed: impl Fn(&mut S, &mut Tx) + 'static,
 ) -> El {
     let field = TextInput::new(query)
@@ -148,7 +148,16 @@ pub(super) fn search<S: 'static>(
         .placeholder(name.to_owned())
         .width(search_width(kit, compact))
         .on_edit(edit)
-        .on_change(typed)
+        .on_change(move |s: &mut S, tx: &mut Tx| {
+            // More letters are not searched for, and a pasted book could stop the window.
+            let field = edit(s);
+            if let Some((end, _)) = field.text.char_indices().nth(LETTERS) {
+                let start = field.text[..end].to_owned();
+                field.replace_text(start);
+                field.set_selection(end, end);
+            }
+            typed(s, tx);
+        })
         .build(kit)
         .min_h(measures(kit).target)
         .key(key);

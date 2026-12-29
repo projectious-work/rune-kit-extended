@@ -5,6 +5,9 @@ use std::ops::Range;
 /// The text in small letters, letter by letter. A letter that has no single small one stays, so that
 /// each place can be found again in the text.
 fn small(c: char) -> char {
+    if c.is_ascii() {
+        return c.to_ascii_lowercase();
+    }
     let mut all = c.to_lowercase();
     match (all.next(), all.next()) {
         (Some(one), None) => one,
@@ -13,51 +16,65 @@ fn small(c: char) -> char {
 }
 
 /// The most letters of a query. What is longer is searched for by its start.
-const LETTERS: usize = 200;
+pub(crate) const LETTERS: usize = 200;
 
 /// What the user looks for, ready to compare.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub(super) struct Query(Vec<char>);
+pub(super) struct Query {
+    letters: Vec<char>,
+    /// For each letter, how many of the first ones also end there. A search goes on with them when
+    /// the next letter does not fit, and never reads the text twice.
+    again: Vec<usize>,
+}
 
 impl Query {
     pub(super) fn new(text: &str) -> Query {
-        Query(text.trim().chars().take(LETTERS).map(small).collect())
+        let letters: Vec<_> = text.trim().chars().take(LETTERS).map(small).collect();
+        let mut again = Vec::with_capacity(letters.len());
+        let mut fit = 0;
+        for (at, c) in letters.iter().enumerate() {
+            while fit > 0 && letters[fit] != *c {
+                fit = again[fit - 1];
+            }
+            if at > 0 && letters[fit] == *c {
+                fit += 1;
+            }
+            again.push(fit);
+        }
+        Query { letters, again }
     }
 
     pub(super) fn is_empty(&self) -> bool {
-        self.0.is_empty()
-    }
-
-    /// The end of the query in `rest`, if `rest` starts with it.
-    fn at(&self, rest: &str) -> Option<usize> {
-        let mut letters = rest.char_indices();
-        for wanted in &self.0 {
-            let (_, c) = letters.next()?;
-            if small(c) != *wanted {
-                return None;
-            }
-        }
-        Some(letters.next().map_or(rest.len(), |(at, _)| at))
+        self.letters.is_empty()
     }
 
     pub(super) fn is_in(&self, text: &str) -> bool {
-        !self.is_empty()
-            && text
-                .char_indices()
-                .any(|(at, _)| self.at(&text[at..]).is_some())
+        !self.all_in(text, 1).is_empty()
     }
 
     fn all_in(&self, text: &str, most: usize) -> Vec<Range<usize>> {
         let mut found = Vec::new();
-        let mut from = 0;
-        while found.len() < most && !self.is_empty() {
-            let next = text[from..].char_indices().find_map(|(at, _)| {
-                let start = from + at;
-                Some(start..start + self.at(&text[start..])?)
-            });
-            let Some(range) = next else { break };
-            from = range.end;
-            found.push(range);
+        if self.is_empty() || most == 0 {
+            return found;
+        }
+        let mut fit = 0;
+        for (at, c) in text.char_indices() {
+            let wanted = small(c);
+            while fit > 0 && self.letters[fit] != wanted {
+                fit = self.again[fit - 1];
+            }
+            if self.letters[fit] == wanted {
+                fit += 1;
+            }
+            if fit == self.letters.len() {
+                let end = at + c.len_utf8();
+                let start = text[..end].char_indices().rev().nth(fit - 1);
+                found.push(start.map_or(0, |(start, _)| start)..end);
+                if found.len() == most {
+                    break;
+                }
+                fit = 0;
+            }
         }
         found
     }

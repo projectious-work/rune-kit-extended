@@ -316,6 +316,53 @@ fn log042_the_view_fits_a_narrow_window() {
 }
 
 #[test]
+fn log042_every_control_is_large_enough_for_a_finger() {
+    let mut app = app(60);
+    app.kit = app.kit.with_touch_controls(true);
+    (app.size, app.compact) = ((390.0, 760.0), true);
+    app.log.set_filter(LogFilter {
+        query: "mail".into(),
+        source: Some("mail".into()),
+        ..LogFilter::default()
+    });
+    app.log.select(Some(60));
+    let rt = run(app);
+    for key in [
+        "query",
+        "previous",
+        "next",
+        "only-matches",
+        "levels",
+        "all-sources",
+        "line/60",
+        "details/copy",
+        "details/close",
+    ] {
+        let height = rect(&rt, &format!("log/{key}"))[3];
+        assert!(height >= 44.0, "{key}: {height}");
+    }
+}
+
+#[test]
+#[allow(clippy::disallowed_methods)] // A test measures the time.
+fn log013_a_hostile_paste_into_the_search_is_cut() {
+    for text in ["\u{200d}", "\u{fe0f}", "\u{202e}a", "word "] {
+        let mut rt = run(app(20));
+        click(&mut rt, "log/query");
+        let start = Instant::now();
+        rt.paste(text.repeat(60_000));
+        rt.frame(1.0 / 60.0);
+        let took = start.elapsed();
+        assert!(took < Duration::from_secs(3), "{took:?}");
+        settle(&mut rt);
+        let field = rect(&rt, "log/query");
+        assert!(field[2] < 400.0, "{field:?}");
+        let letters = rt.state.log.log().filter().query.chars().count();
+        assert!(letters <= 200, "{letters}");
+    }
+}
+
+#[test]
 fn the_log_is_drawn_light_dark_and_narrow() {
     for (name, dark, size) in [
         ("light", false, (900.0, 560.0)),

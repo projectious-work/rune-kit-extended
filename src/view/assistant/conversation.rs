@@ -1,5 +1,6 @@
 //! `Conversation`: the messages and the field for the next one.
 
+use std::fmt;
 use std::rc::Rc;
 
 use rune::{El, GrowthSpec, ScrollPos, ScrollSpec, Tx, col, row};
@@ -16,8 +17,9 @@ use crate::view::messages::AssistantMessages;
 use crate::view::patterns::StatePanel;
 use crate::view::tokens::measures;
 
-/// What the user wants. The host does it, or not.
-#[derive(Clone, Debug, PartialEq, Eq)]
+/// What the user wants. The host does it, or not. Its debug output does not contain what the user
+/// wrote or where a link leads.
+#[derive(Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum ConversationEvent {
     /// A question to the service. The field is empty again; the host adds the question with
@@ -51,6 +53,30 @@ pub enum ConversationEvent {
     },
 }
 
+impl fmt::Debug for ConversationEvent {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            ConversationEvent::Send { text, files } => f
+                .debug_struct("Send")
+                .field("bytes", &text.len())
+                .field("files", &files.len())
+                .finish(),
+            ConversationEvent::Stop => f.write_str("Stop"),
+            ConversationEvent::Retry(id) => f.debug_tuple("Retry").field(id).finish(),
+            ConversationEvent::Attach => f.write_str("Attach"),
+            ConversationEvent::Link { answer, .. } => f
+                .debug_struct("Link")
+                .field("answer", answer)
+                .finish_non_exhaustive(),
+            ConversationEvent::Source { answer, source } => f
+                .debug_struct("Source")
+                .field("answer", answer)
+                .field("source", source)
+                .finish(),
+        }
+    }
+}
+
 type Handler<S> = Rc<dyn Fn(&mut S, ConversationEvent, &mut Tx)>;
 
 /// Finds the state in the host and tells the host what the user wants.
@@ -71,6 +97,10 @@ impl<S> Clone for Link<S> {
 }
 
 impl<S: 'static> Link<S> {
+    pub(super) fn listens(&self) -> bool {
+        self.emit.is_some()
+    }
+
     pub(super) fn tell(&self, s: &mut S, event: ConversationEvent, tx: &mut Tx) {
         if let Some(emit) = &self.emit {
             emit(s, event, tx);

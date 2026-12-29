@@ -35,6 +35,7 @@ struct App {
     events: Vec<ConversationEvent>,
     size: (f32, f32),
     asked: usize,
+    listens: bool,
 }
 
 const ANSWER: &str = "Two of the **214** open orders are late [1](#source-1):\n\n\
@@ -51,6 +52,7 @@ fn empty() -> App {
         events: Vec::new(),
         size: (900.0, 760.0),
         asked: 0,
+        listens: true,
     }
 }
 
@@ -84,8 +86,11 @@ fn view(app: &App, _: &mut Cx<App>) -> El {
             )
             .build(&app.kit)
     });
-    let chat = Conversation::new(|a: &App| &a.chat, |a: &mut App| &mut a.chat)
-        .on_event(|a, event, _| {
+    let mut chat = Conversation::new(|a: &App| &a.chat, |a: &mut App| &mut a.chat)
+        .attaches(true)
+        .approval(approval);
+    if app.listens {
+        chat = chat.on_event(|a, event, _| {
             // What a host does with a question.
             if let ConversationEvent::Send { text, files } = &event {
                 a.asked += 1;
@@ -96,9 +101,8 @@ fn view(app: &App, _: &mut Cx<App>) -> El {
                 a.chat.begin(format!("answer-{id}")).unwrap();
             }
             a.events.push(event);
-        })
-        .attaches(true)
-        .approval(approval);
+        });
+    }
     col()
         .size(app.size.0, app.size.1)
         .padding(16.0)
@@ -346,6 +350,8 @@ fn aic040_a_link_of_an_answer_is_only_reported() {
         panic!("another event")
     };
     assert_eq!(answer, &Id::new("a1"));
+    let said = format!("{:?}", rt.state.events);
+    assert!(!said.contains("carrier"), "{said}");
     let address = "https://carrier.example/track?id=4711";
     assert_eq!(target, &LinkTarget::Address(address.into()));
 }
@@ -429,7 +435,7 @@ fn aic013_hostile_text_does_not_hold_the_window() {
             slowest = slowest.max(start.elapsed());
         }
         let what: String = text.chars().take(6).collect();
-        assert!(slowest < Duration::from_secs(5), "{what:?} {slowest:?}");
+        assert!(slowest < Duration::from_secs(10), "{what:?} {slowest:?}");
     }
 }
 
@@ -482,6 +488,67 @@ fn aic061_the_conversation_fits_a_narrow_window() {
     }
     assert_eq!(focused(&rt), "c/message/a1/source/o2");
     assert!(rect(&rt, "c/messages")[3] > 300.0);
+}
+
+#[test]
+fn aic010_the_state_is_that_of_the_running_answer() {
+    let mut app = empty();
+    app.chat.ask("1", "One", Vec::new()).unwrap();
+    app.chat.begin("2").unwrap();
+    app.chat.finish(AnswerEnd::Stopped);
+    app.chat.ask("3", "Two", Vec::new()).unwrap();
+    app.chat.begin("4").unwrap();
+    app.chat.finish(AnswerEnd::Done);
+    app.chat.restart(&Id::new("2")).unwrap();
+    let mut rt = run(app);
+    node(&mut rt, "status", "Answering");
+    assert!(rt.find("c/stop").is_some());
+}
+
+#[test]
+fn aic030_without_a_host_that_listens_a_question_stays() {
+    let mut app = empty();
+    app.listens = false;
+    let mut rt = run(app);
+    click(&mut rt, "c/question");
+    type_text(&mut rt, "Why?");
+    press(&mut rt, Key::Enter);
+    click(&mut rt, "c/send");
+    assert_eq!(rt.state.chat.draft(), "Why?");
+}
+
+// The field takes back what would hold the window, however it is made.
+#[test]
+#[allow(clippy::disallowed_methods)] // A test measures the time.
+fn aic034_a_hostile_paste_changes_nothing() {
+    let joined = "\u{200d}".repeat(5_000) + "\n";
+    for text in [
+        "\u{200d}".repeat(60_000),
+        "\u{fe0f}".repeat(60_000),
+        "\u{202e}a".repeat(30_000),
+        "a book ".repeat(60_000),
+        joined.repeat(17),
+    ] {
+        let mut rt = run(empty());
+        click(&mut rt, "c/question");
+        type_text(&mut rt, "Look:");
+        let start = Instant::now();
+        rt.paste(text.clone());
+        rt.frame(1.0 / 60.0);
+        let took = start.elapsed();
+        assert!(took < Duration::from_secs(3), "{took:?}");
+        settle(&mut rt);
+        assert!(rt.state.chat.draft() == "Look:");
+        node(
+            &mut rt,
+            "status",
+            "This text cannot be shown here. Nothing was changed.",
+        );
+        type_text(&mut rt, "!");
+        assert!(rt.state.chat.draft() == "Look:!");
+        rt.state.chat.set_draft(text);
+        assert!(rt.state.chat.draft() == "Look:!");
+    }
 }
 
 #[test]

@@ -32,7 +32,7 @@
 | Requirements | Method | Proof |
 |---|---|---|
 | `LOG-001` to `LOG-004` | test | J1, model tests in `src/model/log/tests.rs` |
-| `LOG-010` to `LOG-013` | test | J1 and J4, model tests and `tests/log_view.rs` |
+| `LOG-010` to `LOG-013`, `LOG-050` | test | J1 and J4, model tests and `tests/log_view.rs` |
 | `LOG-020` to `LOG-025` | test | J3, `tests/log_view.rs` |
 | `LOG-030` to `LOG-032` | test | J2, `tests/log_view.rs` |
 | `LOG-040` to `LOG-042` | test | J4, `tests/log_view.rs` |

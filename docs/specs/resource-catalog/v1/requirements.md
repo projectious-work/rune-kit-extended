@@ -41,7 +41,7 @@ prevails for them.
 
 - **RCA-040** Every text SHALL come from `OperationsMessages` or from the host. The cards SHALL be a list box, each card an option whose
   name holds all that it shows.
-- **RCA-041** Only the cards in view SHALL be built, and no text SHALL hold the window for longer than the measure under "Quality".
+- **RCA-041** Only the cards in view SHALL be built, the search field SHALL keep the first 200 letters of what is pasted, and no text SHALL hold the window for longer than the measure under "Quality".
 - **RCA-042** With `compact`, everything SHALL fit into 390 points, and each control SHALL be at least as high as the target size of the
   design layer.
 

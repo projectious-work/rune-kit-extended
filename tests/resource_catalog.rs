@@ -288,6 +288,23 @@ fn rca042_the_catalog_fits_a_narrow_window() {
 }
 
 #[test]
+#[allow(clippy::disallowed_methods)] // A test measures the time.
+fn rca041_a_hostile_paste_into_the_search_is_cut() {
+    for text in ["\u{200d}", "\u{fe0f}", "\u{202e}a", "word "] {
+        let mut rt = run(app());
+        click(&mut rt, "r/query");
+        let start = Instant::now();
+        rt.paste(text.repeat(60_000));
+        rt.frame(1.0 / 60.0);
+        let took = start.elapsed();
+        assert!(took < Duration::from_secs(3), "{took:?}");
+        settle(&mut rt);
+        let field = rect(&rt, "r/query");
+        assert!(field[2] < 400.0, "{field:?}");
+    }
+}
+
+#[test]
 fn the_catalog_is_drawn_light_dark_and_narrow() {
     for (name, dark, size) in [
         ("light", false, (960.0, 640.0)),

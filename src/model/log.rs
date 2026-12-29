@@ -10,8 +10,11 @@ mod lines;
 #[cfg(test)]
 mod tests;
 
+pub(crate) use find::LETTERS;
 pub use find::matches;
 pub use lines::{Log, LogFilter};
+
+use std::fmt;
 
 use clean::{clean, one_line};
 
@@ -42,8 +45,8 @@ impl LogLevel {
     ];
 }
 
-/// A line as the host got it. It may come from anyone.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+/// A line as the host got it. It may come from anyone. Its debug output does not contain its texts.
+#[derive(Clone, Default, PartialEq, Eq)]
 pub struct LogEntry {
     /// How much it matters.
     pub level: LogLevel,
@@ -53,6 +56,15 @@ pub struct LogEntry {
     pub source: String,
     /// What it says. It may have several lines, such as those of a stack trace.
     pub text: String,
+}
+
+impl fmt::Debug for LogEntry {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("LogEntry")
+            .field("level", &self.level)
+            .field("bytes", &self.text.len())
+            .finish_non_exhaustive()
+    }
 }
 
 impl LogEntry {
@@ -104,8 +116,8 @@ impl Default for LogLimits {
 /// The most bytes of a time and of a source.
 const SHORT: usize = 200;
 
-/// A line of a log.
-#[derive(Clone, Debug, PartialEq, Eq)]
+/// A line of a log. Its debug output does not contain its texts.
+#[derive(Clone, PartialEq, Eq)]
 pub struct LogLine {
     number: u64,
     level: LogLevel,
@@ -114,6 +126,16 @@ pub struct LogLine {
     text: String,
     first: usize,
     cut: usize,
+}
+
+impl fmt::Debug for LogLine {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("LogLine")
+            .field("number", &self.number)
+            .field("level", &self.level)
+            .field("bytes", &self.text.len())
+            .finish_non_exhaustive()
+    }
 }
 
 impl LogLine {

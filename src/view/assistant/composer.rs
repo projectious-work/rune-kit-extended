@@ -15,6 +15,10 @@ use crate::view::tokens::measures;
 const LINES: (usize, usize) = (2, 8);
 
 fn send<S: 'static>(link: &Link<S>, s: &mut S, tx: &mut Tx) {
+    // Without a host that listens the question would be lost.
+    if !link.listens() {
+        return;
+    }
     let state = (link.get_mut)(s);
     if let Some((text, files)) = state.take_draft() {
         // Who asks wants to see the answer.
@@ -31,16 +35,20 @@ fn focus(key: &str, tx: &mut Tx) {
     tx.focus(format!("{key}/question"), false);
 }
 
-/// How the newest answer stands. A screen reader says it when it changes, and not each word of the
+/// How the running answer stands, or the newest one. A screen reader says it when it changes, and not each word of the
 /// answer as it arrives.
 fn status(state: &ConversationState, messages: &AssistantMessages) -> String {
+    if state.refused {
+        return messages.refused.clone();
+    }
     if state.over() > 0 {
         let count = state.over().to_string();
         return fill(&messages.too_long, &[("count", &count)]);
     }
+    // An answer that is written again may stand above others.
     let newest = state.messages().last();
     let newest = newest.filter(|message| message.author == Author::Assistant);
-    let Some(answer) = newest else {
+    let Some(answer) = state.answering().or(newest) else {
         return String::new();
     };
     match &answer.end {
@@ -102,14 +110,15 @@ pub(super) fn composer<S: 'static>(
 ) -> El {
     let layout = measures(kit);
     let key = |part: &str| format!("{}/{part}", state.key);
-    let (edit, submits) = (link.get_mut, link.clone());
+    let (edit, typed, submits) = (link.get_mut, link.get_mut, link.clone());
     let field = TextArea::new(&state.draft)
         .label(messages.question.clone())
         .placeholder(messages.question.clone())
         .auto_grow(LINES.0, LINES.1)
         .width(None)
-        .invalid(state.over() > 0)
+        .invalid(state.over() > 0 || state.refused)
         .on_edit(move |s: &mut S| &mut edit(s).draft)
+        .on_change(move |s: &mut S, _| typed(s).typed())
         .on_submit(move |s: &mut S, tx| send(&submits, s, tx))
         .build(kit)
         .key(key("question"));
@@ -139,7 +148,7 @@ pub(super) fn composer<S: 'static>(
         Button::new(messages.send.clone())
             .variant(ButtonVariant::Contrast)
             .press_on_return(true)
-            .disabled(!state.can_send())
+            .disabled(!state.can_send() || !link.listens())
             .on_press(move |s: &mut S, tx: &mut Tx| send(&link, s, tx))
             .build(kit)
             .key(key("send"))

@@ -3,7 +3,7 @@
 use std::rc::Rc;
 
 use rune::{El, Key, KeyEvent, Tx, col, row};
-use rune_kit::{Checkbox, Kit, SegmentedControl, glyphs};
+use rune_kit::{Checkbox, Kit, SegmentedControl, SegmentedMetrics, glyphs};
 
 use super::details::details;
 use super::lines::{Rows, list};
@@ -190,7 +190,15 @@ impl<S: 'static> LogView<S> {
         for (at, part) in ["all", "info", "warning", "error"].into_iter().enumerate() {
             levels = levels.segment_key(at, key(&format!("levels/{part}")));
         }
-        let mut parts = vec![self.search(state, kit, messages), levels.build(kit)];
+        // The control knows no touch: its height comes from the kit.
+        let mut touchable = kit.clone();
+        let mut size = touchable
+            .metrics
+            .segmented
+            .unwrap_or_else(|| SegmentedMetrics::kit(kit));
+        size.height = size.height.max(layout.target);
+        touchable.metrics.segmented = Some(size);
+        let mut parts = vec![self.search(state, kit, messages), levels.build(&touchable)];
         if let Some(source) = &filter.source {
             let all = self.link.clone();
             let only = fill(&messages.log_only_source, &[("source", source)]);
