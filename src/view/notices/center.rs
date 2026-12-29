@@ -5,7 +5,7 @@ use std::rc::Rc;
 use rune::{El, Icon, ScrollSpec, Tx, col, el, icon, row, text};
 use rune_kit::{
     Button, ButtonVariant, ControlSize, IconButton, IconButtonVariant, Kit, SegmentedControl,
-    glyphs,
+    SegmentedMetrics, glyphs,
 };
 
 use super::Report;
@@ -156,7 +156,15 @@ impl<'a, S: 'static> NoticeCenter<'a, S> {
         } else {
             filter
         };
-        let filter = filter.build(kit);
+        // Rune Kit draws this control in one height, also where fingers use it.
+        let mut fingers = kit.clone();
+        let own = kit.metrics.segmented;
+        let own = own.unwrap_or_else(|| SegmentedMetrics::kit(kit));
+        fingers.metrics.segmented = Some(SegmentedMetrics {
+            height: own.height.max(measures(kit).target),
+            ..own
+        });
+        let filter = filter.build(&fingers);
         let button = |id: &str, label: &str, live: bool, event: NoticeEvent| {
             let report = self.report.clone();
             let button = Button::new(label.to_owned())

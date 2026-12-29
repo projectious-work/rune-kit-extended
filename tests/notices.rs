@@ -271,6 +271,8 @@ fn ntf_j6_on_a_phone_everything_fits_and_is_large_enough_for_a_finger() {
     app.open = true;
     let rt = start(app);
     for key in [
+        "filter/all",
+        "filter/unread",
         "read-all",
         "clear",
         "notice/a/action",
