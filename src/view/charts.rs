@@ -34,10 +34,14 @@
 //! ```
 
 mod chart;
+#[cfg(feature = "charts-statistical")]
+mod delivery;
 #[cfg(feature = "charts-financial")]
 mod financial;
 mod head;
 mod link;
+#[cfg(feature = "charts-network")]
+mod network;
 mod parts;
 mod sparkline;
 mod state;
@@ -59,10 +63,24 @@ pub(in crate::view) fn chart_summary(
 }
 
 pub use chart::ChartView;
+#[cfg(all(feature = "stories", feature = "charts-statistical"))]
+pub(in crate::view) use delivery::story_delivery;
+#[cfg(feature = "charts-statistical")]
+pub use delivery::{
+    FlowChart, FlowEvent, FlowState, burn_down_spec, burn_up_spec, cycle_time_spec, delivery_notes,
+    throughput_spec,
+};
 #[cfg(all(feature = "stories", feature = "charts-financial"))]
 pub(in crate::view) use financial::story_financial;
 #[cfg(feature = "charts-financial")]
 pub use financial::{FinancialChart, FinancialEvent, FinancialState};
+#[cfg(feature = "charts-network")]
+pub use network::{
+    FlowItem, HierarchyChart, HierarchyEvent, HierarchyKind, HierarchyState, SankeyChart,
+    SankeyEvent, SankeyState,
+};
+#[cfg(all(feature = "stories", feature = "charts-network"))]
+pub(in crate::view) use network::{story_hierarchy, story_sankey};
 pub use sparkline::{Sparkline, SparklineData};
 pub use state::{ChartEvent, ChartState};
 #[cfg(all(feature = "stories", feature = "charts-statistical"))]

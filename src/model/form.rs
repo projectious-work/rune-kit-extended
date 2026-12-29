@@ -8,12 +8,24 @@
 //! A [`PropertySheet`] holds the settings of one or several objects in nested groups
 //! (`property-inspector`). [`compare_records`] says what differs between two versions of a record
 //! (`version-history`).
+//!
+//! The models of the advanced inputs (`advanced-inputs`): numbers of a locale, tags, two lists, a
+//! tree and offered files.
 
+mod files;
+mod number;
 mod properties;
 mod spec;
 mod state;
+mod tags;
+mod transfer;
+mod tree;
 mod versions;
 
+pub use files::{FileCheck, FileInfo, FileRefusal, FileRules};
+pub use number::{
+    Number, NumberError, NumberFormat, NumberRules, format_number, read_number, step_number,
+};
 pub use properties::{
     ChangeKind, Problem, Property, PropertyChange, PropertyGroup, PropertyNode, PropertyObject,
     PropertySheet, Reading, Setting, SheetStamp, ValueChange,
@@ -22,4 +34,7 @@ pub use spec::{
     ChoiceOption, Condition, FieldError, FieldKind, FieldSpec, FieldValue, Rule, Values,
 };
 pub use state::{CheckResult, FieldState, FormEvent, FormOutput, FormState};
+pub use tags::{PASTE_LIMIT, TagAddition, TagRefusal, TagRules, add_tags, separates_tags};
+pub use transfer::{Cursor, Side, TransferEvent, TransferItem, TransferState};
+pub use tree::{TreeEvent, TreeNode, TreeOutput, TreeRow, TreeState};
 pub use versions::{ComparedField, FieldDifference, RecordField, Version, compare_records};
