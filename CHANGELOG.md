@@ -9,6 +9,8 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - `THIRD_PARTY_NOTICES.md` lists the third-party parts that an application built with this library can contain, and the
   notices that it has to ship.
+- Gallery: every page with components of this library carries the mark "Extended" and a sentence that says what it adds to
+  Rune. The search finds these pages by that word.
 - `scripts/check-licenses.sh` checks the licenses of all dependencies against the company table.
 
 ### Changed
@@ -27,6 +29,7 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   warning or an error. A theme that sets `ChartTokens::series` keeps its colors.
 - Gallery: all distances come from the design layer, so a theme changes them too. Dividing lines are quieter, and the
   filters beside a data grid no longer run over their edge.
+- Gallery: the group "Components" is called "Forms and patterns". Links in the light look are darker and easier to read.
 - The notes of 0.1.0 are grouped by area, without the corrections made before that first release.
 - Documentation: new pages for reference and troubleshooting. Pages that still called the library unreleased are
   corrected.
