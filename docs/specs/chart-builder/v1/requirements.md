@@ -15,7 +15,10 @@ Normative, *EARS* style. IDs `CBU-NNN` are unique in this slug and never reused.
 - **CBU-004** Rows with the same place and series SHALL become one value: their sum, mean, smallest, largest or
   count. Rows whose place or value is missing or not finite SHALL be left out, and the builder SHALL say how many.
 - **CBU-005** More than 60 places or 12 series SHALL give `TooMany`, and fewer than 3 axes of a radar chart
-  `TooFew`, each with the number, instead of a picture that nobody can read.
+  `TooFew`, each with the number, instead of a picture that nobody can read. A slope chart needs exactly two ends,
+  and a calendar takes at most 1,830 days.
+- **CBU-006** Points MAY take a third column of numbers for their size, which makes them bubbles. A calendar SHALL
+  take times only, each on its day in UTC. In a slope chart the five lines that change the most SHALL stand out.
 
 ## Component
 

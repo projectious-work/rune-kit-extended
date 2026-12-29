@@ -18,7 +18,7 @@
 
 | Requirements | Method | Proof |
 |---|---|---|
-| `CBU-001` to `CBU-005` | test | J1, J2, model tests |
+| `CBU-001` to `CBU-006` | test | J1, J2, model tests |
 | `CBU-010` to `CBU-014` | test | J1, J2, `tests/chart_builder.rs` |
 | `CBU-020` | test | J3, model tests with `serde` |
 | `CBU-013` | demonstration | The page `chart-builder` of the gallery |

@@ -631,13 +631,10 @@ fn a_sheet_has_the_rows_of_the_table_as_values() {
     for (name, spec, _) in samples() {
         let made = sheet(&SpecialState::new("chart", spec));
         assert!(!made.rows.is_empty(), "{name}");
+        let numbers = |c: &SheetCell| matches!(c, SheetCell::Float(_) | SheetCell::Integer(_));
+        assert!(made.rows.iter().flatten().any(numbers), "{name}");
         for row in &made.rows {
             assert_eq!(row.len(), made.columns.len(), "{name}");
-            assert!(
-                row.iter()
-                    .any(|c| matches!(c, SheetCell::Float(_) | SheetCell::Integer(_))),
-                "{name}: {row:?}"
-            );
         }
     }
     let stages = vec![
