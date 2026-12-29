@@ -4,7 +4,7 @@
 
 use super::catalog::{Example, examples};
 use super::pages::{Choice, GROUPS, Page};
-use super::{Gallery, platform, space};
+use super::{Gallery, platform, space, stage};
 use rune::{
     Current, Cx, El, FocusGroupMove, Icon, ScrollSpec, TextEdit, Tx, col, el, icon, row, text,
 };
@@ -211,7 +211,19 @@ impl Line {
             // The place of the icon keeps the names in one line.
             Some(_) => row.leading(el().size(space::ICON, space::ICON)),
         };
-        let row = row.build(k).role("button").a11y_selected(self.selected);
+        let marked = self.example.is_none() && page.adds().is_some();
+        let row = if marked {
+            row.trailing_accessory(stage::mark(k, "Ext"))
+        } else {
+            row
+        };
+        let row = row.build(k);
+        let row = if marked {
+            row.label(stage::spoken(page))
+        } else {
+            row
+        };
+        let row = row.role("button").a11y_selected(self.selected);
         // A browser passes on no selected state for a button, but it does pass on this.
         if self.selected {
             row.current(Current::Page)
@@ -233,7 +245,8 @@ fn matches(query: &str, texts: &[&str]) -> bool {
 fn lines(state: &Gallery, page: Page, query: &str) -> Vec<Line> {
     let open = state.page() == page;
     let group = page.group().map_or("", |g| g.title);
-    let own = matches(query, &[page.title(), page.lead(), group]);
+    let mark = page.adds().map_or("", |_| stage::MARK);
+    let own = matches(query, &[page.title(), page.lead(), group, mark]);
     let all = examples(page);
     let listed: Vec<&Example> = all
         .iter()

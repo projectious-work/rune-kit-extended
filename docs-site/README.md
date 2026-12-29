@@ -2,12 +2,12 @@
 
 The site uses [Hugo](https://gohugo.io/) and the projectious.work brand theme
 [`brand-theme-hugo-vanilla`](https://github.com/projectious-work/brand-theme-hugo-vanilla).
-The theme is a Hugo module, pinned to `v0.4.0` in `go.mod`. Node packages are
+The theme is a Hugo module, pinned to `v0.5.1` in `go.mod`. Node packages are
 locked in `package-lock.json`.
 
 ## Prerequisites
 
-- Hugo Extended 0.164.0 or newer
+- Hugo 0.164.0 or newer; the extended edition is not needed
 - Go 1.22 or newer, which Hugo uses to fetch the theme
 - Node.js 20 or newer, with npm
 
@@ -52,7 +52,7 @@ Read the [theme's changelog](https://github.com/projectious-work/brand-theme-hug
 first. Then run this in `docs-site/`, with the version you want:
 
 ```bash
-hugo mod get github.com/projectious-work/brand-theme-hugo-vanilla@v0.4.0
+hugo mod get github.com/projectious-work/brand-theme-hugo-vanilla@v0.5.1
 hugo mod tidy
 ```
 
