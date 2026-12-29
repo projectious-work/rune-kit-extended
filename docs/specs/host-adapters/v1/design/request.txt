@@ -1,0 +1,24 @@
+THE PACKAGE ASKS
+
+POST /orders
+{"version": 1,
+ "read": {"columns": ["name", "price"],
+          "first": 0, "count": 100,
+          "sort": [{"column": "price", "descending": false}],
+          "filters": [{"column": "name", "contains": "bi"},
+                      {"column": "price", "at_most": "20.00"}],
+          "search": ""}}
+
+
+THE SERVICE ANSWERS
+
+200 OK
+{"rows": [{"id": "7", "values": ["Birnen", "10.50"]}],
+ "total": 1}
+
+
+THE TABLE SHOWS
+
+| Name   | Price |
+|--------|-------|
+| Birnen | 10.50 |

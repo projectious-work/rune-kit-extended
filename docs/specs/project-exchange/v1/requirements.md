@@ -9,7 +9,8 @@ prevails for them.
   progress, milestones, links with their kinds and delays, resources, shares, baseline and working days, as far as no loss
   is named.
 - **MPX-006** The host SHALL read and write the file. The library SHALL take and give text.
-- **MPX-007** Dates and times SHALL be those on the clock of the zone that the host names.
+- **MPX-007** The file SHALL tell every date and time without a zone, as `CHE-002` of `chart-export` does; reading SHALL
+  take them back in the same zone.
 
 ## Reading
 

@@ -326,7 +326,7 @@ fn had026_questions_that_no_service_can_answer_are_not_sent() {
 }
 
 #[test]
-fn had027_the_answer_fills_the_rows_of_the_grid() {
+fn had020_the_answer_fills_the_rows_of_the_grid() {
     let row = |i: usize| json!({"id": i.to_string(), "values": [i]});
     let rows: Vec<Value> = (0..3).map(row).collect();
     let body = json!({"rows": rows, "total": 3}).to_string();

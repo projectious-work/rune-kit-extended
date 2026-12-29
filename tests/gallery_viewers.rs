@@ -98,8 +98,10 @@ fn the_pages_fit_light_dark_and_narrow() {
                 let of = |part: &str| a.starts_with(part) && b.starts_with(part);
                 of("page-") || of("size/")
             });
-            // The list of the pages, which scrolls below the search, is not of these pages.
-            let close = close.into_iter().filter(|f| !f.contains(" nav/"));
+            // The list of the pages, which scrolls below the search, and the bar at the bottom of a
+            // phone are not of these pages.
+            let frame = |found: &String| found.contains(" nav/") || found.contains(" phone/to/");
+            let close = close.into_iter().filter(|f| !frame(f));
             let close: Vec<String> = close.collect();
             assert_eq!(close, Vec::<String>::new(), "{page} {name}");
             save(&mut rt, size, &format!("{page}-{name}"));
