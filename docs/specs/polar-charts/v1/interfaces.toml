@@ -1,0 +1,36 @@
+# Interface catalog of polar-charts (feature v1). All items are additive; no frozen specification changes.
+catalog_version = 1
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v7/interfaces.toml"
+cargo_feature = "charts-special"
+
+[limits]
+# The keys are the names in the error `limit_exceeded`.
+"special.parts" = 100
+"special.values" = 20000
+
+[model]
+module = "model.chart"
+polar = ["PolarSeries::new(id, title, PolarMark, points: Vec<(angle in degrees, Option<value>)>)", "PolarMark::{Line, Points, Sectors}", "PolarZero::{Compass, Right}", "Polar::new(Vec<PolarSeries>) -> Result<Polar, ModelError>; scale(from, to), zero(PolarZero), series(), zero_at(), ends(), turn(degrees), along(value), beyond(value)"]
+ternary = ["TernaryPoint::new(id, title, [f64; 3]).group(usize); shares() -> Option<[f64; 3]>", "Ternary::new([String; 3], Vec<TernaryPoint>, Vec<String>) -> Result<Ternary, ModelError>; parts(), groups(), points()"]
+smith = ["SmithPoint::new(at: Option<f64>, resistance, reactance)", "SmithSeries::new(id, title, points)", "Smith::new(reference, Vec<SmithSeries>) -> Result<Smith, ModelError>; reference(), series(), reflection([f64; 2]) -> Option<[f64; 2]>, standing_wave([f64; 2]) -> Option<f64>"]
+spec = ["SpecialSpec::new(title, impl Into<SpecialData>).axes(x, y).unit(unit); title(), axis_titles(), unit_text(), data()",]
+
+[errors]
+codes = ["duplicate_id", "unknown_id", "limit_exceeded", "invalid_domain", "non_finite"]
+
+[view]
+module = "view.charts"
+chart = [
+  "SpecialState::new(key, SpecialSpec); spec(), set_spec(SpecialSpec), shape(), set_shape(usize), shows_table(), set_table(bool), is_shown(&Id), set_shown(&Id, bool), current() -> Option<SpecialItem>, ranges(), set_range(axis, Option<[f64; 2]>)",
+  "SpecialChart::new(get, get_mut).data(Loadable<()>).title(bool).legend(bool).toolbar(bool).tooltip(bool).on_event(Fn(&mut S, SpecialEvent, &mut Tx)).build(&S, &Kit)",
+  "SpecialItem::{Entry(Id), Value { series, at }, Place { column, row }}",
+]
+events = ["Activated(SpecialItem)", "TableToggled(bool)", "ShapeChanged(usize)", "SeriesToggled { id, shown }", "RangesChanged"]
+messages = "SpecialMessages, an extension of the Kit: kit.with_ext(SpecialMessages { .. })"
+
+[stories]
+ids = ["charts.special.polar"]
+
+[keys]
+chart = "Arrows previous/next item, Home/End first/last, Enter activate, Escape clear, T table, V next picture where there is one"
+table = "Up/Down, Left/Right, Page Up/Down, Home/End scroll"
