@@ -6,7 +6,7 @@ use rune::{
 };
 use rune_kit::Kit;
 
-use super::log_state::{LogEvent, LogState, line_key, scroll_key};
+use super::log_state::{LogEvent, line_key, scroll_key};
 use super::log_view::Link;
 use super::parts::{level_look, level_name, quiet};
 use crate::model::base::effort::bounded;
@@ -89,6 +89,8 @@ pub(super) struct Rows {
     pub(super) messages: OperationsMessages,
     pub(super) compact: bool,
     pub(super) query: String,
+    /// Every row is built at once and nothing takes input: a story has no host.
+    pub(super) still: bool,
 }
 
 impl Rows {
@@ -202,46 +204,53 @@ impl Rows {
 }
 
 /// The list. It follows the newest line until the user scrolls back.
-pub(super) fn list<S: 'static>(link: &Link<S>, state: &LogState, rows: Rows) -> El {
+pub(super) fn list<S: 'static>(link: &Link<S>, s: &S, rows: Rows) -> El {
+    let state = (link.get)(s);
+    let still = rows.still;
     let key_of = state.key.clone();
     let count = state.log().shown().len();
     let height = rows.height();
     let kit = rows.kit.clone();
     let (numbers, builds, keys, scrolls) = (link.clone(), link.clone(), link.clone(), link.clone());
     let (name, label) = (key_of.clone(), rows.messages.log.clone());
-    let content = col()
-        .w_full()
-        .growth(GrowthSpec::default())
-        .virtual_rows_version(state.log().revision())
-        .virtual_rows(
-            count,
-            height,
-            move |s: &S, at| match (numbers.get)(s).log().shown().get(at) {
-                Some(number) => line_key(&name, *number).into(),
-                None => format!("{name}/gone/{at}").into(),
-            },
-            move |s: &S, at| {
-                let state = (builds.get)(s);
-                let number = state.log().shown().get(at).copied();
-                let line = number.and_then(|number| state.log().line(number));
-                let (Some(number), Some(line)) = (number, line) else {
-                    return col();
-                };
-                let link = builds.clone();
-                rows.row(line, state.selected == Some(number))
-                    .key(line_key(&state.key, number))
-                    .position_in_set(at + 1, count)
-                    .focusable(false)
-                    .preserve_focus_on_press(true)
-                    .on_press(TxHandler::new(move |s: &mut S, tx: &mut Tx| {
-                        // The keys go on from the line that was pressed.
-                        tx.focus(scroll_key(&(link.get)(s).key), false);
-                        // A second press closes the details again.
-                        let again = (link.get)(s).selected == Some(number);
-                        link.select(s, (!again).then_some(number), tx);
-                    }))
-            },
-        );
+    let row = move |s: &S, at: usize| {
+        let state = (builds.get)(s);
+        let number = state.log().shown().get(at).copied();
+        let line = number.and_then(|number| state.log().line(number));
+        let (Some(number), Some(line)) = (number, line) else {
+            return col();
+        };
+        let link = builds.clone();
+        rows.row(line, state.selected == Some(number))
+            .key(line_key(&state.key, number))
+            .position_in_set(at + 1, count)
+            .focusable(false)
+            .preserve_focus_on_press(true)
+            .on_press(TxHandler::new(move |s: &mut S, tx: &mut Tx| {
+                // The keys go on from the line that was pressed.
+                tx.focus(scroll_key(&(link.get)(s).key), false);
+                // A second press closes the details again.
+                let again = (link.get)(s).selected == Some(number);
+                link.select(s, (!again).then_some(number), tx);
+            }))
+    };
+    let content = if still {
+        col().w_full().children((0..count).map(|at| row(s, at)))
+    } else {
+        col()
+            .w_full()
+            .growth(GrowthSpec::default())
+            .virtual_rows_version(state.log().revision())
+            .virtual_rows(
+                count,
+                height,
+                move |s: &S, at| match (numbers.get)(s).log().shown().get(at) {
+                    Some(number) => line_key(&name, *number).into(),
+                    None => format!("{name}/gone/{at}").into(),
+                },
+                row,
+            )
+    };
     let mut list = col()
         .key(scroll_key(&key_of))
         .role("listbox")
@@ -254,13 +263,16 @@ pub(super) fn list<S: 'static>(link: &Link<S>, state: &LogState, rows: Rows) -> 
         .border(measures(&kit).shape.line, kit.c.border_base)
         .padding(measures(&kit).space.control)
         .scroll(ScrollSpec::stick_bottom())
-        .on_scroll_offset_state(move |s: &mut S, at: ScrollPos, tx| {
-            if !(scrolls.get_mut)(s).scrolled(at, height) {
-                tx.live_only();
-            }
-        })
-        .on_key(move |s: &mut S, event, tx| key(&keys, s, event, tx))
         .child(content);
+    if !still {
+        list = list
+            .on_scroll_offset_state(move |s: &mut S, at: ScrollPos, tx| {
+                if !(scrolls.get_mut)(s).scrolled(at, height) {
+                    tx.live_only();
+                }
+            })
+            .on_key(move |s: &mut S, event, tx| key(&keys, s, event, tx));
+    }
     if let Some(number) = state.selected {
         list = list.active_descendant(line_key(&key_of, number));
     }

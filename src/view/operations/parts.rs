@@ -92,7 +92,7 @@ pub(super) fn word_button<S: 'static>(
     label: impl Into<String>,
     press: impl Fn(&mut S, &mut Tx) + 'static,
 ) -> El {
-    Button::new(label)
+    Button::new(brief(label.into()))
         .variant(ButtonVariant::Neutral)
         .control_size(ControlSize::Small)
         .press_on_return(true)

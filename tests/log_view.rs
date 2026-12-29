@@ -209,7 +209,7 @@ fn log024_the_lines_are_read_by_keys() {
     assert_eq!(focused(&rt), "log/lines", "the focus stays on the list");
     press(&mut rt, Key::Escape);
     assert_eq!(rt.state.log.selected(), None);
-    let selected: Vec<_> = rt.state.events.iter().cloned().collect();
+    let selected: Vec<_> = rt.state.events.clone();
     assert_eq!(
         selected,
         [Some(40), Some(1), Some(2), None].map(LogEvent::Selected)
@@ -251,6 +251,7 @@ fn log040_the_host_replaces_every_text() {
 
 // Text that Rune lays out slowly may not hold the window, in the list and in the details.
 #[test]
+#[allow(clippy::disallowed_methods)] // A test measures the time.
 fn log013_a_hostile_line_does_not_hold_the_window() {
     for text in [
         "\u{200d}".repeat(30_000),
@@ -274,6 +275,7 @@ fn log013_a_hostile_line_does_not_hold_the_window() {
 }
 
 #[test]
+#[allow(clippy::disallowed_methods)] // A test measures the time.
 fn log041_a_full_log_is_drawn_quickly() {
     let mut app = app(20_000);
     app.log.set_filter(LogFilter {

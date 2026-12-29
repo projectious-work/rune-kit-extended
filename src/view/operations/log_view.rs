@@ -84,6 +84,7 @@ impl<S: 'static> Link<S> {
 pub struct LogView<S> {
     link: Link<S>,
     compact: bool,
+    still: bool,
 }
 
 impl<S: 'static> LogView<S> {
@@ -96,6 +97,7 @@ impl<S: 'static> LogView<S> {
                 emit: None,
             },
             compact: false,
+            still: false,
         }
     }
 
@@ -108,6 +110,13 @@ impl<S: 'static> LogView<S> {
     /// Puts time, level and source above the text of a line instead of beside it, for a narrow place.
     pub fn compact(mut self, on: bool) -> LogView<S> {
         self.compact = on;
+        self
+    }
+
+    /// Builds every row and takes no input, for a story, which has no host.
+    #[cfg(feature = "stories")]
+    pub(super) fn still(mut self) -> LogView<S> {
+        self.still = true;
         self
     }
 
@@ -140,8 +149,9 @@ impl<S: 'static> LogView<S> {
                 messages: messages.clone().into_owned(),
                 compact: self.compact,
                 query: log.filter().query.clone(),
+                still: self.still,
             };
-            list(&self.link, state, rows)
+            list(&self.link, s, rows)
         };
         col()
             .key(state.key.clone())

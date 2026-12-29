@@ -399,6 +399,7 @@ fn aic050_actions_wait_below_the_messages_apart_from_the_words_of_the_agent() {
 }
 
 #[test]
+#[allow(clippy::disallowed_methods)] // A test measures the time.
 fn aic013_hostile_text_does_not_hold_the_window() {
     for text in [
         "\u{200d}".repeat(40_000),
@@ -426,12 +427,12 @@ fn aic013_hostile_text_does_not_hold_the_window() {
         }
         let took = start.elapsed();
         let what: String = text.chars().take(6).collect();
-        println!("{what:?} {took:?}");
         assert!(took < Duration::from_secs(12), "{what:?} {took:?}");
     }
 }
 
 #[test]
+#[allow(clippy::disallowed_methods)] // A test measures the time.
 fn aic014_a_long_answer_arrives_in_small_parts_without_a_wait() {
     let mut app = empty();
     app.chat.begin("a").unwrap();
@@ -443,7 +444,6 @@ fn aic014_a_long_answer_arrives_in_small_parts_without_a_wait() {
         app.chat.append(part).unwrap();
         slowest = slowest.max(start.elapsed());
     }
-    println!("{} bytes, {slowest:?}", app.chat.messages()[0].text().len());
     assert!(slowest < Duration::from_millis(150), "{slowest:?}");
 }
 

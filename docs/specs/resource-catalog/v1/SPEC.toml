@@ -1,0 +1,37 @@
+slug = "resource-catalog"
+kind = "feature"
+version = 1
+status = "draft"
+basis = ["rune-kit-extended-architecture@v7"]
+roadmap = ["F-113"]
+
+[answers]
+figures = false
+options = true
+plan = false
+concept = false
+incident = false
+running = true
+architecture = "The catalog and the status card are two more components inside the library."
+module = "The architecture already names the module for operations; this adds to it."
+network = "The library asks no service; the application passes the figures on."
+data = "Nothing is stored; the resources stay in the memory of the application."
+process = false
+messages = "Only the application asks its services; the library sees what the application passes on."
+code = false
+breaking = false
+costs = false
+
+[[view]]
+kind = "screen"
+title = "Six resources"
+caption = "What failed comes first; the database is chosen. The data are invented."
+alt = "Five cards count the resources in each state. Below stand a search field, the kinds and six cards with name, kind, place, state and bars for what is used. The storage of the database orders is marked as critical."
+file = "design/catalog-light.png"
+
+[[view]]
+kind = "screen"
+title = "The same resources on a phone"
+caption = "390 points wide, in the dark: one card for each row."
+alt = "The same catalog in a narrow dark window, with the counts in two columns and the cards below each other."
+file = "design/catalog-narrow-dark.png"

@@ -118,6 +118,7 @@ pub struct Conversation<S> {
     link: Link<S>,
     approval: Option<El>,
     attaches: bool,
+    still: bool,
 }
 
 impl<S: 'static> Conversation<S> {
@@ -134,6 +135,7 @@ impl<S: 'static> Conversation<S> {
             },
             approval: None,
             attaches: false,
+            still: false,
         }
     }
 
@@ -159,6 +161,13 @@ impl<S: 'static> Conversation<S> {
         self
     }
 
+    /// Builds every message and takes no input, for a story, which has no host.
+    #[cfg(feature = "stories")]
+    pub(super) fn still(mut self) -> Conversation<S> {
+        self.still = true;
+        self
+    }
+
     /// The element.
     pub fn build(self, s: &S, kit: &Kit) -> El {
         let messages = kit.ext::<AssistantMessages>();
@@ -176,7 +185,7 @@ impl<S: 'static> Conversation<S> {
                 .self_stretch()
                 .child(panel.build(kit))
         } else {
-            list(&self.link, state, self.approval, kit, &messages)
+            list(&self.link, s, (self.approval, self.still), kit, &messages)
         };
         let newest = (!state.following && !empty).then(|| {
             let scroll = scroll_key(&state.key);
@@ -217,21 +226,29 @@ impl<S: 'static> Conversation<S> {
 /// The messages, of which only those in view are built, and what waits for the user.
 fn list<S: 'static>(
     link: &Link<S>,
-    state: &ConversationState,
-    approval: Option<El>,
+    s: &S,
+    (approval, still): (Option<El>, bool),
     kit: &Kit,
     messages: &AssistantMessages,
 ) -> El {
     let layout = measures(kit);
+    let state = (link.get)(s);
     let count = state.messages().len();
     let near = layout.size.row * NEAR;
     let (keys, builds, scrolls) = (link.clone(), link.clone(), link.clone());
     let (texts, kit_of_rows) = (messages.clone(), kit.clone());
-    let rows = col()
-        .w_full()
-        .gap(layout.space.section)
-        .growth(GrowthSpec::default())
-        .virtual_rows(
+    let one = move |s: &S, at: usize| {
+        let state = (builds.get)(s);
+        let Some(of) = state.messages().get(at) else {
+            return col();
+        };
+        message(&builds, of, &kit_of_rows, &texts).position_in_set(at + 1, count)
+    };
+    let rows = col().w_full().gap(layout.space.section);
+    let rows = if still {
+        rows.children((0..count).map(|at| one(s, at)))
+    } else {
+        rows.growth(GrowthSpec::default()).virtual_rows(
             count,
             layout.size.row * HEIGHT,
             move |s: &S, at| {
@@ -241,15 +258,10 @@ fn list<S: 'static>(
                     None => format!("{}/gone/{at}", state.key).into(),
                 }
             },
-            move |s: &S, at| {
-                let state = (builds.get)(s);
-                let Some(of) = state.messages().get(at) else {
-                    return col();
-                };
-                message(&builds, of, &kit_of_rows, &texts).position_in_set(at + 1, count)
-            },
-        );
-    col()
+            one,
+        )
+    };
+    let list = col()
         .key(scroll_key(&state.key))
         .role("feed")
         .label(messages.conversation.clone())
@@ -258,11 +270,6 @@ fn list<S: 'static>(
         .min_h(0.0)
         .self_stretch()
         .scroll(ScrollSpec::stick_bottom())
-        .on_scroll_offset_state(move |s: &mut S, at: ScrollPos, tx| {
-            if !(scrolls.get_mut)(s).scrolled(at, near) {
-                tx.live_only();
-            }
-        })
         .child(
             col().w_full().items_center().child(
                 col()
@@ -273,5 +280,13 @@ fn list<S: 'static>(
                     .child(rows)
                     .children(approval),
             ),
-        )
+        );
+    if still {
+        return list;
+    }
+    list.on_scroll_offset_state(move |s: &mut S, at: ScrollPos, tx| {
+        if !(scrolls.get_mut)(s).scrolled(at, near) {
+            tx.live_only();
+        }
+    })
 }

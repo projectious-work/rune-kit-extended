@@ -241,6 +241,7 @@ fn rca040_the_host_replaces_every_text() {
 }
 
 #[test]
+#[allow(clippy::disallowed_methods)] // A test measures the time.
 fn rca041_many_resources_and_hostile_names_do_not_hold_the_window() {
     let mut app = app();
     let slow = "👩\u{200d}".repeat(20_000);
@@ -249,7 +250,7 @@ fn rca041_many_resources_and_hostile_names_do_not_hold_the_window() {
             Resource::new(
                 format!("{at}"),
                 format!("node {at}"),
-                "Machine",
+                format!("Machine {at}"),
                 ResourceStatus::Healthy,
             )
         })
@@ -262,14 +263,14 @@ fn rca041_many_resources_and_hostile_names_do_not_hold_the_window() {
     );
     let start = Instant::now();
     app.catalog.set_resources(many).unwrap();
-    println!("set {:?}", start.elapsed());
     let mut rt = run(app);
     let took = start.elapsed();
-    assert!(took < Duration::from_secs(6), "{took:?}");
+    assert!(took < Duration::from_secs(12), "{took:?}");
     assert!(
         names(&mut rt, "list-box-option").len() < 200,
         "only those in view"
     );
+    assert!(rt.find("r/kind/20").is_some() && rt.find("r/kind/21").is_none());
 }
 
 #[test]

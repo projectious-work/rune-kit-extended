@@ -1,0 +1,49 @@
+# Interface catalog of log-view (feature v1). All items are additive.
+catalog_version = 1
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v7/interfaces.toml"
+
+[model]
+module = "model.log"
+feature = "operations"
+
+[entry]
+type = "LogEntry { level: LogLevel, time: String, source: String, text: String }; new(level, text).time(text).source(text)"
+level = "LogLevel::{Trace, Debug, Info, Warning, Error}, in this order; ALL"
+
+# A limit whose value is exceeded; an equal value passes.
+[limits]
+type = "LogLimits { lines, bytes, entry_bytes }"
+lines = 20000
+bytes = 16777216
+entry_bytes = 16384
+short_bytes = 200 # of a time and of a source, before they are cleaned
+
+[log]
+type = "Log::new(LogLimits); push(&LogEntry) -> u64; clear(); set_filter(LogFilter); filter() -> &LogFilter"
+read = "line(number) -> Option<&LogLine>; lines() from the oldest; shown() and found() -> &VecDeque<u64>; count(level) -> usize; arrived() -> u64"
+line = "LogLine: number(), level(), time(), source(), text(), first() -> &str, more() -> usize (further lines), cut() -> usize (missing bytes)"
+filter = "LogFilter { least: LogLevel, source: Option<String>, query: String, only_matches: bool }"
+matches = "matches(text, query, most) -> Vec<Range<usize>>, byte ranges at character boundaries that do not overlap"
+
+[view]
+module = "view.operations"
+state = "LogState::new(key, LogLimits); push(&LogEntry) -> u64; clear(); log() -> &Log; set_filter(LogFilter); selected() -> Option<u64>; select(Option<u64>); is_following() -> bool"
+builder = "LogView::new(fn(&S) -> &LogState, fn(&mut S) -> &mut LogState).on_event(Fn(&mut S, LogEvent, &mut Tx)).compact(bool).build(&S, &Kit)"
+event = "LogEvent::{Selected(Option<u64>), Filtered(LogFilter)}, non-exhaustive"
+row_letters = 400
+marks_in_a_row = 20
+query_letters = 200
+level_choice = ["Trace: all", "Info", "Warning", "Error"]
+element_keys = ["{key}", "{key}/lines", "{key}/query", "{key}/levels", "{key}/only-matches", "{key}/place", "{key}/count", "{key}/line/{number}", "{key}/details"]
+
+[keys]
+Up = "the line before; the newest without a selection"
+Down = "the line after; the newest without a selection"
+PageUp = "10 lines before"
+PageDown = "10 lines after"
+Home = "the first shown line"
+End = "the newest shown line"
+Escape = "selects none"
+
+[messages]
+type = "OperationsMessages in view.messages, read from the kit; its fields log_* and level_*"

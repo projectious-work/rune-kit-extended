@@ -1,0 +1,44 @@
+slug = "log-view"
+kind = "feature"
+version = 1
+status = "draft"
+basis = ["rune-kit-extended-architecture@v7"]
+roadmap = ["F-92"]
+
+[answers]
+figures = false
+options = true
+plan = false
+concept = false
+incident = false
+running = true
+architecture = "The log view is one more component inside the library."
+module = "The architecture already names the modules for logs and operations; this fills them."
+network = "The library opens no connection and reads no file; the application passes the lines on."
+data = "Nothing is stored; the lines stay in the memory of the application."
+process = true
+messages = "Only the application reads the log; the library sees what the application passes on."
+code = false
+breaking = false
+costs = false
+
+[[view]]
+kind = "screen"
+title = "A log with an open error"
+caption = "The search found six lines; the selected one is shown whole below. The data are invented."
+alt = "A search field with the word sent, the place 6 of 6 and the choice of levels. Below stand lines with time, level, source and text. An error of the mail service is selected, and its three lines stand in a box below with the buttons Copy, Only mail and Close details."
+file = "design/log-light.png"
+
+[[view]]
+kind = "screen"
+title = "The same log on a phone"
+caption = "390 points wide, in the dark: each line takes two rows."
+alt = "The same log in a narrow dark window. Level, time and source stand above the text of each line."
+file = "design/log-narrow-dark.png"
+
+[[view]]
+kind = "flow"
+title = "From a line to the screen"
+caption = "Every line is cleaned once, when it arrives."
+alt = "The application passes a line on. The library cuts what is too long and takes out what steers a terminal. The line is kept, and the oldest go if there is no more room. If it passes the filter, the user sees it."
+file = "diagrams/line.toml"

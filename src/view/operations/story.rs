@@ -1,4 +1,5 @@
-//! The pictures of this module for the catalogue of stories.
+//! The pictures of this module for the catalogue of stories. They take no input: a handler of a view
+//! expects the state in the host, which a story has not.
 
 use rune::{El, col};
 use rune_kit::Kit;
@@ -17,6 +18,7 @@ fn place(kit: &Kit, view: El) -> El {
         .w_full()
         .h(measures(kit).size.row * HEIGHT)
         .child(view)
+        .inert()
 }
 
 pub(in crate::view) fn story_log(kit: &Kit) -> El {
@@ -30,7 +32,7 @@ pub(in crate::view) fn story_log(kit: &Kit) -> El {
         state.push(&LogEntry::new(level, text).time(time).source(source));
     }
     state.select(Some(4));
-    let view = LogView::new(|s: &LogState| s, |s: &mut LogState| s);
+    let view = LogView::new(|s: &LogState| s, |s: &mut LogState| s).still();
     place(kit, view.build(&state, kit))
 }
 
@@ -46,7 +48,7 @@ pub(in crate::view) fn story_catalog(kit: &Kit) -> El {
     ];
     // Two identities that differ are never refused.
     let _ = state.set_resources(resources);
-    let view = ResourceCatalog::new(|s: &ResourceState| s, |s: &mut ResourceState| s);
+    let view = ResourceCatalog::new(|s: &ResourceState| s, |s: &mut ResourceState| s).still();
     let queue = StatusCard::new("queue", "Waiting jobs", "1,204", ResourceStatus::Degraded)
         .note("Twice as many as an hour ago");
     col()

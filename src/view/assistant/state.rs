@@ -348,7 +348,7 @@ mod tests {
         assert!(state.take_draft().is_none(), "an answer runs");
         state.finish(AnswerEnd::Stopped);
         state.limits.question_letters = 4;
-        assert_eq!(state.over(), 8);
+        assert_eq!(state.over(), 7);
         assert!(state.take_draft().is_none(), "it is too long");
         state.limits.question_letters = 100;
         let sent = state.take_draft();

@@ -16,6 +16,9 @@ use crate::view::messages::{OperationsMessages, fill};
 use crate::view::patterns::StatePanel;
 use crate::view::tokens::measures;
 
+/// The most kinds that are offered.
+const KINDS: usize = 20;
+
 /// What the user did in a catalog.
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
@@ -159,11 +162,17 @@ impl ResourceState {
         self.keep_choice();
     }
 
-    /// The kinds in the order in which they first come.
+    /// The kinds that are offered, in the order in which they first come; the search finds the
+    /// others. A kind in the filter is always among them, or nothing could end the filter.
     fn kinds(&self) -> Vec<&String> {
         let mut seen = BTreeSet::new();
         let kinds = self.resources.iter().map(|resource| &resource.kind);
-        kinds.filter(|kind| seen.insert(*kind)).collect()
+        let mut kinds: Vec<_> = kinds
+            .filter(|kind| seen.insert(*kind))
+            .take(KINDS)
+            .collect();
+        kinds.extend(self.kind.as_ref().filter(|kind| !kinds.contains(kind)));
+        kinds
     }
 
     fn count(&self, status: ResourceStatus) -> usize {
@@ -320,6 +329,7 @@ impl<S: 'static> Link<S> {
 pub struct ResourceCatalog<S> {
     link: Link<S>,
     compact: bool,
+    still: bool,
 }
 
 impl<S: 'static> ResourceCatalog<S> {
@@ -335,6 +345,7 @@ impl<S: 'static> ResourceCatalog<S> {
                 emit: None,
             },
             compact: false,
+            still: false,
         }
     }
 
@@ -350,6 +361,13 @@ impl<S: 'static> ResourceCatalog<S> {
     /// Lays the view out for a narrow place: the search takes the whole width.
     pub fn compact(mut self, on: bool) -> ResourceCatalog<S> {
         self.compact = on;
+        self
+    }
+
+    /// Builds every card and takes no input, for a story, which has no host.
+    #[cfg(feature = "stories")]
+    pub(super) fn still(mut self) -> ResourceCatalog<S> {
+        self.still = true;
         self
     }
 
@@ -380,7 +398,7 @@ impl<S: 'static> ResourceCatalog<S> {
                 .self_stretch()
                 .child(panel.build(kit))
         } else {
-            self.cards(state, kit, &messages)
+            self.cards(s, kit, &messages)
         };
         let count = fill(
             &messages.catalog_count,
@@ -500,7 +518,8 @@ impl<S: 'static> ResourceCatalog<S> {
             .child(count)
     }
 
-    fn cards(&self, state: &ResourceState, kit: &Kit, messages: &OperationsMessages) -> El {
+    fn cards(&self, s: &S, kit: &Kit, messages: &OperationsMessages) -> El {
+        let state = (self.link.get)(s);
         let layout = measures(kit);
         let count = state.shown.len();
         let gap = layout.space.group;
@@ -524,37 +543,46 @@ impl<S: 'static> ResourceCatalog<S> {
         );
         let height = size.1;
         let (texts, kit_of_cards) = (messages.clone(), kit.clone());
-        let grid = col().w_full().gap(gap).virtual_grid(
-            count,
-            (width, size.1),
-            move |s: &S, at| {
-                let state = (ids.get)(s);
-                match state.shown.get(at) {
-                    Some(at) => state.card_key(&state.resources[*at].id).into(),
-                    None => format!("{}/gone/{at}", state.key).into(),
-                }
-            },
-            move |s: &S, at| {
-                let state = (builds.get)(s);
-                let Some(resource) = state.shown.get(at).map(|at| &state.resources[*at]) else {
-                    return col();
-                };
-                let (link, id) = (builds.clone(), resource.id.clone());
-                card(
-                    &kit_of_cards,
-                    &texts,
-                    resource,
-                    (height, state.chosen() == Some(&id)),
-                )
-                .key(state.card_key(&id))
-                .position_in_set(at + 1, count)
-                .focusable(false)
-                .preserve_focus_on_press(true)
-                .on_press(TxHandler::new(move |s: &mut S, tx: &mut Tx| {
-                    link.press(s, &id, tx);
-                }))
-            },
-        );
+        let one = move |s: &S, at: usize| {
+            let state = (builds.get)(s);
+            let Some(resource) = state.shown.get(at).map(|at| &state.resources[*at]) else {
+                return col();
+            };
+            let (link, id) = (builds.clone(), resource.id.clone());
+            card(
+                &kit_of_cards,
+                &texts,
+                resource,
+                (height, state.chosen() == Some(&id)),
+            )
+            .key(state.card_key(&id))
+            .position_in_set(at + 1, count)
+            .focusable(false)
+            .preserve_focus_on_press(true)
+            .on_press(TxHandler::new(move |s: &mut S, tx: &mut Tx| {
+                link.press(s, &id, tx);
+            }))
+        };
+        let grid = if self.still {
+            row()
+                .w_full()
+                .flex_wrap()
+                .gap(gap)
+                .children((0..count).map(|at| one(s, at).w(width)))
+        } else {
+            col().w_full().gap(gap).virtual_grid(
+                count,
+                (width, size.1),
+                move |s: &S, at| {
+                    let state = (ids.get)(s);
+                    match state.shown.get(at) {
+                        Some(at) => state.card_key(&state.resources[*at].id).into(),
+                        None => format!("{}/gone/{at}", state.key).into(),
+                    }
+                },
+                one,
+            )
+        };
         let mut list = col()
             .key(format!("{}/list", state.key))
             .role("listbox")
@@ -565,17 +593,20 @@ impl<S: 'static> ResourceCatalog<S> {
             .self_stretch()
             .padding(edge)
             .scroll(ScrollSpec::default())
-            .on_scroll_offset_state(move |s: &mut S, at: ScrollPos, tx| {
-                let state = (sizes.get_mut)(s);
-                let width = at.viewport[0] - 2.0 * edge;
-                if (state.width - width).abs() < 1.0 {
-                    tx.live_only();
-                } else {
-                    state.width = width;
-                }
-            })
-            .on_key(move |s: &mut S, event, tx| keys.key(s, event, [size.0, gap], tx))
             .child(grid);
+        if !self.still {
+            list = list
+                .on_scroll_offset_state(move |s: &mut S, at: ScrollPos, tx| {
+                    let state = (sizes.get_mut)(s);
+                    let width = at.viewport[0] - 2.0 * edge;
+                    if (state.width - width).abs() < 1.0 {
+                        tx.live_only();
+                    } else {
+                        state.width = width;
+                    }
+                })
+                .on_key(move |s: &mut S, event, tx| keys.key(s, event, [size.0, gap], tx));
+        }
         if let Some(id) = &state.chosen {
             list = list.active_descendant(state.card_key(id));
         }
@@ -610,7 +641,7 @@ mod tests {
     }
 
     #[test]
-    fn rca011_every_filter_has_to_pass() {
+    fn rca012_every_filter_has_to_pass() {
         let mut state = state();
         state.choose(Some(Id::new("db")));
         state.set_kind(Some("Service".into()));
