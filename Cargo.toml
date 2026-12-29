@@ -45,6 +45,7 @@ embeds = ["document-view", "charts-core", "planning"]
 export = []
 stories = []
 theme-projectious = ["dep:rune-theme-projectious", "rune/woff2"]
+themes = []
 serde = ["dep:serde"]
 
 # One Rune revision for all Rune crates (RKA-009, ADR-0003); default features off (RKA-076).
@@ -54,7 +55,7 @@ rune-kit = { git = "https://github.com/anomalyco/rune", rev = "6e57ad774e94b3409
 jiff = { version = "1.1", optional = true, default-features = false, features = ["std", "tzdb-bundle-always"] }
 serde = { version = "1", optional = true, features = ["derive"] }
 thiserror = "2"
-rune-theme-projectious = { git = "https://github.com/projectious-work/rune-theme-projectious", rev = "d0fb9c730d000f69705e21849de0fe6a7ffda4a8", optional = true, default-features = false }
+rune-theme-projectious = { git = "https://github.com/projectious-work/rune-theme-projectious", rev = "0e878389e141f2b4ddec0b8b7eda2dca9156ff84", optional = true, default-features = false }
 
 [dev-dependencies]
 rune = { git = "https://github.com/anomalyco/rune", rev = "6e57ad774e94b3409cd24ba138678b43e7e9ff5a", default-features = false, features = ["a11y-tree", "accessibility", "cpu-boot", "devtools", "embedded-fonts", "headless", "icc", "json", "png", "svg"] }

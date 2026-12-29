@@ -304,9 +304,31 @@ fn manifest_has_dependencies() {
     let names: BTreeSet<String> = deps.keys().cloned().collect();
     assert_eq!(
         names,
-        set(&["rune", "rune-kit", "jiff", "serde", "thiserror"]),
+        set(&[
+            "rune",
+            "rune-kit",
+            "rune-theme-projectious",
+            "jiff",
+            "serde",
+            "thiserror"
+        ]),
         "expected exactly the dependencies of `manifest`"
     );
+
+    let theme = table(deps, "rune-theme-projectious");
+    let keys: BTreeSet<String> = theme.keys().cloned().collect();
+    assert_eq!(keys, set(&["git", "rev", "optional", "default-features"]));
+    assert_eq!(
+        str_of(theme, "git"),
+        Some("https://github.com/projectious-work/rune-theme-projectious")
+    );
+    let rev = str_of(theme, "rev").unwrap_or_default();
+    assert!(
+        rev.len() == 40 && rev.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f')),
+        "expected a full commit hash, got {rev}"
+    );
+    assert_eq!(bool_of(theme, "optional"), Some(true));
+    assert_eq!(bool_of(theme, "default-features"), Some(false));
 
     assert_rune_dependency(table(deps, "rune"), "rune", &["a11y-tree", "accessibility"]);
     assert_rune_dependency(table(deps, "rune-kit"), "rune-kit", &[]);

@@ -15,7 +15,7 @@ packages = ["rune", "rune-kit"]
 [theme]
 package = "rune-theme-projectious"
 git = "https://github.com/projectious-work/rune-theme-projectious"
-rev = "d0fb9c730d000f69705e21849de0fe6a7ffda4a8"
+rev = "0e878389e141f2b4ddec0b8b7eda2dca9156ff84"
 
 [features]
 patterns = { rune_kit = ["menu"] }
@@ -32,6 +32,7 @@ embeds = { rune_kit = ["markdown", "menu", "table"] }
 export = { rune_kit = [] }
 stories = { rune_kit = [] }
 theme-projectious = { rune_kit = [] }
+themes = { rune_kit = [] }
 serde = { rune_kit = [] }
 
 [[platform]]

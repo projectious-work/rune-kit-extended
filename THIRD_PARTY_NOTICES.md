@@ -1,8 +1,9 @@
 # Third-party notices
 
-The library rune-kit-extended contains no third-party code, fonts or icons. Its example gallery contains copies of Rune's own
-examples (MIT, `examples/standard_components/README.md`). It fetches its dependencies through
-Cargo. All of them have permissive licenses, and `deny.toml` keeps it that way.
+The library rune-kit-extended contains no third-party code, fonts or icons. Its optional color themes come from
+others and are named below. Its example gallery contains copies of Rune's own examples (MIT,
+`examples/standard_components/README.md`). It fetches its dependencies through Cargo. All of them have permissive
+licenses, and `deny.toml` keeps it that way.
 
 An application that you build with it does contain third-party parts. **Ship their copyright notices and
 license texts with your application**, for example on an "About" page or in a file next to the program.
@@ -34,6 +35,9 @@ The time zone database in `jiff-tzdb` (features `data-grid`, `charts-core` and `
 public domain. rune-kit-extended turns none of `embedded-fonts`, `syntax` and `math` on, and `woff2` only with
 `theme-projectious`. Another theme can bring
 fonts and icons of its own; it names their licenses itself.
+
+The feature `themes` adds color themes that others made. [`THIRD_PARTY_THEMES.md`](THIRD_PARTY_THEMES.md) names
+their sources and licenses; the constant `view::themes::NOTICE` holds that text for your application.
 
 Besides these, name the crates from your `Cargo.lock`.
 [`cargo-about`](https://github.com/EmbarkStudios/cargo-about) collects their license texts. It reads what

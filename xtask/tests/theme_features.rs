@@ -96,6 +96,20 @@ fn without_theme(copy: &Path) {
     write(&manifest, &kept.replace("    \"theme-projectious\",\n", ""));
 }
 
+/// Brings the lock file of the copy up to date with its manifest.
+fn resolve(copy: &Path) {
+    let status = std::process::Command::new(env!("CARGO"))
+        .args(["metadata", "--offline", "--format-version", "1"])
+        .current_dir(copy)
+        .output()
+        .expect("cargo starts");
+    assert!(
+        status.status.success(),
+        "{}",
+        String::from_utf8_lossy(&status.stderr)
+    );
+}
+
 /// The copy with a theme package beside it, whose manifest ends with `extra`, and with `entry` as the
 /// dependency of the crate. No lock file, so that Cargo resolves the packages of the copy only.
 fn themed(name: &str, entry: &str, feature: &str, extra: &str) -> std::path::PathBuf {
@@ -136,16 +150,7 @@ fn themed(name: &str, entry: &str, feature: &str, extra: &str) -> std::path::Pat
         "\nstories = []\n",
         &format!("\nstories = []\n{feature} = [{enables}]\n"),
     );
-    let status = std::process::Command::new(env!("CARGO"))
-        .args(["metadata", "--offline", "--format-version", "1"])
-        .current_dir(&copy)
-        .output()
-        .expect("cargo starts");
-    assert!(
-        status.status.success(),
-        "{}",
-        String::from_utf8_lossy(&status.stderr)
-    );
+    resolve(&copy);
     copy
 }
 
@@ -210,6 +215,8 @@ fn the_record_names_the_theme_of_the_manifest() {
     let id = "compatibility-record";
     let record = "compatibility.toml";
     let copy = fresh_copy("theme-record");
+    without_theme(&copy);
+    resolve(&copy);
     for rel in [record, "README.md", "CHANGELOG.md"] {
         copy_path(&repo_root().join(rel), &copy.join(rel));
     }
@@ -218,7 +225,13 @@ fn the_record_names_the_theme_of_the_manifest() {
             "\n[theme]\npackage = \"rune-theme-projectious\"\ngit = \"{GIT}\"\nrev = \"{rev}\"\n"
         )
     };
-    let plain = read(&copy.join(record));
+    // The manifest of the copy has no theme now, so the entry of the real record is replaced.
+    let real = read(&copy.join(record));
+    let (before, theme) = real
+        .split_once("\n[theme]\n")
+        .expect("the record names the theme");
+    let (_, after) = theme.split_once("\n[").expect("a table follows the theme");
+    let plain = format!("{before}\n[{after}");
     write(&copy.join(record), &(plain + &entry(REV)));
     let message = "compatibility.toml: theme is recorded, Cargo.toml has no rune-theme-projectious";
     assert_fails_with(&fitness_in(&copy, &[id]), id, message);
