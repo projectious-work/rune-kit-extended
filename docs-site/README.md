@@ -2,7 +2,7 @@
 
 The site uses [Hugo](https://gohugo.io/) and the projectious.work brand theme
 [`brand-theme-hugo-vanilla`](https://github.com/projectious-work/brand-theme-hugo-vanilla).
-The theme is a Hugo module, pinned to `v0.5.1` in `go.mod`. Node packages are
+The theme is a Hugo module, pinned to `v0.6.0` in `go.mod`. Node packages are
 locked in `package-lock.json`.
 
 ## Prerequisites
@@ -52,7 +52,7 @@ Read the [theme's changelog](https://github.com/projectious-work/brand-theme-hug
 first. Then run this in `docs-site/`, with the version you want:
 
 ```bash
-hugo mod get github.com/projectious-work/brand-theme-hugo-vanilla@v0.5.1
+hugo mod get github.com/projectious-work/brand-theme-hugo-vanilla@v0.6.0
 hugo mod tidy
 ```
 

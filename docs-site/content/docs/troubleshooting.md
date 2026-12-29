@@ -39,6 +39,18 @@ On Linux, linking with `lld` also saves much time. The repository does it with
 
 On Debian or Ubuntu, install `libxkbcommon-x11-0` and `mesa-vulkan-drivers`.
 
+## A diagram shows only its text in the browser
+
+The message says that the diagram renderer is not available. In a browser, Rune draws
+Mermaid diagrams with a program of its own, `mermaid.wasm`:
+
+1. Build it with `scripts/build-mermaid-wasm.sh` of the Rune revision that you use, and
+   serve it beside your page. For another address, call
+   `rune_kit::mermaid::set_web_mermaid_url`.
+2. Wake your window when a drawing is ready: pass a callback to
+   `rune_kit::mermaid::set_web_waker`.
+3. Build the view again when `rune_kit::mermaid::web_ready_generation` has changed.
+
 ## Report a problem
 
 [Open an issue](https://github.com/projectious-work/rune-kit-extended/issues) with the
