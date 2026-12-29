@@ -9,7 +9,6 @@
 ))]
 
 #[path = "../examples/gallery/app.rs"]
-#[allow(dead_code, reason = "this test opens one page")]
 mod app;
 
 use std::path::PathBuf;
@@ -81,6 +80,7 @@ fn save(rt: &mut Runtime<Gallery>, size: (u32, u32), name: &str) {
     let png = rune::image::encode_png_rgba8(size.0, size.1, &pixels).unwrap();
     let folder = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("target/gallery/entries");
     std::fs::create_dir_all(&folder).unwrap();
+    #[allow(clippy::disallowed_methods, reason = "the test writes its pictures")]
     std::fs::write(folder.join(format!("{name}.png")), png).unwrap();
 }
 

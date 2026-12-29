@@ -289,6 +289,7 @@ fn fgr009_refused_descriptions() {
 
 /// `FGR-009`: the most rows stay quick enough to use.
 #[test]
+#[allow(clippy::disallowed_methods, reason = "the test measures the time")]
 fn fgr009_the_most_rows() {
     let mut form = form(lines().rows(ROW_LIMIT, ROW_LIMIT)).unwrap();
     assert_eq!(form.fields().len(), ROW_LIMIT * 3 + 2);

@@ -778,6 +778,20 @@ fn module_layout_rejects_unsorted_features() {
     assert_fails_at(&run, "module-layout", "src/model/mod.rs", None);
 }
 
+/// WSC-006: a feature that is missing in an attribute over several lines is a violation.
+#[test]
+fn module_layout_rejects_missing_feature_in_long_attribute() {
+    let copy = fresh_copy("module_layout_rejects_missing_feature_in_long_attribute");
+    let layer = copy.join("src/model/mod.rs");
+    let decl = line_of(&layer, "pub mod time;");
+    let content = read(&layer);
+    let lines: Vec<&str> = content.lines().map(str::trim).collect();
+    assert_eq!(lines[decl - 2], "))]", "model.time has a long attribute");
+    remove_line(&layer, decl - 2);
+    let run = fitness_in(&copy, &["module-layout"]);
+    assert_fails_at(&run, "module-layout", "src/model/mod.rs", None);
+}
+
 /// WSC-006: a module in `always_compiled` has no attribute; adding one is a violation.
 #[test]
 fn module_layout_rejects_cfg_on_always_compiled_module() {
@@ -1460,8 +1474,8 @@ fn model_without_rune_follows_catalog_may_use() {
     let line = append_line(&copy.join("src/model/base.rs"), "use thiserror::Error;");
     replace_once(
         &copy.join(CATALOG),
-        r#"may_use = ["jiff", "serde", "serde_json", "thiserror"]"#,
-        r#"may_use = ["jiff", "serde", "serde_json"]"#,
+        r#"may_use = ["jiff", "miniz_oxide", "roxmltree", "serde", "serde_json", "thiserror"]"#,
+        r#"may_use = ["jiff", "miniz_oxide", "roxmltree", "serde", "serde_json"]"#,
     );
     let run = fitness_in(&copy, &["model-without-rune"]);
     assert_fails_at(&run, "model-without-rune", "src/model/base.rs", Some(line));

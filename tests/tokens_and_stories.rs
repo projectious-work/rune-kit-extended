@@ -513,6 +513,20 @@ fn tcs014_the_list_is_in_the_order_of_the_features() {
         "document-view",
         "diagrams",
         "embeds",
+        "export",
+        "charts-special",
+        "special-inputs",
+        "mobile",
+        "node-editor",
+        "maps",
+        "scheduling",
+        "exchange",
+        "print",
+        "editors",
+        "viewers",
+        "notices",
+        "assistant",
+        "operations",
     ];
     let ranks: Vec<_> = stories()
         .iter()
