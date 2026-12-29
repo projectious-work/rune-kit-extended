@@ -223,6 +223,12 @@ fn measure(text: &str) -> Measure {
 }
 
 /// The work to lay out one paragraph.
+#[cfg(any(
+    test,
+    feature = "data-grid",
+    feature = "diagrams",
+    feature = "document-view"
+))]
 fn layout_work(text: &str) -> usize {
     // So short that it does not matter how many there are.
     if text.len() <= 32 && text.is_ascii() {
