@@ -44,6 +44,7 @@ diagrams = ["patterns", "rune-kit/mermaid", "rune-kit/node-graph", "rune-kit/zoo
 embeds = ["document-view", "charts-core", "planning"]
 export = []
 stories = []
+themes = []
 serde = ["dep:serde"]
 
 # One Rune revision for all Rune crates (RKA-009, ADR-0003); default features off (RKA-076).

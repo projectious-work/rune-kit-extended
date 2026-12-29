@@ -1,0 +1,64 @@
+[[node]]
+id = "user"
+name = "User opens a branch"
+type = "person"
+column = 0
+row = 0
+role = "person"
+
+[[node]]
+id = "ask"
+name = "Tree shows that it loads"
+column = 1
+row = 0
+new = true
+source = "ADV-041"
+
+[[node]]
+id = "host"
+name = "Application answers"
+column = 2
+row = 0
+role = "decision"
+source = "ADV-041"
+
+[[node]]
+id = "shown"
+name = "Entries stand below"
+column = 3
+row = 0
+new = true
+source = "ADV-041"
+
+[[node]]
+id = "failed"
+name = "Reason and Try again"
+column = 2
+row = 1
+new = true
+source = "ADV-041"
+
+[[link]]
+from = "user"
+to = "ask"
+text = "opens"
+
+[[link]]
+from = "ask"
+to = "host"
+text = "asks once"
+
+[[link]]
+from = "host"
+to = "shown"
+text = "entries"
+
+[[link]]
+from = "host"
+to = "failed"
+text = "failure"
+
+[[link]]
+from = "failed"
+to = "ask"
+text = "try again"
