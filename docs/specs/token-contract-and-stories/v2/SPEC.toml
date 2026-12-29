@@ -1,7 +1,7 @@
 slug = "token-contract-and-stories"
 kind = "feature"
 version = 2
-status = "draft"
+status = "frozen"
 supersedes = "token-contract-and-stories@v1"
 basis = ["rune-kit-extended-architecture@v4"]
 roadmap = ["F-04"]
