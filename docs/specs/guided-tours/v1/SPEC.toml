@@ -1,0 +1,44 @@
+slug = "guided-tours"
+kind = "feature"
+version = 1
+status = "draft"
+basis = ["rune-kit-extended-architecture@v7"]
+roadmap = ["F-114"]
+
+[answers]
+figures = false
+options = false
+plan = false
+concept = false
+incident = false
+running = false
+architecture = "Tour and quick start are further components inside the library."
+module = "They stand in the module for notices."
+network = "The library opens no connection."
+data = "Nothing is stored; the application may store which tasks are done."
+process = "One action, one result."
+messages = "Only the application and the components talk to each other."
+code = false
+breaking = "It only adds components."
+costs = false
+
+[[view]]
+kind = "screen"
+title = "A step of a tour"
+caption = "Everything is dark but the part that the step is about."
+file = "design/step.png"
+alt = "The page First steps, darkened. The button New order is lit and has a blue frame. A card below it says Step 2 of 5, New orders, with the buttons Skip tour, Back and Next."
+
+[[view]]
+kind = "screen"
+title = "The first tasks"
+caption = "The next task has the strong button."
+file = "design/quick-start.png"
+alt = "The page First steps. A list with a progress bar and the words 0 of 3 done holds the tasks Look around, Write down an order and Close the day, each with a button."
+
+[[view]]
+kind = "screen"
+title = "A step on a phone"
+caption = "In 360 points of width the card takes the width of the window."
+file = "design/phone.png"
+alt = "The page First steps in a narrow window, darkened. The list of first tasks is lit; the card of step 3 stands above it."

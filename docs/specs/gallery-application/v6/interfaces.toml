@@ -14,7 +14,7 @@ requirements = ["GAL-001"]
 [test_entry]
 file = "examples/gallery/app.rs, included by tests with #[path]; it re-exports the items of recording.item"
 items = ["pub struct Gallery", "pub fn new() -> Gallery", "pub fn start_recording(&mut self, standard_test: bool, host: Option<String>)", "pub fn recording_text(&self) -> Option<String>", "pub fn view(state: &Gallery, cx: &mut rune::Cx<Gallery>) -> rune::El", "pub fn on_key(state: &mut Gallery, event: &rune::KeyEvent, tx: &mut rune::Tx) -> bool"]
-keys = "nav/<page id>, nav/<page id>/<example id>, page/<page id>, tile/<page id>, example/<example id>, open/<example id>, trail/page, page-previous, page-next, head, head-previous, head-next, page-title, adds, navigation-toggle, home, search, search/clear, size/smaller, size/reset, size/larger, appearance/<choice id>, less-motion, plot/<plot_scene id>, control/<plot_scene id>/<label>, gantt-switch, hover-text, decision-text, gantt, planning/said, orders/said, orders/accepts, orders/group, pivot/said, pivot/side, document/linked, diagrams/graph-said, delivery/notes, delivery/said, shares/<example id>, maps/<example id>, board/said, board-undo, network/said, capacity/said, diary/said, diary/zone/<berlin|new-york|tokyo>, diary/dates/<this|all>, diary/repeat, diary/undo, rooms/said, rooms/undo, docking/said, docking-reset, networks/way/<n>, networks/size/<n>, networks/said, tree/way/<n>, tree/said, topology/report/<n>, topology/said, editor/said, json-data/<order|log|broken>, files-undo, offer-file/<pdf|office>, notices/said, notices-bell, notices-done, notices-failed, notices-undo, notices-reset, activity/said, activity/more, inputs/separators, inputs/price, inputs/tags, inputs/team, inputs/tree, inputs/tree/deliver, inputs/tree/fail, inputs/files, inputs/file/<number from 0>, inputs/files-clear, inputs/<price|tags|team|tree|files>-said, approval/proposal/<three|hidden|unknown|large>, approval/action/<move|mail|delete>/include, approval/approve, approval/reject, approval/said, approval/again, pat/reach/show, pat/access/count, pat/access/access/<files|helper|mail|calendar>, pat/access/access/<files|helper|mail|calendar>/end, pat/access/hide, pat/access/ended, pat/access/refused, pat/access/again, pat/access/said, pat/motion/<order|open|save|said|list|details>, pat/motion/step/<pack|label|collect>, workbench-board/panel/<panel>/maximize, analytics-board/panel/<orders|months|products>/maximize, project-board/panel/<panel>/maximize, versions/<document|record>/version/<id>, versions/<document|record>/restore, versions/<document|record>/ask/<confirm|cancel>, versions/<document|record>/unfold, versions/<document|record>/layout/<one|two>, versions/<document|record>/<previous|next>, pat/commands, order/<field>, workbench/hold, workbench/tools, workbench/said, bench/commands, chat-example, chat-break, chat-note, logs-run, logs-error, logs-clear, logs-note, services-mail, services-note"
+keys = "nav/<page id>, nav/<page id>/<example id>, page/<page id>, tile/<page id>, example/<example id>, open/<example id>, trail/page, page-previous, page-next, head, head-previous, head-next, page-title, adds, navigation-toggle, home, search, search/clear, size/smaller, size/reset, size/larger, appearance/<choice id>, less-motion, plot/<plot_scene id>, control/<plot_scene id>/<label>, gantt-switch, hover-text, decision-text, gantt, planning/said, orders/said, orders/accepts, orders/group, pivot/said, pivot/side, document/linked, diagrams/graph-said, delivery/notes, delivery/said, shares/<example id>, maps/<example id>, board/said, board-undo, network/said, capacity/said, diary/said, diary/zone/<berlin|new-york|tokyo>, diary/dates/<this|all>, diary/repeat, diary/undo, rooms/said, rooms/undo, docking/said, docking-reset, networks/way/<n>, networks/size/<n>, networks/said, tree/way/<n>, tree/said, topology/report/<n>, topology/said, editor/said, json-data/<order|log|broken>, files-undo, offer-file/<pdf|office>, notices/said, notices-bell, notices-done, notices-failed, notices-undo, notices-reset, activity/said, activity/more, tours/said, tours-new, tours-tour-start, tours-reset, inputs/separators, inputs/price, inputs/tags, inputs/team, inputs/tree, inputs/tree/deliver, inputs/tree/fail, inputs/files, inputs/file/<number from 0>, inputs/files-clear, inputs/<price|tags|team|tree|files>-said, approval/proposal/<three|hidden|unknown|large>, approval/action/<move|mail|delete>/include, approval/approve, approval/reject, approval/said, approval/again, pat/reach/show, pat/access/count, pat/access/access/<files|helper|mail|calendar>, pat/access/access/<files|helper|mail|calendar>/end, pat/access/hide, pat/access/ended, pat/access/refused, pat/access/again, pat/access/said, pat/motion/<order|open|save|said|list|details>, pat/motion/step/<pack|label|collect>, workbench-board/panel/<panel>/maximize, analytics-board/panel/<orders|months|products>/maximize, project-board/panel/<panel>/maximize, versions/<document|record>/version/<id>, versions/<document|record>/restore, versions/<document|record>/ask/<confirm|cancel>, versions/<document|record>/unfold, versions/<document|record>/layout/<one|two>, versions/<document|record>/<previous|next>, pat/commands, order/<field>, workbench/hold, workbench/tools, workbench/said, bench/commands, chat-example, chat-break, chat-note, logs-run, logs-error, logs-clear, logs-note, services-mail, services-note"
 more = "Gallery::{set_page, open_address, address, set_appearance, appearance, choice, zoom, set_kit}"
 frames = "a plot learns its size in the first frame; tests and snapshots use the second frame or a later one"
 requirements = ["GAL-009", "GAL-011", "GAL-012", "GAL-013"]
@@ -42,7 +42,13 @@ id = "components"
 title = "Forms and patterns"
 [[group]]
 id = "data"
-title = "Data and documents"
+title = "Tables"
+[[group]]
+id = "documents"
+title = "Documents and files"
+[[group]]
+id = "systems"
+title = "Networks and operations"
 [[group]]
 id = "charts"
 title = "Charts"
@@ -99,6 +105,11 @@ id = "activity"
 title = "Activity"
 group = "frame"
 shows = ["F-107"]
+[[page]]
+id = "tours"
+title = "First steps"
+group = "frame"
+shows = ["F-114"]
 [[page]]
 id = "forms"
 title = "Forms"
@@ -172,83 +183,83 @@ shows = ["F-42", "F-93", "F-94"]
 [[page]]
 id = "documents"
 title = "Documents"
-group = "data"
+group = "documents"
 shows = ["F-09"]
-[[page]]
-id = "diagrams"
-title = "Diagrams"
-group = "data"
-shows = ["F-23"]
-[[page]]
-id = "logs"
-title = "Log"
-group = "data"
-shows = ["F-92"]
-[[page]]
-id = "services"
-title = "Services"
-group = "data"
-shows = ["F-113"]
 [[page]]
 id = "markdown-editor"
 title = "Markdown editor"
-group = "data"
+group = "documents"
 shows = ["F-32"]
 [[page]]
-id = "export"
-title = "Export"
-group = "data"
-shows = ["F-47", "F-70"]
-[[page]]
-id = "print"
-title = "Print"
-group = "data"
-shows = ["F-109"]
+id = "diagrams"
+title = "Diagrams"
+group = "documents"
+shows = ["F-23"]
 [[page]]
 id = "json-tree"
 title = "Structured data"
-group = "data"
+group = "documents"
 shows = ["F-116"]
+[[page]]
+id = "page-view"
+title = "Paged documents"
+group = "documents"
+shows = ["F-48", "F-112"]
 [[page]]
 id = "images"
 title = "Images"
-group = "data"
+group = "documents"
 shows = ["F-116"]
 [[page]]
 id = "image-editing"
 title = "Image editing"
-group = "data"
+group = "documents"
 shows = ["F-111"]
 [[page]]
 id = "file-manager"
 title = "File manager"
-group = "data"
+group = "documents"
 shows = ["F-85"]
 [[page]]
-id = "page-view"
-title = "Paged documents"
-group = "data"
-shows = ["F-48", "F-112"]
+id = "export"
+title = "Export"
+group = "documents"
+shows = ["F-47", "F-70"]
+[[page]]
+id = "print"
+title = "Print"
+group = "documents"
+shows = ["F-109"]
 [[page]]
 id = "networks"
 title = "Large networks"
-group = "data"
+group = "systems"
 shows = ["F-28"]
 [[page]]
 id = "tree-diagram"
 title = "Tree diagram"
-group = "data"
+group = "systems"
 shows = ["F-102"]
 [[page]]
 id = "topology"
 title = "Systems"
-group = "data"
+group = "systems"
 shows = ["F-91"]
 [[page]]
 id = "node-editor"
 title = "Node editor"
-group = "data"
+group = "systems"
 shows = ["F-86"]
+[[page]]
+id = "logs"
+title = "Log"
+group = "systems"
+shows = ["F-92"]
+[[page]]
+id = "services"
+title = "Services"
+group = "systems"
+shows = ["F-113"]
 [[page]]
 id = "sparklines"
 title = "Sparklines"
@@ -432,6 +443,9 @@ sentence = "Rune shows short messages that vanish; this keeps them by day, with 
 [[adds]]
 page = "activity"
 sentence = "A list by day with a choice of the person, what they changed and a way to open it, loaded bit by bit."
+[[adds]]
+page = "tours"
+sentence = "A tour that lights up one part after the other with a few words, and a list of tasks for the first day."
 [[adds]]
 page = "forms"
 sentence = "Rules within and across fields, checks by the host, and inputs for numbers, tags, lists, folders and files."
@@ -930,7 +944,7 @@ subpage = "the head with the example's name as title, and the example alone"
 requirements = ["GAL-059"]
 
 [fills_page]
-pages = ["workbench", "analytics", "project", "report", "phone-layouts", "docking", "notifications", "activity", "data-grid", "data-grid-remote", "pivot", "task-list", "budget", "documents", "json-tree", "image-editing", "file-manager", "page-view", "planning", "roadmap", "calendar", "resources", "board", "network", "capacity", "networks", "tree-diagram", "topology", "node-editor", "portfolio", "appointments", "bookings", "conversation", "logs", "services", "chart-builder"]
+pages = ["workbench", "analytics", "project", "report", "phone-layouts", "docking", "notifications", "activity", "tours", "data-grid", "data-grid-remote", "pivot", "task-list", "budget", "documents", "json-tree", "image-editing", "file-manager", "page-view", "planning", "roadmap", "calendar", "resources", "board", "network", "capacity", "networks", "tree-diagram", "topology", "node-editor", "portfolio", "appointments", "bookings", "conversation", "logs", "services", "chart-builder"]
 shows = "the head of every page (page_head), then the controls of the page, then the component with all the room that is left, and its settings in a column at the right"
 note = "plot has the same head and scrolls, so that its four plots keep their least height"
 requirements = ["GAL-059"]

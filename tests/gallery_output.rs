@@ -93,7 +93,7 @@ fn the_pages_fit_wide_and_narrow() {
 }
 
 #[test]
-fn prt070_every_document_of_the_page_is_printed() {
+fn prt040_every_document_of_the_page_is_printed() {
     for (document, name) in [(0, "Report"), (1, "Orders"), (2, "Plan")] {
         // The dialog for the file of the print before would stay open.
         let mut rt = run(false, (1200, 800), "print");
@@ -114,11 +114,11 @@ fn prt070_every_document_of_the_page_is_printed() {
 }
 
 #[test]
-fn mpx070_the_page_says_what_the_sample_lost() {
+fn mpx003_the_page_says_what_the_sample_lost() {
     let mut rt = run(false, (1200, 800), "exchange");
     for words in [
         "Read from the sample file",
-        "Deadlines: 1",
+        "Costs: 2",
         "Notes: 2",
         "Raise the walls",
     ] {
@@ -131,7 +131,7 @@ fn mpx070_the_page_says_what_the_sample_lost() {
 }
 
 #[test]
-fn che070_the_picture_waits_for_its_turn() {
+fn che020_the_picture_waits_for_its_turn() {
     let mut rt = run(false, (1200, 800), "export");
     rt.click("export-chart-bar/png");
     rt.frame(1.0 / 60.0);

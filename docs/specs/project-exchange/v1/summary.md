@@ -23,15 +23,17 @@ named, never dropped in silence. The application reads and writes the file.
 |---|---|
 | Only the XML format | Project reads and writes it by "Save as". The usual `.mpp` files are closed and are not read. |
 | Dates stay as they are | Every task is written as "manually scheduled", so that Project moves nothing. |
-| Costs, notes, deadlines and rules for dates are not taken over | Plans of this library have no place for them. They are named after reading. |
+| Deadlines, rules for dates and pauses are taken over | They keep their day. A time of day besides it and "as late as possible" are named after reading. |
+| Costs and notes are not taken over | Plans of this library have no place for them. They are named after reading. |
 | Tried without Project | Another program reads our files right, and we read its files right. Project itself is not here to try. |
 
 ## Terms and idea explained
 
 - **Baseline:** the dates as they were planned first. The first one is exchanged.
+- **Pause:** days or hours within a task in which nobody works on it. Project calls such a task split.
 - **Loss:** something that the other side has no place for.
 
-Example: Ben opens the plan of a builder. Tasks, links, people and dates are there. A note says: "Deadlines: 1, Costs: 2".
+Example: Ben opens the plan of a builder. Tasks, links, people and dates are there. A note says: "Costs: 2, Notes: 1".
 
 ## Status
 
@@ -47,7 +49,7 @@ Example: Ben opens the plan of a builder. Tasks, links, people and dates are the
 
 | Promise | Kept by |
 |---|---|
-| A plan that is saved and opened again has the same tasks, dates and links. | `MPX-001` |
+| A plan that is saved and opened again has the same tasks, dates, pauses and links. | `MPX-001` |
 | Everything that is left out is named. | `MPX-003`, `MPX-005` |
 | A hostile file cannot freeze the application. | `MPX-021` |
 
@@ -58,5 +60,8 @@ baseline and the losses. If the file is no project or too large, the application
 
 Project knows times only. A task of whole days is written from the first working minute of its first day to the last one of
 its last day, and read back as days. A calendar without hours is written with 8 to 12 and 13 to 17, and that is named too.
+
+Project has no list of pauses. It tells the work of each person over time, and a pause is where that work leaves out working
+days. So a pause over a weekend only cannot be told; that is named.
 
 Writing never fails. It gives the text of the file and the losses.
