@@ -43,13 +43,16 @@ pub(super) fn stories() -> Vec<Story> {
                 |kit| page(kit, story_carousel(kit)),
             )
         },
-        story(
-            "viewers.image-compare.halves",
-            "ImageCompare",
-            "halves",
-            &["divider", "captions"],
-            |kit| page(kit, story_compare(kit)),
-        ),
+        Story {
+            expected: &[("slider", "Divider between Before and After")],
+            ..story(
+                "viewers.image-compare.halves",
+                "ImageCompare",
+                "halves",
+                &["divider", "captions"],
+                |kit| page(kit, story_compare(kit)),
+            )
+        },
         Story {
             expected: &[("list-box", "Files")],
             ..story(

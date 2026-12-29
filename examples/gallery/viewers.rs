@@ -44,7 +44,7 @@ const CHOICE: f32 = 340.0;
 /// The names of the data that the page `json-tree` can show.
 const DATA: [(&str, &str); 3] = [
     ("order", "An order"),
-    ("log", "20,000 entries"),
+    ("log", "Long list"),
     ("broken", "Broken text"),
 ];
 /// The names of the documents of the page `page-view`.
