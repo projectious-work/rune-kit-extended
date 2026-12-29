@@ -80,7 +80,7 @@ german_texts! {
         bulk_preview: "{label}: Das wird geändert",
         bulk_changed: "{count} von {all} Zeilen werden geändert",
         bulk_removed: "{count} von {all} Zeilen werden gelöscht",
-        bulk_left_out: "{count} bleiben, wie sie sind: {reason}",
+        bulk_left_out: "Unverändert: {count}. {reason}",
         bulk_nothing: "Das ändert keine der ausgewählten Zeilen.",
         bulk_change: "{row}, {column}: {before} → {after}",
         bulk_remove: "{row} wird gelöscht",

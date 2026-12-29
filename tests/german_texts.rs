@@ -28,8 +28,8 @@ use rune_kit_extended::view::messages::{
     AssistantMessages, ChartMessages, DateStyle, EditorMessages, ExportMessages,
     FileManagerMessages, GanttDetailMessages, GraphMessages, GridTexts, InputMessages, Locale,
     MapMessages, Messages, MobileMessages, NoticeMessages, OperationsMessages, PortfolioMessages,
-    PrintMessages, ScheduleMessages, SpecialMessages, SwimlaneMessages, ViewerMessages,
-    WorkbenchMessages, german, german_label,
+    PrintMessages, ScheduleMessages, SpecialMessages, SwimlaneMessages, TourMessages,
+    ViewerMessages, WorkbenchMessages, german, german_label,
 };
 use rune_kit_extended::view::stories::{Story, stories};
 use serde_json::Value;
@@ -55,13 +55,23 @@ fn fields(debug: &str) -> BTreeMap<String, String> {
     out
 }
 
+type Texts = BTreeMap<String, String>;
+
+/// The name of a type, its English and German texts, and those of the kit.
+type Table = (&'static str, Texts, Texts, Texts);
+
 /// The English and the German texts of every type.
-fn tables() -> Vec<(BTreeMap<String, String>, BTreeMap<String, String>)> {
+///
+/// The third table holds what the kit of `german` carries.
+fn tables() -> Vec<Table> {
+    let kit = german(Kit::neutral(false));
     macro_rules! of {
         ($($name:ident)+) => {
             vec![$((
+                stringify!($name),
                 fields(&format!("{:#?}", $name::default())),
                 fields(&format!("{:#?}", $name::german())),
+                fields(&format!("{:#?}", kit.ext::<$name>().into_owned())),
             ),)+]
         };
     }
@@ -78,6 +88,7 @@ fn tables() -> Vec<(BTreeMap<String, String>, BTreeMap<String, String>)> {
         GridTexts
         MapMessages
         NoticeMessages
+        TourMessages
         OperationsMessages
         GanttDetailMessages
         PortfolioMessages
@@ -105,8 +116,8 @@ fn places(text: &str) -> Vec<&str> {
 #[test]
 fn ger001_and_ger002_each_text_has_a_german_one_with_the_same_places() {
     let tables = tables();
-    assert!(tables[0].0.len() > 600 && tables[1].0.len() > 40);
-    for (english, german) in tables {
+    assert!(tables[0].1.len() > 600 && tables[1].1.len() > 40);
+    for (_, english, german, _) in tables {
         assert_eq!(
             english.keys().collect::<Vec<_>>(),
             german.keys().collect::<Vec<_>>()
@@ -166,7 +177,7 @@ fn ger003_no_text_was_left_in_english() {
         "Debug",
         "Trace",
     ];
-    for (english, german) in tables() {
+    for (_, english, german, _) in tables() {
         for (name, text) in &english {
             if german[name] != *text {
                 continue;
@@ -215,7 +226,52 @@ fn holds(text: &str, own: &str) -> bool {
     own.split(['{', '}']).step_by(2).any(|part| {
         let part = part.trim();
         part.split_whitespace().count() > 2 && text.contains(part)
-    })
+    }) || filled(text, own)
+}
+
+/// Whether a text is this one of the library with its places filled in, such as "Below 100".
+fn filled(text: &str, own: &str) -> bool {
+    let parts: Vec<_> = own.split(['{', '}']).step_by(2).collect();
+    let letters = parts.iter().flat_map(|p| p.chars());
+    if parts.len() < 2 || letters.filter(|c| c.is_alphabetic()).count() < 2 {
+        return false;
+    }
+    let (first, last) = (parts[0], parts[parts.len() - 1]);
+    let Some(mut rest) = text
+        .strip_prefix(first)
+        .and_then(|rest| rest.strip_suffix(last))
+    else {
+        return false;
+    };
+    // Longer sentences are those of the stories, such as "Only owners may delete."
+    let short = |value: &str| (1..3).contains(&value.split_whitespace().count());
+    for part in &parts[1..parts.len() - 1] {
+        match rest.split_once(part) {
+            Some((value, after)) if short(value) => rest = after,
+            _ => return false,
+        }
+    }
+    short(rest)
+}
+
+/// `GER-001`, `GER-010`: every type of texts of `view.messages` has German ones, and `german` sets
+/// them in the kit, also where no story shows them.
+#[test]
+fn ger010_the_kit_carries_the_german_texts_of_every_type() {
+    let tables = tables();
+    for (name, _, german, of_kit) in &tables {
+        assert_eq!(of_kit, german, "{name}");
+    }
+    let known: BTreeSet<_> = tables.iter().map(|t| t.0).collect();
+    let source = include_str!("../src/view/messages.rs");
+    let public = source.split("pub use ").skip(1);
+    let names = public.flat_map(|rest| {
+        let (list, _) = rest.split_once(';').unwrap();
+        list.split(|c: char| !c.is_alphanumeric())
+    });
+    for name in names.filter(|n| n.ends_with("Messages") || n.ends_with("Texts")) {
+        assert!(known.contains(name), "{name} has no German texts here");
+    }
 }
 
 /// `GER-010`: with the German kit no component shows an English text of the library. A text is
@@ -236,17 +292,43 @@ fn ger010_each_component_shows_the_german_texts() {
         "Try again",
         "Capacity",
         "Link",
+        // Rune Kit names its own grip, and that name cannot be translated.
+        "Resize panes",
     ];
     // The same for a word of one story, so that it is still found in the others.
-    let own_data: [(&str, &[&str]); 8] = [
+    let own_data: &[(&str, &[&str])] = &[
         ("charts.sparkline.line", &["Line", "Area", "Bars"]),
-        ("charts.special.gauge", &["Low"]),
+        ("charts.special.gauge", &["Low", "Use of the hall"]),
         ("charts.special.violin", &["Cycle time"]),
-        ("graph.editor.nodes", &["Rows"]),
+        ("graph.editor.nodes", &["Rows", "Open orders"]),
         ("graph.topology.states", &["Search"]),
         ("patterns.command-palette.list", &["Save"]),
         ("patterns.property-inspector.mixed", &["Name", "Size"]),
         ("workbench.docking.tabs", &["Files", "Log", "Preview"]),
+        ("charts.calendar.days", &["Orders per day"]),
+        ("charts.financial.candles", &["Average of 3"]),
+        ("charts.special.polar", &["Hours of wind"]),
+        ("document.viewer.search", &["Nothing loads by itself."]),
+        ("maps.map.europe", &["Sales by country"]),
+        ("notices.activity.days", &["From 3.90 to 4.20"]),
+        ("notices.center.days", &["Open the file"]),
+        (
+            "notices.quick-start.tasks",
+            &["Add a good", "Up to five people."],
+        ),
+        (
+            "patterns.form.groups",
+            &[
+                "Line 1",
+                "Line 1 entfernen",
+                "Line 2",
+                "Line 2 entfernen",
+                "Line hinzufügen",
+            ],
+        ),
+        ("patterns.kanban.board", &["Export as CSV"]),
+        ("patterns.motion.unfold", &["Show the order"]),
+        ("patterns.state-panel.empty", &["Add a row"]),
     ];
     let mut left = BTreeSet::new();
     // The specimens show the names of the tokens.
@@ -259,9 +341,12 @@ fn ger010_each_component_shows_the_german_texts() {
         let of_story = of_story.map_or(&[][..], |(_, words)| words);
         shown.retain(|text| !data.contains(&&**text) && !of_story.contains(&&**text));
         for text in shown {
-            for (names, german) in &tables {
+            for (_, names, german, _) in &tables {
                 for (name, own) in names {
-                    if german[name] != *own && (*own == text || holds(&text, own)) {
+                    if german[name] != *own
+                        && (*own == text || holds(&text, own))
+                        && !filled(&text, &german[name])
+                    {
                         left.insert(format!("{}: {name}: {text}", story.id));
                     }
                 }

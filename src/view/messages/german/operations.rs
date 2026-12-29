@@ -47,7 +47,7 @@ german_texts! {
         state_healthy: "In Ordnung",
         state_degraded: "Eingeschränkt",
         state_failed: "Ausgefallen",
-        state_changing: "In Änderung",
+        state_changing: "Wird geändert",
         state_stopped: "Angehalten",
         state_unknown: "Unbekannt",
         usage: "{label}: {value}",

@@ -627,6 +627,7 @@ impl<S: 'static> Draw<'_, S> {
             .items_center()
             .gap(layout.space.related)
             .max_w(width)
+            .key(format!("{}/label/{}", self.state.key, id.key_part()))
             .child(mark.a11y_hidden())
             .child(name);
         // A longer word for the button goes below the label.

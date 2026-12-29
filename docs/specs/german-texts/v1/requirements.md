@@ -16,8 +16,10 @@ which prevails for them.
 ## Use
 
 - **GER-010** WHEN the host takes the kit from `german`, every component SHALL show the German texts.
-- **GER-011** That kit SHALL also write numbers as `1.234,50`, dates as `29.12.2026`, and begin weeks on Monday. What
-  the host sets afterwards SHALL count.
+- **GER-011** That kit SHALL also carry `Locale` and `DateStyle` for German: components that read them, which are form
+  fields, number fields, the date fields and the file manager, write numbers as `1.234,50` and dates as `29.12.2026`,
+  and weeks begin on Monday. Where the host gives a function that writes numbers or dates, as for charts, plans and
+  calendars, that function SHALL decide. What the host sets afterwards SHALL count.
 - **GER-012** `german_label` SHALL give a German name for each word that Rune shows itself, and none for names of the
   host.
 - **GER-013** Without these calls everything SHALL stay English.
