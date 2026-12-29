@@ -2,15 +2,15 @@
 //! host: it takes each proposed move over, refuses one that would skip the column "Doing" and can
 //! undo what it took over.
 
-use rune::{El, Tx, col, row};
+use rune::{El, Tx};
 use rune_kit_extended::model::base::{Id, ModelError};
 use rune_kit_extended::rune_kit::Kit;
 use rune_kit_extended::view::patterns::{
     Board, BoardCard, BoardColumn, BoardEvent, BoardProposal, BoardState, CardMove, KanbanBoard,
 };
 
-use super::patterns::{button, note};
-use super::{Gallery, space};
+use super::patterns::button;
+use super::{Gallery, layout};
 
 /// The state of the page.
 pub struct Sprint {
@@ -137,27 +137,12 @@ pub fn page(state: &Gallery, k: &Kit) -> El {
         .editable(true)
         .on_event(reported)
         .build(state, k);
-    let mut line = row()
-        .self_stretch()
-        .gap(space::of(k).related)
-        .items_center()
-        .flex_wrap()
-        .child(
-            note(k, "board/said", &sprint.said)
-                .w(0.0)
-                .grow(1.0)
-                .min_w(0.0),
-        );
+    let mut items = Vec::new();
     if !sprint.done.is_empty() {
-        line = line.child(button(k, "board-undo", "Undo last move", |g| {
+        items.push(button(k, "board-undo", "Undo last move", |g| {
             g.board.undo()
         }));
     }
-    col()
-        .gap(space::of(k).related)
-        .self_stretch()
-        .grow(1.0)
-        .min_h(0.0)
-        .child(line)
-        .child(board)
+    items.push(layout::status(k, "board/said", &sprint.said));
+    layout::work(k, Some(layout::controls(k, items)), board, None)
 }
