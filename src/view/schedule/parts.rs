@@ -12,7 +12,9 @@ use super::words::{Marks, name_of};
 use crate::model::base::Id;
 use crate::model::schedule::OccurrenceId;
 use crate::view::messages::fill;
-use crate::view::tokens::{ChartTokens, PlanningTokens, caption, measures, overline, text_roles};
+use crate::view::tokens::{
+    ChartTokens, PlanningTokens, caption, measures, overline, segments, text_roles,
+};
 
 /// How much of its color the ground of an appointment has, and one that is being moved.
 const TINT: f32 = 0.16;
@@ -252,7 +254,7 @@ impl<S: 'static, T: Planner> Link<S, T> {
                     .min_w(SHOWN)
                     .child(shown),
             )
-            .child(modes.build(kit))
+            .child(modes.build(&segments(kit)))
     }
 
     /// Says that there is more than can be listed.

@@ -13,7 +13,7 @@ use crate::model::base::Loadable;
 use crate::model::base::effort::bounded;
 use crate::model::form::Version;
 use crate::view::messages::{Messages, fill};
-use crate::view::tokens::{caption, measures};
+use crate::view::tokens::{caption, measures, segments};
 
 /// A sentence in the place of a comparison.
 fn said(key: &str, words: &str, kit: &Kit) -> El {
@@ -158,7 +158,7 @@ fn tools<S: 'static>(
                 .label(messages.history_layout.clone())
                 .fit()
                 .on_pick(move |s: &mut S, at, _| state_mut(s).set_two_columns(at == 1))
-                .build(kit);
+                .build(&segments(kit));
             let mut out = vec![
                 layout,
                 button(
