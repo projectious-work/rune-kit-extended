@@ -363,6 +363,7 @@ groups:
         title: Access overview
         summary: Users can see what the application can reach right now, such as folders, services and agents, and end each access.
         status: in_progress
+        specs: [access-overview@v1]
         target: "v0.3.0"
         dependencies: [F-56]
       - id: F-64
