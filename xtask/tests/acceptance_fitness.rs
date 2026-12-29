@@ -57,7 +57,7 @@ const ADDED: [&str; 4] = [
 ];
 
 /// Path of the architecture catalog, relative to the repository root.
-const CATALOG: &str = "docs/specs/rune-kit-extended-architecture/v6/interfaces.toml";
+const CATALOG: &str = "docs/specs/rune-kit-extended-architecture/v7/interfaces.toml";
 
 /// Repository inputs copied for a violation test. `xtask/` is copied too, because Cargo needs every
 /// workspace member to read the workspace (`no-theme-dependency` runs `cargo metadata`).
@@ -743,18 +743,22 @@ fn module_layout_rejects_missing_cfg() {
     let copy = fresh_copy("module_layout_rejects_missing_cfg");
     let layer = copy.join("src/model/mod.rs");
     let decl = line_of(&layer, "pub mod time;");
-    let attr = decl - 1;
-    let attr_text = read(&layer)
-        .lines()
-        .nth(attr - 1)
-        .unwrap_or_default()
-        .trim()
-        .to_string();
+    let content = read(&layer);
+    let lines: Vec<&str> = content.lines().map(str::trim).collect();
+    let start = lines[..decl - 1]
+        .iter()
+        .rposition(|l| l.starts_with("#[cfg("))
+        .expect("model.time has a cfg attribute");
     assert!(
-        attr_text.starts_with("#[cfg("),
-        "expected the cfg attribute of model.time on the line before `pub mod time;`, found {attr_text:?}"
+        !lines[start..decl - 1]
+            .iter()
+            .any(|l| l.starts_with("pub mod")),
+        "expected the cfg attribute of model.time right before `pub mod time;`"
     );
-    remove_line(&layer, attr);
+    // rustfmt breaks a long attribute over several lines.
+    for line in (start + 1..decl).rev() {
+        remove_line(&layer, line);
+    }
     let run = fitness_in(&copy, &["module-layout"]);
     assert_fails_at(&run, "module-layout", "src/model/mod.rs", None);
 }

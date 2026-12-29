@@ -1,25 +1,51 @@
 //! Rune components, design tokens and rendering. Only `view::render` uses Rune's drawing and input
 //! interfaces (`RKA-006`).
 
+#[cfg(feature = "assistant")]
+pub mod assistant;
 #[cfg(feature = "charts-core")]
 pub mod charts;
+#[cfg(feature = "editors")]
+pub mod comments;
 #[cfg(feature = "document-view")]
 pub mod document;
+#[cfg(feature = "editors")]
+pub mod editor;
 #[cfg(feature = "embeds")]
 pub mod embed;
 #[cfg(feature = "export")]
 pub mod export;
+#[cfg(feature = "viewers")]
+pub mod files;
 #[cfg(feature = "diagrams")]
 pub mod graph;
 #[cfg(feature = "data-grid")]
 pub mod grid;
+#[cfg(feature = "maps")]
+pub mod map;
 pub mod messages;
+#[cfg(feature = "mobile")]
+pub mod mobile;
+#[cfg(feature = "notices")]
+pub mod notices;
+#[cfg(feature = "operations")]
+pub mod operations;
 #[cfg(feature = "patterns")]
 pub mod patterns;
 #[cfg(feature = "planning")]
 pub mod planning;
-#[cfg(any(feature = "charts-core", feature = "planning"))]
+#[cfg(feature = "print")]
+pub mod print;
+#[cfg(any(
+    feature = "charts-core",
+    feature = "node-editor",
+    feature = "planning",
+    feature = "special-inputs",
+    feature = "viewers"
+))]
 pub mod render;
+#[cfg(feature = "scheduling")]
+pub mod schedule;
 #[cfg(feature = "stories")]
 pub mod stories;
 #[cfg(feature = "theme-projectious")]
@@ -27,5 +53,7 @@ pub mod theme_projectious;
 #[cfg(feature = "themes")]
 pub mod themes;
 pub mod tokens;
+#[cfg(feature = "viewers")]
+pub mod viewers;
 #[cfg(feature = "workbench")]
 pub mod workbench;
