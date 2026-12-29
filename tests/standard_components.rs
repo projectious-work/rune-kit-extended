@@ -1,4 +1,4 @@
-//! Rune's standard components and the themes in the gallery (`gallery-application@v5`, GAL-066 to
+//! Rune's standard components and the themes in the gallery (`gallery-application@v6`, GAL-066 to
 //! GAL-071, GAL-074, and GAL-043 for each theme). Pictures of every standard page in each theme go to
 //! `target/gallery/snapshots/`.
 
@@ -25,7 +25,7 @@ use rune_kit_extended::view::theme_projectious::FONTS;
 use rune_kit_extended::view::themes::{ThemeAppearance, color_theme, color_themes, family_theme};
 use rune_kit_extended::view::tokens::{Density, Design};
 
-const CATALOG: &str = include_str!("../docs/specs/gallery-application/v5/interfaces.toml");
+const CATALOG: &str = include_str!("../docs/specs/gallery-application/v6/interfaces.toml");
 const SIZE: (u32, u32) = (1200, 800);
 
 type Rt = Runtime<Gallery>;
