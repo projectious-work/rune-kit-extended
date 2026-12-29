@@ -73,13 +73,22 @@ pub struct MapState {
     pub(super) places: Rc<[Option<[f32; 2]>]>,
     /// The lines of each connection; none for one that is not on the map.
     pub(super) ways: Rc<[Vec<Vec<[f32; 2]>>]>,
+    /// The boxes around those lines, by connection and line.
+    pub(super) boxes: Rc<[Vec<[f32; 4]>]>,
+    /// The places at the ends of each connection.
+    pub(super) ends: Rc<[[usize; 2]]>,
+    /// Whether any region, place and connection has a value, and how many items lack one where
+    /// others of their kind have it.
+    pub(super) valued: [bool; 3],
+    pub(super) missing: usize,
     /// The largest value of a place and of a connection.
     pub(super) largest: [f64; 2],
     /// What the table lists: regions, then places, each from the highest value to the lowest.
     pub(super) rows: Rc<[Target]>,
     /// The rows that are on the map: what the keyboard walks through.
     walk: Rc<[Target]>,
-    /// What a drawing depends on besides the view and the colors.
+    /// What a drawing depends on besides the view and the colors: the shapes, and the values.
+    ground: u64,
     pub(super) print: u64,
     pub(super) frame: Frame,
     selected: Option<Target>,
@@ -118,8 +127,42 @@ fn far_from(lines: &[Vec<[f32; 2]>], [x, y]: [f32; 2]) -> f32 {
     far.fold(f32::INFINITY, f32::min)
 }
 
-fn print(spec: &MapSpec) -> u64 {
+/// `[left, top, right, bottom]` of a line.
+fn box_of(line: &[[f32; 2]]) -> [f32; 4] {
+    let none = [
+        f32::INFINITY,
+        f32::INFINITY,
+        f32::NEG_INFINITY,
+        f32::NEG_INFINITY,
+    ];
+    line.iter()
+        .fold(none, |[left, top, right, bottom], &[x, y]| {
+            [left.min(x), top.min(y), right.max(x), bottom.max(y)]
+        })
+}
+
+/// A number for the shapes, the grid and the edge of a map.
+fn ground(layout: &Layout) -> u64 {
     let mut hasher = DefaultHasher::new();
+    let mut add = |line: &Vec<[f32; 2]>| {
+        line.len().hash(&mut hasher);
+        for at in line {
+            at.map(f32::to_bits).hash(&mut hasher);
+        }
+    };
+    layout.edge.iter().chain(&layout.grid).for_each(&mut add);
+    for region in &layout.regions {
+        // An empty line stands between regions, so that a ring cannot change from one to the next.
+        add(&Vec::new());
+        let lines = region.iter().flat_map(|r| r.rings.iter().chain(&r.lines));
+        lines.for_each(&mut add);
+    }
+    hasher.finish()
+}
+
+fn print(ground: u64, spec: &MapSpec) -> u64 {
+    let mut hasher = DefaultHasher::new();
+    ground.hash(&mut hasher);
     for (id, value) in &spec.values {
         (id, value.map(f64::to_bits)).hash(&mut hasher);
     }
@@ -148,6 +191,7 @@ impl MapState {
         let mut state = MapState {
             key: key.into(),
             frame: layout.frame(),
+            ground: ground(&layout),
             spec,
             layout: Rc::new(layout),
             areas,
@@ -158,6 +202,10 @@ impl MapState {
             values: Rc::from([]),
             places: Rc::from([]),
             ways: Rc::from([]),
+            boxes: Rc::from([]),
+            ends: Rc::from([]),
+            valued: [false; 3],
+            missing: 0,
             largest: [0.0, 0.0],
             rows: Rc::from([]),
             walk: Rc::from([]),
@@ -188,12 +236,21 @@ impl MapState {
             .iter()
             .map(|p| self.layout.place(p.at))
             .collect();
-        let ends: HashMap<&Id, [f64; 2]> = spec.places.iter().map(|p| (&p.id, p.at)).collect();
-        let way = |link: &MapLink| {
-            let ends = ends.get(&link.from).zip(ends.get(&link.to));
-            ends.map_or_else(Vec::new, |(&from, &to)| self.layout.way(from, to))
-        };
-        self.ways = spec.links.iter().map(way).collect();
+        let at: HashMap<&Id, usize> = spec
+            .places
+            .iter()
+            .zip(0..)
+            .map(|(p, i)| (&p.id, i))
+            .collect();
+        // The check of the map has found both ends.
+        let end = |id: &Id| at.get(id).copied().unwrap_or(0);
+        let ends = |link: &MapLink| [end(&link.from), end(&link.to)];
+        self.ends = spec.links.iter().map(ends).collect();
+        let way =
+            |&[from, to]: &[usize; 2]| self.layout.way(spec.places[from].at, spec.places[to].at);
+        self.ways = self.ends.iter().map(way).collect();
+        let boxes = |lines: &Vec<Vec<[f32; 2]>>| lines.iter().map(|line| box_of(line)).collect();
+        self.boxes = self.ways.iter().map(boxes).collect();
         self.largest = [
             spec.places
                 .iter()
@@ -226,9 +283,20 @@ impl MapState {
             Target::Link(at) => !self.ways[at].is_empty(),
         });
         self.walk = shown.collect();
+        self.valued = [
+            !spec.values.is_empty(),
+            spec.places.iter().any(|p| p.value.is_some()),
+            spec.links.iter().any(|l| l.value.is_some()),
+        ];
+        let missing = rows.iter().filter(|&&t| match t {
+            Target::Region(at) => self.valued[0] && values[at].flatten().is_none(),
+            Target::Place(at) => self.valued[1] && spec.places[at].value.is_none(),
+            Target::Link(at) => self.valued[2] && spec.links[at].value.is_none(),
+        });
+        self.missing = missing.count();
         self.rows = rows.into();
         self.values = values.into();
-        self.print = print(spec);
+        self.print = print(self.ground, spec);
     }
 
     /// The map.

@@ -12,7 +12,7 @@ Normative, *EARS* style. IDs `MAP-NNN` are unique in this slug and never reused.
 - **MAP-003** A region SHALL be what lies inside an odd number of its rings, so that holes and islands in them are right.
 - **MAP-004** If data have a repeated or unknown identity, a number that is not finite, a place that is not on the earth, a ring of fewer than
   three points or a negative value of a place or connection, the library SHALL refuse them with the errors of `errors`. No error SHALL repeat
-  a text of the data.
+  a text of the data other than an identity.
 - **MAP-005** If data exceed `limits`, the library SHALL refuse them with `limit_exceeded` before it fills a region.
 - **MAP-006** If new data are refused, the map SHALL keep the old ones.
 
@@ -45,7 +45,7 @@ Normative, *EARS* style. IDs `MAP-NNN` are unique in this slug and never reused.
   highest value to the lowest.
 - **MAP-037** The map SHALL have a description with the number of items, the highest and the lowest value and what is missing.
 - **MAP-038** Each completed user action SHALL be one event; the component changes no host data.
-- **MAP-039** While regions and extent stay the same, new values SHALL keep the part shown and the selection.
+- **MAP-039** While regions and extent stay the same, new values and other names of regions SHALL keep the part shown and the selection.
 
 ## Quality
 

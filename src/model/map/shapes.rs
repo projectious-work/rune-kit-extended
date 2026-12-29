@@ -64,6 +64,8 @@ impl MapRegion {
 pub struct MapShapes {
     regions: Arc<[MapRegion]>,
     places: Arc<HashMap<Id, usize>>,
+    /// One and the same for shapes that differ in their names only.
+    origin: Arc<()>,
     world: bool,
 }
 
@@ -196,6 +198,7 @@ impl MapShapes {
         Ok(MapShapes {
             regions: regions.into(),
             places: places.into(),
+            origin: Arc::default(),
             world,
         })
     }
@@ -213,6 +216,7 @@ impl MapShapes {
                 // The identities of the list are unique, as a test shows.
                 regions: Arc::from([]),
                 places: Arc::default(),
+                origin: Arc::default(),
                 world: true,
             })
         };
@@ -284,6 +288,7 @@ impl MapShapes {
         MapShapes {
             regions: regions.into(),
             places: Arc::clone(&self.places),
+            origin: Arc::clone(&self.origin),
             world: self.world,
         }
     }
@@ -298,9 +303,35 @@ impl MapShapes {
         self.places.get(id).copied()
     }
 
-    /// Whether both are the same regions, not only equal ones.
+    /// Whether both are the same regions, not only equal ones; their names may differ.
     pub(super) fn shares(&self, other: &MapShapes) -> bool {
-        Arc::ptr_eq(&self.regions, &other.regions)
+        Arc::ptr_eq(&self.origin, &other.origin)
+    }
+
+    /// The narrowest range of longitudes with every ring, from west to east. The west is greater
+    /// than the east where it reaches over the date line.
+    fn longitudes(&self) -> [f64; 2] {
+        let ends = |ring: &Vec<[f64; 2]>| {
+            ring.iter()
+                .fold([f64::INFINITY, f64::NEG_INFINITY], |[a, b], p| {
+                    [a.min(p[0]), b.max(p[0])]
+                })
+        };
+        let rings = self.regions.iter().flat_map(MapRegion::rings);
+        let mut ranges: Vec<[f64; 2]> = rings.map(ends).collect();
+        ranges.sort_by(|a, b| a[0].total_cmp(&b[0]));
+        let west = ranges.first().map_or(-180.0, |r| r[0]);
+        let east = ranges.iter().fold(west, |east, r| east.max(r[1]));
+        // Leave out the widest gap between them, which without another one is that at the date line.
+        let (mut out, mut widest) = ([west, east], west + 360.0 - east);
+        let mut last = west;
+        for [from, to] in ranges {
+            if from - last > widest {
+                (out, widest) = ([from, last], from - last);
+            }
+            last = last.max(to);
+        }
+        out
     }
 
     /// The extent that shows every region.
@@ -309,14 +340,17 @@ impl MapShapes {
         if self.world || points().next().is_none() {
             return MapExtent::World;
         }
-        let ends = |axis: usize| {
-            points().fold((f64::INFINITY, f64::NEG_INFINITY), |(low, high), p| {
-                (low.min(p[axis]), high.max(p[axis]))
-            })
+        let (south, north) = points().fold((f64::INFINITY, f64::NEG_INFINITY), |(low, high), p| {
+            (low.min(p[1]), high.max(p[1]))
+        });
+        let [west, east] = self.longitudes();
+        let wide = if west > east {
+            east + 360.0 - west
+        } else {
+            east - west
         };
-        let ((west, east), (south, north)) = (ends(0), ends(1));
         // A little room, which also keeps a region without width from leaving nothing to show.
-        let (dx, dy) = ((east - west) * 0.02 + 1e-3, (north - south) * 0.02 + 1e-3);
+        let (dx, dy) = (wide * 0.02 + 1e-3, (north - south) * 0.02 + 1e-3);
         MapExtent::Bounds {
             west: (west - dx).max(-180.0),
             south: (south - dy).max(-90.0),

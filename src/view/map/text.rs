@@ -5,7 +5,6 @@ use std::rc::Rc;
 use rune_kit::Kit;
 
 use super::state::{MapState, Target};
-use crate::model::base::Id;
 use crate::view::messages::{MapMessages, fill};
 use crate::view::render::computed_text;
 
@@ -56,17 +55,12 @@ impl Words<'_> {
 
     pub(super) fn name(&self, target: Target) -> String {
         let spec = self.state.spec();
-        let place = |id: &Id| {
-            let found = spec.places.iter().find(|p| p.id == *id);
-            found.map_or("", |p| p.title.as_str())
-        };
         match target {
             Target::Region(at) => spec.shapes.regions()[at].title.clone(),
             Target::Place(at) => spec.places[at].title.clone(),
             Target::Link(at) => {
-                let link = &spec.links[at];
-                let ends = [("from", place(&link.from)), ("to", place(&link.to))];
-                fill(&self.messages.link, &ends)
+                let [from, to] = self.state.ends[at].map(|end| spec.places[end].title.as_str());
+                fill(&self.messages.link, &[("from", from), ("to", to)])
             }
         }
     }
@@ -87,13 +81,12 @@ impl Words<'_> {
     /// What stands below the name in the readout; nothing for an item of a map where none of its
     /// kind has a value.
     pub(super) fn line(&self, target: Target) -> Option<String> {
-        let spec = self.state.spec();
-        let [value, place, link] = self.titles();
-        let (title, any) = match target {
-            Target::Region(_) => (value, !spec.values.is_empty()),
-            Target::Place(_) => (place, spec.places.iter().any(|p| p.value.is_some())),
-            Target::Link(_) => (link, spec.links.iter().any(|l| l.value.is_some())),
+        let kind = match target {
+            Target::Region(_) => 0,
+            Target::Place(_) => 1,
+            Target::Link(_) => 2,
         };
+        let (title, any) = (self.titles()[kind], self.state.valued[kind]);
         let Some(shown) = self.shown(target) else {
             return any.then(|| self.messages.no_value.clone());
         };
@@ -147,17 +140,10 @@ impl Words<'_> {
         if spec.values.is_empty() && spec.places.is_empty() {
             counted(&m.summary_plain, spec.shapes.regions().len());
         }
-        counted(&m.summary_missing, self.missing());
+        counted(&m.summary_missing, state.missing);
         let off = state.rows.len() - state.walk().len();
         counted(&m.off_map, off);
         said.join(" ")
-    }
-
-    /// The items whose value is missing, where others of their kind have one.
-    fn missing(&self) -> usize {
-        let state = self.state;
-        let missing = |&&t: &&Target| self.line(t).is_some() && self.shown(t).is_none();
-        state.rows.iter().filter(missing).count()
     }
 
     /// A class of values.

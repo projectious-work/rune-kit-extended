@@ -523,3 +523,86 @@ fn a_map_without_its_data_says_so() {
     settle(&mut rt);
     assert!(!tree(&mut rt).contains("application"));
 }
+
+fn square(id: &str, west: f64, east: f64) -> MapRegion {
+    let ring = vec![[west, 2.0], [east, 2.0], [east, 6.0], [west, 6.0]];
+    MapRegion::new(id, id).polygon(vec![ring])
+}
+
+#[test]
+fn map006_other_regions_in_the_same_extent_are_drawn_anew() {
+    let extent = MapExtent::Bounds {
+        west: 0.0,
+        south: 0.0,
+        east: 10.0,
+        north: 10.0,
+    };
+    let spec = |west: f64| {
+        let shapes = MapShapes::new(vec![square("a", west, west + 3.0)]).unwrap();
+        MapSpec::new("Squares", shapes).extent(extent)
+    };
+    let mut rt = run(spec(0.0));
+    let old = picture(&mut rt, SIZE);
+    rt.state.map.set_spec(spec(6.0)).unwrap();
+    settle(&mut rt);
+    let new = picture(&mut rt, SIZE);
+    assert!(old != new);
+    // Letters may stand a little differently in a window that has drawn others before.
+    let fresh = picture(&mut run(spec(6.0)), SIZE);
+    let near = |(a, b): (&u8, &u8)| a.abs_diff(*b) < 16;
+    assert!(new.iter().zip(&fresh).all(near));
+}
+
+#[test]
+fn map010_regions_on_both_sides_of_the_date_line_are_shown_together() {
+    let shapes = |regions| MapSpec::new("Islands", MapShapes::new(regions).unwrap());
+    let islands = vec![square("a", 177.0, 180.0), square("b", -180.0, -178.0)];
+    let state = MapState::new("map", shapes(islands)).unwrap();
+    let [lon, _] = state.viewport().center;
+    assert!((lon.abs() - 179.5).abs() < 0.1, "{lon}");
+    // A wide region is not taken for a gap between its corners.
+    let wide = vec![square("a", -170.0, 0.0), square("b", -10.0, 170.0)];
+    let state = MapState::new("map", shapes(wide)).unwrap();
+    assert!(state.viewport().center[0].abs() < 0.1);
+}
+
+#[test]
+fn map039_other_names_keep_the_view() {
+    let spec = |shapes: MapShapes| MapSpec::new("Names", shapes).values("Value", [("DE", 1.0)]);
+    let mut rt = run(spec(MapShapes::world()));
+    center_on(&mut rt, [10.0, 50.0], 8.0);
+    let shown = rt.state.map.viewport();
+    let german = MapShapes::world().renamed(MapShapes::german_name);
+    rt.state.map.set_spec(spec(german)).unwrap();
+    settle(&mut rt);
+    assert_eq!(rt.state.map.viewport(), shown);
+    assert!(tree(&mut rt).contains("Deutschland"));
+}
+
+#[test]
+fn map015_no_name_covers_a_connection_however_many_there_are() {
+    let mut places = vec![MapPlace::new("a", "A quite long name", [0.0, 0.0]).value(100.0)];
+    let mut links = Vec::new();
+    for i in 0..60 {
+        let (from, to, lat) = (
+            format!("f{i}"),
+            format!("t{i}"),
+            -40.0 - f64::from(i) / 10.0,
+        );
+        places.push(MapPlace::new(from.clone(), "", [-100.0, lat]));
+        places.push(MapPlace::new(to.clone(), "", [-98.0, lat]));
+        links.push(MapLink::new(format!("l{i}"), from, to));
+    }
+    places.push(MapPlace::new("b", "", [60.0, 0.0]));
+    let label = |links: Vec<MapLink>| {
+        let spec = MapSpec::new("Links", MapShapes::world()).places("Size", places.clone());
+        let rt = run(spec.links("Amount", links));
+        rt.presented("map/label/place-0").unwrap().0
+    };
+    let free = label(links.clone());
+    links.push(MapLink::new("last", "a", "b").value(5.0));
+    let last = label(links.clone());
+    links.rotate_right(1);
+    assert_eq!(last, label(links));
+    assert!(last[0] + last[2] <= free[0], "{last:?} {free:?}");
+}

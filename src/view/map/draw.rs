@@ -80,6 +80,11 @@ impl Look {
         value.map_or(self.tokens.land, |v| self.classes[state.classes.class(v)])
     }
 
+    /// The width of the line of a connection, with its border.
+    pub(super) fn link(&self, state: &MapState, at: usize) -> f32 {
+        state.width(state.spec().links[at].value, self.link) + 2.0 * self.line
+    }
+
     /// Everything besides the state that a drawing depends on.
     fn bits(&self) -> Vec<[u32; 4]> {
         let t = &self.tokens;
@@ -120,7 +125,7 @@ fn seen(state: &MapState, line: &[[f32; 2]]) -> Vec<[f32; 2]> {
 }
 
 /// Whether a box of the map is in the view, with some room around it.
-fn in_view(state: &MapState, [left, top, right, bottom]: [f32; 4]) -> bool {
+pub(super) fn in_view(state: &MapState, [left, top, right, bottom]: [f32; 4]) -> bool {
     let [width, height] = state.frame.size;
     let (from, to) = (
         state.frame.to_view([left, top]),
@@ -177,10 +182,10 @@ fn ground(state: &MapState, look: &Look) -> Vec<MapMark> {
         _ => None,
     });
     for at in links {
-        let width = state.width(spec.links[at].value, look.link);
+        let width = look.link(state, at);
         for way in &state.ways[at] {
-            out.push(line(way, width + 2.0 * look.line, t.border));
-            out.push(line(way, width, t.link));
+            out.push(line(way, width, t.border));
+            out.push(line(way, width - 2.0 * look.line, t.link));
         }
     }
     let places = order(|t| match t {
