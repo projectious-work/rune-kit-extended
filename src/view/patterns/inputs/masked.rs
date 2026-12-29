@@ -21,6 +21,8 @@ pub struct MaskDraft {
     edit: TextEdit,
     /// Whether the user has left the field.
     left: bool,
+    /// The text that the host knows.
+    told: String,
 }
 
 impl fmt::Debug for MaskDraft {
@@ -38,23 +40,29 @@ impl MaskDraft {
     /// Shows a value of the host.
     pub fn set(&mut self, mask: &Mask, value: &str) {
         self.edit.replace_text(mask.apply(value));
+        self.told.clone_from(&self.edit.text);
         self.left = false;
     }
 
     /// Empties the field, which keeps the focus.
     pub fn clear(&mut self) {
         self.edit.replace_text(String::new());
+        self.told.clear();
         self.left = false;
     }
 
-    /// Brings what was typed into its form and keeps the cursor at its letter.
-    fn shape(&mut self, mask: &Mask) {
+    /// Brings what was typed into its form and keeps the cursor at its letter. Whether the host has
+    /// to hear of it: a sign that does not fit changes nothing.
+    fn shape(&mut self, mask: &Mask) -> bool {
         let (text, cursor) = mask.with_cursor(&self.edit.text, self.edit.focus);
         if text != self.edit.text {
             self.edit.replace_text(text);
             self.edit.anchor = cursor;
             self.edit.focus = cursor;
         }
+        let new = self.told != self.edit.text;
+        self.told.clone_from(&self.edit.text);
+        new
     }
 }
 
@@ -158,7 +166,9 @@ impl<'a> MaskedInput<'a> {
                 .on_edit(move |s: &mut S| &mut draft(s).edit)
                 .on_change(move |s: &mut S, tx: &mut Tx| {
                     let own = draft(s);
-                    own.shape(&mask);
+                    if !own.shape(&mask) {
+                        return;
+                    }
                     let event = MaskEvent::Changed {
                         typed: mask.typed(&own.edit.text),
                         complete: mask.is_complete(&own.edit.text),
@@ -312,7 +322,9 @@ impl<'a> CodeInput<'a> {
                 .on_edit(move |s: &mut S| &mut draft(s).0.edit)
                 .on_input_change(move |s: &mut S, tx: &mut Tx| {
                     let own = &mut draft(s).0;
-                    own.shape(&mask);
+                    if !own.shape(&mask) {
+                        return;
+                    }
                     let event = if mask.is_complete(&own.edit.text) {
                         CodeEvent::Completed(own.edit.text.clone())
                     } else {

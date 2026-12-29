@@ -30,6 +30,14 @@ enum Place {
 }
 
 impl Place {
+    /// What stands here whatever is typed.
+    fn fixed(self) -> Option<char> {
+        match self {
+            Place::Fixed(letter) => Some(letter),
+            _ => None,
+        }
+    }
+
     /// The letter as it stands here, or nothing if it does not fit.
     fn take(self, letter: char) -> Option<char> {
         let fits = match self {
@@ -49,6 +57,9 @@ impl Place {
 ///
 /// `9` is a digit, `a` a letter, `A` a letter that becomes a capital, `*` a letter or digit.
 /// Everything else stands for itself, and so does what follows a `\`.
+///
+/// Fixed digits need a sign beside them, such as the `+` and the space of `+4\9 999 999`. Without one
+/// nothing tells them from the same digits that the user types.
 ///
 /// ```
 /// # use rune_kit_extended::model::form::Mask;
@@ -147,26 +158,64 @@ impl Mask {
     /// The masked text and what was typed.
     fn fill(&self, text: &str) -> (String, String) {
         let (mut shown, mut typed) = (String::new(), String::new());
-        let mut letters = text.chars().take(MASK_LIMIT * 8).peekable();
-        let mut fixed = String::new();
-        for place in &self.places {
-            if let Place::Fixed(letter) = place {
-                // A pasted separator is not a letter for the next place.
-                letters.next_if(|next| next == letter);
-                fixed.push(*letter);
-                continue;
+        let mut letters: Vec<char> = text.chars().take(MASK_LIMIT * 8).collect();
+        let mut at = 0;
+        let mut places = self.places.as_slice();
+        while !places.is_empty() {
+            let fixed: Vec<char> = places.iter().map_while(|p| p.fixed()).collect();
+            places = &places[fixed.len()..];
+            if at == 0 {
+                bring_forward(&fixed, &mut letters);
             }
-            let fitting = letters.by_ref().find_map(|letter| place.take(letter));
-            let Some(letter) = fitting else {
+            at += fixed_at(&fixed, &letters[at..]);
+            let Some((place, rest)) = places.split_first() else {
                 break;
             };
-            shown.push_str(&fixed);
-            fixed.clear();
+            places = rest;
+            let fitting = letters[at..].iter().enumerate();
+            let mut fitting = fitting.filter_map(|(n, letter)| Some((n, place.take(*letter)?)));
+            let Some((skipped, letter)) = fitting.next() else {
+                break;
+            };
+            at += skipped + 1;
+            shown.extend(&fixed);
             shown.push(letter);
             typed.push(letter);
         }
         (shown, typed)
     }
+}
+
+/// Puts the fixed start of a mask back to the start, where the user typed something before it.
+fn bring_forward(fixed: &[char], letters: &mut [char]) {
+    // Without a sign in front it cannot be told from what was typed.
+    if fixed.first().is_none_or(|first| first.is_alphanumeric()) {
+        return;
+    }
+    let found = letters.windows(fixed.len()).position(|part| part == fixed);
+    if let Some(found) = found {
+        letters[..found + fixed.len()].rotate_right(fixed.len());
+    }
+}
+
+/// How many of these letters are the fixed part of the mask that stands here. A fixed digit is not
+/// taken for a typed one: it counts only with the sign before it, or else as the whole part.
+fn fixed_at(fixed: &[char], letters: &[char]) -> usize {
+    let digits = fixed.iter().any(|c| c.is_alphanumeric());
+    let sign = fixed.first().filter(|first| !first.is_alphanumeric());
+    if digits && (sign.is_none() || sign != letters.first()) {
+        return if letters.starts_with(fixed) {
+            fixed.len()
+        } else {
+            0
+        };
+    }
+    let mut at = 0;
+    for letter in fixed {
+        // A pasted separator is not a letter for the next place.
+        at += usize::from(letters.get(at) == Some(letter));
+    }
+    at
 }
 
 #[cfg(test)]
@@ -209,6 +258,38 @@ mod tests {
         }
         let again = phone.apply(&phone.apply("+49123456"));
         assert_eq!(again, "+49 123 456", "a masked text stays");
+    }
+
+    /// `SPI-021`: digits that are like the fixed ones are not lost.
+    #[test]
+    fn spi021_typed_letters_like_the_fixed_ones() {
+        // As a field does it: each key joins the text that is there.
+        let keys = |mask: &Mask, typed: &str| {
+            let step = |text: String, key| mask.apply(&format!("{text}{key}"));
+            typed.chars().fold(String::new(), step)
+        };
+        let phone = mask("+4\\9 999 999");
+        assert_eq!(keys(&phone, "471234"), "+49 471 234");
+        let after = mask("4\\9 999 999");
+        let middle = mask("99 (4) 99");
+        for typed in ["471234", "941234", "491234", "449999", "4", "49", "494"] {
+            for mask in [&phone, &after, &middle] {
+                let wanted: String = typed.chars().take(mask.len()).collect();
+                let shown = mask.apply(typed);
+                assert_eq!(mask.typed(&shown), wanted, "{shown}");
+                assert_eq!(mask.apply(&shown), shown, "a masked text stays");
+                assert_eq!(keys(mask, typed), shown);
+                assert_eq!(mask.apply(&mask.typed(&shown)), shown, "from the host");
+            }
+        }
+        assert_eq!(phone.apply("+49471234"), "+49 471 234", "without the space");
+        assert_eq!(phone.apply("5+49 123"), "+49 512 3", "typed at the start");
+        assert_eq!(
+            phone.apply("+4 123"),
+            "+49 123",
+            "a fixed digit was deleted"
+        );
+        assert_eq!(middle.apply("12 (4) 34"), "12 (4) 34");
     }
 
     /// `SPI-022`: the cursor keeps its place among the letters.

@@ -338,8 +338,14 @@ fn spi005_a_one_time_code() {
     let done = CodeEvent::Completed("123456".into());
     assert_eq!(rt.state.code_events.last(), Some(&done));
     assert!(!format!("{done:?}").contains("123456"));
+    let told = rt.state.code_events.len();
     type_text(&mut rt, "7");
     assert_eq!(rt.state.code.code(), "123456");
+    assert_eq!(rt.state.code_events.len(), told, "a code is reported once");
+    rt.state.code.clear();
+    settle(&mut rt);
+    type_text(&mut rt, "123456");
+    assert_eq!(rt.state.code_events.last(), Some(&done), "a second try");
     rt.state.code.clear();
     settle(&mut rt);
     type_text(&mut rt, "9");

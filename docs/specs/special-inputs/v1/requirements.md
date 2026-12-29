@@ -14,11 +14,13 @@ which prevails for them.
 
 ## Text of a fixed form
 
-- **SPI-004** The separators of the mask SHALL be written as soon as they are due. A typed or pasted text SHALL be
-  brought into the form, and the cursor SHALL keep its place among the letters. If the text is not complete once the
-  user has left the field, the field SHALL say so.
-- **SPI-020** Signs that do not fit the next place SHALL be left out. Small letters SHALL become capitals.
-- **SPI-021** Fixed digits of a mask, such as a country code, SHALL NOT be taken twice when a whole number is pasted.
+- **SPI-004** The separators of the mask SHALL be written together with the sign that follows them. A typed or pasted
+  text SHALL be brought into the form, and the cursor SHALL keep its place among the letters. If the text is not
+  complete once the user has left the field, the field SHALL say so.
+- **SPI-020** Signs that do not fit the next place SHALL be left out. Where the mask asks for a capital, a small
+  letter SHALL become one.
+- **SPI-021** Fixed digits of a mask, such as a country code, SHALL NOT be taken twice when a whole number is pasted,
+  and digits that are typed or set by the host SHALL NOT be taken for them.
 - **SPI-022** The cursor SHALL stand behind the same letter as before.
 - **SPI-023** A pattern without a place, with an open escape or with more than 64 signs SHALL be refused. Only the
   start of a very long text SHALL be read.
@@ -26,8 +28,8 @@ which prevails for them.
 ## One-time code
 
 - **SPI-005** A code SHALL have 3 to 10 signs, digits unless the host allows letters, and SHALL be one text field with
-  a box for each sign. The last sign SHALL report the code as completed; more signs SHALL NOT fit. After `clear` the
-  field SHALL keep the focus.
+  a box for each sign. The last sign SHALL report the code as completed, once; more signs SHALL NOT fit. After `clear`
+  the field SHALL keep the focus.
 
 ## Signature
 
