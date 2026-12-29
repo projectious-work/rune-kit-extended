@@ -481,13 +481,14 @@ fn wsc025_defined_functions_run_after_fitness_by_slug_then_table_order() {
 }
 
 /// Makes the pending functions undefined by any frozen specification, as they were before
-/// the first versions of `compatibility-record` and `token-contract-and-stories` were frozen.
+/// `compatibility-record@v1` and `token-contract-and-stories@v1` were frozen.
 fn undefine_pending(copy: &Path) {
     for slug in ["compatibility-record", "token-contract-and-stories"] {
-        let versions = std::fs::read_dir(copy.join(format!("docs/specs/{slug}")));
-        for version in versions.expect("the versions of the specification") {
+        let versions = std::fs::read_dir(copy.join("docs/specs").join(slug)).expect("the versions");
+        for version in versions {
             let spec = version.expect("a version").path().join("SPEC.toml");
             let text = std::fs::read_to_string(&spec).expect("the specification");
+            assert!(text.contains("\"frozen\""), "{text}");
             std::fs::write(&spec, text.replace("\"frozen\"", "\"draft\""))
                 .expect("a copy to write");
         }

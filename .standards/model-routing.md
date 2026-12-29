@@ -266,7 +266,8 @@ One run of the skill is a refresh. It works through the steps below in order.
 
 ### Draw
 
-- **MRT-014** After each change of the file, `standards.py model-charts` draws
+- **MRT-014** After each change of the file or of the theme
+  ([UID-047](user-interface-design.md)), `standards.py model-charts` draws
   `docs/models/index.html`, `pareto.svg`, and `matrix.svg` in the same
   directory. The change commits them; nobody edits them by hand. A chart shows
   either the cost of an accepted task or token prices, never both: a higher
@@ -282,6 +283,15 @@ One run of the skill is a refresh. It works through the steps below in order.
   level uses more of it at the same token price. Own results (`MRT-020`) are the
   better evidence; without a billed amount, their cost is the token use at list
   price.
+- **MRT-023** An earlier model (`reference = true` in its `[[model]]`) shows how good a new
+  model is: "about as good as the Opus of last summer". The price view shows its name and
+  quality left of the quality axis and a dotted line at that height, at its best measured
+  level. It is no candidate: it is not on a line of efficient models, has no column in the
+  matrix, and is never recommended. It needs no price. The refresh takes up to two earlier
+  versions of each family that `model-routing.toml` lists (`earlier`, `earlier_versions`),
+  first those with a score in the benchmarks of the file. `MRT-003` and `MRT-008` to
+  `MRT-010` apply. An earlier model without a score for every covered task type of a chart
+  has no mark there, and the page names it.
 
 ### Repeat
 
@@ -300,7 +310,8 @@ One run of the skill is a refresh. It works through the steps below in order.
   a service, and does not start itself. A person starts it, or an agent that a
   person scheduled.
 - **MRT-018** The owner of the standards reviews the base list before each
-  minor or major release of the standards. The list names providers only.
+  minor or major release of the standards. The list names providers only. The review covers
+  the families of `MRT-023` too.
 
 ## Evidence
 

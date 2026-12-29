@@ -1,6 +1,6 @@
 ---
 name: s-model-routing
-description: Which AI model does which task type. Use when creating or refreshing models.toml, researching model prices and benchmark scores, or drawing docs/models/. Not for declaring models in standards.toml (s-agent-building) or delegating work (s-agent-use).
+description: Which AI model does which task type: models.toml, model prices, benchmark scores, charts in docs/models/. Not for declaring models in standards.toml (s-agent-building) or delegating work (s-agent-use).
 ---
 
 # s-model-routing
