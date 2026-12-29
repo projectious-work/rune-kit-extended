@@ -1,0 +1,28 @@
+# Interface catalog of project-exchange (feature v1). All items are additive.
+catalog_version = 1
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v7/interfaces.toml"
+feature = "exchange"
+format = "XML of Microsoft Project, namespace http://schemas.microsoft.com/project, UTF-8"
+
+[model_exchange]
+read = "read_project(&str, &Zone, ExchangeLimits) -> Result<ReadProject, ExchangeError>"
+result = "ReadProject { name: String, plan: Plan, calendar: WorkCalendar, baseline: Option<Baseline>, losses: Vec<Loss> }"
+write = "write_project(&Plan, WriteProject { name: &str, zone: &Zone, calendar: &WorkCalendar, baseline: Option<&Baseline> }) -> (String, Vec<Loss>)"
+loss = "Loss { kind: LossKind, count: usize, items: Vec<Id> (at most 20) }"
+
+[loss_kind]
+read = ["Constraint", "Deadline", "Cost", "Notes", "Inactive", "Dates", "LongMilestone", "Link", "WorkingLag", "Lag", "Material", "Assignment", "CalendarException", "Baselines"]
+written = ["AssumedHours", "WrittenException", "WorkAmount", "Milliseconds", "Years"]
+attribute = "non_exhaustive"
+
+[errors]
+error = "ExchangeError::{Xml { line }, NotAProject, Model(ModelError)}, non_exhaustive"
+
+[limits]
+limits = "ExchangeLimits { bytes: usize, items: usize }, Default 67_108_864 and 50_000"
+depth = 64
+attributes = 32
+namespaces = 64
+
+[dependencies]
+roxmltree = "0.21, optional, MIT OR Apache-2.0"
