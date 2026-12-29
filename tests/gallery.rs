@@ -600,7 +600,8 @@ fn the_keyboard_reaches_every_page_and_changes_the_appearance() {
     tab_to(&mut rt, "nav%2Fstart");
     // Down walks the lines, the examples of the open page among them.
     for (at, page) in PAGES.iter().enumerate().skip(1) {
-        if at % WALK == 0 {
+        // The way through the lines of the navigation is longer than one from page to page.
+        if at % (WALK / 2) == 0 {
             // A new run goes on where the last one stopped.
             let before = PAGES[at - 1];
             rt = run(false);
@@ -1081,9 +1082,10 @@ fn a_property_change_can_be_undone_after_another_part_is_selected() {
     assert_eq!(shown_text(&rt, "pat/inspector-said"), "Last change undone");
     assert!(rt.find("pat/inspector-undo").is_none());
     click(&mut rt, "pat/parts/title");
-    assert!(tree(&rt).contains("180"), "the width is back");
+    let width = r#""value":"180""#;
+    assert!(tree(&rt).contains(width), "the width is back");
     click(&mut rt, "pat/parts/none");
-    assert!(!tree(&rt).contains("180"));
+    assert!(!tree(&rt).contains(width));
 }
 
 #[test]

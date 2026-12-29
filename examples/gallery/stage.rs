@@ -372,6 +372,7 @@ fn whole(state: &Gallery, cx: &mut Cx<Gallery>, k: &Kit, page: Page) -> El {
         Page::Capacity => super::workload::page(state, k),
         Page::Portfolio => super::folio::page(state, k),
         Page::Pivot => super::pivot::page(state, k),
+        Page::Docking => super::docking::page(state, k),
         _ => super::planning::page(state, k),
     }
 }
