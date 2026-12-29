@@ -7,11 +7,11 @@ use std::rc::Rc;
 use rune::{Key, KeyEvent, LiveRegion, Phase, Tx};
 
 use super::state::{GanttEvent, GanttState, Zoom};
-use super::text::{Dates, row_name};
+use super::text::{Dates, RowText, row_name};
 use crate::model::base::Id;
 use crate::model::plot::PlotInput;
 use crate::model::time::{DAY_MS, Date};
-use crate::view::messages::Messages;
+use crate::view::messages::{GanttDetailMessages, Messages};
 
 pub(super) type Handler<S> = Rc<dyn Fn(&mut S, GanttEvent, &mut Tx)>;
 /// Finds the state of a Gantt view in the host's state, also one inside another state.
@@ -34,13 +34,19 @@ pub(super) struct Link<S> {
     /// Set inside a page that scrolls: the rows take their own height, up to this much, and
     /// leave the wheel to the page until the view has the focus.
     pub(super) fit: Option<f32>,
+    /// The width of what stands beside the axis, of the last build.
+    pub(super) beside: f32,
     /// The height of a task bar, of the `Kit` of the last build.
     pub(super) bar_height: f32,
     /// Whether the host lets the user edit, and the tasks it locks.
     pub(super) editable: bool,
+    /// Whether it also stores pauses, deadlines and constraints, and wants outline numbers.
+    pub(super) detailed: bool,
+    pub(super) outline: bool,
     pub(super) locked: Rc<BTreeSet<Id>>,
     /// The texts of the `Kit` of the last build, for what the handlers say.
     pub(super) messages: Rc<Messages>,
+    pub(super) details: Rc<GanttDetailMessages>,
 }
 
 impl<S> Clone for Link<S> {
@@ -55,10 +61,14 @@ impl<S> Clone for Link<S> {
             first_day: self.first_day,
             row: self.row,
             fit: self.fit,
+            beside: self.beside,
             bar_height: self.bar_height,
             editable: self.editable,
+            detailed: self.detailed,
+            outline: self.outline,
             locked: self.locked.clone(),
             messages: self.messages.clone(),
+            details: self.details.clone(),
         }
     }
 }
@@ -108,6 +118,34 @@ impl<S: 'static> Link<S> {
         }
     }
 
+    /// Shows or hides the critical path, as the button of the toolbar does.
+    pub(super) fn critical(&self, s: &mut S, shown: bool, tx: &mut Tx) {
+        if self.state(s).set_critical_shown(shown) {
+            self.send(s, GanttEvent::CriticalShown(shown), tx);
+        }
+    }
+
+    /// The name of the row of the task at a position.
+    pub(super) fn name_of(
+        &self,
+        state: &GanttState,
+        at: usize,
+        pending: bool,
+        messages: &Messages,
+    ) -> String {
+        row_name(state, at, pending, &self.text(messages))
+    }
+
+    /// What the texts of the view are made with.
+    pub(super) fn text<'a>(&'a self, messages: &'a Messages) -> RowText<'a> {
+        RowText {
+            messages,
+            details: &self.details,
+            dates: &self.dates,
+            outline: self.outline,
+        }
+    }
+
     /// Makes a row current, shows it and says so.
     fn move_to(&self, s: &mut S, row: usize, messages: &Messages, tx: &mut Tx) {
         let state = self.state(s);
@@ -119,7 +157,7 @@ impl<S: 'static> Link<S> {
         };
         if let Some(&at) = state.rows().get(row) {
             let pending = self.pending.contains(&id);
-            let name = row_name(state, at, pending, messages, &self.dates);
+            let name = self.name_of(state, at, pending, messages);
             tx.announce(name, LiveRegion::Polite);
         }
         self.send(s, GanttEvent::CurrentChanged(id), tx);
@@ -237,7 +275,10 @@ impl<S: 'static> Link<S> {
                 }
             }
             PlotInput::Wheel { .. } => self.moving(s, tx, |state| state.apply(input)),
-            PlotInput::Resize { .. } => state.apply(input),
+            PlotInput::Resize { width, .. } => {
+                state.wide = width + self.beside;
+                state.apply(input);
+            }
             // Nothing follows the pointer.
             PlotInput::Hover { .. } => {}
         }
@@ -284,7 +325,7 @@ impl<S: 'static> Link<S> {
         let (Some(row), Some(id)) = (state.current_row(), state.current().cloned()) else {
             return;
         };
-        let plan = state.plan();
+        let plan = state.drawn();
         let at = state.rows()[row];
         let parts = !plan.children_of(at).is_empty();
         if parts && state.is_folded(&id) == open {

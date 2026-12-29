@@ -80,7 +80,7 @@ impl<S: 'static> Link<S> {
     /// The preview or the refusal of the state, said aloud.
     fn say(&self, s: &mut S, text: &str, tx: &mut Tx) {
         let state = self.state(s);
-        if let Some(value) = words::preview(state, &self.messages, &self.dates) {
+        if let Some(value) = words::preview(state, &self.text(&self.messages)) {
             tx.announce(fill(text, &[("value", &value)]), LiveRegion::Polite);
         }
     }
@@ -117,6 +117,8 @@ impl<S: 'static> Link<S> {
                 let count = choices.len().max(1) as i64;
                 *at = (*at as i64 + by).rem_euclid(count) as usize;
             }
+            Some(Draft::Detail(detail)) if columns => detail.step(by.saturating_mul(7)),
+            Some(Draft::Detail(detail)) => detail.step(by),
             Some(Draft::Link { .. }) => return self.choose(s, by, tx),
             None => return,
         }
@@ -131,7 +133,7 @@ impl<S: 'static> Link<S> {
         };
         let ids: Vec<usize> = state.rows().to_vec();
         let count = ids.len() as i64;
-        let id_at = |row: i64| state.plan().tasks()[ids[row as usize]].id();
+        let id_at = |row: i64| state.drawn().tasks()[ids[row as usize]].id();
         let row_of = |id: &Id| state.shown().position(|t| t == id).map(|r| r as i64);
         let Some(mut row) = to.as_ref().and_then(row_of).or_else(|| row_of(from)) else {
             return;
@@ -139,12 +141,12 @@ impl<S: 'static> Link<S> {
         // The next row that is not the task the dependency starts at.
         for _ in 0..count {
             row = (row + by.signum()).rem_euclid(count);
-            if id_at(row) != from {
+            if id_at(row) != from && state.plan().position(id_at(row)).is_some() {
                 break;
             }
         }
         let chosen = id_at(row).clone();
-        if chosen == *from {
+        if chosen == *from || state.plan().position(&chosen).is_none() {
             return;
         }
         if let Some(Draft::Link { to, .. }) = &mut state.draft {
@@ -173,11 +175,27 @@ impl<S: 'static> Link<S> {
         }
     }
 
+    /// Turns a detail: a longer pause, or the constraint before, for a negative `by`.
+    pub(super) fn turn(&self, s: &mut S, by: i64, tx: &mut Tx) {
+        if let Some(Draft::Detail(detail)) = &mut self.state(s).draft {
+            detail.turn(by);
+            self.say(s, "{value}", tx);
+        }
+    }
+
+    /// Clears the deadline or the constraint of the preview.
+    pub(super) fn clear(&self, s: &mut S, tx: &mut Tx) {
+        if let Some(Draft::Detail(detail)) = &mut self.state(s).draft {
+            detail.clear();
+            self.say(s, "{value}", tx);
+        }
+    }
+
     /// Finishes the action with one proposal, or with none if it changes nothing.
     pub(super) fn apply(&self, s: &mut S, tx: &mut Tx) {
         let state = self.state(s);
         tx.focus(format!("{}/grid", state.key), false);
-        let said = words::preview(state, &self.messages, &self.dates);
+        let said = words::preview(state, &self.text(&self.messages));
         match state.commit(&self.locked) {
             Ok(Some(proposal)) => {
                 if let Some(value) = said {
@@ -220,6 +238,10 @@ impl<S: 'static> Link<S> {
                     "e" => Action::End,
                     "p" => Action::Progress,
                     "l" => Action::Link,
+                    "x" if self.detailed => Action::Split,
+                    "j" if self.detailed => Action::Join,
+                    "d" if self.detailed => Action::Deadline,
+                    "c" if self.detailed => Action::Constraint,
                     _ => return None,
                 },
                 _ => return None,
@@ -234,6 +256,7 @@ impl<S: 'static> Link<S> {
     fn mode_key(&self, s: &mut S, event: &KeyEvent, tx: &mut Tx) -> Option<bool> {
         let link = matches!(self.state(s).draft, Some(Draft::Link { .. }));
         let progress = matches!(self.state(s).draft, Some(Draft::Progress { .. }));
+        let detail = matches!(self.state(s).draft, Some(Draft::Detail(_)));
         let vertical = link || matches!(self.state(s).draft, Some(Draft::Unlink { .. }));
         match &event.key {
             // Shift with an arrow still pans.
@@ -245,6 +268,9 @@ impl<S: 'static> Link<S> {
             Key::Right => self.step(s, 1, false, tx),
             Key::Up if vertical => self.step(s, -1, false, tx),
             Key::Down if vertical => self.step(s, 1, false, tx),
+            Key::Up if detail => self.turn(s, -1, tx),
+            Key::Down if detail => self.turn(s, 1, tx),
+            Key::Delete | Key::Backspace if detail => self.clear(s, tx),
             Key::PageUp => self.step(s, -1, true, tx),
             Key::PageDown => self.step(s, 1, true, tx),
             Key::Home if progress => self.step(s, -(PROGRESS_STEPS as i64), false, tx),
@@ -262,13 +288,23 @@ impl<S: 'static> Link<S> {
         let at = *state.rows().get(row?)?;
         let frame = self.axis_frame(state);
         let grips = self.grips(state, &frame, at)?;
-        Some((row?, state.plan().tasks()[at].id().clone(), grips))
+        Some((row?, state.drawn().tasks()[at].id().clone(), grips))
+    }
+
+    /// The task at a point that a dependency can have as its end: not a group of the view.
+    fn end_at(&self, state: &GanttState, at: [f32; 2]) -> Option<(usize, Id, Grips)> {
+        let found = self.mark_at(state, at)?;
+        state.plan().position(&found.1).is_some().then_some(found)
     }
 
     /// The dependency whose line is at a point.
     fn line_at(&self, state: &GanttState, at: [f32; 2]) -> Option<usize> {
         let frame = self.axis_frame(state);
-        let pairs = state.plan().dependencies().iter().zip(state.plan().links());
+        let pairs = state
+            .drawn()
+            .dependencies()
+            .iter()
+            .zip(state.drawn().links());
         let near = pairs.enumerate().filter_map(|(number, (d, &ends))| {
             let kind = d.dependency_kind();
             let (line, _) = line_of(state.schedule(), state.row_of(), ends, kind, &frame)?;
@@ -310,7 +346,7 @@ impl<S: 'static> Link<S> {
     /// Takes the task at a point as the other end of a dependency chosen with the buttons.
     fn take_target(&self, s: &mut S, at: [f32; 2], tx: &mut Tx) -> bool {
         let state = self.state(s);
-        let found = self.mark_at(state, at);
+        let found = self.end_at(state, at);
         let Some(Draft::Link { from, to, kind, .. }) = &mut state.draft else {
             return false;
         };
@@ -373,7 +409,7 @@ impl<S: 'static> Link<S> {
         let Some(number) = self.line_at(state, at) else {
             return false;
         };
-        let choices = vec![state.plan().dependencies()[number].clone()];
+        let choices = vec![state.drawn().dependencies()[number].clone()];
         state.draft = Some(Draft::Unlink { choices, at: 0 });
         state.notice = None;
         self.say(s, &self.messages.gantt_mode, tx);
@@ -410,7 +446,7 @@ impl<S: 'static> Link<S> {
             }
             Some(Draft::Progress { task, .. }) => {
                 let frame = self.axis_frame(state);
-                let position = state.plan().position(task);
+                let position = state.drawn().position(task);
                 let grips = position.and_then(|p| self.grips(state, &frame, p));
                 if let (Some(grips), Some(Draft::Progress { value, .. })) =
                     (grips, &mut state.draft)
@@ -422,13 +458,13 @@ impl<S: 'static> Link<S> {
                 }
             }
             Some(Draft::Link { .. }) => self.drag_link(state, at),
-            Some(Draft::Unlink { .. }) | None => {}
+            Some(Draft::Unlink { .. } | Draft::Detail(_)) | None => {}
         }
     }
 
     /// The free end of a new dependency follows the pointer and holds on to a mark under it.
     fn drag_link(&self, state: &mut GanttState, at: [f32; 2]) {
-        let found = self.mark_at(state, at);
+        let found = self.end_at(state, at);
         // The side of the task that the drag started at, which its kind remembers.
         let Some(Draft::Link {
             from,

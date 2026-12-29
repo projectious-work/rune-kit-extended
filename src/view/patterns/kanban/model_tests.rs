@@ -19,6 +19,7 @@ fn board() -> Board {
 fn place(column: &str, before: Option<&str>) -> Place {
     Place {
         column: id(column),
+        lane: None,
         before: before.map(id),
     }
 }
@@ -95,6 +96,7 @@ fn points_give_columns_cards_and_gaps() {
         header: 20.0,
         card: 40.0,
         slot: 10.0,
+        lane: 30.0,
     };
     assert_eq!(g.column_at(0.0, 3), Some(0));
     assert_eq!(g.column_at(109.0, 3), Some(0));

@@ -28,6 +28,7 @@ mod entries;
 mod exchange;
 mod export;
 mod files;
+mod folio;
 mod inputs;
 mod inspector;
 mod kit;
@@ -173,6 +174,7 @@ pub struct Gallery {
     rooms: bookings::Rooms,
     network: Option<network::Dependencies>,
     workload: Option<workload::Workload>,
+    folio: Option<folio::Folio>,
     totals: Option<pivot::Totals>,
     /// On the heap: a debug build moves the gallery over its stack several times.
     tables: Option<Box<tables::Tables>>,
@@ -256,6 +258,7 @@ impl Gallery {
             rooms: bookings::Rooms::new(),
             network,
             workload,
+            folio: folio::Folio::new(),
             totals: pivot::Totals::new(),
             tables: tables::Tables::new().map(Box::new),
             shares: shares::Shares::new(),

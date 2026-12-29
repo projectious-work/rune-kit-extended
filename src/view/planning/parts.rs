@@ -1,14 +1,14 @@
 //! The parts of the view: toolbar, column and calendar headers, tree rows and the thumb.
 
-use rune::{El, TxHandler, col, el, row, text};
-use rune_kit::{Button, ButtonVariant, ControlSize, Kit};
+use rune::{El, TxHandler, col, el, icon, row, text};
+use rune_kit::{Button, ButtonVariant, ControlSize, Kit, glyphs};
 
 use super::link::Link;
 use super::state::{GanttState, Zoom};
-use super::text::{columns, row_name};
+use super::text::{columns, number};
 use super::words::locked_name;
 use crate::model::base::Id;
-use crate::model::plan::{Frame, Kind};
+use crate::model::plan::{Frame, Kind, is_off};
 use crate::model::time::{DAY_MS, Date, Unit, ticks, ticks_from};
 use crate::view::messages::{Locale, Messages, fill};
 use crate::view::render::{clip, scroll_beside};
@@ -22,7 +22,7 @@ const DATED: f32 = 280.0;
 /// The height of one of the two lines of the calendar header.
 const LINE: f32 = 18.0;
 /// The width of the thumb and its least height.
-pub(super) const THUMB: f32 = 10.0;
+const THUMB: f32 = 10.0;
 const LEAST_THUMB: f32 = 24.0;
 /// The room a label of the upper line needs.
 const MAJOR: f32 = 68.0;
@@ -51,8 +51,8 @@ pub(super) fn button<S: 'static>(
     button.build(kit).key(key)
 }
 
-/// The zoom levels, "go to task", where the host gives today "today" and, with a baseline, the
-/// switch that shows it.
+/// The zoom levels, "go to task", where the host gives today "today" and, with a baseline or rules
+/// for the critical path, the switches that show them.
 pub(super) fn toolbar<S: 'static>(link: &Link<S>, state: &GanttState, kit: &Kit, live: bool) -> El {
     let messages = kit.ext::<Messages>();
     let key = |name: &str| format!("{}/toolbar/{name}", state.key);
@@ -108,6 +108,18 @@ pub(super) fn toolbar<S: 'static>(link: &Link<S>, state: &GanttState, kit: &Kit,
             move |s: &mut S, tx| link.baseline(s, !shown, tx),
         )
     });
+    let critical = state.critical_path().map(|_| {
+        let link = link.clone();
+        let shown = state.critical_shown();
+        button(
+            kit,
+            &link.details.critical.clone(),
+            key("critical"),
+            Some(shown),
+            live,
+            move |s: &mut S, tx| link.critical(s, !shown, tx),
+        )
+    });
     row()
         .key(format!("{}/toolbar", state.key))
         .role("toolbar")
@@ -120,8 +132,22 @@ pub(super) fn toolbar<S: 'static>(link: &Link<S>, state: &GanttState, kit: &Kit,
                 .chain([go])
                 .chain(today)
                 .chain(baseline)
+                .chain(critical)
                 .collect::<Vec<_>>(),
         )
+}
+
+/// Why there is no critical path, where the host asks for one that this plan does not have.
+pub(super) fn no_critical<S>(link: &Link<S>, state: &GanttState, kit: &Kit) -> Option<El> {
+    let failed = state.critical_shown() && matches!(state.critical_path(), Some(Err(_)));
+    failed.then(|| {
+        text(link.details.no_critical.clone())
+            .key(format!("{}/critical", state.key))
+            .role("status")
+            .font(caption(kit))
+            .color(kit.c.text_muted)
+            .wrap()
+    })
 }
 
 /// A line of text in the small style.
@@ -229,11 +255,11 @@ pub(super) fn calendar_heads(state: &GanttState, kit: &Kit, frame: &Frame) -> El
 
 /// The sign that folds and unfolds, or the room for it.
 fn fold<S: 'static>(link: &Link<S>, state: &GanttState, kit: &Kit, at: usize) -> El {
-    let task = &state.plan().tasks()[at];
+    let task = &state.drawn().tasks()[at];
     let layout = measures(kit);
     // A finger needs a wider place to hit than a sign.
     let room = el().w(layout.icon.regular.max(layout.target)).h_full();
-    if state.plan().children_of(at).is_empty() {
+    if state.drawn().children_of(at).is_empty() {
         return room;
     }
     let folded = state.is_folded(task.id());
@@ -259,14 +285,20 @@ fn tree_row<S: 'static>(
     pending: bool,
 ) -> El {
     let messages = kit.ext::<Messages>();
-    let plan = state.plan();
+    let plan = state.drawn();
     let task = &plan.tasks()[at];
     let scheduled = &state.schedule()[at];
     let (title, date) = widths(tree);
     let layout = measures(kit);
     let space = layout.space;
+    let marks = state.critical_marks();
+    let critical = marks.is_some_and(|c| c.tasks.contains(task.id()));
     let indent = (plan.depth_of(at) as f32 * space.group).min(title / 2.0);
-    let mut name = words(kit, task.title()).truncate().grow(1.0).min_w(0.0);
+    let named = match link.outline.then(|| number(state, at)).flatten() {
+        Some(number) => format!("{number}  {}", task.title()),
+        None => task.title().to_owned(),
+    };
+    let mut name = words(kit, named).truncate().grow(1.0).min_w(0.0);
     if scheduled.kind == Kind::Summary {
         name = name.font(overline(kit));
     }
@@ -278,7 +310,13 @@ fn tree_row<S: 'static>(
         .pr(space.control)
         .a11y_hidden()
         .child(fold(link, state, kit, at))
-        .child(name);
+        .child(name)
+        .children(is_off(task, scheduled).then(|| {
+            icon(&glyphs::CLOCK, layout.icon.small).color(kit.ext::<PlanningTokens>().conflict)
+        }))
+        .children(critical.then(|| {
+            icon(&glyphs::WARNING, layout.icon.small).color(kit.ext::<PlanningTokens>().conflict)
+        }));
     let mut cells = vec![head];
     if let Some(width) = date {
         for value in columns(scheduled, &link.dates) {
@@ -293,7 +331,7 @@ fn tree_row<S: 'static>(
     }
     let id = task.id().clone();
     let link_row = link.clone();
-    let mut spoken = row_name(state, at, pending, &messages, &link.dates);
+    let mut spoken = link.name_of(state, at, pending, &messages);
     if link.editable {
         spoken = locked_name(spoken, &id, state, &link.locked, &messages);
     }
@@ -327,7 +365,7 @@ pub(super) fn tree<S: 'static>(
     let selection = kit.ext::<ChartTokens>().selection;
     let rows = frame.rows(state.rows().len()).filter_map(|number| {
         let &at = state.rows().get(number)?;
-        let id = state.plan().tasks()[at].id();
+        let id = state.drawn().tasks()[at].id();
         let mut line = tree_row(link, state, kit, (at, tree), pending(id))
             .row_index(number + 2)
             .a11y_selected(current == Some(number));
@@ -347,12 +385,17 @@ pub(super) fn tree<S: 'static>(
     )
 }
 
+/// The width of the place of the thumb.
+pub(super) fn thumb_width(kit: &Kit) -> f32 {
+    THUMB.max(measures(kit).target)
+}
+
 /// The thumb beside the axis, which a pointer drags to scroll; the keys scroll as they move.
 pub(super) fn thumb<S: 'static>(link: &Link<S>, state: &GanttState, kit: &Kit) -> El {
     let count = state.rows().len() as f64;
     let height = state.size()[1];
     let shown = f64::from(height / measures(kit).size.row);
-    let wide = THUMB.max(measures(kit).target);
+    let wide = thumb_width(kit);
     let room = col().w(wide).h_full().a11y_hidden();
     if height <= 0.0 || count <= shown {
         return room;

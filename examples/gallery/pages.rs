@@ -95,6 +95,8 @@ pub enum Page {
     Appointments,
     /// The bookings of rooms and people.
     Bookings,
+    /// Several projects, their scenarios and the people that they share.
+    Portfolio,
     /// Panels in tabs that the user arranges.
     Docking,
     /// The messages of an application, to read later.
@@ -302,6 +304,7 @@ const GROUPS: [Group; 6] = [
             Page::Exchange,
             Page::Appointments,
             Page::Bookings,
+            Page::Portfolio,
         ],
     },
 ];
@@ -369,6 +372,7 @@ impl Page {
             Page::Capacity => about("capacity", "Capacity", &glyphs::CLOCK, "How full the days, weeks and months of the Project workbench's people are."),
             Page::Appointments => about("appointments", "Appointments", &glyphs::CALENDAR, "Meetings by the hour, day by day or as a list, with those that repeat."),
             Page::Bookings => about("bookings", "Bookings", &glyphs::CLOCK, "Who and which room is taken when, without two bookings at once."),
+            Page::Portfolio => about("portfolio", "Portfolio", &glyphs::FOLDER_OPEN, "Three projects on one time axis, their scenarios side by side and the people that they share."),
             Page::Pivot => about("pivot", "Pivot table", &glyphs::FILE_TEXT, "5,000 orders totalled by the fields that you put on rows and columns."),
             Page::TaskList => about("task-list", "Task list", &glyphs::CHECK, "Tasks below their phases, with saved views, conditions and actions on many tasks."),
             Page::Budget => about("budget", "Budget", &glyphs::FILE_TEXT, "A plan to fill in cell by cell or block by block, with a chart of the chosen cells."),
@@ -468,6 +472,7 @@ impl Page {
             Page::Services => "Resources by state and use, with what needs help first.",
             Page::Appointments => "Appointments by the hour in a day or a week, a month, a year and an agenda, in any time zone, with rules for those that repeat.",
             Page::Bookings => "Rooms and people booked by the hour; a time that is taken is refused.",
+            Page::Portfolio => "Compares projects, their scenarios and the resources that they share.",
             Page::Start | Page::Overview | Page::Plot | Page::Video | Page::Standard(_) | Page::Planned(_) => return None,
         })
     }
@@ -501,6 +506,7 @@ impl Page {
                 | Page::Capacity
                 | Page::Appointments
                 | Page::Bookings
+                | Page::Portfolio
                 | Page::Pivot
                 | Page::ChartBuilder
                 | Page::Print

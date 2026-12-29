@@ -370,6 +370,7 @@ fn whole(state: &Gallery, cx: &mut Cx<Gallery>, k: &Kit, page: Page, room: f32) 
         Page::Board => super::board::page(state, k),
         Page::Network => super::network::page(state, k),
         Page::Capacity => super::workload::page(state, k),
+        Page::Portfolio => super::folio::page(state, k),
         Page::Pivot => super::pivot::page(state, k),
         Page::ChartBuilder => super::special::builder(state, k),
         Page::Conversation => super::conversation::page(state, k),

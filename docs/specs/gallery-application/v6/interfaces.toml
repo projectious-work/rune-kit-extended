@@ -184,10 +184,12 @@ id = "services"
 title = "Services"
 group = "data"
 shows = ["F-113"]
+[[page]]
 id = "markdown-editor"
 title = "Markdown editor"
 group = "data"
 shows = ["F-32"]
+[[page]]
 id = "export"
 title = "Export"
 group = "data"
@@ -257,6 +259,7 @@ id = "chart-builder"
 title = "Chart builder"
 group = "charts"
 shows = ["F-105"]
+[[page]]
 id = "maps"
 title = "Maps"
 group = "charts"
@@ -301,6 +304,7 @@ id = "exchange"
 title = "Project files"
 group = "planning"
 shows = ["F-98"]
+[[page]]
 id = "appointments"
 title = "Appointments"
 group = "planning"
@@ -310,6 +314,11 @@ id = "bookings"
 title = "Bookings"
 group = "planning"
 shows = ["F-88"]
+[[page]]
+id = "portfolio"
+title = "Portfolio"
+group = "planning"
+shows = ["F-41"]
 [[page]]
 id = "overview"
 title = "Build and computer"
@@ -414,8 +423,10 @@ sentence = "Levels, sources, search and the whole text of a line, while the newe
 [[adds]]
 page = "services"
 sentence = "Resources by state and use, with what needs help first."
+[[adds]]
 page = "markdown-editor"
 sentence = "A toolbar, keys and lists that continue, beside a preview that follows every change. The host saves the text and decides about links and pictures."
+[[adds]]
 page = "export"
 sentence = "Excel and CSV files with real numbers and dates, and charts as sharp pictures."
 [[adds]]
@@ -457,6 +468,7 @@ sentence = "Polar, ternary and Smith charts that can be read by keyboard and as 
 [[adds]]
 page = "chart-builder"
 sentence = "The user builds a chart from the columns of a table, without a formula."
+[[adds]]
 page = "maps"
 sentence = "Offline maps of countries or of own regions, with colored values, places and connections."
 [[adds]]
@@ -483,11 +495,15 @@ sentence = "How full the days, weeks and months of people and teams are."
 [[adds]]
 page = "exchange"
 sentence = "Reads and writes the files of Microsoft Project and says what a file or a plan cannot hold."
+[[adds]]
 page = "appointments"
 sentence = "Appointments by the hour in a day or a week, a month, a year and an agenda, in any time zone, with rules for those that repeat."
 [[adds]]
 page = "bookings"
 sentence = "Rooms and people booked by the hour; a time that is taken is refused."
+[[adds]]
+page = "portfolio"
+sentence = "Compares projects, their scenarios and the resources that they share."
 
 # --- Pages of Rune's standard components, below the part "Rune" and in this order (GAL-067). They are the standard pages of
 # the kitchen sink of rune-theme-projectious. The examples are identities of Rune's own gallery at the pinned revision; those
@@ -818,7 +834,7 @@ subpage = "the head with the example's name as title, and the example alone"
 requirements = ["GAL-059"]
 
 [fills_page]
-pages = ["workbench", "analytics", "project", "report", "docking", "notifications", "activity", "data-grid", "data-grid-remote", "pivot", "task-list", "budget", "documents", "planning", "roadmap", "calendar", "resources", "board", "network", "capacity", "appointments", "bookings", "conversation", "logs", "services", "chart-builder"]
+pages = ["workbench", "analytics", "project", "report", "docking", "notifications", "activity", "data-grid", "data-grid-remote", "pivot", "task-list", "budget", "documents", "planning", "roadmap", "calendar", "resources", "board", "network", "capacity", "portfolio", "appointments", "bookings", "conversation", "logs", "services", "chart-builder"]
 shows = "the head of every page (page_head), then the controls of the page, then the component with all the room that is left, and its settings in a column at the right"
 note = "plot has the same head and scrolls, so that its four plots keep their least height"
 requirements = ["GAL-059"]
@@ -984,6 +1000,7 @@ id = "districts"
 title = "Own regions"
 shows = "five districts of a made-up town, read from a GeoJSON text"
 does = "as the world"
+[[sample]]
 page = "export"
 id = "export-chart"
 title = "A chart"

@@ -1,7 +1,9 @@
 //! The pages of the group "Planning": a made-up project as a plan, a roadmap, a calendar and a resource view
-//! (`gantt-view@v1`, `gantt-editing@v1`, `planning-views@v1`). The gallery is the host: it accepts
+//! (`gantt-view@v2`, `gantt-editing@v2`, `planning-views@v1`). The gallery is the host: it accepts
 //! or refuses each change that the Gantt view proposes, shows the accepted plan in all four views
 //! and keeps the selected task when the view changes.
+
+use std::collections::HashSet;
 
 use super::pages::Page;
 use super::patterns::button;
@@ -9,10 +11,11 @@ use super::{Gallery, layout, space};
 use rune::{El, col, text};
 use rune_kit_extended::model::base::Id;
 use rune_kit_extended::model::plan::{
-    Assignment, Baseline, Dependency, DependencyKind, Plan, PlanChange, Planned, Resource, Task,
+    Assignment, Baseline, Constraint, ConstraintKind, Dependency, DependencyKind, Plan, PlanChange,
+    Planned, Resource, SlackRules, Task, TaskGroup, Timing,
 };
 use rune_kit_extended::model::time::{Date, WorkCalendar, Zone};
-use rune_kit_extended::rune_kit::{Kit, SegmentedControl};
+use rune_kit_extended::rune_kit::{Button, ControlSize, Kit, SegmentedControl};
 use rune_kit_extended::view::planning::{
     CalendarEvent, CalendarState, CalendarView, GanttEvent, GanttState, GanttView, PlanProposal,
     ResourceEvent, ResourceState, ResourceView, RoadmapEvent, RoadmapState, RoadmapView,
@@ -73,12 +76,19 @@ fn plan() -> Option<Plan> {
     let tasks = vec![
         Task::group(id("design"), "Design"),
         task("research", "Research", 0, 5, "design", 1.0)?,
-        task("sketches", "Sketches", 7, 12, "design", 0.6)?,
+        task("sketches", "Sketches", 7, 12, "design", 0.6)?.deadline(day(9)?),
         Task::milestone(id("approval"), "Approval", day(14)?).parent(id("design")),
         Task::group(id("build"), "Build"),
         task("interface", "Interface", 15, 26, "build", 0.3)?,
-        task("screens", "Screens", 17, 33, "build", 0.1)?,
-        task("manual", "Manual", 28, 38, "build", 0.0)?,
+        // The interface comes first for a week.
+        task("screens", "Screens", 17, 40, "build", 0.1)?.pauses([Timing::Days {
+            start: day(19)?,
+            end: day(23)?,
+        }]),
+        task("manual", "Manual", 28, 40, "build", 0.0)?.constraint(Constraint {
+            kind: ConstraintKind::StartNoEarlier,
+            date: day(28)?,
+        }),
         Task::milestone(id("release"), "Release", day(42)?),
     ];
     let link = |n: &str, from: &str, to: &str| Dependency::new(id(n), id(from), id(to));
@@ -140,12 +150,28 @@ fn work() -> Vec<Assignment> {
     ]
 }
 
+/// Every person with the tasks that they work on; a task of two stands with the first.
+fn by_person(plan: &Plan) -> Vec<TaskGroup> {
+    let mut taken = HashSet::new();
+    let group = |person: &Resource| {
+        let own = plan.assignments().iter();
+        let own = own.filter(|a| a.resource() == person.id());
+        let tasks: Vec<Id> = own
+            .map(|a| a.task().clone())
+            .filter(|task| taken.insert(task.clone()))
+            .collect();
+        TaskGroup::new(Id::new(format!("by-{}", person.id())), person.name(), tasks)
+    };
+    plan.resources().iter().map(group).collect()
+}
+
 impl Planning {
     pub fn new() -> Planning {
         let plan = plan().unwrap_or_default();
         let mut gantt = GanttState::new("gantt", plan.clone(), Zone::utc());
         gantt.set_calendar(Some(WorkCalendar::default()));
         gantt.set_baseline(baseline());
+        gantt.set_slack_rules(Some(SlackRules::default()));
         let mut resources = ResourceState::new("resources", plan.clone(), Zone::utc());
         // The weeks in which the over-allocation is.
         if let Some(monday) = day(14) {
@@ -235,6 +261,17 @@ impl Planning {
         }
     }
 
+    /// Groups the tasks by who works on them, or as the plan does. The plan stays the same.
+    fn by_person(&mut self) {
+        let groups = if self.gantt.groups().is_empty() {
+            by_person(self.gantt.plan())
+        } else {
+            Vec::new()
+        };
+        // Made from the plan itself, so its tasks are there.
+        let _ = self.gantt.set_groups(groups);
+    }
+
     /// Answers the oldest open proposal.
     fn decide(&mut self, accept: bool) {
         let Some(proposal) = self.gantt.proposals().first().cloned() else {
@@ -287,6 +324,8 @@ fn view(state: &Gallery, k: &Kit) -> El {
                 |g: &mut Gallery| &mut g.planning.gantt,
             )
             .editable(true)
+            .details(true)
+            .outline(true)
             .on_event(|g: &mut Gallery, event, _| g.planning.event(&event));
             if let Some(today) = today {
                 view = view.today(today);
@@ -365,6 +404,12 @@ fn tools(planning: &Planning, k: &Kit) -> Vec<El> {
     let mut parts = vec![
         text("Host:").font(k.ty.small).color(k.c.text_muted),
         control,
+        Button::new("Group by person")
+            .control_size(ControlSize::Small)
+            .pressed(!planning.gantt.groups().is_empty())
+            .on_press(|g: &mut Gallery| g.planning.by_person())
+            .build(k)
+            .key("planning/by-person"),
     ];
     if !planning.gantt.proposals().is_empty() {
         parts.push(button(k, "planning/yes", "Accept change", |g| {

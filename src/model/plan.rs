@@ -18,12 +18,15 @@ mod axis;
 mod baseline;
 mod capacity;
 mod critical;
+mod detail;
 mod edit;
 mod grips;
+mod group;
 mod layout;
 mod load;
 mod month;
 mod network;
+mod portfolio;
 mod resource;
 mod roadmap;
 mod schedule;
@@ -36,6 +39,8 @@ mod tests_baseline;
 mod tests_capacity;
 #[cfg(test)]
 mod tests_critical;
+#[cfg(test)]
+mod tests_detail;
 #[cfg(test)]
 mod tests_edit;
 #[cfg(test)]
@@ -52,8 +57,13 @@ pub use capacity::{
     Period,
 };
 pub use critical::{CriticalPath, SlackLevel, SlackRules, TaskSlack};
+pub use detail::{
+    Constraint, ConstraintKind, MOST_PAUSES, Parts, constraint_mark, days_late, deadline_mark,
+    detail_marks, is_off,
+};
 pub use edit::{Part, PlanChange, shift};
 pub use grips::{Grip, Grips};
+pub use group::TaskGroup;
 pub use layout::{Frame, Look, draw, ends, line_of};
 pub use load::{Bucket, Cause, Loads};
 #[cfg(test)]
@@ -62,6 +72,9 @@ pub use month::{DayItem, Segment, WeekLayout, lay_week, week_start};
 pub use network::{
     Critical, MOST_NETWORK_LINKS, MOST_NETWORK_TASKS, Network, NetworkFrame, NetworkLink,
     NetworkNode, NetworkStep,
+};
+pub use portfolio::{
+    Conflict, MOST_PROJECTS, Overview, Portfolio, Project, ProjectFigures, Scenario, end_shift,
 };
 pub use resource::{Assignment, Resource, Units};
 pub use roadmap::{Lane, Mark, RoadRow, default_lanes, pack};
@@ -99,6 +112,9 @@ pub struct Task {
     timing: Option<Timing>,
     milestone: bool,
     progress: f64,
+    deadline: Option<Date>,
+    constraint: Option<Constraint>,
+    pauses: Vec<Timing>,
 }
 
 impl Task {
@@ -110,6 +126,9 @@ impl Task {
             timing,
             milestone,
             progress: 0.0,
+            deadline: None,
+            constraint: None,
+            pauses: Vec::new(),
         }
     }
 
@@ -202,7 +221,7 @@ impl Task {
         if !(0.0..=1.0).contains(&self.progress) {
             return Err(ModelError::InvalidProgress { index });
         }
-        Ok(())
+        self.check_pauses(index)
     }
 }
 
@@ -291,6 +310,8 @@ pub struct Plan {
     places: HashMap<Id, usize>,
     parents: Vec<Option<usize>>,
     children: Vec<Vec<usize>>,
+    /// The place of each task among its siblings, from 0.
+    ranks: Vec<usize>,
     /// Depth first, roots and children in the order of the host.
     order: Vec<usize>,
     depths: Vec<usize>,
@@ -311,7 +332,8 @@ impl Plan {
     ///
     /// The first of: [`ModelError::DuplicateId`], [`ModelError::UnknownId`] (parents),
     /// [`ModelError::InvalidInterval`], [`ModelError::NonFinite`] or
-    /// [`ModelError::InvalidProgress`], [`ModelError::ParentCycle`], then for the dependencies
+    /// [`ModelError::InvalidProgress`], for its pauses [`ModelError::LimitExceeded`] or
+    /// [`ModelError::InvalidInterval`], [`ModelError::ParentCycle`], then for the dependencies
     /// [`ModelError::DuplicateId`], [`ModelError::UnknownId`], [`ModelError::InvalidLag`] and
     /// [`ModelError::DependencyCycle`].
     pub fn new(tasks: Vec<Task>, dependencies: Vec<Dependency>) -> Result<Plan, ModelError> {
@@ -333,6 +355,14 @@ impl Plan {
         for (child, parent) in parents.iter().enumerate() {
             if let Some(parent) = *parent {
                 children[parent].push(child);
+            }
+        }
+        let roots = parents.iter().enumerate().filter(|(_, p)| p.is_none());
+        let roots: Vec<usize> = roots.map(|(at, _)| at).collect();
+        let mut ranks = vec![0; tasks.len()];
+        for siblings in children.iter().chain([&roots]) {
+            for (rank, &at) in siblings.iter().enumerate() {
+                ranks[at] = rank;
             }
         }
         let (order, depths) = depth_first(&parents, &children);
@@ -367,6 +397,7 @@ impl Plan {
             places,
             parents,
             children,
+            ranks,
             order,
             depths,
             links,
@@ -404,6 +435,11 @@ impl Plan {
     /// The positions of the children of the task at a position.
     pub fn children_of(&self, task: usize) -> &[usize] {
         self.children.get(task).map_or(&[], Vec::as_slice)
+    }
+
+    /// The place of a task among its siblings, from 0.
+    fn rank_of(&self, task: usize) -> usize {
+        self.ranks.get(task).copied().unwrap_or(0)
     }
 
     /// The positions of all tasks, depth first.

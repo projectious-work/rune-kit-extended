@@ -73,6 +73,13 @@ pub struct Line {
     pub members: Vec<usize>,
 }
 
+impl Line {
+    /// Whether it is a group of the rules.
+    pub fn is_group(&self) -> bool {
+        matches!(self.key, LineKey::Group(_))
+    }
+}
+
 /// The length of a column of time.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Period {

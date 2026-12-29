@@ -4,9 +4,10 @@
 use std::collections::BTreeSet;
 
 use super::edit::{Draft, Grab, Notice, PlanProposal};
-use crate::model::base::Id;
-use crate::model::plan::{Baseline, Plan, Scheduled};
-use crate::model::plot::{Axis, IntervalItem, Layer, PlotInput, PlotState, Viewport, Window};
+use super::slack::Shown;
+use crate::model::base::{Id, ModelError};
+use crate::model::plan::{Baseline, Plan, Scheduled, TaskGroup};
+use crate::model::plot::{Axis, IntervalItem, Layer, PlotInput, PlotState, Span, Viewport, Window};
 use crate::model::time::{DAY_MS, Unit, WorkCalendar, Zone};
 use crate::view::tokens::Density;
 
@@ -77,6 +78,8 @@ pub enum GanttEvent {
     Zoomed(Zoom),
     /// The user showed or hid the baseline.
     BaselineShown(bool),
+    /// The user showed or hid the critical path.
+    CriticalShown(bool),
     /// Another part of the time or of the rows is shown.
     ViewportChanged(Viewport),
     /// The user asked for a task, with Enter.
@@ -89,9 +92,15 @@ pub enum GanttEvent {
 #[derive(Clone, Debug)]
 pub struct GanttState {
     pub(super) key: String,
+    /// The plan of the host.
     plan: Plan,
+    /// The same plan by groups, while the host gives some that fit it.
+    grouped: Option<Plan>,
+    groups: Vec<TaskGroup>,
     zone: Zone,
+    /// The times and the pauses of the tasks as they are drawn.
     schedule: Vec<Scheduled>,
+    pauses: Vec<Vec<Span>>,
     folded: BTreeSet<Id>,
     /// The position of the task of each shown row, and the row of each task.
     rows: Vec<usize>,
@@ -101,6 +110,8 @@ pub struct GanttState {
     plot: PlotState,
     /// The size of the axis, zero until it is laid out.
     size: [f32; 2],
+    /// The width of the whole view, zero until it is laid out.
+    pub(super) wide: f32,
     /// The height of a row, of the `Kit` that the view was built with last.
     pub(super) row: f32,
     /// Whether the shown time was chosen, so that the first layout leaves it.
@@ -110,6 +121,8 @@ pub struct GanttState {
     /// The planned time of each task; empty without a baseline.
     planned: Vec<Option<Scheduled>>,
     baseline_hidden: bool,
+    /// The critical path of the plan, while the host gives rules for it.
+    pub(super) slack: Option<Shown>,
     /// Whether the running drag moved anything; `None` without a drag.
     pub(super) dragged: Option<bool>,
     /// What was shown when the thumb was taken.
@@ -141,7 +154,10 @@ impl GanttState {
         let mut state = GanttState {
             key: key.into(),
             schedule: plan.schedule(&zone),
+            pauses: plan.pauses(&zone),
             plan,
+            grouped: None,
+            groups: Vec::new(),
             zone,
             folded: BTreeSet::new(),
             rows: Vec::new(),
@@ -150,12 +166,14 @@ impl GanttState {
             zoom: Zoom::default(),
             plot,
             size: [0.0, 0.0],
+            wide: 0.0,
             row: Density::default().row(),
             placed: false,
             calendar: None,
             baseline: None,
             planned: Vec::new(),
             baseline_hidden: false,
+            slack: None,
             dragged: None,
             thumb_from: None,
             draft: None,
@@ -172,18 +190,76 @@ impl GanttState {
     /// Shows another plan. Folded tasks, the current row and the shown part stay where the tasks
     /// still exist.
     pub fn set_plan(&mut self, plan: Plan) {
-        self.schedule = plan.schedule(&self.zone);
         self.plan = plan;
+        // Groups that the new plan does not allow, as one named like a new task, are not shown.
+        self.grouped = self.by_groups().unwrap_or(None);
+        self.redraw();
+    }
+
+    /// Shows the tasks under these groups instead of under their parents, such as by team; none
+    /// for the tree of the plan. The groups stay for the next plans. Changes are still proposed
+    /// for the plan of the host, and a group itself cannot be changed.
+    ///
+    /// # Errors
+    ///
+    /// Those of [`Plan::grouped`]; then nothing changes.
+    pub fn set_groups(&mut self, groups: Vec<TaskGroup>) -> Result<(), ModelError> {
+        let before = std::mem::replace(&mut self.groups, groups);
+        match self.by_groups() {
+            Ok(grouped) => {
+                self.grouped = grouped;
+                self.redraw();
+                Ok(())
+            }
+            Err(error) => {
+                self.groups = before;
+                Err(error)
+            }
+        }
+    }
+
+    /// The groups that the host set, which are shown while they fit the plan.
+    pub fn groups(&self) -> &[TaskGroup] {
+        &self.groups
+    }
+
+    fn by_groups(&self) -> Result<Option<Plan>, ModelError> {
+        if self.groups.is_empty() {
+            return Ok(None);
+        }
+        self.plan.grouped(&self.groups).map(Some)
+    }
+
+    /// Follows another plan or other groups.
+    fn redraw(&mut self) {
+        self.schedule = self.drawn().schedule(&self.zone);
+        self.pauses = self.drawn().pauses(&self.zone);
         self.place_baseline();
-        let plan = &self.plan;
+        self.find_slack();
+        let plan = self.grouped.as_ref().unwrap_or(&self.plan);
+        // What is folded in the plan of the host stays so while groups are shown instead.
+        let own = &self.plan;
         self.folded.retain(|id| {
-            plan.position(id)
-                .is_some_and(|at| !plan.children_of(at).is_empty())
+            [plan, own].into_iter().any(|plan| {
+                plan.position(id)
+                    .is_some_and(|at| !plan.children_of(at).is_empty())
+            })
         });
         self.current = self.current.take().filter(|id| plan.task(id).is_some());
         self.reconcile();
         self.refresh();
+        self.show_current();
         self.scroll_to(self.left(), self.top());
+    }
+
+    /// Hands a current task that is hidden on to the folded one above it.
+    fn show_current(&mut self) {
+        let plan = self.drawn();
+        let mut at = self.current.as_ref().and_then(|id| plan.position(id));
+        while let Some(task) = at.filter(|&task| self.row_of[task].is_none()) {
+            at = plan.parent_of(task);
+        }
+        self.current = at.map(|at| plan.tasks()[at].id().clone());
     }
 
     /// Compares the plan with this baseline, or with none. Whether it is shown stays as the user
@@ -225,12 +301,22 @@ impl GanttState {
 
     fn place_baseline(&mut self) {
         let baseline = self.baseline.as_ref();
-        self.planned = baseline.map_or_else(Vec::new, |b| b.schedule(&self.plan, &self.zone));
+        self.planned = baseline.map_or_else(Vec::new, |b| b.schedule(self.drawn(), &self.zone));
     }
 
-    /// The plan.
+    /// The plan of the host, also while its tasks are shown by groups.
     pub fn plan(&self) -> &Plan {
         &self.plan
+    }
+
+    /// The plan as it is drawn: that of the host, or its tasks under the groups.
+    pub(super) fn drawn(&self) -> &Plan {
+        self.grouped.as_ref().unwrap_or(&self.plan)
+    }
+
+    /// The pauses of the drawn tasks, by their position.
+    pub(super) fn pauses(&self) -> &[Vec<Span>] {
+        &self.pauses
     }
 
     /// The time zone of the view.
@@ -253,9 +339,9 @@ impl GanttState {
     /// folded one.
     pub fn set_folded(&mut self, task: &Id, folded: bool) -> bool {
         let parts = self
-            .plan
+            .drawn()
             .position(task)
-            .is_some_and(|at| !self.plan.children_of(at).is_empty());
+            .is_some_and(|at| !self.drawn().children_of(at).is_empty());
         if !parts || folded == self.is_folded(task) {
             return false;
         }
@@ -296,15 +382,16 @@ impl GanttState {
     }
 
     /// Unfolds the tasks above this one, makes it current and shows its row and the start of its
-    /// bar. Returns `false` for an unknown task.
+    /// bar. Returns `false` for a task that is unknown or that the groups leave out.
     pub fn go_to(&mut self, task: &Id) -> bool {
-        let Some(at) = self.plan.position(task) else {
+        let Some(at) = self.drawn().position(task) else {
             return false;
         };
-        let mut above = self.plan.parent_of(at);
+        let mut above = self.drawn().parent_of(at);
         while let Some(parent) = above {
-            self.folded.remove(self.plan.tasks()[parent].id());
-            above = self.plan.parent_of(parent);
+            let id = self.drawn().tasks()[parent].id().clone();
+            self.folded.remove(&id);
+            above = self.drawn().parent_of(parent);
         }
         self.refresh();
         self.current = Some(task.clone());
@@ -323,7 +410,7 @@ impl GanttState {
 
     /// The tasks of the shown rows, from the top.
     pub fn shown(&self) -> impl Iterator<Item = &Id> {
-        self.rows.iter().map(|&at| self.plan.tasks()[at].id())
+        self.rows.iter().map(|&at| self.drawn().tasks()[at].id())
     }
 
     /// Shades the non-working days of this calendar, or none.
@@ -353,7 +440,7 @@ impl GanttState {
     }
 
     pub(super) fn current_row(&self) -> Option<usize> {
-        let at = self.plan.position(self.current.as_ref()?)?;
+        let at = self.drawn().position(self.current.as_ref()?)?;
         self.row_of.get(at).copied().flatten()
     }
 
@@ -378,7 +465,7 @@ impl GanttState {
         let Some(&at) = self.rows.get(row) else {
             return false;
         };
-        let id = self.plan.tasks()[at].id();
+        let id = self.drawn().tasks()[at].id();
         if self.current.as_ref() == Some(id) {
             return false;
         }
@@ -469,14 +556,15 @@ impl GanttState {
     /// Finds the shown rows again and gives their bars to the engine.
     fn refresh(&mut self) {
         self.rows.clear();
-        self.row_of = vec![None; self.plan.tasks().len()];
+        self.row_of = vec![None; self.drawn().tasks().len()];
         let mut hidden_below = usize::MAX;
-        for &at in self.plan.order() {
-            let depth = self.plan.depth_of(at);
+        let order = self.drawn().order().to_vec();
+        for at in order {
+            let depth = self.drawn().depth_of(at);
             if depth > hidden_below {
                 continue;
             }
-            let folded = self.folded.contains(self.plan.tasks()[at].id());
+            let folded = self.folded.contains(self.drawn().tasks()[at].id());
             hidden_below = if folded { depth } else { usize::MAX };
             self.row_of[at] = Some(self.rows.len());
             self.rows.push(at);
@@ -489,7 +577,7 @@ impl GanttState {
             .zip(&self.rows)
             .filter_map(|(row, &at)| {
                 let span = self.schedule.get(at)?.span?;
-                let id = self.plan.tasks()[at].id().clone();
+                let id = self.drawn().tasks()[at].id().clone();
                 Some(IntervalItem { id, row, span })
             })
             .collect();

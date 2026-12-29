@@ -280,6 +280,7 @@ impl Sheet<'_> {
             };
             self.calendar(flow, &frame, day);
             let none = BTreeSet::new();
+            let pauses = self.print.plan.pauses(&self.print.zone);
             let look = Look {
                 grid: units(day)[0],
                 first_day: self.words.first_day,
@@ -287,6 +288,9 @@ impl Sheet<'_> {
                 today: self.print.today,
                 current: None,
                 pending: &none,
+                critical: None,
+                latest: &[],
+                pauses: &pauses,
             };
             let plan = &self.print.plan;
             flow.put(Piece::Shapes {

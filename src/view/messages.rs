@@ -50,6 +50,20 @@ pub use export::PrintMessages;
 mod schedule;
 #[cfg(feature = "scheduling")]
 pub use schedule::ScheduleMessages;
+#[cfg(feature = "patterns")]
+mod board;
+#[cfg(feature = "planning")]
+mod planning;
+#[cfg(feature = "planning")]
+mod portfolio;
+#[cfg(feature = "patterns")]
+mod texts;
+#[cfg(feature = "patterns")]
+pub use board::SwimlaneMessages;
+#[cfg(feature = "planning")]
+pub use planning::GanttDetailMessages;
+#[cfg(feature = "planning")]
+pub use portfolio::PortfolioMessages;
 #[cfg(feature = "workbench")]
 mod workbench;
 
