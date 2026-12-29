@@ -1,8 +1,8 @@
 # 0009. This crate knows the projectious.work theme, not the reverse
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-25
-- **Deciders:** owner; the direction was decided on 2026-12-25, the record waits for approval
+- **Deciders:** owner; direction decided on 2026-12-25, record approved on 2026-12-29
 
 ## Context
 
