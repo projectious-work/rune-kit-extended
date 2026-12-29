@@ -3,7 +3,7 @@
 ## In short
 
 When something on the screen comes, goes or moves, a short movement can show where. This part gives four such movements that every
-component can use, all with the same speed.
+new component uses, all with the same speed.
 
 ## What changes
 
@@ -16,7 +16,9 @@ component can use, all with the same speed.
 
 ## What it looks like
 
-A movement cannot be shown in a still picture. The example "Movements" on the gallery page
+![The example Movements: buttons, three steps and their details](design/example.png)
+
+A still picture shows only where the movements start. The example "Movements" on the gallery page
 "States and notices" shows them.
 
 ## What you decide

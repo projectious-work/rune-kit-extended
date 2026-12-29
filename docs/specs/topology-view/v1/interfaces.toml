@@ -12,7 +12,7 @@ topology = "Topology::new(Vec<SystemGroup>, Vec<System>, Vec<Connection>) -> Res
 arranged = "Topology::arranged(closed: &[bool], shown: &[bool], BoxSizes) -> Result<Boxes, ModelError>; Boxes: boxes() -> &[(usize, [f32; 4])], lines() -> &[BoxLine], size()"
 
 [errors]
-codes = ["duplicate_id", "unknown_reference", "cycle", "invalid_domain", "limit_exceeded"]
+codes = ["duplicate_id", "unknown_id", "dependency_cycle", "non_finite", "invalid_domain", "limit_exceeded"]
 
 [limits]
 systems = "MOST_SYSTEMS = 2_000"

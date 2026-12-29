@@ -7,7 +7,7 @@
 use rune_kit_extended::rune::{Cx, El, Env, Key, KeyEvent, Mods, Runtime, col, el, text};
 use rune_kit_extended::rune_kit::{Button, Kit};
 use rune_kit_extended::view::patterns::Motion;
-use rune_kit_extended::view::tokens::Design;
+use rune_kit_extended::view::tokens::{Density, Design};
 
 const STEP: f64 = 1.0 / 60.0;
 
@@ -52,7 +52,8 @@ fn view(app: &App, _: &mut Cx<App>) -> El {
 fn run(kit: Kit, open: bool, reduced: bool) -> Runtime<App> {
     let app = App {
         kit,
-        notice: false,
+        // A window that starts open holds the notice from its first frame too.
+        notice: open,
         open,
         order: vec!["a", "b", "c"],
         content: "one",
@@ -197,6 +198,9 @@ fn mot002_006_the_theme_sets_the_speed_and_nothing_moves_by_itself() {
     design.motion.standard = 0.05;
     design.motion.expand = 0.05;
     let mut rt = run(kit.with_ext(design), true, false);
+    let (place, full) = rt.presented("notice").unwrap();
+    let rest = track(&mut rt, "notice", 1);
+    assert!(full > 0.99 && rest.iter().all(|y| (y - place[1]).abs() < 0.01));
     let still = track(&mut rt, "details", 3);
     assert!(
         still.iter().all(|h| (h - still[0]).abs() < 0.01),
@@ -204,6 +208,31 @@ fn mot002_006_the_theme_sets_the_speed_and_nothing_moves_by_itself() {
     );
     let closing = change(&mut rt, "details", 3, |a| a.open = false);
     assert!(closing[5..].iter().all(|h| *h < 0.5), "{closing:?}");
+}
+
+#[test]
+fn mot002_the_density_sets_the_way_and_page_is_the_longest() {
+    let start = |density| {
+        let kit = Kit::neutral(false);
+        let design = kit.ext::<Design>().into_owned().with_density(density);
+        let mut rt = run(kit.with_ext(design), false, false);
+        let places = change(&mut rt, "notice", 1, |a| a.notice = true);
+        places[0] - places.last().unwrap()
+    };
+    let (tight, wide) = (start(Density::Compact), start(Density::Comfortable));
+    assert!(wide > tight + 0.5 && tight > 0.5, "{tight} {wide}");
+
+    let kit = Kit::neutral(false);
+    let mut design = kit.ext::<Design>().into_owned();
+    design.motion.expand = 5.0;
+    design.motion.page = 0.1;
+    let mut rt = run(kit.with_ext(design), false, false);
+    let opening = change(&mut rt, "details", 3, |a| a.open = true);
+    let full = *opening.last().unwrap();
+    assert!(
+        full > 60.0 && between(&opening[8..], 0.0, full) == 0,
+        "{opening:?}"
+    );
 }
 
 #[test]

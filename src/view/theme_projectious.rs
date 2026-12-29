@@ -2,8 +2,8 @@
 //! the theming of Rune (`projectious-theme@v1`).
 //!
 //! The theme itself depends on Rune only and knows nothing of this library. Here its published numbers
-//! fill [`Design`], [`ChartTokens`](crate::view::tokens::ChartTokens) and
-//! [`PlanningTokens`](crate::view::tokens::PlanningTokens). The colors of grids, patterns, documents and
+//! fill [`Design`], [`ChartTokens`] and
+//! [`PlanningTokens`]. The colors of grids, patterns, documents and
 //! diagrams need no values: they derive from the theme's `Kit`.
 //!
 //! The host keeps the choice of the appearance, and registers [`FONTS`] and [`FAMILIES`] itself:

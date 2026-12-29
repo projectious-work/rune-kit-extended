@@ -6,11 +6,11 @@ feature = "node-editor"
 [model_graph]
 item = "TreeItem::new(id, name): below(parent id), detail(text), id(), parent(), name(), second_line()"
 tree = "Tree::new(Vec<TreeItem>) -> Result<_, ModelError>; items(), position(&Id), parent(at), children(at), roots(), level(at), below(at) -> usize"
-arranged = "Tree::arranged(..) -> Result<TreePlaces, ModelError> for a direction, a size of the cards, the gaps and what is closed; TreePlaces: cards() -> &[(usize, [f32; 2])], size()"
+arranged = "Tree::arranged(folded: impl Fn(usize) -> bool, Direction, card: [f32; 2], gap: [f32; 2]) -> TreePlaces: cards() -> &[(usize, [f32; 2])], size()"
 direction = "Direction of network-layouts@v1"
 
 [errors]
-codes = ["duplicate_id", "unknown_reference", "cycle", "invalid_domain", "limit_exceeded"]
+codes = ["duplicate_id", "unknown_id", "dependency_cycle", "non_finite", "invalid_domain", "limit_exceeded"]
 
 [limits]
 items = "MOST_TREE_ITEMS = 10_000"

@@ -85,8 +85,26 @@ impl Default for DashboardLayout {
     }
 }
 
+impl From<PanelAxis> for DockAxis {
+    fn from(axis: PanelAxis) -> DockAxis {
+        match axis {
+            PanelAxis::Horizontal => DockAxis::Horizontal,
+            PanelAxis::Vertical => DockAxis::Vertical,
+        }
+    }
+}
+
+impl From<DockAxis> for PanelAxis {
+    fn from(axis: DockAxis) -> PanelAxis {
+        match axis {
+            DockAxis::Horizontal => PanelAxis::Horizontal,
+            DockAxis::Vertical => PanelAxis::Vertical,
+        }
+    }
+}
+
 impl PanelSide {
-    fn edge(self) -> DockEdge {
+    pub(super) fn edge(self) -> DockEdge {
         match self {
             PanelSide::Left => DockEdge::Left,
             PanelSide::Right => DockEdge::Right,
@@ -126,10 +144,7 @@ impl DashboardNode {
                 first,
                 second,
             } => DockNode::Split {
-                axis: match axis {
-                    PanelAxis::Horizontal => DockAxis::Horizontal,
-                    PanelAxis::Vertical => DockAxis::Vertical,
-                },
+                axis: (*axis).into(),
                 ratio: *ratio,
                 first: Box::new(first.to_dock()),
                 second: Box::new(second.to_dock()),
@@ -146,10 +161,7 @@ impl DashboardNode {
                 first,
                 second,
             } => DashboardNode::Split {
-                axis: match axis {
-                    DockAxis::Horizontal => PanelAxis::Horizontal,
-                    DockAxis::Vertical => PanelAxis::Vertical,
-                },
+                axis: (*axis).into(),
                 ratio: *ratio,
                 first: Box::new(DashboardNode::from_dock(first)),
                 second: Box::new(DashboardNode::from_dock(second)),

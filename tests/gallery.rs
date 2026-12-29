@@ -289,7 +289,7 @@ fn gal064_separate_controls_stand_apart_on_every_page() {
     let mut close = Vec::new();
     let mut measured = 0;
     // High, so that nothing is left below the window, and narrow, so that rows wrap.
-    for size in [(1200, 3000), (700, 1600)] {
+    for size in [(1200, 6000), (700, 1600)] {
         each_page(size, |page, rt| {
             if matches!(page, Page::Standard(_)) {
                 return; // Copies with the distances of their source.
@@ -600,7 +600,8 @@ fn the_keyboard_reaches_every_page_and_changes_the_appearance() {
     tab_to(&mut rt, "nav%2Fstart");
     // Down walks the lines, the examples of the open page among them.
     for (at, page) in PAGES.iter().enumerate().skip(1) {
-        if at % WALK == 0 {
+        // The way through the lines of the navigation is longer than one from page to page.
+        if at % (WALK / 2) == 0 {
             // A new run goes on where the last one stopped.
             let before = PAGES[at - 1];
             rt = run(false);
@@ -1081,9 +1082,10 @@ fn a_property_change_can_be_undone_after_another_part_is_selected() {
     assert_eq!(shown_text(&rt, "pat/inspector-said"), "Last change undone");
     assert!(rt.find("pat/inspector-undo").is_none());
     click(&mut rt, "pat/parts/title");
-    assert!(tree(&rt).contains("180"), "the width is back");
+    let width = r#""value":"180""#;
+    assert!(tree(&rt).contains(width), "the width is back");
     click(&mut rt, "pat/parts/none");
-    assert!(!tree(&rt).contains("180"));
+    assert!(!tree(&rt).contains(width));
 }
 
 #[test]
@@ -1415,11 +1417,10 @@ fn the_start_page_leads_to_every_page_by_its_tile() {
     assert_eq!(rt.state.page().id(), "start");
 }
 
-/// `adds` of the interface catalog: the marked pages with their sentences. Version 5 lists pages that
-/// other changes bring; the last of them moves this to version 5.
+/// `adds` of the interface catalog: the marked pages with their sentences.
 #[allow(clippy::disallowed_methods)]
 fn catalog_of_the_mark() -> Vec<(String, String)> {
-    let path = "docs/specs/gallery-application/v5/interfaces.toml";
+    let path = "docs/specs/gallery-application/v6/interfaces.toml";
     let text = std::fs::read_to_string(path).unwrap();
     let quoted = |line: &str| line.split('"').nth(1).unwrap().to_owned();
     let entries = text.split("[[adds]]\n").skip(1).map(|entry| {
@@ -1437,9 +1438,6 @@ fn gal072_the_pages_of_this_library_are_marked_as_the_catalog_says_and_no_other(
         .iter()
         .filter_map(|p| Some((p.id().to_owned(), p.adds()?.to_owned())))
         .collect();
-    // The catalog also names pages that other changes build.
-    let built = |id: &str| PAGES.iter().any(|p| p.id() == id);
-    let listed: Vec<_> = listed.into_iter().filter(|(id, _)| built(id)).collect();
     assert_eq!(marked, listed);
     for dark in [false, true] {
         let mut rt = run_at(dark, (1200, 6000));

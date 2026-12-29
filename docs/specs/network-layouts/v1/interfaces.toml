@@ -14,7 +14,7 @@ network = "Network::new(Vec<NetworkNode>, &[(Id, Id)], Arrangement) -> Result<_,
 network_work = "NetworkWork: advance(steps) -> bool, finish() -> Network"
 
 [errors]
-codes = ["duplicate_id", "unknown_reference", "invalid_domain", "limit_exceeded"]
+codes = ["duplicate_id", "unknown_id", "non_finite", "invalid_domain", "limit_exceeded"]
 
 [limits]
 nodes = "MOST_ARRANGED_NODES = 10_000"

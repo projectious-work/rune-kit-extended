@@ -9,7 +9,7 @@ kind = "FlowKind::new(id, name, Vec<FlowPort>): id(), name(), ports(), port(&Id)
 node = "FlowNode::new(id, kind id, name, [f32; 2]): id(), kind(), name(), at()"
 link = "FlowLink::new(id, from: PortRef, to: PortRef): id(), from(), to(); PortRef::new(node id, port id) { node, port }"
 flow = "Flow::new(Vec<FlowKind>) -> Result<_, ModelError>: circles(bool), allows_circles(), kinds(), nodes(), links(), node(&Id), link(&Id), kind_of(&FlowNode), port(&PortRef), links_at(&PortRef), can_link(a, b) -> Result<[PortRef; 2], FlowError>, apply(&FlowChange) -> Result<FlowChange, FlowError>"
-proposals = "Flow::added(kind, at) -> Option<FlowChange>, linked(a, b) -> Result<FlowChange, FlowError>, copied(&[Id], by) -> FlowChange, arranged(..) -> FlowChange or an error"
+proposals = "Flow::added(kind, at) -> Option<FlowChange>, linked(a, b) -> Result<FlowChange, FlowError>, copied(&[Id], by) -> FlowChange, arranged(size: impl Fn(&FlowNode) -> [f32; 2], gap) -> Result<Option<FlowChange>, ModelError>"
 change = "FlowChange::{Add { nodes, links }, Remove { nodes, links }, Move(Vec<(Id, [f32; 2])>), Rename { id, name }}"
 history = "FlowHistory::new(Flow): flow(), apply(&FlowChange) -> Result<(), FlowError>, can_undo(), can_redo(), undo() -> bool, redo() -> bool; keeps 200 steps"
 

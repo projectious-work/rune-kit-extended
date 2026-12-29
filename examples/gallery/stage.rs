@@ -374,6 +374,7 @@ fn whole(state: &Gallery, cx: &mut Cx<Gallery>, k: &Kit, page: Page) -> El {
         Page::Networks | Page::Hierarchy | Page::Topology | Page::NodeEditor => {
             super::graphs::page(state, k, page)
         }
+        Page::Docking => super::docking::page(state, k),
         _ => super::planning::page(state, k),
     }
 }
