@@ -176,12 +176,11 @@ fn window(start: f64, end: f64) -> Result<Window, ModelError> {
     Window::new(start, end)
 }
 
-/// The window around the values with a margin, and a wider one below for the labels of the
-/// horizontal axis, which the surface draws inside the plot.
+/// The window around the values with a margin.
 fn around(values: impl Iterator<Item = f64>) -> Result<Window, ModelError> {
     let (low, high) = values.fold((f64::MAX, f64::MIN), |(l, h), v| (l.min(v), h.max(v)));
     let margin = (high - low) * 0.05;
-    window(low - 3.0 * margin, high + margin)
+    window(low - margin, high + margin)
 }
 
 fn plot(x: Axis, y: Axis, full: Viewport, layers: Vec<Layer>) -> Result<Plot, ModelError> {
@@ -203,13 +202,13 @@ fn mixed() -> Result<Plot, ModelError> {
     let last = line.last().map_or(1.0, |s| s.x);
     let full = Viewport {
         x: window(first - day, last + day)?,
-        y: window(-12.0, 106.0)?,
+        y: window(0.0, 106.0)?,
     };
     let layers = vec![
         Layer::line(Id::new("line"), line.into())?,
         // The last layer is hit first. A line is hit at any height, so it comes first here, and
         // the pointer can be on a bar and on a point.
-        Layer::bars(Id::new(BARS_LAYER), bars.into(), day * 0.6)?,
+        Layer::bars(Id::new(BARS_LAYER), bars.into(), day * 0.5)?,
         Layer::scatter(Id::new("points"), points.into())?,
     ];
     plot(Axis::Time, Axis::Linear, full, layers)

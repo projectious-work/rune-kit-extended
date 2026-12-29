@@ -18,7 +18,7 @@ use rune::render::cpu_boot::{CpuPainter, Scene as Picture, Target, attach_text};
 use rune::{Cx, El, Env, Key, KeyEvent, Mods, Runtime, el};
 use rune_kit_extended::model::plot::PlotInput;
 use rune_kit_extended::rune_kit::Kit;
-use rune_kit_extended::view::tokens::{Density, Design};
+use rune_kit_extended::view::tokens::{ChartTokens, Density, Design};
 use serde_json::Value;
 
 const SIZE: (u32, u32) = (1200, 800);
@@ -653,7 +653,7 @@ fn the_buttons_move_the_plots_and_the_appearance_keeps_them() {
 fn bar(rt: &Runtime<Gallery>) -> ((f32, f32), f32) {
     let plot = &rt.state.plots().get(Scene::Gantt).unwrap().state;
     let (width, height) = plot.scene().size();
-    let centre = rt.find("plot/gantt").unwrap();
+    let centre = rt.find("plot/gantt/area").unwrap();
     let left = centre.0 - width / 2.0;
     let top = centre.1 - height / 2.0;
     let day = width * (86_400_000.0 / (plot.viewport().x.end() - plot.viewport().x.start())) as f32;
@@ -1197,6 +1197,84 @@ fn a_command_of_the_palette_changes_the_page() {
     assert!(rt.find("pat/palette/search").is_some());
 }
 
+#[test]
+fn gal063_the_lines_of_the_charts_are_as_quiet_as_the_others() {
+    for appearance in Appearance::ALL {
+        let kit = appearance.kit();
+        let quiet = kit.c.border_muted;
+        let quiet = quiet.alpha(quiet.a * 0.5);
+        let grid = kit.ext::<ChartTokens>().grid_line;
+        assert_eq!(grid.hex(), quiet.hex(), "{}", appearance.id());
+    }
+}
+
+/// The left and right edge of an element.
+fn edges(rt: &Runtime<Gallery>, key: &str) -> (f32, f32) {
+    let all = rt.elements();
+    let found = all.iter().find(|e| e.key.as_deref() == Some(key));
+    let rect = found.unwrap_or_else(|| panic!("{key} is not shown")).rect;
+    (rect[0], rect[0] + rect[2])
+}
+
+#[test]
+fn gal080_gal081_every_page_has_the_same_head_at_the_same_edge() {
+    for size in [(1200, 800), (1600, 1000), (700, 800)] {
+        let mut left = None;
+        for (at, pages) in PAGES.chunks(WALK).enumerate() {
+            let mut rt = run_at(false, size);
+            for &page in pages {
+                rt.state.set_page(page);
+                rt.invalidate();
+                settle(&mut rt);
+                let title = rt.find("page-title").unwrap().1;
+                let place = (edges(&rt, "head").0, title);
+                assert_eq!(*left.get_or_insert(place), place, "{} {at}", page.id());
+                let steps = rt.find("head-next").is_some() && rt.find("head-previous").is_some();
+                assert_eq!(steps, page != Page::Start, "{}", page.id());
+            }
+        }
+    }
+}
+
+#[test]
+fn gal082_what_happened_last_stands_at_the_end_of_the_controls() {
+    for (page, last, control) in [
+        (Page::Customers, "workbench/said", "workbench/tools"),
+        (Page::Analytics, "analytics/caption", "analytics/redo"),
+        (Page::Project, "project/said", "project/redo"),
+        (Page::DataGrid, "orders/said", "orders/group"),
+        (Page::RemoteGrid, "remote/said", "remote/paid"),
+        (Page::Planning, "planning/said", "planning/answer"),
+    ] {
+        let mut rt = run(false);
+        shows(&mut rt, page);
+        let (said, control) = (edges(&rt, last), edges(&rt, control));
+        assert!(said.0 >= control.1, "{}: {said:?} {control:?}", page.id());
+    }
+}
+
+#[test]
+fn gal083_the_tables_show_every_column() {
+    for page in [Page::DataGrid, Page::RemoteGrid] {
+        let mut rt = run(false);
+        shows(&mut rt, page);
+        let side = edges(&rt, "grid-side").0;
+        let all = rt.elements();
+        let paid = all
+            .iter()
+            .filter(|e| matches!(e.text.as_deref(), Some("Paid")))
+            .map(|e| (e.rect[0], e.rect[0] + e.rect[2]))
+            .find(|&(left, _)| left < side)
+            .unwrap();
+        assert!(paid.1 < side, "{paid:?} {side}");
+        let cells = all
+            .iter()
+            .filter(|e| e.rect[0] < side && matches!(e.text.as_deref(), Some("false")))
+            .map(|e| e.rect[0] + e.rect[2]);
+        assert!(cells.fold(0.0, f32::max) < side, "{}", page.id());
+    }
+}
+
 /// Pictures of the start page, every page, an example alone and the palette, at the usual size
 /// and in a narrow window.
 #[test]
@@ -1257,8 +1335,9 @@ fn the_start_page_leads_to_every_page_by_its_tile() {
     assert_eq!(rt.state.page().id(), "start");
 }
 
-/// `adds` of the interface catalog: the marked pages with their sentences.
-#[allow(clippy::disallowed_methods)] // A test may read the specification.
+/// `adds` of the interface catalog: the marked pages with their sentences. Version 5 lists pages that
+/// other changes bring; the last of them moves this to version 5.
+#[allow(clippy::disallowed_methods)]
 fn catalog_of_the_mark() -> Vec<(String, String)> {
     let path = "docs/specs/gallery-application/v5/interfaces.toml";
     let text = std::fs::read_to_string(path).unwrap();
