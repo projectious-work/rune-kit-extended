@@ -8,7 +8,7 @@
 const MOST: usize = 300_000_000;
 
 /// The most letters that are shown of a text over the limit.
-#[cfg(feature = "data-grid")]
+#[cfg(any(feature = "data-grid", feature = "patterns"))]
 const SHOWN: usize = 1_000;
 
 /// Whether two neighbours can become one glyph, which moves all that follows. Signs, invisible
@@ -113,7 +113,7 @@ pub(crate) fn slow_links(text: &str) -> bool {
 }
 
 /// The text to show in one line: a text that is too much work ends early.
-#[cfg(feature = "data-grid")]
+#[cfg(any(feature = "data-grid", feature = "patterns"))]
 pub(crate) fn bounded(mut text: String) -> String {
     if slow_layout(&text) {
         let end = text
@@ -197,7 +197,7 @@ mod tests {
         assert!(slow_links(&closed));
     }
 
-    #[cfg(feature = "data-grid")]
+    #[cfg(any(feature = "data-grid", feature = "patterns"))]
     #[test]
     fn a_slow_text_is_shown_in_part() {
         assert_eq!(bounded("a".repeat(100_000)).len(), 100_000);
