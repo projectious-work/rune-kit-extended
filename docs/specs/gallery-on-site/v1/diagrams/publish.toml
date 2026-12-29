@@ -1,0 +1,91 @@
+[[node]]
+id = "start"
+name = "Maintainer"
+type = "person"
+text = "starts publishing"
+column = 0
+row = 0
+role = "person"
+source = "GOS-009"
+
+[[node]]
+id = "gallery"
+name = "Build gallery"
+text = "from the published state of the project"
+column = 1
+row = 0
+new = true
+source = "GOS-001"
+
+[[node]]
+id = "notices"
+name = "Add notices"
+text = "license texts of all parts"
+column = 2
+row = 0
+new = true
+source = "GOS-003"
+
+[[node]]
+id = "site"
+name = "Build site"
+text = "pages and gallery together"
+column = 2
+row = 1
+source = "GOS-002"
+
+[[node]]
+id = "check"
+name = "Complete?"
+column = 1
+row = 1
+role = "decision"
+new = true
+source = "GOS-010"
+
+[[node]]
+id = "stop"
+name = "Stop"
+text = "nothing is published"
+column = 0
+row = 1
+new = true
+source = "GOS-010"
+
+[[node]]
+id = "publish"
+name = "Publish"
+text = "replaces the gallery before"
+column = 1
+row = 2
+source = "GOS-011"
+
+[[link]]
+from = "start"
+to = "gallery"
+text = "one command"
+
+[[link]]
+from = "gallery"
+to = "notices"
+text = "then"
+
+[[link]]
+from = "notices"
+to = "site"
+text = "then"
+
+[[link]]
+from = "site"
+to = "check"
+text = "then"
+
+[[link]]
+from = "check"
+to = "stop"
+text = "no"
+
+[[link]]
+from = "check"
+to = "publish"
+text = "yes"
