@@ -67,6 +67,10 @@ pub enum Page {
     Network,
     /// The people of the Project workbench against the hours that they have.
     Capacity,
+    /// Appointments by the hour, repeated ones, an agenda and a year.
+    Appointments,
+    /// The bookings of rooms and people.
+    Bookings,
     /// Panels in tabs that the user arranges.
     Docking,
     /// The document viewer.
@@ -247,6 +251,8 @@ const GROUPS: [Group; 6] = [
             Page::Board,
             Page::Network,
             Page::Capacity,
+            Page::Appointments,
+            Page::Bookings,
         ],
     },
 ];
@@ -311,6 +317,8 @@ impl Page {
             Page::Board => about("board", "Board", &glyphs::FILE_IMAGE, "Cards in columns, moved by pointer, keys or buttons."),
             Page::Network => about("network", "Network", &glyphs::RESIZE_GRIP, "The tasks of the Project workbench and what each waits for."),
             Page::Capacity => about("capacity", "Capacity", &glyphs::CLOCK, "How full the days, weeks and months of the Project workbench's people are."),
+            Page::Appointments => about("appointments", "Appointments", &glyphs::CALENDAR, "Meetings by the hour, day by day or as a list, with those that repeat."),
+            Page::Bookings => about("bookings", "Bookings", &glyphs::CLOCK, "Who and which room is taken when, without two bookings at once."),
             Page::Pivot => about("pivot", "Pivot table", &glyphs::FILE_TEXT, "5,000 orders totalled by the fields that you put on rows and columns."),
             Page::Shares => about("shares", "Shares and flows", &glyphs::FIT, "What a whole is made of, and where it flows."),
             Page::Docking => about("docking", "Docking", &shell::INSPECTOR, "Panels in tabs to split, stack, float and move to windows of their own."),
@@ -375,6 +383,8 @@ impl Page {
             Page::Board => "A board of cards with limits, moved by pointer, keys or buttons, where the host decides each move.",
             Page::Network => "The tasks of a plan as a network that shows which of them delay the end.",
             Page::Capacity => "How full the days, weeks and months of people and teams are.",
+            Page::Appointments => "Appointments by the hour in a day or a week, a month, a year and an agenda, in any time zone, with rules for those that repeat.",
+            Page::Bookings => "Rooms and people booked by the hour; a time that is taken is refused.",
             Page::Start | Page::Overview | Page::Plot | Page::Video | Page::Standard(_) | Page::Planned(_) => return None,
         })
     }
@@ -406,6 +416,8 @@ impl Page {
                 | Page::Board
                 | Page::Network
                 | Page::Capacity
+                | Page::Appointments
+                | Page::Bookings
                 | Page::Pivot
                 | Page::Docking
                 | Page::Documents

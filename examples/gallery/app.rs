@@ -5,12 +5,14 @@
 #![cfg_attr(test, allow(dead_code, unused_imports))]
 
 mod access;
+mod appointments;
 mod approval;
 mod bench_analytics;
 mod bench_project;
 mod bench_report;
 mod benches;
 mod board;
+mod bookings;
 mod browser;
 pub mod catalog;
 mod charts;
@@ -145,6 +147,8 @@ pub struct Gallery {
     live: Option<live_demo::LiveDemo>,
     delivery: Option<delivery::DeliveryCharts>,
     board: board::Sprint,
+    diary: appointments::Diary,
+    rooms: bookings::Rooms,
     network: Option<network::Dependencies>,
     workload: Option<workload::Workload>,
     totals: Option<pivot::Totals>,
@@ -206,6 +210,8 @@ impl Gallery {
             planning: planning::Planning::new(),
             delivery: delivery::DeliveryCharts::new(),
             board: board::Sprint::new(),
+            diary: appointments::Diary::new(),
+            rooms: bookings::Rooms::new(),
             network,
             workload,
             totals: pivot::Totals::new(),

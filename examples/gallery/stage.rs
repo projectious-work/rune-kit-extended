@@ -359,7 +359,7 @@ fn head(state: &Gallery, k: &Kit, page: Page) -> El {
 }
 
 /// The component of a page that fills the window.
-fn whole(state: &Gallery, cx: &mut Cx<Gallery>, k: &Kit, page: Page) -> El {
+fn whole(state: &Gallery, cx: &mut Cx<Gallery>, k: &Kit, page: Page, room: f32) -> El {
     match page {
         Page::DataGrid => super::parts::grid_page(state, k),
         Page::RemoteGrid => super::remote::page(state, k),
@@ -371,6 +371,8 @@ fn whole(state: &Gallery, cx: &mut Cx<Gallery>, k: &Kit, page: Page) -> El {
         Page::Network => super::network::page(state, k),
         Page::Capacity => super::workload::page(state, k),
         Page::Pivot => super::pivot::page(state, k),
+        Page::Appointments => super::appointments::page(state, k, room),
+        Page::Bookings => super::bookings::page(state, k),
         Page::Docking => super::docking::page(state, k),
         _ => super::planning::page(state, k),
     }
@@ -400,7 +402,7 @@ pub fn content(state: &Gallery, cx: &mut Cx<Gallery>, k: &Kit, room: f32) -> El 
         region
             .gap(space.group)
             .child(head)
-            .child(whole(state, cx, k, page))
+            .child(whole(state, cx, k, page, room))
     } else if page == Page::Plot {
         // The plots need the whole width.
         region
