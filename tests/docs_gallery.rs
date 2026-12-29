@@ -33,6 +33,8 @@ fn addresses(text: &str) -> Vec<&str> {
         .collect()
 }
 
+// The test reads the pages of the site.
+#[allow(clippy::disallowed_methods)]
 #[test]
 fn links_of_the_site_open_what_they_name() {
     let mut files = Vec::new();
