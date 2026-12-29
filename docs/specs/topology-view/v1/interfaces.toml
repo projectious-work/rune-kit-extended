@@ -1,0 +1,29 @@
+# Interface catalog of topology-view (feature v1). All items are additive.
+catalog_version = 1
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v7/interfaces.toml"
+feature = "node-editor"
+
+[model_graph]
+health = "Health::{Ok (default), Unknown, Warning, Failed}, non_exhaustive; ALL with the worst first, is_problem()"
+system = "System::new(id, name, Health): within(group id), detail(text)"
+group = "SystemGroup::new(id, name): within(group id)"
+connection = "Connection::new(id, from, to, Health): name(text), id(), from(), to(), title(), health()"
+topology = "Topology::new(Vec<SystemGroup>, Vec<System>, Vec<Connection>) -> Result<_, ModelError>; parts() -> &Tree, is_group(at), health(at), count(at, Health), total(Health), connections(), ends(link)"
+arranged = "Topology::arranged(closed: &[bool], shown: &[bool], BoxSizes) -> Result<Boxes, ModelError>; Boxes: boxes() -> &[(usize, [f32; 4])], lines() -> &[BoxLine], size()"
+
+[errors]
+codes = ["duplicate_id", "unknown_reference", "cycle", "invalid_domain", "limit_exceeded"]
+
+[limits]
+systems = "MOST_SYSTEMS = 2_000"
+groups = "MOST_SYSTEM_GROUPS = 500"
+connections = "MOST_CONNECTIONS = 5_000"
+
+[view_graph]
+state = "TopologyState::new(key): set_topology(Topology), topology(), selected(), select(Option<&TopologySelection>), only_problems(), set_only_problems(bool), set_folded(&Id, bool), fold_all(bool), is_folded(&Id), scale(), set_overview(Option<bool>)"
+view = "TopologyView::new(label, fn(&S) -> &TopologyState, fn(&mut S) -> &mut TopologyState): on_event(..), list(bool), data(Loadable<()>), build(&S, &Kit) -> El"
+event = "TopologyEvent::{Selected(Option<TopologySelection>), Activated(TopologySelection), Folded { id, folded }, OnlyProblems(bool)}, non_exhaustive"
+selection = "TopologySelection::{Part(Id), Connection(Id)}"
+
+[element_keys]
+keys = "<key>/node/<id>, /fold/<id>, /only-problems, /zoom, /scale, /overview, /overview-toggle, /list, /entry/<part>, /summary"
