@@ -26,6 +26,8 @@ theme_rev = "the value of rev of [dependencies] rune-theme-projectious in Cargo.
 dependencies = [
   'rune = { git = rune_git, rev = rune_rev, default-features = false, features = ["a11y-tree", "accessibility"] }',
   'rune-kit = { git = rune_git, rev = rune_rev, default-features = false }',
+  # Rune's own reader of Markdown gives the places in the source (feature editors).
+  'rune-markdown = { git = rune_git, rev = rune_rev, optional = true, default-features = false }',
   'jiff = { version = "1.1", optional = true, default-features = false, features = ["std", "tzdb-bundle-always"] }',
   'serde = { version = "1", optional = true, features = ["derive"] }',
   # Reads the GeoJSON of the host (feature maps).

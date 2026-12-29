@@ -9,7 +9,7 @@ repository checked with `cargo xtask fitness --root <copy> compatibility-record`
    `record_key`, and no other (`CRC-001`, `CRC-002`).
 2. Its `version` is the tag's version, and `rune.rev` is the full revision that every Rune package of
    `Cargo.lock` comes from (`CRC-003`, `CRC-004`, `CRC-025`).
-3. `rune.packages` is `["rune", "rune-kit"]`; the author pins both at `rune.rev` (`CRC-005`).
+3. `rune.packages` is `["rune", "rune-kit", "rune-markdown"]`; the author pins those that they use at `rune.rev` (`CRC-005`).
 4. `features.diagrams.rune_kit` is `["menu", "mermaid", "node-graph", "zoom-pan"]`, and
    `features.export.rune_kit` is empty (`CRC-006`).
 5. `toolchain` and `msrv` are both the channel of `rust-toolchain.toml` (`CRC-007`).
