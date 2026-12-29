@@ -1,6 +1,7 @@
 //! [`DiagramView`]: Mermaid text of the host, drawn by Rune's renderer.
 
 use std::borrow::Cow;
+use std::cell::Cell;
 use std::rc::Rc;
 
 use rune::{El, GrowthSpec, ScrollSpec, Tx, TxHandler, col, el, icon, row, text};
@@ -47,7 +48,7 @@ pub enum DiagramProblem {
     TooComplex,
     /// Nothing in the text reads as a part of a diagram.
     Nothing,
-    /// The renderer failed, or on the web is not there yet.
+    /// The renderer failed, or in a browser has not drawn the text yet; see [`DiagramView`].
     Unavailable,
 }
 
@@ -80,18 +81,29 @@ impl DiagramProblem {
 pub struct DiagramState {
     key: String,
     zoom: ZoomPan,
+    /// The size of the drawing before and how it was looked at, until the new size is known.
+    before: Option<([f32; 2], ZoomPan)>,
     source: String,
     lines: Rc<[String]>,
     title: Option<String>,
     description: Option<String>,
-    problem: Option<DiagramProblem>,
-    size: Option<[f32; 2]>,
+    // In a browser both are known only after the text was set.
+    problem: Cell<Option<DiagramProblem>>,
+    size: Cell<Option<[f32; 2]>>,
 }
 
 /// The drawing of `source` in the colors and fonts of `kit`.
 fn draw(source: &str, kit: &Kit) -> Result<Drawing, MermaidError> {
     let style = MarkdownStyle::from_kit(kit);
     try_drawing(source, &style, measures(kit).size.content)
+}
+
+/// The size of the drawing of `source`. Colors do not change it, so the neutral Kit tells it.
+fn size_of(source: &str) -> Result<[f32; 2], DiagramProblem> {
+    match draw(source, &Kit::neutral(false)) {
+        Ok(drawing) => Ok(drawing.size),
+        Err(error) => Err(DiagramProblem::of(&error)),
+    }
 }
 
 /// The lines of `source`, long ones cut at characters into several.
@@ -114,12 +126,13 @@ impl DiagramState {
         DiagramState {
             key: key.into(),
             zoom: ZoomPan::new(),
+            before: None,
             source: String::new(),
             lines: Rc::from([]),
             title: None,
             description: None,
-            problem: None,
-            size: None,
+            problem: Cell::new(None),
+            size: Cell::new(None),
         }
     }
 
@@ -142,22 +155,63 @@ impl DiagramState {
                 limit: "paragraph_effort",
             });
         }
-        // Colors do not change a size, so the neutral Kit tells whether the view can stay.
-        let (size, problem) = if source.trim().is_empty() {
-            (None, None)
-        } else {
-            match draw(&source, &Kit::neutral(false)) {
-                Ok(drawing) => (Some(drawing.size), None),
-                Err(error) => (None, Some(DiagramProblem::of(&error))),
-            }
+        let measured = (!source.trim().is_empty()).then(|| size_of(&source));
+        self.replace(source, measured);
+        Ok(())
+    }
+
+    /// Shows `source`, of which `measured` tells the size or the problem.
+    fn replace(&mut self, source: String, measured: Option<Result<[f32; 2], DiagramProblem>>) {
+        let shown = self.size.take();
+        let kept = self.before.take();
+        let before = match (shown, kept) {
+            (Some(size), Some((old, zoom))) if size == old => Some((size, zoom)),
+            (Some(size), _) => Some((size, std::mem::take(&mut self.zoom))),
+            (None, kept) => kept,
         };
-        if size != self.size {
-            self.zoom = ZoomPan::new();
+        self.zoom = ZoomPan::new();
+        match measured {
+            Some(Ok(size)) => {
+                self.size.set(Some(size));
+                self.problem.set(None);
+                self.before = before;
+            }
+            Some(Err(problem)) => {
+                self.problem.set(Some(problem));
+                self.before = before.filter(|_| problem == DiagramProblem::Unavailable);
+            }
+            None => self.problem.set(None),
         }
-        (self.size, self.problem) = (size, problem);
         self.lines = lines_of(&source);
         self.source = source;
-        Ok(())
+    }
+
+    /// Asks again for a drawing that was not there when the text was set.
+    fn settle(&self) {
+        if self.problem.get() == Some(DiagramProblem::Unavailable) {
+            match size_of(&self.source) {
+                Ok(size) => {
+                    self.size.set(Some(size));
+                    self.problem.set(None);
+                }
+                Err(problem) => self.problem.set(Some(problem)),
+            }
+        }
+    }
+
+    /// How the drawing is looked at: as the one before if it has the same size.
+    fn zoom(&self) -> &ZoomPan {
+        match &self.before {
+            Some((size, zoom)) if self.size.get() == Some(*size) => zoom,
+            _ => &self.zoom,
+        }
+    }
+
+    fn zoom_mut(&mut self) -> &mut ZoomPan {
+        match &mut self.before {
+            Some((size, zoom)) if self.size.get() == Some(*size) => zoom,
+            _ => &mut self.zoom,
+        }
     }
 
     /// The title that names the drawing.
@@ -177,12 +231,13 @@ impl DiagramState {
 
     /// Why the text cannot be drawn, if it cannot.
     pub fn problem(&self) -> Option<DiagramProblem> {
-        self.problem
+        self.settle();
+        self.problem.get()
     }
 
     /// The scale of the view; 1 is the natural size.
     pub fn scale(&self) -> f32 {
-        self.zoom.scale()
+        self.zoom().scale()
     }
 
     fn alternative(&self) -> String {
@@ -198,6 +253,17 @@ type Get<S> = Rc<dyn Fn(&S) -> &DiagramState>;
 type GetMut<S> = Rc<dyn Fn(&mut S) -> &mut DiagramState>;
 
 /// Draws the Mermaid text of a [`DiagramState`] with buttons to zoom.
+///
+/// # In a browser
+///
+/// There Rune draws diagrams with a program of its own, `mermaid.wasm`, beside the application. Until
+/// it is loaded and has drawn the text, the view shows the text with
+/// [`DiagramProblem::Unavailable`]. An application for the browser has to
+///
+/// - serve `mermaid.wasm` of the same revision of Rune beside its page, or name its address with
+///   `rune_kit::mermaid::set_web_mermaid_url`;
+/// - wake its window when a drawing is ready, with `rune_kit::mermaid::set_web_waker`;
+/// - build its view again when `rune_kit::mermaid::web_ready_generation` has changed.
 #[must_use = "build gives the element"]
 pub struct DiagramView<S> {
     label: Option<String>,
@@ -208,7 +274,7 @@ pub struct DiagramView<S> {
 
 /// `lens` with the signature that Rune's pane asks for.
 fn zoom_of<S: 'static>(get_mut: GetMut<S>) -> impl for<'a> Fn(&'a mut S) -> &'a mut ZoomPan {
-    move |s| &mut get_mut(s).zoom
+    move |s| get_mut(s).zoom_mut()
 }
 
 impl<S: 'static> DiagramView<S> {
@@ -243,7 +309,10 @@ impl<S: 'static> DiagramView<S> {
             StatePanel::empty(place).build(kit)
         } else {
             match draw(&state.source, kit) {
-                Ok(drawing) => drawn(state, drawing, &label, &self.get_mut, kit),
+                Ok(drawing) => {
+                    state.settle();
+                    drawn(state, drawing, &label, &self.get_mut, kit)
+                }
                 Err(error) => {
                     let text = source::<S>(state, kit);
                     unread(state, DiagramProblem::of(&error), kit).child(text)
@@ -286,7 +355,7 @@ fn drawn<S: 'static>(
     let key = format!("{}/pane", state.key);
     let press = |step: Move| {
         let get_mut = Rc::clone(get_mut);
-        TxHandler::new(move |s: &mut S, tx: &mut Tx| pane::apply(&mut get_mut(s).zoom, step, tx))
+        TxHandler::new(move |s: &mut S, tx: &mut Tx| pane::apply(get_mut(s).zoom_mut(), step, tx))
     };
     let (size, surface) = (drawing.size, drawing.surface);
     let view = Canvas::new(
@@ -299,15 +368,15 @@ fn drawn<S: 'static>(
     .padding(measures(kit).space.group)
     .min_scale(MIN_SCALE)
     .max_scale(MAX_SCALE)
-    .build(&state.zoom, pane::viewport(&key, kit));
+    .build(state.zoom(), pane::viewport(&key, kit));
     // The scale is read after the pane has measured.
-    let bar = pane::toolbar(&state.key, state.zoom.scale(), kit, &press);
+    let bar = pane::toolbar(&state.key, state.zoom().scale(), kit, &press);
     let (get_mut, by) = (Rc::clone(get_mut), pane::pan_step(kit));
     let view = view.fill(surface).on_key(move |s: &mut S, event, tx| {
         let Some(step) = pane::step_of(event, by, false) else {
             return false;
         };
-        pane::apply(&mut get_mut(s).zoom, step, tx);
+        pane::apply(get_mut(s).zoom_mut(), step, tx);
         true
     });
     col()
@@ -399,6 +468,7 @@ pub(in crate::view) fn story_diagram(state: &DiagramState, kit: &Kit) -> El {
 mod tests {
     use super::{DiagramLimits, DiagramProblem, DiagramState, LINE, lines_of};
     use crate::model::base::ModelError;
+    use rune_kit::zoom_pan::WheelMode;
 
     fn set(state: &mut DiagramState, source: &str) {
         state.set_source(source, &DiagramLimits::default()).unwrap();
@@ -430,6 +500,34 @@ mod tests {
         set(&mut state, &format!("flowchart LR\n{lines} a-->b"));
         assert_eq!(state.problem(), None);
         set(&mut state, &label(&"word ".repeat(1_000)));
+    }
+
+    #[test]
+    fn dgm004_a_drawing_that_comes_later_is_found_and_keeps_the_zoom_of_its_size() {
+        let late = Some(Err(DiagramProblem::Unavailable));
+        let (first, same) = ("flowchart LR\n a-->b", "flowchart LR\n b-->a");
+        let other = "flowchart LR\n a-->b-->c-->d";
+        let mut state = DiagramState::new("d");
+        set(&mut state, first);
+        // A mark that only the first look has.
+        state.zoom_mut().set_wheel_mode(WheelMode::Zoom);
+        let kept = |state: &DiagramState| state.zoom().wheel_mode() == WheelMode::Zoom;
+        for text in [same, first] {
+            state.replace(text.to_owned(), late);
+            assert!(!kept(&state), "the size is not known yet");
+            assert_eq!(state.problem(), None);
+            assert!(kept(&state), "{text}");
+        }
+        // Two texts in a row before the first is drawn.
+        state.replace(other.to_owned(), late);
+        state.replace(same.to_owned(), late);
+        assert_eq!(state.problem(), None);
+        assert!(kept(&state));
+        state.replace(other.to_owned(), late);
+        assert_eq!(state.problem(), None);
+        assert!(!kept(&state), "another size fits again");
+        set(&mut state, first);
+        assert!(!kept(&state));
     }
 
     #[test]
