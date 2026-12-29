@@ -195,6 +195,11 @@ const GROUPS: [Group; 6] = [
         ],
     },
     Group {
+        id: "frame",
+        title: "Application frame",
+        pages: &[Page::Docking],
+    },
+    Group {
         id: "components",
         title: "Forms and patterns",
         pages: &[
@@ -243,11 +248,6 @@ const GROUPS: [Group; 6] = [
             Page::Network,
             Page::Capacity,
         ],
-    },
-    Group {
-        id: "frame",
-        title: "Application frame",
-        pages: &[Page::Docking],
     },
 ];
 
