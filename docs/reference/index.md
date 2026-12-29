@@ -4,6 +4,7 @@
 
 
 This page describes v0.1.0. To start with an example, see [Getting started](getting-started.md).
+The [gallery](../gallery.md) shows the components in your browser.
 
 ## Cargo features
 
@@ -11,7 +12,7 @@ No feature is on by default. Each one turns on the features it needs.
 
 | Feature | Contains in v0.1.0 | Modules |
 |---|---|---|
-| `patterns` | forms and validation, property inspector, pagination, breadcrumbs, stepper, command palette, data and connection states | `model::form`, `view::patterns` |
+| `patterns` | forms and validation, property inspector, pagination, breadcrumbs, stepper, command palette, data and connection states, overview of accesses, approval of agent actions | `model::form`, `view::patterns` |
 | `workbench` | dashboard layouts and recipes for application layouts | `view::workbench` |
 | `data-grid` | the data grid, with sorting, filters, groups, editing, remote data, copy and paste, CSV and TSV | `model::grid`, `model::export`, `view::grid` |
 | `charts-core` | line, step, area, bar and scatter charts, live charts and sparklines | `model::chart`, `model::plot`, `view::charts` |
@@ -21,6 +22,7 @@ No feature is on by default. Each one turns on the features it needs.
 | `document-view` | the Markdown document viewer | `view::document` |
 | `embeds` | chart and plan blocks inside documents | `model::embed`, `view::embed` |
 | `stories` | specimens of the design tokens for galleries | `view::stories` |
+| `themes` | the [color themes](color-themes/index.md), from v0.2.0 on | `view::themes` |
 | `serde` | stored table arrangements and dashboard layouts | `model::grid`, `view::workbench` |
 | `charts-network`, `diagrams` | no component yet | |
 | `export` | the delimited text of the data grid without its view; no picture export yet | `model::export` |

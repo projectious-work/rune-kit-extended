@@ -13,16 +13,16 @@ Version 0.1.0 fills most modules. `view::graph` and `view::export` are still emp
 ```mermaid
 flowchart TD
     APP[Your application] --> EXT[rune-kit-extended]
-    APP --> TH[Theme, optional]
-    TH --> EXT
+    EXT -. feature theme-projectious .-> TH[rune-theme-projectious]
     TH --> KIT[rune-kit]
     EXT --> KIT
     KIT --> RUNE[rune]
     EXT --> RUNE
 ```
 
-Arrows mean "depends on". `rune-kit-extended` never depends on a theme. Without a
-theme, every component uses neutral values derived from Rune Kit's `Kit`.
+Arrows mean "depends on". Only the feature `theme-projectious` brings in a theme's
+package; that package never depends on `rune-kit-extended`. Without a theme, every
+component uses neutral values derived from Rune Kit's `Kit`. See [Themes](themes.md).
 
 All Rune crates come from one pinned revision, currently
 [`6e57ad7`](https://github.com/anomalyco/rune/commit/6e57ad774e94b3409cd24ba138678b43e7e9ff5a).

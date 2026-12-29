@@ -11,8 +11,10 @@ What rune-kit-extended is meant to become, and how it is designed.
 
 - [Getting started](https://projectious-work.github.io/rune-kit-extended/docs/getting-started/): What you can do with the project today.
 - [Reference](https://projectious-work.github.io/rune-kit-extended/docs/reference/): Cargo features, API documentation, compatibility and files of the library.
+- [Color themes](https://projectious-work.github.io/rune-kit-extended/docs/color-themes/): 75 color themes such as Tokyo Night, Catppuccin and Nord, and how an application offers them.
 - [Troubleshooting](https://projectious-work.github.io/rune-kit-extended/docs/troubleshooting/): Errors you can meet when you build with rune-kit-extended, and how to solve them.
 - [Scope](https://projectious-work.github.io/rune-kit-extended/docs/scope/): What the library provides, on which platforms, and what it will not do.
+- [Themes](https://projectious-work.github.io/rune-kit-extended/docs/themes/): How an application turns on the projectious.work theme, loads its fonts and lets people choose.
 - [Architecture](https://projectious-work.github.io/rune-kit-extended/docs/architecture/): Dependencies, layers, Cargo features, design tokens, state ownership and build settings.
 - [Roadmap](https://projectious-work.github.io/rune-kit-extended/docs/roadmap/): Planned milestones in order, without dates.
 
@@ -24,4 +26,5 @@ Release history of rune-kit-extended.
 
 ## Optional
 
+- [Gallery](https://projectious-work.github.io/rune-kit-extended/gallery/)
 - [Search](https://projectious-work.github.io/rune-kit-extended/search/)

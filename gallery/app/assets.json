@@ -1,0 +1,179 @@
+{
+  "schema": "rune-web-assets-v1",
+  "wasm_features": [
+    "mutable-globals",
+    "sign-ext",
+    "nontrapping-float-to-int",
+    "multivalue",
+    "bulk-memory",
+    "reference-types"
+  ],
+  "side_assets": {
+    "highlights.wasm": "highlights.522209e3b153.wasm"
+  },
+  "files": [
+    {
+      "path": "Inter-Medium.ttf",
+      "kind": "font",
+      "bytes": 297888,
+      "sha256": "8c9adf259af2fc4de93fe23f94ff0c131c5a9df2b02cd679f53a789373d8de06"
+    },
+    {
+      "path": "Inter-Regular.ttf",
+      "kind": "font",
+      "bytes": 292856,
+      "sha256": "f9c9b86861308df65b1b245a3680dbfcb26fd5f8d6453e57c8c6f270aa31ceda"
+    },
+    {
+      "path": "Inter-SemiBold.ttf",
+      "kind": "font",
+      "bytes": 297952,
+      "sha256": "74721935ac7ddcb741df061737cd319cc9354cec7ed244a3c8fcf4574cd0ec9f"
+    },
+    {
+      "path": "app.js",
+      "kind": "entry",
+      "bytes": 149797,
+      "sha256": "eda87671d16b0335027ea73dd287e586d6ba111842b3e7fa1bb48ac68046d65e"
+    },
+    {
+      "path": "app_bg.wasm",
+      "kind": "entry",
+      "bytes": 28744047,
+      "sha256": "744f79a81831b6a457a2d370087ad1087c99a1e6c9e32717e734a12248921be4"
+    },
+    {
+      "path": "highlights.522209e3b153.wasm",
+      "kind": "side_module",
+      "bytes": 397364,
+      "sha256": "522209e3b15305ec34483a671a7b6771f3597460aff473048b64dd7377f0c4d4",
+      "logical": "highlights.wasm"
+    },
+    {
+      "path": "snippets/rune-aba48dc8f415b47f/src/platform/web/bridge.js",
+      "kind": "snippet",
+      "bytes": 412740,
+      "sha256": "ee5a01919f3905ad299304b08e8c80a74a7cfd5a8e4dce09685a81778c198622"
+    },
+    {
+      "path": "snippets/rune-aba48dc8f415b47f/src/platform/web/cpu_canvas.js",
+      "kind": "snippet",
+      "bytes": 3198,
+      "sha256": "c10391b933d8edf4530d032f1396087ec720658d849dc7b35dcb4606fa0f3ec3"
+    },
+    {
+      "path": "snippets/rune-aba48dc8f415b47f/src/platform/web/cpu_canvas_gl.js",
+      "kind": "snippet",
+      "bytes": 13197,
+      "sha256": "703771062bae43de01928df0dab83a10c8e41ff062e9bfcfb36d3be3c0d4e738"
+    },
+    {
+      "path": "snippets/rune-aba48dc8f415b47f/src/platform/web/health.js",
+      "kind": "snippet",
+      "bytes": 17177,
+      "sha256": "dd30341f2c3e253b0c33a09076ea38d8f4f30d391f63bd0715b65a0783cca5e1"
+    },
+    {
+      "path": "snippets/rune-aba48dc8f415b47f/src/platform/web/islands/js_bridge.js",
+      "kind": "snippet",
+      "bytes": 4722,
+      "sha256": "556c9bbe06a76e70ea0051cf981574b7f3a4b41276a6fc1e59b086c3a1f99341"
+    },
+    {
+      "path": "snippets/rune-aba48dc8f415b47f/src/platform/web/native_surfaces.js",
+      "kind": "snippet",
+      "bytes": 2560,
+      "sha256": "11083556a6d82fb1a2b64168dfdfed7f35b4657b3f954eea0e58bf3a454d505a"
+    },
+    {
+      "path": "snippets/rune-aba48dc8f415b47f/src/platform/web/pipelines.js",
+      "kind": "snippet",
+      "bytes": 20167,
+      "sha256": "e6b6d1e95a21e518702c55f4032074dbfed5261dbb630f0531e3213b3d3aa5db"
+    },
+    {
+      "path": "snippets/rune-aba48dc8f415b47f/src/platform/web/platform.js",
+      "kind": "snippet",
+      "bytes": 115397,
+      "sha256": "cf40c4ea15678a5a4d8dda4a105f04254f3609c8f7e119b4747712f58bffa98b"
+    },
+    {
+      "path": "snippets/rune-aba48dc8f415b47f/src/platform/web/service_worker.js",
+      "kind": "snippet",
+      "bytes": 11036,
+      "sha256": "cc996eb5f3fd4f7bc5d99c868745e60452e6098a8b86758c0393c1e00258f53f"
+    },
+    {
+      "path": "snippets/rune-aba48dc8f415b47f/src/platform/web/wasm_worker.js",
+      "kind": "snippet",
+      "bytes": 28056,
+      "sha256": "e90de530d1ee8902ffb21e111e738656a34393132facf12050989f815f653634"
+    },
+    {
+      "path": "snippets/rune-gpu-1b40f635d1fb848f/src/webgpu/hot.js",
+      "kind": "snippet",
+      "bytes": 3862,
+      "sha256": "8fe393b5ac46635d8f80b0d4cbbd139264a2bf47cbb00c83a6446d2d9c260dd9"
+    },
+    {
+      "path": "snippets/rune-highlights-4e03b98006d40abf/src/web.js",
+      "kind": "snippet",
+      "bytes": 34677,
+      "sha256": "565c68dcbf0d25251e59a7dcccad540ec0a1afa85bb6336a769e5e494d5b5fa0"
+    },
+    {
+      "path": "snippets/rune-image-3950c42d701d833f/src/from_url.js",
+      "kind": "snippet",
+      "bytes": 30436,
+      "sha256": "7f764d4c10c3fa0e6e3eda7c4768228c6f0e891f66bb28f011043cb3d0ef93da"
+    },
+    {
+      "path": "snippets/rune-image-3950c42d701d833f/src/persistent/idb.js",
+      "kind": "snippet",
+      "bytes": 6433,
+      "sha256": "247d06a676fda685d91497131f9c47d614cd2dbaf8164fbed0c549d6f0bd4bda"
+    },
+    {
+      "path": "snippets/rune-image-3950c42d701d833f/src/transform/web.js",
+      "kind": "snippet",
+      "bytes": 9338,
+      "sha256": "8503a67d3e94f88127bedb59fcc72d0d4a34a1653ef01bffca2eb190594a81e1"
+    },
+    {
+      "path": "snippets/rune-mermaid-7e857fbc278721e4/src/web.js",
+      "kind": "snippet",
+      "bytes": 10870,
+      "sha256": "828c64ba2a34a4b74f1046eb7fbac95f9c74a8dd1e8d362af81eef0a312ebeb5"
+    },
+    {
+      "path": "snippets/rune-text-b7d88d1f12cbe2ec/src/segmenter/web.js",
+      "kind": "snippet",
+      "bytes": 951,
+      "sha256": "3f68fdaf656f1a3f4e79cab36ba38bc3d9d78dfddf2a7fb32d2bfb03030873b4"
+    },
+    {
+      "path": "snippets/rune-text-fonts-2d59b01339a5614b/src/fonts/collate/web.js",
+      "kind": "snippet",
+      "bytes": 1423,
+      "sha256": "d988322f08bcd95f0255859b62b7f7cc32cd9552d26e8bc95cd0299b3c716db4"
+    },
+    {
+      "path": "snippets/rune-text-fonts-2d59b01339a5614b/src/fonts/platform_text.js",
+      "kind": "snippet",
+      "bytes": 13874,
+      "sha256": "c396511bff9301055a3ec4917d5b90c8d1ac9b4748575f5403dbb1a2b225c4b3"
+    },
+    {
+      "path": "snippets/rune-text-raster-9c899fc6b4393b66/src/raster/browser_platform.js",
+      "kind": "snippet",
+      "bytes": 340,
+      "sha256": "09ab5fef2338b9446b014934129ec6f5aae40efc9f3d669766b97f15e0a9a6f9"
+    },
+    {
+      "path": "snippets/rune-window-76afe33f46884a63/inline0.js",
+      "kind": "snippet",
+      "bytes": 136,
+      "sha256": "228d96a15a35e3a2a0a4e46ff0db2caf782d507b6649f0026bd1874d4372a4e2"
+    }
+  ]
+}
