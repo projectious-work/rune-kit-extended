@@ -1,0 +1,30 @@
+slug = "detail-rows"
+kind = "feature"
+version = 1
+status = "draft"
+basis = ["rune-kit-extended-architecture@v7"]
+roadmap = ["F-71"]
+
+[answers]
+figures = false
+options = false
+plan = false
+concept = false
+incident = false
+running = true
+architecture = "The feature stands inside the two existing modules for tables."
+module = "Plain functions decide, and the table draws what they give."
+network = "The library opens no connection."
+data = "Nothing is stored; all data stay in the memory of the host."
+process = "One step of the user is one event for the host."
+messages = "Only the host and the component talk to each other."
+code = false
+breaking = true
+costs = false
+
+[[view]]
+kind = "screen"
+title = "Details on a phone"
+caption = "The details take the width of the window, not of the table."
+alt = "Narrow table with a row whose sign is open; below it stands a text over the whole width."
+file = "design/details-narrow.png"

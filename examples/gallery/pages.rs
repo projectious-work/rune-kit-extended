@@ -41,6 +41,10 @@ pub enum Page {
     RemoteGrid,
     /// Orders totalled by the fields of rows and columns.
     Pivot,
+    /// Tasks below each other, with conditions, views and actions on many rows.
+    TaskList,
+    /// A table to fill in, with formats and a chart of the chosen cells.
+    Budget,
     /// Sparklines.
     Sparklines,
     /// Four core charts.
@@ -250,6 +254,8 @@ const GROUPS: [Group; 6] = [
             Page::DataGrid,
             Page::RemoteGrid,
             Page::Pivot,
+            Page::TaskList,
+            Page::Budget,
             Page::Documents,
             Page::Diagrams,
             Page::Logs,
@@ -356,6 +362,8 @@ impl Page {
             Page::Network => about("network", "Network", &glyphs::RESIZE_GRIP, "The tasks of the Project workbench and what each waits for."),
             Page::Capacity => about("capacity", "Capacity", &glyphs::CLOCK, "How full the days, weeks and months of the Project workbench's people are."),
             Page::Pivot => about("pivot", "Pivot table", &glyphs::FILE_TEXT, "5,000 orders totalled by the fields that you put on rows and columns."),
+            Page::TaskList => about("task-list", "Task list", &glyphs::CHECK, "Tasks below their phases, with saved views, conditions and actions on many tasks."),
+            Page::Budget => about("budget", "Budget", &glyphs::FILE_TEXT, "A plan to fill in cell by cell or block by block, with a chart of the chosen cells."),
             Page::Shares => about("shares", "Shares and flows", &glyphs::FIT, "What a whole is made of, and where it flows."),
             Page::Goals => about("goals-and-stages", "Goals and stages", &glyphs::FIT, "How far something is, and where it gets lost."),
             Page::Distributions => about("distributions", "Distributions", &glyphs::FIT, "How values spread, by group, by share and over time."),
@@ -430,6 +438,8 @@ impl Page {
             Page::Calendar => "The tasks of a project by day.",
             Page::Resources => "The work of each person against the hours they have.",
             Page::Pivot => "Totals by the fields that a person puts on rows and columns, with the rows behind each number.",
+            Page::TaskList => "Rows below rows, details, conditions with and and or, saved views, and actions that first show what they change.",
+            Page::Budget => "Blocks of cells to fill, copy and paste, checks by the host, colors and bars for values, pinned rows and a chart of the chosen cells.",
             Page::Diagrams => "Zoom, pan and a text form for Mermaid diagrams, and a graph whose nodes and links can be selected.",
             Page::MarkdownEditor => "A toolbar, keys and lists that continue, beside a preview that follows every change. The host saves the text and decides about links and pictures.",
             Page::Delivery => "Burn-down, burn-up, cumulative flow, cycle time and throughput from the records of a team.",
@@ -483,6 +493,8 @@ impl Page {
                 | Page::ChartBuilder
                 | Page::Print
                 | Page::Exchange
+                | Page::TaskList
+                | Page::Budget
                 | Page::Docking
                 | Page::Notifications
                 | Page::Activity

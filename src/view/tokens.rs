@@ -24,6 +24,8 @@ mod editor;
 mod graph;
 #[cfg(feature = "data-grid")]
 mod grid;
+#[cfg(feature = "data-grid")]
+mod grid_formats;
 #[cfg(feature = "maps")]
 mod map;
 #[cfg(feature = "patterns")]
@@ -70,6 +72,8 @@ pub use editor::EditorTokens;
 pub use graph::GraphTokens;
 #[cfg(feature = "data-grid")]
 pub use grid::GridTokens;
+#[cfg(feature = "data-grid")]
+pub use grid_formats::GridFormatTokens;
 #[cfg(feature = "maps")]
 pub use map::MapTokens;
 #[cfg(feature = "patterns")]

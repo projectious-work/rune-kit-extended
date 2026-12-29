@@ -1,0 +1,26 @@
+# Interface catalog of grid-formats (feature v1). All items are additive.
+catalog_version = 1
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v7/interfaces.toml"
+feature = "data-grid"
+
+[model_grid]
+rule = "FormatRule { column: Id, style: FormatStyle }"
+style = "FormatStyle::{Scale { middle: Option<CellValue> }, Bar, Mark { when: Filter, mark: Mark, words: String }}; Mark::{Good, Attention, Bad}"
+formats = "Formats::measure(rules, &source, rows), rules(), span(column) -> Option<[f64; 2]>, look(column, &CellValue) -> Look { scale, bar, mark }"
+
+[view_grid]
+state = "DataGridState::set_formats(Vec<FormatRule>), formats(), set_column_groups(Vec<ColumnGroup>) -> Result<(), ModelError>, set_pinned(rows), pinned()"
+group = "ColumnGroup { title: String, columns: Vec<Id> }"
+event = "DataGridEvent::PinnedChanged(Vec<Id>)"
+
+[limits]
+pinned = "PINNED_ROWS: 10; further ones are left out"
+
+[tokens]
+type = "GridFormatTokens { scale, scale_below, bar, bar_below, good, attention, bad, block, block_fill }"
+
+[errors]
+codes = ["unknown_id", "duplicate_id"]
+
+[texts]
+fields = ["GridTexts: pinned, unpin"]

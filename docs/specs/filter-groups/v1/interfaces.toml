@@ -1,0 +1,23 @@
+# Interface catalog of filter-groups (feature v1). All items are additive.
+catalog_version = 1
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v7/interfaces.toml"
+feature = "data-grid"
+
+[model_grid]
+condition = "Condition::{Test(FilterSpec), Group(ConditionGroup)}; ConditionGroup { join: Join, parts: Vec<Condition> }: all(parts), any(parts), is_empty(), accepts(value), tests(), check()"
+join = "Join::{All, Any}"
+filters = ["IsNot(Vec<CellValue>)", "NotContains(String)"]
+config = "ViewConfig::condition; is_filtered(), fitted(known) -> (ViewConfig, bool)"
+
+[limits]
+tests = "CONDITION_TESTS: 100, groups included"
+depth = "CONDITION_DEPTH: 5, the outermost group included"
+counted = "1,000,000 values: rows times conditions"
+
+[view_grid]
+builder = "FilterBuilder::new(get, get_mut, source): on_event(..), build(&S, &Kit, layer: &mut Vec<El>) -> El"
+comparisons = { text = "contains, does not contain, is, is not, is empty, is not empty", number_or_date = "at least, at most, is, is not, is empty, is not empty", boolean = "is, is empty, is not empty", other = "contains, does not contain, is empty, is not empty" }
+element_keys = "<key>/conditions/<n>/<column | operator | value | remove | join | add | add-group | clear | says>, <key>/conditions/result, <key>/conditions/words"
+
+[texts]
+fields = ["GridTexts: match_*, condition_*, conditions, word_and, word_or, op_*"]

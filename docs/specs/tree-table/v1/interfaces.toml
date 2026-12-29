@@ -1,0 +1,21 @@
+# Interface catalog of tree-table (feature v1). All items are additive.
+catalog_version = 1
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v7/interfaces.toml"
+feature = "data-grid"
+
+[model_grid]
+row_source = "RowSource::parent(row: usize) -> Option<&Id>, None by default"
+function = "plan_tree(&source, &columns, &ViewConfig) -> Result<TreePlan, ModelError>"
+plan = "TreePlan { rows: Vec<TreeRow>, count: usize, totals }; TreeRow { row, depth, below, context, sums }"
+shown = "shown_rows(&[TreeRow], &source, &BTreeSet<Id>) -> the positions that no closed row hides"
+
+[limits]
+depth = "TREE_DEPTH: 64"
+
+[errors]
+codes = ["unknown_id", "duplicate_id", "dependency_cycle", "limit_exceeded"]
+
+[view_grid]
+state = "DataGridState::tree(), closed_rows() -> Vec<Id>, set_closed_rows(rows)"
+event = "DataGridEvent::ClosedRowsChanged(Vec<Id>)"
+keys = { right = "opens the row, or goes to the next column", left = "closes the row, or goes to the row above from the first column", enter = "opens or closes where the cell has no editor" }

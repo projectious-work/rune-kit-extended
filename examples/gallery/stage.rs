@@ -378,6 +378,8 @@ fn whole(state: &Gallery, cx: &mut Cx<Gallery>, k: &Kit, page: Page) -> El {
         Page::MarkdownEditor => super::editors::page(state, k),
         Page::Print => super::printing::page(state, k),
         Page::Exchange => super::exchange::page(state, k),
+        Page::TaskList => super::task_list::page(state, k, cx.window_size().0),
+        Page::Budget => super::budget::page(state, k, cx.window_size().0),
         Page::Docking => super::docking::page(state, k),
         Page::Notifications => super::notices::notifications(state, k),
         Page::Activity => super::notices::activity(state, k),

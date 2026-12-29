@@ -12,6 +12,7 @@ mod bench_report;
 mod benches;
 mod board;
 mod browser;
+mod budget;
 pub mod catalog;
 mod charts;
 mod conversation;
@@ -58,6 +59,8 @@ mod standard;
 #[path = "../standard_components/mod.rs"]
 mod standard_components;
 mod statistics;
+mod tables;
+mod task_list;
 mod themes;
 mod versions;
 mod video;
@@ -167,6 +170,8 @@ pub struct Gallery {
     network: Option<network::Dependencies>,
     workload: Option<workload::Workload>,
     totals: Option<pivot::Totals>,
+    /// On the heap: a debug build moves the gallery over its stack several times.
+    tables: Option<Box<tables::Tables>>,
     shares: Option<shares::Shares>,
     // On the heap: the state of so many charts is large for the stack.
     special: Option<Box<special::Special>>,
@@ -183,8 +188,8 @@ pub struct Gallery {
     chosen_files: files::Files,
     workbench: Option<Workbench>,
     benches: Benches,
-    /// The state of the standard components.
-    standard: standard_components::State,
+    /// The state of the standard components, on the heap for the same reason.
+    standard: Box<standard_components::State>,
     video: Video,
     log: Log,
     test: Option<Run>,
@@ -246,6 +251,7 @@ impl Gallery {
             network,
             workload,
             totals: pivot::Totals::new(),
+            tables: tables::Tables::new().map(Box::new),
             shares: shares::Shares::new(),
             special: special::Special::new().map(Box::new),
             maps: maps::Maps::new(),
@@ -256,7 +262,7 @@ impl Gallery {
             news: notices::News::new(),
             workbench: Workbench::new(),
             benches,
-            standard: standard_components::state(),
+            standard: Box::new(standard_components::state()),
             // A unit struct only where Rune has no player.
             #[allow(clippy::default_constructed_unit_structs)]
             video: Video::default(),
@@ -881,6 +887,7 @@ pub fn view(state: &Gallery, cx: &mut Cx<Gallery>) -> El {
         // Rune gives pasted text to the root alone; a grid gets it from here.
         .on_paste(|s: &mut Gallery, text, tx| match s.page() {
             Page::DataGrid => parts::paste(s, text, tx),
+            Page::Budget => budget::paste(s, text, tx),
             Page::Customers | Page::Analytics => benches::paste(s, text, tx),
             _ => {}
         })

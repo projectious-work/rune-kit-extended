@@ -759,11 +759,11 @@ fn dgr009_a_wrong_arrangement_leaves_the_state_unchanged() {
 #[cfg(feature = "serde")]
 #[test]
 fn dgr009_a_stored_arrangement_is_checked_before_it_is_used() {
-    let newer = r#"{"schema_version":2,"anything":true}"#;
+    let newer = r#"{"schema_version":99,"anything":true}"#;
     let error = serde_json::from_str::<ViewConfig>(newer)
         .unwrap_err()
         .to_string();
-    assert!(error.contains("unsupported_version 2"), "{error}");
+    assert!(error.contains("unsupported_version 99"), "{error}");
     let stored = r#"{"schema_version":1,"sort":[{"column":"gone","descending":true}],"filters":[],
         "search":"","group":[],"columns":[]}"#;
     let mut grid = app().grid;

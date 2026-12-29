@@ -101,22 +101,41 @@ pub fn paste(
     text: &str,
     limits: ReadLimits,
 ) -> Result<Vec<CellChange>, ModelError> {
+    let lines = lines_of(text, limits)?;
+    let shape = [lines.len(), lines.first().map_or(0, Vec::len)];
+    propose(source, rows, columns, &lines, shape)
+}
+
+/// The fields of pasted text, line by line; every line has the same number of them.
+pub(super) fn lines_of(text: &str, limits: ReadLimits) -> Result<Vec<Vec<String>>, ModelError> {
     let lines = read(text, Delimiter::Tsv, limits)?;
     let width = lines.first().map_or(0, Vec::len);
     let even = lines.iter().all(|line| line.len() == width);
-    let targets = columns
-        .get(..width)
-        .filter(|_| even && lines.len() <= rows.len());
-    let targets = targets.ok_or(ModelError::PasteShape)?;
+    even.then_some(lines).ok_or(ModelError::PasteShape)
+}
+
+/// The changes that put `lines` into the first `shape` of `rows` and `columns`, over and over where
+/// the shape is larger than they are.
+pub(super) fn propose(
+    source: &impl RowSource,
+    rows: &[usize],
+    columns: &[&ColumnSpec],
+    lines: &[Vec<String>],
+    shape: [usize; 2],
+) -> Result<Vec<CellChange>, ModelError> {
+    let [height, width] = shape;
+    let targets = columns.get(..width).zip(rows.get(..height));
+    let (targets, rows) = targets.ok_or(ModelError::PasteShape)?;
     let editors: Option<Vec<Editor>> = targets.iter().map(|c| c.editor).collect();
     // A column that cannot be edited is no target.
     let editors = editors.ok_or(ModelError::PasteShape)?;
     let mut out = Vec::new();
-    for (y, (line, &row)) in lines.iter().zip(rows).enumerate() {
-        for (x, field) in line.iter().enumerate() {
+    for (y, &row) in rows.iter().enumerate() {
+        let line = &lines[y % lines.len()];
+        for x in 0..width {
             let index = y * width + x;
             let after = editors[x]
-                .read(field)
+                .read(&line[x % line.len()])
                 .ok_or(ModelError::InvalidNumber { index })?;
             let column = &targets[x].id;
             let before = source.value(row, column);

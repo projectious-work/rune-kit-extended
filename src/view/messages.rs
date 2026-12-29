@@ -24,6 +24,10 @@ pub use map::MapMessages;
 mod editor;
 #[cfg(feature = "editors")]
 pub use editor::EditorMessages;
+#[cfg(feature = "data-grid")]
+mod grid;
+#[cfg(feature = "data-grid")]
+pub use grid::GridTexts;
 
 #[cfg(feature = "planning")]
 use crate::model::time::Weekday;

@@ -1,0 +1,21 @@
+# Interface catalog of bulk-actions (feature v1). All items are additive.
+catalog_version = 1
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v7/interfaces.toml"
+feature = "data-grid"
+
+[model_grid]
+plan = "BulkPlan { action: Id, rows: Vec<Id>, changes: Vec<CellChange>, removed: Vec<Id>, left_out: Vec<LeftOut> }: new(action, rows), leave_out(row, reason), touched(), is_empty(), reasons(), is_current(&source)"
+left_out = "LeftOut { row: Id, reason: String }"
+
+[view_grid]
+boxes = "DataGridState::with_boxes(), select_rows(rows)"
+bar = "BulkBar::new(get, get_mut, source, plan: Fn(&S, &Id, &[Id]) -> BulkPlan, confirm: Fn(&mut S, BulkPlan, &mut Tx)): actions(..), on_event(..), build(&S, &Kit) -> El"
+action = "BulkAction { id: Id, label: String, danger: bool }: new(id, label), danger()"
+state = "DataGridState::bulk_plan() -> Option<&BulkPlan>, close_bulk_plan()"
+element_keys = "<key>/tick/<row id>, <key>/tick-all, <key>/bulk/action/<id>, <key>/bulk/<none | preview | confirm | again | cancel>"
+
+[limits]
+changes = "12 changes and 5 reasons are named, the others counted"
+
+[texts]
+fields = ["GridTexts: ticks, tick_*, bulk_*"]
