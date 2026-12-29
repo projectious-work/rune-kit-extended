@@ -26,4 +26,4 @@
 |---|---|---|
 | `ACH-001` to `ACH-010` | test | J1 to J4, `ach_j*` in `tests/notices.rs`; `no-literal-size` and `no-literal-color` |
 | `ACH-002` | test | `ntf006_*` in `src/view/notices/tests.rs` |
-| all of the page `activity` | test | `tests/frame_examples.rs`, with pictures in light, dark and 360 points |
+| `ACH-009` | test | `tests/frame_examples.rs`, with pictures in light, dark and 360 points |

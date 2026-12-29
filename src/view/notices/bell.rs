@@ -123,11 +123,12 @@ impl<S: 'static> NoticePopover<S> {
         self
     }
 
-    /// Puts the open popover into `layer`, which the host mounts over its view. `window` is the
-    /// width of the window: a narrow one makes the popover narrower.
-    pub fn build(self, center: NoticeCenter<'_, S>, window: f32, kit: &Kit, layer: &mut Vec<El>) {
+    /// Puts the open popover into `layer`, which the host mounts over its view. In a
+    /// narrow window the popover is narrower.
+    pub fn build(self, center: NoticeCenter<'_, S>, kit: &Kit, layer: &mut Vec<El>) {
         let messages = kit.ext::<NoticeMessages>();
         let space = measures(kit).space;
+        let window = rune::memo::window_width().unwrap_or(f32::MAX);
         let width = WIDTH.min(window - 2.0 * space.related);
         let body = el()
             .w_full()

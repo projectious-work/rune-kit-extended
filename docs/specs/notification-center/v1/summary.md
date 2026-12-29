@@ -26,19 +26,6 @@ center keeps them in a list by day. A bell shows how many are new, and each mess
 | The application keeps the messages | The library shows them and says what the user wants. It stores nothing. |
 | At most 200 messages show | A line at the end says when there are more. |
 
-## Status
-
-| Step | State | Deviation |
-|---|---|---|
-| Code and its tests | done | None |
-| Shown in the gallery, page Notifications | done | None |
-
-## What you or others have to do
-
-| Who | What to do |
-|---|---|
-| Everybody | Nothing; the center is new |
-
 ## Promises
 
 | Promise | Kept by |

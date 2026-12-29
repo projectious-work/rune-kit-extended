@@ -43,6 +43,10 @@ which messages come.
 |---|---|---|
 | A host announces every message and disturbs people who use a screen reader | medium | announcing is a call of its own, and only errors interrupt |
 
+## Open points
+
+None.
+
 ## Release and rollback
 
 The feature only adds. It is taken back by a release without it.

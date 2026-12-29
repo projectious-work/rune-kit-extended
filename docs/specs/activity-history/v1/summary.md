@@ -26,19 +26,6 @@ everyone or for one person, and leads to the thing that was changed.
 | The application writes the sentences | They fit every language. |
 | The history is no proof | It shows what the application passes. An audit log is another thing. |
 
-## Status
-
-| Step | State | Deviation |
-|---|---|---|
-| Code and its tests | done | None |
-| Shown in the gallery, page Activity | done | None |
-
-## What you or others have to do
-
-| Who | What to do |
-|---|---|
-| Everybody | Nothing; the history is new |
-
 ## Promises
 
 | Promise | Kept by |

@@ -32,7 +32,7 @@ build = "build(kit) -> El"
 [popover]
 new = "NoticePopover::new(key of the bell)"
 options = ["on_close(|state, tx|)"]
-build = "build(center, width of the window, kit, layer): adds the open popover to the layer, which the host mounts over its view"
+build = "build(center, kit, layer): adds the open popover to the layer, which the host mounts over its view"
 size = "420 points wide and its content up to 480 high; smaller in a small window"
 role = "dialog"
 

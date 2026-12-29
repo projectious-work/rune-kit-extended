@@ -29,20 +29,6 @@ of tabs.
 | The application opens the windows | The library says when. In a browser there is only one window, so the choice is not offered there. |
 | No drag from window to window | A panel in a window goes back through its menu or by closing the window. |
 
-## Status
-
-| Step | State | Deviation |
-|---|---|---|
-| Code and its tests | done | None |
-| Shown in the gallery, page Docking | done | None |
-| Trial with real windows on the Mac | not started | None |
-
-## What you or others have to do
-
-| Who | What to do |
-|---|---|
-| Everybody | Nothing; docking is new |
-
 ## Promises
 
 | Promise | Kept by |

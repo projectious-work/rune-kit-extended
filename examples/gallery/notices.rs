@@ -2,8 +2,6 @@
 //! messages of a made-up bakery and who changed what in its shop. The gallery is the host: it
 //! keeps the entries, and its clock stands still until a new message comes.
 
-use std::cell::Cell;
-
 use rune::{El, Tx, col};
 use rune_kit_extended::model::base::Id;
 use rune_kit_extended::model::time::{Instant, Zone};
@@ -90,8 +88,6 @@ pub struct News {
     filter: NoticeFilter,
     open: bool,
     said: String,
-    /// The width of the window, for the popover.
-    pub width: Cell<f32>,
     history: ActivityState,
     more: ActivityMore,
     did: String,
@@ -143,7 +139,6 @@ impl News {
             filter: NoticeFilter::All,
             open: false,
             said: "Mark, remove or open a notification.".into(),
-            width: Cell::new(0.0),
             history: ActivityState::default(),
             more: ActivityMore::Available,
             did: "Choose a person, or open what somebody changed.".into(),
@@ -295,7 +290,6 @@ pub fn notifications(state: &Gallery, k: &Kit) -> El {
             .on_close(|g: &mut Gallery, _| g.news.open = false)
             .build(
                 center("notices-popup", news, &clock),
-                news.width.get(),
                 k,
                 &mut state.layers.borrow_mut(),
             );
@@ -319,9 +313,7 @@ pub fn notifications(state: &Gallery, k: &Kit) -> El {
             failed,
         ),
         button(k, "notices-reset", "Reset", |g| {
-            let width = g.news.width.get();
             g.news = News::new();
-            g.news.width.set(width);
         }),
         said(k, "notices/said", &news.said),
     ];

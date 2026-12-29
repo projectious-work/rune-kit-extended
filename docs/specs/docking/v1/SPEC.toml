@@ -19,7 +19,7 @@ data = "Nothing is stored; the application may store the arrangement."
 process = "One action, one result."
 messages = "Only the application and the component talk to each other."
 code = false
-breaking = false
+breaking = "It only adds a component; dashboards and their stored layouts stay as they are."
 costs = false
 
 [[view]]

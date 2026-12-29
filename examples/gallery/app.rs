@@ -781,7 +781,6 @@ pub fn view(state: &Gallery, cx: &mut Cx<Gallery>) -> El {
         (true, false) => space::NAV_NARROW,
     };
     state.versions.room.set(size.0 - nav);
-    state.news.width.set(size.0);
     let mut body = row().w_full().grow(1.0).min_h(0.0).items_stretch();
     if open {
         body = body.child(shell::navigation(state, &k, size.0));

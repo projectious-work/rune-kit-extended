@@ -36,4 +36,4 @@
 | `NTF-001` to `NTF-005`, `NTF-007` to `NTF-011`, `NTF-013`, `NTF-014` | test | J1 to J6, `ntf_j*` in `tests/notices.rs`; `no-literal-size` and `no-literal-color` |
 | `NTF-006` | test | J1, and `ntf006_*` in `src/view/notices/tests.rs` |
 | `NTF-012` | test | `ntf012_*` in `tests/notices.rs` |
-| all of the page `notifications` | test | `tests/frame_examples.rs`, with pictures in light, dark and 360 points |
+| `NTF-013` | test | `tests/frame_examples.rs`, with pictures in light, dark and 360 points |

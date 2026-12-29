@@ -40,6 +40,10 @@ One component in `view.notices` (feature `notices`) that shows activities by day
 |---|---|---|
 | Users take the history for a proof | low | the requirements name the audit log as something else |
 
+## Open points
+
+None.
+
 ## Release and rollback
 
 The feature only adds. It is taken back by a release without it.

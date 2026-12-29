@@ -107,7 +107,7 @@ fn view(app: &App, _: &mut Cx<App>) -> El {
     if app.open {
         NoticePopover::new("bell")
             .on_close(|a: &mut App, _| a.open = false)
-            .build(center("popup"), app.width, &app.kit, &mut layer);
+            .build(center("popup"), &app.kit, &mut layer);
     }
     let bar = row().w_full().justify_end().child(bell);
     rune_kit::root(col().w_full().h_full().child(bar).child(main), layer)
