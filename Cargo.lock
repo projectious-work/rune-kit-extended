@@ -1043,6 +1043,7 @@ dependencies = [
  "roxmltree",
  "rune",
  "rune-kit",
+ "rune-markdown",
  "rune-theme-projectious",
  "serde",
  "serde_json",

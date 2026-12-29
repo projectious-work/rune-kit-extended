@@ -1,6 +1,6 @@
 //! The toolbar of the Markdown editor.
 
-use rune::{El, Icon, Tx, icon, row};
+use rune::{El, Icon, Tx, TxHandler, icon, row};
 use rune_kit::{
     Button, ButtonVariant, ControlSize, IconButton, IconButtonVariant, Kit, Menu, MenuItem,
 };
@@ -81,17 +81,27 @@ pub(super) fn bar<S: 'static>(
         ],
         inserts,
     ];
+    line(kit, format!("{}/tools", state.key), groups, scrolls)
+}
+
+/// A toolbar of groups of buttons; one stop of the Tab key, with the arrows between them.
+pub(super) fn line(
+    kit: &Kit,
+    key: String,
+    groups: impl IntoIterator<Item = Vec<El>>,
+    scrolls: bool,
+) -> El {
     let layout = measures(kit);
-    let groups = groups.map(|group| {
+    let groups = groups.into_iter().map(|group| {
         row()
             .items_center()
             .gap(layout.space.related)
             .children(group)
     });
     let line = row()
-        .key(format!("{}/tools", state.key))
+        .key(key)
         .role("toolbar")
-        .label(m.toolbar.clone())
+        .label(kit.ext::<EditorMessages>().toolbar.clone())
         .focus_group()
         .focus_group_memory(true)
         .items_center()
@@ -106,6 +116,28 @@ pub(super) fn bar<S: 'static>(
     } else {
         line.children(groups).flex_wrap()
     }
+}
+
+/// A button of a toolbar with a sign; `on` says whether it is pressed in, if it can be.
+pub(super) fn tool(
+    kit: &Kit,
+    key: String,
+    icon: &'static Icon,
+    name: &str,
+    [on, live]: [Option<bool>; 2],
+    press: TxHandler,
+) -> El {
+    let mut button = IconButton::new(icon)
+        .variant(IconButtonVariant::Ghost)
+        .control_size(ControlSize::Small)
+        .help(name)
+        .press_on_return(true)
+        .disabled(live == Some(false))
+        .on_press(press);
+    if let Some(on) = on {
+        button = button.pressed(on);
+    }
+    button.build(kit).key(key).label(name.to_owned())
 }
 
 fn wants_image<S: 'static>(link: &Link<S>, s: &mut S, tx: &mut Tx) {
@@ -141,26 +173,15 @@ impl<S: 'static> Bar<'_, S> {
         press: impl Fn(&Link<S>, &mut S, &mut Tx) + 'static,
     ) -> El {
         let link = self.link.clone();
-        let mut button = IconButton::new(icon)
-            .variant(IconButtonVariant::Ghost)
-            .control_size(ControlSize::Small)
-            .help(name)
-            .press_on_return(true)
-            .disabled(!live)
-            .on_press(self.link.press(move |s, tx| {
-                press(&link, s, tx);
-                // Someone with a pointer goes on typing; with keys the toolbar keeps the focus.
-                if !tx.by_keys() {
-                    tx.focus(source::key((link.state)(s)), false);
-                }
-            }));
-        if let Some(on) = on {
-            button = button.pressed(on);
-        }
-        button
-            .build(self.kit)
-            .key(self.key(key))
-            .label(name.to_owned())
+        let press = self.link.press(move |s, tx| {
+            press(&link, s, tx);
+            // Someone with a pointer goes on typing; with keys the toolbar keeps the focus.
+            if !tx.by_keys() {
+                tx.focus(source::key((link.state)(s)), false);
+            }
+        });
+        let state = [on, Some(live)];
+        tool(self.kit, self.key(key), icon, name, state, press)
     }
 
     fn format(&self, key: &str, icon: &'static Icon, name: &str, format: MarkdownFormat) -> El {
@@ -175,15 +196,9 @@ impl<S: 'static> Bar<'_, S> {
     /// The button for a link, which opens the box for its address.
     fn link(&self, name: &str, layer: &mut Vec<El>) -> El {
         let state_mut = self.link.state_mut;
-        let button = IconButton::new(&icons::LINK)
-            .variant(IconButtonVariant::Ghost)
-            .control_size(ControlSize::Small)
-            .help(name)
-            .press_on_return(true)
-            .on_press(self.link.press(move |s, tx| link::open(state_mut(s), tx)))
-            .build(self.kit)
-            .key(self.key("link"))
-            .label(name.to_owned());
+        let press = self.link.press(move |s, tx| link::open(state_mut(s), tx));
+        let key = self.key("link");
+        let button = tool(self.kit, key, &icons::LINK, name, [None, None], press);
         link::popover(self.link, self.state, self.kit, button, layer)
     }
 

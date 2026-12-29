@@ -3,8 +3,8 @@
 use rune::Icon;
 use rune_kit_extended::rune_kit::{Kit, glyphs, shell};
 
-use super::kit;
 use super::standard_components::{self, Standard};
+use super::{kit, signs};
 
 /// A page of the gallery, in navigation order.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -105,6 +105,7 @@ pub enum Page {
     Portfolio,
     /// Panels in tabs that the user arranges.
     Docking,
+    Ribbon,
     /// The messages of an application, to read later.
     Notifications,
     /// Who changed what.
@@ -121,6 +122,8 @@ pub enum Page {
     Services,
     /// The Markdown editor.
     MarkdownEditor,
+    /// The block editor.
+    BlockEditor,
     /// JSON as a tree.
     JsonTree,
     /// A carousel and the comparison of two images.
@@ -249,7 +252,7 @@ pub struct Group {
 }
 
 /// The groups of the part `rune-kit-extended`; the start page stands above them.
-const GROUPS: [Group; 6] = [
+const GROUPS: [Group; 8] = [
     Group {
         id: "workbenches",
         title: "Workbenches",
@@ -265,6 +268,7 @@ const GROUPS: [Group; 6] = [
         title: "Application frame",
         pages: &[
             Page::Docking,
+            Page::Ribbon,
             Page::Notifications,
             Page::Activity,
             Page::Tours,
@@ -287,29 +291,42 @@ const GROUPS: [Group; 6] = [
     },
     Group {
         id: "data",
-        title: "Data and documents",
+        title: "Tables",
         pages: &[
             Page::DataGrid,
             Page::RemoteGrid,
             Page::Pivot,
             Page::TaskList,
             Page::Budget,
+        ],
+    },
+    Group {
+        id: "documents",
+        title: "Documents and files",
+        pages: &[
             Page::Documents,
-            Page::Diagrams,
-            Page::Logs,
-            Page::Services,
             Page::MarkdownEditor,
-            Page::Export,
-            Page::Print,
+            Page::BlockEditor,
+            Page::Diagrams,
             Page::JsonTree,
+            Page::Paged,
             Page::Images,
             Page::ImageEditing,
             Page::FileManager,
-            Page::Paged,
+            Page::Export,
+            Page::Print,
+        ],
+    },
+    Group {
+        id: "systems",
+        title: "Networks and operations",
+        pages: &[
             Page::Networks,
             Page::Hierarchy,
             Page::Topology,
             Page::NodeEditor,
+            Page::Logs,
+            Page::Services,
         ],
     },
     Group {
@@ -395,61 +412,63 @@ impl Page {
             Page::Navigation => about("navigation", "Navigation", &glyphs::ARROW_RIGHT, "Ways through a path, through steps and through long lists."),
             Page::Commands => about("commands", "Command palette", &glyphs::KEYBOARD, "Every command in one searchable list."),
             Page::States => about("states", "States and notices", &glyphs::WARNING, "What a view says while data are missing or changes are not saved."),
-            Page::Approvals => about("approvals", "Agent actions", &glyphs::EYE, "What an agent wants to do, to read and approve before it runs."),
+            Page::Approvals => about("approvals", "Agent actions", &signs::SHIELD, "What an agent wants to do, to read and approve before it runs."),
             Page::Conversation => about("conversation", "AI conversation", &glyphs::SPARKLE, "Questions and answers with sources, steps and actions to approve."),
-            Page::Versions => about("versions", "Version history", &glyphs::CLOCK, "Earlier versions of a document or record, to compare and restore."),
-            Page::DataGrid => about("data-grid", "Local data grid", &glyphs::FILE_TEXT, "10,000 orders to sort, filter, group, edit and export."),
-            Page::RemoteGrid => about("data-grid-remote", "Remote data grid", &glyphs::FOLDER_OPEN, "100,000 orders that arrive in blocks when the server answers."),
-            Page::Sparklines => about("sparklines", "Sparklines", &glyphs::FIT, "A trend in the height of a line of text."),
-            Page::Charts => about("charts", "Core charts", &glyphs::FIT, "Lines, areas, bars and points with values that can be read."),
-            Page::Live => about("live", "Live chart", &glyphs::FIT, "A chart that follows its newest sample until you look back."),
-            Page::Price => about("price", "Price chart", &glyphs::FIT, "Candles, volume and averages of a made-up share."),
-            Page::Statistical => about("statistical", "Statistical charts", &glyphs::FIT, "Distributions, differences and causes."),
-            Page::Planning => about("planning", "Plan", &glyphs::COPY, "Tasks and their dependencies over time, changed by hand or keyboard."),
+            Page::Versions => about("versions", "Version history", &signs::HISTORY, "Earlier versions of a document or record, to compare and restore."),
+            Page::DataGrid => about("data-grid", "Local data grid", &signs::TABLE, "10,000 orders to sort, filter, group, edit and export."),
+            Page::RemoteGrid => about("data-grid-remote", "Remote data grid", &signs::TABLE_FAR, "100,000 orders that arrive in blocks when the server answers."),
+            Page::Sparklines => about("sparklines", "Sparklines", &signs::SPARKLINE, "A trend in the height of a line of text."),
+            Page::Charts => about("charts", "Core charts", &signs::LINES, "Lines, areas, bars and points with values that can be read."),
+            Page::Live => about("live", "Live chart", &signs::LIVE, "A chart that follows its newest sample until you look back."),
+            Page::Price => about("price", "Price chart", &signs::CANDLES, "Candles, volume and averages of a made-up share."),
+            Page::Statistical => about("statistical", "Statistical charts", &signs::HISTOGRAM, "Distributions, differences and causes."),
+            Page::Planning => about("planning", "Plan", &signs::PLAN, "Tasks and their dependencies over time, changed by hand or keyboard."),
             Page::Roadmap => about("roadmap", "Roadmap", &glyphs::CHEVRONS_RIGHT, "The same project by phase, over months."),
             Page::Calendar => about("calendar", "Calendar", &glyphs::CALENDAR, "The same project by day."),
-            Page::Resources => about("resources", "Resources", &glyphs::EYE, "Who works how much, and who has too much to do."),
-            Page::Delivery => about("delivery", "Delivery charts", &glyphs::CLOCK, "How the work of a team moves: burn-down, flow, cycle time and throughput."),
-            Page::Board => about("board", "Board", &glyphs::FILE_IMAGE, "Cards in columns, moved by pointer, keys or buttons."),
-            Page::Network => about("network", "Network", &glyphs::RESIZE_GRIP, "The tasks of the Project workbench and what each waits for."),
-            Page::Capacity => about("capacity", "Capacity", &glyphs::CLOCK, "How full the days, weeks and months of the Project workbench's people are."),
+            Page::Resources => about("resources", "Resources", &signs::PEOPLE, "Who works how much, and who has too much to do."),
+            Page::Delivery => about("delivery", "Delivery charts", &signs::STEPS, "How the work of a team moves: burn-down, flow, cycle time and throughput."),
+            Page::Board => about("board", "Board", &signs::BOARD, "Cards in columns, moved by pointer, keys or buttons."),
+            Page::Network => about("network", "Network", &signs::STEPS_AHEAD, "The tasks of the Project workbench and what each waits for."),
+            Page::Capacity => about("capacity", "Capacity", &signs::LIMIT, "How full the days, weeks and months of the Project workbench's people are."),
             Page::Appointments => about("appointments", "Appointments", &glyphs::CALENDAR, "Meetings by the hour, day by day or as a list, with those that repeat."),
-            Page::Bookings => about("bookings", "Bookings", &glyphs::CLOCK, "Who and which room is taken when, without two bookings at once."),
-            Page::Portfolio => about("portfolio", "Portfolio", &glyphs::FOLDER_OPEN, "Three projects on one time axis, their scenarios side by side and the people that they share."),
-            Page::Pivot => about("pivot", "Pivot table", &glyphs::FILE_TEXT, "5,000 orders totalled by the fields that you put on rows and columns."),
+            Page::Bookings => about("bookings", "Bookings", &signs::DOOR, "Who and which room is taken when, without two bookings at once."),
+            Page::Portfolio => about("portfolio", "Portfolio", &signs::CASE, "Three projects on one time axis, their scenarios side by side and the people that they share."),
+            Page::Pivot => about("pivot", "Pivot table", &signs::PIVOT, "5,000 orders totalled by the fields that you put on rows and columns."),
             Page::Phones => about("phone-layouts", "Phone layouts", &super::phones::PHONE, "An application, a table, a dashboard and a toolbar as wide as a phone."),
-            Page::TaskList => about("task-list", "Task list", &glyphs::CHECK, "Tasks below their phases, with saved views, conditions and actions on many tasks."),
-            Page::Budget => about("budget", "Budget", &glyphs::FILE_TEXT, "A plan to fill in cell by cell or block by block, with a chart of the chosen cells."),
-            Page::Shares => about("shares", "Shares and flows", &glyphs::FIT, "What a whole is made of, and where it flows."),
-            Page::Goals => about("goals-and-stages", "Goals and stages", &glyphs::FIT, "How far something is, and where it gets lost."),
-            Page::Distributions => about("distributions", "Distributions", &glyphs::FIT, "How values spread, by group, by share and over time."),
-            Page::Scientific => about("scientific", "Scientific charts", &glyphs::FIT, "Many properties at once, measured fields and thousands of points."),
-            Page::Directions => about("directions", "Directions and mixtures", &glyphs::FIT, "Values around a circle, mixtures of three parts and matched loads."),
-            Page::ChartBuilder => about("chart-builder", "Chart builder", &glyphs::FIT, "A chart from the columns that you choose."),
-            Page::Maps => about("maps", "Maps", &glyphs::FIT, "Values, places and connections on maps that need no network."),
-            Page::Compare => about("compare", "Comparisons", &glyphs::FIT, "Parts, rankings, changes and days side by side."),
-            Page::Trends => about("trends", "Trends and forecasts", &glyphs::FIT, "Ranges, differences, trends and notes on a course over time."),
+            Page::TaskList => about("task-list", "Task list", &signs::TASKS, "Tasks below their phases, with saved views, conditions and actions on many tasks."),
+            Page::Budget => about("budget", "Budget", &signs::CALCULATOR, "A plan to fill in cell by cell or block by block, with a chart of the chosen cells."),
+            Page::Shares => about("shares", "Shares and flows", &signs::FLOWS, "What a whole is made of, and where it flows."),
+            Page::Goals => about("goals-and-stages", "Goals and stages", &signs::GAUGE, "How far something is, and where it gets lost."),
+            Page::Distributions => about("distributions", "Distributions", &signs::BOX_PLOT, "How values spread, by group, by share and over time."),
+            Page::Scientific => about("scientific", "Scientific charts", &signs::POINTS, "Many properties at once, measured fields and thousands of points."),
+            Page::Directions => about("directions", "Directions and mixtures", &signs::ROSE, "Values around a circle, mixtures of three parts and matched loads."),
+            Page::ChartBuilder => about("chart-builder", "Chart builder", &signs::NEW_CHART, "A chart from the columns that you choose."),
+            Page::Maps => about("maps", "Maps", &signs::MAP, "Values, places and connections on maps that need no network."),
+            Page::Compare => about("compare", "Comparisons", &signs::BARS, "Parts, rankings, changes and days side by side."),
+            Page::Trends => about("trends", "Trends and forecasts", &signs::TREND, "Ranges, differences, trends and notes on a course over time."),
             Page::Docking => about("docking", "Docking", &shell::INSPECTOR, "Panels in tabs to split, stack, float and move to windows of their own."),
-            Page::Notifications => about("notifications", "Notifications", &glyphs::INFO, "Messages of an application to read later, by day, with a bell that counts the new ones."),
+            Page::Ribbon => about("ribbon", "Ribbon", &signs::RIBBON, "Commands in tabs and groups that get smaller when room is short."),
+            Page::Notifications => about("notifications", "Notifications", &signs::BELL, "Messages of an application to read later, by day, with a bell that counts the new ones."),
             Page::Activity => about("activity", "Activity", &glyphs::CLOCK, "Who changed what and when, for everyone or for one person."),
-            Page::Tours => about("tours", "First steps", &glyphs::EYE, "A tour that points at the parts of a page, and a list of first tasks."),
+            Page::Tours => about("tours", "First steps", &signs::FLAG, "A tour that points at the parts of a page, and a list of first tasks."),
             Page::Documents => about("documents", "Documents", &glyphs::FILE, "A Markdown document with outline, search, charts and plans."),
-            Page::MarkdownEditor => about("markdown-editor", "Markdown editor", &glyphs::FILE_TEXT, "Write Markdown beside a preview that follows every change."),
-            Page::Diagrams => about("diagrams", "Diagrams", &glyphs::FILE_CODE, "Mermaid diagrams and a graph of nodes and links to zoom, pan and fit."),
-            Page::Logs => about("logs", "Log", &glyphs::FILE_TEXT, "Lines as they arrive, to filter, search and read whole."),
-            Page::Services => about("services", "Services", &glyphs::CIRCLE_CHECK, "What runs, how it does and how much it uses."),
-            Page::Export => about("export", "Export", &glyphs::FILE_IMAGE, "A chart and a table as files for other programs."),
-            Page::Print => about("print", "Print", &glyphs::FILE, "A report, a list and a plan on paper, before they are printed."),
-            Page::Exchange => about("exchange", "Project files", &glyphs::FOLDER_OPEN, "A plan that Microsoft Project opens, and files of Project as a plan."),
-            Page::JsonTree => about("json-tree", "Structured data", &glyphs::FILE_CODE, "JSON as a tree to fold, search and copy from."),
-            Page::Images => about("images", "Images", &glyphs::FILE_IMAGE, "Pictures one after the other, and two over each other to compare."),
-            Page::ImageEditing => about("image-editing", "Image editing", &glyphs::FILE_IMAGE, "A picture to turn, cut and mark before it is sent on."),
+            Page::MarkdownEditor => about("markdown-editor", "Markdown editor", &signs::PEN, "Write Markdown beside a preview that follows every change."),
+            Page::Diagrams => about("diagrams", "Diagrams", &signs::DIAGRAM, "Mermaid diagrams and a graph of nodes and links to zoom, pan and fit."),
+            Page::Logs => about("logs", "Log", &signs::CONSOLE, "Lines as they arrive, to filter, search and read whole."),
+            Page::Services => about("services", "Services", &signs::PULSE, "What runs, how it does and how much it uses."),
+            Page::Export => about("export", "Export", &signs::EXPORT, "A chart and a table as files for other programs."),
+            Page::Print => about("print", "Print", &signs::PRINTER, "A report, a list and a plan on paper, before they are printed."),
+            Page::Exchange => about("exchange", "Project files", &signs::EXCHANGE, "A plan that Microsoft Project opens, and files of Project as a plan."),
+            Page::JsonTree => about("json-tree", "Structured data", &signs::BRACES, "JSON as a tree to fold, search and copy from."),
+            Page::Images => about("images", "Images", &signs::PICTURE, "Pictures one after the other, and two over each other to compare."),
+            Page::ImageEditing => about("image-editing", "Image editing", &signs::CROP, "A picture to turn, cut and mark before it is sent on."),
+            Page::BlockEditor => about("block-editor", "Block editor", &signs::BLOCKS, "Write a document from headings, lists, tables and pictures."),
             Page::FileManager => about("file-manager", "File manager", &glyphs::FOLDER_OPEN, "Files and folders to open, rename, move and delete."),
-            Page::Paged => about("page-view", "Paged documents", &glyphs::FILE_TEXT, "A PDF or a converted office document, page by page or as text."),
-            Page::Networks => about("networks", "Large networks", &glyphs::RESIZE_GRIP, "Up to 2,500 packages that arrange themselves, to search and to follow."),
-            Page::Hierarchy => about("tree-diagram", "Tree diagram", &glyphs::FOLDER, "Who works with whom in a company, to open and close level by level."),
-            Page::Topology => about("topology", "Systems", &glyphs::CIRCLE_CHECK, "The systems of a shop, their groups and connections, and what does not work."),
-            Page::NodeEditor => about("node-editor", "Node editor", &glyphs::PLUS, "A report that is built from steps, by dragging or with buttons."),
+            Page::Paged => about("page-view", "Paged documents", &signs::PAGES, "A PDF or a converted office document, page by page or as text."),
+            Page::Networks => about("networks", "Large networks", &signs::GRAPH, "Up to 2,500 packages that arrange themselves, to search and to follow."),
+            Page::Hierarchy => about("tree-diagram", "Tree diagram", &signs::TREE, "Who works with whom in a company, to open and close level by level."),
+            Page::Topology => about("topology", "Systems", &signs::SERVERS, "The systems of a shop, their groups and connections, and what does not work."),
+            Page::NodeEditor => about("node-editor", "Node editor", &signs::NODES, "A report that is built from steps, by dragging or with buttons."),
             Page::Overview => about("overview", "Build and computer", &glyphs::INFO, "What this build is and how it draws."),
             Page::Plot => about("plot", "Plot trial", &glyphs::FILE_CODE, "Four plot scenes to zoom, pan and drag."),
             Page::Video => about("video", "Video", &glyphs::TRIANGLE_RIGHT, "A short clip without sound."),
@@ -493,6 +512,7 @@ impl Page {
             Page::DataGrid => "Filter, group, total, edit, paste and export, on top of a table.",
             Page::RemoteGrid => "Rows that load in blocks from a server and never show an outdated answer.",
             Page::Docking => "Rune docks panes; this adds tabs in every group, floating groups, windows of their own, closed panels, the whole way by keyboard, and one row of tabs on a phone.",
+            Page::Ribbon => "The commands of an editor in tabs and named groups. In a narrow window they stand in one line with a menu for the rest.",
             Page::Notifications => "Rune shows short messages that vanish; this keeps them by day, with a filter, actions and a count on the bell.",
             Page::Activity => "A list by day with a choice of the person, what they changed and a way to open it, loaded bit by bit.",
             Page::Tours => "A tour that lights up one part after the other with a few words, and a list of tasks for the first day.",
@@ -512,6 +532,7 @@ impl Page {
             Page::Budget => "Blocks of cells to fill, copy and paste, checks by the host, colors and bars for values, pinned rows and a chart of the chosen cells.",
             Page::Diagrams => "Zoom, pan and a text form for Mermaid diagrams, and a graph whose nodes and links can be selected.",
             Page::MarkdownEditor => "A toolbar, keys and lists that continue, beside a preview that follows every change. The host saves the text and decides about links and pictures.",
+            Page::BlockEditor => "Blocks that a sign, a key or the command menu makes, tables written in place, and names behind an @. The host saves the document and finds names and pictures.",
             Page::Networks => "Five ways to arrange thousands of nodes, with a search, groups, an overview map and a list of what a node is linked with.",
             Page::Hierarchy => "A tree of cards that opens and closes in both directions, walked with the arrow keys.",
             Page::Topology => "Systems within groups, with their states in signs and words, and a filter for what does not work.",
@@ -584,6 +605,7 @@ impl Page {
                 | Page::Phones
                 | Page::Budget
                 | Page::Docking
+                | Page::Ribbon
                 | Page::Notifications
                 | Page::Activity
                 | Page::Tours
@@ -592,6 +614,7 @@ impl Page {
                 | Page::Logs
                 | Page::Services
                 | Page::MarkdownEditor
+                | Page::BlockEditor
                 | Page::JsonTree
                 | Page::ImageEditing
                 | Page::FileManager

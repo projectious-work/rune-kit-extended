@@ -339,7 +339,7 @@ impl SpecialState {
         self.drawn()?.under(at, REACH)
     }
 
-    fn is_seen(&self, item: usize) -> bool {
+    pub(super) fn is_seen(&self, item: usize) -> bool {
         let series = self.kind().series_of(item);
         series.is_none_or(|s| !self.hidden.contains(&s))
     }

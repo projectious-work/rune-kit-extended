@@ -43,6 +43,12 @@ icons! {
     TABLE: "table", "M2.5 3.5H13.5V12.5H2.5ZM2.5 6.5H13.5M2.5 9.5H13.5M8 6.5V12.5",
     /// A line between words.
     RULE: "rule", "M2.5 8H13.5M4.5 4H11.5M4.5 12H11.5",
+    /// A capital T.
+    TEXT: "text", "M3.5 5V3.5H12.5V5M8 3.5V12.5M6.5 12.5H9.5",
+    /// A capital H.
+    HEADING: "heading", "M4 3V13M12 3V13M4 8H12",
+    /// An at sign.
+    MENTION: "mention", "M10.6 8A2.6 2.6 0 1 1 5.4 8A2.6 2.6 0 0 1 10.6 8V9A1.6 1.6 0 0 0 13.6 9V8A5.6 5.6 0 1 0 11 12.7",
     /// An arrow back.
     UNDO: "undo", "M5.5 3L2.5 6L5.5 9M2.8 6H9.5A3.7 3.7 0 0 1 9.5 13H6.5",
     /// An arrow forth.

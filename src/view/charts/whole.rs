@@ -111,8 +111,8 @@ type Handler<S> = Rc<dyn Fn(&mut S, Did, &mut Tx)>;
 
 /// The builder of such a chart, which the public ones wrap.
 pub(super) struct WholeView<S, T> {
-    pub(super) get: fn(&S) -> &T,
-    pub(super) get_mut: fn(&mut S) -> &mut T,
+    pub(super) get: Rc<dyn Fn(&S) -> &T>,
+    pub(super) get_mut: Rc<dyn Fn(&mut S) -> &mut T>,
     pub(super) emit: Option<Handler<S>>,
     pub(super) data: Loadable<()>,
     pub(super) toolbar: bool,
@@ -122,8 +122,8 @@ pub(super) struct WholeView<S, T> {
 impl<S, T> Clone for WholeView<S, T> {
     fn clone(&self) -> Self {
         WholeView {
-            get: self.get,
-            get_mut: self.get_mut,
+            get: Rc::clone(&self.get),
+            get_mut: Rc::clone(&self.get_mut),
             emit: self.emit.clone(),
             data: self.data.clone(),
             toolbar: self.toolbar,
@@ -134,6 +134,14 @@ impl<S, T> Clone for WholeView<S, T> {
 
 impl<S: 'static, T: Whole> WholeView<S, T> {
     pub(super) fn new(get: fn(&S) -> &T, get_mut: fn(&mut S) -> &mut T) -> WholeView<S, T> {
+        WholeView::found(Rc::new(get), Rc::new(get_mut))
+    }
+
+    /// A chart whose state the closures find, such as one inside another state.
+    pub(super) fn found(
+        get: Rc<dyn Fn(&S) -> &T>,
+        get_mut: Rc<dyn Fn(&mut S) -> &mut T>,
+    ) -> WholeView<S, T> {
         WholeView {
             get,
             get_mut,
@@ -246,7 +254,7 @@ impl<S: 'static, T: Whole> WholeView<S, T> {
     pub(super) fn element(&self, state: &T, kit: &Kit, live: bool) -> El {
         let frame = state.frame();
         let key = frame.key.clone();
-        let get_mut = self.get_mut;
+        let get_mut = Rc::clone(&self.get_mut);
         let mut root = col()
             .key(key.clone())
             .grow(1.0)
@@ -349,7 +357,7 @@ impl<S: 'static, T: Whole> WholeView<S, T> {
     fn table(&self, state: &T, kit: &Kit) -> El {
         let frame_of = state.frame();
         let (titles, count) = state.table(kit);
-        let (get, row, of) = (self.get, measures(kit).size.row, kit.clone());
+        let (get, row, of) = (Rc::clone(&self.get), measures(kit).size.row, kit.clone());
         frame(
             &frame_of.key,
             frame_of.title.clone(),

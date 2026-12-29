@@ -90,12 +90,18 @@ fn choose(rt: &mut Runtime<App>, choice: &str, option: &str) {
     click(rt, &format!("builder/{choice}-option-{option}"));
 }
 
+/// The option of a kind.
+fn kind(chart: ChartChoice) -> String {
+    let at = ChartChoice::ALL.iter().position(|c| *c == chart);
+    at.unwrap().to_string()
+}
+
 #[test]
 fn each_choice_changes_the_chart_and_is_reported_once() {
     let mut rt = run(WIDE, false);
     assert_eq!(rt.state.builder.recipe().chart, ChartChoice::Line);
     // Bars by region, one for each product, as a mean.
-    choose(&mut rt, "kind", "2");
+    choose(&mut rt, "kind", &kind(ChartChoice::Bars));
     choose(&mut rt, "x", "/region");
     choose(&mut rt, "y", "/amount");
     choose(&mut rt, "group", "/product");
@@ -123,6 +129,18 @@ fn every_kind_is_chosen_and_shows_its_own_choices() {
     for (at, chart) in ChartChoice::ALL.into_iter().enumerate() {
         choose(&mut rt, "kind", &at.to_string());
         assert_eq!(rt.state.builder.recipe().chart, chart);
+        if chart == ChartChoice::Slope {
+            // The column with two names is taken; a line has no more ends.
+            choose(&mut rt, "group", "/region");
+            assert!(tree(&mut rt).contains("Before and after: 4 different values are too many"));
+            assert!(rt.presented("builder/first-end-trigger").is_none());
+            choose(&mut rt, "group", "/quarter");
+            choose(&mut rt, "first-end", "1");
+            let Ok(BuiltChart::Slope { ends, .. }) = rt.state.builder.chart() else {
+                panic!()
+            };
+            assert_eq!(*ends, ["Quarter 2", "Quarter 1"].map(String::from));
+        }
         assert!(rt.state.builder.chart().is_ok(), "{chart:?}");
         let there = |rt: &mut Runtime<App>, part: &str| {
             rt.presented(&format!("builder/{part}-trigger")).is_some()
@@ -130,6 +148,7 @@ fn every_kind_is_chosen_and_shows_its_own_choices() {
         assert_eq!(there(&mut rt, "x"), chart.has(Role::X), "{chart:?}");
         assert_eq!(there(&mut rt, "group"), chart.has(Role::Group), "{chart:?}");
         assert_eq!(there(&mut rt, "total"), chart.has_total(), "{chart:?}");
+        assert_eq!(there(&mut rt, "size"), chart.has(Role::Size), "{chart:?}");
         // The chart itself is in use, not only a picture.
         click(
             &mut rt,
@@ -138,6 +157,70 @@ fn every_kind_is_chosen_and_shows_its_own_choices() {
         press(&mut rt, Key::Down);
         press(&mut rt, Key::Text("t".into()));
         assert!(tree(&mut rt).contains("column-header"), "{chart:?}");
+        rt.state.builder.set_table(orders::orders().unwrap());
+    }
+}
+
+/// Orders of two years.
+fn two_years() -> BuilderTable {
+    let names = |of: fn(usize) -> &'static str| -> Vec<String> {
+        (0..40).map(|i| of(i).to_owned()).collect()
+    };
+    BuilderTable::new(vec![
+        BuilderColumn::names("region", "Region", names(|i| ["2025", "2026"][i % 2])),
+        BuilderColumn::names(
+            "product",
+            "Product",
+            names(|i| ["Pumps", "Valves", "Service", "Parts"][i / 2 % 4]),
+        ),
+        BuilderColumn::numbers(
+            "amount",
+            "Amount",
+            (0..40)
+                .map(|i| Some(f64::from(i * 7 % 23)))
+                .collect::<Vec<_>>(),
+        ),
+    ])
+    .unwrap()
+}
+
+#[test]
+fn the_kinds_with_stacks_parts_and_days_have_pictures() {
+    for (look, size, dark) in [
+        ("light", (860, 460), false),
+        ("dark", (860, 460), true),
+        ("narrow", (360, 720), false),
+    ] {
+        let mut rt = run([size.0 as f32, size.1 as f32], dark);
+        for (chart, x, group) in [
+            (ChartChoice::StackedAreas, "week", "product"),
+            (ChartChoice::StackedBars, "region", "product"),
+            (ChartChoice::ShareBars, "region", "product"),
+            (ChartChoice::HorizontalBars, "region", ""),
+            (ChartChoice::ConnectedPoints, "region", "product"),
+            (ChartChoice::Points, "pieces", "product"),
+            (ChartChoice::Donut, "region", ""),
+            (ChartChoice::Calendar, "week", ""),
+            (ChartChoice::Slope, "product", "region"),
+        ] {
+            let table = if chart == ChartChoice::Slope {
+                two_years()
+            } else {
+                orders::orders().unwrap()
+            };
+            rt.state.builder.set_table(table);
+            let id = |name: &str| (!name.is_empty()).then(|| Id::new(name));
+            let mut recipe = Recipe::new(chart);
+            (recipe.x, recipe.y, recipe.group) = (id(x), id("amount"), id(group));
+            recipe.size = (chart == ChartChoice::Points).then(|| Id::new("pieces"));
+            rt.state.builder.set_recipe(recipe);
+            settle(&mut rt);
+            settle(&mut rt);
+            assert!(rt.state.builder.chart().is_ok(), "{chart:?}");
+            let pixels = picture(&mut rt, size);
+            let name = format!("{chart:?}").to_lowercase();
+            save(&format!("{name}-{look}.png"), size, &pixels);
+        }
     }
 }
 
@@ -219,7 +302,7 @@ fn pictures_in_light_dark_and_narrow() {
             save(&format!("{name}-{look}.png"), size, &pixels);
         };
         shot(&mut rt, "line");
-        choose(&mut rt, "kind", "2");
+        choose(&mut rt, "kind", &kind(ChartChoice::Bars));
         choose(&mut rt, "x", "/region");
         choose(&mut rt, "group", "/product");
         shot(&mut rt, "bars");

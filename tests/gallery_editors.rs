@@ -86,3 +86,31 @@ fn the_page_of_the_markdown_editor() {
         (1200.0, 800.0),
     );
 }
+
+#[test]
+fn the_page_of_the_block_editor() {
+    let picture = |rt: &mut Runtime<Gallery>, name: &str| {
+        let file = format!("block-editor-{name}.png");
+        save(rt, "editors", &file, (1200.0, 800.0));
+    };
+    pictures("block-editor", |_| {});
+    let mut rt = open(false, (1200.0, 800.0), "block-editor");
+    click(&mut rt, "blocks/text/2");
+    press(&mut rt, Key::End);
+    write(&mut rt, " @");
+    write(&mut rt, "be");
+    assert!(says(&mut rt, "Ben Okafor"));
+    picture(&mut rt, "mention");
+    press(&mut rt, Key::Enter);
+    assert!(says(&mut rt, "@Ben Okafor"));
+    press(&mut rt, Key::Enter);
+    write(&mut rt, "/");
+    picture(&mut rt, "commands");
+    write(&mut rt, "im");
+    press(&mut rt, Key::Enter);
+    click(&mut rt, "blocks/save");
+    assert!(says(&mut rt, "of Markdown in memory."));
+    picture(&mut rt, "image");
+    click(&mut rt, "blocks/tools/block");
+    picture(&mut rt, "menu");
+}

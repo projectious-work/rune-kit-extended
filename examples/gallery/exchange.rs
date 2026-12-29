@@ -101,8 +101,8 @@ fn save(g: &mut Gallery, tx: &mut Tx) {
 /// What was lost, for a person.
 fn told(loss: &Loss) -> String {
     let what = match loss.kind {
-        LossKind::Constraint => "Rules for a date, such as \"not before\"; the dates are kept",
-        LossKind::Deadline => "Deadlines",
+        LossKind::Constraint => "Rules for a date that a plan holds in part or not at all",
+        LossKind::Deadline => "The time of day of deadlines; the days are kept",
         LossKind::Cost => "Costs",
         LossKind::Notes => "Notes",
         LossKind::Inactive => "Tasks that are switched off",
@@ -120,6 +120,7 @@ fn told(loss: &Loss) -> String {
         LossKind::WorkAmount => "Amounts of work, which the file holds as shares",
         LossKind::Milliseconds => "Parts of a second",
         LossKind::Years => "Dates outside the years 1984 to 2149",
+        LossKind::Pause => "Pauses that one side cannot tell",
         // Also what a later version adds.
         _ => "Other things",
     };

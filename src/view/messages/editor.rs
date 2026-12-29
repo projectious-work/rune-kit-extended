@@ -1,4 +1,4 @@
-//! The texts of the editors (`markdown-editor`).
+//! The texts of the editors (`markdown-editor`, `block-editor`).
 
 use rune_kit::{Kit, KitExt};
 
@@ -101,6 +101,68 @@ texts! {
     too_long: "This would be too much text. Nothing was changed.",
     /// The preview cannot draw this text.
     no_preview: "The preview cannot show this text because a part of it is too large. The text itself is safe.",
+    /// The name of the editor of blocks.
+    blocks: "Document editor",
+    /// What an empty paragraph says while the caret is in it.
+    block_placeholder: "Write, or type / for blocks",
+    /// The menu that acts on the block with the caret.
+    block_menu: "Block",
+    /// Puts the block before the one above it.
+    move_up: "Move up",
+    /// Puts the block behind the one below it.
+    move_down: "Move down",
+    /// Makes an item belong to the one above it.
+    indent: "Indent",
+    /// Moves an item one level out.
+    outdent: "Outdent",
+    /// Puts a copy below.
+    duplicate: "Duplicate",
+    /// Takes the block away.
+    delete_block: "Delete",
+    /// Puts a row below the one with the caret.
+    row_insert: "Insert row below",
+    /// Takes the row with the caret away.
+    row_delete: "Delete row",
+    /// Puts a column behind the one with the caret.
+    column_insert: "Insert column after",
+    /// Takes the column with the caret away.
+    column_delete: "Delete column",
+    /// The text of the column stands at the start.
+    align_start: "Align column to start",
+    /// The text of the column stands in the middle.
+    align_center: "Center column",
+    /// The text of the column stands at the end.
+    align_end: "Align column to end",
+    /// The name of a cell.
+    cell: "Row {row}, column {column}",
+    /// The box of a task.
+    task_done: "Done",
+    /// The button that names a person or a thing.
+    mention: "Mention",
+    /// The list of commands behind a slash.
+    commands: "Blocks",
+    /// No command has this name.
+    no_command: "No block with this name",
+    /// The list of names behind an at sign.
+    mentions: "Mentions",
+    /// The host is looking for names.
+    mentions_loading: "Searching…",
+    /// The host found no name.
+    no_mention: "Nothing found",
+    /// The field below a picture.
+    caption: "Description of the image",
+    /// The button in place of a picture that is not chosen.
+    image_choose: "Choose an image",
+    /// The host has no picture for the address.
+    image_missing: "This image is not available",
+    /// Opens the address of a link.
+    link_open: "Open",
+    /// Makes a link text again.
+    link_remove: "Remove link",
+    /// Some of the document that was opened cannot be shown as blocks.
+    simplified: "Some of the formatting could not be read and was simplified.",
+    /// A change above a limit of the document.
+    too_large: "The document would be too large. Nothing was changed.",
 }
 
 impl KitExt for EditorMessages {

@@ -10,13 +10,13 @@ use super::page;
 #[cfg(feature = "document-view")]
 use crate::view::document::story_document;
 #[cfg(feature = "editors")]
-use crate::view::editor::story_markdown;
+use crate::view::editor::{story_blocks as story_block_editor, story_markdown};
 #[cfg(feature = "embeds")]
 use crate::view::embed::story_blocks;
 #[cfg(feature = "planning")]
 use crate::view::planning::{story_gantt, story_gantt_editing};
 #[cfg(feature = "workbench")]
-use crate::view::workbench::{story_dashboard, story_docking};
+use crate::view::workbench::{story_dashboard, story_docking, story_ribbon};
 
 fn story(
     id: &'static str,
@@ -54,17 +54,7 @@ pub(super) fn stories() -> Vec<Story> {
         )
     }]);
     #[cfg(feature = "workbench")]
-    all.push(Story {
-        states: &["two docked groups", "one floating", "one closed"],
-        expected: &[("group", "Workspace"), ("tab-panel", "Editor")],
-        ..story(
-            "workbench.docking.tabs",
-            "Docking",
-            "tabs",
-            "workbench",
-            |kit| page(kit, story_docking(kit)),
-        )
-    });
+    all.extend(frame());
     #[cfg(feature = "planning")]
     all.extend([
         Story {
@@ -125,15 +115,57 @@ pub(super) fn stories() -> Vec<Story> {
 /// The stories of the document editors.
 #[cfg(feature = "editors")]
 fn editors() -> Vec<Story> {
-    vec![Story {
-        states: &["source beside its preview", "saved"],
-        expected: &[("toolbar", "Formatting"), ("document", "Preview")],
-        ..story(
-            "editor.markdown.split",
-            "MarkdownEditor",
-            "split",
-            "editors",
-            |kit| page(kit, story_markdown(kit)),
-        )
-    }]
+    vec![
+        Story {
+            states: &["source beside its preview", "saved"],
+            expected: &[("toolbar", "Formatting"), ("document", "Preview")],
+            ..story(
+                "editor.markdown.split",
+                "MarkdownEditor",
+                "split",
+                "editors",
+                |kit| page(kit, story_markdown(kit)),
+            )
+        },
+        Story {
+            states: &["every kind of block", "saved"],
+            expected: &[("toolbar", "Formatting"), ("table", "Table")],
+            ..story(
+                "editor.blocks.document",
+                "BlockEditor",
+                "document",
+                "editors",
+                |kit| page(kit, story_block_editor(kit)),
+            )
+        },
+    ]
+}
+
+/// The stories of the parts that frame an application.
+#[cfg(feature = "workbench")]
+fn frame() -> [Story; 2] {
+    [
+        Story {
+            states: &["two docked groups", "one floating", "one closed"],
+            expected: &[("group", "Workspace"), ("tab-panel", "Editor")],
+            ..story(
+                "workbench.docking.tabs",
+                "Docking",
+                "tabs",
+                "workbench",
+                |kit| page(kit, story_docking(kit)),
+            )
+        },
+        Story {
+            states: &["large", "small", "switch on", "menu", "disabled"],
+            expected: &[("group", "Pages"), ("button", "New page")],
+            ..story(
+                "workbench.ribbon.groups",
+                "Ribbon",
+                "groups",
+                "workbench",
+                |kit| page(kit, story_ribbon(kit)),
+            )
+        },
+    ]
 }

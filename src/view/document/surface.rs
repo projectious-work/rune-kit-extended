@@ -33,7 +33,7 @@ type Resolver = Rc<dyn Fn(&str) -> Option<Image>>;
 
 /// Whether an image that the host decoded may be drawn. One that has no size yet, because it is
 /// still decoding or failed, cannot be checked and may not.
-fn fits(image: &Image, limits: DocumentLimits) -> bool {
+pub(in crate::view) fn fits(image: &Image, limits: DocumentLimits) -> bool {
     image.size().is_some_and(|[width, height]| {
         u64::from(width) * u64::from(height) <= limits.image_pixels as u64
     }) && image.decoded_bytes() <= limits.image_bytes

@@ -127,7 +127,7 @@ fn a_chart_of_a_page_says_what_was_chosen() {
 fn the_builder_of_the_gallery_opens_its_lists_and_changes_its_chart() {
     let mut rt = open(false, (1200, 800), "chart-builder");
     click(&mut rt, "chart-builder/kind-trigger");
-    click(&mut rt, "chart-builder/kind-option-2");
+    click(&mut rt, "chart-builder/kind-option-3");
     assert!(Page::from_id("chart-builder").unwrap().fills());
     let name = format!("{:?} of 240 orders", ChartChoice::Bars);
     let tree = rt.accessibility_json().to_string();

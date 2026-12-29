@@ -6,6 +6,7 @@ use std::sync::Arc;
 use rune::{TextEdit, Tx};
 use rune_kit::markdown::parse_with;
 
+use super::foot::Saving;
 use crate::model::base::effort::slow_code;
 use crate::model::base::{Applied, ModelError, RequestId};
 use crate::model::editor::{
@@ -47,15 +48,6 @@ const LIVE: usize = 100_000;
 /// Bytes that one key may add above the limit.
 const SMALL: usize = 64;
 
-/// How saving stands.
-#[derive(Clone, PartialEq, Eq)]
-pub(super) enum Saving {
-    No,
-    /// The host has this text.
-    Waiting(RequestId, Arc<str>),
-    Failed(String),
-}
-
 /// The state of a [`MarkdownEditor`](super::MarkdownEditor). The host keeps it. Its debug output
 /// does not contain the text.
 pub struct MarkdownEditorState {
@@ -70,7 +62,7 @@ pub struct MarkdownEditorState {
     limits: EditorLimits,
     saved: Arc<str>,
     pub(super) changed: bool,
-    pub(super) saving: Saving,
+    pub(super) saving: Saving<Arc<str>>,
     pub(super) active: ActiveFormats,
     pub(super) counts: TextCounts,
     /// The picture that the host was asked for.
