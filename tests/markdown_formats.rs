@@ -1,7 +1,7 @@
 //! `markdown-editor`: what a button does to a text, as the reader of the preview sees it.
 #![cfg(feature = "editors")]
 
-use rune_kit::markdown::{Block, Inline, parse};
+use rune_kit::markdown::{Block, parse};
 use rune_kit_extended::model::editor::{MarkdownFormat as F, apply_format};
 
 /// A small source of numbers that gives the same ones each time.
@@ -12,7 +12,7 @@ impl Dice {
         self.0 ^= self.0 << 13;
         self.0 ^= self.0 >> 7;
         self.0 ^= self.0 << 17;
-        usize::try_from(self.0 % sides as u64).unwrap()
+        usize::try_from(self.0 % sides as u64).unwrap_or(0)
     }
 }
 
@@ -100,7 +100,9 @@ fn mde010_a_format_keeps_words_links_and_pictures() {
     assert!(changed > 40_000, "{changed}");
 }
 
+/// The limit is far above what any machine needs; `--nocapture` shows the times.
 #[test]
+#[allow(clippy::disallowed_methods, reason = "it measures")]
 fn mde050_a_line_of_links_stops_nothing() {
     for part in [
         "[a](b) ", "[a](", "[a](b \"", "[[a](b)", "![a](b", "www.a ", "<h:", "[a][", "[a](<b",

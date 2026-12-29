@@ -28,7 +28,7 @@ pub(super) fn links(text: &str, line: &Range<usize>, code: &mut Vec<Span>) -> Ve
             .is_some()
         {}
         let clear = |l: &&Span| code.outer.end <= l.outer.start;
-        holes.peek().is_none_or(|l| clear(l))
+        holes.peek().is_none_or(clear)
             && hidden.peek().is_none_or(|l| {
                 clear(l) || (l.inner.start <= code.outer.start && code.outer.end <= l.inner.end)
             })
