@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use rune::image::Image;
 use rune::{El, Tx, TxHandler, col, el, icon, row, text};
-use rune_kit::{Button, ButtonVariant, Kit, SegmentedControl, SegmentedMetrics, glyphs};
+use rune_kit::{Button, ButtonVariant, Kit, SegmentedControl, glyphs};
 
 use super::state::{EditorLayout, MarkdownEditorState, Saving};
 use super::{source, tools};
@@ -14,7 +14,7 @@ use crate::model::editor::TextChange;
 use crate::view::document::{DocumentEvent, DocumentView, LINK_SCHEMES, LinkTarget};
 use crate::view::messages::{EditorMessages, fill};
 use crate::view::patterns::StatePanel;
-use crate::view::tokens::{EditorTokens, caption, measures};
+use crate::view::tokens::{EditorTokens, caption, measures, segments};
 
 /// What the user did.
 #[derive(Clone, PartialEq, Eq)]
@@ -344,7 +344,7 @@ impl<S: 'static> MarkdownEditor<S> {
         let mut end = row()
             .items_center()
             .gap(space.group)
-            .child(choice.build(&with_high_segments(kit)));
+            .child(choice.build(&segments(kit)));
         if self.save_button && self.link.writes() {
             let link = self.link.clone();
             let press = self.link.press(move |s, tx| link.save(s, tx));
@@ -440,15 +440,4 @@ impl<S: 'static> MarkdownEditor<S> {
                 .role("status"),
         )
     }
-}
-
-/// The kit with segments as high as a finger needs, which Rune's own are not.
-fn with_high_segments(kit: &Kit) -> Kit {
-    let mut kit = kit.clone();
-    let metrics = kit.metrics.segmented;
-    let mut metrics = metrics.unwrap_or_else(|| SegmentedMetrics::kit(&kit));
-    let least = measures(&kit).target + 2.0 * metrics.inset;
-    metrics.height = metrics.height.max(least);
-    kit.metrics.segmented = Some(metrics);
-    kit
 }

@@ -430,6 +430,7 @@ fn whole(state: &Gallery, cx: &mut Cx<Gallery>, k: &Kit, page: Page, room: f32) 
         Page::Docking => super::docking::page(state, k),
         Page::Notifications => super::notices::notifications(state, k),
         Page::Activity => super::notices::activity(state, k),
+        Page::Tours => super::tours::page(state, k),
         _ => super::planning::page(state, k),
     }
 }
