@@ -381,7 +381,7 @@ fn write(folder: &PathBuf, name: &str, bytes: &[u8]) {
 /// How many pages a test opens in one run. Rune `6e57ad7` loses parts of its tree after some longer
 /// walks and stops debug builds there (`TreeState::rollback_undo` masks the wrong word of
 /// `parked_bits`). One run for all pages is right again once Rune is corrected.
-const WALK: usize = 8;
+const WALK: usize = 4;
 
 #[test]
 fn every_page_renders_in_every_appearance_with_its_roles_and_names() {
@@ -1083,6 +1083,30 @@ fn a_property_change_can_be_undone_after_another_part_is_selected() {
     assert!(tree(&rt).contains("180"), "the width is back");
     click(&mut rt, "pat/parts/none");
     assert!(!tree(&rt).contains("180"));
+}
+
+#[test]
+fn a_restored_version_becomes_the_present_one_and_none_is_lost() {
+    let mut rt = tall_page("versions");
+    for example in ["document", "record"] {
+        let key = |part: &str| format!("versions/{example}/{part}");
+        click(&mut rt, &key("version/1"));
+        assert!(tree(&rt).contains("The content of this version is not kept any more"));
+        click(&mut rt, &key("version/2"));
+        click(&mut rt, &key("restore"));
+        assert!(rt.find(&key("version/restored-1")).is_none(), "asks first");
+        click(&mut rt, &key("ask/confirm"));
+        assert!(tree(&rt).contains("The version of"));
+        click(&mut rt, &key("version/restored-1"));
+        assert!(tree(&rt).contains("This is the present version"));
+        click(&mut rt, &key("version/2"));
+        assert!(tree(&rt).contains("No difference from the present version"));
+        click(&mut rt, &key("version/4"));
+        assert!(
+            rt.find(&key("restore")).is_some(),
+            "the replaced one is kept"
+        );
+    }
 }
 
 #[test]

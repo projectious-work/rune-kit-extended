@@ -7,6 +7,10 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- `VersionHistory` (feature `patterns`) lists the earlier versions of a document or record, compares one with the present
+  version by line and word or by field, and asks before it is restored. The application keeps the versions and restores
+  them. `compare_records` compares two records without a view. `Messages` has new fields that start with `history`.
+- Gallery: the page "Version history" with a made-up document and order.
 - `THIRD_PARTY_NOTICES.md` lists the third-party parts that an application built with this library can contain, and the
   notices that it has to ship.
 - Color themes: 75 well-known ones, such as Tokyo Night, Catppuccin, Gruvbox and Nord, behind the feature `themes`. Each
