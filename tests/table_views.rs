@@ -1,5 +1,8 @@
 //! The conditions, the saved views and the actions on many rows (`filter-groups`, `saved-views`,
 //! `bulk-actions`).
+
+// Helpers of a test are test code too.
+#![allow(clippy::unwrap_used)]
 #![cfg(feature = "data-grid")]
 
 #[path = "support/table.rs"]
@@ -449,4 +452,49 @@ fn flg023_everything_fits_a_phone() {
         assert!(h >= 44.0, "{key} is {h} high");
         assert!(x >= 0.0 && x + w <= 390.0, "{key} ends at {}", x + w);
     }
+}
+
+/// A stored condition may come from anyone: it is read and within its limits, or refused.
+#[cfg(feature = "serde")]
+#[test]
+fn flg030_a_damaged_condition_is_checked_or_refused() {
+    use rune_kit_extended::model::grid::{CONDITION_DEPTH, CONDITION_TESTS};
+
+    let stored = |condition: &str| {
+        format!(
+            r#"{{"schema_version":2,"sort":[],"filters":[],"condition":{condition},"search":"","group":[],"columns":[]}}"#
+        )
+    };
+    let good = stored(
+        r#"{"all":[{"test":["a",{"at_least":{"decimal":"1.50"}}]},{"any":[{"test":["b","missing"]},{"test":["c",{"is_not":[{"text":"x"}]}]}]}]}"#,
+    );
+    let config: ViewConfig = serde_json::from_str(&good).unwrap();
+    assert!(config.check().is_ok() && config.condition.tests().len() == 3);
+    let again: ViewConfig = serde_json::from_str(&serde_json::to_string(&config).unwrap()).unwrap();
+    assert_eq!(again, config);
+
+    // Every place cut, doubled or replaced by a sign of the format.
+    let letters: Vec<char> = good.chars().collect();
+    for at in 0..letters.len() {
+        for with in ["", "[", "}", "\"", "9", ",,"] {
+            let head: String = letters[..at].iter().collect();
+            let tail: String = letters[at + 1..].iter().collect();
+            if let Ok(config) = serde_json::from_str::<ViewConfig>(&format!("{head}{with}{tail}"))
+                && config.check().is_ok()
+            {
+                assert!(config.condition.tests().len() <= CONDITION_TESTS);
+            }
+        }
+    }
+    let nested = |depth: usize| {
+        let (open, close) = (r#"{"all":["#.repeat(depth), "]}".repeat(depth));
+        serde_json::from_str::<ViewConfig>(&stored(&format!("{open}{close}")))
+    };
+    let deep = nested(CONDITION_DEPTH + 1).unwrap();
+    assert_eq!(deep.check().unwrap_err().code(), "limit_exceeded");
+    assert!(nested(100_000).is_err(), "nesting cannot reach the stack");
+    let test = r#"{"test":["a","missing"]},"#.repeat(CONDITION_TESTS);
+    let many = stored(&format!(r#"{{"any":[{test}{{"test":["a","missing"]}}]}}"#));
+    let many: ViewConfig = serde_json::from_str(&many).unwrap();
+    assert!(many.check().is_err());
 }

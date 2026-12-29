@@ -1,0 +1,22 @@
+# Interface catalog of saved-views (feature v1). All items are additive.
+catalog_version = 1
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v7/interfaces.toml"
+feature = "data-grid"
+
+[model_grid]
+view = "SavedView { id: Id, name: String, config: ViewConfig, fixed: bool }"
+list = "ViewList: new(views), views(), get(id), add(view), replace(id, config), rename(id, name), remove(id) -> Option<SavedView>, name(text, of) -> Result<String, NameRefusal>"
+refusal = "NameRefusal::{Empty, TooLong, Taken}"
+same = "ViewConfig::same_as(&other, &columns) -> bool"
+
+[limits]
+name = "VIEW_NAME: 80 characters"
+
+[view_grid]
+views = "SavedViews::new(get, get_mut, source, list): on_event(..), on_view(..), build(&S, &Kit) -> El"
+event = "SavedViewEvent::{Chosen(Id), Added { name, config }, Replaced { id, config }, Renamed { id, name }, Removed(Id)}, non_exhaustive"
+state = "DataGridState::view() -> Option<&Id>, set_view(Option<Id>), show_view(&SavedView) -> Result<(), ModelError>"
+element_keys = "<key>/views/view/<id>, <key>/views/<replace | add | reset | rename | remove | sure | cancel | name | keep>"
+
+[texts]
+fields = ["GridTexts: views, view_*"]

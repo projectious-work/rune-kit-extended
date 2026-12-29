@@ -123,7 +123,7 @@ optional_depends_on = ["model.time"]
 
 [[module]]
 id = "model.grid"
-provides = ["CellValue", "ColumnSpec", "SortSpec", "FilterSpec", "GroupSpec", "Aggregate", "ViewConfig", "RowPlan", "copy and paste as tab-separated text"]
+provides = ["CellValue", "ColumnSpec", "SortSpec", "FilterSpec", "GroupSpec", "Aggregate", "ViewConfig", "RowPlan", "tree and detail rows", "conditions with and and or", "saved views", "plans for actions on many rows", "ranges and pasted blocks", "color rules", "series from cells", "copy and paste as tab-separated text"]
 depends_on = ["model.base", "model.time", "model.export"]
 
 [[module]]
@@ -186,7 +186,7 @@ optional_depends_on = ["model.plot", "model.time", "view.render"]
 
 [[module]]
 id = "view.grid"
-provides = ["DataGrid", "DataGridState", "DataGridEvent", "column manager", "filter bar"]
+provides = ["DataGrid", "DataGridState", "DataGridEvent", "column manager", "filter bar", "FilterBuilder", "SavedViews", "BulkBar", "chart of the chosen cells"]
 depends_on = ["model.base", "model.time", "model.grid", "view.tokens", "view.messages", "view.patterns"]
 optional_depends_on = ["view.export", "model.plot", "view.render", "model.chart"]
 

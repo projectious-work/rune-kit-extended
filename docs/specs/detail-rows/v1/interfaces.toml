@@ -1,0 +1,14 @@
+# Interface catalog of detail-rows (feature v1). All items are additive.
+catalog_version = 1
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v7/interfaces.toml"
+feature = "data-grid"
+
+[view_grid]
+details = "DataGrid::details(f: Fn(&S, &Id, &Kit) -> El)"
+state = "DataGridState::opened_details() -> Vec<Id>, set_opened_details(rows)"
+event = "DataGridEvent::DetailsChanged(Vec<Id>)"
+element_keys = "details: d/<row id>; their content: <key>/details/<row id>; sign: <row key>/<first column>/chevron"
+keys = { alt_down = "opens", alt_up = "closes", enter = "opens or closes where the cell has no editor" }
+
+[texts]
+fields = ["GridTexts::details"]
