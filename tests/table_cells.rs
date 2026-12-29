@@ -398,3 +398,37 @@ fn cells_are_drawn_in_light_and_dark() {
         picture(&mut rt, (700, 460), name);
     }
 }
+
+#[cfg(feature = "charts-core")]
+#[test]
+fn cfc010_a_block_asks_the_host_for_a_chart() {
+    use rune_kit_extended::model::chart::ChartSpec;
+    use rune_kit_extended::rune::{Cx, El, Env};
+    use rune_kit_extended::view::grid::DataGrid;
+
+    struct Host(App, Vec<ChartSpec>);
+    fn view(host: &Host, _: &mut Cx<Host>) -> El {
+        DataGrid::new(
+            "Tasks",
+            |h: &Host| &h.0.grid,
+            |h: &mut Host| &mut h.0.grid,
+            |h: &Host| &h.0.rows,
+        )
+        .on_chart(|h: &mut Host, spec, _| h.1.push(spec))
+        .build(host, &kit(&host.0))
+    }
+    let host = Host(blocks(), Vec::new());
+    let mut rt = Runtime::new(host, view, (700.0, 460.0), Env::new(false, 1.0));
+    settle(&mut rt);
+    let choose = |rt: &mut Runtime<Host>, from, to| {
+        assert!(rt.state.0.grid.select_block(&block(from, to)));
+        settle(rt);
+        click(rt, "grid/block/chart");
+    };
+    choose(&mut rt, ("b", "c1"), ("c", "c1"));
+    let spec = rt.state.1.pop().unwrap();
+    assert_eq!(spec.title(), "Amount by Name");
+    assert!(spec.check().is_ok());
+    choose(&mut rt, ("b", "c0"), ("c", "c0"));
+    assert!(rt.state.1.is_empty() && says(&mut rt, "at least one column of numbers"));
+}

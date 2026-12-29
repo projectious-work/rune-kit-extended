@@ -407,6 +407,8 @@ fn whole(state: &Gallery, cx: &mut Cx<Gallery>, k: &Kit, page: Page) -> El {
         Page::Network => super::network::page(state, k),
         Page::Capacity => super::workload::page(state, k),
         Page::Pivot => super::pivot::page(state, k),
+        Page::TaskList => super::task_list::page(state, k, cx.window_size().0),
+        Page::Budget => super::budget::page(state, k, cx.window_size().0),
         _ => super::planning::page(state, k),
     }
 }
@@ -431,8 +433,12 @@ pub fn content(state: &Gallery, cx: &mut Cx<Gallery>, k: &Kit, room: f32) -> El 
         .min_h(0.0)
         .padding(margin);
     let head = head(state, k, page);
-    let boards = matches!(page, Page::Customers | Page::Analytics | Page::Project);
-    let region = if page.fills() && phone::compact(k).on && !boards {
+    // These scroll by themselves in a narrow window.
+    let scrolls = matches!(
+        page,
+        Page::Customers | Page::Analytics | Page::Project | Page::TaskList | Page::Budget
+    );
+    let region = if page.fills() && phone::compact(k).on && !scrolls {
         // Little room is left below the controls: the page scrolls, the component stays usable.
         region
             .gap(space.group)

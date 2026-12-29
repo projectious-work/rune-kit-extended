@@ -11,8 +11,8 @@ use super::link::Link;
 use super::state::{DataGridEvent, DataGridState};
 use crate::model::base::Id;
 use crate::model::grid::{
-    CellValue, ColumnView, Delimiter, Filter, FilterSpec, RowSource, SortSpec, ViewConfig,
-    WriteOptions,
+    CellValue, ColumnView, ConditionGroup, Delimiter, Filter, FilterSpec, RowSource, SortSpec,
+    ViewConfig, WriteOptions,
 };
 use crate::view::messages::{Messages, fill};
 use crate::view::tokens::{GridTokens, caption, measures};
@@ -406,7 +406,7 @@ impl<S: 'static, R: RowSource + 'static> FilterBar<S, R> {
             .max_w(row_height * SEARCH[1]);
         let config = state.config();
         let more = self.cleared.is_some_and(|(any, _)| any(s));
-        let none = config.filters.is_empty() && config.search.is_empty() && !more;
+        let none = !config.is_filtered() && !more;
         let cleared = self.cleared.map(|(_, clear)| clear);
         let clear = Button::new(messages.grid_clear_filters.clone())
             .press_on_return(true)
@@ -416,6 +416,7 @@ impl<S: 'static, R: RowSource + 'static> FilterBar<S, R> {
                 clears.arrange(s, tx, |config| {
                     config.search.clear();
                     config.filters.clear();
+                    config.condition = ConditionGroup::default();
                 });
                 if let Some(clear) = cleared {
                     clear(s, tx);

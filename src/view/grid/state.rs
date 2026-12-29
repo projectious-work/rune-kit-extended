@@ -10,15 +10,18 @@ use rune::{TextEdit, Tx};
 use rune_kit::{SortDir, TableState};
 
 use super::block::Block;
+use super::bulk::Preview;
+use super::conditions::Conditions;
 use super::link::Editors;
 use super::looks::Looks;
+use super::saved::Views;
 use super::ticks::{BOXES, Ticks};
 use crate::model::base::{Applied, Id, ModelError, RequestId};
 use crate::model::grid::{
     COLUMN_WIDTHS, Capabilities, CellBlock, CellChange, CellValue, ColumnSpec, ColumnView,
-    ConditionGroup, Delimiter, Facet, GroupPath, PlanRow, ReadLimits, RowPlan, RowSource, SortSpec,
-    TreePlan, TreeRow, ViewConfig, WriteOptions, copy, facets, given, paste, paste_over, plan,
-    plan_tree, shown, shown_rows, table,
+    ConditionGroup, Delimiter, Editor, Facet, GroupPath, PlanRow, ReadLimits, RowPlan, RowSource,
+    SortSpec, TreePlan, TreeRow, ViewConfig, WriteOptions, copy, facets, given, paste, paste_over,
+    plan, plan_tree, shown, shown_rows, table,
 };
 
 /// A completed action of the user.
@@ -151,6 +154,12 @@ pub struct DataGridState {
     pub(super) ticks: Ticks,
     pub(super) block: Block,
     pub(super) looks: Looks,
+    pub(super) conditions: Conditions,
+    /// The columns without an editor whose rows hold numbers.
+    pub(super) numeric: BTreeSet<Id>,
+    pub(super) saved: Views,
+    /// The preview of an action on several rows.
+    pub(super) bulk: Option<Preview>,
     /// Changes with every plan, for what is measured once for it.
     pub(super) revision: u64,
     /// The lines of the plan that are not folded away, and where the line of a row is.
@@ -226,6 +235,10 @@ impl DataGridState {
             ticks: Ticks::default(),
             block: Block::default(),
             looks: Looks::default(),
+            conditions: Conditions::default(),
+            numeric: BTreeSet::new(),
+            saved: Views::default(),
+            bulk: None,
             revision: 0,
             lines: Vec::new(),
             places: BTreeMap::new(),
@@ -355,11 +368,13 @@ impl DataGridState {
         match planned {
             Ok(plan) if self.provided => {
                 self.take_given(plan, source);
+                self.find_numbers(source);
                 self.measure_looks(source);
                 Ok(())
             }
             Ok(plan) => {
                 self.take(plan, source);
+                self.find_numbers(source);
                 self.measure_looks(source);
                 Ok(())
             }
@@ -368,6 +383,18 @@ impl DataGridState {
                 Err(error)
             }
         }
+    }
+
+    /// Finds the columns whose values stand at the end like other numbers, although no editor says so.
+    fn find_numbers(&mut self, source: &impl RowSource) {
+        let numbers = self.columns.iter().filter(|c| {
+            let kind = c.editor.is_none().then(|| self.kind(source, &c.id));
+            matches!(
+                kind.flatten(),
+                Some(Editor::Integer | Editor::Decimal | Editor::Float)
+            )
+        });
+        self.numeric = numbers.map(|c| c.id.clone()).collect();
     }
 
     /// Keeps what stands below each row, and gives the rows as a plan.
@@ -765,6 +792,7 @@ impl DataGridState {
         if self.search.text != config.search {
             self.search = TextEdit::new(config.search.clone());
         }
+        self.conditions.sync(&config.condition, &self.columns);
         for view in &mut config.columns {
             view.width = view
                 .width
@@ -856,6 +884,14 @@ impl DataGridState {
             return self.sorted(self.ticks.picked.iter().cloned().collect());
         }
         self.in_order(self.table.selected())
+    }
+
+    /// How many rows are selected, without a look at each.
+    pub(super) fn selected_count(&self) -> usize {
+        if self.ticks.on {
+            return self.ticks.picked.len();
+        }
+        self.reported.len()
     }
 
     /// Selects this row alone and puts the cursor on it; reports nothing, since the host did it.

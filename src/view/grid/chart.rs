@@ -33,10 +33,11 @@ fn spec(chart: CellChart, texts: &GridTexts) -> ChartSpec {
         &texts.chart_title_plain
     };
     let title = fill(template, &[("series", &titles), ("label", &chart.label)]);
-    let label = if named {
-        chart.label
-    } else {
+    let numbered = chart.categories.first().is_some_and(|c| c == "1");
+    let label = if !named && numbered {
         texts.chart_row.clone()
+    } else {
+        chart.label
     };
     let one = chart.series.len() == 1;
     let mut spec = ChartSpec::new(
@@ -51,7 +52,7 @@ fn spec(chart: CellChart, texts: &GridTexts) -> ChartSpec {
             y: *y,
         });
         let samples: Arc<[Sample]> = samples.collect();
-        let id = Id::new(format!("series/{}", series.column));
+        let id = Id::new(format!("series/{}", series.id));
         spec = spec.series(Series::new(id, series.title, Mark::Bars, samples));
     }
     spec
@@ -87,7 +88,8 @@ impl<S: 'static, R: RowSource + 'static> Link<S, R> {
                 return None;
             };
             let columns: Vec<&ColumnSpec> = columns.iter().collect();
-            match cell_chart(source, &rows, &columns) {
+            let first = state.first_column().and_then(|id| state.column_spec(id));
+            match cell_chart(source, &rows, &columns, first) {
                 Ok(chart) => Some(spec(chart, texts)),
                 Err(refusal) => {
                     let words = match refusal {
