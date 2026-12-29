@@ -95,7 +95,8 @@ pub(super) fn edit_line<S: 'static>(link: &Link<S>, state: &GanttState, kit: &Ki
         .truncate()
         .grow(1.0)
         // Where the buttons leave less, the line wraps and the text has one of its own.
-        .min_w(HINT_ROWS * layout.size.row);
+        .w(HINT_ROWS * layout.size.row)
+        .max_w_full();
     // A drag keeps the buttons as they were, so that nothing moves under the pointer.
     let held = state.grab.is_some();
     let entries = match state.draft.as_ref().filter(|_| !held) {

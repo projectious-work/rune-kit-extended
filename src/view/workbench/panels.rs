@@ -262,7 +262,6 @@ impl<'a, S: 'static> Dashboard<'a, S> {
             .grow(1.0)
             .self_stretch()
             .min_h(0.0)
-            .on_layout_tx(self.link.watch_width(kit))
             .on_hover_change(move |s: &mut S, inside, tx| hover.hover(s, inside, tx))
             // A finger does not hover, so its touch says that it is over the dashboard. Rune
             // does not tell the root when a drag of a finger ends; the next touch takes it.
@@ -271,6 +270,12 @@ impl<'a, S: 'static> Dashboard<'a, S> {
                 false
             })
             .on_key(move |s: &mut S, event, tx| escape.escape(s, event, &all_shown, tx));
+        // Only a dashboard that may become a stack needs its width.
+        let root = if self.stacked.is_some() {
+            root.on_layout_tx(self.link.watch_width(kit))
+        } else {
+            root
+        };
         // A maximized panel has the whole dashboard; the closed ones come back with the others.
         let bar = (!closed.is_empty() && filled.is_none()).then(|| {
             row()
