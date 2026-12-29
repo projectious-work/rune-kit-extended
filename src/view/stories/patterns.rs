@@ -12,9 +12,9 @@ use crate::view::messages::Messages;
 use crate::view::patterns::{
     Board, BoardCard, BoardColumn, Breadcrumbs, Command, Conflict, ConflictList, ConflictVersion,
     ConnectionState, ConnectionStatus, Crumb, Pagination, PermissionNotice, SaveState, SaveStatus,
-    SessionExpired, StatePanel, Step, StepState, Stepper, command_panel, command_row, story_board,
-    story_files, story_form, story_history, story_inspector, story_number, story_tags,
-    story_transfer, story_tree,
+    SessionExpired, StatePanel, Step, StepState, Stepper, command_panel, command_row,
+    story_approval, story_board, story_files, story_form, story_history, story_inspector,
+    story_number, story_tags, story_transfer, story_tree,
 };
 use crate::view::tokens::measures;
 
@@ -304,6 +304,16 @@ fn session() -> Vec<Story> {
                 expired,
             )
         },
+        Story {
+            states: &["one included", "one left out"],
+            expected: &[
+                ("status", "Actions to approve: 2"),
+                ("check-box", "Action 2 of 2: Delete a file"),
+                ("button", "Approve 1 of 2"),
+                ("button", "Reject all"),
+            ],
+            ..story("patterns.approval.two", "ActionApproval", "two", approval)
+        },
     ]
 }
 
@@ -329,6 +339,10 @@ fn conflicts(kit: &Kit) -> El {
         theirs: version("19 May", "Sam, today at 09:20"),
     }];
     page(kit, ConflictList::new("conflicts", &all).idle().build(kit))
+}
+
+fn approval(kit: &Kit) -> El {
+    page(kit, story_approval(kit))
 }
 
 fn permission(kit: &Kit) -> El {

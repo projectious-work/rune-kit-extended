@@ -7,6 +7,9 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- `ActionCatalog` and `ActionApproval` let users approve what an AI agent wants to do. The application declares the kinds of
+  action; a proposal with anything else is refused before the user sees it. The list shows every checked value whole, marks
+  hidden characters, and hands out the same values to run. Actions with a warning have to be selected by hand.
 - `VersionHistory` (feature `patterns`) lists the earlier versions of a document or record, compares one with the present
   version by line and word or by field, and asks before it is restored. The application keeps the versions and restores
   them. `compare_records` compares two records without a view. `Messages` has new fields that start with `history`.
