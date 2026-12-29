@@ -8,6 +8,9 @@
 #[path = "graph_components/networks.rs"]
 mod networks;
 
+#[path = "graph_components/topologies.rs"]
+mod topologies;
+
 #[path = "graph_components/trees.rs"]
 mod trees;
 

@@ -48,8 +48,8 @@ pub struct Boxes {
 }
 
 impl Boxes {
-    /// The position of each part that shows and its box `[left, top, width, height]`, a group before
-    /// what is in it.
+    /// The position of each part that shows and its box `[left, top, width, height]`, a group right
+    /// before what is in it.
     pub fn boxes(&self) -> &[(usize, [f32; 4])] {
         &self.boxes
     }
@@ -108,7 +108,8 @@ struct Way {
 
 impl Topology {
     /// Arranges everything that shows. `closed` says which groups hide what is in them, and `shown`
-    /// which systems show at all; a group shows where something in it does.
+    /// which systems and which groups without anything in them show at all; every other group shows where
+    /// something in it does.
     ///
     /// # Errors
     ///
@@ -126,19 +127,20 @@ impl Topology {
         let count = tree.items().len();
         // From the bottom: whether something in it shows.
         let mut wanted: Vec<bool> = (0..count)
-            .map(|at| {
-                let alone = self.is_group(at) && tree.below(at) == 0;
-                alone || (!self.is_group(at) && shown(at))
-            })
+            .map(|at| tree.below(at) == 0 && shown(at))
             .collect();
-        let mut order: Vec<usize> = (0..count).collect();
-        order.sort_by_key(|&at| std::cmp::Reverse(tree.level(at)));
-        for &at in &order {
+        // Each part before those in it.
+        let mut order = Vec::with_capacity(count);
+        let mut next: Vec<usize> = tree.roots().iter().rev().copied().collect();
+        while let Some(at) = next.pop() {
+            order.push(at);
+            next.extend(tree.children(at).iter().rev());
+        }
+        for &at in order.iter().rev() {
             if let Some(parent) = tree.parent(at).filter(|_| wanted[at]) {
                 wanted[parent] = true;
             }
         }
-        order.reverse();
         // From the top: which part stands for each, itself or the closed group around it.
         let mut stands: Vec<Option<usize>> = vec![None; count];
         let mut open = vec![false; count];

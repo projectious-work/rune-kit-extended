@@ -59,6 +59,34 @@ texts! {
     tree_opened: "{name}, open", "{name}, geöffnet";
     /// An entry that hides what is below it.
     tree_closed: "{name}, closed, {count} below", "{name}, geschlossen, {count} darunter";
+    /// The state of a system that works.
+    health_ok: "Working", "In Betrieb";
+    /// The state of a system that nobody knows.
+    health_unknown: "Unknown", "Unbekannt";
+    /// The state of a system that works, but not well.
+    health_warning: "Warning", "Warnung";
+    /// The state of a system that does not work.
+    health_failed: "Failed", "Ausgefallen";
+    /// A system or connection with its state.
+    with_state: "{name}, {state}", "{name}, {state}";
+    /// The number of systems of one state.
+    state_count: "{count} {state}", "{count} {state}";
+    /// The systems of a closed group.
+    system_count: "{count} systems", "{count} Systeme";
+    /// The switch that hides what works.
+    only_problems: "Only problems", "Nur Probleme";
+    /// The number of systems and connections that do not work well.
+    problems: "{count} problems", "{count} Probleme";
+    /// Everything works.
+    no_problems: "No problems", "Keine Probleme";
+    /// A connection without a name of its own.
+    connection: "{from} to {to}", "{from} zu {to}";
+    /// A connection with its name.
+    named_connection: "{from} to {to}, {name}", "{from} zu {to}, {name}";
+    /// The connections of a system.
+    connections_of: "Connections of {name}", "Verbindungen von {name}";
+    /// A system without connections.
+    no_connections: "{name} has no connections", "{name} hat keine Verbindungen";
 }
 
 impl Default for GraphMessages {

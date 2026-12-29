@@ -268,7 +268,7 @@ impl Topology {
     }
 
     /// Whether a part is within another one, at any depth.
-    pub(super) fn holds(&self, outer: usize, inner: usize) -> bool {
+    pub(crate) fn holds(&self, outer: usize, inner: usize) -> bool {
         let mut above = self.tree.parent(inner);
         while let Some(at) = above {
             if at == outer {

@@ -41,6 +41,8 @@ pub struct TreeDiagramState {
     direction: Direction,
     folded: Vec<bool>,
     selected: Option<usize>,
+    /// What the host selected last; the first look shows it.
+    aim: Option<usize>,
     /// The places as last computed, with the size of the cards that they are for.
     places: RefCell<Option<([f32; 2], Rc<TreePlaces>)>>,
 }
@@ -55,6 +57,7 @@ impl TreeDiagramState {
             direction: Direction::Down,
             folded: Vec::new(),
             selected: None,
+            aim: None,
             places: RefCell::new(None),
         }
     }
@@ -119,6 +122,7 @@ impl TreeDiagramState {
     /// Selects an entry for the host, or none, and opens what hides it.
     pub fn select(&mut self, id: Option<&Id>) {
         self.selected = id.and_then(|id| self.tree.position(id));
+        self.aim = self.selected;
         let mut above = self.selected.and_then(|at| self.tree.parent(at));
         while let Some(at) = above {
             if std::mem::take(&mut self.folded[at]) {
@@ -223,7 +227,9 @@ impl TreeDiagramState {
 
     /// Takes the sizes of this build. A large tree starts at its top, large enough to read.
     fn look(&self, places: &TreePlaces, card: [f32; 2], viewport: [f32; 2], kit: &Kit) {
+        let aim = self.aim.and_then(|at| self.place_of(at));
         let top = places.cards().first().map_or([0.0; 2], |(_, place)| *place);
+        let top = aim.map_or(top, |(place, _)| place);
         let start = Start {
             least: board::least(viewport, kit),
             toward: [top[0] + card[0] / 2.0, top[1] + card[1] / 2.0],

@@ -7,6 +7,7 @@ use rune_kit::{Button, ButtonVariant, Kit, TextInput};
 
 use super::board::{self, Board, Reach, Tap};
 use super::dots::{self, Dots};
+use super::listing::{PAGE, pages, quiet};
 use super::pane;
 use crate::model::base::{Id, Loadable};
 use crate::model::graph::Network;
@@ -15,8 +16,6 @@ use crate::view::patterns::{StatePanel, loadable};
 use crate::view::render::hovered;
 use crate::view::tokens::{caption, measures};
 
-/// How many nodes the list shows at once.
-const PAGE: usize = 8;
 /// The most groups whose names show.
 const GROUPS: usize = 15;
 
@@ -488,10 +487,6 @@ fn legend<S: 'static>(state: &NetworkMapState, hands: &Hands<S>, kit: &Kit) -> E
         .children(more)
 }
 
-fn quiet(words: String, kit: &Kit) -> El {
-    text(words).font(caption(kit)).color(kit.c.text_muted)
-}
-
 /// What the list shows, in words, and one page of it.
 fn list<S: 'static>(state: &NetworkMapState, hands: &Hands<S>, kit: &Kit) -> El {
     let words = &hands.words;
@@ -541,48 +536,8 @@ fn list<S: 'static>(state: &NetworkMapState, hands: &Hands<S>, kit: &Kit) -> El 
                 .gap(layout.space.related)
                 .children(entries),
         );
-    if nodes.len() <= PAGE {
-        return list;
-    }
-    list.child(pages(state, nodes.len(), hands, kit))
-}
-
-/// The buttons that turn the list, with the nodes it shows.
-fn pages<S: 'static>(state: &NetworkMapState, count: usize, hands: &Hands<S>, kit: &Kit) -> El {
-    let messages = kit.ext::<Messages>();
-    let first = state.page * PAGE;
-    let last = (first + PAGE).min(count);
-    let turn = |part: &str, name: &str, target: Option<usize>| {
-        Button::new(name.to_owned())
-            .variant(ButtonVariant::Ghost)
-            .press_on_return(true)
-            .disabled(target.is_none())
-            .on_press(hands.change(move |state, _| state.page = target.unwrap_or(state.page)))
-            .build(kit)
-            .key(format!("{}/{part}", state.key))
-    };
-    let range = fill(
-        &messages.graph_range,
-        &[
-            ("first", &(first + 1).to_string()),
-            ("last", &last.to_string()),
-            ("count", &count.to_string()),
-        ],
-    );
-    row()
-        .gap(measures(kit).space.related)
-        .items_center()
-        .child(turn(
-            "before",
-            &messages.graph_previous,
-            state.page.checked_sub(1),
-        ))
-        .child(quiet(range, kit))
-        .child(turn(
-            "after",
-            &messages.graph_next,
-            (last < count).then_some(state.page + 1),
-        ))
+    let turn = |page| hands.change(move |state, _| state.page = page);
+    list.children(pages(&state.key, state.page, nodes.len(), turn, kit))
 }
 
 /// A network without a pane and without handlers, for the stories.
