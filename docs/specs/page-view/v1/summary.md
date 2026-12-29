@@ -27,17 +27,10 @@ files.
 | Read only | No forms, no signatures and no notes on pages. |
 | Office files as they are converted | Lines may break in other places than in the original. |
 
-## Terms explained
+## Terms and idea explained
 
 - **Provider:** the part of the application that draws a page, gives its text and searches.
 - **Part:** a chapter, a sheet or a section with a name.
-
-## What you or others have to do
-
-| Who | What to do |
-|---|---|
-| Applications | Give the sizes of the pages, draw the pages that are asked for, and give their text. |
-| All others | Nothing |
 
 ## Promises
 

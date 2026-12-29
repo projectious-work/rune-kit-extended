@@ -31,3 +31,23 @@ minimum = 3.0
 fields = ["PlanningTokens.task", "PlanningTokens.summary", "PlanningTokens.milestone", "PlanningTokens.baseline", "PlanningTokens.dependency", "PlanningTokens.today"]
 on = ["PlanningTokens.non_working"]
 minimum = 3.0
+
+[[pair]]
+fields = ["ViewerTokens.data_name", "ViewerTokens.data_text", "ViewerTokens.data_number", "ViewerTokens.data_word"]
+on = ["page", "surface"]
+minimum = 4.5
+
+[[pair]]
+fields = ["ViewerTokens.search_current", "ViewerTokens.folder"]
+on = ["page", "surface"]
+minimum = 3.0
+
+[[pair]]
+fields = ["c.text_base"]
+on = ["ViewerTokens.search_match"]
+minimum = 4.5
+
+[[pair]]
+fields = ["ViewerTokens.paper_text"]
+on = ["ViewerTokens.paper"]
+minimum = 4.5

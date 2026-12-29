@@ -23,17 +23,10 @@ Users open and close the parts of a JSON text, search it and copy a value or its
 | Read only | Nobody can change a value here. |
 | Limits | A text above 16 MiB, 500,000 values or 256 levels is refused; the application can set others. |
 
-## Terms explained
+## Terms and idea explained
 
 - **JSON:** a text format in which programs exchange data.
 - **Path:** the names that lead to a value, such as `$.lines[0].price`.
-
-## What you or others have to do
-
-| Who | What to do |
-|---|---|
-| Applications that show JSON | Read the text once with `JsonDocument::parse` and keep the state. |
-| All others | Nothing |
 
 ## Promises
 

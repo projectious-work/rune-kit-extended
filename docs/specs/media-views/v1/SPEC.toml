@@ -9,7 +9,7 @@ roadmap = ["F-116"]
 figures = false
 options = false
 plan = false
-concept = false
+concept = true
 incident = false
 running = false
 architecture = "Both views are components inside the library."
@@ -19,7 +19,7 @@ data = "Nothing is stored; the images stay in the memory of the application."
 process = "One action, one result."
 messages = "Only the application and the component talk to each other."
 code = false
-breaking = false
+breaking = "The components are new; nothing that applications use today changes."
 costs = false
 
 [[view]]

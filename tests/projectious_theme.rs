@@ -32,7 +32,7 @@ use rune_kit_extended::view::theme_projectious::{
 };
 use rune_kit_extended::view::tokens::{
     ChartTokens, Density, Design, DocumentTokens, FontPurpose, GraphTokens, GridTokens,
-    PatternTokens, PlanningTokens, TypeStyle,
+    PatternTokens, PlanningTokens, TypeStyle, ViewerTokens,
 };
 
 const CATALOG: &str = include_str!("../docs/specs/projectious-theme/v2/interfaces.toml");
@@ -318,6 +318,10 @@ fn pth008_every_token_group_is_assigned_or_derived() {
                 have.ext_override::<DocumentTokens>().is_some(),
             ),
             ("GraphTokens", have.ext_override::<GraphTokens>().is_some()),
+            (
+                "ViewerTokens",
+                have.ext_override::<ViewerTokens>().is_some(),
+            ),
         ]
         .into();
         assert_eq!(attached.len(), decided.len());
@@ -395,6 +399,7 @@ fn named(kit: &Kit, name: &str) -> Vec<Color> {
     let (p, g) = (kit.ext::<PatternTokens>(), kit.ext::<GridTokens>());
     let (c, n) = (kit.ext::<ChartTokens>(), kit.ext::<PlanningTokens>());
     let (d, r) = (kit.ext::<DocumentTokens>(), kit.ext::<GraphTokens>());
+    let v = kit.ext::<ViewerTokens>();
     let level = |i: usize| kit.ext::<Design>().level[i].surface;
     vec![match name {
         "page" => kit.c.bg_base,
@@ -445,6 +450,15 @@ fn named(kit: &Kit, name: &str) -> Vec<Color> {
         "GraphTokens.error" => r.error,
         "GraphTokens.node_bg" => r.node_bg,
         "GraphTokens.group_bg" => r.group_bg,
+        "ViewerTokens.data_name" => v.data_name,
+        "ViewerTokens.data_text" => v.data_text,
+        "ViewerTokens.data_number" => v.data_number,
+        "ViewerTokens.data_word" => v.data_word,
+        "ViewerTokens.search_current" => v.search_current,
+        "ViewerTokens.search_match" => v.search_match,
+        "ViewerTokens.folder" => v.folder,
+        "ViewerTokens.paper" => v.paper,
+        "ViewerTokens.paper_text" => v.paper_text,
         "Design.level.page" => level(0),
         "Design.level.card" => level(1),
         "Design.level.floating" => level(2),

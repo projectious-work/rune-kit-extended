@@ -10,5 +10,5 @@ its colour steps).
 
 **Retired requirements:** none.
 
-**Files that differ from v1:** `CHANGES.md`, `SPEC.toml`, `interfaces.toml`, and the titles of `journeys.md`, `overview.md`,
+**Files that differ from v1:** `CHANGES.md`, `SPEC.toml`, `interfaces.toml`, `fixtures/contrast.toml` (the pairs of the new groups), and the titles of `journeys.md`, `overview.md`,
 `requirements.md`. `FREEZE.sha256` of v1 is not copied.

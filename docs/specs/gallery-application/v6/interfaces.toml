@@ -14,7 +14,7 @@ requirements = ["GAL-001"]
 [test_entry]
 file = "examples/gallery/app.rs, included by tests with #[path]; it re-exports the items of recording.item"
 items = ["pub struct Gallery", "pub fn new() -> Gallery", "pub fn start_recording(&mut self, standard_test: bool, host: Option<String>)", "pub fn recording_text(&self) -> Option<String>", "pub fn view(state: &Gallery, cx: &mut rune::Cx<Gallery>) -> rune::El", "pub fn on_key(state: &mut Gallery, event: &rune::KeyEvent, tx: &mut rune::Tx) -> bool"]
-keys = "nav/<page id>, nav/<page id>/<example id>, page/<page id>, tile/<page id>, example/<example id>, open/<example id>, trail/page, page-previous, page-next, head, head-previous, head-next, page-title, adds, navigation-toggle, home, search, search/clear, size/smaller, size/reset, size/larger, appearance/<choice id>, less-motion, plot/<plot_scene id>, control/<plot_scene id>/<label>, gantt-switch, hover-text, decision-text, gantt, planning/said, orders/said, orders/accepts, orders/group, pivot/said, pivot/side, document/linked, diagrams/graph-said, delivery/notes, delivery/said, shares/<example id>, board/said, board-undo, network/said, capacity/said, docking/said, docking-reset, inputs/separators, inputs/price, inputs/tags, inputs/team, inputs/tree, inputs/tree/deliver, inputs/tree/fail, inputs/files, inputs/file/<number from 0>, inputs/files-clear, inputs/<price|tags|team|tree|files>-said, approval/proposal/<three|hidden|unknown|large>, approval/action/<move|mail|delete>/include, approval/approve, approval/reject, approval/said, approval/again, pat/reach/show, pat/access/count, pat/access/access/<files|helper|mail|calendar>, pat/access/access/<files|helper|mail|calendar>/end, pat/access/hide, pat/access/ended, pat/access/refused, pat/access/again, pat/access/said, pat/motion/<order|open|save|said|list|details>, pat/motion/step/<pack|label|collect>, workbench-board/panel/<panel>/maximize, analytics-board/panel/<orders|months|products>/maximize, project-board/panel/<panel>/maximize, versions/<document|record>/version/<id>, versions/<document|record>/restore, versions/<document|record>/ask/<confirm|cancel>, versions/<document|record>/unfold, versions/<document|record>/layout/<one|two>, versions/<document|record>/<previous|next>, pat/commands, order/<field>, workbench/hold, workbench/tools, workbench/said, bench/commands"
+keys = "nav/<page id>, nav/<page id>/<example id>, page/<page id>, tile/<page id>, example/<example id>, open/<example id>, trail/page, page-previous, page-next, head, head-previous, head-next, page-title, adds, navigation-toggle, home, search, search/clear, size/smaller, size/reset, size/larger, appearance/<choice id>, less-motion, plot/<plot_scene id>, control/<plot_scene id>/<label>, gantt-switch, hover-text, decision-text, gantt, planning/said, orders/said, orders/accepts, orders/group, pivot/said, pivot/side, document/linked, diagrams/graph-said, delivery/notes, delivery/said, shares/<example id>, board/said, board-undo, network/said, capacity/said, docking/said, docking-reset, json-data/<order|log|broken>, files-undo, offer-file/<pdf|office>, inputs/separators, inputs/price, inputs/tags, inputs/team, inputs/tree, inputs/tree/deliver, inputs/tree/fail, inputs/files, inputs/file/<number from 0>, inputs/files-clear, inputs/<price|tags|team|tree|files>-said, approval/proposal/<three|hidden|unknown|large>, approval/action/<move|mail|delete>/include, approval/approve, approval/reject, approval/said, approval/again, pat/reach/show, pat/access/count, pat/access/access/<files|helper|mail|calendar>, pat/access/access/<files|helper|mail|calendar>/end, pat/access/hide, pat/access/ended, pat/access/refused, pat/access/again, pat/access/said, pat/motion/<order|open|save|said|list|details>, pat/motion/step/<pack|label|collect>, workbench-board/panel/<panel>/maximize, analytics-board/panel/<orders|months|products>/maximize, project-board/panel/<panel>/maximize, versions/<document|record>/version/<id>, versions/<document|record>/restore, versions/<document|record>/ask/<confirm|cancel>, versions/<document|record>/unfold, versions/<document|record>/layout/<one|two>, versions/<document|record>/<previous|next>, pat/commands, order/<field>, workbench/hold, workbench/tools, workbench/said, bench/commands"
 more = "Gallery::{set_page, open_address, address, set_appearance, appearance, choice, zoom, set_kit}"
 frames = "a plot learns its size in the first frame; tests and snapshots use the second frame or a later one"
 requirements = ["GAL-009", "GAL-011", "GAL-012", "GAL-013"]
@@ -149,6 +149,31 @@ id = "diagrams"
 title = "Diagrams"
 group = "data"
 shows = ["F-23"]
+[[page]]
+id = "json-tree"
+title = "Structured data"
+group = "data"
+shows = ["F-116"]
+[[page]]
+id = "images"
+title = "Images"
+group = "data"
+shows = ["F-116"]
+[[page]]
+id = "image-editing"
+title = "Image editing"
+group = "data"
+shows = ["F-111"]
+[[page]]
+id = "file-manager"
+title = "File manager"
+group = "data"
+shows = ["F-85"]
+[[page]]
+id = "page-view"
+title = "Paged documents"
+group = "data"
+shows = ["F-48", "F-112"]
 [[page]]
 id = "sparklines"
 title = "Sparklines"
@@ -302,6 +327,21 @@ sentence = "A viewer with outline, search and embedded charts and plans."
 [[adds]]
 page = "diagrams"
 sentence = "Zoom, pan and a text form for Mermaid diagrams, and a graph whose nodes and links can be selected."
+[[adds]]
+page = "json-tree"
+sentence = "A tree of JSON that keeps every number as it was written and draws only the rows in view."
+[[adds]]
+page = "images"
+sentence = "A carousel that takes touch and keys, and a line between two pictures."
+[[adds]]
+page = "image-editing"
+sentence = "Turning, cutting and marking a picture; what is covered is gone in the new one."
+[[adds]]
+page = "file-manager"
+sentence = "Rows or tiles with a path, several chosen entries, and changes that the host decides."
+[[adds]]
+page = "page-view"
+sentence = "Pages that the host draws when they come into view, with search, zoom, parts and the text for screen readers."
 [[adds]]
 page = "sparklines"
 sentence = "Small charts for a line of text or the cell of a table."
@@ -674,7 +714,7 @@ subpage = "the head with the example's name as title, and the example alone"
 requirements = ["GAL-059"]
 
 [fills_page]
-pages = ["workbench", "analytics", "project", "report", "docking", "data-grid", "data-grid-remote", "pivot", "documents", "planning", "roadmap", "calendar", "resources", "board", "network", "capacity"]
+pages = ["workbench", "analytics", "project", "report", "docking", "data-grid", "data-grid-remote", "pivot", "documents", "json-tree", "image-editing", "file-manager", "page-view", "planning", "roadmap", "calendar", "resources", "board", "network", "capacity"]
 shows = "the head of every page (page_head), then the controls of the page, then the component with all the room that is left, and its settings in a column at the right"
 note = "plot has the same head and scrolls, so that its four plots keep their least height"
 requirements = ["GAL-059"]
@@ -822,6 +862,18 @@ id = "graph"
 title = "Graph"
 shows = "twelve made-up services and what they call, beside their list"
 does = "select a node or a link by pointer, by keyboard or in the list; zoom, pan, fit; the page says what was reported"
+[[sample]]
+page = "images"
+id = "carousel"
+title = "Carousel"
+shows = "four pictures of a house with captions, one of them damaged"
+does = "go on and back by button, key, swipe and small picture"
+[[sample]]
+page = "images"
+id = "compare"
+title = "Before and after"
+shows = "the front of the house before and after the repair, over each other"
+does = "move the line between the two by dragging or with the arrow keys"
 # The examples of the chart pages are named in `charts_page`; overview has "values" and video "clip".
 
 [command_palette]

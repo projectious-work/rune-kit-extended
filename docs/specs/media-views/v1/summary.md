@@ -24,16 +24,9 @@ Users go through several images, and compare two images with a line that they dr
 | No movement by itself | The carousel never goes on alone. |
 | The first image gives the shape | If the second image of a comparison has another shape, it is cut at the edges, and a sentence says so. |
 
-## Terms explained
+## Terms and idea explained
 
 - **Carousel:** several images of which one shows, with ways to the next one.
-
-## What you or others have to do
-
-| Who | What to do |
-|---|---|
-| Applications | Load the images and give each a description. |
-| All others | Nothing |
 
 ## Promises
 

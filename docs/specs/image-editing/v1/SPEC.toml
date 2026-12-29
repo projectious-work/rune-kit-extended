@@ -9,7 +9,7 @@ roadmap = ["F-111"]
 figures = false
 options = false
 plan = false
-concept = false
+concept = true
 incident = false
 running = false
 architecture = "The editor is one more component inside the library."
@@ -19,7 +19,7 @@ data = "Nothing is stored; image and edits stay in the memory of the application
 process = "The user edits, the application makes and stores the new image."
 messages = "Only the application and the component talk to each other."
 code = false
-breaking = false
+breaking = "The components are new; nothing that applications use today changes."
 costs = false
 
 [[view]]

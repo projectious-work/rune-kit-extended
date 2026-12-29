@@ -26,17 +26,10 @@ Users go through folders, choose files and rename, move or delete them. The appl
 | One folder at a time | There is no tree of folders beside the list yet. |
 | No undo of its own | The application has to offer that, as the gallery does. |
 
-## Terms explained
+## Terms and idea explained
 
 - **Entry:** a file or a folder.
 - **Request:** what the user wants, with a number under which the application answers.
-
-## What you or others have to do
-
-| Who | What to do |
-|---|---|
-| Applications | Give the entries of the open folder, do each request and answer with the new entries or the reason. |
-| All others | Nothing |
 
 ## Promises
 

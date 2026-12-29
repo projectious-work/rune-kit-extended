@@ -26,17 +26,10 @@ image.
 | No filters | Brightness and colors stay as they are. |
 | Limits | An image above 64 million pixels or with more than 500 marks is refused. |
 
-## Terms explained
+## Terms and idea explained
 
 - **Mark:** a line, an arrow, a box, an ellipse or a cover on an image.
 - **Cover:** a filled box. In the new image the pixels below it are gone.
-
-## What you or others have to do
-
-| Who | What to do |
-|---|---|
-| Applications | Decode the image, make the new one from the edits and store it. |
-| All others | Nothing |
 
 ## Promises
 
