@@ -373,6 +373,7 @@ fn whole(state: &Gallery, cx: &mut Cx<Gallery>, k: &Kit, page: Page) -> El {
         Page::Pivot => super::pivot::page(state, k),
         Page::Print => super::printing::page(state, k),
         Page::Exchange => super::exchange::page(state, k),
+        Page::Docking => super::docking::page(state, k),
         _ => super::planning::page(state, k),
     }
 }

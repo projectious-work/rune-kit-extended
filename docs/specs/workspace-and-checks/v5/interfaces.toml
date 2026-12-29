@@ -196,8 +196,8 @@ adapter = "a folder whose name begins with adapter-"
 requirements = ["WSC-001", "WSC-029"]
 
 [nested_workspaces]
-folders = ["upstream", "trial"]
-purpose = "upstream: evidence package of upstream-inventory (F-01); trial: rendering trial program (F-03); each has its own Cargo.lock on the same Rune revision"
+folders = ["upstream", "trial", "examples/mobile"]
+purpose = "upstream: evidence package of upstream-inventory (F-01); trial: rendering trial program (F-03); examples/mobile: the application for iOS and Android (F-69); each has its own Cargo.lock on the same Rune revision"
 requirements = ["WSC-001"]
 
 [[exceptions]]
