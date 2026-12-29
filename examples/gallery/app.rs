@@ -167,8 +167,8 @@ pub struct Gallery {
     planning: planning::Planning,
     workbench: Option<Workbench>,
     benches: Benches,
-    /// The state of the standard components.
-    standard: standard_components::State,
+    /// The state of the standard components, by far the largest part.
+    standard: Box<standard_components::State>,
     video: Video,
     log: Log,
     test: Option<Run>,
@@ -231,7 +231,7 @@ impl Gallery {
             docking: docking::Desk::new(),
             workbench: Workbench::new(),
             benches,
-            standard: standard_components::state(),
+            standard: Box::new(standard_components::state()),
             // A unit struct only where Rune has no player.
             #[allow(clippy::default_constructed_unit_structs)]
             video: Video::default(),
