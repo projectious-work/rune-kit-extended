@@ -33,7 +33,7 @@ file = "design/week.png"
 kind = "screen"
 title = "The same week on a phone"
 caption = "A narrow window shows three days, and buttons large enough for a finger."
-alt = "Three days from Monday to Wednesday with the hours at the left and the buttons for the modes above."
+alt = "Three days from Tuesday to Thursday with the hours at the left and the buttons for the modes above."
 file = "design/week-phone.png"
 
 [[view]]
