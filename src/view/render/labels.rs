@@ -81,7 +81,11 @@ pub(crate) fn number_text(value: f64) -> String {
 
 /// A value that the library computed, without the noise of binary fractions: 12 significant
 /// digits, but never fewer than two decimals, and a whole number as it is.
-#[cfg(any(feature = "charts-financial", feature = "charts-statistical"))]
+#[cfg(any(
+    feature = "charts-financial",
+    feature = "charts-network",
+    feature = "charts-statistical"
+))]
 pub(crate) fn computed_text(value: f64) -> String {
     if value.fract() == 0.0 && value.abs() <= LARGEST_WHOLE {
         return number_text(value);

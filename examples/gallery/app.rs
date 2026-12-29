@@ -8,25 +8,32 @@ mod bench_analytics;
 mod bench_project;
 mod bench_report;
 mod benches;
+mod board;
 mod browser;
 mod catalog;
 mod charts;
 mod data;
 mod dates;
+mod delivery;
+mod diagrams;
+mod inputs;
 mod inspector;
 mod kit;
 mod live_demo;
 mod log;
+mod network;
 mod overview;
 mod pages;
 mod parts;
 mod patterns;
+mod pivot;
 mod planning;
 mod platform;
 mod plot_view;
 mod plots;
 mod recording;
 mod remote;
+mod shares;
 mod shell;
 mod space;
 mod stage;
@@ -37,6 +44,7 @@ mod video_view;
 #[cfg(target_arch = "wasm32")]
 mod web;
 mod workbench;
+mod workload;
 
 use rune_kit_extended::view::charts::SparklineData;
 use std::cell::{Cell, RefCell};
@@ -68,6 +76,7 @@ use rune::time::Instant;
 use rune::{ColorScheme, Cx, El, KeyEvent, TextEdit, Tx, col, el, row};
 use rune_kit_extended::model::plot::{PlotEvent, PlotInput, Viewport};
 use rune_kit_extended::rune_kit::Kit;
+use rune_kit_extended::rune_kit::mermaid::web_ready_generation;
 use serde_json::json;
 use standard::{Does, Motion, Run, STEPS, Step};
 use video::{Control, Stop, Video};
@@ -101,6 +110,8 @@ pub struct Gallery {
     choice: Choice,
     /// Whether the computer or browser asks for dark, as the last view read it.
     system_dark: Cell<bool>,
+    /// What Rune had drawn of the diagrams at the last frame.
+    diagrams_ready: u64,
     kit_of: fn(bool) -> Kit,
     /// `None` until the user shows or hides the navigation: it follows the window's width.
     navigation: Option<bool>,
@@ -119,6 +130,14 @@ pub struct Gallery {
     /// The samples of the sparklines, with what was read from them.
     sparklines: [SparklineData; 4],
     live: Option<live_demo::LiveDemo>,
+    delivery: Option<delivery::DeliveryCharts>,
+    board: board::Sprint,
+    network: Option<network::Dependencies>,
+    workload: Option<workload::Workload>,
+    totals: Option<pivot::Totals>,
+    shares: Option<shares::Shares>,
+    inputs: inputs::Inputs,
+    diagrams: diagrams::Diagrams,
     planning: planning::Planning,
     workbench: Option<Workbench>,
     benches: Benches,
@@ -141,11 +160,19 @@ impl Default for Gallery {
 impl Gallery {
     /// The gallery as it starts: the start page, in the system's appearance, recording nothing.
     pub fn new() -> Gallery {
+        let benches = Benches::new();
+        let network = benches
+            .project()
+            .and_then(|p| network::Dependencies::new(p.plan().clone()));
+        let workload = benches
+            .project()
+            .and_then(|p| workload::Workload::new(p.plan().clone()));
         Gallery {
             page: Page::Start,
             example: None,
             choice: Choice::System,
             system_dark: Cell::new(false),
+            diagrams_ready: 0,
             kit_of: kit::neutral,
             navigation: None,
             zoom: space::ZOOM,
@@ -160,8 +187,16 @@ impl Gallery {
             sparklines: charts::sparkline_data(),
             live: live_demo::LiveDemo::new().ok(),
             planning: planning::Planning::new(),
+            delivery: delivery::DeliveryCharts::new(),
+            board: board::Sprint::new(),
+            network,
+            workload,
+            totals: pivot::Totals::new(),
+            shares: shares::Shares::new(),
+            inputs: inputs::Inputs::new(),
+            diagrams: diagrams::Diagrams::new(),
             workbench: Workbench::new(),
-            benches: Benches::new(),
+            benches,
             // A unit struct only where Rune has no player.
             #[allow(clippy::default_constructed_unit_structs)]
             video: Video::default(),
@@ -222,6 +257,17 @@ impl Gallery {
         if page != self.page {
             self.page = page;
             self.planning.show(page);
+            if page == Page::Network
+                && let (Some(network), Some(project)) = (&mut self.network, self.benches.project())
+            {
+                network.show(project.plan());
+            }
+            if page == Page::Capacity
+                && let (Some(workload), Some(project)) =
+                    (&mut self.workload, self.benches.project())
+            {
+                workload.show(project.plan());
+            }
             self.log.event("page", json!({ "page": page.id() }));
         }
     }
@@ -644,7 +690,10 @@ pub fn poll(state: &mut Gallery, clock: f64, tx: &mut Tx) -> bool {
     // A frame that is only wanted by the clock was asked for with `wake_after`; `true` would
     // rebuild the view on each and distort `update_ms`.
     let news = state.log().take_news();
-    tick.changed || grown || news
+    // In a browser, Rune loads what draws diagrams later and draws them beside the page.
+    let ready = web_ready_generation();
+    let drawn = std::mem::replace(&mut state.diagrams_ready, ready) != ready;
+    tick.changed || grown || news || drawn
 }
 
 /// The window's keys: the size, and Ctrl+K or Cmd+K on the pages of the workbenches and of the

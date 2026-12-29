@@ -353,7 +353,11 @@ fn doc008_a_document_cannot_stop_the_application() {
         signs.clone(),
         "a->b ".repeat(200_000),
         "*_".repeat(25_000),
-        format!("```mermaid\nflowchart LR\n  A[\"{signs}\"] --> B\n```"),
+        // Shorter than `diagram_bytes`, which would refuse it first.
+        format!(
+            "```mermaid\nflowchart LR\n  A[\"{}\"] --> B\n```",
+            "<-".repeat(60_000)
+        ),
         format!("> ```\n> {}\n> ```", "\u{200d}\t".repeat(100_000)),
         format!("# {signs}"),
         format!("1. > {signs}"),
