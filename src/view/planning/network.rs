@@ -199,6 +199,9 @@ fn input<S: 'static>(link: &Ties<S>, s: &mut S, input: PlotInput, near: f32, tx:
             (link.get_mut)(s).cancel();
         }
         PlotInput::Wheel { dx, dy, .. } => moved(link, s, |state| state.pan([-dx, -dy]), tx),
+        PlotInput::Zoom { at, factor } => {
+            moved(link, s, |state| state.zoom_about(at, factor), tx);
+        }
         PlotInput::Hover { .. } => {}
     }
 }

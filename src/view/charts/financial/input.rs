@@ -114,7 +114,8 @@ impl<S: 'static> Link<S> {
             _ => {
                 let changed = state.apply(pane, input);
                 // While a drag runs, and for a new size, there is nothing to report.
-                let report = state.dragging.is_none() && matches!(input, PlotInput::Wheel { .. });
+                let report = state.dragging.is_none()
+                    && matches!(input, PlotInput::Wheel { .. } | PlotInput::Zoom { .. });
                 self.viewport(s, changed && report, tx);
             }
         }

@@ -30,6 +30,8 @@ pub(crate) use arrows::{Arrow, arrows};
 pub(crate) use chart::measure_name;
 #[cfg(feature = "charts-core")]
 pub(crate) use chart::{measure, sparkline_canvas, swatch};
+#[cfg(feature = "planning")]
+pub(crate) use input::PinchSteps;
 #[cfg(any(
     feature = "charts-financial",
     feature = "charts-network",

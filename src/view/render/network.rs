@@ -4,7 +4,7 @@
 
 use rune::{Color, El, LineCap, Shape, Tx, canvas};
 
-use super::input::wire;
+use super::input::{Fingers, wire};
 use crate::model::plot::PlotInput;
 
 /// One thing to draw, in points of the drawing.
@@ -58,5 +58,12 @@ pub(crate) fn pointed<S: 'static>(
         element,
         handler,
         Some("hierarchy-charts/no-wheel".to_owned()),
+        // Nothing zooms here; a finger that moves scrolls the page.
+        Fingers {
+            zoom: false,
+            both_ways: false,
+            hold: true,
+            page: true,
+        },
     )
 }

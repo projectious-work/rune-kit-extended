@@ -237,9 +237,33 @@ impl<S: 'static> Link<S> {
                 }
             }
             PlotInput::Wheel { .. } => self.moving(s, tx, |state| state.apply(input)),
+            PlotInput::Zoom { at, factor } => self.pinch(s, at[0], factor, tx),
             PlotInput::Resize { .. } => state.apply(input),
             // Nothing follows the pointer.
             PlotInput::Hover { .. } => {}
+        }
+    }
+
+    /// Two fingers over the axis. Its scale has steps, so the change of a gesture adds up until
+    /// it reaches the next one; what is between the fingers stays there (`TCH-003`).
+    fn pinch(&self, s: &mut S, at: f32, factor: f32, tx: &mut Tx) {
+        let state = self.state(s);
+        let closer = state.pinch.steps(factor);
+        if closer == 0 {
+            return;
+        }
+        let zoom = state.zoom().farther(-closer);
+        let before = state.viewport();
+        let under = state.left() + f64::from(at) * state.ms_per_point();
+        if !state.set_zoom(zoom) {
+            return;
+        }
+        let left = under - f64::from(at) * state.ms_per_point();
+        state.scroll_to(left, state.top());
+        let after = state.viewport();
+        self.send(s, GanttEvent::Zoomed(zoom), tx);
+        if after != before {
+            self.send(s, GanttEvent::ViewportChanged(after), tx);
         }
     }
 
