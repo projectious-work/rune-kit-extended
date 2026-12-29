@@ -1,0 +1,29 @@
+slug = "compatibility-record"
+kind = "feature"
+version = 2
+status = "draft"
+supersedes = "compatibility-record@v1"
+basis = ["rune-kit-extended-architecture@v5"]
+roadmap = ["F-36"]
+decisions = ["ADR-0003"]
+
+[answers]
+figures = false
+options = false
+plan = false
+concept = false
+incident = false
+running = false
+architecture = "No module and no connection between modules changes."
+module = "The library itself gets no new part."
+network = "The checks open no connection of their own."
+data = "One optional entry is added to a text file."
+process = "Nothing runs in steps."
+messages = "No messages are exchanged."
+code = false
+breaking = "The new entry is optional; everything else stays."
+costs = false
+
+[[view]]
+kind = "screen"
+none = "It is a file and has no screen."
