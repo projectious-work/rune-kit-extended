@@ -82,6 +82,10 @@ pub use board::SwimlaneMessages;
 pub use planning::GanttDetailMessages;
 #[cfg(feature = "planning")]
 pub use portfolio::PortfolioMessages;
+#[cfg(feature = "notices")]
+mod notices;
+#[cfg(feature = "notices")]
+mod tour;
 #[cfg(feature = "workbench")]
 mod workbench;
 
@@ -89,9 +93,9 @@ pub use german::{german, german_label};
 #[cfg(feature = "patterns")]
 pub use inputs::{DateStyle, InputMessages};
 #[cfg(feature = "notices")]
-mod notices;
-#[cfg(feature = "notices")]
 pub use notices::NoticeMessages;
+#[cfg(feature = "notices")]
+pub use tour::TourMessages;
 #[cfg(feature = "workbench")]
 pub use workbench::WorkbenchMessages;
 

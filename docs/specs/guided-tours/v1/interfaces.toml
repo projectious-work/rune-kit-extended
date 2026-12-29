@@ -1,0 +1,40 @@
+# Interface catalog of guided-tours (feature v1).
+catalog_version = 1
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v7/interfaces.toml"
+module = "view.notices"
+feature = "notices"
+
+[step]
+fields = ["title: String", "words: String", "target: Option<String>, the key of an element", "side: rune::Side, default Bottom"]
+new = "TourStep::new(title, words)"
+builder = ["at(key)", "side(Side)"]
+
+[tour]
+new = "Tour::new(key, &[TourStep], get_mut -> &mut TourState)"
+options = ["on_event(|state, TourEvent, tx|)"]
+build = "build(state, kit, layer): adds the step that shows to the layer, which the host mounts over its view"
+state = ["TourState::default(): not running", "step() -> Option<usize>", "start()", "show(Option<usize>)"]
+events = ["StepShown(usize), counted from 0", "Finished", "Skipped(usize)", "non_exhaustive"]
+keys = { leave = "Escape", on = "Enter or Space on the button", words = "Page Up and Page Down" }
+element_keys = ["<key>", "<key>/light", "<key>/card", "<key>/words", "<key>/next", "<key>/back", "<key>/skip"]
+roles = { root = "dialog", title = "heading" }
+reach = "the darkness reaches 16,384 points around the light"
+
+[quick_start]
+new = "QuickStart::new(key, title, &[QuickStartTask])"
+task = ["id: Id", "title: String", "detail: String", "action: String, the label of its button", "done: bool"]
+options = ["on_event(|state, QuickStartEvent, tx|)"]
+build = "build(kit) -> El"
+events = ["Begun(Id)", "Hidden", "non_exhaustive"]
+element_keys = ["<key>/hide", "<key>/task/<id>", "<key>/task/<id>/begin", "<key>/all-done"]
+roles = { root = "region", list = "list", task = "listitem", bar = "progressbar" }
+
+[messages]
+type = "TourMessages, an extension of the Kit"
+
+[view_stories]
+ids = ["notices.tour.step", "notices.quick-start.tasks"]
+
+[gallery]
+page = "tours"
+group = "Application frame"

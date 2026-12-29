@@ -26,7 +26,7 @@ type Rt = Runtime<Gallery>;
 
 const WIDE: (u32, u32) = (1200, 800);
 const PHONE: (u32, u32) = (360, 720);
-const PAGES: [&str; 3] = ["docking", "notifications", "activity"];
+const PAGES: [&str; 4] = ["docking", "notifications", "activity", "tours"];
 
 fn settle(rt: &mut Rt) {
     rt.invalidate();
@@ -208,4 +208,42 @@ fn earlier_activities_come_at_the_second_try() {
     click(&mut rt, "activity/more");
     assert!(rt.find("activity/more").is_none());
     assert!(rt.find("activity/activity/10").is_some());
+}
+
+#[test]
+fn the_tour_points_at_each_part_and_finishes_its_task() {
+    for (size, name) in [(WIDE, ""), (PHONE, "-phone")] {
+        for appearance in Appearance::ALL {
+            let mut rt = open("tours", size, appearance);
+            click(&mut rt, "tours-start/task/tour/begin");
+            for step in 1..5 {
+                click(&mut rt, "tours-tour/next");
+                let shown = format!("Step {} shows.", step + 1);
+                assert_eq!(text_of(&rt, "tours/said"), shown);
+                let id = appearance.id();
+                save(&mut rt, size, &format!("tour-{step}-{id}{name}.png"));
+            }
+            click(&mut rt, "tours-tour/next");
+            let said = text_of(&rt, "tours/said");
+            assert_eq!(said, "You have seen the whole tour.");
+            assert!(rt.find("tours-start/task/tour/begin").is_none());
+        }
+    }
+}
+
+#[test]
+fn the_light_of_the_tour_stands_right_when_the_page_is_enlarged() {
+    let mut rt = open("tours", WIDE, Appearance::Light);
+    click(&mut rt, "size/larger");
+    click(&mut rt, "size/larger");
+    click(&mut rt, "tours-tour-start");
+    click(&mut rt, "tours-tour/next");
+    let all = rt.elements();
+    let rect = |key: &str| {
+        let found = all.iter().find(|e| e.key.as_deref() == Some(key));
+        found.unwrap().rect
+    };
+    let ([x, y, w, h], [lx, ly, lw, lh]) = (rect("tours-new"), rect("tours-tour/light"));
+    let apart = [x - lx, y - ly, lx + lw - x - w, ly + lh - y - h];
+    assert!(apart.iter().all(|a| (2.0..20.0).contains(a)), "{apart:?}");
 }

@@ -1,9 +1,7 @@
 //! `ViewerTokens`.
 
 use rune::Color;
-use rune_kit::{Kit, KitExt, SegmentedMetrics};
-
-use super::measures;
+use rune_kit::{Kit, KitExt};
 
 /// Tokens of the feature `viewers`.
 #[derive(Clone, Debug, PartialEq)]
@@ -49,17 +47,4 @@ impl KitExt for ViewerTokens {
             marks: [c.danger.icon, c.warning.icon, c.info.icon, c.black, c.white],
         }
     }
-}
-
-/// The kit for a `SegmentedControl`, whose segments are as high as a finger needs on touch. Rune
-/// keeps their height there.
-pub(in crate::view) fn segments(kit: &Kit) -> Kit {
-    let mut kit = kit.clone();
-    let own = kit
-        .metrics
-        .segmented
-        .unwrap_or_else(|| SegmentedMetrics::kit(&kit));
-    let height = own.height.max(measures(&kit).target);
-    kit.metrics.segmented = Some(SegmentedMetrics { height, ..own });
-    kit
 }

@@ -1,11 +1,11 @@
 //! The stories of the notices: the notification center (`notification-center`) and the activity
-//! history (`activity-history`). They are pictures and take no input.
+//! history (`activity-history`), a step of a tour and a quick start (`guided-tours`). They are pictures and take no input.
 
 use rune::El;
 use rune_kit::Kit;
 
 use super::Story;
-use crate::view::notices::{story_activity, story_center};
+use crate::view::notices::{story_activity, story_center, story_quick_start, story_tour};
 use crate::view::tokens::measures;
 
 pub(super) fn stories() -> Vec<Story> {
@@ -34,6 +34,22 @@ pub(super) fn stories() -> Vec<Story> {
             expected: &[("region", "Activities"), ("button", "Open Rye bread")],
             ..story("notices.activity.days", "ActivityHistory", |kit| {
                 page(kit, story_activity(kit))
+            })
+        },
+        Story {
+            variant: "step",
+            states: &["second of four steps"],
+            expected: &[("heading", "Find an order"), ("button", "Next")],
+            ..story("notices.tour.step", "Tour", |kit| {
+                page(kit, story_tour(kit))
+            })
+        },
+        Story {
+            variant: "tasks",
+            states: &["done", "next", "open"],
+            expected: &[("region", "First steps"), ("button", "Add a good")],
+            ..story("notices.quick-start.tasks", "QuickStart", |kit| {
+                page(kit, story_quick_start(kit))
             })
         },
     ]

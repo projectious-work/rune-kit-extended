@@ -11,7 +11,7 @@ use crate::model::export::{PageSetup, Paper};
 use crate::view::export::PictureStage;
 use crate::view::messages::{Messages, PrintMessages, fill};
 use crate::view::render::clipped;
-use crate::view::tokens::{caption, measures};
+use crate::view::tokens::{caption, measures, segments};
 
 type Report<S> = Rc<dyn Fn(&mut S, PrintEvent, &mut Tx)>;
 
@@ -209,7 +209,7 @@ impl<S: 'static> PrintView<S> {
             .label(messages.orientation.clone())
             .fit()
             .on_pick(self.setup(|setup, at| setup.landscape = at == 1))
-            .build(kit);
+            .build(&segments(kit));
         let mut choices = row()
             .key(key("choices"))
             .flex_wrap()
@@ -218,7 +218,7 @@ impl<S: 'static> PrintView<S> {
             .items_center()
             .gap(space.group);
         if names.len() > 1 {
-            choices = choices.child(paper.build(kit));
+            choices = choices.child(paper.build(&segments(kit)));
         }
         row()
             .key(key("bar"))
