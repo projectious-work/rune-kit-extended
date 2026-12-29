@@ -159,6 +159,10 @@ texts! {
         image_help_crop: "Drag an edge or a corner. Arrow keys move the frame, with Shift they change its size.",
         /// How to use the tool that chooses.
         image_help_select: "Choose a mark to move it. Arrow keys move it, with Shift they change its size.",
+        /// Said when no further mark fits.
+        image_full: "The image has {count} marks, and no more fit. Remove one to add another.",
+        /// Said when a line drawn by hand cannot go on.
+        image_long: "The line is as long as it can be. Start another one to go on.",
         /// The size of the new image.
         image_size: "{width} × {height}",
         /// The button that keeps the edits.

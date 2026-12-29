@@ -16,7 +16,7 @@ use crate::model::base::{Id, Loadable};
 use crate::model::viewers::{FileEntry, FileList, FileOrder};
 use crate::view::messages::{FileManagerMessages, Locale, fill};
 use crate::view::patterns::{BreadcrumbEvent, Breadcrumbs, StatePanel};
-use crate::view::tokens::{Measures, ViewerTokens, caption, measures};
+use crate::view::tokens::{Measures, ViewerTokens, caption, measures, segments};
 
 /// The width below which the rows have no columns, in points.
 const NARROW: f32 = 600.0;
@@ -183,7 +183,9 @@ impl<S: 'static> Link<S> {
             }
             _ => return false,
         };
-        self.list(s, tx, |list| match (mods.shift, command) {
+        // Shift makes a range with the arrows; with a letter it is only a capital.
+        let range = mods.shift && !matches!(event.key, Key::Text(_));
+        self.list(s, tx, |list| match (range, command) {
             (true, _) => list.choose_to(to),
             // The keys go on without a change of what is chosen.
             (false, true) => list.go(to),
@@ -345,7 +347,17 @@ fn top<S: 'static>(
     messages: &FileManagerMessages,
 ) -> El {
     let (goes, tiles) = (link.clone(), link.get_mut);
+    let (drops, over, ring) = (link.clone(), state.over.clone(), kit.c.border_focus);
+    let (hover, edge) = (kit.c.hover, measures(kit).shape.line_strong);
     let path = Breadcrumbs::new(format!("{}/path", link.key), state.path())
+        .each(move |crumb, id| {
+            let crumb = target(&drops, crumb, id);
+            if over.as_ref() == Some(id) {
+                crumb.fill(hover).border(edge, ring)
+            } else {
+                crumb
+            }
+        })
         .expanded(state.whole_path)
         .on_event(move |s: &mut S, event, tx| match event {
             BreadcrumbEvent::Expanded => (goes.get_mut)(s).whole_path = true,
@@ -360,7 +372,7 @@ fn top<S: 'static>(
         .label(messages.layout.clone())
         .fit()
         .on_pick(move |s: &mut S, at, _| tiles(s).tiles = at == 1)
-        .build(kit);
+        .build(&segments(kit));
     row()
         .key(format!("{}/top", link.key))
         .w_full()
@@ -544,6 +556,8 @@ fn orders<S: 'static>(
     let columns = !shape.tiles && !shape.narrow;
     let one = |order: FileOrder, part: &str, name: &String| {
         let turns = link.get_mut;
+        // In columns the names stand above what they order.
+        let pad = if columns { 0.0 } else { layout.space.control };
         let mut line = row().items_center().gap(layout.space.control).child(
             text(name.clone())
                 .font(caption(kit))
@@ -565,7 +579,7 @@ fn orders<S: 'static>(
             .label(said)
             .h(layout.size.row)
             .min_w(layout.target)
-            .px(layout.space.control)
+            .px(pad)
             .radius(layout.shape.small)
             .focusable(true)
             .on_press(TxHandler::new(move |s: &mut S, _: &mut Tx| {
@@ -578,10 +592,12 @@ fn orders<S: 'static>(
     let line = row().w_full().items_center().gap(layout.space.related);
     if columns {
         let [size_width, changed_width] = COLUMNS;
+        let signs = mark_width(&layout) + layout.icon.regular + 2.0 * layout.space.related
+            - layout.space.group;
         line.px(layout.space.related)
             .gap(layout.space.group)
             // Above the names, not above their signs.
-            .child(row().w(mark_width(&layout) + layout.space.related))
+            .child(row().w(signs))
             .child(row().grow(1.0).w(0.0).min_w(0.0).child(name))
             .child(row().w(size_width).justify_end().child(size))
             .child(row().w(changed_width).child(changed))

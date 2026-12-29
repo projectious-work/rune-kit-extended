@@ -294,8 +294,9 @@ impl FileList {
         let sign = |c: char| {
             c.is_control()
                 || matches!(c, '/' | '\\')
-                // Signs that turn the direction of the text hide the real ending of a name.
-                || matches!(c, '\u{200e}' | '\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}')
+                // Signs that turn the direction of the text or break the line hide the real
+                // ending of a name.
+                || matches!(c, '\u{61c}' | '\u{200e}' | '\u{200f}' | '\u{2028}'..='\u{202e}' | '\u{2066}'..='\u{2069}')
         };
         if matches!(name, "." | "..") || name.contains(sign) {
             return Err(FileNameFault::Sign);
@@ -426,7 +427,15 @@ mod tests {
         assert_eq!(check("  Plan.txt "), Ok("Plan.txt".into()));
         assert_eq!(check("budget.XLSX"), Ok("budget.XLSX".into()));
         assert_eq!(check(" "), Err(FileNameFault::Empty));
-        for name in ["..", "a/b", "a\\b", "a\nb", "a\u{202e}fdp.exe"] {
+        for name in [
+            "..",
+            "a/b",
+            "a\\b",
+            "a\nb",
+            "a\u{202e}fdp.exe",
+            "a\u{61c}b",
+            "a\u{2028}b",
+        ] {
             assert_eq!(check(name), Err(FileNameFault::Sign), "{name:?}");
         }
         assert_eq!(check(&"x".repeat(256)), Err(FileNameFault::TooLong));

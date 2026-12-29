@@ -199,3 +199,8 @@ fn mj5_pictures() {
         rt.state.divider.set(0.35);
     });
 }
+
+#[test]
+fn mvw020_a_finger_is_enough_on_a_phone() {
+    viewer::a_finger_is_enough(app(), view);
+}

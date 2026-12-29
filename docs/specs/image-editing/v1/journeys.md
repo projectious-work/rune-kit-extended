@@ -24,5 +24,5 @@
 | `IME-002` to `IME-005` | test | Unit tests on the pixels, IJ1, IJ2, IJ4 |
 | `IME-010` | test | Unit tests with images and marks that do not fit |
 | `IME-020` to `IME-022` | test | Tests with a drag that is called off and with undo, IJ3, IJ4 |
-| `IME-030`, `IME-032` | test | Measured distances; pictures light, dark and 390 points wide |
+| `IME-030`, `IME-032` | test | Measured distances and sizes for touch; pictures light, dark and 360 points wide |
 | `IME-031` | test | IJ3 |

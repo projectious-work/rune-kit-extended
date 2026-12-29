@@ -9,13 +9,13 @@ which prevails for them.
   as numbers. The user SHALL be able to order by name, size and time in both directions.
 - **FLM-002** The user SHALL be able to choose one, several, a range or all entries. The choice SHALL stay with the entries
   when they are renamed or ordered anew.
-- **FLM-003** WHILE the list has the focus, typed letters SHALL lead to the next entry that starts with them.
+- **FLM-003** WHILE the list has the focus, typed letters, small or capital, SHALL lead to the next entry that starts with them.
 - **FLM-004** Entries SHALL show as rows or as tiles. Tiles SHALL show the picture that the host gives.
 
 ## Names
 
 - **FLM-010** A name SHALL be refused if it is empty, is `.` or `..`, holds `/`, `\\`, a control sign or a sign that turns
-  the direction of text, is longer than 255 bytes, or is the name of another entry without regard to capital letters. The
+  the direction of text or ends a line, is longer than 255 bytes, or is the name of another entry without regard to capital letters. The
   reason SHALL show at the field.
 - **FLM-011** More than 200,000 entries and an identity that occurs twice SHALL be refused.
 
@@ -29,14 +29,15 @@ which prevails for them.
 - **FLM-023** WHEN the user deletes, the file manager SHALL ask first, with the name of a single entry or the number of
   several. Cancel and Escape SHALL report nothing.
 - **FLM-024** Entries SHALL move by drag onto a folder or a part of the path. Everything that a drag does SHALL also work
-  with buttons.
+  with buttons. What was deleted SHALL no longer wait to move.
 - **FLM-025** Entries that are read only SHALL NOT be renamed, moved or deleted. The host SHALL check each request itself.
 
 ## Look and use
 
 - **FLM-030** The list SHALL build only the entries in view.
 - **FLM-031** Distances, colors and type SHALL come from the design layer, texts from `FileManagerMessages`. Below 600 points
-  of width, size and time SHALL stand below the name.
+  of width, size and time SHALL stand below the name. Everything SHALL fit into 360 points, and WHERE the `Kit` has touch sizes,
+  every control SHALL be at least 44 points high and wide.
 - **FLM-040** The list SHALL be one stop of the Tab key with the arrow keys, Home, End, PageUp and PageDown, Space to choose,
   Shift for a range, Enter to open, F2 to rename, Delete to delete, Backspace to go up, and Ctrl or Cmd with A, X and V to
   choose all, to take and to move here. After each question the focus SHALL return to the list.

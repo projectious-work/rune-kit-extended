@@ -20,6 +20,8 @@ const PAGE: usize = 10;
 const LETTERS: usize = 400;
 /// The levels that indent; deeper rows stand at the last of them.
 const INDENTS: usize = 16;
+/// The most of a row that a name takes, so that the value stays in view.
+const NAME: f32 = 0.5;
 
 /// The tree and the search of one view. The host keeps it. Its debug output holds no content.
 #[derive(Clone)]
@@ -281,7 +283,9 @@ fn rows<S: 'static>(link: &Link<S>, tree: &JsonTree, kit: &Kit, messages: &Viewe
             };
             let current = state.focused && at == state.tree.cursor();
             let link = of_rows.clone();
-            line(&kit, &messages, &state.tree, row, current)
+            let wide = rune::memo::layout_size(&format!("{}/tree", of_rows.key));
+            let most = wide.map_or(SEARCH_WIDTH, |[w, _]| w * NAME);
+            line(&kit, &messages, &state.tree, row, current, most)
                 .h(height)
                 .key(of_rows.row_key(row.value))
                 .on_press(TxHandler::new(move |s: &mut S, tx: &mut Tx| {
@@ -336,6 +340,7 @@ fn line(
     tree: &JsonTree,
     row_of: JsonRow,
     current: bool,
+    most: f32,
 ) -> El {
     let layout = measures(kit);
     let tokens = kit.ext::<ViewerTokens>();
@@ -365,7 +370,13 @@ fn line(
         .preserve_focus_on_press(true)
         .child(indent(&layout, row_of.depth))
         .child(fold(kit, &layout, row_of.open))
-        .child(text(name).font(kit.ty.mono).color(named).single_line())
+        .child(
+            text(name)
+                .font(kit.ty.mono)
+                .color(named)
+                .truncate()
+                .max_w(most),
+        )
         .child(
             text(value.clone())
                 .font(kit.ty.mono)
@@ -516,7 +527,8 @@ pub(in crate::view) fn story_json(kit: &Kit) -> El {
     let height = measures(kit).size.row;
     let rows = (0..tree.len()).filter_map(|at| {
         let row = tree.row(at)?;
-        Some(line(kit, &messages, &tree, row, at == tree.cursor()).h(height))
+        let current = at == tree.cursor();
+        Some(line(kit, &messages, &tree, row, current, STORY_WIDTH * NAME).h(height))
     });
     col()
         .role("tree")

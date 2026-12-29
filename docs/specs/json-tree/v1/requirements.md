@@ -19,8 +19,8 @@ which prevails for them.
   and the value or how many it holds.
 - **JST-011** The search SHALL compare names and values without regard to capital letters. WHEN the user goes to a match, the
   tree SHALL open what holds it. The number of matches SHALL show.
-- **JST-012** WHEN the user asks for it, the value as written or its path SHALL go to the clipboard, and that SHALL be
-  announced.
+- **JST-012** WHEN the user asks for it, the value or its path SHALL go to the clipboard: a text without its quotes and
+  escapes, everything else as written. That SHALL be announced.
 
 ## Look and use
 
@@ -30,7 +30,8 @@ which prevails for them.
   told by its form, not by color alone.
 - **JST-022** A value that is too long for a row SHALL show in part, and SHALL be copied whole.
 - **JST-023** Distances, colors and type SHALL come from the design layer, texts from `ViewerMessages`. Separate controls
-  SHALL stand apart by `space.related`.
+  SHALL stand apart by `space.related`. A long name SHALL leave room for the value. Everything SHALL fit into 360 points, and
+  WHERE the `Kit` has touch sizes, every control SHALL be at least 44 points high and wide.
 
 ## Size
 

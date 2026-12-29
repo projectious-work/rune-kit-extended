@@ -157,6 +157,34 @@ pub fn no_control_is_too_close<S: Host>(rt: &mut Runtime<S>) {
     assert_eq!(found, Vec::<String>::new());
 }
 
+/// On a phone 360 points wide with controls for touch: every control is at least 44 points high and
+/// wide, and none reaches past the window.
+pub fn a_finger_is_enough<S: Host>(mut app: S, view: fn(&S, &mut Cx<S>) -> El) {
+    *app.kit() = app.kit().clone().with_touch_controls(true);
+    *app.size() = (360.0, 720.0);
+    let mut rt = run(app, view);
+    let mut small = Vec::new();
+    for node in nodes(&mut rt) {
+        let acts = node["actions"].as_array();
+        if !acts.is_some_and(|a| a.iter().any(|a| a == "click")) {
+            continue;
+        }
+        let side = |i: usize| node["bounds"][i].as_f64().unwrap();
+        // The box of a field is larger than its text; Rune makes it as high as a finger needs.
+        if node["role"] == "text-input" {
+            continue;
+        }
+        if side(2) < 43.9 || side(3) < 43.9 {
+            small.push(format!(
+                "{} {}: {}",
+                node["role"], node["name"], node["bounds"]
+            ));
+        }
+    }
+    assert_eq!(small, Vec::<String>::new());
+    assert_eq!(past_the_edge(&rt, 360.0), Vec::<String>::new());
+}
+
 /// An image of one color per quarter, so that a turn or a cut shows.
 pub fn quarters(w: u32, h: u32) -> Pixels {
     let mut rgba = Vec::new();
@@ -196,7 +224,7 @@ pub fn picture<S: 'static>(rt: &mut Runtime<S>, size: (u32, u32)) -> Vec<u8> {
     pixels
 }
 
-/// Draws a host light, dark and 390 points wide into `target/gallery/<folder>`. `prepare` brings
+/// Draws a host light, dark and 360 points wide into `target/gallery/<folder>`. `prepare` brings
 /// it to what the picture shows.
 // The rule against file access protects the library; a test may write its pictures.
 #[allow(clippy::disallowed_methods)]
@@ -213,7 +241,7 @@ pub fn pictures<S: Host>(
         let layer = kit.ext::<Design>().into_owned();
         *app.kit() = layer.apply(kit);
         if narrow {
-            *app.size() = (390.0, 760.0);
+            *app.size() = (360.0, 760.0);
         }
         let points = *app.size();
         let size = (points.0 as u32 * 2, points.1 as u32 * 2);

@@ -39,7 +39,7 @@ const PICTURE: u32 = 960;
 const PAGE: f32 = 4_096.0;
 
 /// The width of the choice at the top of a page: three names have room on a phone.
-const CHOICE: f32 = 340.0;
+const CHOICE: f32 = 320.0;
 
 /// The names of the data that the page `json-tree` can show.
 const DATA: [(&str, &str); 3] = [

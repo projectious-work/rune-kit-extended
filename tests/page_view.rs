@@ -334,3 +334,22 @@ fn pj6_pictures() {
         click(rt, "p/layout/text");
     });
 }
+
+#[test]
+fn pgv031_a_finger_is_enough_on_a_phone() {
+    viewer::a_finger_is_enough(app(), view);
+}
+
+#[test]
+fn pgv011_the_first_match_comes_into_view_by_itself() {
+    let mut rt = run(app(), view);
+    click(&mut rt, "p/next");
+    click(&mut rt, "p/next");
+    click(&mut rt, "p/search");
+    letters(&mut rt, "roof");
+    press(&mut rt, Key::Enter);
+    assert!(has(&mut rt, "2 of 3"), "the first one after page 3");
+    assert_eq!(rt.state.offer.page(), 4);
+    press(&mut rt, Key::Enter);
+    assert!(has(&mut rt, "3 of 3"));
+}

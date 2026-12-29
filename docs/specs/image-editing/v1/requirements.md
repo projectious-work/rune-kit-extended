@@ -16,6 +16,8 @@ which prevails for them.
 
 - **IME-010** An image without pixels, of more than 64 million pixels or with bytes that do not fit its size SHALL be
   refused, and so SHALL more than 500 marks, more than 5,000 points of a line, and places that are not finite.
+  WHEN a line drawn by hand has 5,000 points, it SHALL end there and stay. WHEN no further line or mark fits, the editor
+  SHALL say so.
 
 ## Steps
 
@@ -28,7 +30,8 @@ which prevails for them.
 ## Look and use
 
 - **IME-030** Distances, colors and type SHALL come from the design layer, texts from `ViewerMessages`. Everything SHALL fit
-  into 390 points, and handles SHALL have the least size for touch.
+  into 360 points, handles SHALL have the least size for touch, and WHERE the `Kit` has touch sizes, every control SHALL be at
+  least 44 points high and wide.
 - **IME-031** Every tool SHALL work with the keyboard: Enter adds a mark in the middle, the arrow keys move a mark or the
   cut, with Shift they change its size, Delete removes a mark, Ctrl or Cmd with Z undoes.
 - **IME-032** Colors and widths SHALL have names. The chosen mark SHALL be told in words in the list.

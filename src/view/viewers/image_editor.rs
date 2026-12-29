@@ -8,10 +8,10 @@ use rune::{
 };
 use rune_kit::{Button, ButtonVariant, Kit, SegmentedControl};
 
-use super::image_state::{CropShape, ImageEditorState, ImageTool};
+use super::image_state::{CropShape, Full, ImageEditorState, ImageTool};
 use crate::model::viewers::{ImageEdits, ImageMark, MarkForm};
 use crate::view::messages::{ViewerMessages, fill};
-use crate::view::tokens::{Design, Measures, ViewerTokens, caption, measures};
+use crate::view::tokens::{Design, Measures, ViewerTokens, caption, measures, segments};
 
 /// The share of the image that one arrow key moves.
 const STEP: f32 = 0.01;
@@ -331,6 +331,8 @@ fn choice<S: 'static, N: AsRef<str>>(
         .key(key.clone())
         .label(label.to_owned())
         .fit()
+        // Where it does not fit, signs at its ends say that there is more.
+        .scrolls(true)
         .on_pick(move |s: &mut S, at, _| pick(get_mut(s), at));
     for at in 0..names.len() {
         control = control.segment_key(at, format!("{key}/{at}"));
@@ -339,8 +341,7 @@ fn choice<S: 'static, N: AsRef<str>>(
         .key(format!("{key}/line"))
         .self_start()
         .max_w_full()
-        .scroll_x()
-        .child(control.build(kit))
+        .child(control.build(&segments(kit)))
 }
 
 fn tools<S: 'static>(
@@ -405,10 +406,19 @@ fn options<S: 'static>(
                 .key(format!("{}/remove", link.key)),
         );
     }
-    let help = help(messages, tool);
+    let words = match state.full {
+        Some(Full::Marks) => fill(
+            &messages.image_full,
+            &[("count", &state.edits().marks().len().to_string())],
+        ),
+        Some(Full::Line) => messages.image_long.clone(),
+        None => help(messages, tool).clone(),
+    };
     items.push(
-        text(help.clone())
+        text(words)
             .key(format!("{}/help", link.key))
+            .role("status")
+            .live_region(LiveRegion::Polite)
             .font(caption(kit))
             .color(kit.c.text_muted)
             .wrap()

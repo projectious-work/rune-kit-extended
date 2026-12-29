@@ -11,9 +11,9 @@ use crate::model::base::ModelError;
 /// The most pixels of an image to edit.
 const PIXELS: u64 = 64_000_000;
 /// The most marks on one image.
-const MARKS: usize = 500;
+pub(crate) const MARKS: usize = 500;
 /// The most points of one drawn line.
-const POINTS: usize = 5_000;
+pub(crate) const POINTS: usize = 5_000;
 /// The least share of a side that a cut leaves.
 pub(crate) const LEAST: f32 = 0.02;
 /// The thinnest and the thickest line, as shares of the longer side.

@@ -186,3 +186,8 @@ fn jj6_pictures() {
         },
     );
 }
+
+#[test]
+fn jst023_a_finger_is_enough_on_a_phone() {
+    viewer::a_finger_is_enough(app(ORDER), view);
+}

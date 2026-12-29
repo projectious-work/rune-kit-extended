@@ -15,6 +15,8 @@ const AHEAD: usize = 1;
 const KEPT: usize = 6;
 /// The most pixels of the picture of one page.
 const PIXELS: u64 = 40_000_000;
+/// The most pixels of all pictures together. The pages in view stay in any case.
+const ALL_PIXELS: u64 = 160_000_000;
 /// The longest text of one page, in bytes.
 const TEXT: usize = 200_000;
 /// How much sharper a page must have to become before it is asked for again.
@@ -136,6 +138,8 @@ pub struct PageViewState {
     pub(super) wrong_page: bool,
     pub(super) search: TextEdit,
     pub(super) found: Found,
+    /// The search whose first match is to come into view.
+    pub(super) arrived: Option<RequestId>,
 }
 
 impl fmt::Debug for PageViewState {
@@ -167,6 +171,7 @@ impl PageViewState {
             wrong_page: false,
             search: TextEdit::default(),
             found: Found::Nothing,
+            arrived: None,
         }
     }
 
@@ -232,7 +237,38 @@ impl PageViewState {
             }
         }
         slot.content = content;
+        self.make_room(ALL_PIXELS);
         Ok(Applied::Accepted)
+    }
+
+    /// Forgets the pages farthest from those in view until all pictures together have at most
+    /// `most` pixels.
+    fn make_room(&mut self, most: u64) {
+        let pixels = |slot: &Slot| match &slot.content {
+            Loadable::Ready(content) => {
+                let (w, h) = content.picture.size();
+                u64::from(w) * u64::from(h)
+            }
+            _ => 0,
+        };
+        let shown = self.shown.clone();
+        let away = |page: usize| {
+            let before = shown.start.saturating_sub(page);
+            before.max((page + 1).saturating_sub(shown.end))
+        };
+        let mut all: u64 = self.slots.values().map(pixels).sum();
+        while all > most {
+            let far = self.slots.iter().filter(|(page, slot)| {
+                // Loading pages hold nothing yet.
+                away(**page) > 0 && pixels(slot) > 0
+            });
+            let Some((page, slot)) = far.max_by_key(|(page, _)| away(**page)) else {
+                return;
+            };
+            let page = *page;
+            all -= pixels(slot);
+            self.slots.remove(&page);
+        }
     }
 
     /// The answer to [`PageViewEvent::Search`].
@@ -252,6 +288,7 @@ impl PageViewState {
         // The search goes on from where the user reads.
         let at = all.partition_point(|m| m.page < self.page);
         let at = if at == all.len() { 0 } else { at };
+        self.arrived = (!all.is_empty()).then_some(request);
         self.found = Found::Matches { all, at };
         Ok(Applied::Accepted)
     }
@@ -411,5 +448,38 @@ impl PageViewState {
             Found::Matches { all, at } => all.get(*at).copied(),
             _ => None,
         }
+    }
+}
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used)]
+mod tests {
+    use super::*;
+    use crate::model::viewers::PageSize;
+
+    #[test]
+    fn pgv030_all_pictures_together_have_a_limit() {
+        let document = PageDocument::new(vec![PageSize::new(10.0, 10.0); 9]).unwrap();
+        let mut state = PageViewState::new(document);
+        state.shown = 3..5;
+        let request = state.request();
+        for page in 0..9 {
+            let picture = Pixels::from_rgba(10, 10, vec![255; 400]);
+            let content = Loadable::Ready(PageContent::new(picture, ""));
+            let slot = Slot {
+                asked: request,
+                scale: 1.0,
+                content,
+            };
+            state.slots.insert(page, slot);
+        }
+        state.make_room(400);
+        assert_eq!(
+            state.slots.keys().copied().collect::<Vec<_>>(),
+            [2, 3, 4, 5]
+        );
+        state.make_room(1);
+        let left: Vec<usize> = state.slots.keys().copied().collect();
+        assert_eq!(left, [3, 4], "the pages in view stay");
     }
 }

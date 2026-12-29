@@ -17,7 +17,7 @@ which prevails for them.
 - **PGV-010** `PageDocument` SHALL refuse no pages, more than 20,000, a side that is not between 1 and 14,400 points, more
   than 5,000 parts, and parts that are not in order.
 - **PGV-011** The view SHALL hand the search text to the host and SHALL go from match to match in the order of the document,
-  starting where the user reads. More than 10,000 matches SHALL be refused; a place SHALL be cut to its page.
+  starting where the user reads. WHEN the matches arrive, the first of them SHALL come into view. More than 10,000 matches SHALL be refused; a place SHALL be cut to its page.
 - **PGV-012** Each page SHALL be a document for assistive technology with its number and its text. The user SHALL be able to
   read the text instead of the page.
 - **PGV-020** The view SHALL ask for the pages in view and one before and after them, with a `RequestId` and the pixels for
@@ -29,16 +29,18 @@ which prevails for them.
 
 ## Look and use
 
-- **PGV-030** The view SHALL keep the pictures of no more than six pages before and after those in view.
+- **PGV-030** The view SHALL keep the pictures of no more than six pages before and after those in view, and
+  SHALL forget the farthest of them while all pictures together have more than 160 million pixels. The pages in view stay.
 - **PGV-031** Distances, colors and type SHALL come from the design layer, texts from `ViewerMessages`. Everything SHALL fit
-  into 390 points.
+  into 360 points, and WHERE the `Kit` has touch sizes, every control SHALL be at least 44 points high and wide.
 - **PGV-032** WHERE the host gives a notice, it SHALL stand above the pages.
 - **PGV-040** Every action SHALL work with the keyboard. On the pages Left, Right, Home and End SHALL go to other pages, and
   Ctrl or Cmd with plus, minus and 0 SHALL change the size.
 
 ## Quality
 
-- **Performance efficiency (capacity):** a document of 20,000 pages holds at most 20 pictures (`PGV-030`).
+- **Performance efficiency (capacity):** besides the pages in view, a document of 20,000 pages holds at most
+  12 pictures and 160 million pixels in all (`PGV-030`).
 - **Interaction capability (accessibility):** 0 actions need a pointer (`PGV-040`).
 - **Reliability (fault tolerance):** 0 late answers change what shows (`PGV-021`).
 

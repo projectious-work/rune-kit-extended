@@ -6,7 +6,7 @@
 #[path = "support/viewer.rs"]
 mod viewer;
 
-use rune_kit_extended::model::viewers::{ImageEdits, MarkForm, RasterImage};
+use rune_kit_extended::model::viewers::{ImageEdits, ImageMark, MarkForm, RasterImage};
 use rune_kit_extended::rune::{Cx, El, Key, KeyEvent, Mods, Runtime};
 use rune_kit_extended::rune_kit::Kit;
 use rune_kit_extended::view::viewers::{
@@ -238,4 +238,30 @@ fn ij5_pictures() {
         click(rt, "i/tool/1");
         drag(rt, [0.0, 0.0], [0.25, 0.2]);
     });
+}
+
+#[test]
+fn ime030_a_finger_is_enough_on_a_phone() {
+    viewer::a_finger_is_enough(app(), view);
+}
+
+#[test]
+fn ime010_no_more_marks_fit_and_the_editor_says_so() {
+    let mut app = app();
+    let mut edits = ImageEdits::default();
+    for _ in 0..500 {
+        let form = MarkForm::Cover([0.0, 0.0, 0.1, 0.1]);
+        let (color, width) = ([0; 3], 0.01);
+        edits.add(ImageMark { form, color, width }).unwrap();
+    }
+    app.editor = ImageEditorState::with_edits(&app.photo, edits);
+    app.editor.set_tool(ImageTool::Arrow);
+    let mut rt = run(app, view);
+    drag(&mut rt, [0.2, 0.2], [0.8, 0.8]);
+    assert_eq!(rt.state.editor.edits().marks().len(), 500);
+    let full = "The image has 500 marks, and no more fit. Remove one to add another.";
+    assert!(has(&mut rt, full));
+    rt.update(|a, _| a.editor.set_tool(ImageTool::Select));
+    settle(&mut rt);
+    assert!(!has(&mut rt, full));
 }

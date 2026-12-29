@@ -13,7 +13,7 @@ use crate::model::base::effort::{bounded, pieces};
 use crate::model::viewers::PageZoom;
 use crate::view::messages::{ViewerMessages, fill};
 use crate::view::patterns::StatePanel;
-use crate::view::tokens::{ViewerTokens, caption, measures};
+use crate::view::tokens::{ViewerTokens, caption, measures, segments};
 
 /// The widths of the field for a page and of the search field, in points.
 const FIELDS: [f32; 2] = [64.0, 208.0];
@@ -282,6 +282,7 @@ impl<S: 'static> PageView<S> {
         if let Some(needs) = needs(link, state, layout.space.group) {
             parts.push(needs);
         }
+        parts.extend(arrives(link, state));
         col()
             .key(link.key.to_string())
             .grow(1.0)
@@ -315,6 +316,21 @@ fn needs<S: 'static>(link: &Link<S>, state: &PageViewState, gap: f32) -> Option<
                 tx.scroll_to_instant(asks.window(), 0.0, 0.0);
             }
             asks.act(s, tx, PageViewState::need);
+        });
+    Some(element)
+}
+
+/// Brings the first match of a search into view, once the host has answered.
+fn arrives<S: 'static>(link: &Link<S>, state: &PageViewState) -> Option<El> {
+    let request = state.arrived?;
+    let shows = link.clone();
+    let element = el()
+        .key(format!("{}/arrived/{}", link.key, request.0))
+        .absolute(0.0, 0.0)
+        .on_mount(move |s: &mut S, tx: &mut Tx| {
+            if (shows.get_mut)(s).arrived.take().is_some() {
+                shows.show_match(s, tx);
+            }
         });
     Some(element)
 }
@@ -698,7 +714,7 @@ fn tools<S: 'static>(
             state.text_only = at == 1;
             turns.go(s, page, tx);
         })
-        .build(kit);
+        .build(&segments(kit));
     // In a narrow window the place and the choice of the view share the first line.
     groups.push(modes);
     if !state.text_only {
@@ -754,7 +770,7 @@ fn sizes<S: 'static>(
             };
             zooms.zoom(s, zoom, tx);
         })
-        .build(kit);
+        .build(&segments(kit));
     group(
         "size",
         vec![

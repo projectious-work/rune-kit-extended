@@ -25,4 +25,4 @@
 | `MVW-012` | inspection | The component asks for no time |
 | `MVW-013` | test | MJ4 |
 | `MVW-014` | test | A comparison of a wide and a square image |
-| `MVW-020` | test | Measured distances; pictures light, dark and 390 points wide |
+| `MVW-020` | test | Measured distances and sizes for touch; pictures light, dark and 360 points wide |

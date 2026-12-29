@@ -1,5 +1,5 @@
 //! Headless tests of the gallery's pages for files and images. They also write their pictures to
-//! `target/gallery/viewers-pages/`: light, dark and 390 points wide.
+//! `target/gallery/viewers-pages/`: light, dark and 360 points wide.
 
 // Helpers of a test are test code too.
 #![allow(clippy::unwrap_used)]
@@ -90,7 +90,7 @@ fn the_pages_fit_light_dark_and_narrow() {
         for (dark, size, name) in [
             (false, (1200.0, 800.0), "light"),
             (true, (1200.0, 800.0), "dark"),
-            (false, (390.0, 844.0), "narrow"),
+            (false, (360.0, 760.0), "narrow"),
         ] {
             let mut rt = open(page, dark, size, 2.0);
             let space = rt.state.kit().ext::<Design>().spacing();

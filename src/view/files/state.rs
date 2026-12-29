@@ -256,6 +256,17 @@ impl FileManagerState {
             Some((open, folder)) if *open == request => folder.clone(),
             _ => return Ok(Applied::Stale),
         };
+        if let (Ok(entries), Some(waiting)) = (&result, &mut self.waiting)
+            && waiting.from == folder
+        {
+            // What was deleted meanwhile cannot move any more.
+            waiting
+                .entries
+                .retain(|id| entries.iter().any(|e| e.id == *id));
+            if waiting.entries.is_empty() {
+                self.waiting = None;
+            }
+        }
         match result {
             // The user may have gone on to another folder.
             Ok(entries) if folder == *self.folder() && self.opening.is_none() => {
@@ -489,7 +500,7 @@ impl FileManagerState {
         }
     }
 
-    /// Moves entries of this folder into another one of its entries.
+    /// Moves entries of this folder into another one: one of its entries or one of the path.
     pub(super) fn drop_on(&mut self, entries: &[Id], folder: &Id) -> Option<FileManagerEvent> {
         let list = self.list()?;
         let known = entries.iter().all(|id| list.place(id).is_some());

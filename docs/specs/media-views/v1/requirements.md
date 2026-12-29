@@ -27,7 +27,8 @@ which prevails for them.
 ## Look and use
 
 - **MVW-020** Distances, colors and type SHALL come from the design layer, texts from `ViewerMessages`. Separate controls
-  SHALL stand apart by `space.related`. Everything SHALL fit into 390 points.
+  SHALL stand apart by `space.related`. Everything SHALL fit into 360 points, and WHERE the `Kit` has touch
+  sizes, every control SHALL be at least 44 points high and wide.
 
 ## Quality
 

@@ -5,7 +5,7 @@ use std::fmt;
 use rune::Pixels;
 
 use crate::model::base::ModelError;
-use crate::model::viewers::{ImageEdits, ImageMark, LEAST, MarkForm, RasterImage};
+use crate::model::viewers::{ImageEdits, ImageMark, LEAST, MARKS, MarkForm, POINTS, RasterImage};
 
 /// The longer side of the picture that the editor shows, in pixels. The edits keep their places in
 /// shares, so the image that the host makes of them has its full size.
@@ -54,6 +54,15 @@ impl ImageTool {
     }
 }
 
+/// Why the last drawing did not go on.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Full {
+    /// The image has as many marks as it can hold.
+    Marks,
+    /// The line has as many points as it can hold.
+    Line,
+}
+
 /// The shape that a cut keeps.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(super) enum CropShape {
@@ -94,6 +103,7 @@ pub struct ImageEditorState {
     pub(super) color: usize,
     pub(super) thickness: usize,
     pub(super) chosen: Option<usize>,
+    pub(super) full: Option<Full>,
     doing: Doing,
 }
 
@@ -133,6 +143,7 @@ impl ImageEditorState {
             color: 0,
             thickness: 1,
             chosen: None,
+            full: None,
             doing: Doing::Nothing,
         };
         state.paint(None);
@@ -155,6 +166,7 @@ impl ImageEditorState {
         self.tool = tool;
         self.doing = Doing::Nothing;
         self.chosen = None;
+        self.full = None;
         if cuts != (tool == ImageTool::Crop) {
             self.renew();
         }
@@ -210,6 +222,9 @@ impl ImageEditorState {
         }
         self.done.push(before);
         self.undone.clear();
+        if self.full == Some(Full::Marks) {
+            self.full = None;
+        }
     }
 
     /// Whether there is a step to undo.
@@ -227,6 +242,7 @@ impl ImageEditorState {
         if let Some(before) = self.done.pop() {
             self.undone.push(std::mem::replace(&mut self.edits, before));
             self.chosen = None;
+            self.full = None;
             self.renew();
         }
     }
@@ -298,7 +314,10 @@ impl ImageEditorState {
     /// still takes it.
     pub(super) fn begin(&mut self, at: [f32; 2], reach: [f32; 2]) {
         let at = self.inside(at);
+        let drawn = self.tool.draws() && self.edits.marks().len() >= MARKS;
+        self.full = drawn.then_some(Full::Marks);
         self.doing = match self.tool {
+            _ if drawn => Doing::Nothing,
             ImageTool::Crop => {
                 let crop @ [x, y, w, h] = self.edits.crop();
                 let near = |from: f32, to: f32, reach: f32| (from - to).abs() <= reach;
@@ -369,7 +388,10 @@ impl ImageEditorState {
                 let form = match form {
                     MarkForm::Pen(mut points) => {
                         let last = points.last().copied().unwrap_or(from);
-                        if (last[0] - at[0]).hypot(last[1] - at[1]) >= NEAR {
+                        if points.len() >= POINTS {
+                            // The line ends here and stays as it is.
+                            self.full = Some(Full::Line);
+                        } else if (last[0] - at[0]).hypot(last[1] - at[1]) >= NEAR {
                             points.push(at);
                         }
                         MarkForm::Pen(points)
@@ -480,6 +502,7 @@ impl ImageEditorState {
             None => return false,
         };
         if self.add(self.mark(form, color)).is_err() {
+            self.full = Some(Full::Marks);
             return false;
         }
         self.chosen = self.edits.marks().len().checked_sub(1);
@@ -535,5 +558,27 @@ impl ImageEditorState {
     pub(super) fn on_picture(&self, [x, y, w, h]: [f32; 4]) -> [f32; 4] {
         let [left, top, wide, high] = self.window();
         [(x - left) / wide, (y - top) / high, w / wide, h / high]
+    }
+}
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn ime010_a_long_line_ends_and_stays() {
+        let image = RasterImage::new(4, 4, vec![255; 64]).unwrap();
+        let mut state = ImageEditorState::new(&image);
+        state.set_tool(ImageTool::Pen);
+        state.begin([0.0, 0.0], [0.0, 0.0]);
+        for i in 0..POINTS + 50 {
+            let x = if i % 2 == 0 { 0.9 } else { 0.1 };
+            state.drag([x, 0.5], [0.0, 0.0], [0; 3]);
+        }
+        assert_eq!(state.full, Some(Full::Line));
+        state.end(false, [0; 3]);
+        let mark = state.edits().marks().next().unwrap();
+        assert!(matches!(&mark.form, MarkForm::Pen(points) if points.len() == POINTS));
     }
 }

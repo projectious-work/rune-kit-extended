@@ -25,7 +25,7 @@
 | Requirements | Method | Proof |
 |---|---|---|
 | `FLM-001` to `FLM-003`, `FLM-010`, `FLM-011` | test | Unit tests of the list and of names, FJ1, FJ2, FJ4 |
-| `FLM-004`, `FLM-031` | test | Measured distances; pictures of rows and tiles, light, dark and 390 points wide |
+| `FLM-004`, `FLM-031` | test | Measured distances and sizes for touch; pictures of rows and tiles, light, dark and 360 points wide |
 | `FLM-020` to `FLM-022`, `FLM-041` | test | Tests with late, refused and failed answers |
 | `FLM-023` to `FLM-025`, `FLM-040` | test | FJ2, FJ3, FJ5 |
 | `FLM-030` | test | A folder with many entries |

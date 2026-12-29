@@ -406,3 +406,56 @@ fn fj6_pictures() {
         click(rt, "f/rename");
     });
 }
+
+#[test]
+fn flm031_a_finger_is_enough_on_a_phone() {
+    viewer::a_finger_is_enough(app(), view);
+}
+
+/// Drags an entry onto the element with the key `to`.
+fn drag(rt: &mut Runtime<App>, from: &str, to: &str) {
+    let middle = |[x, y, w, h]: [f32; 4]| [x + w / 2.0, y + h / 2.0];
+    let (from, to) = (middle(rect(rt, from)), middle(rect(rt, to)));
+    rt.pointer_move(from[0], from[1]);
+    rt.pointer_down(from[0], from[1]);
+    for step in 1..=8 {
+        let part = step as f32 / 8.0;
+        let at = |i: usize| from[i] + (to[i] - from[i]) * part;
+        rt.pointer_move(at(0), at(1));
+        rt.frame(1.0 / 60.0);
+    }
+    rt.pointer_up(to[0], to[1]);
+    settle(rt);
+}
+
+#[test]
+fn flm024_an_entry_moves_onto_a_part_of_the_path() {
+    let mut rt = run(app(), view);
+    double(&mut rt, "f/entry/photos");
+    drag(&mut rt, "f/entry/p1", "f/path/crumb/root");
+    assert_eq!(rt.state.log, ["folder photos", "move 1 to root"]);
+    assert!(rt.state.files.list().is_none(), "nothing is left in Photos");
+}
+
+#[test]
+fn flm003_a_capital_letter_goes_to_an_entry_and_chooses_no_range() {
+    let mut rt = run(app(), view);
+    tab_to(&mut rt, "Files of the project");
+    press(&mut rt, Key::Home);
+    press_with(&mut rt, Key::Text("S".into()), shift());
+    let chosen = rt.state.files.list().unwrap().chosen();
+    assert_eq!(chosen.len(), 1);
+    assert_eq!(chosen[0].id, Id::new("site"));
+}
+
+#[test]
+fn flm024_what_was_deleted_waits_no_more() {
+    let mut rt = run(app(), view);
+    click(&mut rt, "f/entry/offer");
+    click(&mut rt, "f/take");
+    assert!(rt.find("f/put").is_some());
+    click(&mut rt, "f/delete");
+    click(&mut rt, "f/ask/confirm");
+    assert_eq!(rt.state.log.last().unwrap(), "delete 1");
+    assert!(rt.find("f/put").is_none());
+}

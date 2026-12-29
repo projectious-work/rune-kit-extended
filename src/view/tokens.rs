@@ -67,3 +67,5 @@ pub use patterns::PatternTokens;
 pub use planning::PlanningTokens;
 #[cfg(feature = "viewers")]
 pub use viewers::ViewerTokens;
+#[cfg(feature = "viewers")]
+pub(in crate::view) use viewers::segments;

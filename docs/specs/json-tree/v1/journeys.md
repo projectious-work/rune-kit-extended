@@ -28,5 +28,5 @@
 | `JST-010`, `JST-011` | test | Unit tests of the rows, JJ1, JJ3 |
 | `JST-012` | test | JJ4 |
 | `JST-020` to `JST-022` | test | JJ2, a test with a text of one million letters |
-| `JST-023` | test | Measured distances; pictures light, dark and 390 points wide |
+| `JST-023` | test | Measured distances and sizes for touch; pictures light, dark and 360 points wide |
 | `JST-030` | test | JJ5 |

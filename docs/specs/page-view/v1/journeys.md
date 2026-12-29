@@ -29,5 +29,5 @@
 | `PGV-012` | test | PJ5 and the accessibility tree |
 | `PGV-020` to `PGV-022` | test | Tests with failed, late and too large answers and with another document |
 | `PGV-030` | test | A document of many pages |
-| `PGV-031`, `PGV-032` | test | Measured distances; pictures light, dark and 390 points wide |
+| `PGV-031`, `PGV-032` | test | Measured distances and sizes for touch; pictures light, dark and 360 points wide |
 | `PGV-040` | test | PJ2 |
