@@ -3,12 +3,13 @@
 **Rationale:** the owner asked on 2026-12-25 for the features of v0.2.0 and for a better layout of the pages, and on 2026-12-29 to
 build everything in parallel. This version holds what the gallery shows of them.
 
-1. New pages `pivot`, `diagrams`, `delivery`, `shares`, `board`, `network` and `capacity`, and five examples on `forms`.
+1. New pages `approvals`, `versions`, `pivot`, `diagrams`, `delivery`, `shares`, `board`, `network` and `capacity`, and five examples on `forms` and one on
+   `states`; dashboards whose panels can be maximized.
 2. The color themes in the choice of themes.
 3. One layout for all pages: head, margin, left edge, one row of controls, settings in a column at the right.
 4. The browser build carries the notices of third parties and works from any folder, for the documentation site.
 
-**Added requirements:** `GAL-061`, `GAL-062`, `GAL-074`, `GAL-079`, `GAL-080` to `GAL-085`.
+**Added requirements:** `GAL-061`, `GAL-062`, `GAL-074` to `GAL-085`.
 
 **Changed requirements:** `GAL-011`, `GAL-013`, `GAL-046`, `GAL-049`, `GAL-050`.
 

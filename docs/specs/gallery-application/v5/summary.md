@@ -2,14 +2,14 @@
 
 ## In short
 
-The gallery is the application for trying out the components. It gets seven new pages, five new inputs on the page "Forms", and
+The gallery is the application for trying out the components. It gets nine new pages, five new inputs on the page "Forms", and
 the color themes in the choice of looks. All pages get the same head, the same margin and the same order of controls.
 
 ## Key figures
 
 | Figure | What it says |
 |---|---|
-| 7 | new pages: board, network, capacity, pivot table, diagrams, delivery charts, shares and flows |
+| 9 | new pages: agent actions, version history, board, network, capacity, pivot table, diagrams, delivery charts, shares and flows |
 | 5 | new inputs on "Forms": number, tags, two lists, tree, files |
 | 75 | color themes that can be chosen in addition |
 
@@ -48,6 +48,8 @@ The layout of the pages in these pictures is still the one before.
 | Controls stand in one row, settings at the right. | `GAL-082` |
 | The tables of orders show all columns in a window of the usual size. | `GAL-083` |
 | A copy of the browser build names the licenses of all its parts. | `GAL-079` |
+| Restoring an old version keeps all others. | `GAL-078` |
+| The page for agent actions runs nothing; it only shows what would run. | `GAL-076` |
 | Every color theme can be found and chosen, and the state of the page stays. | `GAL-074`, `GAL-066` |
 
 ## The contract in prose
@@ -56,7 +58,10 @@ The gallery runs in a browser and as an application on the Mac. It shows the com
 
 On "Board" a person moves cards; the page accepts or refuses each move and says so. "Network" and "Capacity" show the plan of the
 project: which tasks delay the end, and who has too much work. "Pivot table" totals 5,000 made-up orders. "Diagrams",
-"Delivery charts" and "Shares and flows" hold examples that also open alone. All of them are marked "Extended".
+"Delivery charts" and "Shares and flows" hold examples that also open alone. "Agent actions" shows how a person
+checks what an agent wants to do; "States and notices" also lists what has access. "Version history"
+compares versions of a document or a record and restores one. A panel of a dashboard can fill all of it for a
+while. All these pages are marked "Extended".
 
 Every page begins with title, sentence and the buttons to the next page, at the same place. Pages with a table, a plan or a board
 fill the window: controls above, settings at the right. Numbers on the axes of the plot page no longer cover the data.

@@ -14,7 +14,7 @@ requirements = ["GAL-001"]
 [test_entry]
 file = "examples/gallery/app.rs, included by tests with #[path]; it re-exports the items of recording.item"
 items = ["pub struct Gallery", "pub fn new() -> Gallery", "pub fn start_recording(&mut self, standard_test: bool, host: Option<String>)", "pub fn recording_text(&self) -> Option<String>", "pub fn view(state: &Gallery, cx: &mut rune::Cx<Gallery>) -> rune::El", "pub fn on_key(state: &mut Gallery, event: &rune::KeyEvent, tx: &mut rune::Tx) -> bool"]
-keys = "nav/<page id>, nav/<page id>/<example id>, page/<page id>, tile/<page id>, example/<example id>, open/<example id>, trail/page, page-previous, page-next, navigation-toggle, home, search, search/clear, size/smaller, size/reset, size/larger, appearance/<choice id>, less-motion, plot/<plot_scene id>, control/<plot_scene id>/<label>, gantt-switch, hover-text, decision-text, gantt, planning/said, orders/said, orders/accepts, orders/group, pivot/said, pivot/side, document/linked, diagrams/graph-said, delivery/notes, delivery/said, shares/<example id>, board/said, board-undo, network/said, capacity/said, inputs/separators, pat/commands, order/<field>, workbench/hold, workbench/tools, workbench/said, bench/commands"
+keys = "nav/<page id>, nav/<page id>/<example id>, page/<page id>, tile/<page id>, example/<example id>, open/<example id>, trail/page, page-previous, page-next, navigation-toggle, home, search, search/clear, size/smaller, size/reset, size/larger, appearance/<choice id>, less-motion, plot/<plot_scene id>, control/<plot_scene id>/<label>, gantt-switch, hover-text, decision-text, gantt, planning/said, orders/said, orders/accepts, orders/group, pivot/said, pivot/side, document/linked, diagrams/graph-said, delivery/notes, delivery/said, shares/<example id>, board/said, board-undo, network/said, capacity/said, inputs/separators, approval/proposal/<three|hidden|unknown|large>, approval/action/<move|mail|delete>/include, approval/approve, approval/reject, approval/said, approval/again, pat/reach/show, pat/access/count, pat/access/access/<files|helper|mail|calendar>, pat/access/access/<files|helper|mail|calendar>/end, pat/access/hide, pat/access/ended, pat/access/refused, pat/access/again, pat/access/said, <dashboard key>/panel/<panel>/maximize, versions/<document|record>/version/<id>, versions/<document|record>/restore, versions/<document|record>/ask/<confirm|cancel>, versions/<document|record>/unfold, versions/<document|record>/layout/<one|two>, versions/<document|record>/<previous|next>, pat/commands, order/<field>, workbench/hold, workbench/tools, workbench/said, bench/commands"
 more = "Gallery::{set_page, open_address, address, set_appearance, appearance, choice, zoom, set_kit}"
 frames = "a plot learns its size in the first frame; tests and snapshots use the second frame or a later one"
 requirements = ["GAL-009", "GAL-011", "GAL-012", "GAL-013"]
@@ -105,7 +105,17 @@ shows = ["F-56"]
 id = "states"
 title = "States and notices"
 group = "components"
-shows = ["F-07"]
+shows = ["F-07", "F-63"]
+[[page]]
+id = "approvals"
+title = "Agent actions"
+group = "components"
+shows = ["F-62"]
+[[page]]
+id = "versions"
+title = "Version history"
+group = "components"
+shows = ["F-64"]
 [[page]]
 id = "data-grid"
 title = "Local data grid"
@@ -259,7 +269,13 @@ page = "commands"
 sentence = "A searchable palette of every command, with its shortcuts."
 [[adds]]
 page = "states"
-sentence = "One look for loading, empty, failed, unsaved, conflicting and signed-out states."
+sentence = "One look for loading, empty, failed, unsaved, conflicting and signed-out states, and for what has access."
+[[adds]]
+page = "approvals"
+sentence = "The user reads exactly what an agent wants to do and approves it, action by action."
+[[adds]]
+page = "versions"
+sentence = "Rune compares two texts; the version history adds the list of versions, the comparison of records and the question before one is restored."
 [[adds]]
 page = "data-grid"
 sentence = "Filter, group, total, edit, paste and export, on top of a table."
@@ -741,6 +757,30 @@ id = "session"
 title = "Conflicts and session"
 shows = "two conflicts, a refused action with its reason and an expired session"
 does = "decide conflicts, switch the owner role, end the session and sign in"
+[[sample]]
+page = "states"
+id = "access"
+title = "Accesses"
+shows = "the line for a status bar and the list: the folder Orders 2026 and the agent Packing helper active, the service Mail remembered, the service Calendar missing"
+does = "end an access, answer for the host that it ended or could not be ended, hide the list and show it again from the line, bring back the accesses"
+[[sample]]
+page = "approvals"
+id = "proposal"
+title = "A proposal"
+shows = "three made-up actions of an agent (move a file, send an email, delete a file) with all their values, a control that chooses the proposal, and what ran last; actions with a warning start not selected"
+does = "choose a proposal that is valid, holds hidden characters, names an unknown action or is too large; select actions; approve or reject; bring the proposal back"
+[[sample]]
+page = "versions"
+id = "document-versions"
+title = "A document"
+shows = "Four versions of a made-up Markdown plan of a move, with time, author and note, and the chosen one compared with the present one line by line. The content of the oldest version is gone."
+does = "Choose a version; show it in one column or side by side; go to the next difference; show the unchanged lines; restore it after a question."
+[[sample]]
+page = "versions"
+id = "record-versions"
+title = "A record"
+shows = "Four versions of a made-up order, compared field by field: changed fields, and fields that only one version has."
+does = "Choose a version, show the unchanged fields, restore a version."
 [[sample]]
 page = "diagrams"
 id = "flowchart"

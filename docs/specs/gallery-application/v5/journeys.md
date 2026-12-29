@@ -120,6 +120,17 @@ Each journey is observable; the cited requirements make it testable.
    the choice of the appearance is disabled and says why (`GAL-074`).
 8. Run `scripts/build-web.sh`: the folder holds the notices, which name every crate of the build with its license text (`GAL-079`).
    Put the folder below another path of a web server: the gallery works there (`GAL-085`).
+9. On "Analytics", double-click the header of "Orders": the table fills the dashboard. Press Escape: the three panels are back as
+   before (`GAL-075`).
+10. On "Agent actions", choose the proposal with an unknown action: no list appears, and the page says what the agent is told.
+    Choose the valid one, select the deletion and press "Approve 3 of 3": the page lists the three actions with the same values
+    (`GAL-076`).
+11. On "States and notices", open "Accesses" and press "End access" of "Orders 2026": it says that it is ending, and its button
+    is disabled. Press "Host: fail to end": it is active again and shows the reason. End it again and press "Host: end access":
+    the entry is gone (`GAL-077`).
+12. On "Version history", choose "3 May, 10:45", press "Restore this version" and confirm: a new present version stands at the
+    top, and "Today, 09:14" is still in the list. Choose "1 April, 11:30": the page says that its content is not kept any more
+    (`GAL-078`).
 
 ## Verification
 
@@ -133,5 +144,5 @@ A requirement stands at the first journey that shows it.
 | `GAL-031`, `GAL-032`, `GAL-033`, `GAL-034`, `GAL-035`, `GAL-036`, `GAL-037`, `GAL-038`, `GAL-039`, `GAL-040`, `GAL-041` | test | journey J4 |
 | `GAL-042`, `GAL-043`, `GAL-063`, `GAL-056`, `GAL-057`, `GAL-044`, `GAL-045`, `GAL-046`, `GAL-047`, `GAL-048`, `GAL-049`, `GAL-054`, `GAL-050`, `GAL-051`, `GAL-052`, `GAL-053` | test | journey J5 |
 | `GAL-066`, `GAL-067`, `GAL-068`, `GAL-069`, `GAL-070`, `GAL-071`, `GAL-072`, `GAL-073` | test | journey J6 |
-| `GAL-061`, `GAL-062`, `GAL-074`, `GAL-080`, `GAL-081`, `GAL-082`, `GAL-083`, `GAL-084`, `GAL-079`, `GAL-085` | test | journey J7 |
+| `GAL-061`, `GAL-062`, `GAL-074`, `GAL-075`, `GAL-076`, `GAL-077`, `GAL-078`, `GAL-080`, `GAL-081`, `GAL-082`, `GAL-083`, `GAL-084`, `GAL-079`, `GAL-085` | test | journey J7 |
 | `GAL-055` | test | a headless test draws a page with a `Kit` given through `test_entry` |

@@ -100,6 +100,16 @@ Mac** is the reference desktop (`RKA-048`).
   each proposed move as `board_page.host` says and give its decision as text.
 - **GAL-062** The pages `network` and `capacity` SHALL show what `network_page` and `capacity_page` say, with the plan of the page
   `project` as it is when they open, its accepted changes included.
+- **GAL-075** The dashboards of the pages `workbench`, `analytics` and `project` SHALL let a person maximize a panel and show all
+  panels again, as `dashboard-layouts@v2` says. The gallery SHALL use neither Alt+Enter nor Escape for itself while a dashboard
+  needs them.
+- **GAL-076** The page `approvals` SHALL run nothing. For a decision it SHALL show the actions that a host would run, with their
+  values; for a refused proposal it SHALL show the reason that the agent gets, marked as such.
+- **GAL-077** The example `access` SHALL end an access only when the person answers for the host. Until then the entry SHALL stay
+  and say that it is ending.
+- **GAL-078** The page `versions` SHALL keep each version that is replaced. A restored version SHALL become a new version at the
+  top of the list, with a made-up time and a note that names its source. A version whose content is gone SHALL show the reason and
+  SHALL NOT be restored.
 - **GAL-051** The page `documents` SHALL show the document of `documents_page` with its outline, search and view. It
   SHALL say which link the user asked to open, and SHALL open none and load no image.
 - **GAL-052** The page `workbench` SHALL show the dashboard of `workbench_page`: a grid of customers, with a chart and
