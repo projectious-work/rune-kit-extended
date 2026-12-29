@@ -6,7 +6,8 @@
 //! compiled where `model.time` is.
 //!
 //! A [`PropertySheet`] holds the settings of one or several objects in nested groups
-//! (`property-inspector`).
+//! (`property-inspector`). [`compare_records`] says what differs between two versions of a record
+//! (`version-history`).
 //!
 //! An [`ActionCatalog`] checks what an agent wants to do before a user approves it
 //! (`action-approval`).
@@ -23,6 +24,7 @@ mod state;
 mod tags;
 mod transfer;
 mod tree;
+mod versions;
 
 pub use action::{
     ActionCatalog, ActionFault, ActionField, ActionFieldKind, ActionLimits, ActionList,
@@ -44,3 +46,4 @@ pub use state::{CheckResult, FieldState, FormEvent, FormOutput, FormState};
 pub use tags::{PASTE_LIMIT, TagAddition, TagRefusal, TagRules, add_tags, separates_tags};
 pub use transfer::{Cursor, Side, TransferEvent, TransferItem, TransferState};
 pub use tree::{TreeEvent, TreeNode, TreeOutput, TreeRow, TreeState};
+pub use versions::{ComparedField, FieldDifference, RecordField, Version, compare_records};

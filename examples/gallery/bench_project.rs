@@ -682,6 +682,7 @@ pub fn view<S: Host>(state: &S, k: &Kit) -> El {
         .color(k.c.danger.fg)
     };
     let lines = col()
+        .pl(k.ext::<Design>().spacing().related)
         .grow(1.0)
         .min_w(0.0)
         .children([over, line(k, "project/said", own.said.clone())]);
@@ -690,9 +691,9 @@ pub fn view<S: Host>(state: &S, k: &Kit) -> El {
         .items_center()
         .self_stretch()
         .children([
-            lines,
             action::<S>(k, "undo", "Undo", !own.done.is_empty()),
             action::<S>(k, "redo", "Redo", !own.undone.is_empty()),
+            lines,
         ]);
     let mut board = Dashboard::new(
         "Project",

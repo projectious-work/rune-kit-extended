@@ -113,7 +113,7 @@ pub(crate) fn slow_links(text: &str) -> bool {
 }
 
 /// The text to show in one line: a text that is too much work ends early.
-#[cfg(feature = "data-grid")]
+#[cfg(any(feature = "data-grid", feature = "patterns"))]
 pub(crate) fn bounded(mut text: String) -> String {
     if slow_layout(&text) {
         let end = text
@@ -228,7 +228,7 @@ mod tests {
         }
     }
 
-    #[cfg(feature = "data-grid")]
+    #[cfg(any(feature = "data-grid", feature = "patterns"))]
     #[test]
     fn a_slow_text_is_shown_in_part() {
         assert_eq!(bounded("a".repeat(100_000)).len(), 100_000);
