@@ -32,7 +32,7 @@ cargo tree --quiet --locked --package rune-kit-extended --edges normal,dev \
   --prefix none --format '{p}|{l}' >"$work/tree"
 cargo metadata --quiet --locked --all-features --format-version 1 >"$work/metadata"
 
-python3 - "$work" "$out/THIRD_PARTY_NOTICES.txt" <<'PY'
+python3 - "$work" "$out/THIRD_PARTY_NOTICES.txt" "$features" <<'PY'
 import json, pathlib, re, sys
 
 work, target = pathlib.Path(sys.argv[1]), pathlib.Path(sys.argv[2])
@@ -101,6 +101,9 @@ parts = [
     "Crates in this build and the licenses that they declare\n\n"
     + "\n".join(f"{n} {v}: {l}" for (n, v), l in sorted(crates.items()) if n not in own),
 ]
+# The color themes are data of this crate, so no crate of their own names them.
+if "themes" in sys.argv[3].split(","):
+    parts.insert(3, read(pathlib.Path("THIRD_PARTY_THEMES.md")))
 for text, names in users.items():
     parts.append("Used by: " + ", ".join(dict.fromkeys(names)) + "\n\n" + text)
 target.write_text(f"\n\n{RULE}\n".join(parts) + "\n", encoding="utf-8")
