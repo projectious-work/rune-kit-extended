@@ -217,6 +217,10 @@ impl Data {
                     item.progress = *after;
                 }
             }
+            // The page does not offer these; see `GanttView::details`.
+            PlanChange::Pauses { .. }
+            | PlanChange::Deadline { .. }
+            | PlanChange::Constraint { .. } => {}
             PlanChange::Link(link) => self.links.push(link.clone()),
             PlanChange::Unlink(link) => self.links.retain(|l| l.id() != link.id()),
         }

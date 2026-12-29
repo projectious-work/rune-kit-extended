@@ -226,6 +226,7 @@ fn gnt021_to_gnt024_the_layout_draws_the_shown_rows_only() {
         pending: &pending,
         critical: None,
         latest: &[],
+        pauses: &[],
     };
     let drawn = draw(&plan, &schedule, &rows, &row_of, &frame, &look);
     let count_of = |all: &[Primitive], wanted: PaintRole| {

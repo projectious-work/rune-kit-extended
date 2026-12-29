@@ -19,6 +19,7 @@ mod capacity;
 mod capacity_state;
 mod capacity_table;
 mod common;
+mod detailing;
 mod edit;
 mod editing;
 mod gantt;

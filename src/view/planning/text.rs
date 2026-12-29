@@ -4,9 +4,12 @@ use std::rc::Rc;
 
 use super::slack::slack_text;
 use super::state::GanttState;
-use crate::model::plan::{DependencyKind, Kind, Scheduled, deviation, plan_days};
+use crate::model::plan::{
+    Constraint, ConstraintKind, DependencyKind, Kind, Scheduled, Task, days_late, deviation,
+    plan_days,
+};
 use crate::model::time::{DAY_MS, Date};
-use crate::view::messages::{Messages, fill};
+use crate::view::messages::{GanttDetailMessages, Messages, fill};
 
 pub(super) type Dates = Rc<dyn Fn(Date) -> String>;
 
@@ -91,7 +94,7 @@ pub(super) fn lag(minutes: i64, messages: &Messages) -> String {
 
 /// The tasks that the task at `at` depends on, or nothing.
 fn depends(state: &GanttState, at: usize, messages: &Messages) -> Option<String> {
-    let plan = state.plan();
+    let plan = state.drawn();
     let list: Vec<String> = plan
         .incoming(at)
         .iter()
@@ -139,14 +142,81 @@ fn planned(state: &GanttState, at: usize, messages: &Messages, dates: &Dates) ->
     Some(out)
 }
 
+/// What the name of a row is made with.
+pub(super) struct RowText<'a> {
+    pub(super) messages: &'a Messages,
+    pub(super) details: &'a GanttDetailMessages,
+    pub(super) dates: &'a Dates,
+    pub(super) outline: bool,
+}
+
+/// The outline number of the drawn task at `at` in the plan of the host; `None` for a group.
+pub(super) fn number(state: &GanttState, at: usize) -> Option<String> {
+    let plan = state.plan();
+    let place = plan.position(state.drawn().tasks().get(at)?.id())?;
+    Some(plan.outline(place))
+}
+
+/// A constraint in words.
+pub(super) fn constraint(of: Constraint, details: &GanttDetailMessages, dates: &Dates) -> String {
+    let text = match of.kind {
+        ConstraintKind::StartNoEarlier => &details.start_no_earlier,
+        ConstraintKind::StartNoLater => &details.start_no_later,
+        ConstraintKind::StartOn => &details.start_on,
+        ConstraintKind::FinishNoEarlier => &details.finish_no_earlier,
+        ConstraintKind::FinishNoLater => &details.finish_no_later,
+        ConstraintKind::FinishOn => &details.finish_on,
+    };
+    fill(text, &[("date", &dates(of.date))])
+}
+
+/// The deadline of a task with this time, and by how much it is missed.
+pub(super) fn deadline(day: Date, shown: &Scheduled, text: &RowText<'_>) -> String {
+    let date = (text.dates)(day);
+    let late = days_late(shown, day).filter(|&days| days > 0);
+    match late {
+        Some(days) => {
+            let days = amount(days.saturating_mul(24 * 60), text.messages);
+            fill(&text.details.late, &[("date", &date), ("days", &days)])
+        }
+        None => fill(&text.details.deadline, &[("date", &date)]),
+    }
+}
+
+/// A constraint of a task with this time, and whether it is broken.
+pub(super) fn kept(of: Constraint, shown: &Scheduled, text: &RowText<'_>) -> String {
+    let said = constraint(of, text.details, text.dates);
+    if of.holds(shown) == Some(false) {
+        fill(&text.details.broken, &[("constraint", &said)])
+    } else {
+        said
+    }
+}
+
+/// The deadline, the constraint and the pauses of a task, as far as it has them.
+fn told(task: &Task, shown: &Scheduled, text: &RowText<'_>) -> Vec<String> {
+    let due = task.due().map(|day| deadline(day, shown, text));
+    let held = task.constrained().map(|c| kept(c, shown, text));
+    let parts = (!task.paused().is_empty()).then(|| {
+        let count = (task.paused().len() + 1).to_string();
+        fill(&text.details.parts, &[("count", &count)])
+    });
+    [due, held, parts].into_iter().flatten().collect()
+}
+
 /// The name of the row of the task at `at`.
-pub(super) fn row_name(
-    state: &GanttState,
-    at: usize,
-    pending: bool,
-    messages: &Messages,
-    dates: &Dates,
-) -> String {
+pub(super) fn row_name(state: &GanttState, at: usize, pending: bool, text: &RowText<'_>) -> String {
+    let &RowText {
+        messages,
+        dates,
+        outline,
+        ..
+    } = text;
+    let title = state.drawn().tasks()[at].title();
+    let title = match outline.then(|| number(state, at)).flatten() {
+        Some(number) => format!("{number} {title}"),
+        None => title.to_owned(),
+    };
     let task = &state.schedule()[at];
     let kind = match task.kind {
         Kind::Task | Kind::Unscheduled => &messages.gantt_task,
@@ -157,7 +227,7 @@ pub(super) fn row_name(
     let mut name = fill(
         &messages.gantt_row,
         &[
-            ("title", state.plan().tasks()[at].title()),
+            ("title", &title),
             ("kind", kind),
             ("when", &when(task, messages, dates)),
             ("progress", &done),
@@ -166,9 +236,12 @@ pub(super) fn row_name(
     let pending = pending.then(|| messages.gantt_pending.clone());
     let planned = planned(state, at, messages, dates);
     let slack = state.shown_slack(at).map(|s| slack_text(s, messages));
-    for more in [depends(state, at, messages), planned, slack, pending]
+    let told = told(&state.drawn().tasks()[at], task, text);
+    let after = [planned, slack, pending].into_iter().flatten();
+    for more in depends(state, at, messages)
         .into_iter()
-        .flatten()
+        .chain(told)
+        .chain(after)
     {
         name = format!("{name}, {more}");
     }

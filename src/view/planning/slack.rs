@@ -72,8 +72,11 @@ impl GanttState {
         let marks = slack.found.as_ref().map(|f| f.marks(self.plan(), false));
         slack.marks = marks.unwrap_or_default();
         let tasks = slack.found.as_ref().map_or(&[][..], CriticalPath::tasks);
-        let latest = tasks.iter().enumerate().map(|(at, task)| {
-            let late = task.filter(|t| t.total_minutes.is_some_and(|m| m > 0));
+        let latest = self.drawn().tasks().iter().map(|drawn| {
+            let at = self.plan().position(drawn.id())?;
+            let late = tasks
+                .get(at)?
+                .filter(|t| t.total_minutes.is_some_and(|m| m > 0));
             let late = late.filter(|_| self.plan().children_of(at).is_empty());
             late.map(|t| t.late.end_ms)
         });
@@ -90,7 +93,7 @@ impl GanttState {
     /// The slack of the task at a position, while the critical path is shown.
     pub(super) fn shown_slack(&self, at: usize) -> Option<&TaskSlack> {
         self.critical_marks()?;
-        self.slack_of(self.plan().tasks().get(at)?.id())
+        self.slack_of(self.drawn().tasks().get(at)?.id())
     }
 
     /// When each task must be finished, by its position, while the critical path is shown.

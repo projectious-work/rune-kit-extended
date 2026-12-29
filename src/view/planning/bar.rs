@@ -4,16 +4,19 @@
 use rune::{El, row, text};
 use rune_kit::Kit;
 
+use super::detailing::Detail;
 use super::edit::{Action, Draft, Notice};
 use super::link::Link;
 use super::parts::button;
 use super::state::GanttState;
 use super::words;
 use crate::model::base::Id;
-use crate::model::plan::{Dependency, DependencyKind, Frame, Kind, PlanChange, line_of};
+use crate::model::plan::{
+    Dependency, DependencyKind, Frame, Kind, PlanChange, constraint_mark, deadline_mark, line_of,
+};
 use crate::model::plot::{MarkerShape, PaintRole, Primitive, StrokePattern};
-use crate::view::messages::{Messages, fill};
-use crate::view::tokens::{caption, measures};
+use crate::view::messages::fill;
+use crate::view::tokens::{Design, caption, measures};
 
 /// The size of the sign of a handle or grip.
 const SIGN: f32 = 8.0;
@@ -26,12 +29,14 @@ type Press<S> = Box<dyn Fn(&Link<S>, &mut S, &mut rune::Tx)>;
 /// A button of the line: its name in the key, its label and what it does.
 type Entry<S> = (&'static str, String, Press<S>);
 
-fn starts<S: 'static>(messages: &Messages) -> Vec<Entry<S>> {
+/// The actions that can start.
+fn starts<S: 'static>(link: &Link<S>) -> Vec<Entry<S>> {
+    let (messages, details) = (&link.messages, &link.details);
     let entry = |name, label: &str, action: Action| -> Entry<S> {
         let press: Press<S> = Box::new(move |link, s, tx| link.begin(s, action, tx));
         (name, label.to_owned(), press)
     };
-    vec![
+    let mut out = vec![
         entry("edit/move", &messages.gantt_move, Action::Move),
         entry("edit/start", &messages.gantt_change_start, Action::Start),
         entry("edit/end", &messages.gantt_change_end, Action::End),
@@ -42,11 +47,66 @@ fn starts<S: 'static>(messages: &Messages) -> Vec<Entry<S>> {
         ),
         entry("edit/link", &messages.gantt_link, Action::Link),
         entry("edit/unlink", &messages.gantt_unlink, Action::Unlink),
-    ]
+    ];
+    if link.detailed {
+        out.extend([
+            entry("edit/split", &details.split, Action::Split),
+            entry("edit/join", &details.join, Action::Join),
+            entry("edit/deadline", &details.set_deadline, Action::Deadline),
+            entry(
+                "edit/constraint",
+                &details.set_constraint,
+                Action::Constraint,
+            ),
+        ]);
+    }
+    out
+}
+
+/// The keys of the actions that the view offers.
+pub(super) fn keys<S>(link: &Link<S>) -> String {
+    let keys = &link.messages.gantt_edit_keys;
+    if link.detailed {
+        format!("{keys}, {}", link.details.keys)
+    } else {
+        keys.clone()
+    }
+}
+
+/// The buttons of an action on a detail.
+fn detail_steps<S: 'static>(detail: &Detail, link: &Link<S>) -> Vec<Entry<S>> {
+    let (messages, details) = (&link.messages, &link.details);
+    let entry = |name, label: &str, press: Press<S>| -> Entry<S> { (name, label.into(), press) };
+    let step = |by: i64| -> Press<S> { Box::new(move |link, s, tx| link.step(s, by, false, tx)) };
+    let turn = |by: i64| -> Press<S> { Box::new(move |link, s, tx| link.turn(s, by, tx)) };
+    if matches!(detail, Detail::Join { .. }) {
+        return vec![
+            entry("previous", &messages.gantt_previous, step(-1)),
+            entry("next", &messages.gantt_next, step(1)),
+        ];
+    }
+    let mut out = vec![
+        entry("less", &messages.gantt_earlier, step(-1)),
+        entry("more", &messages.gantt_later, step(1)),
+    ];
+    match detail {
+        Detail::Split { .. } => {
+            out.push(entry("shorter", &details.shorter, turn(1)));
+            out.push(entry("longer", &details.longer, turn(-1)));
+        }
+        Detail::Constraint { .. } => out.push(entry("type", &messages.gantt_type, turn(1))),
+        Detail::Deadline { .. } | Detail::Join { .. } => {}
+    }
+    if !matches!(detail, Detail::Split { .. }) {
+        let clear: Press<S> = Box::new(|link, s, tx| link.clear(s, tx));
+        out.push(entry("clear", &details.clear, clear));
+    }
+    out
 }
 
 /// The buttons of an action in progress, for a pointer that does not drag.
-fn steps<S: 'static>(draft: &Draft, messages: &Messages) -> Vec<Entry<S>> {
+fn steps<S: 'static>(draft: &Draft, link: &Link<S>) -> Vec<Entry<S>> {
+    let messages = &link.messages;
     let step = |name, label: &str, by: i64| -> Entry<S> {
         let press: Press<S> = Box::new(move |link, s, tx| link.step(s, by, false, tx));
         (name, label.to_owned(), press)
@@ -60,6 +120,7 @@ fn steps<S: 'static>(draft: &Draft, messages: &Messages) -> Vec<Entry<S>> {
             step("less", &messages.gantt_less, -1),
             step("more", &messages.gantt_more, 1),
         ],
+        Draft::Detail(detail) => detail_steps(detail, link),
         Draft::Link { .. } | Draft::Unlink { .. } => vec![
             step("previous", &messages.gantt_previous, -1),
             step("next", &messages.gantt_next, 1),
@@ -82,25 +143,30 @@ fn steps<S: 'static>(draft: &Draft, messages: &Messages) -> Vec<Entry<S>> {
 pub(super) fn edit_line<S: 'static>(link: &Link<S>, state: &GanttState, kit: &Kit) -> El {
     let messages = &link.messages;
     let layout = measures(kit);
-    let preview = words::preview(state, messages, &link.dates);
+    let preview = words::preview(state, &link.text(messages));
     let color = if preview.is_some() {
         kit.c.text_base
     } else {
         kit.c.text_muted
     };
-    let said = text(preview.unwrap_or_else(|| messages.gantt_edit_keys.clone()))
+    let said = text(preview.unwrap_or_else(|| keys(link)))
         .key(format!("{}/preview", state.key))
         .font(caption(kit))
         .color(color)
-        .truncate()
-        .grow(1.0)
-        // Where the buttons leave less, the line wraps and the text has one of its own.
-        .min_w(HINT_ROWS * layout.size.row);
+        .grow(1.0);
+    // Where the buttons leave less, the line wraps and the text has one of its own; in a narrow
+    // view it always has, so that it can be read whole.
+    let narrow = state.wide > 0.0 && state.wide < kit.ext::<Design>().breakpoint.small;
+    let said = if narrow {
+        said.wrap().min_w(state.wide - 2.0 * layout.space.related)
+    } else {
+        said.truncate().min_w(HINT_ROWS * layout.size.row)
+    };
     // A drag keeps the buttons as they were, so that nothing moves under the pointer.
     let held = state.grab.is_some();
     let entries = match state.draft.as_ref().filter(|_| !held) {
-        Some(draft) => steps(draft, messages),
-        None => starts(messages),
+        Some(draft) => steps(draft, link),
+        None => starts(link),
     };
     let live = held || state.draft.is_some() || state.current().is_some();
     let buttons = entries.into_iter().map(|(name, label, press)| {
@@ -133,7 +199,7 @@ pub(super) fn notice<S: 'static>(link: &Link<S>, state: &GanttState, kit: &Kit) 
             &messages.gantt_rejected,
             &[("title", words::title(state, task)), ("reason", reason)],
         ),
-        Notice::Refused(refusal) => words::refusal(state, refusal, messages),
+        Notice::Refused(refusal) => words::refusal(state, refusal, &link.text(messages)),
     };
     let layout = measures(kit);
     let dismiss = link.clone();
@@ -210,7 +276,7 @@ fn link_line(
     (from, to): (&Id, &Id),
     kind: DependencyKind,
 ) -> Option<Vec<[f32; 2]>> {
-    let ends = [state.plan().position(from)?, state.plan().position(to)?];
+    let ends = [state.drawn().position(from)?, state.drawn().position(to)?];
     Some(line_of(state.schedule(), state.row_of(), ends, kind, frame)?.0)
 }
 
@@ -218,15 +284,46 @@ fn dependency_line(state: &GanttState, frame: &Frame, d: &Dependency) -> Option<
     link_line(state, frame, (d.from(), d.to()), d.dependency_kind())
 }
 
+/// The preview of a detail: the parts of the task, its flag or its bracket.
+fn detail(state: &GanttState, detail: &Detail, frame: &Frame, out: &mut Vec<Primitive>) {
+    let Some(at) = state.drawn().position(detail.task()) else {
+        return;
+    };
+    let Some(row) = state.row_of().get(at).copied().flatten() else {
+        return;
+    };
+    let kind = state.schedule()[at].kind;
+    match detail {
+        Detail::Split { .. } | Detail::Join { .. } => {
+            let parts = detail.parts().map_or_else(Vec::new, |parts| parts.worked());
+            for part in parts {
+                let span = words::span(part, state.zone());
+                let ends = [frame.x(span.start_ms), frame.x(span.end_ms)];
+                out.push(outline(ends, frame.y(row), frame, kind));
+            }
+        }
+        Detail::Deadline { value, .. } => {
+            let mark = value.map(|day| deadline_mark(day, kind, row, frame, PaintRole::Preview));
+            out.extend(mark.into_iter().flatten());
+        }
+        Detail::Constraint { .. } => {
+            let of = detail.constraint();
+            let mark = of.map(|of| constraint_mark(of, kind, row, frame, PaintRole::Preview));
+            out.extend(mark.into_iter().flatten());
+        }
+    }
+}
+
 /// The preview of the action in progress.
 fn preview(state: &GanttState, frame: &Frame, out: &mut Vec<Primitive>) {
     let place = |task: &Id| {
-        let at = state.plan().position(task)?;
+        let at = state.drawn().position(task)?;
         let row = state.row_of().get(at).copied().flatten()?;
         Some((at, frame.y(row)))
     };
     match &state.draft {
         None => {}
+        Some(Draft::Detail(changed)) => detail(state, changed, frame, out),
         Some(Draft::Time { .. }) => {
             if let Some((task, after)) = state.preview()
                 && let Some((at, top)) = place(task)
@@ -299,7 +396,7 @@ fn grips<S: 'static>(link: &Link<S>, state: &GanttState, frame: &Frame, out: &mu
         return;
     };
     let at = state.rows()[row];
-    let id = state.plan().tasks()[at].id();
+    let id = state.drawn().tasks()[at].id();
     let Some(zones) = link.grips(state, frame, at) else {
         return;
     };

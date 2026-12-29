@@ -230,6 +230,10 @@ fn pictures_of_the_critical_path() {
         let mut app = app();
         app.dark = dark;
         let mut rt = run(app, (width as f32, 340.0));
+        // On a narrow view the tree glides to its smaller width.
+        for _ in 0..12 {
+            settle(&mut rt);
+        }
         let pixels = picture(&mut rt, (width, 340));
         let png = encode_png_rgba8(width, 340, &pixels).unwrap();
         std::fs::write(folder.join(format!("{name}.png")), png).unwrap();

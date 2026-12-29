@@ -3,7 +3,7 @@
 
 use std::collections::VecDeque;
 
-use super::{Dependency, DependencyKind, Plan, Timing};
+use super::{Constraint, Dependency, DependencyKind, Parts, Plan, Task, Timing, is_off};
 use crate::model::base::{Id, ModelError};
 use crate::model::time::{DAY_MS, Date, Instant, Zone};
 
@@ -39,6 +39,33 @@ pub enum PlanChange {
         /// The share after.
         after: f64,
     },
+    /// A task is split by a pause, or joined again.
+    Pauses {
+        /// The task.
+        task: Id,
+        /// Its time and pauses before.
+        before: Parts,
+        /// Its time and pauses after.
+        after: Parts,
+    },
+    /// The deadline of a task is set, changed or cleared.
+    Deadline {
+        /// The task.
+        task: Id,
+        /// The last day before.
+        before: Option<Date>,
+        /// The last day after.
+        after: Option<Date>,
+    },
+    /// The constraint of a task is set, changed or cleared.
+    Constraint {
+        /// The task.
+        task: Id,
+        /// The constraint before.
+        before: Option<Constraint>,
+        /// The constraint after.
+        after: Option<Constraint>,
+    },
     /// A dependency is created.
     Link(Dependency),
     /// A dependency is deleted.
@@ -68,6 +95,33 @@ impl PlanChange {
                 before: after,
                 after: before,
             },
+            PlanChange::Pauses {
+                task,
+                before,
+                after,
+            } => PlanChange::Pauses {
+                task,
+                before: after,
+                after: before,
+            },
+            PlanChange::Deadline {
+                task,
+                before,
+                after,
+            } => PlanChange::Deadline {
+                task,
+                before: after,
+                after: before,
+            },
+            PlanChange::Constraint {
+                task,
+                before,
+                after,
+            } => PlanChange::Constraint {
+                task,
+                before: after,
+                after: before,
+            },
             PlanChange::Link(dependency) => PlanChange::Unlink(dependency),
             PlanChange::Unlink(dependency) => PlanChange::Link(dependency),
         }
@@ -76,7 +130,11 @@ impl PlanChange {
     /// The task that changes, or both ends of the dependency.
     pub fn tasks(&self) -> Vec<&Id> {
         match self {
-            PlanChange::Time { task, .. } | PlanChange::Progress { task, .. } => vec![task],
+            PlanChange::Time { task, .. }
+            | PlanChange::Progress { task, .. }
+            | PlanChange::Pauses { task, .. }
+            | PlanChange::Deadline { task, .. }
+            | PlanChange::Constraint { task, .. } => vec![task],
             PlanChange::Link(d) | PlanChange::Unlink(d) => vec![d.from(), d.to()],
         }
     }
@@ -144,6 +202,19 @@ pub fn shift(timing: Timing, part: Part, (delta, step): (i64, i64), zone: &Zone)
     after.filter(|&after| after != timing)
 }
 
+impl Task {
+    /// The time of the task after `part` of it moved, as [`shift`] does; its pauses keep some work
+    /// before and behind them.
+    pub fn shifted(&self, part: Part, by: (i64, i64), zone: &Zone) -> Option<Timing> {
+        let after = shift(self.timing()?, part, by, zone)?;
+        if part == Part::Move {
+            return Some(after);
+        }
+        let after = self.around_pauses(after, by.1)?;
+        (Some(after) != self.timing()).then_some(after)
+    }
+}
+
 impl Plan {
     /// The plan with this change, checked like a new one. A host uses it to accept or to undo.
     ///
@@ -159,8 +230,15 @@ impl Plan {
                 .ok_or_else(|| ModelError::UnknownId { id: id.clone() })
         };
         match change {
-            PlanChange::Time { task, after, .. } => tasks[at(task)?].timing = Some(*after),
+            PlanChange::Time { task, after, .. } => tasks[at(task)?].retime(*after),
             PlanChange::Progress { task, after, .. } => tasks[at(task)?].progress = *after,
+            PlanChange::Pauses { task, after, .. } => {
+                let task = &mut tasks[at(task)?];
+                task.timing = Some(after.timing);
+                task.pauses.clone_from(&after.pauses);
+            }
+            PlanChange::Deadline { task, after, .. } => tasks[at(task)?].deadline = *after,
+            PlanChange::Constraint { task, after, .. } => tasks[at(task)?].constraint = *after,
             PlanChange::Link(dependency) => dependencies.push(dependency.clone()),
             PlanChange::Unlink(dependency) => {
                 let id = dependency.id();
@@ -211,6 +289,37 @@ impl Plan {
         None
     }
 
+    /// A task and those above it, from below.
+    fn upward(&self, task: &Id) -> Vec<usize> {
+        let mut out = Vec::new();
+        let mut at = self.position(task);
+        while let Some(task) = at {
+            out.push(task);
+            at = self.parent_of(task);
+        }
+        out
+    }
+
+    /// The tasks that are later than their deadline or break their constraint after `change`: of
+    /// the task that it changes and the summaries above it. A fact for the host, like
+    /// [`Plan::contradicted`].
+    pub fn broken_by(&self, zone: &Zone, change: &PlanChange) -> Vec<Id> {
+        let (PlanChange::Time { task, .. }
+        | PlanChange::Pauses { task, .. }
+        | PlanChange::Deadline { task, .. }
+        | PlanChange::Constraint { task, .. }) = change
+        else {
+            return Vec::new();
+        };
+        let Ok(plan) = self.applied(change) else {
+            return Vec::new();
+        };
+        let schedule = plan.schedule(zone);
+        let touched = plan.upward(task).into_iter();
+        let off = touched.filter(|&at| is_off(&plan.tasks()[at], &schedule[at]));
+        off.map(|at| plan.tasks()[at].id().clone()).collect()
+    }
+
     /// The dependencies that the new values of `change` contradict (`GED-005`): of a task that
     /// moves, those of it and of the summaries above it; of a new dependency, itself. A fact for
     /// the host; nothing is rescheduled.
@@ -218,18 +327,14 @@ impl Plan {
         let Ok(plan) = self.applied(change) else {
             return Vec::new();
         };
-        let mut touched = Vec::new();
-        match change {
-            PlanChange::Time { task, .. } => {
-                let mut at = plan.position(task);
-                while let Some(task) = at {
-                    touched.push(task);
-                    at = plan.parent_of(task);
-                }
-            }
-            PlanChange::Link(_) => {}
-            PlanChange::Progress { .. } | PlanChange::Unlink(_) => return Vec::new(),
-        }
+        let touched = match change {
+            PlanChange::Time { task, .. } | PlanChange::Pauses { task, .. } => plan.upward(task),
+            PlanChange::Link(_) => Vec::new(),
+            PlanChange::Progress { .. }
+            | PlanChange::Deadline { .. }
+            | PlanChange::Constraint { .. }
+            | PlanChange::Unlink(_) => return Vec::new(),
+        };
         let new = match change {
             PlanChange::Link(dependency) => Some(dependency.id()),
             _ => None,

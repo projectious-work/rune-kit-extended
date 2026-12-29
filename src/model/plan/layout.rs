@@ -91,6 +91,8 @@ pub struct Look<'a> {
     /// By the position of the task, the wall-clock time at which it must be finished so that the
     /// end does not move; a line shows the room up to it. Empty for none.
     pub latest: &'a [Option<i64>],
+    /// The pauses of each task, by its position, as [`Plan::pauses`] gives them. Empty for none.
+    pub pauses: &'a [Vec<Span>],
 }
 
 /// The shapes of the shown part, in their order: ground, dependency lines, tasks, today.
@@ -113,6 +115,7 @@ pub fn draw(
         let marked = Marked {
             pending: look.pending.contains(id),
             critical: look.critical.is_some_and(|c| c.tasks.contains(id)),
+            pauses: look.pauses.get(at).map_or(&[], Vec::as_slice),
         };
         if let Some(task) = schedule.get(at) {
             if let Some(latest) = look.latest.get(at).copied().flatten() {
@@ -198,9 +201,10 @@ pub fn ends(task: &Scheduled, frame: &Frame) -> Option<[f32; 2]> {
 
 /// How the mark of a task stands out.
 #[derive(Clone, Copy)]
-struct Marked {
+struct Marked<'a> {
     pending: bool,
     critical: bool,
+    pauses: &'a [Span],
 }
 
 /// The room of a task up to the time at which it must be finished: a dotted line from its end and
@@ -226,7 +230,7 @@ fn slack(task: &Scheduled, latest: i64, top: f32, frame: &Frame, out: &mut Vec<P
 }
 
 /// The mark of one task in the row whose top is `top`.
-fn mark(task: &Scheduled, top: f32, marked: Marked, frame: &Frame, out: &mut Vec<Primitive>) {
+fn mark(task: &Scheduled, top: f32, marked: Marked<'_>, frame: &Frame, out: &mut Vec<Primitive>) {
     let (Some([left, right]), Some(Span { start_ms, .. })) = (ends(task, frame), task.span) else {
         return;
     };
@@ -252,6 +256,10 @@ fn mark(task: &Scheduled, top: f32, marked: Marked, frame: &Frame, out: &mut Vec
             role: role(PaintRole::Milestone),
         }),
         Kind::Summary => summary(left, width, middle, done, out),
+        Kind::Task if !marked.pauses.is_empty() => {
+            let bar = [left, middle - height / 2.0, width, height];
+            split(bar, marked.pauses, done, role(PaintRole::Task), frame, out);
+        }
         Kind::Task | Kind::Unscheduled => {
             out.push(rect(
                 left,
@@ -272,6 +280,49 @@ fn mark(task: &Scheduled, top: f32, marked: Marked, frame: &Frame, out: &mut Vec
             pattern: StrokePattern::Dashed,
             role: PaintRole::Pending,
         });
+    }
+}
+
+/// A bar in pieces with a dotted line over each pause. The finished part fills the pieces from the
+/// first one on, as if there were no pauses.
+fn split(
+    [left, top, width, height]: [f32; 4],
+    pauses: &[Span],
+    done: f32,
+    role: PaintRole,
+    frame: &Frame,
+    out: &mut Vec<Primitive>,
+) {
+    let mut pieces = Vec::with_capacity(pauses.len() + 1);
+    let mut from = left;
+    for pause in pauses {
+        pieces.push([from, frame.x(pause.start_ms)]);
+        from = frame.x(pause.end_ms);
+    }
+    pieces.push([from, left + width]);
+    let middle = top + height / 2.0;
+    for pair in pieces.windows(2) {
+        let (from, to) = (pair[0][1].max(0.0), pair[1][0].min(frame.width));
+        if from < to {
+            out.push(Primitive::Polyline {
+                points: vec![[from, middle], [to, middle]],
+                width: 2.0,
+                pattern: StrokePattern::Dotted,
+                role,
+            });
+        }
+    }
+    let total: f32 = pieces.iter().map(|[a, b]| b - a).sum();
+    let mut finished = done * total;
+    for [a, b] in pieces {
+        let width = (b - a).max(2.0);
+        let share = (finished / width).clamp(0.0, 1.0);
+        finished = (finished - width).max(0.0);
+        if b < 0.0 || a > frame.width {
+            continue;
+        }
+        out.push(rect(a, top, width, height, role));
+        open(a, width, middle - OPEN / 2.0, OPEN, share, out);
     }
 }
 
