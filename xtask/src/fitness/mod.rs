@@ -1,6 +1,7 @@
 //! The fitness functions (`fitness` in the specification) and what they share.
 
 mod capability;
+mod companion;
 mod compatibility;
 mod layout;
 mod manifest;

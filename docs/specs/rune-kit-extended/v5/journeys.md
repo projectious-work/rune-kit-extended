@@ -149,6 +149,7 @@ Each journey is observable; the cited requirements make it testable.
    edge of the display or the keyboard (`RKE-093`, `RKE-094`).
 2. Zoom a chart with two fingers and hold a finger on a point: its values appear (`RKE-091`).
 3. Move a task and sort a table with a finger only; no control is too small to hit (`RKE-091`, `RKE-092`).
+4. Ask the phone for reduced motion: panels open and close without movement (`RKE-115`).
 
 ## J17 A clerk works in tables and forms
 
@@ -161,6 +162,7 @@ Each journey is observable; the cited requirements make it testable.
 
 1. Choose fields of a table: a stacked bar chart appears (`RKE-099`, `RKE-100`).
 2. Add a note, then show the same values on a map without a network connection (`RKE-100`, `RKE-107`).
+3. Choose a year in the overview below a long series; the trend line follows (`RKE-114`).
 
 ## J19 A planner books people
 
@@ -208,9 +210,9 @@ A requirement stands at the first journey that shows it.
 | `RKE-083`, `RKE-084`, `RKE-085`, `RKE-086` | test | journey J13 |
 | `RKE-087`, `RKE-088`, `RKE-089` | test | journey J14 |
 | `RKE-090` | test | journey J15 |
-| `RKE-091`, `RKE-092`, `RKE-093`, `RKE-094` | test | journey J16 |
+| `RKE-091`, `RKE-092`, `RKE-093`, `RKE-094`, `RKE-115` | test | journey J16 |
 | `RKE-095`, `RKE-096`, `RKE-097`, `RKE-098`, `RKE-113` | test | journey J17 |
-| `RKE-099`, `RKE-100`, `RKE-107` | test | journey J18 |
+| `RKE-099`, `RKE-100`, `RKE-107`, `RKE-114` | test | journey J18 |
 | `RKE-101`, `RKE-102`, `RKE-103` | test | journey J19 |
 | `RKE-104`, `RKE-108`, `RKE-109`, `RKE-110` | test | journey J20 |
 | `RKE-105`, `RKE-106` | test | journey J21 |
