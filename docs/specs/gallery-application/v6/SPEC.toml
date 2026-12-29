@@ -1,0 +1,117 @@
+slug = "gallery-application"
+kind = "feature"
+version = 6
+status = "draft"
+supersedes = "gallery-application@v5"
+basis = ["rune-kit-extended-architecture@v7"]
+roadmap = ["F-44", "F-118"]
+
+[answers]
+figures = true
+options = false
+plan = false
+concept = false
+incident = false
+running = false
+architecture = "The gallery uses the library as before."
+module = "The library gets no new part."
+network = "The library opens no connection."
+data = "The gallery stores nothing new."
+process = "Nothing runs in steps."
+messages = "No messages are exchanged."
+code = false
+breaking = "Existing pages and their addresses stay."
+costs = false
+
+[[view]]
+kind = "screen"
+title = "One layout for all pages"
+caption = "Title, sentence, one row of controls, and the settings in a column at the right."
+file = "design/data-grid.png"
+alt = "The page Local data grid: every column is visible, and Filters and Columns stand at the right with headings."
+before = "design/data-grid-before.png"
+before_alt = "The page before: title and sentence in one line, buttons in several rows, the settings without room and the last column cut off."
+
+[[view]]
+kind = "screen"
+title = "A page of examples"
+caption = "The controls wrap in one row, and the numbers of the axes stand beside the data."
+file = "design/plot.png"
+alt = "The page Plot trial with four scenes, each with its title and quiet buttons in one line."
+
+[[view]]
+kind = "screen"
+title = "Shares and flows"
+caption = "A new page of examples: treemap, sunburst and Sankey diagram, each in a frame."
+file = "design/shares.png"
+alt = "The page Shares and flows with a treemap of spending by region."
+
+[[view]]
+kind = "screen"
+title = "Board"
+caption = "A new page that fills the window: what happened last stands above the cards."
+file = "design/board.png"
+alt = "The page Board with the columns To do, Doing with a limit of two and Done."
+
+[[view]]
+kind = "screen"
+title = "Agent actions"
+caption = "A new page: what an agent wants to do, to read and approve."
+file = "design/approvals.png"
+alt = "Three actions with all their values; the deletion carries a warning and is not selected."
+
+[[view]]
+kind = "screen"
+title = "Version history"
+caption = "A new page: earlier versions, compared with the present one."
+file = "design/versions.png"
+alt = "A list of versions beside the differences of the chosen one, line by line, and the button Restore this version."
+
+[[view]]
+kind = "screen"
+title = "Network"
+caption = "A new page: the plan of the project as a network."
+file = "design/network.png"
+alt = "The page Network: boxes for tasks, arrows between them, and a warning sign on what can delay the end."
+
+[[view]]
+kind = "screen"
+title = "Capacity"
+caption = "A new page: how full the weeks of people and teams are."
+file = "design/capacity.png"
+alt = "The page Capacity: a table of weeks with a bar and a percentage in each cell, and the tasks of the chosen cell below."
+
+[[view]]
+kind = "screen"
+title = "Pivot table"
+caption = "A new page: totals, with the lists of fields at the right."
+file = "design/pivot.png"
+alt = "The page Pivot table: orders by city and customer, paid and not paid, beside the lists of fields."
+
+[[view]]
+kind = "screen"
+title = "Diagrams"
+caption = "A new page of examples."
+file = "design/diagrams.png"
+alt = "The page Diagrams with a flowchart from an order to its invoice."
+
+[[view]]
+kind = "screen"
+title = "Delivery charts"
+caption = "A new page of examples."
+file = "design/delivery.png"
+alt = "The page Delivery charts with a burn-down chart of a sprint."
+
+[[view]]
+kind = "screen"
+title = "New inputs"
+caption = "The five new examples on the page Forms."
+file = "design/inputs.png"
+alt = "Fields for a price, for recipients as tags, two lists of people, a tree of folders and a place for files."
+
+[[view]]
+kind = "screen"
+title = "Choice of themes"
+caption = "The list has a search and a sample of the colors of each entry; the color themes follow below these three."
+file = "design/theme-choice.png"
+alt = "The start page in the look of projectious.work with the open list: a search field, Neutral, projectious.work and projectious.work Deep, each with three samples of its colors."
