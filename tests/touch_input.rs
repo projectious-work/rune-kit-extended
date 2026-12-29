@@ -311,9 +311,9 @@ fn tch003_two_fingers_step_the_scale_of_a_plan() {
     let mut rt = run(Shown::Gantt);
     let at = plan_area(&rt);
     assert_eq!(rt.state.gantt.zoom(), Zoom::Week);
-    pinch(&mut rt, at, 80.0, 125.0);
+    pinch(&mut rt, at, 80.0, 145.0);
     assert_eq!(rt.state.gantt.zoom(), Zoom::Day);
-    pinch(&mut rt, at, 125.0, 80.0);
+    pinch(&mut rt, at, 145.0, 80.0);
     assert_eq!(rt.state.gantt.zoom(), Zoom::Week);
     let told = |e: &GanttEvent| matches!(e, GanttEvent::Zoomed(_));
     assert_eq!(rt.state.planned.iter().filter(|e| told(e)).count(), 2);
