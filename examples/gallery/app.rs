@@ -26,6 +26,7 @@ mod layout;
 mod live_demo;
 mod log;
 mod logs;
+mod motion;
 mod network;
 mod overview;
 mod pages;
