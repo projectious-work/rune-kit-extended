@@ -129,6 +129,7 @@ impl<S: 'static> LogView<S> {
                     })
             };
             col()
+                .key(format!("{}/nothing", state.key))
                 .grow(1.0)
                 .min_h(0.0)
                 .self_stretch()
@@ -198,6 +199,7 @@ impl<S: 'static> LogView<S> {
             parts.push(chosen);
         }
         row()
+            .key(key("controls"))
             .self_stretch()
             .flex_wrap()
             .items_center()
@@ -288,6 +290,7 @@ impl<S: 'static> LogView<S> {
         );
         // Not a status: a count that changes with each line would never let a reader finish.
         let mut line = row()
+            .key(format!("{}/foot", state.key))
             .self_stretch()
             .items_center()
             .justify_between()

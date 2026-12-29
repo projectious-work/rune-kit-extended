@@ -86,12 +86,14 @@ impl StatusCard {
         let layout = measures(kit);
         let messages = kit.ext::<OperationsMessages>();
         let status = status_name(&messages, self.status);
-        let mut said = format!("{}: {}", self.label, self.value);
+        let (label, value) = (bounded(self.label), bounded(self.value));
+        let note = self.note.map(bounded);
+        let mut said = format!("{label}: {value}");
         // The label of a card can be the state itself.
-        if self.label != status {
+        if label != status {
             said = format!("{said}, {status}");
         }
-        if let Some(note) = &self.note {
+        if let Some(note) = &note {
             said = format!("{said}, {note}");
         }
         let roles = text_roles(kit);
@@ -100,8 +102,8 @@ impl StatusCard {
             .items_center()
             .gap(layout.space.related)
             .child(status_sign(kit, self.status))
-            .child(quiet(kit, bounded(self.label)).wrap().min_w(0.0).shrink());
-        let value = text(bounded(self.value))
+            .child(quiet(kit, label).wrap().min_w(0.0).shrink());
+        let value = text(value)
             .font(if self.compact {
                 kit.ty.ui_medium
             } else {
@@ -115,7 +117,7 @@ impl StatusCard {
         } else {
             Some(value)
         };
-        let note = self.note.map(|note| quiet(kit, bounded(note)).wrap());
+        let note = note.map(|note| quiet(kit, note).wrap());
         let mut card = col()
             .key(self.key)
             .grow(1.0)

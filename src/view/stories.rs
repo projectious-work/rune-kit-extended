@@ -4,6 +4,8 @@
 use rune::El;
 use rune_kit::Kit;
 
+#[cfg(feature = "assistant")]
+mod assistant;
 // Every feature with a token group enables `patterns`.
 #[cfg(feature = "patterns")]
 mod design;
@@ -67,7 +69,7 @@ pub struct Story {
 
 /// The features in the order of the architecture catalog.
 #[cfg(feature = "patterns")]
-const ORDER: [&str; 12] = [
+const ORDER: [&str; 13] = [
     "patterns",
     "workbench",
     "data-grid",
@@ -79,6 +81,7 @@ const ORDER: [&str; 12] = [
     "document-view",
     "diagrams",
     "embeds",
+    "assistant",
     "operations",
 ];
 
@@ -97,6 +100,8 @@ pub fn stories() -> Vec<Story> {
         all.extend(design::stories());
         #[cfg(feature = "diagrams")]
         all.extend(diagrams::stories());
+        #[cfg(feature = "assistant")]
+        all.extend(assistant::stories());
         #[cfg(feature = "operations")]
         all.extend(operations::stories());
         #[cfg(any(feature = "workbench", feature = "planning", feature = "document-view"))]

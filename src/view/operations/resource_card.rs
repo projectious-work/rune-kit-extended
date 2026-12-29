@@ -39,13 +39,13 @@ pub(super) fn resource_name(messages: &OperationsMessages, resource: &Resource) 
     let mut parts: Vec<_> = parts
         .into_iter()
         .filter(|part| !part.is_empty())
-        .map(str::to_owned)
+        .map(|part| bounded(part.to_owned()))
         .collect();
     parts.extend(resource.usage.iter().take(FIGURES).map(|usage| {
         let words = usage_words(messages, usage);
         fill(
             &messages.usage,
-            &[("label", &usage.label), ("value", &words)],
+            &[("label", &bounded(usage.label.clone())), ("value", &words)],
         )
     }));
     parts.join(", ")

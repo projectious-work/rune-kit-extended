@@ -372,6 +372,7 @@ impl<S: 'static> ResourceCatalog<S> {
                     })
             };
             col()
+                .key(format!("{}/nothing", state.key))
                 .grow(1.0)
                 .min_h(0.0)
                 .self_stretch()
@@ -429,6 +430,7 @@ impl<S: 'static> ResourceCatalog<S> {
             Some(card.build(kit))
         });
         row()
+            .key(format!("{}/statuses", state.key))
             .role("group")
             .label(messages.catalog_states.clone())
             .self_stretch()
@@ -484,6 +486,7 @@ impl<S: 'static> ResourceCatalog<S> {
                 .children(buttons.collect::<Vec<_>>())
         });
         row()
+            .key(format!("{}/controls", state.key))
             .self_stretch()
             .flex_wrap()
             .items_center()

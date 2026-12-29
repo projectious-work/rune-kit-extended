@@ -261,6 +261,7 @@ fn rca041_many_resources_and_hostile_names_do_not_hold_the_window() {
     );
     let start = Instant::now();
     app.catalog.set_resources(many).unwrap();
+    println!("set {:?}", start.elapsed());
     let mut rt = run(app);
     let took = start.elapsed();
     assert!(took < Duration::from_secs(6), "{took:?}");
