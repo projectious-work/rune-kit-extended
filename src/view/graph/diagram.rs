@@ -9,6 +9,7 @@ use rune_kit::zoom_pan::{Canvas, ZoomPan};
 use rune_kit::{Kit, MarkdownStyle, glyphs};
 
 use super::pane::{self, MAX_SCALE, MIN_SCALE, Move};
+use crate::model::base::effort::slow_layout;
 use crate::model::base::{Loadable, ModelError};
 use crate::view::messages::Messages;
 use crate::view::patterns::{StatePanel, loadable};
@@ -133,6 +134,12 @@ impl DiagramState {
         if source.len() > limits.diagram_bytes {
             return Err(ModelError::LimitExceeded {
                 limit: "diagram_bytes",
+            });
+        }
+        // The labels are laid out like paragraphs, and each ends with its line.
+        if source.lines().any(slow_layout) {
+            return Err(ModelError::LimitExceeded {
+                limit: "paragraph_effort",
             });
         }
         // Colors do not change a size, so the neutral Kit tells whether the view can stay.
@@ -406,6 +413,23 @@ mod tests {
         let limit = "diagram_bytes";
         assert_eq!(error, Err(ModelError::LimitExceeded { limit }));
         assert_eq!(state.source(), "flowchart LR\n a-->b");
+    }
+
+    #[test]
+    fn dgm011_a_label_cannot_stop_the_application() {
+        let mut state = DiagramState::new("d");
+        set(&mut state, "flowchart LR\n a-->b");
+        let limits = DiagramLimits::default();
+        let label = |text: &str| format!("flowchart LR\n a[\"{text}\"]-->b");
+        let error = state.set_source(label(&"<-".repeat(60_000)), &limits);
+        let limit = "paragraph_effort";
+        assert_eq!(error, Err(ModelError::LimitExceeded { limit }));
+        assert_eq!(state.source(), "flowchart LR\n a-->b");
+        // Many lines with ordinary labels are no effort, however long the text is.
+        let lines = "%% a -> b, see the plan (part 2)\n".repeat(7_000);
+        set(&mut state, &format!("flowchart LR\n{lines} a-->b"));
+        assert_eq!(state.problem(), None);
+        set(&mut state, &label(&"word ".repeat(1_000)));
     }
 
     #[test]

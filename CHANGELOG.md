@@ -73,6 +73,13 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - A dashboard panel can be dragged by the move handle in its header, not only by the rest of the header. The hint of the
   handle now names dragging too.
 
+### Security
+
+- A document or data block from others can no longer stop the application with one enormous paragraph or word.
+  `DocumentState::set_source` and `DiagramState::set_source` refuse it with the limit `paragraph_effort`, and a grid cell shows its beginning only.
+- CSV output also protects text from becoming a formula in a spreadsheet that is set to semicolons: an apostrophe goes in
+  front of a formula after a semicolon or line end inside a text. `neutralize_formulas` turns it off as before.
+
 ## [0.1.0] - 2026-12-25
 
 The first release, for developers who build data-intensive applications with Rune. It brings data grids, charts,

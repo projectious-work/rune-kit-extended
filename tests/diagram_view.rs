@@ -285,6 +285,10 @@ fn j2_too_long_text_is_refused_and_the_old_drawing_stays() {
     let error = rt.state.diagram.set_source(long, &limits);
     let limit = "diagram_bytes";
     assert_eq!(error, Err(ModelError::LimitExceeded { limit }));
+    let line = format!("flowchart TD\n a{}x", "[(".repeat(50_000));
+    let error = rt.state.diagram.set_source(line, &limits);
+    let limit = "paragraph_effort";
+    assert_eq!(error, Err(ModelError::LimitExceeded { limit }));
     settle(&mut rt);
     assert_eq!(rt.state.diagram.source(), FLOW);
     assert!(keys(&rt).iter().any(|k| k == "diagram/pane"));
@@ -311,7 +315,7 @@ fn j2_bad_text_up_to_the_limit_ends_in_a_drawing_or_a_reason() {
         fill("C4Context", &|i| format!("Boundary(b{i}, \"x\") {{")),
         fill("mindmap", &|i| format!("{}n", " ".repeat(i.min(400)))),
         fill("flowchart TD", &|i| format!("n{i} --> n{}", i + 1)),
-        format!("flowchart TD\n a{}x", "[(".repeat(50_000)),
+        format!("flowchart TD\n a{}x", "[(".repeat(2_000)),
         format!("flowchart TD\n a[\"{}\"]", "word ".repeat(20_000)),
         "gantt\ndateFormat YYYY-MM-DD\n a :0001-01-01, 9999-01-01".into(),
         "pie\n \"a\" : 1e999\n \"b\" : -3".into(),
