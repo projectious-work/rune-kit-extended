@@ -12,6 +12,8 @@
 mod arrows;
 #[cfg(feature = "charts-core")]
 mod chart;
+#[cfg(feature = "scheduling")]
+mod drag_scroll;
 mod input;
 mod labels;
 #[cfg(feature = "charts-network")]
@@ -30,6 +32,8 @@ pub(crate) use arrows::{Arrow, arrows};
 pub(crate) use chart::measure_name;
 #[cfg(feature = "charts-core")]
 pub(crate) use chart::{measure, sparkline_canvas, swatch};
+#[cfg(feature = "scheduling")]
+pub(crate) use drag_scroll::scroll_at_edges;
 #[cfg(any(
     feature = "charts-financial",
     feature = "charts-network",

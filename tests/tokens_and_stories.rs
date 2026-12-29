@@ -509,6 +509,7 @@ fn tcs014_the_list_is_in_the_order_of_the_features() {
         "charts-statistical",
         "charts-network",
         "planning",
+        "scheduling",
         "document-view",
         "diagrams",
         "embeds",

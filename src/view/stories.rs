@@ -13,6 +13,8 @@ mod diagrams;
 mod patterns;
 #[cfg(feature = "planning")]
 mod planning;
+#[cfg(feature = "scheduling")]
+mod schedule;
 #[cfg(feature = "patterns")]
 mod specimen;
 
@@ -65,7 +67,7 @@ pub struct Story {
 
 /// The features in the order of the architecture catalog.
 #[cfg(feature = "patterns")]
-const ORDER: [&str; 11] = [
+const ORDER: [&str; 12] = [
     "patterns",
     "workbench",
     "data-grid",
@@ -74,6 +76,7 @@ const ORDER: [&str; 11] = [
     "charts-statistical",
     "charts-network",
     "planning",
+    "scheduling",
     "document-view",
     "diagrams",
     "embeds",
@@ -91,6 +94,8 @@ pub fn stories() -> Vec<Story> {
         all.extend(charts::stories());
         #[cfg(feature = "planning")]
         all.extend(planning::stories());
+        #[cfg(feature = "scheduling")]
+        all.extend(schedule::stories());
         all.extend(design::stories());
         #[cfg(feature = "diagrams")]
         all.extend(diagrams::stories());
