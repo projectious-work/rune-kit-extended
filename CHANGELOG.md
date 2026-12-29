@@ -68,6 +68,10 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Gallery: all distances come from the design layer, so a theme changes them too. Dividing lines are quieter, and the
   filters beside a data grid no longer run over their edge.
 - Gallery: the group "Components" is called "Forms and patterns". Links in the light look are darker and easier to read.
+- Gallery: every page has the same head and the same left edge. The settings of a table stand in a column with headings, the
+  tables show all their columns, and the labels of the plots stand beside the data.
+- The search field of `FilterBar` fills the line that it has to itself, and `ColumnManager` offers the columns to group by as
+  buttons with their names.
 - The notes of 0.1.0 are grouped by area, without the corrections made before that first release.
 - Documentation: new pages for reference and troubleshooting. Pages that still called the library unreleased are
   corrected.

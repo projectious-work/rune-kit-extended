@@ -20,6 +20,7 @@ mod diagrams;
 mod inputs;
 mod inspector;
 mod kit;
+mod layout;
 mod live_demo;
 mod log;
 mod network;
