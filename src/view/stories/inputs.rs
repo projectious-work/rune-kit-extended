@@ -4,7 +4,7 @@ use rune::{El, col};
 use rune_kit::Kit;
 
 use super::Story;
-use crate::view::patterns::{story_fields, story_groups};
+use crate::view::patterns::{story_fields, story_groups, story_records};
 use crate::view::tokens::measures;
 
 const fn story(
@@ -59,6 +59,25 @@ pub(super) fn stories() -> Vec<Story> {
             ..story("patterns.form.groups", "Form", "groups", |kit| {
                 page(kit, story_groups(kit))
             })
+        },
+        Story {
+            states: &["closed with a record", "open rows"],
+            controls: &[
+                "Tab",
+                "Enter",
+                "Up",
+                "Down",
+                "Page Up",
+                "Page Down",
+                "Escape",
+            ],
+            expected: &[("listbox", "Customer"), ("option", "Cedar Homes")],
+            ..story(
+                "patterns.records.default",
+                "RecordPicker",
+                "default",
+                |kit| page(kit, story_records(kit)),
+            )
         },
     ]
 }

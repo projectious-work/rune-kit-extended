@@ -20,6 +20,7 @@ mod files;
 mod group;
 mod number;
 mod properties;
+mod records;
 mod spec;
 mod state;
 mod tags;
@@ -41,6 +42,7 @@ pub use properties::{
     ChangeKind, Problem, Property, PropertyChange, PropertyGroup, PropertyNode, PropertyObject,
     PropertySheet, Reading, Setting, SheetStamp, ValueChange,
 };
+pub use records::{RECORD_COLUMNS, RECORD_LIMIT, Record, RecordColumn, RecordList};
 pub use spec::{
     ChoiceOption, Condition, FieldError, FieldKind, FieldSpec, FieldValue, Rule, Values,
 };

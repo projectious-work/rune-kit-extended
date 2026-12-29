@@ -23,6 +23,7 @@ mod field_frame;
 mod file_drop;
 mod form;
 mod history;
+mod inputs;
 mod inspector;
 mod kanban;
 mod number_input;
@@ -59,6 +60,9 @@ pub(super) use history::story_history;
 pub use history::{
     VersionComparison, VersionHistory, VersionHistoryEvent, VersionHistoryState, VersionLimits,
 };
+#[cfg(feature = "stories")]
+pub(super) use inputs::story_records;
+pub use inputs::{RecordDraft, RecordEvent, RecordPicker};
 #[cfg(feature = "stories")]
 pub(super) use inspector::story_inspector;
 pub use inspector::{PropertyInspector, PropertyInspectorEvent, PropertyInspectorState};

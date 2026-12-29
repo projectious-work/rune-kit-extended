@@ -50,6 +50,12 @@ texts! {
         list_placeholder: "Choose…" | "Auswählen …",
         /// The entry that takes the choice of a field back that is not required.
         list_none: "No choice" | "Keine Auswahl",
+        /// The search field over records.
+        record_search: "Search" | "Suchen",
+        /// How many records a search found; knows `{count}` and `{total}`.
+        record_count: "{count} of {total}" | "{count} von {total}",
+        /// Shown when no record holds the words of the search.
+        record_none: "Nothing found" | "Nichts gefunden",
         /// The name of a row of a group; knows `{item}` and `{place}`.
         group_row: "{item} {place}" | "{item} {place}",
         /// The button that adds a row; knows `{item}`.
