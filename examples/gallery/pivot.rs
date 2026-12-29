@@ -1,15 +1,14 @@
 //! The page `pivot` (`pivot-tables@v1`): made-up orders, totalled by the fields that the user puts
 //! on rows and columns, beside the lists of those fields.
 
-use rune::{El, ScrollSpec, Tx, col, row};
+use rune::{El, Tx, col};
 use rune_kit_extended::model::base::Id;
 use rune_kit_extended::model::grid::{CellValue, Measure, PivotAggregate, PivotField, PivotLayout};
 use rune_kit_extended::rune_kit::Kit;
 use rune_kit_extended::view::grid::{PivotEvent, PivotFields, PivotState, PivotView};
 
 use super::parts::{Orders, columns};
-use super::patterns::note;
-use super::{Gallery, space};
+use super::{Gallery, layout};
 
 /// How many orders the pivot totals.
 const ORDERS: u64 = 5_000;
@@ -120,27 +119,7 @@ pub fn page(state: &Gallery, k: &Kit) -> El {
     )
     .on_event(reported)
     .build(state, k);
-    let side = col()
-        .key("pivot/side")
-        .w(FIELDS)
-        .self_stretch()
-        .min_h(0.0)
-        .scroll(ScrollSpec::default())
-        .child(fields);
-    col()
-        .gap(space::of(k).related)
-        .self_stretch()
-        .grow(1.0)
-        .min_h(0.0)
-        .child(note(k, "pivot/said", &totals.said))
-        .child(
-            row()
-                .gap(space::of(k).group)
-                .grow(1.0)
-                .min_h(0.0)
-                .self_stretch()
-                .items_stretch()
-                .child(table)
-                .child(side),
-        )
+    let said = layout::status(k, "pivot/said", &totals.said);
+    let side = layout::side(k, "pivot/side", [fields]).w(FIELDS);
+    layout::work(k, Some(layout::controls(k, [said])), table, Some(side))
 }
