@@ -22,7 +22,7 @@ use rune_kit_extended::view::grid::{
 
 use super::Gallery;
 use super::remote::Remote;
-use super::{layout, space};
+use super::{layout, phone, space};
 
 /// How many orders the grid holds.
 const ORDERS: u64 = 10_000;
@@ -229,6 +229,11 @@ fn orders_table() -> DataGrid<Gallery, Orders> {
     DataGrid::new("Orders", grid, grid_mut, orders).on_event(orders_reported)
 }
 
+/// The orders as cards.
+pub(super) fn cards(state: &Gallery, k: &Kit) -> El {
+    orders_table().cards(true).build(state, k)
+}
+
 /// Hands a paste of the window to the grid of the page.
 pub fn paste(state: &mut Gallery, text: &str, tx: &mut rune::Tx) {
     orders_table().take_paste(state, text, tx);
@@ -290,7 +295,7 @@ pub fn grid_page(state: &Gallery, k: &Kit) -> El {
     layout::work(
         k,
         Some(layout::controls(k, controls)),
-        table.build(state, k),
+        table.cards(phone::compact(k).on).build(state, k),
         Some(side(k, [filters, columns])),
     )
 }
@@ -312,25 +317,27 @@ pub fn document_page(state: &Gallery, k: &Kit) -> El {
             s.parts.linked = format!("The application was asked to open: {target:?}");
         });
     let outline = DocumentOutline::new(document_mut).build(document, k);
+    let main = col()
+        .grow(1.0)
+        .min_w(0.0)
+        .shrink()
+        .min_h(0.0)
+        .self_stretch()
+        .gap(space::of(k).related)
+        .children([
+            DocumentSearch::new(document_mut).build(document, k),
+            layout::status(k, "document/linked", &state.parts.linked),
+            view.build(document, k),
+        ]);
+    if phone::compact(k).on {
+        // The document has no room beside its contents.
+        return layout::beside(k, "Contents", main, Some(col().child(outline)));
+    }
     row()
         .grow(1.0)
         .self_stretch()
         .min_h(0.0)
         .gap(space::of(k).section)
         .items_stretch()
-        .children([
-            col().w(200.0).child(outline),
-            col()
-                .grow(1.0)
-                .min_w(0.0)
-                .shrink()
-                .min_h(0.0)
-                .self_stretch()
-                .gap(space::of(k).related)
-                .children([
-                    DocumentSearch::new(document_mut).build(document, k),
-                    layout::status(k, "document/linked", &state.parts.linked),
-                    view.build(document, k),
-                ]),
-        ])
+        .children([col().w(200.0).child(outline), main])
 }

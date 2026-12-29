@@ -118,6 +118,10 @@ impl<S: 'static> Link<S> {
                 let panned = dx != 0.0 && state.frame.pan(dx, 0.0);
                 self.moved(s, zoomed || panned, tx);
             }
+            PlotInput::Zoom { at, factor } => {
+                let changed = state.frame.zoom_at(at, f64::from(factor));
+                self.moved(s, changed, tx);
+            }
             PlotInput::Press { at } => {
                 state.press(at);
                 tx.focus(format!("{}/plot", state.key), false);

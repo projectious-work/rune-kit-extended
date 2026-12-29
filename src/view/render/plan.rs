@@ -4,7 +4,7 @@
 use rune::{El, Tx, canvas, canvas_with, el};
 use rune_kit::Kit;
 
-use super::input::{wheel, wire};
+use super::input::{Fingers, wheel, wire};
 use super::paint::{Paints, shape};
 use crate::model::plot::{PaintRole, PlotInput, Primitive, StrokePattern};
 
@@ -60,7 +60,14 @@ pub(crate) fn plan_input<S: 'static>(
     handler: impl Fn(&mut S, PlotInput, &mut Tx) + 'static,
     within: Option<String>,
 ) -> El {
-    wire(axis, handler, within)
+    let fingers = Fingers {
+        zoom: true,
+        both_ways: true,
+        // A finger that rests on a grip still wants to drag it.
+        hold: false,
+        page: within.is_some(),
+    };
+    wire(axis, handler, within, fingers)
 }
 
 /// The element, whose wheel scrolls the axis beside it; `within` as for [`plan_input`].

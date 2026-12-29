@@ -132,6 +132,7 @@ pub(in crate::view) fn bar(kit: &Kit, chart: &str, buttons: Vec<El>) -> El {
         .role("toolbar")
         .label(kit.ext::<Messages>().chart_toolbar.clone())
         .flex_wrap()
+        .max_w_full()
         .items_center()
         // The chart clips at its edge; the focus rings of the buttons need room.
         .padding(measures(kit).ring())

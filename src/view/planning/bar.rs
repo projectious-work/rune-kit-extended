@@ -152,15 +152,18 @@ pub(super) fn edit_line<S: 'static>(link: &Link<S>, state: &GanttState, kit: &Ki
     let said = text(preview.unwrap_or_else(|| keys(link)))
         .key(format!("{}/preview", state.key))
         .font(caption(kit))
-        .color(color)
-        .grow(1.0);
-    // Where the buttons leave less, the line wraps and the text has one of its own; in a narrow
-    // view it always has, so that it can be read whole.
+        .color(color);
     let narrow = state.wide > 0.0 && state.wide < kit.ext::<Design>().breakpoint.small;
-    let said = if narrow {
-        said.wrap().min_w(state.wide - 2.0 * layout.space.related)
+    let said = if kit.touch_controls() {
+        // A finger needs large buttons, which leave no room beside them.
+        said.w_full().wrap()
+    } else if narrow {
+        // The text has a line of its own, so that it can be read whole.
+        let least = state.wide - 2.0 * layout.space.related;
+        said.grow(1.0).wrap().min_w(least)
     } else {
-        said.truncate().min_w(HINT_ROWS * layout.size.row)
+        // Where the buttons leave less, the line wraps and the text has one of its own.
+        said.grow(1.0).truncate().min_w(HINT_ROWS * layout.size.row)
     };
     // A drag keeps the buttons as they were, so that nothing moves under the pointer.
     let held = state.grab.is_some();

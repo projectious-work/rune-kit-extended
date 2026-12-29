@@ -4,7 +4,7 @@ use super::data::TASKS;
 use super::dates::date;
 use super::plots::{Move, Scene};
 use super::shell::switch;
-use super::{Gallery, space};
+use super::{Gallery, phone, space};
 use rune::{El, Tx, col, row, text};
 use rune_kit::{Button, ControlSize, IconButton, IconButtonVariant, Kit, glyphs};
 use rune_kit_extended::model::plot::{Axis, PlotInput};
@@ -139,7 +139,11 @@ fn plot_height(scene: Scene) -> f32 {
 fn panel(state: &Gallery, k: &Kit, scene: Scene) -> El {
     let mut panel = col()
         .grow(1.0)
-        .min_w(PANEL_MIN_W)
+        .min_w(if phone::compact(k).on {
+            0.0
+        } else {
+            PANEL_MIN_W
+        })
         .padding(space::of(k).panel)
         .gap(space::of(k).related)
         .radius(k.radius.lg)
@@ -193,11 +197,14 @@ fn status(state: &Gallery, k: &Kit) -> El {
 }
 
 fn pair(state: &Gallery, k: &Kit, scenes: [Scene; 2]) -> El {
-    row()
-        .w_full()
+    let pair = if phone::compact(k).on {
+        col()
+    } else {
+        row().flex_wrap()
+    };
+    pair.w_full()
         .grow(1.0)
         .gap(space::of(k).group)
-        .flex_wrap()
         .items_stretch()
         .children(scenes.map(|scene| panel(state, k, scene)))
 }

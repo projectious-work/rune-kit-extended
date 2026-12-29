@@ -1,0 +1,39 @@
+# Interface catalog of touch-input (feature v1).
+catalog_version = 1
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v7/interfaces.toml"
+
+[module]
+id = "view.render"
+feature = "charts-core or planning"
+
+[values]
+pinch_step = 1.4 # how much two fingers spread for one step of a scale that has steps
+
+[[input]]
+name = "PlotInput::Zoom { at, factor }"
+meaning = "Two fingers, or the wheel with Ctrl. A gesture begins with a factor of exactly 1."
+
+[[gesture]]
+name = "two fingers apart or together"
+chart = "zooms around the place between them"
+plan = "steps the scale"
+network = "steps the size"
+other_way = "the buttons Zoom in and Zoom out, or Day, Week and Month"
+[[gesture]]
+name = "two fingers in one direction"
+chart = "moves sideways"
+plan = "moves"
+network = "moves"
+other_way = "arrow keys"
+[[gesture]]
+name = "one finger held"
+chart = "shows the values, which follow the finger"
+plan = "nothing"
+network = "nothing"
+other_way = "arrow keys, and the table of the chart"
+[[gesture]]
+name = "one finger up or down"
+chart = "scrolls the page around it"
+plan = "moves"
+network = "moves"
+other_way = "the page's own keys"

@@ -9,6 +9,7 @@ use crate::model::base::{Id, ModelError};
 use crate::model::plan::{Baseline, Plan, Scheduled, TaskGroup};
 use crate::model::plot::{Axis, IntervalItem, Layer, PlotInput, PlotState, Span, Viewport, Window};
 use crate::model::time::{DAY_MS, Unit, WorkCalendar, Zone};
+use crate::view::render::PinchSteps;
 use crate::view::tokens::Density;
 
 /// The room before the first bar when the view is first shown, and beside a bar gone to.
@@ -125,6 +126,8 @@ pub struct GanttState {
     pub(super) slack: Option<Shown>,
     /// Whether the running drag moved anything; `None` without a drag.
     pub(super) dragged: Option<bool>,
+    /// What two fingers have zoomed since the last step of the scale.
+    pub(super) pinch: PinchSteps,
     /// What was shown when the thumb was taken.
     pub(super) thumb_from: Option<Viewport>,
     /// The preview of an unfinished edit, and the press that may drag it.
@@ -175,6 +178,7 @@ impl GanttState {
             baseline_hidden: false,
             slack: None,
             dragged: None,
+            pinch: PinchSteps::default(),
             thumb_from: None,
             draft: None,
             grab: None,

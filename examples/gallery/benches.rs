@@ -11,7 +11,7 @@ use rune_kit_extended::view::patterns::{
 use super::bench_analytics::{self, Analytics};
 use super::bench_project::{self, Project};
 use super::bench_report::{self, Report};
-use super::{Gallery, Page, patterns, shell, workbench};
+use super::{Gallery, Page, patterns, phone, shell, workbench};
 
 /// The pages of the workbenches.
 const BENCHES: [Page; 4] = [
@@ -201,7 +201,7 @@ pub fn page(state: &Gallery, k: &Kit, width: f32) -> El {
         Page::Customers => workbench::page(state, k, width),
         Page::Analytics if state.benches.analytics.is_some() => bench_analytics::view(state, k),
         Page::Project if state.benches.project.is_some() => bench_project::view(state, k),
-        Page::Report => bench_report::view(state, k),
+        Page::Report => bench_report::view(state, k, phone::compact(k).on),
         _ => StatePanel::failed("bench/broken").build(k),
     }
 }

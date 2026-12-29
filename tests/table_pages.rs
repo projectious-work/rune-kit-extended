@@ -42,7 +42,10 @@ fn pictures(id: &str, step: impl Fn(&mut Runtime<Gallery>)) {
         (false, PHONE, "phone"),
     ] {
         let mut rt = open(id, dark, size);
-        step(&mut rt);
+        // On a phone the rows are cards, whose use `narrow_layouts` tests.
+        if size != PHONE {
+            step(&mut rt);
+        }
         picture(&mut rt, size, &format!("page-{id}-{name}.png"));
     }
 }
