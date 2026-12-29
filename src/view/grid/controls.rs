@@ -15,7 +15,11 @@ use crate::model::grid::{
     WriteOptions,
 };
 use crate::view::messages::{Messages, fill};
-use crate::view::tokens::{caption, measures};
+use crate::view::tokens::{GridTokens, caption, measures};
+
+/// The narrowest and the widest search field, in rows of the grid: beside a table it has a line of
+/// its own, and above one it does not run over the whole width.
+const SEARCH: [f32; 2] = [7.0, 14.0];
 
 /// The most values that a filter lists.
 const VALUES: usize = 100;
@@ -248,11 +252,15 @@ impl<S: 'static, R: RowSource + 'static> ColumnManager<S, R> {
             (&messages.grid_group_remove, "remove", "add")
         };
         let label = fill(template, &[("label", title)]);
-        let shown = if add { label.clone() } else { "×".into() };
+        let (shown, variant) = if add {
+            (title.to_owned(), ButtonVariant::Neutral)
+        } else {
+            ("×".to_owned(), ButtonVariant::Ghost)
+        };
         let (link, id, next) = (self.link.clone(), id.clone(), group_key(state, id, other));
         let key = group_key(state, &id, part);
         Button::new(shown)
-            .variant(ButtonVariant::Ghost)
+            .variant(variant)
             .press_on_return(true)
             .on_press(move |s: &mut S, tx: &mut Tx| {
                 link.arrange(s, tx, |config| {
@@ -377,6 +385,7 @@ impl<S: 'static, R: RowSource + 'static> FilterBar<S, R> {
         let state = (self.link.get)(s);
         let messages = kit.ext::<Messages>();
         let (edits, changes, clears) = (self.link.clone(), self.link.clone(), self.link.clone());
+        let row_height = kit.text_size(kit.ext::<GridTokens>().row_height);
         let search = TextInput::new(&state.search)
             .label(messages.grid_search.clone())
             .placeholder(messages.grid_search.clone())
@@ -386,13 +395,15 @@ impl<S: 'static, R: RowSource + 'static> FilterBar<S, R> {
                 changes.arrange(s, tx, |config| config.search = text);
             })
             .build(kit)
-            .key(format!("{}/search", state.key));
+            .key(format!("{}/search", state.key))
+            .grow(1.0)
+            .min_w(row_height * SEARCH[0])
+            .max_w(row_height * SEARCH[1]);
         let config = state.config();
         let more = self.cleared.is_some_and(|(any, _)| any(s));
         let none = config.filters.is_empty() && config.search.is_empty() && !more;
         let cleared = self.cleared.map(|(_, clear)| clear);
         let clear = Button::new(messages.grid_clear_filters.clone())
-            .variant(ButtonVariant::Ghost)
             .press_on_return(true)
             .disabled(none)
             .on_press(move |s: &mut S, tx: &mut Tx| {

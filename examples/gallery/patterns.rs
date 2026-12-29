@@ -483,7 +483,7 @@ pub(super) fn note(k: &Kit, key: &str, content: &str) -> El {
 pub(super) fn section(k: &Kit, children: Vec<El>) -> El {
     col()
         .self_stretch()
-        .gap(space::of(k).related)
+        .gap(space::of(k).group)
         .items_start()
         .children(children)
 }

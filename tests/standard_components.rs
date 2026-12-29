@@ -1,5 +1,5 @@
-//! Rune's standard components and the themes in the gallery (`gallery-application@v4`, GAL-066 to
-//! GAL-071, and GAL-043 for each theme). Pictures of every standard page in each theme go to
+//! Rune's standard components and the themes in the gallery (`gallery-application@v5`, GAL-066 to
+//! GAL-071, GAL-074, and GAL-043 for each theme). Pictures of every standard page in each theme go to
 //! `target/gallery/snapshots/`.
 
 // Helpers of a test are test code too.
@@ -7,7 +7,8 @@
 #![cfg(all(
     feature = "charts-core",
     feature = "planning",
-    feature = "theme-projectious"
+    feature = "theme-projectious",
+    feature = "themes"
 ))]
 
 #[path = "../examples/gallery/app.rs"]
@@ -21,8 +22,10 @@ use rune_kit_extended::rune::render::cpu_boot::{CpuPainter, Scene, Target, attac
 use rune_kit_extended::rune::{Color, ElementInfo, Env, Key, KeyEvent, Runtime};
 use rune_kit_extended::rune_kit::Kit;
 use rune_kit_extended::view::theme_projectious::FONTS;
+use rune_kit_extended::view::themes::{ThemeAppearance, color_theme, color_themes, family_theme};
+use rune_kit_extended::view::tokens::{Density, Design};
 
-const CATALOG: &str = include_str!("../docs/specs/gallery-application/v4/interfaces.toml");
+const CATALOG: &str = include_str!("../docs/specs/gallery-application/v5/interfaces.toml");
 const SIZE: (u32, u32) = (1200, 800);
 
 type Rt = Runtime<Gallery>;
@@ -372,4 +375,126 @@ fn the_open_list_of_the_themes() {
         open_themes(&mut rt);
         picture(&mut rt, name);
     }
+}
+
+#[test]
+fn gal074_the_list_offers_each_family_and_each_further_theme_once() {
+    let entries = Theme::entries();
+    assert_eq!(entries[..3], Theme::ALL);
+    let mut offered = Vec::new();
+    for entry in &entries[3..] {
+        let one = color_theme(entry.id()).unwrap();
+        let both = [ThemeAppearance::Light, ThemeAppearance::Dark]
+            .map(|appearance| family_theme(one.family(), appearance));
+        let family = both.iter().flatten().any(|t| t.id() == one.id());
+        if family {
+            assert_eq!(entry.title(), one.family_name());
+            let dark = both[1].or(both[0]).unwrap();
+            assert_eq!(entry.id(), dark.id(), "the key of a family");
+            offered.extend(both.iter().flatten().map(|t| t.id()));
+            assert_eq!(entry.only().is_none(), both.iter().all(Option::is_some));
+        } else {
+            assert_eq!(entry.title(), one.name());
+            offered.push(one.id());
+            assert!(entry.only().is_some());
+        }
+    }
+    offered.sort_unstable();
+    let mut all: Vec<_> = color_themes().iter().map(|t| t.id()).collect();
+    all.sort_unstable();
+    assert_eq!(offered, all);
+}
+
+#[test]
+fn gal074_the_search_reads_titles_and_families() {
+    let mut rt = window(false, Theme::Neutral, SIZE);
+    let found = |rt: &mut Rt, query: &str| -> Vec<&'static str> {
+        open_themes(rt);
+        for c in query.chars() {
+            press(rt, Key::Text(c.to_string()));
+        }
+        let shown = rt.elements();
+        let key = |t: &Theme| format!("theme-list-option-{}", t.id());
+        let listed = |t: &Theme| shown.iter().any(|e| e.key.as_deref() == Some(&key(t)));
+        let ids = Theme::entries()
+            .iter()
+            .filter(|t| listed(t))
+            .map(|t| t.id())
+            .collect();
+        press(rt, Key::Escape);
+        press(rt, Key::Escape);
+        settle(rt);
+        ids
+    };
+    assert_eq!(found(&mut rt, "WORK deep"), ["projectious-deep"]);
+    let nord = found(&mut rt, "nord");
+    assert!(!nord.is_empty());
+    for id in nord {
+        let theme = color_theme(id).unwrap();
+        let names = format!("{} {}", theme.name(), theme.family_name());
+        assert!(names.to_lowercase().contains("nord"), "{names}");
+    }
+    assert!(found(&mut rt, "no such theme").is_empty());
+}
+
+#[test]
+fn gal074_a_theme_with_one_appearance_disables_the_choice_and_says_why() {
+    for (wanted, dark) in [(Appearance::Dark, false), (Appearance::Light, true)] {
+        let theme = Theme::entries()
+            .into_iter()
+            .find(|t| t.only().is_some_and(|only| only != wanted))
+            .unwrap();
+        let mut rt = window(!dark, Theme::Neutral, SIZE);
+        rt.state.set_appearance(wanted);
+        rt.invalidate();
+        open_themes(&mut rt);
+        let option = format!("theme-list-option-{}", theme.id());
+        rt.update({
+            let option = option.clone();
+            move |_, tx| tx.scroll_into_view(&option)
+        });
+        settle(&mut rt);
+        click(&mut rt, &option);
+        assert_eq!(rt.state.theme(), theme);
+        assert_eq!(rt.state.kit().dark, dark);
+        let page = rt.accessibility_json().to_string();
+        let only = if dark { "dark" } else { "light" };
+        let reason = format!("{} has only a {only} appearance", theme.title());
+        assert!(page.contains(&reason), "{reason}");
+        for choice in ["light", "dark", "system"] {
+            click(&mut rt, &format!("appearance/{choice}"));
+            assert_eq!(rt.state.kit().dark, dark);
+        }
+        picture(&mut rt, &format!("theme-only-{only}"));
+        rt.state.set_theme(Theme::Neutral);
+        assert_eq!(rt.state.appearance(), wanted, "the choice comes back");
+    }
+}
+
+#[test]
+fn gal011_gal043_the_start_page_and_the_contrasts_of_each_color_theme() {
+    let mut found = Vec::new();
+    for theme in color_themes() {
+        let appearance = match theme.appearance() {
+            ThemeAppearance::Light => Appearance::Light,
+            ThemeAppearance::Dark => Appearance::Dark,
+        };
+        let family = family_theme(theme.family(), theme.appearance());
+        let default = family.is_some_and(|t| t.id() == theme.id());
+        let entry = Theme::entries().into_iter().find(|entry| {
+            entry.id() == theme.id() || default && entry.title() == theme.family_name()
+        });
+        let entry = entry.unwrap_or_else(|| panic!("{} is offered", theme.id()));
+        let rt = window(appearance == Appearance::Dark, entry, SIZE);
+        assert!(rt.find("page/start").is_some(), "{}", theme.id());
+        let kit = rt.state.kit();
+        assert_eq!(kit.c.bg_base, theme.kit().increased_contrast().c.bg_base);
+        assert_eq!(kit.ext::<Design>().density, Density::Regular);
+        found.extend(
+            weak(&kit)
+                .iter()
+                .map(|line| format!("{}: {line}", theme.id())),
+        );
+    }
+    assert!(found.is_empty(), "{}", found.join("\n"));
 }

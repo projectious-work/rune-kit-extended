@@ -4,7 +4,7 @@
 
 use super::catalog::{Example, examples};
 use super::pages::{Choice, Group, PARTS, Page};
-use super::{Gallery, platform, space, stage, themes};
+use super::{Appearance, Gallery, platform, space, stage, themes};
 use rune::{
     Current, Cx, El, FocusGroupMove, Icon, ScrollSpec, TextEdit, Tx, col, el, icon, row, text,
 };
@@ -39,15 +39,31 @@ pub fn switch(k: &Kit, checked: bool) -> Switch {
 
 fn appearance_control(state: &Gallery, k: &Kit) -> El {
     let titles = Choice::ALL.map(Choice::title);
-    let selected = Choice::ALL.iter().position(|&c| c == state.choice());
+    // A theme with one appearance: the control shows that one and says why it cannot change.
+    let only = state.theme().only();
+    let shown = match only {
+        None => state.choice(),
+        Some(Appearance::Light) => Choice::Light,
+        Some(Appearance::Dark) => Choice::Dark,
+    };
+    let selected = Choice::ALL.iter().position(|&c| c == shown);
     let mut control = SegmentedControl::new(&titles, selected)
         .label("Appearance")
         .key("appearance")
         .width(Some(228.0));
     for (i, choice) in Choice::ALL.iter().enumerate() {
         control = control.segment_key(i, format!("appearance/{}", choice.id()));
+        if let Some(only) = only {
+            let reason = format!(
+                "{} has only a {} appearance",
+                state.theme().title(),
+                only.id()
+            );
+            control = control.help(i, reason);
+        }
     }
     control
+        .aria_disabled(only.is_some())
         .on_pick(|s: &mut Gallery, i, tx: &mut Tx| {
             if let Some(&choice) = Choice::ALL.get(i) {
                 s.choose(choice, tx);

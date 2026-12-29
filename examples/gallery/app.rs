@@ -19,6 +19,7 @@ mod diagrams;
 mod inputs;
 mod inspector;
 mod kit;
+mod layout;
 mod live_demo;
 mod log;
 mod network;
@@ -322,8 +323,13 @@ impl Gallery {
         }
     }
 
-    /// The appearance that is drawn.
+    /// The appearance that is drawn; some color themes have only one.
     pub fn appearance(&self) -> Appearance {
+        self.theme().drawn(self.wanted_appearance())
+    }
+
+    /// The appearance that the user or the computer asks for.
+    pub fn wanted_appearance(&self) -> Appearance {
         match self.choice {
             Choice::Light => Appearance::Light,
             Choice::Dark => Appearance::Dark,
@@ -349,7 +355,7 @@ impl Gallery {
         self.kit_of = kit_of;
     }
 
-    fn log_appearance(&self) {
+    pub fn log_appearance(&self) {
         let appearance = self.appearance().id();
         self.log
             .event("appearance", json!({ "appearance": appearance }));
@@ -374,16 +380,23 @@ impl Gallery {
     /// The choice of the header, which the window's own parts follow too.
     fn choose(&mut self, choice: Choice, tx: &mut Tx) {
         self.set_choice(choice);
-        tx.set_color_scheme(match choice {
-            Choice::System => ColorScheme::System,
-            Choice::Light => ColorScheme::Light,
-            Choice::Dark => ColorScheme::Dark,
-        });
+        tx.set_color_scheme(self.color_scheme());
+    }
+
+    /// What the window's own parts follow.
+    pub fn color_scheme(&self) -> ColorScheme {
+        match (self.theme().only(), self.choice) {
+            (Some(Appearance::Light), _) | (None, Choice::Light) => ColorScheme::Light,
+            (Some(Appearance::Dark), _) | (None, Choice::Dark) => ColorScheme::Dark,
+            (None, Choice::System) => ColorScheme::System,
+        }
     }
 
     /// Takes what the computer or browser asks for.
     fn follow_system(&self, dark: bool) {
-        if self.system_dark.replace(dark) != dark && self.choice == Choice::System {
+        let before = self.appearance();
+        self.system_dark.set(dark);
+        if before != self.appearance() {
             self.log_appearance();
         }
     }

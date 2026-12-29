@@ -5,8 +5,8 @@
 
 use super::pages::Page;
 use super::patterns::button;
-use super::{Gallery, space};
-use rune::{El, col, row, text};
+use super::{Gallery, layout, space};
+use rune::{El, col, text};
 use rune_kit_extended::model::base::Id;
 use rune_kit_extended::model::plan::{
     Assignment, Baseline, Dependency, DependencyKind, Plan, PlanChange, Planned, Resource, Task,
@@ -345,7 +345,7 @@ fn view(state: &Gallery, k: &Kit) -> El {
 }
 
 /// What the host answers, and undo.
-fn tools(planning: &Planning, k: &Kit) -> El {
+fn tools(planning: &Planning, k: &Kit) -> Vec<El> {
     let titles = ANSWERS.map(|a| a.2);
     let selected = ANSWERS.iter().position(|a| a.0 == planning.answer);
     let mut control = SegmentedControl::new(&titles, selected)
@@ -379,30 +379,22 @@ fn tools(planning: &Planning, k: &Kit) -> El {
             g.planning.undo();
         }));
     }
-    row()
-        .self_stretch()
-        .flex_wrap()
-        .gap(space::of(k).related)
-        .items_center()
-        .children(parts)
+    parts
 }
 
 /// The page.
 pub fn page(state: &Gallery, k: &Kit) -> El {
     let planning = &state.planning;
-    let edits = (planning.shown == Shown::Plan).then(|| tools(planning, k));
+    let mut items = Vec::new();
+    if planning.shown == Shown::Plan {
+        items = tools(planning, k);
+    }
+    items.push(layout::status(k, "planning/said", &planning.said));
     col()
-        .gap(space::of(k).related)
+        .gap(space::of(k).group)
         .self_stretch()
         .grow(1.0)
         .min_h(0.0)
-        .children(edits)
-        .child(
-            text(planning.said.clone())
-                .key("planning/said")
-                .role("status")
-                .font(k.ty.small)
-                .color(k.c.text_muted),
-        )
+        .child(layout::controls(k, items))
         .child(view(state, k).grow(1.0).min_h(0.0).self_stretch())
 }
