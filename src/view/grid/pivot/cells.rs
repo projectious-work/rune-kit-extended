@@ -135,7 +135,7 @@ pub(super) fn boxed(
         (false, true) => tokens.header_bg,
         (false, false) => kit.c.bg_base,
     };
-    let label = text(room.text(words))
+    let label = text(room.line(words))
         .font(font)
         .color(color)
         .single_line()

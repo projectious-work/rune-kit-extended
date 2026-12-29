@@ -209,9 +209,26 @@ impl RowSource for Same {
         &self.ids[row]
     }
 
+    // Rune keeps the words that it has laid out, so each cell has the letters in another order.
     fn value(&self, row: usize, column: &Id) -> CellValue {
-        CellValue::Text(format!("{row}{}{}", column.as_str(), self.text))
+        let column = column.as_str();
+        let letters: Vec<char> = self.text.chars().collect();
+        let seed = row * 31 + column.len() + usize::from(column.as_bytes()[1]) * 7;
+        let text = mixed(&letters, seed as u64, letters.len());
+        CellValue::Text(format!("{row}{column}{text}"))
     }
+}
+
+/// So many of the letters, in an order of their own for each `seed`.
+fn mixed(letters: &[char], seed: u64, count: usize) -> String {
+    let mut at = seed.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1;
+    let letter = |_| {
+        at ^= at << 13;
+        at ^= at >> 7;
+        at ^= at << 17;
+        letters[(at % letters.len() as u64) as usize]
+    };
+    (0..count).map(letter).collect()
 }
 
 fn columns(count: usize) -> Vec<ColumnSpec> {
@@ -264,7 +281,9 @@ fn draw_pivot(app: &Tables, _: &mut Cx<Tables>) -> El {
 /// Each text alone is quick enough, or is shown in part. Together they must not stop the window.
 #[test]
 fn sec006_many_slow_texts_in_one_view_do_not_take_long() {
-    for text in ["<-".repeat(4_000), "\u{f76} ".repeat(1_000)] {
+    let rare: String = ('\u{c80}'..='\u{cff}').cycle().take(600).collect();
+    let leaning = "\u{11a86}\u{11a87}\u{11a88}\u{11a89} ".repeat(150);
+    for text in ["<-".repeat(4_000), "\u{f76} ".repeat(1_000), rare, leaning] {
         for view in [draw_grid, draw_filters, draw_pivot] {
             let rows = Same::new(30, text.clone());
             let mut grid = DataGridState::new("g", columns(3));
@@ -285,9 +304,51 @@ fn sec006_many_slow_texts_in_one_view_do_not_take_long() {
             let mut rt = Runtime::new(app, view, (1200.0, 800.0), Env::new(false, 1.0));
             rt.frame(0.0);
             let took = begun.elapsed().as_secs();
-            assert!(took < 20, "{:?} took {took} s", &text[..4]);
+            let start: String = text.chars().take(4).collect();
+            assert!(took < 20, "{start:?} took {took} s");
         }
     }
+}
+
+/// Large documents within `document_bytes`, and letters that few fonts can draw.
+#[test]
+fn sec006_a_document_that_is_slow_as_a_whole_is_refused() {
+    let limits = DocumentLimits::default();
+    let mixed_up = |from: char, to: char, letters: usize, count: u64| {
+        let all: Vec<char> = (from..=to).collect();
+        let paragraph = |seed| format!("{}\n\n", mixed(&all, seed + 1, letters));
+        (0..count).map(paragraph).collect::<String>()
+    };
+    let table = |rows| format!("|a|b|\n|-|-|\n{}", "|**a**|[b](c)|\n".repeat(rows));
+    for source in [
+        "a:".repeat(4_190_000),
+        "*a ".repeat(500_000),
+        "漢 ".repeat(100_000),
+        table(100_000),
+        format!("```\n{}\n```", "漢字中文。".repeat(100_000)),
+        mixed_up('\u{c80}', '\u{cff}', 1_500, 20),
+        mixed_up('\u{11a80}', '\u{11a89}', 1_000, 20),
+        mixed_up('\u{2300}', '\u{23ff}', 4_000, 30),
+        mixed_up('\u{430}', '\u{44f}', 4_000, 100),
+    ] {
+        let start: String = source.chars().take(12).collect();
+        let error = DocumentState::new("d").set_source(source, &limits);
+        let error = error.expect_err(&start).to_string();
+        assert!(error.contains("paragraph_effort"), "{start}: {error}");
+    }
+    for source in [
+        "The office of Mr. Smith is open. ".repeat(20) + "\n\n",
+        "ภาษาไทย เป็นภาษา ".repeat(20) + "\n\n",
+        "漢字中文。".repeat(60) + "\n\n",
+        "తెలుగు భాష చాలా అందమైన పుస్తకం ".repeat(10) + "\n\n",
+    ] {
+        for source in [source.repeat(60), source.repeat(2_000)] {
+            let read = DocumentState::new("d").set_source(source, &limits);
+            assert!(read.is_ok(), "{read:?}");
+        }
+    }
+    let read = DocumentState::new("d").set_source(table(10_000), &limits);
+    assert!(read.is_ok(), "{read:?}");
 }
 
 struct Page {

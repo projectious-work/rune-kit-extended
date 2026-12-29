@@ -50,7 +50,7 @@ elevation of privilege. A letter that is missing does not apply to the surface.
 
 | Surface | Threat | Protection | Status and evidence |
 |---|---|---|---|
-| Markdown text | D: huge, deeply nested or slow text stops the window | `document_bytes`, `markdown_nesting` and the fixed limit `paragraph_effort`, all checked before drawing. The last one counts the slow texts of the whole document together, and its lines and elements. A refused source leaves the old document | met: `doc001_*` and `doc008_*` in `tests/document_viewer.rs`, `tests/hostile_input.rs` |
+| Markdown text | D: huge, deeply nested or slow text stops the window | `document_bytes`, `markdown_nesting` and the fixed limit `paragraph_effort`, all checked before drawing. The last one counts what is laid out together, and the lines, signs and elements of the whole document. A refused source leaves the old document | met: `doc001_*` and `doc008_*` in `tests/document_viewer.rs`, `tests/hostile_input.rs` |
 | Markdown text | S, E: a link leads elsewhere or runs a program | Only `https`, `http` and `mailto` without invisible characters are links, others are plain text. The view opens nothing: the application gets the target and decides | met: `tests/document_viewer.rs` |
 | Markdown text | S: invisible or right-to-left characters make a link look like another | The application gets the real target. The view does not mark such text | out of scope: show the target before you open it |
 | Markdown text | E: HTML in the text runs code | HTML is shown as text; there is no browser engine | met: `doc024_*` |
@@ -61,7 +61,7 @@ elevation of privilege. A letter that is missing does not apply to the surface.
 | Graphs of the application (from v0.2.0) | D: links in the thousands stop the drawing | Limits for nodes and links; the search for routes has a fixed budget | met: `dgm026_*` |
 | Pasted text | T: one paste changes many cells | A paste is one proposal, which the application applies or not and which undo takes back as a whole | met: `dgr033_*`, `dgr034_*`, `gra030_*` |
 | Pasted text | D: a huge paste | `paste_bytes` and `paste_cells` | met: `tests/hostile_input.rs` |
-| Values in tables and pivot tables, and the texts of their filters and totals | D: text that is slow to lay out, or many such texts at once | All texts of a view share one budget; above it only the beginning of a text is shown. The application limits the length of everyday text | met: tests of `model::base::effort`, `sec006_many_slow_texts_*` |
+| Values in tables and pivot tables, and the texts of their filters and totals | D: text that is slow to lay out, or many such texts at once | A cell draws only the letters that have a place in it. The slow texts of a view share one budget; above it only the beginning of a text is shown | met: tests of `model::base::effort`, `sec006_many_slow_texts_*`, `dgr043_*` |
 | Versions of a record in the version history (from v0.2.0) | D: the same | The same budget for the list, the fields and the comparison. `document_bytes` limits a compared document | met: tests of `model::base::effort`, `tests/version_history.rs` |
 | Values that an agent proposes (from v0.2.0) | S: a text hides characters or its end, so that the user approves something else | Hidden characters are shown by their code and every value is shown whole; the approved values are the checked ones. Eleven rare characters without a visible sign are not marked yet | partly met: `tests/action_approval.rs` |
 | Values that an agent proposes (from v0.2.0) | D: a huge or slow proposal | Limits for actions and bytes, checked before anything else. Text that is slow to lay out is drawn in pieces | met: `tests/action_approval.rs`, tests of `model::base::effort` |
@@ -92,14 +92,15 @@ elevation of privilege. A letter that is missing does not apply to the surface.
 2. **Rune.** Text layout, Markdown and image decoding are Rune's. The limits above keep known slow inputs away from it,
    but the library cannot check its code. Update Rune with the releases of this library.
 3. **Measured limits.** `paragraph_effort` is a measure for the fonts and the Rune revision that this library is tested
-   with. An application that shows text from others in elements of its own has to limit it itself.
+   with. Scripts for which a computer has no font take the longest; the limits count on that. An application that shows text from others in elements of its own has to limit it itself.
 
 ## What an application has to do
 
 - Open a link only after its own check, and show the real target.
 - Load images only from places that it trusts, with Rune's limits for decoding.
 - Check permissions before it applies a proposal: a disabled button is a hint, not a protection.
-- Limit the length of names and titles that come from others.
+- Limit the length of names and titles that come from others, and of the values in a version history: 300,000 letters of
+  everyday text in view at once take more than a second to draw in some scripts.
 - Give stored arrangements the protection of the data that they describe.
 
 ## Rules that do not apply

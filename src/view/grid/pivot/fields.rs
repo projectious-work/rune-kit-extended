@@ -576,7 +576,7 @@ impl<S: 'static, R: RowSource + 'static> PivotFields<S, R> {
                 draw.key(&format!("filter/{at}/remove")),
                 Some(remove),
             );
-            let words = text(draw.room.text(words))
+            let words = text(draw.room.line(words))
                 .font(draw.kit.ty.ui)
                 .color(draw.kit.c.text_base)
                 .single_line()

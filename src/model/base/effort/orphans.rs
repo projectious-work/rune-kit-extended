@@ -104,6 +104,34 @@ const SPACING: [(u32, u32); 97] = [
     (0x1_6FF0, 0x1_6FF1),
 ];
 
+/// Whether a letter belongs to the one after it and takes a circle where that is missing. Those are the
+/// letters that Unicode calls prefixed, preceding or with a stacker.
+fn leans(c: char) -> bool {
+    matches!(u32::from(c), 0x0CF1..=0x0CF2 | 0x0D4E | 0x1CF5..=0x1CF6 | 0x1_1003..=0x1_1004 | 0x1_11C2..=0x1_11C3
+        | 0x1_1460..=0x1_1461 | 0x1_193F | 0x1_1941 | 0x1_1A3A | 0x1_1A84..=0x1_1A89 | 0x1_1D46 | 0x1_1F02)
+}
+
+/// A character that belongs to a letter, one that takes a circle without the letter after it, and one of
+/// a script that few fonts can draw.
+const STANDS: u8 = 2;
+const LEANS: u8 = 4;
+pub(super) const RARE: u8 = 8;
+
+/// These kinds of a character, as a sum.
+pub(super) fn kind(c: char) -> u8 {
+    [(is_mark(c), STANDS), (leans(c), LEANS), (is_rare(c), RARE)]
+        .iter()
+        .map(|&(is, kind)| if is { kind } else { 0 })
+        .sum()
+}
+
+/// Whether it is a mark of a script that few fonts can draw.
+fn is_rare(c: char) -> bool {
+    let known = matches!(u32::from(c), 0x0000..=0x06FF | 0x0780..=0x07FF | 0x0900..=0x0BFF | 0x0E00..=0x0E7F
+        | 0x1720..=0x173F | 0x1A00..=0x1A1F | 0xA900..=0xA92F);
+    !known && (leans(c) || is_mark(c))
+}
+
 /// Whether a character is a mark of a script that has such marks.
 fn is_mark(c: char) -> bool {
     let code = u32::from(c);
@@ -130,8 +158,12 @@ pub(super) struct Orphans {
 impl Orphans {
     /// Whether the next character is a mark without its letter.
     pub(super) fn is_one(&mut self, c: char) -> bool {
+        let kind = super::kind(c);
+        if kind & LEANS != 0 {
+            return true;
+        }
         let part = Some(u32::from(c) >> 8);
-        if is_mark(c) {
+        if kind & STANDS != 0 {
             return self.letter != part;
         }
         self.letter = part.filter(|_| c.is_alphanumeric());

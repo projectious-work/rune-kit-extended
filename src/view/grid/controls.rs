@@ -457,7 +457,7 @@ impl<S: 'static, R: RowSource + 'static> FilterBar<S, R> {
         let boxes = all.iter().enumerate().map(|(at, facet)| {
             let label = match &facet.value {
                 CellValue::Missing => messages.grid_missing.clone(),
-                value => room.text(value.to_string()),
+                value => room.line(value.to_string()),
             };
             let count = facet.count.to_string();
             let name = fill(

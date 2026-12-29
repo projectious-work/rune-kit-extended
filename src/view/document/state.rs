@@ -135,6 +135,64 @@ fn slow(blocks: &[Block], sum: &mut Sum) -> bool {
     })
 }
 
+/// Up to this many blocks and rows Rune lays out all of them, else those near the view.
+const WHOLE: usize = 64;
+
+/// Whether what Rune lays out together would stop the application.
+fn slow_together(blocks: &[Block]) -> bool {
+    if blocks.len() <= WHOLE {
+        return whole(blocks, &mut Sum::default());
+    }
+    blocks
+        .iter()
+        .any(|block| whole(std::slice::from_ref(block), &mut Sum::default()))
+}
+
+fn whole(blocks: &[Block], sum: &mut Sum) -> bool {
+    blocks.iter().any(|block| match block {
+        Block::Para(inline) | Block::Heading(_, inline) => sum.whole(&inline.text),
+        Block::Image { alt, .. } => sum.whole(alt),
+        Block::List { items, .. } => items.iter().any(|item| whole(item, sum)),
+        Block::Quote(inner) => whole(inner, sum),
+        Block::Table(table) if table.rows.len() <= WHOLE => {
+            cells(table).any(|cell| sum.whole(&cell.text))
+        }
+        Block::Table(table) => table.rows.chunks(WHOLE).any(|rows| {
+            let mut near = Sum::default();
+            rows.iter().flatten().any(|cell| near.whole(&cell.text))
+        }),
+        Block::Code(text) | Block::Diff(text) => {
+            let lines = text.lines().collect::<Vec<_>>();
+            if lines.len() <= WHOLE {
+                return lines.iter().any(|line| sum.code(line));
+            }
+            lines.chunks(WHOLE).any(|lines| {
+                let mut near = Sum::default();
+                lines.iter().any(|line| near.code(line))
+            })
+        }
+        _ => false,
+    })
+}
+
+/// The most signs of Markdown in a source, which bound the time to read it.
+const SIGNS: usize = 400_000;
+
+/// Whether reading the source would stop the application.
+fn slow_source(source: &str) -> bool {
+    let (mut lines, mut signs) = (0, 0);
+    for byte in source.bytes() {
+        lines += usize::from(byte == b'\n');
+        signs += match byte {
+            b'*' | b'_' | b'~' | b'[' | b']' | b'`' | b'$' | b'<' | b'&' | b'\\' => 1,
+            // One cell of a table.
+            b'|' => 3,
+            _ => 0,
+        };
+    }
+    lines > LINES || signs > SIGNS
+}
+
 /// The most lines of a source, which bound the time to read it.
 const LINES: usize = 500_000;
 
@@ -205,8 +263,9 @@ impl DocumentState {
     /// Shows another source, or the next version of this one. Above a limit nothing changes. Besides
     /// `limits` a fixed one, `paragraph_effort`, refuses paragraphs that would stop the application:
     /// tens of thousands of joined signs, invisible characters or web addresses without a space. The same
-    /// limit refuses more than 500,000 lines, 100,000 paragraphs and other elements in the document, or
-    /// 40,000 in one list.
+    /// limit refuses a paragraph, list or short document of about a million English letters or 75,000 of
+    /// another script, more than 500,000 lines, 400,000 signs of Markdown, 100,000 paragraphs and other
+    /// elements in the document, or 40,000 in one list.
     pub fn set_source(
         &mut self,
         source: impl Into<String>,
@@ -221,7 +280,7 @@ impl DocumentState {
         let effort = ModelError::LimitExceeded {
             limit: "paragraph_effort",
         };
-        if source.bytes().filter(|&byte| byte == b'\n').count() > LINES {
+        if slow_source(&source) {
             return Err(effort);
         }
         // Web addresses are searched while Rune parses, so they are measured without that search.
@@ -243,7 +302,7 @@ impl DocumentState {
                 limit: "diagram_bytes",
             });
         }
-        if slow(&blocks, &mut Sum::default()) {
+        if slow(&blocks, &mut Sum::default()) || slow_together(&blocks) {
             return Err(effort);
         }
         let headings = blocks

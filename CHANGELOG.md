@@ -101,12 +101,17 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Security
 
-- A document or data block from others can no longer stop the application with enormous paragraphs, words or lists.
-  `DocumentState::set_source` and `DiagramState::set_source` refuse it with the limit `paragraph_effort`. The limit counts
-  slow texts of the whole document together, and also refuses more than 500,000 lines, 100,000 paragraphs and other
-  elements, or 40,000 elements in one list or quote.
+- A document or data block from others can no longer stop the application with enormous paragraphs, words, tables or lists.
+  `DocumentState::set_source` and `DiagramState::set_source` refuse it with the limit `paragraph_effort`. It counts what is
+  laid out together: about a million English letters or 75,000 of another script in one paragraph, list or short document,
+  and fewer joined signs. In scripts that few fonts can draw, about 10,000 letters count as much. It also refuses more than
+  500,000 lines, 400,000 signs of Markdown (`|` counts three times), 100,000 paragraphs and other elements, or 40,000
+  elements in one list or quote.
 - Texts that are slow to draw show their beginning only, in table cells and wherever many of them stand together: pivot
   tables, filters, totals, the version history and the summary of a chart in a document. `ActionApproval` still shows all.
+- A table cell draws only the letters that have a place in it. It looks as before; its hint shows the first 1,000 letters,
+  and its name for screen readers, copying and export have the whole text. Pivot tables, filters and totals show at most
+  1,000 letters of a value.
 - `ViewConfig::check` and `PivotLayout::check` refuse a stored arrangement with more than 256 filters or sorted columns,
   more than 100,000 filter values, or texts that would stop the application. Filters with many values are applied faster.
 - `LinkTarget::read` refuses more invisible characters in the target of a link.

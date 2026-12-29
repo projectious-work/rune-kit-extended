@@ -449,12 +449,20 @@ impl<S: 'static, R: RowSource + 'static> Painter<S, R> {
         }
     }
 
-    fn line(&self, text: &CellText) -> El {
-        match text {
+    fn line(&self, shown: &CellText) -> El {
+        match shown {
             CellText::Whole(text) => self.label(text.clone()),
-            CellText::Part { pieces, .. } => {
-                row().children(pieces.iter().map(|piece| self.label(piece.clone())))
-            }
+            CellText::Part { hint, pieces, .. } => match pieces.as_slice() {
+                // A text that is only long looks as Rune's own cell does, with all of it as a hint.
+                [piece] => text(piece.clone())
+                    .font(table_style(&self.kit).font)
+                    .color(self.kit.c.text_base)
+                    .truncate()
+                    .shrink()
+                    .min_w(0.0)
+                    .help_when_truncated(hint),
+                _ => row().children(pieces.iter().map(|piece| self.label(piece.clone()))),
+            },
         }
     }
 

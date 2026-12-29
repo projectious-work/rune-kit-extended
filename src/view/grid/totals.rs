@@ -38,7 +38,7 @@ pub(super) fn band(state: &DataGridState, kit: &Kit, format: Option<&Format>) ->
         let value = match value {
             CellValue::Missing => messages.grid_missing.clone(),
             value => {
-                room.text(format.map_or_else(|| value.to_string(), |format| format(id, value)))
+                room.line(format.map_or_else(|| value.to_string(), |format| format(id, value)))
             }
         };
         let all = fill(
