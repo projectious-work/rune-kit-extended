@@ -1,6 +1,6 @@
 //! The stories of navigation, state presets (`navigation-and-states`), forms
-//! (`forms-and-validation`), the command palette (`command-palette`) and the property inspector
-//! (`property-inspector`).
+//! (`forms-and-validation`), the command palette (`command-palette`), the property inspector
+//! (`property-inspector`) and the version history (`version-history`).
 
 use rune::{El, TextEdit, col};
 use rune_kit::{Kit, TextInput};
@@ -11,7 +11,8 @@ use crate::view::messages::Messages;
 use crate::view::patterns::{
     Breadcrumbs, Command, Conflict, ConflictList, ConflictVersion, ConnectionState,
     ConnectionStatus, Crumb, Pagination, PermissionNotice, SaveState, SaveStatus, SessionExpired,
-    StatePanel, Step, StepState, Stepper, command_panel, command_row, story_form, story_inspector,
+    StatePanel, Step, StepState, Stepper, command_panel, command_row, story_form, story_history,
+    story_inspector,
 };
 use crate::view::tokens::measures;
 
@@ -45,8 +46,39 @@ fn page(kit: &Kit, content: El) -> El {
 /// The stories in the order of the specification.
 pub(super) fn stories() -> Vec<Story> {
     let mut all = navigation();
+    all.extend(versions());
     all.extend(session());
     all
+}
+
+fn versions() -> Vec<Story> {
+    vec![
+        Story {
+            states: &["chosen", "changed", "only earlier", "only present", "same"],
+            controls: &[],
+            expected: &[
+                ("list-box-option", "Today, 09:14, Present version, Ada"),
+                ("list-item", "Room: 2.14, Only in this version"),
+            ],
+            ..story(
+                "patterns.version-history.record",
+                "VersionHistory",
+                "record",
+                |kit| page(kit, story_history(kit, false)),
+            )
+        },
+        Story {
+            states: &["chosen", "changed lines"],
+            controls: &[],
+            expected: &[("list", "Compared text")],
+            ..story(
+                "patterns.version-history.text",
+                "VersionHistory",
+                "text",
+                |kit| page(kit, story_history(kit, true)),
+            )
+        },
+    ]
 }
 
 fn navigation() -> Vec<Story> {

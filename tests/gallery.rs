@@ -1053,6 +1053,30 @@ fn a_property_change_can_be_undone_after_another_part_is_selected() {
 }
 
 #[test]
+fn a_restored_version_becomes_the_present_one_and_none_is_lost() {
+    let mut rt = tall_page("versions");
+    for example in ["document", "record"] {
+        let key = |part: &str| format!("versions/{example}/{part}");
+        click(&mut rt, &key("version/1"));
+        assert!(tree(&rt).contains("The content of this version is not kept any more"));
+        click(&mut rt, &key("version/2"));
+        click(&mut rt, &key("restore"));
+        assert!(rt.find(&key("version/restored-1")).is_none(), "asks first");
+        click(&mut rt, &key("ask/confirm"));
+        assert!(tree(&rt).contains("The version of"));
+        click(&mut rt, &key("version/restored-1"));
+        assert!(tree(&rt).contains("This is the present version"));
+        click(&mut rt, &key("version/2"));
+        assert!(tree(&rt).contains("No difference from the present version"));
+        click(&mut rt, &key("version/4"));
+        assert!(
+            rt.find(&key("restore")).is_some(),
+            "the replaced one is kept"
+        );
+    }
+}
+
+#[test]
 fn a_decided_conflict_disappears() {
     let mut rt = tall_page("states");
     assert!(tree(&rt).contains("Changes in conflict: 2"));

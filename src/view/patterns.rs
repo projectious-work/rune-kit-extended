@@ -1,6 +1,7 @@
 //! Module `view.patterns`: navigation, the presets for loading, empty and failed data
 //! (`navigation-and-states`), forms (`forms-and-validation`), the command palette
-//! (`command-palette`) and the property inspector (`property-inspector`).
+//! (`command-palette`), the property inspector (`property-inspector`) and the version history
+//! (`version-history`).
 //!
 //! The components hold no state: the host passes the page, the path, the steps or the form and
 //! applies or ignores what the handler reports.
@@ -15,6 +16,7 @@ mod command_palette;
 mod conflict;
 mod connection;
 mod form;
+mod history;
 mod inspector;
 mod pagination;
 mod permission;
@@ -34,6 +36,11 @@ pub use connection::{ConnectionState, ConnectionStatus};
 #[cfg(feature = "stories")]
 pub(super) use form::story_form;
 pub use form::{Form, FormEdits};
+#[cfg(feature = "stories")]
+pub(super) use history::story_history;
+pub use history::{
+    VersionComparison, VersionHistory, VersionHistoryEvent, VersionHistoryState, VersionLimits,
+};
 #[cfg(feature = "stories")]
 pub(super) use inspector::story_inspector;
 pub use inspector::{PropertyInspector, PropertyInspectorEvent, PropertyInspectorState};
