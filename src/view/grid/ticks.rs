@@ -1,9 +1,10 @@
 //! Boxes that select rows, so that a finger or a plain press can select several (`bulk-actions`).
 
+use std::cell::Cell;
 use std::collections::BTreeSet;
 
 use rune::{El, Tx};
-use rune_kit::{Cell, Checkbox, Kit, TableColumn};
+use rune_kit::{Cell as TableCell, Checkbox, Kit, TableColumn};
 
 use super::link::Link;
 use super::state::DataGridState;
@@ -22,16 +23,25 @@ pub(super) struct Ticks {
     pub(super) picked: BTreeSet<Id>,
     /// The row that was ticked last, where a range of rows starts.
     last: Option<Id>,
+    /// How many of the shown rows are ticked and how many there are, until either changes.
+    count: Cell<Option<(usize, usize)>>,
 }
 
 impl Ticks {
+    /// The ticked or the shown rows are others now.
+    pub(super) fn forget_count(&self) {
+        self.count.set(None);
+    }
+
     /// Drops the rows that do not exist.
     pub(super) fn keep(&mut self, exists: impl Fn(&Id) -> bool) {
+        self.forget_count();
         self.picked.retain(&exists);
         self.last = self.last.take().filter(exists);
     }
 
     pub(super) fn only(&mut self, rows: impl IntoIterator<Item = Id>) {
+        self.forget_count();
         self.picked = rows.into_iter().collect();
         self.last = None;
     }
@@ -59,6 +69,7 @@ impl DataGridState {
 
     /// Ticks a row or takes its tick away; with `extend` every row from the last one ticked to it.
     pub(super) fn tick(&mut self, row: &Id, extend: bool) {
+        self.ticks.forget_count();
         let from = self.ticks.last.as_ref().and_then(|id| self.line_of(id));
         let span = from.zip(self.line_of(row)).filter(|_| extend);
         if let Some((from, to)) = span {
@@ -73,12 +84,25 @@ impl DataGridState {
         self.ticks.last = Some(row.clone());
     }
 
+    /// How many of the shown rows are ticked, and how many there are.
+    fn ticked(&self) -> (usize, usize) {
+        let count = || {
+            let all = self.all_rows();
+            let picked = all.iter().filter(|id| self.ticks.picked.contains(id));
+            (picked.count(), all.len())
+        };
+        let known = self.ticks.count.get().unwrap_or_else(count);
+        self.ticks.count.set(Some(known));
+        known
+    }
+
     /// Ticks every shown row, or takes every tick away when all have one.
     pub(super) fn tick_all(&mut self) {
         let all = self.all_rows();
         if all.iter().all(|id| self.ticks.picked.contains(id)) {
             self.ticks.only([]);
         } else {
+            self.ticks.forget_count();
             self.ticks.picked.extend(all);
         }
     }
@@ -115,14 +139,10 @@ impl<S: 'static, R: RowSource + 'static> Link<S, R> {
     /// The box above the others.
     pub(super) fn head_box(&self, s: &S, kit: &Kit) -> El {
         let state = (self.get)(s);
-        let all = state.all_rows();
-        let picked = all
-            .iter()
-            .filter(|id| state.ticks.picked.contains(id))
-            .count();
+        let (picked, all) = state.ticked();
         let link = self.clone();
-        Checkbox::new(picked > 0 && picked == all.len())
-            .indeterminate(picked > 0 && picked < all.len())
+        Checkbox::new(picked > 0 && picked == all)
+            .indeterminate(picked > 0 && picked < all)
             .label(kit.ext::<GridTexts>().tick_all.clone())
             .hide_label()
             .on_toggle_tx(move |s: &mut S, tx: &mut Tx| {
@@ -134,9 +154,9 @@ impl<S: 'static, R: RowSource + 'static> Link<S, R> {
     }
 
     /// The box of a row. The space key ticks the row of the cursor, so the box is no stop of its own.
-    pub(super) fn row_box(&self, s: &S, row: usize, kit: &Kit) -> Cell {
+    pub(super) fn row_box(&self, s: &S, row: usize, kit: &Kit) -> TableCell {
         let (tick, name) = self.tick_box(s, row, kit);
-        Cell::el(tick).label(name)
+        TableCell::el(tick).label(name)
     }
 
     /// The same as an element and its name.

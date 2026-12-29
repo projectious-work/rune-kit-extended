@@ -17,7 +17,8 @@ Normative, *EARS* style. IDs `SVV-NNN` are unique in this slug and never reused.
   `fixed`. Deleting SHALL be confirmed first and SHALL NOT change the table. Each step SHALL emit one event, and the
   host changes its list.
 - **SVV-012** A view that names columns that the grid does not have SHALL be shown without them, and the user SHALL be
-  told.
+  told. A view that the grid cannot show, such as one of a newer version, SHALL change nothing and emit nothing, and the
+  user SHALL be told. What the grid limits or its provider cannot do SHALL NOT count as a difference.
 - **SVV-013** Escape SHALL leave naming and deleting without a change, and all controls SHALL work by keyboard.
 
 ## Quality

@@ -8,8 +8,9 @@ use std::path::Path;
 
 use rune_kit_extended::model::base::{Id, RequestId};
 use rune_kit_extended::model::grid::{
-    Block, BlockRequest, Capabilities, CellChange, CellValue, ColumnSpec, Editor, RemoteLimits,
-    RemoteRequests, RemoteRow, RemoteRows, RowSource,
+    Block, BlockRequest, Capabilities, CellChange, CellValue, ColumnSpec, Condition,
+    ConditionGroup, Editor, Filter, FilterSpec, RemoteLimits, RemoteRequests, RemoteRow,
+    RemoteRows, RowSource,
 };
 use rune_kit_extended::rune::render::cpu_boot::{CpuPainter, Scene, Target};
 use rune_kit_extended::rune::{Cx, El, Env, Key, KeyEvent, Mods, Runtime, col};
@@ -307,6 +308,31 @@ fn j2_selection_survives_a_sort_and_late_answers_are_stale() {
     }
     let rows = nodes(&mut rt, "grid-cell");
     assert!(rows.iter().any(|n| n == "city 3"), "{rows:?}");
+}
+
+/// `DGR-010`: the query names the condition; a server that cannot filter never gets one.
+#[test]
+fn dgr010_a_condition_goes_to_the_server_or_is_dropped() {
+    let bonn = Filter::Is(vec![CellValue::Text("Bonn".into())]);
+    let condition = ConditionGroup::any([Condition::Test(FilterSpec {
+        column: Id::new("city"),
+        filter: bonn,
+    })]);
+    for (can, sent) in [
+        (Capabilities::ALL, condition.clone()),
+        (Capabilities::default(), ConditionGroup::default()),
+    ] {
+        let mut app = app_with(can);
+        let mut config = app.grid.config().clone();
+        config.condition = condition.clone();
+        app.grid.set_config(config).unwrap();
+        assert_eq!(app.grid.config().condition, sent);
+        app.rows.arrange(app.grid.config());
+        let mut rt = run(app);
+        settle(&mut rt);
+        let asked = &rt.state.waiting;
+        assert!(!asked.is_empty() && asked.iter().all(|r| r.query.condition == sent));
+    }
 }
 
 #[test]

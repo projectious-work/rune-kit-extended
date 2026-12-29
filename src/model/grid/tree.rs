@@ -37,13 +37,13 @@ pub struct TreePlan {
 }
 
 /// The row above each row and the depth of each.
-struct Shape {
+struct Nesting {
     above: Vec<Option<usize>>,
     depth: Vec<usize>,
 }
 
 /// Finds the place of each row, or why there is none.
-fn shape(source: &impl RowSource) -> Result<Shape, ModelError> {
+fn nesting(source: &impl RowSource) -> Result<Nesting, ModelError> {
     let count = source.len();
     unique((0..count).map(|row| source.id(row)))?;
     let at: BTreeMap<&Id, usize> = (0..count).map(|row| (source.id(row), row)).collect();
@@ -86,7 +86,7 @@ fn shape(source: &impl RowSource) -> Result<Shape, ModelError> {
         }
     }
     let depth = depth.into_iter().map(Option::unwrap_or_default).collect();
-    Ok(Shape { above, depth })
+    Ok(Nesting { above, depth })
 }
 
 /// The rows of the circle that the way up from `row` ends in.
@@ -118,7 +118,7 @@ pub fn plan_tree(
     config: &ViewConfig,
 ) -> Result<TreePlan, ModelError> {
     check(columns, config)?;
-    let shape = shape(source)?;
+    let shape = nesting(source)?;
     let count = source.len();
     let mut by_depth: Vec<usize> = (0..count).collect();
     by_depth.sort_by_key(|&row| shape.depth[row]);

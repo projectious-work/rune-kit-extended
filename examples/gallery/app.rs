@@ -159,7 +159,8 @@ pub struct Gallery {
     network: Option<network::Dependencies>,
     workload: Option<workload::Workload>,
     totals: Option<pivot::Totals>,
-    tables: Option<tables::Tables>,
+    /// On the heap: a debug build moves the gallery over its stack several times.
+    tables: Option<Box<tables::Tables>>,
     shares: Option<shares::Shares>,
     inputs: inputs::Inputs,
     diagrams: diagrams::Diagrams,
@@ -167,7 +168,7 @@ pub struct Gallery {
     planning: planning::Planning,
     workbench: Option<Workbench>,
     benches: Benches,
-    /// The state of the standard components, by far the largest part.
+    /// The state of the standard components, on the heap for the same reason.
     standard: Box<standard_components::State>,
     video: Video,
     log: Log,
@@ -224,7 +225,7 @@ impl Gallery {
             network,
             workload,
             totals: pivot::Totals::new(),
-            tables: tables::Tables::new(),
+            tables: tables::Tables::new().map(Box::new),
             shares: shares::Shares::new(),
             inputs: inputs::Inputs::new(),
             diagrams: diagrams::Diagrams::new(),

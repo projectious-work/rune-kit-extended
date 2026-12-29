@@ -13,8 +13,10 @@ use rune_kit_extended::model::base::Id;
 use rune_kit_extended::model::grid::{
     CellBlock, CellChange, CellValue, ColumnView, Filter, FormatRule, FormatStyle, Mark, ViewConfig,
 };
-use rune_kit_extended::rune::{ClipboardContent, Key, Runtime};
+use rune_kit_extended::rune::{ClipboardContent, Color, Key, Runtime};
+use rune_kit_extended::rune_kit::Kit;
 use rune_kit_extended::view::grid::{ColumnGroup, DataGridEvent, DataGridState, PINNED_ROWS};
+use rune_kit_extended::view::tokens::GridFormatTokens;
 use support::*;
 
 fn blocks() -> App {
@@ -143,6 +145,30 @@ fn rge013_keys_fill_and_empty_the_block() {
     click(&mut rt, "grid/block/right");
     assert!(proposed(&mut rt).is_empty());
     assert!(rt.find("grid/notice").is_some());
+}
+
+#[test]
+fn rge018_a_block_beyond_the_limit_is_not_emptied() {
+    let mut app = blocks();
+    let more = (0..33_400).map(|at| Row {
+        id: Id::new(format!("x{at}")),
+        above: None,
+        values: vec![
+            CellValue::Text("x".into()),
+            CellValue::Integer(1),
+            CellValue::Missing,
+        ],
+    });
+    app.rows.0.extend(more);
+    let App { grid, rows, .. } = &mut app;
+    grid.refresh(rows).unwrap();
+    let mut rt = run(app);
+    select(&mut rt, ("a", "c0"), ("a", "c0"));
+    let all = block(("a", "c0"), ("x33399", "c2"));
+    assert!(rt.state.grid.select_block(&all));
+    settle(&mut rt);
+    press(&mut rt, Key::Delete, PLAIN);
+    assert!(proposed(&mut rt).is_empty() && rt.find("grid/notice").is_some());
 }
 
 #[test]
@@ -431,4 +457,59 @@ fn cfc010_a_block_asks_the_host_for_a_chart() {
     assert!(spec.check().is_ok());
     choose(&mut rt, ("b", "c0"), ("c", "c0"));
     assert!(rt.state.1.is_empty() && says(&mut rt, "at least one column of numbers"));
+}
+
+/// The colors of a cell leave its text readable, and the signs can be seen (`docs/token-contract.md`).
+#[test]
+fn grf014_the_colors_of_formats_have_enough_contrast() {
+    let encode = |v: f32| {
+        if v <= 0.003_130_8 {
+            v * 12.92
+        } else {
+            1.055 * v.powf(1.0 / 2.4) - 0.055
+        }
+    };
+    let decode = |v: f32| {
+        if v <= 0.040_45 {
+            v / 12.92
+        } else {
+            ((v + 0.055) / 1.055).powf(2.4)
+        }
+    };
+    let over = |top: Color, below: Color| {
+        let mix = |t: f32, b: f32| decode(encode(t) * top.a + encode(b) * (1.0 - top.a));
+        Color {
+            r: mix(top.r, below.r),
+            g: mix(top.g, below.g),
+            b: mix(top.b, below.b),
+            a: 1.0,
+        }
+    };
+    let contrast = |a: Color, b: Color| {
+        let (a, b) = (a.luminance() + 0.05, b.luminance() + 0.05);
+        a.max(b) / a.min(b)
+    };
+    for dark in [false, true] {
+        let kit = Kit::neutral(dark);
+        let page = kit.c.bg_base;
+        let GridFormatTokens {
+            scale,
+            scale_below,
+            bar,
+            bar_below,
+            good,
+            attention,
+            bad,
+            block,
+            block_fill,
+        } = *kit.ext::<GridFormatTokens>();
+        for below in [scale, scale_below, bar, bar_below, block, block_fill] {
+            let ratio = contrast(kit.c.text_base, over(below, page));
+            assert!(ratio >= 4.5, "dark {dark}: {ratio} on {below:?}");
+        }
+        for sign in [good, attention, bad] {
+            let ratio = contrast(over(sign, page), page);
+            assert!(ratio >= 3.0, "dark {dark}: {ratio} of {sign:?}");
+        }
+    }
 }

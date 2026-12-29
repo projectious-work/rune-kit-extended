@@ -164,6 +164,8 @@ texts! {
     view_name_taken: "Another view has this name.",
     /// The view named columns that the table does not have.
     view_lost: "This view uses columns that the table no longer has. They are left out.",
+    /// The grid cannot show the view.
+    view_unusable: "This view cannot be shown. The table stays as it is.",
 
     /// How many rows are selected.
     bulk_selected: "{count} selected",

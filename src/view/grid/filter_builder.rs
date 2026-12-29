@@ -389,6 +389,7 @@ impl<S: 'static, R: RowSource + 'static> FilterBuilder<S, R> {
                 .build(kit, layer)
                 .min_h(measures(kit).target);
         }
+        let column = test.column.clone();
         let hint = match test.kind {
             Some(Editor::Date) => "2026-01-31",
             _ => "",
@@ -398,7 +399,14 @@ impl<S: 'static, R: RowSource + 'static> FilterBuilder<S, R> {
             .placeholder(hint)
             .invalid(*entry == Entry::Unread)
             .on_edit(move |s: &mut S| (edits.get_mut)(s).conditions.text_mut(id))
-            .on_change(move |s: &mut S, tx: &mut Tx| Self::change(&link, s, tx, |_, _| ()))
+            .on_change(move |s: &mut S, tx: &mut Tx| {
+                Self::change(&link, s, tx, |state, source| {
+                    let kind = state.kind(source, &column);
+                    if let Some(test) = state.conditions.root.test_mut(id) {
+                        test.widen(kind);
+                    }
+                });
+            })
             .build(kit)
             .key(Self::key(state, id, "value"))
             .grow(1.0)
@@ -427,7 +435,8 @@ impl<S: 'static, R: RowSource + 'static> FilterBuilder<S, R> {
             .key(format!("{}/conditions/words", state.key))
             .w_full()
             .font(caption(kit))
-            .color(kit.c.text_muted);
+            .color(kit.c.text_muted)
+            .wrap();
         col()
             .w_full()
             .gap(measures(kit).space.control)

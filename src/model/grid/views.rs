@@ -158,7 +158,7 @@ mod tests {
     }
 
     #[test]
-    fn svw001_a_fixed_view_stays_as_it_is() {
+    fn svv001_a_fixed_view_stays_as_it_is() {
         let mut list = list();
         let config = ViewConfig {
             search: "x".into(),
@@ -175,7 +175,7 @@ mod tests {
     }
 
     #[test]
-    fn svw002_a_name_is_short_and_not_taken() {
+    fn svv002_a_name_is_short_and_not_taken() {
         let list = list();
         let name = |text: &str| list.name(text, None);
         assert_eq!(name("  Late "), Ok("Late".into()));
@@ -187,7 +187,7 @@ mod tests {
     }
 
     #[test]
-    fn svw003_arrangements_are_compared_as_they_look() {
+    fn svv003_arrangements_are_compared_as_they_look() {
         let column = |id: &str| ColumnSpec {
             id: Id::new(id),
             title: id.into(),
@@ -208,7 +208,7 @@ mod tests {
     }
 
     #[test]
-    fn svw004_an_arrangement_loses_what_the_table_does_not_have() {
+    fn svv004_an_arrangement_loses_what_the_table_does_not_have() {
         let sort = |id: &str| SortSpec {
             column: Id::new(id),
             descending: false,
