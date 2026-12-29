@@ -13,7 +13,7 @@ No feature is on by default. Each one turns on the features it needs.
 
 | Feature | Contains in v0.1.0 | Modules |
 |---|---|---|
-| `patterns` | forms and validation, property inspector, pagination, breadcrumbs, stepper, command palette, data and connection states | `model::form`, `view::patterns` |
+| `patterns` | forms and validation, property inspector, pagination, breadcrumbs, stepper, command palette, data and connection states, overview of accesses | `model::form`, `view::patterns` |
 | `workbench` | dashboard layouts and recipes for application layouts | `view::workbench` |
 | `data-grid` | the data grid, with sorting, filters, groups, editing, remote data, copy and paste, CSV and TSV | `model::grid`, `model::export`, `view::grid` |
 | `charts-core` | line, step, area, bar and scatter charts, live charts and sparklines | `model::chart`, `model::plot`, `view::charts` |

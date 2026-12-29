@@ -1,0 +1,37 @@
+slug = "access-overview"
+kind = "feature"
+version = 1
+status = "draft"
+basis = ["rune-kit-extended-architecture@v5"]
+roadmap = ["F-63"]
+
+[answers]
+figures = false
+options = false
+plan = false
+concept = false
+incident = false
+running = true
+architecture = "The overview is one more part inside the library."
+module = "It stands in the existing module for patterns."
+network = "The library opens no connection."
+data = "Nothing is stored; the application passes what is shown."
+process = true
+messages = "Only the application and the overview talk to each other."
+code = false
+breaking = true
+costs = false
+
+[[view]]
+kind = "screen"
+title = "The list of accesses"
+caption = "Every access with what it allows, its kind and its state; above it the short form for a status bar."
+file = "design/list.png"
+alt = "The line Active accesses: 2 with two names and the button Show accesses. Below, a list: Project files, active, with the button End access; Release helper, ending, with that button disabled; Mail, remembered; Calendar, missing."
+
+[[view]]
+kind = "flow"
+title = "How an access is ended"
+caption = "The overview reports the wish, the application ends the access."
+file = "diagrams/end.toml"
+alt = "The user ends an access. The application tries to end it and shows it as ending. If that works, the access is gone or remembered. If not, it is active again, with the reason."
