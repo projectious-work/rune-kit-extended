@@ -3,14 +3,17 @@
 
 use crate::extension::{self, Extension};
 use crate::files;
-use crate::manifest_lines::{dependency_lines, target_dependency_lines};
+use crate::manifest_lines::{Revisions, dependency_lines, target_dependency_lines};
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
 /// Path of the architecture catalog, relative to the repository root.
-pub const ARCHITECTURE: &str = "docs/specs/rune-kit-extended-architecture/v3/interfaces.toml";
+pub const ARCHITECTURE: &str = "docs/specs/rune-kit-extended-architecture/v6/interfaces.toml";
 /// Path of the catalog of `workspace-and-checks`, relative to the repository root.
-pub const FEATURE: &str = "docs/specs/workspace-and-checks/v3/interfaces.toml";
+pub const FEATURE: &str = "docs/specs/workspace-and-checks/v4/interfaces.toml";
+
+/// The only theme package that the crate may depend on (`RKA-095`).
+pub const THEME: &str = "rune-theme-projectious";
 
 /// A layer of the crate (`[[layer]]` in the catalog).
 #[derive(Debug, Clone)]
@@ -63,6 +66,10 @@ pub struct Feature {
     pub modules: Vec<String>,
     /// Rune Kit features it enables.
     pub rune_kit_features: Vec<String>,
+    /// Features of Rune that it enables beyond `build.rune_features`.
+    pub rune_features: Vec<String>,
+    /// Optional dependencies that only it enables.
+    pub dependencies: Vec<String>,
 }
 
 /// What the checks need from both catalogs.
@@ -118,15 +125,47 @@ pub fn is_revision(rev: &str) -> bool {
     rev.len() == 40 && rev.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
 }
 
-/// `rev` of `[dependencies] rune`. A manifest that cannot be read is not a setup error: the
-/// functions that need it report it.
-fn pinned_revision(root: &Path) -> String {
-    let manifest = files::read_toml(root, "Cargo.toml").unwrap_or_default();
+/// `rev` of a dependency in `[dependencies]`, or an empty text: the functions that need it report it.
+fn pinned_revision(manifest: &toml::Table, name: &str) -> String {
     manifest
         .get("dependencies")
-        .and_then(|d| d.get("rune")?.get("rev")?.as_str())
+        .and_then(|d| d.get(name)?.get("rev")?.as_str())
         .unwrap_or_default()
         .to_string()
+}
+
+/// The features of the catalog whose code does not exist yet (`WSC-028`): the manifest does not
+/// declare them, and no module that only they compile has its file or folder. Whoever starts one of the two is
+/// held to both.
+fn announced(
+    root: &Path,
+    crate_manifest: &toml::Table,
+    features: &[Feature],
+    layers: &[Layer],
+) -> BTreeSet<String> {
+    let Some(declared) = crate_manifest
+        .get("features")
+        .and_then(toml::Value::as_table)
+    else {
+        return BTreeSet::new();
+    };
+    let exists = |module: &String| {
+        layers.iter().any(|l| {
+            module
+                .strip_prefix(&format!("{}.", l.id))
+                .is_some_and(|name| {
+                    [format!("{}{name}.rs", l.path), format!("{}{name}", l.path)]
+                        .iter()
+                        .any(|path| !matches!(files::entry(root, path), files::Entry::Missing))
+                })
+        })
+    };
+    features
+        .iter()
+        .filter(|f| !declared.contains_key(&f.name))
+        .filter(|f| !f.modules.is_empty() && !f.modules.iter().any(exists))
+        .map(|f| f.name.clone())
+        .collect()
 }
 
 /// A list of strings at `key`; an error names `what` when it is missing or holds a non-string.
@@ -245,6 +284,8 @@ fn features(a: &toml::Table) -> Result<Vec<Feature>, String> {
                 enables: strings(t, "enables", &what)?,
                 modules: strings(t, "modules", &what)?,
                 rune_kit_features: strings(t, "rune_kit_features", &what)?,
+                rune_features: optional_strings(t, "rune_features", &what)?,
+                dependencies: optional_strings(t, "dependencies", &what)?,
                 name,
             })
         })
@@ -274,14 +315,23 @@ pub fn load(root: &Path) -> Result<Catalog, String> {
     let a = read(root, ARCHITECTURE)?;
     let f = read(root, FEATURE)?;
     let layers = layers(&a)?;
-    let modules = modules(&a, &layers)?;
+    let mut modules = modules(&a, &layers)?;
+    let mut features = features(&a)?;
+    // A manifest that cannot be read is not a setup error: the functions that need it report it.
+    let crate_manifest = files::read_toml(root, "Cargo.toml").unwrap_or_default();
+    let announced = announced(root, &crate_manifest, &features, &layers);
+    let (later, built): (Vec<Feature>, Vec<Feature>) = features
+        .drain(..)
+        .partition(|f| announced.contains(&f.name));
+    let features = built;
     let build = table(&a, "build", ARCHITECTURE)?;
     let build_what = format!("{ARCHITECTURE}: build");
     let jiff = table(build, "jiff", &build_what)?;
     let manifest = table(&f, "manifest", FEATURE)?;
     let manifest_what = format!("{FEATURE}: manifest");
     let rune_git = text(manifest, "rune_git", &manifest_what)?;
-    let rune_rev = pinned_revision(root);
+    let rune_rev = pinned_revision(&crate_manifest, "rune");
+    let theme_rev = pinned_revision(&crate_manifest, THEME);
     let profile = table(&f, "profile", FEATURE)?;
     let pending = match f.get("pending_fitness") {
         None => Vec::new(),
@@ -293,6 +343,23 @@ pub fn load(root: &Path) -> Result<Catalog, String> {
             })
             .collect::<Result<_, String>>()?,
     };
+    let always_compiled: BTreeSet<String> = strings(&a, "always_compiled", ARCHITECTURE)?
+        .into_iter()
+        .collect();
+    for m in later.iter().flat_map(|f| &f.modules) {
+        if !always_compiled.contains(m) && !features.iter().any(|f| f.modules.contains(m)) {
+            modules.remove(m);
+        }
+    }
+    let revs = Revisions {
+        rune_git: &rune_git,
+        rune_rev: &rune_rev,
+        theme_rev: &theme_rev,
+    };
+    let mut dependencies = dependency_lines(manifest, "dependencies", &revs)?;
+    for d in later.iter().flat_map(|f| &f.dependencies) {
+        dependencies.remove(d);
+    }
     let own = match f.get("fitness") {
         None => Vec::new(),
         Some(_) => tables(&f, "fitness", FEATURE)?
@@ -301,13 +368,11 @@ pub fn load(root: &Path) -> Result<Catalog, String> {
             .collect::<Result<Vec<_>, String>>()?,
     };
     Ok(Catalog {
-        target_dev_dependencies: target_dependency_lines(manifest, &rune_git, &rune_rev)?,
+        target_dev_dependencies: target_dependency_lines(manifest, &revs)?,
         extensions: extension::load(root, &own)?,
         modules,
-        features: features(&a)?,
-        always_compiled: strings(&a, "always_compiled", ARCHITECTURE)?
-            .into_iter()
-            .collect(),
+        always_compiled,
+        features,
         layers,
         rune_features: strings(build, "rune_features", &build_what)?
             .into_iter()
@@ -319,8 +384,8 @@ pub fn load(root: &Path) -> Result<Catalog, String> {
             .into_iter()
             .collect(),
         budget_s: budget(&a)?,
-        dependencies: dependency_lines(manifest, "dependencies", &rune_git, &rune_rev)?,
-        dev_dependencies: dependency_lines(manifest, "dev_dependencies", &rune_git, &rune_rev)?,
+        dependencies,
+        dev_dependencies: dependency_lines(manifest, "dev_dependencies", &revs)?,
         jiff_enabled_by: strings(manifest, "jiff_features", &manifest_what)?
             .into_iter()
             .collect(),

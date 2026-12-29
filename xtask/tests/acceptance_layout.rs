@@ -1,8 +1,8 @@
 //! Static acceptance tests of the workspace layout, written from the specification
-//! `workspace-and-checks@v1`, updated to the manifest of `workspace-and-checks@v3`.
+//! `workspace-and-checks@v1`, updated to the manifest of `workspace-and-checks@v4`.
 //!
 //! They read files of the repository and compare them with the values of the feature catalog
-//! (`docs/specs/workspace-and-checks/v3/interfaces.toml`, copied here as constants) and of the
+//! (`docs/specs/workspace-and-checks/v4/interfaces.toml`, copied here as constants) and of the
 //! architecture catalog, which they read: journey J1 steps 2 to 4 and `WSC-001` to `WSC-011`.
 
 #![expect(
@@ -14,7 +14,7 @@ use std::collections::BTreeSet;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-const CATALOG: &str = "docs/specs/rune-kit-extended-architecture/v3/interfaces.toml";
+const CATALOG: &str = "docs/specs/rune-kit-extended-architecture/v6/interfaces.toml";
 const RUNE_GIT: &str = "https://github.com/anomalyco/rune";
 const LINUX_TARGETS: [&str; 2] = ["x86_64-unknown-linux-gnu", "aarch64-unknown-linux-gnu"];
 const LINKER: &str = "scripts/cc-lld.sh";
@@ -97,12 +97,28 @@ struct Module {
     always: bool,
 }
 
+/// WSC-028: a feature that the manifest does not declare and none of whose modules has its file. The
+/// features without code at the time of version 4 are the only ones that may be in this state.
+fn is_announced(feature: &toml::Table) -> bool {
+    let name = str_of(feature, "name").expect("a feature has a name");
+    let modules = str_set(feature.get("modules"));
+    let exists = |id: &String| {
+        let (layer, name) = split_module(id);
+        repo_root().join(format!("src/{layer}/{name}.rs")).exists()
+    };
+    ["theme-projectious", "themes"].contains(&name)
+        && !table(&manifest(), "features").contains_key(name)
+        && !modules.iter().any(exists)
+}
+
+/// The features of the catalog that are not announced only.
 fn catalog_features(catalog: &toml::Table) -> Vec<toml::Table> {
     get(catalog, "feature")
         .as_array()
         .expect("the catalog lists features")
         .iter()
         .map(|f| f.as_table().expect("a feature is a table").clone())
+        .filter(|f| !is_announced(f))
         .collect()
 }
 
@@ -128,6 +144,12 @@ fn catalog_modules() -> Vec<Module> {
                 id,
                 features: listing,
             }
+        })
+        // Only an announced feature lists it.
+        .filter(|m| {
+            m.always
+                || !m.features.is_empty()
+                || !["view.themes", "view.theme_projectious"].contains(&m.id.as_str())
         })
         .collect()
 }
@@ -332,7 +354,7 @@ fn manifest_has_dev_dependencies() {
     let names: BTreeSet<String> = deps.keys().cloned().collect();
     assert_eq!(
         names,
-        set(&["rune", "serde_json"]),
+        set(&["rune", "rune-kit", "serde_json"]),
         "expected exactly the dev-dependencies of `manifest`"
     );
     assert_rune_dependency(
@@ -345,8 +367,10 @@ fn manifest_has_dev_dependencies() {
             "devtools",
             "embedded-fonts",
             "headless",
+            "icc",
             "json",
             "png",
+            "svg",
         ],
     );
     assert_eq!(str_of(deps, "serde_json"), Some("1"));

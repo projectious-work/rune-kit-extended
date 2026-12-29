@@ -24,7 +24,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-const ARCHITECTURE: &str = "docs/specs/rune-kit-extended-architecture/v3/interfaces.toml";
+const ARCHITECTURE: &str = "docs/specs/rune-kit-extended-architecture/v6/interfaces.toml";
 
 /// Fitness functions of v2 that need neither `feature-matrix`'s time nor a later specification.
 const FAST: [&str; 11] = [
@@ -340,12 +340,14 @@ fn wsc002_manifest_has_the_development_and_target_dependencies() {
         "devtools",
         "embedded-fonts",
         "headless",
+        "icc",
         "json",
         "png",
+        "svg",
     ];
     assert_eq!(features_of(&dev["rune"]), dev_features);
     assert_eq!(dev["serde_json"].as_str(), Some("1"));
-    assert_eq!(dev.as_table().map(toml::Table::len), Some(2));
+    assert_eq!(dev.as_table().map(toml::Table::len), Some(3));
 
     let target = manifest["target"].as_table().expect("target dependencies");
     assert_eq!(target.len(), 4, "{:?}", target.keys().collect::<Vec<_>>());
@@ -488,7 +490,7 @@ fn undefine_pending(copy: &Path) {
         for version in versions {
             let spec = version.expect("a version").path().join("SPEC.toml");
             let text = std::fs::read_to_string(&spec).expect("the specification");
-            assert!(text.contains("\"frozen\""), "{text}");
+            // A later version may still be a draft.
             std::fs::write(&spec, text.replace("\"frozen\"", "\"draft\""))
                 .expect("a copy to write");
         }

@@ -1,9 +1,9 @@
-//! R3 to R7: the values that follow from the manifests and the toolchain file.
+//! R3 to R7 and R17: the values that follow from the manifests and the toolchain file.
 
 use super::super::revision::sections;
 use super::sources::Sources;
 use super::{text, texts};
-use crate::catalog::is_revision;
+use crate::catalog::{THEME, is_revision};
 use std::collections::{BTreeMap, BTreeSet};
 use toml::Value;
 
@@ -14,7 +14,7 @@ fn short(rev: &str) -> String {
     }
 }
 
-/// R4 (`CRC-004`).
+/// R4 (`CRC-004`). The theme is no part of Rune; R17 compares it.
 fn rune(record: &toml::Table, s: &Sources) -> Vec<String> {
     let (git, rev) = (text(record, "rune.git"), text(record, "rune.rev"));
     let mut out = Vec::new();
@@ -26,7 +26,9 @@ fn rune(record: &toml::Table, s: &Sources) -> Vec<String> {
     for (section, dependencies) in sections(&s.manifest) {
         for (name, d) in dependencies {
             let value = |key| d.get(key).and_then(Value::as_str);
-            let Some(url) = value("git") else { continue };
+            let Some(url) = value("git").filter(|_| name != THEME) else {
+                continue;
+            };
             if url != git {
                 out.push(format!(
                     "rune.git {git} differs from Cargo.toml ([{section}] {name} has {url})"
@@ -83,11 +85,52 @@ fn packages(record: &toml::Table, s: &Sources) -> Option<String> {
     let want = dependencies
         .into_iter()
         .flatten()
-        .filter(|(_, d)| d.get("git").is_some())
+        .filter(|(name, d)| d.get("git").is_some() && *name != THEME)
         .map(|(name, _)| name.clone())
         .collect();
     let have = record.get("rune").and_then(|r| r.get("packages"));
     list("rune.packages", texts(have), &want)
+}
+
+/// R17 (`CRC-028`): the record names the theme exactly as the manifest pins it, and the lock file
+/// holds that commit.
+fn theme(record: &toml::Table, s: &Sources) -> Vec<String> {
+    let dependency = s.manifest.get("dependencies").and_then(|d| d.get(THEME));
+    let (dependency, entry) = match (dependency, record.get("theme")) {
+        (None, None) => return Vec::new(),
+        (None, Some(_)) => return vec![format!("theme is recorded, Cargo.toml has no {THEME}")],
+        (Some(_), None) => return vec![format!("theme is missing, Cargo.toml has {THEME}")],
+        (Some(dependency), Some(entry)) => (dependency, entry),
+    };
+    let have = |key: &str| entry.get(key).and_then(Value::as_str).unwrap_or_default();
+    let want = |key: &str| dependency.get(key).and_then(Value::as_str);
+    let mut out = Vec::new();
+    if have("package") != THEME {
+        out.push(format!("theme.package is not {THEME}"));
+    }
+    if !is_revision(have("rev")) {
+        out.push("theme.rev is not a full hash of 40 lowercase hexadecimal characters".into());
+    }
+    for key in ["git", "rev"] {
+        let want = want(key).unwrap_or("missing");
+        if have(key) != want {
+            out.push(format!(
+                "theme.{key} is {}, Cargo.toml has {want}",
+                have(key)
+            ));
+        }
+    }
+    let packages = s.lock.get("package").and_then(Value::as_array);
+    let locked = packages
+        .into_iter()
+        .flatten()
+        .filter(|p| p.get("name").and_then(Value::as_str) == Some(THEME))
+        .filter_map(|p| p.get("source")?.as_str()?.rsplit_once('#'))
+        .map(|(_, at)| at);
+    if locked.collect::<Vec<_>>() != [have("rev")] {
+        out.push("theme.rev is not the one commit of the theme in Cargo.lock".into());
+    }
+    out
 }
 
 /// The Rune Kit features that `name` turns on through the crate's own features.
@@ -157,6 +200,7 @@ pub fn problems(record: &toml::Table, s: &Sources) -> Vec<String> {
     out.extend(rune(record, s));
     out.extend(packages(record, s));
     out.extend(features(record, s));
+    out.extend(theme(record, s));
     let (toolchain, msrv) = (text(record, "toolchain"), text(record, "msrv"));
     if toolchain != s.channel {
         out.push(format!(

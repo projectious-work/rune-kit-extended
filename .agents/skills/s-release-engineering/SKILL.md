@@ -1,6 +1,6 @@
 ---
 name: s-release-engineering
-description: Verification and release evidence: pull-request proof, test layers, property tests, formal methods, local gates, release candidates, artifacts, provenance. Not for branches or tags (s-git-branching) or host phases (s-host-gated-release).
+description: Release evidence: pull-request proof, code review, test layers, property tests, formal methods, local gates, release candidates, artifacts, provenance. Not for branches or tags (s-git-branching) or host phases (s-host-gated-release).
 ---
 
 # s-release-engineering
@@ -11,12 +11,12 @@ Binding company standard. The rules below are the summary; the linked file is au
 
 ## Software verification and release-engineering standard
 
-Review the proof, not the diff: every change carries its evidence (commands
-and results, screenshots or recordings for UI); for UI, drive the running
-app. All gates run locally (no CI); a gate that checked nothing fails. Property-based tests for large input
-spaces; feature flags tested in both states. Select checks by application profile
-and change risk, verify exact candidate artifacts, and independently verify
-what was published.
+Review the proof, not the diff: every change carries its evidence (commands and results,
+screenshots for UI); for UI, drive the running app. Code review: each changed file from git
+reviewed or skipped with a reason; findings name a concrete case (`VER-048`). All gates run locally
+(no CI); a gate that checked nothing fails. Property-based tests for large input spaces; feature
+flags tested in both states. Select checks by profile and risk, verify exact candidate artifacts,
+then what was published.
 
 Full standard: `.standards/software-verification-and-release-engineering.md`. Sections:
 

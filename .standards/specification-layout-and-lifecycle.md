@@ -107,7 +107,8 @@ docs/specs/<slug>/v<N>/
   fixtures/         optional  test data and golden output
   examples/         optional  maintained, runnable examples
   diagrams/         by answer drawings as data
-  design/           if seen   screen designs, chosen and rejected
+  design/           if seen   screen designs, chosen and rejected; prototype
+  values.toml       optional  texts and numbers that the approver may set (`SPL-072`)
   artifacts.toml    optional  large binaries by reference
 ```
 
@@ -204,7 +205,9 @@ question that brings each of them, and which parts need others.
 - **SPL-066** `[answers]` in `SPEC.toml` answers each question with `true`, `false`, or
   the reason of a no. An answer is about what this version changes; in a `v1`, compared
   with the state without it. A no needs the reason for a question that brings a drawing
-  and for `breaking`. An `architecture` answers `architecture` with `true`.
+  and for `breaking`. An `architecture` answers `architecture` with `true`. The questions
+  `interaction`, `flags`, `tuning`, and `backlog` MAY stay without an answer; that counts
+  as a no.
 
   | Question | Yes if | Parts |
   |---|---|---|
@@ -223,6 +226,10 @@ question that brings each of them, and which parts need others.
   | `code` | the person approves code, or it holds important code | `Walk through the code`, `How it is tested` |
   | `breaking` | something that works today stops working | `What you or others have to do` |
   | `costs` | it costs money | `Costs` |
+  | `interaction` | one has to feel a movement or an interaction to judge it | view `prototype` (`SPL-070`) |
+  | `flags` | something can be switched on and off | `Switches` (`SPL-071`) |
+  | `tuning` | the person is to choose a text or a number | `values.toml` (`SPL-072`) |
+  | `backlog` | there are five or more tasks to put in order | `Order of work` (`SPL-073`) |
 
 ### Summary
 
@@ -288,6 +295,7 @@ The whole contract told as a text.
   | `What changes` | `Topic`, `Before`, `After` |
   | `Plan` | `Step`, `Result`, `When` |
   | `What you decide` | `Point`, `What it means` |
+  | `Order of work` | `Task`, `Why`, `Proposal` |
   | `What happened` | `Time`, `What happened`; also a table `Topic`, `Finding` with the rows `Cause` and `Effect` |
   | `Status` | `Step`, `State` (`done`, `in progress`, `not started`, `stopped`), `Deviation` |
   | `Data` | `Data`, `Kept for`, `About people` |
@@ -352,7 +360,7 @@ not apply says why in one sentence. Their names, columns, levels, methods, and t
 - **SPL-062** A view is a drawing or a screen design. `SPEC.toml` lists the views of the
   version as `[[view]]`. For each drawing that `SPL-066` asks for it has at least one view
   of that kind. A view whose kind belongs to a part that is not there is an error. The kinds
-  `state`, `deployment`, and `screen` belong to no part.
+  `state`, `deployment`, and `screen` belong to no part; `prototype` follows `SPL-070`.
 - **SPL-063** A view has `kind`, `title`, `caption` (one sentence), `alt` (the text
   alternative), and `file`: a drawing in `diagrams/` (`.toml`), or a screen in `design/`
   (`.svg`, `.png`, `.jpg`, `.webp`, or a text capture `.txt`). A screen MAY have `before`, a
@@ -368,6 +376,59 @@ not apply says why in one sentence. Their names, columns, levels, methods, and t
   entry `none` for `screen` with the reason; it is allowed only where no person sees the
   result. A design that was not chosen (`SDD-013`) has
   `alternative = true`. Screens show invented data only.
+
+### Parts that the reader operates
+
+On the page the reader can start a prototype, set switches, texts, and values, and sort
+tasks. Everything starts with the proposal of the version. The page puts all choices into
+one text to copy; it saves and sends nothing.
+
+- **SPL-069** An operated part is never the only place that says something the contract
+  depends on: `requirements.md` states the same start values, texts, and numbers. What
+  comes back changed follows `SDD-060`.
+- **SPL-070** With `interaction` the version has exactly one view of the kind `prototype`: a
+  small program that shows one interaction with invented data. `file` is HTML with the
+  elements of the body only, `script` its program, `style` an optional style sheet, `still`
+  a picture of its first state, all in `design/`; `height` is 200 to 900 CSS pixels
+  (default 440). It loads nothing. The HTML has no `script`, `style`, `link`, `meta`,
+  `base`, `title`, `iframe`, `frame`, `object`, `embed`, or `template`, and no attribute
+  `style` or `on…`; the program contains no `</script` or `<!--`, the style sheet no
+  `</style`. The three files have at most 200,000 bytes together. The page runs it in a sealed frame, only after *Start*,
+  and sends it the present switches and values as an event `message`, once after the start
+  and after each change. The contract applies where the prototype differs from it.
+- **SPL-071** `Switches` has one to eight switches, each a level-3 heading with one
+  paragraph, a picture for off, one for on (both a `file` of a `screen` view), and the list
+  `` Key: `undo-bar` ``, `Starts: on` or `Starts: off`, and `Removed: …`, which says when
+  the switch goes away.
+- **SPL-072** With `tuning` the version has `values.toml`: one to eight `[[value]]` and one
+  to eight `[[example]]` that show them in use. Each value occurs in an example, and its
+  start keeps its limits; the start of a number also lies on a step. An ID, as
+  `[a-z][a-z0-9-]*`, is unique among the values and the keys of the switches. A name has at
+  most 60 characters, a hint 120, a unit 20, the text of an example and `longest` 300;
+  numbers have at most 15 decimal places.
+
+  ```toml
+  schema = 1
+
+  [[value]]
+  id = "undo-time"
+  name = "How long the bar stays"
+  kind = "number"                  # or "text"; then `longest` replaces least, most, step
+  start = 6
+  least = 2
+  most = 15
+  step = 1
+  unit = "seconds"                 # optional, like `hint`
+
+  [[example]]
+  name = "In the help text"
+  text = "Choose Undo within {undo-time} seconds to get {note} back."
+  fill = { note = "Shopping list" }   # optional: words that are no value
+  ```
+
+- **SPL-073** `Order of work` has five to twenty tasks, each once, the most important first.
+  `Proposal` is `Now` (part of this version), `Next` (directly after it), `Later` (wanted,
+  without a date), or `Not` (will not be done).
 
 ## Lifecycle
 
@@ -462,7 +523,7 @@ It fails on:
 - a `requirements.md` without a non-empty `## Security and data` section;
 - in a draft, and with `--base` in a version that is not frozen there: an answer, a
   section of the summary, a promise, a required section, a proof, a view, or a drawing
-  that is missing or breaks its format (`SPL-052` to `SPL-068`). Too many words are a
+  that is missing or breaks its format (`SPL-052` to `SPL-073`). Too many words are a
   warning;
 - a frozen version whose files do not match `FREEZE.sha256`, or whose tag
   differs from its content;
