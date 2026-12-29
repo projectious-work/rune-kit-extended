@@ -112,7 +112,7 @@ impl<S: 'static> ChartBuilder<S> {
         let shown = ALL
             .iter()
             .enumerate()
-            .filter(|(_, c)| c.applies(state.recipe(), state.table()));
+            .filter(|(_, c)| c.applies(chart, state.ends()));
         let shown: Vec<El> = shown
             .map(|(at, &choice)| {
                 let name = choice.name(chart, &texts).to_owned();
@@ -154,8 +154,8 @@ impl<S: 'static> ChartBuilder<S> {
     ) -> Select {
         let texts = kit.ext::<SpecialMessages>();
         let (get_mut, emit) = (self.get_mut, self.emit.clone());
-        let options = choice.options(state.recipe(), state.table(), &texts);
-        let current = choice.current(state.recipe(), state.table());
+        let options = choice.options(state.recipe().chart, state.table(), state.ends(), &texts);
+        let current = choice.current(state.recipe(), state.ends());
         let key = format!("{}/{}", state.key, choice.part());
         let words = texts.into_owned();
         Select::options(key, &options)

@@ -107,13 +107,12 @@ impl Choice {
         }
     }
 
-    pub(super) fn applies(self, recipe: &Recipe, table: &BuilderTable) -> bool {
-        let chart = recipe.chart;
+    pub(super) fn applies(self, chart: ChartChoice, ends: Option<&[String; 2]>) -> bool {
         match self {
             Choice::Kind => true,
             Choice::Column(role) => chart.has(role),
             Choice::Total => chart.has_total(),
-            Choice::FirstEnd => recipe.ends(table).is_some(),
+            Choice::FirstEnd => ends.is_some(),
         }
     }
 
@@ -128,11 +127,11 @@ impl Choice {
 
     pub(super) fn options(
         self,
-        recipe: &Recipe,
+        chart: ChartChoice,
         table: &BuilderTable,
+        ends: Option<&[String; 2]>,
         t: &SpecialMessages,
     ) -> Vec<SelectOption> {
-        let chart = recipe.chart;
         let place = |(i, name): (usize, &str)| SelectOption::new(i.to_string(), name);
         match self {
             Choice::Kind => {
@@ -144,8 +143,7 @@ impl Choice {
                 names.enumerate().map(place).collect()
             }
             Choice::FirstEnd => {
-                let ends = recipe.ends(table);
-                let ends = ends.iter().flatten().map(String::as_str);
+                let ends = ends.into_iter().flatten().map(String::as_str);
                 ends.enumerate().map(place).collect()
             }
             Choice::Column(role) => {
@@ -161,7 +159,7 @@ impl Choice {
     }
 
     /// The identity of the option that is chosen.
-    pub(super) fn current(self, recipe: &Recipe, table: &BuilderTable) -> Option<String> {
+    pub(super) fn current(self, recipe: &Recipe, ends: Option<&[String; 2]>) -> Option<String> {
         let place = |at: Option<usize>| at.map(|i| i.to_string());
         match self {
             Choice::Kind => place(ChartChoice::ALL.iter().position(|c| *c == recipe.chart)),
@@ -170,7 +168,7 @@ impl Choice {
                 totals.iter().position(|t| *t == recipe.total)
             }),
             Choice::FirstEnd => {
-                let ends = recipe.ends(table)?;
+                let ends = ends?;
                 let first = recipe.first_end.as_ref();
                 let turned = first.is_some_and(|first| *first == ends[1]);
                 place(Some(usize::from(turned)))

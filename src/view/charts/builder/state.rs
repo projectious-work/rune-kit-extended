@@ -71,6 +71,8 @@ pub struct BuilderState {
     title: String,
     table: BuilderTable,
     recipe: Recipe,
+    /// The names of the ends of a slope chart. A search through all rows for each picture would be slow.
+    ends: Option<[String; 2]>,
     built: Result<Built, RecipeGap>,
     pub(super) shown: Shown,
     pub(super) charts: Charts,
@@ -96,6 +98,7 @@ impl BuilderState {
             title: title.into(),
             table,
             recipe,
+            ends: None,
             built: Err(RecipeGap::Empty),
             shown: Shown::Gap(RecipeGap::Empty),
             charts: Charts::empty()?,
@@ -153,7 +156,13 @@ impl BuilderState {
         self.built.as_ref().map_or(0, |b| b.left_out)
     }
 
+    /// The names of the two ends of a slope chart, in the order without a choice of the user.
+    pub(super) fn ends(&self) -> Option<&[String; 2]> {
+        self.ends.as_ref()
+    }
+
     fn build(&mut self) {
+        self.ends = self.recipe.ends(&self.table);
         self.built = self.recipe.build(&self.title, &self.table);
         // Each kind has a key of its own, so that nothing of one stays in another.
         let key = format!("{}/chart/{:?}", self.key, self.recipe.chart).to_lowercase();
