@@ -55,7 +55,7 @@ Feature `charts-core`; also compiled with `planning`, for the plot surface.
 | `axis` | Axis lines | `Color` | — | `c.icon_faint` | light and dark; needs 3:1 | the neutral derivation applies |
 | `grid_line` | Grid lines | `Color` | — | `c.border_muted` at half its alpha | light and dark; none needed: it carries no information alone | the neutral derivation applies |
 | `label` | Axis and legend text | `Color` | — | `c.text_muted` | light and dark; needs 4.5:1 | the neutral derivation applies |
-| `series` | Series in order, repeated after the fifth; shape or pattern tells series apart as well (RKA-040) | `[Color; 5]` | — | `c.text_accent, c.warning.icon, c.success.icon, c.danger.icon, c.info.icon` | light and dark; needs 3:1 | the neutral derivation applies |
+| `series` | Series in order, repeated after the fifth; shape or pattern tells series apart as well (RKA-040) | `[Color; 5]` | — | `c.text_accent`, then orange, teal, violet and magenta: `d25d35, 33a192, 6244ab, 970e62` in light, `d67529, 18aea2, 894acf, a65570` in dark | light and dark; needs 3:1 | the neutral derivation applies |
 | `sequential_low` | Lowest value of a sequential ramp | `Color` | — | `c.layer_03` | light and dark; none needed: it carries no information alone | the neutral derivation applies |
 | `sequential_high` | Highest value of a sequential ramp | `Color` | — | `c.bg_accent` | light and dark; needs 3:1 | the neutral derivation applies |
 | `diverging_low` | Lowest value of a diverging ramp | `Color` | — | `c.danger.icon` | light and dark; needs 3:1 | the neutral derivation applies |

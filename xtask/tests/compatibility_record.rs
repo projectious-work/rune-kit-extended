@@ -1,4 +1,4 @@
-//! `compatibility-record` (`compatibility-record@v1`) on copies of the repository, one change each
+//! `compatibility-record` (`compatibility-record@v2`) on copies of the repository, one change each
 //! (journey J2).
 
 #![expect(
@@ -13,7 +13,7 @@ use support::*;
 
 const ID: &str = "compatibility-record";
 const RECORD: &str = "compatibility.toml";
-const SPEC: &str = "docs/specs/compatibility-record/v1";
+const SPEC: &str = "docs/specs/compatibility-record/v2";
 const REV: &str = "6e57ad774e94b3409cd24ba138678b43e7e9ff5a";
 
 /// A copy that passes. The function exists once its specification is frozen (`WSC-020`), so the
@@ -98,6 +98,15 @@ fn entry_fails(name: &str, target: &str, key: &str, line: &str, message: &str) {
     );
 }
 
+/// The table `[name]` of a record with its header, up to the next table; empty without one.
+fn table<'a>(record: &'a str, name: &str) -> &'a str {
+    let Some(start) = record.find(&format!("\n[{name}]\n")) else {
+        return "";
+    };
+    let rest = &record[start + 1..];
+    &rest[..rest.find("\n[").map_or(rest.len(), |end| end + 1)]
+}
+
 const MAC: &str = "aarch64-apple-darwin";
 const WINDOWS: &str = "x86_64-pc-windows-msvc";
 const LINUX: [&str; 2] = ["x86_64-unknown-linux-gnu", "aarch64-unknown-linux-gnu"];
@@ -114,12 +123,17 @@ fn the_record_and_the_fixture_pass() {
         .lines()
         .find_map(|line| line.strip_prefix("rev = \"")?.strip_suffix('"'))
         .expect("the fixture names a revision");
-    write(
-        &copy.join(RECORD),
-        &fixture
-            .replace(old, REV)
-            .replace("version = \"0.0.0\"", &present),
-    );
+    let mut fixture = fixture
+        .replace(old, REV)
+        .replace("version = \"0.0.0\"", &present);
+    // What follows Cargo.toml also comes from the present record: a new feature or the theme
+    // changes no specification.
+    let record = read(&copy.join(RECORD));
+    fixture = fixture.replace(table(&fixture, "features"), table(&record, "features"));
+    if table(&fixture, "theme").is_empty() {
+        fixture.push_str(table(&record, "theme"));
+    }
+    write(&copy.join(RECORD), &fixture);
     assert_passes(&run(&copy), ID);
 }
 
@@ -421,8 +435,11 @@ fn r15_and_r16_documents() {
 #[test]
 fn a_draft_specification_leaves_the_function_pending() {
     let copy = copy("draft");
-    let spec = copy.join(SPEC).join("SPEC.toml");
-    write(&spec, &read(&spec).replace("\"frozen\"", "\"draft\""));
+    for version in ["v1", "v2"] {
+        let folder = copy.join("docs/specs/compatibility-record").join(version);
+        let spec = folder.join("SPEC.toml");
+        write(&spec, &read(&spec).replace("\"frozen\"", "\"draft\""));
+    }
     // Not known yet, so it cannot be asked for by name.
     let run = run(&copy);
     assert_eq!(run.code, 2, "{}", run.text);

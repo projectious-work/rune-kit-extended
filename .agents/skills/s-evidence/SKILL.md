@@ -1,6 +1,6 @@
 ---
 name: s-evidence
-description: Work whose result must match or describe something existing: migration, UI rebuilt from screenshots, reverse engineering, performance analysis, research. Not for refactoring (s-architecture) or pull-request proof (s-release-engineering).
+description: Results that must match or describe something existing: migration, UI from screenshots, reverse engineering, performance analysis, research, converted documents. Not for refactoring (s-architecture) or pull-request proof (s-release-engineering).
 ---
 
 # s-evidence
@@ -11,12 +11,12 @@ Binding company standard. The rules below are the summary; the linked file is au
 
 ## Evidence-led work
 
-When a result must match or describe something that exists: fix the version of
-the reference, name what it cannot answer, measure before building. Label each
-relied-on part `measured`, `cited`, `estimated`, `inferred`, or `guessed` with
-its basis; read is not run, "not found" is not "absent". Check that a passage
-supports its claim. Compare side by side on the same inputs, list differences,
-change one group per round. Carry over people's edits to generated files.
+When a result must match or describe something that exists: fix the version of the reference, name
+what it cannot answer, measure before building. Label each relied-on part `measured`, `cited`,
+`estimated`, `inferred`, or `guessed` with its basis; read is not run, "not found" is not "absent".
+Check that a passage supports its claim, and converted documents against the original (`EVD-019`).
+Compare side by side on the same inputs, list differences, change one group per round. Keep
+people's edits.
 
 Full standard: `.standards/evidence-led-work.md`. Sections:
 

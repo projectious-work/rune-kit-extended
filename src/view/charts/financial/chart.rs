@@ -11,10 +11,11 @@ use super::state::{FinancialEvent, FinancialState, Pane};
 use super::table::table;
 use super::text::Formats;
 use crate::model::base::Loadable;
+use crate::view::charts::head::head;
 use crate::view::messages::Messages;
 use crate::view::patterns::loadable;
 use crate::view::render::{PlotSurface, clipped};
-use crate::view::tokens::{Density, caption, measures, text_roles};
+use crate::view::tokens::{Density, caption, measures};
 
 /// The least width and height at which the chart shows each part (`small`).
 const PANE_TITLES: f32 = 240.0;
@@ -158,20 +159,9 @@ impl<S: 'static> FinancialChart<S> {
         // Before the first layout nothing is known, and everything is shown.
         let room = |least: f32| width <= 0.0 || (width >= least && height >= least);
         let mut children = Vec::new();
-        let title = state.spec().title();
-        if self.title && room(TITLE) && !title.is_empty() {
-            let roles = text_roles(kit);
-            children.push(
-                text(title.to_string())
-                    .key(format!("{key}/title"))
-                    .font(roles.style(roles.h5))
-                    .color(kit.c.text_base)
-                    .single_line(),
-            );
-        }
-        if self.toolbar && room(TOOLBAR) {
-            children.push(toolbar(&self.link, state, kit, live));
-        }
+        let title = (self.title && room(TITLE)).then(|| state.spec().title());
+        let bar = (self.toolbar && room(TOOLBAR)).then(|| toolbar(&self.link, state, kit, live));
+        children.extend(head(kit, &key, title, bar));
         if room(LEGEND) {
             children.push(legend(&self.link, state, kit, live));
         }

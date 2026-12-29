@@ -25,6 +25,17 @@ Terms in *italics* are [Semantic Anchors](https://github.com/llm-coding/Semantic
 - **ARC-005** The simplest design that meets the specification wins (*KISS
   Principle*); nothing is built for a need the specification does not state
   (*YAGNI (You Aren't Gonna Need It)*).
+- **ARC-081** Before new code is written, its author SHOULD read the code that the
+  change touches and take the first of these that fully solves the task:
+  1. no code, because the specification does not ask for it;
+  2. what the repository already has, used the way the code around it does;
+  3. the standard library or a feature of the platform;
+  4. a dependency that is already installed; and
+  5. the least new code that works.
+
+  A new dependency follows `SSC-001` and `SSC-032`. Input validation, error handling,
+  security, accessibility, and tests are part of the task and are never left out to
+  save code.
 
 ## Boundaries: Hexagonal Architecture
 
@@ -494,9 +505,9 @@ tick loop also apply the
 
 ## Agent briefing
 
-> Ports in the core, adapters at the edge, dependencies inward and explicit
-> (*Hexagonal Architecture*); *Deep Modules* per bounded context; *KISS
-> Principle*. Level in `standards.toml`; `advanced`: read `modules.toml` first,
-> use only public APIs. Never swallow errors; fix root causes. Explicit state
-> machines, bounded queues; optimize only against measurements. Comments say
-> why; public elements documented; flags registered, release flags off; ADRs in `docs/adrs/`.
+> Ports in the core, adapters at the edge, dependencies inward and explicit (*Hexagonal
+> Architecture*); *Deep Modules* per bounded context; *KISS Principle*. Before new code, use what the
+> repository, platform, or dependencies have (`ARC-081`). Level in `standards.toml`; `advanced`: read
+> `modules.toml` first, use only public APIs. Never swallow errors; fix root causes. State machines,
+> bounded queues; optimize by measurement. Comments say why; public elements documented; release
+> flags off; ADRs in `docs/adrs/`.
