@@ -6,8 +6,8 @@ use rune_kit_extended::model::base::Id;
 use rune_kit_extended::rune_kit::Kit;
 use rune_kit_extended::view::patterns::{Access, AccessList, AccessState, AccessSummary};
 
-use super::Gallery;
-use super::patterns::{button, buttons, note, section};
+use super::patterns::{button, section};
+use super::{Gallery, layout};
 
 /// The accesses of the example.
 pub struct Reach {
@@ -117,11 +117,8 @@ pub(super) fn view(state: &Gallery, k: &Kit) -> El {
     actions.push(button(k, "pat/access/again", "Bring back accesses", |s| {
         s.patterns.access = Reach::new();
     }));
-    let mut children = vec![
-        buttons(k, actions),
-        note(k, "pat/access/said", &reach.said),
-        summary.build(k),
-    ];
+    actions.push(layout::status(k, "pat/access/said", &reach.said));
+    let mut children = vec![layout::controls(k, actions), summary.build(k)];
     if reach.open {
         children.push(
             AccessList::new("pat/access", &reach.accesses)
