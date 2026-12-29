@@ -6,6 +6,7 @@
 //! input always gives the same places.
 
 mod arrange;
+mod boxes;
 mod circle;
 mod forces;
 mod layers;
@@ -14,12 +15,20 @@ mod pack;
 #[cfg(test)]
 mod tests_arrange;
 #[cfg(test)]
+mod tests_boxes;
+#[cfg(test)]
 mod tests_tree;
+mod topology;
 mod tree;
 
 pub use arrange::{
     ArrangeWork, Arranged, Arrangement, Direction, MOST_ARRANGED_LINKS, MOST_ARRANGED_NODES,
     arrange,
 };
+pub use boxes::{BoxLine, BoxSizes, Boxes};
 pub use network::{Network, NetworkNode, NetworkWork};
+pub use topology::{
+    Connection, Health, MOST_CONNECTIONS, MOST_SYSTEM_GROUPS, MOST_SYSTEMS, System, SystemGroup,
+    Topology,
+};
 pub use tree::{MOST_TREE_ITEMS, Tree, TreeItem, TreePlaces};

@@ -19,7 +19,7 @@ const STRAIGHT: f32 = 8.0;
 type Placed = (Vec<[f32; 2]>, Vec<Vec<[f32; 2]>>);
 
 /// Which links are read backwards, so that no cycle is left.
-fn backwards(count: usize, ends: &[[usize; 2]]) -> Vec<bool> {
+pub(super) fn backwards(count: usize, ends: &[[usize; 2]]) -> Vec<bool> {
     let mut out = vec![Vec::new(); count];
     let mut entered = vec![0_usize; count];
     for (link, &[a, b]) in ends.iter().enumerate() {
@@ -67,7 +67,7 @@ fn backwards(count: usize, ends: &[[usize; 2]]) -> Vec<bool> {
 }
 
 /// The layer of each node; every link leads to a later one.
-fn layer_of(count: usize, links: &[[usize; 2]]) -> Vec<usize> {
+pub(super) fn layer_of(count: usize, links: &[[usize; 2]]) -> Vec<usize> {
     let mut out = vec![Vec::new(); count];
     let mut into = vec![Vec::new(); count];
     let mut open = vec![0_usize; count];

@@ -113,7 +113,11 @@ pub struct ArrangeWork {
     open: Option<Forces>,
 }
 
-fn check(sizes: &[[f32; 2]], links: &[[usize; 2]], gap: [f32; 2]) -> Result<(), ModelError> {
+pub(super) fn check(
+    sizes: &[[f32; 2]],
+    links: &[[usize; 2]],
+    gap: [f32; 2],
+) -> Result<(), ModelError> {
     if sizes.len() > MOST_ARRANGED_NODES {
         return Err(ModelError::LimitExceeded {
             limit: "arranged_nodes",
@@ -154,10 +158,20 @@ impl ArrangeWork {
         gap: [f32; 2],
     ) -> Result<ArrangeWork, ModelError> {
         check(sizes, links, gap)?;
+        Ok(ArrangeWork::of(how, sizes, links, gap))
+    }
+
+    /// The same for input that is known to be right, of any size.
+    pub(super) fn of(
+        how: Arrangement,
+        sizes: &[[f32; 2]],
+        links: &[[usize; 2]],
+        gap: [f32; 2],
+    ) -> ArrangeWork {
         // The last one is worked on first.
         let mut parts = parts(sizes, links);
         parts.reverse();
-        Ok(ArrangeWork {
+        ArrangeWork {
             how,
             gap,
             nodes: sizes.len(),
@@ -165,7 +179,7 @@ impl ArrangeWork {
             parts,
             blocks: Vec::new(),
             open: None,
-        })
+        }
     }
 
     /// Does at most so many steps and says whether the arrangement is done. A step costs about as much
