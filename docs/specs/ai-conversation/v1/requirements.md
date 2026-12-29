@@ -67,7 +67,7 @@ prevails for them. **The running answer** is the newest one without an end. **Th
 | Characteristic (*ISO/IEC 25010*) | Value | Requirement |
 |---|---|---|
 | Performance efficiency: time behaviour | each of 2,000 parts of an answer of up to 58,000 bytes is taken in under 150 ms, in a build without optimization | `AIC-014` |
-| Performance efficiency: capacity | seven kinds of hostile text of up to 180,000 characters, in every place at once, are drawn and opened in under 12 seconds, in a build without optimization | `AIC-013` |
+| Performance efficiency: capacity | seven kinds of hostile text of up to 180,000 characters, in every place at once, are drawn, and each part is opened, in under 5 seconds, in a build without optimization | `AIC-013` |
 | Security: integrity | no link of an answer opens and no picture loads | `AIC-040`, `AIC-041` |
 
 ## Security and data

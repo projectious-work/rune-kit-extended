@@ -421,13 +421,15 @@ fn aic013_hostile_text_does_not_hold_the_window() {
         app.chat.source(source.passage(text.clone())).unwrap();
         app.chat.finish(AnswerEnd::Failed(text.clone()));
         let mut rt = run(app);
+        let mut slowest = start.elapsed();
         for part in ["c/message/a/steps", "c/message/a/source/o"] {
             tab_to(&mut rt, part);
+            let start = Instant::now();
             press(&mut rt, Key::Enter);
+            slowest = slowest.max(start.elapsed());
         }
-        let took = start.elapsed();
         let what: String = text.chars().take(6).collect();
-        assert!(took < Duration::from_secs(12), "{what:?} {took:?}");
+        assert!(slowest < Duration::from_secs(5), "{what:?} {slowest:?}");
     }
 }
 
