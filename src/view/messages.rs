@@ -5,6 +5,18 @@
 
 use rune_kit::{Kit, KitExt};
 
+#[cfg(feature = "assistant")]
+mod assistant;
+#[cfg(feature = "operations")]
+mod operations;
+#[cfg(any(feature = "assistant", feature = "operations"))]
+mod set;
+
+#[cfg(feature = "assistant")]
+pub use assistant::AssistantMessages;
+#[cfg(feature = "operations")]
+pub use operations::OperationsMessages;
+
 #[cfg(feature = "planning")]
 use crate::model::time::Weekday;
 

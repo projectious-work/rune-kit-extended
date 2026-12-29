@@ -9,6 +9,8 @@ use rune_kit::Kit;
 mod design;
 #[cfg(feature = "diagrams")]
 mod diagrams;
+#[cfg(feature = "operations")]
+mod operations;
 #[cfg(feature = "patterns")]
 mod patterns;
 #[cfg(feature = "planning")]
@@ -65,7 +67,7 @@ pub struct Story {
 
 /// The features in the order of the architecture catalog.
 #[cfg(feature = "patterns")]
-const ORDER: [&str; 11] = [
+const ORDER: [&str; 12] = [
     "patterns",
     "workbench",
     "data-grid",
@@ -77,6 +79,7 @@ const ORDER: [&str; 11] = [
     "document-view",
     "diagrams",
     "embeds",
+    "operations",
 ];
 
 /// The stories of every enabled feature, in the order of the features, then as written.
@@ -94,6 +97,8 @@ pub fn stories() -> Vec<Story> {
         all.extend(design::stories());
         #[cfg(feature = "diagrams")]
         all.extend(diagrams::stories());
+        #[cfg(feature = "operations")]
+        all.extend(operations::stories());
         #[cfg(any(feature = "workbench", feature = "planning", feature = "document-view"))]
         all.extend(views::stories());
         // A stable sort: within a feature the specimen comes before the components. A feature
