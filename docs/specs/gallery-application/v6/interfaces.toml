@@ -215,6 +215,11 @@ title = "Capacity"
 group = "planning"
 shows = ["F-40"]
 [[page]]
+id = "portfolio"
+title = "Portfolio"
+group = "planning"
+shows = ["F-41"]
+[[page]]
 id = "overview"
 title = "Build and computer"
 group = "internals"
@@ -336,6 +341,9 @@ sentence = "The tasks of a plan as a network that shows which of them delay the 
 [[adds]]
 page = "capacity"
 sentence = "How full the days, weeks and months of people and teams are."
+[[adds]]
+page = "portfolio"
+sentence = "Compares projects, their scenarios and the resources that they share."
 
 # --- Pages of Rune's standard components, below the part "Rune" and in this order (GAL-067). They are the standard pages of
 # the kitchen sink of rune-theme-projectious. The examples are identities of Rune's own gallery at the pinned revision; those
@@ -666,7 +674,7 @@ subpage = "the head with the example's name as title, and the example alone"
 requirements = ["GAL-059"]
 
 [fills_page]
-pages = ["workbench", "analytics", "project", "report", "data-grid", "data-grid-remote", "pivot", "documents", "planning", "roadmap", "calendar", "resources", "board", "network", "capacity"]
+pages = ["workbench", "analytics", "project", "report", "data-grid", "data-grid-remote", "pivot", "documents", "planning", "roadmap", "calendar", "resources", "board", "network", "capacity", "portfolio"]
 shows = "the head of every page (page_head), then the controls of the page, then the component with all the room that is left, and its settings in a column at the right"
 note = "plot has the same head and scrolls, so that its four plots keep their least height"
 requirements = ["GAL-059"]
