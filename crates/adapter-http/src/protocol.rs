@@ -2,7 +2,8 @@
 
 use rune_kit_extended::model::base::Id;
 use rune_kit_extended::model::grid::{
-    Block, BlockRequest, CellChange, CellValue, Filter, FilterSpec, RemoteRow,
+    Block, BlockRequest, CellChange, CellValue, Condition, ConditionGroup, Filter, FilterSpec,
+    Join, RemoteRow,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -34,7 +35,24 @@ struct Read<'a> {
     count: usize,
     sort: Vec<Sort<'a>>,
     filters: Vec<Test<'a>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    condition: Option<Group<'a>>,
     search: &'a str,
+}
+
+/// Tests joined by and (`all`) or by or (`any`).
+#[derive(Serialize)]
+#[serde(rename_all = "snake_case")]
+enum Group<'a> {
+    All(Vec<Part<'a>>),
+    Any(Vec<Part<'a>>),
+}
+
+#[derive(Serialize)]
+#[serde(untagged)]
+enum Part<'a> {
+    Test(Test<'a>),
+    Group(Group<'a>),
 }
 
 #[derive(Serialize)]
@@ -54,7 +72,9 @@ struct Test<'a> {
 #[serde(rename_all = "snake_case")]
 enum Rule<'a> {
     Is(Vec<Value>),
+    IsNot(Vec<Value>),
     Contains(&'a str),
+    NotContains(&'a str),
     AtLeast(Value),
     AtMost(Value),
     Missing(bool),
@@ -101,9 +121,12 @@ fn rule<'a>(kind: Kind, spec: &'a FilterSpec) -> Result<Rule<'a>, HttpError> {
         Some(value) if !value.is_null() => rule(value),
         _ => Rule::Is(Vec::new()),
     };
+    let list = |all: &[CellValue]| all.iter().filter_map(|v| compared(kind, v)).collect();
     Ok(match &spec.filter {
-        Filter::Is(all) => Rule::Is(all.iter().filter_map(|v| compared(kind, v)).collect()),
+        Filter::Is(all) => Rule::Is(list(all)),
+        Filter::IsNot(all) => Rule::IsNot(list(all)),
         Filter::Contains(text) => Rule::Contains(text),
+        Filter::NotContains(text) => Rule::NotContains(text),
         Filter::AtLeast(value) => limit(value, Rule::AtLeast),
         Filter::AtMost(value) => limit(value, Rule::AtMost),
         Filter::Missing => Rule::Missing(true),
@@ -116,23 +139,49 @@ fn rule<'a>(kind: Kind, spec: &'a FilterSpec) -> Result<Rule<'a>, HttpError> {
     })
 }
 
+fn test<'a>(columns: &[(Id, Kind)], spec: &'a FilterSpec) -> Result<Test<'a>, HttpError> {
+    Ok(Test {
+        column: spec.column.as_str(),
+        rule: rule(kind(columns, &spec.column)?, spec)?,
+    })
+}
+
+/// The conditions of the group; nothing for a group without a test.
+fn group<'a>(
+    columns: &[(Id, Kind)],
+    conditions: &'a ConditionGroup,
+) -> Result<Option<Group<'a>>, HttpError> {
+    let mut parts = Vec::new();
+    for part in &conditions.parts {
+        parts.extend(match part {
+            Condition::Test(spec) => Some(Part::Test(test(columns, spec)?)),
+            Condition::Group(inner) => group(columns, inner)?.map(Part::Group),
+        });
+    }
+    Ok(match conditions.join {
+        _ if parts.is_empty() => None,
+        Join::All => Some(Group::All(parts)),
+        Join::Any => Some(Group::Any(parts)),
+    })
+}
+
 pub(crate) fn read(columns: &[(Id, Kind)], request: &BlockRequest) -> Result<String, HttpError> {
     let query = &request.query;
-    let mut filters = Vec::new();
+    if query.condition.check().is_err() {
+        return Err(HttpError::TooLarge { limit: "condition" });
+    }
     let mut size = 0;
-    for spec in &query.filters {
+    for spec in query.filters.iter().chain(query.condition.tests()) {
         size += match &spec.filter {
-            Filter::Is(all) => all.len(),
+            Filter::Is(all) | Filter::IsNot(all) => all.len(),
             _ => 1,
         };
         if size > MOST_VALUES {
             return Err(HttpError::TooLarge { limit: "values" });
         }
-        filters.push(Test {
-            column: spec.column.as_str(),
-            rule: rule(kind(columns, &spec.column)?, spec)?,
-        });
     }
+    let filters = query.filters.iter().map(|spec| test(columns, spec));
+    let filters = filters.collect::<Result<_, _>>()?;
     let mut sort = Vec::new();
     for spec in &query.sort {
         kind(columns, &spec.column)?;
@@ -147,6 +196,7 @@ pub(crate) fn read(columns: &[(Id, Kind)], request: &BlockRequest) -> Result<Str
         count: request.count,
         sort,
         filters,
+        condition: group(columns, &query.condition)?,
         search: &query.search,
     }))
 }

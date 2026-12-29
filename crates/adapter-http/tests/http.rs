@@ -9,8 +9,8 @@ use std::time::Duration;
 
 use rune_kit_extended::model::base::{Id, RequestId};
 use rune_kit_extended::model::grid::{
-    BlockRequest, Capabilities, CellChange, CellValue, Decimal, Filter, FilterSpec, Finite, Query,
-    RemoteLimits, RemoteRows, RowSource, SortSpec,
+    BlockRequest, Capabilities, CellChange, CellValue, Condition, ConditionGroup, Decimal, Filter,
+    FilterSpec, Finite, Query, RemoteLimits, RemoteRows, RowSource, SortSpec,
 };
 use rune_kit_extended::model::time::{Date, Instant};
 use rune_kit_extended_adapter_http::ureq::middleware::MiddlewareNext;
@@ -137,12 +137,25 @@ fn had021_the_service_gets_the_whole_question() {
                 "name",
                 Filter::Is(vec![text("a"), CellValue::Missing, dec("1")]),
             ),
+            filter("name", Filter::NotContains("x".into())),
+            filter(
+                "name",
+                Filter::IsNot(vec![text("a"), CellValue::Missing, dec("1")]),
+            ),
             filter("price", Filter::AtLeast(dec("10.50"))),
             filter("pieces", Filter::AtMost(dec("2.5"))),
             filter("pieces", Filter::AtMost(text("x"))),
             filter("due", Filter::Missing),
             filter("due", Filter::Present),
         ],
+        condition: ConditionGroup::any([
+            Condition::Test(filter("name", Filter::Contains("a".into()))),
+            Condition::Group(ConditionGroup::default()),
+            Condition::Group(ConditionGroup::all([Condition::Test(filter(
+                "due",
+                Filter::Missing,
+            ))])),
+        ]),
         search: "bi".into(),
     };
     let (address, got) = service(vec![(200, r#"{"rows": []}"#.into())]);
@@ -159,12 +172,18 @@ fn had021_the_service_gets_the_whole_question() {
             "filters": [
                 {"column": "name", "contains": "\"}'; --"},
                 {"column": "name", "is": ["a", null]},
+                {"column": "name", "not_contains": "x"},
+                {"column": "name", "is_not": ["a", null]},
                 {"column": "price", "at_least": "10.50"},
                 {"column": "pieces", "at_most": "2.5"},
                 {"column": "pieces", "is": []},
                 {"column": "due", "missing": true},
                 {"column": "due", "present": true},
             ],
+            "condition": {"any": [
+                {"column": "name", "contains": "a"},
+                {"all": [{"column": "due", "missing": true}]},
+            ]},
             "search": "bi",
         }})
     );
@@ -302,7 +321,7 @@ fn had026_questions_that_no_service_can_answer_are_not_sent() {
     assert_eq!(read(spec("secret", Filter::Present)), "unknown_column");
     let custom = Filter::Custom("odd".into(), std::sync::Arc::new(|_| true));
     assert_eq!(read(spec("name", custom)), "unsupported_filter");
-    let many = Filter::Is(vec![text("a"); 10_001]);
+    let many = Filter::IsNot(vec![text("a"); 10_001]);
     assert_eq!(read(spec("name", many)), "limit_exceeded");
 }
 

@@ -20,8 +20,9 @@ codes = ["unknown_column", "unsupported_filter", "invalid_value", "limit_exceede
 
 [http_format]
 method = "POST to the address of the host, content-type application/json"
-read = '{"version": 1, "read": {"columns": [text], "first": n, "count": n, "sort": [{"column": text, "descending": bool}], "filters": [{"column": text, <test>}], "search": text}}'
-test = '"is": [value] | "contains": text | "at_least": value | "at_most": value | "missing": true | "present": true'
+read = '{"version": 1, "read": {"columns": [text], "first": n, "count": n, "sort": [{"column": text, "descending": bool}], "filters": [{"column": text, <test>}], "condition": <group, left out if there is none>, "search": text}}'
+group = '{"all": [<{"column": text, <test>} or group>]} | {"any": [<{"column": text, <test>} or group>]}'
+test = '"is": [value] | "is_not": [value] | "contains": text | "not_contains": text | "at_least": value | "at_most": value | "missing": true | "present": true'
 answer = '{"rows": [{"id": text, "values": [value]}], "total": n or left out}'
 write = '{"version": 1, "write": [{"row": text, "column": text, "before": value, "after": value}]}'
 values = "null for none; text, date (2026-03-01) and instant (RFC 3339) as strings; decimal numbers as strings; boolean, whole and measured numbers as such"

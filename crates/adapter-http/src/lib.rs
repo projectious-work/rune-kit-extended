@@ -16,8 +16,12 @@
 //!   "search": ""}}
 //! ```
 //!
-//! A filter has one of `is` (a list), `contains`, `at_least`, `at_most`, `missing` and `present`
-//! (both `true`). The answer has the values in the order of `columns`; `total` counts the rows that
+//! A filter has one of `is` (a list), `is_not` (its exact opposite, which a missing value passes
+//! unless `null` is listed), `contains`, `not_contains` (its opposite, which a missing value
+//! passes), `at_least`, `at_most`, `missing` and `present` (both `true`).
+//! Where the user joined tests by and and or, `condition` holds them besides the filters:
+//! `{"any": [{"column": "name", "contains": "bi"}, {"all": […]}]}`. A service that does not know a
+//! part of a request has to refuse it instead of answering with other rows. The answer has the values in the order of `columns`; `total` counts the rows that
 //! pass the filters and can be left out:
 //!
 //! ```json

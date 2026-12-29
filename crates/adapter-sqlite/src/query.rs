@@ -2,7 +2,9 @@
 
 use std::fmt::Write as _;
 
-use rune_kit_extended::model::grid::{CellChange, CellValue, Filter, FilterSpec, Query};
+use rune_kit_extended::model::grid::{
+    CellChange, CellValue, Condition, ConditionGroup, Filter, FilterSpec, Join, Query,
+};
 use rusqlite::types::Value;
 
 use crate::functions::{collation, number};
@@ -71,6 +73,10 @@ impl Read {
         for filter in &query.filters {
             tests.push(condition(table, filter, &mut values)?);
         }
+        if query.condition.check().is_err() {
+            return Err(SqliteError::TooLarge { limit: "condition" });
+        }
+        tests.extend(joined(table, &query.condition, &mut values)?);
         if !query.search.is_empty() {
             let place = bind(&mut values, Value::Text(query.search.to_lowercase()));
             let columns = table.columns.iter().map(|c| contains(c, &place));
@@ -114,6 +120,35 @@ fn contains(column: &Column, place: &str) -> String {
     format!("rke_contains({kind}, {}, {place})", column.shown())
 }
 
+/// The conditions of the group; nothing for a group without a test.
+fn joined(
+    table: &Table,
+    group: &ConditionGroup,
+    values: &mut Vec<Value>,
+) -> Result<Option<String>, SqliteError> {
+    let mut parts = Vec::new();
+    for part in &group.parts {
+        let part = match part {
+            Condition::Test(test) => Some(condition(table, test, values)?),
+            Condition::Group(group) => joined(table, group, values)?,
+        };
+        parts.extend(part.map(|part| format!("({part})")));
+    }
+    let word = match group.join {
+        Join::All => " AND ",
+        Join::Any => " OR ",
+    };
+    Ok((!parts.is_empty()).then(|| parts.join(word)))
+}
+
+/// How many values the filter lists.
+fn listed(filter: &Filter) -> usize {
+    match filter {
+        Filter::Is(all) | Filter::IsNot(all) => all.len(),
+        _ => 0,
+    }
+}
+
 fn condition(
     table: &Table,
     spec: &FilterSpec,
@@ -121,6 +156,11 @@ fn condition(
 ) -> Result<String, SqliteError> {
     let column = table.find(&spec.column)?;
     let shown = column.shown();
+    if values.len() + listed(&spec.filter) > MOST_VALUES {
+        return Err(SqliteError::TooLarge { limit: "values" });
+    }
+    // A test of a cell without a value is NULL in SQL, and its opposite is true in the grid.
+    let opposite = |test: String| format!("NOT COALESCE({test}, 0)");
     Ok(match &spec.filter {
         Filter::Missing => format!("{shown} IS NULL"),
         Filter::Present => format!("{shown} IS NOT NULL"),
@@ -128,12 +168,12 @@ fn condition(
             let place = bind(values, Value::Text(text.to_lowercase()));
             contains(column, &place)
         }
-        Filter::Is(all) => {
-            if values.len() + all.len() > MOST_VALUES {
-                return Err(SqliteError::TooLarge { limit: "values" });
-            }
-            one_of(column, all, values)
+        Filter::NotContains(text) => {
+            let place = bind(values, Value::Text(text.to_lowercase()));
+            opposite(contains(column, &place))
         }
+        Filter::Is(all) => one_of(column, all, values),
+        Filter::IsNot(all) => opposite(one_of(column, all, values)),
         Filter::AtLeast(limit) => bounded(column, ">=", limit, values),
         Filter::AtMost(limit) => bounded(column, "<=", limit, values),
         Filter::Custom(..) => {

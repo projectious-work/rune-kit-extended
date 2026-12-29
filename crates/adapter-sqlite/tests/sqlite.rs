@@ -6,8 +6,8 @@ use std::thread;
 
 use rune_kit_extended::model::base::{Id, RequestId};
 use rune_kit_extended::model::grid::{
-    BlockRequest, Capabilities, CellChange, CellValue, Decimal, Filter, FilterSpec, Finite, Query,
-    RemoteLimits, RemoteRows, RowSource, SortSpec,
+    BlockRequest, Capabilities, CellChange, CellValue, Condition, ConditionGroup, Decimal, Filter,
+    FilterSpec, Finite, Query, RemoteLimits, RemoteRows, RowSource, SortSpec,
 };
 use rune_kit_extended::model::time::{Date, Instant};
 use rune_kit_extended_adapter_sqlite::rusqlite::Connection;
@@ -135,11 +135,16 @@ fn had002_rows_are_those_of_the_grid() {
         CellValue::Float(Finite::new(12.0).unwrap()),
     ]);
     let mut tests: Vec<Filter> = vec![Filter::Missing, Filter::Present, Filter::Is(vec![])];
+    tests.push(Filter::IsNot(vec![]));
+    tests.push(Filter::IsNot(vec![CellValue::Missing]));
     for limit in &limits {
         tests.push(Filter::Is(vec![limit.clone(), CellValue::Integer(5)]));
+        tests.push(Filter::IsNot(vec![limit.clone(), CellValue::Integer(5)]));
+        tests.push(Filter::IsNot(vec![limit.clone(), CellValue::Missing]));
         tests.push(Filter::AtLeast(limit.clone()));
         tests.push(Filter::AtMost(limit.clone()));
         tests.push(Filter::Contains(limit.to_string().to_uppercase()));
+        tests.push(Filter::NotContains(limit.to_string().to_uppercase()));
     }
     for (at, (column, _)) in COLUMNS.iter().enumerate() {
         for test in &tests {
@@ -149,7 +154,10 @@ fn had002_rows_are_those_of_the_grid() {
                 "seen" => key == "5",
                 _ => false,
             };
-            let ranged = matches!(test, Filter::AtLeast(_) | Filter::AtMost(_) | Filter::Is(_));
+            let ranged = matches!(
+                test,
+                Filter::AtLeast(_) | Filter::AtMost(_) | Filter::Is(_) | Filter::IsNot(_)
+            );
             let grid = all.iter().filter(|r| test.accepts(&r.values[at]));
             let grid: Vec<&str> = grid.map(|r| r.id.as_str()).collect();
             let found = keys(&table, filter(column, test.clone()));
@@ -170,6 +178,55 @@ fn had002_rows_are_those_of_the_grid() {
             assert_eq!(keys(&table, sort(column, descending)), grid, "{column}");
         }
     }
+}
+
+#[test]
+fn had002_joined_conditions_give_the_rows_of_the_grid() {
+    let table = open();
+    let all = table.read(&ask(0, 10, Query::default())).unwrap().rows;
+    let test = |column: &str, filter: Filter| {
+        Condition::Test(FilterSpec {
+            column: Id::new(column),
+            filter,
+        })
+    };
+    let low = || test("pieces", Filter::AtMost(CellValue::Integer(5)));
+    let name = || test("name", Filter::NotContains("B".into()));
+    let day = || test("due", Filter::Missing);
+    let group = Condition::Group;
+    for condition in [
+        ConditionGroup::all([low(), name()]),
+        ConditionGroup::any([low(), name()]),
+        ConditionGroup::any([day(), group(ConditionGroup::all([low(), name()]))]),
+        ConditionGroup::all([low(), group(ConditionGroup::any([day(), name()]))]),
+        ConditionGroup::any([day(), group(ConditionGroup::default())]),
+        ConditionGroup::all([group(ConditionGroup::any([]))]),
+    ] {
+        let value = |row: &[CellValue], id: &Id| {
+            let at = COLUMNS.iter().position(|(name, _)| *name == id.as_str());
+            row[at.unwrap()].clone()
+        };
+        let grid = all
+            .iter()
+            .filter(|r| condition.accepts(&|id: &Id| value(&r.values, id)));
+        let grid: Vec<&str> = grid.map(|r| r.id.as_str()).collect();
+        let query = Query {
+            condition: condition.clone(),
+            ..Query::default()
+        };
+        assert_eq!(keys(&table, query), grid, "{condition:?}");
+    }
+    let deep = (0..6).fold(ConditionGroup::all([low()]), |inner, _| {
+        ConditionGroup::all([group(inner)])
+    });
+    let query = Query {
+        condition: deep,
+        ..Query::default()
+    };
+    assert_eq!(
+        table.read(&ask(0, 10, query)).unwrap_err().code(),
+        "limit_exceeded"
+    );
 }
 
 #[test]
@@ -228,7 +285,7 @@ fn had006_limits_hold() {
     let table = open();
     let big = ask(0, 501, Query::default());
     assert_eq!(table.read(&big).unwrap_err().code(), "limit_exceeded");
-    let many = Filter::Is(vec![CellValue::Integer(1); 10_001]);
+    let many = Filter::IsNot(vec![CellValue::Integer(1); 10_001]);
     let many = ask(0, 10, filter("pieces", many));
     assert_eq!(table.read(&many).unwrap_err().code(), "limit_exceeded");
     let custom = Filter::Custom("odd".into(), std::sync::Arc::new(|_| true));

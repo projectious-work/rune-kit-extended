@@ -12,7 +12,7 @@ prevails for them. `RKA-101` and `RKA-102` of the architecture apply.
 
 - **HAD-001** A cell SHALL be read as the kind that the host names for its column. A value stored in another way SHALL be
   shown as it is stored; raw bytes and numbers that are not finite SHALL give `unreadable_value`.
-- **HAD-002** The filters and the sort order SHALL give the rows and the order that `model.grid` gives for the same values,
+- **HAD-002** The filters, the condition joined by and and or, and the sort order SHALL give the rows and the order that `model.grid` gives for the same values,
   for cells that fit their column. Rows with equal values SHALL be ordered by their key.
 - **HAD-003** The search SHALL find the rows in which one of the named columns contains the text, without regard to case and
   without wildcards.
