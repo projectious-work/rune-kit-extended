@@ -847,10 +847,9 @@ groups:
       - id: F-118
         title: Purposeful motion
         summary: Users can follow changes through a few quiet animations, which stop when reduced motion is asked for.
-        status: in_progress
+        status: planned
         target: "v0.6.0"
         dependencies: [F-04]
-        specs: ["purposeful-motion@v1"]
       - id: F-119
         title: 3D tools
         summary: Users can move, cut and measure objects and load glTF models that the host provides.
