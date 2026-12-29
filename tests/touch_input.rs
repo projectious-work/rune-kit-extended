@@ -375,8 +375,8 @@ fn tch030_a_grip_is_as_large_as_a_finger() {
     let row = height / (view.y.end() - view.y.start()) as f32;
     assert!(row >= 44.0, "{row}");
     let y = top + row * 1.5;
-    // The second task ends after its last day; a tap makes it the current one, whose grips show.
-    let end = x(day(9));
+    // A tap on the second task makes it the current one, whose grips show.
+    let end = x(day(8));
     let bar = [(x(day(3)) + end) / 2.0, y];
     rt.touch(1, TouchPhase::Started, bar[0], bar[1], 0.0);
     rt.touch(1, TouchPhase::Ended, bar[0], bar[1], 0.05);
