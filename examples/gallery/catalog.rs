@@ -4,7 +4,10 @@ use rune::{El, col};
 use rune_kit_extended::rune_kit::{Callout, Kit};
 
 use super::pages::Page;
-use super::{Gallery, charts, inspector, live_demo, overview, patterns, statistics, video_view};
+use super::{
+    Gallery, charts, delivery, diagrams, inputs, inspector, live_demo, overview, patterns, shares,
+    statistics, video_view,
+};
 
 /// One example of a page.
 #[derive(Clone, Copy)]
@@ -46,7 +49,32 @@ macro_rules! chart {
     };
 }
 
-const FORMS: &[Example] = &[example("order", "New order", patterns::order)];
+const FORMS: &[Example] = &[
+    example("order", "New order", patterns::order),
+    example("number", "Number", inputs::number),
+    example("tags", "Tags", inputs::tags),
+    example("transfer", "Two lists", inputs::transfer),
+    example("tree", "Tree", inputs::tree),
+    example("files", "Files", inputs::files),
+];
+const DELIVERY: &[Example] = &[
+    example("burn-down", "Burn-down", delivery::burn_down),
+    example("burn-up", "Burn-up", delivery::chart::<1>),
+    example("flow", "Cumulative flow", delivery::flow),
+    example("cycle-time", "Cycle time", delivery::chart::<2>),
+    example("throughput", "Throughput", delivery::chart::<3>),
+];
+const DIAGRAMS: &[Example] = &[
+    example("flowchart", "Flowchart", diagrams::flow),
+    example("sequence", "Sequence", diagrams::sequence),
+    example("source", "Shown as text", diagrams::source),
+    example("graph", "Graph", diagrams::graph),
+];
+const SHARES: &[Example] = &[
+    example("treemap", "Treemap", shares::spending_chart::<0>),
+    example("sunburst", "Sunburst", shares::spending_chart::<1>),
+    example("sankey", "Sankey diagram", shares::flow),
+];
 const PROPERTIES: &[Example] = &[example("inspector", "Property inspector", inspector::view)];
 const NAVIGATION: &[Example] = &[
     example("breadcrumbs", "Breadcrumbs", patterns::breadcrumbs),
@@ -97,6 +125,9 @@ pub fn examples(page: Page) -> &'static [Example] {
         Page::Live => LIVE,
         Page::Price => PRICE,
         Page::Statistical => STATISTICAL,
+        Page::Delivery => DELIVERY,
+        Page::Shares => SHARES,
+        Page::Diagrams => DIAGRAMS,
         Page::Overview => OVERVIEW,
         Page::Video => VIDEO,
         _ => &[],

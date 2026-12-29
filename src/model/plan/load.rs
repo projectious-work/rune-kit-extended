@@ -121,8 +121,14 @@ impl Loads {
         date(day).is_some_and(|d| self.calendars[resource].is_working(d))
     }
 
+    /// The assignments of a resource that have days: first day, day after the last, position.
+    pub(super) fn assigned_days(&self, resource: usize) -> Vec<(i64, i64, usize)> {
+        let spans = self.spans.get(resource);
+        spans.map_or_else(Vec::new, |s| s.overlapping(i64::MIN, i64::MAX))
+    }
+
     /// What an assignment puts on one day of its task.
-    fn on(&self, plan: &Plan, resource: usize, assignment: usize, day: i64) -> i64 {
+    pub(super) fn on(&self, plan: &Plan, resource: usize, assignment: usize, day: i64) -> i64 {
         let Some(placed) = self.placed[assignment] else {
             return 0;
         };

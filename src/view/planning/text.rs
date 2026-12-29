@@ -68,11 +68,8 @@ pub(super) fn kind_name(kind: DependencyKind, messages: &Messages) -> &str {
     }
 }
 
-/// A lag in the largest unit that holds it exactly.
-pub(super) fn lag(minutes: i64, messages: &Messages) -> String {
-    if minutes == 0 {
-        return String::new();
-    }
+/// A number of minutes in the largest unit that holds it exactly.
+pub(super) fn amount(minutes: i64, messages: &Messages) -> String {
     let (count, unit) = if minutes % (24 * 60) == 0 {
         (minutes / (24 * 60), &messages.gantt_days)
     } else if minutes % 60 == 0 {
@@ -80,8 +77,15 @@ pub(super) fn lag(minutes: i64, messages: &Messages) -> String {
     } else {
         (minutes, &messages.gantt_minutes)
     };
-    let amount = fill(unit, &[("count", &count.to_string())]);
-    fill(&messages.gantt_lag, &[("lag", &amount)])
+    fill(unit, &[("count", &count.to_string())])
+}
+
+/// A lag, or nothing for none.
+pub(super) fn lag(minutes: i64, messages: &Messages) -> String {
+    if minutes == 0 {
+        return String::new();
+    }
+    fill(&messages.gantt_lag, &[("lag", &amount(minutes, messages))])
 }
 
 /// The tasks that the task at `at` depends on, or nothing.

@@ -6,16 +6,25 @@
 //! [`ChartSummary`] and the [`ChartTable`]. Every value that these report is the one the host
 //! gave, whatever position the chart draws it at (`CHT-008`).
 
+#[cfg(feature = "charts-statistical")]
+mod delivery;
 mod facts;
 #[cfg(feature = "charts-financial")]
 mod financial;
 mod frame;
 mod live;
+#[cfg(feature = "charts-network")]
+mod network;
 mod spark;
 mod spec;
 #[cfg(feature = "charts-statistical")]
 mod statistical;
 
+#[cfg(feature = "charts-statistical")]
+pub use delivery::{
+    Audit, BurnDay, BurnValues, CyclePoint, CycleTimes, Delivery, DeliveryRange, Fault, FlowDay,
+    Grain, Measure, PERCENTILES, Throughput, WorkItem, day_of,
+};
 pub use facts::{ChartCell, ChartSummary, ChartTable, SeriesSummary, SeriesValue};
 #[cfg(feature = "charts-financial")]
 pub use financial::{
@@ -24,6 +33,12 @@ pub use financial::{
 };
 pub use live::{Appended, Live};
 pub(crate) use live::{Change, Feed, back_x, extent_x, follow, follow_y, width_of};
+#[cfg(feature = "charts-network")]
+pub use network::{
+    Amount, FLOW_LAYERS, FLOW_LINKS, FLOW_NODES, FlowGraph, FlowLayout, FlowLink, FlowNode,
+    FlowSizes, HIERARCHY_DEPTH, HIERARCHY_ITEMS, Hierarchy, HierarchyItem, HierarchyNode,
+    LinkFacts, NodeBox, NodeFacts, Part, Ribbon, Sector, Tile, flow_layout, sunburst, treemap,
+};
 pub use spec::{AxisKind, AxisSpec, ChartSpec, Mark, Reference, Series};
 #[cfg(feature = "charts-statistical")]
 pub(crate) use statistical::bin_of;
