@@ -31,7 +31,7 @@ use rune_kit_extended::view::theme_projectious::{
     Appearance, AppearanceChoice, FAMILIES, FONTS, kit, kit_theme,
 };
 use rune_kit_extended::view::tokens::{
-    ChartTokens, Density, Design, DocumentTokens, FontPurpose, GraphTokens, GridTokens,
+    ChartTokens, CodeTokens, Density, Design, DocumentTokens, FontPurpose, GraphTokens, GridTokens,
     PatternTokens, PlanningTokens, TypeStyle,
 };
 
@@ -318,6 +318,7 @@ fn pth008_every_token_group_is_assigned_or_derived() {
                 have.ext_override::<DocumentTokens>().is_some(),
             ),
             ("GraphTokens", have.ext_override::<GraphTokens>().is_some()),
+            ("CodeTokens", have.ext_override::<CodeTokens>().is_some()),
         ]
         .into();
         assert_eq!(attached.len(), decided.len());
