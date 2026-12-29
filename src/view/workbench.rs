@@ -14,6 +14,7 @@ mod layout;
 mod maximize;
 mod panels;
 mod recipes;
+mod stack;
 mod state;
 #[cfg(feature = "serde")]
 mod stored;

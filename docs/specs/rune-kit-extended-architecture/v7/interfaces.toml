@@ -429,7 +429,7 @@ effect = "signature, one-time code, masked input, QR codes and barcodes in view.
 name = "mobile"
 enables = ["patterns"]
 modules = ["view.mobile"]
-rune_kit_features = ["swipe-row", "wheel-picker"]
+rune_kit_features = ["extra-widgets", "swipe-row", "wheel-picker"]
 effect = "application frame for phones; touch and narrow layouts of the other components work without it"
 
 [[feature]]

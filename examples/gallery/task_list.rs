@@ -15,7 +15,7 @@ use rune_kit_extended::view::grid::{
 };
 
 use super::tables::{Row, Sheet, read, work};
-use super::{Gallery, layout, space, tables};
+use super::{Gallery, layout, phone, space, tables};
 
 const COLUMNS: [&str; 5] = ["task", "owner", "status", "due", "hours"];
 
@@ -332,6 +332,7 @@ pub fn page(state: &Gallery, k: &Kit, width: f32) -> El {
     .on_event(report)
     .build(state, k);
     let table = DataGrid::new("Tasks", grid, grid_mut, sheet)
+        .cards(phone::compact(k).on)
         .details(note)
         .on_event(report)
         .build(state, k);

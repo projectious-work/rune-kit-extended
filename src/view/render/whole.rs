@@ -3,7 +3,7 @@
 
 use rune::{El, Tx};
 
-use super::input::wire;
+use super::input::{Fingers, wire};
 use crate::model::plot::PlotInput;
 
 /// Makes `element` pass its size, pointer and drags to `handler`. The wheel stays with the page
@@ -13,7 +13,8 @@ pub(crate) fn listening<S: 'static>(
     handler: impl Fn(&mut S, PlotInput, &mut Tx) + 'static,
 ) -> El {
     // No element has this key, so the wheel scrolls the page.
-    wire(element, handler, Some("whole-chart/no-wheel".to_owned()))
+    let none = "whole-chart/no-wheel".to_owned();
+    wire(element, handler, Some(none), Fingers::STILL)
 }
 
 /// Whether one line of text in this style is no wider than `width`.

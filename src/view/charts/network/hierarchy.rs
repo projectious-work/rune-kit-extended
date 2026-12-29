@@ -141,7 +141,7 @@ impl<S: 'static> Link<S> {
                 }
             }
             PlotInput::Cancel => state.pressed = None,
-            PlotInput::Drag { .. } | PlotInput::Wheel { .. } => {}
+            PlotInput::Drag { .. } | PlotInput::Wheel { .. } | PlotInput::Zoom { .. } => {}
         }
     }
 

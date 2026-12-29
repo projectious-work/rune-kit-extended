@@ -1,0 +1,28 @@
+# Interface catalog of mobile-shell (feature v1).
+catalog_version = 1
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v7/interfaces.toml"
+
+[module]
+id = "view.mobile"
+feature = "mobile"
+provides = ["MobileShell", "MobileShellState", "Destination", "MobileEvent"]
+
+[values]
+room = 5 # places next to each other at the bottom
+most = 99 # the largest number that a badge writes out
+
+[shell]
+new = "MobileShell::new(title, current, content, get, get_mut)"
+options = ["destination(Destination)", "back(bool)", "action(El)", "refresh(busy)", "fills()", "without_bar()", "on_event(f)"]
+build = "build(state, kit, cx, layer); the sheet goes to `layer`, which the host draws above everything"
+
+[destination]
+new = "Destination::new(id, label, icon)"
+options = ["badge(count)"]
+
+[[event]]
+name = "Selected(Id)"
+[[event]]
+name = "Back"
+[[event]]
+name = "Refresh"

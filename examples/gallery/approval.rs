@@ -11,7 +11,7 @@ use rune_kit_extended::rune_kit::{Kit, SegmentedControl};
 use rune_kit_extended::view::patterns::{ActionApproval, ActionDecision, ApprovalState};
 
 use super::patterns::{button, note, section, words};
-use super::{Gallery, space};
+use super::{Gallery, layout, space};
 
 const WIDTH: f32 = 520.0;
 /// The proposals that the user can choose: the key and the name.
@@ -139,10 +139,10 @@ impl Approval {
 pub(super) fn view(state: &Gallery, k: &Kit) -> El {
     let approval = &state.patterns.approval;
     let titles = PROPOSALS.map(|p| p.1);
-    let mut control = SegmentedControl::new(&titles, Some(approval.chosen))
+    let control = SegmentedControl::new(&titles, Some(approval.chosen))
         .label("Proposal of the agent")
-        .key("approval/proposals")
-        .width(Some(WIDTH));
+        .key("approval/proposals");
+    let mut control = layout::choice(k, control, WIDTH);
     for (i, (id, _)) in PROPOSALS.iter().enumerate() {
         control = control.segment_key(i, format!("approval/proposal/{id}"));
     }

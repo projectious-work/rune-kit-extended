@@ -16,7 +16,7 @@ use rune_kit_extended::view::grid::{
 };
 
 use super::tables::{Row, Sheet, read, work};
-use super::{Gallery, layout, space, tables};
+use super::{Gallery, layout, phone, space, tables};
 
 const COLUMNS: [&str; 8] = ["item", "before", "q1", "q2", "q3", "q4", "plan", "change"];
 /// The columns of the plan that the user writes.
@@ -343,7 +343,11 @@ pub fn page(state: &Gallery, k: &Kit, width: f32) -> El {
         k,
         width,
         controls,
-        [None, Some(table().build(state, k)), shown],
+        [
+            None,
+            Some(table().cards(phone::compact(k).on).build(state, k)),
+            shown,
+        ],
         [("Formats", looks), ("Columns", columns)],
     )
 }

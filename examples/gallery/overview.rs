@@ -1,6 +1,6 @@
 //! The values of the page `overview` (`GAL-003`).
 
-use super::{platform, space};
+use super::{phone, platform, space};
 use rune::{El, col, row, text};
 use rune_kit::Kit;
 
@@ -9,12 +9,19 @@ fn value(k: &Kit, name: &'static str, value: String) -> El {
         .py(space::of(k).related)
         .gap(space::of(k).group)
         .border_sides([0.0, 0.0, 1.0, 0.0], k.c.border_muted)
-        .child(text(name).font(k.ty.ui).color(k.c.text_muted).w(240.0))
+        .child(
+            text(name)
+                .font(k.ty.ui)
+                .color(k.c.text_muted)
+                .w(if phone::compact(k).on { 120.0 } else { 240.0 }),
+        )
         .child(
             text(value)
                 .font(k.ty.ui_medium)
                 .color(k.c.text_base)
-                .wrap()
+                .wrap_anywhere()
+                .w(0.0)
+                .min_w(0.0)
                 .grow(1.0),
         )
 }

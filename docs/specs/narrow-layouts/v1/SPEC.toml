@@ -1,0 +1,44 @@
+slug = "narrow-layouts"
+kind = "feature"
+version = 1
+status = "draft"
+basis = ["rune-kit-extended-architecture@v7", "data-grid@v2", "dashboard-layouts@v2"]
+roadmap = ["F-67"]
+
+[answers]
+figures = false
+options = false
+plan = false
+concept = false
+incident = false
+running = false
+architecture = "Existing components get a second layout; one small component is new."
+module = "It stands in the existing modules for tables, dashboards and patterns."
+network = "The library opens no connection."
+data = "Nothing is stored."
+process = "Nothing runs in steps."
+messages = "No messages are exchanged."
+code = false
+breaking = "Nothing existing changes."
+costs = false
+
+[[view]]
+kind = "screen"
+title = "A table as cards"
+caption = "Each row is a card; the order is chosen above."
+alt = "Cards below each other. Each has a number as its title and below it the name of each column with its value. Above them stands a button Sort."
+file = "design/cards.png"
+
+[[view]]
+kind = "screen"
+title = "A dashboard as a stack"
+caption = "The panels stand below each other and fold."
+alt = "Three panels below each other at the width of a phone, the second one folded to its title."
+file = "design/stack.png"
+
+[[view]]
+kind = "screen"
+title = "A toolbar with a menu"
+caption = "What has no room stands behind the three points."
+alt = "A line with three buttons and one with three points, whose menu is open and holds the other tools."
+file = "design/toolbar.png"

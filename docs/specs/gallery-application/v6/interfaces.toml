@@ -135,6 +135,11 @@ title = "AI conversation"
 group = "components"
 shows = ["F-55"]
 [[page]]
+id = "phone-layouts"
+title = "Phone layouts"
+group = "components"
+shows = ["F-67", "F-68"]
+[[page]]
 id = "versions"
 title = "Version history"
 group = "components"
@@ -448,6 +453,9 @@ sentence = "The user reads exactly what an agent wants to do and approves it, ac
 [[adds]]
 page = "conversation"
 sentence = "Answers that arrive word by word, with their sources, the steps of the agent and its actions to approve."
+[[adds]]
+page = "phone-layouts"
+sentence = "A frame with navigation at the bottom, tables as cards, dashboards as a stack and toolbars that fold."
 [[adds]]
 page = "versions"
 sentence = "Rune compares two texts; the version history adds the list of versions, the comparison of records and the question before one is restored."
@@ -922,7 +930,7 @@ subpage = "the head with the example's name as title, and the example alone"
 requirements = ["GAL-059"]
 
 [fills_page]
-pages = ["workbench", "analytics", "project", "report", "docking", "notifications", "activity", "data-grid", "data-grid-remote", "pivot", "task-list", "budget", "documents", "json-tree", "image-editing", "file-manager", "page-view", "planning", "roadmap", "calendar", "resources", "board", "network", "capacity", "networks", "tree-diagram", "topology", "node-editor", "portfolio", "appointments", "bookings", "conversation", "logs", "services", "chart-builder"]
+pages = ["workbench", "analytics", "project", "report", "phone-layouts", "docking", "notifications", "activity", "data-grid", "data-grid-remote", "pivot", "task-list", "budget", "documents", "json-tree", "image-editing", "file-manager", "page-view", "planning", "roadmap", "calendar", "resources", "board", "network", "capacity", "networks", "tree-diagram", "topology", "node-editor", "portfolio", "appointments", "bookings", "conversation", "logs", "services", "chart-builder"]
 shows = "the head of every page (page_head), then the controls of the page, then the component with all the room that is left, and its settings in a column at the right"
 note = "plot has the same head and scrolls, so that its four plots keep their least height"
 requirements = ["GAL-059"]

@@ -288,7 +288,7 @@ fn panel<S: Host>(k: &Kit, own: &Report) -> El {
 }
 
 /// The whole application.
-pub fn view<S: Host>(state: &S, k: &Kit) -> El {
+pub fn view<S: Host>(state: &S, k: &Kit, narrow: bool) -> El {
     let own = state.report();
     let blocks = embed_views(document::<S>, document_mut::<S>);
     let body = DocumentView::new()
@@ -299,6 +299,16 @@ pub fn view<S: Host>(state: &S, k: &Kit) -> El {
             }
         })
         .build(&own.document, k);
+    if narrow {
+        // The document has no room beside the assumptions, which are what the page is about.
+        return col()
+            .grow(1.0)
+            .self_stretch()
+            .min_h(0.0)
+            .gap(k.ext::<Design>().spacing().group)
+            .child(panel::<S>(k, own).w_full())
+            .child(col().w_full().grow(1.0).min_h(0.0).child(body));
+    }
     let outline = DocumentOutline::new(document_mut::<S>).build(&own.document, k);
     row()
         .grow(1.0)

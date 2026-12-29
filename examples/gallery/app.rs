@@ -47,6 +47,8 @@ mod overview;
 mod pages;
 mod parts;
 mod patterns;
+mod phone;
+mod phones;
 mod pivot;
 mod planning;
 mod platform;
@@ -153,6 +155,9 @@ pub struct Gallery {
     themes: themes::Themes,
     /// `None` until the user shows or hides the navigation: it follows the window's width.
     navigation: Option<bool>,
+    /// The frame that takes the place of header and navigation on a phone.
+    phone: phone::Phone,
+    phones: phones::Phones,
     zoom: f32,
     less_motion: bool,
     search: TextEdit,
@@ -241,6 +246,8 @@ impl Gallery {
             kit_of: kit::neutral,
             themes: themes::Themes::default(),
             navigation: None,
+            phone: phone::Phone::new(),
+            phones: phones::Phones::new(),
             zoom: space::ZOOM,
             less_motion: false,
             search: TextEdit::new(""),
@@ -833,7 +840,7 @@ pub fn poll(state: &mut Gallery, clock: f64, tx: &mut Tx) -> bool {
 /// The window's keys: the size, and Ctrl+K or Cmd+K on the pages of the workbenches and of the
 /// group "Components".
 pub fn on_key(state: &mut Gallery, event: &KeyEvent, tx: &mut Tx) -> bool {
-    state.zoom_key(event) || benches::on_key(state, event, tx)
+    state.zoom_key(event) || benches::on_key(state, event, tx) || phone::on_key(state, event, tx)
 }
 
 /// The view of the gallery.
@@ -850,6 +857,7 @@ pub fn view(state: &Gallery, cx: &mut Cx<Gallery>) -> El {
     }
     state.follow_system(cx.system_dark());
     let k = state.kit_with(cx.system_increased_contrast());
+    let k = k.with_touch_controls(cx.touch_controls());
     let drawing = platform::drawing(cx.renderer_kind(), cx.gpu_adapter_info());
     state.drawing.set(drawing);
     let adapter = cx
@@ -871,6 +879,17 @@ pub fn view(state: &Gallery, cx: &mut Cx<Gallery>) -> El {
             state.address.replace(address);
         }
     }
+    if phone::wanted(state, cx, &k) {
+        state.versions.room.set(size.0);
+        let mut layer = Vec::new();
+        let k = k.with_ext(phone::Compact {
+            on: true,
+            aside: state.phone.aside,
+        });
+        let frame = phone::frame(state, cx, &k, &mut layer);
+        let window = window(&k).child(frame);
+        return finish(state, &k, window, layer);
+    }
     let open = state.navigation_open(size.0);
     let nav = match (open, size.0 >= space::COMPACT) {
         (false, _) => 0.0,
@@ -891,6 +910,37 @@ pub fn view(state: &Gallery, cx: &mut Cx<Gallery>) -> El {
         .child(stage::content(state, cx, &k, size.0 - nav));
     let [top, right, bottom, left] = cx.safe_area();
     let insets = cx.chrome_insets();
+    let mut window = window(&k)
+        // The header stands in the title bar, which a Mac counts as unsafe.
+        .pt(if insets.height > 0.0 { insets.top } else { top })
+        .pr(right)
+        .pb(bottom)
+        .pl(left)
+        .child(shell::header(state, cx, &k))
+        .child(body.child(main));
+    if platform::BROWSER && !open {
+        window = window.child(shell::footer(state, &k));
+    }
+    finish(state, &k, window, Vec::new())
+}
+
+/// The window without its content.
+fn window(k: &Kit) -> El {
+    col()
+        .w_full()
+        .h_full()
+        .fill(k.c.bg_base)
+        // Rune gives pasted text to the root alone; a grid gets it from here.
+        .on_paste(|s: &mut Gallery, text, tx| match s.page() {
+            Page::DataGrid => parts::paste(s, text, tx),
+            Page::Budget => budget::paste(s, text, tx),
+            Page::Customers | Page::Analytics => benches::paste(s, text, tx),
+            _ => {}
+        })
+}
+
+/// Adds what stands above every page: palettes, questions, menus and `layer`.
+fn finish(state: &Gallery, k: &Kit, window: El, layer: Vec<El>) -> El {
     // An element of no size, whose layout tells the device pixels per point.
     let probe = el()
         .size(1.0, 1.0)
@@ -900,35 +950,16 @@ pub fn view(state: &Gallery, cx: &mut Cx<Gallery>) -> El {
             let scale = tx.scale();
             s.log().observe(|info| info.scale = Some(scale));
         });
-    let mut window = col()
-        .w_full()
-        .h_full()
-        // The header stands in the title bar, which a Mac counts as unsafe.
-        .pt(if insets.height > 0.0 { insets.top } else { top })
-        .pr(right)
-        .pb(bottom)
-        .pl(left)
-        .fill(k.c.bg_base)
-        // Rune gives pasted text to the root alone; a grid gets it from here.
-        .on_paste(|s: &mut Gallery, text, tx| match s.page() {
-            Page::DataGrid => parts::paste(s, text, tx),
-            Page::Budget => budget::paste(s, text, tx),
-            Page::Customers | Page::Analytics => benches::paste(s, text, tx),
-            _ => {}
-        })
-        .child(shell::header(state, cx, &k))
-        .child(body.child(main));
-    if platform::BROWSER && !open {
-        window = window.child(shell::footer(state, &k));
-    }
     let window = window
         .child(probe)
-        .children(patterns::palette(state, &k))
-        .children(versions::question(state, &k))
-        .children(editors::layers(state, &k))
-        .children(export::layer(state, &k))
-        .children(printing::layer(state, &k))
-        .children(file_manager::question(state, &k))
-        .children(benches::palette(state, &k));
-    rune_kit::root(window, standard_components::layers(state, &k))
+        .children(patterns::palette(state, k))
+        .children(versions::question(state, k))
+        .children(editors::layers(state, k))
+        .children(export::layer(state, k))
+        .children(printing::layer(state, k))
+        .children(file_manager::question(state, k))
+        .children(benches::palette(state, k));
+    let mut layers = layer;
+    layers.extend(standard_components::layers(state, k));
+    rune_kit::root(window, layers)
 }

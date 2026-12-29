@@ -27,6 +27,10 @@ pub use map::MapMessages;
 mod editor;
 #[cfg(feature = "editors")]
 pub use editor::EditorMessages;
+#[cfg(feature = "patterns")]
+mod mobile;
+#[cfg(feature = "patterns")]
+pub use mobile::MobileMessages;
 #[cfg(feature = "data-grid")]
 mod grid;
 #[cfg(feature = "data-grid")]

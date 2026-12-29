@@ -206,19 +206,23 @@ impl<S: 'static> DocumentSearch<S> {
         row()
             .key(format!("{}/search", state.key))
             .role("search")
+            .flex_wrap()
             // The frame and the focus ring of the field are drawn outside its box.
             .padding(measures(kit).space.control.max(measures(kit).ring()))
             .gap(measures(kit).space.related)
             .items_center()
             .children([
                 field,
-                step(
-                    "↑",
-                    &messages.document_previous,
-                    "previous",
-                    DocumentState::previous,
-                ),
-                step("↓", &messages.document_next, "next", DocumentState::next),
+                // Together in a narrow width too.
+                row().gap(measures(kit).space.related).children([
+                    step(
+                        "↑",
+                        &messages.document_previous,
+                        "previous",
+                        DocumentState::previous,
+                    ),
+                    step("↓", &messages.document_next, "next", DocumentState::next),
+                ]),
                 text(status)
                     .role("status")
                     .key(format!("{}/count", state.key))

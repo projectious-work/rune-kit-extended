@@ -19,7 +19,7 @@ use rune_kit_extended::view::patterns::{
 
 use super::pages::{Appearance, Page};
 use super::shell::go;
-use super::{Gallery, access, approval, inspector, motion, space};
+use super::{Gallery, access, approval, inspector, layout, motion, space};
 
 /// The height of the data box; it stays while the state changes, so that nothing below jumps.
 const DATA_HEIGHT: f32 = 200.0;
@@ -650,10 +650,10 @@ fn data_content(state: &Gallery, k: &Kit) -> El {
 pub(super) fn data_states(state: &Gallery, k: &Kit) -> El {
     let titles = DATA.map(|d| d.2);
     let selected = DATA.iter().position(|d| d.0 == state.patterns.data);
-    let mut control = SegmentedControl::new(&titles, selected)
+    let control = SegmentedControl::new(&titles, selected)
         .label("Data state")
-        .key("pat/data/state")
-        .width(Some(440.0));
+        .key("pat/data/state");
+    let mut control = layout::choice(k, control, 440.0);
     for (i, (_, id, _)) in DATA.iter().enumerate() {
         control = control.segment_key(i, format!("pat/data/{id}"));
     }

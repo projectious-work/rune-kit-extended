@@ -18,7 +18,7 @@ use rune_kit_extended::view::grid::{
 };
 
 use super::parts::{Orders, columns};
-use super::{Gallery, layout, space};
+use super::{Gallery, layout, phone, space};
 
 /// How many orders the made-up server has.
 const ORDERS: u64 = 100_000;
@@ -345,6 +345,7 @@ pub fn page(state: &Gallery, k: &Kit) -> El {
     ];
     let report = |g: &mut Gallery, event, _: &mut Tx| page_mut(g).event(event);
     let table = DataGrid::new("Remote orders", grid, grid_mut, rows)
+        .cards(phone::compact(k).on)
         .on_event(report)
         .build(state, k);
     let failures = LoadFailures::new("remote", page.rows.failures())

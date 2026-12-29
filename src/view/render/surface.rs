@@ -5,7 +5,7 @@ use std::rc::Rc;
 use rune::{El, Tx, canvas, col, el, memo, row, text};
 use rune_kit::Kit;
 
-use super::input::wire;
+use super::input::{Fingers, wire};
 use super::labels::{Edge, Label, default_text, place};
 use super::paint::{Paints, shape};
 use crate::model::plot::{Axis, PlotInput, PlotState, Primitive};
@@ -13,7 +13,7 @@ use crate::view::tokens::ChartTokens;
 use crate::view::tokens::{caption, measures};
 
 type Format = Rc<dyn Fn(f64, f64, Axis) -> String>;
-type Wire = Box<dyn FnOnce(El, Option<String>) -> El>;
+type Wire = Box<dyn FnOnce(El, Option<String>, Fingers) -> El>;
 
 /// The step to which the room of the y labels is rounded up, so that the plot does not shake while
 /// the numbers change.
@@ -140,7 +140,9 @@ impl<'a> PlotSurface<'a> {
         mut self,
         f: impl Fn(&mut S, PlotInput, &mut Tx) + 'static,
     ) -> PlotSurface<'a> {
-        self.wire = Some(Box::new(move |root, within| wire(root, f, within)));
+        self.wire = Some(Box::new(move |root, within, fingers| {
+            wire(root, f, within, fingers)
+        }));
         self
     }
 
@@ -254,7 +256,18 @@ impl<'a> PlotSurface<'a> {
             root = root.child(layer(drawn, format!("{}/marks", self.key)));
         }
         match self.wire.take() {
-            Some(wire) => wire(root, self.wheel_within.take()),
+            Some(wire) => {
+                let within = self.wheel_within.take();
+                let bands = self.plot.axes().1 == Axis::Band;
+                let fingers = Fingers {
+                    zoom: true,
+                    both_ways: bands,
+                    hold: true,
+                    // Up and down does nothing on a chart, so it is for the page.
+                    page: !bands || within.is_some(),
+                };
+                wire(root, within, fingers)
+            }
             None => root,
         }
     }

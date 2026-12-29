@@ -6,7 +6,7 @@ use std::rc::Rc;
 
 use rune::{Area, Color, El, FillRule, Path, Shape, Tx, canvas, memo};
 
-use super::input::wire;
+use super::input::{Fingers, wire};
 use crate::model::plot::PlotInput;
 
 /// Regions ready to be filled, by their position. Clones share them.
@@ -79,5 +79,12 @@ pub(crate) fn map_input<S: 'static>(
     within: String,
     handler: impl Fn(&mut S, PlotInput, &mut Tx) + 'static,
 ) -> El {
-    wire(element, handler, Some(within))
+    let fingers = Fingers {
+        zoom: true,
+        both_ways: false,
+        hold: true,
+        // One finger moves the map in every direction.
+        page: false,
+    };
+    wire(element, handler, Some(within), fingers)
 }
