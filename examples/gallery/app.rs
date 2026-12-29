@@ -4,7 +4,6 @@
 // A test build uses a part of what `main.rs` uses.
 #![cfg_attr(test, allow(dead_code, unused_imports))]
 
-mod access;
 mod bench_analytics;
 mod bench_project;
 mod bench_report;

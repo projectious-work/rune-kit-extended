@@ -140,28 +140,6 @@ messages! {
     session_expired: "Your session has expired",
     /// The button that signs in again.
     sign_in: "Sign in",
-    /// The name of the list of accesses.
-    access_list: "Accesses",
-    /// How many accesses are active; knows `{count}`.
-    access_count: "Active accesses: {count}",
-    /// Shown when the host names no access.
-    access_none: "This application has asked for no access",
-    /// An access in use.
-    access_active: "active",
-    /// An access that the host is ending.
-    access_ending: "ending",
-    /// An access that can be taken up again without asking.
-    access_remembered: "remembered",
-    /// An access that the application needs and does not have.
-    access_missing: "missing",
-    /// The line below the name of an access; knows `{kind}` and `{state}`.
-    access_facts: "{kind}, {state}",
-    /// The button that ends an access.
-    access_end: "End access",
-    /// The name of that button; knows `{end}`, `{name}` and `{kind}`.
-    access_end_name: "{end}: {name}, {kind}",
-    /// The button that opens the list.
-    access_show: "Show accesses",
     /// The name of the command palette.
     command_palette: "Command palette",
     /// The name and hint of its search field.

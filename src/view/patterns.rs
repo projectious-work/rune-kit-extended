@@ -1,7 +1,6 @@
 //! Module `view.patterns`: navigation, the presets for loading, empty and failed data
 //! (`navigation-and-states`), forms (`forms-and-validation`), the command palette
-//! (`command-palette`), the property inspector (`property-inspector`) and the overview of accesses
-//! (`access-overview`).
+//! (`command-palette`) and the property inspector (`property-inspector`).
 //!
 //! The components hold no state: the host passes the page, the path, the steps or the form and
 //! applies or ignores what the handler reports.
@@ -10,7 +9,6 @@ use std::rc::Rc;
 
 use rune::{Tx, TxHandler};
 
-mod access;
 mod banner;
 mod breadcrumbs;
 mod command_palette;
@@ -25,7 +23,6 @@ mod session;
 mod state_panel;
 mod stepper;
 
-pub use access::{Access, AccessList, AccessState, AccessSummary};
 pub use breadcrumbs::{BreadcrumbEvent, Breadcrumbs, Crumb};
 pub use command_palette::{
     Command, CommandPalette, CommandPaletteEvent, CommandPaletteState, rank,

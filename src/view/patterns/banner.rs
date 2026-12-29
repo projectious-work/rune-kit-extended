@@ -13,22 +13,6 @@ pub(super) enum Sign {
     Busy,
 }
 
-impl Sign {
-    pub(super) fn build(self, kit: &Kit) -> El {
-        let size = measures(kit).icon.regular;
-        match self {
-            Sign::Glyph(glyph, color) => icon(glyph, size).color(color),
-            // The text beside it says what happens; the English label of the spinner would say it again.
-            Sign::Busy => Spinner::new()
-                .size(size)
-                .color(kit.c.icon_accent)
-                .build(kit)
-                .role("none")
-                .label(""),
-        }
-    }
-}
-
 /// The one action of a banner.
 pub(super) struct Action<'a> {
     /// The last part of the element key.
@@ -52,8 +36,17 @@ pub(super) struct Banner<'a> {
 impl Banner<'_> {
     pub(super) fn build(self, kit: &Kit) -> El {
         let layout = measures(kit);
-        let space = layout.space;
-        let sign = self.sign.build(kit);
+        let (space, size) = (layout.space, layout.icon.regular);
+        let sign = match self.sign {
+            Sign::Glyph(glyph, color) => icon(glyph, size).color(color),
+            // The title says what happens; the English label of the spinner would say it again.
+            Sign::Busy => Spinner::new()
+                .size(size)
+                .color(kit.c.icon_accent)
+                .build(kit)
+                .role("none")
+                .label(""),
+        };
         // The name holds the reason too, so that one announcement tells all of it.
         let name = match &self.detail {
             Some(detail) => format!("{}. {detail}", self.title),
