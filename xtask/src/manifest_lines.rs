@@ -4,20 +4,35 @@
 use crate::catalog::{FEATURE, strings, table};
 use std::collections::BTreeMap;
 
+/// What the placeholders in the lines stand for.
+pub struct Revisions<'a> {
+    /// `rune_git`.
+    pub rune_git: &'a str,
+    /// `rune_rev`, the pinned Rune revision.
+    pub rune_rev: &'a str,
+    /// `theme_rev`, the pinned commit of the theme.
+    pub theme_rev: &'a str,
+}
+
+impl Revisions<'_> {
+    fn fill(&self, line: &str) -> String {
+        line.replace("rune_git", &format!("{:?}", self.rune_git))
+            .replace("rune_rev", &format!("{:?}", self.rune_rev))
+            .replace("theme_rev", &format!("{:?}", self.theme_rev))
+    }
+}
+
 /// Parses the dependency lines of `manifest.dependencies` or `manifest.dev_dependencies`, such as
-/// `rune = { git = rune_git, rev = rune_rev }`, after filling in `rune_git` and `rune_rev`.
+/// `rune = { git = rune_git, rev = rune_rev }`, after filling in the placeholders.
 pub fn dependency_lines(
     manifest: &toml::Table,
     key: &str,
-    git: &str,
-    rev: &str,
+    revs: &Revisions<'_>,
 ) -> Result<toml::Table, String> {
     let what = format!("{FEATURE}: manifest.{key}");
     let mut out = toml::Table::new();
     for line in strings(manifest, key, &what)? {
-        let filled = line
-            .replace("rune_git", &format!("{git:?}"))
-            .replace("rune_rev", &format!("{rev:?}"));
+        let filled = revs.fill(&line);
         let parsed: toml::Table = filled.parse().map_err(|e| format!("{what}: {line}: {e}"))?;
         out.extend(parsed);
     }
@@ -28,15 +43,13 @@ pub fn dependency_lines(
 /// such as `[target.'cfg(unix)'.dev-dependencies] libc = "0.2"`.
 pub fn target_dependency_lines(
     manifest: &toml::Table,
-    git: &str,
-    rev: &str,
+    revs: &Revisions<'_>,
 ) -> Result<BTreeMap<String, toml::Table>, String> {
     let what = format!("{FEATURE}: manifest.target_dev_dependencies");
     let mut out: BTreeMap<String, toml::Table> = BTreeMap::new();
     for line in strings(manifest, "target_dev_dependencies", &what)? {
-        let filled = line
-            .replace("rune_git", &format!("{git:?}"))
-            .replace("rune_rev", &format!("{rev:?}"))
+        let filled = revs
+            .fill(&line)
             .replacen(".dev-dependencies] ", ".dev-dependencies]\n", 1);
         let parsed: toml::Table = filled.parse().map_err(|e| format!("{what}: {line}: {e}"))?;
         for (cfg, t) in table(&parsed, "target", &what)? {

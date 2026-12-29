@@ -245,7 +245,7 @@ pub fn no_literal_color(ctx: &Ctx) -> Outcome {
     let (files, mut out) = ctx.sources()?;
     each_path(
         &files,
-        |r| outside(r, "src/view/tokens"),
+        |r| outside(r, "src/view/tokens") && outside(r, "src/view/themes"),
         |rel, p| {
             let literal = |c: &str| {
                 matches!(c, "hex" | "srgb" | "srgba" | "srgba_u8") || c.starts_with("oklch")
