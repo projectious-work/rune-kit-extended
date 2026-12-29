@@ -37,6 +37,13 @@ pub trait RowSource {
         (0..self.len()).filter(|&row| self.is_loaded(row)).collect()
     }
 
+    /// The row that this one stands below in a table whose rows form a tree; none for a row at the
+    /// top. Only a grid made with `DataGridState::tree` asks this.
+    fn parent(&self, row: usize) -> Option<&Id> {
+        let _ = row;
+        None
+    }
+
     /// The row that has an open editor, or none. A source that drops rows keeps this one.
     fn keep(&self, row: Option<&Id>) {
         let _ = row;
@@ -124,7 +131,9 @@ pub struct Facet {
     pub count: usize,
 }
 
-fn unique<'a>(ids: impl Iterator<Item = &'a Id>) -> Result<BTreeSet<&'a Id>, ModelError> {
+pub(super) fn unique<'a>(
+    ids: impl Iterator<Item = &'a Id>,
+) -> Result<BTreeSet<&'a Id>, ModelError> {
     let mut seen = BTreeSet::new();
     for id in ids {
         if !seen.insert(id) {
@@ -135,22 +144,24 @@ fn unique<'a>(ids: impl Iterator<Item = &'a Id>) -> Result<BTreeSet<&'a Id>, Mod
 }
 
 /// Checks the identities of the columns and of what the configuration names.
-fn check(columns: &[ColumnSpec], config: &ViewConfig) -> Result<(), ModelError> {
+pub(super) fn check(columns: &[ColumnSpec], config: &ViewConfig) -> Result<(), ModelError> {
     let known = unique(columns.iter().map(|c| &c.id))?;
     unique(config.columns.iter().map(|c| &c.id))?;
     unique(config.group.iter())?;
     let named = (config.columns.iter().map(|c| &c.id))
         .chain(config.sort.iter().map(|s| &s.column))
         .chain(config.filters.iter().map(|f| &f.column))
+        .chain(config.condition.tests().into_iter().map(|t| &t.column))
         .chain(&config.group);
+    config.condition.check()?;
     match named.into_iter().find(|id| !known.contains(id)) {
         Some(id) => Err(ModelError::UnknownId { id: id.clone() }),
         None => Ok(()),
     }
 }
 
-/// The rows that pass the search and every filter, except those of the column `without`.
-fn passing(
+/// The rows that pass the search, the condition and every filter, except those of the column `without`.
+pub(super) fn passing(
     source: &impl RowSource,
     columns: &[ColumnSpec],
     config: &ViewConfig,
@@ -183,6 +194,7 @@ fn passing(
         filters
             .iter()
             .all(|f| f.filter.accepts(&source.value(row, &f.column)))
+            && config.condition.accepts(&|id: &Id| source.value(row, id))
             && found(row)
     };
     (0..source.len()).filter(|&row| passes(row)).collect()
@@ -216,6 +228,27 @@ pub fn plan(
     check(columns, config)?;
     unique((0..source.len()).map(|row| source.id(row)))?;
     let rows = passing(source, columns, config, None);
+    let sorted = sorted(source, config, &rows);
+    let mut out = RowPlan {
+        count: rows.len(),
+        totals: aggregates(source, columns, &rows)?,
+        rows: Vec::with_capacity(rows.len()),
+    };
+    let maker = Maker {
+        source,
+        columns,
+        group: &config.group,
+    };
+    maker.lines(&sorted, 0, &mut out.rows)?;
+    Ok(out)
+}
+
+/// The rows in the order of the groups and the sort, each with the values that decide it.
+pub(super) fn sorted(
+    source: &impl RowSource,
+    config: &ViewConfig,
+    rows: &[usize],
+) -> Vec<(Vec<SortKey>, usize)> {
     let descends = |id: &Id| config.sort.iter().any(|s| s.column == *id && s.descending);
     let groups = config.group.iter().map(|id| (id, descends(id)));
     let sorts = config
@@ -243,21 +276,10 @@ pub fn plan(
             order.then_with(|| a.compare_in(b, *down))
         })
     });
-    let mut out = RowPlan {
-        count: rows.len(),
-        totals: aggregates(source, columns, &rows)?,
-        rows: Vec::with_capacity(rows.len()),
-    };
-    let maker = Maker {
-        source,
-        columns,
-        group: &config.group,
-    };
-    maker.lines(&sorted, 0, &mut out.rows)?;
-    Ok(out)
+    sorted
 }
 
-fn aggregates(
+pub(super) fn aggregates(
     source: &impl RowSource,
     columns: &[ColumnSpec],
     rows: &[usize],

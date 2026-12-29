@@ -8,7 +8,7 @@ use std::cell::{Cell, RefCell};
 use std::collections::{BTreeMap, BTreeSet};
 use std::ops::RangeInclusive;
 
-use super::{CellChange, CellValue, FilterSpec, RowSource, SortSpec, ViewConfig};
+use super::{CellChange, CellValue, ConditionGroup, FilterSpec, RowSource, SortSpec, ViewConfig};
 use crate::model::base::{Applied, Id, ModelError, RequestId};
 
 /// The most failed blocks that are remembered.
@@ -87,6 +87,8 @@ pub struct Query {
     pub sort: Vec<SortSpec>,
     /// The filters, which all have to pass.
     pub filters: Vec<FilterSpec>,
+    /// Conditions joined by and and or, which have to hold besides the filters.
+    pub condition: ConditionGroup,
     /// Text that a column has to contain; empty for none.
     pub search: String,
 }
@@ -295,6 +297,7 @@ impl RemoteRows {
         }
         if self.can.filter {
             query.filters.clone_from(&config.filters);
+            query.condition.clone_from(&config.condition);
         }
         if self.can.search {
             query.search.clone_from(&config.search);

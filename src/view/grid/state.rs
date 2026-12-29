@@ -9,12 +9,16 @@ use std::rc::Rc;
 use rune::{TextEdit, Tx};
 use rune_kit::{SortDir, TableState};
 
+use super::block::Block;
 use super::link::Editors;
+use super::looks::Looks;
+use super::ticks::{BOXES, Ticks};
 use crate::model::base::{Applied, Id, ModelError, RequestId};
 use crate::model::grid::{
-    COLUMN_WIDTHS, Capabilities, CellChange, CellValue, ColumnSpec, ColumnView, Delimiter, Facet,
-    GroupPath, PlanRow, ReadLimits, RowPlan, RowSource, SortSpec, ViewConfig, WriteOptions, copy,
-    facets, given, paste, plan, shown, table,
+    COLUMN_WIDTHS, Capabilities, CellBlock, CellChange, CellValue, ColumnSpec, ColumnView,
+    ConditionGroup, Delimiter, Facet, GroupPath, PlanRow, ReadLimits, RowPlan, RowSource, SortSpec,
+    TreePlan, TreeRow, ViewConfig, WriteOptions, copy, facets, given, paste, paste_over, plan,
+    plan_tree, shown, shown_rows, table,
 };
 
 /// A completed action of the user.
@@ -49,6 +53,14 @@ pub enum DataGridEvent {
     },
     /// The user folded or opened a group; these are folded now. The state shows it already.
     CollapsedChanged(Vec<GroupPath>),
+    /// The user closed or opened rows that have rows below them; these are closed now.
+    ClosedRowsChanged(Vec<Id>),
+    /// The user opened or closed the details of rows; the details of these are open now.
+    DetailsChanged(Vec<Id>),
+    /// The user took a row out of the pinned ones; these are pinned now.
+    PinnedChanged(Vec<Id>),
+    /// The user selected this block of cells.
+    BlockChanged(CellBlock),
     /// The user wants the latest edit taken back. The host proposes it to itself, such as from an
     /// [`EditHistory`](crate::model::grid::EditHistory).
     Undo,
@@ -57,11 +69,13 @@ pub enum DataGridEvent {
 }
 
 /// Why the grid shows a message.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) enum Notice {
     Misfit,
     Invalid,
     Limit,
+    /// The reason in words.
+    Words(String),
 }
 
 /// Rows that the host was asked for.
@@ -77,10 +91,12 @@ const AROUND: usize = 100;
 pub(super) struct Line {
     /// Its position in the plan.
     at: usize,
-    /// How many groups it is inside.
+    /// How many groups or rows it is inside.
     pub(super) depth: u32,
-    /// Whether a group is open; `None` for a row of data.
+    /// Whether a group or a row with rows below it is open; `None` for any other line.
     pub(super) open: Option<bool>,
+    /// Whether it holds the details of the row before it.
+    detail: bool,
     key: String,
 }
 
@@ -97,11 +113,25 @@ pub(super) struct Editing {
     offered: String,
 }
 
+impl Editing {
+    /// The same editor with an entry that was refused.
+    pub(super) fn refused(&self) -> Editing {
+        Editing {
+            row: self.row.clone(),
+            column: self.column.clone(),
+            text: self.text.clone(),
+            invalid: true,
+            opened: self.opened.clone(),
+            offered: self.offered.clone(),
+        }
+    }
+}
+
 /// The state of a [`DataGrid`](super::DataGrid). The host calls [`DataGridState::refresh`] after it
 /// changed the data.
 pub struct DataGridState {
     pub(super) key: String,
-    columns: Vec<ColumnSpec>,
+    pub(super) columns: Vec<ColumnSpec>,
     /// Where each column of the host is in `columns`.
     at: BTreeMap<Id, usize>,
     config: ViewConfig,
@@ -110,12 +140,25 @@ pub struct DataGridState {
     /// The values to filter a column by, read from the rows once after they were planned.
     facets: RefCell<BTreeMap<Id, Rc<[Facet]>>>,
     plan: RowPlan,
+    /// Whether rows stand below each other, and then what is below each row of the plan.
+    tree: bool,
+    branches: Vec<TreeRow>,
+    /// The rows whose rows below them are hidden.
+    closed: BTreeSet<Id>,
+    /// The rows whose details are open, and for a provider the positions of those that are there.
+    pub(super) opened: BTreeSet<Id>,
+    opened_at: Vec<usize>,
+    pub(super) ticks: Ticks,
+    pub(super) block: Block,
+    pub(super) looks: Looks,
+    /// Changes with every plan, for what is measured once for it.
+    pub(super) revision: u64,
     /// The lines of the plan that are not folded away, and where the line of a row is.
     lines: Vec<Line>,
     places: BTreeMap<Id, usize>,
     /// The rows of a provider that are there, by position, which is their line. A provider has no
     /// `lines`: there is one for each row, and most rows are not there.
-    there: BTreeMap<usize, Id>,
+    pub(super) there: BTreeMap<usize, Id>,
     /// The folded groups.
     folded: BTreeSet<GroupPath>,
     /// The number in the key of each group of the plan, so that a group keeps its key.
@@ -134,6 +177,10 @@ pub struct DataGridState {
     /// Where the grid starts and how wide it is, and where its rows start, as last laid out. The
     /// difference of the two starts is how far the table is scrolled sideways: Rune does not say.
     pub(super) frame: [f32; 2],
+    /// The room of the boxes before the first column.
+    pub(super) lead: f32,
+    /// How high the details of rows are, as last laid out.
+    pub(super) tall: BTreeMap<Id, f32>,
     pub(super) rows_at: f32,
     pub(super) editing: Option<Editing>,
     pub(super) notice: Option<Notice>,
@@ -167,6 +214,15 @@ impl DataGridState {
             arranged,
             facets: RefCell::default(),
             plan: RowPlan::default(),
+            tree: false,
+            branches: Vec::new(),
+            closed: BTreeSet::new(),
+            opened: BTreeSet::new(),
+            opened_at: Vec::new(),
+            ticks: Ticks::default(),
+            block: Block::default(),
+            looks: Looks::default(),
+            revision: 0,
             lines: Vec::new(),
             places: BTreeMap::new(),
             there: BTreeMap::new(),
@@ -179,6 +235,8 @@ impl DataGridState {
             column: None,
             pressed: None,
             frame: [0.0; 2],
+            lead: 0.0,
+            tall: BTreeMap::new(),
             rows_at: 0.0,
             editing: None,
             notice: None,
@@ -205,6 +263,14 @@ impl DataGridState {
     pub fn provided_with(mut self, can: Capabilities) -> DataGridState {
         self.can = can;
         self.provided()
+    }
+
+    /// The rows stand below each other, as [`RowSource::parent`] says. The groups of the arrangement
+    /// are not used then. Without effect for a provider, whose rows are not all known.
+    #[must_use]
+    pub fn tree(mut self) -> DataGridState {
+        self.tree = true;
+        self
     }
 
     /// Takes over rows of a provider that keeps its own requests, such as
@@ -272,18 +338,23 @@ impl DataGridState {
     /// An error stays visible until the next call that succeeds.
     pub fn refresh(&mut self, source: &impl RowSource) -> Result<(), ModelError> {
         self.facets.borrow_mut().clear();
+        self.revision += 1;
         let planned = if self.provided {
             given(source, &self.columns, &self.config)
+        } else if self.tree {
+            plan_tree(source, &self.columns, &self.config).map(|tree| self.take_tree(tree))
         } else {
             plan(source, &self.columns, &self.config)
         };
         match planned {
             Ok(plan) if self.provided => {
                 self.take_given(plan, source);
+                self.measure_looks(source);
                 Ok(())
             }
             Ok(plan) => {
                 self.take(plan, source);
+                self.measure_looks(source);
                 Ok(())
             }
             Err(error) => {
@@ -293,13 +364,25 @@ impl DataGridState {
         }
     }
 
+    /// Keeps what stands below each row, and gives the rows as a plan.
+    fn take_tree(&mut self, tree: TreePlan) -> RowPlan {
+        let rows = tree.rows.iter();
+        let rows = rows.map(|r| PlanRow::Data { row: r.row }).collect();
+        self.branches = tree.rows;
+        RowPlan {
+            rows,
+            count: tree.count,
+            totals: tree.totals,
+        }
+    }
+
     /// The key of the line of a row. Groups have another prefix, so that no identity can collide.
-    fn row_key(&self, id: &Id) -> String {
+    pub(super) fn row_key(&self, id: &Id) -> String {
         format!("r/{}/{id}", self.left.get(id).copied().unwrap_or(0))
     }
 
     /// The row of a key, if the key is still valid.
-    fn row_of(&self, key: &str) -> Option<Id> {
+    pub(super) fn row_of(&self, key: &str) -> Option<Id> {
         let (_, id) = key.strip_prefix("r/")?.split_once('/')?;
         let id = Id::new(id);
         (self.row_key(&id) == key).then_some(id)
@@ -318,16 +401,46 @@ impl DataGridState {
         self.places.clear();
         self.there.clear();
         for row in source.loaded_positions() {
-            let id = source.id(row).clone();
-            self.places.insert(id.clone(), row);
-            self.there.insert(row, id);
+            self.there.insert(row, source.id(row).clone());
         }
+        self.place_given();
         let open = self.editing.as_ref();
         if open.is_some_and(|e| !self.places.contains_key(&e.row)) {
             self.editing = None;
         }
         self.keep_row(source);
         self.reported = self.selection().into_iter().collect();
+    }
+
+    /// Finds the lines of the rows of a provider that are there: the details of a row take one more.
+    fn place_given(&mut self) {
+        let opened = self.there.iter().filter(|(_, id)| self.opened.contains(id));
+        self.opened_at = opened.map(|(row, _)| *row).collect();
+        let mut before = 0;
+        for (row, id) in &self.there {
+            self.places.insert(id.clone(), row + before);
+            before += usize::from(self.opened.contains(id));
+        }
+    }
+
+    /// The row of a provider at a line, and whether the line holds its details.
+    fn given_at(&self, line: usize) -> (usize, bool) {
+        // The details of the n-th opened row stand n + 1 lines after its position.
+        let mut before = 0;
+        let mut after = self.opened_at.len();
+        while before < after {
+            let middle = usize::midpoint(before, after);
+            if self.opened_at[middle] + middle < line {
+                before = middle + 1;
+            } else {
+                after = middle;
+            }
+        }
+        let row = line - before;
+        match before.checked_sub(1).map(|n| self.opened_at[n]) {
+            Some(opened) if opened + before == line => (opened, true),
+            _ => (row, false),
+        }
     }
 
     fn take(&mut self, plan: RowPlan, source: &impl RowSource) {
@@ -346,6 +459,8 @@ impl DataGridState {
         {
             self.editing = None;
         }
+        self.opened.retain(|id| existing.contains(id));
+        self.ticks.keep(|id| existing.contains(id));
         for id in gone {
             *self.left.entry(id).or_default() += 1;
         }
@@ -380,17 +495,34 @@ impl DataGridState {
         self.places.clear();
         self.lines = Vec::with_capacity(self.plan.rows.len());
         let mut inside = 0;
-        for at in shown(&self.plan, &self.folded) {
+        for at in self.shown_lines(source) {
             let line = match &self.plan.rows[at] {
                 PlanRow::Data { row } => {
                     let id = source.id(*row);
                     self.places.insert(id.clone(), self.lines.len());
-                    let key = self.row_key(id);
-                    Line {
+                    let branch = self.branches.get(at);
+                    let depth = branch.map_or(inside, |b| u32::try_from(b.depth).unwrap_or(0));
+                    let folds = branch.is_some_and(|b| b.below > 0 && !b.context);
+                    let line = Line {
                         at,
-                        depth: inside,
-                        open: None,
-                        key,
+                        depth,
+                        open: folds.then(|| !self.closed.contains(id)),
+                        detail: false,
+                        key: self.row_key(id),
+                    };
+                    // A row with rows below it has no details: its sign opens the rows.
+                    if folds || !self.opened.contains(id) {
+                        line
+                    } else {
+                        let key = format!("d/{id}");
+                        self.lines.push(line);
+                        Line {
+                            at,
+                            depth,
+                            open: None,
+                            detail: true,
+                            key,
+                        }
                     }
                 }
                 PlanRow::Group { .. } => {
@@ -401,12 +533,93 @@ impl DataGridState {
                         at,
                         depth,
                         open: Some(open),
+                        detail: false,
                         key: format!("g/{number}"),
                     }
                 }
             };
             self.lines.push(line);
         }
+    }
+
+    /// The positions in the plan that are not folded away.
+    fn shown_lines(&self, source: &impl RowSource) -> Vec<usize> {
+        if !self.tree || self.provided {
+            return shown(&self.plan, &self.folded);
+        }
+        shown_rows(&self.branches, source, &self.closed)
+    }
+
+    /// The rows whose rows below them are hidden.
+    pub fn closed_rows(&self) -> Vec<Id> {
+        self.closed.iter().cloned().collect()
+    }
+
+    /// Hides the rows below these and shows all others; [`DataGridState::refresh`] applies it.
+    pub fn set_closed_rows(&mut self, rows: impl IntoIterator<Item = Id>) {
+        self.closed = rows.into_iter().collect();
+    }
+
+    /// The rows whose details are open.
+    pub fn opened_details(&self) -> Vec<Id> {
+        self.opened.iter().cloned().collect()
+    }
+
+    /// Opens the details of these rows and closes all others; [`DataGridState::refresh`] applies it.
+    pub fn set_opened_details(&mut self, rows: impl IntoIterator<Item = Id>) {
+        self.opened = rows.into_iter().collect();
+    }
+
+    /// Opens or closes the details of a row. Whether that changed anything.
+    pub(super) fn show_details(&mut self, source: &impl RowSource, row: &Id, open: bool) -> bool {
+        let known = self.places.contains_key(row) && self.branch_open(row).is_none();
+        let changed = if open {
+            known && self.opened.insert(row.clone())
+        } else {
+            self.opened.remove(row)
+        };
+        if changed && self.provided {
+            self.place_given();
+        } else if changed {
+            self.lay_out(source);
+        }
+        changed
+    }
+
+    /// Whether the rows below a row are shown; `None` for a row without any.
+    pub(super) fn branch_open(&self, row: &Id) -> Option<bool> {
+        if !self.tree {
+            return None;
+        }
+        self.lines.get(*self.places.get(row)?)?.open
+    }
+
+    /// Whether rows stand below each other.
+    pub(super) fn is_tree(&self) -> bool {
+        self.tree && !self.provided
+    }
+
+    /// The row whose details this line holds.
+    pub(super) fn detail_at(&self, line: usize) -> Option<&Id> {
+        if self.provided {
+            let (row, detail) = self.given_at(line);
+            return self.there.get(&row).filter(|_| detail);
+        }
+        let before = self.lines.get(line).filter(|l| l.detail)?;
+        let key = &before.key;
+        self.places
+            .get_key_value(&Id::new(key.strip_prefix("d/")?))
+            .map(|(id, _)| id)
+    }
+
+    /// What stands below the row at a line, for a table whose rows stand below each other.
+    pub(super) fn branch(&self, line: usize) -> Option<&TreeRow> {
+        self.branches.get(self.lines.get(line)?.at)
+    }
+
+    /// The line of a row.
+    pub(super) fn line_of(&self, row: &Id) -> Option<usize> {
+        self.places.get(row).copied()
     }
 
     /// The groups that are folded, in order.
@@ -418,6 +631,21 @@ impl DataGridState {
     /// group is not there now is kept for when it comes.
     pub fn set_collapsed(&mut self, groups: impl IntoIterator<Item = GroupPath>) {
         self.folded = groups.into_iter().collect();
+    }
+
+    /// Opens or closes the rows below a row. Whether that changed anything.
+    pub(super) fn close_row(&mut self, source: &impl RowSource, row: &Id, open: bool) -> bool {
+        if self.branch_open(row).is_none_or(|now| now == open) {
+            return false;
+        }
+        if open {
+            self.closed.remove(row);
+        } else {
+            self.closed.insert(row.clone());
+        }
+        self.lay_out(source);
+        self.leave_hidden(source);
+        true
     }
 
     /// Folds or opens the group of the line with this key. Whether that changed anything.
@@ -438,7 +666,12 @@ impl DataGridState {
             return false;
         }
         self.lay_out(source);
-        // Nothing may act on a row that is folded away.
+        self.leave_hidden(source);
+        true
+    }
+
+    /// Nothing may act on a row that is folded away.
+    fn leave_hidden(&mut self, source: &impl RowSource) {
         let hidden = |id: &Id| !self.places.contains_key(id);
         if self.cursor_row().is_some_and(|id| hidden(&id)) {
             self.table.clear_cursor();
@@ -448,15 +681,13 @@ impl DataGridState {
             self.editing = None;
         }
         self.keep_row(source);
-        true
     }
 
     /// Whether the line with this key is a group, and then whether it is open.
     pub(super) fn group_open(&self, key: &str) -> Option<bool> {
-        self.lines
-            .iter()
-            .find(|l| l.key == key)
-            .and_then(|l| l.open)
+        let group = key.strip_prefix("g/").is_some();
+        let mut lines = self.lines.iter().filter(|_| group);
+        lines.find(|l| l.key == key).and_then(|l| l.open)
     }
 
     /// Whether the table has groups.
@@ -467,7 +698,7 @@ impl DataGridState {
     /// How many lines the table shows.
     pub(super) fn line_count(&self) -> usize {
         if self.provided {
-            self.plan.count
+            self.plan.count + self.opened_at.len()
         } else {
             self.lines.len()
         }
@@ -481,10 +712,11 @@ impl DataGridState {
     /// What the plan has at the shown line.
     pub(super) fn planned(&self, line: usize) -> Option<Cow<'_, PlanRow>> {
         if self.provided {
-            let row = Cow::Owned(PlanRow::Data { row: line });
-            return (line < self.plan.count).then_some(row);
+            let (row, detail) = self.given_at(line);
+            let known = !detail && row < self.plan.count;
+            return known.then_some(Cow::Owned(PlanRow::Data { row }));
         }
-        let line = self.lines.get(line)?;
+        let line = self.lines.get(line).filter(|l| !l.detail)?;
         self.plan.rows.get(line.at).map(Cow::Borrowed)
     }
 
@@ -518,6 +750,7 @@ impl DataGridState {
         }
         if !self.can.filter {
             config.filters.clear();
+            config.condition = ConditionGroup::default();
         }
         if !self.can.search {
             config.search.clear();
@@ -539,7 +772,7 @@ impl DataGridState {
     }
 
     /// Hands the arrangement to Rune's table, which draws it.
-    fn sync_table(&mut self) {
+    pub(super) fn sync_table(&mut self) {
         match self.config.sort.first() {
             Some(sort) => {
                 let direction = if sort.descending {
@@ -552,8 +785,9 @@ impl DataGridState {
             None => self.table.clear_sort(),
         }
         let views = self.views();
-        self.table
-            .set_column_order(views.iter().map(|v| v.id.as_str().to_owned()));
+        let boxes = self.ticks.on.then(|| BOXES.to_owned());
+        let order = views.iter().map(|v| v.id.as_str().to_owned());
+        self.table.set_column_order(boxes.into_iter().chain(order));
         for view in &views {
             self.table.set_column_width(view.id.as_str(), view.width);
             self.table
@@ -612,6 +846,9 @@ impl DataGridState {
     /// The identities of the selected rows in the order they are shown; rows that a filter hides or
     /// that are folded away come last.
     pub fn selection(&self) -> Vec<Id> {
+        if self.ticks.on {
+            return self.sorted(self.ticks.picked.iter().cloned().collect());
+        }
         self.in_order(self.table.selected())
     }
 
@@ -623,6 +860,9 @@ impl DataGridState {
             return false;
         }
         self.table.select(self.row_key(row));
+        if self.ticks.on {
+            self.ticks.only([row.clone()]);
+        }
         self.reported = self.selection().into_iter().collect();
         true
     }
@@ -630,6 +870,7 @@ impl DataGridState {
     /// Empties the selection and keeps the cursor; reports nothing, since the host did it.
     pub fn clear_selection(&mut self) {
         self.table.clear_selection();
+        self.ticks.only([]);
         self.reported.clear();
     }
 
@@ -650,7 +891,11 @@ impl DataGridState {
     }
 
     fn in_order<'k>(&self, keys: impl Iterator<Item = &'k str>) -> Vec<Id> {
-        let mut all: Vec<Id> = keys.filter_map(|key| self.row_of(key)).collect();
+        self.sorted(keys.filter_map(|key| self.row_of(key)).collect())
+    }
+
+    /// Rows in the order they are shown, those that are not shown last.
+    pub(super) fn sorted(&self, mut all: Vec<Id>) -> Vec<Id> {
         // The table keeps them in no order.
         let place = |id: &Id| self.places.get(id).copied().unwrap_or(usize::MAX);
         all.sort_unstable_by(|a, b| place(a).cmp(&place(b)).then_with(|| a.cmp(b)));
@@ -669,6 +914,11 @@ impl DataGridState {
     /// Reduces the selection to the line of the cursor, and empties it when it is that already
     /// or that line is not shown; `false` when there is nothing to reduce.
     pub(super) fn collapse_selection(&mut self) -> bool {
+        if self.ticks.on {
+            let any = !self.ticks.picked.is_empty();
+            self.ticks.only([]);
+            return any;
+        }
         let shown = self.table.cursor().is_some_and(|key| self.has_line(key));
         if shown {
             return match self.table.selected_len() {
@@ -702,15 +952,17 @@ impl DataGridState {
         Some((self.cursor_row()?, self.column.clone()?))
     }
 
-    fn cursor_row(&self) -> Option<Id> {
+    pub(super) fn cursor_row(&self) -> Option<Id> {
         self.row_of(self.table.cursor()?)
     }
 
     pub(super) fn line_key(&self, line: usize) -> Cow<'_, str> {
         if self.provided {
-            return match self.there.get(&line) {
+            let (row, detail) = self.given_at(line);
+            return match self.there.get(&row) {
+                Some(id) if detail => Cow::Owned(format!("d/{id}")),
                 Some(id) => Cow::Owned(self.row_key(id)),
-                None if line < self.plan.count => Cow::Owned(format!("u/{line}")),
+                None if row < self.plan.count => Cow::Owned(format!("u/{row}")),
                 None => Cow::Borrowed(""),
             };
         }
@@ -718,11 +970,16 @@ impl DataGridState {
     }
 
     /// The visible columns in order.
-    fn visible(&self) -> Vec<ColumnSpec> {
+    pub(super) fn visible(&self) -> Vec<ColumnSpec> {
         let views = self.arranged.iter().filter(|v| v.visible);
         views
             .filter_map(|v| self.column_spec(&v.id).cloned())
             .collect()
+    }
+
+    /// The first visible column.
+    pub(super) fn first_column(&self) -> Option<&Id> {
+        self.arranged.iter().find(|v| v.visible).map(|v| &v.id)
     }
 
     /// Whether the row is one of a provider that is not there.
@@ -795,7 +1052,7 @@ impl DataGridState {
     /// frozen ones, which are always in view.
     pub(super) fn reveal_column(&self, tx: &mut Tx) {
         let width = self.frame[1];
-        let (mut at, mut frozen) = (0.0_f32, 0.0_f32);
+        let (mut at, mut frozen) = (self.lead, self.lead);
         for view in self.arranged.iter().filter(|v| v.visible) {
             if Some(&view.id) == self.column.as_ref() {
                 if !view.frozen && width > 0.0 {
@@ -812,6 +1069,63 @@ impl DataGridState {
             if view.frozen {
                 frozen += view.width;
             }
+        }
+    }
+
+    /// Whether a sideways key belongs to the row and not to its cells: in the first column it opens and
+    /// closes the rows below a row and goes from a row to the one above it.
+    pub(super) fn folds_with(&self, right: bool) -> bool {
+        let first = self.column.is_none() || self.column.as_ref() == self.first_column();
+        if !self.is_tree() || !first {
+            return false;
+        }
+        let open = self.cursor_row().and_then(|row| self.branch_open(&row));
+        if right { open == Some(false) } else { true }
+    }
+
+    /// Moves the cursor over the details of a row, which are no stop of their own. `false` where none
+    /// are in the way.
+    pub(super) fn pass_details(&mut self, down: bool, tx: &mut Tx) -> bool {
+        let Some(line) = self.cursor_row().and_then(|row| self.line_of(&row)) else {
+            return false;
+        };
+        let step = |line: usize| {
+            if down {
+                Some(line + 1).filter(|next| *next < self.line_count())
+            } else {
+                line.checked_sub(1)
+            }
+        };
+        let next = step(line).filter(|next| self.detail_at(*next).is_some());
+        let Some(next) = next.map(step) else {
+            return false;
+        };
+        // Below the details of the last row is nothing.
+        if let Some(next) = next {
+            let key = self.line_key(next).into_owned();
+            self.table.reveal(key, tx);
+        }
+        true
+    }
+
+    /// Goes on to the cell below or beside, or back.
+    pub(super) fn next_cell(&mut self, sideways: bool, back: bool, tx: &mut Tx) {
+        if sideways {
+            self.step_column(!back);
+            self.reveal_column(tx);
+            return;
+        }
+        let line = self.cursor_row().and_then(|row| self.line_of(&row));
+        let Some(line) = line else { return };
+        let mut lines: Box<dyn Iterator<Item = usize>> = if back {
+            Box::new((0..line).rev())
+        } else {
+            Box::new(line + 1..self.line_count())
+        };
+        let next = lines.find_map(|line| self.row_of(&self.line_key(line)));
+        if let Some(next) = next {
+            let key = self.row_key(&next);
+            self.table.reveal(key, tx);
         }
     }
 
@@ -867,7 +1181,13 @@ impl DataGridState {
 
     /// Opens the editor in the cell of the cursor, if its column can be edited: it has an editor, or
     /// is one of `own`, the columns with an editor of the host.
-    pub(super) fn open_editor(&mut self, source: &impl RowSource, own: &Editors) -> bool {
+    /// `typed` replaces the text of the cell.
+    pub(super) fn open_editor(
+        &mut self,
+        source: &impl RowSource,
+        own: &Editors,
+        typed: Option<&str>,
+    ) -> bool {
         let Some((row, column)) = self.cursor() else {
             return false;
         };
@@ -883,6 +1203,10 @@ impl DataGridState {
         let text = opened.to_string();
         let mut edit = TextEdit::new(text.clone());
         edit.set_selection(0, text.len());
+        if let Some(typed) = typed.filter(|_| !own.contains_key(&column)) {
+            edit = TextEdit::new(typed);
+            edit.set_selection(typed.len(), typed.len());
+        }
         self.notice = None;
         self.editing = Some(Editing {
             row,
@@ -909,7 +1233,7 @@ impl DataGridState {
     }
 
     /// The position in the source of a planned row.
-    fn source_row(&self, id: &Id) -> Option<usize> {
+    pub(super) fn source_row(&self, id: &Id) -> Option<usize> {
         match *self.planned(*self.places.get(id)?)? {
             PlanRow::Data { row } => Some(row),
             PlanRow::Group { .. } => None,
@@ -972,6 +1296,11 @@ impl DataGridState {
 
     /// The selected rows, or the row of the cursor, as tab-separated text.
     pub(super) fn copied(&self, source: &impl RowSource, options: WriteOptions) -> Option<String> {
+        if self.block.on {
+            let (rows, columns) = self.block_cells(source)?;
+            let columns: Vec<&Id> = columns.iter().map(|c| &c.id).collect();
+            return Some(copy(source, &rows, &columns, options));
+        }
         let mut lines: Vec<usize> = self
             .selection()
             .iter()
@@ -999,7 +1328,7 @@ impl DataGridState {
         limits: ReadLimits,
     ) -> Vec<CellChange> {
         self.notice = None;
-        let Some((row, column)) = self.cursor() else {
+        let Some((row, column)) = self.block_start().or_else(|| self.cursor()) else {
             return Vec::new();
         };
         let from = self.places.get(&row).copied().unwrap_or(usize::MAX);
@@ -1014,7 +1343,19 @@ impl DataGridState {
             .collect();
         let columns = self.visible();
         let columns: Vec<&ColumnSpec> = columns.iter().skip_while(|c| c.id != column).collect();
-        paste(source, &rows, &columns, text, limits).unwrap_or_else(|error| {
+        let changes = match self.block_size() {
+            Some(size) => paste_over(source, &rows, &columns, size, text, limits),
+            None => paste(source, &rows, &columns, text, limits),
+        };
+        self.proposed(changes)
+    }
+
+    /// The changes, or none and a notice that says why.
+    pub(super) fn proposed(
+        &mut self,
+        changes: Result<Vec<CellChange>, ModelError>,
+    ) -> Vec<CellChange> {
+        changes.unwrap_or_else(|error| {
             self.notice = Some(match error {
                 ModelError::LimitExceeded { .. } => Notice::Limit,
                 ModelError::InvalidNumber { .. } => Notice::Invalid,
@@ -1029,17 +1370,7 @@ impl DataGridState {
 fn arrange(columns: &[ColumnSpec], config: &ViewConfig) -> Vec<ColumnView> {
     #[cfg(test)]
     ARRANGED.with(|count| count.set(count.get() + 1));
-    let listed: BTreeSet<&Id> = config.columns.iter().map(|v| &v.id).collect();
-    let missing = columns.iter().filter(|c| !listed.contains(&c.id));
-    let missing = missing.map(|c| ColumnView {
-        id: c.id.clone(),
-        visible: true,
-        width: c.width,
-        frozen: false,
-    });
-    let mut all: Vec<ColumnView> = config.columns.iter().cloned().chain(missing).collect();
-    all.sort_by_key(|v| !v.frozen);
-    all
+    config.arranged(columns)
 }
 
 #[cfg(test)]

@@ -4,11 +4,11 @@ use std::cmp::Ordering;
 use std::fmt;
 use std::sync::Arc;
 
-use super::CellValue;
+use super::{CellValue, ConditionGroup};
 use crate::model::base::{Id, ModelError};
 
 /// The version of [`ViewConfig`] that this release writes.
-pub const SCHEMA_VERSION: u32 = 1;
+pub const SCHEMA_VERSION: u32 = 2;
 
 /// One column of the sort order.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -19,13 +19,18 @@ pub struct SortSpec {
     pub descending: bool,
 }
 
-/// What a filter accepts. A missing value passes only `Missing` and an `Is` that lists it.
+/// What a filter accepts. A missing value passes `Missing`, an `Is` that lists it and the opposites
+/// `IsNot` and `NotContains`.
 #[derive(Clone)]
 pub enum Filter {
     /// One of these values; numbers are equal whatever their scale.
     Is(Vec<CellValue>),
+    /// The exact opposite of [`Filter::Is`], so a missing value passes unless it is listed.
+    IsNot(Vec<CellValue>),
     /// The text of the value contains this text, without regard to case.
     Contains(String),
+    /// The exact opposite of [`Filter::Contains`], so a missing value passes.
+    NotContains(String),
     /// This value or a larger one of the same kind.
     AtLeast(CellValue),
     /// This value or a smaller one of the same kind.
@@ -41,8 +46,9 @@ pub enum Filter {
 impl PartialEq for Filter {
     fn eq(&self, other: &Filter) -> bool {
         match (self, other) {
-            (Filter::Is(a), Filter::Is(b)) => a == b,
-            (Filter::Contains(a), Filter::Contains(b)) => a == b,
+            (Filter::Is(a), Filter::Is(b)) | (Filter::IsNot(a), Filter::IsNot(b)) => a == b,
+            (Filter::Contains(a), Filter::Contains(b))
+            | (Filter::NotContains(a), Filter::NotContains(b)) => a == b,
             (Filter::AtLeast(a), Filter::AtLeast(b)) | (Filter::AtMost(a), Filter::AtMost(b)) => {
                 a == b
             }
@@ -57,7 +63,9 @@ impl fmt::Debug for Filter {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Filter::Is(v) => f.debug_tuple("Is").field(v).finish(),
+            Filter::IsNot(v) => f.debug_tuple("IsNot").field(v).finish(),
             Filter::Contains(v) => f.debug_tuple("Contains").field(v).finish(),
+            Filter::NotContains(v) => f.debug_tuple("NotContains").field(v).finish(),
             Filter::AtLeast(v) => f.debug_tuple("AtLeast").field(v).finish(),
             Filter::AtMost(v) => f.debug_tuple("AtMost").field(v).finish(),
             Filter::Missing => f.write_str("Missing"),
@@ -84,9 +92,12 @@ impl Filter {
         let within = |limit: &CellValue, wrong: Ordering| {
             !value.is_missing() && same_kind(value, limit) && value.compare(limit) != wrong
         };
+        let listed = |all: &[CellValue]| all.iter().any(|v| v.compare(value) == Ordering::Equal);
         match self {
-            Filter::Is(all) => all.iter().any(|v| v.compare(value) == Ordering::Equal),
+            Filter::Is(all) => listed(all),
+            Filter::IsNot(all) => !listed(all),
             Filter::Contains(text) => contains(value, &text.to_lowercase()),
+            Filter::NotContains(text) => !contains(value, &text.to_lowercase()),
             Filter::AtLeast(limit) => within(limit, Ordering::Less),
             Filter::AtMost(limit) => within(limit, Ordering::Greater),
             Filter::Missing => value.is_missing(),
@@ -127,6 +138,8 @@ pub struct ViewConfig {
     pub sort: Vec<SortSpec>,
     /// The filters, which all have to pass.
     pub filters: Vec<FilterSpec>,
+    /// Conditions joined by and and or, which have to hold besides the filters; empty for none.
+    pub condition: ConditionGroup,
     /// Text that a visible column has to contain; empty for none.
     pub search: String,
     /// The columns to group by, the outermost first.
@@ -144,6 +157,7 @@ impl Default for ViewConfig {
             schema_version: SCHEMA_VERSION,
             sort: Vec::new(),
             filters: Vec::new(),
+            condition: ConditionGroup::default(),
             search: String::new(),
             group: Vec::new(),
             columns: Vec::new(),
@@ -152,14 +166,15 @@ impl Default for ViewConfig {
 }
 
 impl ViewConfig {
-    /// Whether this release can use the arrangement, which may come from a file: the version is known
-    /// and each width is a number.
+    /// Whether this release can use the arrangement, which may come from a file: the version is known,
+    /// each width is a number and the condition is within its limits.
     pub fn check(&self) -> Result<(), ModelError> {
         if self.schema_version != SCHEMA_VERSION {
             return Err(ModelError::UnsupportedVersion {
                 version: self.schema_version,
             });
         }
+        self.condition.check()?;
         match self.columns.iter().position(|c| !c.width.is_finite()) {
             Some(index) => Err(ModelError::NonFinite { index }),
             None => Ok(()),
@@ -171,6 +186,30 @@ impl ViewConfig {
         let sorts = self.sort.iter().map(|s| &s.column);
         let filters = self.filters.iter().map(|f| &f.column);
         let views = self.columns.iter().map(|c| &c.id);
-        sorts.chain(filters).chain(&self.group).chain(views)
+        let tests = self.condition.tests().into_iter().map(|t| &t.column);
+        sorts
+            .chain(filters)
+            .chain(&self.group)
+            .chain(views)
+            .chain(tests)
+    }
+
+    /// Whether something keeps rows out: a filter, a condition or the search.
+    pub fn is_filtered(&self) -> bool {
+        !(self.filters.is_empty() && self.condition.is_empty() && self.search.is_empty())
+    }
+
+    /// The arrangement without what names a column that `known` does not have, such as one stored
+    /// before the host removed a column, and whether anything was left out.
+    #[must_use]
+    pub fn fitted(mut self, known: impl Fn(&Id) -> bool) -> (ViewConfig, bool) {
+        let before = self.clone();
+        self.sort.retain(|s| known(&s.column));
+        self.filters.retain(|f| known(&f.column));
+        self.group.retain(&known);
+        self.columns.retain(|c| known(&c.id));
+        self.condition = self.condition.fitted(&known);
+        let changed = self != before;
+        (self, changed)
     }
 }

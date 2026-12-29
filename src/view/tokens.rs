@@ -20,6 +20,8 @@ mod document;
 mod graph;
 #[cfg(feature = "data-grid")]
 mod grid;
+#[cfg(feature = "data-grid")]
+mod grid_formats;
 #[cfg(feature = "patterns")]
 mod patterns;
 #[cfg(any(
@@ -53,6 +55,8 @@ pub use document::DocumentTokens;
 pub use graph::GraphTokens;
 #[cfg(feature = "data-grid")]
 pub use grid::GridTokens;
+#[cfg(feature = "data-grid")]
+pub use grid_formats::GridFormatTokens;
 #[cfg(feature = "patterns")]
 pub use patterns::PatternTokens;
 #[cfg(any(

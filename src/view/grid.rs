@@ -5,12 +5,17 @@
 //! by pointer and keyboard, and group rows fold. [`PivotView`] and [`PivotFields`] show and arrange a
 //! pivot of the same rows (`pivot-tables`).
 
+mod block;
+mod chart;
 mod controls;
 mod failures;
 mod link;
+mod looks;
+mod painter;
 mod pivot;
 mod state;
 mod surface;
+mod ticks;
 mod totals;
 
 pub use controls::{ColumnManager, FilterBar};
@@ -18,6 +23,7 @@ pub use failures::LoadFailures;
 #[cfg(feature = "stories")]
 pub(in crate::view) use failures::story_failures;
 pub use link::CellEdit;
+pub use looks::{ColumnGroup, PINNED_ROWS};
 #[cfg(feature = "stories")]
 pub(in crate::view) use pivot::story as story_pivot;
 pub use pivot::{PivotEvent, PivotFields, PivotState, PivotTarget, PivotView};
