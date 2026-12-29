@@ -5,6 +5,7 @@ use rune_kit::Kit;
 
 use super::super::StatePanel;
 use super::view::Link;
+use crate::model::base::effort::bounded;
 use crate::model::base::{Id, Loadable};
 use crate::model::form::Version;
 use crate::view::messages::Messages;
@@ -52,12 +53,12 @@ impl<S: 'static> Link<S> {
 pub(super) fn version_row(kit: &Kit, messages: &Messages, version: &Version, chosen: bool) -> El {
     let layout = measures(kit);
     let quiet = |words: &str| {
-        text(words.to_owned())
+        text(bounded(words.to_owned()))
             .font(caption(kit))
             .color(kit.c.text_muted)
     };
     let mut lines = col().w_full().min_w(0.0).gap(layout.space.hairline).child(
-        text(version.time.clone())
+        text(bounded(version.time.clone()))
             .font(kit.ty.ui_medium)
             .color(kit.c.text_base)
             .single_line(),

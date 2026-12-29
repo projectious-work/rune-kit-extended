@@ -10,6 +10,7 @@ use super::restore;
 use super::state::{Alike, Restoring, Shown, VersionHistoryState};
 use super::view::Link;
 use crate::model::base::Loadable;
+use crate::model::base::effort::bounded;
 use crate::model::form::Version;
 use crate::view::messages::{Messages, fill};
 use crate::view::tokens::{caption, measures};
@@ -88,7 +89,7 @@ fn heading(version: &Version, kit: &Kit, messages: &Messages) -> El {
         .flatten()
         .map(String::as_str)
         .collect();
-    let title = text(title)
+    let title = text(bounded(title))
         .role("heading")
         .font(kit.ty.body_medium)
         .color(kit.c.text_base)
@@ -100,7 +101,7 @@ fn heading(version: &Version, kit: &Kit, messages: &Messages) -> El {
         .child(title);
     if !about.is_empty() {
         out = out.child(
-            text(about.join(" · "))
+            text(bounded(about.join(" · ")))
                 .font(caption(kit))
                 .color(kit.c.text_muted)
                 .wrap()

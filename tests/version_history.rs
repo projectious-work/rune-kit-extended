@@ -446,6 +446,25 @@ fn vj6_long_lists_and_texts_build_only_what_is_in_view() {
 }
 
 #[test]
+fn a_text_that_would_stop_the_text_engine_is_shown_in_part() {
+    let mut app = app();
+    let slow = "<-".repeat(60_000);
+    app.versions = Loadable::Ready(vec![
+        Version::new("3", slow.clone()).present(),
+        Version::new("2", "Monday")
+            .author(slow.clone())
+            .note(slow.clone()),
+    ]);
+    let request = app.state.choose(Id::new("2"));
+    let field = |value: &str| [RecordField::new("a", slow.clone(), value)];
+    let compared = VersionComparison::of_record(&field(&slow), &field("")).unwrap();
+    let _ = app.state.show(request, Loadable::Ready(compared));
+    // Without the guard one of these texts alone takes minutes.
+    let rt = run(app);
+    assert!(rt.find("h/field/a").is_some());
+}
+
+#[test]
 fn vhi051_separate_controls_stand_apart() {
     for (records, stacked) in [(false, false), (true, false), (false, true)] {
         let mut app = app();

@@ -6,6 +6,7 @@ use std::sync::Arc;
 use rune::{El, GrowthSpec, ScrollSpec, col, row, text};
 use rune_kit::Kit;
 
+use crate::model::base::effort::bounded;
 use crate::model::form::{ComparedField, FieldDifference};
 use crate::view::messages::{Messages, fill};
 use crate::view::tokens::{PatternTokens, caption, measures};
@@ -94,7 +95,7 @@ pub(super) fn field_row(kit: &Kit, messages: &Messages, field: &ComparedField) -
         } else {
             kit.c.text_base
         };
-        let words = text(or_none(value))
+        let words = text(bounded(or_none(value)))
             .font(kit.ty.body)
             .color(ink)
             .wrap()
@@ -109,7 +110,7 @@ pub(super) fn field_row(kit: &Kit, messages: &Messages, field: &ComparedField) -
     let label = col()
         .gap(layout.space.hairline)
         .child(
-            text(field.label.clone())
+            text(bounded(field.label.clone()))
                 .font(kit.ty.ui_medium)
                 .color(kit.c.text_base)
                 .wrap()
