@@ -13,6 +13,9 @@ use rune_kit_extended::view::editor::{
 };
 use rune_kit_extended::view::tokens::Design;
 
+#[path = "comments.rs"]
+pub mod comments;
+
 use super::{Gallery, layout, phone, space};
 
 const MARKDOWN: &str = "\
@@ -77,6 +80,7 @@ We show our work on **5 September**, from ten to four. Type / for a new block, o
 pub struct Editors {
     markdown: MarkdownEditorState,
     blocks: BlockEditorState,
+    pub(super) talk: comments::Talk,
     /// What the host says below the editor.
     said: String,
     picture: Image,
@@ -117,6 +121,7 @@ impl Editors {
         Editors {
             markdown,
             blocks,
+            talk: comments::Talk::new(),
             said: String::from("Nothing saved in this session."),
             picture: plan(),
             room: Cell::new(f32::MAX),
@@ -242,6 +247,7 @@ pub fn layers(state: &Gallery, k: &Kit) -> Vec<El> {
     match state.page() {
         super::Page::MarkdownEditor => drop(markdown(state, k, &mut layer)),
         super::Page::BlockEditor => drop(blocks(state, k, &mut layer)),
+        super::Page::Comments => drop(comments::page(state, k, &mut layer)),
         _ => {}
     }
     layer

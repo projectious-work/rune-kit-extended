@@ -25,7 +25,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use rune::{Cx, El, Env, Label, Runtime};
 use rune_kit_extended::rune_kit::Kit;
 use rune_kit_extended::view::messages::{
-    AssistantMessages, ChartMessages, DateStyle, EditorMessages, ExportMessages,
+    AssistantMessages, ChartMessages, CommentMessages, DateStyle, EditorMessages, ExportMessages,
     FileManagerMessages, GanttDetailMessages, GraphMessages, GridTexts, InputMessages, Locale,
     MapMessages, Messages, MobileMessages, NoticeMessages, OperationsMessages, PortfolioMessages,
     PrintMessages, ScheduleMessages, SpecialMessages, SwimlaneMessages, TourMessages,
@@ -84,6 +84,7 @@ fn tables() -> Vec<Table> {
         MobileMessages
         ChartMessages
         EditorMessages
+        CommentMessages
         ExportMessages
         GridTexts
         MapMessages
@@ -160,6 +161,7 @@ fn ger003_no_text_was_left_in_english() {
         "November",
         "Name",
         "Text",
+        "Block",
         "Code",
         "Link",
         "Ellipse",
@@ -300,6 +302,7 @@ fn ger010_each_component_shows_the_german_texts() {
         ("charts.sparkline.line", &["Line", "Area", "Bars"]),
         ("charts.special.gauge", &["Low", "Use of the hall"]),
         ("charts.special.violin", &["Cycle time"]),
+        ("editor.blocks.document", &["Part"]),
         ("graph.editor.nodes", &["Rows", "Open orders"]),
         ("graph.topology.states", &["Search"]),
         ("patterns.command-palette.list", &["Save"]),
@@ -307,7 +310,9 @@ fn ger010_each_component_shows_the_german_texts() {
         ("workbench.docking.tabs", &["Files", "Log", "Preview"]),
         (
             "workbench.ribbon.groups",
-            &["Commands", "Pages", "Start", "Size", "Copy", "Preview"],
+            &[
+                "Commands", "Pages", "Start", "Size", "Copy", "Preview", "Show",
+            ],
         ),
         ("charts.calendar.days", &["Orders per day"]),
         ("charts.financial.candles", &["Average of 3"]),

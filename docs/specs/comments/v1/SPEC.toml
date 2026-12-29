@@ -1,0 +1,44 @@
+slug = "comments"
+kind = "feature"
+version = 1
+status = "draft"
+basis = ["rune-kit-extended-architecture@v7"]
+roadmap = ["F-108"]
+
+[answers]
+figures = false
+options = false
+plan = false
+concept = true
+incident = false
+running = true
+architecture = "The comments are one more component inside the library."
+module = "They stand in the module for comments, which the architecture names."
+network = "The library opens no connection."
+data = "Nothing is stored; the comments stay with the host."
+process = true
+messages = "Only the host and the component talk to each other."
+code = false
+breaking = "The comments are new; the editors only gain functions."
+costs = false
+
+[[view]]
+kind = "screen"
+title = "A new comment about words of a document"
+caption = "The marked words on the left, the conversations on the right."
+alt = "A document with four marked places. Beside it a column with the choice Open, Resolved and All. On top stands a field with a new comment about the word What, with the buttons Cancel and Comment. Below it is a conversation of two people about 300 guests, with a button Resolve."
+file = "design/document.png"
+
+[[view]]
+kind = "screen"
+title = "Comments on a phone"
+caption = "The conversations stand below the document."
+alt = "A narrow window. Above, the document with a marked place that stands out; below, the comments with the conversation about it, open, with the buttons Edit and Delete below the comment of the user."
+file = "design/phone.png"
+
+[[view]]
+kind = "flow"
+title = "How a comment comes to its place"
+caption = "The application stores each comment; the editor keeps its place."
+alt = "The user selects words and presses Comment. The editor marks the words and the column asks for the comment. The application stores it. If that works the conversation shows. If it fails the column gives the reason, and the words stay in the field."
+file = "diagrams/new-comment.toml"

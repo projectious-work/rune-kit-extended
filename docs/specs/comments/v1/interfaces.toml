@@ -1,0 +1,38 @@
+# Interface catalog of comments (feature v1). All items are additive.
+catalog_version = 1
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v7/interfaces.toml"
+feature = "editors"
+
+[model_editor]
+place = "TextPlace { block: Option<BlockId>, cell: Option<(usize, usize)>, range: Range<usize>, quote: String }: new(text, range) -> Option<TextPlace>, within(BlockId, cell) -> TextPlace, is_lost() -> bool"
+
+[errors]
+codes = ["limit_exceeded"]
+
+[limits]
+comments = "CommentLimits { threads: 2_000, comments: 200, text_bytes: 10_000 }"
+
+[view_comments]
+thread = "CommentThread { id: Id, about: String, lost: bool, resolved: bool, comments: Vec<Comment> }"
+comment = "Comment { id: Id, author: String, when: String, text: String, edited: bool, own: bool }"
+filter = "CommentFilter::{Open, Resolved, All}, Default: Open"
+state = "CommentsState::new(key): set_threads(Vec<CommentThread>) -> Result<(), ModelError>, threads(), active() -> Option<&Id>, filter(), set_filter(CommentFilter), start(about, &mut Tx), is_starting(), show(&Id, &mut Tx) -> bool, done(RequestId) -> Applied, failed(RequestId, reason) -> Applied, set_limits(CommentLimits)"
+view = "Comments::new(state: fn(&S) -> &CommentsState, state_mut: fn(&mut S) -> &mut CommentsState): on_event(..), build(&S, &Kit) -> El"
+event = "CommentEvent::{Add { request, text }, Reply { request, thread, text }, Edit { request, thread, comment, text }, Delete { request, thread, comment }, Resolve { request, thread, resolved }, Opened(Id), Discarded}, non_exhaustive"
+badge = "CommentBadge::new(count: usize): on_press(..), build(&Kit) -> El"
+
+[view_editor]
+states = "MarkdownEditorState and BlockEditorState: selected_place() -> Option<TextPlace>, add_place(Id, TextPlace), remove_place(&Id), places() -> Vec<(Id, TextPlace)>, show_place(&Id, &mut Tx) -> bool"
+events = "MarkdownEditorEvent and BlockEditorEvent: CommentWanted(TextPlace), PlaceReached(Id)"
+views = "MarkdownEditor and BlockEditor: comment_button(bool)"
+
+[tokens]
+EditorTokens = "place, place_active: the ground behind the words of a place"
+
+[messages]
+CommentMessages = "a type of its own, read with kit.ext; every text of the comments"
+EditorMessages = "comment"
+
+[element_keys]
+comments = "<key>/filter, /scroll, /draft, /new, /new/{send, cancel}, /thread/<id>, /thread/<id>/{open, reply, reply/send, resolve}, /thread/<id>/comment/<id>, /thread/<id>/comment/<id>/{edit, delete, keep, gone, edit-field, edit-field/send, edit-field/cancel}"
+editors = "<key>/place/<id>; the button: <key>/tools/comment"

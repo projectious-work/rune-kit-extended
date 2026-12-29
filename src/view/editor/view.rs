@@ -10,8 +10,8 @@ use rune_kit::{Button, ButtonVariant, Kit, SegmentedControl};
 use super::foot::{Foot, Saving};
 use super::state::{EditorLayout, MarkdownEditorState};
 use super::{source, tools};
-use crate::model::base::RequestId;
-use crate::model::editor::TextChange;
+use crate::model::base::{Id, RequestId};
+use crate::model::editor::{TextChange, TextPlace};
 use crate::view::document::{DocumentEvent, DocumentView, LINK_SCHEMES, LinkTarget};
 use crate::view::messages::EditorMessages;
 use crate::view::patterns::StatePanel;
@@ -38,6 +38,10 @@ pub enum MarkdownEditorEvent {
     ImageWanted(RequestId),
     /// Pressed a link in the preview. Nothing opens by itself.
     Link(LinkTarget),
+    /// Wants to comment on the selected words.
+    CommentWanted(TextPlace),
+    /// Put the caret into the words of this comment.
+    PlaceReached(Id),
 }
 
 impl std::fmt::Debug for MarkdownEditorEvent {
@@ -55,6 +59,12 @@ impl std::fmt::Debug for MarkdownEditorEvent {
                 f.debug_tuple("ImageWanted").field(request).finish()
             }
             MarkdownEditorEvent::Link(_) => f.write_str("Link"),
+            MarkdownEditorEvent::CommentWanted(place) => {
+                f.debug_tuple("CommentWanted").field(place).finish()
+            }
+            MarkdownEditorEvent::PlaceReached(id) => {
+                f.debug_tuple("PlaceReached").field(id).finish()
+            }
         }
     }
 }
@@ -71,6 +81,8 @@ pub(super) struct Link<S> {
     pub(super) schemes: Rc<[String]>,
     /// A picture for a story: it shows every control, and none does anything.
     pub(super) still: bool,
+    /// Whether the user may comment.
+    pub(super) comments: bool,
 }
 
 impl<S> Clone for Link<S> {
@@ -81,6 +93,7 @@ impl<S> Clone for Link<S> {
             emit: self.emit.clone(),
             schemes: Rc::clone(&self.schemes),
             still: self.still,
+            comments: self.comments,
         }
     }
 }
@@ -123,6 +136,22 @@ impl<S: 'static> Link<S> {
             self.emit(s, MarkdownEditorEvent::Changed, tx);
         }
         true
+    }
+
+    /// The caret moved: the toolbar and the preview follow, and the host hears of a place.
+    pub(super) fn moved(&self, s: &mut S, tx: &mut Tx) {
+        let state = (self.state_mut)(s);
+        state.moved(tx);
+        if let Some(id) = state.reached() {
+            self.emit(s, MarkdownEditorEvent::PlaceReached(id), tx);
+        }
+    }
+
+    pub(super) fn comment(&self, s: &mut S, tx: &mut Tx) {
+        if let Some(place) = (self.state)(s).selected_place() {
+            (self.state_mut)(s).edit.focused = false;
+            self.emit(s, MarkdownEditorEvent::CommentWanted(place), tx);
+        }
     }
 
     /// Undoes, or does again.
@@ -205,6 +234,7 @@ impl<S: 'static> MarkdownEditor<S> {
                 emit: None,
                 schemes: LINK_SCHEMES.map(String::from).into(),
                 still: false,
+                comments: false,
             },
             stacked: false,
             save_button: true,
@@ -253,6 +283,13 @@ impl<S: 'static> MarkdownEditor<S> {
     /// Asks the host for the pictures of the preview. The host decides whether to load them.
     pub fn images(mut self, f: impl Fn(&str) -> Option<Image> + 'static) -> MarkdownEditor<S> {
         self.pictures = Some(Rc::new(f));
+        self
+    }
+
+    /// Whether the user may comment on words ([`MarkdownEditorEvent::CommentWanted`]); `false` by
+    /// default.
+    pub fn comment_button(mut self, on: bool) -> MarkdownEditor<S> {
+        self.link.comments = on;
         self
     }
 
