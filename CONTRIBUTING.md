@@ -59,7 +59,7 @@ another page fails the build.
 ./scripts/docs.sh build   # production build
 ```
 
-You need Hugo Extended, Go and Node.js. See the
+You need Hugo, Go and Node.js. See the
 [documentation site README](docs-site/README.md) for versions.
 
 ## Platform builds
@@ -188,15 +188,20 @@ Maintainers release from `main`, as the
 [branching standard](.standards/git-branching-and-releases.md#releases-and-tags) says:
 
 1. Run `cargo xtask check` and `cargo xtask platform`, and an audit of the
-   dependencies.
+   dependencies. For each known vulnerability, look up whether it is used in attacks;
+   those come first (`SSC-036`).
    A reviewer who did not write the change tests the surfaces that
    take outside data, such as documents, pasted text and stored files (`SCT-022`,
    `SCT-024`). No finding of medium severity or higher may stay open.
 2. On `release/vX.Y.Z`, change the version in `Cargo.toml`, the lock files and
    `compatibility.toml`, and turn `Unreleased` in the changelog into the release
-   notes. Name the first 12 characters of the Rune revision there.
-3. After the squash merge, tag that commit, and publish the GitHub release with a
-   software bill of materials and its checksum.
+   notes. Name the first 12 characters of the Rune revision there. The pull request
+   contains the title and the text of the GitHub release with the sections of
+   `DOC-061`, so that the approval covers them (`GIT-036`).
+3. After the squash merge, set the tag with `python3 .standards/standards.py
+   release-tag`, which checks the merged commit against the approved one (`GIT-077`).
+   Push it, and publish the GitHub release with the approved text, a software bill of
+   materials and its checksum.
 4. Publish the documentation site with `scripts/docs-deploy.sh`. Then set the
    statuses in `roadmap.yaml` in a pull request of their own.
 

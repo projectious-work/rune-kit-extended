@@ -44,22 +44,24 @@ pub struct ChartTokens {
     pub marker_size: f32,
 }
 
+/// The second to fifth series on a light background: orange, teal, violet and magenta, no color of a
+/// state (`TCS-020`). The first follows the accent of the `Kit`.
+const SERIES_LIGHT: [u32; 4] = [0x00d2_5d35, 0x0033_a192, 0x0062_44ab, 0x0097_0e62];
+/// The same on a dark background.
+const SERIES_DARK: [u32; 4] = [0x00d6_7529, 0x0018_aea2, 0x0089_4acf, 0x00a6_5570];
+
 impl KitExt for ChartTokens {
     fn derive(kit: &Kit) -> Self {
         let c = &kit.c;
+        let [second, third, fourth, fifth] =
+            if kit.dark { SERIES_DARK } else { SERIES_LIGHT }.map(Color::srgb);
         ChartTokens {
             background: c.bg_base,
             axis: c.icon_faint,
             // Half as strong as a border, so that grid lines stay clearly behind axes and data.
             grid_line: c.border_muted.alpha(c.border_muted.a * 0.5),
             label: c.text_muted,
-            series: [
-                c.text_accent,
-                c.warning.icon,
-                c.success.icon,
-                c.danger.icon,
-                c.info.icon,
-            ],
+            series: [c.text_accent, second, third, fourth, fifth],
             sequential_low: c.layer_03,
             sequential_high: c.bg_accent,
             diverging_low: c.danger.icon,

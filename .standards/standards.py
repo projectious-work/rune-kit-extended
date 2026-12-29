@@ -39,11 +39,16 @@ Usage inside a consumer repository:
                                             # settings in force
     python3 .standards/standards.py impact <rule ID> [--json]
                                             # what cites a rule
+    python3 .standards/standards.py change-review --base <ref> [--check <record>]
+                                            # files of a change and their review
     python3 .standards/standards.py model-charts [--check]
                                             # draw docs/models/ from models.toml
     python3 .standards/standards.py spec-page <slug>@v<N>... [--findings <file>]
-            [--translation <slug>@v<N>:<language>=<file>]... > review.html
+            [--translation <slug>@v<N>:<language>=<file>]... [--hosted] > review.html
                                             # HTML page for an approval
+    python3 .standards/standards.py release-tag <version> --approved <commit>
+        --approver <name> --channel <text> [--metadata <file>]... [--sign] [--check]
+                                            # check a merged release and tag it
 
 Every command accepts -h/--help; --version prints the bundle version; `--`
 ends option parsing. Exit codes: 0 success, 1 check failures or operational
@@ -99,12 +104,30 @@ nothing.
 `model-charts`, here and in a consumer repository, draws the Pareto charts and
 the matrix of `models.toml` to `docs/models/`; `--check` only compares.
 
+`change-review`, here and in a consumer repository, prints the empty review record
+of the commits between `<ref>` and HEAD: one entry for each changed file. The
+reviewer fills it in; `--check` fails until each file is reviewed, or skipped with a
+reason. It writes nothing and does not judge the change. Uncommitted work is not
+part of it.
+
+`release-tag`, here and in a consumer repository, finds the merged commit
+`chore(release): <version>` on `main` or an `lts/*` line, checks it, and sets the
+annotated tag in this clone. `--approved` is the commit the person approved, that
+is, the head of the release branch; its tree must equal the release. `--approver`
+and `--channel` say who approved and where; both stand in the tag, which becomes
+public with the repository. `--metadata` names a further file that holds the
+version. `--sign` signs the tag with the key of git, and `--check` sets no tag. The
+command contacts no server: run `git fetch origin --tags` before, and push the tag
+after.
+
 Never edit `.standards/` or the generated views by hand: change the standard
 upstream, release it, and install the new version.
 """
 import base64, contextlib, datetime, difflib, graphlib, hashlib, html, importlib, io, json, math, os, re, shutil, subprocess, sys, unicodedata
 from collections import Counter
+from decimal import Decimal
 from fractions import Fraction
+from html.parser import HTMLParser
 from itertools import groupby
 from itertools import zip_longest
 from pathlib import Path
@@ -175,9 +198,12 @@ usage (standards repository):
   standards.py check-specs [--base <ref>]
   standards.py config [<key>] [--explain] [--json]
   standards.py impact <rule ID> [--json]
+  standards.py change-review --base <ref> [--check <record>]
   standards.py spec-page <slug>@v<N>... [--findings <file>]
-                         [--translation <slug>@v<N>:<language>=<file>]...
+                         [--translation <slug>@v<N>:<language>=<file>]... [--hosted]
   standards.py model-charts [--check]
+  standards.py release-tag <version> --approved <commit> --approver <name>
+                           --channel <text> [--metadata <file>]... [--sign] [--check]
   standards.py new-standard --file <name> --prefix <PFX> --kind <kind> --title <text>
                             [--skill <name> | --on-demand <skill>]
   standards.py new-bundle <dir> --name <slug> --owner <text>
@@ -188,8 +214,11 @@ usage (consumer repository, as .standards/standards.py):
   standards.py check | sync | check-specs [--base <ref>] |
                config [<key>] [--explain] [--json] |
                impact <rule ID> [--json] | model-charts [--check] |
+               change-review --base <ref> [--check <record>] |
                spec-page <slug>@v<N>... [--findings <file>]
-                         [--translation <slug>@v<N>:<language>=<file>]...
+                         [--translation <slug>@v<N>:<language>=<file>]... [--hosted] |
+               release-tag <version> --approved <commit> --approver <name>
+                           --channel <text> [--metadata <file>]... [--sign] [--check]
 options: -h, --help   show this help; --version   print the bundle version"""
 
 EXAMPLES_SOURCE = """\
@@ -268,37 +297,57 @@ def shown(value):
     return value.encode("unicode_escape").decode("ascii")
 
 
+def printed(value):
+    """A value on a line of its own in an output: unchanged where it is printable."""
+    return value if value.isprintable() else shown(value)
+
+
 # ---------- foundation/git: The only place that starts a process: git ----------
 
 GIT_TIMEOUT = 300
 
 
-def git(repo, *args, stdin=None, strip=True):
+def git(repo, *args, stdin=None, strip=True, exact=None):
     """Run git with an argument list; return stdout, or None on failure.
     Output is decoded as UTF-8 whatever the locale; undecodable bytes are
-    kept as surrogate escapes so paths still round-trip."""
-    env = {**os.environ, "GIT_OPTIONAL_LOCKS": "0", "GIT_TERMINAL_PROMPT": "0"}
+    kept as surrogate escapes so paths still round-trip. `exact` is for
+    git_exact: a further environment; the finished process is returned, in bytes."""
+    env = {**os.environ, "GIT_OPTIONAL_LOCKS": "0", "GIT_TERMINAL_PROMPT": "0",
+           **(exact or {})}
     for var in ("GIT_DIR", "GIT_WORK_TREE", "GIT_OBJECT_DIRECTORY",
                 "GIT_COMMON_DIR"):
         # git -C <repo> would resolve a relative path against <repo>.
         if env.get(var) and not os.path.isabs(env[var]):
             env[var] = os.path.abspath(env[var])
+    text = {} if exact else {"encoding": "utf-8", "errors": "surrogateescape"}
     try:
         r = subprocess.run(["git", "-C", str(repo), "-c", "core.quotepath=off",
                             *args], input=stdin, capture_output=True,
-                           encoding="utf-8", errors="surrogateescape",
                            timeout=GIT_TIMEOUT, stdin=None if stdin is not None
                            else subprocess.DEVNULL,
-                           env=env)
+                           env=env, **text)
     except FileNotFoundError:
         fail("git is required but was not found; install git and rerun")
     except subprocess.TimeoutExpired:
         fail(f"git {args[0]} in {repo} timed out after {GIT_TIMEOUT} s; fix: "
              "check the repository (for example a lock or a slow filesystem) "
              "and rerun")
+    if exact:
+        return r
     if r.returncode != 0:
         return None
     return r.stdout.strip() if strip else r.stdout
+
+
+def git_exact(repo, *args):
+    """(stdout or None, stderr) of git on exactly what the commits hold: every byte
+    of a path, a carriage return included, without local replacements and grafts, and
+    without fetching what a partial clone lacks."""
+    r = git(repo, *args, exact={
+        "GIT_NO_REPLACE_OBJECTS": "1", "GIT_GRAFT_FILE": os.devnull,
+        "GIT_ALLOW_PROTOCOL": "", "GIT_NO_LAZY_FETCH": "1", "LC_ALL": "C"})
+    out, err = (raw.decode("utf-8", "surrogateescape") for raw in (r.stdout, r.stderr))
+    return out if r.returncode == 0 else None, err
 
 
 # ---------- foundation/names: Names and paths that several modules share ----------
@@ -815,6 +864,383 @@ def lint_manifest(bundle, m, extra_files=()):
                             f"on-demand list ({', '.join(skills)}); fix: keep "
                             "it in one")
     return problems, warnings
+
+
+# ---------- changes/record: The review record of a change: its empty form and its check ----------
+
+FILE_STATES = ("open", "reviewed", "skipped")
+FINDING_STATES = ("open", "fixed", "accepted", "refuted")
+SEVERITIES = ("critical", "high", "medium", "low", "info")
+FIELDS = {  # table: {key: (type, required)}
+    "file": {"path": (str, True), "change": (str, True), "state": (str, True),
+             "reason": (str, False)},
+    "finding": {"file": (str, True), "case": (str, True), "severity": (str, True),
+                "state": (str, True), "reason": (str, False), "line": (int, False)},
+    "question": {"file": (str, True), "text": (str, True), "line": (int, False)},
+    "behavior": {"file": (str, True), "before": (str, True), "after": (str, True),
+                 "intended": (bool, True)},
+}
+NOTES = ("finding", "question", "behavior")
+TYPES = {str: "a text", bool: "true or false", int: "a number from 1"}
+COMMIT = re.compile(r"[0-9a-f]{40}(?:[0-9a-f]{24})?")
+MAX_LINE = 10**9
+ENCODED = "bytes:"   # start of a path in percent encoding
+HELP = """\
+# Review record. Give each file the state "reviewed", or "skipped" with a reason.
+# Add each finding, question, and changed behavior as a table of its own:
+#
+# [[finding]]
+# file = "path"
+# case = "which input or state leads to which wrong result"
+# severity = "critical, high, medium, low, or info"
+# state = "open, fixed, accepted, or refuted"
+# reason = "needed for accepted and refuted"
+# line = 1   # optional
+#
+# [[question]]   # a doubt without a concrete case
+# file = "path"
+# text = "what you could not settle"
+#
+# [[behavior]]
+# file = "path"
+# before = "what users or callers saw"
+# after = "what they see now"
+# intended = true
+"""
+
+
+def toml_string(text):
+    """A TOML basic string. JSON escapes are valid there; other characters that a
+    terminal would not show as they are get one too."""
+    quoted = json.dumps(text, ensure_ascii=False)
+    return "".join(c if c.isprintable() else f"\\U{ord(c):08X}" for c in quoted)
+
+
+def percent_encoded(raw):
+    return re.sub(rb"[^A-Za-z0-9_.~/-]", lambda m: b"%%%02X" % m.group()[0],
+                  raw).decode("ascii")
+
+
+def record_path(path):
+    """The path as the record holds it. A name that is not UTF-8 stands in
+    percent encoding after `bytes:`, and so does one that begins like that."""
+    raw = path.encode("utf-8", "surrogateescape")
+    try:
+        raw.decode("utf-8")
+    except UnicodeDecodeError:
+        return ENCODED + percent_encoded(raw)
+    return ENCODED + percent_encoded(raw) if path.startswith(ENCODED) else path
+
+
+def empty_record(base, head, files):
+    """The record of a change before the review, as TOML."""
+    tables = [f"\n[[file]]\npath = {toml_string(path)}\nchange = \"{change}\"\n"
+              'state = "open"\n' for path, change in files.items()]
+    return f'{HELP}\nbase = "{base}"\nhead = "{head}"\n' + "".join(tables)
+
+
+def has_type(value, kind):
+    if kind is int:
+        return type(value) is int and 1 <= value <= MAX_LINE
+    return isinstance(value, kind)
+
+
+def is_commit(value):
+    return isinstance(value, str) and COMMIT.fullmatch(value) is not None
+
+
+def check_form(record):
+    """(findings about keys and types, {table: its entries without such a finding})."""
+    problems = [f"unknown key {shown(key)}; fix: remove it"
+                for key in record if key not in ("base", "head", *FIELDS)]
+    problems += [f"{key} is not a commit ID; fix: start from a new empty record"
+                 for key in ("base", "head") if not is_commit(record.get(key))]
+    sound = {}
+    for table, fields in FIELDS.items():
+        entries, sound[table] = record.get(table, []), []
+        if not isinstance(entries, list) or not all(isinstance(e, dict) for e in entries):
+            problems.append(f"{table} is not a list of tables; fix: write [[{table}]]")
+            continue
+        for n, entry in enumerate(entries, 1):
+            found = check_entry(f"{table} {n}", entry, fields)
+            problems += found
+            if not found:
+                sound[table].append((n, entry))
+    return problems, sound
+
+
+def check_entry(where, entry, fields):
+    problems = [f"{where}: unknown key {shown(key)}; fix: remove it"
+                for key in entry if key not in fields]
+    for key, (kind, required) in fields.items():
+        value = entry.get(key)
+        if value is None and not required:
+            continue
+        if not has_type(value, kind):
+            problems.append(f"{where}: {key} is missing or not {TYPES[kind]}; fix: "
+                            "correct it")
+        elif kind is str and required and not value.strip():
+            problems.append(f"{where}: {key} is empty; fix: fill it in")
+    return problems
+
+
+def allowed_value(where, key, value, allowed):
+    return [] if value in allowed else [
+        f"{where}: {key} is {shown(value)}; fix: use {', '.join(allowed)}"]
+
+
+def needs_reason(where, entry, states):
+    if entry["state"] in states and not entry.get("reason", "").strip():
+        return [f"{where}: {entry['state']} without a reason; fix: add reason"]
+    return []
+
+
+def named_paths(record):
+    """Paths of all entries, those with a wrong form included: such a file already has
+    a finding and is not reported as missing too."""
+    entries = record.get("file", [])
+    return {e["path"] for e in (entries if isinstance(entries, list) else [])
+            if isinstance(e, dict) and isinstance(e.get("path"), str)}
+
+
+def check_files(record, sound, files):
+    """Findings about the list of files: complete, once each, and none open."""
+    problems, seen = [], set()
+    for _, entry in sound:
+        path = entry["path"]
+        where = shown(path)
+        if path in seen:
+            problems.append(f"{where}: listed twice; fix: keep one entry")
+            continue
+        seen.add(path)
+        if path not in files:
+            problems.append(f"{where}: not part of the change; fix: remove the entry")
+            continue
+        if entry["change"] != files[path]:
+            problems.append(f"{where}: the file is {files[path]}, not "
+                            f"{shown(entry['change'])}; fix: correct change")
+        problems += allowed_value(where, "state", entry["state"], FILE_STATES)
+        if entry["state"] == "open":
+            problems.append(f"{where}: not reviewed; fix: review it, or skip it with a reason")
+        problems += needs_reason(where, entry, ("skipped",))
+    named = named_paths(record)
+    problems += [f"{shown(path)}: missing in the record; fix: add the file and review it"
+                 for path in files if path not in named]
+    if sound and all(entry["state"] == "skipped" for _, entry in sound):
+        problems.append("every file is skipped; fix: review at least one")
+    return problems
+
+
+def check_notes(sound, known):
+    """Findings about the entries of the tables `finding`, `question`, `behavior`."""
+    problems = []
+    for table in NOTES:
+        for n, entry in sound[table]:
+            where = f"{table} {n}"
+            if entry["file"] not in known:
+                problems.append(f"{where}: {shown(entry['file'])} is not a file of the "
+                                "repository; fix: correct file")
+            if table == "finding":
+                problems += allowed_value(where, "severity", entry["severity"], SEVERITIES)
+                problems += allowed_value(where, "state", entry["state"], FINDING_STATES)
+                problems += needs_reason(where, entry, ("accepted", "refuted"))
+    return problems
+
+
+# ---------- foundation/options: Options with values, for the commands that take several ----------
+
+def parse_options(cmd, rest, valued, flags=(), repeated=()):
+    """Split arguments into ({--option: value}, operands). A value is the
+    next argument, whatever it looks like, or follows `=`. A flag has the
+    value True; a repeated option has the list of its values."""
+    opts, operands, i = {}, [], 0
+    while i < len(rest):
+        a = rest[i]
+        if a.startswith("-") and a != "-":
+            name, eq, value = a.partition("=")
+            if name in flags and not eq and name not in opts:
+                opts[name] = True
+                i += 1
+                continue
+            if name not in (*valued, *repeated, *flags) or (name in flags and eq):
+                usage_error(f"{cmd}: unknown option {shown(name)}")
+            if name in opts and name not in repeated:
+                usage_error(f"{cmd}: {name} given twice")
+            if not eq:
+                i += 1
+                if i >= len(rest):
+                    usage_error(f"{cmd}: {name} needs a value")
+                value = rest[i]
+            if name in repeated:
+                opts.setdefault(name, []).append(value)
+            else:
+                opts[name] = value
+        else:
+            operands.append(a)
+        i += 1
+    return opts, operands
+
+
+# ---------- changes/command: The command change-review ----------
+
+CHANGE_KINDS = {"A": "added", "M": "modified", "D": "deleted", "T": "type changed"}
+RECORD_BYTES = 50_000_000
+LACKS_OBJECTS = ("change-review: this clone does not hold all files of the two commits; "
+                 "fix: use a full clone, or fetch what is missing")
+
+
+def commit_of(repo, ref):
+    """Commit ID of a name, or None. A name with two meanings is an error: git would
+    silently take one of them, and the list could be too short. HEAD always has one."""
+    out, err = git_exact(repo, "-c", "core.warnAmbiguousRefs=true", "rev-parse",
+                         "--verify", "--end-of-options", f"{ref}^{{commit}}")
+    if ref != "HEAD" and "is ambiguous" in err:
+        fail(f"change-review: {shown(ref)} has more than one meaning in this clone; fix: "
+             "give the full name, for example refs/heads/main")
+    return out.strip() if out and is_commit(out.strip()) else None
+
+
+def commits(repo, ref):
+    """(merge base, head): what the change is compared with, and its last commit."""
+    if git_exact(repo, "rev-parse", "--git-dir")[0] is None:
+        fail(f"change-review: {repo} is not a git repository; fix: run the command in one")
+    head, other = commit_of(repo, "HEAD"), commit_of(repo, ref)
+    if head is None or other is None:
+        missing = "HEAD" if head is None else shown(ref)
+        fail(f"change-review: {missing} names no commit; fix: name a branch or commit "
+             "of this clone, or fetch it first")
+    base, err = git_exact(repo, "merge-base", other, head)
+    if re.search(r"^(?:error|fatal):", err, re.M):   # hints do not count
+        fail(LACKS_OBJECTS)
+    if not base:
+        fail(f"change-review: {shown(ref)} and HEAD have no common commit; fix: name the "
+             "branch that the change goes to; in a shallow clone, fetch its history")
+    return base.strip(), head
+
+
+def change_files(repo, base, head):
+    """{path as in the record: kind of change}, sorted. A renamed file is one deleted
+    and one added."""
+    out = git_exact(repo, "diff-tree", "-r", "-z", "--no-renames", "--name-status",
+                    "--ignore-submodules=none", base, head)[0]
+    if out is None:
+        fail(LACKS_OBJECTS)
+    parts = out.split("\0")[:-1]
+    if not parts:
+        fail("change-review: HEAD changes no file; fix: commit the change, or name the "
+             "branch it goes to with --base")
+    if len(set(parts[1::2])) < len(parts) // 2:
+        fail("change-review: git lists a file twice, so a commit is damaged; fix: run git "
+             "fsck")
+    return dict(sorted((record_path(path), CHANGE_KINDS[kind])
+                       for kind, path in zip(parts[::2], parts[1::2])))
+
+
+def read_record(name):
+    try:
+        size = Path(name).stat().st_size if Path(name).is_file() else None
+        raw = Path(name).read_bytes() if size is not None and size <= RECORD_BYTES else b""
+    except (OSError, ValueError):   # no right to read it, or no possible file name
+        size = None
+    if size is None:
+        fail(f"change-review: {shown(name)} is not a file; fix: name the review record")
+    if size > RECORD_BYTES:
+        fail(f"change-review: {shown(name)} is over {RECORD_BYTES} bytes; fix: shorten "
+             "its texts")
+    try:
+        return load_toml(raw.decode("utf-8"))
+    except ValueError as e:
+        fail(f"change-review: {shown(name)} is not valid TOML: {e}; fix: correct it")
+
+
+def known_files(repo, head, files):
+    """The changed files and every other file of the last commit: a finding can
+    lie in a caller that the change does not touch."""
+    out = git_exact(repo, "ls-tree", "-r", "-z", "--name-only", "--full-tree", head)[0]
+    if out is None:
+        fail(LACKS_OBJECTS)
+    return {*files, *map(record_path, out.split("\0"))}
+
+
+def record_problems(repo, record, base, head, files):
+    """Every finding about the record. An entry with a wrong form is not read further,
+    and neither is a record of another change."""
+    problems, sound = check_form(record)
+    if not all(is_commit(record.get(key)) for key in ("base", "head")):
+        return problems
+    if (record["base"], record["head"]) != (base, head):
+        return [*problems, f"the record is for {shown(record['base'][:12])} to "
+                f"{shown(record['head'][:12])}, but the change is {base[:12]} to "
+                f"{head[:12]}; fix: make a new record and review what changed since"]
+    problems += check_files(record, sound["file"], files)
+    if any(sound[table] for table in NOTES):
+        problems += check_notes(sound, known_files(repo, head, files))
+    return problems
+
+
+def stated(entries, states):
+    counts = [(sum(e["state"] == s for e in entries), s) for s in states]
+    return ", ".join(f"{n} {s}" for n, s in counts if n) or "none"
+
+
+def path_text(path):
+    """A path in the output; a backslash is escaped, as in an escaped line break."""
+    return shown(path) if "\\" in path else printed(path)
+
+
+def place(entry):
+    return path_text(entry["file"]) + (f":{entry['line']}" if "line" in entry else "")
+
+
+def write_utf8(text):
+    """Print in UTF-8, whatever the settings of the terminal: the output is a file or
+    goes into a pull request."""
+    sys.stdout.buffer.write(text.encode("utf-8", "backslashreplace"))
+    sys.stdout.buffer.flush()
+
+
+def summary(record, ref, base, head):
+    """The lines that are printed for a complete record."""
+    entries, findings = record["file"], record.get("finding", [])
+    questions, behaviors = record.get("question", []), record.get("behavior", [])
+    yield f"change: {base} to {head}"
+    yield f"compared with: {printed(ref)}"
+    yield f"files: {len(entries)} ({stated(entries, FILE_STATES)})"
+    for entry in entries:
+        if entry["state"] == "skipped":
+            yield f"  skipped: {path_text(entry['path'])}: {printed(entry['reason'])}"
+    yield f"findings: {stated(findings, FINDING_STATES)}"
+    for state in ("open", "accepted"):
+        for severity in SEVERITIES:
+            for e in findings:
+                if (e["state"], e["severity"]) == (state, severity):
+                    why = f" (reason: {printed(e['reason'])})" if state == "accepted" else ""
+                    yield f"  {state}, {severity}: {place(e)}: {printed(e['case'])}{why}"
+    yield f"questions: {len(questions) or 'none'}"
+    for e in questions:
+        yield f"  {place(e)}: {printed(e['text'])}"
+    yield f"changed behavior: {len(behaviors) or 'none'}"
+    for e in behaviors:
+        yield (f"  {'intended' if e['intended'] else 'not intended'}: {place(e)}: "
+               f"{printed(e['before'])} -> {printed(e['after'])}")
+
+
+def cmd_change_review(repo, rest):
+    """Print the empty review record of a change, or check a filled one."""
+    opts, operands = parse_options("change-review", rest, ("--base", "--check"))
+    if operands or "--base" not in opts:
+        usage_error("change-review: expected --base <ref> [--check <record>]")
+    base, head = commits(repo, opts["--base"])
+    files = change_files(repo, base, head)
+    if "--check" not in opts:
+        write_utf8(empty_record(base, head, files))
+        return
+    record = read_record(opts["--check"])
+    problems = record_problems(repo, record, base, head, files)
+    if problems:
+        finding_exit([f"change-review: {p}" for p in problems])
+    lines = summary(record, opts["--base"], base, head)
+    write_utf8("".join(f"{line}\n" for line in lines))
 
 
 # ---------- commands/arguments: Arguments of sync, check-specs, model-charts, and install ----------
@@ -1567,7 +1993,9 @@ class Choice:
         self.benchmarks = data.get("benchmark", [])
         self.routes = {r["task"]: r for r in data.get("route", [])}
         self.titles = {t["id"]: t["title"] for t in rules["task"]}
-        self.configs = [(m["id"], level) for m in self.models for level in m["levels"]]
+        self.configs = [(m["id"], level) for m in self.models
+                        if not m.get("reference") for level in m["levels"]]
+        self.references = [m for m in self.models if m.get("reference")]
         self.offers = {same_text(o) for a in data.get("access", []) for o in a["offers"]}
         self.own = {same_text(a) for a in data["selection"].get("add", [])}
         self.max_age = data.get("max-age-days", rules["max_age_days"])
@@ -1577,7 +2005,8 @@ class Choice:
         return {same_text(model[k]) for k in ("id", "name", "family", "provider")}
 
     def usable(self, model):
-        return model["status"] != "retired" and bool(self.offers & self.names(model))
+        return (model["status"] != "retired" and not model.get("reference")
+                and bool(self.offers & self.names(model)))
 
     def weights(self):
         """Task type -> weight above 0, heaviest first, then in bundle order."""
@@ -1840,9 +2269,12 @@ ALWAYS = ("changes", "look", "open", "risks", "decide")
 # part review, which stands and falls with --findings)
 KNOWN_PARTS = {
     "figures": ("header", "figures"), "changes": ("essentials", None),
-    "look": ("essentials", None), "options": ("essentials", "options"),
+    "look": ("essentials", None), "prototype": ("essentials", "interaction"),
+    "options": ("essentials", "options"),
     "milestones": ("essentials", "plan"), "open": ("essentials", None),
-    "risks": ("essentials", None), "decide": ("essentials", None),
+    "risks": ("essentials", None), "flags": ("essentials", "flags"),
+    "tuner": ("essentials", "tuning"), "priority": ("essentials", "backlog"),
+    "decide": ("essentials", None),
     "explainer": ("details", "concept"), "incident": ("details", "incident"),
     "status": ("details", "running"), "context": ("details", "architecture"),
     "containers": ("details", "architecture"), "components": ("details", "module"),
@@ -1851,24 +2283,40 @@ KNOWN_PARTS = {
     "walkthrough": ("details", "code"), "tests": ("details", "code"),
     "migration": ("details", "breaking"), "costs": ("details", "costs"),
     "review": ("details", "")}
+# The parts that the reader operates: a bundle may leave one out together with its question,
+# and a version may leave the question without an answer.
+OPERATED = ("prototype", "flags", "tuner", "priority")
+OPTIONAL = tuple(KNOWN_PARTS[p][1] for p in OPERATED)
 KNOWN_QUESTIONS = tuple(dict.fromkeys(q for _, q in KNOWN_PARTS.values() if q))
-PART_KINDS = {"context": "context", "containers": "container", "components": "component",
+PART_KINDS = {"prototype": "prototype", "context": "context", "containers": "container",
+              "components": "component",
               "network": "network", "data": "data", "flow": "flow",
               "sequence": "sequence"}   # part: kind of the views it shows
 # Columns of the table in the section of summary.md that a part has.
 PART_COLUMNS = {
     "figures": ("Figure", "What it says"), "changes": ("Topic", "Before", "After"),
-    "milestones": ("Step", "Result", "When"), "decide": ("Point", "What it means"),
+    "milestones": ("Step", "Result", "When"),
+    "priority": ("Task", "Why", "Proposal"), "decide": ("Point", "What it means"),
     "incident": ("Time", "What happened"), "status": ("Step", "State", "Deviation"),
     "data": ("Data", "Kept for", "About people"), "tests": ("What", "How it is tested"),
     "migration": ("Who", "What to do"),
     "costs": ("What", "Once", "Per month", "Basis")}
-FREE_PARTS = ("look", "options", "explainer", "walkthrough")   # sections without a fixed table
+FREE_PARTS = ("look", "options", "flags", "explainer",
+              "walkthrough")   # sections without a fixed table
 
 
 def rulebook_problems(data):
     """What is wrong with the file: it names exactly the known parts and
-    questions, each with its texts."""
+    questions, each with its texts. A part that the reader operates may be missing
+    together with its question."""
+    def ids_in(sort):
+        found = data.get(sort)
+        return {e.get("id") for e in found if isinstance(e, dict)} \
+            if isinstance(found, list) else set()
+
+    left = {name for part in OPERATED for name in (part, KNOWN_PARTS[part][1])
+            if part not in ids_in("block") and KNOWN_PARTS[part][1] not in ids_in("question")}
+
     def entries(sort, known, fields):
         found = data.get(sort)
         if not isinstance(found, list) or not all(isinstance(e, dict) for e in found):
@@ -1876,7 +2324,8 @@ def rulebook_problems(data):
             return
         ids = [e.get("id") for e in found]
         yield from (f"{sort} '{i}' is unknown" for i in ids if i not in known)
-        yield from (f"{sort} '{i}' is missing" for i in known if i not in ids)
+        yield from (f"{sort} '{i}' is missing" for i in known
+                   if i not in ids and i not in left)
         for field in ("id", *fields):
             values = [e.get(field) for e in found]
             if not all(isinstance(v, str) and v.strip() and v.isprintable() for v in values):
@@ -1899,6 +2348,8 @@ def rulebook_problems(data):
         needs = block.get("needs", []) if isinstance(block, dict) else []
         if not isinstance(needs, list) or any(n not in KNOWN_PARTS for n in needs):
             yield f"block '{block.get('id')}' needs an unknown part"
+        elif any(n in OPERATED for n in needs):
+            yield f"block '{block.get('id')}' needs a part that the reader operates"
 
 
 def load_rulebook(bundle, errors):
@@ -1954,6 +2405,10 @@ def reason_words(why):
         f"part '{why[1]}' needs it"
 
 
+def no_words(meta, question):
+    return "answered with no" if question in answers_of(meta) else "not answered"
+
+
 def check_answers(v, book, errors):
     answers, where = v["meta"].get("answers"), f"{v['where']}/SPEC.toml"
     found = []
@@ -1963,6 +2418,8 @@ def check_answers(v, book, errors):
     for question in book["questions"] if answers is not None else ():
         value = answers.get(question)
         if question not in answers:
+            if question in OPTIONAL:
+                continue
             found.append(f"question '{question}' has no answer")
         elif type(value) is not bool and not (isinstance(value, str) and value.strip()):
             found.append(f"'{question}' is not true, false, or a reason")
@@ -2110,14 +2567,20 @@ def file_problem(base, path, types, place):
     return f"{path} has {size} bytes, limit {THEME_BYTES}" if size > THEME_BYTES else None
 
 
-def named_theme(repo):
-    """The value of theme.file in standards.toml, or None."""
+def named_theme(repo, errors):
+    """The value of theme.file in standards.toml, or None; settings from which it cannot
+    be read are an error, so that no page has the neutral look by mistake."""
+    if not ((repo / SETTINGS).exists() or (repo / SETTINGS).is_symlink()):
+        return None
     try:
-        table = load_toml(read_inside(repo, repo / SETTINGS)).get("theme")
+        table = load_toml(read_inside(repo, repo / SETTINGS)).get("theme", {})
+        path = table.get("file") if isinstance(table, dict) else 0
     except (OSError, ValueError):
-        return None   # reported by the check of the settings
-    path = table.get("file") if isinstance(table, dict) else None
-    return path if isinstance(path, str) else None
+        path = 0
+    if path is None or (path and isinstance(path, str)):
+        return path
+    errors.append(f"{SETTINGS}: theme.file cannot be read; fix: correct the settings (UID-047)")
+    return None
 
 
 def theme_at(base, path, place, errors):
@@ -2165,7 +2628,11 @@ def neutral_theme(bundle, errors):
 def load_theme(repo, bundle, errors):
     """The theme that applies to a repository, or None. Each error is a whole
     finding; there is none when neither the repository nor the bundle has a theme."""
-    path, found = named_theme(repo), []
+    unread, found = [], []
+    path = named_theme(repo, unread)
+    if unread:
+        errors += unread
+        return None
     theme = neutral_theme(bundle, found) if path is None else \
         theme_at(repo, path, "the repository", found)
     errors += [f"{path or f'{bundle.name}/{THEME}'}: {p}; fix: correct the theme (UID-047)"
@@ -2175,7 +2642,7 @@ def load_theme(repo, bundle, errors):
 
 def check_theme(repo, bundle, problems):
     """Report a theme of the repository that cannot be used."""
-    if named_theme(repo) is not None:
+    if named_theme(repo, []) is not None:   # unreadable settings have their own check
         load_theme(repo, bundle, problems)
 
 
@@ -2401,10 +2868,6 @@ def collect(repo, bundle, prefix, m, rule):
     return result
 
 
-def printed(path):
-    return path if path.isprintable() else shown(path)
-
-
 def cmd_impact(repo, bundle, prefix, rest):
     """Print what depends on a rule."""
     rule, as_json = parse_impact(rest)
@@ -2584,6 +3047,25 @@ def set_states(choice, view, points):
                 for q in compared if q.weights == p.weights) else "efficient"
 
 
+def reference_marks(choice, view, tasks):
+    """(quality, model, level) of each earlier model that has a value for all task
+    types of the chart, at its best level; best first."""
+    if view != PRICE_VIEW:
+        return []
+    marks = []
+    for model in choice.references:
+        found = []
+        for level in model["levels"]:
+            values = {t: benchmark_quality(choice, (model["id"], level), t) for t in tasks}
+            if None not in values.values():
+                found.append((sum(w * values[t] for t, w in tasks.items())
+                              / sum(tasks.values()), level))
+        if found:
+            quality = max(q for q, _ in found)
+            marks.append((quality, model, next(v for q, v in found if q == quality)))
+    return sorted(marks, key=lambda m: -m[0])
+
+
 class Chart:
     """The points of one view for one task type or overall."""
 
@@ -2596,6 +3078,7 @@ class Chart:
             self.missing += [(what, config) for what in missing]
             if point:
                 self.points.append(point)
+        self.marks = reference_marks(choice, view, tasks)
         set_states(choice, view, self.points)
         for p in self.points:
             p.routes = [t for t in tasks if t in choice.routes and p.config
@@ -2624,11 +3107,9 @@ PLAN_NOTE = ("Subscription: the token price only hints at how fast a model uses 
 LINE_NOTE = ("The solid line joins the efficient models with closed weights, the dashed "
              "line those with open weights. A hollow mark is a model that is not usable "
              "here; a ring marks a model in use.")
-COLORS = {  # role: (light, dark)
-    "bg": ("#ffffff", "#191919"), "ink": ("#191919", "#efefef"),
-    "soft": ("#5c5c5c", "#b4b4b4"), "line": ("#dedede", "#3a3a3a"),
-    "main": ("#257de0", "#338ced"), "open": ("#1b7f4d", "#4fbf86"), "rest": ("#6f6f6f", "#a0a0a0"),
-    "used": ("#c2500f", "#f08a4b")}
+COLORS = {  # role in the rules below: role of the theme
+    "bg": "ground", "ink": "ink", "soft": "soft", "line": "line", "main": "series-1",
+    "open": "series-2", "rest": "series-3", "used": "accent"}
 COLOR_RULES = """\
 .mc .bg { fill: BG; }
 .mc text { fill: INK; }
@@ -2642,26 +3123,44 @@ COLOR_RULES = """\
 .mc .hollow, .mc .efficient.hollow { fill: BG; }
 .mc .fallback { fill: none; stroke: REST; }
 .mc .ring { fill: none; stroke: USED; }
-.mc .default { fill: MAIN; fill-opacity: .16; stroke: MAIN; }
+.mc .default { fill: MAIN; fill-opacity: .16; stroke: USED; }
 """
+MARK_RULE = ".mc .mark { stroke: SOFT; }\n"
 
 
-def colored(mode):
+def colored(theme, mode, rules=COLOR_RULES):
     """The color rules of the light (0) or dark (1) appearance."""
-    return re.sub(r"[A-Z]{2,}", lambda m: COLORS[m[0].lower()][mode], COLOR_RULES)
+    return re.sub(r"[A-Z]{2,}", lambda m: theme["color"][COLORS[m[0].lower()]][mode], rules)
 
 
-SVG_STYLE = """\
-.mc { font: 13px system-ui, sans-serif; }
-.mc .title { font-size: 16px; font-weight: 600; }
-.mc .grid { stroke-width: 1; }
-.mc .front { stroke-width: 2; fill: none; opacity: .45; }
-.mc .front.open { stroke-dasharray: 7 5; }
-.mc .efficient, .mc .dominated, .mc .not-compared, .mc .default { stroke-width: 2; }
-.mc .ring { stroke-width: 2.5; }
-.mc .fallback { stroke-width: 1.5; }
-""" + colored(0) + "@media (prefers-color-scheme: dark) {\n" + colored(1) + "}\n"
+def svg_style(theme, marks=False):
+    """The style of a drawing. Its colors are plain values and not variables, so that
+    the SVG files also work in programs that know no variables."""
+    def font(use):
+        return ", ".join(f'"{n}"' for n in theme["font"][use]) + ", system-ui, sans-serif"
+    extra = f"""\
+.mc .mark {{ stroke-width: 1.5; stroke-dasharray: 1.5 4; fill: none; }}
+{colored(theme, 0, MARK_RULE)}@media (prefers-color-scheme: dark) {{
+{colored(theme, 1, MARK_RULE)}}}
+""" if marks else ""        # other charts keep their bytes (STR-055)
+    return f"""\
+.mc {{ font: 13px {font("body")}; }}
+.mc .title {{ font: {theme["font"]["heading_weight"]} 17px {font("heading")}; }}
+.mc .grid {{ stroke-width: 1; }}
+.mc .front {{ stroke-width: 2; fill: none; }}
+.mc .front.open {{ stroke-dasharray: 7 5; }}
+.mc .efficient, .mc .dominated, .mc .not-compared, .mc .default {{ stroke-width: 2; }}
+.mc .ring {{ stroke-width: 2.5; }}
+.mc .fallback {{ stroke-width: 1.5; }}
+{colored(theme, 0)}@media (prefers-color-scheme: dark) {{
+{colored(theme, 1)}}}
+""" + extra
+
+
 PLOT = {"left": 64, "top": 78, "width": 480, "height": 340, "legend": 590, "total": 1080}
+MARKED = {**PLOT, "left": 232, "width": 390, "legend": 650}     # room for earlier models
+MARK_NOTE = ("Dotted lines: earlier models at their best measured level, only to compare the "
+             "quality; their price is not shown.")
 
 
 def esc(value):
@@ -2712,19 +3211,20 @@ def tick_text(value):
 class Scales:
     """Positions of cost and quality in the plot area."""
 
-    def __init__(self, points):
+    def __init__(self, points, marks=()):
+        plot = self.plot = MARKED if marks else PLOT
         costs = [max(float(p.cost), 1e-9) for p in points if p.cost > 0]
         self.zero = any(p.cost == 0 for p in points)
-        self.left = PLOT["left"] + (56 if self.zero else 0)
-        self.right = PLOT["left"] + PLOT["width"]
+        self.left = plot["left"] + (56 if self.zero else 0)
+        self.right = plot["left"] + plot["width"]
         self.low, self.high = (min(costs) / 1.4, max(costs) * 1.4) if costs else (0, 0)
-        values = [float(p.quality) for p in points]
+        values = [float(p.quality) for p in points] + [float(m[0]) for m in marks]
         self.floor = max(0, math.floor(min(values) / 10) * 10 - 10)
         self.top = min(100, math.ceil(max(values) / 10) * 10 + 10)
 
     def x(self, cost):
         if cost == 0:
-            return PLOT["left"] + 24.0
+            return self.plot["left"] + 24.0
         share = math.log(max(float(cost), 1e-9) / self.low) / math.log(self.high / self.low)
         return self.left + share * (self.right - self.left)
 
@@ -2734,28 +3234,54 @@ class Scales:
 
 
 def axes(scales, view):
-    bottom, out = PLOT["top"] + PLOT["height"], []
+    plot = scales.plot
+    bottom, out = plot["top"] + plot["height"], []
     step = 5 if scales.top - scales.floor <= 40 else 10
     for q in range(scales.floor, scales.top + 1, step):
         y = scales.y(q)
-        out.append(f'<line class="grid" x1="{PLOT["left"]}" x2="{scales.right}" '
+        out.append(f'<line class="grid" x1="{plot["left"]}" x2="{scales.right}" '
                    f'y1="{y:.1f}" y2="{y:.1f}"/>')
-        out.append(svg_text(PLOT["left"] - 8, y + 4, q, "soft", "end"))
+        out.append(svg_text(plot["left"] - 8, y + 4, q, "soft", "end"))
     if scales.zero:
-        out.append(svg_text(PLOT["left"] + 24, bottom + 20, "0", "soft", "middle"))
+        out.append(svg_text(plot["left"] + 24, bottom + 20, "0", "soft", "middle"))
         out.append(f'<line class="grid" x1="{scales.left - 8}" x2="{scales.left - 8}" '
-                   f'y1="{PLOT["top"]}" y2="{bottom}"/>')
+                   f'y1="{plot["top"]}" y2="{bottom}"/>')
     for t in cost_ticks(scales.low, scales.high) if scales.high else []:
         out.append(svg_text(scales.x(t), bottom + 20, tick_text(t), "soft", "middle"))
     price = view == PRICE_VIEW
     unit = "Token price" if price else "Cost per accepted task"
-    out.append(svg_text((PLOT["left"] + scales.right) / 2, bottom + 42, unit + ", USD"
+    out.append(svg_text((plot["left"] + scales.right) / 2, bottom + 42, unit + ", USD"
                         + (" per million tokens" if price else "") + ", logarithmic",
                         "", "middle"))
-    middle = PLOT["top"] + PLOT["height"] / 2
+    middle = plot["top"] + plot["height"] / 2
     out.append(svg_text(16, middle, "Benchmark quality, 0 to 100" if price
                         else "Accepted tasks, %", "", "middle",
                         f' transform="rotate(-90 16 {middle:.1f})"'))
+    return out
+
+
+def reference_lines(scales, marks):
+    """Earlier models: the name left of the quality axis, and a dotted line at the
+    height of the quality. Names that would overlap move apart."""
+    left, out = scales.plot["left"], []
+    if not marks:
+        return out
+    spots = []
+    for quality, _, _ in marks:
+        spots.append(max(scales.y(quality), spots[-1] + 16 if spots else 0))
+    bottom = scales.plot["top"] + scales.plot["height"]
+    for i in range(len(spots) - 1, -1, -1):
+        spots[i] = min(spots[i], spots[i + 1] - 16 if i + 1 < len(spots) else bottom)
+    out.append(svg_text(left - 42, scales.plot["top"] - 14, "Earlier models", "soft", "end"))
+    for (quality, model, level), at in zip(marks, spots):
+        y, text = scales.y(quality), f"{model['name']} ({level}): quality {number(quality)}"
+        out.append(
+            f'<g data-reference="{esc(model["id"])}" data-level="{esc(level)}" '
+            f'data-y="{number(quality)}"><title>{esc(text)}</title>'
+            f'<path class="mark" d="M{left - 38} {at:.1f}L{left - 28} {y:.1f}"/>'
+            f'<path class="mark" d="M{left} {y:.1f}H{scales.right}"/>'
+            + svg_text(left - 42, at + 4, f"{short(model['name'], 18)} · "
+                       f"{number(round(float(quality), 1))}", "", "end") + "</g>")
     return out
 
 
@@ -2815,8 +3341,8 @@ def point_text(choice, p):
             f"{number(p.cost)}, {state_text(p)}" + (f", used for {used}" if used else ""))
 
 
-def legend(choice, points):
-    x, y, out = PLOT["legend"], PLOT["top"], []
+def legend(choice, points, plot):
+    x, y, out = plot["legend"], plot["top"], []
     for i, p in enumerate(points, 1):
         out.append(marker(p, x + 34, y - 4))
         out.append(svg_text(x + 18, y, i, "", "end"))
@@ -2858,19 +3384,22 @@ def wrap(text, limit):
 def pareto_svg(choice, chart):
     """One Pareto chart as an svg element."""
     points = sorted(chart.points, key=lambda p: (-p.quality, p.cost, p.config))
-    scales, title = Scales(points), chart_title(choice, chart)
-    rows, legend_end = legend(choice, points)
+    scales, title = Scales(points, chart.marks), chart_title(choice, chart)
+    rows, legend_end = legend(choice, points, scales.plot)
     notes = wrap(f"Refreshed {choice.data['refreshed']}. {LINE_NOTE}", 150)
     if chart.task == OVERALL:
         notes += wrap(covered_text(choice, chart), 150)
     if chart.view == PRICE_VIEW:
         notes += [PRICE_NOTE, PLAN_NOTE]
+    if chart.marks:
+        notes.append(MARK_NOTE)
     end = max(PLOT["top"] + PLOT["height"] + 56, legend_end)
     height = round(end + 18 * len(notes) + 10)
     out = [svg_open(PLOT["total"], height, title, f' data-chart="pareto" data-view="'
                     f'{chart.view}" data-task="{chart.task}"'),
            '<rect class="bg" width="100%" height="100%"/>',
            svg_text(16, 30, title, "title"), *axes(scales, chart.view),
+           *reference_lines(scales, chart.marks),
            *front_line(scales, points, "closed"),
            *front_line(scales, points, "open")]
     places = [(scales.x(p.cost), scales.y(p.quality)) for p in points]
@@ -2948,14 +3477,60 @@ def matrix_svg(choice):
 
 
 def cell_text(x, y, role, level, basis):
-    return "".join(svg_text(x, y + 15 + 15 * i, short(t, 14), css, "middle")
-                   for i, (t, css) in enumerate(((role, ""), (level, ""), (basis, "soft"))))
+    return "".join(svg_text(x, y + 15 + 15 * i, short(t, 14), "", "middle")
+                   for i, t in enumerate((role, level, basis)))
 
 
-def standalone(svg, mark):
+def standalone(svg, mark, theme, marks=False):
     """An svg element as a file: the marker first, then its own style."""
     head, rest = svg.split("\n", 1)
-    return f"{head}\n{mark}\n<style>\n{SVG_STYLE}</style>\n{rest}\n"
+    return f"{head}\n{mark}\n<style>\n{svg_style(theme, marks)}</style>\n{rest}\n"
+
+
+# ---------- theme/css: A theme as style sheet and logo. Every value was checked before ----------
+
+FALLBACK = {"heading": "system-ui, sans-serif", "body": "system-ui, sans-serif",
+            "code": "ui-monospace, Menlo, Consolas, monospace"}
+SIGNS = {".svg": "svg+xml", ".png": "png"}
+
+
+def embedded(data):
+    return base64.b64encode(data).decode()
+
+
+def style_hash(text):
+    """The source of an inline block in a Content Security Policy."""
+    return "'sha256-" + embedded(hashlib.sha256(text.encode()).digest()) + "'"
+
+
+def theme_css(theme):
+    """The style sheet that sets the roles as custom properties."""
+    faces = "".join(
+        f'@font-face{{font-family:"{f["family"]}";font-weight:{f["weight"]};'
+        f'src:url(data:font/woff2;base64,{embedded(theme["files"][f["file"]])}) '
+        'format("woff2")}\n' for f in theme.get("typeface", []))
+    values = [f"--{role}:light-dark({light},{dark})"
+              for role, (light, dark) in theme["color"].items()]
+    values += [f"--font-{use}:" + ", ".join([*(f'"{n}"' for n in theme["font"][use]), rest])
+               for use, rest in FALLBACK.items()]
+    # Pictures keep a light ground, because many are drawn for one.
+    values += [f"--paper:{max(theme['color']['surface'], key=brightness)}", f"--radius:{theme['radius']}",
+               f"--heading-weight:{theme['font']['heading_weight']}"]
+    if faces:   # the page has the same content with every theme; only this one shows it
+        faces += ".plain-type.note{display:block}\n"
+    return f"{faces}:root{{color-scheme:light dark;{';'.join(values)}}}\n"
+
+
+def logo_html(theme):
+    """The logo for a light and a dark page, or nothing."""
+    logo = theme.get("logo")
+    if not logo:
+        return ""
+    alt = html.escape(logo["alt"], quote=True)
+    return "".join(
+        f'<img class="logo {mode}" alt="{alt}" src="data:image/'
+        f'{SIGNS[PurePosixPath(name).suffix]};base64,{embedded(theme["files"][name])}">'
+        for name, mode in zip(logo["file"], ("light", "dark")))
 
 
 # ---------- models/drawings: The generated files in docs/models/: the page and the two SVG files ----------
@@ -2965,21 +3540,37 @@ CHARTS_DIR = "docs/models"
 PAGE = f"{CHARTS_DIR}/index.html"
 VIEW_NAMES = {COST_VIEW: "Own results", PRICE_VIEW: "Benchmarks and token prices"}
 PAGE_STYLE = """\
-:root { color-scheme: light dark; --bg: #ffffff; --ink: #191919; --soft: #5c5c5c;
-  --line: #c8c8c8; --link: #1757ac; }
-@media (prefers-color-scheme: dark) {
-  :root { --bg: #191919; --ink: #efefef; --soft: #b4b4b4; --line: #4a4a4a; --link: #84b9f3; }
-}
-body { margin: 0 auto; max-width: 1140px; padding: 24px; background: var(--bg);
-  color: var(--ink); font: 16px/1.5 system-ui, sans-serif; }
+* { box-sizing: border-box; }
+body { margin: 0 auto; max-width: 1140px; padding: 32px 20px 64px; background: var(--ground);
+  color: var(--ink); font: 16px/1.55 var(--font-body); overflow-wrap: break-word; }
+h1, h2, h3 { font-family: var(--font-heading); font-weight: var(--heading-weight);
+  color: var(--heading); line-height: 1.2; }
+h1 { font-size: 2rem; margin: 8px 0 12px; max-width: 26em;
+  text-wrap: balance; }
+h2 { font-size: 1.5rem; margin: 56px 0 8px; } h3 { font-size: 1.125rem; margin: 28px 0 8px; }
+p, li { max-width: 72ch; }
 a { color: var(--link); }
-.soft { color: var(--soft); }
-.scroll { overflow-x: auto; }
-.scroll:focus-visible, a:focus-visible { outline: 3px solid var(--link); outline-offset: 2px; }
-table { border-collapse: collapse; margin: 12px 0; font-size: 14px; }
-caption { text-align: left; font-weight: 600; padding: 4px 0; }
-th, td { border-bottom: 1px solid var(--line); padding: 6px 10px; text-align: left;
+code { font-family: var(--font-code); font-size: .9375em; }
+.logo { height: 40px; width: auto; max-width: 100%; object-fit: contain;
+  object-position: left; } .logo.dark { display: none; }
+@media (prefers-color-scheme: dark) { .logo.light { display: none; }
+  .logo.dark { display: block; } }
+.soft, footer { color: var(--soft); }
+footer { font-size: .875rem; margin-top: 56px; overflow-wrap: anywhere; }
+nav ul { display: flex; flex-wrap: wrap; gap: 0 20px; list-style: none; padding: 8px 0;
+  margin: 24px 0; border-block: 1px solid var(--line); }
+nav a { display: inline-block; padding: 6px 0; }
+.scroll { overflow-x: auto; margin: 12px 0 20px; }
+.scroll:focus-visible, a:focus-visible, summary:focus-visible {
+  outline: 3px solid var(--link); outline-offset: 2px; }
+summary { cursor: pointer; min-height: 32px; }
+table { border-collapse: collapse; font-size: .9375rem; min-width: 34rem; }
+caption { text-align: left; font-weight: 600; padding: 4px 0; color: var(--heading); }
+th, td { border-bottom: 1px solid var(--line); padding: 8px 14px 8px 0; text-align: left;
   vertical-align: top; }
+thead th { color: var(--soft); }
+tr > :first-child:not([colspan]) { position: sticky; left: 0; max-width: 40vw;
+  background: var(--ground); }
 td.n { text-align: right; font-variant-numeric: tabular-nums; }
 """
 
@@ -3035,6 +3626,15 @@ def chart_section(choice, chart, heading):
                    f"{esc(covered_text(choice, chart))}.</p>")
         if chart.view == PRICE_VIEW:
             out.append(f"<p>{esc(PRICE_NOTE)} {esc(PLAN_NOTE)}</p>")
+    if chart.marks:
+        out.append(table("Earlier models for comparison", ("Model", "Level", "Quality"), [(
+            cell(model["name"]), cell(level), cell(number(quality), "n"))
+            for quality, model, level in chart.marks]))
+    drawn_ids = [model["id"] for _, model, _ in chart.marks]
+    absent = [m["name"] for m in choice.references if m["id"] not in drawn_ids]
+    if absent and chart.view == PRICE_VIEW:
+        out.append("<p>Earlier models without a score for every covered task type: "
+                   f"{esc(', '.join(absent))}.</p>")
     if chart.missing:
         out.append("<details><summary>Not in this chart: missing data</summary><ul>")
         out += [f'<li data-missing="{what}" data-model="{esc(c[0])}" data-level="{esc(c[1])}">'
@@ -3066,10 +3666,36 @@ def matrix_table(choice):
     return table("Which model does which task: role, reasoning level, basis", head, rows)
 
 
-def reason_table(choice):
-    rows = [(cell(choice.titles[t]), cell(choice.routes[t]["reason"]))
-            for t in choice.weights() if t in choice.routes]
-    return table("Why this model", ("Task type", "Reason"), rows)
+def headline(choice):
+    """The main result as a sentence: which model is the default most often."""
+    tasks = list(choice.weights())
+    used = [choice.routes[t]["model"] for t in tasks if t in choice.routes]
+    if not used:
+        return "No task type has a recommended model yet"
+    most = max(map(used.count, used))
+    first = [choice.by_id[m]["name"] for m in dict.fromkeys(used) if used.count(m) == most]
+    if len(first) == 1:
+        return f"{first[0]} is the default for {most} of {len(tasks)} task types"
+    who = " and ".join(first) if len(first) == 2 else f"{len(first)} models"
+    return f"{who} are each the default for {most} of {len(tasks)} task types"
+
+
+def route_table(choice):
+    """The recommendation of each task type with its reason."""
+    rows = []
+    for task in choice.weights():
+        route = choice.routes.get(task)
+        if not route:
+            rows.append((cell(choice.titles[task]),
+                         '<td colspan="3">no recommendation</td>'))
+            continue
+        second = label(choice, (route["fallback-model"], route["fallback-level"])) \
+            if "fallback-model" in route else "none"
+        rows.append((cell(choice.titles[task]),
+                     cell(label(choice, (route["model"], route["level"]))), cell(second),
+                     cell(route["reason"])))
+    return table("Recommendation for each task type",
+                 ("Task type", "Default", "Fallback", "Why"), rows)
 
 
 def data_tables(choice):
@@ -3081,7 +3707,8 @@ def data_tables(choice):
         cell(m["name"] + (" (own)" if is_own(choice, m) else "")), cell(m["id"]),
         cell(m["provider"]), cell(m["status"] + (f", retires {m['retires']}"
                                                  if "retires" in m else "")),
-        cell(m["weights"]), cell("yes" if choice.usable(m) else "no"),
+        cell(m["weights"]), cell("only for comparison" if m.get("reference")
+                              else "yes" if choice.usable(m) else "no"),
         source_cell(m["source"]), date_cell(choice, m["checked"])) for m in choice.models]),
         table("Prices, USD per million tokens", (
             "Model", "Input", "Output", "Basis", "Source", "Checked"), [(
@@ -3105,24 +3732,32 @@ def data_tables(choice):
             cell(e["match"]), cell(e["reason"])) for e in data.get("exclude", [])])]
 
 
-def page_html(choice, charts):
+def page_html(choice, charts, theme):
     tasks = list(dict.fromkeys(c.task for c in charts if c.task != OVERALL and c.points))
     links = [("matrix", "Matrix"), (OVERALL, "All task types")]
     links += [(t, choice.titles[t]) for t in tasks] + [("data", "Data and sources")]
+    look, layout, title = theme_css(theme), PAGE_STYLE + svg_style(
+        theme, any(c.marks for c in charts)), headline(choice)
+    policy = "default-src 'none'; " + ("img-src data:; " if "logo" in theme else "") \
+        + ("font-src data:; " if "typeface" in theme else "") \
+        + f"style-src {style_hash(look)} {style_hash(layout)}; base-uri 'none'; form-action 'none'"
     out = ["<!doctype html>", CHARTS_MARK, '<html lang="en">', "<head>",
-           '<meta charset="utf-8">', '<meta http-equiv="Content-Security-Policy" '
-           'content="default-src \'none\'; style-src \'unsafe-inline\'">',
+           '<meta charset="utf-8">',
+           f'<meta http-equiv="Content-Security-Policy" content="{policy}">',
            '<meta name="viewport" content="width=device-width, initial-scale=1">',
-           "<title>Which model does which task</title>",
-           f"<style>\n{PAGE_STYLE}{SVG_STYLE}</style>", "</head>", "<body>", "<main>",
-           "<h1>Which model does which task</h1>",
-           f"<p>Refreshed {esc(choice.data['refreshed'])}. Focus: "
+           f"<title>{esc(title)}</title>",
+           f'<style id="theme">{look}</style>', f'<style id="layout">{layout}</style>',
+           "</head>", "<body>", logo_html(theme), "<main>", f"<h1>{esc(title)}</h1>",
+           f'<p class="soft">Refreshed {esc(choice.data["refreshed"])}. Focus: '
            f"{esc(choice.data['selection']['focus'])}. Drawn from <code>models.toml</code>.</p>",
+           route_table(choice),
            '<nav aria-label="Sections"><ul>',
            *(f'<li><a href="#{i}">{esc(t)}</a></li>' for i, t in links), "</ul></nav>",
            '<h2 id="matrix">Matrix</h2>',
-           scroll("Which model does which task", matrix_svg(choice)), matrix_table(choice), reason_table(choice),
-           f'<h2 id="{OVERALL}">All task types</h2>']
+           "<p>Which model does which task, the heaviest task types first.</p>",
+           scroll("Which model does which task", matrix_svg(choice)), matrix_table(choice),
+           f'<h2 id="{OVERALL}">All task types</h2>',
+           "<p>What each model gives for its price, over the task types with data.</p>"]
     overall = [c for c in charts if c.task == OVERALL]
     if not overall:
         out.append("<p>No task type has a benchmark score or an own result yet.</p>")
@@ -3134,7 +3769,8 @@ def page_html(choice, charts):
             if chart.task == task and chart.points:
                 out += chart_section(choice, chart, "h3")
     out += ['<h2 id="data">Data and sources</h2>', *data_tables(choice),
-            "</main>", "</body>", "</html>"]
+            "</main>", f"<footer>Theme: {esc(theme['name'])}, {esc(theme['path'])}, SHA-256 "
+            f"<code>{theme['digest']}</code></footer>", "</body>", "</html>"]
     return "\n".join(o for o in out if o) + "\n"
 
 
@@ -3144,14 +3780,15 @@ def empty_svg():
                       svg_text(16, 44, text), "</svg>"])
 
 
-def draw_all(choice):
+def draw_all(choice, theme):
     """{path in the repository: text} of the three files."""
     charts = all_charts(choice)
     first = next((c for c in charts if c.task == OVERALL and c.points), None)
-    return {PAGE: page_html(choice, charts),
+    return {PAGE: page_html(choice, charts, theme),
             f"{CHARTS_DIR}/pareto.svg": standalone(
-                pareto_svg(choice, first) if first else empty_svg(), CHARTS_MARK),
-            f"{CHARTS_DIR}/matrix.svg": standalone(matrix_svg(choice), CHARTS_MARK)}
+                pareto_svg(choice, first) if first else empty_svg(), CHARTS_MARK, theme,
+                bool(first and first.marks)),
+            f"{CHARTS_DIR}/matrix.svg": standalone(matrix_svg(choice), CHARTS_MARK, theme)}
 
 
 def drawn(repo, name):
@@ -3162,10 +3799,10 @@ def drawn(repo, name):
         return None
 
 
-def charts_are_old(repo, choice):
-    """True when the page exists and a file differs from models.toml (STR-032)."""
+def charts_are_old(repo, choice, theme):
+    """True when the page exists and a file differs from what the command draws (STR-032)."""
     return (repo / PAGE).is_file() and "refreshed" in choice.data and any(
-        drawn(repo, name) != text for name, text in draw_all(choice).items())
+        drawn(repo, name) != text for name, text in draw_all(choice, theme).items())
 
 
 # ---------- models/check: The checks of models.toml in a repository ----------
@@ -3189,8 +3826,9 @@ def check_models(repo, bundle, problems, warnings, today=None, charts=True):
             elif isinstance(value, list):
                 check_records(choice, declared, table, found)
         remind(choice, f"run {refresh_skill(bundle)}", today or datetime.date.today(), warned)
-        if charts and not found and charts_are_old(repo, choice):
-            warned.append("docs/models/ does not match models.toml; fix: run "
+        theme = load_theme(repo, bundle, []) if charts and not found else None
+        if theme and charts_are_old(repo, choice, theme):   # else reported by check_theme
+            warned.append("docs/models/ does not match models.toml or the theme; fix: run "
                           "standards.py model-charts (MRT-014)")
     problems += [f"{MODEL_FILE}: {printable(f)}" for f in found]
     warnings += [f"{MODEL_FILE}: {printable(w)}" for w in warned]
@@ -3302,7 +3940,7 @@ def check_route(choice, declared, route, found):
         found.append(f"route {route['task']}: {cause}; fix: name another model or level "
                      "with both fallback keys, or neither (MRT-012)")
     for config in (default, *([] if cause or fallback[0] is None else [fallback])):
-        if config in choice.configs:
+        if config[1] in choice.by_id.get(config[0], {}).get("levels", []):
             check_routed(choice, declared, route, config, found)
 
 
@@ -3313,6 +3951,9 @@ def check_routed(choice, declared, route, config, found):
     model = choice.by_id[name]
     if model["status"] == "retired":
         found.append(f"{at}: {name} is retired; fix: choose an active model (MRT-012)")
+    elif model.get("reference"):
+        found.append(f"{at}: {name} is an earlier model, only for comparison; fix: "
+                     "choose a model without reference = true (MRT-023)")
     elif not choice.usable(model):
         found.append(f"{at}: no access offers {name}; fix: add the access, or choose a "
                      "usable model (MRT-004)")
@@ -3374,12 +4015,18 @@ def cmd_model_charts(repo, bundle, check):
     if "refreshed" not in choice.data:
         finding_exit([f"{MODEL_FILE}: never refreshed, so there is nothing to draw; "
                       f"fix: run {refresh_skill(bundle)}"])
-    files = draw_all(choice)
+    theme = load_theme(repo, bundle, problems)
+    if problems:
+        finding_exit(problems)
+    if theme is None:
+        finding_exit([f"model-charts: {bundle.name}/theme.toml is missing in this bundle; "
+                      "fix: add the file"])
+    files = draw_all(choice, theme)
     changed = [n for n, text in files.items() if drawn(repo, n) != text]
     if check:
         if changed:
-            finding_exit([f"{n}: does not match {MODEL_FILE}; fix: run standards.py "
-                          "model-charts" for n in changed])
+            finding_exit([f"{n}: does not match {MODEL_FILE} or the theme; fix: run "
+                          "standards.py model-charts" for n in changed])
         return
     unsafe = [n for n in files if unsafe_target(repo, repo / n)]
     if unsafe:
@@ -3396,6 +4043,490 @@ def cmd_model_charts(repo, bundle, check):
             print(f"write: {name}")
     except OSError as e:
         fail(f"{name}: cannot be written ({e.strerror}); fix: free the path and rerun")
+
+
+# ---------- lint/history: Checks of the bundle against a base ref ----------
+
+def resolve_ref(root, ref):
+    """Commit id of `ref`, or None. The ref follows --end-of-options, so it
+    can never be read as a git option."""
+    sha = git(root, "rev-parse", "-q", "--verify", "--end-of-options",
+              f"{ref}^{{commit}}")
+    return sha if sha and re.fullmatch(r"[0-9a-f]{40,64}", sha) else None
+
+
+def ids_at(root, sha):
+    """{rule ID: bundle-relative file} defined in the standards at a commit."""
+    out = git(root, "ls-tree", "-r", "-z", "--name-only", sha, "--",
+              "standards", strip=False)
+    found = {}
+    for path in sorted(f for f in (out or "").split("\0") if f.endswith(".md")):
+        parts = Path(path).parts
+        if "sources" in parts or "schemas" in parts:
+            continue
+        text = git(root, "show", f"{sha}:{path}", strip=False)
+        if text is None:
+            continue
+        prose, _ = split_code(strip_fences(text))
+        for hit in BOLD_ID.finditer(prose):
+            if RULE_ID.fullmatch(hit.group(1)):
+                found.setdefault(hit.group(1), path)
+    return found
+
+
+def lint_vanished_ids(root, bundle, sha, ref, problems):
+    """lint.vanished-id (SAU-061)."""
+    now, retired = set(), set()
+    for path in standard_files(bundle):
+        text = strip_fences(read(path))
+        prose, _ = split_code(text)
+        now |= {h.group(1) for h in BOLD_ID.finditer(prose)}
+        r, f = retired_and_former(bundle, path, text, [])
+        retired |= set(r) | f
+    for rid, path in sorted(ids_at(root, sha).items()):
+        if rid not in now and rid not in retired:
+            problems.append(f"{path}: rule {rid} existed at {ref} and is "
+                            "neither defined nor retired; fix: restore it or "
+                            "list it under '## Retired rules'")
+
+
+def lint_changelog(root, sha, ref, problems):
+    """lint.changelog (SAU-062)."""
+    diff = git(root, "diff", "--name-only", "--no-renames", "-z", sha, "--",
+               "standards", "CHANGELOG.md", strip=False) or ""
+    new = git(root, "ls-files", "-z", "--others", "--exclude-standard", "--",
+              "standards", "CHANGELOG.md", strip=False) or ""
+    changed = {f for f in (diff + new).split("\0") if f}
+    if any(f.startswith("standards/") for f in changed) \
+            and "CHANGELOG.md" not in changed:
+        problems.append(f"CHANGELOG.md: standards/ changed against {ref} but "
+                        "CHANGELOG.md did not; fix: add an entry under "
+                        "[Unreleased]")
+
+
+# ---------- releases/history: The merged release as git holds it: its commit, its line, and its files ----------
+
+REMOTE_LINES = "refs/remotes/origin/"
+LOCAL_LINES = "refs/heads/"
+RELEASE_TITLE = re.compile(r"chore\(release\): (v\S+)(?: \(#[0-9]+\))?")
+
+
+def release_lines(repo):
+    """[(name, commit)] of main and the lts/* lines, main first. The branches
+    of the remote `origin` count when they exist, because only they show what
+    was merged there; else the local ones."""
+    for root in (REMOTE_LINES, LOCAL_LINES):
+        out = git(repo, "for-each-ref", "--format=%(refname) %(objectname)",
+                  f"{root}main", f"{root}lts/") or ""
+        lines = [line.split(" ") for line in out.splitlines()]
+        if lines:
+            shown_root = root.removeprefix("refs/remotes/").removeprefix("refs/heads/")
+            return sorted(((shown_root + shown(ref.removeprefix(root)), sha)
+                           for ref, sha in lines),
+                          key=lambda x: (not x[0].endswith("main"), x[0]))
+    return []
+
+
+def merged_releases(repo, tip):
+    """[(version, commit, parents)] of the commits titled as a release on the
+    first-parent history of a commit, newest first."""
+    out = git(repo, "rev-list", "--first-parent", "--format=tformat:%H%x09%P%x09%s",
+              tip) or ""
+    releases = []
+    for entry in out.split("\n"):
+        sha, tab, rest = entry.partition("\t")
+        parents, _, subject = rest.partition("\t")
+        m = RELEASE_TITLE.fullmatch(subject) if tab else None
+        if m:
+            releases.append((m.group(1), sha, parents.split()))
+    return releases
+
+
+def release_commits(repo, version, lines):
+    """{commit: (line, parents)}: the newest commit of each line that is titled
+    as the release. A commit on several lines counts for the first."""
+    found = {}
+    for name, tip in lines:
+        for title, sha, parents in merged_releases(repo, tip):
+            if title == version:
+                found.setdefault(sha, (name, parents))
+                break
+    return found
+
+
+def files_between(repo, old, new):
+    """Paths that differ between the trees of two commits."""
+    out = git(repo, "diff-tree", "-r", "-z", "--name-only", "--no-renames", old, new,
+              strip=False)
+    return None if out is None else sorted(set(out.split("\0")) - {""})
+
+
+def file_at(repo, commit, path):
+    """Text of a file at a commit, or None."""
+    return git(repo, "cat-file", "blob", f"{commit}:{path}", strip=False)
+
+
+# ---------- releases/tags: Release tags: their form and their order ----------
+
+NUM = r"(?:0|[1-9][0-9]*)"
+PRE_ID = r"(?:0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*)"
+RELEASE_TAG = re.compile(rf"v({NUM})\.({NUM})\.({NUM})(?:-({PRE_ID}(?:\.{PRE_ID})*))?")
+
+
+def release_key(tag):
+    """SemVer 2.0.0 precedence of a release tag (use with RELEASE_TAG)."""
+    m = RELEASE_TAG.fullmatch(tag)
+    pre = m.group(4)
+    ids = tuple((0, int(x), "") if x.isdigit() else (1, 0, x)
+                for x in pre.split(".")) if pre else ()
+    return (int(m.group(1)), int(m.group(2)), int(m.group(3)),
+            0 if pre else 1, ids)
+
+
+def release_tag(source_root):
+    """The highest SemVer release tag (vX.Y.Z[-pre]) on HEAD, or None."""
+    out = git(source_root, "tag", "--points-at", "HEAD", "--list", "v[0-9]*") or ""
+    tags = [t for t in out.splitlines() if RELEASE_TAG.fullmatch(t)]
+    return max(tags, key=release_key) if tags else None
+
+
+# ---------- releases/evidence: The checks of a release before its tag is set. Each returns a list of ----------
+
+CHANGELOG = "CHANGELOG.md"
+# Files that may hold the version, and where; the lock files repeat it.
+VERSION_KEYS = {"pyproject.toml": ("project", "version"),
+                "Cargo.toml": ("package", "version"),
+                "package.json": ("version",)}
+LOCK_FILES = {"package-lock.json", "npm-shrinkwrap.json", "Cargo.lock", "uv.lock",
+              "poetry.lock"}
+VERSION_HEADING = re.compile(r"##\s+\[?v?([0-9]+\.[0-9]+\.[0-9]+[^\]\s]*)\]?(.*)")
+HEADING_DATE = re.compile(r"\s+-\s+([0-9]{4}-[0-9]{2}-[0-9]{2})\s*")
+LTS_LINE = re.compile(r"(?:origin/)?lts/v([0-9]+)(?:\.([0-9]+))?")
+MODES = ("owner", "second-person", "pre-approved")
+LISTED = 5   # changed files named in a finding
+
+
+def listed(files):
+    more = f" and {len(files) - LISTED} more" if len(files) > LISTED else ""
+    return ", ".join(shown(f) for f in files[:LISTED]) + more
+
+
+def check_squash(commit, parents):
+    if len(parents) > 1:
+        return [f"{commit[:12]} is a merge commit; fix: squash-merge the release branch "
+                "(GIT-069)"]
+    return []
+
+
+def check_line(version, line):
+    """A release on lts/vN or lts/vN.M belongs to that version line."""
+    m = LTS_LINE.fullmatch(line)
+    if not m:
+        return None
+    major, minor = RELEASE_TAG.fullmatch(version).group(1, 2)
+    if major != m.group(1) or m.group(2) not in (None, minor):
+        return [f"{version} does not belong on {line}; fix: release it on the line of "
+                "its version (GIT-046)"]
+    return []
+
+
+def check_tree(repo, commit, approved):
+    changed = files_between(repo, approved, commit)
+    if changed is None:
+        return [f"cannot compare {commit[:12]} with {approved[:12]}; fix: fetch the "
+                "full history"]
+    if changed:
+        return [f"the release commit {commit[:12]} differs from the approved commit "
+                f"{approved[:12]} in {listed(changed)}; fix: prepare a new release branch "
+                "from the current line and have it approved (VER-038)"]
+    return []
+
+
+def check_order(repo, version, commit):
+    out = git(repo, "tag", "--merged", commit, "--list", "v[0-9]*") or ""
+    tags = [t for t in out.splitlines() if RELEASE_TAG.fullmatch(t)]
+    if not tags:
+        return None
+    last = max(tags, key=release_key)
+    if release_key(version) <= release_key(last):
+        return [f"{version} is not higher than {last}, which the release contains; fix: "
+                "release a higher version (GIT-041, GIT-042)"]
+    return []
+
+
+def changelog_versions(text):
+    """[(version, rest of the heading, body)] of the version sections."""
+    sections = []
+    for line in text.splitlines():
+        if line.startswith("## "):
+            m = VERSION_HEADING.fullmatch(line.rstrip())
+            sections.append([m.group(1), m.group(2), ""] if m else [None, "", ""])
+        elif sections and not line.startswith("#"):
+            sections[-1][2] += line.strip()
+    return [tuple(s) for s in sections if s[0]]
+
+
+def is_date(text):
+    try:
+        return bool(datetime.date.fromisoformat(text))
+    except ValueError:
+        return False
+
+
+def check_changelog(repo, version, commit):
+    text = file_at(repo, commit, CHANGELOG)
+    fix = f"fix: release with a dated entry for {version} (GIT-035, RDO-012)"
+    if text is None:
+        return [f"{CHANGELOG} is missing at {commit[:12]}; {fix}"]
+    sections = changelog_versions(text)
+    entry = next((s for s in sections if s[0] == version[1:]), None)
+    if entry is None:
+        return [f"{CHANGELOG} has no section for {version}; {fix}"]
+    problems = []
+    older = sections[sections.index(entry) + 1:][:1]
+    if older and RELEASE_TAG.fullmatch(f"v{older[0][0]}") and \
+            release_key(f"v{older[0][0]}") >= release_key(version):
+        problems.append(f"{CHANGELOG}: {shown(older[0][0])} stands below {version}; fix: release "
+                        "a higher version (GIT-041)")
+    if entry is not sections[0]:
+        problems.append(f"{CHANGELOG}: {shown(sections[0][0])} stands above {version}; fix: put "
+                        "the newest version first (RDO-012)")
+    date = HEADING_DATE.fullmatch(entry[1])
+    if not date or not is_date(date.group(1)):
+        problems.append(f"{CHANGELOG}: the heading of {version} has no valid date "
+                        f"YYYY-MM-DD; {fix}")
+    if not entry[2]:
+        problems.append(f"{CHANGELOG}: the section of {version} is empty; {fix}")
+    return problems
+
+
+def same_version(name, value, version):
+    """Whether a version of a metadata file means the release. Python writes
+    v1.0.0-rc.1 as 1.0.0rc1 (PEP 440)."""
+    plain = version[1:]
+    if name == "pyproject.toml":
+        short = re.sub(r"-(alpha|beta|rc)\.", lambda m: {"alpha": "a", "beta": "b"}.get(
+            m.group(1), m.group(1)), plain)
+        return value in (plain, short)
+    return value == plain
+
+
+def check_metadata(repo, version, commit):
+    """The version in pyproject.toml, Cargo.toml, and package.json at the root,
+    where the file states one. A private npm package needs none."""
+    problems, compared = [], 0
+    for name, keys in VERSION_KEYS.items():
+        text = file_at(repo, commit, name)
+        if text is None:
+            continue
+        try:
+            data = json.loads(text) if name.endswith(".json") else load_toml(text)
+        except (ValueError, RecursionError):
+            problems.append(f"{name} cannot be read; fix: correct its syntax")
+            continue
+        value = data if isinstance(data, dict) else {}
+        if value.get("private") is True:
+            continue
+        for key in keys:
+            value = value.get(key) if isinstance(value, dict) else None
+        if not isinstance(value, str):
+            continue
+        compared += 1
+        if not same_version(name, value, version):
+            problems.append(f"{name} states version {shown(value)}, not {version[1:]}; fix: "
+                            "release with matching version metadata (GIT-035)")
+    return problems if problems or compared else None
+
+
+def foreign_files(files, metadata):
+    """The files that are neither the changelog nor version metadata."""
+    known = {CHANGELOG, *VERSION_KEYS, *LOCK_FILES, *metadata}
+    return [f for f in files if f not in known]
+
+
+def check_content(repo, commit, parents, metadata):
+    """The release commit holds only the changelog and version metadata."""
+    if not parents:
+        return None
+    changed = files_between(repo, parents[0], commit)
+    if changed is None:
+        return [f"cannot read the parent of {commit[:12]}; fix: fetch the full history"]
+    foreign = foreign_files(changed, metadata)
+    if foreign:
+        return [f"the release commit changes {listed(foreign)}; fix: move the change to a "
+                "branch of its own, or name a file that holds the version with --metadata "
+                "(GIT-035)"]
+    return []
+
+
+def check_candidate(repo, version, commit, metadata):
+    """A final release equals its last release candidate."""
+    if "-" in version:
+        return None
+    tags = (git(repo, "tag", "--list", f"{version}-rc.*") or "").splitlines()
+    merged = [v for v, _, _ in merged_releases(repo, commit)
+              if v.startswith(f"{version}-rc.")]
+    candidates = [v for v in {*tags, *merged} if RELEASE_TAG.fullmatch(v)]
+    if not candidates:
+        return None
+    last = max(candidates, key=release_key)
+    if last not in tags:
+        return [f"the candidate {last} was merged but has no tag here; fix: run git fetch "
+                "origin --tags, or tag the candidate first (GIT-036)"]
+    changed = files_between(repo, f"refs/tags/{last}^{{commit}}", commit)
+    if changed is None:
+        return [f"cannot compare with {last}; fix: fetch the full history and all tags"]
+    foreign = foreign_files(changed, metadata)
+    if foreign:
+        return [f"{version} differs from {last} in {listed(foreign)}; fix: release and test "
+                "a new candidate, or name a file that holds the version with --metadata "
+                "(GIT-044)"]
+    return []
+
+
+def approval_mode(repo, commit):
+    """(mode, approvers, findings) of standards.toml at the commit."""
+    text = file_at(repo, commit, SETTINGS)
+    try:
+        table = load_toml(text or "").get("approval", {})
+    except ValueError:
+        return "owner", [], [f"{SETTINGS} at {commit[:12]} is not valid TOML; fix: "
+                             "correct the syntax"]
+    table = table if isinstance(table, dict) else {}
+    mode, approvers = table.get("mode", "owner"), table.get("approvers")
+    if mode not in MODES:
+        return "owner", [], [f"approval.mode of {SETTINGS} at {commit[:12]} is none of "
+                             f"{', '.join(MODES)}; fix: correct the value (GIT-050)"]
+    return mode, approvers if isinstance(approvers, list) else [], []
+
+
+def check_approver(mode, approvers, findings, approver):
+    if not findings and mode == "second-person" and approver not in approvers:
+        return [f"{shown(approver)} is not in approval.approvers of {SETTINGS}; fix: get "
+                "the approval of a listed person (GIT-052)"]
+    return findings
+
+
+# ---------- releases/command: The command release-tag ----------
+
+STAGE = re.compile(r"(?:alpha|beta|rc)\.[1-9][0-9]*")
+REQUIRED = ("--approved", "--approver", "--channel")
+RECORD_MAX = 200
+NO_HOOKS = ("-c", f"core.hooksPath={os.devnull}")   # a hook may be repository content
+
+
+def parse_release_tag(rest):
+    """(version, options) of the arguments."""
+    opts, operands = parse_options("release-tag", rest, REQUIRED,
+                                   flags=("--check", "--sign"), repeated=("--metadata",))
+    if len(operands) != 1:
+        usage_error("release-tag: expected one version, for example v1.4.0")
+    m = RELEASE_TAG.fullmatch(operands[0])
+    if not m or not (m.group(4) is None or STAGE.fullmatch(m.group(4))):
+        usage_error(f"release-tag: {shown(operands[0])} is not a version of the form "
+                    "vX.Y.Z or vX.Y.Z-<alpha|beta|rc>.N")
+    for name in REQUIRED:
+        value = opts.get(name)
+        if value is None:
+            usage_error(f"release-tag: {name} is missing")
+        if not value.strip() or not value.isprintable() or len(value) > RECORD_MAX:
+            usage_error(f"release-tag: {name} needs one line of 1 to {RECORD_MAX} "
+                        "printable characters")
+    return operands[0], opts
+
+
+def tag_object(repo, version):
+    return git(repo, "rev-parse", "-q", "--verify", f"refs/tags/{version}")
+
+
+def find_release(repo, version):
+    """(commit, line, parents) of the merged release; exit 1 without exactly one."""
+    lines = release_lines(repo)
+    if not lines:
+        finding_exit([f"release-tag: no branch main or lts/* in {repo}; fix: run the "
+                      "command in a clone of the repository"])
+    found = release_commits(repo, version, lines)
+    names = ", ".join(name for name, _ in lines)
+    if not found:
+        finding_exit([f"release-tag: no commit 'chore(release): {version}' on {names}; "
+                      "fix: merge the release branch, then run git fetch origin --tags"])
+    if len(found) > 1:
+        places = ", ".join(f"{sha[:12]} on {line}" for sha, (line, _) in found.items())
+        finding_exit([f"release-tag: {version} was released more than once: {places}; "
+                      "fix: release one of them under another version (GIT-038)"])
+    (commit, (line, parents)), = found.items()
+    return commit, line, parents
+
+
+def tag_message(version, line, approved, tree, mode, opts):
+    return (f"{version}\n\n"
+            f"Release-line: {line.removeprefix('origin/')}\n"
+            f"Approved-commit: {approved}\n"
+            f"Approved-tree: {tree}\n"
+            f"Approved-by: {opts['--approver']}\n"
+            f"Approval-mode: {mode}\n"
+            f"Approval-channel: {opts['--channel']}\n")
+
+
+def create_tag(repo, version, commit, message, sign):
+    if git(repo, "var", "GIT_COMMITTER_IDENT") is None:
+        fail("release-tag: git knows no name and email for the tag; fix: set user.name "
+             "and user.email")
+    if git(repo, *NO_HOOKS, "tag", "-s" if sign else "-a", "-F", "-", version, commit,
+           stdin=message) is None:
+        fail(f"release-tag: git did not create the tag {version}; fix: check the signing "
+             "key and the write access to the repository, then rerun")
+    if (git(repo, "cat-file", "-t", f"refs/tags/{version}") != "tag"
+            or resolve_ref(repo, f"refs/tags/{version}") != commit):
+        fail(f"release-tag: the tag {version} does not point to {commit}; fix: do not "
+             "push it, delete the local tag, and rerun")
+
+
+def cmd_release_tag(repo, rest):
+    """Check a merged release and set its annotated tag."""
+    version, opts = parse_release_tag(rest)
+    if git(repo, "rev-parse", "--git-dir") is None:
+        fail(f"release-tag: {repo} is not a git repository; fix: run the command in one")
+    if tag_object(repo, version):
+        finding_exit([f"release-tag: the tag {version} exists; fix: never move a tag, "
+                      "release a new version (GIT-039)"])
+    commit, line, parents = find_release(repo, version)
+    approved = resolve_ref(repo, opts["--approved"])
+    if approved is None:
+        finding_exit([f"release-tag: --approved {shown(opts['--approved'])} names no "
+                      "commit here; fix: fetch the head of the release branch or of its "
+                      "pull request"])
+    if approved == commit:
+        finding_exit([f"release-tag: --approved names the release commit {commit[:12]} "
+                      "itself; fix: name the approved head of the release branch, for "
+                      "example refs/pull/<number>/head after fetching it"])
+    metadata = opts.get("--metadata", [])
+    mode, approvers, findings = approval_mode(repo, commit)
+    results = {
+        "squash commit": check_squash(commit, parents),
+        "version line": check_line(version, line),
+        "approved tree": check_tree(repo, commit, approved),
+        "version order": check_order(repo, version, commit),
+        "changelog": check_changelog(repo, version, commit),
+        "version metadata": check_metadata(repo, version, commit),
+        "release content": check_content(repo, commit, parents, metadata),
+        "release candidate": check_candidate(repo, version, commit, metadata),
+        "approver": check_approver(mode, approvers, findings, opts["--approver"]),
+    }
+    print(f"release: {version}, commit {commit} on {line}")
+    for name, problems in results.items():
+        state = "does not apply" if problems is None else "FAILED" if problems else "ok"
+        print(f"  {name}: {state}")
+    problems = [p for found in results.values() for p in found or []]
+    if problems:
+        finding_exit([f"release-tag: {p}" for p in problems])
+    if "--check" in opts:
+        print(f"{version}: ready, no tag set (--check)")
+        return
+    tree = git(repo, "rev-parse", f"{commit}^{{tree}}")
+    create_tag(repo, version, commit,
+               tag_message(version, line, approved, tree, mode, opts), "--sign" in opts)
+    print(f"{version}: tag set in this clone\nnext: git push origin refs/tags/{version}")
 
 
 # ---------- repository/agents: Harness pointer files and the [agents] table ----------
@@ -5208,6 +6339,67 @@ def escaped_lines(text):
         escaped(line) for line in text.split("\n"))
 
 
+# ---------- specs/prototype: The files of a prototype and what they must not contain ----------
+
+PROTOTYPE_BYTES = 200000   # file, style, and script together
+PROGRAM_TYPES = {"file": ("design/*.html",), "style": ("design/*.css",),
+                 "script": ("design/*.js",)}
+BANNED_ELEMENTS = ("script", "style", "link", "meta", "base", "title", "iframe", "frame",
+                   "object", "embed", "template")
+BANNED_TEXT = {"style": ("</style",), "script": ("</script", "<!--")}
+
+
+class BannedMarkup(HTMLParser):
+    """Collects the elements and attributes that the policy of the frame would block."""
+
+    def __init__(self, text):
+        super().__init__()
+        self.found = []
+        self.feed(text)
+        self.close()
+
+    def handle_starttag(self, tag, attrs):
+        if tag in BANNED_ELEMENTS:
+            self.found.append(f"element '{tag}' is not allowed")
+        self.found += [f"attribute '{name}' is not allowed" for name, _ in attrs
+                       if name == "style" or name.startswith("on")]
+
+
+def program_files(entry):
+    """[(path, allowed types)] of the program of a prototype."""
+    return [(entry[f], types) for f, types in PROGRAM_TYPES.items()
+            if isinstance(entry.get(f), str)]
+
+
+def program_texts(vdir, entry):
+    """The files as [{field, path, text}]; text is None when it is not UTF-8. Line ends
+    are those that a browser hashes."""
+    found = []
+    for field in PROGRAM_TYPES:
+        if not isinstance(entry.get(field), str):
+            continue
+        try:
+            text = (vdir / entry[field]).read_bytes().decode("utf-8-sig")
+            text = re.sub(r"\r\n?", "\n", text).replace("\0", "\ufffd")
+        except (OSError, UnicodeDecodeError):
+            text = None
+        found.append({"field": field, "path": entry[field], "text": text})
+    return found
+
+
+def program_problems(texts):
+    """(path, cause) for each thing that a prototype may not contain."""
+    for part in texts:
+        text, path = part["text"], part["path"]
+        if text is None:
+            yield path, "not readable as UTF-8"
+        elif part["field"] == "file":
+            yield from ((path, cause) for cause in dict.fromkeys(BannedMarkup(text).found))
+        else:
+            yield from ((path, f"contains '{sign}'") for sign in BANNED_TEXT[part["field"]]
+                        if sign in text.lower())
+
+
 # ---------- specs/versions: Specification directories and their files ----------
 
 LEGACY_SPEC_ROOT = "spec"
@@ -5348,7 +6540,9 @@ def load_version(vdir, where, errors):
 DIAGRAMS = ("context", "container", "component", "flow", "sequence", "state",
             "deployment", "network", "data")
 VIEW_FIELDS = {"kind": str, "none": str, "title": str, "file": str, "caption": str,
-               "alt": str, "before": str, "before_alt": str, "alternative": bool}
+               "alt": str, "before": str, "before_alt": str, "alternative": bool,
+               "style": str, "script": str, "still": str, "height": int}
+PROTOTYPE_FIELDS = ("style", "script", "still", "height")
 DRAWING_FILES = ("diagrams/*.toml",)
 EARLIER_FILES = ("diagrams/*.mmd", "diagrams/*.dsl")   # of versions frozen before drawings
 SCREEN_FILES = ("design/*.svg", "design/*.png", "design/*.jpg", "design/*.webp",
@@ -5367,7 +6561,7 @@ def view_entries(meta):
 def image_path(entry):
     """The path of the picture of a view, or None: a drawing, an earlier diagram
     without an image, and a text capture have none."""
-    path = entry.get("file" if entry.get("kind") == "screen" else "image")
+    path = entry.get({"screen": "file", "prototype": "still"}.get(entry.get("kind"), "image"))
     return path if isinstance(path, str) and not path.endswith(".txt") else None
 
 
@@ -5397,7 +6591,7 @@ def path_problem(vdir, path, types):
 
 def image_problem(vdir, entry):
     """Why the picture of a view cannot be shown, or None."""
-    screen = entry.get("kind") == "screen"
+    screen = entry.get("kind") in ("screen", "prototype")
     problem = path_problem(vdir, image_path(entry),
                            PICTURE_FILES if screen else ("diagrams/*.svg",))
     if problem or screen:
@@ -5415,19 +6609,23 @@ def field_problems(entry):
     for field, value in entry.items():
         if field not in VIEW_FIELDS:
             yield f"unknown field '{field}'"
-        elif type(value) is not VIEW_FIELDS[field]:
+        elif type(value) is not VIEW_FIELDS[field] or \
+                field == "height" and not 200 <= value <= 900:
             yield f"field '{field}' has the wrong type"
         elif none and field not in ("kind", "none") or \
-                field in ("before", "before_alt") and kind != "screen":
+                field in ("before", "before_alt") and kind != "screen" or \
+                field in PROTOTYPE_FIELDS and kind != "prototype" or \
+                field == "alternative" and kind == "prototype":
             yield f"field '{field}' is not allowed here"
     needed = ["kind", *(["none"] if none else ["title", "file", "caption", "alt"])]
+    needed += ["script", "still"] if kind == "prototype" and not none else []
     needed += [b for a, b in (("before", "before_alt"), ("before_alt", "before"))
                if a in entry and not none]
     for field in needed:
         if field not in entry or isinstance(entry[field], str) and \
                 not entry[field].strip():
             yield f"field '{field}' is missing"
-    if isinstance(kind, str) and kind.strip() and kind not in (*DIAGRAMS, "screen"):
+    if isinstance(kind, str) and kind.strip() and kind not in (*DIAGRAMS, "screen", "prototype"):
         yield f"unknown kind '{kind}'"
 
 
@@ -5440,12 +6638,21 @@ def check_views(v, book, errors):
         name = title if isinstance(title, str) and title.strip() else n
         problems = list(field_problems(entry))
         if not problems and "none" not in entry:
-            screen = entry["kind"] == "screen"
-            files = [(entry["file"], SCREEN_FILES if screen else DRAWING_FILES)]
-            files += [(entry["before"], PICTURE_FILES)] if "before" in entry else []
+            screen, prototype = entry["kind"] == "screen", entry["kind"] == "prototype"
+            files = program_files(entry) if prototype else \
+                [(entry["file"], SCREEN_FILES if screen else DRAWING_FILES)]
+            files += [(entry[f], PICTURE_FILES) for f in ("before", "still") if f in entry]
             problems = [p for file, types in files
                         if (p := path_problem(v["dir"], file, types))]
-            if not problems and not screen:
+            if not problems and prototype:
+                size = sum((v["dir"] / f).stat().st_size for f, _ in program_files(entry))
+                if size > PROTOTYPE_BYTES:
+                    problems = [f"the prototype has {size} bytes, limit {PROTOTYPE_BYTES}"]
+                else:
+                    errors += [f"{v['where']}/{file}: {p}; fix: put styles and the program "
+                               "into the files of the view (SPL-070)"
+                               for file, p in program_problems(program_texts(v["dir"], entry))]
+            elif not problems and not screen:
                 found = []
                 load_drawing(v["dir"] / entry["file"], entry["kind"], found)
                 errors += [f"{v['where']}/{entry['file']}: {p}; fix: correct the drawing, or "
@@ -5459,7 +6666,7 @@ def check_views(v, book, errors):
 def kind_problems(v, book, entries):
     why = present_parts(book, v["meta"])
     parts = {kind: part for part, kind in PART_KINDS.items()}
-    for kind in (*DIAGRAMS, "screen"):
+    for kind in (*DIAGRAMS, "screen", "prototype"):
         of_kind, part = [e for e in entries if e.get("kind") == kind], parts.get(kind)
         none = sum("none" in e for e in of_kind)
         views = [e for e in of_kind if "none" not in e]
@@ -5470,12 +6677,14 @@ def kind_problems(v, book, entries):
         elif none > 1:
             yield f"kind {kind} has a none entry and a second one"
         elif part and reason is None and views:
-            yield (f"a view of kind {kind} is there, but question '{asked}' is answered "
-                   "with no")
+            yield (f"a view of kind {kind} is there, but question '{asked}' is "
+                   f"{no_words(v['meta'], asked)}")
         elif none and reason and reason[0] == "question":
             yield f"kind {kind} has a none entry and a yes to '{reason[1]}'"
         elif none and not reason and kind != "screen":
             yield f"kind {kind} allows no none entry"
+        elif kind == "prototype" and len(views) > 1:
+            yield f"{len(views)} views of kind prototype, one is allowed"
         elif reason and not none and not chosen:
             yield f"no view of kind {kind}, because {reason_words(reason)}"
         elif kind == "screen" and v["kind"] == "feature" and not none and not chosen:
@@ -5573,6 +6782,577 @@ def views_html(page, v, entries, heading):
         out += [f'<div id="{view_id(v, n)}" class="unchosen"><p>{english("Not chosen")}</p>'
                 f"{view_figure(page, v, e, heading)}</div>" for n, e in others]
     return "".join(out)
+
+
+# ---------- specs/outline: What a section of summary.md consists of: title, images, headings, and lists ----------
+
+NAMED_ITEM = re.compile(r"[-*+] +([^:]+): +(\S.*)")
+IMAGE = re.compile(r"!\[([^\[\]]*)\]\(([^()\s]+)\)")
+
+
+def summary_title(text):
+    """The level-1 title before the first section, or None."""
+    for line in strip_fences(text).splitlines():
+        heading = heading_of(line)
+        if heading and heading[0] < 3:
+            return heading[1] or None if heading[0] == 1 else None
+    return None
+
+
+def images_in(text):
+    """Paths of the Markdown images outside code."""
+    prose, _ = split_code(strip_fences(text))
+    return [m.group(2) for m in IMAGE.finditer(prose)]
+
+
+def level3_sections(body):
+    """[(heading, body)] of the level-3 headings, and the text before them."""
+    lines, plain = body.splitlines(), strip_fences(body).splitlines()
+    heads = [i for i, line in enumerate(plain) if (h := heading_of(line)) and h[0] == 3]
+    ends = [*heads[1:], len(lines)]
+    return "\n".join(lines[:heads[0] if heads else len(lines)]), [
+        (heading_of(lines[i])[1], "\n".join(lines[i + 1:end])) for i, end in zip(heads, ends)]
+
+
+def listed_items(text):
+    """(the other lines, [[name, value]] of the list, whether an item has no name)
+    of a text with one list of `<name>: <value>`."""
+    items, words, loose = [], [], False
+    for line in text.splitlines():
+        m = NAMED_ITEM.fullmatch(line)
+        if m:
+            items.append([m.group(1).strip(), m.group(2)])
+        elif re.match(r"[-*+] ", line):
+            loose = True
+            items.append(["", line[2:].strip()])
+        elif items and line.strip():
+            items[-1][1] += " " + line.strip()
+        else:
+            words.append(line)
+    return words, items, loose
+
+
+def listed_problems(images, listed, alternatives=False):
+    for path in images:
+        if path not in listed:
+            yield f"{path} is not the file of a listed view"
+        elif listed[path].get("alternative") is True and not alternatives:
+            yield f"{path} is an alternative"
+
+
+# ---------- specs/operated: Switches and tasks in summary.md, which the reader of the page can change ----------
+
+SWITCH_ITEMS = ("Key", "Starts", "Removed")
+SWITCH_KEY = re.compile(r"`([a-z][a-z0-9-]*)`")
+TASK_COLUMNS = ("Now", "Next", "Later", "Not")
+
+
+def board_place(book, sections):
+    """The place of the board among the tables of its section in summary.md, or None."""
+    name = book["blocks"]["priority"]["name"] if "priority" in book["blocks"] else None
+    body = next((body for title, body in sections if title == name), "")
+    return next((n for n, (_, columns, _) in enumerate(tables(body))
+                 if columns == list(PART_COLUMNS["priority"])), None)
+
+
+def switches_in(body):
+    """The switches of a section: name, text, pictures as [(alt, path)] for off and
+    on, their list as [[name, value]], and from it key, whether it starts on, and when
+    it is removed."""
+    found = []
+    for name, text in level3_sections(body)[1]:
+        words, items, loose = listed_items(text)
+        told = "\n".join(words)
+        values = {label: value for label, value in reversed(items)}
+        key = SWITCH_KEY.fullmatch(values.get("Key", ""))
+        found.append({
+            "name": name, "text": IMAGE.sub("", told).strip(), "items": items, "loose": loose,
+            "images": [m.groups() for m in IMAGE.finditer(told)],
+            "key": key and key.group(1), "on": values.get("Starts") == "on",
+            "removed": values.get("Removed", "")})
+    return found
+
+
+def switch_problems(body, listed, taken):
+    """Problems of the part flags. listed: {file: view}; taken: the ids of the values."""
+    switches, keys = switches_in(body), set(taken)
+    if not 1 <= len(switches) <= 8:
+        yield f"{len(switches)} switches, one to eight are needed"
+    for switch in switches:
+        labels, values = [k for k, _ in switch["items"]], dict(map(tuple, switch["items"]))
+        causes = [] if switch["text"] else ["no paragraph"]
+        if len(switch["images"]) != 2:
+            causes.append(f"{len(switch['images'])} images, two are needed")
+        misplaced = [k for n, k in enumerate(SWITCH_ITEMS) if labels[n:n + 1] != [k]]
+        causes += [f"item '{k}' is missing or in the wrong place"
+                   for k in misplaced or labels[len(SWITCH_ITEMS):]]
+        if "Key" in values and not switch["key"]:
+            causes.append(f"'{values['Key'].strip('`')}' is no key")
+        elif switch["key"] in keys:
+            causes.append(f"key '{switch['key']}' is there twice")
+        if values.get("Starts", "on") not in ("on", "off"):
+            causes.append("'Starts' is not on or off")
+        keys.add(switch["key"])
+        yield from (f"switch '{switch['name']}': {cause}" for cause in causes)
+        screens = {f: e for f, e in listed.items() if e.get("kind") == "screen"}
+        yield from listed_problems([path for _, path in switch["images"]], screens)
+
+
+def task_problems(rows):
+    """Problems of the rows [task, why, column] of the part priority."""
+    if rows and not 5 <= len(rows) <= 20:
+        yield f"{len(rows)} tasks, five to twenty are needed"
+    seen_tasks = set()
+    for n, (task, _, column) in enumerate(rows, 1):
+        if column and column not in TASK_COLUMNS:
+            yield f"row {n}: unknown column '{column}'"
+        if task and task in seen_tasks:
+            yield f"task '{task}' is there twice"
+        seen_tasks.add(task)
+
+
+# ---------- specs/tuned: The file values.toml: texts and numbers that the reader of the page can set ----------
+
+VALUES = "values.toml"
+VALUES_BYTES = 100000
+VALUE_ID = re.compile(r"[a-z][a-z0-9-]{0,39}")
+CONTROLS = re.compile(r"[\x00-\x1f\x7f-\x9f\u2028\u2029]")   # line breaks included
+IN_BRACES = re.compile(r"\{([\w-]+)\}")
+SAFE_NUMBER = 2 ** 53   # above it a browser cannot hold every whole number
+PLACES = 15             # after the decimal point
+VALUE_FIELDS = {"text": ("longest",), "number": ("least", "most", "step")}
+
+
+def number_text(number):
+    """A number without an exponent and without zeros at its end."""
+    text = format(Decimal(str(number)), "f")
+    text = text.rstrip("0").rstrip(".") if "." in text else text
+    return "0" if text in ("-0", "") else text
+
+
+def example_text(text, values, fill):
+    """The text with every {id} put in in one pass, then every {word}."""
+    for words in (values, fill):
+        text = IN_BRACES.sub(lambda m, w=words: w.get(m.group(1), m.group()), text)
+    return text
+
+
+def tuned_text(vdir):
+    """The text of the file, or None when it is not there or cannot be read."""
+    path = vdir / VALUES
+    try:
+        if path.is_symlink() or not path.is_file() or path.stat().st_size > VALUES_BYTES:
+            return None
+        return path.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError):
+        return None
+
+
+def tuned_data(text):
+    """The content of a file without problems, or None."""
+    try:
+        data = load_toml(text) if text is not None else None
+    except (ValueError, TypeError):
+        return None
+    return data if data is not None and not any(tuned_problems(data)) else None
+
+
+def value_ids(vdir):
+    try:
+        data = load_toml(tuned_text(vdir) or "")
+    except (ValueError, TypeError):
+        return []
+    found = data.get("value")
+    return [e["id"] for e in found if isinstance(e, dict) and isinstance(e.get("id"), str)] \
+        if isinstance(found, list) else []
+
+
+def is_text(text):
+    """A text without control characters; it may have several lines."""
+    return isinstance(text, str) and not CONTROLS.search(text.replace("\n", ""))
+
+
+def is_line(text, longest):
+    return isinstance(text, str) and bool(text.strip()) and not CONTROLS.search(text) and \
+        len(text) <= longest
+
+
+def browser_length(text):
+    """The length as a browser counts it for an input."""
+    return len(text.encode("utf-16-le", "surrogatepass")) // 2
+
+
+def is_number(value):
+    return type(value) in (int, float) and abs(value) <= SAFE_NUMBER and \
+        Decimal(str(value)).as_tuple().exponent >= -PLACES
+
+
+def value_form(field, x):
+    """Whether a field of a value has the form that it needs, apart from start."""
+    if field in ("least", "most", "step"):
+        return is_number(x) and (field != "step" or x > 0)
+    if field == "id":
+        return isinstance(x, str) and bool(VALUE_ID.fullmatch(x))
+    if field == "longest":
+        return type(x) is int and 1 <= x <= 300
+    return x in ("text", "number") if field == "kind" else \
+        is_line(x, {"name": 60, "hint": 120, "unit": 20}[field])
+
+
+def start_problem(value):
+    start, number = value["start"], value["kind"] == "number"
+    if number and not is_number(start) or not number and not (
+            isinstance(start, str) and not CONTROLS.search(start)):
+        return "field 'start' has the wrong form"
+    if not number:
+        return None if browser_length(start) <= value["longest"] else "start lies outside its limits"
+    least, most, step, start = (Fraction(str(value[f])) for f in
+                                ("least", "most", "step", "start"))
+    if least >= most:
+        return "field 'most' has the wrong form"
+    return None if least <= start <= most and (start - least) % step == 0 else \
+        "start lies outside its limits"
+
+
+def value_causes(value):
+    own = VALUE_FIELDS.get(value.get("kind"), ()) if isinstance(value.get("kind"), str) else ()
+    needed = ("id", "name", "kind", "start", *own)
+    known = (*needed, "hint", *(("unit",) if value.get("kind") == "number" else ()))
+    causes = [f"unknown field '{f}'" for f in value if f not in known] if own else []
+    causes += [f"field '{f}' is missing" for f in needed if f not in value]
+    causes += [f"field '{f}' has the wrong form" for f in known
+               if f in value and f != "start" and not value_form(f, value[f])]
+    problem = start_problem(value) if not causes else None
+    return [*causes, problem] if problem else causes
+
+
+def example_causes(example, ids):
+    fill = example.get("fill", {})
+    causes = [f"unknown field '{f}'" for f in example if f not in ("name", "text", "fill")]
+    causes += [f"field '{f}' is missing" for f in ("name", "text") if f not in example]
+    text = example.get("text", "-")
+    wrong = {"name": not is_line(example.get("name", "-"), 60),
+             "text": not is_text(text) or not text.strip() or len(text) > 300}
+    causes += [f"field '{f}' has the wrong form" for f, bad in wrong.items() if bad]
+    if not isinstance(fill, dict) or not all(
+            VALUE_ID.fullmatch(k) and is_text(x)
+            for k, x in fill.items()):
+        return [*causes, "field 'fill' has the wrong form"]
+    causes += [f"word '{word}' is the id of a value" for word in fill if word in ids]
+    if isinstance(example.get("text"), str):
+        causes += [f"'{{{x}}}' is unknown" for x in dict.fromkeys(
+            IN_BRACES.findall(example["text"])) if x not in ids and x not in fill]
+    return causes
+
+
+def tuned_problems(data):
+    if type(data.get("schema")) is not int or data["schema"] != 1:
+        yield "schema is not 1"
+    yield from (f"unknown field '{f}'" for f in data if f not in ("schema", "value", "example"))
+    lists = {}
+    for sort in ("value", "example"):
+        found = data.get(sort, [])
+        found = found if isinstance(found, list) and all(isinstance(e, dict) for e in found) \
+            else []
+        lists[sort] = found
+        if not 1 <= len(found) <= 8:
+            yield f"{len(found)} {sort}s, one to eight are needed"
+    ids = [e.get("id") for e in lists["value"]]
+    for n, value in enumerate(lists["value"], 1):
+        twice = [f"id '{ids[n - 1]}' is there twice"] if ids[n - 1] in ids[:n - 1] else []
+        yield from (f"value {n}: {cause}" for cause in value_causes(value) + twice)
+    used = set()
+    for n, example in enumerate(lists["example"], 1):
+        yield from (f"example {n}: {cause}" for cause in example_causes(example, ids))
+        used |= set(IN_BRACES.findall(str(example.get("text", ""))))
+    yield from (f"value '{x}' occurs in no example" for x in ids
+                if isinstance(x, str) and x not in used)
+
+
+def values_file_problems(vdir):
+    path = vdir / VALUES
+    if path.is_symlink():
+        return ["the file is a link"]
+    if VALUES not in version_files(vdir):
+        return ["the file is missing, because question 'tuning' is answered with yes"]
+    size = path.stat().st_size
+    if size > VALUES_BYTES:
+        return [f"the file has {size} bytes, limit {VALUES_BYTES}"]
+    text = tuned_text(vdir)
+    if text is None:
+        return ["the file is not readable as UTF-8"]
+    try:
+        return list(dict.fromkeys(tuned_problems(load_toml(text))))
+    except (ValueError, TypeError):
+        return ["not valid TOML"]
+
+
+def check_values(v, book, errors):
+    """Check the file if the part tuner is there. Without an answer to its question the
+    file has no effect; with a no it must not be there."""
+    path, found = v["dir"] / VALUES, []
+    if "tuner" in present_parts(book, v["meta"]):
+        found = values_file_problems(v["dir"])
+    elif "tuning" in book["questions"] and "tuning" in answers_of(v["meta"]) and \
+            (path.is_file() or path.is_symlink()):
+        found = ["the file is there, but question 'tuning' is answered with no"]
+    errors += [f"{v['where']}/{VALUES}: {p}; fix: correct the file (SPL-072)" for p in found]
+
+
+# ---------- review/operated: The parts that the reader operates, and the text with their choices ----------
+
+FRAME_NOTICE = (
+    "The prototype runs in a sealed frame: it can neither read nor change this page, and the "
+    "browser stops it from loading or sending files. Some browsers still let it contact an "
+    "address, so a reviewer has to read its program first. It explains the contract; where they "
+    "differ, the contract applies.")
+NO_SCRIPT = ("This is the proposal. To change it, open the page where scripts may run, or write "
+             "your changes in your own words.")
+UNCHANGED = ("You changed nothing so far. If the proposal is fine, you need no text: just "
+             "approve.")
+CHANGED = ("You changed something. The contract does not say this yet: copy the text into your "
+           "reply. The agent then adapts the contract, and you get a new page to approve.")
+NOT_SAVED = "Nothing is saved or sent. When you close the page, your choices are gone."
+COPY_REFUSED = ("The browser did not allow copying. The text is selected: copy it with the "
+                "keyboard.")
+# What the policy of a frame does not cover: WebRTC and the clipboard. It stands in the same
+# script element as the program, whose functions exist before it runs: so it uses no name
+# that a program can declare anew, and no property of document, which an element can hide.
+FRAME_PREFIX = """\
+for (const name of ["RTCPeerConnection", "webkitRTCPeerConnection", "mozRTCPeerConnection"]) \
+delete window[name];
+delete ({}).__proto__.__lookupGetter__("__proto__").call(document).__proto__.execCommand;
+for (const n of [window.navigator, window.clientInformation]) if (n) delete n.__proto__.clipboard;
+"""
+# A browser also loads a script from an address if its announced hash is listed, and the
+# program can read the hash. This second policy lists none and so allows no address.
+NO_ADDRESS = "script-src 'unsafe-inline'; style-src 'unsafe-inline'"
+COLUMN_MEANING = {"Now": "Part of this version", "Next": "Directly after it",
+                  "Later": "Wanted, without a date", "Not": "Will not be done"}
+
+
+def bare(markup):
+    """The text of inline HTML."""
+    return html.unescape(re.sub(r"<[^>]*>", "", markup))
+
+
+def wrapped(page, v, body):
+    return f'<div class="op" data-version="{page.position(v)}">{body}</div>'
+
+
+def state_bar(part):
+    return (f'<div class="state"><b data-count="{part}" role="status">As proposed</b>'
+            f'<button type="button" data-js data-reset="{part}" disabled>Back to the proposal'
+            '</button><a data-js href="#choices">Your choices as text</a></div>')
+
+
+# Prototype
+
+def prototype_entry(v):
+    return next((e for e in v["views"] if e.get("kind") == "prototype" and e["program"]), None)
+
+
+def frame_parts(entry):
+    """(elements, style sheet, script) of the document in the frame."""
+    texts = {f: entry["program"].get(entry.get(f), "") for f in ("file", "style", "script")}
+    return texts["file"], texts["style"], FRAME_PREFIX + texts["script"]
+
+
+def frame_document(page, entry):
+    body, style, script = frame_parts(entry)
+    sheet = f"<style>{style}</style>" if style else ""
+    policy = "default-src 'none'; img-src data:; " + (
+        f"style-src {style_hash(style)}; " if style else "") + \
+        f"script-src {style_hash(script)}; form-action 'none'"
+    return (f'<!doctype html><html lang="{html.escape(page.language)}"><meta charset="utf-8">'
+            f'<meta http-equiv="Content-Security-Policy" content="{policy}">'
+            f'<meta http-equiv="Content-Security-Policy" content="{NO_ADDRESS}">'
+            '<meta name="viewport" content="width=device-width"><title>Prototype</title>'
+            f"{sheet}<body>{body}<script>{script}</script>")
+
+
+def prototype_html(page, v):
+    """The still picture, the buttons, and the document that the script puts into a frame."""
+    entry = prototype_entry(v)
+    title, height = escaped(entry.get("title", "Prototype")), entry.get("height", 440)
+    document = html.escape(frame_document(page, entry))
+    alt = entry.get("alt", "")
+    still = embedded_image(entry["picture"], alt) if entry["picture"] else \
+        f'<p class="still">{escaped(alt)}</p>'   # possible in a frozen version only
+    alone = "" if set(OPERATED[1:]) & set(v["parts"]) else \
+        f'<p class="no-js">{NO_SCRIPT}</p>'
+    return wrapped(page, v, (
+        f'<div class="stage" data-frame="{document}" data-height="{height}" '
+        f'data-title="Prototype: {title}"><div class="top"><b{page.lang(v)}>{title}</b>'
+        '<div class="acts" data-js><button type="button" class="main" data-start-frame>Start'
+        '</button><button type="button" data-stop-frame disabled>Stop</button></div></div>'
+        f'<div{page.lang(v)}>{still}</div></div>'
+        f'<p class="alt"{page.lang(v)}>{escaped(entry.get("caption", ""))}</p>'
+        f'<p class="alt">{FRAME_NOTICE}</p>{alone}'))
+
+
+# Switches
+
+def switch_side(page, v, side, switch):
+    alt, path = dict(enumerate(switch["images"])).get(int(side == "on"), ("", ""))
+    entry = next((e for e in v["views"] if e["file"] == path), None)
+    if entry:
+        page.seen[page.position(v)].add(path)
+    if entry and entry["picture"]:
+        shown = f"<div{page.lang(v, True)}>{embedded_image(entry['picture'], alt)}</div>"
+    elif entry and entry["source"] is not None:
+        shown = (f'<pre tabindex="0"{page.lang(v)} aria-label="{escaped(alt)}" role="group">'
+                 f'{escaped_lines(entry["source"])}</pre>')
+    else:   # possible in a frozen version only
+        shown = f"<p>{escaped(alt)}</p>"
+    chosen = " is" if (side == "on") == switch["on"] else ""
+    return (f'<figure class="side{chosen}" data-side="{side}">{shown}<figcaption><b>'
+            f'{side.capitalize()}</b> <span class="badge new">Start value</span></figcaption>'
+            "</figure>")
+
+
+def switch_card(page, v, switch, n):
+    writer, place = page.writer(v), f"switch-{page.position(v)}-{n}"
+    word = "on" if switch["on"] else "off"
+    name, lang = writer.inline(switch["name"]), page.lang(v, True)
+    return (
+        f'<div class="switch"><div class="head-of"><div{lang}><{page.sub} id="{place}">{name}'
+        f'</{page.sub}>{writer.markdown(switch["text"], 3)}</div>'
+        f'<button type="button" class="toggle" data-js role="switch" '
+        f'aria-checked="{"true" if switch["on"] else "false"}" '
+        f'aria-labelledby="{place} {place}-state" data-key="{switch["key"]}" '
+        f'data-name="{escaped(bare(name))}" data-start="{word}"><i></i>'
+        f'<span id="{place}-state">Starts {word}</span></button>'
+        f'<b class="now">Starts {word}</b></div>'
+        f'<div class="sides">{switch_side(page, v, "off", switch)}'
+        f'{switch_side(page, v, "on", switch)}</div>'
+        f"<dl><dt>Proposed</dt><dd>Starts {word}</dd><dt>Removed</dt>"
+        f'<dd{lang}>{writer.inline(switch["removed"])}</dd></dl></div>')
+
+
+def switches_html(page, v, body):
+    cards = "".join(switch_card(page, v, s, n) for n, s in enumerate(switches_in(body), 1))
+    return wrapped(page, v, cards + state_bar("flags"))
+
+
+# Texts and values
+
+def start_texts(v):
+    """{id: the proposal as text} of the values."""
+    return {e["id"]: e["start"] if e["kind"] == "text" else number_text(e["start"])
+            for e in v["tuned"]["value"]}
+
+
+def value_field(page, v, value, n):
+    place, start = f"value-{page.position(v)}-{n}", start_texts(v)[value["id"]]
+    unit, name = value.get("unit", ""), escaped(value["name"])
+    common = (f'id="{place}" data-js data-value="{value["id"]}" data-name="{name}" '
+              f'data-start="{escaped(start)}" value="{escaped(start)}" autocomplete="off"')
+    if value["kind"] == "text":
+        control = f'<input type="text" {common} maxlength="{value["longest"]}">'
+        limits, css = f'At most {value["longest"]} characters.', ' class="now"'
+    else:
+        least, most, step = (number_text(value[f]) for f in ("least", "most", "step"))
+        control = (f'<input type="range" {common} min="{least}" max="{most}" step="{step}" '
+                   f'data-unit="{escaped(unit)}">')
+        limits, css = f"{least} to {most} {escaped(unit)}".rstrip(), ""
+    hint = f'<span{page.lang(v)}>{escaped(value["hint"])}</span> ' if "hint" in value else ""
+    return (f'<div class="field"><label for="{place}"{page.lang(v)}>{name}</label>'
+            f'<output for="{place}"{css}>{escaped(f"{start} {unit}".rstrip(" "))}</output>'
+            f'{control}<p class="hint">{hint}{limits}</p></div>')
+
+
+def values_html(page, v):
+    data, starts = v["tuned"], start_texts(v)
+    fields = "".join(value_field(page, v, e, n) for n, e in enumerate(data["value"], 1))
+    samples = "".join(
+        f'<div class="sample"><b>{escaped(e["name"])}</b><p data-sample="{escaped(e["text"])}" '
+        f'data-fill="{escaped(json.dumps(e.get("fill", {})))}">'
+        f'{escaped(example_text(e["text"], starts, e.get("fill", {})))}</p></div>'
+        for e in data["example"])
+    return wrapped(page, v, f'<div class="tune"><div>{fields}</div>'
+                   f'<div class="panel"{page.lang(v)}>{samples}</div></div>{state_bar("tuner")}')
+
+
+# Order of work
+
+def tasks_in(page, v, body):
+    """The rows [task, why, column] of the board."""
+    place = board_place(page.book, v["summary"]["sections"])
+    found = tables(body)
+    return [] if place is None or place >= len(found) else [c for _, c in found[place][2]]
+
+
+def task_card(page, v, n, row):
+    writer = page.writer(v)
+    name = writer.inline(row[0])
+    plain = escaped(bare(name))
+    choices = "".join(f'<option{" selected" if c == row[2] else ""}>{c}</option>'
+                      for c in TASK_COLUMNS)
+    return (f'<li class="card" data-task="{n}" data-name="{plain}" data-start="{row[2]}">'
+            f'<div{page.lang(v, True)}><b>{name}</b><p>{writer.inline(row[1])}</p></div>'
+            f'<div class="acts" data-js><select aria-label="Column for: {plain}" '
+            f'autocomplete="off">{choices}</select>'
+            f'<button type="button" data-go="-1" aria-label="Up: {plain}">\u2191</button>'
+            f'<button type="button" data-go="1" aria-label="Down: {plain}">\u2193</button>'
+            "</div></li>")
+
+
+def board_html(page, v, body):
+    rows = list(enumerate(tasks_in(page, v, body), 1))
+    columns = "".join(
+        f'<div class="col" data-column="{c}"><{page.sub}>{c}</{page.sub}>'
+        f"<p>{COLUMN_MEANING[c]}</p><ol>"
+        f'{"".join(task_card(page, v, n, row) for n, row in rows if row[2] == c)}</ol></div>'
+        for c in TASK_COLUMNS)
+    lost = "".join("<li>" + ", ".join(map(page.writer(v).inline, row)) + "</li>"
+                   for _, row in rows if row[2] not in TASK_COLUMNS)
+    rest = f"<ul{page.lang(v, True)}>{lost}</ul>" if lost else ""   # frozen versions only
+    return wrapped(page, v, f'<div class="board">{columns}</div>{rest}'
+                   f'<p class="hint said" role="status"></p>{state_bar("priority")}')
+
+
+# The choices as text
+
+def proposal_text(page, v, bodies):
+    """The block of a version with every choice as proposed."""
+    writer = page.writer(v)
+    lines = [f"My choices for {v['ref']}", f"Fingerprint: {v['digest']}", ""]
+    if "flags" in bodies:
+        lines += ["Switches", *(
+            f"- {bare(writer.inline(s['name']))}: starts {'on' if s['on'] else 'off'} (as proposed)"
+            for s in switches_in(bodies["flags"])), ""]
+    if "tuner" in bodies:
+        starts = start_texts(v)
+        lines += ["Texts and values", *(
+            f"- {e['name']}: {starts[e['id']]}{' ' + e['unit'] if 'unit' in e else ''} "
+            "(as proposed)"
+            for e in v["tuned"]["value"]), ""]
+    if "priority" in bodies:
+        rows = tasks_in(page, v, bodies["priority"])
+        lines.append("Order of work (as proposed)")
+        for column in TASK_COLUMNS:
+            names = "; ".join(bare(writer.inline(r[0])) for r in rows if r[2] == column)
+            lines.append(f"- {column}: {names or 'nothing'}")
+        lines.append("")
+    return "\n".join([*lines, "I keep the proposal. This text alone is no approval."])
+
+
+def choices_html(page, blocks):
+    """The end of the part decide. blocks: [(version, its text)]."""
+    if not blocks:
+        return ""
+    heads = "".join(f'<i hidden data-head="{page.position(v)}" data-ref="{escaped(v["ref"])}" '
+                    f'data-fingerprint="{v["digest"]}"></i>' for v, _ in blocks)
+    text = "\n\n".join(text for _, text in blocks)
+    return (f'<div class="choice" id="choices" data-unchanged="{UNCHANGED}" '
+            f'data-changed="{CHANGED}" data-refused="{COPY_REFUSED}">{heads}'
+            f'<h3>Your choices as text</h3><p id="choice-state" role="status">{UNCHANGED}</p>'
+            f'<p class="no-js">{NO_SCRIPT}</p>'
+            f'<textarea id="choice-text" readonly rows="{text.count(chr(10)) + 2}" '
+            f'aria-label="Your choices as text">{escaped_lines(text)}</textarea>'
+            '<div class="acts" data-js><button type="button" id="copy">Copy</button>'
+            f'<span id="copied" role="status"></span></div><p>{NOT_SAVED}</p></div>')
 
 
 # ---------- specs/landscape: The current specifications as a whole: references, overlaps, and size ----------
@@ -5771,35 +7551,9 @@ PROMISE_COLUMNS = ("Promise", "Kept by")
 APPROVE = "To approve"   # the name of the part decide in versions frozen before the rulebook
 SECTION_WORDS, PROSE_WORDS, LOOK_VIEWS = 200, 800, 3
 STEP_STATES = ("done", "in progress", "not started", "stopped")
-OPTION_ITEM = re.compile(r"[-*+] +([^:]+): +(\S.*)")
 PLACE = re.compile(r".+:[1-9][0-9]*")
 STEP = re.compile(r"Step ([1-9][0-9]*): \S.*")
 STEP_NAMED = re.compile(r"Step ([1-9][0-9]*)(?![0-9])")
-IMAGE = re.compile(r"!\[([^\[\]]*)\]\(([^()\s]+)\)")
-
-
-def summary_title(text):
-    """The level-1 title before the first section, or None."""
-    for line in strip_fences(text).splitlines():
-        heading = heading_of(line)
-        if heading and heading[0] < 3:
-            return heading[1] or None if heading[0] == 1 else None
-    return None
-
-
-def images_in(text):
-    """Paths of the Markdown images outside code."""
-    prose, _ = split_code(strip_fences(text))
-    return [m.group(2) for m in IMAGE.finditer(prose)]
-
-
-def level3_sections(body):
-    """[(heading, body)] of the level-3 headings, and the text before them."""
-    lines, plain = body.splitlines(), strip_fences(body).splitlines()
-    heads = [i for i, line in enumerate(plain) if (h := heading_of(line)) and h[0] == 3]
-    ends = [*heads[1:], len(lines)]
-    return "\n".join(lines[:heads[0] if heads else len(lines)]), [
-        (heading_of(lines[i])[1], "\n".join(lines[i + 1:end])) for i, end in zip(heads, ends)]
 
 
 def options_in(body):
@@ -5807,18 +7561,7 @@ def options_in(body):
     [(name, value)], and from it for, against, and the other criteria."""
     found = []
     for name, text in level3_sections(body)[1]:
-        items, words, loose = [], [], False
-        for line in text.splitlines():
-            m = OPTION_ITEM.fullmatch(line)
-            if m:
-                items.append([m.group(1).strip(), m.group(2)])
-            elif re.match(r"[-*+] ", line):
-                loose = True
-                items.append(["", line[2:].strip()])
-            elif items and line.strip():
-                items[-1][1] += " " + line.strip()
-            else:
-                words.append(line)
+        words, items, loose = listed_items(text)
         chosen = name.endswith("(recommended)")
         found.append({
             "name": name.removesuffix("(recommended)").strip(), "recommended": chosen,
@@ -5879,8 +7622,8 @@ def structure_problems(found, book, meta):
     seen = []
     for name, _, body in found:
         if name in absent:
-            yield (f"section '{name}' is there, but question '{absent[name]}' is answered "
-                   "with no", "SPL-066")
+            yield (f"section '{name}' is there, but question '{absent[name]}' is "
+                   f"{no_words(meta, absent[name])}", "SPL-066")
             continue
         if name not in wanted or name in seen:
             yield f"unexpected section '{name}'", "SPL-052"
@@ -5909,6 +7652,8 @@ def table_problems_of(name, part, body):
     if part == "status":
         yield from (f"row {n}: unknown state '{cells[1]}'" for n, cells in enumerate(rows, 1)
                     if cells[1] and cells[1] not in STEP_STATES)
+    if part == "priority":
+        yield from task_problems(rows)
     if part == "incident":
         found = rows_of(body, ("Topic", "Finding")) or []
         topics = [cells[0] for cells in found]
@@ -5948,14 +7693,6 @@ def image_problems(body, entries):
                and e.get("alternative") is not True]
     if images and screens and not set(images) & set(screens):
         yield "no image of a screen"
-
-
-def listed_problems(images, listed, alternatives=False):
-    for path in images:
-        if path not in listed:
-            yield f"{path} is not the file of a listed view"
-        elif listed[path].get("alternative") is True and not alternatives:
-            yield f"{path} is an alternative"
 
 
 def promise_problems(start, body, defined):
@@ -6009,13 +7746,17 @@ def check_summary(v, book, errors, warnings):
         if not body.strip():
             continue
         if part in PART_COLUMNS or name == PROMISES:
-            rule = "SPL-054" if part else "SPL-055"
+            rule = "SPL-073" if part == "priority" else "SPL-054" if part else "SPL-055"
             problems = list(table_problems_of(name, part, body))
         elif part == "look":
             rule, problems = "SPL-057", list(image_problems(body, entries))
         elif part == "options":
             rule, problems = "SPL-067", list(option_problems(body))
             problems += listed_problems(images_in(body), listed, alternatives=True)
+        elif part == "flags":
+            rule = "SPL-071"
+            ids = value_ids(v["dir"]) if "tuner" in present_parts(book, v["meta"]) else ()
+            problems = list(switch_problems(body, listed, ids))
         else:
             rule = "SPL-052"
             problems = list(place_problems(body)) if part == "walkthrough" else []
@@ -6196,6 +7937,7 @@ def check_readable(v, book, errors, warnings):
         check_summary(v, book, errors, warnings)
         check_sections(v, errors)
         check_verification(v, errors)
+    check_values(v, book, errors)
     check_views(v, book, errors)
 
 
@@ -6345,12 +8087,31 @@ def views_of(v, kind):
     return [(n, e) for n, e in enumerate(v["views"], 1) if e.get("kind") == kind]
 
 
+def text_before(page, v, part, body):
+    """The text of an operated part outside its switches or its table."""
+    if part == "flags":
+        text = page.writer(v).markdown(level3_sections(body)[0], 2)
+    else:
+        blocks, rows = text_blocks(body), tasks_in(page, v, body)
+        board = next((b for b in blocks if b[0] == "table" and list(b[2]) == rows), None)
+        blocks = [b for b in blocks if b is not board]
+        text = page.writer(v).blocks(blocks, 2)
+    return f"<div{page.lang(v, True)}>{text}</div>" if text else ""
+
+
 def part_html(page, v, part):
     """One part for one version."""
     body, lang = shown_body(v, part, page.book), page.lang(v, True)
     note = page.translation_note(v) if body is not None else ""
     if part == "look":
         return f"{note}<div{lang}>{look_html(page, v, body)}</div>"
+    if part == "prototype":
+        return prototype_html(page, v) if prototype_entry(v) else earlier(v)
+    if part == "tuner":
+        return values_html(page, v) if v["tuned"] else earlier(v)
+    if part in ("flags", "priority") and body is not None:
+        make = switches_html if part == "flags" else board_html
+        return note + text_before(page, v, part, body) + make(page, v, body)
     out = []
     if part in PART_KINDS:
         entries = views_of(v, PART_KINDS[part])
@@ -6755,7 +8516,8 @@ def selection_part(page):
             if value is True:
                 answer = '<span class="badge good">Yes</span>'
             elif question not in answers:
-                answer = '<span class="badge plain">not asked</span>'
+                asked = question in OPTIONAL and v["status"] != "frozen"
+                answer = f'<span class="badge plain">not {"answered" if asked else "asked"}</span>'
             else:
                 answer = '<span class="badge plain">No</span>'
                 if isinstance(value, str):
@@ -6851,6 +8613,7 @@ def files_table(v):
             ways[entry["picture"][0]] = "as an image"
             if entry["picture"][0] != entry["file"]:
                 ways[entry["file"]] = "<strong>not shown</strong>, only its image"
+        ways |= dict.fromkeys(entry["program"] or (), "in full")
     ways |= dict.fromkeys(v["texts"], "in full")
     rows = [[f"<code>{escaped(f)}</code>", ways.get(f, "<strong>not shown</strong>")]
             for f in v["all_files"]]
@@ -6931,6 +8694,23 @@ def other_views(page, v):
     return f"<h3>Further pictures</h3>{out}" if out else ""
 
 
+def operated_files(page, v):
+    """values.toml and the programs of prototypes as text."""
+    def raw(name, text):
+        return f'<p class="tag">{escaped(name)}</p><pre tabindex="0">{escaped_lines(text)}</pre>'
+
+    out = []
+    if VALUES in v["texts"]:
+        unused = "" if "tuner" in v["parts"] else (
+            "<p>This file has no effect: the question 'tuning' is not answered with yes.</p>")
+        out.append(fold(f"Texts, values, and examples ({VALUES})", "",
+                        unused + raw(VALUES, v["texts"][VALUES])))
+    out += [fold("Program of the prototype", "", "".join(
+        raw(name, text) for name, text in e["program"].items()))
+        for e in v["views"] if e["program"]]
+    return out
+
+
 def contract_part(page):
     out = []
     for v in page.versions:
@@ -6943,6 +8723,7 @@ def contract_part(page):
         inner += [fold(f"Interface catalog ({name})", lang,
                        catalog_html(name, texts[name], writer.link_ids))
                   for name in v["catalogs"]]
+        inner += operated_files(page, v)
         inner.append(fold("Background (overview.md)", lang,
                           writer.markdown(texts["overview.md"], 3)))
         if v["summary"] and (v["translation"] or not answers_of(v["meta"])):
@@ -6962,6 +8743,246 @@ def contract_part(page):
                    f'{"".join(inner)}</div><p class="edge-of"><b>The contract ends here</b>'
                    "</p></div>")
     return "".join(out)
+
+
+# ---------- review/script: The script and the style sheet of pages with a part that the reader operates ----------
+
+SCRIPT = r"""
+"use strict";
+// The one script of the page. It is part of the tool, takes everything it needs from the
+// elements of the page, and writes text only. It sends nothing and listens to no message.
+{
+const all = (sel, from = document) => [...from.querySelectorAll(sel)];
+const one = (sel, from = document) => from.querySelector(sel);
+const box = one("#choices"), out = one("#choice-text");
+document.documentElement.classList.remove("js-off");
+const isOn = t => t.getAttribute("aria-checked") === "true";
+const proposed = t => t.dataset.start === "on";
+const put = (text, words) => text.replace(/\{([\w-]+)\}/g, (all, key) =>
+  Object.hasOwn(words, key) ? words[key] : all);
+// A number as the contract writes it: a browser may use an exponent for a small one.
+const plain = n => /e/i.test(n) ? Number(n).toFixed(20).replace(/\.?0+$/, "") : n;
+// A screen reader reads a status each time it is written, so only a new text is.
+const say = (el, text) => { if (el.textContent !== text) el.textContent = text; };
+const word = same => same ? "as proposed" : "CHANGED";
+
+// What belongs to one version: its switches, inputs, cards, and frame.
+function scope(id) {
+  const parts = all(`.op[data-version="${id}"]`), find = sel => parts.flatMap(p => all(sel, p));
+  const switches = find(".toggle"), inputs = find("[data-value]"), cards = find(".card");
+  const columns = find(".col"), head = one(`[data-head="${id}"]`), said = find(".said")[0];
+  const shown = i => i.type === "range" && Number(i.value) === Number(i.dataset.start) ?
+    i.dataset.start : i.type === "range" ? plain(i.value) : i.value;
+  const cardsOf = col => all(".card", col);
+  const order = () => JSON.stringify(columns.map(col => cardsOf(col).map(c => c.dataset.task)));
+  const startOrder = order();
+  let frame = null, held = null;
+
+  const values = () => Object.fromEntries([
+    ...inputs.map(i => [i.dataset.value, i.type === "range" ? Number(i.value) : i.value]),
+    ...switches.map(t => [t.dataset.key, isOn(t)])]);
+  const changed = {
+    flags: () => switches.filter(t => isOn(t) !== proposed(t)).length,
+    tuner: () => inputs.filter(i => shown(i) !== i.dataset.start).length,
+    priority: () => order() !== startOrder ? 1 : 0,
+  };
+  const count = () => changed.flags() + changed.tuner() + changed.priority();
+
+  function text() {
+    const lines = [`My choices for ${head.dataset.ref}`, `Fingerprint: ${head.dataset.fingerprint}`, ""];
+    if (switches.length) {
+      lines.push("Switches");
+      for (const t of switches)
+        lines.push(`- ${t.dataset.name}: starts ${isOn(t) ? "on" : "off"} (${word(isOn(t) === proposed(t))})`);
+      lines.push("");
+    }
+    if (inputs.length) {
+      lines.push("Texts and values");
+      for (const i of inputs) {
+        const same = shown(i) === i.dataset.start, unit = i.dataset.unit ? " " + i.dataset.unit : "";
+        lines.push(`- ${i.dataset.name}: ${shown(i)}${unit} (${word(same)}${same ? "" : `, proposed: ${i.dataset.start}${unit}`})`);
+      }
+      lines.push("");
+    }
+    if (cards.length) {
+      lines.push(`Order of work (${word(!changed.priority())})`);
+      for (const col of columns)
+        lines.push(`- ${col.dataset.column}: ${cardsOf(col).map(c => c.dataset.name).join("; ") || "nothing"}`);
+      lines.push("");
+    }
+    lines.push(count() ? "Please adapt the contract to these choices and show me the new page."
+                       : "I keep the proposal. This text alone is no approval.");
+    return lines.join("\n");
+  }
+
+  function draw() {
+    const texts = Object.fromEntries(inputs.map(i => [i.dataset.value, shown(i)]));
+    for (const t of switches) {
+      const card = t.closest(".switch"), words = isOn(t) ? "Starts on" : "Starts off";
+      one("span", t).textContent = one(".now", card).textContent = words;
+      for (const s of all(".side", card)) s.classList.toggle("is", (s.dataset.side === "on") === isOn(t));
+    }
+    for (const i of inputs) {
+      const words = `${shown(i)}${i.dataset.unit ? " " + i.dataset.unit : ""}`;
+      one("output", i.closest(".field")).textContent = words;
+      if (i.type === "range") i.setAttribute("aria-valuetext", words);
+    }
+    for (const s of find("[data-sample]"))
+      s.textContent = put(put(s.dataset.sample, texts), JSON.parse(s.dataset.fill));
+    for (const col of columns) cardsOf(col).forEach((c, at, list) => {
+      one("select", c).value = col.dataset.column;
+      one("[data-go='-1']", c).disabled = at === 0;
+      one("[data-go='1']", c).disabled = at === list.length - 1;
+      c.classList.toggle("moved", col.dataset.column !== c.dataset.start);
+    });
+    for (const part in changed) {
+      const n = changed[part]();
+      for (const el of find(`[data-count="${part}"]`))
+        say(el, !n ? "As proposed" : part === "priority" ? "Changed" : `${n} changed`);
+      for (const b of find(`[data-reset="${part}"]`)) b.disabled = !n;
+    }
+    frame?.contentWindow?.postMessage(values(), "*");
+    write();
+  }
+
+  for (const t of switches) t.addEventListener("click", () => { t.setAttribute("aria-checked", !isOn(t)); draw(); });
+  for (const i of inputs) i.addEventListener("input", draw);
+
+  function tell(card) {
+    const col = card.closest(".col"), list = cardsOf(col);
+    said.textContent = `${card.dataset.name}: ${col.dataset.column}, place ${list.indexOf(card) + 1} of ${list.length}`;
+  }
+  for (const c of cards) {
+    c.draggable = true;
+    one("select", c).addEventListener("change", e => {
+      one("ol", columns.find(col => col.dataset.column === e.target.value)).append(c);
+      draw(); tell(c); e.target.focus();
+    });
+    for (const b of all("[data-go]", c)) b.addEventListener("click", () => {
+      if (b.dataset.go < 0) c.previousElementSibling?.before(c); else c.nextElementSibling?.after(c);
+      draw(); tell(c); (b.disabled ? one("[data-go]:not([disabled])", c) : b)?.focus();
+    });
+    c.addEventListener("dragstart", e => { held = c; e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", c.dataset.name); });
+    c.addEventListener("dragend", () => { held = null; for (const col of columns) col.classList.remove("over"); });
+  }
+  for (const col of columns) {
+    col.addEventListener("dragover", e => { if (held) { e.preventDefault(); col.classList.add("over"); } });
+    col.addEventListener("dragleave", e => { if (!col.contains(e.relatedTarget)) col.classList.remove("over"); });
+    col.addEventListener("drop", e => {
+      if (!held) return;
+      e.preventDefault();
+      const c = held, next = cardsOf(col).find(o => o !== c && e.clientY < o.getBoundingClientRect().top + o.offsetHeight / 2);
+      if (next) next.before(c); else one("ol", col).append(c);
+      draw(); tell(c);
+    });
+  }
+
+  const resets = {
+    flags() { for (const t of switches) t.setAttribute("aria-checked", proposed(t)); },
+    tuner() { for (const i of inputs) i.value = i.dataset.start; },
+    priority() {
+      JSON.parse(startOrder).forEach((ids, n) =>
+        one("ol", columns[n]).append(...ids.map(task => cards.find(c => c.dataset.task === task))));
+      said.textContent = "";
+    },
+  };
+  for (const b of find("[data-reset]")) b.addEventListener("click", () => {
+    resets[b.dataset.reset](); draw(); b.nextElementSibling.focus();
+  });
+
+  for (const stage of find("[data-frame]")) {
+    const start = one("[data-start-frame]", stage), stop = one("[data-stop-frame]", stage), still = one("img, .still", stage);
+    const end = () => { frame?.remove(); frame = null; still.hidden = false; start.textContent = "Start"; stop.disabled = true; };
+    start.addEventListener("click", () => {
+      end();
+      const f = document.createElement("iframe");
+      f.setAttribute("sandbox", "allow-scripts");
+      f.title = stage.dataset.title;
+      f.height = stage.dataset.height;
+      f.srcdoc = stage.dataset.frame;
+      f.addEventListener("load", () => { if (frame === f) f.contentWindow.postMessage(values(), "*"); });
+      frame = f; still.hidden = true; still.after(f);
+      start.textContent = "Start again"; stop.disabled = false;
+    });
+    stop.addEventListener("click", () => { end(); start.focus(); });
+  }
+  return { head, text, count, draw };
+}
+
+const scopes = [...new Set(all(".op").map(p => p.dataset.version))].map(scope);
+function write() {
+  if (!out) return;
+  const told = scopes.filter(s => s.head);
+  out.value = told.map(s => s.text()).join("\n\n");
+  say(one("#choice-state"), told.some(s => s.count()) ? box.dataset.changed : box.dataset.unchanged);
+  one("#copied").textContent = "";
+}
+one("#copy")?.addEventListener("click", async () => {
+  const note = one("#copied");
+  try { await navigator.clipboard.writeText(out.value); note.textContent = "Copied"; }
+  catch { out.focus(); out.select(); note.textContent = box.dataset.refused; }
+});
+for (const s of scopes) s.draw();
+}
+"""
+
+OPERATED_STYLE = """
+.js-off [data-js]{display:none!important}
+html:not(.js-off) .no-js{display:none}
+.op{margin-bottom:22px}
+.op button,.op select,.op input,.choice button{font:inherit;font-size:16px;min-height:44px;border-radius:min(var(--radius),8px);border:1px solid var(--soft);background:var(--surface);color:var(--ink);padding:0 14px}
+.op button,.choice button{cursor:pointer;font-weight:600}
+.op button.main,.choice button{background:var(--heading);color:var(--ground);border-color:var(--heading)}
+.op button[disabled]{opacity:.45;cursor:default}
+.state{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;margin:16px 0 0;font-size:15px;color:var(--soft)}
+.state b{color:var(--heading)}.js-off .state{display:none}
+.stage{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);overflow:hidden}
+.stage iframe{display:block;width:100%;border:0;background:#fff}
+.stage img{display:block;max-width:100%;height:auto;margin:auto}.stage img[hidden]{display:none}
+.stage .top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;padding:12px 16px;border-bottom:1px solid var(--line)}
+.stage .top b{color:var(--heading)}.acts{display:flex;gap:10px}
+.switch{border:1px solid var(--line);border-radius:var(--radius);background:var(--surface);padding:20px 22px;margin:0 0 18px}
+.switch :is(h3,h4){margin:0 0 6px;font-size:20px}.switch .head-of{display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px;align-items:start}
+.switch .head-of>div{flex:1 1 300px}
+.now{display:none}.js-off .now{display:block}
+.op .toggle{display:inline-flex;align-items:center;gap:12px;background:none;border-color:transparent;padding:0 4px;white-space:nowrap}
+.toggle i{width:52px;height:30px;border-radius:15px;border:2px solid var(--soft);position:relative;flex:none}
+.toggle i::after{content:"";position:absolute;top:4px;left:5px;width:18px;height:18px;border-radius:50%;background:var(--soft)}
+.toggle[aria-checked=true] i{background:var(--good);border-color:var(--good)}.toggle[aria-checked=true] i::after{left:25px;background:var(--surface)}
+.sides{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;margin:14px 0 12px}
+.side{border:1px solid var(--line);border-radius:min(var(--radius),8px);overflow:hidden;margin:0}
+.side img{display:block;width:100%;height:auto;background:var(--paper)}.side pre{border-radius:0;margin:0}
+.side figcaption{margin:0;padding:9px 12px;display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;color:var(--ink);max-width:none}
+.side.is{outline:3px solid var(--accent);outline-offset:-1px}
+.side .badge{visibility:hidden}.side.is .badge{visibility:visible}
+.switch dl{display:grid;grid-template-columns:auto 1fr;gap:4px 18px;font-size:15px;margin:0}.switch dd{text-align:left;font-weight:400}
+.tune{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:22px}
+.tune label{display:block;font-weight:600;color:var(--heading);margin:0 0 6px}.tune .field{margin-bottom:22px}
+.op .tune input{width:100%}.op .tune input[type=range]{padding:0;border:0;background:none;accent-color:var(--accent)}
+.field output{font:var(--heading-weight) 22px var(--font-heading);color:var(--heading)}
+.op .hint{font-size:14px;color:var(--soft);margin:6px 0 0}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:18px 20px}
+.sample{border-top:1px solid var(--line);padding:12px 0}.sample:first-child{border-top:0;padding-top:0}
+.sample b{font-size:14px;color:var(--soft);display:block}.sample p{font-size:18px;color:var(--heading);margin:0;white-space:pre-wrap}
+.board{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px}
+.col{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:14px}
+.col :is(h3,h4){margin:0;font-size:18px}.col>p{font-size:14px;color:var(--soft);margin:0 0 10px}
+.col.over{outline:3px dashed var(--accent);outline-offset:-3px}
+.col ol{list-style:none;padding:0;margin:0;display:grid;gap:10px;min-height:64px;align-content:start}
+.card{background:var(--ground);border:1px solid var(--line);border-radius:min(var(--radius),8px);padding:12px 14px;max-width:none}
+.card[draggable=true]{cursor:grab}.card.moved{border-left:5px solid var(--accent)}
+.card b{display:block;color:var(--heading);line-height:1.3}.card p{font-size:15px;line-height:1.4;margin:4px 0 10px}
+.card .acts{gap:8px}.op .card select{flex:1;padding:0 8px}.op .card button{padding:0;width:44px}
+.choice{margin-top:26px;border-top:1px solid color-mix(in srgb,currentColor 25%,transparent);padding-top:20px}
+.choice h3{margin:0 0 8px}
+.choice textarea{display:block;width:100%;font:14px/1.55 var(--font-code);background:var(--surface);color:var(--ink);border:1px solid var(--soft);border-radius:min(var(--radius),8px);padding:14px 16px;margin:12px 0;resize:vertical}
+.choice .acts{align-items:center;flex-wrap:wrap}
+@media(max-width:819.98px){.tune{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:639.98px){.board{grid-template-columns:minmax(0,1fr)}.switch{padding:16px}.sides{gap:10px}.side figcaption{padding:8px}.stage .top{padding:12px}}
+@media(prefers-reduced-motion:no-preference){.toggle i::after{transition:left .15s}}
+@media print{[data-js],.stage iframe,.op .toggle{display:none!important}.stage img[hidden]{display:block!important}.now{display:block}
+.card,.sample,.field{break-inside:avoid}.choice textarea{border:0;padding:0;field-sizing:content}}
+"""
 
 
 # ---------- review/style: The arrangement of the page. Colors, typefaces, and corners come from the theme ----------
@@ -7102,47 +9123,6 @@ details::details-content{content-visibility:visible;block-size:auto}}
 """
 
 
-# ---------- theme/css: A theme as style sheet and logo. Every value was checked before ----------
-
-FALLBACK = {"heading": "system-ui, sans-serif", "body": "system-ui, sans-serif",
-            "code": "ui-monospace, Menlo, Consolas, monospace"}
-SIGNS = {".svg": "svg+xml", ".png": "png"}
-
-
-def embedded(data):
-    return base64.b64encode(data).decode()
-
-
-def theme_css(theme):
-    """The style sheet that sets the roles as custom properties."""
-    faces = "".join(
-        f'@font-face{{font-family:"{f["family"]}";font-weight:{f["weight"]};'
-        f'src:url(data:font/woff2;base64,{embedded(theme["files"][f["file"]])}) '
-        'format("woff2")}\n' for f in theme.get("typeface", []))
-    values = [f"--{role}:light-dark({light},{dark})"
-              for role, (light, dark) in theme["color"].items()]
-    values += [f"--font-{use}:" + ", ".join([*(f'"{n}"' for n in theme["font"][use]), rest])
-               for use, rest in FALLBACK.items()]
-    # Pictures keep a light ground, because many are drawn for one.
-    values += [f"--paper:{max(theme['color']['surface'], key=brightness)}", f"--radius:{theme['radius']}",
-               f"--heading-weight:{theme['font']['heading_weight']}"]
-    if faces:   # the page has the same content with every theme; only this one shows it
-        faces += ".plain-type.note{display:block}\n"
-    return f"{faces}:root{{color-scheme:light dark;{';'.join(values)}}}\n"
-
-
-def logo_html(theme):
-    """The logo for a light and a dark page, or nothing."""
-    logo = theme.get("logo")
-    if not logo:
-        return ""
-    alt = html.escape(logo["alt"], quote=True)
-    return "".join(
-        f'<img class="logo {mode}" alt="{alt}" src="data:image/'
-        f'{SIGNS[PurePosixPath(name).suffix]};base64,{embedded(theme["files"][name])}">'
-        for name, mode in zip(logo["file"], ("light", "dark")))
-
-
 # ---------- review/page: The page as a whole: which parts it has, what they share, and its frame ----------
 
 ARCHITECTURE = ("context", "containers", "components", "network", "data", "flow", "sequence")
@@ -7152,7 +9132,8 @@ class Page:
     """The versions of a page, each with its translation, and the ids of what
     they define."""
 
-    def __init__(self, versions, findings, language, book, theme):
+    def __init__(self, versions, findings, language, book, theme, hosted=False):
+        self.hosted = hosted
         self.versions, self.findings, self.language = versions, findings, language
         self.book, self.theme, self.several = book, theme, len(versions) > 1
         self.sub = "h4" if self.several else "h3"   # headings inside a part
@@ -7242,8 +9223,21 @@ def part_body(page, part):
         return open_html(page)
     if part == "review":
         return page.writer().markdown(page.findings, 2)
-    return "".join(page.group(v) + part_html(page, v, part)
+    body = "".join(page.group(v) + part_html(page, v, part)
                    for v in page.versions if part in v["parts"])
+    return body + choices_html(page, choice_blocks(page)) if part == "decide" else body
+
+
+def choice_blocks(page):
+    """[(version, the text of its choices)] of the versions that offer one."""
+    out = []
+    for v in page.versions:
+        bodies = {part: shown_body(v, part, page.book) for part in OPERATED[1:]
+                  if part in v["parts"] and (part != "tuner" or v["tuned"])}
+        bodies = {part: body for part, body in bodies.items() if part == "tuner" or body}
+        if bodies:
+            out.append((v, proposal_text(page, v, bodies)))
+    return out
 
 
 def lead_html(page):
@@ -7290,8 +9284,14 @@ def section_html(part, name, number, body):
             f"</h2>{body}</section>\n")
 
 
-def style_hash(text):
-    return "'sha256-" + base64.b64encode(hashlib.sha256(text.encode()).digest()).decode() + "'"
+def policy(page, styles, scripts):
+    """The Content Security Policy: what the page may run and load. A page service with
+    scripts of its own decides about everything that the hosted one does not forbid."""
+    if page.hosted:
+        return "frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'"
+    run = f"script-src {' '.join(map(style_hash, scripts))}; " if scripts else ""
+    return ("default-src 'none'; img-src data:; font-src data:; style-src "
+            f"{' '.join(map(style_hash, styles))}; {run}base-uri 'none'; form-action 'none'")
 
 
 def review_html(page):
@@ -7317,17 +9317,23 @@ def review_html(page):
     if page.findings is None:
         notes.append("No review findings were handed in.")
     figures = part_body(page, "figures") if "figures" in page.parts else ""
-    theme = page.theme
+    theme, operated = page.theme, any(p in v["parts"] for v in page.versions for p in OPERATED)
+    # The frame of a prototype inherits this policy, so it names the hashes of the frame too.
+    frames = [frame_parts(e) for v in page.versions if "prototype" in v["parts"]
+              and (e := prototype_entry(v))]
+    styles = [look, STYLE, *([OPERATED_STYLE] if operated else []),
+              *dict.fromkeys(style for _, style, _ in frames if style)]
+    scripts = [SCRIPT, *dict.fromkeys(run for _, _, run in frames)] if operated else []
+    start, more, end = (' class="js-off"', f"\n<style>{OPERATED_STYLE}</style>",
+                        f"<script>{SCRIPT}</script>") if operated else ("", "", "")
     return f"""\
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; \
-font-src data:; style-src {style_hash(look)} {style_hash(STYLE)}; base-uri 'none'; \
-form-action 'none'">
+<html lang="en"{start}><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="{policy(page, styles, scripts)}">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{escaped(plain)}</title>
 <style id="theme">{look}</style>
-<style>{STYLE}</style></head>
+<style>{STYLE}</style>{more}</head>
 <body><div class="page"><header id="header">{logo_html(theme)}
 <p class="note">{" ".join(notes)}</p><p class="note plain-type">This theme brings its own \
 typefaces. A prepared typeface can show other letters than the text has. Check that the theme named \
@@ -7342,13 +9348,13 @@ covers this version as a whole, identified by its fingerprint. The binding text 
 parts above explain it.</p></div>
 {contract_part(page)}</section></main></div>
 <footer>Theme: {escaped(theme["name"])}, {escaped(theme["path"])}, SHA-256 \
-<code>{theme["digest"]}</code></footer></div></body></html>
+<code>{theme["digest"]}</code></footer></div>{end}</body></html>
 """
 
 
 # ---------- review/translation: Translations of a summary: read one and compare it with the original ----------
 
-def translated_summary(text, version):
+def translated_summary(text, version, book):
     """The translation as {title, text, sections}; ValueError with the cause
     when it does not have the same parts as the summary of the version."""
     original = version["summary"]
@@ -7368,7 +9374,23 @@ def translated_summary(text, version):
     pairs = zip_longest(sections, original["sections"], fillvalue=("", ""))
     for k, ((_, body), (name, source)) in enumerate(pairs, 1):
         compare_tables(k, body, source, name == PROMISES)
+        place = board_place(book, original["sections"])
+        if fixed_words(book, name, body, place) != fixed_words(book, name, source, place):
+            raise ValueError("another key, start value, label of an item, or column of the "
+                             f"board than the original in section {k}")
     return {"title": title, "text": text, "sections": sections}
+
+
+def fixed_words(book, name, body, place):
+    """What a translation keeps of a part that the reader operates. place: of the board."""
+    names = {part: book["blocks"][part]["name"] for part in ("flags", "priority")
+             if part in book["blocks"]}
+    if name == names.get("flags"):
+        return [([k for k, _ in s["items"]], s["key"], dict(map(tuple, s["items"])).get("Starts"))
+                for s in switches_in(body)]
+    if name == names.get("priority"):
+        return [cells[-1] for table in tables(body)[place:][:1] for _, cells in table[2]]
+    return None
 
 
 def compare_tables(k, body, source, promises):
@@ -7605,7 +9627,8 @@ def view_content(vdir, entry):
     the one before, and the text of its source or capture; None for each that
     it does not have. A value of a wrong type, which only a version frozen before
     the check can have, is shown as text."""
-    entry = {k: x if isinstance(x, (str, bool)) else str(x) for k, x in entry.items()}
+    entry = {k: x if isinstance(x, (str, bool)) or k == "height" and type(x) is int
+             else str(x) for k, x in entry.items()}
     screen, file = entry.get("kind") == "screen", entry.get("file")
     drawing = picture = before = source = None
     if isinstance(file, str) and not screen and \
@@ -7621,7 +9644,18 @@ def view_content(vdir, entry):
                 vdir, file, SCREEN_FILES if screen else (*EARLIER_FILES, *DRAWING_FILES)):
         source = (vdir / file).read_text(encoding="utf-8", errors="replace")
     return {**entry, "drawing": drawing, "picture": picture, "earlier": before,
-            "source": source}
+            "source": source, "program": program_of(vdir, entry)}
+
+
+def program_of(vdir, entry):
+    """{file: text} of a prototype that can run, or None."""
+    files = program_files(entry) if entry.get("kind") == "prototype" else []
+    if len(files) < 2 or any(path_problem(vdir, f, types) for f, types in files) or \
+            sum((vdir / f).stat().st_size for f, _ in files) > PROTOTYPE_BYTES:
+        return None
+    texts = program_texts(vdir, entry)
+    return None if any(program_problems(texts)) else \
+        {text["path"]: text["text"] for text in texts}
 
 
 def changed_files(old, new):
@@ -7673,9 +9707,12 @@ def load_reviewed(root, book, slug, n, errors):
         if errors:
             return None
     texts = {f: read(vdir / f) for f in names if (vdir / f).is_file()}
+    values = tuned_text(vdir) if VALUES in files else None
+    if values is not None:
+        texts[VALUES] = values
     text = texts.get(SUMMARY)
     v.update(
-        texts=texts, catalogs=catalogs, all_files=files,
+        texts=texts, tuned=tuned_data(values), catalogs=catalogs, all_files=files,
         summary=None if text is None else
         {"title": summary_title(text), "text": text,
          "sections": [(name, body) for name, _, body in level2_sections(text)]},
@@ -7700,17 +9737,24 @@ LANGUAGE_TAG = re.compile(
 
 
 def parse_page(rest):
-    """([(slug, n)], findings file or None, {(slug, n): (language, file)})."""
+    """([(slug, n)], findings file or None, {(slug, n): (language, file)}, hosted)."""
     expected = "expected <slug>@v<N>... [--findings <file>] " \
-        "[--translation <slug>@v<N>:<language>=<file>]..."
+        "[--translation <slug>@v<N>:<language>=<file>]... [--hosted]"
 
     def wrong(cause):
         usage_error(f"spec-page: {cause}; {expected}")
 
-    versions, findings, translations, i = [], None, {}, 0
+    versions, findings, translations, hosted, i = [], None, {}, False, 0
     while i < len(rest):
         option, joined, value = rest[i].partition("=")
         i += 1
+        if rest[i - 1] == "--hosted":
+            if hosted:
+                wrong("--hosted given twice")
+            hosted = True
+            continue
+        if option == "--hosted":
+            wrong("--hosted takes no value")
         if option not in ("--findings", "--translation"):
             m = VERSION_NAME.fullmatch(rest[i - 1])
             if not m:
@@ -7744,7 +9788,7 @@ def parse_page(rest):
     for slug, n in translations:
         if (slug, n) not in versions:
             wrong(f"translation of {slug}@v{n}, which is not named")
-    return versions, findings, translations
+    return versions, findings, translations, hosted
 
 
 def named_text(name):
@@ -7760,7 +9804,7 @@ def named_text(name):
 
 def cmd_spec_page(root, bundle, rest):
     """Print the page for the approval of the named versions."""
-    names, findings_file, translations = parse_page(rest)
+    names, findings_file, translations, hosted = parse_page(rest)
     versions, errors, found = [], [], []
     book = load_rulebook(bundle, found)
     errors += qualify(found, f"{bundle.name}/")
@@ -7788,11 +9832,11 @@ def cmd_spec_page(root, bundle, rest):
             language, file = translations[key]
             try:
                 version["translation"] = {
-                    **translated_summary(named_text(file), version), "language": language}
+                    **translated_summary(named_text(file), version, book), "language": language}
             except ValueError as e:
                 finding_exit([f"spec-page: {shown(file)}: {e}; fix: translate summary.md "
                               "section by section and keep its images and citations"])
-    page = review_html(Page(versions, findings, writing_language(root), book, theme))
+    page = review_html(Page(versions, findings, writing_language(root), book, theme, hosted))
     sys.stdout.flush()
     sys.stdout.buffer.write(page.encode("utf-8", "replace"))
     sys.stdout.buffer.flush()
@@ -8385,38 +10429,20 @@ def consumer_main(cmd, rest):
         return cmd_config(target, bundle, rest)
     if cmd == "spec-page":
         return cmd_spec_page(target, bundle, rest)
+    if cmd == "change-review":
+        return cmd_change_review(target, rest)
     if cmd == "impact":
         return cmd_impact(target, bundle, prefix, rest)
     if cmd == "model-charts":
         return cmd_model_charts(target, bundle, parse_charts(rest))
+    if cmd == "release-tag":
+        return cmd_release_tag(target, rest)
     if cmd == "check-specs":
         return cmd_check_specs(target, bundle, parse_base(rest))
     usage_error(f"unknown command or arguments: {' '.join([cmd, *rest]).strip()}")
 
 
-# ---------- commands/release: Release tags and the files a release ships ----------
-
-NUM = r"(?:0|[1-9][0-9]*)"
-PRE_ID = r"(?:0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*)"
-RELEASE_TAG = re.compile(rf"v({NUM})\.({NUM})\.({NUM})(?:-({PRE_ID}(?:\.{PRE_ID})*))?")
-
-
-def release_key(tag):
-    """SemVer 2.0.0 precedence of a release tag (use with RELEASE_TAG)."""
-    m = RELEASE_TAG.fullmatch(tag)
-    pre = m.group(4)
-    ids = tuple((0, int(x), "") if x.isdigit() else (1, 0, x)
-                for x in pre.split(".")) if pre else ()
-    return (int(m.group(1)), int(m.group(2)), int(m.group(3)),
-            0 if pre else 1, ids)
-
-
-def release_tag(source_root):
-    """The highest SemVer release tag (vX.Y.Z[-pre]) on HEAD, or None."""
-    out = git(source_root, "tag", "--points-at", "HEAD", "--list", "v[0-9]*") or ""
-    tags = [t for t in out.splitlines() if RELEASE_TAG.fullmatch(t)]
-    return max(tags, key=release_key) if tags else None
-
+# ---------- commands/release: The files a release ships ----------
 
 def bundle_sources(source_root):
     """Bundle-relative paths of the files Git tracks under standards/.
@@ -8531,65 +10557,6 @@ def lint_duplicates(bundle, warnings):
                                 "keep one owner and reference it by ID")
 
 
-# ---------- lint/history: Checks of the bundle against a base ref ----------
-
-def resolve_ref(root, ref):
-    """Commit id of `ref`, or None. The ref follows --end-of-options, so it
-    can never be read as a git option."""
-    sha = git(root, "rev-parse", "-q", "--verify", "--end-of-options",
-              f"{ref}^{{commit}}")
-    return sha if sha and re.fullmatch(r"[0-9a-f]{40,64}", sha) else None
-
-
-def ids_at(root, sha):
-    """{rule ID: bundle-relative file} defined in the standards at a commit."""
-    out = git(root, "ls-tree", "-r", "-z", "--name-only", sha, "--",
-              "standards", strip=False)
-    found = {}
-    for path in sorted(f for f in (out or "").split("\0") if f.endswith(".md")):
-        parts = Path(path).parts
-        if "sources" in parts or "schemas" in parts:
-            continue
-        text = git(root, "show", f"{sha}:{path}", strip=False)
-        if text is None:
-            continue
-        prose, _ = split_code(strip_fences(text))
-        for hit in BOLD_ID.finditer(prose):
-            if RULE_ID.fullmatch(hit.group(1)):
-                found.setdefault(hit.group(1), path)
-    return found
-
-
-def lint_vanished_ids(root, bundle, sha, ref, problems):
-    """lint.vanished-id (SAU-061)."""
-    now, retired = set(), set()
-    for path in standard_files(bundle):
-        text = strip_fences(read(path))
-        prose, _ = split_code(text)
-        now |= {h.group(1) for h in BOLD_ID.finditer(prose)}
-        r, f = retired_and_former(bundle, path, text, [])
-        retired |= set(r) | f
-    for rid, path in sorted(ids_at(root, sha).items()):
-        if rid not in now and rid not in retired:
-            problems.append(f"{path}: rule {rid} existed at {ref} and is "
-                            "neither defined nor retired; fix: restore it or "
-                            "list it under '## Retired rules'")
-
-
-def lint_changelog(root, sha, ref, problems):
-    """lint.changelog (SAU-062)."""
-    diff = git(root, "diff", "--name-only", "--no-renames", "-z", sha, "--",
-               "standards", "CHANGELOG.md", strip=False) or ""
-    new = git(root, "ls-files", "-z", "--others", "--exclude-standard", "--",
-              "standards", "CHANGELOG.md", strip=False) or ""
-    changed = {f for f in (diff + new).split("\0") if f}
-    if any(f.startswith("standards/") for f in changed) \
-            and "CHANGELOG.md" not in changed:
-        problems.append(f"CHANGELOG.md: standards/ changed against {ref} but "
-                        "CHANGELOG.md did not; fix: add an entry under "
-                        "[Unreleased]")
-
-
 # ---------- scaffold/journal: Writing files so that a failure changes nothing ----------
 
 class Journal:
@@ -8647,32 +10614,6 @@ def read_template(root, *parts):
         fail(f"{TEMPLATES}/{'/'.join(parts)}: file not found; fix: run from a "
              "checkout of the standards repository")
     return read(path)
-
-
-# ---------- scaffold/options: Options of the scaffolding commands ----------
-
-def parse_options(cmd, rest, valued):
-    """Split arguments into ({--option: value}, operands). A value is the
-    next argument, whatever it looks like, or follows `=`."""
-    opts, operands, i = {}, [], 0
-    while i < len(rest):
-        a = rest[i]
-        if a.startswith("-") and a != "-":
-            name, eq, value = a.partition("=")
-            if name not in valued:
-                usage_error(f"{cmd}: unknown option {shown(name)}")
-            if name in opts:
-                usage_error(f"{cmd}: {name} given twice")
-            if not eq:
-                i += 1
-                if i >= len(rest):
-                    usage_error(f"{cmd}: {name} needs a value")
-                value = rest[i]
-            opts[name] = value
-        else:
-            operands.append(a)
-        i += 1
-    return opts, operands
 
 
 # ---------- scaffold/texts: Names, escaping, and templates' text ----------
@@ -9196,12 +11137,16 @@ def source_main(root, cmd, rest):
         return cmd_check_specs(root, root / "standards", parse_base(rest))
     if cmd == "spec-page":
         return cmd_spec_page(root, root / "standards", rest)
+    if cmd == "change-review":
+        return cmd_change_review(root, rest)
     if cmd == "impact":
         return cmd_impact(root, root / "standards", SOURCE_PREFIX, rest)
     if cmd == "model-charts":
         return cmd_model_charts(root, root / "standards", parse_charts(rest))
     if cmd == "config":
         return cmd_config(root, root / "standards", rest)
+    if cmd == "release-tag":
+        return cmd_release_tag(root, rest)
     if cmd == "sync":
         return cmd_sync(root, *parse_sync(rest))
     if cmd == "new-standard":

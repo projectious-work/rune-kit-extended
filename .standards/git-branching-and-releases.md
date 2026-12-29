@@ -149,7 +149,8 @@ tests written ahead of their implementation merge with it (`SDD-039`).
 ## Workflows
 
 - **GIT-028** **Feature.** First freeze the affected specification versions
-  in the order of `SPL-006`; then implement on `feat/`, citing
+  in the order of `SPL-006` (for small changes in an active phase see
+  `SDD-059`); then implement on `feat/`, citing
   `Spec: <slug>@v<N>`, following the
   [spec-driven cycle](spec-driven-development-cycle.md).
 - **GIT-029** **Fix.** A short `fix/` branch that cites a specification
@@ -185,8 +186,8 @@ Specifications are written before development, following the
 
 **GIT-035** A release branch contains no development. It holds exactly one
 commit, `chore(release): vX.Y.Z`, which updates the changelog (its entry is
-the curated release notes) and the version metadata. Roadmap statuses change
-afterwards (`RMP-029`).
+the source of the release description) and the version metadata. Roadmap
+statuses change afterwards (`RMP-029`).
 
 **GIT-036** A release follows these steps:
 
@@ -194,9 +195,12 @@ afterwards (`RMP-029`).
    an LTS release.
 2. Make the release commit and run the release gates of the
    [verification and release-engineering standard](software-verification-and-release-engineering.md);
-   push the branch and open its pull request (`GIT-073`).
+   push the branch and open its pull request (`GIT-073`). For a public repository,
+   the pull request contains the title and description of the GitHub release in the
+   structure of `DOC-061`; other repositories SHOULD do the same.
 3. After approval by a person, squash-merge the release branch.
-4. Tag the squash commit on `main` (or `lts/*`) with `vX.Y.Z`, then publish.
+4. Tag the squash commit on `main` (or `lts/*`) with `vX.Y.Z` (`GIT-077`), then
+   publish the release with the approved description.
 5. Delete the release branch.
 
 **GIT-037** If the release finds a defect, close the release pull request,
@@ -208,6 +212,20 @@ published with it.
 **GIT-039** Release tags MUST be annotated and SHOULD be cryptographically
 signed. A published tag MUST never be moved or reused; a mistake is repaired
 by a new version.
+
+**GIT-077** Release tags, prereleases included, SHOULD be set with
+`python3 .standards/standards.py release-tag` (in the standards repository:
+`python3 scripts/standards.py release-tag`). The command finds the squash commit,
+checks it against the approved commit and the rules of this section, records the
+approval in the annotated tag, and sets it in the clone. It replaces no approval
+(`GIT-074`).
+
+1. Fetch: `git fetch origin --tags`, and the approved head of the release branch, at
+   GitHub `git fetch origin refs/pull/<number>/head`.
+2. `release-tag vX.Y.Z --approved FETCH_HEAD --approver <name> --channel <where>`.
+   `--check` only checks.
+3. Push the tag with the command from the output. Where an agent may not push tags,
+   a person runs steps 1 to 3 in their own clone.
 
 **GIT-041** Prereleases use the same flow with a prerelease version, for
 example `release/v1.0.0-rc.1`. Version ordering follows *Semantic
@@ -374,7 +392,13 @@ writes one self-contained HTML page with three tabs: **History** (the commit
 graph bottom to top, one commit per line with details, filters, multi-select,
 and copy as text; it works for any merge strategy), **Releases** (all release
 tags), and **Specifications** (every specification slug with its kind,
-versions, and freeze tags).
+versions, and freeze tags). The page has the look of the theme that `theme.file` in
+`standards.toml` names, else the neutral one. The tool reads the theme with the
+`standards.py` beside it, so both files stay together.
+
+On GitHub, Gitea, and Forgejo the page also shows the commits behind each squash
+merge, even after the branch was deleted. The tool never fetches; get the commits
+first with `git fetch origin '+refs/pull/*/head:refs/pull/*/head'`.
 
 ## Authoritative references
 
