@@ -5,6 +5,11 @@
 
 use rune_kit::{Kit, KitExt};
 
+#[cfg(feature = "patterns")]
+mod mobile;
+#[cfg(feature = "patterns")]
+pub use mobile::MobileMessages;
+
 #[cfg(feature = "planning")]
 use crate::model::time::Weekday;
 

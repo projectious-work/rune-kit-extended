@@ -17,7 +17,7 @@ use crate::model::base::{Id, Loadable};
 use crate::model::grid::{CellValue, Editor, PlanRow, ReadLimits, RowSource, WriteOptions};
 use crate::view::messages::{Messages, fill};
 use crate::view::patterns::{StatePanel, loadable};
-use crate::view::tokens::GridTokens;
+use crate::view::tokens::{Design, GridTokens, WidthClass};
 use crate::view::tokens::{caption, measures};
 
 /// Draws the value of a cell in the host's way; `None` for the usual text.
@@ -34,13 +34,14 @@ pub(super) type Format = Rc<dyn Fn(&Id, &CellValue) -> String>;
 /// `.on_paste(|s, text, tx| { orders_grid().take_paste(s, text, tx); })`.
 #[must_use = "build gives the element"]
 pub struct DataGrid<S, R> {
-    link: Link<S, R>,
-    name: String,
-    pending: BTreeSet<Id>,
-    render: Option<Render>,
-    format: Option<Format>,
+    pub(super) link: Link<S, R>,
+    pub(super) name: String,
+    pub(super) pending: BTreeSet<Id>,
+    pub(super) render: Option<Render>,
+    pub(super) format: Option<Format>,
     data: Loadable<()>,
     totals: bool,
+    pub(super) cards: bool,
 }
 
 impl<S: 'static, R: RowSource + 'static> DataGrid<S, R> {
@@ -60,6 +61,7 @@ impl<S: 'static, R: RowSource + 'static> DataGrid<S, R> {
             format: None,
             data: Loadable::Ready(()),
             totals: true,
+            cards: false,
         }
     }
 
@@ -173,10 +175,14 @@ impl<S: 'static, R: RowSource + 'static> DataGrid<S, R> {
             .self_stretch()
             .min_h(0.0)
             .on_layout_tx({
-                let link = self.link.clone();
+                let (link, breakpoint) = (self.link.clone(), kit.ext::<Design>().breakpoint);
                 move |s: &mut S, [x, _, width, _], tx| {
-                    (link.get_mut)(s).frame = [x, width];
-                    tx.live_only();
+                    let state = (link.get_mut)(s);
+                    state.frame = [x, width];
+                    let narrow = breakpoint.class(width) == WidthClass::Narrow;
+                    if std::mem::replace(&mut state.narrow, narrow) == narrow {
+                        tx.live_only();
+                    }
                 }
             })
             .on_key_preview(move |s: &mut S, event, tx| keys.key(s, event, tx))
@@ -196,7 +202,15 @@ impl<S: 'static, R: RowSource + 'static> DataGrid<S, R> {
         let band = self
             .totals
             .then(|| totals::band(state, kit, format.as_ref()));
-        root.child(self.table(s, kit).grow(1.0).min_h(0.0).self_stretch())
+        let as_cards = self.cards && state.narrow;
+        let sorts = as_cards.then(|| self.link.sort_bar(state, kit)).flatten();
+        let table = if as_cards {
+            self.card_table(s, kit)
+        } else {
+            self.table(s, kit)
+        };
+        root.children(sorts)
+            .child(table.grow(1.0).min_h(0.0).self_stretch())
             .children(band.flatten())
     }
 
@@ -325,7 +339,7 @@ impl<S: 'static, R: RowSource + 'static> Link<S, R> {
 }
 
 /// Whether the press was on the element that observed it.
-fn within(at: PointerEvent) -> bool {
+pub(super) fn within(at: PointerEvent) -> bool {
     at.x >= 0.0 && at.y >= 0.0 && at.x < at.w && at.y < at.h
 }
 
@@ -354,7 +368,7 @@ fn with_columns<S: 'static>(mut table: Table<S>, state: &DataGridState) -> Table
 
 /// What Rune's table takes from the tokens. It has no place for `header_bg` and `pinned_edge`:
 /// it fills the header with the base color and draws the edge of the frozen columns as a line.
-fn table_style(kit: &Kit) -> TableStyle {
+pub(super) fn table_style(kit: &Kit) -> TableStyle {
     let tokens = kit.ext::<GridTokens>();
     let row = kit.text_size(tokens.row_height);
     TableStyle {
@@ -370,16 +384,42 @@ fn table_style(kit: &Kit) -> TableStyle {
 }
 
 /// Draws the cells.
-struct Painter<S, R> {
-    link: Link<S, R>,
-    kit: Kit,
-    pending: BTreeSet<Id>,
-    render: Option<Render>,
-    format: Option<Format>,
+pub(super) struct Painter<S, R> {
+    pub(super) link: Link<S, R>,
+    pub(super) kit: Kit,
+    pub(super) pending: BTreeSet<Id>,
+    pub(super) render: Option<Render>,
+    pub(super) format: Option<Format>,
+}
+
+/// The value of one row in one column as it is shown. Without a drawing of its own it is text.
+pub(super) struct Shown {
+    pub(super) drawn: Option<El>,
+    pub(super) label: String,
+}
+
+impl Shown {
+    fn text(label: String) -> Shown {
+        Shown { drawn: None, label }
+    }
+
+    fn drawn(drawn: El, label: String) -> Shown {
+        let drawn = Some(drawn);
+        Shown { drawn, label }
+    }
+}
+
+impl From<Shown> for Cell {
+    fn from(shown: Shown) -> Cell {
+        match shown.drawn {
+            Some(drawn) => Cell::el(drawn).label(shown.label),
+            None => Cell::text(shown.label),
+        }
+    }
 }
 
 impl<S: 'static, R: RowSource + 'static> Painter<S, R> {
-    fn text(&self, column: &Id, value: &CellValue) -> String {
+    pub(super) fn text(&self, column: &Id, value: &CellValue) -> String {
         bounded(match &self.format {
             Some(format) => format(column, value),
             None => value.to_string(),
@@ -390,7 +430,7 @@ impl<S: 'static, R: RowSource + 'static> Painter<S, R> {
         let state = (self.link.get)(s);
         let column = Id::new(column);
         match state.planned(line).as_deref() {
-            Some(PlanRow::Data { row }) => self.data(s, state, *row, &column),
+            Some(PlanRow::Data { row }) => self.data(s, state, *row, &column).into(),
             Some(PlanRow::Group {
                 depth: _,
                 column: by,
@@ -426,7 +466,7 @@ impl<S: 'static, R: RowSource + 'static> Painter<S, R> {
         }
     }
 
-    fn group_label(&self, name: String) -> El {
+    pub(super) fn group_label(&self, name: String) -> El {
         let font = TextStyle {
             weight: 600.0,
             ..self.kit.ty.ui
@@ -436,7 +476,7 @@ impl<S: 'static, R: RowSource + 'static> Painter<S, R> {
             .color(self.kit.ext::<GridTokens>().total_text)
     }
 
-    fn label(&self, name: String) -> El {
+    pub(super) fn label(&self, name: String) -> El {
         text(name)
             .font(self.kit.ty.ui)
             .color(self.kit.c.text_base)
@@ -444,7 +484,7 @@ impl<S: 'static, R: RowSource + 'static> Painter<S, R> {
     }
 
     /// The place of a row that a provider has not given; it asks for the row when it comes into view.
-    fn missing(&self, state: &DataGridState, at: usize, failed: bool) -> Cell {
+    pub(super) fn missing(&self, state: &DataGridState, at: usize, failed: bool) -> Shown {
         let messages = self.kit.ext::<Messages>();
         // Words, not another color of the bar, tell a row that failed from one that is on its way.
         let (place, name) = if failed {
@@ -465,14 +505,14 @@ impl<S: 'static, R: RowSource + 'static> Painter<S, R> {
         let place = place
             .key(format!("missing/{at}/{}", state.round))
             .on_mount(move |s: &mut S, tx: &mut Tx| link.need(s, at, tx));
-        Cell::el(place).label(name.clone())
+        Shown::drawn(place, name.clone())
     }
 
-    fn data(&self, s: &S, state: &DataGridState, at: usize, column: &Id) -> Cell {
+    pub(super) fn data(&self, s: &S, state: &DataGridState, at: usize, column: &Id) -> Shown {
         let source = (self.link.source)(s);
         // The host may have replaced its rows without a refresh.
         if at >= source.len() {
-            return Cell::text("");
+            return Shown::text(String::new());
         }
         let tokens = self.kit.ext::<GridTokens>();
         if state.is_missing(source, at) {
@@ -487,7 +527,8 @@ impl<S: 'static, R: RowSource + 'static> Painter<S, R> {
             let place = format!("{}/editor", state.key);
             if let Some(editor) = self.link.editors.get(column) {
                 let value = source.value(at, column);
-                return Cell::el(editor(&value, &self.kit, self.link.cell_edit()).key(place));
+                let editor = editor(&value, &self.kit, self.link.cell_edit()).key(place);
+                return Shown::drawn(editor, String::new());
             }
             let edits = self.link.clone();
             let title = state.column_spec(column).map_or("", |c| &c.title);
@@ -518,7 +559,8 @@ impl<S: 'static, R: RowSource + 'static> Painter<S, R> {
                         away.leave(s, tx);
                     }
                 });
-            return Cell::el(frame.radius(self.kit.radius.xs).child(input));
+            let frame = frame.radius(self.kit.radius.xs).child(input);
+            return Shown::drawn(frame, String::new());
         }
         let value = source.value(at, column);
         let label = self.text(column, &value);
@@ -536,7 +578,7 @@ impl<S: 'static, R: RowSource + 'static> Painter<S, R> {
             .is_some_and(|v| v.id == *column);
         let pending = first && self.pending.contains(id);
         if custom.is_none() && !here && !pending {
-            return Cell::text(label);
+            return Shown::text(label);
         }
         let layout = measures(&self.kit);
         let mut content = row().gap(layout.space.control).items_center().w_full();
@@ -551,6 +593,6 @@ impl<S: 'static, R: RowSource + 'static> Painter<S, R> {
                 .border(layout.shape.line_strong, tokens.focus)
                 .radius(self.kit.radius.xs);
         }
-        Cell::el(content).label(label)
+        Shown::drawn(content, label)
     }
 }

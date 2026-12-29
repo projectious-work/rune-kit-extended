@@ -30,6 +30,19 @@ pub struct ColumnManager<S, R> {
     link: Link<S, R>,
 }
 
+/// The sign of the order by a column, its place among several, and both in words.
+pub(super) fn sort_state(config: &ViewConfig, id: &Id, messages: &Messages) -> (String, String) {
+    let place = config.sort.iter().position(|spec| spec.column == *id);
+    let number = place.map_or(String::new(), |p| (p + 1).to_string());
+    let (sign, status) = match place.map(|p| config.sort[p].descending) {
+        None => ("–", &messages.grid_sort_none),
+        Some(false) => ("▲", &messages.grid_sort_ascending),
+        Some(true) => ("▼", &messages.grid_sort_descending),
+    };
+    let sign = format!("{sign} {number}").trim_end().to_owned();
+    (sign, fill(status, &[("place", &number)]))
+}
+
 impl<S: 'static, R: RowSource + 'static> ColumnManager<S, R> {
     /// The manager of the grid whose state and rows these functions find.
     pub fn new(
@@ -281,18 +294,10 @@ impl<S: 'static, R: RowSource + 'static> ColumnManager<S, R> {
     /// place, so that this sorts by several columns.
     fn sort(&self, state: &DataGridState, kit: &Kit, id: &Id, title: &str) -> El {
         let messages = kit.ext::<Messages>();
-        let sort = &state.config().sort;
-        let place = sort.iter().position(|spec| spec.column == *id);
-        let number = place.map_or(String::new(), |p| (p + 1).to_string());
-        let (sign, status) = match place.map(|p| sort[p].descending) {
-            None => ("–", &messages.grid_sort_none),
-            Some(false) => ("▲", &messages.grid_sort_ascending),
-            Some(true) => ("▼", &messages.grid_sort_descending),
-        };
-        let status = fill(status, &[("place", &number)]);
+        let (sign, status) = sort_state(state.config(), id, &messages);
         let name = fill(&messages.grid_sort, &[("label", title), ("state", &status)]);
         let (link, id) = (self.link.clone(), id.clone());
-        Button::new(format!("{sign} {number}").trim_end().to_owned())
+        Button::new(sign)
             .variant(ButtonVariant::Ghost)
             .press_on_return(true)
             .on_press(move |s: &mut S, tx: &mut Tx| {
@@ -307,7 +312,7 @@ fn group_key(state: &DataGridState, id: &Id, part: &str) -> String {
     format!("{}/columns/groups/{}/{part}", state.key, id.key_part())
 }
 
-fn next_sort(config: &mut ViewConfig, id: &Id) {
+pub(super) fn next_sort(config: &mut ViewConfig, id: &Id) {
     match config.sort.iter().position(|spec| spec.column == *id) {
         None => config.sort.push(SortSpec {
             column: id.clone(),

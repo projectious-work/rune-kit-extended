@@ -5,6 +5,7 @@
 //! by pointer and keyboard, and group rows fold. [`PivotView`] and [`PivotFields`] show and arrange a
 //! pivot of the same rows (`pivot-tables`).
 
+mod cards;
 mod controls;
 mod failures;
 mod link;

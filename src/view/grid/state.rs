@@ -135,6 +135,10 @@ pub struct DataGridState {
     /// difference of the two starts is how far the table is scrolled sideways: Rune does not say.
     pub(super) frame: [f32; 2],
     pub(super) rows_at: f32,
+    /// Whether the grid was narrow when it was last laid out (`narrow-layouts`).
+    pub(super) narrow: bool,
+    /// Whether the choices of the order stand above the cards.
+    pub(super) sorting: bool,
     pub(super) editing: Option<Editing>,
     pub(super) notice: Option<Notice>,
     /// The text of the search field.
@@ -180,6 +184,8 @@ impl DataGridState {
             pressed: None,
             frame: [0.0; 2],
             rows_at: 0.0,
+            narrow: false,
+            sorting: false,
             editing: None,
             notice: None,
             search: TextEdit::new(""),
