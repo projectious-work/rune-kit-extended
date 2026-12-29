@@ -7,6 +7,7 @@
 mod change;
 mod inline;
 mod lines;
+mod links;
 mod markdown;
 mod source;
 mod spans;

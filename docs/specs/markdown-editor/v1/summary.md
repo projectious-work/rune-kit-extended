@@ -47,13 +47,6 @@ Bold, and sees it at the right. Then she saves; the application answers, and the
 | Trial on the Mac, on a phone and in a browser | not started | None |
 | Security test of the release | not started | None |
 
-## What you or others have to do
-
-| Who | What to do |
-|---|---|
-| Applications that want an editor | Turn on the feature `editors`, hand over the text and store it when asked. |
-| All others | Nothing |
-
 ## Promises
 
 | Promise | Kept by |
@@ -63,3 +56,21 @@ Bold, and sees it at the right. Then she saves; the application answers, and the
 | A text that would stop the application is refused, and the old one stays. | `MDE-050`, `MDE-051` |
 | Everything works with the keyboard. | `MDE-061` |
 | The text appears in no error and no debug output. | `MDE-070` |
+
+## The contract in prose
+
+The host owns the text and hands it to the editor, which shows the source, the preview, or both. The source is the only truth: the
+preview is made from it by the reader of the document viewer and is never edited. While the user types, the preview follows and keeps
+the block of the caret in view; in a large document it follows when the caret goes to another line.
+
+The buttons and keys change the text as if the user had typed the signs, and each action is one step of undo. A format goes around the
+selected words, in each line for itself. It never cuts a link: half a link takes the signs around all of it, and what stands in an
+address or a picture stays as it is. Where a sign would be read as a letter, nothing changes. Lists continue with Enter, and Tab
+indents only list items, so that the keyboard can always leave the text.
+
+A link is checked before it is inserted, with the same rule by which the viewer opens links. For a picture the editor asks the host and
+waits; an answer that comes too late changes nothing. Saving works the same way: the editor hands over the text with the number of the
+request, and only the answer to the newest request counts. What the user types in between is shown as not saved.
+
+A text above the limit is refused as a whole, and the old one stays. No text, address or selection appears in an error or in debug
+output.

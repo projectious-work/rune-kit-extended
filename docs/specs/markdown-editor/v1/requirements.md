@@ -16,7 +16,8 @@ which prevails for them.
 - **MDE-010** Bold, italic, strikethrough and code SHALL apply to the selected words, in each selected line for itself,
   or to the word at the caret. Where all of them have the format, also as a part of more words, the action SHALL take it
   away from them and leave it to the others. Between words the signs SHALL be written with the caret between them. Where
-  a sign would be read as a letter, or as the end of another format, the text SHALL stay as it is.
+  a sign would be read as a letter, or as the end of another format, the text SHALL stay as it is. The signs SHALL go
+  around a link that the selection cuts, and SHALL NOT change an address, a picture or where a link leads.
 - **MDE-011** Heading, bulleted, numbered and task list, quote and code block SHALL apply to the selected lines and
   replace the sign that a line has. Within a code block no other format SHALL change the text.
 - **MDE-012** Each action SHALL be one step of undo and SHALL keep the words of the selection selected.

@@ -4,6 +4,7 @@
 use std::ops::Range;
 
 use super::inline::Style;
+use super::links::links;
 use super::source::code_spans;
 
 /// Words between two signs.
@@ -14,6 +15,18 @@ pub(super) struct Span {
     pub(super) outer: Range<usize>,
     /// Without them.
     pub(super) inner: Range<usize>,
+}
+
+impl Span {
+    /// Whether it is a link of any kind.
+    pub(super) fn link(&self) -> bool {
+        matches!(self.style, Style::Link | Style::Image | Style::Address)
+    }
+
+    /// Whether signs can stand around all of it only.
+    pub(super) fn whole(&self) -> bool {
+        matches!(self.style, Style::Image | Style::Address)
+    }
 }
 
 /// The most runs of signs in one line that are matched with each other.
@@ -34,8 +47,35 @@ struct Run {
 /// over the end of a line have none.
 pub(super) fn spans(text: &str, line: &Range<usize>) -> Vec<Span> {
     let mut out = code(text, line);
+    let links = links(text, line, &mut out);
+    let labels: Vec<_> = links
+        .iter()
+        .filter(|link| link.style == Style::Link)
+        .collect();
+    out.extend(links.iter().cloned());
+    out.sort_by_key(|span| (span.outer.start, usize::MAX - span.outer.end));
+    let mut found = Vec::new();
+    // Signs in a label have their partner there, too.
+    pairs(text, line, line, &out, &mut found);
+    for label in labels {
+        let from = out.partition_point(|span| span.outer.start < label.inner.start);
+        pairs(text, line, &label.inner, &out[from..], &mut found);
+    }
+    out.append(&mut found);
+    out.sort_by_key(|span| (span.outer.start, usize::MAX - span.outer.end));
+    out
+}
+
+/// Matches the signs in the `part` of a line with each other, except those in the `holes`.
+fn pairs(
+    text: &str,
+    line: &Range<usize>,
+    part: &Range<usize>,
+    holes: &[Span],
+    out: &mut Vec<Span>,
+) {
     let mut open: Vec<Run> = Vec::new();
-    for mut run in runs(text, line, &out) {
+    for mut run in runs(text, line, part, holes) {
         while run.closes && !run.rest.is_empty() {
             let Some(at) = open.iter().rposition(|other| fits(other, &run)) else {
                 break;
@@ -67,8 +107,6 @@ pub(super) fn spans(text: &str, line: &Range<usize>) -> Vec<Span> {
             open.push(run);
         }
     }
-    out.sort_by_key(|span| (span.outer.start, usize::MAX - span.outer.end));
-    out
 }
 
 /// Inline code of the line. Its padding spaces belong to its signs.
@@ -102,29 +140,29 @@ fn fits(open: &Run, close: &Run) -> bool {
     !inside || !(open.count + close.count).is_multiple_of(3) || thirds
 }
 
-/// The runs of signs outside code that could stand around words.
-fn runs(text: &str, line: &Range<usize>, code: &[Span]) -> Vec<Run> {
+/// The runs of signs in the `part` of a line, outside the holes, that could stand around words.
+fn runs(text: &str, line: &Range<usize>, part: &Range<usize>, holes: &[Span]) -> Vec<Run> {
     let bytes = text.as_bytes();
-    let mut code = code.iter().peekable();
+    let mut holes = holes.iter().peekable();
     let mut out = Vec::new();
-    let mut at = line.start;
-    while at < line.end && out.len() < RUNS {
-        if let Some(span) = code.next_if(|span| span.outer.start <= at) {
-            at = span.outer.end;
+    let mut at = part.start;
+    while at < part.end && out.len() < RUNS {
+        if let Some(span) = holes.next_if(|span| span.outer.start <= at) {
+            at = at.max(span.outer.end);
             continue;
         }
         let sign = bytes[at];
         if sign == b'\\' {
             at += 1;
             // The sign behind it is a letter.
-            at += usize::from(at < line.end && bytes[at].is_ascii_punctuation());
+            at += usize::from(at < part.end && bytes[at].is_ascii_punctuation());
             continue;
         }
         if !matches!(sign, b'*' | b'_' | b'~') {
             at += 1;
             continue;
         }
-        let same = bytes[at..line.end].iter().take_while(|b| **b == sign);
+        let same = bytes[at..part.end].iter().take_while(|b| **b == sign);
         let range = at..at + same.count();
         at = range.end;
         let before = text[line.start..range.start].chars().next_back();

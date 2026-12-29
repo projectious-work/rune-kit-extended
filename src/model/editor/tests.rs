@@ -75,6 +75,51 @@ fn mde010_words_get_a_format_and_lose_it() {
 }
 
 #[test]
+fn mde010_a_format_keeps_links_and_pictures() {
+    for (before, with, after) in [
+        // Half a link is no link, so the signs go around all of it.
+        (
+            "the ⟦the [new⟧ plan](url) x",
+            F::Bold,
+            "the **⟦the [new⟧ plan](url)** x",
+        ),
+        ("[a ⟦new](url) b⟧", F::Italic, "*[a ⟦new](url) b⟧*"),
+        (
+            "[the ⟦new⟧ plan](url)",
+            F::Bold,
+            "[the **⟦new⟧** plan](url)",
+        ),
+        ("⟦[plan](url)⟧", F::Code, "⟦[`plan`](url)⟧"),
+        ("[**a ⟦b⟧**](url)", F::Bold, "[**a** ⟦b⟧](url)"),
+        ("**a [b ⟦c⟧](url) d**", F::Bold, "**a** [b ⟦c⟧](url) **d**"),
+        ("*a [b* ⟦c⟧](url)", F::Italic, "*a [b* *⟦c⟧*](url)"),
+        // An address stands for itself.
+        (
+            "see https://a.b/⟦c_d⟧, e",
+            F::Bold,
+            "see **https://a.b/⟦c_d⟧**, e",
+        ),
+        ("<https://⟦a⟧.b>", F::Italic, "*<https://⟦a⟧.b>*"),
+        // This is no link.
+        ("\\[a](⟦b⟧)", F::Bold, "\\[a](**⟦b⟧**)"),
+        ("`[a](` ⟦b⟧)", F::Bold, "`[a](` **⟦b⟧**)"),
+    ] {
+        assert_eq!(format(before, with), after, "{before} {with:?}");
+    }
+    for (kept, with) in [
+        ("[o](⟦x⟧)", F::Bold),
+        ("[o](x‸y)", F::Bold),
+        ("[o](a \"⟦b⟧\")", F::Code),
+        ("a ⟦[o](x) b⟧", F::Code),
+        ("![a ⟦b⟧](x)", F::Bold),
+        ("⟦a ![b](x)⟧", F::Bold),
+    ] {
+        let (text, select) = read(kept);
+        assert_eq!(apply_format(&text, select, with), None, "{kept}");
+    }
+}
+
+#[test]
 fn mde010_a_format_changes_no_word_and_can_be_taken_back() {
     let any = [
         "a", "bc", " ", "é", "**", "*", "_", "~~", "`", "(", ".", "\\", "[",
@@ -357,10 +402,10 @@ impl Random {
 fn mde050_no_text_and_no_selection_stops_the_editor() {
     let signs = [
         "a", "é ", "**", "*", "_", "`", "```", "\n", "- ", "> ", "1. ", "# ", "[ ] ", "~~", " ",
-        "|", "\t", "😀", "\r\n", "~~~",
+        "|", "[", "![", "](", "(", ")", "<h:", "www.b", "\\", "\t", "😀", "\r\n", "~~~",
     ];
     let mut random = Random(0x5eed);
-    for _ in 0..4_000 {
+    for _ in 0..6_000 {
         let text: String = (0..random.below(12))
             .map(|_| signs[random.below(signs.len())])
             .collect();

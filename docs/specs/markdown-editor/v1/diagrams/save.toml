@@ -25,7 +25,7 @@ source = "MDE-041"
 [[node]]
 id = "failed"
 name = "Reason is shown"
-column = 2
+column = 1
 row = 1
 new = true
 source = "MDE-042"

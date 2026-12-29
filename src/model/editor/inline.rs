@@ -19,6 +19,12 @@ pub(super) enum Style {
     Italic,
     Struck,
     Code,
+    /// A link; the words in it are its label.
+    Link,
+    /// A picture. It has no words: what stands in it is its description and address.
+    Image,
+    /// An address that stands for itself.
+    Address,
 }
 
 impl Style {
@@ -29,6 +35,7 @@ impl Style {
             Style::Italic => "*",
             Style::Struck => "~~",
             Style::Code => "`",
+            Style::Link | Style::Image | Style::Address => "",
         }
     }
 
@@ -39,6 +46,7 @@ impl Style {
             Style::Italic => star && layer.count % 2 == 1,
             Style::Struck => layer.sign == b'~',
             Style::Code => layer.sign == b'`',
+            Style::Link | Style::Image | Style::Address => false,
         }
     }
 }
@@ -84,7 +92,8 @@ impl Words {
                 span.inner.end..span.outer.end,
             ]
         };
-        let signs: Vec<_> = spans.iter().flat_map(signs).collect();
+        let marked = spans.iter().filter(|span| !span.whole());
+        let signs: Vec<_> = marked.flat_map(signs).collect();
         let mut core = range.clone();
         // Signs and spaces at the edges are no words. Beside a space a sign would be a letter.
         let mut before = None;
@@ -120,6 +129,38 @@ impl Words {
         }
     }
 
+    /// Whether signs around `range` would destroy a link or picture, or change where it leads.
+    fn breaks(&self, range: &Range<usize>, style: Style) -> bool {
+        self.spans.iter().any(|span| {
+            let (outer, inner) = (&span.outer, &span.inner);
+            let met = if range.is_empty() {
+                outer.start < range.start && range.start < outer.end
+            } else {
+                meet(range, outer)
+            };
+            met && match span.style {
+                // In bold words a picture is only its description.
+                Style::Image => true,
+                Style::Address => range.is_empty() || style == Style::Code,
+                Style::Link => {
+                    !holds(inner, range) && (style == Style::Code || !holds(range, outer))
+                }
+                _ => false,
+            }
+        })
+    }
+
+    /// Whether the words are part of the address of a link.
+    fn hidden(&self) -> bool {
+        let mut links = self.spans.iter().filter(|span| span.style == Style::Link);
+        links.any(|span| {
+            let behind = span.inner.end..span.outer.end;
+            holds(&behind, &self.core)
+                && self.core.start > behind.start
+                && self.core.start < behind.end
+        })
+    }
+
     pub(super) fn has(&self, style: Style) -> bool {
         self.holding(style).next().is_some() || self.layers.iter().any(|l| style.held_by(*l))
     }
@@ -143,7 +184,7 @@ impl Words {
                     && !holds(&next, outer)
                     && (!holds(&span.inner, &next)
                         || (span.style == Style::Code && style != Style::Code));
-                let same = outside && span.inner == next && !next.is_empty();
+                let same = outside && !span.whole() && span.inner == next && !next.is_empty();
                 let beside = span.style == style
                     && (outer.end == next.start || outer.start == next.end)
                     && !next.is_empty();
@@ -170,19 +211,26 @@ impl Words {
         // one order may be readable.
         let orders = [style != Style::Code, style == Style::Code];
         let out = orders.map(|outside| self.signs(text, style, outside));
+        if self.hidden() || out.iter().all(Option::is_none) {
+            return;
+        }
         let works = |out: &&Changes| self.core.is_empty() || self.works(text, out, style, true);
-        if let Some(out) = out.iter().find(works) {
+        if let Some(out) = out.iter().flatten().find(works) {
             edits.extend(out.clone());
         }
     }
 
     /// What gives the words this style.
-    fn signs(&self, text: &str, style: Style, outside: bool) -> Changes {
+    fn signs(&self, text: &str, style: Style, outside: bool) -> Option<Changes> {
         let range = self.around(style, outside);
+        if self.breaks(&range, style) {
+            return None;
+        }
         let mut out = Changes::new();
         for span in &self.spans {
             // Code has no signs in it but its own.
-            if holds(&range, &span.outer) && (span.style == style || style == Style::Code) {
+            let gone = span.style == style || (style == Style::Code && !span.whole());
+            if gone && holds(&range, &span.outer) {
                 out.push((span.outer.start..span.inner.start, String::new()));
                 out.push((span.inner.end..span.outer.end, String::new()));
             }
@@ -193,7 +241,7 @@ impl Words {
         };
         out.push((range.start..range.start, open));
         out.push((range.end..range.end, close));
-        out
+        Some(out)
     }
 
     pub(super) fn remove(&self, text: &str, style: Style, edits: &mut Edits) {
@@ -202,7 +250,7 @@ impl Words {
             let gone = match style {
                 Style::Bold => 2,
                 Style::Italic => 1,
-                Style::Struck | Style::Code => self.layers[at].count,
+                _ => self.layers[at].count,
             };
             let (left, right) = (self.core.start - inside, self.core.end + inside);
             edits.replace(left - gone..left, "");
@@ -233,7 +281,7 @@ impl Words {
         for other in &self.spans {
             if holds(&span.inner, &other.outer) && (meet(&range, &other.outer)) {
                 let cut = !holds(&range, &other.outer) && !holds(&other.inner, &range);
-                if cut || other.inner == range {
+                if cut || other.link() || other.inner == range {
                     range = both(&range, &other.outer);
                 }
             }
@@ -311,7 +359,9 @@ fn after(text: &str, range: &Range<usize>, changes: &Changes) -> String {
 /// The words of a line without its signs.
 fn plain(line: &str) -> String {
     let mut gone = Changes::new();
-    for span in spans(line, &(0..line.len())) {
+    // The signs of links stay, so that a lost link is seen.
+    let all = spans(line, &(0..line.len()));
+    for span in all.iter().filter(|span| !span.link()) {
         gone.push((span.outer.start..span.inner.start, String::new()));
         gone.push((span.inner.end..span.outer.end, String::new()));
     }
