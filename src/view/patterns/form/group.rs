@@ -144,7 +144,7 @@ impl Form<'_> {
         let head = row()
             .w_full()
             .items_center()
-            .gap(layout.space.control)
+            .gap(layout.space.related)
             .child(
                 text(name.clone())
                     .font(kit.ty.ui_medium)

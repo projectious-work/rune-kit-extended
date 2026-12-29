@@ -255,7 +255,7 @@ impl<'a> SignaturePad<'a> {
             };
             button.build(kit).key(format!("{key}/{name}"))
         };
-        let mut buttons = row().w_full().flex_wrap().gap(layout.space.control);
+        let mut buttons = row().w_full().flex_wrap().gap(layout.space.related);
         if !self.draft.by_name {
             buttons = buttons
                 .child(button("undo", &texts.signature_undo, Act::Undo, some))
@@ -267,7 +267,7 @@ impl<'a> SignaturePad<'a> {
             .label(label)
             .w_full()
             .max_w(width)
-            .gap(layout.space.control)
+            .gap(layout.space.related)
             .child(own)
             .child(buttons);
         self.frame.wrap(kit, &messages, None, control)
