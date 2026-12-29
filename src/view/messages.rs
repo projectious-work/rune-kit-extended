@@ -5,6 +5,11 @@
 
 use rune_kit::{Kit, KitExt};
 
+#[cfg(feature = "viewers")]
+mod viewers;
+#[cfg(feature = "viewers")]
+pub use viewers::{FileManagerMessages, ViewerMessages};
+
 #[cfg(feature = "planning")]
 use crate::model::time::Weekday;
 

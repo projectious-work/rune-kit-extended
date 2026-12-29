@@ -30,6 +30,8 @@ mod patterns;
     feature = "viewers"
 ))]
 mod planning;
+#[cfg(feature = "viewers")]
+mod viewers;
 
 #[cfg(any(
     feature = "charts-core",
@@ -63,3 +65,5 @@ pub use patterns::PatternTokens;
     feature = "viewers"
 ))]
 pub use planning::PlanningTokens;
+#[cfg(feature = "viewers")]
+pub use viewers::ViewerTokens;
