@@ -8,7 +8,12 @@ use std::borrow::Cow;
 use std::fmt;
 
 mod block;
-#[cfg(any(feature = "data-grid", feature = "diagrams", feature = "document-view"))]
+#[cfg(any(
+    feature = "data-grid",
+    feature = "diagrams",
+    feature = "document-view",
+    feature = "patterns"
+))]
 pub(crate) mod effort;
 mod link;
 
