@@ -26,6 +26,7 @@ mod layout;
 mod load;
 mod month;
 mod network;
+mod portfolio;
 mod resource;
 mod roadmap;
 mod schedule;
@@ -71,6 +72,9 @@ pub use month::{DayItem, Segment, WeekLayout, lay_week, week_start};
 pub use network::{
     Critical, MOST_NETWORK_LINKS, MOST_NETWORK_TASKS, Network, NetworkFrame, NetworkLink,
     NetworkNode, NetworkStep,
+};
+pub use portfolio::{
+    Conflict, MOST_PROJECTS, Overview, Portfolio, Project, ProjectFigures, Scenario, end_shift,
 };
 pub use resource::{Assignment, Resource, Units};
 pub use roadmap::{Lane, Mark, RoadRow, default_lanes, pack};

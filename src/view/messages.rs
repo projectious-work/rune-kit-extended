@@ -12,12 +12,16 @@ use crate::model::time::Weekday;
 mod board;
 #[cfg(feature = "planning")]
 mod planning;
+#[cfg(feature = "planning")]
+mod portfolio;
 #[cfg(feature = "patterns")]
 mod texts;
 #[cfg(feature = "patterns")]
 pub use board::SwimlaneMessages;
 #[cfg(feature = "planning")]
 pub use planning::GanttDetailMessages;
+#[cfg(feature = "planning")]
+pub use portfolio::PortfolioMessages;
 
 /// Makes [`Messages`] from a table: the description of each text, its field and its English
 /// default stand together, so that none can be forgotten.
