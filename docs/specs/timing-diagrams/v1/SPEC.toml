@@ -37,13 +37,6 @@ alt = "Two rows with the fields of a register of 32 bits. Numbers stand above th
 file = "design/register.png"
 
 [[view]]
-kind = "screen"
-title = "The head of a packet"
-caption = "Fields of open length are broken at their sides."
-alt = "Rows of 32 bits with the ports, numbers and flags of TCP. A scale stands above, the number of bytes at the left and a brace with the word Head at the right."
-file = "design/packet.png"
-
-[[view]]
 kind = "flow"
 title = "From data or a text to a drawing"
 caption = "A text that cannot be read is refused with its line and column."

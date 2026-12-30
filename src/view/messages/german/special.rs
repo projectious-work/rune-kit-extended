@@ -126,6 +126,7 @@ german_texts! {
         difference: "Unterschied",
         dumbbells_summary: "{count} Zeilen mit zwei Werten.",
         events_summary: "{count} Ereignisse in {rows} Zeilen von {from} bis {to}.",
+        tally_summary: "{total} in {count} Gruppen.",
         xy_summary: "{count} Reihen: {names}. {x}. {y}.",
         arrows: "Pfeile",
         streams: "Stromlinien",

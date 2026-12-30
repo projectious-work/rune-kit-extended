@@ -19,8 +19,6 @@ data, or a text in the notation of WaveDrom.
 
 ![A register, bit by bit](design/register.png)
 
-![The head of a packet](design/packet.png)
-
 ![From data or a text to a drawing](diagrams/flow.toml)
 
 ## What you decide
