@@ -10,7 +10,7 @@ use super::link::Link;
 use super::state::{DataGridEvent, DataGridState};
 use super::words::Words;
 use crate::model::base::Id;
-use crate::model::base::effort::bounded;
+use crate::model::base::effort::brief;
 use crate::model::grid::{BulkPlan, CellValue, RowSource};
 use crate::view::messages::{GridTexts, Messages, fill};
 use crate::view::tokens::{caption, measures};
@@ -287,7 +287,7 @@ impl<S: 'static, R: RowSource + 'static> BulkBar<S, R> {
         let reasons = plan.reasons();
         let left = reasons.iter().take(REASONS).map(|(reason, count)| {
             let count = way.count(*count);
-            let reason = bounded((*reason).to_owned());
+            let reason = brief((*reason).to_owned());
             let words = [("count", count.as_str()), ("reason", reason.as_str())];
             quiet(fill(&texts.bulk_left_out, &words))
         });

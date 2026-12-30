@@ -11,6 +11,7 @@ use super::link::Link;
 use super::state::{DataGridEvent, DataGridState};
 use super::words::Words;
 use crate::model::base::Id;
+use crate::model::base::effort::Room;
 use crate::model::grid::{
     CellValue, ColumnView, ConditionGroup, Delimiter, Filter, FilterSpec, RowSource, SortSpec,
     ViewConfig, WriteOptions,
@@ -460,10 +461,11 @@ impl<S: 'static, R: RowSource + 'static> FilterBar<S, R> {
         let all = state.values_of((self.link.source)(s), id, VALUES)?;
         let chosen = chosen(state.config(), id);
         let words = Words::of(kit);
+        let room = Room::new();
         let boxes = all.iter().enumerate().map(|(at, facet)| {
             let label = match &facet.value {
                 CellValue::Missing => messages.grid_missing.clone(),
-                value => words.value(value),
+                value => room.line(words.value(value)),
             };
             let count = words.count(facet.count);
             let name = fill(

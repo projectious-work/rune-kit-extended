@@ -10,10 +10,10 @@ use rune_kit::SelectState;
 use super::state::DataGridState;
 use super::words::Words;
 use crate::model::base::Id;
-use crate::model::base::effort::bounded;
+use crate::model::base::effort::brief;
 use crate::model::grid::{
     CONDITION_TESTS, CellValue, ColumnSpec, Condition, ConditionGroup, Editor, Filter, FilterSpec,
-    Join, RowSource,
+    Join, Prepared, RowSource,
 };
 use crate::view::messages::GridTexts;
 
@@ -518,6 +518,7 @@ impl DataGridState {
         }
         let count = || {
             let rows = 0..source.len();
+            let filter = Prepared::new(&filter);
             rows.filter(|row| filter.accepts(&source.value(*row, &test.column)))
                 .count()
         };
@@ -527,7 +528,7 @@ impl DataGridState {
     /// The condition of the arrangement in words, or nothing without one.
     pub(super) fn condition_words(&self, texts: &GridTexts, way: &Words) -> Option<String> {
         let condition = &self.config().condition;
-        (!condition.is_empty()).then(|| bounded(self.group_words(condition, texts, way)))
+        (!condition.is_empty()).then(|| brief(self.group_words(condition, texts, way)))
     }
 
     fn group_words(&self, group: &ConditionGroup, texts: &GridTexts, way: &Words) -> String {
@@ -556,10 +557,10 @@ impl DataGridState {
         let list = |op: Op, all: &[CellValue]| {
             let all: Vec<String> = all.iter().map(|v| way.value(v)).collect();
             let words = op.words(None, texts);
-            format!("{title} {words} {}", bounded(all.join(", ")))
+            format!("{title} {words} {}", brief(all.join(", ")))
         };
         let plain = |op: Op| format!("{title} {}", op.words(None, texts));
-        let text = |op: Op, value: &str| format!("{} {}", plain(op), bounded(value.to_owned()));
+        let text = |op: Op, value: &str| format!("{} {}", plain(op), brief(value.to_owned()));
         match &test.filter {
             Filter::Is(all) => list(Op::Is, all),
             Filter::IsNot(all) => list(Op::IsNot, all),

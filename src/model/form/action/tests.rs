@@ -237,6 +237,7 @@ fn unseen_characters_are_revealed() {
     assert!(matches!(revealed(plain), Cow::Borrowed(text) if text == plain));
     assert_eq!(revealed("a\u{202e}txt.exe"), "a‹U+202E›txt.exe");
     assert_eq!(revealed("a\0b\rc"), "a‹U+0000›b‹U+000D›c");
+    assert_eq!(revealed("ada\u{fffc}@x"), "ada‹U+FFFC›@x");
     assert_eq!(revealed(" a b\n"), "‹U+0020›a b‹U+000A›");
     assert_eq!(revealed("  "), "‹U+0020›‹U+0020›");
     assert_eq!(
@@ -262,7 +263,9 @@ fn the_ranges_of_unseen_characters_are_exact() {
         })
         .collect();
     assert!(ranges.len() > 20);
-    let listed = |code: u32| ranges.iter().any(|(a, b)| (*a..=*b).contains(&code));
+    // Not in the list of v1: they draw nothing either.
+    let more = |code: u32| matches!(code, 0xfff0..=0xfff8 | 0xfffc | 0x1d159);
+    let listed = |code: u32| more(code) || ranges.iter().any(|(a, b)| (*a..=*b).contains(&code));
     for code in (0..=0x10_ffff).filter(|code| *code >= 0xa0) {
         let Some(c) = char::from_u32(code) else {
             continue;

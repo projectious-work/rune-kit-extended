@@ -9,6 +9,7 @@ use std::collections::{BTreeSet, HashMap};
 
 use super::{PivotAggregate, PivotAxis, PivotField, PivotLayout, PivotLimits, PivotOrder, within};
 use crate::model::base::{Id, ModelError};
+use crate::model::grid::config::Prepared;
 use crate::model::grid::value::SortKey;
 use crate::model::grid::{Aggregate, CellValue, ColumnSpec, GroupPath, RowSource};
 
@@ -214,11 +215,14 @@ fn order(
 
 /// The positions of the rows that pass every filter.
 fn passing(source: &impl RowSource, layout: &PivotLayout) -> Vec<usize> {
+    let filters = layout.filters.iter();
+    let filters: Vec<_> = filters
+        .map(|f| (&f.column, Prepared::new(&f.filter)))
+        .collect();
     let passes = |row: usize| {
-        layout
-            .filters
+        filters
             .iter()
-            .all(|f| f.filter.accepts(&source.value(row, &f.column)))
+            .all(|(column, filter)| filter.accepts(&source.value(row, column)))
     };
     (0..source.len()).filter(|&row| passes(row)).collect()
 }

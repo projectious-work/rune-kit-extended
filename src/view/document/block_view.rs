@@ -8,6 +8,7 @@ use rune::{El, IntersectionSpec, Tx, col, el, text};
 use rune_kit::{FenceContext, Kit, MarkdownRenderers};
 
 use super::state::DocumentState;
+use crate::model::base::effort::Room;
 use crate::model::base::{BlockError, BlockFault};
 use crate::view::messages::{Messages, fill};
 use crate::view::tokens::{DocumentTokens, caption, measures, text_roles};
@@ -329,7 +330,7 @@ impl<S: 'static> Drawing<S> {
         };
         self.frame(shown, face.caption.clone(), tokens.embed_frame, face.focus)
             .child(self.caption(face.caption))
-            .child(self.line(face.summary, self.kit.c.text_muted))
+            .child(self.line(Room::of_block().text(face.summary), self.kit.c.text_muted))
             .child(place.child(body))
     }
 

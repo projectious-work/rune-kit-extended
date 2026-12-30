@@ -56,8 +56,9 @@ hugo mod get github.com/projectious-work/brand-theme-hugo-vanilla@v0.6.0
 hugo mod tidy
 ```
 
-The site hosts Mermaid itself. Keep its version in `package.json` equal to the
-one in the theme's `src/data/cdn.yaml`.
+The site hosts Mermaid itself, in the version of `package.json`. It is newer than the one in the theme's
+`src/data/cdn.yaml`, which has a known weakness. Look at the diagram on the page Architecture after each
+change of the theme or of Mermaid.
 
 ## Publish
 

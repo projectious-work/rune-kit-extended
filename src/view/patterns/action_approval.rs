@@ -9,7 +9,7 @@ use std::rc::Rc;
 use rune::{El, LiveRegion, Tx, TxHandler, col, icon, row, text};
 use rune_kit::{Button, ButtonVariant, Checkbox, Kit, glyphs};
 
-use crate::model::base::effort::pieces;
+use crate::model::base::effort::Room;
 use crate::model::base::{Id, RequestId};
 #[cfg(feature = "stories")]
 use crate::model::form::{
@@ -284,8 +284,9 @@ impl<'a> ActionApproval<'a> {
             .label(title.clone())
             .font(roles.style(roles.h4))
             .color(kit.c.text_base);
+        let room = Room::new();
         let cards = open.list.actions().iter().enumerate();
-        let cards = cards.map(|(at, action)| self.card(kit, &messages, open, at, action));
+        let cards = cards.map(|(at, action)| self.card(kit, &messages, &room, open, at, action));
         root.role("group")
             .label(title)
             .child(heading)
@@ -297,6 +298,7 @@ impl<'a> ActionApproval<'a> {
         &self,
         kit: &Kit,
         messages: &Messages,
+        room: &Room,
         open: &Open,
         at: usize,
         action: &CheckedAction,
@@ -333,7 +335,10 @@ impl<'a> ActionApproval<'a> {
             card = card.child(warning_line(kit, warning));
         }
         if !action.fields().is_empty() {
-            let rows = action.fields().iter().map(|f| field_row(kit, messages, f));
+            let rows = action
+                .fields()
+                .iter()
+                .map(|f| field_row(kit, messages, room, f));
             card = card.child(col().self_stretch().gap(space.control).children(rows));
         }
         if !included {
@@ -421,11 +426,11 @@ fn warning_line(kit: &Kit, warning: &str) -> El {
 
 /// The label and the whole value beside it. A value is never cut off: what is not read cannot be
 /// approved.
-fn field_row(kit: &Kit, messages: &Messages, field: &CheckedField) -> El {
+fn field_row(kit: &Kit, messages: &Messages, room: &Room, field: &CheckedField) -> El {
     let shown = match field.value() {
         None => Err(&messages.action_not_given),
         Some(ActionValue::Text(text)) if text.is_empty() => Err(&messages.action_empty),
-        Some(ActionValue::Text(text)) => Ok(revealed(text).into_owned()),
+        Some(ActionValue::Text(text)) => Ok(room.coded(revealed(text).into_owned())),
         Some(ActionValue::Whole(number)) => Ok(number.to_string()),
         Some(ActionValue::Flag(true)) => Ok(messages.action_yes.clone()),
         Some(ActionValue::Flag(false)) => Ok(messages.action_no.clone()),
@@ -439,7 +444,7 @@ fn field_row(kit: &Kit, messages: &Messages, field: &CheckedField) -> El {
             let said = value.replace('\n', &messages.action_line_break);
             let parts = [("label", label), ("value", said.as_str())];
             let name = fill(&messages.action_field, &parts);
-            let whole = match pieces(&value).as_slice() {
+            let whole = match room.whole(&value).as_slice() {
                 [_] | [] => words(value.clone()),
                 // One paragraph of it would stop the window (`ACA-021` asks for all of it).
                 many => col()

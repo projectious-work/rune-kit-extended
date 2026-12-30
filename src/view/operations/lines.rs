@@ -9,7 +9,7 @@ use rune_kit::Kit;
 use super::log_state::{LogEvent, line_key, scroll_key};
 use super::log_view::Link;
 use super::parts::{level_look, level_name, quiet};
-use crate::model::base::effort::bounded;
+use crate::model::base::effort::brief;
 use crate::model::log::{LogLine, matches};
 use crate::view::messages::{OperationsMessages, fill};
 use crate::view::tokens::{PatternTokens, caption, measures, text_roles};
@@ -64,8 +64,8 @@ fn key<S: 'static>(link: &Link<S>, s: &mut S, event: &KeyEvent, tx: &mut Tx) -> 
 /// The start of a text that a row shows, with a sign if it goes on.
 fn start(words: &str) -> String {
     match words.char_indices().nth(LETTERS) {
-        Some((end, _)) => bounded(format!("{}…", &words[..end])),
-        None => bounded(words.to_owned()),
+        Some((end, _)) => brief(format!("{}…", &words[..end])),
+        None => brief(words.to_owned()),
     }
 }
 
@@ -150,7 +150,7 @@ impl Rows {
         let time = quiet(kit, line.time())
             .single_line()
             .font_features([(*b"tnum", 1)]);
-        let source = quiet(kit, bounded(line.source().to_owned())).single_line();
+        let source = quiet(kit, brief(line.source().to_owned())).single_line();
         let content = if self.compact {
             let head = row()
                 .self_stretch()

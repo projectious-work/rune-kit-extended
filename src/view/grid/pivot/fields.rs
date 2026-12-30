@@ -8,6 +8,7 @@ use rune_kit::{Button, ButtonVariant, ControlSize, Kit};
 use super::cells::{measure_title, summary};
 use super::state::{PivotEvent, PivotState};
 use super::surface::Link;
+use crate::model::base::effort::Room;
 use crate::model::base::{Id, ModelError};
 use crate::model::grid::{
     Aggregate, Editor, Filter, PivotAggregate, PivotAxis, PivotLayout, PivotOrder, PivotPlace,
@@ -40,6 +41,7 @@ struct Draw<'a> {
     state: &'a PivotState,
     kit: &'a Kit,
     messages: Messages,
+    room: Room,
 }
 
 impl Draw<'_> {
@@ -180,6 +182,7 @@ impl<S: 'static, R: RowSource + 'static> PivotFields<S, R> {
             state,
             kit,
             messages: (*kit.ext::<Messages>()).clone(),
+            room: Room::new(),
         };
         let layout = measures(kit);
         let mut root = col()
@@ -573,7 +576,7 @@ impl<S: 'static, R: RowSource + 'static> PivotFields<S, R> {
                 draw.key(&format!("filter/{at}/remove")),
                 Some(remove),
             );
-            let words = text(words)
+            let words = text(draw.room.line(words))
                 .font(draw.kit.ty.ui)
                 .color(draw.kit.c.text_base)
                 .single_line()
