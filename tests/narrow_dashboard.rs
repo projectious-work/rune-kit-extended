@@ -262,7 +262,7 @@ fn nar022_a_switch_in_the_menu_shows_its_state_and_reports_itself() {
     let bold = rt
         .elements()
         .into_iter()
-        .find(|e| e.path.ends_with("/bold"));
+        .find(|e| e.path.ends_with("%2Fbold"));
     tap(&mut rt, bold.unwrap().rect, 1.0);
     assert_eq!(rt.state.chosen, ["bold"]);
     assert!(!rt.state.bold);

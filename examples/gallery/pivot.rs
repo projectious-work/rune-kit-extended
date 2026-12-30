@@ -122,5 +122,5 @@ pub fn page(state: &Gallery, k: &Kit) -> El {
     .build(state, k);
     let said = layout::status(k, "pivot/said", &totals.said);
     let side = layout::side(k, "pivot/side", [fields]).w(FIELDS);
-    layout::work(k, Some(layout::controls(k, [said])), table, Some(side))
+    layout::told(k, None, said, table, Some(side))
 }

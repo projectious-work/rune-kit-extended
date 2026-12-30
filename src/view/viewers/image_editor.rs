@@ -224,8 +224,22 @@ impl<S: 'static> ImageEditor<S> {
             actions(&link, state, (kit, layer), &messages),
             tools(&link, state, kit, &messages),
         ];
-        parts.push(options(&link, state, kit, &messages));
+        // On a phone the picture comes before the words on how to use the tool.
+        let width = rune::memo::layout_size(&link.key).map_or(0.0, |[w, _]| w);
+        let narrow = width > 0.0 && width < layout.size.touch * 12.0;
+        let (options, help) = options(&link, state, kit, &messages);
+        let mut options = options;
+        let below = if narrow {
+            Some(help)
+        } else {
+            options.push(help);
+            None
+        };
+        if !options.is_empty() {
+            parts.push(line(format!("{}/options", link.key), &layout, options));
+        }
         parts.push(stage(&link, state, kit, &messages, self.label));
+        parts.extend(below);
         if state.edits().marks().len() > 0 && state.tool() != ImageTool::Crop {
             parts.push(marks(&link, state, kit, &messages));
         }
@@ -382,8 +396,7 @@ fn options<S: 'static>(
     state: &ImageEditorState,
     kit: &Kit,
     messages: &ViewerMessages,
-) -> El {
-    let layout = measures(kit);
+) -> (Vec<El>, El) {
     let tool = state.tool();
     let mut items = Vec::new();
     if tool == ImageTool::Crop {
@@ -424,17 +437,15 @@ fn options<S: 'static>(
         Some(Full::Line) => messages.image_long.clone(),
         None => help(messages, tool).clone(),
     };
-    items.push(
-        text(words)
-            .key(format!("{}/help", link.key))
-            .role("status")
-            .live_region(LiveRegion::Polite)
-            .font(caption(kit))
-            .color(kit.c.text_muted)
-            .wrap()
-            .max_w_full(),
-    );
-    line(format!("{}/options", link.key), &layout, items)
+    let help = text(words)
+        .key(format!("{}/help", link.key))
+        .role("status")
+        .live_region(LiveRegion::Polite)
+        .font(caption(kit))
+        .color(kit.c.text_muted)
+        .wrap()
+        .max_w_full();
+    (items, help)
 }
 
 fn help(messages: &ViewerMessages, tool: ImageTool) -> &String {

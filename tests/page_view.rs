@@ -326,12 +326,22 @@ fn pgv031_controls_stand_apart() {
 #[test]
 fn pj6_pictures() {
     pictures("page-view", "search", app, view, |rt| {
-        click(rt, "p/search");
+        // On a phone a button of the line shows the field.
+        if rt.find("p/search").is_none() {
+            click(rt, "p/find");
+        } else {
+            click(rt, "p/search");
+        }
         letters(rt, "roof");
         press(rt, Key::Enter);
     });
     pictures("page-view", "text", app, view, |rt| {
-        click(rt, "p/layout/text");
+        if rt.find("p/layout/text").is_none() {
+            click(rt, "p/tools/more");
+            click(rt, "p/tools/menu/text");
+        } else {
+            click(rt, "p/layout/text");
+        }
     });
 }
 

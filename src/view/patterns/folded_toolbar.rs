@@ -154,6 +154,16 @@ impl ToolItem {
         self
     }
 
+    /// One of the two buttons that go through what a search found. While nothing is searched for,
+    /// both leave the line first and together.
+    pub(in crate::view) fn finds(self, searches: bool, rank: u8) -> ToolItem {
+        if searches {
+            self.keep(rank)
+        } else {
+            self.group(0)
+        }
+    }
+
     /// Whether the item cannot be used now.
     pub fn disabled(mut self, disabled: bool) -> ToolItem {
         self.disabled = disabled;
@@ -657,7 +667,8 @@ impl<S: 'static> FoldedLine<S> {
             Rc::clone(&self.get_mut),
             choice.id.clone(),
         );
-        let item = MenuItem::new(choice.label.clone()).key(choice.id.key_part());
+        let key = format!("{}/menu/{}", self.key, choice.id.key_part());
+        let item = MenuItem::new(choice.label.clone()).key(key);
         let item = match choice.checked {
             Some(on) => item.checked(on),
             None => item,
@@ -670,6 +681,34 @@ impl<S: 'static> FoldedLine<S> {
                 }
             })
     }
+}
+
+/// The story: a line that has room for all, and one that has room for two.
+#[cfg(feature = "stories")]
+pub(in crate::view) fn story_toolbar(kit: &Kit) -> El {
+    let id = Id::new;
+    let items = || {
+        [
+            ToolItem::action(id("open"), "Open").keep(2),
+            ToolItem::switch(id("only"), "Only mine", true).keep(1),
+            ToolItem::action(id("copy"), "Copy"),
+            ToolItem::action(id("move"), "Move").in_menu(),
+        ]
+    };
+    let lines = [("wide", 480.0), ("narrow", 280.0)].map(|(key, width)| {
+        let known = [("open", "Open"), ("only", "Only mine"), ("copy", "Copy")];
+        let known = known.map(|(part, label)| (id(part), label));
+        let known = known.iter().map(|(id, label)| (id, *label, 96.0));
+        let state = FoldedToolbarState::new(key).with_width(width, known);
+        // The line takes no input, so nothing asks for a state.
+        let line = items().into_iter().fold(
+            FoldedToolbar::<FoldedToolbarState>::new("Tasks", |state| state, |state| state),
+            FoldedToolbar::item,
+        );
+        let line = line.still().build_of(&state, kit, &mut Vec::new());
+        col().w(width).child(line)
+    });
+    col().gap(measures(kit).space.group).children(lines)
 }
 
 #[cfg(test)]

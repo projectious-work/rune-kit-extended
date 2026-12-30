@@ -191,6 +191,6 @@ pub fn page(state: &Gallery, k: &Kit) -> El {
             g.board.undo()
         }));
     }
-    items.push(layout::status(k, "board/said", &sprint.said));
-    layout::work(k, Some(layout::controls(k, items)), board, None)
+    let said = layout::status(k, "board/said", &sprint.said);
+    layout::told(k, Some(layout::controls(k, items)), said, board, None)
 }

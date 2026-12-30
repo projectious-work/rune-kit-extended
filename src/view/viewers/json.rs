@@ -480,13 +480,12 @@ fn tools<S: 'static>(
     let get_mut = link.get_mut;
     let mut line = FoldedLine::actions(&link.key, kit, move |s: &mut S| &mut get_mut(s).tools);
     // While the user searches, the way through the matches stays longest.
-    let rank = |rank: u8| if searches { rank } else { 0 };
     line = line.tool(
-        sign("previous", &messages.data_previous, &glyphs::CHEVRON_UP).keep(rank(2)),
+        sign("previous", &messages.data_previous, &glyphs::CHEVRON_UP).finds(searches, 2),
         act(Step::Previous),
     );
     line = line.tool(
-        sign("next", &messages.data_next, &glyphs::CHEVRON_DOWN).keep(rank(3)),
+        sign("next", &messages.data_next, &glyphs::CHEVRON_DOWN).finds(searches, 3),
         act(Step::Next),
     );
     if searches {
@@ -510,7 +509,14 @@ fn tools<S: 'static>(
         .w_full()
         .items_center()
         .gap(layout.space.related)
-        .child(col().w(0.0).grow(1.0).max_w(SEARCH_WIDTH).child(search))
+        .child(
+            col()
+                .w(0.0)
+                // The way through the matches needs its half of a phone.
+                .grow(if searches { 1.0 } else { 2.0 })
+                .max_w(SEARCH_WIDTH)
+                .child(search),
+        )
         .child(line.beside(&state.tools, kit, layer))
 }
 

@@ -156,7 +156,11 @@ fn drawn(
 ) -> El {
     tall(
         HEIGHT,
-        DiagramView::new(label, get, get_mut).build_in(state, k, &mut state.standard.layers.borrow_mut()),
+        DiagramView::new(label, get, get_mut).build_in(
+            state,
+            k,
+            &mut state.standard.layers.borrow_mut(),
+        ),
     )
 }
 

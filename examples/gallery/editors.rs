@@ -224,7 +224,7 @@ fn framed(k: &Kit, editor: El, said: El) -> El {
         // The editor fills its own ground and would cover the border.
         .padding(line)
         .child(editor);
-    layout::work(k, Some(layout::controls(k, [said])), framed, None)
+    layout::told(k, None, said, framed, None)
 }
 
 /// The page that is open.

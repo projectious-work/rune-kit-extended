@@ -88,17 +88,22 @@ fn every_page_is_drawn_light_dark_and_narrow() {
 /// Cards open at a size that can be read, on a desk and on a phone.
 #[test]
 fn every_drawing_of_cards_opens_large_enough_to_read() {
-    for (size, least) in [(WIDE, 85), (NARROW, 100)] {
-        for (id, key) in [
-            ("tree-diagram", "tree/scale"),
-            ("topology", "topology/scale"),
-            ("node-editor", "editor/scale"),
-        ] {
-            let rt = open(id, false, size);
-            let shown = said(&rt, key);
-            let percent: u32 = shown.trim_end_matches('%').trim().parse().unwrap();
-            assert!(percent >= least, "{id}: {shown}");
-        }
+    for (id, key, card) in [
+        ("tree-diagram", "tree/scale", "tree/node/ada"),
+        ("topology", "topology/scale", "topology/node/orders"),
+        ("node-editor", "editor/scale", "editor/pane:node:orders"),
+    ] {
+        let wide = open(id, false, WIDE);
+        let shown = said(&wide, key);
+        let percent: f32 = shown.trim_end_matches('%').trim().parse().unwrap();
+        assert!(percent >= 85.0, "{id}: {shown}");
+        // A phone has no room for the scale, but shows the card at its natural size.
+        let [at_desk, at_phone] = [wide, open(id, false, NARROW)].map(|rt| {
+            let ([_, _, width, _], ..) = rt.presented(card).unwrap();
+            width
+        });
+        let natural = at_desk / percent * 100.0;
+        assert!(at_phone > natural * 0.98, "{id}: {at_phone} of {natural}");
     }
 }
 

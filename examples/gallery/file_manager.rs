@@ -265,10 +265,11 @@ pub fn page(state: &Gallery, k: &Kit) -> El {
             g.file_manager.undo();
         }));
     }
-    items.push(layout::status(k, "files/said", &state.file_manager.said));
+    let said = layout::status(k, "files/said", &state.file_manager.said);
+    let controls = (!items.is_empty()).then(|| layout::controls(k, items));
     // The questions go to the window, see `question`.
     let manager = manager(state, k, &mut Vec::new()).unwrap_or_else(rune::el);
-    layout::work(k, Some(layout::controls(k, items)), manager, None)
+    layout::told(k, controls, said, manager, None)
 }
 
 /// The questions of the file manager, over the whole window.

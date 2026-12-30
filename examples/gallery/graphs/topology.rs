@@ -171,22 +171,20 @@ fn own_mut(g: &mut Gallery) -> &mut TopologyState {
 /// The page.
 pub fn page(state: &Gallery, k: &Kit) -> Option<El> {
     let systems = state.graphs.topology.as_ref()?;
-    let controls = [
-        choice(
-            k,
-            "topology/report",
-            ("Report", 115.0),
-            &REPORTS,
-            systems.report,
-            |g, at| {
-                if let (Some(systems), Some(shop)) = (&mut g.graphs.topology, shop(at)) {
-                    systems.report = at;
-                    systems.state.set_topology(shop);
-                }
-            },
-        ),
-        layout::status(k, "topology/said", &systems.said),
-    ];
+    let controls = [choice(
+        k,
+        "topology/report",
+        ("Report", 115.0),
+        &REPORTS,
+        systems.report,
+        |g, at| {
+            if let (Some(systems), Some(shop)) = (&mut g.graphs.topology, shop(at)) {
+                systems.report = at;
+                systems.state.set_topology(shop);
+            }
+        },
+    )];
+    let said = layout::status(k, "topology/said", &systems.said);
     let view = TopologyView::new("The systems of the shop", own, own_mut)
         .on_event(|g: &mut Gallery, event, _| {
             if let Some(systems) = &mut g.graphs.topology {
@@ -194,9 +192,10 @@ pub fn page(state: &Gallery, k: &Kit) -> Option<El> {
             }
         })
         .build_in(state, k, &mut state.standard.layers.borrow_mut());
-    Some(layout::work(
+    Some(layout::told(
         k,
         Some(layout::controls(k, controls)),
+        said,
         view,
         None,
     ))

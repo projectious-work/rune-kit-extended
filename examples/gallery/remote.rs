@@ -342,8 +342,8 @@ pub fn page(state: &Gallery, k: &Kit) -> El {
             .on_toggle(|g: &mut Gallery| page_mut(g).toggle_paid())
             .build(k)
             .key("remote/paid"),
-        layout::status(k, "remote/said", &page.said),
     ];
+    let said = layout::status(k, "remote/said", &page.said);
     let report = |g: &mut Gallery, event, _: &mut Tx| page_mut(g).event(event);
     let table = DataGrid::new("Remote orders", grid, grid_mut, rows)
         .cards(phone::compact(k).on)
@@ -375,5 +375,5 @@ pub fn page(state: &Gallery, k: &Kit) -> El {
         .child(layout::controls(k, controls))
         .children(page.holding.then(|| queue(k, page)));
     let side = super::parts::side(k, [filters, manager]);
-    layout::work(k, Some(controls), main, Some(side))
+    layout::told(k, Some(controls), said, main, Some(side))
 }

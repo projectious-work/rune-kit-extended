@@ -2,7 +2,7 @@
 //! messages of a made-up bakery and who changed what in its shop. The gallery is the host: it
 //! keeps the entries, and its clock stands still until a new message comes.
 
-use rune::{El, Tx, col};
+use rune::{El, Tx, col, row};
 use rune_kit_extended::model::base::Id;
 use rune_kit_extended::model::time::{Instant, Zone};
 use rune_kit_extended::rune_kit::{Button, Kit};
@@ -11,8 +11,10 @@ use rune_kit_extended::view::notices::{
     NoticeCenter, NoticeClock, NoticeEvent, NoticeFilter, NoticeLevel, NoticePopover,
 };
 
+use rune_kit_extended::view::patterns::{FoldedToolbar, FoldedToolbarState, ToolItem};
+
 use super::patterns::button;
-use super::{Gallery, layout};
+use super::{Gallery, layout, phone};
 
 const MINUTE: i64 = 60_000;
 const HOUR: i64 = 60 * MINUTE;
@@ -83,6 +85,7 @@ const EARLIER: [Deed; 3] = [
 
 /// The state of both pages.
 pub struct News {
+    tools: FoldedToolbarState,
     now: i64,
     notices: Vec<Notice>,
     /// What was removed last, to bring it back.
@@ -136,6 +139,7 @@ impl News {
     /// Both pages as they start.
     pub fn new() -> News {
         News {
+            tools: FoldedToolbarState::new("notices/try"),
             now: START,
             notices: start(),
             removed: Vec::new(),
@@ -290,6 +294,26 @@ fn comes(
         .key(key.to_owned())
 }
 
+/// The buttons of the page in one line, for a phone.
+fn tries(done: [&'static str; 2], failed: [&'static str; 2]) -> FoldedToolbar<Gallery> {
+    let action = |id: &str, name: &str| ToolItem::action(Id::new(id), name);
+    FoldedToolbar::new(
+        "Try it",
+        |g: &Gallery| &g.news.tools,
+        |g: &mut Gallery| &mut g.news.tools,
+    )
+    .item(action("done", "Pack an order").keep(2))
+    .item(action("undo", "Undo removing").keep(1))
+    .item(action("failed", "Let a payment fail"))
+    .item(action("reset", "Reset"))
+    .on_choose(move |g: &mut Gallery, id, tx| match id.as_str() {
+        "done" => g.news.add(NoticeLevel::Success, done[0], done[1], tx),
+        "failed" => g.news.add(NoticeLevel::Error, failed[0], failed[1], tx),
+        "undo" => g.news.undo(),
+        _ => g.news = News::new(),
+    })
+}
+
 /// The page with the notification center, and the bell that shows the same in a popover.
 pub fn notifications(state: &Gallery, k: &Kit) -> El {
     let news = &state.news;
@@ -308,6 +332,16 @@ pub fn notifications(state: &Gallery, k: &Kit) -> El {
     }
     let done = ("Order 1027 is packed", "It can be collected from 17:30 on.");
     let failed = ("Order 1028 could not be paid", "The bank refused the card.");
+    if phone::compact(k).on {
+        let main = col().w_full().grow(1.0).min_h(0.0);
+        let main = main.child(center("notices", news, &clock).build(k));
+        let line = row().w_full().items_center().child(bell);
+        let tools =
+            tries(done.into(), failed.into()).build(state, k, &mut state.layers.borrow_mut());
+        let line = line.child(tools.w(0.0).grow(1.0));
+        let said = said(k, "notices/said", &news.said);
+        return layout::told(k, Some(line), said, main, None);
+    }
     let items = [
         bell,
         comes(
