@@ -17,6 +17,7 @@ use super::writing::Writing;
 use crate::model::base::{Id, ModelError};
 use crate::model::canvas::{
     Canvas, CanvasImage, Course, Element, Form, Guide, Head, Look, Object, Words, around, bounds,
+    turned,
 };
 use crate::view::patterns::Fold;
 
@@ -301,6 +302,7 @@ impl CanvasState {
             _ => None,
         });
         if let Some((object, size)) = object.and_then(|object| inner.finish(&object)) {
+            self.inner.shift = inner.shift;
             self.change_live(object, size);
         }
         self.live = None;
@@ -313,11 +315,16 @@ impl CanvasState {
             return;
         };
         let before = self.canvas.clone();
+        let shift = std::mem::take(&mut self.inner.shift);
         self.canvas.change(&[id], |element| {
             element.form = Form::Object(Box::new(object.clone()));
             if let Some([w, h]) = size {
-                element.area[2] = w;
-                element.area[3] = h;
+                // A turned element turns about its middle, so the new one is found first.
+                let [x, y, old_w, old_h] = element.area;
+                let old = [x + old_w / 2.0, y + old_h / 2.0];
+                let new = [x + shift[0] + w / 2.0, y + shift[1] + h / 2.0];
+                let [mx, my] = turned(new, old, element.angle);
+                element.area = [mx - w / 2.0, my - h / 2.0, w, h];
             }
         });
         self.commit(before);

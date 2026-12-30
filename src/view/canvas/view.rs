@@ -119,6 +119,7 @@ impl<S: 'static> Link<S> {
         let state = (self.get_mut)(s);
         let (revision, writes) = (state.revision(), state.writing.is_some());
         let chosen = state.chosen.clone();
+        let live = state.live.clone();
         let out = f(state);
         if state.revision() != revision {
             state.fit_objects(&self.fonts);
@@ -141,6 +142,10 @@ impl<S: 'static> Link<S> {
         }
         let now = state.writing.is_some();
         let changed = state.revision() != revision;
+        // The part of an object that has the key of its setting takes the keys of who went into it.
+        if let Some(id) = state.live.as_ref().filter(|id| live.as_ref() != Some(id)) {
+            tx.focus(format!("{}/object/{}", self.key, id.key_part()), true);
+        }
         if now && !writes {
             tx.focus(self.field(), true);
         } else if writes && !now {

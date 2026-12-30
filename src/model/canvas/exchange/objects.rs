@@ -6,7 +6,8 @@ use serde_json::{Map, Value, json};
 
 use super::{colors, records, tables};
 use crate::model::canvas::{
-    CanvasFont, Card, Mind, Note, Object, Slot, Tag, TextAlign, Topic, Words,
+    CanvasFont, Card, Layout, Mind, MindFlow, Note, Object, Records, Slot, Tag, TextAlign, Topic,
+    Words,
 };
 
 /// The most letters that stand in for an object.
@@ -89,11 +90,24 @@ pub(super) fn write(object: &Object) -> Value {
                     text,
                     topics: _,
                     folded,
+                    color,
+                    left,
                 } = topic;
-                json!({ "depth": depth, "text": text, "folded": folded })
+                json!({
+                    "depth": depth,
+                    "text": text,
+                    "folded": folded,
+                    "color": color.map(colors::own),
+                    "left": left,
+                })
+            };
+            let flow = match mind.flow {
+                MindFlow::Right => "right",
+                MindFlow::Both => "both",
+                MindFlow::Down => "down",
             };
             let all: Vec<Value> = topics(mind).map(topic).collect();
-            json!({ "kind": "mind", "topics": all })
+            json!({ "kind": "mind", "flow": flow, "topics": all })
         }
         Object::Slot(Slot { kind, data, name }) => {
             json!({ "kind": "slot", "view": kind, "data": data, "name": name })
@@ -135,6 +149,11 @@ pub(super) fn read(value: &Value) -> Option<Object> {
         "records" => Object::Records(records::read(value)?),
         "mind" => Object::Mind(Mind {
             root: read_topics(value.get("topics")?.as_array()?)?,
+            flow: match value.get("flow").and_then(Value::as_str) {
+                Some("right") => MindFlow::Right,
+                Some("down") => MindFlow::Down,
+                _ => MindFlow::default(),
+            },
         }),
         "slot" => Object::Slot(Slot {
             kind: text(value, "view")?,
@@ -170,6 +189,8 @@ fn read_topics(all: &[Value]) -> Option<Topic> {
             text: text(value, "text")?,
             topics: Vec::new(),
             folded: value.get("folded")?.as_bool()?,
+            color: (value.get("color").and_then(Value::as_str)).and_then(colors::from_own),
+            left: value.get("left").and_then(Value::as_bool),
         });
     }
     close(&mut open, 1);

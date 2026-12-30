@@ -51,7 +51,12 @@ pub use frames::{fill_frame, frame_around, frame_at, refit, with_framed};
 pub use geometry::{around, bounds, fitted, hit, inside, moved, outline, turned, way};
 pub use groups::{group, ungroup, whole};
 pub use library::{ITEM_NAME, Library, LibraryItem, Starter, read_library, write_library};
-pub use mind::{Mind, Topic};
+#[allow(unused_imports, reason = "only the view of the canvas needs it")]
+pub(crate) use mind::without;
+pub use mind::{
+    LEVELS, Mind, MindDrop, MindFlow, MindPlaces, MindSpot, MindStep, TOPIC_TEXT, TOPICS, Topic,
+    mind_link,
+};
 pub use note::{Note, TAGS, Tag};
 pub use object::{Object, Slot};
 pub(crate) use records::month_from;
