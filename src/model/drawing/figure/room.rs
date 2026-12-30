@@ -95,6 +95,11 @@ impl Room {
         best.1
     }
 
+    /// Whether a text of this size covers nothing there.
+    pub(crate) fn is_free(&self, middle: [f32; 2], size: [f32; 2]) -> bool {
+        self.covered(around(middle, size)) == 0
+    }
+
     fn covered(&self, own: Rect) -> usize {
         let meets = |t: &&Rect| own[0] < t[2] && t[0] < own[2] && own[1] < t[3] && t[1] < own[3];
         let texts = self.texts.iter().filter(meets).count();

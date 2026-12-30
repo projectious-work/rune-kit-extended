@@ -160,6 +160,8 @@ struct Drawer<'a, 'p, 's> {
     room: Room,
     /// The texts of the marks, which come last, when all lines are known.
     texts: Vec<Text>,
+    /// The numbers of the axes, which come once the lines of the marks are known.
+    numbers: Vec<Text>,
 }
 
 /// A text with the places that it may take, the best one first, each as its middle.
@@ -176,6 +178,7 @@ impl Picture for Figure {
             pen,
             room: Room::default(),
             texts: Vec::new(),
+            numbers: Vec::new(),
         };
         if let Some(axes) = self.school_axes() {
             drawer.grid(axes);
@@ -189,6 +192,7 @@ impl Picture for Figure {
         for (at, mark) in self.marks().iter().enumerate() {
             drawer.mark(at, mark);
         }
+        drawer.write_numbers();
         for at in 0..self.points().len() {
             drawer.point(at);
         }
@@ -243,15 +247,31 @@ impl Drawer<'_, '_, '_> {
         }
     }
 
-    /// A number at an axis. It covers the grid behind it.
-    fn number(&mut self, at: At, direction: f32, gap: f32, text: &str) {
-        let [w, h] = self.pen.measure(text, Type::Small);
-        let [x, y] = beside(at, direction, gap, [w, h]);
-        let rect = [x - w / 2.0 - 1.0, y - h / 2.0, w + 2.0, h];
-        self.pen.rect(rect, 0.0, Paint::full(Tone::Ground));
-        self.room.text([x, y], [w, h]);
-        self.pen
-            .text([x, y], Anchor::Middle, text, Type::Small, Tone::Quiet);
+    /// Notes a number of an axis at a place in one of these directions, the best one first.
+    fn number(&mut self, at: At, directions: &[f32], gap: f32, words: String) {
+        let size = self.pen.measure(&words, Type::Small);
+        let places = directions.iter().map(|&d| beside(at, d, gap, size));
+        self.numbers.push(Text {
+            places: places.collect(),
+            words,
+            tone: Tone::Quiet,
+        });
+    }
+
+    /// Writes the numbers of the axes where no line of a mark goes through them. They cover the
+    /// grid behind them, but never a mark.
+    fn write_numbers(&mut self) {
+        for text in std::mem::take(&mut self.numbers) {
+            let size = self.pen.measure(&text.words, Type::Small);
+            let ([x, y], [w, h]) = (self.room.find(&text.places, size), size);
+            if self.room.is_free([x, y], size) {
+                let rect = [x - w / 2.0 - 1.0, y - h / 2.0, w + 2.0, h];
+                self.pen.rect(rect, 0.0, Paint::full(Tone::Ground));
+            }
+            self.room.text([x, y], size);
+            self.pen
+                .text([x, y], Anchor::Middle, &text.words, Type::Small, text.tone);
+        }
     }
 
     fn grid(&mut self, axes: &SchoolAxes) {
@@ -285,6 +305,16 @@ impl Drawer<'_, '_, '_> {
             let forward = if side == 0 { 0.0 } else { -FRAC_PI_2 };
             // Names and numbers of x stand below, those of y on the left.
             let outward = if side == 0 { FRAC_PI_2 } else { PI };
+            // A little beside its stroke or across the axis, if a line goes through that place.
+            let across = [
+                0.0,
+                -FRAC_PI_4,
+                FRAC_PI_4,
+                PI,
+                PI - FRAC_PI_4,
+                PI + FRAC_PI_4,
+            ];
+            let places = across.map(|by| outward + by);
             // An axis that begins at zero begins there.
             let begins = ranges[side][0] >= 0.0;
             let start = add(
@@ -308,12 +338,13 @@ impl Drawer<'_, '_, '_> {
                 let stroke = [add(at, way(outward), -3.0), add(at, way(outward), 3.0)];
                 self.pen.line(stroke, thin(Tone::Ink));
                 let text = self.pen.number(value, digits);
-                self.number(at, outward, 3.0 + GAP, &text);
+                self.number(at, &places, 3.0 + GAP, text);
             }
         }
         if both {
             let text = self.pen.number(0.0, 0);
-            self.number(zero, FRAC_PI_2 + FRAC_PI_4, GAP + 1.0, &text);
+            let corners = [3.0, 1.0, -3.0, -1.0].map(|n| n * FRAC_PI_4);
+            self.number(zero, &corners, GAP + 1.0, text);
         }
     }
 

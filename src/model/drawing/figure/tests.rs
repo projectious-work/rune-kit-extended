@@ -335,3 +335,37 @@ fn gmf_023_the_largest_figure_is_drawn_whole() {
         MOST_FIGURE_POINTS + MOST_FIGURE_MARKS - 1
     );
 }
+
+#[test]
+fn gmf_020_no_line_goes_through_the_numbers_of_an_axis() {
+    let points = vec![
+        FigurePoint::at("O", [0.0, 0.0]).name(""),
+        FigurePoint::at("I", [1.0, 0.0]).name(""),
+    ];
+    let axes = SchoolAxes::new([-1.4, 1.4], [-1.2, 1.2]);
+    let circle = vec![FigureMark::circle("O", "I")];
+    let figure = Figure::new(points, circle).unwrap().axes(axes).unwrap();
+    let figure = figure.units([140.0; 2]).unwrap();
+    let measure = |text: &str, _: Type| [text.len() as f32 * 7.0, 14.0];
+    let number = |value: f64, digits: usize| format!("{value:.digits$}");
+    let mut pen = Sketch::new(&measure, &number, Spacing::default());
+    figure.sketch(&mut pen);
+    let drawing = pen.finish();
+    let mut ones = 0;
+    for mark in drawing.marks() {
+        let Mark::Text { rect, words, .. } = mark else {
+            continue;
+        };
+        if words.trim_start_matches('-') == "1.0" {
+            ones += 1;
+            // The whole text is on one side of the circle.
+            let [x, y, w, h] = *rect;
+            let near = |from: f32, size: f32| from.max(-from - size).max(0.0);
+            let far = |from: f32, size: f32| from.abs().max((from + size).abs());
+            let near = f32::hypot(near(x, w), near(y, h));
+            let far = f32::hypot(far(x, w), far(y, h));
+            assert!(near > 140.0 || far < 140.0, "{words}: {near} to {far}");
+        }
+    }
+    assert_eq!(ones, 4);
+}
