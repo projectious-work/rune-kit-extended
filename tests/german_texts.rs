@@ -380,6 +380,7 @@ fn ger010_each_component_shows_the_german_texts() {
         ("editor.blocks.document", &["Part", "Number"]),
         ("graph.editor.nodes", &["Rows", "Open orders"]),
         ("graph.topology.states", &["Search"]),
+        ("graph.tree.down", &["Product"]),
         ("patterns.command-palette.list", &["Save"]),
         (
             "patterns.property-inspector.mixed",
