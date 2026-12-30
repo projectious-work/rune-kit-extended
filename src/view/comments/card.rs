@@ -463,9 +463,13 @@ impl<S: 'static> Cards<S> {
             self.high(button.build(kit).key(format!("{}/cancel", form.key)))
         });
         let mut out = vec![field.build(kit).key(form.key.clone())];
-        out.extend(long.then(|| self.alert(messages.too_long.clone())));
+        out.extend(long.then(|| {
+            let alert = self.alert(messages.too_long.clone());
+            alert.key(format!("{}/long", form.key))
+        }));
         out.push(
             row()
+                .key(format!("{}/buttons", form.key))
                 .self_stretch()
                 .gap(layout.space.related)
                 .children(form.lead)

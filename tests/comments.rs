@@ -593,6 +593,29 @@ fn com032_undo_in_both_editors_puts_a_place_back_on_its_own_words() {
 }
 
 #[test]
+#[allow(clippy::disallowed_methods, reason = "it measures")]
+fn com032_many_places_cost_little() {
+    let text = (0..1_900).map(|n| format!("Paragraph {n} parts\n\n"));
+    let mut state = BlockEditorState::new("b");
+    state.open_markdown(&text.collect::<String>()).unwrap();
+    let blocks: Vec<_> = state.document().blocks().iter().map(|b| b.id).collect();
+    let mut host = app(Shows::Blocks);
+    host.blocks = state;
+    let mut rt = run(host);
+    let words = TextPlace::new("Paragraph", 0..9).unwrap();
+    for n in 0..200 {
+        let place = words.clone().within(blocks[n * 9], None);
+        rt.state.blocks.add_place(Id::new(format!("c{n}")), place);
+    }
+    click(&mut rt, &format!("b/text/{}", blocks[0].0));
+    let begin = std::time::Instant::now();
+    (0..10).for_each(|_| write(&mut rt, "x"));
+    let each = begin.elapsed().as_millis() / 10;
+    println!("{each} ms for each letter, drawn 40 times");
+    assert!(each < 2_000, "{each} ms");
+}
+
+#[test]
 fn com035_a_place_shows_itself_and_the_focus_stays() {
     let mut host = app(Shows::Blocks);
     let text = (0..200).map(|n| format!("Paragraph {n}\n\n"));

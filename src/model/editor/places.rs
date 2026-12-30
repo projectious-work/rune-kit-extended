@@ -807,31 +807,4 @@ mod tests {
         places.follow("one two on", "one two one");
         assert_eq!(words(&places, "one two one"), Some("one"));
     }
-
-    #[test]
-    #[allow(clippy::disallowed_methods, reason = "it measures")]
-    fn com032_many_places_cost_little() {
-        let texts: Vec<String> = (0..1_900).map(|n| format!("Paragraph {n} parts")).collect();
-        let texts: Vec<&str> = texts.iter().map(String::as_str).collect();
-        let start = document(&texts);
-        let mut places = TextPlaces::default();
-        for n in 0..2_000 {
-            let mut place = TextPlace::new("gone words", 0..10).unwrap();
-            if n % 2 == 0 {
-                place.lose();
-            }
-            let block = start.blocks()[n % texts.len()].id;
-            places.put(Id::new(format!("c{n}")), place.within(block, None));
-        }
-        let begin = std::time::Instant::now();
-        let mut before = start.clone();
-        for n in 0..20 {
-            let after = with(&before, &"x".repeat(n + 1));
-            places.follow_blocks(&before, &after);
-            before = after;
-        }
-        let each = begin.elapsed().as_millis() / 20;
-        println!("{each} ms for each letter");
-        assert!(each < 200, "{each} ms");
-    }
 }
