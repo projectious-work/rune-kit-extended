@@ -44,6 +44,18 @@ Besides these, name the crates from your `Cargo.lock`.
 [`cargo-about`](https://github.com/EmbarkStudios/cargo-about) collects their license texts. It reads what
 the crates declare, so add the parts from the table by hand.
 
+## Packages of their own
+
+What the packages in `crates/` add, beside the crates that `cargo-about` finds from your `Cargo.lock`:
+
+| Part | License | Contained when | Where |
+|---|---|---|---|
+| SQLite | public domain, no notice needed | `rune-kit-extended-adapter-sqlite` | `libsqlite3-sys` |
+
+The physics engine Rapier with its helpers (`rapier2d`, `rapier3d`, `parry2d`, `parry3d`, `nalgebra`, `simba`;
+Apache-2.0) comes with the features `physics-2d` and `physics-3d` of `rune-kit-extended-sim`; its license asks you to
+pass on its text.
+
 ## Browser build of the gallery
 
 `scripts/build-web.sh` puts `THIRD_PARTY_NOTICES.txt` and `RUST_LIBRARY_NOTICES.html` beside the program,

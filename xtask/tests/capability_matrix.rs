@@ -1,4 +1,4 @@
-//! `capability-matrix-paths` (`upstream-inventory@v1`) on copies of the repository with a matrix
+//! `capability-matrix-paths` (`upstream-inventory@v2`) on copies of the repository with a matrix
 //! built from the concept catalog.
 
 #![expect(
@@ -14,7 +14,7 @@ use support::*;
 
 const ID: &str = "capability-matrix-paths";
 const MATRIX: &str = "docs/capability-matrix.md";
-const CONCEPT: &str = "docs/specs/rune-kit-extended/v2/interfaces.toml";
+const CONCEPT: &str = "docs/specs/rune-kit-extended/v5/interfaces.toml";
 const HEADER: &str = "| Requirement | Area | Capability | Classification | Status | Source | Example | Tests | Notes |";
 
 /// One planned row for every requirement of every area.
@@ -131,8 +131,8 @@ fn a_new_requirement_of_the_concept_needs_a_row() {
     let (copy, _) = copy_with_matrix("concept");
     replace_once(
         &copy.join(CONCEPT),
-        "requirements = [\"RKE-044\"]",
-        "requirements = [\"RKE-044\", \"RKE-900\"]",
+        "requirements = [\"RKE-105\"]",
+        "requirements = [\"RKE-105\", \"RKE-900\"]",
     );
     let run = run(&copy);
     assert_fails_with(&run, ID, &format!("{MATRIX}: "));
