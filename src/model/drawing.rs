@@ -11,6 +11,10 @@ mod figure;
 mod gates;
 mod lines;
 mod mindmap;
+mod mindmap_label;
+mod mindmap_places;
+#[cfg(test)]
+mod mindmap_tests;
 mod petri;
 mod relations;
 mod sets;
@@ -20,6 +24,7 @@ mod syntax;
 mod tests;
 
 pub use lines::{arc, bezier, bow, corners, middle};
+pub use mindmap::{MOST_CONCEPTS, Mindmap};
 pub use sketch::{
     Anchor, Area, Dash, Drawing, Ink, MOST_DRAWN, Mark, Paint, Part, Picture, Sketch, Spacing,
     Stroke, Tip, Tone, Type, Weight,
