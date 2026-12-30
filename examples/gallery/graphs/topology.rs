@@ -8,7 +8,7 @@ use rune_kit_extended::view::graph::{
     TopologyEvent, TopologySelection, TopologyState, TopologyView,
 };
 
-use super::super::{Gallery, layout};
+use super::super::{Gallery, export, layout};
 use super::choice;
 
 const REPORTS: [&str; 3] = ["All well", "Full disk", "No contact"];
@@ -192,6 +192,7 @@ pub fn page(state: &Gallery, k: &Kit) -> Option<El> {
             }
         })
         .build_in(state, k, &mut state.standard.layers.borrow_mut());
+    let view = export::on(state, k, "topology", own, view);
     Some(layout::told(
         k,
         Some(layout::controls(k, controls)),

@@ -9,6 +9,8 @@ use std::borrow::Cow;
 use crate::model::base::ModelError;
 use crate::model::base::unseen::is_unseen;
 
+#[cfg(feature = "export")]
+mod drawing;
 #[cfg(feature = "print")]
 mod paper;
 #[cfg(feature = "export")]
@@ -24,6 +26,10 @@ pub(in crate::model) mod xml;
 #[cfg(feature = "export")]
 mod zip;
 
+#[cfg(feature = "export")]
+pub use drawing::Drawing;
+#[cfg(feature = "export")]
+pub(crate) use drawing::{End, Ink, Item, Stroke, Way, rounded};
 #[cfg(feature = "print")]
 pub(crate) use paper::lines;
 #[cfg(feature = "print")]

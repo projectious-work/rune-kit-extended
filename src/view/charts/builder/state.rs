@@ -217,3 +217,27 @@ fn change(from: BuiltChange) -> Change {
         marked: from.marked,
     }
 }
+
+/// The export of the chart that is shown (`chart-export`).
+#[cfg(feature = "export")]
+impl crate::view::export::Exportable for BuilderState {
+    fn export_name(&self, _: &rune_kit::Kit) -> String {
+        self.title.clone()
+    }
+
+    fn export_sheet(
+        &self,
+        zone: &crate::model::time::Zone,
+        kit: &rune_kit::Kit,
+    ) -> Option<crate::model::export::Sheet> {
+        match self.shown {
+            Shown::Core => self.charts.core.export_sheet(zone, kit),
+            Shown::Statistical => self.charts.statistical.export_sheet(zone, kit),
+            Shown::Special => self.charts.special.export_sheet(zone, kit),
+            Shown::Donut => self.charts.donut.export_sheet(zone, kit),
+            Shown::Calendar => self.charts.calendar.export_sheet(zone, kit),
+            Shown::Slope => self.charts.slope.export_sheet(zone, kit),
+            Shown::Gap(_) => None,
+        }
+    }
+}

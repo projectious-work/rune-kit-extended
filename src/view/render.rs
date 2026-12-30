@@ -50,6 +50,8 @@ mod paint;
 mod plan;
 #[cfg(feature = "charts-special")]
 mod special;
+#[cfg(feature = "export")]
+mod still;
 #[cfg(any(
     feature = "charts-core",
     feature = "node-editor",
@@ -96,6 +98,8 @@ pub(crate) use network::{Patch, patches};
 pub(crate) use plan::{clip, pending_outline, plan_input, plan_picture, scroll_beside};
 #[cfg(feature = "charts-special")]
 pub(crate) use special::{Figure, figures, kept_figures, width_of};
+#[cfg(feature = "export")]
+pub(crate) use still::{Copied, Places, Still, copied, into_toolbar, plain};
 #[cfg(any(
     feature = "charts-core",
     feature = "node-editor",

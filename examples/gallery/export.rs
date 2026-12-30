@@ -1,6 +1,6 @@
 //! The page `export`: a chart and a table as files (`chart-export@v1`, `excel-export@v1`).
 
-use rune::{El, Tx, col};
+use rune::{El, LiveRegion, Tx, col};
 use rune_kit_extended::model::base::Id;
 use rune_kit_extended::model::chart::{AxisKind, AxisSpec, ChartSpec, Mark, Series};
 use rune_kit_extended::model::export::{Delimiter, Sheet, WorkbookLimits, WriteOptions, workbook};
@@ -9,7 +9,9 @@ use rune_kit_extended::model::plot::Sample;
 use rune_kit_extended::model::time::Zone;
 use rune_kit_extended::rune_kit::Kit;
 use rune_kit_extended::view::charts::{ChartPicture, ChartState, ChartView};
-use rune_kit_extended::view::export::{ExportBar, ExportFormat, PictureEvent};
+use rune_kit_extended::view::export::{
+    ExportBar, ExportFormat, Exportable, Exporter, PictureEvent,
+};
 use rune_kit_extended::view::grid::{DataGrid, DataGridState};
 use rune_kit_extended::view::messages::Messages;
 
@@ -78,6 +80,32 @@ impl Exports {
             ],
         })
     }
+}
+
+/// The export of every view of the gallery. A host with several windows has one for each.
+fn exporter() -> Exporter<Gallery> {
+    Exporter::new(|g: &Gallery| &g.exports, |g| &mut g.exports).on_file(
+        |_: &mut Gallery, file, tx| match file {
+            Ok(file) => files::save(tx, &file.name, file.bytes, |_, _| {}),
+            Err(_) => tx.announce("No file was made.", LiveRegion::Assertive),
+        },
+    )
+}
+
+/// `view` with the button that exports it; `of` finds its state.
+pub fn on<T: Exportable + 'static>(
+    state: &Gallery,
+    k: &Kit,
+    key: &str,
+    of: impl Fn(&Gallery) -> &T + 'static,
+    view: El,
+) -> El {
+    exporter().attach(state, k, key, of, view)
+}
+
+/// The open menu of formats and the picture that is being made, for the layer above the window.
+pub fn menus(state: &Gallery) -> Vec<El> {
+    exporter().layer(state)
 }
 
 /// The state of the page, which asks only while it is there.

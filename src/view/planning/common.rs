@@ -386,7 +386,7 @@ pub(super) fn way<S: 'static>(
                 .key(key("today")),
         );
     }
-    button_group(kit, out)
+    button_group(kit, out).key(key("view-control"))
 }
 
 /// The groups of a toolbar, which stand farther apart than the buttons in them.
@@ -495,7 +495,8 @@ pub(super) fn task_list<S: 'static>(
         true,
         move |s: &mut S, tx| shut(s, ListAction::Close, tx),
     );
-    let ways = (!ways.is_empty()).then(|| button_group(kit, ways));
+    let ways =
+        (!ways.is_empty()).then(|| button_group(kit, ways).key(format!("{key}/more/view-control")));
     col()
         .key(key.to_owned())
         .role("group")
@@ -511,7 +512,7 @@ pub(super) fn task_list<S: 'static>(
                         .color(kit.c.text_base)
                         .a11y_hidden(),
                 )
-                .child(close),
+                .child(row().key(format!("{key}/close/view-control")).child(close)),
         )
         .children(facts)
         .child(button_group(kit, buttons))

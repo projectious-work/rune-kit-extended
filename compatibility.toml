@@ -9,7 +9,7 @@ msrv = "1.99.1"
 [rune]
 git = "https://github.com/anomalyco/rune"
 rev = "6e57ad774e94b3409cd24ba138678b43e7e9ff5a"
-packages = ["rune", "rune-kit", "rune-markdown"]
+packages = ["rune", "rune-font", "rune-kit", "rune-markdown"]
 
 # The commit of the theme that the feature theme-projectious uses. It is the one of its tag v0.3.0.
 [theme]

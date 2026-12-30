@@ -548,7 +548,7 @@ page = "file-manager"
 sentence = "Rows or tiles with a path, several chosen entries, and changes that the host decides."
 [[adds]]
 page = "export"
-sentence = "Excel and CSV files with real numbers and dates, and charts as sharp pictures."
+sentence = "Files from tables and charts. The other charts, maps, plans and networks have a button for them too."
 [[adds]]
 page = "print"
 sentence = "Pages for reports, long tables and plans, with a preview and a PDF file."

@@ -41,7 +41,8 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Views for files and images (feature `viewers`): a JSON tree, an image carousel and comparison, a file manager, a
   view for PDF and converted office documents, and an image editor. The application reads files, decodes images and
   draws pages.
-- Export to Excel, CSV and PNG for grids and charts (`export`), a print view with preview and PDF (`print`), and
+- Export (`export`): one button saves a chart, map, network, tree, plan, calendar or board as CSV, Excel, PNG, SVG or PDF,
+  and a grid as Excel, CSV or PNG. A host turns it off for each view with `Exporter::enabled`. A print view with preview and PDF (`print`), and
   Microsoft Project XML with deadlines, constraints and pauses (`exchange`).
 - Planning: the Gantt view shows the critical path, slack, outline numbers, deadlines, constraints, split tasks and
   groups, and edits them. Boards can have lanes. Portfolio views compare projects, scenarios and shared capacity.

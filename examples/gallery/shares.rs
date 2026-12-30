@@ -10,7 +10,7 @@ use rune_kit_extended::view::charts::{
 };
 
 use super::patterns::{note, words};
-use super::{Gallery, space};
+use super::{Gallery, export, space};
 
 const HEIGHT: f32 = 440.0;
 
@@ -176,6 +176,7 @@ pub fn spending_chart<const N: usize>(state: &Gallery, k: &Kit) -> El {
         "Inside the regions, outside their offices.",
     ][N];
     let key = ["shares/treemap", "shares/sunburst"][N];
+    let chart = export::on(state, k, key, |g| &own(g).spending[N], chart);
     framed(k, lead, chart, key, &shares.said[N])
 }
 
@@ -188,5 +189,6 @@ pub fn flow(state: &Gallery, k: &Kit) -> El {
         .on_event(flowed)
         .build(state, k);
     let lead = "The wider the band, the more money flows.";
+    let chart = export::on(state, k, "shares/sankey", |g| &own(g).budget, chart);
     framed(k, lead, chart, "shares/sankey", &shares.said[2])
 }

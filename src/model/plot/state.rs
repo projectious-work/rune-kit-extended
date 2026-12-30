@@ -217,6 +217,13 @@ impl PlotState {
     }
 
     /// The kinds of the x and the y axis, for a view that writes the tick labels.
+    #[cfg(any(
+        feature = "charts-core",
+        feature = "node-editor",
+        feature = "planning",
+        feature = "special-inputs",
+        feature = "viewers"
+    ))]
     pub(crate) fn axes(&self) -> (Axis, Axis) {
         (self.x, self.y)
     }

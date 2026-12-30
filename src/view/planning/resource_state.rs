@@ -70,6 +70,12 @@ pub struct ResourceState {
 }
 
 impl ResourceState {
+    /// The time zone that the view shows times in.
+    #[cfg(feature = "export")]
+    pub(super) fn own_zone(&self) -> &Zone {
+        &self.zone
+    }
+
     /// The state of the view under the element key `key`, which shows the resources of `plan` in
     /// the time zone `zone`. It starts at the first day with work.
     pub fn new(key: impl Into<String>, plan: Plan, zone: Zone) -> ResourceState {

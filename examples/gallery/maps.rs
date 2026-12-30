@@ -9,7 +9,7 @@ use rune_kit_extended::rune_kit::Kit;
 use rune_kit_extended::view::map::{MapEvent, MapState, MapView};
 
 use super::patterns::{note, words};
-use super::{Gallery, space};
+use super::{Gallery, export, space};
 
 const HEIGHT: f32 = 480.0;
 
@@ -246,6 +246,7 @@ pub fn chart<const N: usize>(state: &Gallery, k: &Kit) -> El {
         "Regions of the host's own, read from a GeoJSON text.",
     ][N];
     let key = ["maps/world", "maps/europe", "maps/districts"][N];
+    let map = export::on(state, k, key, |g| &own(g).maps[N], map);
     col()
         .self_stretch()
         .gap(space::of(k).group)

@@ -83,7 +83,7 @@ mod web;
 mod workbench;
 mod workload;
 
-use rune_kit_extended::view::charts::SparklineData;
+use rune_kit_extended::view::export::ExportState;
 use std::cell::{Cell, RefCell};
 use std::time::Duration;
 
@@ -178,7 +178,7 @@ pub struct Gallery {
     file_manager: file_manager::Files,
     charts: Option<Box<charts::Charts>>,
     /// The samples of the sparklines, with what was read from them.
-    sparklines: [SparklineData; 4],
+    sparklines: charts::Sparklines,
     live: Option<live_demo::LiveDemo>,
     delivery: Option<Box<delivery::DeliveryCharts>>,
     board: board::Sprint,
@@ -209,6 +209,7 @@ pub struct Gallery {
     editor: ribbon::Desk,
     planning: planning::Planning,
     export: Option<export::Exports>,
+    exports: ExportState,
     printing: Option<printing::Printing>,
     exchange: Option<exchange::Exchange>,
     chosen_files: files::Files,
@@ -269,6 +270,7 @@ impl Gallery {
             live: live_demo::LiveDemo::new().ok(),
             planning: planning::Planning::new(),
             export: export::Exports::new(),
+            exports: ExportState::new("exports"),
             printing: printing::Printing::new(),
             exchange: exchange::Exchange::new(),
             chosen_files: files::Files::default(),
@@ -976,6 +978,7 @@ fn finish(state: &Gallery, k: &Kit, window: El, layer: Vec<El>) -> El {
         .children(versions::question(state, k))
         .children(editors::layers(state, k))
         .children(export::layer(state, k))
+        .children(export::menus(state))
         .children(printing::layer(state, k))
         .children(file_manager::question(state, k))
         .children(benches::palette(state, k));

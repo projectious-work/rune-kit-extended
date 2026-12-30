@@ -1042,6 +1042,7 @@ dependencies = [
  "procwatch",
  "roxmltree",
  "rune",
+ "rune-font",
  "rune-kit",
  "rune-markdown",
  "rune-theme-projectious",

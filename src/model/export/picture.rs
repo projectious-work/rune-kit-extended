@@ -4,6 +4,8 @@ use crate::model::base::ModelError;
 
 /// The most pixels of a picture: a page of A3 at 300 dots per inch has 17 million.
 const MOST_PIXELS: usize = 100_000_000;
+/// How far apart two shades, of 255, look the same.
+const ALIKE: u8 = 3;
 /// How hard the pixels are compressed, of 10 levels.
 pub(super) const LEVEL: u8 = 6;
 
@@ -43,6 +45,35 @@ impl Picture {
             height,
             pixels,
         })
+    }
+
+    /// The pixels from one corner up to another, if there are any.
+    pub(crate) fn part(&self, from: [u32; 2], to: [u32; 2]) -> Option<Picture> {
+        let to = [to[0].min(self.width), to[1].min(self.height)];
+        let size = [to[0].checked_sub(from[0])?, to[1].checked_sub(from[1])?];
+        let (row, start) = (self.width as usize * 4, from[0] as usize * 4);
+        let rows = self.pixels.chunks_exact(row);
+        let rows = rows.skip(from[1] as usize).take(size[1] as usize);
+        let pixels = rows.flat_map(|r| &r[start..start + size[0] as usize * 4]);
+        Picture::new(size[0], size[1], pixels.copied().collect()).ok()
+    }
+
+    /// The smallest rectangle outside of which no eye tells a pixel from the first one: its upper left
+    /// corner and the one after its last pixel. `None` where all are the same.
+    pub(crate) fn content(&self) -> Option<[[u32; 2]; 2]> {
+        let ground: [u8; 4] = *self.pixels.first_chunk()?;
+        let (pixels, _) = self.pixels.as_chunks::<4>();
+        let (mut from, mut to) = ([u32::MAX; 2], [0; 2]);
+        for (y, row) in (0..).zip(pixels.chunks_exact(self.width as usize)) {
+            let differs = |p: &[u8; 4]| p.iter().zip(ground).any(|(a, b)| a.abs_diff(b) > ALIKE);
+            let Some(first) = row.iter().position(differs) else {
+                continue;
+            };
+            let last = row.iter().rposition(differs).unwrap_or(first);
+            from = [from[0].min(first as u32), from[1].min(y)];
+            to = [to[0].max(last as u32 + 1), y + 1];
+        }
+        (to[0] > 0).then_some([from, to])
     }
 
     /// The pixels of a row.

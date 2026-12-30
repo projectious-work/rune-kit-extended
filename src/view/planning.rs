@@ -22,6 +22,8 @@ mod common;
 mod detailing;
 mod edit;
 mod editing;
+#[cfg(feature = "export")]
+mod export;
 mod gantt;
 #[cfg(feature = "stories")]
 mod gantt_story;

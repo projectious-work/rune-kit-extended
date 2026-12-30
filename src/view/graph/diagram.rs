@@ -85,7 +85,7 @@ pub struct DiagramState {
     before: Option<([f32; 2], Look)>,
     source: String,
     lines: Rc<[String]>,
-    title: Option<String>,
+    pub(super) title: Option<String>,
     description: Option<String>,
     // In a browser both are known only after the text was set.
     problem: Cell<Option<DiagramProblem>>,

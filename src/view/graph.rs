@@ -13,6 +13,8 @@ mod diagram;
 mod dots;
 #[cfg(feature = "node-editor")]
 mod editor;
+#[cfg(feature = "export")]
+mod export;
 #[cfg(feature = "node-editor")]
 mod inspector;
 #[cfg(feature = "node-editor")]

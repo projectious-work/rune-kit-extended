@@ -1,12 +1,14 @@
 //! Pictures of a component at a size and sharpness of its own, whatever the window shows.
 
+use std::cell::RefCell;
 use std::rc::Rc;
 
 use rune::{El, SubtreeCaptureOptions, Tx, col};
 use rune_kit::Kit;
 
 use crate::model::base::{Applied, ModelError, RequestId};
-use crate::model::export::Picture;
+use crate::model::export::{Drawing, Picture};
+use crate::view::render::{Places, Still, plain};
 
 /// The longest side of a picture in points.
 const MOST_SIDE: f32 = 10_000.0;
@@ -14,6 +16,10 @@ const MOST_SIDE: f32 = 10_000.0;
 const MOST_SHARP: f32 = 8.0;
 /// The most pixels of a picture.
 const MOST_PIXELS: f32 = 50_000_000.0;
+/// The pixels for a point of what a drawing shows as pixels.
+const DRAWING_SHARP: f32 = 3.0;
+/// The pixels for a point of the picture of a view.
+const VIEW_SHARP: f32 = 2.0;
 /// How often a component is laid out before its picture is taken: it may need its size to draw, and
 /// a frame to draw with it.
 const LAYOUTS: u8 = 3;
@@ -31,7 +37,14 @@ pub enum PictureEvent {
         /// How many pixels stand for a point, as [`Picture::png`] takes it.
         per_point: f32,
     },
-    /// Rune could not draw it.
+    /// The drawing is there.
+    Drawn {
+        /// The request it answers.
+        request: RequestId,
+        /// The component as lines, areas and letters.
+        drawing: Drawing,
+    },
+    /// Rune could not draw it, or it holds too much for a drawing.
     Failed {
         /// The request it answers.
         request: RequestId,
@@ -47,6 +60,13 @@ struct Job {
     laid: u8,
     /// Whether a picture of it was asked of Rune.
     taken: bool,
+    /// Whether a drawing is wanted, not pixels.
+    lines: bool,
+    /// Whether it stands under its last key. A new element tells the places of all its parts, one
+    /// that stays only those that changed.
+    last: bool,
+    /// For a view as it is: how much of the ground stays around what is on it.
+    view: Option<f32>,
 }
 
 /// The picture that is being made, if any. The host keeps it.
@@ -55,6 +75,8 @@ pub struct PictureState {
     key: String,
     requests: u64,
     job: Option<Job>,
+    places: Places,
+    still: Rc<RefCell<Option<Still>>>,
 }
 
 impl PictureState {
@@ -64,6 +86,8 @@ impl PictureState {
             key: key.into(),
             requests: 0,
             job: None,
+            places: Places::default(),
+            still: Rc::default(),
         }
     }
 
@@ -78,7 +102,40 @@ impl PictureState {
         self.ask(size, per_point, 0)
     }
 
-    /// The same for content that looks the same from its first layout on.
+    /// Asks for a drawing of `size` points: areas, lines and the outlines of letters, which stay
+    /// sharp at every size. What has no outline, as a photo, is in it as pixels. Toolbars are left
+    /// out. One that is still being made is given up.
+    ///
+    /// # Errors
+    ///
+    /// [`ModelError::LimitExceeded`] for a side of no length or above 10,000 points; then nothing
+    /// changes.
+    pub fn request_drawing(&mut self, size: [f32; 2]) -> Result<RequestId, ModelError> {
+        let request = self.ask(size, DRAWING_SHARP.min(room(size)), 0)?;
+        if let Some(job) = &mut self.job {
+            job.lines = true;
+        }
+        Ok(request)
+    }
+
+    /// The same for a view that stands in the window: as a drawing or in pixels, with the sharpness
+    /// that its size allows, whole where it scrolls, and with `margin` around what it shows.
+    pub(super) fn request_view(
+        &mut self,
+        size: [f32; 2],
+        margin: f32,
+        lines: bool,
+    ) -> Result<RequestId, ModelError> {
+        let sharp = if lines { DRAWING_SHARP } else { VIEW_SHARP };
+        let request = self.ask(size, sharp.min(room(size)), LAYOUTS - 2)?;
+        if let Some(job) = &mut self.job {
+            (job.lines, job.view) = (lines, Some(margin));
+        }
+        Ok(request)
+    }
+
+    /// The same as [`PictureState::request`] for content that looks the same from its first layout
+    /// on.
     #[cfg(feature = "print")]
     pub(in crate::view) fn request_still(
         &mut self,
@@ -104,6 +161,9 @@ impl PictureState {
             per_point,
             laid,
             taken: false,
+            lines: false,
+            last: false,
+            view: None,
         });
         Ok(request)
     }
@@ -111,6 +171,11 @@ impl PictureState {
     /// Whether a picture is being made.
     pub fn is_busy(&self) -> bool {
         self.job.is_some()
+    }
+
+    /// The request of the picture that is being made.
+    pub(super) fn asked(&self) -> Option<RequestId> {
+        self.job.map(|job| job.request)
     }
 
     /// The size in points of the picture that is being made.
@@ -125,6 +190,11 @@ impl PictureState {
             None => Applied::Stale,
         }
     }
+}
+
+/// The most pixels for a point that a picture of this size may have.
+fn room(size: [f32; 2]) -> f32 {
+    (MOST_PIXELS / (size[0] * size[1]).max(1.0)).sqrt() * 0.999
 }
 
 type Report<S> = Rc<dyn Fn(&mut S, PictureEvent, &mut Tx)>;
@@ -164,13 +234,21 @@ impl<S: 'static> PictureStage<S> {
     ) -> Option<El> {
         let job = state.job?;
         let [width, height] = job.size;
-        let shot = format!("{}/{}", state.key, job.request.0);
-        let picture = col()
+        let last = if job.last { "/last" } else { "" };
+        let shot = format!("{}/{}{last}/{width}", state.key, job.request.0);
+        let mut picture = col()
             .key(shot.clone())
             .size(width, height)
             .shrink_by(0.0)
             .fill(kit.c.bg_base)
             .child(content(job.size));
+        if job.lines {
+            plain(&mut picture);
+        }
+        if job.last || job.view.is_some() {
+            let still = Still::of::<S>(&mut picture, &state.places);
+            *state.still.borrow_mut() = Some(still);
+        }
         let (get_mut, report) = (self.get_mut, self.report);
         let taken = shot.clone();
         let step = Rc::new(move |s: &mut S, tx: &mut Tx| {
@@ -217,6 +295,17 @@ fn take<S: 'static>(
             return;
         };
         if !last && pixels.is_ok() {
+            if open.view.is_some() {
+                let still = state.still.borrow_mut().take();
+                let beyond = still.map_or([0.0; 2], |still| still.beyond(&state.places));
+                open.grow(beyond);
+            }
+            if (open.lines || open.view.is_some()) && open.laid + 1 >= LAYOUTS {
+                (open.last, open.taken) = (true, false);
+                state.places.clear();
+                tx.request_urgent_frame();
+                return;
+            }
             open.laid += 1;
             let job = *open;
             tx.request_urgent_frame();
@@ -224,19 +313,68 @@ fn take<S: 'static>(
             return;
         }
         state.job = None;
-        let request = job.request;
         let picture = pixels.ok().and_then(|pixels| pixels.to_rgba());
         let picture = picture.and_then(|(w, h, bytes)| Picture::new(w, h, bytes).ok());
-        let event = match picture {
-            Some(picture) => PictureEvent::Ready {
-                request,
-                picture,
-                per_point: job.per_point,
-            },
-            None => PictureEvent::Failed { request },
-        };
+        let still = state.still.borrow_mut().take();
+        let event = made(job, picture, still, &state.places, tx.scale());
         if let Some(report) = report {
             report(s, event, tx);
         }
     });
+}
+
+impl Job {
+    /// Makes room for this much more, as far as a picture may be large.
+    fn grow(&mut self, beyond: [f32; 2]) {
+        let size = [0, 1].map(|i| (self.size[i] + beyond[i].max(0.0).ceil()).min(MOST_SIDE));
+        self.size = size;
+        self.per_point = self.per_point.min(room(size));
+    }
+}
+
+/// What the last picture gives.
+fn made(
+    job: Job,
+    picture: Option<Picture>,
+    still: Option<Still>,
+    places: &Places,
+    scale: f32,
+) -> PictureEvent {
+    let request = job.request;
+    let failed = PictureEvent::Failed { request };
+    let whole = picture.as_ref().map(|p| [[0; 2], [p.width(), p.height()]]);
+    let part = match (job.view, &picture) {
+        (Some(margin), Some(picture)) => picture.content().map(|[from, to]| {
+            let around = (margin * job.per_point).round() as u32;
+            let end = [picture.width(), picture.height()];
+            [
+                from.map(|v| v.saturating_sub(around)),
+                [0, 1].map(|i| (to[i] + around).min(end[i])),
+            ]
+        }),
+        _ => None,
+    };
+    if job.lines {
+        let [from, to] = part.or(whole).unwrap_or_default();
+        let [left, top] = from.map(|v| v as f32 / job.per_point);
+        let mut size = [0, 1].map(|i| (to[i] - from[i]) as f32 / job.per_point);
+        if part.is_none() {
+            size = job.size;
+        }
+        let frame = [left, top, size[0], size[1]];
+        let drawing = still.map(|s| s.drawing(places, scale, picture.as_ref(), frame));
+        return match drawing {
+            Some(Ok(drawing)) => PictureEvent::Drawn { request, drawing },
+            _ => failed,
+        };
+    }
+    let picture = match part {
+        Some([from, to]) => picture.and_then(|p| p.part(from, to)),
+        None => picture,
+    };
+    picture.map_or(failed, |picture| PictureEvent::Ready {
+        request,
+        picture,
+        per_point: job.per_point,
+    })
 }

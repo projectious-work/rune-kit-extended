@@ -26,6 +26,7 @@ pub mod map;
 pub mod plan;
 #[cfg(any(
     feature = "charts-core",
+    feature = "export",
     feature = "node-editor",
     feature = "planning",
     feature = "special-inputs",
@@ -37,6 +38,7 @@ pub mod schedule;
 #[cfg(any(
     feature = "charts-core",
     feature = "data-grid",
+    feature = "export",
     feature = "node-editor",
     feature = "notices",
     feature = "planning",

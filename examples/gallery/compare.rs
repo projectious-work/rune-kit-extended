@@ -16,7 +16,7 @@ use rune_kit_extended::view::charts::{
 };
 
 use super::patterns::{note, words};
-use super::{Gallery, layout, space};
+use super::{Gallery, export, layout, space};
 
 const HEIGHT: f32 = 380.0;
 /// The width of the choice how the bars stand.
@@ -270,6 +270,8 @@ pub fn chart<const N: usize>(state: &Gallery, k: &Kit) -> El {
     ][N];
     let chart =
         ChartView::new(|g| &own(g).charts[N], |g| &mut own_mut(g).charts[N]).build(state, k);
+    let key = format!("compare/{N}");
+    let chart = export::on(state, k, &key, |g| &own(g).charts[N], chart);
     framed(k, lead, chart, None)
 }
 
@@ -291,6 +293,7 @@ pub fn donut(state: &Gallery, k: &Kit) -> El {
         })
         .build(state, k);
     let lead = "The three smallest parts are one; the table has all of them.";
+    let chart = export::on(state, k, "compare/costs", |g| &own(g).costs, chart);
     let said = note(k, "compare/costs", &compare.said[0]);
     framed(k, lead, chart, Some(said))
 }
@@ -312,6 +315,7 @@ pub fn slope(state: &Gallery, k: &Kit) -> El {
         })
         .build(state, k);
     let lead = "Two cities stand out; the others are the ground to compare them with.";
+    let chart = export::on(state, k, "compare/cities", |g| &own(g).cities, chart);
     let said = note(k, "compare/cities", &compare.said[1]);
     framed(k, lead, chart, Some(said))
 }
@@ -333,6 +337,7 @@ pub fn calendar(state: &Gallery, k: &Kit) -> El {
         })
         .build(state, k);
     let lead = "Saturdays are strong, and on Sundays the shop is closed.";
+    let chart = export::on(state, k, "compare/orders", |g| &own(g).orders, chart);
     let said = note(k, "compare/orders", &compare.said[2]);
     framed(k, lead, chart, Some(said))
 }
