@@ -6,7 +6,7 @@ use rune::text::{Alignment, BrokenParagraph, PositionedItem, TextSystem};
 use rune_font::{F2Dot14, FontRef, GlyphId, GlyphScratch, OutlineSink};
 
 use super::{Move, ink};
-use crate::model::export::{Item, Way};
+use crate::model::export::{Item, Way, rounded};
 
 /// How far a letter leans that has no slanted form of its own, as Rune draws it.
 const LEAN: f32 = 0.212_556_57;
@@ -97,12 +97,22 @@ impl Letters {
             Align::End => wide - text,
             _ => 0.0,
         };
+        // A letter that is wider than its room ends at the edge.
+        let cut = spec.truncate && !spec.wrap && layout.full_width() > room + 0.5;
+        if cut {
+            let edge = place.rect([left, rect[1], wide, rect[3]]);
+            out.push(Item::Clip(rounded(edge, [0.0; 4])));
+        }
         // From pixels of the text to the drawing.
         let place = Move {
             by: place.by / scale,
             to: place.point([left + right, top + down]),
         };
-        self.glyphs(&layout, spec, &shown, (place, share), out)
+        let whole = self.glyphs(&layout, spec, &shown, (place, share), out);
+        if cut {
+            out.push(Item::Release);
+        }
+        whole
     }
 
     fn layout(
@@ -155,7 +165,12 @@ impl Letters {
                 }
             }
         };
-        let (mut low, mut high) = (0, ends.len());
+        // At its end Rune cuts no text to nothing: the first letter stays, and one alone is not cut.
+        let least = usize::from(spec.elide() == Elide::End && !spec.wrap && room > SLACK);
+        if ends.len() <= least {
+            return text.to_owned();
+        }
+        let (mut low, mut high) = (least, ends.len());
         while low + 1 < high {
             let middle = usize::midpoint(low, high);
             if fits(&cut(middle)) {

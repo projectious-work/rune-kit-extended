@@ -173,6 +173,11 @@ impl PictureState {
         self.job.is_some()
     }
 
+    /// The request of the picture that is being made.
+    pub(super) fn asked(&self) -> Option<RequestId> {
+        self.job.map(|job| job.request)
+    }
+
     /// The size in points of the picture that is being made.
     pub fn size(&self) -> Option<[f32; 2]> {
         self.job.map(|job| job.size)

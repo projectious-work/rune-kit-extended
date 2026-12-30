@@ -74,23 +74,43 @@ impl std::fmt::Debug for Still {
 /// what else only changes the view: a picture has nothing to press. Their room stays, so that
 /// nothing else moves.
 pub(crate) fn plain(el: &mut El) {
+    hide_controls(el);
+}
+
+/// Whether nothing of the element is left to see.
+fn hide_controls(el: &mut El) -> bool {
     el.expand_memo();
     each_row(el, |_, row| plain(row));
     if is_control(el) {
         el.vis.opacity = 0.0;
-        return;
+        return true;
     }
+    let mut bare = !el.children.is_empty() && !has_own(el);
     for child in &mut el.children {
-        plain(child);
+        bare &= hide_controls(child);
     }
+    if bare {
+        // Only a ground for what is hidden, as the frame around a choice.
+        el.vis.opacity = 0.0;
+    }
+    bare
+}
+
+/// Whether the element shows more of its own than a ground.
+fn has_own(el: &El) -> bool {
+    let cold = el.vis.cold.get();
+    el.text.is_some()
+        || cold.is_some_and(|c| {
+            c.shape.is_some() || c.shape_builder.is_some() || c.icon.is_some() || c.pixels.is_some()
+        })
 }
 
 const TOOLBAR: &str = "toolbar";
 /// Roles of what only changes the view.
 const CONTROLS: [&str; 3] = [TOOLBAR, "radiogroup", "tablist"];
 /// The ends of the keys of such parts of this library that have no role of their own: the field
-/// that searches a network and the choices of the chart builder.
-const CONTROL_KEYS: [&str; 2] = ["/query", "/choices"];
+/// that searches a network, the choices of the chart builder, and buttons that turn pages or close.
+const CONTROL_KEYS: [&str; 3] = ["/query", "/choices", "/view-control"];
 
 fn is_control(el: &El) -> bool {
     let key = el.key.to_string_opt();

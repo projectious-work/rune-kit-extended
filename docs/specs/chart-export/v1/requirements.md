@@ -33,17 +33,17 @@ prevails for them.
 - **CHE-040** The library SHALL write a drawing as an SVG file and as pages of a PDF file: areas and lines with their own
   coordinates and letters as outlines. No file SHALL hold a font or a part of one, and none SHALL name a source outside
   itself. Equal drawings SHALL give equal bytes.
-- **CHE-041** An SVG file SHALL name its picture and its words for assistive technology. Words of the host SHALL be written
+- **CHE-041** An SVG file SHALL have a title and SHALL name each of its words for assistive technology. Words of the host SHALL be written
   so that they cannot become markup.
-- **CHE-042** If a drawing has more than 4 million points, or a side of no length or more than 10,000
+- **CHE-042** If a drawing has more than 4 million points or 100 million pixels, or a side of no length or more than 10,000
   points, then the library SHALL give `limit_exceeded`.
 - **CHE-043** The drawing of a component SHALL show what its picture in pixels shows, in the same places and colors. What
   has no outlines, such as a photo or a color gradient, SHALL be in it as pixels. Soft shadows SHALL be left out.
 - **CHE-044** Where a host attaches the export to a view, the view SHALL have one button that opens a menu with the formats
   of the host: in its first toolbar, otherwise in a line above it. The menu SHALL work with the keyboard and by touch. The
-  library SHALL report the finished file with its name, or why there is none.
-- **CHE-045** The picture SHALL show the view as it stands, in its size, look and language, without toolbars, choices and
-  search fields. A list or table that scrolls by itself SHALL be in it with all of its rows, up to the size of a picture.
+  library SHALL report the finished file with its name, or why there is none, also when the view is gone before.
+- **CHE-045** The picture SHALL show the view as it stands, in its size, look and language, without toolbars, choices,
+  search fields and the buttons that turn pages. Hints in words and the mark of a chosen part stay. A list, table or day that scrolls by itself SHALL be in it with all of its rows and hours, up to the size of a picture.
   The room without content around it SHALL be cut off.
 - **CHE-046** Each chart, map, network, tree, flow diagram, plan, calendar, booking table and board of the library SHALL
   give its data as a `Sheet`, and each of them in the gallery SHALL offer all formats.

@@ -568,6 +568,12 @@ fn pages<S: 'static>(
             .build(kit)
             .key(format!("{}/{part}", state.key))
     };
+    // Named, so that a picture leaves the buttons out.
+    let turn = |part: &str, name: &str, target| {
+        row()
+            .key(format!("{}/{part}/view-control", state.key))
+            .child(turn(part, name, target))
+    };
     let range = fill(
         &messages.graph_range,
         &[

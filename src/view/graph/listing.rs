@@ -33,6 +33,12 @@ pub(super) fn pages(
             .build(kit)
             .key(format!("{key}/{part}"))
     };
+    // Named, so that a picture leaves the buttons out.
+    let turn = |part: &str, name: &str, target| {
+        row()
+            .key(format!("{key}/{part}/view-control"))
+            .child(turn(part, name, target))
+    };
     let range = fill(
         &messages.graph_range,
         &[

@@ -16,7 +16,7 @@ use rune_kit_extended::model::export::{Drawing, PdfWriter, Picture, Sheet};
 use rune_kit_extended::model::plot::Sample;
 use rune_kit_extended::model::time::Zone;
 use rune_kit_extended::rune::{
-    Cx, El, Env, GrowthSpec, Runtime, ScrollSpec, TextStyle, col, row, text,
+    Cx, El, Env, GrowthSpec, Runtime, ScrollSpec, TextStyle, col, row, svg_rgba_with_options, text,
 };
 use rune_kit_extended::rune_kit::{Button, Kit};
 use rune_kit_extended::view::charts::{ChartState, ChartView};
@@ -129,6 +129,12 @@ fn parts(app: &App) -> El {
         .gap(8.0)
         .child(small(text(long)).w(180.0).truncate())
         .child(small(text(long)).w(180.0).wrap())
+        // One sign is not cut, though it has no room.
+        .child(
+            row()
+                .w(8.0)
+                .child(small(text("↻")).single_line().truncate().min_w(0.0)),
+        )
         .child(small(text("Fett und kursiv: ÄÖÜ ß fi 1/2")).font(TextStyle::new(17.0, 700.0)))
         .child(
             row()
@@ -149,14 +155,50 @@ fn parts(app: &App) -> El {
         )
 }
 
+/// The most by which the mean color of a square of eight pixels differs between the picture and the
+/// drawing as Rune's reader of SVG shows it, of 255. Edges are smoothed differently by each, so
+/// single pixels say nothing. It begins at the row `top`.
+fn difference(picture: &Picture, drawing: &Drawing, top: u32) -> (u32, [u32; 2]) {
+    const SIDE: u32 = 8;
+    let options = rune_kit_extended::rune::SvgRasterOptions::new(0);
+    let (width, height, bytes) = svg_rgba_with_options(&drawing.svg("test"), &options).unwrap();
+    assert_eq!((width, height), (picture.width(), picture.height()));
+    let mean = |bytes: &[u8], [x, y]: [u32; 2], part: u32| {
+        let at = |i: u32| ((y + i / SIDE) * width + x + i % SIDE) * 4 + part;
+        let sum: u32 = (0..SIDE * SIDE)
+            .map(|i| u32::from(bytes[at(i) as usize]))
+            .sum();
+        sum / (SIDE * SIDE)
+    };
+    let mut most = (0, [0; 2]);
+    for y in (top..=height - SIDE).step_by(4) {
+        for x in (0..=width - SIDE).step_by(4) {
+            for part in 0..3 {
+                let own = mean(picture.pixels(), [x, y], part);
+                let off = own.abs_diff(mean(&bytes, [x, y], part));
+                if off > most.0 {
+                    most = (off, [x, y]);
+                }
+            }
+        }
+    }
+    most
+}
+
 #[test]
 fn che043_a_drawing_shows_the_same_as_the_pixels() {
-    for (name, content, size) in [
-        ("chart", chart as fn(&App) -> El, [640.0, 360.0]),
-        ("parts", parts, [320.0, 240.0]),
+    // A drawing leaves out the toolbar in the first line of the chart.
+    for (name, content, size, top) in [
+        ("chart", chart as fn(&App) -> El, [640.0, 360.0], 96),
+        ("parts", parts, [320.0, 240.0], 0),
     ] {
         let (picture, drawing) = made(Kit::neutral(false), content, size);
         write(name, &picture, &drawing);
+        let (most, at) = difference(&picture, &drawing, top);
+        assert!(most <= 24, "{name}: {most} of 255 at {at:?}");
+        // A comparison that sees nothing would pass as well.
+        let (other, _) = made(Kit::neutral(true), content, size);
+        assert!(difference(&other, &drawing, top).0 > 100);
     }
 }
 
@@ -219,6 +261,38 @@ fn che044_a_view_offers_all_formats_in_its_toolbar() {
         .unwrap();
         assert!(rt.state.files.is_empty() && !rt.state.export.is_busy());
     }
+}
+
+#[test]
+fn che044_a_view_that_goes_ends_its_export() {
+    let app = Page {
+        kit: Kit::neutral(false),
+        chart: ChartState::new("chart", spec()).unwrap(),
+        export: ExportState::default(),
+        files: Vec::new(),
+        on: true,
+    };
+    let mut rt = Runtime::new(app, page, (640.0, 400.0), Env::new(true, 1.0));
+    let mut time = 0.0;
+    frames(&mut rt, &mut time);
+    rt.click("orders/export-trigger");
+    frames(&mut rt, &mut time);
+    rt.click("svg");
+    assert!(rt.state.export.is_busy());
+    rt.state.on = false;
+    rt.invalidate();
+    frames(&mut rt, &mut time);
+    assert!(!rt.state.export.is_busy());
+    assert_eq!(rt.state.files, [Err(ExportFailure::Drawing)]);
+    rt.state.files.clear();
+    rt.state.on = true;
+    rt.invalidate();
+    frames(&mut rt, &mut time);
+    rt.click("orders/export-trigger");
+    frames(&mut rt, &mut time);
+    rt.click("svg");
+    frames(&mut rt, &mut time);
+    assert!(rt.state.files.pop().unwrap().is_ok());
 }
 
 /// A list that is far longer than its window.

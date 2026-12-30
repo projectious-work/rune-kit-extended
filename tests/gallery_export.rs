@@ -218,3 +218,40 @@ fn che046_views_on_a_dark_phone() {
         exports(&mut rt, keys[0], "exports-phone");
     }
 }
+
+/// The hours before and after the window, which these views build only when they are scrolled to.
+#[test]
+fn che045_a_day_is_in_the_picture_with_all_its_hours() {
+    for (page, key) in [("appointments", "appointments"), ("bookings", "bookings")] {
+        let mut rt = Runtime::new(
+            Gallery::new(),
+            app::view,
+            (1200.0, 600.0),
+            Env::new(false, 1.0),
+        );
+        with_text(&mut rt);
+        rt.state.set_page(Page::from_id(page).unwrap());
+        for _ in 0..4 {
+            settle(&mut rt);
+        }
+        let slots = |rt: &Runtime<Gallery>| {
+            let all = rt.elements();
+            all.iter().filter(|n| n.role == "gridcell").count()
+        };
+        let before = slots(&rt);
+        exports(&mut rt, key, "exports-low");
+        let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("target/gallery/exports-low");
+        let svg = std::fs::read_to_string(folder.join(format!("{key}.svg"))).unwrap();
+        for hour in ["01:00", "12:00", "23:00"] {
+            assert!(
+                svg.contains(&format!("aria-label=\"{hour}\"")),
+                "{key}: {hour}"
+            );
+        }
+        assert_eq!(
+            slots(&rt),
+            before,
+            "{key} builds only what is in view again"
+        );
+    }
+}

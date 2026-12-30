@@ -29,6 +29,6 @@
 | `CHE-033` | test | Unit tests of the picture; the file read by Pillow |
 | `CHE-040` to `CHE-042` | test | Unit tests in `src/model/export/`; files read by Chromium and Poppler |
 | `CHE-043` | test, inspection | `tests/drawings.rs`; 74 views of the gallery, their SVG and PDF compared with the PNG |
-| `CHE-044`, `CHE-045`, `CHE-047` | test | `tests/drawings.rs` |
+| `CHE-044`, `CHE-045`, `CHE-047` | test | `tests/drawings.rs`, `tests/gallery_export.rs` |
 | `CHE-046` | test | `tests/gallery_export.rs` |
 | `CHE-002`, `CHE-020`, `CHE-030` | demonstration | The page `export` of the gallery |

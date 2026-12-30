@@ -15,11 +15,11 @@ bar = "ExportBar::new(key, &[ExportFormat]): busy(bool), on_export(Fn(&mut S, Ex
 state = "PictureState::new(key): request([f32; 2], per_point) -> Result<RequestId, ModelError>, request_drawing([f32; 2]) -> Result<RequestId, ModelError>, is_busy(), size(), cancel() -> Applied"
 stage = "PictureStage::new(state_mut): on_picture(..), build(&PictureState, &Kit, FnOnce([f32; 2]) -> El) -> Option<El>"
 event = "PictureEvent::{Ready { request, picture, per_point }, Drawn { request, drawing }, Failed { request }}, non_exhaustive"
-exporter = "Exporter::new(Fn(&S) -> &ExportState, Fn(&mut S) -> &mut ExportState): on_file(Fn(&mut S, Result<ExportFile, ExportFailure>, &mut Tx)), formats(&[ExportFormat]), title(..), zone(Zone), enabled(bool), attach(&S, &Kit, key, Fn(&S) -> &T, El) -> El where T: Exportable, layer(&S) -> Vec<El>"
-exportable = "trait Exportable: export_name(&self, &Kit) -> String, export_sheet(&self, &Zone, &Kit) -> Option<Sheet>; the state of every view named in CHE-046 has it, and a host can write it for its own"
+exporter = "Exporter::new(fn(&S) -> &ExportState, fn(&mut S) -> &mut ExportState): on_file(Fn(&mut S, Result<ExportFile, ExportFailure>, &mut Tx)), formats(&[ExportFormat]), title(..), zone(Zone), enabled(bool), attach(&S, &Kit, key, Fn(&S) -> &T, El) -> El where T: Exportable, layer(&S) -> Vec<El>"
+exportable = "trait Exportable: export_name(&self, &Kit) -> String, export_sheet(&self, &Zone, &Kit) -> Option<Sheet>, export_whole(&self, bool) with a default that does nothing; the state of every view named in CHE-046 has it, and a host can write it for its own"
 file = "ExportFile { name, format, bytes }"
 failure = "ExportFailure::{Drawing, Limit(ModelError)}, non_exhaustive"
-export_state = "ExportState::new(key), Default; is_busy(), cancel() -> Applied"
+export_state = "ExportState::new(key), Default; is_busy(), cancel()"
 
 [view_charts]
 sheet = "ChartState::sheet(&Zone, &Messages), FinancialState::sheet(&Zone, &Messages), FlowState::sheet(&Messages), StatisticalState::sheet(&Messages), HierarchyState::sheet(&Messages), SankeyState::sheet(&Messages, &ExportMessages), DonutState::sheet(&ChartMessages), SlopeState::sheet(&ChartMessages), CalendarHeatmapState::sheet(&ChartMessages), each -> Sheet"

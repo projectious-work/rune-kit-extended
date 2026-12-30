@@ -65,6 +65,10 @@ impl Exportable for ScheduleState {
         kit.ext::<ExportMessages>().file_appointments.clone()
     }
 
+    fn export_whole(&self, whole: bool) {
+        self.whole.set(whole);
+    }
+
     /// What is on the days shown, in the time zone of the view.
     fn export_sheet(&self, _: &Zone, kit: &Kit) -> Option<Sheet> {
         let words = kit.ext::<ExportMessages>();
@@ -83,6 +87,10 @@ impl Exportable for ScheduleState {
 impl Exportable for BookingState {
     fn export_name(&self, kit: &Kit) -> String {
         kit.ext::<ExportMessages>().file_bookings.clone()
+    }
+
+    fn export_whole(&self, whole: bool) {
+        self.whole.set(whole);
     }
 
     fn export_sheet(&self, _: &Zone, kit: &Kit) -> Option<Sheet> {

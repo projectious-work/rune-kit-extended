@@ -8,6 +8,8 @@ use crate::model::base::ModelError;
 
 /// The most points of all paths of a drawing.
 const MOST_POINTS: usize = 4_000_000;
+/// The most pixels of all pieces of a drawing that have no shapes.
+const MOST_PIXELS: u64 = 100_000_000;
 /// The longest side of a drawing in points.
 const MOST_SIDE: f32 = 10_000.0;
 
@@ -95,14 +97,21 @@ impl Drawing {
     /// # Errors
     ///
     /// [`ModelError::LimitExceeded`] for a side of no length or above 10,000 points and beyond four
-    /// million points of paths.
+    /// million points of paths or 100 million pixels.
     pub(crate) fn new(size: [f32; 2], items: Vec<Item>) -> Result<Drawing, ModelError> {
         let points = |item: &Item| match item {
             Item::Fill { path, .. } | Item::Stroke { path, .. } | Item::Clip(path) => path.len(),
             Item::Pixels { .. } | Item::Release => 1,
         };
+        let pixels = |item: &Item| match item {
+            Item::Pixels { picture, .. } => {
+                u64::from(picture.width()) * u64::from(picture.height())
+            }
+            _ => 0,
+        };
         let sides = size.iter().all(|s| (1.0..=MOST_SIDE).contains(s));
-        if !sides || items.iter().map(points).sum::<usize>() > MOST_POINTS {
+        let pixels = items.iter().map(pixels).sum::<u64>();
+        if !sides || pixels > MOST_PIXELS || items.iter().map(points).sum::<usize>() > MOST_POINTS {
             return Err(ModelError::LimitExceeded {
                 limit: "drawing_points",
             });
@@ -134,7 +143,7 @@ impl Drawing {
         let body = body.replace(MARK, &mark);
         let mut out = format!(
             "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"{width}\" height=\"{height}\" \
-             viewBox=\"0 0 {width} {height}\" role=\"img\">\n<title>"
+             viewBox=\"0 0 {width} {height}\" role=\"graphics-document document\">\n<title>"
         );
         escape(&mut out, name);
         out.push_str("</title>\n");
@@ -215,7 +224,7 @@ fn draw(out: &mut String, item: &Item, clips: &mut usize) {
                 out.push_str(" fill-rule=\"evenodd\"");
             }
             if let Some(text) = says {
-                out.push_str(" aria-label=\"");
+                out.push_str(" role=\"img\" aria-label=\"");
                 escape(out, text);
                 out.push('"');
             }
@@ -352,10 +361,10 @@ pub(super) mod tests {
     fn che040_svg_keeps_shapes_and_escapes_text() {
         let svg = String::from_utf8(sample().svg("Orders <2026>")).unwrap();
         for part in [
-            "width=\"20\" height=\"10\" viewBox=\"0 0 20 10\" role=\"img\"",
+            "width=\"20\" height=\"10\" viewBox=\"0 0 20 10\" role=\"graphics-document document\"",
             "<title>Orders &lt;2026&gt;</title>",
             "d=\"M1 1L5 1L5 5L1 5Z\" fill=\"#ff0080\" fill-opacity=\"0.250\" fill-rule=\"evenodd\"",
-            "aria-label=\"a &lt; &quot;b&quot; &amp; c\"",
+            "role=\"img\" aria-label=\"a &lt; &quot;b&quot; &amp; c\"",
             "d=\"M0 1L9.5 1\" fill=\"none\" stroke=\"#000000\" stroke-width=\"1.5\"",
             "stroke-dasharray=\"3 2\"",
             "href=\"data:image/png;base64,iVBORw0KGgo",
@@ -367,12 +376,17 @@ pub(super) mod tests {
     }
 
     #[test]
-    fn che041_a_drawing_has_limits() {
+    fn che042_a_drawing_has_limits() {
         assert!(Drawing::new([0.0, 1.0], vec![]).is_err());
         assert!(Drawing::new([f32::NAN, 1.0], vec![]).is_err());
         assert!(Drawing::new([10_001.0, 1.0], vec![]).is_err());
         let long = vec![Way::Close; 4_000_001];
         assert!(Drawing::new([1.0, 1.0], vec![Item::Clip(long)]).is_err());
+        let part = Item::Pixels {
+            rect: [0.0; 4],
+            picture: Picture::new(1000, 1000, vec![0; 4_000_000]).unwrap(),
+        };
+        assert!(Drawing::new([1.0, 1.0], vec![part; 101]).is_err());
         assert_eq!(format!("{:?}", sample()), "Drawing(20 × 10)");
     }
 

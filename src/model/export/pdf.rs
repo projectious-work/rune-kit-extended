@@ -332,7 +332,7 @@ mod tests {
     use crate::model::export::drawing::tests::sample;
 
     #[test]
-    fn che042_a_drawing_is_a_page_of_lines_and_areas() {
+    fn che040_a_drawing_is_a_page_of_lines_and_areas() {
         let drawing = sample();
         let content = Content::of(&drawing).text;
         for part in [

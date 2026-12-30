@@ -1,13 +1,13 @@
 //! Export for any view: a button in its toolbar, a choice of formats, and the finished file.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 use rune::{El, Icon, LiveRegion, Tx, col, row};
 use rune_kit::{ControlSize, IconButton, IconButtonVariant, Kit, Menu, MenuItem, Placement};
 
 use super::{ExportFormat, PictureEvent, PictureStage, PictureState};
-use crate::model::base::ModelError;
+use crate::model::base::{ModelError, RequestId};
 use crate::model::export::{Delimiter, PdfWriter, Sheet, WorkbookLimits, WriteOptions, workbook};
 use crate::model::time::Zone;
 use crate::view::messages::{ExportMessages, fill};
@@ -29,8 +29,10 @@ const FORMATS: [ExportFormat; 5] = [
     ExportFormat::Svg,
     ExportFormat::Pdf,
 ];
-/// The most letters of the name of a file.
+/// The most letters of the name of a file, and its most bytes: file systems count those, up to 255
+/// with the ending.
 const NAME: usize = 80;
+const NAME_BYTES: usize = 200;
 
 /// What a view gives to a file beside its picture. The states of the charts, maps, networks and
 /// plans of this library have it; a host adds it to its own.
@@ -42,6 +44,13 @@ pub trait Exportable {
     /// The data behind the view as rows, with times on the clock of `zone` and with the titles that
     /// the texts of `kit` give. `None` offers no formats for data.
     fn export_sheet(&self, zone: &Zone, kit: &Kit) -> Option<Sheet>;
+
+    /// Says that a picture is being made, or no more. A view that builds only what is in its window
+    /// builds everything meanwhile; the others need not listen. A list of Rune's virtual rows
+    /// comes whole by itself.
+    fn export_whole(&self, whole: bool) {
+        let _ = whole;
+    }
 }
 
 /// A finished file in memory. The host asks where it goes and writes it.
@@ -71,7 +80,7 @@ impl std::fmt::Debug for ExportFile {
 #[derive(Clone, Debug, PartialEq)]
 #[non_exhaustive]
 pub enum ExportFailure {
-    /// The view could not be drawn, or its drawing holds too much.
+    /// The view could not be drawn, its drawing holds too much, or the view was gone before.
     Drawing,
     /// The data or the picture is larger than a file may be.
     Limit(ModelError),
@@ -86,11 +95,15 @@ struct Job {
 
 /// What belongs above the content of the window until [`Exporter::layer`] takes it.
 #[derive(Clone, Default)]
-struct Above(Rc<RefCell<Vec<El>>>);
+struct Above {
+    parts: Rc<RefCell<Vec<El>>>,
+    /// Whether the view whose picture is being made was built since the last layer.
+    copied: Rc<Cell<bool>>,
+}
 
 impl std::fmt::Debug for Above {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "Above({})", self.0.borrow().len())
+        write!(f, "Above({})", self.parts.borrow().len())
     }
 }
 
@@ -236,6 +249,8 @@ impl<S: 'static> Exporter<S> {
         let job = state.job.as_ref().filter(|job| job.key == key);
         if let Some(job) = job {
             self.copy(state, kit, job, &view);
+        } else if state.job.is_none() {
+            of(s).export_whole(false);
         }
         let open = state.open.as_deref() == Some(key);
         let button = self.button(state, kit, key, open, of);
@@ -265,7 +280,31 @@ impl<S: 'static> Exporter<S> {
     /// The menus and the hidden copy of the view whose picture is being made, for the layer above
     /// the content of the window. Call it after all views are built.
     pub fn layer(&self, s: &S) -> Vec<El> {
-        (self.get)(s).above.0.take()
+        let state = (self.get)(s);
+        let mut parts = state.above.parts.take();
+        let copied = state.above.copied.replace(false);
+        if let Some(request) = state.stage.asked().filter(|_| !copied) {
+            parts.push(self.lost(request));
+        }
+        parts
+    }
+
+    /// Gives up a picture whose view is gone, as nobody else would end it.
+    fn lost(&self, request: RequestId) -> El {
+        let own = self.clone();
+        // It is new, so its layout is reported.
+        col()
+            .key(format!("export-lost/{}", request.0))
+            .absolute(-2.0, -2.0)
+            .size(1.0, 1.0)
+            .a11y_hidden()
+            .on_layout_tx(move |s: &mut S, _, tx| {
+                let state = (own.get_mut)(s);
+                if state.stage.asked() == Some(request) {
+                    state.cancel();
+                    own.send(s, Err(ExportFailure::Drawing), tx);
+                }
+            })
     }
 
     fn button<T: Exportable + 'static>(
@@ -314,7 +353,7 @@ impl<S: 'static> Exporter<S> {
                 );
             }
         }
-        menu.build(kit, &mut state.above.0.borrow_mut())
+        menu.build(kit, &mut state.above.parts.borrow_mut())
     }
 
     /// Makes the file at once, or asks for the picture that it needs.
@@ -355,6 +394,7 @@ impl<S: 'static> Exporter<S> {
                     format,
                     title,
                 });
+                of(s).export_whole(true);
                 let words = kit.ext::<ExportMessages>().exporting.clone();
                 tx.announce(words, LiveRegion::Polite);
             }
@@ -393,7 +433,8 @@ impl<S: 'static> Exporter<S> {
                 let copy = copy.w_full().h_full();
                 col().w_full().h_full().padding(margin).child(copy)
             });
-        state.above.0.borrow_mut().extend(stage);
+        state.above.parts.borrow_mut().extend(stage);
+        state.above.copied.set(true);
     }
 
     fn send(&self, s: &mut S, file: Result<ExportFile, ExportFailure>, tx: &mut Tx) {
@@ -428,7 +469,8 @@ fn finished(title: &str, format: ExportFormat, bytes: Vec<u8>) -> ExportFile {
     };
     let name: String = title.chars().map(plain).take(NAME).collect();
     let name = name.split_whitespace().collect::<Vec<_>>().join(" ");
-    let name = name.trim_matches('.');
+    let name = &name[..name.floor_char_boundary(NAME_BYTES)];
+    let name = name.trim_matches(['.', ' ']);
     let name = if name.is_empty() { "export" } else { name };
     ExportFile {
         name: format!("{name}.{}", format.extension()),
