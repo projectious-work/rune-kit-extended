@@ -12,6 +12,7 @@ mod element;
 mod exchange;
 mod freehand;
 mod geometry;
+mod heads;
 mod library;
 mod mind;
 mod note;
