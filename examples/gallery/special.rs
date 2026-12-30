@@ -320,10 +320,10 @@ pub fn builder(state: &Gallery, k: &Kit) -> El {
         None => export::on(state, k, "chart-builder", |g| &own(g).builder, builder),
     };
     let titles = TABLES.map(|t| t.0);
-    let mut tables = SegmentedControl::new(&titles, Some(special.table))
+    let tables = SegmentedControl::new(&titles, Some(special.table))
         .label("Table")
-        .key("chart-builder/table")
-        .width(Some(TABLES_WIDE));
+        .key("chart-builder/table");
+    let mut tables = layout::choice(k, tables, TABLES_WIDE);
     for at in 0..titles.len() {
         tables = tables.segment_key(at, format!("chart-builder/table/{at}"));
     }

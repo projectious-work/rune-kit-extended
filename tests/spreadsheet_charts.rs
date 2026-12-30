@@ -8,7 +8,10 @@
 use std::path::Path;
 
 use rune_kit_extended::model::base::Id;
-use rune_kit_extended::model::chart::{ChartSpec, FinancialSpec, PieRest, SpecialSpec, Stacking};
+use rune_kit_extended::model::chart::{
+    AxisKind, AxisSpec, ChartSpec, FinancialSpec, Mark, PieRest, Series, SpecialSpec, Stacking,
+};
+use rune_kit_extended::model::plot::{HitValue, Sample, Step};
 use rune_kit_extended::rune::render::cpu_boot::{CpuPainter, Scene, Target};
 use rune_kit_extended::rune::{Cx, El, Env, Key, KeyEvent, Mods, Runtime, col};
 use rune_kit_extended::rune_kit::Kit;
@@ -314,6 +317,30 @@ fn the_second_axis_keeps_the_numbers_of_its_values() {
     // The value as given, not as the first axis would have it.
     assert!(cells.iter().any(|c| c == "20.3"), "{cells:?}");
     assert!(cells.iter().any(|c| c == "83"), "{cells:?}");
+}
+
+#[test]
+fn spr004_the_steps_of_a_plot_go_over_the_values_of_a_smooth_line() {
+    let samples: Vec<_> = (0..8_u8)
+        .map(|at| Sample {
+            x: f64::from(at),
+            y: Some(f64::from(at % 3)),
+        })
+        .collect();
+    let axis = |title| AxisSpec::new(title, AxisKind::Linear);
+    let line = Series::new(Id::new("line"), "Line", Mark::Line, samples);
+    let spec = ChartSpec::new("Smooth", axis("X"), axis("Y")).series(line.smoothed());
+    let rt = run(spec, SIZE, false);
+    let mut plot = core(&rt.state).plot().clone();
+    plot.clear_current();
+    assert_eq!(plot.step(Step::First).unwrap().index, 0);
+    assert_eq!(plot.step(Step::Last).unwrap().index, 7);
+    let hit = plot.step(Step::Previous).unwrap();
+    let value = HitValue::Sample(Sample {
+        x: 6.0,
+        y: Some(0.0),
+    });
+    assert_eq!((hit.index, hit.value), (6, value));
 }
 
 #[test]

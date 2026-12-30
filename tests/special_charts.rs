@@ -682,7 +682,12 @@ fn odd_data_in_any_size_are_drawn_and_read_without_a_panic() {
 fn small(rt: &Runtime<App>) -> Vec<String> {
     let all = rt.elements();
     let list = ["button", "combobox", "radio", "tab", "option"];
-    let controls: Vec<_> = all.iter().filter(|e| list.contains(&e.role)).collect();
+    // The signs of Rune at the ends of a choice that scrolls; a finger moves the choice itself.
+    let sign = |key: &str| key.starts_with("overflow-");
+    let controls: Vec<_> = all
+        .iter()
+        .filter(|e| list.contains(&e.role) && !e.key.as_deref().is_some_and(sign))
+        .collect();
     assert!(!controls.is_empty());
     let small = controls
         .iter()

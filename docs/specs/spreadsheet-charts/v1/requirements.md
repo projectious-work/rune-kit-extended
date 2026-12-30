@@ -9,7 +9,8 @@ Normative, *EARS* style. IDs `SPR-NNN` are unique in this slug and never reused.
 - **SPR-002** Lines and areas on top of each other SHALL refuse negative values with `invalid_domain`, as shares do.
 - **SPR-003** A line MAY have a sign at each of its values.
 - **SPR-004** A line without corners SHALL go through every value and SHALL NOT rise above or fall below the two values
-  beside it. Only the values themselves SHALL be items for pointer and keyboard. A stacked line SHALL refuse to be smooth.
+  beside it. Only the values themselves SHALL be items for pointer and keyboard. A stacked line SHALL refuse to be smooth, and so SHALL
+  a line of a difference chart.
 - **SPR-005** Bars SHALL grow up, to the right or to the left. To the left, the values SHALL rise from right to left, and the
   names SHALL stand on the right.
 
@@ -52,6 +53,7 @@ Normative, *EARS* style. IDs `SPR-NNN` are unique in this slug and never reused.
 - **SPR-043** WHERE the host names a first small part, that part and all after it SHALL be one gray slice in the circle and
   stand larger beside it as a circle or a bar. Their shares SHALL be those of the whole.
 - **SPR-044** A slice MAY be pulled out. Missing and negative values SHALL have no slice and SHALL be named in the table.
+- **SPR-045** The areas of the first 15 slices SHALL differ from each other.
 
 ## Quality
 

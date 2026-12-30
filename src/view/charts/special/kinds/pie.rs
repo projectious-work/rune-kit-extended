@@ -10,8 +10,8 @@ use crate::view::messages::fill;
 
 /// How far a pulled slice stands out, in radii.
 const PULLED: f32 = 0.12;
-/// How many slices have a pale area; the next ones have a full one, so that a color that comes
-/// again looks different.
+/// How many slices have a pale area; the next ones have a full one and then one between them, so
+/// that a color that comes again looks different.
 const PALE: usize = 5;
 /// The size of the second circle and the height of the bar, in radii of the first one.
 const SECOND: f32 = 0.7;
@@ -23,9 +23,10 @@ const LIST: f32 = 340.0;
 
 /// The area of a slice.
 fn paint(slice: usize) -> Paint {
-    match slice / PALE % 2 {
+    match slice / PALE % 3 {
         0 => Paint::Soft(slice),
-        _ => Paint::Series(slice),
+        1 => Paint::Series(slice),
+        _ => Paint::Half(slice),
     }
 }
 
@@ -564,6 +565,13 @@ impl Kind for Pie {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn spr045_the_first_fifteen_slices_look_different() {
+        // The palette of a theme has at least five colors.
+        let looks = (0..15).map(|slice| (std::mem::discriminant(&paint(slice)), slice % PALE));
+        assert_eq!(looks.collect::<std::collections::HashSet<_>>().len(), 15);
+    }
 
     #[test]
     fn spr041_a_text_stands_in_a_slice_only_where_it_has_room() {

@@ -164,10 +164,10 @@ fn control(state: &Gallery, k: &Kit, choice: Choice) -> El {
     let titles = choice.titles();
     let key = format!("spreadsheet/{}", choice.key());
     let wide = if titles.len() > 3 { WIDE } else { CHOICE };
-    let mut control = SegmentedControl::new(&titles, Some(own(state).chosen[choice as usize]))
+    let control = SegmentedControl::new(&titles, Some(own(state).chosen[choice as usize]))
         .label(choice.label())
-        .key(key.clone())
-        .width(Some(wide));
+        .key(key.clone());
+    let mut control = layout::choice(k, control, wide);
     for at in 0..titles.len() {
         control = control.segment_key(at, format!("{key}/{at}"));
     }

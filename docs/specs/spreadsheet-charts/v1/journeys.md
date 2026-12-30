@@ -38,6 +38,6 @@
 | `SPR-020` to `SPR-023` | test | J3, model tests |
 | `SPR-030`, `SPR-031` | test | J4, `tests/spreadsheet_charts.rs` |
 | `SPR-032`, `SPR-033` | demonstration | Pictures of `tests/spreadsheet_charts.rs` in three sizes, page `pies` of the gallery |
-| `SPR-040` to `SPR-044` | test | J5, model tests, `tests/spreadsheet_charts.rs` |
+| `SPR-040` to `SPR-045` | test | J5, model tests, `tests/spreadsheet_charts.rs` |
 | `SPR-050` | test | `tests/spreadsheet_charts.rs`, `tests/gallery_export.rs` |
 | `SPR-051`, `SPR-060` | test | `tests/special_charts.rs` with odd data |

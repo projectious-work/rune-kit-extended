@@ -547,7 +547,10 @@ impl ChartSpec {
         for id in [&difference.of, &difference.to] {
             let line = self.series.iter().find(|s| &s.id == id);
             let line = line.ok_or_else(|| ModelError::UnknownId { id: id.clone() })?;
-            if line.mark != Mark::Line || line.bridged || self.stacks(Mark::Line) || line.second {
+            // Between its values a curved line has more places than the other one.
+            let curved = line.smooth || line.course.is_some();
+            let apart = line.bridged || line.second || self.stacks(Mark::Line);
+            if line.mark != Mark::Line || curved || apart {
                 return Err(ModelError::InvalidDomain);
             }
         }

@@ -46,7 +46,7 @@ fn drawing(sign: Sign, shown: bool, inks: &Inks, kit: &Kit) -> Vec<Figure> {
         Sign::Area(paint) => {
             let area = [middle[0] - high / 2.0, 0.0, high, high];
             let mut out = vec![Figure::Rect(area, ink(paint))];
-            if let Paint::Soft(n) = paint {
+            if let Paint::Soft(n) | Paint::Half(n) = paint {
                 let edge = [area[0], 0.0, strong, high];
                 out.push(Figure::Rect(edge, ink(Paint::Series(n))));
             }
