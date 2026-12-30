@@ -1,6 +1,6 @@
 [[node]]
 id = "host"
-name = "Application gives states and transitions"
+name = "Application gives the data"
 column = 0
 row = 0
 
@@ -14,7 +14,7 @@ source = "DRW-010"
 
 [[node]]
 id = "view"
-name = "The view draws them in the colors of the theme"
+name = "The view draws them"
 column = 2
 row = 0
 new = true

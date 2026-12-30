@@ -1,4 +1,4 @@
-//! The page `circuits`: circuits, logic gates and block diagrams.
+//! The page `circuits`: circuits and logic gates.
 
 use super::{Shelf, Soon};
 

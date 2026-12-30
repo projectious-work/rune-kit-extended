@@ -4,12 +4,8 @@
 use rune::{Color, El, FillRule, LineCap, LineJoin, Path, Shape, StrokeStyle, canvas};
 
 use crate::model::drawing::{Dash, Tip};
+use crate::view::tokens::ArrowTip;
 
-/// How long an arrow head is, from its line: a part of its own and this many times the width.
-const HEAD: [f32; 2] = [3.0, 4.0];
-/// How wide it is, and how far its back is notched, as shares of its length.
-const HEAD_WIDE: f32 = 0.75;
-const HEAD_NOTCH: f32 = 0.325;
 /// How far an arrow ends before the point that it leads to.
 const HEAD_APART: f32 = 1.0;
 /// The radius of a dot and of a ring, and half the length of a bar, each and how it grows.
@@ -101,7 +97,8 @@ fn end(
     match tip {
         Tip::Arrow => {
             let points = shortened(&points, HEAD_APART * scale);
-            let long = sized(HEAD);
+            let head = ArrowTip::of(pen.width / scale);
+            let [long, wide, notch] = [head.length, head.breadth, head.notch].map(|v| v * scale);
             let (Some(&tip), Some(&back)) = (points.last(), shortened(&points, long).last()) else {
                 return points;
             };
@@ -114,7 +111,7 @@ fn end(
                     tip[1] - dy * along + dx * side,
                 ]
             };
-            let (half, notch) = (long * HEAD_WIDE / 2.0, long * (1.0 - HEAD_NOTCH));
+            let (half, notch) = (wide / 2.0, long - notch);
             // Its corners are a little round, as those of the lines are.
             let round = pen.width * 0.4;
             let head = vec![

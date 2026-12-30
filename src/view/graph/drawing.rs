@@ -83,7 +83,7 @@ pub struct DrawingState {
     board: Board,
     selected: Option<Id>,
     /// The drawing as last made, with what it was made for.
-    made: RefCell<Option<(Letters, String, Rc<Drawing>)>>,
+    made: RefCell<Option<(Letters, Said, Rc<Drawing>)>>,
 }
 
 impl fmt::Debug for DrawingState {
@@ -95,6 +95,9 @@ impl fmt::Debug for DrawingState {
             .finish_non_exhaustive()
     }
 }
+
+/// The texts that a drawing was made with, and a number as it was written then.
+type Said = (DrawingMessages, String);
 
 /// The least scale at which a drawing opens as a whole.
 const WHOLE: f32 = 0.7;
@@ -152,10 +155,10 @@ impl DrawingState {
         let (letters, written) = (Letters::of(kit), Written::of(kit));
         // What tells one way to write numbers from another.
         let texts = kit.ext::<DrawingMessages>();
-        let locale = format!("{} {}", texts.language(), written.number("-1234567.5"));
-        if let Some((before, language, drawing)) = &*self.made.borrow()
+        let sample = written.number("-1234567.5");
+        if let Some((before, (words, numbers), drawing)) = &*self.made.borrow()
             && *before == letters
-            && *language == locale
+            && (words, numbers) == (&*texts, &sample)
         {
             return Rc::clone(drawing);
         }
@@ -183,8 +186,9 @@ impl DrawingState {
         let mut pen = Sketch::new(&measure, &number, letters.spacing).say(&say);
         self.picture.sketch(&mut pen);
         let drawing = Rc::new(pen.finish());
+        let said = (texts.clone().into_owned(), sample);
         self.made
-            .replace(Some((letters, locale, Rc::clone(&drawing))));
+            .replace(Some((letters, said, Rc::clone(&drawing))));
         drawing
     }
 
@@ -602,3 +606,6 @@ pub(super) fn story_drawing(state: &DrawingState, viewport: [f32; 2], kit: &Kit)
         .size(viewport[0], viewport[1])
         .children(contents(state, &drawing, kit))
 }
+
+#[cfg(test)]
+mod tests;
