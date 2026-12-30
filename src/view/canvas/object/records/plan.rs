@@ -390,8 +390,14 @@ impl<'a> Plan<'a> {
             self.put(Part::Column(column), Layer::Head, area);
         }
         self.fixed = [head, 0.0];
+        // Columns that share the room fill it, whatever rounding makes of their sum.
+        let shared = each >= COLUMN[0];
         self.size = [
-            full.max(view.room[0]),
+            if shared {
+                view.room[0]
+            } else {
+                full.max(view.room[0])
+            },
             (top - sizes.gap + between).max(view.room[1]),
         ];
     }

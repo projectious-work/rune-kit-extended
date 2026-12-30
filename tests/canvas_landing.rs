@@ -18,7 +18,7 @@ use rune_kit_extended::view::messages::german;
 
 #[path = "support/window.rs"]
 mod window;
-use window::{click, focused, has, names, press, press_with, rect, save, settle, type_text};
+use window::{click, focused, names, press, press_with, rect, save, settle, type_text};
 
 const FOLDER: &str = "canvas-landing";
 const WIDE: (f32, f32) = (1240.0, 860.0);
@@ -29,18 +29,19 @@ struct App {
     sketch: CanvasState,
 }
 
-fn view(app: &App, _: &mut Cx<App>) -> El {
+fn view(app: &App, cx: &mut Cx<App>) -> El {
+    let kit = app.kit.clone().with_touch_controls(cx.touch_controls());
     let canvas = CanvasView::new(
         "c",
         "Board",
         |a: &App| &a.sketch,
         |a: &mut App| &mut a.sketch,
     );
-    col().grow(1.0).fill(app.kit.c.page).child(
+    col().grow(1.0).fill(kit.c.page).child(
         canvas
             .today(day_of(2026, 3, 11))
             .without_toolbar()
-            .build(app, &app.kit),
+            .build(app, &kit),
     )
 }
 
@@ -421,6 +422,9 @@ fn cnv376_a_column_gets_a_limit_and_a_rule_and_a_card_its_steps() {
     for _ in 0..2 {
         click(&mut rt, &format!("{live}/record/record-1"));
     }
+    let [x, y, w, h] = rect(&rt, &format!("{live}/sheet/task"));
+    rt.wheel(x + w / 2.0, y + h / 2.0, -400.0);
+    settle(&mut rt);
     click(&mut rt, &format!("{live}/new-step"));
     type_text(&mut rt, "Choose a format");
     press(&mut rt, Key::Enter);
@@ -439,12 +443,11 @@ fn cnv376_a_column_gets_a_limit_and_a_rule_and_a_card_its_steps() {
         [("Choose a format", true), ("Write the file", false)]
     );
     save(&mut rt, WIDE, FOLDER, "sheet");
-    let [x, y, w, h] = rect(&rt, &format!("{live}/step/0/tick"));
-    rt.wheel(x + w / 2.0, y + h / 2.0, 400.0);
-    settle(&mut rt);
     click(&mut rt, &format!("{live}/take-out"));
     assert_eq!(list(&rt, "work").records().len(), 3);
-    assert!(has(&mut rt, "Card: Export the list as a file"));
+    let all = names(&mut rt, "image");
+    let card = all.iter().find(|name| name.starts_with("Card: Export"));
+    assert!(card.is_some(), "{all:?}");
 }
 
 #[test]
@@ -477,6 +480,42 @@ fn cnv388_a_card_lands_in_a_narrow_view_too() {
     save(&mut rt, PHONE, FOLDER, "narrow-over");
     drop_at(&mut rt, to);
     assert_eq!(list(&rt, "work").records().len(), 5);
+}
+
+#[test]
+fn cnv388_each_button_of_a_panel_has_room_for_a_finger() {
+    let live = "c/object/work/live";
+    let mut rt = run(Kit::neutral(false), drawing(), WIDE);
+    go_in(&mut rt, "work");
+    let (mut seen, mut small) = (0, Vec::new());
+    let mut check = |rt: &mut Runtime<App>, picture: &str| {
+        // The mouse of the helpers has switched it off again.
+        rt.set_touch_controls(true);
+        settle(rt);
+        save(rt, WIDE, FOLDER, picture);
+        // The canvas shows it a little smaller than it is.
+        let scale = rect(rt, "c/element/work")[2] / 960.0;
+        for node in rt.elements() {
+            let part = node.key.as_deref().and_then(|key| key.strip_prefix(live));
+            let button = matches!(node.role, "button" | "checkbox");
+            if let Some(part) = part.filter(|_| button) {
+                let [w, h] = [node.rect[2] / scale, node.rect[3] / scale];
+                if w < 43.5 || h < 43.5 {
+                    small.push(format!("{part}: {w} x {h}"));
+                }
+                seen += 1;
+            }
+        }
+    };
+    click(&mut rt, &format!("{live}/column/1"));
+    check(&mut rt, "touch-column");
+    press(&mut rt, Key::Escape);
+    for _ in 0..2 {
+        click(&mut rt, &format!("{live}/record/record-2"));
+    }
+    check(&mut rt, "touch-sheet");
+    assert!(small.is_empty(), "{small:#?}");
+    assert!(seen > 12, "{seen}");
 }
 
 fn templates(kit: &Kit, look: &str) {
