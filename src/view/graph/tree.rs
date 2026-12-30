@@ -96,16 +96,17 @@ impl TreeDiagramState {
     }
 
     /// Lets the hierarchy grow in one direction where the pane is wide, and in another one where it is
-    /// as narrow as a phone. Once the user has moved the drawing, it keeps the direction that shows.
+    /// as narrow as a phone. Once the user has selected something, zoomed or moved the drawing, it keeps
+    /// the direction that shows, until everything is opened or closed or another hierarchy shows.
     pub fn set_directions(&mut self, wide: Direction, narrow: Direction) {
         self.directions = [wide, narrow];
         self.direction.set(wide);
         self.forget();
     }
 
-    /// Takes the direction for the room, as long as nobody has moved the drawing.
+    /// Takes the direction for the room, as long as nobody has used the drawing.
     fn turn_to(&self, viewport: [f32; 2], kit: &Kit) {
-        let direction = self.directions[usize::from(board::narrow(viewport, kit))];
+        let direction = self.directions[usize::from(viewport[0] < pane::phone(kit))];
         if !self.board.touched() && self.direction.replace(direction) != direction {
             self.places.replace(None);
         }

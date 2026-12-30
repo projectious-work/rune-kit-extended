@@ -30,7 +30,7 @@ prevails for them.
   it is opened. Dragging SHALL only move the picture.
 - **TRD-031** The first look at a large hierarchy SHALL begin at its top, in a size that `NED-029` allows.
 - **TRD-032** WHERE the application names a direction of its own for narrow panes, the view SHALL take it on a phone,
-  and SHALL keep the direction that shows once the user has moved the drawing.
+  and SHALL keep the direction that shows once the user has selected something, zoomed or moved the drawing.
 - **TRD-027** WHERE the application draws the cards itself, their names for assistive technology SHALL stay.
 - **TRD-028** The view SHALL show loading, empty and failed data as `NWL-027` says.
 

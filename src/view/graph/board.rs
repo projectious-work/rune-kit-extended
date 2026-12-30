@@ -65,12 +65,11 @@ pub(super) struct Tap {
 /// found by moving and on the overview map. On a phone it is the natural size, so that a finger hits
 /// the buttons.
 pub(super) fn least(viewport: [f32; 2], kit: &Kit) -> f32 {
-    if narrow(viewport, kit) { 1.0 } else { 0.85 }
-}
-
-/// Whether a pane is as narrow as on a phone.
-pub(super) fn narrow(viewport: [f32; 2], kit: &Kit) -> bool {
-    viewport[0] < measures(kit).size.touch * 12.0
+    if viewport[0] < pane::phone(kit) {
+        1.0
+    } else {
+        0.85
+    }
 }
 
 /// How handlers reach the board in the state of the host.
