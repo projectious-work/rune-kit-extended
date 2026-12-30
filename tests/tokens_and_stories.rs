@@ -55,7 +55,7 @@ group!(grid, GridTokens,
 group!(chart, ChartTokens,
     colors: background, axis, grid_line, label, sequential_low, sequential_high, diverging_low, diverging_middle, diverging_high, gain, loss, missing, crosshair, selection, annotation;
     arrays: series;
-    sizes: line_width, marker_size);
+    sizes: guide_width, axis_width, outline_width, line_width, strong_width, marker_size, area_share);
 group!(planning, PlanningTokens,
     colors: working, non_working, label, task, summary, milestone, baseline, open, dependency, today, conflict, preview, pending;
     arrays: ;
@@ -138,7 +138,7 @@ fn tcs001_the_groups_have_the_fields_of_the_catalog() {
         .collect();
     let want: BTreeSet<_> = catalog().iter().map(|c| (c.0, c.1)).collect();
     assert_eq!(have, want);
-    assert_eq!(want.len(), 69);
+    assert_eq!(want.len(), 74);
 }
 
 #[test]

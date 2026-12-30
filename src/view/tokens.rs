@@ -50,7 +50,7 @@ mod viewers;
     feature = "special-inputs",
     feature = "viewers"
 ))]
-pub use chart::ChartTokens;
+pub use chart::{ArrowTip, ChartTokens};
 #[cfg(feature = "chemistry")]
 pub use chemistry::ChemistryTokens;
 #[cfg(feature = "special-inputs")]
