@@ -25,7 +25,7 @@ use phone::{settle, with_text};
 use rune::{Env, FileHandle, Runtime};
 
 /// The pages with a height that shows all of each, and the views on them.
-const PAGES: [(&str, f32, &[&str]); 41] = [
+const PAGES: [(&str, f32, &[&str]); 47] = [
     (
         "charts",
         2400.0,
@@ -142,6 +142,7 @@ const PAGES: [(&str, f32, &[&str]); 41] = [
         &["maps/world", "maps/europe", "maps/districts"],
     ),
     ("formulas", 2300.0, &["formulas/own-export"]),
+    ("proofs", 900.0, &["proofs"]),
     (
         "diagrams",
         2700.0,
@@ -168,6 +169,10 @@ const PAGES: [(&str, f32, &[&str]); 41] = [
     ("capacity", 900.0, &["capacity"]),
     ("portfolio", 900.0, &["portfolio"]),
     ("board", 900.0, &["board"]),
+    ("alignment", 900.0, &["globins"]),
+    ("membrane", 900.0, &["pump"]),
+    ("phylogeny", 900.0, &["descent"]),
+    ("pedigree", 900.0, &["family"]),
     ("appointments", 900.0, &["appointments"]),
     ("bookings", 900.0, &["bookings"]),
     ("roadmap", 900.0, &["planning-roadmap"]),
@@ -175,6 +180,7 @@ const PAGES: [(&str, f32, &[&str]); 41] = [
     ("resources", 900.0, &["planning-resources"]),
     ("exchange", 900.0, &["exchange-plan"]),
     ("sparklines", 700.0, &["sparklines"]),
+    ("chess", 2200.0, &["chess-game", "chess-board"]),
 ];
 
 fn exports(rt: &mut Runtime<Gallery>, key: &str, folder: &str) {

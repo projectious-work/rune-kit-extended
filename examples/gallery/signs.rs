@@ -153,6 +153,9 @@ signs! {
     /// The sign of a root over an x.
     FORMULA "formula"
         "M1.8 8.8L3.4 8L6 13.5L8.6 2.8H14.2M9.6 7.2L13.4 12M13.4 7.2L9.6 12"
+    /// Four corners and the arrows between them.
+    SQUARE "square"
+        "M4.5 3H11.5M9.8 1.5L11.5 3L9.8 4.5M4.5 13H11.5M9.8 11.5L11.5 13L9.8 14.5M3 5V11M13 5V11"
     /// Two wires with a gate and a controlled NOT.
     QUANTUM "quantum"
         "M1 4.5H2.5M7.5 4.5H15M1 11.5H15M2.5 2H7.5V7H2.5ZM11.5 4.5V14M11.5 14A2.5 2.5 0 1 0 11.5 9A2.5 2.5 0 1 0 11.5 14Z"
@@ -207,7 +210,22 @@ signs! {
     /// A bell.
     BELL "bell"
         "M4 11V7.5A4 4 0 0 1 12 7.5V11L13 12.5H3L4 11M6.7 14H9.3"
+    /// A pawn of chess.
+    PAWN "pawn"
+        "M8 7A2.4 2.4 0 1 0 8 2.2A2.4 2.4 0 1 0 8 7ZM5.5 7H10.5M6.8 7C6.8 9 6 10.4 4.8 11.4H11.2C10 10.4 9.2 9 9.2 7M3.8 11.4H12.2V13.8H3.8Z"
     /// A flag.
     FLAG "flag"
         "M4 14V2.5M4 3H12L10 6L12 9H4"
+    /// Lines below each other with gaps.
+    SEQUENCES "sequences"
+        "M2 4H6M8.5 4H14M2 8H9M11.5 8H14M2 12H4M6.5 12H14"
+    /// A chain that winds through a band.
+    MEMBRANE "membrane"
+        "M1.5 5.5H14.5M1.5 10.5H14.5M4 13.5V4A2 2 0 0 1 8 4V12A2 2 0 0 0 12 12V2.5"
+    /// A tree that lies on its side.
+    DESCENT "descent"
+        "M1.5 9H5M5 5V13M5 13H14M5 5H9M9 2.5V7.5M9 2.5H14M9 7.5H14"
+    /// A square and a circle with a child.
+    FAMILY "family"
+        "M2 2.5H6V6.5H2ZM10 4.5A2 2 0 1 0 14 4.5A2 2 0 1 0 10 4.5M6 4.5H10M8 4.5V9.5M6 9.5H10V13.5H6Z"
 }

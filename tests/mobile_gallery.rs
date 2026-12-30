@@ -101,6 +101,7 @@ fn drawings(page: Page) -> &'static [&'static str] {
         Page::Topology => &["topology/pane"],
         Page::NodeEditor => &["editor/pane"],
         Page::Machines => &["machine-words/pane"],
+        Page::Proofs => &["proof-pullback/pane"],
         Page::Syntax => &["syntax-diagrams/pane"],
         Page::MindMaps => &["mind-maps/pane"],
         Page::Entities => &["entities/pane"],
@@ -252,6 +253,7 @@ fn content(page: Page) -> Option<Result<&'static str, &'static str>> {
         Page::Topology => Ok("topology/pane"),
         Page::NodeEditor => Ok("editor/pane"),
         Page::Machines => Ok("machine-words/pane"),
+        Page::Proofs => Ok("proof-pullback/pane"),
         Page::Syntax => Ok("syntax-diagrams/pane"),
         Page::MindMaps => Ok("mind-maps/pane"),
         Page::Entities => Ok("entities/pane"),
@@ -271,6 +273,10 @@ fn content(page: Page) -> Option<Result<&'static str, &'static str>> {
         Page::Planning => Ok("gantt/head"),
         Page::Capacity => Ok("capacity/grid"),
         Page::Portfolio => Ok("portfolio/scroll"),
+        Page::Alignment => Ok("globins/pane"),
+        Page::Membrane => Ok("pump/pane"),
+        Page::Phylogeny => Ok("descent/pane"),
+        Page::Pedigree => Ok("family/pane"),
         Page::Exchange => Ok("exchange-plan/head"),
         Page::Appointments => Err("the choice of the time zone and of the dates is its subject"),
         Page::Start
@@ -298,6 +304,7 @@ fn content(page: Page) -> Option<Result<&'static str, &'static str>> {
         | Page::Directions
         | Page::Maps
         | Page::Formulas
+        | Page::Chess
         | Page::Compare
         | Page::Trends
         | Page::Export

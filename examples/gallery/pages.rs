@@ -109,6 +109,18 @@ pub enum Page {
     Portfolio,
     /// Formulas in the notation of TeX.
     Formulas,
+    /// Sequences below each other.
+    Alignment,
+    /// A protein that crosses a membrane.
+    Membrane,
+    /// A tree of descent.
+    Phylogeny,
+    /// A family over generations.
+    Pedigree,
+    /// Chess diagrams and games.
+    Chess,
+    /// Commutative diagrams and proof trees.
+    Proofs,
     /// Quantum circuits: wires, gates and measurements.
     Quantum,
     /// Panels in tabs that the user arranges.
@@ -406,7 +418,16 @@ const GROUPS: [Group; 10] = [
     Group {
         id: "notation",
         title: "Notation",
-        pages: &[Page::Formulas, Page::Quantum],
+        pages: &[
+            Page::Formulas,
+            Page::Alignment,
+            Page::Membrane,
+            Page::Phylogeny,
+            Page::Pedigree,
+            Page::Chess,
+            Page::Proofs,
+            Page::Quantum,
+        ],
     },
 ];
 
@@ -475,6 +496,12 @@ impl Page {
             Page::Bookings => about("bookings", "Bookings", &signs::DOOR, "Who and which room is taken when, without two bookings at once."),
             Page::Portfolio => about("portfolio", "Portfolio", &signs::CASE, "Three projects on one time axis, their scenarios side by side and the people that they share."),
             Page::Formulas => about("formulas", "Formulas", &signs::FORMULA, "Mathematics in the notation of TeX, on its own and within a text."),
+            Page::Alignment => about("alignment", "Alignment", &signs::SEQUENCES, "Sequences of proteins or genes below each other, shaded by what they share."),
+            Page::Membrane => about("membrane", "Membrane protein", &signs::MEMBRANE, "The chain of a protein through a membrane, and each helix from above."),
+            Page::Phylogeny => about("phylogeny", "Phylogeny", &signs::DESCENT, "Who descends from whom, and how long ago."),
+            Page::Pedigree => about("pedigree", "Pedigree", &signs::FAMILY, "A family over generations and who has a condition."),
+            Page::Chess => about("chess", "Chess", &signs::PAWN, "A game to read move by move, a board to play on, and diagrams as books print them."),
+            Page::Proofs => about("proofs", "Diagrams and proofs", &signs::SQUARE, "Commutative diagrams with formulas on their arrows, and proofs as trees."),
             Page::Quantum => about("quantum-circuits", "Quantum circuits", &signs::QUANTUM, "Qubits, the gates that act on them, and what a measurement does."),
             Page::Pivot => about("pivot", "Pivot table", &signs::PIVOT, "5,000 orders totalled by the fields that you put on rows and columns."),
             Page::Phones => about("phone-layouts", "Phone layouts", &super::phones::PHONE, "An application, a table, a dashboard and a toolbar as wide as a phone."),
@@ -620,6 +647,12 @@ impl Page {
             Page::Bookings => "Rooms and people booked by the hour; a time that is taken is refused.",
             Page::Portfolio => "Compares projects, their scenarios and the resources that they share.",
             Page::Formulas => "Formulas from TeX as sharp outlines, on the line of the text, with the words that a voice reads.",
+            Page::Alignment => "Globins with their consensus and a logo, a search for a motif and three ways to color.",
+            Page::Membrane => "The light-driven pump of an archaeon, whose helices turn into wheels.",
+            Page::Phylogeny => "The primates, angular or round, with branches that close, and a tree with thousands of tips.",
+            Page::Pedigree => "Four generations with twins, carriers and related parents.",
+            Page::Chess => "Diagrams and moves as LaTeX sets them, and a board that knows the rules, reads and writes PGN and FEN.",
+            Page::Proofs => "Arrows between objects and proof trees that arrange themselves, with formulas as labels.",
             Page::Quantum => "Quantum circuits whose steps find their own columns, with controls, results, frames and formulas.",
             Page::JsonTree => "A tree of JSON that keeps every number as it was written and draws only the rows in view.",
             Page::Images => "A carousel that takes touch and keys, and a line between two pictures.",
@@ -660,6 +693,10 @@ impl Page {
                 | Page::Appointments
                 | Page::Bookings
                 | Page::Portfolio
+                | Page::Alignment
+                | Page::Membrane
+                | Page::Phylogeny
+                | Page::Pedigree
                 | Page::Pivot
                 | Page::ChartBuilder
                 | Page::Print
@@ -693,6 +730,7 @@ impl Page {
                 | Page::Entities
                 | Page::Circuits
                 | Page::Geometry
+                | Page::Proofs
                 | Page::Quantum
         )
     }

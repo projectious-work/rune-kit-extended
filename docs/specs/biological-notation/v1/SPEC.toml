@@ -1,0 +1,44 @@
+slug = "biological-notation"
+kind = "feature"
+version = 1
+status = "draft"
+basis = ["rune-kit-extended-architecture@v7"]
+roadmap = ["F-134"]
+
+[answers]
+figures = false
+options = true
+plan = false
+concept = true
+incident = false
+running = true
+architecture = "The notations are one more component inside the library."
+module = "Two new modules hold the data and the view; both are named in the architecture."
+network = "The library opens no connection and reads no file; the application passes the text on."
+data = "Nothing is stored; all data stay in the memory of the application."
+process = "The user only looks, reads, searches and chooses."
+messages = "Only the application and the component talk to each other."
+code = false
+breaking = "New and optional; existing applications change nothing."
+costs = false
+
+[[view]]
+kind = "screen"
+title = "Six globins below each other"
+caption = "What all share is dark, what most share is grey; the logo above says how much each column tells."
+alt = "Six rows of letters with names at the left and numbers at the right, in blocks of 60 columns. Columns with the same letter in all rows are dark. Above each block stands a logo of colored letters, below it the consensus."
+file = "design/alignment.png"
+
+[[view]]
+kind = "screen"
+title = "The descent of the primates"
+caption = "Branches are as long as the time between two splits. Each dot opens, closes and says who stands below."
+alt = "A tree that grows from left to right, from one root to eighteen species with their Latin names, and a bar that stands for ten million years."
+file = "design/phylogeny.png"
+
+[[view]]
+kind = "screen"
+title = "Four generations of a made-up family"
+caption = "The usual signs: squares, circles, filled for a condition, a dot for carriers."
+alt = "Couples joined by lines, children below them, Roman numbers for the generations. Two cousins are joined by a double line. An arrow points to the person with whom the study began."
+file = "design/pedigree.png"
