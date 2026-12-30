@@ -7,7 +7,7 @@ use super::pages::Page;
 use super::{
     Gallery, access, algorithms, approval, charts, chemistry, chess, compare, delivery, diagrams,
     entries, export, formulas, inputs, inspector, live_demo, maps, motion, overview, patterns,
-    shares, special, statistics, trends, versions, video_view, viewers,
+    shares, special, spreadsheet, statistics, trends, versions, video_view, viewers,
 };
 
 /// One example of a page.
@@ -177,6 +177,40 @@ const COMPARE: &[Example] = &[
     example("bubbles", "Bubbles", compare::chart::<3>),
     example("days", "Calendar heatmap", compare::calendar),
 ];
+const SPREADSHEET: &[Example] = &[
+    example(
+        "visitors",
+        "Bars in three directions",
+        spreadsheet::chart::<0>,
+    ),
+    example(
+        "climate",
+        "Bars and a line with two axes",
+        spreadsheet::chart::<1>,
+    ),
+    example("stock", "Stacked areas and bars", spreadsheet::chart::<2>),
+    example("energy", "Stacked lines", spreadsheet::chart::<3>),
+    example("river", "Smooth line", spreadsheet::chart::<4>),
+    example("curves", "Trends of five kinds", spreadsheet::chart::<5>),
+    example("closing-prices", "High, low and close", spreadsheet::prices),
+];
+const PIES: &[Example] = &[
+    example("garden", "Pie", spreadsheet::special::<0>),
+    example("pulled", "A part pulled out", spreadsheet::special::<1>),
+    example("rings", "Several rings", spreadsheet::special::<2>),
+    example(
+        "small-parts",
+        "Small parts beside",
+        spreadsheet::special::<3>,
+    ),
+    example("profiles", "Radar with lines", spreadsheet::special::<4>),
+    example("contour-lines", "Contour lines", spreadsheet::special::<5>),
+    example(
+        "throws",
+        "Smooth curves through points",
+        spreadsheet::special::<6>,
+    ),
+];
 const TRENDS: &[Example] = &[
     example("forecast", "Forecast", trends::chart::<0>),
     example("against-plan", "Plan and result", trends::chart::<1>),
@@ -268,6 +302,8 @@ pub fn examples(page: Page) -> &'static [Example] {
         Page::Chemistry => CHEMISTRY,
         Page::Compare => COMPARE,
         Page::Trends => TRENDS,
+        Page::Spreadsheet => SPREADSHEET,
+        Page::Pies => PIES,
         Page::Diagrams => DIAGRAMS,
         Page::Images => IMAGES,
         Page::Overview => OVERVIEW,

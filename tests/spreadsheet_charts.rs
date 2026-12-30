@@ -7,6 +7,7 @@
 
 use std::path::Path;
 
+use rune_kit_extended::model::base::Id;
 use rune_kit_extended::model::chart::{ChartSpec, FinancialSpec, PieRest, SpecialSpec, Stacking};
 use rune_kit_extended::rune::render::cpu_boot::{CpuPainter, Scene, Target};
 use rune_kit_extended::rune::{Cx, El, Env, Key, KeyEvent, Mods, Runtime, col};
@@ -225,4 +226,139 @@ fn pictures_in_dark() {
 #[test]
 fn pictures_at_the_width_of_a_phone() {
     pictures("narrow", (360, 420), false);
+}
+
+/// Focuses the plot and opens the table.
+fn table(rt: &mut Runtime<App>) -> String {
+    rt.click("chart/plot");
+    settle(rt);
+    press(rt, Key::Text("t".into()));
+    tree(rt)
+}
+
+fn cells(tree: &str) -> Vec<String> {
+    fn collect(node: &serde_json::Value, found: &mut Vec<String>) {
+        let role = node["role"].as_str().unwrap_or_default();
+        if role.contains("cell") || role.contains("header") {
+            found.push(node["name"].as_str().unwrap_or_default().to_owned());
+        }
+        for child in node["children"].as_array().into_iter().flatten() {
+            collect(child, found);
+        }
+    }
+    let mut found = Vec::new();
+    collect(&serde_json::from_str(tree).unwrap(), &mut found);
+    found
+}
+
+const SIZE: [f32; 2] = [720.0, 420.0];
+
+#[test]
+fn every_kind_has_a_table_and_is_read_by_keyboard() {
+    for (name, shown) in samples() {
+        let mut rt = run(shown, SIZE, false);
+        rt.click("chart/plot");
+        settle(&mut rt);
+        press(&mut rt, Key::Escape);
+        let before = tree(&mut rt);
+        press(&mut rt, Key::Right);
+        press(&mut rt, Key::Right);
+        assert_ne!(tree(&mut rt), before, "{name}: the arrow keys say nothing");
+        press(&mut rt, Key::Escape);
+        press(&mut rt, Key::Text("t".into()));
+        let cells = cells(&tree(&mut rt));
+        assert!(cells.len() > 8, "{name}: {cells:?}");
+        assert!(
+            cells.iter().all(|c| !c.contains("NaN")),
+            "{name}: {cells:?}"
+        );
+    }
+}
+
+#[test]
+fn bars_grow_in_three_directions() {
+    let ways = [
+        (Toward::Up, false, false),
+        (Toward::Right, true, false),
+        (Toward::Left, true, true),
+    ];
+    for (toward, horizontal, leftward) in ways {
+        let mut rt = run(data::visitors(toward, Stacking::None), SIZE, false);
+        let spec = core(&rt.state).spec().clone();
+        assert_eq!(
+            (spec.is_horizontal(), spec.is_leftward()),
+            (horizontal, leftward)
+        );
+        // The pointer beside the root of the first bar reads it, wherever the root is.
+        let [x, y, wide, high] = rt.presented("chart/plot").unwrap().0;
+        let at = match toward {
+            Toward::Up => (0.14, 0.75),
+            Toward::Right => (0.35, 0.08),
+            Toward::Left => (0.65, 0.08),
+        };
+        rt.pointer_move(x + wide * at.0, y + high * at.1);
+        settle(&mut rt);
+        let read = tree(&mut rt);
+        assert!(
+            read.contains("Paintings") && read.contains("48"),
+            "{toward:?}: {read}"
+        );
+    }
+}
+
+#[test]
+fn the_second_axis_keeps_the_numbers_of_its_values() {
+    let mut rt = run(data::climate(), SIZE, false);
+    assert!(tree(&mut rt).contains("Temperature in"));
+    let cells = cells(&table(&mut rt));
+    // The value as given, not as the first axis would have it.
+    assert!(cells.iter().any(|c| c == "20.3"), "{cells:?}");
+    assert!(cells.iter().any(|c| c == "83"), "{cells:?}");
+}
+
+#[test]
+fn stacked_lines_keep_the_value_of_each() {
+    let mut rt = run(data::energy(Stacking::Values), SIZE, false);
+    let cells = cells(&table(&mut rt));
+    for value in ["41", "6", "12"] {
+        assert!(cells.iter().any(|c| c == value), "{value}: {cells:?}");
+    }
+    assert!(!cells.iter().any(|c| c == "59"), "{cells:?}");
+}
+
+#[test]
+fn a_pie_says_the_share_of_a_part_that_stands_beside_it() {
+    let mut rt = run(data::languages(PieRest::Bar).unwrap(), SIZE, false);
+    rt.click("chart/plot");
+    settle(&mut rt);
+    press(&mut rt, Key::Escape);
+    for _ in 0..7 {
+        press(&mut rt, Key::Right);
+    }
+    let read = tree(&mut rt);
+    assert!(read.contains("Danish"), "{read}");
+    assert!(read.contains("1.4"), "{read}");
+}
+
+#[test]
+fn prices_without_an_opening_say_none() {
+    let mut rt = run(data::prices(false), SIZE, false);
+    let cells = cells(&table(&mut rt));
+    assert!(cells.iter().any(|c| c == "Close"), "{cells:?}");
+    assert!(
+        !cells.iter().any(|c| c == "Open" || c == "Volume"),
+        "{cells:?}"
+    );
+}
+
+#[test]
+fn a_press_hides_a_series_of_stacked_lines() {
+    let mut rt = run(data::energy(Stacking::Shares), SIZE, false);
+    let key = "chart/legend/Sun";
+    assert!(rt.presented(key).is_some());
+    rt.click(key);
+    settle(&mut rt);
+    assert!(!core(&rt.state).is_shown(&Id::new("Sun")));
+    settle(&mut rt);
+    assert!(core(&rt.state).is_shown(&Id::new("Wind")));
 }

@@ -17,6 +17,8 @@ use crate::view::tokens::{caption, measures};
 /// From this width on the choices stand beside the chart, in a column of this width.
 const BESIDE: f32 = 600.0;
 const COLUMN: f32 = 200.0;
+/// The room of one choice in it, rather more than less.
+const CHOICE: f32 = 76.0;
 /// The least width of a choice above the chart.
 const LEAST: f32 = 150.0;
 /// The least height of the chart below the choices.
@@ -141,13 +143,17 @@ impl<S: 'static> ChartBuilder<S> {
             })
             .collect();
         let place = if wide {
+            let column = col().w(COLUMN).self_stretch().min_h(0.0);
             // Kinds with many columns can have more choices than the chart is high.
-            col()
-                .w(COLUMN)
-                .self_stretch()
-                .min_h(0.0)
-                .scroll(ScrollSpec::default())
-                .scroll_edge_fade(space.group)
+            if state.size[1] > 0.0 && shown.len() as f32 * CHOICE > state.size[1] {
+                // Room for the ring around the choice that has the keyboard.
+                column
+                    .padding(space.control)
+                    .scroll(ScrollSpec::default())
+                    .scroll_edge_fade(space.group)
+            } else {
+                column
+            }
         } else {
             row().self_stretch().flex_wrap()
         };

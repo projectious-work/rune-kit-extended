@@ -70,6 +70,7 @@ mod shell;
 mod signs;
 mod space;
 mod special;
+mod spreadsheet;
 mod stage;
 mod standard;
 #[path = "../standard_components/mod.rs"]
@@ -212,6 +213,7 @@ pub struct Gallery {
     chess: Option<chess::Chess>,
     chemistry: Option<Box<chemistry::Chemistry>>,
     compare: Option<Box<compare::Compare>>,
+    spreadsheet: Option<Box<spreadsheet::Spreadsheet>>,
     trends: Option<Box<trends::Trends>>,
     inputs: inputs::Inputs,
     entries: entries::Entries,
@@ -314,6 +316,7 @@ impl Gallery {
             chess: chess::Chess::new(),
             chemistry: chemistry::Chemistry::new().map(Box::new),
             compare: compare::Compare::new().map(Box::new),
+            spreadsheet: spreadsheet::Spreadsheet::new().map(Box::new),
             trends: trends::Trends::new().map(Box::new),
             inputs: inputs::Inputs::new(),
             entries: entries::Entries::new(),

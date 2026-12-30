@@ -83,6 +83,10 @@ pub enum Page {
     Compare,
     /// Forecasts, trends, notes and charts with one zoom.
     Trends,
+    /// The kinds of bars, lines and prices that spreadsheets have.
+    Spreadsheet,
+    /// Full circles, rings, profiles and contour lines.
+    Pies,
     /// The plan of a project as a Gantt chart.
     Planning,
     /// The same project as a roadmap.
@@ -386,6 +390,8 @@ const GROUPS: [Group; 10] = [
             Page::Maps,
             Page::Compare,
             Page::Trends,
+            Page::Spreadsheet,
+            Page::Pies,
         ],
     },
     Group {
@@ -521,6 +527,8 @@ impl Page {
             Page::Chemistry => about("chemistry", "Chemistry", &signs::FLASK, "Formulas, reactions and structures as textbooks print them."),
             Page::Compare => about("compare", "Comparisons", &signs::BARS, "Parts, rankings, changes and days side by side."),
             Page::Trends => about("trends", "Trends and forecasts", &signs::TREND, "Ranges, differences, trends and notes on a course over time."),
+            Page::Spreadsheet => about("spreadsheet", "Bars and lines", &signs::BARS_TWO_WAYS, "Bars in three directions, two axes, stacked and smooth lines, trends and prices."),
+            Page::Pies => about("pies", "Pies and rings", &signs::PIE, "Full circles, several rings, small parts beside, profiles and contour lines."),
             Page::Docking => about("docking", "Docking", &shell::INSPECTOR, "Panels in tabs to split, stack, float and move to windows of their own."),
             Page::Ribbon => about("ribbon", "Ribbon", &signs::RIBBON, "Commands in tabs and groups that get smaller when room is short."),
             Page::Notifications => about("notifications", "Notifications", &signs::BELL, "Messages to read later, by day, with a bell that counts the new ones."),
@@ -641,6 +649,8 @@ impl Page {
             Page::Chemistry => "Reads formulas as LaTeX writes them and draws molecules from a line of text, in the font and colors of the application.",
             Page::Compare => "Stacked and horizontal bars, connected points, bubbles, a donut, a slope chart and a calendar heatmap.",
             Page::Trends => "Ranges, differences, trends and error bars, an overview, notes, one zoom for several charts and an index chart.",
+            Page::Spreadsheet => "Every kind of bar and line that a spreadsheet can draw: to the right and to the left, two marks with two axes, lines on each other or without corners, and five kinds of trends.",
+            Page::Pies => "The circles of spreadsheets, also with small parts beside them, and profiles and contours as lines alone. Three-dimensional kinds are left out, because their depth hides values.",
             Page::Board => "A board of cards with limits, moved by pointer, keys or buttons, where the host decides each move.",
             Page::Export => "Files from tables and charts. The other charts, maps, plans and networks have a button for them too.",
             Page::Print => "Pages for reports, long tables and plans, with a preview and a PDF file.",
