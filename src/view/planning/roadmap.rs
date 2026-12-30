@@ -230,7 +230,7 @@ fn buttons<S: 'static>(link: &Ties<S>, state: &RoadmapState, kit: &Kit, live: bo
     // Half of what is shown, so that a part of it stays.
     let page = move |s: &mut S, by: i8, tx: &mut Tx| pan(&paged, s, 0.5 * f64::from(by), tx);
     vec![
-        choice(kit, &messages.plan_toolbar, key, &labels, chosen, pick),
+        choice(kit, &messages.gantt_zoom, key, &labels, chosen, pick),
         way(kit, key, live, page, today),
     ]
 }

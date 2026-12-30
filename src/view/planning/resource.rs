@@ -294,7 +294,7 @@ fn buttons<S: 'static>(link: &Ties<S>, state: &ResourceState, kit: &Kit, live: b
         pan(&paged, s, i64::from(by) * columns, tx);
     };
     vec![
-        choice(kit, &messages.plan_toolbar, key, &labels, chosen, pick),
+        choice(kit, &messages.gantt_zoom, key, &labels, chosen, pick),
         way(kit, key, live, page, today),
     ]
 }

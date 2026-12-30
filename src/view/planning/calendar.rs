@@ -217,7 +217,7 @@ fn buttons<S: 'static>(link: &Ties<S>, state: &CalendarState, kit: &Kit, live: b
         move |s: &mut S, tx: &mut Tx| move_to(&link, s, today.day_number(), tx)
     });
     let mut out = vec![
-        choice(kit, &messages.plan_toolbar, key, &labels, chosen, pick),
+        choice(kit, &messages.gantt_zoom, key, &labels, chosen, pick),
         way(
             kit,
             key,

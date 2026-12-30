@@ -10,6 +10,8 @@ texts! {
     PortfolioMessages {
         /// The name of the line of buttons.
         toolbar: "Portfolio",
+        /// The name of the choice between projects, scenarios and shared capacity.
+        mode: "View",
         /// The button that shows the projects on a common time axis.
         projects: "Projects",
         /// The button that compares the scenarios.

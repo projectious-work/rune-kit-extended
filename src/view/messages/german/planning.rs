@@ -40,6 +40,7 @@ german_texts! {
 german_texts! {
     PortfolioMessages {
         toolbar: "Projektübersicht",
+        mode: "Ansicht",
         projects: "Projekte",
         scenarios: "Szenarien",
         scenario: "Szenario: {name}",

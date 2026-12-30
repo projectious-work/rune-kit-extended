@@ -263,16 +263,9 @@ impl<S: 'static> PortfolioView<S> {
             set_mode(&picked, s, MODES[at], tx);
         });
         let modes = if narrow {
-            wide_choice(
-                kit,
-                &texts.toolbar,
-                key,
-                &labels,
-                chosen,
-                (state.wide, pick),
-            )
+            wide_choice(kit, &texts.mode, key, &labels, chosen, (state.wide, pick))
         } else {
-            choice(kit, &texts.toolbar, key, &labels, chosen, pick)
+            choice(kit, &texts.mode, key, &labels, chosen, pick)
         };
         let (get, get_mut) = (self.link.get, self.link.get_mut);
         let mut tools = FoldedToolbar::new(
