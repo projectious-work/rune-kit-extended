@@ -73,7 +73,7 @@ $$
 ";
 
 #[test]
-fn ble032_formulas_are_set_where_nobody_writes() {
+fn ble082_formulas_are_set_where_nobody_writes() {
     let mut rt = run(TEXT, SIZE, false);
     save(&mut rt, "formulas", "editor-light.png", SIZE);
     assert_eq!(markdown(&rt), TEXT);
@@ -96,7 +96,7 @@ fn ble032_formulas_are_set_where_nobody_writes() {
 }
 
 #[test]
-fn ble032_the_keys_go_through_a_formula() {
+fn ble082_the_keys_go_through_a_formula() {
     let mut rt = run("one\n\n$$\nx^2\n$$\n\ntwo $y$", SIZE, false);
     let first = key(&rt, 0);
     click(&mut rt, &first);
@@ -115,7 +115,7 @@ fn ble032_the_keys_go_through_a_formula() {
 }
 
 #[test]
-fn ble033_two_dollar_signs_and_enter_begin_a_formula() {
+fn ble083_two_dollar_signs_and_enter_begin_a_formula() {
     let mut rt = run("", SIZE, false);
     let first = key(&rt, 0);
     click(&mut rt, &first);

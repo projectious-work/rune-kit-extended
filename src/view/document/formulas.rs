@@ -1,4 +1,4 @@
-//! The formulas of a document: `$…$`, `$$…$$` and fences of `math` (`document-viewer@v3`).
+//! The formulas of a document: `$…$`, `$$…$$` and fences of `math` (`document-viewer@v4`).
 //!
 //! Rune's reader finds them and keeps their source as it was written (`RKA-042`), so `$5 to $10`
 //! stays text here exactly where it does there. This module sets them and says where they stand.

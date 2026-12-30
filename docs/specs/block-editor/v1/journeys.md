@@ -27,6 +27,12 @@
 1. Too large documents are refused, a letter above the limit is taken back, and long signs, joined letters, names and
    cells are drawn (`BLE-050`, `BLE-051`).
 
+## BJ6 Write formulas
+
+1. The user writes `$a^2$` in a sentence and leaves the block: the formula is set. Coming back shows the source (`BLE-080`, `BLE-082`).
+2. `$$` and Enter begin a formula of its own; the set formula follows each letter, and a mistake is named (`BLE-081` to `BLE-083`).
+3. The document is saved and read again: every formula is there, and `$5` is still an amount (`BLE-080`).
+
 ## Verification
 
 | Requirements | Method | Proof |
@@ -43,4 +49,5 @@
 | `BLE-060`, `BLE-062` | test | Distances and heights of the controls, pictures in light, dark and narrow |
 | `BLE-061`, `BLE-063` | test | BJ1 to BJ3 with keys, reading without a handler |
 | `BLE-060` to `BLE-063` | demonstration | The page `block-editor` of the gallery |
+| `BLE-080` to `BLE-083` | test | BJ6; 20,000 random texts with formulas, written and read again (`tests/formula_blocks.rs`, `tests/formula_editor.rs`) |
 | `BLE-070` | test | Debug output of state and events |

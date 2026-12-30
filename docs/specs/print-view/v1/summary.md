@@ -11,6 +11,7 @@ the application sends them to a printer or saves them as a PDF file.
 |---|---|---|
 | Printing | Not possible | Pages with headings, texts, lists, tables, plans and pictures |
 | Long tables | Shown on the screen | The titles stand on every page; wide tables go on beside themselves |
+| Formulas | Not possible | In a line or on a line of their own, as in a printed paper |
 | PDF | Not possible | One file from all pages |
 
 ## What it looks like
@@ -30,7 +31,7 @@ the application sends them to a printer or saves them as a PDF file.
 
 ## Terms and idea explained
 
-- **Part:** a heading, a text, a list, a table, a plan or a picture. A document is a row of parts.
+- **Part:** a heading, a text, a list, a table, a plan, a formula or a picture. A document is a row of parts.
 
 Example: Ada prints the plan of a hall. It takes the width of an A4 page. She chooses Landscape, sees that the bars have
 more room, and prints.

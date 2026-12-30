@@ -293,6 +293,7 @@ fn content(page: Page) -> Option<Result<&'static str, &'static str>> {
         | Page::Plot
         | Page::Video
         | Page::Standard(_)
+        | Page::Formulas
         | Page::Planned(_) => return None,
     })
 }
