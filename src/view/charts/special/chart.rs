@@ -6,11 +6,13 @@ use rune::{El, Tx, col, el, row, text};
 use rune_kit::{Kit, SegmentedControl};
 
 use super::input::{Link, inside_text, name, values};
+use super::kind::Probe;
 use super::legend::legend;
-use super::sheet::{Caption, Inks, Paint, Picture, Voice};
+use super::sheet::{Axes, Caption, Inks, Paint, Picture, Voice};
 use super::state::{SpecialEvent, SpecialState};
+use super::zoom::ZOOM;
 use crate::model::base::Loadable;
-use crate::model::plot::StrokePattern;
+use crate::model::plot::{MarkerShape, PlotInput, StrokePattern};
 use crate::view::charts::chart::{AXIS_TITLES, LEGEND, TITLE, TOOLBAR};
 use crate::view::charts::head::{Bar, Tool, head, tool};
 use crate::view::charts::parts::{beside, button, button_width, card, titled};
@@ -18,7 +20,7 @@ use crate::view::charts::table::{data_row, frame, header_row};
 use crate::view::charts::texts::Texts;
 use crate::view::messages::SpecialMessages;
 use crate::view::patterns::loadable;
-use crate::view::render::{Figure, clipped, figures, kept_figures, measure, pointed};
+use crate::view::render::{Figure, clipped, figures, kept_figures, measure, plane, pointed};
 use crate::view::tokens::{ChartTokens, caption, measures, segments};
 
 /// The most that one text widens the columns.
@@ -27,7 +29,7 @@ const WIDEST: f32 = 220.0;
 const MEASURED: usize = 40;
 
 /// A gauge, bullet, funnel, radar, distribution, Marimekko, horizon, record, field, hexagon, polar,
-/// ternary or Smith chart of the host's [`SpecialState`], with legend, readout, table and keyboard.
+/// ternary, Smith, dumbbell, event, XY or flow chart of the host's [`SpecialState`], with legend, readout, table and keyboard.
 ///
 /// It takes the size its parent gives it, so that parent needs a height.
 ///
@@ -195,6 +197,18 @@ impl<S: 'static> SpecialChart<S> {
             move |s: &mut S, tx| link.toggle_table(s, tx),
         );
         let mut bar = Bar::new(vec![table]);
+        if state.kind().home().is_some() {
+            let get_mut = Rc::clone(&self.link.get_mut);
+            bar = bar.folding(
+                self.zooms(state, kit, live),
+                state.tools,
+                live,
+                move |s: &mut S| {
+                    let state = get_mut(s);
+                    state.tools = !state.tools;
+                },
+            );
+        }
         if shapes.len() > 1 && !state.shows_table() {
             let key = format!("{}/shape", state.key);
             let link = self.link.clone();
@@ -215,6 +229,27 @@ impl<S: 'static> SpecialChart<S> {
             bar = bar.choice(choice.build(&segments(kit)), wide);
         }
         bar
+    }
+
+    /// The buttons that zoom the plane.
+    fn zooms(&self, state: &SpecialState, kit: &Kit, live: bool) -> Vec<El> {
+        let table = state.shows_table();
+        let button = |of: Tool, press: fn(&Link<S>, &mut S, &mut Tx)| {
+            let link = self.link.clone();
+            tool(
+                kit,
+                &state.key,
+                of,
+                [live, table],
+                None,
+                move |s: &mut S, tx| press(&link, s, tx),
+            )
+        };
+        vec![
+            button(Tool::ZoomIn, |l, s, tx| l.zoom(s, None, ZOOM, tx)),
+            button(Tool::ZoomOut, |l, s, tx| l.zoom(s, None, 1.0 / ZOOM, tx)),
+            button(Tool::All, |l, s, tx| l.show_all(s, tx)),
+        ]
     }
 
     /// How many records are inside the ranges, and the button that takes them away.
@@ -282,12 +317,21 @@ impl<S: 'static> SpecialChart<S> {
         let picture = state.picture(kit);
         let shown = match state.pointer {
             // While a range is drawn, the readout would cover it.
-            _ if state.pull.is_some() => None,
+            _ if state.pull.is_some() || state.grip.is_some_and(|g| g.moved) => None,
             Some(at) => state.item_under(at),
             None => state.current,
         };
-        let mut children = vec![self.surface(state, &picture, shown, kit, live)];
+        // Between the items a chart may still have something to say, such as a function's value.
+        let probe = state
+            .pointer
+            .filter(|_| shown.is_none() && state.grip.is_none());
+        let probe = probe
+            .zip(picture.plot)
+            .and_then(|(at, axes)| state.kind().probe(&state.look(&texts), &axes, at));
+        let read = (shown, probe.as_ref());
+        let mut children = vec![self.surface(state, &picture, read, kit, live)];
         if self.tooltip {
+            children.extend(probe.map(|p| probed(state, p, kit)));
             children.extend(shown.map(|at| readout(state, &picture, at, kit, &texts)));
         }
         clipped(place, 0.0).children(children)
@@ -297,7 +341,7 @@ impl<S: 'static> SpecialChart<S> {
         &self,
         state: &SpecialState,
         picture: &Rc<Picture>,
-        shown: Option<usize>,
+        (shown, probe): (Option<usize>, Option<&Probe>),
         kit: &Kit,
         live: bool,
     ) -> El {
@@ -313,9 +357,13 @@ impl<S: 'static> SpecialChart<S> {
         if live {
             let texts = Texts::<SpecialMessages>::of(kit);
             let link = self.link.clone();
-            surface = pointed(surface, move |s: &mut S, input, tx| {
-                link.input(s, input, &texts, tx);
-            });
+            let handler =
+                move |s: &mut S, input: PlotInput, tx: &mut Tx| link.input(s, input, &texts, tx);
+            surface = if state.kind().home().is_some() {
+                plane(surface, handler, format!("{}/plot", state.key))
+            } else {
+                pointed(surface, handler)
+            };
         }
         let inks = Inks::of(kit);
         let marks = Rc::clone(picture);
@@ -325,6 +373,11 @@ impl<S: 'static> SpecialChart<S> {
         });
         let mut over = shown.map_or_else(Vec::new, |at| outline(picture, at, &inks, kit));
         over.extend(active_axis(state, picture, &inks, kit));
+        over.extend(
+            probe
+                .zip(picture.plot)
+                .map_or_else(Vec::new, |(p, axes)| marks_of(p, &axes, &inks, kit)),
+        );
         let captions = picture.captions.iter().enumerate();
         let captions = captions.map(|(i, c)| label(format!("{key}/label/{i}"), c, &inks, kit));
         clipped(surface, 0.0)
@@ -452,6 +505,38 @@ fn active_axis(state: &SpecialState, picture: &Picture, inks: &Inks, kit: &Kit) 
     let width = 2.0 * measures(kit).shape.line_strong;
     let color = inks.color(Paint::Text);
     Some(Figure::Line(line, width, StrokePattern::Solid, color))
+}
+
+/// The marks at a place that is no item: a line across the plot and a ring on each function.
+fn marks_of(probe: &Probe, axes: &Axes, inks: &Inks, kit: &Kit) -> Vec<Figure> {
+    let [_, top, _, high] = axes.rect;
+    let shape = measures(kit).shape;
+    let size = kit.ext::<ChartTokens>().marker_size;
+    let line = vec![[probe.across, top], [probe.across, top + high]];
+    let line = Figure::Line(
+        line,
+        shape.line,
+        StrokePattern::Solid,
+        inks.color(Paint::Axis),
+    );
+    let rings = probe.places.iter().flat_map(|&(at, series)| {
+        let sign = |size, paint| Figure::Sign(at, size, MarkerShape::Circle, inks.color(paint));
+        [
+            sign(1.8 * size, Paint::Ground),
+            sign(1.4 * size, Paint::Series(series)),
+            sign(0.8 * size, Paint::Ground),
+        ]
+    });
+    std::iter::once(line).chain(rings).collect()
+}
+
+/// What a chart says at the pointer between its items.
+fn probed(state: &SpecialState, probe: Probe, kit: &Kit) -> El {
+    let place = state.pointer.unwrap_or_default();
+    let lines = probe.lines.into_iter().map(|l| (None, l)).collect();
+    card(kit, &state.key, probe.title, lines, |size| {
+        beside(state.plot_box, [measures(kit).ring(); 2], kit, place, size)
+    })
 }
 
 /// What is at the pointer, or else at the current item.

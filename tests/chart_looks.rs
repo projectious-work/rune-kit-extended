@@ -23,7 +23,7 @@ use rune::{Env, Runtime};
 use rune_kit_extended::view::theme_projectious::FONTS;
 
 /// The chart pages with the height that shows all of each.
-const PAGES: [(&str, f32); 15] = [
+const PAGES: [(&str, f32); 17] = [
     ("sparklines", 700.0),
     ("charts", 2400.0),
     ("live", 900.0),
@@ -36,6 +36,8 @@ const PAGES: [(&str, f32); 15] = [
     ("goals-and-stages", 2400.0),
     ("distributions", 2900.0),
     ("scientific", 3000.0),
+    ("ranges", 1900.0),
+    ("functions", 5600.0),
     ("directions", 2200.0),
     ("chart-builder", 900.0),
     ("maps", 2600.0),

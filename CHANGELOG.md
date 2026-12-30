@@ -28,6 +28,9 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Special charts (`SpecialChart`, feature `charts-special`): gauge, bullet, funnel, radar, violin, ridgeline, swarm,
   Marimekko, horizon, scatter matrix, parallel axes, contour, spectrogram, hexagon, polar, ternary and Smith charts.
   With `ChartBuilder` users put a chart together from the columns of a table.
+- `Dumbbells` compares two values of each row on one line, such as the median and a percentile; `Events` shows when things
+  happened; `Xy` draws points, lines and functions on axes that move and zoom, `Formula` reads a typed function, and
+  `Flow` shows directions as arrows and streamlines (`charts-special`).
 - Offline maps (feature `maps`): countries or own regions from GeoJSON with values, places and connections.
   They stay fluent while they are moved, because small shapes are drawn with less detail.
 - Graphs (feature `node-editor`): networks of up to 10,000 nodes that arrange themselves in five ways, hierarchies

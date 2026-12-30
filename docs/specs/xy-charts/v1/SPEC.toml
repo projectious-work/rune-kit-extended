@@ -1,0 +1,79 @@
+slug = "xy-charts"
+kind = "feature"
+version = 1
+status = "draft"
+basis = ["rune-kit-extended-architecture@v7"]
+roadmap = ["F-123"]
+
+[answers]
+figures = false
+options = false
+plan = false
+concept = true
+incident = false
+running = true
+architecture = "The charts are part of the library."
+module = "The charts stand in the existing modules for charts."
+network = "The library opens no connection."
+data = "Nothing is stored; all data stay in the memory of the host."
+process = "The user looks, moves, zooms, reads and chooses."
+messages = "Only the host and the component talk to each other."
+code = false
+breaking = "All items are new, so no application has to change anything."
+costs = false
+
+[[view]]
+kind = "screen"
+title = "Functions"
+caption = "The axes cross at zero and count in parts of π."
+alt = "Sine, cosine and a wave that fades, with the area below one half wave."
+file = "design/waves.png"
+
+[[view]]
+kind = "screen"
+title = "Points and a function"
+caption = "Measured points and the law that describes them."
+alt = "Points along a dashed straight line."
+file = "design/spring.png"
+
+[[view]]
+kind = "screen"
+title = "Curves by a parameter"
+caption = "Curves go back and cross themselves; a unit is as long on both axes."
+alt = "A circle and a curve with crossings inside it."
+file = "design/courses.png"
+
+[[view]]
+kind = "screen"
+title = "Logarithmic axes"
+caption = "Powers become straight lines."
+alt = "Two curves that are level first and then fall in a straight line."
+file = "design/filter.png"
+
+[[view]]
+kind = "screen"
+title = "Cumulative share"
+caption = "How many of all values lie below each value."
+alt = "Two stairs from zero to one."
+file = "design/sent.png"
+
+[[view]]
+kind = "screen"
+title = "Stems"
+caption = "Values that exist at single steps only."
+alt = "Upright lines with a point at their ends, above and below zero."
+file = "design/push.png"
+
+[[view]]
+kind = "screen"
+title = "Arrows"
+caption = "The longer the arrow, the faster the water."
+alt = "Arrows around two turning places."
+file = "design/arrows.png"
+
+[[view]]
+kind = "screen"
+title = "Streamlines"
+caption = "The way that a leaf would take on the same water."
+alt = "Curved lines with small arrows around two turning places."
+file = "design/streams.png"

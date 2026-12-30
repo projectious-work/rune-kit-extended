@@ -33,6 +33,15 @@ fn drawing(sign: Sign, shown: bool, inks: &Inks, kit: &Kit) -> Vec<Figure> {
                 marker(n),
             ]
         }
+        Sign::Course(n) => {
+            let line = vec![[0.0, middle[1]], [wide, middle[1]]];
+            vec![Figure::Line(
+                line,
+                strong,
+                looks(n).0,
+                ink(Paint::Series(n)),
+            )]
+        }
         Sign::Marker(n) => vec![marker(n)],
         Sign::Area(paint) => {
             let area = [middle[0] - high / 2.0, 0.0, high, high];

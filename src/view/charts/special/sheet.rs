@@ -1,6 +1,7 @@
 //! What a special chart is drawn on: marks in the meaning of their color, texts that never cover
 //! each other, and the places that a pointer finds.
 
+use std::f64::consts::PI;
 use std::hash::{DefaultHasher, Hash, Hasher};
 
 use rune::{Color, TextStyle};
@@ -244,6 +245,8 @@ pub(super) enum Area {
     Row([f32; 4], Option<[f32; 4]>),
     /// Around a place.
     Dot([f32; 2]),
+    /// The same, but only the keyboard goes there: the pointer reads what is between such places.
+    Listed([f32; 2]),
     /// Inside a line that closes.
     Inside(Vec<[f32; 2]>),
     /// Along a line.
@@ -277,6 +280,7 @@ impl Area {
                 let inside = at[0] >= *x && at[0] <= x + w && at[1] >= *y && at[1] <= y + h;
                 if inside { 0.0 } else { f32::INFINITY }
             }
+            Area::Listed(_) => f32::INFINITY,
             Area::Dot(p) => (at[0] - p[0]).hypot(at[1] - p[1]),
             Area::Inside(corners) => {
                 let mut inside = false;
@@ -305,6 +309,8 @@ pub(super) struct Picture {
     pub(super) spots: Vec<Spot>,
     /// The axes along which ranges are chosen: x, and the top and bottom.
     pub(super) sliders: Vec<[f32; 3]>,
+    /// The axes of a chart that zooms.
+    pub(super) plot: Option<Axes>,
     /// What tells the marks from others.
     print: u64,
 }
@@ -348,7 +354,7 @@ impl Picture {
                 let [l, t, r, b] = [x + half, y + half, x + w - half, y + h - half];
                 (vec![[l, t], [r, t], [r, b], [l, b], [l, t]], strong)
             }
-            Area::Dot(at) => (arc(*at, size, [0.0, 1.0]), strong),
+            Area::Dot(at) | Area::Listed(at) => (arc(*at, size, [0.0, 1.0]), strong),
             Area::Inside(corners) => {
                 let first = corners.first().copied();
                 (corners.iter().copied().chain(first).collect(), strong)
@@ -390,6 +396,19 @@ pub(super) struct Axes {
     pub(super) rect: [f32; 4],
     x: [f64; 2],
     y: [f64; 2],
+    /// The kinds of both.
+    kinds: [Axis; 2],
+}
+
+/// How far along an axis of its kind a value is; on a logarithmic one, zero and below are far below.
+fn along(value: f64, ends: [f64; 2], kind: Axis) -> f32 {
+    if kind != Axis::Log {
+        return share(value, ends);
+    }
+    if value <= 0.0 {
+        return f32::NEG_INFINITY;
+    }
+    share(value.log10(), ends.map(f64::log10))
 }
 
 /// The ends of a scale with room beside the data, so that none lies on the edge of the plot.
@@ -409,11 +428,53 @@ impl Axes {
     }
 
     pub(super) fn x(&self, value: f64) -> f32 {
-        self.rect[0] + self.rect[2] * share(value, self.x)
+        self.rect[0] + self.rect[2] * along(value, self.x, self.kinds[0])
     }
 
     pub(super) fn y(&self, value: f64) -> f32 {
-        self.rect[1] + self.rect[3] * (1.0 - share(value, self.y))
+        self.rect[1] + self.rect[3] * (1.0 - along(value, self.y, self.kinds[1]))
+    }
+
+    /// The ends of the horizontal and of the vertical axis.
+    pub(super) fn ends(&self) -> [[f64; 2]; 2] {
+        [self.x, self.y]
+    }
+
+    /// Has these ends in the same place.
+    pub(super) fn show(&mut self, [x, y]: [[f64; 2]; 2]) {
+        (self.x, self.y) = (x, y);
+    }
+
+    /// The values at a place.
+    pub(super) fn value(&self, at: [f32; 2]) -> [f64; 2] {
+        let [left, top, wide, high] = self.rect.map(f64::from);
+        let shares = [
+            (f64::from(at[0]) - left) / wide,
+            1.0 - (f64::from(at[1]) - top) / high,
+        ];
+        let value = |i: usize, [from, to]: [f64; 2]| {
+            if self.kinds[i] == Axis::Log {
+                let [from, to] = [from, to].map(f64::log10);
+                10_f64.powf(from + (to - from) * shares[i])
+            } else {
+                from + (to - from) * shares[i]
+            }
+        };
+        [value(0, self.x), value(1, self.y)]
+    }
+
+    /// Where zero is from top to bottom; far below on a logarithmic axis.
+    pub(super) fn zero_y(&self) -> f32 {
+        self.y(0.0)
+    }
+
+    /// How many points one unit is long on each of two linear axes.
+    pub(super) fn per_unit(&self) -> [f64; 2] {
+        let long = [self.rect[2], self.rect[3]].map(f64::from);
+        [
+            long[0] / (self.x[1] - self.x[0]),
+            long[1] / (self.y[1] - self.y[0]),
+        ]
     }
 }
 
@@ -445,6 +506,14 @@ pub(super) struct Sheet<'a> {
     pub(super) picture: Picture,
     /// Room above the plot between axes.
     pub(super) above: f32,
+    /// The kind of the vertical axis.
+    pub(super) y_axis: Axis,
+    /// Which axes have their ticks at parts and multiples of π.
+    pub(super) in_pi: [bool; 2],
+    /// Whether the axes cross at zero and do not stand at the edge.
+    pub(super) through_zero: bool,
+    /// Room to the right of the size that the words below the axis may use.
+    pub(super) aside: f32,
 }
 
 impl<'a> Sheet<'a> {
@@ -468,6 +537,25 @@ impl<'a> Sheet<'a> {
             },
             picture: Picture::default(),
             above: 0.0,
+            y_axis: Axis::Linear,
+            in_pi: [false; 2],
+            through_zero: false,
+            aside: 0.0,
+        }
+    }
+
+    /// An empty sheet of the same size, to see how much room something takes.
+    pub(super) fn trial(&self) -> Sheet<'a> {
+        Sheet {
+            kit: self.kit,
+            size: self.size,
+            gaps: self.gaps,
+            picture: Picture::default(),
+            above: self.above,
+            y_axis: self.y_axis,
+            in_pi: self.in_pi,
+            through_zero: self.through_zero,
+            aside: self.aside,
         }
     }
 
@@ -637,14 +725,25 @@ impl<'a> Sheet<'a> {
         left: f32,
     ) -> Axes {
         let gaps = self.gaps;
-        let bottom = x.map_or(0.0, |_| gaps.text + gaps.related);
+        // Ticks outside the plot, then the same room at both axes (rules L3 and L4 of F-124).
+        let edge = !self.through_zero;
+        let bottom = x.filter(|_| edge).map_or(0.0, |_| gaps.text + gaps.related);
         // Half a line above, so that the highest tick has room beside it.
         let above = y.map_or(self.above, |_| self.above.max(gaps.text / 2.0));
-        let high = (self.size[1] - bottom - above).max(1.0);
-        let y_ticks = y.map_or_else(Vec::new, |y| ticks(y, Axis::Linear, high, 2.5 * gaps.text));
-        let labels: Vec<String> = y_ticks.iter().map(|&v| y_words(v)).collect();
+        let below = if edge { bottom } else { gaps.text / 2.0 };
+        let high = (self.size[1] - below - above).max(1.0);
+        let mut y_in_pi = false;
+        let y_ticks = y.map_or_else(Vec::new, |y| {
+            let ticks = self.ticks_in(1, y, self.y_axis, high, 2.5 * gaps.text);
+            y_in_pi = self.says_pi(1, ticks.step);
+            ticks.values
+        });
+        let labels: Vec<String> = y_ticks
+            .iter()
+            .map(|&v| if y_in_pi { in_pi(v) } else { y_words(v) })
+            .collect();
         let widest = self.widest(labels.iter().map(String::as_str), Voice::Quiet);
-        let left = if y.is_some() {
+        let left = if y.is_some() && edge {
             left.max(widest + gaps.related)
         } else {
             left
@@ -655,47 +754,250 @@ impl<'a> Sheet<'a> {
             rect: [left, above, wide, high],
             x: x.unwrap_or([0.0, 1.0]),
             y: y.unwrap_or([0.0, 1.0]),
+            kinds: [x_axis, self.y_axis],
         };
         let end = above + high;
-        for (&value, words) in y_ticks.iter().zip(&labels) {
+        // Where the axes stand: at the edge, or at zero as far as that is in view.
+        let (cross, base) = if edge {
+            (left, end)
+        } else {
+            (
+                axes.x(0.0).clamp(left, left + wide),
+                axes.y(0.0).clamp(above, end),
+            )
+        };
+        for &value in &y_ticks {
             let at = axes.y(value);
             self.line(vec![[left, at], [left + wide, at]], gaps.line, Paint::Grid);
-            if self.say(words, Voice::Quiet, [left - gaps.related, at], [1.0, 0.5]) {
-                self.line(
-                    vec![[left - gaps.control, at], [left, at]],
-                    gaps.line,
-                    Paint::Axis,
-                );
+        }
+        let x_ticks = x.map_or_else(Vec::new, |x| {
+            let ticks = self.x_ticks(x, x_axis, x_words, &axes);
+            let step = ticks.step;
+            ticks.values.into_iter().map(|v| (v, step)).collect()
+        });
+        for &(value, _) in &x_ticks {
+            let at = axes.x(value);
+            self.line(vec![[at, above], [at, end]], gaps.line, Paint::Grid);
+        }
+        if !edge {
+            self.line(vec![[cross, above], [cross, end]], gaps.line, Paint::Axis);
+        }
+        // Where the vertical axis is at the left edge of the plot, its words have room only inside.
+        let words_left = cross - left > widest + gaps.related;
+        for (&value, words) in y_ticks.iter().zip(&labels) {
+            if !edge && value == 0.0 {
+                continue;
+            }
+            let at = axes.y(value);
+            let (tick, place, align) = if edge || words_left {
+                (cross - gaps.control, cross - gaps.related, 1.0)
+            } else {
+                (cross + gaps.control, cross + gaps.related, 0.0)
+            };
+            if self.stand(words, [place, at], [align, 0.5]) {
+                self.line(vec![[cross, at], [tick, at]], gaps.line, Paint::Axis);
             }
         }
-        if let Some(x) = x {
-            let ticks = ticks_of(x, x_axis, wide, SHORT_LABEL);
+        if x.is_some() {
             let mut before = None;
-            for value in ticks.values {
+            let under = edge || end - base > gaps.text + gaps.related;
+            for (value, step) in x_ticks {
+                if !edge && value == 0.0 {
+                    continue;
+                }
                 let at = axes.x(value);
-                self.line(vec![[at, above], [at, end]], gaps.line, Paint::Grid);
-                let place = [at, end + gaps.related];
-                let words = x_words(value, ticks.step, before);
-                let half = self.width(&short(&words), Voice::Quiet) / 2.0;
-                // One that would be moved away from its tick is left out.
-                let stays = at - half >= -gaps.control && at + half <= self.size[0] + gaps.control;
-                if stays && self.say(&words, Voice::Quiet, place, [0.5, 0.0]) {
+                let (tick, place, align) = if under {
+                    (base + gaps.control, base + gaps.related, 0.0)
+                } else {
+                    (base - gaps.control, base - gaps.related, 1.0)
+                };
+                let words = if self.says_pi(0, step) {
+                    in_pi(value)
+                } else {
+                    x_words(value, step, before)
+                };
+                if self.stand(&words, [at, place], [0.5, align]) {
                     before = Some(value);
-                    self.line(
-                        vec![[at, end], [at, end + gaps.control]],
-                        gaps.line,
-                        Paint::Axis,
-                    );
+                    self.line(vec![[at, base], [at, tick]], gaps.line, Paint::Axis);
                 }
             }
             self.line(
-                vec![[left, end], [left + wide, end]],
+                vec![[left, base], [left + wide, base]],
                 gaps.line,
                 Paint::Axis,
             );
         }
         axes
     }
+
+    /// The ticks of the horizontal axis: further apart where their words would touch, and closer
+    /// together where else fewer than three would have room for theirs, as on a phone.
+    fn x_ticks(&self, ends: [f64; 2], kind: Axis, words: &TickWords<'_>, axes: &Axes) -> Ticks {
+        let wide = axes.rect[2];
+        // Closer words read as one line of text.
+        let gap = 1.5 * self.gaps.related;
+        let read = |ticks: &Ticks| {
+            let (mut count, mut end, mut before) = (0, f32::NEG_INFINITY, None);
+            for &value in &ticks.values {
+                let label = if self.says_pi(0, ticks.step) {
+                    in_pi(value)
+                } else {
+                    words(value, ticks.step, before)
+                };
+                let half = self.width(&short(&label), Voice::Quiet) / 2.0;
+                let at = axes.x(value);
+                let Some(aside) = self.moved(at - half, 2.0 * half) else {
+                    continue;
+                };
+                let at = at + aside;
+                if at - half < end {
+                    return None;
+                }
+                (count, end, before) = (count + 1, at + half + gap, Some(value));
+            }
+            Some(count)
+        };
+        let at_each = |part: f32| self.ticks_in(0, ends, kind, wide, SHORT_LABEL * part);
+        let first = at_each(1.0);
+        match read(&first) {
+            // Long words need more room than short ones, and all ticks have words or none has.
+            None => {
+                let mut apart = [1.5, 2.0, 3.0].into_iter().map(at_each);
+                return apart.find(|t| read(t).is_some()).unwrap_or(first);
+            }
+            Some(count) if count >= ENOUGH => return first,
+            Some(_) => {}
+        }
+        let closer = [0.75, 0.5].map(at_each);
+        let closer = closer.into_iter();
+        let mut closer = closer.filter(|t| read(t).is_some_and(|count| count >= ENOUGH));
+        closer.next().unwrap_or(first)
+    }
+
+    /// How far a word of a tick from `left` on moves to stay inside; `None` where that is more than
+    /// the eye passes over.
+    fn moved(&self, left: f32, wide: f32) -> Option<f32> {
+        let most = self.size[0] + self.aside - wide;
+        let aside = left.min(most).max(0.0) - left;
+        (aside.abs() <= self.gaps.control).then_some(aside)
+    }
+
+    /// Writes a tick where it stands, or not at all: one that would have to move aside would say
+    /// something about another place.
+    fn stand(&mut self, words: &str, at: [f32; 2], align: [f32; 2]) -> bool {
+        let wide = self.width(&short(words), Voice::Quiet);
+        let Some(aside) = self.moved(at[0] - wide * align[0], wide) else {
+            return false;
+        };
+        // Through the middle of a plot run its lines, so a word there has a ground of its own.
+        let at = [at[0] + aside, at[1]];
+        self.write(words, Voice::Quiet, at, align, self.through_zero)
+    }
+
+    /// Whether ticks of this step are written as parts of π.
+    fn says_pi(&self, axis: usize, step: f64) -> bool {
+        let parts = step / PI * 2_f64.powi(PARTS_OF_PI);
+        self.in_pi[axis] && parts > 0.5 && (parts - parts.round()).abs() < 1e-6
+    }
+
+    /// The ticks of one of both axes, in parts of π where it asks for them.
+    fn ticks_in(&self, axis: usize, ends: [f64; 2], kind: Axis, room: f32, each: f32) -> Ticks {
+        if !self.in_pi[axis] {
+            return ticks_of(ends, kind, room, each);
+        }
+        let count = f64::from((room / each).floor().clamp(1.0, 40.0));
+        let raw = (ends[1] - ends[0]) / PI / count;
+        // Closer than the smallest part, plain numbers are easier to read.
+        if raw < 0.5_f64.powi(PARTS_OF_PI) {
+            return ticks_of(ends, kind, room, each);
+        }
+        // Halves, quarters and so on are how people divide π.
+        let halves = (0..=PARTS_OF_PI).rev().map(|k| 0.5_f64.powi(k));
+        let step = halves.into_iter().find(|&s| s >= raw);
+        let step = step.unwrap_or_else(|| {
+            let power = 10_f64.powf(raw.log10().floor());
+            let steps = [1.0, 2.0, 5.0, 10.0].map(|c| c * power);
+            steps.into_iter().find(|&s| s >= raw).unwrap_or(raw)
+        }) * PI;
+        let first = (ends[0] / step).ceil();
+        let values = (0..=40).map(|i| (first + f64::from(i)) * step + 0.0);
+        Ticks {
+            values: values.take_while(|&v| v <= ends[1]).collect(),
+            step,
+        }
+    }
+}
+
+/// How many ticks a scale needs to be read.
+const ENOUGH: usize = 3;
+
+/// How often π is halved for a tick at most.
+const PARTS_OF_PI: i32 = 5;
+
+/// A multiple of π as people write it, such as `−3π/4`.
+fn in_pi(value: f64) -> String {
+    let most = 2_f64.powi(PARTS_OF_PI);
+    let parts = (value / PI * most).round();
+    if parts == 0.0 {
+        return "0".to_owned();
+    }
+    let (mut over, mut under) = (parts.abs(), most);
+    while under > 1.0 && over % 2.0 == 0.0 {
+        (over, under) = (over / 2.0, under / 2.0);
+    }
+    let sign = if parts < 0.0 { "\u{2212}" } else { "" };
+    let over = if over == 1.0 {
+        String::new()
+    } else {
+        over.to_string()
+    };
+    let under = if under == 1.0 {
+        String::new()
+    } else {
+        format!("/{under}")
+    };
+    format!("{sign}{over}π{under}")
+}
+
+/// A line without what lies outside of a rectangle.
+pub(super) fn clipped_line(line: &[[f32; 2]], [x, y, w, h]: [f32; 4]) -> Vec<Vec<[f32; 2]>> {
+    let mut out: Vec<Vec<[f32; 2]>> = Vec::new();
+    // Whether the last piece reaches the point at hand.
+    let mut open = false;
+    for pair in line.windows(2) {
+        let (a, b) = (pair[0], pair[1]);
+        let (dx, dy) = (b[0] - a[0], b[1] - a[1]);
+        let edges = [
+            (-dx, a[0] - x),
+            (dx, x + w - a[0]),
+            (-dy, a[1] - y),
+            (dy, y + h - a[1]),
+        ];
+        let (mut from, mut to) = (0.0_f32, 1.0_f32);
+        let mut there = true;
+        for (way, room) in edges {
+            if way == 0.0 {
+                there &= room >= 0.0;
+            } else if way < 0.0 {
+                from = from.max(room / way);
+            } else {
+                to = to.min(room / way);
+            }
+        }
+        if !there || from > to {
+            open = false;
+            continue;
+        }
+        let at = |t: f32| [a[0] + dx * t, a[1] + dy * t];
+        if !open || from > 0.0 {
+            out.push(vec![at(from)]);
+        }
+        if let Some(piece) = out.last_mut() {
+            piece.push(if to < 1.0 { at(to) } else { b });
+        }
+        open = to >= 1.0;
+    }
+    out
 }
 
 /// The beginning of a text that is too long for any chart.
@@ -724,4 +1026,47 @@ pub(super) fn arc(center: [f32; 2], radius: f32, [from, to]: [f32; 2]) -> Vec<[f
 pub(super) fn outward(turn: f32) -> [f32; 2] {
     let (sin, cos) = (turn * std::f32::consts::TAU).sin_cos();
     [0.5 - sin / 2.0, 0.5 + cos / 2.0]
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn xyc_parts_of_pi_are_written_as_people_do() {
+        let written = [0.0, 1.0, -1.0, 0.5, -0.75, 2.0, 1.25, 7.0].map(|v| in_pi(v * PI));
+        let wanted = ["0", "π", "−π", "π/2", "−3π/4", "2π", "5π/4", "7π"];
+        assert_eq!(written, wanted);
+    }
+
+    #[test]
+    fn xyc_a_scale_in_pi_has_ticks_however_close_one_looks() {
+        let kit = Kit::neutral(false);
+        let mut sheet = Sheet::new(&kit, [700.0, 400.0]);
+        sheet.in_pi = [true; 2];
+        for (ends, in_parts) in [
+            ([-7.0, 7.0], true),
+            ([1.0, 1.01], false),
+            ([3.0, 3.3], false),
+        ] {
+            let ticks = sheet.ticks_in(0, ends, Axis::Linear, 700.0, 96.0);
+            assert!(ticks.values.len() >= ENOUGH, "{ends:?} {:?}", ticks.values);
+            assert_eq!(sheet.says_pi(0, ticks.step), in_parts, "{ends:?}");
+        }
+    }
+
+    #[test]
+    fn xyc_a_line_is_cut_at_the_edges_of_its_box() {
+        let line = [
+            [-10.0, 5.0],
+            [5.0, 5.0],
+            [5.0, 30.0],
+            [8.0, 30.0],
+            [8.0, -10.0],
+        ];
+        let parts = clipped_line(&line, [0.0, 0.0, 10.0, 10.0]);
+        assert_eq!(parts.len(), 2);
+        assert_eq!(parts[0], [[0.0, 5.0], [5.0, 5.0], [5.0, 10.0]]);
+        assert_eq!(parts[1], [[8.0, 10.0], [8.0, 0.0]]);
+    }
 }

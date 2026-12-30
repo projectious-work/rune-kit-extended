@@ -67,6 +67,10 @@ pub enum Page {
     Distributions,
     /// A scatter matrix, parallel axes, contours, a spectrogram and hexagons.
     Scientific,
+    /// Ranges with a hollow and a filled point, and rows of events.
+    Ranges,
+    /// Functions, points and curves on two number axes, arrows and streamlines.
+    Functions,
     /// Polar charts, a ternary diagram and a Smith chart.
     Directions,
     /// A chart from the columns that the user chooses.
@@ -344,7 +348,9 @@ const GROUPS: [Group; 8] = [
             Page::Shares,
             Page::Goals,
             Page::Distributions,
+            Page::Ranges,
             Page::Scientific,
+            Page::Functions,
             Page::Directions,
             Page::ChartBuilder,
             Page::Maps,
@@ -443,6 +449,8 @@ impl Page {
             Page::Goals => about("goals-and-stages", "Goals and stages", &signs::GAUGE, "How far something is, and where it gets lost."),
             Page::Distributions => about("distributions", "Distributions", &signs::BOX_PLOT, "How values spread, by group, by share and over time."),
             Page::Scientific => about("scientific", "Scientific charts", &signs::POINTS, "Many properties at once, measured fields and thousands of points."),
+            Page::Ranges => about("ranges", "Ranges and events", &signs::RANGE, "How far values lie apart, and when something happened."),
+            Page::Functions => about("functions", "Curves and functions", &signs::CURVE, "Functions, measured points and curves on two number axes."),
             Page::Directions => about("directions", "Directions and mixtures", &signs::ROSE, "Values around a circle, mixtures of three parts and matched loads."),
             Page::ChartBuilder => about("chart-builder", "Chart builder", &signs::NEW_CHART, "A chart from the columns that you choose."),
             Page::Maps => about("maps", "Maps", &signs::MAP, "Values, places and connections on maps that need no network."),
@@ -546,6 +554,8 @@ impl Page {
             Page::Goals => "Gauge, bars against targets, funnel and radar.",
             Page::Distributions => "Violins, ridgelines, swarms, Marimekko and horizon charts.",
             Page::Scientific => "Scatter matrix, parallel axes with ranges, contours, spectrogram and hexagons.",
+            Page::Ranges => "Two numbers of each row on one scale, and single moments below each other.",
+            Page::Functions => "An XY chart that zooms, a function plotter with formulas as text, and flow fields.",
             Page::Directions => "Polar, ternary and Smith charts that can be read by keyboard and as a table.",
             Page::ChartBuilder => "The user builds a chart from the columns of a table, without a formula.",
             Page::Maps => "Offline maps of countries or of own regions, with colored values, places and connections.",

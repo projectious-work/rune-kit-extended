@@ -1,6 +1,6 @@
 //! `SpecialState`: what the host keeps of a special chart, and what each action does to it.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::BTreeSet;
 use std::rc::Rc;
 
@@ -11,6 +11,7 @@ use super::kind::{Kind, Look, Step, of};
 use super::kinds::records::PARALLEL;
 use super::sheet::{Gaps, Picture, Sheet, Voice};
 use super::words::Words;
+use super::zoom::Move;
 use crate::model::base::Id;
 use crate::model::chart::{Records, SpecialData, SpecialSpec, Variable};
 use crate::view::charts::texts::Texts;
@@ -59,6 +60,8 @@ pub enum SpecialEvent {
     },
     /// The ranges on parallel axes changed.
     RangesChanged,
+    /// The user moved or zoomed the plane, or shows all data again; [`SpecialState::view`] has it.
+    ViewChanged,
     /// The user chose an item.
     Activated(SpecialItem),
 }
@@ -99,10 +102,17 @@ pub struct SpecialState {
     /// The parallel axis that the keyboard is at.
     pub(super) axis: usize,
     pub(super) pull: Option<Pull>,
+    /// The part of the plane that is shown, and the drag that moves it.
+    pub(super) view: Option<[[f64; 2]; 2]>,
+    pub(super) grip: Option<Move>,
+    /// Whether the tools without room beside the title are shown.
+    pub(super) tools: bool,
     /// The size of the chart, of the box of its plot and of the drawing, as last laid out.
     pub(super) size: [f32; 2],
     pub(super) plot_box: [f32; 2],
     pub(super) area: [f32; 2],
+    /// Whether the picture is to be drawn again.
+    pub(super) stale: Cell<bool>,
     kept: RefCell<Option<(Ground, Rc<Picture>)>>,
 }
 
@@ -121,9 +131,13 @@ impl SpecialState {
             pressed: None,
             axis: 0,
             pull: None,
+            view: None,
+            grip: None,
+            tools: false,
             size: [0.0; 2],
             plot_box: [0.0; 2],
             area: [0.0; 2],
+            stale: Cell::new(false),
             kept: RefCell::new(None),
         };
         state.ranges = vec![None; state.records().map_or(0, |r| r.variables().len())];
@@ -136,7 +150,8 @@ impl SpecialState {
     }
 
     /// Replaces the data. The picture, the current item and the hidden series stay where the new data
-    /// have them, and the ranges where it has as many variables.
+    /// have them, the ranges where it has as many variables, and the zoomed part where all data take
+    /// the same room.
     pub fn set_spec(&mut self, spec: SpecialSpec) {
         let current = self.current();
         let hidden: Vec<Id> = self
@@ -146,6 +161,7 @@ impl SpecialState {
             .map(|s| s.1)
             .collect();
         let ranges = self.titled_ranges();
+        let home = self.kind().home();
         self.spec = spec;
         self.hidden.clear();
         for (at, id, _) in self.series() {
@@ -170,6 +186,11 @@ impl SpecialState {
         self.shape = self.shape.min(shapes.saturating_sub(1));
         self.pressed = None;
         self.pull = None;
+        self.grip = None;
+        // Another plane may have nothing where the user looked.
+        if self.kind().home() != home {
+            self.view = None;
+        }
         self.changed();
     }
 
@@ -297,14 +318,21 @@ impl SpecialState {
         self.kept.replace(None);
     }
 
+    pub(super) fn redraw(&mut self) {
+        // The last picture stays until the next, so that a second input finds its axes.
+        self.stale.set(true);
+    }
+
     pub(super) fn look<'a>(&'a self, texts: &'a Texts<SpecialMessages>) -> Look<'a> {
         Look {
             shape: self.shape,
             hidden: &self.hidden,
             ranges: &self.ranges,
+            view: self.view,
             words: Words {
                 texts,
                 unit: self.spec.unit_text(),
+                axes: self.spec.axis_titles(),
             },
         }
     }
@@ -324,6 +352,7 @@ impl SpecialState {
         };
         if let Some((of, picture)) = &*self.kept.borrow()
             && *of == ground
+            && !self.stale.get()
         {
             return Rc::clone(picture);
         }
@@ -331,6 +360,7 @@ impl SpecialState {
             self.kind().draw(&self.look(&ground.texts), &mut sheet);
         }
         let picture = Rc::new(sheet.finish());
+        self.stale.set(false);
         self.kept.replace(Some((ground, Rc::clone(&picture))));
         picture
     }
