@@ -242,11 +242,14 @@ impl<S: 'static> Exporter<S> {
         of: impl Fn(&S) -> &T + 'static,
         mut view: El,
     ) -> El {
-        if !self.enabled {
-            return view;
-        }
         let state = (self.get)(s);
         let job = state.job.as_ref().filter(|job| job.key == key);
+        if !self.enabled {
+            if job.is_some() || state.job.is_none() {
+                of(s).export_whole(false);
+            }
+            return view;
+        }
         if let Some(job) = job {
             self.copy(state, kit, job, &view);
         } else if state.job.is_none() {
