@@ -1,5 +1,7 @@
 //! A document of blocks that several people write at the same time.
 
+use std::ops::Range;
+
 use rune::{El, TextHighlight, TxHandler};
 use rune_kit::Kit;
 
@@ -96,6 +98,10 @@ impl BlockEditorState {
         let own = self.ends().map(|ends| follow(changes, ends));
         let active = self.active.and_then(|field| self.fields.get(&field));
         let focused = active.is_some_and(|edit| edit.focused);
+        #[cfg(feature = "math")]
+        if let (Some(writing), Some(field)) = (&mut self.formula, self.active) {
+            writing.follow(|at| Some(follow(changes, [field.at(at); 2])?[1].at));
+        }
         if let Some(choice) = self.choice {
             let start = choice.field.at(choice.start);
             match follow(changes, [start; 2]) {
@@ -275,12 +281,17 @@ impl BlockEditorState {
     }
 
     /// The carets of the others in a field.
-    pub(super) fn carets(&self, field: Field, kit: &Kit) -> Vec<TextHighlight> {
+    pub(super) fn carets(
+        &self,
+        field: Field,
+        kit: &Kit,
+        moved: impl Fn(&Range<usize>) -> Range<usize>,
+    ) -> Vec<TextHighlight> {
         if self.presence.is_empty() {
             return Vec::new();
         }
         let (item, part) = (spot_of(field.block), part_of(field.cell));
-        carets(&self.presence, &item, part.as_ref(), &self.key, kit)
+        carets(&self.presence, &item, part.as_ref(), &self.key, kit, moved)
     }
 }
 

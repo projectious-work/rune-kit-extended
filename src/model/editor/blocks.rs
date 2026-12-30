@@ -48,6 +48,8 @@ pub enum BlockKind {
         /// The language that stands at its start; empty if there is none.
         language: String,
     },
+    /// A formula on a line of its own. The text of the block is its TeX without dollar signs.
+    Formula,
     /// A line between two parts.
     Divider,
     /// A picture. The text of the block describes it.
@@ -73,12 +75,20 @@ impl BlockKind {
         !matches!(self, BlockKind::Divider | BlockKind::Table(_))
     }
 
-    /// What of a text such a block can hold: code and descriptions of pictures have no styles, and
+    /// Whether its text has no styles: code, a formula and the description of a picture.
+    pub fn is_plain(&self) -> bool {
+        matches!(
+            self,
+            BlockKind::Code { .. } | BlockKind::Formula | BlockKind::Image { .. }
+        )
+    }
+
+    /// What of a text such a block can hold: code, formulas and descriptions of pictures have no styles, and
     /// headings one line.
     fn fit(&self, text: RichText) -> RichText {
         match self {
             BlockKind::Divider | BlockKind::Table(_) => RichText::default(),
-            BlockKind::Code { .. } => text.plain(false),
+            BlockKind::Code { .. } | BlockKind::Formula => text.plain(false),
             BlockKind::Image { .. } => text.plain(true),
             BlockKind::Heading(_) if text.text().contains(['\n', '\r']) => text.one_line(),
             _ => text,
@@ -87,7 +97,7 @@ impl BlockKind {
 
     /// Whether its text goes on in the block before when they are joined.
     fn flows(&self) -> bool {
-        self.has_text() && !matches!(self, BlockKind::Image { .. } | BlockKind::Code { .. })
+        self.has_text() && !self.is_plain()
     }
 }
 

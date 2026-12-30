@@ -7,6 +7,8 @@ use rune::TextStyle;
 use rune_kit::Kit;
 
 use super::document::{Figure, PrintDocument, PrintPart};
+#[cfg(feature = "math")]
+use super::formulas::SetLine;
 use crate::model::base::ModelError;
 use crate::model::export::{PageSetup, Sheet, SheetCell, lines};
 #[cfg(feature = "planning")]
@@ -78,6 +80,22 @@ pub(super) enum Piece {
         rect: [f32; 4],
         shapes: Vec<Primitive>,
     },
+    /// A line with formulas.
+    #[cfg(feature = "math")]
+    Set {
+        at: [f32; 2],
+        line: SetLine,
+        face: Face,
+    },
+}
+
+/// One line of a paragraph.
+pub(super) struct Row {
+    pub(super) text: String,
+    pub(super) height: f32,
+    /// The line if it has formulas.
+    #[cfg(feature = "math")]
+    pub(super) set: Option<SetLine>,
 }
 
 /// The pages of a document.
@@ -151,6 +169,12 @@ pub(super) struct Flow<'a> {
     y: f32,
     /// The height of the headings right before the next part, which share its page.
     headed: f32,
+    /// How many formulas are set so far.
+    #[cfg(feature = "math")]
+    pub(super) formulas: usize,
+    #[cfg(feature = "math")]
+    /// Whether the document wants those in its texts set.
+    sets: bool,
 }
 
 /// The height of the foot of a page with the distance above it.
@@ -174,6 +198,10 @@ impl<'a> Flow<'a> {
             room: [width - 2.0 * margin, height - 2.0 * margin - foot(kit)],
             y: 0.0,
             headed: 0.0,
+            #[cfg(feature = "math")]
+            formulas: 0,
+            #[cfg(feature = "math")]
+            sets: false,
         }
     }
 
@@ -183,6 +211,17 @@ impl<'a> Flow<'a> {
 
     /// The text in lines of this width.
     pub(super) fn wrap(&mut self, text: &str, width: f32, face: Face) -> Vec<String> {
+        self.wrap_with(text, width, face, &|_| None)
+    }
+
+    /// The text in lines, where `sign` tells how wide letters are that stand for something else.
+    pub(super) fn wrap_with(
+        &mut self,
+        text: &str,
+        width: f32,
+        face: Face,
+        sign: &dyn Fn(char) -> Option<f32>,
+    ) -> Vec<String> {
         let kit = self.kit;
         let font = *self
             .ruler
@@ -193,13 +232,45 @@ impl<'a> Flow<'a> {
         let mut measure = |word: &str| match words.get(word) {
             Some(width) => *width,
             None => {
-                let width = text_width(word, font);
+                let signs = word.chars().filter_map(sign).sum::<f32>();
+                let width = if signs > 0.0 {
+                    let plain = word.split(|c| sign(c).is_some());
+                    signs + plain.map(|part| text_width(part, font)).sum::<f32>()
+                } else {
+                    text_width(word, font)
+                };
+                if signs > 0.0 {
+                    return width;
+                }
                 words.insert(word.to_owned(), width);
                 width
             }
         };
         // Letters that stand closer or wider beside each other need a little room.
         lines(text, width - 1.0, &mut measure)
+    }
+
+    /// The lines of running text with their heights, and with formulas where the document wants
+    /// them.
+    fn rows(&mut self, text: &str, width: f32, face: Face) -> Vec<Row> {
+        #[cfg(feature = "math")]
+        if self.sets
+            && let Some(rows) = self.set_rows(text, width, face)
+        {
+            return rows;
+        }
+        self.plain_rows(text, width, face)
+    }
+
+    pub(super) fn plain_rows(&mut self, text: &str, width: f32, face: Face) -> Vec<Row> {
+        let height = self.line_height(face);
+        let rows = self.wrap(text, width, face).into_iter().map(|text| Row {
+            text,
+            height,
+            #[cfg(feature = "math")]
+            set: None,
+        });
+        rows.collect()
     }
 
     /// The width of the widest of these texts.
@@ -255,6 +326,8 @@ impl<'a> Flow<'a> {
             Piece::Figure { rect, .. } => rect[1] += self.y,
             #[cfg(feature = "planning")]
             Piece::Shapes { rect, .. } => rect[1] += self.y,
+            #[cfg(feature = "math")]
+            Piece::Set { at, .. } => at[1] += self.y,
         }
         if let Some(page) = self.pages.last_mut() {
             page.push(piece);
@@ -275,9 +348,16 @@ impl<'a> Flow<'a> {
     /// The height of a heading with the distances around it.
     fn heading_height(&mut self, level: u8, text: &str) -> f32 {
         let face = Face::Heading(level);
-        let lines = self.wrap(text, self.room[0], face).len() as f32;
+        #[cfg(feature = "math")]
+        let formulas = self.formulas;
+        let rows = self.rows(text, self.room[0], face);
+        // They are counted where the heading is put.
+        #[cfg(feature = "math")]
+        {
+            self.formulas = formulas;
+        }
         let space = &self.measures.space;
-        space.section + lines * self.line_height(face) + space.related
+        space.section + rows.iter().map(|row| row.height).sum::<f32>() + space.related
     }
 
     /// The first of `parts` is a heading: it goes to the page where what follows it begins.
@@ -301,7 +381,7 @@ impl<'a> Flow<'a> {
         }
         let face = Face::Heading(level);
         self.gap(self.measures.space.section);
-        let all = self.wrap(text, self.room[0], face);
+        let all = self.rows(text, self.room[0], face);
         self.paragraph(all, 0.0, face)?;
         self.down(self.measures.space.related);
         Ok(())
@@ -326,46 +406,70 @@ impl<'a> Flow<'a> {
         space + height
     }
 
+    /// How many of these lines the page still takes.
+    fn fitting(&self, rows: &[Row]) -> usize {
+        let mut left = self.left();
+        let fits = |row: &&Row| {
+            // What rounding adds is no reason to turn the page.
+            let fits = left >= row.height * 0.99;
+            left -= row.height;
+            fits
+        };
+        rows.iter().take_while(fits).count()
+    }
+
     /// Lines over as many pages as they need. No page begins or ends with a single one of them.
-    fn paragraph(&mut self, all: Vec<String>, x: f32, face: Face) -> Result<(), ModelError> {
-        let height = self.line_height(face);
+    pub(super) fn paragraph(
+        &mut self,
+        all: Vec<Row>,
+        x: f32,
+        face: Face,
+    ) -> Result<(), ModelError> {
         let mut rest = all.len();
-        let mut on_page = 0;
-        for text in all {
-            if on_page == 0 {
-                let fit = (self.left() / height + 0.01).floor().max(0.0) as usize;
-                if fit < rest.min(2) && !self.is_fresh() {
-                    self.turn()?;
-                }
-                let fit = ((self.left() / height + 0.01).floor() as usize).max(1);
-                on_page = fit.min(rest);
-                if rest - on_page == 1 && on_page > 2 {
-                    on_page -= 1;
-                }
+        let mut rows = all.into_iter();
+        while rest > 0 {
+            let ahead = rows.as_slice();
+            if self.fitting(ahead) < rest.min(2) && !self.is_fresh() {
+                self.turn()?;
             }
-            self.put(Piece::Line {
-                at: [x, 0.0],
-                width: self.room[0] - x,
-                text,
-                face,
-                muted: false,
-                right: false,
-            });
-            self.down(height);
-            rest -= 1;
-            on_page -= 1;
-            if on_page == 0 && rest > 0 {
+            let mut on_page = self.fitting(ahead).clamp(1, rest);
+            if rest - on_page == 1 && on_page > 2 {
+                on_page -= 1;
+            }
+            for row in rows.by_ref().take(on_page) {
+                let height = row.height;
+                self.line(row, x, face);
+                self.down(height);
+            }
+            rest -= on_page;
+            if rest > 0 {
                 self.turn()?;
             }
         }
         Ok(())
     }
 
+    fn line(&mut self, row: Row, x: f32, face: Face) {
+        #[cfg(feature = "math")]
+        if let Some(line) = row.set {
+            let at = [x, 0.0];
+            return self.put(Piece::Set { at, line, face });
+        }
+        self.put(Piece::Line {
+            at: [x, 0.0],
+            width: self.room[0] - x,
+            text: row.text,
+            face,
+            muted: false,
+            right: false,
+        });
+    }
+
     fn points(&mut self, points: &[String]) -> Result<(), ModelError> {
         let indent = self.measures.space.section;
         for point in points {
-            let all = self.wrap(point, self.room[0] - indent, Face::Body);
-            self.need(all.len().min(2) as f32 * self.line_height(Face::Body))?;
+            let all = self.rows(point, self.room[0] - indent, Face::Body);
+            self.need(all.iter().take(2).map(|row| row.height).sum())?;
             self.put(Piece::Line {
                 at: [self.measures.space.control, 0.0],
                 width: indent,
@@ -619,6 +723,10 @@ pub(super) fn layout(
     kit: &Kit,
 ) -> Result<Layout, ModelError> {
     let mut flow = Flow::new(kit, setup);
+    #[cfg(feature = "math")]
+    {
+        flow.sets = document.sets_formulas();
+    }
     let mut fresh = false;
     for (at, part) in document.parts().iter().enumerate() {
         if std::mem::take(&mut fresh) {
@@ -630,7 +738,7 @@ pub(super) fn layout(
                 continue;
             }
             PrintPart::Text(text) => {
-                let all = flow.wrap(text, flow.room[0], Face::Body);
+                let all = flow.rows(text, flow.room[0], Face::Body);
                 flow.gap(flow.measures.space.related);
                 flow.paragraph(all, 0.0, Face::Body)?;
             }
@@ -639,6 +747,12 @@ pub(super) fn layout(
                 flow.points(points)?;
             }
             PrintPart::Table(sheet) => flow.table(sheet)?,
+            #[cfg(feature = "math")]
+            PrintPart::Formula(tex) => {
+                flow.gap(flow.measures.space.group);
+                flow.formula(tex)?;
+                flow.down(flow.measures.space.related);
+            }
             #[cfg(feature = "planning")]
             PrintPart::Plan(plan) => {
                 flow.gap(flow.measures.space.group);

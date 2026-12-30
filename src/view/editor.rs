@@ -5,6 +5,8 @@
 
 mod blocks;
 mod foot;
+#[cfg(feature = "math")]
+mod formula;
 mod icons;
 mod link;
 mod places;

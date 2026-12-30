@@ -431,7 +431,7 @@ fn mention(label: &RichText, id: Id) -> RichText {
 }
 
 /// Puts words and `after` in place of a part of a field; gives the place behind them.
-fn replace(
+pub(super) fn replace(
     document: &mut BlockDocument,
     field: Field,
     range: &std::ops::Range<usize>,

@@ -69,6 +69,8 @@ texts! {
     quote: "Quote",
     /// Lines of code.
     code_block: "Code block",
+    /// A formula on a line of its own.
+    formula: "Formula",
     /// The button and the box for a link.
     link: "Link",
     /// The field for the address of a link.

@@ -172,7 +172,7 @@ depends_on = ["view.tokens"]
 id = "view.messages"
 provides = ["Messages", "Locale", "number formatters and parsers", "date formatters (when model.time is compiled)"]
 depends_on = ["model.base"]
-optional_depends_on = ["model.time", "model.algorithm", "model.math", "model.canvas"]
+optional_depends_on = ["model.time", "model.algorithm", "model.math", "model.canvas", "model.references"]
 
 [[module]]
 id = "view.render"
@@ -207,7 +207,8 @@ optional_depends_on = ["model.export", "view.export", "model.schedule"]
 [[module]]
 id = "view.document"
 provides = ["DocumentView", "DocumentState", "DocumentEvent", "ResourceResolver", "block renderer registration"]
-depends_on = ["model.base", "view.tokens", "view.messages", "view.patterns"]
+depends_on = ["model.base", "model.references", "view.tokens", "view.messages", "view.patterns"]
+optional_depends_on = ["model.math", "view.math"]
 
 [[module]]
 id = "view.graph"
@@ -270,7 +271,8 @@ depends_on = ["model.base", "model.time", "model.plot", "model.plan"]
 [[module]]
 id = "model.editor"
 provides = ["document of blocks", "edit commands and their reversal", "Markdown reader and writer"]
-depends_on = ["model.base"]
+depends_on = ["model.base", "model.references"]
+optional_depends_on = ["model.math"]
 
 [[module]]
 id = "model.log"
@@ -318,8 +320,8 @@ optional_depends_on = ["model.export", "view.export", "view.planning"]
 [[module]]
 id = "view.editor"
 provides = ["Markdown editor", "block editor"]
-depends_on = ["model.base", "model.editor", "view.tokens", "view.messages", "view.patterns", "view.document"]
-optional_depends_on = ["view.comments"]
+depends_on = ["model.base", "model.editor", "model.references", "view.tokens", "view.messages", "view.patterns", "view.document"]
+optional_depends_on = ["view.comments", "model.math", "view.math"]
 
 [[module]]
 id = "view.comments"
@@ -378,8 +380,13 @@ optional_depends_on = ["model.export", "model.time", "view.export"]
 [[module]]
 id = "view.print"
 provides = ["pages of tables, plans and reports for printing"]
-depends_on = ["model.base", "model.time", "model.export", "view.tokens", "view.messages", "view.patterns", "view.export", "view.render"]
-optional_depends_on = ["model.grid", "model.plan", "model.plot", "model.chart", "view.document", "view.charts", "view.grid", "view.planning"]
+depends_on = ["model.base", "model.time", "model.export", "model.references", "view.tokens", "view.messages", "view.patterns", "view.export", "view.render"]
+optional_depends_on = ["model.grid", "model.plan", "model.plot", "model.chart", "view.document", "view.charts", "view.grid", "view.planning", "model.math", "view.math"]
+
+[[module]]
+id = "model.references"
+provides = ["numbers of theorems, formulas, figures, tables and sections, and references to them"]
+depends_on = []
 
 [[module]]
 id = "model.math"
@@ -389,7 +396,7 @@ depends_on = []
 [[module]]
 id = "view.math"
 provides = ["MathView", "lines of text with formulas"]
-depends_on = ["model.math", "view.tokens", "view.messages", "view.render"]
+depends_on = ["model.base", "model.math", "view.tokens", "view.messages", "view.render"]
 optional_depends_on = ["model.time", "model.export", "view.export"]
 
 [[module]]
@@ -473,7 +480,7 @@ rune_kit_features = ["table"]
 [[feature]]
 name = "document-view"
 enables = ["patterns"]
-modules = ["view.document"]
+modules = ["model.references", "view.document"]
 rune_kit_features = ["markdown"]
 
 [[feature]]
@@ -566,7 +573,7 @@ dependencies = ["roxmltree"]
 [[feature]]
 name = "print"
 enables = ["export", "patterns"]
-modules = ["model.time", "view.print", "view.render"]
+modules = ["model.references", "model.time", "view.print", "view.render"]
 rune_kit_features = []
 
 [[feature]]

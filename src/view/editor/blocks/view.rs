@@ -296,6 +296,13 @@ impl<S: 'static> BlockEditor<S> {
                     move |s: &S, at| rows.row(of(s), at),
                 )
         };
+        // Formulas in the words may be no wider than the page.
+        let known = Rc::clone(&state.width);
+        let list = list.on_layout_any(move |[_, _, width, _], tx: &mut Tx| {
+            if (known.replace(width) - width).abs() <= 0.5 {
+                tx.live_only();
+            }
+        });
         let below = self.below(state, kit);
         col()
             .key(state.scroll_key())

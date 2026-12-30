@@ -1,5 +1,7 @@
 //! A Markdown text that several people write at the same time.
 
+use std::ops::Range;
+
 use rune::{El, TextHighlight, TxHandler, row};
 use rune_kit::Kit;
 
@@ -29,13 +31,15 @@ pub(super) fn goes_on(run: Option<usize>, before: &str, change: &TextChange) -> 
             || !space(before[..change.range.start].chars().next_back()))
 }
 
-/// The carets and the chosen words of the others in one text.
+/// The carets and the chosen words of the others in one text. `moved` gives the bytes on the screen
+/// for those of the text.
 pub(super) fn carets(
     presence: &Presence,
     item: &Id,
     part: Option<&Id>,
     editor: &str,
     kit: &Kit,
+    moved: impl Fn(&Range<usize>) -> Range<usize>,
 ) -> Vec<TextHighlight> {
     let strength = kit.ext::<PeopleTokens>().selection;
     let mut out = Vec::new();
@@ -49,9 +53,12 @@ pub(super) fn carets(
         let color = people::color(kit, person);
         if !range.is_empty() {
             let wash = kit.alpha(color, strength);
-            out.push(TextHighlight::new(range, wash).radius(measures(kit).shape.small));
+            out.push(TextHighlight::new(moved(&range), wash).radius(measures(kit).shape.small));
         }
-        out.push(TextHighlight::caret(caret, color).key(caret_key(editor, person.id())));
+        out.push(
+            TextHighlight::caret(moved(&(caret..caret)).end, color)
+                .key(caret_key(editor, person.id())),
+        );
     }
     out
 }
@@ -96,6 +103,10 @@ impl MarkdownEditorState {
                     })
                 });
                 self.run = self.run.map(|at| change.map(at, false));
+                #[cfg(feature = "math")]
+                if let Some(writing) = &mut self.formula {
+                    writing.follow(|at| Some(change.map(at, false)));
+                }
             }
             self.take_shared();
             if self.edit.range() != (anchor.min(focus), anchor.max(focus)) {
@@ -173,7 +184,14 @@ impl MarkdownEditorState {
 
     /// The carets of the others.
     pub(super) fn carets(&self, kit: &Kit) -> Vec<TextHighlight> {
-        carets(&self.presence, &Id::new(TEXT), None, &self.key, kit)
+        carets(
+            &self.presence,
+            &Id::new(TEXT),
+            None,
+            &self.key,
+            kit,
+            Clone::clone,
+        )
     }
 }
 

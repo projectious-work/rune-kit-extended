@@ -1,7 +1,9 @@
 //! What a block editor remembers.
 
+use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::fmt;
+use std::rc::Rc;
 
 use rune::{TextEdit, Tx};
 
@@ -13,9 +15,10 @@ use super::read::read_blocks;
 use crate::model::base::effort::slow_code;
 use crate::model::base::{Applied, Id, Loadable, ModelError, Presence, RequestId, Shared};
 use crate::model::editor::{
-    BlockDocument, BlockHistory, BlockId, BlockKind, BlockLimits, BlockPlace, JointBlocks,
-    RichText, TextChange, TextCounts, TextPlace, count_text,
+    BlockDocument, BlockHistory, BlockId, BlockKind, BlockLimits, BlockPlace, BlockReferences,
+    JointBlocks, RichText, TextChange, TextCounts, TextPlace, count_text,
 };
+use crate::model::references::{ReferenceRules, References};
 use crate::view::patterns::people::with_presence;
 
 /// The menu that is open.
@@ -46,6 +49,8 @@ pub struct BlockEditorState {
     pub(super) fields: HashMap<Field, TextEdit>,
     /// Where the caret is or was last.
     pub(super) active: Option<Field>,
+    /// How wide the page was when it was last laid out; 0 before that.
+    pub(super) width: Rc<Cell<f32>>,
     limits: BlockLimits,
     saved: BlockDocument,
     pub(super) changed: bool,
@@ -55,6 +60,9 @@ pub struct BlockEditorState {
     pub(super) simplified: bool,
     pub(super) menu: Option<OpenMenu>,
     pub(super) link: Option<(TextEdit, bool)>,
+    /// The formula that is being written.
+    #[cfg(feature = "math")]
+    pub(super) formula: Option<super::super::formula::Writing>,
     pub(super) choice: Option<Choice>,
     pub(super) names: Loadable<Vec<MentionChoice>>,
     asked: Option<RequestId>,
@@ -68,6 +76,9 @@ pub struct BlockEditorState {
     pub(super) shared: Option<Shared<JointBlocks>>,
     /// The end of what was written last, for the steps of undo in a shared document.
     pub(super) run: Option<BlockPlace>,
+    pub(super) rules: Option<ReferenceRules>,
+    /// The numbers of the document that they were counted for.
+    counted: RefCell<Option<(BlockDocument, Rc<BlockReferences>)>>,
 }
 
 with_presence!(BlockEditorState);
@@ -135,6 +146,7 @@ impl BlockEditorState {
             history: BlockHistory::default(),
             fields: HashMap::new(),
             active: None,
+            width: Rc::default(),
             limits: BlockLimits::default(),
             saved: BlockDocument::default(),
             changed: false,
@@ -144,6 +156,8 @@ impl BlockEditorState {
             simplified: false,
             menu: None,
             link: None,
+            #[cfg(feature = "math")]
+            formula: None,
             choice: None,
             names: Loadable::Loading,
             asked: None,
@@ -154,6 +168,8 @@ impl BlockEditorState {
             presence: Presence::default(),
             shared: None,
             run: None,
+            rules: None,
+            counted: RefCell::default(),
         };
         state.sync();
         state
@@ -162,6 +178,36 @@ impl BlockEditorState {
     /// Other limits for documents and changes that come from now on.
     pub fn set_limits(&mut self, limits: BlockLimits) {
         self.limits = limits;
+    }
+
+    /// Shows numbers and references as [`DocumentState::set_references`] does, in every text that
+    /// nobody writes in (`cross-references`). They need the feature `math`.
+    ///
+    /// [`DocumentState::set_references`]: crate::view::document::DocumentState::set_references
+    pub fn set_references(&mut self, rules: Option<ReferenceRules>) {
+        self.rules = rules;
+        self.counted = RefCell::default();
+        self.version += 1;
+    }
+
+    /// What has a label, with its number, such as to offer it for a reference.
+    pub fn references(&self) -> References {
+        self.numbered()
+            .map_or_else(References::default, |all| all.references.clone())
+    }
+
+    /// The numbers of the document as it is now; `None` without rules.
+    pub(super) fn numbered(&self) -> Option<Rc<BlockReferences>> {
+        let rules = self.rules.as_ref()?;
+        let mut counted = self.counted.borrow_mut();
+        if let Some((document, all)) = &*counted
+            && *document == self.document
+        {
+            return Some(Rc::clone(all));
+        }
+        let all = Rc::new(BlockReferences::new(&self.document, rules));
+        *counted = Some((self.document.clone(), Rc::clone(&all)));
+        Some(all)
     }
 
     /// Opens a document that the host has saved. The steps of undo and open requests go. Above a
@@ -181,6 +227,10 @@ impl BlockEditorState {
         self.simplified = false;
         self.menu = None;
         self.link = None;
+        #[cfg(feature = "math")]
+        {
+            self.formula = None;
+        }
         self.choice = None;
         self.asked = None;
         self.image = None;
@@ -672,7 +722,7 @@ impl BlockEditorState {
 
     pub(super) fn is_code(&self, field: Field) -> bool {
         let block = self.document.get(field.block);
-        block.is_some_and(|b| matches!(b.kind, BlockKind::Code { .. } | BlockKind::Image { .. }))
+        block.is_some_and(|b| b.kind.is_plain())
     }
 
     /// Follows a change of the document.
@@ -741,8 +791,7 @@ impl BlockEditorState {
                     }
                 }
                 kind => {
-                    let code = matches!(kind, BlockKind::Code { .. } | BlockKind::Image { .. });
-                    keep(field(None), &block.text, code);
+                    keep(field(None), &block.text, kind.is_plain());
                 }
             }
         }

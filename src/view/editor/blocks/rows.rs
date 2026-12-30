@@ -17,6 +17,7 @@ use super::state::BlockEditorState;
 use super::together::spot_of;
 use super::{keys, table};
 use crate::model::editor::{BlockKind, DocumentBlock};
+use crate::model::references::theorem_sign;
 use crate::view::document::{DocumentLimits, fits};
 use crate::view::messages::EditorMessages;
 use crate::view::patterns::people;
@@ -55,13 +56,14 @@ impl<S: 'static> Rows<S> {
         let above = at
             .checked_sub(1)
             .and_then(|at| state.document.blocks().get(at));
+        let is_theorem = theorem_sign(block.text.text()).is_some();
         let space = match (&block.kind, above.map(|b| &b.kind)) {
             (_, None) => 0.0,
             (BlockKind::Heading(1 | 2), _) => layout.space.section,
             (BlockKind::Heading(_), _) => layout.space.group,
             // The items of a list belong together.
             (kind, Some(above)) if kind.is_item() && above.is_item() => layout.space.related,
-            (BlockKind::Quote, Some(BlockKind::Quote)) => 0.0,
+            (BlockKind::Quote, Some(BlockKind::Quote)) if !is_theorem => 0.0,
             _ => layout.space.group,
         };
         let width = self.kit.ext::<DocumentTokens>().content_width;
@@ -92,16 +94,17 @@ impl<S: 'static> Rows<S> {
     fn block(&self, state: &BlockEditorState, block: &DocumentBlock, at: usize) -> El {
         let kit = &self.kit;
         let layout = measures(kit);
+        let room = self.room(state, block);
         let field = Field {
             block: block.id,
             cell: None,
         };
         match &block.kind {
             BlockKind::Divider => self.divider(state, field),
-            BlockKind::Table(cells) => table::table(self, state, field, cells),
+            BlockKind::Table(cells) => table::table(self, state, field, cells, room),
             BlockKind::Image { address } => self.picture(state, block, address),
             BlockKind::Code { language } => {
-                let words = self.words(state, field, &block.kind);
+                let words = self.words(state, field, &block.kind, room);
                 let name = (!language.is_empty()).then(|| {
                     text(language.clone())
                         .font(caption(kit))
@@ -125,17 +128,35 @@ impl<S: 'static> Rows<S> {
                         .fill(kit.ext::<EditorTokens>().divider),
                 )
                 .child(
-                    self.words(state, field, &block.kind)
+                    self.words(state, field, &block.kind, room)
                         .grow(1.0)
                         .w(0.0)
                         .min_w(0.0),
                 ),
             kind if kind.is_item() => {
-                let words = self.words(state, field, kind).grow(1.0).w(0.0).min_w(0.0);
+                let words = self
+                    .words(state, field, kind, room)
+                    .grow(1.0)
+                    .w(0.0)
+                    .min_w(0.0);
                 row().child(self.sign(state, block, at)).child(words)
             }
-            kind => self.words(state, field, kind),
+            #[cfg(feature = "math")]
+            BlockKind::Formula => self.formula(state, block),
+            kind => self.words(state, field, kind, room),
         }
+    }
+
+    /// How wide the words of a block can be, as far as it is known.
+    fn room(&self, state: &BlockEditorState, block: &DocumentBlock) -> f32 {
+        let layout = measures(&self.kit);
+        let width = state.width.get();
+        if width <= 0.0 {
+            return f32::MAX;
+        }
+        let steps = f32::from(block.depth) + if block.kind.is_item() { 1.0 } else { 0.0 };
+        let width = width.min(self.kit.ext::<DocumentTokens>().content_width);
+        (width - steps * layout.size.row).max(layout.size.row)
     }
 
     /// The dot, number or box before an item.
@@ -183,7 +204,13 @@ impl<S: 'static> Rows<S> {
     }
 
     /// The field with the words of a block.
-    fn words(&self, state: &BlockEditorState, field: Field, kind: &BlockKind) -> El {
+    pub(super) fn words(
+        &self,
+        state: &BlockEditorState,
+        field: Field,
+        kind: &BlockKind,
+        room: f32,
+    ) -> El {
         let messages = self.kit.ext::<EditorMessages>();
         let roles = text_roles(&self.kit);
         let style = match kind {
@@ -192,7 +219,7 @@ impl<S: 'static> Rows<S> {
             BlockKind::Heading(3) => roles.h3,
             BlockKind::Heading(4) => roles.h4,
             BlockKind::Heading(_) => roles.h5,
-            BlockKind::Code { .. } => roles.code,
+            BlockKind::Code { .. } | BlockKind::Formula => roles.code,
             _ => roles.body,
         };
         let here = state.active == Some(field) || state.document.blocks().len() == 1;
@@ -211,11 +238,30 @@ impl<S: 'static> Rows<S> {
                 empty,
                 align: Align::Start,
             },
+            room,
         )
     }
 
-    /// A field of the document.
-    pub(super) fn field(&self, state: &BlockEditorState, field: Field, face: Face) -> El {
+    /// A field of the document, no wider than `room`. Its formulas are set while nobody writes.
+    pub(super) fn field(
+        &self,
+        state: &BlockEditorState,
+        field: Field,
+        face: Face,
+        room: f32,
+    ) -> El {
+        #[cfg(feature = "math")]
+        if let Some(words) = state.text(field)
+            && let Some(set) = self.set_words(state, field, words, &face, room)
+        {
+            return Self::layered(set, self.input(state, field, face));
+        }
+        #[cfg(not(feature = "math"))]
+        let _ = room;
+        self.input(state, field, face)
+    }
+
+    fn input(&self, state: &BlockEditorState, field: Field, face: Face) -> El {
         let Some(edit) = state.fields.get(&field) else {
             return el();
         };
@@ -236,8 +282,9 @@ impl<S: 'static> Rows<S> {
             Some((field.block, field.cell)),
             &state.key,
             kit,
+            Clone::clone,
         );
-        marks.extend(state.carets(field, kit));
+        marks.extend(state.carets(field, kit, Clone::clone));
         let element = text_input(edit, face.style)
             .key(field.key(&state.key))
             .label(face.name)
@@ -350,6 +397,7 @@ impl<S: 'static> Rows<S> {
                 empty: messages.caption.clone(),
                 align: Align::Start,
             },
+            f32::MAX,
         );
         col().gap(layout.space.related).child(shown).child(words)
     }

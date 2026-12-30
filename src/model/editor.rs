@@ -7,11 +7,14 @@
 mod blocks;
 mod change;
 mod delta;
+#[cfg(feature = "math")]
+mod formulas;
 mod inline;
 mod lines;
 mod links;
 mod markdown;
 mod places;
+mod references;
 mod rich;
 mod rich_delta;
 mod source;
@@ -31,6 +34,7 @@ pub use markdown::{
 };
 pub use places::TextPlace;
 pub(crate) use places::TextPlaces;
+pub(crate) use references::BlockReferences;
 pub use rich::{RichText, StyledRange, TextStyle};
 pub use rich_delta::{RichDelta, StyleChange};
 pub use source::{SourceMark, SourceSign, TextCounts, count_text, source_signs};

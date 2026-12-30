@@ -34,7 +34,7 @@ pub(super) fn pane<S: 'static>(link: &Link<S>, state: &MarkdownEditorState, kit:
         };
         source_signs(text).iter().map(span).collect()
     };
-    let mut marks = highlights(&state.marks, None, &state.key, kit);
+    let mut marks = highlights(&state.marks, None, &state.key, kit, Clone::clone);
     marks.extend(state.carets(kit));
     let mut field = CodeEditor::new(&state.edit)
         .key(key(state))
