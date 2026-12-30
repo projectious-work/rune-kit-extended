@@ -188,7 +188,7 @@ impl Planning {
             shown: Shown::Plan,
             chosen: None,
             today: day(18),
-            said: "Finished work has the full color, open work is pale.".to_owned(),
+            said: String::new(),
             answer: Answer::Accept,
             done: Vec::new(),
         }
@@ -226,6 +226,15 @@ impl Planning {
             Shown::Calendar => self.calendar.go_to(&task),
             Shown::Resources => self.resources.go_to(&task),
         };
+    }
+
+    /// What happened last, or before that how to read the shown view.
+    fn words(&self) -> &str {
+        match self.shown {
+            _ if !self.said.is_empty() => &self.said,
+            Shown::Plan => "Finished work has the full color, open work is pale.",
+            _ => "Choose a task: the other views of the plan go to it too.",
+        }
     }
 
     fn choose(&mut self, task: &Id) {
@@ -456,7 +465,7 @@ pub fn page(state: &Gallery, k: &Kit) -> El {
     if planning.shown == Shown::Plan {
         items = tools(planning, k);
     }
-    items.push(layout::status(k, "planning/said", &planning.said));
+    items.push(layout::status(k, "planning/said", planning.words()));
     let mut parts = [
         layout::controls(k, items),
         layout::panel(k, view(state, k).grow(1.0).min_h(0.0).self_stretch()),
