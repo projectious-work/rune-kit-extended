@@ -5,15 +5,18 @@ use std::collections::BTreeSet;
 use std::rc::Rc;
 
 use rune::{El, Icon, LiveRegion, Tx, TxHandler, col, el, row, text};
-use rune_kit::{IconButton, IconButtonVariant, Kit, glyphs};
+use rune_kit::{
+    Button, ButtonVariant, ControlSize, IconButton, IconButtonVariant, Kit, SegmentedControl,
+    glyphs,
+};
 
 use super::parts::{button, month_name, words};
-use super::text::Dates;
+use super::text::{Dates, written, written_short};
 use crate::model::base::Id;
 use crate::model::time::Date;
 use crate::view::messages::{Locale, Messages, fill};
 use crate::view::render::pending_outline;
-use crate::view::tokens::measures;
+use crate::view::tokens::{Design, measures, segments};
 
 /// How many entries a list of tasks shows at once.
 pub(super) const PAGE: usize = 5;
@@ -90,6 +93,10 @@ pub(super) struct Link<S, T, E> {
     /// The tasks whose change the host has not decided yet.
     pub(super) pending: Rc<BTreeSet<Id>>,
     pub(super) dates: Dates,
+    /// The same without the year, for heads that stand close together.
+    pub(super) short: Dates,
+    /// Whether the host says how dates are written.
+    dated: bool,
     /// Texts and first day of the week of the `Kit` of the last build.
     pub(super) messages: Rc<Messages>,
     pub(super) first: u8,
@@ -108,6 +115,8 @@ impl<S, T, E> Clone for Link<S, T, E> {
             today: self.today,
             pending: self.pending.clone(),
             dates: self.dates.clone(),
+            short: self.short.clone(),
+            dated: self.dated,
             messages: self.messages.clone(),
             first: self.first,
             high: self.high,
@@ -124,7 +133,9 @@ impl<S, T, E> Link<S, T, E> {
             emit: None,
             today: None,
             pending: Rc::default(),
-            dates: Rc::new(|date: Date| date.to_string()),
+            dates: Rc::new(|_| String::new()),
+            short: Rc::new(|_| String::new()),
+            dated: false,
             messages: Rc::default(),
             first: 0,
             high: Heights::default(),
@@ -137,12 +148,27 @@ impl<S, T, E> Link<S, T, E> {
         self.messages = Rc::new(kit.ext::<Messages>().into_owned());
         self.first = kit.ext::<Locale>().first_day_of_week as u8;
         self.high = Heights::of(kit);
+        if !self.dated {
+            self.dates = written(kit);
+            self.short = written_short(kit);
+        }
+    }
+
+    /// Writes dates in the way of the host.
+    pub(super) fn dated(&mut self, format: impl Fn(Date) -> String + 'static) {
+        self.dates = Rc::new(format);
+        self.short = self.dates.clone();
+        self.dated = true;
     }
 
     pub(super) fn send(&self, s: &mut S, event: E, tx: &mut Tx) {
         if let Some(emit) = &self.emit {
             emit(s, event, tx);
         }
+    }
+
+    pub(super) fn short_date(&self, day: i64) -> String {
+        Date::from_day_number(day).map_or_else(String::new, |d| (self.short)(d))
     }
 
     pub(super) fn date(&self, day: i64) -> String {
@@ -239,6 +265,128 @@ pub(super) fn button_group(kit: &Kit, buttons: Vec<El>) -> El {
         .items_center()
         .gap(measures(kit).space.related)
         .children(buttons)
+}
+
+/// One of a few levels or modes, as segments that stand side by side. Each has the part of its key
+/// and its label. Where they have no room, signs at the ends say that there are more.
+pub(super) fn choice<S: 'static>(
+    kit: &Kit,
+    name: &str,
+    key: impl Fn(&str) -> String,
+    choices: &[(&'static str, &str)],
+    chosen: usize,
+    pick: Option<impl Fn(&mut S, usize, &mut Tx) + Clone + 'static>,
+) -> El {
+    let control = segmented(name, key, choices, chosen, pick).fit();
+    row().max_w_full().child(control.build(&segments(kit)))
+}
+
+/// The same choice in a narrow line of the width `wide`, over what the button of a menu leaves.
+/// Names that have no room even so scroll.
+pub(super) fn wide_choice<S: 'static>(
+    kit: &Kit,
+    name: &str,
+    key: impl Fn(&str) -> String,
+    choices: &[(&'static str, &str)],
+    chosen: usize,
+    (wide, pick): (
+        f32,
+        Option<impl Fn(&mut S, usize, &mut Tx) + Clone + 'static>,
+    ),
+) -> El {
+    let layout = measures(kit);
+    let mut kit = segments(kit);
+    // Long names get more of the room than short ones, before any is cut.
+    kit.segments_fit_labels = true;
+    let room = wide - layout.size.row.max(layout.target) - layout.space.related;
+    let control = segmented(name, key, choices, chosen, pick).width(Some(room));
+    let control = if control.labels_fit(&kit) {
+        control.scrolls(false)
+    } else {
+        control.fit()
+    };
+    row().grow(1.0).min_w(0.0).child(control.build(&kit))
+}
+
+fn segmented<S: 'static>(
+    name: &str,
+    key: impl Fn(&str) -> String,
+    choices: &[(&'static str, &str)],
+    chosen: usize,
+    pick: Option<impl Fn(&mut S, usize, &mut Tx) + Clone + 'static>,
+) -> SegmentedControl {
+    let labels: Vec<&str> = choices.iter().map(|(_, label)| *label).collect();
+    let mut control = SegmentedControl::new(&labels, Some(chosen))
+        .label(name.to_owned())
+        .key(key("choice"))
+        .scrolls(true);
+    for (at, (part, _)) in choices.iter().enumerate() {
+        control = control.segment_key(at, key(part));
+    }
+    if let Some(pick) = pick {
+        control = control.on_pick(move |s: &mut S, at, tx| pick(s, at, tx));
+    }
+    control
+}
+
+/// Whether a view of the width `wide`, which is zero before the first layout, is as narrow as on a
+/// phone.
+pub(super) fn is_narrow(wide: f32, kit: &Kit) -> bool {
+    wide > 0.0 && wide < kit.ext::<Design>().breakpoint.small
+}
+
+/// One line with the choice of what is shown, `beside` it and what folds into a menu.
+pub(super) fn head_line(kit: &Kit, narrow: bool, parts: impl IntoIterator<Item = El>) -> El {
+    let space = measures(kit).space;
+    row()
+        .self_stretch()
+        .min_w(0.0)
+        .items_center()
+        .gap(if narrow { space.related } else { space.group })
+        .children(parts)
+}
+
+/// The buttons that show earlier and later time and, where the host gives it, today.
+pub(super) fn way<S: 'static>(
+    kit: &Kit,
+    key: impl Fn(&str) -> String,
+    live: bool,
+    page: impl Fn(&mut S, i8, &mut Tx) + Clone + 'static,
+    today: Option<impl Fn(&mut S, &mut Tx) + 'static>,
+) -> El {
+    let messages = kit.ext::<Messages>();
+    let later = page.clone();
+    let mut out = vec![
+        sign_button(
+            kit,
+            &glyphs::CHEVRON_LEFT,
+            &messages.plan_previous,
+            key("previous"),
+            live,
+            move |s: &mut S, tx| page(s, -1, tx),
+        ),
+        sign_button(
+            kit,
+            &glyphs::CHEVRON_RIGHT,
+            &messages.plan_next,
+            key("next"),
+            live,
+            move |s: &mut S, tx| later(s, 1, tx),
+        ),
+    ];
+    if let Some(today) = today {
+        out.push(
+            Button::new(messages.gantt_today.clone())
+                .control_size(ControlSize::Small)
+                .variant(ButtonVariant::Ghost)
+                .press_on_return(true)
+                .disabled(!live)
+                .on_press(TxHandler::new(today))
+                .build(kit)
+                .key(key("today")),
+        );
+    }
+    button_group(kit, out)
 }
 
 /// The groups of a toolbar, which stand farther apart than the buttons in them.

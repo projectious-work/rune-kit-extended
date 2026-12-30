@@ -13,12 +13,10 @@ use crate::model::base::Id;
 use crate::model::schedule::OccurrenceId;
 use crate::view::messages::fill;
 use crate::view::tokens::{
-    ChartTokens, PlanningTokens, caption, measures, overline, segments, text_roles,
+    ChartTokens, PlanningTokens, caption, entry_ground, measures, overline, segments, text_roles,
 };
 
 /// How much of its color the ground of an appointment has, and one that is being moved.
-const TINT: f32 = 0.16;
-const STRONG_TINT: f32 = 0.28;
 const FADED: f32 = 0.45;
 /// The room that the days shown keep; without it the modes go to a line of their own.
 const SHOWN: f32 = 176.0;
@@ -71,7 +69,6 @@ pub(super) fn ink(kit: &Kit, number: usize) -> Color {
 pub(super) fn face(kit: &Kit, color: usize, marks: Marks) -> El {
     let layout = measures(kit);
     let ink = ink(kit, color);
-    let tint = if marks.selected { STRONG_TINT } else { TINT };
     let edge = if marks.waiting {
         kit.ext::<PlanningTokens>().pending
     } else if marks.selected {
@@ -86,7 +83,7 @@ pub(super) fn face(kit: &Kit, color: usize, marks: Marks) -> El {
         layout.shape.line
     };
     let mut out = row()
-        .fill(kit.c.bg_base.mix(ink, tint))
+        .fill(entry_ground(kit, ink, marks.selected))
         .radius(layout.shape.small)
         .border(width, edge)
         .pl(layout.space.hairline);

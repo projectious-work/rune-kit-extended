@@ -14,6 +14,8 @@ texts! {
         projects: "Projects",
         /// The button that compares the scenarios.
         scenarios: "Scenarios",
+        /// The button that opens the choice of the shown scenario; knows `{name}`.
+        scenario: "Scenario: {name}",
         /// The button that shows the shared resources.
         capacity: "Shared capacity",
         /// The button that opens the chosen project.

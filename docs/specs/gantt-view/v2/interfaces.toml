@@ -91,8 +91,8 @@ zoom = "Zoom::{Day, Week, Month, Quarter}: 32, 12, 3.5 and 1.2 points per day; W
 [gantt_view]
 builder = [
   "GanttView::new(name, get: fn(&S) -> &GanttState, get_mut: fn(&mut S) -> &mut GanttState)",
-  "today(Date)", "pending(ids)", "tree_width(f32): 340; below 280 without the date columns; at most 40 percent of a narrow view", "outline(bool): false", "data(Loadable<()>)", "format_date(Fn(Date) -> String)",
-  "on_event(Fn(&mut S, GanttEvent, &mut Tx))", "build(&S, &Kit) -> El",
+  "today(Date)", "pending(ids)", "tree_width(f32): 340; below 280 without the date columns; at most 40 percent of a narrow view", "outline(bool): false", "data(Loadable<()>)", "format_date(Fn(Date) -> String): as `2 Mar 2026` in the words of the Kit without it",
+  "on_event(Fn(&mut S, GanttEvent, &mut Tx))", "build(&S, &Kit) -> El: an open menu stands in the element", "build_in(&S, &Kit, layer: &mut Vec<El>) -> El: an open menu goes into the layer",
 ]
 
 [gantt_event]
@@ -105,7 +105,7 @@ fold = "Right: unfold, else first child. Left: fold, else parent. Space: fold or
 other = "Enter: go to the current task and Activated. +, -: zoom. Shift+Left, Shift+Right: pan by a quarter of the width. T: go to today"
 
 [keys_of_elements]
-keys = "<key>/grid, <key>/axis, <key>/row/<task>, <key>/fold/<task>, <key>/toolbar/<day|week|month|quarter|go|today|baseline|critical>, <key>/critical (why there is no critical path), <key>/thumb"
+keys = "<key>/grid, <key>/axis, <key>/row/<task>, <key>/fold/<task>, <key>/toolbar/<day|week|month|quarter>, <key>/toolbar/item/<go|today|baseline|critical> in the line, <key>/toolbar/more (the menu of the others), <key>/critical (why there is no critical path), <key>/thumb"
 
 # The texts, as fields of `Messages`; the code names each one.
 [message_fields]

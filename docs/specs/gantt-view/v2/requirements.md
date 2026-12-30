@@ -83,6 +83,9 @@ which prevails for them.
   it was before.
 - **GNT-075** In a view narrower than the breakpoint `small` of the `Design` the tree SHALL take at most 40 percent of
   the width, but at least 120 points.
+- **GNT-077** The zoom levels SHALL be segments of one control. The other tools SHALL stand beside them as far as they
+  have room, and the rest in a menu. In a view narrower than the breakpoint `small` all of them SHALL stand in the menu,
+  so that one line of controls is above the plan.
 - **GNT-076** A deadline SHALL be a flag at the end of its day, a constraint a bracket at its date that is open to the
   allowed side; one that is not kept SHALL be drawn in the critical color. A task with pauses SHALL be a bar for each
   part, joined by dotted lines, and its finished part SHALL fill the parts from the first one on.
@@ -95,9 +98,9 @@ which prevails for them.
 - **GNT-032** Each completed action SHALL report the events of `GanttEvent`: one for each kind of committed state that
   it changed. A drag reports when it ends; a cancelled drag of the thumb goes back and reports nothing.
 - **GNT-033** The view SHALL change no task.
-- **GNT-051** Only where a baseline is set, the toolbar SHALL have a button that shows and hides it, reported as
+- **GNT-051** Only where a baseline is set, the toolbar SHALL have a switch that shows and hides it, reported as
   `BaselineShown`. It is shown until the user hides it.
-- **GNT-062** Where `GNT-060` holds, the toolbar SHALL have a button that hides and shows the critical path, reported as
+- **GNT-062** Where `GNT-060` holds, the toolbar SHALL have a switch that hides and shows the critical path, reported as
   `CriticalShown`. The choice SHALL stay when the host gives other rules.
 
 ## Assistive technology
@@ -108,7 +111,8 @@ which prevails for them.
   with type and lag.
 - **GNT-042** Moving by keyboard SHALL announce the new current row (`RKA-045`).
 - **GNT-043** Task, summary task and milestone SHALL differ by shape and by name, not only by color.
-- **GNT-044** Every text SHALL come from `Messages`; dates SHALL be replaceable by the host (`RKA-041`).
+- **GNT-044** Every text SHALL come from `Messages`; dates SHALL be replaceable by the host (`RKA-041`) and
+  otherwise be written as in the other views, such as `2 Mar 2026`.
 - **GNT-052** Where a baseline is shown, the name of a row that it dates SHALL say the name of the baseline, the
   planned dates and the deviation of start and end in days (`GNT-013`).
 - **GNT-061** While the critical path is shown, the name of a row SHALL say that the task is critical or how much slack it

@@ -3,6 +3,7 @@
 use crate::model::base::{Id, ModelError};
 use crate::model::plan::{CapacityRules, Overview, Portfolio, ProjectFigures, Scenario};
 use crate::model::time::Zone;
+use crate::view::patterns::FoldedToolbarState;
 use crate::view::tokens::Density;
 
 /// What the lines of a portfolio view are.
@@ -44,6 +45,8 @@ pub enum PortfolioEvent {
 #[derive(Clone, Debug)]
 pub struct PortfolioState {
     pub(super) key: String,
+    /// What has room in the line above the projects.
+    pub(super) tools: FoldedToolbarState,
     zone: Zone,
     rules: CapacityRules,
     scenarios: Vec<Scenario>,
@@ -99,8 +102,10 @@ impl PortfolioState {
         rules: CapacityRules,
     ) -> Result<PortfolioState, ModelError> {
         let (overviews, projects) = found(&scenarios, &zone, &rules)?;
+        let key = key.into();
         Ok(PortfolioState {
-            key: key.into(),
+            tools: FoldedToolbarState::new(format!("{key}/toolbar")),
+            key,
             zone,
             rules,
             scenarios,

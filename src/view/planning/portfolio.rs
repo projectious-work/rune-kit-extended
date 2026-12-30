@@ -3,18 +3,16 @@
 
 use std::rc::Rc;
 
-use rune::{El, GrowthSpec, Key, KeyEvent, ScrollPos, ScrollSpec, Tx, TxHandler, col, el, row};
-use rune_kit::Kit;
+use rune::{El, GrowthSpec, Key, KeyEvent, ScrollPos, ScrollSpec, Tx, TxHandler, col, el};
+use rune_kit::{Kit, glyphs};
 
-use super::common::{Emit, Link, button_group, rule, say, shell};
-use super::parts::button;
+use super::common::{Emit, Link, choice, head_line, is_narrow, rule, say, shell, wide_choice};
 use super::portfolio_rows::{Plot, Says, Ties};
 use super::portfolio_state::{PortfolioEvent, PortfolioItem, PortfolioMode, PortfolioState};
-use super::text::Dates;
-use crate::model::base::Loadable;
+use crate::model::base::{Id, Loadable};
 use crate::model::time::Date;
-use crate::view::messages::PortfolioMessages;
-use crate::view::patterns::{StatePanel, loadable};
+use crate::view::messages::{PortfolioMessages, fill};
+use crate::view::patterns::{FoldedToolbar, StatePanel, ToolChoice, ToolItem, loadable};
 use crate::view::tokens::{ChartTokens, measures};
 
 /// The projects of a portfolio, to compare them, their scenarios and their shared resources.
@@ -173,10 +171,9 @@ impl<S: 'static> PortfolioView<S> {
         self
     }
 
-    /// Writes dates in the host's way instead of `2026-03-02`.
+    /// Writes dates in the host's way instead of `2 Mar 2026`.
     pub fn format_date(mut self, format: impl Fn(Date) -> String + 'static) -> PortfolioView<S> {
-        let format: Dates = Rc::new(format);
-        self.link.dates = format;
+        self.link.dated(format);
         self
     }
 
@@ -190,8 +187,17 @@ impl<S: 'static> PortfolioView<S> {
         self
     }
 
-    /// The element.
-    pub fn build(mut self, s: &S, kit: &Kit) -> El {
+    /// The element. An open menu stands in it, so a part of the page that scrolls or clips may cut it
+    /// off; [`PortfolioView::build_in`] avoids that.
+    pub fn build(self, s: &S, kit: &Kit) -> El {
+        let mut layer = Vec::new();
+        let view = self.build_in(s, kit, &mut layer);
+        view.children(layer)
+    }
+
+    /// The element, with an open menu in `layer`, which the host puts over its window with
+    /// `rune_kit::root`.
+    pub fn build_in(mut self, s: &S, kit: &Kit, layer: &mut Vec<El>) -> El {
         self.link.dressed(kit);
         let texts = Rc::new(kit.ext::<PortfolioMessages>().into_owned());
         let state = (self.link.get)(s);
@@ -199,7 +205,7 @@ impl<S: 'static> PortfolioView<S> {
         let space = measures(kit).space;
         let root = shell(&state.key, kit)
             .gap(space.group)
-            .child(self.toolbar(state, kit, &texts, ready));
+            .child(self.toolbar(state, kit, &texts, ready, layer));
         if !ready {
             let key = format!("{}/state", state.key);
             return root.child(loadable(key, &self.data, kit, |()| el()));
@@ -237,55 +243,78 @@ impl<S: 'static> PortfolioView<S> {
         kit: &Kit,
         texts: &PortfolioMessages,
         live: bool,
+        layer: &mut Vec<El>,
     ) -> El {
+        const MODES: [PortfolioMode; 3] = [
+            PortfolioMode::Projects,
+            PortfolioMode::Scenarios,
+            PortfolioMode::Capacity,
+        ];
+        let narrow = is_narrow(state.wide, kit);
         let key = |name: &str| format!("{}/toolbar/{name}", state.key);
-        let modes = [
-            (PortfolioMode::Projects, &texts.projects, "projects"),
-            (PortfolioMode::Scenarios, &texts.scenarios, "scenarios"),
-            (PortfolioMode::Capacity, &texts.capacity, "capacity"),
-        ]
-        .map(|(mode, label, name)| {
-            let link = self.link.clone();
-            let on = Some(state.mode() == mode);
-            button(kit, label, key(name), on, live, move |s: &mut S, tx| {
-                set_mode(&link, s, mode, tx);
-            })
+        let labels = [
+            ("projects", texts.projects.as_str()),
+            ("scenarios", &texts.scenarios),
+            ("capacity", &texts.capacity),
+        ];
+        let chosen = MODES.iter().position(|&m| m == state.mode()).unwrap_or(0);
+        let picked = self.link.clone();
+        let pick = live.then_some(move |s: &mut S, at: usize, tx: &mut Tx| {
+            set_mode(&picked, s, MODES[at], tx);
         });
-        let choose = state.scenarios().len() > 1 && state.mode() != PortfolioMode::Scenarios;
-        let scenarios = state.scenarios().iter().enumerate().filter(|_| choose);
-        let scenarios: Vec<El> = scenarios
-            .map(|(at, scenario)| {
-                let link = self.link.clone();
-                let on = Some(at == state.scenario_at());
-                let key = key(&format!("scenario/{}", scenario.id.key_part()));
-                button(kit, &scenario.name, key, on, live, move |s: &mut S, tx| {
-                    set_scenario(&link, s, at, tx);
-                })
-            })
-            .collect();
+        let modes = if narrow {
+            wide_choice(
+                kit,
+                &texts.toolbar,
+                key,
+                &labels,
+                chosen,
+                (state.wide, pick),
+            )
+        } else {
+            choice(kit, &texts.toolbar, key, &labels, chosen, pick)
+        };
+        let (get, get_mut) = (self.link.get, self.link.get_mut);
+        let mut tools = FoldedToolbar::new(
+            texts.toolbar.clone(),
+            move |s: &S| &get(s).tools,
+            move |s: &mut S| &mut get_mut(s).tools,
+        );
+        let mut items = Vec::new();
+        if state.scenarios().len() > 1 && state.mode() != PortfolioMode::Scenarios {
+            let choices = state.scenarios().iter().enumerate().map(|(at, scenario)| {
+                let mut choice = ToolChoice::new(scenario_key(&scenario.id), &scenario.name);
+                choice.checked = Some(at == state.scenario_at());
+                choice
+            });
+            let name = &state.scenarios()[state.scenario_at()].name;
+            let label = fill(&texts.scenario, &[("name", name)]);
+            let menu = ToolItem::menu(Id::new("scenario"), label, choices);
+            items.push(menu.icon(&glyphs::CHEVRON_DOWN).keep(2));
+        }
+        if state.mode() != PortfolioMode::Capacity {
+            let chosen = matches!(state.current(), Some(PortfolioItem::Project(_)));
+            let open = ToolItem::action(Id::new("open"), texts.open.clone());
+            items.push(open.keep(1).disabled(!chosen));
+        }
+        let any = !items.is_empty();
+        for item in items {
+            let item = if live { item } else { item.disabled(true) };
+            tools = tools.item(if narrow { item.in_menu() } else { item });
+        }
         let link = self.link.clone();
-        let chosen = matches!(state.current(), Some(PortfolioItem::Project(_)));
-        let open = (state.mode() != PortfolioMode::Capacity).then(|| {
-            let press = move |s: &mut S, tx: &mut Tx| {
+        let tools = tools.on_choose(move |s: &mut S, id, tx| {
+            let all = (link.get)(s).scenarios().iter();
+            let mut all = all.map(|scenario| scenario_key(&scenario.id));
+            if let Some(at) = all.position(|key| key == *id) {
+                set_scenario(&link, s, at, tx);
+            } else {
                 open(&link, s, tx);
-            };
-            button(kit, &texts.open, key("open"), None, live && chosen, press)
+            }
         });
-        let scenarios = (!scenarios.is_empty()).then(|| {
-            button_group(kit, scenarios)
-                .role("group")
-                .label(texts.scenarios.clone())
-        });
-        row()
-            .key(format!("{}/toolbar", state.key))
-            .role("toolbar")
-            .label(texts.toolbar.clone())
-            .items_center()
-            .flex_wrap()
-            .gap(measures(kit).space.group)
-            .child(button_group(kit, modes.into()))
-            .children(scenarios)
-            .children(open)
+        let tools = any.then(|| tools.build_of(&state.tools, kit, layer));
+        let tools = tools.map(|t| if narrow { t } else { t.grow(1.0) });
+        head_line(kit, narrow, [Some(modes), tools].into_iter().flatten())
     }
 
     /// The headings and the scrolled lines.
@@ -367,6 +396,11 @@ impl<S: 'static> PortfolioView<S> {
         }
         list
     }
+}
+
+/// What the menu reports for a scenario, apart from the other items.
+fn scenario_key(id: &Id) -> Id {
+    Id::new(format!("scenario-{id}"))
 }
 
 fn line_key(state: &PortfolioState, at: usize) -> String {

@@ -42,6 +42,7 @@ german_texts! {
         toolbar: "Projektübersicht",
         projects: "Projekte",
         scenarios: "Szenarien",
+        scenario: "Szenario: {name}",
         capacity: "Gemeinsame Kapazität",
         open: "Projekt öffnen",
         project: "Projekt",

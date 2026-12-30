@@ -257,13 +257,17 @@ fn mog010_pages_open_on_a_phone_4() {
     walk(3);
 }
 
-/// The keys of a plan stand in lines of their own and are not squeezed beside its buttons.
+/// The first thing on the page of a plan is the plan, not its controls.
 #[test]
-fn mog010_the_keys_of_a_plan_have_room() {
+fn mog010_a_plan_begins_in_the_upper_third() {
     let mut rt = open(false, NARROWEST, EDGES);
     show(&mut rt, Page::Planning);
-    let keys = rect(&rt, "gantt/preview");
-    assert!(keys[2] > NARROWEST.0 * 0.8, "{keys:?}");
+    let [_, top, ..] = rect(&rt, "gantt/head");
+    assert!(top < NARROWEST.1 / 3.0, "{top}");
+    let at = rect(&rt, "gantt/toolbar/more");
+    tap(&mut rt, at, 1.0);
+    let items = names(&rt, "menu-item");
+    assert!(items.iter().any(|i| i == "Today"), "{items:?}");
 }
 
 #[test]

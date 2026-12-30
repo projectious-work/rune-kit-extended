@@ -2,6 +2,8 @@
 
 use std::rc::Rc;
 
+use rune_kit::Kit;
+
 use super::slack::slack_text;
 use super::state::GanttState;
 use crate::model::plan::{
@@ -9,9 +11,33 @@ use crate::model::plan::{
     plan_days,
 };
 use crate::model::time::{DAY_MS, Date};
-use crate::view::messages::{GanttDetailMessages, Messages, fill};
+use crate::view::messages::{GanttDetailMessages, Messages, Written, fill};
 
 pub(super) type Dates = Rc<dyn Fn(Date) -> String>;
+
+/// Dates as all views write them, such as `2 Mar 2026`.
+pub(super) fn written(kit: &Kit) -> Dates {
+    let written = Written::of(kit);
+    Rc::new(move |d| {
+        written.day(
+            d.year().into(),
+            d.month().unsigned_abs(),
+            d.day().unsigned_abs(),
+        )
+    })
+}
+
+/// The same where the year is clear, such as `2 Mar`.
+pub(super) fn written_short(kit: &Kit) -> Dates {
+    let written = Written::of(kit);
+    Rc::new(move |d| {
+        written.day_short(
+            d.year().into(),
+            d.month().unsigned_abs(),
+            d.day().unsigned_abs(),
+        )
+    })
+}
 
 /// The date of a wall-clock time.
 fn date(ms: i64, dates: &Dates) -> String {

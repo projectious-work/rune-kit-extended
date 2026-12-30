@@ -65,6 +65,12 @@ which prevails for them.
 - **GED-059** The split action SHALL start in the middle of the work, but behind one step of it, with a pause of one step, a day or for a timed task
   an hour, and SHALL move the place and change the length by such steps. The join action SHALL go through the pauses.
 
+- **GED-060** Without a current task the view SHALL say in place of the buttons that one must be chosen. With one it SHALL
+  offer to move it, to change its progress and to link it, and the other actions in a menu that shows their keys. During
+  an action it SHALL offer the steps, applying and cancelling, and only applying SHALL stand out. None of this SHALL move
+  the plan in a view that is not narrow.
+- **GED-061** In a view narrower than the breakpoint `small` of the `Design` these buttons SHALL stand below the plan.
+
 ## Answers of the host
 
 - **GED-030** Until the host answers, the tasks of a proposal SHALL be shown and named as pending (`RKA-085`), and no

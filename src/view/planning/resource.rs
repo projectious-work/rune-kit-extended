@@ -6,10 +6,10 @@ use rune::{Color, El, Key, KeyEvent, Tx, TxHandler, col, el, row};
 use rune_kit::Kit;
 
 use super::common::{
-    Emit, Entry, Heights, Link, ListAction, PAGE, amount, handled, say, shell, some_titles,
-    task_list, toolbar, waiting_outline, with_pending, with_pending_count,
+    Emit, Entry, Heights, Link, ListAction, PAGE, amount, choice, grouped_toolbar, handled, say,
+    shell, some_titles, task_list, waiting_outline, way, with_pending, with_pending_count,
 };
-use super::parts::{button, words};
+use super::parts::words;
 use super::resource_state::{BucketSize, ResourceEvent, ResourceState};
 use super::text::Dates;
 use crate::model::base::{Id, Loadable};
@@ -272,50 +272,31 @@ fn wheel<S: 'static>(link: &Ties<S>, s: &mut S, dx: f32, dy: f32, tx: &mut Tx) {
 }
 
 fn buttons<S: 'static>(link: &Ties<S>, state: &ResourceState, kit: &Kit, live: bool) -> Vec<El> {
+    const SIZES: [BucketSize; 2] = [BucketSize::Day, BucketSize::Week];
     let messages = kit.ext::<Messages>();
     let key = |name: &str| format!("{}/toolbar/{name}", state.key);
-    let mut out: Vec<El> = [
-        (BucketSize::Day, &messages.gantt_day, "day"),
-        (BucketSize::Week, &messages.gantt_week, "week"),
+    let chosen = SIZES.iter().position(|&b| b == state.bucket()).unwrap_or(0);
+    let labels = [
+        ("day", messages.gantt_day.as_str()),
+        ("week", &messages.gantt_week),
+    ];
+    let picked = link.clone();
+    let pick = live.then_some(move |s: &mut S, at: usize, tx: &mut Tx| {
+        set_bucket(&picked, s, SIZES[at], tx);
+    });
+    let paged = link.clone();
+    let today = link.today.map(|_| {
+        let link = link.clone();
+        move |s: &mut S, tx: &mut Tx| go_today(&link, s, tx)
+    });
+    let page = move |s: &mut S, by: i8, tx: &mut Tx| {
+        let columns = (paged.get)(s).columns_shown().max(1) as i64;
+        pan(&paged, s, i64::from(by) * columns, tx);
+    };
+    vec![
+        choice(kit, &messages.plan_toolbar, key, &labels, chosen, pick),
+        way(kit, key, live, page, today),
     ]
-    .into_iter()
-    .map(|(size, label, name)| {
-        let link = link.clone();
-        let on = Some(state.bucket() == size);
-        button(kit, label, key(name), on, live, move |s: &mut S, tx| {
-            set_bucket(&link, s, size, tx);
-        })
-    })
-    .collect();
-    for (by, label, name) in [
-        (-1, &messages.plan_previous, "previous"),
-        (1, &messages.plan_next, "next"),
-    ] {
-        let link = link.clone();
-        out.push(button(
-            kit,
-            label,
-            key(name),
-            None,
-            live,
-            move |s: &mut S, tx| {
-                let columns = (link.get)(s).columns_shown().max(1) as i64;
-                pan(&link, s, by * columns, tx);
-            },
-        ));
-    }
-    if link.today.is_some() {
-        let link = link.clone();
-        out.push(button(
-            kit,
-            &messages.gantt_today,
-            key("today"),
-            None,
-            live,
-            move |s: &mut S, tx| go_today(&link, s, tx),
-        ));
-    }
-    out
 }
 
 /// The dates above the columns.
@@ -337,14 +318,15 @@ fn heads<S>(link: &Ties<S>, draw: &Draw<'_>) -> El {
     let mut out = vec![head(title.clone(), title, NAMES, kit.c.text_muted)];
     for &from in &draw.columns {
         let date = link.date(from);
+        let seen = link.short_date(from);
         let today = link.today.map(Date::day_number);
         let here = today.is_some_and(|t| t >= from && t < from + draw.state.step());
         if !here {
-            out.push(head(date.clone(), date, COLUMN, kit.c.text_muted));
+            out.push(head(seen, date, COLUMN, kit.c.text_muted));
             continue;
         }
         // To the eye a dot in the accent, as in the calendar: red means too much work.
-        let seen = format!("● {date}");
+        let seen = format!("● {seen}");
         let said = format!("{date} · {}", messages.gantt_today);
         let cell = head(seen, said, COLUMN, kit.c.text_accent);
         out.push(cell.key(format!("{}/today", draw.state.key)));
@@ -601,10 +583,9 @@ impl<S: 'static> ResourceView<S> {
         self
     }
 
-    /// Writes dates in the host's way instead of `2026-03-02`.
+    /// Writes dates in the host's way instead of `2 Mar 2026`.
     pub fn format_date(mut self, format: impl Fn(Date) -> String + 'static) -> ResourceView<S> {
-        let format: Dates = std::rc::Rc::new(format);
-        self.link.dates = format;
+        self.link.dated(format);
         self
     }
 
@@ -623,7 +604,7 @@ impl<S: 'static> ResourceView<S> {
         self.link.dressed(kit);
         let state = (self.link.get)(s);
         let ready = matches!(self.data, Loadable::Ready(()));
-        let tools = toolbar(&state.key, kit, buttons(&self.link, state, kit, ready));
+        let tools = grouped_toolbar(&state.key, kit, buttons(&self.link, state, kit, ready));
         let root = shell(&state.key, kit).child(tools);
         if !ready {
             let key = format!("{}/state", state.key);

@@ -9,6 +9,7 @@ use crate::model::base::{Id, ModelError};
 use crate::model::plan::{Baseline, Plan, Scheduled, TaskGroup};
 use crate::model::plot::{Axis, IntervalItem, Layer, PlotInput, PlotState, Span, Viewport, Window};
 use crate::model::time::{DAY_MS, Unit, WorkCalendar, Zone};
+use crate::view::patterns::FoldedToolbarState;
 use crate::view::render::PinchSteps;
 use crate::view::tokens::Density;
 
@@ -93,6 +94,9 @@ pub enum GanttEvent {
 #[derive(Clone, Debug)]
 pub struct GanttState {
     pub(super) key: String,
+    /// What has room in the line above the plan and in the one of the editing actions.
+    pub(super) tools: FoldedToolbarState,
+    pub(super) edits: FoldedToolbarState,
     /// The plan of the host.
     plan: Plan,
     /// The same plan by groups, while the host gives some that fit it.
@@ -154,8 +158,11 @@ impl GanttState {
             y: Window::UNIT,
         };
         let plot = PlotState::new(Axis::Time, Axis::Band, viewport);
+        let key = key.into();
         let mut state = GanttState {
-            key: key.into(),
+            tools: FoldedToolbarState::new(format!("{key}/toolbar")),
+            edits: FoldedToolbarState::new(format!("{key}/edit")),
+            key,
             schedule: plan.schedule(&zone),
             pauses: plan.pauses(&zone),
             plan,
