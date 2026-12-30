@@ -160,6 +160,22 @@ pub(super) fn around<S: 'static>(
             },
         ));
     }
+    if state.talks() {
+        let at = state.menu.map(|press| {
+            let [x, y] = state.origin;
+            state.look_at().point([press.x - x, press.y - y])
+        });
+        let link = link.clone();
+        let entry = item("comment", &messages.tool_comment, "C");
+        menu = menu
+            .separator()
+            .item(entry.on_select_tx(move |s: &mut S, tx| {
+                link.act(s, tx, |state| {
+                    state.menu = None;
+                    at.is_some_and(|at| state.remark_at(at, 8.0 / state.scale()))
+                });
+            }));
+    }
     let groups = groups(messages, locked);
     for (at, group) in groups.into_iter().enumerate() {
         // The last ones are for the ground, the others for what is chosen.

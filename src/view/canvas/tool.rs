@@ -4,6 +4,7 @@ use rune::{Cursor, Icon};
 
 use crate::model::base::Id;
 use crate::model::canvas::Form;
+use crate::view::comments::COMMENT;
 use crate::view::messages::CanvasMessages;
 
 /// What a press on the canvas does.
@@ -35,6 +36,8 @@ pub enum CanvasTool {
     Eraser,
     /// Draws a frame that holds elements together.
     Frame,
+    /// Asks for a comment about the place.
+    Comment,
     /// Leaves a trail to show something, which changes nothing.
     Laser,
 }
@@ -117,7 +120,7 @@ sign!(
 
 impl CanvasTool {
     /// All of them, in the order in which they are offered.
-    pub const ALL: [CanvasTool; 13] = [
+    pub const ALL: [CanvasTool; 14] = [
         CanvasTool::Select,
         CanvasTool::Hand,
         CanvasTool::Rectangle,
@@ -130,6 +133,7 @@ impl CanvasTool {
         CanvasTool::Image,
         CanvasTool::Eraser,
         CanvasTool::Frame,
+        CanvasTool::Comment,
         CanvasTool::Laser,
     ];
 
@@ -148,6 +152,7 @@ impl CanvasTool {
             CanvasTool::Image => "image",
             CanvasTool::Eraser => "eraser",
             CanvasTool::Frame => "frame",
+            CanvasTool::Comment => "comment",
             CanvasTool::Laser => "laser",
         }
     }
@@ -167,6 +172,7 @@ impl CanvasTool {
             CanvasTool::Image => ('i', Some('9')),
             CanvasTool::Eraser => ('e', Some('0')),
             CanvasTool::Frame => ('f', None),
+            CanvasTool::Comment => ('c', None),
             CanvasTool::Laser => ('k', None),
         }
     }
@@ -192,6 +198,7 @@ impl CanvasTool {
             CanvasTool::Image => &IMAGE,
             CanvasTool::Eraser => &ERASER,
             CanvasTool::Frame => &FRAME,
+            CanvasTool::Comment => &COMMENT,
             CanvasTool::Laser => &LASER,
         }
     }
@@ -210,6 +217,7 @@ impl CanvasTool {
             CanvasTool::Image => &messages.image,
             CanvasTool::Eraser => &messages.tool_eraser,
             CanvasTool::Frame => &messages.frame,
+            CanvasTool::Comment => &messages.tool_comment,
             CanvasTool::Laser => &messages.tool_laser,
         }
     }
@@ -219,7 +227,7 @@ impl CanvasTool {
         match self {
             CanvasTool::Select => 9,
             CanvasTool::Rectangle | CanvasTool::Arrow | CanvasTool::Text => 8,
-            CanvasTool::Pen => 7,
+            CanvasTool::Pen | CanvasTool::Comment => 7,
             CanvasTool::Hand | CanvasTool::Eraser => 6,
             CanvasTool::Ellipse => 5,
             CanvasTool::Diamond | CanvasTool::Line => 4,

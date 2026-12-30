@@ -12,6 +12,7 @@ use super::look_panel::{LOOK_PANEL_WIDTH, LookPanel, LookPanelState};
 use super::object::ObjectState;
 use super::overview::{ContentsList, OverviewMap, OverviewState};
 use super::paint::Colors;
+use super::remarks;
 use super::slides::{DrawPart, Presentation, SlideList, SlidesEvent, SlidesState};
 use super::state::CanvasState;
 use super::tool::CanvasTool;
@@ -23,6 +24,7 @@ use crate::model::canvas::{
 };
 use crate::view::messages::{
     CanvasCreateMessages, CanvasLookMessages, CanvasRecordsMessages, CanvasSlidesMessages,
+    CommentMessages,
 };
 use crate::view::tokens::{Design, measures, text_roles};
 
@@ -40,6 +42,8 @@ pub enum CanvasPanel {
     Contents,
     /// The frames as slides, and the start of the presentation.
     Slides,
+    /// The conversations about places of the drawing.
+    Remarks,
     /// The look of what is chosen, or of what is drawn next.
     Look,
 }
@@ -85,6 +89,8 @@ impl CanvasState {
         let panels = &mut self.panels;
         panels.create.set_key(format!("{name}/create"));
         panels.look.set_key(format!("{name}/look"));
+        self.talk.set_key(format!("{name}/remarks"));
+        let had = panels.side == Some(CanvasPanel::Remarks);
         match (panel, open) {
             (CanvasPanel::Look, true) => {
                 panels.look_open = true;
@@ -102,6 +108,9 @@ impl CanvasState {
                     panels.side = None;
                 }
             }
+        }
+        if had && panels.side != Some(CanvasPanel::Remarks) {
+            self.talk.put_away();
         }
     }
 
@@ -350,25 +359,30 @@ fn framed<S: 'static>(
         CanvasPanel::Create => kit.ext::<CanvasCreateMessages>().title.clone(),
         CanvasPanel::Contents => slides.contents.clone(),
         CanvasPanel::Slides => slides.slides.clone(),
+        CanvasPanel::Remarks => kit.ext::<CommentMessages>().title.clone(),
         CanvasPanel::Look => kit.ext::<CanvasLookMessages>().look.clone(),
     };
-    let padding = layout.space.page;
+    // The list of the comments has less room at its sides.
+    let padding = if panel == CanvasPanel::Remarks {
+        layout.space.group
+    } else {
+        layout.space.page
+    };
     let body = match panel {
         CanvasPanel::Create => create(link, s, width - 2.0 * padding, kit),
         CanvasPanel::Contents => contents(link, state, kit),
         CanvasPanel::Slides => slide_list(link, s, slot, kit),
+        CanvasPanel::Remarks => remarks::list(link, s, kit),
         CanvasPanel::Look => look(link, state, kit),
     };
-    // The panel with the look scrolls with its edges.
-    let body = if panel == CanvasPanel::Look {
-        body
-    } else {
-        body.min_w(0.0)
-    };
+    // These scroll with their edges.
+    let edged = matches!(panel, CanvasPanel::Look | CanvasPanel::Remarks);
+    let body = if edged { body } else { body.min_w(0.0) };
     let part = match panel {
         CanvasPanel::Create => "create",
         CanvasPanel::Contents => "contents",
         CanvasPanel::Slides => "slides",
+        CanvasPanel::Remarks => "remarks",
         CanvasPanel::Look => "look",
     };
     let closes = link.clone();
@@ -402,11 +416,7 @@ fn framed<S: 'static>(
         .w_full()
         .grow(1.0)
         .min_h(0.0)
-        .px(if panel == CanvasPanel::Look {
-            0.0
-        } else {
-            padding
-        })
+        .px(if edged { 0.0 } else { padding })
         .child(body);
     let all = col()
         .key(format!("{}/{part}-panel", link.key))

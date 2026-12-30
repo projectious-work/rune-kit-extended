@@ -17,11 +17,14 @@ use super::object::ObjectLink;
 use super::object::ObjectState;
 use super::paint::{Colors, Painter, aligned, named};
 use super::panel;
+use super::remarks;
 use super::state::{CanvasState, GRID};
 use super::tool::CanvasTool;
 use super::writing::{Fonts, make_room, text_box};
 use crate::model::base::Id;
-use crate::model::canvas::{Element, Form, Loss, Slot, Words, read_excalidraw, write_clipboard};
+use crate::model::canvas::{
+    Element, Form, Loss, RemarkChange, Slot, Words, read_excalidraw, write_clipboard,
+};
 use crate::view::messages::{CanvasMessages, fill};
 use crate::view::render::{CanvasRoll, canvas_rolled, dotted};
 use crate::view::tokens::{measures, text_roles};
@@ -44,6 +47,9 @@ pub enum CanvasEvent {
     Opened(String),
     /// What the user pasted came from elsewhere, and these parts of it were left out or simplified.
     Simplified(Vec<Loss>),
+    /// The user did something with the conversations. The host sends it to the others, whose canvas takes
+    /// it with [`CanvasState::apply_remark`], and saves [`CanvasState::remarks`].
+    Remarked(RemarkChange),
 }
 
 type Handler<S> = Rc<dyn Fn(&mut S, CanvasEvent, &mut Tx)>;
@@ -120,6 +126,7 @@ impl<S: 'static> Link<S> {
         let (revision, writes) = (state.revision(), state.writing.is_some());
         let chosen = state.chosen.clone();
         let live = state.live.clone();
+        state.retell_stale();
         let out = f(state);
         if state.revision() != revision {
             state.fit_objects(&self.fonts);
@@ -146,7 +153,9 @@ impl<S: 'static> Link<S> {
         if let Some(id) = state.live.as_ref().filter(|id| live.as_ref() != Some(id)) {
             tx.focus(format!("{}/object/{}", self.key, id.key_part()), true);
         }
-        if now && !writes {
+        if let Some(field) = state.wants_words() {
+            tx.focus(field, true);
+        } else if now && !writes {
             tx.focus(self.field(), true);
         } else if writes && !now {
             tx.focus(self.stage(), true);
@@ -496,6 +505,7 @@ impl<S: 'static> CanvasView<S> {
             state.room.set(room);
         }
         *state.name.borrow_mut() = Rc::clone(&link.key);
+        state.talk.learn(&link.messages, kit);
         let mut parts = Vec::new();
         if self.bar {
             parts.push(bar::toolbar(&link, state, kit, layer));
@@ -592,6 +602,7 @@ fn stage<S: 'static>(
     };
     parts.push(frame(state, &camera, &painter.colors, kit, &link.key));
     parts.extend(field(link, state, &painter));
+    parts.extend(remarks::marks(link, state, kit, &painter.colors, camera));
     let [drags, rolls, keys, ups, blurs, menus, places] = std::array::from_fn(|_| link.clone());
     let count = state.canvas.elements().len().to_string();
     let words = format!(
@@ -621,9 +632,11 @@ fn stage<S: 'static>(
         .clip_soft(0.0)
         .cursor(tool.cursor(pans))
         .hit()
-        .on_layout_tx(move |s: &mut S, [x, y, _, _], _| {
+        .on_layout_tx(move |s: &mut S, [x, y, w, h], _| {
             let state = (places.get_mut)(s);
             state.origin = [x, y];
+            state.seek([w, h]);
+            state.retell_stale();
             // Before the first look nobody knew how much room the letters take.
             state.fit_objects(&places.fonts);
         })

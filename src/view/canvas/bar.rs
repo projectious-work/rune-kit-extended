@@ -11,7 +11,10 @@ use super::state::CanvasState;
 use super::tool::CanvasTool;
 use super::view::Link;
 use crate::model::base::Id;
-use crate::view::messages::{CanvasCreateMessages, CanvasLookMessages, CanvasSlidesMessages};
+use crate::view::messages::{
+    CanvasCreateMessages, CanvasLookMessages, CanvasRemarkMessages, CanvasSlidesMessages,
+    CommentMessages,
+};
 use crate::view::patterns::signs::{REDO, UNDO};
 use crate::view::patterns::{FoldedLine, ToolItem};
 
@@ -84,8 +87,13 @@ pub(super) fn toolbar<S: 'static>(
         add(look.keep(8).shortcut("S"), C::Panel(CanvasPanel::Look));
     }
     let tools = CanvasTool::ALL.into_iter().filter(|tool| {
-        let looks = matches!(tool, CanvasTool::Hand | CanvasTool::Laser);
-        (looks || !reads) && (*tool != CanvasTool::Image || link.emit.is_some())
+        let looks = matches!(
+            tool,
+            CanvasTool::Hand | CanvasTool::Laser | CanvasTool::Comment
+        );
+        (*tool != CanvasTool::Comment || state.talks())
+            && (looks || !reads)
+            && (*tool != CanvasTool::Image || link.emit.is_some())
     });
     for tool in tools {
         let on = state.tool == tool;
@@ -128,6 +136,14 @@ pub(super) fn toolbar<S: 'static>(
     add(slides.in_menu(), C::Panel(CanvasPanel::Slides));
     let contents = panel("show-contents", &words.contents, CanvasPanel::Contents);
     add(contents.in_menu(), C::Panel(CanvasPanel::Contents));
+    if state.hears() {
+        let name = &kit.ext::<CommentMessages>().title;
+        let list = panel("show-remarks", name, CanvasPanel::Remarks);
+        add(list.in_menu(), C::Panel(CanvasPanel::Remarks));
+        let name = kit.ext::<CanvasRemarkMessages>().show.clone();
+        let marks = ToolItem::switch(id("show-marks"), name, !state.talk.hidden);
+        add(marks.in_menu().shortcut("Shift+C"), C::ShowComments);
+    }
     let map = ToolItem::switch(id("show-map"), words.overview.clone(), state.panels.map);
     add(map.in_menu().shortcut("M"), C::Map);
     let keys = ToolItem::action(id("keys"), messages.keys.clone());

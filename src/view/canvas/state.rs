@@ -12,6 +12,7 @@ use super::gesture::Doing;
 use super::object::ObjectState;
 use super::paint::Kept;
 use super::panel::Panels;
+use super::remarks::Talk;
 use super::tool::CanvasTool;
 use super::writing::Writing;
 use crate::model::base::{Id, ModelError, People};
@@ -19,6 +20,7 @@ use crate::model::canvas::{
     Canvas, CanvasImage, Course, Element, Form, Guide, Head, Look, Object, Words, around, bounds,
     turned,
 };
+use crate::model::time::Instant;
 use crate::view::patterns::Fold;
 
 /// The most steps that can be undone.
@@ -123,6 +125,9 @@ pub struct CanvasState {
     /// Whether a picture of the whole drawing is being made.
     pub(super) whole: Cell<bool>,
     pub(super) people: People,
+    /// The time of the host.
+    pub(super) now: Option<Instant>,
+    pub(super) talk: Talk,
 }
 
 impl CanvasState {
@@ -134,6 +139,17 @@ impl CanvasState {
     /// Says who works on the drawing together. The host calls it when someone comes or goes.
     pub fn set_people(&mut self, people: People) {
         self.people = people;
+        self.retell();
+    }
+
+    /// The time that the host said last.
+    pub fn now(&self) -> Option<Instant> {
+        self.now
+    }
+
+    /// Says what time it is. The library has no clock; the host calls it as often as it likes.
+    pub fn set_now(&mut self, now: Instant) {
+        self.now = Some(now);
     }
 
     /// Goes into an object, whose parts then take input.
@@ -214,6 +230,8 @@ impl CanvasState {
             pixels: std::mem::take(&mut self.pixels),
             tools: std::mem::take(&mut self.tools),
             panels: std::mem::take(&mut self.panels),
+            people: std::mem::take(&mut self.people),
+            now: self.now,
             ..CanvasState::new(canvas)
         };
     }
@@ -238,6 +256,7 @@ impl CanvasState {
         if before == self.canvas {
             return false;
         }
+        self.talk_on(&before);
         self.undo.push(before);
         if self.undo.len() > STEPS {
             self.undo.remove(0);
@@ -263,7 +282,9 @@ impl CanvasState {
         let Some(canvas) = self.undo.pop() else {
             return false;
         };
-        self.redo.push(std::mem::replace(&mut self.canvas, canvas));
+        let before = std::mem::replace(&mut self.canvas, canvas);
+        self.talk_on(&before);
+        self.redo.push(before);
         self.stepped();
         true
     }
@@ -274,7 +295,9 @@ impl CanvasState {
         let Some(canvas) = self.redo.pop() else {
             return false;
         };
-        self.undo.push(std::mem::replace(&mut self.canvas, canvas));
+        let before = std::mem::replace(&mut self.canvas, canvas);
+        self.talk_on(&before);
+        self.undo.push(before);
         self.stepped();
         true
     }
@@ -354,6 +377,15 @@ impl CanvasState {
             self.inside = None;
         }
         self.tool = tool;
+    }
+
+    /// The tool that comes back after a comment was put on the drawing.
+    pub(super) fn usual_tool(&self) -> CanvasTool {
+        match (self.keeps, self.reads) {
+            (true, _) => self.tool,
+            (false, true) => CanvasTool::Hand,
+            (false, false) => CanvasTool::Select,
+        }
     }
 
     /// Whether a tool stays taken after an element was drawn. Otherwise the arrow to choose comes back.

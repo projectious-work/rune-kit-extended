@@ -84,6 +84,10 @@ pub enum CanvasCommand {
     Snap,
     /// Takes a tool.
     Take(CanvasTool),
+    /// Asks for a comment about what is chosen, or takes the tool that puts one on the drawing.
+    Comment,
+    /// Shows the marks of the comments on the drawing, or hides them.
+    ShowComments,
     /// Keeps the tool after it was used, or not.
     KeepTool,
     /// Goes along an arrow to the element at this side.
@@ -190,6 +194,8 @@ fn of_letter(letter: char, command: bool, shift: bool, alt: bool) -> Option<Canv
         ('+', false, ..) => C::Panel(CanvasPanel::Create),
         ('s', false, false, false) => C::Panel(CanvasPanel::Look),
         ('m', false, false, false) => C::Map,
+        ('c', false, false, false) => C::Comment,
+        ('c', false, true, false) => C::ShowComments,
         ('q', false, false, false) => C::KeepTool,
         (letter, false, false, false) => C::Take(CanvasTool::of_key(letter)?),
         _ => return None,
@@ -212,8 +218,12 @@ impl CanvasCommand {
                 | CanvasCommand::Next
                 | CanvasCommand::Previous
                 | CanvasCommand::Follow(_)
-                | CanvasCommand::Panel(CanvasPanel::Contents | CanvasPanel::Slides)
-                | CanvasCommand::Take(CanvasTool::Hand | CanvasTool::Laser)
+                | CanvasCommand::Panel(
+                    CanvasPanel::Contents | CanvasPanel::Slides | CanvasPanel::Remarks
+                )
+                | CanvasCommand::Comment
+                | CanvasCommand::ShowComments
+                | CanvasCommand::Take(CanvasTool::Hand | CanvasTool::Laser | CanvasTool::Comment)
         )
     }
 }
@@ -230,6 +240,8 @@ impl CanvasState {
         match command {
             C::Undo => self.can_undo(),
             C::Redo => self.can_redo(),
+            C::Comment | C::Take(CanvasTool::Comment) => self.talks(),
+            C::ShowComments | C::Panel(CanvasPanel::Remarks) => self.hears(),
             C::Remove | C::Order(_) | C::FlipAcross | C::FlipDown => count > 0 && free,
             C::Duplicate | C::ShowChosen | C::Lock => count > 0,
             C::Group | C::Align(_) => count > 1 && free,
@@ -257,6 +269,9 @@ impl CanvasState {
         }
         self.stop();
         match command {
+            C::Comment => return self.remark_chosen(),
+            C::ShowComments | C::Take(CanvasTool::Comment) if !self.can(command) => return false,
+            C::ShowComments => self.talk.hidden = !self.talk.hidden,
             C::ChooseAll => {
                 let free = self.canvas.elements().filter(|e| !e.locked);
                 self.chosen = free.map(|e| e.id.clone()).collect();
@@ -483,7 +498,7 @@ impl CanvasState {
                     .change(&[id], |element| element.set_points(&[from, to]));
                 self.end_line(false);
             }
-            CanvasTool::Text => {
+            CanvasTool::Text | CanvasTool::Comment => {
                 self.press(pointer, [0.0; 2]);
             }
             _ => return false,

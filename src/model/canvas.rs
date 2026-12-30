@@ -24,6 +24,7 @@ mod mind;
 mod note;
 mod object;
 mod records;
+mod remarks;
 mod restyle;
 mod rough;
 mod shape;
@@ -69,6 +70,10 @@ pub(crate) use records::month_from;
 pub use records::{
     FieldKind, FilterTest, Layout, Record, RecordChoice, RecordField, RecordFilter, RecordGroup,
     RecordSort, RecordValue, Records, TimeScale, date_of, day_of, weekday_of,
+};
+pub use remarks::{
+    REMARK_NOTES, REMARK_TEXT, REMARKS, Remark, RemarkAct, RemarkChange, RemarkNote, RemarkSpot,
+    RemarkThread, Remarks, read_remarks, write_remarks,
 };
 pub use restyle::{BoardAct, Common, LookChange, Shared, restyle};
 pub use rough::{Paint, Stroke, strokes};
