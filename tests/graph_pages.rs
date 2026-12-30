@@ -121,6 +121,9 @@ fn drawings_begin_where_their_requirements_say() {
         let rt = open("tree-diagram", false, size);
         let (top, pane) = (rect(&rt, "tree/node/ada"), rect(&rt, "tree/pane"));
         assert!(within(top, pane), "{top:?} in {pane:?}");
+        // One of the next level shows as a whole too, whatever the direction.
+        let next = rect(&rt, "tree/node/cleo");
+        assert!(within(next, pane), "{next:?} in {pane:?}");
 
         let rt = open("node-editor", false, size);
         let first = rect(&rt, "editor/pane:node:orders");

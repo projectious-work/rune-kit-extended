@@ -1,6 +1,6 @@
 //! [`TreeDiagramView`]: a hierarchy as cards that open and close (`tree-diagram@v1`).
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 use rune::{El, Key, KeyEvent, LiveRegion, Tx, TxHandler, col, text};
@@ -40,7 +40,10 @@ pub struct TreeDiagramState {
     key: String,
     tree: Tree,
     board: Board,
-    direction: Direction,
+    /// The direction in a wide pane and in one as narrow as a phone.
+    directions: [Direction; 2],
+    /// The one of them that shows.
+    direction: Cell<Direction>,
     folded: Vec<bool>,
     selected: Option<usize>,
     /// What the host selected last; the first look shows it.
@@ -56,7 +59,8 @@ impl TreeDiagramState {
             key: key.into(),
             tree: Tree::default(),
             board: Board::default(),
-            direction: Direction::Down,
+            directions: [Direction::Down; 2],
+            direction: Cell::new(Direction::Down),
             folded: Vec::new(),
             selected: None,
             aim: None,
@@ -81,15 +85,30 @@ impl TreeDiagramState {
         &self.tree
     }
 
-    /// The way from an entry to those below it; from top to bottom at first.
+    /// The way from an entry to those below it, as last shown; from top to bottom at first.
     pub fn direction(&self) -> Direction {
-        self.direction
+        self.direction.get()
     }
 
     /// Lets the hierarchy grow in this direction.
     pub fn set_direction(&mut self, direction: Direction) {
-        self.direction = direction;
+        self.set_directions(direction, direction);
+    }
+
+    /// Lets the hierarchy grow in one direction where the pane is wide, and in another one where it is
+    /// as narrow as a phone. Once the user has moved the drawing, it keeps the direction that shows.
+    pub fn set_directions(&mut self, wide: Direction, narrow: Direction) {
+        self.directions = [wide, narrow];
+        self.direction.set(wide);
         self.forget();
+    }
+
+    /// Takes the direction for the room, as long as nobody has moved the drawing.
+    fn turn_to(&self, viewport: [f32; 2], kit: &Kit) {
+        let direction = self.directions[usize::from(board::narrow(viewport, kit))];
+        if !self.board.touched() && self.direction.replace(direction) != direction {
+            self.places.replace(None);
+        }
     }
 
     /// Hides what is below the entries of this depth and of all deeper ones, and shows what is above.
@@ -167,9 +186,9 @@ impl TreeDiagramState {
         {
             return Rc::clone(places);
         }
-        let gap = branches::gap(self.direction, kit);
+        let gap = branches::gap(self.direction(), kit);
         let folded = |at: usize| self.folded[at];
-        let places = Rc::new(self.tree.arranged(folded, self.direction, card, gap));
+        let places = Rc::new(self.tree.arranged(folded, self.direction(), card, gap));
         self.places.replace(Some((card, Rc::clone(&places))));
         places
     }
@@ -397,7 +416,7 @@ impl<S: 'static> Hands<S> {
         if mods.ctrl || mods.cmd || mods.alt || mods.shift {
             return false;
         }
-        let across = state.direction == Direction::Down;
+        let across = state.direction() == Direction::Down;
         // Along the levels, towards the top or away from it, or across them, back or on.
         let (along, back) = match event.key {
             Key::Up => (across, true),
@@ -578,8 +597,9 @@ impl<S: 'static> TreeDiagramView<S> {
     ) -> El {
         let key = format!("{}/pane", state.key);
         let card = self.card_size.unwrap_or_else(|| branches::card_size(kit));
-        let places = state.places(card, kit);
         let viewport = pane::viewport(&key, kit);
+        state.turn_to(viewport, kit);
+        let places = state.places(card, kit);
         state.look(&places, card, viewport, kit);
         let words = kit.ext::<GraphMessages>();
         let label = format!("{}: {}", self.label, state.summary(&words));
@@ -605,7 +625,7 @@ impl<S: 'static> TreeDiagramView<S> {
             tree: &state.tree,
             places: &places,
             card,
-            direction: state.direction,
+            direction: state.direction(),
             folded: &state.folded,
             selected: state.selected,
             board: &state.board,
@@ -630,6 +650,7 @@ impl<S: 'static> TreeDiagramView<S> {
 #[cfg(feature = "stories")]
 pub(super) fn story_tree(state: &TreeDiagramState, viewport: [f32; 2], kit: &Kit) -> El {
     let card = branches::card_size(kit);
+    state.turn_to(viewport, kit);
     let places = state.places(card, kit);
     state.look(&places, card, viewport, kit);
     let words = kit.ext::<GraphMessages>();
@@ -638,7 +659,7 @@ pub(super) fn story_tree(state: &TreeDiagramState, viewport: [f32; 2], kit: &Kit
         tree: &state.tree,
         places: &places,
         card,
-        direction: state.direction,
+        direction: state.direction(),
         folded: &state.folded,
         selected: state.selected,
         board: &state.board,

@@ -57,8 +57,8 @@ impl Organization {
         let mut state = TreeDiagramState::new("tree");
         state.set_tree(Tree::new(items.collect()).ok()?);
         state.fold_from(2);
-        // To the right all three levels show at a size that can be read.
-        state.set_direction(Direction::Right);
+        // To the right all three levels show at a size that can be read, on a phone downwards.
+        state.set_directions(Direction::Right, Direction::Down);
         Some(Organization {
             state,
             said: "Space opens and closes the selected person.".into(),
@@ -105,6 +105,14 @@ fn own_mut(g: &mut Gallery) -> &mut TreeDiagramState {
 /// The page.
 pub fn page(state: &Gallery, k: &Kit) -> Option<El> {
     let tree = state.graphs.tree.as_ref()?;
+    // The view chooses the direction for its room, so it comes first.
+    let view = TreeDiagramView::new("The people of the company", own, own_mut)
+        .on_event(|g: &mut Gallery, event, _| {
+            if let Some(tree) = &mut g.graphs.tree {
+                tree.event(&event);
+            }
+        })
+        .build_in(state, k, &mut state.standard.layers.borrow_mut());
     let right = tree.state.direction() == Direction::Right;
     let names = ["Downwards", "To the right"];
     let controls = [choice(
@@ -121,13 +129,6 @@ pub fn page(state: &Gallery, k: &Kit) -> Option<El> {
         },
     )];
     let said = layout::status(k, "tree/said", &tree.said);
-    let view = TreeDiagramView::new("The people of the company", own, own_mut)
-        .on_event(|g: &mut Gallery, event, _| {
-            if let Some(tree) = &mut g.graphs.tree {
-                tree.event(&event);
-            }
-        })
-        .build_in(state, k, &mut state.standard.layers.borrow_mut());
     Some(layout::told(
         k,
         Some(layout::controls(k, controls)),
