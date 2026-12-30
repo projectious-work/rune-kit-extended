@@ -112,6 +112,9 @@ fn ranges_and_words_are_described() {
     assert_eq!(body("a = letter - 'x', b;"), {
         Syntax::sequence([word("letter - 'x'"), rule("b")])
     });
+    assert_eq!(body(r#"a ::= ["\/bn] ["b"]"#), {
+        Syntax::sequence([word("\"\\/bn"), lit("b").optional()])
+    });
     // A name in brackets may be left out, and so may what is in quotes.
     let known = parse("a ::= [b] ['c']\nb ::= 'b'");
     let expected = Syntax::sequence([rule("b").optional(), lit("c").optional()]);

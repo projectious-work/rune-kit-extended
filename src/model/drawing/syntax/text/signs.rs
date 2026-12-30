@@ -249,14 +249,17 @@ impl<'a> Lexer<'a> {
     }
 
     fn is_range(&self, inner: &str) -> bool {
-        let quotes = |c: char| matches!(c, '"' | '\'' | '<');
+        // `["a"]` and `[<a>]` hold a part, `["\]` letters.
+        let part = [('"', '"'), ('\'', '\''), ('<', '>')]
+            .iter()
+            .any(|&(open, close)| inner.strip_prefix(open).is_some_and(|i| i.contains(close)));
         if inner.is_empty() || inner.contains(char::is_whitespace) {
             return false;
         }
         if inner.starts_with('^') && inner.len() > 1 || inner.starts_with("#x") {
             return true;
         }
-        if inner.starts_with(quotes) || self.bare {
+        if part || self.bare {
             return false;
         }
         if self.wide {
