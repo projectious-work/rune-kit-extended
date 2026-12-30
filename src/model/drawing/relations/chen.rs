@@ -75,7 +75,7 @@ pub(super) struct Chen {
 }
 
 /// A body before it has a place: everything is measured from its middle.
-struct Shape {
+struct Form {
     size: [f32; 2],
     ovals: Vec<([f32; 2], [f32; 2])>,
     /// What the attributes on each side cover, with their lines.
@@ -85,8 +85,8 @@ struct Shape {
 
 /// Puts the attributes in two rows beside a body. The lines to them never cross each other, because
 /// each ends at the near edge of its row.
-fn shape(size: [f32; 2], ovals: &[[f32; 2]]) -> Shape {
-    let mut shape = Shape {
+fn shape(size: [f32; 2], ovals: &[[f32; 2]]) -> Form {
+    let mut shape = Form {
         size,
         ovals: Vec::new(),
         blocks: Vec::new(),
@@ -476,7 +476,7 @@ impl Chen {
 }
 
 /// All bodies without places: the entities, then the relations.
-fn bodies(diagram: &EntityDiagram, down: bool, pen: &Sketch<'_>) -> (Vec<Body>, Vec<Shape>) {
+fn bodies(diagram: &EntityDiagram, down: bool, pen: &Sketch<'_>) -> (Vec<Body>, Vec<Form>) {
     let grown = |size: [f32; 2], pad: [f32; 2], least: [f32; 2]| {
         [0, 1].map(|i: usize| (size[i] + pad[i]).max(least[i]))
     };
