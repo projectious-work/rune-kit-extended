@@ -158,3 +158,17 @@ pub fn family_theme(family: &str, appearance: ThemeAppearance) -> Option<&'stati
         .iter()
         .find(|t| t.default && t.family == family && t.appearance == appearance)
 }
+
+#[cfg(all(test, feature = "charts-statistical"))]
+mod tests {
+    use crate::view::themes::color_themes;
+    use crate::view::tokens::cells_hard_to_read;
+
+    #[test]
+    fn sta033_numbers_are_easily_read_on_every_cell_in_every_theme() {
+        for theme in color_themes() {
+            let wrong = cells_hard_to_read(&theme.kit());
+            assert!(wrong.is_empty(), "{}: {wrong:?}", theme.id());
+        }
+    }
+}

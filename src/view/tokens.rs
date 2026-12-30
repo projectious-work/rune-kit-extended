@@ -97,6 +97,12 @@ pub use graph::GraphTokens;
 pub use grid::GridTokens;
 #[cfg(feature = "data-grid")]
 pub use grid_formats::GridFormatTokens;
+#[cfg(all(
+    test,
+    feature = "charts-statistical",
+    any(feature = "themes", feature = "theme-projectious")
+))]
+pub(in crate::view) use legible::cells_hard_to_read;
 #[cfg(feature = "charts-statistical")]
 pub(in crate::view) use legible::under_words;
 #[cfg(any(feature = "charts-core", feature = "diagrams", feature = "planning"))]
