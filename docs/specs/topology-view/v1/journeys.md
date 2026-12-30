@@ -20,5 +20,6 @@
 |---|---|---|
 | `TPV-010` to `TPV-014` | test | Model tests with the same names; `tests/hostile_graphs.rs` |
 | `TPV-020` to `TPV-026` | test | `tests/graph_components/topologies.rs` |
+| `TPV-027` | test | `every_drawing_of_cards_opens_large_enough_to_read` in `tests/graph_pages.rs` |
 | `TPV-027` | demonstration | The page `topology` of the gallery, pictures in light, dark and narrow |
 | `TPV-030` | inspection | `TopologyState::set_topology` takes only a checked `Topology` |

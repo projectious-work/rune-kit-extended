@@ -173,7 +173,14 @@ fn nwl_015_nodes_of_very_different_sizes_are_parted_in_steps() {
     sizes[0] = [1_000.0, 1_000.0];
     let links: Vec<_> = (1..10_000).map(|n| [0, n]).collect();
     let mut work = ArrangeWork::new(Arrangement::Forces, &sizes, &links, [8.0, 8.0]).unwrap();
-    while !work.advance(1) {}
+    let looks = || super::forces::LOOKS.with(std::cell::Cell::get);
+    let (mut most, mut before) = (0, looks());
+    while !work.advance(1) {
+        most = most.max(looks() - before);
+        before = looks();
+    }
+    // All pairs would be 50,000,000. This holds on every computer, a time would not.
+    assert!((1..1_000_000).contains(&most), "{most}");
     let done = work.finish();
     assert_eq!(over_each_other(&sizes, &done), 0);
 }

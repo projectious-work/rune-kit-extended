@@ -26,7 +26,7 @@ costs = false
 kind = "screen"
 title = "The steps that make a report"
 caption = "The last link is still missing; it can be drawn or set with buttons."
-alt = "Seven cards with named ports on both sides, joined by curved lines. Above them buttons for the zoom, undo, redo and arranging, and one button for each kind of node. A grid of dots lies behind the cards."
+alt = "Cards with named ports on both sides, joined by curved lines; the last one lies outside, as the overview map shows. Above them buttons for the zoom, undo, redo and arranging, and one button for each kind of node. A grid of dots lies behind the cards."
 file = "design/page.png"
 
 [[view]]
