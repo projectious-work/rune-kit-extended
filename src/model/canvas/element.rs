@@ -1,5 +1,6 @@
 //! What stands on a canvas: the elements and their looks.
 
+use super::{Object, Outline};
 use crate::model::base::{Id, ModelError};
 
 /// The most points of one line, arrow or pen line.
@@ -290,6 +291,10 @@ pub enum Form {
     Text(Words),
     /// A picture of [`Canvas::image`](super::Canvas::image).
     Image(Id),
+    /// Another shape, such as those of flow charts.
+    Shape(Outline),
+    /// Something with a content of its own, such as a note or a table.
+    Object(Box<Object>),
     /// A frame with a name that holds other elements together.
     Frame(String),
 }
@@ -392,7 +397,7 @@ impl Element {
     pub fn takes_label(&self) -> bool {
         matches!(
             self.form,
-            Form::Rectangle | Form::Diamond | Form::Ellipse | Form::Line(_)
+            Form::Rectangle | Form::Diamond | Form::Ellipse | Form::Shape(_) | Form::Line(_)
         )
     }
 
@@ -450,6 +455,7 @@ impl Element {
                 }
                 (&line.points, 1)
             }
+            Form::Object(object) => return object.check(),
             _ => return Ok(()),
         };
         if points.len() > POINTS {

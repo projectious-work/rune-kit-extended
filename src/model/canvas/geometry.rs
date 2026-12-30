@@ -61,6 +61,11 @@ pub(super) fn course(points: &[[f32; 2]], course: Course) -> Vec<[f32; 2]> {
     out
 }
 
+/// The way of a line from its first to its last point, from the left top corner of its box.
+pub fn way(line: &super::Connector) -> Vec<[f32; 2]> {
+    course(&line.points, line.course)
+}
+
 /// Whether a line ends where it starts, so that it has an area.
 pub(super) fn closed(points: &[[f32; 2]]) -> bool {
     points.len() > 3 && points.first() == points.last()
@@ -93,6 +98,11 @@ pub fn outline(element: &Element) -> (Vec<[f32; 2]>, bool) {
             (course(&points, line.course), closed(&points))
         }
         Form::Pen(_) => (element.points(), false),
+        Form::Shape(shape) => {
+            let corners = shape.corners().iter();
+            let corners = corners.map(|[cx, cy]| [x + cx * w, y + cy * h]);
+            (corners.collect(), true)
+        }
         _ => (vec![[x, y], [x + w, y], [x + w, y + h], [x, y + h]], true),
     };
     let around = middle(element.area);
@@ -117,7 +127,7 @@ fn distance(p: [f32; 2], a: [f32; 2], b: [f32; 2]) -> f32 {
 }
 
 /// Whether a point is inside a closed line.
-pub(super) fn inside([x, y]: [f32; 2], corners: &[[f32; 2]]) -> bool {
+pub fn inside([x, y]: [f32; 2], corners: &[[f32; 2]]) -> bool {
     let mut within = false;
     let mut before = corners.last().copied().unwrap_or_default();
     for &corner in corners {
@@ -141,7 +151,7 @@ pub fn hit(element: &Element, at: [f32; 2], reach: f32) -> bool {
     }
     let (points, is_closed) = outline(element);
     let solid = match &element.form {
-        Form::Text(_) | Form::Image(_) => true,
+        Form::Text(_) | Form::Image(_) | Form::Object(_) => true,
         Form::Frame(_) => false,
         _ => is_closed && (element.look.fill.is_some() || element.label.is_some()),
     };

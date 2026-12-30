@@ -54,7 +54,7 @@ pub fn strokes(element: &Element) -> Vec<Stroke> {
         points.into_iter().map(|p| [p[0] - x, p[1] - y]).collect()
     };
     match &element.form {
-        Form::Text(_) | Form::Image(_) => Vec::new(),
+        Form::Text(_) | Form::Image(_) | Form::Object(_) => Vec::new(),
         Form::Pen(line) => vec![edge(line.points.clone())],
         Form::Line(line) => {
             let way = course(&line.points, line.course);
