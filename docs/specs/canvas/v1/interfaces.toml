@@ -1,0 +1,59 @@
+# Interface catalog of canvas (feature v1). All items are additive.
+catalog_version = 1
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v7/interfaces.toml"
+feature = "canvas"
+
+[model_canvas]
+drawing = "Canvas, Default, Clone, PartialEq: new(), elements() from back to front, is_empty(), get(&Id), free_id(start), add(Element) -> Result, add_all(elements) -> Result, replace(Element) -> Result, change(&[Id], f), remove(&[Id]), reorder(&[Id], Order), image(&Id), images(), add_image(Id, CanvasImage) -> Result, drop_unused_images(); the field ground: Option<CanvasColor>"
+element = "Element { id, form: Form, area: [x, y, width, height], angle in radians, look: Look, label: Option<Words>, groups from the innermost, frame, locked, link, seed }; Element::new(id, form, area), Element::line(id, points, heads)"
+forms = ["Rectangle", "Diamond", "Ellipse", "Shape(Outline)", "Line(Connector)", "Pen(PenLine)", "Text(Words)", "Image(Id)", "Frame(name)", "Object(Box<Object>)"]
+objects = ["Note", "Card", "Table", "Records", "Mind", "Slot"]
+look = "Look { ink, fill, hatch: Hatch, width, dashes: Dashes, hand: Hand, round, opacity }"
+colors = "CanvasColor::Named(Hue) with nine names that the theme fills, CanvasColor::Rgb([u8; 3])"
+places = "points of the drawing at life size, x to the right and y down"
+finding = "hit(&Element, point, reach), bounds(&Element), outline(&Element), inside(point, &[point]), way(&Connector), turned(point, middle, angle), fitted(&Element, area), moved(&Element, by), around(&[point])"
+
+[errors]
+limit_exceeded = ["canvas_elements", "canvas_points", "canvas_text", "canvas_images", "canvas_place", "canvas_slot", "canvas_file", "canvas_library", "canvas_table", "canvas_records", "canvas_slides", "canvas_slide_notes"]
+others = ["duplicate_id", "invalid_domain", "non_finite"]
+
+[limits]
+canvas_elements = 20_000
+canvas_points = 10_000
+canvas_text = 20_000
+canvas_images = "2_000 pictures, 64_000_000 bytes"
+canvas_place = 1_000_000
+canvas_slot = 1_000_000
+canvas_table = "500 rows, 50 columns, 4_000 cells, 1_000_000 bytes"
+canvas_records = "60 fields, 5_000 records, 20 rules, 4_000_000 bytes"
+canvas_library = "1_000 pieces, 20_000 elements"
+canvas_slides = 20_000
+canvas_slide_notes = 1_000_000
+
+[model_parts]
+connectors = "attach, settle, grow, joined, end_of, loop_out, add_point, move_point, remove_points, move_part, free_part; Connector.pinned"
+shapes = "Outline with 47 shapes in OutlineGroup, Form::Shape(Outline)"
+templates = "Template with 12 kinds, TemplateWords as an extension of the Kit"
+look = "LookChange, restyle(&mut Canvas, ids, LookChange) -> changed ids, Shared::of(elements) with Common, BoardAct"
+files = "read_excalidraw -> Opened { canvas, losses }, write_excalidraw, write_clipboard, Library, LibraryItem, Starter, read_library, write_library"
+table = "Table::new(rows, columns), of_texts(..), of_cells(..), with TableAxis, CellRange, TableCell, merged cells and names in the first row and column; cells_from_text, cells_to_text, notes_to_table, table_to_notes"
+records = "Records::new(title, fields) with RecordField, FieldKind, RecordValue, RecordSort, RecordFilter, and Layout Table, Columns or Timeline"
+slides = "Canvas.deck: Deck with DeckChange and Slide; Way::of(&Canvas, &Deck) with Stop and StopKind, reading_order"
+
+[view_canvas]
+state = "CanvasState::new(Canvas), open(Canvas): canvas(), edit(f), revision(), undo(), redo(), can_undo(), can_redo(), tool(), set_tool(CanvasTool), set_keeps_tool(bool), style(), set_style(CanvasStyle), chosen(), choose(ids), show_all(), show(area), scale(), set_grid(bool), set_snaps(bool), set_read_only(bool), put_object(Object, at) -> Result, put_image(CanvasImage, Pixels, size, at) -> Result, set_pixels(Id, Pixels), missing_pixels(), copied(), put(&Canvas, at), can(CanvasCommand), run(CanvasCommand), create(CreateItem, &TemplateWords, at) -> Result, panel_is_open(CanvasPanel), set_panel(CanvasPanel, bool)"
+view = "CanvasView::new(key, label, state, state_mut): on_event(..), slots(..), today(Option<i64> days since 1970-01-01), without_toolbar(), build(&S, &Kit) -> El, build_in(&S, &Kit, &mut layer) -> El"
+tools = ["Select", "Hand", "Rectangle", "Diamond", "Ellipse", "Arrow", "Line", "Pen", "Text", "Image", "Eraser", "Frame", "Laser"]
+commands = ["Undo", "Redo", "ChooseAll", "Stop", "Next", "Previous", "Remove", "Duplicate", "Group", "Ungroup", "Order(Reorder)", "Align(Edge)", "SpreadAcross", "SpreadDown", "FlipAcross", "FlipDown", "Lock", "UnlockAll", "Write", "Set", "Grow(Side)", "Nudge(Side, bool)", "ZoomIn", "ZoomOut", "ZoomReset", "ShowAll", "ShowChosen", "Grid", "Snap", "Take(CanvasTool)", "KeepTool", "Follow(Side)", "Panel(CanvasPanel)", "Map", "Help"]
+events = ["Changed", "PictureWanted([f32; 2])", "Opened(String)", "Simplified(Vec<Loss>)", "non_exhaustive"]
+panels = ["Create", "Contents", "Slides", "Look"]
+alone = "The panels are also components of their own: CreatePanel, LookPanel, SlideList, Presentation, OverviewMap, ContentsList, each with a state that the host stores"
+messages = "CanvasMessages, CanvasCreateMessages, CanvasLookMessages, CanvasSlidesMessages, CanvasTableMessages, CanvasRecordsMessages, extensions of the Kit"
+tokens = "CanvasTokens: ground, grid, ink, area, hatch, chosen, guide, pointer, hand"
+
+[view_stories]
+ids = ["canvas.canvas-view.chosen"]
+
+[gallery]
+page = "canvas"
+group = "documents"

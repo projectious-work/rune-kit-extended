@@ -39,7 +39,7 @@ together.
 | `model_without_rune_*` (4) | WSC-018, WSC-019 | J2.1 |
 | `module_dependencies_*` (6) | WSC-018, WSC-019 | J2.2 |
 | `module_layout_*` (6) | WSC-005, WSC-006, WSC-018 | J2.3 |
-| `render_boundary_*` (6) | WSC-018, WSC-019 | J2.4 |
+| `render_boundary_*` (8) | WSC-018, WSC-019 | J2.4 |
 | `no_literal_color_*` (4) | WSC-018 | J2.5 |
 | `no_ambient_access_*` (4) | WSC-018, WSC-019 | J2.6 |
 | `no_glob_reexport_*` (3), `no_unsafe_rejects_missing_forbid` | WSC-018 | J2.7 |

@@ -9,6 +9,7 @@
 #![cfg(all(
     feature = "theme-projectious",
     feature = "stories",
+    feature = "canvas",
     feature = "data-grid",
     feature = "charts-core",
     feature = "chemistry",
@@ -36,9 +37,9 @@ use rune_kit_extended::view::theme_projectious::{
     Appearance, AppearanceChoice, FAMILIES, FONTS, kit, kit_theme,
 };
 use rune_kit_extended::view::tokens::{
-    ChartTokens, ChemistryTokens, ChessTokens, CodeTokens, Density, Design, DocumentTokens,
-    EditorTokens, FontPurpose, GraphTokens, GridFormatTokens, GridTokens, MapTokens, PatternTokens,
-    PeopleTokens, PlanningTokens, TypeStyle, ViewerTokens,
+    CanvasTokens, ChartTokens, ChemistryTokens, ChessTokens, CodeTokens, Density, Design,
+    DocumentTokens, EditorTokens, FontPurpose, GraphTokens, GridFormatTokens, GridTokens,
+    MapTokens, PatternTokens, PeopleTokens, PlanningTokens, TypeStyle, ViewerTokens,
 };
 
 const CATALOG: &str = include_str!("../docs/specs/projectious-theme/v2/interfaces.toml");
@@ -417,6 +418,10 @@ fn pth008_every_token_group_is_assigned_or_derived() {
             (
                 "PeopleTokens",
                 have.ext_override::<PeopleTokens>().is_some(),
+            ),
+            (
+                "CanvasTokens",
+                have.ext_override::<CanvasTokens>().is_some(),
             ),
             (
                 "ViewerTokens",

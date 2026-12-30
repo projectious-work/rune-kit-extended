@@ -112,21 +112,28 @@ fn put(
         (Some(gap), Some(from)) if from < gap => Some(gap - 1),
         _ => gap,
     };
-    match held {
-        Held::Field(column) => {
-            let list = match to {
-                PivotPlace::Rows => layout.rows.as_slice(),
-                PivotPlace::Columns => layout.columns.as_slice(),
-                PivotPlace::Values | PivotPlace::Unused => &[],
-            };
-            let from = list.iter().position(|field| field.column == *column);
-            layout.place(column, to, without(from), usual)
-        }
-        Held::Measure(from) if to == PivotPlace::Values => {
-            let last = layout.measures.len().saturating_sub(1);
-            layout.move_measure(*from, without(Some(*from)).unwrap_or(last).min(last))
-        }
-        Held::Measure(from) => layout.take_measure(*from, to, gap),
+    let column = match held {
+        Held::Field(column) => column,
+        Held::Measure(measure) => &measure.column,
+    };
+    let list = match to {
+        PivotPlace::Rows => layout.rows.as_slice(),
+        PivotPlace::Columns => layout.columns.as_slice(),
+        PivotPlace::Values | PivotPlace::Unused => &[],
+    };
+    let gap_in_list = without(list.iter().position(|field| field.column == *column));
+    let Held::Measure(measure) = held else {
+        return layout.place(column, to, gap_in_list, usual);
+    };
+    // The host can have set another layout since the drag began.
+    let Some(from) = layout.measures.iter().position(|m| m == measure) else {
+        return false;
+    };
+    if to == PivotPlace::Values {
+        let last = layout.measures.len() - 1;
+        layout.move_measure(from, without(Some(from)).unwrap_or(last).min(last))
+    } else {
+        layout.take_measure(from, to, gap_in_list)
     }
 }
 

@@ -123,8 +123,13 @@ impl<S: 'static, R: RowSource + 'static> PivotFields<S, R> {
             .fill(kit.c.layer_01)
             .radius(layout.shape.control)
             .child(handle)
-            .children(self.others(draw, &held))
-            .children(controls);
+            .child(
+                row()
+                    .items_center()
+                    .gap(layout.space.related)
+                    .children(self.others(draw, &held))
+                    .children(controls),
+            );
         if state.held.as_ref() == Some(&held) {
             card = card.opacity(kit.ext::<Design>().state.disabled_opacity);
         }
@@ -380,7 +385,7 @@ impl<S: 'static, R: RowSource + 'static> PivotFields<S, R> {
             let entry = Entry {
                 part,
                 name: title,
-                held: Held::Measure(at),
+                held: Held::Measure(measure.clone()),
                 place: PivotPlace::Values,
                 at,
             };

@@ -7,6 +7,7 @@
     feature = "workbench",
     feature = "assistant",
     feature = "bibliography",
+    feature = "canvas",
     feature = "charts-special",
     feature = "chemistry",
     feature = "data-grid",
@@ -32,7 +33,9 @@ use std::collections::{BTreeMap, BTreeSet};
 use rune::{Cx, El, Env, Label, Runtime};
 use rune_kit_extended::rune_kit::Kit;
 use rune_kit_extended::view::messages::{
-    AlgorithmMessages, AssistantMessages, BibliographyMessages, BiologyMessages, ChartMessages,
+    AlgorithmMessages, AssistantMessages, BibliographyMessages, BiologyMessages,
+    CanvasCreateMessages, CanvasLibraryMessages, CanvasLookMessages, CanvasMessages,
+    CanvasRecordsMessages, CanvasSlidesMessages, CanvasTableMessages, ChartMessages,
     ChemistryMessages, ChessMessages, CommentMessages, DateStyle, DrawingMessages, EditorMessages,
     ExportMessages, FileManagerMessages, GanttDetailMessages, GraphMessages, GridTexts,
     InputMessages, Locale, MapMessages, MathMessages, Messages, MobileMessages, NoticeMessages,
@@ -90,9 +93,16 @@ fn tables() -> Vec<Table> {
         WorkbenchMessages
         AssistantMessages
         BiologyMessages
+        CanvasMessages
+        CanvasRecordsMessages
+        CanvasCreateMessages
+        CanvasLibraryMessages
+        CanvasLookMessages
+        CanvasSlidesMessages
         SwimlaneMessages
         PeopleMessages
         MobileMessages
+        CanvasTableMessages
         ChartMessages
         ChessMessages
         EditorMessages
@@ -211,6 +221,14 @@ fn ger003_no_text_was_left_in_english() {
         "Portfolio",
         "Plan",
         "Status",
+        "Board",
+        "Kanban",
+        "Person",
+        "Team",
+        "Server",
+        "Cloud",
+        "Browser",
+        "Laptop",
         "Info",
         "Debug",
         "Trace",
@@ -345,18 +363,25 @@ fn ger010_each_component_shows_the_german_texts() {
     let own_data: &[(&str, &[&str])] = &[
         ("charts.sparkline.line", &["Line", "Area", "Bars"]),
         ("charts.special.gauge", &["Low", "Use of the hall"]),
+        ("charts.special.lens", &["Height"]),
         ("charts.special.tally", &["Vote of the board"]),
         ("charts.special.violin", &["Cycle time"]),
-        ("editor.blocks.document", &["Part"]),
+        ("editor.blocks.document", &["Part", "Number"]),
         ("graph.editor.nodes", &["Rows", "Open orders"]),
         ("graph.topology.states", &["Search"]),
         ("patterns.command-palette.list", &["Save"]),
-        ("patterns.property-inspector.mixed", &["Name", "Size"]),
-        ("workbench.docking.tabs", &["Files", "Log", "Preview"]),
+        (
+            "patterns.property-inspector.mixed",
+            &["Name", "Size", "Width"],
+        ),
+        (
+            "workbench.docking.tabs",
+            &["Files", "Log", "Preview", "No errors"],
+        ),
         (
             "workbench.ribbon.groups",
             &[
-                "Commands", "Pages", "Start", "Size", "Copy", "Preview", "Show",
+                "Lock", "Commands", "Pages", "Start", "Size", "Copy", "Preview", "Show", "Insert",
             ],
         ),
         ("charts.calendar.days", &["Orders per day"]),
@@ -380,10 +405,12 @@ fn ger010_each_component_shows_the_german_texts() {
                 "Line hinzufügen",
             ],
         ),
+        ("operations.catalog.mixed", &["Database"]),
         ("patterns.kanban.board", &["Export as CSV"]),
         ("patterns.masked-input.default", &["Code from the message"]),
         ("patterns.motion.unfold", &["Show the order"]),
         ("patterns.state-panel.empty", &["Add a row"]),
+        ("patterns.version-history.record", &["Date"]),
     ];
     let mut left = BTreeSet::new();
     // The specimens show the names of the tokens.

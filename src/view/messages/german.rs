@@ -13,6 +13,20 @@ use super::AssistantMessages;
 use super::BibliographyMessages;
 #[cfg(feature = "biology")]
 use super::BiologyMessages;
+#[cfg(feature = "canvas")]
+use super::CanvasCreateMessages;
+#[cfg(feature = "canvas")]
+use super::CanvasLibraryMessages;
+#[cfg(feature = "canvas")]
+use super::CanvasLookMessages;
+#[cfg(feature = "canvas")]
+use super::CanvasMessages;
+#[cfg(feature = "canvas")]
+use super::CanvasRecordsMessages;
+#[cfg(feature = "canvas")]
+use super::CanvasSlidesMessages;
+#[cfg(feature = "canvas")]
+use super::CanvasTableMessages;
 #[cfg(feature = "charts-core")]
 use super::ChartMessages;
 #[cfg(feature = "chemistry")]
@@ -83,6 +97,20 @@ mod bibliography;
 mod biology;
 #[cfg(feature = "patterns")]
 mod board;
+#[cfg(feature = "canvas")]
+mod canvas;
+#[cfg(feature = "canvas")]
+mod canvas_create;
+#[cfg(feature = "canvas")]
+mod canvas_library;
+#[cfg(feature = "canvas")]
+mod canvas_look;
+#[cfg(feature = "canvas")]
+mod canvas_records;
+#[cfg(feature = "canvas")]
+mod canvas_slides;
+#[cfg(feature = "canvas")]
+mod canvas_table;
 #[cfg(feature = "charts-core")]
 mod charts;
 #[cfg(feature = "chemistry")]
@@ -163,6 +191,8 @@ pub fn german(kit: Kit) -> Kit {
         .with_ext(DateStyle::german());
     #[cfg(feature = "workbench")]
     let kit = kit.with_ext(WorkbenchMessages::german());
+    #[cfg(feature = "canvas")]
+    let kit = kit.with_ext(CanvasLookMessages::german());
     #[cfg(feature = "assistant")]
     let kit = kit.with_ext(AssistantMessages::german());
     #[cfg(feature = "patterns")]
@@ -172,6 +202,15 @@ pub fn german(kit: Kit) -> Kit {
         .with_ext(MobileMessages::german());
     #[cfg(feature = "biology")]
     let kit = kit.with_ext(BiologyMessages::german());
+    #[cfg(feature = "canvas")]
+    let kit = kit
+        .with_ext(CanvasMessages::german())
+        .with_ext(CanvasTableMessages::german())
+        .with_ext(CanvasRecordsMessages::german())
+        .with_ext(CanvasSlidesMessages::german())
+        .with_ext(CanvasCreateMessages::german())
+        .with_ext(CanvasLibraryMessages::german())
+        .with_ext(crate::model::canvas::TemplateWords::german());
     #[cfg(feature = "charts-core")]
     let kit = kit.with_ext(ChartMessages::german());
     #[cfg(feature = "chess")]

@@ -105,9 +105,11 @@ pub(super) fn sizes(kit: &Kit) -> Sizes {
     let (size, space) = (measures(kit).size, measures(kit).space);
     // Wide enough for a number of ten digits or a short name.
     let across = size.touch * 3.0;
+    let line = kit.text_size(size.row);
     Sizes {
-        line: kit.text_size(size.row),
-        title: kit.text_size(size.row * 1.5),
+        line,
+        // The name and the function below it, which is smaller.
+        title: line * 1.5,
         value: kit.text_size(across),
         side: kit.text_size(across),
         indent: space.group,

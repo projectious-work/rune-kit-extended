@@ -78,6 +78,9 @@ signs! {
     /// A frame to cut with.
     CROP "crop"
         "M4.5 1.5V11.5H14.5M1.5 4.5H11.5V14.5"
+    /// A shape, a round one and a line between them.
+    SKETCH "sketch"
+        "M2 2.5H8V7H2ZM14 11.5A2.5 2.5 0 1 1 9 11.5A2.5 2.5 0 1 1 14 11.5ZM5 7C5 10 6 11.5 9 11.5"
     /// An arrow out of a box.
     EXPORT "export"
         "M8 9.5V2M5.3 4.6L8 2L10.7 4.6M3 8.5V13.5H13V8.5"
@@ -117,6 +120,9 @@ signs! {
     /// A flask.
     FLASK "flask"
         "M6.2 2V6.2L2.8 12.2C2.3 13.1 2.9 14 3.9 14H12.1C13.1 14 13.7 13.1 13.2 12.2L9.8 6.2V2M5 2H11M4.6 10H11.4"
+    /// A clock signal above a value.
+    TIMING "timing"
+        "M1.5 7H4V3H7.5V7H11V3H14.5M1.5 9.5H7L9 13H14.5M1.5 13H7L9 9.5H14.5"
     /// A console.
     CONSOLE "console"
         "M2 3H14V13H2ZM4.3 6L6.3 8L4.3 10M8 10H11"
@@ -159,12 +165,21 @@ signs! {
     /// A wave around two axes.
     CURVE "curve"
         "M2 8H14M8 2V14M2.5 11C4.5 14.5 6 12 8 8C10 4 11.5 1.5 13.5 5"
+    /// Two pairs of lines and a wave between them.
+    FEYNMAN "feynman"
+        "M2 3L5 8L2 13M14 3L11 8L14 13M5 8Q6 5.8 7 8T9 8T11 8"
     /// The sign of a root over an x.
     FORMULA "formula"
         "M1.8 8.8L3.4 8L6 13.5L8.6 2.8H14.2M9.6 7.2L13.4 12M13.4 7.2L9.6 12"
     /// Lines that step in and out beside their numbers.
     PSEUDOCODE "pseudocode"
         "M2 3H2.1M2 6.4H2.1M2 9.7H2.1M2 13H2.1M5 3H12M7.5 6.4H14M7.5 9.7H12.5M5 13H9"
+    /// Four corners and the arrows between them.
+    SQUARE "square"
+        "M4.5 3H11.5M9.8 1.5L11.5 3L9.8 4.5M4.5 13H11.5M9.8 11.5L11.5 13L9.8 14.5M3 5V11M13 5V11"
+    /// Two wires with a gate and a controlled NOT.
+    QUANTUM "quantum"
+        "M1 4.5H2.5M7.5 4.5H15M1 11.5H15M2.5 2H7.5V7H2.5ZM11.5 4.5V14M11.5 14A2.5 2.5 0 1 0 11.5 9A2.5 2.5 0 1 0 11.5 14Z"
     /// A circle with directions.
     ROSE "rose"
         "M14 8A6 6 0 1 1 2 8A6 6 0 1 1 14 8ZM8 8L12.2 3.8M8 8L3.5 10.5"
