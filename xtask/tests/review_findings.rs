@@ -107,8 +107,8 @@ fn assert_build_settings_fails(name: &str, from: &str, to: &str) {
 fn f3a_feature_enabling_rune_feature_fails() {
     assert_build_settings_fails(
         "rune-headless",
-        "data-grid = [\"patterns\", \"dep:jiff\", \"rune-kit/table\"]",
-        "data-grid = [\"patterns\", \"dep:jiff\", \"rune-kit/table\", \"rune/headless\"]",
+        "data-grid = [\"patterns\", \"dep:jiff\", \"rune/app-drag\", \"rune-kit/table\"]",
+        "data-grid = [\"patterns\", \"dep:jiff\", \"rune/app-drag\", \"rune-kit/table\", \"rune/headless\"]",
     );
     assert_build_settings_fails(
         "rune-optional-headless",
