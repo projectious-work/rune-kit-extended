@@ -114,7 +114,8 @@ impl<S: 'static> Docking<'_, S> {
             .child(header)
             .child(self.body(kit, frame));
         if line > 0.0 {
-            group = group.border(line, kit.c.border_muted);
+            // The fill of the tabs would hide the line at the top.
+            group = group.border(line, kit.c.border_muted).padding(line);
         }
         if let Kind::Floating(place) = frame.kind {
             let shadow = kit.elevation.floating.iter();

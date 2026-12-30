@@ -711,6 +711,7 @@ impl<S: 'static> NodeEditorView<S> {
         let least = pane::least(viewport, kit);
         let graph = graph
             .radius(layout.shape.control)
+            .fill(kit.c.bg_base)
             .border(layout.shape.line, kit.c.border_muted)
             .on_layout_tx(move |s: &mut S, [_, _, w, h], tx| {
                 looks(s).look([w, h], least, padding, tx);

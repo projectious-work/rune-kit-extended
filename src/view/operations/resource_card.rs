@@ -156,6 +156,7 @@ pub(super) fn card(
         .gap(layout.space.group)
         .padding(layout.space.group)
         .radius(layout.shape.panel)
+        .fill(kit.c.bg_base)
         .border(layout.shape.line, kit.c.border_base)
         .child(head)
         .children(figures);

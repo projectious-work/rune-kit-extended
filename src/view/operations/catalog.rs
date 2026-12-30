@@ -14,7 +14,7 @@ use crate::model::base::{Id, ModelError};
 use crate::model::log::matches;
 use crate::view::messages::{OperationsMessages, fill};
 use crate::view::patterns::StatePanel;
-use crate::view::tokens::{measures, segments};
+use crate::view::tokens::{measures, scrolling, segments};
 
 /// The most kinds that are offered.
 const KINDS: usize = 20;
@@ -490,7 +490,6 @@ impl<S: 'static> ResourceCatalog<S> {
                 .key(format!("{}/kind", state.key))
                 .label(messages.catalog_kinds.clone())
                 .fit()
-                .scrolls(true)
                 .on_pick(move |s: &mut S, at, tx| {
                     let kind = at.checked_sub(1).and_then(|at| picks.get(at)).cloned();
                     link.filter(s, tx, |state| state.set_kind(kind));
@@ -498,6 +497,7 @@ impl<S: 'static> ResourceCatalog<S> {
             for at in 0..names.len() {
                 control = control.segment_key(at, format!("{}/kind/{at}", state.key));
             }
+            let control = scrolling(kit, control);
             row().max_w_full().child(control.build(&segments(kit)))
         });
         row()

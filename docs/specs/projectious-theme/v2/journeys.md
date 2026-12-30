@@ -32,6 +32,6 @@ A requirement stands at the first journey that shows it.
 
 | Requirements | Method | Proof |
 |---|---|---|
-| `PTH-001`, `PTH-002`, `PTH-003`, `PTH-005`, `PTH-006`, `PTH-007`, `PTH-010`, `PTH-011`, `PTH-015`, `PTH-016` | test | journey J1 |
+| `PTH-001`, `PTH-002`, `PTH-003`, `PTH-005`, `PTH-006`, `PTH-007`, `PTH-010`, `PTH-011`, `PTH-015`, `PTH-016`, `PTH-017`, `PTH-018` | test | journey J1 |
 | `PTH-009`, `PTH-012` | test | journey J2 |
 | `PTH-004`, `PTH-008`, `PTH-013`, `PTH-014` | test | journey J3 |

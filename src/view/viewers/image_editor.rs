@@ -14,7 +14,7 @@ use crate::model::viewers::{ImageEdits, ImageMark, MarkForm};
 use crate::view::messages::{ViewerMessages, fill};
 use crate::view::patterns::signs::{REDO, UNDO};
 use crate::view::patterns::{Act, FoldedLine, ToolItem};
-use crate::view::tokens::{Design, Measures, ViewerTokens, caption, measures, segments};
+use crate::view::tokens::{Design, Measures, ViewerTokens, caption, measures, scrolling, segments};
 
 /// The share of the image that one arrow key moves.
 const STEP: f32 = 0.01;
@@ -362,8 +362,6 @@ fn choice<S: 'static, N: AsRef<str>>(
         .key(key.clone())
         .label(label.to_owned())
         .fit()
-        // Where it does not fit, signs at its ends say that there is more.
-        .scrolls(true)
         .on_pick(move |s: &mut S, at, _| pick(get_mut(s), at));
     for at in 0..names.len() {
         control = control.segment_key(at, format!("{key}/{at}"));
@@ -372,7 +370,7 @@ fn choice<S: 'static, N: AsRef<str>>(
         .key(format!("{key}/line"))
         .self_start()
         .max_w_full()
-        .child(control.build(&segments(kit)))
+        .child(scrolling(kit, control).build(&segments(kit)))
 }
 
 fn tools<S: 'static>(

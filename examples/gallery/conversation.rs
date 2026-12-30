@@ -278,5 +278,5 @@ pub(super) fn page(state: &Gallery, k: &Kit) -> El {
     .attaches(true)
     .approval(approval)
     .build(state, k);
-    layout::work(k, Some(controls), main, None)
+    layout::work(k, Some(controls), layout::panel(k, main), None)
 }

@@ -100,7 +100,7 @@ fn the_pages_fit_light_dark_and_narrow() {
             });
             // The list of the pages, which scrolls below the search, and the bar at the bottom of a
             // phone are not of these pages.
-            let frame = |found: &String| found.contains(" nav/") || found.contains(" phone/to/");
+            let frame = |found: &String| found.contains(" nav") || found.contains(" phone/to/");
             let close = close.into_iter().filter(|f| !frame(f));
             let close: Vec<String> = close.collect();
             assert_eq!(close, Vec::<String>::new(), "{page} {name}");

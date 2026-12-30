@@ -60,6 +60,13 @@ pub(in crate::view) use design::contrast;
     feature = "planning"
 ))]
 pub(in crate::view) use design::overline;
+#[cfg(any(
+    feature = "operations",
+    feature = "planning",
+    feature = "scheduling",
+    feature = "viewers"
+))]
+pub(in crate::view) use design::scrolling;
 pub use design::{
     Breakpoint, Density, Design, Families, FontPurpose, IconRoles, Level, MotionRoles, Scrim,
     ShapeRoles, Size, Space, StateRoles, TextRoles, TypeStyle, WidthClass,

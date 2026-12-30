@@ -1,15 +1,21 @@
 # Contrast of the token groups with the Kit of the projectious.work theme (PTH-012). Each color is measured against every
-# background named in `on`. "page" is c.bg_base and "surface" c.layer_01; other names are fields. The minimums are those of
+# background named in `on`. "page" is c.page, "card" c.bg_base and "surface" c.layer_01; other names are fields. The minimums are those of
 # docs/token-contract.md. Taken over from extended-values@v1 of rune-theme-projectious.
 
 [[pair]]
 fields = ["PatternTokens.section_label", "GridTokens.header_text", "ChartTokens.label", "PlanningTokens.label", "DocumentTokens.outline_text", "DocumentTokens.outline_current", "DocumentTokens.embed_error", "GraphTokens.edge_label"]
-on = ["page", "surface"]
+on = ["page", "card", "surface"]
 minimum = 4.5
 
 [[pair]]
-fields = ["PatternTokens.step_done", "PatternTokens.step_current", "PatternTokens.step_upcoming", "PatternTokens.step_error", "GridTokens.focus", "GridTokens.pending", "GridTokens.error", "GridTokens.pinned_edge", "ChartTokens.axis", "ChartTokens.series", "ChartTokens.sequential_high", "ChartTokens.gain", "ChartTokens.loss", "ChartTokens.crosshair", "ChartTokens.selection", "PlanningTokens.task", "PlanningTokens.summary", "PlanningTokens.milestone", "PlanningTokens.baseline", "PlanningTokens.dependency", "PlanningTokens.today", "DocumentTokens.outline_marker", "DocumentTokens.search_current", "GraphTokens.node_border", "GraphTokens.edge", "GraphTokens.highlight", "GraphTokens.error"]
-on = ["page", "surface"]
+fields = ["PatternTokens.step_done", "PatternTokens.step_current", "PatternTokens.step_upcoming", "PatternTokens.step_error", "GridTokens.focus", "GridTokens.pending", "GridTokens.error", "GridTokens.pinned_edge", "ChartTokens.axis", "PlanningTokens.summary", "PlanningTokens.milestone", "PlanningTokens.baseline", "PlanningTokens.dependency", "PlanningTokens.today", "DocumentTokens.outline_marker", "DocumentTokens.search_current", "GraphTokens.node_border", "GraphTokens.edge", "GraphTokens.highlight", "GraphTokens.error"]
+on = ["page", "card", "surface"]
+minimum = 3.0
+
+# A chart stands on the page or a card, not on a band.
+[[pair]]
+fields = ["ChartTokens.series", "ChartTokens.sequential_high", "ChartTokens.gain", "ChartTokens.loss", "ChartTokens.crosshair", "ChartTokens.selection", "PlanningTokens.task"]
+on = ["page", "card"]
 minimum = 3.0
 
 [[pair]]
@@ -19,7 +25,7 @@ minimum = 4.5
 
 [[pair]]
 fields = ["c.text_muted"]
-on = ["page", "surface", "Design.level.floating", "Design.level.dialog"]
+on = ["page", "card", "surface", "Design.level.floating", "Design.level.dialog"]
 minimum = 4.5
 
 [[pair]]
@@ -34,12 +40,12 @@ minimum = 3.0
 
 [[pair]]
 fields = ["ViewerTokens.data_name", "ViewerTokens.data_text", "ViewerTokens.data_number", "ViewerTokens.data_word"]
-on = ["page", "surface"]
+on = ["page", "card", "surface"]
 minimum = 4.5
 
 [[pair]]
 fields = ["ViewerTokens.search_current", "ViewerTokens.folder"]
-on = ["page", "surface"]
+on = ["page", "card", "surface"]
 minimum = 3.0
 
 [[pair]]

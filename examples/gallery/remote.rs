@@ -367,7 +367,7 @@ pub fn page(state: &Gallery, k: &Kit) -> El {
         .w_full()
         .grow(1.0)
         .min_h(0.0)
-        .child(table)
+        .child(layout::card(k, table))
         .children(failures);
     // The words stand in the line of the choices, not below the requests that wait.
     let (beside, below) = if phone::compact(k).on {

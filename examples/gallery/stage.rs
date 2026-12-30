@@ -5,10 +5,11 @@ use super::catalog::{Example, examples, planned};
 use super::pages::{Group, PAGES, PARTS, Page};
 use super::shell::go;
 use super::{Gallery, phone, plot_view, space};
-use rune::{Color, Cx, El, ScrollSpec, TextStyle, Tx, col, el, icon, row, text};
+use rune::{Color, Cx, El, ScrollSpec, Tx, col, el, icon, row, text};
 use rune_kit::{
     Badge, Button, ButtonVariant, ControlSize, IconButton, IconButtonVariant, Kit, glyphs,
 };
+use rune_kit_extended::view::tokens::{TextRoles, TypeStyle};
 
 /// The text of the mark (`mark.text`).
 pub const MARK: &str = "Extended";
@@ -21,46 +22,21 @@ pub fn spoken(page: Page) -> String {
     }
 }
 
-/// A title: the body text, larger.
-fn title(k: &Kit, key: &str, words: &str, scale: f32) -> El {
-    let style = TextStyle {
-        size: k.ty.body.size * scale,
-        line_height: k.ty.body.line_height * scale,
-        weight: k.ty.body_medium.weight,
-        ..k.ty.body
-    };
+/// A heading in the style of its role.
+fn title(k: &Kit, key: &str, words: &str, role: impl Fn(&TextRoles) -> TypeStyle) -> El {
     text(words.to_owned())
         .key(key.to_owned())
         .role("heading")
-        .font(style)
+        .font(space::heading(k, role))
         .color(k.c.text_base)
 }
 
-/// The mark of what this library adds to Rune (`mark`). `words` is its text, or the short one.
-pub fn mark(k: &Kit, words: &str) -> El {
-    Badge::new(words)
-        .colors(k.c.layer_01, k.c.text_accent, Some(k.c.text_accent))
+/// The mark of what this library adds to Rune (`mark`). It is quiet: it explains the page and asks for
+/// nothing.
+fn mark(k: &Kit) -> El {
+    Badge::new(MARK)
+        .colors(k.c.layer_01, k.c.text_muted, Some(k.c.border_muted))
         .build(k)
-}
-
-/// The mark with the sentence that says what the page adds.
-fn beyond(k: &Kit, page: Page) -> Option<El> {
-    let words = text(page.adds()?)
-        .font(k.ty.body)
-        .color(k.c.text_base)
-        .wrap()
-        .w(0.0)
-        .grow(1.0)
-        .min_w(0.0);
-    Some(
-        row()
-            .key("adds")
-            .w_full()
-            .gap(space::of(k).related)
-            .items_start()
-            .child(mark(k, MARK))
-            .child(words),
-    )
 }
 
 fn lead(k: &Kit, words: &str) -> El {
@@ -188,7 +164,7 @@ fn framed(state: &Gallery, k: &Kit, page: Page, example: &'static Example) -> El
             k,
             &format!("name/{}", example.id),
             example.title,
-            1.1,
+            |t| t.h5,
         ))
         .child(open);
     col()
@@ -203,7 +179,8 @@ fn frame(k: &Kit, body: El) -> El {
     col()
         .w_full()
         .padding(space::of(k).s5)
-        .radius(k.radius.lg)
+        .radius(k.radius.xl)
+        .fill(k.c.bg_base)
         .border(1.0, k.c.border_muted)
         .child(body)
 }
@@ -211,7 +188,7 @@ fn frame(k: &Kit, body: El) -> El {
 /// A component page: the examples and the pages around it, or one example alone.
 fn component(state: &Gallery, k: &Kit, page: Page) -> El {
     let all = examples(page);
-    let body = col().w_full().gap(space::of(k).section);
+    let body = col().w_full().gap(space::of(k).s6);
     let body = match (alone(state, page), page) {
         (Some(example), _) => body.child(frame(k, example.view(state, k))),
         (None, Page::Planned(p)) => body.child(planned(k, p.roadmap)),
@@ -232,22 +209,6 @@ fn alone(state: &Gallery, page: Page) -> Option<&'static Example> {
 }
 
 fn tile(k: &Kit, page: Page) -> El {
-    let count = examples(page).len();
-    let mut head = row()
-        .w_full()
-        .gap(space::of(k).related)
-        .center_y()
-        .child(icon(page.icon(), space::ICON_TILE).color(k.c.text_base))
-        .child(el().grow(1.0));
-    if count > 0 {
-        let words = if count == 1 {
-            "1 example".to_owned()
-        } else {
-            format!("{count} examples")
-        };
-        head = head.child(text(words).font(k.ty.small).color(k.c.text_muted));
-    }
-    let head = head.children(page.adds().map(|_| mark(k, MARK)));
     col()
         .key(format!("tile/{}", page.id()))
         .role("link")
@@ -257,35 +218,36 @@ fn tile(k: &Kit, page: Page) -> El {
         .w(0.0)
         .grow(1.0)
         .min_w(0.0)
-        .padding(space::of(k).page)
+        .padding(space::of(k).s5)
         .gap(space::of(k).related)
-        .radius(k.radius.lg)
+        .radius(k.radius.xl)
+        .fill(k.c.bg_base)
         .border(1.0, k.c.border_muted)
         .hover(k.c.hover)
         .on_press(move |s: &mut Gallery, tx: &mut Tx| go(s, tx, page, None))
-        .child(head)
+        .child(icon(page.icon(), space::ICON_TILE).color(k.c.icon_accent))
         .child(
             text(page.title())
-                .font(k.ty.body_medium)
+                .font(space::heading(k, |t| t.h5))
                 .color(k.c.text_base)
                 .single_line(),
         )
         .child(
             text(page.adds().unwrap_or(page.lead()))
-                .font(k.ty.small)
+                .font(k.ty.text_small)
                 .color(k.c.text_muted)
                 .wrap(),
         )
 }
 
-/// What the mark says, on the start page.
+/// What the mark says, below the heading of the pages that carry it.
 fn legend(k: &Kit) -> El {
     row()
         .key("legend")
         .w_full()
         .gap(space::of(k).related)
-        .items_start()
-        .child(mark(k, MARK))
+        .center_y()
+        .child(mark(k))
         .child(
             lead(k, "marks what rune-kit-extended adds to Rune.")
                 .w(0.0)
@@ -304,7 +266,7 @@ fn start(k: &Kit, width: f32) -> El {
     let group = |group: &Group| {
         let rows = group.pages.chunks(columns).map(|pages| {
             // Empty places keep the tiles of the last row as wide as the others.
-            let blank = || el().w(0.0).grow(1.0).min_w(0.0).px(space::of(k).page);
+            let blank = || el().w(0.0).grow(1.0).min_w(0.0).px(space::of(k).s5);
             let empty = (pages.len()..columns).map(|_| blank().border(1.0, Color::TRANSPARENT));
             row()
                 .w_full()
@@ -316,37 +278,48 @@ fn start(k: &Kit, width: f32) -> El {
         let tiles = col().w_full().gap(gap).children(rows);
         col()
             .w_full()
-            .gap(space::of(k).related)
-            .child(title(k, &format!("group/{}", group.id), group.title, 1.1))
+            .gap(space::of(k).group)
+            .child(title(k, &format!("group/{}", group.id), group.title, |t| {
+                t.h4
+            }))
             .child(tiles)
     };
     let mut groups = Vec::new();
     for part in &PARTS {
-        let heading = |name| title(k, &format!("part/{name}"), name, 1.5);
-        groups.extend(part.title.map(heading));
+        let heading = |name| title(k, &format!("part/{name}"), name, |t| t.h3);
+        let adds = part.groups.iter().any(|g| g.pages[0].adds().is_some());
+        groups.extend(part.title.map(|name| {
+            col()
+                .w_full()
+                .gap(space::of(k).control)
+                .child(heading(name))
+                .children(adds.then(|| legend(k)))
+        }));
         groups.extend(part.groups.iter().map(group));
     }
-    col().w_full().gap(space::of(k).section).children(groups)
+    col().w_full().gap(space::of(k).s6).children(groups)
+}
+
+/// The sentence below the title. A page of examples says what this library adds; a page that fills the
+/// window has room only for the short sentence.
+fn sentence(page: Page) -> &'static str {
+    match page.adds() {
+        Some(words) if !page.fills() => words,
+        _ => page.lead(),
+    }
 }
 
 /// The head on a phone, whose bar has the title and the way back already.
-fn short_head(state: &Gallery, k: &Kit, page: Page) -> El {
-    let marked = page.fills() && page.adds().is_some();
-    let words = lead(k, page.lead()).w(0.0).grow(1.0).min_w(0.0);
-    let line = row()
+fn short_head(k: &Kit, page: Page) -> El {
+    let words = lead(k, sentence(page)).w(0.0).grow(1.0).min_w(0.0);
+    row()
+        .key("head")
         .w_full()
         .gap(space::of(k).related)
         .items_start()
-        .children(marked.then(|| mark(k, MARK)))
+        .children(page.adds().map(|_| mark(k)))
         .child(words)
-        .children(commands(k, page));
-    let whole = !page.fills() && alone(state, page).is_none();
-    col()
-        .key("head")
-        .w_full()
-        .gap(space::of(k).control)
-        .child(line)
-        .children(whole.then(|| beyond(k, page)).flatten())
+        .children(commands(k, page))
 }
 
 /// The button of the command palette, on the pages that have one.
@@ -359,16 +332,14 @@ fn commands(k: &Kit, page: Page) -> Option<El> {
 /// The head of every page: the title, the sentence below it and the buttons at the right.
 fn head(state: &Gallery, k: &Kit, page: Page) -> El {
     if phone::compact(k).on && page != Page::Start {
-        return short_head(state, k, page);
+        return short_head(k, page);
     }
     let alone = alone(state, page);
     let (name, words) = match (page, alone) {
         (Page::Start, _) => ("All components", INTRO),
-        (_, Some(example)) => (example.title, page.lead()),
-        (_, None) => (page.title(), page.lead()),
+        (_, Some(example)) => (example.title, sentence(page)),
+        (_, None) => (page.title(), sentence(page)),
     };
-    // A page that fills the window has no room for the sentence that the others show.
-    let marked = page.fills() && page.adds().is_some();
     let line = row()
         .w_full()
         .gap(space::of(k).related)
@@ -378,10 +349,14 @@ fn head(state: &Gallery, k: &Kit, page: Page) -> El {
                 .w(0.0)
                 .grow(1.0)
                 .min_w(0.0)
-                .gap(space::of(k).related)
+                .gap(space::of(k).s3)
                 .center_y()
-                .child(title(k, "page-title", name, 1.6).single_line().min_w(0.0))
-                .children(marked.then(|| mark(k, MARK))),
+                .child(
+                    title(k, "page-title", name, |t| t.h2)
+                        .single_line()
+                        .min_w(0.0),
+                )
+                .children(page.adds().map(|_| mark(k))),
         )
         .children(commands(k, page))
         .children((page != Page::Start).then(|| steps(k, page)));
@@ -392,8 +367,6 @@ fn head(state: &Gallery, k: &Kit, page: Page) -> El {
         .children(alone.map(|_| trail(k, page)))
         .child(line)
         .child(lead(k, words))
-        .children((page == Page::Start).then(|| legend(k)))
-        .children((!page.fills()).then(|| beyond(k, page)).flatten())
 }
 
 /// The component of a page that fills the window.
@@ -444,10 +417,10 @@ pub fn content(state: &Gallery, cx: &mut Cx<Gallery>, k: &Kit, room: f32) -> El 
     let page = state.page();
     let space = space::of(k);
     // One margin for every page, so that all pages have the same left edge.
-    let margin = if room < space::NARROW {
-        space.s4
-    } else {
-        space.s5
+    let margin = match room {
+        r if r < space::NARROW => space.s4,
+        r if r < space::COMPACT => space.s5,
+        _ => space.s6,
     };
     let region = col()
         .key(format!("page/{}", page.id()))
@@ -500,7 +473,7 @@ pub fn content(state: &Gallery, cx: &mut Cx<Gallery>, k: &Kit, room: f32) -> El 
             ),
             _ => (component(state, k, page), space::PAGE),
         };
-        let column = col().w_full().max_w(most).gap(space.section);
+        let column = col().w_full().max_w(most).gap(space.s6);
         region
             .items_start()
             .scroll(ScrollSpec::default())

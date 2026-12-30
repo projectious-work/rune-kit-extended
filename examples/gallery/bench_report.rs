@@ -341,6 +341,11 @@ pub fn view<S: Host>(state: &S, k: &Kit, narrow: bool) -> El {
                 .shrink()
                 .min_h(0.0)
                 .self_stretch()
+                .radius(k.radius.xl)
+                .fill(k.c.bg_base)
+                .border(k.ext::<Design>().shape.line, k.c.border_muted)
+                .padding(k.ext::<Design>().shape.line)
+                .clip_rounded(k.radius.xl)
                 .child(body),
             panel::<S>(k, own),
         ])

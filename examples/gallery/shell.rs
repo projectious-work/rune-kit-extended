@@ -152,7 +152,7 @@ pub fn header(state: &Gallery, cx: &mut Cx<Gallery>, k: &Kit) -> El {
         .press_on_return()
         .key("navigation-toggle");
     let name = text("rune-kit-extended")
-        .font(k.ty.body_medium)
+        .font(space::heading(k, |t| t.h5))
         .color(k.c.text_base)
         .single_line();
     let home = row()
@@ -210,19 +210,32 @@ struct Line {
 impl Line {
     fn build(&self, k: &Kit, inside: bool) -> El {
         let (page, example) = (self.page, self.example.map(|e| e.id));
+        let (plain, medium) = (k.ty.text_small, k.ty.text_small_medium);
+        let (strong, muted) = (k.c.text_base, k.c.text_muted);
         let (title, key) = match self.example {
             None => (page.title(), format!("nav/{}", page.id())),
             Some(e) => (e.title, format!("nav/{}/{}", page.id(), e.id)),
         };
+        let selected = self.selected;
+        // The open page stays clear while one of its examples is chosen.
+        let clear = selected || (inside && self.example.is_none());
         let row = ListRow::new(title)
             .key(key)
+            .selected(selected)
             .control_size(ControlSize::Small)
-            .selected(self.selected)
+            .title_with(move |_, _| {
+                let (font, colour) = if clear {
+                    (medium, strong)
+                } else {
+                    (plain, muted)
+                };
+                text(title).font(font).color(colour).truncate().w_full()
+            })
             .on_press(move |s: &mut Gallery, tx: &mut Tx| go(s, tx, page, example));
         let row = match self.example {
             None => {
                 let colour = if inside {
-                    k.c.text_base
+                    k.c.icon_accent
                 } else {
                     k.c.icon_muted
                 };
@@ -231,14 +244,9 @@ impl Line {
             // The place of the icon keeps the names in one line.
             Some(_) => row.leading(el().size(space::ICON, space::ICON)),
         };
-        let marked = self.example.is_none() && page.adds().is_some();
-        let row = if marked {
-            row.trailing_accessory(stage::mark(k, "Ext"))
-        } else {
-            row
-        };
         let row = row.build(k);
-        let row = if marked {
+        // The mark is in the name alone: a badge on every line would say nothing any more.
+        let row = if self.example.is_none() && page.adds().is_some() {
             row.label(stage::spoken(page))
         } else {
             row
@@ -294,6 +302,33 @@ fn lines(state: &Gallery, page: Page, query: &str) -> Vec<Line> {
     out
 }
 
+/// The heading of a group, which shows and hides its pages. While `held`, a search shows them.
+fn group_line(k: &Kit, group: &'static Group, open: bool, held: bool) -> El {
+    let (font, colour) = (k.ty.text_small_medium, k.c.text_base);
+    let glyph = if open {
+        &glyphs::CHEVRON_DOWN
+    } else {
+        &glyphs::CHEVRON_RIGHT
+    };
+    let row = ListRow::new(group.title)
+        .key(format!("nav-group/{}", group.id))
+        .control_size(ControlSize::Small)
+        .title_with(move |_, _| {
+            text(group.title)
+                .font(font)
+                .color(colour)
+                .truncate()
+                .w_full()
+        })
+        .trailing_accessory(icon(glyph, space::ICON).color(k.c.icon_muted))
+        .on_press(move |s: &mut Gallery| {
+            if !held {
+                s.fold(group.id);
+            }
+        });
+    row.build(k).role("button").expanded(open)
+}
+
 pub fn list(state: &Gallery, k: &Kit) -> El {
     let query = state.search.text.trim();
     let mut list = col()
@@ -322,7 +357,7 @@ pub fn list(state: &Gallery, k: &Kit) -> El {
         list = list.child(line.build(k, line.selected));
     }
     for part in &PARTS {
-        let groups: Vec<(&Group, Vec<Line>)> = part
+        let groups: Vec<(&'static Group, Vec<Line>)> = part
             .groups
             .iter()
             .map(|group| {
@@ -339,22 +374,19 @@ pub fn list(state: &Gallery, k: &Kit) -> El {
             text(title)
                 .key(format!("nav-part/{title}"))
                 .role("heading")
-                .font(k.ty.body_medium)
-                .color(k.c.text_base)
+                .font(k.ty.small_medium)
+                .color(k.c.text_muted)
                 .px(space::of(k).related)
                 .pt(space::of(k).section)
+                .pb(space::of(k).control)
         }));
         for (group, lines) in groups {
-            list = list.child(
-                text(group.title)
-                    .key(format!("nav-group/{}", group.id))
-                    .role("heading")
-                    .font(k.ty.small_medium)
-                    .color(k.c.text_muted)
-                    .px(space::of(k).related)
-                    .pt(space::of(k).group)
-                    .pb(space::of(k).control),
-            );
+            let held = !query.is_empty();
+            let open = held || state.unfolded(group.id);
+            list = list.child(group_line(k, group, open, held));
+            if !open {
+                continue;
+            }
             for line in lines {
                 list = list.child(line.build(k, line.page == state.page()));
             }

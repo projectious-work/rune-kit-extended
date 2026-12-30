@@ -18,6 +18,18 @@ macro_rules! signs {
 }
 
 signs! {
+    /// A person.
+    PERSON "person"
+        "M8 8A2.7 2.7 0 1 0 8 2.6A2.7 2.7 0 1 0 8 8ZM3 13.5C3 11 5 9.8 8 9.8C11 9.8 13 11 13 13.5"
+    /// Bars on their axes.
+    ANALYSIS "analysis"
+        "M2 2V14H14M5 11.5V8M8 11.5V4.5M11 11.5V6.5"
+    /// A clipboard.
+    CLIPBOARD "clipboard"
+        "M5.5 3H3V14H13V3H10.5M5.5 1.8H10.5V4.2H5.5ZM5.5 7.5H10.5M5.5 10.5H9"
+    /// A sheet with a chart.
+    REPORT "report"
+        "M3.5 1.8H9.5L12.5 4.8V14.2H3.5ZM6 11.5V9.5M8 11.5V7.5M10 11.5V8.8"
     /// A table.
     TABLE "table"
         "M2 3H14V13H2ZM2 6.3H14M2 9.6H14M6 3V13"

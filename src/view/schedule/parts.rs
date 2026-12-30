@@ -13,7 +13,8 @@ use crate::model::base::Id;
 use crate::model::schedule::OccurrenceId;
 use crate::view::messages::fill;
 use crate::view::tokens::{
-    ChartTokens, PlanningTokens, caption, entry_ground, measures, overline, segments, text_roles,
+    ChartTokens, PlanningTokens, caption, entry_ground, measures, overline, scrolling, segments,
+    text_roles,
 };
 
 /// How much of its color the ground of an appointment has, and one that is being moved.
@@ -191,9 +192,7 @@ impl<S: 'static, T: Planner> Link<S, T> {
         let mut modes = SegmentedControl::new(&labels, bar.mode)
             .label(own.modes.clone())
             .key(key("modes"))
-            .fit()
-            // Where the choices do not fit, signs at the ends say that there are more.
-            .scrolls(true);
+            .fit();
         for (at, (name, _)) in bar.modes.iter().enumerate() {
             modes = modes.segment_key(at, key(name));
         }
@@ -253,7 +252,11 @@ impl<S: 'static, T: Planner> Link<S, T> {
                     .min_w(SHOWN)
                     .child(shown),
             )
-            .child(row().max_w_full().child(modes.build(&segments(kit))))
+            .child(
+                row()
+                    .max_w_full()
+                    .child(scrolling(kit, modes).build(&segments(kit))),
+            )
     }
 
     /// Says that there is more than can be listed.

@@ -175,7 +175,7 @@ pub fn page(state: &Gallery, k: &Kit) -> El {
         .grow(1.0)
         .min_h(0.0)
         .gap(space::of(k).section)
-        .child(col().w_full().grow(1.0).min_h(0.0).child(plan))
+        .child(layout::panel(k, plan))
         .child(layout::block(k, "Not taken over", lost));
     layout::work(k, Some(layout::controls(k, controls)), main, None)
 }

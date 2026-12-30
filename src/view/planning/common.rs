@@ -16,7 +16,7 @@ use crate::model::base::Id;
 use crate::model::time::Date;
 use crate::view::messages::{Locale, Messages, fill};
 use crate::view::render::pending_outline;
-use crate::view::tokens::{Design, measures, segments};
+use crate::view::tokens::{Design, measures, scrolling, segments};
 
 /// How many entries a list of tasks shows at once.
 pub(super) const PAGE: usize = 5;
@@ -277,7 +277,7 @@ pub(super) fn choice<S: 'static>(
     chosen: usize,
     pick: Option<impl Fn(&mut S, usize, &mut Tx) + Clone + 'static>,
 ) -> El {
-    let control = segmented(name, key, choices, chosen, pick).fit();
+    let control = segmented(kit, name, key, choices, chosen, pick).fit();
     row().max_w_full().child(control.build(&segments(kit)))
 }
 
@@ -299,7 +299,7 @@ pub(super) fn wide_choice<S: 'static>(
     // Long names get more of the room than short ones, before any is cut.
     kit.segments_fit_labels = true;
     let room = wide - layout.size.row.max(layout.target) - layout.space.related;
-    let control = segmented(name, key, choices, chosen, pick).width(Some(room));
+    let control = segmented(&kit, name, key, choices, chosen, pick).width(Some(room));
     let control = if control.labels_fit(&kit) {
         control.scrolls(false)
     } else {
@@ -309,6 +309,7 @@ pub(super) fn wide_choice<S: 'static>(
 }
 
 fn segmented<S: 'static>(
+    kit: &Kit,
     name: &str,
     key: impl Fn(&str) -> String,
     choices: &[(&'static str, &str)],
@@ -318,15 +319,14 @@ fn segmented<S: 'static>(
     let labels: Vec<&str> = choices.iter().map(|(_, label)| *label).collect();
     let mut control = SegmentedControl::new(&labels, Some(chosen))
         .label(name.to_owned())
-        .key(key("choice"))
-        .scrolls(true);
+        .key(key("choice"));
     for (at, (part, _)) in choices.iter().enumerate() {
         control = control.segment_key(at, key(part));
     }
     if let Some(pick) = pick {
         control = control.on_pick(move |s: &mut S, at, tx| pick(s, at, tx));
     }
-    control
+    scrolling(kit, control)
 }
 
 /// Whether a view of the width `wide`, which is zero before the first layout, is as narrow as on a

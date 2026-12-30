@@ -163,5 +163,11 @@ pub fn page(state: &Gallery, k: &Kit) -> El {
         |g| &g.rooms.state,
         view.build(state, k),
     );
-    layout::told(k, Some(layout::controls(k, items)), said, view, None)
+    layout::told(
+        k,
+        Some(layout::controls(k, items)),
+        said,
+        layout::panel(k, view),
+        None,
+    )
 }

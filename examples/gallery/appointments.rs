@@ -341,5 +341,5 @@ pub fn page(state: &Gallery, k: &Kit, room: f32) -> El {
         |g| &g.diary.state,
         view.build(state, k),
     );
-    layout::told(k, Some(controls), said, view, side)
+    layout::told(k, Some(controls), said, layout::panel(k, view), side)
 }

@@ -23,10 +23,22 @@ requirements = ["PTH-004", "PTH-006", "PTH-007"]
 
 # Every token group of this library, and where its values come from with this theme (PTH-008).
 [groups]
-assigned = ["Design", "ChartTokens", "PlanningTokens"]
-derived = ["GridTokens", "GridFormatTokens", "PatternTokens", "DocumentTokens", "GraphTokens", "ViewerTokens", "CodeTokens", "EditorTokens", "MapTokens"]
+assigned = ["Design", "ChartTokens", "PlanningTokens", "GridTokens", "GridFormatTokens"]
+derived = ["PatternTokens", "DocumentTokens", "GraphTokens", "ViewerTokens", "CodeTokens", "EditorTokens", "MapTokens"]
 rule = "a derived group is not attached; its own derive reads the Kit of the theme"
 requirements = ["PTH-008"]
+
+# The theme gives c.bg_base the color of the page and draws cards on c.layer_01. The components of this library stand on
+# c.bg_base and put quiet bands on c.layer_01 and c.layer_02. "own" is the Kit of the theme.
+[surfaces]
+"c.bg_base" = "own c.layer_01"
+"c.bg_deep" = "own c.layer_01"
+"c.layer_01" = "own c.layer_02"
+"c.layer_02" = "own c.layer_03"
+"metrics.menu.fill, metrics.dialog.fill, metrics.popup_backdrop.fill" = "own c.layer_01, where the theme sets none"
+page = "c.page is that of the theme; a host fills its window with it"
+others = "those of the theme"
+requirements = ["PTH-005", "PTH-017"]
 
 [[item]]
 rust = "pub fn kit(choice: AppearanceChoice, env: &rune_kit::KitEnv) -> rune_kit::Kit"
@@ -70,6 +82,8 @@ requirements = ["PTH-005", "PTH-006", "PTH-009"]
 [chart]
 where = "the features charts-core or planning are enabled"
 series = "the five series colors"
+selection = "the first series color"
+selection_reason = "the neutral one is the ring of the focus, a dark blue that marks a row with a heavy grey"
 gain = "gain"
 loss = "loss"
 sequential_low = "step 3 of the scale midnight"
@@ -84,10 +98,18 @@ requirements = ["PTH-005", "PTH-007", "PTH-009"]
 where = "the feature planning is enabled"
 task = "the first series color"
 task_reason = "the accent of the brand is an orange red, too close to the red of critical tasks and of too much work"
-non_working = { light = "c.layer_02", navy = "PlanningTokens::derive", deep = "PlanningTokens::derive" }
-reason = "in Light the neutral rule would give weekends white, brighter than the working days on the tinted page of the brand"
+non_working = { light = "PlanningTokens::derive", navy = "c.page", deep = "c.page" }
+reason = "in the dark appearances the band of the neutral rule is too close to the blue of the bars"
 others = "PlanningTokens::derive"
 requirements = ["PTH-016"]
+
+[grid]
+where = "the feature data-grid is enabled"
+"GridTokens.selection" = "the first series color, as strong as in the neutral look"
+"GridFormatTokens.scale, bar, block, block_fill" = "the first series color, as strong as in the neutral look"
+reason = "the accent of the brand is an orange red, which reads as a refused or bad value"
+others = "GridTokens::derive, GridFormatTokens::derive"
+requirements = ["PTH-018"]
 
 [[deviation]]
 target = "c.text_muted"

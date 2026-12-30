@@ -261,6 +261,7 @@ impl<S: 'static> JsonTreeView<S> {
             .min_h(0.0)
             .self_stretch()
             .radius(layout.shape.panel)
+            .fill(kit.c.bg_base)
             .border(layout.shape.line, kit.c.border_base)
             .py(layout.space.control)
             .scroll(ScrollSpec::default())

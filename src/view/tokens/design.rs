@@ -5,9 +5,9 @@
 //! that rows built in a loop stay cheap.
 
 use rune::{Color, Easing, Family, Shadow, TextStyle};
-#[cfg(feature = "patterns")]
-use rune_kit::SegmentedMetrics;
 use rune_kit::{FieldMetrics, FocusRingMetrics, Kit, KitExt, RadioLook};
+#[cfg(feature = "patterns")]
+use rune_kit::{SegmentedControl, SegmentedLook, SegmentedMetrics};
 
 /// The design layer. Attach it with [`Design::apply`]; without one, `Kit::ext` derives the
 /// neutral layer.
@@ -537,13 +537,32 @@ pub(in crate::view) fn segments(kit: &Kit) -> Kit {
     let mut kit = kit.clone();
     let own = kit.metrics.segmented;
     let own = own.unwrap_or_else(|| SegmentedMetrics::kit(&kit));
-    let target = measures(&kit).target;
-    if target > 0.0 {
-        // The segments stand inside the edge of the control.
-        let height = own.height.max(target + 2.0 * own.inset);
-        kit.metrics.segmented = Some(SegmentedMetrics { height, ..own });
-    }
+    let (target, line) = (measures(&kit).target, measures(&kit).shape.line);
+    // The segments stand inside the edge of the control, which would cover that of the chosen one.
+    let inset = own.inset.max(line);
+    let height = if target > 0.0 {
+        own.height.max(target + 2.0 * inset)
+    } else {
+        own.height
+    };
+    kit.metrics.segmented = Some(SegmentedMetrics {
+        height,
+        inset,
+        ..own
+    });
     kit
+}
+
+/// `control` as wide as its labels; where that does not fit it scrolls sideways, with signs at its ends.
+/// The edge of the chosen segment stands inside it, because the part that scrolls cuts what is outside.
+#[cfg(feature = "patterns")]
+#[allow(dead_code, reason = "not every feature has segments that scroll")]
+pub(in crate::view) fn scrolling(kit: &Kit, control: SegmentedControl) -> SegmentedControl {
+    let look = kit.metrics.segmented_look;
+    let look = look.unwrap_or_else(|| SegmentedLook::kit(kit));
+    control
+        .scrolls(true)
+        .look(SegmentedLook { flat: true, ..look })
 }
 
 /// The text styles of the layer of `kit`.

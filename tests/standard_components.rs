@@ -228,13 +228,13 @@ fn gal066_the_header_offers_the_themes_and_keeps_the_state() {
             for appearance in Appearance::ALL {
                 rt.state.set_appearance(appearance);
                 rt.invalidate();
-                let ground = rt.state.kit().c.bg_base;
+                let ground = rt.state.kit().c.page;
                 open_themes(&mut rt);
                 click(&mut rt, &format!("theme-list-option-{}", theme.id()));
                 assert_eq!(rt.state.theme(), theme);
                 let kit = rt.state.kit();
                 assert_eq!(kit.dark, appearance == Appearance::Dark);
-                assert!(theme != Theme::Projectious || ground != kit.c.bg_base || kit.dark);
+                assert!(theme != Theme::Projectious || ground != kit.c.page || kit.dark);
                 assert_eq!(rt.state.address(), address, "the page stays");
                 assert!(rt.find("pat/orders/5").is_some(), "its state too");
                 rt.state.set_theme(Theme::Neutral);

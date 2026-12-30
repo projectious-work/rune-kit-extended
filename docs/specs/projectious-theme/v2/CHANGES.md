@@ -10,7 +10,10 @@ primary color instead of ending in the first series color).
 **Changed:** `PTH-016`. The bars of tasks take the first series color instead of the accent, because the accent of the brand is an
 orange red that could hardly be told from the red of critical tasks and of too much work.
 
-**Added requirements:** none.
+**Changed:** `PTH-005`. The surfaces of the `Kit` are put into the order that the components of this library expect. Before, cards had no
+surface of their own, and headers and totals were the brightest places of a table (design review of 2026-12-30).
+
+**Added requirements:** `PTH-017` (the order of the surfaces) and `PTH-018` (selections and bars in tables are blue, not in the red accent).
 
 **Retired requirements:** none.
 

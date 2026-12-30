@@ -3,15 +3,14 @@
 
 use std::cell::Cell;
 
+use rune::El;
 use rune::image::{Image, ImageCache};
-use rune::{El, col};
 use rune_kit_extended::model::base::{Id, Loadable};
 use rune_kit_extended::rune_kit::Kit;
 use rune_kit_extended::view::editor::{
     BlockEditor, BlockEditorEvent, BlockEditorState, MarkdownEditor, MarkdownEditorEvent,
     MarkdownEditorState, MentionChoice,
 };
-use rune_kit_extended::view::tokens::Design;
 
 #[path = "comments.rs"]
 pub mod comments;
@@ -220,16 +219,7 @@ fn blocks(state: &Gallery, k: &Kit, layer: &mut Vec<El>) -> El {
 
 /// An editor that fills the page, with the words of the host above it.
 fn framed(k: &Kit, editor: El, said: El) -> El {
-    let line = k.ext::<Design>().shape.line;
-    let framed = col()
-        .grow(1.0)
-        .min_h(0.0)
-        .self_stretch()
-        .border(line, k.c.border_base)
-        // The editor fills its own ground and would cover the border.
-        .padding(line)
-        .child(editor);
-    layout::told(k, None, said, framed, None)
+    layout::told(k, None, said, layout::card(k, editor), None)
 }
 
 /// The page that is open.

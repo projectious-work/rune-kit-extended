@@ -17,7 +17,13 @@ Normative, *EARS* style. IDs `PTH-NNN` are unique in this slug and never reused.
 ## Values
 
 - **PTH-005** `kit` SHALL give the `Kit` of the theme for the choice and environment, with the token groups that
-  `groups` calls assigned attached. Every other field of the `Kit` SHALL equal that of the theme's own `Kit`.
+  `groups` calls assigned attached and its surfaces as `surfaces` says. Every other field of the `Kit` SHALL equal that of the
+  theme's own `Kit`. Where another requirement derives a group, it derives it from the `Kit` with these surfaces.
+- **PTH-017** The surfaces SHALL stand in this order: the ground of the window on `c.page`, cards, tables and fields on `c.bg_base`,
+  headers, totals and other quiet bands on `c.layer_01` and `c.layer_02`. In Light no band SHALL be lighter than the card
+  that it is on.
+- **PTH-018** Where tables are enabled, `GridTokens` and `GridFormatTokens` SHALL have the values that `grid` assigns, so that a
+  selection and the bars of values do not have the color family of an error.
 - **PTH-006** `Design` SHALL have the values that `design` assigns. Every other field SHALL equal `Design::derive` of the
   theme's `Kit`.
 - **PTH-007** Where charts or plans are enabled, `ChartTokens` SHALL have the values that `chart` assigns. Every other field
@@ -40,7 +46,7 @@ Normative, *EARS* style. IDs `PTH-NNN` are unique in this slug and never reused.
 
 ## Tests and documentation
 
-- **PTH-013** Tests SHALL check `PTH-005` to `PTH-010`, `PTH-012` and `PTH-016` for each appearance, without a window. The expected
+- **PTH-013** Tests SHALL check `PTH-005` to `PTH-010`, `PTH-012` and `PTH-016` to `PTH-018` for each appearance, without a window. The expected
   values SHALL be read from the theme, not copied.
 - **PTH-014** A test SHALL draw every story of the enabled features in each appearance and write the pictures of `stories`.
 - **PTH-015** The documentation SHALL show how a host turns on the feature, gives the fonts to its application, offers the

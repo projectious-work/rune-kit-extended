@@ -4,6 +4,7 @@
 use super::{Gallery, phone, space};
 use rune::{El, ScrollSpec, col, row, text};
 use rune_kit::{Button, ControlSize, Kit, SegmentedControl};
+use rune_kit_extended::view::tokens::Design;
 
 /// One line of controls that wraps where the window is narrow: the choices first, then the actions.
 pub fn controls(k: &Kit, items: impl IntoIterator<Item = El>) -> El {
@@ -99,6 +100,38 @@ pub fn told(k: &Kit, controls: Option<El>, said: El, main: El, side: Option<El>)
     }
     let line = controls.unwrap_or_else(|| self::controls(k, []));
     work(k, Some(line.child(said)), main, side)
+}
+
+/// The surface below a component that has none of its own, such as a table: it reaches the edge, which
+/// cuts it round. On a phone the component has the window to itself.
+pub fn card(k: &Kit, body: El) -> El {
+    if phone::compact(k).on {
+        return body;
+    }
+    let line = k.ext::<Design>().shape.line;
+    surface(k)
+        .padding(line)
+        .clip_rounded(k.radius.xl)
+        .child(body)
+}
+
+/// Like [`card`], with room around the component, for a view with controls or text at its edge.
+pub fn panel(k: &Kit, body: El) -> El {
+    if phone::compact(k).on {
+        return body;
+    }
+    surface(k).padding(space::of(k).panel).child(body)
+}
+
+fn surface(k: &Kit) -> El {
+    col()
+        .grow(1.0)
+        .min_h(0.0)
+        .min_w(0.0)
+        .self_stretch()
+        .radius(k.radius.xl)
+        .fill(k.c.bg_base)
+        .border(k.ext::<Design>().shape.line, k.c.border_muted)
 }
 
 /// A component and what belongs to it at its right.
