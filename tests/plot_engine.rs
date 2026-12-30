@@ -846,8 +846,8 @@ fn ple040_ple044_a_changed_series_token_changes_line_area_and_markers() {
     settle(&mut rt);
     let pixels = picture(&mut rt);
     assert!(count(&pixels, custom) > 100, "the line above the area");
-    // A quarter of the color over the white ground.
-    let faded = rune_kit_extended::rune::hex("#ffbfff").unwrap();
+    // A fifth of the color over the white ground.
+    let faded = rune_kit_extended::rune::hex("#ffccff").unwrap();
     assert!(
         count(&pixels, faded) > 1_000,
         "the area {}",

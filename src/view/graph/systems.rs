@@ -8,8 +8,8 @@ use super::board::{Board, scaled, touch};
 use super::topology::Pick;
 use crate::model::graph::{BoxLine, BoxSizes, Boxes, Health, Topology};
 use crate::view::messages::{GraphMessages, fill};
-use crate::view::render::{Mark, marks};
-use crate::view::tokens::{GraphTokens, Measures, caption, measures};
+use crate::view::render::{Mark, before_tip, marks};
+use crate::view::tokens::{ArrowTip, GraphTokens, Measures, caption, measures};
 
 /// Below this scale the parts are plain boxes: a text could not be read.
 const READABLE: f32 = 0.35;
@@ -356,10 +356,11 @@ impl Systems<'_> {
         tokens: &GraphTokens,
         readable: bool,
     ) -> (Vec<Mark>, Vec<El>) {
-        let (mut quiet, mut loud, mut names) = (Vec::new(), Vec::new(), Vec::new());
+        let (mut quiet, mut wrong, mut loud) = (Vec::new(), Vec::new(), Vec::new());
+        let mut names = Vec::new();
         let [w, h] = self.viewport;
         for line in self.boxes.lines() {
-            let points: Vec<_> = line.points.iter().map(|p| self.board.place(*p)).collect();
+            let mut points: Vec<_> = line.points.iter().map(|p| self.board.place(*p)).collect();
             let far = |i: usize, most: bool| {
                 let values = points.iter().map(|p| p[i]);
                 if most {
@@ -380,21 +381,29 @@ impl Systems<'_> {
                 _ => tokens.edge,
             };
             let width = if on || bad {
-                layout.shape.line_strong
+                tokens.edge_strong
             } else {
-                layout.shape.line
+                tokens.edge_width
             };
-            if readable && let [.., before, last] = points[..] {
-                let long = layout.space.control * self.board.scale().clamp(0.5, 1.5);
-                let head = Mark::Head([before, last], long, color);
-                if on { &mut loud } else { &mut quiet }.push(head);
-            }
             if readable && (bad || on) {
                 names.extend(self.badge(line, &points, on, layout));
             }
-            let path = Mark::Path(points, width, color);
-            if on { &mut loud } else { &mut quiet }.push(path);
+            // What is wrong lies above what works, and the selection above both.
+            let out = if on {
+                &mut loud
+            } else if bad {
+                &mut wrong
+            } else {
+                &mut quiet
+            };
+            if readable && let [.., before, last] = points.as_mut_slice() {
+                let tip = ArrowTip::of(width).scaled(self.board.scale().clamp(0.5, 1.0));
+                out.push(Mark::Head([*before, *last], tip, color));
+                *last = before_tip(*before, *last, tip);
+            }
+            out.push(Mark::Path(points, width, color));
         }
+        quiet.append(&mut wrong);
         quiet.append(&mut loud);
         (quiet, names)
     }
@@ -423,7 +432,7 @@ impl Systems<'_> {
         let badge = row()
             .items_center()
             .gap(layout.space.hairline)
-            .px(layout.space.hairline)
+            .px(layout.space.control)
             .radius(layout.shape.control)
             .fill(self.kit.c.bg_base)
             .children(bad.then(|| sign(line.health, layout.icon.small, self.kit)))

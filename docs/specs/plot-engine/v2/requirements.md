@@ -79,6 +79,10 @@ steps beyond a week and of the default texts (`RTR-046`).
 - **PLE-047** A label SHALL stand centred at its tick, and labels of both axes SHALL have the same distance to their axis. An x label
   that would have to move by more than `label_room.ends` says SHALL be left out; what it alone would say, such as the year, SHALL
   then stand in the next label.
+- **PLE-048** Lines, axes and marks SHALL have the widths of `stroke`. A dashed or dotted line SHALL keep its dashes and dots at the same data
+  while the plot moves, also where the line is dense, and SHALL show round dots, as `pattern` defines.
+- **PLE-049** A text over data SHALL stand without a box: on an area of one color in the ink that has at least 4.5:1 there, and over lines
+  with an edge in the color of the ground around its letters. All texts of one kind in a chart SHALL have one size.
 
 ## Quality
 
@@ -86,6 +90,8 @@ steps beyond a week and of the default texts (`RTR-046`).
   (`PLE-006`, `PLE-007`).
 - **Functional suitability (correctness):** 100 % of the ticks beyond two weeks lie at the first moment of a month or year
   (`PLE-006`).
+
+- **Interaction capability (user engagement):** while a plot moves, a dash stays within 0.3 points of its data (`PLE-048`).
 
 - **PLE-050** The workloads of `RKA-047` SHALL be no slower than before this feature, beyond the spread of the
   measurement.

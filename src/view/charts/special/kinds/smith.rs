@@ -56,7 +56,7 @@ impl Smith {
         let rim = arc(disc.center, disc.radius, [0.0, 1.0]);
         sheet.line(
             vec![disc.at([-1.0, 0.0]), disc.at([1.0, 0.0])],
-            gaps.line,
+            gaps.axis,
             Paint::Axis,
         );
         for value in CIRCLES {
@@ -67,7 +67,7 @@ impl Smith {
                 sheet.line(reactance, gaps.line, Paint::Grid);
             }
         }
-        sheet.line(rim, gaps.line, Paint::Axis);
+        sheet.line(rim, gaps.axis, Paint::Axis);
         for value in CIRCLES {
             let place = disc.at([(value - 1.0) / (value + 1.0), 0.0]);
             let said = numbers.number(value);

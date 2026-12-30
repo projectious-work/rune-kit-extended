@@ -141,6 +141,44 @@ fn paired(
         .collect()
 }
 
+/// A run with the samples beside the window up to the next anchor of its pattern, so that the marks
+/// at the edges of the plot stay where they are while it moves. A gap ends it.
+pub(super) fn to_anchors(samples: &[Sample], run: &[usize], p: &Projection) -> Vec<usize> {
+    let (Some(&first), Some(&last), Some(anchors)) = (run.first(), run.last(), p.anchors()) else {
+        return run.to_vec();
+    };
+    let room = f64::from(anchors.step);
+    let far = |i: usize| p.exact(samples[i].x, 0.0)[0];
+    let shown = |i: usize| p.shown(&samples[i]).is_some();
+    // The first sample beyond an anchor is taken too: the line runs to it.
+    let mut from = first;
+    while from > 0 && far(from) > -room && shown(from - 1) {
+        from -= 1;
+    }
+    let mut to = last;
+    while to + 1 < samples.len() && far(to) < f64::from(p.width) + room && shown(to + 1) {
+        to += 1;
+    }
+    let columns = (room * f64::from(p.scale)).ceil() as u32;
+    let beside = |from: usize, to: usize| {
+        let ends = [far(from), far(to)];
+        reduce(
+            &samples[from..=to],
+            columns,
+            |s| Some(((p.exact(s.x, 0.0)[0] - ends[0]) / (ends[1] - ends[0]), s.y?)),
+            |_| false,
+        )
+        .into_iter()
+        .map(move |i| from + i)
+        .collect::<Vec<_>>()
+    };
+    let mut all = beside(from, first);
+    all.extend(run);
+    all.extend(beside(last, to));
+    all.dedup();
+    all
+}
+
 /// The reduced samples of the window, and the neighbour beyond each edge that the line runs to,
 /// split where samples are missing unless the layer is bridged.
 fn runs(samples: &[Sample], bridged: bool, p: &Projection) -> Vec<Vec<usize>> {
