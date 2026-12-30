@@ -5,7 +5,8 @@ use std::collections::{BTreeSet, HashMap};
 
 use super::lines::Lines;
 use super::model::{Board, CardMove, Place};
-use crate::model::base::{Applied, Id};
+use crate::model::base::{Applied, Id, Presence, Spot};
+use crate::view::patterns::people::with_presence;
 
 /// A move that the user asks for. The host accepts it with [`BoardState::accept`] or rejects it
 /// with [`BoardState::reject`]; the view draws the host's board all along.
@@ -97,7 +98,10 @@ pub struct BoardState {
     pub(super) lines: Lines,
     /// The offset and the height of the list of all lanes.
     pub(super) tall: [f32; 2],
+    pub(super) presence: Presence,
 }
+
+with_presence!(BoardState);
 
 impl BoardState {
     /// An empty board. `key` starts the keys of its elements.
@@ -189,6 +193,14 @@ impl BoardState {
             self.selected = Some(card.clone());
         }
         found
+    }
+
+    /// Where the user is, for the others: at the card that they hold or have selected.
+    pub fn spot(&self) -> Option<Spot> {
+        match &self.held {
+            Some(held) => Some(Spot::at(held.card.clone()).writing(true)),
+            None => self.selected.clone().map(Spot::at),
+        }
     }
 
     /// The move that the user is making, while a card is held.

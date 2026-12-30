@@ -18,7 +18,7 @@ use crate::model::base::effort::Room;
 use crate::model::base::{Id, Loadable};
 use crate::model::grid::{CellValue, Editor, PlanRow, ReadLimits, RowSource, WriteOptions};
 use crate::view::messages::{GridTexts, Messages};
-use crate::view::patterns::{StatePanel, loadable};
+use crate::view::patterns::{StatePanel, loadable, people};
 use crate::view::tokens::{Design, GridFormatTokens, GridTokens, WidthClass, caption, measures};
 
 /// A table of the host's rows that the user can sort, arrange, select and edit.
@@ -474,6 +474,11 @@ impl<S: 'static, R: RowSource + 'static> Link<S, R> {
         cell = looks::dress(cell, look.as_ref(), base, view.width, kit);
         if state.block.on {
             cell = self.mark_block(state, line, &view.id, cell, (base, height), kit);
+        }
+        if let Some(at) = there.filter(|_| !state.presence().is_empty()) {
+            let who: Vec<_> = state.others_at(source.id(at), &view.id).collect();
+            let left = align_of(state, &view.id) == Align::End;
+            cell = cell.children(people::over_cell(kit, &who, left));
         }
         let (link, column) = (self.clone(), view.id.clone());
         cell.on_any_press(move |s: &mut S, button, at: PointerEvent, tx| {

@@ -10,6 +10,7 @@ use super::state::{ScheduleState, part};
 use super::view::nothing;
 use crate::model::schedule::Occurrence;
 use crate::model::time::Date;
+use crate::view::patterns::people;
 use crate::view::tokens::{PlanningTokens, measures};
 
 /// The room of the day at the left and of the time.
@@ -99,6 +100,7 @@ pub(super) fn entry<S: 'static>(
     let label = link
         .words
         .occurrence(state.schedule(), state.zone(), occurrence, marks);
+    let label = people::described(label, people::said(kit, state.desk.others(&occurrence.id)));
     let title = text(item.title().to_owned())
         .font(kit.ty.ui)
         .color(kit.c.text_base)
@@ -138,7 +140,12 @@ pub(super) fn entry<S: 'static>(
         .hover(kit.c.hover)
         .child(dot(kit, item.color_number()))
         .child(quiet(kit, time).w(TIME))
-        .child(words.a11y_hidden());
+        .child(words.a11y_hidden())
+        .children(people::over(
+            kit,
+            state.desk.others(&occurrence.id),
+            layout.shape.control,
+        ));
     if marks.selected {
         press = press
             .fill(kit.c.layer_02)

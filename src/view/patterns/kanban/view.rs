@@ -12,7 +12,7 @@ use super::parts::{self, Marks, Stand};
 use super::state::{BoardEvent, BoardState, Notice};
 use crate::model::base::Id;
 use crate::view::messages::{Messages, SwimlaneMessages, fill};
-use crate::view::patterns::StatePanel;
+use crate::view::patterns::{StatePanel, people};
 use crate::view::tokens::{caption, measures};
 
 /// Cards in columns. The host owns the board; the handler gets what the user did.
@@ -445,13 +445,17 @@ impl<S: 'static> Link<S> {
             let at = board.cell_of(&p.change.to)?;
             Some(board.columns()[at].title.as_str())
         });
+        let others = people::said(kit, state.presence.at(&card.id));
         let marks = Marks {
+            others: others.as_deref(),
             selected: state.selected.as_ref() == Some(&card.id),
             held: held.is_some_and(|h| h.card == card.id),
             locked: self.locked.contains(&card.id),
             waiting: target,
         };
+        let there = state.presence.at(&card.id);
         let face = parts::card(kit, &self.messages, card, marks)
+            .children(people::over(kit, there, measures(kit).shape.control))
             .key(self.card_key(state, &card.id))
             .position_in_set(at + 1, board.count(number));
         col().w_full().child(slot).child(face)

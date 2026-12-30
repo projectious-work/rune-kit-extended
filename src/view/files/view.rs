@@ -15,6 +15,7 @@ use crate::model::base::effort::brief;
 use crate::model::base::{Id, Loadable};
 use crate::model::viewers::{FileEntry, FileList, FileOrder};
 use crate::view::messages::{FileManagerMessages, Locale, fill};
+use crate::view::patterns::people;
 use crate::view::patterns::{Act, BreadcrumbEvent, Breadcrumbs, FoldedLine, StatePanel, ToolItem};
 use crate::view::tokens::{Measures, ViewerTokens, caption, measures, segments};
 
@@ -715,6 +716,15 @@ fn cell<S: 'static>(
         .on_press_with(Mods::SHIFT, press(FileList::choose_to))
         .on_press_with(Mods::CMD, press(FileList::toggle))
         .on_double_press(move |s: &mut S, tx: &mut Tx| opens.open_current(s, tx));
+    let others = || state.presence().at(&entry.id);
+    let element = match people::said(kit, others()) {
+        None => element,
+        Some(said) => element.description(said).children(people::over(
+            kit,
+            others(),
+            measures(kit).shape.control,
+        )),
+    };
     let element = if entry.read_only {
         element
     } else {

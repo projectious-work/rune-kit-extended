@@ -21,6 +21,7 @@ mod tests_boxes;
 mod tests_flow;
 #[cfg(test)]
 mod tests_tree;
+mod together;
 mod topology;
 mod tree;
 

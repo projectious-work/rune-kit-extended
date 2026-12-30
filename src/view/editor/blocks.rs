@@ -19,6 +19,7 @@ mod rows;
 mod shown;
 mod state;
 mod table;
+mod together;
 mod tools;
 mod view;
 

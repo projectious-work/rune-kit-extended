@@ -15,9 +15,10 @@ grows with each feature that reaches the collecting branch; it is frozen when al
 6. The neutral theme and the color themes follow the look of the projectious theme, which the owner accepted on 2026-12-30: bars and cards
    above the ground of the window, headings that differ clearly, quiet dividing lines and filled checked boxes.
 7. A group "Notation" with the pages "Chess" (`chess-diagrams@v1`) and "Chemistry" (`chemical-notation@v1`).
-8. The basis is `rune-kit-extended-architecture@v7`.
+8. A page "Working together" with two windows of two people (`co-editing@v1`).
+9. The basis is `rune-kit-extended-architecture@v7`.
 
-**Added requirements:** `GAL-110`, `GAL-115`, `GAL-175`.
+**Added requirements:** `GAL-110`, `GAL-115`, `GAL-175`, `GAL-180` to `GAL-184`.
 
 **Changed:** `GAL-063` (it holds for the color themes too).
 

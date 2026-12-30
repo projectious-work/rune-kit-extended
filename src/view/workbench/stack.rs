@@ -6,7 +6,7 @@
 use rune::{El, ScrollSpec, Tx, col, el, icon, row, text};
 use rune_kit::{Kit, glyphs};
 
-use super::panels::{Dashboard, Link};
+use super::panels::{Dashboard, Link, attended};
 use super::state::DashboardState;
 use crate::model::base::Id;
 use crate::view::messages::{MobileMessages, fill};
@@ -81,6 +81,7 @@ impl<S: 'static> Dashboard<'_, S> {
                     .grow(1.0)
                     .min_w(0.0),
             );
+        let (signs, line, edge, said) = attended(kit, state.presence(), panel);
         let way = self.maximizer(kit, &state.key, panel);
         let header = row()
             .items_center()
@@ -90,6 +91,7 @@ impl<S: 'static> Dashboard<'_, S> {
             .fill(kit.c.bg_deep)
             .radius(shape.panel - shape.line)
             .child(fold)
+            .children(signs)
             .children(
                 state
                     .can_maximize()
@@ -107,10 +109,11 @@ impl<S: 'static> Dashboard<'_, S> {
             .key(key("panel"))
             .role("region")
             .label(title)
+            .description(said)
             .self_stretch()
             .radius(shape.panel)
             .fill(kit.c.bg_base)
-            .border(shape.line, kit.c.border_muted)
+            .border(line, edge)
             // The fill of the header would hide the line at the top.
             .padding(shape.line)
             .child(header)

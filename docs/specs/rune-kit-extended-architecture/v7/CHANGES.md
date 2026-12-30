@@ -3,7 +3,7 @@
 **Rationale:** `rune-kit-extended@v5` widens the product to components of all kinds, for desktop and mobile. The parts need their
 places before several people build them at once.
 
-**Added requirements:** `RKA-097` to `RKA-102`.
+**Added requirements:** `RKA-097` to `RKA-102`, `RKA-195`, `RKA-196`.
 
 **Changed requirements:** `RKA-082` (German beside English), `RKA-084` (names a second call of Rune), `RKA-087` (names the exception for adapters).
 

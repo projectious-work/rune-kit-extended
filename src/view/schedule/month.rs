@@ -14,6 +14,7 @@ use crate::model::plan::{WeekLayout, lay_week};
 use crate::model::schedule::{Found, Occurrence};
 use crate::model::time::{DAY_MS, Date};
 use crate::view::messages::fill;
+use crate::view::patterns::people;
 use crate::view::render::clip;
 use crate::view::tokens::{PlanningTokens, caption, measures};
 
@@ -156,6 +157,7 @@ fn item<S: 'static>(
     let label = link
         .words
         .occurrence(state.schedule(), state.zone(), occurrence, marks);
+    let label = people::described(label, people::said(kit, state.desk.others(&occurrence.id)));
     let start = link.words.time(occurrence.when.wall(state.zone())[0]);
     let mut out = row()
         .key(key)
@@ -179,7 +181,7 @@ fn item<S: 'static>(
         };
         out = out.border(layout.shape.line_strong, edge);
     }
-    link.item(state, out, (&occurrence.id, None))
+    link.item(state, kit, out, (&occurrence.id, None))
 }
 
 pub(super) fn dot(kit: &Kit, color: usize) -> El {

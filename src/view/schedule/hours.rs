@@ -13,6 +13,7 @@ use crate::model::plan::lay_week;
 use crate::model::schedule::{Crowd, Occurrence, Placed, When, pack};
 use crate::model::time::{DAY_MS, Date, Zone};
 use crate::view::messages::fill;
+use crate::view::patterns::people;
 use crate::view::render::{clip, scroll_at_edges};
 use crate::view::tokens::{PlanningTokens, caption, measures, overline};
 
@@ -275,6 +276,7 @@ pub(super) fn bar<S: 'static>(
     let label = link
         .words
         .occurrence(state.schedule(), state.zone(), occurrence, marks);
+    let label = people::described(label, people::said(kit, state.desk.others(&occurrence.id)));
     let out = face(kit, item.color_number(), marks)
         .role("gridcell")
         .label(label)
@@ -285,7 +287,7 @@ pub(super) fn bar<S: 'static>(
         .child(line(kit, title).grow(1.0))
         .children(signs(kit, marks, item.repeat().is_some()))
         .children(after.then(|| line(kit, "›")));
-    link.item(state, out, (&occurrence.id, None))
+    link.item(state, kit, out, (&occurrence.id, None))
 }
 
 fn long_item<S: 'static>(
@@ -599,13 +601,14 @@ fn block<S: 'static>(
         let label = link
             .words
             .occurrence(state.schedule(), state.zone(), occurrence, marks);
+        let label = people::described(label, people::said(kit, state.desk.others(&occurrence.id)));
         out.role("gridcell")
             .label(label)
             .a11y_selected(marks.selected)
     } else {
         out.a11y_hidden()
     };
-    out = link.item(state, clip(out), (&occurrence.id, None));
+    out = link.item(state, kit, clip(out), (&occurrence.id, None));
     let ends_here = occurrence.when.wall(state.zone())[1] <= (day + 1) * DAY_MS;
     if ends_here && let Some(handle) = link.end_of(state, kit, (&occurrence.id, None), false) {
         let depth = handle_depth(kit).min(height / 2.0);

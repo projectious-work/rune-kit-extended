@@ -21,6 +21,7 @@ mod remote;
 mod sheet;
 #[cfg(feature = "serde")]
 mod stored;
+mod together;
 mod tree;
 mod value;
 mod views;
@@ -40,8 +41,8 @@ pub use formats::{FormatRule, FormatStyle, Formats, Look, Mark, ValueBar};
 pub use groups::{GroupPath, shown};
 pub use history::{Blocked, Conflict, Direction, EditHistory, Proposal};
 pub use pivot::{
-    Measure, Pivot, PivotAggregate, PivotAxis, PivotField, PivotLayout, PivotLimits, PivotNode,
-    PivotOrder, PivotPlace, PivotWords,
+    Measure, Pivot, PivotAggregate, PivotAxis, PivotChange, PivotField, PivotLayout, PivotLimits,
+    PivotNode, PivotOrder, PivotPlace, PivotWords,
 };
 pub use plan::{ColumnSpec, Editor, Facet, PlanRow, RowPlan, RowSource, facets, given, plan};
 pub use remote::{

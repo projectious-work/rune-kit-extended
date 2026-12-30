@@ -14,11 +14,13 @@ use super::act::Link;
 use super::choice::name_of;
 use super::field::Field;
 use super::state::BlockEditorState;
+use super::together::spot_of;
 use super::{keys, table};
 use crate::model::editor::{BlockKind, DocumentBlock};
 use crate::model::references::theorem_sign;
 use crate::view::document::{DocumentLimits, fits};
 use crate::view::messages::EditorMessages;
+use crate::view::patterns::people;
 use crate::view::tokens::{DocumentTokens, EditorTokens, caption, measures, text_roles};
 
 /// Finds the picture of an address.
@@ -66,6 +68,13 @@ impl<S: 'static> Rows<S> {
         };
         let width = self.kit.ext::<DocumentTokens>().content_width;
         let step = layout.size.row * f32::from(block.depth);
+        // Others get a margin of their own as soon as they may come, so that no line moves then.
+        let margin = if state.with_others() {
+            people::margin(&self.kit)
+        } else {
+            0.0
+        };
+        let who = people::beside(&self.kit, state.presence.at(&spot_of(block.id)));
         row()
             .key(state.row_key(block.id))
             .w_full()
@@ -76,7 +85,9 @@ impl<S: 'static> Rows<S> {
                     .w_full()
                     .max_w(width)
                     .pl(step)
-                    .child(self.block(state, block, at).grow(1.0).w(0.0).min_w(0.0)),
+                    .child(self.block(state, block, at).grow(1.0).w(0.0).min_w(0.0))
+                    .pr(margin)
+                    .children(who.map(|signs| signs.pin(None, Some(0.0), Some(0.0), None))),
             )
     }
 
@@ -266,6 +277,14 @@ impl<S: 'static> Rows<S> {
             marker: Some(tokens.source_marker),
         };
         let pill = PillStyle::default().fg(c.text_accent).bg(c.hover);
+        let mut marks = highlights(
+            &state.marks,
+            Some((field.block, field.cell)),
+            &state.key,
+            kit,
+            Clone::clone,
+        );
+        marks.extend(state.carets(field, kit, Clone::clone));
         let element = text_input(edit, face.style)
             .key(field.key(&state.key))
             .label(face.name)
@@ -275,13 +294,7 @@ impl<S: 'static> Rows<S> {
             .min_h(face.style.line_height)
             .rich_style(rich)
             .pill_style(move |_| pill)
-            .text_highlights(highlights(
-                &state.marks,
-                Some((field.block, field.cell)),
-                &state.key,
-                kit,
-                Clone::clone,
-            ))
+            .text_highlights(marks)
             .indent_with_tab(false)
             .return_inserts_newline(true)
             .wrap_anywhere()
@@ -300,6 +313,8 @@ impl<S: 'static> Rows<S> {
             .on_focus_change(move |s: &mut S, here, tx| {
                 if here {
                     focused.moved(s, field, tx);
+                } else {
+                    focused.told(s, tx);
                 }
             })
             .on_key_preview(move |s: &mut S, event, tx| {
@@ -334,6 +349,8 @@ impl<S: 'static> Rows<S> {
             .on_focus_change(move |s: &mut S, here, tx| {
                 if here {
                     focused.moved(s, field, tx);
+                } else {
+                    focused.told(s, tx);
                 }
             })
             .on_key(move |s: &mut S, event, tx| on_block(&pressed, s, field, event, tx))

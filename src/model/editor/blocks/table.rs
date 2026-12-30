@@ -1,5 +1,7 @@
 //! `BlockTable`: the cells of a table in a document.
 
+use std::ops::Range;
+
 use super::super::rich::RichText;
 
 /// Where the text of a column stands.
@@ -123,6 +125,52 @@ impl BlockTable {
             }
         }
         there
+    }
+
+    /// The cells row by row, or column by column.
+    pub(super) fn lines(&self, columns: bool) -> Vec<Vec<RichText>> {
+        if columns {
+            let column = |at: usize| self.rows.iter().map(|row| row[at].clone()).collect();
+            (0..self.columns()).map(column).collect()
+        } else {
+            self.rows.clone()
+        }
+    }
+
+    /// Puts other rows or columns in place of some. `None`, and nothing is different, if the header
+    /// or the last column would go.
+    pub(super) fn replace_lines(
+        &mut self,
+        columns: bool,
+        range: Range<usize>,
+        new: &[Vec<RichText>],
+        align: &[CellAlign],
+    ) -> Option<()> {
+        let count = if columns { self.columns() } else { self.rows() };
+        let whole = columns && range.len() == count && new.is_empty();
+        if range.start > range.end
+            || range.end > count
+            || range.start < usize::from(!columns)
+            || whole
+        {
+            return None;
+        }
+        let cell = |line: &Vec<RichText>, at: usize| {
+            line.get(at).map(RichText::one_line).unwrap_or_default()
+        };
+        if columns {
+            let sides = (0..new.len()).map(|at| align.get(at).copied().unwrap_or_default());
+            self.align.splice(range.clone(), sides);
+            for (at, row) in self.rows.iter_mut().enumerate() {
+                row.splice(range.clone(), new.iter().map(|line| cell(line, at)));
+            }
+        } else {
+            let width = self.columns();
+            let new = new.iter();
+            let new = new.map(|line| (0..width).map(|at| cell(line, at)).collect::<Vec<_>>());
+            self.rows.splice(range, new);
+        }
+        Some(())
     }
 
     /// Bytes of all cells.

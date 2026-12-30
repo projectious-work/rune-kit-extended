@@ -37,6 +37,8 @@ pub(super) struct Foot<'a> {
     /// Why the last change was refused.
     pub(super) refused: Option<&'a String>,
     pub(super) saving: Option<SavingWords>,
+    /// The others in the text.
+    pub(super) people: Option<El>,
 }
 
 impl Foot<'_> {
@@ -59,7 +61,8 @@ impl Foot<'_> {
             .px(layout.space.group)
             .py(layout.space.related)
             .gap(layout.space.group)
-            .child(quiet(counts).key(format!("{}/counts", self.key)).grow(1.0));
+            .child(quiet(counts).key(format!("{}/counts", self.key)).grow(1.0))
+            .children(self.people);
         let warning = |key: &str, words: String| {
             row()
                 .key(format!("{}/{key}", self.key))

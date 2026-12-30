@@ -20,7 +20,7 @@ use crate::model::grid::{
     Measure, PivotAggregate, PivotAxis, PivotField, PivotLayout, PivotOrder, PivotPlace, RowSource,
 };
 use crate::view::messages::fill;
-use crate::view::patterns::signs;
+use crate::view::patterns::{people, signs};
 use crate::view::tokens::{Design, measures};
 
 /// A line of a list: the end of its key, its name, what a drag of it carries, and where it stands.
@@ -127,6 +127,7 @@ impl<S: 'static, R: RowSource + 'static> PivotFields<S, R> {
                 row()
                     .items_center()
                     .gap(layout.space.related)
+                    .children(self.others(draw, &held))
                     .children(controls),
             );
         if state.held.as_ref() == Some(&held) {
@@ -142,6 +143,19 @@ impl<S: 'static, R: RowSource + 'static> PivotFields<S, R> {
             .child(slot(kit, marked))
             .child(card);
         self.takes(draw, line, &part, place, ordered.then_some(at))
+    }
+
+    /// The signs of the others who are at a line.
+    fn others(&self, draw: &Draw<'_>, held: &Held) -> Option<El> {
+        let state = draw.state;
+        let (column, measure) = match held {
+            Held::Field(id) => (id, false),
+            Held::Measure(measure) => (&measure.column, true),
+        };
+        let who = || state.others_at(column, measure);
+        let (signs, _) = people::inline(&draw.kit, who())?;
+        let said = people::said(&draw.kit, who())?;
+        Some(row().role("img").label(said).child(signs))
     }
 
     /// A button named `name` with a menu of choices.

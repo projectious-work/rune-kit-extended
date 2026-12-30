@@ -7,10 +7,11 @@ use std::rc::Rc;
 use super::desk::{Desk, ScheduleProposal};
 use super::link::{Act, Planner};
 use super::words::MINUTE_MS;
-use crate::model::base::Applied;
+use crate::model::base::{Applied, Spot};
 use crate::model::plan::week_start;
 use crate::model::schedule::{Found, Occurrence, OccurrenceId, Schedule, When};
 use crate::model::time::{DAY_MS, Date, WorkCalendar, Zone};
+use crate::view::patterns::people::with_presence;
 
 /// The days of an agenda.
 pub(super) const AGENDA_DAYS: i64 = 28;
@@ -110,7 +111,15 @@ pub struct ScheduleState {
     found: RefCell<Option<([i64; 2], Rc<Found>)>>,
 }
 
+with_presence!(ScheduleState, desk);
+
 impl ScheduleState {
+    /// Where the user is, for the others: the appointment that they move, or the chosen one. One
+    /// time of an appointment that repeats has its date as the part of the spot.
+    pub fn spot(&self) -> Option<Spot> {
+        self.desk.spot()
+    }
+
     /// The state of the view with this key: a week in the time zone `zone` around the first
     /// appointment. The key names it; use another one for each view.
     pub fn new(key: impl Into<String>, schedule: Schedule, zone: Zone) -> ScheduleState {

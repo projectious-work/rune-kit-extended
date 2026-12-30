@@ -9,11 +9,13 @@ use rune_kit::markdown::parse_with;
 use super::foot::Saving;
 use super::places::{Marks, key as place_key};
 use crate::model::base::effort::slow_code;
-use crate::model::base::{Applied, Id, ModelError, RequestId};
+use crate::model::base::{Applied, Id, ModelError, Presence, RequestId, Shared};
 use crate::model::editor::{
-    ActiveFormats, TextChange, TextCounts, TextPlace, active_formats, count_text, insert_image,
+    ActiveFormats, JointText, TextChange, TextCounts, TextPlace, active_formats, count_text,
+    insert_image,
 };
 use crate::view::document::{DocumentLimits, DocumentState, dialect};
+use crate::view::patterns::people::with_presence;
 
 /// What of the editor shows.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -84,7 +86,14 @@ pub struct MarkdownEditorState {
     /// The start of the line that the preview shows.
     line: Option<usize>,
     pub(super) marks: Marks<String>,
+    pub(super) presence: Presence,
+    /// The text that others write in too.
+    pub(super) shared: Option<Shared<JointText>>,
+    /// The end of what was written last, for the steps of undo in a shared text.
+    pub(super) run: Option<usize>,
 }
+
+with_presence!(MarkdownEditorState);
 
 impl fmt::Debug for MarkdownEditorState {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -135,6 +144,9 @@ impl MarkdownEditorState {
             longest: 0,
             line: None,
             marks: Marks::default(),
+            presence: Presence::default(),
+            shared: None,
+            run: None,
         }
     }
 
@@ -150,6 +162,8 @@ impl MarkdownEditorState {
         // One kind of line break, so that no action has to know two.
         let text = text.into().replace("\r\n", "\n").replace('\r', "\n");
         refuse(&text, self.limits)?;
+        self.shared = None;
+        self.run = None;
         self.saved = Arc::from(text.as_str());
         self.edit.replace_text(text);
         self.edit.clear_history();
@@ -226,6 +240,7 @@ impl MarkdownEditorState {
             self.refused = true;
             return false;
         }
+        self.run = None;
         self.edit.clear_extra_carets();
         self.edit.undo_group(|edit| {
             edit.set_selection(change.range.start, change.range.end);
@@ -239,13 +254,17 @@ impl MarkdownEditorState {
 
     /// Takes the last change back.
     pub fn undo(&mut self) {
-        self.edit.undo();
+        if !self.shared_step(true) {
+            self.edit.undo();
+        }
         self.typed();
     }
 
     /// Does again what was taken back.
     pub fn redo(&mut self) {
-        self.edit.redo();
+        if !self.shared_step(false) {
+            self.edit.redo();
+        }
         self.typed();
     }
 
@@ -378,6 +397,7 @@ impl MarkdownEditorState {
         let grown = text.len().saturating_sub(self.size) > SMALL;
         if (grown && text.len() > self.limits.document_bytes.max(self.longest)) || slow_code(text) {
             self.edit.undo();
+            self.take_shared();
             self.refresh();
             self.refused = true;
             return false;
@@ -388,12 +408,13 @@ impl MarkdownEditorState {
 
     /// Reads the text again after a change.
     pub(super) fn refresh(&mut self) {
+        self.refused = false;
+        self.written();
         let text = &self.edit.text;
         self.changed = *self.saved != **text;
         if matches!(self.saving, Saving::Failed(_)) && !self.changed {
             self.saving = Saving::No;
         }
-        self.refused = false;
         self.size = text.len();
         self.longest = self.longest.max(self.size);
         self.counts = count_text(text);

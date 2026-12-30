@@ -102,10 +102,20 @@ fn at(text: &RichText, selection: &Range<usize>) -> Option<(Range<usize>, String
 fn insert<S: 'static>(link: &Link<S>, s: &mut S, tx: &mut Tx) {
     let state = (link.state_mut)(s);
     let written = state.formula.as_ref().and_then(Writing::tex);
-    let (Some((tex, style)), Some(field)) = (written, state.active) else {
+    let Some((tex, style)) = written else {
         return;
     };
     let old = state.formula.take().and_then(|writing| writing.old);
+    let Some(field) = state.active else {
+        // Someone else took the block away; what was written here stays.
+        let last = state.document.blocks().last().map(|block| block.id);
+        if let Some(block) = last {
+            link.act(s, tx, |document| {
+                below(document, Field { block, cell: None }, &tex)
+            });
+        }
+        return;
+    };
     let whole = is_own(state, field);
     let Some(edit) = state.fields.get(&field) else {
         return;

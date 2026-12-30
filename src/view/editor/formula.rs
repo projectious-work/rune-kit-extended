@@ -40,6 +40,16 @@ impl Writing {
         }
     }
 
+    /// Follows what others change in the text; `moved` gives where a place is now. Where the words
+    /// are not the same any more, the formula replaces nothing.
+    pub(super) fn follow(&mut self, moved: impl Fn(usize) -> Option<usize>) {
+        self.old = self.old.take().and_then(|(range, words)| {
+            // What comes in just before the words does not belong to them.
+            let end = moved(range.end)?;
+            Some((end.checked_sub(range.len())?..end, words))
+        });
+    }
+
     /// A box for a formula that is there already: it stands at `range` as `words`.
     pub(super) fn again(style: MathStyle, tex: &str, range: Range<usize>, words: &str) -> Writing {
         Writing {

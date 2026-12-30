@@ -148,13 +148,14 @@ impl<S: 'static> Rows<S> {
             let proof = signs.head == Some(ReferenceKind::Proof);
             spans.push(if proof { span.italic() } else { span.bold() });
         }
-        let places = super::super::places::highlights(
+        let mut places = super::super::places::highlights(
             &state.marks,
             Some((field.block, field.cell)),
             &state.key,
             &self.kit,
             |range| line.range(range),
         );
+        places.extend(state.carets(field, &self.kit, |range| line.range(range)));
         let key = field.key(&state.key);
         let look = (face.style.size, c.text_base);
         let words = rich(line.words.clone(), spans)
