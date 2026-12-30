@@ -21,7 +21,7 @@ back to it with one press. The host stores the list.
 
 ## Assumptions and dependencies
 
-- `data-grid@v3` stores a `ViewConfig`; each view holds one.
+- `data-grid@v4` stores a `ViewConfig`; each view holds one.
 
 ## Decisions and alternatives
 
