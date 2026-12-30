@@ -3,20 +3,22 @@
 //! Rune's reader finds them and keeps their source as it was written (`RKA-042`), so `$5 to $10`
 //! stays text here exactly where it does there. This module sets them and says where they stand.
 
-use std::borrow::Cow;
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::ops::Range;
 use std::rc::Rc;
 
-use rune::{Color, El, InlineBox, Tx, col, row};
-use rune_kit::markdown::{Block, Inline, Rendered, Style, Table, parse_cached_with};
+use rune::{Color, El, InlineBox, Tx, col, row, text};
+use rune_kit::markdown::{Block, Inline, Rendered, Style, parse_cached_with};
 use rune_kit::{FenceContext, InlineBoxItem, InlineDecorations, Kit, Markdown, MarkdownRenderers};
 
 use super::state::{WHOLE, dialect};
+use super::texts::{Text, aligned, cells, shifted, stands_alone, texts};
 use crate::model::math::{Formula, MathStyle};
+use crate::model::references::bare_tex;
 use crate::view::math::{MathView, math, math_inline};
+use crate::view::tokens::measures;
 
 /// The most formulas that are laid out together, and the most bytes of them. Above that all stay
 /// source, so that a document of a stranger does not stop the application.
@@ -85,96 +87,6 @@ pub(super) fn in_line(inline: &Inline) -> impl Iterator<Item = Range<usize>> {
         .map(|&(from, to, _)| from as usize..to as usize)
 }
 
-/// Whether the code that begins at `start` stands between the signs of a formula, or in a fence for
-/// one, and not in another one.
-fn stands_alone(source: &str, start: usize) -> bool {
-    let Some(before) = source.get(..start) else {
-        return false;
-    };
-    let line_start = |text: &str| text.rfind(['\n', '\r']).map_or(0, |at| at + 1);
-    let here = before[line_start(before)..].trim_end_matches([' ', '\t']);
-    // `$$x$$` as a paragraph.
-    if here.ends_with("$$") || here.ends_with("\\[") {
-        return true;
-    }
-    let above = &before[..line_start(before)];
-    let above = above.strip_suffix('\n').unwrap_or(above);
-    let above = above.strip_suffix('\r').unwrap_or(above);
-    let line = above[line_start(above)..].trim_end();
-    let Some(fence) = line.rfind("```").or_else(|| line.rfind("~~~")) else {
-        // Before the sign that opens a formula stand only those of lists and quotes.
-        let signs = |c: char| c.is_ascii_digit() || " \t>-*+.)[]xX".contains(c);
-        return matches!(line.trim_start_matches(signs), "$$" | "$" | "\\[");
-    };
-    let word = line[fence + 3..].trim_start();
-    let word = word.split(|c: char| c.is_whitespace() || c == ',').next();
-    word.is_some_and(|w| {
-        ["math", "latex"]
-            .iter()
-            .any(|own| w.eq_ignore_ascii_case(own))
-    })
-}
-
-/// One text of a document as Rune's reader numbers them.
-enum Text<'a> {
-    Line(&'a Inline),
-    Code(&'a str),
-}
-
-fn texts<'a>(blocks: &'a [Block], out: &mut Vec<Text<'a>>) {
-    for block in blocks {
-        match block {
-            Block::Para(inline) | Block::Heading(_, inline) => out.push(Text::Line(inline)),
-            Block::Code(code) => out.push(Text::Code(code)),
-            Block::Quote(inner) => texts(inner, out),
-            Block::List { items, .. } => items.iter().for_each(|item| texts(item, out)),
-            Block::Table(table) => out.extend(cells(table).map(Text::Line)),
-            _ => {}
-        }
-    }
-}
-
-fn cells(table: &Table) -> impl Iterator<Item = &Inline> {
-    table.head.iter().chain(table.rows.iter().flatten())
-}
-
-/// The room that Rune puts around code in the text of a line.
-fn pads(inline: &Inline) -> impl Iterator<Item = Range<usize>> {
-    let pads = inline.spans.iter();
-    pads.filter(|(_, _, style)| matches!(style, Style::CodePad))
-        .map(|&(from, to, _)| from as usize..to as usize)
-}
-
-/// The formulas of a line in its text without that room.
-fn unpadded_formulas(inline: &Inline) -> impl Iterator<Item = Range<usize>> {
-    let mut pads = pads(inline).peekable();
-    let mut before = 0;
-    in_line(inline).map(move |formula| {
-        while let Some(pad) = pads.next_if(|pad| pad.end <= formula.start) {
-            before += pad.len();
-        }
-        formula.start - before..formula.end - before
-    })
-}
-
-/// The text of a line without it, as Rune gives it for a search.
-fn unpadded(inline: &Inline) -> Cow<'_, str> {
-    let text = inline.text.as_str();
-    if pads(inline).next().is_none() {
-        return Cow::Borrowed(text);
-    }
-    let (mut out, mut from) = (String::with_capacity(text.len()), 0);
-    for pad in pads(inline) {
-        out.push_str(&text[from..pad.start]);
-        from = pad.end;
-    }
-    out.push_str(&text[from..]);
-    Cow::Owned(out)
-}
-
-/// How many further texts are looked at for one of the parsed ones. Rune leaves some out.
-const AHEAD: usize = 64;
-
 /// The formulas of a source in their order.
 pub(in crate::view) fn places(source: &str) -> Vec<Place> {
     let mut out = Vec::new();
@@ -185,33 +97,23 @@ pub(in crate::view) fn places(source: &str) -> Vec<Place> {
     let mut parsed = Vec::new();
     texts(&blocks, &mut parsed);
     let rendered = Rendered::new_with(source, dialect());
-    let drawn: Vec<&str> = rendered.texts().collect();
-    let mut next = 0;
-    for text in parsed {
-        let words = match &text {
-            Text::Line(inline) => unpadded(inline),
-            // Rune keeps the lines of code one behind the other, without their breaks.
-            Text::Code(code) => Cow::Owned(code.replace('\n', "")),
-        };
-        let ahead = drawn.iter().skip(next).take(AHEAD);
-        let Some(at) = ahead.clone().position(|drawn| *drawn == &*words) else {
+    for (text, at) in parsed.iter().zip(aligned(&parsed, &rendered)) {
+        let Some((at, bytes)) = at else {
             continue;
         };
-        let at = next + at;
-        next = at + 1;
         let place = |range: Range<usize>| {
             let parts = rendered.source_ranges(source, at, range);
             (!parts.is_empty()).then_some(parts)
         };
         match text {
-            Text::Line(inline) => out.extend(unpadded_formulas(inline).filter_map(|range| {
+            Text::Line(inline) => out.extend(shifted(inline, in_line(inline)).filter_map(|range| {
                 Some(Place {
                     parts: place(range)?,
                     display: false,
                 })
             })),
             Text::Code(_) => {
-                let parts = place(0..words.len()).filter(|p| stands_alone(source, p[0].start));
+                let parts = place(0..bytes).filter(|p| stands_alone(source, p[0].start));
                 out.extend(parts.map(|parts| Place {
                     parts,
                     display: true,
@@ -335,8 +237,11 @@ impl Formulas {
         let (name, key, look_of) = (key.to_owned(), key.to_owned(), kit.clone());
         let read = Rc::clone(&self.read);
         let renderers = renderers.with_math(move |tex, context| {
+            let (bare, number) = bare_tex(tex).unzip();
+            let tex = bare.as_deref().unwrap_or(tex);
             let formula = Formulas::get(&read, tex, MathStyle::Display)?;
-            Some(alone(&formula, &key, context, &look_of))
+            let number = number.flatten();
+            Some(alone(&formula, number, &key, context, &look_of))
         });
         let (read, own) = (Rc::clone(&self.read), kit.clone());
         let width = self.width.get();
@@ -424,15 +329,45 @@ pub(in crate::view) fn in_text(
     (slot, view)
 }
 
-/// A formula that stands by itself, in the middle of the column.
-fn alone(formula: &Formula, key: &str, context: &FenceContext<'_>, kit: &Kit) -> El {
+/// A formula that stands by itself, in the middle of the column, with its number at the end.
+fn alone(
+    formula: &Formula,
+    number: Option<String>,
+    key: &str,
+    context: &FenceContext<'_>,
+    kit: &Kit,
+) -> El {
     let view = MathView::new(formula)
         .size(kit.ty.body.size)
         .color(context.ink)
         .build(format!("{key}/formula/{}", context.index), kit);
-    col()
+    let line = col().w_full().min_w(0.0);
+    match number {
+        Some(number) => line.child(numbered(view, number, context.ink, kit)),
+        None => line.items_center().child(view.max_w_full()),
+    }
+}
+
+/// A formula in the middle of its line and its number at the end. In a narrow column the formula
+/// scrolls and the number stays.
+pub(in crate::view) fn numbered(formula: El, number: String, ink: Color, kit: &Kit) -> El {
+    let side = || row().grow(1.0).flex_basis(0.0);
+    let number = text(number)
+        .font(kit.ty.body)
+        .color(ink)
+        .single_line()
+        .shrink_by(0.0);
+    row()
         .w_full()
         .min_w(0.0)
         .items_center()
-        .child(view.max_w_full())
+        .child(side().min_w(0.0))
+        .child(formula.min_w(0.0))
+        .child(
+            side()
+                .justify_end()
+                .shrink_by(0.0)
+                .pl(measures(kit).space.group)
+                .child(number),
+        )
 }

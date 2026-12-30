@@ -1,19 +1,23 @@
 //! What a document viewer remembers.
 
+use std::collections::HashMap;
 use std::ops::Range;
 use std::rc::Rc;
 use std::sync::Arc;
 
 use rune::{TextEdit, Tx};
-use rune_kit::markdown::{Block, Dialect, Inline, Table, find_with, parse_cached_with, parse_with};
+use rune_kit::markdown::{Block, Dialect, Inline, find_with, parse_cached_with, parse_with};
 use rune_kit::search::Fold;
 use rune_kit::{Case, Markdown};
 
 use super::blocks::Blocks;
 #[cfg(feature = "math")]
 use super::formulas::{Formulas, in_line, places};
+use super::references::{Drawn, resolve};
+use super::texts::cells;
 use crate::model::base::ModelError;
 use crate::model::base::effort::{Rows, Sum};
+use crate::model::references::{ReferenceRules, References};
 use crate::view::patterns;
 
 /// How a document is read: raw HTML is text (`DOC-024`).
@@ -67,8 +71,16 @@ pub struct Heading {
 /// The state of a [`DocumentView`](super::DocumentView), its outline and its search.
 pub struct DocumentState {
     pub(super) key: String,
+    /// As the author wrote it.
+    written: Arc<str>,
+    /// What is drawn and searched: the same with its numbers and references, if there are any.
     /// Shared with the elements of each build, so that none copies the text.
     source: Arc<str>,
+    limits: DocumentLimits,
+    rules: Option<ReferenceRules>,
+    references: References,
+    /// The key of the block that each label stands in.
+    pub(super) labels: Rc<HashMap<String, String>>,
     pub(super) blocks: Blocks,
     #[cfg(feature = "math")]
     pub(super) formulas: Formulas,
@@ -116,10 +128,6 @@ fn many_links(blocks: &[Block], sum: &mut Sum) -> bool {
         Block::Table(table) => cells(table).any(|cell| sum.links(&cell.text)),
         _ => false,
     })
-}
-
-fn cells(table: &Table) -> impl Iterator<Item = &Inline> {
-    table.head.iter().chain(table.rows.iter().flatten())
 }
 
 /// Whether drawing one of the blocks would stop the application.
@@ -263,12 +271,55 @@ fn count(
     }
 }
 
+/// Reads a source that is within the limits.
+fn check(source: &str, limits: &DocumentLimits) -> Result<Rc<Vec<Block>>, ModelError> {
+    if source.len() > limits.document_bytes {
+        return Err(ModelError::LimitExceeded {
+            limit: "document_bytes",
+        });
+    }
+    let effort = ModelError::LimitExceeded {
+        limit: "paragraph_effort",
+    };
+    if slow_source(source) {
+        return Err(effort);
+    }
+    // Web addresses are searched while Rune parses, so they are measured without that search.
+    if source.len() > QUICK_BYTES {
+        let blocks = parse_with(source, dialect().autolink(false));
+        if crowded(&blocks) || many_links(&blocks, &mut Sum::default()) {
+            return Err(effort);
+        }
+    }
+    let blocks = parse_cached_with(source, dialect());
+    if deeper(&blocks, limits.markdown_nesting) {
+        return Err(ModelError::LimitExceeded {
+            limit: "markdown_nesting",
+        });
+    }
+    // Without the feature a diagram is drawn as code, which costs no layout.
+    if cfg!(feature = "diagrams") && diagram_above(&blocks, limits.diagram_bytes) {
+        return Err(ModelError::LimitExceeded {
+            limit: "diagram_bytes",
+        });
+    }
+    if slow(&blocks, &mut Sum::default()) || slow_together(&blocks) {
+        return Err(effort);
+    }
+    Ok(blocks)
+}
+
 impl DocumentState {
     /// The state of an empty document with the element key `key`.
     pub fn new(key: impl Into<String>) -> DocumentState {
         DocumentState {
             key: key.into(),
+            written: Arc::from(""),
             source: Arc::from(""),
+            limits: DocumentLimits::default(),
+            rules: None,
+            references: References::default(),
+            labels: Rc::default(),
             blocks: Blocks::default(),
             #[cfg(feature = "math")]
             formulas: Formulas::default(),
@@ -294,40 +345,26 @@ impl DocumentState {
         source: impl Into<String>,
         limits: &DocumentLimits,
     ) -> Result<(), ModelError> {
-        let source = source.into();
-        if source.len() > limits.document_bytes {
-            return Err(ModelError::LimitExceeded {
-                limit: "document_bytes",
-            });
-        }
-        let effort = ModelError::LimitExceeded {
-            limit: "paragraph_effort",
+        let written = source.into();
+        let mut blocks = check(&written, limits)?;
+        let drawn = self.rules.as_ref().and_then(|rules| resolve(&written, rules));
+        // Numbers and names make a document longer. One that is too much with them is shown as it is
+        // written.
+        let drawn = drawn.and_then(|drawn| {
+            let with = check(&drawn.source, limits).ok();
+            let with = with.filter(|with| with.len() == blocks.len())?;
+            blocks = with;
+            Some(drawn)
+        });
+        let written: Arc<str> = written.into();
+        let (source, references, labels) = match drawn {
+            Some(Drawn {
+                source,
+                references,
+                labels,
+            }) => (Arc::from(source), references, labels),
+            None => (Arc::clone(&written), References::default(), HashMap::new()),
         };
-        if slow_source(&source) {
-            return Err(effort);
-        }
-        // Web addresses are searched while Rune parses, so they are measured without that search.
-        if source.len() > QUICK_BYTES {
-            let blocks = parse_with(&source, dialect().autolink(false));
-            if crowded(&blocks) || many_links(&blocks, &mut Sum::default()) {
-                return Err(effort);
-            }
-        }
-        let blocks = parse_cached_with(&source, dialect());
-        if deeper(&blocks, limits.markdown_nesting) {
-            return Err(ModelError::LimitExceeded {
-                limit: "markdown_nesting",
-            });
-        }
-        // Without the feature a diagram is drawn as code, which costs no layout.
-        if cfg!(feature = "diagrams") && diagram_above(&blocks, limits.diagram_bytes) {
-            return Err(ModelError::LimitExceeded {
-                limit: "diagram_bytes",
-            });
-        }
-        if slow(&blocks, &mut Sum::default()) || slow_together(&blocks) {
-            return Err(effort);
-        }
         let headings = blocks
             .iter()
             .enumerate()
@@ -348,9 +385,43 @@ impl DocumentState {
         self.outline = outline;
         #[cfg(feature = "math")]
         self.formulas.set(&source, &blocks);
-        self.source = source.into();
+        self.source = source;
+        self.written = written;
+        self.limits = *limits;
+        self.references = references;
+        self.labels = Rc::new(labels);
         self.reread(false);
         Ok(())
+    }
+
+    /// Gives numbers to theorems, formulas, figures, tables and headings, and shows references to
+    /// them with the right word and number (`cross-references`). `None`, as at first, shows their
+    /// signs as they are written.
+    ///
+    /// ```
+    /// # use rune_kit_extended::model::references::ReferenceRules;
+    /// # use rune_kit_extended::view::document::{DocumentLimits, DocumentState};
+    /// # use rune_kit_extended::view::messages::ReferenceMessages;
+    /// let mut state = DocumentState::new("paper");
+    /// state.set_references(Some(ReferenceRules::new(ReferenceMessages::default().words())));
+    /// let source = "> [!theorem] Pythagoras {#thm:p}\n> In a right triangle ...\n\nSee @thm:p.";
+    /// state.set_source(source, &DocumentLimits::default())?;
+    /// assert_eq!(state.references().get("thm:p").unwrap().number, "1");
+    /// # Ok::<(), rune_kit_extended::model::base::ModelError>(())
+    /// ```
+    pub fn set_references(&mut self, rules: Option<ReferenceRules>) {
+        if self.rules == rules {
+            return;
+        }
+        self.rules = rules;
+        let (written, limits) = (Arc::clone(&self.written), self.limits);
+        // It was within the limits before, and stays as it is written if its numbers are too much.
+        let _ = self.set_source(&*written, &limits);
+    }
+
+    /// What has a label, with its number, and what the author should correct.
+    pub fn references(&self) -> &References {
+        &self.references
     }
 
     /// Reads the blocks again, then finds the matches, which leave out their text.
@@ -366,9 +437,9 @@ impl DocumentState {
         self.search();
     }
 
-    /// The Markdown text.
+    /// The Markdown text as it was set.
     pub fn source(&self) -> &str {
-        &self.source
+        &self.written
     }
 
     pub(super) fn shared_source(&self) -> Arc<str> {
@@ -647,7 +718,7 @@ mod tests {
             .set_source("# A title\n", &DocumentLimits::default())
             .unwrap();
         let (first, second) = (state.shared_source(), state.shared_source());
-        assert!(std::ptr::eq(first.as_ptr(), state.source().as_ptr()));
+        assert!(std::ptr::eq(first.as_ptr(), state.source().as_ptr()), "without references");
         assert!(std::sync::Arc::ptr_eq(&first, &second));
     }
 }

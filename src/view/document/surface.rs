@@ -162,9 +162,19 @@ impl<S: 'static> DocumentView<S> {
                 let image = images.as_ref().and_then(|resolve| resolve(source));
                 image.filter(|image| fits(image, limits))
             });
-        if let Some(emit) = self.emit {
+        let labels = Rc::clone(&state.labels);
+        if self.emit.is_some() || !labels.is_empty() {
+            let (emit, key) = (self.emit, state.key.clone());
             text = text.on_link_tx(move |s: &mut S, target, tx| {
-                if let Some(target) = LinkTarget::read(target, &schemes) {
+                let Some(target) = LinkTarget::read(target, &schemes) else {
+                    return;
+                };
+                if let LinkTarget::Anchor(label) = &target
+                    && let Some(block) = labels.get(label)
+                {
+                    tx.scroll_into_view_in(key.clone(), block.clone());
+                }
+                if let Some(emit) = &emit {
                     emit(s, DocumentEvent::Link(target), tx);
                 }
             });

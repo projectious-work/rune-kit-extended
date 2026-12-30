@@ -29,7 +29,7 @@ use rune_kit_extended::view::messages::{
     AssistantMessages, ChartMessages, CommentMessages, DateStyle, EditorMessages, ExportMessages,
     FileManagerMessages, GanttDetailMessages, GraphMessages, GridTexts, InputMessages, Locale,
     MapMessages, MathMessages, Messages, MobileMessages, NoticeMessages, OperationsMessages,
-    PortfolioMessages, PrintMessages, ScheduleMessages, SpecialMessages, SwimlaneMessages,
+    PortfolioMessages, PrintMessages, ReferenceMessages, ScheduleMessages, SpecialMessages, SwimlaneMessages,
     TourMessages, ViewerMessages, WorkbenchMessages, german, german_label,
 };
 use rune_kit_extended::view::stories::{Story, stories};
@@ -100,6 +100,7 @@ fn tables() -> Vec<Table> {
         FileManagerMessages
         ViewerMessages
         PrintMessages
+        ReferenceMessages
         GraphMessages
     }
 }

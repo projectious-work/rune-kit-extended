@@ -13,10 +13,12 @@ mod link;
 mod parts;
 #[cfg(feature = "assistant")]
 mod passage;
+mod references;
 mod state;
 #[cfg(feature = "stories")]
 mod story;
 mod surface;
+mod texts;
 
 #[cfg(feature = "embeds")]
 pub(in crate::view) use block_view::embed_height;
