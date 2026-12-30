@@ -20,8 +20,9 @@ between a step that opens it and the one that closes it.
   SHALL mean no more than spaces.
 - **ALG-011** Within a line, formulas, names, strong words, code and `\Return` SHALL be pieces of their own. Characters of `unseen` in
   `action-approval@v2` SHALL be shown by their code as `ACA-022` says.
-- **ALG-012** A text that cannot be read SHALL give one of the faults of `algorithm.fault` with the line that it is on. The error
-  SHALL name an unknown command.
+- **ALG-012** A text that cannot be read SHALL give one of the faults of `algorithm.fault` with the line on which the wrong
+  command, or the one that it is an argument of, begins; for a block that is wrong, the line of its step. The fault SHALL name an unknown
+  command, and the text of the error SHALL hold nothing of the algorithm.
 - **ALG-013** What exceeds a limit of `limits` SHALL be refused, except for formulas: those after `formulas_in_a_line` SHALL stay as they are
   written. No text within the limits SHALL hold the window for longer than the measure under "Quality".
 

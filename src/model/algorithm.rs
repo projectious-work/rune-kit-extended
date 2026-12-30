@@ -219,7 +219,7 @@ pub enum AlgorithmFault {
     TooLong,
     /// Blocks or braces lie deeper in each other than [`MOST_DEPTH`].
     TooDeep,
-    /// The command, with its backslash, is not known.
+    /// The command, with its backslash, is not known. A long name is cut.
     UnknownCommand(String),
     /// A brace or a dollar sign has no partner.
     MissingBrace,
@@ -231,9 +231,25 @@ pub enum AlgorithmFault {
     NotClosed(StepKind),
 }
 
+impl AlgorithmFault {
+    /// The reason for a log, which holds nothing of the text.
+    fn reason(&self) -> &'static str {
+        match self {
+            AlgorithmFault::Empty => "there is nothing in it",
+            AlgorithmFault::TooLong => "it is too long",
+            AlgorithmFault::TooDeep => "its parts lie too deep in each other",
+            AlgorithmFault::UnknownCommand(_) => "a command is not known",
+            AlgorithmFault::MissingBrace => "a brace or a dollar sign has no partner",
+            AlgorithmFault::MissingArgument => "a command stands without its argument",
+            AlgorithmFault::NotOpen(_) => "it closes a block that is not open",
+            AlgorithmFault::NotClosed(_) => "a block is not closed",
+        }
+    }
+}
+
 /// Why something is no algorithm, and where.
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
-#[error("line {line} of the algorithm: {fault:?}")]
+#[error("line {line} of the algorithm: {}", fault.reason())]
 pub struct AlgorithmError {
     line: usize,
     fault: AlgorithmFault,

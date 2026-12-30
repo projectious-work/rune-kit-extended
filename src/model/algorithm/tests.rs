@@ -91,7 +91,7 @@ fn alg010_the_older_notation_with_capital_letters_is_read() {
 fn alg011_text_within_a_line_keeps_its_parts() {
     for (text, expected) in [
         (r"\textbf{stop}  if\ \emph{done}", "*stop* if *done*"),
-        (r"\texttt{x\_1} --- \textsc{Run}", "`x_1` –- @Run"),
+        (r"\texttt{x\_1} --- \textsc{Run}", "`x_1` — @Run"),
         (r"``a'' costs \$5~now\ldots", "“a” costs $5\u{a0}now…"),
         (r"{\(a\)} and $\{b\}$", r"<a> and <\{b\}>"),
         (r"\Call{F}{\Call{G}{x}, $y$}", "@F(@G(x), <y>)"),
@@ -132,6 +132,36 @@ fn alg012_what_is_wrong_is_told_with_its_line() {
     ] {
         assert_eq!(fault(text), (line, expected), "{text}");
     }
+}
+
+#[test]
+fn alg012_a_mistake_is_told_where_it_stands() {
+    for (text, line) in [
+        ("\\State a\n\\caption{\\bad}", 2),
+        ("\\If{$a$}\n\n\n  text \\bad\n\\EndIf", 4),
+        ("\\State a\n b\n c \\bad", 3),
+        ("\\State a\n b {c \\bad}", 2),
+        ("\\State a\n\n\\Comment{\\bad}", 3),
+        ("\\State a\n \\textbf b", 2),
+        ("\\If{$a$}\n\n text\n\\EndFor", 4),
+    ] {
+        let error = Algorithm::parse(text).unwrap_err();
+        assert_eq!(error.line(), line, "{text}");
+    }
+    let secret = format!("\\State \\{}", "secret".repeat(50));
+    let error = Algorithm::parse(&secret).unwrap_err();
+    assert_eq!(
+        error.to_string(),
+        "line 1 of the algorithm: a command is not known"
+    );
+    let AlgorithmFault::UnknownCommand(name) = error.fault() else {
+        panic!("{error}");
+    };
+    assert_eq!(name.chars().count(), 42);
+    let read = Algorithm::parse("\\caption[short]{A long one}\\State a---b--c").unwrap();
+    assert_eq!(read.title(), [AlgorithmPiece::Words("A long one".into())]);
+    let words = [AlgorithmPiece::Words("a—b–c".into())];
+    assert_eq!(read.lines()[0].text(), words);
 }
 
 #[test]

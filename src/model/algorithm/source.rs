@@ -1,7 +1,7 @@
 //! The statements of a text in the notation of LaTeX's `algpseudocode`, which also takes that of the
 //! older `algorithmic` with its capital letters.
 
-use super::inline::{argument, command, formula, group};
+use super::inline::{argument, check, command, formula, group, pieces, unknown};
 use super::{AlgorithmError, AlgorithmFault, MOST_LINES, Step, StepKind, at};
 
 /// A text as steps, each with the line that it begins on.
@@ -110,7 +110,8 @@ impl<'a> Reader<'a> {
             if words.trim().is_empty() {
                 return;
             }
-            let line = self.line(rest);
+            // The empty lines before it do not belong to it.
+            let line = self.line(rest.trim_start());
             let step = Step::new(StepKind::State, "");
             self.out.steps.push((line, step));
         }
@@ -150,8 +151,7 @@ impl<'a> Reader<'a> {
                 match what.trim_end_matches('*') {
                     "algorithm" | "algorithmic" => {}
                     other => {
-                        let whole = format!("\\{name}{{{other}}}");
-                        return Err(AlgorithmFault::UnknownCommand(whole));
+                        return Err(unknown(&format!("{name}{{{other}}}")));
                     }
                 }
                 Ok(if name == "begin" {
@@ -161,13 +161,16 @@ impl<'a> Reader<'a> {
                 })
             }
             "caption" => {
-                let (title, next) = argument(after)?;
+                let (title, next) = argument(past_choice(after))?;
+                // Read here too, so that a mistake is told with this line.
+                pieces(title)?;
                 title.clone_into(&mut self.out.title);
                 Ok(next)
             }
             "centering" => Ok(after),
             "Comment" | "COMMENT" => {
                 let (comment, next) = argument(after)?;
+                pieces(comment)?;
                 if self.out.steps.is_empty() {
                     let line = self.line(rest);
                     self.out.steps.push((line, Step::new(StepKind::Note, "")));
@@ -202,6 +205,7 @@ impl<'a> Reader<'a> {
             "label" => Ok(argument(after)?.1),
             // A command of the text. What it applies to follows as text, in its braces.
             _ => {
+                check(rest)?;
                 self.words(rest, &rest[..=name.len()]);
                 Ok(after)
             }
@@ -226,7 +230,10 @@ pub(super) fn read(text: &str) -> Result<Read, AlgorithmError> {
         let line = reader.line(here);
         let next = match here.as_bytes()[0] {
             b'\\' if !here.starts_with("\\(") => reader.command(here),
-            b'{' => group(here).map(|end| &here[end..]),
+            b'{' => group(here).and_then(|end| {
+                pieces(&here[..end])?;
+                Ok(&here[end..])
+            }),
             b'}' => Err(AlgorithmFault::MissingBrace),
             _ => formula(here).map(|(_, next)| next),
         };

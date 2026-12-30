@@ -133,6 +133,28 @@ pub(super) fn formula(rest: &str) -> Result<(&str, &str), AlgorithmFault> {
     Ok((&inner[..end], after))
 }
 
+/// The most letters of a command that a fault names.
+const NAME: usize = 40;
+
+/// The fault for a command, whose name may be as long as the text.
+pub(super) fn unknown(name: &str) -> AlgorithmFault {
+    let mut shown: String = name.chars().take(NAME).collect();
+    if shown.len() < name.len() {
+        shown.push('…');
+    }
+    AlgorithmFault::UnknownCommand(format!("\\{shown}"))
+}
+
+/// What is wrong with the command at the start of `rest` or with what it applies to.
+pub(super) fn check(rest: &str) -> Result<(), AlgorithmFault> {
+    let mut out = Out {
+        pieces: Vec::new(),
+        words: String::new(),
+        look: Look::Words,
+    };
+    escape(rest, &mut out, 0).map(|_| ())
+}
+
 /// Reads the text of a line.
 pub(super) fn pieces(text: &str) -> Result<Vec<AlgorithmPiece>, AlgorithmFault> {
     let mut out = Out {
@@ -192,6 +214,11 @@ fn read(text: &str, out: &mut Out, depth: usize) -> Result<(), AlgorithmFault> {
             '\'' if after.starts_with('\'') => {
                 out.words.push('”');
                 rest = &after[1..];
+                continue;
+            }
+            '-' if after.starts_with("--") => {
+                out.words.push('—');
+                rest = &after[2..];
                 continue;
             }
             '-' if after.starts_with('-') => {
@@ -261,7 +288,7 @@ fn escape<'a>(rest: &'a str, out: &mut Out, depth: usize) -> Result<&'a str, Alg
         "textbf" | "emph" | "textit" => Look::Strong,
         "textsc" | "textproc" => Look::Name,
         "texttt" => Look::Code,
-        _ => return Err(AlgorithmFault::UnknownCommand(format!("\\{name}"))),
+        _ => return Err(unknown(name)),
     };
     let (inner, next) = argument(after)?;
     within(inner, look, out, depth)?;
