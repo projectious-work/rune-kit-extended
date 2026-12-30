@@ -21,6 +21,8 @@
 
 | Requirements | Method | Proof |
 |---|---|---|
+| `NWL-030` | test | `nwl_030_nodes_stay_large_enough_to_see` in `src/view/graph/dots.rs` |
+| `NWL-030` | demonstration | The pictures `network-rings` (40 percent) and `network-selected` of `tests/graph_components/networks.rs` |
 | `NWL-010` to `NWL-016` | test | Model tests with the same names; `tests/hostile_graphs.rs` |
 | `NWL-020` to `NWL-028` | test | `tests/graph_components/networks.rs` |
 | `NWL-029` | demonstration | The page `networks` of the gallery, pictures in light, dark and narrow |

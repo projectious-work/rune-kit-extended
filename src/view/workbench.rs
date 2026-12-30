@@ -21,6 +21,7 @@ mod state;
 mod stored;
 #[cfg(feature = "stories")]
 mod story;
+mod tabs;
 
 #[cfg(feature = "stories")]
 pub(in crate::view) use docking::story_docking;

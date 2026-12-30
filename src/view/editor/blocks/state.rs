@@ -6,14 +6,15 @@ use std::fmt;
 use rune::{TextEdit, Tx};
 
 use super::super::foot::Saving;
+use super::super::places::{Marks, key as place_key};
 use super::choice::{Choice, MentionChoice};
 use super::field::{Field, field_of, text_of};
 use super::read::read_blocks;
 use crate::model::base::effort::slow_code;
-use crate::model::base::{Applied, Loadable, ModelError, RequestId};
+use crate::model::base::{Applied, Id, Loadable, ModelError, RequestId};
 use crate::model::editor::{
     BlockDocument, BlockHistory, BlockId, BlockKind, BlockLimits, BlockPlace, RichText, TextChange,
-    TextCounts, count_text,
+    TextCounts, TextPlace, count_text,
 };
 
 /// The menu that is open.
@@ -60,6 +61,7 @@ pub struct BlockEditorState {
     next: u64,
     /// Rises when blocks come, go or move.
     pub(super) version: u64,
+    pub(super) marks: Marks<BlockDocument>,
 }
 
 impl fmt::Debug for BlockEditorState {
@@ -140,6 +142,7 @@ impl BlockEditorState {
             image: None,
             next: 0,
             version: 0,
+            marks: Marks::default(),
         };
         state.sync();
         state
@@ -169,6 +172,10 @@ impl BlockEditorState {
         self.asked = None;
         self.image = None;
         self.version += 1;
+        if !self.marks.places.is_empty() {
+            self.marks.places.seek_blocks(&self.document);
+            self.marks.known = Some(self.document.clone());
+        }
         self.refresh();
         self.sync();
         Ok(())
@@ -301,6 +308,59 @@ impl BlockEditorState {
             choice.active = 0;
         }
         Applied::Accepted
+    }
+
+    /// The selected words as a place for a comment; `None` without words.
+    pub fn selected_place(&self) -> Option<TextPlace> {
+        let field = self.active?;
+        let edit = self.fields.get(&field)?;
+        let (from, to) = edit.range();
+        let place = TextPlace::new(&edit.text, from..to)?;
+        Some(place.within(field.block, field.cell))
+    }
+
+    /// Marks the words of a place, for the comment `id`. The place moves along with its block.
+    /// Where the words are not there any more, it is looked for by its quote.
+    pub fn add_place(&mut self, id: Id, mut place: TextPlace) {
+        place.seek_blocks(&self.document);
+        self.marks.places.put(id, place);
+        self.marks.known = Some(self.document.clone());
+        self.version += 1;
+    }
+
+    /// Takes the mark of a comment away.
+    pub fn remove_place(&mut self, id: &Id) {
+        self.marks.places.remove(id);
+        if self.marks.places.is_empty() {
+            self.marks.known = None;
+        }
+        self.version += 1;
+    }
+
+    /// The places as they are now, such as to store them.
+    pub fn places(&self) -> Vec<(Id, TextPlace)> {
+        self.marks.places.fresh_blocks(&self.document)
+    }
+
+    /// Lets the words of a place stand out and scrolls to them; the focus and the caret stay where
+    /// they are. `false` if the words are gone.
+    pub fn show_place(&mut self, id: &Id, tx: &mut Tx) -> bool {
+        let place = self.marks.places.get(id).filter(|place| !place.is_lost());
+        let Some(block) = place.and_then(|place| place.block) else {
+            return false;
+        };
+        self.marks.active = Some(id.clone());
+        let mark = place_key(&self.key, id);
+        tx.scroll_center_highlight_in(self.scroll_key(), self.row_key(block), mark);
+        true
+    }
+
+    /// The caret moved; gives the place that it came to.
+    pub(super) fn reached(&mut self) -> Option<Id> {
+        let place = self.place()?;
+        let field = Some((place.block, place.cell));
+        let at = self.marks.places.at(field, place.at).cloned();
+        self.marks.reach(at)
     }
 
     /// Asks for names; gives the request and the one that it replaces.
@@ -602,6 +662,12 @@ impl BlockEditorState {
     /// Follows a change of the document.
     fn refresh(&mut self) {
         self.changed = self.saved != self.document;
+        if let Some(known) = &mut self.marks.known
+            && *known != self.document
+        {
+            self.marks.places.follow_blocks(known, &self.document);
+            known.clone_from(&self.document);
+        }
         if matches!(self.saving, Saving::Failed(_)) && !self.changed {
             self.saving = Saving::No;
         }

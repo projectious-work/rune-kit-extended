@@ -7,6 +7,7 @@ mod blocks;
 mod foot;
 mod icons;
 mod link;
+mod places;
 mod source;
 mod state;
 #[cfg(feature = "stories")]

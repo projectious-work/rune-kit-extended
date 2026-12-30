@@ -68,6 +68,7 @@ german_texts! {
         mentions_loading: "Suche läuft …",
         no_mention: "Nichts gefunden",
         caption: "Beschreibung des Bildes",
+        comment: "Kommentieren",
         image_choose: "Bild auswählen",
         image_missing: "Dieses Bild ist nicht verfügbar",
         link_open: "Öffnen",

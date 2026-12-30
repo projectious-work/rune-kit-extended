@@ -151,6 +151,8 @@ texts! {
     no_mention: "Nothing found",
     /// The field below a picture.
     caption: "Description of the image",
+    /// Begins a comment on the selected words.
+    comment: "Comment",
     /// The button in place of a picture that is not chosen.
     image_choose: "Choose an image",
     /// The host has no picture for the address.
