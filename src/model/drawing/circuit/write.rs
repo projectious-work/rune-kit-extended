@@ -6,7 +6,7 @@ use crate::model::drawing::{Anchor, Sketch, Stroke, Tone, Type, Weight};
 const OVER: char = '\u{305}';
 
 /// A name without the line over it, and whether it has one.
-pub(in crate::model::drawing) fn plain(name: &str) -> (String, bool) {
+fn plain(name: &str) -> (String, bool) {
     let without: String = name.chars().filter(|sign| *sign != OVER).collect();
     let over = without.len() < name.len();
     (without, over)
@@ -36,4 +36,29 @@ pub(in crate::model::drawing) fn write(
         );
     }
     rect
+}
+
+/// Joins what there is to say about a part.
+pub(in crate::model::drawing) fn said(parts: &[String]) -> String {
+    let there = parts.iter().filter(|part| !part.is_empty());
+    there.map(String::as_str).collect::<Vec<_>>().join("; ")
+}
+
+/// Names without the later ones that are the same.
+pub(in crate::model::drawing) fn listed(names: impl IntoIterator<Item = String>) -> String {
+    let mut all: Vec<String> = Vec::new();
+    for name in names {
+        if !all.contains(&name) {
+            all.push(name);
+        }
+    }
+    all.join(", ")
+}
+
+/// A name as it is read out: one with a line over it is "not" that name.
+pub(in crate::model::drawing) fn spoken(pen: &Sketch<'_>, name: &str) -> String {
+    match plain(name) {
+        (name, true) => pen.words("not {name}", &[("name", &name)]),
+        (name, false) => name,
+    }
 }

@@ -6,7 +6,7 @@ use super::{
 };
 use crate::model::base::{Id, ModelError};
 use crate::model::drawing::tests::{measure, number};
-use crate::model::drawing::{CircuitWords, Drawing, Mark, Picture, Sketch, Spacing};
+use crate::model::drawing::{Drawing, Mark, Picture, Sketch, Spacing};
 
 fn next(seed: &mut u64) -> usize {
     *seed = seed
@@ -336,17 +336,17 @@ fn cir030_every_part_is_named_with_its_kind_value_and_sources() {
         part.map(|part| (part.name.clone(), part.detail.clone()))
             .expect("the part")
     };
-    assert_eq!(told("a", &drawing).1, "Input, value 1");
+    assert_eq!(told("a", &drawing).1, "Input; value 1");
     let (name, detail) = told("x2", &drawing);
     assert_eq!(
         (name.as_str(), detail.as_str()),
-        ("XOR gate", "value 0, takes XOR gate, C")
+        ("XOR gate", "value 0; takes XOR gate, C")
     );
-    let german = drawn(&latch().words(CircuitWords::german()));
-    let (name, detail) = told("not", &german);
-    assert_eq!(name, "Q");
-    assert_eq!(detail, "Ausgang, Wert nicht bekannt, nimmt NOR-Gatter");
+    let latch = drawn(&latch());
+    let (name, detail) = told("not", &latch);
+    assert_eq!(name, "not Q");
+    assert_eq!(detail, "Output; value not known; takes NOR gate");
     // The line over a negated name is drawn, not written.
     let over = |mark: &Mark| matches!(mark, Mark::Text { words, .. } if words.contains('\u{305}'));
-    assert!(!german.marks().iter().any(over));
+    assert!(!latch.marks().iter().any(over));
 }

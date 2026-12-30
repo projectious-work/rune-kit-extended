@@ -3,6 +3,8 @@
 //! `Locale` holds the conventions of the host's locale; more of them come with the features that
 //! use them.
 
+#[cfg(feature = "drawings")]
+mod drawing;
 #[cfg(feature = "node-editor")]
 mod graph;
 
@@ -48,6 +50,8 @@ mod charts;
 
 #[cfg(feature = "charts-core")]
 pub use charts::ChartMessages;
+#[cfg(feature = "drawings")]
+pub use drawing::DrawingMessages;
 #[cfg(feature = "node-editor")]
 pub use graph::GraphMessages;
 

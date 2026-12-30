@@ -98,6 +98,11 @@ pub fn too_close<S: 'static>(
             }
             let gap = beside.max(below);
             let (left, right) = (name(a), name(b));
+            // The names of the columns are the head of the list of files below them.
+            let head = |k: &str| k.find("/order/").map(|at| format!("{}/list", &k[..at]));
+            if head(&left).is_some_and(|list| list == right) {
+                continue;
+            }
             let list = family(&left).is_some() && family(&left) == family(&right);
             // The outline of a document is a list of links.
             let list = list || [&left, &right].iter().all(|k| k.contains("/outline/"));

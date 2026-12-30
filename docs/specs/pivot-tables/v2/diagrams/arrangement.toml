@@ -1,0 +1,52 @@
+[[node]]
+id = "layout"
+name = "Arrangement"
+type = "version number"
+column = 1
+row = 0
+role = "main"
+new = true
+source = "PVT-034"
+
+[[node]]
+id = "fields"
+name = "Fields"
+type = "rows and columns"
+text = "name of the column, order"
+column = 0
+row = 0
+new = true
+source = "PVT-002"
+
+[[node]]
+id = "measures"
+name = "Values"
+text = "name of the column, way of totalling"
+column = 1
+row = 1
+new = true
+source = "PVT-002"
+
+[[node]]
+id = "filters"
+name = "Filters"
+text = "name of the column, compared values"
+column = 2
+row = 0
+new = true
+source = "PVT-003"
+
+[[link]]
+from = "layout"
+to = "fields"
+text = "0 to 16"
+
+[[link]]
+from = "layout"
+to = "measures"
+text = "0 to 16"
+
+[[link]]
+from = "layout"
+to = "filters"
+text = "0 or more"

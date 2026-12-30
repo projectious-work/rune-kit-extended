@@ -1,8 +1,8 @@
 //! Circuit diagrams: wires, joints, names and symbols.
 
 use super::{
-    Circuit, CircuitPart, CircuitWords, DeviceKind, FARTHEST_GRID_POINT, MOST_CIRCUIT_PARTS,
-    MOST_CIRCUIT_POINTS, PartKind, Turn,
+    Circuit, CircuitPart, DeviceKind, FARTHEST_GRID_POINT, MOST_CIRCUIT_PARTS, MOST_CIRCUIT_POINTS,
+    PartKind, Turn,
 };
 use crate::model::base::{Id, ModelError};
 use crate::model::drawing::tests::{measure, number};
@@ -210,10 +210,9 @@ fn cir046_parts_are_named_with_kind_value_and_neighbors() {
     assert_eq!(part.name, "R1");
     assert_eq!(
         part.detail,
-        "Resistor, 10 kΩ, connected to Voltage source, R2, Ground"
+        "Resistor; 10 kΩ; connected to Voltage source, R2, Ground"
     );
-    let german = drawn(&divider().words(CircuitWords::german()));
-    assert_eq!(german.parts()[0].name, "Spannungsquelle");
-    assert_eq!(german.parts()[0].detail, "verbunden mit R1, R2, Masse");
-    assert_eq!(divider().summary(), "4 parts");
+    assert_eq!(drawing.parts()[0].name, "Voltage source");
+    assert_eq!(drawing.parts()[0].detail, "connected to R1, R2, Ground");
+    assert_eq!(drawing.summary(), "4 parts");
 }

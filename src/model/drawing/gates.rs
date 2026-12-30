@@ -6,7 +6,6 @@
 
 use std::collections::BTreeMap;
 
-use super::CircuitWords;
 use crate::model::base::{Id, ModelError};
 
 mod arrange;
@@ -315,7 +314,6 @@ pub struct Logic {
     links: Vec<Vec<usize>>,
     values: Vec<Option<bool>>,
     norm: Norm,
-    words: CircuitWords,
 }
 
 impl Logic {
@@ -371,7 +369,6 @@ impl Logic {
             source,
             links,
             norm: Norm::default(),
-            words: CircuitWords::default(),
         };
         logic.settle();
         Ok(logic)
@@ -392,13 +389,6 @@ impl Logic {
     /// How the gates look now.
     pub fn current_norm(&self) -> Norm {
         self.norm
-    }
-
-    /// The words for assistive technology and for a selected part.
-    #[must_use]
-    pub fn words(mut self, words: CircuitWords) -> Logic {
-        self.words = words;
-        self
     }
 
     /// Its parts, in the host's order.

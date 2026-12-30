@@ -1,9 +1,8 @@
 //! How a circuit diagram looks: symbols, wires, joints and the texts beside them.
 
 use super::symbols::Symbol;
-use super::words::{named, said};
-use super::write::{plain, width, write};
-use super::{Circuit, CircuitPart, CircuitWords, DeviceKind, GridPoint, PartKind, Shape, turned};
+use super::write::{listed, said, spoken, width, write};
+use super::{Circuit, CircuitPart, DeviceKind, GridPoint, PartKind, Shape, turned};
 use crate::model::drawing::{Anchor, Area, Picture, Sketch, Stroke, Tip, Tone, Type, Weight};
 
 /// The length of a step of the grid.
@@ -13,45 +12,45 @@ fn place(point: GridPoint) -> [f32; 2] {
     point.map(|steps| steps as f32 * STEP)
 }
 
-fn part_word(words: &CircuitWords, kind: PartKind) -> &str {
+fn part_word(kind: PartKind) -> &'static str {
     match kind {
-        PartKind::Resistor => &words.resistor,
-        PartKind::Fuse => &words.fuse,
-        PartKind::Capacitor => &words.capacitor,
-        PartKind::PolarizedCapacitor => &words.polarized_capacitor,
-        PartKind::Inductor => &words.inductor,
-        PartKind::Crystal => &words.crystal,
-        PartKind::Diode => &words.diode,
-        PartKind::Zener => &words.zener,
-        PartKind::Led => &words.led,
-        PartKind::Photodiode => &words.photodiode,
-        PartKind::VoltageSource => &words.voltage_source,
-        PartKind::CurrentSource => &words.current_source,
-        PartKind::AcSource => &words.ac_source,
-        PartKind::Battery => &words.battery,
-        PartKind::Lamp => &words.lamp,
-        PartKind::Motor => &words.motor,
-        PartKind::Generator => &words.generator,
-        PartKind::Voltmeter => &words.voltmeter,
-        PartKind::Ammeter => &words.ammeter,
-        PartKind::Ohmmeter => &words.ohmmeter,
-        PartKind::OpenSwitch => &words.open_switch,
-        PartKind::ClosedSwitch => &words.closed_switch,
-        PartKind::PushButton => &words.push_button,
+        PartKind::Resistor => "Resistor",
+        PartKind::Fuse => "Fuse",
+        PartKind::Capacitor => "Capacitor",
+        PartKind::PolarizedCapacitor => "Polarized capacitor",
+        PartKind::Inductor => "Inductor",
+        PartKind::Crystal => "Crystal",
+        PartKind::Diode => "Diode",
+        PartKind::Zener => "Zener diode",
+        PartKind::Led => "Light-emitting diode",
+        PartKind::Photodiode => "Photodiode",
+        PartKind::VoltageSource => "Voltage source",
+        PartKind::CurrentSource => "Current source",
+        PartKind::AcSource => "AC source",
+        PartKind::Battery => "Battery",
+        PartKind::Lamp => "Lamp",
+        PartKind::Motor => "Motor",
+        PartKind::Generator => "Generator",
+        PartKind::Voltmeter => "Voltmeter",
+        PartKind::Ammeter => "Ammeter",
+        PartKind::Ohmmeter => "Ohmmeter",
+        PartKind::OpenSwitch => "Open switch",
+        PartKind::ClosedSwitch => "Closed switch",
+        PartKind::PushButton => "Push button",
     }
 }
 
-fn device_word(words: &CircuitWords, kind: DeviceKind) -> &str {
+fn device_word(kind: DeviceKind) -> &'static str {
     match kind {
-        DeviceKind::Ground => &words.ground,
-        DeviceKind::Supply => &words.supply,
-        DeviceKind::Terminal => &words.terminal,
-        DeviceKind::Npn => &words.npn,
-        DeviceKind::Pnp => &words.pnp,
-        DeviceKind::Nmos => &words.nmos,
-        DeviceKind::Pmos => &words.pmos,
-        DeviceKind::OpAmp => &words.op_amp,
-        DeviceKind::Transformer => &words.transformer,
+        DeviceKind::Ground => "Ground",
+        DeviceKind::Supply => "Supply",
+        DeviceKind::Terminal => "Terminal",
+        DeviceKind::Npn => "NPN transistor",
+        DeviceKind::Pnp => "PNP transistor",
+        DeviceKind::Nmos => "N-channel MOSFET",
+        DeviceKind::Pmos => "P-channel MOSFET",
+        DeviceKind::OpAmp => "Operational amplifier",
+        DeviceKind::Transformer => "Transformer",
     }
 }
 
@@ -226,47 +225,38 @@ impl CircuitPart {
 }
 
 impl Circuit {
-    fn detail(&self, at: usize) -> String {
-        let (part, words) = (&self.parts[at], &self.words);
-        let kind = match part.shape {
-            Shape::Between(kind, ..) => part_word(words, kind),
-            Shape::At(kind, ..) => device_word(words, kind),
-        };
-        let own = !plain(&part.name).0.is_empty();
-        let mut names: Vec<String> = Vec::new();
-        for other in self.joined(at) {
-            let name = self.name(other);
-            if !names.contains(&name) {
-                names.push(name);
-            }
+    fn kind(&self, at: usize) -> &'static str {
+        match self.parts[at].shape {
+            Shape::Between(kind, ..) => part_word(kind),
+            Shape::At(kind, ..) => device_word(kind),
         }
-        let connected = if names.is_empty() {
-            String::new()
-        } else {
-            words.connected.replace("{names}", &names.join(", "))
-        };
-        let adjustable = if part.adjustable {
-            words.adjustable.as_str()
-        } else {
-            ""
-        };
-        said(&[
-            if own { kind.to_owned() } else { String::new() },
-            adjustable.to_owned(),
-            plain(&part.value).0,
-            plain(&part.current).0,
-            plain(&part.voltage).0,
-            connected,
-        ])
     }
 
-    fn name(&self, at: usize) -> String {
+    /// The name that is read out: its own one, else what it is.
+    fn name(&self, at: usize, pen: &Sketch<'_>) -> String {
+        match self.parts[at].name.as_str() {
+            "" => pen.words(self.kind(at), &[]),
+            name => spoken(pen, name),
+        }
+    }
+
+    fn detail(&self, at: usize, pen: &Sketch<'_>) -> String {
         let part = &self.parts[at];
-        let kind = match part.shape {
-            Shape::Between(kind, ..) => part_word(&self.words, kind),
-            Shape::At(kind, ..) => device_word(&self.words, kind),
-        };
-        named(&part.name, kind)
+        let mut told = Vec::new();
+        if !part.name.is_empty() {
+            told.push(pen.words(self.kind(at), &[]));
+        }
+        if part.adjustable {
+            told.push(pen.words("adjustable", &[]));
+        }
+        for text in [&part.value, &part.current, &part.voltage] {
+            told.push(spoken(pen, text));
+        }
+        let names = listed(self.joined(at).map(|other| self.name(other, pen)));
+        if !names.is_empty() {
+            told.push(pen.words("connected to {names}", &[("names", &names)]));
+        }
+        said(&told)
     }
 }
 
@@ -307,16 +297,14 @@ impl Picture for Circuit {
                     part.draw_at(&mut symbol, kind)
                 }
             };
-            pen.part(&part.id, self.name(at), self.detail(at), area);
+            let (name, detail) = (self.name(at, pen), self.detail(at, pen));
+            pen.part(&part.id, name, detail, area);
         }
         for joint in &self.joints {
             let [x, y] = place(*joint);
             pen.line([[x - 0.1, y], [x, y]], wire.tip(Tip::Dot));
         }
-    }
-
-    fn summary(&self) -> String {
         let count = self.parts.len().to_string();
-        self.words.parts.replace("{count}", &count)
+        pen.summarize(pen.words("{count} parts", &[("count", &count)]));
     }
 }

@@ -2,30 +2,28 @@
 
 use super::arrange::{BUBBLE, Measured, OR_BACK, places};
 use super::{GateKind, Logic, LogicKind, LogicPart, Norm};
-use crate::model::drawing::circuit::words::{named, said};
-use crate::model::drawing::circuit::write::{plain, width, write};
+use crate::model::drawing::circuit::write::{listed, said, spoken, width, write};
 use crate::model::drawing::{
-    Anchor, Area, CircuitWords, Paint, Picture, Sketch, Stroke, Tip, Tone, Type, Weight, arc,
-    bezier,
+    Anchor, Area, Paint, Picture, Sketch, Stroke, Tip, Tone, Type, Weight, arc, bezier,
 };
 
 /// The corners of a block.
 const ROUND: f32 = 2.0;
 
-fn word(words: &CircuitWords, kind: LogicKind) -> &str {
+fn word(kind: LogicKind) -> &'static str {
     match kind {
-        LogicKind::Input => &words.input,
-        LogicKind::Output => &words.output,
-        LogicKind::Block => &words.block,
+        LogicKind::Input => "Input",
+        LogicKind::Output => "Output",
+        LogicKind::Block => "Block",
         LogicKind::Gate(kind) => match kind {
-            GateKind::And => &words.and,
-            GateKind::Nand => &words.nand,
-            GateKind::Or => &words.or,
-            GateKind::Nor => &words.nor,
-            GateKind::Xor => &words.xor,
-            GateKind::Xnor => &words.xnor,
-            GateKind::Not => &words.not,
-            GateKind::Buffer => &words.buffer,
+            GateKind::And => "AND gate",
+            GateKind::Nand => "NAND gate",
+            GateKind::Or => "OR gate",
+            GateKind::Nor => "NOR gate",
+            GateKind::Xor => "XOR gate",
+            GateKind::Xnor => "XNOR gate",
+            GateKind::Not => "NOT gate",
+            GateKind::Buffer => "Buffer",
         },
     }
 }
@@ -215,42 +213,40 @@ impl Logic {
         write(pen, [from, y], anchor, &part.name, Type::Label, Tone::Ink);
     }
 
-    /// What there is to say about a part besides its name.
-    fn detail(&self, at: usize) -> String {
-        let (part, words) = (&self.parts[at], &self.words);
-        let kind = word(words, part.kind);
-        let known = |value: Option<bool>| match value {
-            Some(value) => words.value.replace("{value}", digit(value)),
-            None => words.unknown.clone(),
-        };
-        let value = if part.kind == LogicKind::Block {
-            let outputs = part.output_names.iter().zip(&self.values[self.first[at]..]);
-            let known = outputs.filter_map(|(name, value)| {
-                Some(format!("{} = {}", plain(name).0, digit((*value)?)))
-            });
-            said(&known.collect::<Vec<_>>())
-        } else {
-            known(self.value(&part.id))
-        };
-        let mut sources: Vec<String> = Vec::new();
-        for signal in &self.links[at] {
-            let source = &self.parts[self.source[*signal]];
-            let name = named(&source.name, word(words, source.kind));
-            if !sources.contains(&name) {
-                sources.push(name);
-            }
+    /// The name that is read out: its own one, else what it is.
+    fn name(&self, at: usize, pen: &Sketch<'_>) -> String {
+        let part = &self.parts[at];
+        match part.name.as_str() {
+            "" => pen.words(word(part.kind), &[]),
+            name => spoken(pen, name),
         }
-        let takes = if sources.is_empty() {
-            String::new()
+    }
+
+    /// What there is to say about a part besides its name.
+    fn detail(&self, at: usize, pen: &Sketch<'_>) -> String {
+        let part = &self.parts[at];
+        let mut told = Vec::new();
+        if !part.name.is_empty() {
+            told.push(pen.words(word(part.kind), &[]));
+        }
+        if part.kind == LogicKind::Block {
+            let outputs = part.output_names.iter().zip(&self.values[self.first[at]..]);
+            let known = outputs.filter_map(|(name, value)| Some((name, (*value)?)));
+            told.extend(
+                known.map(|(name, value)| format!("{} = {}", spoken(pen, name), digit(value))),
+            );
         } else {
-            words.takes.replace("{names}", &sources.join(", "))
-        };
-        let kind = if plain(&part.name).0.is_empty() {
-            ""
-        } else {
-            kind
-        };
-        said(&[kind.to_owned(), value, takes])
+            told.push(match self.value(&part.id) {
+                Some(value) => pen.words("value {value}", &[("value", digit(value))]),
+                None => pen.words("value not known", &[]),
+            });
+        }
+        let sources = self.links[at].iter().map(|signal| self.source[*signal]);
+        let names = listed(sources.map(|source| self.name(source, pen)));
+        if !names.is_empty() {
+            told.push(pen.words("takes {names}", &[("names", &names)]));
+        }
+        said(&told)
     }
 }
 
@@ -296,15 +292,12 @@ impl Picture for Logic {
                     pen.circle(middle, BUBBLE / 2.0, paint_ring(None));
                 }
             }
-            let kind = word(&self.words, part.kind);
             let [w, h] = shape.size;
             let area = Area::Rect([place[0], place[1] - h / 2.0, w, h]);
-            pen.part(&part.id, named(&part.name, kind), self.detail(at), area);
+            let (name, detail) = (self.name(at, pen), self.detail(at, pen));
+            pen.part(&part.id, name, detail, area);
         }
-    }
-
-    fn summary(&self) -> String {
         let count = self.parts.len().to_string();
-        self.words.parts.replace("{count}", &count)
+        pen.summarize(pen.words("{count} parts", &[("count", &count)]));
     }
 }

@@ -16,10 +16,7 @@ mod nets;
 mod symbols;
 #[cfg(test)]
 mod tests;
-pub(super) mod words;
 pub(super) mod write;
-
-pub use words::CircuitWords;
 
 /// The most parts of a [`Circuit`].
 pub const MOST_CIRCUIT_PARTS: usize = 500;
@@ -338,7 +335,6 @@ pub struct Circuit {
     /// The number of the wire net at each terminal of each part.
     nets: Vec<Vec<usize>>,
     norm: Norm,
-    words: CircuitWords,
 }
 
 impl Circuit {
@@ -385,7 +381,6 @@ impl Circuit {
             joints,
             nets,
             norm: Norm::default(),
-            words: CircuitWords::default(),
         })
     }
 
@@ -404,13 +399,6 @@ impl Circuit {
     /// Whose symbols it uses now.
     pub fn current_norm(&self) -> Norm {
         self.norm
-    }
-
-    /// The words for assistive technology and for a selected part.
-    #[must_use]
-    pub fn words(mut self, words: CircuitWords) -> Circuit {
-        self.words = words;
-        self
     }
 
     /// Its parts, in the host's order.
