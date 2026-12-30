@@ -24,6 +24,9 @@ module:
     # Self-hosted, so that the site loads nothing from another host (params.selfHostAssets).
     - source: node_modules/mermaid/dist/mermaid.min.js
       target: static/vendor/mermaid/mermaid.min.js
+    # Part of mermaid.min.js; its license has to come with it (static/vendor/mermaid/NOTICE.txt).
+    - source: node_modules/elkjs/LICENSE.md
+      target: static/vendor/mermaid/elkjs-LICENSE.txt
     # The browser gallery and what it was built from (scripts/docs-gallery.sh). Without them, the site says so.
     - source: gallery-build/app
       target: static/gallery/app

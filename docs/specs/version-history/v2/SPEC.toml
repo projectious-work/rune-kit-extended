@@ -1,0 +1,45 @@
+slug = "version-history"
+kind = "feature"
+version = 2
+status = "frozen"
+supersedes = "version-history@v1"
+basis = ["rune-kit-extended-architecture@v6"]
+roadmap = ["F-64"]
+
+[answers]
+figures = false
+options = false
+plan = false
+concept = true
+incident = false
+running = true
+architecture = "The version history is one more component inside the library."
+module = "It stands in the existing modules for forms and for patterns."
+network = "The library opens no connection."
+data = "Nothing is stored; all versions stay with the host."
+process = true
+messages = "Only the host and the component talk to each other."
+code = false
+breaking = true
+costs = false
+
+[[view]]
+kind = "screen"
+title = "A document compared line by line"
+caption = "The list of versions beside the comparison, with the button that restores the chosen version."
+alt = "Three versions with time and author. The second one is chosen. At its right stand the lines of both texts: removed lines are red with their number on the left, new lines green with their number on the right, and the changed words are marked."
+file = "design/text.png"
+
+[[view]]
+kind = "screen"
+title = "A record compared field by field"
+caption = "Only the fields that differ show; a button shows the others."
+alt = "A table with the columns Field, This version and Present version. Date is changed from 12 May to 19 May, Room is only in this version, Owner only in the present version, without a value."
+file = "design/record.png"
+
+[[view]]
+kind = "flow"
+title = "How a version is restored"
+caption = "The history asks the user, the application restores."
+alt = "The user presses Restore this version and is asked. Cancel changes nothing. After Restore the application keeps the present version and restores the chosen one, or says why it did not."
+file = "diagrams/restore.toml"

@@ -3,15 +3,14 @@
 use std::rc::Rc;
 
 use rune::{El, Image, ScrollSpec, Tx, col};
-use rune_kit::{Highlight, Kit, Markdown, MarkdownRenderers, MissingImage};
+use rune_kit::{Highlight, Kit, Markdown, MarkdownRenderers, MarkdownStyle, MissingImage};
 
 use super::block_view::{BlockViews, Report, renderers};
 use super::link::{LINK_SCHEMES, LinkTarget};
 use super::state::{DocumentLimits, DocumentState, dialect};
 use crate::model::base::Loadable;
 use crate::view::patterns::{StatePanel, loadable};
-use crate::view::tokens::DocumentTokens;
-use crate::view::tokens::measures;
+use crate::view::tokens::{DocumentTokens, measures, text_roles};
 
 /// What the user did in a document.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -150,6 +149,7 @@ impl<S: 'static> DocumentView<S> {
         let (images, limits) = (self.images, self.limits);
         let mut text = Markdown::from_shared(state.shared_source())
             .key(format!("{}/text", state.key))
+            .style(style(kit))
             .dialect(dialect())
             .highlights(marks)
             .windowed(true)
@@ -187,6 +187,18 @@ impl<S: 'static> DocumentView<S> {
                     .child(text),
             )
     }
+}
+
+/// How a document looks: the headings in the letters and sizes of the layer, one step below those of
+/// a page, because a document stands inside one.
+fn style(kit: &Kit) -> MarkdownStyle {
+    let roles = text_roles(kit);
+    [roles.h2, roles.h3, roles.h4, roles.h5]
+        .into_iter()
+        .zip(1..)
+        .fold(MarkdownStyle::from_kit(kit), |style, (role, level)| {
+            style.heading_font(level, roles.style(role))
+        })
 }
 
 #[cfg(test)]

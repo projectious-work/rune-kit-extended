@@ -449,7 +449,7 @@ impl<S: 'static> Cards<S> {
         }
         let (link, own) = (self.link.clone(), work.clone());
         let send = Button::new(form.send.clone())
-            .variant(ButtonVariant::Submit)
+            .variant(ButtonVariant::Contrast)
             .control_size(ControlSize::Small)
             .press_on_return(true)
             .disabled(edit.text.trim().is_empty() || long || state.waiting.is_some())
