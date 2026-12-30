@@ -25,8 +25,8 @@ fn bow(at: [f32; 2], half: [f32; 2], from: f32, to: f32) -> Line {
         .collect()
 }
 
-/// The strokes of a letter in a square, from its upper left corner.
-fn strokes(letter: char) -> Vec<Line> {
+/// The strokes of a letter with a bow; none for another one.
+fn bowed(letter: char) -> Option<Vec<Line>> {
     let whole = HIGH - LOW;
     let line = |points: &[[f32; 2]]| points.to_vec();
     let stem = line(&[[LOW, LOW], [LOW, HIGH]]);
@@ -44,13 +44,46 @@ fn strokes(letter: char) -> Vec<Line> {
         belly.push([LOW, bottom]);
         belly
     };
+    Some(match letter {
+        'C' => vec![round(0.6, 3.4)],
+        'D' => vec![stem, belly(LOW, HIGH)],
+        'G' => {
+            let mut open = round(0.0, 3.4);
+            open.insert(0, [0.55, MIDDLE]);
+            vec![open]
+        }
+        'P' => vec![stem, belly(LOW, 0.58)],
+        'Q' => vec![round(0.0, 4.0), line(&[[0.62, 0.66], [HIGH, HIGH]])],
+        'R' => vec![
+            stem,
+            belly(LOW, 0.56),
+            line(&[[MIDDLE, 0.56], [HIGH, HIGH]]),
+        ],
+        'S' => {
+            let (high, wide) = (whole / 4.0, whole / 2.0);
+            let mut open = bow([MIDDLE, LOW + high], [wide, high], -0.35, -3.0);
+            open.extend(bow([MIDDLE, HIGH - high], [wide, high], -1.0, 1.65));
+            vec![open]
+        }
+        'U' => {
+            let mut open = vec![[LOW, LOW]];
+            open.extend(bow([MIDDLE, 0.58], [whole / 2.0, HIGH - 0.58], 2.0, 0.0));
+            open.push([HIGH, LOW]);
+            vec![open]
+        }
+        _ => return None,
+    })
+}
+
+/// The strokes of a letter in a square, from its upper left corner.
+fn strokes(letter: char) -> Vec<Line> {
+    let line = |points: &[[f32; 2]]| points.to_vec();
+    let stem = line(&[[LOW, LOW], [LOW, HIGH]]);
     match letter {
         'A' => vec![
             line(&[[LOW, HIGH], [MIDDLE, LOW], [HIGH, HIGH]]),
             line(&[[0.27, 0.66], [0.73, 0.66]]),
         ],
-        'C' => vec![round(0.6, 3.4)],
-        'D' => vec![stem, belly(LOW, HIGH)],
         'E' => vec![
             line(&[[HIGH, LOW], [LOW, LOW], [LOW, HIGH], [HIGH, HIGH]]),
             line(&[[LOW, MIDDLE], [0.8, MIDDLE]]),
@@ -59,11 +92,6 @@ fn strokes(letter: char) -> Vec<Line> {
             line(&[[HIGH, LOW], [LOW, LOW], [LOW, HIGH]]),
             line(&[[LOW, MIDDLE], [0.8, MIDDLE]]),
         ],
-        'G' => {
-            let mut open = round(0.0, 3.4);
-            open.insert(0, [0.55, MIDDLE]);
-            vec![open]
-        }
         'H' => vec![
             stem,
             line(&[[HIGH, LOW], [HIGH, HIGH]]),
@@ -88,29 +116,10 @@ fn strokes(letter: char) -> Vec<Line> {
             [HIGH, HIGH],
         ])],
         'N' => vec![line(&[[LOW, HIGH], [LOW, LOW], [HIGH, HIGH], [HIGH, LOW]])],
-        'P' => vec![stem, belly(LOW, 0.58)],
-        'Q' => vec![round(0.0, 4.0), line(&[[0.62, 0.66], [HIGH, HIGH]])],
-        'R' => vec![
-            stem,
-            belly(LOW, 0.56),
-            line(&[[MIDDLE, 0.56], [HIGH, HIGH]]),
-        ],
-        'S' => {
-            let (high, wide) = (whole / 4.0, whole / 2.0);
-            let mut open = bow([MIDDLE, LOW + high], [wide, high], -0.35, -3.0);
-            open.extend(bow([MIDDLE, HIGH - high], [wide, high], -1.0, 1.65));
-            vec![open]
-        }
         'T' => vec![
             line(&[[LOW, LOW], [HIGH, LOW]]),
             line(&[[MIDDLE, LOW], [MIDDLE, HIGH]]),
         ],
-        'U' => {
-            let mut open = vec![[LOW, LOW]];
-            open.extend(bow([MIDDLE, 0.58], [whole / 2.0, HIGH - 0.58], 2.0, 0.0));
-            open.push([HIGH, LOW]);
-            vec![open]
-        }
         'V' => vec![line(&[[LOW, LOW], [MIDDLE, HIGH], [HIGH, LOW]])],
         'W' => vec![line(&[
             [LOW, LOW],
@@ -137,7 +146,7 @@ fn strokes(letter: char) -> Vec<Line> {
 /// The triangles of a letter that fills the box `[left, top, width, height]`.
 pub(super) fn letter(letter: char, [left, top, wide, high]: [f32; 4]) -> Vec<[f32; 2]> {
     let mut corners = Vec::new();
-    for line in strokes(letter) {
+    for line in bowed(letter).unwrap_or_else(|| strokes(letter)) {
         for ends in line.windows(2) {
             let (from, to) = (ends[0], ends[1]);
             let long = (to[0] - from[0]).hypot(to[1] - from[1]).max(1e-6);
@@ -168,7 +177,7 @@ mod tests {
     use super::letter;
 
     #[test]
-    fn bio043_letters_fill_their_box() {
+    fn bio004_letters_fill_their_box() {
         for sign in "ACDEFGHIKLMNPQRSTUVWYX".chars() {
             let corners = letter(sign, [10.0, 20.0, 8.0, 40.0]);
             let edge = |i: usize, low: bool| {

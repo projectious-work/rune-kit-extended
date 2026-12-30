@@ -20,10 +20,10 @@ fn place(kit: &Kit, view: El) -> El {
 }
 
 /// Some lines of the globins of the human being, the horse and the sperm whale.
-const GLOBINS: &str = ">HBA human\nVLSPADKTNVKAAWGKVGA--HAGEYGAEALERMF\n\
-    >HBA horse\nVLSAADKTNVKAAWSKVGG--HAGEYGAEALERMF\n\
-    >HBB human\nHLTPEEKSAVTALWGKV----NVDEVGGEALGRLL\n\
-    >MYG whale\nVLSEGEWQLVLHVWAKVEA--DVAGHGQDILIRLF\n";
+const GLOBINS: &str = ">HBA_human\nVLSPADKTNVKAAWGKVGA--HAGEYGAEALERMF\n\
+    >HBA_horse\nVLSAADKTNVKAAWSKVGG--HAGEYGAEALERMF\n\
+    >HBB_human\nHLTPEEKSAVTALWGKV----NVDEVGGEALGRLL\n\
+    >MYG_whale\nVLSEGEWQLVLHVWAKVEA--DVAGHGQDILIRLF\n";
 
 pub(in crate::view) fn story_alignment(kit: &Kit) -> El {
     let Ok(globins) = Alignment::parse(GLOBINS) else {

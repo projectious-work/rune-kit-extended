@@ -16,7 +16,7 @@ german_texts! {
         logo: "Logo",
         consensus_row: "Konsensus",
         consensus: "Konsensus",
-        logo_scale: "Logo, 0 bis {most} Bit",
+        logo_scale: "Logo ({most} Bit)",
         alignment_summary: "{count} Sequenzen, {width} Spalten",
         alignment_residue: "{name}: {residue} {number}, Spalte {column}",
         alignment_gap: "{name}: Lücke, Spalte {column}",

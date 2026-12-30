@@ -24,7 +24,7 @@ fn bio001_reads_fasta_and_clustal_alike() {
 }
 
 #[test]
-fn bio002_refuses_what_is_no_alignment() {
+fn bio003_refuses_what_is_no_alignment() {
     let code = |text: &str| Alignment::parse(text).unwrap_err();
     assert_eq!(code(""), NotationError::Empty);
     assert_eq!(code(">a\n"), NotationError::Empty);
@@ -46,7 +46,7 @@ fn bio002_refuses_what_is_no_alignment() {
 }
 
 #[test]
-fn bio003_shades_what_agrees() {
+fn bio011_shades_what_agrees() {
     let all = globins();
     let shade = |row, column, by| all.shade(row, column, by, 0.5);
     assert_eq!(shade(0, 1, Shading::Identity), Shade::Invariant);
@@ -62,7 +62,7 @@ fn bio003_shades_what_agrees() {
 }
 
 #[test]
-fn bio004_numbers_residues_without_their_gaps() {
+fn bio003_numbers_residues_without_their_gaps() {
     let rows = vec![Sequence::new("a", "--AC-G").starts_at(10)];
     let all = Alignment::new(Molecule::Dna, rows).unwrap();
     let numbers: Vec<_> = (0..6).map(|c| all.number(0, c)).collect();
@@ -74,7 +74,7 @@ fn bio004_numbers_residues_without_their_gaps() {
 }
 
 #[test]
-fn bio005_a_logo_is_as_high_as_its_column_says() {
+fn bio004_a_logo_is_as_high_as_its_column_says() {
     let same: String = (0..200)
         .map(|n| format!(">{n}\nA{}\n", ["A", "C", "G", "T"][n % 4]))
         .collect();
@@ -95,7 +95,7 @@ fn bio005_a_logo_is_as_high_as_its_column_says() {
 }
 
 #[test]
-fn bio006_finds_a_motif_over_gaps_and_by_open_letters() {
+fn bio005_finds_a_motif_over_gaps_and_by_open_letters() {
     let all = Alignment::parse(">a\nGAT-TACA\n>b\nGACCTACA").unwrap();
     assert_eq!(all.find("tta", 9), [(0, 2..6)]);
     assert_eq!(all.find("GAY", 9), [(0, 0..3), (1, 0..3)]);
@@ -115,7 +115,7 @@ fn opsin() -> Membrane {
 }
 
 #[test]
-fn bio010_knows_the_side_of_each_residue() {
+fn bio006_knows_the_side_of_each_residue() {
     let protein = opsin();
     assert_eq!(protein.len(), 348);
     assert_eq!(protein.side(1), Some(Side::Outside));
@@ -127,7 +127,7 @@ fn bio010_knows_the_side_of_each_residue() {
 }
 
 #[test]
-fn bio011_refuses_crossings_that_do_not_fit() {
+fn bio006_refuses_crossings_that_do_not_fit() {
     let read = |topology: &str| Membrane::parse(&"A".repeat(60), topology).unwrap_err();
     assert_eq!(read(""), NotationError::Syntax { line: 1, column: 1 });
     assert_eq!(read("o5-20o"), NotationError::Syntax { line: 1, column: 6 });
@@ -172,7 +172,7 @@ fn tidy(protein: &Membrane) {
 }
 
 #[test]
-fn bio012_beads_never_cover_each_other() {
+fn bio013_beads_never_cover_each_other() {
     tidy(&opsin());
     for (count, topology) in [
         (1, "o"),
@@ -220,7 +220,7 @@ fn bio013_a_wheel_points_to_the_side_that_avoids_water() {
 }
 
 #[test]
-fn bio020_reads_names_lengths_supports_and_comments() {
+fn bio001_reads_names_lengths_supports_and_comments() {
     let text = "((A_a:0.1,'it''s [x]':2e-1)95[&&NHX:S=x]:0.3,\n (C,D)clade:1)root;";
     let tree = Phylogeny::parse(text).unwrap();
     let names: Vec<&str> = tree.taxa().iter().map(super::Taxon::name).collect();
@@ -238,7 +238,7 @@ fn bio020_reads_names_lengths_supports_and_comments() {
 }
 
 #[test]
-fn bio021_says_where_a_tree_is_wrong() {
+fn bio001_says_where_a_tree_is_wrong() {
     let at = |text: &str| match Phylogeny::parse(text).unwrap_err() {
         NotationError::Syntax { line, column } => (line, column),
         other => panic!("{other}"),
@@ -254,7 +254,7 @@ fn bio021_says_where_a_tree_is_wrong() {
 }
 
 #[test]
-fn bio022_deep_and_large_trees_need_no_deep_calls() {
+fn bio002_deep_and_large_trees_need_no_deep_calls() {
     let deep = format!("{}A{}", "(".repeat(19_000), ")".repeat(19_000));
     let tree = Phylogeny::parse(&deep).unwrap();
     let places = tree.places(Branches::Splits, &[]);
@@ -269,7 +269,7 @@ fn bio022_deep_and_large_trees_need_no_deep_calls() {
 }
 
 #[test]
-fn bio023_places_follow_the_lengths_or_the_splits() {
+fn bio014_places_follow_the_lengths_or_the_splits() {
     let tree = Phylogeny::parse("((A:1,B:3):1,C:2);").unwrap();
     let by = tree.places(Branches::Lengths, &[]);
     assert_eq!(by.rows(), [2, 3, 4]);
@@ -288,7 +288,7 @@ fn bio023_places_follow_the_lengths_or_the_splits() {
 }
 
 #[test]
-fn bio024_the_stair_has_the_small_branches_first() {
+fn bio014_the_stair_has_the_small_branches_first() {
     let tree = Phylogeny::parse("(((A,B),C),D);").unwrap().ladderized();
     assert_eq!(tree.to_newick(), "(D,(C,(A,B)));");
 }
@@ -318,7 +318,7 @@ fn arranged(family: &Pedigree) {
 }
 
 #[test]
-fn bio030_reads_a_file_of_families() {
+fn bio001_reads_a_file_of_families() {
     let text = "# family\nF1 1 0 0 1 1\nF1 2 0 0 2 2\nF1 3 1 2 2 2\nF1 4 1 2 0 0\n";
     let family = Pedigree::parse(text).unwrap();
     assert_eq!(family.persons()[2].sex(), Sex::Female);
@@ -335,7 +335,7 @@ fn bio030_reads_a_file_of_families() {
 }
 
 #[test]
-fn bio031_nobody_is_their_own_ancestor() {
+fn bio008_nobody_is_their_own_ancestor() {
     let persons = ["a", "b", "c", "d"].map(|id| Person::new(id, Sex::Unknown));
     let unions = vec![
         Union::new("a", "b").children(["c"]),
@@ -353,7 +353,7 @@ fn bio031_nobody_is_their_own_ancestor() {
 }
 
 #[test]
-fn bio032_couples_stand_side_by_side_above_their_children() {
+fn bio016_couples_stand_side_by_side_above_their_children() {
     use Sex::{Female, Male};
     // Two families whose children marry, and a marriage of cousins.
     let family = family(
@@ -396,7 +396,7 @@ fn bio032_couples_stand_side_by_side_above_their_children() {
 }
 
 #[test]
-fn bio033_partners_of_different_ages_and_many_partners_have_a_place() {
+fn bio016_partners_of_different_ages_and_many_partners_have_a_place() {
     use Sex::{Female, Male};
     // An uncle and his niece; a man with three partners.
     let family = family(
@@ -438,7 +438,7 @@ fn bio033_partners_of_different_ages_and_many_partners_have_a_place() {
 }
 
 #[test]
-fn bio034_lines_of_children_do_not_lie_on_each_other() {
+fn bio016_lines_of_children_do_not_lie_on_each_other() {
     use Sex::{Female, Male};
     // One man with children of two partners: their lines share the room below the row.
     let family = family(

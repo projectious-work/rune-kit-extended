@@ -5,7 +5,7 @@ use super::phylogeny::{CLOSED, PhylogenyState};
 use crate::view::render::Figure;
 
 /// The least width of the circle, in points, and the most.
-const LEAST: f32 = 200.0;
+const LEAST: f32 = 120.0;
 const MOST: f32 = 640.0;
 /// How far the root stands from the middle, as a share of the radius.
 const ROOT: f32 = 0.06;
@@ -158,7 +158,7 @@ mod tests {
     use super::spread;
 
     #[test]
-    fn bio045_names_beside_the_circle_never_lie_on_each_other() {
+    fn bio014_names_beside_the_circle_never_lie_on_each_other() {
         let places = spread(&[5.0, 6.0, 7.0, 95.0, 99.0], 10.0, 100.0);
         assert!(places.windows(2).all(|p| p[1] - p[0] >= 9.99));
         assert!(places[0] >= 4.99 && places[4] <= 95.01);

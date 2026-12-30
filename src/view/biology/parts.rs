@@ -27,6 +27,8 @@ pub struct Base {
     pub(super) room: [f32; 2],
     pub(super) tools: Fold,
     pub(super) query: TextEdit,
+    /// Where a line of an alignment was pressed, until the finger or the button comes up.
+    pub(super) held: Option<[f32; 2]>,
 }
 
 impl Base {
@@ -36,6 +38,7 @@ impl Base {
             room: [0.0; 2],
             tools: Fold::default(),
             query: TextEdit::new(""),
+            held: None,
         }
     }
 }

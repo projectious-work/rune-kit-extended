@@ -18,8 +18,9 @@ const CHAIN: [f32; 2] = [20.0, 28.0];
 const WHEEL: [f32; 2] = [32.0, 48.0];
 /// How much of the distance between two beads a bead takes.
 const FULL: f32 = 0.92;
-/// The length of the arrow for a moment of 1, in beads.
-const MOMENT: f32 = 2.2;
+/// The length of the arrow for a moment of 1, and the most, in beads.
+const MOMENT: f32 = 4.0;
+const ARROW: f32 = 2.2;
 
 /// What a `NotationView` shows of a [`Membrane`], which the host stores: the selected residue, by its
 /// number from 1, and whether the chain or the wheel is there.
@@ -213,12 +214,16 @@ impl MembraneState {
         };
         let (step, size) = self.wheel_size(look);
         let place = |at: [f32; 2]| at.map(|v| size / 2.0 + v * step);
-        let points = wheel.places().iter().map(|p| place(p.at)).collect();
-        sheet.line(points, GUIDE, look.tokens.axis);
+        // Each line by itself: a single one that turns so sharply gets false corners.
+        for ends in wheel.places().windows(2) {
+            let ends = vec![place(ends[0].at), place(ends[1].at)];
+            sheet.line(ends, GUIDE, look.tokens.axis);
+        }
         let moment = wheel.moment();
         let long = moment[0].hypot(moment[1]);
-        if long > 0.02 {
-            let reach = (long * MOMENT).min(MOMENT);
+        let reach = (long * MOMENT).min(ARROW);
+        // A shorter one would be only a head.
+        if reach * step > 24.0 {
             let tip = place(moment.map(|v| v / long * reach));
             let (end, head) = arrow_head(place([0.0; 2]), tip, STRONG);
             sheet.line(vec![place([0.0; 2]), end], STRONG, look.ink());

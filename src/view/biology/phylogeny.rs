@@ -260,13 +260,7 @@ impl PhylogenyState {
             let area = [left - 3.0, at[1], wide + 6.0, at[3]];
             sheet.rect(area, look.chosen().alpha(AREA));
         }
-        for (_, hit) in self
-            .found
-            .iter()
-            .enumerate()
-            .filter(|(_, hit)| **hit == node)
-        {
-            debug_assert_eq!(*hit, node);
+        if self.found.contains(&node) {
             let left = if hold == Hold::Right {
                 at[0] + at[2] - wide
             } else {
@@ -398,7 +392,7 @@ impl PhylogenyState {
             });
         if free {
             let line = look.line();
-            let place = [at[0] + DOT, at[1] - line / 2.0, room, line];
+            let place = [at[0] + DOT + 3.0, at[1] - line / 2.0, room, line];
             sheet.text(look, text, place, Hold::Left, look.quiet());
         }
     }

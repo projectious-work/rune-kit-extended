@@ -382,7 +382,6 @@ impl<S: 'static, N: Parts> NotationView<S, N> {
             .self_stretch()
             .radius(shape.panel)
             .fill(look.ground())
-            .border(shape.line, kit.c.border_base)
             .padding(layout.space.related);
         let extent = state.extent(look);
         let draws = Drawer {
@@ -566,21 +565,22 @@ impl<S: 'static, N: Parts> Drawer<S, N> {
         };
         if spot.cell > 0.0 {
             let cell = spot.cell;
-            let from = std::cell::Cell::new(None);
-            return pointed(
-                element,
-                move |s: &mut S, input: PlotInput, tx: &mut Tx| match input {
-                    PlotInput::Press { at } => from.set(Some(at)),
+            let of = Rc::clone(&self.hands.get_mut);
+            return pointed(element, move |s: &mut S, input: PlotInput, tx: &mut Tx| {
+                let held = &mut of(s).base_mut().held;
+                match input {
+                    PlotInput::Press { at } => *held = Some(at),
                     PlotInput::Release { at } => {
                         // A finger that scrolled selects nothing.
                         let near = |f: [f32; 2]| (f[0] - at[0]).hypot(f[1] - at[1]) < cell;
-                        if from.take().is_some_and(near) {
+                        if held.take().is_some_and(near) {
                             press(s, (at[0] / cell).max(0.0) as usize, tx);
                         }
                     }
+                    PlotInput::Cancel => *held = None,
                     _ => {}
-                },
-            );
+                }
+            });
         }
         element
             .focusable(false)

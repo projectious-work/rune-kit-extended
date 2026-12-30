@@ -71,11 +71,9 @@ impl Exportable for MembraneState {
             let kind = class.map(|c: ResidueClass| look.classes(&[c]).remove(0).name);
             out.rows.push(vec![
                 number(at),
-                self.protein()
-                    .residue(at)
-                    .map_or(SheetCell::Empty, |r| text(r)),
+                self.protein().residue(at).map_or(SheetCell::Empty, text),
                 text(self.place(at, &look)),
-                kind.map_or(SheetCell::Empty, |k| text(k)),
+                kind.map_or(SheetCell::Empty, text),
             ]);
         }
         Some(out)

@@ -31,7 +31,7 @@ message_set! {
         /// The name of that row.
         consensus: "Consensus",
         /// The name of the logo beside it; knows `{most}`, the height of it.
-        logo_scale: "Logo, 0 to {most} bits",
+        logo_scale: "Logo ({most} bits)",
         /// What an alignment is; knows `{count}` and `{width}`.
         alignment_summary: "{count} sequences, {width} columns",
         /// A residue of an alignment; knows `{name}`, `{residue}`, `{number}` and `{column}`.

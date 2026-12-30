@@ -1,0 +1,79 @@
+# Interface catalog of biological-notation (feature v1). All items are additive.
+catalog_version = 1
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v7/interfaces.toml"
+
+[model]
+module = "model.biology"
+feature = "biology"
+error = "NotationError::{Syntax { line, column }, Empty, UnknownResidue { index, place }, UnequalLength, InvalidStretch, Duplicate, Unknown, Cycle, InvalidNumber, LimitExceeded { limit }}, non-exhaustive; code() -> &str"
+
+[readers]
+alignment = "Alignment::parse(text): FASTA or Clustal; the molecule follows from the letters"
+membrane = "Membrane::parse(residues, topology): the topology as TMHMM writes it, such as o27-49i62-84o"
+phylogeny = "Phylogeny::parse(text): Newick with quoted names, lengths, supports and comments"
+pedigree = "Pedigree::parse(text): the first six columns of PED"
+
+# A limit whose value is exceeded; an equal value passes.
+[limits]
+bytes = 8388608
+sequences = 2000
+columns = 100000
+places = 4000000
+residues = 3000 # of a membrane protein
+stretches = 60
+nodes = 20000
+persons = 500
+unions = 500
+name_letters = 200
+round_tips = 300
+query_letters = 100
+
+[alignment]
+type = "Alignment::new(Molecule, Vec<Sequence>); Sequence::new(name, residues).starts_at(number)"
+read = "molecule, sequences, columns() -> &[Column], width, residue(row, column), text(row, range), class, shade(row, column, Shading, share), number(row, column), identity(a, b), find(motif, most)"
+column = "Column: most() -> Option<(char, share)>, consensus(share) -> Option<char>, bits(Molecule) -> Vec<(char, f32)>"
+shading = "Shading::{Identity, Similarity, Chemistry, None}; Shade::{Plain, Similar, Conserved, Invariant, Class(ResidueClass)}"
+
+[membrane]
+type = "Membrane::new(residues, &[(from, to)], Side); numbers from 1; Side::{Outside, Inside}"
+read = "len, residue(n), class(n), start, stretches, stretch_of(n), side(n), places() -> SnakePlaces, wheel(stretch) -> Option<Wheel>"
+
+[phylogeny]
+read = "taxa() -> &[Taxon] with the root first and children behind their parents; tips(node), below(node), has_lengths, distances, ladderized, places(Branches, folded) -> CladePlaces, to_newick"
+branches = "Branches::{Lengths, Splits}"
+
+[pedigree]
+type = "Pedigree::new(Vec<Person>, Vec<Union>, Vec<Twins>)"
+person = "Person::new(id, Sex).named(name).affection(Affection).deceased().proband().note(text)"
+union = "Union::new(one, other).children(ids).related(); Twins::new(ids, identical)"
+read = "persons, couples, twins, parents(person), ancestors(person), places() -> FamilyPlaces"
+signs = "square male, circle female, diamond unknown sex; filled affected, dot carrier, question mark unknown; slash deceased; arrow proband; double line related parents; twins hang from one place, with a bar if identical"
+
+[view]
+module = "view.biology"
+states = ["AlignmentState", "MembraneState", "PhylogenyState", "PedigreeState"]
+builder = "NotationView::new(label, fn(&S) -> &N, fn(&mut S) -> &mut N).on_event(Fn(&mut S, NotationEvent<Item>, &mut Tx)).data(Loadable<()>).toolbar(bool).build(&S, &Kit) or build_in(&S, &Kit, &mut layer); N is one of the states"
+event = "NotationEvent<Item>::{Selected(Option<Item>), Changed}, non-exhaustive"
+item = "AlignmentPlace { sequence, column } from 0; the number of a residue from 1; the place of a node in taxa(); the place of a person in persons()"
+alignment = "AlignmentState::new(key, Alignment).with_shading(Shading).with_logo(bool).with_consensus(bool); has_logo, alignment, set_alignment, shading, selected, select"
+membrane = "MembraneState::new(key, Membrane).with_wheel(stretch); protein, set_protein, wheel, selected, select"
+phylogeny = "PhylogenyState::new(key, Phylogeny).with_branches(Branches).with_round(bool); phylogeny, set_phylogeny, branches, is_round, fold(node, bool), is_folded, selected, select"
+pedigree = "PedigreeState::new(key, Pedigree); pedigree, set_pedigree, selected, select"
+element_keys = ["{key}", "{key}/pane", "{key}/query", "{key}/found", "{key}/legend", "{key}/said", "{key}/item/{part}", "{key}/line/{number}", "{key}/state", "{key}/shading", "{key}/logo", "{key}/consensus", "{key}/wheel", "{key}/round", "{key}/lengths", "{key}/unfold"]
+
+[keys]
+Left_Right = "the residue, node or person beside; in a phylogeny the ancestor and the first descendant"
+Up_Down = "the sequence above and below, the helix before and after, the tip or branch above and below, a parent and a child"
+Home_End = "the first and the last"
+PageUp_PageDown = "in an alignment one line of columns back and on"
+Enter_Space = "in a phylogeny close or open the selected ancestor"
+Escape = "selects none"
+
+[export]
+alignment = ["name", "number of the first residue", "sequence with gaps"]
+membrane = ["number", "residue", "place", "type"]
+phylogeny = ["number", "name", "parent", "branch length", "support"]
+pedigree = ["number", "generation", "name", "sex", "condition", "deceased", "parent 1", "parent 2"]
+
+[messages]
+type = "BiologyMessages in view.messages, read from the kit; BiologyMessages::german()"

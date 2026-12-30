@@ -187,6 +187,10 @@ fn ger003_no_text_was_left_in_english() {
         "Info",
         "Debug",
         "Trace",
+        "Alignment",
+        "Helix",
+        "Logo",
+        "Polar",
     ];
     for (_, english, german, _) in tables() {
         for (name, text) in &english {

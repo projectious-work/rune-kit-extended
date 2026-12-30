@@ -17,6 +17,10 @@ const SYMBOL: f32 = 32.0;
 const APART: [f32; 2] = [72.0, 136.0];
 /// The distance between two lines that join children of different couples.
 const LANE: f32 = 9.0;
+/// From the sign of a child up to the line that joins it with its brothers and sisters.
+const HANG: f32 = 22.0;
+/// How far each of the two lines between related parents is from the middle.
+const DOUBLE: f32 = 2.25;
 /// The room around the drawing.
 const EDGE: f32 = 12.0;
 
@@ -52,6 +56,9 @@ pub(super) fn roman(mut number: usize) -> String {
     }
     text
 }
+
+/// Whether a person has what a sign stands for.
+type Has = fn(&Person) -> bool;
 
 /// The sign of a person: a square, a circle or a diamond, as full as the condition says.
 fn symbol(at: [f32; 2], size: f32, person: &Person, look: &Look) -> Vec<Figure> {
@@ -167,7 +174,7 @@ impl PedigreeState {
             left,
             step,
             middle: EDGE + SYMBOL / 2.0,
-            row: SYMBOL + names + lanes as f32 * LANE + 2.0 * look.layout.space.group + EDGE,
+            row: SYMBOL + names + lanes as f32 * LANE + look.layout.space.group + HANG,
         }
     }
 
@@ -184,7 +191,8 @@ impl PedigreeState {
         let twins: Vec<(&[usize], bool)> = self.pedigree.twins().collect();
         for (couple, (parents, children, related)) in self.pedigree.couples().enumerate() {
             let [one, other] = parents.map(|p| self.place(grid, p));
-            let offsets: &[f32] = if related { &[-2.25, 2.25] } else { &[0.0] };
+            let offsets: &[f32] = if related { &[-DOUBLE, DOUBLE] } else { &[0.0] };
+            let from = if related { DOUBLE } else { 0.0 };
             for off in offsets {
                 let line = [one, other].map(|[x, y]| [x, y + off]);
                 sheet.line(line.to_vec(), OUTLINE, ink);
@@ -194,10 +202,7 @@ impl PedigreeState {
             };
             let below = self.place(grid, first)[1];
             let x = (one[0] + other[0]) / 2.0;
-            let y = below
-                - SYMBOL / 2.0
-                - look.layout.space.group
-                - self.places.lane(couple) as f32 * LANE;
+            let y = below - SYMBOL / 2.0 - HANG - self.places.lane(couple) as f32 * LANE;
             // Twins hang from one place.
             let hang = |child: usize| {
                 let group = twins.iter().find(|(t, _)| t.contains(&child));
@@ -207,7 +212,7 @@ impl PedigreeState {
             };
             let hooks = children.iter().map(|c| hang(*c));
             let ends = hooks.fold([x, x], |e, h| [e[0].min(h), e[1].max(h)]);
-            sheet.line(vec![[x, one[1].max(other[1])], [x, y]], OUTLINE, ink);
+            sheet.line(vec![[x, one[1].max(other[1]) + from], [x, y]], OUTLINE, ink);
             let half = OUTLINE / 2.0;
             sheet.line(vec![[ends[0] - half, y], [ends[1] + half, y]], OUTLINE, ink);
             for &child in children {
@@ -239,7 +244,7 @@ impl PedigreeState {
         let half = SYMBOL / 2.0;
         let chosen = self.selected == Some(person);
         if chosen {
-            let out = half + 7.0;
+            let out = half + 4.0;
             let color = look.chosen();
             // An area that hides no line, with an edge.
             sheet.rect([x - out, y - out, 2.0 * out, 2.0 * out], color.alpha(AREA));
@@ -265,7 +270,7 @@ impl PedigreeState {
             (Some(who.name()), look.ink()),
             (who.second_line(), look.quiet()),
         ];
-        let mut top = y + half + look.layout.space.control;
+        let mut top = y + half + look.layout.space.control + 1.0;
         for (text, color) in texts {
             let Some(text) = text.filter(|t| !t.is_empty()) else {
                 continue;
@@ -368,8 +373,9 @@ impl Parts for PedigreeState {
     fn extent(&self, look: &Look) -> Extent {
         let grid = self.grid(look);
         let wide = grid.left + (self.places.width() + 1.0) * grid.step + EDGE;
-        let rows = self.places.rows().len() as f32;
-        Extent::Whole([wide, rows * grid.row + EDGE])
+        let below = self.places.rows().len().saturating_sub(1) as f32 * grid.row;
+        let last = SYMBOL + look.layout.space.control + 2.0 * look.line();
+        Extent::Whole([wide, below + last + 2.0 * EDGE])
     }
 
     fn sheet(&self, look: &Look, _: usize) -> Sheet<usize> {
@@ -447,7 +453,7 @@ impl Parts for PedigreeState {
         let words = &look.words;
         let person = |sex| Person::new("", sex);
         let known = |affection| person(Sex::Unknown).affection(affection);
-        let signs: [(Person, &str, fn(&Person) -> bool); 7] = [
+        let signs: [(Person, &str, Has); 7] = [
             (person(Sex::Female), &words.female, |p| {
                 p.sex() == Sex::Female
             }),
@@ -472,7 +478,7 @@ impl Parts for PedigreeState {
                 Person::is_proband,
             ),
         ];
-        let there = |has: &fn(&Person) -> bool| self.pedigree.persons().iter().any(has);
+        let there = |has: &Has| self.pedigree.persons().iter().any(has);
         let shown = signs.iter().filter(|(.., has)| there(has));
         shown
             .map(|(person, name, _)| {
@@ -512,7 +518,7 @@ mod tests {
     use super::roman;
 
     #[test]
-    fn bio046_generations_have_roman_numbers() {
+    fn bio016_generations_have_roman_numbers() {
         assert_eq!(
             [1, 4, 9, 14, 42].map(roman),
             ["I", "IV", "IX", "XIV", "XLII"]

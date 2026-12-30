@@ -18,7 +18,8 @@ use crate::view::tokens::text_roles;
 
 /// The lines that a logo is high.
 const LOGO: usize = 3;
-/// The columns between two numbers of the ruler, of which a line always has a multiple.
+/// The columns between two numbers of the ruler, of which a line has a multiple; a narrow one has a
+/// multiple of the half.
 const TENS: usize = 10;
 /// The share of the sequences from which on a residue stands for its column.
 const SHARE: f32 = 0.5;
@@ -47,7 +48,7 @@ pub struct AlignmentState {
     consensus: bool,
     selected: Option<AlignmentPlace>,
     found: Vec<(usize, Range<usize>)>,
-    /// The full height of the logo, in bits.
+    /// The full height of the logo, in bits; 0 where the sequences are too few for one.
     bits: f32,
 }
 
@@ -56,7 +57,7 @@ fn bits(alignment: &Alignment) -> f32 {
     let molecule = alignment.molecule();
     let columns = alignment.columns().iter();
     let high = columns.map(|c| c.bits(molecule).iter().map(|b| b.1).sum::<f32>());
-    high.fold(0.0, f32::max).ceil().max(1.0)
+    high.fold(0.0, f32::max).ceil()
 }
 
 impl AlignmentState {
@@ -87,6 +88,12 @@ impl AlignmentState {
     pub fn with_logo(mut self, on: bool) -> AlignmentState {
         self.logo = on;
         self
+    }
+
+    /// Whether the logo is there: turned on, and with enough sequences to say something. Of proteins that
+    /// takes at least four, of genes two.
+    pub fn has_logo(&self) -> bool {
+        self.logo && self.bits > 0.0
     }
 
     /// Whether the consensus stands below; on unless turned off.
@@ -277,7 +284,7 @@ impl AlignmentState {
 /// What of triangles lies between 0 and `high`.
 fn band(corners: &[[f32; 2]], high: f32) -> Vec<[f32; 2]> {
     let mut out = Vec::with_capacity(corners.len());
-    for triangle in corners.chunks_exact(3) {
+    for triangle in corners.as_chunks::<3>().0 {
         let mut shape = triangle.to_vec();
         for (edge, side) in [(0.0, 1.0), (high, -1.0)] {
             let inside = |p: &[f32; 2]| (p[1] - edge) * side >= 0.0;
@@ -332,7 +339,16 @@ impl Cut {
         // Only the longest names are measured; there can be many.
         let mut names: Vec<&str> = alignment.sequences().iter().map(|s| s.name()).collect();
         names.sort_by_key(|name| std::cmp::Reverse(name.chars().count()));
-        let least = [&look.words.consensus].map(|t| look.wide(t))[0];
+        let logo = fill(
+            &look.words.logo_scale,
+            &[("most", &look.number(f64::from(state.bits), 0))],
+        );
+        let logo = if state.has_logo() {
+            look.wide(&logo)
+        } else {
+            0.0
+        };
+        let least = look.wide(&look.words.consensus).max(logo);
         let names = names
             .iter()
             .take(8)
@@ -344,8 +360,10 @@ impl Cut {
         let digits = most.max().unwrap_or(0).max(alignment.width()).to_string();
         let numbers = look.wide(&digits).ceil() + 1.0;
         let room = look.room[0] - names - numbers - 2.0 * gap;
-        let columns = ((room / cell).max(0.0) as usize / TENS * TENS).max(TENS);
-        let above = 1 + if state.logo { LOGO } else { 0 };
+        let fits = (room / cell).max(0.0) as usize;
+        let unit = if fits < 2 * TENS { TENS / 2 } else { TENS };
+        let columns = (fits / unit * unit).max(TENS);
+        let above = 1 + if state.has_logo() { LOGO } else { 0 };
         let lines = above + alignment.sequences().len() + usize::from(state.consensus) + 1;
         Cut {
             names,
@@ -410,14 +428,16 @@ impl Parts for AlignmentState {
         let label = fill(&words.shading, &[("by", name(self.shading))]);
         vec![
             ToolItem::menu(Id::new("shading"), label, choices).keep(2),
-            ToolItem::switch(Id::new("logo"), &words.logo, self.logo).keep(1),
+            ToolItem::switch(Id::new("logo"), &words.logo, self.has_logo())
+                .disabled(self.bits <= 0.0)
+                .keep(1),
             ToolItem::switch(Id::new("consensus"), &words.consensus_row, self.consensus),
         ]
     }
 
     fn turn(&mut self, tool: &str) -> bool {
         match tool {
-            "logo" => self.logo = !self.logo,
+            "logo" if self.bits > 0.0 => self.logo = !self.logo,
             "consensus" => self.consensus = !self.consensus,
             _ => {
                 let known = Shading::ALL
@@ -527,7 +547,10 @@ impl Parts for AlignmentState {
             return Sheet::default();
         };
         // The column of the selection, through all lines of its block.
-        if let Some(place) = self.selected.filter(|p| columns.contains(&p.column)) {
+        if let Some(place) = self
+            .selected
+            .filter(|p| line > 0 && columns.contains(&p.column))
+        {
             let left = cut.at(place.column - from);
             let edges = [left, left + cut.cell];
             for x in edges {
@@ -599,7 +622,7 @@ impl Parts for AlignmentState {
 
     fn legend(&self, look: &Look) -> Vec<Entry> {
         // The letters of the logo carry the colors too.
-        if self.shading == Shading::Chemistry || self.logo {
+        if self.shading == Shading::Chemistry || self.has_logo() {
             look.classes(ResidueClass::of_molecule(self.alignment.molecule()))
         } else {
             Vec::new()
@@ -637,7 +660,7 @@ mod tests {
     use super::band;
 
     #[test]
-    fn bio044_a_letter_is_cut_at_the_edges_of_its_line() {
+    fn bio004_a_letter_is_cut_at_the_edges_of_its_line() {
         let shape = [[0.0, -10.0], [10.0, 5.0], [0.0, 20.0]];
         let cut = band(&shape, 10.0);
         assert!(!cut.is_empty() && cut.len().is_multiple_of(3));

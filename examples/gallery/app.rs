@@ -11,6 +11,7 @@ mod bench_analytics;
 mod bench_project;
 mod bench_report;
 mod benches;
+mod biology;
 mod board;
 mod bookings;
 mod browser;
@@ -210,6 +211,7 @@ pub struct Gallery {
     counter: tours::Counter,
     editor: ribbon::Desk,
     planning: planning::Planning,
+    biology: Option<biology::Biology>,
     export: Option<export::Exports>,
     exports: ExportState,
     printing: Option<printing::Printing>,
@@ -272,6 +274,7 @@ impl Gallery {
             sparklines: charts::sparkline_data(),
             live: live_demo::LiveDemo::new().ok(),
             planning: planning::Planning::new(),
+            biology: biology::Biology::new(),
             export: export::Exports::new(),
             exports: ExportState::new("exports"),
             printing: printing::Printing::new(),
