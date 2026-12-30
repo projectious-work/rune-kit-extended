@@ -17,12 +17,16 @@ pub(super) fn table<S: 'static>(
     state: &BlockEditorState,
     field: Field,
     cells: &BlockTable,
+    room: f32,
 ) -> El {
     let kit = &rows.kit;
     let layout = measures(kit);
     let messages = kit.ext::<EditorMessages>();
     let roles = text_roles(kit);
     let line = kit.c.border_base;
+    #[allow(clippy::cast_precision_loss, reason = "a table has few columns")]
+    let room = room / cells.columns().max(1) as f32;
+    let room = room.max(layout.size.row * COLUMN) - 2.0 * layout.space.group;
     let lines = (0..cells.rows()).map(|at| {
         let cell = |column: usize| {
             let mut style = roles.style(roles.body);
@@ -57,7 +61,7 @@ pub(super) fn table<S: 'static>(
                 .self_stretch()
                 .px(layout.space.group)
                 .py(layout.space.related)
-                .child(rows.field(state, place, face))
+                .child(rows.field(state, place, face, room))
         };
         let out = row()
             .role("row")

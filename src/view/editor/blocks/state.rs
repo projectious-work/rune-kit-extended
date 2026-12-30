@@ -1,7 +1,9 @@
 //! What a block editor remembers.
 
+use std::cell::Cell;
 use std::collections::HashMap;
 use std::fmt;
+use std::rc::Rc;
 
 use rune::{TextEdit, Tx};
 
@@ -45,6 +47,8 @@ pub struct BlockEditorState {
     pub(super) fields: HashMap<Field, TextEdit>,
     /// Where the caret is or was last.
     pub(super) active: Option<Field>,
+    /// How wide the page was when it was last laid out; 0 before that.
+    pub(super) width: Rc<Cell<f32>>,
     limits: BlockLimits,
     saved: BlockDocument,
     pub(super) changed: bool,
@@ -127,6 +131,7 @@ impl BlockEditorState {
             history: BlockHistory::default(),
             fields: HashMap::new(),
             active: None,
+            width: Rc::default(),
             limits: BlockLimits::default(),
             saved: BlockDocument::default(),
             changed: false,

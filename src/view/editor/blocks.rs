@@ -13,6 +13,8 @@ mod masked;
 mod menu;
 mod read;
 mod rows;
+#[cfg(feature = "math")]
+mod shown;
 mod state;
 mod table;
 mod tools;

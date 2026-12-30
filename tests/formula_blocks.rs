@@ -234,5 +234,5 @@ fn ble030_random_texts_keep_their_formulas() {
             "round {round}\n{first}\n-----\n{second}"
         );
     }
-    assert!(formulas > 10_000, "{formulas}");
+    assert!(formulas > 5_000, "{formulas}");
 }

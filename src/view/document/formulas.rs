@@ -10,7 +10,7 @@ use std::hash::{DefaultHasher, Hash, Hasher};
 use std::ops::Range;
 use std::rc::Rc;
 
-use rune::{Color, El, InlineBox, Tx, col};
+use rune::{Color, El, InlineBox, Tx, col, row};
 use rune_kit::markdown::{Block, Inline, Rendered, Style, Table, parse_cached_with};
 use rune_kit::{FenceContext, InlineBoxItem, InlineDecorations, Kit, Markdown, MarkdownRenderers};
 
@@ -31,7 +31,7 @@ const KEPT: usize = 4_096;
 const SMALLEST: f32 = 0.7;
 
 /// The step of a list or quote, in the size of the text around it. Rune does not tell it.
-const STEP: f32 = 1.75;
+const STEP: f32 = 2.25;
 
 /// A formula in a source.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -400,7 +400,7 @@ fn look(kit: &Kit, width: f32) -> u64 {
 }
 
 /// A formula within a line of this size and color, no wider than `room`.
-fn in_text(
+pub(in crate::view) fn in_text(
     formula: &Formula,
     key: &str,
     (size, color): (f32, Color),
@@ -418,9 +418,10 @@ fn in_text(
         return (slot, child);
     }
     let baseline = slot.baseline_offset().unwrap_or(slot.height());
-    let view = MathView::new(formula).size(size).color(color);
+    let whole = child.w(slot.width()).h(slot.height()).shrink_by(0.0);
+    let view = row().key(key.to_owned()).scroll_x().child(whole);
     let slot = InlineBox::new(room, slot.height()).baseline(baseline);
-    (slot, view.build(key, kit))
+    (slot, view)
 }
 
 /// A formula that stands by itself, in the middle of the column.
