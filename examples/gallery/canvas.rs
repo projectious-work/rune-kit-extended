@@ -1,7 +1,9 @@
 //! The page `canvas`: a drawing of how an order is handled, to go on with.
 
+mod players;
+
 use rune::{El, Pixels, SvgRasterOptions, Tx, col, svg_rgba_with_options};
-use rune_kit_extended::model::base::{Id, ModelError, People, Person};
+use rune_kit_extended::model::base::{Id, ModelError};
 use rune_kit_extended::model::canvas::{
     Attachment, Canvas, CanvasColor, CanvasImage, Course, Element, Form, Hand, Hatch, Head, Hue,
     Look, Object, RemarkAct, RemarkNote, RemarkSpot, Remarks, Slot, TextAlign, Words,
@@ -25,6 +27,7 @@ pub struct Sketch {
     state: CanvasState,
     /// Missing only when the chart above were wrong.
     chart: Option<ChartState>,
+    players: players::Players,
 }
 
 /// Orders of eight weeks, which the drawing shows as a chart.
@@ -240,8 +243,13 @@ fn drawing() -> Result<Canvas, ModelError> {
     Ok(canvas)
 }
 
-/// The user and two others, whom this example plays.
-const TEAM: [(&str, &str); 3] = [("you", "You"), ("ada", "Ada Lind"), ("ben", "Ben Okafor")];
+/// The user and three others, whom this example plays.
+const TEAM: [(&str, &str); 4] = [
+    ("you", "You"),
+    ("ada", "Ada Lind"),
+    ("ben", "Ben Okafor"),
+    ("mara", "Mara Voss"),
+];
 /// What they said: who, about which element, where in its box, and the words.
 const SAID: [(&str, &str, [f32; 2], &str); 2] = [
     (
@@ -294,10 +302,7 @@ impl Sketch {
         if let Some((_, pixels, _)) = house() {
             state.set_pixels(Id::new("house"), pixels);
         }
-        let team = TEAM.map(|(id, name)| Person::new(Id::new(id), name));
-        if let Ok(people) = People::new(Id::new(TEAM[0].0), team.into()) {
-            state.set_people(people);
-        }
+        state.set_people(players::people());
         if let Some(now) = Instant::parse(NOW) {
             state.set_now(now);
         }
@@ -306,6 +311,7 @@ impl Sketch {
         Sketch {
             state,
             chart: ChartState::new("canvas-chart", weekly()).ok(),
+            players: players::Players::new(),
         }
     }
 
@@ -330,10 +336,14 @@ impl Sketch {
             let _ = self.state.apply_remark(&answer, &by);
         }
         // An application also saves after a change, and decides whether it follows a link.
-        if let CanvasEvent::PictureWanted(at) = event
-            && let Some((image, pixels, size)) = house()
-        {
-            let _ = self.state.put_image(image, pixels, size, Some(at));
+        match event {
+            CanvasEvent::PictureWanted(at) => {
+                if let Some((image, pixels, size)) = house() {
+                    let _ = self.state.put_image(image, pixels, size, Some(at));
+                }
+            }
+            CanvasEvent::Poker(change) => self.players.take(change, &mut self.state),
+            _ => {}
         }
     }
 }

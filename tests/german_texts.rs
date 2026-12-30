@@ -31,12 +31,12 @@ use rune_kit_extended::rune_kit::Kit;
 use rune_kit_extended::view::messages::{
     AssistantMessages, BiologyMessages, CanvasCreateMessages, CanvasLibraryMessages,
     CanvasLookMessages, CanvasMessages, CanvasMindMessages, CanvasNoteMessages,
-    CanvasRecordsMessages, CanvasRemarkMessages, CanvasSlidesMessages, CanvasTableMessages,
-    ChartMessages, ChessMessages, CommentMessages, DateStyle, EditorMessages, ExportMessages,
-    FileManagerMessages, GanttDetailMessages, GraphMessages, GridTexts, InputMessages, Locale,
-    MapMessages, MathMessages, Messages, MobileMessages, NoticeMessages, OperationsMessages,
-    PortfolioMessages, PrintMessages, ScheduleMessages, SpecialMessages, SwimlaneMessages,
-    TourMessages, ViewerMessages, WorkbenchMessages, german, german_label,
+    CanvasPokerMessages, CanvasRecordsMessages, CanvasRemarkMessages, CanvasSlidesMessages,
+    CanvasTableMessages, ChartMessages, ChessMessages, CommentMessages, DateStyle, EditorMessages,
+    ExportMessages, FileManagerMessages, GanttDetailMessages, GraphMessages, GridTexts,
+    InputMessages, Locale, MapMessages, MathMessages, Messages, MobileMessages, NoticeMessages,
+    OperationsMessages, PortfolioMessages, PrintMessages, ScheduleMessages, SpecialMessages,
+    SwimlaneMessages, TourMessages, ViewerMessages, WorkbenchMessages, german, german_label,
 };
 use rune_kit_extended::view::stories::{Story, stories};
 use serde_json::Value;
@@ -94,6 +94,7 @@ fn tables() -> Vec<Table> {
         CanvasLibraryMessages
         CanvasLookMessages
         CanvasNoteMessages
+        CanvasPokerMessages
         CanvasSlidesMessages
         CanvasMindMessages
         CanvasRemarkMessages

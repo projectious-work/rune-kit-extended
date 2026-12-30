@@ -23,6 +23,7 @@ mod library;
 mod mind;
 mod note;
 mod object;
+mod poker;
 mod records;
 mod remarks;
 mod restyle;
@@ -66,6 +67,11 @@ pub use note::{
     NOTES, Note, NoteReaction, Paper, REACTIONS, ReactionSign, TAGS, Tag, add_notes, note_texts,
 };
 pub use object::{Object, Slot};
+pub use poker::{
+    Poker, PokerCard, PokerChange, PokerDeck, PokerRound, PokerSet, PokerSubject, PokerSummary,
+    PokerTable, RoundId, estimate_fields, read_poker, set_estimate, set_estimate_field,
+    write_poker,
+};
 pub(crate) use records::month_from;
 pub use records::{
     FieldKind, FilterTest, Layout, Record, RecordChoice, RecordField, RecordFilter, RecordGroup,

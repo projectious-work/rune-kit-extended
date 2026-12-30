@@ -77,6 +77,13 @@ pub(in crate::view) struct RecordsState {
     pub(super) decimal: Option<char>,
 }
 
+impl RecordsState {
+    /// The entry that the user is at.
+    pub(in crate::view) fn chosen(&self) -> Option<&Id> {
+        self.at.as_ref().map(|at| &at.record)
+    }
+}
+
 /// What can be done.
 #[derive(Clone, Debug, PartialEq)]
 pub(super) enum Act {

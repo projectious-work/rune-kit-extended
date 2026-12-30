@@ -13,7 +13,7 @@ use super::view::Link;
 use crate::model::base::Id;
 use crate::view::messages::{
     CanvasCreateMessages, CanvasLibraryMessages, CanvasLookMessages, CanvasMessages,
-    CanvasRemarkMessages, CanvasSlidesMessages, CommentMessages,
+    CanvasPokerMessages, CanvasRemarkMessages, CanvasSlidesMessages, CommentMessages,
 };
 use crate::view::patterns::signs::{REDO, UNDO};
 use crate::view::patterns::{FoldedLine, ToolItem};
@@ -157,6 +157,9 @@ pub(super) fn toolbar<S: 'static>(
         let marks = ToolItem::switch(id("show-marks"), name, !state.talk.hidden);
         add(marks.in_menu().shortcut("Shift+C"), C::ShowComments);
     }
+    let poker = &kit.ext::<CanvasPokerMessages>().title;
+    let poker = panel("show-poker", poker, CanvasPanel::Poker);
+    add(poker.in_menu(), C::Panel(CanvasPanel::Poker));
     let map = ToolItem::switch(id("show-map"), words.overview.clone(), state.panels.map);
     add(map.in_menu().shortcut("M"), C::Map);
     let keys = ToolItem::action(id("keys"), messages.keys.clone());

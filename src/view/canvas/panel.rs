@@ -13,6 +13,7 @@ use super::look_panel::{LOOK_PANEL_WIDTH, LookPanel, LookPanelState};
 use super::object::ObjectState;
 use super::overview::{ContentsList, OverviewMap, OverviewState};
 use super::paint::Colors;
+use super::poker::{self, PokerPanel};
 use super::remarks;
 use super::slides::{DrawPart, Presentation, SlideList, SlidesEvent, SlidesState};
 use super::state::CanvasState;
@@ -25,8 +26,8 @@ use crate::model::canvas::{
     restyle, settle,
 };
 use crate::view::messages::{
-    CanvasCreateMessages, CanvasLibraryMessages, CanvasLookMessages, CanvasRecordsMessages,
-    CanvasSlidesMessages, CommentMessages, fill,
+    CanvasCreateMessages, CanvasLibraryMessages, CanvasLookMessages, CanvasPokerMessages,
+    CanvasRecordsMessages, CanvasSlidesMessages, CommentMessages, fill,
 };
 use crate::view::patterns::StatePanel;
 use crate::view::tokens::{Design, measures, text_roles};
@@ -53,10 +54,12 @@ pub enum CanvasPanel {
     Remarks,
     /// The look of what is chosen, or of what is drawn next.
     Look,
+    /// Planning poker for what is chosen.
+    Poker,
 }
 
 /// Which panels are open, and what the user does in them.
-#[derive(Debug, Default)]
+#[derive(Debug)]
 pub(super) struct Panels {
     /// The panel at the left.
     side: Option<CanvasPanel>,
@@ -71,6 +74,25 @@ pub(super) struct Panels {
     look: LookPanelState,
     pub(super) slides: SlidesState,
     pub(super) overview: OverviewState,
+    pub(super) poker: PokerPanel,
+}
+
+impl Default for Panels {
+    fn default() -> Panels {
+        Panels {
+            side: None,
+            look_open: false,
+            map: false,
+            create: CreateState::default(),
+            library: LibraryState::default(),
+            named: false,
+            query: TextEdit::default(),
+            look: LookPanelState::default(),
+            slides: SlidesState::default(),
+            overview: OverviewState::default(),
+            poker: PokerPanel::new(),
+        }
+    }
 }
 
 impl Panels {
@@ -344,7 +366,8 @@ pub(super) fn beside<S: 'static>(
         .min_h(0.0)
         .self_stretch()
         .child(drawing)
-        .children(map);
+        .children(map)
+        .children(poker::invitation(link, state, kit));
     let [wide, high] = state.room.get();
     let narrow = wide < kit.ext::<Design>().breakpoint.small;
     let side = state.panels.side;
@@ -393,6 +416,7 @@ fn framed<S: 'static>(
         CanvasPanel::Library => kit.ext::<CanvasLibraryMessages>().title.clone(),
         CanvasPanel::Remarks => kit.ext::<CommentMessages>().title.clone(),
         CanvasPanel::Look => kit.ext::<CanvasLookMessages>().look.clone(),
+        CanvasPanel::Poker => kit.ext::<CanvasPokerMessages>().title.clone(),
     };
     // The list of the comments has less room at its sides.
     let padding = if panel == CanvasPanel::Remarks {
@@ -407,6 +431,7 @@ fn framed<S: 'static>(
         CanvasPanel::Library => library(link, s, width - 2.0 * padding, kit),
         CanvasPanel::Remarks => remarks::list(link, s, kit),
         CanvasPanel::Look => look(link, state, kit),
+        CanvasPanel::Poker => poker::panel(link, s, width - 2.0 * padding, kit),
     };
     // These scroll with their edges.
     let edged = matches!(panel, CanvasPanel::Look | CanvasPanel::Remarks);
@@ -418,6 +443,7 @@ fn framed<S: 'static>(
         CanvasPanel::Library => "library",
         CanvasPanel::Remarks => "remarks",
         CanvasPanel::Look => "look",
+        CanvasPanel::Poker => "poker",
     };
     let closes = link.clone();
     let least = layout.target;

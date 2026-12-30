@@ -18,8 +18,8 @@ use super::tool::CanvasTool;
 use super::writing::Writing;
 use crate::model::base::{Id, ModelError, People};
 use crate::model::canvas::{
-    Canvas, CanvasImage, Course, Element, Form, Guide, Head, Look, Object, Words, around, bounds,
-    fill_frame, refit, turned, whole,
+    Canvas, CanvasImage, Course, Element, Form, Guide, Head, Look, Object, Poker, Words, around,
+    bounds, fill_frame, refit, turned, whole,
 };
 use crate::model::time::Instant;
 use crate::view::patterns::Fold;
@@ -135,6 +135,7 @@ pub struct CanvasState {
     /// The time of the host.
     pub(super) now: Option<Instant>,
     pub(super) talk: Talk,
+    pub(super) poker: Poker,
 }
 
 impl CanvasState {

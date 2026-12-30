@@ -238,7 +238,10 @@ impl CanvasCommand {
                 | CanvasCommand::Previous
                 | CanvasCommand::Follow(_)
                 | CanvasCommand::Panel(
-                    CanvasPanel::Contents | CanvasPanel::Slides | CanvasPanel::Remarks
+                    CanvasPanel::Contents
+                        | CanvasPanel::Slides
+                        | CanvasPanel::Remarks
+                        | CanvasPanel::Poker
                 )
                 | CanvasCommand::Comment
                 | CanvasCommand::ShowComments

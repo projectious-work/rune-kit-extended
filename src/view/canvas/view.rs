@@ -23,8 +23,8 @@ use super::tool::CanvasTool;
 use super::writing::{Fonts, make_room, text_box};
 use crate::model::base::Id;
 use crate::model::canvas::{
-    Element, Form, Loss, Mind, Note, Object, RemarkChange, Slot, Words, add_notes, note_texts,
-    read_excalidraw, write_clipboard,
+    Element, Form, Loss, Mind, Note, Object, PokerChange, RemarkChange, Slot, Words, add_notes,
+    note_texts, read_excalidraw, write_clipboard,
 };
 use crate::view::messages::{CanvasLibraryMessages, CanvasMessages, fill};
 use crate::view::render::{CanvasRoll, canvas_rolled, dotted};
@@ -58,6 +58,9 @@ pub enum CanvasEvent {
     /// The user did something with the conversations. The host sends it to the others, whose canvas takes
     /// it with [`CanvasState::apply_remark`], and saves [`CanvasState::remarks`].
     Remarked(RemarkChange),
+    /// The user did something in planning poker. The host sends it to the others, who give it to
+    /// [`CanvasState::apply_poker`].
+    Poker(PokerChange),
 }
 
 type Handler<S> = Rc<dyn Fn(&mut S, CanvasEvent, &mut Tx)>;
