@@ -28,8 +28,10 @@ prevails for them.
 - **QCI-031** The names of dividing lines SHALL stand on one line and keep apart.
 - **QCI-032** A control with bits SHALL be joined by two lines, one with qubits by one. A control with 1 SHALL be a full
   dot, one with 0 an open one.
-- **QCI-033** WHERE a wire lies between those of a gate and the gate does not act on it, the wire SHALL run through the
-  box, and the name of the gate SHALL not lie on it.
+- **QCI-033** WHERE a wire lies between those of a gate or a measurement that does not act on it, the wire SHALL run
+  through the box, and the name or the sign in the box SHALL not lie on it.
+- **QCI-034** The box of a step SHALL keep off the wires that it does not lie between, those of its controls included.
+- **QCI-035** Brackets that share a wire at the same side SHALL stand side by side, the shorter one next to the wires.
 
 ## Reading
 

@@ -5,6 +5,9 @@ use super::super::tests::{measure, number};
 use super::*;
 use crate::model::drawing::{Area, Drawing, Mark, Picture, Sketch, Spacing};
 
+/// The least room for a curly bracket.
+const BRACKET_ROOM: f32 = 9.0;
+
 fn wires(count: usize) -> Vec<QuantumWire> {
     let wires = (0..count).map(|n| QuantumWire::qubit(format!("q{n}"), format!("q{n}")));
     wires.collect()
@@ -328,6 +331,85 @@ fn qci033_a_wire_that_a_gate_leaves_alone_runs_through_it() {
     };
     assert_eq!(through(on(&["q0", "q2"])), 1);
     assert_eq!(through(on(&["q0", "q1", "q2"])), 0);
+}
+
+#[test]
+fn qci033_a_wire_that_a_measurement_leaves_alone_runs_through_it() {
+    let lines = |on: &[&str]| {
+        let step = QuantumStep::measure("m", on.iter().copied());
+        let drawing = drawn(&made(wires(3), vec![step]));
+        let marks = drawing.marks();
+        let at = marks.iter().position(|m| matches!(m, Mark::Box { .. }));
+        let [Mark::Box { rect, .. }, inside @ ..] = &marks[at.unwrap()..] else {
+            unreachable!()
+        };
+        let [left, _, wide, _] = *rect;
+        let flat = |points: &[[f32; 2]]| {
+            points.len() == 2 && points[0] == [left, points[1][1]] && points[1][0] == left + wide
+        };
+        let wire = inside.iter().find_map(|mark| match mark {
+            Mark::Line { points, .. } if flat(points) => Some(points[0][1]),
+            _ => None,
+        });
+        // The sign of the measurement keeps off that wire.
+        for mark in inside {
+            if let (Mark::Line { points, .. }, Some(y)) = (mark, wire)
+                && points[0][0] > left
+                && points.iter().all(|p| p[0] < left + wide)
+            {
+                let above = points.iter().all(|p| p[1] < y);
+                assert!(above || points.iter().all(|p| p[1] > y));
+            }
+        }
+        wire
+    };
+    assert!(lines(&["q0", "q2"]).is_some());
+    assert!(lines(&["q0", "q1", "q2"]).is_none());
+}
+
+#[test]
+fn qci034_a_tall_gate_keeps_off_the_wires_of_its_controls() {
+    // As high as a matrix with several rows.
+    let tall = |words: &str, style| match words {
+        "tall" => [40.0, 120.0],
+        _ => measure(words, style),
+    };
+    for control in ["q0", "q2"] {
+        let gate = QuantumStep::gate("g", "tall", ["q1"]).controlled_by([control]);
+        let circuit = made(wires(3), vec![gate]);
+        let mut pen = Sketch::new(&tall, &number, Spacing::default());
+        circuit.sketch(&mut pen);
+        let drawing = pen.finish();
+        let boxed = drawing.marks().iter().find_map(|mark| match mark {
+            Mark::Box { rect, .. } => Some(*rect),
+            _ => None,
+        });
+        let [_, top, _, high] = boxed.unwrap();
+        for id in ["q0", "q2"] {
+            let [_, y, _, h] = bounds(&drawing, id);
+            assert!(y + h < top || y > top + high, "{control}, {id}");
+        }
+    }
+}
+
+#[test]
+fn qci035_brackets_on_the_same_wires_stand_side_by_side() {
+    let brackets = vec![
+        QuantumBracket::before("long", "q0", "q2"),
+        QuantumBracket::before("short", "q0", "q1"),
+        QuantumBracket::after("other", "q0", "q2"),
+    ];
+    let circuit = made(wires(3), vec![h("a", "q0")]);
+    let drawing = drawn(&circuit.bracketed(brackets).unwrap());
+    let place = |name: &str| {
+        let texts = drawing.marks().iter().find_map(|mark| match mark {
+            Mark::Text { rect, words, .. } if words == name => Some(*rect),
+            _ => None,
+        });
+        texts.unwrap()
+    };
+    let (long, short) = (place("long"), place("short"));
+    assert!(long[0] + long[2] + BRACKET_ROOM < short[0]);
 }
 
 #[test]

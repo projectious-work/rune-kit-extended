@@ -32,6 +32,8 @@ struct Reach {
     right: f32,
     above: f32,
     below: f32,
+    /// The same above the first and below the last row of its own, where its controls stand apart.
+    own: [f32; 2],
 }
 
 impl Reach {
@@ -41,6 +43,7 @@ impl Reach {
             right: across,
             above: down,
             below: down,
+            own: [down; 2],
         }
     }
 }
@@ -132,7 +135,6 @@ impl QuantumStep {
     fn reach(&self, hand: &Hand<'_, '_>, placed: &Placed) -> Reach {
         let space = hand.pen.spacing();
         let half = space.node / 2.0;
-        let single = placed.own()[0] == placed.own()[1];
         let mut reach = match self.act {
             Act::Gate => {
                 let [w, h] = hand.size(&self.name, Type::Label);
@@ -163,6 +165,7 @@ impl QuantumStep {
                     right: DOT + w,
                     above: DOT + h,
                     below: DOT,
+                    own: [DOT + h, DOT],
                 }
             }
             Act::Swap => Reach::even(CROSS, CROSS),
@@ -174,7 +177,7 @@ impl QuantumStep {
             Act::Slice => Reach::default(),
             Act::Omitted => Reach::even(DOTS + space.related, DOTS),
         };
-        if single && placed.rows[0] < placed.own()[0] && self.act != Act::Phase {
+        if placed.rows[0] < placed.own()[0] {
             // Above stands a control, and a dot needs less room.
             reach.above = DOT;
         }
@@ -208,6 +211,9 @@ impl QuantumCircuit {
                 let [first, last] = placed.rows;
                 ends[first][0] = ends[first][0].max(reach.above);
                 ends[last][1] = ends[last][1].max(reach.below);
+                let [first, last] = placed.own();
+                ends[first][0] = ends[first][0].max(reach.own[0]);
+                ends[last][1] = ends[last][1].max(reach.own[1]);
             }
         }
         for (row, wire) in self.wires.iter().enumerate() {
@@ -432,7 +438,8 @@ impl QuantumCircuit {
                 let wide = half * 1.25;
                 let rect = [x - wide, top - half, 2.0 * wide, bottom - top + 2.0 * half];
                 hand.pen.rect(rect, 3.0, boxed(tone));
-                let y = f32::midpoint(top, bottom) + half * 0.35;
+                let through = self.draw_through(hand, places, placed, wide);
+                let y = places.free(placed, &through, 2.0 * half) + half * 0.35;
                 let dial = arc([x, y], [half * 0.72; 2], 0.0, 180.0);
                 hand.pen.line(dial, outline);
                 let far = [x + half * 0.62, y - half * 0.98];
@@ -519,32 +526,8 @@ impl QuantumCircuit {
         let wide = bare.reach(hand, placed).left;
         let rect = [x - wide, top - half, 2.0 * wide, bottom - top + 2.0 * half];
         hand.pen.rect(rect, 3.0, boxed(step.tone));
-        // Wires between its own that it leaves alone run through.
-        let through = (first..=last).filter(|row| !placed.on.contains(row));
-        let through: Vec<_> = through
-            .filter(|row| self.plan.carries(*row, placed.column) != Carries::Nothing)
-            .collect();
-        for row in &through {
-            let y = places.rows[*row];
-            let bits = self.plan.carries(*row, placed.column) == Carries::Bits;
-            hand.lead([x - wide, y], [x + wide, y], bits, Tone::Ink);
-        }
-        // The name stands in the middle, or as near to it as no such wire passes.
-        let middle = f32::midpoint(top, bottom);
-        let crossed = |y: f32| {
-            let near = |row: &usize| (places.rows[*row] - y).abs() < h / 2.0 + 2.0;
-            through.iter().any(near)
-        };
-        let between =
-            (first..last).map(|row| f32::midpoint(places.rows[row], places.rows[row + 1]));
-        let own = placed.on.iter().map(|row| places.rows[*row]);
-        let y = if crossed(middle) {
-            let free = between.chain(own).filter(|y| !crossed(*y));
-            let nearer = |a: &f32, b: &f32| (a - middle).abs().total_cmp(&(b - middle).abs());
-            free.min_by(nearer).unwrap_or(middle)
-        } else {
-            middle
-        };
+        let through = self.draw_through(hand, places, placed, wide);
+        let y = places.free(placed, &through, h);
         debug_assert!(w <= 2.0 * wide);
         hand.write([x, y], Anchor::Middle, &step.name, Type::Label, step.tone);
         for (texts, side, anchor) in [
@@ -556,6 +539,28 @@ impl QuantumCircuit {
                 hand.write(at, anchor, text, Type::Small, step.tone);
             }
         }
+    }
+
+    /// Wires between those of a box that it leaves alone run through it. Gives their rows.
+    fn draw_through(
+        &self,
+        hand: &mut Hand<'_, '_>,
+        places: &Places,
+        placed: &Placed,
+        wide: f32,
+    ) -> Vec<usize> {
+        let x = places.columns[placed.column];
+        let [first, last] = placed.own();
+        let carries = |row: usize| self.plan.carries(row, placed.column);
+        let through: Vec<_> = (first..=last)
+            .filter(|row| !placed.on.contains(row) && carries(*row) != Carries::Nothing)
+            .collect();
+        for row in &through {
+            let y = places.rows[*row];
+            let bits = carries(*row) == Carries::Bits;
+            hand.lead([x - wide, y], [x + wide, y], bits, Tone::Ink);
+        }
+        through
     }
 
     fn draw_frames(&self, hand: &mut Hand<'_, '_>, places: &Places) {
@@ -570,7 +575,11 @@ impl QuantumCircuit {
     fn draw_brackets(&self, hand: &mut Hand<'_, '_>, places: &Places) {
         let space = hand.pen.spacing();
         let line = Stroke::new(Tone::Ink, Weight::Line);
-        for (bracket, [first, last]) in &self.brackets {
+        // Short ones stand next to the wires, and longer ones around them.
+        let mut order: Vec<_> = self.brackets.iter().collect();
+        order.sort_by_key(|(_, [first, last])| last - first);
+        let mut stand: Vec<(bool, [usize; 2], f32)> = Vec::with_capacity(order.len());
+        for (bracket, [first, last]) in order {
             // Behind the texts of its own wires only.
             let own = self.wires[*first..=*last].iter();
             let widths = own.map(|wire| {
@@ -584,6 +593,13 @@ impl QuantumCircuit {
                 } else {
                     0.0
                 };
+            let others = stand.iter().filter(|(after, rows, _)| {
+                *after == bracket.after && rows[0] <= *last && *first <= rows[1]
+            });
+            let away = others.fold(away, |away, (_, _, end)| away.max(*end));
+            let [name, _] = hand.size(&bracket.name, Type::Label);
+            let end = away + BRACKET + space.control + name + space.related;
+            stand.push((bracket.after, [*first, *last], end));
             let (x, out) = if bracket.after {
                 (places.end + away, 1.0)
             } else {
@@ -746,6 +762,24 @@ impl QuantumCircuit {
 }
 
 impl Places {
+    /// The middle of a box, or the place nearest to it where no wire runs through what is `high`.
+    fn free(&self, placed: &Placed, through: &[usize], high: f32) -> f32 {
+        let [first, last] = placed.own();
+        let middle = f32::midpoint(self.rows[first], self.rows[last]);
+        let crossed = |y: f32| {
+            let near = |row: &usize| (self.rows[*row] - y).abs() < high / 2.0 + 2.0;
+            through.iter().any(near)
+        };
+        if !crossed(middle) {
+            return middle;
+        }
+        let between = (first..last).map(|row| f32::midpoint(self.rows[row], self.rows[row + 1]));
+        let own = placed.on.iter().map(|row| self.rows[*row]);
+        let free = between.chain(own).filter(|y| !crossed(*y));
+        let nearer = |a: &f32, b: &f32| (a - middle).abs().total_cmp(&(b - middle).abs());
+        free.min_by(nearer).unwrap_or(middle)
+    }
+
     fn frame(&self, at: usize, framed: &Framed) -> [f32; 4] {
         let [left, right] = self.frames[at];
         let [first, last] = framed.rows.map(|row| self.rows[row]);

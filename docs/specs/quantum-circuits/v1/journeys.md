@@ -19,6 +19,6 @@
 | Requirements | Method | Proof |
 |---|---|---|
 | `QCI-010` to `QCI-013`, `QCI-020` to `QCI-023` | test | Model tests with the same names in `src/model/drawing/quantum/tests.rs` |
-| `QCI-030` to `QCI-033`, `QCI-040` to `QCI-042` | test | Model tests with the same names in the same file, journey 1 |
+| `QCI-030` to `QCI-035`, `QCI-040` to `QCI-042` | test | Model tests with the same names in the same file, journey 1 |
 | `QCI-043`, `QCI-044` | test | Tests with the same names in `tests/quantum_circuits.rs`, journey 2 |
 | `QCI-021` | test | `qci021_steps_that_cannot_be_are_refused`, journey 3 |

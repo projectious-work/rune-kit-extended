@@ -57,8 +57,6 @@ pub use arrow::ArrowTip;
 pub use chart::ChartTokens;
 #[cfg(feature = "special-inputs")]
 pub use codes::CodeTokens;
-#[cfg(feature = "drawings")]
-pub(in crate::view) use design::{blend, contrast};
 #[cfg(any(
     feature = "charts-network",
     feature = "charts-special",
@@ -79,6 +77,8 @@ pub use design::{
 };
 #[cfg(feature = "patterns")]
 pub(in crate::view) use design::{Measures, caption, measures, segments, text_roles};
+#[cfg(feature = "drawings")]
+pub(in crate::view) use design::{blend, contrast};
 #[cfg(feature = "document-view")]
 pub use document::DocumentTokens;
 #[cfg(feature = "editors")]
