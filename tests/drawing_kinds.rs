@@ -11,10 +11,11 @@ use rune_kit_extended::model::drawing::{
     Attribute, Automaton, Cardinality, Chain, ChainBranch, ChainStep, Circuit, CircuitPart,
     CommutativeDiagram, Course, DeviceKind, DiagramArrow, DiagramCell, DiagramObject, Drawing,
     Entity, EntityDiagram, EntityNotation, FeynmanDiagram, FeynmanLine, FeynmanVertex, Figure,
-    FigureMark, FigurePoint, GateKind, Grammar, Logic, LogicPart, NetArc, NetPlace, NetTransition,
-    PartKind, Particle, PetriNet, Picture, Proof, ProofLine, ProofStep, Relation, SetItem,
-    SetRegion, Sets, Sketch, Spacing, State, StepState, SyntaxDiagram, Transition, Type,
+    FigureMark, FigurePoint, GateKind, Grammar, Logic, LogicPart, Mindmap, NetArc, NetPlace,
+    NetTransition, PartKind, Particle, PetriNet, Picture, Proof, ProofLine, ProofStep, Relation,
+    SetItem, SetRegion, Sets, Sketch, Spacing, State, StepState, SyntaxDiagram, Transition, Type,
 };
+use rune_kit_extended::model::graph::TreeItem;
 use rune_kit_extended::view::messages::DrawingMessages;
 
 /// A letter is 7 wide and a line 16 high.
@@ -553,4 +554,20 @@ fn a_feynman_diagram_says_its_particles() {
         detail(&drawing, "line-1"),
         "Majorana fermion between P1 and Vertex 1; momentum q toward P1"
     );
+}
+
+#[test]
+fn a_mind_map_says_its_topic_and_what_a_concept_hangs_on() {
+    let concepts = vec![
+        TreeItem::new("trip", "Trip"),
+        TreeItem::new("stay", "Where to stay").below("trip"),
+        TreeItem::new("tent", "Camping\u{AD}place")
+            .below("stay")
+            .detail("If it is dry"),
+    ];
+    let map = Mindmap::new(concepts).unwrap().quiet("tent");
+    let drawing = sketched(&map);
+    assert_eq!(drawing.summary(), "Trip");
+    assert_eq!(drawing.parts()[2].name, "Campingplace");
+    assert_eq!(detail(&drawing, "tent"), "If it is dry, Where to stay");
 }
