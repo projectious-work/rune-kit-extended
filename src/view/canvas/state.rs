@@ -9,6 +9,7 @@ use rune::{Pixels, PointerPress};
 use super::camera::Camera;
 use super::command::CanvasCommand;
 use super::gesture::Doing;
+use super::menu::Submenu;
 use super::object::ObjectState;
 use super::paint::Kept;
 use super::panel::Panels;
@@ -17,7 +18,7 @@ use super::writing::Writing;
 use crate::model::base::{Id, ModelError, People};
 use crate::model::canvas::{
     Canvas, CanvasImage, Course, Element, Form, Guide, Head, Look, Object, Words, around, bounds,
-    turned,
+    fill_frame, refit, turned,
 };
 use crate::view::patterns::Fold;
 
@@ -101,6 +102,8 @@ pub struct CanvasState {
     pub(super) snaps: bool,
     pub(super) reads: bool,
     pub(super) menu: Option<PointerPress>,
+    /// The part of the menu that is open beside it.
+    pub(super) submenu: Option<Submenu>,
     /// Where the view is in the window.
     pub(super) origin: [f32; 2],
     /// What was copied last, and the text that went to the clipboard for it.
@@ -238,6 +241,7 @@ impl CanvasState {
         if before == self.canvas {
             return false;
         }
+        self.house(&before);
         self.undo.push(before);
         if self.undo.len() > STEPS {
             self.undo.remove(0);
@@ -245,6 +249,27 @@ impl CanvasState {
         self.redo.clear();
         self.revision += 1;
         true
+    }
+
+    /// Gives what is new, moved or resized since `before` to the frame where it is now.
+    fn house(&mut self, before: &Canvas) {
+        let (mut moved, mut frames) = (Vec::new(), Vec::new());
+        for element in self.canvas.elements() {
+            let old = before.get(&element.id);
+            if old.is_some_and(|old| old.area == element.area && old.angle == element.angle) {
+                continue;
+            }
+            if !matches!(element.form, Form::Frame(_)) {
+                moved.push(element.id.clone());
+            } else if old.is_none_or(|old| old.area[2..] != element.area[2..]) {
+                // One that only moved took what it holds along, and nothing else.
+                frames.push(element.id.clone());
+            }
+        }
+        refit(&mut self.canvas, &moved);
+        for frame in frames {
+            fill_frame(&mut self.canvas, &frame);
+        }
     }
 
     /// Whether there is a step to undo.

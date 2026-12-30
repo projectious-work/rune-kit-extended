@@ -258,3 +258,59 @@ fn cnv240_a_board_from_the_panel_begins_with_tasks() {
     click(&mut rt, "canvas/create/kind/2");
     save(&mut rt, size, "panel-templates");
 }
+
+/// Opens the menu of the canvas at the middle of an element.
+fn menu(rt: &mut Runtime<Gallery>, id: &str) {
+    let at = rt.find(id).unwrap();
+    rt.secondary_down(at.0, at.1);
+    rt.secondary_up(at.0, at.1);
+    settle(rt);
+}
+
+#[test]
+fn cnv064_the_menu_turns_a_shape_into_a_note_and_sorts() {
+    let size = (1200.0, 900.0);
+    let mut rt = open("canvas", false, size, 2.0);
+    menu(&mut rt, "canvas/element/send");
+    click(&mut rt, "canvas/menu/turn");
+    save(&mut rt, size, "menu-turn");
+    click(&mut rt, "canvas/menu/turn/note");
+    assert!(tree(&rt).contains("Sticky note: Send it"), "{}", tree(&rt));
+    run(&mut rt, CanvasCommand::ChooseAll);
+    menu(&mut rt, "canvas/element/send");
+    click(&mut rt, "canvas/menu/arrange");
+    click(&mut rt, "canvas/menu/arrange/color");
+    save(&mut rt, size, "sorted");
+}
+
+#[test]
+fn cnv066_a_text_is_found_from_the_keyboard() {
+    let size = (1200.0, 800.0);
+    let mut rt = open("canvas", false, size, 2.0);
+    click(&mut rt, "canvas/element/check");
+    rt.key(KeyEvent {
+        key: Key::Command('f'),
+        mods: Mods {
+            ctrl: true,
+            ..Mods::default()
+        },
+    });
+    settle(&mut rt);
+    for letter in "supplier".chars() {
+        key(&mut rt, Key::Text(letter.to_string()));
+    }
+    settle(&mut rt);
+    save(&mut rt, size, "find");
+    assert!(tree(&rt).contains("Found: 1"));
+    key(&mut rt, Key::Enter);
+    let chosen = rt.state.canvas_mut().chosen()[0].to_string();
+    assert_eq!(chosen, "buy");
+}
+
+#[test]
+fn cnv067_the_library_stands_beside_the_canvas() {
+    let size = (1200.0, 800.0);
+    let mut rt = open("canvas", false, size, 2.0);
+    run(&mut rt, CanvasCommand::Panel(CanvasPanel::Library));
+    save(&mut rt, size, "library");
+}

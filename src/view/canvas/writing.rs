@@ -165,8 +165,13 @@ impl CanvasState {
         }
         let objects = self.canvas.elements();
         let objects = objects.filter(|e| matches!(e.form, Form::Object(_)));
-        let objects: Vec<Id> = objects.map(|e| e.id.clone()).collect();
+        let mut objects: Vec<Id> = objects.map(|e| e.id.clone()).collect();
+        // What became a text or a shape has a new text of its own.
+        let more = self.chosen.iter().filter(|id| !objects.contains(id));
+        let more: Vec<Id> = more.cloned().collect();
+        objects.extend(more);
         make_room(&mut self.canvas, &objects, fonts);
+        crate::model::canvas::settle(&mut self.canvas, &objects);
     }
 }
 

@@ -3,11 +3,12 @@
 
 use std::rc::Rc;
 
-use rune::{El, LiveRegion, Tx, col, el, row, text};
-use rune_kit::{IconButton, IconButtonVariant, Kit, glyphs};
+use rune::{El, Key, KeyEvent, LiveRegion, ScrollSpec, TextEdit, Tx, col, el, row, text};
+use rune_kit::{Button, ButtonVariant, IconButton, IconButtonVariant, Kit, TextInput, glyphs};
 
 use super::camera::Camera;
 use super::create_panel::{CreateItem, CreatePanel, CreateState};
+use super::library_panel::{LibraryEvent, LibraryPanel, LibraryState};
 use super::look_panel::{LOOK_PANEL_WIDTH, LookPanel, LookPanelState};
 use super::object::ObjectState;
 use super::overview::{ContentsList, OverviewMap, OverviewState};
@@ -15,19 +16,24 @@ use super::paint::Colors;
 use super::slides::{DrawPart, Presentation, SlideList, SlidesEvent, SlidesState};
 use super::state::CanvasState;
 use super::tool::CanvasTool;
-use super::view::{Link, SlotView, painter};
+use super::view::{CanvasEvent, Link, SlotView, painter};
 use super::writing::{Fonts, make_room};
+use crate::model::base::Id;
 use crate::model::canvas::{
-    Element, Form, Head, Layout, LookChange, Object, Shared, Stop, TemplateWords, Words, restyle,
-    settle,
+    Element, Form, Head, Layout, LookChange, Object, Shared, Stop, TemplateWords, Words, find,
+    restyle, settle,
 };
 use crate::view::messages::{
-    CanvasCreateMessages, CanvasLookMessages, CanvasRecordsMessages, CanvasSlidesMessages,
+    CanvasCreateMessages, CanvasLibraryMessages, CanvasLookMessages, CanvasRecordsMessages,
+    CanvasSlidesMessages, fill,
 };
+use crate::view::patterns::StatePanel;
 use crate::view::tokens::{Design, measures, text_roles};
 
 /// The width of a panel at the side, in points.
 const WIDTH: f32 = 300.0;
+/// The most places that show of what the user looks for.
+const FOUND: usize = 100;
 /// The share of the height that a panel below the drawing has, in a narrow view.
 const SHARE: f32 = 0.45;
 
@@ -40,6 +46,8 @@ pub enum CanvasPanel {
     Contents,
     /// The frames as slides, and the start of the presentation.
     Slides,
+    /// Drawings that the user keeps, to put them on a canvas again.
+    Library,
     /// The look of what is chosen, or of what is drawn next.
     Look,
 }
@@ -52,6 +60,11 @@ pub(super) struct Panels {
     look_open: bool,
     pub(super) map: bool,
     create: CreateState,
+    library: LibraryState,
+    /// Whether the library is that of the host, or that of this crate with the names of the language.
+    named: bool,
+    /// What the user looks for on the canvas.
+    pub(super) query: TextEdit,
     look: LookPanelState,
     pub(super) slides: SlidesState,
     pub(super) overview: OverviewState,
@@ -72,6 +85,24 @@ impl Panels {
 }
 
 impl CanvasState {
+    /// The library of drawings beside the canvas. It begins with some of this crate.
+    pub fn library(&self) -> &LibraryState {
+        &self.panels.library
+    }
+
+    /// The library, to set another one or to read a file into it.
+    pub fn library_mut(&mut self) -> &mut LibraryState {
+        self.panels.named = true;
+        &mut self.panels.library
+    }
+
+    /// Gives the drawings of this crate the names of the language, before they show for the first time.
+    pub(super) fn name_library(&mut self, messages: &CanvasLibraryMessages) {
+        if !std::mem::replace(&mut self.panels.named, true) {
+            self.panels.library.set_library(messages.library());
+        }
+    }
+
     /// Whether this panel is open.
     pub fn panel_is_open(&self, panel: CanvasPanel) -> bool {
         self.panels.is_open(panel)
@@ -85,6 +116,7 @@ impl CanvasState {
         let panels = &mut self.panels;
         panels.create.set_key(format!("{name}/create"));
         panels.look.set_key(format!("{name}/look"));
+        panels.library.set_key(format!("{name}/library"));
         match (panel, open) {
             (CanvasPanel::Look, true) => {
                 panels.look_open = true;
@@ -350,6 +382,7 @@ fn framed<S: 'static>(
         CanvasPanel::Create => kit.ext::<CanvasCreateMessages>().title.clone(),
         CanvasPanel::Contents => slides.contents.clone(),
         CanvasPanel::Slides => slides.slides.clone(),
+        CanvasPanel::Library => kit.ext::<CanvasLibraryMessages>().title.clone(),
         CanvasPanel::Look => kit.ext::<CanvasLookMessages>().look.clone(),
     };
     let padding = layout.space.page;
@@ -357,6 +390,7 @@ fn framed<S: 'static>(
         CanvasPanel::Create => create(link, s, width - 2.0 * padding, kit),
         CanvasPanel::Contents => contents(link, state, kit),
         CanvasPanel::Slides => slide_list(link, s, slot, kit),
+        CanvasPanel::Library => library(link, s, width - 2.0 * padding, kit),
         CanvasPanel::Look => look(link, state, kit),
     };
     // The panel with the look scrolls with its edges.
@@ -369,6 +403,7 @@ fn framed<S: 'static>(
         CanvasPanel::Create => "create",
         CanvasPanel::Contents => "contents",
         CanvasPanel::Slides => "slides",
+        CanvasPanel::Library => "library",
         CanvasPanel::Look => "look",
     };
     let closes = link.clone();
@@ -461,7 +496,163 @@ fn create<S: 'static>(link: &Link<S>, s: &S, width: f32, kit: &Kit) -> El {
     .build(s, kit)
 }
 
+fn library<S: 'static>(link: &Link<S>, s: &S, width: f32, kit: &Kit) -> El {
+    let (get, get_mut) = (link.get, link.get_mut);
+    let does = link.clone();
+    let tell = move |s: &mut S, event, tx: &mut Tx| {
+        if let Some(emit) = &does.emit {
+            emit(s, event, tx);
+        }
+    };
+    let puts = link.clone();
+    let panel = LibraryPanel::new(
+        move |s: &S| &get(s).panels.library,
+        move |s: &mut S| &mut get_mut(s).panels.library,
+        move |s: &mut S, event, tx| match event {
+            LibraryEvent::Insert(item) => {
+                if puts.act(s, tx, |state| {
+                    item.canvas().is_ok_and(|drawing| state.put(&drawing, None))
+                }) {
+                    tx.focus(puts.stage(), true);
+                } else {
+                    tx.announce(puts.messages.full.clone(), LiveRegion::Assertive);
+                }
+            }
+            LibraryEvent::Add => {
+                let state = get_mut(s);
+                if let Some(chosen) = state.copied()
+                    && state.panels.library.add(&chosen, "")
+                {
+                    tell(s, CanvasEvent::LibraryChanged, tx);
+                }
+            }
+            LibraryEvent::Open => tell(s, CanvasEvent::LibraryWanted, tx),
+            LibraryEvent::Save => tell(s, CanvasEvent::LibrarySaved, tx),
+            LibraryEvent::Changed => tell(s, CanvasEvent::LibraryChanged, tx),
+        },
+    )
+    .untitled()
+    .width(width)
+    .adds(!get(s).chosen.is_empty());
+    let panel = if link.emit.is_some() {
+        panel
+    } else {
+        panel.without_files()
+    };
+    panel.build(s, kit)
+}
+
+/// The contents, or what was found of what the user looks for.
 fn contents<S: 'static>(link: &Link<S>, state: &CanvasState, kit: &Kit) -> El {
+    let (edits, keys) = (link.get_mut, link.clone());
+    let words = &link.messages;
+    let query = TextInput::new(&state.panels.query)
+        .label(words.find.clone())
+        .placeholder(words.find.clone())
+        .on_edit(move |s: &mut S| &mut edits(s).panels.query)
+        .on_key_preview(move |s: &mut S, event: &KeyEvent, tx| keys.find_key(s, event, tx))
+        .build(kit)
+        .min_h(measures(kit).target)
+        .w_full()
+        .key(link.query());
+    let below = if state.panels.query.text.trim().is_empty() {
+        stops(link, state, kit)
+    } else {
+        found(link, state, kit)
+    };
+    col()
+        .w_full()
+        .grow(1.0)
+        .min_h(0.0)
+        .gap(measures(kit).space.related)
+        .child(query)
+        .child(below)
+}
+
+/// The places where the text was found, as buttons that go there.
+fn found<S: 'static>(link: &Link<S>, state: &CanvasState, kit: &Kit) -> El {
+    let layout = measures(kit);
+    let found = find(&state.canvas, &state.panels.query.text);
+    if found.is_empty() {
+        return StatePanel::empty(format!("{}/found", link.key))
+            .title(link.messages.nothing_found.clone())
+            .build(kit);
+    }
+    let count = fill(&link.messages.found, &[("count", &found.len().to_string())]);
+    let roles = text_roles(kit);
+    let lines = found
+        .into_iter()
+        .take(FOUND)
+        .enumerate()
+        .map(|(at, place)| {
+            let (goes, id) = (link.clone(), place.id);
+            Button::new(place.line.clone())
+                .variant(ButtonVariant::Ghost)
+                .on_press(move |s: &mut S, tx: &mut Tx| goes.go_to(s, &id, tx))
+                .build(kit)
+                .key(format!("{}/found/{at}", link.key))
+                .min_h(layout.target)
+                .w_full()
+                .justify_start()
+        });
+    let lines = col().w_full().children(lines);
+    col()
+        .w_full()
+        .grow(1.0)
+        .min_h(0.0)
+        .gap(layout.space.related)
+        .child(
+            text(count)
+                .role("status")
+                .font(roles.style(roles.caption))
+                .color(kit.c.text_muted),
+        )
+        .child(
+            col()
+                .key(format!("{}/found", link.key))
+                .w_full()
+                .grow(1.0)
+                .min_h(0.0)
+                .scroll(ScrollSpec::default())
+                .child(lines),
+        )
+}
+
+impl<S: 'static> Link<S> {
+    /// The key of the search among the contents.
+    pub(super) fn query(&self) -> String {
+        format!("{}/query", self.key)
+    }
+
+    fn go_to(&self, s: &mut S, id: &Id, tx: &mut Tx) {
+        self.act(s, tx, |state| {
+            state.choose([id.clone()]);
+            state.reveal(id);
+        });
+    }
+
+    /// The keys in the search: Enter goes to the first place, Escape ends it.
+    fn find_key(&self, s: &mut S, event: &KeyEvent, tx: &mut Tx) -> bool {
+        let state = (self.get)(s);
+        let query = &state.panels.query.text;
+        match event.key {
+            Key::Enter => {
+                let Some(first) = find(&state.canvas, query).into_iter().next() else {
+                    return false;
+                };
+                self.go_to(s, &first.id, tx);
+                true
+            }
+            Key::Escape if !query.is_empty() => {
+                (self.get_mut)(s).panels.query = TextEdit::new("");
+                true
+            }
+            _ => false,
+        }
+    }
+}
+
+fn stops<S: 'static>(link: &Link<S>, state: &CanvasState, kit: &Kit) -> El {
     let goes = link.clone();
     ContentsList::new(
         format!("{}/contents", link.key),

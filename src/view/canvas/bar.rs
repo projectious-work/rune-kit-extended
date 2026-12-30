@@ -11,7 +11,9 @@ use super::state::CanvasState;
 use super::tool::CanvasTool;
 use super::view::Link;
 use crate::model::base::Id;
-use crate::view::messages::{CanvasCreateMessages, CanvasLookMessages, CanvasSlidesMessages};
+use crate::view::messages::{
+    CanvasCreateMessages, CanvasLibraryMessages, CanvasLookMessages, CanvasSlidesMessages,
+};
 use crate::view::patterns::signs::{REDO, UNDO};
 use crate::view::patterns::{FoldedLine, ToolItem};
 
@@ -123,6 +125,13 @@ pub(super) fn toolbar<S: 'static>(
         let item = ToolItem::action(id("choose-all"), messages.choose_all.clone());
         add(item.in_menu().shortcut("Ctrl+A"), C::ChooseAll);
     }
+    if !state.reads {
+        let name = &kit.ext::<CanvasLibraryMessages>().title;
+        let library = panel("show-library", name, CanvasPanel::Library);
+        add(library.in_menu(), C::Panel(CanvasPanel::Library));
+    }
+    let look = ToolItem::action(id("find"), messages.find.clone());
+    add(look.in_menu().shortcut("Ctrl+F"), C::Find);
     let words = kit.ext::<CanvasSlidesMessages>();
     let slides = panel("show-slides", &words.slides, CanvasPanel::Slides);
     add(slides.in_menu(), C::Panel(CanvasPanel::Slides));

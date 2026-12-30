@@ -142,6 +142,42 @@ pub struct CanvasMessages {
     pub full: String,
     /// Said when something pasted from elsewhere was simplified.
     pub simplified: String,
+    /// The search on the canvas.
+    pub find: String,
+    /// How many places were found: `{count}`.
+    pub found: String,
+    /// Nothing on the canvas has the text that the user looks for.
+    pub nothing_found: String,
+    /// The menu with the kinds that something can become.
+    pub turn: String,
+    /// Makes one table of notes.
+    pub to_table: String,
+    /// Makes notes of a table.
+    pub to_notes: String,
+    /// The menu with the ways to put elements in order.
+    pub arrange: String,
+    /// Side by side.
+    pub in_row: String,
+    /// One below the other.
+    pub in_column: String,
+    /// In rows and columns.
+    pub in_grid: String,
+    /// One upon the other.
+    pub in_pile: String,
+    /// Sorts by color.
+    pub by_color: String,
+    /// Sorts by tag.
+    pub by_tag: String,
+    /// Sorts by author or person.
+    pub by_author: String,
+    /// Puts a frame around what is chosen.
+    pub frame_around: String,
+    /// Makes a note of each line that was copied.
+    pub paste_notes: String,
+    /// Makes a mind map of the lines that were copied.
+    pub paste_mind: String,
+    /// Said when the clipboard holds no text for notes or a mind map.
+    pub no_lines: String,
 }
 
 impl Default for CanvasMessages {
@@ -214,6 +250,24 @@ impl Default for CanvasMessages {
             keep_tool: "Keep the tool".into(),
             follow: "Follow an arrow".into(),
             simplified: "Some parts were simplified when pasting.".into(),
+            find: "Find on the canvas".into(),
+            found: "Found: {count}".into(),
+            nothing_found: "Nothing found".into(),
+            turn: "Turn into".into(),
+            to_table: "One table".into(),
+            to_notes: "Notes, one per cell".into(),
+            arrange: "Arrange".into(),
+            in_row: "In a row".into(),
+            in_column: "In a column".into(),
+            in_grid: "In a grid".into(),
+            in_pile: "As a pile".into(),
+            by_color: "Sort by color".into(),
+            by_tag: "Sort by tag".into(),
+            by_author: "Sort by person".into(),
+            frame_around: "Frame the selection".into(),
+            paste_notes: "Paste as notes".into(),
+            paste_mind: "Paste as mind map".into(),
+            no_lines: "There is no text to paste, or too much of it.".into(),
             full: "The drawing has no room for more elements.".into(),
         }
     }

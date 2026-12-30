@@ -14,7 +14,12 @@ mod assistant;
 mod biology;
 #[cfg(feature = "operations")]
 mod operations;
-#[cfg(any(feature = "assistant", feature = "biology", feature = "operations"))]
+#[cfg(any(
+    feature = "assistant",
+    feature = "biology",
+    feature = "canvas",
+    feature = "operations"
+))]
 #[cfg(any(feature = "assistant", feature = "canvas", feature = "operations"))]
 mod set;
 

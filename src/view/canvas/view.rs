@@ -16,13 +16,16 @@ use super::menu;
 use super::object::ObjectLink;
 use super::object::ObjectState;
 use super::paint::{Colors, Painter, aligned, named};
-use super::panel;
+use super::panel::{self, CanvasPanel};
 use super::state::{CanvasState, GRID};
 use super::tool::CanvasTool;
 use super::writing::{Fonts, make_room, text_box};
 use crate::model::base::Id;
-use crate::model::canvas::{Element, Form, Loss, Slot, Words, read_excalidraw, write_clipboard};
-use crate::view::messages::{CanvasMessages, fill};
+use crate::model::canvas::{
+    Element, Form, Loss, Mind, Note, Object, Slot, Words, add_notes, note_texts, read_excalidraw,
+    write_clipboard,
+};
+use crate::view::messages::{CanvasLibraryMessages, CanvasMessages, fill};
 use crate::view::render::{CanvasRoll, canvas_rolled, dotted};
 use crate::view::tokens::{measures, text_roles};
 
@@ -44,6 +47,13 @@ pub enum CanvasEvent {
     Opened(String),
     /// What the user pasted came from elsewhere, and these parts of it were left out or simplified.
     Simplified(Vec<Loss>),
+    /// The user wants to open a library file. The host lets them choose it and gives its text to
+    /// `read` of [`CanvasState::library_mut`].
+    LibraryWanted,
+    /// The user wants the library as a file: `write_library` gives the text of [`CanvasState::library`].
+    LibrarySaved,
+    /// The library changed, so that a host that keeps it can store it.
+    LibraryChanged,
 }
 
 type Handler<S> = Rc<dyn Fn(&mut S, CanvasEvent, &mut Tx)>;
@@ -58,6 +68,7 @@ pub(super) struct Link<S> {
     pub(super) emit: Option<Handler<S>>,
     pub(super) fonts: Fonts,
     pub(super) messages: Rc<CanvasMessages>,
+    pub(super) library: Rc<CanvasLibraryMessages>,
     /// The day of the host, in days since 1970-01-01.
     pub(super) today: Option<i64>,
     /// The size of a touch target.
@@ -70,6 +81,7 @@ impl<S> Clone for Link<S> {
             key: Rc::clone(&self.key),
             emit: self.emit.clone(),
             messages: Rc::clone(&self.messages),
+            library: Rc::clone(&self.library),
             ..*self
         }
     }
@@ -97,6 +109,7 @@ impl<S: 'static> Link<S> {
                 code: families.code,
             },
             messages: Rc::new(kit.ext::<CanvasMessages>().into_owned()),
+            library: Rc::new(kit.ext::<CanvasLibraryMessages>().into_owned()),
             touch: measures(kit).size.touch,
         }
     }
@@ -159,7 +172,13 @@ impl<S: 'static> Link<S> {
 
     pub(super) fn run(&self, s: &mut S, command: CanvasCommand, tx: &mut Tx) -> bool {
         let count = (self.get)(s).chosen.len();
+        if command == CanvasCommand::Panel(CanvasPanel::Library) {
+            (self.get_mut)(s).name_library(&self.library);
+        }
         let done = self.act(s, tx, |state| state.run(command));
+        if command == CanvasCommand::Find {
+            tx.focus(self.query(), true);
+        }
         if done && command == CanvasCommand::Remove {
             let words = fill(&self.messages.removed, &[("count", &count.to_string())]);
             tx.announce(words, LiveRegion::Polite);
@@ -308,6 +327,20 @@ impl<S: 'static> Link<S> {
         true
     }
 
+    /// Puts the lines or the cells of the clipboard on the canvas, as notes or as a mind map.
+    pub(super) fn paste_lines(&self, s: &mut S, mind: bool, tx: &mut Tx) {
+        let link = self.clone();
+        tx.read_clipboard(move |s: &mut S, content, tx| {
+            let words = content.text();
+            let done = link.act(s, tx, |state| state.put_lines(words, mind));
+            if !done {
+                tx.announce(link.messages.no_lines.clone(), LiveRegion::Polite);
+            }
+        });
+        // The menu that was open had the focus.
+        let _ = s;
+    }
+
     pub(super) fn paste(&self, s: &mut S, tx: &mut Tx) {
         if (self.get)(s).reads {
             return;
@@ -353,6 +386,35 @@ impl<S: 'static> Link<S> {
 }
 
 impl CanvasState {
+    /// Puts a note on the canvas for each line or cell of a text, or a mind map of its indented lines.
+    /// Gives whether there was something, and room for it.
+    pub fn put_lines(&mut self, text: &str, mind: bool) -> bool {
+        if self.reads || text.trim().is_empty() {
+            return false;
+        }
+        if mind {
+            let map = Mind::from_outline(text).map(Object::Mind);
+            return map.is_ok_and(|map| self.put_object(map, None).is_ok());
+        }
+        self.stop();
+        let before = self.canvas.clone();
+        let (texts, at) = (note_texts(text), self.middle());
+        let notes = add_notes(
+            &mut self.canvas,
+            &texts,
+            &Note::default(),
+            self.look.fill,
+            at,
+        );
+        let Ok(notes) = notes else {
+            return false;
+        };
+        self.chosen = notes;
+        self.tool = CanvasTool::Select;
+        self.fresh = true;
+        self.commit(before)
+    }
+
     /// Puts in what the clipboard holds: what was copied here, a drawing from elsewhere, or a text.
     fn insert(&mut self, words: &str, fonts: &Fonts, lost: &mut Vec<Loss>) -> bool {
         if let Some((copy, own)) = &self.clip

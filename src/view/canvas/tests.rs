@@ -406,3 +406,42 @@ fn named_text(state: &CanvasState, id: &Id) -> String {
         _ => unreachable!(),
     }
 }
+
+#[test]
+fn cnv068_lines_become_notes_or_a_mind_map() {
+    let mut state = state();
+    assert!(state.put_lines("one\ntwo\n\nthree", false));
+    assert_eq!(state.canvas().elements().len(), 3);
+    assert_eq!(state.chosen().len(), 3);
+    assert!(state.run(CanvasCommand::ToTable));
+    assert_eq!(state.canvas().elements().len(), 1);
+    assert!(state.run(CanvasCommand::ToNotes));
+    assert_eq!(state.canvas().elements().len(), 3);
+    assert!(state.put_lines("root\n  one\n  two", true));
+    assert_eq!(state.canvas().elements().len(), 4);
+    assert!(!state.put_lines(" \n ", false));
+}
+
+#[test]
+fn cnv069_what_is_dragged_into_a_frame_belongs_to_it() {
+    let mut state = state();
+    let shape = draw(
+        &mut state,
+        CanvasTool::Rectangle,
+        [500.0, 10.0],
+        [560.0, 60.0],
+    );
+    let frame = draw(&mut state, CanvasTool::Frame, [0.0, 0.0], [300.0, 300.0]);
+    let of = |state: &CanvasState| state.canvas().get(&shape).unwrap().frame.clone();
+    assert_eq!(of(&state), None);
+    // By its edge, because it has no fill.
+    state.set_tool(CanvasTool::Select);
+    drag(&mut state, at(500.0, 30.0), at(100.0, 100.0));
+    assert_eq!(of(&state), Some(frame.clone()));
+    // It goes with its frame, and out of it again.
+    drag(&mut state, at(100.0, 100.0), at(600.0, 100.0));
+    assert_eq!(of(&state), None);
+    state.choose([shape.clone()]);
+    assert!(state.run(CanvasCommand::FrameAround));
+    assert!(of(&state).is_some_and(|id| id != frame));
+}

@@ -7,14 +7,17 @@ use super::state::{CanvasState, GRID};
 use super::tool::CanvasTool;
 use crate::model::base::Id;
 use crate::model::canvas::{
-    Canvas, Edge, Order, Side, Stop, align, copy_out, distribute, duplicate, flip, group, grow,
-    joined, paste_in, ungroup,
+    Arrangement, Canvas, ClusterBy, Edge, Form, Kind, Object, Order, Side, Stop, align,
+    cluster_out, convert, copy_out, distribute, duplicate, flip, frame_around, group, grow, joined,
+    lay_out, notes_to_table, paste_in, table_to_notes, ungroup,
 };
 
 /// How far an arrow key moves elements, and with Shift, in points of the drawing.
 const NUDGE: [f32; 2] = [1.0, 5.0];
 /// How far an arrow key moves the view, in points.
 const PAN: f32 = 60.0;
+/// The room between elements that are put in order, in points of the drawing.
+const BETWEEN: f32 = 20.0;
 /// One step of the scale.
 const ZOOM: f32 = 1.2;
 /// How far a copy stands beside the original, in points of the drawing.
@@ -56,6 +59,18 @@ pub enum CanvasCommand {
     FlipAcross,
     /// Mirrors what is chosen, top to bottom.
     FlipDown,
+    /// Makes what is chosen another kind, with its text and its color.
+    Turn(Kind),
+    /// Makes one table of the chosen notes.
+    ToTable,
+    /// Makes notes of the chosen table.
+    ToNotes,
+    /// Puts what is chosen in order.
+    Arrange(Arrangement),
+    /// Sorts what is chosen into piles by what they have in common.
+    Sort(ClusterBy),
+    /// Puts a frame around what is chosen.
+    FrameAround,
     /// Locks what is chosen, or unlocks it.
     Lock,
     /// Unlocks all.
@@ -90,6 +105,8 @@ pub enum CanvasCommand {
     Follow(Side),
     /// Opens a panel, or closes it.
     Panel(CanvasPanel),
+    /// Looks for a text on the canvas, in the panel with its contents.
+    Find,
     /// Shows the small map of the whole drawing, or hides it.
     Map,
     /// Shows the list of keys, or hides it.
@@ -170,6 +187,7 @@ fn of_letter(letter: char, command: bool, shift: bool, alt: bool) -> Option<Canv
         ('z', true, true, _) | ('y', true, ..) => C::Redo,
         ('a', true, false, _) => C::ChooseAll,
         ('d', true, ..) => C::Duplicate,
+        ('f', true, false, _) => C::Find,
         ('g', true, false, _) => C::Group,
         ('g', true, true, _) => C::Ungroup,
         ('l', true, true, _) => C::Lock,
@@ -209,6 +227,7 @@ impl CanvasCommand {
                 | CanvasCommand::Nudge(..)
                 | CanvasCommand::Help
                 | CanvasCommand::Map
+                | CanvasCommand::Find
                 | CanvasCommand::Next
                 | CanvasCommand::Previous
                 | CanvasCommand::Follow(_)
@@ -234,6 +253,16 @@ impl CanvasState {
             C::Duplicate | C::ShowChosen | C::Lock => count > 0,
             C::Group | C::Align(_) => count > 1 && free,
             C::SpreadAcross | C::SpreadDown => count > 2 && free,
+            C::Turn(to) => {
+                let other = |kind: Option<Kind>| kind.is_some_and(|kind| kind != to);
+                free && self.picked().iter().any(|e| other(Kind::of(e)))
+            }
+            C::Arrange(_) | C::Sort(_) => count > 1 && free,
+            C::FrameAround => count > 0 && self.frames_around(),
+            C::ToTable => free && self.holds(|object| matches!(object, Object::Note(_))),
+            C::ToNotes => {
+                count == 1 && free && self.holds(|object| matches!(object, Object::Table(_)))
+            }
             C::Ungroup => free && self.picked().iter().any(|e| !e.groups.is_empty()),
             C::Write | C::Grow(_) => count == 1 && free,
             C::Follow(_) => count == 1,
@@ -290,6 +319,7 @@ impl CanvasState {
             C::Take(tool) => self.set_tool(tool),
             C::KeepTool => self.keeps = !self.keeps,
             C::Help => self.help = !self.help,
+            C::Find => self.set_panel(CanvasPanel::Contents, true),
             C::Map => self.panels.map = !self.panels.map,
             C::Panel(panel) => self.set_panel(panel, !self.panel_is_open(panel)),
             C::Follow(side) => return self.follow(side),
@@ -327,6 +357,34 @@ impl CanvasState {
             C::SpreadDown => distribute(canvas, &ids, true),
             C::FlipAcross => flip(canvas, &ids, false),
             C::FlipDown => flip(canvas, &ids, true),
+            C::Turn(to) => {
+                if convert(canvas, &ids, to).is_empty() {
+                    return false;
+                }
+                self.fresh = true;
+            }
+            C::ToTable => match notes_to_table(canvas, &ids) {
+                Some(id) => {
+                    self.chosen = vec![id];
+                    self.fresh = true;
+                }
+                None => return false,
+            },
+            C::ToNotes => {
+                let notes = table_to_notes(canvas, &ids[0]);
+                if notes.is_empty() {
+                    return false;
+                }
+                self.chosen = notes;
+            }
+            C::Arrange(arrangement) => lay_out(canvas, &ids, arrangement, BETWEEN),
+            C::Sort(by) => {
+                cluster_out(canvas, &ids, by, Arrangement::Grid, BETWEEN);
+            }
+            C::FrameAround => match frame_around(canvas, &ids, "") {
+                Some(id) => self.chosen = vec![id],
+                None => return false,
+            },
             C::Lock => {
                 let lock = !self.picked().iter().all(|e| e.locked);
                 self.canvas.change(&ids, |element| element.locked = lock);
@@ -350,6 +408,21 @@ impl CanvasState {
         let ids = self.chosen.clone();
         crate::model::canvas::settle(&mut self.canvas, &ids);
         self.commit(before)
+    }
+
+    /// Whether the chosen elements are objects of this kind, all of them.
+    fn holds(&self, kind: fn(&Object) -> bool) -> bool {
+        let picked = self.picked();
+        !picked.is_empty()
+            && picked
+                .iter()
+                .all(|e| matches!(&e.form, Form::Object(object) if kind(object)))
+    }
+
+    /// Whether something else than frames is chosen.
+    fn frames_around(&self) -> bool {
+        let picked = self.picked();
+        picked.iter().any(|e| !matches!(e.form, Form::Frame(_)))
     }
 
     /// One step out of what the user is in: a menu, a gesture, a text, a group, the choice, a tool.
