@@ -432,7 +432,7 @@ groups:
         summary: Every view follows one set of rules for spacing, type, color, contrast and narrow windows, and what broke them is corrected.
         status: planned
         target: "v1.0.0"
-        dependencies: [E7, E8, E9, E10, E11, E12]
+        dependencies: [E7, E8, E9, E10, E11, E12, E13]
       - id: F-35
         title: Publication on crates.io
         summary: Developers can add the library from the Rust package registry. This waits until Rune is published there.
@@ -908,3 +908,91 @@ groups:
         status: planned
         target: "v0.6.0"
         dependencies: [F-76]
+  - id: e13-figures-and-formulas
+    title: E13 Figures, formulas and notations
+    items:
+      - id: E13
+        title: Figures, formulas and notations
+        summary: Charts and diagrams look like the figures of a good textbook, and formulas, notations and free drawings have views of their own.
+        status: planned
+        target: "v0.6.0"
+        kind: phase
+        dependencies: [E12, F-128, F-129, F-130, F-131, F-132, F-133, F-134, F-135, F-136, F-137, F-138, F-139, F-140]
+      - id: F-128
+        title: Strong and even chart design
+        summary: Users read charts whose lines, points, labels and axes have even weights, after the patterns of the TikZ and PGFPlots manual.
+        status: planned
+        target: "v0.6.0"
+        dependencies: [F-124]
+      - id: F-129
+        title: State machines and Petri nets
+        summary: Users can read and explore automata and Petri nets, drawn after the patterns of TikZ on a base that all such drawings share.
+        status: planned
+        target: "v0.6.0"
+        dependencies: [F-28, F-128]
+      - id: F-130
+        title: Rendering of formulas
+        summary: Users see mathematical formulas, written in the notation of TeX, in texts, documents and labels.
+        status: planned
+        target: "v0.6.0"
+        dependencies: [F-09, F-32]
+      - id: F-131
+        title: Free canvas
+        summary: Users draw shapes, arrows, text and freehand lines on an endless canvas, after the patterns of Excalidraw.
+        status: planned
+        target: "v0.6.0"
+        dependencies: [F-86, F-111]
+      - id: F-132
+        title: Chess
+        summary: Users see and play through positions and games in the usual chess notations.
+        status: planned
+        target: "v0.6.0"
+        dependencies: [F-02]
+      - id: F-133
+        title: Chemical notation
+        summary: Users see formulas, reactions and structures of chemistry.
+        status: planned
+        target: "v0.6.0"
+        dependencies: [F-02]
+      - id: F-134
+        title: Biological notation
+        summary: Users see sequences beside each other, proteins in a membrane, and trees of species and families.
+        status: planned
+        target: "v0.6.0"
+        dependencies: [F-02]
+      - id: F-135
+        title: Syntax diagrams
+        summary: Users can read a grammar as railroad diagrams.
+        status: planned
+        target: "v0.6.0"
+        dependencies: [F-129]
+      - id: F-136
+        title: Mind maps
+        summary: Users can read ideas around a center with branches.
+        status: planned
+        target: "v0.6.0"
+        dependencies: [F-129]
+      - id: F-137
+        title: Entity diagrams and process chains
+        summary: Users can read entities with their relations and the steps of a process as shapes in a row.
+        status: planned
+        target: "v0.6.0"
+        dependencies: [F-129]
+      - id: F-138
+        title: Circuits and logic gates
+        summary: Users can read circuit plans and logic plans with the usual signs.
+        status: planned
+        target: "v0.6.0"
+        dependencies: [F-129]
+      - id: F-139
+        title: Geometric figures and sets
+        summary: Users can read figures with angles and measures, textbook axes and set diagrams.
+        status: planned
+        target: "v0.6.0"
+        dependencies: [F-129]
+      - id: F-140
+        title: Magnifier, segmented ring and colored lines
+        summary: Users can enlarge a part of a chart, read shares as segments and see a value as the color of a line.
+        status: planned
+        target: "v0.6.0"
+        dependencies: [F-128]
