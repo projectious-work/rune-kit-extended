@@ -392,6 +392,21 @@ impl Joint for Canvas {
         change.put(self, None)
     }
 
+    fn weight(change: &CanvasChange) -> usize {
+        let of = |part: &Part| match &part.element.form {
+            Form::Line(line) => 1 + line.points.len(),
+            Form::Pen(line) => 1 + line.points.len(),
+            // A table or a mind map has records of its own.
+            Form::Object(_) => 100,
+            _ => 1,
+        };
+        let step = &change.0;
+        let images = step.images.iter();
+        let images = images.map(|(_, image)| 1 + image.bytes.len() / 1_000);
+        let rest = step.gone.len() + step.notes.len() + step.left_out.len();
+        1 + rest + images.sum::<usize>() + step.elements.iter().map(of).sum::<usize>()
+    }
+
     fn inverse(&self, change: &CanvasChange) -> Option<CanvasChange> {
         let mut after = self.clone();
         change.put(&mut after, None);

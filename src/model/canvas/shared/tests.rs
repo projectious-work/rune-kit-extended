@@ -627,3 +627,67 @@ fn cnv305_a_full_canvas_takes_no_more_elements() {
     change = CanvasChange::between(&canvas, both[0].data()).unwrap();
     assert_eq!(change.elements().count(), ELEMENTS);
 }
+
+/// `CNV-301`: a long past of large steps never makes a state that nobody can open.
+#[test]
+fn cnv301_a_state_with_a_long_past_can_be_opened_and_goes_on() {
+    let mut canvas = Canvas::new();
+    let all = (0..2_000).map(|n| {
+        let area = [n as f32 * 10.0, 0.0, 8.0, 8.0];
+        Element::new(Id::new(format!("e{n}")), Form::Rectangle, area)
+    });
+    canvas.add_all(all).unwrap();
+    let ids: Vec<Id> = canvas.elements().map(|e| e.id.clone()).collect();
+    let mut ann = window("ann", &canvas);
+    let late = {
+        let mut ben = window("ben", &canvas);
+        let mut new = ben.data().clone();
+        new.change(&ids[..1], |e| e.angle = 1.0);
+        ben.change(CanvasChange::between(ben.data(), &new).unwrap(), false);
+        ben.outgoing().unwrap()
+    };
+    for step in 0..60 {
+        let mut new = ann.data().clone();
+        new.change(&ids, |e| e.area[1] = step as f32 + 1.0);
+        ann.change(CanvasChange::between(ann.data(), &new).unwrap(), false);
+        let message = ann.outgoing().unwrap();
+        ann.receive(message);
+    }
+    let start = read_snapshot(&write_snapshot(&ann.snapshot())).unwrap();
+    assert!(!start.recent.is_empty() && start.recent.len() < 60);
+    let mut cem = Window::join(Id::new("cem"), start);
+    assert_eq!(cem.data(), ann.data());
+    // What is older than the past that came along is no reason to go another way than the others.
+    assert_eq!(cem.receive(late), Received::Gap);
+    let mut new = cem.data().clone();
+    new.change(&ids[..1], |e| e.angle = 2.0);
+    cem.change(CanvasChange::between(cem.data(), &new).unwrap(), false);
+    let message = cem.outgoing().unwrap();
+    cem.receive(message.clone());
+    ann.receive(message);
+    assert_eq!(cem.data(), ann.data());
+}
+
+/// `CNV-301`: what was made for long without a network goes in several messages, each of which can be read.
+#[test]
+fn cnv301_much_at_once_goes_in_several_messages() {
+    let mut canvas = Canvas::new();
+    let points: Vec<[f32; 2]> = (0..5_000).map(|n| [n as f32, (n % 7) as f32]).collect();
+    let line = Element::line(Id::new("line"), &points, [Head::None; 2]);
+    canvas.add(line).unwrap();
+    let (mut ann, mut ben) = (window("ann", &canvas), window("ben", &canvas));
+    for step in 0..30 {
+        let mut new = ann.data().clone();
+        new.change(&[Id::new("line")], |e| e.area[0] = step as f32 + 1.0);
+        ann.change(CanvasChange::between(ann.data(), &new).unwrap(), false);
+    }
+    let mut count = 0;
+    while let Some(message) = ann.outgoing() {
+        count += 1;
+        let message = read_message(&write_message(&message)).unwrap();
+        ben.receive(message.clone());
+        ann.receive(message);
+    }
+    assert!(count > 1 && ann.is_settled());
+    assert_eq!(ann.data(), ben.data());
+}

@@ -367,6 +367,10 @@ impl<T: Joint> Shared<T> {
     }
 
     /// Takes a message in the common order, the own ones too.
+    ///
+    /// A server that keeps the thing gives each message to its own copy first, checks that `site` is the
+    /// window that sent it, and passes on only what is [`Received::Others`]. Then a message that claims to
+    /// know steps that nobody made does not send everyone back to the beginning.
     pub fn receive(&mut self, message: Sent<T::Change>) -> Received<T::Change> {
         let known = self.numbers.get(&message.site).copied().unwrap_or(0);
         if message.number <= known {
