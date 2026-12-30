@@ -45,7 +45,6 @@ use crate::view::charts::{ChartEvent, ChartState, ChartView, chart_summary};
 use crate::view::document::{
     BlockFace, BlockKinds, BlockPlace, BlockViews, DocumentState, Lens, LensMut, embed_height,
 };
-use crate::view::messages::Messages;
 use crate::view::planning::{GanttEvent, GanttState, GanttView, plan_summary};
 
 /// The state of a plan block: its caption and the Gantt view's state.
@@ -122,10 +121,9 @@ fn gantt_of_mut<S: 'static>(get_mut: LensMut<S, PlanEmbed>) -> LensMut<S, GanttS
 }
 
 fn plan<S: 'static>(place: BlockPlace<S, PlanEmbed>, kit: &Kit) -> BlockFace {
-    let messages = kit.ext::<Messages>();
     let state = place.content;
     let caption = state.title.clone();
-    let summary = plan_summary(&state.gantt, &messages);
+    let summary = plan_summary(&state.gantt, kit);
     let (get, get_mut, changed) = (place.get, place.get_mut, place.changed);
     let kit = kit.clone();
     let name = caption.clone();

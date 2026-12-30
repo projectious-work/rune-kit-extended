@@ -44,6 +44,8 @@ pub(super) struct Link<S> {
     pub(super) detailed: bool,
     pub(super) outline: bool,
     pub(super) locked: Rc<BTreeSet<Id>>,
+    /// Whether the view takes no input, in a story.
+    pub(super) still: bool,
     /// The texts of the `Kit` of the last build, for what the handlers say.
     pub(super) messages: Rc<Messages>,
     pub(super) details: Rc<GanttDetailMessages>,
@@ -67,6 +69,7 @@ impl<S> Clone for Link<S> {
             detailed: self.detailed,
             outline: self.outline,
             locked: self.locked.clone(),
+            still: self.still,
             messages: self.messages.clone(),
             details: self.details.clone(),
         }

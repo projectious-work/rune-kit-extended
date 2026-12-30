@@ -324,9 +324,9 @@ fn wbx020_a_task_chosen_in_the_resources_is_current_in_the_plan_and_the_properti
 fn wbx023_the_baseline_is_hidden_and_shown_again() {
     let mut rt = open("project");
     assert!(project(&rt).gantt().baseline_shown());
-    enter(&mut rt, "project-plan/toolbar/baseline");
+    enter(&mut rt, "project-plan/toolbar/item/baseline");
     assert!(!project(&rt).gantt().baseline_shown());
-    enter(&mut rt, "project-plan/toolbar/baseline");
+    enter(&mut rt, "project-plan/toolbar/item/baseline");
     assert!(project(&rt).gantt().baseline_shown());
 }
 

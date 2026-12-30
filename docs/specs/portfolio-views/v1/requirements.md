@@ -43,6 +43,9 @@ which prevails for them.
   each with the name of its scenario.
 - **PFV-032** The view SHALL change no plan. Opening the current project, by Enter or a button, SHALL report `Activated`.
 
+- **PFV-033** The modes SHALL be segments of one control. The choice of the scenario and the button that opens a project SHALL
+  stand beside them as far as they have room, and otherwise in a menu.
+
 ## Access and states
 
 - **PFV-040** The lines SHALL be one tab stop with the keys of `keys`, a list with a name whose current entry is marked and
@@ -52,7 +55,8 @@ which prevails for them.
   not fit, everything of a line SHALL stand below its name within the width of the view.
 - **PFV-043** A view without projects or resources SHALL say so, and loading or failed data SHALL show the preset of
   `view.patterns`. Scenarios with a repeated identity SHALL be refused, and nothing changes.
-- **PFV-044** Every text SHALL come from `PortfolioMessages` or `Messages`; dates SHALL be replaceable by the host (`RKA-041`).
+- **PFV-044** Every text SHALL come from `PortfolioMessages` or `Messages`; dates SHALL be replaceable by the host (`RKA-041`)
+  and otherwise be written as in the other views, such as `2 Mar 2026`.
 
 ## Quality
 

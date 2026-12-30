@@ -33,7 +33,7 @@ function = "end_shift(now: Option<[i64; 2]>, before: Option<[i64; 2]>) -> Option
 type = "Scenario { id: Id, name: String, portfolio: Portfolio } with new(id, name, portfolio)"
 
 [capacity_added]
-methods = ["Line::is_group() -> bool"]
+methods = ["Line::is_group() -> bool", "CapacityView::build_in(&S, &Kit, layer: &mut Vec<El>) -> El: as PortfolioView::build_in"]
 
 # --- Module view.planning ---
 
@@ -50,7 +50,7 @@ mode = "PortfolioMode::{Projects, Scenarios, Capacity}; Projects at first"
 item = "PortfolioItem::{Project(Id), Resource(Id)}"
 
 [portfolio_view]
-builder = ["PortfolioView::new(name, get, get_mut)", "data(Loadable<()>)", "format_date(Fn(Date) -> String)", "on_event(Fn(&mut S, PortfolioEvent, &mut Tx))", "build(&S, &Kit) -> El"]
+builder = ["PortfolioView::new(name, get, get_mut)", "data(Loadable<()>)", "format_date(Fn(Date) -> String): as `2 Mar 2026` in the words of the Kit without it", "on_event(Fn(&mut S, PortfolioEvent, &mut Tx))", "build(&S, &Kit) -> El: an open menu stands in the element", "build_in(&S, &Kit, layer: &mut Vec<El>) -> El: an open menu goes into the layer"]
 
 [portfolio_event]
 variants = ["CurrentChanged(PortfolioItem)", "ModeChanged(PortfolioMode)", "ScenarioChanged(Id)", "Activated(Id) of a project"]
@@ -62,7 +62,7 @@ scenario = "Left, Right: the scenario before or after, except in the mode scenar
 other = "Enter: Activated. Escape: no current line"
 
 [keys_of_elements]
-keys = "<key>/list (focus), <key>/project/<project>, <key>/resource/<resource>, <key>/total, <key>/below, <key>/empty, <key>/toolbar/<projects|scenarios|capacity|open>, <key>/toolbar/scenario/<scenario>. An identity has % and / escaped"
+keys = "<key>/list (focus), <key>/project/<project>, <key>/resource/<resource>, <key>/total, <key>/below, <key>/empty, <key>/toolbar/<projects|scenarios|capacity>, <key>/toolbar/item/<scenario|open> in the line, <key>/toolbar/more (the menu of what has no room), scenario-<scenario> in the menu of the scenarios. An identity has % and / escaped"
 
 [message_fields]
 type = "PortfolioMessages, an own type of the Kit with a default"

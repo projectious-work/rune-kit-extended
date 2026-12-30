@@ -225,7 +225,7 @@ fn tnw002_tnw010_tnw050_the_boxes_stand_in_layers_and_say_their_links() {
     );
     let copy = named(&rt, "Copy text");
     for part in [
-        "2026-03-09 to 2026-03-10",
+        "9 Mar 2026 to 10 Mar 2026",
         "part of Design",
         "predecessors: Research (finish to start)",
         "successors: Documentation (start to start, lag 2 days)",

@@ -4,13 +4,15 @@
 makes them editable.
 
 **Added requirements:** `GED-050`, `GED-051`, `GED-052`, `GED-053`, `GED-054`, `GED-055`, `GED-056`, `GED-057`, `GED-058`,
-`GED-059`.
+`GED-059`, `GED-060`, `GED-061`.
 
 **Changed requirements:** `GED-003`, `GED-004` (what happens to the pauses of a task that is moved or resized).
 
 **Changed through `interfaces.toml` only:** `GED-001` (three more changes), `GED-043` (more keys).
 
 **Retired requirements:** none.
+
+**Elements:** the actions have other keys, `<key>/edit/item/<action>` or in the menu `<key>/edit/more`.
 
 **Catalog:** `PlanChange::Pauses`, `PlanChange::Deadline`, `PlanChange::Constraint`, `Parts`, `PlanProposal.breaks`, `Plan::broken_by`,
 `Task::shifted`, `GanttView::details`. The basis is `rune-kit-extended-architecture@v7`.

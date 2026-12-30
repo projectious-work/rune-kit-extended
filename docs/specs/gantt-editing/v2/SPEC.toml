@@ -27,5 +27,5 @@ costs = false
 kind = "screen"
 title = "A task is being split"
 caption = "The outline shows both parts, and the line above says the pause and what it would break."
-alt = "Above the plan stand the preview of a pause in Sketches with the missed deadline, and the buttons earlier, later, shorter, longer, apply and cancel."
+alt = "Above the plan stand the buttons earlier, later, shorter, longer, apply and cancel, and beside them the preview of a pause in Sketches with the missed deadline."
 file = "design/split.png"

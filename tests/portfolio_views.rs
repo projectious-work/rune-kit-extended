@@ -184,6 +184,16 @@ fn click(rt: &mut Runtime<App>, key: &str) {
     settle(rt);
 }
 
+/// Another scenario from the menu.
+fn scenario(rt: &mut Runtime<App>, name: &str) {
+    let menu = "folio/toolbar/item/scenario";
+    // In a narrow view all is behind one button.
+    let shown = rt.find(menu).is_some();
+    click(rt, if shown { menu } else { "folio/toolbar/more" });
+    rest(rt);
+    click(rt, &format!("scenario-{name}"));
+}
+
 fn key(rt: &mut Runtime<App>, key: Key) {
     rt.key(KeyEvent {
         key,
@@ -198,8 +208,8 @@ fn pfv010_a_project_says_its_time_its_progress_and_its_troubles() {
     let lines = lines(&rt);
     assert_eq!(lines.len(), 3);
     let website = &lines[0];
-    assert!(website.starts_with("New website, 2026-03-02"), "{website}");
-    assert!(website.contains("2026-04-10"), "{website}");
+    assert!(website.starts_with("New website, 2 Mar 2026"), "{website}");
+    assert!(website.contains("10 Apr 2026"), "{website}");
     assert!(website.contains("% done"), "{website}");
     // Mira has the build and the interface at once, and the launch is after its deadline.
     assert!(website.contains("overloaded days: "), "{website}");
@@ -212,7 +222,7 @@ fn pfv013_another_scenario_shows_how_the_ends_moved() {
     let mut rt = run(app(), WIDE);
     // The first scenario is what the others are compared with.
     assert!(!lines(&rt)[1].contains("later"));
-    click(&mut rt, "folio/toolbar/scenario/late");
+    scenario(&mut rt, "late");
     let lines = lines(&rt);
     assert!(lines[1].contains("21 days later"), "{}", lines[1]);
     assert!(lines[0].contains("same end"), "{}", lines[0]);
@@ -228,9 +238,9 @@ fn pfv020_the_scenarios_stand_side_by_side() {
     assert_eq!(rt.state.events, [mode]);
     let lines = lines(&rt);
     let app = &lines[1];
-    assert!(app.contains("Plan: ends 2026-04-10"), "{app}");
+    assert!(app.contains("Plan: ends 10 Apr 2026"), "{app}");
     assert!(
-        app.contains("App later: ends 2026-05-01, 21 days later"),
+        app.contains("App later: ends 1 May 2026, 21 days later"),
         "{app}"
     );
     let shop = &lines[2];
@@ -239,7 +249,7 @@ fn pfv020_the_scenarios_stand_side_by_side() {
     assert!(rt.find("folio/total").is_some());
     assert!(said(&rt).contains("All projects"));
     // There is no single scenario to choose.
-    assert!(rt.find("folio/toolbar/scenario/late").is_none());
+    assert!(rt.find("folio/toolbar/item/scenario").is_none());
 }
 
 #[test]
@@ -254,7 +264,7 @@ fn pfv030_shared_resources_say_their_use_and_their_overload() {
     assert!(mira.contains("overloaded days: "), "{mira}");
     assert!(!lines[2].contains("overloaded"), "{}", lines[2]);
     // A resource is no project to open.
-    assert!(rt.find("folio/toolbar/open").is_none());
+    assert!(rt.find("folio/toolbar/item/open").is_none());
 }
 
 #[test]
@@ -263,7 +273,7 @@ fn pfv031_the_current_line_names_the_conflicts_with_their_projects() {
     assert!(said(&rt).contains("Choose a line"));
     click(&mut rt, "folio/project/website");
     let text = said(&rt);
-    assert!(text.contains("Mira Vale, 2026-03-16"), "{text}");
+    assert!(text.contains("Mira Vale, 16 Mar 2026"), "{text}");
     assert!(text.contains("by New website, App for customers"), "{text}");
     click(&mut rt, "folio/project/shop");
     assert!(said(&rt).contains("No overloaded days"));
@@ -273,11 +283,11 @@ fn pfv031_the_current_line_names_the_conflicts_with_their_projects() {
 fn pfv031_side_by_side_the_conflicts_of_every_scenario_are_named() {
     let mut rt = run(app(), WIDE);
     // The scenario that was chosen before does not matter.
-    click(&mut rt, "folio/toolbar/scenario/late");
+    scenario(&mut rt, "late");
     click(&mut rt, "folio/toolbar/scenarios");
     click(&mut rt, "folio/project/app");
     let text = said(&rt);
-    assert!(text.contains("Plan: Mira Vale, 2026-03-16"), "{text}");
+    assert!(text.contains("Plan: Mira Vale, 16 Mar 2026"), "{text}");
     assert!(!text.contains("No overloaded days"), "{text}");
 }
 
@@ -334,7 +344,7 @@ fn pfv041_a_long_portfolio_builds_only_the_lines_in_view() {
     rest(&mut rt);
     assert!(rt.find("folio/project/p199").is_some());
     // One scenario needs no choice.
-    assert!(rt.find("folio/toolbar/scenario/one").is_none());
+    assert!(rt.find("folio/toolbar/item/scenario").is_none());
 }
 
 #[test]
@@ -399,7 +409,7 @@ fn pictures_of_the_portfolio() {
             app.dark = dark;
             let mut rt = run(app, (width as f32, height as f32));
             if mode == "projects" {
-                click(&mut rt, "folio/toolbar/scenario/late");
+                scenario(&mut rt, "late");
                 click(&mut rt, "folio/project/website");
             } else {
                 click(&mut rt, &format!("folio/toolbar/{mode}"));

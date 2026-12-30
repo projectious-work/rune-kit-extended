@@ -88,5 +88,7 @@ pub use patterns::PatternTokens;
     feature = "viewers"
 ))]
 pub use planning::PlanningTokens;
+#[cfg(feature = "planning")]
+pub(in crate::view) use planning::entry_ground;
 #[cfg(feature = "viewers")]
 pub use viewers::ViewerTokens;

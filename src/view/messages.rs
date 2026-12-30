@@ -941,6 +941,8 @@ messages! {
     financial_no_periods: "No periods.",
     /// The name of the toolbar of a Gantt view.
     gantt_toolbar: "Calendar",
+    /// The name of the choice of the zoom level of a Gantt view.
+    gantt_zoom: "Scale",
     /// A zoom level.
     gantt_day: "Day",
     /// A zoom level.
@@ -1003,6 +1005,10 @@ messages! {
     gantt_plan: "{count} tasks from {start} to {end}",
     /// The name of the line of editing actions of a Gantt view.
     gantt_edit_bar: "Editing",
+    /// The key that deletes a dependency, as it stands on keyboards.
+    gantt_delete_key: "Del",
+    /// What stands in that line while no task is chosen.
+    gantt_choose: "Select a task to change it",
     /// The button that moves a task.
     gantt_move: "Move",
     /// The button that changes the start of a task.
