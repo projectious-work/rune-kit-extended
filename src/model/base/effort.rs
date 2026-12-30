@@ -202,11 +202,18 @@ impl Rare {
 struct Piled {
     /// The marks over and under letters that no other character makes room for, in quarters.
     over: usize,
-    /// All marks that no letter makes room for, in parts of `MARK_UNITS`.
-    all: usize,
+    /// All marks that no letter makes room for, in parts of `MARK_UNITS`, by their script.
+    all: [Pile; 4],
     after_space: bool,
     /// The letters of the word so far.
     word: usize,
+}
+
+/// The marks of one script that no letter makes room for.
+#[derive(Clone, Copy, Default)]
+struct Pile {
+    script: usize,
+    units: usize,
 }
 
 /// The letters of a word that have a place in a line. The rest of a longer one stands beside the view.
@@ -237,7 +244,7 @@ impl Piled {
 
     fn add_letter(&mut self, c: char) -> bool {
         self.over += above_units(c);
-        self.all += mark_units(c);
+        self.pile(c);
         // Several spaces do not break into lines, and neither do several signs between Tibetan syllables.
         let space = matches!(c, ' ' | '\u{f0b}');
         self.word = if starts_word(c) { 0 } else { self.word + 1 };
@@ -252,10 +259,30 @@ impl Piled {
     #[cfg(any(feature = "embeds", feature = "data-grid"))]
     fn add_line(&mut self, text: &str, places: usize) -> bool {
         self.over += text.chars().map(above_units).sum::<usize>();
-        self.all += text.chars().map(mark_units).sum::<usize>();
+        text.chars().for_each(|c| self.pile(c));
         let wide = text.chars().filter(|&c| takes_room(c) || is_spacing(c));
         self.make_room(wide.take(places));
         self.is_too_much()
+    }
+
+    /// Adds a mark to those of its script. If a view has too many scripts, the last ones are taken together,
+    /// and no letter counts as their own.
+    fn pile(&mut self, c: char) {
+        let units = mark_units(c);
+        if units == 0 {
+            return;
+        }
+        let script = script(c);
+        let known = self.all.iter().position(|p| p.script == script);
+        let place = known.or_else(|| self.all.iter().position(|p| p.units == 0));
+        let pile = &mut self.all[place.unwrap_or(self.all.len() - 1)];
+        pile.script = if place.is_some() { script } else { usize::MAX };
+        pile.units += units;
+    }
+
+    /// The marks of all scripts.
+    fn all(&self) -> usize {
+        self.all.iter().map(|p| p.units).sum()
     }
 
     /// Letters make room for all marks, and marks that take room do so for those over and under letters.
@@ -263,12 +290,36 @@ impl Piled {
         for c in letters {
             let taken = usize::from(takes_room(c) || is_spacing(c));
             self.over = self.over.saturating_sub(ROOM * taken);
-            self.all = self.all.saturating_sub(letter_units(c));
+            self.make_place(c);
+        }
+    }
+
+    /// A letter makes room for the marks of its own script, and little for those of others, which do not
+    /// stand on it but could be put beside it.
+    fn make_place(&mut self, c: char) {
+        if !takes_room(c) || self.all() == 0 {
+            return;
+        }
+        let own = script(c);
+        let own = self.all.iter_mut().find(|p| p.script == own && p.units > 0);
+        if let Some(pile) = own {
+            pile.units = pile.units.saturating_sub(letter_units(c));
+            return;
+        }
+        let mut room = match c {
+            // Letters of Japanese, Chinese and Korean are never narrow.
+            '\u{3041}'..='\u{30ff}' | '\u{3400}'..='\u{9fff}' | '\u{ac00}'..='\u{d7a3}' => 4,
+            _ => NARROW_UNITS,
+        };
+        for pile in &mut self.all {
+            let taken = room.min(pile.units);
+            pile.units -= taken;
+            room -= taken;
         }
     }
 
     fn is_too_much(&self) -> bool {
-        self.over > PILED || self.all > PILED_ALL
+        self.over > PILED || self.all() > PILED_ALL
     }
 }
 
@@ -339,24 +390,43 @@ fn mark_units(c: char) -> usize {
     }
 }
 
-/// For how much of a mark a character makes room. Marks of other scripts do not stand on narrow letters,
-/// spaces and signs, but these could be put between them.
+/// For how much of a mark a character makes room.
+const LETTER_UNITS: usize = 8;
+const NARROW_UNITS: usize = 2;
+
+/// For how much of a mark of its own script a letter makes room. The marks of the first scripts count less,
+/// and so do their letters, which are narrow.
 fn letter_units(c: char) -> usize {
     match c {
-        _ if !takes_room(c) => 0,
+        '\0'..='\u{8ff}' | '\u{f0b}' | '\u{1800}'..='\u{18af}' => NARROW_UNITS,
         '\u{e00}'..='\u{eff}' => 4,
-        '\0'..='\u{8ff}'
-        | '\u{f0b}'
-        | '\u{1400}'..='\u{16ff}'
-        | '\u{1800}'..='\u{18af}'
-        | '\u{1d00}'..='\u{2d7f}'
-        | '\u{a4d0}'..='\u{a7ff}'
-        | '\u{fb00}'..='\u{feff}'
-        | '\u{ff61}'..='\u{ffdc}'
-        | '\u{10000}'..='\u{109ff}'
-        | '\u{10a60}'..='\u{10fff}'
-        | '\u{1d400}'..='\u{1d7ff}' => 2,
-        _ => 8,
+        _ => LETTER_UNITS,
+    }
+}
+
+/// Where the next script begins among the characters. Those without a script of their own are with the others.
+const SCRIPTS: [u32; 121] = [
+    0x590, 0x600, 0x700, 0x750, 0x780, 0x7c0, 0x800, 0x840, 0x860, 0x900, 0x980, 0xa00, 0xa80,
+    0xb00, 0xb80, 0xc00, 0xc80, 0xd00, 0xd80, 0xe00, 0xe80, 0xf00, 0x1000, 0x10a0, 0x1200, 0x13a0,
+    0x1700, 0x1720, 0x1740, 0x1760, 0x1780, 0x1800, 0x18b0, 0x1900, 0x1950, 0x1980, 0x19e0, 0x1a00,
+    0x1a20, 0x1ab0, 0x1b00, 0x1b80, 0x1bc0, 0x1c00, 0x1c50, 0x1cd0, 0x1d00, 0x2e80, 0xa800, 0xa830,
+    0xa840, 0xa880, 0xa900, 0xa930, 0xa960, 0xa980, 0xaa00, 0xaa80, 0xab00, 0xab30, 0xabc0, 0xac00,
+    0x10a00, 0x10a60, 0x11000, 0x11080, 0x110d0, 0x11100, 0x11150, 0x11180, 0x111e0, 0x11200,
+    0x11280, 0x112b0, 0x11300, 0x11380, 0x11400, 0x11480, 0x114e0, 0x11580, 0x11600, 0x11660,
+    0x11680, 0x11700, 0x11750, 0x11800, 0x11850, 0x11900, 0x119a0, 0x11a00, 0x11a50, 0x11ab0,
+    0x11c00, 0x11c70, 0x11cc0, 0x11d00, 0x11d60, 0x11db0, 0x11ee0, 0x11f00, 0x11f60, 0x16ad0,
+    0x16b00, 0x16b90, 0x16f00, 0x16fa0, 0x1d165, 0x1d200, 0x1d800, 0x1dab0, 0x1e100, 0x1e150,
+    0x1e290, 0x1e2c0, 0x1e300, 0x1e4d0, 0x1e500, 0x1e800, 0x1e8e0, 0x1e900, 0x1e960,
+];
+
+/// The number of the script of a character.
+fn script(c: char) -> usize {
+    match c {
+        // More letters of Devanagari, Burmese and Meitei stand apart from the first.
+        '\u{a8e0}'..='\u{a8ff}' => script('\u{900}'),
+        '\u{a9e0}'..='\u{a9ff}' | '\u{aa60}'..='\u{aa7f}' => script('\u{1000}'),
+        '\u{aae0}'..='\u{aaff}' => script('\u{abc0}'),
+        _ => SCRIPTS.partition_point(|&start| start <= u32::from(c)),
     }
 }
 
@@ -671,7 +741,9 @@ impl Sum {
         let before = self.piled;
         let slow = self.paragraph(words, 0);
         self.piled.over = self.piled.over.max(before.over);
-        self.piled.all = self.piled.all.max(before.all);
+        if self.piled.all() < before.all() {
+            self.piled.all = before.all;
+        }
         slow
     }
 
@@ -1201,9 +1273,10 @@ mod tests {
         }
         // Narrow letters make little room for the marks of other scripts.
         for narrow in [
-            "i", " l", "1", ".", "ו", "ا", "ǀ", "ᐧ", "ⵏ", "\u{ff9e}", "ﺍ", "𝐢",
+            "i", " l", "1", ".", "ו", "ا", "ǀ", "ᐧ", "ⵏ", "\u{ff9e}", "ﺍ", "𝐢", "Ꭵ", "ᱛ", "ჿ",
+            "ㅣ", "꛰", "𖬀",
         ] {
-            for word in ["ఙెుiఖి", "ꯂꯩiꯁꯣꯣ", "ខៀiឃើៅ", "ཀཱིiཀི"]
+            for word in ["ఙెుiఖి", "ꯂꯩiꯁꯣꯣ", "ខៀiឃើៅ", "ཀཱིiཀི", "ကိုးiခူိ"]
             {
                 let text = word.replace('i', narrow) + narrow;
                 assert!(Piled::default().add(&text.repeat(1_200)), "{text}");
@@ -1213,7 +1286,7 @@ mod tests {
             assert!(Piled::default().add(&part.repeat(1_200)), "{part}");
             // Short texts after each other are no long word.
             let mut piled = Piled::default();
-            let cells = [part, "漢字", "42", "文書", "月曜日"];
+            let cells = [part, "漢字", "42", "文書", "月曜日", "東京都"];
             assert!((0..3_000).all(|_| cells.iter().all(|cell| !piled.add(cell))));
             // A few of them are fine, and so are many with other text between them.
             assert!(!Piled::default().add(&part.repeat(100)), "{part}");
