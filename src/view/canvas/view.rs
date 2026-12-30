@@ -16,11 +16,12 @@ use super::menu;
 use super::object::ObjectLink;
 use super::object::ObjectState;
 use super::paint::{Colors, Painter, aligned, named};
+use super::panel;
 use super::state::{CanvasState, GRID};
 use super::tool::CanvasTool;
 use super::writing::{Fonts, make_room, text_box};
 use crate::model::base::Id;
-use crate::model::canvas::{Element, Form, Slot, Words, read_excalidraw, write_excalidraw};
+use crate::model::canvas::{Element, Form, Loss, Slot, Words, read_excalidraw, write_clipboard};
 use crate::view::messages::{CanvasMessages, fill};
 use crate::view::render::{CanvasRoll, canvas_rolled, dotted};
 use crate::view::tokens::{measures, text_roles};
@@ -41,6 +42,8 @@ pub enum CanvasEvent {
     PictureWanted([f32; 2]),
     /// The user opens the address of an element. The host decides whether it follows it.
     Opened(String),
+    /// What the user pasted came from elsewhere, and these parts of it were left out or simplified.
+    Simplified(Vec<Loss>),
 }
 
 type Handler<S> = Rc<dyn Fn(&mut S, CanvasEvent, &mut Tx)>;
@@ -98,7 +101,7 @@ impl<S: 'static> Link<S> {
         }
     }
 
-    fn stage(&self) -> String {
+    pub(super) fn stage(&self) -> String {
         format!("{}/stage", self.key)
     }
 
@@ -117,6 +120,9 @@ impl<S: 'static> Link<S> {
         let (revision, writes) = (state.revision(), state.writing.is_some());
         let chosen = state.chosen.clone();
         let out = f(state);
+        if state.chosen != chosen {
+            state.panels.chosen();
+        }
         if state.chosen != chosen && state.doing.is_none() {
             let words = match state.picked().as_slice() {
                 [] => None,
@@ -281,7 +287,7 @@ impl<S: 'static> Link<S> {
         let Some(copy) = state.copied() else {
             return false;
         };
-        let mut words = write_excalidraw(&copy);
+        let mut words = write_clipboard(&copy);
         if words.is_empty() {
             let texts = copy.elements().filter_map(Element::words);
             let texts: Vec<&str> = texts.map(|words| words.text.as_str()).collect();
@@ -301,7 +307,15 @@ impl<S: 'static> Link<S> {
         let link = self.clone();
         tx.read_clipboard(move |s: &mut S, content, tx| {
             let words = content.text().to_owned();
-            link.act(s, tx, |state| state.insert(&words, &link.fonts));
+            let mut lost = Vec::new();
+            link.act(s, tx, |state| state.insert(&words, &link.fonts, &mut lost));
+            if lost.is_empty() {
+                return;
+            }
+            tx.announce(link.messages.simplified.clone(), LiveRegion::Polite);
+            if let Some(emit) = &link.emit {
+                emit(s, CanvasEvent::Simplified(lost), tx);
+            }
         });
     }
 
@@ -331,7 +345,7 @@ impl<S: 'static> Link<S> {
 
 impl CanvasState {
     /// Puts in what the clipboard holds: what was copied here, a drawing from elsewhere, or a text.
-    fn insert(&mut self, words: &str, fonts: &Fonts) -> bool {
+    fn insert(&mut self, words: &str, fonts: &Fonts, lost: &mut Vec<Loss>) -> bool {
         if let Some((copy, own)) = &self.clip
             && own == words
         {
@@ -339,6 +353,7 @@ impl CanvasState {
             return self.put(&copy, None);
         }
         if let Ok(opened) = read_excalidraw(words) {
+            *lost = opened.losses;
             return self.put(&opened.canvas, None);
         }
         if words.trim().is_empty() {
@@ -468,13 +483,19 @@ impl<S: 'static> CanvasView<S> {
         link.emit = self.emit;
         link.today = self.today;
         let state = (link.get)(s);
+        if let Some(room) = rune::memo::layout_size(&link.key) {
+            state.room.set(room);
+        }
+        *state.name.borrow_mut() = Rc::clone(&link.key);
         let mut parts = Vec::new();
         if self.bar {
             parts.push(bar::toolbar(&link, state, kit, layer));
         }
         let stage = stage(&link, s, kit, colors, self.label, self.slot.as_ref());
         let around = menu::around(stage, &link, state, kit, layer);
-        parts.push(around.grow(1.0).min_w(0.0).min_h(0.0).self_stretch());
+        let around = around.grow(1.0).min_w(0.0).min_h(0.0).self_stretch();
+        parts.push(panel::beside(around, &link, s, self.slot.as_ref(), kit));
+        panel::presentation(&link, s, self.slot.as_ref(), kit, layer);
         if state.help {
             menu::keys(&link, kit, layer);
         }
@@ -517,6 +538,7 @@ pub(super) fn painter<'a, S: 'static>(
         host,
         idle: ObjectState::default(),
         today: link.today,
+        still: false,
     }
 }
 
@@ -553,7 +575,12 @@ fn stage<S: 'static>(
     let camera = state.look_at();
     let ground = colors.ground;
     let painter = painter(link, s, kit, colors, camera, slot);
-    let mut parts = drawn(&painter, size);
+    // While a presentation runs, it draws the elements, and a view of the host is there only once.
+    let mut parts = if state.panels.slides.presents().is_some() {
+        Vec::new()
+    } else {
+        drawn(&painter, size)
+    };
     parts.push(frame(state, &camera, &painter.colors, kit, &link.key));
     parts.extend(field(link, state, &painter));
     let [drags, rolls, keys, ups, blurs, menus, places] = std::array::from_fn(|_| link.clone());

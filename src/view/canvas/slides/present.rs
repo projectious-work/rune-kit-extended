@@ -68,7 +68,7 @@ pub struct Presentation<'a, S> {
     deck: &'a Deck,
     slides: Vec<Slide>,
     way: Rc<Way>,
-    draw: DrawPart,
+    draw: DrawPart<S>,
     ground: Option<Color>,
 }
 
@@ -140,7 +140,7 @@ impl<'a, S: 'static> Presentation<'a, S> {
         slides: Vec<Slide>,
         way: Rc<Way>,
         reach: impl Fn(&mut S) -> &mut SlidesState + 'static,
-        draw: DrawPart,
+        draw: DrawPart<S>,
     ) -> Presentation<'a, S> {
         Presentation {
             link: Link::new(key, reach),
@@ -169,18 +169,18 @@ impl<'a, S: 'static> Presentation<'a, S> {
 
     /// Puts the presentation into `layer`, which the host mounts over its view. While there is none, it
     /// adds nothing.
-    pub fn build(self, state: &SlidesState, kit: &Kit, layer: &mut Vec<El>) {
+    pub fn build(self, s: &S, state: &SlidesState, kit: &Kit, layer: &mut Vec<El>) {
         if let Some(show) = &state.show {
             let window = [
                 rune::memo::window_width().unwrap_or(1_280.0),
                 rune::memo::window_height().unwrap_or(720.0),
             ];
-            layer.push(self.shown(show, window, kit));
+            layer.push(self.shown(s, show, window, kit));
         }
     }
 
     /// The presentation in a window of this size.
-    fn shown(self, show: &Show, window: [f32; 2], kit: &Kit) -> El {
+    fn shown(self, s: &S, show: &Show, window: [f32; 2], kit: &Kit) -> El {
         let link = &self.link;
         let messages = kit.ext::<CanvasSlidesMessages>();
         let shown = |slide: &Slide| !slide.left_out || slide.id == show.at;
@@ -205,12 +205,14 @@ impl<'a, S: 'static> Presentation<'a, S> {
             (true, false) => [wide, high * (1.0 - NOTES_SHARE)],
         };
         let texts = Room::new();
-        let notes = show.notes.then(|| self.notes(&place, beside, &texts, kit));
+        let notes = show
+            .notes
+            .then(|| self.notes(s, &place, beside, &texts, kit));
         let content = if beside { row() } else { col() };
         let content = content
             .w_full()
             .h(high)
-            .child(self.stage(show, &place, room, kit))
+            .child(self.stage(s, show, &place, room, kit))
             .children(notes);
         let (keys, ends) = (link.clone(), link.clone());
         let (key_place, end_place) = (Rc::clone(&place), show.at.clone());
@@ -238,7 +240,7 @@ impl<'a, S: 'static> Presentation<'a, S> {
     }
 
     /// The slide in the middle of its room, with the pointer over it.
-    fn stage(&self, show: &Show, place: &Rc<Place>, room: [f32; 2], kit: &Kit) -> El {
+    fn stage(&self, s: &S, show: &Show, place: &Rc<Place>, room: [f32; 2], kit: &Kit) -> El {
         let link = &self.link;
         let messages = kit.ext::<CanvasSlidesMessages>();
         let stage = el()
@@ -261,7 +263,7 @@ impl<'a, S: 'static> Presentation<'a, S> {
             .size(size[0], size[1])
             .clip_soft(0.0)
             .a11y_hidden()
-            .child((self.draw)(slide.area, size));
+            .child((self.draw)(s, slide.area, size));
         let picture = Motion::of(kit).swap(picture);
         let light = self.light(show, kit);
         let (hover, drags, own) = (link.clone(), link.clone(), Rc::clone(place));
@@ -318,7 +320,7 @@ impl<'a, S: 'static> Presentation<'a, S> {
     }
 
     /// The notes of the slide, and which one comes next where there is room for it.
-    fn notes(&self, place: &Place, beside: bool, texts: &Room, kit: &Kit) -> El {
+    fn notes(&self, s: &S, place: &Place, beside: bool, texts: &Room, kit: &Kit) -> El {
         let messages = kit.ext::<CanvasSlidesMessages>();
         let layout = measures(kit);
         let roles = text_roles(kit);
@@ -375,7 +377,7 @@ impl<'a, S: 'static> Presentation<'a, S> {
                 let name = texts.text(messages.slide(&next.name, place.at + 1));
                 col()
                     .gap(layout.space.control)
-                    .child(framed((self.draw)(next.area, size), size, kit))
+                    .child(framed((self.draw)(s, next.area, size), size, kit))
                     .child(quiet(&name))
             }
             None => col().child(quiet(&messages.last)),

@@ -35,7 +35,17 @@ pub struct CreateState {
     current: Option<CreateItem>,
 }
 
+impl Default for CreateState {
+    fn default() -> CreateState {
+        CreateState::new("create")
+    }
+}
+
 impl CreateState {
+    pub(super) fn set_key(&mut self, key: String) {
+        self.key = key;
+    }
+
     /// A panel that shows the shapes. `key` starts the keys of its elements.
     pub fn new(key: impl Into<String>) -> CreateState {
         CreateState {
@@ -166,9 +176,12 @@ fn step(lines: &[Vec<CreateItem>], from: Option<CreateItem>, key: &Key) -> Optio
 
 type Picked<S> = Rc<dyn Fn(&mut S, CreateItem, &mut Tx)>;
 
+type Get<S> = Rc<dyn Fn(&S) -> &CreateState>;
+type GetMut<S> = Rc<dyn Fn(&mut S) -> &mut CreateState>;
+
 struct Link<S> {
-    get: fn(&S) -> &CreateState,
-    get_mut: fn(&mut S) -> &mut CreateState,
+    get: Get<S>,
+    get_mut: GetMut<S>,
     pick: Picked<S>,
     messages: Rc<CanvasCreateMessages>,
     tiles: Tiles,
@@ -177,9 +190,11 @@ struct Link<S> {
 impl<S> Clone for Link<S> {
     fn clone(&self) -> Link<S> {
         Link {
+            get: Rc::clone(&self.get),
+            get_mut: Rc::clone(&self.get_mut),
             pick: Rc::clone(&self.pick),
             messages: Rc::clone(&self.messages),
-            ..*self
+            tiles: self.tiles,
         }
     }
 }
@@ -268,25 +283,33 @@ impl<S: 'static> Link<S> {
 /// ```
 #[must_use = "build gives the element"]
 pub struct CreatePanel<S> {
-    get: fn(&S) -> &CreateState,
-    get_mut: fn(&mut S) -> &mut CreateState,
+    get: Get<S>,
+    get_mut: GetMut<S>,
     pick: Picked<S>,
     width: f32,
+    named: bool,
 }
 
 impl<S: 'static> CreatePanel<S> {
     /// The panel of the host's state. `pick` takes what the user chose.
     pub fn new(
-        state: fn(&S) -> &CreateState,
-        state_mut: fn(&mut S) -> &mut CreateState,
+        state: impl Fn(&S) -> &CreateState + 'static,
+        state_mut: impl Fn(&mut S) -> &mut CreateState + 'static,
         pick: impl Fn(&mut S, CreateItem, &mut Tx) + 'static,
     ) -> CreatePanel<S> {
         CreatePanel {
-            get: state,
-            get_mut: state_mut,
+            get: Rc::new(state),
+            get_mut: Rc::new(state_mut),
             pick: Rc::new(pick),
             width: WIDTH,
+            named: true,
         }
+    }
+
+    /// Is no region with a name of its own, for a panel that is one.
+    pub fn untitled(mut self) -> CreatePanel<S> {
+        self.named = false;
+        self
     }
 
     /// Another width in points than that of a panel beside a canvas, such as that of a sheet on a
@@ -302,7 +325,7 @@ impl<S: 'static> CreatePanel<S> {
         // The bar of a list that scrolls stands beside the tiles.
         let inner = (self.width - layout.space.group).max(TILE[0]);
         let link = Link {
-            get: self.get,
+            get: Rc::clone(&self.get),
             get_mut: self.get_mut,
             pick: self.pick,
             messages: Rc::new(kit.ext::<CanvasCreateMessages>().into_owned()),
@@ -326,7 +349,7 @@ impl<S: 'static> CreatePanel<S> {
             kinds(&link, state, kit)
         };
         let main = if groups.is_empty() {
-            let get_mut = link.get_mut;
+            let get_mut = Rc::clone(&link.get_mut);
             StatePanel::no_results(format!("{}/state", state.key))
                 .title(link.messages.nothing.clone())
                 .action(link.messages.reset.clone(), move |s: &mut S, _| {
@@ -336,11 +359,13 @@ impl<S: 'static> CreatePanel<S> {
         } else {
             list(&link, state, &groups, kit)
         };
-        col()
-            .key(state.key.clone())
-            .role("region")
-            .label(link.messages.title.clone())
-            .w(self.width)
+        let all = col().key(state.key.clone());
+        let all = if self.named {
+            all.role("region").label(link.messages.title.clone())
+        } else {
+            all
+        };
+        all.w(self.width)
             .grow(1.0)
             .min_h(0.0)
             .gap(layout.space.group)
@@ -351,11 +376,12 @@ impl<S: 'static> CreatePanel<S> {
 }
 
 fn search<S: 'static>(link: &Link<S>, state: &CreateState, kit: &Kit) -> El {
-    let (get_mut, keys) = (link.get_mut, link.clone());
+    let (get_mut, edits) = (Rc::clone(&link.get_mut), Rc::clone(&link.get_mut));
+    let keys = link.clone();
     TextInput::new(&state.query)
         .label(link.messages.search.clone())
         .placeholder(link.messages.search.clone())
-        .on_edit(move |s: &mut S| &mut get_mut(s).query)
+        .on_edit(move |s: &mut S| &mut edits(s).query)
         .on_change(move |s: &mut S, _: &mut Tx| {
             let state = get_mut(s);
             state.current = None;
@@ -376,7 +402,7 @@ fn search<S: 'static>(link: &Link<S>, state: &CreateState, kit: &Kit) -> El {
 fn kinds<S: 'static>(link: &Link<S>, state: &CreateState, kit: &Kit) -> El {
     let names = CreateKind::ALL.map(|kind| kind.name(&link.messages));
     let chosen = CreateKind::ALL.iter().position(|k| *k == state.kind);
-    let get_mut = link.get_mut;
+    let get_mut = Rc::clone(&link.get_mut);
     let mut control = SegmentedControl::new(&names, chosen)
         .key(format!("{}/kind", state.key))
         .label(link.messages.kinds.clone())

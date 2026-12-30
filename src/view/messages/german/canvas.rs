@@ -69,5 +69,8 @@ german_texts! {
         width: "Breite",
         height: "Höhe",
         keep_tool: "Werkzeug behalten",
+        follow: "Einem Pfeil folgen",
+        simplified: "Beim Einfügen wurden Teile vereinfacht.",
+        full: "Die Zeichnung hat keinen Platz für weitere Elemente.",
     }
 }

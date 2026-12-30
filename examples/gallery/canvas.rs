@@ -198,8 +198,14 @@ fn drawing() -> Result<Canvas, ModelError> {
         "Ask the warehouse:\nwho packs on Saturday?",
     );
     plain.look.ink = CanvasColor::Named(Hue::Gray);
+    let beside = Element::new(
+        Id::new("beside"),
+        Form::Frame("How it goes".into()),
+        [890.0, -110.0, 480.0, 560.0],
+    );
     canvas.add_all([
         frame,
+        beside,
         written("title", [0.0, -82.0], 32.0, "How an order leaves us"),
         line,
         plain,
@@ -210,16 +216,26 @@ fn drawing() -> Result<Canvas, ModelError> {
                 data: "orders".into(),
                 name: "Orders per week".into(),
             }))),
-            [910.0, -110.0, 440.0, 270.0],
+            [910.0, -90.0, 440.0, 250.0],
         ),
     ])?;
     canvas.add_all(steps())?;
+    // What a frame holds moves with it, and is read after it.
+    let held = ["title", "underline", "remark"].map(Id::new);
+    let held: Vec<Id> = held
+        .into_iter()
+        .chain(steps().map(|step| step.id))
+        .collect();
+    canvas.change(&held, |element| element.frame = Some(Id::new("frame")));
     if let Some((image, _, (w, h))) = house() {
         let picture = Id::new("house");
         canvas.add_image(picture.clone(), image)?;
-        let area = [910.0, 190.0, 440.0, 440.0 * h as f32 / w as f32];
+        let area = [910.0, 180.0, 375.0, 375.0 * h as f32 / w as f32];
         canvas.add(Element::new(Id::new("photo"), Form::Image(picture), area))?;
     }
+    canvas.change(&["chart", "photo"].map(Id::new), |element| {
+        element.frame = Some(Id::new("beside"));
+    });
     Ok(canvas)
 }
 
@@ -234,6 +250,11 @@ impl Sketch {
             state,
             chart: ChartState::new("canvas-chart", weekly()).ok(),
         }
+    }
+
+    #[allow(dead_code)] // Used by the tests.
+    pub(super) fn state_mut(&mut self) -> &mut CanvasState {
+        &mut self.state
     }
 
     fn event(&mut self, event: CanvasEvent) {

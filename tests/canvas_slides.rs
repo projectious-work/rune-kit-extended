@@ -134,57 +134,60 @@ fn canvas() -> Canvas {
 }
 
 /// A plain drawing in place of that of the canvas view.
-fn draw(canvas: &Canvas, kit: &Kit) -> DrawPart {
+fn draw(canvas: &Canvas, kit: &Kit) -> DrawPart<App> {
     let (canvas, kit) = (canvas.clone(), kit.clone());
-    Rc::new(move |[left, top, w, _]: [f32; 4], size: [f32; 2]| {
-        let tokens = kit.ext::<CanvasTokens>();
-        let scale = size[0] / w;
-        let mut shape = Shape::new();
-        let mut words = Vec::new();
-        for element in canvas.elements() {
-            if matches!(element.form, Form::Frame(_)) {
-                continue;
-            }
-            let [x, y, w, h] = element.area;
-            let hue = |color| match color {
-                CanvasColor::Named(hue) => Hue::ALL.iter().position(|h| *h == hue).unwrap(),
-                CanvasColor::Rgb(_) => 0,
-            };
-            let (ink, fill) = (hue(element.look.ink), element.look.fill.map_or(0, hue));
-            for stroke in strokes(element) {
-                let place = |p: &[f32; 2]| [(p[0] + x - left) * scale, (p[1] + y - top) * scale];
-                shape = match stroke {
-                    Stroke::Line { points, width, .. } => shape.stroke_with(
-                        points.iter().map(place).collect::<Vec<_>>(),
-                        false,
-                        width * scale,
-                        LineCap::Round,
-                        tokens.ink[ink],
-                    ),
-                    Stroke::Area { points, paint } => {
-                        assert_eq!(paint, Paint::Fill);
-                        let points: Vec<_> = points.iter().map(place).collect();
-                        shape.fill(points, tokens.area[fill])
-                    }
+    Rc::new(
+        move |_: &App, [left, top, w, _]: [f32; 4], size: [f32; 2]| {
+            let tokens = kit.ext::<CanvasTokens>();
+            let scale = size[0] / w;
+            let mut shape = Shape::new();
+            let mut words = Vec::new();
+            for element in canvas.elements() {
+                if matches!(element.form, Form::Frame(_)) {
+                    continue;
+                }
+                let [x, y, w, h] = element.area;
+                let hue = |color| match color {
+                    CanvasColor::Named(hue) => Hue::ALL.iter().position(|h| *h == hue).unwrap(),
+                    CanvasColor::Rgb(_) => 0,
                 };
+                let (ink, fill) = (hue(element.look.ink), element.look.fill.map_or(0, hue));
+                for stroke in strokes(element) {
+                    let place =
+                        |p: &[f32; 2]| [(p[0] + x - left) * scale, (p[1] + y - top) * scale];
+                    shape = match stroke {
+                        Stroke::Line { points, width, .. } => shape.stroke_with(
+                            points.iter().map(place).collect::<Vec<_>>(),
+                            false,
+                            width * scale,
+                            LineCap::Round,
+                            tokens.ink[ink],
+                        ),
+                        Stroke::Area { points, paint } => {
+                            assert_eq!(paint, Paint::Fill);
+                            let points: Vec<_> = points.iter().map(place).collect();
+                            shape.fill(points, tokens.area[fill])
+                        }
+                    };
+                }
+                if let Some(label) = &element.label {
+                    let mut style = kit.ty.ui;
+                    (style.size, style.line_height) = (label.size * 1.6 * scale, 0.0);
+                    words.push(
+                        col()
+                            .absolute((x - left) * scale, (y - top) * scale)
+                            .size(w * scale, h * scale)
+                            .center()
+                            .child(text(label.text.clone()).font(style).color(tokens.ink[0])),
+                    );
+                }
             }
-            if let Some(label) = &element.label {
-                let mut style = kit.ty.ui;
-                (style.size, style.line_height) = (label.size * 1.6 * scale, 0.0);
-                words.push(
-                    col()
-                        .absolute((x - left) * scale, (y - top) * scale)
-                        .size(w * scale, h * scale)
-                        .center()
-                        .child(text(label.text.clone()).font(style).color(tokens.ink[0])),
-                );
-            }
-        }
-        el().size(size[0], size[1])
-            .fill(tokens.ground)
-            .child(drawing(shape).absolute(0.0, 0.0).w_full().h_full())
-            .children(words)
-    })
+            el().size(size[0], size[1])
+                .fill(tokens.ground)
+                .child(drawing(shape).absolute(0.0, 0.0).w_full().h_full())
+                .children(words)
+        },
+    )
 }
 
 fn app(kit: Kit, part: Part) -> App {
@@ -230,7 +233,7 @@ fn view(app: &App, _: &mut Cx<App>) -> El {
         Rc::clone(&draw),
     )
     .on_event(|a: &mut App, e, _| event(a, e))
-    .build(&app.slides, kit, &mut layer);
+    .build(app, &app.slides, kit, &mut layer);
     let list = || {
         SlideList::new(
             "slides",

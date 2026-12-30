@@ -31,7 +31,8 @@ pub struct SlideList<'a, S> {
     link: Link<S>,
     deck: &'a Deck,
     slides: Vec<Slide>,
-    draw: DrawPart,
+    draw: DrawPart<S>,
+    titled: bool,
 }
 
 impl<'a, S: 'static> SlideList<'a, S> {
@@ -42,14 +43,21 @@ impl<'a, S: 'static> SlideList<'a, S> {
         deck: &'a Deck,
         slides: Vec<Slide>,
         reach: impl Fn(&mut S) -> &mut SlidesState + 'static,
-        draw: DrawPart,
+        draw: DrawPart<S>,
     ) -> SlideList<'a, S> {
         SlideList {
             link: Link::new(key, reach),
             deck,
             slides,
             draw,
+            titled: true,
         }
+    }
+
+    /// Leaves out the heading, for a panel that has one.
+    pub fn untitled(mut self) -> SlideList<'a, S> {
+        self.titled = false;
+        self
     }
 
     /// Reports what the user chooses and changes.
@@ -108,7 +116,7 @@ impl<'a, S: 'static> SlideList<'a, S> {
             .items_center()
             .justify_between()
             .gap(layout.space.related)
-            .child(title)
+            .children(self.titled.then_some(title))
             .child(present);
         frame
             .child(head)
@@ -156,7 +164,11 @@ impl<'a, S: 'static> SlideList<'a, S> {
             shown.len(),
             Self::height(kit),
             move |_: &S, at| keys.key(places.get(at).copied().unwrap_or(at)).into(),
-            move |_: &S, at| shown.get(at).map_or_else(el, |slide| one.build(*slide, at)),
+            move |s: &S, at| {
+                shown
+                    .get(at)
+                    .map_or_else(el, |slide| one.build(s, *slide, at))
+            },
         );
         col()
             .key(link.part("list"))
@@ -312,7 +324,7 @@ struct Known {
 struct Row<S> {
     link: Link<S>,
     known: Rc<Known>,
-    draw: DrawPart,
+    draw: DrawPart<S>,
     chosen: Option<usize>,
     held: Option<usize>,
     noted: Vec<bool>,
@@ -332,7 +344,7 @@ impl<S: 'static> Row<S> {
     }
 
     /// The row of a slide, which stands at `at` now.
-    fn build(&self, place: usize, at: usize) -> El {
+    fn build(&self, s: &S, place: usize, at: usize) -> El {
         let kit = &self.kit;
         let layout = measures(kit);
         let messages = kit.ext::<CanvasSlidesMessages>();
@@ -367,7 +379,7 @@ impl<S: 'static> Row<S> {
             )
             .children((!marks.is_empty()).then(|| quiet(marks.clone()).truncate()));
         let size = fitting(slide.area, SMALL);
-        let picture = framed((self.draw)(slide.area, size), size, kit);
+        let picture = framed((self.draw)(s, slide.area, size), size, kit);
         // As wide for a slide of any shape, so that the names stand below each other.
         let picture = col()
             .size(SMALL[0], SMALL[1])

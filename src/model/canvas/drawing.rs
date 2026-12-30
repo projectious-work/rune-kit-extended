@@ -5,6 +5,7 @@ use std::fmt;
 use std::rc::Rc;
 
 use super::element::{CanvasColor, Element, Form};
+use super::slides::Deck;
 use crate::model::base::{Id, ModelError};
 
 /// The most elements on one canvas.
@@ -52,6 +53,8 @@ pub struct Canvas {
     images: BTreeMap<Id, CanvasImage>,
     /// The color of the ground; without one it is that of the theme.
     pub ground: Option<CanvasColor>,
+    /// The order and the notes of its frames as slides.
+    pub deck: Deck,
 }
 
 impl Canvas {
