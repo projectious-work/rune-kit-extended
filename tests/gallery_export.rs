@@ -51,8 +51,13 @@ const PAGES: [(&str, f32, &[&str]); 33] = [
     ),
     (
         "shares",
-        2200.0,
-        &["shares/treemap", "shares/sunburst", "shares/sankey"],
+        2700.0,
+        &[
+            "shares/treemap",
+            "shares/sunburst",
+            "shares/sankey",
+            "answers",
+        ],
     ),
     (
         "compare",
@@ -115,7 +120,7 @@ const PAGES: [(&str, f32, &[&str]); 33] = [
     ),
     (
         "functions",
-        5400.0,
+        6500.0,
         &[
             "own",
             "waves",
@@ -126,6 +131,8 @@ const PAGES: [(&str, f32, &[&str]); 33] = [
             "push",
             "arrows",
             "streamlines",
+            "closer",
+            "lap",
         ],
     ),
     ("chart-builder", 900.0, &["chart-builder"]),

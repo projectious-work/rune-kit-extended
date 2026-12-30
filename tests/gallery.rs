@@ -1780,7 +1780,7 @@ fn the_pictures_of_the_new_pages() {
         ("network", 800),
         ("capacity", 800),
         ("pivot", 800),
-        ("shares", 1900),
+        ("shares", 2400),
         ("forms", 3500),
         ("diagrams", 2700),
     ];
