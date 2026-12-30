@@ -143,6 +143,8 @@ pub enum Page {
     Networks,
     /// An organization as a tree that opens and closes.
     Hierarchy,
+    /// Circuits and logic diagrams.
+    Circuits,
     /// The systems of a shop with their states.
     Topology,
     /// A graph to build from kinds of nodes.
@@ -331,6 +333,7 @@ const GROUPS: [Group; 8] = [
             Page::Hierarchy,
             Page::Topology,
             Page::NodeEditor,
+            Page::Circuits,
             Page::Logs,
             Page::Services,
         ],
@@ -480,6 +483,7 @@ impl Page {
             Page::Hierarchy => about("tree-diagram", "Tree diagram", &signs::TREE, "Who works with whom in a company, to open and close level by level."),
             Page::Topology => about("topology", "Systems", &signs::SERVERS, "The systems of a shop, their groups and connections, and what does not work."),
             Page::NodeEditor => about("node-editor", "Node editor", &signs::NODES, "A report that is built from steps, by dragging or with buttons."),
+            Page::Circuits => about("circuits", "Circuits and logic", &signs::GATE, "Circuit diagrams and logic gates, with inputs to turn on and off."),
             Page::Overview => about("overview", "Build and computer", &glyphs::INFO, "What this build is and how it draws."),
             Page::Plot => about("plot", "Plot trial", &glyphs::FILE_CODE, "Four plot scenes to zoom, pan and drag."),
             Page::Video => about("video", "Video", &glyphs::TRIANGLE_RIGHT, "A short clip without sound."),
@@ -549,6 +553,7 @@ impl Page {
             Page::Hierarchy => "A tree of cards that opens and closes in both directions, walked with the arrow keys.",
             Page::Topology => "Systems within groups, with their states in signs and words, and a filter for what does not work.",
             Page::NodeEditor => "Undo, arranging, copies, an overview map and a panel that does without dragging, around Rune's node graph.",
+            Page::Circuits => "Circuits on a grid and logic diagrams that arrange themselves and work out their values, in the symbols of two norms.",
             Page::Delivery => "Burn-down, burn-up, cumulative flow, cycle time and throughput from the records of a team.",
             Page::Shares => "Treemap, sunburst and Sankey diagram.",
             Page::Goals => "Gauge, bars against targets, funnel and radar.",
@@ -638,6 +643,7 @@ impl Page {
                 | Page::Hierarchy
                 | Page::Topology
                 | Page::NodeEditor
+                | Page::Circuits
         )
     }
 

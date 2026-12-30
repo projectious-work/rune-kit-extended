@@ -1,0 +1,37 @@
+slug = "circuit-drawings"
+kind = "feature"
+version = 1
+status = "draft"
+basis = ["rune-kit-extended-architecture@v7"]
+roadmap = ["F-138"]
+
+[answers]
+figures = false
+options = false
+plan = false
+concept = true
+incident = false
+running = true
+architecture = "Two more kinds of drawings inside the library."
+module = "They stand in the module for drawings that the architecture names."
+network = "The library opens no connection."
+data = "Nothing is stored; all data stay with the application."
+process = true
+messages = "Only the application and the component talk to each other."
+code = false
+breaking = true
+costs = false
+
+[[view]]
+kind = "screen"
+title = "An adder that works"
+caption = "The user has set A and B to 1. Everything that is 1 stands out by color, by strength and by its digit."
+alt = "A logic diagram with three inputs at the left, five gates in two columns and the outputs Sum and Carry at the right. The wires from A and B through a gate to Carry are blue and thick."
+file = "design/page.png"
+
+[[view]]
+kind = "flow"
+title = "How an input changes the drawing"
+caption = "The library works out the values; the application only says which input changed."
+alt = "The user turns an input around, the application passes it on, the library works out all values and draws the wires anew."
+file = "diagrams/flow.toml"

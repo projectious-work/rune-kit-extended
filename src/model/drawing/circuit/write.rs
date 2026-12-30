@@ -29,11 +29,10 @@ pub(in crate::model::drawing) fn write(
     let (name, over) = plain(name);
     let rect = pen.text(at, anchor, &name, style, tone);
     if over {
-        let [x, y, w, _] = rect;
-        pen.line(
-            [[x, y + 1.0], [x + w, y + 1.0]],
-            Stroke::new(tone, Weight::Line),
-        );
+        let [x, y, w, h] = rect;
+        // Close above the capital letters.
+        let y = y + h * 0.1;
+        pen.line([[x, y], [x + w, y]], Stroke::new(tone, Weight::Line));
     }
     rect
 }

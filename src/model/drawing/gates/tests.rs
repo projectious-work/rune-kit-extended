@@ -6,7 +6,7 @@ use super::{
 };
 use crate::model::base::{Id, ModelError};
 use crate::model::drawing::tests::{measure, number};
-use crate::model::drawing::{Drawing, Mark, Picture, Sketch, Spacing};
+use crate::model::drawing::{Drawing, Mark, Picture, Sketch, Spacing, Tone, Weight};
 
 fn next(seed: &mut u64) -> usize {
     *seed = seed
@@ -349,4 +349,29 @@ fn cir030_every_part_is_named_with_its_kind_value_and_sources() {
     // The line over a negated name is drawn, not written.
     let over = |mark: &Mark| matches!(mark, Mark::Text { words, .. } if words.contains('\u{305}'));
     assert!(!latch.marks().iter().any(over));
+}
+
+#[test]
+fn cir023_what_is_1_differs_in_color_strength_and_digit() {
+    let one = Logic::new(vec![
+        LogicPart::input("a", "A").holding([true]),
+        LogicPart::output("b", "B", "a"),
+        LogicPart::output("c", "C", Signal::of("a").inverted()),
+        LogicPart::input("d", "D").holding([false]),
+        LogicPart::output("e", "E", "d"),
+    ])
+    .expect("a circuit");
+    let drawing = drawn(&one);
+    let looks = drawing.marks().iter().filter_map(|mark| match mark {
+        Mark::Line { stroke, .. } => Some((stroke.tone, stroke.weight)),
+        _ => None,
+    });
+    let looks: Vec<_> = looks.collect();
+    assert!(looks.contains(&(Tone::Series(0), Weight::Data)));
+    assert!(looks.contains(&(Tone::Ink, Weight::Outline)));
+    let digits = drawing.marks().iter().filter_map(|mark| match mark {
+        Mark::Text { words, .. } if words == "0" || words == "1" => Some(words.as_str()),
+        _ => None,
+    });
+    assert_eq!(digits.collect::<Vec<_>>(), ["1", "1", "0", "0", "0"]);
 }

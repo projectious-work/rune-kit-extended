@@ -84,6 +84,9 @@ signs! {
     /// A tree of boxes.
     TREE "tree"
         "M6 2H10V5H6ZM1.5 11H5V14H1.5ZM6.3 11H9.7V14H6.3ZM11 11H14.5V14H11ZM8 5V11M3.2 11V8H12.8V11"
+    /// A gate with two inputs.
+    GATE "gate"
+        "M4.5 3H8A5 5 0 0 1 8 13H4.5ZM1.5 5.5H4.5M1.5 10.5H4.5M13 8H15"
     /// Two servers.
     SERVERS "servers"
         "M2.5 2.5H13.5V7H2.5ZM2.5 9H13.5V13.5H2.5ZM5 4.7H5.1M5 11.2H5.1M8 4.7H11M8 11.2H11"

@@ -148,6 +148,7 @@ const PAGES: [(&str, f32, &[&str]); 33] = [
     ("tree-diagram", 900.0, &["tree"]),
     ("topology", 900.0, &["topology"]),
     ("node-editor", 900.0, &["node-editor"]),
+    ("circuits", 900.0, &["circuits"]),
     ("planning", 900.0, &["planning-plan"]),
     ("network", 900.0, &["network"]),
     ("capacity", 900.0, &["capacity"]),
