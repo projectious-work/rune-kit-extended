@@ -110,7 +110,7 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   100,000 paragraphs and other elements, or 40,000 elements in one list or quote. So it does with a longer passage with
   more accents, vowel signs and other marks on its letters than nearly every language has. `VersionComparison::of_text`
   refuses such a text with the same limit.
-- Texts that are slow to draw show their beginning only, in table cells and wherever many of them stand together: pivot
+- Texts that are slow to draw show their beginning only, in table cells of any width and wherever many of them stand together: pivot
   tables, filters, totals, the version history and the summary of a chart in a document. `ActionApproval` still shows all;
   from a passage with far more marks on its letters than nearly every language has, it writes them as codes.
 - A table cell draws only the letters that have a place in it. It looks as before; its hint shows the first 1,000 letters,

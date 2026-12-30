@@ -455,6 +455,14 @@ fn script(c: char) -> usize {
     }
 }
 
+/// What a mark counts in a cell that is too much with the others in view: at least one mark of no
+/// single script for each of its parts, and two where few fonts can draw it.
+#[cfg(feature = "data-grid")]
+fn shown_units(c: char) -> usize {
+    let rare = if is_rare(c) { 2 * MARK_UNITS } else { 0 };
+    (parts(c) * MARK_UNITS).max(mark_units(c)).max(rare)
+}
+
 /// The parts that a vowel sign is drawn as: some stand on two or three sides of their letter.
 fn parts(c: char) -> usize {
     match c {
@@ -912,8 +920,7 @@ impl Room {
         let drawn = if short { text.as_str() } else { drawn };
         let places = letters_in(width);
         let quick = self.takes_line(drawn, places);
-        // No script has more marks than that in the letters that are seen.
-        let most = CELL_MARKS.max(places / 3);
+        let most = CELL_MARKS.max(places / 4) * MARK_UNITS;
         if quick && drawn.len() == text.len() {
             return CellText::Whole(text);
         }
@@ -921,7 +928,7 @@ impl Room {
         let shown = drawn.chars().take(SHOWN).take_while(|&c| {
             let sign = mark(c) && !c.is_alphanumeric();
             if sign || mark_units(c) > 0 || is_rare(c) {
-                marks += parts(c);
+                marks += shown_units(c);
             }
             quick || marks <= most
         });
@@ -1381,6 +1388,32 @@ mod tests {
             }
             // The first cells have room for 500 marks over what their letters allow.
             assert!(shown < 1_000 * CELL_MARKS + 3_000, "{part}: {shown}");
+        }
+    }
+
+    /// Where the room is used up, a wide cell shows more marks, but fewer of those that count more.
+    #[cfg(feature = "data-grid")]
+    #[test]
+    fn dgr050_a_wide_cell_shows_few_marks_that_count_much() {
+        let shown = |part: &str, width: f32| {
+            let room = Room::new();
+            let text = part.repeat(200);
+            let cells = (0..1_000).map(|_| room.cell(text.clone(), width));
+            let Some(CellText::Part { pieces, .. }) = cells.last() else {
+                panic!("{part} is whole")
+            };
+            let marks = pieces.concat();
+            marks.chars().filter(|&c| mark_units(c) > 0).count()
+        };
+        // A mark of one part, a rare one, one of two parts, and the one that counts most.
+        for (part, narrow, wide) in [
+            ("\u{915}\u{947}", 4, 16),
+            ("\u{abc0}\u{abe3}", 2, 8),
+            ("\u{995}\u{9cb}", 2, 8),
+            ("\u{f40}\u{f77}\u{f40}", 1, 4),
+        ] {
+            assert_eq!(shown(part, 80.0), narrow, "{part:?}");
+            assert_eq!(shown(part, 395.0), wide, "{part:?}");
         }
     }
 
