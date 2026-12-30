@@ -10,6 +10,7 @@ mod circuit;
 mod figure;
 mod gates;
 mod lines;
+mod links;
 mod mindmap;
 mod petri;
 mod relations;
@@ -19,7 +20,9 @@ mod syntax;
 #[cfg(test)]
 mod tests;
 
+pub use automaton::{Automaton, MOST_STATES, MOST_TRANSITIONS, State, Transition};
 pub use lines::{arc, bezier, bow, corners, middle};
+pub use petri::{Arc, Gate, MOST_ARCS, MOST_PLACES, PetriNet, Place};
 pub use sketch::{
     Anchor, Area, Dash, Drawing, Ink, MOST_DRAWN, Mark, Paint, Part, Picture, Sketch, Spacing,
     Stroke, Tip, Tone, Type, Weight,

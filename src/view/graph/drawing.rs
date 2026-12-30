@@ -1,0 +1,585 @@
+//! [`DrawingView`]: any [`Picture`], such as an automaton or a circuit, to zoom, to select and to
+//! read (`drawings@v1`).
+
+mod inks;
+
+use std::cell::RefCell;
+use std::collections::HashMap;
+use std::fmt;
+use std::rc::Rc;
+
+use rune::{El, Key, KeyEvent, LiveRegion, TextStyle, Tx, col, el, text};
+use rune_kit::Kit;
+
+use super::board::{self, Board, Reach, Start, Tap, scaled, touch};
+use super::pane;
+use crate::model::base::effort::Room;
+use crate::model::base::{Id, Loadable};
+use crate::model::drawing::{Area, Drawing, Mark, Part, Picture, Sketch, Spacing, Type};
+use crate::view::messages::{DrawingMessages, Written};
+use crate::view::patterns::{StatePanel, loadable};
+use crate::view::render::drawing;
+use crate::view::tokens::{caption, measures, text_roles};
+
+use inks::Inks;
+
+/// Below this scale texts are left out: they could not be read.
+const READABLE: f32 = 0.3;
+/// The most letters of a text in a drawing.
+const LONGEST: usize = 200;
+/// How near a press has to be to a line, in points of the pane.
+const NEAR: f32 = 8.0;
+
+/// What a user did in a [`DrawingView`].
+#[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum DrawingEvent {
+    /// Another part is selected, or none.
+    Selected(Option<Id>),
+    /// The selected part was opened, by Enter or a double press.
+    Activated(Id),
+}
+
+/// The fonts and distances of a drawing: what changes its places.
+#[derive(Clone, PartialEq)]
+struct Letters {
+    styles: [TextStyle; 4],
+    spacing: Spacing,
+}
+
+impl Letters {
+    fn of(kit: &Kit) -> Letters {
+        let roles = text_roles(kit);
+        let space = measures(kit).space;
+        Letters {
+            styles: [
+                caption(kit),
+                roles.style(roles.body),
+                kit.ty.ui_medium,
+                TextStyle {
+                    size: roles.caption.size,
+                    ..roles.style(roles.code)
+                },
+            ],
+            spacing: Spacing {
+                control: space.control,
+                related: space.related,
+                group: space.group,
+                section: space.group * 3.0,
+                node: space.group * 2.0,
+            },
+        }
+    }
+
+    fn style(&self, style: Type) -> TextStyle {
+        self.styles[style as usize]
+    }
+}
+
+/// What a [`DrawingView`] shows and how it is looked at. The host owns it.
+pub struct DrawingState {
+    key: String,
+    picture: Rc<dyn Picture>,
+    board: Board,
+    selected: Option<Id>,
+    /// The drawing as last made, with what it was made for.
+    made: RefCell<Option<(Letters, String, Rc<Drawing>)>>,
+}
+
+impl fmt::Debug for DrawingState {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("DrawingState")
+            .field("key", &self.key)
+            .field("board", &self.board)
+            .field("selected", &self.selected)
+            .finish_non_exhaustive()
+    }
+}
+
+impl DrawingState {
+    /// A state that shows this picture; `key` is unique in the window.
+    pub fn new(key: impl Into<String>, picture: impl Picture + 'static) -> DrawingState {
+        DrawingState {
+            key: key.into(),
+            picture: Rc::new(picture),
+            board: Board::default(),
+            selected: None,
+            made: RefCell::new(None),
+        }
+    }
+
+    /// Shows another picture. The zoom stays, and so does the selection if its part is still there.
+    pub fn set_picture(&mut self, picture: impl Picture + 'static) {
+        self.picture = Rc::new(picture);
+        self.made.replace(None);
+    }
+
+    /// Shows all of the drawing again, as at first.
+    pub fn show_all(&mut self) {
+        self.board.forget();
+    }
+
+    /// The selected part.
+    pub fn selected(&self) -> Option<&Id> {
+        self.selected.as_ref()
+    }
+
+    /// Selects a part for the host, or none.
+    pub fn select(&mut self, id: Option<&Id>) {
+        self.selected = id.cloned();
+    }
+
+    /// The scale of the view; 1 is the natural size.
+    pub fn scale(&self) -> f32 {
+        self.board.scale()
+    }
+
+    /// Shows the overview map or hides it; `None` shows it where there is room and part of the
+    /// drawing lies outside of the pane.
+    pub fn set_overview(&mut self, shows: Option<bool>) {
+        self.board.set_overview(shows);
+    }
+
+    /// The drawing for these fonts, distances and language.
+    fn drawing(&self, kit: &Kit) -> Rc<Drawing> {
+        let (letters, written) = (Letters::of(kit), Written::of(kit));
+        // What tells one way to write numbers from another.
+        let texts = kit.ext::<DrawingMessages>();
+        let locale = format!("{} {}", texts.language(), written.number("-1234567.5"));
+        if let Some((before, language, drawing)) = &*self.made.borrow()
+            && *before == letters
+            && *language == locale
+        {
+            return Rc::clone(drawing);
+        }
+        let sizes = RefCell::new(HashMap::new());
+        let room = Room::new();
+        let measure = |words: &str, style: Type| {
+            let known = sizes.borrow().get(&(words.to_owned(), style)).copied();
+            known.unwrap_or_else(|| {
+                let shown = room.text(short(words));
+                let (w, h) = rune::text::measure(&shown, &[], letters.style(style), None);
+                let size = [w.ceil(), h];
+                sizes.borrow_mut().insert((words.to_owned(), style), size);
+                size
+            })
+        };
+        let number = |value: f64, decimals: usize| {
+            let plain = format!("{value:.decimals$}");
+            let plain = if plain.contains('.') {
+                plain.trim_end_matches('0').trim_end_matches('.')
+            } else {
+                &plain
+            };
+            written.number(plain)
+        };
+        let say = |english: &str| texts.say(english).to_owned();
+        let mut pen = Sketch::new(&measure, &number, letters.spacing).say(&say);
+        self.picture.sketch(&mut pen);
+        let drawing = Rc::new(pen.finish());
+        self.made
+            .replace(Some((letters, locale, Rc::clone(&drawing))));
+        drawing
+    }
+
+    /// The part that is selected, if it is there.
+    fn current(&self) -> Option<(usize, Rc<Drawing>)> {
+        let id = self.selected.as_ref()?;
+        let made = self.made.borrow();
+        let (_, _, drawing) = made.as_ref()?;
+        let at = drawing.parts().iter().position(|p| p.id == *id)?;
+        Some((at, Rc::clone(drawing)))
+    }
+
+    /// What the line below the drawing says.
+    fn said(&self) -> String {
+        match self.current() {
+            Some((at, drawing)) => say(&drawing.parts()[at]),
+            None => {
+                let made = self.made.borrow();
+                let drawing = made.as_ref().map(|(_, _, drawing)| drawing);
+                drawing.map_or_else(String::new, |d| d.summary().to_owned())
+            }
+        }
+    }
+}
+
+/// A text of the host that is not too long for a drawing.
+fn short(words: &str) -> String {
+    match words.char_indices().nth(LONGEST) {
+        Some((end, _)) => format!("{}…", &words[..end]),
+        None => words.to_owned(),
+    }
+}
+
+/// A part in words.
+fn say(part: &Part) -> String {
+    match (part.name.is_empty(), part.detail.is_empty()) {
+        (false, false) => format!("{}: {}", part.name, part.detail),
+        (false, true) => part.name.clone(),
+        (true, _) => part.detail.clone(),
+    }
+}
+
+fn middle_of(part: &Part) -> [f32; 2] {
+    if let Area::Along(points) = &part.area {
+        return crate::model::drawing::middle(points).0;
+    }
+    let [x, y, w, h] = part.area.bounds();
+    [x + w / 2.0, y + h / 2.0]
+}
+
+type Get<S> = Rc<dyn Fn(&S) -> &DrawingState>;
+type GetMut<S> = Rc<dyn Fn(&mut S) -> &mut DrawingState>;
+type Report<S> = Rc<dyn Fn(&mut S, DrawingEvent, &mut Tx)>;
+
+/// What the handlers of one build share.
+struct Hands<S> {
+    get_mut: GetMut<S>,
+    report: Option<Report<S>>,
+    /// How near a press has to be, in points of the pane.
+    near: f32,
+}
+
+impl<S> Clone for Hands<S> {
+    fn clone(&self) -> Hands<S> {
+        Hands {
+            get_mut: Rc::clone(&self.get_mut),
+            report: self.report.clone(),
+            near: self.near,
+        }
+    }
+}
+
+impl<S: 'static> Hands<S> {
+    fn report(&self, s: &mut S, event: DrawingEvent, tx: &mut Tx) {
+        if let Some(report) = &self.report {
+            report(s, event, tx);
+        }
+    }
+
+    fn choose(&self, s: &mut S, at: Option<usize>, tx: &mut Tx) {
+        let state = (self.get_mut)(s);
+        let Some(drawing) = state.made.borrow().as_ref().map(|(_, _, d)| Rc::clone(d)) else {
+            return;
+        };
+        let part = at.and_then(|at| drawing.parts().get(at));
+        let id = part.map(|part| part.id.clone());
+        if state.selected == id {
+            return;
+        }
+        tx.instant();
+        state.selected.clone_from(&id);
+        if let Some(part) = part {
+            state.board.reveal(part.area.bounds(), tx);
+        }
+        tx.announce(state.said(), LiveRegion::Polite);
+        self.report(s, DrawingEvent::Selected(id), tx);
+    }
+
+    fn open(&self, s: &mut S, tx: &mut Tx) -> bool {
+        let current = (self.get_mut)(s).current();
+        let Some((at, drawing)) = current else {
+            return false;
+        };
+        let id = drawing.parts()[at].id.clone();
+        self.report(s, DrawingEvent::Activated(id), tx);
+        true
+    }
+
+    fn tap(&self, s: &mut S, tap: Tap, tx: &mut Tx) {
+        let state = (self.get_mut)(s);
+        let reach = self.near / state.scale().max(0.01);
+        let made = state.made.borrow();
+        let hit = made.as_ref().and_then(|(_, _, d)| d.hit(tap.at, reach));
+        drop(made);
+        let same = hit.is_some() && state.current().map(|(at, _)| at) == hit;
+        if tap.twice && same {
+            self.open(s, tx);
+        } else {
+            self.choose(s, hit, tx);
+        }
+    }
+
+    fn key(&self, s: &mut S, event: &KeyEvent, by: f32, tx: &mut Tx) -> bool {
+        let state = (self.get_mut)(s);
+        if let Some(step) = pane::step_of(event, by, true) {
+            state.board.step(step, tx);
+            return true;
+        }
+        let mods = event.mods;
+        if mods.ctrl || mods.cmd || mods.alt || mods.shift {
+            return false;
+        }
+        let current = state.current();
+        let count = |state: &DrawingState| {
+            let made = state.made.borrow();
+            made.as_ref().map_or(0, |(_, _, d)| d.parts().len())
+        };
+        let to = match (&event.key, &current) {
+            (Key::Enter, _) => return self.open(s, tx),
+            (Key::Escape, Some(_)) => None,
+            (Key::Home, _) => Some(0),
+            (Key::End, _) => count(state).checked_sub(1),
+            (Key::Left | Key::Right | Key::Up | Key::Down, None) => Some(0),
+            (key, Some((at, drawing))) => {
+                let way = match key {
+                    Key::Left => [-1.0, 0.0],
+                    Key::Right => [1.0, 0.0],
+                    Key::Up => [0.0, -1.0],
+                    Key::Down => [0.0, 1.0],
+                    _ => return false,
+                };
+                Some(toward(drawing, *at, way).unwrap_or(*at))
+            }
+            _ => return false,
+        };
+        let count = count(state);
+        self.choose(s, to.filter(|at| *at < count), tx);
+        true
+    }
+}
+
+/// The part that is nearest to another one in a direction; what lies to the side counts as farther.
+fn toward(drawing: &Drawing, from: usize, way: [f32; 2]) -> Option<usize> {
+    let [x, y] = middle_of(&drawing.parts()[from]);
+    let far = |at: usize| {
+        let [a, b] = middle_of(&drawing.parts()[at]);
+        let along = (a - x) * way[0] + (b - y) * way[1];
+        let aside = ((a - x) * way[1]).abs() + ((b - y) * way[0]).abs();
+        // Within half a right angle to each side.
+        (along > 0.5 && aside <= along * 1.01).then_some(along + 2.0 * aside)
+    };
+    let found = (0..drawing.parts().len()).filter(|at| *at != from);
+    let found = found.filter_map(|at| Some((at, far(at)?)));
+    found.min_by(|a, b| a.1.total_cmp(&b.1)).map(|(at, _)| at)
+}
+
+/// Draws a [`DrawingState`] with buttons to zoom, and says below it what is selected.
+#[must_use = "build gives the element"]
+pub struct DrawingView<S> {
+    label: String,
+    get: Get<S>,
+    get_mut: GetMut<S>,
+    report: Option<Report<S>>,
+    data: Loadable<()>,
+}
+
+impl<S: 'static> DrawingView<S> {
+    /// A view named `label` of the state that `get` and `get_mut` reach.
+    pub fn new(
+        label: impl Into<String>,
+        get: impl Fn(&S) -> &DrawingState + 'static,
+        get_mut: impl Fn(&mut S) -> &mut DrawingState + 'static,
+    ) -> DrawingView<S> {
+        DrawingView {
+            label: label.into(),
+            get: Rc::new(get),
+            get_mut: Rc::new(get_mut),
+            report: None,
+            data: Loadable::Ready(()),
+        }
+    }
+
+    /// What the host does with the user's actions.
+    pub fn on_event(mut self, f: impl Fn(&mut S, DrawingEvent, &mut Tx) + 'static) -> Self {
+        self.report = Some(Rc::new(f));
+        self
+    }
+
+    /// Whether the data is there; the view shows the preset for anything but `Ready`.
+    pub fn data(mut self, data: Loadable<()>) -> Self {
+        self.data = data;
+        self
+    }
+
+    /// The element. It grows with its parent and keeps a least height. An open menu of its buttons is
+    /// part of it, which a page that scrolls may cut off; [`Self::build_in`] puts it above all.
+    pub fn build(self, s: &S, kit: &Kit) -> El {
+        let mut layer = Vec::new();
+        let view = self.build_in(s, kit, &mut layer);
+        view.children(layer)
+    }
+
+    /// Like [`Self::build`], with an open menu in `layer`, which the host draws last.
+    pub fn build_in(self, s: &S, kit: &Kit, layer: &mut Vec<El>) -> El {
+        let state = (self.get)(s);
+        let place = format!("{}/state", state.key);
+        let frame = col()
+            .key(state.key.clone())
+            .role("group")
+            .label(self.label.clone())
+            .grow(1.0)
+            .min_h(pane::least_height(kit))
+            .self_stretch()
+            .gap(measures(kit).space.related)
+            .fill(kit.c.bg_base);
+        if !matches!(self.data, Loadable::Ready(())) {
+            return frame.child(loadable(place, &self.data, kit, |()| col()));
+        }
+        let drawing = state.drawing(kit);
+        if drawing.marks().is_empty() {
+            return frame.child(StatePanel::empty(place).build(kit));
+        }
+        let layout = measures(kit);
+        let hands = Hands {
+            get_mut: Rc::clone(&self.get_mut),
+            report: self.report.clone(),
+            near: NEAR.max(layout.target / 2.0),
+        };
+        let get_mut = Rc::clone(&self.get_mut);
+        let reach: Reach<S> = Rc::new(move |s: &mut S| &mut get_mut(s).board);
+        let key = format!("{}/pane", state.key);
+        let viewport = pane::viewport(&key, kit);
+        look(state, &drawing, viewport, kit);
+        let said = state.said();
+        let label = format!("{}: {said}", self.label);
+        let (taps, keys, by) = (hands.clone(), hands, pane::pan_step(kit));
+        let mut view = board::pane(&key, label, &state.board, &reach, move |s, tap, tx| {
+            taps.tap(s, tap, tx);
+        })
+        .role("listbox")
+        .on_key(move |s: &mut S, event, tx| keys.key(s, event, by, tx))
+        .children(contents(state, &drawing, kit));
+        if state.board.overview_shows(kit) {
+            let ink = kit.c.icon_muted;
+            let nodes = drawing.parts().iter();
+            let nodes: Vec<_> = nodes
+                .filter(|p| !matches!(p.area, Area::Along(_)))
+                .map(|p| (p.area.bounds(), ink))
+                .collect();
+            let size = drawing.size();
+            let nodes = nodes.into_iter();
+            view = view.child(board::overview(
+                &state.key,
+                &state.board,
+                size,
+                nodes,
+                &reach,
+                kit,
+            ));
+        }
+        // The scale is read after the pane has measured.
+        let bar = board::bar(&state.key, &state.board, &reach, kit);
+        let bar = bar.build(&state.board.tools, kit, layer);
+        frame.child(bar).child(view).child(
+            text(said)
+                .key(format!("{}/summary", state.key))
+                .role("status")
+                .font(caption(kit))
+                .color(kit.c.text_base),
+        )
+    }
+}
+
+/// Takes the sizes of this build. A large drawing starts at its upper left corner.
+fn look(state: &DrawingState, drawing: &Drawing, viewport: [f32; 2], kit: &Kit) {
+    let start = Start {
+        least: pane::least(viewport, kit),
+        toward: [0.0, 0.0],
+    };
+    let padding = measures(kit).space.section;
+    state
+        .board
+        .measure(drawing.size(), viewport, padding, Some(start));
+}
+
+/// What stands in the pane: the drawing, its texts and its parts for assistive technology.
+fn contents(state: &DrawingState, drawing: &Drawing, kit: &Kit) -> Vec<El> {
+    let scale = state.board.scale();
+    let seen = state.board.visible();
+    let inks = Inks::new(kit, scale, |at| state.board.place(at));
+    let current = state.current().map(|(at, _)| at);
+    let mut drawn = Vec::new();
+    if let Some(at) = current {
+        inks.select(&drawing.parts()[at].area, &mut drawn);
+    }
+    let near = |[x, y, w, h]: [f32; 4]| touch([x, y, x + w, y + h], seen);
+    let letters = Letters::of(kit);
+    let room = Room::new();
+    let mut words = Vec::new();
+    for (at, mark) in drawing.marks().iter().enumerate() {
+        match mark {
+            Mark::Text {
+                rect,
+                words: said,
+                style,
+                tone,
+            } => {
+                if scale >= READABLE && near(*rect) {
+                    let color = inks.letters(*tone, drawing, at, *rect);
+                    let [x, y, w, h] = *rect;
+                    words.push(
+                        el().absolute(x, y).size(w, h).child(
+                            text(room.text(short(said)))
+                                .font(letters.style(*style))
+                                .color(color)
+                                .single_line()
+                                .a11y_hidden(),
+                        ),
+                    );
+                }
+            }
+            other => inks.mark(other, &mut drawn),
+        }
+    }
+    let parts = drawing.parts().iter().enumerate();
+    let parts = parts.filter(|(_, p)| near(p.area.bounds()));
+    words.extend(parts.map(|(at, part)| {
+        let [x, y, w, h] = part.area.bounds();
+        el().key(format!("{}/part/{}", state.key, part.id.key_part()))
+            .role("option")
+            .label(say(part))
+            .a11y_selected(current == Some(at))
+            .absolute(x, y)
+            .size(w.max(1.0), h.max(1.0))
+    }));
+    vec![
+        drawing_of(state, drawn, scale),
+        scaled(&state.board, drawing.size(), words),
+    ]
+}
+
+fn drawing_of(state: &DrawingState, drawn: Vec<crate::view::render::Drawn>, scale: f32) -> El {
+    drawing(format!("{}/drawing", state.key), drawn, scale)
+}
+
+#[cfg(feature = "export")]
+impl crate::view::export::Exportable for DrawingState {
+    fn export_name(&self, kit: &Kit) -> String {
+        let words = kit.ext::<crate::view::messages::ExportMessages>();
+        words.file_diagram.clone()
+    }
+
+    /// The parts of the drawing in the order in which they are read.
+    fn export_sheet(
+        &self,
+        _: &crate::model::time::Zone,
+        kit: &Kit,
+    ) -> Option<crate::model::export::Sheet> {
+        use crate::model::export::{Sheet, SheetCell};
+        let words = kit.ext::<crate::view::messages::ExportMessages>();
+        let columns = [
+            (words.column_id.as_str(), 14.0),
+            (words.column_name.as_str(), 28.0),
+            (words.column_detail.as_str(), 60.0),
+        ];
+        let mut out = Sheet::titled(&words.file_diagram, columns);
+        let cell = |words: &str| SheetCell::Text(words.to_owned());
+        let drawing = self.drawing(kit);
+        let row = |p: &Part| vec![cell(p.id.as_str()), cell(&p.name), cell(&p.detail)];
+        out.rows = drawing.parts().iter().map(row).collect();
+        Some(out)
+    }
+}
+
+/// A drawing without a pane and without handlers, for the stories.
+#[cfg(feature = "stories")]
+pub(super) fn story_drawing(state: &DrawingState, viewport: [f32; 2], kit: &Kit) -> El {
+    let drawing = state.drawing(kit);
+    look(state, &drawing, viewport, kit);
+    el().role("listbox")
+        .label(state.said())
+        .size(viewport[0], viewport[1])
+        .children(contents(state, &drawing, kit))
+}

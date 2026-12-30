@@ -74,6 +74,10 @@ impl<S: 'static> KanbanBoard<S> {
         self.link.messages = Rc::new(kit.ext::<Messages>().into_owned());
         self.link.lanes = Rc::new(kit.ext::<SwimlaneMessages>().into_owned());
         let state = (self.link.get)(s);
+        let count = state.board.columns().len();
+        self.link
+            .geometry
+            .fit(state.across[1], count, parts::COLUMNS);
         let toolbar = self.link.editable.then(|| self.toolbar(state, kit));
         col()
             .key(state.key.clone())
@@ -136,8 +140,13 @@ impl<S: 'static> KanbanBoard<S> {
             .gap(self.link.geometry.between)
             .scroll_x()
             .on_scroll_offset_state(move |s: &mut S, at: ScrollPos, tx| {
-                (scrolls.get_mut)(s).across = [at.offset[0], at.viewport[0]];
-                tx.live_only();
+                let across = &mut (scrolls.get_mut)(s).across;
+                // Another width gives the columns another one (`KAN-063`).
+                let same = (across[1] - at.viewport[0]).abs() < 0.5;
+                *across = [at.offset[0], at.viewport[0]];
+                if same {
+                    tx.live_only();
+                }
             })
             .children(columns);
         let selected = state.selected.as_ref();
@@ -159,7 +168,8 @@ impl<S: 'static> KanbanBoard<S> {
             return surface;
         };
         let at = [grab.at[0] - grab.grip[0], grab.at[1] - grab.grip[1]];
-        let floating = parts::floating(kit, messages, card, at).key(format!("{}/held", state.key));
+        let floating = parts::floating(kit, self.link.geometry, messages, card, at)
+            .key(format!("{}/held", state.key));
         surface
             .cursor(if held.barred.is_some() {
                 Cursor::NotAllowed
@@ -197,7 +207,7 @@ impl<S: 'static> KanbanBoard<S> {
         } else {
             self.rows(state, kit, number, list)
         };
-        parts::column_box(kit, over, stand)
+        parts::column_box(kit, self.link.geometry.column, over, stand)
             .key(format!("{}/column/{part}", state.key))
             .child(self.link.header(state, kit, column, after))
             .child(list.opacity(stand.opacity(kit)))

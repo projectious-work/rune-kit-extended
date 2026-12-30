@@ -317,7 +317,7 @@ fn actions<S: 'static>(
         );
         items.push(
             Button::new(messages.image_save.clone())
-                .variant(ButtonVariant::Submit)
+                .variant(ButtonVariant::Contrast)
                 .press_on_return(true)
                 .on_press(move |s: &mut S, tx: &mut Tx| {
                     let edits = get(s).edits().clone();

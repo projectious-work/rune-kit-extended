@@ -405,7 +405,7 @@ impl<S: 'static, R: RowSource + 'static> SavedViews<S, R> {
             .max_w(row_height * NAME[1])
             .min_h(measures(kit).target);
         let keep = Button::new(texts.view_keep.clone())
-            .variant(ButtonVariant::Submit)
+            .variant(ButtonVariant::Contrast)
             .press_on_return(true)
             .on_press(move |s: &mut S, tx: &mut Tx| keeps(s, tx))
             .build(kit)

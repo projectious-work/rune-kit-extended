@@ -1,0 +1,71 @@
+[[node]]
+id = "user"
+name = "User restores a version"
+type = "person"
+column = 0
+row = 0
+role = "person"
+
+[[node]]
+id = "question"
+name = "Restore it?"
+column = 1
+row = 0
+role = "decision"
+source = "VHI-040"
+
+[[node]]
+id = "nothing"
+name = "Nothing happens"
+column = 1
+row = 1
+source = "VHI-040"
+
+[[node]]
+id = "host"
+name = "Application keeps both and restores"
+column = 2
+row = 0
+role = "decision"
+source = "VHI-042"
+
+[[node]]
+id = "done"
+name = "Version is restored"
+column = 2
+row = 1
+new = true
+source = "VHI-043"
+
+[[node]]
+id = "failed"
+name = "Reason is shown"
+column = 3
+row = 0
+new = true
+source = "VHI-043"
+
+[[link]]
+from = "user"
+to = "question"
+text = "presses the button"
+
+[[link]]
+from = "question"
+to = "nothing"
+text = "cancel"
+
+[[link]]
+from = "question"
+to = "host"
+text = "restore"
+
+[[link]]
+from = "host"
+to = "done"
+text = "done"
+
+[[link]]
+from = "host"
+to = "failed"
+text = "refused"
