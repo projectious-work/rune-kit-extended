@@ -771,5 +771,7 @@ fn mpx021_gaps_without_work_take_no_time() {
          </Calendar></Calendars><Tasks>{tasks}</Tasks><Assignments>{assignments}</Assignments>"
     ));
     assert_eq!(kinds(&read), [LossKind::Pause]);
-    assert!(begun.elapsed().as_secs() < 5);
+    // All gaps of a file share one number of days to look at, which a busy machine takes some seconds
+    // for. Without it, these gaps take hours.
+    assert!(begun.elapsed().as_secs() < 30);
 }

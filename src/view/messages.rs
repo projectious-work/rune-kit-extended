@@ -55,6 +55,8 @@ mod german;
 mod inputs;
 #[cfg(feature = "charts-special")]
 mod special;
+#[cfg(feature = "patterns")]
+mod written;
 
 #[cfg(feature = "charts-special")]
 pub use special::SpecialMessages;
@@ -98,6 +100,9 @@ pub use notices::NoticeMessages;
 pub use tour::TourMessages;
 #[cfg(feature = "workbench")]
 pub use workbench::WorkbenchMessages;
+#[cfg(feature = "patterns")]
+#[allow(unused_imports)] // The views take it over one after the other.
+pub(crate) use written::Written;
 
 /// Makes [`Messages`] from a table: the description of each text, its field and its English
 /// default stand together, so that none can be forgotten.
