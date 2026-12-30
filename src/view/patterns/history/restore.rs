@@ -31,7 +31,7 @@ pub(super) fn ask<S: 'static>(link: &Link<S>, s: &S, kit: &Kit, layer: &mut Vec<
         .key(format!("{key}/cancel"));
     let confirms = link.clone();
     let confirm = Button::new(messages.history_confirm.clone())
-        .variant(ButtonVariant::Submit)
+        .variant(ButtonVariant::Contrast)
         .press_on_return(true)
         .on_press(move |s: &mut S, tx: &mut Tx| confirms.restore(s, tx))
         .build(kit)

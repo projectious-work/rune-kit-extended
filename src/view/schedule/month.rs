@@ -222,7 +222,7 @@ fn cell<S: 'static>(
         let more = fill(&link.words.own.more, &[("count", &count)]);
         head = head
             .child(el().grow(1.0))
-            .child(strong(kit, more).color(kit.c.text_accent));
+            .child(strong(kit, more).color(kit.c.text_muted));
     }
     let mut out = col()
         .key(format!("{}/day/{day}", state.key))
@@ -255,7 +255,9 @@ fn cell<S: 'static>(
     out = if here {
         out.border(layout.shape.line_strong, kit.c.border_focus)
     } else {
-        out.border(layout.shape.line, kit.c.border_muted)
+        // Each cell draws two of its edges, so that no line is drawn twice.
+        let line = layout.shape.line;
+        out.border_sides([line, 0.0, 0.0, line], kit.c.border_muted)
     };
     if !link.live {
         return out;

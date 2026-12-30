@@ -419,6 +419,19 @@ pub(super) struct Geometry {
 }
 
 impl Geometry {
+    /// Lets `count` columns share the width `room` where each gets a width inside of `limits`;
+    /// otherwise they keep their own and scroll sideways.
+    pub(super) fn fit(&mut self, room: f32, count: usize, limits: [f32; 2]) {
+        if count == 0 {
+            return;
+        }
+        let count = count as f32;
+        let share = ((room + self.between) / count - self.between).floor();
+        if share >= limits[0] {
+            self.column = share.min(limits[1]);
+        }
+    }
+
     /// Height of a row of a column: a slot and a card.
     pub(super) fn row(&self) -> f32 {
         self.slot + self.card

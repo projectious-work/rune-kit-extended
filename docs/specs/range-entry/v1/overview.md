@@ -23,7 +23,7 @@ the host checks each value. There are no formulas.
 
 ## Assumptions and dependencies
 
-- `data-grid@v3` defines cells, editors, copy and paste.
+- `data-grid@v4` defines cells, editors, copy and paste.
 - `grid-analysis@v1` takes an edit back.
 
 ## Decisions and alternatives

@@ -1,10 +1,10 @@
 slug = "data-grid"
 kind = "feature"
 version = 3
-status = "draft"
+status = "frozen"
 supersedes = "data-grid@v2"
-basis = ["rune-kit-extended-architecture@v7"]
-roadmap = ["F-08", "F-42", "F-71", "F-72", "F-73", "F-82", "F-83", "F-93", "F-94"]
+basis = ["rune-kit-extended-architecture@v6"]
+roadmap = ["F-08"]
 
 [answers]
 figures = false
@@ -14,10 +14,10 @@ concept = false
 incident = false
 running = true
 architecture = "The change stands inside two existing modules."
-module = "The arrangement gets conditions, and the grid gets a place for each new feature."
+module = "The check of an arrangement and the drawing of cells each get one step more."
 network = "The library opens no connection."
 data = "Nothing is stored; all data stay in the memory of the host."
-process = "One step of the user is one event for the host."
+process = "One check when an arrangement is loaded, one while cells are drawn."
 messages = "Only the host and the component talk to each other."
 code = false
 breaking = true
@@ -25,7 +25,4 @@ costs = false
 
 [[view]]
 kind = "screen"
-title = "The grid with its new parts"
-caption = "A tree with boxes and details, a preview of an action, saved views and conditions around the same table."
-alt = "Page Task list: at the top three selected rows and the preview of the action Give to Ada; below it the table with phases, tasks and one open note; at the right saved views, the search and conditions."
-file = "design/task-list.png"
+none = "The table looks as before; only slow texts in many cells end earlier with an ellipsis."
