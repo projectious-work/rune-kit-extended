@@ -459,3 +459,17 @@ fn flm024_what_was_deleted_waits_no_more() {
     assert_eq!(rt.state.log.last().unwrap(), "delete 1");
     assert!(rt.find("f/put").is_none());
 }
+
+#[test]
+fn flm_after_move_the_focus_is_on_the_way_back_and_not_on_delete() {
+    for width in [360.0, 900.0] {
+        let mut own = app();
+        own.size = (width, 760.0);
+        let mut rt = run(own, view);
+        click(&mut rt, "f/mark/offer");
+        click(&mut rt, "f/mark/offer9");
+        viewer::tool(&mut rt, "f", "take");
+        settle(&mut rt);
+        assert_eq!(rt.presented_focus_key(), Some("f/cancel"), "{width}");
+    }
+}

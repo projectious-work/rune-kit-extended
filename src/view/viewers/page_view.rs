@@ -698,7 +698,8 @@ fn tools<S: 'static>(
             .children(place)
             .child(folded(link, state, kit, messages, searches).beside(&state.tools, kit, layer));
         let finds = searches && state.finding;
-        let finder = finds.then(|| finder(link, state, kit, messages, &sign, &group, &quiet));
+        let finder =
+            finds.then(|| finder(link, state, kit, messages, &sign, &group, &quiet).w_full());
         return col()
             .key(format!("{}/tools", link.key))
             .w_full()
@@ -845,7 +846,7 @@ fn folded<S: 'static>(
         ];
         let choices = choices.map(|(id, name, on)| ToolChoice::of(Id::new(id), name.clone(), on));
         let zooms = link.clone();
-        let fit = ToolItem::menu(Id::new("fit"), messages.page_fit.clone(), choices).in_menu();
+        let fit = ToolItem::menu(Id::new("fit"), messages.page_size.clone(), choices).in_menu();
         line = line.menu(fit, move |s, id, tx| {
             let zoom = if id.as_str() == "width" {
                 PageZoom::Width
@@ -895,7 +896,7 @@ fn sizes<S: 'static>(
         .key(format!("{}/fit", link.key))
         .segment_key(0, format!("{}/fit/width", link.key))
         .segment_key(1, format!("{}/fit/page", link.key))
-        .label(messages.page_fit.clone())
+        .label(messages.page_size.clone())
         .fit()
         .on_pick(move |s: &mut S, at, tx| {
             let zoom = if at == 0 {
@@ -976,7 +977,13 @@ fn finder<S: 'static>(
             false,
         ),
     };
-    let mut items = vec![col().w(FIELDS[1]).child(input)];
+    // In a narrow view the field leaves room for the way through the matches.
+    let place = if rune::memo::layout_size(&link.key).is_some_and(|[w, _]| is_narrow(w, kit)) {
+        col().w(0.0).grow(1.0).max_w(FIELDS[1])
+    } else {
+        col().w(FIELDS[1])
+    };
+    let mut items = vec![place.child(input)];
     if !none {
         items.push(sign(
             "match-previous",

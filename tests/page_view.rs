@@ -324,6 +324,20 @@ fn pgv031_controls_stand_apart() {
 }
 
 #[test]
+fn pgv031_the_search_on_a_phone_stays_in_the_view() {
+    let mut own = app();
+    own.size = (360.0, 760.0);
+    own.kit = Kit::neutral(false).with_touch_controls(true);
+    let mut rt = run(own, view);
+    click(&mut rt, "p/find");
+    letters(&mut rt, "roof");
+    press(&mut rt, Key::Enter);
+    settle(&mut rt);
+    let [x, _, w, _] = rect(&rt, "p/found");
+    assert!(w > 0.0 && x + w <= 360.0, "{x} {w}");
+}
+
+#[test]
 fn pj6_pictures() {
     pictures("page-view", "search", app, view, |rt| {
         // On a phone a button of the line shows the field.

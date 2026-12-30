@@ -12,6 +12,7 @@ use super::image_state::{CropShape, Full, ImageEditorState, ImageTool};
 use crate::model::base::Id;
 use crate::model::viewers::{ImageEdits, ImageMark, MarkForm};
 use crate::view::messages::{ViewerMessages, fill};
+use crate::view::patterns::signs::{REDO, UNDO};
 use crate::view::patterns::{Act, FoldedLine, ToolItem};
 use crate::view::tokens::{Design, Measures, ViewerTokens, caption, measures, segments};
 
@@ -276,6 +277,12 @@ fn actions<S: 'static>(
     let mut line = FoldedLine::actions(&link.key, kit, move |s: &mut S| &mut get_mut(s).tools);
     let mut add = |part: &str, name: &str, rank, on: bool, press: fn(&mut ImageEditorState)| {
         let item = ToolItem::action(Id::new(part), name).keep(rank);
+        // The way back has to stay in the line, in every language.
+        let item = match part {
+            "undo" => item.icon_only(&UNDO),
+            "redo" => item.icon_only(&REDO),
+            _ => item,
+        };
         let act: Act<S> = Rc::new(move |s, _| press(get_mut(s)));
         line.add(item.ended(!on), act);
     };

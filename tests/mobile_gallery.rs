@@ -239,7 +239,7 @@ fn content(page: Page) -> Option<Result<&'static str, &'static str>> {
         Page::Topology => Ok("topology/pane"),
         Page::NodeEditor => Ok("editor/pane"),
         Page::Logs => Ok("logs/lines"),
-        Page::Services => Ok("services/statuses"),
+        Page::Services => Err("the states above the list are its summary and its filter"),
         // The choices are what this page is about.
         Page::ChartBuilder => Ok("chart-builder/choices"),
         Page::Network => Ok("network/graph"),

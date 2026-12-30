@@ -423,8 +423,10 @@ fn actions<S: 'static>(
             (link.get_mut)(s).waiting = None;
         });
     } else {
-        add("take", &messages.take, 1, changeable > 0, |link, s, _| {
+        add("take", &messages.take, 1, changeable > 0, |link, s, tx| {
             (link.get_mut)(s).take_along();
+            // This button is gone now. The next one would be the one that deletes.
+            tx.focus(format!("{}/cancel", link.key), tx.by_keys());
         });
     }
     add(
