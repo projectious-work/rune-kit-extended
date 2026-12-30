@@ -11,9 +11,11 @@ use crate::view::tokens::text_roles;
 
 #[cfg(feature = "export")]
 mod export;
+mod input;
 mod kept;
 mod line;
 
+pub use input::{FormulaDraft, FormulaInput, FormulaInputEvent};
 pub use kept::{math, math_words};
 pub use line::{math_inline, math_line, math_line_reach, math_line_size, math_line_words};
 

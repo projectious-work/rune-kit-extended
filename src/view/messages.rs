@@ -80,6 +80,10 @@ pub use canvas_look::CanvasLookMessages;
 mod canvas_records;
 #[cfg(feature = "canvas")]
 pub use canvas_records::CanvasRecordsMessages;
+#[cfg(feature = "math")]
+mod math_input;
+#[cfg(feature = "math")]
+pub use math_input::MathInputMessages;
 #[cfg(feature = "maps")]
 mod map;
 #[cfg(feature = "maps")]

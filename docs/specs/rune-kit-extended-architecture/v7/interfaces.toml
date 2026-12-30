@@ -396,7 +396,7 @@ depends_on = []
 [[module]]
 id = "view.math"
 provides = ["MathView", "lines of text with formulas"]
-depends_on = ["model.math", "view.tokens", "view.messages", "view.render"]
+depends_on = ["model.base", "model.math", "view.tokens", "view.messages", "view.render"]
 optional_depends_on = ["model.time", "model.export", "view.export"]
 
 [[module]]

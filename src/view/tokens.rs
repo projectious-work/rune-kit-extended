@@ -82,6 +82,7 @@ pub(in crate::view) use design::overline;
 #[cfg(any(
     feature = "canvas",
     feature = "operations",
+    feature = "math",
     feature = "planning",
     feature = "scheduling",
     feature = "viewers"

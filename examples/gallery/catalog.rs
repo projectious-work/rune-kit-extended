@@ -6,8 +6,8 @@ use rune_kit_extended::rune_kit::{Callout, Kit};
 use super::pages::Page;
 use super::{
     Gallery, access, algorithms, approval, charts, chemistry, chess, compare, delivery, diagrams,
-    entries, export, formulas, inputs, inspector, live_demo, maps, motion, overview, patterns,
-    references, shares, special, statistics, trends, versions, video_view, viewers,
+    entries, export, formula_input, formulas, inputs, inspector, live_demo, maps, motion, overview,
+    patterns, references, shares, special, statistics, trends, versions, video_view, viewers,
 };
 
 /// One example of a page.
@@ -72,6 +72,10 @@ const FORMS: &[Example] = &[
     example("codes", "Account and code", entries::codes),
     example("signature", "Signature", entries::signature),
     example("barcodes", "Codes to scan", entries::codes_to_scan),
+];
+const FORMULA_INPUT: &[Example] = &[
+    example("formula", "A law", formula_input::field),
+    example("formula-mistake", "A mistake", formula_input::mistake),
 ];
 const DELIVERY: &[Example] = &[
     example("burn-down", "Burn-down", delivery::burn_down),
@@ -246,6 +250,7 @@ const VIDEO: &[Example] = &[example("clip", "Clip", video_view::page)];
 pub fn examples(page: Page) -> &'static [Example] {
     match page {
         Page::Forms => FORMS,
+        Page::FormulaInput => FORMULA_INPUT,
         Page::Properties => PROPERTIES,
         Page::Navigation => NAVIGATION,
         Page::Commands => COMMANDS,

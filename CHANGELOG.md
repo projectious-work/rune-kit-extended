@@ -34,7 +34,8 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `Tally` draws a ring with one segment for each counted thing. An `Xy` chart shows a part of itself larger (`Detail`), has a
   magnifier that moves with the pointer, and colors a line by a value (`Shade`).
 - Mathematical formulas in the notation of TeX, alone or inside a sentence, read aloud in English and German, with export
-  (feature `math`).
+  (feature `math`). Users write them in TeX with a preview, marked mistakes and buttons for signs, also in the
+  Markdown and the block editor.
 - Documents, the block editor, the AI conversation and the print view set formulas in the notation of TeX (feature `math`).
 - Documents, the block editor and the print view number theorems, proofs, formulas, figures, tables and sections, and
   references to them follow (`ReferenceRules`).

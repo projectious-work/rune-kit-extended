@@ -129,6 +129,8 @@ pub enum Page {
     Proofs,
     /// Quantum circuits: wires, gates and measurements.
     Quantum,
+    /// A field for a formula in TeX.
+    FormulaInput,
     /// Panels in tabs that the user arranges.
     Docking,
     Ribbon,
@@ -448,6 +450,7 @@ const GROUPS: [Group; 10] = [
             Page::Proofs,
             Page::Feynman,
             Page::Quantum,
+            Page::FormulaInput,
         ],
     },
 ];
@@ -527,6 +530,7 @@ impl Page {
             Page::Proofs => about("proofs", "Diagrams and proofs", &signs::SQUARE, "Commutative diagrams with formulas on their arrows, and proofs as trees."),
             Page::Feynman => about("feynman", "Feynman diagrams", &signs::FEYNMAN, "Particles that meet, change and part, as lines and vertices."),
             Page::Quantum => about("quantum-circuits", "Quantum circuits", &signs::QUANTUM, "Qubits, the gates that act on them, and what a measurement does."),
+            Page::FormulaInput => about("formula-input", "Formula input", &signs::FORMULA_FIELD, "Write a formula in TeX and see it while typing."),
             Page::Pivot => about("pivot", "Pivot table", &signs::PIVOT, "5,000 orders totalled by the fields that you put on rows and columns."),
             Page::Phones => about("phone-layouts", "Phone layouts", &super::phones::PHONE, "An application, a table, a dashboard and a toolbar as wide as a phone."),
             Page::TaskList => about("task-list", "Task list", &signs::TASKS, "Tasks below their phases, with saved views and actions on many tasks."),
@@ -688,6 +692,7 @@ impl Page {
             Page::Proofs => "Arrows between objects and proof trees that arrange themselves, with formulas as labels.",
             Page::Feynman => "Feynman diagrams that arrange themselves, with waves, coils and momenta, and names as formulas.",
             Page::Quantum => "Quantum circuits whose steps find their own columns, with controls, results, frames and formulas.",
+            Page::FormulaInput => "A preview that follows each letter, the place of a mistake, and buttons for what is hard to remember.",
             Page::JsonTree => "A tree of JSON that keeps every number as it was written and draws only the rows in view.",
             Page::Images => "A carousel that takes touch and keys, and a line between two pictures.",
             Page::ImageEditing => "Turning, cutting and marking a picture; what is covered is gone in the new one.",
