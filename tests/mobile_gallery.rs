@@ -244,6 +244,12 @@ fn content(page: Page) -> Option<Result<&'static str, &'static str>> {
         Page::Hierarchy => Ok("tree/pane"),
         Page::Topology => Ok("topology/pane"),
         Page::NodeEditor => Ok("editor/pane"),
+        Page::Machines => Ok("machine-words/pane"),
+        Page::Syntax => Ok("syntax-diagrams/pane"),
+        Page::MindMaps => Ok("mind-maps/pane"),
+        Page::Entities => Ok("entities/pane"),
+        Page::Circuits => Ok("circuits/pane"),
+        Page::Geometry => Ok("geometry/pane"),
         Page::Logs => Ok("logs/lines"),
         Page::Services => Err("the states above the list are its summary and its filter"),
         // The choices are what this page is about.
