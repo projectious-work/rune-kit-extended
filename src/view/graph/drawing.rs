@@ -1,9 +1,10 @@
 //! [`DrawingView`]: any [`Picture`], such as an automaton or a circuit, to zoom, to select and to
 //! read (`drawings@v1`).
 
+mod formulas;
 mod inks;
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::fmt;
 use std::rc::Rc;
@@ -84,6 +85,8 @@ pub struct DrawingState {
     selected: Option<Id>,
     /// The drawing as last made, with what it was made for.
     made: RefCell<Option<(Letters, Said, Rc<Drawing>)>>,
+    /// The width that it was made for.
+    room: Cell<f32>,
 }
 
 impl fmt::Debug for DrawingState {
@@ -115,6 +118,7 @@ impl DrawingState {
             board: Board::default(),
             selected: None,
             made: RefCell::new(None),
+            room: Cell::new(0.0),
         }
     }
 
@@ -150,8 +154,15 @@ impl DrawingState {
         self.board.set_overview(shows);
     }
 
-    /// The drawing for these fonts, distances and language.
+    /// The drawing for the pane as last laid out.
     fn drawing(&self, kit: &Kit) -> Rc<Drawing> {
+        let [width, _] = pane::viewport(&format!("{}/pane", self.key), kit);
+        self.drawing_within(width, kit)
+    }
+
+    /// The drawing for a pane of this width, and for these fonts, distances and language.
+    fn drawing_within(&self, width: f32, kit: &Kit) -> Rc<Drawing> {
+        let width = (width - 2.0 * padding(width, kit)).max(0.0).floor();
         let (letters, written) = (Letters::of(kit), Written::of(kit));
         // What tells one way to write numbers from another.
         let texts = kit.ext::<DrawingMessages>();
@@ -159,6 +170,7 @@ impl DrawingState {
         if let Some((before, (words, numbers), drawing)) = &*self.made.borrow()
             && *before == letters
             && (words, numbers) == (&*texts, &sample)
+            && (!drawing.follows_room() || self.room.get() == width)
         {
             return Rc::clone(drawing);
         }
@@ -183,9 +195,24 @@ impl DrawingState {
             written.number(plain)
         };
         let say = |english: &str| texts.say(english).to_owned();
-        let mut pen = Sketch::new(&measure, &number, letters.spacing).say(&say);
+        let measured = RefCell::new(HashMap::new());
+        let measure_formula = |words: &str, style: Type| {
+            let known = measured.borrow().get(&(words.to_owned(), style)).copied();
+            known.unwrap_or_else(|| {
+                let shown = room.text(short(words));
+                let size = formulas::size(&shown, letters.style(style));
+                let key = (words.to_owned(), style);
+                measured.borrow_mut().insert(key, size);
+                size
+            })
+        };
+        let mut pen = Sketch::new(&measure, &number, letters.spacing)
+            .say(&say)
+            .within(width)
+            .formulas(&measure_formula);
         self.picture.sketch(&mut pen);
         let drawing = Rc::new(pen.finish());
+        self.room.set(width);
         let said = (texts.clone().into_owned(), sample);
         self.made
             .replace(Some((letters, said, Rc::clone(&drawing))));
@@ -231,6 +258,15 @@ fn say(part: &Part) -> String {
     }
 }
 
+/// A name, a detail or a summary of a drawing as a voice reads it.
+fn aloud(drawing: &Drawing, words: &str, kit: &Kit) -> String {
+    if drawing.has_formulas_in_names() {
+        formulas::spoken(words, kit)
+    } else {
+        words.to_owned()
+    }
+}
+
 fn middle_of(part: &Part) -> [f32; 2] {
     if let Area::Along(points) = &part.area {
         return crate::model::drawing::middle(points).0;
@@ -249,6 +285,8 @@ struct Hands<S> {
     report: Option<Report<S>>,
     /// How near a press has to be, in points of the pane.
     near: f32,
+    /// What a voice says for a text with formulas.
+    speak: Rc<dyn Fn(&str) -> String>,
 }
 
 impl<S> Clone for Hands<S> {
@@ -257,6 +295,7 @@ impl<S> Clone for Hands<S> {
             get_mut: Rc::clone(&self.get_mut),
             report: self.report.clone(),
             near: self.near,
+            speak: Rc::clone(&self.speak),
         }
     }
 }
@@ -283,7 +322,13 @@ impl<S: 'static> Hands<S> {
         if let Some(part) = part {
             state.board.reveal(part.area.bounds(), tx);
         }
-        tx.announce(state.said(), LiveRegion::Polite);
+        let said = state.said();
+        let said = if drawing.has_formulas_in_names() {
+            (self.speak)(&said)
+        } else {
+            said
+        };
+        tx.announce(said, LiveRegion::Polite);
         self.report(s, DrawingEvent::Selected(id), tx);
     }
 
@@ -436,6 +481,10 @@ impl<S: 'static> DrawingView<S> {
             get_mut: Rc::clone(&self.get_mut),
             report: self.report.clone(),
             near: NEAR.max(layout.target / 2.0),
+            speak: {
+                let kit = kit.clone();
+                Rc::new(move |words| formulas::spoken(words, &kit))
+            },
         };
         let get_mut = Rc::clone(&self.get_mut);
         let reach: Reach<S> = Rc::new(move |s: &mut S| &mut get_mut(s).board);
@@ -443,7 +492,7 @@ impl<S: 'static> DrawingView<S> {
         let viewport = pane::viewport(&key, kit);
         look(state, &drawing, viewport, kit);
         let said = state.said();
-        let label = format!("{}: {said}", self.label);
+        let label = format!("{}: {}", self.label, aloud(&drawing, &said, kit));
         let (taps, keys, by) = (hands.clone(), hands, pane::pan_step(kit));
         let mut view = board::pane(&key, label, &state.board, &reach, move |s, tap, tx| {
             taps.tap(s, tap, tx);
@@ -473,24 +522,31 @@ impl<S: 'static> DrawingView<S> {
         let bar = board::bar(&state.key, &state.board, &reach, kit);
         let bar = bar.build(&state.board.tools, kit, layer);
         frame.child(bar).child(view).child(
-            text(said)
-                .key(format!("{}/summary", state.key))
-                .role("status")
-                .font(caption(kit))
-                .color(kit.c.text_base),
+            if drawing.has_formulas_in_names() {
+                formulas::line(&said, caption(kit), kit.c.text_base, kit).wrap()
+            } else {
+                text(said).font(caption(kit)).color(kit.c.text_base)
+            }
+            .key(format!("{}/summary", state.key))
+            .role("status"),
         )
     }
+}
+
+/// The space around a drawing. A narrow pane has no room to give away.
+fn padding(width: f32, kit: &Kit) -> f32 {
+    measures(kit).space.section.min(width * EDGE)
 }
 
 /// Takes the sizes of this build. A drawing that fits with letters that can still be read shows as a
 /// whole; a larger one starts at its upper left corner.
 fn look(state: &DrawingState, drawing: &Drawing, viewport: [f32; 2], kit: &Kit) {
-    // A narrow pane has no room to give away.
-    let padding = measures(kit).space.section.min(viewport[0] * EDGE);
+    let padding = padding(viewport[0], kit);
     let fits = [0, 1].map(|i| (viewport[i] - 2.0 * padding) / drawing.size()[i].max(1.0));
     let least = pane::least(viewport, kit);
     let start = Start {
-        least: if fits[0].min(fits[1]) >= WHOLE {
+        // What continues in further rows is there to be read, not to be seen as a whole.
+        least: if !drawing.follows_room() && fits[0].min(fits[1]) >= WHOLE {
             WHOLE.min(least)
         } else {
             least
@@ -543,6 +599,21 @@ fn contents(state: &DrawingState, drawing: &Drawing, kit: &Kit) -> Vec<El> {
                     );
                 }
             }
+            Mark::Formula {
+                rect,
+                words: said,
+                style,
+                tone,
+            } => {
+                if scale >= READABLE && near(*rect) {
+                    let color = inks.letters(*tone, drawing, at, *rect);
+                    let [x, y, w, h] = *rect;
+                    let shown = room.text(short(said));
+                    let style = letters.style(*style);
+                    let line = formulas::line(&shown, style, color, kit).single_line();
+                    words.push(el().absolute(x, y).size(w, h).child(line.a11y_hidden()));
+                }
+            }
             other => inks.mark(other, &mut drawn),
         }
     }
@@ -552,7 +623,7 @@ fn contents(state: &DrawingState, drawing: &Drawing, kit: &Kit) -> Vec<El> {
         let [x, y, w, h] = part.area.bounds();
         el().key(format!("{}/part/{}", state.key, part.id.key_part()))
             .role("option")
-            .label(say(part))
+            .label(aloud(drawing, &say(part), kit))
             .a11y_selected(current == Some(at))
             .absolute(x, y)
             .size(w.max(1.0), h.max(1.0))
@@ -599,10 +670,10 @@ impl crate::view::export::Exportable for DrawingState {
 /// A drawing without a pane and without handlers, for the stories.
 #[cfg(feature = "stories")]
 pub(super) fn story_drawing(state: &DrawingState, viewport: [f32; 2], kit: &Kit) -> El {
-    let drawing = state.drawing(kit);
+    let drawing = state.drawing_within(viewport[0], kit);
     look(state, &drawing, viewport, kit);
     el().role("listbox")
-        .label(state.said())
+        .label(aloud(&drawing, &state.said(), kit))
         .size(viewport[0], viewport[1])
         .children(contents(state, &drawing, kit))
 }

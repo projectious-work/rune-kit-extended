@@ -5,7 +5,8 @@ grows with each feature that reaches the collecting branch; it is frozen when al
 
 1. Pages for every feature of the roadmap up to version 1.0. The group "Application frame" is new, for what stands around the content
    of an application. The group "Data and documents" would have had more than 20 pages; it is now "Tables", "Documents and files" and
-   "Networks and operations". The group "Drawings" is new, for drawings in the style of textbooks (`drawings@v1`).
+   "Networks and operations". The group "Drawings" is new, for drawings in the style of textbooks (`drawings@v1`). The group "Notation" is new, for what
+   fields of study write in a way of their own, such as timing diagrams (`timing-diagrams@v1`).
 2. A new example "Movements" on the page "States and notices" (`purposeful-motion@v1`).
 3. Each page has a sign of its own in the navigation. Before, all pages of charts had the same one.
 4. On a phone the gallery has a frame of its own, with places at the bottom instead of the navigation at the side (`mobile-gallery@v1`).

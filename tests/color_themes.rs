@@ -298,6 +298,8 @@ fn cth011_every_theme_is_readable_also_with_more_contrast_and_the_design_layer()
         let variants = [
             ("plain", kit.clone()),
             ("more contrast", more.clone()),
+            ("look", Design::look(kit.clone())),
+            ("more contrast, look", Design::look(more.clone())),
             ("design", layered(kit)),
             ("more contrast, design", layered(more)),
         ];

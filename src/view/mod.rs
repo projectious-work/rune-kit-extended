@@ -9,6 +9,8 @@ pub mod assistant;
 pub mod bibliography;
 #[cfg(feature = "biology")]
 pub mod biology;
+#[cfg(feature = "canvas")]
+pub mod canvas;
 #[cfg(feature = "charts-core")]
 pub mod charts;
 #[cfg(feature = "chemistry")]
@@ -49,6 +51,7 @@ pub mod planning;
 #[cfg(feature = "print")]
 pub mod print;
 #[cfg(any(
+    feature = "canvas",
     feature = "charts-core",
     feature = "chemistry",
     feature = "chess",

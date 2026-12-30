@@ -36,7 +36,7 @@ prevails for them.
 - **STA-033** Each value SHALL be readable without color: in its cell where the values of all
   cells in view fit, and always in the readout and table. The value in a cell SHALL have no box: its ink SHALL be the
   color of text in all cells, and the colors of the scale SHALL be light enough, in a dark appearance deep enough, that it has at least
-  6:1 on each of them.
+  6:1 on each of them, and in a theme whose text has less than 9:1 on a card two thirds of that, but at least 4.5:1.
 - **STA-034** The first category row SHALL be the top one; the first binned row SHALL be the lowest.
 
 ## Waterfall and Pareto
