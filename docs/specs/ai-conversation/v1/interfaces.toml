@@ -30,6 +30,9 @@ step_state = ["Running", "Done", "Failed", "Rejected", "Skipped"]
 source = "Source { id, title, place, passage }; new(id, title).place(text).passage(text)"
 citation = "#source-N, N is the number of the source from 1, such as [1](#source-1)"
 
+[formulas]
+rule = "formulas of document-viewer@v4, with the feature math"
+
 [event]
 type = "ConversationEvent, non-exhaustive"
 Send = "{ text: String, files: Vec<AttachedFile> }"

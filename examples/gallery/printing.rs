@@ -123,11 +123,15 @@ fn report() -> Option<PrintDocument> {
             "Who checks the roof before the scaffolding is taken down.".into(),
             "Whether the first deliveries can begin a week before the keys are handed over.".into(),
         ]))
+        .heading(2, "Snow on the roof")
+        .text(r"The roof has a slope of $\alpha = 12^\circ$ and must carry the snow of the region, $s_k = 0.85\,\mathrm{kN/m^2}$:")
+        .formula(r"s = \mu_1 \cdot s_k = 0.8 \cdot 0.85\,\frac{\mathrm{kN}}{\mathrm{m}^2} = 0.68\,\frac{\mathrm{kN}}{\mathrm{m}^2}")
         .heading(2, "Plan")
         .part(PrintPart::Plan(Box::new(plan()?)))
         .heading(2, "Open orders")
         .text("These orders wait for the hall. The date is the day of the delivery.")
-        .part(orders(24));
+        .part(orders(24))
+        .with_formulas(true);
     Some(document)
 }
 

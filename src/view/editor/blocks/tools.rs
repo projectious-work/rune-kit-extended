@@ -16,10 +16,10 @@ use crate::view::comments::COMMENT;
 use crate::view::messages::EditorMessages;
 
 /// What draws the buttons.
-struct Bar<'a, S> {
-    link: &'a Link<S>,
-    state: &'a BlockEditorState,
-    kit: &'a Kit,
+pub(super) struct Bar<'a, S> {
+    pub(super) link: &'a Link<S>,
+    pub(super) state: &'a BlockEditorState,
+    pub(super) kit: &'a Kit,
     m: &'a EditorMessages,
 }
 
@@ -55,6 +55,8 @@ pub(super) fn bar<S: 'static>(
         })
     };
     let mut inserts = vec![bar.address(rich.is_some(), layer)];
+    #[cfg(feature = "math")]
+    inserts.push(super::formula::button(&bar, layer));
     if link.mentions {
         let live = rich.is_some();
         inserts.push(bar.button(
@@ -123,7 +125,7 @@ pub(super) fn bar<S: 'static>(
 type Change = fn(&mut BlockDocument, BlockPlace) -> Option<BlockPlace>;
 
 impl<S: 'static> Bar<'_, S> {
-    fn key(&self, name: &str) -> String {
+    pub(super) fn key(&self, name: &str) -> String {
         format!("{}/{name}", self.state.key)
     }
 

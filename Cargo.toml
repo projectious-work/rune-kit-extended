@@ -32,8 +32,8 @@ workspace = true
 [features]
 default = []
 patterns = ["rune-kit/menu"]
-workbench = ["patterns", "rune-kit/shell-layout"]
-data-grid = ["patterns", "dep:jiff", "rune-kit/table"]
+workbench = ["patterns", "rune/app-drag", "rune-kit/shell-layout"]
+data-grid = ["patterns", "dep:jiff", "rune/app-drag", "rune-kit/table"]
 charts-core = ["patterns", "dep:jiff"]
 charts-financial = ["charts-core"]
 charts-statistical = ["charts-core"]
@@ -56,7 +56,7 @@ exchange = ["planning", "export", "dep:roxmltree"]
 print = ["export", "patterns", "dep:jiff"]
 bibliography = ["document-view"]
 editors = ["document-view", "dep:rune-markdown", "rune-kit/code-editor"]
-viewers = ["patterns", "dep:jiff", "rune-kit/media-viewer", "rune-kit/zoom-pan"]
+viewers = ["patterns", "dep:jiff", "rune/app-drag", "rune-kit/media-viewer", "rune-kit/zoom-pan"]
 notices = ["patterns", "dep:jiff"]
 assistant = ["document-view"]
 operations = ["patterns"]
@@ -64,6 +64,7 @@ canvas = ["patterns", "dep:serde_json", "rune-kit/extra-widgets", "rune-kit/zoom
 math = ["patterns", "dep:ratex-katex-fonts", "dep:ratex-layout", "dep:ratex-parser", "dep:ratex-types", "dep:rune-font"]
 algorithms = ["math"]
 biology = ["charts-core"]
+chords = ["patterns"]
 stories = []
 theme-projectious = ["dep:rune-theme-projectious", "rune/woff2"]
 themes = []
@@ -148,6 +149,7 @@ required-features = [
     "algorithms",
     "biology",
     "bibliography",
+    "chords",
     "stories",
     "theme-projectious",
     "themes",

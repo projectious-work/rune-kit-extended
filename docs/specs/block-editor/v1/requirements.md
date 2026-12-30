@@ -67,6 +67,19 @@ which prevails for them.
 - **BLE-051** IF an action, a paste or a letter would exceed a limit, THEN the document SHALL stay as it was, the caret
   SHALL stay in its text, and the editor SHALL say so.
 
+## Formulas
+
+These requirements hold where the feature `math` is on.
+
+- **BLE-080** A formula in a line SHALL stand in the words as it is written, with its dollar signs, and SHALL be written to Markdown so
+  that it is read again as the same one. What `document-viewer` does not take for a formula SHALL stay words, also when it is written.
+- **BLE-081** A formula of its own SHALL be a block that holds only its TeX. It SHALL hold no styles, and `$$` or a block of `math` in
+  Markdown SHALL make it.
+- **BLE-082** Formulas SHALL be set in every block and cell that does not have the focus. The block or cell that has it SHALL show the
+  source, a formula of its own with the set formula below. A formula that cannot be read SHALL stay as it is written, and a formula of
+  its own SHALL say what is wrong.
+- **BLE-083** `$$` and Enter in a paragraph, and an entry of the command menu, SHALL make a formula of its own.
+
 ## Look and use
 
 - **BLE-060** Distances, type and colors SHALL come from the design layer, `DocumentTokens` and `EditorTokens`. Each

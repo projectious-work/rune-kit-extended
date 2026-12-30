@@ -101,6 +101,7 @@ fn drawings(page: Page) -> &'static [&'static str] {
         Page::Topology => &["topology/pane"],
         Page::NodeEditor => &["editor/pane"],
         Page::Machines => &["machine-words/pane"],
+        Page::Canvas => &["canvas/stage"],
         Page::Proofs => &["proof-pullback/pane"],
         Page::Syntax => &["syntax-diagrams/pane"],
         Page::MindMaps => &["mind-maps/pane"],
@@ -286,6 +287,7 @@ fn content(page: Page) -> Option<Result<&'static str, &'static str>> {
         Page::Exchange => Ok("exchange-plan/head"),
         Page::Appointments => Err("the choice of the time zone and of the dates is its subject"),
         Page::Start
+        | Page::FormulaInput
         | Page::Report
         | Page::Forms
         | Page::Properties
@@ -313,8 +315,10 @@ fn content(page: Page) -> Option<Result<&'static str, &'static str>> {
         | Page::Maps
         | Page::Formulas
         | Page::Algorithms
+        | Page::References
         | Page::Chess
         | Page::Chemistry
+        | Page::Chords
         | Page::Compare
         | Page::Trends
         | Page::Export

@@ -5,9 +5,10 @@ use rune_kit_extended::rune_kit::{Callout, Kit};
 
 use super::pages::Page;
 use super::{
-    Gallery, access, algorithms, approval, charts, chemistry, chess, compare, delivery, diagrams,
-    entries, export, formulas, inputs, inspector, live_demo, maps, motion, overview, patterns,
-    shares, special, spreadsheet, statistics, trends, versions, video_view, viewers,
+    Gallery, access, algorithms, approval, charts, chemistry, chess, chords, compare, delivery,
+    diagrams, entries, export, formula_input, formulas, inputs, inspector, live_demo, maps, motion,
+    overview, patterns, references, shares, special, spreadsheet, statistics, trends, versions,
+    video_view, viewers,
 };
 
 /// One example of a page.
@@ -72,6 +73,10 @@ const FORMS: &[Example] = &[
     example("codes", "Account and code", entries::codes),
     example("signature", "Signature", entries::signature),
     example("barcodes", "Codes to scan", entries::codes_to_scan),
+];
+const FORMULA_INPUT: &[Example] = &[
+    example("formula", "A law", formula_input::field),
+    example("formula-mistake", "A mistake", formula_input::mistake),
 ];
 const DELIVERY: &[Example] = &[
     example("burn-down", "Burn-down", delivery::burn_down),
@@ -155,6 +160,10 @@ const ALGORITHMS: &[Example] = &[
     ),
     example("own-algorithm", "Your own", algorithms::yours),
 ];
+const REFERENCES: &[Example] = &[
+    example("cited-paper", "A paper", references::paper),
+    example("own-references", "Your own", references::yours),
+];
 const CHESS: &[Example] = &[
     example("game", "A game with comments", chess::game),
     example("board", "Play on", chess::board),
@@ -167,6 +176,12 @@ const CHEMISTRY: &[Example] = &[
     example("scheme", "Reaction scheme", chemistry::scheme),
     example("angles", "Structures from chemfig", chemistry::angles),
     example("notation-own", "Write your own", chemistry::own_text),
+];
+const CHORDS: &[Example] = &[
+    example("chord-song", "A song with chords", chords::song),
+    example("riff", "Tablature", chords::riff),
+    example("fingerings", "Fingerings", chords::fingerings),
+    example("own-song", "Your own", chords::yours),
 ];
 const COMPARE: &[Example] = &[
     example("stacked", "Stacked bars", compare::stacked),
@@ -276,6 +291,7 @@ const VIDEO: &[Example] = &[example("clip", "Clip", video_view::page)];
 pub fn examples(page: Page) -> &'static [Example] {
     match page {
         Page::Forms => FORMS,
+        Page::FormulaInput => FORMULA_INPUT,
         Page::Properties => PROPERTIES,
         Page::Navigation => NAVIGATION,
         Page::Commands => COMMANDS,
@@ -298,8 +314,10 @@ pub fn examples(page: Page) -> &'static [Example] {
         Page::Maps => MAPS,
         Page::Formulas => FORMULAS,
         Page::Algorithms => ALGORITHMS,
+        Page::References => REFERENCES,
         Page::Chess => CHESS,
         Page::Chemistry => CHEMISTRY,
+        Page::Chords => CHORDS,
         Page::Compare => COMPARE,
         Page::Trends => TRENDS,
         Page::Spreadsheet => SPREADSHEET,

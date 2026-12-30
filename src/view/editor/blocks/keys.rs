@@ -168,7 +168,7 @@ fn enter<S: 'static>(link: &Link<S>, s: &mut S, field: Field, shift: bool, tx: &
             }
         }
         BlockKind::Image { .. } => below(link, s, tx),
-        BlockKind::Code { .. } => {
+        BlockKind::Code { .. } | BlockKind::Formula => {
             // An empty last line leaves the code.
             let last = from == to && to == text.len() && (text.ends_with('\n') || text.is_empty());
             if last && !shift {
@@ -198,7 +198,14 @@ fn enter<S: 'static>(link: &Link<S>, s: &mut S, field: Field, shift: bool, tx: &
             }
             link.act(s, tx, |document| {
                 document.set_text(field.block, "".into());
-                document.set_kind(field.block, BlockKind::Code { language })
+                document.set_kind(field.block, code_of(language))
+            });
+        }
+        #[cfg(feature = "math")]
+        BlockKind::Paragraph if from == to && &**text == "$$" => {
+            link.act(s, tx, |document| {
+                document.set_text(field.block, "".into());
+                document.set_kind(field.block, BlockKind::Formula)
             });
         }
         BlockKind::Paragraph if from == to && matches!(&**text, "---" | "***") => {
@@ -332,4 +339,13 @@ pub(super) fn leave<S: 'static>(
     link.close_choice(s, tx);
     (link.state_mut)(s).go(place, tx);
     true
+}
+
+/// What a fence with this name begins.
+pub(super) fn code_of(language: String) -> BlockKind {
+    if cfg!(feature = "math") && language.eq_ignore_ascii_case("math") {
+        BlockKind::Formula
+    } else {
+        BlockKind::Code { language }
+    }
 }

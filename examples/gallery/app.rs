@@ -22,6 +22,7 @@ pub mod catalog;
 mod charts;
 mod chemistry;
 mod chess;
+mod chords;
 mod compare;
 mod conversation;
 mod data;
@@ -37,6 +38,7 @@ mod export;
 mod file_manager;
 mod files;
 mod folio;
+mod formula_input;
 mod formulas;
 mod graphs;
 mod inputs;
@@ -63,6 +65,7 @@ mod plot_view;
 mod plots;
 mod printing;
 mod recording;
+mod references;
 mod remote;
 mod ribbon;
 mod services;
@@ -213,8 +216,10 @@ pub struct Gallery {
     maps: Option<maps::Maps>,
     formulas: formulas::Formulas,
     algorithms: algorithms::Algorithms,
+    references: references::Cited,
     chess: Option<chess::Chess>,
     chemistry: Option<Box<chemistry::Chemistry>>,
+    chords: Option<chords::Chords>,
     compare: Option<Box<compare::Compare>>,
     spreadsheet: Option<Box<spreadsheet::Spreadsheet>>,
     trends: Option<Box<trends::Trends>>,
@@ -229,6 +234,7 @@ pub struct Gallery {
     editor: ribbon::Desk,
     planning: planning::Planning,
     biology: Option<biology::Biology>,
+    formula_input: formula_input::FormulaInputs,
     export: Option<export::Exports>,
     exports: ExportState,
     printing: Option<printing::Printing>,
@@ -293,6 +299,7 @@ impl Gallery {
             live: live_demo::LiveDemo::new().ok(),
             planning: planning::Planning::new(),
             biology: biology::Biology::new(),
+            formula_input: formula_input::FormulaInputs::new(),
             export: export::Exports::new(),
             exports: ExportState::new("exports"),
             printing: printing::Printing::new(),
@@ -317,8 +324,10 @@ impl Gallery {
             maps: maps::Maps::new(),
             formulas: formulas::Formulas::new(),
             algorithms: algorithms::Algorithms::new(),
+            references: references::Cited::new(),
             chess: chess::Chess::new(),
             chemistry: chemistry::Chemistry::new().map(Box::new),
+            chords: chords::Chords::new(),
             compare: compare::Compare::new().map(Box::new),
             spreadsheet: spreadsheet::Spreadsheet::new().map(Box::new),
             trends: trends::Trends::new().map(Box::new),

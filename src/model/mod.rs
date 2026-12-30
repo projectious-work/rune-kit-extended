@@ -16,6 +16,8 @@ pub mod chart;
 pub mod chemistry;
 #[cfg(feature = "chess")]
 pub mod chess;
+#[cfg(feature = "chords")]
+pub mod chords;
 #[cfg(feature = "drawings")]
 pub mod drawing;
 #[cfg(feature = "editors")]
@@ -49,6 +51,8 @@ pub mod plan;
     feature = "viewers"
 ))]
 pub mod plot;
+#[cfg(any(feature = "document-view", feature = "print"))]
+pub mod references;
 #[cfg(feature = "scheduling")]
 pub mod schedule;
 #[cfg(any(

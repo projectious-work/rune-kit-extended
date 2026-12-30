@@ -4,6 +4,8 @@
 use std::rc::Rc;
 
 use rune::{El, Tx};
+#[cfg(feature = "math")]
+use rune_kit::MarkdownRenderers;
 use rune_kit::{Kit, Markdown, MissingImage};
 
 use super::link::{LINK_SCHEMES, LinkTarget};
@@ -19,7 +21,7 @@ pub(in crate::view) fn passage<S: 'static>(
 ) -> El {
     let schemes = Rc::new(LINK_SCHEMES.map(String::from));
     let allowed = Rc::clone(&schemes);
-    Markdown::from_shared(state.shared_source())
+    let text = Markdown::from_shared(state.shared_source())
         .key(format!("{}/text", state.key))
         .dialect(dialect())
         .selectable(true)
@@ -34,6 +36,13 @@ pub(in crate::view) fn passage<S: 'static>(
             if let Some(target) = LinkTarget::read(target, &*schemes) {
                 open(s, target, tx);
             }
-        })
-        .build(kit)
+        });
+    #[cfg(feature = "math")]
+    let text = state
+        .formulas
+        .draw(text, MarkdownRenderers::new(), &state.key, kit);
+    let text = text.build(kit);
+    #[cfg(feature = "math")]
+    let text = state.formulas.watch(text);
+    text
 }

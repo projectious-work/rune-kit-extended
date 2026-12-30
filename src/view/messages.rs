@@ -22,15 +22,31 @@ mod bibliography;
 mod biology;
 #[cfg(feature = "bibliography")]
 pub use bibliography::BibliographyMessages;
+#[cfg(feature = "chords")]
+mod chords;
 #[cfg(feature = "operations")]
 mod operations;
-#[cfg(any(feature = "assistant", feature = "biology", feature = "operations"))]
+#[cfg(any(feature = "document-view", feature = "print"))]
+mod references;
+#[cfg(any(
+    feature = "assistant",
+    feature = "biology",
+    feature = "chords",
+    feature = "document-view",
+    feature = "operations",
+    feature = "print"
+))]
 mod set;
+
+#[cfg(any(feature = "document-view", feature = "print"))]
+pub use references::ReferenceMessages;
 
 #[cfg(feature = "assistant")]
 pub use assistant::AssistantMessages;
 #[cfg(feature = "biology")]
 pub use biology::BiologyMessages;
+#[cfg(feature = "chords")]
+pub use chords::ChordMessages;
 #[cfg(feature = "operations")]
 pub use operations::OperationsMessages;
 #[cfg(feature = "chess")]
@@ -69,6 +85,10 @@ pub use canvas_look::CanvasLookMessages;
 mod canvas_records;
 #[cfg(feature = "canvas")]
 pub use canvas_records::CanvasRecordsMessages;
+#[cfg(feature = "math")]
+mod math_input;
+#[cfg(feature = "math")]
+pub use math_input::MathInputMessages;
 #[cfg(feature = "maps")]
 mod map;
 #[cfg(feature = "maps")]

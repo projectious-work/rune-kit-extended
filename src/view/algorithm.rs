@@ -193,11 +193,11 @@ impl Look<'_> {
             .items_start()
             .px(layout.space.control)
             .radius(layout.shape.small)
-            .border(layout.shape.line, kit.c.icon_accent.alpha(0.0));
+            .border(layout.shape.line, kit.c.border_focus.alpha(0.0));
         if current {
             whole = whole
                 .fill(kit.c.hover)
-                .border(layout.shape.line, kit.c.icon_accent);
+                .border(layout.shape.line, kit.c.border_focus);
         }
         if let Some(digits) = self.digits {
             let small = self.small();

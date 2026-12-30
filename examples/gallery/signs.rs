@@ -177,6 +177,9 @@ signs! {
     /// Two wires with a gate and a controlled NOT.
     QUANTUM "quantum"
         "M1 4.5H2.5M7.5 4.5H15M1 11.5H15M2.5 2H7.5V7H2.5ZM11.5 4.5V14M11.5 14A2.5 2.5 0 1 0 11.5 9A2.5 2.5 0 1 0 11.5 14Z"
+    /// A statement beside its bar, with the square that ends a proof.
+    THEOREM "theorem"
+        "M2.5 2.5V13.5M5.5 3.5H13.5M5.5 6.8H13.5M5.5 10.1H8.5M10.5 10H13.5V13H10.5Z"
     /// A circle with directions.
     ROSE "rose"
         "M14 8A6 6 0 1 1 2 8A6 6 0 1 1 14 8ZM8 8L12.2 3.8M8 8L3.5 10.5"
@@ -216,6 +219,9 @@ signs! {
     /// A door.
     DOOR "door"
         "M4 14V2.5H12V14M2 14H14M9.6 8.3H9.7"
+    /// A field with a caret and a letter.
+    FORMULA_FIELD "formula-field"
+        "M1.8 3.5H14.2V12.5H1.8ZM4.6 5.8V10.2M7.6 6.3L11.4 9.7M11.4 6.3L7.6 9.7"
     /// A case.
     CASE "case"
         "M2 5H14V13H2ZM5.5 5V3H10.5V5M2 9H14"
@@ -237,6 +243,9 @@ signs! {
     /// A pawn of chess.
     PAWN "pawn"
         "M8 7A2.4 2.4 0 1 0 8 2.2A2.4 2.4 0 1 0 8 7ZM5.5 7H10.5M6.8 7C6.8 9 6 10.4 4.8 11.4H11.2C10 10.4 9.2 9 9.2 7M3.8 11.4H12.2V13.8H3.8Z"
+    /// Strings and frets with two fingers.
+    FINGERS "fingers"
+        "M3 3H13V14H3ZM8 3V14M3 6.7H13M3 10.3H13M9.2 8.5A1.2 1.2 0 1 1 6.8 8.5A1.2 1.2 0 1 1 9.2 8.5ZM14.2 4.9A1.2 1.2 0 1 1 11.8 4.9A1.2 1.2 0 1 1 14.2 4.9Z"
     /// A flag.
     FLAG "flag"
         "M4 14V2.5M4 3H12L10 6L12 9H4"

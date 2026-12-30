@@ -27,6 +27,15 @@ description until then.
 | Bonn | Müller GmbH | 7.10 |
 | Ulm | Nordwind | 12.50 |
 
+## Formulas
+
+The mean of $n$ amounts is $\bar{x} = \frac{1}{n} \sum_{i=1}^{n} x_i$. An amount such as $5 stays text. How far the amounts
+lie from their mean, says the standard deviation:
+
+$$
+s = \sqrt{\frac{1}{n-1} \sum_{i=1}^{n} \left(x_i - \bar{x}\right)^2}
+$$
+
 ## Code
 
 ```rust

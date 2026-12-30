@@ -74,10 +74,26 @@ pub(in crate::view) static UNSORTED: Icon = Icon {
     body: r#"<path d="M5.5 6L8 3.5L10.5 6M5.5 10L8 12.5L10.5 10" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" fill="none"/>"#,
 };
 
-/// The sign of a sum.
+/// Six dots: this can be carried to another place.
 #[cfg(feature = "data-grid")]
-pub(in crate::view) static SUM: Icon = Icon {
-    name: "sum",
+pub(in crate::view) static GRIP: Icon = Icon {
+    name: "grip",
     view: 16.0,
-    body: r#"<path d="M11.8 4.7V3.2H4.2L8.4 8L4.2 12.8H11.8V11.3" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" fill="none"/>"#,
+    body: r#"<path d="M6 4H6.01M10 4H10.01M6 8H6.01M10 8H10.01M6 12H6.01M10 12H10.01" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" fill="none"/>"#,
+};
+
+/// Three dots: there is more to choose.
+#[cfg(feature = "data-grid")]
+pub(in crate::view) static MORE: Icon = Icon {
+    name: "more",
+    view: 16.0,
+    body: r#"<path d="M3.5 8H3.51M8 8H8.01M12.5 8H12.51" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/>"#,
+};
+
+/// A window with a column at its right.
+#[cfg(feature = "data-grid")]
+pub(in crate::view) static SIDE_PANEL: Icon = Icon {
+    name: "side-panel",
+    view: 16.0,
+    body: r#"<path d="M4 3H12A2 2 0 0 1 14 5V11A2 2 0 0 1 12 13H4A2 2 0 0 1 2 11V5A2 2 0 0 1 4 3ZM10 3.5V12.5" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" fill="none"/>"#,
 };
