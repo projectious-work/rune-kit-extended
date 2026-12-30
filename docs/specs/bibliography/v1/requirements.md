@@ -26,7 +26,8 @@ which prevails for them.
 - **BIB-013** Only the notations of `notation` SHALL count as citations. Code, addresses of mail, words of links and signs
   behind a backslash SHALL stay as they are.
 - **BIB-014** IF a work is not in the bibliography, THEN its name SHALL stand in the text with a question mark and in the list
-  of missing works. An unknown name outside of brackets SHALL stay, because it can mean a person.
+  of missing works. An unknown name outside of brackets SHALL stay, because it can mean a person, and brackets
+  with only unknown names such as `fig:way` SHALL stay, because they mean a place in the same document.
 - **BIB-015** `\nocite` SHALL put works into the list without a label; `\nocite{*}` SHALL put all.
 
 ## List of works
