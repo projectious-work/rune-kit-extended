@@ -512,7 +512,7 @@ rune_kit_features = []
 name = "canvas"
 enables = ["patterns"]
 modules = ["model.canvas", "view.canvas", "view.render"]
-rune_kit_features = ["zoom-pan"]
+rune_kit_features = ["extra-widgets", "zoom-pan"]
 dependencies = ["serde_json"]
 
 [[feature]]

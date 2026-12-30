@@ -410,7 +410,7 @@ fn pictures_of_the_panel() {
             ("box", &["box"][..]),
             ("diamond", &["diamond"]),
             ("arrow", &["arrow"]),
-            ("all", &["box", "diamond", "arrow", "locked"]),
+            ("all", &["box", "diamond", "arrow"]),
         ] {
             let mut own = app(chosen);
             own.kit = kit();

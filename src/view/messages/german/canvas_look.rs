@@ -77,7 +77,7 @@ german_texts! {
         align_right: "Rechtsbündig",
         opacity: "Deckkraft",
         percent: "{value} %",
-        order: "Reihenfolge",
+        order: "Ebenen",
         to_front: "Ganz nach vorn",
         forward: "Eine Ebene nach vorn",
         backward: "Eine Ebene nach hinten",

@@ -205,7 +205,8 @@ fn cnv183_a_locked_element_keeps_its_look_and_does_not_count() {
     let shared = Shared::of(&[&locked, &free]);
     assert_eq!(shared.width, Some(Common::One(2.0)));
     assert_eq!((shared.count, shared.locked), (2, 1));
-    assert!(shared.allows(BoardAct::Unlock) && shared.allows(BoardAct::Delete));
+    assert!(shared.allows(BoardAct::Lock) && shared.allows(BoardAct::Duplicate));
+    assert!(!shared.allows(BoardAct::Unlock) && !shared.allows(BoardAct::Delete));
     let only = Shared::of(&[&locked]);
     assert_eq!(only.opacity, None);
     assert!(only.allows(BoardAct::Unlock) && !only.allows(BoardAct::Delete));

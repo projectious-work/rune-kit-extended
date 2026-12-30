@@ -45,6 +45,8 @@ mod viewers;
 
 #[cfg(feature = "canvas")]
 pub use canvas::CanvasTokens;
+#[cfg(feature = "canvas")]
+pub(in crate::view) use canvas::of_drawing;
 #[cfg(any(
     feature = "charts-core",
     feature = "node-editor",
@@ -55,6 +57,8 @@ pub use canvas::CanvasTokens;
 pub use chart::ChartTokens;
 #[cfg(feature = "special-inputs")]
 pub use codes::CodeTokens;
+#[cfg(feature = "canvas")]
+pub(in crate::view) use design::blend;
 #[cfg(any(feature = "canvas", feature = "maps"))]
 pub(in crate::view) use design::contrast;
 #[cfg(any(

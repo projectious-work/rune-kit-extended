@@ -315,12 +315,15 @@ fn ger010_each_component_shows_the_german_texts() {
         ("graph.editor.nodes", &["Rows", "Open orders"]),
         ("graph.topology.states", &["Search"]),
         ("patterns.command-palette.list", &["Save"]),
-        ("patterns.property-inspector.mixed", &["Name", "Size"]),
+        (
+            "patterns.property-inspector.mixed",
+            &["Name", "Size", "Width"],
+        ),
         ("workbench.docking.tabs", &["Files", "Log", "Preview"]),
         (
             "workbench.ribbon.groups",
             &[
-                "Commands", "Pages", "Start", "Size", "Copy", "Preview", "Show",
+                "Lock", "Commands", "Pages", "Start", "Size", "Copy", "Preview", "Show",
             ],
         ),
         ("charts.calendar.days", &["Orders per day"]),

@@ -8,7 +8,7 @@ use super::signs;
 use super::{Draw, Link, Open};
 use crate::model::canvas::{CanvasColor, Common, Hue, LookChange, Shared};
 use crate::view::messages::fill;
-use crate::view::tokens::{CanvasTokens, contrast};
+use crate::view::tokens::{CanvasTokens, contrast, of_drawing};
 
 /// The color that shows how one is typed.
 const EXAMPLE: &str = "#3b82f6";
@@ -146,9 +146,8 @@ fn own<S: 'static>(draw: &Draw<'_>, link: &Link<S>, area: bool, now: Option<Canv
         None => words.own_color.clone(),
     };
     let visual = match now {
-        Some(CanvasColor::Rgb([r, g, b])) => {
-            let color = Color::srgb(u32::from_be_bytes([0, r, g, b]));
-            let pair = [color, draw.kit.c.border_strong];
+        Some(CanvasColor::Rgb(color)) => {
+            let pair = [of_drawing(color), draw.kit.c.border_strong];
             swatch(draw, Some(pair), Some(draw.kit.glyph.check))
         }
         _ => swatch(draw, None, Some(&signs::OWN)),

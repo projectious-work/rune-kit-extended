@@ -130,9 +130,9 @@ fn set<T: PartialEq>(takes: bool, place: &mut T, value: T) -> bool {
 
 /// Changes all of these elements, and gives those that are now other ones, so that the caller can
 /// measure their texts again. If there is none, there is nothing to undo.
-pub fn restyle(canvas: &mut Canvas, ids: &[Id], change: LookChange) -> Vec<Id> {
+pub fn restyle(drawing: &mut Canvas, ids: &[Id], change: LookChange) -> Vec<Id> {
     let mut changed = Vec::new();
-    canvas.change(ids, |element| {
+    drawing.change(ids, |element| {
         if change.apply(element) {
             changed.push(element.id.clone());
         }
@@ -328,18 +328,18 @@ impl Shared {
         }
     }
 
-    /// Whether this can be done with the elements, as far as their number and state say.
+    /// Whether this can be done with the elements, as far as their number and state say. While one of
+    /// them is locked, they can only be copied and locked, or unlocked once all of them are.
     pub fn allows(&self, act: BoardAct) -> bool {
-        let free = self.count - self.locked;
+        let count = if self.locked == 0 { self.count } else { 0 };
         match act {
-            BoardAct::Order(_) | BoardAct::Duplicate | BoardAct::Delete | BoardAct::Flip { .. } => {
-                free > 0
-            }
-            BoardAct::Align(_) | BoardAct::Group => free > 1,
-            BoardAct::Distribute { .. } => free > 2,
-            BoardAct::Ungroup => self.grouped && free > 0,
-            BoardAct::Lock => free > 0,
-            BoardAct::Unlock => self.locked > 0,
+            BoardAct::Order(_) | BoardAct::Delete | BoardAct::Flip { .. } => count > 0,
+            BoardAct::Align(_) | BoardAct::Group => count > 1,
+            BoardAct::Distribute { .. } => count > 2,
+            BoardAct::Ungroup => count > 0 && self.grouped,
+            BoardAct::Duplicate => self.count > 0,
+            BoardAct::Lock => self.count > self.locked,
+            BoardAct::Unlock => self.count > 0 && self.count == self.locked,
         }
     }
 }

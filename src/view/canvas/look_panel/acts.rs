@@ -7,7 +7,30 @@ use rune_kit::{IconButton, IconButtonVariant};
 
 use super::{Act, Draw, signs};
 use crate::model::canvas::{BoardAct, Edge, Order, Shared};
+use crate::view::canvas::{CanvasCommand, Reorder};
 use crate::view::messages::CanvasLookMessages;
+
+impl From<BoardAct> for CanvasCommand {
+    fn from(act: BoardAct) -> CanvasCommand {
+        match act {
+            BoardAct::Order(Order::Front) => CanvasCommand::Order(Reorder::Front),
+            BoardAct::Order(Order::Forward) => CanvasCommand::Order(Reorder::Forward),
+            BoardAct::Order(Order::Backward) => CanvasCommand::Order(Reorder::Backward),
+            BoardAct::Order(Order::Back) => CanvasCommand::Order(Reorder::Back),
+            BoardAct::Align(edge) => CanvasCommand::Align(edge),
+            BoardAct::Distribute { down: false } => CanvasCommand::SpreadAcross,
+            BoardAct::Distribute { down: true } => CanvasCommand::SpreadDown,
+            BoardAct::Flip { down: false } => CanvasCommand::FlipAcross,
+            BoardAct::Flip { down: true } => CanvasCommand::FlipDown,
+            BoardAct::Group => CanvasCommand::Group,
+            BoardAct::Ungroup => CanvasCommand::Ungroup,
+            BoardAct::Duplicate => CanvasCommand::Duplicate,
+            // The command unlocks if all that is chosen is locked, which is when the panel offers it.
+            BoardAct::Lock | BoardAct::Unlock => CanvasCommand::Lock,
+            BoardAct::Delete => CanvasCommand::Remove,
+        }
+    }
+}
 
 /// One button: the end of its key, what it does, its name and its sign.
 type Entry<'a> = (&'static str, BoardAct, &'a String, &'static Icon);

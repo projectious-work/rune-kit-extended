@@ -280,7 +280,7 @@ impl Default for CanvasLookMessages {
             align_right: "Right".into(),
             opacity: "Opacity".into(),
             percent: "{value}%".into(),
-            order: "Order".into(),
+            order: "Layers".into(),
             to_front: "Bring to front".into(),
             forward: "Bring forward".into(),
             backward: "Send backward".into(),

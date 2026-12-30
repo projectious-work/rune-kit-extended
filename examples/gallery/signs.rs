@@ -72,6 +72,9 @@ signs! {
     /// A frame to cut with.
     CROP "crop"
         "M4.5 1.5V11.5H14.5M1.5 4.5H11.5V14.5"
+    /// A shape, a round one and a line between them.
+    SKETCH "sketch"
+        "M2 2.5H8V7H2ZM14 11.5A2.5 2.5 0 1 1 9 11.5A2.5 2.5 0 1 1 14 11.5ZM5 7C5 10 6 11.5 9 11.5"
     /// An arrow out of a box.
     EXPORT "export"
         "M8 9.5V2M5.3 4.6L8 2L10.7 4.6M3 8.5V13.5H13V8.5"
