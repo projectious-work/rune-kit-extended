@@ -65,7 +65,7 @@ pub use chart::ChartTokens;
 pub use codes::CodeTokens;
 #[cfg(feature = "canvas")]
 pub(in crate::view) use design::blend;
-#[cfg(any(feature = "canvas", feature = "maps"))]
+#[cfg(feature = "canvas")]
 pub(in crate::view) use design::contrast;
 #[cfg(any(
     feature = "canvas",
