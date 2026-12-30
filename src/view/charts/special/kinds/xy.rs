@@ -1,6 +1,6 @@
 //! Points in any order, functions and courses over two axes of numbers.
 
-use crate::model::chart::{Xy, XyMark, trace};
+use crate::model::chart::{Shade, Xy, XyMark, trace};
 use crate::model::plot::{Axis, MarkerShape, StrokePattern, broken, dot};
 use crate::view::charts::special::kind::{Entry, Kind, Look, Probe, Runs, Sign, Step, looks};
 use crate::view::charts::special::sheet::{Area, Axes, Paint, Sheet, clipped_line};
@@ -18,6 +18,11 @@ const SMALL: f32 = 0.6;
 const FILL: f32 = 2.0;
 /// The most series that a summary names.
 const NAMED: usize = 12;
+
+/// How far apart the places are at which a line asks for its color, in points.
+const COLORED: f32 = 3.0;
+/// How wide such a line is, in lines of a series: the eye needs some area to tell colors apart.
+const HEATED: f32 = 1.5;
 
 /// Whether a place is in a rectangle, with its edges.
 fn inside([x, y]: [f32; 2], [left, top, wide, high]: [f32; 4]) -> bool {
@@ -105,6 +110,37 @@ impl Xy {
         }
     }
 
+    /// Where a value of the color of a series is on its scale.
+    fn heat(&self, s: usize, at: usize, place: [f64; 2]) -> Option<f32> {
+        let [from, to] = self.scale()?;
+        let value = self.series()[s].shade()?.at(at, place)?;
+        Some((((value - from) / (to - from)) as f32).clamp(0.0, 1.0))
+    }
+
+    /// The color of a point of a series.
+    fn paint(&self, s: usize, at: usize, place: [f64; 2]) -> Paint {
+        self.heat(s, at, place)
+            .map_or(Paint::Series(s), Paint::Heat)
+    }
+
+    /// A line of a rule in the colors of its values.
+    fn heated(&self, s: usize, line: &[[f32; 2]], axes: &Axes, sheet: &mut Sheet<'_>) {
+        let width = HEATED * sheet.gaps.series;
+        for piece in clipped_line(line, axes.rect) {
+            let close = piece.windows(2).flat_map(|pair| {
+                let (a, b) = (pair[0], pair[1]);
+                let steps = ((b[0] - a[0]).hypot(b[1] - a[1]) / COLORED).ceil().max(1.0) as usize;
+                (0..steps).map(move |i| {
+                    let t = i as f32 / steps as f32;
+                    [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]
+                })
+            });
+            let all = close.chain(piece.last().copied());
+            let all = all.map(|at| (at, self.heat(s, 0, axes.value(at))));
+            sheet.heated(&all.collect::<Vec<_>>(), axes.rect, width, Paint::Series(s));
+        }
+    }
+
     fn rule(&self, s: usize, share: f64, axes: &Axes, sheet: &mut Sheet<'_>) {
         let series = &self.series()[s];
         let [left, top, wide, high] = axes.rect;
@@ -138,7 +174,11 @@ impl Xy {
             for p in &mut line {
                 *p = [p[0] + left, p[1] + top];
             }
-            Xy::lines(&line, axes, look, sheet);
+            if series.shade().is_some() {
+                self.heated(s, &line, axes, sheet);
+            } else {
+                Xy::lines(&line, axes, look, sheet);
+            }
         }
     }
 
@@ -171,34 +211,66 @@ impl Xy {
         draw(&mut upper);
     }
 
+    /// The line through points in the colors of their values.
+    fn heated_points(
+        &self,
+        s: usize,
+        run: &[(usize, [f32; 2], [f64; 2])],
+        steps: bool,
+        axes: &Axes,
+        sheet: &mut Sheet<'_>,
+    ) {
+        let mut line: Vec<([f32; 2], Option<f32>)> = Vec::with_capacity(run.len());
+        for &(i, at, value) in run {
+            if let Some(&([_, before], heat)) = line.last().filter(|_| steps) {
+                line.push(([at[0], before], heat));
+            }
+            line.push((at, self.heat(s, i, value)));
+        }
+        let width = HEATED * sheet.gaps.series;
+        sheet.heated(&line, axes.rect, width, Paint::Series(s));
+    }
+
     fn points(&self, s: usize, axes: &Axes, sheet: &mut Sheet<'_>) {
         let series = &self.series()[s];
         let (gaps, mark) = (sheet.gaps, series.drawn_as());
         let (pattern, shape) = looks(s);
         let look = (gaps.series, pattern, Paint::Series(s));
         let points = self.listed(s);
-        let place = |&(x, y): &(f64, Option<f64>)| {
+        // The place of a point and its color.
+        let place = |at: usize| {
+            let (x, y) = points[at];
             let y = y.filter(|&y| self.shows(x, y))?;
-            Some(axes.at([x, y]))
+            Some((axes.at([x, y]), [x, y]))
         };
+        let shown: Vec<(usize, [f32; 2], [f64; 2])> = (0..points.len())
+            .filter_map(|i| place(i).map(|(at, value)| (i, at, value)))
+            .collect();
         let [_, top, _, high] = axes.rect;
         if mark == XyMark::Stems {
             let base = axes.zero_y().clamp(top, top + high);
-            for at in points.iter().filter_map(place) {
+            for &(i, at, value) in &shown {
+                let paint = self.paint(s, i, value);
                 let stem = [[at[0], base], at];
                 Xy::lines(
                     &stem,
                     axes,
-                    (gaps.strong, StrokePattern::Solid, look.2),
+                    (gaps.strong, StrokePattern::Solid, paint),
                     sheet,
                 );
             }
         }
         if matches!(mark, XyMark::Line | XyMark::Both | XyMark::Steps) {
-            for run in points.split(|p| place(p).is_none()) {
+            // Points that follow each other without a gap.
+            for run in shown.chunk_by(|a, b| a.0 + 1 == b.0) {
+                let steps = mark == XyMark::Steps;
+                if series.shade().is_some() && run.len() > 1 {
+                    self.heated_points(s, run, steps, axes, sheet);
+                    continue;
+                }
                 let mut line: Vec<[f32; 2]> = Vec::with_capacity(run.len());
-                for at in run.iter().filter_map(place) {
-                    if let Some(&[_, before]) = line.last().filter(|_| mark == XyMark::Steps) {
+                for &(_, at, _) in run {
+                    if let Some(&[_, before]) = line.last().filter(|_| steps) {
                         line.push([at[0], before]);
                     }
                     line.push(at);
@@ -206,7 +278,8 @@ impl Xy {
                 match line[..] {
                     // A point between two gaps has no line: it is a sign.
                     [at] if mark != XyMark::Both && inside(at, axes.rect) => {
-                        sheet.sign(at, gaps.sign, shape, look.2);
+                        let paint = self.paint(s, run[0].0, run[0].2);
+                        sheet.sign(at, gaps.sign, shape, paint);
                     }
                     _ => Xy::lines(&line, axes, look, sheet),
                 }
@@ -214,14 +287,18 @@ impl Xy {
         }
         if matches!(mark, XyMark::Points | XyMark::Both | XyMark::Stems) {
             let small = if points.len() >= MANY { SMALL } else { 1.0 };
-            for at in points
-                .iter()
-                .filter_map(place)
-                .filter(|&p| inside(p, axes.rect))
-            {
-                sheet.sign(at, gaps.sign * small, shape, look.2);
+            for &(i, at, value) in shown.iter().filter(|p| inside(p.1, axes.rect)) {
+                let paint = self.paint(s, i, value);
+                sheet.sign(at, gaps.sign * small, shape, paint);
             }
         }
+    }
+
+    /// The series whose color stands for a value of its own, and not for its height, which the
+    /// axis says already.
+    fn shade(&self) -> Option<(usize, &Shade)> {
+        let mut shades = self.series().iter().enumerate();
+        shades.find_map(|(at, s)| Some((at, s.shade().filter(|s| !s.is_height())?)))
     }
 
     /// The titles of both axes, or their letters.
@@ -291,13 +368,23 @@ impl Kind for Xy {
 
     fn headers(&self, words: &Words<'_>) -> Vec<String> {
         let [x, y] = Xy::titles(words);
-        vec![words.texts.series.clone(), x.to_owned(), y.to_owned()]
+        let mut headers = vec![words.texts.series.clone(), x.to_owned(), y.to_owned()];
+        headers.extend(self.shade().map(|(_, shade)| shade.title().to_owned()));
+        headers
     }
 
     fn cells(&self, at: usize, words: &Words<'_>) -> Vec<String> {
         let [s, i] = self.runs().find(at);
         let (x, y) = self.listed(s)[i];
         let rule = self.series()[s].is_rule();
+        let color = self.shade().map(|(of, shade)| {
+            let value = y.filter(|_| of == s).and_then(|y| shade.at(i, [x, y]));
+            if of == s {
+                words.rough_in(value, shade.unit())
+            } else {
+                String::new()
+            }
+        });
         let y = match y.filter(|y| rule && y.is_finite()) {
             Some(y) => words.rough(y),
             None => words.reading(y),
@@ -307,7 +394,9 @@ impl Kind for Xy {
         } else {
             words.place_in(Some(x), "")
         };
-        vec![self.series()[s].title.clone(), x, y]
+        let mut cells = vec![self.series()[s].title.clone(), x, y];
+        cells.extend(color);
+        cells
     }
 
     fn step(&self, at: usize, step: Step) -> usize {
@@ -322,6 +411,7 @@ impl Kind for Xy {
         let all = self.series().iter().enumerate();
         all.map(|(i, s)| {
             let sign = match s.drawn_as() {
+                _ if s.shade().is_some() => Sign::Heat,
                 _ if s.is_rule() => Sign::Course(i),
                 XyMark::Line | XyMark::Steps => Sign::Course(i),
                 XyMark::Both => Sign::Line(i),
@@ -332,6 +422,16 @@ impl Kind for Xy {
         .collect()
     }
 
+    fn ramp(&self, words: &Words<'_>) -> Option<[String; 2]> {
+        let (_, shade) = self.shade()?;
+        let [low, high] = self.scale()?.map(|v| words.rough_in(Some(v), shade.unit()));
+        Some([words.pair(shade.title(), &low), high])
+    }
+
+    fn ramp_paint(&self, share: f32) -> Paint {
+        Paint::Heat(share)
+    }
+
     fn summary(&self, words: &Words<'_>) -> String {
         let names = self.series().iter().take(NAMED).map(|s| s.title.as_str());
         let names = names.collect::<Vec<_>>().join(", ");
@@ -340,9 +440,11 @@ impl Kind for Xy {
         let [across, up] = self.home().map(|ends| {
             let near = |v: f64| {
                 // The ends have some room around the data; more digits would say nothing.
-                let digits = 2 - (ends[1] - ends[0]).log10().floor() as i32;
+                let digits = 2_i32.saturating_sub((ends[1] - ends[0]).log10().floor() as i32);
                 let by = 10_f64.powi(digits.clamp(-300, 300));
-                numbers.places().computed((v * by).round() / by)
+                let rounded = (v * by).round() / by;
+                let shown = if rounded.is_finite() { rounded } else { v };
+                numbers.places().computed(shown)
             };
             let [from, to] = ends.map(near);
             fill(&words.texts.span, &[("from", &from), ("to", &to)])
@@ -414,6 +516,11 @@ impl Kind for Xy {
             let value = self.series()[s].at(x);
             let said = value.map_or_else(|| words.texts.missing.clone(), |v| words.rough(v));
             probe.lines.push(words.pair(&self.series()[s].title, &said));
+            if let Some((_, shade)) = self.shade().filter(|(of, _)| *of == s) {
+                let color = value.and_then(|y| shade.at(0, [x, y]));
+                let color = words.rough_in(color, shade.unit());
+                probe.lines.push(words.pair(shade.title(), &color));
+            }
             let place = value.filter(|&y| self.shows(x, y)).map(|y| axes.at([x, y]));
             probe
                 .places

@@ -140,6 +140,7 @@ pub fn draw(
             pending: look.pending.contains(id),
             critical: look.critical.is_some_and(|c| c.tasks.contains(id)),
             pauses: look.pauses.get(at).map_or(&[], Vec::as_slice),
+            planned: matches!(look.planned.get(at), Some(Some(t)) if t.span.is_some()),
         };
         if let Some(task) = schedule.get(at) {
             if let Some(latest) = look.latest.get(at).copied().flatten() {
@@ -219,6 +220,8 @@ struct Marked<'a> {
     pending: bool,
     critical: bool,
     pauses: &'a [Span],
+    /// Whether the planned dates lie behind it.
+    planned: bool,
 }
 
 /// The room of a task up to the time at which it must be finished: a dotted line from its end and
@@ -280,7 +283,7 @@ fn mark(task: &Scheduled, top: f32, marked: Marked<'_>, frame: &Frame, out: &mut
                 PaintRole::Summary
             },
         }),
-        Kind::Summary => summary(left, width, middle, done, out),
+        Kind::Summary => summary([left, width], middle, done, marked.planned, out),
         Kind::Task if !marked.pauses.is_empty() => {
             split(bar, marked.pauses, done, paint, frame, out);
         }
@@ -341,16 +344,26 @@ fn split(
 }
 
 /// A thin bar with a point down at each end, in full color as far as its tasks are finished.
-fn summary(left: f32, width: f32, middle: f32, done: f32, out: &mut Vec<Primitive>) {
+/// With `edged` the rest has an edge, because the planned dates behind it are as gray as it is.
+fn summary([left, width]: [f32; 2], middle: f32, done: f32, edged: bool, out: &mut Vec<Primitive>) {
     let top = middle - SUMMARY;
     let bottom = top + SUMMARY;
     let right = left + width;
-    out.push(rect(left, top, width, SUMMARY, PaintRole::SummaryOpen));
-    if done > 0.0 {
-        out.push(rect(left, top, width * done, SUMMARY, PaintRole::Summary));
+    if edged {
+        let paint = Paint {
+            done: PaintRole::Summary,
+            open: PaintRole::SummaryOpen,
+            edge: EDGE,
+        };
+        filled([left, top, width, SUMMARY], done, paint, out);
+    } else {
+        out.push(rect(left, top, width, SUMMARY, PaintRole::SummaryOpen));
+        if done > 0.0 {
+            out.push(rect(left, top, width * done, SUMMARY, PaintRole::Summary));
+        }
     }
     let point = POINT.min(width / 2.0);
-    let end = if done < 1.0 {
+    let end = if done < 1.0 && !edged {
         PaintRole::SummaryOpen
     } else {
         PaintRole::Summary

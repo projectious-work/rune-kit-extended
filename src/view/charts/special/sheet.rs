@@ -22,6 +22,12 @@ const FAINT: f32 = 0.12;
 const THIN: f32 = 0.45;
 /// How much of the text color the bands of a scale keep, from poor to good.
 const SHADES: [f32; 3] = [0.34, 0.22, 0.11];
+/// How many colors a line has whose color stands for a value.
+const HEATS: usize = 48;
+/// How far the high end of that color goes toward the color of text.
+const FURTHER: f32 = 0.7;
+/// The least contrast to the ground of a line that says something (WCAG 2.2, 1.4.11).
+const SEEN: f32 = 3.0;
 /// How much of the text color the row of the current item keeps.
 const TINT: f32 = 0.1;
 /// The angle of one straight piece of an arc, in turns.
@@ -52,6 +58,10 @@ pub(super) enum Paint {
     Shade(Quality),
     /// A share of the sequential scale.
     Ramp(f32),
+    /// A share of the sequential scale for a line, which is seen at its low end too.
+    Heat(f32),
+    /// An area that is good, bad or between.
+    Judged(Quality),
     /// How far above a base.
     Above(f32),
     /// How far below a base.
@@ -73,19 +83,35 @@ fn faded(color: Color, share: f32) -> Color {
     color.alpha(color.a * share)
 }
 
+/// How well one color is told from another, from 1 to 21; the channels are linear light.
+fn contrast(a: Color, b: Color) -> f32 {
+    let light = |c: Color| 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
+    let (a, b) = (light(a), light(b));
+    (a.max(b) + 0.05) / (a.min(b) + 0.05)
+}
+
 /// The colors of all meanings.
 #[derive(Clone, Debug)]
 pub(super) struct Inks {
     tokens: ChartTokens,
     text: Color,
+    /// From which share on the sequential scale is seen as a line.
+    seen: f32,
 }
 
 impl Inks {
     pub(super) fn of(kit: &Kit) -> Inks {
-        Inks {
+        let mut inks = Inks {
             tokens: kit.ext::<ChartTokens>().into_owned(),
             text: kit.c.text_base,
-        }
+            seen: 0.0,
+        };
+        let ground = inks.tokens.background;
+        let shares = (0..=20_u8).map(|i| f32::from(i) / 20.0);
+        let mut seen = shares.filter(|&s| contrast(inks.color(Paint::Ramp(s)), ground) >= SEEN);
+        // A scale that never gets there is used as it is.
+        inks.seen = seen.next().filter(|&s| s < 0.8).unwrap_or(0.0);
+        inks
     }
 
     pub(super) fn color(&self, paint: Paint) -> Color {
@@ -111,6 +137,16 @@ impl Inks {
             }
             // The tokens may be translucent; what lies below must not show through.
             Paint::Ramp(s) => self.solid(mix(t.sequential_low, t.sequential_high, s)),
+            // From a color that is just seen, over the color of the scale, toward that of text: a
+            // thin line needs more difference than an area.
+            Paint::Heat(s) if s < 0.5 => {
+                self.color(Paint::Ramp(self.seen + (1.0 - self.seen) * 2.0 * s))
+            }
+            Paint::Heat(s) => {
+                let full = self.color(Paint::Ramp(1.0));
+                mix(full, self.text, FURTHER * (2.0 * s - 1.0))
+            }
+            Paint::Judged(q) => faded(self.color(Paint::Quality(q)), SOFT),
             Paint::Above(s) => mix(t.background, t.diverging_high, s),
             Paint::Below(s) => mix(t.background, t.diverging_low, s),
         }
@@ -193,8 +229,10 @@ impl Mark {
         std::mem::discriminant(paint).hash(to);
         match paint {
             Paint::Series(n) | Paint::Soft(n) | Paint::Faint(n) | Paint::Thin(n) => n.hash(to),
-            Paint::Quality(q) | Paint::Shade(q) => q.hash(to),
-            Paint::Ramp(s) | Paint::Above(s) | Paint::Below(s) => s.to_bits().hash(to),
+            Paint::Quality(q) | Paint::Shade(q) | Paint::Judged(q) => q.hash(to),
+            Paint::Ramp(s) | Paint::Heat(s) | Paint::Above(s) | Paint::Below(s) => {
+                s.to_bits().hash(to);
+            }
             Paint::Ground | Paint::Grid | Paint::Axis | Paint::Text | Paint::Tint => {}
         }
     }
@@ -323,11 +361,53 @@ pub(super) struct Picture {
     pub(super) sliders: Vec<[f32; 3]>,
     /// The axes of a chart that zooms.
     pub(super) plot: Option<Axes>,
+    /// The axes of the picture beside it that shows a part larger.
+    pub(super) part: Option<Axes>,
     /// What tells the marks from others.
     print: u64,
 }
 
 impl Picture {
+    /// Moves everything by `[dx, dy]`.
+    pub(super) fn moved(mut self, by: [f32; 2]) -> Picture {
+        let to = |p: &mut [f32; 2]| *p = [p[0] + by[0], p[1] + by[1]];
+        let to_rect = |r: &mut [f32; 4]| (r[0], r[1]) = (r[0] + by[0], r[1] + by[1]);
+        for mark in &mut self.marks {
+            match mark {
+                Mark::Rect(rect, _) => to_rect(rect),
+                Mark::Triangles(points, _) | Mark::Line(points, ..) => {
+                    points.iter_mut().for_each(to);
+                }
+                Mark::Sign(at, ..) => to(at),
+            }
+        }
+        self.captions.iter_mut().for_each(|c| to_rect(&mut c.rect));
+        for spot in &mut self.spots {
+            to(&mut spot.anchor);
+            match &mut spot.area {
+                Area::Rect(rect) | Area::Whole(rect) => to_rect(rect),
+                Area::Row(row, mark) => {
+                    to_rect(row);
+                    mark.iter_mut().for_each(to_rect);
+                }
+                Area::Dot(at) | Area::Listed(at) => to(at),
+                Area::Inside(points) | Area::Along(points) => points.iter_mut().for_each(to),
+            }
+        }
+        for [x, top, bottom] in &mut self.sliders {
+            (*x, *top, *bottom) = (*x + by[0], *top + by[1], *bottom + by[1]);
+        }
+        for axes in [&mut self.plot, &mut self.part].into_iter().flatten() {
+            to_rect(&mut axes.rect);
+        }
+        self
+    }
+
+    /// The axes at a place: those of the part shown larger, or else those of the chart.
+    pub(super) fn axes_at(&self, at: [f32; 2]) -> Option<Axes> {
+        self.part.filter(|part| part.holds(at)).or(self.plot)
+    }
+
     /// The item at a place, or the nearest one within `reach`. Of several, the topmost.
     pub(super) fn under(&self, at: [f32; 2], reach: f32) -> Option<usize> {
         let mut found = None;
@@ -460,6 +540,12 @@ impl Axes {
         Some(Anchors::of(ends, self.rect[2])?.moved(self.rect[0]))
     }
 
+    /// Whether a place is between the axes, with their edges.
+    pub(super) fn holds(&self, [x, y]: [f32; 2]) -> bool {
+        let [left, top, wide, high] = self.rect;
+        x >= left && x <= left + wide && y >= top && y <= top + high
+    }
+
     /// The ends of the horizontal and of the vertical axis.
     pub(super) fn ends(&self) -> [[f64; 2]; 2] {
         [self.x, self.y]
@@ -539,6 +625,8 @@ pub(super) struct Sheet<'a> {
     pub(super) through_zero: bool,
     /// Room to the right of the size that the words below the axis may use.
     pub(super) aside: f32,
+    /// Whether the plot fills the sheet, without grid, ticks and words.
+    pub(super) bare: bool,
 }
 
 impl<'a> Sheet<'a> {
@@ -568,6 +656,7 @@ impl<'a> Sheet<'a> {
             in_pi: [false; 2],
             through_zero: false,
             aside: 0.0,
+            bare: false,
         }
     }
 
@@ -583,7 +672,23 @@ impl<'a> Sheet<'a> {
             in_pi: self.in_pi,
             through_zero: self.through_zero,
             aside: self.aside,
+            bare: self.bare,
         }
+    }
+
+    /// An empty sheet of another size.
+    pub(super) fn part(&self, size: [f32; 2]) -> Sheet<'a> {
+        Sheet::new(self.kit, size)
+    }
+
+    /// Puts what is drawn on another sheet here, `at` from the left and the top.
+    pub(super) fn add(&mut self, part: Sheet<'_>, at: [f32; 2]) {
+        let part = part.picture.moved(at);
+        let own = &mut self.picture;
+        own.marks.extend(part.marks);
+        own.captions.extend(part.captions);
+        own.spots.extend(part.spots);
+        own.sliders.extend(part.sliders);
     }
 
     /// The picture as it is now.
@@ -685,6 +790,65 @@ impl<'a> Sheet<'a> {
         self.picture.marks.push(Mark::Sign(at, size, shape, paint));
     }
 
+    /// A line whose color stands for a value: each point has its share of the scale, and a point
+    /// without one leaves the line beside it in the color `without`. Only what lies in `rect` is
+    /// drawn.
+    pub(super) fn heated(
+        &mut self,
+        line: &[([f32; 2], Option<f32>)],
+        rect: [f32; 4],
+        width: f32,
+        without: Paint,
+    ) {
+        let mut piece: Vec<[f32; 2]> = Vec::new();
+        let mut color = without;
+        for pair in line.windows(2) {
+            let ((a, from), (b, to)) = (pair[0], pair[1]);
+            let [dx, dy] = [b[0] - a[0], b[1] - a[1]];
+            let steps = from.zip(to).map_or(1, |(from, to)| {
+                ((to - from).abs() * HEATS as f32).ceil() as usize
+            });
+            let steps = steps.clamp(1, HEATS);
+            let long = dx.hypot(dy);
+            for i in 0..steps {
+                let place = |i: usize| {
+                    let t = i as f32 / steps as f32;
+                    [a[0] + dx * t, a[1] + dy * t]
+                };
+                let next = from.zip(to).map_or(without, |(from, to)| {
+                    let share = from + (to - from) * (i as f32 + 0.5) / steps as f32;
+                    Paint::Heat((share * HEATS as f32).round() / HEATS as f32)
+                });
+                if next != color || piece.is_empty() {
+                    // Each piece begins a little before the end of the last, so that no gap is
+                    // seen between them.
+                    let [x, y] = place(i);
+                    let back = if piece.is_empty() || long <= 0.0 || i == 0 {
+                        0.0
+                    } else {
+                        (width / 2.0).min(long / steps as f32) / long
+                    };
+                    let start = [x - dx * back, y - dy * back];
+                    let corner = piece.iter().rev().nth(1).copied().filter(|_| i == 0);
+                    let done = std::mem::take(&mut piece);
+                    self.cut(&done, rect, width, color);
+                    // At a corner the piece takes a bit of the line before it, for a round joint.
+                    piece.extend(corner.map(|c| near(c, start, width / 2.0)));
+                    piece.push(start);
+                    color = next;
+                }
+                piece.push(place(i + 1));
+            }
+        }
+        self.cut(&piece, rect, width, color);
+    }
+
+    fn cut(&mut self, line: &[[f32; 2]], rect: [f32; 4], width: f32, paint: Paint) {
+        for piece in clipped_line(line, rect) {
+            self.line(piece, width, paint);
+        }
+    }
+
     /// A piece of a ring.
     pub(super) fn arc(&mut self, center: [f32; 2], radii: [f32; 2], turns: [f32; 2], paint: Paint) {
         let [inner, outer] = radii.map(|r| arc(center, r, turns));
@@ -761,6 +925,14 @@ impl<'a> Sheet<'a> {
         left: f32,
     ) -> Axes {
         let gaps = self.gaps;
+        if self.bare {
+            return Axes {
+                rect: [0.0, 0.0, self.size[0], self.size[1]],
+                x: x.unwrap_or([0.0, 1.0]),
+                y: y.unwrap_or([0.0, 1.0]),
+                kinds: [x_axis, self.y_axis],
+            };
+        }
         // Ticks outside the plot, then the same room at both axes (rules L3 and L4 of F-124).
         let edge = !self.through_zero;
         let bottom = x.filter(|_| edge).map_or(0.0, |_| gaps.text + gaps.related);
@@ -835,35 +1007,44 @@ impl<'a> Sheet<'a> {
             }
         }
         if x.is_some() {
-            let mut before = None;
-            let under = edge || end - base > gaps.text + gaps.related;
-            for (value, step) in x_ticks {
-                if !edge && value == 0.0 {
-                    continue;
-                }
-                let at = axes.x(value);
-                let (tick, place, align) = if under {
-                    (base + gaps.control, base + gaps.related, 0.0)
-                } else {
-                    (base - gaps.control, base - gaps.related, 1.0)
-                };
-                let words = if self.says_pi(0, step) {
-                    in_pi(value)
-                } else {
-                    x_words(value, step, before)
-                };
-                if self.stand(&words, [at, place], [0.5, align]) {
-                    before = Some(value);
-                    self.line(vec![[at, base], [at, tick]], gaps.axis, Paint::Axis);
-                }
-            }
-            self.line(
-                vec![[left, base], [left + wide, base]],
-                gaps.axis,
-                Paint::Axis,
-            );
+            self.across(&axes, base, x_ticks, x_words);
         }
         axes
+    }
+
+    /// Draws the horizontal axis at the height `base` with its ticks, each with the step to the
+    /// next, and their words below it, or above it where there is no room below.
+    fn across(&mut self, axes: &Axes, base: f32, ticks: Vec<(f64, f64)>, words: &TickWords<'_>) {
+        let edge = !self.through_zero;
+        let gaps = self.gaps;
+        let [left, top, wide, high] = axes.rect;
+        let mut before = None;
+        let under = edge || top + high - base > gaps.text + gaps.related;
+        for (value, step) in ticks {
+            if !edge && value == 0.0 {
+                continue;
+            }
+            let at = axes.x(value);
+            let (tick, place, align) = if under {
+                (base + gaps.control, base + gaps.related, 0.0)
+            } else {
+                (base - gaps.control, base - gaps.related, 1.0)
+            };
+            let word = if self.says_pi(0, step) {
+                in_pi(value)
+            } else {
+                words(value, step, before)
+            };
+            if self.stand(&word, [at, place], [0.5, align]) {
+                before = Some(value);
+                self.line(vec![[at, base], [at, tick]], gaps.axis, Paint::Axis);
+            }
+        }
+        self.line(
+            vec![[left, base], [left + wide, base]],
+            gaps.axis,
+            Paint::Axis,
+        );
     }
 
     /// The ticks of the horizontal axis: further apart where their words would touch, and closer
@@ -1000,6 +1181,13 @@ fn in_pi(value: f64) -> String {
     format!("{sign}{over}π{under}")
 }
 
+/// The place `far` before `to` on the way from `from`, or `from` where it is nearer.
+fn near(from: [f32; 2], to: [f32; 2], far: f32) -> [f32; 2] {
+    let (dx, dy) = (from[0] - to[0], from[1] - to[1]);
+    let share = (far / dx.hypot(dy).max(f32::MIN_POSITIVE)).min(1.0);
+    [to[0] + dx * share, to[1] + dy * share]
+}
+
 /// A line without what lies outside of a rectangle.
 pub(super) fn clipped_line(line: &[[f32; 2]], [x, y, w, h]: [f32; 4]) -> Vec<Vec<[f32; 2]>> {
     let mut out: Vec<Vec<[f32; 2]>> = Vec::new();
@@ -1109,5 +1297,56 @@ mod tests {
         assert_eq!(parts.len(), 2);
         assert_eq!(parts[0], [[0.0, 5.0], [5.0, 5.0], [5.0, 10.0]]);
         assert_eq!(parts[1], [[8.0, 10.0], [8.0, 0.0]]);
+    }
+
+    #[test]
+    fn tal_the_colors_of_a_line_are_seen_and_get_stronger() {
+        for dark in [false, true] {
+            let inks = Inks::of(&Kit::neutral(dark));
+            let seen = |i: u8| {
+                let color = inks.color(Paint::Heat(f32::from(i) / 10.0));
+                contrast(color, inks.tokens.background)
+            };
+            let all: Vec<f32> = (0..=10).map(seen).collect();
+            assert!(all[0] >= SEEN && all.is_sorted(), "{dark}: {all:?}");
+        }
+    }
+
+    #[test]
+    fn tal_a_line_has_its_own_color_beside_a_missing_value() {
+        let kit = Kit::neutral(false);
+        let mut sheet = Sheet::new(&kit, [100.0, 100.0]);
+        let line = [
+            ([0.0, 5.0], Some(0.0)),
+            ([40.0, 5.0], Some(1.0)),
+            ([60.0, 5.0], None),
+            ([90.0, 5.0], Some(1.0)),
+        ];
+        sheet.heated(&line, [0.0, 0.0, 80.0, 10.0], 2.0, Paint::Series(0));
+        let parts: Vec<_> = sheet
+            .picture
+            .marks
+            .iter()
+            .map(|mark| match mark {
+                Mark::Line(points, _, _, paint) => {
+                    let ends = [points[0][0], points[points.len() - 1][0]];
+                    (ends, *paint)
+                }
+                other => panic!("{other:?}"),
+            })
+            .collect();
+        // Without a gap from one end of the box to the other.
+        assert!(
+            parts.windows(2).all(|p| p[1].0[0] <= p[0].0[1]),
+            "{parts:?}"
+        );
+        let (ends, Paint::Heat(first)) = parts[0] else {
+            panic!("{parts:?}");
+        };
+        // The first part has the color of its middle, so at most one step above the lowest.
+        assert!(ends[0] == 0.0 && first <= 1.0 / HEATS as f32, "{parts:?}");
+        let last = parts[parts.len() - 1];
+        assert_eq!((last.0[1], last.1), (80.0, Paint::Series(0)));
+        assert!(parts.len() > HEATS / 2);
     }
 }

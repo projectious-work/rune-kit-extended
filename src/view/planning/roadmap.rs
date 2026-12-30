@@ -315,10 +315,23 @@ fn mark_el<S: 'static>(
     let strip = if milestone {
         el().h(link.high.strip)
     } else {
-        el().w(long.max(layout.shape.line_strong))
-            .h(link.high.strip)
+        let wide = long.max(layout.shape.line_strong);
+        let high = link.high.strip;
+        let strip = el()
+            .w(wide)
+            .h(high)
             .radius(layout.shape.small)
-            .fill(tokens.task)
+            .fill(tokens.task);
+        // The open part is hollow, as in the portfolio.
+        let inset = layout.shape.line;
+        let left = (wide * scheduled.progress as f32).max(inset);
+        let open = wide - inset - left;
+        if open > inset {
+            let hollow = el().w(open).h(high - 2.0 * inset).fill(kit.c.bg_base);
+            strip.child(hollow.absolute(left, inset))
+        } else {
+            strip
+        }
     };
     let press = link.clone();
     let mut out = col()
