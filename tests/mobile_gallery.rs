@@ -99,6 +99,8 @@ fn mog003_a_phone_held_sideways_has_its_navigation_at_the_side() {
 fn drawings(page: Page) -> &'static [&'static str] {
     match page {
         Page::Topology => &["topology/pane"],
+        Page::Canvas => &["canvas/stage"],
+        Page::Whiteboard => &["whiteboard/stage"],
         Page::NodeEditor => &["editor/pane"],
         Page::Machines => &["machine-words/pane"],
         Page::Proofs => &["proof-pullback/pane"],
