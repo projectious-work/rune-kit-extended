@@ -17,7 +17,7 @@ mod set {
     }
 
     pub(in super::super) fn line(words: &str, style: TextStyle, color: Color, kit: &Kit) -> El {
-        math_line(words, style, color, kit).single_line()
+        math_line(words, style, color, kit)
     }
 }
 
@@ -37,10 +37,7 @@ mod set {
     }
 
     pub(in super::super) fn line(words: &str, style: TextStyle, color: Color, _: &Kit) -> El {
-        rune::text(words.to_owned())
-            .font(style)
-            .color(color)
-            .single_line()
+        rune::text(words.to_owned()).font(style).color(color)
     }
 }
 

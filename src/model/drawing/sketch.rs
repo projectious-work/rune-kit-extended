@@ -524,7 +524,8 @@ pub struct Sketch<'a> {
     measure: Measure<'a>,
     number: Number<'a>,
     say: Option<Say<'a>>,
-    formulas: Option<(MeasureFormula<'a>, Say<'a>)>,
+    formulas: Option<MeasureFormula<'a>>,
+    named: bool,
     spacing: Spacing,
     marks: Vec<Mark>,
     parts: Vec<Part>,
@@ -541,6 +542,7 @@ impl<'a> Sketch<'a> {
             number,
             say: None,
             formulas: None,
+            named: false,
             spacing,
             marks: Vec::new(),
             parts: Vec::new(),
@@ -556,11 +558,11 @@ impl<'a> Sketch<'a> {
         self
     }
 
-    /// The same with a way to measure texts with formulas and to say them aloud. Without it they are
-    /// texts as they are written.
+    /// The same with a way to measure texts with formulas. Without it they are texts as they are
+    /// written.
     #[must_use]
-    pub fn formulas(mut self, measure: MeasureFormula<'a>, spoken: Say<'a>) -> Sketch<'a> {
-        self.formulas = Some((measure, spoken));
+    pub fn formulas(mut self, measure: MeasureFormula<'a>) -> Sketch<'a> {
+        self.formulas = Some(measure);
         self
     }
 
@@ -703,7 +705,7 @@ impl<'a> Sketch<'a> {
     /// stand on one line.
     pub fn measure_formula(&self, words: &str, style: Type) -> [f32; 3] {
         match self.formulas {
-            Some((measure, _)) => measure(words, style),
+            Some(measure) => measure(words, style),
             None => self.measure_line(words, style),
         }
     }
@@ -745,12 +747,10 @@ impl<'a> Sketch<'a> {
         rect
     }
 
-    /// A text with formulas as a voice reads it, for the names and details of parts.
-    pub fn spoken(&self, words: &str) -> String {
-        match self.formulas {
-            Some((_, spoken)) => spoken(words),
-            None => words.to_owned(),
-        }
+    /// Says that the names and details of the parts and the summary have formulas between dollar
+    /// signs. The view then shows them as formulas, and a voice reads them in words.
+    pub fn formulas_in_names(&mut self) {
+        self.named = true;
     }
 
     /// Names a part of the drawing that the user can select. Parts are read in the order in which
@@ -824,6 +824,7 @@ impl<'a> Sketch<'a> {
             summary: self.summary,
             size: [x1 - x0, y1 - y0],
             cut: self.cut,
+            named: self.named,
         }
     }
 }
@@ -836,6 +837,7 @@ pub struct Drawing {
     summary: String,
     size: [f32; 2],
     cut: bool,
+    named: bool,
 }
 
 impl Drawing {
@@ -863,6 +865,11 @@ impl Drawing {
     /// number.
     pub fn is_cut(&self) -> bool {
         self.cut
+    }
+
+    /// Whether names, details and the summary have formulas between dollar signs.
+    pub fn has_formulas_in_names(&self) -> bool {
+        self.named
     }
 
     /// The part at a point, or the nearest one within `reach`.

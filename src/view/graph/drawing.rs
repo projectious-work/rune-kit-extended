@@ -97,8 +97,8 @@ impl fmt::Debug for DrawingState {
     }
 }
 
-/// The texts that a drawing was made with, and a number and a formula as they were said then.
-type Said = (DrawingMessages, [String; 2]);
+/// The texts that a drawing was made with, and a number as it was written then.
+type Said = (DrawingMessages, String);
 
 /// The least scale at which a drawing opens as a whole.
 const WHOLE: f32 = 0.7;
@@ -156,10 +156,7 @@ impl DrawingState {
         let (letters, written) = (Letters::of(kit), Written::of(kit));
         // What tells one way to write numbers from another.
         let texts = kit.ext::<DrawingMessages>();
-        let sample = [
-            written.number("-1234567.5"),
-            formulas::spoken("$-x_1$", kit),
-        ];
+        let sample = written.number("-1234567.5");
         if let Some((before, (words, numbers), drawing)) = &*self.made.borrow()
             && *before == letters
             && (words, numbers) == (&*texts, &sample)
@@ -198,10 +195,9 @@ impl DrawingState {
                 size
             })
         };
-        let spoken = |words: &str| formulas::spoken(&short(words), kit);
         let mut pen = Sketch::new(&measure, &number, letters.spacing)
             .say(&say)
-            .formulas(&measure_formula, &spoken);
+            .formulas(&measure_formula);
         self.picture.sketch(&mut pen);
         let drawing = Rc::new(pen.finish());
         let said = (texts.clone().into_owned(), sample);
@@ -249,6 +245,15 @@ fn say(part: &Part) -> String {
     }
 }
 
+/// A name, a detail or a summary of a drawing as a voice reads it.
+fn aloud(drawing: &Drawing, words: &str, kit: &Kit) -> String {
+    if drawing.has_formulas_in_names() {
+        formulas::spoken(words, kit)
+    } else {
+        words.to_owned()
+    }
+}
+
 fn middle_of(part: &Part) -> [f32; 2] {
     if let Area::Along(points) = &part.area {
         return crate::model::drawing::middle(points).0;
@@ -267,6 +272,8 @@ struct Hands<S> {
     report: Option<Report<S>>,
     /// How near a press has to be, in points of the pane.
     near: f32,
+    /// What a voice says for a text with formulas.
+    speak: Rc<dyn Fn(&str) -> String>,
 }
 
 impl<S> Clone for Hands<S> {
@@ -275,6 +282,7 @@ impl<S> Clone for Hands<S> {
             get_mut: Rc::clone(&self.get_mut),
             report: self.report.clone(),
             near: self.near,
+            speak: Rc::clone(&self.speak),
         }
     }
 }
@@ -301,7 +309,13 @@ impl<S: 'static> Hands<S> {
         if let Some(part) = part {
             state.board.reveal(part.area.bounds(), tx);
         }
-        tx.announce(state.said(), LiveRegion::Polite);
+        let said = state.said();
+        let said = if drawing.has_formulas_in_names() {
+            (self.speak)(&said)
+        } else {
+            said
+        };
+        tx.announce(said, LiveRegion::Polite);
         self.report(s, DrawingEvent::Selected(id), tx);
     }
 
@@ -454,6 +468,10 @@ impl<S: 'static> DrawingView<S> {
             get_mut: Rc::clone(&self.get_mut),
             report: self.report.clone(),
             near: NEAR.max(layout.target / 2.0),
+            speak: {
+                let kit = kit.clone();
+                Rc::new(move |words| formulas::spoken(words, &kit))
+            },
         };
         let get_mut = Rc::clone(&self.get_mut);
         let reach: Reach<S> = Rc::new(move |s: &mut S| &mut get_mut(s).board);
@@ -461,7 +479,7 @@ impl<S: 'static> DrawingView<S> {
         let viewport = pane::viewport(&key, kit);
         look(state, &drawing, viewport, kit);
         let said = state.said();
-        let label = format!("{}: {said}", self.label);
+        let label = format!("{}: {}", self.label, aloud(&drawing, &said, kit));
         let (taps, keys, by) = (hands.clone(), hands, pane::pan_step(kit));
         let mut view = board::pane(&key, label, &state.board, &reach, move |s, tap, tx| {
             taps.tap(s, tap, tx);
@@ -491,11 +509,13 @@ impl<S: 'static> DrawingView<S> {
         let bar = board::bar(&state.key, &state.board, &reach, kit);
         let bar = bar.build(&state.board.tools, kit, layer);
         frame.child(bar).child(view).child(
-            text(said)
-                .key(format!("{}/summary", state.key))
-                .role("status")
-                .font(caption(kit))
-                .color(kit.c.text_base),
+            if drawing.has_formulas_in_names() {
+                formulas::line(&said, caption(kit), kit.c.text_base, kit).wrap()
+            } else {
+                text(said).font(caption(kit)).color(kit.c.text_base)
+            }
+            .key(format!("{}/summary", state.key))
+            .role("status"),
         )
     }
 }
@@ -571,7 +591,8 @@ fn contents(state: &DrawingState, drawing: &Drawing, kit: &Kit) -> Vec<El> {
                     let color = inks.letters(*tone, drawing, at, *rect);
                     let [x, y, w, h] = *rect;
                     let shown = room.text(short(said));
-                    let line = formulas::line(&shown, letters.style(*style), color, kit);
+                    let style = letters.style(*style);
+                    let line = formulas::line(&shown, style, color, kit).single_line();
                     words.push(el().absolute(x, y).size(w, h).child(line.a11y_hidden()));
                 }
             }
@@ -584,7 +605,7 @@ fn contents(state: &DrawingState, drawing: &Drawing, kit: &Kit) -> Vec<El> {
         let [x, y, w, h] = part.area.bounds();
         el().key(format!("{}/part/{}", state.key, part.id.key_part()))
             .role("option")
-            .label(say(part))
+            .label(aloud(drawing, &say(part), kit))
             .a11y_selected(current == Some(at))
             .absolute(x, y)
             .size(w.max(1.0), h.max(1.0))
@@ -634,7 +655,7 @@ pub(super) fn story_drawing(state: &DrawingState, viewport: [f32; 2], kit: &Kit)
     let drawing = state.drawing(kit);
     look(state, &drawing, viewport, kit);
     el().role("listbox")
-        .label(state.said())
+        .label(aloud(&drawing, &state.said(), kit))
         .size(viewport[0], viewport[1])
         .children(contents(state, &drawing, kit))
 }
