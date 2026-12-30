@@ -97,6 +97,8 @@ pub use graph::GraphTokens;
 pub use grid::GridTokens;
 #[cfg(feature = "data-grid")]
 pub use grid_formats::GridFormatTokens;
+#[cfg(feature = "charts-statistical")]
+pub(in crate::view) use legible::under_words;
 #[cfg(any(feature = "charts-core", feature = "diagrams", feature = "planning"))]
 #[allow(unused_imports, reason = "not every feature uses both")]
 pub(in crate::view) use legible::{edged, edged_as, ink_on};
