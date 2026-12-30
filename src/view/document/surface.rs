@@ -154,7 +154,6 @@ impl<S: 'static> DocumentView<S> {
             .highlights(marks)
             .windowed(true)
             .selectable(true)
-            .renderers(fences)
             .missing_image(MissingImage::AltText)
             .link_targets(move |target| LinkTarget::read(target, &allowed).is_some())
             // Rune's own menu would open a link without asking the host.
@@ -170,7 +169,13 @@ impl<S: 'static> DocumentView<S> {
                 }
             });
         }
+        #[cfg(feature = "math")]
+        let text = state.formulas.draw(text, fences, &state.key, kit);
+        #[cfg(not(feature = "math"))]
+        let text = text.renderers(fences);
         let text = text.build(kit).w_full().max_w(tokens.content_width);
+        #[cfg(feature = "math")]
+        let text = state.formulas.watch(text);
         col()
             .key(state.key.clone())
             .role("document")

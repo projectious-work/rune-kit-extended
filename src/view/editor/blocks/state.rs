@@ -1,7 +1,9 @@
 //! What a block editor remembers.
 
+use std::cell::Cell;
 use std::collections::HashMap;
 use std::fmt;
+use std::rc::Rc;
 
 use rune::{TextEdit, Tx};
 
@@ -45,6 +47,8 @@ pub struct BlockEditorState {
     pub(super) fields: HashMap<Field, TextEdit>,
     /// Where the caret is or was last.
     pub(super) active: Option<Field>,
+    /// How wide the page was when it was last laid out; 0 before that.
+    pub(super) width: Rc<Cell<f32>>,
     limits: BlockLimits,
     saved: BlockDocument,
     pub(super) changed: bool,
@@ -127,6 +131,7 @@ impl BlockEditorState {
             history: BlockHistory::default(),
             fields: HashMap::new(),
             active: None,
+            width: Rc::default(),
             limits: BlockLimits::default(),
             saved: BlockDocument::default(),
             changed: false,
@@ -656,7 +661,7 @@ impl BlockEditorState {
 
     fn is_code(&self, field: Field) -> bool {
         let block = self.document.get(field.block);
-        block.is_some_and(|b| matches!(b.kind, BlockKind::Code { .. } | BlockKind::Image { .. }))
+        block.is_some_and(|b| b.kind.is_plain())
     }
 
     /// Follows a change of the document.
@@ -724,8 +729,7 @@ impl BlockEditorState {
                     }
                 }
                 kind => {
-                    let code = matches!(kind, BlockKind::Code { .. } | BlockKind::Image { .. });
-                    keep(field(None), &block.text, code);
+                    keep(field(None), &block.text, kind.is_plain());
                 }
             }
         }

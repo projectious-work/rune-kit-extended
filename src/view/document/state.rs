@@ -10,6 +10,8 @@ use rune_kit::search::Fold;
 use rune_kit::{Case, Markdown};
 
 use super::blocks::Blocks;
+#[cfg(feature = "math")]
+use super::formulas::{Formulas, in_line, places};
 use crate::model::base::ModelError;
 use crate::model::base::effort::{Rows, Sum};
 use crate::view::patterns;
@@ -68,6 +70,8 @@ pub struct DocumentState {
     /// Shared with the elements of each build, so that none copies the text.
     source: Arc<str>,
     pub(super) blocks: Blocks,
+    #[cfg(feature = "math")]
+    pub(super) formulas: Formulas,
     outline: Rc<[Heading]>,
     /// The highest level among the headings.
     pub(super) top: u8,
@@ -144,7 +148,7 @@ fn slow(blocks: &[Block], sum: &mut Sum) -> bool {
 }
 
 /// Up to this many blocks and rows Rune lays out all of them, else those near the view.
-const WHOLE: usize = 64;
+pub(super) const WHOLE: usize = 64;
 
 /// Whether what Rune lays out together would stop the application.
 fn slow_together(blocks: &[Block]) -> bool {
@@ -234,18 +238,26 @@ fn crowded(blocks: &[Block]) -> bool {
 }
 
 /// Adds up what `hits` gives for each text of a block, in the way Rune searches.
-fn count(block: &Block, hidden: &impl Fn(&str) -> bool, hits: &impl Fn(&str) -> usize) -> usize {
-    let all = |blocks: &[Block]| blocks.iter().map(|b| count(b, hidden, hits)).sum::<usize>();
+fn count(
+    block: &Block,
+    hidden: &impl Fn(&str) -> bool,
+    hits: &impl Fn(&str) -> usize,
+    in_words: &impl Fn(&Inline) -> usize,
+) -> usize {
+    let all = |blocks: &[Block]| {
+        let all = blocks.iter().map(|b| count(b, hidden, hits, in_words));
+        all.sum::<usize>()
+    };
     match block {
         Block::Code(text) if hidden(text) => 0,
-        Block::Para(inline) | Block::Heading(_, inline) => hits(&inline.text),
+        Block::Para(inline) | Block::Heading(_, inline) => in_words(inline),
         Block::Code(text) | Block::Diff(text) | Block::Mermaid(text) => hits(text),
         Block::Image { alt, .. } => hits(alt),
         Block::List { items, .. } => items.iter().map(|item| all(item)).sum(),
         Block::Quote(inner) => all(inner),
         Block::Table(table) => {
             let cells = table.head.iter().chain(table.rows.iter().flatten());
-            cells.map(|cell| hits(&cell.text)).sum()
+            cells.map(in_words).sum()
         }
         Block::Rule => 0,
     }
@@ -258,6 +270,8 @@ impl DocumentState {
             key: key.into(),
             source: Arc::from(""),
             blocks: Blocks::default(),
+            #[cfg(feature = "math")]
+            formulas: Formulas::default(),
             outline: Rc::default(),
             top: 1,
             heading: None,
@@ -332,6 +346,8 @@ impl DocumentState {
             .and_then(|at| same_heading(&self.outline, at, &outline));
         self.top = outline.iter().map(|h| h.level).min().unwrap_or(1);
         self.outline = outline;
+        #[cfg(feature = "math")]
+        self.formulas.set(&source, &blocks);
         self.source = source.into();
         self.reread(false);
         Ok(())
@@ -340,6 +356,13 @@ impl DocumentState {
     /// Reads the blocks again, then finds the matches, which leave out their text.
     pub(super) fn reread(&mut self, fresh: bool) {
         self.blocks.read(&self.source, &self.key, fresh);
+        self.search();
+    }
+
+    /// Whether formulas are set, which they are at first; otherwise their source is shown.
+    #[cfg(feature = "math")]
+    pub fn set_formulas(&mut self, on: bool) {
+        self.formulas.off = !on;
         self.search();
     }
 
@@ -372,20 +395,37 @@ impl DocumentState {
     /// Finds the matches again and keeps the current one within them.
     fn search(&mut self) {
         let fold = Fold::default();
-        let query = &self.query.text;
-        self.matches = find_with(&self.source, query, Case::Folded(fold), dialect());
+        self.matches = find_with(
+            &self.source,
+            &self.query.text,
+            Case::Folded(fold),
+            dialect(),
+        );
         // A drawn block cannot show a mark (`DBL-015`).
         let slots = &self.blocks.slots;
         self.matches.retain(|ranges| {
             let inside = |r: &Range<usize>| slots.iter().any(|s| s.span.contains(&r.start));
             !ranges.iter().any(inside)
         });
-        let hidden = |code: &str| slots.iter().any(|s| *s.source == *code);
+        #[cfg(feature = "math")]
+        let set = self.hide_formulas();
+        #[cfg(feature = "math")]
+        let slots = &self.blocks.slots;
+        let query = &self.query.text;
+        let hidden = |code: &str| {
+            #[cfg(feature = "math")]
+            if set.iter().any(|formula| formula == code) {
+                return true;
+            }
+            slots.iter().any(|s| *s.source == *code)
+        };
         self.places.clear();
         if !self.matches.is_empty() {
             let blocks = parse_cached_with(&self.source, dialect());
             for (at, block) in blocks.iter().enumerate() {
-                let count = count(block, &hidden, &|text| fold.find(text, query).len());
+                let hits = |text: &str| fold.find(text, query).len();
+                let in_words = |inline: &Inline| self.hits(inline, fold);
+                let count = count(block, &hidden, &hits, &in_words);
                 self.places.extend(std::iter::repeat_n(at, count));
             }
         }
@@ -394,6 +434,41 @@ impl DocumentState {
             self.places.clear();
         }
         self.current = self.current.min(self.matches.len().saturating_sub(1));
+    }
+
+    /// How often the query stands in a line outside the formulas that are set.
+    fn hits(&self, inline: &Inline, fold: Fold) -> usize {
+        let hits = fold.find(&inline.text, &self.query.text);
+        #[cfg(feature = "math")]
+        if self.formulas.shown() {
+            let set: Vec<_> = in_line(inline).collect();
+            let inside = |hit: &Range<usize>| {
+                let next = set.partition_point(|f| f.end <= hit.start);
+                set.get(next).is_some_and(|f| overlap(f, hit))
+            };
+            return hits.iter().filter(|hit| !inside(hit)).count();
+        }
+        hits.len()
+    }
+
+    /// Takes the matches in formulas away, because none can be marked in one that is set. Gives
+    /// those that stand by themselves.
+    #[cfg(feature = "math")]
+    fn hide_formulas(&mut self) -> Vec<String> {
+        if self.matches.is_empty() || !self.formulas.shown() {
+            return Vec::new();
+        }
+        let all = places(&self.source);
+        let hidden = |r: &Range<usize>| {
+            let next = all.partition_point(|place| place.range().end <= r.start);
+            all.get(next)
+                .is_some_and(|place| overlap(&place.range(), r))
+        };
+        self.matches.retain(|ranges| !ranges.iter().any(hidden));
+        let alone = all.iter().filter(|place| place.display);
+        alone
+            .map(|place| self.source[place.range()].to_owned())
+            .collect()
     }
 
     /// Searches for what the user typed.
@@ -459,6 +534,11 @@ impl DocumentState {
             tx.scroll_into_view_in(self.key.clone(), entry.key.clone());
         }
     }
+}
+
+#[cfg(feature = "math")]
+fn overlap(a: &Range<usize>, b: &Range<usize>) -> bool {
+    a.start < b.end && b.start < a.end
 }
 
 /// Where the heading at `at` is in the next outline: the one with the same level and text, the

@@ -16,6 +16,11 @@
 2. A plan over two months fits a page; with 40 points for a day it takes several parts (`PRT-023`).
 3. A document that is too large is refused (`PRT-060`).
 
+## PJ4 Formulas
+
+1. A report with formulas in its text and one of its own prints them set, in lines of the right height (`PRT-030`).
+2. A report with thousands of formulas is laid out without a long wait (`PRT-031`).
+
 ## Verification
 
 | Requirements | Method | Proof |
@@ -24,6 +29,7 @@
 | `PRT-002`, `PRT-040`, `PRT-041`, `PRT-050` | test | `tests/print_view.rs`, `tests/gallery_output.rs` |
 | `PRT-010`, `PRT-011`, `PRT-020`, `PRT-021`, `PRT-024` | demonstration | The pages that `tests/print_view.rs` writes, looked at |
 | `PRT-022`, `PRT-023`, `PRT-060`, `PRT-061` | test | `tests/print_view.rs` |
+| `PRT-030`, `PRT-031` | test | PJ4, `tests/print_formulas.rs` |
 | `PRT-042` | inspection | Review of `PrintState::drew` |
 | `PRT-043` | test | Unit tests of the PDF writer; the file read by `pdfinfo` |
 | `PRT-051` | demonstration | The page `print` of the gallery |

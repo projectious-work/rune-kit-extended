@@ -47,6 +47,10 @@ pub enum PrintPart {
     Plan(Box<PrintPlan>),
     /// A picture, such as that of a chart.
     Figure(Figure),
+    /// A formula on a line of its own, as TeX without dollar signs. One that cannot be read
+    /// stands there as it is written.
+    #[cfg(feature = "math")]
+    Formula(String),
     /// What follows begins on a new page.
     PageBreak,
 }
@@ -73,6 +77,8 @@ impl PrintPart {
     fn weight(&self) -> [usize; 3] {
         match self {
             PrintPart::Heading { text, .. } | PrintPart::Text(text) => [0, 0, text.len()],
+            #[cfg(feature = "math")]
+            PrintPart::Formula(tex) => [0, 0, tex.len()],
             PrintPart::Points(points) => [0, 0, points.iter().map(String::len).sum()],
             PrintPart::Table(sheet) => {
                 let cells = sheet.rows.iter().map(Vec::len).sum::<usize>();
@@ -101,6 +107,8 @@ impl PrintPart {
 pub struct PrintDocument {
     title: String,
     parts: Vec<PrintPart>,
+    #[cfg(feature = "math")]
+    formulas: bool,
 }
 
 impl fmt::Debug for PrintDocument {
@@ -116,6 +124,8 @@ impl PrintDocument {
         PrintDocument {
             title: title.into(),
             parts: Vec::new(),
+            #[cfg(feature = "math")]
+            formulas: false,
         }
     }
 
@@ -137,6 +147,27 @@ impl PrintDocument {
     #[must_use]
     pub fn text(self, text: impl Into<String>) -> PrintDocument {
         self.part(PrintPart::Text(text.into()))
+    }
+
+    /// The same with a formula on a line of its own at the end, as TeX without dollar signs.
+    #[cfg(feature = "math")]
+    #[must_use]
+    pub fn formula(self, tex: impl Into<String>) -> PrintDocument {
+        self.part(PrintPart::Formula(tex.into()))
+    }
+
+    /// Whether `$…$` in headings, paragraphs and points is set as a formula. It is not unless a
+    /// host asks for it, because the texts may hold amounts in dollars; `\$` is one in any case.
+    #[cfg(feature = "math")]
+    #[must_use]
+    pub fn with_formulas(mut self, on: bool) -> PrintDocument {
+        self.formulas = on;
+        self
+    }
+
+    #[cfg(feature = "math")]
+    pub(super) fn sets_formulas(&self) -> bool {
+        self.formulas
     }
 
     /// The title.
