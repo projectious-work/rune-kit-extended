@@ -57,6 +57,39 @@ fn ndg_040_steps_keep_clear_of_each_other() {
     }
 }
 
+/// `NDG-040`: a rule without a line keeps its place beside wide premises.
+#[test]
+fn ndg_040_a_rule_without_a_line_keeps_its_place() {
+    let step = |id: &str, words: usize| ProofStep::new(id, "a".repeat(words));
+    let steps = vec![
+        step("wide", 40),
+        step("low", 1)
+            .from(["wide"])
+            .rule("rule")
+            .line(ProofLine::None),
+        step("other", 60).rule("axiom"),
+        step("end", 1).from(["low", "other"]),
+    ];
+    let mut pen = Sketch::new(&measure, &number, Spacing::default());
+    Proof::new(steps).unwrap().sketch(&mut pen);
+    let drawing = pen.finish();
+    let texts = drawing.marks().iter().filter_map(|mark| match mark {
+        Mark::Text { rect, words, .. } => Some((words.clone(), *rect)),
+        _ => None,
+    });
+    let texts: Vec<_> = texts.collect();
+    let lines = drawing.marks().iter().filter_map(|mark| match mark {
+        Mark::Line { points, .. } => Some(points[0][0]),
+        _ => None,
+    });
+    let rule = texts.iter().find(|(words, _)| words == "rule").unwrap().1;
+    let end = rule[0] + rule[2];
+    // To the right of it stand the other premise and its line.
+    let other = texts.iter().find(|(words, _)| words.len() == 60).unwrap().1;
+    assert!(end < other[0], "{rule:?} {other:?}");
+    assert!(lines.into_iter().any(|x| x > end));
+}
+
 #[test]
 fn trees_grow_into_the_free_room_above_shorter_ones() {
     // The wide premise far above does not push the short proof beside it away.

@@ -253,9 +253,12 @@ impl Proof {
             }
             let line = half.max((span[1] - span[0]) / 2.0) + BEYOND;
             spots[*at] = Spot { x: 0.0, half, line };
-            let reach = if self.is_ruled(*at) { line } else { half };
+            let low = if self.is_ruled(*at) { line } else { half };
+            // A rule stands where a line would end, even if there is none.
+            let named = self.steps[*at].rule.is_some();
+            let high = if named { line + rules[*at] } else { low };
             let mut own = Vec::with_capacity(whole.len() + 1);
-            own.push([-reach, reach + rules[*at]]);
+            own.push([-low, high]);
             own.extend(
                 whole
                     .iter()

@@ -401,8 +401,12 @@ impl CommutativeDiagram {
     }
 
     /// Lets arrows stand out that follow each other. If one is unknown or does not begin where the one
-    /// before ends, nothing changes and `false` comes back. No arrows take the way back.
+    /// before ends, or if there are more than [`MOST_ARROWS`], nothing changes and `false` comes back.
+    /// No arrows take the way back.
     pub fn follow(&mut self, arrows: &[Id]) -> bool {
+        if arrows.len() > MOST_ARROWS {
+            return false;
+        }
         let find = |id: &Id| self.arrows.iter().position(|(a, _)| a.id == *id);
         let Some(way) = arrows.iter().map(find).collect::<Option<Vec<_>>>() else {
             return false;
