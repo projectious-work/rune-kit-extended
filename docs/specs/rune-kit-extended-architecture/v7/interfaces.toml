@@ -156,6 +156,7 @@ depends_on = ["model.base", "model.time", "model.chart", "model.plan"]
 id = "view.tokens"
 provides = ["token groups, each compiled with the feature that uses it"]
 depends_on = []
+optional_depends_on = ["model.chemistry"]
 
 [[module]]
 id = "view.themes"
@@ -177,7 +178,7 @@ optional_depends_on = ["model.time"]
 id = "view.render"
 provides = ["scene painting", "paint role resolution", "pointer and wheel translation", "text measurement"]
 depends_on = ["model.base", "model.plot", "view.tokens", "view.messages"]
-optional_depends_on = ["model.time", "model.export"]
+optional_depends_on = ["model.chemistry", "model.time", "model.export"]
 
 [[module]]
 id = "view.patterns"
@@ -461,7 +462,7 @@ dependencies = ["serde_json"]
 [[feature]]
 name = "chemistry"
 enables = ["patterns"]
-modules = ["model.chemistry", "view.chemistry"]
+modules = ["model.chemistry", "view.chemistry", "view.render"]
 rune_kit_features = []
 
 [[feature]]
