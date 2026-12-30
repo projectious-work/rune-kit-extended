@@ -5,7 +5,7 @@ use rune_kit::{Kit, glyphs};
 
 use super::data::{Graph, GraphItem};
 use crate::view::messages::{Messages, fill};
-use crate::view::tokens::{GraphTokens, Measures, caption, measures};
+use crate::view::tokens::{ArrowTip, GraphTokens, Measures, caption, measures};
 
 /// The most nodes and links that one build draws.
 const MAX_NODES: usize = 1_000;
@@ -149,7 +149,7 @@ struct Arrow {
     head: f32,
 }
 
-/// An arrow head that points to one side and fills its square to that side.
+/// An arrow head that points to one side, in the proportions of [`ArrowTip`].
 const fn head(name: &'static str, body: &'static str) -> Icon {
     Icon {
         name,
@@ -160,19 +160,19 @@ const fn head(name: &'static str, body: &'static str) -> Icon {
 
 static RIGHT: Icon = head(
     "rke-head-right",
-    r#"<path d="M0 0L8 4L0 8Z" fill="currentColor"/>"#,
+    r#"<path d="M0 1L8 4L0 7L1.6 4Z" fill="currentColor"/>"#,
 );
 static LEFT: Icon = head(
     "rke-head-left",
-    r#"<path d="M8 0L0 4L8 8Z" fill="currentColor"/>"#,
+    r#"<path d="M8 1L0 4L8 7L6.4 4Z" fill="currentColor"/>"#,
 );
 static DOWN: Icon = head(
     "rke-head-down",
-    r#"<path d="M0 0L4 8L8 0Z" fill="currentColor"/>"#,
+    r#"<path d="M1 0L4 8L7 0L4 1.6Z" fill="currentColor"/>"#,
 );
 static UP: Icon = head(
     "rke-head-up",
-    r#"<path d="M0 8L4 0L8 8Z" fill="currentColor"/>"#,
+    r#"<path d="M1 8L4 0L7 8L4 6.4Z" fill="currentColor"/>"#,
 );
 
 /// The elements of an arrow. A band of the color `ground` keeps it apart from the lines below.
@@ -196,8 +196,9 @@ fn arrow_el(key: String, arrow: Arrow, ground: Color) -> El {
         if size > 0.0 {
             tip = Some(icon(icon_of, size).color(arrow.color).absolute(x, y));
             // The line ends inside the head, whose tip would else be blunt.
-            let long = dx.hypot(dy).max(half);
-            *end = [end[0] - dx / long * half, end[1] - dy / long * half];
+            let inside = 0.75 * size;
+            let long = dx.hypot(dy).max(inside);
+            *end = [end[0] - dx / long * inside, end[1] - dy / long * inside];
         }
     }
     let line = |width: f32, color: Color| {
@@ -234,7 +235,7 @@ fn chosen(p: &Picture<'_>, at: usize) -> bool {
 
 /// The line of a link, with whether it belongs to the selection, and what can be pressed on it.
 fn link(p: &Picture<'_>, look: &Look, at: usize, points: &[[f32; 2]]) -> ((bool, bool), Arrow, El) {
-    let (tokens, layout) = (&look.tokens, &look.layout);
+    let tokens = &look.tokens;
     let link = &p.graph.links[at];
     let chosen = chosen(p, at);
     let color = match (chosen, link.has_error()) {
@@ -249,9 +250,9 @@ fn link(p: &Picture<'_>, look: &Look, at: usize, points: &[[f32; 2]]) -> ((bool,
         color
     };
     let line = if chosen {
-        layout.shape.line_strong
+        tokens.edge_strong
     } else {
-        layout.shape.line
+        tokens.edge_width
     };
     let points: Vec<_> = points
         .iter()
@@ -266,7 +267,7 @@ fn link(p: &Picture<'_>, look: &Look, at: usize, points: &[[f32; 2]]) -> ((bool,
         head: if p.scale < READABLE {
             0.0
         } else {
-            layout.space.related
+            ArrowTip::of(line).length
         },
     };
     ((chosen, link.has_error()), arrow, mark)

@@ -67,7 +67,7 @@ group!(document, DocumentTokens,
 group!(graph, GraphTokens,
     colors: node_bg, node_border, node_text, edge, edge_label, group_bg, highlight, error;
     arrays: ;
-    sizes: );
+    sizes: edge_width, edge_strong);
 
 fn values(kit: &Kit) -> Values {
     [patterns, grid, chart, planning, document, graph]
@@ -138,7 +138,7 @@ fn tcs001_the_groups_have_the_fields_of_the_catalog() {
         .collect();
     let want: BTreeSet<_> = catalog().iter().map(|c| (c.0, c.1)).collect();
     assert_eq!(have, want);
-    assert_eq!(want.len(), 74);
+    assert_eq!(want.len(), 76);
 }
 
 #[test]
