@@ -304,3 +304,20 @@ fn cnv278_assistive_technology_learns_of_levels_and_the_choice() {
     assert_eq!(tree.len(), 1);
     assert!(!rt.state.sketch.run(CanvasCommand::Redo));
 }
+
+#[test]
+fn cnv279_the_drawing_follows_the_chosen_topic() {
+    let mut rt = inside();
+    rt.state.sketch.show([0.0, 0.0, 150.0, 100.0]);
+    settle(&mut rt);
+    let stage = rect(&rt, "c/stage");
+    for key in [Key::Right, Key::Right, Key::Tab] {
+        press(&mut rt, key);
+    }
+    let [x, y, w, h] = rect(&rt, &topic("/0/1/0"));
+    let sees = x >= stage[0] && x + w <= stage[0] + stage[2];
+    assert!(
+        sees && y >= stage[1] && y + h <= stage[1] + stage[3],
+        "{x} {y} {w} {h}"
+    );
+}

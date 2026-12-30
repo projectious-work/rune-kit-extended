@@ -74,12 +74,24 @@ impl<S: 'static> Link<S> {
         };
         let state = &mut (self.object.state_mut)(s).mind;
         let wrote = state.writing.is_some();
+        // What a press means is seen already, and must not move away under the pointer.
+        let pressed = matches!(
+            act,
+            Act::Done | Act::Choose(_) | Act::Turn(_) | Act::Drop(..)
+        );
         let done = state.act(&mind, act, &self.gauge, self.size);
         let writes = state.writing.is_some();
         if done.refused {
             tx.announce(self.messages.full.clone(), LiveRegion::Polite);
         }
+        let size = done.change.as_ref().map_or(self.size, |c| c.size);
         let by = self.take(s, done.change, tx);
+        if !pressed && let Some(mind) = self.mind(s) {
+            let state = &(self.object.state_mut)(s).mind;
+            if let Some(area) = state.area(&mind, &self.gauge, size) {
+                (self.object.show)(s, area);
+            }
+        }
         if writes {
             tx.focus(self.field(), true);
         } else if wrote {

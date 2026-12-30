@@ -341,6 +341,14 @@ impl MindState {
         }
     }
 
+    /// The box of the chosen topic in the points of the object.
+    pub(super) fn area(&self, mind: &Mind, gauge: &Gauge, size: [f32; 2]) -> Option<[f32; 4]> {
+        let shown = self.shown(mind, gauge, size);
+        let [x, y, w, h] = shown.places.spot(&self.at)?.area;
+        let ([left, top], scale) = (shown.off, shown.scale);
+        Some([left + x * scale, top + y * scale, w * scale, h * scale])
+    }
+
     /// What a press at a point of the object means: the topic that is held then, and what to do.
     pub(super) fn pressed(
         &self,
