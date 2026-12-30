@@ -17,6 +17,7 @@ mod menu;
 mod object;
 mod overview;
 mod paint;
+mod panel;
 mod several;
 mod slides;
 mod state;
@@ -32,6 +33,7 @@ pub use command::{CanvasCommand, Reorder};
 pub use create_panel::{CreateItem, CreateKind, CreatePanel, CreateState};
 pub use look_panel::{LOOK_PANEL_WIDTH, LookPanel, LookPanelState};
 pub use overview::{ContentsList, OverviewMap, OverviewState, say_stop};
+pub use panel::CanvasPanel;
 pub use slides::{DrawPart, Presentation, SlideList, SlidesEvent, SlidesState};
 pub use state::{CanvasState, CanvasStyle};
 #[cfg(feature = "stories")]

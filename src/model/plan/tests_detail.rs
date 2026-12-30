@@ -408,6 +408,7 @@ fn gnt074_the_finished_part_fills_the_pieces_in_order() {
         pending: &pending,
         critical: None,
         latest: &[],
+        planned: &[],
         pauses: &pauses,
     };
     let schedule = plan.schedule(&zone);

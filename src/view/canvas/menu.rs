@@ -7,7 +7,9 @@ use super::command::{CanvasCommand, Reorder};
 use super::state::CanvasState;
 use super::tool::CanvasTool;
 use super::view::Link;
-use crate::view::messages::CanvasMessages;
+use crate::view::messages::{
+    CanvasCreateMessages, CanvasLookMessages, CanvasMessages, CanvasSlidesMessages,
+};
 use crate::view::tokens::{caption, measures, text_roles};
 
 impl CanvasState {
@@ -199,6 +201,7 @@ pub(super) fn keys<S: 'static>(link: &Link<S>, kit: &Kit, layer: &mut Vec<El>) {
         (&messages.walk, "PageUp, PageDown"),
         (&messages.nudge, "← ↑ → ↓"),
         (&messages.grow, "Ctrl+← ↑ → ↓"),
+        (&messages.follow, "Alt+← ↑ → ↓"),
         (&messages.undo, "Ctrl+Z"),
         (&messages.redo, "Ctrl+Shift+Z"),
         (&messages.duplicate, "Ctrl+D"),
@@ -214,6 +217,12 @@ pub(super) fn keys<S: 'static>(link: &Link<S>, kit: &Kit, layer: &mut Vec<El>) {
         (&messages.keep_tool, "Q"),
     ];
     all.extend(more.map(|(name, keys)| (name.clone(), keys.to_owned())));
+    let panels = [
+        (kit.ext::<CanvasCreateMessages>().title.clone(), "+"),
+        (kit.ext::<CanvasLookMessages>().look.clone(), "S"),
+        (kit.ext::<CanvasSlidesMessages>().overview.clone(), "M"),
+    ];
+    all.extend(panels.map(|(name, keys)| (name, keys.to_owned())));
     let roles = text_roles(kit);
     let body = roles.style(roles.body);
     let lines = all.into_iter().map(|(name, keys)| {
