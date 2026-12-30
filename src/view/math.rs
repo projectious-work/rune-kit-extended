@@ -19,6 +19,9 @@ pub use input::{FormulaDraft, FormulaInput, FormulaInputEvent};
 pub use kept::{math, math_words};
 pub use line::{math_inline, math_line, math_line_size};
 
+/// The licenses of what sets and draws formulas, for the notices of an application.
+pub const NOTICE: &str = include_str!("../../THIRD_PARTY_FORMULAS.md");
+
 /// How large the letters of a formula of its own are beside those of the text, as KaTeX sets them:
 /// the letters of its fonts are small for their size.
 const OWN: f32 = 1.21;
@@ -85,6 +88,7 @@ impl MathView {
         let color = self.color.unwrap_or(kit.c.text_strong);
         let label = self.label.unwrap_or_else(|| math_words(&self.formula, kit));
         let em = points * OWN;
+        let air = (em * AIR).max(1.0);
         row()
             .key(key.into())
             .role("img")
@@ -92,8 +96,8 @@ impl MathView {
             .max_w_full()
             .min_w(0.0)
             .scroll_x()
-            .padding((em * AIR).max(1.0))
-            .child(formula_drawing(&self.formula, em, color, body))
+            .padding(air)
+            .child(formula_drawing(&self.formula, em, color, body).a11y_hidden())
     }
 }
 

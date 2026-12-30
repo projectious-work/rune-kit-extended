@@ -11,8 +11,8 @@ use rune_kit_extended::model::math::{Formula, MathErrorKind, MathStyle, math_par
 
 /// What a program in a browser has. Without optimization, as here, a step needs far more of it.
 const STACK: usize = 1024 * 1024;
-/// Far more than a formula needs, and still too short to be noticed as a stop, without optimization.
-const MOMENT: Duration = Duration::from_millis(1_500);
+/// The most that `MTH-013` allows, and what a build without optimization may take.
+const MOMENT: Duration = Duration::from_millis(if cfg!(debug_assertions) { 1_500 } else { 100 });
 
 fn read(tex: String) -> Result<Formula, MathErrorKind> {
     let thread = std::thread::Builder::new().stack_size(STACK);

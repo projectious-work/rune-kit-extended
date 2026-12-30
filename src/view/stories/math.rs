@@ -35,13 +35,17 @@ pub(super) fn stories() -> Vec<Story> {
             variant: "display",
             states: &["fraction", "root", "sum", "matrix"],
             expected: &[(
-                "img",
-                "x equals fraction negative b plus or minus square root of b squared minus 4 a c end root over 2 a end fraction",
+                "image",
+                "x equals fraction minus b plus or minus square root of b squared minus 4 a c end root over 2 a end fraction",
             )],
             ..story("math.formula.display", "MathView", formula)
         },
         Story {
             variant: "text",
+            expected: &[(
+                "label",
+                "For a is not equal to 0 the equation a x squared plus b x plus c equals 0 has two roots, x sub 1 and x sub 2. This one stays as it is written: $\\frac{1$.",
+            )],
             states: &["on the baseline", "not readable"],
             ..story("math.line.text", "math_line", text)
         },

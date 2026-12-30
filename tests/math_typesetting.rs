@@ -10,7 +10,9 @@ use rune_kit_extended::model::math::MathStyle;
 use rune_kit_extended::rune::render::cpu_boot::{CpuPainter, Scene, Target};
 use rune_kit_extended::rune::{Cx, El, Env, Runtime, TextStyle, col};
 use rune_kit_extended::rune_kit::Kit;
-use rune_kit_extended::view::math::{MathView, math, math_line, math_line_size, math_words};
+use rune_kit_extended::view::math::{
+    MathView, NOTICE, math, math_line, math_line_size, math_words,
+};
 use rune_kit_extended::view::messages::german;
 
 const SHOWN: [&str; 12] = [
@@ -209,5 +211,26 @@ fn mth023_a_wide_formula_stays_in_its_room() {
             let [x, _, w, _] = element.rect;
             assert!(x + w <= 341.0, "{key}: {:?}", element.rect);
         }
+    }
+}
+
+/// A formula that cannot be read stays in the text as it is written.
+#[test]
+fn mth021_what_is_no_formula_stays_in_the_text() {
+    let kit = Kit::neutral(false);
+    let style = TextStyle::new(14.0, 400.0);
+    let line = math_line(r"a $\frac{1$ b $x$ \$c", style, kit.c.text_strong, &kit);
+    let shown = line.text.as_ref().map(|t| t.content.to_string());
+    assert_eq!(shown.as_deref(), Some(r"a $\frac{1$ b  $c"));
+}
+
+#[test]
+fn mth041_the_host_gets_the_license_texts() {
+    for part in [
+        "Copyright (c) erweixin",
+        "Khan Academy",
+        "SIL OPEN FONT LICENSE",
+    ] {
+        assert!(NOTICE.contains(part), "{part}");
     }
 }
