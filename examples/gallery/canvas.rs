@@ -59,7 +59,7 @@ fn shape(id: &str, form: Form, area: [f32; 4], words: &str, color: Hue) -> Eleme
     element.look = Look {
         ink: CanvasColor::Named(color),
         fill: Some(CanvasColor::Named(color)),
-        hatch: Hatch::Lines,
+        hatch: Hatch::Solid,
         ..Look::default()
     };
     element.label = Some(Words::new(words));

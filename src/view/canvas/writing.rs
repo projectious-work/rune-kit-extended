@@ -2,9 +2,12 @@
 
 use rune::{Family, TextEdit, TextStyle};
 
+use super::object::table_roomy;
 use super::state::CanvasState;
 use crate::model::base::Id;
-use crate::model::canvas::{Canvas, CanvasFont, Element, Form, TEXT, TextAlign, Words, fitted};
+use crate::model::canvas::{
+    Canvas, CanvasFont, Element, Form, Object, TEXT, TextAlign, Words, fitted,
+};
 use crate::view::render::written_size;
 
 /// The room between the edge of a shape and its label, in points of the drawing.
@@ -135,6 +138,16 @@ pub(super) fn roomy(element: &Element, fonts: &Fonts) -> Element {
                 element.clone()
             }
         }
+        Form::Object(object) => {
+            let mut out = element.clone();
+            if let Object::Table(table) = &**object
+                && let Some((table, [w, h])) = table_roomy(table, [w, h], fonts)
+            {
+                out.form = Form::Object(Box::new(Object::Table(table)));
+                out.area = [x, y, w, h];
+            }
+            out
+        }
         _ => element.clone(),
     }
 }
@@ -142,6 +155,19 @@ pub(super) fn roomy(element: &Element, fonts: &Fonts) -> Element {
 /// Gives these elements the room that their texts need.
 pub(super) fn make_room(canvas: &mut Canvas, ids: &[Id], fonts: &Fonts) {
     canvas.change(ids, |element| *element = roomy(element, fonts));
+}
+
+impl CanvasState {
+    /// Gives new objects the room that their texts need, which belongs to the step that brought them.
+    pub(super) fn fit_objects(&mut self, fonts: &Fonts) {
+        if self.live.is_some() || !std::mem::take(&mut self.fresh) {
+            return;
+        }
+        let objects = self.canvas.elements();
+        let objects = objects.filter(|e| matches!(e.form, Form::Object(_)));
+        let objects: Vec<Id> = objects.map(|e| e.id.clone()).collect();
+        make_room(&mut self.canvas, &objects, fonts);
+    }
 }
 
 /// A text that is being written.

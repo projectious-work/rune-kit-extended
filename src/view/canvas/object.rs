@@ -13,6 +13,8 @@ mod note;
 mod records;
 mod table;
 
+pub(super) use table::roomy as table_roomy;
+
 /// What an object is drawn with.
 #[allow(dead_code, reason = "each object reads its own part")]
 pub(in crate::view) struct Setting<'a> {
@@ -24,6 +26,12 @@ pub(in crate::view) struct Setting<'a> {
     pub(in crate::view) look: Look,
     /// Its size.
     pub(in crate::view) size: [f32; 2],
+    /// By how much the canvas makes the finished element larger. What must keep its size in the view,
+    /// such as a line of tools, divides by it.
+    pub(in crate::view) scale: f32,
+    /// The part of the canvas that shows, from the corner of the object and in its points. A turned
+    /// object does not know it.
+    pub(in crate::view) shown: Option<[f32; 4]>,
     /// Whether the user went into it, with a double click or the Enter key. Only then its parts take
     /// input; until then a press chooses and moves the object as a whole.
     pub(in crate::view) live: bool,
@@ -71,6 +79,7 @@ impl ObjectState {
 
 type Change<S> = Rc<dyn Fn(&mut S, Object, Option<[f32; 2]>, &mut Tx)>;
 type Now<S> = Rc<dyn Fn(&S) -> Option<Object>>;
+type Show<S> = Rc<dyn Fn(&mut S, [f32; 4])>;
 type Leave<S> = Rc<dyn Fn(&mut S, &mut Tx)>;
 type StateMut<S> = Rc<dyn Fn(&mut S) -> &mut ObjectState>;
 
@@ -82,6 +91,8 @@ pub(in crate::view) struct ObjectLink<S> {
     pub(in crate::view) object: Now<S>,
     /// What the user does in it.
     pub(in crate::view) state_mut: StateMut<S>,
+    /// Moves the drawing so that this box of the object shows, in the points of the object.
+    pub(in crate::view) show: Show<S>,
     /// Leaves the object, as the Escape key does.
     pub(in crate::view) leave: Leave<S>,
 }
@@ -92,6 +103,7 @@ impl<S> Clone for ObjectLink<S> {
             change: Rc::clone(&self.change),
             object: Rc::clone(&self.object),
             state_mut: Rc::clone(&self.state_mut),
+            show: Rc::clone(&self.show),
             leave: Rc::clone(&self.leave),
         }
     }

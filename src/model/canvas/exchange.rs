@@ -9,6 +9,7 @@ mod colors;
 mod lines;
 mod objects;
 mod read;
+mod tables;
 #[cfg(test)]
 mod tests;
 mod write;

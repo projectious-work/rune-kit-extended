@@ -182,10 +182,7 @@ impl CreateItem {
         Some(match self {
             CreateItem::Note => Object::Note(Note::default()),
             CreateItem::Card => Object::Card(Card::default()),
-            CreateItem::Table => Object::Table(Table {
-                columns: vec![160.0; 3],
-                rows: vec![vec![String::new(); 3]; 4],
-            }),
+            CreateItem::Table => Object::Table(Table::default()),
             CreateItem::Board | CreateItem::Timeline => Object::Records(Records {
                 layout: if self == CreateItem::Board {
                     Layout::Columns
@@ -286,6 +283,7 @@ impl CanvasState {
     fn place(&mut self, elements: Vec<Element>) -> Result<(), ModelError> {
         let before = self.canvas.clone();
         self.canvas.add_all(elements)?;
+        self.fresh = true;
         self.commit(before);
         self.tool = CanvasTool::Select;
         Ok(())

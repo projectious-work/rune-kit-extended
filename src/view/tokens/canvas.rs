@@ -87,6 +87,11 @@ impl KitExt for CanvasTokens {
     }
 }
 
+/// The color that a drawing from elsewhere names.
+pub(in crate::view) fn exact([r, g, b]: [u8; 3]) -> Color {
+    Color::srgb(u32::from(r) << 16 | u32::from(g) << 8 | u32::from(b))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -104,9 +109,4 @@ mod tests {
             }
         }
     }
-}
-
-/// The color that a drawing from elsewhere names.
-pub(in crate::view) fn exact([r, g, b]: [u8; 3]) -> Color {
-    Color::srgb(u32::from(r) << 16 | u32::from(g) << 8 | u32::from(b))
 }

@@ -102,6 +102,8 @@ pub struct CanvasState {
     pub(super) kept: RefCell<Kept>,
     pub(super) tools: Fold,
     pub(super) panels: Panels,
+    /// Whether there may be objects whose texts were not measured yet.
+    pub(super) fresh: bool,
     /// The size of the whole view with its panels when it was built last.
     pub(super) room: Cell<[f32; 2]>,
     /// The key of the view, with which those of its panels begin.
@@ -140,6 +142,7 @@ impl CanvasState {
         element.look = self.look;
         let before = self.canvas.clone();
         self.canvas.add(element)?;
+        self.fresh = true;
         self.commit(before);
         self.tool = CanvasTool::Select;
         self.enter(&id);
@@ -154,6 +157,7 @@ impl CanvasState {
             words: style.words,
             heads: style.heads,
             snaps: true,
+            fresh: true,
             ..CanvasState::default()
         }
     }
@@ -177,6 +181,7 @@ impl CanvasState {
             reads: self.reads,
             pixels: std::mem::take(&mut self.pixels),
             tools: std::mem::take(&mut self.tools),
+            panels: std::mem::take(&mut self.panels),
             ..CanvasState::new(canvas)
         };
     }
@@ -414,6 +419,34 @@ impl CanvasState {
     /// Shows this box of the drawing as large as it fits, but not larger than life.
     pub fn show(&mut self, area: [f32; 4]) {
         self.camera = Some(Camera::around(area, self.view.get(), AROUND));
+    }
+
+    /// Moves the drawing just so far that a box of the object shows that the user is in.
+    pub(super) fn show_inside(&mut self, [x, y, w, h]: [f32; 4]) {
+        let own = self.live.as_ref().and_then(|id| self.canvas.get(id));
+        let Some(own) = own.filter(|own| own.angle == 0.0) else {
+            return;
+        };
+        let from = [own.area[0] + x, own.area[1] + y];
+        let camera = self.look_at();
+        let room = AROUND / camera.scale;
+        let [left, top, wide, high] = camera.shown(self.view.get());
+        let by = [(from[0], w, left, wide), (from[1], h, top, high)].map(
+            |(from, size, start, shown)| {
+                let before = from - room - start;
+                let after = from + size + room - start - shown;
+                // What is larger than the view shows where it begins.
+                if before < 0.0 {
+                    before
+                } else {
+                    after.clamp(0.0, before)
+                }
+            },
+        );
+        if by != [0.0; 2] {
+            let camera = self.camera_mut();
+            camera.at = [camera.at[0] + by[0], camera.at[1] + by[1]];
+        }
     }
 
     /// Moves the drawing so that an element shows.
