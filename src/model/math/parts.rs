@@ -23,6 +23,9 @@ pub enum MathPart<'a> {
 ///
 /// A dollar sign opens a formula only before a sign that is no space, and closes it only after one
 /// and not before a digit. So `$5 and $10` stay amounts. `\$` is a dollar sign in every case.
+///
+/// The backslash of `\$` is in no part, so the lengths of the parts do not add up to that of the
+/// text. For the place of a part, take the distance of its slice from the start of the text.
 pub fn math_parts(text: &str) -> Vec<MathPart<'_>> {
     let mut parts = Vec::new();
     let mut words = 0;
