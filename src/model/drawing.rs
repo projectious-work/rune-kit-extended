@@ -24,3 +24,8 @@ pub use sketch::{
     Anchor, Area, Dash, Drawing, Ink, MOST_DRAWN, Mark, Paint, Part, Picture, Sketch, Spacing,
     Stroke, Tip, Tone, Type, Weight,
 };
+pub use syntax::{
+    Grammar, GrammarError, GrammarSpot, MOST_GRAMMAR_BYTES, MOST_SYNTAX_DEPTH, MOST_SYNTAX_LETTERS,
+    MOST_SYNTAX_PARTS, MOST_SYNTAX_RULES, Syntax, SyntaxBox, SyntaxBoxKind, SyntaxDiagram,
+    SyntaxNote, SyntaxPlaces, SyntaxRule, SyntaxTrack,
+};
