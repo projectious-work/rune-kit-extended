@@ -110,7 +110,7 @@ impl Picture for Sets {
         let count = |n: usize| pen.number(n as f64, 0);
         let (sets, regions) = (count(self.items().len()), count(self.places().count()));
         let values = [("sets", sets.as_str()), ("regions", regions.as_str())];
-        pen.summarize(pen.words("{sets} sets, {regions} regions", &values));
+        pen.summarize(pen.words("Sets: {sets}, regions: {regions}", &values));
     }
 }
 

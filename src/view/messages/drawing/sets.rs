@@ -2,6 +2,6 @@
 
 /// The German texts by the English ones.
 pub(super) const GERMAN: super::Texts = &[(
-    "{sets} sets, {regions} regions",
-    "{sets} Mengen, {regions} Bereiche",
+    "Sets: {sets}, regions: {regions}",
+    "Mengen: {sets}, Bereiche: {regions}",
 )];

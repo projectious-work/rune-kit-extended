@@ -200,7 +200,7 @@ impl Picture for Figure {
         let count = |n: usize| pen.number(n as f64, 0);
         let (points, marks) = (count(self.points().len()), count(self.marks().len()));
         let values = [("points", points.as_str()), ("marks", marks.as_str())];
-        pen.summarize(pen.words("{points} points, {marks} lines and measures", &values));
+        pen.summarize(pen.words("Points: {points}, lines and measures: {marks}", &values));
     }
 }
 

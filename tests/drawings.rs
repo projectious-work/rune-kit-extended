@@ -1,205 +1,408 @@
-//! `drawings@v1`: the kinds of drawings from outside of the crate.
+//! Drawings of components (`chart-export@v1`): the same as their pixels, but as lines and areas.
 
 // Helpers of a test are test code too.
-#![allow(clippy::unwrap_used)]
-#![cfg(feature = "drawings")]
+#![allow(clippy::unwrap_used, clippy::disallowed_methods)]
+#![cfg(all(feature = "export", feature = "charts-core"))]
 
-use std::cell::RefCell;
+#[path = "support/phone.rs"]
+#[allow(dead_code)]
+mod phone;
 
-use rune_kit_extended::model::base::{Id, ModelError};
-use rune_kit_extended::model::drawing::{
-    Automaton, Drawing, Figure, FigureMark, FigurePoint, NetArc, NetPlace, NetTransition, PetriNet,
-    Picture, SetItem, SetRegion, Sets, Sketch, Spacing, State, Transition, Type,
+use std::path::Path;
+
+use rune_kit_extended::model::base::Id;
+use rune_kit_extended::model::chart::{AxisKind, AxisSpec, ChartSpec, Mark, Series};
+use rune_kit_extended::model::export::{Drawing, PdfWriter, Picture, Sheet};
+use rune_kit_extended::model::plot::Sample;
+use rune_kit_extended::model::time::Zone;
+use rune_kit_extended::rune::{
+    Cx, El, Env, GrowthSpec, Runtime, ScrollSpec, TextStyle, col, row, svg_rgba_with_options, text,
 };
-use rune_kit_extended::view::messages::DrawingMessages;
+use rune_kit_extended::rune_kit::{Button, Kit};
+use rune_kit_extended::view::charts::{ChartState, ChartView};
+use rune_kit_extended::view::export::{
+    ExportFailure, ExportFile, ExportFormat, ExportState, Exportable, Exporter, PictureEvent,
+    PictureStage, PictureState,
+};
 
-/// A letter is 7 wide and a line 16 high.
-fn sketched(picture: &dyn Picture) -> Drawing {
-    let measure = |words: &str, _: Type| [words.chars().count() as f32 * 7.0, 16.0];
-    let number = |value: f64, places: usize| format!("{value:.places$}");
-    let spoken = RefCell::new(Vec::new());
-    let say = |words: &str| {
-        spoken.borrow_mut().push(words.to_owned());
-        words.to_owned()
+struct App {
+    kit: Kit,
+    chart: ChartState,
+    stage: PictureState,
+    picture: Option<Picture>,
+    drawing: Option<Drawing>,
+    content: fn(&App) -> El,
+}
+
+fn view(app: &App, _: &mut Cx<App>) -> El {
+    let stage = PictureStage::new(|app: &mut App| &mut app.stage)
+        .on_picture(|app: &mut App, event, _| match event {
+            PictureEvent::Ready { picture, .. } => app.picture = Some(picture),
+            PictureEvent::Drawn { drawing, .. } => app.drawing = Some(drawing),
+            _ => panic!("no picture"),
+        })
+        .build(&app.stage, &app.kit, |_| (app.content)(app));
+    col().size(300.0, 200.0).children(stage)
+}
+
+fn spec() -> ChartSpec {
+    let points = |f: fn(f64) -> f64| -> Vec<Sample> {
+        (0..60)
+            .map(|x| Sample {
+                x: f64::from(x),
+                y: Some(f(f64::from(x))),
+            })
+            .collect()
     };
-    let mut pen = Sketch::new(&measure, &number, Spacing::default()).say(&say);
-    picture.sketch(&mut pen);
-    let drawing = pen.finish();
-    // Whatever a kind says in English, there is a German text for it.
-    let german = DrawingMessages::german();
-    for words in spoken.borrow().iter() {
-        assert_ne!(german.say(words), words, "no German text");
-    }
-    assert!(!drawing.is_cut() && !drawing.summary().is_empty());
-    drawing
+    ChartSpec::new(
+        "Orders per week",
+        AxisSpec::new("Week", AxisKind::Linear),
+        AxisSpec::new("Count", AxisKind::Linear),
+    )
+    .series(Series::new(
+        Id::new("a"),
+        "North",
+        Mark::Line,
+        points(|x| 40.0 + 30.0 * (x / 7.0).sin()),
+    ))
+    .series(Series::new(
+        Id::new("b"),
+        "South",
+        Mark::Area,
+        points(|x| 20.0 + x / 3.0),
+    ))
 }
 
-fn detail(drawing: &Drawing, id: &str) -> String {
-    let part = drawing.parts().iter().find(|p| p.id.as_str() == id);
-    part.unwrap().detail.clone()
-}
-
-/// Which words over a and b end in "ab", guessed: two ways for the same letter.
-fn guess() -> Automaton {
-    let states = vec![
-        State::new("0", "0").start(),
-        State::new("1", "1"),
-        State::new("2", "2").accepting(),
-    ];
-    let links = [
-        Transition::new("0", "0", "a").or("b"),
-        Transition::new("0", "1", "a"),
-        Transition::new("1", "2", "b"),
-    ];
-    Automaton::new(states, &links).unwrap()
-}
-
-#[test]
-fn an_automaton_takes_every_way_for_a_symbol() {
-    let mut automaton = guess();
-    for (word, accepted) in [("ab", true), ("ba", false), ("aabab", true), ("abb", false)] {
-        automaton.restart();
-        for symbol in word.chars() {
-            assert!(automaton.step(&symbol.to_string()));
+fn made(kit: Kit, content: fn(&App) -> El, size: [f32; 2]) -> (Picture, Drawing) {
+    let app = App {
+        kit,
+        chart: ChartState::new("chart", spec()).unwrap(),
+        stage: PictureState::new("stage"),
+        picture: None,
+        drawing: None,
+        content,
+    };
+    let mut rt = Runtime::new(app, view, (300.0, 200.0), Env::new(true, 1.0));
+    let mut time = 0.0;
+    let mut run = |rt: &mut Runtime<App>| {
+        rt.invalidate();
+        for _ in 0..12 {
+            rt.frame(time);
+            time += 0.02;
         }
-        assert_eq!(automaton.accepts(), accepted, "{word}");
-    }
-    assert!(!automaton.step("c"));
-    assert_eq!(automaton.active().count(), 0);
-}
-
-#[test]
-fn an_automaton_says_its_states_and_joins_symbols() {
-    let drawing = sketched(&guess());
-    assert_eq!(drawing.summary(), "States: 3, transitions: 3");
-    assert_eq!(detail(&drawing, "0>0"), "a, b");
-    assert_eq!(
-        detail(&drawing, "0"),
-        "start; active; a, b leads to 0; a leads to 1"
-    );
-    assert_eq!(detail(&drawing, "2"), "accepting; no transition leaves it");
-}
-
-#[test]
-fn automata_with_faults_are_refused() {
-    let two = || vec![State::new("a", "A"), State::new("a", "B")];
-    let twice = Automaton::new(two(), &[]);
-    assert!(matches!(twice, Err(ModelError::DuplicateId { .. })));
-    let far = Automaton::new(
-        vec![State::new("a", "A")],
-        &[Transition::new("a", "b", "x")],
-    );
-    assert!(matches!(far, Err(ModelError::UnknownId { .. })));
-    let nowhere = Automaton::new(vec![State::new("a", "A").at(f32::NAN, 0.0)], &[]);
-    assert!(matches!(nowhere, Err(ModelError::NonFinite { .. })));
-    let many = (0..501).map(|n| State::new(n.to_string(), "")).collect();
-    let many = Automaton::new(many, &[]);
-    assert!(matches!(many, Err(ModelError::LimitExceeded { .. })));
-}
-
-/// A machine that works while the light is off, with room for two pieces.
-fn machine() -> PetriNet {
-    let places = vec![
-        NetPlace::new("in", "In").tokens(5),
-        NetPlace::new("light", "Light"),
-        NetPlace::new("out", "Out").room(2),
-    ];
-    let gates = vec![NetTransition::new("work", "Work")];
-    let arcs = [
-        NetArc::new("in", "work").tokens(2),
-        NetArc::new("light", "work").blocks(),
-        NetArc::new("work", "out"),
-    ];
-    PetriNet::new(places, gates, &arcs).unwrap()
-}
-
-#[test]
-fn a_transition_fires_only_with_tokens_and_room() {
-    let (mut net, work) = (machine(), Id::new("work"));
-    assert!(net.fire(&work) && net.fire(&work));
-    assert_eq!(net.tokens(&Id::new("in")), Some(1));
-    assert_eq!(net.tokens(&Id::new("out")), Some(2));
-    assert!(!net.fire(&work) && net.enabled().count() == 0);
-    net.restart();
-    assert_eq!(net.enabled().count(), 1);
-    assert!(!net.fire(&Id::new("other")));
-}
-
-#[test]
-fn a_net_says_its_tokens_and_what_can_fire() {
-    let drawing = sketched(&machine());
-    assert_eq!(drawing.summary(), "Places: 3, transitions: 1, tokens: 5");
-    assert_eq!(detail(&drawing, "out"), "no token; room for 2");
-    assert_eq!(
-        detail(&drawing, "work"),
-        "can fire; takes from 2 from In; needs Light to be empty; gives to Out"
-    );
-}
-
-#[test]
-fn nets_with_faults_are_refused() {
-    let made = |arcs: &[NetArc]| {
-        let places = vec![NetPlace::new("p", "P"), NetPlace::new("q", "Q")];
-        PetriNet::new(places, vec![NetTransition::new("t", "T")], arcs)
     };
-    assert!(matches!(
-        made(&[NetArc::new("p", "q")]),
-        Err(ModelError::UnknownId { .. })
-    ));
-    let none = made(&[NetArc::new("p", "t").tokens(0)]);
-    assert!(matches!(none, Err(ModelError::InvalidDomain)));
-    let back = made(&[NetArc::new("t", "p").blocks()]);
-    assert!(matches!(back, Err(ModelError::InvalidDomain)));
+    rt.state.stage.request(size, 2.0).unwrap();
+    run(&mut rt);
+    rt.state.stage.request_drawing(size).unwrap();
+    run(&mut rt);
+    let app = &mut rt.state;
+    (app.picture.take().unwrap(), app.drawing.take().unwrap())
 }
 
-/// Many states and transitions stay within the time of a frame or two, counted in marks.
-#[test]
-fn the_largest_automaton_is_drawn() {
-    let states = (0..500).map(|n| State::new(n.to_string(), n.to_string()));
-    let links = (0..2_000).map(|n| {
-        let (from, to) = (n % 500, (n * 7 + 1) % 500);
-        Transition::new(from.to_string(), to.to_string(), "x")
-    });
-    let links: Vec<_> = links.collect();
-    let automaton = Automaton::new(states.collect(), &links).unwrap();
-    assert!(sketched(&automaton).marks().len() > 1_000);
+fn write(name: &str, picture: &Picture, drawing: &Drawing) {
+    let dir = Path::new("target/gallery/drawings");
+    std::fs::create_dir_all(dir).unwrap();
+    std::fs::write(dir.join(format!("{name}.png")), picture.png(2.0)).unwrap();
+    std::fs::write(dir.join(format!("{name}.svg")), drawing.svg(name)).unwrap();
+    let mut pdf = PdfWriter::new(name);
+    pdf.add_drawing(drawing).unwrap();
+    std::fs::write(dir.join(format!("{name}.pdf")), pdf.finish().unwrap()).unwrap();
 }
 
-/// A right triangle that says its angle and the length of a side.
-#[test]
-fn a_figure_says_its_angles_and_lengths() {
-    let points = vec![
-        FigurePoint::at("A", [0.0, 0.0]),
-        FigurePoint::at("B", [4.0, 0.0]),
-        FigurePoint::at("C", [0.0, 3.0]),
-    ];
-    let marks = vec![
-        FigureMark::polygon(&["A", "B", "C"]),
-        FigureMark::circle("A", "B"),
-        FigureMark::segment(["A", "B"]),
-        FigureMark::arrow(["A", "C"]),
-        FigureMark::angle(["B", "A", "C"]),
-        FigureMark::angle(["C", "B", "A"]),
-        FigureMark::length(["B", "C"]),
-        FigureMark::equal(["A", "B"], 1),
-        FigureMark::brace(["A", "B"], "c"),
-        FigureMark::function([0.0, 1.0], |x| x),
-    ];
-    let drawing = sketched(&Figure::new(points, marks).unwrap());
-    let said: Vec<_> = drawing.parts().iter().map(|p| &p.detail).collect();
-    assert!(said.iter().any(|one| one.contains("90")), "{said:?}");
-    assert!(said.iter().any(|one| one.contains('5')), "{said:?}");
+fn chart(app: &App) -> El {
+    let view = ChartView::new(|app: &App| &app.chart, |app: &mut App| &mut app.chart);
+    col()
+        .w_full()
+        .h_full()
+        .padding(16.0)
+        .child(view.build(app, &app.kit))
+}
+
+fn parts(app: &App) -> El {
+    let c = &app.kit.c;
+    let long = "A long line of text that does not fit into its narrow box at all";
+    let small = |t: El| t.font(TextStyle::new(13.0, 400.0)).color(c.text_strong);
+    col()
+        .w_full()
+        .h_full()
+        .padding(12.0)
+        .gap(8.0)
+        .child(small(text(long)).w(180.0).truncate())
+        .child(small(text(long)).w(180.0).wrap())
+        // One sign is not cut, though it has no room.
+        .child(
+            row()
+                .w(8.0)
+                .child(small(text("↻")).single_line().truncate().min_w(0.0)),
+        )
+        .child(small(text("Fett und kursiv: ÄÖÜ ß fi 1/2")).font(TextStyle::new(17.0, 700.0)))
+        .child(
+            row()
+                .gap(6.0)
+                .child(col().size(50.0, 30.0).fill(c.std_icon_strong).radius(8.0))
+                .child(
+                    col()
+                        .size(50.0, 30.0)
+                        .border(2.0, c.text_strong)
+                        .radius(15.0),
+                )
+                .child(col().size(50.0, 30.0).fill(c.std_icon_strong).opacity(0.4)),
+        )
+        .child(
+            Button::new("Save")
+                .icon(&rune_kit_extended::rune_kit::glyphs::CLOSE)
+                .build(&app.kit),
+        )
+}
+
+/// The most by which the mean color of a square of eight pixels differs between the picture and the
+/// drawing as Rune's reader of SVG shows it, of 255. Edges are smoothed differently by each, so
+/// single pixels say nothing. It begins at the row `top`.
+fn difference(picture: &Picture, drawing: &Drawing, top: u32) -> (u32, [u32; 2]) {
+    const SIDE: u32 = 8;
+    let options = rune_kit_extended::rune::SvgRasterOptions::new(0);
+    let (width, height, bytes) = svg_rgba_with_options(&drawing.svg("test"), &options).unwrap();
+    assert_eq!((width, height), (picture.width(), picture.height()));
+    let mean = |bytes: &[u8], [x, y]: [u32; 2], part: u32| {
+        let at = |i: u32| ((y + i / SIDE) * width + x + i % SIDE) * 4 + part;
+        let sum: u32 = (0..SIDE * SIDE)
+            .map(|i| u32::from(bytes[at(i) as usize]))
+            .sum();
+        sum / (SIDE * SIDE)
+    };
+    let mut most = (0, [0; 2]);
+    for y in (top..=height - SIDE).step_by(4) {
+        for x in (0..=width - SIDE).step_by(4) {
+            for part in 0..3 {
+                let own = mean(picture.pixels(), [x, y], part);
+                let off = own.abs_diff(mean(&bytes, [x, y], part));
+                if off > most.0 {
+                    most = (off, [x, y]);
+                }
+            }
+        }
+    }
+    most
 }
 
 #[test]
-fn sets_say_what_is_in_their_regions() {
-    let sets = vec![SetItem::new("a", "A"), SetItem::new("b", "B")];
-    let regions = vec![
-        SetRegion::new(&["a"]).value(3.0),
-        SetRegion::new(&["a", "b"]).entries(&["Whale"]).marked(),
-        SetRegion::new(&[]).entries(&["Eagle"]),
-    ];
-    let drawing = sketched(&Sets::new(sets, regions).unwrap().around("Animals"));
-    let said: Vec<_> = drawing.parts().iter().map(|p| &p.detail).collect();
-    assert!(said.iter().any(|one| one.contains("Whale")), "{said:?}");
+fn che043_a_drawing_shows_the_same_as_the_pixels() {
+    // A drawing leaves out the toolbar in the first line of the chart.
+    for (name, content, size, top) in [
+        ("chart", chart as fn(&App) -> El, [640.0, 360.0], 96),
+        ("parts", parts, [320.0, 240.0], 0),
+    ] {
+        let (picture, drawing) = made(Kit::neutral(false), content, size);
+        write(name, &picture, &drawing);
+        let (most, at) = difference(&picture, &drawing, top);
+        assert!(most <= 24, "{name}: {most} of 255 at {at:?}");
+        // A comparison that sees nothing would pass as well.
+        let (other, _) = made(Kit::neutral(true), content, size);
+        assert!(difference(&other, &drawing, top).0 > 100);
+    }
+}
+
+struct Page {
+    kit: Kit,
+    chart: ChartState,
+    export: ExportState,
+    files: Vec<Result<ExportFile, ExportFailure>>,
+    on: bool,
+}
+
+fn page(app: &Page, _: &mut Cx<Page>) -> El {
+    let exporter = Exporter::new(|p: &Page| &p.export, |p: &mut Page| &mut p.export)
+        .on_file(|p: &mut Page, file, _| p.files.push(file))
+        .enabled(app.on);
+    let chart = ChartView::new(|p: &Page| &p.chart, |p: &mut Page| &mut p.chart);
+    let chart = chart.build(app, &app.kit);
+    let chart = exporter.attach(app, &app.kit, "orders", |p: &Page| &p.chart, chart);
+    col()
+        .size(640.0, 400.0)
+        .padding(16.0)
+        .fill(app.kit.c.bg_base)
+        .child(chart)
+        .children(exporter.layer(app))
+}
+
+fn frames(rt: &mut Runtime<Page>, time: &mut f64) {
+    for _ in 0..12 {
+        *time += 0.02;
+        rt.frame(*time);
+    }
+}
+
+#[test]
+fn che044_a_view_offers_all_formats_in_its_toolbar() {
+    let app = Page {
+        kit: Kit::neutral(false),
+        chart: ChartState::new("chart", spec()).unwrap(),
+        export: ExportState::default(),
+        files: Vec::new(),
+        on: true,
+    };
+    let mut rt = Runtime::new(app, page, (640.0, 400.0), Env::new(true, 1.0));
+    let mut time = 0.0;
+    frames(&mut rt, &mut time);
+    for ending in ["csv", "xlsx", "png", "svg", "pdf"] {
+        rt.click("orders/export-trigger");
+        frames(&mut rt, &mut time);
+        if ending == "csv" {
+            phone::save(&mut rt, (640.0, 400.0), "drawings", "menu");
+        }
+        rt.click(ending);
+        frames(&mut rt, &mut time);
+        let file = rt.state.files.pop().unwrap().unwrap();
+        assert_eq!(file.name, format!("Orders per week.{ending}"));
+        std::fs::write(
+            format!("target/gallery/drawings/view.{ending}"),
+            &file.bytes,
+        )
+        .unwrap();
+        assert!(rt.state.files.is_empty() && !rt.state.export.is_busy());
+    }
+}
+
+#[test]
+fn che044_a_view_that_goes_ends_its_export() {
+    let app = Page {
+        kit: Kit::neutral(false),
+        chart: ChartState::new("chart", spec()).unwrap(),
+        export: ExportState::default(),
+        files: Vec::new(),
+        on: true,
+    };
+    let mut rt = Runtime::new(app, page, (640.0, 400.0), Env::new(true, 1.0));
+    let mut time = 0.0;
+    frames(&mut rt, &mut time);
+    rt.click("orders/export-trigger");
+    frames(&mut rt, &mut time);
+    rt.click("svg");
+    assert!(rt.state.export.is_busy());
+    rt.state.on = false;
+    rt.invalidate();
+    frames(&mut rt, &mut time);
+    assert!(!rt.state.export.is_busy());
+    assert_eq!(rt.state.files, [Err(ExportFailure::Drawing)]);
+    rt.state.files.clear();
+    rt.state.on = true;
+    rt.invalidate();
+    frames(&mut rt, &mut time);
+    rt.click("orders/export-trigger");
+    frames(&mut rt, &mut time);
+    rt.click("svg");
+    frames(&mut rt, &mut time);
+    assert!(rt.state.files.pop().unwrap().is_ok());
+}
+
+/// A list that is far longer than its window.
+struct Days {
+    kit: Kit,
+    export: ExportState,
+    files: Vec<Result<ExportFile, ExportFailure>>,
+    rows: usize,
+}
+
+impl Exportable for Days {
+    fn export_name(&self, _: &Kit) -> String {
+        "Days: 1/2".into()
+    }
+
+    fn export_sheet(&self, _: &Zone, _: &Kit) -> Option<Sheet> {
+        None
+    }
+}
+
+fn days(app: &Days, _: &mut Cx<Days>) -> El {
+    let exporter = Exporter::new(|d: &Days| &d.export, |d: &mut Days| &mut d.export)
+        .on_file(|d: &mut Days, file, _| d.files.push(file))
+        .formats(&[ExportFormat::Svg, ExportFormat::Png]);
+    let color = app.kit.c.text_strong;
+    let rows = col().w_full().growth(GrowthSpec::default()).virtual_rows(
+        app.rows,
+        24.0,
+        |_: &Days, at| at.to_string().into(),
+        move |_: &Days, at| {
+            let words = text(format!("Day {at}")).color(color);
+            row()
+                .key("button")
+                .h(24.0)
+                .child(words.on_press(|d: &mut Days| d.rows = 0))
+        },
+    );
+    let list = col().w_full().h_full().child(
+        col()
+            .key("list")
+            .w_full()
+            .grow(1.0)
+            .scroll(ScrollSpec::default())
+            .child(rows),
+    );
+    let list = exporter.attach(app, &app.kit, "days", |d: &Days| d, list);
+    col()
+        .size(300.0, 200.0)
+        .child(list)
+        .children(exporter.layer(app))
+}
+
+fn after(rows: usize, ending: &str) -> Result<ExportFile, ExportFailure> {
+    let app = Days {
+        kit: Kit::neutral(false),
+        export: ExportState::default(),
+        files: Vec::new(),
+        rows,
+    };
+    let mut rt = Runtime::new(app, days, (300.0, 200.0), Env::new(true, 1.0));
+    let mut time = 0.0;
+    let mut frames = |rt: &mut Runtime<Days>| {
+        for _ in 0..12 {
+            time += 0.02;
+            rt.frame(time);
+        }
+    };
+    frames(&mut rt);
+    rt.click("days/export-trigger");
+    frames(&mut rt);
+    assert!(rt.find("csv").is_none(), "only the formats of the host");
+    rt.click(ending);
+    frames(&mut rt);
+    assert_eq!(rt.state.files.len(), 1);
+    rt.state.files.remove(0)
+}
+
+#[test]
+fn che045_a_list_is_in_the_picture_with_all_its_rows() {
+    let file = after(60, "svg").unwrap();
+    assert_eq!(file.name, "Days 1 2.svg");
+    let svg = String::from_utf8(file.bytes).unwrap();
+    for at in [0, 30, 59] {
+        assert!(
+            svg.contains(&format!("\"Day {at}\"")),
+            "row {at} is missing"
+        );
+    }
+    // Longer than a picture may be: it ends at the limit and is no failure.
+    let svg = String::from_utf8(after(2000, "svg").unwrap().bytes).unwrap();
+    assert!(svg.contains("\"Day 400\"") && !svg.contains("\"Day 420\""));
+    let png = after(2000, "png").unwrap().bytes;
+    let side = |at: usize| u32::from_be_bytes(png[at..at + 4].try_into().unwrap());
+    assert!(side(16) * side(20) <= 50_000_000 && side(20) > 10_000);
+}
+
+#[test]
+fn che047_a_host_turns_the_export_off() {
+    let app = Page {
+        kit: Kit::neutral(false),
+        chart: ChartState::new("chart", spec()).unwrap(),
+        export: ExportState::default(),
+        files: Vec::new(),
+        on: false,
+    };
+    let mut rt = Runtime::new(app, page, (640.0, 400.0), Env::new(true, 1.0));
+    frames(&mut rt, &mut 0.0);
+    assert!(rt.find("orders/export-trigger").is_none());
+    rt.state.on = true;
+    rt.invalidate();
+    frames(&mut rt, &mut 1.0);
+    assert!(rt.find("orders/export-trigger").is_some());
 }

@@ -3,8 +3,8 @@
 /// The German texts by the English ones.
 pub(super) const GERMAN: super::Texts = &[
     (
-        "{points} points, {marks} lines and measures",
-        "{points} Punkte, {marks} Linien und Maße",
+        "Points: {points}, lines and measures: {marks}",
+        "Punkte: {points}, Linien und Maße: {marks}",
     ),
     ("curve", "Kurve"),
 ];

@@ -195,7 +195,7 @@ fn gmf_051_every_part_is_reached_by_keyboard() {
 fn gmf_021_the_line_below_says_what_is_selected() {
     let mut rt = run(figures::triangle().unwrap(), false, true, (900, 620));
     let said = |rt: &Runtime<App>| rt.accessibility_json().to_string();
-    assert!(said(&rt).contains("3 Punkte, 7 Linien und Maße"));
+    assert!(said(&rt).contains("Punkte: 3, Linien und Maße: 7"));
     rt.state.state.select(Some(&Id::new("mark/2")));
     settle(&mut rt);
     assert!(said(&rt).contains("Figure: ∠CBA: 36"));
