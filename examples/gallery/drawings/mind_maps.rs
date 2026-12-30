@@ -59,7 +59,7 @@ pub(super) fn shelf() -> Option<Box<dyn Shelf>> {
     // Ideas for later are pale.
     let garden = map(&GARDEN)?.quiet("house").quiet("compost");
     let samples = [
-        Sample::new("Garden year", DrawingState::new("mind-garden", garden)),
+        Sample::new("Garden year", DrawingState::new("mind-maps", garden)),
         Sample::new("Lecture", DrawingState::new("mind-lecture", map(&LECTURE)?)),
     ];
     Some(Box::new(Maps { samples }))

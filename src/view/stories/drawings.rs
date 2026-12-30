@@ -29,7 +29,7 @@ pub(super) fn stories() -> Vec<Story> {
         },
         Story {
             states: &["part selected"],
-            expected: &[("listbox", "Trip")],
+            expected: &[("list-box", "Old town: See")],
             ..story("graph.drawing.mindmap", "mindmap", mindmap)
         },
     ]
