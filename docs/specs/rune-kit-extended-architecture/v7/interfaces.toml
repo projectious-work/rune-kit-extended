@@ -156,6 +156,7 @@ depends_on = ["model.base", "model.time", "model.chart", "model.plan"]
 id = "view.tokens"
 provides = ["token groups, each compiled with the feature that uses it"]
 depends_on = []
+optional_depends_on = ["model.chemistry"]
 
 [[module]]
 id = "view.themes"
@@ -171,13 +172,13 @@ depends_on = ["view.tokens"]
 id = "view.messages"
 provides = ["Messages", "Locale", "number formatters and parsers", "date formatters (when model.time is compiled)"]
 depends_on = ["model.base"]
-optional_depends_on = ["model.time", "model.math"]
+optional_depends_on = ["model.time", "model.algorithm", "model.math"]
 
 [[module]]
 id = "view.render"
 provides = ["scene painting", "paint role resolution", "pointer and wheel translation", "text measurement"]
 depends_on = ["model.base", "model.plot", "view.tokens", "view.messages"]
-optional_depends_on = ["model.time", "model.export", "model.drawing", "model.math"]
+optional_depends_on = ["model.time", "model.export", "model.drawing", "model.math", "model.chemistry"]
 
 [[module]]
 id = "view.patterns"
@@ -234,7 +235,7 @@ depends_on = ["model.embed", "view.document", "view.charts", "view.planning", "v
 id = "view.stories"
 provides = ["story catalogue of the enabled features (shape Story)"]
 depends_on = ["model.base", "view.tokens", "view.messages"]
-optional_depends_on = ["view.patterns", "view.workbench", "view.grid", "view.charts", "view.planning", "view.document", "view.graph", "view.embed", "view.export", "view.mobile", "view.map", "view.schedule", "view.editor", "view.comments", "view.files", "view.viewers", "view.notices", "view.assistant", "view.operations", "view.print", "view.math", "view.biology", "view.chess"]
+optional_depends_on = ["view.patterns", "view.workbench", "view.grid", "view.charts", "view.planning", "view.document", "view.graph", "view.embed", "view.export", "view.mobile", "view.map", "view.schedule", "view.editor", "view.comments", "view.files", "view.viewers", "view.notices", "view.assistant", "view.operations", "view.print", "view.math", "view.algorithm", "view.biology", "view.chess", "view.bibliography", "view.chemistry"]
 
 [[module]]
 id = "model.graph"
@@ -255,6 +256,11 @@ depends_on = ["model.base", "model.graph"]
 id = "model.map"
 provides = ["projections", "regions, points and connections", "map data in the public domain"]
 depends_on = ["model.base", "model.plot"]
+
+[[module]]
+id = "model.chemistry"
+provides = ["formulas and reactions from the notation of mhchem", "structures from SMILES and chemfig and their layout", "reaction schemes"]
+depends_on = []
 
 [[module]]
 id = "model.schedule"
@@ -291,6 +297,12 @@ id = "view.map"
 provides = ["MapView", "MapState", "MapEvent"]
 depends_on = ["model.base", "model.time", "model.plot", "model.chart", "model.map", "view.tokens", "view.messages", "view.render", "view.patterns", "view.charts"]
 optional_depends_on = ["model.export", "view.export"]
+
+[[module]]
+id = "view.chemistry"
+provides = ["ChemicalNotation, ChemicalDrawing", "ChemistryView, ChemistryState, ChemistryEvent"]
+depends_on = ["model.chemistry", "view.tokens", "view.messages", "view.render"]
+optional_depends_on = ["model.time", "model.export", "view.export"]
 
 [[module]]
 id = "view.schedule"
@@ -342,6 +354,17 @@ depends_on = ["model.base", "model.log", "view.tokens", "view.messages", "view.p
 optional_depends_on = ["model.graph", "view.graph"]
 
 [[module]]
+id = "model.algorithm"
+provides = ["algorithms in pseudocode and the reader of their notation"]
+depends_on = ["model.base"]
+
+[[module]]
+id = "view.algorithm"
+provides = ["algorithms with numbers, keywords and formulas"]
+depends_on = ["model.algorithm", "model.base", "model.math", "view.math", "view.tokens", "view.messages"]
+optional_depends_on = ["model.export", "model.time", "view.export"]
+
+[[module]]
 id = "view.print"
 provides = ["pages of tables, plans and reports for printing"]
 depends_on = ["model.base", "model.time", "model.export", "view.tokens", "view.messages", "view.patterns", "view.export", "view.render"]
@@ -368,6 +391,16 @@ id = "view.biology"
 provides = ["NotationView and the states of four notations"]
 depends_on = ["model.base", "model.biology", "model.plot", "view.tokens", "view.messages", "view.render", "view.patterns"]
 optional_depends_on = ["model.export", "model.time", "view.export"]
+
+[[module]]
+id = "model.bibliography"
+provides = ["BibTeX reader and writer", "citations of a text", "citation styles and the list of works"]
+depends_on = ["model.base"]
+
+[[module]]
+id = "view.bibliography"
+provides = ["text with citations and its list of works", "list of the mistakes of a BibTeX file"]
+depends_on = ["model.base", "model.bibliography", "view.tokens", "view.messages", "view.patterns", "view.document"]
 
 # --- Cargo features of the crate (RKA-007) ---
 
@@ -499,6 +532,12 @@ modules = ["model.chess", "view.chess", "view.render"]
 rune_kit_features = []
 
 [[feature]]
+name = "chemistry"
+enables = ["patterns"]
+modules = ["model.chemistry", "view.chemistry", "view.render"]
+rune_kit_features = []
+
+[[feature]]
 name = "scheduling"
 enables = ["planning"]
 modules = ["model.schedule", "view.schedule"]
@@ -557,9 +596,21 @@ dependencies = ["ratex-katex-fonts", "ratex-layout", "ratex-parser", "ratex-type
 effect = "formulas; the features of documents, charts and diagrams show them in their texts where a host turns that on"
 
 [[feature]]
+name = "algorithms"
+enables = ["math"]
+modules = ["model.algorithm", "view.algorithm"]
+rune_kit_features = []
+
+[[feature]]
 name = "biology"
 enables = ["charts-core"]
 modules = ["model.biology", "view.biology"]
+rune_kit_features = []
+
+[[feature]]
+name = "bibliography"
+enables = ["document-view"]
+modules = ["model.bibliography", "view.bibliography"]
 rune_kit_features = []
 
 [[feature]]

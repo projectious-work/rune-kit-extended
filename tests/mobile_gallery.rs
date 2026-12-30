@@ -103,9 +103,9 @@ fn drawings(page: Page) -> &'static [&'static str] {
         Page::Machines => &["machine-words/pane"],
         Page::Syntax => &["syntax-diagrams/pane"],
         Page::MindMaps => &["mind-maps/pane"],
-        Page::Entities => &["entities/pane"],
-        Page::Circuits => &["circuits/pane"],
-        Page::Geometry => &["geometry/pane"],
+        Page::Geometry => &["geometry-triangle/pane"],
+        Page::Circuits => &["circuit-lamp/pane"],
+        Page::Entities => &["entities-tables/pane"],
         Page::Hierarchy => &["tree/pane"],
         Page::Network => &["network/graph"],
         Page::Roadmap => &["roadmap/grid"],
@@ -241,6 +241,7 @@ fn content(page: Page) -> Option<Result<&'static str, &'static str>> {
         Page::MarkdownEditor => Ok("markdown/source-scroll"),
         Page::BlockEditor => Ok("blocks/scroll"),
         Page::Comments => Ok("notes/scroll"),
+        Page::Bibliography => Ok("works"),
         Page::JsonTree => Ok("json/tree"),
         Page::Paged => Ok("offer/pages"),
         Page::ImageEditing => Ok("photo/stage"),
@@ -253,9 +254,9 @@ fn content(page: Page) -> Option<Result<&'static str, &'static str>> {
         Page::Machines => Ok("machine-words/pane"),
         Page::Syntax => Ok("syntax-diagrams/pane"),
         Page::MindMaps => Ok("mind-maps/pane"),
-        Page::Entities => Ok("entities/pane"),
-        Page::Circuits => Ok("circuits/pane"),
-        Page::Geometry => Ok("geometry/pane"),
+        Page::Geometry => Ok("geometry-triangle/pane"),
+        Page::Circuits => Ok("circuit-lamp/pane"),
+        Page::Entities => Ok("entities-tables/pane"),
         Page::Logs => Ok("logs/lines"),
         Page::Services => Err("the states above the list are its summary and its filter"),
         // The choices are what this page is about.
@@ -300,7 +301,9 @@ fn content(page: Page) -> Option<Result<&'static str, &'static str>> {
         | Page::Directions
         | Page::Maps
         | Page::Formulas
+        | Page::Algorithms
         | Page::Chess
+        | Page::Chemistry
         | Page::Compare
         | Page::Trends
         | Page::Export

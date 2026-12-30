@@ -94,6 +94,7 @@ line = "2.25 points; a run of one sample is a circle of twice that"
 axis = "1.25 points inside the plot; also wicks and reference lines"
 grid = "1 point"
 marker = "7 points"
+connection = "the line between the points of a category: 5 points in 45 % of the axis; its points: 12 points"
 outline = "1.5 points: the edge of a pale area, whiskers"
 
 [pattern]

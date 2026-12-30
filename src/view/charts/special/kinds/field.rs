@@ -24,7 +24,7 @@ impl Field {
         for band in self.bands() {
             let tone = share(f64::midpoint(band.ends[0], band.ends[1]), self.scale());
             let corners = band.triangles.iter().flatten().map(|&p| axes.at(p));
-            sheet.triangles(corners.collect(), Paint::Ramp(tone));
+            sheet.triangles(corners.collect(), Paint::Written(tone));
         }
         // Where a number stands, its line is interrupted; so the numbers come first.
         let lines: Vec<Vec<[[f32; 2]; 2]>> = self
@@ -41,7 +41,7 @@ impl Field {
             ];
             let room = |[x, y]: [f32; 2]| [x - half[0], y - half[1], x + half[0], y + half[1]];
             let others = || lines.iter().enumerate().filter(|&(other, _)| other != i);
-            let area = Paint::Ramp(share(contour.level, self.scale()));
+            let area = Paint::Written(share(contour.level, self.scale()));
             let gap = PLACES.iter().find_map(|along| {
                 let at = (along * lines[i].len() as f32) as usize;
                 let &[a, b] = lines[i].get(at)?;
@@ -205,6 +205,14 @@ impl Kind for Field {
 
     fn ramp(&self, words: &Words<'_>) -> Option<[String; 2]> {
         Some(self.scale().map(|v| words.computed(v)))
+    }
+
+    fn ramp_paint(&self, share: f32, look: &Look<'_>) -> Paint {
+        if look.shape == CELLS {
+            Paint::Ramp(share)
+        } else {
+            Paint::Written(share)
+        }
     }
 
     fn summary(&self, words: &Words<'_>) -> String {

@@ -15,6 +15,8 @@ mod arrow;
     feature = "viewers"
 ))]
 mod chart;
+#[cfg(feature = "chemistry")]
+mod chemistry;
 #[cfg(feature = "chess")]
 mod chess;
 #[cfg(feature = "special-inputs")]
@@ -57,6 +59,8 @@ pub use arrow::ArrowTip;
     feature = "viewers"
 ))]
 pub use chart::ChartTokens;
+#[cfg(feature = "chemistry")]
+pub use chemistry::ChemistryTokens;
 #[cfg(feature = "chess")]
 pub use chess::ChessTokens;
 #[cfg(feature = "special-inputs")]
@@ -93,6 +97,8 @@ pub use graph::GraphTokens;
 pub use grid::GridTokens;
 #[cfg(feature = "data-grid")]
 pub use grid_formats::GridFormatTokens;
+#[cfg(feature = "charts-statistical")]
+pub(in crate::view) use legible::under_words;
 #[cfg(any(feature = "charts-core", feature = "diagrams", feature = "planning"))]
 #[allow(unused_imports, reason = "not every feature uses both")]
 pub(in crate::view) use legible::{edged, edged_as, ink_on};
