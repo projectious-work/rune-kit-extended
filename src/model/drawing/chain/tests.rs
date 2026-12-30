@@ -190,9 +190,9 @@ fn rch_056_every_step_can_be_selected_and_read() {
     chain.expect("a chain").sketch(&mut pen);
     let drawing = pen.finish();
     let read: Vec<_> = drawing.parts().iter().map(|p| p.name.as_str()).collect();
-    assert_eq!(read, ["Step 0", "ChainStep 1", "ChainStep 2", "Step 0"]);
-    assert_eq!(drawing.parts()[1].detail, "Sales; done; then ChainStep 2");
-    assert_eq!(drawing.parts()[0].detail, "then ChainStep 1, ChainStep 0");
+    assert_eq!(read, ["Step 0", "Step 1", "Step 2", "Step 0"]);
+    assert_eq!(drawing.parts()[1].detail, "Sales; done; then Step 2");
+    assert_eq!(drawing.parts()[0].detail, "then Step 1, Step 0");
     assert_eq!(drawing.summary(), "4 steps");
     let arrows = drawing
         .marks()

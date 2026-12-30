@@ -45,7 +45,10 @@ fn settle(rt: &mut Runtime<Gallery>) {
     }
 }
 
+/// A row of choices can be longer than a phone is wide, so the choice is scrolled to first.
 fn click(rt: &mut Runtime<Gallery>, key: &str) {
+    rt.update(|_, tx| tx.scroll_into_view(key));
+    settle(rt);
     rt.click(key);
     settle(rt);
 }

@@ -22,7 +22,7 @@ const APART: f32 = 10.0;
 /// The least room between two bodies with their attributes.
 const GAP: [f32; 2] = [36.0, 28.0];
 /// Between two lines that join the same two bodies.
-const PARALLEL: f32 = 28.0;
+const PARALLEL: f32 = 32.0;
 /// Between two lines that leave a side beside each other.
 const PORT: f32 = 14.0;
 /// How far a line stays away from what it passes.
@@ -446,7 +446,11 @@ impl Chen {
             // Near the entity, whose number it is, and half its own size away from it.
             let shares =
                 [1.0, 1.6, 2.4, 3.4, 4.6].map(|n| (n * (size[0] / 2.0 + 6.0) / long).min(0.9));
-            link.count.1 = room.take(size, &beside(a, b, size, BESIDE, &shares));
+            let middles = shares.iter().flat_map(|share| {
+                let near = [BESIDE, BESIDE / 2.0];
+                near.map(|off| beside(a, b, size, off, &[*share])).concat()
+            });
+            link.count.1 = room.take(size, &middles.collect::<Vec<_>>());
         }
         for link in &mut self.links {
             let (relation, end) = link.end;
