@@ -1,5 +1,6 @@
 //! Acceptance tests of `rendering-trial` v1, library part, model layer (`model.plot`).
 //! Expected values are computed by hand from `interfaces.toml` and `journeys.md`.
+//! The widths of lines and markers are those of `plot-engine@v2` (`PLE-048`), which replaced them.
 //!
 //! | Requirement | Tests |
 //! |-------------|-------|
@@ -156,7 +157,7 @@ fn polylines(list: &[Primitive]) -> Vec<(Vec<[f32; 2]>, StrokePattern, PaintRole
                 role,
                 width,
             } => {
-                assert!(close(*width, 1.5), "line width {width}");
+                assert!(close(*width, 2.25), "line width {width}");
                 Some((points.clone(), *pattern, *role))
             }
             _ => None,
@@ -951,9 +952,9 @@ fn rtr022_scene_has_the_primitives_in_order() {
     let axes = segments(&list[15..], PaintRole::Axis);
     assert_eq!(axes.len(), 2);
     let (left, bottom) = (axes[0], axes[1]);
-    assert!(close(left.0[0], 0.0) && close(left.1[0], 0.0) && close(left.2, 1.0));
+    assert!(close(left.0[0], 0.0) && close(left.1[0], 0.0) && close(left.2, 2.5));
     assert!(close((left.0[1] - left.1[1]).abs(), 300.0));
-    assert!(close(bottom.0[1], 300.0) && close(bottom.1[1], 300.0) && close(bottom.2, 1.0));
+    assert!(close(bottom.0[1], 300.0) && close(bottom.1[1], 300.0) && close(bottom.2, 2.5));
     assert!(close((bottom.0[0] - bottom.1[0]).abs(), 400.0));
 }
 
@@ -996,7 +997,7 @@ fn rtr022_series_cycle_through_roles_patterns_and_shapes() {
             (marker.2, marker.3),
             (shapes[n % 4], PaintRole::Series(n as u8))
         );
-        assert!(close(marker.1, 6.0));
+        assert!(close(marker.1, 7.0));
     }
 }
 
@@ -1013,7 +1014,7 @@ fn rtr022_a_run_of_one_sample_is_a_small_marker() {
     assert!(
         found
             .iter()
-            .all(|m| close(m.1, 3.0) && m.3 == PaintRole::Series(0))
+            .all(|m| close(m.1, 4.5) && m.3 == PaintRole::Series(0))
     );
 }
 
@@ -1066,7 +1067,7 @@ fn rtr022_candles_have_wick_body_and_role() {
     let wick = segments(list, PaintRole::Loss);
     assert_eq!(wick.len(), 1);
     let (from, to, width) = wick[0];
-    assert!(close(from[0], 110.0) && close(to[0], 110.0) && close(width, 1.0));
+    assert!(close(from[0], 110.0) && close(to[0], 110.0) && close(width, 1.25));
     assert!(close(from[1].min(to[1]), 100.0) && close(from[1].max(to[1]), 180.0));
     // Wick before body.
     let first = list.iter().position(|p| {

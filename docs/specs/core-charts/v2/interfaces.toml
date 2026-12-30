@@ -150,3 +150,12 @@ ids = ["charts.chart.line", "charts.sparkline.line"]
 # The texts, as fields of `Messages`; the code names each one.
 [message_fields]
 fields = "every field of Messages that starts with chart_"
+
+# --- Looks of bars (CHT-020) ---
+
+[bar_looks]
+first = "full"
+second = "the series at area_share of its opacity, with an outline of 1.5 points"
+third = "as the second, with diagonal stripes 6 points apart"
+more = "the three again, in the order of the bar series"
+thin = "a bar less than 4.5 points wide or high is full"

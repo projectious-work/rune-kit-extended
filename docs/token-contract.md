@@ -155,6 +155,8 @@ Feature `diagrams`.
 | `group_bg` | Group of nodes | `Color` | — | `c.layer_02` | light and dark; `c.text_base` on it needs 4.5:1 | the neutral derivation applies |
 | `highlight` | Selected node or path | `Color` | — | `c.border_focus` | light and dark; needs 3:1 | the neutral derivation applies |
 | `error` | Node or edge with an error | `Color` | — | `c.danger.icon` | light and dark; needs 3:1 | the neutral derivation applies |
+| `edge_width` | Width of a line between nodes, in points | `f32` | points | `1.25` | light and dark alike | the neutral derivation applies |
+| `edge_strong` | Width of a selected line or one with an error, in points | `f32` | points | `2.25` | light and dark alike | the neutral derivation applies |
 
 # The design layer
 

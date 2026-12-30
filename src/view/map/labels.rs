@@ -10,7 +10,7 @@ use super::state::{MapState, Target};
 use super::text::Words;
 use crate::model::map::{RegionShape, inside};
 use crate::view::render::measure_name;
-use crate::view::tokens::{MapTokens, contrast, measures, overline};
+use crate::view::tokens::{MapTokens, edged, ink_on, measures, overline};
 
 /// The most names on a map.
 const MOST: usize = 60;
@@ -43,13 +43,6 @@ fn crosses(line: &[[f32; 2]], [left, top, right, bottom]: Room) -> bool {
     })
 }
 
-/// The text color that is easier to read on a ground.
-fn ink(ground: Color, kit: &Kit) -> Color {
-    let [text, page] = [kit.c.text_base, kit.ext::<MapTokens>().sea];
-    let clear = contrast(text, ground) >= contrast(page, ground);
-    if clear { text } else { page }
-}
-
 /// The names that have found room, and what is in the way of the next.
 struct Placed<'a> {
     state: &'a MapState,
@@ -73,8 +66,9 @@ impl Placed<'_> {
         })
     }
 
-    /// Puts a name there if that place is free.
-    fn put(&mut self, target: Target, name: &str, room: Room) -> bool {
+    /// Puts a name there if that place is free, on the color of a region or, without one, with an
+    /// edge around its letters.
+    fn put(&mut self, target: Target, name: &str, room: Room, ground: Option<Color>) -> bool {
         let [width, height] = self.state.frame.size;
         let seen = room[0] >= 0.0 && room[1] >= 0.0 && room[2] <= width && room[3] <= height;
         if self.out.len() >= MOST
@@ -85,11 +79,19 @@ impl Placed<'_> {
             return false;
         }
         self.taken.push(room);
+        // The room of an edged name counts the edge.
+        let inset = ground.map_or(measures(self.kit).space.hairline, |_| 0.0);
         let key = |kind: &str, at: usize| format!("{}/label/{kind}-{at}", self.state.key);
-        let said = text(name.to_owned())
-            .font(overline(self.kit))
-            .single_line()
-            .absolute(room[0], room[1])
+        let write = |ink| {
+            let said = text(name.to_owned()).font(overline(self.kit));
+            said.color(ink).single_line()
+        };
+        let said = match ground {
+            Some(ground) => write(ink_on(self.kit, ground)),
+            None => edged(self.kit.c.text_base, self.kit.ext::<MapTokens>().sea, write),
+        };
+        let said = said
+            .absolute(room[0] + inset, room[1])
             // Room for what rounding adds, so that no text is cut.
             .w(room[2] - room[0] + measures(self.kit).space.hairline)
             .a11y_hidden();
@@ -100,11 +102,11 @@ impl Placed<'_> {
         true
     }
 
-    /// The name beside, below or above a circle, on a ground of its own: it can reach over
-    /// regions, borders and the sea.
+    /// The name beside, below or above a circle, with an edge around its letters: it can reach
+    /// over regions, borders and the sea.
     fn beside(&mut self, target: Target, name: &str, [x, y]: [f32; 2], radius: f32) {
-        let (layout, sea) = (measures(self.kit), self.kit.ext::<MapTokens>().sea);
-        let (inset, gap) = (layout.space.hairline, layout.space.hairline);
+        let gap = measures(self.kit).space.hairline;
+        let inset = gap;
         let (wide, high) = measure_name(self.kit, name);
         let (wide, high) = (wide.ceil() + 2.0 * inset, high.ceil());
         let far = radius + gap;
@@ -115,11 +117,7 @@ impl Placed<'_> {
             [x - wide / 2.0, y - far - high],
         ];
         for [left, top] in places {
-            if self.put(target, name, [left, top, left + wide, top + high]) {
-                if let Some(said) = self.out.pop() {
-                    let said = said.color(self.kit.c.text_base).px(inset);
-                    self.out.push(said.fill(sea).radius(layout.shape.small));
-                }
+            if self.put(target, name, [left, top, left + wide, top + high], None) {
                 return;
             }
         }
@@ -140,11 +138,7 @@ impl Placed<'_> {
         let [x, y] = self.state.frame.to_view(middle);
         let (left, top) = (x - wide / 2.0, y - high / 2.0);
         let room = [left, top, left + wide, top + high];
-        if self.put(Target::Region(at), name, room)
-            && let Some(said) = self.out.pop()
-        {
-            self.out.push(said.color(ink(ground, self.kit)));
-        }
+        self.put(Target::Region(at), name, room, Some(ground));
     }
 }
 
