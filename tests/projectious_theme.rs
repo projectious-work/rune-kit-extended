@@ -265,6 +265,8 @@ fn pth007_and_pth016_charts_and_plans_have_the_assigned_colors() {
         assert_eq!(have.ext_override::<ChartTokens>(), Some(&chart), "{name}");
         // The neutral plan reads the chart colors of its `Kit`.
         let mut plan = PlanningTokens::derive(&own.clone().with_ext(chart));
+        plan.task = brand.series[0];
+        assert_ne!(plan.task, own.c.bg_accent);
         if appearance == Appearance::Light {
             plan.non_working = own.c.layer_02;
             assert!(luminance(plan.non_working) <= luminance(plan.working));

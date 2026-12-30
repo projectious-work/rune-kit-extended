@@ -57,7 +57,7 @@ fn beyond(k: &Kit, page: Page) -> Option<El> {
             .key("adds")
             .w_full()
             .gap(space::of(k).related)
-            .center_y()
+            .items_start()
             .child(mark(k, MARK))
             .child(words),
     )
@@ -282,7 +282,7 @@ fn legend(k: &Kit) -> El {
         .key("legend")
         .w_full()
         .gap(space::of(k).related)
-        .center_y()
+        .items_start()
         .child(mark(k, MARK))
         .child(
             lead(k, "marks what rune-kit-extended adds to Rune.")
@@ -334,7 +334,7 @@ fn short_head(state: &Gallery, k: &Kit, page: Page) -> El {
     let line = row()
         .w_full()
         .gap(space::of(k).related)
-        .center_y()
+        .items_start()
         .children(marked.then(|| mark(k, MARK)))
         .child(words)
         .children(commands(k, page));
@@ -361,7 +361,7 @@ fn head(state: &Gallery, k: &Kit, page: Page) -> El {
     }
     let alone = alone(state, page);
     let (name, words) = match (page, alone) {
-        (Page::Start, _) => ("rune-kit-extended", INTRO),
+        (Page::Start, _) => ("All components", INTRO),
         (_, Some(example)) => (example.title, page.lead()),
         (_, None) => (page.title(), page.lead()),
     };

@@ -79,6 +79,8 @@ requirements = ["PTH-005", "PTH-007", "PTH-009"]
 
 [planning]
 where = "the feature planning is enabled"
+task = "the first series color"
+task_reason = "the accent of the brand is an orange red, too close to the red of critical tasks and of too much work"
 non_working = { light = "c.layer_02", navy = "PlanningTokens::derive", deep = "PlanningTokens::derive" }
 reason = "in Light the neutral rule would give weekends white, brighter than the working days on the tinted page of the brand"
 others = "PlanningTokens::derive"
