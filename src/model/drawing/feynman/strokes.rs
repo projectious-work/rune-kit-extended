@@ -11,6 +11,8 @@ pub(super) const WAVE_HIGH: f32 = 3.5;
 const TURN: f32 = 8.0;
 pub(super) const COIL_HIGH: f32 = 4.5;
 const COIL_WIDE: f32 = 3.6;
+/// The most waves or turns of one line; on a longer one they are longer.
+const MOST: f32 = 250.0;
 /// The points of one wave or turn.
 const SMOOTH: usize = 14;
 
@@ -123,7 +125,7 @@ impl Way {
     /// Whole waves along the way, `aside` of it. They run flat below an arrow in the middle that is
     /// this long.
     pub(super) fn wave(&self, aside: f32, arrow: f32) -> Vec<At> {
-        let count = (self.long() / WAVE).round().max(1.0);
+        let count = (self.long() / WAVE).round().clamp(1.0, MOST);
         let steps = count as usize * SMOOTH;
         let at = |step: usize| {
             let share = step as f32 / steps as f32;
@@ -142,7 +144,8 @@ impl Way {
     /// A coil along the way that begins and ends on it.
     pub(super) fn coil(&self) -> Vec<At> {
         let long = self.long();
-        let count = ((long - 2.0 * COIL_WIDE) / TURN).round().max(1.0);
+        let count = ((long - 2.0 * COIL_WIDE) / TURN).round();
+        let count = count.clamp(1.0, MOST);
         let steps = count as usize * SMOOTH * 2;
         let at = |step: usize| {
             let share = step as f32 / steps as f32;

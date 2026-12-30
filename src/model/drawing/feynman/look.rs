@@ -11,6 +11,8 @@ const ARROW: [f32; 3] = [11.0, 8.0, 3.5];
 const TWIN: f32 = 2.5;
 /// Up to so many lines each name looks for a free place.
 const MOST_NAMES: usize = 150;
+/// The most points of one line that names keep clear of.
+const MOST_LOOKS: f32 = 500.0;
 /// Where along its line a name may stand, the best place first.
 const ALONG: [f32; 7] = [0.5, 0.42, 0.58, 0.34, 0.66, 0.26, 0.74];
 /// The part of a line beside which the arrow of a momentum runs.
@@ -189,7 +191,7 @@ fn leads(d: &FeynmanDiagram, at: &[At], pen: &Sketch<'_>) -> Vec<Lead> {
         let high = match line.particle {
             Particle::Photon | Particle::Boson | Particle::Gaugino => WAVE_HIGH + 1.0,
             Particle::Graviton => WAVE_HIGH + TWIN + 1.0,
-            Particle::Gluon | Particle::Gluino => COIL_HIGH + 1.0,
+            Particle::Gluon | Particle::Gluino => COIL_HIGH + 2.5,
             Particle::Scalar | Particle::Plain => 1.0,
             _ => ARROW[1] / 2.0,
         };
@@ -284,19 +286,32 @@ fn draw_vertex(d: &FeynmanDiagram, n: usize, [x, y]: At, pen: &mut Sketch<'_>) {
     }
 }
 
-/// The anchor of the name of an end: away from its line where the host gave the places, else beside
+/// Where the name of an end stands: away from its line where the host gave the places, else beside
 /// the diagram, so that the names of a side begin or end in one line.
-fn outside(d: &FeynmanDiagram, n: usize, at: &[At]) -> Anchor {
+fn outside(d: &FeynmanDiagram, n: usize, at: &[At]) -> (At, Anchor) {
     let given = d.vertices.iter().all(|v| v.place.is_some());
-    let line = d.ends.iter().find(|ends| ends.contains(&n));
+    let line = d.ends.iter().position(|ends| ends.contains(&n));
+    // A slanted wave or coil reaches beyond its end.
+    let more = line.map_or(0.0, |l| match d.lines[l].particle {
+        Particle::Gluon | Particle::Gluino => COIL_HIGH,
+        Particle::Graviton => WAVE_HIGH + TWIN,
+        Particle::Photon | Particle::Boson | Particle::ChargedBoson | Particle::Gaugino => {
+            WAVE_HIGH
+        }
+        _ => 0.0,
+    });
+    let line = line.map(|l| d.ends[l]);
     if let (true, Some([a, b])) = (given, line) {
         let other = at[if *a == n { *b } else { *a }];
-        return Anchor::toward([at[n][0] - other[0], at[n][1] - other[1]]);
+        let [dx, dy] = [at[n][0] - other[0], at[n][1] - other[1]];
+        let share = more / dx.hypot(dy).max(1.0);
+        let point = [at[n][0] + dx * share, at[n][1] + dy * share];
+        return (point, Anchor::toward([dx, dy]));
     }
     if d.vertices[n].role == Role::Incoming {
-        Anchor::Left
+        ([at[n][0] - more, at[n][1]], Anchor::Left)
     } else {
-        Anchor::Right
+        ([at[n][0] + more, at[n][1]], Anchor::Right)
     }
 }
 
@@ -314,7 +329,7 @@ fn names(
         look: d.lines.len() <= MOST_NAMES,
     };
     for lead in leads {
-        let count = (lead.way.long() / 4.0).ceil().max(1.0);
+        let count = (lead.way.long() / 4.0).ceil().clamp(1.0, MOST_LOOKS);
         let along = (0..=count as usize).map(|n| lead.way.long() * n as f32 / count);
         let points = along.map(|far| (lead.way.at(far).0, lead.high));
         taken.points.extend(points);
@@ -326,7 +341,8 @@ fn names(
     let mut boxes = vec![None; at.len()];
     for (n, vertex) in d.vertices.iter().enumerate() {
         if vertex.role != Role::Inner && !vertex.name.is_empty() {
-            let rect = write(d, pen, at[n], outside(d, n, at), &vertex.name);
+            let (point, anchor) = outside(d, n, at);
+            let rect = write(d, pen, point, anchor, &vertex.name);
             taken.rects.push(rect);
             boxes[n] = Some(rect);
         }

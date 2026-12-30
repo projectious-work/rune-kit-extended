@@ -17,6 +17,7 @@ codes = ["duplicate_id", "unknown_id", "non_finite", "invalid_domain", "limit_ex
 [limits]
 vertices = "MOST_VERTICES = 200, with the ends of the particles"
 lines = "MOST_PARTICLES = 400"
+place = "FARTHEST_VERTEX = 100 columns or rows to each side"
 bend = "150 degrees to each side"
 
 [part_ids]

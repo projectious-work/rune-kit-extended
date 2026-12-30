@@ -127,6 +127,9 @@ fn fey010_faults_are_refused_with_a_code() {
     assert!(matches!(lost, Err(ModelError::UnknownId { .. })));
     let nowhere = made(vec![vertex("a").at(f32::NAN, 0.0)], vec![]);
     assert!(matches!(nowhere, Err(ModelError::NonFinite { index: 0 })));
+    let far = |column| made(vec![vertex("a").at(column, 0.0)], vec![]);
+    assert!(far(FARTHEST_VERTEX).is_ok());
+    assert!(matches!(far(-1e9), Err(ModelError::InvalidDomain)));
     let bent = made(two(), vec![one().bend(f32::INFINITY)]);
     assert!(matches!(bent, Err(ModelError::NonFinite { index: 2 })));
     // A particle that comes in or goes out has one line.
@@ -360,6 +363,24 @@ fn fey028_a_large_vertex_is_not_crossed_by_its_lines() {
         let start = ways(&drawing, "line 1")[0];
         assert!(start[0] - end[0] > 10.0, "{look:?}");
     }
+}
+
+/// As many and as long lines as a diagram can have.
+#[test]
+fn fey040_the_longest_lines_stay_small() {
+    let far = FARTHEST_VERTEX;
+    let points = vec![vertex("v").at(-far, -far), vertex("w").at(far, far)];
+    let lines = (0..MOST_PARTICLES).map(|n| {
+        let particle = Particle::ALL[n % Particle::ALL.len()];
+        FeynmanLine::new(n.to_string(), particle, "v", "w").bend(150.0)
+    });
+    let made = FeynmanDiagram::new(points, lines.collect()).unwrap();
+    let drawing = sketched(&made);
+    let counts = drawing.marks().iter().map(|mark| match mark {
+        Mark::Line { points, .. } => points.len(),
+        _ => 0,
+    });
+    assert!(!drawing.is_cut() && counts.sum::<usize>() < 3_000_000);
 }
 
 /// Beside its line, on one side, in the direction of the momentum.

@@ -15,6 +15,8 @@ use crate::model::base::{Id, ModelError};
 pub const MOST_VERTICES: usize = 200;
 /// The most lines of a Feynman diagram.
 pub const MOST_PARTICLES: usize = 400;
+/// The farthest column or row of a vertex, to each side.
+pub const FARTHEST_VERTEX: f32 = 100.0;
 
 /// What a line of a [`FeynmanDiagram`] stands for, and so how it looks.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
@@ -291,7 +293,8 @@ impl FeynmanDiagram {
     /// [`ModelError::DuplicateId`] for an identity that two points or lines have,
     /// [`ModelError::UnknownId`] for a line of a point that is not there,
     /// [`ModelError::NonFinite`] for a place or a bend that is no number, and
-    /// [`ModelError::InvalidDomain`] if a particle that comes in or goes out has not exactly one line.
+    /// [`ModelError::InvalidDomain`] for a place beyond [`FARTHEST_VERTEX`], or if a particle that
+    /// comes in or goes out has not exactly one line.
     pub fn new(
         vertices: Vec<FeynmanVertex>,
         lines: Vec<FeynmanLine>,
@@ -316,6 +319,10 @@ impl FeynmanDiagram {
             if !a.is_finite() || !b.is_finite() {
                 return Err(ModelError::NonFinite { index });
             }
+        }
+        let mut given = vertices.iter().filter_map(|v| v.place).flatten();
+        if given.any(|v| v.abs() > FARTHEST_VERTEX) {
+            return Err(ModelError::InvalidDomain);
         }
         let find = |id: &Id| {
             let found = known.get(id).copied().filter(|at| *at < vertices.len());
