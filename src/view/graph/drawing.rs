@@ -1,6 +1,7 @@
 //! [`DrawingView`]: any [`Picture`], such as an automaton or a circuit, to zoom, to select and to
 //! read (`drawings@v1`).
 
+mod formulas;
 mod inks;
 
 use std::cell::RefCell;
@@ -96,8 +97,8 @@ impl fmt::Debug for DrawingState {
     }
 }
 
-/// The texts that a drawing was made with, and a number as it was written then.
-type Said = (DrawingMessages, String);
+/// The texts that a drawing was made with, and a number and a formula as they were said then.
+type Said = (DrawingMessages, [String; 2]);
 
 /// The least scale at which a drawing opens as a whole.
 const WHOLE: f32 = 0.7;
@@ -155,7 +156,10 @@ impl DrawingState {
         let (letters, written) = (Letters::of(kit), Written::of(kit));
         // What tells one way to write numbers from another.
         let texts = kit.ext::<DrawingMessages>();
-        let sample = written.number("-1234567.5");
+        let sample = [
+            written.number("-1234567.5"),
+            formulas::spoken("$-x_1$", kit),
+        ];
         if let Some((before, (words, numbers), drawing)) = &*self.made.borrow()
             && *before == letters
             && (words, numbers) == (&*texts, &sample)
@@ -183,7 +187,21 @@ impl DrawingState {
             written.number(plain)
         };
         let say = |english: &str| texts.say(english).to_owned();
-        let mut pen = Sketch::new(&measure, &number, letters.spacing).say(&say);
+        let measured = RefCell::new(HashMap::new());
+        let measure_formula = |words: &str, style: Type| {
+            let known = measured.borrow().get(&(words.to_owned(), style)).copied();
+            known.unwrap_or_else(|| {
+                let shown = room.text(short(words));
+                let size = formulas::size(&shown, letters.style(style));
+                let key = (words.to_owned(), style);
+                measured.borrow_mut().insert(key, size);
+                size
+            })
+        };
+        let spoken = |words: &str| formulas::spoken(&short(words), kit);
+        let mut pen = Sketch::new(&measure, &number, letters.spacing)
+            .say(&say)
+            .formulas(&measure_formula, &spoken);
         self.picture.sketch(&mut pen);
         let drawing = Rc::new(pen.finish());
         let said = (texts.clone().into_owned(), sample);
@@ -541,6 +559,20 @@ fn contents(state: &DrawingState, drawing: &Drawing, kit: &Kit) -> Vec<El> {
                                 .a11y_hidden(),
                         ),
                     );
+                }
+            }
+            Mark::Formula {
+                rect,
+                words: said,
+                style,
+                tone,
+            } => {
+                if scale >= READABLE && near(*rect) {
+                    let color = inks.letters(*tone, drawing, at, *rect);
+                    let [x, y, w, h] = *rect;
+                    let shown = room.text(short(said));
+                    let line = formulas::line(&shown, letters.style(*style), color, kit);
+                    words.push(el().absolute(x, y).size(w, h).child(line.a11y_hidden()));
                 }
             }
             other => inks.mark(other, &mut drawn),

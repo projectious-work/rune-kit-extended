@@ -271,7 +271,7 @@ pub struct Group {
 }
 
 /// The groups of the part `rune-kit-extended`; the start page stands above them.
-const GROUPS: [Group; 9] = [
+const GROUPS: [Group; 10] = [
     Group {
         id: "workbenches",
         title: "Workbenches",
