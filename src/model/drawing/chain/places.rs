@@ -519,13 +519,17 @@ fn circle(chain: &Chain, pen: &Sketch<'_>) -> Places {
         let ([x, y], [w, h]) = (spot(radius, angle(at)), sizes[at]);
         [x - w / 2.0, y - h / 2.0, w, h]
     };
-    // As small as leaves an arrow between each two neighbours.
+    // As small as leaves an arrow between each two neighbours, and some room between all others.
     let mut radius = 40.0;
+    let far = |radius: f32, at: usize, step: usize| {
+        let (a, b) = (rect(radius, at), rect(radius, (at + step) % count));
+        let gap = |i: usize| (a[i].max(b[i]) - (a[i] + a[i + 2]).min(b[i] + b[i + 2])).max(0.0);
+        gap(0).hypot(gap(1))
+    };
     let apart = |radius: f32| {
         (0..count).all(|at| {
-            let (a, b) = (rect(radius, at), rect(radius, (at + 1) % count));
-            let gap = |i: usize| (a[i].max(b[i]) - (a[i] + a[i + 2]).min(b[i] + b[i + 2])).max(0.0);
-            count == 1 || gap(0).hypot(gap(1)) >= GAP * 0.8
+            let next = count < 2 || far(radius, at, 1) >= GAP * 0.8;
+            next && (2..=count / 2).all(|step| far(radius, at, step) >= GAP * 0.8)
         })
     };
     while !apart(radius) && radius < 100_000.0 {

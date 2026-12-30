@@ -22,7 +22,9 @@ const APART: f32 = 10.0;
 /// The least room between two bodies with their attributes.
 const GAP: [f32; 2] = [36.0, 28.0];
 /// Between two lines that join the same two bodies.
-const PARALLEL: f32 = 20.0;
+const PARALLEL: f32 = 28.0;
+/// Between two lines that leave a side beside each other.
+const PORT: f32 = 14.0;
 /// How far a line stays away from what it passes.
 const CLEAR: f32 = 6.0;
 /// The letters for more than one, in the order of the ends of a relation.
@@ -185,6 +187,28 @@ fn letter(diagram: &EntityDiagram, relation: usize, end: usize) -> &'static str 
     LETTERS[before % LETTERS.len()]
 }
 
+/// One end of a relation: the entity and the body of the relation that its line joins.
+struct End {
+    relation: usize,
+    end: usize,
+    entity: usize,
+    body: usize,
+}
+
+/// How far each line runs beside the middles, where several join the same two bodies.
+fn offs(ends: &[End]) -> Vec<f32> {
+    let mut same: BTreeMap<[usize; 2], (usize, usize)> = BTreeMap::new();
+    for end in ends {
+        same.entry([end.entity, end.body]).or_default().1 += 1;
+    }
+    let offs = ends.iter().map(|end| {
+        let (before, count) = same.entry([end.entity, end.body]).or_default();
+        *before += 1;
+        ((*before - 1) as f32 - (*count - 1) as f32 / 2.0) * PARALLEL
+    });
+    offs.collect()
+}
+
 impl Chen {
     pub(super) fn of(diagram: &EntityDiagram, pen: &Sketch<'_>) -> Chen {
         let down = diagram.direction == Direction::Down;
@@ -194,7 +218,12 @@ impl Chen {
         for (relation, entities) in diagram.ends.iter().enumerate() {
             for (end, &entity) in entities.iter().enumerate() {
                 let body = diagram.entities.len() + relation;
-                ends.push((relation, end, entity, body));
+                ends.push(End {
+                    relation,
+                    end,
+                    entity,
+                    body,
+                });
                 links.push(if end == 0 {
                     [entity, body]
                 } else {
@@ -251,70 +280,129 @@ impl Chen {
     fn join(
         &mut self,
         diagram: &EntityDiagram,
-        ends: &[(usize, usize, usize, usize)],
+        ends: &[End],
         ways: &[Vec<[f32; 2]>],
         cells: &[[f32; 2]],
         blocks: &[(usize, Bounds)],
     ) {
-        let mut same: BTreeMap<[usize; 2], (usize, usize)> = BTreeMap::new();
-        for &(_, _, entity, body) in ends {
-            same.entry([entity, body]).or_default().1 += 1;
-        }
-        for (at, &(relation, end, entity, body)) in ends.iter().enumerate() {
-            let (before, count) = same.get(&[entity, body]).copied().unwrap_or((0, 1));
-            same.insert([entity, body], (before + 1, count));
-            let off = (before as f32 - (count - 1) as f32 / 2.0) * PARALLEL;
-            let pair = [entity, body];
-            let middle = |at: usize| {
-                let [l, t, r, b] = self.bodies[at].area;
-                [f32::midpoint(l, r), f32::midpoint(t, b)]
-            };
-            let middles = pair.map(|n| [middle(n)[0], middle(n)[1] + off]);
-            let grown = |area: Bounds| {
-                let [l, t, r, b] = area;
-                [l - CLEAR, t - CLEAR, r + CLEAR, b + CLEAR]
-            };
-            let clear = |a: [f32; 2], b: [f32; 2]| {
-                blocks.iter().all(|&(of, area)| {
-                    let own = pair.contains(&of);
-                    let body = own && area == self.bodies[of].area;
-                    body || !meets(a, b, if own { area } else { grown(area) })
-                })
-            };
-            let mut points = middles.to_vec();
-            if !clear(middles[0], middles[1]) {
-                let way = ways.get(at).map_or(&[][..], Vec::as_slice);
-                let mut way = way.to_vec();
-                if end != 0 {
-                    way.reverse();
-                }
-                // Out of the cell first, so that the line passes beside the own attributes.
-                let gate = |n: usize, to: [f32; 2]| {
-                    let half = (cells[n][0] / 2.0 + GAP[0] / 4.0) * (to[0] - middle(n)[0]).signum();
-                    [middle(n)[0] + half, middle(n)[1] + off]
-                };
-                let first = way.first().copied().unwrap_or(middles[1]);
-                let last = way.last().copied().unwrap_or(middles[0]);
-                points = vec![middles[0], gate(entity, first)];
-                points.extend(way);
-                points.extend([gate(body, last), middles[1]]);
-                points = straight(points, clear);
+        let offs = offs(ends);
+        let middle = |at: usize| {
+            let [l, t, r, b] = self.bodies[at].area;
+            [f32::midpoint(l, r), f32::midpoint(t, b)]
+        };
+        let clear = |pair: [usize; 2], a: [f32; 2], b: [f32; 2]| {
+            blocks.iter().all(|&(of, area)| {
+                let own = pair.contains(&of);
+                let [l, t, r, b2] = area;
+                let grown = [l - CLEAR, t - CLEAR, r + CLEAR, b2 + CLEAR];
+                (own && area == self.bodies[of].area)
+                    || !meets(a, b, if own { area } else { grown })
+            })
+        };
+        // The way of each line without its ends, the straight ones first of all.
+        let middles = |at: usize| {
+            let end = &ends[at];
+            [end.entity, end.body].map(|n| [middle(n)[0], middle(n)[1] + offs[at]])
+        };
+        let direct = |at: usize| {
+            let [a, b] = middles(at);
+            clear([ends[at].entity, ends[at].body], a, b)
+        };
+        let direct: Vec<bool> = (0..ends.len()).map(direct).collect();
+        let bent = |at: usize| {
+            let mut way = ways.get(at).cloned().unwrap_or_default();
+            if ends[at].end != 0 {
+                way.reverse();
             }
-            let last = points.len() - 1;
-            let ends = [
-                edge(&self.bodies[entity], points[1], off),
-                edge(&self.bodies[body], points[last - 1], off),
-            ];
-            points[0] = ends[0];
-            points[last] = ends[1];
-            self.links.push(Link {
-                end: (relation, end),
+            way
+        };
+        let ports = self.ports(ends, &direct, |at| {
+            bent(at).first().copied().unwrap_or(middles(at)[1])
+        });
+        let mut links = Vec::with_capacity(ends.len());
+        for (at, end) in ends.iter().enumerate() {
+            let pair = [end.entity, end.body];
+            let [_, goal] = middles(at);
+            let entity = &self.bodies[end.entity];
+            let body = &self.bodies[end.body];
+            let points = match ports[at] {
+                None => vec![
+                    edge(entity, goal, offs[at]),
+                    edge(body, middles(at)[0], offs[at]),
+                ],
+                Some(port) => {
+                    let mut points = vec![port];
+                    let way = bent(at);
+                    // Lines that belong together take the same way.
+                    let mut near = ends
+                        .iter()
+                        .enumerate()
+                        .filter(|(_, e)| [e.entity, e.body] == pair);
+                    let free = near
+                        .all(|(n, _)| ports[n].is_none_or(|port| clear(pair, port, middles(n)[1])));
+                    if !free {
+                        // Out of the cell first, so that the line passes beside the own attributes.
+                        let gate = |n: usize, y: f32, to: [f32; 2]| {
+                            let half = cells[n][0] / 2.0 + GAP[0] / 4.0;
+                            [middle(n)[0] + half * (to[0] - middle(n)[0]).signum(), y]
+                        };
+                        let first = way.first().copied().unwrap_or(goal);
+                        let last = way.last().copied().unwrap_or(port);
+                        points.push(gate(end.entity, port[1], first));
+                        points.extend(way);
+                        points.push(gate(end.body, goal[1], last));
+                    }
+                    points.push(goal);
+                    let mut points = if free || offs[at] != 0.0 {
+                        points
+                    } else {
+                        straight(points, |a, b| clear(pair, a, b))
+                    };
+                    let last = points.len() - 1;
+                    points[last] = edge(body, points[last - 1], offs[at]);
+                    points
+                }
+            };
+            links.push(Link {
+                end: (end.relation, end.end),
                 points,
-                double: diagram.relations[relation].total(end),
-                count: (letter(diagram, relation, end), [0.0; 2]),
+                double: diagram.relations[end.relation].total(end.end),
+                count: (letter(diagram, end.relation, end.end), [0.0; 2]),
                 role: None,
             });
         }
+        self.links = links;
+    }
+
+    /// Where the lines leave the side of an entity, in the order in which they go on. None at a side whose
+    /// lines all lead straight from its middle.
+    fn ports(
+        &self,
+        ends: &[End],
+        direct: &[bool],
+        next: impl Fn(usize) -> [f32; 2],
+    ) -> Vec<Option<[f32; 2]>> {
+        let mut sides: BTreeMap<(usize, bool), Vec<(f32, usize)>> = BTreeMap::new();
+        for (at, end) in ends.iter().enumerate() {
+            let [x, y] = next(at);
+            let [l, _, r, _] = self.bodies[end.entity].area;
+            let side = sides.entry((end.entity, x > f32::midpoint(l, r)));
+            side.or_default().push((y, at));
+        }
+        let mut ports = vec![None; ends.len()];
+        for ((entity, right), mut side) in sides {
+            if side.iter().all(|(_, at)| direct[*at]) {
+                continue;
+            }
+            side.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
+            let [l, t, r, b] = self.bodies[entity].area;
+            let step = ((b - t - 12.0) / (side.len().max(2) - 1) as f32).min(PORT);
+            for (i, (_, at)) in side.iter().enumerate() {
+                let y = f32::midpoint(t, b) + (i as f32 - (side.len() - 1) as f32 / 2.0) * step;
+                ports[*at] = Some([if right { r } else { l }, y]);
+            }
+        }
+        ports
     }
 
     fn turn(&mut self, down: bool) {
@@ -356,7 +444,8 @@ impl Chen {
             let size = pen.measure(link.count.0, Type::Small);
             let long = (b[0] - a[0]).hypot(b[1] - a[1]).max(1.0);
             // Near the entity, whose number it is, and half its own size away from it.
-            let shares = [1.0, 1.6, 2.4].map(|n| (n * (size[0] / 2.0 + 6.0) / long).min(0.9));
+            let shares =
+                [1.0, 1.6, 2.4, 3.4, 4.6].map(|n| (n * (size[0] / 2.0 + 6.0) / long).min(0.9));
             link.count.1 = room.take(size, &beside(a, b, size, BESIDE, &shares));
         }
         for link in &mut self.links {
@@ -387,10 +476,19 @@ fn bodies(diagram: &EntityDiagram, down: bool, pen: &Sketch<'_>) -> (Vec<Body>, 
     let grown = |size: [f32; 2], pad: [f32; 2], least: [f32; 2]| {
         [0, 1].map(|i: usize| (size[i] + pad[i]).max(least[i]))
     };
+    let mut lines = vec![0_usize; diagram.entities.len()];
+    for &entity in diagram.ends.iter().flatten() {
+        lines[entity] += 1;
+    }
     let body = |owner, name: &str, attributes: &[Attribute]| {
         let text = short(name);
         let size = match owner {
-            Owner::Entity(_) => grown(pen.measure(&text, Type::Strong), ENTITY_PAD, ENTITY),
+            Owner::Entity(at) => {
+                // Room for half of its lines on each side.
+                let high = lines[at].div_ceil(2) as f32 * PORT + 12.0;
+                let least = [ENTITY[0], ENTITY[1].max(high)];
+                grown(pen.measure(&text, Type::Strong), ENTITY_PAD, least)
+            }
             Owner::Relation(_) => {
                 let [w, h] = pen.measure(&text, Type::Label);
                 // The corners of the text touch the edge at w / width + h / height = 1.
