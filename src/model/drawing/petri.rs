@@ -16,7 +16,7 @@ const DOTS: u32 = 9;
 
 /// A place of a [`PetriNet`], which holds tokens.
 #[derive(Clone, Debug, PartialEq)]
-pub struct Place {
+pub struct NetPlace {
     id: Id,
     name: String,
     tokens: u32,
@@ -24,10 +24,10 @@ pub struct Place {
     place: Option<[f32; 2]>,
 }
 
-impl Place {
+impl NetPlace {
     /// An empty place with a name, which stands below it.
-    pub fn new(id: impl Into<String>, name: impl Into<String>) -> Place {
-        Place {
+    pub fn new(id: impl Into<String>, name: impl Into<String>) -> NetPlace {
+        NetPlace {
             id: Id::new(id),
             name: name.into(),
             tokens: 0,
@@ -38,21 +38,21 @@ impl Place {
 
     /// The number of its tokens at first.
     #[must_use]
-    pub fn tokens(mut self, tokens: u32) -> Place {
+    pub fn tokens(mut self, tokens: u32) -> NetPlace {
         self.tokens = tokens;
         self
     }
 
     /// The most tokens that it takes.
     #[must_use]
-    pub fn room(mut self, room: u32) -> Place {
+    pub fn room(mut self, room: u32) -> NetPlace {
         self.room = Some(room);
         self
     }
 
     /// Its column and row; see [`State::at`](super::State::at).
     #[must_use]
-    pub fn at(mut self, column: f32, row: f32) -> Place {
+    pub fn at(mut self, column: f32, row: f32) -> NetPlace {
         self.place = Some([column, row]);
         self
     }
@@ -60,16 +60,16 @@ impl Place {
 
 /// A transition of a [`PetriNet`], which takes tokens and gives others.
 #[derive(Clone, Debug, PartialEq)]
-pub struct Gate {
+pub struct NetTransition {
     id: Id,
     name: String,
     place: Option<[f32; 2]>,
 }
 
-impl Gate {
+impl NetTransition {
     /// A transition with a name, which stands below it.
-    pub fn new(id: impl Into<String>, name: impl Into<String>) -> Gate {
-        Gate {
+    pub fn new(id: impl Into<String>, name: impl Into<String>) -> NetTransition {
+        NetTransition {
             id: Id::new(id),
             name: name.into(),
             place: None,
@@ -78,7 +78,7 @@ impl Gate {
 
     /// Its column and row; see [`State::at`](super::State::at).
     #[must_use]
-    pub fn at(mut self, column: f32, row: f32) -> Gate {
+    pub fn at(mut self, column: f32, row: f32) -> NetTransition {
         self.place = Some([column, row]);
         self
     }
@@ -86,17 +86,17 @@ impl Gate {
 
 /// An arc of a [`PetriNet`] between a place and a transition.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Arc {
+pub struct NetArc {
     from: Id,
     to: Id,
     tokens: u32,
     blocks: bool,
 }
 
-impl Arc {
+impl NetArc {
     /// An arc that takes or gives one token.
-    pub fn new(from: impl Into<String>, to: impl Into<String>) -> Arc {
-        Arc {
+    pub fn new(from: impl Into<String>, to: impl Into<String>) -> NetArc {
+        NetArc {
             from: Id::new(from),
             to: Id::new(to),
             tokens: 1,
@@ -106,14 +106,14 @@ impl Arc {
 
     /// The number of tokens that it takes or gives.
     #[must_use]
-    pub fn tokens(mut self, tokens: u32) -> Arc {
+    pub fn tokens(mut self, tokens: u32) -> NetArc {
         self.tokens = tokens;
         self
     }
 
     /// An arc from a place that takes nothing: the transition fires only while the place is empty.
     #[must_use]
-    pub fn blocks(mut self) -> Arc {
+    pub fn blocks(mut self) -> NetArc {
         self.blocks = true;
         self
     }
@@ -133,8 +133,8 @@ struct Way {
 /// Places, transitions and arcs, with the tokens as they are now.
 #[derive(Clone, Debug, PartialEq)]
 pub struct PetriNet {
-    places: Vec<Place>,
-    gates: Vec<Gate>,
+    places: Vec<NetPlace>,
+    gates: Vec<NetTransition>,
     ways: Vec<Way>,
     now: Vec<u32>,
 }
@@ -150,7 +150,11 @@ impl PetriNet {
     /// place and a transition, [`ModelError::NonFinite`] for a place on the sheet that is no
     /// number, and [`ModelError::InvalidDomain`] for an arc without tokens, one that blocks and leads
     /// to a place, and more tokens than there is room for.
-    pub fn new(places: Vec<Place>, gates: Vec<Gate>, arcs: &[Arc]) -> Result<PetriNet, ModelError> {
+    pub fn new(
+        places: Vec<NetPlace>,
+        gates: Vec<NetTransition>,
+        arcs: &[NetArc],
+    ) -> Result<PetriNet, ModelError> {
         if places.len().saturating_add(gates.len()) > MOST_PLACES {
             return Err(ModelError::LimitExceeded { limit: "places" });
         }
@@ -229,7 +233,7 @@ impl PetriNet {
         for way in own().filter(|w| !w.takes) {
             now[way.place] = now[way.place].checked_add(way.tokens)?;
         }
-        let full = |(p, n): (&Place, &u32)| p.room.is_some_and(|room| *n > room);
+        let full = |(p, n): (&NetPlace, &u32)| p.room.is_some_and(|room| *n > room);
         (!self.places.iter().zip(&now).any(full)).then_some(now)
     }
 
@@ -376,8 +380,14 @@ impl Picture for PetriNet {
                 let words = self.now[at].to_string();
                 pen.text(node.at, Anchor::Middle, &words, Type::Label, Tone::Ink);
             }
-            let below = [x, y + radius];
-            pen.text(below, Anchor::Below, &place.name, Type::Small, Tone::Ink);
+            let (side, way) = ways.side(at);
+            pen.text(
+                node.form.point(node.at, way),
+                side,
+                &place.name,
+                Type::Small,
+                Tone::Ink,
+            );
             let detail = self.place_detail(at, pen);
             pen.part(
                 &place.id,
@@ -397,9 +407,15 @@ impl Picture for PetriNet {
                 Paint::node(Tone::Quiet)
             };
             pen.rect(rect, 2.0, paint);
-            let below = [node.at[0], node.at[1] + side];
+            let (beside, way) = ways.side(count + at);
             let tone = if can { Tone::Ink } else { Tone::Quiet };
-            pen.text(below, Anchor::Below, &gate.name, Type::Small, tone);
+            pen.text(
+                node.form.point(node.at, way),
+                beside,
+                &gate.name,
+                Type::Small,
+                tone,
+            );
             let detail = self.gate_detail(at, can, pen);
             pen.part(&gate.id, gate.name.clone(), detail, area);
         }
@@ -412,7 +428,7 @@ impl Picture for PetriNet {
         let values = values
             .each_ref()
             .map(|(name, value)| (*name, value.as_str()));
-        let said = "{places} places, {transitions} transitions, {tokens} tokens";
+        let said = "Places: {places}, transitions: {transitions}, tokens: {tokens}";
         pen.summarize(pen.words(said, &values));
     }
 }

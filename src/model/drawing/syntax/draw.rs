@@ -1,5 +1,6 @@
 //! Draws the rules of a language with the pen of all drawings.
 
+use super::write::begin;
 use super::{Grammar, Syntax, SyntaxBox, SyntaxBoxKind, SyntaxNote, SyntaxPlaces, SyntaxTrack};
 use crate::model::base::Id;
 use crate::model::drawing::{
@@ -83,7 +84,8 @@ impl SyntaxDiagram {
         self.grammar.by_name.get(rule).map(|&at| name_id(at))
     }
 
-    fn boxed(&self, pen: &mut Sketch<'_>, item: &SyntaxBox, id: &Id) {
+    /// Draws a box and names it. `told` has the text of each rule.
+    fn boxed(&self, pen: &mut Sketch<'_>, item: &SyntaxBox, id: &Id, told: &[String]) {
         let area = item.area.map(|v| v as f32);
         let [x, y, w, h] = area;
         let middle = [x + w / 2.0, y + h / 2.0];
@@ -125,20 +127,13 @@ impl SyntaxDiagram {
             SyntaxBoxKind::Rule if !self.grammar.has(&item.text) => {
                 (item.text.clone(), pen.words("a rule that is not here", &[]))
             }
-            SyntaxBoxKind::Rule => (item.text.clone(), self.told(&item.text)),
+            SyntaxBoxKind::Rule => {
+                let rule = self.grammar.by_name.get(&item.text);
+                let told = rule.and_then(|&at| told.get(at));
+                (item.text.clone(), told.cloned().unwrap_or_default())
+            }
         };
         pen.part(id, name, detail, Area::Rect(area));
-    }
-
-    /// A rule as it is written, for assistive technology and the line below the drawing.
-    fn told(&self, rule: &str) -> String {
-        let text = self.grammar.rule(rule).map(ToString::to_string);
-        let text = text.unwrap_or_default();
-        let text = text.trim_end_matches([' ', ';']);
-        match text.char_indices().nth(MOST_TOLD) {
-            Some((end, _)) => format!("{}…", &text[..end]),
-            None => text.to_owned(),
-        }
     }
 }
 
@@ -186,6 +181,9 @@ impl Picture for SyntaxDiagram {
         for line in &places.tracks {
             track(pen, line);
         }
+        // Each rule is written once, however often others name it.
+        let rules = self.grammar.rules().iter();
+        let told: Vec<_> = rules.map(|rule| begin(rule, MOST_TOLD)).collect();
         let mut boxes = places.boxes.iter().peekable();
         for (note, at) in &places.notes {
             let at = at.map(|v| v as f32);
@@ -199,19 +197,23 @@ impl Picture for SyntaxDiagram {
                         continue;
                     };
                     let area = pen.text(at, Anchor::Start, name, Type::Label, Tone::Ink);
-                    pen.part(&name_id(*rule), name, self.told(name), Area::Rect(area));
+                    pen.part(
+                        &name_id(*rule),
+                        name,
+                        told[*rule].as_str(),
+                        Area::Rect(area),
+                    );
                     let mut number = 0;
                     while let Some(item) = boxes.next_if(|b| b.rule == *rule) {
-                        self.boxed(pen, item, &Id::new(format!("{rule}.{number}")));
+                        let id = Id::new(format!("{rule}.{number}"));
+                        self.boxed(pen, item, &id, &told);
                         number += 1;
                     }
                 }
             }
         }
         let count = pen.number(self.grammar.rules().len() as f64, 0);
-        pen.summarize(match self.grammar.rules().len() {
-            1 => pen.words("one rule", &[]),
-            _ => pen.words("{count} rules", &[("count", &count)]),
-        });
+        let words = pen.words("Rules: {count}", &[("count", &count)]);
+        pen.summarize(words);
     }
 }

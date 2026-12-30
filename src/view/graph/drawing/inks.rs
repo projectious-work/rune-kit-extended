@@ -7,8 +7,6 @@ use crate::model::drawing::{Area, Dash, Drawing, Ink, Mark, Paint, Stroke, Tone,
 use crate::view::render::{Drawn, Pen};
 use crate::view::tokens::{ChartTokens, GraphTokens, blend, contrast};
 
-/// The widths of the lines, by [`Weight`], as decided for all charts.
-const WIDTHS: [f32; 5] = [1.0, 1.25, 1.5, 2.25, 3.0];
 /// The least contrast of a text.
 const LEAST: f32 = 4.5;
 /// How far the frame of what is selected stands from it.
@@ -24,6 +22,8 @@ pub(super) struct Inks<P> {
     faint: Color,
     ground: Color,
     states: [Color; 3],
+    /// The widths of the lines, by [`Weight`].
+    widths: [f32; Weight::Strong as usize + 1],
     highlight: Color,
     black: Color,
     white: Color,
@@ -41,6 +41,13 @@ impl<P: Fn([f32; 2]) -> [f32; 2]> Inks<P> {
             faint: kit.c.border_muted,
             ground: blend(kit.c.bg_base, blend(kit.c.page, kit.c.white)),
             states: [chart.gain, chart.annotation, chart.loss],
+            widths: [
+                chart.guide_width,
+                chart.axis_width,
+                chart.outline_width,
+                chart.line_width,
+                chart.strong_width,
+            ],
             highlight: kit.ext::<GraphTokens>().highlight,
             black: kit.c.black,
             white: kit.c.white,
@@ -75,7 +82,7 @@ impl<P: Fn([f32; 2]) -> [f32; 2]> Inks<P> {
     fn pen(&self, stroke: Stroke) -> Pen {
         Pen {
             color: self.color(stroke.tone),
-            width: WIDTHS[stroke.weight as usize] * self.scale,
+            width: self.widths[stroke.weight as usize] * self.scale,
             dash: stroke.dash,
         }
     }
@@ -118,7 +125,7 @@ impl<P: Fn([f32; 2]) -> [f32; 2]> Inks<P> {
                 let (points, pen) = (self.places(points), self.pen(*stroke));
                 out.push(Drawn::Line(points, pen, stroke.tips, self.ground));
             }
-            Mark::Shape { points, paint } => {
+            Mark::Outline { points, paint } => {
                 self.closed(std::slice::from_ref(points), *paint, out);
             }
             Mark::Region { rings, paint } => self.closed(rings, *paint, out),
@@ -186,7 +193,7 @@ impl<P: Fn([f32; 2]) -> [f32; 2]> Inks<P> {
         let below = drawing.marks()[..at].iter().rev().find_map(|mark| {
             let (area, paint) = match mark {
                 Mark::Box { rect, paint, .. } => (Area::Rect(*rect), paint),
-                Mark::Shape { points, paint } => (Area::Region(vec![points.clone()]), paint),
+                Mark::Outline { points, paint } => (Area::Region(vec![points.clone()]), paint),
                 Mark::Region { rings, paint } => (Area::Region(rings.clone()), paint),
                 _ => return None,
             };
@@ -208,5 +215,3 @@ impl<P: Fn([f32; 2]) -> [f32; 2]> Inks<P> {
             .unwrap_or(toward)
     }
 }
-
-const _: () = assert!(Weight::Strong as usize + 1 == WIDTHS.len());

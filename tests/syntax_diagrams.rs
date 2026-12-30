@@ -1,5 +1,4 @@
-//! Headless tests of the gallery's page `syntax-diagrams`. They write their pictures to
-//! `target/gallery/syntax-diagrams/`.
+//! Headless tests of the gallery's page `syntax-diagrams`; `drawing_pages.rs` draws its pictures.
 
 // Helpers of a test are test code too.
 #![allow(clippy::unwrap_used, clippy::disallowed_methods)]
@@ -8,23 +7,17 @@
 #[path = "../examples/gallery/app.rs"]
 mod app;
 
-use std::path::PathBuf;
-
-use app::{Appearance, Gallery, Page};
-use rune::render::cpu_boot::{CpuPainter, Scene, Target, attach_text};
+use app::{Gallery, Page};
+use rune::render::cpu_boot::attach_text;
 use rune::{Env, Key, KeyEvent, Mods, Runtime};
 
-const WIDE: (u32, u32) = (1_200, 800);
-const NARROW: (u32, u32) = (360, 780);
+const WIDE: [f32; 2] = [1_200.0, 800.0];
+const NARROW: [f32; 2] = [360.0, 780.0];
 
-fn open(dark: bool, pixels: (u32, u32)) -> Runtime<Gallery> {
+fn open([width, height]: [f32; 2]) -> Runtime<Gallery> {
     let mut gallery = Gallery::new();
-    if dark {
-        gallery.set_appearance(Appearance::Dark);
-    }
     gallery.set_page(Page::from_id("syntax-diagrams").unwrap());
-    let size = (pixels.0 as f32, pixels.1 as f32);
-    let mut rt = Runtime::new(gallery, app::view, size, Env::new(dark, 1.0));
+    let mut rt = Runtime::new(gallery, app::view, (width, height), Env::new(false, 1.0));
     rt.set_srgb_blend(true);
     attach_text(&mut rt.text.atlas);
     settle(&mut rt);
@@ -57,56 +50,17 @@ fn tree(rt: &Runtime<Gallery>) -> String {
     rt.accessibility_json().to_string()
 }
 
-fn picture(rt: &mut Runtime<Gallery>, size: (u32, u32), name: &str) {
-    let mut painter = CpuPainter::new(2);
-    let _ = painter.fill_masks(&mut rt.text.atlas);
-    let clear = rt.clear_color();
-    let scene = Scene::new(&rt.instances, &rt.text.atlas, &rt.images, size, clear)
-        .srgb_blend(true)
-        .fade_stops(rt.fade_stops())
-        .spatial_nodes(rt.spatial_nodes());
-    let mut pixels = vec![0_u8; (size.0 * size.1 * 4) as usize];
-    let _ = painter.paint(&scene, &mut Target::new(&mut pixels, size.0, size.1));
-    for pixel in pixels.as_chunks_mut::<4>().0 {
-        pixel.swap(0, 2);
-    }
-    let png = rune::image::encode_png_rgba8(size.0, size.1, &pixels).unwrap();
-    let folder = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("target/gallery/syntax-diagrams");
-    std::fs::create_dir_all(&folder).unwrap();
-    std::fs::write(folder.join(format!("{name}.png")), png).unwrap();
-}
-
-#[test]
-fn every_language_is_drawn_light_dark_and_narrow() {
-    for (name, dark, size) in [
-        ("light", false, WIDE),
-        ("dark", true, WIDE),
-        ("narrow", false, NARROW),
-        ("narrow-dark", true, NARROW),
-    ] {
-        let mut rt = open(dark, size);
-        for (at, (language, rules)) in [("number", 3), ("data", 7), ("search", 5)].iter().enumerate()
-        {
-            if at > 0 {
-                click(&mut rt, &format!("syntax/language/{at}"));
-            }
-            assert_eq!(said(&rt, "syntax/summary"), format!("{rules} rules"));
-            picture(&mut rt, size, &format!("{language}-{name}"));
-        }
-    }
-}
-
 #[test]
 fn a_box_leads_to_its_rule() {
-    let mut rt = open(false, WIDE);
+    let mut rt = open(WIDE);
     // The third box of the first rule is `digit`, the second one a point.
-    click(&mut rt, "syntax/part/0.2");
-    assert!(said(&rt, "syntax/summary").starts_with("digit: digit = "));
+    click(&mut rt, "syntax-diagrams/part/0.2");
+    assert!(said(&rt, "syntax-diagrams/summary").starts_with("digit: digit = "));
     press(&mut rt, Key::Enter);
     assert_eq!(said(&rt, "syntax/said"), "Went to: digit");
-    click(&mut rt, "syntax/part/0.1");
+    click(&mut rt, "syntax-diagrams/part/0.1");
     assert_eq!(
-        said(&rt, "syntax/summary"),
+        said(&rt, "syntax-diagrams/summary"),
         "\".\": exactly these letters"
     );
     assert!(tree(&rt).contains("unsigned integer: unsigned integer = digit, { digit }"));
@@ -114,16 +68,43 @@ fn a_box_leads_to_its_rule() {
 
 #[test]
 fn a_mistake_is_told_with_its_place_and_keeps_the_drawing() {
-    let mut rt = open(false, WIDE);
+    let mut rt = open(WIDE);
     let field = "syntax/text";
     click(&mut rt, field);
-    for c in "a = (b ; ".chars() {
-        press(&mut rt, Key::Text(c.to_string()));
-    }
+    press(&mut rt, Key::Text("a = (b ;".into()));
     let told = tree(&rt);
     assert!(
         told.contains("Nothing closes what begins at line"),
         "{told}"
     );
-    assert_eq!(said(&rt, "syntax/summary"), "3 rules");
+    assert_eq!(said(&rt, "syntax-diagrams/summary"), "Rules: 3");
+}
+
+/// `SYD-023`: on a phone each diagram fits into the width of its pane, at a size that can be read.
+#[test]
+fn syd_023_long_rules_fit_into_a_narrow_pane() {
+    let mut rt = open(NARROW);
+    for (at, key) in ["syntax-diagrams", "syntax-data", "syntax-search"]
+        .iter()
+        .enumerate()
+    {
+        if at > 0 {
+            click(&mut rt, &format!("syntax/pick/{at}"));
+            click(&mut rt, &format!("syntax/pick/{at}"));
+        }
+        let ([left, _, width, _], ..) = rt.presented(&format!("{key}/pane")).unwrap();
+        let mut seen = 0;
+        for rule in 0..7 {
+            for item in 0..20 {
+                let part = rt.presented(&format!("{key}/part/{rule}.{item}"));
+                let Some(([x, _, w, h], ..)) = part else {
+                    continue;
+                };
+                assert!(x >= left && x + w <= left + width, "{key} {rule}.{item}");
+                assert!(h > 27.0, "{key}: a box is only {h} high");
+                seen += 1;
+            }
+        }
+        assert!(seen > 3, "{key}: {seen} boxes in view");
+    }
 }

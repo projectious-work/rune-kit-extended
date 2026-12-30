@@ -2,7 +2,11 @@
 
 use std::collections::BTreeSet;
 
+use super::super::MOST_SYNTAX_LETTERS;
 use super::Fault;
+
+/// The most bytes of a range of letters in brackets, with these.
+const MOST_RANGE: usize = MOST_SYNTAX_LETTERS * 4;
 
 /// What a sign of the text is.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -229,7 +233,9 @@ impl<'a> Lexer<'a> {
 
     /// A bracket opens a part that may be left out, or a range of letters such as `[a-z]`.
     fn bracket(&mut self, rest: &'a str) -> Result<Option<Kind>, Fault> {
-        let line = rest.lines().next().unwrap_or_default();
+        // Farther away it closes no range. Many open brackets must not each search a long text.
+        let near = rest.floor_char_boundary(MOST_RANGE);
+        let line = rest[..near].lines().next().unwrap_or_default();
         // A range can hold `]` only as a code, and `^` in front turns it around.
         let Some(inner) = line.find(']').map(|end| &line[1..end]) else {
             return Ok(Some(Kind::Open('[')));

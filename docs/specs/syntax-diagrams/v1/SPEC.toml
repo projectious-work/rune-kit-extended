@@ -2,7 +2,7 @@ slug = "syntax-diagrams"
 kind = "feature"
 version = 1
 status = "draft"
-basis = ["rune-kit-extended-architecture@v7"]
+basis = ["rune-kit-extended-architecture@v7", "drawings@v1"]
 roadmap = ["F-135"]
 
 [answers]
@@ -25,8 +25,8 @@ costs = false
 [[view]]
 kind = "screen"
 title = "The rules of a number"
-caption = "The text at the left makes the diagrams at the right while somebody types."
-alt = "A text field with three rules beside three diagrams. Boxes with round ends hold letters, square ones the names of other rules, and tracks with arrows lead around what can be left out and back to what is repeated."
+caption = "The text at the right makes the diagrams at the left while somebody types."
+alt = "Three diagrams beside a text field with their three rules. Boxes with round ends hold letters, square ones the names of other rules, and tracks with arrows lead around what can be left out and back to what is repeated."
 file = "design/page.png"
 
 [[view]]

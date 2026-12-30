@@ -19,8 +19,8 @@ pub use text::{GrammarError, GrammarSpot};
 /// The most rules of a [`Grammar`].
 pub const MOST_SYNTAX_RULES: usize = 1_000;
 
-/// The most parts of all rules of a [`Grammar`] together.
-pub const MOST_SYNTAX_PARTS: usize = 20_000;
+/// The most parts of all rules of a [`Grammar`] together. A drawing has room for all their marks.
+pub const MOST_SYNTAX_PARTS: usize = 7_000;
 
 /// The most parts of a rule within each other.
 pub const MOST_SYNTAX_DEPTH: usize = 64;

@@ -1,0 +1,36 @@
+//! The stories of the drawings in the style of textbooks. Each kind adds its own.
+
+use super::Story;
+use crate::view::graph::drawing_samples::{automaton, petri, syntax};
+
+pub(super) fn stories() -> Vec<Story> {
+    let story = |id, variant, build| Story {
+        id,
+        component: "DrawingView",
+        variant,
+        states: &[],
+        feature: "drawings",
+        fixture: "fixed data",
+        seed: 0,
+        controls: &["+", "-", "0", "1", "Arrows", "Enter", "Escape"],
+        expected: &[],
+        build,
+    };
+    vec![
+        Story {
+            states: &["state active", "part selected"],
+            expected: &[("list-box", "q₂: accepting; a leads to q₀")],
+            ..story("graph.drawing.automaton", "automaton", automaton)
+        },
+        Story {
+            states: &["transition can fire", "transition cannot fire"],
+            expected: &[("list-box", "Places: 3, transitions: 2, tokens: 3")],
+            ..story("graph.drawing.petri", "petri", petri)
+        },
+        Story {
+            states: &["track around", "track back", "further rows"],
+            expected: &[("list-box", "Rules: 2")],
+            ..story("graph.drawing.syntax", "syntax", syntax)
+        },
+    ]
+}

@@ -15,6 +15,8 @@ mod diagram;
 mod dots;
 #[cfg(feature = "drawings")]
 mod drawing;
+#[cfg(all(feature = "stories", feature = "drawings"))]
+pub(in crate::view) mod drawing_samples;
 #[cfg(feature = "node-editor")]
 mod editor;
 #[cfg(feature = "export")]

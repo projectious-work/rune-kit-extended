@@ -8,6 +8,53 @@ use super::{Grammar, Syntax, SyntaxRule};
 /// any length. It ends here.
 const MOST_WRITTEN: usize = 1_000_000;
 
+/// A text that takes no more after so many bytes.
+struct Text {
+    text: String,
+    most: usize,
+}
+
+impl Text {
+    fn new(most: usize) -> Text {
+        Text {
+            text: String::new(),
+            most,
+        }
+    }
+
+    fn is_full(&self) -> bool {
+        self.text.len() > self.most
+    }
+
+    fn push_str(&mut self, more: &str) {
+        if !self.is_full() {
+            self.text.push_str(more);
+        }
+    }
+}
+
+/// The begin of a rule in one line, with at most so many letters.
+pub(super) fn begin(rule: &SyntaxRule, letters: usize) -> String {
+    // A letter has up to four bytes.
+    let mut out = Text::new(letters * 4);
+    left(&mut out, rule.name());
+    write(&mut out, rule.body(), Within::Choice);
+    match out.text.char_indices().nth(letters) {
+        Some((end, _)) => format!("{}…", &out.text[..end]),
+        None => out.text,
+    }
+}
+
+/// The left side of a rule.
+fn left(out: &mut Text, name: &str) {
+    if plain(name) {
+        out.push_str(name);
+    } else {
+        around(out, "<", name, ">");
+    }
+    out.push_str(" = ");
+}
+
 /// How tight a part must hold together where it stands.
 #[derive(Clone, Copy, PartialEq, PartialOrd)]
 enum Within {
@@ -16,8 +63,8 @@ enum Within {
     Factor,
 }
 
-fn write(out: &mut String, part: &Syntax, within: Within) {
-    if out.len() > MOST_WRITTEN {
+fn write(out: &mut Text, part: &Syntax, within: Within) {
+    if out.is_full() {
         return;
     }
     match part {
@@ -62,7 +109,7 @@ fn write(out: &mut String, part: &Syntax, within: Within) {
 }
 
 /// Any number of `body`, each after `between`.
-fn braces(out: &mut String, body: &Syntax, between: Option<&Syntax>) {
+fn braces(out: &mut Text, body: &Syntax, between: Option<&Syntax>) {
     out.push_str("{ ");
     if let Some(between) = between {
         write(out, between, Within::Sequence);
@@ -74,7 +121,7 @@ fn braces(out: &mut String, body: &Syntax, between: Option<&Syntax>) {
     out.push_str(" }");
 }
 
-fn group(out: &mut String, needed: bool, inner: impl FnOnce(&mut String)) {
+fn group(out: &mut Text, needed: bool, inner: impl FnOnce(&mut Text)) {
     if needed {
         out.push_str("( ");
     }
@@ -84,8 +131,11 @@ fn group(out: &mut String, needed: bool, inner: impl FnOnce(&mut String)) {
     }
 }
 
-fn join(out: &mut String, parts: &[Syntax], sign: &str, within: Within) {
+fn join(out: &mut Text, parts: &[Syntax], sign: &str, within: Within) {
     for (at, part) in parts.iter().enumerate() {
+        if out.is_full() {
+            return;
+        }
         if at > 0 {
             out.push_str(sign);
         }
@@ -93,14 +143,14 @@ fn join(out: &mut String, parts: &[Syntax], sign: &str, within: Within) {
     }
 }
 
-fn around(out: &mut String, before: &str, text: &str, after: &str) {
+fn around(out: &mut Text, before: &str, text: &str, after: &str) {
     out.push_str(before);
     out.push_str(text);
     out.push_str(after);
 }
 
 /// Letters in quotes. EBNF cannot write both kinds of quotes in one, so such letters are put together.
-fn literal(out: &mut String, text: &str) {
+fn literal(out: &mut Text, text: &str) {
     if !text.contains('"') {
         return around(out, "\"", text, "\"");
     }
@@ -133,19 +183,19 @@ fn plain(name: &str) -> bool {
 
 impl fmt::Display for Syntax {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let mut out = String::new();
+        let mut out = Text::new(MOST_WRITTEN);
         write(&mut out, self, Within::Choice);
-        f.write_str(&out)
+        f.write_str(&out.text)
     }
 }
 
 impl fmt::Display for SyntaxRule {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        if plain(self.name()) {
-            write!(f, "{} = {} ;", self.name(), self.body())
-        } else {
-            write!(f, "<{}> = {} ;", self.name(), self.body())
-        }
+        let mut out = Text::new(MOST_WRITTEN);
+        left(&mut out, self.name());
+        write(&mut out, self.body(), Within::Choice);
+        out.text.push_str(" ;");
+        f.write_str(&out.text)
     }
 }
 

@@ -70,6 +70,8 @@ pub(super) fn stories() -> Vec<Story> {
     let mut all = own();
     #[cfg(feature = "node-editor")]
     all.extend(super::graphs::stories());
+    #[cfg(feature = "drawings")]
+    all.extend(super::drawings::stories());
     all
 }
 

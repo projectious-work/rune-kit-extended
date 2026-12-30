@@ -214,7 +214,8 @@ impl<'a> Reader<'a> {
         let whole = rest.first()?.first || before.is_none_or(|s| s.kind == Kind::End);
         let most = if whole { usize::MAX } else { 1 };
         let words = rest.iter().take(most);
-        let words = words.take_while(|s| matches!(s.kind, Kind::Name(_)));
+        let words = words.enumerate();
+        let words = words.take_while(|(at, s)| s.name().is_some() && (*at == 0 || !s.first));
         let count = words.count();
         let next = rest.get(count).map(|s| &s.kind);
         (count > 0 && matches!(next, Some(Kind::Define { .. }))).then_some(count)
@@ -318,7 +319,7 @@ impl<'a> Reader<'a> {
     /// One part without the signs after it.
     fn single(&mut self, depth: usize) -> Result<Syntax, Fault> {
         self.parts += 1;
-        if self.parts > MOST_SYNTAX_PARTS / 2 {
+        if self.parts > MOST_SYNTAX_PARTS {
             return Err(Fault::TooLarge);
         }
         let from = self.here();

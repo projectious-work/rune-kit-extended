@@ -3,7 +3,8 @@
 //! The main track runs to the right. What can be left out has a track above it, what is repeated one
 //! below it that runs back, and of several ways the middle one stays on the main track.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::cell::RefCell;
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use super::{Grammar, Syntax};
 
@@ -473,6 +474,21 @@ fn join(tracks: Vec<SyntaxTrack>) -> Vec<SyntaxTrack> {
 
 /// Places all rules, one below the other.
 pub(super) fn places(grammar: &Grammar, room: Option<f64>, measure: Measure<'_>) -> SyntaxPlaces {
+    // Rules use the same words again and again, and each is asked for on several levels.
+    let known = RefCell::new(HashMap::<SyntaxBoxKind, HashMap<String, f64>>::new());
+    let measure = |text: &str, kind| {
+        let width = known.borrow().get(&kind).and_then(|k| k.get(text)).copied();
+        width.unwrap_or_else(|| {
+            let width = measure(text, kind);
+            let mut known = known.borrow_mut();
+            known
+                .entry(kind)
+                .or_default()
+                .insert(text.to_owned(), width);
+            width
+        })
+    };
+    let measure: Measure<'_> = &measure;
     let mut places = SyntaxPlaces::default();
     let mut top = 0.0;
     let room = room.map_or(f64::INFINITY, |r| f64::max(r, 0.0) - 2.0 * LEAD);

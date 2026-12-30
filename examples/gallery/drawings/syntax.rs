@@ -1,20 +1,17 @@
-//! The page `syntax-diagrams`: rules as text and as diagrams, for three small languages.
+//! The page `syntax-diagrams`: the rules of three small languages as text and as railroads.
 
-use rune::{El, TextEdit, Tx, col};
-use rune_kit::{Kit, TextArea};
+use rune::TextEdit;
+use rune_kit_extended::model::base::Id;
 use rune_kit_extended::model::drawing::{Grammar, GrammarError, SyntaxDiagram};
-use rune_kit_extended::view::graph::{DrawingEvent, DrawingState, DrawingView};
+use rune_kit_extended::view::graph::DrawingState;
 
-use super::super::{Gallery, export, layout, phone, space};
-use super::choice;
+use super::{Sample, Shelf, Source};
 
-/// The width of the column with the text of the rules.
-const TEXT: f32 = 360.0;
-
-/// Name and rules of each example. The first one is after the tutorial in the manual of PGF/TikZ.
-const LANGUAGES: [(&str, &str); 3] = [
+/// Name, key and rules of each example. The first one is after the tutorial in the manual of PGF/TikZ.
+const LANGUAGES: [(&str, &str, &str); 3] = [
     (
         "Number",
+        "syntax-diagrams",
         "unsigned number =
   unsigned integer,
   [ \".\", digit, { digit } ],
@@ -28,6 +25,7 @@ digit = ? 0 to 9 ? ;
     ),
     (
         "Data",
+        "syntax-data",
         "value ::= object | array | string
   | number | 'true' | 'false' | 'null'
 
@@ -46,6 +44,7 @@ hex ::= [0-9a-fA-F]
     ),
     (
         "Search",
+        "syntax-search",
         "query = term, { [ \"and\" | \"or\" ], term } ;
 
 term = [ \"not\" ],
@@ -62,71 +61,95 @@ date = 4 * digit, \"-\", 2 * digit,
     ),
 ];
 
-/// The state of the page.
-pub struct Languages {
-    state: DrawingState,
-    /// The rules, to find where a selected box leads.
-    diagram: SyntaxDiagram,
-    chosen: usize,
+/// The rules of one example.
+struct Language {
     text: TextEdit,
-    wrong: Option<String>,
-    said: String,
+    /// The rules as last read, to find where a selected box leads.
+    diagram: SyntaxDiagram,
+    mistake: Option<String>,
 }
 
-impl Languages {
-    /// The rules of a number.
-    pub fn new() -> Option<Languages> {
-        let text = LANGUAGES[0].1;
+struct Languages {
+    samples: Vec<Sample>,
+    languages: Vec<Language>,
+}
+
+/// The drawings of the page.
+pub(super) fn shelf() -> Option<Box<dyn Shelf>> {
+    let (mut samples, mut languages) = (Vec::new(), Vec::new());
+    for (name, key, text) in LANGUAGES {
         let diagram = SyntaxDiagram::new(Grammar::parse(text).ok()?);
-        Some(Languages {
-            state: DrawingState::new("syntax", diagram.clone()),
-            diagram,
-            chosen: 0,
+        samples.push(Sample::new(name, DrawingState::new(key, diagram.clone())));
+        languages.push(Language {
             text: TextEdit::new(text),
-            wrong: None,
-            said: "Enter or a double press on a square box leads to its rule.".into(),
+            diagram,
+            mistake: None,
+        });
+    }
+    Some(Box::new(Languages { samples, languages }))
+}
+
+impl Shelf for Languages {
+    fn samples(&self) -> &[Sample] {
+        &self.samples
+    }
+
+    fn samples_mut(&mut self) -> &mut [Sample] {
+        &mut self.samples
+    }
+
+    /// Leads from a square box to the rule that it names.
+    fn activated(&mut self, shown: usize, part: &str) -> Option<String> {
+        let diagram = &self.languages[shown].diagram;
+        let rule = diagram.rule_at(&Id::new(part))?;
+        Some(match diagram.part_of(rule) {
+            Some(name) => {
+                self.samples[shown].state.select(Some(&name));
+                format!("Went to: {rule}")
+            }
+            None => format!("Without a rule: {rule}"),
         })
     }
 
-    fn choose(&mut self, at: usize) {
-        self.chosen = at.min(LANGUAGES.len() - 1);
-        self.text = TextEdit::new(LANGUAGES[self.chosen].1);
-        self.draw();
-        self.state.select(None);
-        self.state.show_all();
+    fn named(&self, shown: usize, part: &str) -> String {
+        let rule = self.languages[shown].diagram.rule_at(&Id::new(part));
+        rule.unwrap_or("letters").to_owned()
     }
 
-    /// Draws what the field holds. A text with a mistake leaves the last drawing.
-    fn draw(&mut self) {
-        match Grammar::parse(&self.text.text) {
+    fn source(&self, shown: usize) -> Option<Source<'_>> {
+        let language = &self.languages[shown];
+        Some(Source {
+            label: "Rules in EBNF",
+            text: &language.text,
+            mistake: language.mistake.as_deref(),
+        })
+    }
+
+    fn source_mut(&mut self, shown: usize) -> Option<&mut TextEdit> {
+        Some(&mut self.languages[shown].text)
+    }
+
+    /// A text with a mistake leaves the last drawing.
+    fn typed(&mut self, shown: usize) -> Option<String> {
+        let language = &mut self.languages[shown];
+        match Grammar::parse(&language.text.text) {
             Ok(grammar) => {
-                let missing = grammar.unknown();
-                self.said = if missing.is_empty() {
+                let missing = grammar.unknown().join(", ");
+                language.diagram = SyntaxDiagram::new(grammar);
+                language.mistake = None;
+                let picture = language.diagram.clone();
+                self.samples[shown].state.set_picture(picture);
+                Some(if missing.is_empty() {
                     "Every name has a rule.".into()
                 } else {
-                    format!("Without a rule: {}", missing.join(", "))
-                };
-                self.diagram = SyntaxDiagram::new(grammar);
-                self.state.set_picture(self.diagram.clone());
-                self.wrong = None;
+                    format!("Without a rule: {missing}")
+                })
             }
-            Err(error) => self.wrong = Some(told(&error)),
+            Err(error) => {
+                language.mistake = Some(told(&error));
+                None
+            }
         }
-    }
-
-    fn event(&mut self, event: &DrawingEvent) {
-        let DrawingEvent::Activated(id) = event else {
-            return;
-        };
-        let Some(rule) = self.diagram.rule_at(id) else {
-            return;
-        };
-        self.said = if let Some(part) = self.diagram.part_of(rule) {
-            self.state.select(Some(&part));
-            format!("Went to: {rule}")
-        } else {
-            format!("Without a rule: {rule}")
-        };
     }
 }
 
@@ -138,69 +161,4 @@ fn told(error: &GrammarError) -> String {
         GrammarError::Unclosed { at } => format!("Nothing closes what begins at {at}."),
         other => format!("This cannot be drawn: {other}."),
     }
-}
-
-fn own(g: &Gallery) -> &Languages {
-    g.drawings
-        .syntax
-        .as_ref()
-        .unwrap_or_else(|| unreachable!())
-}
-
-fn own_mut(g: &mut Gallery) -> &mut Languages {
-    g.drawings
-        .syntax
-        .as_mut()
-        .unwrap_or_else(|| unreachable!())
-}
-
-/// The page.
-pub fn page(state: &Gallery, k: &Kit) -> Option<El> {
-    let page = state.drawings.syntax.as_ref()?;
-    let view = DrawingView::new(
-        "Syntax diagrams",
-        |g| &own(g).state,
-        |g| &mut own_mut(g).state,
-    )
-    .on_event(|g: &mut Gallery, event, _| own_mut(g).event(&event))
-    .build_in(state, k, &mut state.layers.borrow_mut());
-    let view = export::on(state, k, "syntax", |g| &own(g).state, view);
-    let names = LANGUAGES.map(|(name, _)| name);
-    let languages = choice(
-        k,
-        "syntax/language",
-        ("Language", 90.0),
-        &names,
-        page.chosen,
-        |g, at| own_mut(g).choose(at),
-    );
-    let field = TextArea::new(&page.text)
-        .label("Rules in EBNF")
-        .width(None)
-        .rows(18)
-        .return_inserts_newline(true)
-        .on_edit(|g: &mut Gallery| &mut own_mut(g).text)
-        .on_change(|g: &mut Gallery, _: &mut Tx| own_mut(g).draw());
-    let field = match &page.wrong {
-        Some(wrong) => field.invalid(true).description(wrong.clone()),
-        None => field,
-    };
-    let text = col()
-        .w(TEXT)
-        .min_h(0.0)
-        .padding(space::ring(k))
-        .child(field.build(k).self_stretch().key("syntax/text"));
-    let said = layout::status(k, "syntax/said", &page.said);
-    let controls = layout::controls(k, [languages]);
-    let work = layout::beside(k, "Text of the rules", layout::panel(k, view), Some(text));
-    let body = col()
-        .w_full()
-        .grow(1.0)
-        .min_h(0.0)
-        .gap(space::of(k).group);
-    Some(if phone::compact(k).on {
-        body.child(controls).child(work).child(said)
-    } else {
-        body.child(controls.child(said)).child(work)
-    })
 }

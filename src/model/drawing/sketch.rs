@@ -324,7 +324,7 @@ pub enum Mark {
         stroke: Stroke,
     },
     /// A closed shape.
-    Shape {
+    Outline {
         /// Its corners in order.
         points: Vec<[f32; 2]>,
         /// Its look.
@@ -631,7 +631,7 @@ impl<'a> Sketch<'a> {
         let points = points.into();
         if points.len() > 2 {
             let places = points.clone();
-            self.put(Mark::Shape { points, paint }, &places);
+            self.put(Mark::Outline { points, paint }, &places);
         }
     }
 
@@ -715,7 +715,7 @@ impl<'a> Sketch<'a> {
         let mut bounds: Option<[f32; 4]> = None;
         for mark in &self.marks {
             let [x, y, w, h] = match mark {
-                Mark::Line { points, .. } | Mark::Shape { points, .. } => around(points),
+                Mark::Line { points, .. } | Mark::Outline { points, .. } => around(points),
                 Mark::Region { rings, .. } => around(rings.iter().flatten()),
                 Mark::Box { rect, .. } | Mark::Text { rect, .. } => *rect,
             };
@@ -734,7 +734,7 @@ impl<'a> Sketch<'a> {
         let slide = |r: &mut [f32; 4]| *r = [r[0] - x0, r[1] - y0, r[2], r[3]];
         for mark in &mut self.marks {
             match mark {
-                Mark::Line { points, .. } | Mark::Shape { points, .. } => {
+                Mark::Line { points, .. } | Mark::Outline { points, .. } => {
                     points.iter_mut().for_each(shift);
                 }
                 Mark::Region { rings, .. } => rings.iter_mut().flatten().for_each(shift),

@@ -407,6 +407,53 @@ fn a_choice_that_may_be_left_out_keeps_its_free_track_in_the_middle() {
     assert!(near(begin - plus, minus - begin) && plus < begin);
 }
 
+/// Texts that make much work are refused or drawn soon. The work is counted, not timed.
+#[test]
+fn many_brackets_and_long_rules_make_little_work() {
+    for open in ["[a ", "[a-", "a\n", "a ", "[[", "<a> ", "\"a\" "] {
+        let text = format!("a = {}", open.repeat(MOST_GRAMMAR_BYTES / open.len() - 2));
+        assert!(Grammar::parse(&text).is_err(), "{open}");
+    }
+    let half = MOST_SYNTAX_PARTS / 2 - 10;
+    let rules = vec![
+        SyntaxRule::new("a", Syntax::Sequence(vec![lit("x"); half])),
+        SyntaxRule::new("b", Syntax::Sequence(vec![rule("a"); half])),
+    ];
+    let drawing = drawn(&SyntaxDiagram::new(Grammar::new(rules).unwrap()));
+    let told = drawing.parts().iter().map(|p| p.detail.chars().count());
+    assert_eq!(told.max(), Some(301));
+    // Each word is measured once, however deep it stands.
+    let deep = (0..20).fold(lit("x"), |part, _| {
+        Syntax::Sequence(vec![part.repeated_with(lit(",")), rule("a")])
+    });
+    let asked = std::cell::Cell::new(0);
+    let grammar = Grammar::new(vec![SyntaxRule::new("a", deep)]).unwrap();
+    let _ = grammar.places(Some(300.0), |text, kind| {
+        asked.set(asked.get() + 1);
+        letters(text, kind)
+    });
+    assert_eq!(asked.get(), 3);
+}
+
+#[test]
+fn the_largest_grammars_are_drawn_whole() {
+    let many = MOST_SYNTAX_PARTS - 1;
+    let of = |part: Syntax, count: usize| vec![part; count];
+    for body in [
+        Syntax::Choice(of(lit("x"), many)),
+        Syntax::Sequence(of(lit("x"), many)),
+        Syntax::Sequence(of(lit("x").optional(), many / 2)),
+        Syntax::Sequence(of(lit("x").repeated_with(lit(",")), many / 3)),
+        Syntax::Choice(of(rule("x").times(3), many / 2)),
+        Syntax::Choice(of(Syntax::Nothing, many)),
+    ] {
+        let grammar = Grammar::new(vec![SyntaxRule::new("a", body)]).unwrap();
+        for room in [300.0, 1e9] {
+            assert!(!drawn(&SyntaxDiagram::new(grammar.clone()).room(room)).is_cut());
+        }
+    }
+}
+
 fn drawn(diagram: &SyntaxDiagram) -> Drawing {
     let measure = |text: &str, _| [text.chars().count() as f32 * 7.0, 16.0];
     let number = |value: f64, _| format!("{value}");
@@ -438,7 +485,7 @@ fn each_box_and_each_name_is_a_part_that_tells_its_rule() {
     for odd in ["", "9", "0.99", "0.x", "x", "-1", "0.1.1"] {
         assert_eq!(diagram.rule_at(&Id::new(odd)), None, "{odd}");
     }
-    assert_eq!(drawing.summary(), "3 rules");
+    assert_eq!(drawing.summary(), "Rules: 3");
 }
 
 #[test]
@@ -446,7 +493,7 @@ fn boxes_differ_in_their_form_and_a_count_is_written() {
     let drawing = drawn(&SyntaxDiagram::new(parse("a = 'x', b, ? words ?, 3 * c;")));
     let kinds = drawing.marks().iter().filter_map(|mark| match mark {
         Mark::Box { radius, .. } => Some(*radius),
-        Mark::Shape { points, .. } => Some(points.len() as f32),
+        Mark::Outline { points, .. } => Some(points.len() as f32),
         _ => None,
     });
     assert_eq!(kinds.collect::<Vec<_>>(), [14.0, 2.0, 8.0, 2.0]);
@@ -482,5 +529,5 @@ fn a_name_without_a_rule_is_drawn_and_told() {
     assert_eq!(grammar.unknown(), ["b"]);
     let drawing = drawn(&SyntaxDiagram::new(grammar));
     assert_eq!(drawing.parts()[1].detail, "a rule that is not here");
-    assert_eq!(drawing.summary(), "one rule");
+    assert_eq!(drawing.summary(), "Rules: 1");
 }
