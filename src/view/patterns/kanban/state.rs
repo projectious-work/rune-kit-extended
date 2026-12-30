@@ -36,9 +36,17 @@ pub enum BoardEvent {
 /// A message that stays until dismissed or until the next move.
 #[derive(Clone, Debug)]
 pub(super) enum Notice {
-    Rejected { card: Id, reason: String },
+    Rejected {
+        card: Id,
+        reason: String,
+    },
     Locked(Id),
     Waiting(Id),
+    /// The card stays, because this column takes none.
+    Closed {
+        card: Id,
+        column: Id,
+    },
     Changed,
 }
 
@@ -51,6 +59,9 @@ pub(super) struct Held {
     /// The lane that it was in then.
     pub(super) lane: Option<Id>,
     pub(super) to: Place,
+    /// The closed column that the pointer is over. A drop there leaves the card where it is, which
+    /// `to` says meanwhile.
+    pub(super) barred: Option<Id>,
 }
 
 /// A press on a card that may become a drag.
@@ -58,6 +69,9 @@ pub(super) struct Held {
 pub(super) struct Grab {
     pub(super) card: Id,
     pub(super) press: [f32; 2],
+    /// Where the pointer is now, and where it took the card, from the corner of the card.
+    pub(super) at: [f32; 2],
+    pub(super) grip: [f32; 2],
     pub(super) moved: bool,
 }
 
@@ -185,6 +199,19 @@ impl BoardState {
             from: self.board.place_of(&held.card)?,
             to: held.to.clone(),
         })
+    }
+
+    /// The column and the row in front of which there is room for the card that the pointer holds.
+    /// None over a closed column, where the card is already and on a board with lanes, whose rows
+    /// go through all columns.
+    pub(super) fn room(&self) -> Option<(usize, usize)> {
+        let held = self.held.as_ref()?;
+        let dragged = self.grab.as_ref().is_some_and(|grab| grab.moved);
+        let stays = self.board.place_of(&held.card).as_ref() == Some(&held.to);
+        if !dragged || stays || !self.board.lanes().is_empty() {
+            return None;
+        }
+        Some((self.board.cell_of(&held.to)?, self.board.row_of(&held.to)?))
     }
 
     /// The proposals that the host has not answered, the oldest first.

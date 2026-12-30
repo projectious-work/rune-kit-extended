@@ -20,7 +20,7 @@ use crate::view::tokens::{ChartTokens, PlanningTokens};
 use crate::view::tokens::{caption, measures, overline};
 
 /// The width of the columns of the dates, and the room for a level of the tree.
-const DATE: f32 = 84.0;
+const DATE: f32 = 88.0;
 /// The least width of the tree that has room for the dates.
 const DATED: f32 = 280.0;
 /// The height of one of the two lines of the calendar header.
@@ -216,10 +216,18 @@ pub(super) fn calendar_heads(state: &GanttState, kit: &Kit, frame: &Frame) -> El
     let space = measures(kit).space;
     let (minor, major) = state.zoom().units();
     let mut out = Vec::new();
+    let ink = kit.ext::<ChartTokens>().grid_line;
+    let width = measures(kit).shape.line;
+    // Both lines of units have edges where their units begin, in line with those of the axis.
+    let edge = |x: f32, top: f32| {
+        let line = el().w(width).h(LINE + space.hairline).fill(ink);
+        (x >= 0.0).then(|| line.absolute(x - width / 2.0, top))
+    };
     if let Some((from, to)) = frame.days() {
         let x = |day: Date| frame.x(day.day_number() * DAY_MS);
         let upper = ticks(major, from, to);
         for (i, &day) in upper.iter().enumerate() {
+            out.extend(edge(x(day), 0.0));
             // The first unit keeps its label at the edge until the next one pushes it out.
             let at = x(day).max(0.0);
             let next = upper.get(i + 1).map_or(f32::INFINITY, |&next| x(next));
@@ -235,6 +243,7 @@ pub(super) fn calendar_heads(state: &GanttState, kit: &Kit, frame: &Frame) -> El
         let lower = ticks_from(minor, from, to, first_day);
         for (i, &day) in lower.iter().enumerate() {
             let mut at = x(day);
+            out.extend(edge(at, LINE + space.hairline));
             // A wide column that began left of the axis keeps its name at the edge.
             let next = lower.get(i + 1).map_or(f32::INFINITY, |&next| x(next));
             if matches!(minor, Unit::Month | Unit::Quarter) && at < 0.0 && next >= MINOR {
@@ -296,8 +305,6 @@ fn tree_row<S: 'static>(
     let (title, date) = widths(tree);
     let layout = measures(kit);
     let space = layout.space;
-    let marks = state.critical_marks();
-    let critical = marks.is_some_and(|c| c.tasks.contains(task.id()));
     let indent = (plan.depth_of(at) as f32 * space.group).min(title / 2.0);
     let named = match link.outline.then(|| number(state, at)).flatten() {
         Some(number) => format!("{number}  {}", task.title()),
@@ -318,9 +325,6 @@ fn tree_row<S: 'static>(
         .child(name)
         .children(is_off(task, scheduled).then(|| {
             icon(&glyphs::CLOCK, layout.icon.small).color(kit.ext::<PlanningTokens>().conflict)
-        }))
-        .children(critical.then(|| {
-            icon(&glyphs::WARNING, layout.icon.small).color(kit.ext::<PlanningTokens>().conflict)
         }));
     let mut cells = vec![head];
     if let Some(width) = date {
@@ -331,7 +335,7 @@ fn tree_row<S: 'static>(
                 .items_center()
                 .px(space.control)
                 .a11y_hidden();
-            cells.push(cell.child(words(kit, value)));
+            cells.push(cell.child(words(kit, value).color(kit.c.text_muted)));
         }
     }
     let id = task.id().clone();
@@ -380,7 +384,15 @@ pub(super) fn tree<S: 'static>(
         }
         Some(line.absolute(0.0, frame.y(number)))
     });
-    let body = clip(el().w(tree).h_full().children(rows.collect::<Vec<_>>()));
+    // The lines below the rows go on where those of the axis end.
+    let width = measures(kit).shape.line;
+    let ink = kit.ext::<ChartTokens>().grid_line;
+    let lines = frame.rows(state.rows().len()).map(|number| {
+        let line = el().w(tree).h(width).fill(ink).a11y_hidden();
+        line.absolute(0.0, frame.y(number + 1) - width)
+    });
+    let shown: Vec<El> = rows.chain(lines).collect();
+    let body = clip(el().w(tree).h_full().children(shown));
     let link = link.clone();
     let within = link.fit.map(|_| state.key.clone());
     scroll_beside(

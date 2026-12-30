@@ -421,5 +421,5 @@ fn gnt074_the_finished_part_fills_the_pieces_in_order() {
     };
     assert_eq!(rects(PaintRole::Task), [[0.0, 20.0], [60.0, 40.0]]);
     // 30 of 60 points: the first piece is full, a quarter of the second one.
-    assert_eq!(rects(PaintRole::Open), [[71.0, 27.0]]);
+    assert_eq!(rects(PaintRole::Open), [[70.5, 28.5]]);
 }

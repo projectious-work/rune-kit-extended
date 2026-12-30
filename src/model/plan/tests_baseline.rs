@@ -98,7 +98,7 @@ fn gnt012_gnt013_gnt014_dates_match_by_identity_and_shifts_are_the_deviation() {
 }
 
 #[test]
-fn gnt050_planned_marks_lie_at_the_foot_of_their_rows() {
+fn gnt050_planned_marks_lie_right_below_the_bars() {
     let tasks = vec![
         Task::days(id(0), "a", march(2), march(6)),
         Task::milestone(id(1), "m", march(9)),
@@ -128,10 +128,8 @@ fn gnt050_planned_marks_lie_at_the_foot_of_their_rows() {
         panic!("{bar:?}");
     };
     assert_eq!((rect, role), ([10.0, 21.0, 20.0, 3.0], PaintRole::Baseline));
-    // Below the bar, which ends 4 points above the foot of its row.
-    assert!(rect[1] > 20.0);
     let &Primitive::Marker { at, .. } = diamond else {
         panic!("{diamond:?}");
     };
-    assert_eq!(at, [60.0, 45.0]);
+    assert_eq!(at, [60.0, 48.0]);
 }
