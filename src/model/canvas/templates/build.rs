@@ -3,7 +3,7 @@
 use crate::model::base::Id;
 use crate::model::canvas::{
     Attachment, CanvasColor, CanvasFont, Card, Element, Form, Hand, Hatch, Head, Hue, Look, Note,
-    Object, Outline, Table, TextAlign, Words,
+    Object, Outline, Table, TableAxis, TextAlign, Words,
 };
 
 /// The room between the frame and what is in it, and between things beside each other.
@@ -104,7 +104,16 @@ impl Sheet {
     ) {
         let wide = columns.iter().sum();
         let size = [wide, rows.len() as f32 * high];
-        let table = Table { columns, rows };
+        // A template is far below the limits.
+        let Ok(mut table) = Table::of_texts(rows) else {
+            return;
+        };
+        for (at, wide) in columns.into_iter().enumerate() {
+            table.set_size(TableAxis::Columns, at, wide);
+        }
+        for at in 0..table.count(TableAxis::Rows) {
+            table.set_size(TableAxis::Rows, at, high);
+        }
         self.object(Object::Table(table), [at[0], at[1], size[0], size[1]], None);
     }
 

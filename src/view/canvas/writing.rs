@@ -2,9 +2,12 @@
 
 use rune::{Family, TextEdit, TextStyle};
 
+use super::object::table_roomy;
 use super::state::CanvasState;
 use crate::model::base::Id;
-use crate::model::canvas::{Canvas, CanvasFont, Element, Form, TEXT, TextAlign, Words, fitted};
+use crate::model::canvas::{
+    Canvas, CanvasFont, Element, Form, Object, TEXT, TextAlign, Words, fitted,
+};
 use crate::view::render::written_size;
 
 /// The room between the edge of a shape and its label, in points of the drawing.
@@ -134,6 +137,16 @@ pub(super) fn roomy(element: &Element, fonts: &Fonts) -> Element {
             } else {
                 element.clone()
             }
+        }
+        Form::Object(object) => {
+            let mut out = element.clone();
+            if let Object::Table(table) = &**object
+                && let Some((table, [w, h])) = table_roomy(table, [w, h], fonts)
+            {
+                out.form = Form::Object(Box::new(Object::Table(table)));
+                out.area = [x, y, w, h];
+            }
+            out
         }
         _ => element.clone(),
     }

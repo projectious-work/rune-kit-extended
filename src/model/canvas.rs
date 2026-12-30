@@ -52,7 +52,10 @@ pub use rough::{Paint, Stroke, strokes};
 pub use shape::{Outline, OutlineGroup};
 pub use slides::{Deck, DeckChange, Slide};
 pub use snap::{Guide, Snapped, snap};
-pub use table::Table;
+pub use table::{
+    CellRange, Table, TableAxis, TableCell, cells_from_text, cells_to_text, notes_to_table,
+    table_to_notes,
+};
 pub use templates::{Template, TemplateWords};
 pub(crate) use way::united;
 pub use way::{Stop, StopKind, Way, reading_order};

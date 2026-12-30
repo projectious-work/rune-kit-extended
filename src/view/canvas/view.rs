@@ -335,6 +335,7 @@ impl<S: 'static> Link<S> {
                 }
             }),
             state_mut: Rc::new(move |s| &mut (state.get_mut)(s).inner),
+            show: Rc::new(move |s, area| (state.get_mut)(s).show_inside(area)),
             leave: Rc::new(move |s, tx| {
                 leave.act(s, tx, CanvasState::leave);
                 tx.focus(leave.stage(), true);
