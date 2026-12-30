@@ -3,12 +3,12 @@
 use std::collections::BTreeMap;
 use std::rc::Rc;
 
-use rune::{El, Icon, Tx, col, el, row};
+use rune::{El, Icon, Tx, col, el, row, text};
 use rune_kit::{Button, ButtonVariant, IconButton, IconButtonVariant, Kit, Menu, MenuItem};
 
 use crate::model::base::Id;
 use crate::view::messages::MobileMessages;
-use crate::view::tokens::measures;
+use crate::view::tokens::{caption, measures};
 
 /// Three points, for the button that opens what has no room.
 static MORE: Icon = Icon {
@@ -23,6 +23,8 @@ enum Kind {
     Action,
     Switch(bool),
     Menu(Vec<ToolChoice>),
+    /// Quiet text, such as a scale. It goes without a place in the menu.
+    Note,
 }
 
 /// One entry of the menu of a [`ToolItem`].
@@ -56,6 +58,8 @@ pub struct ToolItem {
     bare: bool,
     kind: Kind,
     keep: u8,
+    in_menu: bool,
+    shortcut: Option<String>,
     disabled: bool,
 }
 
@@ -68,6 +72,8 @@ impl ToolItem {
             bare: false,
             kind,
             keep: 0,
+            in_menu: false,
+            shortcut: None,
             disabled: false,
         }
     }
@@ -92,6 +98,12 @@ impl ToolItem {
         ToolItem::new(id, label, Kind::Menu(choices.into_iter().collect()))
     }
 
+    /// Quiet text that changes with what the buttons do, such as the scale of a drawing. Assistive
+    /// technology hears each change. Where it has no room it is left out.
+    pub fn note(id: Id, label: impl Into<String>) -> ToolItem {
+        ToolItem::new(id, label, Kind::Note)
+    }
+
     /// Shows an icon before the text.
     pub fn icon(mut self, icon: &'static Icon) -> ToolItem {
         self.icon = Some(icon);
@@ -109,6 +121,19 @@ impl ToolItem {
     /// into the menu first, and of equal ones the last.
     pub fn keep(mut self, rank: u8) -> ToolItem {
         self.keep = rank;
+        self
+    }
+
+    /// Puts the item into the menu even where the line has room for it.
+    pub fn in_menu(mut self) -> ToolItem {
+        self.in_menu = true;
+        self
+    }
+
+    /// Shows the keys that do the same, such as `M`, at the end of its line in the menu. The host
+    /// handles them.
+    pub fn shortcut(mut self, keys: impl Into<String>) -> ToolItem {
+        self.shortcut = Some(keys.into());
         self
     }
 
@@ -149,21 +174,50 @@ impl FoldedToolbarState {
         }
     }
 
+    /// The state as it is in a line of this width with items of these widths, for a story.
+    #[cfg(feature = "stories")]
+    pub(in crate::view) fn with_width<'a>(
+        mut self,
+        width: f32,
+        items: impl IntoIterator<Item = (&'a Id, &'a str, f32)>,
+    ) -> FoldedToolbarState {
+        self.width = Some(width);
+        let items = items.into_iter();
+        self.widths = items
+            .map(|(id, label, wide)| (id.clone(), (label.to_owned(), wide)))
+            .collect();
+        self
+    }
+
     /// Which of `items` stand in the line. An item whose width is not known yet is drawn once, so
     /// that it is.
     fn shown(&self, items: &[ToolItem], gap: f32, least: f32) -> Vec<bool> {
+        let all = || items.iter().map(|item| !item.in_menu).collect();
         let Some(width) = self.width else {
-            return vec![true; items.len()];
+            return all();
         };
         let known = |item: &ToolItem| {
             let known = self.widths.get(&item.id);
             known.filter(|(text, _)| *text == item.label).map(|k| k.1)
         };
-        let Some(widths) = items.iter().map(known).collect::<Option<Vec<f32>>>() else {
-            return vec![true; items.len()];
+        let line = || items.iter().filter(|item| !item.in_menu);
+        let Some(widths) = line().map(known).collect::<Option<Vec<f32>>>() else {
+            return all();
         };
-        let ranks: Vec<u8> = items.iter().map(|item| item.keep).collect();
-        fitting(&widths, &ranks, gap, width, self.more.max(least))
+        let ranks: Vec<u8> = line().map(|item| item.keep).collect();
+        let more = self.more.max(least);
+        // An item that always stands in the menu takes the room of its button from the line.
+        let taken = if items.iter().any(|item| item.in_menu) {
+            more + gap
+        } else {
+            0.0
+        };
+        let more = if taken > 0.0 { 0.0 } else { more };
+        let mut fits = fitting(&widths, &ranks, gap, width - taken, more).into_iter();
+        let shown = items
+            .iter()
+            .map(|item| !item.in_menu && fits.next().unwrap_or_default());
+        shown.collect()
     }
 }
 
@@ -180,7 +234,9 @@ fn fitting(widths: &[f32], ranks: &[u8], gap: f32, room: f32, more: f32) -> Vec<
     let mut order: Vec<usize> = (0..widths.len()).collect();
     order.sort_by_key(|&at| (ranks[at], std::cmp::Reverse(at)));
     for at in order {
-        if taken + more <= room {
+        // Without a button for more, nothing follows the gap of the last item.
+        let end = if more > 0.0 { more } else { -gap };
+        if taken + end <= room {
             break;
         }
         shown[at] = false;
@@ -204,6 +260,7 @@ pub struct FoldedToolbar<S> {
     get_mut: GetMut<S>,
     items: Vec<ToolItem>,
     choose: Choose<S>,
+    live: bool,
 }
 
 impl<S: 'static> FoldedToolbar<S> {
@@ -219,6 +276,7 @@ impl<S: 'static> FoldedToolbar<S> {
             get_mut: Rc::new(get_mut),
             items: Vec::new(),
             choose: Rc::new(|_, _, _| {}),
+            live: true,
         }
     }
 
@@ -236,13 +294,35 @@ impl<S: 'static> FoldedToolbar<S> {
 
     /// The line, which takes the width that its parent gives it. An open menu goes into `layer`.
     pub fn build(self, s: &S, kit: &Kit, layer: &mut Vec<El>) -> El {
-        let state = (self.get)(s);
+        let get = Rc::clone(&self.get);
+        self.build_of(get(s), kit, layer)
+    }
+
+    /// Takes no input and measures nothing: a picture of the line, for a story, which has no host.
+    /// It shows what fits into [`FoldedToolbarState::with_width`], or all.
+    #[cfg(feature = "stories")]
+    pub(in crate::view) fn still(mut self) -> FoldedToolbar<S> {
+        self.live = false;
+        self
+    }
+
+    /// Like [`FoldedToolbar::build`], of a state that the caller holds.
+    pub(in crate::view) fn build_of(
+        self,
+        state: &FoldedToolbarState,
+        kit: &Kit,
+        layer: &mut Vec<El>,
+    ) -> El {
         let layout = measures(kit);
         let gap = layout.space.related;
         let shown = state.shown(&self.items, gap, layout.size.row);
         let mut line = Vec::with_capacity(self.items.len() + 1);
         for (item, _) in self.items.iter().zip(&shown).filter(|(_, shown)| **shown) {
             let button = self.button(state, kit, item, layer);
+            if !self.live {
+                line.push(button);
+                continue;
+            }
             let (get_mut, id, label) = (
                 Rc::clone(&self.get_mut),
                 item.id.clone(),
@@ -267,11 +347,15 @@ impl<S: 'static> FoldedToolbar<S> {
                     .children([button, measure]),
             );
         }
-        if shown.contains(&false) {
+        let left_out = self.items.iter().zip(&shown).any(|(item, shown)| {
+            // A note is left out without a word.
+            !shown && item.kind != Kind::Note
+        });
+        if left_out {
             line.push(self.more(state, kit, &shown, layer));
         }
         let get_mut = Rc::clone(&self.get_mut);
-        row()
+        let line = row()
             .key(state.key.clone())
             .role("toolbar")
             .label(self.name.clone())
@@ -279,18 +363,21 @@ impl<S: 'static> FoldedToolbar<S> {
             .min_w(0.0)
             .items_center()
             .gap(gap)
-            .on_layout_tx(move |s: &mut S, [_, _, width, _], tx| {
-                let state = get_mut(s);
-                if state.width.is_some_and(|w| w.to_bits() == width.to_bits()) {
-                    tx.live_only();
-                } else {
-                    state.width = Some(width);
-                    // The button of an open menu may have no room now; its menu would come back
-                    // with it.
-                    state.open = None;
-                }
-            })
-            .children(line)
+            .children(line);
+        if !self.live {
+            return line;
+        }
+        line.on_layout_tx(move |s: &mut S, [_, _, width, _], tx| {
+            let state = get_mut(s);
+            if state.width.is_some_and(|w| w.to_bits() == width.to_bits()) {
+                tx.live_only();
+            } else {
+                state.width = Some(width);
+                // The button of an open menu may have no room now; its menu would come back
+                // with it.
+                state.open = None;
+            }
+        })
     }
 
     fn button(
@@ -301,6 +388,14 @@ impl<S: 'static> FoldedToolbar<S> {
         layer: &mut Vec<El>,
     ) -> El {
         let key = format!("{}/item/{}", state.key, item.id.key_part());
+        if item.kind == Kind::Note {
+            return text(item.label.clone())
+                .key(key)
+                .role("status")
+                .font(caption(kit))
+                .color(kit.c.text_muted)
+                .single_line();
+        }
         let (choose, id) = (Rc::clone(&self.choose), item.id.clone());
         let opens = matches!(item.kind, Kind::Menu(_));
         let on = matches!(item.kind, Kind::Switch(true));
@@ -320,7 +415,7 @@ impl<S: 'static> FoldedToolbar<S> {
                 if matches!(item.kind, Kind::Switch(_)) {
                     button = button.pressed(on);
                 }
-                if !opens {
+                if !opens && self.live {
                     button = button.on_press(press);
                 }
                 button.build(kit)
@@ -340,7 +435,7 @@ impl<S: 'static> FoldedToolbar<S> {
                 if matches!(item.kind, Kind::Switch(_)) {
                     button = button.pressed(on);
                 }
-                if !opens {
+                if !opens && self.live {
                     button = button.on_press(press);
                 }
                 button.build(kit)
@@ -350,6 +445,9 @@ impl<S: 'static> FoldedToolbar<S> {
         let Kind::Menu(choices) = &item.kind else {
             return button;
         };
+        if !self.live {
+            return button;
+        }
         let menu = choices.iter().fold(
             self.menu(state, format!("{key}/menu"), Open::Of(item.id.clone())),
             |menu, choice| menu.item(self.choice(choice, item.disabled)),
@@ -375,20 +473,24 @@ impl<S: 'static> FoldedToolbar<S> {
             .press_on_return(true)
             .build(kit)
             .key(format!("{}/more", state.key))
-            .label(messages.more.clone())
-            .on_layout_tx(move |s: &mut S, [_, _, width, _], tx| {
-                let place = &mut get_mut(s).more;
-                if place.to_bits() == width.to_bits() {
-                    tx.live_only();
-                } else {
-                    *place = width;
-                }
-            });
+            .label(messages.more.clone());
+        if !self.live {
+            return button;
+        }
+        let button = button.on_layout_tx(move |s: &mut S, [_, _, width, _], tx| {
+            let place = &mut get_mut(s).more;
+            if place.to_bits() == width.to_bits() {
+                tx.live_only();
+            } else {
+                *place = width;
+            }
+        });
         let mut menu = self
             .menu(state, format!("{}/more/menu", state.key), Open::More)
             .label(messages.more.clone());
         for (item, _) in self.items.iter().zip(shown).filter(|(_, shown)| !**shown) {
             match &item.kind {
+                Kind::Note => {}
                 Kind::Menu(choices) => {
                     menu = menu.group_label(item.label.clone());
                     for choice in choices {
@@ -408,6 +510,9 @@ impl<S: 'static> FoldedToolbar<S> {
                     let mut entry = self.choice(&choice, item.disabled);
                     if let Some(icon) = item.icon {
                         entry = entry.icon(icon);
+                    }
+                    if let Some(keys) = &item.shortcut {
+                        entry = entry.shortcut(keys.clone());
                     }
                     menu = menu.item(entry);
                 }
@@ -467,5 +572,9 @@ mod tests {
         assert_eq!(all(149.0), [false, true, false, false]);
         assert_eq!(all(20.0), [false; 4]);
         assert_eq!(fitting(&[], &[], 10.0, 0.0, 30.0), [false; 0]);
+        // Where the button for more has its room already, the last item needs no gap behind it.
+        let all = |room| fitting(&widths, &[0, 2, 0, 1], 10.0, room, 0.0);
+        assert_eq!(all(170.0), [true, true, false, true]);
+        assert_eq!(all(169.0), [false, true, false, true]);
     }
 }

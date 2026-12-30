@@ -40,6 +40,8 @@ prevails for them. "Narrow" means that the component gets less width than the fi
   menu of a button at its end. The items with the lowest rank SHALL go first, of the same rank the last one.
 - **NAR-021** While all items have room there SHALL be no such button. The line SHALL never wrap and never be cut off.
 - **NAR-022** An item in the menu SHALL say its name and state, and report the same as its button.
+- **NAR-023** An item with `in_menu` SHALL stand in the menu at every width, and one with a `shortcut` SHALL show its keys there. A note SHALL
+  show quiet text in the line, tell assistive technology each change, and be left out where it has no room.
 
 ## For all
 

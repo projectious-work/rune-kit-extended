@@ -25,6 +25,6 @@ deepest = 4 # levels of a tree that a card shows by its place
 title_share = 0.38 # the part of a card's width for the titles of the columns
 
 [tool_item]
-kinds = ["action", "switch", "menu"]
-options = ["icon", "icon_only", "keep(rank)", "disabled"]
+kinds = ["action", "switch", "menu", "note"]
+options = ["icon", "icon_only", "keep(rank)", "in_menu", "shortcut(keys)", "disabled"]
 rank = "0 unless set; a higher one stays longer"
