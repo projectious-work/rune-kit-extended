@@ -741,6 +741,12 @@ fn a_sheet_has_the_rows_of_the_table_as_values() {
     assert_eq!(lines[2], "'=Carts,50,0.25,0.25");
     assert_eq!(lines[3], "Orders,,,");
     assert!(lines[4].starts_with("Paid,not finite"), "{csv}");
+    let row = Dumbbell::new("a", "", Some(1.0), Some(2.0));
+    let nameless = Dumbbells::new(vec![row], [String::new(), String::new()]).unwrap();
+    let spec = SpecialSpec::new("Range", nameless).unit("ms");
+    let made = sheet(&SpecialState::new("chart", spec));
+    let titles: Vec<&str> = made.columns.iter().map(|c| c.title.as_str()).collect();
+    assert_eq!(titles[1..3], ["Value 1, ms", "Value 2, ms"]);
     // A series that the user hides is not in the sheet.
     let mut radar = SpecialState::new("chart", data::radar().unwrap());
     let all = sheet(&radar).rows.len();
