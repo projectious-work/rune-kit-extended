@@ -10,7 +10,7 @@ arrange = "arrange(Arrangement, sizes: &[[f32; 2]], links: &[[usize; 2]], gap: [
 arranged = "Arranged: places() -> &[[f32; 2]], ways() -> &[Vec<[f32; 2]>], size() -> [f32; 2]"
 work = "ArrangeWork::new(as arrange) -> Result<_, ModelError>: advance(steps) -> bool, finish() -> Arranged"
 node = "NetworkNode::new(id, name): group(name), weight(f32), id(), name(), group_name()"
-network = "Network::new(Vec<NetworkNode>, &[(Id, Id)], Arrangement) -> Result<_, ModelError>, prepare(as new) -> Result<NetworkWork, ModelError>; nodes(), links(), groups(), group_of(at), position(&Id), neighbours(at), directions(at, other) -> [bool; 2], middle(at), width(at), size(), way(link), at(point, slack), beside(from, axis, back), find(&str)"
+network = "Network::new(Vec<NetworkNode>, &[(Id, Id)], Arrangement) -> Result<_, ModelError>, prepare(as new) -> Result<NetworkWork, ModelError>; nodes(), links(), groups(), group_of(at), position(&Id), neighbours(at), directions(at, other) -> [bool; 2], widest(), middle(at), width(at), size(), way(link), at(point, slack), beside(from, axis, back), find(&str)"
 network_work = "NetworkWork: advance(steps) -> bool, finish() -> Network"
 
 [errors]

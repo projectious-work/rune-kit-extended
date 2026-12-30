@@ -668,6 +668,7 @@ pub(super) fn data_states(state: &Gallery, k: &Kit) -> El {
         .key("pat/data/box")
         .self_stretch()
         .h(DATA_HEIGHT)
+        .radius(k.radius.lg)
         .border(1.0, k.c.border_base)
         .child(data_content(state, k));
     let mut children = vec![control, frame];

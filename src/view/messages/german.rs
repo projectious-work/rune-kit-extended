@@ -9,8 +9,6 @@ use rune_kit::Kit;
 use super::AssistantMessages;
 #[cfg(feature = "charts-core")]
 use super::ChartMessages;
-#[cfg(feature = "editors")]
-use super::EditorMessages;
 #[cfg(feature = "export")]
 use super::ExportMessages;
 #[cfg(feature = "node-editor")]
@@ -36,6 +34,8 @@ use super::SpecialMessages;
 use super::SwimlaneMessages;
 #[cfg(feature = "workbench")]
 use super::WorkbenchMessages;
+#[cfg(feature = "editors")]
+use super::{CommentMessages, EditorMessages};
 #[cfg(feature = "patterns")]
 use super::{DateStyle, InputMessages};
 #[cfg(feature = "viewers")]
@@ -67,6 +67,8 @@ mod assistant;
 mod board;
 #[cfg(feature = "charts-core")]
 mod charts;
+#[cfg(feature = "editors")]
+mod comments;
 #[cfg(feature = "editors")]
 mod editor;
 #[cfg(feature = "export")]
@@ -146,7 +148,9 @@ pub fn german(kit: Kit) -> Kit {
     #[cfg(feature = "charts-core")]
     let kit = kit.with_ext(ChartMessages::german());
     #[cfg(feature = "editors")]
-    let kit = kit.with_ext(EditorMessages::german());
+    let kit = kit
+        .with_ext(CommentMessages::german())
+        .with_ext(EditorMessages::german());
     #[cfg(feature = "export")]
     let kit = kit.with_ext(ExportMessages::german());
     #[cfg(feature = "data-grid")]

@@ -57,10 +57,11 @@ pub(super) fn status_name(messages: &OperationsMessages, status: ResourceStatus)
     }
 }
 
-/// The color of the bar of a use.
+/// The color of the bar of a use. The usual one is quiet: an accent can be close to the red of what is
+/// critical, and a color says that something needs a look.
 pub(super) fn usage_color(kit: &Kit, level: UsageLevel) -> Color {
     match level {
-        UsageLevel::Usual => kit.c.icon_accent,
+        UsageLevel::Usual => kit.c.icon_muted,
         UsageLevel::High => kit.c.warning.icon,
         UsageLevel::Critical => kit.c.danger.icon,
     }

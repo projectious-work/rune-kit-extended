@@ -12,8 +12,8 @@ mod window;
 
 use app::{Appearance, Gallery};
 use rune::render::cpu_boot::attach_text;
-use rune::{Env, Key, Runtime};
-use window::{click, press, save, says, settle, write};
+use rune::{Env, Key, Mods, Runtime};
+use window::{COMMAND, chord, click, focused, press, save, says, settle, write};
 
 const SIZES: [((f32, f32), &str); 3] = [
     ((1200.0, 800.0), ""),
@@ -114,3 +114,43 @@ fn the_page_of_the_block_editor() {
     click(&mut rt, "blocks/tools/block");
     picture(&mut rt, "menu");
 }
+
+#[test]
+fn the_page_of_the_comments() {
+    let picture = |rt: &mut Runtime<Gallery>, name: &str| {
+        let file = format!("comments-{name}.png");
+        save(rt, "editors", &file, (1200.0, 800.0));
+    };
+    pictures("comments", |rt| click(rt, "comments/thread/c1/open"));
+    let mut rt = open(false, (1200.0, 800.0), "comments");
+    click(&mut rt, "comments/thread/c1/open");
+    click(&mut rt, "comments/thread/c1/reply");
+    write(&mut rt, "Thank you.");
+    click(&mut rt, "comments/thread/c1/reply/send");
+    assert!(says(&mut rt, "Thank you."));
+    click(&mut rt, "notes/text/3");
+    press(&mut rt, Key::Home);
+    for _ in 0..5 {
+        chord(&mut rt, Key::Right, SHIFT);
+    }
+    click(&mut rt, "notes/tools/comment");
+    write(&mut rt, "Are they strong enough?");
+    assert!(says(&mut rt, "What we need"), "the text stays");
+    picture(&mut rt, "new");
+    click(&mut rt, "comments/new/send");
+    assert!(says(&mut rt, "Are they strong enough?"));
+    assert_eq!(focused(&mut rt), "Comments", "not the document");
+    click(&mut rt, "comments/record");
+    write(&mut rt, "Who has the key?");
+    click(&mut rt, "comments/new/send");
+    assert!(says(&mut rt, "Who has the key?"));
+    picture(&mut rt, "record");
+    click(&mut rt, "comments/thread/c1/resolve");
+    assert!(!says(&mut rt, "Thank you."));
+}
+
+const SHIFT: Mods = Mods {
+    shift: true,
+    cmd: false,
+    ..COMMAND
+};

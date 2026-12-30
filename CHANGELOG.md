@@ -30,7 +30,8 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Graphs (feature `node-editor`): networks of up to 10,000 nodes that arrange themselves in five ways, hierarchies
   that open and close, systems with groups and states, and an editor for graphs with ports and undo.
 - Editors (feature `editors`): `MarkdownEditor` with a toolbar and a live preview, and `BlockEditor` with tables,
-  pictures, mentions and a command menu.
+  pictures, mentions and a command menu. `Comments` and `CommentBadge` hold conversations on places in documents and
+  records.
 - Views for files and images (feature `viewers`): a JSON tree, an image carousel and comparison, a file manager, a
   view for PDF and converted office documents, and an image editor. The application reads files, decodes images and
   draws pages.

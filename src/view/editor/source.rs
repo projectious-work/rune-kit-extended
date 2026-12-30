@@ -3,6 +3,7 @@
 use rune::{El, Key, KeyEvent, ScrollSpec, Span, Tx, col, el};
 use rune_kit::{CodeEditor, Kit};
 
+use super::places::highlights;
 use super::state::MarkdownEditorState;
 use super::view::{Link, MarkdownEditorEvent};
 use crate::model::editor::{
@@ -48,7 +49,8 @@ pub(super) fn pane<S: 'static>(link: &Link<S>, state: &MarkdownEditorState, kit:
         .auto_close_pairs(false)
         .indent_with_tab(false)
         .highlight_spans(paint)
-        .highlight_key(colors);
+        .highlight_key(colors)
+        .text_highlights(highlights(&state.marks, None, &state.key, kit));
     if link.emit.is_some() {
         field = wired(field, link);
     } else {
@@ -79,7 +81,7 @@ pub(super) fn pane<S: 'static>(link: &Link<S>, state: &MarkdownEditorState, kit:
 
 fn wired<S: 'static>(field: CodeEditor, link: &Link<S>) -> CodeEditor {
     let state_mut = link.state_mut;
-    let (typed, moved, keys) = (link.clone(), link.state_mut, link.clone());
+    let (typed, moved, keys) = (link.clone(), link.clone(), link.clone());
     field
         .on_edit(move |s: &mut S| &mut state_mut(s).edit)
         .on_change(move |s: &mut S, tx| {
@@ -89,7 +91,7 @@ fn wired<S: 'static>(field: CodeEditor, link: &Link<S>) -> CodeEditor {
                 typed.emit(s, MarkdownEditorEvent::Changed, tx);
             }
         })
-        .on_input_selection(move |s: &mut S, tx| moved(s).moved(tx))
+        .on_input_selection(move |s: &mut S, tx| moved.moved(s, tx))
         .on_key(move |s: &mut S, event, tx| pressed(&keys, s, event, tx))
 }
 

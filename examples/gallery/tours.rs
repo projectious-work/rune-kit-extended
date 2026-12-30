@@ -205,10 +205,12 @@ pub fn page(state: &Gallery, k: &Kit) -> El {
     let ring = space::ring(k);
     let main = col()
         .key("tours-parts")
-        .w_full()
+        .self_stretch()
         .grow(1.0)
         .min_h(0.0)
         .padding(ring)
+        // The cards keep in line with the title, and the focus rings have room.
+        .mx(-ring)
         .gap(space::of(k).section)
         .scroll(ScrollSpec::default())
         .children(start)

@@ -409,6 +409,7 @@ fn whole(state: &Gallery, cx: &mut Cx<Gallery>, k: &Kit, page: Page, room: f32) 
         Page::Portfolio => super::folio::page(state, k),
         Page::Pivot => super::pivot::page(state, k),
         Page::MarkdownEditor | Page::BlockEditor => super::editors::page(state, k),
+        Page::Comments => super::editors::comments::page(state, k, &mut Vec::new()),
         Page::ChartBuilder => super::special::builder(state, k),
         Page::Conversation => super::conversation::page(state, k),
         Page::Logs => super::logs::page(state, k, cx.window_size().0 < space::NARROW),

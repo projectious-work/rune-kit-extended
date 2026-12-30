@@ -1,5 +1,18 @@
-//! Module `view.comments`.
+//! Module `view.comments`: conversations about a place in a document or a record (`comments`).
 //!
-//! Will provide: threads of comments on a place in a document or record.
-//!
-//! Empty until the feature that implements it.
+//! The host owns the conversations and the words that they are about. In a document of the editors
+//! the words are marked, and the marks move along with the text.
+
+mod badge;
+mod card;
+mod state;
+#[cfg(feature = "stories")]
+mod story;
+mod view;
+
+pub(in crate::view) use badge::COMMENT;
+pub use badge::CommentBadge;
+pub use state::{Comment, CommentFilter, CommentLimits, CommentThread, CommentsState};
+#[cfg(feature = "stories")]
+pub(in crate::view) use story::story_comments;
+pub use view::{CommentEvent, Comments};

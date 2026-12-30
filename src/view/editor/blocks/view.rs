@@ -11,8 +11,8 @@ use super::act::Link;
 use super::rows::{Pictures, Rows};
 use super::state::BlockEditorState;
 use super::{menu, tools};
-use crate::model::base::RequestId;
-use crate::model::editor::{BlockDocument, BlockKind};
+use crate::model::base::{Id, RequestId};
+use crate::model::editor::{BlockDocument, BlockKind, TextPlace};
 use crate::view::document::{LINK_SCHEMES, LinkTarget};
 use crate::view::messages::EditorMessages;
 use crate::view::tokens::{DocumentTokens, EditorTokens, caption, measures};
@@ -46,6 +46,10 @@ pub enum BlockEditorEvent {
     },
     /// Wants to open the address of a link. Nothing opens by itself.
     Link(LinkTarget),
+    /// Wants to comment on the selected words.
+    CommentWanted(TextPlace),
+    /// Put the caret into the words of this comment.
+    PlaceReached(Id),
 }
 
 impl std::fmt::Debug for BlockEditorEvent {
@@ -59,6 +63,10 @@ impl std::fmt::Debug for BlockEditorEvent {
             BlockEditorEvent::ImageWanted(request) => named("ImageWanted", request),
             BlockEditorEvent::MentionsWanted { request, .. } => named("MentionsWanted", request),
             BlockEditorEvent::Link(_) => f.write_str("Link"),
+            BlockEditorEvent::CommentWanted(place) => {
+                f.debug_tuple("CommentWanted").field(place).finish()
+            }
+            BlockEditorEvent::PlaceReached(id) => f.debug_tuple("PlaceReached").field(id).finish(),
         }
     }
 }
@@ -110,6 +118,7 @@ impl<S: 'static> BlockEditor<S> {
                 images: false,
                 mentions: false,
                 still: false,
+                comments: false,
             },
             stacked: false,
             save_button: true,
@@ -157,6 +166,13 @@ impl<S: 'static> BlockEditor<S> {
     /// default.
     pub fn mentions(mut self, on: bool) -> BlockEditor<S> {
         self.link.mentions = on;
+        self
+    }
+
+    /// Whether the user may comment on words ([`BlockEditorEvent::CommentWanted`]); `false` by
+    /// default.
+    pub fn comment_button(mut self, on: bool) -> BlockEditor<S> {
+        self.link.comments = on;
         self
     }
 

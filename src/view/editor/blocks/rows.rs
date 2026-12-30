@@ -9,6 +9,7 @@ use rune::{
 };
 use rune_kit::{Button, ButtonVariant, Checkbox, ControlSize, Kit, glyphs};
 
+use super::super::places::highlights;
 use super::act::Link;
 use super::choice::name_of;
 use super::field::Field;
@@ -228,6 +229,12 @@ impl<S: 'static> Rows<S> {
             .min_h(face.style.line_height)
             .rich_style(rich)
             .pill_style(move |_| pill)
+            .text_highlights(highlights(
+                &state.marks,
+                Some((field.block, field.cell)),
+                &state.key,
+                kit,
+            ))
             .indent_with_tab(false)
             .return_inserts_newline(true)
             .wrap_anywhere()
