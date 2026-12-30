@@ -507,3 +507,25 @@ fn cnv071_an_arrow_from_an_element_to_itself_goes_around_its_corner() {
     let arrow = state.canvas().get(&id).unwrap();
     assert!(arrow.points().len() > 2, "{:?}", arrow.points());
 }
+
+#[test]
+fn cnv072_a_shape_of_the_list_grows_with_its_label() {
+    use crate::model::canvas::{Outline, Words};
+    for outline in Outline::ALL.iter().copied() {
+        let form = Form::Shape(outline);
+        let mut element = Element::new(Id::new("a"), form, [0.0, 0.0, 120.0, 60.0]);
+        element.label = Some(Words::new("many words ".repeat(20)));
+        let grown = super::writing::roomy(&element, &FONTS);
+        let Form::Shape(shape) = &grown.form else {
+            panic!("it stays a shape");
+        };
+        let ([_, _, _, high], _) = super::writing::text_box(&grown, &FONTS).unwrap();
+        let room = shape.room([grown.area[2], grown.area[3]])[3];
+        assert!(high <= room + 1.0, "{outline:?}: {high} in {room}");
+        assert_eq!(
+            super::writing::roomy(&grown, &FONTS).area,
+            grown.area,
+            "{outline:?}"
+        );
+    }
+}

@@ -6,10 +6,12 @@ use super::object::table_roomy;
 use super::state::CanvasState;
 use crate::model::base::Id;
 use crate::model::canvas::{
-    Canvas, CanvasFont, Element, Form, Object, TEXT, TextAlign, Words, fitted,
+    Canvas, CanvasFont, Element, Form, Object, Outline, TEXT, TextAlign, Words, fitted,
 };
 use crate::view::render::written_size;
 
+/// How often a shape is made larger until its label fits.
+const TRIES: usize = 12;
 /// The room between the edge of a shape and its label, in points of the drawing.
 const PAD: f32 = 6.0;
 /// The widest label of a line before it wraps, in points of the drawing.
@@ -110,6 +112,36 @@ pub(super) fn text_box(element: &Element, fonts: &Fonts) -> Option<([f32; 4], bo
     })
 }
 
+/// A shape of the list that is high enough for its label, or larger as a whole if its height alone gives
+/// the label no room.
+fn shape_roomy(element: &Element, shape: Outline, fonts: &Fonts) -> Element {
+    let [x, y, w, h] = element.area;
+    // How much room there is, as a share of what the label needs.
+    let share = |size: [f32; 2]| {
+        let mut now = element.clone();
+        now.area = [x, y, size[0], size[1]];
+        let high = text_box(&now, fonts).map_or(0.0, |([_, _, _, high], _)| high);
+        shape.room(size)[3] / (high + 2.0 * PAD)
+    };
+    let mut size = [w, h];
+    for _ in 0..TRIES {
+        let now = share(size);
+        if now >= 1.0 {
+            break;
+        }
+        let taller = [size[0], size[1] / now.max(0.1)];
+        size = if share(taller) > now {
+            taller
+        } else {
+            size.map(|side| side * 1.25)
+        };
+    }
+    if size == [w, h] {
+        return element.clone();
+    }
+    fitted(element, [x + (w - size[0]) / 2.0, y, size[0], size[1]])
+}
+
 /// The element with the room that its text needs: a text is as large as its words, and a shape grows
 /// downwards when its label does not fit.
 pub(super) fn roomy(element: &Element, fonts: &Fonts) -> Element {
@@ -138,6 +170,7 @@ pub(super) fn roomy(element: &Element, fonts: &Fonts) -> Element {
                 element.clone()
             }
         }
+        Form::Shape(shape) if element.label.is_some() => shape_roomy(element, *shape, fonts),
         Form::Object(object) => {
             let mut out = element.clone();
             if let Object::Table(table) = &**object
