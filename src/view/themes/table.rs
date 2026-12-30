@@ -1,5 +1,5 @@
 //! The families and the themes, in the order of the list (`CTH-003`). The colors are those of the
-//! catalog of `color-themes@v1`; `THIRD_PARTY_THEMES.md` names where they come from.
+//! catalog of `color-themes@v2`; `THIRD_PARTY_THEMES.md` names where they come from.
 
 use super::{ColorTheme, ThemeAppearance};
 

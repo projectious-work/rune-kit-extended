@@ -73,8 +73,8 @@ impl Stand {
     /// The ground of the column.
     pub(super) fn ground(self, kit: &Kit) -> Color {
         match self {
-            Stand::Target => tinted(kit, kit.c.layer_01),
-            _ => kit.c.layer_01,
+            Stand::Target => tinted(kit, band(kit)),
+            _ => band(kit),
         }
     }
 
@@ -85,6 +85,20 @@ impl Stand {
             _ => 1.0,
         }
     }
+}
+
+/// How far the ground of a column goes from the ground of the window at most, in OKLab lightness.
+const BAND: f32 = 0.05;
+
+/// The quiet ground of a column. It stands on the ground of the window, which some looks give the color
+/// of the first layer; then it goes toward the second one, which can be as strong as a control.
+fn band(kit: &Kit) -> Color {
+    let (page, second) = (kit.c.page, kit.c.layer_02);
+    if kit.c.layer_01 != page {
+        return kit.c.layer_01;
+    }
+    let far = (page.to_oklab()[0] - second.to_oklab()[0]).abs();
+    page.mix(second, (BAND / far.max(BAND)).min(1.0))
 }
 
 /// The color of what says that a card can go somewhere. Not the accent: that of a brand may be red,
@@ -171,7 +185,7 @@ pub(super) fn column_box(kit: &Kit, wide: f32, over: bool, stand: Stand) -> El {
         Stand::Target => (layout.shape.line_strong, target_ink(kit)),
         Stand::Barred => (layout.shape.line_strong, kit.c.icon_muted),
         _ if over => (layout.shape.line, kit.c.danger.icon),
-        _ => (layout.shape.line, kit.c.layer_01),
+        _ => (layout.shape.line, band(kit)),
     };
     col()
         .w(wide)

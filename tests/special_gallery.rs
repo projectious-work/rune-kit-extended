@@ -20,7 +20,7 @@ const PAGES: [(&str, usize); 7] = [
     ("distributions", 5),
     ("ranges", 6),
     ("scientific", 5),
-    ("functions", 9),
+    ("functions", 11),
     ("directions", 4),
     ("chart-builder", 0),
 ];
@@ -100,17 +100,17 @@ fn pages(dark: bool, look: &str, width: u32, heights: [u32; 2]) {
 
 #[test]
 fn the_pages_in_light() {
-    pages(false, "light", 1200, [5600, 800]);
+    pages(false, "light", 1200, [6700, 800]);
 }
 
 #[test]
 fn the_pages_in_dark() {
-    pages(true, "dark", 1200, [5600, 800]);
+    pages(true, "dark", 1200, [6700, 800]);
 }
 
 #[test]
 fn the_pages_at_the_width_of_a_phone() {
-    pages(false, "narrow", 360, [6000, 844]);
+    pages(false, "narrow", 360, [7200, 844]);
 }
 
 #[test]

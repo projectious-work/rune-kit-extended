@@ -11,6 +11,7 @@
     feature = "editors",
     feature = "exchange",
     feature = "maps",
+    feature = "math",
     feature = "mobile",
     feature = "node-editor",
     feature = "notices",
@@ -29,10 +30,10 @@ use rune_kit_extended::view::messages::{
     AssistantMessages, CanvasCreateMessages, CanvasLookMessages, CanvasMessages,
     CanvasMindMessages, CanvasRecordsMessages, CanvasSlidesMessages, CanvasTableMessages,
     ChartMessages, CommentMessages, DateStyle, EditorMessages, ExportMessages, FileManagerMessages,
-    GanttDetailMessages, GraphMessages, GridTexts, InputMessages, Locale, MapMessages, Messages,
-    MobileMessages, NoticeMessages, OperationsMessages, PortfolioMessages, PrintMessages,
-    ScheduleMessages, SpecialMessages, SwimlaneMessages, TourMessages, ViewerMessages,
-    WorkbenchMessages, german, german_label,
+    GanttDetailMessages, GraphMessages, GridTexts, InputMessages, Locale, MapMessages,
+    MathMessages, Messages, MobileMessages, NoticeMessages, OperationsMessages, PortfolioMessages,
+    PrintMessages, ScheduleMessages, SpecialMessages, SwimlaneMessages, TourMessages,
+    ViewerMessages, WorkbenchMessages, german, german_label,
 };
 use rune_kit_extended::view::stories::{Story, stories};
 use serde_json::Value;
@@ -98,6 +99,7 @@ fn tables() -> Vec<Table> {
         ExportMessages
         GridTexts
         MapMessages
+        MathMessages
         NoticeMessages
         TourMessages
         OperationsMessages
@@ -321,6 +323,7 @@ fn ger010_each_component_shows_the_german_texts() {
     let own_data: &[(&str, &[&str])] = &[
         ("charts.sparkline.line", &["Line", "Area", "Bars"]),
         ("charts.special.gauge", &["Low", "Use of the hall"]),
+        ("charts.special.tally", &["Vote of the board"]),
         ("charts.special.violin", &["Cycle time"]),
         ("editor.blocks.document", &["Part", "Number"]),
         ("graph.editor.nodes", &["Rows", "Open orders"]),
