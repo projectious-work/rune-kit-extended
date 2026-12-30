@@ -102,13 +102,14 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Security
 
-- A document or data block from others can no longer stop the application with enormous paragraphs, words, tables or lists.
-  `DocumentState::set_source` and `DiagramState::set_source` refuse it with the limit `paragraph_effort`. It counts what is
-  laid out together: about a million English letters or 75,000 of another script in one paragraph, list or short document,
-  and fewer joined signs. In scripts that few fonts can draw, about 10,000 letters count as much. It also refuses more than
-  500,000 lines, 400,000 signs of Markdown (`|` counts three times), 100,000 paragraphs and other elements, or 40,000
-  elements in one list or quote. So it does with a longer passage with more accents, vowel signs and
-  other marks on its letters than the text of any language. `VersionComparison::of_text` refuses such a text with the same limit.
+- A document or data block from others can no longer stop the application with enormous paragraphs, words, tables or
+  lists. `DocumentState::set_source` and `DiagramState::set_source` refuse it with the limit `paragraph_effort`. It
+  counts what is laid out together: about a million English letters or 150,000 of another script in one paragraph, list
+  or short document, and fewer joined signs. In the labels of a diagram, about 10,000 letters of a script that few fonts
+  can draw count as much. It also refuses more than 500,000 lines, 400,000 signs of Markdown (`|` counts three times),
+  100,000 paragraphs and other elements, or 40,000 elements in one list or quote. So it does with a longer passage with
+  more accents, vowel signs and other marks on its letters than the text of any language. `VersionComparison::of_text`
+  refuses such a text with the same limit.
 - Texts that are slow to draw show their beginning only, in table cells and wherever many of them stand together: pivot
   tables, filters, totals, the version history and the summary of a chart in a document. `ActionApproval` still shows all;
   from a passage with far more marks on its letters than any language has, it writes them as codes.
@@ -120,6 +121,12 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `LinkTarget::read` refuses more invisible characters in the target of a link.
 - CSV output also protects text from becoming a formula in a spreadsheet that is set to semicolons: an apostrophe goes in
   front of a formula after a semicolon or line end inside a text. `neutralize_formulas` turns it off as before.
+- CSV and TSV output puts the apostrophe also in front of text where a space, a quote or an invisible character stands before
+  the formula, and where the formula begins with a full-width sign such as `＝`.
+- `revealed` and `ActionApproval` show the code of more characters that draw nothing: U+FFF0 to U+FFF8, U+FFFC and U+1D159.
+  `LinkTarget::read` refuses them.
+- Documentation site and browser gallery: each page has a content security policy, and Mermaid is updated to 12.4.1, which
+  has no known weakness.
 
 ## [0.1.0] - 2026-12-25
 

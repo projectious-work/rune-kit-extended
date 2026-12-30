@@ -389,13 +389,16 @@ fn sec006_a_document_that_is_slow_as_a_whole_is_refused() {
     for source in [
         "a:".repeat(4_190_000),
         "*a ".repeat(500_000),
-        "漢 ".repeat(100_000),
+        "漢 ".repeat(200_000),
         table(100_000),
         format!("```\n{}\n```", "漢字中文。".repeat(100_000)),
         mixed_up('\u{c80}', '\u{cff}', 1_500, 20),
         mixed_up('\u{11a80}', '\u{11a89}', 1_000, 20),
         mixed_up('\u{2300}', '\u{23ff}', 4_000, 30),
         mixed_up('\u{430}', '\u{44f}', 4_000, 100),
+        // Narrow letters between the marks of another script.
+        format!("{}\n\n", "ఙేiఙెుiఖిiచిే iఘెiఖెెiఖుi ".repeat(20)).repeat(100),
+        format!("{}\n\n", "ཁཱིiགུiཀཿཱiངཱ iངིུiངུi ".repeat(20)).repeat(100),
     ] {
         let start: String = source.chars().take(12).collect();
         let error = DocumentState::new("d").set_source(source, &limits);
@@ -407,6 +410,8 @@ fn sec006_a_document_that_is_slow_as_a_whole_is_refused() {
         "ภาษาไทย เป็นภาษา ".repeat(20) + "\n\n",
         "漢字中文。".repeat(60) + "\n\n",
         "తెలుగు భాష చాలా అందమైన పుస్తకం ".repeat(10) + "\n\n",
+        "తెలుగు భాష చాలా అందమైన పుస్తకం ".repeat(50) + "\n\n",
+        "လူတိုင်းသည် တူညီ လွတ်လပ်သော ဂုဏ်သိက္ခာဖြင့် လည်းကောင်း၊ ".repeat(25) + "\n\n",
     ] {
         for source in [source.repeat(60), source.repeat(2_000)] {
             let read = DocumentState::new("d").set_source(source, &limits);

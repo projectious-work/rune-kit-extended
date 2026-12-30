@@ -242,7 +242,7 @@ impl Piled {
         let space = matches!(c, ' ' | '\u{f0b}');
         self.word = if starts_word(c) { 0 } else { self.word + 1 };
         if self.word <= WORD && !(space && self.after_space) {
-            self.make_room(usize::from(takes_room(c)), usize::from(is_spacing(c)));
+            self.make_room([c].into_iter());
         }
         self.after_space = space;
         self.is_too_much()
@@ -253,17 +253,18 @@ impl Piled {
     fn add_line(&mut self, text: &str, places: usize) -> bool {
         self.over += text.chars().map(above_units).sum::<usize>();
         self.all += text.chars().map(mark_units).sum::<usize>();
-        let letters = text.chars().filter(|&c| takes_room(c)).take(places).count();
-        let spacing = text.chars().filter(|&c| is_spacing(c));
-        let spacing = spacing.take(places - letters).count();
-        self.make_room(letters, spacing);
+        let wide = text.chars().filter(|&c| takes_room(c) || is_spacing(c));
+        self.make_room(wide.take(places));
         self.is_too_much()
     }
 
     /// Letters make room for all marks, and marks that take room do so for those over and under letters.
-    fn make_room(&mut self, letters: usize, spacing: usize) {
-        self.over = self.over.saturating_sub(ROOM * (letters + spacing));
-        self.all = self.all.saturating_sub(LETTER_UNITS * letters);
+    fn make_room(&mut self, letters: impl Iterator<Item = char>) {
+        for c in letters {
+            let taken = usize::from(takes_room(c) || is_spacing(c));
+            self.over = self.over.saturating_sub(ROOM * taken);
+            self.all = self.all.saturating_sub(letter_units(c));
+        }
     }
 
     fn is_too_much(&self) -> bool {
@@ -315,26 +316,51 @@ fn above_units(c: char) -> usize {
     }
 }
 
-/// What a mark of no single script counts, and for how much of it one letter makes room.
+/// What a mark of no single script counts.
 const MARK_UNITS: usize = 12;
-const LETTER_UNITS: usize = 6;
 
-/// A mark of any kind. Everyday text of a script with vowel signs has up to three for each four letters,
-/// Burmese and written vowels of Hebrew and Arabic about one for each.
+/// A mark of any kind. Everyday text of a script with vowel signs has up to seven for each ten letters,
+/// written vowels of Hebrew and Arabic about one for each, Burmese a little more.
 fn mark_units(c: char) -> usize {
     match c {
         _ if !is_above(c) && !is_spacing(c) => 0,
-        '\u{590}'..='\u{6ff}' => 6,
-        '\u{1000}'..='\u{109f}' => 5,
-        // Sinhala vowel signs that are drawn as two or three parts.
-        '\u{dda}'..='\u{dde}' => MARK_UNITS,
-        '\u{700}'..='\u{1cff}' | '\u{a800}'..='\u{abff}' | '\u{11000}'..='\u{11fff}' => 8,
+        // Accents stand on narrow letters, and every font has them.
+        '\u{300}'..='\u{36f}' => 4,
+        // So do the vowels from Hebrew to Thaana.
+        '\u{590}'..='\u{8ff}' => 2,
+        '\u{e00}'..='\u{eff}' => 5,
+        '\u{1000}'..='\u{109f}' => 6,
+        // These scripts set letters below others.
+        '\u{f00}'..='\u{fff}' | '\u{11c70}'..='\u{11cbf}' => 14,
+        '\u{900}'..='\u{1cff}' | '\u{a800}'..='\u{abff}' | '\u{11000}'..='\u{11fff}' => {
+            8 + 2 * parts(c)
+        }
         _ => MARK_UNITS,
     }
 }
 
+/// For how much of a mark a character makes room. Marks of other scripts do not stand on narrow letters,
+/// spaces and signs, but these could be put between them.
+fn letter_units(c: char) -> usize {
+    match c {
+        _ if !takes_room(c) => 0,
+        '\u{e00}'..='\u{eff}' => 4,
+        '\0'..='\u{8ff}'
+        | '\u{f0b}'
+        | '\u{1400}'..='\u{16ff}'
+        | '\u{1800}'..='\u{18af}'
+        | '\u{1d00}'..='\u{2d7f}'
+        | '\u{a4d0}'..='\u{a7ff}'
+        | '\u{fb00}'..='\u{feff}'
+        | '\u{ff61}'..='\u{ffdc}'
+        | '\u{10000}'..='\u{109ff}'
+        | '\u{10a60}'..='\u{10fff}'
+        | '\u{1d400}'..='\u{1d7ff}' => 2,
+        _ => 8,
+    }
+}
+
 /// The parts that a vowel sign is drawn as: some stand on two or three sides of their letter.
-#[cfg(feature = "data-grid")]
 fn parts(c: char) -> usize {
     match c {
         '\u{ccb}' | '\u{ddd}' => 3,
@@ -468,13 +494,13 @@ fn breaks(c: char) -> bool {
         || matches!(u32::from(c), 0x0E00..=0x109F | 0x1780..=0x17FF | 0x2E80..=0xA4CF | 0xAC00..=0xD7A3)
 }
 
-/// The work to lay out letters that nothing makes slow.
+/// The work to lay out letters that nothing makes slow, and for each beyond ASCII this much.
 #[cfg(feature = "document-view")]
-fn letters_work(text: &str) -> usize {
+fn letters_work(text: &str, letter: usize) -> usize {
     let work = |c: char| match c {
         'a'..='z' | 'A'..='Z' | '0'..='9' | ' ' => 200,
         _ if c.is_ascii() => 1_500,
-        _ if c.is_alphanumeric() => 4_000,
+        _ if c.is_alphanumeric() || mark_units(c) > 0 => letter,
         _ => 9_000,
     };
     text.chars().fold(0, |sum, c| sum.saturating_add(work(c)))
@@ -594,8 +620,8 @@ impl Sum {
     /// the letters count too. Whether it is too much.
     #[cfg(feature = "document-view")]
     pub(crate) fn whole(&mut self, text: &str) -> bool {
-        let work = letters_work(text).saturating_add(self.rare.work(text));
-        self.work = self.work.saturating_add(work);
+        // Marks of rare scripts cost much only where they are drawn, which `paragraph` counts.
+        self.work = self.work.saturating_add(letters_work(text, 2_000));
         self.work > MOST
     }
 
@@ -629,7 +655,7 @@ impl Sum {
                 let marks = marks.saturating_mul(RARE_WORK + RARE_NEW);
                 self.work = self
                     .work
-                    .saturating_add(letters_work(word))
+                    .saturating_add(letters_work(word, 4_000))
                     .saturating_add(marks);
             }
         }
@@ -1095,26 +1121,26 @@ mod tests {
         }
     }
 
-    // Letters of scripts for which most computers have no font, and long texts of other letters.
+    // Long texts of letters that nothing makes slow.
     #[cfg(feature = "document-view")]
     #[test]
     fn what_is_laid_out_together_is_added_up() {
-        let telugu = |from: usize| {
-            let word = |at: usize| {
-                let letter = |n: usize| char::from_u32(0xC15 + (n % 20) as u32).unwrap();
-                format!("{}\u{c46}{}\u{c3f} ", letter(at), letter(at / 20))
-            };
-            (from..from + 200).map(word).collect::<String>()
-        };
-        let mut sum = Sum::default();
-        assert!(!sum.whole(&telugu(0)));
-        // Rune keeps words that it knows.
-        assert!((0..10).all(|_| !sum.whole(&telugu(0))));
-        assert!((0..20).any(|at| sum.whole(&telugu(200 * at))));
+        // Everyday text of any script fills 60 long paragraphs.
+        for part in [
+            "మానవులెల్లరును జన్మతః ",
+            "มนุษย์ทั้งหลาย",
+            "မြန်မာစာ ",
+            "中文",
+            "ខ្មែរ ",
+        ] {
+            let text: String = part.chars().cycle().take(1_500).collect();
+            let mut sum = Sum::default();
+            assert!((0..60).all(|_| !sum.whole(&text)), "{part}");
+        }
         for (part, count) in [
             ("a:", 200_000),
-            ("漢", 80_000),
-            ("ب", 80_000),
+            ("漢", 160_000),
+            ("ب", 160_000),
             ("⌀", 40_000),
         ] {
             assert!(Sum::default().whole(&part.repeat(count)), "{part}");
@@ -1173,11 +1199,21 @@ mod tests {
         ] {
             assert!(!Piled::default().add(&part.repeat(3_000)), "{part}");
         }
+        // Narrow letters make little room for the marks of other scripts.
+        for narrow in [
+            "i", " l", "1", ".", "ו", "ا", "ǀ", "ᐧ", "ⵏ", "\u{ff9e}", "ﺍ", "𝐢",
+        ] {
+            for word in ["ఙెుiఖి", "ꯂꯩiꯁꯣꯣ", "ខៀiឃើៅ", "ཀཱིiཀི"]
+            {
+                let text = word.replace('i', narrow) + narrow;
+                assert!(Piled::default().add(&text.repeat(1_200)), "{text}");
+            }
+        }
         for part in PILES {
             assert!(Piled::default().add(&part.repeat(1_200)), "{part}");
             // Short texts after each other are no long word.
             let mut piled = Piled::default();
-            let cells = [part, "Yes", "42", "Yes", "Monday"];
+            let cells = [part, "漢字", "42", "文書", "月曜日"];
             assert!((0..3_000).all(|_| cells.iter().all(|cell| !piled.add(cell))));
             // A few of them are fine, and so are many with other text between them.
             assert!(!Piled::default().add(&part.repeat(100)), "{part}");

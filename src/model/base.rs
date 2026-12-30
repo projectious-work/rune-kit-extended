@@ -20,6 +20,7 @@ mod link;
     feature = "data-grid",
     feature = "diagrams",
     feature = "document-view",
+    feature = "export",
     feature = "patterns"
 ))]
 pub(crate) mod unseen;

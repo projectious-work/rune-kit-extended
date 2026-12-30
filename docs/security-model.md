@@ -80,7 +80,7 @@ elevation of privilege. A letter that is missing does not apply to the surface.
 | Address of the browser gallery | T: a prepared link | The part after `#` only selects a page from a fixed list | met: `examples/gallery/browser.rs` |
 | Local web server of `scripts/build-macos.sh` | I: others in the network read files | It listens on `127.0.0.1` and serves the build folder | met: the script |
 | Preview server of `scripts/docs.sh` | I: others in the network read the draft pages | None: it listens on all addresses, so that it works from a container. The pages are public anyway | out of scope: run it in a network that you trust |
-| Documentation site | T, E: foreign code in a page | Static pages, no foreign scripts, no forms, no cookies: met. The site has no content security policy yet; it has to set one itself: planned | partly met |
+| Documentation site | T, E: foreign code in a page | Static pages, no foreign scripts, no forms, no cookies: met. Each page brings a content security policy that allows files of this site only; the build stops without one. The gallery allows its one script by a hash | met: `scripts/docs.sh`, `scripts/docs-gallery.sh` |
 | Publishing the site | T: another state than the reviewed one | `scripts/docs-deploy.sh` publishes `origin/main` only and refuses a changed working tree | met: the script |
 | Dependencies | T, E: a changed or weak package | `Cargo.lock` is committed, Rune is fixed to one commit, and `scripts/check-licenses.sh` checks sources, licenses and known weaknesses before a release | met: `deny.toml`, `cargo xtask check` |
 
@@ -88,7 +88,7 @@ elevation of privilege. A letter that is missing does not apply to the surface.
 
 1. **Spreadsheets with another separator.** The apostrophe also protects the parts of a text after a semicolon or line
    end, because a program set to semicolons, as Excel is in some countries, cuts the file there. Other separators are
-   not covered. A cell that begins with a space or a full-width sign before the formula is not covered either.
+   not covered.
 2. **Rune.** Text layout, Markdown and image decoding are Rune's. The limits above keep known slow inputs away from it,
    but the library cannot check its code. Update Rune with the releases of this library.
 3. **Measured limits.** `paragraph_effort` is a measure for the fonts and the Rune revision that this library is tested

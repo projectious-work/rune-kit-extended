@@ -268,8 +268,8 @@ impl DocumentState {
     /// Shows another source, or the next version of this one. Above a limit nothing changes. Besides
     /// `limits` a fixed one, `paragraph_effort`, refuses paragraphs that would stop the application:
     /// tens of thousands of joined signs, invisible characters or web addresses without a space. The same
-    /// limit refuses a paragraph, list or short document of about a million English letters or 75,000 of
-    /// another script, more than 500,000 lines, 400,000 signs of Markdown, 100,000 paragraphs and other
+    /// limit refuses a paragraph, list or short document of about a million English letters or 150,000
+    /// of another script, more than 500,000 lines, 400,000 signs of Markdown, 100,000 paragraphs and other
     /// elements in the document, or 40,000 in one list.
     pub fn set_source(
         &mut self,
