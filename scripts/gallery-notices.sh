@@ -82,12 +82,13 @@ for line in (work / "tree").read_text(encoding="utf-8").splitlines():
         name, version = package.split()[:2]
         crates[name, version.removeprefix("v")] = license
 
+# The crates of RaTeX hold no license text; THIRD_PARTY_FORMULAS.md has it.
 users, missing = {}, []
 for (name, version), license in sorted(crates.items()):
     if name in own:
         continue
     found = [text for text in texts(folders[name, version]) if text]
-    if not found:
+    if not found and not name.startswith("ratex-"):
         missing.append(f"{name} {version} ({license or 'no license named'})")
     for text in found:
         users.setdefault(text, []).append(f"{name} {version}")
@@ -104,6 +105,8 @@ parts = [
 # The color themes are data of this crate, so no crate of their own names them.
 if "themes" in sys.argv[3].split(","):
     parts.insert(3, read(pathlib.Path("THIRD_PARTY_THEMES.md")))
+if "math" in sys.argv[3].split(","):
+    parts.insert(3, read(pathlib.Path("THIRD_PARTY_FORMULAS.md")))
 for text, names in users.items():
     parts.append("Used by: " + ", ".join(dict.fromkeys(names)) + "\n\n" + text)
 target.write_text(f"\n\n{RULE}\n".join(parts) + "\n", encoding="utf-8")

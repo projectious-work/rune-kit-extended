@@ -155,7 +155,12 @@ impl Theme {
             Appearance::Light
         };
         if let Some(theme) = self.color(wanted) {
-            return kit::layered(theme.kit().increased_contrast());
+            let kit = theme.kit();
+            return if contrast {
+                kit::strong(kit)
+            } else {
+                kit::quiet(kit)
+            };
         }
         let choice = match (self, dark) {
             (Theme::Neutral, _) if contrast => return neutral(dark).increased_contrast(),
@@ -177,7 +182,7 @@ pub struct Themes {
     chosen: Theme,
     list: ComboboxState,
     /// The Kit of the drawn color theme, which takes a while to calculate.
-    kept: RefCell<Option<(&'static str, Kit)>>,
+    kept: RefCell<Option<(&'static str, bool, Kit)>>,
 }
 
 impl Gallery {
@@ -212,10 +217,10 @@ impl Gallery {
         };
         let mut kept = self.themes.kept.borrow_mut();
         match &*kept {
-            Some((id, kit)) if *id == theme.id() => kit.clone(),
+            Some((id, more, kit)) if *id == theme.id() && *more == contrast => kit.clone(),
             _ => {
                 let kit = self.theme().kit(self.kit_of, dark, contrast);
-                *kept = Some((theme.id(), kit.clone()));
+                *kept = Some((theme.id(), contrast, kit.clone()));
                 kit
             }
         }

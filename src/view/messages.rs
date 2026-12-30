@@ -12,19 +12,31 @@ use rune_kit::{Kit, KitExt};
 
 #[cfg(feature = "assistant")]
 mod assistant;
+#[cfg(feature = "biology")]
+mod biology;
 #[cfg(feature = "operations")]
 mod operations;
-#[cfg(any(feature = "assistant", feature = "operations"))]
+#[cfg(any(feature = "assistant", feature = "biology", feature = "operations"))]
 mod set;
 
 #[cfg(feature = "assistant")]
 pub use assistant::AssistantMessages;
+#[cfg(feature = "biology")]
+pub use biology::BiologyMessages;
 #[cfg(feature = "operations")]
 pub use operations::OperationsMessages;
+#[cfg(feature = "chess")]
+mod chess;
+#[cfg(feature = "chess")]
+pub use chess::ChessMessages;
 #[cfg(feature = "maps")]
 mod map;
 #[cfg(feature = "maps")]
 pub use map::MapMessages;
+#[cfg(feature = "math")]
+mod math;
+#[cfg(feature = "math")]
+pub use math::{MathMessages, SignNames};
 #[cfg(feature = "editors")]
 mod comments;
 #[cfg(feature = "editors")]

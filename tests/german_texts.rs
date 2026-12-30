@@ -7,10 +7,13 @@
     feature = "assistant",
     feature = "charts-special",
     feature = "data-grid",
+    feature = "biology",
     feature = "drawings",
     feature = "editors",
     feature = "exchange",
+    feature = "chess",
     feature = "maps",
+    feature = "math",
     feature = "mobile",
     feature = "node-editor",
     feature = "notices",
@@ -26,11 +29,12 @@ use std::collections::{BTreeMap, BTreeSet};
 use rune::{Cx, El, Env, Label, Runtime};
 use rune_kit_extended::rune_kit::Kit;
 use rune_kit_extended::view::messages::{
-    AssistantMessages, ChartMessages, CommentMessages, DateStyle, DrawingMessages, EditorMessages,
-    ExportMessages, FileManagerMessages, GanttDetailMessages, GraphMessages, GridTexts,
-    InputMessages, Locale, MapMessages, Messages, MobileMessages, NoticeMessages,
-    OperationsMessages, PortfolioMessages, PrintMessages, ScheduleMessages, SpecialMessages,
-    SwimlaneMessages, TourMessages, ViewerMessages, WorkbenchMessages, german, german_label,
+    AssistantMessages, BiologyMessages, ChartMessages, ChessMessages, CommentMessages, DateStyle,
+    DrawingMessages, EditorMessages, ExportMessages, FileManagerMessages, GanttDetailMessages,
+    GraphMessages, GridTexts, InputMessages, Locale, MapMessages, MathMessages, Messages,
+    MobileMessages, NoticeMessages, OperationsMessages, PortfolioMessages, PrintMessages,
+    ScheduleMessages, SpecialMessages, SwimlaneMessages, TourMessages, ViewerMessages,
+    WorkbenchMessages, german, german_label,
 };
 use rune_kit_extended::view::stories::{Story, stories};
 use serde_json::Value;
@@ -81,14 +85,17 @@ fn tables() -> Vec<Table> {
         InputMessages
         WorkbenchMessages
         AssistantMessages
+        BiologyMessages
         SwimlaneMessages
         MobileMessages
         ChartMessages
+        ChessMessages
         EditorMessages
         CommentMessages
         ExportMessages
         GridTexts
         MapMessages
+        MathMessages
         NoticeMessages
         TourMessages
         OperationsMessages
@@ -197,6 +204,11 @@ fn ger003_no_text_was_left_in_english() {
         "Info",
         "Debug",
         "Trace",
+        "Alignment",
+        "Generation",
+        "Helix",
+        "Logo",
+        "Polar",
     ];
     for (_, english, german, _) in tables() {
         for (name, text) in &english {
@@ -320,6 +332,7 @@ fn ger010_each_component_shows_the_german_texts() {
     let own_data: &[(&str, &[&str])] = &[
         ("charts.sparkline.line", &["Line", "Area", "Bars"]),
         ("charts.special.gauge", &["Low", "Use of the hall"]),
+        ("charts.special.tally", &["Vote of the board"]),
         ("charts.special.violin", &["Cycle time"]),
         ("editor.blocks.document", &["Part"]),
         ("graph.editor.nodes", &["Rows", "Open orders"]),

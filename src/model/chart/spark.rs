@@ -3,7 +3,8 @@
 use super::spec::Mark;
 use crate::model::plot::{MarkerShape, PaintRole, Primitive, Sample, StrokePattern};
 
-const LINE: f32 = 1.5;
+/// A little finer than in a chart, since the whole picture is as high as a line of text.
+const LINE: f32 = 1.75;
 /// The size of a point, and of the mark at the last value.
 const POINT: f32 = 3.0;
 const LAST: f32 = 5.0;

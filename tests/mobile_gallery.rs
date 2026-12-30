@@ -269,6 +269,10 @@ fn content(page: Page) -> Option<Result<&'static str, &'static str>> {
         Page::Planning => Ok("gantt/head"),
         Page::Capacity => Ok("capacity/grid"),
         Page::Portfolio => Ok("portfolio/scroll"),
+        Page::Alignment => Ok("globins/pane"),
+        Page::Membrane => Ok("pump/pane"),
+        Page::Phylogeny => Ok("descent/pane"),
+        Page::Pedigree => Ok("family/pane"),
         Page::Exchange => Ok("exchange-plan/head"),
         Page::Appointments => Err("the choice of the time zone and of the dates is its subject"),
         Page::Start
@@ -295,6 +299,8 @@ fn content(page: Page) -> Option<Result<&'static str, &'static str>> {
         | Page::Functions
         | Page::Directions
         | Page::Maps
+        | Page::Formulas
+        | Page::Chess
         | Page::Compare
         | Page::Trends
         | Page::Export
@@ -374,6 +380,29 @@ fn mog010_a_plan_begins_in_the_upper_third() {
     tap(&mut rt, at, 1.0);
     let items = names(&rt, "menu-item");
     assert!(items.iter().any(|i| i == "Today"), "{items:?}");
+}
+
+/// The buttons for more and for files stand beside the choice in the head of a plan, not on it.
+#[test]
+fn mog010_the_head_of_a_plan_has_room_for_both_buttons() {
+    let heads = [
+        (Page::Planning, "gantt"),
+        (Page::Capacity, "capacity"),
+        (Page::Portfolio, "portfolio"),
+    ];
+    for size in [NARROWEST, PHONE] {
+        let mut rt = open(false, size, EDGES);
+        for (page, key) in heads {
+            show(&mut rt, page);
+            let [left, _, wide, _] = rect(&rt, &format!("{key}/toolbar/choice"));
+            let more = rect(&rt, &format!("{key}/toolbar/more"))[0];
+            assert!(
+                left + wide <= more + 0.5,
+                "{key}: {} on {more}",
+                left + wide
+            );
+        }
+    }
 }
 
 #[test]

@@ -2,8 +2,12 @@
 //! window or theme.
 
 pub mod base;
+#[cfg(feature = "biology")]
+pub mod biology;
 #[cfg(feature = "charts-core")]
 pub mod chart;
+#[cfg(feature = "chess")]
+pub mod chess;
 #[cfg(feature = "drawings")]
 pub mod drawing;
 #[cfg(feature = "editors")]
@@ -24,6 +28,8 @@ pub mod grid;
 pub mod log;
 #[cfg(feature = "maps")]
 pub mod map;
+#[cfg(feature = "math")]
+pub mod math;
 #[cfg(feature = "planning")]
 pub mod plan;
 #[cfg(any(

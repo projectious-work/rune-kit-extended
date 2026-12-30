@@ -1,5 +1,5 @@
 //! The special charts (`gauge-charts@v1`, `distribution-charts@v1`, `scientific-charts@v1`,
-//! `polar-charts@v1`, `range-charts@v1` and `xy-charts@v1`) without a window. It also writes
+//! `polar-charts@v1`, `range-charts@v1`, `xy-charts@v1` and `tally-and-lens@v1`) without a window. It also writes
 //! pictures to `target/gallery/special-charts/`.
 
 // Helpers of a test are test code too.
@@ -10,10 +10,11 @@ use std::path::Path;
 
 use rune_kit_extended::model::base::{Id, ModelError};
 use rune_kit_extended::model::chart::{
-    AxisKind, BoxGroup, Distribution, Dumbbell, Dumbbells, EventRow, Events, Field, Flow, Formula,
-    Funnel, Gauge, Goal, Goals, Hexbin, Horizon, Marimekko, Polar, PolarMark, PolarSeries, Radar,
-    RadarAxis, Record, Records, Smith, SmithPoint, SmithSeries, SpecialData, SpecialSeries,
-    SpecialSpec, Stage, Ternary, TernaryPoint, Variable, Xy, XyAxis, XyMark, XySeries,
+    AxisKind, BoxGroup, Detail, Distribution, Dumbbell, Dumbbells, EventRow, Events, Field, Flow,
+    Formula, Funnel, Gauge, Goal, Goals, Hexbin, Horizon, Marimekko, Polar, PolarMark, PolarSeries,
+    Radar, RadarAxis, Record, Records, Shade, Smith, SmithPoint, SmithSeries, SpecialData,
+    SpecialSeries, SpecialSpec, Stage, Tally, TallyGroup, Ternary, TernaryPoint, Variable, Xy,
+    XyAxis, XyMark, XySeries,
 };
 use rune_kit_extended::rune::render::cpu_boot::{CpuPainter, Scene, Target};
 use rune_kit_extended::rune::{Cx, El, Env, Key, KeyEvent, Mods, Runtime, WheelEvent, col};
@@ -130,6 +131,9 @@ fn samples() -> Vec<(&'static str, SpecialSpec, usize)> {
         ("push", spec(data::push()), 0),
         ("arrows", spec(data::current()), 0),
         ("streams", spec(data::current()), 1),
+        ("tally", spec(data::canteen()), 0),
+        ("detail", spec(data::motor()), 0),
+        ("lap", spec(data::lap()), 0),
     ]
 }
 
@@ -231,6 +235,8 @@ fn read(part: usize) {
         ("hexbin", "Points: 1", "Points"),
         ("wind", "310 h", "Angle"),
         ("ternary", "Valley 1", "Clay"),
+        ("tally", "Very good", "Of all"),
+        ("lap", "km/h", "Speed"),
         ("smith", "GHz", "Standing wave ratio"),
     ];
     for (name, spec, shape) in samples().into_iter().skip(part).step_by(3) {
@@ -510,6 +516,51 @@ fn odd_curves(rows: &[Vec<Option<f64>>]) -> Vec<SpecialSpec> {
     out
 }
 
+/// The same for rings of counted things, colors along lines and parts shown larger.
+fn odd_rings_and_parts(rows: &[Vec<Option<f64>>]) -> Vec<SpecialSpec> {
+    let mut out = Vec::new();
+    for counts in [
+        vec![],
+        vec![0, 0],
+        vec![1],
+        vec![0, 1, 0],
+        vec![u32::MAX; 3],
+        vec![1; 100],
+        vec![0; 100],
+        vec![9_999, 1, 1, 1, 1, 1, 1],
+    ] {
+        let titles = ["", "\u{202e}\n", "Short", &"long ".repeat(100)].map(String::from);
+        let group = |(i, count): (usize, &u32)| {
+            TallyGroup::new(i.to_string(), titles[i % 4].clone(), *count)
+        };
+        let made = Tally::new(counts.iter().enumerate().map(group).collect()).unwrap();
+        out.push(SpecialSpec::new("Odd", made.of("x".repeat(500))));
+    }
+    for row in rows {
+        for mark in [XyMark::Points, XyMark::Both, XyMark::Steps, XyMark::Stems] {
+            let points: Vec<_> = (0_u8..).zip(row).map(|(i, v)| (f64::from(i), *v)).collect();
+            for shade in [Shade::height(), Shade::values("", "", row.clone())] {
+                let series = XySeries::new("s", "S", points.clone()).mark(mark);
+                let Ok(made) = Xy::new(vec![series.shaded(shade)]) else {
+                    continue;
+                };
+                let detail = Detail::new([0.0, 1e-9], [-1e300, 5.0]).unwrap();
+                let spec = SpecialSpec::new("Odd", made);
+                out.push(spec.detail(detail.title("y".repeat(500))).unwrap());
+            }
+        }
+    }
+    for wild in ["1/x", "0/0", "sin(1/x)", "1e308 x"] {
+        let series = XySeries::formula("w", Formula::new(wild).unwrap());
+        let shade = Shade::rule("Wild", "", |[x, y]| y / x);
+        out.push(SpecialSpec::new(
+            "Odd",
+            Xy::new(vec![series.shaded(shade)]).unwrap(),
+        ));
+    }
+    out
+}
+
 /// Data at the edge of what the kinds take: without values, with values that are no numbers, huge,
 /// tiny and all the same.
 fn odd() -> Vec<SpecialSpec> {
@@ -572,6 +623,7 @@ fn odd() -> Vec<SpecialSpec> {
         add(Smith::new(50.0, vec![series]).unwrap().into());
     }
     out.extend(odd_curves(&rows));
+    out.extend(odd_rings_and_parts(&rows));
     out
 }
 
@@ -869,4 +921,94 @@ fn the_pointer_reads_a_function_where_it_is() {
         read.contains("sin x / x") && read.contains("cos x"),
         "{read}"
     );
+}
+
+/// Rests the pointer at a place of the drawing.
+fn hover(rt: &mut Runtime<App>, share: [f32; 2]) -> [f32; 2] {
+    let place = at(rt, share);
+    rt.pointer_move(place[0], place[1]);
+    settle(rt);
+    place
+}
+
+#[test]
+fn tal_the_magnifier_is_a_key_and_a_button_and_shows_what_is_at_the_pointer() {
+    let mut rt = focused(data::spring().unwrap(), 0);
+    let plain = picture(&mut rt, (720, 440));
+    press(&mut rt, letter("l"));
+    assert!(rt.state.chart.magnifies());
+    assert_eq!(rt.state.events, [SpecialEvent::MagnifierToggled(true)]);
+    hover(&mut rt, [0.4, 0.58]);
+    let larger = picture(&mut rt, (720, 440));
+    assert_ne!(plain, larger);
+    save_shot(&mut rt, "magnifier.png", (720, 440));
+    // It goes with a drag, and the plane stays.
+    let [from, to] = [at(&mut rt, [0.4, 0.5]), at(&mut rt, [0.6, 0.4])];
+    rt.pointer_down(from[0], from[1]);
+    rt.pointer_move(to[0], to[1]);
+    settle(&mut rt);
+    rt.pointer_up(to[0], to[1]);
+    settle(&mut rt);
+    assert_eq!(rt.state.chart.view(), None);
+    click(&mut rt, "chart/toolbar/magnifier");
+    assert!(!rt.state.chart.magnifies());
+    // The table has nothing to magnify, and a chart without a plane has no magnifier.
+    let mut rt = focused(data::canteen().unwrap(), 0);
+    press(&mut rt, letter("l"));
+    assert!(rt.state.events.is_empty());
+    assert!(!rt.state.chart.set_magnifier(true));
+}
+
+#[test]
+fn tal_the_magnifier_follows_the_keyboard_and_a_finger() {
+    let mut rt = focused(data::motor().unwrap(), 0);
+    press(&mut rt, letter("l"));
+    for _ in 0..4 {
+        press(&mut rt, Key::Right);
+    }
+    save_shot(&mut rt, "magnifier-keys.png", (720, 440));
+    let size = [360.0, 440.0];
+    let mut state = SpecialState::new("chart", data::lap().unwrap());
+    assert!(state.set_magnifier(true));
+    let mut rt = run(state, size, true);
+    rt.state.touch = true;
+    settle(&mut rt);
+    hover(&mut rt, [0.22, 0.4]);
+    save_shot(&mut rt, "magnifier-touch.png", (360, 440));
+}
+
+#[test]
+fn tal_a_part_shown_larger_is_read_there_too_and_stays_while_the_plane_moves() {
+    let mut rt = focused(data::motor().unwrap(), 0);
+    // The curve goes through one ampere at the middle of the right picture.
+    let [x, y] = at(&mut rt, [0.8, 0.5]);
+    rt.pointer_move(x, y);
+    settle(&mut rt);
+    let read = tree(&mut rt);
+    let said = read.split("Milliseconds: ").nth(1).unwrap();
+    let digits: String = said.chars().take_while(|c| c.is_ascii_digit()).collect();
+    let time: u32 = digits.parse().unwrap();
+    assert!((1..14).contains(&time), "{time}");
+    // The wheel and a drag there move nothing.
+    rt.wheel_event(WheelEvent::new(0.0, -50.0).at(x, y));
+    rt.pointer_down(x, y);
+    rt.pointer_move(x - 60.0, y);
+    rt.pointer_up(x - 60.0, y);
+    settle(&mut rt);
+    assert_eq!(rt.state.chart.view(), None);
+    // Where the plane moves away from the part, the larger picture stays.
+    assert!(rt.state.chart.set_view(Some([[100.0, 150.0], [5.0, 9.0]])));
+    settle(&mut rt);
+    save_shot(&mut rt, "detail-away.png", (720, 440));
+    assert!(rt.state.chart.spec().detail_shown().is_some());
+}
+
+#[test]
+fn tal_a_value_as_color_stands_in_the_readout_the_table_and_the_file() {
+    let mut rt = focused(data::lap().unwrap(), 0);
+    press(&mut rt, Key::Right);
+    let read = tree(&mut rt);
+    assert!(read.contains("Speed: 81 km/h"), "{read}");
+    // The ends of the scale stand in the legend.
+    assert!(read.contains("209 km/h"), "{read}");
 }
