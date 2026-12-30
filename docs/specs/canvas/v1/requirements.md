@@ -20,8 +20,8 @@ which prevails for them.
 
 - **CNV-012** Dashed lines SHALL keep the length of their dashes around corners.
 - **CNV-020** WHILE the scale changes, the point below the pointer or between the fingers SHALL stay where it is.
-- **CNV-021** The first look SHALL show the whole drawing, at most at life size. From the first press on, the ground SHALL move
-  only when the user or the host moves it.
+- **CNV-021** The first look SHALL show the whole drawing, at most at life size, or its first frame where the whole would be
+  shown at less than 30 percent. From the first press on, the ground SHALL move only when the user moves it.
 - **CNV-022** Only elements that show SHALL be built.
 - **CNV-053** The space bar and the middle button of the mouse SHALL move the drawing with every tool.
 
@@ -65,6 +65,25 @@ which prevails for them.
 - **CNV-062** Assistive technology SHALL get each element with its kind, its text and its place, and SHALL be told what was
   chosen and removed.
 - **CNV-063** The export SHALL hold the whole drawing as a picture, and its elements as rows.
+
+## Sort, turn and find
+
+- **CNV-064** The user SHALL be able to turn what is chosen into another kind of element, notes into a table and a table into
+  notes. The texts SHALL stay, and it SHALL be one step to undo.
+- **CNV-065** The user SHALL be able to lay out what is chosen in a row, a column or a grid, and to sort it into piles by
+  color, tag or author.
+- **CNV-066** WHEN the user looks for words, the system SHALL list the elements that hold them, also in tables, lists, cards
+  and mind maps, say how many there are, and show the one that the user picks.
+- **CNV-067** The library SHALL be a panel beside the drawing. The host SHALL store its file; the system SHALL tell it when it
+  has changed.
+- **CNV-068** WHEN the user pastes lines as notes, each line SHALL become one; as a mind map, the depth of a line SHALL give
+  its place.
+- **CNV-069** WHEN an element comes to lie in a frame or leaves it, it SHALL belong to that frame, or to none, from the same
+  step on.
+- **CNV-073** WHEN the user clicks a point within a line twice, it SHALL go away. WHEN they do so on a part of an elbow line
+  that they had moved, the part SHALL find its place itself again.
+- **CNV-074** WHEN an arrow starts and ends at the same element, it SHALL go around its corner.
+- **CNV-075** Each shape of the list SHALL grow until its label fits.
 
 ## Connectors
 
@@ -376,6 +395,229 @@ which prevails for them.
 - **CNV-158** The panel SHALL show at most 100 drawings until the user asks for more.
 - **CNV-159** The panel SHALL show in light and dark themes, with German texts and at a width of 360 points, with
   tiles of at least 44 by 44 points and no part outside of the panel.
+
+## Arrange and find
+
+- **CNV-160** WHEN the user aligns elements, the canvas SHALL move them to the left, middle or right, or to the upper,
+  middle or lower line of the box around all of them, and measure a turned element by the box around what shows.
+- **CNV-161** WHILE elements are aligned or distributed, the canvas SHALL move a group that is chosen as a whole as
+  one, and a frame together with what it holds. WHERE only one group is chosen, it SHALL arrange the parts of that
+  group.
+- **CNV-162** WHILE elements are aligned or distributed, the canvas SHALL not count an arrow that holds on to an
+  element, and SHALL move its ends with the elements.
+- **CNV-163** WHEN the user distributes three or more elements, the canvas SHALL keep the outer two in place and make
+  the room between all of them even. IF there is no room between them, it SHALL make the distances of their middles
+  even.
+- **CNV-164** WHEN the user mirrors elements, the canvas SHALL mirror places, angles, lines and pen lines in the box
+  around them, exchange a shape for its counterpart where there is one, keep texts, pictures and objects readable, and
+  let arrows hold on to the mirrored point.
+- **CNV-165** WHEN the user groups elements, the canvas SHALL keep groups that are chosen as a whole within the new
+  one, and SHALL not make a group of the same elements again. WHEN the user takes a group apart, it SHALL end the
+  outermost group that is chosen as a whole.
+- **CNV-166** WHERE the chosen elements are a part of a group, the canvas SHALL make the new group within that group.
+  An element that is chosen without the rest of its group SHALL leave it, and a group with one member left SHALL end.
+- **CNV-167** WHEN the user resizes several elements, the canvas SHALL scale their places and sizes from one box to
+  the other, and letters by what both sides have in common. An element that is turned by anything but quarters SHALL
+  keep its shape. No size SHALL become zero.
+- **CNV-168** WHEN the user turns several elements, the canvas SHALL turn them around one point, and keep the parts of
+  elbow lines level and upright.
+- **CNV-169** IF nothing or only unknown elements are chosen, the canvas SHALL change nothing.
+- **CNV-170** The canvas SHALL count an element to a frame if the middle of its box is in the frame and the box does
+  not reach around it. WHEN a frame is new or resized, it SHALL take in elements without a frame and let go of those
+  outside. Frames SHALL not stand in frames.
+- **CNV-171** WHEN elements have been moved, the canvas SHALL count them to the top frame where they are now, keep
+  them in their own frame while they are in it, and give a group one frame.
+- **CNV-172** WHEN the user frames a choice, the canvas SHALL put a frame with 20 points of room around it, which
+  holds the elements.
+- **CNV-173** WHILE an element is moved or resized, the canvas SHALL snap the edges that move, and the middle of a
+  moved element, to edges and middles of others within reach, and show one line along all elements that are on it.
+- **CNV-174** WHILE an element is moved, the canvas SHALL snap it to the middle between two neighbours, or beside two
+  at the distance that they have, and show the even distances.
+- **CNV-175** WHEN the user searches, the canvas SHALL find the text in texts, labels, objects and names of frames,
+  whatever the case of its letters, in the order of reading, with the line around each place, at most 1,000 places.
+- **CNV-176** WHERE a grid is on, the canvas SHALL snap an edge that nothing else within reach holds to the nearest
+  line of the grid.
+- **CNV-177** The canvas SHALL not panic while snapping to boxes without a size, at the farthest places or with
+  numbers that are not finite.
+- **CNV-178** WHEN the user copies elements, the canvas SHALL give new names to elements and groups, bring what a
+  frame holds, and let arrows hold on to the copies, or let go of what was not copied. The copy of a part of a group
+  SHALL stay in that group.
+- **CNV-179** WHEN a drawing is pasted, the canvas SHALL keep its own pictures where names clash, keep equal pictures
+  once, count what lands in a frame to that frame, and change nothing if not all of it fits.
+
+## Mind maps
+
+- **CNV-260** The system SHALL place the topics of a mind map to the right, on both sides of the middle, or downwards,
+  so that no two overlap and each stands beyond the topic before it, in the middle of those below it.
+- **CNV-261** WHILE a map has two sides, the system SHALL keep them about even; when topics are added or removed, the
+  others SHALL stay on their side.
+- **CNV-262** The system SHALL give each branch next to the middle a color, which the topics below it share and which
+  stays when branches are added, removed or moved. WHERE the user gives a topic a color, what follows from it SHALL
+  take it.
+- **CNV-263** WHEN a topic is moved, what follows from it SHALL move with it. The system SHALL refuse to move a topic
+  below itself, and to move the one in the middle.
+- **CNV-264** WHEN Alt and an arrow key are pressed, the system SHALL move the chosen topic in the direction that is
+  seen on the screen: among its neighbors, below the one before it, or beside the one above it.
+- **CNV-265** WHEN a topic is removed, the system SHALL choose the one beside it, or the one before it if there is
+  none.
+- **CNV-266** WHILE a topic is folded, the system SHALL hide what follows from it, show how many topics these are, and
+  give their room to the others. A new topic below it SHALL open it.
+- **CNV-267** The system SHALL read a map from indented text with tabs, spaces or signs of lists, and write it as text
+  with one tab for each level. Copying and pasting in a map SHALL use this text.
+- **CNV-268** IF a map would have more than 1,000 topics, 40 levels below the middle or 2,000 bytes in a topic, THEN
+  the system SHALL refuse the change, keep the map, and say so.
+- **CNV-269** WHEN an arrow key is pressed, the system SHALL choose the next topic in that direction.
+- **CNV-270** WHEN a topic is dropped, it SHALL go below the nearest topic, or before or after it where the pointer is
+  towards its upper or lower edge (left or right in a map that goes downwards). Farther than 60 points from all topics
+  nothing SHALL change.
+- **CNV-272** WHILE a map changes, the topic in its middle SHALL stay where it is on the canvas.
+- **CNV-273** IF a new topic is left without a text, THEN the system SHALL take it away again. An unfinished text
+  SHALL be kept when the user leaves the map.
+- **CNV-274** WHILE the user is in a map, Tab SHALL add a topic below the chosen one, Enter one beside it, F2 or a
+  letter SHALL write, Space fold, Delete remove, and Escape leave the map. WHILE a text is written, Enter SHALL end it
+  and Shift+Enter begin a new line. Adding and writing a topic SHALL be one step to undo.
+- **CNV-275** WHILE a topic is dragged, the system SHALL show it at the pointer and mark where it would go.
+- **CNV-276** WHILE the user is in a map, a bar SHALL offer to add, fold, remove and color topics, and to choose the
+  arrangement. Alt+F10 SHALL lead to it.
+- **CNV-277** The bar SHALL keep its size at every scale and stay in the view, with targets of at least 44 points on
+  touch.
+- **CNV-278** The system SHALL tell assistive technology the topics as a tree, with their level, whether they are
+  open, and which one is chosen.
+- **CNV-279** WHEN a key or a button chooses or adds a topic, the drawing SHALL move so that this topic can be seen.
+
+## Notes and cards
+
+- **CNV-200** WHEN a text is turned into notes, each line SHALL become one note, and each cell that comes from a
+  spreadsheet one, with its own line breaks; empty lines and cells SHALL become none.
+- **CNV-201** The system SHALL make at most 1,000 notes of one text and SHALL cut each text at 20,000 bytes without
+  breaking a letter.
+- **CNV-202** WHEN many notes are put on the canvas, they SHALL stand in rows around the given point, with names of
+  their own; IF one of them is refused, THEN the system SHALL add none.
+- **CNV-203** The system SHALL refuse notes and cards with more than 20 tags, 4 kinds of reactions, 200 steps, 500
+  bytes of a name, or 20,000 bytes of a text, of a title or of all steps together.
+- **CNV-204** WHEN the user gives a reaction, its number SHALL go up by one, and WHEN they give it again, down by one;
+  a reaction that nobody gave SHALL go away.
+- **CNV-205** A tag SHALL have the same color wherever its name is typed. WHILE the user is in a note or a card, they
+  SHALL be able to add tags and take them away; a name that is there already SHALL be added only once.
+- **CNV-206** A card SHALL be filled in by keyboard alone: title, text, steps, tags, person, day and state. Enter
+  SHALL begin a new step and Backspace SHALL remove an empty one.
+- **CNV-207** WHEN the user leaves a note or a card, what was typed SHALL become part of it as one step to undo.
+- **CNV-208** The letters of a note SHALL be the largest from 10 to 64 points with which the text and its longest word
+  fit. IF the smallest do not fit, THEN the note SHALL grow downwards when it is changed. A card SHALL grow in the
+  same way until all of it shows.
+- **CNV-209** The day of a card SHALL be read in the order of the locale or as year-month-day. IF it cannot be read,
+  THEN the card SHALL say how a day is written and SHALL keep the old one.
+- **CNV-210** WHEN elements are sorted by color, tag or author, the system SHALL make a pile for each value in reading
+  order, and one at the end for elements without a value.
+- **CNV-211** WHERE the piles are laid out, they SHALL stand side by side from the place of the first element.
+- **CNV-212** The system SHALL arrange elements as a row, a column, a grid or a pile, with an even distance that is
+  limited to 1,000 points.
+- **CNV-213** WHEN elements are arranged, a group and a frame with what it holds SHALL move as one, and locked
+  elements SHALL stay.
+- **CNV-214** Arrows that hold on to elements SHALL take no place in an arrangement and SHALL follow their elements.
+- **CNV-215** The system SHALL sort a canvas of 20,000 elements without comparing each with each other.
+- **CNV-216** WHEN an element becomes another kind, its text, its color, its identity, its groups, its angle and its
+  middle SHALL stay; tags and the person SHALL stay between notes and cards.
+- **CNV-217** IF the color of the old kind is not that of its area, THEN the new kind SHALL get that color as its
+  area: yellow of a plain note, the ink of a text.
+- **CNV-218** WHEN a card becomes another kind, its steps SHALL become lines of the text. WHEN only the paper of a
+  note changes, everything else SHALL stay.
+- **CNV-219** The system SHALL leave locked elements and kinds without a counterpart, such as lines, as they are, and
+  SHALL name the elements that changed.
+
+## Conversations
+
+- **CNV-310** Each thing that a person does with the conversations SHALL be a value that the host sends to the others.
+  Whoever has the same changes SHALL have the same conversations, in whatever order the changes came and however
+  often. A change SHALL come from whom the host says, not from whom it names itself.
+- **CNV-311** The system SHALL let a person change and remove only their own comments. Removing the first one SHALL
+  remove the conversation. What was removed SHALL not come back with a change that comes late.
+- **CNV-312** A conversation about an element SHALL go along when it is moved, changed in size or turned. WHEN the
+  element is removed, the conversation SHALL stay where it was, say so, and go along again if the element comes back.
+- **CNV-313** The system SHALL write conversations as text and read them again, for a file and for the network.
+- **CNV-314** IF a change would exceed 2,000 conversations, 200 comments in one, 10,000 bytes of a comment, 200 bytes
+  of a name, or has a place that is not finite or farther than 1 million points, THEN the system SHALL refuse it and
+  keep the conversations.
+- **CNV-315** The user SHALL begin a conversation with a tool (C) and a press, with the menu, or with C about what is
+  chosen; with the tool, Enter SHALL put it in the middle of the view. The keyboard SHALL go to the field for the
+  words. Comments SHALL be no change of the drawing and no step to undo.
+- **CNV-316** A panel SHALL list the conversations, open, resolved or all, with answers, changes, removal and
+  resolving, as in the comments of documents. The marks on the drawing SHALL be those of the list.
+- **CNV-317** Each conversation SHALL have a mark with the letters and the color of who began it. Its size SHALL not
+  depend on the scale, with a target of at least 44 points on touch. A press or Enter SHALL open the conversation, a
+  drag or the arrow keys SHALL move it.
+- **CNV-318** Marks that would cover each other SHALL stand as one with their number. A press SHALL enlarge the
+  drawing until they stand apart.
+- **CNV-319** The user SHALL be able to hide the marks (Shift+C). Someone who can only look at the drawing SHALL be
+  able to comment, unless the host closes the conversations. Without a person that the host names as the user there
+  SHALL be no comments.
+
+## Voting, timer and hidden writing
+
+- **CNV-340** The session SHALL come to the same state for everyone who took the same changes, in whatever order the
+  changes of different people arrive. A change that comes twice or too late SHALL have no effect.
+- **CNV-341** The session SHALL take a change only from the person who made it, and only within its limits: 1,000
+  elements and 99 votes for each person in a voting, 500 people, 24 hours, 20,000 notes, 4,000,000 bytes of text.
+- **CNV-342** The system SHALL write a change as text and read it again. IF a text is broken, THEN the system SHALL
+  refuse it and not repeat a part of it.
+- **CNV-343** WHEN someone joins, the host SHALL get changes that bring them to the state of now.
+- **CNV-344** The timer SHALL start with 1, 3, 5, 10 or 15 minutes, stop, pause, go on, and get one more minute, also
+  after its end. The time that is left SHALL come from the time that the host gives.
+- **CNV-345** WHILE the timer is on, everyone SHALL see the time that is left above the drawing, also with the panel
+  closed.
+- **CNV-346** WHEN the time is up, the system SHALL show it with a sign and words, and announce it once.
+- **CNV-347** WHERE the host gives no time, the system SHALL offer neither the timer nor an end of votings by time.
+- **CNV-348** WHEN someone starts a voting, it SHALL be about what they chose, or about all notes without a choice,
+  with 1 to 99 votes for each person, with or without an end by time, open or secret.
+- **CNV-349** WHILE a voting runs, each person SHALL be able to give several votes to one element and take them back,
+  at the element and in the panel, and SHALL not be able to give more than they have.
+- **CNV-350** WHILE a voting runs, everyone SHALL see how many votes each person has given. WHERE it is open, they
+  SHALL also see who voted for what and the sums; WHERE it is secret, only their own votes.
+- **CNV-351** WHEN the one who started the voting ends it, or its time is up, the votes that they have SHALL count for
+  all.
+- **CNV-352** WHEN a voting is over, the panel SHALL list the elements by their votes, the same rank for the same
+  number, and each element SHALL show its number until the user hides the result. WHERE it was secret, the names stay
+  hidden.
+- **CNV-353** Votings SHALL not change the drawing nor its steps to undo, and SHALL work where it can only be read.
+- **CNV-354** WHILE notes are written hidden, each person SHALL see the text, tags, author and reactions only of notes
+  that were there before and of their own. The notes of others SHALL show gray lines.
+- **CNV-355** WHILE a note is hidden, neither assistive technology, the list of contents, the export, copying nor
+  going into it SHALL give its text.
+- **CNV-356** WHEN someone shows the notes, all SHALL be readable to everyone.
+- **CNV-357** WHILE notes are written hidden, everyone SHALL see how many notes each person has written.
+- **CNV-358** All acts SHALL work with the keyboard, and with a finger on targets of at least 44 by 44 points. What
+  others start or end SHALL be announced.
+- **CNV-359** Everything SHALL show in light and dark themes, in the theme projectious, with German texts and at a
+  width of 360 points.
+
+## Planning poker
+
+- **CNV-360** The system SHALL offer the decks Fibonacci, Fibonacci with ½ and round numbers, T-shirt sizes and powers
+  of two, and own decks of 2 to 30 different cards with up to 32 bytes each. Each deck SHALL have a card for "I cannot
+  tell" and one for a pause.
+- **CNV-361** WHILE the cards are hidden, no change that the system gives to the host SHALL tell which card somebody
+  chose, only that they did. WHEN the cards are shown, the system SHALL give the own card as an answer, and SHALL
+  refuse another choice.
+- **CNV-362** WHEN a change arrives twice or too late, it SHALL do nothing. WHEN two rounds begin at the same time,
+  everyone SHALL go on with the same one.
+- **CNV-363** WHEN the cards are shown, the system SHALL count each card with who chose it, and SHALL give the median,
+  the nearest card to it (the larger of two), the smallest and the largest estimate, and whether all agree. For decks
+  without numbers, the middle SHALL follow the order of the cards.
+- **CNV-364** WHEN the group agrees on an estimate for a note or a card, the estimate SHALL become its tag in the
+  place of the one before; for an entry of a list, it SHALL go into a field that can hold it, or into a new one. A
+  locked element SHALL stay as it is.
+- **CNV-365** The system SHALL remember up to 200 rounds of which cards were shown, with the estimate that was agreed
+  on last.
+- **CNV-366** WHEN somebody comes later, they SHALL be able to get all that is known, without hidden cards; who was
+  away while the cards were shown SHALL still show their own.
+- **CNV-367** The system SHALL refuse changes that nobody can have done and those beyond its limits (500 people,
+  titles of 500 bytes, texts of 16 million bytes), and SHALL then change nothing. Each change SHALL be the same after
+  its way as text.
+- **CNV-368** A round SHALL be possible by keys alone, from the title to the agreed estimate. The estimate on the
+  canvas SHALL be one step to undo.
+- **CNV-369** The panel SHALL show who has chosen, name the lowest and the highest estimate, and say why own cards
+  cannot be used. WHILE the panel is closed and somebody else began a round, the canvas SHALL ask the user once
+  whether they join. On touch, each target SHALL be at least 44 points high and wide.
 
 ## Links
 

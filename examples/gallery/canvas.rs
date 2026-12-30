@@ -245,7 +245,7 @@ fn drawing() -> Result<Canvas, ModelError> {
 
 /// The user and three others, whom this example plays.
 const TEAM: [(&str, &str); 4] = [
-    ("you", "You"),
+    ("you", "Alex Roth"),
     ("ada", "Ada Lind"),
     ("ben", "Ben Okafor"),
     ("mara", "Mara Voss"),

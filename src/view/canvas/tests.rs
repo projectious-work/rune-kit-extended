@@ -447,7 +447,7 @@ fn cnv069_what_is_dragged_into_a_frame_belongs_to_it() {
 }
 
 #[test]
-fn cnv070_two_presses_take_a_point_of_a_line_away() {
+fn cnv073_two_presses_take_a_point_of_a_line_away() {
     let mut state = state();
     let id = draw(&mut state, CanvasTool::Line, [0.0, 0.0], [200.0, 0.0]);
     drag(&mut state, at(100.0, 0.0), at(100.0, 80.0));
@@ -466,7 +466,7 @@ fn cnv070_two_presses_take_a_point_of_a_line_away() {
 }
 
 #[test]
-fn cnv070_two_presses_let_a_part_of_an_elbow_arrow_find_its_place_again() {
+fn cnv073_two_presses_let_a_part_of_an_elbow_arrow_find_its_place_again() {
     let mut state = state();
     state.course = Course::Elbow;
     let to = [[0.0, 0.0], [300.0, 200.0]];
@@ -490,7 +490,7 @@ fn cnv070_two_presses_let_a_part_of_an_elbow_arrow_find_its_place_again() {
 }
 
 #[test]
-fn cnv071_an_arrow_from_an_element_to_itself_goes_around_its_corner() {
+fn cnv074_an_arrow_from_an_element_to_itself_goes_around_its_corner() {
     let mut state = state();
     draw(
         &mut state,
@@ -509,7 +509,7 @@ fn cnv071_an_arrow_from_an_element_to_itself_goes_around_its_corner() {
 }
 
 #[test]
-fn cnv072_a_shape_of_the_list_grows_with_its_label() {
+fn cnv075_a_shape_of_the_list_grows_with_its_label() {
     use crate::model::canvas::{Outline, Words};
     for outline in Outline::ALL.iter().copied() {
         let form = Form::Shape(outline);
