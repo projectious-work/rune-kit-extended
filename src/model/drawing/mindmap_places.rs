@@ -29,7 +29,7 @@ struct Branch {
 
 /// A disc or a bar with round ends.
 #[derive(Clone, Copy)]
-struct Shape {
+struct Capsule {
     ends: [Point; 2],
     half: f64,
 }
@@ -200,13 +200,13 @@ fn tightened(
     [least, ways]: [&[f64]; 2],
 ) -> f64 {
     least_that(0.0, 1.0, |part| {
-        let mut shapes: Vec<Vec<Shape>> = Vec::with_capacity(below.len() + 1);
+        let mut shapes: Vec<Vec<Capsule>> = Vec::with_capacity(below.len() + 1);
         for (i, branch) in below.iter().enumerate() {
             let way = part.mul_add(ways[i] - least[i], least[i]);
             shapes.push(outlines(tree, radii, branch, way, angles[i]));
         }
         if tree.parent(at).is_some() {
-            shapes.push(vec![Shape {
+            shapes.push(vec![Capsule {
                 ends: [[0.0; 2], [-AWAY, 0.0]],
                 half: thickness(radii[at], radii[at]) / 2.0,
             }]);
@@ -223,13 +223,13 @@ fn tightened(
 
 /// The discs of a branch and the bars that lead to them, but for the piece of the first bar at the
 /// concept where all branches meet.
-fn outlines(tree: &Tree, radii: &[f64], branch: &Branch, way: f64, angle: f64) -> Vec<Shape> {
+fn outlines(tree: &Tree, radii: &[f64], branch: &Branch, way: f64, angle: f64) -> Vec<Capsule> {
     let mut middles = std::collections::BTreeMap::new();
     let mut shapes = Vec::with_capacity(branch.concepts.len() * 2);
     for &(c, [x, y]) in &branch.concepts {
         let middle = turn([x + way, y], angle);
         middles.insert(c, middle);
-        shapes.push(Shape {
+        shapes.push(Capsule {
             ends: [middle; 2],
             half: radii[c],
         });
@@ -240,7 +240,7 @@ fn outlines(tree: &Tree, radii: &[f64], branch: &Branch, way: f64, angle: f64) -
             let start = radii[parent] / x.hypot(way).max(1.0);
             [middle[0] * start, middle[1] * start]
         });
-        shapes.push(Shape {
+        shapes.push(Capsule {
             ends: [from, middle],
             half: thickness(radii[parent], radii[c]) / 2.0,
         });
@@ -254,7 +254,7 @@ pub(super) fn thickness(a: f64, b: f64) -> f64 {
 }
 
 /// A circle around the shapes, except for a bar without an end.
-fn ball(shapes: &[Shape]) -> (Point, f64) {
+fn ball(shapes: &[Capsule]) -> (Point, f64) {
     let ends = || shapes.iter().flat_map(|shape| shape.ends);
     let sides = ends().fold([f64::MAX, f64::MAX, f64::MIN, f64::MIN], |s, [x, y]| {
         [s[0].min(x), s[1].min(y), s[2].max(x), s[3].max(y)]
@@ -271,7 +271,7 @@ fn ball(shapes: &[Shape]) -> (Point, f64) {
 }
 
 /// Whether two branches keep their distance. Two bars that leave the same concept come close there.
-fn clear(a: &[Shape], b: &[Shape]) -> bool {
+fn clear(a: &[Capsule], b: &[Capsule]) -> bool {
     a.iter().all(|a| {
         b.iter().all(|b| {
             let bars = a.ends[0] != a.ends[1] && b.ends[0] != b.ends[1];
