@@ -369,11 +369,17 @@ pub fn page(state: &Gallery, k: &Kit) -> El {
         .min_h(0.0)
         .child(table)
         .children(failures);
+    // The words stand in the line of the choices, not below the requests that wait.
+    let (beside, below) = if phone::compact(k).on {
+        (None, Some(said))
+    } else {
+        (Some(said), None)
+    };
     let controls = col()
         .w_full()
         .gap(space::of(k).group)
-        .child(layout::controls(k, controls))
+        .child(layout::controls(k, controls).children(beside))
         .children(page.holding.then(|| queue(k, page)));
     let side = super::parts::side(k, [filters, manager]);
-    layout::told(k, Some(controls), said, main, Some(side))
+    layout::work(k, Some(controls), main, Some(side)).children(below)
 }

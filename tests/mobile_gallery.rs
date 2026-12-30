@@ -210,6 +210,7 @@ fn unreachable(rt: &Runtime<Gallery>, page: Page, height: f32) -> Vec<String> {
 /// The other pages are lists of examples, each with its own words above it.
 fn content(page: Page) -> Option<Result<&'static str, &'static str>> {
     const PLANNING: &str = "the bars of the plans fold in their own change";
+    // Without a rule for the rest, so that a new page has to be named here.
     Some(match page {
         Page::Customers => Ok("workbench-board/stack"),
         Page::Analytics => Ok("analytics-board/stack"),
@@ -227,6 +228,7 @@ fn content(page: Page) -> Option<Result<&'static str, &'static str>> {
         Page::Documents => Ok("document/text"),
         Page::MarkdownEditor => Ok("markdown/source-scroll"),
         Page::BlockEditor => Ok("blocks/scroll"),
+        Page::Comments => Ok("notes/scroll"),
         Page::JsonTree => Ok("json/tree"),
         Page::Paged => Ok("offer/pages"),
         Page::ImageEditing => Ok("photo/stage"),
@@ -248,7 +250,39 @@ fn content(page: Page) -> Option<Result<&'static str, &'static str>> {
         Page::Bookings => Ok("rooms/grid"),
         Page::Planning | Page::Capacity | Page::Portfolio | Page::Exchange => Err(PLANNING),
         Page::Appointments => Err("the choice of the time zone and of the dates is its subject"),
-        _ => return None,
+        Page::Start
+        | Page::Report
+        | Page::Forms
+        | Page::Properties
+        | Page::Navigation
+        | Page::Commands
+        | Page::States
+        | Page::Approvals
+        | Page::Versions
+        | Page::Phones
+        | Page::Sparklines
+        | Page::Charts
+        | Page::Live
+        | Page::Price
+        | Page::Statistical
+        | Page::Delivery
+        | Page::Shares
+        | Page::Goals
+        | Page::Distributions
+        | Page::Scientific
+        | Page::Directions
+        | Page::Maps
+        | Page::Compare
+        | Page::Trends
+        | Page::Export
+        | Page::Tours
+        | Page::Diagrams
+        | Page::Images
+        | Page::Overview
+        | Page::Plot
+        | Page::Video
+        | Page::Standard(_)
+        | Page::Planned(_) => return None,
     })
 }
 

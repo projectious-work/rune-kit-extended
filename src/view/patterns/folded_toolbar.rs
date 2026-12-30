@@ -699,16 +699,16 @@ pub(in crate::view) fn story_toolbar(kit: &Kit) -> El {
     let id = Id::new;
     let items = || {
         [
-            ToolItem::action(id("open"), "Open").keep(2),
-            ToolItem::switch(id("only"), "Only mine", true).keep(1),
+            ToolItem::action(id("assign"), "Assign").keep(2),
+            ToolItem::switch(id("only"), "Mine only", true).keep(1),
             ToolItem::action(id("print"), "Print all"),
             ToolItem::action(id("move"), "Move").in_menu(),
         ]
     };
     let lines = [("wide", 480.0), ("narrow", 280.0)].map(|(key, width)| {
         let known = [
-            ("open", "Open"),
-            ("only", "Only mine"),
+            ("assign", "Assign"),
+            ("only", "Mine only"),
             ("print", "Print all"),
         ];
         let known = known.map(|(part, label)| (id(part), label));
