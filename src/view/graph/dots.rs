@@ -8,10 +8,14 @@ use crate::model::graph::Network;
 use crate::view::render::{Mark, marks};
 use crate::view::tokens::{ChartTokens, GraphTokens, caption, measures};
 
-/// The most links in view that keep their full color and get arrow heads.
+/// The most links in view that get arrow heads, and the scale from which they do: before that the
+/// heads would hide the dots.
 const FEW: usize = 400;
-/// How much of its color a line among many keeps, and what does not stand out.
-const MANY: f32 = 0.4;
+const READABLE: f32 = 0.35;
+/// The most nodes that keep dots of the full least size; those of more nodes are smaller.
+const ROOMY: f32 = 300.0;
+/// How much of its color a line keeps, so that the dots come first, and what does not stand out.
+const QUIET: f32 = 0.4;
 const ASIDE: f32 = 0.2;
 /// The most names at once.
 const NAMES: usize = 120;
@@ -47,6 +51,15 @@ fn dot(out: &mut Vec<Mark>, middle: [f32; 2], width: f32, (color, look): (Color,
             out.push(Mark::Filled(place(inner), inner / 2.0, kit.c.bg_base));
         }
     }
+}
+
+/// How wide a node shows: `own` is its width and that of the largest node, `least` the least width
+/// among very many nodes and among few.
+fn shown_width(own: [f32; 2], scale: f32, count: usize, least: [f32; 2]) -> f32 {
+    let room = (ROOMY / count.max(1) as f32).sqrt().min(1.0);
+    let least = (least[1] * room).max(least[0]);
+    // Also where all of it is far away, a heavy node is larger than a light one.
+    (own[0] * scale).max(least * (1.0 + own[0] / own[1] / 2.0))
 }
 
 /// The sign of a group beside its name.
@@ -111,6 +124,8 @@ pub(super) struct Dots<'a> {
     pub(super) group: Option<usize>,
     /// What the search found, while there is one.
     pub(super) found: Option<&'a [usize]>,
+    /// The width of the largest node, more than nothing.
+    pub(super) widest: f32,
     pub(super) kit: &'a Kit,
 }
 
@@ -145,8 +160,11 @@ impl Dots<'_> {
     /// The middle of a node in the pane and its width there.
     fn node(&self, at: usize) -> Option<([f32; 2], f32)> {
         let middle = self.board.place(self.network.middle(at)?);
-        let least = measures(self.kit).shape.line_strong;
-        let width = (self.network.width(at)? * self.board.scale()).max(least);
+        let shape = measures(self.kit);
+        let least = [shape.shape.line_strong, shape.space.related];
+        let count = self.network.nodes().len();
+        let own = [self.network.width(at)?, self.widest];
+        let width = shown_width(own, self.board.scale(), count, least);
         Some((middle, width))
     }
 
@@ -204,8 +222,9 @@ impl Dots<'_> {
             let color = match (touches, aside, many) {
                 (true, _, _) => tokens.highlight,
                 (false, true, _) => tokens.edge.alpha(ASIDE),
-                (false, false, true) => tokens.edge.alpha(MANY),
-                (false, false, false) => tokens.edge,
+                // Between nodes that the user asked for.
+                (false, false, false) if bright.is_some() => tokens.edge,
+                (false, false, _) => tokens.edge.alpha(QUIET),
             };
             let width = if touches {
                 layout.shape.line_strong
@@ -213,7 +232,7 @@ impl Dots<'_> {
                 layout.shape.line
             };
             let out = if touches { &mut above } else { &mut *out };
-            if touches || !many {
+            if touches || (!many && self.board.scale() >= READABLE) {
                 self.head(out, &mut points, b, layout.space.related, color);
             }
             match points.as_slice() {
@@ -346,5 +365,23 @@ impl Dots<'_> {
             );
         }
         out
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::shown_width;
+
+    #[test]
+    fn nwl_030_nodes_stay_large_enough_to_see() {
+        let show = |own: f32, scale, count| shown_width([own, 40.0], scale, count, [2.0, 8.0]);
+        // Up to 300 nodes, however far away, and the heavier one larger.
+        assert!(show(8.0, 0.05, 300) >= 8.0);
+        assert!(show(40.0, 0.05, 300) > show(8.0, 0.05, 300));
+        // Many nodes have smaller dots, but never lose them.
+        assert!(show(8.0, 0.05, 2_500) < show(8.0, 0.05, 300));
+        assert!(show(8.0, 0.05, 10_000) >= 2.0);
+        // From near the natural size counts.
+        assert!((show(40.0, 1.0, 120) - 40.0).abs() < 1e-3);
     }
 }

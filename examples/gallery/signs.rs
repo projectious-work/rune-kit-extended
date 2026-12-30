@@ -42,6 +42,9 @@ signs! {
     /// Blocks one below the other, with a grip.
     BLOCKS "blocks"
         "M5.5 2H14V5H5.5ZM5.5 6.5H14V9.5H5.5ZM5.5 11H14V14H5.5ZM2 7H2.1M2 9H2.1M3.4 7H3.5M3.4 9H3.5"
+    /// Words spoken about a text.
+    SPEECH "speech"
+        "M2 2.5H14V11H7.5L4.5 13.8V11H2ZM5 5.5H11M5 8H9"
     /// Boxes with lines.
     DIAGRAM "diagram"
         "M6 2H10V5H6ZM2 11H6V14H2ZM10 11H14V14H10ZM8 5V8M4 11V8H12V11"

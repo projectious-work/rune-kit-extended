@@ -7,6 +7,8 @@ use rune_kit::Kit;
 
 use super::Story;
 use super::page;
+#[cfg(feature = "editors")]
+use crate::view::comments::story_comments;
 #[cfg(feature = "document-view")]
 use crate::view::document::story_document;
 #[cfg(feature = "editors")]
@@ -136,6 +138,17 @@ fn editors() -> Vec<Story> {
                 "document",
                 "editors",
                 |kit| page(kit, story_block_editor(kit)),
+            )
+        },
+        Story {
+            states: &["open conversation", "words are gone", "resolved"],
+            expected: &[("group", "Comments"), ("button", "Comments: 3")],
+            ..story(
+                "comments.pane.conversations",
+                "Comments",
+                "conversations",
+                "editors",
+                |kit| page(kit, story_comments(kit)),
             )
         },
     ]

@@ -28,6 +28,8 @@ pub(super) struct Link<S> {
     pub(super) mentions: bool,
     /// A picture for a story: it shows every control, and none does anything.
     pub(super) still: bool,
+    /// Whether the user may comment.
+    pub(super) comments: bool,
 }
 
 impl<S> Clone for Link<S> {
@@ -40,6 +42,7 @@ impl<S> Clone for Link<S> {
             images: self.images,
             mentions: self.mentions,
             still: self.still,
+            comments: self.comments,
         }
     }
 }
@@ -117,6 +120,15 @@ impl<S: 'static> Link<S> {
         self.emit(s, BlockEditorEvent::Changed, tx);
     }
 
+    pub(super) fn comment(&self, s: &mut S, tx: &mut Tx) {
+        if let Some(place) = (self.state)(s).selected_place() {
+            for edit in (self.state_mut)(s).fields.values_mut() {
+                edit.focused = false;
+            }
+            self.emit(s, BlockEditorEvent::CommentWanted(place), tx);
+        }
+    }
+
     pub(super) fn save(&self, s: &mut S, tx: &mut Tx) {
         let state = (self.state_mut)(s);
         if self.emit.is_none() || !state.can_save() {
@@ -160,8 +172,12 @@ impl<S: 'static> Link<S> {
     pub(super) fn moved(&self, s: &mut S, field: Field, tx: &mut Tx) {
         let state = (self.state_mut)(s);
         state.active = Some(field);
+        let reached = state.reached();
         if state.choice.is_some() && state.query().is_none() {
             self.follow_choice(s, tx);
+        }
+        if let Some(id) = reached {
+            self.emit(s, BlockEditorEvent::PlaceReached(id), tx);
         }
     }
 

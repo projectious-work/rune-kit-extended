@@ -14,6 +14,10 @@ pub struct EditorTokens {
     pub source_code: Color,
     /// Line between the source and its preview.
     pub divider: Color,
+    /// Behind words that a comment refers to.
+    pub place: Color,
+    /// Behind the words of the comment that is open.
+    pub place_active: Color,
 }
 
 impl KitExt for EditorTokens {
@@ -24,6 +28,8 @@ impl KitExt for EditorTokens {
             source_marker: c.text_accent,
             source_code: c.text_muted,
             divider: c.border_base,
+            place: kit.alpha(c.warning.icon, 0.1),
+            place_active: kit.alpha(c.warning.icon, 0.19),
         }
     }
 }

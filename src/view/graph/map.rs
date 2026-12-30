@@ -384,7 +384,7 @@ impl<S: 'static> NetworkMapView<S> {
         let slack = if kit.touch_controls() {
             layout.size.touch / 2.0
         } else {
-            layout.space.control
+            layout.space.related
         };
         let label = format!("{}: {}", self.label, state.summary(&hands.words));
         let (taps, keys, by) = (hands.clone(), hands.clone(), pane::pan_step(kit));
@@ -408,6 +408,7 @@ impl<S: 'static> NetworkMapView<S> {
             hovered: state.hovered,
             group: state.group,
             found: state.searches().then_some(state.found.as_slice()),
+            widest: state.network.widest(),
             kit,
         };
         let view = view.children(dots.build());
@@ -594,6 +595,7 @@ pub(super) fn story_map(state: &NetworkMapState, viewport: [f32; 2], kit: &Kit) 
         hovered: None,
         group: None,
         found: None,
+        widest: state.network.widest(),
         kit,
     };
     rune::el()
