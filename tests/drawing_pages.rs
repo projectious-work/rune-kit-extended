@@ -45,7 +45,10 @@ fn settle(rt: &mut Runtime<Gallery>) {
     }
 }
 
+/// A row of choices can be longer than a phone is wide, so the choice is scrolled to first.
 fn click(rt: &mut Runtime<Gallery>, key: &str) {
+    rt.update(|_, tx| tx.scroll_into_view(key));
+    settle(rt);
     rt.click(key);
     settle(rt);
 }
@@ -125,6 +128,18 @@ fn a_word_is_read_and_a_net_fires() {
     click(&mut rt, "machines/do/take2");
     assert_eq!(said(&rt, "machines/said"), "Fired: Take 1");
     picture(&mut rt, WIDE, "state-machines-fired");
+}
+
+#[test]
+fn a_sale_goes_on_and_a_process_turns() {
+    let mut rt = open("entities", false, WIDE);
+    click(&mut rt, "entities/pick/3");
+    click(&mut rt, "entities/do/next");
+    assert_eq!(said(&rt, "entities/said"), "Contract is done.");
+    click(&mut rt, "entities/pick/2");
+    click(&mut rt, "entities/do/turn");
+    assert_eq!(said(&rt, "entities/said"), "Drawn downwards");
+    picture(&mut rt, WIDE, "entities-turned");
 }
 
 /// `DRW-022`: the parts are reached with the arrow keys, and Enter lets the page act.

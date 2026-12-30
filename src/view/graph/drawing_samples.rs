@@ -6,8 +6,11 @@ use rune_kit::Kit;
 use super::drawing::{DrawingState, story_drawing};
 use crate::model::base::Id;
 use crate::model::drawing::{
-    Automaton, NetArc, NetPlace, NetTransition, PetriNet, State, Transition,
+    Attribute, Automaton, Cardinality, Chain, ChainBranch, ChainStep, Course, Entity,
+    EntityDiagram, NetArc, NetPlace, NetTransition, PetriNet, Relation, State, StepShape,
+    StepState, Transition,
 };
+use crate::model::graph::Direction;
 use crate::view::tokens::measures;
 
 fn page(kit: &Kit, state: &DrawingState) -> El {
@@ -59,6 +62,46 @@ pub(in crate::view) fn petri(kit: &Kit) -> El {
     ];
     match PetriNet::new(places, gates, &arcs) {
         Ok(net) => page(kit, &DrawingState::new("story-petri", net)),
+        Err(_) => col(),
+    }
+}
+
+pub(in crate::view) fn tables(kit: &Kit) -> El {
+    let entities = vec![
+        Entity::new("customer", "Customer")
+            .with(Attribute::new("id").key())
+            .with(Attribute::new("name")),
+        Entity::new("order", "Order")
+            .with(Attribute::new("id").key())
+            .with(Attribute::new("customer").foreign()),
+    ];
+    let relations = vec![
+        Relation::new("places", "places")
+            .end("customer", Cardinality::One)
+            .end("order", Cardinality::ZeroOrMore),
+    ];
+    let Ok(diagram) = EntityDiagram::new(entities, relations) else {
+        return col();
+    };
+    let mut state = DrawingState::new("story-tables", diagram.direction(Direction::Down));
+    state.select(Some(&Id::new("order")));
+    page(kit, &state)
+}
+
+pub(in crate::view) fn chain(kit: &Kit) -> El {
+    let steps = vec![
+        ChainStep::new("offer", "Offer").state(StepState::Done),
+        ChainStep::new("check", "Accepted?")
+            .shape(StepShape::Diamond)
+            .state(StepState::Current),
+        ChainStep::new("send", "Send")
+            .via("yes")
+            .state(StepState::Ahead),
+    ];
+    let revise = ChainStep::new("revise", "Revise").via("no");
+    let branches = vec![ChainBranch::new("check", vec![revise])];
+    match Chain::new(Course::Line(Direction::Down), steps, branches) {
+        Ok(chain) => page(kit, &DrawingState::new("story-chain", chain)),
         Err(_) => col(),
     }
 }

@@ -8,9 +8,10 @@ use std::cell::RefCell;
 
 use rune_kit_extended::model::base::{Id, ModelError};
 use rune_kit_extended::model::drawing::{
-    Automaton, Circuit, CircuitPart, DeviceKind, Drawing, Figure, FigureMark, FigurePoint,
+    Attribute, Automaton, Cardinality, Chain, ChainBranch, ChainStep, Circuit, CircuitPart, Course,
+    DeviceKind, Drawing, Entity, EntityDiagram, EntityNotation, Figure, FigureMark, FigurePoint,
     GateKind, Logic, LogicPart, NetArc, NetPlace, NetTransition, PartKind, PetriNet, Picture,
-    SetItem, SetRegion, Sets, Sketch, Spacing, State, Transition, Type,
+    Relation, SetItem, SetRegion, Sets, Sketch, Spacing, State, StepState, Transition, Type,
 };
 use rune_kit_extended::view::messages::DrawingMessages;
 
@@ -232,4 +233,63 @@ fn a_logic_diagram_says_the_values_of_its_gates() {
     let drawing = sketched(&Logic::new(parts).unwrap());
     assert_eq!(drawing.summary(), "Parts: 4");
     assert_eq!(detail(&drawing, "n"), "value 0; takes A, B");
+}
+
+#[test]
+fn entities_and_relations_say_what_the_picture_shows() {
+    use Cardinality::{One, OneOrMore, ZeroOrMore, ZeroOrOne};
+    let entities = vec![
+        Entity::new("a", "House")
+            .with(Attribute::new("number").key())
+            .with(Attribute::new("age").derived()),
+        Entity::new("b", "Room")
+            .weak()
+            .with(Attribute::new("house").of("int").key().foreign())
+            .with(Attribute::new("use").many()),
+    ];
+    let relations = vec![
+        Relation::new("has", "has")
+            .end("a", One)
+            .end("b", OneOrMore),
+        Relation::new("next", "")
+            .end("b", ZeroOrOne)
+            .role("left")
+            .end("b", ZeroOrMore),
+    ];
+    let diagram = EntityDiagram::new(entities, relations).unwrap();
+    for notation in [EntityNotation::Chen, EntityNotation::CrowsFoot] {
+        let drawing = sketched(&diagram.clone().notation(notation));
+        assert_eq!(drawing.summary(), "Entities: 2, relations: 2");
+        assert_eq!(detail(&drawing, "a"), "number (key), age (calculated)");
+        let room = "weak entity, house (int, key, foreign key), use (several values)";
+        assert_eq!(detail(&drawing, "b"), room);
+        assert_eq!(
+            detail(&drawing, "has"),
+            "House: exactly one; Room: one or more"
+        );
+        let next = "Room (left): none or one; Room: any number";
+        assert_eq!(detail(&drawing, "next"), next);
+    }
+}
+
+#[test]
+fn a_chain_says_the_state_of_its_steps_and_what_comes_next() {
+    let steps = vec![
+        ChainStep::new("a", "Ask").state(StepState::Done),
+        ChainStep::new("b", "Build")
+            .via("yes")
+            .state(StepState::Current),
+        ChainStep::new("c", "Close").state(StepState::Ahead),
+    ];
+    let stop = ChainStep::new("d", "Stop").via("no");
+    let branch = ChainBranch::new("a", vec![stop]).into("c");
+    let chain = Chain::new(Course::default(), steps, vec![branch]).unwrap();
+    let drawing = sketched(&chain);
+    assert_eq!(drawing.summary(), "Steps: 4");
+    assert_eq!(detail(&drawing, "a"), "done; then Build (yes), Stop (no)");
+    assert_eq!(detail(&drawing, "b"), "in progress; then Close");
+    assert_eq!(detail(&drawing, "c"), "not started");
+    assert_eq!(detail(&drawing, "d"), "then Close");
+    let one = Chain::new(Course::Circle, vec![ChainStep::new("a", "Ask")], Vec::new());
+    assert_eq!(sketched(&one.unwrap()).summary(), "Steps: 1");
 }
