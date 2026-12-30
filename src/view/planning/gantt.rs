@@ -238,7 +238,6 @@ impl<S: 'static> GanttView<S> {
             .gap(layout.space.related)
             // The plot surface and the rows stand on the ground of the Kit.
             .fill(kit.c.bg_base)
-            .px(layout.ring())
             .pb(layout.ring())
             .child(toolbar)
             .children((ready && self.link.editable).then(|| bar::edit_line(&self.link, state, kit)))

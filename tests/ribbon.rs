@@ -217,6 +217,9 @@ fn rib_j2_tabs_and_the_button_that_hides_the_commands() {
         let [x, y, w, h] = tab(rt, name);
         tap_at(rt, [x, y, w, h]);
     };
+    // The tab that shows meets its commands, so that both read as one.
+    let ([_, y, _, h], panel) = (tab(&rt, "Start"), rect(&rt, "r/panel").unwrap());
+    assert!((y + h - panel[1]).abs() < 0.5, "{y} {h} {panel:?}");
     tap(&mut rt, "Insert");
     assert!(rect(&rt, "r/item/table").is_some() && rect(&rt, "r/item/cut").is_none());
     click(&mut rt, "r/fold");
