@@ -143,7 +143,8 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   Totals and titles of groups are lighter, and a row that could not be loaded says so once.
 - Lines, points, axes and arrows of all charts, networks and plans are stronger and share their widths. Dashed lines keep
   their pattern while a chart is moved, labels have no boxes, and bars of several series differ by their fill. The cumulative
-  flow draws straight lines from day to day.
+  flow draws straight lines from day to day. Connected points and slope charts have strong lines, and all numbers of a heatmap
+  have one readable color.
 - Data lines are 2.25 points wide, and axes are as strong as text. `ChartTokens` has a width for every line of a drawing, and
   `ArrowTip` the size of an arrow head.
 - The columns of a data grid share its width until the user changes one, and those of a board fit into it where they can.
