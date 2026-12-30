@@ -166,6 +166,55 @@ fn bib004_a_mistake_leaves_the_others() {
 }
 
 #[test]
+fn bib004_an_entry_behind_an_open_one_is_read() {
+    let file = "@book{d, title={Unclosed, year=1}\n@book{e, title={ok}}\n@book{f, title={G}, @book{g, title={H}}";
+    let read = Bibliography::read(file, &BibliographyLimits::default()).unwrap();
+    let keys: Vec<_> = read.bibliography.entries().iter().map(Entry::key).collect();
+    assert_eq!(keys, ["d", "e", "f", "g"]);
+    let faults: Vec<_> = read
+        .faults
+        .iter()
+        .map(|f| (f.problem, f.key.as_deref()))
+        .collect();
+    let field = BibliographyProblem::Field;
+    assert_eq!(faults, [(field, Some("d")), (field, Some("f"))]);
+}
+
+#[test]
+fn bib001_a_key_can_have_round_brackets() {
+    let file = "@book{smith(2001), title={A}}\n@book(b, title={B})\n@misc(c)";
+    let read = Bibliography::read(file, &BibliographyLimits::default()).unwrap();
+    assert_eq!(read.faults, []);
+    let works = &read.bibliography;
+    let keys: Vec<_> = works.entries().iter().map(Entry::key).collect();
+    assert_eq!(keys, ["smith(2001)", "b", "c"]);
+    let (style, words) = (CitationStyle::numbers(), CitationWords::default());
+    let found = Cited::read(r"\cite{smith(2001)}", works, &style, &words).unwrap();
+    assert_eq!(found.unlinked(), r"\[1\]");
+}
+
+#[test]
+fn bib002_a_command_in_a_name_is_judged_by_its_letter() {
+    let of = |name: &str| {
+        let p = Person::written(name);
+        [p.given, p.particle, p.family]
+    };
+    assert_eq!(of(r"\v{S}t\v{e}p\'an Nov\'ak"), ["Štěpán", "", "Novák"]);
+    assert_eq!(of(r"\c{C}elik Yaman"), ["Çelik", "", "Yaman"]);
+    assert_eq!(of(r"Ana \'a Costa"), ["Ana", "á", "Costa"]);
+}
+
+#[test]
+fn bib010_a_work_twice_in_a_row_counts_once() {
+    let style = CitationStyle::author_year;
+    assert_eq!(said(r"\cite{knuth84,knuth84}", style()), "(Knuth 1984)");
+    assert_eq!(
+        said("[@knuth84, p. 1; @knuth84, p. 2]", style()),
+        "(Knuth 1984, p. 1; Knuth 1984, p. 2)"
+    );
+}
+
+#[test]
 fn bib005_dates_are_read_as_far_as_they_go() {
     let read = |text| {
         let date = EntryDate::read(text);

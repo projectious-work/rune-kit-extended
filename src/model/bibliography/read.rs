@@ -285,6 +285,15 @@ impl<'a> Reader<'a> {
         }
     }
 
+    /// Whether the sign at a place is that of an entry.
+    fn starts_entry(&self, at: usize) -> bool {
+        let Some(rest) = self.source[at..].strip_prefix('@') else {
+            return false;
+        };
+        let brace = rest.trim_start_matches(char::is_alphanumeric);
+        brace.len() < rest.len() && brace.trim_start().starts_with(['{', '('])
+    }
+
     /// Goes on at the next line that starts an entry, after one that does not end.
     fn recover(&mut self, start: usize) {
         self.at = start;
@@ -325,7 +334,10 @@ impl<'a> Reader<'a> {
         self.spaces();
         let rest = self.rest();
         let near = rest.char_indices().take(KEY + 1);
-        let mut ends = near.filter(|(_, c)| matches!(c, ',' | '{' | '}' | ')' | '=' | '"' | '\n'));
+        // In an entry with braces, `)` is a sign of the key like others.
+        let ends =
+            |c: char| matches!(c, ',' | '{' | '}' | '=' | '"' | '\n') || c == ')' && close == b')';
+        let mut ends = near.filter(|(_, c)| ends(*c));
         let end = ends.next().map_or(0, |(at, _)| at);
         let key = rest[..end].trim();
         let bad = |c: char| c.is_whitespace() || is_unseen(c);
@@ -371,6 +383,8 @@ impl<'a> Reader<'a> {
                     self.at += 1;
                     break;
                 }
+                // The entry before it never ended; the fault below says so.
+                Some(b'@') => {}
                 Some(_) if !comma => {
                     self.fault(BibliographyProblem::Separator, here, Some(key));
                 }
@@ -383,7 +397,11 @@ impl<'a> Reader<'a> {
                     return false;
                 }
                 self.fault(BibliographyProblem::Field, here, Some(key));
-                self.recover(here.max(start));
+                if self.starts_entry(here) {
+                    self.at = here;
+                } else {
+                    self.recover(here.max(start));
+                }
                 break;
             }
             first = false;

@@ -52,10 +52,16 @@ fn space(rest: &str) -> Option<usize> {
     (next.is_whitespace() || next == '~').then(|| next.len_utf8())
 }
 
-/// Whether a word starts with a small letter, outside of braces and commands.
+/// Whether a word starts with a small letter, outside of braces. Of a command, the letter that it makes
+/// counts, not its name.
 fn is_small(word: &str) -> bool {
-    let letter = word.chars().find(|c| c.is_alphabetic() || *c == '{');
-    letter.is_some_and(char::is_lowercase)
+    let mut letters = word.chars();
+    let first = letters.find(|c| c.is_alphabetic() || matches!(c, '{' | '\\'));
+    if first == Some('\\') {
+        let letter = plain(word).chars().find(|c| c.is_alphabetic());
+        return letter.is_some_and(char::is_lowercase);
+    }
+    first.is_some_and(char::is_lowercase)
 }
 
 fn joined(words: &[&str]) -> String {

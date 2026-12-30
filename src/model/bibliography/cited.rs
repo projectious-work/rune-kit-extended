@@ -121,6 +121,20 @@ fn escaped(text: &str) -> String {
     out
 }
 
+/// The same for people who read the Markdown itself: other readers know no formula behind a backslash.
+fn readable(escaped: &str) -> String {
+    let signs = [
+        ("&#40;", "("),
+        ("&#41;", ")"),
+        ("&#91;", r"\["),
+        ("&#93;", r"\]"),
+    ];
+    let text = escaped.to_owned();
+    signs
+        .iter()
+        .fold(text, |text, (code, sign)| text.replace(code, sign))
+}
+
 fn above(limit: &'static str) -> ModelError {
     ModelError::LimitExceeded { limit }
 }
@@ -307,7 +321,7 @@ impl Writer<'_> {
         let marked = escaped(text);
         self.added += marked.len() + text.len();
         self.out.markdown.push_str(&marked);
-        self.out.unlinked.push_str(&marked);
+        self.out.unlinked.push_str(&readable(&marked));
     }
 
     fn link(&mut self, text: &str, reference: usize) {
@@ -316,7 +330,7 @@ impl Writer<'_> {
         let link = format!("[{marked}](#cite-{place}-{reference})");
         self.added += link.len() + marked.len();
         self.out.markdown.push_str(&link);
-        self.out.unlinked.push_str(&marked);
+        self.out.unlinked.push_str(&readable(&marked));
     }
 
     /// A name that the bibliography does not have.
@@ -332,12 +346,21 @@ impl Writer<'_> {
 
     fn citation(&mut self, found: &Found<'_>) {
         let numbers = &self.numbers;
-        let cites: Vec<Cite<'_>> = found
+        let mut cites: Vec<Cite<'_>> = found
             .items
             .iter()
             .map(|item| (item, numbers.get(item.key).copied()))
             .filter(|(item, _)| item.key != "*")
             .collect();
+        // The same work twice in a row says nothing new.
+        cites.dedup_by(|(next, own), (last, before)| {
+            own.is_some()
+                && own == before
+                && next.year_only == last.year_only
+                && [last.after, next.before, next.after]
+                    .iter()
+                    .all(|note| note.is_empty())
+        });
         if cites.is_empty() {
             return;
         }
