@@ -4,15 +4,23 @@
 use rune::El;
 use rune_kit::Kit;
 
+#[cfg(feature = "algorithms")]
+mod algorithms;
 #[cfg(feature = "assistant")]
 mod assistant;
+#[cfg(feature = "bibliography")]
+mod bibliography;
 #[cfg(feature = "biology")]
 mod biology;
+#[cfg(feature = "chemistry")]
+mod chemistry;
 // Every feature with a token group enables `patterns`.
 #[cfg(feature = "patterns")]
 mod design;
 #[cfg(feature = "diagrams")]
 mod diagrams;
+#[cfg(feature = "drawings")]
+mod drawings;
 #[cfg(feature = "node-editor")]
 mod graphs;
 #[cfg(feature = "patterns")]
@@ -123,8 +131,12 @@ const ORDER: &[&str] = &[
     "assistant",
     "operations",
     "math",
+    "drawings",
+    "chemistry",
     "biology",
     "chess",
+    "algorithms",
+    "bibliography",
     "chords",
 ];
 
@@ -153,6 +165,10 @@ pub fn stories() -> Vec<Story> {
         all.extend(operations::stories());
         #[cfg(feature = "math")]
         all.extend(math::stories());
+        #[cfg(feature = "algorithms")]
+        all.extend(algorithms::stories());
+        #[cfg(feature = "bibliography")]
+        all.extend(bibliography::stories());
         #[cfg(any(feature = "document-view", feature = "planning", feature = "workbench"))]
         all.extend(views::stories());
         #[cfg(feature = "notices")]
@@ -163,6 +179,8 @@ pub fn stories() -> Vec<Story> {
         all.extend(chords::stories());
         #[cfg(feature = "viewers")]
         all.extend(viewers::stories());
+        #[cfg(feature = "chemistry")]
+        all.extend(chemistry::stories());
         // A stable sort: within a feature the specimen comes before the components. A feature
         // that is not listed comes last.
         all.sort_by_key(|s| {

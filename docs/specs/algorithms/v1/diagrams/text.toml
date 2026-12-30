@@ -1,0 +1,60 @@
+[[node]]
+id = "author"
+name = "Author writes a text"
+type = "person"
+column = 0
+row = 0
+role = "person"
+
+[[node]]
+id = "read"
+name = "Library reads the lines"
+column = 1
+row = 0
+new = true
+source = "ALG-010"
+
+[[node]]
+id = "closes"
+name = "Does every block close?"
+column = 2
+row = 0
+role = "decision"
+new = true
+source = "ALG-002"
+
+[[node]]
+id = "shown"
+name = "Algorithm with numbers"
+column = 3
+row = 0
+new = true
+source = "ALG-020"
+
+[[node]]
+id = "told"
+name = "What is wrong, and the line"
+column = 2
+row = 1
+new = true
+source = "ALG-012"
+
+[[link]]
+from = "author"
+to = "read"
+text = "text"
+
+[[link]]
+from = "read"
+to = "closes"
+text = "steps"
+
+[[link]]
+from = "closes"
+to = "shown"
+text = "yes"
+
+[[link]]
+from = "closes"
+to = "told"
+text = "no"

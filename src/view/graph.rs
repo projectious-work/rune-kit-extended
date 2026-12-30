@@ -1,6 +1,8 @@
 //! Module `view.graph`: [`DiagramView`] for Mermaid text and [`GraphView`] for nodes and links
 //! (`diagram-view@v2`). Both zoom, pan and fit in the same way.
 //!
+//! With the feature `drawings`, [`DrawingView`] shows any `Picture` of `model.drawing`.
+//!
 //! The views change no data of the host. Zoom and pan are view state and report nothing.
 
 #[cfg(feature = "node-editor")]
@@ -11,6 +13,10 @@ mod data;
 mod diagram;
 #[cfg(feature = "node-editor")]
 mod dots;
+#[cfg(feature = "drawings")]
+mod drawing;
+#[cfg(all(feature = "stories", feature = "drawings"))]
+pub(in crate::view) mod drawing_samples;
 #[cfg(feature = "node-editor")]
 mod editor;
 #[cfg(feature = "export")]
@@ -39,6 +45,8 @@ mod tree;
 
 pub use data::{GraphItem, GraphLink, GraphNode};
 pub use diagram::{DiagramLimits, DiagramProblem, DiagramState, DiagramView};
+#[cfg(feature = "drawings")]
+pub use drawing::{DrawingEvent, DrawingState, DrawingView};
 #[cfg(feature = "node-editor")]
 pub use editor::{NodeEditorEvent, NodeEditorState, NodeEditorView};
 #[cfg(feature = "node-editor")]
