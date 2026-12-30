@@ -76,7 +76,7 @@ pub enum ChartChoice {
     Radar,
     /// Values at places in two directions, with lines of equal value.
     Contours,
-    /// Values of countries. The host shows it, see [`BuiltChart::Map`].
+    /// Values of countries. The host shows it, see [`BuiltChart::Map`](super::BuiltChart::Map).
     Map,
 }
 
