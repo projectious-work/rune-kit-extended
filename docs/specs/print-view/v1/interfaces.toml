@@ -9,7 +9,7 @@ setup = "PageSetup { paper: Paper, landscape: bool, margin: f32 millimetres }"
 pdf = "PdfWriter::new(title): add(&Picture, millimetres: [f32; 2]) -> Result<(), ModelError>, pages(), finish() -> Option<Vec<u8>>"
 
 [view_print]
-document = "PrintDocument::new(title): part(PrintPart), heading(level, text), text(text), formula(tex) and with_formulas(bool) (with math; off at first), title(), parts()"
+document = "PrintDocument::new(title): part(PrintPart), heading(level, text), text(text), formula(tex) and with_formulas(bool) (with math; off at first), with_references(&ReferenceRules) (`cross-references`), title(), parts()"
 part = "PrintPart::{Heading { level, text }, Text(String), Points(Vec<String>), Table(Sheet), Plan(Box<PrintPlan>), Figure(Figure), PageBreak, Formula(String) (with math)}, non_exhaustive; figure(&Picture, per_point, label)"
 plan = "PrintPlan::new(Plan, Zone): calendar(WorkCalendar), today(Date), day_width(points), format_date(Fn(Date) -> String); needs planning"
 state = "PrintState::new(key, PrintDocument) -> Result<_, ModelError>: set_document(..) -> Result<(), ModelError>, document(), setup(), set_setup(..), set_dots_per_inch(f32), pages() -> Option<usize>, page(), show(usize), print() -> Option<PrintEvent>, printing() -> Option<usize>, cancel() -> Applied"

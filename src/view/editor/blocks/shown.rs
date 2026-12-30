@@ -297,7 +297,7 @@ mod tests {
         );
         let proof = format!("Proof of {theorem}.");
         is(1, &format!("{proof} See {theorem}."), &proof, &[]);
-        is(2, "So it is @thm:a. \u{25a1}", "", &["it", "@thm:a"]);
+        is(2, "So it is @thm:a.\u{a0}\u{25a1}", "", &["it", "@thm:a"]);
         is(3, &format!(" and {theorem}, @thm:b"), "", &[]);
         assert_eq!(all.formula(document.blocks()[4].id), Some("(1)"));
     }

@@ -135,6 +135,9 @@ signs! {
     /// The sign of a root over an x.
     FORMULA "formula"
         "M1.8 8.8L3.4 8L6 13.5L8.6 2.8H14.2M9.6 7.2L13.4 12M13.4 7.2L9.6 12"
+    /// A statement beside its bar, with the square that ends a proof.
+    THEOREM "theorem"
+        "M2.5 2.5V13.5M5.5 3.5H13.5M5.5 6.8H13.5M5.5 10.1H8.5M10.5 10H13.5V13H10.5Z"
     /// A circle with directions.
     ROSE "rose"
         "M14 8A6 6 0 1 1 2 8A6 6 0 1 1 14 8ZM8 8L12.2 3.8M8 8L3.5 10.5"

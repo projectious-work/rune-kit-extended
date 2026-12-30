@@ -72,10 +72,10 @@ pub struct Heading {
 pub struct DocumentState {
     pub(super) key: String,
     /// As the author wrote it.
-    written: Arc<str>,
+    source: Arc<str>,
     /// What is drawn and searched: the same with its numbers and references, if there are any.
     /// Shared with the elements of each build, so that none copies the text.
-    source: Arc<str>,
+    drawn: Arc<str>,
     limits: DocumentLimits,
     rules: Option<ReferenceRules>,
     references: References,
@@ -314,8 +314,8 @@ impl DocumentState {
     pub fn new(key: impl Into<String>) -> DocumentState {
         DocumentState {
             key: key.into(),
-            written: Arc::from(""),
             source: Arc::from(""),
+            drawn: Arc::from(""),
             limits: DocumentLimits::default(),
             rules: None,
             references: References::default(),
@@ -388,8 +388,8 @@ impl DocumentState {
         self.outline = outline;
         #[cfg(feature = "math")]
         self.formulas.set(&source, &blocks);
-        self.source = source;
-        self.written = written;
+        self.drawn = source;
+        self.source = written;
         self.limits = *limits;
         self.references = references;
         self.labels = Rc::new(labels);
@@ -417,7 +417,7 @@ impl DocumentState {
             return;
         }
         self.rules = rules;
-        let (written, limits) = (Arc::clone(&self.written), self.limits);
+        let (written, limits) = (Arc::clone(&self.source), self.limits);
         // It was within the limits before, and stays as it is written if its numbers are too much.
         let _ = self.set_source(&*written, &limits);
     }
@@ -429,7 +429,7 @@ impl DocumentState {
 
     /// Reads the blocks again, then finds the matches, which leave out their text.
     pub(super) fn reread(&mut self, fresh: bool) {
-        self.blocks.read(&self.source, &self.key, fresh);
+        self.blocks.read(&self.drawn, &self.key, fresh);
         self.search();
     }
 
@@ -442,11 +442,11 @@ impl DocumentState {
 
     /// The Markdown text as it was set.
     pub fn source(&self) -> &str {
-        &self.written
+        &self.source
     }
 
     pub(super) fn shared_source(&self) -> Arc<str> {
-        Arc::clone(&self.source)
+        Arc::clone(&self.drawn)
     }
 
     /// The headings at the top level.
@@ -469,12 +469,7 @@ impl DocumentState {
     /// Finds the matches again and keeps the current one within them.
     fn search(&mut self) {
         let fold = Fold::default();
-        self.matches = find_with(
-            &self.source,
-            &self.query.text,
-            Case::Folded(fold),
-            dialect(),
-        );
+        self.matches = find_with(&self.drawn, &self.query.text, Case::Folded(fold), dialect());
         // A drawn block cannot show a mark (`DBL-015`).
         let slots = &self.blocks.slots;
         self.matches.retain(|ranges| {
@@ -495,7 +490,7 @@ impl DocumentState {
         };
         self.places.clear();
         if !self.matches.is_empty() {
-            let blocks = parse_cached_with(&self.source, dialect());
+            let blocks = parse_cached_with(&self.drawn, dialect());
             for (at, block) in blocks.iter().enumerate() {
                 let hits = |text: &str| fold.find(text, query).len();
                 let in_words = |inline: &Inline| self.hits(inline, fold);
@@ -532,7 +527,7 @@ impl DocumentState {
         if self.matches.is_empty() || !self.formulas.shown() {
             return Vec::new();
         }
-        let all = places(&self.source);
+        let all = places(&self.drawn);
         let hidden = |r: &Range<usize>| {
             let next = all.partition_point(|place| place.range().end <= r.start);
             all.get(next)
@@ -541,7 +536,7 @@ impl DocumentState {
         self.matches.retain(|ranges| !ranges.iter().any(hidden));
         let alone = all.iter().filter(|place| place.display);
         alone
-            .map(|place| self.source[place.range()].to_owned())
+            .map(|place| self.drawn[place.range()].to_owned())
             .collect()
     }
 

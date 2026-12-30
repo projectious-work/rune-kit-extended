@@ -57,6 +57,7 @@ mod plot_view;
 mod plots;
 mod printing;
 mod recording;
+mod references;
 mod remote;
 mod ribbon;
 mod services;
@@ -201,6 +202,7 @@ pub struct Gallery {
     special: Option<Box<special::Special>>,
     maps: Option<maps::Maps>,
     formulas: formulas::Formulas,
+    references: references::Cited,
     compare: Option<Box<compare::Compare>>,
     trends: Option<Box<trends::Trends>>,
     inputs: inputs::Inputs,
@@ -296,6 +298,7 @@ impl Gallery {
             special: special::Special::new().map(Box::new),
             maps: maps::Maps::new(),
             formulas: formulas::Formulas::new(),
+            references: references::Cited::new(),
             compare: compare::Compare::new().map(Box::new),
             trends: trends::Trends::new().map(Box::new),
             inputs: inputs::Inputs::new(),

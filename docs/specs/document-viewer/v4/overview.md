@@ -14,7 +14,7 @@ formulas: what stands between dollar signs is set as in a printed paper.
 |---|---|
 | View, outline, search with next and previous match | Editing (F-32, `RKE-065`) |
 | Links as events; images through a resolver of the host | Loading files or addresses |
-| Formulas in the notation of TeX, with the feature `math` | Numbers of formulas and references to them; own macros |
+| Formulas in the notation of TeX, with the feature `math` | Own macros; numbers and references, which are in `cross-references@v1` |
 | Registration of block renderers for one document | Charts and plans in documents; zoom and pan of diagrams (`diagram-view`) |
 
 **Deviations from the architecture:** the shared `Limits` is built here as `DocumentLimits`, and `ResourceResolver` as the closure of

@@ -1,7 +1,7 @@
 //! `cross-references`: numbers and references in documents, without a window.
 
 // Helpers of a test are test code too.
-#![allow(clippy::unwrap_used)]
+#![allow(clippy::unwrap_used, clippy::disallowed_methods)]
 #![cfg(all(feature = "document-view", feature = "math"))]
 
 use rune_kit_extended::model::references::{ReferenceFault, ReferenceRules};
