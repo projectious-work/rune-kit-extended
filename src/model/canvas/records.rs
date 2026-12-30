@@ -12,8 +12,8 @@ mod span;
 #[cfg(test)]
 mod tests;
 
+pub(crate) use day::month_from;
 pub use day::{date_of, day_of, weekday_of};
-pub(crate) use day::{month_from, read_day};
 pub use field::{FieldKind, RecordChoice, RecordField, RecordValue};
 pub use shown::{FilterTest, RecordFilter, RecordGroup, RecordSort};
 pub use span::TimeScale;

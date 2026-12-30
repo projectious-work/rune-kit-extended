@@ -1,5 +1,6 @@
 //! What a list of records does.
 
+use super::day::read_day;
 use super::*;
 use crate::model::canvas::{Card, Hue, Note, Tag};
 

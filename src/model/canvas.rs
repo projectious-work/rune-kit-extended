@@ -38,11 +38,11 @@ pub use library::{Library, LibraryItem, read_library, write_library};
 pub use mind::{Mind, Topic};
 pub use note::{Note, TAGS, Tag};
 pub use object::{Object, Slot};
+pub(crate) use records::month_from;
 pub use records::{
     FieldKind, FilterTest, Layout, Record, RecordChoice, RecordField, RecordFilter, RecordGroup,
     RecordSort, RecordValue, Records, TimeScale, date_of, day_of, weekday_of,
 };
-pub(crate) use records::{month_from, read_day};
 pub use rough::{Paint, Stroke, strokes};
 pub use shape::Outline;
 pub use snap::{Guide, Snapped, snap};

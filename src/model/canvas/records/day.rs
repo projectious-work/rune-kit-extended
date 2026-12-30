@@ -59,7 +59,7 @@ pub(crate) fn month_from(day: i64, months: i64) -> i64 {
 }
 
 /// Reads `2026-03-02`, `2.3.2026` and `3/2/2026`, the last with the month first.
-pub(crate) fn read_day(text: &str) -> Option<i64> {
+pub(super) fn read_day(text: &str) -> Option<i64> {
     let text = text.trim();
     let parts = |sign: char| -> Option<[i32; 3]> {
         let mut parts = text.split(sign).map(str::trim);
@@ -86,6 +86,6 @@ pub(crate) fn read_day(text: &str) -> Option<i64> {
 }
 
 /// A day as `2026-03-02`.
-pub(crate) fn write_day(day: i64) -> String {
+pub(super) fn write_day(day: i64) -> String {
     date_of(day).map_or_else(String::new, |(y, m, d)| format!("{y:04}-{m:02}-{d:02}"))
 }
