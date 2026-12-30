@@ -6,7 +6,7 @@ use std::ops::Range;
 use rune::{Key, TextStyle};
 
 use super::letters::letter;
-use super::parts::{Base, Entry, Extent, Hold, Look, Parts, Sheet, Spot, Step, Words};
+use super::parts::{Base, Entry, Extent, Hold, Look, Parts, Sheet, Spot, Step, Words, longest};
 use crate::model::base::Id;
 use crate::model::biology::{Alignment, ResidueClass, Shade, Shading};
 use crate::view::messages::{BiologyMessages, fill};
@@ -48,6 +48,9 @@ pub struct AlignmentState {
     found: Vec<(usize, Range<usize>)>,
     /// The full height of the logo, in bits; 0 where the sequences are too few for one.
     bits: f32,
+    /// The longest names and the highest number of a residue, for the room that they take.
+    names: Vec<String>,
+    highest: usize,
 }
 
 /// The height of the scale of a logo: the highest column, in whole bits.
@@ -58,6 +61,20 @@ fn bits(alignment: &Alignment) -> f32 {
     high.fold(0.0, f32::max).ceil()
 }
 
+/// The longest names of an alignment.
+fn names(alignment: &Alignment) -> Vec<String> {
+    let names = alignment.sequences().iter();
+    longest(names.map(|s| s.name().to_owned()).collect())
+}
+
+/// The highest number at the end of a line.
+fn highest(alignment: &Alignment) -> usize {
+    let last = alignment.width().saturating_sub(1);
+    let rows = 0..alignment.sequences().len();
+    let numbers = rows.filter_map(|row| alignment.number(row, last));
+    numbers.max().unwrap_or(0).max(alignment.width())
+}
+
 impl AlignmentState {
     /// The state of the view with the element key `key`: residues that most sequences share are
     /// shaded, the consensus stands below, nothing is selected.
@@ -65,6 +82,8 @@ impl AlignmentState {
         AlignmentState {
             base: Base::new(key),
             bits: bits(&alignment),
+            names: names(&alignment),
+            highest: highest(&alignment),
             alignment,
             shading: Shading::Identity,
             logo: false,
@@ -109,6 +128,8 @@ impl AlignmentState {
     /// Shows another alignment. Nothing is selected then; the search goes on in the new one.
     pub fn set_alignment(&mut self, alignment: Alignment) {
         self.bits = bits(&alignment);
+        self.names = names(&alignment);
+        self.highest = highest(&alignment);
         self.alignment = alignment;
         self.selected = None;
         self.searched();
@@ -339,9 +360,6 @@ impl Cut {
         let cell = (wide * 1.35).ceil();
         font.tracking = cell - wide;
         let gap = look.layout.space.related;
-        // Only the longest names are measured; there can be many.
-        let mut names: Vec<&str> = alignment.sequences().iter().map(|s| s.name()).collect();
-        names.sort_by_key(|name| std::cmp::Reverse(name.chars().count()));
         let logo = fill(
             &look.words.logo_scale,
             &[("most", &look.number(f64::from(state.bits), 0))],
@@ -352,15 +370,10 @@ impl Cut {
             0.0
         };
         let least = look.wide(&look.words.consensus).max(logo);
-        let names = names
-            .iter()
-            .take(8)
-            .map(|name| look.wide(name))
-            .fold(least, f32::max);
+        let names = state.names.iter().map(|name| look.wide(name));
+        let names = names.fold(least, f32::max);
         let names = names.min(look.room[0] * 0.28).ceil() + 1.0;
-        let most = (0..alignment.sequences().len().min(200))
-            .filter_map(|row| alignment.number(row, alignment.width().checked_sub(1)?));
-        let digits = most.max().unwrap_or(0).max(alignment.width()).to_string();
+        let digits = state.highest.to_string();
         let numbers = look.wide(&digits).ceil() + 1.0;
         let room = look.room[0] - names - numbers - 2.0 * gap;
         let fits = (room / cell).max(0.0) as usize;

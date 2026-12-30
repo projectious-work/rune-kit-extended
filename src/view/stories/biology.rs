@@ -41,7 +41,7 @@ pub(super) fn stories() -> Vec<Story> {
     vec![
         Story {
             states: &["residue selected", "logo"],
-            expected: &[("list-box", "Globins"), ("toolbar", "Tools")],
+            expected: &[("list-box", "Globins"), ("toolbar", "Actions")],
             ..story("biology.notation.alignment", "alignment", alignment)
         },
         Story {

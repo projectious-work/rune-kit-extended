@@ -3,6 +3,7 @@
 
 use super::Pedigree;
 use super::pedigree::Sex;
+use super::ways::Ways;
 
 /// The distance between persons who are neither a couple nor brothers and sisters.
 const STRANGERS: f32 = 1.4;
@@ -17,7 +18,7 @@ pub struct FamilyPlaces {
     rows: Vec<Vec<usize>>,
     generation: Vec<usize>,
     across: Vec<f32>,
-    lanes: Vec<usize>,
+    ways: Ways,
     width: f32,
 }
 
@@ -43,23 +44,29 @@ impl FamilyPlaces {
         self.width
     }
 
-    /// Which of several lines above each other joins the children of a couple, from 0, so that lines of
-    /// different couples never lie on each other.
-    pub fn lane(&self, couple: usize) -> usize {
-        self.lanes.get(couple).copied().unwrap_or(0)
+    /// The lines between the persons.
+    pub(crate) fn ways(&self) -> &Ways {
+        &self.ways
+    }
+
+    /// The place of the last person or line on the right, with half the distance to a neighbour.
+    pub(crate) fn right(&self) -> f32 {
+        (self.width + 0.5).max(self.ways.right + 0.1)
     }
 }
 
-/// Groups of persons in one generation, found by following numbers to a common one.
-struct Groups(Vec<usize>);
+/// Groups of persons in one generation: the group of each person, and the persons of each group.
+struct Groups {
+    of: Vec<usize>,
+    members: Vec<Vec<usize>>,
+}
 
 impl Groups {
-    fn of(&mut self, mut at: usize) -> usize {
-        while self.0[at] != at {
-            self.0[at] = self.0[self.0[at]];
-            at = self.0[at];
-        }
-        at
+    /// Takes the persons of `other` into the group `one`.
+    fn join(&mut self, one: usize, other: usize) {
+        let moved = std::mem::take(&mut self.members[other]);
+        moved.iter().for_each(|p| self.of[*p] = one);
+        self.members[one].extend(moved);
     }
 }
 
@@ -70,14 +77,14 @@ impl Pedigree {
         let generation = self.generations();
         let rows = self.ordered(&generation);
         let across = self.spread(&rows);
-        let lanes = self.lanes(&generation, &across);
+        let ways = self.ways(&rows, &generation, &across);
         let last = rows.iter().filter_map(|row| row.last());
         let width = last.map(|p| across[*p]).fold(0.0, f32::max);
         FamilyPlaces {
             rows,
             generation,
             across,
-            lanes,
+            ways,
             width,
         }
     }
@@ -86,17 +93,30 @@ impl Pedigree {
     /// other.
     fn generations(&self) -> Vec<usize> {
         let count = self.persons().len();
-        let mut groups = Groups((0..count).collect());
+        let mut groups = Groups {
+            of: (0..count).collect(),
+            members: (0..count).map(|p| vec![p]).collect(),
+        };
+        let mut children: Vec<Vec<usize>> = vec![Vec::new(); count];
         for couple in &self.couples {
-            let [one, other] = couple.partners.map(|p| groups.of(p));
-            if one != other
-                && !self.leads(&mut groups, one, other)
-                && !self.leads(&mut groups, other, one)
-            {
-                groups.0[other] = one;
+            for partner in couple.partners {
+                children[partner].extend(&couple.children);
             }
         }
-        let group: Vec<usize> = (0..count).map(|p| groups.of(p)).collect();
+        for couple in &self.couples {
+            let [mut one, mut other] = couple.partners.map(|p| groups.of[p]);
+            if one != other
+                && !leads(&groups, &children, one, other)
+                && !leads(&groups, &children, other, one)
+            {
+                // The smaller group moves.
+                if groups.members[one].len() < groups.members[other].len() {
+                    std::mem::swap(&mut one, &mut other);
+                }
+                groups.join(one, other);
+            }
+        }
+        let group = groups.of;
         // From parents to children, by groups; no group comes back to itself.
         let mut below: Vec<Vec<usize>> = vec![Vec::new(); count];
         let mut waits = vec![0usize; count];
@@ -133,31 +153,6 @@ impl Pedigree {
             level[at] = first.map_or(level[at], |l| l.saturating_sub(1));
         }
         group.iter().map(|g| level[*g]).collect()
-    }
-
-    /// Whether a way from parents to children leads from one group to another.
-    fn leads(&self, groups: &mut Groups, from: usize, to: usize) -> bool {
-        let mut seen = vec![false; self.persons().len()];
-        seen[from] = true;
-        loop {
-            let mut grown = false;
-            for couple in &self.couples {
-                let above = couple.partners.map(|p| groups.of(p));
-                if !above.iter().any(|g| seen[*g]) {
-                    continue;
-                }
-                for child in &couple.children {
-                    let child = groups.of(*child);
-                    if child == to {
-                        return true;
-                    }
-                    grown |= !std::mem::replace(&mut seen[child], true);
-                }
-            }
-            if !grown {
-                return false;
-            }
-        }
     }
 
     /// The persons of each generation from left to right.
@@ -312,31 +307,25 @@ impl Pedigree {
         let low = across.iter().copied().fold(f32::INFINITY, f32::min);
         across.iter().map(|x| x - low).collect()
     }
+}
 
-    fn lanes(&self, generation: &[usize], across: &[f32]) -> Vec<usize> {
-        let mut taken: Vec<(usize, usize, f32, f32)> = Vec::new();
-        let couples = self.couples.iter();
-        couples
-            .map(|couple| {
-                let [one, other] = couple.partners;
-                let middle = f32::midpoint(across[one], across[other]);
-                let ends = couple.children.iter().map(|c| across[*c]);
-                let low = ends.clone().fold(middle, f32::min);
-                let high = ends.fold(middle, f32::max);
-                let row = generation[one].max(generation[other]);
-                if couple.children.is_empty() {
-                    return 0;
-                }
-                let free = |lane: usize| {
-                    let mut others = taken.iter().filter(|t| t.0 == row && t.1 == lane);
-                    others.all(|t| t.3 + 0.2 < low || high + 0.2 < t.2)
-                };
-                let lane = (0..=self.couples.len()).find(|l| free(*l)).unwrap_or(0);
-                taken.push((row, lane, low, high));
-                lane
-            })
-            .collect()
+/// Whether a way from parents to children leads from one group to another.
+fn leads(groups: &Groups, children: &[Vec<usize>], from: usize, to: usize) -> bool {
+    let mut seen = vec![false; children.len()];
+    seen[from] = true;
+    let mut open = vec![from];
+    while let Some(group) = open.pop() {
+        for child in groups.members[group].iter().flat_map(|p| &children[*p]) {
+            let child = groups.of[*child];
+            if child == to {
+                return true;
+            }
+            if !std::mem::replace(&mut seen[child], true) {
+                open.push(child);
+            }
+        }
     }
+    false
 }
 
 /// The places closest to the wishes, with their weights, that keep the order and at least the distances of

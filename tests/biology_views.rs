@@ -351,6 +351,42 @@ fn bio033_the_notations_fit_a_phone_and_the_dark() {
 }
 
 #[test]
+fn bio016_unusual_families_are_drawn() {
+    let sex = |id: &str| if id < "a" { Sex::Male } else { Sex::Female };
+    let family = |ids: &[&str], unions| {
+        let persons = ids.iter().map(|id| Person::new(*id, sex(id))).collect();
+        PedigreeState::new("f", Pedigree::new(persons, unions, vec![]).unwrap())
+    };
+    // An uncle marries his niece.
+    let uncle = family(
+        &[
+            "Alf", "berta", "Carl", "dora", "Emil", "fine", "Gerd", "Hans",
+        ],
+        vec![
+            Union::new("Alf", "berta").children(["Carl", "dora", "Hans"]),
+            Union::new("Emil", "dora").children(["fine"]),
+            Union::new("Carl", "fine").children(["Gerd"]),
+        ],
+    );
+    let mut rt = pedigree(uncle, SIZE, light());
+    save(&mut rt, SIZE, "biology-views", "pedigree-uncle");
+    assert_eq!(names(&mut rt, "list-box-option").len(), 8);
+    // A man with four partners, one of them related to him.
+    let partners = family(
+        &["Alf", "b", "c", "d", "e", "f", "g", "h", "i"],
+        vec![
+            Union::new("Alf", "b").children(["f"]),
+            Union::new("Alf", "c").children(["g"]),
+            Union::new("Alf", "d").children(["h"]).related(),
+            Union::new("Alf", "e").children(["i"]),
+        ],
+    );
+    let mut rt = pedigree(partners, SIZE, light());
+    save(&mut rt, SIZE, "biology-views", "pedigree-partners");
+    assert_eq!(names(&mut rt, "list-box-option").len(), 9);
+}
+
+#[test]
 fn bio031_the_texts_are_german_with_a_german_kit() {
     let mut rt = pedigree(family(), SIZE, german(light()));
     let otto = "III-1 · Otto · männlich · betroffen · Indexperson · Eltern sind verwandt";

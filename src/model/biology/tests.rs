@@ -1,8 +1,8 @@
 //! Tests of the notations of biology.
 
 use super::{
-    Affection, Alignment, Branches, Membrane, Molecule, NotationError, Pedigree, Person, Phylogeny,
-    Sequence, Sex, Shade, Shading, Side, Twins, Union,
+    Affection, Alignment, Branches, Level, Membrane, Molecule, NotationError, Pedigree, Person,
+    Phylogeny, Point, Sequence, Sex, Shade, Shading, Side, Twins, Union,
 };
 
 fn globins() -> Alignment {
@@ -459,18 +459,183 @@ fn bio016_lines_of_children_do_not_lie_on_each_other() {
     let places = family.places();
     let row = &places.rows()[0];
     assert_eq!(row[1], 0, "he stands between them: {row:?}");
-    let lines: Vec<(f32, f32, usize)> = family
-        .couples()
+    clear(&family);
+}
+
+/// Checks that no line touches somebody whom it does not belong to, and that no line of a couple lies on
+/// one of another couple.
+fn clear(family: &Pedigree) {
+    let places = family.places();
+    let ways = places.ways();
+    let at = |point: Point| {
+        let (row, up) = match point.level {
+            Level::Person(row) => (row, 0.0),
+            Level::Roof(row, n) => (row, 20.0 + n as f32 / 50.0),
+            Level::Track(row, n) => (row, 40.0 + n as f32 / 50.0),
+        };
+        [point.x + 0.3 * point.lean, row as f32 * 100.0 - up]
+    };
+    let mut lines: Vec<(usize, Vec<usize>, [[f32; 2]; 2])> = Vec::new();
+    for (couple, ways) in ways.couples.iter().enumerate() {
+        let partners = family.couples[couple].partners.to_vec();
+        let bond = ways.bond.iter().chain(&ways.trunk);
+        lines.extend(bond.map(|line| (couple, partners.clone(), line.map(at))));
+        for (child, points) in &ways.children {
+            let pairs = points.windows(2);
+            lines.extend(pairs.map(|p| (couple, vec![*child], [at(p[0]), at(p[1])])));
+        }
+    }
+    let order = |a: f32, b: f32| if a < b { [a, b] } else { [b, a] };
+    for (couple, own, [from, to]) in &lines {
+        let (xs, ys) = (order(from[0], to[0]), order(from[1], to[1]));
+        for person in (0..family.persons().len()).filter(|p| !own.contains(p)) {
+            let (row, x) = places.at(person).unwrap();
+            let y = row as f32 * 100.0;
+            let beside = xs[1] <= x - 0.4 || xs[0] >= x + 0.4;
+            let apart = ys[1] <= y - 16.0 || ys[0] >= y + 40.0;
+            assert!(beside || apart, "{couple} {from:?} {to:?} touches {person}");
+        }
+        for (other, whose, [a, b]) in lines.iter().filter(|l| l.0 > *couple) {
+            // Lines to one person may leave them at one place.
+            if whose.iter().any(|p| own.contains(p)) && from[0] == to[0] && a[0] == b[0] {
+                continue;
+            }
+            let (us, vs) = (order(a[0], b[0]), order(a[1], b[1]));
+            let common = |a: [f32; 2], b: [f32; 2]| a[1].min(b[1]) - a[0].max(b[0]);
+            let level = ys[1] - ys[0] < 0.001 && vs[1] - vs[0] < 0.001;
+            let level = level && (ys[0] - vs[0]).abs() < 0.001 && common(xs, us) > 0.001;
+            let steep = xs[1] - xs[0] < 0.001 && us[1] - us[0] < 0.001;
+            let steep = steep && (xs[0] - us[0]).abs() < 0.01 && common(ys, vs) > 0.001;
+            assert!(
+                !level && !steep,
+                "{couple} and {other}: {from:?} {to:?} {a:?} {b:?}"
+            );
+        }
+    }
+}
+
+#[test]
+fn bio016_an_uncle_and_his_niece_have_clear_lines() {
+    use Sex::{Female, Male};
+    let persons = [
+        ("a", Male),
+        ("b", Female),
+        ("uncle", Male),
+        ("sis", Female),
+        ("man", Male),
+        ("niece", Female),
+        ("kid", Male),
+        ("brother", Male),
+    ];
+    for children in [["uncle", "sis", "brother"], ["sis", "brother", "uncle"]] {
+        clear(&family(
+            &persons,
+            vec![
+                Union::new("a", "b").children(children),
+                Union::new("man", "sis").children(["niece"]),
+                Union::new("uncle", "niece").children(["kid"]),
+            ],
+        ));
+    }
+}
+
+#[test]
+fn bio016_a_man_with_many_partners_has_clear_lines() {
+    let names: Vec<String> = (0..13).map(|n| n.to_string()).collect();
+    let sex = |n: usize| if n == 0 { Sex::Male } else { Sex::Female };
+    let persons: Vec<(&str, Sex)> = names
+        .iter()
         .enumerate()
-        .map(|(n, ([one, other], children, _))| {
-            let mut all: Vec<f32> = children.iter().map(|c| places.at(*c).unwrap().1).collect();
-            all.push(f32::midpoint(
-                places.at(one).unwrap().1,
-                places.at(other).unwrap().1,
-            ));
-            let low = all.iter().copied().fold(f32::INFINITY, f32::min);
-            (low, all.iter().copied().fold(0.0, f32::max), places.lane(n))
-        })
+        .map(|(n, s)| (&**s, sex(n)))
         .collect();
-    assert!(lines[0].2 != lines[1].2 || lines[0].1 < lines[1].0 || lines[1].1 < lines[0].0);
+    for partners in 3..=6 {
+        let union = |n: usize| Union::new("0", &names[n]).children([&names[n + 6]]);
+        let family = family(&persons, (1..=partners).map(union).collect());
+        clear(&family);
+    }
+    // A mother and her son.
+    clear(&family(
+        &[
+            ("a", Sex::Male),
+            ("b", Sex::Female),
+            ("c", Sex::Male),
+            ("d", Sex::Male),
+        ],
+        vec![
+            Union::new("a", "b").children(["c"]),
+            Union::new("c", "b").children(["d"]),
+        ],
+    ));
+}
+
+#[test]
+fn bio016_lines_stay_clear_in_families_of_any_shape() {
+    // Families by a simple row of random numbers: anybody marries anybody.
+    for seed in 0..300u64 {
+        let mut state = seed * 2 + 1;
+        let mut dice = |sides: usize| {
+            state = state
+                .wrapping_mul(6_364_136_223_846_793_005)
+                .wrapping_add(1_442_695_040_888_963_407);
+            (state >> 33) as usize % sides
+        };
+        let names: Vec<String> = (0..40).map(|n| n.to_string()).collect();
+        let mut count = 4 + dice(4);
+        let mut unions = Vec::new();
+        let mut pairs = Vec::new();
+        for _ in 0..3 + dice(6) {
+            let (a, b) = (dice(count), dice(count));
+            if a == b || pairs.contains(&(a.min(b), a.max(b))) {
+                continue;
+            }
+            pairs.push((a.min(b), a.max(b)));
+            let next = count + dice(4);
+            unions.push(Union::new(&names[a], &names[b]).children(&names[count..next]));
+            count = next;
+        }
+        let sex = |n: usize| {
+            if n.is_multiple_of(2) {
+                Sex::Male
+            } else {
+                Sex::Female
+            }
+        };
+        let persons: Vec<(&str, Sex)> = (0..count).map(|n| (&*names[n], sex(n))).collect();
+        clear(&family(&persons, unions));
+    }
+}
+
+#[test]
+fn bio002_long_families_and_large_lengths_are_no_burden() {
+    let person = |n: usize| Person::new(n.to_string(), Sex::Unknown);
+    // Each couple has one child, who marries the next stranger.
+    let union = |n: usize| {
+        let union = Union::new((2 * n).to_string(), (2 * n + 1).to_string());
+        if n < 249 {
+            union.children([(2 * n + 2).to_string()])
+        } else {
+            union
+        }
+    };
+    let long = Pedigree::new(
+        (0..500).map(person).collect(),
+        (0..250).map(union).collect(),
+        vec![],
+    );
+    assert_eq!(long.unwrap().places().rows().len(), 250);
+    let error = Phylogeny::parse("((a:1e308,b:1):1e308,c:2);").unwrap_err();
+    assert_eq!(error.code(), "limit_exceeded");
+    let far = Phylogeny::parse("((a:1e12,b:1):1e12,c:2);").unwrap();
+    let places = far.places(Branches::Lengths, &[]);
+    assert!((0..5).all(|n| places.at(n).unwrap()[0].is_finite()));
+    let persons = ["a", "b", "x"]
+        .map(|id| Person::new(id, Sex::Unknown))
+        .to_vec();
+    let unions = vec![Union::new("a", "b").children(["x"])];
+    let error = Pedigree::new(persons, unions, vec![Twins::new(["x", "x"], true)]).unwrap_err();
+    assert_eq!(error, NotationError::Duplicate { index: 0 });
+    let error = Pedigree::parse("A 1 0 2 1 1").unwrap_err();
+    assert_eq!(error, NotationError::Syntax { line: 1, column: 5 });
+    let error = Pedigree::parse("A 1 2 0 1 1").unwrap_err();
+    assert_eq!(error, NotationError::Syntax { line: 1, column: 7 });
 }

@@ -37,7 +37,9 @@ selected in it: a residue, a node or a person.
 - **BIO-015** Closing an ancestor SHALL put a triangle, the first names and the number of tips in its place. Selecting something
   inside SHALL open it again; closing SHALL move a selection inside to the ancestor.
 - **BIO-016** A pedigree SHALL use the signs of `signs`, a row and a Roman number for each generation, and a legend of the signs
-  that occur. Lines of different couples SHALL NOT lie on each other.
+  that occur. Lines of different couples SHALL NOT lie on each other, and no line SHALL pass through a person whom it does not
+  join: the line between partners who do not stand side by side goes over those between them, and the line to a child in a later
+  generation goes past the generations between.
 
 ## Use
 

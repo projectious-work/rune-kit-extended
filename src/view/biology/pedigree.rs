@@ -3,7 +3,7 @@
 use rune::Key;
 
 use super::parts::{Base, Entry, Extent, Hold, Look, Parts, SIGN, Sheet, Spot, Step, arrow_head};
-use crate::model::biology::{Affection, FamilyPlaces, Pedigree, Person, Sex};
+use crate::model::biology::{Affection, FamilyPlaces, Level, Pedigree, Person, Point, Sex};
 use crate::model::plot::MarkerShape;
 use crate::view::messages::fill;
 use crate::view::patterns::ToolItem;
@@ -15,8 +15,11 @@ const SYMBOL: f32 = 32.0;
 const APART: [f32; 2] = [72.0, 136.0];
 /// The distance between two lines that join children of different couples.
 const LANE: f32 = 9.0;
-/// From the sign of a child up to the line that joins it with its brothers and sisters.
+/// From the sign of a child up to that line, if no other one passes there.
 const HANG: f32 = 22.0;
+/// From the sign of a person up to the first line that passes above, and from there to the next one.
+const ROOF: f32 = 8.0;
+const ROOFS: f32 = 6.0;
 /// How far each of the two lines between related parents is from the middle.
 const DOUBLE: f32 = 2.25;
 /// The room around the drawing.
@@ -109,6 +112,8 @@ struct Grid {
     /// From the top of a generation to the middle of its signs, and to the next generation.
     middle: f32,
     row: f32,
+    /// From the sign of a child up to the first line that joins it with its brothers and sisters.
+    hang: f32,
 }
 
 impl PedigreeState {
@@ -165,18 +170,20 @@ impl PedigreeState {
             .flatten();
         let widest = texts.map(|t| look.wide(t)).fold(0.0, f32::max) + look.layout.space.related;
         // As wide as the names need, narrower where the family would not fit, but never too narrow.
-        let count = self.places.width() + 1.0;
+        let count = self.places.right() + 0.5;
         let fits = (look.room[0] - left - EDGE) / count;
         let wide = widest.clamp(APART[0], APART[1]);
         let step = fits.clamp(APART[0], APART[1]).min(wide.max(APART[0] * 1.2));
-        let couples = self.pedigree.couples().len();
-        let lanes = (0..couples).map(|c| self.places.lane(c)).max().unwrap_or(0);
+        let ways = self.places.ways();
+        let lanes = ways.tracks.saturating_sub(1) as f32 * LANE;
+        let roofs = ways.roofs.saturating_sub(1) as f32 * ROOFS;
         let names = 2.0 * look.line();
         Grid {
             left,
             step,
-            middle: EDGE + SYMBOL / 2.0,
-            row: SYMBOL + names + lanes as f32 * LANE + look.layout.space.group + HANG,
+            middle: EDGE + roofs + SYMBOL / 2.0,
+            row: SYMBOL + names + lanes + look.layout.space.group + HANG + roofs,
+            hang: HANG + roofs,
         }
     }
 
@@ -188,66 +195,82 @@ impl PedigreeState {
         ]
     }
 
+    fn point(grid: &Grid, point: Point) -> [f32; 2] {
+        let sign = |row: usize| grid.middle + row as f32 * grid.row;
+        let top = |row: usize| sign(row) - SYMBOL / 2.0;
+        let y = match point.level {
+            Level::Person(row) => sign(row),
+            Level::Roof(row, number) => top(row) - ROOF - number as f32 * ROOFS,
+            Level::Track(row, number) => top(row) - grid.hang - number as f32 * LANE,
+        };
+        let x = grid.left + (point.x + 0.5) * grid.step + point.lean * SYMBOL;
+        [x, y]
+    }
+
     fn lines(&self, sheet: &mut Sheet<usize>, look: &Look, grid: &Grid) {
-        let ink = look.ink();
-        let twins: Vec<(&[usize], bool)> = self.pedigree.twins().collect();
-        for (couple, (parents, children, related)) in self.pedigree.couples().enumerate() {
-            let [one, other] = parents.map(|p| self.place(grid, p));
-            let offsets: &[f32] = if related { &[-DOUBLE, DOUBLE] } else { &[0.0] };
-            let from = if related { DOUBLE } else { 0.0 };
-            for off in offsets {
-                let line = [one, other].map(|[x, y]| [x, y + off]);
-                sheet.line(line.to_vec(), look.tokens.outline_width, ink);
+        let (ink, width) = (look.ink(), look.tokens.outline_width);
+        let at = |point: Point| PedigreeState::point(grid, point);
+        // A line that ends on another one covers its whole width.
+        let mut draw = |[from, to]: [[f32; 2]; 2]| {
+            let half = width / 2.0;
+            let [mut from, mut to] = [from, to];
+            if (from[1] - to[1]).abs() < f32::EPSILON {
+                if (from[0] - to[0]).abs() < half {
+                    return;
+                }
+                let out = half.copysign(to[0] - from[0]);
+                from[0] -= out;
+                to[0] += out;
             }
-            let Some(&first) = children.first() else {
-                continue;
-            };
-            let below = self.place(grid, first)[1];
-            let x = (one[0] + other[0]) / 2.0;
-            let y = below - SYMBOL / 2.0 - HANG - self.places.lane(couple) as f32 * LANE;
-            // Twins hang from one place.
-            let hang = |child: usize| {
-                let group = twins.iter().find(|(t, _)| t.contains(&child));
-                let own = [child];
-                let of = group.map_or(&own[..], |g| g.0);
-                of.iter().map(|c| self.place(grid, *c)[0]).sum::<f32>() / of.len() as f32
-            };
-            let hooks = children.iter().map(|c| hang(*c));
-            let ends = hooks.fold([x, x], |e, h| [e[0].min(h), e[1].max(h)]);
-            sheet.line(
-                vec![[x, one[1].max(other[1]) + from], [x, y]],
-                look.tokens.outline_width,
-                ink,
-            );
-            let half = look.tokens.outline_width / 2.0;
-            sheet.line(
-                vec![[ends[0] - half, y], [ends[1] + half, y]],
-                look.tokens.outline_width,
-                ink,
-            );
-            for &child in children {
-                let [to, top] = self.place(grid, child);
-                sheet.line(
-                    vec![[hang(child), y], [to, top - SYMBOL / 2.0 + 1.0]],
-                    look.tokens.outline_width,
-                    ink,
-                );
+            sheet.line(vec![from, to], width, ink);
+        };
+        let ways = self.places.ways().couples.iter();
+        for (ways, (_, _, related)) in ways.zip(self.pedigree.couples()) {
+            // A line up to a double one ends at its upper half, a line down begins at its lower half.
+            let double = if related { DOUBLE } else { 0.0 };
+            for &[from, to] in &ways.bond {
+                if from.level != to.level {
+                    let up = |p: Point| match p.level {
+                        Level::Roof(..) => [at(p)[0], at(p)[1] - double],
+                        _ => at(p),
+                    };
+                    draw([up(from), up(to)]);
+                    continue;
+                }
+                // Two lines join partners who are related.
+                let offsets: &[f32] = if related { &[-DOUBLE, DOUBLE] } else { &[0.0] };
+                for off in offsets {
+                    draw([from, to].map(at).map(|[x, y]| [x, y + off]));
+                }
             }
-            for (group, _) in twins
-                .iter()
-                .filter(|(g, same)| *same && children.contains(&g[0]))
-            {
-                let half = (y + below - SYMBOL / 2.0) / 2.0;
-                let middle = hang(group[0]);
-                let xs = group
-                    .iter()
-                    .map(|c| (self.place(grid, *c)[0] + middle) / 2.0);
-                let ends = xs.fold([middle, middle], |e, h| [e[0].min(h), e[1].max(h)]);
-                sheet.line(
-                    ends.map(|x| [x, half]).to_vec(),
-                    look.tokens.outline_width,
-                    ink,
-                );
+            for &[from, to] in &ways.trunk {
+                let down = if from.level == to.level { 0.0 } else { double };
+                let [x, y] = at(from);
+                draw([[x, y + down], at(to)]);
+            }
+            // The place of each child, and the middle of the line that leads there.
+            let mut middles = Vec::with_capacity(ways.children.len());
+            for (child, points) in &ways.children {
+                let mut points: Vec<[f32; 2]> = points.iter().map(|p| at(*p)).collect();
+                if let Some(last) = points.last_mut() {
+                    last[1] -= SYMBOL / 2.0 - 1.0;
+                }
+                for line in points.windows(2) {
+                    draw([line[0], line[1]]);
+                }
+                if let [[a, b], [c, d]] = points[..] {
+                    middles.push((*child, [f32::midpoint(a, c), f32::midpoint(b, d)]));
+                }
+            }
+            for (group, _) in self.pedigree.twins().filter(|(_, same)| *same) {
+                let own = middles.iter().filter(|(child, _)| group.contains(child));
+                let own: Vec<[f32; 2]> = own.map(|m| m.1).collect();
+                let by = |a: &&[f32; 2], b: &&[f32; 2]| a[0].total_cmp(&b[0]);
+                if let (Some(low), Some(high)) = (own.iter().min_by(by), own.iter().max_by(by))
+                    && low != high
+                {
+                    draw([*low, *high]);
+                }
             }
         }
     }
@@ -389,10 +412,11 @@ impl Parts for PedigreeState {
 
     fn extent(&self, look: &Look) -> Extent {
         let grid = self.grid(look);
-        let wide = grid.left + (self.places.width() + 1.0) * grid.step + EDGE;
+        let wide = grid.left + (self.places.right() + 0.5) * grid.step + EDGE;
         let below = self.places.rows().len().saturating_sub(1) as f32 * grid.row;
         let last = SYMBOL + look.layout.space.control + 2.0 * look.line();
-        Extent::Whole([wide, below + last + 2.0 * EDGE])
+        let top = grid.middle - SYMBOL / 2.0;
+        Extent::Whole([wide, top + below + last + EDGE])
     }
 
     fn sheet(&self, look: &Look, _: usize) -> Sheet<usize> {

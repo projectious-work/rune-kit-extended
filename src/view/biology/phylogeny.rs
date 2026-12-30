@@ -3,7 +3,7 @@
 
 use rune::Key;
 
-use super::parts::{Base, Entry, Extent, Hold, Look, Parts, Sheet, Spot, Step};
+use super::parts::{Base, Entry, Extent, Hold, Look, Parts, Sheet, Spot, Step, longest};
 use crate::model::base::Id;
 use crate::model::biology::{Branches, CladePlaces, Phylogeny};
 use crate::model::plot::MarkerShape;
@@ -36,6 +36,8 @@ pub struct PhylogenyState {
     round: bool,
     pub(super) selected: Option<usize>,
     found: Vec<usize>,
+    /// The longest texts beside the tips, for the room that they take.
+    longest: Vec<String>,
 }
 
 impl PhylogenyState {
@@ -48,7 +50,7 @@ impl PhylogenyState {
             Branches::Splits
         };
         let folded = vec![false; phylogeny.taxa().len()];
-        PhylogenyState {
+        let mut state = PhylogenyState {
             base: Base::new(key),
             places: phylogeny.places(branches, &folded),
             distances: phylogeny.distances(),
@@ -58,7 +60,10 @@ impl PhylogenyState {
             round: false,
             selected: None,
             found: Vec::new(),
-        }
+            longest: Vec::new(),
+        };
+        state.measure();
+        state
     }
 
     /// What the length of a branch says. A tree without lengths shows its splits.
@@ -153,6 +158,12 @@ impl PhylogenyState {
 
     fn arrange(&mut self) {
         self.places = self.phylogeny.places(self.branches, &self.folded);
+        self.measure();
+    }
+
+    fn measure(&mut self) {
+        let labels = self.places.rows().iter().map(|n| self.label(*n)).collect();
+        self.longest = longest(labels);
     }
 
     fn is_tip(&self, node: usize) -> bool {
@@ -187,10 +198,7 @@ impl PhylogenyState {
 
     /// The width of the names beside the tips, at most `room`.
     pub(super) fn names_width(&self, look: &Look, room: f32) -> f32 {
-        // Only the longest ones are measured.
-        let mut names: Vec<String> = self.places.rows().iter().map(|n| self.label(*n)).collect();
-        names.sort_by_key(|name| std::cmp::Reverse(name.chars().count()));
-        let wide = names.iter().take(8).map(|name| look.wide(name));
+        let wide = self.longest.iter().map(|name| look.wide(name));
         wide.fold(0.0, f32::max).min(room).ceil() + 1.0
     }
 

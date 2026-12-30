@@ -253,9 +253,16 @@ impl Pedigree {
             });
         }
         let mut born = Vec::with_capacity(twins.len());
+        let mut paired = vec![false; persons.len()];
         for (index, twin) in twins.iter().enumerate() {
-            let ids = twin.ids.iter().map(|id| find(id, index));
-            let ids = ids.collect::<Result<Vec<usize>, _>>()?;
+            let mut ids = Vec::new();
+            for id in &twin.ids {
+                let person = find(id, index)?;
+                if std::mem::replace(&mut paired[person], true) {
+                    return Err(NotationError::Duplicate { index });
+                }
+                ids.push(person);
+            }
             let parents = ids.first().and_then(|id| origin[*id]);
             let same = ids.iter().all(|id| origin[*id] == parents);
             if ids.len() < 2 || parents.is_none() || !same {
@@ -283,7 +290,7 @@ impl Pedigree {
     /// that of a person.
     pub fn parse(text: &str) -> Result<Pedigree, NotationError> {
         readable(text)?;
-        let mut rows: Vec<(usize, [&str; 6])> = Vec::new();
+        let mut rows: Vec<(usize, [&str; 6], [usize; 2])> = Vec::new();
         for (number, line) in text.lines().enumerate() {
             if line.trim().is_empty() || line.trim_start().starts_with('#') {
                 continue;
@@ -299,7 +306,12 @@ impl Pedigree {
                     column: line.chars().count() + 1,
                 });
             }
-            rows.push((number + 1, row));
+            // The words are parts of the line, so their places tell the columns of the parents.
+            let column = |word: &str| {
+                let before = word.as_ptr() as usize - line.as_ptr() as usize;
+                line[..before].chars().count() + 1
+            };
+            rows.push((number + 1, row, [column(row[2]), column(row[3])]));
         }
         let several = rows.windows(2).any(|w| w[0].1[0] != w[1].1[0]);
         let id = |family: &str, person: &str| {
@@ -312,7 +324,7 @@ impl Pedigree {
         let mut persons = Vec::with_capacity(rows.len());
         let mut unions: Vec<Union> = Vec::new();
         let mut known: HashMap<[String; 2], usize> = HashMap::new();
-        for (line, [family, person, father, mother, sex, condition]) in rows {
+        for (line, [family, person, father, mother, sex, condition], columns) in rows {
             let sex = match sex {
                 "1" => Sex::Male,
                 "2" => Sex::Female,
@@ -328,7 +340,10 @@ impl Pedigree {
             match (father, mother) {
                 ("0", "0") => {}
                 // One parent alone has no place in the format.
-                ("0", _) | (_, "0") => return Err(NotationError::Syntax { line, column: 1 }),
+                ("0", _) | (_, "0") => {
+                    let column = columns[usize::from(father != "0")];
+                    return Err(NotationError::Syntax { line, column });
+                }
                 _ => {
                     let couple = [id(family, father), id(family, mother)];
                     let at = *known.entry(couple).or_insert_with_key(|[f, m]| {

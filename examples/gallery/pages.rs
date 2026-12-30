@@ -461,7 +461,7 @@ impl Page {
             Page::Portfolio => about("portfolio", "Portfolio", &signs::CASE, "Three projects on one time axis, their scenarios side by side and the people that they share."),
             Page::Alignment => about("alignment", "Alignment", &signs::SEQUENCES, "Sequences of proteins or genes below each other, shaded by what they share."),
             Page::Membrane => about("membrane", "Membrane protein", &signs::MEMBRANE, "The chain of a protein through a membrane, and each helix from above."),
-            Page::Phylogeny => about("phylogeny", "Phylogeny", &signs::DESCENT, "Who descends from whom, with branches as long as the time between them."),
+            Page::Phylogeny => about("phylogeny", "Phylogeny", &signs::DESCENT, "Who descends from whom, and how long ago."),
             Page::Pedigree => about("pedigree", "Pedigree", &signs::FAMILY, "A family over generations and who has a condition."),
             Page::Pivot => about("pivot", "Pivot table", &signs::PIVOT, "5,000 orders totalled by the fields that you put on rows and columns."),
             Page::Phones => about("phone-layouts", "Phone layouts", &super::phones::PHONE, "An application, a table, a dashboard and a toolbar as wide as a phone."),

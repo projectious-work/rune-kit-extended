@@ -22,6 +22,7 @@ places = 4000000
 residues = 3000 # of a membrane protein
 stretches = 60
 nodes = 20000
+branch_length = 1e12
 persons = 500
 unions = 500
 name_letters = 200

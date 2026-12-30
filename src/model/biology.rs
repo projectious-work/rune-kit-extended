@@ -16,6 +16,7 @@ mod residue;
 mod snake;
 #[cfg(test)]
 mod tests;
+mod ways;
 mod wheel;
 
 pub use alignment::{Alignment, Sequence};
@@ -26,6 +27,7 @@ pub use pedigree::{Affection, Pedigree, Person, Sex, Twins, Union};
 pub use phylogeny::{Branches, CladePlaces, Phylogeny, Taxon};
 pub use residue::{Molecule, ResidueClass};
 pub use snake::{Bead, SnakePlaces};
+pub(crate) use ways::{Level, Point};
 pub use wheel::{Wheel, WheelPlace};
 
 /// Why a notation was refused. No text of the input is part of it.

@@ -4,6 +4,9 @@ use super::{NotationError, name_of, readable};
 
 /// The most nodes of a tree.
 const NODES: usize = 20_000;
+/// The largest length and support. The sum of all lengths is still an exact enough number, and a view can
+/// write it.
+const NUMBER: f64 = 1e12;
 
 /// A species, a gene or an ancestor of some of them.
 #[derive(Clone, Debug, PartialEq)]
@@ -175,7 +178,7 @@ impl<'a> Reader<'a> {
     fn describe(&mut self, taxon: &mut Taxon) -> Result<(), NotationError> {
         let quoted = self.peek()? == Some('\'');
         let name = self.name()?;
-        let number = name.parse::<f64>().ok().filter(|n| n.is_finite());
+        let number = name.parse::<f64>().ok().filter(|n| n.abs() <= NUMBER);
         match number {
             // The number behind an ancestor says how sure it is.
             Some(number) if !quoted && !taxon.children.is_empty() => taxon.support = Some(number),
@@ -186,9 +189,17 @@ impl<'a> Reader<'a> {
             self.peek()?;
             let begin = self.at;
             let length = self.word().parse::<f64>().ok().filter(|l| l.is_finite());
-            if length.is_none() {
-                self.at = begin;
-                return Err(self.wrong());
+            match length {
+                None => {
+                    self.at = begin;
+                    return Err(self.wrong());
+                }
+                Some(length) if length.abs() > NUMBER => {
+                    return Err(NotationError::LimitExceeded {
+                        limit: "branch_length",
+                    });
+                }
+                _ => {}
             }
             taxon.length = length;
         }

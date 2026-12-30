@@ -145,6 +145,14 @@ impl Look {
     }
 }
 
+/// The texts with the most letters. Only these are measured to find the room for all, and only once: there
+/// can be thousands.
+pub(super) fn longest(mut texts: Vec<String>) -> Vec<String> {
+    texts.sort_by_key(|text| std::cmp::Reverse(text.chars().count()));
+    texts.truncate(8);
+    texts
+}
+
 /// The size of the sign of a legend.
 pub(super) const SIGN: f32 = 14.0;
 
