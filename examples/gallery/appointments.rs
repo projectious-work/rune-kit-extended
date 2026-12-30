@@ -315,14 +315,14 @@ pub fn page(state: &Gallery, k: &Kit, room: f32) -> El {
             g.diary.undo()
         }));
     }
-    items.push(layout::status(k, "diary/said", &diary.said));
+    let said = layout::status(k, "diary/said", &diary.said);
     let controls = layout::controls(k, items);
     let side = diary
         .repeats
         .then(|| layout::side(k, "diary/side", [repetition(diary, k)]));
     // Without room for both the rule stands alone until it is hidden again.
     if let (Some(side), true) = (&side, room < space::COMPACT) {
-        return layout::work(k, Some(controls), row().child(side.clone()), None);
+        return layout::told(k, Some(controls), said, row().child(side.clone()), None);
     }
     let mut view = ScheduleView::new(
         "Appointments of the team",
@@ -334,5 +334,5 @@ pub fn page(state: &Gallery, k: &Kit, room: f32) -> El {
     if let Some(now) = time(1, 10 * 60 + 40) {
         view = view.now(now);
     }
-    layout::work(k, Some(controls), view.build(state, k), side)
+    layout::told(k, Some(controls), said, view.build(state, k), side)
 }

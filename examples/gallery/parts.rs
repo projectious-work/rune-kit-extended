@@ -280,8 +280,8 @@ pub fn grid_page(state: &Gallery, k: &Kit) -> El {
         })
         .build(k)
         .key("orders/group"),
-        layout::status(k, "orders/said", &state.parts.said),
     ];
+    let said = layout::status(k, "orders/said", &state.parts.said);
     let filters = FilterBar::new(grid, grid_mut, orders)
         .values_of([Id::new("city")])
         .export(Delimiter::Csv)
@@ -292,9 +292,10 @@ pub fn grid_page(state: &Gallery, k: &Kit) -> El {
         .build(state, k);
     let pending: BTreeSet<Id> = [Id::new("2")].into();
     let table = orders_table().pending(pending);
-    layout::work(
+    layout::told(
         k,
         Some(layout::controls(k, controls)),
+        said,
         table.cards(phone::compact(k).on).build(state, k),
         Some(side(k, [filters, columns])),
     )
@@ -324,15 +325,19 @@ pub fn document_page(state: &Gallery, k: &Kit) -> El {
         .min_h(0.0)
         .self_stretch()
         .gap(space::of(k).related)
-        .children([
-            DocumentSearch::new(document_mut).build(document, k),
-            layout::status(k, "document/linked", &state.parts.linked),
-            view.build(document, k),
-        ]);
+        .child(DocumentSearch::new(document_mut).build_in(
+            document,
+            k,
+            &mut state.standard.layers.borrow_mut(),
+        ));
+    let linked = layout::status(k, "document/linked", &state.parts.linked);
+    let view = view.build(document, k);
     if phone::compact(k).on {
-        // The document has no room beside its contents.
+        // The document has no room beside its contents, nor below more lines than needed.
+        let main = main.child(view).child(linked);
         return layout::beside(k, "Contents", main, Some(col().child(outline)));
     }
+    let main = main.child(linked).child(view);
     row()
         .grow(1.0)
         .self_stretch()

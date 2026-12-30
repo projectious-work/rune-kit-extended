@@ -75,6 +75,8 @@ texts! {
         page_larger: "Zoom in",
         /// The size of the pages.
         page_share: "{percent} %",
+        /// The choice between the two buttons that follow.
+        page_size: "Page size",
         /// The button that fits the pages to the width.
         page_fit_width: "Fit width",
         /// The button that shows a whole page.

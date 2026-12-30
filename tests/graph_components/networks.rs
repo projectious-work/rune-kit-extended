@@ -260,8 +260,15 @@ fn the_pictures_of_a_network() {
         |rt| {
             rt.state.own.map.select(Some(&Id::new("p21")));
             settle(rt);
-            click(rt, "net/in");
-            click(rt, "net/in");
+            // On a phone two fingers do it, and the menu.
+            for _ in 0..2 {
+                if rt.find("net/in").is_some() {
+                    click(rt, "net/in");
+                } else {
+                    click(rt, "net/tools/more");
+                    click(rt, "net/tools/menu/in");
+                }
+            }
         },
     );
     for (name, how) in [

@@ -160,5 +160,5 @@ pub fn page(state: &Gallery, k: &Kit) -> El {
         .build(state, k);
     let said = layout::status(k, "portfolio/said", &folio.said);
     let view = view.grow(1.0).min_h(0.0).self_stretch();
-    layout::work(k, Some(layout::controls(k, [said])), view, None)
+    layout::told(k, None, said, view, None)
 }

@@ -938,7 +938,7 @@ fn ged060_the_line_says_how_to_begin_and_never_moves_the_plan() {
     rest(&mut rt);
     let told = rt.accessibility_json().to_string();
     assert!(told.contains("Change start") && told.contains("Delete link"));
-    click(&mut rt, "start");
+    click(&mut rt, "gantt/edit/menu/start");
     rest(&mut rt);
     assert!(rt.find("gantt/toolbar/apply").is_some());
     assert_eq!(rect(&rt, "gantt/axis"), plan, "during an action");
@@ -970,7 +970,7 @@ fn gnt077_ged061_on_a_phone_the_plan_begins_below_one_line() {
     assert!(actions > top + height - 60.0, "{actions}");
     click(&mut rt, "gantt/toolbar/more");
     rest(&mut rt);
-    click(&mut rt, "go");
+    click(&mut rt, "gantt/toolbar/menu/go");
     rest(&mut rt);
     assert_eq!(rect(&rt, "gantt/axis")[1].to_bits(), top.to_bits());
 }

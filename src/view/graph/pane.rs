@@ -1,13 +1,19 @@
 //! What both views share: the steps of zoom and pan, their keys and buttons, and the pane.
 
-use rune::{El, Key, KeyEvent, Tx, TxHandler, row, text};
+use std::rc::Rc;
+
+#[cfg(feature = "stories")]
+use rune::El;
+use rune::{Key, KeyEvent, Tx};
 use rune_kit::zoom_pan::{
     DEFAULT_MAX_SCALE, ZOOM_STEP, ZoomPan, ZoomPanKeyAction, decode_zoom_pan_key,
 };
-use rune_kit::{Button, IconButton, Kit, glyphs};
+use rune_kit::{Kit, glyphs};
 
+use crate::model::base::Id;
 use crate::view::messages::{Messages, fill};
-use crate::view::tokens::{caption, measures};
+use crate::view::patterns::{Act, Fold, FoldedLine, ToolItem};
+use crate::view::tokens::measures;
 
 /// The smallest scale: low enough to fit a long diagram, high enough to bound what a graph builds.
 pub(super) const MIN_SCALE: f32 = 0.05;
@@ -83,64 +89,77 @@ pub(super) fn viewport(key: &str, kit: &Kit) -> [f32; 2] {
         .unwrap_or([size.content, size.reading / 2.0])
 }
 
+/// The width below which a pane is that of a phone.
+#[cfg(feature = "node-editor")]
+pub(super) fn phone(kit: &Kit) -> f32 {
+    measures(kit).size.touch * 12.0
+}
+
+/// Whether the pane `key` is that of a phone.
+#[cfg(feature = "node-editor")]
+pub(super) fn narrow(key: &str, kit: &Kit) -> bool {
+    viewport(key, kit)[0] < phone(kit)
+}
+
 /// The height below which a pane does not shrink, so that it shows within a page.
 pub(super) fn least_height(kit: &Kit) -> f32 {
     measures(kit).size.reading / 2.0
 }
 
-/// Makes the handler of a button from its step.
-pub(super) type Press<'a> = &'a dyn Fn(Move) -> TxHandler;
+/// What a button does from its step.
+pub(super) type Press<'a, S> = &'a dyn Fn(Move) -> Act<S>;
 
-/// The buttons that zoom, with the scale. Without `press` they do nothing, for the stories.
-pub(super) fn toolbar(key: &str, scale: f32, kit: &Kit, press: Press<'_>) -> El {
+/// Adds the buttons that zoom, with the scale. Without room the one that shows all stays longest,
+/// because fingers and the wheel zoom without a button.
+pub(super) fn zooms<S: 'static>(
+    line: FoldedLine<S>,
+    scale: f32,
+    kit: &Kit,
+    press: Press<'_, S>,
+) -> FoldedLine<S> {
     let messages = kit.ext::<Messages>();
     let percent = format!("{:.0}", scale * 100.0);
-    let icon = |part: &str, glyph, name: &str, step| {
-        IconButton::new(glyph)
-            .help(name)
-            .press_on_return(true)
-            .on_press(press(step))
-            .build(kit)
-            .key(format!("{key}/{part}"))
-            .label(name.to_owned())
-    };
-    let word = |part: &str, name: &str, step| {
-        Button::new(name.to_owned())
-            .press_on_return(true)
-            .on_press(press(step))
-            .build(kit)
-            .key(format!("{key}/{part}"))
-    };
     let shown = fill(&messages.diagram_scale, &[("percent", &percent)]);
-    row()
-        .key(format!("{key}/zoom"))
-        .role("toolbar")
-        .label(messages.diagram_zoom.clone())
-        .flex_wrap()
-        .max_w_full()
-        .gap(measures(kit).space.related)
-        .items_center()
-        .child(icon(
-            "out",
-            &glyphs::MINUS,
-            &messages.diagram_zoom_out,
-            Move::ZoomOut,
-        ))
-        .child(
-            text(shown)
-                .key(format!("{key}/scale"))
-                .font(caption(kit))
-                .color(kit.c.text_muted)
-                .role("status"),
-        )
-        .child(icon(
-            "in",
-            &glyphs::PLUS,
-            &messages.diagram_zoom_in,
-            Move::ZoomIn,
-        ))
-        .child(word("fit", &messages.diagram_fit, Move::Fit))
-        .child(word("natural", &messages.diagram_natural, Move::Natural))
+    let item = |part: &str, name: &str| ToolItem::action(Id::new(part), name);
+    line.tool(
+        item("out", &messages.diagram_zoom_out)
+            .icon_only(&glyphs::MINUS)
+            .group(0),
+        press(Move::ZoomOut),
+    )
+    .tool(
+        ToolItem::note(Id::new("scale"), shown).group(0),
+        Rc::new(|_, _| {}),
+    )
+    .tool(
+        item("in", &messages.diagram_zoom_in)
+            .icon_only(&glyphs::PLUS)
+            .group(0),
+        press(Move::ZoomIn),
+    )
+    .tool(item("fit", &messages.diagram_fit).keep(2), press(Move::Fit))
+    .tool(
+        item("natural", &messages.diagram_natural),
+        press(Move::Natural),
+    )
+}
+
+/// The buttons that zoom, of a view that has no others.
+pub(super) fn toolbar<S: 'static>(
+    key: &str,
+    kit: &Kit,
+    get_mut: impl Fn(&mut S) -> &mut Fold + 'static,
+) -> FoldedLine<S> {
+    FoldedLine::new(key, kit.ext::<Messages>().diagram_zoom.clone(), get_mut)
+}
+
+/// The buttons that zoom, as a picture without a host.
+#[cfg(feature = "stories")]
+pub(super) fn story_toolbar(key: &str, kit: &Kit) -> El {
+    // The line takes no input, so nothing asks for a state.
+    let line = toolbar::<Fold>(key, kit, |fold| fold).still();
+    let line = zooms(line, 1.0, kit, &|_| Rc::new(|_, _| {}));
+    line.build(&Fold::default(), kit, &mut Vec::new())
 }
 
 #[cfg(test)]

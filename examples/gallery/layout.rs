@@ -91,6 +91,16 @@ pub fn work(k: &Kit, controls: Option<El>, main: El, side: Option<El>) -> El {
         .child(beside(k, "Options", main, side))
 }
 
+/// Like [`work`], with what happened last. It stands at the end of the controls, on a phone below
+/// the component, so that the component begins higher.
+pub fn told(k: &Kit, controls: Option<El>, said: El, main: El, side: Option<El>) -> El {
+    if phone::compact(k).on {
+        return work(k, controls, main, side).child(said);
+    }
+    let line = controls.unwrap_or_else(|| self::controls(k, []));
+    work(k, Some(line.child(said)), main, side)
+}
+
 /// A component and what belongs to it at its right.
 pub fn beside(k: &Kit, name: &str, main: El, side: Option<El>) -> El {
     let phone = phone::compact(k);

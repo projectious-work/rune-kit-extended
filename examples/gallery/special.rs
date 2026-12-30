@@ -154,7 +154,7 @@ pub fn builder(state: &Gallery, k: &Kit) -> El {
     // The open lists go above the whole window.
     let builder = make().build(state, k, &mut state.layers.borrow_mut());
     let said = layout::status(k, "chart-builder/said", &special.built);
-    layout::work(k, Some(layout::controls(k, [said])), builder, None)
+    layout::told(k, None, said, builder, None)
 }
 
 fn make() -> ChartBuilder<Gallery> {

@@ -12,6 +12,7 @@ use super::layout::{Face, Layout, layout, style};
 use crate::model::base::{Applied, ModelError};
 use crate::model::export::{PageSetup, Picture};
 use crate::view::export::{PictureEvent, PictureState};
+use crate::view::patterns::Fold;
 
 /// What happened in a [`PrintView`](super::PrintView).
 #[derive(Clone, Debug, PartialEq)]
@@ -68,6 +69,8 @@ pub struct PrintState {
     /// The width of the room of the preview, as far as it is known.
     pub(super) room: f32,
     laid: RefCell<Option<Laid>>,
+    /// The buttons of a narrow view.
+    pub(super) tools: Fold,
 }
 
 impl fmt::Debug for PrintState {
@@ -101,6 +104,7 @@ impl PrintState {
             sharp: 3.0,
             room: 0.0,
             laid: RefCell::new(None),
+            tools: Fold::default(),
         })
     }
 

@@ -44,6 +44,8 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Phones: two fingers zoom charts, plans and maps, a held finger shows a value; tables become cards, dashboards a
   stack, and toolbars fold. `MobileShell` (feature `mobile`) is the frame of an application for phones. The gallery
   runs on them too, and as an app for iOS and Android.
+- Tools of a view that have no room stand in a menu at the end of their line. `FoldedToolbar` takes sentences, entries
+  for the menu only and keys (`ToolItem::note`, `in_menu`, `shortcut`), and `build_in` puts a menu above the window.
 - `Motion` in `Design`: durations and curves for movements that show what changed, which respect the wish for less
   motion.
 - Packages of their own in `crates/`: adapters that read a table from SQLite or an HTTP service, simulation in fixed

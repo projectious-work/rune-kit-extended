@@ -19,6 +19,8 @@ pub struct MobileMessages {
     pub panel_fold: String,
     /// The button that opens what has no room, and the title of that menu.
     pub more: String,
+    /// The name of a line of buttons that act on what is shown.
+    pub tools: String,
     /// The name of the navigation of an application.
     pub navigation: String,
     /// The name of a destination `{label}` with `{count}` new things.
@@ -46,6 +48,7 @@ impl Default for MobileMessages {
             panel_unfold: "Show {title}".into(),
             panel_fold: "Fold {title}".into(),
             more: "More".into(),
+            tools: "Actions".into(),
             navigation: "Navigation".into(),
             badge: "{label}, {count} new".into(),
             back: "Back".into(),

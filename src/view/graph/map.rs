@@ -328,8 +328,16 @@ impl<S: 'static> NetworkMapView<S> {
         self
     }
 
-    /// The element. It grows with its parent and keeps a least height.
+    /// The element. It grows with its parent and keeps a least height. An open menu of its buttons is
+    /// part of it, which a page that scrolls may cut off; [`Self::build_in`] puts it above all.
     pub fn build(self, s: &S, kit: &Kit) -> El {
+        let mut layer = Vec::new();
+        let view = self.build_in(s, kit, &mut layer);
+        view.children(layer)
+    }
+
+    /// Like [`Self::build`], with an open menu in `layer`, which the host draws last.
+    pub fn build_in(self, s: &S, kit: &Kit, layer: &mut Vec<El>) -> El {
         let state = (self.get)(s);
         let place = format!("{}/state", state.key);
         let frame = col()
@@ -354,7 +362,7 @@ impl<S: 'static> NetworkMapView<S> {
         };
         let picture = self.pane(state, &hands, kit);
         // The scale is read after the pane has measured.
-        let mut frame = frame.child(bar(state, &hands, kit)).child(picture);
+        let mut frame = frame.child(bar(state, &hands, kit, layer)).child(picture);
         if !state.network.groups().is_empty() {
             frame = frame.child(legend(state, &hands, kit));
         }
@@ -419,7 +427,12 @@ impl<S: 'static> NetworkMapView<S> {
 }
 
 /// The search and the buttons that zoom.
-fn bar<S: 'static>(state: &NetworkMapState, hands: &Hands<S>, kit: &Kit) -> El {
+fn bar<S: 'static>(
+    state: &NetworkMapState,
+    hands: &Hands<S>,
+    kit: &Kit,
+    layer: &mut Vec<El>,
+) -> El {
     let words = &hands.words;
     let layout = measures(kit);
     let (edits, typed, keys) = (
@@ -436,7 +449,6 @@ fn bar<S: 'static>(state: &NetworkMapState, hands: &Hands<S>, kit: &Kit) -> El {
             tx.instant();
         })
         .build(kit)
-        .w(layout.size.touch * 5.0)
         .key(format!("{}/query", state.key))
         .on_key_preview(move |s: &mut S, event: &KeyEvent, tx| {
             if event.key != Key::Enter {
@@ -450,12 +462,13 @@ fn bar<S: 'static>(state: &NetworkMapState, hands: &Hands<S>, kit: &Kit) -> El {
             }
             true
         });
+    // The field gives way before the last button does.
+    let tools = board::bar(&state.key, &state.board, &hands.reach(), kit);
     row()
-        .flex_wrap()
         .items_center()
         .gap(layout.space.group)
-        .child(field)
-        .child(board::bar(&state.key, &state.board, &hands.reach(), kit))
+        .child(field.w(0.0).grow(1.0).max_w(layout.size.touch * 5.0))
+        .child(tools.beside(&state.board.tools, kit, layer))
 }
 
 /// The groups with their signs; a press lets one stand out.

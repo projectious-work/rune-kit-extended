@@ -10,6 +10,7 @@ german_texts! {
         panel_unfold: "{title} aufklappen",
         panel_fold: "{title} zuklappen",
         more: "Mehr",
+        tools: "Aktionen",
         navigation: "Navigation",
         badge: "{label}, {count} neu",
         back: "Zurück",

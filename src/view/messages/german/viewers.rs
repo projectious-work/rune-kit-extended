@@ -26,6 +26,7 @@ german_texts! {
         page_smaller: "Verkleinern",
         page_larger: "Vergrößern",
         page_share: "{percent}\u{a0}%",
+        page_size: "Seitengröße",
         page_fit_width: "An Breite anpassen",
         page_fit: "Ganze Seite",
         page_search: "Dokument durchsuchen",

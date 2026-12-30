@@ -158,7 +158,7 @@ fn click(rt: &mut Runtime<App>, key: &str) {
 fn from_menu(rt: &mut Runtime<App>, name: &str) {
     click(rt, "gantt/edit/more");
     rest(rt);
-    click(rt, name);
+    click(rt, &format!("gantt/edit/menu/{name}"));
 }
 
 fn key(rt: &mut Runtime<App>, key: Key) {

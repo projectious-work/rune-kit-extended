@@ -191,7 +191,7 @@ fn scenario(rt: &mut Runtime<App>, name: &str) {
     let shown = rt.find(menu).is_some();
     click(rt, if shown { menu } else { "folio/toolbar/more" });
     rest(rt);
-    click(rt, &format!("scenario-{name}"));
+    click(rt, &format!("folio/toolbar/menu/scenario-{name}"));
 }
 
 fn key(rt: &mut Runtime<App>, key: Key) {

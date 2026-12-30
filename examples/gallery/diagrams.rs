@@ -156,7 +156,11 @@ fn drawn(
 ) -> El {
     tall(
         HEIGHT,
-        DiagramView::new(label, get, get_mut).build(state, k),
+        DiagramView::new(label, get, get_mut).build_in(
+            state,
+            k,
+            &mut state.standard.layers.borrow_mut(),
+        ),
     )
 }
 
@@ -201,7 +205,7 @@ pub(super) fn graph(state: &Gallery, k: &Kit) -> El {
         |g: &mut Gallery| &mut g.diagrams.graph,
     )
     .on_event(|g: &mut Gallery, event, _| g.diagrams.event(&event))
-    .build(state, k);
+    .build_in(state, k, &mut state.standard.layers.borrow_mut());
     section(
         k,
         vec![

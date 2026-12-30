@@ -107,32 +107,31 @@ pub fn page(state: &Gallery, k: &Kit) -> Option<El> {
     let tree = state.graphs.tree.as_ref()?;
     let right = tree.state.direction() == Direction::Right;
     let names = ["Downwards", "To the right"];
-    let controls = [
-        choice(
-            k,
-            "tree/way",
-            ("Direction", 110.0),
-            &names,
-            usize::from(right),
-            |g, at| {
-                if let Some(tree) = &mut g.graphs.tree {
-                    tree.state
-                        .set_direction([Direction::Down, Direction::Right][at.min(1)]);
-                }
-            },
-        ),
-        layout::status(k, "tree/said", &tree.said),
-    ];
+    let controls = [choice(
+        k,
+        "tree/way",
+        ("Direction", 110.0),
+        &names,
+        usize::from(right),
+        |g, at| {
+            if let Some(tree) = &mut g.graphs.tree {
+                tree.state
+                    .set_direction([Direction::Down, Direction::Right][at.min(1)]);
+            }
+        },
+    )];
+    let said = layout::status(k, "tree/said", &tree.said);
     let view = TreeDiagramView::new("The people of the company", own, own_mut)
         .on_event(|g: &mut Gallery, event, _| {
             if let Some(tree) = &mut g.graphs.tree {
                 tree.event(&event);
             }
         })
-        .build(state, k);
-    Some(layout::work(
+        .build_in(state, k, &mut state.standard.layers.borrow_mut());
+    Some(layout::told(
         k,
         Some(layout::controls(k, controls)),
+        said,
         view,
         None,
     ))

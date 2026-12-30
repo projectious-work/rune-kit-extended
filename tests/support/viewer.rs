@@ -51,6 +51,16 @@ pub fn settle<S: 'static>(rt: &mut Runtime<S>) {
     }
 }
 
+/// Presses the tool `id` of the view `key`, in its line or in the menu of what has no room.
+pub fn tool<S: 'static>(rt: &mut Runtime<S>, key: &str, id: &str) {
+    let button = format!("{key}/{id}");
+    if rt.find(&button).is_some() {
+        return click(rt, &button);
+    }
+    click(rt, &format!("{key}/tools/more"));
+    click(rt, &format!("{key}/tools/menu/{id}"));
+}
+
 pub fn click<S: 'static>(rt: &mut Runtime<S>, key: &str) {
     assert!(rt.find(key).is_some(), "{key} is not there");
     rt.click(key);

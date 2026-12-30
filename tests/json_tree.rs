@@ -7,7 +7,7 @@
 mod viewer;
 
 use rune_kit_extended::model::viewers::{JsonDocument, JsonLimits};
-use rune_kit_extended::rune::{Cx, El, Key, Runtime};
+use rune_kit_extended::rune::{self, Cx, El, Key, Runtime};
 use rune_kit_extended::rune_kit::Kit;
 use rune_kit_extended::view::viewers::{JsonTreeState, JsonTreeView};
 use viewer::{click, focused, has, letters, names, press, run, settle, tab_to};
@@ -140,8 +140,8 @@ fn jj4_the_value_and_its_path_can_be_copied() {
         "$.customer.name"
     );
     settle(&mut rt);
-    click(&mut rt, "j/copy-path");
-    click(&mut rt, "j/copy");
+    viewer::tool(&mut rt, "j", "copy-path");
+    viewer::tool(&mut rt, "j", "copy");
 }
 
 #[test]
@@ -190,4 +190,43 @@ fn jj6_pictures() {
 #[test]
 fn jst023_a_finger_is_enough_on_a_phone() {
     viewer::a_finger_is_enough(app(ORDER), view);
+}
+
+/// A host without a layer for menus: the menu is a part of the view and stays usable.
+#[test]
+fn nar023_an_open_menu_in_the_view_itself_can_be_used_and_closed() {
+    fn low(app: &App, _: &mut Cx<App>) -> El {
+        let tree = JsonTreeView::new(
+            "j",
+            "Order",
+            |app: &App| &app.state,
+            |app: &mut App| &mut app.state,
+        );
+        let tree = rune::col()
+            .w_full()
+            .h(280.0)
+            .child(tree.build(app, &app.kit));
+        let above = rune::el().key("above").h(120.0).w_full();
+        rune::col()
+            .w_full()
+            .h_full()
+            .fill(app.kit.c.bg_base)
+            .scroll(rune::ScrollSpec::default())
+            .children([above, tree])
+    }
+    let own = || App {
+        size: (360.0, 760.0),
+        ..app(ORDER)
+    };
+    let more = "j/tools/more";
+    viewer::pictures("json-tree", "menu-in-view", own, low, |rt| click(rt, more));
+    let mut rt = run(own(), low);
+    click(&mut rt, more);
+    let copy = rt.presented("j/tools/menu/copy").unwrap().0;
+    assert!(copy[1] + copy[3] <= 760.0, "{copy:?}");
+    click(&mut rt, "j/tools/menu/copy");
+    assert!(rt.find("j/tools/menu/copy").is_none(), "a choice closes it");
+    click(&mut rt, more);
+    press(&mut rt, Key::Escape);
+    assert!(rt.find("j/tools/menu/copy").is_none(), "Escape closes it");
 }

@@ -9,8 +9,11 @@ use rune::{
 use rune_kit::{Button, ButtonVariant, Kit, SegmentedControl};
 
 use super::image_state::{CropShape, Full, ImageEditorState, ImageTool};
+use crate::model::base::Id;
 use crate::model::viewers::{ImageEdits, ImageMark, MarkForm};
 use crate::view::messages::{ViewerMessages, fill};
+use crate::view::patterns::signs::{REDO, UNDO};
+use crate::view::patterns::{Act, FoldedLine, ToolItem};
 use crate::view::tokens::{Design, Measures, ViewerTokens, caption, measures, segments};
 
 /// The share of the image that one arrow key moves.
@@ -198,8 +201,16 @@ impl<S: 'static> ImageEditor<S> {
         self
     }
 
-    /// The element, which takes the size its parent gives it.
+    /// The element, which takes the size its parent gives it. An open menu of its buttons is part of
+    /// it, which a page that scrolls may cut off; [`Self::build_in`] puts it above all.
     pub fn build(self, s: &S, kit: &Kit) -> El {
+        let mut layer = Vec::new();
+        let view = self.build_in(s, kit, &mut layer);
+        view.children(layer)
+    }
+
+    /// Like [`Self::build`], with an open menu in `layer`, which the host draws last.
+    pub fn build_in(self, s: &S, kit: &Kit, layer: &mut Vec<El>) -> El {
         let link = Link {
             key: self.key,
             get: self.get,
@@ -211,11 +222,25 @@ impl<S: 'static> ImageEditor<S> {
         let layout = measures(kit);
         let state = (link.get)(s);
         let mut parts = vec![
-            actions(&link, state, kit, &messages),
+            actions(&link, state, (kit, layer), &messages),
             tools(&link, state, kit, &messages),
         ];
-        parts.push(options(&link, state, kit, &messages));
+        // On a phone the picture comes before the words on how to use the tool.
+        let width = rune::memo::layout_size(&link.key).map_or(0.0, |[w, _]| w);
+        let narrow = width > 0.0 && width < layout.size.touch * 12.0;
+        let (options, help) = options(&link, state, kit, &messages);
+        let mut options = options;
+        let below = if narrow {
+            Some(help)
+        } else {
+            options.push(help);
+            None
+        };
+        if !options.is_empty() {
+            parts.push(line(format!("{}/options", link.key), &layout, options));
+        }
         parts.push(stage(&link, state, kit, &messages, self.label));
+        parts.extend(below);
         if state.edits().marks().len() > 0 && state.tool() != ImageTool::Crop {
             parts.push(marks(&link, state, kit, &messages));
         }
@@ -244,42 +269,43 @@ fn line(key: String, layout: &Measures, items: Vec<El>) -> El {
 fn actions<S: 'static>(
     link: &Link<S>,
     state: &ImageEditorState,
-    kit: &Kit,
+    (kit, layer): (&Kit, &mut Vec<El>),
     messages: &ViewerMessages,
 ) -> El {
     let layout = measures(kit);
-    let button = |part: &str, name: &str, on: bool, press: fn(&mut ImageEditorState)| {
-        let get_mut = link.get_mut;
-        Button::new(name.to_owned())
-            .press_on_return(true)
-            // The focus stays on a button that has come to the end.
-            .aria_disabled(!on)
-            .on_press(move |s: &mut S, _: &mut Tx| press(get_mut(s)))
-            .build(kit)
-            .key(format!("{}/{part}", link.key))
+    let get_mut = link.get_mut;
+    let mut line = FoldedLine::actions(&link.key, kit, move |s: &mut S| &mut get_mut(s).tools);
+    let mut add = |part: &str, name: &str, rank, on: bool, press: fn(&mut ImageEditorState)| {
+        let item = ToolItem::action(Id::new(part), name).keep(rank);
+        // The way back has to stay in the line, in every language.
+        let item = match part {
+            "undo" => item.icon_only(&UNDO),
+            "redo" => item.icon_only(&REDO),
+            _ => item,
+        };
+        let act: Act<S> = Rc::new(move |s, _| press(get_mut(s)));
+        line.add(item.ended(!on), act);
     };
-    let mut items = vec![
-        button("undo", &messages.image_undo, state.can_undo(), |state| {
-            state.undo();
-        }),
-        button("redo", &messages.image_redo, state.can_redo(), |state| {
-            state.redo();
-        }),
-        button("left", &messages.image_left, true, |state| {
-            state.change(ImageEdits::turn_left);
-        }),
-        button("right", &messages.image_right, true, |state| {
-            state.change(ImageEdits::turn_right);
-        }),
-        button("mirror", &messages.image_mirror, true, |state| {
-            state.change(ImageEdits::mirror);
-        }),
-    ];
+    add("undo", &messages.image_undo, 2, state.can_undo(), |state| {
+        state.undo();
+    });
+    add("redo", &messages.image_redo, 1, state.can_redo(), |state| {
+        state.redo();
+    });
+    add("left", &messages.image_left, 0, true, |state| {
+        state.change(ImageEdits::turn_left);
+    });
+    add("right", &messages.image_right, 0, true, |state| {
+        state.change(ImageEdits::turn_right);
+    });
+    add("mirror", &messages.image_mirror, 0, true, |state| {
+        state.change(ImageEdits::mirror);
+    });
+    // The ways out stand at the end of the line.
+    let mut items = vec![line.beside(&state.tools, kit, layer)];
     if let Some(emit) = &link.emit {
         let (saves, get) = (Rc::clone(emit), link.get);
         let cancels = Rc::clone(emit);
-        // The ways out stand at the end of the line.
-        items.push(row().key(format!("{}/room", link.key)).grow(1.0));
         items.push(
             Button::new(messages.image_cancel.clone())
                 .press_on_return(true)
@@ -301,7 +327,12 @@ fn actions<S: 'static>(
                 .key(format!("{}/save", link.key)),
         );
     }
-    line(format!("{}/actions", link.key), &layout, items)
+    row()
+        .key(format!("{}/actions", link.key))
+        .w_full()
+        .items_center()
+        .gap(layout.space.related)
+        .children(items)
 }
 
 fn tool_name(messages: &ViewerMessages, tool: ImageTool) -> &String {
@@ -372,8 +403,7 @@ fn options<S: 'static>(
     state: &ImageEditorState,
     kit: &Kit,
     messages: &ViewerMessages,
-) -> El {
-    let layout = measures(kit);
+) -> (Vec<El>, El) {
     let tool = state.tool();
     let mut items = Vec::new();
     if tool == ImageTool::Crop {
@@ -414,17 +444,15 @@ fn options<S: 'static>(
         Some(Full::Line) => messages.image_long.clone(),
         None => help(messages, tool).clone(),
     };
-    items.push(
-        text(words)
-            .key(format!("{}/help", link.key))
-            .role("status")
-            .live_region(LiveRegion::Polite)
-            .font(caption(kit))
-            .color(kit.c.text_muted)
-            .wrap()
-            .max_w_full(),
-    );
-    line(format!("{}/options", link.key), &layout, items)
+    let help = text(words)
+        .key(format!("{}/help", link.key))
+        .role("status")
+        .live_region(LiveRegion::Polite)
+        .font(caption(kit))
+        .color(kit.c.text_muted)
+        .wrap()
+        .max_w_full();
+    (items, help)
 }
 
 fn help(messages: &ViewerMessages, tool: ImageTool) -> &String {
