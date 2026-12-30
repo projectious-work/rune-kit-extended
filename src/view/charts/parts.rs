@@ -52,6 +52,9 @@ fn sign(spec: &ChartSpec, number: usize, shown: bool, several_bars: bool) -> Vec
         role,
     };
     match series.mark {
+        Mark::Line if series.is_marked() => {
+            vec![line(StrokePattern::Solid), marker(shape, 7.0, role)]
+        }
         Mark::Line | Mark::Step => vec![line(pattern)],
         Mark::Area => {
             let fill = match role {
@@ -266,7 +269,13 @@ pub(super) fn told(state: &ChartState) -> Option<Told> {
 
 /// The tooltip beside its place, inside the box of the plot (`CHT-030`). It has no handlers, so
 /// it takes no pointer input.
-pub(super) fn tooltip<S: 'static>(link: &Link<S>, state: &ChartState, kit: &Kit, told: Told) -> El {
+pub(super) fn tooltip<S: 'static>(
+    link: &Link<S>,
+    state: &ChartState,
+    kit: &Kit,
+    right: f32,
+    told: Told,
+) -> El {
     let messages = kit.ext::<Messages>();
     let spec = state.spec();
     let title = link.formats.x(spec, told.x);
@@ -303,7 +312,7 @@ pub(super) fn tooltip<S: 'static>(link: &Link<S>, state: &ChartState, kit: &Kit,
     lines.extend(together.into_iter().map(|line| (None, line)));
     card(kit, &state.key, title, lines, |size| {
         let plot = state.plot().scene().size().0;
-        let start = start_of_plot(kit, state.plot_box[0], plot);
+        let start = start_beside(kit, state.plot_box[0], plot, right);
         beside(state.plot_box, start, kit, told.at, size)
     })
 }
@@ -372,14 +381,20 @@ pub(in crate::view) fn card(
 }
 
 /// How far the plot stands from the left of its box: the ring and the labels of the y axis.
-pub(super) fn left_of_plot(kit: &Kit, box_wide: f32, plot_wide: f32) -> f32 {
-    (box_wide - measures(kit).ring() - right_room(kit) - plot_wide).max(0.0)
+/// Right of it there is `right` room.
+pub(super) fn left_of_plot(kit: &Kit, box_wide: f32, plot_wide: f32, right: f32) -> f32 {
+    (box_wide - measures(kit).ring() - right - plot_wide).max(0.0)
 }
 
 /// Where the plot stands in its box.
 pub(super) fn start_of_plot(kit: &Kit, box_wide: f32, plot_wide: f32) -> [f32; 2] {
+    start_beside(kit, box_wide, plot_wide, right_room(kit))
+}
+
+/// The same for a plot with `right` room at its right.
+pub(super) fn start_beside(kit: &Kit, box_wide: f32, plot_wide: f32, right: f32) -> [f32; 2] {
     [
-        left_of_plot(kit, box_wide, plot_wide),
+        left_of_plot(kit, box_wide, plot_wide, right),
         measures(kit).ring() + top_room(kit),
     ]
 }
@@ -416,14 +431,14 @@ const TRIED: usize = 7;
 /// at the right for a y value and at the bottom for an x value, or else at the next place along the
 /// mark where the label covers neither data nor another label. One without such a place is left
 /// out, as are all in a plot too small for them; the description of the chart names them.
-pub(super) fn notes(state: &ChartState, kit: &Kit) -> Vec<El> {
+pub(super) fn notes(state: &ChartState, kit: &Kit, right: f32) -> Vec<El> {
     let plot = state.plot();
     let (width, height) = plot.scene().size();
     let spec = state.spec();
     let view = plot.viewport();
     let layout = measures(kit);
     let space = layout.space;
-    let [offset, above] = start_of_plot(kit, state.plot_box[0], width);
+    let [offset, above] = start_beside(kit, state.plot_box[0], width, right);
     let line = measure(kit, "0").1.ceil();
     if width < NOTED[0] || height < NOTED[1] {
         return Vec::new();
@@ -452,7 +467,11 @@ pub(super) fn notes(state: &ChartState, kit: &Kit) -> Vec<El> {
             let at = scale.position(v + shift, length);
             if upright || across { at } else { height - at }
         };
-        let (a, b) = (place(r.from), place(r.to));
+        let drawn = |v: f64| match r.along {
+            Along::X => v,
+            Along::Y => state.places().drawn_first(v),
+        };
+        let (a, b) = (place(drawn(r.from)), place(drawn(r.to)));
         let (first, last) = (a.min(b), a.max(b));
         if last < 0.0 || first > length {
             continue;
@@ -706,7 +725,14 @@ pub(super) fn legend<S: 'static>(link: &Link<S>, state: &ChartState, kit: &Kit, 
         let press = move |s: &mut S, tx: &mut Tx| {
             link.toggle_series(s, &id, tx);
         };
-        entry(kit, key, sign, &series.title, [shown, live], press)
+        let name = match series.is_on_second_axis() {
+            true => fill(
+                &kit.ext::<ChartMessages>().second_axis,
+                &[("series", &series.title)],
+            ),
+            false => series.title.clone(),
+        };
+        entry(kit, key, sign, &name, [shown, live], press)
     };
     let entries = state.spec().all_series().iter().enumerate().map(one);
     row()
@@ -722,6 +748,17 @@ pub(super) fn legend<S: 'static>(link: &Link<S>, state: &ChartState, kit: &Kit, 
 /// above the plot, the one below in the middle of the plot, which is `wide`,
 /// or of everything where that is not known and zero.
 pub(super) fn titled(kit: &Kit, [beside, below]: [&str; 2], plot: El, wide: f32) -> El {
+    titled_both(kit, [beside, "", below], plot, wide, right_room(kit))
+}
+
+/// The same with a title for the axis at the right, whose labels take `right`.
+pub(super) fn titled_both(
+    kit: &Kit,
+    [beside, second, below]: [&str; 3],
+    plot: El,
+    wide: f32,
+    right: f32,
+) -> El {
     let layout = measures(kit);
     // The box of the plot keeps a ring of its own around it.
     let gap = (layout.space.control - layout.ring()).max(0.0);
@@ -731,9 +768,10 @@ pub(super) fn titled(kit: &Kit, [beside, below]: [&str; 2], plot: El, wide: f32)
             .color(kit.c.text_muted)
             .single_line()
     };
-    let beside = (!beside.is_empty()).then(|| {
+    let beside = (!beside.is_empty() || !second.is_empty()).then(|| {
         let line = row().key("axis-title-beside").self_stretch();
-        line.child(words(beside)).child(el())
+        let line = line.child(words(beside)).child(el().grow(1.0));
+        line.children((!second.is_empty()).then(|| words(second)))
     });
     let below = (!below.is_empty()).then(|| {
         let line = row().key("axis-title-below").self_stretch();
@@ -742,9 +780,7 @@ pub(super) fn titled(kit: &Kit, [beside, below]: [&str; 2], plot: El, wide: f32)
             return line.justify_center().child(words(below)).child(el());
         }
         let middle = row().w(wide).justify_center().child(words(below));
-        line.justify_end()
-            .pr(layout.ring() + right_room(kit))
-            .child(middle)
+        line.justify_end().pr(layout.ring() + right).child(middle)
     });
     col()
         .grow(1.0)

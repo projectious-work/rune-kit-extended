@@ -223,10 +223,11 @@ fn line(from: [f32; 2], to: [f32; 2], width: f32, role: PaintRole) -> Primitive 
 /// so that the inside stays empty.
 fn push_look(c: &Candle, look: CandleLook, reach: f64, p: &Projection, out: &mut Vec<Primitive>) {
     let rising = c.close >= c.open;
-    let role = if rising {
-        PaintRole::Gain
-    } else {
-        PaintRole::Loss
+    let role = match look {
+        CandleLook::Closes => PaintRole::Summary,
+        CandleLook::Plain => PaintRole::Axis,
+        _ if rising => PaintRole::Gain,
+        _ => PaintRole::Loss,
     };
     let x = p.px(c.t_ms as f64);
     let (high, low) = (p.py(c.high), p.py(c.low));
@@ -240,11 +241,13 @@ fn push_look(c: &Candle, look: CandleLook, reach: f64, p: &Projection, out: &mut
         tall = LEAST_HOLLOW;
     }
     let body = [left, top, wide, tall];
-    if look == CandleLook::Ohlc {
+    if matches!(look, CandleLook::Ohlc | CandleLook::Closes) {
         let stroke = (wide / 4.0).clamp(1.0, 2.0);
         let (open, close) = (p.py(c.open), p.py(c.close));
         out.push(line([x, high], [x, low], stroke, role));
-        out.push(line([left, open], [x, open], stroke, role));
+        if look == CandleLook::Ohlc {
+            out.push(line([left, open], [x, open], stroke, role));
+        }
         out.push(line([x, close], [left + wide, close], stroke, role));
         return;
     }

@@ -39,15 +39,33 @@ pub enum LabelPlace {
     Inside,
 }
 
+/// What stands right of a [`PlotSurface`] with labels beside it.
+#[derive(Clone, Default)]
+enum AtRight {
+    #[default]
+    Nothing,
+    /// The labels of the y axis, instead of left of the plot.
+    #[cfg(feature = "charts-core")]
+    Labels,
+    /// Those of a second y axis, whose values are written by this from the value of the first and
+    /// its step.
+    #[cfg(feature = "charts-core")]
+    Second(Rc<dyn Fn(f64, f64) -> String>),
+}
+
 /// The labels of both axes and the room beside the plot that they take.
 struct Ticked {
     x: Vec<Label>,
     y: Vec<Label>,
+    /// The labels of the second y axis.
+    second: Vec<Label>,
     /// The width of the widest y label.
     #[cfg(feature = "charts-core")]
     widest: f32,
     /// The room left of the plot that the y labels take.
     left: f32,
+    /// The room right of it.
+    right: f32,
     line: f32,
 }
 
@@ -131,6 +149,7 @@ pub struct PlotSurface<'a> {
     marks: Vec<Primitive>,
     /// The least room of the y labels, so that surfaces above each other line up.
     least_left: f32,
+    at_right: AtRight,
 }
 
 impl<'a> PlotSurface<'a> {
@@ -153,6 +172,7 @@ impl<'a> PlotSurface<'a> {
             fills: Vec::new(),
             marks: Vec::new(),
             least_left: 0.0,
+            at_right: AtRight::default(),
         }
     }
 
@@ -200,6 +220,27 @@ impl<'a> PlotSurface<'a> {
     pub(crate) fn marks(mut self, marks: Vec<Primitive>) -> PlotSurface<'a> {
         self.marks = marks;
         self
+    }
+
+    /// Puts the labels of the y axis right of the plot instead of left.
+    #[cfg(feature = "charts-core")]
+    pub(crate) fn y_at_right(mut self) -> PlotSurface<'a> {
+        self.at_right = AtRight::Labels;
+        self
+    }
+
+    /// Writes the values of a second y axis right of the plot, at the ticks of the first: `f`
+    /// gets the value and the step of that one.
+    #[cfg(feature = "charts-core")]
+    pub(crate) fn second_y(mut self, f: impl Fn(f64, f64) -> String + 'static) -> PlotSurface<'a> {
+        self.at_right = AtRight::Second(Rc::new(f));
+        self
+    }
+
+    /// The room right of the plot, as wide as the surface has it where nothing is squeezed.
+    #[cfg(feature = "charts-core")]
+    pub(crate) fn right(&self, kit: &Kit) -> f32 {
+        self.ticked(kit).right
     }
 
     /// The width of the widest y label.
@@ -311,7 +352,7 @@ impl<'a> PlotSurface<'a> {
         let (apart, mark) = (space.related, space.control);
         // A plot of the least size has given up its room for the labels, or nearly.
         let shown = width > LEAST_PLOT + 0.5 && height > LEAST_PLOT + 0.5;
-        let left = ticked.left;
+        let (left, right) = (ticked.left, ticked.right);
         let bottom = ticked.line + apart;
         let room = |most: f32| {
             el().flex_basis(0.0)
@@ -320,7 +361,6 @@ impl<'a> PlotSurface<'a> {
                 .max_w(most)
                 .self_stretch()
         };
-        let right = right_room(kit);
         let paints = Paints::of(kit);
         let drawn = |marks: Vec<Primitive>, name: &str| {
             layer(
@@ -328,25 +368,37 @@ impl<'a> PlotSurface<'a> {
                 format!("{}/{name}", self.key),
             )
         };
-        let mut y_labels = Vec::new();
+        let (mut y_labels, mut right_labels) = (Vec::new(), Vec::new());
         let mut x_labels = Vec::new();
         if shown {
             let scene = self.plot.scene();
             let lowest = height + bottom - ticked.line;
-            let marks = tick_marks(&ticked.y, scene.y_ticks(), height, |y| {
-                [[left - mark, y], [left, y]]
-            });
-            y_labels = ticked
-                .y
-                .into_iter()
-                .map(|l| {
+            // The marks and labels from the axis outward, at the left or at the right edge.
+            let beside = |labels: Vec<Label>, name: &str, at_left: bool| {
+                let marks = tick_marks(&labels, scene.y_ticks(), height, |y| match at_left {
+                    true => [[left - mark, y], [left, y]],
+                    false => [[0.0, y], [mark, y]],
+                });
+                let place = |l: Label| {
                     let top = l.at[1].min(lowest).max(-top_room(kit));
-                    self.text(kit, "y-tick", &l)
-                        .pin(None, Some(top), Some(apart), None)
-                })
-                .collect();
-            if !marks.is_empty() {
-                y_labels.push(drawn(marks, "y-marks"));
+                    let label = self.text(kit, &format!("{name}-tick"), &l);
+                    match at_left {
+                        true => label.pin(None, Some(top), Some(apart), None),
+                        false => label.pin(Some(apart), Some(top), None, None),
+                    }
+                };
+                let mut out: Vec<El> = labels.into_iter().map(place).collect();
+                if !marks.is_empty() {
+                    out.push(drawn(marks, &format!("{name}-marks")));
+                }
+                out
+            };
+            match self.y_stands_right() {
+                true => right_labels = beside(ticked.y, "y", false),
+                false => {
+                    y_labels = beside(ticked.y, "y", true);
+                    right_labels = beside(ticked.second, "second-y", false);
+                }
             }
             let marks = tick_marks(&ticked.x, scene.x_ticks(), width, |x| [[x, 0.0], [x, mark]]);
             x_labels = ticked
@@ -365,7 +417,7 @@ impl<'a> PlotSurface<'a> {
             .min_h(0.0)
             .child(room(left).children(y_labels))
             .child(area.min_w_frac(LEAST_SHARE).clip_rounded(0.0))
-            .child(room(right));
+            .child(room(right).children(right_labels));
         let below = el()
             .grow(1.0)
             .flex_basis(LEAST_PLOT)
@@ -406,6 +458,38 @@ impl<'a> PlotSurface<'a> {
         layer(drawn, format!("{}/overlay", self.key))
     }
 
+    /// Whether the labels of the y axis stand right of the plot.
+    fn y_stands_right(&self) -> bool {
+        #[cfg(feature = "charts-core")]
+        return matches!(self.at_right, AtRight::Labels);
+        #[cfg(not(feature = "charts-core"))]
+        false
+    }
+
+    /// The labels of the second y axis, if there is one.
+    fn second_labels(
+        &self,
+        line: f32,
+        measure: impl Fn(&str) -> (f32, f32),
+        gap: f32,
+    ) -> Vec<Label> {
+        #[cfg(feature = "charts-core")]
+        if let AtRight::Second(write) = &self.at_right {
+            let scene = self.plot.scene();
+            let step = scene.steps().1;
+            let ticks = scene.y_ticks().iter().copied();
+            return place(
+                ticks,
+                |value, _| write(value, step),
+                Edge::Left { line },
+                measure,
+                gap,
+            );
+        }
+        let _ = (line, measure, gap);
+        Vec::new()
+    }
+
     /// The labels that fit along each axis, with their positions relative to the plot area as
     /// they stand inside it.
     fn ticked(&self, kit: &Kit) -> Ticked {
@@ -430,14 +514,23 @@ impl<'a> PlotSurface<'a> {
             measure,
             space.control,
         );
-        let widest = y.iter().map(|l| measure(&l.text).0).fold(0.0, f32::max);
+        let wide = |all: &[Label]| all.iter().map(|l| measure(&l.text).0).fold(0.0, f32::max);
+        let widest = wide(&y);
+        let second = self.second_labels(line, measure, space.control);
+        let room = |wide: f32| ((wide + space.related) / ROOM_STEP).ceil() * ROOM_STEP;
         let left = match y.is_empty() && self.least_left <= 0.0 {
             true => 0.0,
-            false => ((widest.max(self.least_left) + space.related) / ROOM_STEP).ceil() * ROOM_STEP,
+            false => room(widest.max(self.least_left)),
+        };
+        let (left, right) = match (self.y_stands_right(), second.is_empty()) {
+            // The half of the first x label reaches beyond its tick as that of the last does.
+            (true, _) => (right_room(kit), left.max(right_room(kit))),
+            (false, true) => (left, right_room(kit)),
+            (false, false) => (left, room(wide(&second)).max(right_room(kit))),
         };
         let within = match self.place {
             // They stand below the y labels, so they may reach below those too.
-            LabelPlace::Beside => [-left, scene.size().0 + right_room(kit)],
+            LabelPlace::Beside => [-left, scene.size().0 + right],
             LabelPlace::Inside => [f32::NEG_INFINITY, f32::INFINITY],
         };
         let x = place(
@@ -460,9 +553,11 @@ impl<'a> PlotSurface<'a> {
         Ticked {
             x,
             y,
+            second,
             #[cfg(feature = "charts-core")]
             widest,
             left,
+            right,
             line,
         }
     }

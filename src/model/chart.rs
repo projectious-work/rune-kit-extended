@@ -15,12 +15,15 @@ mod delivery;
 mod facts;
 #[cfg(feature = "charts-financial")]
 mod financial;
+mod fit;
 mod frame;
 mod index;
 mod live;
 #[cfg(feature = "charts-network")]
 mod network;
 mod parts;
+mod second;
+mod smooth;
 mod spark;
 mod spec;
 #[cfg(feature = "charts-special")]
@@ -48,6 +51,7 @@ pub use financial::{
     Average, FinancialSpec, FinancialSummary, Overlay, OverlaySummary, Period, PeriodMark,
     moving_average,
 };
+pub use fit::CurveFit;
 pub use live::{Appended, Live};
 pub(crate) use live::{Change, Feed, back_x, extent_x, follow, follow_y, width_of};
 #[cfg(feature = "charts-network")]
@@ -67,10 +71,10 @@ pub(crate) use special::trace;
 pub use special::{
     Contour, Curve, Detail, Distribution, DistributionGroup, Dumbbell, Dumbbells, EventRow, Events,
     Field, FieldBand, Flow, Formula, FormulaError, Funnel, Gauge, Goal, GoalBand, Goals, HexCell,
-    Hexbin, Horizon, Marimekko, MarimekkoCell, Polar, PolarMark, PolarSeries, PolarZero, Quality,
-    Radar, RadarAxis, Record, Records, Shade, Smith, SmithPoint, SmithSeries, SpecialData,
-    SpecialSeries, SpecialSpec, Stage, StageFigures, Tally, TallyGroup, TallyTone, Ternary,
-    TernaryPoint, Variable, Xy, XyAxis, XyMark, XySeries, spectrogram,
+    Hexbin, Horizon, Marimekko, MarimekkoCell, Pie, PieRest, PieSlice, Polar, PolarMark,
+    PolarSeries, PolarZero, Quality, Radar, RadarAxis, Record, Records, Shade, Smith, SmithPoint,
+    SmithSeries, SpecialData, SpecialSeries, SpecialSpec, Stage, StageFigures, Tally, TallyGroup,
+    TallyTone, Ternary, TernaryPoint, Variable, Xy, XyAxis, XyMark, XySeries, spectrogram,
 };
 pub(crate) use stack::{Places, share};
 #[cfg(feature = "charts-statistical")]

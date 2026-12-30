@@ -173,10 +173,10 @@ impl<S: 'static> FinancialChart<S> {
     /// The one tab stop of the chart: both panes with what lies on them, or the table.
     fn plot_box(&self, state: &FinancialState, kit: &Kit, live: bool, titled: bool) -> El {
         let messages = kit.ext::<Messages>();
-        let summary = self
-            .link
-            .formats
-            .summary(&messages, state.described(), state.places);
+        let summary =
+            self.link
+                .formats
+                .summary(&messages, state.spec(), state.described(), state.places);
         let (keys, words) = (self.link.clone(), messages.clone().into_owned());
         let get_mut = self.link.get_mut;
         let table_shown = state.shows_table();
@@ -208,13 +208,17 @@ impl<S: 'static> FinancialChart<S> {
         let price = self.surface(state, live, Pane::Price);
         let volume = self.surface(state, live, Pane::Volume);
         // Both get the room of the wider labels, so that their times line up.
-        let widest = price.y_label_width(kit).max(volume.y_label_width(kit));
+        let volumes = state.spec().shows_volumes();
+        let widest = match volumes {
+            true => price.y_label_width(kit).max(volume.y_label_width(kit)),
+            false => price.y_label_width(kit),
+        };
         let mut children = Vec::new();
         let panes = [
             (price, &messages.financial_price, "price", PRICE_SHARE),
             (volume, &messages.financial_volume, "volume", 1.0),
         ];
-        for (surface, name, part, share) in panes {
+        for (surface, name, part, share) in panes.into_iter().take(1 + usize::from(volumes)) {
             if titled {
                 let title = text(name.clone())
                     .font(caption(kit))
@@ -256,8 +260,10 @@ impl<S: 'static> FinancialChart<S> {
             surface = surface.on_input(move |s: &mut S, input, tx| link.input(s, pane, input, tx));
         }
         match pane {
-            Pane::Price => surface.x_tick_format(|_, _, _, _| String::new()),
-            Pane::Volume => {
+            Pane::Price if state.spec().shows_volumes() => {
+                surface.x_tick_format(|_, _, _, _| String::new())
+            }
+            _ => {
                 let formats = self.link.formats.clone();
                 let gaps = state.spec().keeps_gaps();
                 let times = state.times();

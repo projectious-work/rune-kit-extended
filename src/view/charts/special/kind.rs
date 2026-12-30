@@ -284,5 +284,6 @@ pub(super) fn of(data: &SpecialData) -> &dyn Kind {
         SpecialData::Xy(d) => d,
         SpecialData::Flow(d) => d,
         SpecialData::Tally(d) => d,
+        SpecialData::Pie(d) => d,
     }
 }

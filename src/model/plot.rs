@@ -74,6 +74,8 @@ pub use samples::Samples;
 #[cfg(feature = "charts-special")]
 pub(crate) use scale::SHORT_LABEL;
 pub use scale::{Scale, Ticks};
+#[cfg(feature = "charts-core")]
+pub(crate) use scene::Upright;
 pub use scene::{EngineStats, Scene};
 #[cfg(feature = "charts-core")]
 pub(crate) use spread::{Bubbles, Range, Ribbon, Spans};

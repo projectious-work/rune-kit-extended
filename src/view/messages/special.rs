@@ -165,6 +165,14 @@ texts! {
     contours: "Contours",
     /// The picture of single cells.
     cells: "Cells",
+    /// The picture of lines of equal value without areas.
+    contour_lines: "Contour lines",
+    /// The picture of a radar with areas.
+    areas: "Areas",
+    /// The picture with lines and points.
+    lines_and_points: "Lines and points",
+    /// The picture with lines alone.
+    lines: "Lines",
     /// The summary of a field.
     field_summary: "{columns} by {rows} values from {from} to {to}.",
     /// The number of points in a hexagon.
@@ -325,6 +333,20 @@ texts! {
     widest_line: "Widest line: {value}",
     /// The summary of vectors.
     flow_summary: "{columns} by {rows} vectors, the strongest {strongest}.",
+    /// A slice of a circle.
+    slice: "Slice",
+    /// A ring of slices.
+    ring: "Ring",
+    /// The share of a slice in its ring.
+    of_ring: "Of the ring",
+    /// The slice for all that stand beside the circle.
+    rest: "Others",
+    /// The order of the rings; knows `{names}`.
+    rings_outward: "From the inside: {names}",
+    /// The summary of a circle; knows `{count}` and `{total}`.
+    pie_summary: "{count} slices, {total} in total.",
+    /// The summary of rings; knows `{rings}`, `{count}` and `{names}`.
+    rings_summary: "{rings} rings with {count} slices, from the inside: {names}.",
     /// The summary of counted things.
     tally_summary: "{total} in {count} groups.",
     /// The summary of a Smith chart.

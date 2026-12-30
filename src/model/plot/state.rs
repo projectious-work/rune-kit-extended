@@ -38,6 +38,7 @@ pub struct PlotState {
     size: [f32; 3],
     pub(super) layers: Vec<Slot>,
     axes: Axes,
+    upright: scene::Upright,
     scene: Scene,
     pointer: Option<[f32; 2]>,
     hover: Option<Hit>,
@@ -61,6 +62,7 @@ impl PlotState {
             size: [0.0, 0.0, 1.0],
             layers: Vec::new(),
             axes: Axes::default(),
+            upright: scene::Upright::default(),
             scene: Scene::default(),
             pointer: None,
             hover: None,
@@ -228,6 +230,13 @@ impl PlotState {
         (self.x, self.y)
     }
 
+    /// Where the upright axis lines stand.
+    #[cfg(feature = "charts-core")]
+    pub(crate) fn set_upright(&mut self, upright: scene::Upright) {
+        self.upright = upright;
+        self.rebuild();
+    }
+
     /// How often each step has run.
     pub fn stats(&self) -> EngineStats {
         self.stats
@@ -326,7 +335,7 @@ impl PlotState {
         let p = self.projection();
         self.stats.scene += 1;
         let layers = &self.layers;
-        self.scene = scene::build(&p, &self.axes, |out| {
+        self.scene = scene::build(&p, &self.axes, self.upright, |out| {
             let mut series = 0;
             for slot in layers {
                 let data = &slot.layer.data;
@@ -337,7 +346,7 @@ impl PlotState {
                 } else {
                     push_marks(data, &slot.selection, slot.body, series, &p, out);
                 }
-                spread::push_over(&slot.layer, &slot.selection, &p, out);
+                spread::push_over(&slot.layer, &slot.selection, series, &p, out);
                 spread::recolor(&slot.layer, series, &mut out[first..]);
                 series += usize::from(data.is_series());
             }

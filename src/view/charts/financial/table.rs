@@ -30,6 +30,16 @@ fn cell(kit: &Kit, role: &'static str, shown: String, first: bool) -> El {
     place.role(role).label(shown).child(content)
 }
 
+/// The columns for the opening, the direction and the volume, where the chart shows none.
+fn left_out(state: &FinancialState, column: usize) -> bool {
+    let spec = state.spec();
+    match column {
+        1 | 5 => !spec.shows_openings(),
+        6 => !spec.shows_volumes(),
+        _ => false,
+    }
+}
+
 fn header(state: &FinancialState, kit: &Kit) -> El {
     let layout = measures(kit);
     let m = kit.ext::<Messages>();
@@ -47,6 +57,7 @@ fn header(state: &FinancialState, kit: &Kit) -> El {
         .into_iter()
         .chain(overlays)
         .enumerate()
+        .filter(|(i, _)| !left_out(state, *i))
         .map(|(i, t)| cell(kit, "columnheader", t.clone(), i == 0));
     row()
         .key(format!("{}/table/header", state.key))
@@ -79,6 +90,7 @@ fn line<S: 'static>(link: &Link<S>, state: &FinancialState, kit: &Kit, at: usize
     let cells = shown
         .into_iter()
         .enumerate()
+        .filter(|(i, _)| !left_out(state, *i))
         .map(|(i, t)| cell(kit, "cell", t, i == 0));
     row()
         .key(format!("{}/table/row/{at}", state.key))

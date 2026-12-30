@@ -10,6 +10,8 @@ use crate::view::messages::{SpecialMessages, fill};
 use crate::view::render::Numbers;
 
 const CELLS: usize = 1;
+/// The lines alone, each in the color of its value (`SPR-032`).
+const LINES: usize = 2;
 
 /// The ends of the cell around each place: halfway to its neighbours.
 fn edges(places: &[f64]) -> Vec<f64> {
@@ -20,8 +22,9 @@ fn edges(places: &[f64]) -> Vec<f64> {
 }
 
 impl Field {
-    fn contour(&self, axes: &Axes, numbers: &Numbers, sheet: &mut Sheet<'_>) {
-        for band in self.bands() {
+    fn contour(&self, filled: bool, axes: &Axes, numbers: &Numbers, sheet: &mut Sheet<'_>) {
+        let bands = self.bands().iter().filter(|_| filled);
+        for band in bands {
             let tone = share(f64::midpoint(band.ends[0], band.ends[1]), self.scale());
             let corners = band.triangles.iter().flatten().map(|&p| axes.at(p));
             sheet.triangles(corners.collect(), Paint::Ramp(tone));
@@ -41,7 +44,11 @@ impl Field {
             ];
             let room = |[x, y]: [f32; 2]| [x - half[0], y - half[1], x + half[0], y + half[1]];
             let others = || lines.iter().enumerate().filter(|&(other, _)| other != i);
-            let area = Paint::Ramp(share(contour.level, self.scale()));
+            let tone = share(contour.level, self.scale());
+            let (area, ink) = match filled {
+                true => (Paint::Ramp(tone), Paint::Text),
+                false => (Paint::Ground, Paint::Heat(tone)),
+            };
             let gap = PLACES.iter().find_map(|along| {
                 let at = (along * lines[i].len() as f32) as usize;
                 let &[a, b] = lines[i].get(at)?;
@@ -64,7 +71,7 @@ impl Field {
                     corners.extend(thick(a, b, sheet.gaps.line));
                 }
             }
-            sheet.triangles(corners, Paint::Text);
+            sheet.triangles(corners, ink);
         }
     }
 }
@@ -141,7 +148,7 @@ impl Kind for Field {
         let (across, along) = (edges(self.x()), edges(self.y()));
         let columns = self.x().len();
         if look.shape != CELLS {
-            self.contour(&axes, numbers, sheet);
+            self.contour(look.shape != LINES, &axes, numbers, sheet);
         }
         let [left, top, wide, high] = axes.rect;
         if look.shape == CELLS {
@@ -196,7 +203,7 @@ impl Kind for Field {
     }
 
     fn shapes<'a>(&self, texts: &'a SpecialMessages) -> Vec<&'a str> {
-        vec![&texts.contours, &texts.cells]
+        vec![&texts.contours, &texts.cells, &texts.contour_lines]
     }
 
     fn step(&self, at: usize, step: Step) -> usize {

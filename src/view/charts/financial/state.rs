@@ -546,14 +546,17 @@ impl FinancialState {
             })
             .collect();
         let prices = Layer::candles(Id::new("price"), prices.into())?.spaced(spacing);
-        let prices = if self.spec.is_ohlc() {
-            prices.ohlc()
-        } else {
-            prices.hollow_rising()
+        let openings = self.spec.shows_openings();
+        let prices = match (openings, self.spec.is_ohlc()) {
+            (false, _) => prices.closes(),
+            (true, true) => prices.ohlc(),
+            (true, false) => prices.hollow_rising(),
         };
-        let volumes = Layer::candles(Id::new("volume"), volumes.into())?
-            .spaced(spacing)
-            .hollow_rising();
+        let volumes = Layer::candles(Id::new("volume"), volumes.into())?.spaced(spacing);
+        let volumes = match openings {
+            true => volumes.hollow_rising(),
+            false => volumes.plain(),
+        };
         let mut upper = vec![prices];
         for (number, overlay) in self.spec.overlays().iter().enumerate() {
             upper.push(self.line(number, &overlay.id)?);

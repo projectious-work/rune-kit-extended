@@ -260,7 +260,9 @@ impl Xy {
                 );
             }
         }
-        if matches!(mark, XyMark::Line | XyMark::Both | XyMark::Steps) {
+        let smooth = matches!(mark, XyMark::Smooth | XyMark::SmoothBoth);
+        let signed = matches!(mark, XyMark::Both | XyMark::SmoothBoth);
+        if smooth || signed || matches!(mark, XyMark::Line | XyMark::Steps) {
             // Points that follow each other without a gap.
             for run in shown.chunk_by(|a, b| a.0 + 1 == b.0) {
                 let steps = mark == XyMark::Steps;
@@ -275,9 +277,12 @@ impl Xy {
                     }
                     line.push(at);
                 }
+                if smooth {
+                    line = bent(&line);
+                }
                 match line[..] {
                     // A point between two gaps has no line: it is a sign.
-                    [at] if mark != XyMark::Both && inside(at, axes.rect) => {
+                    [at] if !signed && inside(at, axes.rect) => {
                         let paint = self.paint(s, run[0].0, run[0].2);
                         sheet.sign(at, gaps.sign, shape, paint);
                     }
@@ -285,7 +290,7 @@ impl Xy {
                 }
             }
         }
-        if matches!(mark, XyMark::Points | XyMark::Both | XyMark::Stems) {
+        if signed || matches!(mark, XyMark::Points | XyMark::Stems) {
             let small = if points.len() >= MANY { SMALL } else { 1.0 };
             for &(i, at, value) in shown.iter().filter(|p| inside(p.1, axes.rect)) {
                 let paint = self.paint(s, i, value);
@@ -306,6 +311,61 @@ impl Xy {
         let or = |title: &'a str, letter| if title.is_empty() { letter } else { title };
         [or(words.axes.0, "x"), or(words.axes.1, "y")]
     }
+}
+
+/// The straight pieces of a bend between two points.
+const BENDS: usize = 12;
+
+/// The line through these places without corners, also where it goes back or crosses itself
+/// (centripetal Catmull-Rom). It makes no loops of its own.
+fn bent(line: &[[f32; 2]]) -> Vec<[f32; 2]> {
+    let mut places = line.to_vec();
+    // Two points at one place have no direction.
+    places.dedup();
+    if places.len() < 3 {
+        return places;
+    }
+    let ahead = |a: [f32; 2], b: [f32; 2]| [2.0 * a[0] - b[0], 2.0 * a[1] - b[1]];
+    let last = places.len() - 1;
+    let closed = places[0] == places[last];
+    let before = if closed {
+        places[last - 1]
+    } else {
+        ahead(places[0], places[1])
+    };
+    let after = if closed {
+        places[1]
+    } else {
+        ahead(places[last], places[last - 1])
+    };
+    let at = |i: usize| match i {
+        0 => before,
+        i if i > last + 1 => after,
+        i => places[i - 1],
+    };
+    let mut out = vec![places[0]];
+    for i in 1..=last {
+        let four = [at(i - 1), at(i), at(i + 1), at(i + 2)];
+        let mut knots = [0.0_f32; 4];
+        for k in 1..4 {
+            let (a, b) = (four[k - 1], four[k]);
+            knots[k] = knots[k - 1] + (a[0] - b[0]).hypot(a[1] - b[1]).sqrt().max(1e-3);
+        }
+        let mix = |a: [f32; 2], b: [f32; 2], from: f32, to: f32, t: f32| {
+            let share = (t - from) / (to - from);
+            [a[0] + (b[0] - a[0]) * share, a[1] + (b[1] - a[1]) * share]
+        };
+        for step in 1..=BENDS {
+            let t = knots[1] + (knots[2] - knots[1]) * step as f32 / BENDS as f32;
+            let [k0, k1, k2, k3] = knots;
+            let a = mix(four[0], four[1], k0, k1, t);
+            let b = mix(four[1], four[2], k1, k2, t);
+            let c = mix(four[2], four[3], k2, k3, t);
+            let (a, b) = (mix(a, b, k0, k2, t), mix(b, c, k1, k3, t));
+            out.push(mix(a, b, k1, k2, t));
+        }
+    }
+    out
 }
 
 impl Kind for Xy {
@@ -413,8 +473,8 @@ impl Kind for Xy {
             let sign = match s.drawn_as() {
                 _ if s.shade().is_some() => Sign::Heat,
                 _ if s.is_rule() => Sign::Course(i),
-                XyMark::Line | XyMark::Steps => Sign::Course(i),
-                XyMark::Both => Sign::Line(i),
+                XyMark::Line | XyMark::Steps | XyMark::Smooth => Sign::Course(i),
+                XyMark::Both | XyMark::SmoothBoth => Sign::Line(i),
                 XyMark::Points | XyMark::Stems => Sign::Marker(i),
             };
             Entry::of(i, s.id.clone(), sign, s.title.clone())

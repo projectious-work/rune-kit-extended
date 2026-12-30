@@ -44,6 +44,10 @@ texts! {
     stacked: "The series are stacked.",
     /// Said in the summary of a chart that shows shares.
     shares: "The series are stacked as shares of 100 percent.",
+    /// The name in the legend of a series that is read at the second value axis.
+    second_axis: "{series} (right axis)",
+    /// Said in the summary of a chart with a second value axis.
+    second_axis_said: "At the right axis: {series}.",
     /// The lowest and highest value of a band.
     range: "{low} to {high}",
     /// A value with its error bar.
