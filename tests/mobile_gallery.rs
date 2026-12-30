@@ -317,6 +317,7 @@ fn content(page: Page) -> Option<Result<&'static str, &'static str>> {
         | Page::References
         | Page::Chess
         | Page::Chemistry
+        | Page::Chords
         | Page::Compare
         | Page::Trends
         | Page::Export

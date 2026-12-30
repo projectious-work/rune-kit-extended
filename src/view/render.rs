@@ -20,6 +20,8 @@ mod chart;
 mod chemistry;
 #[cfg(feature = "chess")]
 mod chess;
+#[cfg(feature = "chords")]
+mod chords;
 #[cfg(feature = "scheduling")]
 mod drag_scroll;
 #[cfg(feature = "drawings")]
@@ -103,6 +105,8 @@ pub(crate) use chart::{measure, shortened, sparkline_canvas, swatch};
 pub(crate) use chemistry::{letters, sketched};
 #[cfg(feature = "chess")]
 pub(crate) use chess::{ChessInk, ChessTouch, chess_drawing, chess_input};
+#[cfg(feature = "chords")]
+pub(crate) use chords::{letters_of, sheet};
 #[cfg(feature = "scheduling")]
 pub(crate) use drag_scroll::scroll_at_edges;
 #[cfg(feature = "drawings")]

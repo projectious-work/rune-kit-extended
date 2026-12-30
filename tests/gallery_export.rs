@@ -25,7 +25,7 @@ use phone::{settle, with_text};
 use rune::{Env, FileHandle, Runtime};
 
 /// The pages with a height that shows all of each, and the views on them.
-const PAGES: [(&str, f32, &[&str]); 52] = [
+const PAGES: [(&str, f32, &[&str]); 53] = [
     (
         "charts",
         2400.0,
@@ -199,6 +199,7 @@ const PAGES: [(&str, f32, &[&str]); 52] = [
     ("exchange", 900.0, &["exchange-plan"]),
     ("sparklines", 700.0, &["sparklines"]),
     ("chess", 2200.0, &["chess-game", "chess-board"]),
+    ("chords", 3600.0, &["chord-song", "riff", "own-song"]),
 ];
 
 fn exports(rt: &mut Runtime<Gallery>, key: &str, folder: &str) {

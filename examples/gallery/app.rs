@@ -22,6 +22,7 @@ pub mod catalog;
 mod charts;
 mod chemistry;
 mod chess;
+mod chords;
 mod compare;
 mod conversation;
 mod data;
@@ -217,6 +218,7 @@ pub struct Gallery {
     references: references::Cited,
     chess: Option<chess::Chess>,
     chemistry: Option<Box<chemistry::Chemistry>>,
+    chords: Option<chords::Chords>,
     compare: Option<Box<compare::Compare>>,
     trends: Option<Box<trends::Trends>>,
     inputs: inputs::Inputs,
@@ -323,6 +325,7 @@ impl Gallery {
             references: references::Cited::new(),
             chess: chess::Chess::new(),
             chemistry: chemistry::Chemistry::new().map(Box::new),
+            chords: chords::Chords::new(),
             compare: compare::Compare::new().map(Box::new),
             trends: trends::Trends::new().map(Box::new),
             inputs: inputs::Inputs::new(),

@@ -1,0 +1,58 @@
+slug = "chords"
+kind = "feature"
+version = 1
+status = "draft"
+basis = ["rune-kit-extended-architecture@v7"]
+roadmap = ["F-148"]
+
+[answers]
+figures = false
+options = true
+plan = false
+concept = false
+incident = false
+running = true
+architecture = "Chords, tablature and songs are three more components inside the library."
+module = "The architecture names two new modules, one for chords and songs and one for the views."
+network = "The library opens no connection and reads no file; the application passes the text on."
+data = "Nothing is stored; the song stays in the memory of the application."
+process = true
+messages = "Only the application gives songs; the library sees what the application passes on."
+code = false
+breaking = "New and optional; existing applications change nothing."
+costs = false
+
+[[view]]
+kind = "screen"
+title = "A song with its chords"
+caption = "Title, key and speed, the fingerings of its chords, then verse, chorus and a chord grid."
+alt = "The title Shenandoah, with buttons for a lower and a higher key at the right. Below stand eight pictures of fingerings, then a verse and a chorus whose chords stand in blue over the words, a short tablature and chords by their bars."
+file = "design/song-light.png"
+
+[[view]]
+kind = "screen"
+title = "Fingerings"
+caption = "Open strings, muted strings, barres and higher frets."
+alt = "Nine pictures of a guitar's strings and frets in two rows. Black dots with numbers show the fingers, long bars show a barre, circles open strings and crosses strings that are not played."
+file = "design/chords-light.png"
+
+[[view]]
+kind = "screen"
+title = "A tablature with a marked beat, in the dark"
+caption = "Slurs, a slide, vibrato, a bent string and a part that is played twice."
+alt = "Six lines for the strings with numbers on them, on a dark ground. A slide, a wave, two slurs and an arrow for a bent string stand between the numbers. One beat has a blue ground."
+file = "design/tab-dark.png"
+
+[[view]]
+kind = "screen"
+title = "The song on a phone"
+caption = "360 points wide: fingerings two by two, and each chord stays over its syllable."
+alt = "The same song in a narrow window, with two fingerings in a row and bars of the chord grid below each other."
+file = "design/song-narrow.png"
+
+[[view]]
+kind = "flow"
+title = "From a text to the sheet"
+caption = "A text is shown as far as it can be read, and what was not read is named."
+alt = "The author writes a text. The library reads it. If there are words or chords in it, the song is shown and hints name what was not understood. If the text is empty or too long, the author is told so."
+file = "diagrams/text.toml"

@@ -58,12 +58,12 @@ product already defines for its other views.
 
 ## Scope and non-goals
 
-The fifteen areas and the non-goals stand in `requirements.md`. New in this version: touch and narrow windows for every component, and the
-areas editors, files and media, maps, assistant, operations and host adapters. Still left out: a formula engine and an automatic scheduler.
+The eighteen areas and the non-goals stand in `requirements.md`. New in this version: touch and narrow windows for every component, and the
+areas editors, files and media, canvas, drawings, notation, maps, assistant, operations and host adapters. Still left out: a formula engine for tables and an automatic scheduler.
 
 ## Success criteria
 
-- Every journey J1 to J22 can be completed, those of the views also by touch at a width of 360 points.
+- Every journey J1 to J23 can be completed, those of the views also by touch at a width of 360 points.
 - An application that selects one area gets no package of another.
 - The capability matrix shows no planned entry when v1.0.0 is released, except those that wait for others.
 
