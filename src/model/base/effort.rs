@@ -333,6 +333,31 @@ fn mark_units(c: char) -> usize {
     }
 }
 
+/// The parts that a vowel sign is drawn as: some stand on two or three sides of their letter.
+#[cfg(feature = "data-grid")]
+fn parts(c: char) -> usize {
+    match c {
+        '\u{ccb}' | '\u{ddd}' => 3,
+        '\u{9cb}'..='\u{9cc}'
+        | '\u{b48}'..='\u{b4c}'
+        | '\u{bca}'..='\u{bcc}'
+        | '\u{c48}'
+        | '\u{cc0}'..='\u{cca}'
+        | '\u{d4a}'..='\u{d4c}'
+        | '\u{dda}'..='\u{dde}'
+        | '\u{f73}'..='\u{f79}'
+        | '\u{f81}'
+        | '\u{17be}'..='\u{17c5}'
+        | '\u{1b3b}'..='\u{1b43}'
+        | '\u{1112e}'..='\u{1112f}'
+        | '\u{1134b}'..='\u{1134c}'
+        | '\u{114bb}'..='\u{114be}'
+        | '\u{115ba}'..='\u{115bb}'
+        | '\u{11938}' => 2,
+        _ => 1,
+    }
+}
+
 /// Whether a character is a mark that takes room of its own.
 fn is_spacing(c: char) -> bool {
     !c.is_ascii() && kind(c) & (STANDS | ABOVE) == STANDS
@@ -772,7 +797,9 @@ impl Room {
         let mut marks = 0;
         let shown = drawn.chars().take(SHOWN).take_while(|&c| {
             let sign = mark(c) && !c.is_alphanumeric();
-            marks += usize::from(sign || mark_units(c) > 0 || is_rare(c));
+            if sign || mark_units(c) > 0 || is_rare(c) {
+                marks += parts(c);
+            }
             quick || marks <= most
         });
         let letters: Vec<char> = shown.chain(['…']).collect();
@@ -1176,7 +1203,10 @@ mod tests {
     fn cells_with_too_many_marks_in_view_show_few_of_them() {
         for part in PILES {
             let room = Room::new();
-            let marks = |text: &str| text.chars().filter(|&c| mark_units(c) > 0).count();
+            let marks = |text: &str| {
+                let marks = text.chars().filter(|&c| mark_units(c) > 0);
+                marks.map(parts).sum::<usize>()
+            };
             let mut shown = 0;
             for _ in 0..1_000 {
                 let text = part.repeat(20);
@@ -1190,7 +1220,8 @@ mod tests {
                     }
                 };
             }
-            assert!(shown < 1_000 * (CELL_MARKS + 2), "{part}: {shown}");
+            // The first cells have room for 500 marks over what their letters allow.
+            assert!(shown < 1_000 * CELL_MARKS + 3_000, "{part}: {shown}");
         }
     }
 

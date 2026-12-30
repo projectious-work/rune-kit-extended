@@ -93,7 +93,9 @@ elevation of privilege. A letter that is missing does not apply to the surface.
    but the library cannot check its code. Update Rune with the releases of this library.
 3. **Measured limits.** `paragraph_effort` is a measure for the fonts and the Rune revision that this library is tested
    with. Scripts for which a computer has no font take the longest; the limits count on that. Where only a very
-   large font has a script, everyday text in it can take more than half a second for each page that is scrolled. An application that shows text from others in elements of its own has to limit it itself.
+   large font has a script, everyday text in it can take more than half a second for each page that is scrolled,
+   and in a window that fills a large screen more than a second. An application that shows text from others in
+   elements of its own has to limit it itself.
 
 ## What an application has to do
 
