@@ -3,7 +3,7 @@
 use crate::model::chart::{AxisKind, Events};
 use crate::model::plot::Axis;
 use crate::view::charts::special::kind::{Kind, Look, Runs, Step};
-use crate::view::charts::special::sheet::{Area, Paint, Sheet, Voice};
+use crate::view::charts::special::sheet::{Area, Paint, Sheet, Voice, beside};
 use crate::view::charts::special::state::SpecialItem;
 use crate::view::charts::special::words::{Left, Words};
 use crate::view::messages::fill;
@@ -60,7 +60,7 @@ impl Kind for Events {
         };
         let kind = if time { Axis::Time } else { Axis::Linear };
         let axes = sheet.axes(
-            (Some(self.scale()), kind, &write),
+            (Some(beside(self.scale())), kind, &write),
             (None, &|v| look.words.tick(v)),
             left,
         );

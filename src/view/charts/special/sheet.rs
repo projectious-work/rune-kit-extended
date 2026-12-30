@@ -830,11 +830,12 @@ impl<'a> Sheet<'a> {
         axes
     }
 
-    /// The ticks of the horizontal axis: closer together where else fewer than three would have room
-    /// for their words, as on a phone, and as long as these do not touch.
+    /// The ticks of the horizontal axis: further apart where their words would touch, and closer
+    /// together where else fewer than three would have room for theirs, as on a phone.
     fn x_ticks(&self, ends: [f64; 2], kind: Axis, words: &TickWords<'_>, axes: &Axes) -> Ticks {
-        let gaps = self.gaps;
         let wide = axes.rect[2];
+        // Closer words read as one line of text.
+        let gap = 1.5 * self.gaps.related;
         let read = |ticks: &Ticks| {
             let (mut count, mut end, mut before) = (0, f32::NEG_INFINITY, None);
             for &value in &ticks.values {
@@ -852,15 +853,22 @@ impl<'a> Sheet<'a> {
                 if at - half < end {
                     return None;
                 }
-                (count, end, before) = (count + 1, at + half + gaps.related, Some(value));
+                (count, end, before) = (count + 1, at + half + gap, Some(value));
             }
             Some(count)
         };
-        let first = self.ticks_in(0, ends, kind, wide, SHORT_LABEL);
-        if read(&first).is_none_or(|count| count >= ENOUGH) {
-            return first;
+        let at_each = |part: f32| self.ticks_in(0, ends, kind, wide, SHORT_LABEL * part);
+        let first = at_each(1.0);
+        match read(&first) {
+            // Long words need more room than short ones, and all ticks have words or none has.
+            None => {
+                let mut apart = [1.5, 2.0, 3.0].into_iter().map(at_each);
+                return apart.find(|t| read(t).is_some()).unwrap_or(first);
+            }
+            Some(count) if count >= ENOUGH => return first,
+            Some(_) => {}
         }
-        let closer = [0.75, 0.5].map(|part| self.ticks_in(0, ends, kind, wide, SHORT_LABEL * part));
+        let closer = [0.75, 0.5].map(at_each);
         let closer = closer.into_iter();
         let mut closer = closer.filter(|t| read(t).is_some_and(|count| count >= ENOUGH));
         closer.next().unwrap_or(first)
