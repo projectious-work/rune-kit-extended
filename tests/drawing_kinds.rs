@@ -8,8 +8,9 @@ use std::cell::RefCell;
 
 use rune_kit_extended::model::base::{Id, ModelError};
 use rune_kit_extended::model::drawing::{
-    Automaton, Drawing, Figure, FigureMark, FigurePoint, NetArc, NetPlace, NetTransition, PetriNet,
-    Picture, SetItem, SetRegion, Sets, Sketch, Spacing, State, Transition, Type,
+    Automaton, Circuit, CircuitPart, DeviceKind, Drawing, Figure, FigureMark, FigurePoint,
+    GateKind, Logic, LogicPart, NetArc, NetPlace, NetTransition, PartKind, PetriNet, Picture,
+    SetItem, SetRegion, Sets, Sketch, Spacing, State, Transition, Type,
 };
 use rune_kit_extended::view::messages::DrawingMessages;
 
@@ -202,4 +203,33 @@ fn sets_say_what_is_in_their_regions() {
     let drawing = sketched(&Sets::new(sets, regions).unwrap().around("Animals"));
     let said: Vec<_> = drawing.parts().iter().map(|p| &p.detail).collect();
     assert!(said.iter().any(|one| one.contains("Whale")), "{said:?}");
+}
+
+#[test]
+fn a_circuit_says_its_parts_and_their_connections() {
+    let parts = vec![
+        CircuitPart::between("u", PartKind::Battery, [0, 0], [0, 4])
+            .named("U1")
+            .value("9 V"),
+        CircuitPart::between("r", PartKind::Resistor, [0, 0], [6, 0]).named("R1"),
+        CircuitPart::between("h", PartKind::Lamp, [6, 0], [6, 4]).named("H1"),
+        CircuitPart::at("g", DeviceKind::Ground, [0, 4]),
+    ];
+    let circuit = Circuit::new(parts, vec![vec![[0, 4], [6, 4]]]).unwrap();
+    let drawing = sketched(&circuit);
+    assert_eq!(drawing.summary(), "Parts: 4");
+    assert_eq!(detail(&drawing, "r"), "Resistor; connected to U1, H1");
+}
+
+#[test]
+fn a_logic_diagram_says_the_values_of_its_gates() {
+    let parts = vec![
+        LogicPart::input("a", "A").holding([true]),
+        LogicPart::input("b", "B").holding([true]),
+        LogicPart::gate("n", GateKind::Nand, ["a", "b"]),
+        LogicPart::output("y", "Y", "n"),
+    ];
+    let drawing = sketched(&Logic::new(parts).unwrap());
+    assert_eq!(drawing.summary(), "Parts: 4");
+    assert_eq!(detail(&drawing, "n"), "value 0; takes A, B");
 }

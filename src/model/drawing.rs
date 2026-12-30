@@ -21,9 +21,16 @@ mod syntax;
 mod tests;
 
 pub use automaton::{Automaton, MOST_STATES, MOST_TRANSITIONS, State, Transition};
+pub use circuit::{
+    Circuit, CircuitPart, DeviceKind, FARTHEST_GRID_POINT, GridPoint, MOST_CIRCUIT_PARTS,
+    MOST_CIRCUIT_POINTS, PartKind, Turn,
+};
 pub use figure::{
     Figure, FigureMark, FigurePoint, FigureTone, MOST_CURVE_VALUES, MOST_FIGURE_MARKS,
     MOST_FIGURE_POINTS, SchoolAxes,
+};
+pub use gates::{
+    GateKind, Logic, LogicKind, LogicPart, MOST_LOGIC_LINKS, MOST_LOGIC_PARTS, Norm, Signal,
 };
 pub use lines::{arc, bezier, bow, corners, middle};
 pub use petri::{MOST_ARCS, MOST_PLACES, NetArc, NetPlace, NetTransition, PetriNet};
