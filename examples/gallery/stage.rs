@@ -403,6 +403,9 @@ fn whole(state: &Gallery, cx: &mut Cx<Gallery>, k: &Kit, page: Page, room: f32) 
         Page::Networks | Page::Hierarchy | Page::Topology | Page::NodeEditor => {
             super::graphs::page(state, k, page)
         }
+        Page::Alignment | Page::Membrane | Page::Phylogeny | Page::Pedigree => {
+            super::biology::page(state, k, page)
+        }
         Page::Machines
         | Page::Syntax
         | Page::MindMaps

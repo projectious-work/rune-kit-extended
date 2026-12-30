@@ -4,6 +4,9 @@
 use rune::{Color, El, LineCap, MagnifyEvent, PointerEvent, Shape, Tx, WheelEvent, canvas};
 use rune_kit::zoom_pan::{magnify_zoom_factor, wheel_zoom_factor};
 
+use super::tip::tipped;
+use crate::view::tokens::ArrowTip;
+
 /// One thing to draw, in points of the drawing.
 pub(crate) enum Mark {
     /// A straight line of a width.
@@ -14,20 +17,8 @@ pub(crate) enum Mark {
     Filled([f32; 4], f32, Color),
     /// The outline of a box, of a width.
     Frame([f32; 4], f32, Color),
-    /// The head of an arrow that ends at a point, coming from another one, of a length.
-    Head([[f32; 2]; 2], f32, Color),
-}
-
-fn head(shape: Shape, [from, tip]: [[f32; 2]; 2], long: f32, color: Color) -> Shape {
-    let (dx, dy) = (tip[0] - from[0], tip[1] - from[1]);
-    let length = dx.hypot(dy);
-    if length <= f32::EPSILON {
-        return shape;
-    }
-    let (ux, uy) = (dx / length * long, dy / length * long);
-    let back = [tip[0] - ux, tip[1] - uy];
-    let wing = |side: f32| [back[0] - uy * side, back[1] + ux * side];
-    shape.fill(vec![tip, wing(0.5), wing(-0.5)], color)
+    /// The head of an arrow that ends at a point, coming from another one.
+    Head([[f32; 2]; 2], ArrowTip, Color),
 }
 
 /// The drawing of `marks` in their order, over the whole of its parent.
@@ -44,7 +35,7 @@ pub(crate) fn marks(key: String, marks: Vec<Mark>) -> El {
                 let corners = vec![[x, y], [x + w, y], [x + w, y + h], [x, y + h]];
                 shape.stroke_with(corners, true, width, LineCap::Round, color)
             }
-            Mark::Head(line, long, color) => head(shape, line, long, color),
+            Mark::Head(line, tip, color) => tipped(shape, line, tip, color),
         });
     canvas(shape)
         .key(key)

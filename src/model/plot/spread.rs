@@ -7,10 +7,10 @@ use std::sync::Arc;
 use super::cut::MARGIN;
 use super::layer::{Data, Layer};
 use super::marks::series_look;
-use super::primitive::{MarkerShape, PaintRole, Primitive};
+use super::primitive::{MarkerShape, PaintRole, Primitive, StrokePattern};
 use super::project::Projection;
 use super::samples::Samples;
-use super::select::Selection;
+use super::select::{Selection, to_anchors};
 use super::types::Sample;
 
 /// The room between two bars of a stack, and the least height of a bar that gives some up.
@@ -18,16 +18,16 @@ const APART: f32 = 1.0;
 const LEAST_APART: f32 = 3.0;
 /// Half the width of the end of an error bar, and the width of its lines.
 const CAP: f32 = 3.0;
-const WHISKER: f32 = 1.0;
+const WHISKER: f32 = 1.5;
 /// The width of the line between the values at one place.
-const JOIN: f32 = 2.0;
+const JOIN: f32 = 1.5;
 /// The size of the middle of a bubble, and the width of its outline.
 const MIDDLE: f32 = 3.0;
 const OUTLINE: f32 = 1.5;
 /// How many corners the outline of a round bubble has.
 const CORNERS: u32 = 48;
 /// The width of the edges of a band.
-const EDGE: f32 = 1.0;
+const EDGE: f32 = 1.5;
 
 /// The lowest and the highest value of an item, or none.
 pub(crate) type Range = Option<(f64, f64)>;
@@ -231,7 +231,7 @@ impl Bubbles {
             out.push(Primitive::Polyline {
                 points: outline(at, size / 2.0, shape),
                 width: OUTLINE,
-                pattern: super::primitive::StrokePattern::Solid,
+                pattern: StrokePattern::Solid,
                 role,
             });
         }
@@ -346,7 +346,12 @@ fn push_ribbon(
 ) {
     let (role, pattern, _) = series_look(n);
     for run in runs {
-        let mut all = rungs(&r.samples, |i| r.base.get(i).copied(), run, p);
+        let run = if pattern == StrokePattern::Solid || run.len() < 2 {
+            run.clone()
+        } else {
+            to_anchors(&r.samples, run, p)
+        };
+        let mut all = rungs(&r.samples, |i| r.base.get(i).copied(), &run, p);
         if let [only] = all[..] {
             // A single value between two gaps is as wide as an edge.
             let half = f64::from(EDGE);

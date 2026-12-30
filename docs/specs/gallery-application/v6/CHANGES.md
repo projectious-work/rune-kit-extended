@@ -14,9 +14,10 @@ grows with each feature that reaches the collecting branch; it is frozen when al
    head of a page only, headings take the text styles of the design layer, and every component stands on a card.
 6. The neutral theme and the color themes follow the look of the projectious theme, which the owner accepted on 2026-12-30: bars and cards
    above the ground of the window, headings that differ clearly, quiet dividing lines and filled checked boxes.
-7. The basis is `rune-kit-extended-architecture@v7`.
+7. A group "Notation" with the page "Chess" (`chess-diagrams@v1`).
+8. The basis is `rune-kit-extended-architecture@v7`.
 
-**Added requirements:** none.
+**Added requirements:** `GAL-110`.
 
 **Changed:** `GAL-063` (it holds for the color themes too).
 

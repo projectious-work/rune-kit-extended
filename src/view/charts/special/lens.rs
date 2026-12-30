@@ -168,7 +168,7 @@ fn mark(
         let on_axis = |line: &[[f32; 2]; 2]| line.iter().all(|end| (end[1] - base).abs() < 1.0);
         let joints = joints.into_iter().filter(|line| !on_axis(line));
         for piece in joints.flat_map(|line| around(line, &texts)) {
-            sheet.line(piece.to_vec(), gaps.line, Paint::Axis);
+            sheet.line(piece.to_vec(), gaps.axis, Paint::Axis);
         }
     }
     for rect in source.into_iter().chain(larger.map(|l| l.rect)) {
@@ -256,7 +256,7 @@ pub(super) fn magnifier(state: &SpecialState, kit: &Kit) -> Option<El> {
     let arm = sheet.gaps.control;
     for [dx, dy] in [[arm, 0.0], [0.0, arm]] {
         let ends = [[radius - dx, radius - dy], [radius + dx, radius + dy]];
-        sheet.line(ends.to_vec(), sheet.gaps.line, Paint::Axis);
+        sheet.line(ends.to_vec(), sheet.gaps.axis, Paint::Axis);
     }
     let marks = sheet.finish().marks;
     let drawn = marks.iter().map(|m| m.figure(&inks)).collect();

@@ -35,6 +35,10 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   magnifier that moves with the pointer, and colors a line by a value (`Shade`).
 - Mathematical formulas in the notation of TeX, alone or inside a sentence, read aloud in English and German, with export
   (feature `math`).
+- Chess (feature `chess`): diagrams, a board to play on, and games with comments and side lines, read and written as FEN and
+  PGN.
+- Biology (feature `biology`): sequence alignments with consensus and logo, membrane proteins with helical wheels, trees of
+  descent, angular and round, and pedigrees.
 - Offline maps (feature `maps`): countries or own regions from GeoJSON with values, places and connections.
   They stay fluent while they are moved, because small shapes are drawn with less detail.
 - Graphs (feature `node-editor`): networks of up to 10,000 nodes that arrange themselves in five ways, hierarchies
@@ -129,6 +133,9 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - Tables and pivots write values for people: Yes and No, numbers with groups and days with the name of their month.
   Totals and titles of groups are lighter, and a row that could not be loaded says so once.
+- Lines, points, axes and arrows of all charts, networks and plans are stronger and share their widths. Dashed lines keep
+  their pattern while a chart is moved, labels have no boxes, and bars of several series differ by their fill. The cumulative
+  flow draws straight lines from day to day.
 - Data lines are 2.25 points wide, and axes are as strong as text. `ChartTokens` has a width for every line of a drawing, and
   `ArrowTip` the size of an arrow head.
 - The columns of a data grid share its width until the user changes one, and those of a board fit into it where they can.
