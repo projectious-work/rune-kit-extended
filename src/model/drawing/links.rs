@@ -3,7 +3,7 @@
 
 use std::collections::BTreeMap;
 
-use super::lines::{bezier, bow, middle};
+use super::lines::{bezier, bow, middle, part_way};
 use super::sketch::{Anchor, Area, Sketch, Stroke, Tone, Type};
 use crate::model::base::ModelError;
 use crate::model::graph::{Arrangement, Direction, arrange};
@@ -20,6 +20,8 @@ const LOOP: f32 = 20.0;
 const LOOPS: [f32; 8] = [90.0, 270.0, 0.0, 180.0, 45.0, 135.0, 315.0, 225.0];
 /// Up to so many nodes and links each arrow looks for a way around the nodes.
 const LOOKS: usize = 400_000;
+/// Up to so many links each name looks for a free place.
+const MOST_NAMES: usize = 200;
 
 /// The outline of a node around its middle.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -133,6 +135,19 @@ fn apart(a: f32, b: f32) -> f32 {
     d.min(360.0 - d)
 }
 
+/// Points along a line that lie close together.
+fn dense(line: &[[f32; 2]]) -> impl Iterator<Item = [f32; 2]> {
+    line.windows(2).flat_map(|pair| {
+        let ([ax, ay], [bx, by]) = (pair[0], pair[1]);
+        let steps = ((bx - ax).hypot(by - ay) / 6.0).ceil().clamp(1.0, 1_000.0);
+        let at = move |n: u16| {
+            let share = f32::from(n) / steps;
+            [ax + (bx - ax) * share, ay + (by - ay) * share]
+        };
+        (0..=steps as u16).map(at)
+    })
+}
+
 /// The ways of all arrows. `busy` names directions of nodes that something else takes, such as the
 /// arrow of a start.
 pub(super) struct Ways<'n> {
@@ -153,6 +168,24 @@ impl<'n> Ways<'n> {
         self.busy.entry(node).or_default().push(degrees);
     }
 
+    /// Where a name beside a node keeps clear of its arrows: below it if there is room.
+    pub(super) fn side(&self, node: usize) -> (Anchor, f32) {
+        let busy = self.busy.get(&node).map_or(&[][..], Vec::as_slice);
+        let room = |way: f32| {
+            let near = busy.iter().map(|b| apart(*b, way));
+            near.fold(180.0, f32::min)
+        };
+        let sides = [
+            (Anchor::Below, 270.0),
+            (Anchor::Above, 90.0),
+            (Anchor::Right, 0.0),
+            (Anchor::Left, 180.0),
+        ];
+        let found = sides.iter().find(|(_, way)| room(*way) >= 40.0);
+        let most = sides.iter().max_by(|a, b| room(a.1).total_cmp(&room(b.1)));
+        *found.or(most).unwrap_or(&sides[0])
+    }
+
     fn straight(&self, [from, to]: [usize; 2], bend: f32) -> Vec<[f32; 2]> {
         let (a, b) = (self.nodes[from], self.nodes[to]);
         let way = degrees(a.at, b.at);
@@ -165,7 +198,7 @@ impl<'n> Ways<'n> {
     fn free(&self, line: &[[f32; 2]], ends: [usize; 2]) -> bool {
         self.nodes.iter().enumerate().all(|(at, node)| {
             let area = node.form.area(node.at);
-            ends.contains(&at) || line.iter().step_by(3).all(|p| area.distance(*p) > CLEAR)
+            ends.contains(&at) || dense(line).all(|p| area.distance(p) > CLEAR)
         })
     }
 
@@ -254,33 +287,44 @@ pub(super) fn draw(links: &[Link], lines: &[Vec<[f32; 2]>], nodes: &[Node], pen:
         pen.line(line.clone(), link.stroke);
     }
     let gap = pen.spacing().control;
-    let looks = nodes.len().saturating_mul(links.len()) <= LOOKS;
+    // Each name looks at every line.
+    let looks = links.len() <= MOST_NAMES;
     let mut taken: Vec<[f32; 4]> = nodes.iter().map(|n| n.form.bounds(n.at)).collect();
-    for (link, line) in links.iter().zip(lines) {
+    for (own, (link, line)) in links.iter().zip(lines).enumerate() {
         if link.words.is_empty() || line.is_empty() {
             continue;
         }
         let (at, along) = middle(line);
         let (first, last) = (line[0], line[line.len() - 1]);
         // Which side of the straight way the line bends to; a straight one has its name above it.
-        let side =
-            (last[0] - first[0]) * (at[1] - first[1]) - (last[1] - first[1]) * (at[0] - first[0]);
-        let long = (last[0] - first[0]).hypot(last[1] - first[1]).max(1.0);
-        let left = if side.abs() / long > 1.0 {
+        let way = [last[0] - first[0], last[1] - first[1]];
+        let side = way[0] * (at[1] - first[1]) - way[1] * (at[0] - first[0]);
+        let left = if side.abs() / way[0].hypot(way[1]).max(1.0) > 1.0 {
             side < 0.0
         } else {
             along[0] > 0.01 || (along[0].abs() <= 0.01 && along[1] < 0.0)
         };
         let size = pen.measure(&link.words, Type::Small);
-        let place = |left: bool| Anchor::beside(along, left).rect(at, size, gap);
-        let free = |rect: [f32; 4]| !looks || taken.iter().all(|other| !over(rect, *other));
-        let left = if !free(place(left)) && free(place(!left)) {
-            !left
-        } else {
-            left
+        let free = |rect: [f32; 4]| {
+            taken.iter().all(|other| !over(rect, *other))
+                && lines.iter().enumerate().all(|(at, line)| {
+                    at == own || !dense(line).any(|[x, y]| over(rect, [x, y, 0.1, 0.1]))
+                })
         };
-        let anchor = Anchor::beside(along, left);
+        let tries = [0.5, 0.35, 0.65].into_iter();
+        let tries = tries.flat_map(|share| [left, !left].map(|left| (share, left)));
+        let mut places = tries.map(|(share, left)| {
+            let (at, along) = part_way(line, share);
+            (at, Anchor::beside(along, left))
+        });
+        let found = looks
+            .then(|| places.find(|(at, anchor)| free(anchor.rect(*at, size, gap))))
+            .flatten();
+        let (at, anchor) = found.unwrap_or((at, Anchor::beside(along, left)));
         let rect = pen.text(at, anchor, &link.words, Type::Small, link.tone);
         taken.push(rect);
     }
 }
+
+#[cfg(test)]
+mod tests;

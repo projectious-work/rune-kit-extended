@@ -83,8 +83,13 @@ pub fn corners(points: &[[f32; 2]], radius: f32) -> Vec<[f32; 2]> {
 
 /// The point halfway along a line, and the direction there as a vector of length one.
 pub fn middle(points: &[[f32; 2]]) -> ([f32; 2], [f32; 2]) {
+    part_way(points, 0.5)
+}
+
+/// Like [`middle`], after a share of its length from 0 to 1.
+pub(super) fn part_way(points: &[[f32; 2]], share: f32) -> ([f32; 2], [f32; 2]) {
     let whole: f32 = points.windows(2).map(|p| length(p[0], p[1])).sum();
-    let mut left = whole / 2.0;
+    let mut left = whole * share;
     for part in points.windows(2) {
         let long = length(part[0], part[1]);
         if long >= left && long > f32::EPSILON {

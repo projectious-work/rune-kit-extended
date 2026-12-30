@@ -118,7 +118,7 @@ impl<P: Fn([f32; 2]) -> [f32; 2]> Inks<P> {
                 let (points, pen) = (self.places(points), self.pen(*stroke));
                 out.push(Drawn::Line(points, pen, stroke.tips, self.ground));
             }
-            Mark::Shape { points, paint } => {
+            Mark::Outline { points, paint } => {
                 self.closed(std::slice::from_ref(points), *paint, out);
             }
             Mark::Region { rings, paint } => self.closed(rings, *paint, out),
@@ -186,7 +186,7 @@ impl<P: Fn([f32; 2]) -> [f32; 2]> Inks<P> {
         let below = drawing.marks()[..at].iter().rev().find_map(|mark| {
             let (area, paint) = match mark {
                 Mark::Box { rect, paint, .. } => (Area::Rect(*rect), paint),
-                Mark::Shape { points, paint } => (Area::Region(vec![points.clone()]), paint),
+                Mark::Outline { points, paint } => (Area::Region(vec![points.clone()]), paint),
                 Mark::Region { rings, paint } => (Area::Region(rings.clone()), paint),
                 _ => return None,
             };

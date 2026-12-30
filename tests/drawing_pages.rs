@@ -12,7 +12,7 @@ use std::path::PathBuf;
 
 use app::{Appearance, Gallery, Page};
 use rune::render::cpu_boot::{CpuPainter, Scene, Target, attach_text};
-use rune::{Env, Runtime};
+use rune::{Env, Key, KeyEvent, Mods, Runtime};
 
 const WIDE: (u32, u32) = (1_200, 800);
 const NARROW: (u32, u32) = (390, 844);
@@ -90,6 +90,8 @@ fn every_drawing_is_drawn_light_dark_and_narrow() {
                 if rt.presented(&pick).is_none() {
                     break;
                 }
+                // The first click may meet the arrow that scrolls the choice on a phone.
+                click(&mut rt, &pick);
                 click(&mut rt, &pick);
                 picture(&mut rt, size, &format!("{id}-{one}-{name}"));
             }
@@ -106,9 +108,59 @@ fn a_word_is_read_and_a_net_fires() {
     picture(&mut rt, WIDE, "state-machines-read");
     click(&mut rt, "machines/pick/2");
     click(&mut rt, "machines/do/take1");
-    assert_eq!(said(&rt, "machines/said"), "Fired: take1");
+    assert_eq!(said(&rt, "machines/said"), "Fired: Take 1");
     // The key is gone, so that the second process cannot begin.
     click(&mut rt, "machines/do/take2");
-    assert_eq!(said(&rt, "machines/said"), "Fired: take1");
+    assert_eq!(said(&rt, "machines/said"), "Fired: Take 1");
     picture(&mut rt, WIDE, "state-machines-fired");
+}
+
+/// `DRW-022`: the parts are reached with the arrow keys, and Enter lets the page act.
+#[test]
+fn drw_022_the_keyboard_walks_through_the_parts_and_opens_them() {
+    let mut rt = open("state-machines", false, WIDE);
+    click(&mut rt, "machines/pick/3");
+    let ([x, y, ..], ..) = rt.presented("net-burning/pane").unwrap();
+    // A press beside the drawing selects nothing and brings the keyboard there.
+    rt.pointer_down(x + 4.0, y + 4.0);
+    rt.pointer_up(x + 4.0, y + 4.0);
+    let mut press = |key: Key| {
+        rt.key(KeyEvent {
+            key,
+            mods: Mods::default(),
+        });
+        settle(&mut rt);
+        said(&rt, "net-burning/summary")
+    };
+    assert_eq!(press(Key::Right), "Hydrogen: 6 tokens");
+    assert_eq!(press(Key::Down), "Oxygen: 3 tokens");
+    assert_eq!(press(Key::Escape), "Places: 3, transitions: 1, tokens: 9");
+    press(Key::Home);
+    let mut fired = String::new();
+    for _ in 0..6 {
+        fired = press(Key::Right);
+        if fired.starts_with("Burn") {
+            break;
+        }
+    }
+    assert!(fired.starts_with("Burn: can fire"), "{fired}");
+    // The selection stays, and what it says follows the new tokens (`DRW-024`).
+    press(Key::Enter);
+    assert_eq!(said(&rt, "machines/said"), "Fired: Burn");
+    assert!(said(&rt, "net-burning/summary").starts_with("Burn: can fire"));
+}
+
+/// `DRW-021`: small drawings are enlarged a little; on a phone all of an automaton shows.
+#[test]
+fn drw_021_drawings_open_as_a_whole() {
+    let rt = open("state-machines", false, WIDE);
+    assert_eq!(said(&rt, "machine-words/scale"), "140%");
+    let mut rt = open("state-machines", false, NARROW);
+    click(&mut rt, "machines/pick/1");
+    let rect = |key: &str| rt.presented(key).unwrap().0;
+    let pane = rect("machine-order/pane");
+    for state in ["new", "done", "off"] {
+        let [x, _, w, _] = rect(&format!("machine-order/part/{state}"));
+        assert!(x >= pane[0] && x + w <= pane[0] + pane[2], "{state}");
+    }
 }
