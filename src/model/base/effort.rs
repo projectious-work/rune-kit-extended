@@ -1,9 +1,8 @@
-//! How much work a text makes for the text engine and the link reader of Rune.
+//! A measure for texts that come from others: whether one, or all that stand together, are more than a
+//! view can show.
 //!
-//! Both are quick for everyday text, but their work grows with the square of the length for some
-//! texts that nobody writes: a long paragraph of joined signs, or a long word of web addresses.
-//! Text that comes from others is therefore measured before Rune gets it. What stands together is
-//! measured together, because many texts below a limit stop the application as well as one above it.
+//! Everyday text stays far below the limits. What stands together is measured together, because many
+//! texts below a limit can be too much as well as one above it.
 
 #[cfg(feature = "patterns")]
 use std::cell::{Cell, RefCell};
@@ -20,7 +19,7 @@ use super::unseen::code;
 use super::unseen::is_unseen;
 use orphans::{Orphans, RARE, STANDS};
 
-/// The most work of one text, and of all that is in view together, in steps of about one nanosecond.
+/// The most work of one text, and of all that is in view together, in units of this measure.
 const MOST: usize = 300_000_000;
 
 /// Work that no number of texts in view turns into a stop.
@@ -43,8 +42,7 @@ const SHORT: usize = 200;
 #[cfg(feature = "data-grid")]
 const CELL_MARKS: usize = 4;
 
-/// The letters of one piece of a text that is shown in part. Work grows with the square of the
-/// length, so ten pieces are a tenth of the work.
+/// The letters of one piece of a text that is shown in part.
 #[cfg(feature = "data-grid")]
 const PIECE: usize = 100;
 
@@ -158,13 +156,12 @@ const ORPHAN_WORK: usize = 20_000;
 const RARE_WORK: usize = 30_000;
 const RARE_NEW: usize = 60_000;
 
-/// Whether a mark belongs to a script that few fonts can draw. Rune then tries one font after the other,
-/// for each group of letters.
+/// Whether a mark belongs to a script that few fonts can draw.
 fn is_rare(c: char) -> bool {
     !c.is_ascii() && kind(c) & RARE != 0
 }
 
-/// The marks of rare scripts in the texts of one view. Rune keeps the words that it has laid out.
+/// The marks of rare scripts in the texts of one view. A word counts more the first time.
 #[derive(Default)]
 struct Rare(HashSet<u64>);
 
@@ -194,8 +191,7 @@ impl Rare {
 
 /// How far the marks of letters outnumber what everyday text has of them.
 ///
-/// Drawing a mark takes long in the large fonts of some systems, and is done again on each step while a view
-/// scrolls. How many are in view does not follow from the length of a text, but from how close they stand.
+/// How many marks are in view does not follow from the length of a text, but from how close they stand.
 /// Those that stand over or under a letter can be piled up in one place, so they are counted twice: by
 /// themselves, and with those that take room of their own.
 #[derive(Clone, Copy, Default)]
@@ -386,7 +382,7 @@ fn mark_units(c: char) -> usize {
         // Signs of several parts, which Tibetan has only in words from Sanskrit.
         '\u{f77}' | '\u{f79}' => 46,
         '\u{f73}' | '\u{f76}' | '\u{f78}' | '\u{f81}' => 36,
-        // The vowels over letters are drawn slower than the letters below others.
+        // The vowels over letters count more than the letters below others.
         '\u{f72}' | '\u{f7a}'..='\u{f7d}' | '\u{f80}' => 18,
         '\u{f39}' | '\u{f75}' | '\u{f7e}'..='\u{f7f}' | '\u{f82}'..='\u{f87}' => 21,
         '\u{f00}'..='\u{fff}' => 11,
@@ -736,9 +732,8 @@ impl Sum {
         self.work > MOST
     }
 
-    /// Adds a paragraph of a document with this number of styles. Whether it is too much. Rune draws
-    /// the paragraphs near the view only and breaks them into lines, so that many of them cost
-    /// little; but not where marks stand without a letter.
+    /// Adds a paragraph of a document with this number of styles. Whether it is too much. Most
+    /// paragraphs count alone; those with marks without a letter count together.
     #[cfg(feature = "document-view")]
     pub(crate) fn paragraph(&mut self, text: &str, styles: usize) -> bool {
         let measure = measure(text);
@@ -760,7 +755,7 @@ impl Sum {
                     .saturating_add(marks);
             }
         }
-        // Rune may look through all styles for each letter, and does so again whenever it draws.
+        // Many styles count with each letter.
         let styled = text.len().saturating_mul(styles) > MOST / 30;
         self.piled.add(text) || self.work > MOST || work > MOST || styled
     }
@@ -791,8 +786,7 @@ impl Sum {
     }
 }
 
-/// The work of finding the web addresses of a text. Rune reads on to the next space
-/// for each address, then takes signs off the end one by one.
+/// The work of finding the web addresses of a text.
 #[cfg(feature = "document-view")]
 fn link_work(text: &str) -> usize {
     let work = |word: &str| {
