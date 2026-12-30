@@ -8,7 +8,7 @@ use super::layout::{Face, Flow, Piece};
 use crate::model::base::ModelError;
 use crate::model::plan::{Frame, Kind, Look, Plan, Scheduled, draw};
 use crate::model::time::{DAY_MS, Date, Unit, WorkCalendar, Zone, ticks, ticks_from};
-use crate::view::messages::{Locale, Messages, PrintMessages, fill};
+use crate::view::messages::{Locale, Messages, PrintMessages, Written, fill};
 
 /// The width of the titles in the list, and the most of each of the two dates.
 const TITLE: f32 = 190.0;
@@ -30,7 +30,7 @@ pub struct PrintPlan {
     calendar: Option<WorkCalendar>,
     today: Option<Date>,
     day: Option<f32>,
-    dates: Rc<dyn Fn(Date) -> String>,
+    dates: Option<Rc<dyn Fn(Date) -> String>>,
 }
 
 impl fmt::Debug for PrintPlan {
@@ -48,7 +48,7 @@ impl PrintPlan {
             calendar: None,
             today: None,
             day: None,
-            dates: Rc::new(|date| date.to_string()),
+            dates: None,
         }
     }
 
@@ -73,15 +73,24 @@ impl PrintPlan {
         self
     }
 
-    /// How dates are written; as `2026-03-02` without it.
+    /// How dates are written; as `2 Mar 2026` in the language of the texts without it.
     #[must_use]
     pub fn format_date(mut self, f: impl Fn(Date) -> String + 'static) -> PrintPlan {
-        self.dates = Rc::new(f);
+        self.dates = Some(Rc::new(f));
         self
     }
 
-    fn date(&self, day: i64) -> String {
-        Date::from_day_number(day).map_or_else(String::new, |date| (self.dates)(date))
+    fn date(&self, day: i64, written: &Written) -> String {
+        let Some(date) = Date::from_day_number(day) else {
+            return String::new();
+        };
+        match &self.dates {
+            Some(own) => own(date),
+            None => {
+                let part = |part: i8| part.unsigned_abs();
+                written.day(date.year().into(), part(date.month()), part(date.day()))
+            }
+        }
     }
 
     /// The first day and the day after the last one of the calendar, with a free day on each side.
@@ -113,6 +122,7 @@ fn units(day: f32) -> [Unit; 2] {
 
 struct Words {
     messages: Messages,
+    written: Written,
     print: PrintMessages,
     first_day: u8,
 }
@@ -194,10 +204,14 @@ pub(super) fn put(flow: &mut Flow<'_>, print: &PrintPlan) -> Result<(), ModelErr
     let starts = starts.map(|s| s.start_ms.div_euclid(DAY_MS));
     // Days that many tasks share are written once.
     let shown: BTreeSet<i64> = ends.chain(starts).collect();
+    let written = Written::of(flow.kit);
     let named =
         [&names.start, &names.end].map(|n| flow.widest([n.clone()].into_iter(), Face::Strong));
     let date = flow
-        .widest(shown.into_iter().map(|day| print.date(day)), Face::Small)
+        .widest(
+            shown.into_iter().map(|day| print.date(day, &written)),
+            Face::Small,
+        )
         .max(named[0])
         .max(named[1]);
     let date = (date + 2.0 + 2.0 * pad).min(DATE);
@@ -206,6 +220,7 @@ pub(super) fn put(flow: &mut Flow<'_>, print: &PrintPlan) -> Result<(), ModelErr
         words: Words {
             messages: flow.kit.ext::<Messages>().into_owned(),
             print: names,
+            written,
             first_day: flow.kit.ext::<Locale>().first_day_of_week as u8,
         },
         print,
@@ -370,7 +385,7 @@ impl Sheet<'_> {
         let name = flow.one_line(plan.tasks()[at].title(), title - x - pad, face);
         flow.put(text([x, pad], title - x, name, face));
         let Some(span) = task.span else { return };
-        let day = |day| self.print.date(day);
+        let day = |day| self.print.date(day, &self.words.written);
         let last = task.last_day().map_or_else(String::new, day);
         let first = day(span.start_ms.div_euclid(DAY_MS));
         for (x, date) in [(title, first), (title + self.date, last)] {

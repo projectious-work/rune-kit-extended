@@ -16,6 +16,9 @@ the light ground that the head of a table has too, and their bold numbers still 
 
 ![A pivot table whose rows of cities have a very light ground and bold numbers](design/totals.png)
 
+The picture also shows grouped numbers and Yes or No instead of true or false. They come from other
+contracts and are no part of this version.
+
 ## What you decide
 
 | Point | What it means |

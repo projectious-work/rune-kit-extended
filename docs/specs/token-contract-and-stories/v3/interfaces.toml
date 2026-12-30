@@ -1,7 +1,7 @@
 # Interface catalog of token-contract-and-stories (feature v3).
 # It refines token_group, token_entry and the shape Story of the architecture catalog.
 catalog_version = 2
-architecture_catalog = "docs/specs/rune-kit-extended-architecture/v4/interfaces.toml"
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v7/interfaces.toml"
 
 # --- Token groups (TCS-001 to TCS-008, TCS-020 to TCS-022) ---
 

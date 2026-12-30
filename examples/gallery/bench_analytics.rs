@@ -438,8 +438,8 @@ impl Analytics {
 
 /// `345,138`: a sum in whole euros as people read it.
 fn grouped(sum: f64) -> String {
-    let digits = format!("{sum:.0}");
-    let mut text = String::new();
+    let digits = format!("{:.0}", sum.abs());
+    let mut text = String::from(if sum <= -0.5 { "-" } else { "" });
     for (at, digit) in digits.chars().enumerate() {
         if at > 0 && (digits.len() - at).is_multiple_of(3) {
             text.push(',');
