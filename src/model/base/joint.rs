@@ -44,6 +44,13 @@ pub trait Joint: Clone {
         let _ = (change, other);
         false
     }
+
+    /// What is left of a `change` that takes a step of the user back, after someone else made
+    /// `other`. A change that sets several values loses those that the other one set anew. Without
+    /// a rule of its own, all of it goes where [`Joint::same`] says so.
+    fn kept(change: &Self::Change, other: &Self::Change) -> Option<Self::Change> {
+        (!Self::same(change, other)).then(|| change.clone())
+    }
 }
 
 /// A change of something that holds records of the host, such as the cards of a board: what its
@@ -367,7 +374,11 @@ impl<T: Joint> Shared<T> {
         for steps in [&mut self.undo, &mut self.redo] {
             let mut others = changes.clone();
             for step in steps.iter_mut() {
-                step.retain(|change| !others.iter().any(|other| T::same(change, other)));
+                step.retain_mut(|change| {
+                    let kept = |change: T::Change, other| T::kept(&change, other);
+                    let rest = others.iter().try_fold(change.clone(), kept);
+                    rest.map(|rest| *change = rest).is_some()
+                });
                 (*step, others) = cross::<T>(std::mem::take(step), others);
             }
             steps.retain(|step| !step.is_empty());

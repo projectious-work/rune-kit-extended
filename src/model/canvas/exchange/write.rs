@@ -32,7 +32,7 @@ fn double(v: f64) -> Value {
     Number::from_f64(v).map_or(Value::Null, Value::Number)
 }
 
-pub(super) fn drawing(canvas: &Canvas) -> String {
+pub(super) fn drawing(canvas: &Canvas) -> Value {
     let mut elements = elements(canvas.elements());
     slides(canvas, &mut elements);
     let mut root = json!({
@@ -55,7 +55,7 @@ pub(super) fn drawing(canvas: &Canvas) -> String {
         root[OWN] = json!({ "ground": colors::own(ground), "shown": shown });
         root["appState"]["viewBackgroundColor"] = Value::String(shown);
     }
-    root.to_string()
+    root
 }
 
 /// Writes what the deck knows of each frame with the frame, where Excalidraw keeps it.
@@ -95,18 +95,20 @@ pub(super) fn clipboard(canvas: &Canvas) -> String {
 }
 
 fn files(canvas: &Canvas) -> Value {
-    let file = |(id, image): (&Id, &CanvasImage)| {
-        let data = base64::encode(&image.bytes);
-        let value = json!({
-            "id": id.as_str(),
-            "mimeType": image.mime,
-            "dataURL": format!("data:{};base64,{data}", image.mime),
-            // The library has no clock.
-            "created": 1,
-        });
-        (id.to_string(), value)
-    };
-    Value::Object(canvas.images().map(file).collect())
+    let files = canvas.images();
+    let files = files.map(|(id, image)| (id.to_string(), file(id, image)));
+    Value::Object(files.collect())
+}
+
+pub(super) fn file(id: &Id, image: &CanvasImage) -> Value {
+    let data = base64::encode(&image.bytes);
+    json!({
+        "id": id.as_str(),
+        "mimeType": image.mime,
+        "dataURL": format!("data:{};base64,{data}", image.mime),
+        // The library has no clock.
+        "created": 1,
+    })
 }
 
 /// What the elements of a drawing need to know of each other.

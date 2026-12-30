@@ -9,7 +9,7 @@ use super::slides::Deck;
 use crate::model::base::{Id, ModelError};
 
 /// The most elements on one canvas.
-const ELEMENTS: usize = 20_000;
+pub(super) const ELEMENTS: usize = 20_000;
 /// The most bytes of all pictures together.
 pub const IMAGES: usize = 64_000_000;
 
@@ -45,6 +45,17 @@ pub enum Order {
     Back,
 }
 
+/// What names of new elements hold, so that two people who draw at the same time never give the same one.
+/// It says nothing about the drawing, so all are equal.
+#[derive(Clone, Debug, Default)]
+struct Mark(Option<Rc<str>>);
+
+impl PartialEq for Mark {
+    fn eq(&self, _: &Mark) -> bool {
+        true
+    }
+}
+
 /// A free drawing. A copy costs little, because copies share their elements; that is how steps to
 /// undo are kept.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -55,6 +66,7 @@ pub struct Canvas {
     pub ground: Option<CanvasColor>,
     /// The order and the notes of its frames as slides.
     pub deck: Deck,
+    mark: Mark,
 }
 
 impl Canvas {
@@ -79,6 +91,36 @@ impl Canvas {
         &self.elements
     }
 
+    /// Puts these elements in the place of all others. They are those of a canvas, so they are not looked
+    /// at again.
+    pub(super) fn set_shared(&mut self, elements: Vec<Rc<Element>>) {
+        self.elements = elements;
+    }
+
+    /// The same elements as this one, many of which it shares: much faster than to compare them all.
+    pub(crate) fn same(&self, other: &Canvas) -> bool {
+        let mut pairs = self.elements.iter().zip(&other.elements);
+        self.elements.len() == other.elements.len()
+            && pairs.all(|(a, b)| Rc::ptr_eq(a, b) || a == b)
+            && self.ground == other.ground
+            && self.deck == other.deck
+            && self.images.len() == other.images.len()
+            && self.images.keys().eq(other.images.keys())
+    }
+
+    /// Lets new names hold this mark.
+    pub(crate) fn set_mark(&mut self, mark: Option<Rc<str>>) {
+        self.mark = Mark(mark);
+    }
+
+    /// The start of a new name, with the mark.
+    pub(super) fn marked(&self, start: &str) -> String {
+        match &self.mark.0 {
+            Some(mark) => format!("{start}-{mark}"),
+            None => start.to_owned(),
+        }
+    }
+
     fn place_of(&self, id: &Id) -> Option<usize> {
         self.elements.iter().position(|element| element.id == *id)
     }
@@ -96,6 +138,7 @@ impl Canvas {
             .chain(self.images.keys())
             .map(Id::as_str)
             .collect();
+        let start = self.marked(start);
         let mut number = self.elements.len() + 1;
         while taken.contains(format!("{start}-{number}").as_str()) {
             number += 1;
