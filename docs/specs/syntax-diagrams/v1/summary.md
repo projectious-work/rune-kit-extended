@@ -43,13 +43,6 @@ one digit must follow.
 | Page in the gallery | done | None |
 | Trial on the Mac and in a browser | not started | None |
 
-## What you or others have to do
-
-| Who | What to do |
-|---|---|
-| Applications that show rules | Hand over the text or the rules, and decide what a press on a box does. |
-| All others | Nothing |
-
 ## Promises
 
 | Promise | Kept by |

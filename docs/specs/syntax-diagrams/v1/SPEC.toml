@@ -2,7 +2,7 @@ slug = "syntax-diagrams"
 kind = "feature"
 version = 1
 status = "draft"
-basis = ["rune-kit-extended-architecture@v7", "drawings@v1"]
+basis = ["rune-kit-extended-architecture@v7"]
 roadmap = ["F-135"]
 
 [answers]
