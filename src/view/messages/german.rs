@@ -19,6 +19,8 @@ use super::GridTexts;
 use super::Locale;
 #[cfg(feature = "maps")]
 use super::MapMessages;
+#[cfg(feature = "math")]
+use super::MathMessages;
 use super::Messages;
 #[cfg(feature = "patterns")]
 use super::MobileMessages;
@@ -157,6 +159,8 @@ pub fn german(kit: Kit) -> Kit {
     let kit = kit.with_ext(GridTexts::german());
     #[cfg(feature = "maps")]
     let kit = kit.with_ext(MapMessages::german());
+    #[cfg(feature = "math")]
+    let kit = kit.with_ext(MathMessages::german());
     #[cfg(feature = "notices")]
     let kit = kit
         .with_ext(NoticeMessages::german())
