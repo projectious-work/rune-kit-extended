@@ -119,6 +119,8 @@ pub enum CanvasCommand {
     Gather,
     /// Shows the list of keys, or hides it.
     Help,
+    /// Puts the chosen notes and cards into the nearest list.
+    Land,
 }
 
 /// A new place in the order.
@@ -171,6 +173,7 @@ pub(super) fn command_of(event: &KeyEvent) -> Option<CanvasCommand> {
     match &event.key {
         Key::Escape => Some(C::Stop),
         Key::Delete | Key::Backspace => Some(C::Remove),
+        Key::Enter if mods.alt => Some(C::Land),
         Key::Enter if !command => Some(C::Write),
         Key::PageDown => Some(C::Next),
         Key::PageUp => Some(C::Previous),
@@ -291,6 +294,7 @@ impl CanvasState {
             C::Ungroup => free && self.picked().iter().any(|e| !e.groups.is_empty()),
             C::Write | C::Grow(_) => count == 1 && free && known,
             C::Follow(_) => count == 1 && known,
+            C::Land => self.can_land(),
             C::UnlockAll => self.canvas.elements().any(|e| e.locked),
             C::ChooseAll | C::Next | C::Previous => !self.canvas.is_empty(),
             C::Others | C::Gather => self.people().others().next().is_some(),
@@ -320,6 +324,7 @@ impl CanvasState {
                 self.chosen = free.map(|e| e.id.clone()).collect();
                 self.tool = CanvasTool::Select;
             }
+            C::Land => return self.land(),
             C::Next => return self.walk(false),
             C::Previous => return self.walk(true),
             C::Write => {

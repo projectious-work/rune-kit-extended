@@ -46,6 +46,24 @@ pub struct RecordGroup {
     pub name: String,
 }
 
+/// How full a column is.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct RecordLoad {
+    /// How many records stand there, also those that a filter hides.
+    pub count: usize,
+    /// How many should stand there at most.
+    pub limit: Option<u32>,
+    /// All of their estimates together, if the list has a field for them.
+    pub estimate: Option<f64>,
+}
+
+impl RecordLoad {
+    /// Whether more records stand there than should.
+    pub fn is_over(&self) -> bool {
+        self.limit.is_some_and(|limit| self.count > limit as usize)
+    }
+}
+
 /// The value in a field; a check that is not set says no.
 fn value_in(record: &Record, field: &RecordField) -> Option<RecordValue> {
     let own = record.values.get(&field.id).cloned();
@@ -151,6 +169,30 @@ impl Records {
             out.push(plain(None, String::new()));
         }
         out
+    }
+
+    /// How full the group of a field is. A filter does not make a full column look empty.
+    pub fn load(&self, field: &RecordField, group: &RecordGroup) -> RecordLoad {
+        let members = || {
+            let all = self.records.iter();
+            all.filter(|record| self.belongs(record, field, group))
+        };
+        let limit = match &group.value {
+            Some(RecordValue::Choice(id)) => field.choice(id).and_then(|choice| choice.limit),
+            _ => None,
+        };
+        let sum = |estimate: &RecordField| {
+            let own = |record: &Record| match record.values.get(&estimate.id) {
+                Some(RecordValue::Number(number)) => Some(*number),
+                _ => None,
+            };
+            members().filter_map(own).fold(0.0, |sum, own| sum + own)
+        };
+        RecordLoad {
+            count: members().count(),
+            limit,
+            estimate: self.estimate_field().map(sum),
+        }
     }
 
     /// Whether a record belongs to a group by this field.

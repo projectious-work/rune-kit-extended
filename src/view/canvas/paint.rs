@@ -211,7 +211,46 @@ impl<S: 'static> Painter<'_, S> {
             .borrow_mut()
             .tidy(self.state.canvas.elements().len());
         let shown = self.camera.shown(view);
-        self.state.seen(shown).map(|e| self.element(e)).collect()
+        let above = self.above();
+        let below = self.state.seen(shown).filter(|e| above != Some(&e.id));
+        below.map(|e| self.element(e)).collect()
+    }
+
+    /// The list whose panel is open. It is drawn above everything, so that nothing covers the panel.
+    fn above(&self) -> Option<&Id> {
+        let live = self.state.live.as_ref().filter(|_| !self.still);
+        live.filter(|_| object::is_open(&self.state.inner.records))
+    }
+
+    /// The element for [`Self::above`].
+    pub(super) fn raised(&self) -> Option<El> {
+        let above = self.above()?;
+        let mut all = self.state.canvas.shared().iter();
+        Some(self.element(all.find(|e| e.id == *above)?))
+    }
+
+    /// What the pointer holds as cards of a list.
+    pub(super) fn floating(&self) -> Option<El> {
+        let landing = self.state.landing.as_ref().filter(|_| !self.still)?;
+        let Form::Object(object) = &self.state.canvas.get(&landing.looks)?.form else {
+            return None;
+        };
+        let Object::Records(list) = &**object else {
+            return None;
+        };
+        let [x, y, w, h] = landing.area;
+        let [left, top] = self.camera.place([x, y]);
+        let cards = object::floating(list, &landing.records, self.kit, [w, h]);
+        let scale = self.camera.scale;
+        Some(
+            el().absolute(left, top).size(w * scale, h * scale).child(
+                cards
+                    .absolute(0.0, 0.0)
+                    .origin(0.0, 0.0)
+                    .scale(scale)
+                    .scale_motion(Anim::INSTANT),
+            ),
+        )
     }
 
     /// What assistive technology says of an element.
@@ -377,6 +416,10 @@ impl<S: 'static> Painter<'_, S> {
         let size = [element.area[2], element.area[3]];
         let live = !self.still && self.state.live.as_ref() == Some(&element.id);
         let key = format!("{}/object/{}", self.key, element.id.key_part());
+        let landing = self.state.landing.as_ref().filter(|_| !self.still);
+        let landing = landing.and_then(|landing| landing.target.as_ref());
+        let landing = landing.filter(|(list, _)| *list == element.id);
+        let landing = landing.map(|(_, records)| records.as_slice());
         let setting = Setting {
             key: &key,
             kit: self.kit,
@@ -389,6 +432,7 @@ impl<S: 'static> Painter<'_, S> {
             }),
             live,
             today: self.today,
+            landing: landing.unwrap_or_default(),
             state: if live { &self.state.inner } else { &self.idle },
         };
         setting.state.stand.set(Stand {

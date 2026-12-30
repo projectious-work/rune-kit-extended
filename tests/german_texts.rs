@@ -258,6 +258,7 @@ fn ger003_no_text_was_left_in_english() {
         "Helix",
         "Logo",
         "Polar",
+        "Daily",
         "Diode",
         "Motor",
         "Generator",

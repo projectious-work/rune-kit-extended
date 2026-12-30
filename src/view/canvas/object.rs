@@ -6,6 +6,7 @@ use std::rc::Rc;
 use rune::{El, Tx};
 use rune_kit::Kit;
 
+use crate::model::base::Id;
 use crate::model::canvas::{Look, Object};
 use crate::view::messages::CanvasNoteMessages;
 
@@ -15,6 +16,9 @@ mod note;
 mod records;
 mod table;
 
+pub(super) use records::{
+    Landed, Sizes as ListSizes, Thing, choose, floating, is_open, land, told as landed,
+};
 pub(super) use table::roomy as table_roomy;
 
 /// What an object is drawn with.
@@ -40,6 +44,8 @@ pub(in crate::view) struct Setting<'a> {
     pub(in crate::view) live: bool,
     /// The day of the host, in days since 1970-01-01, if it told one.
     pub(in crate::view) today: Option<i64>,
+    /// The records of a list that things beside it would become, while the pointer holds them over it.
+    pub(in crate::view) landing: &'a [Id],
     /// What the user does in it, if it is live.
     pub(in crate::view) state: &'a ObjectState,
 }
@@ -112,7 +118,29 @@ type Change<S> = Rc<dyn Fn(&mut S, Object, Option<[f32; 2]>, &mut Tx)>;
 type Now<S> = Rc<dyn Fn(&S) -> Option<Object>>;
 type Show<S> = Rc<dyn Fn(&mut S, [f32; 4])>;
 type Leave<S> = Rc<dyn Fn(&mut S, &mut Tx)>;
+type Carried<S> = Rc<dyn Fn(&mut S, Carry, &mut Tx)>;
 type StateMut<S> = Rc<dyn Fn(&mut S) -> &mut ObjectState>;
+
+/// What becomes of a record that leaves its list.
+#[derive(Clone, Debug)]
+pub(in crate::view) enum Carry {
+    /// The pointer holds it beside the list.
+    Hold {
+        record: Id,
+        /// Where the pointer is, in the points of the object.
+        at: [f32; 2],
+        /// From the corner of the card to the pointer.
+        grip: [f32; 2],
+        /// The size of the card.
+        size: [f32; 2],
+    },
+    /// It is in its list again.
+    Back,
+    /// The pointer lets it go.
+    Drop,
+    /// It becomes a card beside the list.
+    Aside(Id),
+}
 
 /// How a live object reaches the canvas.
 pub(in crate::view) struct ObjectLink<S> {
@@ -126,6 +154,8 @@ pub(in crate::view) struct ObjectLink<S> {
     pub(in crate::view) show: Show<S>,
     /// Leaves the object, as the Escape key does.
     pub(in crate::view) leave: Leave<S>,
+    /// Takes a record out of the list.
+    pub(in crate::view) carry: Carried<S>,
 }
 
 impl<S> Clone for ObjectLink<S> {
@@ -136,6 +166,7 @@ impl<S> Clone for ObjectLink<S> {
             state_mut: Rc::clone(&self.state_mut),
             show: Rc::clone(&self.show),
             leave: Rc::clone(&self.leave),
+            carry: Rc::clone(&self.carry),
         }
     }
 }

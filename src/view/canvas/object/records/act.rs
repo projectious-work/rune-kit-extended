@@ -6,7 +6,8 @@ use rune::TextEdit;
 
 use crate::model::base::Id;
 use crate::model::canvas::{
-    FieldKind, FilterTest, Hue, Layout, RecordFilter, RecordSort, RecordValue, Records, TimeScale,
+    CardTask, FieldKind, FilterTest, Hue, Layout, RecordChoice, RecordFilter, RecordSort,
+    RecordValue, Records, TimeScale,
 };
 use crate::view::messages::CanvasRecordsMessages;
 
@@ -28,6 +29,12 @@ pub(super) enum What {
     Field(Id),
     /// The name of a choice.
     Choice(Id, Id),
+    /// The most records of the column of a choice.
+    Limit(Id, Id),
+    /// The rule of the column of a choice.
+    Rule(Id, Id),
+    /// A step of a record, by its place; behind the last one a new one.
+    Step(Spot, usize),
     /// A new choice, which a record gets at once where it is for one.
     NewChoice(Id, Option<Id>),
     /// The text that a field has to hold to be seen, or its least value.
@@ -52,6 +59,8 @@ pub(super) enum Open {
     View,
     /// A field with its kind and its choices.
     Field(Id),
+    /// A choice as a column: its name, its color, its limit and its rule.
+    Column(Id, Id),
     /// All fields of a record.
     Sheet(Id),
 }
@@ -104,6 +113,9 @@ pub(super) enum Act {
     /// Does with a field of a record what its kind asks for: writes, chooses or ticks.
     Use(Spot),
     Set(Spot, Option<RecordValue>),
+    /// Ticks a step of a record, or takes that back.
+    Tick(Spot, usize),
+    RemoveStep(Spot, usize),
     Month(i64),
     /// Adds a record with these values, behind another one or at the end, and writes its name.
     Add(Vec<(Id, RecordValue)>, Option<Id>),
@@ -118,6 +130,7 @@ pub(super) enum Act {
     RemoveChoice(Id, Id),
     Columns(Id),
     Sections(Option<Id>),
+    Estimate(Option<Id>),
     Span(usize, Option<Id>),
     Scale(TimeScale),
     /// Orders by a field: rising, then falling, then not at all.
@@ -192,6 +205,23 @@ impl RecordsState {
                     _ => true,
                 }
             }
+            What::Limit(field, choice) => {
+                let short = text.trim();
+                let limit = short.parse::<u32>().ok();
+                (short.is_empty() || limit.is_some())
+                    && change_choice(list, field, choice, |choice| choice.limit = limit)
+            }
+            What::Rule(field, choice) => change_choice(list, field, choice, |choice| {
+                text.trim().clone_into(&mut choice.rule);
+            }),
+            What::Step(spot, at) => change_steps(list, spot, |steps| {
+                let text = text.trim().to_owned();
+                match steps.get_mut(*at) {
+                    Some(step) if !text.is_empty() => step.text = text,
+                    None if !text.is_empty() => steps.push(CardTask { text, done: false }),
+                    _ => {}
+                }
+            }),
             What::NewChoice(field, record) => match list.add_choice(field, &text) {
                 Ok(choice) => record.as_ref().is_none_or(|record| {
                     let value = Some(RecordValue::Choice(choice));
@@ -229,6 +259,19 @@ impl RecordsState {
                 let choice = list.field(field).and_then(|f| f.choice(choice));
                 choice.map_or("", |c| c.name.as_str()).to_owned()
             }
+            What::Limit(field, choice) => {
+                let choice = list.field(field).and_then(|f| f.choice(choice));
+                let limit = choice.and_then(|choice| choice.limit);
+                limit.map_or_else(String::new, |limit| limit.to_string())
+            }
+            What::Rule(field, choice) => {
+                let choice = list.field(field).and_then(|f| f.choice(choice));
+                choice.map_or_else(String::new, |choice| choice.rule.clone())
+            }
+            What::Step(spot, at) => {
+                let step = steps_of(list, spot).get(*at);
+                step.map_or_else(String::new, |step| step.text.clone())
+            }
             What::NewChoice(..) => String::new(),
             What::Low(field) | What::High(field) => {
                 test_of(list, field, matches!(what, What::High(_)), decimal)
@@ -257,6 +300,10 @@ impl RecordsState {
         }
         let closed = match &self.open {
             Some(Open::Field(field)) => list.field(field).is_none(),
+            Some(Open::Column(field, choice)) => {
+                let field = list.field(field);
+                field.is_none_or(|field| field.choice(choice).is_none())
+            }
             Some(Open::Sheet(record)) => list.record(record).is_none(),
             _ => false,
         };
@@ -319,6 +366,20 @@ impl RecordsState {
                 self.at = Some(spot);
             }
             Act::Month(day) => self.month = day,
+            Act::Tick(spot, at) => {
+                change_steps(list, &spot, |steps| {
+                    if let Some(step) = steps.get_mut(at) {
+                        step.done = !step.done;
+                    }
+                });
+            }
+            Act::RemoveStep(spot, at) => {
+                change_steps(list, &spot, |steps| {
+                    if at < steps.len() {
+                        steps.remove(at);
+                    }
+                });
+            }
             Act::Add(values, after) => self.add(list, &values, after.as_ref(), words),
             Act::Duplicate(record) => {
                 if let Ok(copy) = list.duplicate(&record) {
@@ -394,6 +455,7 @@ impl RecordsState {
             }
             Act::Columns(field) => list.columns = Some(field),
             Act::Sections(field) => list.sections = field,
+            Act::Estimate(field) => list.estimate = field,
             Act::Span(at, field) => {
                 if let Some(edge) = list.span.get_mut(at) {
                     *edge = field;
@@ -440,7 +502,7 @@ impl RecordsState {
                 let value = Some(RecordValue::Check(yes));
                 let _ = list.set(&spot.record, &spot.field, value);
             }
-            (FieldKind::Choice(_), _) => self.toggle_pick(&spot),
+            (FieldKind::Choice(_) | FieldKind::Tasks, _) => self.toggle_pick(&spot),
             (FieldKind::Date, value) => {
                 self.month = match value {
                     Some(RecordValue::Date(day)) => *day,
@@ -499,6 +561,37 @@ impl RecordsState {
             None => self.at = None,
         }
     }
+}
+
+/// Changes a choice. `false` where the list does not allow it.
+fn change_choice(
+    list: &mut Records,
+    field: &Id,
+    choice: &Id,
+    f: impl FnOnce(&mut RecordChoice),
+) -> bool {
+    let found = list.field(field).and_then(|f| f.choice(choice)).cloned();
+    found.is_none_or(|mut choice| {
+        f(&mut choice);
+        list.set_choice(field, choice).is_ok()
+    })
+}
+
+/// The steps in a field of a record.
+pub(super) fn steps_of<'a>(list: &'a Records, spot: &Spot) -> &'a [CardTask] {
+    let record = list.record(&spot.record);
+    match record.and_then(|record| record.values.get(&spot.field)) {
+        Some(RecordValue::Tasks(steps)) => steps,
+        _ => &[],
+    }
+}
+
+/// Changes the steps in a field of a record. `false` where the list does not allow it.
+fn change_steps(list: &mut Records, spot: &Spot, f: impl FnOnce(&mut Vec<CardTask>)) -> bool {
+    let mut steps = steps_of(list, spot).to_vec();
+    f(&mut steps);
+    let value = Some(RecordValue::Tasks(steps));
+    list.set(&spot.record, &spot.field, value).is_ok()
 }
 
 /// Lets a value be seen or not. Without any value, all records show.

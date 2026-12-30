@@ -561,3 +561,107 @@ fn cnv355_a_hidden_note_tells_its_text_nowhere() {
     assert!(state.apply_session(&lifted, &ann));
     assert!(state.can(CanvasCommand::ToTable) && state.chosen_subject().is_some());
 }
+
+/// A list with two columns beside a note, in the look of a theme.
+fn beside_a_list() -> CanvasState {
+    use crate::model::canvas::{FieldKind, Hue, Layout, RecordChoice, RecordField, Records};
+    let states = vec![
+        RecordChoice::new("open", "To do", Hue::Gray),
+        RecordChoice::new("done", "Done", Hue::Green),
+    ];
+    let fields = vec![
+        RecordField::new("task", "Task", FieldKind::Text),
+        RecordField::new("state", "Status", FieldKind::Choice(states)),
+    ];
+    let mut list = Records::new("Work", fields).unwrap();
+    list.layout = Layout::Columns;
+    let list = Form::Object(Box::new(Object::Records(list)));
+    let note = Form::Object(Box::new(Object::Note(Note::new("Idea"))));
+    let mut canvas = Canvas::new();
+    canvas
+        .add(Element::new(
+            Id::new("list"),
+            list,
+            [0.0, 0.0, 480.0, 300.0],
+        ))
+        .unwrap();
+    canvas
+        .add(Element::new(Id::new("n"), note, [600.0, 0.0, 100.0, 100.0]))
+        .unwrap();
+    let state = CanvasState::new(canvas);
+    state.view.set([1_000.0, 600.0]);
+    let kit = rune_kit::Kit::neutral(false);
+    state
+        .theme
+        .set(Some((super::object::ListSizes::of(&kit), None)));
+    state
+}
+
+fn count(state: &CanvasState) -> usize {
+    let list = state.canvas().get(&Id::new("list")).unwrap();
+    let Form::Object(object) = &list.form else {
+        return 0;
+    };
+    match &**object {
+        Object::Records(list) => list.records().len(),
+        _ => 0,
+    }
+}
+
+/// Holds the note over the list.
+fn hold(state: &mut CanvasState) {
+    state.press(at(650.0, 50.0), [0.0; 2]);
+    state.drag(at(500.0, 100.0), [0.0; 2], &FONTS);
+    state.drag(at(100.0, 150.0), [0.0; 2], &FONTS);
+}
+
+#[test]
+fn cnv354_a_hidden_note_does_not_go_into_a_list() {
+    use crate::model::canvas::{Session, SessionChange};
+    let mut state = beside_a_list();
+    let ann = Id::new("ann");
+    let drawn = Session::default().veil.draw(&ann, []).unwrap();
+    assert!(state.apply_session(&SessionChange::Veil(drawn), &ann));
+    hold(&mut state);
+    assert!(state.landing.is_none());
+    state.release(at(100.0, 150.0));
+    assert_eq!(count(&state), 0);
+    assert!(state.canvas().get(&Id::new("n")).is_some());
+}
+
+#[test]
+fn cnv304_a_note_over_a_list_stays_when_someone_else_changes_the_list() {
+    let mut state = beside_a_list();
+    state.share(Id::new("one"));
+    let mut other = CanvasState::new(Canvas::new());
+    other.join(Id::new("two"), state.snapshot().unwrap());
+    hold(&mut state);
+    assert_eq!(count(&state), 1);
+    other.edit(|canvas| {
+        canvas.change(&[Id::new("list")], |element| {
+            if let Form::Object(object) = &mut element.form
+                && let Object::Records(list) = &mut **object
+            {
+                list.add("Theirs", None).unwrap();
+            }
+        });
+    });
+    let message = other.outgoing().unwrap();
+    state.receive(message.clone());
+    other.receive(message);
+    // The pointer lets go without another move.
+    state.release(at(100.0, 150.0));
+    let note = state.canvas().get(&Id::new("n")).is_some();
+    assert_eq!(count(&state) + usize::from(note), 2, "nothing is lost");
+    if note {
+        hold(&mut state);
+        state.release(at(100.0, 150.0));
+    }
+    assert_eq!(count(&state), 2);
+    while let Some(message) = state.outgoing() {
+        state.receive(message.clone());
+        other.receive(message);
+    }
+    assert_eq!(count(&other), 2);
+    assert!(other.canvas().get(&Id::new("n")).is_none());
+}

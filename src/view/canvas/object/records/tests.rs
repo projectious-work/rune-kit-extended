@@ -265,3 +265,29 @@ fn cnv258_an_escape_closes_what_is_open() {
     run(&mut state, &mut list, Act::Escape);
     assert!(state.open.is_none());
 }
+
+#[test]
+fn cnv386_the_boards_of_the_templates_show_all_of_their_cards_at_once() {
+    use crate::model::canvas::{Form, Object, Template, TemplateWords};
+    let mut boards = 0;
+    for words in [TemplateWords::default(), TemplateWords::german()] {
+        for template in Template::ALL {
+            for element in template.canvas(&words).unwrap().elements() {
+                let Form::Object(object) = &element.form else {
+                    continue;
+                };
+                let Object::Records(list) = &**object else {
+                    continue;
+                };
+                boards += 1;
+                let [_, _, w, h] = element.area;
+                let sizes = view().sizes;
+                let room = [w, h - sizes.head()];
+                let need = Plan::new(list, &View { room, ..view() }).size;
+                assert_eq!(need, room, "{template:?}");
+                assert!(!list.title.is_empty() && list.column_field().is_some());
+            }
+        }
+    }
+    assert_eq!(boards, 2 * 12);
+}

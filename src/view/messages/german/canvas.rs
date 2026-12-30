@@ -52,6 +52,7 @@ german_texts! {
         flip_down: "Vertikal spiegeln",
         lock: "Sperren",
         unlock: "Entsperren",
+        land: "In die nächste Liste einfügen",
         unlock_all: "Alles entsperren",
         edit: "Bearbeiten",
         grow: "Verbundene Form anfügen",

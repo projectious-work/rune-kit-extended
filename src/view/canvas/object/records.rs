@@ -6,6 +6,7 @@ use std::rc::Rc;
 use rune::{Drag, El, ScrollPos, col, el, row};
 
 use super::{ObjectLink, Setting};
+use crate::model::base::Id;
 use crate::model::canvas::{Layout, Records};
 use crate::view::messages::{CanvasRecordsMessages, Locale, fill};
 use crate::view::render::clipped;
@@ -13,6 +14,7 @@ use crate::view::tokens::Design;
 
 mod act;
 mod draw;
+mod land;
 mod panel;
 mod plan;
 mod pointer;
@@ -20,10 +22,12 @@ mod pointer;
 mod tests;
 
 pub(in crate::view) use act::RecordsState;
+pub(in crate::view::canvas) use land::{Landed, Thing, floating, land, told};
+pub(in crate::view::canvas) use plan::Sizes;
 
 use draw::Face;
 use panel::Panels;
-use plan::{Layer, Part, Plan, Sizes};
+use plan::{Layer, Part, Plan};
 use pointer::{Hold, Wire, view_of};
 
 /// The object at its own size. Only what is `live` in the setting takes input.
@@ -65,7 +69,8 @@ pub(in crate::view) fn view<S: 'static>(
             Hold::Card(record) | Hold::Line(record) => Some((record, grab)),
             _ => None,
         });
-    face.held = held.map(|(record, _)| record);
+    face.held = held.map_or(setting.landing, |(record, _)| std::slice::from_ref(record));
+    face.out = held.is_some_and(|(_, grab)| grab.out);
     let plan = Plan::new(list, &view_of(state, sizes, setting.size, wire.today));
     let panels = Panels {
         face: &face,
@@ -103,7 +108,7 @@ fn surface<S: 'static>(
     face: &Face<'_>,
     panels: &Panels<'_, S>,
     plan: &Plan<'_>,
-    held: Option<(&crate::model::base::Id, &pointer::Grab)>,
+    held: Option<(&Id, &pointer::Grab)>,
 ) -> El {
     let of = |layer: Layer| -> Vec<El> {
         let parts = plan.items.iter().filter(|item| item.layer == layer);
@@ -138,7 +143,8 @@ fn surface<S: 'static>(
                 .sticky_left(0.0),
         );
     }
-    if let Some((record, grab)) = held.filter(|_| face.list.layout == Layout::Columns) {
+    let within = |(_, grab): &(_, &pointer::Grab)| !grab.out && face.list.layout == Layout::Columns;
+    if let Some((record, grab)) = held.filter(within) {
         let size = plan
             .place(&Part::Card(record.clone()))
             .map(|item| item.area);
@@ -192,4 +198,14 @@ fn surface<S: 'static>(
             rolls.state(s).scroll = to;
         })
         .child(content)
+}
+
+/// Chooses a record of a list that the user goes into.
+pub(in crate::view::canvas) fn choose(state: &mut RecordsState, list: &Records, record: Id) {
+    state.select(list, record);
+}
+
+/// Whether something is open over the list, which may reach over its edge.
+pub(in crate::view::canvas) fn is_open(state: &RecordsState) -> bool {
+    state.open.is_some() || state.pick.is_some()
 }

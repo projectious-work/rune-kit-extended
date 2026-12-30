@@ -171,9 +171,17 @@ texts! {
         story_map: StoryMap, "User story map",
         customer_journey: CustomerJourney, "Customer journey",
         swot: Swot, "SWOT analysis",
-        business_model: BusinessModel, "Business model",
         week_plan: WeekPlan, "Week plan",
         decision_matrix: DecisionMatrix, "Decision matrix",
         org_chart: OrgChart, "Organization chart",
+        sprint_board: SprintBoard, "Sprint board",
+        sprint_planning: SprintPlanning, "Sprint planning",
+        daily: Daily, "Daily",
+        start_stop: StartStop, "Start, stop, continue",
+        four_ls: FourLs, "Four Ls",
+        sailboat: Sailboat, "Sailboat",
+        estimate_wall: EstimateWall, "Estimation wall",
+        risk_board: RiskBoard, "Risk board",
+        eisenhower: Eisenhower, "Eisenhower matrix",
     }
 }

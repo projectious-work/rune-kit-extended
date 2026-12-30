@@ -9,8 +9,9 @@ use rune::{Pixels, PointerPress};
 use super::camera::Camera;
 use super::command::CanvasCommand;
 use super::gesture::Doing;
+use super::landing::{Came, Landing, Told};
 use super::menu::Submenu;
-use super::object::ObjectState;
+use super::object::{ListSizes, ObjectState};
 use super::paint::Kept;
 use super::panel::Panels;
 use super::presence::Others;
@@ -33,14 +34,14 @@ pub(super) const GRID: f32 = 20.0;
 /// The room around the drawing when all of it shows, in points.
 const AROUND: f32 = 32.0;
 /// The room between a new object and what is there, in points of the drawing.
-const BESIDE: f32 = 40.0;
+pub(super) const BESIDE: f32 = 40.0;
 /// A drawing that is shown smaller than this cannot be read.
 const READABLE: f32 = 0.3;
 /// The longest side of a picture that is put on the canvas, in points of the drawing.
 const PICTURE: f32 = 480.0;
 
 /// Whether two boxes have a point in common.
-fn meet(a: [f32; 4], b: [f32; 4]) -> bool {
+pub(super) fn meet(a: [f32; 4], b: [f32; 4]) -> bool {
     [0, 1]
         .iter()
         .all(|&i| a[i] < b[i] + b[i + 2] && b[i] < a[i] + a[i + 2])
@@ -136,6 +137,14 @@ pub struct CanvasState {
     /// The drawing as several people change it, if they do.
     joint: Option<Shared<Canvas>>,
     pub(super) others: Others,
+    /// What the pointer holds over the drawing as cards of a list.
+    pub(super) landing: Option<Landing>,
+    /// What came of it, until it is said.
+    pub(super) told: Option<Told>,
+    /// The card that was taken out of a list last.
+    pub(super) came: Option<Came>,
+    /// The heights of lists in the theme that showed last, and the day.
+    pub(super) theme: Cell<Option<(ListSizes, Option<i64>)>>,
     /// The time of the host.
     pub(super) now: Option<Instant>,
     pub(super) talk: Talk,
@@ -449,6 +458,13 @@ impl CanvasState {
             return done;
         };
         let shown = self.canvas.clone();
+        // What the pointer holds over a list is worked out again at the next move: the list may be
+        // another one now.
+        if self.landing.take().is_some()
+            && let Some(before) = &self.before
+        {
+            self.canvas = before.clone();
+        }
         let writing = self.writing.as_mut().map(|writing| &mut writing.before);
         let mut before: Vec<&mut Canvas> = [self.before.as_mut(), self.tried.as_mut(), writing]
             .into_iter()

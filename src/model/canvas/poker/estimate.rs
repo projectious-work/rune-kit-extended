@@ -84,19 +84,23 @@ fn value_for(field: &RecordField, card: &PokerCard) -> Option<RecordValue> {
 }
 
 /// The fields of the list of a subject that can hold an estimate, without the first one, which names
-/// the entry. For a number these are the fields for numbers.
+/// the entry. For a number these are the fields for numbers; the one that the list sums up comes first.
 pub fn estimate_fields<'a>(
     canvas: &'a Canvas,
     subject: &PokerSubject,
     card: &PokerCard,
 ) -> Vec<&'a RecordField> {
-    let fields = list_of(canvas, subject).map_or(&[][..], Records::fields);
+    let list = list_of(canvas, subject);
+    let fields = list.map_or(&[][..], Records::fields);
+    let own = list.and_then(Records::estimate_field).map(|f| &f.id);
     let number = card.number().is_some();
     let fits = |field: &&RecordField| {
         let text = matches!(field.kind, FieldKind::Text);
         !(number && text) && value_for(field, card).is_some()
     };
-    fields.iter().skip(1).filter(fits).collect()
+    let mut fields: Vec<_> = fields.iter().skip(1).filter(fits).collect();
+    fields.sort_by_key(|field| own != Some(&field.id));
+    fields
 }
 
 /// Puts an estimate into a field of the entry of a subject, or into a new one with the name `new`.
@@ -127,7 +131,12 @@ pub fn set_estimate_field(
             } else {
                 FieldKind::Text
             };
-            changed.add_field(new, kind)?
+            let field = changed.add_field(new, kind)?;
+            if number && changed.estimate_field().is_none() {
+                // The columns of the list sum it up from now on.
+                changed.estimate = Some(field.clone());
+            }
+            field
         }
     };
     let of = changed.field(&field).ok_or_else(|| missing(&field))?;

@@ -77,7 +77,7 @@ pub use poker::{
 pub(crate) use records::month_from;
 pub use records::{
     FieldKind, FilterTest, Layout, Record, RecordChoice, RecordField, RecordFilter, RecordGroup,
-    RecordSort, RecordValue, Records, TimeScale, date_of, day_of, weekday_of,
+    RecordLoad, RecordSort, RecordValue, Records, TimeScale, date_of, day_of, weekday_of,
 };
 pub use remarks::{
     REMARK_NOTES, REMARK_TEXT, REMARKS, Remark, RemarkAct, RemarkChange, RemarkNote, RemarkSpot,
