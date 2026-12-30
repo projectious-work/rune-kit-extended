@@ -53,6 +53,8 @@ pub(super) enum Sign {
     Area(Paint),
     /// A mark across.
     Tick,
+    /// A line in the colors of a scale.
+    Heat,
     /// The ring of a median.
     Ring,
 }
@@ -137,6 +139,11 @@ pub(super) trait Kind {
     /// The ends of the scale of colors.
     fn ramp(&self, _: &Words<'_>) -> Option<[String; 2]> {
         None
+    }
+
+    /// The color at a share of that scale.
+    fn ramp_paint(&self, share: f32, _: &Look<'_>) -> Paint {
+        Paint::Ramp(share)
     }
 
     /// What the chart shows, in facts.
@@ -276,5 +283,7 @@ pub(super) fn of(data: &SpecialData) -> &dyn Kind {
         SpecialData::Events(d) => d,
         SpecialData::Xy(d) => d,
         SpecialData::Flow(d) => d,
+        SpecialData::Tally(d) => d,
+        SpecialData::Pie(d) => d,
     }
 }

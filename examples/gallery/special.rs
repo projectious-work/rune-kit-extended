@@ -1,5 +1,5 @@
 //! The pages of the special charts (`gauge-charts@v1`, `distribution-charts@v1`,
-//! `scientific-charts@v1`, `polar-charts@v1`, `range-charts@v1`, `xy-charts@v1`) and of the chart builder (`chart-builder@v1`), with
+//! `scientific-charts@v1`, `polar-charts@v1`, `range-charts@v1`, `xy-charts@v1`, `tally-and-lens@v1`) and of the chart builder (`chart-builder@v1`), with
 //! made-up data.
 
 mod data;
@@ -7,11 +7,15 @@ mod orders;
 
 use rune::{El, TextEdit, Tx, col, row, text};
 use rune_kit_extended::model::base::ModelError;
-use rune_kit_extended::model::chart::{Formula, FormulaError, SpecialSpec};
-use rune_kit_extended::rune_kit::{Kit, TextInput};
+use rune_kit_extended::model::chart::{
+    BuilderTable, BuiltChart, Formula, FormulaError, SpecialSpec,
+};
+use rune_kit_extended::model::map::{MapShapes, MapSpec};
+use rune_kit_extended::rune_kit::{Kit, SegmentedControl, TextInput};
 use rune_kit_extended::view::charts::{
     BuilderEvent, BuilderState, ChartBuilder, SpecialChart, SpecialEvent, SpecialItem, SpecialState,
 };
+use rune_kit_extended::view::map::{MapState, MapView};
 
 use super::patterns::{note, words};
 use super::{Gallery, export, layout, space};
@@ -41,7 +45,7 @@ const fn sample(
     }
 }
 
-const COUNT: usize = 33;
+const COUNT: usize = 36;
 /// How high a row alone is: its words may stand above it on a phone.
 const ROW: f32 = 40.0;
 /// Where the function of the user stands in [`SAMPLES`].
@@ -84,6 +88,9 @@ const SAMPLES: [Sample; COUNT] = [
     sample("push", data::push, 0, 440.0, "Values that exist at single steps only."),
     sample("arrows", data::current, 0, 440.0, "The longer the arrow, the faster the water."),
     sample("streamlines", data::current, 1, 440.0, "The way that a leaf would take on the same water."),
+    sample("answers", data::canteen, 0, 400.0, "One segment for each guest. The names stand beside their part, so there is no legend to look up."),
+    sample("closer", data::motor, 0, 440.0, "What the small frame holds is shown larger beside it. Press L, or the lens above, to move a magnifier over the rest."),
+    sample("lap", data::lap, 0, 440.0, "The color is the speed. The bends are slow, and the ways between them fast."),
 ];
 
 /// The charts and the builder of the pages.
@@ -95,7 +102,33 @@ pub struct Special {
     formula: TextEdit,
     wrong: Option<String>,
     builder: BuilderState,
+    /// The table that the builder has, of [`TABLES`].
+    table: usize,
+    /// The countries of the builder, while its chart is a map.
+    map: Option<MapState>,
     built: String,
+}
+
+/// The tables that the user can choose for the builder: the choice, what its rows are, and the table.
+type Table = (
+    &'static str,
+    &'static str,
+    fn() -> Result<BuilderTable, ModelError>,
+);
+const TABLES: [Table; 4] = [
+    ("Orders", "orders", orders::orders),
+    ("Share", "days", orders::prices),
+    ("Hotel", "countries", orders::guests),
+    ("Plate", "places", orders::plate),
+];
+/// The width of their choice.
+const TABLES_WIDE: f32 = 360.0;
+
+/// A builder with this table, which offers maps too.
+fn builder_of(which: usize) -> Option<BuilderState> {
+    let (title, _, table) = TABLES.get(which)?;
+    let builder = BuilderState::new("chart-builder", *title, table().ok()?).ok()?;
+    Some(builder.with_maps())
 }
 
 fn first_function() -> Result<SpecialSpec, ModelError> {
@@ -112,13 +145,14 @@ impl Special {
             state.set_shape(sample.shape);
             Some(state)
         };
-        let table = orders::orders().ok()?;
         Some(Special {
             charts: SAMPLES.iter().map(chart).collect::<Option<_>>()?,
             said: vec!["Read with the arrow keys, choose with Enter.".into(); COUNT],
             formula: TextEdit::new(FIRST_FORMULA),
             wrong: None,
-            builder: BuilderState::new("chart-builder", "Orders", table).ok()?,
+            builder: builder_of(0)?,
+            table: 0,
+            map: None,
             built: "Choose a kind of chart and its columns.".into(),
         })
     }
@@ -140,6 +174,8 @@ fn did(event: &SpecialEvent) -> Option<String> {
         SpecialEvent::ShapeChanged(_) => "Shown in another way".into(),
         SpecialEvent::SeriesToggled { shown: true, .. } => "Shown again".into(),
         SpecialEvent::SeriesToggled { .. } => "Hidden".into(),
+        SpecialEvent::MagnifierToggled(true) => "Magnifier on".into(),
+        SpecialEvent::MagnifierToggled(false) => "Magnifier off".into(),
         SpecialEvent::ViewChanged => "Another part shown".into(),
         SpecialEvent::RangesChanged => "Ranges changed".into(),
         SpecialEvent::Activated(SpecialItem::Entry(id)) => format!("Chosen: {id}"),
@@ -278,23 +314,77 @@ pub fn builder(state: &Gallery, k: &Kit) -> El {
     };
     // The open lists go above the whole window.
     let builder = make().build(state, k, &mut state.layers.borrow_mut());
-    let builder = export::on(state, k, "chart-builder", |g| &own(g).builder, builder);
+    let builder = match &special.map {
+        // The map is the gallery's own, and so is its file.
+        Some(_) => builder,
+        None => export::on(state, k, "chart-builder", |g| &own(g).builder, builder),
+    };
+    let titles = TABLES.map(|t| t.0);
+    let tables = SegmentedControl::new(&titles, Some(special.table))
+        .label("Table")
+        .key("chart-builder/table");
+    let mut tables = layout::choice(k, tables, TABLES_WIDE);
+    for at in 0..titles.len() {
+        tables = tables.segment_key(at, format!("chart-builder/table/{at}"));
+    }
+    let tables = tables.on_pick(|g: &mut Gallery, at, _| own_mut(g).take_table(at));
+    let controls = layout::controls(k, [tables.build(k)]);
     let said = layout::status(k, "chart-builder/said", &special.built);
-    layout::told(k, None, said, builder, None)
+    layout::told(k, Some(controls), said, builder, None)
+}
+
+fn shown(g: &Gallery) -> &MapState {
+    own(g).map.as_ref().unwrap_or_else(|| unreachable!())
+}
+
+fn map(state: &Gallery, k: &Kit) -> El {
+    if own(state).map.is_none() {
+        return col();
+    }
+    let map = MapView::new(shown, |g: &mut Gallery| {
+        own_mut(g).map.as_mut().unwrap_or_else(|| unreachable!())
+    });
+    export::on(state, k, "chart-builder/map", shown, map.build(state, k))
+}
+
+impl Special {
+    fn take_table(&mut self, at: usize) {
+        if let Some(builder) = builder_of(at) {
+            (self.builder, self.table, self.map) = (builder, at, None);
+            self.built = "Choose a kind of chart and its columns.".into();
+        }
+    }
+
+    /// Follows the choices of the user.
+    fn follow(&mut self) {
+        self.map = None;
+        let rows = self.builder.table().rows();
+        self.built = match self.builder.chart() {
+            Ok(BuiltChart::Map { title, values }) => {
+                let builder = &self.builder;
+                let column = builder.recipe().y.as_ref();
+                let column = column.and_then(|id| builder.table().column(id));
+                let what = column.map_or_else(String::new, |c| c.title.clone());
+                let map = MapSpec::new(title, MapShapes::world());
+                let (map, unknown) = map.named_values(what, values.iter().cloned());
+                self.map = MapState::new("chart-builder-map", map).ok();
+                match unknown.len() {
+                    0 => format!("{} countries on the map", values.len()),
+                    n => format!("{n} names are no country"),
+                }
+            }
+            Ok(_) => format!("From {rows} {}", TABLES[self.table].1),
+            Err(_) => "Choose the missing columns.".into(),
+        };
+    }
 }
 
 fn make() -> ChartBuilder<Gallery> {
-    ChartBuilder::new(|g| &own(g).builder, |g| &mut own_mut(g).builder).on_event(
-        |g: &mut Gallery, event, _| {
-            let BuilderEvent::Changed(recipe) = event else {
-                return;
-            };
-            let special = own_mut(g);
-            let rows = special.builder.table().rows();
-            special.built = match special.builder.chart() {
-                Ok(_) => format!("{:?} of {rows} orders", recipe.chart),
-                Err(_) => "Choose the missing columns.".into(),
-            };
-        },
-    )
+    ChartBuilder::new(|g| &own(g).builder, |g| &mut own_mut(g).builder)
+        .on_event(|g: &mut Gallery, event, _| {
+            if let BuilderEvent::Changed(_) = event {
+                own_mut(g).follow();
+            }
+        })
+        .map(map)
 }

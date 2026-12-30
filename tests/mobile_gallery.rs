@@ -99,7 +99,19 @@ fn mog003_a_phone_held_sideways_has_its_navigation_at_the_side() {
 fn drawings(page: Page) -> &'static [&'static str] {
     match page {
         Page::Topology => &["topology/pane"],
+        Page::Canvas => &["canvas/stage"],
+        Page::Whiteboard => &["whiteboard/stage"],
         Page::NodeEditor => &["editor/pane"],
+        Page::Machines => &["machine-words/pane"],
+        Page::Proofs => &["proof-pullback/pane"],
+        Page::Syntax => &["syntax-diagrams/pane"],
+        Page::MindMaps => &["mind-maps/pane"],
+        Page::Geometry => &["geometry-triangle/pane"],
+        Page::Circuits => &["circuit-lamp/pane"],
+        Page::Entities => &["entities-tables/pane"],
+        Page::Timing => &["timing-spi/pane"],
+        Page::Feynman => &["feynman-pair/pane"],
+        Page::Quantum => &["quantum-teleport/pane"],
         Page::Hierarchy => &["tree/pane"],
         Page::Network => &["network/graph"],
         Page::Roadmap => &["roadmap/grid"],
@@ -215,6 +227,7 @@ fn unreachable(rt: &Runtime<Gallery>, page: Page, height: f32) -> Vec<String> {
 
 /// The key of the element that a page is about, or why it may begin in the lower half of a phone.
 /// The other pages are lists of examples, each with its own words above it.
+#[rustfmt::skip] // One page to a line, and those without content together.
 fn content(page: Page) -> Option<Result<&'static str, &'static str>> {
     // Without a rule for the rest, so that a new page has to be named here.
     Some(match page {
@@ -235,15 +248,28 @@ fn content(page: Page) -> Option<Result<&'static str, &'static str>> {
         Page::MarkdownEditor => Ok("markdown/source-scroll"),
         Page::BlockEditor => Ok("blocks/scroll"),
         Page::Comments => Ok("notes/scroll"),
+        Page::Bibliography => Ok("works"),
         Page::JsonTree => Ok("json/tree"),
         Page::Paged => Ok("offer/pages"),
         Page::ImageEditing => Ok("photo/stage"),
+        Page::Canvas => Ok("canvas/stage"),
+        Page::Whiteboard => Ok("whiteboard/stage"),
         Page::FileManager => Ok("files/list"),
         Page::Print => Ok("print-view/preview/0"),
         Page::Networks => Ok("networks/pane"),
         Page::Hierarchy => Ok("tree/pane"),
         Page::Topology => Ok("topology/pane"),
         Page::NodeEditor => Ok("editor/pane"),
+        Page::Machines => Ok("machine-words/pane"),
+        Page::Proofs => Ok("proof-pullback/pane"),
+        Page::Syntax => Ok("syntax-diagrams/pane"),
+        Page::MindMaps => Ok("mind-maps/pane"),
+        Page::Geometry => Ok("geometry-triangle/pane"),
+        Page::Circuits => Ok("circuit-lamp/pane"),
+        Page::Entities => Ok("entities-tables/pane"),
+        Page::Timing => Ok("timing-spi/pane"),
+        Page::Feynman => Ok("feynman-pair/pane"),
+        Page::Quantum => Ok("quantum-teleport/pane"),
         Page::Logs => Ok("logs/lines"),
         Page::Services => Err("the states above the list are its summary and its filter"),
         // The choices are what this page is about.
@@ -257,43 +283,21 @@ fn content(page: Page) -> Option<Result<&'static str, &'static str>> {
         Page::Planning => Ok("gantt/head"),
         Page::Capacity => Ok("capacity/grid"),
         Page::Portfolio => Ok("portfolio/scroll"),
+        Page::Alignment => Ok("globins/pane"),
+        Page::Membrane => Ok("pump/pane"),
+        Page::Phylogeny => Ok("descent/pane"),
+        Page::Pedigree => Ok("family/pane"),
         Page::Exchange => Ok("exchange-plan/head"),
         Page::Appointments => Err("the choice of the time zone and of the dates is its subject"),
-        Page::Start
-        | Page::Report
-        | Page::Forms
-        | Page::Properties
-        | Page::Navigation
-        | Page::Commands
-        | Page::States
-        | Page::Approvals
-        | Page::Versions
-        | Page::Phones
-        | Page::Sparklines
-        | Page::Charts
-        | Page::Live
-        | Page::Price
-        | Page::Statistical
-        | Page::Delivery
-        | Page::Shares
-        | Page::Goals
-        | Page::Distributions
-        | Page::Scientific
-        | Page::Ranges
-        | Page::Functions
-        | Page::Directions
-        | Page::Maps
-        | Page::Compare
-        | Page::Trends
-        | Page::Export
-        | Page::Tours
-        | Page::Diagrams
-        | Page::Images
-        | Page::Overview
-        | Page::Plot
-        | Page::Video
-        | Page::Standard(_)
-        | Page::Planned(_) => return None,
+        Page::Start | Page::FormulaInput | Page::Report | Page::Forms | Page::Properties
+        | Page::Navigation | Page::Commands | Page::States | Page::Approvals | Page::Versions
+        | Page::Phones | Page::Sparklines | Page::Charts | Page::Live | Page::Price
+        | Page::Statistical | Page::Delivery | Page::Shares | Page::Goals | Page::Distributions
+        | Page::Scientific | Page::Ranges | Page::Functions | Page::Directions | Page::Maps
+        | Page::Formulas | Page::Algorithms | Page::References | Page::Chess | Page::Chemistry
+        | Page::Chords | Page::Compare | Page::Trends | Page::Export | Page::Tours
+        | Page::Diagrams | Page::Images | Page::Overview | Page::Plot | Page::Video
+        | Page::Spreadsheet | Page::Pies | Page::Standard(_) | Page::Planned(_) => return None,
     })
 }
 
@@ -362,6 +366,29 @@ fn mog010_a_plan_begins_in_the_upper_third() {
     tap(&mut rt, at, 1.0);
     let items = names(&rt, "menu-item");
     assert!(items.iter().any(|i| i == "Today"), "{items:?}");
+}
+
+/// The buttons for more and for files stand beside the choice in the head of a plan, not on it.
+#[test]
+fn mog010_the_head_of_a_plan_has_room_for_both_buttons() {
+    let heads = [
+        (Page::Planning, "gantt"),
+        (Page::Capacity, "capacity"),
+        (Page::Portfolio, "portfolio"),
+    ];
+    for size in [NARROWEST, PHONE] {
+        let mut rt = open(false, size, EDGES);
+        for (page, key) in heads {
+            show(&mut rt, page);
+            let [left, _, wide, _] = rect(&rt, &format!("{key}/toolbar/choice"));
+            let more = rect(&rt, &format!("{key}/toolbar/more"))[0];
+            assert!(
+                left + wide <= more + 0.5,
+                "{key}: {} on {more}",
+                left + wide
+            );
+        }
+    }
 }
 
 #[test]

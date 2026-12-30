@@ -1,0 +1,32 @@
+# Interface catalog of geometry-figures (feature v1). All items are additive.
+catalog_version = 1
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v7/interfaces.toml"
+feature = "drawings"
+
+[figure]
+figure = "Figure::new(Vec<FigurePoint>, Vec<FigureMark>) -> Result<Figure, ModelError>; axes(SchoolAxes) -> Result, units([f32; 2]) -> Result (default 48 points each), unit_name(text); points(), marks(), place(&Id), length(&Id, &Id), angle(&Id, &Id, &Id) in degrees"
+point = "FigurePoint::at(id, [x, y]), between(id, ends, part), turned(id, from, about, degrees), foot(id, of, line), crossing(id, line, line), on_circle(id, [center, on], line), circles(id, [center, on], [center, on]); name(text), dot(), id(), shown_name()"
+mark = "FigureMark::segment(ends), line(through), arrow(ends), polygon(corners), circle(center, through), arc(center, from, to), angle(sides), equal(ends, strokes), length(ends), brace(ends, text), curve(values), function(range, f); text(text), tone(FigureTone), dashed(), filled(), other_side()"
+tone = "FigureTone::{Plain (default), Help, Series(u8)}, non_exhaustive"
+axes = "SchoolAxes::new(x: [f64; 2], y: [f64; 2]); names(x, y), grid()"
+
+[sets]
+sets = "Sets::new(Vec<SetItem>, Vec<SetRegion>) -> Result<Sets, ModelError>, in_proportion(as new) -> Result; around(name), items(), region(&[id])"
+item = "SetItem::new(id, name): id(), name()"
+region = "SetRegion::new(&[id]): entries(&[text]), value(f64), marked(); shown_entries(), amount(), is_marked()"
+
+[picture]
+drawing = "Figure and Sets are a Picture, which DrawingView shows"
+
+[errors]
+codes = ["duplicate_id", "unknown_id", "non_finite", "invalid_domain", "limit_exceeded"]
+
+[limits]
+points = "MOST_FIGURE_POINTS = 500"
+marks = "MOST_FIGURE_MARKS = 500"
+values = "MOST_CURVE_VALUES = 50_000"
+sets = "MOST_SETS = 4"
+entries = "MOST_SET_ENTRIES = 20"
+
+[part_ids]
+ids = "point/<n>, mark/<n>, region/<bits of the sets>"

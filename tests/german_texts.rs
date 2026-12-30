@@ -1,15 +1,24 @@
 //! Tests of `german-texts@v1`: every text of the library exists in German, says the same, and
 //! reaches the components.
 #![cfg(all(
+    feature = "algorithms",
     feature = "stories",
     feature = "special-inputs",
     feature = "workbench",
     feature = "assistant",
+    feature = "bibliography",
+    feature = "canvas",
     feature = "charts-special",
+    feature = "chemistry",
     feature = "data-grid",
+    feature = "biology",
+    feature = "drawings",
     feature = "editors",
     feature = "exchange",
+    feature = "chess",
+    feature = "chords",
     feature = "maps",
+    feature = "math",
     feature = "mobile",
     feature = "node-editor",
     feature = "notices",
@@ -25,10 +34,15 @@ use std::collections::{BTreeMap, BTreeSet};
 use rune::{Cx, El, Env, Label, Runtime};
 use rune_kit_extended::rune_kit::Kit;
 use rune_kit_extended::view::messages::{
-    AssistantMessages, ChartMessages, CommentMessages, DateStyle, EditorMessages, ExportMessages,
-    FileManagerMessages, GanttDetailMessages, GraphMessages, GridTexts, InputMessages, Locale,
-    MapMessages, Messages, MobileMessages, NoticeMessages, OperationsMessages, PortfolioMessages,
-    PrintMessages, ScheduleMessages, SpecialMessages, SwimlaneMessages, TourMessages,
+    AlgorithmMessages, AssistantMessages, BibliographyMessages, BiologyMessages,
+    CanvasCreateMessages, CanvasLibraryMessages, CanvasLookMessages, CanvasMessages,
+    CanvasMindMessages, CanvasNoteMessages, CanvasPokerMessages, CanvasRecordsMessages,
+    CanvasRemarkMessages, CanvasSlidesMessages, CanvasTableMessages, ChartMessages,
+    ChemistryMessages, ChessMessages, ChordMessages, CommentMessages, DateStyle, DrawingMessages,
+    EditorMessages, ExportMessages, FileManagerMessages, GanttDetailMessages, GraphMessages,
+    GridTexts, InputMessages, Locale, MapMessages, MathInputMessages, MathMessages, Messages,
+    MobileMessages, NoticeMessages, OperationsMessages, PortfolioMessages, PrintMessages,
+    ReferenceMessages, ScheduleMessages, SpecialMessages, SwimlaneMessages, TourMessages,
     ViewerMessages, WorkbenchMessages, german, german_label,
 };
 use rune_kit_extended::view::stories::{Story, stories};
@@ -75,19 +89,37 @@ fn tables() -> Vec<Table> {
             ),)+]
         };
     }
-    of! {
+    let mut all = of! {
         Messages
         InputMessages
         WorkbenchMessages
         AssistantMessages
+        BiologyMessages
+        CanvasMessages
+        CanvasRecordsMessages
+        CanvasCreateMessages
+        CanvasLibraryMessages
+        CanvasLookMessages
+        CanvasNoteMessages
+        CanvasPokerMessages
+        CanvasSlidesMessages
+        CanvasMindMessages
+        CanvasRemarkMessages
         SwimlaneMessages
         MobileMessages
+        CanvasTableMessages
         ChartMessages
+        ChessMessages
+        ChordMessages
         EditorMessages
         CommentMessages
         ExportMessages
         GridTexts
         MapMessages
+        MathMessages
+        AlgorithmMessages
+        BibliographyMessages
+        ChemistryMessages
         NoticeMessages
         TourMessages
         OperationsMessages
@@ -98,8 +130,21 @@ fn tables() -> Vec<Table> {
         FileManagerMessages
         ViewerMessages
         PrintMessages
+        ReferenceMessages
         GraphMessages
-    }
+        MathInputMessages
+    };
+    // These are known by their English form.
+    let texts = |all: &DrawingMessages| -> Texts {
+        let all = all.texts();
+        all.map(|(english, text)| (english.into(), text.into()))
+            .collect()
+    };
+    let german = texts(&DrawingMessages::german());
+    let english = german.keys().map(|k| (k.clone(), k.clone())).collect();
+    let of_kit = texts(&kit.ext::<DrawingMessages>());
+    all.push(("DrawingMessages", english, german, of_kit));
+    all
 }
 
 /// The places of a text that are filled in, in alphabetical order.
@@ -148,6 +193,8 @@ fn ger003_no_text_was_left_in_english() {
         "in",
         "Ideal",
         "Median",
+        "Atom",
+        "Element",
         "Zoom",
         "x",
         "Q",
@@ -161,6 +208,7 @@ fn ger003_no_text_was_left_in_english() {
         "November",
         "Name",
         "Text",
+        "Person",
         "Block",
         "Code",
         "Link",
@@ -178,13 +226,38 @@ fn ger003_no_text_was_left_in_english() {
         "SVG",
         "ID",
         "Region",
+        "Integral",
+        "Matrix",
         "Roadmap",
         "Portfolio",
+        "Axiom",
+        "Definition",
+        "Lemma",
+        "Listing",
+        "Listings",
+        "Proposition",
         "Plan",
         "Status",
+        "Board",
+        "Kanban",
+        "Person",
+        "Team",
+        "Server",
+        "Cloud",
+        "Browser",
+        "Laptop",
         "Info",
         "Debug",
         "Trace",
+        "Alignment",
+        "Generation",
+        "Helix",
+        "Logo",
+        "Polar",
+        "Diode",
+        "Motor",
+        "Generator",
+        "Ring",
     ];
     for (_, english, german, _) in tables() {
         for (name, text) in &english {
@@ -301,6 +374,8 @@ fn ger010_each_component_shows_the_german_texts() {
         "Try again",
         "Capacity",
         "Link",
+        // In German this is the word for a day.
+        "Tag",
         // Rune Kit names its own grip, and that name cannot be translated.
         "Resize panes",
     ];
@@ -308,17 +383,26 @@ fn ger010_each_component_shows_the_german_texts() {
     let own_data: &[(&str, &[&str])] = &[
         ("charts.sparkline.line", &["Line", "Area", "Bars"]),
         ("charts.special.gauge", &["Low", "Use of the hall"]),
+        ("charts.special.lens", &["Height"]),
+        ("charts.special.tally", &["Vote of the board"]),
         ("charts.special.violin", &["Cycle time"]),
-        ("editor.blocks.document", &["Part"]),
-        ("graph.editor.nodes", &["Rows", "Open orders"]),
+        ("editor.blocks.document", &["Part", "Number"]),
+        ("graph.editor.nodes", &["Rows", "Open orders", "Others"]),
         ("graph.topology.states", &["Search"]),
+        ("graph.tree.down", &["Product"]),
         ("patterns.command-palette.list", &["Save"]),
-        ("patterns.property-inspector.mixed", &["Name", "Size"]),
-        ("workbench.docking.tabs", &["Files", "Log", "Preview"]),
+        (
+            "patterns.property-inspector.mixed",
+            &["Name", "Size", "Width"],
+        ),
+        (
+            "workbench.docking.tabs",
+            &["Files", "Log", "Preview", "No errors"],
+        ),
         (
             "workbench.ribbon.groups",
             &[
-                "Commands", "Pages", "Start", "Size", "Copy", "Preview", "Show",
+                "Lock", "Commands", "Pages", "Start", "Size", "Copy", "Preview", "Show", "Insert",
             ],
         ),
         ("charts.calendar.days", &["Orders per day"]),
@@ -342,9 +426,12 @@ fn ger010_each_component_shows_the_german_texts() {
                 "Line hinzufügen",
             ],
         ),
+        ("operations.catalog.mixed", &["Database"]),
         ("patterns.kanban.board", &["Export as CSV"]),
+        ("patterns.masked-input.default", &["Code from the message"]),
         ("patterns.motion.unfold", &["Show the order"]),
         ("patterns.state-panel.empty", &["Add a row"]),
+        ("patterns.version-history.record", &["Date", "Title"]),
     ];
     let mut left = BTreeSet::new();
     // The specimens show the names of the tokens.

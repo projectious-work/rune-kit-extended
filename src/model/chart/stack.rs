@@ -4,7 +4,8 @@
 use std::collections::{BTreeSet, HashMap};
 use std::sync::Arc;
 
-use super::spec::{ChartSpec, Mark, Series, Stacking};
+use super::second::Placing;
+use super::spec::{ChartSpec, Mark, Series, Stacking, stack_of};
 use crate::model::base::{Id, ModelError};
 use crate::model::plot::{Sample, Samples};
 
@@ -21,30 +22,48 @@ pub(crate) struct Placed {
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Places {
     series: Vec<Option<Placed>>,
-    /// The sum of the values at each x, for bars and for areas.
-    totals: [HashMap<u64, f64>; 2],
+    /// The sum of the values at each x, for each group of [`group`].
+    totals: [HashMap<u64, f64>; GROUPS],
+    /// Where the values of each value axis stand on the scale that is drawn.
+    placing: Placing,
 }
+
+/// Bars, areas and lines, each at the first and at the second value axis.
+const GROUPS: usize = 6;
 
 /// The bits of an x, the same for both zeros.
 fn key(x: f64) -> u64 {
     (x + 0.0).to_bits()
 }
 
-fn group(mark: Mark) -> Option<usize> {
-    match mark {
-        Mark::Bars => Some(0),
-        Mark::Area => Some(1),
-        _ => None,
-    }
+/// The stack that a series belongs to, where the chart has one for its mark.
+fn group(spec: &ChartSpec, series: &Series) -> Option<usize> {
+    let mark = stack_of(series.mark).filter(|_| spec.stacks(series.mark))?;
+    Some(2 * mark + usize::from(series.second))
 }
 
 impl Places {
     /// The places of the shown series. A missing value takes no room.
     pub(crate) fn of(spec: &ChartSpec, hidden: &BTreeSet<Id>) -> Places {
+        let mut places = Places::stacked(spec, hidden);
+        places.placing = if spec.is_leftward() {
+            Placing::turned()
+        } else if spec.second_axis().is_none() {
+            Placing::default()
+        } else if hidden.is_empty() {
+            Placing::of(spec, &places)
+        } else {
+            // From all series, so that hiding one moves no other (`CHT-006`).
+            Placing::of(spec, &Places::stacked(spec, &BTreeSet::new()))
+        };
+        places
+    }
+
+    fn stacked(spec: &ChartSpec, hidden: &BTreeSet<Id>) -> Places {
         let all = spec.all_series();
         let mut places = Places {
             series: vec![None; all.len()],
-            totals: Default::default(),
+            ..Places::default()
         };
         if spec.stacking() == Stacking::None {
             return places;
@@ -54,7 +73,7 @@ impl Places {
                 .iter()
                 .enumerate()
                 .filter(|(_, s)| !hidden.contains(&s.id));
-            shown.filter_map(|(n, s)| group(s.mark).map(|g| (n, g, s)))
+            shown.filter_map(|(n, s)| group(spec, s).map(|g| (n, g, s)))
         };
         for (_, g, series) in stacked() {
             for s in series.samples.iter() {
@@ -62,7 +81,7 @@ impl Places {
             }
         }
         // How far each stack reaches up and down.
-        let mut reached: [HashMap<u64, [f64; 2]>; 2] = Default::default();
+        let mut reached: [HashMap<u64, [f64; 2]>; GROUPS] = Default::default();
         for (n, g, series) in stacked() {
             let mut base = Vec::with_capacity(series.samples.len());
             let mut tops = Vec::with_capacity(series.samples.len());
@@ -94,9 +113,32 @@ impl Places {
         self.series.get(number)?.as_ref()
     }
 
-    /// The sum of the stack that the sample of this mark belongs to.
-    pub(crate) fn total(&self, mark: Mark, x: f64) -> Option<f64> {
-        self.totals[group(mark)?].get(&key(x)).copied()
+    /// The sum of the stack that the sample of this series belongs to.
+    pub(crate) fn total(&self, spec: &ChartSpec, series: &Series, x: f64) -> Option<f64> {
+        self.totals[group(spec, series)?].get(&key(x)).copied()
+    }
+
+    /// The sums of all stacks at this place.
+    pub(crate) fn all_totals(&self, x: f64) -> impl Iterator<Item = f64> + '_ {
+        self.totals
+            .iter()
+            .filter_map(move |t| t.get(&key(x)).copied())
+    }
+
+    /// Where a value of a series, or the end of its part of a stack, is on the scale that is
+    /// drawn.
+    pub(crate) fn drawn(&self, series: &Series, value: f64) -> f64 {
+        self.placing.drawn(series.second, value)
+    }
+
+    /// The same for a value at the first axis, such as that of a reference mark.
+    pub(crate) fn drawn_first(&self, value: f64) -> f64 {
+        self.placing.drawn(false, value)
+    }
+
+    /// The scales of the value axes.
+    pub(crate) fn placing(&self) -> Placing {
+        self.placing
     }
 
     /// Whether every sum and place is a number that can be drawn.
@@ -143,19 +185,28 @@ pub(super) fn check(spec: &ChartSpec) -> Result<(), ModelError> {
     if spec.y().kind == super::spec::AxisKind::Log {
         return Err(ModelError::InvalidDomain);
     }
-    let of = |mark: Mark| spec.all_series().iter().filter(move |s| s.mark == mark);
+    let of = |mark: Mark| {
+        let all = spec.all_series().iter();
+        all.filter(move |s| s.mark == mark && spec.stacks(mark))
+    };
+    let flat = [Mark::Area, Mark::Line];
     let negative = |s: &Series| s.samples.iter().any(|s| s.y.is_some_and(|y| y < 0.0));
     let no_negative = spec.stacking() == Stacking::Shares;
-    if of(Mark::Area).any(|s| s.bridged || negative(s))
+    if flat
+        .iter()
+        .any(|&m| of(m).any(|s| s.bridged || negative(s)))
         || (no_negative && of(Mark::Bars).any(negative))
         || of(Mark::Bars)
-            .chain(of(Mark::Area))
-            .any(|s| s.ranges.is_some())
+            .chain(flat.into_iter().flat_map(of))
+            .any(|s| s.ranges.is_some() || s.smooth || s.course.is_some())
     {
         return Err(ModelError::InvalidDomain);
     }
-    if let Some(first) = of(Mark::Area).next() {
-        of(Mark::Area).try_for_each(|other| same_places(first, other))?;
+    for (mark, second) in flat.into_iter().flat_map(|m| [(m, false), (m, true)]) {
+        let of = || of(mark).filter(|s| s.second == second);
+        if let Some(first) = of().next() {
+            of().try_for_each(|other| same_places(first, other))?;
+        }
     }
     if Places::of(spec, &BTreeSet::new()).finite() {
         Ok(())

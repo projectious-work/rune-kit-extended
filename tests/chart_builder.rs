@@ -9,10 +9,11 @@ use std::path::Path;
 
 use rune_kit_extended::model::base::Id;
 use rune_kit_extended::model::chart::{
-    BuilderColumn, BuilderTable, BuiltChart, ChartChoice, Recipe, RecipeGap, Role, Total,
+    BuilderColumn, BuilderTable, BuiltChart, ChartChoice, LineLook, Mark, Recipe, RecipeGap, Role,
+    Total,
 };
 use rune_kit_extended::rune::render::cpu_boot::{CpuPainter, Scene, Target};
-use rune_kit_extended::rune::{Cx, El, Env, Key, KeyEvent, Mods, Runtime, col};
+use rune_kit_extended::rune::{Cx, El, Env, Key, KeyEvent, Mods, Runtime, col, text};
 use rune_kit_extended::rune_kit::Kit;
 use rune_kit_extended::view::charts::{BuilderEvent, BuilderState, ChartBuilder};
 
@@ -29,6 +30,10 @@ fn view(app: &App, _: &mut Cx<App>) -> El {
     let mut layer = Vec::new();
     let builder = ChartBuilder::new(|a: &App| &a.builder, |a: &mut App| &mut a.builder)
         .on_event(|a: &mut App, event, _| a.events.push(event))
+        .map(|a: &App, _| match a.builder.chart() {
+            Ok(BuiltChart::Map { values, .. }) => text(format!("{} countries", values.len())),
+            _ => col(),
+        })
         .build(app, &kit, &mut layer);
     let [wide, high] = app.size;
     let page = col()
@@ -85,9 +90,42 @@ fn tree(rt: &mut Runtime<App>) -> String {
 
 const WIDE: [f32; 2] = [860.0, 460.0];
 
+/// Turns the wheel over the choices until this one is in sight.
+fn reach(rt: &mut Runtime<App>, trigger: &str) {
+    for _ in 0..40 {
+        let (Some((at, _)), Some((all, _))) = (rt.presented(trigger), rt.presented(CHOICES)) else {
+            return;
+        };
+        let (top, end) = (all[1], all[1] + all[3]);
+        let turn = match at {
+            [_, y, ..] if y < top => 60.0,
+            [_, y, _, high] if y + high > end => -60.0,
+            _ => return,
+        };
+        rt.wheel(all[0] + all[2] / 2.0, top + all[3] / 2.0, turn);
+        settle(rt);
+    }
+}
+
+const CHOICES: &str = "builder/choices";
+
 fn choose(rt: &mut Runtime<App>, choice: &str, option: &str) {
-    click(rt, &format!("builder/{choice}-trigger"));
-    click(rt, &format!("builder/{choice}-option-{option}"));
+    let trigger = format!("builder/{choice}-trigger");
+    reach(rt, &trigger);
+    click(rt, &trigger);
+    if choice != "kind" {
+        return click(rt, &format!("builder/{choice}-option-{option}"));
+    }
+    // The list of the kinds is longer than the window: the keyboard brings each into sight.
+    press(rt, Key::Home);
+    for _ in 0..option.parse().unwrap() {
+        rt.key(KeyEvent {
+            key: Key::Down,
+            mods: Mods::default(),
+        });
+        rt.frame(1.0 / 60.0);
+    }
+    press(rt, Key::Enter);
 }
 
 /// The option of a kind.
@@ -126,7 +164,10 @@ fn each_choice_changes_the_chart_and_is_reported_once() {
 #[test]
 fn every_kind_is_chosen_and_shows_its_own_choices() {
     let mut rt = run(WIDE, false);
-    for (at, chart) in ChartChoice::ALL.into_iter().enumerate() {
+    let kinds = ChartChoice::ALL.into_iter().enumerate();
+    for (at, chart) in kinds.filter(|(_, c)| *c != ChartChoice::Map) {
+        rt.state.builder.set_table(table_of(chart));
+        settle(&mut rt);
         choose(&mut rt, "kind", &at.to_string());
         assert_eq!(rt.state.builder.recipe().chart, chart);
         if chart == ChartChoice::Slope {
@@ -149,6 +190,23 @@ fn every_kind_is_chosen_and_shows_its_own_choices() {
         assert_eq!(there(&mut rt, "group"), chart.has(Role::Group), "{chart:?}");
         assert_eq!(there(&mut rt, "total"), chart.has_total(), "{chart:?}");
         assert_eq!(there(&mut rt, "size"), chart.has(Role::Size), "{chart:?}");
+        for (part, role) in [
+            ("second", Role::Second),
+            ("height", Role::Height),
+            ("high", Role::High),
+            ("low", Role::Low),
+            ("open", Role::Open),
+            ("volume", Role::Volume),
+        ] {
+            assert_eq!(there(&mut rt, part), chart.has(role), "{chart:?} {part}");
+        }
+        let combined = chart == ChartChoice::Combination;
+        assert_eq!(there(&mut rt, "axis"), combined, "{chart:?}");
+        assert_eq!(
+            there(&mut rt, "look"),
+            !chart.looks().is_empty(),
+            "{chart:?}"
+        );
         // The chart itself is in use, not only a picture.
         click(
             &mut rt,
@@ -157,7 +215,145 @@ fn every_kind_is_chosen_and_shows_its_own_choices() {
         press(&mut rt, Key::Down);
         press(&mut rt, Key::Text("t".into()));
         assert!(tree(&mut rt).contains("column-header"), "{chart:?}");
-        rt.state.builder.set_table(orders::orders().unwrap());
+    }
+}
+
+/// The table of the gallery that fits a kind.
+fn table_of(chart: ChartChoice) -> BuilderTable {
+    let table = match chart {
+        ChartChoice::Stock => orders::prices(),
+        ChartChoice::Contours => orders::plate(),
+        ChartChoice::Map => orders::guests(),
+        _ => orders::orders(),
+    };
+    table.unwrap()
+}
+
+#[test]
+fn bars_grow_the_way_that_is_chosen() {
+    let mut rt = run(WIDE, false);
+    choose(&mut rt, "kind", &kind(ChartChoice::StackedBars));
+    choose(&mut rt, "x", "/region");
+    for (option, horizontal, leftward) in
+        [("1", true, false), ("2", true, true), ("0", false, false)]
+    {
+        choose(&mut rt, "toward", option);
+        let Ok(BuiltChart::Core(spec)) = rt.state.builder.chart() else {
+            panic!()
+        };
+        assert_eq!(
+            (spec.is_horizontal(), spec.is_leftward()),
+            (horizontal, leftward)
+        );
+    }
+    // Bars over a time stand.
+    choose(&mut rt, "x", "/week");
+    assert!(rt.presented("builder/toward-trigger").is_none());
+}
+
+#[test]
+fn a_combination_is_drawn_as_chosen() {
+    let mut rt = run(WIDE, false);
+    choose(&mut rt, "kind", &kind(ChartChoice::Combination));
+    choose(&mut rt, "x", "/region");
+    choose(&mut rt, "y", "/pieces");
+    choose(&mut rt, "second", "/amount");
+    let spec = |rt: &Runtime<App>| match rt.state.builder.chart() {
+        Ok(BuiltChart::Core(spec)) => spec.clone(),
+        other => panic!("{other:?}"),
+    };
+    assert!(spec(&rt).all_series()[1].is_on_second_axis());
+    assert_eq!(spec(&rt).all_series()[1].mark, Mark::Line);
+    choose(&mut rt, "look", "3");
+    assert!(spec(&rt).all_series()[1].is_smoothed());
+    choose(&mut rt, "second-mark", "1");
+    assert_eq!(spec(&rt).all_series()[1].mark, Mark::Bars);
+    assert!(rt.presented("builder/look-trigger").is_none());
+    choose(&mut rt, "axis", "1");
+    assert!(!spec(&rt).all_series()[1].is_on_second_axis());
+    choose(&mut rt, "first-mark", "4");
+    assert_eq!(spec(&rt).all_series()[0].mark, Mark::Area);
+}
+
+#[test]
+fn a_map_is_offered_only_where_the_host_shows_it() {
+    let at = kind(ChartChoice::Map);
+    let mut rt = run(WIDE, false);
+    click(&mut rt, "builder/kind-trigger");
+    assert!(rt.presented(&format!("builder/kind-option-{at}")).is_none());
+    press(&mut rt, Key::Escape);
+    let table = orders::guests().unwrap();
+    rt.state.builder = BuilderState::new("builder", "Guests", table)
+        .unwrap()
+        .with_maps();
+    settle(&mut rt);
+    choose(&mut rt, "kind", &at);
+    let Ok(BuiltChart::Map { title, values }) = rt.state.builder.chart() else {
+        panic!("{:?}", rt.state.builder.chart())
+    };
+    assert_eq!(title, "Guests: Guests");
+    assert_eq!(values[0], ("Germany".to_owned(), 412.0));
+    // This host gives the names as text.
+    assert!(tree(&mut rt).contains("16 countries"));
+}
+
+#[test]
+fn the_kinds_of_spreadsheets_have_pictures() {
+    let kinds = [
+        ChartChoice::StackedLines,
+        ChartChoice::ShareLines,
+        ChartChoice::ShareAreas,
+        ChartChoice::LeftwardBars,
+        ChartChoice::Combination,
+        ChartChoice::Curves,
+        ChartChoice::Pie,
+        ChartChoice::Rings,
+        ChartChoice::PieOfPie,
+        ChartChoice::BarOfPie,
+        ChartChoice::Treemap,
+        ChartChoice::Sunburst,
+        ChartChoice::Pareto,
+        ChartChoice::Waterfall,
+        ChartChoice::Stock,
+        ChartChoice::Contours,
+    ];
+    for (look, size, dark) in [
+        ("light", (860, 460), false),
+        ("dark", (860, 460), true),
+        ("narrow", (360, 760), false),
+    ] {
+        let mut rt = run([size.0 as f32, size.1 as f32], dark);
+        for chart in kinds {
+            let parts = [ChartChoice::PieOfPie, ChartChoice::BarOfPie].contains(&chart);
+            let table = match chart {
+                _ if parts => orders::guests().unwrap(),
+                _ => table_of(chart),
+            };
+            rt.state.builder.set_table(table);
+            let mut recipe = Recipe::new(chart).fitted(rt.state.builder.table());
+            if chart == ChartChoice::Waterfall {
+                recipe.x = Some(Id::new("product"));
+            }
+            if [ChartChoice::Treemap, ChartChoice::Sunburst].contains(&chart) {
+                recipe.x = Some(Id::new("product"));
+                recipe.group = Some(Id::new("region"));
+            }
+            if chart == ChartChoice::Combination {
+                recipe.x = Some(Id::new("region"));
+                recipe.look = LineLook::SmoothMarked;
+            }
+            rt.state.builder.set_recipe(recipe);
+            settle(&mut rt);
+            settle(&mut rt);
+            assert!(
+                rt.state.builder.chart().is_ok(),
+                "{chart:?}: {:?}",
+                rt.state.builder.chart()
+            );
+            let pixels = picture(&mut rt, size);
+            let name = format!("{chart:?}").to_lowercase();
+            save(&format!("{name}-{look}.png"), size, &pixels);
+        }
     }
 }
 
@@ -232,7 +428,7 @@ fn a_choice_works_by_keyboard() {
     press(&mut rt, Key::Down);
     press(&mut rt, Key::Down);
     press(&mut rt, Key::Enter);
-    assert_eq!(rt.state.builder.recipe().chart, ChartChoice::Area);
+    assert_eq!(rt.state.builder.recipe().chart, ChartChoice::StackedLines);
 }
 
 #[test]

@@ -9,6 +9,7 @@ use rune_kit::Kit;
 
 use super::kind::{Kind, Look, Step, of};
 use super::kinds::records::PARALLEL;
+use super::lens;
 use super::sheet::{Gaps, Picture, Sheet, Voice};
 use super::words::Words;
 use super::zoom::Move;
@@ -62,6 +63,8 @@ pub enum SpecialEvent {
     RangesChanged,
     /// The user moved or zoomed the plane, or shows all data again; [`SpecialState::view`] has it.
     ViewChanged,
+    /// The user turned the magnifier on or off.
+    MagnifierToggled(bool),
     /// The user chose an item.
     Activated(SpecialItem),
 }
@@ -105,6 +108,8 @@ pub struct SpecialState {
     /// The part of the plane that is shown, and the drag that moves it.
     pub(super) view: Option<[[f64; 2]; 2]>,
     pub(super) grip: Option<Move>,
+    /// Whether the magnifier is on.
+    pub(super) glass: bool,
     /// Whether the tools without room beside the title are shown.
     pub(super) tools: bool,
     /// The size of the chart, of the box of its plot and of the drawing, as last laid out.
@@ -133,6 +138,7 @@ impl SpecialState {
             pull: None,
             view: None,
             grip: None,
+            glass: false,
             tools: false,
             size: [0.0; 2],
             plot_box: [0.0; 2],
@@ -140,6 +146,7 @@ impl SpecialState {
             stale: Cell::new(false),
             kept: RefCell::new(None),
         };
+        state.set_shape(state.spec.first_shape());
         state.ranges = vec![None; state.records().map_or(0, |r| r.variables().len())];
         state
     }
@@ -187,6 +194,7 @@ impl SpecialState {
         self.pressed = None;
         self.pull = None;
         self.grip = None;
+        self.glass &= self.kind().home().is_some();
         // Another plane may have nothing where the user looked.
         if self.kind().home() != home {
             self.view = None;
@@ -199,7 +207,8 @@ impl SpecialState {
     }
 
     /// Which picture of the data is shown: of a distribution violins (0), ridges (1) or dots (2), of
-    /// records a matrix (0) or parallel axes (1), of a field contours (0) or cells (1).
+    /// records a matrix (0) or parallel axes (1), of a field contours (0), cells (1) or contour lines
+    /// alone (2), of a radar areas (0), lines with points (1) or lines (2).
     pub fn shape(&self) -> usize {
         self.shape
     }
@@ -357,7 +366,8 @@ impl SpecialState {
             return Rc::clone(picture);
         }
         if self.area.iter().all(|side| *side > 0.0) {
-            self.kind().draw(&self.look(&ground.texts), &mut sheet);
+            let detail = self.spec.detail_shown();
+            lens::draw(self.kind(), &self.look(&ground.texts), detail, &mut sheet);
         }
         let picture = Rc::new(sheet.finish());
         self.stale.set(false);

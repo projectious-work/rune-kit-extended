@@ -5,7 +5,7 @@ use super::input::{DragMode, Gesture, Preview};
 use super::layer::Layer;
 use super::marks::{BodyWidth, body_width, push_marks, push_styled};
 use super::overlay;
-use super::primitive::Primitive;
+use super::primitive::{END, MARKER, Primitive};
 use super::project::Projection;
 use super::reach::{Kinds, Reach};
 #[cfg(feature = "charts-core")]
@@ -38,6 +38,7 @@ pub struct PlotState {
     size: [f32; 3],
     pub(super) layers: Vec<Slot>,
     axes: Axes,
+    upright: scene::Upright,
     scene: Scene,
     pointer: Option<[f32; 2]>,
     hover: Option<Hit>,
@@ -61,6 +62,7 @@ impl PlotState {
             size: [0.0, 0.0, 1.0],
             layers: Vec::new(),
             axes: Axes::default(),
+            upright: scene::Upright::default(),
             scene: Scene::default(),
             pointer: None,
             hover: None,
@@ -228,6 +230,13 @@ impl PlotState {
         (self.x, self.y)
     }
 
+    /// Where the upright axis lines stand.
+    #[cfg(feature = "charts-core")]
+    pub(crate) fn set_upright(&mut self, upright: scene::Upright) {
+        self.upright = upright;
+        self.rebuild();
+    }
+
     /// How often each step has run.
     pub fn stats(&self) -> EngineStats {
         self.stats
@@ -326,7 +335,7 @@ impl PlotState {
         let p = self.projection();
         self.stats.scene += 1;
         let layers = &self.layers;
-        self.scene = scene::build(&p, &self.axes, |out| {
+        self.scene = scene::build(&p, &self.axes, self.upright, |out| {
             let mut series = 0;
             for slot in layers {
                 let data = &slot.layer.data;
@@ -337,8 +346,9 @@ impl PlotState {
                 } else {
                     push_marks(data, &slot.selection, slot.body, series, &p, out);
                 }
-                spread::push_over(&slot.layer, &slot.selection, &p, out);
+                spread::push_over(&slot.layer, &slot.selection, series, &p, out);
                 spread::recolor(&slot.layer, series, &mut out[first..]);
+                spread::enlarge(&slot.layer, &mut out[first..]);
                 series += usize::from(data.is_series());
             }
         });
@@ -354,6 +364,11 @@ impl PlotState {
             current: self.current.as_ref(),
             selection: self.selection,
             preview,
+            size: if self.layers.iter().any(|s| s.layer.extras.ends) {
+                END + 1.0
+            } else {
+                MARKER + 1.0
+            },
         };
         self.overlay = overlay::build(&self.projection(), &marks);
     }

@@ -68,6 +68,12 @@ We show our work on **5 September**, from ten to four. Type / for a new block, o
 | Repairs | Ben | 8 |
 | Bicycle course | Chris | 20 |
 
+A station with $s$ seats and $g$ groups in an hour has room for this many guests until four:
+
+$$
+G = \\underbrace{(16 - 10)}_{\\text{hours}} \\cdot g \\cdot s
+$$
+
 > Children only with their parents at the lathe.
 
 ![The plan of the ground floor](plan.png)

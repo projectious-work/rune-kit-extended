@@ -39,7 +39,7 @@ which prevails for them.
 ## Drawing
 
 - **CHT-020** Series SHALL differ by dash pattern or mark in addition to color (`RKA-040`), and the legend SHALL show
-  the same pattern, mark and color.
+  the same pattern, mark and color. Bars SHALL differ by their fill, as `bar_looks` defines, and SHALL carry no mark.
 - **CHT-021** Reference lines and bands SHALL be drawn with the paint role `Annotation`, below the series, with their
   label. The label SHALL stand beside the line or in the band at the first place of `reference_label` where it covers no bar,
   line, point or other label; where there is none it SHALL be left out. The summary SHALL always name the marks and their values.

@@ -1,14 +1,15 @@
 //! From primitives and roles to a Rune shape and colors.
 
-use rune::{Color, LineCap, Shape, StrokeStyle};
+use rune::{Color, LineCap, Shape};
 use rune_kit::Kit;
 
-use crate::model::plot::{MarkerShape, PaintRole, Primitive, StrokePattern};
+use crate::model::plot::{Anchors, MarkerShape, PaintRole, Primitive, StrokePattern, broken, dot};
 use crate::view::tokens::{ChartTokens, PlanningTokens};
 
-/// How much of its opacity an area and the selection keep.
-const AREA_OPACITY: f32 = 0.25;
+/// How much of its opacity the selection and a reference band keep.
 const SELECTION_OPACITY: f32 = 0.2;
+/// How much of the color of the axis the line between two values has: both stand out on it.
+const JOIN_OPACITY: f32 = 0.45;
 const BAND_OPACITY: f32 = 0.2;
 /// How much of its color the open part of a bar has, and that of a summary, which has no edge.
 const OPEN_SHARE: f32 = 0.22;
@@ -33,6 +34,8 @@ pub(super) struct Paints {
     annotation: Color,
     preview: Color,
     whisker: Color,
+    /// How much of its color an area has.
+    share: f32,
     /// Non-working time, summary, milestone, open part, dependency, today, pending, the
     /// planned dates and what is critical.
     plan: [Color; 9],
@@ -60,6 +63,7 @@ impl Paints {
             preview: planning.preview,
             // It lies on bars and on the ground, so it is as strong as text.
             whisker: kit.c.text_base,
+            share: chart.area_share,
             plan: [
                 planning.non_working,
                 planning.summary,
@@ -92,7 +96,7 @@ impl Paints {
             PaintRole::Grid => self.grid,
             PaintRole::Axis => self.axis,
             PaintRole::Series(n) => self.series(n),
-            PaintRole::Area(n) => faded(self.series(n), AREA_OPACITY),
+            PaintRole::Area(n) => faded(self.series(n), self.share),
             PaintRole::Gain => self.gain,
             PaintRole::Loss => self.loss,
             PaintRole::Task => self.task,
@@ -110,17 +114,18 @@ impl Paints {
             PaintRole::Dependency => self.plan[4],
             PaintRole::Today => self.plan[5],
             PaintRole::Pending => self.plan[6],
-            PaintRole::Baseline => self.plan[7],
+            PaintRole::Baseline => self.pale(self.plan[7], SUMMARY_SHARE),
             PaintRole::Critical => self.plan[8],
-            PaintRole::Above => faded(self.gain, AREA_OPACITY),
-            PaintRole::Below => faded(self.loss, AREA_OPACITY),
+            PaintRole::Above => faded(self.gain, self.share),
+            PaintRole::Below => faded(self.loss, self.share),
             PaintRole::Whisker => self.whisker,
+            PaintRole::Join => faded(self.axis, JOIN_OPACITY),
         }
     }
 
     /// The colors as bits: what makes a cached drawing stale besides its primitives. The faded
-    /// colors follow from the others.
-    pub(super) fn bits(&self) -> [[u32; 4]; 25] {
+    /// colors follow from the others and the share of an area.
+    pub(super) fn bits(&self) -> [[u32; 4]; 26] {
         let [s0, s1, s2, s3, s4] = self.series;
         let [p0, p1, p2, p3, p4, p5, p6, p7, p8] = self.plan;
         [
@@ -149,6 +154,7 @@ impl Paints {
             p6,
             p7,
             p8,
+            self.color(PaintRole::Area(0)),
         ]
         .map(|c| [c.r, c.g, c.b, c.a].map(f32::to_bits))
     }
@@ -194,23 +200,28 @@ fn ribbon(shape: Shape, upper: &[[f32; 2]], lower: &[[f32; 2]], color: Color) ->
     shape.triangles(corners, [color])
 }
 
-fn polyline(
+/// A line, where a pattern breaks it as `broken` says: dashes with flat ends, which keep the gaps at
+/// their length, and round dots.
+pub(super) fn line(
     shape: Shape,
     points: &[[f32; 2]],
-    width: f32,
-    pattern: StrokePattern,
+    (width, pattern): (f32, StrokePattern),
+    anchors: Option<Anchors>,
     color: Color,
 ) -> Shape {
-    let dashes: [f32; 2] = match pattern {
-        StrokePattern::Solid => return shape.stroke(points.to_vec(), width, color),
-        StrokePattern::Dashed => [6.0, 4.0],
-        StrokePattern::Dotted => [1.5, 3.0],
-    };
-    // Flat ends keep the gaps at their length.
-    let style = StrokeStyle::new()
-        .with_cap(LineCap::Butt)
-        .with_dash_array(dashes);
-    shape.stroke_styled(points.to_vec(), false, width, style, color)
+    if pattern == StrokePattern::Solid {
+        return shape.stroke(points.to_vec(), width, color);
+    }
+    let marks = broken(points, width, pattern, anchors);
+    marks.into_iter().fold(shape, |shape, mark| match mark[..] {
+        [[x, y]] => {
+            let size = dot(width);
+            let half = size / 2.0;
+            shape.rounded_rect([x - half, y - half, size, size], half, color)
+        }
+        [from, to] => shape.segment(from, to, width, LineCap::Butt, color),
+        _ => shape.stroke_with(mark, false, width, LineCap::Butt, color),
+    })
 }
 
 fn marker(shape: Shape, [x, y]: [f32; 2], size: f32, kind: MarkerShape, color: Color) -> Shape {
@@ -228,8 +239,9 @@ fn marker(shape: Shape, [x, y]: [f32; 2], size: f32, kind: MarkerShape, color: C
     }
 }
 
-/// The shape that draws `primitives` in order.
-pub(super) fn shape(primitives: &[Primitive], paints: &Paints) -> Shape {
+/// The shape that draws `primitives` in order. The patterns of lines are tied to the `anchors` of
+/// their plot; a drawing of its own has none.
+pub(super) fn shape(primitives: &[Primitive], anchors: Option<Anchors>, paints: &Paints) -> Shape {
     primitives.iter().fold(
         Shape::with_capacity(primitives.len()),
         |shape, primitive| match primitive {
@@ -248,7 +260,10 @@ pub(super) fn shape(primitives: &[Primitive], paints: &Paints) -> Shape {
                 width,
                 pattern,
                 role,
-            } => polyline(shape, points, *width, *pattern, paints.color(*role)),
+            } => {
+                let look = (*width, *pattern);
+                line(shape, points, look, anchors, paints.color(*role))
+            }
             Primitive::Segment {
                 from,
                 to,

@@ -27,7 +27,7 @@ const STEPS: [usize; 2] = [18, 40];
 
 const LATE: &str = "Two of the **214** open orders are late [1](#source-1):\n\n\
     | Order | Customer | Days late |\n|---|---|---|\n| 4711 | Weber | 6 |\n| 4802 | Lange | 2 |\n\n\
-    The carrier reports a closed road near Kassel [2](#source-2). See the \
+    That is a share of $\\frac{2}{214} \\approx 0.9\\,\\%$. The carrier reports a closed road near Kassel [2](#source-2). See the \
     [tracking page](https://carrier.example/track?id=4711).";
 
 const MAIL: &str = "I wrote an email to **Weber**, whose order has waited longest [1](#source-1). \

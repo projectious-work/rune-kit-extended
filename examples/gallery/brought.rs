@@ -12,11 +12,13 @@ use super::loading::Brought;
 #[cfg(not(rune_wasm_split))]
 use super::loading::PARTS;
 use super::{
-    Benches, Gallery, Page, Plots, Video, appointments, benches, board, bookings, budget, charts,
-    compare, conversation, delivery, diagrams, docking, editors, entries, exchange, export,
-    file_manager, folio, graphs, inputs, live_demo, logs, maps, network, notices, parts, patterns,
-    phones, pivot, planning, plot_view, printing, ribbon, services, shares, space, special,
-    standard_components, tables, task_list, tours, trends, versions, viewers, workbench, workload,
+    Benches, Gallery, Page, Plots, Video, algorithms, appointments, benches, biology, board,
+    bookings, budget, canvas, charts, chemistry, chess, chords, compare, conversation, delivery,
+    diagrams, docking, drawings, editors, entries, exchange, export, file_manager, folio,
+    formula_input, formulas, graphs, inputs, live_demo, logs, maps, network, notices, parts,
+    patterns, phones, pivot, planning, plot_view, printing, references, ribbon, services, shares,
+    space, special, spreadsheet, standard_components, tables, task_list, tours, trends, versions,
+    viewers, whiteboard, workbench, workload, works,
 };
 
 /// Every part, in the order of `PARTS`.
@@ -30,6 +32,8 @@ pub static ALL: [&Brought; PARTS.len()] = [
     &SYSTEMS,
     &CHARTS,
     &PLANNING,
+    &DRAWINGS,
+    &NOTATION,
     &INTERNALS,
     &RUNE,
 ];
@@ -49,7 +53,7 @@ pub static WORKBENCHES: Brought = Brought {
         g.benches.fill(Benches::new);
         g.workbench = workbench::Workbench::new();
     },
-    page: |g, cx, k, _, _| benches::page(g, k, cx.window_size().0),
+    page: |g, cx, k, _, _| Some(benches::page(g, k, cx.window_size().0)),
     head: |k| Some(benches::commands_button(k)),
     layers: |g, k| {
         let mut layers = export::menus(g);
@@ -68,12 +72,15 @@ pub static FRAME: Brought = Brought {
         g.news.fill(notices::News::new);
         g.counter.fill(tours::Counter::new);
     },
-    page: |g, _, k, page, _| match page {
-        Page::Docking => docking::page(g, k),
-        Page::Ribbon => ribbon::page(g, k),
-        Page::Notifications => notices::notifications(g, k),
-        Page::Activity => notices::activity(g, k),
-        _ => tours::page(g, k),
+    page: |g, _, k, page, _| {
+        Some(match page {
+            Page::Docking => docking::page(g, k),
+            Page::Ribbon => ribbon::page(g, k),
+            Page::Notifications => notices::notifications(g, k),
+            Page::Activity => notices::activity(g, k),
+            Page::Tours => tours::page(g, k),
+            _ => return None,
+        })
     },
     layers: menus,
     ..Brought::NOTHING
@@ -91,9 +98,12 @@ pub static COMPONENTS: Brought = Brought {
         g.parts.fill(parts::Parts::new);
         fill_charts(g);
     },
-    page: |g, cx, k, page, _| match page {
-        Page::Conversation => conversation::page(g, k),
-        _ => phones::page(g, cx, k),
+    page: |g, cx, k, page, _| {
+        Some(match page {
+            Page::Conversation => conversation::page(g, k),
+            Page::Phones => phones::page(g, cx, k),
+            _ => return None,
+        })
     },
     example: |g, k, page, id| {
         let view = match page {
@@ -125,12 +135,15 @@ pub static DATA: Brought = Brought {
         g.totals = pivot::Totals::new();
         g.tables = tables::Tables::new().map(Box::new);
     },
-    page: |g, cx, k, page, _| match page {
-        Page::DataGrid => parts::grid_page(g, k),
-        Page::RemoteGrid => super::remote::page(g, k),
-        Page::Pivot => pivot::page(g, k),
-        Page::TaskList => task_list::page(g, k, cx.window_size().0),
-        _ => budget::page(g, k, cx.window_size().0),
+    page: |g, cx, k, page, _| {
+        Some(match page {
+            Page::DataGrid => parts::grid_page(g, k),
+            Page::RemoteGrid => super::remote::page(g, k),
+            Page::Pivot => pivot::page(g, k),
+            Page::TaskList => task_list::page(g, k, cx.window_size().0),
+            Page::Budget => budget::page(g, k, cx.window_size().0),
+            _ => return None,
+        })
     },
     layers: menus,
     paste: |g, text, tx| match g.page() {
@@ -147,19 +160,26 @@ pub static DOCUMENTS: Brought = Brought {
         g.editors.fill(editors::Editors::new);
         g.diagrams.fill(diagrams::Diagrams::new);
         g.viewers.fill(viewers::Viewers::new);
+        g.sketch.fill(canvas::Sketch::new);
+        g.whiteboard.fill(whiteboard::Whiteboard::new);
         g.file_manager.fill(file_manager::Files::new);
         g.export = export::Exports::new();
         g.printing = printing::Printing::new();
     },
-    page: |g, _, k, page, _| match page {
-        Page::Documents => parts::document_page(g, k),
-        Page::MarkdownEditor | Page::BlockEditor => editors::page(g, k),
-        Page::Comments => editors::comments::page(g, k, &mut Vec::new()),
-        Page::JsonTree => viewers::json_page(g, k),
-        Page::ImageEditing => viewers::editor_page(g, k),
-        Page::FileManager => file_manager::page(g, k),
-        Page::Paged => viewers::offer_page(g, k),
-        _ => printing::page(g, k),
+    page: |g, _, k, page, _| {
+        Some(match page {
+            Page::Documents => parts::document_page(g, k),
+            Page::MarkdownEditor | Page::BlockEditor => editors::page(g, k),
+            Page::Comments => editors::comments::page(g, k, &mut Vec::new()),
+            Page::JsonTree => viewers::json_page(g, k),
+            Page::ImageEditing => viewers::editor_page(g, k),
+            Page::FileManager => file_manager::page(g, k),
+            Page::Paged => viewers::offer_page(g, k),
+            Page::Print => printing::page(g, k),
+            Page::Canvas => canvas::page(g, k),
+            Page::Whiteboard => whiteboard::page(g, k),
+            _ => return None,
+        })
     },
     example: |g, k, page, id| {
         let view = match page {
@@ -190,10 +210,15 @@ pub static SYSTEMS: Brought = Brought {
         g.logs.fill(logs::Logs::new);
         g.services.fill(services::Services::new);
     },
-    page: |g, cx, k, page, _| match page {
-        Page::Logs => logs::page(g, k, narrow(cx)),
-        Page::Services => services::page(g, k, narrow(cx)),
-        _ => graphs::page(g, k, page),
+    page: |g, cx, k, page, _| {
+        Some(match page {
+            Page::Logs => logs::page(g, k, narrow(cx)),
+            Page::Services => services::page(g, k, narrow(cx)),
+            Page::Networks | Page::Hierarchy | Page::Topology | Page::NodeEditor => {
+                graphs::page(g, k, page)
+            }
+            _ => return None,
+        })
     },
     opened: |g, _| {
         let page = g.page();
@@ -215,8 +240,9 @@ pub static CHARTS: Brought = Brought {
         g.maps = maps::Maps::new();
         g.compare = compare::Compare::new().map(Box::new);
         g.trends = trends::Trends::new().map(Box::new);
+        g.spreadsheet = spreadsheet::Spreadsheet::new().map(Box::new);
     },
-    page: |g, _, k, _, _| special::builder(g, k),
+    page: |g, _, k, page, _| (page == Page::ChartBuilder).then(|| special::builder(g, k)),
     example: |g, k, page, id| {
         let view = match page {
             Page::Sparklines => catalog::sparklines(id)?,
@@ -235,6 +261,8 @@ pub static CHARTS: Brought = Brought {
             Page::Maps => catalog::maps(id)?,
             Page::Compare => catalog::compare(id)?,
             Page::Trends => catalog::trends(id)?,
+            Page::Spreadsheet => catalog::spreadsheet(id)?,
+            Page::Pies => catalog::pies(id)?,
             _ => return None,
         };
         Some(view(g, k))
@@ -258,15 +286,20 @@ pub static PLANNING: Brought = Brought {
         g.network = plan.clone().and_then(network::Dependencies::new);
         g.workload = plan.and_then(workload::Workload::new);
     },
-    page: |g, _, k, page, room| match page {
-        Page::Board => board::page(g, k),
-        Page::Network => network::page(g, k),
-        Page::Capacity => workload::page(g, k),
-        Page::Portfolio => folio::page(g, k),
-        Page::Exchange => exchange::page(g, k),
-        Page::Appointments => appointments::page(g, k, room),
-        Page::Bookings => bookings::page(g, k),
-        _ => planning::page(g, k),
+    page: |g, _, k, page, room| {
+        Some(match page {
+            Page::Board => board::page(g, k),
+            Page::Network => network::page(g, k),
+            Page::Capacity => workload::page(g, k),
+            Page::Portfolio => folio::page(g, k),
+            Page::Exchange => exchange::page(g, k),
+            Page::Appointments => appointments::page(g, k, room),
+            Page::Bookings => bookings::page(g, k),
+            Page::Planning | Page::Roadmap | Page::Calendar | Page::Resources => {
+                planning::page(g, k)
+            }
+            _ => return None,
+        })
     },
     opened: |g, _| {
         let page = g.page();
@@ -289,6 +322,73 @@ pub static PLANNING: Brought = Brought {
     ..Brought::NOTHING
 };
 
+/// Drawings that arrange themselves.
+pub static DRAWINGS: Brought = Brought {
+    prepare: |g| g.drawings.fill(drawings::Drawings::default),
+    page: |g, _, k, page, _| {
+        Some(match page {
+            Page::Machines
+            | Page::Syntax
+            | Page::MindMaps
+            | Page::Entities
+            | Page::Circuits
+            | Page::Geometry => drawings::page(g, k, page),
+            _ => return None,
+        })
+    },
+    opened: open_drawing,
+    layers: menus,
+    ..Brought::NOTHING
+};
+
+fn open_drawing(g: &mut Gallery, _: &'static str) {
+    let page = g.page();
+    g.drawings.open(page);
+}
+
+pub static NOTATION: Brought = Brought {
+    prepare: |g| {
+        g.formulas.fill(formulas::Formulas::new);
+        g.algorithms.fill(algorithms::Algorithms::new);
+        g.references.fill(references::Cited::new);
+        g.works.fill(works::Works::new);
+        g.formula_input.fill(formula_input::FormulaInputs::new);
+        g.drawings.fill(drawings::Drawings::default);
+        g.biology = biology::Biology::new();
+        g.chess = chess::Chess::new();
+        g.chemistry = chemistry::Chemistry::new().map(Box::new);
+        g.chords = chords::Chords::new();
+    },
+    page: |g, _, k, page, _| {
+        Some(match page {
+            Page::Bibliography => works::page(g, k),
+            Page::Alignment | Page::Membrane | Page::Phylogeny | Page::Pedigree => {
+                biology::page(g, k, page)
+            }
+            Page::Timing | Page::Proofs | Page::Feynman | Page::Quantum => {
+                drawings::page(g, k, page)
+            }
+            _ => return None,
+        })
+    },
+    example: |g, k, page, id| {
+        let view = match page {
+            Page::FormulaInput => catalog::formula_input(id)?,
+            Page::Formulas => catalog::formulas(id)?,
+            Page::Algorithms => catalog::algorithms(id)?,
+            Page::References => catalog::references(id)?,
+            Page::Chess => catalog::chess(id)?,
+            Page::Chemistry => catalog::chemistry(id)?,
+            Page::Chords => catalog::chords(id)?,
+            _ => return None,
+        };
+        Some(view(g, k))
+    },
+    opened: open_drawing,
+    layers: menus,
+    ..Brought::NOTHING
+};
+
 pub static INTERNALS: Brought = Brought {
     prepare: |g| {
         g.plots.fill(Plots::new);
@@ -296,7 +396,7 @@ pub static INTERNALS: Brought = Brought {
         #[allow(clippy::default_constructed_unit_structs)]
         g.video.fill(Video::default);
     },
-    page: |g, _, k, _, _| plot_view::page(g, k),
+    page: |g, _, k, page, _| (page == Page::Plot).then(|| plot_view::page(g, k)),
     example: |g, k, page, id| {
         let view = match page {
             Page::Overview => catalog::overview(id)?,

@@ -3,7 +3,8 @@
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::sync::Arc;
 
-use super::primitive::{MarkerShape, PaintRole, Primitive, StrokePattern};
+use super::dash::Anchors;
+use super::primitive::{AXIS, MarkerShape, PaintRole, Primitive, StrokePattern};
 use super::project::Projection;
 use super::scale::{SHORT_LABEL, Ticks};
 use super::types::Axis;
@@ -33,6 +34,7 @@ pub struct Scene {
     x_step: f64,
     y_step: f64,
     fingerprint: u64,
+    anchors: Option<Anchors>,
 }
 
 impl Scene {
@@ -66,6 +68,18 @@ impl Scene {
     ))]
     pub(crate) fn shared_primitives(&self) -> Arc<[Primitive]> {
         Arc::clone(&self.primitives)
+    }
+
+    /// Where the patterns of its broken lines are tied to the data.
+    #[cfg(any(
+        feature = "charts-core",
+        feature = "node-editor",
+        feature = "planning",
+        feature = "special-inputs",
+        feature = "viewers"
+    ))]
+    pub(crate) fn anchors(&self) -> Option<Anchors> {
+        self.anchors
     }
 
     /// The tick steps of the x and the y axis.
@@ -129,11 +143,35 @@ fn segment(from: [f32; 2], to: [f32; 2], role: PaintRole) -> Primitive {
     }
 }
 
+/// Where the upright axis lines stand.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) enum Upright {
+    #[default]
+    Left,
+    /// At the right, for values that run from right to left.
+    #[cfg_attr(not(feature = "charts-core"), allow(dead_code))]
+    Right,
+    /// At both edges, for a second value axis.
+    #[cfg_attr(not(feature = "charts-core"), allow(dead_code))]
+    Both,
+}
+
+impl Upright {
+    fn left(self) -> bool {
+        self != Upright::Right
+    }
+
+    fn right(self) -> bool {
+        self != Upright::Left
+    }
+}
+
 /// Builds the scene: ground and grid, then what `layers` appends, then the axis lines. A band
 /// axis has no grid line for its categories.
 pub(super) fn build(
     p: &Projection,
     axes: &Axes,
+    upright: Upright,
     layers: impl FnOnce(&mut Vec<Primitive>),
 ) -> Scene {
     if p.is_empty() {
@@ -159,10 +197,23 @@ pub(super) fn build(
             .map(|&(y, _)| segment([0.0, y], [w, y], PaintRole::Grid)),
     );
     layers(&mut out);
-    out.push(segment([0.0, 0.0], [0.0, h], PaintRole::Axis));
-    out.push(segment([0.0, h], [w, h], PaintRole::Axis));
+    // They stand on the edges, and the plot shows their inner half.
+    let lines = [
+        (upright.left(), [0.0, 0.0], [0.0, h]),
+        (upright.right(), [w, 0.0], [w, h]),
+        (true, [0.0, h], [w, h]),
+    ];
+    for (_, from, to) in lines.into_iter().filter(|l| l.0) {
+        out.push(Primitive::Segment {
+            from,
+            to,
+            width: 2.0 * AXIS,
+            role: PaintRole::Axis,
+        });
+    }
     Scene {
         fingerprint: fingerprint(&out),
+        anchors: p.anchors(),
         primitives: out.into(),
         x_ticks: axes.x.clone(),
         y_ticks: axes.y.clone(),

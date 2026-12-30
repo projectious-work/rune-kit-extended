@@ -2,13 +2,14 @@
 
 use std::rc::Rc;
 
-use rune::{El, LiveRegion, Tx, col, row, text};
+use rune::{El, LiveRegion, ScrollSpec, Tx, col, row, text};
 use rune_kit::{Kit, Select, SelectAppearance};
 
 use super::choices::{ALL, Choice, gap_text};
 use super::state::{BuilderEvent, BuilderState, Shown};
 use crate::view::charts::{
-    CalendarHeatmap, ChartView, DonutChart, SlopeChart, SpecialChart, StatisticalChart,
+    CalendarHeatmap, ChartView, DonutChart, FinancialChart, HierarchyChart, SlopeChart,
+    SpecialChart, StatisticalChart,
 };
 use crate::view::messages::{SpecialMessages, fill};
 use crate::view::tokens::{caption, measures};
@@ -16,11 +17,15 @@ use crate::view::tokens::{caption, measures};
 /// From this width on the choices stand beside the chart, in a column of this width.
 const BESIDE: f32 = 600.0;
 const COLUMN: f32 = 200.0;
+/// The room of one choice in it, rather more than less.
+const CHOICE: f32 = 76.0;
 /// The least width of a choice above the chart.
 const LEAST: f32 = 150.0;
 /// The least height of the chart below the choices.
 const CHART: f32 = 240.0;
 
+/// Draws a chart of the host.
+type Draw<S> = Rc<dyn Fn(&S, &Kit) -> El>;
 type Handler<S> = Rc<dyn Fn(&mut S, BuilderEvent, &mut Tx)>;
 
 /// Lets the user build a chart from the columns of the host's [`BuilderState`]: the kind, the column for
@@ -61,6 +66,7 @@ pub struct ChartBuilder<S> {
     get: fn(&S) -> &BuilderState,
     get_mut: fn(&mut S) -> &mut BuilderState,
     emit: Option<Handler<S>>,
+    map: Option<Draw<S>>,
 }
 
 impl<S: 'static> ChartBuilder<S> {
@@ -73,12 +79,20 @@ impl<S: 'static> ChartBuilder<S> {
             get,
             get_mut,
             emit: None,
+            map: None,
         }
     }
 
     /// Reports each choice.
     pub fn on_event(mut self, f: impl Fn(&mut S, BuilderEvent, &mut Tx) + 'static) -> Self {
         self.emit = Some(Rc::new(f));
+        self
+    }
+
+    /// Draws the map for a builder that offers one ([`BuilderState::with_maps`]), such as a `MapView`
+    /// of a state that the host renews when the recipe changes.
+    pub fn map(mut self, f: impl Fn(&S, &Kit) -> El + 'static) -> Self {
+        self.map = Some(Rc::new(f));
         self
     }
 
@@ -109,10 +123,7 @@ impl<S: 'static> ChartBuilder<S> {
         let texts = kit.ext::<SpecialMessages>();
         let space = measures(kit).space;
         let chart = state.recipe().chart;
-        let shown = ALL
-            .iter()
-            .enumerate()
-            .filter(|(_, c)| c.applies(chart, state.ends()));
+        let shown = ALL.iter().enumerate().filter(|(_, c)| c.applies(state));
         let shown: Vec<El> = shown
             .map(|(at, &choice)| {
                 let name = choice.name(chart, &texts).to_owned();
@@ -132,7 +143,17 @@ impl<S: 'static> ChartBuilder<S> {
             })
             .collect();
         let place = if wide {
-            col().w(COLUMN).shrink()
+            let column = col().w(COLUMN).self_stretch().min_h(0.0);
+            // Kinds with many columns can have more choices than the chart is high.
+            if state.size[1] > 0.0 && shown.len() as f32 * CHOICE > state.size[1] {
+                // Room for the ring around the choice that has the keyboard.
+                column
+                    .padding(space.control)
+                    .scroll(ScrollSpec::default())
+                    .scroll_edge_fade(space.group)
+            } else {
+                column
+            }
         } else {
             row().self_stretch().flex_wrap()
         };
@@ -154,8 +175,8 @@ impl<S: 'static> ChartBuilder<S> {
     ) -> Select {
         let texts = kit.ext::<SpecialMessages>();
         let (get_mut, emit) = (self.get_mut, self.emit.clone());
-        let options = choice.options(state.recipe().chart, state.table(), state.ends(), &texts);
-        let current = choice.current(state.recipe(), state.ends());
+        let options = choice.options(state, &texts);
+        let current = choice.current(state);
         let key = format!("{}/{}", state.key, choice.part());
         let words = texts.into_owned();
         Select::options(key, &options)
@@ -168,7 +189,7 @@ impl<S: 'static> ChartBuilder<S> {
             .open_state(&state.open[at], move |s: &mut S| &mut get_mut(s).open[at])
             .on_choose(move |s: &mut S, option: &str, tx: &mut Tx| {
                 let state = get_mut(s);
-                let Some(recipe) = choice.chosen(option, state.recipe(), state.table()) else {
+                let Some(recipe) = choice.chosen(option, state) else {
                     return;
                 };
                 if recipe == *state.recipe() {
@@ -226,6 +247,20 @@ impl<S: 'static> ChartBuilder<S> {
                 Rc::new(move |s: &mut S| &mut get_mut(s).charts.slope),
             )
             .build(s, kit),
+            Shown::Prices => FinancialChart::found(
+                Rc::new(move |s: &S| &get(s).charts.prices),
+                Rc::new(move |s: &mut S| &mut get_mut(s).charts.prices),
+            )
+            .build(s, kit),
+            Shown::Hierarchy => HierarchyChart::found(
+                Rc::new(move |s: &S| &get(s).charts.hierarchy),
+                Rc::new(move |s: &mut S| &mut get_mut(s).charts.hierarchy),
+            )
+            .build(s, kit),
+            Shown::Map => match &self.map {
+                Some(map) => map(s, kit),
+                None => col(),
+            },
             Shown::Gap(gap) => col()
                 .grow(1.0)
                 .self_stretch()

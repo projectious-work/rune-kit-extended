@@ -28,9 +28,38 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Special charts (`SpecialChart`, feature `charts-special`): gauge, bullet, funnel, radar, violin, ridgeline, swarm,
   Marimekko, horizon, scatter matrix, parallel axes, contour, spectrogram, hexagon, polar, ternary and Smith charts.
   With `ChartBuilder` users put a chart together from the columns of a table.
+- Every flat chart kind of a spreadsheet, also in the chart builder: bars to the left, two axes, stacked and smooth
+  lines, curved trends, pies, rings, and prices without an opening.
 - `Dumbbells` compares two values of each row on one line, such as the median and a percentile; `Events` shows when things
   happened; `Xy` draws points, lines and functions on axes that move and zoom, `Formula` reads a typed function, and
   `Flow` shows directions as arrows and streamlines (`charts-special`).
+- `Tally` draws a ring with one segment for each counted thing. An `Xy` chart shows a part of itself larger (`Detail`), has a
+  magnifier that moves with the pointer, and colors a line by a value (`Shade`).
+- Mathematical formulas in the notation of TeX, alone or inside a sentence, read aloud in English and German, with export
+  (feature `math`). Users write them in TeX with a preview, marked mistakes and buttons for signs, also in the
+  Markdown and the block editor.
+- Documents, the block editor, the AI conversation and the print view set formulas in the notation of TeX (feature `math`).
+- Documents, the block editor and the print view number theorems, proofs, formulas, figures, tables and sections, and
+  references to them follow (`ReferenceRules`).
+- Songs with chords from ChordPro that move to another key, pictures of fingerings and tablature (feature `chords`).
+- Free canvas (feature `canvas`): draw shapes, arrows, texts and frames on a ground without edges, with tables, boards, time
+  lines, templates, presentations and Excalidraw files. Teams work with sticky
+  notes, cards, mind maps, search, sorting, comments and planning poker.
+- Drawings as in textbooks (feature `drawings`): automata that read a word, and Petri nets that fire; geometric figures with
+  computed angles and lengths, textbook axes and set diagrams; circuits with IEC or US signs, and logic diagrams that compute
+  their values; entity diagrams in two notations, and process chains with branches; timing diagrams and the bit fields of
+  registers and packets, also from WaveJSON; syntax diagrams from EBNF text or from rules; commutative diagrams and proof
+  trees with formulas; mind maps around a concept in the middle; Feynman diagrams; and quantum circuits with controls and
+  measurements. Most of them arrange themselves.
+- Algorithms in pseudocode with formulas, from the notation of `algpseudocode` or from steps, with a line to mark (feature
+  `algorithms`).
+- Citations and a list of works: `CitedView` reads BibTeX and leads from a citation to its work and back (feature
+  `bibliography`).
+- Chemistry (feature `chemistry`): formulas and reactions from mhchem, structures from SMILES or chemfig, and reaction schemes.
+- Chess (feature `chess`): diagrams, a board to play on, and games with comments and side lines, read and written as FEN and
+  PGN.
+- Biology (feature `biology`): sequence alignments with consensus and logo, membrane proteins with helical wheels, trees of
+  descent, angular and round, and pedigrees.
 - Offline maps (feature `maps`): countries or own regions from GeoJSON with values, places and connections.
   They stay fluent while they are moved, because small shapes are drawn with less detail.
 - Graphs (feature `node-editor`): networks of up to 10,000 nodes that arrange themselves in five ways, hierarchies
@@ -123,8 +152,23 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- Pivot tables: fields float with the pointer to a visible place, a menu takes the place of the arrows, every function
+  can be chosen by name and stands below the name of a value, and the list of fields can be folded away. Tabs of the
+  docking and files show their name while they are dragged.
+- The neutral look has larger headings and more room in panels and around pages; `Design::look` gives any `Kit` the whole
+  look in one call. `docs/specs/design-layer/v5/CHANGES.md` says how to keep the old sizes.
 - Tables and pivots write values for people: Yes and No, numbers with groups and days with the name of their month.
   Totals and titles of groups are lighter, and a row that could not be loaded says so once.
+- Lines, points, axes and arrows of all charts, networks and plans are stronger and share their widths. Dashed lines keep
+  their pattern while a chart is moved, labels have no boxes, and bars of several series differ by their fill. The cumulative
+  flow draws straight lines from day to day. Connected points and slope charts have strong lines, and all numbers of a heatmap
+  have one readable color.
+- Data lines are 2.25 points wide, and axes are as strong as text. `ChartTokens` has a width for every line of a drawing, and
+  `ArrowTip` the size of an arrow head.
+- The columns of a data grid share its width until the user changes one, and those of a board fit into it where they can.
+- In a color theme, cards, tables and fields stand out from the window: `c.page` is no longer the background of the theme,
+  `c.bg_base` is.
+- The dates first planned are gray bars behind the tasks of a plan, with a legend.
 - The plan is calmer: open work is pale inside its edge, finished work has the full color, summary bars are thin and gray,
   and lines to later tasks have at most one bend.
 - A card on a board floats at the pointer while it is dragged, and the column below shows where it goes.

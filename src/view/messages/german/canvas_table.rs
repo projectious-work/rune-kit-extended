@@ -1,0 +1,48 @@
+//! The German texts of [`CanvasTableMessages`].
+
+use crate::view::messages::CanvasTableMessages;
+
+german_texts! {
+    CanvasTableMessages {
+        bar: "Tabellenwerkzeuge",
+        cell: "{text}, Zeile {row}, Spalte {column}",
+        empty: "Leer",
+        write: "Text der Zelle",
+        help: "Die Pfeiltasten gehen von Zelle zu Zelle, die Eingabetaste schreibt, Tab geht weiter, Escape verlässt die Tabelle.",
+        full: "Dafür ist in der Tabelle kein Platz.",
+        row_before: "Zeile darüber einfügen",
+        row_after: "Zeile darunter einfügen",
+        column_before: "Spalte links einfügen",
+        column_after: "Spalte rechts einfügen",
+        remove_row: "Zeilen löschen",
+        remove_column: "Spalten löschen",
+        row_up: "Zeilen nach oben",
+        row_down: "Zeilen nach unten",
+        column_left: "Spalten nach links",
+        column_right: "Spalten nach rechts",
+        higher: "Zeilen höher",
+        lower: "Zeilen niedriger",
+        wider: "Spalten breiter",
+        narrower: "Spalten schmaler",
+        head_row: "Kopfzeile",
+        head_column: "Kopfspalte",
+        merge: "Zellen verbinden",
+        split: "Zellen trennen",
+        bold: "Fett",
+        left: "Linksbündig",
+        center: "Zentriert",
+        right: "Rechtsbündig",
+        fill: "Zellfarbe",
+        no_fill: "Keine Farbe",
+        more: "Weitere Tabellenwerkzeuge",
+        ink: "Textfarbe",
+        gray: "Grau",
+        red: "Rot",
+        orange: "Orange",
+        yellow: "Gelb",
+        green: "Grün",
+        teal: "Petrol",
+        blue: "Blau",
+        violet: "Violett",
+    }
+}

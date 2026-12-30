@@ -164,6 +164,38 @@ fn letters(document: &BlockDocument) -> Vec<Vec<(char, Vec<String>)>> {
     out
 }
 
+/// Whether a text holds a formula, in which no other style stands.
+#[cfg(feature = "math")]
+fn has_formulas(document: &BlockDocument) -> bool {
+    document.blocks().iter().any(|block| {
+        let cells = match &block.kind {
+            BlockKind::Table(t) => {
+                let places = (0..t.rows()).flat_map(|r| (0..t.columns()).map(move |c| (r, c)));
+                places.filter_map(|(r, c)| t.cell(r, c)).collect()
+            }
+            _ => vec![&block.text],
+        };
+        cells.iter().any(|text| !text.formulas().is_empty())
+    })
+}
+
+#[cfg(not(feature = "math"))]
+fn has_formulas(_: &BlockDocument) -> bool {
+    false
+}
+
+/// With formulas a backslash before a dollar sign says that it is one, and goes if nothing else
+/// needs it; `formula_blocks.rs` looks at those.
+fn without_signs(mut letters: Vec<Vec<(char, Vec<String>)>>) -> Vec<Vec<(char, Vec<String>)>> {
+    if cfg!(feature = "math") {
+        for text in &mut letters {
+            text.retain(|(c, _)| *c != '\\');
+        }
+        letters.retain(|text| !text.is_empty());
+    }
+    letters
+}
+
 #[test]
 fn a_document_that_was_read_is_written_and_read_the_same() {
     let mut dice = Dice(0x5eed_1234_9876_4321);
@@ -181,10 +213,10 @@ fn a_document_that_was_read_is_written_and_read_the_same() {
         );
         assert!(!once.simplified, "round {round}\n{first}");
         // Every letter keeps its style. The text `]:` may lose the look of code in a link.
-        if !first.contains("]:") {
+        if !first.contains("]:") && !first.contains("&#93;:") && !has_formulas(&start) {
             assert_eq!(
-                letters(&start),
-                letters(&once.document),
+                without_signs(letters(&start)),
+                without_signs(letters(&once.document)),
                 "round {round}\n{first}"
             );
         }

@@ -2,9 +2,9 @@
 
 use super::cut::cut;
 use super::layer::{CandleLook, Data};
-use super::primitive::{MarkerShape, PaintRole, Primitive, StrokePattern};
+use super::primitive::{AXIS, LINE, MARKER, MarkerShape, PaintRole, Primitive, StrokePattern};
 use super::project::Projection;
-use super::select::Selection;
+use super::select::{Selection, to_anchors};
 use super::spread;
 use super::types::{Along, Candle, Sample, Span};
 
@@ -151,17 +151,20 @@ fn push_run(
     if let &[only] = run {
         out.extend(point(&samples[only], p).map(|at| Primitive::Marker {
             at,
-            size: 3.0,
+            size: 2.0 * LINE,
             shape,
             role,
         }));
         return;
     }
-    let exact: Vec<[f64; 2]> = run
-        .iter()
-        .filter_map(|&i| p.shown(&samples[i]).map(|y| p.exact(samples[i].x, y)))
-        .collect();
-    let points = cut(&exact, p.width, p.height);
+    let drawn = |run: &[usize]| {
+        let exact: Vec<[f64; 2]> = run
+            .iter()
+            .filter_map(|&i| p.shown(&samples[i]).map(|y| p.exact(samples[i].x, y)))
+            .collect();
+        cut(&exact, p.width, p.height)
+    };
+    let points = drawn(run);
     if points.len() > 1 {
         if let Some(base) = base {
             out.push(Primitive::Area {
@@ -170,9 +173,14 @@ fn push_run(
                 role: PaintRole::Area((n % 256) as u8),
             });
         }
+        let points = if pattern == StrokePattern::Solid {
+            points
+        } else {
+            drawn(&to_anchors(samples, run, p))
+        };
         out.push(Primitive::Polyline {
             points,
-            width: 1.5,
+            width: LINE,
             pattern,
             role,
         });
@@ -189,7 +197,7 @@ fn push_candle(c: &Candle, reach: f64, p: &Projection, out: &mut Vec<Primitive>)
     out.push(Primitive::Segment {
         from: [x, p.py(c.high)],
         to: [x, p.py(c.low)],
-        width: 1.0,
+        width: AXIS,
         role,
     });
     out.push(Primitive::Rect {
@@ -215,10 +223,11 @@ fn line(from: [f32; 2], to: [f32; 2], width: f32, role: PaintRole) -> Primitive 
 /// so that the inside stays empty.
 fn push_look(c: &Candle, look: CandleLook, reach: f64, p: &Projection, out: &mut Vec<Primitive>) {
     let rising = c.close >= c.open;
-    let role = if rising {
-        PaintRole::Gain
-    } else {
-        PaintRole::Loss
+    let role = match look {
+        CandleLook::Closes => PaintRole::Summary,
+        CandleLook::Plain => PaintRole::Axis,
+        _ if rising => PaintRole::Gain,
+        _ => PaintRole::Loss,
     };
     let x = p.px(c.t_ms as f64);
     let (high, low) = (p.py(c.high), p.py(c.low));
@@ -232,24 +241,26 @@ fn push_look(c: &Candle, look: CandleLook, reach: f64, p: &Projection, out: &mut
         tall = LEAST_HOLLOW;
     }
     let body = [left, top, wide, tall];
-    if look == CandleLook::Ohlc {
+    if matches!(look, CandleLook::Ohlc | CandleLook::Closes) {
         let stroke = (wide / 4.0).clamp(1.0, 2.0);
         let (open, close) = (p.py(c.open), p.py(c.close));
         out.push(line([x, high], [x, low], stroke, role));
-        out.push(line([left, open], [x, open], stroke, role));
+        if look == CandleLook::Ohlc {
+            out.push(line([left, open], [x, open], stroke, role));
+        }
         out.push(line([x, close], [left + wide, close], stroke, role));
         return;
     }
     if !(hollow && tall >= LEAST_HOLLOW) {
-        out.push(line([x, high], [x, low], 1.0, role));
+        out.push(line([x, high], [x, low], AXIS, role));
         out.push(Primitive::Rect { rect: body, role });
         return;
     }
     if high < top {
-        out.push(line([x, high], [x, top], 1.0, role));
+        out.push(line([x, high], [x, top], AXIS, role));
     }
     if low > top + tall {
-        out.push(line([x, top + tall], [x, low], 1.0, role));
+        out.push(line([x, top + tall], [x, low], AXIS, role));
     }
     out.push(Primitive::Rect { rect: body, role });
     out.push(Primitive::Rect {
@@ -307,7 +318,7 @@ fn push_reference(along: Along, from: f64, to: f64, p: &Projection, out: &mut Ve
             out.push(Primitive::Segment {
                 from,
                 to,
-                width: 1.0,
+                width: AXIS,
                 role,
             });
         }
@@ -367,7 +378,7 @@ pub(super) fn push_marks(
             Data::Scatter(samples) => {
                 out.extend(point(&samples[i], p).map(|at| Primitive::Marker {
                     at,
-                    size: 6.0,
+                    size: MARKER,
                     shape,
                     role,
                 }));

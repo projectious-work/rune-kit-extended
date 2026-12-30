@@ -8,7 +8,7 @@ use rune_kit::{
 
 use super::link::Link;
 use super::overview::still;
-use super::parts::start_of_plot;
+use super::parts::start_beside;
 use super::state::{ChartEvent, ChartNote, ChartState, NOTE_CHARS};
 use crate::view::messages::{ChartMessages, fill};
 use crate::view::render::measure;
@@ -51,10 +51,10 @@ fn sign(kit: &Kit, number: usize) -> El {
 }
 
 /// The numbers of the notes, each above its value.
-pub(super) fn signs(state: &ChartState, kit: &Kit) -> Vec<El> {
+pub(super) fn signs(state: &ChartState, kit: &Kit, right: f32) -> Vec<El> {
     let layout = measures(kit);
     let (width, _) = state.plot().scene().size();
-    let [left, above] = start_of_plot(kit, state.plot_box[0], width);
+    let [left, above] = start_beside(kit, state.plot_box[0], width, right);
     let size = measure(kit, "0").1.ceil();
     let mut seen: Vec<[f32; 2]> = Vec::new();
     let all = state.notes().iter().zip(1..).filter_map(|(note, number)| {

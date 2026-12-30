@@ -20,8 +20,9 @@ use super::{Gallery, Page};
 pub struct Brought {
     /// Makes the state of its pages.
     pub prepare: fn(&mut Gallery),
-    /// A page that fills the window; the number is the width beside the navigation.
-    pub page: fn(&Gallery, &mut Cx<Gallery>, &Kit, Page, f32) -> El,
+    /// A page that fills the window; the number is the width beside the navigation. `None` where the
+    /// part does not know the page, which `tests/gallery_loading.rs` finds.
+    pub page: fn(&Gallery, &mut Cx<Gallery>, &Kit, Page, f32) -> Option<El>,
     /// An example of one of its pages.
     pub example: fn(&Gallery, &Kit, Page, &str) -> Option<El>,
     /// Another page or example is open.
@@ -46,7 +47,7 @@ impl Brought {
     /// A part that brings nothing.
     pub const NOTHING: Brought = Brought {
         prepare: |_| {},
-        page: |_, _, _, _, _| rune::el(),
+        page: |_, _, _, _, _| None,
         example: |_, _, _, _| None,
         opened: |_, _| {},
         head: |_| None,
@@ -60,7 +61,7 @@ impl Brought {
 }
 
 /// The names of the parts; those of `rune-kit-extended` are the groups of the navigation.
-pub const PARTS: [&str; 10] = [
+pub const PARTS: [&str; 12] = [
     "workbenches",
     "frame",
     "components",
@@ -69,6 +70,8 @@ pub const PARTS: [&str; 10] = [
     "systems",
     "charts",
     "planning",
+    "drawings",
+    "notation",
     "internals",
     "rune",
 ];
@@ -247,6 +250,8 @@ mod split {
         load_systems "systems" SYSTEMS,
         load_charts "charts" CHARTS,
         load_planning "planning" PLANNING,
+        load_drawings "drawings" DRAWINGS,
+        load_notation "notation" NOTATION,
         load_internals "internals" INTERNALS,
         load_rune "rune" RUNE,
     }

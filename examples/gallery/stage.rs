@@ -371,10 +371,9 @@ fn head(state: &Gallery, k: &Kit, page: Page) -> El {
 
 /// The component of a page that fills the window.
 fn whole(state: &Gallery, cx: &mut Cx<Gallery>, k: &Kit, page: Page, room: f32) -> El {
-    match state.loading.of(page) {
-        Some(part) => (part.page)(state, cx, k, page, room),
-        None => waiting(state, k, page),
-    }
+    let part = state.loading.of(page);
+    part.and_then(|part| (part.page)(state, cx, k, page, room))
+        .unwrap_or_else(|| waiting(state, k, page))
 }
 
 /// What stands in the place of a page whose part is not there yet.

@@ -5,19 +5,25 @@
 #![cfg_attr(test, allow(dead_code, unused_imports))]
 
 mod access;
+mod algorithms;
 mod appointments;
 mod approval;
 mod bench_analytics;
 mod bench_project;
 mod bench_report;
 mod benches;
+mod biology;
 mod board;
 mod bookings;
 mod brought;
 mod browser;
 mod budget;
+mod canvas;
 pub mod catalog;
 mod charts;
+mod chemistry;
+mod chess;
+mod chords;
 mod compare;
 mod conversation;
 mod data;
@@ -25,6 +31,7 @@ mod dates;
 mod delivery;
 mod diagrams;
 mod docking;
+mod drawings;
 mod editors;
 mod entries;
 mod exchange;
@@ -32,6 +39,8 @@ mod export;
 mod file_manager;
 mod files;
 mod folio;
+mod formula_input;
+mod formulas;
 mod graphs;
 mod inputs;
 mod inspector;
@@ -59,6 +68,7 @@ mod plot_view;
 mod plots;
 mod printing;
 mod recording;
+mod references;
 mod remote;
 mod ribbon;
 mod services;
@@ -67,6 +77,7 @@ mod shell;
 mod signs;
 mod space;
 mod special;
+mod spreadsheet;
 mod stage;
 mod standard;
 #[path = "../standard_components/mod.rs"]
@@ -83,9 +94,12 @@ mod video_view;
 mod viewers;
 #[cfg(target_arch = "wasm32")]
 mod web;
+mod whiteboard;
 mod workbench;
 mod workload;
+mod works;
 
+use rune_kit_extended::view::canvas::CanvasState;
 use rune_kit_extended::view::export::ExportState;
 use std::cell::{Cell, RefCell};
 use std::time::Duration;
@@ -185,6 +199,8 @@ pub struct Gallery {
     versions: Later<versions::Versions>,
     editors: Later<editors::Editors>,
     viewers: Later<viewers::Viewers>,
+    sketch: Later<canvas::Sketch>,
+    whiteboard: Later<whiteboard::Whiteboard>,
     file_manager: Later<file_manager::Files>,
     charts: Option<Box<charts::Charts>>,
     /// The samples of the sparklines, with what was read from them.
@@ -194,6 +210,7 @@ pub struct Gallery {
     board: Later<board::Sprint>,
     talk: Later<conversation::Talk>,
     logs: Later<logs::Logs>,
+    works: Later<works::Works>,
     services: Later<services::Services>,
     diary: Later<appointments::Diary>,
     rooms: Later<bookings::Rooms>,
@@ -207,17 +224,27 @@ pub struct Gallery {
     // On the heap: the state of so many charts is large for the stack.
     special: Option<Box<special::Special>>,
     maps: Option<maps::Maps>,
+    formulas: Later<formulas::Formulas>,
+    algorithms: Later<algorithms::Algorithms>,
+    references: Later<references::Cited>,
+    chess: Option<chess::Chess>,
+    chemistry: Option<Box<chemistry::Chemistry>>,
+    chords: Option<chords::Chords>,
     compare: Option<Box<compare::Compare>>,
+    spreadsheet: Option<Box<spreadsheet::Spreadsheet>>,
     trends: Option<Box<trends::Trends>>,
     inputs: Later<inputs::Inputs>,
     entries: Later<entries::Entries>,
     diagrams: Later<diagrams::Diagrams>,
     graphs: Later<graphs::Graphs>,
+    drawings: Later<drawings::Drawings>,
     docking: Option<docking::Desk>,
     news: Later<notices::News>,
     counter: Later<tours::Counter>,
     editor: Later<ribbon::Desk>,
     planning: Later<planning::Planning>,
+    biology: Option<biology::Biology>,
+    formula_input: Later<formula_input::FormulaInputs>,
     export: Option<export::Exports>,
     exports: ExportState,
     printing: Option<printing::Printing>,
@@ -307,6 +334,19 @@ impl Gallery {
             maps: None,
             compare: None,
             trends: None,
+            sketch: Later::default(),
+            whiteboard: Later::default(),
+            works: Later::default(),
+            formulas: Later::default(),
+            algorithms: Later::default(),
+            references: Later::default(),
+            drawings: Later::default(),
+            formula_input: Later::default(),
+            chess: None,
+            chemistry: None,
+            chords: None,
+            spreadsheet: None,
+            biology: None,
             inputs: Later::default(),
             entries: Later::default(),
             diagrams: Later::default(),
@@ -365,6 +405,18 @@ impl Gallery {
     /// The selected page.
     pub fn page(&self) -> Page {
         self.page
+    }
+
+    /// The canvas of its page.
+    #[allow(dead_code)] // Used by the tests.
+    pub fn canvas_mut(&mut self) -> &mut CanvasState {
+        self.sketch.state_mut()
+    }
+
+    /// The canvas of the page `whiteboard`.
+    #[allow(dead_code)] // Used by the tests.
+    pub fn whiteboard_mut(&mut self) -> &mut CanvasState {
+        self.whiteboard.state_mut()
     }
 
     /// Shows a page.

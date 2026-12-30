@@ -39,6 +39,10 @@ pub enum XyMark {
     Line,
     /// The line with its signs.
     Both,
+    /// The line without corners: it bends at the points.
+    Smooth,
+    /// The line without corners, with its signs.
+    SmoothBoth,
     /// Each value holds until the next point.
     Steps,
     /// A line from zero to each point.
@@ -66,6 +70,94 @@ enum Source {
     Course(Rule, [f64; 2]),
 }
 
+/// What the color along a line stands for.
+#[derive(Clone, Debug)]
+enum Meaning {
+    /// The height.
+    Height,
+    /// A value of each point.
+    Values(Arc<[Option<f64>]>),
+    /// A value of each place.
+    Rule(PlaceValue),
+}
+
+/// A value for each place.
+#[derive(Clone)]
+struct PlaceValue(Arc<dyn Fn([f64; 2]) -> f64 + Send + Sync>);
+
+impl fmt::Debug for PlaceValue {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("Field")
+    }
+}
+
+/// What the color along a line stands for, such as the speed along a way.
+#[derive(Clone, Debug)]
+pub struct Shade {
+    title: String,
+    unit: String,
+    source: Meaning,
+}
+
+impl Shade {
+    fn of(title: impl Into<String>, unit: impl Into<String>, source: Meaning) -> Shade {
+        Shade {
+            title: title.into(),
+            unit: unit.into(),
+            source,
+        }
+    }
+
+    /// The height of the line itself.
+    pub fn height() -> Shade {
+        Shade::of("", "", Meaning::Height)
+    }
+
+    /// One value for each point, in the order of the points. Between two points the color goes from
+    /// one to the other; beside a missing value the line has the color of a line without one.
+    pub fn values(
+        title: impl Into<String>,
+        unit: impl Into<String>,
+        values: impl Into<Arc<[Option<f64>]>>,
+    ) -> Shade {
+        Shade::of(title, unit, Meaning::Values(values.into()))
+    }
+
+    /// A value for each place `[x, y]`, such as the slope of a function there.
+    pub fn rule(
+        title: impl Into<String>,
+        unit: impl Into<String>,
+        f: impl Fn([f64; 2]) -> f64 + Send + Sync + 'static,
+    ) -> Shade {
+        Shade::of(title, unit, Meaning::Rule(PlaceValue(Arc::new(f))))
+    }
+
+    /// The name of the value; empty for the height.
+    pub fn title(&self) -> &str {
+        &self.title
+    }
+
+    /// What stands after the value.
+    pub fn unit(&self) -> &str {
+        &self.unit
+    }
+
+    /// Whether the color says the same as the height.
+    pub fn is_height(&self) -> bool {
+        matches!(self.source, Meaning::Height)
+    }
+
+    /// The value of the point `at` or, without a list of values, of this place.
+    pub fn at(&self, at: usize, place: [f64; 2]) -> Option<f64> {
+        let value = match &self.source {
+            Meaning::Height => place[1],
+            Meaning::Values(values) => values.get(at).copied().flatten()?,
+            Meaning::Rule(rule) => (rule.0)(place),
+        };
+        Some(value).filter(|v| v.is_finite())
+    }
+}
+
 /// Points, a function or a course under one name.
 #[derive(Clone, Debug)]
 pub struct XySeries {
@@ -77,6 +169,7 @@ pub struct XySeries {
     source: Source,
     within: Option<[f64; 2]>,
     filled: Option<[f64; 2]>,
+    shade: Option<Shade>,
 }
 
 impl XySeries {
@@ -88,6 +181,7 @@ impl XySeries {
             source,
             within: None,
             filled: None,
+            shade: None,
         }
     }
 
@@ -170,6 +264,18 @@ impl XySeries {
         self
     }
 
+    /// Gives the line, or the signs of single points, a color that stands for a value.
+    #[must_use]
+    pub fn shaded(mut self, shade: Shade) -> XySeries {
+        self.shade = Some(shade);
+        self
+    }
+
+    /// What the color along the line stands for.
+    pub fn shade(&self) -> Option<&Shade> {
+        self.shade.as_ref()
+    }
+
     /// How points are drawn.
     pub fn drawn_as(&self) -> XyMark {
         self.mark
@@ -228,6 +334,12 @@ impl XySeries {
         }
         if let Source::Course(_, [from, to]) = &self.source {
             range(*from, *to)?;
+        }
+        if let Some(Meaning::Values(values)) = self.shade.as_ref().map(|s| &s.source) {
+            let fits = matches!(&self.source, Source::Points(p) if p.len() == values.len());
+            if !fits {
+                return Err(ModelError::InvalidDomain);
+            }
         }
         for [from, to] in [self.within, self.filled].into_iter().flatten() {
             range(from, to)?;
@@ -328,6 +440,8 @@ pub struct Xy {
     home: [[f64; 2]; 2],
     /// What the table lists of each series.
     listed: Vec<Listed>,
+    /// The ends of the scale of colors, where a series has one.
+    scale: Option<[f64; 2]>,
 }
 
 impl Xy {
@@ -338,8 +452,9 @@ impl Xy {
     ///
     /// [`ModelError::NonFinite`] for an `x`, by its position in its series,
     /// [`ModelError::DuplicateId`], [`ModelError::LimitExceeded`], and
-    /// [`ModelError::InvalidDomain`] for values too far apart, ends without room between them, and
-    /// an area or ends of a series that is no function.
+    /// [`ModelError::InvalidDomain`] for values too far apart, ends without room between them, an
+    /// area or ends of a series that is no function, a second series with a [`Shade`], and a
+    /// [`Shade`] with another number of values than its series has points.
     pub fn new(series: Vec<XySeries>) -> Result<Xy, ModelError> {
         limit(series.len(), PARTS, "special.parts")?;
         let count = series.iter().fold(0_usize, |sum, s| match &s.source {
@@ -349,6 +464,10 @@ impl Xy {
         limit(count, VALUES, "special.values")?;
         unique(series.iter().map(|s| &s.id))?;
         series.iter().try_for_each(XySeries::check)?;
+        // Two scales of colors in one picture would need two legends, and could not be told apart.
+        if series.iter().filter(|s| s.shade.is_some()).count() > 1 {
+            return Err(ModelError::InvalidDomain);
+        }
         Xy {
             series,
             x: XyAxis::default(),
@@ -357,6 +476,7 @@ impl Xy {
             equal: false,
             home: [HOME; 2],
             listed: Vec::new(),
+            scale: None,
         }
         .settled()
     }
@@ -400,7 +520,41 @@ impl Xy {
         let [home, _] = self.home;
         let places = self.places(home);
         self.listed = self.series.iter().map(|s| listed(s, &places)).collect();
+        self.scale = self.colored();
         Ok(self)
+    }
+
+    /// The ends of the scale of colors: the least and the largest value of the line where it is
+    /// shown at first.
+    fn colored(&self) -> Option<[f64; 2]> {
+        let at = self.series.iter().position(|s| s.shade.is_some())?;
+        let series = &self.series[at];
+        let shade = series.shade.as_ref()?;
+        let [x, y] = self.home;
+        let in_view = |v: f64, [from, to]: [f64; 2]| v >= from && v <= to;
+        let value = |(i, (px, py)): (usize, (f64, Option<f64>))| {
+            let py = py.filter(|&py| self.shows(px, py))?;
+            (in_view(px, x) && in_view(py, y)).then(|| shade.at(i, [px, py]))?
+        };
+        let ends = if series.is_function() {
+            let scale = Scale::new(self.x.kind(), Window::new(x[0], x[1]).ok()?);
+            let places = (0..=ASKED).map(|i| scale.value_at(i as f32, ASKED as f32));
+            extent(
+                places
+                    .map(|x| (x, series.at(x)))
+                    .enumerate()
+                    .filter_map(value),
+            )
+        } else {
+            extent(
+                self.listed[at]
+                    .iter()
+                    .copied()
+                    .enumerate()
+                    .filter_map(value),
+            )
+        };
+        Some(ends.map_or([0.0, 1.0], super::widened))
     }
 
     /// The round places over an axis from `from` to `to` that the table lists.
@@ -531,6 +685,11 @@ impl Xy {
     /// Whether a unit is as long on both axes.
     pub fn is_equal(&self) -> bool {
         self.equal
+    }
+
+    /// The ends of the scale of colors, where a series has a [`Shade`].
+    pub fn scale(&self) -> Option<[f64; 2]> {
+        self.scale
     }
 
     /// The ends of the horizontal and of the vertical axis that show all data.

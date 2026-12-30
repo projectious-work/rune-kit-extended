@@ -120,6 +120,45 @@ impl<'a> Export<'a> {
                 ];
                 (columns, rows.collect())
             }
+            SpecialData::Pie(d) => {
+                let several = d.all_rings().len() > 1;
+                let mut rows = Vec::new();
+                for (r, ring) in d.all_rings().iter().enumerate() {
+                    for (at, slice) in d.slices().iter().enumerate() {
+                        let mut row = Vec::new();
+                        row.extend(several.then(|| text(&ring.title)));
+                        row.push(text(&slice.title));
+                        row.push(self.given(ring.values[at]));
+                        row.push(known(d.share(r, at)));
+                        rows.push(row);
+                    }
+                }
+                let mut columns = vec![
+                    (t.slice.as_str(), WIDE, false),
+                    (&t.value, NARROW, true),
+                    (&t.of_all, NARROW, false),
+                ];
+                if several {
+                    columns.insert(0, (&t.ring, WIDE, false));
+                    columns[3].0 = &t.of_ring;
+                }
+                (columns, rows)
+            }
+            SpecialData::Tally(d) => {
+                let rows = d.groups().iter().enumerate().map(|(at, group)| {
+                    vec![
+                        text(&group.title),
+                        SheetCell::Integer(i64::from(group.count)),
+                        known(d.share(at)),
+                    ]
+                });
+                let columns = vec![
+                    (t.group.as_str(), WIDE, false),
+                    (&t.count, NARROW, false),
+                    (&t.of_all, NARROW, false),
+                ];
+                (columns, rows.collect())
+            }
             SpecialData::Dumbbells(d) => {
                 let rows = d.rows().iter().map(|row| {
                     vec![

@@ -154,7 +154,6 @@ impl<S: 'static> DocumentView<S> {
             .highlights(marks)
             .windowed(true)
             .selectable(true)
-            .renderers(fences)
             .missing_image(MissingImage::AltText)
             .link_targets(move |target| LinkTarget::read(target, &allowed).is_some())
             // Rune's own menu would open a link without asking the host.
@@ -163,14 +162,30 @@ impl<S: 'static> DocumentView<S> {
                 let image = images.as_ref().and_then(|resolve| resolve(source));
                 image.filter(|image| fits(image, limits))
             });
-        if let Some(emit) = self.emit {
+        let labels = Rc::clone(&state.labels);
+        if self.emit.is_some() || !labels.is_empty() {
+            let (emit, key) = (self.emit, state.key.clone());
             text = text.on_link_tx(move |s: &mut S, target, tx| {
-                if let Some(target) = LinkTarget::read(target, &schemes) {
+                let Some(target) = LinkTarget::read(target, &schemes) else {
+                    return;
+                };
+                if let LinkTarget::Anchor(label) = &target
+                    && let Some(block) = labels.get(label)
+                {
+                    tx.scroll_into_view_in(key.clone(), block.clone());
+                }
+                if let Some(emit) = &emit {
                     emit(s, DocumentEvent::Link(target), tx);
                 }
             });
         }
+        #[cfg(feature = "math")]
+        let text = state.formulas.draw(text, fences, &state.key, kit);
+        #[cfg(not(feature = "math"))]
+        let text = text.renderers(fences);
         let text = text.build(kit).w_full().max_w(tokens.content_width);
+        #[cfg(feature = "math")]
+        let text = state.formulas.watch(text);
         col()
             .key(state.key.clone())
             .role("document")
@@ -191,7 +206,7 @@ impl<S: 'static> DocumentView<S> {
 
 /// How a document looks: the headings in the letters and sizes of the layer, one step below those of
 /// a page, because a document stands inside one.
-fn style(kit: &Kit) -> MarkdownStyle {
+pub(in crate::view) fn style(kit: &Kit) -> MarkdownStyle {
     let roles = text_roles(kit);
     [roles.h2, roles.h3, roles.h4, roles.h5]
         .into_iter()

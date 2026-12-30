@@ -98,10 +98,14 @@ fn every_drawing_of_cards_opens_large_enough_to_read() {
         let percent: f32 = shown.trim_end_matches('%').trim().parse().unwrap();
         assert!(percent >= 85.0, "{id}: {shown}");
         // A phone has no room for the scale, but shows the card at its natural size.
-        let [at_desk, at_phone] = [wide, open(id, false, NARROW)].map(|rt| {
+        let width = |rt: &Runtime<Gallery>| {
             let ([_, _, width, _], ..) = rt.presented(card).unwrap();
             width
-        });
+        };
+        let at_desk = width(&wide);
+        // A window with the whole gallery is large; two at once are too much for the stack.
+        drop(wide);
+        let at_phone = width(&open(id, false, NARROW));
         let natural = at_desk / percent * 100.0;
         assert!(at_phone > natural * 0.98, "{id}: {at_phone} of {natural}");
     }

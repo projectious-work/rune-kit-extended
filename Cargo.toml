@@ -33,8 +33,8 @@ workspace = true
 [features]
 default = []
 patterns = ["rune-kit/menu"]
-workbench = ["patterns", "rune-kit/shell-layout"]
-data-grid = ["patterns", "dep:jiff", "rune-kit/table"]
+workbench = ["patterns", "rune/app-drag", "rune-kit/shell-layout"]
+data-grid = ["patterns", "dep:jiff", "rune/app-drag", "rune-kit/table"]
 charts-core = ["patterns", "dep:jiff"]
 charts-financial = ["charts-core"]
 charts-statistical = ["charts-core"]
@@ -45,18 +45,27 @@ document-view = ["patterns", "rune-kit/markdown"]
 diagrams = ["patterns", "rune-kit/mermaid", "rune-kit/node-graph", "rune-kit/zoom-pan"]
 embeds = ["document-view", "charts-core", "planning"]
 export = ["patterns", "dep:jiff", "dep:miniz_oxide", "dep:rune-font"]
-charts-special = ["charts-statistical"]
+charts-special = ["charts-financial", "charts-network", "charts-statistical"]
 special-inputs = ["patterns", "dep:jiff"]
 mobile = ["patterns", "rune-kit/extra-widgets", "rune-kit/swipe-row", "rune-kit/wheel-picker"]
 node-editor = ["diagrams", "dep:jiff"]
+drawings = ["node-editor"]
 maps = ["charts-core", "dep:serde_json"]
+chess = ["patterns"]
+chemistry = ["patterns"]
 exchange = ["planning", "export", "dep:roxmltree"]
 print = ["export", "patterns", "dep:jiff"]
+bibliography = ["document-view"]
 editors = ["document-view", "dep:rune-markdown", "rune-kit/code-editor"]
-viewers = ["patterns", "dep:jiff", "rune-kit/media-viewer", "rune-kit/zoom-pan"]
+viewers = ["patterns", "dep:jiff", "rune/app-drag", "rune-kit/media-viewer", "rune-kit/zoom-pan"]
 notices = ["patterns", "dep:jiff"]
 assistant = ["document-view"]
 operations = ["patterns"]
+canvas = ["patterns", "dep:jiff", "dep:serde_json", "rune-kit/extra-widgets", "rune-kit/zoom-pan"]
+math = ["patterns", "dep:ratex-katex-fonts", "dep:ratex-layout", "dep:ratex-parser", "dep:ratex-types", "dep:rune-font"]
+algorithms = ["math"]
+biology = ["charts-core"]
+chords = ["patterns"]
 stories = []
 theme-projectious = ["dep:rune-theme-projectious", "rune/woff2"]
 themes = []
@@ -75,6 +84,11 @@ serde = { version = "1", optional = true, features = ["derive"] }
 serde_json = { version = "1", optional = true }
 thiserror = "2"
 miniz_oxide = { version = "0.9", optional = true }
+# The setting of formulas (F-130), a port of KaTeX that Rune uses too, and the fonts of KaTeX.
+ratex-katex-fonts = { version = "=0.1.16", optional = true }
+ratex-layout = { version = "=0.1.16", optional = true }
+ratex-parser = { version = "=0.1.16", optional = true, features = ["mhchem"] }
+ratex-types = { version = "=0.1.16", optional = true }
 roxmltree = { version = "0.21", optional = true }
 rune-theme-projectious = { git = "https://github.com/projectious-work/rune-theme-projectious", rev = "fb70725deb84fc89a9b5e062ed175b844c9c4615", optional = true, default-features = false }
 
@@ -120,7 +134,10 @@ required-features = [
     "special-inputs",
     "mobile",
     "node-editor",
+    "drawings",
     "maps",
+    "chess",
+    "chemistry",
     "exchange",
     "print",
     "editors",
@@ -128,11 +145,22 @@ required-features = [
     "notices",
     "assistant",
     "operations",
+    "canvas",
+    "math",
+    "algorithms",
+    "biology",
+    "bibliography",
+    "chords",
     "stories",
     "theme-projectious",
     "themes",
     "serde",
 ]
+
+# Every look of the canvas as a picture, without a window (`cnv100` to `cnv116`).
+[[example]]
+name = "canvas_strokes"
+required-features = ["canvas"]
 
 # Dependencies without debug information: builds Rune in a fraction of the time (ADR-0007).
 [profile.dev.package."*"]

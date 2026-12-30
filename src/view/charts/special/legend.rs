@@ -1,6 +1,6 @@
 //! The legend: what the signs mean, which series are drawn, and the ends of a scale of colors.
 
-use rune::{El, Tx, el, row, text};
+use rune::{Color, El, Tx, el, row, text};
 use rune_kit::Kit;
 
 use super::input::Link;
@@ -12,7 +12,7 @@ use crate::view::charts::parts::entry as toggle;
 use crate::view::charts::texts::Texts;
 use crate::view::messages::{Messages, SpecialMessages};
 use crate::view::render::{Figure, figures};
-use crate::view::tokens::{caption, measures};
+use crate::view::tokens::{ChartTokens, caption, measures};
 
 /// The width and height of a sign.
 const SIGN: [f32; 2] = [18.0, 12.0];
@@ -22,7 +22,7 @@ const RAMP: usize = 9;
 fn drawing(sign: Sign, shown: bool, inks: &Inks, kit: &Kit) -> Vec<Figure> {
     let [wide, high] = SIGN;
     let middle = [wide / 2.0, high / 2.0];
-    let strong = measures(kit).shape.line_strong;
+    let strong = kit.ext::<ChartTokens>().line_width;
     let ink = |paint| inks.color(if shown { paint } else { Paint::Axis });
     let marker = |n: usize| Figure::Sign(middle, high * 0.6, looks(n).1, ink(Paint::Series(n)));
     match sign {
@@ -46,7 +46,7 @@ fn drawing(sign: Sign, shown: bool, inks: &Inks, kit: &Kit) -> Vec<Figure> {
         Sign::Area(paint) => {
             let area = [middle[0] - high / 2.0, 0.0, high, high];
             let mut out = vec![Figure::Rect(area, ink(paint))];
-            if let Paint::Soft(n) = paint {
+            if let Paint::Soft(n) | Paint::Half(n) = paint {
                 let edge = [area[0], 0.0, strong, high];
                 out.push(Figure::Rect(edge, ink(Paint::Series(n))));
             }
@@ -60,6 +60,15 @@ fn drawing(sign: Sign, shown: bool, inks: &Inks, kit: &Kit) -> Vec<Figure> {
                 StrokePattern::Solid,
                 ink(Paint::Text),
             )]
+        }
+        Sign::Heat => {
+            let part = |i: u8| {
+                let from = wide * f32::from(i) / 3.0;
+                let line = vec![[from, middle[1]], [from + wide / 3.0, middle[1]]];
+                let color = ink(Paint::Heat(f32::from(i) / 2.0));
+                Figure::Line(line, strong, StrokePattern::Solid, color)
+            };
+            (0..3).map(part).collect()
         }
         Sign::Ring => vec![
             Figure::Sign(
@@ -81,19 +90,24 @@ fn label(kit: &Kit, words: String) -> El {
 }
 
 /// A scale of colors between the words of its ends.
-fn ramp(key: &str, [low, high]: [String; 2], inks: &Inks, kit: &Kit) -> El {
-    let steps = (0..RAMP).map(|i| {
-        let share = i as f32 / (RAMP - 1) as f32;
-        el().w(SIGN[0])
-            .h(SIGN[1])
-            .fill(inks.color(Paint::Ramp(share)))
-    });
+fn ramp(key: &str, [low, high]: [String; 2], colors: Vec<Color>, kit: &Kit) -> El {
+    let steps = colors
+        .into_iter()
+        .map(|color| el().grow(1.0).min_w(0.0).h(SIGN[1]).fill(color));
     row()
         .key(format!("{key}/legend/scale"))
+        .max_w_full()
         .items_center()
         .gap(measures(kit).space.control)
         .child(label(kit, low))
-        .child(row().children(steps.collect::<Vec<_>>()))
+        // On a phone the colors get narrower, so that the words of both ends are whole.
+        .child(
+            row()
+                .w(SIGN[0] * RAMP as f32)
+                .shrink()
+                .min_w(0.0)
+                .children(steps.collect::<Vec<_>>()),
+        )
         .child(label(kit, high))
 }
 
@@ -137,6 +151,10 @@ pub(super) fn legend<S: 'static>(
         };
         toggle(kit, key, sign, &entry.words, [shown, live], press)
     };
+    let color = |i: usize| {
+        let share = i as f32 / (RAMP - 1) as f32;
+        inks.color(state.kind().ramp_paint(share, &look))
+    };
     let shown: Vec<El> = entries.into_iter().enumerate().map(entry).collect();
     let legend = row()
         .key(format!("{}/legend", state.key))
@@ -146,6 +164,6 @@ pub(super) fn legend<S: 'static>(
         .items_center()
         .gap(space.group)
         .children(shown)
-        .children(ends.map(|ends| ramp(&state.key, ends, &inks, kit)));
+        .children(ends.map(|ends| ramp(&state.key, ends, (0..RAMP).map(color).collect(), kit)));
     Some(legend)
 }

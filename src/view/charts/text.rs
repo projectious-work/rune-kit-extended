@@ -102,7 +102,7 @@ impl Formats {
             return fill(&more.with_size, &[("value", &written), ("size", &size)]);
         }
         if spec.stacking() == Stacking::Shares
-            && let Some(total) = places.total(series.mark, sample.x)
+            && let Some(total) = places.total(spec, series, sample.x)
         {
             let share = percent_text(
                 &self.numbers,
@@ -125,8 +125,7 @@ impl Formats {
     ) -> Vec<String> {
         let mut out = Vec::new();
         if spec.stacking() != Stacking::None {
-            let marks = [Mark::Bars, Mark::Area];
-            let totals = marks.into_iter().filter_map(|m| places.total(m, x));
+            let totals = places.all_totals(x);
             out.extend(totals.map(|t| fill(&more.total, &[("value", &self.numbers.computed(t))])));
         }
         if let Some((of, to)) = spec.compared_lines() {
@@ -270,11 +269,20 @@ impl Formats {
         range
             .into_iter()
             .chain(self.arrangement(more, spec))
+            .chain(second_series(more, spec))
             .chain(series)
             .chain(self.references(more, spec))
             .collect::<Vec<_>>()
             .join(" ")
     }
+}
+
+/// Which series are read at the second axis.
+fn second_series(more: &ChartMessages, spec: &ChartSpec) -> Option<String> {
+    let second = spec.all_series().iter().filter(|s| s.is_on_second_axis());
+    let names = second.map(|s| s.title.as_str()).collect::<Vec<_>>();
+    let series = names.join(", ");
+    (!names.is_empty()).then(|| fill(&more.second_axis_said, &[("series", &series)]))
 }
 
 /// A computed value with at most as many decimals as six digits leave.

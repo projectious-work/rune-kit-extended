@@ -12,6 +12,7 @@ written as Markdown at any time.
 |---|---|---|
 | Writing a document | In Markdown, beside a preview | Also in the document itself, without any sign |
 | Tables | Written with bars and dashes | Written in their cells; rows and columns come from a menu |
+| Formulas | Not possible | Set as in a printed paper; the block in which one writes shows the source |
 | Naming someone | Only as plain words | A name from the application, which the document keeps apart from others of the same name |
 
 ## What it looks like
@@ -56,6 +57,7 @@ sentence below he types an at sign and "ad", and picks Ada from the list. Then h
 | Markdown that the editor writes gives the same document when it is read again. | `BLE-003` |
 | Every action is one step of undo. | `BLE-017` |
 | What the user types while the application saves is never shown as saved. | `BLE-041` |
+| A formula is the same one after saving and opening, and an amount in dollars stays an amount. | `BLE-080` |
 | A document that would stop the application is refused, and the old one stays. | `BLE-050`, `BLE-051` |
 | Everything works with the keyboard. | `BLE-061` |
 | The text appears in no error and no debug output. | `BLE-070` |

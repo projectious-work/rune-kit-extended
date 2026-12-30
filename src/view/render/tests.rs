@@ -250,7 +250,7 @@ fn roles_take_the_colors_of_the_kit_and_stay_inside_the_element() {
                 PaintRole::Grid,
                 c.border_muted.alpha(c.border_muted.a * 0.5),
             ),
-            (PaintRole::Axis, c.icon_faint),
+            (PaintRole::Axis, c.text_muted),
             (PaintRole::Series(0), c.text_accent),
             (PaintRole::Series(1), series[1]),
             (PaintRole::Series(2), series[2]),
@@ -259,7 +259,7 @@ fn roles_take_the_colors_of_the_kit_and_stay_inside_the_element() {
             (PaintRole::Series(5), c.text_accent),
             (
                 PaintRole::Area(0),
-                c.text_accent.alpha(c.text_accent.a * 0.25),
+                c.text_accent.alpha(c.text_accent.a * 0.2),
             ),
             (PaintRole::Gain, c.success.icon),
             (PaintRole::Loss, c.danger.icon),
@@ -513,4 +513,17 @@ fn cht008_instants_show_the_milliseconds_they_have() {
     assert_eq!(text(61_007.0), "1 Jan 1970 00:01:01.007");
     assert_eq!(text(61_000.0), "1 Jan 1970 00:01:01");
     assert_eq!(text(60_000.0), "1 Jan 1970 00:01");
+}
+
+/// The model draws the plots and may not read the tokens, so it has the widths a second time.
+#[cfg(feature = "charts-core")]
+#[test]
+fn the_widths_of_the_model_are_those_of_the_tokens() {
+    use crate::model::plot::{AXIS, LINE, MARKER};
+    let kit = Kit::neutral(false);
+    let chart = kit.ext::<crate::view::tokens::ChartTokens>();
+    assert_eq!(
+        [chart.axis_width, chart.line_width, chart.marker_size],
+        [AXIS, LINE, MARKER]
+    );
 }

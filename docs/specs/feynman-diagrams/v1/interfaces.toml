@@ -1,0 +1,27 @@
+# Interface catalog of feynman-diagrams (feature v1). All items are additive.
+catalog_version = 1
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v7/interfaces.toml"
+feature = "drawings"
+
+[model_drawing]
+particle = "Particle::{Fermion (default), Majorana, Photon, Boson, ChargedBoson, Gluon, Scalar, ChargedScalar, Ghost, Graviton, Gaugino, Gluino, Plain}, non_exhaustive: ALL, is_directed()"
+vertex_look = "VertexLook::{Dot (default), Bare, Square, Crossed, Blob}, non_exhaustive"
+vertex = "FeynmanVertex::{new(id), incoming(id, name), outgoing(id, name)}: named(name), look(VertexLook), at(column, row), id(), name()"
+line = "FeynmanLine::new(id, Particle, from, to): named(name), momentum(name), momentum_back(name), bend(degrees, positive to the left), tone(Tone), strong(), id(), particle(), name()"
+diagram = "FeynmanDiagram::new(Vec<FeynmanVertex>, Vec<FeynmanLine>) -> Result<_, ModelError>: formulas(bool), vertices(), lines(), place(&Id) -> Option<[f32; 2]>, loops() -> usize; Picture"
+step = "one column and one row are twice Spacing::section, 96 points in the neutral design"
+
+[errors]
+codes = ["duplicate_id", "unknown_id", "non_finite", "invalid_domain", "limit_exceeded"]
+
+[limits]
+vertices = "MOST_VERTICES = 200, with the ends of the particles"
+lines = "MOST_PARTICLES = 400"
+place = "FARTHEST_VERTEX = 100 columns or rows to each side"
+bend = "150 degrees to each side"
+
+[part_ids]
+ids = "the identities of the vertices and lines, which are unique together"
+
+[view_graph]
+view = "DrawingState and DrawingView of drawings@v1"

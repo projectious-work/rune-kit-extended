@@ -1,0 +1,33 @@
+slug = "color-themes"
+kind = "feature"
+version = 2
+status = "draft"
+supersedes = "color-themes@v1"
+basis = ["rune-kit-extended-architecture@v7"]
+roadmap = ["F-59"]
+
+[answers]
+figures = false
+options = false
+plan = false
+concept = false
+incident = false
+running = true
+architecture = "The change stands inside one module."
+module = "No module is added or removed."
+network = "The library opens no connection."
+data = "Nothing is stored."
+process = "Nothing runs in steps."
+messages = "Only the host and the component talk to each other."
+code = false
+breaking = true
+costs = false
+
+[[view]]
+kind = "screen"
+title = "A table in Tokyo Night"
+caption = "The table and the fields stand on a color of their own above the ground of the window."
+file = "design/tokyo-night.png"
+alt = "The page Local data grid in dark blue: table, fields and bars are a little lighter than the window around them."
+before = "design/tokyo-night-before.png"
+before_alt = "The same page, with one color for the window and the table and only lines between them."

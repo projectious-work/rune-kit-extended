@@ -5,10 +5,50 @@
 
 use rune_kit::Kit;
 
+#[cfg(feature = "algorithms")]
+use super::AlgorithmMessages;
 #[cfg(feature = "assistant")]
 use super::AssistantMessages;
+#[cfg(feature = "bibliography")]
+use super::BibliographyMessages;
+#[cfg(feature = "biology")]
+use super::BiologyMessages;
+#[cfg(feature = "canvas")]
+use super::CanvasCreateMessages;
+#[cfg(feature = "canvas")]
+use super::CanvasLibraryMessages;
+#[cfg(feature = "canvas")]
+use super::CanvasLookMessages;
+#[cfg(feature = "canvas")]
+use super::CanvasMessages;
+#[cfg(feature = "canvas")]
+use super::CanvasMindMessages;
+#[cfg(feature = "canvas")]
+use super::CanvasNoteMessages;
+#[cfg(feature = "canvas")]
+use super::CanvasPokerMessages;
+#[cfg(feature = "canvas")]
+use super::CanvasRecordsMessages;
+#[cfg(feature = "canvas")]
+use super::CanvasRemarkMessages;
+#[cfg(feature = "canvas")]
+use super::CanvasSlidesMessages;
+#[cfg(feature = "canvas")]
+use super::CanvasTableMessages;
 #[cfg(feature = "charts-core")]
 use super::ChartMessages;
+#[cfg(feature = "chemistry")]
+use super::ChemistryMessages;
+#[cfg(feature = "chess")]
+use super::ChessMessages;
+#[cfg(feature = "chords")]
+use super::ChordMessages;
+#[cfg(any(feature = "canvas", feature = "editors"))]
+use super::CommentMessages;
+#[cfg(feature = "drawings")]
+use super::DrawingMessages;
+#[cfg(feature = "editors")]
+use super::EditorMessages;
 #[cfg(feature = "export")]
 use super::ExportMessages;
 #[cfg(feature = "node-editor")]
@@ -26,6 +66,8 @@ use super::MobileMessages;
 use super::OperationsMessages;
 #[cfg(feature = "print")]
 use super::PrintMessages;
+#[cfg(any(feature = "document-view", feature = "print"))]
+use super::ReferenceMessages;
 #[cfg(feature = "scheduling")]
 use super::ScheduleMessages;
 #[cfg(feature = "charts-special")]
@@ -34,14 +76,14 @@ use super::SpecialMessages;
 use super::SwimlaneMessages;
 #[cfg(feature = "workbench")]
 use super::WorkbenchMessages;
-#[cfg(feature = "editors")]
-use super::{CommentMessages, EditorMessages};
 #[cfg(feature = "patterns")]
 use super::{DateStyle, InputMessages};
 #[cfg(feature = "viewers")]
 use super::{FileManagerMessages, ViewerMessages};
 #[cfg(feature = "planning")]
 use super::{GanttDetailMessages, PortfolioMessages};
+#[cfg(feature = "math")]
+use super::{MathInputMessages, MathMessages};
 #[cfg(feature = "notices")]
 use super::{NoticeMessages, TourMessages};
 
@@ -63,11 +105,43 @@ macro_rules! german_texts {
 
 #[cfg(feature = "assistant")]
 mod assistant;
+#[cfg(feature = "bibliography")]
+mod bibliography;
+#[cfg(feature = "biology")]
+mod biology;
 #[cfg(feature = "patterns")]
 mod board;
+#[cfg(feature = "canvas")]
+mod canvas;
+#[cfg(feature = "canvas")]
+mod canvas_create;
+#[cfg(feature = "canvas")]
+mod canvas_library;
+#[cfg(feature = "canvas")]
+mod canvas_look;
+#[cfg(feature = "canvas")]
+mod canvas_mind;
+#[cfg(feature = "canvas")]
+mod canvas_notes;
+#[cfg(feature = "canvas")]
+mod canvas_poker;
+#[cfg(feature = "canvas")]
+mod canvas_records;
+#[cfg(feature = "canvas")]
+mod canvas_remarks;
+#[cfg(feature = "canvas")]
+mod canvas_slides;
+#[cfg(feature = "canvas")]
+mod canvas_table;
 #[cfg(feature = "charts-core")]
 mod charts;
-#[cfg(feature = "editors")]
+#[cfg(feature = "chemistry")]
+mod chemistry;
+#[cfg(feature = "chess")]
+mod chess;
+#[cfg(feature = "chords")]
+mod chords;
+#[cfg(any(feature = "canvas", feature = "editors"))]
 mod comments;
 #[cfg(feature = "editors")]
 mod editor;
@@ -79,6 +153,8 @@ mod labels;
 mod library;
 #[cfg(feature = "maps")]
 mod map;
+#[cfg(feature = "math")]
+mod math_input;
 #[cfg(feature = "patterns")]
 mod mobile;
 #[cfg(feature = "notices")]
@@ -87,6 +163,8 @@ mod notices;
 mod operations;
 #[cfg(feature = "planning")]
 mod planning;
+#[cfg(any(feature = "document-view", feature = "print"))]
+mod references;
 #[cfg(feature = "scheduling")]
 mod schedule;
 #[cfg(feature = "charts-special")]
@@ -139,14 +217,38 @@ pub fn german(kit: Kit) -> Kit {
         .with_ext(DateStyle::german());
     #[cfg(feature = "workbench")]
     let kit = kit.with_ext(WorkbenchMessages::german());
+    #[cfg(feature = "canvas")]
+    let kit = kit.with_ext(CanvasLookMessages::german());
     #[cfg(feature = "assistant")]
     let kit = kit.with_ext(AssistantMessages::german());
     #[cfg(feature = "patterns")]
     let kit = kit
         .with_ext(SwimlaneMessages::german())
         .with_ext(MobileMessages::german());
+    #[cfg(feature = "biology")]
+    let kit = kit.with_ext(BiologyMessages::german());
+    #[cfg(feature = "canvas")]
+    let kit = kit
+        .with_ext(CanvasMessages::german())
+        .with_ext(CanvasTableMessages::german())
+        .with_ext(CanvasPokerMessages::german())
+        .with_ext(CanvasRecordsMessages::german())
+        .with_ext(CanvasSlidesMessages::german())
+        .with_ext(CanvasMindMessages::german())
+        .with_ext(CanvasRemarkMessages::german())
+        .with_ext(CommentMessages::german())
+        .with_ext(CanvasNoteMessages::german())
+        .with_ext(CanvasCreateMessages::german())
+        .with_ext(CanvasLibraryMessages::german())
+        .with_ext(crate::model::canvas::TemplateWords::german());
     #[cfg(feature = "charts-core")]
     let kit = kit.with_ext(ChartMessages::german());
+    #[cfg(feature = "chess")]
+    let kit = kit.with_ext(ChessMessages::german());
+    #[cfg(feature = "bibliography")]
+    let kit = kit.with_ext(BibliographyMessages::german());
+    #[cfg(feature = "chemistry")]
+    let kit = kit.with_ext(ChemistryMessages::german());
     #[cfg(feature = "editors")]
     let kit = kit
         .with_ext(CommentMessages::german())
@@ -157,6 +259,14 @@ pub fn german(kit: Kit) -> Kit {
     let kit = kit.with_ext(GridTexts::german());
     #[cfg(feature = "maps")]
     let kit = kit.with_ext(MapMessages::german());
+    #[cfg(feature = "algorithms")]
+    let kit = kit.with_ext(AlgorithmMessages::german());
+    #[cfg(feature = "chords")]
+    let kit = kit.with_ext(ChordMessages::german());
+    #[cfg(feature = "math")]
+    let kit = kit
+        .with_ext(MathInputMessages::german())
+        .with_ext(MathMessages::german());
     #[cfg(feature = "notices")]
     let kit = kit
         .with_ext(NoticeMessages::german())
@@ -177,7 +287,11 @@ pub fn german(kit: Kit) -> Kit {
         .with_ext(ViewerMessages::german());
     #[cfg(feature = "print")]
     let kit = kit.with_ext(PrintMessages::german());
+    #[cfg(any(feature = "document-view", feature = "print"))]
+    let kit = kit.with_ext(ReferenceMessages::german());
     #[cfg(feature = "node-editor")]
     let kit = kit.with_ext(GraphMessages::german());
+    #[cfg(feature = "drawings")]
+    let kit = kit.with_ext(DrawingMessages::german());
     kit
 }

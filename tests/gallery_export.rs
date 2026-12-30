@@ -25,7 +25,7 @@ use phone::{settle, with_text};
 use rune::{Env, FileHandle, Runtime};
 
 /// The pages with a height that shows all of each, and the views on them.
-const PAGES: [(&str, f32, &[&str]); 33] = [
+const PAGES: [(&str, f32, &[&str]); 56] = [
     (
         "charts",
         2400.0,
@@ -51,8 +51,13 @@ const PAGES: [(&str, f32, &[&str]); 33] = [
     ),
     (
         "shares",
-        2200.0,
-        &["shares/treemap", "shares/sunburst", "shares/sankey"],
+        2700.0,
+        &[
+            "shares/treemap",
+            "shares/sunburst",
+            "shares/sankey",
+            "answers",
+        ],
     ),
     (
         "compare",
@@ -79,6 +84,32 @@ const PAGES: [(&str, f32, &[&str]); 33] = [
             "trends/linked/0",
             "trends/linked/1",
             "trends/index",
+        ],
+    ),
+    (
+        "spreadsheet",
+        4400.0,
+        &[
+            "spreadsheet/0",
+            "spreadsheet/1",
+            "spreadsheet/2",
+            "spreadsheet/3",
+            "spreadsheet/4",
+            "spreadsheet/5",
+            "spreadsheet/prices",
+        ],
+    ),
+    (
+        "pies",
+        4000.0,
+        &[
+            "spreadsheet/special/0",
+            "spreadsheet/special/1",
+            "spreadsheet/special/2",
+            "spreadsheet/special/3",
+            "spreadsheet/special/4",
+            "spreadsheet/special/5",
+            "spreadsheet/special/6",
         ],
     ),
     (
@@ -115,7 +146,7 @@ const PAGES: [(&str, f32, &[&str]); 33] = [
     ),
     (
         "functions",
-        5400.0,
+        6500.0,
         &[
             "own",
             "waves",
@@ -126,13 +157,32 @@ const PAGES: [(&str, f32, &[&str]); 33] = [
             "push",
             "arrows",
             "streamlines",
+            "closer",
+            "lap",
         ],
     ),
     ("chart-builder", 900.0, &["chart-builder"]),
     (
+        "chemistry",
+        3300.0,
+        &[
+            "chemistry/balance",
+            "chemistry/molecule-2",
+            "chemistry/scheme",
+            "chemistry/angles",
+        ],
+    ),
+    (
         "maps",
         2600.0,
         &["maps/world", "maps/europe", "maps/districts"],
+    ),
+    ("formulas", 2300.0, &["formulas/own-export"]),
+    ("proofs", 900.0, &["proofs"]),
+    (
+        "algorithms",
+        2000.0,
+        &["algorithm-walk", "algorithm-search", "own-algorithm"],
     ),
     (
         "diagrams",
@@ -148,11 +198,26 @@ const PAGES: [(&str, f32, &[&str]); 33] = [
     ("tree-diagram", 900.0, &["tree"]),
     ("topology", 900.0, &["topology"]),
     ("node-editor", 900.0, &["node-editor"]),
+    ("state-machines", 900.0, &["machines"]),
+    ("syntax-diagrams", 900.0, &["syntax"]),
+    ("mind-maps", 900.0, &["mind-maps"]),
+    ("entities", 900.0, &["entities"]),
+    ("circuits", 900.0, &["circuits"]),
+    ("geometry", 900.0, &["geometry"]),
+    ("timing", 900.0, &["timing"]),
+    ("feynman", 900.0, &["feynman"]),
+    ("quantum-circuits", 900.0, &["quantum"]),
     ("planning", 900.0, &["planning-plan"]),
     ("network", 900.0, &["network"]),
     ("capacity", 900.0, &["capacity"]),
     ("portfolio", 900.0, &["portfolio"]),
+    ("canvas", 900.0, &["canvas"]),
+    ("whiteboard", 900.0, &["whiteboard"]),
     ("board", 900.0, &["board"]),
+    ("alignment", 900.0, &["globins"]),
+    ("membrane", 900.0, &["pump"]),
+    ("phylogeny", 900.0, &["descent"]),
+    ("pedigree", 900.0, &["family"]),
     ("appointments", 900.0, &["appointments"]),
     ("bookings", 900.0, &["bookings"]),
     ("roadmap", 900.0, &["planning-roadmap"]),
@@ -160,6 +225,8 @@ const PAGES: [(&str, f32, &[&str]); 33] = [
     ("resources", 900.0, &["planning-resources"]),
     ("exchange", 900.0, &["exchange-plan"]),
     ("sparklines", 700.0, &["sparklines"]),
+    ("chess", 2200.0, &["chess-game", "chess-board"]),
+    ("chords", 3600.0, &["chord-song", "riff", "own-song"]),
 ];
 
 fn exports(rt: &mut Runtime<Gallery>, key: &str, folder: &str) {

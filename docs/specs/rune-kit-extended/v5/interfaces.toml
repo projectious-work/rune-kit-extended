@@ -114,6 +114,21 @@ name = "Files and media"
 requirements = ["RKE-106"]
 
 [[area]]
+id = "canvas"
+name = "Canvas"
+requirements = ["RKE-116"]
+
+[[area]]
+id = "drawings"
+name = "Drawings"
+requirements = ["RKE-117"]
+
+[[area]]
+id = "notation"
+name = "Notation"
+requirements = ["RKE-118", "RKE-119"]
+
+[[area]]
 id = "maps"
 name = "Maps"
 requirements = ["RKE-107"]

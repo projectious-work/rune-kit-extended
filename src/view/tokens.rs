@@ -5,14 +5,23 @@
 //! groups. `Design` holds what several components share and is always compiled. A theme sets other values with `Kit::with_ext`; `docs/token-contract.md` says what each
 //! field is for and how much contrast it needs.
 
+#[cfg(feature = "patterns")]
+mod arrow;
+#[cfg(feature = "canvas")]
+mod canvas;
 #[cfg(any(
     feature = "charts-core",
+    feature = "chords",
     feature = "node-editor",
     feature = "planning",
     feature = "special-inputs",
     feature = "viewers"
 ))]
 mod chart;
+#[cfg(feature = "chemistry")]
+mod chemistry;
+#[cfg(feature = "chess")]
+mod chess;
 #[cfg(feature = "special-inputs")]
 mod codes;
 mod design;
@@ -26,6 +35,8 @@ mod graph;
 mod grid;
 #[cfg(feature = "data-grid")]
 mod grid_formats;
+#[cfg(feature = "patterns")]
+mod legible;
 #[cfg(feature = "maps")]
 mod map;
 #[cfg(feature = "patterns")]
@@ -41,19 +52,29 @@ mod planning;
 #[cfg(feature = "viewers")]
 mod viewers;
 
+#[cfg(feature = "patterns")]
+pub use arrow::ArrowTip;
+#[cfg(feature = "canvas")]
+pub use canvas::CanvasTokens;
+#[cfg(feature = "canvas")]
+pub(in crate::view) use canvas::exact;
 #[cfg(any(
     feature = "charts-core",
+    feature = "chords",
     feature = "node-editor",
     feature = "planning",
     feature = "special-inputs",
     feature = "viewers"
 ))]
-pub use chart::{ArrowTip, ChartTokens};
+pub use chart::ChartTokens;
+#[cfg(feature = "chemistry")]
+pub use chemistry::ChemistryTokens;
+#[cfg(feature = "chess")]
+pub use chess::ChessTokens;
 #[cfg(feature = "special-inputs")]
 pub use codes::CodeTokens;
-#[cfg(feature = "maps")]
-pub(in crate::view) use design::contrast;
 #[cfg(any(
+    feature = "canvas",
     feature = "charts-network",
     feature = "charts-special",
     feature = "maps",
@@ -61,7 +82,10 @@ pub(in crate::view) use design::contrast;
 ))]
 pub(in crate::view) use design::overline;
 #[cfg(any(
+    feature = "canvas",
+    feature = "charts-special",
     feature = "operations",
+    feature = "math",
     feature = "planning",
     feature = "scheduling",
     feature = "viewers"
@@ -73,6 +97,8 @@ pub use design::{
 };
 #[cfg(feature = "patterns")]
 pub(in crate::view) use design::{Measures, caption, measures, segments, text_roles};
+#[cfg(any(feature = "canvas", feature = "drawings"))]
+pub(in crate::view) use design::{blend, contrast};
 #[cfg(feature = "document-view")]
 pub use document::DocumentTokens;
 #[cfg(feature = "editors")]
@@ -83,6 +109,17 @@ pub use graph::GraphTokens;
 pub use grid::GridTokens;
 #[cfg(feature = "data-grid")]
 pub use grid_formats::GridFormatTokens;
+#[cfg(all(
+    test,
+    feature = "charts-statistical",
+    any(feature = "themes", feature = "theme-projectious")
+))]
+pub(in crate::view) use legible::cells_hard_to_read;
+#[cfg(feature = "charts-statistical")]
+pub(in crate::view) use legible::under_words;
+#[cfg(any(feature = "charts-core", feature = "diagrams", feature = "planning"))]
+#[allow(unused_imports, reason = "not every feature uses both")]
+pub(in crate::view) use legible::{edged, edged_as, ink_on};
 #[cfg(feature = "maps")]
 pub use map::MapTokens;
 #[cfg(feature = "patterns")]

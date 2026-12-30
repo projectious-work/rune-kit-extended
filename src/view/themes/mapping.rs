@@ -31,6 +31,19 @@ fn tint(background: Color, text: Color, color: Color) -> Color {
         .unwrap_or(background)
 }
 
+/// How much darker the ground of the window is than the background of a dark theme, in OKLab lightness.
+const GROUND: f32 = 0.03;
+
+/// The ground of the window, on which cards, tables and fields in the background of the theme stand
+/// out: a little darker, as the side bars of most editors.
+fn ground(kit: &Kit, background: Color) -> Color {
+    if !kit.dark {
+        return kit.c.layer_01;
+    }
+    let [lightness, a, b, alpha] = background.to_oklab();
+    Color::from_oklab([(lightness - GROUND).max(0.0), a, b, alpha])
+}
+
 pub(super) fn kit(colors: &ThemeColors) -> Kit {
     let ThemeColors {
         background,
@@ -44,6 +57,7 @@ pub(super) fn kit(colors: &ThemeColors) -> Kit {
         accent,
     };
     let mut kit = Kit::from_palette_focus(seed, PaletteFocus::Accent);
+    kit.c.page = ground(&kit, background);
     let c = &mut kit.c;
     let surfaces = [c.bg_base, c.layer_01, c.layer_02];
     let held = |color, least| legible_on_all(color, &surfaces, least);

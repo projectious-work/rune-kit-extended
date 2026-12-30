@@ -14,7 +14,7 @@ Users print tables, plans and reports; the host sends the pages (F-109).
 Cargo feature `print`; `PrintPlan` needs `planning` too.
 
 **Non-goals:** a list of printers, printing Markdown documents as they are, text in the PDF file that can be selected,
-footnotes, a table of contents, own heads and feet.
+formulas in the cells of a table, footnotes, a table of contents, own heads and feet.
 
 ## Success criteria
 

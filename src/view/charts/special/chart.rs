@@ -8,20 +8,21 @@ use rune_kit::{Kit, SegmentedControl};
 use super::input::{Link, inside_text, name, values};
 use super::kind::Probe;
 use super::legend::legend;
-use super::sheet::{Axes, Caption, Inks, Paint, Picture, Voice};
+use super::lens::{magnifier, readout_place};
+use super::sheet::{Axes, Caption, Inks, Paint, Picture, Under, Voice};
 use super::state::{SpecialEvent, SpecialState};
 use super::zoom::ZOOM;
 use crate::model::base::Loadable;
 use crate::model::plot::{MarkerShape, PlotInput, StrokePattern};
 use crate::view::charts::chart::{AXIS_TITLES, LEGEND, TITLE, TOOLBAR};
 use crate::view::charts::head::{Bar, Tool, head, tool};
-use crate::view::charts::parts::{beside, button, button_width, card, titled};
+use crate::view::charts::parts::{button, button_width, card, titled};
 use crate::view::charts::table::{data_row, frame, header_row};
 use crate::view::charts::texts::Texts;
 use crate::view::messages::SpecialMessages;
 use crate::view::patterns::loadable;
 use crate::view::render::{Figure, clipped, figures, kept_figures, measure, plane, pointed};
-use crate::view::tokens::{ChartTokens, caption, measures, segments};
+use crate::view::tokens::{ChartTokens, caption, edged, ink_on, measures, scrolling, segments};
 
 /// The most that one text widens the columns.
 const WIDEST: f32 = 220.0;
@@ -29,7 +30,7 @@ const WIDEST: f32 = 220.0;
 const MEASURED: usize = 40;
 
 /// A gauge, bullet, funnel, radar, distribution, Marimekko, horizon, record, field, hexagon, polar,
-/// ternary, Smith, dumbbell, event, XY or flow chart of the host's [`SpecialState`], with legend, readout, table and keyboard.
+/// ternary, Smith, dumbbell, event, XY, flow or tally chart of the host's [`SpecialState`], with legend, readout, table and keyboard.
 ///
 /// It takes the size its parent gives it, so that parent needs a height.
 ///
@@ -226,12 +227,13 @@ impl<S: 'static> SpecialChart<S> {
             // The segments are as wide as the widest of them.
             let one = shapes.iter().map(|s| button_width(kit, s));
             let wide = one.fold(0.0, f32::max) * shapes.len() as f32;
-            bar = bar.choice(choice.build(&segments(kit)), wide);
+            let choice = scrolling(kit, choice).build(&segments(kit));
+            bar = bar.choice(row().max_w_full().child(choice), wide);
         }
         bar
     }
 
-    /// The buttons that zoom the plane.
+    /// The magnifier and the buttons that zoom the plane.
     fn zooms(&self, state: &SpecialState, kit: &Kit, live: bool) -> Vec<El> {
         let table = state.shows_table();
         let button = |of: Tool, press: fn(&Link<S>, &mut S, &mut Tx)| {
@@ -246,6 +248,17 @@ impl<S: 'static> SpecialChart<S> {
             )
         };
         vec![
+            tool(
+                kit,
+                &state.key,
+                Tool::Magnifier,
+                [live, table],
+                Some(state.magnifies()),
+                {
+                    let link = self.link.clone();
+                    move |s: &mut S, tx| link.toggle_magnifier(s, tx)
+                },
+            ),
             button(Tool::ZoomIn, |l, s, tx| l.zoom(s, None, ZOOM, tx)),
             button(Tool::ZoomOut, |l, s, tx| l.zoom(s, None, 1.0 / ZOOM, tx)),
             button(Tool::All, |l, s, tx| l.show_all(s, tx)),
@@ -326,7 +339,7 @@ impl<S: 'static> SpecialChart<S> {
             .pointer
             .filter(|_| shown.is_none() && state.grip.is_none());
         let probe = probe
-            .zip(picture.plot)
+            .and_then(|at| Some((at, picture.axes_at(at)?)))
             .and_then(|(at, axes)| state.kind().probe(&state.look(&texts), &axes, at));
         let read = (shown, probe.as_ref());
         let mut children = vec![self.surface(state, &picture, read, kit, live)];
@@ -375,7 +388,7 @@ impl<S: 'static> SpecialChart<S> {
         over.extend(active_axis(state, picture, &inks, kit));
         over.extend(
             probe
-                .zip(picture.plot)
+                .zip(state.pointer.and_then(|at| picture.axes_at(at)))
                 .map_or_else(Vec::new, |(p, axes)| marks_of(p, &axes, &inks, kit)),
         );
         let captions = picture.captions.iter().enumerate();
@@ -384,6 +397,7 @@ impl<S: 'static> SpecialChart<S> {
             .child(drawn)
             .children((!over.is_empty()).then(|| figures(format!("{key}/current"), over)))
             .children(captions.collect::<Vec<_>>())
+            .children(magnifier(state, kit))
     }
 
     fn table(&self, state: &SpecialState, kit: &Kit) -> El {
@@ -459,11 +473,16 @@ fn label(key: String, caption: &Caption, inks: &Inks, kit: &Kit) -> El {
         Voice::Quiet => kit.c.text_muted,
         _ => kit.c.text_base,
     };
-    let words = text(caption.words.clone())
-        .font(caption.voice.font(kit))
-        .color(color)
-        .single_line();
-    let holder = row()
+    let write = |ink| {
+        let words = text(caption.words.clone()).font(caption.voice.font(kit));
+        words.color(ink).single_line()
+    };
+    let words = match caption.under {
+        Under::Page => write(color),
+        Under::Marks => edged(color, inks.color(Paint::Ground), write),
+        Under::Area(paint) => write(ink_on(kit, inks.color(paint))),
+    };
+    row()
         .key(key)
         .absolute(x, y)
         // Room for what rounding adds, so that no text is cut.
@@ -471,12 +490,7 @@ fn label(key: String, caption: &Caption, inks: &Inks, kit: &Kit) -> El {
         .h(high)
         .items_center()
         .justify_center()
-        .child(words);
-    if caption.plate {
-        holder.fill(inks.color(Paint::Ground))
-    } else {
-        holder
-    }
+        .child(words)
 }
 
 /// The marks around the item of the readout, on a ground that keeps them apart from what is below.
@@ -535,7 +549,7 @@ fn probed(state: &SpecialState, probe: Probe, kit: &Kit) -> El {
     let place = state.pointer.unwrap_or_default();
     let lines = probe.lines.into_iter().map(|l| (None, l)).collect();
     card(kit, &state.key, probe.title, lines, |size| {
-        beside(state.plot_box, [measures(kit).ring(); 2], kit, place, size)
+        readout_place(state, kit, place, size)
     })
 }
 
@@ -557,7 +571,7 @@ fn readout(
     let lines = values(state, at, texts).into_iter().map(|l| (None, l));
     let title = name(state, at, texts);
     card(kit, &state.key, title, lines.collect(), |size| {
-        beside(state.plot_box, [measures(kit).ring(); 2], kit, place, size)
+        readout_place(state, kit, place, size)
     })
 }
 

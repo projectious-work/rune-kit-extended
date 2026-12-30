@@ -27,9 +27,9 @@ Normative, *EARS* style. IDs `RKE-NNN` are unique in this slug and never reused.
 
 - **RKE-003** The product SHALL be a set of Rust libraries from one repository, with examples and
   documentation, licensed under MIT.
-- **RKE-004** The product SHALL consist of fifteen capability areas, each selectable on its own: forms
+- **RKE-004** The product SHALL consist of eighteen capability areas, each selectable on its own: forms
   and patterns, data grid, charts, planning, documents, diagrams and graphs, workbench layouts, editors, files and media,
-  maps, assistant, operations, scenes, simulation, and host adapters.
+  canvas, drawings, notation, maps, assistant, operations, scenes, simulation, and host adapters.
 - **RKE-005** The product SHALL use a Rune component where one meets the requirement, and SHALL
   record for each capability whether it reuses, extends or adds to Rune.
 - **RKE-006** The product SHALL render through Rune. On the desktop it SHALL NOT need a WebView, a
@@ -202,6 +202,25 @@ Normative, *EARS* style. IDs `RKE-NNN` are unique in this slug and never reused.
 
 - **RKE-106** The product SHALL provide a file manager on a file list of the host, a view for pages that a provider of the host
   draws (such as PDF and office files), image cropping and marking, an image carousel and comparison, and a tree view of JSON.
+
+## Product capabilities: canvas
+
+- **RKE-116** The product SHALL provide a ground without edges on which users place, connect and change shapes, texts, notes,
+  pictures, tables and frames. The document SHALL belong to the host, and SHALL survive being stored and read again.
+
+## Product capabilities: drawings
+
+- **RKE-117** The product SHALL draw the diagrams of textbooks and data sheets from a description: automata, Petri nets, syntax
+  diagrams, mind maps, entities and processes, circuits and logic, geometric figures and sets, and signals over time. Where the
+  description names no places, the product SHALL find them. Each part SHALL have a name that a screen reader says.
+
+## Product capabilities: notation
+
+- **RKE-118** The product SHALL show formulas in the notation of TeX, alone and within texts, SHALL let users write them with a
+  preview, and SHALL number formulas, theorems, figures and tables and follow references to them.
+- **RKE-119** The product SHALL show the notations of chess, chemistry, biology, algorithms, citations, proofs, particles, quantum
+  circuits and songs. It SHALL read them from the usual text formats where there are some, treat such text as untrusted, and say
+  the place of a mistake.
 
 ## Product capabilities: maps
 

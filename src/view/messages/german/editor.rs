@@ -27,6 +27,7 @@ german_texts! {
         task_list: "Aufgabenliste",
         quote: "Zitat",
         code_block: "Codeblock",
+        formula: "Formel",
         link: "Link",
         link_address: "Adresse",
         link_refused: "Diese Adresse ist für einen Link nicht möglich",

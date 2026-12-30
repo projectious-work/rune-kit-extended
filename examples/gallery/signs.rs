@@ -66,12 +66,21 @@ signs! {
     /// Two sheets.
     PAGES "pages"
         "M5 2H13V11H5ZM3 4.5V13.5H11"
+    /// An open book.
+    BOOK "book"
+        "M8 4.2C6.5 3 4.3 2.8 2 3.2V12.4C4.3 12 6.5 12.2 8 13.4C9.5 12.2 11.7 12 14 12.4V3.2C11.7 2.8 9.5 3 8 4.2ZM8 4.2V13.4"
     /// A picture.
     PICTURE "picture"
         "M2 3H14V13H2ZM2 11L6 7.5L9 10L11 8.5L14 11M10.8 6H10.9"
     /// A frame to cut with.
     CROP "crop"
         "M4.5 1.5V11.5H14.5M1.5 4.5H11.5V14.5"
+    /// A shape, a round one and a line between them.
+    SKETCH "sketch"
+        "M2 2.5H8V7H2ZM14 11.5A2.5 2.5 0 1 1 9 11.5A2.5 2.5 0 1 1 14 11.5ZM5 7C5 10 6 11.5 9 11.5"
+    /// A note with a corner that is folded.
+    STICKY "sticky"
+        "M2.5 2.5H13.5V9.5L9.5 13.5H2.5ZM9.5 13.5V9.5H13.5"
     /// An arrow out of a box.
     EXPORT "export"
         "M8 9.5V2M5.3 4.6L8 2L10.7 4.6M3 8.5V13.5H13V8.5"
@@ -90,6 +99,30 @@ signs! {
     /// Two boxes with a curve.
     NODES "nodes"
         "M1.5 3H6V7H1.5ZM10 9H14.5V13H10ZM6 5C9 5 7 11 10 11"
+    /// Two states and the way between them.
+    STATES "states"
+        "M4.5 10.5A2.7 2.7 0 1 0 4.5 5.1A2.7 2.7 0 1 0 4.5 10.5ZM11.8 10A2.2 2.2 0 1 0 11.8 5.6A2.2 2.2 0 1 0 11.8 10ZM4.5 5C5.5 2 10 1.8 11.6 4.8M11.8 2.8L11.6 4.8L9.7 4.2"
+    /// A rail with a way around.
+    RAILS "rails"
+        "M1.5 5H4.5M11.5 5H14.5M4.5 3H11.5V7H4.5ZM2.5 5C3.5 5 3 11.5 4.5 11.5H11.5C13 11.5 12.5 5 13.5 5"
+    /// A middle with branches.
+    MIND "mind"
+        "M8 10.2A2.2 2.2 0 1 0 8 5.8A2.2 2.2 0 1 0 8 10.2ZM5.9 7.3C4 7 4.5 4 2 4M5.9 8.8C4 9 4.5 12 2 12M10.1 7.3C12 7 11.5 4 14 4M10.1 8.8C12 9 11.5 12 14 12"
+    /// Two things and their relation.
+    ENTITIES "entities"
+        "M1.5 6H5V10H1.5ZM11 6H14.5V10H11ZM8 5.8L10 8L8 10.2L6 8ZM5 8H6M10 8H11"
+    /// A resistor in its circuit.
+    CIRCUIT "circuit"
+        "M4.5 5H2V12H14V5H11.5M4.5 3.2H11.5V6.8H4.5ZM7 10.3V13.7M9 11V13"
+    /// A triangle and a circle.
+    FIGURES "figures"
+        "M2 13H11.5L4.5 3.5ZM10.5 10A3.6 3.6 0 1 0 10.5 2.8A3.6 3.6 0 1 0 10.5 10Z"
+    /// A flask.
+    FLASK "flask"
+        "M6.2 2V6.2L2.8 12.2C2.3 13.1 2.9 14 3.9 14H12.1C13.1 14 13.7 13.1 13.2 12.2L9.8 6.2V2M5 2H11M4.6 10H11.4"
+    /// A clock signal above a value.
+    TIMING "timing"
+        "M1.5 7H4V3H7.5V7H11V3H14.5M1.5 9.5H7L9 13H14.5M1.5 13H7L9 9.5H14.5"
     /// A console.
     CONSOLE "console"
         "M2 3H14V13H2ZM4.3 6L6.3 8L4.3 10M8 10H11"
@@ -132,6 +165,24 @@ signs! {
     /// A wave around two axes.
     CURVE "curve"
         "M2 8H14M8 2V14M2.5 11C4.5 14.5 6 12 8 8C10 4 11.5 1.5 13.5 5"
+    /// Two pairs of lines and a wave between them.
+    FEYNMAN "feynman"
+        "M2 3L5 8L2 13M14 3L11 8L14 13M5 8Q6 5.8 7 8T9 8T11 8"
+    /// The sign of a root over an x.
+    FORMULA "formula"
+        "M1.8 8.8L3.4 8L6 13.5L8.6 2.8H14.2M9.6 7.2L13.4 12M13.4 7.2L9.6 12"
+    /// Lines that step in and out beside their numbers.
+    PSEUDOCODE "pseudocode"
+        "M2 3H2.1M2 6.4H2.1M2 9.7H2.1M2 13H2.1M5 3H12M7.5 6.4H14M7.5 9.7H12.5M5 13H9"
+    /// Four corners and the arrows between them.
+    SQUARE "square"
+        "M4.5 3H11.5M9.8 1.5L11.5 3L9.8 4.5M4.5 13H11.5M9.8 11.5L11.5 13L9.8 14.5M3 5V11M13 5V11"
+    /// Two wires with a gate and a controlled NOT.
+    QUANTUM "quantum"
+        "M1 4.5H2.5M7.5 4.5H15M1 11.5H15M2.5 2H7.5V7H2.5ZM11.5 4.5V14M11.5 14A2.5 2.5 0 1 0 11.5 9A2.5 2.5 0 1 0 11.5 14Z"
+    /// A statement beside its bar, with the square that ends a proof.
+    THEOREM "theorem"
+        "M2.5 2.5V13.5M5.5 3.5H13.5M5.5 6.8H13.5M5.5 10.1H8.5M10.5 10H13.5V13H10.5Z"
     /// A circle with directions.
     ROSE "rose"
         "M14 8A6 6 0 1 1 2 8A6 6 0 1 1 14 8ZM8 8L12.2 3.8M8 8L3.5 10.5"
@@ -141,6 +192,12 @@ signs! {
     /// A folded map.
     MAP "map"
         "M2 4L6 2.5L10 4L14 2.5V12L10 13.5L6 12L2 13.5ZM6 2.5V12M10 4V13.5"
+    /// Bars from a line in the middle to both sides.
+    BARS_TWO_WAYS "bars-two-ways"
+        "M8 2V14M8 4H13.5M8 8H11.5M8 4H4.5M8 12H2.5M8 12H10M8 8H5.5"
+    /// A circle with a part pulled out.
+    PIE "pie"
+        "M7 3.2A5.4 5.4 0 1 0 12.8 9H7ZM9.4 1.8A5.2 5.2 0 0 1 14.2 6.6H9.4Z"
     /// Bars from left to right.
     BARS "bars"
         "M2 2V14M2 3.2H10V5.7H2M2 6.8H14V9.3H2M2 10.4H7V12.9H2"
@@ -165,6 +222,9 @@ signs! {
     /// A door.
     DOOR "door"
         "M4 14V2.5H12V14M2 14H14M9.6 8.3H9.7"
+    /// A field with a caret and a letter.
+    FORMULA_FIELD "formula-field"
+        "M1.8 3.5H14.2V12.5H1.8ZM4.6 5.8V10.2M7.6 6.3L11.4 9.7M11.4 6.3L7.6 9.7"
     /// A case.
     CASE "case"
         "M2 5H14V13H2ZM5.5 5V3H10.5V5M2 9H14"
@@ -183,7 +243,25 @@ signs! {
     /// A bell.
     BELL "bell"
         "M4 11V7.5A4 4 0 0 1 12 7.5V11L13 12.5H3L4 11M6.7 14H9.3"
+    /// A pawn of chess.
+    PAWN "pawn"
+        "M8 7A2.4 2.4 0 1 0 8 2.2A2.4 2.4 0 1 0 8 7ZM5.5 7H10.5M6.8 7C6.8 9 6 10.4 4.8 11.4H11.2C10 10.4 9.2 9 9.2 7M3.8 11.4H12.2V13.8H3.8Z"
+    /// Strings and frets with two fingers.
+    FINGERS "fingers"
+        "M3 3H13V14H3ZM8 3V14M3 6.7H13M3 10.3H13M9.2 8.5A1.2 1.2 0 1 1 6.8 8.5A1.2 1.2 0 1 1 9.2 8.5ZM14.2 4.9A1.2 1.2 0 1 1 11.8 4.9A1.2 1.2 0 1 1 14.2 4.9Z"
     /// A flag.
     FLAG "flag"
         "M4 14V2.5M4 3H12L10 6L12 9H4"
+    /// Lines below each other with gaps.
+    SEQUENCES "sequences"
+        "M2 4H6M8.5 4H14M2 8H9M11.5 8H14M2 12H4M6.5 12H14"
+    /// A chain that winds through a band.
+    MEMBRANE "membrane"
+        "M1.5 5.5H14.5M1.5 10.5H14.5M4 13.5V4A2 2 0 0 1 8 4V12A2 2 0 0 0 12 12V2.5"
+    /// A tree that lies on its side.
+    DESCENT "descent"
+        "M1.5 9H5M5 5V13M5 13H14M5 5H9M9 2.5V7.5M9 2.5H14M9 7.5H14"
+    /// A square and a circle with a child.
+    FAMILY "family"
+        "M2 2.5H6V6.5H2ZM10 4.5A2 2 0 1 0 14 4.5A2 2 0 1 0 10 4.5M6 4.5H10M8 4.5V9.5M6 9.5H10V13.5H6Z"
 }

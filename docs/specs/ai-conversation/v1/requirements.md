@@ -33,6 +33,11 @@ prevails for them. **The running answer** is the newest one without an end. **Th
 - **AIC-022** An answer that was stopped or broke off SHALL keep its text, say so, with the reason of the host, and offer to ask again,
   which SHALL report `Retry`. Every ended answer with a text SHALL offer to copy it.
 
+## Formulas
+
+- **AIC-080** Where the feature `math` is on, formulas of an answer SHALL be set as `document-viewer` says, each as soon as it has arrived
+  whole; until then its source SHALL show. Questions SHALL stay as they are written.
+
 ## Asking
 
 - **AIC-030** `Enter` or the button SHALL report `Send` once, with the text without white space around it and the attached files, and

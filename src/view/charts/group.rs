@@ -51,14 +51,18 @@ impl ChartGroup {
     /// # Errors
     ///
     /// [`ModelError::InvalidDomain`] without a chart, for charts whose x axes are of different
-    /// kinds, and for one from left to right; [`ModelError::DuplicateId`] for a repeated element
+    /// kinds, and for one from left to right or with a second value axis; [`ModelError::DuplicateId`] for a repeated element
     /// key.
     pub fn new(charts: Vec<ChartState>) -> Result<ChartGroup, ModelError> {
         let Some(first) = charts.first() else {
             return Err(ModelError::InvalidDomain);
         };
         let kind = &first.spec().x().kind;
-        let fits = |c: &ChartState| &c.spec().x().kind == kind && !c.spec().is_horizontal();
+        let fits = |c: &ChartState| {
+            let spec = c.spec();
+            // The labels of a second axis would shift the plot beside those of the others.
+            &spec.x().kind == kind && !spec.is_horizontal() && spec.second_axis().is_none()
+        };
         if !charts.iter().all(fits) {
             return Err(ModelError::InvalidDomain);
         }

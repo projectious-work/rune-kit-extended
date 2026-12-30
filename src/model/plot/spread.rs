@@ -7,10 +7,10 @@ use std::sync::Arc;
 use super::cut::MARGIN;
 use super::layer::{Data, Layer};
 use super::marks::series_look;
-use super::primitive::{MarkerShape, PaintRole, Primitive};
+use super::primitive::{END, JOIN, MARKER, MarkerShape, PaintRole, Primitive, StrokePattern};
 use super::project::Projection;
 use super::samples::Samples;
-use super::select::Selection;
+use super::select::{Selection, to_anchors};
 use super::types::Sample;
 
 /// The room between two bars of a stack, and the least height of a bar that gives some up.
@@ -18,16 +18,14 @@ const APART: f32 = 1.0;
 const LEAST_APART: f32 = 3.0;
 /// Half the width of the end of an error bar, and the width of its lines.
 const CAP: f32 = 3.0;
-const WHISKER: f32 = 1.0;
-/// The width of the line between the values at one place.
-const JOIN: f32 = 2.0;
+const WHISKER: f32 = 1.5;
 /// The size of the middle of a bubble, and the width of its outline.
 const MIDDLE: f32 = 3.0;
 const OUTLINE: f32 = 1.5;
 /// How many corners the outline of a round bubble has.
 const CORNERS: u32 = 48;
 /// The width of the edges of a band.
-const EDGE: f32 = 1.0;
+const EDGE: f32 = 1.5;
 
 /// The lowest and the highest value of an item, or none.
 pub(crate) type Range = Option<(f64, f64)>;
@@ -78,6 +76,13 @@ pub(super) struct Extras {
     /// Lines below the marks that connect values at one place: the place, the lowest and the
     /// highest value.
     pub(super) joins: Option<Arc<[(f64, f64, f64)]>>,
+    /// The values of a line that has more places than values, in the order of x: only they are
+    /// items.
+    pub(super) values: Option<Samples>,
+    /// The values of a line that have a marker, in the order of x.
+    pub(super) marked: Option<Samples>,
+    /// Whether its points are ends of such lines.
+    pub(super) ends: bool,
 }
 
 /// Gives what a layer drew the color of another one.
@@ -231,7 +236,7 @@ impl Bubbles {
             out.push(Primitive::Polyline {
                 points: outline(at, size / 2.0, shape),
                 width: OUTLINE,
-                pattern: super::primitive::StrokePattern::Solid,
+                pattern: StrokePattern::Solid,
                 role,
             });
         }
@@ -346,7 +351,12 @@ fn push_ribbon(
 ) {
     let (role, pattern, _) = series_look(n);
     for run in runs {
-        let mut all = rungs(&r.samples, |i| r.base.get(i).copied(), run, p);
+        let run = if pattern == StrokePattern::Solid || run.len() < 2 {
+            run.clone()
+        } else {
+            to_anchors(&r.samples, run, p)
+        };
+        let mut all = rungs(&r.samples, |i| r.base.get(i).copied(), &run, p);
         if let [only] = all[..] {
             // A single value between two gaps is as wide as an edge.
             let half = f64::from(EDGE);
@@ -448,6 +458,18 @@ pub(super) fn push(
     }
 }
 
+/// Makes the points of a layer that are the ends of connections larger.
+pub(super) fn enlarge(layer: &Layer, drawn: &mut [Primitive]) {
+    if !layer.extras.ends {
+        return;
+    }
+    for primitive in drawn {
+        if let Primitive::Marker { size, .. } = primitive {
+            *size = END;
+        }
+    }
+}
+
 /// What a layer shows below its own mark: the area of a difference.
 pub(super) fn push_under(
     layer: &Layer,
@@ -467,7 +489,7 @@ pub(super) fn push_under(
             from: at(low),
             to: at(high),
             width: JOIN,
-            role: PaintRole::Axis,
+            role: PaintRole::Join,
         });
     }
     if let (Data::Line(samples), Some(against), Selection::Runs(runs)) =
@@ -477,13 +499,44 @@ pub(super) fn push_under(
     }
 }
 
-/// What a layer shows above its own mark: the error bars.
+/// The least distance between the markers of a line, in widths of a marker.
+const MARKS_APART: f32 = 1.5;
+
+/// The markers at the values of a line, if they have room beside each other.
+fn push_marked(samples: &[Sample], n: usize, p: &Projection, out: &mut Vec<Primitive>) {
+    let (role, _, shape) = series_look(n);
+    let most = (p.width / (MARKER * MARKS_APART)).max(1.0) as usize + 1;
+    let from = samples.partition_point(|s| p.px(s.x) < -MARKER);
+    let seen = || {
+        let rest = samples[from..].iter();
+        rest.take_while(|s| p.px(s.x) <= p.width + MARKER)
+    };
+    if seen().take(most + 1).count() > most {
+        return;
+    }
+    let point = |sample: &Sample| {
+        let at = [p.px(sample.x), p.py(p.shown(sample)?)];
+        (-MARKER..=p.height + MARKER).contains(&at[1]).then_some(at)
+    };
+    out.extend(seen().filter_map(point).map(|at| Primitive::Marker {
+        at,
+        size: MARKER,
+        shape,
+        role,
+    }));
+}
+
+/// What a layer shows above its own mark: the markers of a line and the error bars.
 pub(super) fn push_over(
     layer: &Layer,
     selection: &Selection,
+    n: usize,
     p: &Projection,
     out: &mut Vec<Primitive>,
 ) {
+    if let Some(samples) = &layer.extras.marked {
+        push_marked(samples, n, p, out);
+    }
     let Some(ranges) = &layer.extras.ranges else {
         return;
     };
@@ -591,11 +644,29 @@ impl Layer {
         self
     }
 
+    /// The same layer with its points as the ends of connections.
+    pub(crate) fn with_ends(mut self) -> Layer {
+        self.extras.ends = true;
+        self
+    }
+
     /// The same layer above lines that connect values at one place, along the x axis if
     /// `across`.
     pub(crate) fn joining(mut self, joins: Arc<[(f64, f64, f64)]>, across: bool) -> Layer {
         self.extras.joins = Some(joins);
         self.extras.across = across;
+        self
+    }
+
+    /// The same line, whose items are these values, in the order of x.
+    pub(crate) fn through(mut self, values: Samples) -> Layer {
+        self.extras.values = Some(values);
+        self
+    }
+
+    /// The same line with a marker at each of these values, whose x does not decrease.
+    pub(crate) fn marked(mut self, samples: Samples) -> Layer {
+        self.extras.marked = Some(samples);
         self
     }
 

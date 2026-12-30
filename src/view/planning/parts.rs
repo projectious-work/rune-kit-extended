@@ -12,10 +12,11 @@ use super::text::{columns, number};
 use super::words::locked_name;
 use crate::model::base::Id;
 use crate::model::plan::{Frame, Kind, is_off};
+use crate::model::plot::{PaintRole, Primitive};
 use crate::model::time::{DAY_MS, Date, Unit, ticks, ticks_from};
 use crate::view::messages::{Locale, Messages, fill};
 use crate::view::patterns::{FoldedToolbar, ToolItem};
-use crate::view::render::{clip, scroll_beside};
+use crate::view::render::{clip, plan_picture, scroll_beside};
 use crate::view::tokens::{ChartTokens, PlanningTokens};
 use crate::view::tokens::{caption, measures, overline};
 
@@ -442,6 +443,45 @@ pub(super) fn thumb<S: 'static>(link: &Link<S>, state: &GanttState, kit: &Kit) -
         })
 }
 
+/// The part of its height that a bar keeps where the planned dates are shown around it.
+const BESIDE_PLANNED: f32 = 0.7;
+
+/// The height of a bar: less where the planned dates are shown behind it.
+pub(super) fn bar_height(state: &GanttState, kit: &Kit) -> f32 {
+    let high = kit.ext::<PlanningTokens>().bar_height;
+    if state.baseline_shown() {
+        (high * BESIDE_PLANNED).round()
+    } else {
+        high
+    }
+}
+
+/// What the pale bars behind the others are, while they are shown: the name of the baseline.
+pub(super) fn legend(state: &GanttState, kit: &Kit) -> Option<El> {
+    let baseline = state.baseline().filter(|_| state.baseline_shown())?;
+    let layout = measures(kit);
+    let (wide, high) = (layout.space.section, bar_height(state, kit));
+    // The same as around the bars.
+    let bar = Primitive::Rect {
+        rect: [0.0, 0.0, wide, high],
+        role: PaintRole::Baseline,
+    };
+    let sign = format!("{}/legend/sign", state.key);
+    let sign = el().w(wide).h(high).child(plan_picture(sign, kit, &[bar]));
+    let name = text(baseline.name().to_owned())
+        .font(caption(kit))
+        .color(kit.c.text_muted)
+        .truncate();
+    // The rows say the name, too.
+    let legend = row()
+        .key(format!("{}/legend", state.key))
+        .items_center()
+        .min_w(0.0)
+        .gap(layout.space.related)
+        .a11y_hidden();
+    Some(legend.child(sign).child(name))
+}
+
 /// The time of one point and the window of the state, as the layout takes them.
 pub(super) fn frame(state: &GanttState, kit: &Kit) -> Frame {
     let [width, height] = state.size();
@@ -452,6 +492,6 @@ pub(super) fn frame(state: &GanttState, kit: &Kit) -> Frame {
         height,
         top: state.top(),
         row_height: measures(kit).size.row,
-        bar_height: kit.ext::<PlanningTokens>().bar_height,
+        bar_height: bar_height(state, kit),
     }
 }

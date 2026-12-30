@@ -282,3 +282,21 @@ fn rim(white: Color, opacity: f32) -> Vec<Shadow> {
     };
     (opacity > 0.0).then_some(edge).into_iter().collect()
 }
+
+#[cfg(all(test, feature = "charts-statistical"))]
+mod tests {
+    use crate::view::theme_projectious::{AppearanceChoice, kit};
+    use crate::view::tokens::cells_hard_to_read;
+
+    #[test]
+    fn sta033_numbers_are_easily_read_on_every_cell() {
+        for choice in [
+            AppearanceChoice::Light,
+            AppearanceChoice::NavyDark,
+            AppearanceChoice::DeepDark,
+        ] {
+            let wrong = cells_hard_to_read(&kit(choice, &rune_kit::KitEnv::new(false)));
+            assert!(wrong.is_empty(), "{choice:?}: {wrong:?}");
+        }
+    }
+}

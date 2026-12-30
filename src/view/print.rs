@@ -6,6 +6,8 @@
 //! `model::export::PdfWriter`, or hands them to the system.
 
 mod document;
+#[cfg(feature = "math")]
+mod formulas;
 mod layout;
 mod page;
 #[cfg(feature = "planning")]

@@ -138,6 +138,7 @@ fn page(app: &App, _: &mut Cx<App>) -> El {
         |a: &mut App| &mut a.pivot,
         |a: &App| &a.rows,
     )
+    .foldable(true)
     .on_event(|a: &mut App, event, _| a.events.push(event));
     let side = col()
         .key("side")
@@ -208,6 +209,11 @@ fn names(rt: &mut Runtime<App>, role: &str) -> Vec<String> {
     let all = nodes.iter().filter(|n| n["role"] == role);
     all.map(|n| n["name"].as_str().unwrap_or_default().to_owned())
         .collect()
+}
+
+fn focused(rt: &Runtime<App>) -> String {
+    let found = rt.elements().into_iter().find(|e| e.focused);
+    found.and_then(|e| e.key).unwrap_or_default()
 }
 
 fn drills(app: &App) -> Vec<Vec<String>> {
@@ -389,45 +395,62 @@ fn j3_drill_into_a_total_and_a_value() {
     assert_eq!(drills(&rt.state), [["o0", "o1", "o2", "o3"]]);
 }
 
-#[test]
-fn j4_fields_move_by_button_and_change() {
-    let mut rt = run(app());
-    let layout_of = |rt: &mut Runtime<App>| match taken(rt).as_slice() {
+/// Opens the menu of a line and takes one of its choices.
+fn choose(rt: &mut Runtime<App>, menu: &str, choice: &str) {
+    click(rt, menu);
+    glide(rt);
+    click(rt, &format!("{menu}/{choice}"));
+    glide(rt);
+}
+
+/// Menus open and lists glide to their new places.
+fn glide(rt: &mut Runtime<App>) {
+    for _ in 0..20 {
+        settle(rt);
+    }
+}
+
+fn layout_of(rt: &mut Runtime<App>) -> PivotLayout {
+    match taken(rt).as_slice() {
         [PivotEvent::LayoutChanged(layout)] => layout.clone(),
         other => panic!("one layout change, not {other:?}"),
-    };
-    click(&mut rt, "sales/fields/field/city/across");
+    }
+}
+
+#[test]
+fn j4_fields_move_by_menu_and_change() {
+    let mut rt = run(app());
+    choose(&mut rt, "sales/fields/field/city/more", "across");
     let l = layout_of(&mut rt);
     assert_eq!(l.rows.len(), 1);
     assert_eq!(l.columns[1].column, Id::new("city"));
-    // The focus followed the field: Enter moves it back.
-    press(&mut rt, Key::Enter);
-    let l = layout_of(&mut rt);
-    assert_eq!(l.rows[1].column, Id::new("city"));
-    click(&mut rt, "sales/fields/field/city/earlier");
+    choose(&mut rt, "sales/fields/field/city/more", "across");
+    assert_eq!(layout_of(&mut rt).rows[1].column, Id::new("city"));
+    choose(&mut rt, "sales/fields/field/city/more", "earlier");
     assert_eq!(layout_of(&mut rt).rows[0].column, Id::new("city"));
-    click(&mut rt, "sales/fields/field/amount/values");
+    // At the first place there is no way further up.
+    choose(&mut rt, "sales/fields/field/city/more", "earlier");
+    assert!(taken(&mut rt).is_empty());
+    press(&mut rt, Key::Escape);
+    glide(&mut rt);
+    choose(&mut rt, "sales/fields/field/amount/add", "values");
     let l = layout_of(&mut rt);
     assert_eq!(l.measures[1], measure("amount", PivotAggregate::Count));
-    click(&mut rt, "sales/fields/value/1/aggregate");
-    assert_eq!(
-        layout_of(&mut rt).measures[1].aggregate,
-        PivotAggregate::Mean
-    );
-    click(&mut rt, "sales/fields/field/city/order");
+    choose(&mut rt, "sales/fields/field/city/order", "descending");
     assert!(layout_of(&mut rt).rows[0].order.descending);
-    click(&mut rt, "sales/fields/field/city/order");
+    choose(&mut rt, "sales/fields/field/city/order", "0/ascending");
     assert_eq!(layout_of(&mut rt).rows[0].order.measure, Some(0));
-    click(&mut rt, "sales/fields/value/1/remove");
+    choose(&mut rt, "sales/fields/value/1/more", "remove");
     assert_eq!(layout_of(&mut rt).measures.len(), 1);
-    click(&mut rt, "sales/fields/field/year/remove");
+    choose(&mut rt, "sales/fields/field/year/more", "remove");
     assert!(layout_of(&mut rt).columns.is_empty());
-    click(&mut rt, "sales/fields/field/year/columns");
+    choose(&mut rt, "sales/fields/field/year/add", "columns");
     assert_eq!(layout_of(&mut rt).columns[0].column, Id::new("year"));
     let buttons = names(&mut rt, "button");
     for wanted in [
-        "Move City to columns",
-        "Move City later",
+        "Options of City",
+        "Options of Amount, sum",
+        "Add Amount",
         "Change the summary of Amount, now sum",
         "Change the order of City, now by Amount, sum, ascending",
     ] {
@@ -436,6 +459,102 @@ fn j4_fields_move_by_button_and_change() {
             "{wanted} in {buttons:?}"
         );
     }
+}
+
+#[test]
+fn pvt035_every_function_is_offered_by_name() {
+    let mut rt = run(app());
+    click(&mut rt, "sales/fields/value/0/aggregate");
+    glide(&mut rt);
+    let offered = names(&mut rt, "menu-item-radio");
+    assert_eq!(
+        offered,
+        [
+            "Sum",
+            "Count",
+            "Average",
+            "Smallest",
+            "Largest",
+            "Different values"
+        ]
+    );
+    click(&mut rt, "sales/fields/value/0/aggregate/mean");
+    glide(&mut rt);
+    let l = layout_of(&mut rt);
+    assert_eq!(l.measures, [measure("amount", PivotAggregate::Mean)]);
+    // A function that the same column shows already cannot be chosen a second time.
+    choose(&mut rt, "sales/fields/field/amount/add", "values");
+    assert_eq!(
+        layout_of(&mut rt).measures[1].aggregate,
+        PivotAggregate::Sum
+    );
+    choose(&mut rt, "sales/fields/value/1/aggregate", "mean");
+    assert!(taken(&mut rt).is_empty());
+}
+
+#[test]
+fn pvt036_the_menu_of_a_field_works_by_keyboard_and_gives_the_focus_back() {
+    let mut rt = run(app());
+    let button = "sales/fields/field/city/more";
+    click(&mut rt, button);
+    glide(&mut rt);
+    press(&mut rt, Key::Escape);
+    glide(&mut rt);
+    assert_eq!(focused(&rt), button);
+    press(&mut rt, Key::Enter);
+    glide(&mut rt);
+    let offered = names(&mut rt, "menu-item");
+    assert_eq!(
+        offered,
+        [
+            "Move City earlier",
+            "Move City later",
+            "Move City to columns",
+            "Remove City"
+        ]
+    );
+    // Up from the first choice is the last one: the field leaves the rows.
+    press(&mut rt, Key::End);
+    press(&mut rt, Key::Enter);
+    glide(&mut rt);
+    assert_eq!(layout_of(&mut rt).rows.len(), 1);
+    // The focus went with the field to the list of those that are not used.
+    assert_eq!(focused(&rt), "sales/fields/field/city/add");
+}
+
+#[test]
+fn pvt037_the_lists_fold_away_behind_a_button() {
+    let mut rt = run(app());
+    click(&mut rt, "sales/fields/fold");
+    glide(&mut rt);
+    assert_eq!(taken(&mut rt), [PivotEvent::FieldsShown(false)]);
+    assert!(!rt.state.pivot.fields_shown());
+    assert!(rt.find("sales/fields/rows").is_none());
+    // The focus stays, so the same key opens them again.
+    press(&mut rt, Key::Enter);
+    glide(&mut rt);
+    assert_eq!(taken(&mut rt), [PivotEvent::FieldsShown(true)]);
+    assert!(rt.find("sales/fields/rows").is_some());
+}
+
+#[test]
+fn pvt038_the_function_stands_below_the_name() {
+    let mut rt = run(app());
+    let titles = names(&mut rt, "column-header");
+    assert!(titles.iter().any(|t| t == "Amount, sum"), "{titles:?}");
+    let shown = |key: &str| {
+        let found = rt.element_details(key).unwrap();
+        found.displayed_text().unwrap().to_owned()
+    };
+    assert_eq!(shown("sales/measure/0/name"), "Amount");
+    assert_eq!(shown("sales/measure/0/function"), "Sum");
+    let place = |key: &str| rt.presented(key).unwrap().0;
+    let (name, function) = (
+        place("sales/measure/0/name"),
+        place("sales/measure/0/function"),
+    );
+    assert!(function[1] >= name[1] + name[3], "{function:?} {name:?}");
+    assert!(function[3] < name[3], "the function is not smaller");
 }
 
 fn centre(rt: &Runtime<App>, key: &str) -> (f32, f32) {
@@ -453,7 +572,7 @@ fn foot(rt: &mut Runtime<App>, key: &str) -> (f32, f32) {
     (x + width / 2.0, y + height - 2.0)
 }
 
-fn drag(rt: &mut Runtime<App>, from: &str, to: (f32, f32)) {
+fn carry(rt: &mut Runtime<App>, from: &str, to: (f32, f32)) {
     let from = centre(rt, from);
     rt.pointer_down(from.0, from.1);
     for step in 1..=8_u8 {
@@ -464,11 +583,62 @@ fn drag(rt: &mut Runtime<App>, from: &str, to: (f32, f32)) {
         );
         rt.frame(1.0 / 60.0);
     }
+}
+
+fn drag(rt: &mut Runtime<App>, from: &str, to: (f32, f32)) {
+    carry(rt, from, to);
     rt.pointer_up(to.0, to.1);
-    // The lists glide to their new places.
-    for _ in 0..15 {
-        settle(rt);
-    }
+    glide(rt);
+}
+
+#[test]
+fn pvt039_while_a_field_is_carried_the_lists_show_where_it_goes() {
+    let mut rt = run(app());
+    let year = centre(&rt, "sales/fields/field/year/handle");
+    let before = picture(&mut rt);
+    // The upper half of a field: the gap above it.
+    let upper = (year.0, year.1 - 8.0);
+    carry(&mut rt, "sales/fields/field/city/handle", upper);
+    glide(&mut rt);
+    // The field floats with the pointer, held where it was taken.
+    let floating = rt.app_drag_preview_rect().unwrap();
+    let grip = floating[1] + floating[3] / 2.0;
+    assert!((grip - upper.1).abs() < 1.0, "{floating:?} at {upper:?}");
+    assert_ne!(picture(&mut rt), before, "nothing shows the target");
+    save(&mut rt, "carried");
+    // Nothing moved away below the pointer.
+    assert_eq!(centre(&rt, "sales/fields/field/year/handle"), year);
+    // Escape puts it back, and nothing stays marked.
+    press(&mut rt, Key::Escape);
+    rt.pointer_up(upper.0, upper.1);
+    glide(&mut rt);
+    assert!(taken(&mut rt).is_empty());
+    assert_eq!(rt.state.pivot.layout(), &layout());
+    // The lower half: the gap below it.
+    let lower = (year.0, year.1 + 8.0);
+    drag(&mut rt, "sales/fields/field/city/handle", lower);
+    let columns = layout_of(&mut rt).columns;
+    let columns: Vec<_> = columns.iter().map(|f| f.column.as_str()).collect();
+    assert_eq!(columns, ["year", "city"]);
+}
+
+#[test]
+fn pvt039_a_field_moves_down_in_its_own_list() {
+    let mut rt = run(app());
+    let city = centre(&rt, "sales/fields/field/city/handle");
+    drag(
+        &mut rt,
+        "sales/fields/field/region/handle",
+        (city.0, city.1 + 8.0),
+    );
+    let rows = layout_of(&mut rt).rows;
+    let rows: Vec<_> = rows.iter().map(|f| f.column.as_str()).collect();
+    assert_eq!(rows, ["city", "region"]);
+    // The gap above the next field is where it stands already.
+    let region = centre(&rt, "sales/fields/field/region/handle");
+    let upper = (region.0, region.1 - 8.0);
+    drag(&mut rt, "sales/fields/field/city/handle", upper);
+    assert!(taken(&mut rt).is_empty());
 }
 
 #[test]
@@ -482,8 +652,9 @@ fn j4_fields_move_by_dragging() {
         panic!("one layout change, not {events:?}");
     };
     assert_eq!(l.columns[1].column, Id::new("city"));
-    // Onto a field: before it.
+    // Onto the upper half of a field: before it.
     let year = centre(&rt, "sales/fields/field/year/handle");
+    let year = (year.0, year.1 - 8.0);
     drag(&mut rt, "sales/fields/field/city/handle", year);
     let events = taken(&mut rt);
     let [PivotEvent::LayoutChanged(l)] = events.as_slice() else {
@@ -514,7 +685,7 @@ fn j4_a_change_above_a_limit_changes_nothing_and_says_why() {
         events: Vec::new(),
         dark: false,
     });
-    click(&mut rt, "sales/fields/field/city/across");
+    choose(&mut rt, "sales/fields/field/city/more", "across");
     assert!(taken(&mut rt).is_empty());
     assert_eq!(rt.state.pivot.layout(), &layout());
     let alerts = names(&mut rt, "alert");
@@ -692,4 +863,55 @@ fn pvt034_a_stored_layout_reads_back_and_names_another_version() {
     let newer = r#"{"schema_version":7,"anything":true}"#;
     let refused = serde_json::from_str::<PivotLayout>(newer).unwrap_err();
     assert!(refused.to_string().contains("unsupported_version 7"));
+}
+
+#[test]
+fn pvt039_a_value_goes_to_the_shown_gap_where_its_column_stands_already() {
+    let mut l = layout();
+    l.rows = ["amount", "city", "region"].map(PivotField::new).into();
+    l.columns.clear();
+    let mut rt = run(app_of(sales(), l));
+    let city = centre(&rt, "sales/fields/field/city/handle");
+    let below = (city.0, city.1 + 8.0);
+    drag(&mut rt, "sales/fields/value/0/handle", below);
+    let rows = layout_of(&mut rt).rows;
+    let rows: Vec<_> = rows.iter().map(|f| f.column.as_str()).collect();
+    assert_eq!(rows, ["city", "amount", "region"]);
+}
+
+#[test]
+fn pvt039_a_value_that_the_host_removes_during_the_drag_moves_no_other() {
+    let mut l = layout();
+    l.measures.push(measure("amount", PivotAggregate::Mean));
+    let mut rt = run(app_of(sales(), l));
+    let year = centre(&rt, "sales/fields/field/year/handle");
+    carry(&mut rt, "sales/fields/value/0/handle", year);
+    let mut other = rt.state.pivot.layout().clone();
+    other.measures.remove(0);
+    let app = &mut rt.state;
+    app.pivot.set_layout(other.clone(), &app.rows).unwrap();
+    glide(&mut rt);
+    let year = centre(&rt, "sales/fields/field/year/handle");
+    rt.pointer_move(year.0, year.1);
+    rt.pointer_up(year.0, year.1);
+    glide(&mut rt);
+    assert!(taken(&mut rt).is_empty());
+    assert_eq!(rt.state.pivot.layout(), &other);
+}
+
+#[test]
+fn pvt023_the_cell_with_the_cursor_is_whole() {
+    let many = (0..80).map(|i| record(&format!("R{i:02}"), "X", 2025, i));
+    let mut l = layout();
+    l.rows = vec![PivotField::new("region")];
+    let mut rt = run(app_of(rows(many.collect()), l));
+    click(&mut rt, "sales/cell/0/0");
+    for _ in 0..40 {
+        press(&mut rt, Key::Down);
+    }
+    glide(&mut rt);
+    let cell = rt.presented("sales/cell/40/0").unwrap().0;
+    #[allow(clippy::cast_precision_loss)]
+    let foot = SIZE.1 as f32;
+    assert!(cell[1] + cell[3] <= foot + 0.5, "cut off: {cell:?}");
 }

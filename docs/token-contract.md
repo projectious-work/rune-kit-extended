@@ -128,6 +128,22 @@ Feature `document-view`.
 | `embed_height` | Height of a drawn chart or plan, in points | `f32` | points | `360.0` | light and dark alike | the neutral derivation applies |
 | `content_width` | Largest width of the text, in points | `f32` | points | `720.0` | light and dark alike | the neutral derivation applies |
 
+## CanvasTokens
+
+Feature `canvas`.
+
+| Field | Purpose | Type | Unit | Neutral derivation | Appearances and states | When omitted |
+|---|---|---|---|---|---|---|
+| `ground` | Ground of a drawing without a color of its own | `Color` | — | `c.bg_base` | light and dark; carries `ink` | the neutral derivation applies |
+| `grid` | Points of the grid | `Color` | — | `c.border_base` | light and dark; none needed: it carries no information alone | the neutral derivation applies |
+| `ink` | Lines and texts: ink, gray, red, orange, yellow, green, teal, blue, violet | `[Color; 9]` | — | `c.text_base` and eight fixed colors for each appearance | light and dark; needs 4.5:1 to `ground` | the neutral derivation applies |
+| `area` | Areas that are filled evenly, in the same order | `[Color; 9]` | — | `ground` with 30 % of the bright colors on a light ground, 20 % of the deep ones on a dark one | light and dark; `ink` of the same color on it needs 4.5:1 | the neutral derivation applies |
+| `hatch` | Lines that fill an area, in the same order | `[Color; 9]` | — | `ground` with 55 % of `ink` | light and dark; none needed: the edge of the shape is an `ink` | the neutral derivation applies |
+| `chosen` | Frame and handles of what is chosen | `Color` | — | `c.border_focus` | light and dark; needs 3:1 | the neutral derivation applies |
+| `guide` | Lines that show why something snapped | `Color` | — | red of `ink` | light and dark; needs 3:1 | the neutral derivation applies |
+| `pointer` | Trail of the pointer to show things with | `Color` | — | red of `ink` | light and dark; needs 3:1 | the neutral derivation applies |
+| `hand` | Font of texts that look written by hand; the library brings none | `Option<Family>` | — | `None`: the font of the application | light and dark alike | the neutral derivation applies |
+
 ## EditorTokens
 
 Feature `editors`.
@@ -155,10 +171,12 @@ Feature `diagrams`.
 | `group_bg` | Group of nodes | `Color` | — | `c.layer_02` | light and dark; `c.text_base` on it needs 4.5:1 | the neutral derivation applies |
 | `highlight` | Selected node or path | `Color` | — | `c.border_focus` | light and dark; needs 3:1 | the neutral derivation applies |
 | `error` | Node or edge with an error | `Color` | — | `c.danger.icon` | light and dark; needs 3:1 | the neutral derivation applies |
+| `edge_width` | Width of a line between nodes, in points | `f32` | points | `1.25` | light and dark alike | the neutral derivation applies |
+| `edge_strong` | Width of a selected line or one with an error, in points | `f32` | points | `2.25` | light and dark alike | the neutral derivation applies |
 
 # The design layer
 
-The groups below make `Design` (`design-layer@v3`), which every feature compiles. It holds what several
+The groups below make `Design` (`design-layer@v5`), which every feature compiles. It holds what several
 components share. `Design::derive(&kit)` gives the neutral values; a theme sets some fields, derives the
 rest and calls `apply`:
 
@@ -178,6 +196,27 @@ The edges of radios, checked boxes and neutral buttons (`metrics.radio_look`, `c
 A theme that changes colors only needs no layer of its own: `derive` gives it the neutral distances,
 text styles, sizes and density.
 
+`Design::look(kit)` gives any `Kit` the finished look of this library in one call, that of the gallery: the
+layer applied, clearer quiet texts, filled checked boxes and quiet dividing lines. For a system that asks for
+more contrast, pass `kit.increased_contrast()`:
+
+```rust
+let kit = Design::look(Kit::neutral(dark));
+```
+
+## ChemistryTokens
+
+Feature `chemistry`.
+
+| Field | Purpose | Type | Unit | Neutral derivation | Appearances and states | When omitted |
+|---|---|---|---|---|---|---|
+| `ink` | Bonds, arrows and letters | `Color` | — | `c.text_base` | light and dark; needs 4.5:1 | the neutral derivation applies |
+| `oxygen` | Letters of oxygen | `Color` | — | a red, moved toward `c.text_base` until it has 4.5:1 | light and dark; needs 4.5:1; the letter says the element, too | the neutral derivation applies |
+| `nitrogen` | Letters of nitrogen | `Color` | — | a blue, moved in the same way | as `oxygen` | the neutral derivation applies |
+| `sulfur` | Letters of sulfur and selenium | `Color` | — | a dark yellow, moved in the same way | as `oxygen` | the neutral derivation applies |
+| `phosphorus` | Letters of phosphorus and boron | `Color` | — | an orange, moved in the same way | as `oxygen` | the neutral derivation applies |
+| `halogen` | Letters of fluorine, chlorine, bromine and iodine | `Color` | — | a green, moved in the same way | as `oxygen` | the neutral derivation applies |
+
 ## MapTokens
 
 Feature `maps`.
@@ -194,6 +233,23 @@ Feature `maps`.
 | `place_size` | Diameter of the circle with the largest value | `f32` | points | `36.0` | light and dark alike | the neutral derivation applies |
 | `link` | Line of a connection | `Color` | — | fourth color of `ChartTokens::series` | light and dark; needs 3:1 | the neutral derivation applies |
 | `link_width` | Width of the line with the largest value | `f32` | points | `6.0` | light and dark alike | the neutral derivation applies |
+
+## ChessTokens
+
+Feature `chess`.
+
+| Field | Purpose | Type | Unit | Neutral derivation | Appearances and states | When omitted |
+|---|---|---|---|---|---|---|
+| `light` | Light square | `Color` | — | white with 14 percent of `c.info.icon` | bright in light and dark; `ink` on it needs 4.5:1 | the neutral derivation applies |
+| `dark` | Dark square | `Color` | — | white with 62 to 34 percent of `c.info.icon`, the most that leaves `ink` 4.5:1 | bright in light and dark; `ink` on it needs 4.5:1 | the neutral derivation applies |
+| `print` | Ground of a printed board, and the lines that fill its dark squares | `[Color; 2]` | — | `paper`, and `paper` with 60 percent of `ink` | light and dark alike | the neutral derivation applies |
+| `paper` | White pieces, and the lines in black ones | `Color` | — | white | light and dark alike | the neutral derivation applies |
+| `ink` | Black pieces, outlines, and the edge of a printed board | `Color` | — | `c.black`, opaque | light and dark alike | the neutral derivation applies |
+| `last` | Squares of the last move | `Color` | — | `c.warning.icon` with 45 percent | light and dark; none needed: the moves say it, too | the neutral derivation applies |
+| `chosen` | Chosen piece and the squares that it can go to | `Color` | — | `c.success.icon`, with ink until it has 3:1 | light and dark; needs 3:1 to `light`; frame, dot and ring tell it by form | the neutral derivation applies |
+| `check` | Frame around a king that is attacked | `Color` | — | `c.danger.icon`, with ink until it has 3:1 | light and dark; needs 3:1 to `light`; the line below the board says it, too | the neutral derivation applies |
+| `marks` | Green, red, yellow and blue marks of the author | `[Color; 4]` | — | `c.success.icon`, `c.danger.icon`, `c.warning.icon`, `c.info.icon`, each with ink until it has 3:1 | light and dark; needs 3:1 to `light` | the neutral derivation applies |
+| `shown` | Ground of the shown move in the text | `Color` | — | the card with 5 to 50 percent of `c.info.icon`, or of white or black away from the text: the first with 1.35:1 to the card, else the one with most, where the text keeps 4.5:1 | light and dark; `c.text_base` on it needs 4.5:1; the move is underlined, too | the neutral derivation applies |
 
 ## Design
 
@@ -233,8 +289,8 @@ Distances as at the density `Regular`. `Design::spacing` gives them with the pur
 | `related` | Between separate controls, beside and below each other | `f32` | points | `s2` | light and dark alike | the neutral derivation applies |
 | `group` | Between groups of controls with a topic of their own | `f32` | points | `s4` | light and dark alike | the neutral derivation applies |
 | `section` | Between sections, and around an empty state | `f32` | points | `s5` | light and dark alike | the neutral derivation applies |
-| `panel` | Inside a panel or notice | `f32` | points | `s2` | light and dark alike | the neutral derivation applies |
-| `page` | Inside a page | `f32` | points | `s4` | light and dark alike | the neutral derivation applies |
+| `panel` | Inside a panel or notice | `f32` | points | `s4` | light and dark alike | the neutral derivation applies |
+| `page` | Inside a page | `f32` | points | `s5` | light and dark alike | the neutral derivation applies |
 
 ## TextRoles
 
@@ -242,12 +298,12 @@ The text styles. `TextRoles::style` gives Rune's style of one, with the family o
 
 | Field | Purpose | Type | Unit | Neutral derivation | Appearances and states | When omitted |
 |---|---|---|---|---|---|---|
-| `display` | The largest title | `TypeStyle` | — | `ty.ui_medium` plus 19 points, heading family | light and dark | the neutral derivation applies |
-| `h1` | Heading of level 1 | `TypeStyle` | — | `ty.ui_medium` plus 11 points | light and dark | the neutral derivation applies |
-| `h2` | Heading of level 2 | `TypeStyle` | — | `ty.ui_medium` plus 7 points | light and dark | the neutral derivation applies |
-| `h3` | Heading of level 3 | `TypeStyle` | — | `ty.ui_medium` plus 4 points | light and dark | the neutral derivation applies |
-| `h4` | Heading of level 4 | `TypeStyle` | — | `ty.ui_medium` plus 2 points | light and dark | the neutral derivation applies |
-| `h5` | Heading of level 5, such as the title of a chart | `TypeStyle` | — | `ty.ui_medium` | light and dark | the neutral derivation applies |
+| `display` | The largest title | `TypeStyle` | — | 40 points, weight 700, heading family; all headings grow with `ty.ui_medium` | light and dark | the neutral derivation applies |
+| `h1` | Heading of level 1 | `TypeStyle` | — | 32 points, weight 700 | light and dark | the neutral derivation applies |
+| `h2` | Heading of level 2 | `TypeStyle` | — | 26 points, weight 600 | light and dark | the neutral derivation applies |
+| `h3` | Heading of level 3 | `TypeStyle` | — | 22 points, weight 600 | light and dark | the neutral derivation applies |
+| `h4` | Heading of level 4 | `TypeStyle` | — | 18 points, weight 600 | light and dark | the neutral derivation applies |
+| `h5` | Heading of level 5, such as the title of a chart | `TypeStyle` | — | 15 points, weight 600 | light and dark | the neutral derivation applies |
 | `body_large` | Large running text | `TypeStyle` | — | `ty.ui` plus 2 points, body family | light and dark | the neutral derivation applies |
 | `body` | Running text | `TypeStyle` | — | `ty.ui` | light and dark | the neutral derivation applies |
 | `caption` | Captions and small labels | `TypeStyle` | — | `ty.small`, at least 12 points on lines of 16 | light and dark | the neutral derivation applies |
@@ -343,7 +399,7 @@ Colors and widths of the states of controls. Contrast is against the page and `c
 
 | Field | Purpose | Type | Unit | Neutral derivation | Appearances and states | When omitted |
 |---|---|---|---|---|---|---|
-| `control_edge` | Edge of a field or box | `Color` | — | the first of `c.border_strong`, `icon_faint`, `icon_muted`, `icon_base` that reaches 3:1 | light and dark; needs 3:1 | the neutral derivation applies |
+| `control_edge` | Edge of a field or box | `Color` | — | the quietest mix of `c.icon_muted` and `c.bg_base` that reaches 3:1, or 4.5:1 with increased contrast | light and dark; needs 3:1 | the neutral derivation applies |
 | `text_quiet` | Quiet text | `Color` | — | `c.text_muted`, moved toward `c.text_base` until it reaches 4.5:1 | light and dark; needs 4.5:1 | the neutral derivation applies |
 | `focus` | Focus ring | `Color` | — | `c.border_focus`, moved toward `c.text_base` only if below 3:1 | light and dark; needs 3:1 | the neutral derivation applies |
 | `focus_width` | Width of the focus ring | `f32` | points | `2.0` | light and dark alike | the neutral derivation applies |
