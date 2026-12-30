@@ -175,6 +175,21 @@ fn ntf_j1_messages_stand_by_day_the_newest_first() {
     assert_eq!(rt.state.log, []);
 }
 
+/// The list keeps in line with what stands above it, and the rings of its buttons have room.
+#[test]
+fn ntf_j1_the_messages_begin_where_the_filter_begins() {
+    let rt = start(app());
+    let all = rt.elements();
+    let entry = all.iter().find(|e| e.role == "listitem").unwrap().rect;
+    let list = all.iter().find(|e| {
+        let key = e.key.as_deref().unwrap_or_default();
+        key.ends_with("/list")
+    });
+    let (list, filter) = (list.unwrap().rect, rect(&rt, "center/filter"));
+    assert!((entry[0] - filter[0]).abs() < 0.5, "{entry:?} {filter:?}");
+    assert!(list[0] <= entry[0] - 3.0, "{list:?} {entry:?}");
+}
+
 #[test]
 fn ntf_j2_every_control_reports_once() {
     let mut rt = start(app());

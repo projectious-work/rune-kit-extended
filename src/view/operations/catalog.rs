@@ -511,8 +511,6 @@ impl<S: 'static> ResourceCatalog<S> {
             .flex_wrap()
             .items_center()
             .gap(layout.space.group)
-            // The focus ring of the field needs the room.
-            .padding(layout.ring())
             .child(field)
             .children(choice)
             .child(count)
@@ -523,7 +521,6 @@ impl<S: 'static> ResourceCatalog<S> {
         let layout = measures(kit);
         let count = state.shown.len();
         let gap = layout.space.group;
-        let edge = layout.ring();
         let size = card_size(kit, state.figures);
         // In a narrow list a card may not be wider than the list.
         let room = state.width;
@@ -591,14 +588,13 @@ impl<S: 'static> ResourceCatalog<S> {
             .grow(1.0)
             .min_h(0.0)
             .self_stretch()
-            .padding(edge)
             .scroll(ScrollSpec::default())
             .child(grid);
         if !self.still {
             list = list
                 .on_scroll_offset_state(move |s: &mut S, at: ScrollPos, tx| {
                     let state = (sizes.get_mut)(s);
-                    let width = at.viewport[0] - 2.0 * edge;
+                    let width = at.viewport[0];
                     if (state.width - width).abs() < 1.0 {
                         tx.live_only();
                     } else {
