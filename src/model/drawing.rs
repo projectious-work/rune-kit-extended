@@ -19,7 +19,12 @@ mod syntax;
 #[cfg(test)]
 mod tests;
 
+pub use chain::{Branch, Chain, Course, MOST_BRANCHES, MOST_STEPS, Step, StepShape, StepState};
 pub use lines::{arc, bezier, bow, corners, middle};
+pub use relations::{
+    Attribute, Cardinality, Entity, EntityDiagram, EntityNotation, MOST_ATTRIBUTES, MOST_ENTITIES,
+    MOST_RELATION_ENDS, MOST_RELATIONS, Relation, RelationEnd,
+};
 pub use sketch::{
     Anchor, Area, Dash, Drawing, Ink, MOST_DRAWN, Mark, Paint, Part, Picture, Sketch, Spacing,
     Stroke, Tip, Tone, Type, Weight,
