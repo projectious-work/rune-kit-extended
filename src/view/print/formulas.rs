@@ -6,6 +6,7 @@ use rune_kit::Kit;
 use super::layout::{Face, Flow, Piece, Row, style};
 use crate::model::base::ModelError;
 use crate::model::math::{Formula, MathPart, MathStyle, math_parts};
+use crate::model::references::bare_tex;
 use crate::view::math::{math, math_inline, math_words};
 use crate::view::render::text_with_boxes;
 
@@ -146,8 +147,12 @@ impl Flow<'_> {
     pub(super) fn formula(&mut self, tex: &str) -> Result<(), ModelError> {
         let face = Face::Body;
         let room = self.formulas < MOST;
+        let written = tex;
+        let (bare, number) = bare_tex(tex).unzip();
+        let tex = bare.as_deref().unwrap_or(tex);
+        let number = number.flatten();
         let Some(Ok(formula)) = room.then(|| math(tex, MathStyle::Display)) else {
-            let rows = self.plain_rows(tex, self.room[0], face);
+            let rows = self.plain_rows(written, self.room[0], face);
             return self.paragraph(rows, 0.0, face);
         };
         self.formulas += 1;
@@ -157,10 +162,34 @@ impl Flow<'_> {
             size: style(self.kit, face).size * OWN,
         };
         let [width, height] = line.measure(self.kit, face);
-        let scale = (self.room[0] / width.max(1.0)).min(self.room[1] / height.max(1.0));
+        let size = style(self.kit, face).size;
+        // The number stands at the end of the line; the formula keeps a letter of space from it, and the
+        // same on its other side, so that it stays in the middle.
+        let number = number.map(|words| SetLine {
+            words,
+            formulas: Vec::new(),
+            size,
+        });
+        let beside = number
+            .as_ref()
+            .map_or(0.0, |n| n.measure(self.kit, face)[0]);
+        let room = (self.room[0]
+            - if beside > 0.0 {
+                2.0 * (beside + size)
+            } else {
+                0.0
+            })
+        .max(size);
+        let scale = (room / width.max(1.0)).min(self.room[1] / height.max(1.0));
         line.size *= scale.min(1.0);
         let [width, height] = line.measure(self.kit, face);
+        let number = number.map(|number| (number.measure(self.kit, face)[1], number));
+        let height = number.as_ref().map_or(height, |(own, _)| height.max(*own));
         self.need(height)?;
+        if let Some((own, line)) = number {
+            let at = [self.room[0] - beside, ((height - own) / 2.0).max(0.0)];
+            self.put(Piece::Set { at, line, face });
+        }
         self.put(Piece::Set {
             at: [((self.room[0] - width) / 2.0).max(0.0), 0.0],
             line,

@@ -347,7 +347,10 @@ impl DocumentState {
     ) -> Result<(), ModelError> {
         let written = source.into();
         let mut blocks = check(&written, limits)?;
-        let drawn = self.rules.as_ref().and_then(|rules| resolve(&written, rules));
+        let drawn = self
+            .rules
+            .as_ref()
+            .and_then(|rules| resolve(&written, rules));
         // Numbers and names make a document longer. One that is too much with them is shown as it is
         // written.
         let drawn = drawn.and_then(|drawn| {
@@ -718,7 +721,10 @@ mod tests {
             .set_source("# A title\n", &DocumentLimits::default())
             .unwrap();
         let (first, second) = (state.shared_source(), state.shared_source());
-        assert!(std::ptr::eq(first.as_ptr(), state.source().as_ptr()), "without references");
+        assert!(
+            std::ptr::eq(first.as_ptr(), state.source().as_ptr()),
+            "without references"
+        );
         assert!(std::sync::Arc::ptr_eq(&first, &second));
     }
 }

@@ -133,7 +133,11 @@ mod tests {
         let words = ReferenceMessages::default().words();
         for kind in ReferenceKind::ALL {
             let name = words.name(*kind, false).to_lowercase();
-            let sign = if *kind == ReferenceKind::Formula { "equation" } else { kind.sign() };
+            let sign = if *kind == ReferenceKind::Formula {
+                "equation"
+            } else {
+                kind.sign()
+            };
             assert_eq!(name, sign);
         }
     }

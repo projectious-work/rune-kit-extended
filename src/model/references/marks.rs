@@ -132,7 +132,10 @@ pub fn mentions(text: &str) -> Vec<Mention> {
     let mut out = Vec::new();
     let bytes = text.as_bytes();
     let mut at = 0;
-    while let Some(next) = bytes[at..].iter().position(|b| matches!(b, b'@' | b'\\' | b'[')) {
+    while let Some(next) = bytes[at..]
+        .iter()
+        .position(|b| matches!(b, b'@' | b'\\' | b'['))
+    {
         let start = at + next;
         let found = match bytes[start] {
             b'@' => single(text, start),
@@ -226,7 +229,10 @@ fn command(text: &str, at: usize) -> Option<Mention> {
     if !inner[end..].starts_with('}') {
         return None;
     }
-    let labels: Vec<_> = inner[..end].split(',').map(|l| l.trim().to_owned()).collect();
+    let labels: Vec<_> = inner[..end]
+        .split(',')
+        .map(|l| l.trim().to_owned())
+        .collect();
     let until = text.len() - inner.len() + end + 1;
     (labels.len() <= TOGETHER && labels.iter().all(|l| is_label(l))).then_some(Mention {
         range: at..until,
@@ -256,7 +262,10 @@ pub(crate) fn tex_marks(tex: &str) -> TexMarks {
     let mut out = TexMarks::default();
     let bytes = tex.as_bytes();
     let mut at = 0;
-    while let Some(next) = bytes.get(at..).and_then(|b| b.iter().position(|b| *b == b'\\')) {
+    while let Some(next) = bytes
+        .get(at..)
+        .and_then(|b| b.iter().position(|b| *b == b'\\'))
+    {
         let start = at + next;
         let name = start + 1;
         let letters = bytes[name..].iter().take_while(|b| b.is_ascii_alphabetic());
@@ -299,7 +308,10 @@ pub(crate) fn tex_marks(tex: &str) -> TexMarks {
 
 /// A formula without its label and number, and the number as it stands beside it.
 pub(crate) fn bare_tex(tex: &str) -> Option<(String, Option<String>)> {
-    if !["\\label", "\\tag", "\\notag", "\\nonumber"].iter().any(|sign| tex.contains(sign)) {
+    if !["\\label", "\\tag", "\\notag", "\\nonumber"]
+        .iter()
+        .any(|sign| tex.contains(sign))
+    {
         return None;
     }
     let marks = tex_marks(tex);
@@ -310,6 +322,12 @@ pub(crate) fn bare_tex(tex: &str) -> Option<(String, Option<String>)> {
         from = sign.end;
     }
     out.push_str(&tex[from..]);
-    let number = marks.tag.map(|tag| if marks.starred { tag } else { format!("({tag})") });
+    let number = marks.tag.map(|tag| {
+        if marks.starred {
+            tag
+        } else {
+            format!("({tag})")
+        }
+    });
     (!marks.signs.is_empty()).then(|| (out.trim().to_owned(), number))
 }

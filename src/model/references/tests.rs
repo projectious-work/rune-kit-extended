@@ -27,7 +27,11 @@ fn labels(text: &str) -> Vec<String> {
 
 #[test]
 fn xrf001_a_reference_ends_with_its_label() {
-    let found = |text: &str| mentions(text).first().map(|m| text[m.range.clone()].to_owned());
+    let found = |text: &str| {
+        mentions(text)
+            .first()
+            .map(|m| text[m.range.clone()].to_owned())
+    };
     for (text, part) in [
         ("see @thm:a.", "@thm:a"),
         ("see @thm:a: it", "@thm:a"),
@@ -40,7 +44,16 @@ fn xrf001_a_reference_ends_with_its_label() {
     ] {
         assert_eq!(found(text).as_deref(), Some(part), "{text}");
     }
-    for text in ["a@thm.de", "@", "@@a", "\\cref{}", "\\cref{a b}", "\\crefs{a}", "x@thm:a", "\\ref{a"] {
+    for text in [
+        "a@thm.de",
+        "@",
+        "@@a",
+        "\\cref{}",
+        "\\cref{a b}",
+        "\\crefs{a}",
+        "x@thm:a",
+        "\\ref{a",
+    ] {
         assert_eq!(labels(text), [""; 0], "{text}");
     }
 }
@@ -56,9 +69,19 @@ fn xrf002_labels_stand_at_the_end() {
 
 #[test]
 fn xrf003_a_statement_begins_with_its_sign() {
-    assert_eq!(theorem_sign("[!theorem] A"), Some((ReferenceKind::Theorem, 11)));
+    assert_eq!(
+        theorem_sign("[!theorem] A"),
+        Some((ReferenceKind::Theorem, 11))
+    );
     assert_eq!(theorem_sign("[!Proof]"), Some((ReferenceKind::Proof, 8)));
-    for text in ["[!note] A", "[!figure]", "[!theorem](a)", "[!theorem", " [!theorem]", "[!ä]"] {
+    for text in [
+        "[!note] A",
+        "[!figure]",
+        "[!theorem](a)",
+        "[!theorem",
+        " [!theorem]",
+        "[!ä]",
+    ] {
         assert_eq!(theorem_sign(text), None, "{text}");
     }
 }
@@ -129,7 +152,10 @@ fn xrf020_references_read_as_in_a_paper() {
     }
     assert_eq!(said(&all, "[@t1; @no]"), None);
     all.miss(&["no".into(), "thm:x".into()], false);
-    let faults = [ReferenceFault::Twice("t1".into()), ReferenceFault::Unknown("thm:x".into())];
+    let faults = [
+        ReferenceFault::Twice("t1".into()),
+        ReferenceFault::Unknown("thm:x".into()),
+    ];
     assert_eq!(all.faults(), faults);
 }
 
@@ -138,16 +164,30 @@ fn xrf030_the_signs_of_a_formula_are_taken_out() {
     let bare = |tex: &str| bare_tex(tex);
     assert_eq!(bare("x \\label{eq:a}"), Some(("x".into(), None)));
     assert_eq!(bare("x \\tag{3}"), Some(("x".into(), Some("(3)".into()))));
-    assert_eq!(bare("x \\tag*{A} \\label{a}"), Some(("x".into(), Some("A".into()))));
+    assert_eq!(
+        bare("x \\tag*{A} \\label{a}"),
+        Some(("x".into(), Some("A".into())))
+    );
     assert_eq!(bare("x \\notag"), Some(("x".into(), None)));
-    for tex in ["x", "\\\\label{a}", "\\tag{\\frac12}", "\\tag{", "\\labels{a}", "\\label{ä}", "\\"] {
+    for tex in [
+        "x",
+        "\\\\label{a}",
+        "\\tag{\\frac12}",
+        "\\tag{",
+        "\\labels{a}",
+        "\\label{ä}",
+        "\\",
+    ] {
         assert_eq!(bare(tex), None, "{tex}");
     }
 }
 
 #[test]
 fn xrf040_no_text_stops_or_crashes_it() {
-    let pieces = ["@", "[@", "a", "; ", "\\cref{", "}", "]", "{#", "ä", "\\", "-", ",", "\\tag{", "\u{a0}", "[!", "theorem", ":"];
+    let pieces = [
+        "@", "[@", "a", "; ", "\\cref{", "}", "]", "{#", "ä", "\\", "-", ",", "\\tag{", "\u{a0}",
+        "[!", "theorem", ":",
+    ];
     let mut seed = 7_u64;
     for _ in 0..20_000 {
         let mut text = String::new();
@@ -161,6 +201,7 @@ fn xrf040_no_text_stops_or_crashes_it() {
         let _ = (tail_label(&text), theorem_sign(&text), bare_tex(&text));
     }
     for sign in ["[@", "\\cref{", "@", "{#", "\\tag{", "[@a;"] {
-        let _ = mentions(&sign.repeat(200_000)).len() + tex_marks(&sign.repeat(200_000)).signs.len();
+        let _ =
+            mentions(&sign.repeat(200_000)).len() + tex_marks(&sign.repeat(200_000)).signs.len();
     }
 }

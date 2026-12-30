@@ -106,12 +106,14 @@ pub(in crate::view) fn places(source: &str) -> Vec<Place> {
             (!parts.is_empty()).then_some(parts)
         };
         match text {
-            Text::Line(inline) => out.extend(shifted(inline, in_line(inline)).filter_map(|range| {
-                Some(Place {
-                    parts: place(range)?,
-                    display: false,
-                })
-            })),
+            Text::Line(inline) => {
+                out.extend(shifted(inline, in_line(inline)).filter_map(|range| {
+                    Some(Place {
+                        parts: place(range)?,
+                        display: false,
+                    })
+                }))
+            }
             Text::Code(_) => {
                 let parts = place(0..bytes).filter(|p| stands_alone(source, p[0].start));
                 out.extend(parts.map(|parts| Place {

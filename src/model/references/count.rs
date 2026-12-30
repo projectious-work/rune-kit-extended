@@ -153,7 +153,11 @@ impl<'a> Numbering<'a> {
             return String::new();
         }
         let together = self.rules.together && kind.is_statement();
-        let counted = if together { ReferenceKind::Theorem } else { kind };
+        let counted = if together {
+            ReferenceKind::Theorem
+        } else {
+            kind
+        };
         let count = self.counts.entry(counted).or_default();
         *count += 1;
         let number = if self.rules.by_section {
@@ -173,7 +177,8 @@ impl<'a> Numbering<'a> {
     fn note(&mut self, kind: ReferenceKind, label: Option<&str>, number: &str, title: &str) {
         let Some(label) = label else { return };
         if self.references.by_label.contains_key(label) {
-            self.references.fault(ReferenceFault::Twice(label.to_owned()));
+            self.references
+                .fault(ReferenceFault::Twice(label.to_owned()));
             return;
         }
         if self.references.targets.len() >= TARGETS {
@@ -202,7 +207,10 @@ impl<'a> Numbering<'a> {
 
 /// The start of a title on one line.
 fn brief(title: &str) -> String {
-    let words = title.split_whitespace().flat_map(|word| [" ", word]).skip(1);
+    let words = title
+        .split_whitespace()
+        .flat_map(|word| [" ", word])
+        .skip(1);
     let mut out = String::new();
     for (count, c) in words.flat_map(str::chars).enumerate() {
         if count == TITLE {

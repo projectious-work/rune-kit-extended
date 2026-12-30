@@ -6,15 +6,17 @@
 
 mod count;
 mod marks;
+mod plain;
 mod say;
 #[cfg(test)]
 mod tests;
 
 pub use count::{Numbering, ReferenceFault, ReferenceTarget, References};
-pub use marks::{Mention, MentionForm, mentions, theorem_sign};
 #[cfg(feature = "math")]
 pub(crate) use marks::bare_tex;
+pub use marks::{Mention, MentionForm, mentions, theorem_sign};
 pub(crate) use marks::{caption_label, caption_lead, tail_label, tex_marks};
+pub(crate) use plain::{PROOF_END, TextRole, TextSigns, head_words, text_signs};
 pub use say::{ReferencePart, ReferenceRules, ReferenceWords};
 
 macro_rules! kinds {

@@ -15,7 +15,7 @@ use rune_kit_extended::view::messages::ReferenceMessages;
 #[path = "support/editor_window.rs"]
 mod window;
 
-use window::{nodes, save, says, settle};
+use window::{click, nodes, save, says, settle};
 
 struct App {
     document: DocumentState,
@@ -141,7 +141,12 @@ fn xrf_a_paper_reads_as_printed() {
     let headings = rules().headings(true).by_section(true).together(true);
     let mut rt = run(state(PAPER, headings), SIZE, true);
     save(&mut rt, "references", "paper-dark.png", SIZE);
-    for words in ["1\u{2002}Sides", "Theorem\u{a0}1.2", "Corollary\u{a0}1.4", "Section\u{a0}1"] {
+    for words in [
+        "1\u{2002}Sides",
+        "Theorem\u{a0}1.2",
+        "Corollary\u{a0}1.4",
+        "Section\u{a0}1",
+    ] {
         assert!(says(&mut rt, words), "{words}");
     }
     let narrow = (360.0, 1800.0);
@@ -159,5 +164,169 @@ fn xrf_nothing_changes_without_rules() {
     // With rules a document without signs is the same one.
     let plain = "# A\n\ntext @bernhard, a@b.example\n\n> quote\n";
     let document = state(plain, rules());
-    assert!(document.references().targets().is_empty() && document.references().faults().is_empty());
+    assert!(
+        document.references().targets().is_empty() && document.references().faults().is_empty()
+    );
+}
+
+#[test]
+fn xrf_a_reference_leads_to_its_target() {
+    let filler = "A paragraph of its own.\n\n".repeat(60);
+    let source = format!(
+        "See @thm:far.\n\n{filler}> [!theorem] Far {{#thm:far}}\n> It is here.\n\n{filler}"
+    );
+    let mut rt = run(state(&source, rules()), (500.0, 400.0), false);
+    assert!(!says(&mut rt, "It is here."));
+    let link = nodes(&mut rt)
+        .into_iter()
+        .find(|n| n["role"] == "link" && n["name"] == "Theorem\u{a0}1")
+        .unwrap();
+    let key = link["key"].as_str().unwrap().to_owned();
+    click(&mut rt, &key);
+    let anchor = DocumentEvent::Link(LinkTarget::Anchor("thm:far".into()));
+    assert_eq!(rt.state.events, [anchor]);
+    assert!(says(&mut rt, "It is here."));
+}
+
+#[test]
+fn xrf_hostile_documents_are_read_in_a_short_time() {
+    let start = std::time::Instant::now();
+    let many: String = (0..5_000)
+        .map(|n| format!("> [!theorem] {{#thm:a{n}}}\n> By @thm:a{}.\n\n", n / 2))
+        .collect();
+    for source in [
+        many,
+        "[@a:b; ".repeat(20_000),
+        "\\cref{".repeat(20_000),
+        "@thm:".repeat(20_000),
+        "{#a:".repeat(20_000),
+        "> [!proof]\n\n".repeat(5_000),
+        format!("$$\n{}\n$$", "\\label{a:b}\\tag{".repeat(5_000)),
+        format!("{}[!theorem] x", "> ".repeat(60)),
+    ] {
+        let mut document = DocumentState::new("doc");
+        document.set_references(Some(rules()));
+        // A limit of the viewer may refuse it; it must not stop the application.
+        let _ = document.set_source(&source, &DocumentLimits::default());
+        assert!(document.references().faults().len() <= 100);
+    }
+    assert!(start.elapsed().as_secs() < 30, "{:?}", start.elapsed());
+}
+
+#[cfg(feature = "print")]
+mod print {
+    use super::*;
+    use rune_kit_extended::view::print::{PrintDocument, PrintPart, PrintState, PrintView};
+
+    fn paper(app: &PrintState, _: &mut Cx<PrintState>) -> El {
+        let kit = Kit::neutral(false);
+        let mut layer = Vec::new();
+        let view = PrintView::new(|app: &PrintState| app, |app: &mut PrintState| app)
+            .on_event(|_, _, _| {})
+            .build(app, &kit, &mut layer);
+        col()
+            .size(900.0, 1100.0)
+            .fill(kit.c.bg_base)
+            .child(view)
+            .children(layer)
+    }
+
+    #[test]
+    fn xrf_numbers_stand_on_paper() {
+        let document = PrintDocument::new("Report")
+            .with_formulas(true)
+            .heading(1, "Triangles {#sec:t}")
+            .text("[!theorem] Pythagoras {#thm:p}\nIt holds that")
+            .formula("a^2 + b^2 = c^2 \\label{eq:p}")
+            .formula("c = 5 \\tag{*}")
+            .text("[!proof] @thm:p\nBy areas.")
+            .part(PrintPart::Points(vec![
+                "see @thm:p and @eq:p".into(),
+                "as in $x \\overset{\\eqref{eq:p}}{=} y$".into(),
+            ]))
+            .with_references(&rules());
+        let state = PrintState::new("print", document).unwrap();
+        let size = (900.0, 1100.0);
+        let mut rt = Runtime::new(state, paper, size, Env::new(false, 1.0));
+        settle(&mut rt);
+        save(&mut rt, "references", "print.png", size);
+        for words in [
+            "Theorem\u{a0}1 (Pythagoras).",
+            "Proof of Theorem\u{a0}1.",
+            "□",
+            "see Theorem\u{a0}1 and Equation\u{a0}(1)",
+            "(*)",
+        ] {
+            assert!(says(&mut rt, words), "{words}");
+        }
+        for sign in ["{#", "[!", "\\label", "\\tag", "eqref"] {
+            assert!(!says(&mut rt, sign), "{sign}");
+        }
+    }
+}
+
+#[cfg(feature = "editors")]
+mod blocks {
+    use super::*;
+    use rune_kit_extended::view::editor::{BlockEditor, BlockEditorState, read_blocks};
+
+    const SIZE: (f32, f32) = (900.0, 1600.0);
+
+    fn editor(app: &BlockEditorState, _: &mut Cx<BlockEditorState>) -> El {
+        let kit = Kit::neutral(false);
+        let mut layer = Vec::new();
+        let view = BlockEditor::new(|app: &BlockEditorState| app, |app: &mut _| app)
+            .on_event(|_, _, _| {})
+            .build(app, &kit, &mut layer);
+        col()
+            .size(SIZE.0, SIZE.1)
+            .fill(kit.c.bg_base)
+            .child(view)
+            .children(layer)
+    }
+
+    #[test]
+    fn xrf_the_block_editor_keeps_the_signs() {
+        for markdown in [
+            PAPER,
+            "> [!theorem] {#thm:a}\n> Text\n",
+            "[@thm:a; @thm:b] and \\cref{thm:a}, -@thm:a\n",
+        ] {
+            let first = read_blocks(markdown).document;
+            let written = first.to_markdown();
+            for escaped in ["\\[!", "\\[@", "\\\\cref", "\\\\ref", "\\{#", "\\#"] {
+                assert!(!written.contains(escaped), "{escaped} in {written}");
+            }
+            assert_eq!(read_blocks(&written).document, first, "{written}");
+            let numbers = |source: &str| {
+                let state = state(source, rules());
+                let targets = state.references().targets().iter();
+                targets
+                    .map(|t| (t.label.clone(), t.number.clone()))
+                    .collect::<Vec<_>>()
+            };
+            assert_eq!(numbers(markdown), numbers(&written), "{written}");
+        }
+    }
+
+    #[test]
+    fn xrf_the_block_editor_shows_the_numbers() {
+        let mut state = BlockEditorState::new("e");
+        state.set_references(Some(rules()));
+        state.open_markdown(PAPER).unwrap();
+        assert!(state.references().get("thm:pythagoras").is_some());
+        let mut rt = Runtime::new(state, editor, SIZE, Env::new(false, 1.0));
+        settle(&mut rt);
+        save(&mut rt, "references", "blocks.png", SIZE);
+        // The words in the fields are drawn; the fields themselves say what is written.
+        // Where someone writes, the signs show.
+        let blocks = rt.state.document().blocks().iter();
+        let head = blocks
+            .clone()
+            .find(|b| b.text.text().starts_with("[!theorem]"));
+        let key = format!("e/text/{}", head.unwrap().id.0);
+        click(&mut rt, &key);
+        assert!(says(&mut rt, "[!theorem] Pythagoras {#thm:pythagoras}"));
+        save(&mut rt, "references", "blocks-writing.png", SIZE);
+    }
 }

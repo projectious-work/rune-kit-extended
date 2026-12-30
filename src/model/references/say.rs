@@ -148,7 +148,10 @@ impl References {
             }
             group.sort_by_cached_key(|t| {
                 let order = order(&t.number);
-                order.into_iter().map(|(n, s)| (n, s.to_owned())).collect::<Vec<_>>()
+                order
+                    .into_iter()
+                    .map(|(n, s)| (n, s.to_owned()))
+                    .collect::<Vec<_>>()
             });
             say_group(&group, mention.form, words, &mut out);
         }
