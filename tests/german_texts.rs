@@ -365,7 +365,7 @@ fn ger010_each_component_shows_the_german_texts() {
         ("charts.special.tally", &["Vote of the board"]),
         ("charts.special.violin", &["Cycle time"]),
         ("editor.blocks.document", &["Part", "Number"]),
-        ("graph.editor.nodes", &["Rows", "Open orders"]),
+        ("graph.editor.nodes", &["Rows", "Open orders", "Others"]),
         ("graph.topology.states", &["Search"]),
         ("patterns.command-palette.list", &["Save"]),
         (

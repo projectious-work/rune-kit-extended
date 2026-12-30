@@ -134,7 +134,7 @@ german_texts! {
         kind_bar_of_pie: "Kreis und Balken",
         kind_treemap: "Kacheldiagramm",
         kind_sunburst: "Ringdiagramm",
-        kind_pareto: "Pareto",
+        kind_pareto: "Pareto-Balken",
         kind_waterfall: "Wasserfall",
         kind_stock: "Kurse",
         kind_contours: "Höhenlinien",

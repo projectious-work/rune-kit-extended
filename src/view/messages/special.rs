@@ -300,7 +300,7 @@ texts! {
     /// A group of kinds: stages, prices and days.
     family_course: "Steps and times",
     /// The kinds that are in no other group.
-    family_other: "Others",
+    family_other: "Other kinds",
     /// The kind with lines on top of each other.
     kind_stacked_lines: "Stacked lines",
     /// The kind with lines as shares of the whole.
