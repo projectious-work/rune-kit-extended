@@ -1192,11 +1192,9 @@ impl Joint for JointBlocks {
 
 #[cfg(test)]
 mod tests {
-    use super::super::super::change::TextChange;
-    use super::super::super::delta::TextDelta;
-    use super::super::super::rich::{StyledRange, TextStyle};
     use super::*;
     use crate::model::base::{Received, Sent, Shared};
+    use crate::model::editor::{StyleChange, StyledRange, TextChange, TextDelta, TextStyle};
 
     /// Numbers that look random and are the same on each run.
     struct Dice(u64);
@@ -1721,9 +1719,9 @@ mod tests {
             align: Vec::new(),
         };
         let write = |block| {
-            use super::super::super::delta::TextPart::{Cut, Keep, Put};
+            use crate::model::editor::TextPart::{Cut, Keep, Put};
             let words = TextDelta::new([Keep(MOST), Put("x".into()), Cut(MOST)]);
-            let styles = vec![super::super::super::rich_delta::StyleChange {
+            let styles = vec![StyleChange {
                 range: MOST - 1..MOST,
                 style: TextStyle::Bold,
                 on: true,

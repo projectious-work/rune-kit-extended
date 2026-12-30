@@ -492,6 +492,7 @@ const fn about(
 
 impl Page {
     #[rustfmt::skip] // One page to a line reads as the table it is.
+    #[allow(clippy::too_many_lines, reason = "one line for each page")]
     fn about(self) -> About {
         match self {
             Page::Start => about("start", "Start", &glyphs::SPARKLE, "Every component of rune-kit-extended."),
@@ -614,6 +615,7 @@ impl Page {
     /// What the page adds to Rune (`adds`), or `None` where it shows no component of this library.
     /// A page with a sentence carries the mark (`GAL-072`).
     #[rustfmt::skip] // One page to a line reads as the table it is.
+    #[allow(clippy::too_many_lines, reason = "one line for each page")]
     pub fn adds(self) -> Option<&'static str> {
         Some(match self {
             Page::Customers => "Keeps grid, chart and note on the same customer, and throws away answers that come too late.",

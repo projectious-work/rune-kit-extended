@@ -86,10 +86,11 @@ fn sign(kit: &Kit, letters: String, ground: rune::Color, size: f32) -> El {
         line_height: size * 0.6,
         ..kit.ty.small_medium
     };
+    let half = size / 2.0;
     row()
         .size(size, size)
         .center()
-        .radius(size / 2.0)
+        .radius(half)
         .fill(ground)
         .a11y_hidden()
         .child(
@@ -144,12 +145,13 @@ fn label(kit: &Kit, person: &Person, words: String, writing: bool) -> El {
 #[allow(dead_code, reason = "only free surfaces show pointers")]
 pub(in crate::view) fn pointer(kit: &Kit, person: &Person, at: [f32; 2]) -> El {
     let size = measures(kit).icon.small + 2.0;
+    let aside = size * 0.7;
     col()
         .absolute(at[0], at[1])
         .a11y_hidden()
         .inert()
         .child(icon(&POINTER, size).color(color(kit, person)))
-        .child(row().ml(size * 0.7).child(flag(kit, person, false)))
+        .child(row().ml(aside).child(flag(kit, person, false)))
 }
 
 /// What assistive technology hears about the others at a place. `None` if nobody is there.
@@ -283,7 +285,8 @@ pub(in crate::view) fn beside<'a>(
             size,
         )),
     };
-    Some(out.children(second.map(|second| second.ml(-size / 2.0))))
+    let over = -size / 2.0;
+    Some(out.children(second.map(|second| second.ml(over))))
 }
 
 /// Like [`over`], for a place whose text ends at the right edge, such as a number: the signs stand
