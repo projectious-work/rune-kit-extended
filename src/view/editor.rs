@@ -12,6 +12,7 @@ mod source;
 mod state;
 #[cfg(feature = "stories")]
 mod story;
+mod together;
 mod tools;
 mod view;
 

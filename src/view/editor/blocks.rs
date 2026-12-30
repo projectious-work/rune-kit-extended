@@ -10,6 +10,7 @@ mod read;
 mod rows;
 mod state;
 mod table;
+mod together;
 mod tools;
 mod view;
 

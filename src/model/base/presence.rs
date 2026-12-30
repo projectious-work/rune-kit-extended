@@ -197,15 +197,15 @@ impl Presence {
         moved
     }
 
-    /// The texts of an item changed: moves the carets in it along until their owners tell the new
-    /// place. `follow` says where a byte of the old text is in the new one.
+    /// The text changed: moves the others along until they tell their new place. `follow` gives the
+    /// place where a spot is now, or `None` if it is gone.
     #[cfg(feature = "editors")]
-    pub(crate) fn follow(&mut self, item: &Id, part: Option<&Id>, follow: impl Fn(usize) -> usize) {
-        for spot in self.spots.values_mut() {
-            if spot.item == *item && spot.part.as_ref() == part {
-                spot.text = spot.text.map(|ends| ends.map(&follow));
-            }
-        }
+    pub(crate) fn follow(&mut self, follow: impl Fn(&Spot) -> Option<Spot>) {
+        self.spots = std::mem::take(&mut self.spots)
+            .into_iter()
+            .filter_map(|(person, spot)| Some((person, follow(&spot)?)))
+            .collect();
+        self.list();
     }
 }
 

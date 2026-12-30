@@ -34,6 +34,8 @@ pub(super) fn pane<S: 'static>(link: &Link<S>, state: &MarkdownEditorState, kit:
         };
         source_signs(text).iter().map(span).collect()
     };
+    let mut marks = highlights(&state.marks, None, &state.key, kit);
+    marks.extend(state.carets(kit));
     let mut field = CodeEditor::new(&state.edit)
         .key(key(state))
         .label(messages.source.clone())
@@ -50,7 +52,7 @@ pub(super) fn pane<S: 'static>(link: &Link<S>, state: &MarkdownEditorState, kit:
         .indent_with_tab(false)
         .highlight_spans(paint)
         .highlight_key(colors)
-        .text_highlights(highlights(&state.marks, None, &state.key, kit));
+        .text_highlights(marks);
     if link.emit.is_some() {
         field = wired(field, link);
     } else {
@@ -116,6 +118,15 @@ fn pressed<S: 'static>(link: &Link<S>, s: &mut S, event: &KeyEvent, tx: &mut Tx)
             }
             (Key::Command('s' | 'S'), false) => {
                 link.save(s, tx);
+                return true;
+            }
+            // The steps of a shared text are not those of the field.
+            (Key::Command('z' | 'Z'), again) if (link.state)(s).shared.is_some() => {
+                link.step(s, !again, tx);
+                return true;
+            }
+            (Key::Command('y' | 'Y'), false) if (link.state)(s).shared.is_some() => {
+                link.step(s, false, tx);
                 return true;
             }
             _ => return false,

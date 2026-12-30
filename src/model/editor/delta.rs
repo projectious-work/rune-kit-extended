@@ -134,6 +134,52 @@ impl TextDelta {
         })
     }
 
+    /// The bytes of the text before it and after it.
+    pub(super) fn lengths(&self) -> (usize, usize) {
+        self.parts
+            .iter()
+            .fold((0, 0), |(old, new), part| match part {
+                TextPart::Keep(n) => (old + n, new + n),
+                TextPart::Cut(n) => (old + n, new),
+                TextPart::Put(words) => (old, new + words.len()),
+            })
+    }
+
+    /// The same change for a text with more bytes before and behind.
+    pub(super) fn within(&self, before: usize, behind: usize) -> TextDelta {
+        let own = self.parts.iter().cloned();
+        let start = std::iter::once(TextPart::Keep(before));
+        TextDelta::new(start.chain(own).chain([TextPart::Keep(behind)]))
+    }
+
+    /// What it does before the byte `at` of the old text, or behind it if `second`; what comes in
+    /// just there belongs to the first part. Also gives the bytes of the new text before the part.
+    pub(super) fn part(&self, at: usize, second: bool) -> (TextDelta, usize) {
+        let mut out = [TextDelta::default(), TextDelta::default()];
+        let mut old = 0;
+        for part in &self.parts {
+            let (TextPart::Keep(n) | TextPart::Cut(n)) = part else {
+                out[usize::from(old > at)].push(part.clone());
+                continue;
+            };
+            let before = at.saturating_sub(old).min(*n);
+            for (side, count) in [(0, before), (1, n - before)] {
+                out[side].push(match part {
+                    TextPart::Cut(_) => TextPart::Cut(count),
+                    _ => TextPart::Keep(count),
+                });
+            }
+            old += n;
+        }
+        let [first, last] = out;
+        if second {
+            let skipped = first.lengths().1;
+            (last, skipped)
+        } else {
+            (first, 0)
+        }
+    }
+
     /// The text after it. `None` if it is for a text of another length or parts a letter.
     pub fn apply(&self, text: &str) -> Option<String> {
         if self.length() != Some(text.len()) {
@@ -158,7 +204,7 @@ impl TextDelta {
     }
 
     /// What takes it back, for the text before it.
-    fn inverse(&self, text: &str) -> Option<TextDelta> {
+    pub(super) fn inverse(&self, text: &str) -> Option<TextDelta> {
         let mut out = TextDelta::default();
         let mut at = 0;
         for part in &self.parts {
@@ -488,7 +534,9 @@ mod tests {
                         .for_each(|m| drop(side.receive(m.clone())));
                     *read = order.len();
                 }
-                sides.iter_mut().for_each(|side| order.extend(side.outgoing()));
+                sides
+                    .iter_mut()
+                    .for_each(|side| order.extend(side.outgoing()));
             }
             assert!(sides.iter().all(Shared::is_settled), "{seed}");
             assert_eq!(sides[0].data(), sides[1].data(), "{seed}");

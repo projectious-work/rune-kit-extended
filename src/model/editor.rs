@@ -13,14 +13,15 @@ mod links;
 mod markdown;
 mod places;
 mod rich;
+mod rich_delta;
 mod source;
 mod spans;
 #[cfg(test)]
 mod tests;
 
 pub use blocks::{
-    BlockDocument, BlockHistory, BlockId, BlockKind, BlockLimits, BlockPlace, BlockTable,
-    CellAlign, DEEPEST, DocumentBlock, MENTION,
+    BlockChange, BlockDocument, BlockHistory, BlockId, BlockKind, BlockLimits, BlockPlace,
+    BlockTable, CellAlign, DEEPEST, DocumentBlock, JointBlocks, MENTION,
 };
 pub use change::TextChange;
 pub use delta::{JointText, TextDelta, TextPart};
@@ -31,4 +32,5 @@ pub use markdown::{
 pub use places::TextPlace;
 pub(crate) use places::TextPlaces;
 pub use rich::{RichText, StyledRange, TextStyle};
+pub use rich_delta::{RichDelta, StyleChange};
 pub use source::{SourceMark, SourceSign, TextCounts, count_text, source_signs};

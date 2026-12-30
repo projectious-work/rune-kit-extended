@@ -14,10 +14,12 @@ use super::act::Link;
 use super::choice::name_of;
 use super::field::Field;
 use super::state::BlockEditorState;
+use super::together::spot_of;
 use super::{keys, table};
 use crate::model::editor::{BlockKind, DocumentBlock};
 use crate::view::document::{DocumentLimits, fits};
 use crate::view::messages::EditorMessages;
+use crate::view::patterns::people;
 use crate::view::tokens::{DocumentTokens, EditorTokens, caption, measures, text_roles};
 
 /// Finds the picture of an address.
@@ -64,6 +66,12 @@ impl<S: 'static> Rows<S> {
         };
         let width = self.kit.ext::<DocumentTokens>().content_width;
         let step = layout.size.row * f32::from(block.depth);
+        let who = people::inline(&self.kit, state.presence.at(&spot_of(block.id)));
+        let half = people::small(&self.kit) / 2.0;
+        let who = who.map(|(signs, _)| {
+            let place = signs.pin(None, Some(-half), Some(0.0), None);
+            place.inert()
+        });
         row()
             .key(state.row_key(block.id))
             .w_full()
@@ -74,7 +82,8 @@ impl<S: 'static> Rows<S> {
                     .w_full()
                     .max_w(width)
                     .pl(step)
-                    .child(self.block(state, block, at).grow(1.0).w(0.0).min_w(0.0)),
+                    .child(self.block(state, block, at).grow(1.0).w(0.0).min_w(0.0))
+                    .children(who),
             )
     }
 
@@ -220,6 +229,13 @@ impl<S: 'static> Rows<S> {
             marker: Some(tokens.source_marker),
         };
         let pill = PillStyle::default().fg(c.text_accent).bg(c.hover);
+        let mut marks = highlights(
+            &state.marks,
+            Some((field.block, field.cell)),
+            &state.key,
+            kit,
+        );
+        marks.extend(state.carets(field, kit));
         let element = text_input(edit, face.style)
             .key(field.key(&state.key))
             .label(face.name)
@@ -229,12 +245,7 @@ impl<S: 'static> Rows<S> {
             .min_h(face.style.line_height)
             .rich_style(rich)
             .pill_style(move |_| pill)
-            .text_highlights(highlights(
-                &state.marks,
-                Some((field.block, field.cell)),
-                &state.key,
-                kit,
-            ))
+            .text_highlights(marks)
             .indent_with_tab(false)
             .return_inserts_newline(true)
             .wrap_anywhere()

@@ -97,7 +97,7 @@ impl std::fmt::Debug for BlockEditorEvent {
 /// ```
 #[must_use = "build gives the element"]
 pub struct BlockEditor<S> {
-    link: Link<S>,
+    pub(super) link: Link<S>,
     stacked: bool,
     save_button: bool,
     pictures: Option<Pictures>,
@@ -208,6 +208,7 @@ impl<S: 'static> BlockEditor<S> {
         };
         let head = self.link.writes().then(|| self.head(state, kit, layer));
         let foot = Foot {
+            people: self.people(state, kit),
             key: &state.key,
             counts: state.counts,
             refused: state.refused.then_some(&messages.too_large),
