@@ -2,9 +2,14 @@
 
 use std::f32::consts::{FRAC_PI_2, FRAC_PI_4, PI, SQRT_2, TAU};
 
-use super::{Figure, FigureMark, FigureTone, SchoolAxes, Shape, free_direction, wedge_distance};
+use super::room::Room;
+use super::{
+    Figure, FigureMark, FigureTone, SchoolAxes, Shape, decimals, free_direction, wedge_distance,
+};
 use crate::model::base::Id;
-use crate::model::drawing::{Area, Paint, Picture, Sketch, Stroke, Tip, Tone, Type};
+use crate::model::drawing::{
+    Anchor, Area, Dash, Paint, Picture, Sketch, Stroke, Tip, Tone, Type, Weight, bezier,
+};
 
 type At = [f32; 2];
 
@@ -25,6 +30,12 @@ const BRACE_TIP: f32 = 10.0;
 /// How far a line goes on beyond its points, and an axis beyond its numbers.
 const BEYOND: f32 = 24.0;
 const AXIS_BEYOND: f32 = 16.0;
+/// Where along a line or an arc its text may stand.
+const SLIDES: [f32; 5] = [0.5, 0.36, 0.64, 0.24, 0.76];
+/// How much of its color an area has.
+const SOFT: f32 = 0.18;
+/// The most values of a curve that the name of a point keeps clear of.
+const LOOKED_AT: usize = 2_000;
 /// The longest straight piece of an arc, in radians.
 const BEND: f32 = PI / 60.0;
 
@@ -56,7 +67,9 @@ fn turn(from: f32, to: f32) -> f32 {
 fn arc(center: At, radius: f32, from: f32, by: f32) -> Vec<At> {
     let steps = (by.abs() / BEND).ceil().max(1.0) as u16;
     let step = |n: u16| from + by * f32::from(n) / f32::from(steps);
-    (0..=steps).map(|n| add(center, way(step(n)), radius)).collect()
+    (0..=steps)
+        .map(|n| add(center, way(step(n)), radius))
+        .collect()
 }
 
 /// The middle of a text that stands beside `at` in a direction, so that its box begins after `gap`.
@@ -83,18 +96,32 @@ fn tone(tone: FigureTone) -> Tone {
     }
 }
 
+/// The line of a mark in its pattern.
+fn dashes(mark: &FigureMark, stroke: Stroke) -> Stroke {
+    if mark.is_dashed() {
+        stroke.dash(Dash::Dashed)
+    } else {
+        stroke
+    }
+}
+
+/// A line as strong as the stems of the letters.
+fn thin(tone: Tone) -> Stroke {
+    Stroke::new(tone, Weight::Line)
+}
+
+fn help() -> Stroke {
+    Stroke::new(Tone::Faint, Weight::Help)
+}
+
 /// The line of a mark: quiet ones thin, outlines stronger.
 fn stroke(mark: &FigureMark) -> Stroke {
     let color = tone(mark.drawn_tone());
     let stroke = match mark.drawn_tone() {
-        FigureTone::Help => Stroke::thin(color),
-        _ => Stroke::outline(color),
+        FigureTone::Help => Stroke::new(color, Weight::Line),
+        _ => Stroke::new(color, Weight::Outline),
     };
-    if mark.is_dashed() {
-        stroke.dashed()
-    } else {
-        stroke
-    }
+    dashes(mark, stroke)
 }
 
 /// An angle as it is drawn: its corner, where it begins, how far it goes and the length of its
@@ -130,11 +157,26 @@ impl Corner {
 struct Drawer<'a, 'p, 's> {
     figure: &'a Figure,
     pen: &'p mut Sketch<'s>,
+    room: Room,
+    /// The texts of the marks, which come last, when all lines are known.
+    texts: Vec<Text>,
+}
+
+/// A text with the places that it may take, the best one first, each as its middle.
+struct Text {
+    places: Vec<At>,
+    words: String,
+    tone: Tone,
 }
 
 impl Picture for Figure {
     fn sketch(&self, pen: &mut Sketch<'_>) {
-        let mut drawer = Drawer { figure: self, pen };
+        let mut drawer = Drawer {
+            figure: self,
+            pen,
+            room: Room::default(),
+            texts: Vec::new(),
+        };
         if let Some(axes) = self.school_axes() {
             drawer.grid(axes);
         }
@@ -150,18 +192,62 @@ impl Picture for Figure {
         for at in 0..self.points().len() {
             drawer.point(at);
         }
+        drawer.write();
     }
 }
 
 impl Drawer<'_, '_, '_> {
-    fn text(&mut self, at: At, text: &str, kind: Type, tone: Tone) {
-        self.pen.text_at(at, text, kind, tone);
+    /// Draws a line that texts keep clear of.
+    fn line(&mut self, points: Vec<At>, stroke: Stroke) {
+        self.room.line(&points);
+        self.pen.line(points, stroke);
     }
 
-    /// A text beside a place in a direction.
-    fn label(&mut self, at: At, direction: f32, gap: f32, text: &str, tone: Tone) {
-        let size = self.pen.measure(text, Type::Label);
-        self.text(beside(at, direction, gap, size), text, Type::Label, tone);
+    fn closed(&mut self, points: Vec<At>, stroke: Stroke) {
+        self.room.line(&points);
+        if let (Some(&first), Some(&last)) = (points.first(), points.last()) {
+            self.room.line(&[last, first]);
+        }
+        self.pen.shape(points, Paint::outline(stroke));
+    }
+
+    /// Notes a text for later that stands beside one of these places, each in its direction.
+    fn beside(&mut self, places: &[(At, f32)], gap: f32, words: &str, tone: Tone) {
+        let size = self.pen.measure(words, Type::Small);
+        let middle = |&(at, direction): &(At, f32)| beside(at, direction, gap, size);
+        let places = places.iter().map(middle).collect();
+        self.note(places, words, tone);
+    }
+
+    /// Notes a text for later whose middle is one of these places.
+    fn note(&mut self, places: Vec<At>, words: &str, tone: Tone) {
+        let words = words.to_owned();
+        self.texts.push(Text {
+            places,
+            words,
+            tone,
+        });
+    }
+
+    fn write(&mut self) {
+        for text in std::mem::take(&mut self.texts) {
+            let size = self.pen.measure(&text.words, Type::Small);
+            let at = self.room.find(&text.places, size);
+            self.room.text(at, size);
+            self.pen
+                .text(at, Anchor::Middle, &text.words, Type::Small, text.tone);
+        }
+    }
+
+    /// A number at an axis. It covers the grid behind it.
+    fn number(&mut self, at: At, direction: f32, gap: f32, text: &str) {
+        let [w, h] = self.pen.measure(text, Type::Small);
+        let [x, y] = beside(at, direction, gap, [w, h]);
+        let rect = [x - w / 2.0 - 1.0, y - h / 2.0, w + 2.0, h];
+        self.pen.rect(rect, 0.0, Paint::full(Tone::Ground));
+        self.room.text([x, y], [w, h]);
+        self.pen
+            .text([x, y], Anchor::Middle, text, Type::Small, Tone::Quiet);
     }
 
     fn grid(&mut self, axes: &SchoolAxes) {
@@ -172,11 +258,11 @@ impl Drawer<'_, '_, '_> {
         let unit = self.figure.unit();
         for value in axes.numbers(0, unit[0]).0 {
             let line = [[value, y[0]], [value, y[1]]].map(|p| self.figure.screen(p));
-            self.pen.line(&line, Stroke::help());
+            self.pen.line(line, help());
         }
         for value in axes.numbers(1, unit[1]).0 {
             let line = [[x[0], value], [x[1], value]].map(|p| self.figure.screen(p));
-            self.pen.line(&line, Stroke::help());
+            self.pen.line(line, help());
         }
     }
 
@@ -197,11 +283,15 @@ impl Drawer<'_, '_, '_> {
             let outward = if side == 0 { FRAC_PI_2 } else { PI };
             // An axis that begins at zero begins there.
             let begins = ranges[side][0] >= 0.0;
-            let start = add(end(0), way(forward), if begins { 0.0 } else { -AXIS_BEYOND });
+            let start = add(
+                end(0),
+                way(forward),
+                if begins { 0.0 } else { -AXIS_BEYOND },
+            );
             let tip = add(end(1), way(forward), AXIS_BEYOND);
-            self.pen.line(&[start, tip], Stroke::thin(Tone::Ink).tip(Tip::Arrow));
+            self.line(vec![start, tip], thin(Tone::Ink).tip(Tip::Arrow));
             let name = axes.shown_names()[side];
-            self.label(tip, forward, GAP, name, Tone::Ink);
+            self.beside(&[(tip, forward)], GAP, name, Tone::Ink);
             let (numbers, digits) = axes.numbers(side, unit[side]);
             for value in numbers {
                 let is_zero = value.abs() < 1e-9 * (ranges[side][1] - ranges[side][0]);
@@ -212,14 +302,14 @@ impl Drawer<'_, '_, '_> {
                 place[side] = value;
                 let at = self.figure.screen(place);
                 let stroke = [add(at, way(outward), -3.0), add(at, way(outward), 3.0)];
-                self.pen.line(&stroke, Stroke::thin(Tone::Ink));
+                self.pen.line(stroke, thin(Tone::Ink));
                 let text = self.pen.number(value, digits);
-                self.label(at, outward, 3.0 + GAP, &text, Tone::Quiet);
+                self.number(at, outward, 3.0 + GAP, &text);
             }
         }
         if both {
             let text = self.pen.number(0.0, 0);
-            self.label(zero, FRAC_PI_2 + FRAC_PI_4, GAP + 1.0, &text, Tone::Quiet);
+            self.number(zero, FRAC_PI_2 + FRAC_PI_4, GAP + 1.0, &text);
         }
     }
 
@@ -231,7 +321,11 @@ impl Drawer<'_, '_, '_> {
         let [a, at, b] = self.drawn(points);
         let (first, second) = (angle(at, a), angle(at, b));
         let by = turn(first, second);
-        let (from, by) = if by <= PI { (first, by) } else { (second, TAU - by) };
+        let (from, by) = if by <= PI {
+            (first, by)
+        } else {
+            (second, TAU - by)
+        };
         Corner {
             at,
             from,
@@ -276,7 +370,8 @@ impl Drawer<'_, '_, '_> {
             }
             _ => return,
         };
-        self.pen.region(&[area], Paint::soft(tone(mark.drawn_tone())));
+        self.pen
+            .region(vec![area], Paint::clear(tone(mark.drawn_tone()), SOFT));
     }
 
     /// The side of a line that points away from the middle of the figure.
@@ -309,23 +404,27 @@ impl Drawer<'_, '_, '_> {
                     Shape::Arrow(_) => line.tip(Tip::Arrow),
                     _ => line,
                 };
-                let beyond = if matches!(mark.shape(), Shape::Line(_)) { BEYOND } else { 0.0 };
+                let beyond = if matches!(mark.shape(), Shape::Line(_)) {
+                    BEYOND
+                } else {
+                    0.0
+                };
                 let forward = way(angle(a, b));
                 (a, b) = (add(a, forward, -beyond), add(b, forward, beyond));
-                self.pen.line(&[a, b], line);
+                self.line(vec![a, b], line);
                 if let Some(text) = mark.own_text() {
                     let side = self.away(mark, a, b);
-                    self.label(halfway(a, b), side, GAP + 1.0, text, color);
+                    self.beside(&along(a, b, side), GAP + 1.0, text, color);
                 }
                 self.part(at, mark, vec![a, b], false);
             }
             Shape::Polygon(corners) => {
                 let corners: Vec<At> = corners.iter().map(|id| self.figure.drawn(id)).collect();
-                self.pen.polygon(&corners, line);
+                self.closed(corners.clone(), line);
                 if let Some(text) = mark.own_text() {
                     let count = corners.len().max(1) as f32;
                     let sum = |side: usize| corners.iter().map(|p| p[side]).sum::<f32>() / count;
-                    self.text([sum(0), sum(1)], text, Type::Label, color);
+                    self.note(vec![[sum(0), sum(1)]], text, color);
                 }
                 self.part(at, mark, corners, true);
             }
@@ -333,11 +432,14 @@ impl Drawer<'_, '_, '_> {
                 let [center, on] = self.drawn(ends);
                 let radius = apart(center, on);
                 let round = arc(center, radius, 0.0, TAU);
-                self.pen.polygon(&round, line);
+                self.closed(round.clone(), line);
                 if let Some(text) = mark.own_text() {
-                    let direction = -FRAC_PI_2 - FRAC_PI_4;
-                    let place = add(center, way(direction), radius);
-                    self.label(place, direction, GAP, text, color);
+                    // At the upper left, or at another corner.
+                    let places = [-3.0, -1.0, 3.0, 1.0].map(|n| {
+                        let direction = n * FRAC_PI_4;
+                        (add(center, way(direction), radius), direction)
+                    });
+                    self.beside(&places, GAP, text, color);
                 }
                 self.part(at, mark, round, true);
             }
@@ -347,15 +449,18 @@ impl Drawer<'_, '_, '_> {
                 // Against the clock on paper is against the direction of angles on the screen.
                 let by = -turn(to_way, from_way);
                 let round = arc(center, apart(center, from), from_way, by);
-                self.pen.line(&round, line);
+                self.line(round.clone(), line);
                 if let Some(text) = mark.own_text() {
-                    let middle = from_way + by / 2.0;
-                    let place = add(center, way(middle), apart(center, from));
-                    self.label(place, middle, GAP, text, color);
+                    let radius = apart(center, from);
+                    let places = SLIDES.map(|share| {
+                        let direction = from_way + by * share;
+                        (add(center, way(direction), radius), direction)
+                    });
+                    self.beside(&places, GAP, text, color);
                 }
                 self.part(at, mark, round, false);
             }
-            Shape::Angle(points) => self.angle(at, mark, &self.corner(points)),
+            Shape::Angle(points) => self.angle(mark, &self.corner(points)),
             Shape::Equal(ends, strokes) => {
                 let [a, b] = self.drawn(ends);
                 let (middle, forward) = (halfway(a, b), angle(a, b));
@@ -364,18 +469,23 @@ impl Drawer<'_, '_, '_> {
                     let off = (f32::from(n) - f32::from(strokes - 1) / 2.0) * 4.0;
                     let place = add(middle, way(forward), off);
                     let stroke = [add(place, across, -5.0), add(place, across, 5.0)];
-                    self.pen.line(&stroke, line);
+                    self.line(stroke.to_vec(), line);
                 }
             }
             Shape::Length(ends) => self.length(at, mark, ends),
             Shape::Brace(ends) => {
                 let [a, b] = self.drawn(ends);
                 let side = self.away(mark, a, b);
-                let shape = brace(a, b, side);
-                self.pen.curve(&shape, line);
+                let off = if self.names_between(ends) {
+                    BESIDE
+                } else {
+                    BRACE
+                };
+                let shape = brace(a, b, side, off);
+                self.line(shape.clone(), line);
                 if let Some(text) = mark.own_text() {
-                    let tip = add(halfway(a, b), way(side), BRACE + BRACE_TIP);
-                    self.label(tip, side, GAP, text, color);
+                    let tip = add(halfway(a, b), way(side), off + BRACE_TIP);
+                    self.beside(&[(tip, side)], GAP, text, color);
                 }
                 self.part(at, mark, shape, false);
             }
@@ -392,49 +502,47 @@ impl Drawer<'_, '_, '_> {
                 .collect(),
         };
         let color = tone(mark.drawn_tone());
-        let line = Stroke::data(color);
-        let line = if mark.is_dashed() { line.dashed() } else { line };
+        let line = dashes(mark, Stroke::new(color, Weight::Data));
         let mut last = None;
         let mut all = Vec::new();
         for part in parts.iter().filter(|p| p.len() > 1) {
             let part: Vec<At> = part.iter().map(|p| self.figure.screen(*p)).collect();
-            self.pen.line(&part, line);
             last = part.last().copied();
-            all.extend(part);
+            all.extend_from_slice(&part);
+            self.line(part, line);
         }
         if let (Some(end), Some(text)) = (last, mark.own_text()) {
             let side = if mark.is_turned() { PI } else { 0.0 };
-            self.label(end, side, GAP + 2.0, text, color);
+            let other = [-FRAC_PI_4, -3.0 * FRAC_PI_4, side + PI];
+            let places: Vec<_> = [side].into_iter().chain(other).map(|d| (end, d)).collect();
+            self.beside(&places, GAP + 2.0, text, color);
         }
         if !all.is_empty() {
             self.part(at, mark, all, false);
         }
     }
 
-    fn angle(&mut self, at: usize, mark: &FigureMark, corner: &Corner) {
+    fn angle(&mut self, mark: &FigureMark, corner: &Corner) {
         let color = tone(mark.drawn_tone());
-        let line = match mark.is_dashed() {
-            true => Stroke::thin(color).dashed(),
-            false => Stroke::thin(color),
-        };
+        let line = dashes(mark, thin(color));
         let radius = self.corner_radius(mark, corner);
         if corner.is_right() {
             let [first, tip, last, at] = square(corner);
-            self.pen.line(&[first, tip, last], line);
+            self.line(vec![first, tip, last], line);
             if mark.own_text().is_none() {
                 self.part_of_angle(mark, corner, vec![first, tip, last, at]);
                 return;
             }
         } else {
             let round = arc(corner.at, radius, corner.from, corner.by);
-            self.pen.line(&round, line);
+            self.line(round, line);
         }
         let text = match mark.own_text() {
             Some(text) => text.to_owned(),
             None => self.degrees(f64::from(corner.by.to_degrees())),
         };
         let middle = corner.middle();
-        let size = self.pen.measure(&text, Type::Label);
+        let size = self.pen.measure(&text, Type::Small);
         let half = reach(middle, size);
         let clear = wedge_distance(corner.by / 2.0, middle, size, 2.0, corner.side * 0.9);
         let far = match clear {
@@ -443,28 +551,34 @@ impl Drawer<'_, '_, '_> {
             // No room between the sides: beyond the shorter one.
             None => corner.side + GAP + half,
         };
-        let place = add(corner.at, way(middle), far);
-        self.text(place, &text, Type::Label, color);
+        // Else farther out, or nearer to one of the sides.
+        let mut places = vec![add(corner.at, way(middle), far)];
+        for step in 0..14u8 {
+            let out = far.max(radius + GAP + half) + f32::from(step) * 6.0;
+            if out > corner.side * 0.9 {
+                break;
+            }
+            for share in [0.0, -0.5, 0.5] {
+                let direction = middle + share * corner.by / 2.0;
+                places.push(add(corner.at, way(direction), out));
+            }
+        }
+        self.note(places, &text, color);
         let mut area = arc(corner.at, radius.max(20.0), corner.from, corner.by);
         area.push(corner.at);
-        let _ = at;
+
         self.part_of_angle(mark, corner, area);
     }
 
-    fn degrees(&mut self, size: f64) -> String {
+    fn degrees(&self, size: f64) -> String {
         let digits = usize::from((size - size.round()).abs() > 0.05);
         format!("{}°", self.pen.number(size, digits))
     }
 
     /// The length of a line with as many digits as it needs, at most two.
-    fn measured(&mut self, ends: &[Id; 2]) -> String {
+    fn measured(&self, ends: &[Id; 2]) -> String {
         let length = self.figure.length(&ends[0], &ends[1]).unwrap_or_default();
-        let exact = |digits: i32| {
-            let power = 10f64.powi(digits);
-            ((length * power).round() / power - length).abs() < 1e-9 * length.max(1.0)
-        };
-        let digits = (0..2).find(|d| exact(*d)).unwrap_or(2);
-        let number = self.pen.number(length, digits as usize);
+        let number = self.pen.number(length, decimals(length));
         match self.figure.length_unit() {
             "" => number,
             unit => format!("{number}\u{a0}{unit}"),
@@ -476,7 +590,10 @@ impl Drawer<'_, '_, '_> {
         let side = self.away(mark, a, b);
         // Beyond a text that stands beside the same line.
         let same = |other: &&FigureMark| match other.shape() {
-            Shape::Segment([c, d]) => other.own_text().is_some() && (ends == &[c.clone(), d.clone()] || ends == &[d.clone(), c.clone()]),
+            Shape::Segment([c, d]) => {
+                other.own_text().is_some()
+                    && (ends == &[c.clone(), d.clone()] || ends == &[d.clone(), c.clone()])
+            }
             _ => false,
         };
         let named = self.figure.marks().iter().any(|other| same(&other));
@@ -487,16 +604,16 @@ impl Drawer<'_, '_, '_> {
         };
         let out = way(side);
         for end in [a, b] {
-            let help = [add(end, out, GAP + 1.0), add(end, out, off + GAP)];
-            self.pen.line(&help, Stroke::help());
+            let reach = [add(end, out, GAP + 1.0), add(end, out, off + GAP)];
+            self.pen.line(reach, help());
         }
         let line = [add(a, out, off), add(b, out, off)];
-        self.pen.line(&line, Stroke::thin(color).tips(Tip::Arrow));
+        self.line(line.to_vec(), thin(color).tail(Tip::Arrow).tip(Tip::Arrow));
         let text = match mark.own_text() {
             Some(text) => text.to_owned(),
             None => self.measured(ends),
         };
-        self.label(halfway(line[0], line[1]), side, GAP, &text, Tone::Ink);
+        self.beside(&along(line[0], line[1], side)[..3], GAP, &text, Tone::Ink);
         self.part(at, mark, line.to_vec(), false);
     }
 
@@ -506,28 +623,41 @@ impl Drawer<'_, '_, '_> {
         };
         let place = self.figure.drawn(point.id());
         if point.has_dot() {
-            self.pen.dot(place, DOT, Tone::Ink);
+            self.pen.circle(place, DOT, Paint::full(Tone::Ink));
         }
         let name = point.shown_name().to_owned();
         if !name.is_empty() {
             let direction = free_direction(&self.taken(place));
-            let gap = if point.has_dot() { DOT + GAP - 1.0 } else { GAP };
-            self.label(place, direction, gap, &name, Tone::Ink);
+            let gap = if point.has_dot() {
+                DOT + GAP - 1.0
+            } else {
+                GAP
+            };
+            let size = self.pen.measure(&name, Type::Label);
+            // There, or as near to it as something is free, first close and then farther away.
+            let turned = |n: u8| {
+                let off = f32::from(n.div_ceil(2)) * PI / 8.0;
+                direction + if n % 2 == 0 { off } else { -off }
+            };
+            let around = |gap: f32| (0..16).map(move |n| (gap, turned(n)));
+            let places = around(gap).chain(around(gap + 8.0));
+            let places: Vec<At> = places.map(|(g, d)| beside(place, d, g, size)).collect();
+            let at = self.room.find(&places, size);
+            self.room.text(at, size);
+            self.pen
+                .text(at, Anchor::Middle, &name, Type::Label, Tone::Ink);
         }
         if !name.is_empty() || point.has_dot() {
             let id = format!("point/{at}");
-            let area = arc(place, 10.0, 0.0, TAU);
             let detail = self.where_it_is(point.id());
-            self.pen.part(&id, &name, &detail, Area::Inside(area));
+            self.pen
+                .part(&Id::new(id), name, detail, Area::Disc(place, 10.0));
         }
     }
 
-    fn where_it_is(&mut self, id: &Id) -> String {
+    fn where_it_is(&self, id: &Id) -> String {
         let [x, y] = self.figure.place(id).unwrap_or_default();
-        let mut number = |v: f64| {
-            let whole = (v - v.round()).abs() < 5e-3;
-            self.pen.number(v, if whole { 0 } else { 2 })
-        };
+        let number = |v: f64| self.pen.number(v, decimals(v));
         let (x, y) = (number(x), number(y));
         format!("({x} | {y})")
     }
@@ -570,7 +700,7 @@ impl Drawer<'_, '_, '_> {
                         line(self.figure.drawn(a), self.figure.drawn(b), false);
                     }
                 }
-                Shape::Curve(values) => {
+                Shape::Curve(values) if values.len() <= LOOKED_AT => {
                     for pair in values.windows(2) {
                         let [a, b] = [pair[0], pair[1]].map(|p| self.figure.screen(p));
                         line(a, b, false);
@@ -614,28 +744,43 @@ impl Drawer<'_, '_, '_> {
     /// Something that can be selected and read aloud: its points and its text.
     fn part(&mut self, at: usize, mark: &FigureMark, shape: Vec<At>, closed: bool) {
         let points: Vec<&str> = mark.ends().iter().map(|id| self.name_of(id)).collect();
-        let points = points.concat();
         let text = mark.own_text().unwrap_or_default();
+        // What a text stands for, such as "r = 2 cm".
+        let equals = |text: &str, size: String| match text {
+            "" => size,
+            text => format!("{text} = {size}"),
+        };
         let (name, detail) = match mark.shape() {
-            Shape::Length(ends) => {
-                let ends = ends.clone();
-                (format!("|{points}|"), self.measured(&ends))
+            Shape::Length(ends) => (format!("|{}|", points.concat()), self.measured(ends)),
+            Shape::Segment(ends) => (points.concat(), equals(text, self.measured(ends))),
+            Shape::Circle(ends) => {
+                let center = points.first().copied().unwrap_or_default();
+                let name = if text.is_empty() { center } else { text };
+                (format!("⊙{name}"), equals("r", self.measured(ends)))
             }
-            _ if points.is_empty() => (text.to_owned(), String::new()),
-            _ => (points, text.to_owned()),
+            Shape::Curve(_) => (text.to_owned(), String::new()),
+            _ => (points.concat(), text.to_owned()),
         };
+        // Nothing to say about it.
+        if name.is_empty() {
+            return;
+        }
         let area = if closed && mark.is_filled() {
-            Area::Inside(shape)
-        } else if closed {
-            Area::Around(shape)
+            Area::Region(vec![shape])
         } else {
-            Area::Along(shape)
+            let start = shape.first().copied().filter(|_| closed);
+            Area::Along(shape.into_iter().chain(start).collect())
         };
-        self.pen.part(&format!("mark/{at}"), &name, &detail, area);
+        self.pen
+            .part(&Id::new(format!("mark/{at}")), name, detail, area);
     }
 
     fn part_of_angle(&mut self, mark: &FigureMark, corner: &Corner, area: Vec<At>) {
-        let at = self.figure.marks().iter().position(|m| std::ptr::eq(m, mark));
+        let at = self
+            .figure
+            .marks()
+            .iter()
+            .position(|m| std::ptr::eq(m, mark));
         let points: Vec<&str> = mark.ends().iter().map(|id| self.name_of(id)).collect();
         let name = format!("∠{}", points.concat());
         let size = self.degrees(f64::from(corner.by.to_degrees()));
@@ -644,13 +789,42 @@ impl Drawer<'_, '_, '_> {
             None => size,
         };
         let id = format!("mark/{}", at.unwrap_or_default());
-        self.pen.part(&id, &name, &detail, Area::Inside(area));
+        self.pen
+            .part(&Id::new(id), name, detail, Area::Region(vec![area]));
     }
 
-    fn name_of(&self, id: &Id) -> &str {
-        let point = self.figure.points().iter().find(|p| p.id() == id);
-        point.map_or("", |p| p.shown_name())
+    /// Whether a point with a name stands on a line between its ends.
+    fn names_between(&self, ends: &[Id; 2]) -> bool {
+        let [a, b] = self.drawn(ends);
+        let points = self.figure.points().iter();
+        let mut named = points.filter(|p| !p.shown_name().is_empty() && !ends.contains(p.id()));
+        named.any(|p| {
+            let at = self.figure.drawn(p.id());
+            apart(a, at) + apart(at, b) < apart(a, b) + 0.1
+        })
     }
+
+    fn name_of<'n>(&'n self, id: &'n Id) -> &'n str {
+        let point = self.figure.points().iter().find(|p| p.id() == id);
+        match point.map(super::FigurePoint::shown_name) {
+            Some("") | None => id.as_str(),
+            Some(name) => name,
+        }
+    }
+}
+
+/// Where a text stands beside a line: at its middle or a little off it, else on the other side.
+fn along(a: At, b: At, side: f32) -> [(At, f32); 6] {
+    let at = |share: f32| [0, 1].map(|n| a[n] + (b[n] - a[n]) * share);
+    let [middle, less, more, ..] = SLIDES;
+    [
+        (at(middle), side),
+        (at(less), side),
+        (at(more), side),
+        (at(middle), side + PI),
+        (at(less), side + PI),
+        (at(more), side + PI),
+    ]
 }
 
 /// The square of a right angle, from one side over its outer corner to the other, and the corner.
@@ -658,36 +832,31 @@ fn square(corner: &Corner) -> [At; 4] {
     let long = SQUARE.min(corner.side * 0.4);
     let (a, b) = (way(corner.from), way(corner.from + corner.by));
     let first = add(corner.at, a, long);
-    [first, add(first, b, long), add(corner.at, b, long), corner.at]
+    [
+        first,
+        add(first, b, long),
+        add(corner.at, b, long),
+        corner.at,
+    ]
 }
 
-/// A curly brace beside a line, as the places of curves with two points each that pull them.
-fn brace(a: At, b: At, side: f32) -> Vec<At> {
-    let long = apart(a, b);
+/// A curly brace beside a line.
+fn brace(a: At, b: At, side: f32, distance: f32) -> Vec<At> {
+    let (long, half) = (apart(a, b), BRACE_TIP / 2.0);
     let (forward, out) = (way(angle(a, b)), way(side));
-    let tip = BRACE_TIP;
-    let bend = tip.min(long / 4.0);
-    let at = |along: f32, off: f32| add(add(a, forward, along), out, BRACE + off);
-    let (middle, half) = (long / 2.0, tip / 2.0);
-    vec![
-        at(0.0, 0.0),
-        at(0.0, half),
-        at(bend * 0.3, half),
-        at(bend, half),
-        at(bend, half),
-        at(middle - bend, half),
-        at(middle - bend, half),
-        at(middle - bend * 0.3, half),
-        at(middle, half),
-        at(middle, tip),
-        at(middle, half),
-        at(middle + bend * 0.3, half),
-        at(middle + bend, half),
-        at(middle + bend, half),
-        at(long - bend, half),
-        at(long - bend, half),
-        at(long - bend * 0.3, half),
-        at(long, half),
-        at(long, 0.0),
+    let bend = BRACE_TIP.min(long / 4.0);
+    let at = |along: f32, off: f32| add(add(a, forward, along), out, distance + off);
+    // Quarters of a circle, each pulled by the corner around which it goes.
+    let bow = |from: At, corner: f32, to: At| {
+        let corner = at(corner, half);
+        bezier(from, corner, corner, to)
+    };
+    let middle = long / 2.0;
+    [
+        bow(at(0.0, 0.0), 0.0, at(bend, half)),
+        bow(at(middle - bend, half), middle, at(middle, BRACE_TIP)),
+        bow(at(middle, BRACE_TIP), middle, at(middle + bend, half)),
+        bow(at(long - bend, half), long, at(long, 0.0)),
     ]
+    .concat()
 }

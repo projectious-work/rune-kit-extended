@@ -1,6 +1,7 @@
 //! Diagrams of sets (`geometry-figures`): one to four outlines that cover each other, and what
 //! stands in each region. Places are in points, the y axis points down.
 
+mod draw;
 mod outline;
 mod regions;
 #[cfg(test)]

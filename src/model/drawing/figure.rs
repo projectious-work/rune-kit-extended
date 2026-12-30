@@ -2,6 +2,7 @@
 //! others, and what joins and measures them. The y axis points up, as on paper.
 
 mod axes;
+mod draw;
 mod mark;
 mod place;
 mod room;
@@ -22,7 +23,7 @@ pub(crate) use room::{free_direction, wedge_distance};
 /// The most points of a figure.
 pub const MOST_FIGURE_POINTS: usize = 500;
 /// The most marks of a figure.
-pub const MOST_FIGURE_MARKS: usize = 1_000;
+pub const MOST_FIGURE_MARKS: usize = 500;
 /// The most values of all curves of a figure together.
 pub const MOST_CURVE_VALUES: usize = 50_000;
 
@@ -260,4 +261,17 @@ pub(super) fn distance(a: [f64; 2], b: [f64; 2]) -> f64 {
 pub(super) fn is_same(a: [f64; 2], b: [f64; 2]) -> bool {
     let size = a.iter().chain(&b).fold(0.0, |m: f64, v| m.max(v.abs()));
     distance(a, b) <= size * SAME
+}
+
+/// How many digits a number needs after its point, at most two.
+pub(super) fn decimals(value: f64) -> usize {
+    let exact = |power: f64| {
+        let near = (value * power).round() / power;
+        (near - value).abs() < 1e-9 * value.abs().max(1.0)
+    };
+    match (exact(1.0), exact(10.0)) {
+        (true, _) => 0,
+        (_, true) => 1,
+        _ => 2,
+    }
 }

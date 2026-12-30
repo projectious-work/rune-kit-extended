@@ -1,6 +1,7 @@
 use std::f64::consts::PI;
 
 use super::*;
+use crate::model::drawing::{Drawing, Mark, Picture, Sketch, Spacing, Type};
 
 fn sets(count: usize) -> Vec<SetItem> {
     let names = ["A", "B", "C", "D", "E"];
@@ -26,7 +27,7 @@ fn area(sets: &Sets, mask: usize) -> f64 {
 }
 
 #[test]
-fn std_010_every_combination_has_a_region() {
+fn gmf_030_every_combination_has_a_region() {
     for count in 1..=MOST_SETS {
         let diagram = Sets::new(sets(count), Vec::new()).unwrap();
         assert_eq!(diagram.places().count(), (1 << count) - 1, "{count} sets");
@@ -42,7 +43,7 @@ fn std_010_every_combination_has_a_region() {
 }
 
 #[test]
-fn std_011_the_regions_of_a_set_add_up_to_it() {
+fn gmf_031_the_regions_of_a_set_add_up_to_it() {
     for count in 1..=MOST_SETS {
         let diagram = Sets::new(sets(count), Vec::new()).unwrap();
         for (at, outline) in diagram.outlines().iter().enumerate() {
@@ -55,7 +56,7 @@ fn std_011_the_regions_of_a_set_add_up_to_it() {
 }
 
 #[test]
-fn std_012_areas_are_in_proportion() {
+fn gmf_032_areas_are_in_proportion() {
     for (a, b, both) in [(30.0, 20.0, 10.0), (100.0, 1.0, 1.0), (5.0, 70.0, 3.0)] {
         let diagram = pair(a, b, both).unwrap();
         let all: f64 = (1..=3).map(|mask| area(&diagram, mask)).sum();
@@ -70,7 +71,7 @@ fn std_012_areas_are_in_proportion() {
 }
 
 #[test]
-fn std_013_sets_stand_inside_or_beside_each_other() {
+fn gmf_033_sets_stand_inside_or_beside_each_other() {
     let inside = pair(30.0, 0.0, 10.0).unwrap();
     assert_eq!(inside.places().map(|(m, _)| m).collect::<Vec<_>>(), [1, 3]);
     // A ring has two edges, and its middle is not in the hole.
@@ -84,7 +85,7 @@ fn std_013_sets_stand_inside_or_beside_each_other() {
 }
 
 #[test]
-fn std_014_wrong_data_are_refused_with_a_code() {
+fn gmf_034_wrong_data_are_refused_with_a_code() {
     let code = |items, regions| Sets::new(items, regions).unwrap_err().code();
     assert_eq!(code(sets(0), vec![]), "limit_exceeded");
     assert_eq!(code(sets(5), vec![]), "limit_exceeded");
@@ -115,7 +116,7 @@ fn std_014_wrong_data_are_refused_with_a_code() {
 }
 
 #[test]
-fn std_015_names_stand_outside_at_places_of_their_own() {
+fn gmf_035_names_stand_outside_at_places_of_their_own() {
     for count in 1..=MOST_SETS {
         let diagram = Sets::new(sets(count), Vec::new()).unwrap();
         let places: Vec<_> = (0..count)
@@ -133,9 +134,94 @@ fn std_015_names_stand_outside_at_places_of_their_own() {
 }
 
 #[test]
-fn std_016_a_text_fits_or_does_not() {
+fn gmf_036_a_text_fits_or_does_not() {
     let diagram = Sets::new(sets(2), Vec::new()).unwrap();
     let (_, both) = diagram.places().find(|(mask, _)| *mask == 3).unwrap();
     assert!(both.fits([50.0, 40.0]));
     assert!(!both.fits([120.0, 20.0]));
+}
+
+fn drawn(sets: &Sets) -> Drawing {
+    let measure = |words: &str, _: Type| [words.chars().count() as f32 * 7.0, 16.0];
+    let number = |value: f64, digits: usize| format!("{value:.digits$}");
+    let mut pen = Sketch::new(&measure, &number, Spacing::default());
+    sets.sketch(&mut pen);
+    pen.finish()
+}
+
+fn texts(drawing: &Drawing) -> Vec<(String, [f32; 4])> {
+    let text = |mark: &Mark| match mark {
+        Mark::Text { words, rect, .. } => Some((words.clone(), *rect)),
+        _ => None,
+    };
+    drawing.marks().iter().filter_map(text).collect()
+}
+
+/// Every combination of some sets with entries that do not fit into the small regions.
+fn crowded(count: usize) -> Sets {
+    let names = ["A", "B", "C", "D"];
+    let region = |mask: usize| {
+        let inside = (0..count).filter(|at| mask & (1 << at) != 0);
+        let inside: Vec<&str> = inside.map(|at| names[at]).collect();
+        SetRegion::new(&inside).entries(&["Something long", "More"])
+    };
+    let regions = (0..1 << count).map(region).collect();
+    Sets::new(sets(count), regions).unwrap().around("All")
+}
+
+#[test]
+fn gmf_040_no_text_covers_another_one() {
+    for diagram in [
+        crowded(1),
+        crowded(2),
+        crowded(3),
+        pair(9.0, 0.0, 0.5).unwrap(),
+    ] {
+        let drawing = drawn(&diagram);
+        let texts = texts(&drawing);
+        for (at, (name, a)) in texts.iter().enumerate() {
+            for (other, b) in &texts[at + 1..] {
+                let apart = a[0] + a[2] <= b[0] + 0.01
+                    || b[0] + b[2] <= a[0] + 0.01
+                    || a[1] + a[3] <= b[1] + 0.01
+                    || b[1] + b[3] <= a[1] + 0.01;
+                assert!(apart, "{name} {a:?} covers {other} {b:?}");
+            }
+        }
+    }
+}
+
+#[test]
+fn gmf_041_every_region_says_what_it_is() {
+    let drawing = drawn(&crowded(3));
+    let part = |id: &str| {
+        let found = drawing.parts().iter().find(|p| p.id == Id::new(id));
+        let part = found.unwrap();
+        (part.name.as_str(), part.detail.as_str())
+    };
+    assert_eq!(drawing.parts().len(), 8);
+    assert_eq!(part("region/7").0, "A ∩ B ∩ C");
+    assert_eq!(part("region/3"), ("A ∩ B \\ C", "Something long, More"));
+    assert_eq!(part("region/1").0, "A \\ (B ∪ C)");
+    assert_eq!(part("region/0").0, "All \\ (A ∪ B ∪ C)");
+}
+
+#[test]
+fn gmf_042_the_frame_holds_everything() {
+    for diagram in [crowded(2), crowded(3), crowded(4)] {
+        let drawing = drawn(&diagram);
+        let frame = drawing.marks().iter().find_map(|mark| match mark {
+            Mark::Box { rect, .. } => Some(*rect),
+            _ => None,
+        });
+        // Nothing lies beyond the frame, so the drawing is as large as it is.
+        assert_eq!(frame.map(|f| [f[2], f[3]]), Some(drawing.size()));
+    }
+}
+
+#[test]
+fn gmf_043_equal_sets_share_one_name() {
+    let drawing = drawn(&pair(0.0, 0.0, 5.0).unwrap());
+    let texts: Vec<String> = texts(&drawing).into_iter().map(|t| t.0).collect();
+    assert_eq!(texts, ["A = B", "5"]);
 }

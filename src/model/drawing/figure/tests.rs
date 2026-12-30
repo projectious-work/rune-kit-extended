@@ -1,6 +1,7 @@
 use std::f32::consts::{FRAC_PI_2, PI};
 
 use super::*;
+use crate::model::drawing::{Drawing, Mark, Picture, Sketch, Spacing, Type};
 
 fn id(name: &str) -> Id {
     Id::new(name)
@@ -149,7 +150,7 @@ fn gmf_014_numbers_of_an_axis_are_round_and_have_room() {
         let (numbers, digits) = axes.numbers(0, unit);
         assert!(numbers.len() >= 2, "{range:?}: {numbers:?}");
         for pair in numbers.windows(2) {
-            assert!((pair[1] - pair[0]) * f64::from(unit) >= 25.9);
+            assert!((pair[1] - pair[0]) * f64::from(unit) >= 39.9);
         }
         for number in &numbers {
             assert!((range[0] - 1e-9..=range[1] + 1e-9).contains(number));
@@ -213,4 +214,124 @@ fn gmf_017_the_text_of_an_angle_keeps_clear_of_its_sides() {
         }
     }
     assert!(wedge_distance(0.05, 0.0, size, 3.0, 100.0).is_none());
+}
+
+/// The drawing of a figure with letters of a fixed width.
+fn drawn(figure: &Figure) -> Drawing {
+    let measure = |words: &str, _: Type| [words.chars().count() as f32 * 7.0, 16.0];
+    let number = |value: f64, digits: usize| format!("{value:.digits$}");
+    let mut pen = Sketch::new(&measure, &number, Spacing::default());
+    figure.sketch(&mut pen);
+    pen.finish()
+}
+
+fn texts(drawing: &Drawing) -> Vec<(&str, [f32; 4])> {
+    let text = |mark: &'_ Mark| match mark {
+        Mark::Text { rect, .. } => Some(*rect),
+        _ => None,
+    };
+    let words = drawing.marks().iter().filter_map(|mark| match mark {
+        Mark::Text { words, .. } => Some(words.as_str()),
+        _ => None,
+    });
+    words.zip(drawing.marks().iter().filter_map(text)).collect()
+}
+
+/// The figure of a triangle with everything that this module can draw at its lines.
+fn full() -> Figure {
+    let mut points = corners();
+    points.extend([
+        FigurePoint::between("M", ["B", "C"], 0.5).dot(),
+        FigurePoint::foot("H", "A", ["B", "C"]),
+    ]);
+    let marks = vec![
+        FigureMark::polygon(&["A", "B", "C"]).filled(),
+        FigureMark::segment(["A", "H"]).dashed().text("h"),
+        FigureMark::angle(["B", "A", "C"]),
+        FigureMark::angle(["A", "B", "C"]).filled(),
+        FigureMark::angle(["B", "C", "A"]).text("γ"),
+        FigureMark::length(["A", "B"]),
+        FigureMark::brace(["A", "C"], "b"),
+        FigureMark::circle("M", "B"),
+        FigureMark::equal(["B", "M"], 2),
+        FigureMark::arrow(["A", "M"]).text("v"),
+    ];
+    let figure = Figure::new(points, marks).unwrap().units([64.0; 2]);
+    figure.unwrap().unit_name("cm")
+}
+
+#[test]
+fn gmf_020_no_text_covers_another_one() {
+    let axes = SchoolAxes::new([-1.0, 5.0], [-1.0, 4.0]).grid();
+    for figure in [full(), full().axes(axes).unwrap()] {
+        let drawing = drawn(&figure);
+        let texts = texts(&drawing);
+        assert!(texts.len() >= 9, "{texts:?}");
+        for (at, (name, a)) in texts.iter().enumerate() {
+            for (other, b) in &texts[at + 1..] {
+                let apart = a[0] + a[2] <= b[0] + 0.01
+                    || b[0] + b[2] <= a[0] + 0.01
+                    || a[1] + a[3] <= b[1] + 0.01
+                    || b[1] + b[3] <= a[1] + 0.01;
+                assert!(apart, "{name} {a:?} covers {other} {b:?}");
+            }
+        }
+    }
+}
+
+#[test]
+fn gmf_021_every_part_says_what_it_is() {
+    let drawing = drawn(&full());
+    let parts: Vec<(&str, &str)> = drawing
+        .parts()
+        .iter()
+        .map(|part| (part.name.as_str(), part.detail.as_str()))
+        .collect();
+    assert!(parts.contains(&("∠BAC", "90°")), "{parts:?}");
+    assert!(parts.contains(&("∠BCA", "γ = 53.1°")));
+    assert!(parts.contains(&("|AB|", "4\u{a0}cm")));
+    assert!(parts.contains(&("AH", "h = 2.4\u{a0}cm")));
+    assert!(parts.contains(&("⊙M", "r = 2.5\u{a0}cm")));
+    assert!(parts.contains(&("C", "(0 | 3)")));
+    let mut ids: Vec<_> = drawing.parts().iter().map(|p| p.id.clone()).collect();
+    ids.sort();
+    ids.dedup();
+    assert_eq!(ids.len(), drawing.parts().len());
+}
+
+#[test]
+fn gmf_022_a_right_angle_is_a_square() {
+    let bends = |figure: &Figure| {
+        let drawing = drawn(figure);
+        let lines = drawing.marks().iter().filter_map(|mark| match mark {
+            Mark::Line { points, .. } => Some(points.len()),
+            _ => None,
+        });
+        lines.max().unwrap_or(0)
+    };
+    let angle = |sides| Figure::new(corners(), vec![FigureMark::angle(sides)]).unwrap();
+    assert_eq!(bends(&angle(["B", "A", "C"])), 3);
+    assert!(bends(&angle(["A", "B", "C"])) > 5);
+}
+
+#[test]
+fn gmf_023_the_largest_figure_is_drawn_whole() {
+    let many = MOST_FIGURE_POINTS as u32;
+    let points = (0..many).map(|n| {
+        let turn = f64::from(n) * 2.4;
+        let far = f64::from(n).sqrt();
+        FigurePoint::at(n.to_string(), [turn.cos() * far, turn.sin() * far])
+    });
+    let marks = (0..MOST_FIGURE_MARKS - 1).map(|n| {
+        let name = |by: usize| ((n + by) % MOST_FIGURE_POINTS).to_string();
+        FigureMark::angle([&name(0), &name(1), &name(2)])
+    });
+    let curve = FigureMark::curve(vec![[1.0; 2]; MOST_CURVE_VALUES]);
+    let figure = Figure::new(points.collect(), marks.chain([curve]).collect()).unwrap();
+    let drawing = drawn(&figure);
+    assert!(!drawing.is_cut());
+    assert_eq!(
+        texts(&drawing).len(),
+        MOST_FIGURE_POINTS + MOST_FIGURE_MARKS - 1
+    );
 }

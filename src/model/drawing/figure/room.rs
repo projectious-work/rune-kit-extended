@@ -45,3 +45,76 @@ pub(crate) fn wedge_distance(
     let far = reach[0].max(reach[1]) / half.sin();
     (far <= most).then_some(far)
 }
+
+/// A box as left, top, right and bottom.
+type Rect = [f32; 4];
+
+/// The most lines that texts keep clear of. More of them leave no room anyway.
+const MOST_LINES: usize = 1_000;
+
+/// What is drawn already, so that a text finds a place that is free.
+#[derive(Default)]
+pub(crate) struct Room {
+    lines: Vec<[[f32; 2]; 2]>,
+    texts: Vec<Rect>,
+}
+
+fn around([x, y]: [f32; 2], [w, h]: [f32; 2]) -> Rect {
+    [x - w / 2.0, y - h / 2.0, x + w / 2.0, y + h / 2.0]
+}
+
+impl Room {
+    /// Adds a line through points.
+    pub(crate) fn line(&mut self, points: &[[f32; 2]]) {
+        let left = MOST_LINES - self.lines.len();
+        let sides = points.windows(2).take(left);
+        self.lines.extend(sides.map(|side| [side[0], side[1]]));
+    }
+
+    /// Adds a text by its middle and its size.
+    pub(crate) fn text(&mut self, middle: [f32; 2], size: [f32; 2]) {
+        self.texts.push(around(middle, size));
+    }
+
+    /// The first of some middles where a text of this size covers nothing. If there is none, the
+    /// one that covers the least: another text counts more than a line.
+    pub(crate) fn find(&self, middles: &[[f32; 2]], size: [f32; 2]) -> [f32; 2] {
+        let mut best = (usize::MAX, middles.first().copied().unwrap_or_default());
+        for &middle in middles {
+            let covered = self.covered(around(middle, size));
+            if covered < best.0 {
+                best = (covered, middle);
+            }
+            if covered == 0 {
+                break;
+            }
+        }
+        best.1
+    }
+
+    fn covered(&self, own: Rect) -> usize {
+        let meets = |t: &&Rect| own[0] < t[2] && t[0] < own[2] && own[1] < t[3] && t[1] < own[3];
+        let texts = self.texts.iter().filter(meets).count();
+        let lines = self.lines.iter().filter(|line| crosses(own, line)).count();
+        texts * 100 + lines
+    }
+}
+
+/// Whether a straight line goes through a box.
+fn crosses(rect: Rect, [a, b]: &[[f32; 2]; 2]) -> bool {
+    let (mut from, mut to) = (0f32, 1f32);
+    for side in 0..2 {
+        let (low, high) = (rect[side], rect[side + 2]);
+        let way = b[side] - a[side];
+        if way == 0.0 {
+            if a[side] <= low || a[side] >= high {
+                return false;
+            }
+            continue;
+        }
+        let (one, two) = ((low - a[side]) / way, (high - a[side]) / way);
+        from = from.max(one.min(two));
+        to = to.min(one.max(two));
+    }
+    from < to
+}

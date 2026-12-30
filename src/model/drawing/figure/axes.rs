@@ -3,7 +3,7 @@
 use crate::model::base::ModelError;
 
 /// The least room between two numbers of an axis, in points.
-const ROOM: f64 = 26.0;
+const ROOM: f64 = 40.0;
 
 /// Two axes for a [`Figure`](super::Figure).
 #[derive(Clone, Debug, PartialEq)]

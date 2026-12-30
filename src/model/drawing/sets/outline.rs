@@ -174,8 +174,8 @@ pub(super) fn name_place(outlines: &[Outline], at: usize) -> Option<([f64; 2], [
     let side = |v: f64| if v.abs() < 1.0 { 0.0 } else { v.signum() };
     let up = if y > 1.0 && x.abs() < 1.0 { 1.0 } else { -1.0 };
     let wish = [side(x) * 0.8, up];
-    let others = || outlines.iter().enumerate().filter(|(n, _)| *n != at);
-    let free = |place: &[f64; 2]| others().all(|(_, o)| o.outside(*place) > 0.0);
+    let others = || outlines.iter().filter(|o| !o.is_same(outline));
+    let free = |place: &[f64; 2]| others().all(|o| o.outside(*place) > 0.0);
     let good = |p: &[f64; 2]| (p[0] - middle(0)) * wish[0] + (p[1] - middle(1)) * wish[1];
     let best = outline
         .looks()
