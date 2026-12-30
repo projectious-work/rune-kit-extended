@@ -98,7 +98,7 @@ fn polygon(corners: u8, from: f32) -> Points {
 
 fn star() -> Points {
     let point = |i: u8| {
-        let far = if i % 2 == 0 { 1.0 } else { 0.42 };
+        let far = if i.is_multiple_of(2) { 1.0 } else { 0.42 };
         on([0.0; 2], [far; 2], -0.25 + f32::from(i) / 10.0)
     };
     (0..10).map(point).collect()

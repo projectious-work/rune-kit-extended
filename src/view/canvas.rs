@@ -6,6 +6,7 @@
 mod bar;
 mod camera;
 mod command;
+mod create_panel;
 #[cfg(feature = "export")]
 mod export;
 mod frame;
@@ -23,6 +24,7 @@ mod view;
 mod writing;
 
 pub use command::{CanvasCommand, Reorder};
+pub use create_panel::{CreateItem, CreateKind, CreatePanel, CreateState};
 pub use state::{CanvasState, CanvasStyle};
 pub use tool::CanvasTool;
 pub use view::{CanvasEvent, CanvasView};

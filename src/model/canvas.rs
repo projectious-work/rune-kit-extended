@@ -21,6 +21,7 @@ mod rough;
 mod shape;
 mod snap;
 mod table;
+mod templates;
 #[cfg(test)]
 mod tests;
 
@@ -43,3 +44,4 @@ pub use rough::{Paint, Stroke, strokes};
 pub use shape::{Outline, OutlineGroup};
 pub use snap::{Guide, Snapped, snap};
 pub use table::Table;
+pub use templates::{Template, TemplateWords};
