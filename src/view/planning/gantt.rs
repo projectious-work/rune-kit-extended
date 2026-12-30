@@ -13,12 +13,12 @@ use super::parts;
 use super::state::{GanttEvent, GanttState};
 use super::text::{summary, written};
 use crate::model::base::{Id, Loadable};
-use crate::model::plan::{Frame, Look, baseline_marks, detail_marks, draw};
+use crate::model::plan::{Frame, Look, detail_marks, draw};
 use crate::model::time::Date;
 use crate::view::messages::{GanttDetailMessages, Locale, Messages, fill};
 use crate::view::patterns::loadable;
 use crate::view::render::{plan_input, plan_picture};
-use crate::view::tokens::{Density, PlanningTokens, measures};
+use crate::view::tokens::{Density, measures};
 
 /// The height of the two lines above the rows.
 const HEAD: f32 = 40.0;
@@ -232,7 +232,7 @@ impl<S: 'static> GanttView<S> {
         }
         self.tree = narrow(self.tree, state.wide, kit);
         self.link.beside = self.tree + parts::thumb_width(kit);
-        self.link.bar_height = kit.ext::<PlanningTokens>().bar_height;
+        self.link.bar_height = parts::bar_height(state, kit);
         self.link.messages = Rc::new(kit.ext::<Messages>().into_owned());
         self.link.details = Rc::new(kit.ext::<GanttDetailMessages>().into_owned());
         self.link.first_day = kit.ext::<Locale>().first_day_of_week as u8;
@@ -258,6 +258,14 @@ impl<S: 'static> GanttView<S> {
             }
         };
         let layout = measures(kit);
+        let above = match (above, parts::legend(state, kit)) {
+            (Some(edit), Some(legend)) => {
+                let edit = edit.grow(1.0).min_w(0.0);
+                let line = row().self_stretch().items_center();
+                Some(line.gap(layout.space.group).child(edit).child(legend))
+            }
+            (edit, legend) => edit.or(legend),
+        };
         let root = col()
             .key(state.key.clone())
             .self_stretch()
@@ -369,6 +377,7 @@ impl<S: 'static> GanttView<S> {
             critical: state.critical_marks(),
             latest: state.latest(),
             pauses: state.pauses(),
+            planned: state.planned(),
         };
         let mut shapes = draw(
             state.drawn(),
@@ -378,7 +387,6 @@ impl<S: 'static> GanttView<S> {
             frame,
             &look,
         );
-        shapes.extend(baseline_marks(state.rows(), state.planned(), frame));
         shapes.extend(detail_marks(
             state.drawn(),
             state.schedule(),

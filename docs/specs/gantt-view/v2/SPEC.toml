@@ -43,3 +43,10 @@ title = "The same plan on a phone"
 caption = "The tree leaves most of the width to the axis."
 alt = "A narrow view: the tree takes less than half of the width, and the axis with the bars the rest."
 file = "design/narrow.png"
+
+[[view]]
+kind = "screen"
+title = "A plan with its baseline"
+caption = "Wide gray bars behind the others show the dates first planned; a legend names them."
+alt = "Behind the bar of Interface a higher gray bar begins two days earlier and ends within it. The summary Build has such a bar, too, and an edge around its open part. A gray diamond stands three days before that of Release. Above the plan a gray sign with the words First plan."
+file = "design/baseline.png"

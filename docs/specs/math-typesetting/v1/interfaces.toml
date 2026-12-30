@@ -1,0 +1,52 @@
+# Interface catalog of math-typesetting (feature v1). All items are additive; no frozen specification changes.
+catalog_version = 1
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v7/interfaces.toml"
+cargo_feature = "math"
+
+[setting]
+engine = "RaTeX 0.1.16, a port of KaTeX to Rust, in the version that Rune uses; ratex-parser with mhchem, ratex-layout, ratex-types"
+fonts = "the twenty TTF files of KaTeX 0.19, unmodified, from ratex-katex-fonts"
+notation = "that of KaTeX, with \\ce and \\pu of mhchem, without commands that define commands"
+notices = "THIRD_PARTY_FORMULAS.md, which view::math::NOTICE holds"
+
+[limits]
+bytes = 4000
+marks = 4000
+side_em = 1000
+depth = 16
+tables_in_each_other = 4
+formulas_of_a_text = 200
+formulas_kept = 512
+
+[sizes]
+# The em of a formula beside the size of the text.
+own = 1.21
+within_a_line = 1.1
+least_line = "1 point"
+air_around_own = "0.06 em, at least 1 point"
+
+[model]
+module = "model.math"
+formula = "Formula::parse(tex, MathStyle) -> Result<Formula, MathError>; tex(), style(), extent() -> MathExtent, said() -> &[MathSaid]"
+style = ["Text", "Display"]
+extent = "MathExtent { width, height, depth } in em; height above and depth below the baseline"
+parts = "math_parts(text) -> Vec<MathPart>; MathPart::{Words(text), Formula { tex, style, source }}"
+said = "MathSaid::{Text, Sign, Word(MathWord), Table { rows, columns }}"
+
+[errors]
+type = "MathError"
+methods = "kind() -> MathErrorKind, at() -> Option<Range<usize>> in bytes, command() -> Option<&str>"
+kinds = ["Empty", "TooLong", "TooDeep", "TooLarge", "Definition", "UnknownCommand", "MissingBrace", "MissingArgument", "DoubleScript", "Syntax"]
+
+[view]
+module = "view.math"
+kept = "math(tex, MathStyle) -> Result<Formula, MathError>, the same as parse for views that are built often"
+own = "MathView::new(&Formula).size(points).color(color).label(text).build(key, &Kit)"
+line = "math_line(text, TextStyle, Color, &Kit) -> El; math_line_size(text, TextStyle) -> [f32; 2]"
+within = "math_inline(&Formula, size, Color, &Kit) -> (InlineBox, El), for El::inline and the inline boxes of Rune's Markdown"
+words = "math_words(&Formula, &Kit) -> String"
+export = "Formula is Exportable with the feature export"
+messages = "MathMessages, an extension of the Kit: the words, the names of the signs (SignNames::{English, German}) and the reasons of errors; say(), sign(), fault()"
+
+[stories]
+ids = ["math.formula.display", "math.line.text"]

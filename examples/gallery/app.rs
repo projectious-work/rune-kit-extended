@@ -32,6 +32,7 @@ mod export;
 mod file_manager;
 mod files;
 mod folio;
+mod formulas;
 mod graphs;
 mod inputs;
 mod inspector;
@@ -200,6 +201,7 @@ pub struct Gallery {
     // On the heap: the state of so many charts is large for the stack.
     special: Option<Box<special::Special>>,
     maps: Option<maps::Maps>,
+    formulas: formulas::Formulas,
     chemistry: Option<Box<chemistry::Chemistry>>,
     compare: Option<Box<compare::Compare>>,
     trends: Option<Box<trends::Trends>>,
@@ -295,6 +297,7 @@ impl Gallery {
             shares: shares::Shares::new(),
             special: special::Special::new().map(Box::new),
             maps: maps::Maps::new(),
+            formulas: formulas::Formulas::new(),
             chemistry: chemistry::Chemistry::new().map(Box::new),
             compare: compare::Compare::new().map(Box::new),
             trends: trends::Trends::new().map(Box::new),
