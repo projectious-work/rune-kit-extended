@@ -1,8 +1,8 @@
 //! Conversations about places of a drawing, which several people hold at the same time.
 //!
 //! Everything that someone does is a [`RemarkChange`]. The host sends it to the others, and there it goes
-//! into [`Remarks::apply`]. Who comes later gets [`Remarks::log`] into [`Remarks::catch_up`]. Whoever has the same changes has the same conversations, in whatever order
-//! the changes came and however often.
+//! into [`Remarks::apply`]. Who comes later gets [`Remarks::log`] into [`Remarks::catch_up`]. Whoever
+//! has the same changes has the same conversations, in whatever order the changes came and however often.
 
 mod file;
 #[cfg(test)]
@@ -499,7 +499,8 @@ impl Remarks {
     }
 
     /// The changes that make these conversations, for a file or for someone who joins, with who did them:
-    /// what [`Remarks::catch_up`] takes in. What was removed is in it without its words, so that it does not come back.
+    /// what [`Remarks::catch_up`] takes in. What was removed is in it without its words, so that it does
+    /// not come back.
     pub fn log(&self) -> Vec<(Id, RemarkChange)> {
         let mut out = Vec::new();
         for thread in &self.threads {

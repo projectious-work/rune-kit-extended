@@ -210,6 +210,34 @@ texts! {
     bulk_outdated: "The rows have changed since. Look at the preview again.",
     /// Makes the preview again.
     bulk_again: "Show again",
+    /// The title of the lists that arrange a pivot.
+    pivot_arrange: "Arrange fields",
+    /// The button that folds those lists away.
+    pivot_hide: "Hide the fields",
+    /// The button that shows them again.
+    pivot_show: "Show the fields",
+    /// What an empty list says.
+    pivot_drop: "Drop a field here",
+    /// The button with the menu of a field; `{label}` is the field.
+    pivot_options: "Options of {label}",
+    /// The button with the menu that gives a field its place; `{label}` is the field.
+    pivot_add: "Add {label}",
+    /// A choice of that menu.
+    pivot_add_rows: "Add to rows",
+    /// A choice of that menu.
+    pivot_add_columns: "Add to columns",
+    /// A choice of that menu.
+    pivot_add_values: "Add to values",
+    /// Moves a field up in its list.
+    pivot_earlier: "Move up",
+    /// Moves a field down in its list.
+    pivot_later: "Move down",
+    /// Moves a field from the rows to the columns.
+    pivot_across: "Move to columns",
+    /// Moves a field from the columns to the rows.
+    pivot_back: "Move to rows",
+    /// Takes a field out of its list.
+    pivot_leave: "Remove",
 }
 
 impl KitExt for GridTexts {

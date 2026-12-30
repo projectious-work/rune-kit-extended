@@ -22,6 +22,8 @@ mod bibliography;
 mod biology;
 #[cfg(feature = "bibliography")]
 pub use bibliography::BibliographyMessages;
+#[cfg(feature = "chords")]
+mod chords;
 #[cfg(feature = "operations")]
 mod operations;
 #[cfg(any(feature = "document-view", feature = "print"))]
@@ -30,6 +32,7 @@ mod references;
     feature = "assistant",
     feature = "biology",
     feature = "canvas",
+    feature = "chords",
     feature = "document-view",
     feature = "operations",
     feature = "print"
@@ -43,6 +46,8 @@ pub use references::ReferenceMessages;
 pub use assistant::AssistantMessages;
 #[cfg(feature = "biology")]
 pub use biology::BiologyMessages;
+#[cfg(feature = "chords")]
+pub use chords::ChordMessages;
 #[cfg(feature = "operations")]
 pub use operations::OperationsMessages;
 #[cfg(feature = "chess")]
