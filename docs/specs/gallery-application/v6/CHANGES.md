@@ -5,7 +5,8 @@ grows with each feature that reaches the collecting branch; it is frozen when al
 
 1. Pages for every feature of the roadmap up to version 1.0. The group "Application frame" is new, for what stands around the content
    of an application. The group "Data and documents" would have had more than 20 pages; it is now "Tables", "Documents and files" and
-   "Networks and operations".
+   "Networks and operations". The group "Drawings" is new, for drawings in the style of textbooks (`drawings@v1`). The group "Notation" is new, for what
+   fields of study write in a way of their own, such as timing diagrams (`timing-diagrams@v1`).
 2. A new example "Movements" on the page "States and notices" (`purposeful-motion@v1`).
 3. Each page has a sign of its own in the navigation. Before, all pages of charts had the same one.
 4. On a phone the gallery has a frame of its own, with places at the bottom instead of the navigation at the side (`mobile-gallery@v1`).
@@ -13,10 +14,10 @@ grows with each feature that reaches the collecting branch; it is frozen when al
    head of a page only, headings take the text styles of the design layer, and every component stands on a card.
 6. The neutral theme and the color themes follow the look of the projectious theme, which the owner accepted on 2026-12-30: bars and cards
    above the ground of the window, headings that differ clearly, quiet dividing lines and filled checked boxes.
-7. A group "Notation" with the page "Chess" (`chess-diagrams@v1`).
+7. A group "Notation" with the pages "Chess" (`chess-diagrams@v1`) and "Chemistry" (`chemical-notation@v1`).
 8. The basis is `rune-kit-extended-architecture@v7`.
 
-**Added requirements:** `GAL-110`.
+**Added requirements:** `GAL-110`, `GAL-115`.
 
 **Changed:** `GAL-063` (it holds for the color themes too).
 

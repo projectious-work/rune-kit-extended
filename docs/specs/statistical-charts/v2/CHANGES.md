@@ -5,7 +5,7 @@
 
 **Added requirements:** `STA-066`, `STA-067`, `STA-068`.
 
-**Changed requirements:** `STA-033` (values in all cells or in none, and without a box, F-128).
+**Changed requirements:** `STA-033` (values in all cells or in none, without a box and in one ink that is easily read, F-128).
 
 **Changed through `interfaces.toml` only:** `STA-061` (two more keys of elements).
 

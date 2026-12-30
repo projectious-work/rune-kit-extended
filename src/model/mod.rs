@@ -1,15 +1,23 @@
 //! Models and algorithms. This layer uses no item of Rune (`RKA-003`), so its tests need no GPU,
 //! window or theme.
 
+#[cfg(feature = "algorithms")]
+pub mod algorithm;
 pub mod base;
+#[cfg(feature = "bibliography")]
+pub mod bibliography;
 #[cfg(feature = "biology")]
 pub mod biology;
 #[cfg(feature = "canvas")]
 pub mod canvas;
 #[cfg(feature = "charts-core")]
 pub mod chart;
+#[cfg(feature = "chemistry")]
+pub mod chemistry;
 #[cfg(feature = "chess")]
 pub mod chess;
+#[cfg(feature = "drawings")]
+pub mod drawing;
 #[cfg(feature = "editors")]
 pub mod editor;
 #[cfg(feature = "embeds")]

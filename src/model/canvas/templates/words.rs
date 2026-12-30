@@ -83,11 +83,6 @@ words! {
     ];
     /// The title and the four fields.
     swot: ["SWOT analysis", "Strengths", "Weaknesses", "Opportunities", "Threats"];
-    /// The title and the nine parts.
-    business_model: [
-        "Business model", "Partners", "Activities", "Resources", "Value for customers",
-        "Customer relationships", "Channels", "Customer segments", "Costs", "Revenue",
-    ];
     /// The title, the seven days and three times of day.
     week: [
         "Week plan", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday",

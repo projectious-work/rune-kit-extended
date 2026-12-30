@@ -171,7 +171,6 @@ texts! {
         story_map: StoryMap, "User story map",
         customer_journey: CustomerJourney, "Customer journey",
         swot: Swot, "SWOT analysis",
-        business_model: BusinessModel, "Business model",
         week_plan: WeekPlan, "Week plan",
         decision_matrix: DecisionMatrix, "Decision matrix",
         org_chart: OrgChart, "Organization chart",

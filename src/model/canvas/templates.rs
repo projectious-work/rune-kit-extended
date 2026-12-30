@@ -33,8 +33,6 @@ pub enum Template {
     CustomerJourney,
     /// Strengths, weaknesses, opportunities and threats.
     Swot,
-    /// The nine parts of a business model.
-    BusinessModel,
     /// The days of a week with their times of day.
     WeekPlan,
     /// Options that are compared by weighted criteria.
@@ -63,7 +61,7 @@ pub enum Template {
 
 impl Template {
     /// All of them, in the order in which they are offered.
-    pub const ALL: [Template; 21] = [
+    pub const ALL: [Template; 20] = [
         Template::Kanban,
         Template::SprintBoard,
         Template::SprintPlanning,
@@ -81,7 +79,6 @@ impl Template {
         Template::MindMap,
         Template::CustomerJourney,
         Template::Swot,
-        Template::BusinessModel,
         Template::WeekPlan,
         Template::DecisionMatrix,
         Template::OrgChart,
@@ -98,7 +95,6 @@ impl Template {
             Template::StoryMap => "story-map",
             Template::CustomerJourney => "customer-journey",
             Template::Swot => "swot",
-            Template::BusinessModel => "business-model",
             Template::WeekPlan => "week-plan",
             Template::DecisionMatrix => "decision-matrix",
             Template::OrgChart => "org-chart",
@@ -127,7 +123,6 @@ impl Template {
             Template::StoryMap => boards::story_map(words),
             Template::CustomerJourney => plans::journey(words),
             Template::Swot => plans::swot(words),
-            Template::BusinessModel => plans::business_model(words),
             Template::WeekPlan => plans::week(words),
             Template::DecisionMatrix => plans::decision(words),
             Template::Flowchart => charts::flowchart(words),

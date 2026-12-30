@@ -15,7 +15,7 @@ mod kept;
 mod line;
 
 pub use kept::{math, math_words};
-pub use line::{math_inline, math_line, math_line_size};
+pub use line::{math_inline, math_line, math_line_reach, math_line_size, math_line_words};
 
 /// The licenses of what sets and draws formulas, for the notices of an application.
 pub const NOTICE: &str = include_str!("../../THIRD_PARTY_FORMULAS.md");

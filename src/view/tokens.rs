@@ -17,6 +17,8 @@ mod canvas;
     feature = "viewers"
 ))]
 mod chart;
+#[cfg(feature = "chemistry")]
+mod chemistry;
 #[cfg(feature = "chess")]
 mod chess;
 #[cfg(feature = "special-inputs")]
@@ -63,14 +65,12 @@ pub(in crate::view) use canvas::exact;
     feature = "viewers"
 ))]
 pub use chart::ChartTokens;
+#[cfg(feature = "chemistry")]
+pub use chemistry::ChemistryTokens;
 #[cfg(feature = "chess")]
 pub use chess::ChessTokens;
 #[cfg(feature = "special-inputs")]
 pub use codes::CodeTokens;
-#[cfg(feature = "canvas")]
-pub(in crate::view) use design::blend;
-#[cfg(feature = "canvas")]
-pub(in crate::view) use design::contrast;
 #[cfg(any(
     feature = "canvas",
     feature = "charts-network",
@@ -93,6 +93,8 @@ pub use design::{
 };
 #[cfg(feature = "patterns")]
 pub(in crate::view) use design::{Measures, caption, measures, segments, text_roles};
+#[cfg(any(feature = "canvas", feature = "drawings"))]
+pub(in crate::view) use design::{blend, contrast};
 #[cfg(feature = "document-view")]
 pub use document::DocumentTokens;
 #[cfg(feature = "editors")]
@@ -103,6 +105,14 @@ pub use graph::GraphTokens;
 pub use grid::GridTokens;
 #[cfg(feature = "data-grid")]
 pub use grid_formats::GridFormatTokens;
+#[cfg(all(
+    test,
+    feature = "charts-statistical",
+    any(feature = "themes", feature = "theme-projectious")
+))]
+pub(in crate::view) use legible::cells_hard_to_read;
+#[cfg(feature = "charts-statistical")]
+pub(in crate::view) use legible::under_words;
 #[cfg(any(feature = "charts-core", feature = "diagrams", feature = "planning"))]
 #[allow(unused_imports, reason = "not every feature uses both")]
 pub(in crate::view) use legible::{edged, edged_as, ink_on};

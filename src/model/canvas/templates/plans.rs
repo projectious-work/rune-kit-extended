@@ -81,42 +81,6 @@ pub(super) fn swot(words: &TemplateWords) -> Sheet {
     sheet
 }
 
-pub(super) fn business_model(words: &TemplateWords) -> Sheet {
-    let [
-        title,
-        partners,
-        activities,
-        resources,
-        value,
-        relations,
-        channels,
-        segments,
-        costs,
-        revenue,
-    ] = &words.business_model;
-    let mut sheet = Sheet::new(title);
-    // Five columns of two rows, and a third row of two halves.
-    let (wide, high) = (260.0, 240.0);
-    let x = |i| at(i, EDGE, wide, 0.0);
-    let y = |i| at(i, TOP, high, 0.0);
-    let half = 2.5 * wide;
-    let fields = [
-        (partners, [x(0), y(0), wide, 2.0 * high], Hue::Violet),
-        (activities, [x(1), y(0), wide, high], Hue::Violet),
-        (resources, [x(1), y(1), wide, high], Hue::Violet),
-        (value, [x(2), y(0), wide, 2.0 * high], Hue::Yellow),
-        (relations, [x(3), y(0), wide, high], Hue::Blue),
-        (channels, [x(3), y(1), wide, high], Hue::Blue),
-        (segments, [x(4), y(0), wide, 2.0 * high], Hue::Blue),
-        (costs, [x(0), y(2), half, 200.0], Hue::Red),
-        (revenue, [x(0) + half, y(2), half, 200.0], Hue::Green),
-    ];
-    for (heading, area, color) in fields {
-        sheet.area(area, heading, color);
-    }
-    sheet
-}
-
 pub(super) fn week(words: &TemplateWords) -> Sheet {
     let [title, rest @ ..] = &words.week;
     let (days, times) = rest.split_at(7);

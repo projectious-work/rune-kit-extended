@@ -85,7 +85,8 @@ impl<S: 'static> Cards<S> {
         let layout = measures(kit);
         let (link, id) = (self.link.clone(), thread.id.clone());
         let (keys, own) = (self.link.clone(), thread.id.clone());
-        self.about(&thread.about)
+        let opener = self
+            .about(&thread.about)
             .key(key)
             .role("button")
             .label(brief(thread.about.clone()))
@@ -98,18 +99,22 @@ impl<S: 'static> Cards<S> {
                 layout.space.hairline,
                 kit.c.border_focus,
             )
-            .on_key(move |s: &mut S, event, tx| {
-                let opens = match &event.key {
-                    Key::Enter => true,
-                    Key::Text(t) => t == " ",
-                    _ => false,
-                };
-                if opens {
-                    keys.open(s, &own, tx);
-                }
-                opens
-            })
-            .on_press(self.link.press(move |s, tx| link.open(s, &id, tx)))
+            .on_press(self.link.press(move |s, tx| link.open(s, &id, tx)));
+        // A picture in a story has no state that a key could change.
+        if self.link.still {
+            return opener;
+        }
+        opener.on_key(move |s: &mut S, event, tx| {
+            let opens = match &event.key {
+                Key::Enter => true,
+                Key::Text(t) => t == " ",
+                _ => false,
+            };
+            if opens {
+                keys.open(s, &own, tx);
+            }
+            opens
+        })
     }
 
     /// What the host could not do in a conversation that is not open or does not show.

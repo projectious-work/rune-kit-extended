@@ -396,6 +396,7 @@ fn whole(state: &Gallery, cx: &mut Cx<Gallery>, k: &Kit, page: Page, room: f32) 
         Page::Budget => super::budget::page(state, k, cx.window_size().0),
         Page::Appointments => super::appointments::page(state, k, room),
         Page::Bookings => super::bookings::page(state, k),
+        Page::Bibliography => super::works::page(state, k),
         Page::JsonTree => super::viewers::json_page(state, k),
         Page::ImageEditing => super::viewers::editor_page(state, k),
         Page::Canvas => super::canvas::page(state, k),
@@ -408,6 +409,16 @@ fn whole(state: &Gallery, cx: &mut Cx<Gallery>, k: &Kit, page: Page, room: f32) 
         Page::Alignment | Page::Membrane | Page::Phylogeny | Page::Pedigree => {
             super::biology::page(state, k, page)
         }
+        Page::Machines
+        | Page::Syntax
+        | Page::MindMaps
+        | Page::Entities
+        | Page::Circuits
+        | Page::Geometry
+        | Page::Timing
+        | Page::Proofs
+        | Page::Feynman
+        | Page::Quantum => super::drawings::page(state, k, page),
         Page::Docking => super::docking::page(state, k),
         Page::Ribbon => super::ribbon::page(state, k),
         Page::Notifications => super::notices::notifications(state, k),
@@ -483,6 +494,13 @@ pub fn content(state: &Gallery, cx: &mut Cx<Gallery>, k: &Kit, room: f32) -> El 
             .items_start()
             .scroll(ScrollSpec::default())
             .child(column.child(head).child(body))
+    };
+    // Without a graphics card, Rune fills what stands in a scrolling area pixel by pixel, and a page with
+    // large cards takes three to eight times as long. An area that is snapped as a whole is spared that.
+    let region = if cx.renderer_kind().is_cpu() {
+        region.paint_contained_self()
+    } else {
+        region
     };
     region.focus_ring(2.0, -2.0, k.c.border_focus)
 }

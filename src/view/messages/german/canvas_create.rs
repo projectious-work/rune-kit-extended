@@ -85,7 +85,6 @@ german_texts! {
         story_map: "User Story Map",
         customer_journey: "Kundenreise",
         swot: "SWOT-Analyse",
-        business_model: "Geschäftsmodell",
         week_plan: "Wochenplan",
         decision_matrix: "Entscheidungsmatrix",
         org_chart: "Organigramm",
@@ -163,10 +162,6 @@ german_words! {
     ];
     swot: [
         "SWOT-Analyse", "Stärken", "Schwächen", "Chancen", "Risiken",
-    ];
-    business_model: [
-        "Geschäftsmodell", "Partner", "Aktivitäten", "Ressourcen", "Wert für Kunden",
-        "Kundenbeziehungen", "Kanäle", "Kundengruppen", "Kosten", "Einnahmen",
     ];
     week: [
         "Wochenplan", "Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag",
