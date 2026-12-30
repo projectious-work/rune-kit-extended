@@ -129,7 +129,7 @@ fn rsc013_overlapping_bookings_of_a_resource_are_marked() {
     app.plan.set_schedule(Schedule::new(all).unwrap());
     let rt = run(app);
     let said = spoken(&rt);
-    let overlap = "Design review, Mon 2026-03-02, 10:00 to 11:30";
+    let overlap = "Design review, Mon 2 Mar 2026, 10:00 to 11:30";
     let at = said.find(overlap).unwrap();
     assert!(
         said[at..at + 160].contains("taken by Interview"),
@@ -145,7 +145,7 @@ fn rsc014_closed_hours_are_said() {
     let mut rt = run(app(WIDE));
     focus(&mut rt, GRID);
     press(&mut rt, Key::Left);
-    assert!(said(&mut rt).contains("Room Elbe, Mon 2026-03-02, 07:30, outside working hours"));
+    assert!(said(&mut rt).contains("Room Elbe, Mon 2 Mar 2026, 07:30, outside working hours"));
 }
 
 #[test]

@@ -423,17 +423,30 @@ impl Analytics {
     /// The caption: what is shown, filtered and selected.
     fn caption(&self) -> String {
         let (count, sum, picked, part) = self.totals;
-        let mut line = format!("{count} orders · {sum:.0} €");
+        let mut line = format!("{count} orders · {} €", grouped(sum));
         for column in ["product", "month"] {
             if let Some([value]) = self.chosen(column) {
                 line.push_str(&format!(" · only {column} {value}"));
             }
         }
         if picked > 0 {
-            line.push_str(&format!(" · {picked} selected: {part:.0} €"));
+            line.push_str(&format!(" · {picked} selected: {} €", grouped(part)));
         }
         line
     }
+}
+
+/// `345,138`: a sum in whole euros as people read it.
+fn grouped(sum: f64) -> String {
+    let digits = format!("{sum:.0}");
+    let mut text = String::new();
+    for (at, digit) in digits.chars().enumerate() {
+        if at > 0 && (digits.len() - at).is_multiple_of(3) {
+            text.push(',');
+        }
+        text.push(digit);
+    }
+    text
 }
 
 fn grid<S: Host>(s: &S) -> &DataGridState {

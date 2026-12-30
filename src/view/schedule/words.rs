@@ -7,7 +7,7 @@ use rune_kit::Kit;
 use crate::model::base::Id;
 use crate::model::schedule::{Ends, Occurrence, Repeats, Rule, Schedule, When};
 use crate::model::time::{DAY_MS, Date, Weekday, Zone};
-use crate::view::messages::{Messages, ScheduleMessages, fill};
+use crate::view::messages::{Messages, ScheduleMessages, Written, fill};
 
 pub(super) const MINUTE_MS: i64 = 60_000;
 /// How many titles are named before the rest is a number.
@@ -22,7 +22,9 @@ pub(super) type Times = Rc<dyn Fn(u16) -> String>;
 pub(super) struct Words {
     pub(super) own: Rc<ScheduleMessages>,
     pub(super) base: Rc<Messages>,
-    pub(super) dates: Dates,
+    /// How the host writes a day, if it says so.
+    pub(super) dates: Option<Dates>,
+    written: Option<Rc<Written>>,
     pub(super) times: Times,
 }
 
@@ -31,7 +33,8 @@ impl Default for Words {
         Words {
             own: Rc::default(),
             base: Rc::default(),
-            dates: Rc::new(|date: Date| date.to_string()),
+            dates: None,
+            written: None,
             times: Rc::new(|minute| format!("{:02}:{:02}", minute / 60, minute % 60)),
         }
     }
@@ -42,6 +45,7 @@ impl Words {
     pub(super) fn dressed(&mut self, kit: &Kit) {
         self.own = Rc::new(kit.ext::<ScheduleMessages>().into_owned());
         self.base = Rc::new(kit.ext::<Messages>().into_owned());
+        self.written = Some(Rc::new(Written::of(kit)));
     }
 
     pub(super) fn weekday(&self, day: u8) -> String {
@@ -56,7 +60,18 @@ impl Words {
     }
 
     pub(super) fn date(&self, day: i64) -> String {
-        Date::from_day_number(day).map_or_else(String::new, |d| (self.dates)(d))
+        Date::from_day_number(day).map_or_else(String::new, |date| self.written_date(date))
+    }
+
+    pub(super) fn written_date(&self, date: Date) -> String {
+        match (&self.dates, &self.written) {
+            (Some(own), _) => own(date),
+            (None, Some(written)) => {
+                let part = |part: i8| part.unsigned_abs();
+                written.day(date.year().into(), part(date.month()), part(date.day()))
+            }
+            (None, None) => date.to_string(),
+        }
     }
 
     /// A day with its day of the week.
@@ -208,7 +223,7 @@ impl Words {
         let end = match rule.end() {
             Ends::Never => return said,
             Ends::After(times) => fill(&own.says_times, &[("count", &times.to_string())]),
-            Ends::On(date) => fill(&own.says_until, &[("date", &(self.dates)(date))]),
+            Ends::On(date) => fill(&own.says_until, &[("date", &self.written_date(date))]),
         };
         fill(&own.says_with_end, &[("rule", &said), ("end", &end)])
     }
@@ -224,11 +239,11 @@ pub(super) struct Marks {
     pub(super) held: bool,
 }
 
-/// The rule in the words of the `Kit`, such as "Every 2 weeks on Mon, Wed, until 2026-12-31".
+/// The rule in the words of the `Kit`, such as "Every 2 weeks on Mon, Wed, until 31 Dec 2026".
 /// `date` writes the last date.
 pub fn rule_text(rule: &Rule, kit: &Kit, date: impl Fn(Date) -> String + 'static) -> String {
     let mut words = Words {
-        dates: Rc::new(date),
+        dates: Some(Rc::new(date)),
         ..Words::default()
     };
     words.dressed(kit);

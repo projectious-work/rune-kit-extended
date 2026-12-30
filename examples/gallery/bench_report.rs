@@ -80,10 +80,21 @@ impl Values {
 
     /// A day of the plan: `days` after 2 March 2026, moved by the delay.
     fn date(self, days: i64) -> String {
+        self.day(days).map_or_else(String::new, |d| d.to_string())
+    }
+
+    fn day(self, days: i64) -> Option<Date> {
         let days = days + i64::from(self.delay) * 7;
-        let date = Date::new(2026, 3, 2)
-            .and_then(|first| Date::from_day_number(first.day_number() + days));
-        date.map_or_else(String::new, |d| d.to_string())
+        Date::from_day_number(Date::new(2026, 3, 2)?.day_number() + days)
+    }
+
+    /// The day of the launch as people write it.
+    fn launch_day(self) -> String {
+        const NAMES: &str = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec";
+        self.day(28).map_or_else(String::new, |d| {
+            let name = NAMES.split(' ').nth(d.month() as usize - 1);
+            format!("{} {} {}", d.day(), name.unwrap_or_default(), d.year())
+        })
     }
 
     /// The report as Markdown.
@@ -92,16 +103,22 @@ impl Values {
         let total: u64 = units.iter().sum();
         let even = self.break_even().map_or_else(
             || "Break-even is not reached in the first half year.".to_owned(),
-            |month| format!("Break-even of {BREAK_EVEN} units a month is reached in **{month}**."),
+            |month| {
+                format!(
+                    "Break-even of {} units a month is reached in **{month}**.",
+                    grouped(BREAK_EVEN)
+                )
+            },
         );
         let months: Vec<String> = MONTHS.iter().map(|m| format!("\"{m}\"")).collect();
         let values: Vec<String> = units.iter().map(u64::to_string).collect();
         let (growth, late) = (self.growth, weeks(self.delay));
         let (start, test, launch) = (self.date(0), self.date(14), self.date(28));
+        let (total, day) = (grouped(total), self.launch_day());
         format!(
             "# Launch report\n\nAll figures are made up.\n\n## Summary\n\n\
              With a growth of **{growth} %** a month, the first half year sells **{total} units**. \
-             {even} The launch is on **{launch}**, {late} late.\n\n\
+             {even} The launch is on **{day}**, {late} late.\n\n\
              ## Sales\n\n\
              ```rune-chart\n{{\"schema\": \"rune-kit-extended/chart\", \"version\": 1, \
              \"title\": \"Units a month\", \"x\": {{\"kind\": \"categories\", \"categories\": [{months}]}}, \
@@ -353,5 +370,13 @@ pub fn run(own: &mut Report, id: &str, tx: &mut Tx) {
             own.said = "Source copied".into();
         }
         _ => {}
+    }
+}
+
+/// `5,868`: an amount below a million as people read it.
+fn grouped(amount: u64) -> String {
+    match (amount / 1000, amount % 1000) {
+        (0, rest) => rest.to_string(),
+        (thousands, rest) => format!("{thousands},{rest:03}"),
     }
 }

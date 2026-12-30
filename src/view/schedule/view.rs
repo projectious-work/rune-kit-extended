@@ -70,9 +70,9 @@ impl<S: 'static> ScheduleView<S> {
         self
     }
 
-    /// Writes dates in the host's way instead of `2026-03-02`.
+    /// Writes dates in the host's way instead of `2 Mar 2026` in the language of the texts.
     pub fn format_date(mut self, format: impl Fn(Date) -> String + 'static) -> ScheduleView<S> {
-        self.link.words.dates = Rc::new(format);
+        self.link.words.dates = Some(Rc::new(format));
         self
     }
 

@@ -153,7 +153,7 @@ fn chr014_a_crowded_time_says_how_many_more_and_leads_to_them() {
     let many = Schedule::new(many.collect()).unwrap();
     app.calendar.set_schedule(many);
     let mut rt = run(app);
-    assert!(spoken(&rt).contains("more on Tue 2026-03-03, show the day"));
+    assert!(spoken(&rt).contains("more on Tue 3 Mar 2026, show the day"));
     click(&mut rt, &format!("cal/more/{}/540", date(3).day_number()));
     assert_eq!(rt.state.calendar.mode(), ScheduleMode::Day);
     // A day has room for all of them.
@@ -170,10 +170,10 @@ fn chr016_the_same_appointment_in_another_time_zone() {
     settle(&mut rt);
     let said = spoken(&rt);
     assert!(
-        said.contains("Design review, Mon 2026-03-02, 18:00 to 19:30"),
+        said.contains("Design review, Mon 2 Mar 2026, 18:00 to 19:30"),
         "{said}"
     );
-    assert!(said.contains("Release night, Fri 2026-03-06, 06:00 to 09:30"));
+    assert!(said.contains("Release night, Fri 6 Mar 2026, 06:00 to 09:30"));
 }
 
 #[test]
@@ -184,7 +184,7 @@ fn chr020_the_keys_go_through_days_times_and_appointments() {
     press(&mut rt, Key::Right);
     let moved = |date, minute| ScheduleEvent::CursorMoved { date, minute };
     assert_eq!(events(&mut rt), [moved(date(3), 510), moved(date(4), 510)]);
-    assert!(said(&mut rt).contains("Wed 2026-03-04, 08:30"));
+    assert!(said(&mut rt).contains("Wed 4 Mar 2026, 08:30"));
     letter(&mut rt, "n");
     assert_eq!(
         events(&mut rt),
@@ -192,7 +192,7 @@ fn chr020_the_keys_go_through_days_times_and_appointments() {
     );
     letter(&mut rt, "n");
     assert_eq!(events(&mut rt), [ScheduleEvent::Selected(Some(standup(4)))]);
-    assert!(said(&mut rt).contains("Stand-up, Wed 2026-03-04, 09:00 to 09:15, repeats"));
+    assert!(said(&mut rt).contains("Stand-up, Wed 4 Mar 2026, 09:00 to 09:15, repeats"));
     press(&mut rt, Key::Enter);
     assert_eq!(events(&mut rt), [ScheduleEvent::Activated(standup(4))]);
     press(&mut rt, Key::PageDown);
@@ -487,10 +487,10 @@ fn rec020_the_agenda_lists_what_comes_and_goes_by_keys() {
     settle(&mut rt);
     let shown = named(&rt, "listboxoption");
     assert!(
-        shown[0].starts_with("Stand-up, Tue 2026-03-03"),
+        shown[0].starts_with("Stand-up, Tue 3 Mar 2026"),
         "{shown:?}"
     );
-    assert!(shown[2].starts_with("Trade fair, Wed 2026-03-04 to Fri 2026-03-06"));
+    assert!(shown[2].starts_with("Trade fair, Wed 4 Mar 2026 to Fri 6 Mar 2026"));
     focus(&mut rt, GRID);
     (0..30).for_each(|_| press(&mut rt, Key::Down));
     let chosen = rt.state.calendar.selected().unwrap().clone();
@@ -520,7 +520,7 @@ fn rec023_a_year_says_how_much_each_day_has_and_opens_it() {
     let cells = named(&rt, "gridcell");
     assert_eq!(cells.len(), 365);
     assert!(
-        cells.iter().any(|c| c == "Thu 2026-03-05, appointments: 4"),
+        cells.iter().any(|c| c == "Thu 5 Mar 2026, appointments: 4"),
         "{cells:?}"
     );
     click(&mut rt, &format!("cal/day/{}", date(12).day_number()));
@@ -578,7 +578,7 @@ fn chr015_the_present_is_a_line_on_its_day_and_today_is_marked() {
     assert!((x - head[0]).abs() < 8.0 && w <= head[2] + 8.0);
     let [ten, eleven] = [600, 660].map(|m| place(&rt, &format!("cal/slot/20515/{m}"))[1]);
     assert!(y > ten && y < eleven);
-    assert!(spoken(&rt).contains("Tue 2026-03-03, Today"));
+    assert!(spoken(&rt).contains("Tue 3 Mar 2026, Today"));
 }
 
 #[test]

@@ -87,7 +87,7 @@ fn write(folder: &std::path::Path, name: &str, bytes: &[u8]) {
 #[test]
 fn the_calendar_changes_one_date_or_all_and_goes_back() {
     let mut rt = run("appointments", false, WIDE);
-    let earlier = "Stand-up, Thu 2026-03-05, 09:00";
+    let earlier = "Stand-up, Thu 5 Mar 2026, 09:00";
     assert!(says(&rt, earlier));
     click(&mut rt, "diary/dates/all");
     click(&mut rt, "diary/item/standup@2026-03-04");
@@ -95,11 +95,11 @@ fn the_calendar_changes_one_date_or_all_and_goes_back() {
     click(&mut rt, "diary/edit/down");
     click(&mut rt, "diary/edit/apply");
     assert!(says(&rt, "Changed on all dates: Stand-up"));
-    assert!(says(&rt, "Stand-up, Thu 2026-03-05, 09:15"));
+    assert!(says(&rt, "Stand-up, Thu 5 Mar 2026, 09:15"));
     click(&mut rt, "diary/undo");
     assert!(says(&rt, earlier));
     click(&mut rt, "diary/zone/tokyo");
-    assert!(says(&rt, "Stand-up, Thu 2026-03-05, 17:00"));
+    assert!(says(&rt, "Stand-up, Thu 5 Mar 2026, 17:00"));
 }
 
 #[test]
@@ -109,7 +109,7 @@ fn the_calendar_gives_an_appointment_a_rule() {
     press(&mut rt, Key::Enter);
     click(&mut rt, "diary/rule/often/daily");
     assert!(says(&rt, "Repetition changed: Lunch with Noor"));
-    assert!(says(&rt, "Lunch with Noor, Thu 2026-03-05"));
+    assert!(says(&rt, "Lunch with Noor, Thu 5 Mar 2026"));
 }
 
 #[test]

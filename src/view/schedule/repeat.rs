@@ -51,9 +51,9 @@ impl<S: 'static> RepeatField<S> {
         self
     }
 
-    /// Writes dates in the host's way instead of `2026-03-02`.
+    /// Writes dates in the host's way instead of `2 Mar 2026` in the language of the texts.
     pub fn format_date(mut self, format: impl Fn(Date) -> String + 'static) -> RepeatField<S> {
-        self.words.dates = Rc::new(format);
+        self.words.dates = Some(Rc::new(format));
         self
     }
 
@@ -351,7 +351,7 @@ impl<S: 'static> RepeatField<S> {
                 self.stepper(kit, ("count", &label), shown, [less, more])
             }
             Ends::On(last) => {
-                let shown = fill(&own.last_date, &[("date", &(self.words.dates)(last))]);
+                let shown = fill(&own.last_date, &[("date", &self.words.written_date(last))]);
                 let step = |by: i64| {
                     let to = Self::later(rule, last, by);
                     let to = to.filter(|to| *to >= self.date && *to != last);
