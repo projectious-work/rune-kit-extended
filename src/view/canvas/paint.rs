@@ -186,6 +186,7 @@ pub(super) struct Painter<'a, S> {
     pub(super) slot: Option<&'a SlotView<S>>,
     pub(super) host: &'a S,
     pub(super) idle: ObjectState,
+    pub(super) today: Option<i64>,
 }
 
 impl<S: 'static> Painter<'_, S> {
@@ -350,6 +351,7 @@ impl<S: 'static> Painter<'_, S> {
             look: element.look,
             size,
             live,
+            today: self.today,
             state: if live { &self.state.inner } else { &self.idle },
         };
         let own = object::view(object, &setting, &self.link).or_else(|| match object {

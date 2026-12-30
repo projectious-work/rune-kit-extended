@@ -321,3 +321,31 @@ fn cnv022_only_what_shows_is_built() {
     let state = CanvasState::new(canvas);
     assert_eq!(state.seen([0.0, 0.0, 240.0, 140.0]).count(), 6);
 }
+
+#[test]
+fn cnv055_a_step_is_undone_without_leaving_the_object() {
+    let mut state = CanvasState::new(Canvas::new());
+    let id = state
+        .put_object(Object::Note(Note::default()), None)
+        .unwrap();
+    let written = Note {
+        text: "Milk".into(),
+        ..Note::default()
+    };
+    state.change_live(Object::Note(written), None);
+    assert!(state.step_inside(CanvasCommand::Undo));
+    assert_eq!(state.live.as_ref(), Some(&id));
+    assert_eq!(named_text(&state, &id), "");
+    assert!(state.step_inside(CanvasCommand::Undo));
+    assert_eq!(state.live, None, "the note is gone");
+}
+
+fn named_text(state: &CanvasState, id: &Id) -> String {
+    match &state.canvas().get(id).unwrap().form {
+        Form::Object(object) => match &**object {
+            Object::Note(note) => note.text.clone(),
+            _ => unreachable!(),
+        },
+        _ => unreachable!(),
+    }
+}

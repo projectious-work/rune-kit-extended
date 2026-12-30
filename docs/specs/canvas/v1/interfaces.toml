@@ -27,7 +27,7 @@ canvas_slot = 1_000_000
 
 [view_canvas]
 state = "CanvasState::new(Canvas), open(Canvas): canvas(), edit(f), revision(), undo(), redo(), can_undo(), can_redo(), tool(), set_tool(CanvasTool), set_keeps_tool(bool), style(), set_style(CanvasStyle), chosen(), choose(ids), show_all(), show(area), scale(), set_grid(bool), set_snaps(bool), set_read_only(bool), put_object(Object, at) -> Result, put_image(CanvasImage, Pixels, size, at) -> Result, set_pixels(Id, Pixels), missing_pixels(), copied(), put(&Canvas, at), can(CanvasCommand), run(CanvasCommand)"
-view = "CanvasView::new(key, label, state, state_mut): on_event(..), slots(..), without_toolbar(), build(&S, &Kit) -> El, build_in(&S, &Kit, &mut layer) -> El"
+view = "CanvasView::new(key, label, state, state_mut): on_event(..), slots(..), today(Option<i64> days since 1970-01-01), without_toolbar(), build(&S, &Kit) -> El, build_in(&S, &Kit, &mut layer) -> El"
 tools = ["Select", "Hand", "Rectangle", "Diamond", "Ellipse", "Arrow", "Line", "Pen", "Text", "Image", "Eraser", "Frame", "Laser"]
 commands = ["Undo", "Redo", "ChooseAll", "Stop", "Next", "Previous", "Remove", "Duplicate", "Group", "Ungroup", "Order(Reorder)", "Align(Edge)", "SpreadAcross", "SpreadDown", "FlipAcross", "FlipDown", "Lock", "UnlockAll", "Write", "Set", "Grow(Side)", "Nudge(Side, bool)", "ZoomIn", "ZoomOut", "ZoomReset", "ShowAll", "ShowChosen", "Grid", "Snap", "Take(CanvasTool)", "KeepTool", "Help"]
 events = ["Changed", "PictureWanted([f32; 2])", "Opened(String)", "non_exhaustive"]
