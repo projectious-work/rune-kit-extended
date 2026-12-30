@@ -9,7 +9,7 @@ places before several people build them at once.
 
 **Retired requirements:** none.
 
-**Catalog:** eighteen modules, thirteen features, the adapter packages, two libraries for file formats, `rune-markdown` from the Rune repository for the feature `editors`, `rune-font` from there for the feature `export`, and the targets for iOS and Android are new. Existing modules get optional dependencies only,
+**Catalog:** twenty modules, fourteen features, the adapter packages, two libraries for file formats, `rune-markdown` from the Rune repository for the feature `editors`, `rune-font` from there for the features `export` and `math`, RaTeX with the fonts of KaTeX for the feature `math`, and the targets for iOS and Android are new. Existing modules get optional dependencies only,
 with one exception: `view.export` also uses `view.tokens` and `view.patterns`, so the feature `export` turns on `patterns` and the library
 `miniz_oxide`. A host that uses `export` builds more than before. Feature specifications based on version 6 stay valid.
 
