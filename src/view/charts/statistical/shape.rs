@@ -55,7 +55,8 @@ fn values(low: f64, high: f64, zero: bool) -> Option<Window> {
     if !(zero && high == 0.0) {
         high += pad;
     }
-    Window::new(low, high).ok()
+    // At the end of the numbers there is only the room that is left.
+    Window::new(low.max(-f64::MAX), high.min(f64::MAX)).ok()
 }
 
 fn bands(count: usize) -> Option<Window> {

@@ -795,3 +795,13 @@ fn sta066_all_items_in_view_carry_their_value_or_none_does() {
         );
     }
 }
+
+#[test]
+fn sta081_a_bar_at_the_end_of_the_numbers_has_a_chart() {
+    let steps = vec![WaterfallStep {
+        title: "Start".into(),
+        kind: WaterfallKind::Start(1.75e308),
+    }];
+    let state = StatisticalState::new("c", StatSpec::waterfall("Large", steps)).unwrap();
+    assert!(state.plot().viewport().y.end() >= 1.75e308);
+}
