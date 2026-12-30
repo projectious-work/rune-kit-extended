@@ -432,7 +432,7 @@ groups:
         summary: Every view follows one set of rules for spacing, type, color, contrast and narrow windows, and what broke them is corrected.
         status: planned
         target: "v1.0.0"
-        dependencies: [E7, E8, E9, E10, E11]
+        dependencies: [E7, E8, E9, E10, E11, E12]
       - id: F-35
         title: Publication on crates.io
         summary: Developers can add the library from the Rust package registry. This waits until Rune is published there.
@@ -856,3 +856,55 @@ groups:
         status: planned
         target: "v0.6.0"
         dependencies: [F-51]
+  - id: e12-owner-review
+    title: E12 First look by the owner
+    items:
+      - id: E12
+        title: First look by the owner
+        summary: The wishes from the owner's first look at the gallery are built.
+        status: planned
+        target: "v0.6.0"
+        kind: phase
+        dependencies: [E11, F-121, F-122, F-123, F-124, F-125, F-126, F-127]
+      - id: F-121
+        title: Export of every chart and drawing
+        summary: Users can save the data as CSV and the picture as PNG, SVG or PDF in every chart, map, graph, diagram and plan, unless the application turns it off.
+        status: planned
+        target: "v0.6.0"
+        dependencies: [F-70]
+      - id: F-122
+        title: Span chart
+        summary: Users can compare a usual and a high value per row as a hollow and a filled point with a line between them.
+        status: planned
+        target: "v0.6.0"
+        dependencies: [F-79]
+      - id: F-123
+        title: XY charts and function plots
+        summary: Users can plot any pairs of numbers and the graph of a function.
+        status: planned
+        target: "v0.6.0"
+        dependencies: [F-11, F-29]
+      - id: F-124
+        title: Layout rules for charts
+        summary: Users read charts whose ticks, labels and margins stand at even distances, after the patterns of Matplotlib.
+        status: planned
+        target: "v0.6.0"
+        dependencies: [F-11]
+      - id: F-125
+        title: Fluent maps in the browser
+        summary: Users can move and zoom the map of the world without delay in a browser.
+        status: planned
+        target: "v0.6.0"
+        dependencies: [F-30]
+      - id: F-126
+        title: Calmer plan
+        summary: Users can take in a Gantt plan at a glance, after the patterns of Microsoft Project.
+        status: planned
+        target: "v0.6.0"
+        dependencies: [F-41]
+      - id: F-127
+        title: Cards in the hand
+        summary: Users carry a card on a board with the pointer, see where it can be dropped and which columns are locked.
+        status: planned
+        target: "v0.6.0"
+        dependencies: [F-76]

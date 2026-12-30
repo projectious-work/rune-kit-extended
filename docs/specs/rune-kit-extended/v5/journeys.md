@@ -38,7 +38,7 @@ Each journey is observable; the cited requirements make it testable.
 2. Move through the values by keyboard and open them as a table (`RKE-016`, `RKE-037`).
 3. Meet a gap in the data: it is named as missing, not as zero (`RKE-034`).
 4. Zoom in; new data arrives; the viewport does not move (`RKE-035`, `RKE-036`).
-5. Export the data as CSV and the picture as PNG (`RKE-060`).
+5. Export the data as CSV and the picture as PNG, SVG or PDF (`RKE-060`).
 6. Tell the candles and the average line in the same plot apart in grayscale (`RKE-018`, `RKE-033`).
 
 ## J5 A planner moves a task
