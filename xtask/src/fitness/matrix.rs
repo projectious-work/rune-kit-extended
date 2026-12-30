@@ -159,7 +159,10 @@ pub fn feature_matrix(ctx: &Ctx) -> Outcome {
             )));
         }
         // Rune reads its own fonts, so only the crate's own dependencies count.
-        let needs_font = ctx.catalog.closure(&f.name).contains("export");
+        let needs_font = ctx.catalog.closure(&f.name).iter().any(|g| {
+            let mut all = ctx.catalog.features.iter();
+            all.any(|d| &d.name == g && d.dependencies.iter().any(|x| x == "rune-font"))
+        });
         if tree_has(ctx, &f.name, "rune-font", Some(1))? != needs_font {
             out.push(Violation::general(format!(
                 "feature {}: rune-font must {}be a direct dependency",

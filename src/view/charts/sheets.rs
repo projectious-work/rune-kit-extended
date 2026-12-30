@@ -1,7 +1,7 @@
 //! The data of the charts as sheets (`chart-export`): the rows of their tables with the values
 //! themselves instead of texts, for a workbook or delimited text.
 
-use super::{CalendarHeatmapState, Change, ChartState, DonutState, SlopeState};
+use super::{Change, ChartState, DonutState, SlopeState};
 use crate::model::chart::{AxisKind, ChartCell, SharePart};
 use crate::model::export::{Sheet, SheetCell, SheetColumn};
 use crate::model::time::{Instant, Zone};
@@ -118,7 +118,8 @@ impl SlopeState {
     }
 }
 
-impl CalendarHeatmapState {
+#[cfg(feature = "charts-statistical")]
+impl super::CalendarHeatmapState {
     /// Every day with its value; a day without one leaves the cell empty.
     pub fn sheet(&self, texts: &ChartMessages) -> Sheet {
         let columns = [(&*texts.days_day, NARROW), (&texts.days_value, NARROW)];

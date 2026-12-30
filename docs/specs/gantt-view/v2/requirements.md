@@ -68,7 +68,8 @@ which prevails for them.
 - **GNT-029** While data are loading, empty or failed, the view SHALL show the preset of `view.patterns`.
 - **GNT-050** Where a baseline is set and shown, a task that it dates SHALL have a gray bar behind its own, a planned milestone a gray diamond. It SHALL reach beyond the bar above and below, so
   that the two differ by size and not only by color; all bars are lower meanwhile. A task that it does not date SHALL have
-  neither. A legend SHALL name the baseline beside the same gray.
+  neither. The open part of a summary bar SHALL have an edge there, because it is as gray. A legend SHALL name the baseline
+  beside the same gray.
 - **GNT-060** Only where the host gives `SlackRules`, the view SHALL show the critical path of the plan
   (`critical-path@v1`).
 - **GNT-063** A new plan of the host SHALL change the critical path at once.

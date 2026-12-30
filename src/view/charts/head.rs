@@ -17,6 +17,13 @@ static ZOOM_IN: Icon = Icon {
     view: 16.0,
     body: r#"<path d="M7 2.5A4.5 4.5 0 1 0 7 11.5A4.5 4.5 0 1 0 7 2.5M10.3 10.3L13.5 13.5M5 7H9M7 5V9" stroke="currentColor" stroke-width="1.2" fill="none"/>"#,
 };
+/// A lens over a line.
+#[cfg(feature = "charts-special")]
+static MAGNIFIER: Icon = Icon {
+    name: "chart-magnifier",
+    view: 16.0,
+    body: r#"<path d="M7 2.5A4.5 4.5 0 1 0 7 11.5A4.5 4.5 0 1 0 7 2.5M10.3 10.3L13.5 13.5M4.4 8.4L6.2 6.2L7.8 7.8L9.6 5.6" stroke="currentColor" stroke-width="1.2" fill="none"/>"#,
+};
 /// A lens with a minus.
 static ZOOM_OUT: Icon = Icon {
     name: "chart-zoom-out",
@@ -64,6 +71,8 @@ pub(in crate::view) enum Tool {
     ZoomIn,
     ZoomOut,
     All,
+    #[cfg(feature = "charts-special")]
+    Magnifier,
     Select,
     Table,
     Note,
@@ -84,6 +93,8 @@ impl Tool {
             Tool::ZoomIn => ("zoom-in", &ZOOM_IN, &messages.chart_zoom_in),
             Tool::ZoomOut => ("zoom-out", &ZOOM_OUT, &messages.chart_zoom_out),
             Tool::All => ("all", &glyphs::FIT, &messages.chart_show_all),
+            #[cfg(feature = "charts-special")]
+            Tool::Magnifier => ("magnifier", &MAGNIFIER, &more.magnifier),
             Tool::Select => ("select", &SELECT, &messages.chart_select),
             Tool::Table => ("table", &TABLE, &messages.chart_table),
             Tool::Note => ("note", &NOTE, &more.note_begin),
