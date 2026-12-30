@@ -6,7 +6,9 @@
 
 mod arrange;
 mod card;
+mod cluster;
 mod connect;
+mod convert;
 mod copies;
 mod drawing;
 mod element;
@@ -34,11 +36,13 @@ mod tests;
 mod way;
 
 pub use arrange::{Edge, align, distribute, flip, resize, rotate};
-pub use card::Card;
+pub use card::{Card, CardTask, Progress};
+pub use cluster::{Arrangement, ClusterBy, Pile, cluster, cluster_out, lay_out};
 pub use connect::{
     Side, add_point, attach, end_of, free_part, grow, joined, loop_out, move_part, move_point,
     remove_points, settle,
 };
+pub use convert::{Kind, convert, converted};
 pub use copies::{copy_out, duplicate, paste_in};
 pub use drawing::{Canvas, CanvasImage, IMAGES, Order};
 pub use element::{
@@ -57,7 +61,9 @@ pub use mind::{
     LEVELS, Mind, MindDrop, MindFlow, MindPlaces, MindSpot, MindStep, TOPIC_TEXT, TOPICS, Topic,
     mind_link,
 };
-pub use note::{Note, TAGS, Tag};
+pub use note::{
+    NOTES, Note, NoteReaction, Paper, REACTIONS, ReactionSign, TAGS, Tag, add_notes, note_texts,
+};
 pub use object::{Object, Slot};
 pub(crate) use records::month_from;
 pub use records::{

@@ -18,6 +18,8 @@ use super::CanvasMessages;
 #[cfg(feature = "canvas")]
 use super::CanvasMindMessages;
 #[cfg(feature = "canvas")]
+use super::CanvasNoteMessages;
+#[cfg(feature = "canvas")]
 use super::CanvasRecordsMessages;
 #[cfg(feature = "canvas")]
 use super::CanvasSlidesMessages;
@@ -93,6 +95,8 @@ mod canvas_library;
 mod canvas_look;
 #[cfg(feature = "canvas")]
 mod canvas_mind;
+#[cfg(feature = "canvas")]
+mod canvas_notes;
 #[cfg(feature = "canvas")]
 mod canvas_records;
 #[cfg(feature = "canvas")]
@@ -188,6 +192,7 @@ pub fn german(kit: Kit) -> Kit {
         .with_ext(CanvasRecordsMessages::german())
         .with_ext(CanvasSlidesMessages::german())
         .with_ext(CanvasMindMessages::german())
+        .with_ext(CanvasNoteMessages::german())
         .with_ext(CanvasCreateMessages::german())
         .with_ext(CanvasLibraryMessages::german())
         .with_ext(crate::model::canvas::TemplateWords::german());

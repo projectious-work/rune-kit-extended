@@ -28,12 +28,13 @@ use rune::{Cx, El, Env, Label, Runtime};
 use rune_kit_extended::rune_kit::Kit;
 use rune_kit_extended::view::messages::{
     AssistantMessages, CanvasCreateMessages, CanvasLibraryMessages, CanvasLookMessages,
-    CanvasMessages, CanvasMindMessages, CanvasRecordsMessages, CanvasSlidesMessages,
-    CanvasTableMessages, ChartMessages, CommentMessages, DateStyle, EditorMessages, ExportMessages,
-    FileManagerMessages, GanttDetailMessages, GraphMessages, GridTexts, InputMessages, Locale,
-    MapMessages, MathMessages, Messages, MobileMessages, NoticeMessages, OperationsMessages,
-    PortfolioMessages, PrintMessages, ScheduleMessages, SpecialMessages, SwimlaneMessages,
-    TourMessages, ViewerMessages, WorkbenchMessages, german, german_label,
+    CanvasMessages, CanvasMindMessages, CanvasNoteMessages, CanvasRecordsMessages,
+    CanvasSlidesMessages, CanvasTableMessages, ChartMessages, CommentMessages, DateStyle,
+    EditorMessages, ExportMessages, FileManagerMessages, GanttDetailMessages, GraphMessages,
+    GridTexts, InputMessages, Locale, MapMessages, MathMessages, Messages, MobileMessages,
+    NoticeMessages, OperationsMessages, PortfolioMessages, PrintMessages, ScheduleMessages,
+    SpecialMessages, SwimlaneMessages, TourMessages, ViewerMessages, WorkbenchMessages, german,
+    german_label,
 };
 use rune_kit_extended::view::stories::{Story, stories};
 use serde_json::Value;
@@ -89,6 +90,7 @@ fn tables() -> Vec<Table> {
         CanvasCreateMessages
         CanvasLibraryMessages
         CanvasLookMessages
+        CanvasNoteMessages
         CanvasSlidesMessages
         CanvasMindMessages
         SwimlaneMessages
@@ -174,6 +176,7 @@ fn ger003_no_text_was_left_in_english() {
         "November",
         "Name",
         "Text",
+        "Person",
         "Block",
         "Code",
         "Link",
@@ -322,6 +325,8 @@ fn ger010_each_component_shows_the_german_texts() {
         "Try again",
         "Capacity",
         "Link",
+        // In German this is the word for a day.
+        "Tag",
         // Rune Kit names its own grip, and that name cannot be translated.
         "Resize panes",
     ];
@@ -375,7 +380,7 @@ fn ger010_each_component_shows_the_german_texts() {
         ("patterns.kanban.board", &["Export as CSV"]),
         ("patterns.motion.unfold", &["Show the order"]),
         ("patterns.state-panel.empty", &["Add a row"]),
-        ("patterns.version-history.record", &["Date"]),
+        ("patterns.version-history.record", &["Date", "Title"]),
     ];
     let mut left = BTreeSet::new();
     // The specimens show the names of the tokens.

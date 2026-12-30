@@ -61,7 +61,7 @@ target_dev_dependencies = [
   '''[target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies] procwatch = { git = rune_git, rev = rune_rev }''',
 ]
 # jiff is enabled by the features whose modules include model.time.
-jiff_features = ["data-grid", "export", "charts-core", "planning", "special-inputs", "node-editor", "viewers", "notices", "print"]
+jiff_features = ["data-grid", "export", "charts-core", "planning", "special-inputs", "node-editor", "viewers", "notices", "print", "canvas"]
 # serde is enabled by the feature of the same name only.
 serde_features = ["serde"]
 requirements = ["WSC-002", "WSC-004"]

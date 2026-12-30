@@ -6,9 +6,10 @@ use serde_json::{Map, Value, json};
 
 use super::{colors, records, tables};
 use crate::model::canvas::{
-    CanvasFont, Card, Layout, Mind, MindFlow, Note, Object, Records, Slot, Tag, TextAlign, Topic,
-    Words,
+    CanvasFont, Card, CardTask, Mind, MindFlow, Note, NoteReaction, Object, Paper, Progress,
+    ReactionSign, Slot, Tag, TextAlign, Topic, Words,
 };
+use crate::model::time::Date;
 
 /// The most letters that stand in for an object.
 const SHOWN: usize = 2_000;
@@ -61,6 +62,46 @@ fn tags(tags: &[Tag]) -> Value {
     tags.iter().map(tag).collect()
 }
 
+fn paper(paper: Paper) -> &'static str {
+    match paper {
+        Paper::Square => "square",
+        Paper::Wide => "wide",
+        Paper::Round => "round",
+    }
+}
+
+fn sign(sign: ReactionSign) -> &'static str {
+    match sign {
+        ReactionSign::Agree => "agree",
+        ReactionSign::Love => "love",
+        ReactionSign::Idea => "idea",
+        ReactionSign::Question => "question",
+    }
+}
+
+fn progress(progress: Progress) -> &'static str {
+    match progress {
+        Progress::Open => "open",
+        Progress::Doing => "doing",
+        Progress::Blocked => "blocked",
+        Progress::Done => "done",
+    }
+}
+
+fn reaction(reaction: &NoteReaction) -> Value {
+    let NoteReaction {
+        sign: own,
+        count,
+        mine,
+    } = reaction;
+    json!({ "sign": sign(*own), "count": count, "mine": mine })
+}
+
+fn task(task: &CardTask) -> Value {
+    let CardTask { text, done } = task;
+    json!({ "text": text, "done": done })
+}
+
 pub(super) fn write(object: &Object) -> Value {
     match object {
         // Its text is the label, which can be changed elsewhere.
@@ -68,18 +109,32 @@ pub(super) fn write(object: &Object) -> Value {
             text: _,
             tags: own,
             author,
-        }) => json!({ "kind": "note", "tags": tags(own), "author": author }),
+            paper: own_paper,
+            reactions,
+        }) => json!({
+            "kind": "note",
+            "tags": tags(own),
+            "author": author,
+            "paper": paper(*own_paper),
+            "reactions": reactions.iter().map(reaction).collect::<Vec<_>>(),
+        }),
         Object::Card(Card {
             title,
             text,
             tags: own,
             person,
+            due,
+            progress: far,
+            tasks,
         }) => json!({
             "kind": "card",
             "title": title,
             "text": text,
             "tags": tags(own),
             "person": person,
+            "due": due.map(|day| day.to_string()),
+            "progress": far.map(progress),
+            "tasks": tasks.iter().map(task).collect::<Vec<_>>(),
         }),
         Object::Table(table) => tables::write(table),
         Object::Records(list) => records::write(list),
@@ -130,6 +185,54 @@ fn read_tags(value: &Map<String, Value>) -> Option<Vec<Tag>> {
     value.get("tags")?.as_array()?.iter().map(tag).collect()
 }
 
+/// A value that may be missing: `Some(None)` without one, and `None` if it is broken.
+fn maybe<T>(
+    value: &Map<String, Value>,
+    name: &str,
+    read: impl Fn(&str) -> Option<T>,
+) -> Option<Option<T>> {
+    match value.get(name) {
+        None | Some(Value::Null) => Some(None),
+        Some(value) => read(value.as_str()?).map(Some),
+    }
+}
+
+/// A list that may be missing, which is an empty one.
+fn list<T>(
+    value: &Map<String, Value>,
+    name: &str,
+    read: impl Fn(&Map<String, Value>) -> Option<T>,
+) -> Option<Vec<T>> {
+    match value.get(name) {
+        None | Some(Value::Null) => Some(Vec::new()),
+        Some(value) => value
+            .as_array()?
+            .iter()
+            .map(|v| read(v.as_object()?))
+            .collect(),
+    }
+}
+
+/// The one of these that has the name.
+fn named<T: Copy>(all: &[T], name: fn(T) -> &'static str, wanted: &str) -> Option<T> {
+    all.iter().copied().find(|one| name(*one) == wanted)
+}
+
+fn read_reaction(value: &Map<String, Value>) -> Option<NoteReaction> {
+    Some(NoteReaction {
+        sign: named(&ReactionSign::ALL, sign, value.get("sign")?.as_str()?)?,
+        count: u32::try_from(value.get("count")?.as_u64()?).ok()?,
+        mine: value.get("mine")?.as_bool()?,
+    })
+}
+
+fn read_task(value: &Map<String, Value>) -> Option<CardTask> {
+    Some(CardTask {
+        text: text(value, "text")?,
+        done: value.get("done")?.as_bool()?,
+    })
+}
+
 /// The object, unless its values are broken. The canvas checks its limits.
 pub(super) fn read(value: &Value) -> Option<Object> {
     let value = value.as_object()?;
@@ -138,12 +241,20 @@ pub(super) fn read(value: &Value) -> Option<Object> {
             text: String::new(),
             tags: read_tags(value)?,
             author: text(value, "author"),
+            paper: maybe(value, "paper", |name| named(&Paper::ALL, paper, name))?
+                .unwrap_or_default(),
+            reactions: list(value, "reactions", read_reaction)?,
         }),
         "card" => Object::Card(Card {
             title: text(value, "title")?,
             text: text(value, "text")?,
             tags: read_tags(value)?,
             person: text(value, "person"),
+            due: maybe(value, "due", Date::parse)?,
+            progress: maybe(value, "progress", |name| {
+                named(&Progress::ALL, progress, name)
+            })?,
+            tasks: list(value, "tasks", read_task)?,
         }),
         "table" => Object::Table(tables::read(value)?),
         "records" => Object::Records(records::read(value)?),

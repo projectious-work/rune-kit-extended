@@ -12,7 +12,7 @@ use rune_kit::{Kit, KitExt};
 mod assistant;
 #[cfg(feature = "operations")]
 mod operations;
-#[cfg(any(feature = "assistant", feature = "operations"))]
+#[cfg(any(feature = "assistant", feature = "canvas", feature = "operations"))]
 mod set;
 
 #[cfg(feature = "assistant")]
@@ -30,9 +30,13 @@ pub use canvas_slides::CanvasSlidesMessages;
 #[cfg(feature = "canvas")]
 mod canvas;
 #[cfg(feature = "canvas")]
-mod canvas_table;
+mod canvas_notes;
 #[cfg(feature = "canvas")]
 pub use canvas::CanvasMessages;
+#[cfg(feature = "canvas")]
+pub use canvas_notes::CanvasNoteMessages;
+#[cfg(feature = "canvas")]
+mod canvas_table;
 #[cfg(feature = "canvas")]
 pub use canvas_table::CanvasTableMessages;
 #[cfg(feature = "canvas")]

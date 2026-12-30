@@ -269,7 +269,7 @@ depends_on = ["model.base"]
 [[module]]
 id = "model.canvas"
 provides = ["elements of a free drawing and their order", "lines by hand", "arrows that hold on to elements", "aligning and snapping", "drawings and libraries in the format of Excalidraw"]
-depends_on = ["model.base"]
+depends_on = ["model.base", "model.time"]
 
 [[module]]
 id = "model.exchange"
@@ -317,8 +317,8 @@ depends_on = ["model.base", "model.viewers", "model.time", "model.plot", "view.t
 [[module]]
 id = "view.canvas"
 provides = ["CanvasView", "CanvasState", "CanvasEvent"]
-depends_on = ["model.base", "model.canvas", "view.tokens", "view.messages", "view.render", "view.patterns"]
-optional_depends_on = ["model.export", "model.time", "view.export"]
+depends_on = ["model.base", "model.canvas", "model.time", "view.tokens", "view.messages", "view.render", "view.patterns"]
+optional_depends_on = ["model.export", "view.export"]
 
 [[module]]
 id = "view.notices"
@@ -522,7 +522,7 @@ rune_kit_features = []
 [[feature]]
 name = "canvas"
 enables = ["patterns"]
-modules = ["model.canvas", "view.canvas", "view.render"]
+modules = ["model.time", "model.canvas", "view.canvas", "view.render"]
 rune_kit_features = ["extra-widgets", "zoom-pan"]
 dependencies = ["serde_json"]
 
