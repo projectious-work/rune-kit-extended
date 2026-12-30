@@ -94,6 +94,24 @@ fn prt030_the_texts_of_a_document_are_words_unless_it_says_so() {
 }
 
 #[test]
+fn prt030_a_formula_in_a_text_that_is_higher_than_a_page_is_printed_as_it_is_written() {
+    let rows = |n: usize| format!("Before ${}$ after", matrix(n));
+    let pages = |text: String| {
+        let rt = run(PrintDocument::new("High").with_formulas(true).text(text));
+        rt.state.print.pages().unwrap()
+    };
+    assert_eq!(pages(rows(20)), 1);
+    let mut rt = run(PrintDocument::new("High")
+        .with_formulas(true)
+        .text(rows(150)));
+    assert!(says(&mut rt, r"\begin{matrix}"));
+}
+
+fn matrix(rows: usize) -> String {
+    format!(r"\begin{{matrix}}{}\end{{matrix}}", r"a \ ".repeat(rows))
+}
+
+#[test]
 fn prt031_many_formulas_need_many_pages_and_no_long_wait() {
     let text = "$a^2$ and $\\frac{b}{c}$, ".repeat(5_000);
     let start = PrintDocument::new("Many").with_formulas(true).text(text);

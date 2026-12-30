@@ -152,6 +152,13 @@ fn fenced(language: &str, code: &str) -> String {
 
 /// A formula between dollar signs on lines of their own, or in a fence if they do not suit it.
 fn formula(tex: &str) -> String {
+    // A control character ends a command such as `\alpha`, so a space takes its place.
+    let tex = tex.chars().map(|c| match c {
+        '\n' | '\t' => c,
+        c if c.is_control() => ' ',
+        c => c,
+    });
+    let tex: String = tex.collect();
     // Code, HTML and the address of a link count also between the signs of a formula.
     let begins = ["```", "~~~", "<", "["];
     let unfit = |line: &str| {
@@ -159,10 +166,9 @@ fn formula(tex: &str) -> String {
         line.is_empty() || begins.iter().any(|sign| line.starts_with(sign))
     };
     if tex.split('\n').any(unfit) || tex.contains("$$") {
-        return fenced("math", tex);
+        return fenced("math", &tex);
     }
-    let tex = tex.chars().filter(|c| *c == '\n' || !c.is_control());
-    format!("$$\n{}\n$$", tex.collect::<String>())
+    format!("$$\n{tex}\n$$")
 }
 
 /// The name of a language as it stands behind a fence.

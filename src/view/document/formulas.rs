@@ -227,9 +227,18 @@ pub(in crate::view) fn places(source: &str) -> Vec<Place> {
 struct Count {
     formulas: usize,
     bytes: usize,
+    /// Code counts too. Rune does not say which of it is a formula of its own.
+    codes: bool,
 }
 
 impl Count {
+    fn new(codes: bool) -> Count {
+        Count {
+            codes,
+            ..Count::default()
+        }
+    }
+
     fn line(&mut self, inline: &Inline) {
         for range in in_line(inline) {
             self.formulas += 1;
@@ -244,6 +253,10 @@ impl Count {
                 Block::Quote(inner) => self.add(inner),
                 Block::List { items, .. } => items.iter().for_each(|item| self.add(item)),
                 Block::Table(table) => cells(table).for_each(|cell| self.line(cell)),
+                Block::Code(code) if self.codes => {
+                    self.formulas += 1;
+                    self.bytes += code.len();
+                }
                 _ => {}
             }
         }
@@ -256,9 +269,9 @@ impl Count {
 
 /// Whether formulas that Rune lays out together would stop the application. Of a long document, and
 /// of a long table in it, it builds only what is near the view.
-fn too_many(blocks: &[Block]) -> bool {
+fn too_many(blocks: &[Block], codes: bool) -> bool {
     let above = |blocks: &[Block]| {
-        let mut count = Count::default();
+        let mut count = Count::new(codes);
         count.add(blocks);
         count.is_too_much()
     };
@@ -273,6 +286,16 @@ fn too_many(blocks: &[Block]) -> bool {
         }),
         block => above(std::slice::from_ref(block)),
     })
+}
+
+/// The same for those of their own, which only the source tells from code.
+fn too_many_alone(source: &str) -> bool {
+    let mut count = Count::default();
+    for place in places(source).iter().filter(|place| place.display) {
+        count.formulas += 1;
+        count.bytes += place.parts.iter().map(Range::len).sum::<usize>();
+    }
+    count.is_too_much()
 }
 
 fn is_long_table(block: &Block) -> bool {
@@ -299,7 +322,8 @@ pub(super) struct Formulas {
 impl Formulas {
     pub(super) fn set(&mut self, source: &str, blocks: &[Block]) {
         self.any = may(source);
-        self.crowded = self.any && too_many(blocks);
+        self.crowded = self.any
+            && (too_many(blocks, false) || (too_many(blocks, true) && too_many_alone(source)));
     }
 
     /// Whether formulas are set.
