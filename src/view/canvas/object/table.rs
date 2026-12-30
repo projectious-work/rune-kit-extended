@@ -117,15 +117,19 @@ impl Painter<'_> {
         [shown[i], shown[i] + shown[i + 2]]
     }
 
+    /// The radius of the corners of the table.
+    fn radius(&self) -> f32 {
+        if self.setting.look.round {
+            measures(self.kit).shape.small
+        } else {
+            0.0
+        }
+    }
+
     /// The cells with their texts and lines.
     fn body(&self) -> El {
         let [wide, high] = self.lines.size();
-        let layout = measures(self.kit);
-        let radius = if self.setting.look.round {
-            layout.shape.small
-        } else {
-            0.0
-        };
+        let radius = self.radius();
         let [rows, columns] = [TableAxis::Rows, TableAxis::Columns].map(|axis| {
             let ends = self.span(axis).map(|at| self.lines.line(axis, at));
             ends[0]..=ends[1]
@@ -138,7 +142,6 @@ impl Painter<'_> {
         let cells = self.table.whole(seen).cells().filter(own);
         el().size(wide, high)
             .radius(radius)
-            .clip_rounded(radius)
             .fill(self.ground)
             .children(cells.map(|at| self.cell(at)))
             // Above the cells, whose grounds would cover it.
@@ -168,6 +171,16 @@ impl Painter<'_> {
             .key(format!("{}/cell/{}/{}", self.setting.key, at[0], at[1]))
             .absolute(x, y)
             .size(w, h)
+            // The ground of a cell in a corner must not stand out of the round corner of the table.
+            .corners(
+                [
+                    own.from == [0, 0],
+                    own.from[0] == 0 && own.to[1] == last[1],
+                    own.to == last,
+                    own.to[0] == last[0] && own.from[1] == 0,
+                ]
+                .map(|corner| if corner { self.radius() } else { 0.0 }),
+            )
             .border_sides([0.0, right, below, 0.0], self.rule)
             .fill(ground);
         if self.setting.live {
@@ -256,7 +269,7 @@ impl Painter<'_> {
             out.push(
                 place(self.lines.place(range))
                     .fill(color.alpha(TINT))
-                    .border(strong / 2.0, color),
+                    .border(layout.shape.line / self.setting.scale, color),
             );
         }
         out.push(place(self.lines.place(first)).border(strong, color));
