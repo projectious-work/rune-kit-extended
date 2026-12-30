@@ -247,7 +247,7 @@ fn field<S: 'static>(link: &Link<S>, state: &ChartState, kit: &Kit, live: bool, 
         )
         .child(button(
             &more.note_add,
-            ButtonVariant::Submit,
+            ButtonVariant::Contrast,
             "add",
             |link, s, tx| link.keep_note(s, tx),
         ))

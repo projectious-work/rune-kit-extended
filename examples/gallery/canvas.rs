@@ -102,35 +102,9 @@ fn arrow(id: &str, points: &[[f32; 2]], ends: [&str; 2], words: Option<&str>) ->
     element
 }
 
-fn drawing() -> Result<Canvas, ModelError> {
-    let mut canvas = Canvas::new();
-    let frame = Element::new(
-        Id::new("frame"),
-        Form::Frame("From order to parcel".into()),
-        [-40.0, -110.0, 900.0, 560.0],
-    );
-    let mut line = Element::line(
-        Id::new("underline"),
-        &[[0.0, -36.0], [90.0, -30.0], [230.0, -38.0], [330.0, -33.0]],
-        [Head::None; 2],
-    );
-    line.look.ink = CanvasColor::Named(Hue::Red);
-    line.look.width = 4.0;
-    line.look.hand = Hand::Quick;
-    if let Form::Line(line) = &mut line.form {
-        line.course = Course::Curved;
-    }
-    let mut plain = written(
-        "remark",
-        [20.0, 380.0],
-        16.0,
-        "Ask the warehouse:\nwho packs on Saturday?",
-    );
-    plain.look.ink = CanvasColor::Named(Hue::Gray);
-    canvas.add_all([
-        frame,
-        written("title", [0.0, -82.0], 32.0, "How an order leaves us"),
-        line,
+/// The steps of the order and the ways between them.
+fn steps() -> [Element; 10] {
+    [
         shape(
             "order",
             Form::Ellipse,
@@ -196,6 +170,38 @@ fn drawing() -> Result<Canvas, ModelError> {
             ["buy", "pack"],
             None,
         ),
+    ]
+}
+
+fn drawing() -> Result<Canvas, ModelError> {
+    let mut canvas = Canvas::new();
+    let frame = Element::new(
+        Id::new("frame"),
+        Form::Frame("From order to parcel".into()),
+        [-40.0, -110.0, 900.0, 560.0],
+    );
+    let mut line = Element::line(
+        Id::new("underline"),
+        &[[0.0, -36.0], [90.0, -30.0], [230.0, -38.0], [330.0, -33.0]],
+        [Head::None; 2],
+    );
+    line.look.ink = CanvasColor::Named(Hue::Red);
+    line.look.width = 4.0;
+    line.look.hand = Hand::Quick;
+    if let Form::Line(line) = &mut line.form {
+        line.course = Course::Curved;
+    }
+    let mut plain = written(
+        "remark",
+        [20.0, 380.0],
+        16.0,
+        "Ask the warehouse:\nwho packs on Saturday?",
+    );
+    plain.look.ink = CanvasColor::Named(Hue::Gray);
+    canvas.add_all([
+        frame,
+        written("title", [0.0, -82.0], 32.0, "How an order leaves us"),
+        line,
         plain,
         Element::new(
             Id::new("chart"),
@@ -207,6 +213,7 @@ fn drawing() -> Result<Canvas, ModelError> {
             [910.0, -110.0, 440.0, 270.0],
         ),
     ])?;
+    canvas.add_all(steps())?;
     if let Some((image, _, (w, h))) = house() {
         let picture = Id::new("house");
         canvas.add_image(picture.clone(), image)?;

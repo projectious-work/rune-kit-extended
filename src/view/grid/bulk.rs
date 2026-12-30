@@ -361,7 +361,7 @@ impl<S: 'static, R: RowSource + 'static> BulkBar<S, R> {
                 .variant(if action.is_some_and(|a| a.danger) {
                     ButtonVariant::Danger
                 } else {
-                    ButtonVariant::Submit
+                    ButtonVariant::Contrast
                 })
                 .disabled(preview.plan.is_empty())
                 .press_on_return(true)

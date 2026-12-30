@@ -366,3 +366,15 @@ fn cnv134_an_elbow_arrow_also_goes_from_press_to_press() {
     assert_eq!(line[2], [200.0, 100.0]);
     assert_eq!((state.tool(), state.revision()), (CanvasTool::Select, 1));
 }
+
+#[test]
+fn cnv022_only_what_shows_is_built() {
+    let mut canvas = Canvas::new();
+    let all = (0..2_000).map(|i| {
+        let area = [(i % 50) as f32 * 100.0, (i / 50) as f32 * 100.0, 40.0, 40.0];
+        Element::new(Id::new(format!("box-{i}")), Form::Rectangle, area)
+    });
+    canvas.add_all(all).unwrap();
+    let state = CanvasState::new(canvas);
+    assert_eq!(state.seen([0.0, 0.0, 240.0, 140.0]).count(), 6);
+}

@@ -387,7 +387,7 @@ impl<S: 'static> MarkdownEditor<S> {
             let link = self.link.clone();
             let press = self.link.press(move |s, tx| link.save(s, tx));
             let save = Button::new(messages.save.clone())
-                .variant(ButtonVariant::Submit)
+                .variant(ButtonVariant::Contrast)
                 .press_on_return(true)
                 .disabled(!can_save(state))
                 .on_press(press);

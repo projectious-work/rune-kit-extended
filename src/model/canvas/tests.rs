@@ -120,3 +120,41 @@ fn a_line_scales_with_its_box() {
     let longer = fitted(&level, [0.0, 5.0, 60.0, 0.0]);
     assert_eq!(longer.points(), [[0.0, 5.0], [60.0, 5.0]]);
 }
+
+#[test]
+fn cnv004_a_drawing_has_limits_and_a_refused_change_leaves_it_as_it_was() {
+    let mut canvas = Canvas::new();
+    let boxed = |id: String| Element::new(Id::new(id), Form::Rectangle, [0.0, 0.0, 10.0, 10.0]);
+    canvas
+        .add_all((0..20_000).map(|i| boxed(format!("{i}"))))
+        .unwrap();
+    let before = canvas.clone();
+    assert!(canvas.add(boxed("more".into())).is_err());
+    let long = Words::new("a".repeat(20_001));
+    let points = vec![[0.0, 0.0]; 10_001];
+    let mut far = boxed("0".into());
+    far.area[0] = 1_000_001.0;
+    let forms = [
+        Element::new(Id::new("0"), Form::Text(long), [0.0; 4]),
+        Element::line(Id::new("0"), &points, Default::default()),
+        far,
+    ];
+    for element in forms {
+        assert!(canvas.replace(element).is_err());
+    }
+    let image = |bytes: usize| CanvasImage {
+        mime: "image/png".into(),
+        bytes: vec![0; bytes].into(),
+    };
+    assert!(canvas.add_image(Id::new("big"), image(64_000_001)).is_err());
+    assert_eq!(canvas, before);
+}
+
+#[test]
+fn cnv005_of_several_elements_all_or_none_are_added() {
+    let mut canvas = Canvas::new();
+    let good = Element::new(Id::new("good"), Form::Ellipse, [0.0, 0.0, 10.0, 10.0]);
+    let bad = Element::new(Id::new("bad"), Form::Ellipse, [f32::NAN, 0.0, 10.0, 10.0]);
+    assert!(canvas.add_all([good, bad]).is_err());
+    assert!(canvas.is_empty());
+}
