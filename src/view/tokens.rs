@@ -81,6 +81,7 @@ pub use codes::CodeTokens;
 pub(in crate::view) use design::overline;
 #[cfg(any(
     feature = "canvas",
+    feature = "charts-special",
     feature = "operations",
     feature = "planning",
     feature = "scheduling",
