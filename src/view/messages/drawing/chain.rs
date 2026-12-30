@@ -2,8 +2,7 @@
 
 /// The German texts by the English ones.
 pub(super) const GERMAN: super::Texts = &[
-    ("{count} steps", "{count} Schritte"),
-    ("one step", "ein Schritt"),
+    ("Steps: {count}", "Schritte: {count}"),
     ("done", "erledigt"),
     ("in progress", "in Arbeit"),
     ("not started", "noch nicht begonnen"),

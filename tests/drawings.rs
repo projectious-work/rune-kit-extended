@@ -216,7 +216,7 @@ fn a_chain_says_the_state_of_its_steps_and_what_comes_next() {
     let branch = ChainBranch::new("a", vec![stop]).into("c");
     let chain = Chain::new(Course::default(), steps, vec![branch]).unwrap();
     let drawing = sketched(&chain);
-    assert_eq!(drawing.summary(), "4 steps");
+    assert_eq!(drawing.summary(), "Steps: 4");
     assert_eq!(detail(&drawing, "a"), "done; then Build (yes), Stop (no)");
     assert_eq!(detail(&drawing, "b"), "in progress; then Close");
     assert_eq!(detail(&drawing, "c"), "not started");

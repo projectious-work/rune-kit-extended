@@ -193,7 +193,7 @@ fn rch_056_every_step_can_be_selected_and_read() {
     assert_eq!(read, ["Step 0", "Step 1", "Step 2", "Step 0"]);
     assert_eq!(drawing.parts()[1].detail, "Sales; done; then Step 2");
     assert_eq!(drawing.parts()[0].detail, "then Step 1, Step 0");
-    assert_eq!(drawing.summary(), "4 steps");
+    assert_eq!(drawing.summary(), "Steps: 4");
     let arrows = drawing
         .marks()
         .iter()

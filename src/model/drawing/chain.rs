@@ -308,10 +308,7 @@ impl Chain {
 impl Picture for Chain {
     fn sketch(&self, pen: &mut Sketch<'_>) {
         let count = self.steps.len().to_string();
-        pen.summarize(match self.steps.len() {
-            1 => pen.words("one step", &[]),
-            _ => pen.words("{count} steps", &[("count", &count)]),
-        });
+        pen.summarize(pen.words("Steps: {count}", &[("count", &count)]));
         places::Places::of(self, pen).paint(self, pen);
     }
 }

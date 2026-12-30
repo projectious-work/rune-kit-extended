@@ -30,12 +30,12 @@ pub(super) fn stories() -> Vec<Story> {
         Story {
             states: &["entity selected"],
             expected: &[("listbox", "Entities: 2, relations: 1")],
-            ..story("graph.drawing.tables", "entity diagram", tables)
+            ..story("graph.drawing.tables", "tables", tables)
         },
         Story {
             states: &["step done", "step in progress", "step ahead"],
-            expected: &[("listbox", "4 steps")],
-            ..story("graph.drawing.chain", "process chain", chain)
+            expected: &[("listbox", "Steps: 4")],
+            ..story("graph.drawing.chain", "chain", chain)
         },
     ]
 }

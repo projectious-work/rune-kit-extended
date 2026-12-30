@@ -372,7 +372,7 @@ fn rch_023_special_things_have_an_outline_of_their_own() {
         diagram.sketch(&mut pen);
         let drawing = pen.finish();
         let dashed = drawing.marks().iter().filter(|mark| {
-            matches!(mark, Mark::Shape { paint, .. }
+            matches!(mark, Mark::Outline { paint, .. }
                 if paint.outline.is_some_and(|o| o.dash == Dash::Dashed))
         });
         (drawing.marks().len(), dashed.count())
