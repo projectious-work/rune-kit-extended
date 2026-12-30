@@ -32,9 +32,9 @@ pub use element::{
     Attachment, CanvasColor, CanvasFont, Connector, Course, Dashes, Element, Form, Hand, Hatch,
     Head, Hue, Look, POINTS, PenLine, TEXT, TextAlign, Words,
 };
-pub use exchange::{Loss, Opened, read_excalidraw, write_excalidraw};
+pub use exchange::{Loss, Opened, read_excalidraw, write_clipboard, write_excalidraw};
 pub use geometry::{around, bounds, fitted, hit, inside, moved, outline, turned, way};
-pub use library::{Library, LibraryItem, read_library, write_library};
+pub use library::{ITEM_NAME, Library, LibraryItem, Starter, read_library, write_library};
 pub use mind::{Mind, Topic};
 pub use note::{Note, TAGS, Tag};
 pub use object::{Object, Slot};
