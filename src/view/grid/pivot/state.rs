@@ -4,8 +4,8 @@ use std::collections::BTreeSet;
 
 use crate::model::base::{Id, ModelError};
 use crate::model::grid::{
-    CellValue, ColumnSpec, GroupPath, Pivot, PivotAxis, PivotLayout, PivotLimits, PivotPlace,
-    RowSource,
+    CellValue, ColumnSpec, GroupPath, Measure, Pivot, PivotAxis, PivotLayout, PivotLimits,
+    PivotPlace, RowSource,
 };
 
 /// A value, header or total of a pivot: its members on rows and on columns, the outermost first,
@@ -50,7 +50,7 @@ pub enum PivotEvent {
 #[derive(Clone, Debug, PartialEq)]
 pub(super) enum Held {
     Field(Id),
-    Measure(usize),
+    Measure(Measure),
 }
 
 /// Where the carried field would go.

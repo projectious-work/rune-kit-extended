@@ -864,3 +864,54 @@ fn pvt034_a_stored_layout_reads_back_and_names_another_version() {
     let refused = serde_json::from_str::<PivotLayout>(newer).unwrap_err();
     assert!(refused.to_string().contains("unsupported_version 7"));
 }
+
+#[test]
+fn pvt039_a_value_goes_to_the_shown_gap_where_its_column_stands_already() {
+    let mut l = layout();
+    l.rows = ["amount", "city", "region"].map(PivotField::new).into();
+    l.columns.clear();
+    let mut rt = run(app_of(sales(), l));
+    let city = centre(&rt, "sales/fields/field/city/handle");
+    let below = (city.0, city.1 + 8.0);
+    drag(&mut rt, "sales/fields/value/0/handle", below);
+    let rows = layout_of(&mut rt).rows;
+    let rows: Vec<_> = rows.iter().map(|f| f.column.as_str()).collect();
+    assert_eq!(rows, ["city", "amount", "region"]);
+}
+
+#[test]
+fn pvt039_a_value_that_the_host_removes_during_the_drag_moves_no_other() {
+    let mut l = layout();
+    l.measures.push(measure("amount", PivotAggregate::Mean));
+    let mut rt = run(app_of(sales(), l));
+    let year = centre(&rt, "sales/fields/field/year/handle");
+    carry(&mut rt, "sales/fields/value/0/handle", year);
+    let mut other = rt.state.pivot.layout().clone();
+    other.measures.remove(0);
+    let app = &mut rt.state;
+    app.pivot.set_layout(other.clone(), &app.rows).unwrap();
+    glide(&mut rt);
+    let year = centre(&rt, "sales/fields/field/year/handle");
+    rt.pointer_move(year.0, year.1);
+    rt.pointer_up(year.0, year.1);
+    glide(&mut rt);
+    assert!(taken(&mut rt).is_empty());
+    assert_eq!(rt.state.pivot.layout(), &other);
+}
+
+#[test]
+fn pvt023_the_cell_with_the_cursor_is_whole() {
+    let many = (0..80).map(|i| record(&format!("R{i:02}"), "X", 2025, i));
+    let mut l = layout();
+    l.rows = vec![PivotField::new("region")];
+    let mut rt = run(app_of(rows(many.collect()), l));
+    click(&mut rt, "sales/cell/0/0");
+    for _ in 0..40 {
+        press(&mut rt, Key::Down);
+    }
+    glide(&mut rt);
+    let cell = rt.presented("sales/cell/40/0").unwrap().0;
+    #[allow(clippy::cast_precision_loss)]
+    let foot = SIZE.1 as f32;
+    assert!(cell[1] + cell[3] <= foot + 0.5, "cut off: {cell:?}");
+}

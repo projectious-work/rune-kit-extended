@@ -780,7 +780,7 @@ fn reveal(state: &mut PivotState, sizes: Sizes, tx: &mut Tx) {
     let levels = state.pivot().fields(PivotAxis::Columns).len();
     let room = [
         state.viewport[0] - beside,
-        state.viewport[1] - sizes.line * levels as f32 + sizes.title,
+        state.viewport[1] - sizes.line * levels as f32 - sizes.title,
     ];
     let into = |offset: f32, start: f32, size: f32, room: f32| {
         offset.min(start).max(start + size - room.max(size))
