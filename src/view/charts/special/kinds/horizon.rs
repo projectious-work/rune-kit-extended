@@ -7,7 +7,7 @@ use crate::view::charts::special::sheet::{Area, Axes, Paint, Sheet, Voice};
 use crate::view::charts::special::state::SpecialItem;
 use crate::view::charts::special::words::{Left, Words};
 use crate::view::messages::fill;
-use crate::view::render::{instant_text, number_text, tick_text};
+use crate::view::render::Numbers;
 
 /// The most room that names take beside the rows.
 const NAMES: f32 = 0.28;
@@ -26,10 +26,10 @@ fn piece(from: [f32; 2], to: [f32; 2], base: f32) -> Vec<[f32; 2]> {
 }
 
 impl Horizon {
-    fn place(&self, value: f64) -> String {
+    fn place(&self, value: f64, numbers: &Numbers) -> String {
         match self.kind() {
-            AxisKind::Time => instant_text(value).unwrap_or_default(),
-            _ => number_text(value),
+            AxisKind::Time => numbers.instant(value).unwrap_or_default(),
+            _ => numbers.number(value),
         }
     }
 
@@ -120,18 +120,23 @@ impl Kind for Horizon {
         }
     }
 
-    fn draw(&self, _: &Look<'_>, sheet: &mut Sheet<'_>) {
+    fn draw(&self, look: &Look<'_>, sheet: &mut Sheet<'_>) {
         let gaps = sheet.gaps;
         let names = self.series().iter().map(|s| s.title.as_str());
         let widest = sheet.widest(names, Voice::Strong);
         let left = widest.min(sheet.size[0] * NAMES) + gaps.group;
         let time = matches!(self.kind(), AxisKind::Time);
-        let write = |v: f64| match time {
-            true => instant_text(v).unwrap_or_default(),
-            false => tick_text(v),
+        let numbers = &look.words.texts.numbers;
+        let write = |v: f64, step: f64, before: Option<f64>| match time {
+            true => numbers.axis(v, step, Axis::Time, before),
+            false => numbers.tick(v),
         };
         let axis = if time { Axis::Time } else { Axis::Linear };
-        let axes = sheet.axes((Some(self.ends()), axis, &write), (None, &write), left);
+        let axes = sheet.axes(
+            (Some(self.ends()), axis, &write),
+            (None, &|_| String::new()),
+            left,
+        );
         let [x0, top, wide, high] = axes.rect;
         let row = high / self.series().len().max(1) as f32;
         let gap = gaps.hairline.min(row / 4.0);
@@ -168,7 +173,7 @@ impl Kind for Horizon {
         let series = &self.series()[at / places];
         vec![
             series.title.clone(),
-            self.place(self.x()[at % places]),
+            self.place(self.x()[at % places], &words.texts.numbers),
             words.reading(series.values[at % places]),
         ]
     }

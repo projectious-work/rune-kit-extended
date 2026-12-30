@@ -114,7 +114,7 @@ impl Kind for Distribution {
         let left = sheet.widest(names, Voice::Strong).min(wide * NAMES) + gaps.group;
         let write = |v: f64| look.words.tick(v);
         let axes = sheet.axes(
-            (Some(self.scale()), Axis::Linear, &write),
+            (Some(self.scale()), Axis::Linear, &|v, _, _| write(v)),
             (None, &write),
             left,
         );

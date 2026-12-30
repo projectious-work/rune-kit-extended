@@ -12,9 +12,10 @@ use super::state::{SpecialEvent, SpecialState};
 use crate::model::base::Loadable;
 use crate::model::plot::StrokePattern;
 use crate::view::charts::chart::{AXIS_TITLES, LEGEND, TITLE, TOOLBAR};
-use crate::view::charts::head::{Tool, bar, head, tool};
-use crate::view::charts::parts::{axis_title, beside, button, card};
+use crate::view::charts::head::{Bar, Tool, head, tool};
+use crate::view::charts::parts::{axis_title, beside, button, button_width, card};
 use crate::view::charts::table::{data_row, frame, header_row};
+use crate::view::charts::texts::Texts;
 use crate::view::messages::SpecialMessages;
 use crate::view::patterns::loadable;
 use crate::view::render::{Figure, clipped, figures, kept_figures, measure, pointed};
@@ -164,7 +165,7 @@ impl<S: 'static> SpecialChart<S> {
         let mut children = Vec::new();
         let title = (self.title && room(TITLE)).then(|| state.spec().title());
         let bar = (self.toolbar && room(TOOLBAR)).then(|| self.bar(state, kit, live));
-        children.extend(head(kit, key, title, bar));
+        children.extend(head(kit, key, width, title, bar));
         if self.legend && room(LEGEND) && !table {
             children.extend(legend(&self.link, state, kit, live));
         }
@@ -185,10 +186,19 @@ impl<S: 'static> SpecialChart<S> {
     }
 
     /// The choice of the picture and the table.
-    fn bar(&self, state: &SpecialState, kit: &Kit, live: bool) -> El {
-        let texts = kit.ext::<SpecialMessages>();
+    fn bar(&self, state: &SpecialState, kit: &Kit, live: bool) -> Bar {
+        let texts = Texts::<SpecialMessages>::of(kit);
         let shapes = state.kind().shapes(&texts);
-        let mut parts = Vec::new();
+        let link = self.link.clone();
+        let table = tool(
+            kit,
+            &state.key,
+            Tool::Table,
+            [live, false],
+            Some(state.shows_table()),
+            move |s: &mut S, tx| link.toggle_table(s, tx),
+        );
+        let mut bar = Bar::new(vec![table]);
         if shapes.len() > 1 && !state.shows_table() {
             let key = format!("{}/shape", state.key);
             let link = self.link.clone();
@@ -203,18 +213,12 @@ impl<S: 'static> SpecialChart<S> {
             if live {
                 choice = choice.on_pick(move |s: &mut S, at, tx| link.show_shape(s, at, tx));
             }
-            parts.push(choice.build(&segments(kit)));
+            // The segments are as wide as the widest of them.
+            let one = shapes.iter().map(|s| button_width(kit, s));
+            let wide = one.fold(0.0, f32::max) * shapes.len() as f32;
+            bar = bar.choice(choice.build(&segments(kit)), wide);
         }
-        let link = self.link.clone();
-        parts.push(tool(
-            kit,
-            &state.key,
-            Tool::Table,
-            [live, false],
-            Some(state.shows_table()),
-            move |s: &mut S, tx| link.toggle_table(s, tx),
-        ));
-        bar(kit, &state.key, parts)
+        bar
     }
 
     /// How many records are inside the ranges, and the button that takes them away.
@@ -222,11 +226,11 @@ impl<S: 'static> SpecialChart<S> {
         if !state.ranged() {
             return None;
         }
-        let texts = kit.ext::<SpecialMessages>();
+        let texts = Texts::<SpecialMessages>::of(kit);
         if state.ranges().iter().all(Option::is_none) {
             return Some(quiet(texts.range_hint.clone(), kit).self_stretch());
         }
-        let (link, words) = (self.link.clone(), texts.clone().into_owned());
+        let (link, words) = (self.link.clone(), texts.clone());
         let key = format!("{}/clear", state.key);
         let (clear, key) = button(&texts.clear_ranges, key, live, move |s: &mut S, tx| {
             link.clear_ranges(s, &words, tx);
@@ -245,7 +249,7 @@ impl<S: 'static> SpecialChart<S> {
 
     /// The one tab stop of the chart: the picture with what lies on it, or the table.
     fn plot_box(&self, state: &SpecialState, kit: &Kit, live: bool) -> El {
-        let texts = kit.ext::<SpecialMessages>();
+        let texts = Texts::<SpecialMessages>::of(kit);
         let table = state.shows_table();
         let words = state.look(&texts).words;
         let mut summary = vec![state.kind().summary(&words)];
@@ -265,7 +269,7 @@ impl<S: 'static> SpecialChart<S> {
             .label(state.spec().title().to_owned())
             .description(summary.join(" "));
         if live {
-            let (keys, texts) = (self.link.clone(), texts.clone().into_owned());
+            let (keys, texts) = (self.link.clone(), texts.clone());
             let get_mut = Rc::clone(&self.link.get_mut);
             place = place
                 .on_key(move |s: &mut S, event, tx| keys.key(s, event, &texts, tx))
@@ -311,7 +315,7 @@ impl<S: 'static> SpecialChart<S> {
             // The box around it is the chart for assistive technology.
             .a11y_hidden();
         if live {
-            let texts = kit.ext::<SpecialMessages>().into_owned();
+            let texts = Texts::<SpecialMessages>::of(kit);
             let link = self.link.clone();
             surface = pointed(surface, move |s: &mut S, input, tx| {
                 link.input(s, input, &texts, tx);
@@ -334,7 +338,7 @@ impl<S: 'static> SpecialChart<S> {
     }
 
     fn table(&self, state: &SpecialState, kit: &Kit) -> El {
-        let texts = kit.ext::<SpecialMessages>().into_owned();
+        let texts = Texts::<SpecialMessages>::of(kit);
         let headers = state.kind().headers(&state.look(&texts).words);
         let least = headers.len() as f32 * column(state, &headers, &texts, kit);
         let (get, row, of) = (Rc::clone(&self.link.get), self.link.row, kit.clone());
@@ -359,7 +363,12 @@ impl<S: 'static> SpecialChart<S> {
 }
 
 /// The width in which every column shows its header and its first values.
-fn column(state: &SpecialState, headers: &[String], texts: &SpecialMessages, kit: &Kit) -> f32 {
+fn column(
+    state: &SpecialState,
+    headers: &[String],
+    texts: &Texts<SpecialMessages>,
+    kit: &Kit,
+) -> f32 {
     let (kind, words) = (state.kind(), state.look(texts).words);
     let cells = (0..kind.count().min(MEASURED)).flat_map(|at| kind.cells(at, &words));
     let widths = cells
@@ -389,7 +398,7 @@ fn quiet(words: String, kit: &Kit) -> El {
 
 /// What the chart does not show as given, in words that may take two lines.
 fn note(state: &SpecialState, kit: &Kit) -> Option<El> {
-    let texts = kit.ext::<SpecialMessages>();
+    let texts = Texts::<SpecialMessages>::of(kit);
     let left = state.look(&texts).words.left(state.kind().left());
     let note = quiet(left.join(" "), kit).key(format!("{}/note", state.key));
     (!left.is_empty()).then(|| note.self_stretch())
@@ -455,7 +464,7 @@ fn readout(
     picture: &Picture,
     at: usize,
     kit: &Kit,
-    texts: &SpecialMessages,
+    texts: &Texts<SpecialMessages>,
 ) -> El {
     let [wide, high] = state.area;
     // An item without a place in the drawing is read out in its middle.

@@ -14,7 +14,7 @@ use crate::model::base::{Id, Loadable, ModelError};
 use crate::model::chart::{Piece, SharePart, check_parts, pieces, total};
 use crate::model::plot::{MarkerShape, PaintRole, Primitive, series_look};
 use crate::view::messages::{ChartMessages, Messages, fill};
-use crate::view::render::{computed_text, fits, measure, shortened, swatch};
+use crate::view::render::{Numbers, fits, measure, shortened, swatch};
 use crate::view::tokens::{caption, measures, text_roles};
 
 /// The most pieces of the ring: the five series colors and one for the small parts together.
@@ -171,6 +171,11 @@ impl DonutState {
         Some(&self.parts[piece.part?].id)
     }
 
+    #[cfg(feature = "export")]
+    pub(super) fn title(&self) -> &str {
+        &self.frame.title
+    }
+
     /// Whether the table takes the place of the ring.
     pub fn shows_table(&self) -> bool {
         self.frame.shows_table()
@@ -188,13 +193,17 @@ impl DonutState {
         }
     }
 
-    fn values(&self, value: f64, more: &ChartMessages) -> [String; 2] {
+    fn values(&self, value: f64, kit: &Kit) -> [String; 2] {
         let share = if self.total > 0.0 {
             value / self.total * 100.0
         } else {
             0.0
         };
-        [computed_text(value), percent_text(more, share)]
+        let (numbers, more) = (Numbers::of(kit), kit.ext::<ChartMessages>());
+        [
+            numbers.computed(value),
+            percent_text(&numbers, &more, share),
+        ]
     }
 
     /// The color and shape of a piece. The small parts together, or the smallest of six, are gray.
@@ -346,9 +355,9 @@ impl Whole for DonutState {
             &more.donut_summary,
             &[
                 ("count", &self.parts.len().to_string()),
-                ("total", &computed_text(self.total)),
+                ("total", &Numbers::of(kit).computed(self.total)),
                 ("largest", &self.name(largest, &more)),
-                ("share", &self.values(largest.value, &more)[1]),
+                ("share", &self.values(largest.value, kit)[1]),
             ],
         )
     }
@@ -358,7 +367,7 @@ impl Whole for DonutState {
         let Some(piece) = self.pieces.get(at) else {
             return String::new();
         };
-        let [value, share] = self.values(piece.value, &more);
+        let [value, share] = self.values(piece.value, kit);
         let value = fill(&more.with_share, &[("value", &value), ("share", &share)]);
         let name = self.name(piece, &more);
         let messages = kit.ext::<Messages>();
@@ -376,7 +385,7 @@ impl Whole for DonutState {
         }
         let more = kit.ext::<ChartMessages>();
         let piece = self.pieces.get(at)?;
-        let [value, share] = self.values(piece.value, &more);
+        let [value, share] = self.values(piece.value, kit);
         let line = fill(&more.with_share, &[("value", &value), ("share", &share)]);
         let place = plan.at(((piece.from + piece.to) / 2.0) as f32, plan.outer);
         Some((self.name(piece, &more), vec![(None, line)], place))
@@ -435,9 +444,8 @@ impl Whole for DonutState {
     }
 
     fn row(&self, at: usize, kit: &Kit) -> Vec<String> {
-        let more = kit.ext::<ChartMessages>();
         self.parts.get(at).map_or_else(Vec::new, |part| {
-            let [value, share] = self.values(part.value, &more);
+            let [value, share] = self.values(part.value, kit);
             vec![part.title.clone(), value, share]
         })
     }
@@ -453,7 +461,7 @@ impl DonutState {
             Some(piece) => (piece.value, self.name(piece, more)),
             None => (self.total, more.donut_total.clone()),
         };
-        let number = computed_text(value);
+        let number = Numbers::of(kit).computed(value);
         // A long number is written smaller rather than into the ring.
         let large = roles.style(roles.h3);
         let fits = fits(&number, large, room);
@@ -490,7 +498,7 @@ impl DonutState {
                 role: PaintRole::Background,
             },
         ];
-        let [value, share] = self.values(piece.value, more);
+        let [value, share] = self.values(piece.value, kit);
         let column = measure(kit, "100.0 %").0.ceil();
         let taken = SWATCH[0]
             + measure(kit, &value).0

@@ -1,14 +1,15 @@
 //! The legend: what the signs mean, which series are drawn, and the ends of a scale of colors.
 
-use rune::{El, el, row, text};
-use rune_kit::{ButtonVariant, Kit};
+use rune::{El, Tx, el, row, text};
+use rune_kit::Kit;
 
 use super::input::Link;
 use super::kind::{Entry, Sign, looks};
 use super::sheet::{Inks, Paint};
 use super::state::SpecialState;
 use crate::model::plot::{MarkerShape, StrokePattern};
-use crate::view::charts::parts::button;
+use crate::view::charts::parts::entry as toggle;
+use crate::view::charts::texts::Texts;
 use crate::view::messages::{Messages, SpecialMessages};
 use crate::view::render::{Figure, figures};
 use crate::view::tokens::{caption, measures};
@@ -94,7 +95,7 @@ pub(super) fn legend<S: 'static>(
     kit: &Kit,
     live: bool,
 ) -> Option<El> {
-    let texts = kit.ext::<SpecialMessages>();
+    let texts = Texts::<SpecialMessages>::of(kit);
     let look = state.look(&texts);
     let entries = state.kind().legend(&look);
     let ends = state.kind().ramp(&look.words);
@@ -123,15 +124,10 @@ pub(super) fn legend<S: 'static>(
                 .child(label(kit, entry.words));
         };
         let link = link.clone();
-        let (button, key) = button(&entry.words, key, live, move |s: &mut S, tx| {
+        let press = move |s: &mut S, tx: &mut Tx| {
             link.toggle_series(s, &id, tx);
-        });
-        button
-            .variant(ButtonVariant::Ghost)
-            .leading(sign)
-            .pressed(shown)
-            .build(kit)
-            .key(key)
+        };
+        toggle(kit, key, sign, &entry.words, [shown, live], press)
     };
     let shown: Vec<El> = entries.into_iter().enumerate().map(entry).collect();
     let legend = row()

@@ -14,7 +14,7 @@ stage = "PictureStage::new(state_mut): on_picture(..), build(&PictureState, &Kit
 event = "PictureEvent::{Ready { request, picture, per_point }, Failed { request }}, non_exhaustive"
 
 [view_charts]
-sheet = "ChartState::sheet(&Zone, &Messages), FinancialState::sheet(&Zone, &Messages), FlowState::sheet(&Messages), StatisticalState::sheet(&Messages), HierarchyState::sheet(&Messages), SankeyState::sheet(&Messages, &ExportMessages), each -> Sheet"
+sheet = "ChartState::sheet(&Zone, &Messages), FinancialState::sheet(&Zone, &Messages), FlowState::sheet(&Messages), StatisticalState::sheet(&Messages), HierarchyState::sheet(&Messages), SankeyState::sheet(&Messages, &ExportMessages), DonutState::sheet(&ChartMessages), SlopeState::sheet(&ChartMessages), CalendarHeatmapState::sheet(&ChartMessages), each -> Sheet"
 picture = "ChartPicture::new(key, &ChartState): request(&ChartState, [f32; 2], per_point) -> Result<RequestId, ModelError>, is_busy()"
 view = "ChartView::picture(picture, picture_mut, on_picture, &S, &Kit) -> Option<El>"
 

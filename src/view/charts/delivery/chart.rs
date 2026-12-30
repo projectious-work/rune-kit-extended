@@ -10,12 +10,13 @@ use super::state::{FlowEvent, FlowState, Step};
 use crate::model::base::Loadable;
 use crate::model::plot::{PaintRole, PlotInput, Primitive};
 use crate::view::charts::chart::{AXIS_TITLES, LEGEND, TITLE, TOOLBAR};
-use crate::view::charts::head::{Tool, bar, head, tool};
+use crate::view::charts::head::{Bar, Tool, head, tool};
 use crate::view::charts::parts::{axis_title, beside, card};
 use crate::view::charts::table::{data_row, frame, header_row};
+use crate::view::charts::texts::Texts;
 use crate::view::messages::{Messages, fill};
 use crate::view::patterns::loadable;
-use crate::view::render::{PlotSurface, clipped, computed_text, swatch};
+use crate::view::render::{Numbers, PlotSurface, clipped, swatch};
 use crate::view::tokens::{Design, caption, measures};
 
 /// The size of the sign of a band in the legend.
@@ -47,21 +48,26 @@ impl<S> Clone for Link<S> {
 
 /// The values of one day under a template that knows `{day}`, `{waiting}`, `{progress}` and
 /// `{done}`.
-fn day_text(state: &FlowState, at: usize, template: &str) -> Option<String> {
+fn day_text(
+    state: &FlowState,
+    at: usize,
+    template: &str,
+    messages: &Texts<Messages>,
+) -> Option<String> {
     let day = state.days().get(at)?;
     Some(fill(
         template,
         &[
-            ("day", &day.date.to_string()),
-            ("waiting", &computed_text(day.waiting)),
-            ("progress", &computed_text(day.progress)),
-            ("done", &computed_text(day.done)),
+            ("day", &messages.numbers.day(day.date)),
+            ("waiting", &messages.numbers.computed(day.waiting)),
+            ("progress", &messages.numbers.computed(day.progress)),
+            ("done", &messages.numbers.computed(day.done)),
         ],
     ))
 }
 
 /// The description of the chart (`DLV-042`).
-fn summary(state: &FlowState, messages: &Messages) -> String {
+fn summary(state: &FlowState, messages: &Texts<Messages>) -> String {
     let days = state.days();
     let Some((first, last)) = days.first().zip(days.last()).filter(|_| state.has_work()) else {
         return messages.delivery_flow_empty.clone();
@@ -69,11 +75,11 @@ fn summary(state: &FlowState, messages: &Messages) -> String {
     fill(
         &messages.delivery_flow_summary,
         &[
-            ("from", &first.date.to_string()),
-            ("to", &last.date.to_string()),
-            ("waiting", &computed_text(last.waiting)),
-            ("progress", &computed_text(last.progress)),
-            ("done", &computed_text(last.done)),
+            ("from", &messages.numbers.day(first.date)),
+            ("to", &messages.numbers.day(last.date)),
+            ("waiting", &messages.numbers.computed(last.waiting)),
+            ("progress", &messages.numbers.computed(last.progress)),
+            ("done", &messages.numbers.computed(last.done)),
         ],
     )
 }
@@ -121,13 +127,13 @@ impl<S: 'static> Link<S> {
         self.send(s, FlowEvent::TableToggled(on), tx);
     }
 
-    fn step(&self, s: &mut S, step: Step, messages: &Messages, tx: &mut Tx) {
+    fn step(&self, s: &mut S, step: Step, messages: &Texts<Messages>, tx: &mut Tx) {
         let state = (self.get_mut)(s);
         if !state.step(step) {
             return;
         }
         let at = state.current.unwrap_or(0);
-        if let Some(said) = day_text(state, at, &messages.delivery_flow_day) {
+        if let Some(said) = day_text(state, at, &messages.delivery_flow_day, messages) {
             tx.announce(said, LiveRegion::Polite);
         }
     }
@@ -147,7 +153,7 @@ impl<S: 'static> Link<S> {
     }
 
     /// The keys of the chart. `true` keeps the key from what is around the chart.
-    fn key(&self, s: &mut S, event: &KeyEvent, messages: &Messages, tx: &mut Tx) -> bool {
+    fn key(&self, s: &mut S, event: &KeyEvent, messages: &Texts<Messages>, tx: &mut Tx) -> bool {
         let mods = event.mods;
         if mods.cmd || mods.ctrl || mods.alt {
             return false;
@@ -280,14 +286,14 @@ impl<S: 'static> FlowChart<S> {
         let [width, height] = state.size;
         // Before the first layout nothing is known, and everything is shown.
         let room = |least: f32| width <= 0.0 || (width >= least && height >= least);
-        let messages = kit.ext::<Messages>();
+        let messages = Texts::<Messages>::of(kit);
         let title = self
             .title
             .clone()
             .unwrap_or_else(|| messages.delivery_flow_title.clone());
         let bar = room(TOOLBAR).then(|| self.toolbar_row(state, kit, live));
         let shown = room(TITLE).then_some(title.as_str());
-        let mut children: Vec<El> = head(kit, &key, shown, bar).into_iter().collect();
+        let mut children: Vec<El> = head(kit, &key, width, shown, bar);
         if room(LEGEND) {
             children.push(legend(state, kit, &messages));
         }
@@ -298,7 +304,7 @@ impl<S: 'static> FlowChart<S> {
         root.children(children)
     }
 
-    fn toolbar_row(&self, state: &FlowState, kit: &Kit, live: bool) -> El {
+    fn toolbar_row(&self, state: &FlowState, kit: &Kit, live: bool) -> Bar {
         let show = self.link.clone();
         let toggle = tool(
             kit,
@@ -308,13 +314,13 @@ impl<S: 'static> FlowChart<S> {
             Some(state.shows_table()),
             move |s: &mut S, tx| show.toggle_table(s, tx),
         );
-        bar(kit, &state.key, vec![toggle])
+        Bar::new(vec![toggle])
     }
 
     /// The one tab stop of the chart: the plot with what lies on it, or the table.
     fn plot_box(&self, state: &FlowState, kit: &Kit, live: bool, title: String) -> El {
-        let messages = kit.ext::<Messages>();
-        let (keys, words) = (self.link.clone(), messages.clone().into_owned());
+        let messages = Texts::<Messages>::of(kit);
+        let (keys, words) = (self.link.clone(), messages.clone());
         let get_mut = self.link.get_mut;
         let table_shown = state.shows_table();
         let layout = measures(kit);
@@ -348,15 +354,19 @@ impl<S: 'static> FlowChart<S> {
 
     fn surface(&self, state: &FlowState, kit: &Kit, live: bool, title: String) -> El {
         let dates: Vec<_> = state.days().iter().map(|d| d.date).collect();
+        let numbers = Numbers::of(kit);
         let mut surface = PlotSurface::new(format!("{}/surface", state.key), title, state.plot())
             // No element has this key, so the wheel scrolls the page around the chart.
             .wheel_within(format!("{}/no-wheel", state.key))
             .marks(drawn(state, &kit.ext::<Design>()))
-            .x_tick_format(move |value, _, _| {
+            .x_tick_format(move |value, _, _, before| {
                 // A tick at the left edge of a day names it.
-                let whole = value >= 0.0 && value.fract() == 0.0;
-                let date = whole.then(|| dates.get(value as usize)).flatten();
-                date.map_or_else(String::new, ToString::to_string)
+                let date = |value: f64| {
+                    let whole = value >= 0.0 && value.fract() == 0.0;
+                    whole.then(|| dates.get(value as usize).copied()).flatten()
+                };
+                let before = before.and_then(date);
+                date(value).map_or_else(String::new, |d| numbers.next_day(d, before))
             });
         if live {
             let link = self.link.clone();
@@ -367,7 +377,7 @@ impl<S: 'static> FlowChart<S> {
     }
 
     fn table(&self, state: &FlowState, kit: &Kit, title: String) -> El {
-        let messages = kit.ext::<Messages>();
+        let messages = Texts::<Messages>::of(kit);
         let columns = [
             &messages.delivery_date,
             &messages.delivery_waiting,
@@ -386,8 +396,9 @@ impl<S: 'static> FlowChart<S> {
             move |s: &S, at| {
                 let state = get(s);
                 let cells = state.days().get(at).map_or_else(Vec::new, |d| {
-                    let numbers = [d.waiting, d.progress, d.done, d.total()].map(computed_text);
-                    let cells = std::iter::once(d.date.to_string()).chain(numbers);
+                    let numbers = [d.waiting, d.progress, d.done, d.total()]
+                        .map(|v| messages.numbers.computed(v));
+                    let cells = std::iter::once(messages.numbers.day(d.date)).chain(numbers);
                     cells.map(|t| (t.clone(), t)).collect()
                 });
                 data_row(&of, &state.key, at, row, cells)
@@ -397,7 +408,7 @@ impl<S: 'static> FlowChart<S> {
 }
 
 /// The three bands from the top, as they are stacked.
-fn legend(state: &FlowState, kit: &Kit, messages: &Messages) -> El {
+fn legend(state: &FlowState, kit: &Kit, messages: &Texts<Messages>) -> El {
     let layout = measures(kit);
     let names = [
         &messages.delivery_edge_done,
@@ -447,7 +458,7 @@ fn legend(state: &FlowState, kit: &Kit, messages: &Messages) -> El {
 }
 
 /// What is at the pointer, or else at the current day.
-fn readout(state: &FlowState, kit: &Kit, messages: &Messages) -> Option<El> {
+fn readout(state: &FlowState, kit: &Kit, messages: &Texts<Messages>) -> Option<El> {
     let (width, height) = state.plot().scene().size();
     let (at, point) = match state.pointer {
         Some(point) => (state.day_under(point)?, point),
@@ -464,14 +475,14 @@ fn readout(state: &FlowState, kit: &Kit, messages: &Messages) -> Option<El> {
         (&messages.delivery_done, day.done),
     ];
     let lines = lines.map(|(name, value)| {
-        let value = computed_text(value);
+        let value = messages.numbers.computed(value);
         let line = fill(
             &messages.chart_value,
             &[("series", name), ("value", &value)],
         );
         (None, line)
     });
-    let title = day.date.to_string();
+    let title = messages.numbers.day(day.date);
     Some(card(kit, &state.key, title, lines.to_vec(), |size| {
         beside(state.plot_box, width, kit, point, size)
     }))

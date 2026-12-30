@@ -5,6 +5,8 @@ use crate::view::messages::ChartMessages;
 german_texts! {
     ChartMessages {
         percent: "{value}\u{a0}%",
+        reference: "{label} bei {value}.",
+        reference_range: "{label} von {from} bis {to}.",
         share_axis: "{title} (Anteil)",
         with_share: "{value} ({share})",
         total: "Summe: {value}",

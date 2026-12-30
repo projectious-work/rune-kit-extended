@@ -10,7 +10,7 @@ use crate::model::chart::{
     ParetoFigures, Reading, StatData, WaterfallFigures, WaterfallKind,
 };
 use crate::view::messages::{Messages, fill};
-use crate::view::render::{computed_text, number_text};
+use crate::view::render::Numbers;
 
 /// The most items that a summary names one by one.
 const LISTED: usize = 12;
@@ -21,6 +21,8 @@ const OUTLIERS: usize = 8;
 #[derive(Clone, Default)]
 pub(super) struct Formats {
     pub(super) value: Option<Rc<dyn Fn(f64) -> String>>,
+    /// How the library writes numbers.
+    pub(super) numbers: Numbers,
 }
 
 /// The writer of the texts of one chart.
@@ -33,7 +35,7 @@ impl Words<'_> {
     pub(super) fn value(&self, value: f64) -> String {
         match &self.formats.value {
             Some(format) => format(value),
-            None => number_text(value),
+            None => self.formats.numbers.number(value),
         }
     }
 
@@ -41,7 +43,7 @@ impl Words<'_> {
     fn computed(&self, value: f64) -> String {
         match &self.formats.value {
             Some(format) => format(value),
-            None => computed_text(value),
+            None => self.formats.numbers.computed(value),
         }
     }
 
@@ -55,7 +57,8 @@ impl Words<'_> {
 
     /// A share from 0 to 1 in percent with at most one decimal.
     pub(super) fn percent(&self, share: f64) -> String {
-        let value = computed_text((share * 1000.0).round() / 10.0);
+        let numbers = &self.formats.numbers;
+        let value = numbers.computed((share * 1000.0).round() / 10.0);
         fill(&self.messages.stat_percent, &[("value", &value)])
     }
 
@@ -242,7 +245,7 @@ impl Words<'_> {
         match state.figures() {
             Figures::Histogram(h) => vec![
                 self.bin(state, h.edges[at], h.edges[at + 1]),
-                h.counts[at].to_string(),
+                self.formats.numbers.count(h.counts[at]),
             ],
             Figures::Boxes(groups) => self.box_cells(&groups[at]),
             Figures::Heatmap(h) => {
@@ -343,7 +346,7 @@ impl Words<'_> {
             out.push(fill(
                 &m.stat_histogram_summary,
                 &[
-                    ("count", &count.to_string()),
+                    ("count", &self.formats.numbers.count(count)),
                     ("bins", &h.counts.len().to_string()),
                     ("rule", &self.rule(binning, &h.edges)),
                 ],
@@ -361,7 +364,7 @@ impl Words<'_> {
                 &m.stat_largest_bin,
                 &[
                     ("bin", &self.bin(state, h.edges[i], h.edges[i + 1])),
-                    ("count", &h.counts[i].to_string()),
+                    ("count", &self.formats.numbers.count(h.counts[i])),
                 ],
             ));
         }

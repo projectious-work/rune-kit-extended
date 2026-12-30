@@ -771,3 +771,27 @@ fn sta065_the_chosen_item_is_framed_and_named() {
     settle(&mut rt);
     assert_eq!(summary(&rt), plain);
 }
+
+#[test]
+fn sta066_all_items_in_view_carry_their_value_or_none_does() {
+    for (spec, items) in [
+        (pareto as fn() -> StatSpec, 4),
+        (histogram, 0),
+        (waterfall, 0),
+    ] {
+        let mut found = Vec::new();
+        for width in [760.0, 420.0, 260.0, 150.0] {
+            let mut app = app_of(spec());
+            app.size[0] = width;
+            let rt = run(app);
+            let count = texts(&rt, "chart%2Fvalue%2F").len();
+            found.push(count);
+        }
+        assert!(found[0] >= items.max(3), "{found:?}");
+        assert_eq!(found[3], 0, "too narrow for all: {found:?}");
+        assert!(
+            found.iter().all(|n| *n == 0 || *n == found[0]),
+            "all or none: {found:?}"
+        );
+    }
+}

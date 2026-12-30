@@ -7,7 +7,7 @@ use rune::{El, Key, KeyEvent, LiveRegion, Tx, col, el};
 use rune_kit::Kit;
 
 use super::chart::{TITLE, TOOLBAR};
-use super::head::{Tool, bar, head, tool};
+use super::head::{Bar, Tool, head, tool};
 use super::parts::{Line, card};
 use super::table::{data_row, frame, header_row};
 use crate::model::base::Loadable;
@@ -286,10 +286,10 @@ impl<S: 'static, T: Whole> WholeView<S, T> {
                 Some(frame.table_shown),
                 press,
             );
-            bar(kit, &key, vec![table])
+            Bar::new(vec![table])
         });
         let title = (self.title && room(TITLE)).then_some(frame.title.as_str());
-        let mut children: Vec<El> = head(kit, &key, title, buttons).into_iter().collect();
+        let mut children: Vec<El> = head(kit, &key, width, title, buttons);
         if !frame.table_shown && room(TOOLBAR) {
             children.extend(state.above(kit));
         }

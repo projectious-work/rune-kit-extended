@@ -60,7 +60,7 @@ mod special;
 mod surface;
 #[cfg(feature = "charts-core")]
 mod whole;
-#[cfg(any(feature = "planning", feature = "print"))]
+#[cfg(any(feature = "charts-core", feature = "planning", feature = "print"))]
 mod words;
 
 #[cfg(test)]
@@ -83,11 +83,7 @@ pub(crate) use input::PinchSteps;
 #[cfg(any(feature = "charts-network", feature = "charts-special"))]
 pub(crate) use input::pointed;
 #[cfg(feature = "charts-core")]
-pub(crate) use labels::default_text as tick_label;
-#[cfg(feature = "charts-statistical")]
-pub(crate) use labels::tick_text;
-#[cfg(feature = "charts-core")]
-pub(crate) use labels::{computed_text, instant_text, number_text};
+pub(crate) use labels::Numbers;
 #[cfg(feature = "maps")]
 pub(crate) use map::{MapAreas, MapMark, map_drawing, map_input};
 #[cfg(feature = "charts-network")]
@@ -108,7 +104,7 @@ pub use surface::{LabelPlace, PlotSurface};
 pub(crate) use whole::fills;
 #[cfg(feature = "charts-core")]
 pub(crate) use whole::{fits, listening};
-#[cfg(any(feature = "planning", feature = "print"))]
+#[cfg(any(feature = "charts-core", feature = "planning", feature = "print"))]
 pub(crate) use words::text_width;
 
 /// The element, which draws nothing of its children outside itself, with corners of `radius`.

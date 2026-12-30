@@ -117,6 +117,8 @@ pub struct ChartState {
     pub(super) pointer: Option<[f32; 2]>,
     /// The size of the chart and of the box of its plot, as last laid out.
     pub(super) size: [f32; 2],
+    /// Whether the tools that have no room beside the title are shown.
+    pub(super) tools: bool,
     pub(super) plot_box: [f32; 2],
     scale: f32,
     /// The size of the plot as last told by the surface.
@@ -179,6 +181,7 @@ impl ChartState {
             selecting: false,
             pointer: None,
             size: [0.0, 0.0],
+            tools: false,
             plot_box: [0.0, 0.0],
             scale: 1.0,
             plot_size: [0.0, 0.0],

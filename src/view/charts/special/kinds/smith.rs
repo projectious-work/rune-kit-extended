@@ -8,7 +8,7 @@ use crate::view::charts::special::sheet::{Area, Paint, Sheet, Voice, arc, outwar
 use crate::view::charts::special::state::SpecialItem;
 use crate::view::charts::special::words::{Left, Words};
 use crate::view::messages::fill;
-use crate::view::render::{computed_text, number_text};
+use crate::view::render::Numbers;
 
 /// The circles of the grid, in references.
 const CIRCLES: [f64; 5] = [0.2, 0.5, 1.0, 2.0, 5.0];
@@ -51,7 +51,7 @@ impl Smith {
         line
     }
 
-    fn web(&self, disc: &Disc, sheet: &mut Sheet<'_>) {
+    fn web(&self, disc: &Disc, numbers: &Numbers, sheet: &mut Sheet<'_>) {
         let gaps = sheet.gaps;
         let rim = arc(disc.center, disc.radius, [0.0, 1.0]);
         sheet.line(
@@ -70,7 +70,7 @@ impl Smith {
         sheet.line(rim, gaps.line, Paint::Axis);
         for value in CIRCLES {
             let place = disc.at([(value - 1.0) / (value + 1.0), 0.0]);
-            let said = number_text(value);
+            let said = numbers.number(value);
             // Below the line, so that no curve hides behind it.
             let place = [place[0] + gaps.hairline, place[1]];
             sheet.say(&said, Voice::Quiet, place, [0.0, 0.0]);
@@ -118,7 +118,7 @@ impl Kind for Smith {
             center: [wide / 2.0, high / 2.0],
             radius,
         };
-        self.web(&disc, sheet);
+        self.web(&disc, &look.words.texts.numbers, sheet);
         let runs = self.runs();
         for (s, series) in self
             .series()
@@ -169,7 +169,10 @@ impl Kind for Smith {
         let [r, x] = point.impedance;
         let impedance = if r.is_finite() && x.is_finite() {
             let text = if x < 0.0 { &t.capacitive } else { &t.inductive };
-            let (r, x) = (number_text(r), number_text(x.abs()));
+            let (r, x) = (
+                words.texts.numbers.number(r),
+                words.texts.numbers.number(x.abs()),
+            );
             fill(text, &[("resistance", &r), ("reactance", &x)])
         } else {
             t.not_finite.clone()
@@ -178,13 +181,22 @@ impl Kind for Smith {
         let said = reflection.map_or_else(
             || t.missing.clone(),
             |[re, im]| {
-                let size = computed_text((re.hypot(im) * 1e4).round() / 1e4);
-                let angle = computed_text((im.atan2(re).to_degrees() * 10.0).round() / 10.0);
+                let size = words
+                    .texts
+                    .numbers
+                    .computed((re.hypot(im) * 1e4).round() / 1e4);
+                let angle = words
+                    .texts
+                    .numbers
+                    .computed((im.atan2(re).to_degrees() * 10.0).round() / 10.0);
                 fill(&t.reflection_at, &[("size", &size), ("angle", &angle)])
             },
         );
         let wave = match reflection.map(Smith::standing_wave) {
-            Some(Some(ratio)) => computed_text((ratio * 100.0).round() / 100.0),
+            Some(Some(ratio)) => words
+                .texts
+                .numbers
+                .computed((ratio * 100.0).round() / 100.0),
             Some(None) => t.infinite.clone(),
             None => t.missing.clone(),
         };
@@ -217,7 +229,7 @@ impl Kind for Smith {
             &[
                 ("series", &self.series().len().to_string()),
                 ("count", &self.count().to_string()),
-                ("reference", &number_text(self.reference())),
+                ("reference", &words.texts.numbers.number(self.reference())),
             ],
         )
     }

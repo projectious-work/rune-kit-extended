@@ -62,7 +62,11 @@ impl Kind for Marimekko {
         let full = sheet.size[1];
         sheet.above = gaps.text + gaps.hairline;
         sheet.size[1] = full - below;
-        let axes = sheet.axes((None, Axis::Linear, &percent), (whole, &percent), 0.0);
+        let axes = sheet.axes(
+            (None, Axis::Linear, &|v, _, _| percent(v)),
+            (whole, &percent),
+            0.0,
+        );
         sheet.size[1] = full;
         let [left, top, wide, high] = axes.rect;
         let y = |share: f64| top + high * (1.0 - share as f32);

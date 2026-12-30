@@ -1,10 +1,13 @@
 //! The parts of a chart around and above its plot: toolbar, legend, tooltip, the labels of the
 //! reference marks and the markers (`CHT-020`, `CHT-030`, `CHT-042`).
 
-use rune::{El, Tx, TxHandler, col, el, row, text};
-use rune_kit::{Button, ButtonVariant, ControlSize, Kit};
+use std::rc::Rc;
 
-use super::head::{Tool, bar, tool};
+use rune::{Color, El, Tx, TxHandler, col, el, row, text};
+use rune_kit::{Button, ButtonMetrics, ButtonSkin, ButtonVariant, ControlSize, Kit};
+
+use super::free::free;
+use super::head::{Bar, Tool, tool};
 use super::link::{Link, ZOOM};
 use super::notes::{NoteMode, line as note_line};
 use super::state::ChartState;
@@ -14,7 +17,7 @@ use crate::model::plot::{
     Along, MarkerShape, PaintRole, Primitive, Scale, StrokePattern, series_look,
 };
 use crate::view::messages::{ChartMessages, Messages, fill};
-use crate::view::render::{clipped, measure, swatch};
+use crate::view::render::{clipped, measure, swatch, text_width};
 use crate::view::tokens::{Design, caption, measures};
 
 /// The size of the sign on a bar, and how far its middle stands from the end of the bar.
@@ -386,9 +389,13 @@ pub(in crate::view) fn beside(
     [along, down]
 }
 
-/// The labels of the reference marks that are in view (`CHT-021`): of a y value above its line
-/// or inside its band at the right, of an x value at the bottom beside it. A plot too small for
-/// them to stay apart shows none.
+/// So many places along a reference mark are tried for its label.
+const TRIED: usize = 7;
+
+/// The labels of the reference marks that are in view (`CHT-021`): beside a line or inside a band,
+/// at the right for a y value and at the bottom for an x value, or else at the next place along the
+/// mark where the label covers neither data nor another label. One without such a place is left
+/// out, as are all in a plot too small for them; the description of the chart names them.
 pub(super) fn notes(state: &ChartState, kit: &Kit) -> Vec<El> {
     let plot = state.plot();
     let (width, height) = plot.scene().size();
@@ -406,65 +413,71 @@ pub(super) fn notes(state: &ChartState, kit: &Kit) -> Vec<El> {
     } else {
         0.0
     };
-    let notes = spec.references().iter().filter_map(|r| {
-        let wide = measure(kit, &r.label).0;
-        let across = spec.is_horizontal();
+    let across = spec.is_horizontal();
+    let [x_axis, y_axis] = spec.plot_axes();
+    let mut taken = Vec::new();
+    let mut out = Vec::new();
+    for r in spec.references() {
+        let wide = measure(kit, &r.label).0.ceil() + 2.0 * space.hairline;
+        let shift = if r.along == Along::X { shift } else { 0.0 };
         // Along which axis of the plot its values run.
         let upright = (r.along == Along::X) != across;
-        let shift = if r.along == Along::X { shift } else { 0.0 };
-        let [x_axis, y_axis] = spec.plot_axes();
-        let at = match upright {
-            false => {
-                let scale = Scale::new(y_axis, view.y);
-                let place = |v: f64| {
-                    let down = scale.position(v + shift, height);
-                    if across { down } else { height - down }
-                };
-                let (a, b) = (place(r.to), place(r.from));
-                let (top, bottom) = (a.min(b), a.max(b));
-                // Above a line, inside a band.
-                let at = if r.from == r.to {
-                    top - line - layout.shape.line
-                } else {
-                    top + layout.shape.line
-                };
-                (bottom >= 0.0 && top <= height).then(|| {
-                    [
-                        offset + width - wide - space.control,
-                        at.clamp(0.0, height - line),
-                    ]
-                })
-            }
-            true => {
-                let scale = Scale::new(x_axis, view.x);
-                let from = scale.position(r.from + shift, width);
-                let to = scale.position(r.to + shift, width);
-                let seen = to >= 0.0 && from <= width;
-                // Right of its start, or left of it at the right edge.
-                let start = from.max(0.0) + space.control;
-                let start = if start + wide > width {
-                    start - wide - 2.0 * space.control
-                } else {
-                    start
-                };
-                seen.then_some([offset + start, height - line - space.hairline])
-            }
+        let (axis, window, length) = if upright {
+            (x_axis, view.x, width)
+        } else {
+            (y_axis, view.y, height)
         };
-        let [left, top] = at?;
+        let scale = Scale::new(axis, window);
+        let place = |v: f64| {
+            let at = scale.position(v + shift, length);
+            if upright || across { at } else { height - at }
+        };
+        let (a, b) = (place(r.from), place(r.to));
+        let (first, last) = (a.min(b), a.max(b));
+        if last < 0.0 || first > length {
+            continue;
+        }
+        // From one end of the mark to the other.
+        let share = |i: usize| 1.0 - i as f32 / (TRIED - 1) as f32;
+        let edge = layout.shape.line;
+        let places: Vec<[f32; 2]> = if upright {
+            let after = [last, first][usize::from(r.from != r.to)] + space.hairline;
+            let sides = [after, first - space.hairline - wide];
+            let sides = sides.map(|x| if x < 0.0 { space.hairline } else { x });
+            let down = |i| share(i) * (height - line - space.hairline);
+            let all = (0..TRIED).flat_map(|i| sides.map(|x| [x, down(i)]));
+            all.filter(|[x, _]| x + wide <= width).collect()
+        } else {
+            // Above a line and then below it; a band holds its label.
+            let sides = if r.from == r.to {
+                [first - line - edge, last + edge]
+            } else {
+                [first.max(0.0) + edge, last.min(height) - line - edge]
+            };
+            let along = |i| share(i) * (width - wide - space.hairline).max(0.0);
+            let all = (0..TRIED).flat_map(|i| sides.map(|y| [along(i), y]));
+            all.filter(|[_, y]| (0.0..=height - line).contains(y))
+                .collect()
+        };
+        let drawn = plot.scene().primitives();
+        let Some(rect) = free(places, [wide, line], drawn, &taken) else {
+            continue;
+        };
+        taken.push(rect);
         let label = text(r.label.clone())
             .key(format!("{}/note/{}", state.key, r.id))
             .font(caption(kit))
             .color(kit.c.text_muted)
             .single_line();
-        // On a surface of its own the text stays readable over bars and lines.
+        // On a surface of its own the text stays readable over grid lines and areas.
         let holder = row()
             .px(space.hairline)
             .fill(kit.c.bg_base)
             .radius(layout.shape.panel)
             .child(label);
-        Some(holder.absolute((left - space.hairline).max(0.0), ring + top))
-    });
-    notes.collect()
+        out.push(holder.absolute(offset + rect[0], ring + rect[1]));
+    }
+    out
 }
 
 /// A small button of the chart; without `live` it does nothing.
@@ -486,7 +499,12 @@ pub(super) fn button<S: 'static>(
 }
 
 /// The toolbar: zoom, all data, selecting and the table.
-pub(super) fn toolbar<S: 'static>(link: &Link<S>, state: &ChartState, kit: &Kit, live: bool) -> El {
+pub(super) fn toolbar<S: 'static>(
+    link: &Link<S>,
+    state: &ChartState,
+    kit: &Kit,
+    live: bool,
+) -> Bar {
     let (chart, table) = (state.key.as_str(), state.shows_table());
     let whole = state.spec().is_horizontal();
     let links = [(); 5].map(|()| link.clone());
@@ -534,17 +552,17 @@ pub(super) fn toolbar<S: 'static>(link: &Link<S>, state: &ChartState, kit: &Kit,
                 state.set_selecting(on);
             },
         ),
-        tool(
-            kit,
-            chart,
-            Tool::Table,
-            [live, false],
-            Some(table),
-            move |s: &mut S, tx| {
-                show.toggle_table(s, tx);
-            },
-        ),
     ];
+    let kept = tool(
+        kit,
+        chart,
+        Tool::Table,
+        [live, false],
+        Some(table),
+        move |s: &mut S, tx| {
+            show.toggle_table(s, tx);
+        },
+    );
     if link.notes == NoteMode::Edit {
         let begin = link.clone();
         let full = !state.takes_note();
@@ -561,10 +579,21 @@ pub(super) fn toolbar<S: 'static>(link: &Link<S>, state: &ChartState, kit: &Kit,
         // Nothing zooms or selects in a chart that is always shown whole.
         buttons.drain(..4);
     }
-    if state.is_live() {
-        buttons.push(follow_button(link, state, kit, live));
+    let get_mut = Rc::clone(&link.get_mut);
+    let bar = Bar::new(vec![kept]).folding(buttons, state.tools, live, move |s: &mut S| {
+        let state = get_mut(s);
+        state.tools = !state.tools;
+    });
+    if !state.is_live() {
+        return bar;
     }
-    bar(kit, chart, buttons)
+    let link = link.clone();
+    let press = move |s: &mut S, tx: &mut Tx| {
+        link.toggle_follow(s, tx);
+    };
+    let of = (chart, state.follows(), state.unseen());
+    let (follow, wide) = follow_button(kit, of, live, press);
+    bar.worded(follow, wide, kit)
 }
 
 /// What the toggle of a live chart reads (`LIV-013`).
@@ -576,42 +605,84 @@ pub(super) fn follow_label(messages: &Messages, follows: bool, unseen: usize) ->
     }
 }
 
-fn follow_button<S: 'static>(link: &Link<S>, state: &ChartState, kit: &Kit, live: bool) -> El {
-    let messages = kit.ext::<Messages>();
-    let follows = state.follows();
-    let label = follow_label(&messages, follows, state.unseen());
-    let link = link.clone();
-    let key = format!("{}/toolbar/follow", state.key);
-    let (button, key) = button(&label, key, live, move |s: &mut S, tx| {
-        link.toggle_follow(s, tx);
-    });
-    button.pressed(follows).build(kit).key(key)
+/// The toggle of the live chart `chart` that `follows` its end or not, with `unseen` new values
+/// beyond it, and how wide it is.
+pub(super) fn follow_button<S: 'static>(
+    kit: &Kit,
+    (chart, follows, unseen): (&str, bool, usize),
+    live: bool,
+    press: impl Fn(&mut S, &mut Tx) + 'static,
+) -> (El, f32) {
+    let label = follow_label(&kit.ext::<Messages>(), follows, unseen);
+    let (button, key) = button(&label, format!("{chart}/toolbar/follow"), live, press);
+    (
+        button.pressed(follows).build(kit).key(key),
+        button_width(kit, &label),
+    )
+}
+
+/// How wide a small button with these words is.
+pub(super) fn button_width(kit: &Kit, label: &str) -> f32 {
+    let own = kit.metrics.button;
+    let small = own.unwrap_or_else(|| ButtonMetrics::kit(kit)).small;
+    let words = text_width(label, kit.ty.small_medium);
+    (words.ceil() + 2.0 * small.padding_x).max(measures(kit).target)
+}
+
+/// The entry of a legend that shows and hides something: its sign and name without a ground, so
+/// that the data stay in front, and a line through the paler name when it is hidden.
+pub(super) fn entry<S: 'static>(
+    kit: &Kit,
+    key: String,
+    sign: El,
+    name: &str,
+    [shown, live]: [bool; 2],
+    press: impl Fn(&mut S, &mut Tx) + 'static,
+) -> El {
+    let (button, key) = button(name, key, live, press);
+    let ink = if shown {
+        kit.c.text_base
+    } else {
+        kit.c.text_muted
+    };
+    let words = name.to_owned();
+    button
+        .variant(ButtonVariant::Ghost)
+        .leading(sign)
+        .label_with(move |font, _| {
+            let long = words.len();
+            let name = text(words).font(font).color(ink).single_line();
+            if shown {
+                name
+            } else {
+                name.strike(0, long, None)
+            }
+        })
+        .pressed(shown)
+        .skin_with(|skin| ButtonSkin {
+            fill: Color::TRANSPARENT,
+            ..skin
+        })
+        .build(kit)
+        .key(key)
 }
 
 /// The legend: a toggle button for each series (`CHT-042`).
 pub(super) fn legend<S: 'static>(link: &Link<S>, state: &ChartState, kit: &Kit, live: bool) -> El {
     let messages = kit.ext::<Messages>();
     let signed = state.several_bars();
-    let entry = |(number, series): (usize, &Series)| {
+    let one = |(number, series): (usize, &Series)| {
         let shown = state.is_shown(&series.id);
         let link = link.clone();
         let id: Id = series.id.clone();
         let key = format!("{}/legend/{id}", state.key);
-        let (button, key) = button(&series.title, key, live, move |s: &mut S, tx| {
+        let sign = swatch(kit, SIGN, &sign(state.spec(), number, shown, signed));
+        let press = move |s: &mut S, tx: &mut Tx| {
             link.toggle_series(s, &id, tx);
-        });
-        button
-            .variant(ButtonVariant::Ghost)
-            .leading(swatch(
-                kit,
-                SIGN,
-                &sign(state.spec(), number, shown, signed),
-            ))
-            .pressed(shown)
-            .build(kit)
-            .key(key)
+        };
+        entry(kit, key, sign, &series.title, [shown, live], press)
     };
-    let entries = state.spec().all_series().iter().enumerate().map(entry);
+    let entries = state.spec().all_series().iter().enumerate().map(one);
     row()
         .key(format!("{}/legend", state.key))
         .role("group")
@@ -619,7 +690,8 @@ pub(super) fn legend<S: 'static>(link: &Link<S>, state: &ChartState, kit: &Kit, 
         .flex_wrap()
         // The chart clips at its edge; the borders and focus rings of the buttons need room.
         .padding(measures(kit).ring())
-        .gap(measures(kit).space.related)
+        // The entries hold room around their words already.
+        .gap(measures(kit).space.hairline)
         .children(entries.collect::<Vec<_>>())
 }
 

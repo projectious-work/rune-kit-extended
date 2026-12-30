@@ -1,12 +1,12 @@
 //! How the special charts write values.
 
+use crate::view::charts::texts::Texts;
 use crate::view::messages::{SpecialMessages, fill};
-use crate::view::render::{computed_text, number_text, tick_text};
 
 /// The writer of the texts of one chart.
 #[derive(Clone, Copy)]
 pub(super) struct Words<'a> {
-    pub(super) texts: &'a SpecialMessages,
+    pub(super) texts: &'a Texts<SpecialMessages>,
     pub(super) unit: &'a str,
 }
 
@@ -42,12 +42,12 @@ impl Words<'_> {
 
     /// A value of the host, with all its digits.
     pub(super) fn value(&self, value: f64) -> String {
-        self.with(number_text(value), self.unit)
+        self.with(self.texts.numbers.number(value), self.unit)
     }
 
     /// A value that the library computed.
     pub(super) fn computed(&self, value: f64) -> String {
-        self.with(computed_text(value), self.unit)
+        self.with(self.texts.numbers.computed(value), self.unit)
     }
 
     /// A value that the library computed only roughly, with four digits that count.
@@ -63,7 +63,7 @@ impl Words<'_> {
 
     /// A value of a tick.
     pub(super) fn tick(&self, value: f64) -> String {
-        self.with(tick_text(value), self.unit)
+        self.with(self.texts.numbers.tick(value), self.unit)
     }
 
     /// A value, or what is there instead.
@@ -75,13 +75,13 @@ impl Words<'_> {
         match value {
             None => self.texts.missing.clone(),
             Some(v) if !v.is_finite() => self.texts.not_finite.clone(),
-            Some(v) => self.with(number_text(v), unit),
+            Some(v) => self.with(self.texts.numbers.number(v), unit),
         }
     }
 
     /// A share from 0 to 1 in percent with at most one decimal.
     pub(super) fn percent(&self, share: f64) -> String {
-        let value = computed_text((share * 1000.0).round() / 10.0);
+        let value = self.texts.numbers.computed((share * 1000.0).round() / 10.0);
         fill(&self.texts.percent, &[("value", &value)])
     }
 

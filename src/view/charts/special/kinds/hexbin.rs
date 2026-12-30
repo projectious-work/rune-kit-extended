@@ -7,7 +7,6 @@ use crate::view::charts::special::sheet::{Area, Paint, Sheet};
 use crate::view::charts::special::state::SpecialItem;
 use crate::view::charts::special::words::{Left, Words};
 use crate::view::messages::fill;
-use crate::view::render::tick_text;
 
 /// The corners of a hexagon in its widths and in the distance of two rows.
 const CORNERS: [[f64; 2]; 6] = [
@@ -29,10 +28,14 @@ impl Kind for Hexbin {
         SpecialItem::Place { column, row }
     }
 
-    fn draw(&self, _: &Look<'_>, sheet: &mut Sheet<'_>) {
-        let write = |v: f64| tick_text(v);
+    fn draw(&self, look: &Look<'_>, sheet: &mut Sheet<'_>) {
+        let write = |v: f64| look.words.texts.numbers.tick(v);
         let [x, y] = self.scale();
-        let axes = sheet.axes((Some(x), Axis::Linear, &write), (Some(y), &write), 0.0);
+        let axes = sheet.axes(
+            (Some(x), Axis::Linear, &|v, _, _| write(v)),
+            (Some(y), &write),
+            0.0,
+        );
         let step = self.step();
         for (i, cell) in self.cells().iter().enumerate() {
             let corner = |c: [f64; 2]| {

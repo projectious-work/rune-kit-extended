@@ -14,10 +14,10 @@ use super::table::table;
 use super::text::{Formats, Words, with};
 use crate::model::base::Loadable;
 use crate::model::plot::PlotInput;
-use crate::view::charts::shared::{Tool, bar, beside, card, head, tool};
+use crate::view::charts::shared::{Bar, Tool, beside, card, head, tool};
 use crate::view::messages::{MapMessages, fill};
 use crate::view::patterns::loadable;
-use crate::view::render::{clipped, map_input};
+use crate::view::render::{Numbers, clipped, map_input};
 use crate::view::tokens::{MapTokens, caption, measures};
 
 /// The least height at which a map shows its toolbar and its legend.
@@ -153,6 +153,7 @@ impl<S: 'static> MapView<S> {
     }
 
     fn element(mut self, state: &MapState, kit: &Kit, live: bool) -> El {
+        self.link.formats.numbers = Numbers::of(kit);
         self.link.row = measures(kit).size.row;
         self.link.circle = circle(kit);
         self.link.messages = Rc::new(kit.ext::<MapMessages>().into_owned());
@@ -181,7 +182,7 @@ impl<S: 'static> MapView<S> {
         with(state, &self.link.formats, kit, |words| {
             let title = self.title.then(|| state.spec().title());
             let tools = (self.toolbar && room(TOOLBAR)).then(|| self.toolbox(state, kit, live));
-            let mut children: Vec<El> = head(kit, &key, title, tools).into_iter().collect();
+            let mut children: Vec<El> = head(kit, &key, state.size[0], title, tools);
             children.push(self.plot_box(state, words, kit, live));
             if !state.shows_table() && room(LEGEND) {
                 children.extend(self.legend.then(|| legend(state, words, kit)).flatten());
@@ -191,7 +192,7 @@ impl<S: 'static> MapView<S> {
         })
     }
 
-    fn toolbox(&self, state: &MapState, kit: &Kit, live: bool) -> El {
+    fn toolbox(&self, state: &MapState, kit: &Kit, live: bool) -> Bar {
         let key = state.key.as_str();
         let table = state.shows_table();
         let button = |which, disabled, pressed, act: fn(&Link<S>, &mut S, &mut Tx)| {
@@ -208,7 +209,7 @@ impl<S: 'static> MapView<S> {
             )
         };
         let zoom = state.frame.camera.zoom;
-        let buttons = vec![
+        let mut buttons = vec![
             button(
                 Tool::ZoomIn,
                 table || zoom >= state.frame.most(),
@@ -232,7 +233,12 @@ impl<S: 'static> MapView<S> {
                 l.toggle_table(s, tx)
             }),
         ];
-        bar(kit, key, buttons)
+        let kept = buttons.split_off(3);
+        let get_mut = self.link.get_mut;
+        Bar::new(kept).folding(buttons, state.tools, live, move |s: &mut S| {
+            let state = get_mut(s);
+            state.tools = !state.tools;
+        })
     }
 
     /// The one tab stop of the map: the map with what lies on it, or the table.

@@ -6,7 +6,7 @@ use rune_kit::Kit;
 
 use super::state::{MapState, Target};
 use crate::view::messages::{MapMessages, fill};
-use crate::view::render::computed_text;
+use crate::view::render::Numbers;
 
 type Format = Rc<dyn Fn(f64) -> String>;
 
@@ -16,10 +16,12 @@ pub(super) struct Formats {
     pub(super) value: Option<Format>,
     pub(super) place: Option<Format>,
     pub(super) link: Option<Format>,
+    /// How the library writes numbers.
+    pub(super) numbers: Numbers,
 }
 
-fn written(format: Option<&Format>, value: f64) -> String {
-    format.map_or_else(|| computed_text(value), |f| f(value))
+fn written(numbers: &Numbers, format: Option<&Format>, value: f64) -> String {
+    format.map_or_else(|| numbers.computed(value), |f| f(value))
 }
 
 /// The texts of one map.
@@ -46,11 +48,11 @@ impl Words<'_> {
     }
 
     pub(super) fn value(&self, value: f64) -> String {
-        written(self.formats.value.as_ref(), value)
+        written(&self.formats.numbers, self.formats.value.as_ref(), value)
     }
 
     pub(super) fn place_value(&self, value: f64) -> String {
-        written(self.formats.place.as_ref(), value)
+        written(&self.formats.numbers, self.formats.place.as_ref(), value)
     }
 
     pub(super) fn name(&self, target: Target) -> String {
@@ -73,7 +75,7 @@ impl Words<'_> {
             Target::Place(at) => spec.places[at].value.map(|v| self.place_value(v)),
             Target::Link(at) => {
                 let value = spec.links[at].value;
-                value.map(|v| written(self.formats.link.as_ref(), v))
+                value.map(|v| written(&self.formats.numbers, self.formats.link.as_ref(), v))
             }
         }
     }

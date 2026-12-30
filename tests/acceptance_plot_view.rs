@@ -650,8 +650,8 @@ fn rtr046_linear_labels_have_the_decimals_of_the_step() {
     let rt = show((-1e5, 9e5), (0.5, 10.5));
     assert_eq!(
         texts(&rt, 'x'),
-        ["0", "200000", "400000", "600000", "800000"],
-        "no grouping"
+        ["0", "200,000", "400,000", "600,000", "800,000"],
+        "groups from five digits on (PLE-008)"
     );
 }
 
@@ -664,8 +664,27 @@ fn rtr046_time_labels_depend_on_the_step() {
     let rt = show(T0 - DAY / 2, T0 + 7 * DAY / 2);
     assert_eq!(
         texts(&rt, 'x'),
-        ["2026-03-01", "2026-03-02", "2026-03-03", "2026-03-04"]
+        ["1 Mar 2026", "2 Mar", "3 Mar", "4 Mar"],
+        "the year once (PLE-007)"
     );
+    // The year comes back where it changes, also at the start of months.
+    let rt = show(T0 - 62 * DAY, T0 - 57 * DAY);
+    assert_eq!(
+        texts(&rt, 'x'),
+        [
+            "29 Dec 2025",
+            "30 Dec",
+            "31 Dec",
+            "1 Jan 2026",
+            "2 Jan",
+            "3 Jan"
+        ]
+    );
+    let rt = show(T0 - 130 * DAY, T0 + 40 * DAY);
+    let found = texts(&rt, 'x');
+    assert_eq!(found[0], "Nov 2025", "{found:?}");
+    assert!(found.contains(&"Jan 2026".to_owned()), "{found:?}");
+    assert!(found.contains(&"Mar".to_owned()), "{found:?}");
     let noon = T0 + 12 * HOUR;
     let rt = show(noon + HOUR / 4, noon + HOUR / 4 + 5 * HOUR / 2);
     assert_eq!(

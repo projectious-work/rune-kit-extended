@@ -7,11 +7,32 @@ use super::types::{Axis, Window};
 pub(super) const MOST_TICKS: u32 = 100_000;
 
 const DAY_MS: f64 = 86_400_000.0;
+/// Days beyond this count as this far away, so that no month overflows.
+const FARTHEST_DAY: i64 = 1 << 52;
 
-/// The tick steps of a time axis below ten days, in seconds.
-const TIME_STEPS_S: [f64; 20] = [
-    1.0, 2.0, 5.0, 10.0, 15.0, 30.0, 60.0, 120.0, 300.0, 600.0, 900.0, 1800.0, 3600.0, 7200.0,
-    10800.0, 21600.0, 43200.0, 86400.0, 172_800.0, 604_800.0,
+/// The tick steps of a time axis below a month, in seconds.
+const TIME_STEPS_S: [f64; 21] = [
+    1.0,
+    2.0,
+    5.0,
+    10.0,
+    15.0,
+    30.0,
+    60.0,
+    120.0,
+    300.0,
+    600.0,
+    900.0,
+    1800.0,
+    3600.0,
+    7200.0,
+    10800.0,
+    21600.0,
+    43200.0,
+    86400.0,
+    172_800.0,
+    604_800.0,
+    1_209_600.0,
 ];
 
 /// Tick values in ascending order and the distance between them.
@@ -128,7 +149,10 @@ impl Scale {
         let raw = self.window.width() / f64::from(target);
         match self.axis {
             Axis::Linear => self.multiples(linear_step(raw)),
-            Axis::Time => self.multiples(time_step(raw)),
+            Axis::Time => match short_step(raw) {
+                Some(step) => self.multiples(step),
+                None => self.months(month_step(raw)),
+            },
             Axis::Band => self.bands(),
             Axis::Log => self.log_ticks(target),
         }
@@ -205,6 +229,24 @@ impl Scale {
         Ticks { values, step }
     }
 
+    /// The first moment of every `each`-th month from January on. The step is that of months of 30
+    /// and years of 365 days.
+    fn months(&self, each: i64) -> Ticks {
+        let step = if each % 12 == 0 {
+            (each / 12) as f64 * 365.0 * DAY_MS
+        } else {
+            each as f64 * 30.0 * DAY_MS
+        };
+        let month = |value: f64| month_of((value / DAY_MS).floor() as i64);
+        let (from, to) = (month(self.window.start()), month(self.window.end()));
+        let values = (from.div_euclid(each)..=to.div_euclid(each))
+            .take(MOST_TICKS as usize)
+            .map(|i| start_of(i * each) as f64 * DAY_MS)
+            .filter(|&value| self.window.contains(value))
+            .collect();
+        Ticks { values, step }
+    }
+
     fn bands(&self) -> Ticks {
         let first = self.window.start().floor().max(0.0);
         let values = (0..MOST_TICKS)
@@ -227,21 +269,39 @@ fn linear_step(raw: f64) -> f64 {
         .unwrap_or(10.0 * p)
 }
 
-/// The step of a time axis in milliseconds: from the list, or else 1, 2 or 5 times a power of
-/// ten days.
-fn time_step(raw: f64) -> f64 {
-    if let Some(step) = TIME_STEPS_S.iter().map(|s| s * 1000.0).find(|&s| s >= raw) {
-        return step;
+/// The step of a time axis in milliseconds, if it is shorter than a month.
+fn short_step(raw: f64) -> Option<f64> {
+    TIME_STEPS_S.iter().map(|s| s * 1000.0).find(|&s| s >= raw)
+}
+
+/// The step of a time axis in months: 1, 2, 3 or 6, or else 1, 2 or 5 times a power of ten years.
+fn month_step(raw: f64) -> i64 {
+    let days = raw / DAY_MS;
+    if let Some(months) = [1, 2, 3, 6].into_iter().find(|&m| m as f64 * 30.5 >= days) {
+        return months;
     }
-    let mut p = 10.0;
-    loop {
-        for c in [1.0, 2.0, 5.0] {
-            let step = c * p * DAY_MS;
-            // An infinite step ends the search for a width beyond all of them.
-            if step >= raw || !step.is_finite() {
-                return step;
-            }
-        }
-        p *= 10.0;
-    }
+    // A window wider than this has no place for its ticks in the calendar anyway.
+    let years = linear_step((days / 366.0).clamp(1.0, 1e12));
+    years.max(1.0) as i64 * 12
+}
+
+/// The month in which a day lies, counted from January of the year 0; both count from 1970 as day
+/// zero, in the calendar of today.
+fn month_of(day: i64) -> i64 {
+    // Years begin in March here, so that the leap day is their last one.
+    let day = day.clamp(-FARTHEST_DAY, FARTHEST_DAY) + 719_468;
+    let (era, of_era) = (day.div_euclid(146_097), day.rem_euclid(146_097));
+    let year = (of_era - of_era / 1_460 + of_era / 36_524 - of_era / 146_096) / 365;
+    let of_year = of_era - (365 * year + year / 4 - year / 100);
+    let month = (5 * of_year + 2) / 153;
+    (era * 400 + year) * 12 + month + 2
+}
+
+/// The day at which a month begins, counted as in [`month_of`].
+fn start_of(month: i64) -> i64 {
+    let from_march = month - 2;
+    let (year, month) = (from_march.div_euclid(12), from_march.rem_euclid(12));
+    let (era, of_era) = (year.div_euclid(400), year.rem_euclid(400));
+    let of_year = (153 * month + 2) / 5;
+    era * 146_097 + of_era * 365 + of_era / 4 - of_era / 100 + of_year - 719_468
 }

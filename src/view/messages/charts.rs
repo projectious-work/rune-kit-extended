@@ -28,6 +28,10 @@ macro_rules! texts {
 texts! {
     /// A number of percent, at ticks and values.
     percent: "{value} %",
+    /// A line at a value that the host marks, in the summary.
+    reference: "{label} at {value}.",
+    /// A marked range of values, in the summary.
+    reference_range: "{label} from {from} to {to}.",
     /// The title of the axis of a chart that shows shares.
     share_axis: "{title} (share)",
     /// A value with its share of the whole.

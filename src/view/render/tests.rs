@@ -7,7 +7,7 @@ use std::sync::Arc;
 use rune::{Cx, El, Env, Key, KeyEvent, Runtime, Shape, WheelEvent, canvas, col, memo};
 use rune_kit::Kit;
 
-use super::labels::{Edge, Label, default_text, place};
+use super::labels::{Edge, Label, Numbers, place};
 use super::paint::Paints;
 use super::{LabelPlace, PlotSurface};
 use crate::model::base::Id;
@@ -334,24 +334,35 @@ fn tick_format_replaces_the_default_labels() {
 fn default_texts() {
     let day = 86_400_000.0;
     let march = 1_772_323_200_000.0;
-    let text = |v, step| default_text(v, step, Axis::Time);
-    assert_eq!(text(march, day), "2026-03-01");
+    let numbers = Numbers::of(&Kit::neutral(false));
+    let text = |v, step| numbers.axis(v, step, Axis::Time, None);
+    assert_eq!(text(march, day), "1 Mar 2026");
+    // The year stands at the first label and where it changes.
+    let after = |before, v, step| numbers.axis(v, step, Axis::Time, Some(before));
+    let april = march + 31.0 * day;
+    assert_eq!(after(march, april, day), "1 Apr");
+    assert_eq!(after(march - 60.0 * day, march, day), "1 Mar 2026");
+    assert_eq!(text(march, 30.0 * day), "Mar 2026");
+    assert_eq!(after(march, april, 30.0 * day), "Apr");
+    assert_eq!(text(march, 365.0 * day), "2026");
     assert_eq!(text(march + 45_000_000.0, 1_800_000.0), "12:30");
     assert_eq!(text(march + 45_005_000.0, 5000.0), "12:30:05");
     assert_eq!(text(-1000.0, 1000.0), "23:59:59");
     assert_eq!(text(1e18, day), "");
     assert_eq!(text(-70_000_000_000_000.0, day), "");
+    let default_text = |v, step, axis| numbers.axis(v, step, axis, None);
     assert_eq!(default_text(30.0, 10.0, Axis::Linear), "30");
     assert_eq!(default_text(0.5, 0.5, Axis::Linear), "0.5");
     assert_eq!(default_text(0.02, 0.02, Axis::Linear), "0.02");
     assert_eq!(default_text(1500.0, 500.0, Axis::Linear), "1500");
     assert_eq!(default_text(3.5, 1.0, Axis::Band), "3");
+    assert_eq!(default_text(300_000.0, 100_000.0, Axis::Linear), "300,000");
 }
 
 #[test]
 fn overlapping_and_empty_labels_are_left_out() {
     let ticks = |positions: &'static [f32]| positions.iter().map(|&p| (p, f64::from(p)));
-    let text = |_: f64| "label".to_string();
+    let text = |_: f64, _: Option<f64>| "label".to_string();
     let measure = |_: &str| (30.0, 10.0);
     let kept = |labels: Vec<Label>| labels.into_iter().map(|l| l.tick).collect::<Vec<_>>();
     let bottom = Edge::Bottom { height: 100.0 };
@@ -375,7 +386,7 @@ fn overlapping_and_empty_labels_are_left_out() {
     );
     assert_eq!(y[1].at, [0.0, 81.0]);
     assert_eq!(kept(y), [0, 2, 3]);
-    let odd = |v: f64| if v > 0.0 { "a".into() } else { String::new() };
+    let odd = |v: f64, _: Option<f64>| if v > 0.0 { "a".into() } else { String::new() };
     assert_eq!(
         kept(place(
             ticks(&[0.0, 1.0]),
@@ -395,7 +406,7 @@ fn skipping_keeps_the_same_labels() {
         for direction in [1.0_f32, -1.0] {
             let positions = (0..300).map(|i| direction * spacing * i as f32);
             let width = |s: &str| (s.len() as f32 * 7.0, 11.0);
-            let text = |v: f64| "x".repeat(1 + v as usize % 5);
+            let text = |v: f64, _: Option<f64>| "x".repeat(1 + v as usize % 5);
             for left in [false, true] {
                 let (edge, length): (_, fn(usize) -> f32) = if left {
                     (Edge::Left { line: 11.0 }, |_| 11.0)
@@ -461,10 +472,11 @@ fn label_work_is_limited_by_the_pixels() {
 #[cfg(feature = "charts-core")]
 #[test]
 fn cht008_reported_numbers_keep_their_digits() {
-    let text = crate::view::render::number_text;
-    assert_eq!(text(1_234_567_890_123.0), "1234567890123");
-    assert_eq!(text(-9_007_199_254_740_992.0), "-9007199254740992");
-    assert_eq!(text(1_234_567.890_123_4), "1234567.8901234");
+    let numbers = Numbers::of(&Kit::neutral(false));
+    let text = |v| numbers.number(v);
+    assert_eq!(text(1_234_567_890_123.0), "1,234,567,890,123");
+    assert_eq!(text(-9_007_199_254_740_992.0), "-9,007,199,254,740,992");
+    assert_eq!(text(1_234_567.890_123_4), "1,234,567.8901234");
     assert_eq!(text(0.1), "0.1");
     assert_eq!(text(0.0), "0");
     assert_eq!(text(1e21), "1e21");
@@ -474,9 +486,10 @@ fn cht008_reported_numbers_keep_their_digits() {
 #[cfg(feature = "charts-core")]
 #[test]
 fn cht008_instants_show_the_milliseconds_they_have() {
-    let text = |v| crate::view::render::instant_text(v).unwrap_or_default();
-    assert_eq!(text(100.0), "1970-01-01 00:00:00.100");
-    assert_eq!(text(61_007.0), "1970-01-01 00:01:01.007");
-    assert_eq!(text(61_000.0), "1970-01-01 00:01:01");
-    assert_eq!(text(60_000.0), "1970-01-01 00:01");
+    let numbers = Numbers::of(&Kit::neutral(false));
+    let text = |v| numbers.instant(v).unwrap_or_default();
+    assert_eq!(text(100.0), "1 Jan 1970 00:00:00.100");
+    assert_eq!(text(61_007.0), "1 Jan 1970 00:01:01.007");
+    assert_eq!(text(61_000.0), "1 Jan 1970 00:01:01");
+    assert_eq!(text(60_000.0), "1 Jan 1970 00:01");
 }

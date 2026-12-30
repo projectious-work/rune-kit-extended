@@ -334,7 +334,7 @@ fn not010_a_note_is_written_on_the_current_value_by_keyboard() {
     page.focus("chart/plot");
     page.press(Key::Home);
     page.typed("n");
-    assert_eq!(page.names("text-input"), ["Note on Requests, 2026-03-01"]);
+    assert_eq!(page.names("text-input"), ["Note on Requests, 1 Mar 2026"]);
     page.typed("First day");
     page.press(Key::Enter);
     let events = page.events();
@@ -353,7 +353,7 @@ fn not010_a_note_is_written_on_the_current_value_by_keyboard() {
     let said = page.said();
     assert_eq!(
         said.last().unwrap(),
-        "Requests, 2026-03-01: 60. Note 1: First day"
+        "Requests, 1 Mar 2026: 60. Note 1: First day"
     );
     assert!(
         page.texts("chart/tooltip")

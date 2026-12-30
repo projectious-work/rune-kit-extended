@@ -7,15 +7,19 @@
 use std::path::Path;
 
 use rune_kit_extended::model::base::{Id, ModelError, RequestId};
-use rune_kit_extended::model::chart::{AxisKind, AxisSpec, ChartSpec, Mark, Series};
-use rune_kit_extended::model::export::{Delimiter, SheetCell, WriteOptions};
+use rune_kit_extended::model::chart::{
+    AxisKind, AxisSpec, ChartSpec, DayValues, Mark, Series, SharePart,
+};
+use rune_kit_extended::model::export::{Delimiter, Sheet, SheetCell, WriteOptions};
 use rune_kit_extended::model::plot::Sample;
-use rune_kit_extended::model::time::Zone;
+use rune_kit_extended::model::time::{Date, Zone};
 use rune_kit_extended::rune::{Cx, El, Env, Runtime, col};
 use rune_kit_extended::rune_kit::Kit;
-use rune_kit_extended::view::charts::{ChartPicture, ChartState, ChartView};
+use rune_kit_extended::view::charts::{
+    CalendarHeatmapState, Change, ChartPicture, ChartState, ChartView, DonutState, SlopeState,
+};
 use rune_kit_extended::view::export::{ExportBar, ExportFormat, PictureEvent};
-use rune_kit_extended::view::messages::Messages;
+use rune_kit_extended::view::messages::{ChartMessages, Messages};
 
 const FORMATS: [ExportFormat; 3] = [ExportFormat::Csv, ExportFormat::Excel, ExportFormat::Png];
 
@@ -250,4 +254,44 @@ fn che032_pictures_without_size_or_too_large_are_refused() {
         );
         assert!(!app.picture.is_busy());
     }
+}
+
+#[test]
+fn che001_charts_shown_whole_give_their_data_too() {
+    let texts = ChartMessages::default();
+    let part = |id: &str, value| SharePart::new(Id::new(id), id.to_uppercase(), value);
+    let donut = DonutState::new("d", "Costs", vec![part("a", 3.0), part("b", 1.0)]).unwrap();
+    let sheet = donut.sheet(&texts);
+    let titles =
+        |sheet: &Sheet| -> Vec<String> { sheet.columns.iter().map(|c| c.title.clone()).collect() };
+    assert_eq!(sheet.name, "Costs");
+    assert_eq!(titles(&sheet), ["Part", "Value", "Share"]);
+    let row = |name: &str, numbers: &[f64]| {
+        let numbers = numbers.iter().map(|&n| SheetCell::Float(n));
+        std::iter::once(SheetCell::Text(name.into()))
+            .chain(numbers)
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(sheet.rows, [row("A", &[3.0, 0.75]), row("B", &[1.0, 0.25])]);
+
+    let change = |id: &str, before, after| Change::new(Id::new(id), id, before, after);
+    let changes = vec![change("x", 2.0, 5.0), change("y", 4.0, 9.0)];
+    let slope =
+        SlopeState::new("s", "Cities", ["2024", "2026"].map(String::from), changes).unwrap();
+    let sheet = slope.sheet(&texts);
+    assert_eq!(titles(&sheet)[1..3], ["2024", "2026"]);
+    // The highest value after comes first, as in the table.
+    let rows = [row("y", &[4.0, 9.0, 5.0]), row("x", &[2.0, 5.0, 3.0])];
+    assert_eq!(sheet.rows, rows);
+
+    let [first, last] = [(2, 27), (3, 1)].map(|(m, d)| Date::new(2026, m, d).unwrap());
+    let days = DayValues::new(first, last, &[(first, 1.5), (last, 2.0)]).unwrap();
+    let sheet = CalendarHeatmapState::new("k", "Orders", days).sheet(&texts);
+    let day = |at: i64| SheetCell::Date(first.day_number() + at);
+    let rows = [
+        [day(0), SheetCell::Float(1.5)],
+        [day(1), SheetCell::Empty],
+        [day(2), SheetCell::Float(2.0)],
+    ];
+    assert_eq!(sheet.rows, rows);
 }

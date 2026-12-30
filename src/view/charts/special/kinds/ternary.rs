@@ -7,7 +7,6 @@ use crate::view::charts::special::sheet::{Area, Paint, Sheet, Voice};
 use crate::view::charts::special::state::SpecialItem;
 use crate::view::charts::special::words::{Left, Words};
 use crate::view::messages::fill;
-use crate::view::render::number_text;
 
 /// The lines of the grid divide each side into this many parts.
 const PARTS: usize = 5;
@@ -120,7 +119,7 @@ impl Kind for Ternary {
                 }
             }
             None if point.parts[i].is_finite() => {
-                words.with(number_text(point.parts[i]), words.unit)
+                words.with(words.texts.numbers.number(point.parts[i]), words.unit)
             }
             None => words.texts.not_finite.clone(),
         };

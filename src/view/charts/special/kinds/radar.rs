@@ -7,7 +7,7 @@ use crate::view::charts::special::sheet::{Area, Paint, Sheet, Voice, outward, po
 use crate::view::charts::special::state::SpecialItem;
 use crate::view::charts::special::words::{Left, Words};
 use crate::view::messages::fill;
-use crate::view::render::tick_text;
+use crate::view::render::Numbers;
 
 /// How many rings the web has where the axes have different scales.
 const RINGS: usize = 4;
@@ -20,7 +20,7 @@ impl Radar {
     }
 
     /// Where the rings are and what they say: the ticks of a scale that all axes share.
-    fn rings(&self, radius: f32, sheet: &Sheet<'_>) -> Vec<(f64, String)> {
+    fn rings(&self, radius: f32, numbers: &Numbers, sheet: &Sheet<'_>) -> Vec<(f64, String)> {
         let scales = self.scales();
         let first = scales[0];
         if scales.iter().any(|s| *s != first) {
@@ -29,7 +29,7 @@ impl Radar {
         }
         let values = ticks(first, Axis::Linear, radius, 2.0 * sheet.gaps.text);
         let along = |v: f64| (v - first[0]) / (first[1] - first[0]);
-        let inner = values.into_iter().map(|v| (along(v), tick_text(v)));
+        let inner = values.into_iter().map(|v| (along(v), numbers.tick(v)));
         let mut rings: Vec<(f64, String)> = inner.filter(|r| r.0 > 0.0).collect();
         if rings.last().is_none_or(|r| r.0 < 1.0) {
             rings.push((1.0, String::new()));
@@ -37,10 +37,10 @@ impl Radar {
         rings
     }
 
-    fn web(&self, center: [f32; 2], radius: f32, sheet: &mut Sheet<'_>) {
+    fn web(&self, center: [f32; 2], radius: f32, numbers: &Numbers, sheet: &mut Sheet<'_>) {
         let gaps = sheet.gaps;
         let count = self.axes().len();
-        let rings = self.rings(radius, sheet);
+        let rings = self.rings(radius, numbers, sheet);
         for (along, _) in &rings {
             let ring =
                 (0..=count).map(|i| polar(center, radius * *along as f32, self.turn(i % count)));
@@ -54,8 +54,8 @@ impl Radar {
     }
 
     /// The numbers of the rings, above the series so that no line crosses them.
-    fn scale(&self, center: [f32; 2], radius: f32, sheet: &mut Sheet<'_>) {
-        for (along, words) in self.rings(radius, sheet) {
+    fn scale(&self, center: [f32; 2], radius: f32, numbers: &Numbers, sheet: &mut Sheet<'_>) {
+        for (along, words) in self.rings(radius, numbers, sheet) {
             let [x, y] = polar(center, radius * along as f32, 0.0);
             let aside = sheet.gaps.related + sheet.width(&words, Voice::Quiet) / 2.0;
             sheet.say_over(&words, Voice::Quiet, [x - aside, y]);
@@ -94,7 +94,7 @@ impl Kind for Radar {
             let name = sheet.fitted(&axis.title, Voice::Strong, side);
             sheet.say(&name, Voice::Strong, at, outward(turn));
         }
-        self.web(center, radius, sheet);
+        self.web(center, radius, &look.words.texts.numbers, sheet);
         let shown: Vec<usize> = (0..self.series().len())
             .filter(|&s| look.shows(s))
             .collect();
@@ -124,7 +124,7 @@ impl Kind for Radar {
                 }
             }
         }
-        self.scale(center, radius, sheet);
+        self.scale(center, radius, &look.words.texts.numbers, sheet);
     }
 
     fn headers(&self, words: &Words<'_>) -> Vec<String> {

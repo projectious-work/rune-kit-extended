@@ -237,7 +237,7 @@ fn j1_the_burn_down_shows_scope_changes_and_the_report_names_bad_records() {
 fn j2_the_flow_is_read_day_by_day_and_as_a_table() {
     let mut rt = run("flow", false);
     let first = tree(&mut rt);
-    assert!(first.contains("From 2026-01-05 to 2026-03-13."), "{first}");
+    assert!(first.contains("From 5 Jan 2026 to 13 Mar 2026."), "{first}");
     assert!(first.contains("In progress: dashed edge"), "{first}");
     click(&mut rt, "chart/plot");
     rt.state.events.clear();
@@ -262,7 +262,7 @@ fn j2_the_flow_is_read_day_by_day_and_as_a_table() {
     assert_eq!(rt.state.events, [FlowEvent::TableToggled(true)]);
     let table = tree(&mut rt);
     assert!(table.contains("column-header"), "{table}");
-    assert!(table.contains("2026-01-05"), "{table}");
+    assert!(table.contains("5 Jan 2026"), "{table}");
     rt.state.events.clear();
     click(&mut rt, "chart/toolbar/table");
     assert_eq!(rt.state.events, [FlowEvent::TableToggled(false)]);

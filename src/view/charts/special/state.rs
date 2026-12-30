@@ -13,6 +13,7 @@ use super::sheet::{Gaps, Picture, Sheet, Voice};
 use super::words::Words;
 use crate::model::base::Id;
 use crate::model::chart::{Records, SpecialData, SpecialSpec, Variable};
+use crate::view::charts::texts::Texts;
 use crate::view::messages::SpecialMessages;
 
 /// How near a pointer must be to an item without an area: half of what a finger needs.
@@ -68,7 +69,7 @@ struct Ground {
     size: [f32; 2],
     gaps: Gaps,
     fonts: [TextStyle; 4],
-    texts: SpecialMessages,
+    texts: Texts<SpecialMessages>,
 }
 
 /// A range that is being drawn along an axis.
@@ -164,7 +165,7 @@ impl SpecialState {
         };
         self.ranges = now.iter().map(kept).collect();
         self.axis = self.axis.min(self.ranges.len().saturating_sub(1));
-        let texts = SpecialMessages::default();
+        let texts = Texts::<SpecialMessages>::default();
         let shapes = self.kind().shapes(&texts).len();
         self.shape = self.shape.min(shapes.saturating_sub(1));
         self.pressed = None;
@@ -184,7 +185,11 @@ impl SpecialState {
 
     /// Shows another picture. Whether the kind has it.
     pub fn set_shape(&mut self, shape: usize) -> bool {
-        let there = shape < self.kind().shapes(&SpecialMessages::default()).len();
+        let there = shape
+            < self
+                .kind()
+                .shapes(&Texts::<SpecialMessages>::default())
+                .len();
         if there && shape != self.shape {
             self.shape = shape;
             self.pull = None;
@@ -206,7 +211,7 @@ impl SpecialState {
 
     /// The series that can be hidden: the place, the identity and whether it is drawn.
     fn series(&self) -> Vec<(usize, Id, bool)> {
-        let texts = SpecialMessages::default();
+        let texts = Texts::<SpecialMessages>::default();
         let entries = self.kind().legend(&self.look(&texts)).into_iter();
         let series = entries.filter_map(|e| e.series);
         series
@@ -292,7 +297,7 @@ impl SpecialState {
         self.kept.replace(None);
     }
 
-    pub(super) fn look<'a>(&'a self, texts: &'a SpecialMessages) -> Look<'a> {
+    pub(super) fn look<'a>(&'a self, texts: &'a Texts<SpecialMessages>) -> Look<'a> {
         Look {
             shape: self.shape,
             hidden: &self.hidden,
@@ -315,7 +320,7 @@ impl SpecialState {
             size: self.area,
             gaps: sheet.gaps,
             fonts: [Voice::Quiet, Voice::Plain, Voice::Strong, Voice::Large].map(|v| v.font(kit)),
-            texts: kit.ext::<SpecialMessages>().into_owned(),
+            texts: Texts::of(kit),
         };
         if let Some((of, picture)) = &*self.kept.borrow()
             && *of == ground

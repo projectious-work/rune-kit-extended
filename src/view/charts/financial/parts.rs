@@ -1,8 +1,8 @@
 //! The parts around and above the panes: toolbar, legend, crosshair and readout (`FIN-014`,
 //! `FIN-015`, `FIN-020`).
 
-use rune::{El, Tx, TxHandler, col, row, text};
-use rune_kit::{Button, ButtonVariant, ControlSize, Kit};
+use rune::{El, Tx, col, row, text};
+use rune_kit::Kit;
 
 use super::input::{Link, ZOOM};
 use super::state::{FinancialState, Pane, SLOT};
@@ -10,8 +10,9 @@ use super::text::Formats;
 use crate::model::base::Id;
 use crate::model::chart::PeriodMark;
 use crate::model::plot::{MarkerShape, PaintRole, Primitive, Scale, StrokePattern, series_look};
-use crate::view::charts::head::{Tool, bar, tool};
-use crate::view::charts::parts::follow_label;
+use crate::model::time::DAY_MS;
+use crate::view::charts::head::{Bar, Tool, tool};
+use crate::view::charts::parts::{entry, follow_button};
 use crate::view::messages::{Messages, fill};
 use crate::view::render::{clipped, measure, swatch};
 use crate::view::tokens::{Design, caption, measures};
@@ -264,29 +265,13 @@ pub(super) fn readout<S: 'static>(link: &Link<S>, state: &FinancialState, kit: &
     Some(clipped(card, layout.shape.panel))
 }
 
-/// A small button of the chart; without `live` it does nothing.
-fn button<S: 'static>(
-    label: &str,
-    live: bool,
-    press: impl Fn(&mut S, &mut Tx) + 'static,
-) -> Button {
-    let button = Button::new(label)
-        .control_size(ControlSize::Small)
-        .press_on_return(true);
-    if live {
-        button.on_press(TxHandler::new(press))
-    } else {
-        button.on_press(TxHandler::any(|_| {}))
-    }
-}
-
 /// The toolbar: zoom, all data and the table.
 pub(super) fn toolbar<S: 'static>(
     link: &Link<S>,
     state: &FinancialState,
     kit: &Kit,
     live: bool,
-) -> El {
+) -> Bar {
     let (chart, table) = (state.key.as_str(), state.shows_table());
     let [zoom_in, zoom_out, all, show] = [(); 4].map(|()| link.clone());
     let mut buttons = vec![
@@ -331,17 +316,20 @@ pub(super) fn toolbar<S: 'static>(
             },
         ),
     ];
+    let kept = buttons.split_off(3);
+    let get_mut = link.get_mut;
+    let bar = Bar::new(kept).folding(buttons, state.tools, live, move |s: &mut S| {
+        let state = get_mut(s);
+        state.tools = !state.tools;
+    });
     if state.is_live() {
-        let follows = state.follows();
-        let label = follow_label(&kit.ext::<Messages>(), follows, state.unseen());
         let link = link.clone();
-        let follow = button(&label, live, move |s: &mut S, tx| link.toggle_follow(s, tx))
-            .pressed(follows)
-            .build(kit)
-            .key(format!("{chart}/toolbar/follow"));
-        buttons.push(follow);
+        let press = move |s: &mut S, tx: &mut Tx| link.toggle_follow(s, tx);
+        let of = (chart, state.follows(), state.unseen());
+        let (follow, wide) = follow_button(kit, of, live, press);
+        return bar.worded(follow, wide, kit);
     }
-    bar(kit, chart, buttons)
+    bar
 }
 
 /// The legend: how direction is shown, a toggle button for each overlay and, where marks stand
@@ -384,14 +372,11 @@ pub(super) fn legend<S: 'static>(
         let link = link.clone();
         let id: Id = o.id.clone();
         let key = format!("{}/legend/{id}", state.key);
-        button(&o.title, live, move |s: &mut S, tx| {
+        let press = move |s: &mut S, tx: &mut Tx| {
             link.toggle_overlay(s, &id, tx);
-        })
-        .variant(ButtonVariant::Ghost)
-        .leading(swatch(kit, SIGN, &line_sign(n, shown)))
-        .pressed(shown)
-        .build(kit)
-        .key(key)
+        };
+        let sign = swatch(kit, SIGN, &line_sign(n, shown));
+        entry(kit, key, sign, &o.title, [shown, live], press)
     });
     let grouped = (state.grouping() > 1 && !state.shows_table()).then(|| {
         let count = state.grouping().to_string();
@@ -418,4 +403,13 @@ pub(super) fn time_of(times: &[i64], value: f64) -> Option<i64> {
     let whole = (index - index.round()).abs() < 1e-6;
     let index = (whole && index > -0.5).then_some(index.round() as usize)?;
     times.get(index).copied()
+}
+
+/// How fine the labels of an axis of slots tell the time, as the step of an axis of time: to the
+/// day where most periods last that long.
+pub(super) fn time_step(times: &[i64]) -> f64 {
+    let ends = times.first().zip(times.last());
+    let span = ends.map_or(0.0, |(first, last)| *last as f64 - *first as f64);
+    let each = span / times.len().saturating_sub(1).max(1) as f64;
+    each.min(DAY_MS as f64)
 }

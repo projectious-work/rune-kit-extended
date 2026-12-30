@@ -18,7 +18,7 @@ use crate::model::chart::{AxisKind, ChartSpec, Stacking};
 use crate::model::plot::Axis;
 use crate::view::messages::{ChartMessages, Messages, fill};
 use crate::view::patterns::loadable;
-use crate::view::render::{PlotSurface, clipped, shortened, tick_label};
+use crate::view::render::{Numbers, PlotSurface, clipped, shortened};
 use crate::view::tokens::{Density, measures, text_roles};
 
 /// The part of the width that the names of categories beside a chart take at most.
@@ -198,7 +198,8 @@ impl<S: 'static> ChartView<S> {
         self.element(state, kit, true)
     }
 
-    fn element(self, state: &ChartState, kit: &Kit, live: bool) -> El {
+    fn element(mut self, state: &ChartState, kit: &Kit, live: bool) -> El {
+        self.link.formats.numbers = Numbers::of(kit);
         let key = state.key.clone();
         let get_mut = Rc::clone(&self.link.get_mut);
         let mut root = col()
@@ -225,7 +226,7 @@ impl<S: 'static> ChartView<S> {
         let mut children = Vec::new();
         let title = (self.title && room(TITLE)).then(|| spec.title());
         let bar = (self.toolbar && room(TOOLBAR)).then(|| toolbar(&self.link, state, kit, live));
-        children.extend(head(kit, &key, title, bar));
+        children.extend(head(kit, &key, width, title, bar));
         let several = spec.all_series().len() > 1;
         if self.legend.unwrap_or(several) && room(LEGEND) {
             children.push(legend(&self.link, state, kit, live));
@@ -325,6 +326,7 @@ impl<S: 'static> ChartView<S> {
         }
         let shares = self.percent || spec.stacking() == Stacking::Shares;
         let percent = kit.ext::<ChartMessages>().into_owned();
+        let numbers = self.link.formats.numbers.clone();
         if across {
             // A name takes at most the third of the width that the surface leaves it.
             let room = (state.plot_box[0] * NAME_SHARE - measures(kit).space.section).max(0.0);
@@ -334,32 +336,34 @@ impl<S: 'static> ChartView<S> {
                 .tick_format(move |value, _, _| {
                     shortened(&of, &formats.x(&axes, value.floor()), room)
                 })
-                .x_tick_format(move |value, step, axis| {
+                .x_tick_format(move |value, step, axis, before| {
                     if shares {
-                        percent_text(&percent, value)
+                        percent_text(&numbers, &percent, value)
                     } else {
-                        tick_label(value, step, axis)
+                        numbers.axis(value, step, axis, before)
                     }
                 });
             return surface.build(kit).a11y_hidden();
         }
-        if shares {
-            surface = surface.tick_format(move |value, step, axis| match axis {
-                Axis::Linear => percent_text(&percent, value),
-                _ => tick_label(value, step, axis),
+        // The host's format for both axes would hide the plain one of an x axis of numbers or times.
+        let categories = matches!(spec.x().kind, AxisKind::Categories(_));
+        if shares && !categories && self.link.formats.x.is_none() {
+            let numbers = numbers.clone();
+            surface = surface.x_tick_format(move |value, step, axis, before| {
+                numbers.axis(value, step, axis, before)
             });
         }
-        let categories = matches!(spec.x().kind, AxisKind::Categories(_));
-        // The host's format for both axes would hide the plain one of a linear x axis.
-        let linear = shares && spec.x().kind == AxisKind::Linear && self.link.formats.x.is_none();
-        if linear {
-            surface = surface.x_tick_format(tick_label);
+        if shares {
+            surface = surface.tick_format(move |value, step, axis| match axis {
+                Axis::Linear => percent_text(&numbers, &percent, value),
+                _ => numbers.axis(value, step, axis, None),
+            });
         }
         if categories || self.link.formats.x.is_some() {
             let formats = self.link.formats.clone();
             let axes = ChartSpec::new("", spec.x().clone(), spec.y().clone());
             // A category is drawn in the middle of its band.
-            surface = surface.x_tick_format(move |value, _, _| {
+            surface = surface.x_tick_format(move |value, _, _, _| {
                 formats.x(&axes, if categories { value.floor() } else { value })
             });
         }

@@ -547,21 +547,24 @@ fn rtr009_time_ticks_are_utc_multiples_of_a_listed_step() {
 }
 
 #[test]
-fn rtr009_time_ticks_beyond_a_week_use_decimal_days() {
-    // raw 8 days: the smallest c * 10^k days (k >= 1) is 10 days.
-    let ten = ticks(Axis::Time, T0 as f64, (T0 + 80 * DAY) as f64, 10);
-    assert_ticks(
-        &ten,
-        (10 * DAY) as f64,
-        &multiples(T0, T0 + 80 * DAY, 10 * DAY),
-    );
-    // 200 days, target 5: raw 40 days, step 50 days.
-    let fifty = ticks(Axis::Time, T0 as f64, (T0 + 200 * DAY) as f64, 5);
-    assert_ticks(
-        &fifty,
-        (50 * DAY) as f64,
-        &multiples(T0, T0 + 200 * DAY, 50 * DAY),
-    );
+fn ple006_time_ticks_beyond_two_weeks_stand_at_the_start_of_months_and_years() {
+    // raw 8 days: two weeks.
+    let weeks = ticks(Axis::Time, T0 as f64, (T0 + 80 * DAY) as f64, 10);
+    let step = 14 * DAY;
+    assert_ticks(&weeks, step as f64, &multiples(T0, T0 + 80 * DAY, step));
+    let days = |all: &[i64]| {
+        all.iter()
+            .map(|d| (T0 + d * DAY) as f64)
+            .collect::<Vec<_>>()
+    };
+    // 150 days from 2026-03-01, target 5: raw 30 days, each month.
+    let months = ticks(Axis::Time, T0 as f64, (T0 + 150 * DAY) as f64, 5);
+    let starts = days(&[0, 31, 61, 92, 122]);
+    assert_ticks(&months, (30 * DAY) as f64, &starts);
+    // Three years, target 4: raw 274 days, each year; 2028 is a leap year.
+    let years = ticks(Axis::Time, T0 as f64, (T0 + 1_100 * DAY) as f64, 4);
+    let starts = days(&[306, 671, 1_037]);
+    assert_ticks(&years, (365 * DAY) as f64, &starts);
 }
 
 #[test]

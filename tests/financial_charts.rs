@@ -306,7 +306,7 @@ fn fin002_fin020_fin040_one_readout_gives_the_values_of_all_panes() {
     rt.pointer_move(left + 3.5 * slot, top + height / 2.0);
     settle(&mut rt);
     let lines = readout(&rt);
-    assert_eq!(lines[0], "2026-03-05");
+    assert_eq!(lines[0], "5 Mar 2026");
     assert!(lines.contains(&"Volume: missing".to_owned()), "{lines:?}");
     assert!(lines.contains(&"SMA 5: missing".to_owned()), "warming up");
     assert!(lines.iter().any(|l| l.starts_with("Close: ")));
@@ -314,7 +314,7 @@ fn fin002_fin020_fin040_one_readout_gives_the_values_of_all_panes() {
     rt.pointer_move(left + 4.5 * slot, top + height / 2.0);
     settle(&mut rt);
     let lines = readout(&rt);
-    assert_eq!(lines[0], "2026-03-06");
+    assert_eq!(lines[0], "6 Mar 2026");
     assert!(lines.contains(&"Volume: 0".to_owned()), "{lines:?}");
     rt.pointer_move(left + 30.5 * slot, area(&rt, "price")[1] + 40.0);
     settle(&mut rt);
@@ -406,9 +406,9 @@ fn fin022_fin023_fin031_every_action_has_a_key() {
     said(&mut rt);
     press(&mut rt, Key::Home);
     let spoken = said(&mut rt).join(" ");
-    assert!(spoken.starts_with("2026-03-02. Open: 100"), "{spoken}");
+    assert!(spoken.starts_with("2 Mar 2026. Open: 100"), "{spoken}");
     press(&mut rt, Key::Right);
-    assert_eq!(readout(&rt)[0], "2026-03-03");
+    assert_eq!(readout(&rt)[0], "3 Mar 2026");
     press(&mut rt, Key::End);
     press(&mut rt, Key::Left);
     press(&mut rt, Key::Enter);
@@ -541,7 +541,7 @@ fn fin030_fin033_the_summary_states_facts() {
     assert_eq!(chart["name"], "Share price");
     let text = chart["description"].as_str().unwrap();
     for part in [
-        "20 periods from 2026-03-02 to 2026-03-27.",
+        "20 periods from 2 Mar 2026 to 27 Mar 2026.",
         "First open 100,",
         "Periods without volume: 1.",
         "SMA 5: last ",
