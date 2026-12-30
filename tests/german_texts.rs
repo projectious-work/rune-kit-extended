@@ -150,6 +150,8 @@ fn ger003_no_text_was_left_in_english() {
         "in",
         "Ideal",
         "Median",
+        "Atom",
+        "Element",
         "Zoom",
         "x",
         "Q",
