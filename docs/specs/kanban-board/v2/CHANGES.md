@@ -4,7 +4,7 @@
 asked for a dragged card that floats at the pointer, a column that shows that it takes the card and columns that take none.
 
 **Added requirements:** `KAN-050`, `KAN-051`, `KAN-052`, `KAN-053`, `KAN-054`, `KAN-055`, `KAN-056`, `KAN-060`,
-`KAN-061`, `KAN-062`.
+`KAN-061`, `KAN-062`, `KAN-063`.
 
 **Changed requirements:** `KAN-022` (the mark also shows without a drag), `KAN-032` (a lane that changed or is gone ends a move too), `KAN-040` (the name of a list says its
 lane).

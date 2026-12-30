@@ -323,6 +323,10 @@ fn grouped_and_pinned(frozen: bool) -> App {
 #[test]
 fn grf011_titles_above_columns_and_pinned_rows() {
     let mut rt = run(grouped_and_pinned(true));
+    // The columns share the width of the grid, which takes a moment.
+    for _ in 0..40 {
+        rt.frame(1.0 / 60.0);
+    }
     assert!(says(&mut rt, "Effort and date, Amount"));
     assert!(says(&mut rt, "Pinned: Test"));
     let pinned = rt.presented("pinned/f").unwrap().0;

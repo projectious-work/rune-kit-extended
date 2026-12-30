@@ -53,6 +53,10 @@ impl CanvasState {
 
     /// The handles with their places in the view.
     pub(super) fn grips(&self, camera: &Camera) -> Vec<(Grip, [f32; 2])> {
+        // Inside an object, its own parts take the pointer.
+        if self.live.is_some() {
+            return Vec::new();
+        }
         let picked = self.picked();
         if self.writing.is_some() || picked.iter().any(|e| e.locked) {
             return Vec::new();

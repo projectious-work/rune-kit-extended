@@ -14,7 +14,7 @@ that it gets itself (`RKA-099`), so a grid in a narrow panel of a wide window tu
 **Non-goals:** cards for pivot tables, whose row fields only share a column; selecting a block of cells, or filling, in cards; arranging the panels of a stack by dragging; a
 narrow layout for the tree beside a plan, whose width the host sets.
 
-**Builds on:** `data-grid@v2`, `pivot-tables@v1` and `dashboard-layouts@v2`, whose state, events and keys stay.
+**Builds on:** `data-grid@v2`, `pivot-tables@v2` and `dashboard-layouts@v2`, whose state, events and keys stay.
 
 ## Success criteria
 

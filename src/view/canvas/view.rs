@@ -2,7 +2,9 @@
 
 use std::rc::Rc;
 
-use rune::{Drag, El, KeyEvent, LiveRegion, Phase, PointerPress, Tx, col, el, text_input};
+use rune::{
+    Drag, El, KeyEvent, LiveRegion, Phase, PointerButton, PointerPress, Tx, col, el, text_input,
+};
 use rune_kit::Kit;
 
 use super::bar;
@@ -152,6 +154,7 @@ impl<S: 'static> Link<S> {
             alt: mods.alt,
             cmd: mods.cmd || mods.ctrl,
             clicks: drag.clicks,
+            pans: tx.button() == PointerButton::Middle,
             pressure: drag.metrics().and_then(|m| m.pressure),
             time: drag.time(),
         };
@@ -201,6 +204,10 @@ impl<S: 'static> Link<S> {
         let state = (self.get)(s);
         if state.writing.is_some() || state.live.is_some() {
             return event.key == rune::Key::Escape && self.run(s, CanvasCommand::Stop, tx);
+        }
+        if space(event) {
+            (self.get_mut)(s).holds = true;
+            return true;
         }
         if event.is_command('c') {
             return self.copy(s, tx);
@@ -269,20 +276,7 @@ impl<S: 'static> Link<S> {
         let get = self.get;
         ObjectLink {
             change: Rc::new(move |s, object, size, tx| {
-                change.act(s, tx, |state| {
-                    let Some(id) = state.live.clone() else {
-                        return;
-                    };
-                    let before = state.canvas.clone();
-                    state.canvas.change(&[id], |element| {
-                        element.form = Form::Object(Box::new(object.clone()));
-                        if let Some([w, h]) = size {
-                            element.area[2] = w;
-                            element.area[3] = h;
-                        }
-                    });
-                    state.commit(before);
-                });
+                change.act(s, tx, |state| state.change_live(object, size));
             }),
             object: Rc::new(move |s| {
                 let state = get(s);
@@ -464,6 +458,12 @@ impl<S: 'static> CanvasView<S> {
     }
 }
 
+/// Whether this is the space bar alone.
+fn space(event: &KeyEvent) -> bool {
+    let bare = !event.mods.ctrl && !event.mods.cmd && !event.mods.alt;
+    bare && event.key == rune::Key::Text(" ".into())
+}
+
 fn stage<S: 'static>(
     link: &Link<S>,
     s: &S,
@@ -504,7 +504,7 @@ fn stage<S: 'static>(
     parts.extend(painter.elements(size));
     parts.push(frame(state, &camera, &painter.colors, kit, &link.key));
     parts.extend(field(link, state, &painter));
-    let [drags, rolls, keys, menus, places] = std::array::from_fn(|_| link.clone());
+    let [drags, rolls, keys, ups, blurs, menus, places] = std::array::from_fn(|_| link.clone());
     let count = state.canvas.elements().len().to_string();
     let words = format!(
         "{} {}",
@@ -512,6 +512,11 @@ fn stage<S: 'static>(
         link.messages.help
     );
     let pans = matches!(state.doing, Some(Doing::Pan(_)));
+    let tool = if state.holds {
+        CanvasTool::Hand
+    } else {
+        state.tool
+    };
     let stage = el()
         .key(key)
         .role("application")
@@ -526,16 +531,27 @@ fn stage<S: 'static>(
         .border(layout.shape.line, kit.c.border_base)
         .fill(ground)
         .clip_soft(0.0)
-        .cursor(state.tool.cursor(pans))
+        .cursor(tool.cursor(pans))
         .hit()
         .on_layout_tx(move |s: &mut S, [x, y, _, _], _| {
             (places.get_mut)(s).origin = [x, y];
         })
+        .pointer_buttons([PointerButton::Middle])
         .on_drag(move |s: &mut S, drag: &mut Drag, tx| drags.drag(s, drag, tx))
         .on_secondary_press(move |s: &mut S, press: PointerPress, tx| {
             menus.act(s, tx, |state| state.open_menu(press));
         })
         .on_key(move |s: &mut S, event, tx| keys.key(s, event, tx))
+        .on_key_up(move |s: &mut S, event: &KeyEvent, _| {
+            let state = (ups.get_mut)(s);
+            let ends = state.holds && event.key == rune::Key::Text(" ".into());
+            state.holds &= !ends;
+            ends
+        })
+        .on_focus_change(move |s: &mut S, here, _| {
+            // The release of the space bar goes elsewhere then.
+            (blurs.get_mut)(s).holds &= here;
+        })
         .children(parts);
     canvas_rolled(stage, move |s: &mut S, roll, tx| rolls.roll(s, roll, tx))
 }

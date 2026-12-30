@@ -94,6 +94,8 @@ pub struct CanvasState {
     /// What was copied last, and the text that went to the clipboard for it.
     pub(super) clip: Option<(Canvas, String)>,
     pub(super) help: bool,
+    /// Whether the space bar is held, with which the pointer moves the drawing.
+    pub(super) holds: bool,
     pub(super) pixels: HashMap<Id, Pixels>,
     pub(super) kept: RefCell<Kept>,
     pub(super) tools: Fold,
@@ -246,8 +248,35 @@ impl CanvasState {
 
     /// Goes out of the object that the user went into.
     pub(super) fn leave(&mut self) -> bool {
-        self.inner = ObjectState::default();
-        self.live.take().is_some()
+        let mut inner = std::mem::take(&mut self.inner);
+        let Some(id) = self.live.clone() else {
+            return false;
+        };
+        let object = self.canvas.get(&id).and_then(|e| match &e.form {
+            Form::Object(object) => Some((**object).clone()),
+            _ => None,
+        });
+        if let Some((object, size)) = object.and_then(|object| inner.finish(&object)) {
+            self.change_live(object, size);
+        }
+        self.live = None;
+        true
+    }
+
+    /// Takes the changed object that the user is in, as one step.
+    pub(super) fn change_live(&mut self, object: Object, size: Option<[f32; 2]>) {
+        let Some(id) = self.live.clone() else {
+            return;
+        };
+        let before = self.canvas.clone();
+        self.canvas.change(&[id], |element| {
+            element.form = Form::Object(Box::new(object.clone()));
+            if let Some([w, h]) = size {
+                element.area[2] = w;
+                element.area[3] = h;
+            }
+        });
+        self.commit(before);
     }
 
     /// The tool that is taken.

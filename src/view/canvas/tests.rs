@@ -287,3 +287,37 @@ fn cnv051_an_object_takes_input_only_while_the_user_is_in_it() {
     let element = state.canvas().get(&id).unwrap();
     assert!(matches!(element.form, Form::Object(_)));
 }
+
+#[test]
+fn cnv053_the_space_bar_and_the_middle_button_move_the_drawing() {
+    let mut state = CanvasState::new(Canvas::new());
+    state.set_tool(CanvasTool::Rectangle);
+    for (holds, pans) in [(true, false), (false, true)] {
+        let before = state.look_at().place([0.0, 0.0]);
+        state.holds = holds;
+        let from = Pointer {
+            pans,
+            ..at(0.0, 0.0)
+        };
+        state.press(from, [10.0, 10.0]);
+        state.drag(from, [40.0, 30.0], &FONTS);
+        state.release(from);
+        let after = state.look_at().place([0.0, 0.0]);
+        assert_eq!([after[0] - before[0], after[1] - before[1]], [30.0, 20.0]);
+    }
+    assert_eq!(state.canvas().elements().len(), 0);
+    assert_eq!(state.revision(), 0);
+    assert_eq!(state.tool(), CanvasTool::Rectangle);
+}
+
+#[test]
+fn cnv022_only_what_shows_is_built() {
+    let mut canvas = Canvas::new();
+    let all = (0..2_000).map(|i| {
+        let area = [(i % 50) as f32 * 100.0, (i / 50) as f32 * 100.0, 40.0, 40.0];
+        Element::new(Id::new(format!("box-{i}")), Form::Rectangle, area)
+    });
+    canvas.add_all(all).unwrap();
+    let state = CanvasState::new(canvas);
+    assert_eq!(state.seen([0.0, 0.0, 240.0, 140.0]).count(), 6);
+}

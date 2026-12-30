@@ -1,0 +1,33 @@
+# canvas: acceptance journeys (feature, v1)
+
+## CJ1 Draw a way
+
+1. The user draws two shapes, joins them with an arrow, writes in them and moves one; the arrow follows (`CNV-001`,
+   `CNV-003`, `CNV-040`, `CNV-047`).
+
+## CJ2 Keyboard only
+
+1. The user takes the tool for rectangles with a letter, sets one down with Enter, writes in it, adds a connected shape and
+   removes it (`CNV-061`, `CNV-062`).
+
+## CJ3 Change one's mind
+
+1. The user drags a corner and presses Escape; nothing has changed. They drag it again and undo that (`CNV-031`, `CNV-042`).
+
+## CJ4 A chart on the canvas
+
+1. The user moves a chart of the application, goes into it with a double click, reads a value and goes out with Escape
+   (`CNV-051`, `CNV-054`).
+
+## Verification
+
+| Requirements | Method | Proof |
+|---|---|---|
+| `CNV-001`, `CNV-061`, `CNV-062` | test | CJ1, CJ2 in the gallery with pointer and keys |
+| `CNV-002`, `CNV-070` | inspection | Review of the interface; the check for network and files |
+| `CNV-003` to `CNV-005` | test | Unit tests of the model with drawings beyond each limit |
+| `CNV-012` to `CNV-021`, `CNV-031`, `CNV-032`, `CNV-040` to `CNV-053` | test | Unit tests with the number in their names, CJ3 |
+| `CNV-022` | test | Count of the elements that are built for a small part of a large drawing |
+| `CNV-054` | test | CJ4 |
+| `CNV-060` | test | Measured distances and sizes for touch; pictures light, dark and 360 points wide |
+| `CNV-063` | test | Export of the page in the gallery in every format |

@@ -16,6 +16,8 @@ mod object;
 mod paint;
 mod several;
 mod state;
+#[cfg(feature = "stories")]
+mod story;
 #[cfg(test)]
 mod tests;
 mod tool;
@@ -24,5 +26,7 @@ mod writing;
 
 pub use command::{CanvasCommand, Reorder};
 pub use state::{CanvasState, CanvasStyle};
+#[cfg(feature = "stories")]
+pub(in crate::view) use story::story_canvas;
 pub use tool::CanvasTool;
 pub use view::{CanvasEvent, CanvasView};
