@@ -74,29 +74,41 @@ fn picture(rt: &mut Runtime<Gallery>, size: (u32, u32), name: &str) {
     std::fs::write(folder.join(format!("{name}.png")), png).unwrap();
 }
 
-/// Every drawing of every page, light and dark, and on a phone.
-#[test]
-fn every_drawing_is_drawn_light_dark_and_narrow() {
+/// Every drawing of every page. The choice walks by arrow keys, because a long one rolls sideways.
+fn every_drawing(name: &str, dark: bool, size: (u32, u32)) {
     for (id, key) in PAGES {
-        for (name, dark, size) in [
-            ("light", false, WIDE),
-            ("dark", true, WIDE),
-            ("narrow", false, NARROW),
-        ] {
-            let mut rt = open(id, dark, size);
-            picture(&mut rt, size, &format!("{id}-0-{name}"));
-            for one in 1.. {
-                let pick = format!("{key}/pick/{one}");
-                if rt.presented(&pick).is_none() {
-                    break;
-                }
-                // The first click may meet the arrow that scrolls the choice on a phone.
-                click(&mut rt, &pick);
-                click(&mut rt, &pick);
-                picture(&mut rt, size, &format!("{id}-{one}-{name}"));
+        let mut rt = open(id, dark, size);
+        picture(&mut rt, size, &format!("{id}-0-{name}"));
+        for one in 1.. {
+            if rt.presented(&format!("{key}/pick/{one}")).is_none() {
+                break;
             }
+            if one == 1 {
+                click(&mut rt, &format!("{key}/pick/0"));
+            }
+            rt.key(KeyEvent {
+                key: Key::Right,
+                mods: Mods::default(),
+            });
+            settle(&mut rt);
+            picture(&mut rt, size, &format!("{id}-{one}-{name}"));
         }
     }
+}
+
+#[test]
+fn every_drawing_is_drawn_light() {
+    every_drawing("light", false, WIDE);
+}
+
+#[test]
+fn every_drawing_is_drawn_dark() {
+    every_drawing("dark", true, WIDE);
+}
+
+#[test]
+fn every_drawing_is_drawn_narrow() {
+    every_drawing("narrow", false, NARROW);
 }
 
 #[test]

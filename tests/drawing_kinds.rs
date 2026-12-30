@@ -8,8 +8,8 @@ use std::cell::RefCell;
 
 use rune_kit_extended::model::base::{Id, ModelError};
 use rune_kit_extended::model::drawing::{
-    Automaton, Drawing, NetArc, NetPlace, NetTransition, PetriNet, Picture, Sketch, Spacing, State,
-    Transition, Type,
+    Automaton, Drawing, Figure, FigureMark, FigurePoint, NetArc, NetPlace, NetTransition, PetriNet,
+    Picture, SetItem, SetRegion, Sets, Sketch, Spacing, State, Transition, Type,
 };
 use rune_kit_extended::view::messages::DrawingMessages;
 
@@ -163,4 +163,43 @@ fn the_largest_automaton_is_drawn() {
     let links: Vec<_> = links.collect();
     let automaton = Automaton::new(states.collect(), &links).unwrap();
     assert!(sketched(&automaton).marks().len() > 1_000);
+}
+
+/// A right triangle that says its angle and the length of a side.
+#[test]
+fn a_figure_says_its_angles_and_lengths() {
+    let points = vec![
+        FigurePoint::at("A", [0.0, 0.0]),
+        FigurePoint::at("B", [4.0, 0.0]),
+        FigurePoint::at("C", [0.0, 3.0]),
+    ];
+    let marks = vec![
+        FigureMark::polygon(&["A", "B", "C"]),
+        FigureMark::circle("A", "B"),
+        FigureMark::segment(["A", "B"]),
+        FigureMark::arrow(["A", "C"]),
+        FigureMark::angle(["B", "A", "C"]),
+        FigureMark::angle(["C", "B", "A"]),
+        FigureMark::length(["B", "C"]),
+        FigureMark::equal(["A", "B"], 1),
+        FigureMark::brace(["A", "B"], "c"),
+        FigureMark::function([0.0, 1.0], |x| x),
+    ];
+    let drawing = sketched(&Figure::new(points, marks).unwrap());
+    let said: Vec<_> = drawing.parts().iter().map(|p| &p.detail).collect();
+    assert!(said.iter().any(|one| one.contains("90")), "{said:?}");
+    assert!(said.iter().any(|one| one.contains('5')), "{said:?}");
+}
+
+#[test]
+fn sets_say_what_is_in_their_regions() {
+    let sets = vec![SetItem::new("a", "A"), SetItem::new("b", "B")];
+    let regions = vec![
+        SetRegion::new(&["a"]).value(3.0),
+        SetRegion::new(&["a", "b"]).entries(&["Whale"]).marked(),
+        SetRegion::new(&[]).entries(&["Eagle"]),
+    ];
+    let drawing = sketched(&Sets::new(sets, regions).unwrap().around("Animals"));
+    let said: Vec<_> = drawing.parts().iter().map(|p| &p.detail).collect();
+    assert!(said.iter().any(|one| one.contains("Whale")), "{said:?}");
 }
