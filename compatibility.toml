@@ -43,6 +43,7 @@ viewers = { rune_kit = ["media-viewer", "menu", "zoom-pan"] }
 notices = { rune_kit = ["menu"] }
 assistant = { rune_kit = ["markdown", "menu"] }
 operations = { rune_kit = ["menu"] }
+biology = { rune_kit = ["menu"] }
 stories = { rune_kit = [] }
 theme-projectious = { rune_kit = [] }
 themes = { rune_kit = [] }

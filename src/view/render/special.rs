@@ -1,7 +1,9 @@
 //! What the special charts need of Rune's drawing interfaces: filled areas, lines and signs in colors
 //! of the tokens, drawn again only when they differ.
 
-use rune::{Color, El, LineCap, Shape, StrokeStyle, canvas, memo};
+#[cfg(feature = "charts-special")]
+use rune::memo;
+use rune::{Color, El, LineCap, Shape, StrokeStyle, canvas};
 
 use crate::model::plot::{MarkerShape, StrokePattern};
 
@@ -76,6 +78,7 @@ pub(crate) fn figures(key: String, figures: Vec<Figure>) -> El {
 }
 
 /// The same, made only when `version` differs from the last time.
+#[cfg(feature = "charts-special")]
 pub(crate) fn kept_figures(key: String, version: u64, make: impl FnOnce() -> Vec<Figure>) -> El {
     memo(key.clone(), version, move || figures(key, make()))
 }
