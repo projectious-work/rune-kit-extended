@@ -175,6 +175,7 @@ fn mind_texts<'a>(mind: &'a Mind, out: &mut Vec<&'a str>) {
 #[allow(clippy::unwrap_used)]
 mod tests {
     use super::*;
+    use crate::model::canvas::mind::LEVELS;
     use crate::model::canvas::{FieldKind, Hue, Note, RecordChoice, RecordField, Table, Words};
 
     fn drawing(forms: Vec<(&str, Form, Option<&str>)>) -> Canvas {
@@ -259,7 +260,7 @@ mod tests {
             text: "deep".into(),
             ..Topic::default()
         };
-        for _ in 0..500 {
+        for _ in 0..LEVELS {
             root = Topic {
                 topics: vec![root],
                 ..Topic::default()

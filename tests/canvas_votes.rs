@@ -239,7 +239,7 @@ fn story(kit: Kit, size: (f32, f32), name: &str) {
 /// Ben writes a note that Ada must not read yet, as it comes with the drawing.
 fn hidden_note(rt: &mut Runtime<App>) {
     let mut ben = Other::of("ben", rt);
-    let wrote = ben.session.veil.write(&ben.who, [id("secret")]).unwrap();
+    let wrote = ben.session.veil.write([id("secret")]).unwrap();
     let wrote = SessionChange::Veil(wrote);
     ben.session.apply(&wrote, &ben.who);
     let canvas = {

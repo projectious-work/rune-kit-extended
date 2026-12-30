@@ -43,9 +43,9 @@ super::set::message_set! {
         /// One more of them.
         many: "More votes",
         /// How long the voting is.
-        length: "Time in minutes",
+        length: "Time limit in minutes",
         /// It has no end by time.
-        endless: "No end",
+        endless: "None",
         /// Whether all see who votes for what.
         who: "Who votes for what",
         /// Nobody sees it.

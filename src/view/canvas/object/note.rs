@@ -200,9 +200,10 @@ pub(in crate::view) fn veiled(object: &Note, setting: &Setting<'_>) -> El {
         Paper::Round => w.min(h) / 2.0,
         _ => face.layout.shape.small,
     };
+    let round = high / 2.0;
     let lines = VEILED.map(|share| {
         el().size(wide * share, high)
-            .radius(high / 2.0)
+            .radius(round)
             .fill(face.area.mix(face.ink, VEIL))
     });
     let sheet = col()

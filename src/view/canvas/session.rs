@@ -96,6 +96,12 @@ impl CanvasState {
         std::mem::take(&mut self.meeting.outbox)
     }
 
+    /// Whether the user is writing or dragging something now. A host that changes the drawing with
+    /// [`CanvasState::edit`] waits, because that ends it.
+    pub fn is_busy(&self) -> bool {
+        self.writing.is_some() || self.live.is_some() || self.doing.is_some()
+    }
+
     /// The identity of the user.
     pub(super) fn me(&self) -> Id {
         self.people()
@@ -170,7 +176,7 @@ impl CanvasState {
         }
         let old: std::collections::HashSet<&Id> = notes(before).collect();
         let new = notes(&self.canvas).filter(|id| !old.contains(id)).cloned();
-        let change = veil.write(&self.me(), new).map(SessionChange::Veil);
+        let change = veil.write(new).map(SessionChange::Veil);
         self.meet(change);
     }
 

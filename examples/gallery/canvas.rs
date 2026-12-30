@@ -1,5 +1,7 @@
 //! The page `canvas`: a drawing of how an order is handled, to go on with.
 
+use std::time::Duration;
+
 use rune::{El, Pixels, SvgRasterOptions, Tx, col, svg_rgba_with_options};
 use rune_kit_extended::model::base::{Id, ModelError};
 use rune_kit_extended::model::canvas::{
@@ -14,6 +16,8 @@ use rune_kit_extended::view::charts::{ChartState, ChartView};
 
 use super::{Gallery, export, layout};
 
+mod others;
+
 /// The picture that this example puts in. An application lets the user choose a file.
 const HOUSE: &[u8] = include_bytes!("assets/house-garden.svg");
 /// The longer side of the picture in pixels.
@@ -22,6 +26,7 @@ const SIDE: u32 = 1_200;
 /// The state of the page.
 pub struct Sketch {
     state: CanvasState,
+    others: others::Others,
     /// Missing only when the chart above were wrong.
     chart: Option<ChartState>,
 }
@@ -220,6 +225,16 @@ fn drawing() -> Result<Canvas, ModelError> {
         ),
     ])?;
     canvas.add_all(steps())?;
+    let better = Element::new(
+        Id::new("better"),
+        Form::Frame("What could go better".into()),
+        [-40.0, 560.0, 1240.0, 240.0],
+    );
+    canvas.add(better)?;
+    canvas.add_all(others::ideas().map(|mut idea| {
+        idea.frame = Some(Id::new("better"));
+        idea
+    }))?;
     // What a frame holds moves with it, and is read after it.
     let held = ["title", "underline", "remark"].map(Id::new);
     let held: Vec<Id> = held
@@ -247,9 +262,16 @@ impl Sketch {
             state.set_pixels(Id::new("house"), pixels);
         }
         Sketch {
+            others: others::Others::join(&mut state),
             state,
             chart: ChartState::new("canvas-chart", weekly()).ok(),
         }
+    }
+
+    /// Goes on with the time while the page is shown. Gives whether something else is to be seen, and
+    /// when to call again.
+    pub fn frame(&mut self, clock: f64) -> (bool, Option<Duration>) {
+        self.others.frame(&mut self.state, clock)
     }
 
     #[allow(dead_code)] // Used by the tests.
@@ -258,6 +280,9 @@ impl Sketch {
     }
 
     fn event(&mut self, event: CanvasEvent) {
+        if let CanvasEvent::Session(change) = &event {
+            self.others.hear(change);
+        }
         // An application also saves after a change, and decides whether it follows a link.
         if let CanvasEvent::PictureWanted(at) = event
             && let Some((image, pixels, size)) = house()

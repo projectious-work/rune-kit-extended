@@ -82,10 +82,11 @@ impl Veil {
         })
     }
 
-    /// Says which of these new notes this person wrote.
-    pub fn write(&self, me: &Id, notes: impl IntoIterator<Item = Id>) -> Option<VeilChange> {
+    /// Says that the user wrote these new notes. Those of which someone else said so stay theirs.
+    pub fn write(&self, notes: impl IntoIterator<Item = Id>) -> Option<VeilChange> {
         let veil = self.last.clone().filter(|_| self.drawn)?;
-        let new = |note: &Id| !self.open.contains(note) && !self.has(me, note);
+        let known = |note: &Id| self.wrote.values().any(|own| own.contains(note));
+        let new = |note: &Id| !self.open.contains(note) && !known(note);
         let notes: Vec<Id> = notes.into_iter().filter(new).take(NOTES).collect();
         (!notes.is_empty()).then_some(VeilChange::Wrote { veil, notes })
     }

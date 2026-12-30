@@ -825,6 +825,13 @@ impl Gallery {
         } else {
             self.logs.rest();
         }
+        if self.page == Page::Canvas {
+            let (news, next) = self.sketch.frame(clock);
+            came |= news;
+            if let Some(next) = next {
+                tx.wake_after(next);
+            }
+        }
         came
     }
 

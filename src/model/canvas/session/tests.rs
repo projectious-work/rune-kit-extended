@@ -159,7 +159,7 @@ fn cnv342_changes_go_through_text_and_broken_ones_are_refused() {
     session.apply(&SessionChange::Timer(timer), &id("ann"));
     let veil = session.veil.draw(&id("ann"), ids(&["old"])).unwrap();
     session.apply(&SessionChange::Veil(veil), &id("ann"));
-    let wrote = session.veil.write(&id("ben"), ids(&["new"])).unwrap();
+    let wrote = session.veil.write(ids(&["new"])).unwrap();
     session.apply(&SessionChange::Veil(wrote), &id("ben"));
     let paused = session.timer.pause(&id("ann"), 10).unwrap();
     let mut all: Vec<SessionChange> = session.recap().into_iter().map(|(_, c)| c).collect();
@@ -204,7 +204,7 @@ fn cnv343_someone_who_joins_gets_the_state_of_now() {
     }
     let veil = session.veil.draw(&id("cy"), ids(&["old"])).unwrap();
     session.apply(&SessionChange::Veil(veil), &id("cy"));
-    let wrote = session.veil.write(&id("ben"), ids(&["n1", "n2"])).unwrap();
+    let wrote = session.veil.write(ids(&["n1", "n2"])).unwrap();
     session.apply(&SessionChange::Veil(wrote), &id("ben"));
     let joined = |session: &Session| {
         let mut new = Session::default();
@@ -317,9 +317,9 @@ fn cnv354_new_notes_are_read_only_by_who_wrote_them_until_all_are_shown() {
     let drawn = veil.draw(&ann, ids(&["old"])).unwrap();
     assert!(veil.apply(&drawn, &ann));
     assert_eq!(veil.draw(&ben, None), None);
-    let wrote = veil.write(&ben, ids(&["old", "new"])).unwrap();
+    let wrote = veil.write(ids(&["old", "new"])).unwrap();
     assert!(veil.apply(&wrote, &ben));
-    assert_eq!(veil.write(&ben, ids(&["new"])), None);
+    assert_eq!(veil.write(ids(&["new"])), None);
     let hides = |note: &str, who: &Id| veil.hides(&id(note), who);
     assert!(!hides("old", &ann) && hides("new", &ann) && !hides("new", &ben));
     assert_eq!(veil.wrote(&ben).count(), 1);

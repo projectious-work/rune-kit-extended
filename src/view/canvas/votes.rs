@@ -281,13 +281,14 @@ fn number(count: String, own: bool, kit: &Kit) -> El {
         (kit.c.layer_02, kit.c.text_base)
     };
     let high = kit.ty.ui_medium.line_px() + 2.0 * layout.space.hairline;
+    let round = high / 2.0;
     row()
         .min_w(high)
         .h(high)
         .px(layout.space.control)
         .items_center()
         .justify_center()
-        .radius(high / 2.0)
+        .radius(round)
         .fill(ground)
         .child(
             text(count)
@@ -339,7 +340,8 @@ pub(super) fn badges<S: 'static>(
         let key = format!("{}/votes/{}", link.key, element.id.key_part());
         let name = name(state, element, place, &link.messages, &messages);
         // Where the drawing is small, the buttons of neighbors would lie on each other. The panel has them.
-        let inner = if runs && w * camera.scale >= FEWEST * side {
+        let buttons = runs && w * camera.scale >= FEWEST * side;
+        let inner = if buttons {
             counter(link, state, [&key, &name], &element.id, count, side, kit)
         } else {
             let own = state.session().votes.ballot(&state.me());
@@ -372,16 +374,23 @@ pub(super) fn badges<S: 'static>(
                 .padding(layout.space.hairline)
                 .child(number(shown.clone(), strong, kit))
         };
+        let round = side / 2.0;
         let plate = inner
-            .radius(side / 2.0)
+            .radius(round)
             .border(layout.shape.line, kit.c.border_strong)
             .fill(design.level[1].surface);
         let plate = kit.elevate(plate, &design.level[1].shadow);
-        // Its middle stands on the corner of the element, so that it hides little of the text.
+        // It hides little of the text: a number stands around the corner, the buttons on the upper edge.
         let wide = 4.0 * side;
+        let high = kit.ty.ui_medium.line_px() + 4.0 * layout.space.hairline;
+        let [right, up] = if buttons {
+            [right, side / 2.0]
+        } else {
+            [right + high / 2.0, high * 0.75]
+        };
         all.push(
             row()
-                .absolute(right - wide, top - side / 2.0)
+                .absolute(right - wide, top - up)
                 .w(wide)
                 .justify_end()
                 .child(plate),

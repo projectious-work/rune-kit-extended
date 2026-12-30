@@ -3,7 +3,12 @@
 
 // Helpers of a test are test code too.
 #![allow(clippy::unwrap_used)]
-#![cfg(all(feature = "charts-core", feature = "planning", feature = "canvas"))]
+#![cfg(all(
+    feature = "charts-core",
+    feature = "planning",
+    feature = "canvas",
+    feature = "theme-projectious"
+))]
 
 #[path = "../examples/gallery/app.rs"]
 mod app;
@@ -12,10 +17,11 @@ mod spacing;
 
 use std::path::Path;
 
-use app::{Appearance, Gallery, Page};
+use app::{Appearance, Gallery, Page, Theme};
 use rune::render::cpu_boot::{CpuPainter, Scene, Target, attach_text};
 use rune::{Env, Key, KeyEvent, Mods, Runtime};
 use rune_kit_extended::view::canvas::{CanvasCommand, CanvasPanel};
+use rune_kit_extended::view::theme_projectious::FONTS;
 use rune_kit_extended::view::tokens::Design;
 
 const PAGES: [&str; 1] = ["canvas"];
@@ -32,7 +38,12 @@ fn open(id: &str, dark: bool, size: (f32, f32), density: f32) -> Runtime<Gallery
         gallery.set_appearance(Appearance::Dark);
     }
     gallery.set_page(Page::from_id(id).unwrap());
+    show(gallery, dark, size, density)
+}
+
+fn show(gallery: Gallery, dark: bool, size: (f32, f32), density: f32) -> Runtime<Gallery> {
     let mut rt = Runtime::new(gallery, app::view, size, Env::new(dark, density));
+    rt.poll = Some(app::poll);
     rt.set_srgb_blend(true);
     attach_text(&mut rt.text.atlas);
     settle(&mut rt);
@@ -257,4 +268,85 @@ fn cnv240_a_board_from_the_panel_begins_with_tasks() {
     run(&mut rt, CanvasCommand::Stop);
     click(&mut rt, "canvas/create/kind/2");
     save(&mut rt, size, "panel-templates");
+}
+
+/// The page in a theme.
+fn themed(theme: Theme, dark: bool, size: (f32, f32)) -> Runtime<Gallery> {
+    let mut gallery = Gallery::new();
+    if dark {
+        gallery.set_appearance(Appearance::Dark);
+    }
+    gallery.set_theme(theme);
+    gallery.set_page(Page::Canvas);
+    let mut rt = show(gallery, dark, size, 2.0);
+    if theme == Theme::Projectious {
+        rt.update(|_, tx| {
+            for font in FONTS {
+                assert!(!tx.add_static_font(font).is_empty(), "a font loads");
+            }
+            let (text, code) = Theme::Projectious.families();
+            tx.set_font_families(text, code);
+        });
+        settle(&mut rt);
+    }
+    rt
+}
+
+/// Lets time pass in the gallery, in steps in which it draws.
+fn wait(rt: &mut Runtime<Gallery>, seconds: usize) {
+    for _ in 0..seconds * 4 {
+        rt.frame(0.25);
+    }
+    settle(rt);
+}
+
+/// Clicks something of the panel, which scrolls, as the page of a phone does.
+fn press(rt: &mut Runtime<Gallery>, key: &'static str) {
+    for part in ["canvas/session-panel", key] {
+        rt.update(move |_, tx| tx.scroll_into_view(part));
+        settle(rt);
+    }
+    click(rt, key);
+}
+
+#[test]
+fn cnv359_the_others_vote_and_write_in_the_example() {
+    for (theme, name) in [(Theme::default(), ""), (Theme::Projectious, "-projectious")] {
+        for (dark, size) in [
+            (false, (1200.0, 800.0)),
+            (true, (1200.0, 800.0)),
+            (false, (360.0, 760.0)),
+        ] {
+            let look = match (dark, size.0 < 600.0) {
+                (true, _) => "dark",
+                (_, true) => "narrow",
+                _ => "light",
+            };
+            let mut rt = themed(theme, dark, size);
+            run(&mut rt, CanvasCommand::Panel(CanvasPanel::Session));
+            for key in [
+                "canvas/session/start/3",
+                "canvas/session/open/1",
+                "canvas/session/vote",
+            ] {
+                press(&mut rt, key);
+            }
+            wait(&mut rt, 8);
+            let said = tree(&rt);
+            assert!(said.contains("Ben (2), Cy Okafor (1)"), "{said}");
+            save(&mut rt, size, &format!("session-vote-{look}{name}"));
+            for key in [
+                "canvas/session/end",
+                "canvas/session/close",
+                "canvas/session/veil",
+            ] {
+                press(&mut rt, key);
+            }
+            wait(&mut rt, 7);
+            let said = tree(&rt);
+            assert!(said.contains("Cy Okafor"), "{said}");
+            assert!(!said.contains("Print labels"), "{said}");
+            save(&mut rt, size, &format!("session-hidden-{look}{name}"));
+        }
+    }
 }
