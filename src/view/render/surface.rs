@@ -40,16 +40,15 @@ pub enum LabelPlace {
 }
 
 /// What stands right of a [`PlotSurface`] with labels beside it.
+#[cfg(feature = "charts-core")]
 #[derive(Clone, Default)]
 enum AtRight {
     #[default]
     Nothing,
     /// The labels of the y axis, instead of left of the plot.
-    #[cfg(feature = "charts-core")]
     Labels,
     /// Those of a second y axis, whose values are written by this from the value of the first and
     /// its step.
-    #[cfg(feature = "charts-core")]
     Second(Rc<dyn Fn(f64, f64) -> String>),
 }
 
@@ -149,6 +148,7 @@ pub struct PlotSurface<'a> {
     marks: Vec<Primitive>,
     /// The least room of the y labels, so that surfaces above each other line up.
     least_left: f32,
+    #[cfg(feature = "charts-core")]
     at_right: AtRight,
 }
 
@@ -172,6 +172,7 @@ impl<'a> PlotSurface<'a> {
             fills: Vec::new(),
             marks: Vec::new(),
             least_left: 0.0,
+            #[cfg(feature = "charts-core")]
             at_right: AtRight::default(),
         }
     }

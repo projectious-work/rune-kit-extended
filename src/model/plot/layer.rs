@@ -74,6 +74,7 @@ pub(super) enum CandleLook {
     /// The same without the opening, in one color (`SPR-030`).
     Closes,
     /// A filled body without a direction: a volume beside such a line.
+    #[cfg_attr(not(feature = "charts-financial"), allow(dead_code))]
     Plain,
 }
 
@@ -223,6 +224,7 @@ impl Layer {
     }
 
     /// The same candles, filled in one color.
+    #[cfg(feature = "charts-financial")]
     #[must_use]
     pub(crate) fn plain(mut self) -> Layer {
         self.look = CandleLook::Plain;
