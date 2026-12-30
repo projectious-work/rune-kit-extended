@@ -46,8 +46,8 @@ pub mod planning;
 pub mod print;
 #[cfg(any(
     feature = "charts-core",
-    feature = "chess",
     feature = "chemistry",
+    feature = "chess",
     feature = "diagrams",
     feature = "export",
     feature = "math",
