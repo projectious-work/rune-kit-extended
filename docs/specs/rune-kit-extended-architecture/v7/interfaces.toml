@@ -485,7 +485,7 @@ effect = "file export actions (CSV, TSV, XLSX, PNG, SVG, PDF) in the grid and in
 
 [[feature]]
 name = "charts-special"
-enables = ["charts-statistical"]
+enables = ["charts-financial", "charts-network", "charts-statistical"]
 modules = []
 rune_kit_features = []
 effect = "gauges, funnels, radars, distributions, scientific and polar charts, chart builder"

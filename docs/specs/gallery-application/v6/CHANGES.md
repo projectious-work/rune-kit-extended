@@ -16,7 +16,7 @@ grows with each feature that reaches the collecting branch; it is frozen when al
 7. A group "Notation" with the pages "Chess" (`chess-diagrams@v1`) and "Chemistry" (`chemical-notation@v1`).
 8. The basis is `rune-kit-extended-architecture@v7`.
 
-**Added requirements:** `GAL-110`, `GAL-115`.
+**Added requirements:** `GAL-110`, `GAL-115`, `GAL-175`.
 
 **Changed:** `GAL-063` (it holds for the color themes too).
 

@@ -1,0 +1,43 @@
+# Interface catalog of spreadsheet-charts (feature v1). All items are additive; no frozen specification changes.
+catalog_version = 1
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v7/interfaces.toml"
+cargo_feature = "charts-core, charts-financial, charts-special"
+
+[limits]
+# The keys are the names in the error `limit_exceeded`.
+"special.parts" = 100
+"special.rings" = 8
+polynomial_degree = "1 to 6"
+hole = "0 to 0.9 of the radius"
+
+[model]
+module = "model.chart"
+core = [
+  "Series::marked(), smoothed(), on_second_axis(); is_marked(), is_smoothed(), is_on_second_axis()",
+  "ChartSpec::leftward(), is_leftward(); stacked_marks(&[Mark]), stacks(Mark) -> bool; second_y(AxisSpec), second_axis() -> Option<&AxisSpec>",
+  "Trend::{Logarithmic, Polynomial(u8), Power, Exponential}; CurveFit",
+]
+financial = [
+  "Period::closing(t_ms, [high, low, close], volume)",
+  "FinancialSpec::high_low_close(), prices_only(); shows_openings(), shows_volumes()",
+]
+pie = [
+  "Pie::new(Vec<PieSlice>, Vec<Option<f64>>) -> Result<Pie, ModelError>; rings(Vec<PieSlice>, Vec<SpecialSeries>); hole(share), rest(from, PieRest); slices(), all_rings(), hole_share(), rest_from(), total(ring), share(ring, slice)",
+  "PieSlice::new(id, title).pulled()", "PieRest::{Pie, Bar}",
+]
+special = ["SpecialData::Pie", "SpecialSpec::shown_as(usize), first_shape()", "XyMark::{Smooth, SmoothBoth}"]
+
+[errors]
+codes = ["duplicate_id", "limit_exceeded", "invalid_domain"]
+
+[view]
+module = "view.charts"
+charts = "ChartView, FinancialChart and SpecialChart as before; no new component"
+shapes = ["radar: areas, lines with points, lines", "field: contours, cells, contour lines"]
+messages = "SpecialMessages: slice, ring, of_ring, rest, rings_outward, pie_summary, rings_summary, contour_lines, areas, lines_and_points, lines; ChartMessages: financial_summary_closes, financial_close_bar"
+
+[stories]
+ids = ["charts.special.pie"]
+
+[keys]
+chart = "as core-charts, financial-charts and scientific-charts"
