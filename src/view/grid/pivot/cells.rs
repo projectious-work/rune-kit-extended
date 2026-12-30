@@ -167,15 +167,16 @@ pub(super) fn boxed(
     if look.end {
         content = content.child(el().grow(1.0));
     }
-    let edge = if look.current {
-        (layout.shape.line_strong, tokens.focus)
-    } else {
-        (layout.shape.line, tokens.line)
-    };
-    content
+    let cell = content
         .child(label)
         .focusable(false)
         .fill(fill)
-        .border(edge.0, edge.1)
-        .absolute(at[0], at[1])
+        .absolute(at[0], at[1]);
+    if look.current {
+        cell.border(layout.shape.line_strong, tokens.focus)
+    } else {
+        // Each cell draws two of its edges, so that no line is drawn twice.
+        let line = layout.shape.line;
+        cell.border_sides([0.0, line, line, 0.0], tokens.line)
+    }
 }

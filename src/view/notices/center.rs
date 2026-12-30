@@ -2,7 +2,7 @@
 
 use std::rc::Rc;
 
-use rune::{El, Icon, ScrollSpec, Tx, col, el, icon, row, text};
+use rune::{El, Icon, ScrollSpec, TextStyle, Tx, col, el, icon, row, text};
 use rune_kit::{
     Button, ButtonVariant, ControlSize, IconButton, IconButtonVariant, Kit, SegmentedControl,
     glyphs,
@@ -228,7 +228,8 @@ impl<'a, S: 'static> NoticeCenter<'a, S> {
         let layout = measures(kit);
         let space = layout.space;
         let roles = text_roles(kit);
-        let style = roles.style(if notice.read { roles.body } else { roles.h5 });
+        let body = roles.style(roles.body);
+        let style = if notice.read { body } else { strong(kit, body) };
         let key = entry_key(&self.key, &notice.id);
         let (glyph, color) = notice.level.sign(kit);
         // The sign stands beside the title, however many lines follow.
@@ -404,6 +405,15 @@ fn small_button<S: 'static>(
         button
     };
     button.build(kit).label(label)
+}
+
+/// `style` for what is new or next: the same letters with more weight, so that a list keeps one size.
+pub(super) fn strong(kit: &Kit, style: TextStyle) -> TextStyle {
+    let roles = text_roles(kit);
+    TextStyle {
+        weight: roles.style(roles.h5).weight,
+        ..style
+    }
 }
 
 /// Small text in the quiet color.

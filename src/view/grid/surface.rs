@@ -217,7 +217,8 @@ impl<S: 'static, R: RowSource + 'static> DataGrid<S, R> {
                     state.lead = lead;
                     let narrow = breakpoint.class(width) == WidthClass::Narrow;
                     let turned = std::mem::replace(&mut state.narrow, narrow) != narrow;
-                    if still && !turned {
+                    let spread = state.spread();
+                    if still && !turned && !spread {
                         tx.live_only();
                     }
                 }

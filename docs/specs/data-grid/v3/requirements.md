@@ -63,7 +63,8 @@ Normative, *EARS* style. IDs `DGR-NNN` are unique in this slug and never reused.
   event. An unknown row SHALL change nothing. The user SHALL be able to empty the selection by keyboard.
 - **DGR-044** Numbers SHALL stand at the end of their cell, also in a column without an editor.
 - **DGR-045** A grid whose host uses none of the additions of `added_types`, `tree-table`, `detail-rows`, `range-entry` and
-  `grid-formats` SHALL look and work as in `data-grid@v2`, except for `DGR-044`, `DGR-046`, `DGR-047` and `DGR-048`.
+  `grid-formats` SHALL look and work as in `data-grid@v2`, except for `DGR-044`, `DGR-046`, `DGR-047`,
+  `DGR-048` and `DGR-051`.
 - **DGR-046** Where the host formats no value, the grid and the pivot SHALL write values for people, in the language of the texts:
   "Yes" and "No" for Boolean values, numbers with groups, and days with the name of their month. A whole number SHALL get groups from
   five digits on, because one with four can be a year; sums, means, counts and numbers with decimal places
@@ -71,6 +72,10 @@ Normative, *EARS* style. IDs `DGR-NNN` are unique in this slug and never reused.
 - **DGR-047** A row that is not loaded SHALL say so once, in its first visible column, and show calm bars in the others. A row that is
   still loading SHALL show bars only and be named once for screen readers.
 - **DGR-048** Totals SHALL stand on a light ground, parted by a line from the rows. Titles of groups SHALL have the same ground.
+- **DGR-051** While every visible column has the width that the host gave it and all of them together are narrower than the grid,
+  they SHALL share the rest of the width in proportion to their widths. As soon as the user changes a width or the host sets
+  another arrangement with own widths, each column SHALL have exactly its width. A stored arrangement SHALL NOT contain the
+  shared widths before the user has changed one.
 - **DGR-041** Paste SHALL work wherever the grid stands in a window. For a paste that does not come as a key, the grid
   SHALL offer the root's handler a call that takes the text only while the focus is in the grid.
 - **DGR-043** If laying out the text of a cell costs far more than its length, by the measure `paragraph_effort` of
