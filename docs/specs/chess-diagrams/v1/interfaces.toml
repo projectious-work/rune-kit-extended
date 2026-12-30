@@ -1,0 +1,40 @@
+# Interface catalog of chess-diagrams (feature v1). All items are additive.
+catalog_version = 1
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v7/interfaces.toml"
+feature = "chess"
+
+[model_chess]
+board = "ChessSide, ChessKind, ChessPiece, Square::{new(file, rank), named(name), all()}, ChessMove::new(from, to)"
+position = "ChessPosition::{start(), empty(), parse(fen)}: fen(), piece(square), pieces(), turn(), number(), count(side), check(), end(), moves(), moves_from(square), play(&ChessMove), captures(&ChessMove), attacks(side, square), san(&ChessMove), read_san(text)"
+ends = ["Checkmate(winner)", "Stalemate"]
+game = "ChessGame::{new(position), parse(text, &ChessLimits) -> Result<Vec<ChessGame>, ChessError>}: pgn(), tags(), tag(name), set_tag(name, value), result(), set_result(result), version(), end()"
+places = "Ply::{START, named(name)}: name(); of a game: contains(at), position(at), move_at(at), san(at), before(at), after(at), last(at), main_line(), is_main(at)"
+notes = "comment(at), set_comment(at, text), lead(at), signs(at), set_signs(at, numbers), marks(at), set_marks(at, marks)"
+changes = "play(at, move) -> Option<Ply>, remove(at) -> Option<Ply>, promote(at)"
+marks = "ChessMark::{Square(square, tint), Arrow(from, to, tint)}; ChessTint::{Green, Red, Yellow, Blue}"
+lines = "ChessGame::lines() -> Vec<ChessLine>; the words are Number, Move, Comment, Lead and Result"
+
+[errors]
+chess_error = "ChessError { fault: ChessFault, line, column }"
+faults = ["Position", "Move", "Tag", "Comment", "Line", "Limit(name)"]
+
+[limits]
+text = "ChessLimits { bytes: 4_194_304, games: 1_000, moves: 50_000, depth: 32 }, set by the host"
+
+[view_chess]
+diagram = "ChessDiagram::new(label, &position): marks(marks), last_move(move), flipped(bool), area(from, to), coordinates(bool), print(bool), caption(text), counts(bool), width(points), build(&Kit) -> El"
+state = "ChessState::new(key, game): plays(sides), set_plays(sides), game(), edit(change), at(), go_to(at), play(move), is_flipped(), set_flipped(bool)"
+board = "ChessBoard::new(get, get_mut): coordinates(bool), print(bool), width(points), on_event(f), build(&S, &Kit) -> El"
+moves = "ChessMoves::new(get, get_mut): letters(bool), on_event(f), build(&S, &Kit) -> El"
+view = "ChessView::new(get, get_mut): coordinates(bool), print(bool), letters(bool), on_event(f), build(&S, &Kit) -> El, build_in(&S, &Kit, layer) -> El"
+events = ["Played(at)", "Shown(at)", "Changed"]
+messages = "ChessMessages, an extension of the Kit, in English and German"
+tokens = "ChessTokens { light, dark, print, paper, ink, last, chosen, check, marks, shown }, an extension of the Kit"
+export = "ChessState is Exportable: the view as a picture, the moves of the game as rows"
+
+[view_stories]
+ids = ["chess.diagram.looks", "chess.game.moves"]
+
+[gallery]
+page = "chess"
+group = "notation"

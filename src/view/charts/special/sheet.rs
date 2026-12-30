@@ -8,7 +8,9 @@ use rune::{Color, TextStyle};
 use rune_kit::Kit;
 
 use crate::model::chart::{BESIDE, Quality, wider};
-use crate::model::plot::{Axis, MarkerShape, SHORT_LABEL, Scale, StrokePattern, Ticks, Window};
+use crate::model::plot::{
+    Anchors, Axis, MarkerShape, SHORT_LABEL, Scale, StrokePattern, Ticks, Window,
+};
 use crate::view::render::{Figure, measure, width_of};
 use crate::view::tokens::{ChartTokens, caption, measures, overline, text_roles};
 
@@ -262,6 +264,17 @@ impl Voice {
     }
 }
 
+/// What a text stands on.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) enum Under {
+    /// The ground of the page.
+    Page,
+    /// Lines and other marks: its letters get an edge.
+    Marks,
+    /// An area of a color, on which it takes the ink that reads best.
+    Area(Paint),
+}
+
 /// A text at its place.
 #[derive(Clone, Debug, PartialEq)]
 pub(super) struct Caption {
@@ -269,8 +282,7 @@ pub(super) struct Caption {
     pub(super) voice: Voice,
     /// `[left, top, width, height]`.
     pub(super) rect: [f32; 4],
-    /// Whether it stands on a ground of its own.
-    pub(super) plate: bool,
+    pub(super) under: Under,
 }
 
 /// Where an item is.
@@ -462,6 +474,10 @@ pub(super) struct Gaps {
     pub(super) group: f32,
     /// The widths of a fine and a strong line, of the line of a series and of a sign.
     pub(super) line: f32,
+    /// The width of an axis and its marks.
+    pub(super) axis: f32,
+    /// The width of the outline of a pale area.
+    pub(super) outline: f32,
     pub(super) strong: f32,
     pub(super) series: f32,
     pub(super) sign: f32,
@@ -513,6 +529,15 @@ impl Axes {
 
     pub(super) fn y(&self, value: f64) -> f32 {
         self.rect[1] + self.rect[3] * (1.0 - along(value, self.y, self.kinds[1]))
+    }
+
+    /// Where the patterns of broken lines are tied to the data.
+    pub(super) fn anchors(&self) -> Option<Anchors> {
+        let ends = self.x.map(|v| match self.kinds[0] {
+            Axis::Log => v.log10(),
+            _ => v,
+        });
+        Some(Anchors::of(ends, self.rect[2])?.moved(self.rect[0]))
     }
 
     /// Whether a place is between the axes, with their edges.
@@ -618,6 +643,8 @@ impl<'a> Sheet<'a> {
                 related: space.related,
                 group: space.group,
                 line: layout.shape.line,
+                axis: tokens.axis_width,
+                outline: tokens.outline_width,
                 strong: layout.shape.line_strong,
                 series: tokens.line_width,
                 sign: tokens.marker_size,
@@ -835,12 +862,17 @@ impl<'a> Sheet<'a> {
     /// Writes a text where there is room for it: with the share `align` of its size left of and above
     /// `at`, moved inside the sheet, and not over another text. Whether it stands there.
     pub(super) fn say(&mut self, words: &str, voice: Voice, at: [f32; 2], align: [f32; 2]) -> bool {
-        self.write(words, voice, at, align, false)
+        self.write(words, voice, at, align, Under::Page)
     }
 
-    /// The same on a ground of its own, for a text over marks.
+    /// The same with its middle at a place over other marks.
     pub(super) fn say_over(&mut self, words: &str, voice: Voice, at: [f32; 2]) -> bool {
-        self.write(words, voice, at, [0.5, 0.5], true)
+        self.write(words, voice, at, [0.5, 0.5], Under::Marks)
+    }
+
+    /// The same on an area of a color.
+    pub(super) fn say_on(&mut self, words: &str, voice: Voice, at: [f32; 2], area: Paint) -> bool {
+        self.write(words, voice, at, [0.5, 0.5], Under::Area(area))
     }
 
     fn write(
@@ -849,13 +881,17 @@ impl<'a> Sheet<'a> {
         voice: Voice,
         at: [f32; 2],
         align: [f32; 2],
-        plate: bool,
+        under: Under,
     ) -> bool {
         let words = short(words);
         if words.is_empty() {
             return false;
         }
-        let around = if plate { self.gaps.hairline } else { 0.0 };
+        let around = if under == Under::Marks {
+            self.gaps.hairline
+        } else {
+            0.0
+        };
         let wide = self.width(&words, voice) + 2.0 * around;
         let high = self.height(voice);
         if wide > self.size[0] || high > self.size[1] {
@@ -873,7 +909,7 @@ impl<'a> Sheet<'a> {
                 words,
                 voice,
                 rect: [left, top, wide, high],
-                plate,
+                under,
             });
         }
         free
@@ -952,7 +988,7 @@ impl<'a> Sheet<'a> {
             self.line(vec![[at, above], [at, end]], gaps.line, Paint::Grid);
         }
         if !edge {
-            self.line(vec![[cross, above], [cross, end]], gaps.line, Paint::Axis);
+            self.line(vec![[cross, above], [cross, end]], gaps.axis, Paint::Axis);
         }
         // Where the vertical axis is at the left edge of the plot, its words have room only inside.
         let words_left = cross - left > widest + gaps.related;
@@ -967,7 +1003,7 @@ impl<'a> Sheet<'a> {
                 (cross + gaps.control, cross + gaps.related, 0.0)
             };
             if self.stand(words, [place, at], [align, 0.5]) {
-                self.line(vec![[cross, at], [tick, at]], gaps.line, Paint::Axis);
+                self.line(vec![[cross, at], [tick, at]], gaps.axis, Paint::Axis);
             }
         }
         if x.is_some() {
@@ -1001,12 +1037,12 @@ impl<'a> Sheet<'a> {
             };
             if self.stand(&word, [at, place], [0.5, align]) {
                 before = Some(value);
-                self.line(vec![[at, base], [at, tick]], gaps.line, Paint::Axis);
+                self.line(vec![[at, base], [at, tick]], gaps.axis, Paint::Axis);
             }
         }
         self.line(
             vec![[left, base], [left + wide, base]],
-            gaps.line,
+            gaps.axis,
             Paint::Axis,
         );
     }
@@ -1070,9 +1106,14 @@ impl<'a> Sheet<'a> {
         let Some(aside) = self.moved(at[0] - wide * align[0], wide) else {
             return false;
         };
-        // Through the middle of a plot run its lines, so a word there has a ground of its own.
+        // Through the middle of a plot run its lines.
+        let under = if self.through_zero {
+            Under::Marks
+        } else {
+            Under::Page
+        };
         let at = [at[0] + aside, at[1]];
-        self.write(words, Voice::Quiet, at, align, self.through_zero)
+        self.write(words, Voice::Quiet, at, align, under)
     }
 
     /// Whether ticks of this step are written as parts of π.

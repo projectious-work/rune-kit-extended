@@ -84,7 +84,7 @@ fn order_of_background_grid_layers_and_axes() {
         p[13],
         Primitive::Polyline {
             points: vec![[0.0, 200.0], [200.0, 100.0]],
-            width: 1.5,
+            width: 2.25,
             pattern: StrokePattern::Solid,
             role: PaintRole::Series(0)
         }
@@ -96,7 +96,7 @@ fn order_of_background_grid_layers_and_axes() {
         Primitive::Segment {
             from: [0.0, 0.0],
             to: [0.0, 200.0],
-            width: 1.0,
+            width: 2.5,
             role: PaintRole::Axis
         }
     );
@@ -105,7 +105,7 @@ fn order_of_background_grid_layers_and_axes() {
         Primitive::Segment {
             from: [0.0, 200.0],
             to: [400.0, 200.0],
-            width: 1.0,
+            width: 2.5,
             role: PaintRole::Axis
         }
     );
@@ -173,13 +173,13 @@ fn a_run_of_one_sample_is_a_marker_and_edges_are_kept() {
         vec![
             Primitive::Polyline {
                 points: vec![[-40.0, 200.0], [100.0, 200.0]],
-                width: 1.5,
+                width: 2.25,
                 pattern: StrokePattern::Solid,
                 role: PaintRole::Series(0)
             },
             Primitive::Marker {
                 at: [300.0, 0.0],
-                size: 3.0,
+                size: 4.5,
                 shape: MarkerShape::Circle,
                 role: PaintRole::Series(0)
             },
@@ -234,7 +234,7 @@ fn series_cycle_pattern_and_shape() {
             size,
             role: PaintRole::Series(3),
             ..
-        } if size == 6.0
+        } if size == 7.0
     ));
     assert!(matches!(
         p[5],
@@ -292,7 +292,7 @@ fn candles_have_a_wick_and_a_body() {
         Primitive::Segment {
             from: [60.0, 10.0],
             to: [60.0, 90.0],
-            width: 1.0,
+            width: 1.25,
             role: PaintRole::Gain
         }
     );
@@ -442,6 +442,68 @@ fn ple045_a_band_axis_has_no_grid_lines_and_draws_nothing_into_the_data() {
             let upright = from[0] == to[0];
             assert!(!upright || from[0] == 0.0, "{primitive:?}");
             assert!(!(upright && *role == PaintRole::Grid), "{primitive:?}");
+        }
+    }
+}
+
+/// The middles of the visible marks of the broken line, in values of the x axis.
+fn marks_at(state: &PlotState) -> Vec<f64> {
+    let scene = state.scene();
+    let (width, _) = scene.size();
+    let view = state.viewport().x;
+    let per_point = (view.end() - view.start()) / f64::from(width);
+    let line = scene.primitives().iter().find_map(|p| match p {
+        Primitive::Polyline {
+            points,
+            width,
+            pattern,
+            ..
+        } if *pattern != StrokePattern::Solid => Some((points, *width, *pattern)),
+        _ => None,
+    });
+    let Some((points, thick, pattern)) = line else {
+        return Vec::new();
+    };
+    crate::model::plot::broken(points, thick, pattern, scene.anchors())
+        .iter()
+        .map(|mark| f32::midpoint(mark[0][0], mark[mark.len() - 1][0]))
+        .filter(|at| (0.0..=width).contains(at))
+        .map(|at| view.start() + f64::from(at) * per_point)
+        .collect()
+}
+
+#[test]
+fn ple048_patterns_stay_at_the_data_while_the_plot_moves() {
+    // Samples 14 and 0.4 points apart.
+    for (each, wave) in [(7.0, 40.0), (0.2, 3.0)] {
+        let data: Vec<(f64, Option<f64>)> = (0..(1_000.0 / each) as u32)
+            .map(|i| f64::from(i) * each)
+            .map(|x| (x, Some(50.0 + 30.0 * (x / wave).sin())))
+            .collect();
+        let mut state = PlotState::new(
+            Axis::Linear,
+            Axis::Linear,
+            view((300.0, 500.0), (0.0, 100.0)),
+        );
+        state.apply(PlotInput::Resize {
+            width: 400.0,
+            height: 200.0,
+            scale: 1.0,
+        });
+        for id in ["first", "second"] {
+            state.add_layer(line(id, &data)).unwrap();
+        }
+        let still = marks_at(&state);
+        assert!(still.len() > 20, "{}", still.len());
+        for by in [0.3, 2.9, 11.0, 26.1] {
+            state.set_viewport(view((300.0 + by, 500.0 + by), (0.0, 100.0)));
+            let moved = marks_at(&state);
+            // Those that were and are inside have not moved along the line.
+            let inside = still.iter().filter(|&&x| x > 303.0 + by && x < 497.0);
+            for x in inside {
+                let near = moved.iter().map(|m| (m - x).abs()).fold(f64::MAX, f64::min);
+                assert!(near < 0.3, "the mark at {x} moved by {near}");
+            }
         }
     }
 }

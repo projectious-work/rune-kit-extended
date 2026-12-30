@@ -10,7 +10,7 @@ use super::parts::words;
 use crate::model::plan::{Kind, NetworkStep};
 use crate::view::messages::fill;
 use crate::view::render::{Arrow, clipped};
-use crate::view::tokens::{ChartTokens, PlanningTokens, measures};
+use crate::view::tokens::{ArrowTip, ChartTokens, PlanningTokens, edged, measures};
 
 /// The zoom from which a box has its dates and a line its sign.
 const DETAIL_ZOOM: f32 = 0.8;
@@ -123,7 +123,7 @@ pub(super) fn node_el<S>(link: &Ties<S>, state: &NetworkState, kit: &Kit, node: 
 /// selection stand above the others, which step back while there is one.
 pub(super) fn lines<S>(link: &Ties<S>, state: &NetworkState, kit: &Kit) -> (Vec<Arrow>, Vec<El>) {
     let layout = measures(kit);
-    let tokens = kit.ext::<PlanningTokens>();
+    let (tokens, looks) = (kit.ext::<PlanningTokens>(), kit.ext::<ChartTokens>());
     let net = state.net();
     let frame = state.frame();
     let size = state.zoom().clamp(0.5, 1.0);
@@ -163,34 +163,32 @@ pub(super) fn lines<S>(link: &Ties<S>, state: &NetworkState, kit: &Kit) -> (Vec<
             color
         };
         // A critical line is wider, a chosen one wider still, so that both show without color.
-        let steps = 1.0 + f32::from(u8::from(critical)) + f32::from(u8::from(chosen));
+        let width = match (critical, chosen) {
+            (false, false) => looks.axis_width,
+            (true, false) | (false, true) => looks.line_width,
+            (true, true) => looks.strong_width,
+        };
         let text = sign(state, ends.dependency, &link.messages);
         if state.zoom() >= DETAIL_ZOOM && !text.is_empty() {
             let high = layout.icon.regular;
             let room = (end[0] - before[0] - layout.space.related).max(0.0);
-            let label = row()
-                .px(layout.space.hairline)
-                .fill(kit.c.bg_base)
-                .min_w(0.0)
-                .child(
-                    words(kit, text)
-                        .color(kit.c.text_muted)
-                        .truncate()
-                        .min_w(0.0),
-                );
+            let label = edged(kit.c.text_muted, kit.c.bg_base, |ink| {
+                words(kit, text.clone()).color(ink).truncate().min_w(0.0)
+            });
             let place = row()
                 .size(room, high)
                 .justify_center()
                 .items_center()
                 .a11y_hidden()
                 .child(label);
-            signs.push(place.absolute(before[0], end[1] - high / 2.0));
+            // Above its line, not on it.
+            signs.push(place.absolute(before[0], end[1] - high - layout.space.hairline));
         }
         let arrow = Arrow {
             points,
-            width: steps * layout.shape.line,
+            width,
             color,
-            head: layout.space.related * size,
+            head: ArrowTip::of(width).scaled(size),
             bend: layout.shape.control * size,
         };
         drawn.push(((chosen, critical), arrow));
