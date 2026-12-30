@@ -36,7 +36,8 @@ prevails for them.
   without quotes, single quotes, comments and a comma after the last value.
 - **TMD-041** If a text cannot be read, then the model SHALL refuse it with the line, the column and the kind of fault, and without
   any of its content. No text SHALL stop the application.
-- **TMD-042** The model SHALL read registers of WaveJSON; a field without a name SHALL be reserved.
+- **TMD-042** The model SHALL read registers of WaveJSON; a field without a name SHALL be reserved. A value SHALL be read exactly,
+  or the text SHALL be refused.
 
 ## Bit fields
 
@@ -48,7 +49,8 @@ prevails for them.
 - **TMD-053** Texts SHALL not lie over each other. A note that has no room SHALL stay in the words of its field.
 - **TMD-054** An open field SHALL take the rest of its row or a whole one. Fields after it SHALL say how long they are and not where
   they stand. A field over more than three rows SHALL show as three with broken sides.
-- **TMD-055** WHEN the application sets a value, the drawing SHALL show its bits.
+- **TMD-055** WHEN the application sets a value, the drawing SHALL show its bits, in each row of the field. IF the field has
+  broken sides, or all fields with a value have more than 20,000 bits together, THEN only the words of the field SHALL say it.
 
 ## Gallery
 

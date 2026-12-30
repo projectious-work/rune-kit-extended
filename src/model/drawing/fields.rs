@@ -15,6 +15,9 @@ pub const MOST_BITS: u32 = 1_048_576;
 /// The most bits of a row.
 pub const MOST_WIDTH: u32 = 128;
 
+/// Up to here a number with a point or an exponent is exact.
+const EXACT: f64 = 9_007_199_254_740_992.0;
+
 /// How many bits a field has.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Long {
@@ -193,6 +196,7 @@ impl BitFields {
         let mut fields = Vec::new();
         for (at, one) in all.iter().enumerate().take(MOST_FIELDS + 1) {
             let bits = one.get("bits").and_then(Loose::number);
+            let bits = bits.filter(|bits| bits.fract() == 0.0);
             // A number beyond the limit is refused below.
             let bits = bits.ok_or(WaveFault::Missing("bits"))? as u32;
             let name = one.get("name").map(Loose::words).unwrap_or_default();
@@ -210,7 +214,12 @@ impl BitFields {
             let mut notes = Vec::new();
             for attribute in attributes {
                 match attribute {
-                    Loose::Number(n) if *n >= 0.0 && field.value.is_none() => {
+                    Loose::Whole(n) if field.value.is_none() => field.value = Some(*n),
+                    // More than any field shows, or not exact.
+                    Loose::Number(n) if *n >= EXACT => {
+                        return Err(ModelError::InvalidDomain.into());
+                    }
+                    Loose::Number(n) if n.fract() == 0.0 && *n >= 0.0 && field.value.is_none() => {
                         field.value = Some(*n as u64);
                     }
                     other => notes.push(other.words()),

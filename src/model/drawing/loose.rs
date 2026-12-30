@@ -68,6 +68,8 @@ pub(super) enum Loose {
     Object(Vec<(String, Loose)>),
     List(Vec<Loose>),
     Text(String),
+    /// A whole number from 0 on, which is exact.
+    Whole(u64),
     Number(f64),
     /// `true`, `false` and `null`.
     Other,
@@ -91,6 +93,7 @@ impl Loose {
 
     pub(super) fn number(&self) -> Option<f64> {
         match self {
+            Loose::Whole(n) => Some(*n as f64),
             Loose::Number(n) => Some(*n),
             Loose::Text(words) => words.trim().parse().ok(),
             _ => None,
@@ -102,6 +105,7 @@ impl Loose {
     pub(super) fn words(&self) -> String {
         match self {
             Loose::Text(words) => words.clone(),
+            Loose::Whole(n) => n.to_string(),
             Loose::Number(n) => n.to_string(),
             Loose::List(all) => {
                 let sign = |v: &&Loose| matches!(v, Loose::Text(t) if t == "tspan" || t == "text");
@@ -239,11 +243,14 @@ impl Reader<'_> {
                 match word.as_str() {
                     "true" | "false" | "null" | "undefined" => Ok(Loose::Other),
                     word => {
-                        let hex = word
-                            .strip_prefix("0x")
-                            .and_then(|h| u64::from_str_radix(h, 16).ok());
-                        let number = hex.map(|n| n as f64).or_else(|| word.parse().ok());
-                        let number = number.filter(|n: &f64| n.is_finite());
+                        let whole = match word.strip_prefix("0x") {
+                            Some(hex) => u64::from_str_radix(hex, 16).ok(),
+                            None => word.parse().ok(),
+                        };
+                        if let Some(whole) = whole {
+                            return Ok(Loose::Whole(whole));
+                        }
+                        let number = word.parse().ok().filter(|n: &f64| n.is_finite());
                         number.map(Loose::Number).ok_or(WaveFault::Syntax)
                     }
                 }

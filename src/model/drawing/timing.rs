@@ -11,7 +11,7 @@ use crate::model::base::{Id, ModelError};
 
 /// The most rows of one diagram, with its spaces and the names of groups.
 pub const MOST_ROWS: usize = 500;
-/// The most pieces of all signals together: levels, values and halves of clock periods.
+/// The most pieces of all signals together: levels, values, halves of clock periods and gaps.
 pub const MOST_PIECES: usize = 10_000;
 /// The longest diagram, in steps.
 pub const MOST_TIME: f32 = 5_000.0;
@@ -438,7 +438,7 @@ impl TimingDiagram {
                 TimingRow::End => open = open.checked_sub(1).ok_or(ModelError::InvalidDomain)?,
                 TimingRow::Signal(signal) => {
                     signal.settle(index)?;
-                    pieces += signal.pieces.len();
+                    pieces += signal.pieces.len() + signal.gaps.len();
                     let own = signal.values().map(|(id, _)| id);
                     for id in own.chain([signal.id.clone()]) {
                         if !ids.insert(id.clone()) {

@@ -428,3 +428,138 @@ fn tmd_042_a_register_is_read() {
         WaveFault::Refused(_)
     ));
 }
+
+/// `TMD-055`: a value over several rows shows a digit for each bit, below the name in each row.
+#[test]
+fn tmd_055_a_value_over_several_rows_shows_its_bits() {
+    let digits = |drawing: &Drawing| -> Vec<([f32; 4], String)> {
+        let marks = drawing.marks().iter();
+        let own = marks.filter_map(|mark| match mark {
+            Mark::Text {
+                rect,
+                words,
+                style: Type::Code,
+                ..
+            } => Some((*rect, words.clone())),
+            _ => None,
+        });
+        own.collect()
+    };
+    for packet in [false, true] {
+        let fields = vec![Field::new("a", "Word", 24).value(0xF0_0001).note("RW")];
+        let diagram = if packet {
+            BitFields::packet(8, fields)
+        } else {
+            BitFields::register(8, fields)
+        };
+        let drawing = sketched(&diagram.unwrap());
+        let found = digits(&drawing);
+        assert_eq!(found.len(), 24);
+        assert_eq!(found.iter().filter(|(_, w)| w == "1").count(), 5);
+        let within = part(&drawing, "a").1;
+        for (at, (rect, _)) in found.iter().enumerate() {
+            assert!(over(*rect, within), "{rect:?} is outside of {within:?}");
+            assert!(found[..at].iter().all(|(other, _)| !over(*rect, *other)));
+            assert!(!over(*rect, text(&drawing, "Word").unwrap()));
+        }
+    }
+    // One with broken sides says its value only in words.
+    let long = vec![Field::new("a", "Long", 3_000).value(5)];
+    let drawing = sketched(&BitFields::register(1, long).unwrap());
+    assert!(digits(&drawing).is_empty());
+    assert!(part(&drawing, "a").0.contains("value 5 (0x5)"));
+    let text = "{reg: [{bits: 16, attr: 5}], config: {bits: 8}}";
+    assert_eq!(
+        digits(&sketched(&BitFields::from_wavejson(text).unwrap())).len(),
+        16
+    );
+}
+
+/// `TMD-012`: neither many values nor many rows cut the fields off.
+#[test]
+fn tmd_012_the_largest_fields_are_drawn() {
+    for (width, bits) in [
+        (1, 3),
+        (1, 64),
+        (1, 3_000),
+        (128, 384),
+        (128, 3_000),
+        (7, 64),
+    ] {
+        for packet in [false, true] {
+            let field = |n: usize| {
+                Field::new(format!("f{n}"), "Name", bits)
+                    .value(5)
+                    .note("RW")
+            };
+            let fields = (0..300).map(field).collect();
+            let diagram = if packet {
+                BitFields::packet(width, fields)
+            } else {
+                BitFields::register(width, fields)
+            };
+            let drawing = sketched(&diagram.unwrap());
+            assert!(!drawing.is_cut(), "{width} {bits} {packet}");
+            assert_eq!(drawing.parts().len(), 300);
+        }
+    }
+}
+
+/// `TMD-042`: a value is exact, or it is refused.
+#[test]
+fn tmd_042_a_large_value_is_exact() {
+    let read = |attr: &str| {
+        let text = format!("{{reg: [{{bits: 64, name: 'a', attr: {attr}}}]}}");
+        BitFields::from_wavejson(&text)
+    };
+    let value = |attr: &str| read(attr).unwrap().value(&Id::new("field-1"));
+    assert_eq!(value("0x123456789ABCDEF1"), Some(0x1234_5678_9ABC_DEF1));
+    assert_eq!(value("18446744073709551615"), Some(u64::MAX));
+    assert_eq!(value("5.0"), Some(5));
+    // Half a bit is no value, so it is only a note.
+    assert_eq!(value("1.5"), None);
+    for attr in ["18446744073709551616", "1e30", "0x10000000000000000"] {
+        assert!(read(attr).is_err(), "{attr}");
+    }
+    assert!(BitFields::from_wavejson("{reg: [{bits: 1.5}]}").is_err());
+}
+
+/// `TMD-011`: gaps count for the limit of the whole diagram.
+#[test]
+fn tmd_011_gaps_have_a_limit_together() {
+    let wave = format!("0{}", "|".repeat(4_998));
+    let text = |signals: usize| {
+        let one = format!("{{wave: '{wave}'}},");
+        format!("{{signal: [{}]}}", one.repeat(signals))
+    };
+    let error = TimingDiagram::from_wavejson(&text(4)).unwrap_err();
+    let limit = ModelError::LimitExceeded { limit: "pieces" };
+    assert_eq!(error.fault, WaveFault::Refused(limit));
+    let two = TimingDiagram::from_wavejson(&text(2)).unwrap();
+    assert!(!sketched(&two).is_cut());
+}
+
+/// `TMD-012`: many links with words between many values, which took nine seconds once.
+#[test]
+fn tmd_012_links_between_many_values_are_drawn() {
+    let rows = |row: usize| {
+        let mut signal = Signal::new(format!("s{row}"), "S");
+        for at in 0..500 {
+            if at % 50 == 0 {
+                signal = signal.mark(format!("{row}-{}", at / 50));
+            }
+            signal = signal.value("12", 1.0);
+        }
+        signal
+    };
+    let link = |n: usize| {
+        let (from, to) = (n % 20, (n * 7 + 3) % 20);
+        let ends = [format!("{from}-{}", n % 10), format!("{to}-{}", n / 20)];
+        let [from, to] = ends;
+        TimingLink::new(format!("l{n}"), from, to).words("because")
+    };
+    let diagram = signals((0..20).map(rows).collect(), (0..200).map(link).collect());
+    let drawing = sketched(&diagram.unwrap());
+    assert!(!drawing.is_cut());
+    assert_eq!(drawing.parts().len(), 10_220);
+}

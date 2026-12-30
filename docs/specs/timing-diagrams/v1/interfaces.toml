@@ -22,7 +22,7 @@ wave_error = "WaveError { fault: WaveFault, line, column }; WaveFault::{Syntax, 
 
 [limits]
 rows = "MOST_ROWS = 500"
-pieces = "MOST_PIECES = 10_000 of all signals together"
+pieces = "MOST_PIECES = 10_000 of all signals together, with their gaps"
 time = "MOST_TIME = 5_000 steps"
 links = "MOST_TIMING_LINKS = 200 links, and as many lines through all signals"
 fields = "MOST_FIELDS = 300"

@@ -12,6 +12,8 @@ const SHOWN: u32 = 3;
 const STACKED: usize = 4;
 /// Up to so many rows show a line for each bit.
 const TICKED: usize = 100;
+/// The most bits of all fields with a value that show their digits.
+const DIGITS: u64 = 20_000;
 /// How much of gray the area of a reserved field has.
 const RESERVED: f32 = 0.14;
 
@@ -22,6 +24,8 @@ struct Chunk {
     bits: [u32; 2],
     /// Its columns from the left, from the first to the one after the last.
     columns: [u32; 2],
+    /// The value whose digits it shows.
+    digits: Option<u64>,
 }
 
 /// One or more rows of the same division, which are drawn as one.
@@ -64,9 +68,23 @@ impl BitFields {
         self.fields[field].long == Long::Open
     }
 
+    /// The value of each field that shows its digits: not one with broken sides, and none if there
+    /// are too many.
+    fn digits(&self) -> Vec<Option<u64>> {
+        let own = self.fields.iter().zip(&self.places);
+        let valued = own.clone().filter(|(field, _)| field.value.is_some());
+        let all: u64 = valued.map(|(_, [from, to])| u64::from(to - from)).sum();
+        let shown = own.map(|(field, [from, to])| {
+            let whole = to.saturating_sub(from.next_multiple_of(self.width)) / self.width;
+            field.value.filter(|_| all <= DIGITS && whole <= SHOWN)
+        });
+        shown.collect()
+    }
+
     /// The rows of the diagram from top to bottom.
     fn blocks(&self) -> Vec<Block> {
         let width = self.width;
+        let digits = self.digits();
         let mut blocks: Vec<Block> = Vec::new();
         for (field, [from, to]) in self.places.iter().copied().enumerate() {
             let mut at = from;
@@ -74,7 +92,9 @@ impl BitFields {
                 let (row, column) = (at / width, at % width);
                 let whole = (to - at) / width;
                 let (rows, end) = if column == 0 && whole > 0 {
-                    (whole, at + whole * width)
+                    // Digits need rows of their own.
+                    let rows = if digits[field].is_some() { 1 } else { whole };
+                    (rows, at + rows * width)
                 } else {
                     (1, to.min((row + 1) * width))
                 };
@@ -88,6 +108,7 @@ impl BitFields {
                     field,
                     bits: [at, end],
                     columns,
+                    digits: digits[field],
                 };
                 match blocks.last_mut().filter(|b| b.first == row) {
                     Some(block) => block.chunks.push(chunk),
@@ -205,9 +226,12 @@ impl BitFields {
 
     /// Whether a block has notes and values.
     fn extras(&self, block: &Block) -> [bool; 2] {
-        let mut fields = block.chunks.iter().map(|c| &self.fields[c.field]);
-        let noted = fields.clone().any(|f| !f.note.is_empty());
-        [noted, fields.any(|f| f.value.is_some())]
+        let mut chunks = block.chunks.iter();
+        let noted = |c: &Chunk| !self.fields[c.field].note.is_empty();
+        [
+            chunks.clone().any(noted),
+            chunks.any(|c| c.digits.is_some()),
+        ]
     }
 
     /// The numbers and lines above all rows of a packet.
@@ -290,7 +314,7 @@ impl BitFields {
                 Way::None | Way::Below => {}
             }
             let last = foot - space.related;
-            if let Some(value) = field.value {
+            if let Some(value) = chunk.digits {
                 for at in chunk.bits[0]..chunk.bits[1] {
                     let digit = at - self.places[chunk.field][0];
                     let set = digit < 64 && value >> digit & 1 == 1;

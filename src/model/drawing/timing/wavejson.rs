@@ -90,7 +90,9 @@ impl Lanes {
         .into_iter();
         let wave = match one.get("wave") {
             Some(Loose::Text(wave)) => wave.as_str(),
-            Some(Loose::Number(_)) => return Err(WaveFault::Missing("wave").into()),
+            Some(Loose::Number(_) | Loose::Whole(_)) => {
+                return Err(WaveFault::Missing("wave").into());
+            }
             _ => "",
         };
         let mut before = 'x';

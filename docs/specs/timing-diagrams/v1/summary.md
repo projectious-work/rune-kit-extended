@@ -27,7 +27,7 @@ data, or a text in the notation of WaveDrom.
 |---|---|
 | Register or packet | Bit 0 stands at the right, or at the left. |
 | The unit of time | Without one, the axis and the words count steps. |
-| Limits | 500 rows, 10,000 levels and values, 5,000 steps; 300 fields. More are refused. |
+| Limits | 500 rows, 10,000 levels, values and gaps, 5,000 steps; 300 fields. More are refused. |
 
 ## Terms and idea explained
 

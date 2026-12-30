@@ -1,6 +1,7 @@
 //! Puts a [`TimingDiagram`] on the sheet.
 
 use std::cmp::Ordering;
+use std::collections::HashMap;
 
 use super::super::lines::{bezier, bow, corners, middle};
 use super::super::sketch::{
@@ -157,46 +158,115 @@ pub(in crate::model::drawing) fn torn(at: [f32; 2], half: f32, pen: &mut Sketch<
     pen.line(right, stroke);
 }
 
-/// What texts have to keep clear of.
-#[derive(Default)]
+/// How many cells lie beside and below each other at the most.
+const CELLS: [f32; 2] = [200.0, 1_000.0];
+/// The least size of a cell, in points.
+const CELL: f32 = 64.0;
+/// Where more than this lies in one cell, nothing keeps clear of anything any more.
+const CROWDED: usize = 200;
+
+/// What texts have to keep clear of, in cells, so that only what is near is looked at.
 struct Taken {
-    all: Vec<[f32; 4]>,
-    /// Those of them that are texts.
-    texts: Vec<[f32; 4]>,
+    cell: [f32; 2],
+    /// The boxes, and which of them are texts.
+    all: Vec<([f32; 4], bool)>,
+    cells: HashMap<[u16; 2], Vec<usize>>,
 }
 
 impl Taken {
+    /// For a drawing that is so large.
+    fn new(size: [f32; 2]) -> Taken {
+        let cell = [0, 1].map(|i| (size[i] / CELLS[i]).max(CELL));
+        Taken {
+            cell,
+            all: Vec::new(),
+            cells: HashMap::new(),
+        }
+    }
+
+    /// The cells that a box touches; what lies outside of the drawing belongs to those at its edge.
+    fn touched(&self, [x, y, w, h]: [f32; 4]) -> impl Iterator<Item = [u16; 2]> + use<> {
+        let at = |i: usize, value: f32| (value / self.cell[i]).clamp(0.0, CELLS[i]) as u16;
+        let (left, right) = (at(0, x), at(0, x + w));
+        let (top, foot) = (at(1, y), at(1, y + h));
+        (left..=right).flat_map(move |x| (top..=foot).map(move |y| [x, y]))
+    }
+
+    fn put(&mut self, rect: [f32; 4], text: bool) {
+        for cell in self.touched(rect) {
+            let own = self.cells.entry(cell).or_default();
+            if own.len() < CROWDED {
+                own.push(self.all.len());
+            }
+        }
+        self.all.push((rect, text));
+    }
+
     fn text(&mut self, rect: [f32; 4]) {
-        self.all.push(rect);
-        self.texts.push(rect);
+        if rect[2] > 0.0 {
+            self.put(rect, true);
+        }
+    }
+
+    fn line(&mut self, points: &[[f32; 2]]) {
+        for rect in boxes(points) {
+            self.put(rect, false);
+        }
+    }
+
+    /// The boxes in the cells of another one, each once.
+    fn near(&self, rect: [f32; 4]) -> impl Iterator<Item = ([f32; 4], bool)> {
+        let cells = self.touched(rect).filter_map(|cell| self.cells.get(&cell));
+        let mut near: Vec<usize> = cells.flatten().copied().collect();
+        near.sort_unstable();
+        near.dedup();
+        near.into_iter().map(|at| self.all[at])
     }
 
     /// Whether a point lies in a text or close to it.
     fn holds(&self, [x, y]: [f32; 2]) -> bool {
         let near = 2.0;
-        let mut texts = self.texts.iter();
-        texts.any(|[a, b, w, h]| (a - near..a + w + near).contains(&x) && (*b..b + h).contains(&y))
-    }
-
-    fn line(&mut self, points: &[[f32; 2]]) {
-        for pair in points.windows(2) {
-            let [a, b] = [pair[0], pair[1]];
-            let (x, y) = (a[0].min(b[0]), a[1].min(b[1]));
-            let size = [(a[0] - b[0]).abs(), (a[1] - b[1]).abs()];
-            self.all
-                .push([x - 1.5, y - 1.5, size[0] + 3.0, size[1] + 3.0]);
-        }
+        let mut found = self.near([x - near, y, 2.0 * near, 0.0]);
+        found.any(|([a, b, w, h], text)| {
+            text && (a - near..a + w + near).contains(&x) && (b..b + h).contains(&y)
+        })
     }
 
     /// How much of a box is taken.
-    fn share(&self, [x, y, w, h]: [f32; 4]) -> f32 {
-        let over = |[a, b, c, d]: &[f32; 4]| {
-            let wide = (x + w).min(a + c) - x.max(*a);
-            let high = (y + h).min(b + d) - y.max(*b);
-            wide.max(0.0) * high.max(0.0)
-        };
-        self.all.iter().map(over).sum()
+    fn share(&self, rect: [f32; 4]) -> f32 {
+        self.near(rect).map(|(own, _)| shared(rect, own)).sum()
     }
+}
+
+/// How much two boxes share.
+fn shared([x, y, w, h]: [f32; 4], [a, b, c, d]: [f32; 4]) -> f32 {
+    let wide = (x + w).min(a + c) - x.max(a);
+    let high = (y + h).min(b + d) - y.max(b);
+    wide.max(0.0) * high.max(0.0)
+}
+
+/// The boxes around the pieces of a line. A long slanted piece has many small ones, because the box
+/// around all of it holds mostly what is free.
+fn boxes(points: &[[f32; 2]]) -> Vec<[f32; 4]> {
+    let mut out = Vec::new();
+    for pair in points.windows(2) {
+        let [a, b] = [pair[0], pair[1]];
+        let far = [b[0] - a[0], b[1] - a[1]];
+        let count = (far[0].abs().min(far[1].abs()) / 16.0)
+            .ceil()
+            .clamp(1.0, 64.0);
+        for part in 0..count as u16 {
+            let at = |part: u16| {
+                let share = f32::from(part) / count;
+                [a[0] + far[0] * share, a[1] + far[1] * share]
+            };
+            let (a, b) = (at(part), at(part + 1));
+            let (x, y) = (a[0].min(b[0]), a[1].min(b[1]));
+            let size = [(a[0] - b[0]).abs(), (a[1] - b[1]).abs()];
+            out.push([x - 1.5, y - 1.5, size[0] + 3.0, size[1] + 3.0]);
+        }
+    }
+    out
 }
 
 impl TimingDiagram {
@@ -635,7 +705,10 @@ fn words(
             sizes.x(piece.from) + sizes.slope_at(pieces, at),
             sizes.x(piece.to),
         ];
-        let gaps = || signal.gaps.iter().map(|gap| sizes.x(*gap));
+        // They are in their order, so that only those within the value are looked at.
+        let first = signal.gaps.partition_point(|gap| *gap < piece.from);
+        let last = signal.gaps.partition_point(|gap| *gap < piece.to);
+        let gaps = || signal.gaps[first..last].iter().map(|gap| sizes.x(*gap));
         let clear = widest(range, gaps().chain(crossed.iter().copied()), sizes.control);
         let wide = pen.measure(words, Type::Small)[0];
         // A line may cross the words before they are shortened, but not a break.
@@ -686,8 +759,7 @@ fn arrow(
     if !link.words.is_empty() {
         let gap = pen.spacing().control;
         let size = pen.measure(&link.words, Type::Small);
-        let mut own = Taken::default();
-        own.line(&points);
+        let own = boxes(&points);
         let mut best: Option<(f32, [f32; 2], Anchor)> = None;
         for share in [0.5, 0.4, 0.6, 0.3, 0.7, 0.2, 0.8] {
             let at = ((points.len() - 1) as f32 * share) as usize;
@@ -701,7 +773,8 @@ fn arrow(
             for left in [true, false] {
                 let anchor = Anchor::beside(along, left);
                 let rect = anchor.rect(at, size, gap);
-                let over = taken.share(rect) + own.share(rect);
+                let own: f32 = own.iter().map(|own| shared(rect, *own)).sum();
+                let over = taken.share(rect) + own;
                 if best.is_none_or(|(least, ..)| over < least) {
                     best = Some((over, at, anchor));
                 }
@@ -768,7 +841,7 @@ impl Picture for TimingDiagram {
         self.grid(&sizes, bottom, pen);
         let end = self.lines_through(&sizes, bottom, pen);
         let right = sizes.x(self.steps());
-        let mut taken = Taken::default();
+        let mut taken = Taken::new([right, bottom]);
         let mut open = Vec::new();
         for (index, (row, place)) in self.rows.iter().zip(&places).enumerate() {
             let top = place.top;
