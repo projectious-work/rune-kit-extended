@@ -46,7 +46,7 @@ which prevails for them.
 
 ## What shows
 
-- **COE-030** The data grid, the board, forms, the property inspector, the plan, both calendars, the node editor, the dashboard,
+- **COE-030** The data grid, the fields of a pivot, the board, forms, the property inspector, the plan, both calendars, the node editor, the dashboard,
   the file manager and both text editors SHALL show who else is where, and say it to assistive technology. `attended`
   SHALL do the same for any other element.
 - **COE-031** `PeopleBar` SHALL list everyone who is there, lead to where someone is and hide the others.

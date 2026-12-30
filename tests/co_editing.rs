@@ -20,7 +20,9 @@ use rune_kit_extended::model::form::{
 use rune_kit_extended::model::graph::{
     Flow, FlowHistory, FlowKind, FlowLink, FlowNode, FlowPort, PortRef,
 };
-use rune_kit_extended::model::grid::{CellValue, ColumnSpec, Editor, RowSource};
+use rune_kit_extended::model::grid::{
+    CellValue, ColumnSpec, Editor, PivotAggregate, PivotLayout, PivotPlace, RowSource,
+};
 use rune_kit_extended::model::plan::{Plan, Task};
 use rune_kit_extended::model::schedule::{Appointment, Bookable, Schedule, When};
 use rune_kit_extended::model::time::{Date, Instant, Zone};
@@ -29,7 +31,7 @@ use rune_kit_extended::rune::{Cx, El, Env, Key, Runtime, col, row, text};
 use rune_kit_extended::rune_kit::Kit;
 use rune_kit_extended::view::files::{FileManager, FileManagerState};
 use rune_kit_extended::view::graph::{NodeEditorState, NodeEditorView};
-use rune_kit_extended::view::grid::{DataGrid, DataGridState};
+use rune_kit_extended::view::grid::{DataGrid, DataGridState, PivotFields, PivotState};
 use rune_kit_extended::view::patterns::{
     Board, BoardCard, BoardColumn, BoardState, Crumb, Form, FormEdits, KanbanBoard, PeopleBar,
     PeopleEvent, PropertyInspector, PropertyInspectorState, attended,
@@ -74,10 +76,11 @@ enum Scene {
     Nodes,
     Dashboard,
     Files,
+    Pivot,
     Other,
 }
 
-const SCENES: [Scene; 11] = [
+const SCENES: [Scene; 12] = [
     Scene::Board,
     Scene::Grid,
     Scene::Form,
@@ -88,6 +91,7 @@ const SCENES: [Scene; 11] = [
     Scene::Nodes,
     Scene::Dashboard,
     Scene::Files,
+    Scene::Pivot,
     Scene::Other,
 ];
 
@@ -111,6 +115,7 @@ struct App {
     nodes: NodeEditorState,
     dashboard: DashboardState,
     files: FileManagerState,
+    pivot: PivotState,
 }
 
 impl App {
@@ -127,6 +132,7 @@ impl App {
             Scene::Nodes => self.nodes.presence_mut(),
             Scene::Dashboard => self.dashboard.presence_mut(),
             Scene::Files => self.files.presence_mut(),
+            Scene::Pivot => self.pivot.presence_mut(),
             Scene::Other => &mut self.presence,
         }
     }
@@ -143,6 +149,7 @@ impl App {
             Scene::Nodes => self.nodes.presence(),
             Scene::Dashboard => self.dashboard.presence(),
             Scene::Files => self.files.presence(),
+            Scene::Pivot => self.pivot.presence(),
             Scene::Other => &self.presence,
         }
     }
@@ -182,6 +189,7 @@ fn spots(scene: Scene) -> [Spot; 3] {
         Scene::Nodes => two("orders", "open"),
         Scene::Dashboard => two("chart", "plan"),
         Scene::Files => two("offer", "plans"),
+        Scene::Pivot => two("city", "note"),
         Scene::Other => two("logo", "logo"),
     };
     [ann.writing(true), heron, theo]
@@ -260,6 +268,12 @@ fn view(app: &App, _: &mut Cx<App>) -> El {
             |a: &mut App| &mut a.files,
         )
         .build(app, kit, &mut layer),
+        Scene::Pivot => PivotFields::new(
+            |a: &App| &a.pivot,
+            |a: &mut App| &mut a.pivot,
+            |a: &App| &a.rows,
+        )
+        .build(app, kit),
         Scene::Other => attended(
             text("A logo of the host").color(kit.c.text_base),
             &app.presence,
@@ -380,6 +394,11 @@ fn app(scene: Scene) -> App {
     });
     let mut grid = DataGridState::new("grid", specs.to_vec());
     grid.refresh(&rows).unwrap();
+    let mut pivot = PivotState::new("pivot", specs.to_vec());
+    let mut layout = PivotLayout::default();
+    assert!(layout.place(&id("city"), PivotPlace::Rows, None, PivotAggregate::Count));
+    assert!(layout.place(&id("count"), PivotPlace::Values, None, PivotAggregate::Sum));
+    pivot.set_layout(layout, &rows).unwrap();
     let field = |key: &str, name: &str| FieldSpec::new(key, name, FieldKind::Text);
     let form = FormState::new(vec![
         field("name", "Name"),
@@ -428,6 +447,7 @@ fn app(scene: Scene) -> App {
         bookings: BookingState::new("bookings", schedule(), resources, Zone::utc()),
         nodes: nodes_state(),
         dashboard: DashboardState::new("dash", panels, layout).unwrap(),
+        pivot,
         files: FileManagerState::new(root, Loadable::Ready(entries)).unwrap(),
     };
     app.at().set_people(people());
@@ -519,5 +539,25 @@ fn pictures() {
             let name = format!("{scene:?}-{look}").to_lowercase();
             save(&mut rt, size, "co-editing", &name);
         }
+    }
+}
+
+#[test]
+fn coe030_the_place_in_a_pivot_is_the_field_whose_menu_is_open() {
+    let mut rt = run(app(Scene::Pivot));
+    assert_eq!(rt.state.pivot.spot(), None);
+    for (key, spot) in [
+        ("pivot/fields/field/city/more", Spot::at(id("city"))),
+        (
+            "pivot/fields/value/0/aggregate",
+            Spot::at(id("count")).in_part(id("values")),
+        ),
+        ("pivot/fields/field/note/add", Spot::at(id("note"))),
+    ] {
+        rt.update(|a, _| a.pivot = app(Scene::Pivot).pivot);
+        settle(&mut rt);
+        rt.click(key);
+        settle(&mut rt);
+        assert_eq!(rt.state.pivot.spot(), Some(spot.writing(true)), "{key}");
     }
 }

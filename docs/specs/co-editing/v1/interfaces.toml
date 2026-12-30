@@ -41,7 +41,7 @@ event = "PeopleEvent::{Opened(bool), Hidden(bool), Chosen(Id)}"
 wrapper = "attended(El, &Presence, &Id, &Kit) -> El"
 
 [states]
-all = "DataGridState, BoardState, FormEdits, PropertyInspectorState, GanttState, ScheduleState, BookingState, NodeEditorState, DashboardState, FileManagerState, MarkdownEditorState, BlockEditorState: presence(), presence_mut()"
+all = "DataGridState, PivotState, BoardState, FormEdits, PropertyInspectorState, GanttState, ScheduleState, BookingState, NodeEditorState, DashboardState, FileManagerState, MarkdownEditorState, BlockEditorState: presence(), presence_mut()"
 spot = "spot() on each of them but DashboardState, whose host knows the panel"
 editors = "MarkdownEditorState and BlockEditorState: share(Shared<_>) -> Result<(), ModelError>, shared(), outgoing(), receive(Sent<_>)"
 events = "MarkdownEditorEvent and BlockEditorEvent: Moved"
