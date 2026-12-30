@@ -3,8 +3,8 @@
 
 use std::cell::Cell;
 
+use rune::El;
 use rune::image::{Image, ImageCache};
-use rune::{El, col};
 use rune_kit_extended::model::base::{Id, Loadable};
 use rune_kit_extended::rune_kit::Kit;
 use rune_kit_extended::view::editor::{
