@@ -11,6 +11,7 @@ use rune_kit::{
 use super::conditions::{Entry, Group, Node, Op, Part, Test};
 use super::link::Link;
 use super::state::{DataGridEvent, DataGridState};
+use super::words::Words;
 use crate::model::base::Id;
 use crate::model::grid::{CONDITION_DEPTH, Editor, FilterSpec, Join, RowSource};
 use crate::view::messages::{GridTexts, fill};
@@ -226,6 +227,7 @@ impl<S: 'static, R: RowSource + 'static> FilterBuilder<S, R> {
     fn test(&self, s: &S, kit: &Kit, layer: &mut Vec<El>, test: &Test) -> El {
         let state = (self.link.get)(s);
         let texts = &*kit.ext::<GridTexts>();
+        let way = Words::of(kit);
         let space = measures(kit).space;
         let entry = test.entry();
         let name = match &entry {
@@ -235,6 +237,7 @@ impl<S: 'static, R: RowSource + 'static> FilterBuilder<S, R> {
                     filter: filter.clone(),
                 },
                 texts,
+                &way,
             ),
             _ => state.title_of(&test.column).to_owned(),
         };
@@ -266,7 +269,7 @@ impl<S: 'static, R: RowSource + 'static> FilterBuilder<S, R> {
             Entry::Open => (texts.condition_open.clone(), kit.c.text_muted),
             Entry::Unread => (texts.condition_unread.clone(), kit.c.danger.fg),
             Entry::Whole(_) => {
-                let count = left.map(|n| counted(&texts.condition_rows, n, source.len()));
+                let count = left.map(|n| counted(&way, &texts.condition_rows, n, source.len()));
                 (count.unwrap_or_default(), kit.c.text_muted)
             }
         };
@@ -375,7 +378,8 @@ impl<S: 'static, R: RowSource + 'static> FilterBuilder<S, R> {
         let (link, edits, id) = (self.link.clone(), self.link.clone(), test.id);
         if test.kind == Some(Editor::Boolean) {
             // The words are the ones that the cells show.
-            let options = ["true", "false"].map(|v| SelectOption::new(v, v));
+            let options = [("true", &texts.yes), ("false", &texts.no)];
+            let options = options.map(|(id, name)| SelectOption::new(id, name));
             let part = (test, Part::Value);
             return self
                 .choice(state, kit, part, &texts.condition_value, options.into())
@@ -420,7 +424,12 @@ impl<S: 'static, R: RowSource + 'static> FilterBuilder<S, R> {
         let state = (self.link.get)(s);
         let texts = &*kit.ext::<GridTexts>();
         let all = (self.link.source)(s).len();
-        let shown = counted(&texts.condition_result, state.plan().count, all);
+        let shown = counted(
+            &Words::of(kit),
+            &texts.condition_result,
+            state.plan().count,
+            all,
+        );
         // A provider alone knows how many rows there would be without conditions.
         let shown = (!state.provided).then(|| {
             text(shown)
@@ -429,7 +438,7 @@ impl<S: 'static, R: RowSource + 'static> FilterBuilder<S, R> {
                 .font(kit.ty.ui_medium)
                 .color(kit.c.text_base)
         });
-        let words = state.condition_words(texts);
+        let words = state.condition_words(texts, &Words::of(kit));
         let words = words.unwrap_or_else(|| texts.condition_none.clone());
         let words = text(words)
             .key(format!("{}/conditions/words", state.key))
@@ -449,8 +458,8 @@ fn width(kit: &Kit) -> f32 {
     kit.ty.ui.size * CHOICE
 }
 
-fn counted(template: &str, count: usize, all: usize) -> String {
-    let (count, all) = (count.to_string(), all.to_string());
+fn counted(way: &Words, template: &str, count: usize, all: usize) -> String {
+    let (count, all) = (way.count(count), way.count(all));
     fill(template, &[("count", &count), ("all", &all)])
 }
 

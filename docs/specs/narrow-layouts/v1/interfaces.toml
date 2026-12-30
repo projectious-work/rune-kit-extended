@@ -17,7 +17,7 @@ provides = ["FoldedToolbar", "FoldedToolbarState", "ToolItem", "ToolChoice"]
 [[module]]
 id = "view.messages"
 feature = "patterns"
-provides = ["MobileMessages"]
+provides = ["MobileMessages", "GridTexts: card_edit, card_edit_short, card_done, card_done_short"]
 
 [values]
 narrow = "less than the first value of Breakpoints, 640 points unless a theme changes it"

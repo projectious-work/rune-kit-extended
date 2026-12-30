@@ -90,7 +90,12 @@ element_keys = "row: r/<n>/<row id>; column panel: <key>/columns/column/<column 
 keys = { arrows = "move the cursor", home_end = "first and last column; with Ctrl or Cmd first and last row", page = "one page up or down", space = "select the row", shift_arrows = "extend the selection", enter = "edit, and commit", select_all = "Ctrl or Cmd with A selects every row", escape = "cancel the edit; else reduce the selection to the row of the cursor, and empty it when it is that already", copy_paste = "Ctrl or Cmd with C and V, as TSV" }
 roles = { root = "grid, with row and column count", header = "columnheader with sort direction", row = "row, selected", cell = "gridcell" }
 
+# Derived in another way than in token-contract-and-stories@v2; the next version of that contract takes it over.
+[derived_tokens]
+"GridTokens.total_bg" = "c.layer_01"
+
 # The texts, as fields of `Messages`; the code names each one. The texts of the additions are fields of `GridTexts`,
 # which a host replaces with `Kit::with_ext`.
 [message_fields]
 fields = "every field of Messages that starts with grid_, except those that grid-analysis@v1 lists"
+values = ["GridTexts: yes, no"]

@@ -3,13 +3,11 @@
 use rune::{El, TextStyle, el, icon, row, text};
 use rune_kit::{Kit, glyphs};
 
+use super::super::words::{Format, Words};
 use crate::model::base::Id;
 use crate::model::grid::{CellValue, PivotAggregate, PivotWords};
 use crate::view::messages::{Messages, fill};
 use crate::view::tokens::{GridTokens, measures};
-
-/// Writes a value of a column in the host's way.
-pub(super) type Format = std::rc::Rc<dyn Fn(&Id, &CellValue) -> String>;
 
 /// The name of an aggregate.
 pub(super) fn summary(messages: &Messages, aggregate: PivotAggregate) -> &str {
@@ -35,20 +33,20 @@ pub(super) fn measure_title(messages: &Messages, label: &str, aggregate: PivotAg
 /// The text of a member of a field.
 pub(super) fn member(
     messages: &Messages,
-    format: Option<&Format>,
+    (words, format): (&Words, Option<&Format>),
     column: &Id,
     value: &CellValue,
 ) -> String {
     match value {
         CellValue::Missing => messages.grid_missing.clone(),
-        value => format.map_or_else(|| value.to_string(), |f| f(column, value)),
+        value => words.of_column(format, column, value),
     }
 }
 
 /// The text of a value of a measure. A count is no value of its column, so the host does not write
 /// it; a mean is shown with at most two decimals.
 pub(super) fn amount(
-    format: Option<&Format>,
+    (words, format): (&Words, Option<&Format>),
     column: &Id,
     aggregate: PivotAggregate,
     value: &CellValue,
@@ -56,12 +54,16 @@ pub(super) fn amount(
     let counted = matches!(aggregate, PivotAggregate::Count | PivotAggregate::Distinct);
     match (format, value) {
         (_, CellValue::Missing) => String::new(),
-        (Some(format), value) if !counted => format(column, value),
+        (Some(_), value) if !counted => words.of_column(format, column, value),
         (_, CellValue::Float(mean)) if aggregate == PivotAggregate::Mean => {
             let text = format!("{:.2}", mean.get());
-            text.trim_end_matches('0').trim_end_matches('.').to_owned()
+            words.amount(text.trim_end_matches('0').trim_end_matches('.'))
         }
-        (_, value) => value.to_string(),
+        // The smallest and the largest value can be a year.
+        (_, value) if matches!(aggregate, PivotAggregate::Min | PivotAggregate::Max) => {
+            words.value(value)
+        }
+        (_, value) => words.sum(value),
     }
 }
 

@@ -6,6 +6,7 @@ All windows are headless, 390 points wide unless said otherwise.
 
 1. The grid shows cards with title, columns and values; at 900 points it shows the table (`NAR-001`, `NAR-002`).
 2. Tap a card, then a value twice: it can be edited, and the change is reported. Make the window wide: the row is still selected (`NAR-002`, `NAR-003`).
+   Press "Edit" on a card: its values stand as fields, and one tap opens the editor; "Done" makes the card dense again (`NAR-003`).
 3. Go through values and cards with the arrow keys and edit with Enter (`NAR-003`).
 4. Choose an order above the cards: they change their order, and the button names the column (`NAR-004`).
 5. Group the rows and fold a group (`NAR-005`). Turn on boxes and select several cards and all (`NAR-006`).

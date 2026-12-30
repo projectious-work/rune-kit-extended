@@ -113,6 +113,8 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- Tables and pivots write values for people: Yes and No, numbers with groups and days with the name of their month.
+  Totals and titles of groups are lighter, and a row that could not be loaded says so once.
 - `ViewConfig` and `Query` have a new field `condition`; a stored arrangement now has version 2, and version 1 is
   still read.
 - `PlotInput` has the new value `Zoom`, `PlanChange` has `Pauses`, `Deadline` and `Constraint`, `BoardEvent` has
