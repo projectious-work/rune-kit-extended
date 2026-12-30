@@ -50,7 +50,13 @@ pub(super) fn pane<S: 'static>(link: &Link<S>, state: &MarkdownEditorState, kit:
         .indent_with_tab(false)
         .highlight_spans(paint)
         .highlight_key(colors)
-        .text_highlights(highlights(&state.marks, None, &state.key, kit));
+        .text_highlights(highlights(
+            &state.marks,
+            None,
+            &state.key,
+            kit,
+            Clone::clone,
+        ));
     if link.emit.is_some() {
         field = wired(field, link);
     } else {

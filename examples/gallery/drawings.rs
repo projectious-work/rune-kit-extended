@@ -297,32 +297,3 @@ fn field(k: &Kit, key: &str, at: usize, source: &Source<'_>) -> El {
     let area = area.build(k).self_stretch().key(format!("{key}/text"));
     layout::side(k, &format!("{key}/source"), [area]).w(SOURCE)
 }
-
-/// What a page shows until its first drawing is there.
-struct Soon {
-    samples: [Sample; 1],
-}
-
-impl Soon {
-    fn shelf(key: &str) -> Option<Box<dyn Shelf>> {
-        use rune_kit_extended::model::drawing::{Automaton, State, Transition};
-        let states = vec![
-            State::new("idea", "Idea").start(),
-            State::new("drawing", "Drawing").accepting(),
-        ];
-        let links = [Transition::new("idea", "drawing", "soon")];
-        let picture = Automaton::new(states, &links).ok()?;
-        let samples = [Sample::new("Soon", DrawingState::new(key, picture))];
-        Some(Box::new(Soon { samples }))
-    }
-}
-
-impl Shelf for Soon {
-    fn samples(&self) -> &[Sample] {
-        &self.samples
-    }
-
-    fn samples_mut(&mut self) -> &mut [Sample] {
-        &mut self.samples
-    }
-}

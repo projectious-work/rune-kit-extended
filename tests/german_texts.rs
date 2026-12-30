@@ -39,10 +39,10 @@ use rune_kit_extended::view::messages::{
     CanvasRecordsMessages, CanvasRemarkMessages, CanvasSlidesMessages, CanvasTableMessages,
     ChartMessages, ChemistryMessages, ChessMessages, CommentMessages, DateStyle, DrawingMessages,
     EditorMessages, ExportMessages, FileManagerMessages, GanttDetailMessages, GraphMessages,
-    GridTexts, InputMessages, Locale, MapMessages, MathMessages, Messages, MobileMessages,
-    NoticeMessages, OperationsMessages, PeopleMessages, PortfolioMessages, PrintMessages,
-    ScheduleMessages, SpecialMessages, SwimlaneMessages, TourMessages, ViewerMessages,
-    WorkbenchMessages, german, german_label,
+    GridTexts, InputMessages, Locale, MapMessages, MathInputMessages, MathMessages, Messages,
+    MobileMessages, NoticeMessages, OperationsMessages, PeopleMessages, PortfolioMessages,
+    PrintMessages, ReferenceMessages, ScheduleMessages, SpecialMessages, SwimlaneMessages,
+    TourMessages, ViewerMessages, WorkbenchMessages, german, german_label,
 };
 use rune_kit_extended::view::stories::{Story, stories};
 use serde_json::Value;
@@ -130,7 +130,9 @@ fn tables() -> Vec<Table> {
         FileManagerMessages
         ViewerMessages
         PrintMessages
+        ReferenceMessages
         GraphMessages
+        MathInputMessages
     };
     // These are known by their English form.
     let texts = |all: &DrawingMessages| -> Texts {
@@ -224,8 +226,16 @@ fn ger003_no_text_was_left_in_english() {
         "SVG",
         "ID",
         "Region",
+        "Integral",
+        "Matrix",
         "Roadmap",
         "Portfolio",
+        "Axiom",
+        "Definition",
+        "Lemma",
+        "Listing",
+        "Listings",
+        "Proposition",
         "Plan",
         "Status",
         "Board",

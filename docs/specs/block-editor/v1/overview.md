@@ -4,7 +4,7 @@ Non-normative. Requirements (`BLE-NNN`) are in `requirements.md`; names in `inte
 
 ## Goal
 
-Users can write documents from blocks with tables, images, mentions and a command menu (F-87).
+Users can write documents from blocks with tables, images, mentions a command menu (F-87) and formulas (F-130).
 
 ## Scope and non-goals
 
@@ -36,6 +36,9 @@ document with several people, storing documents, a format of files of our own.
 - **Markdown is the way out and in**, not a format of our own: other programs read it. A mention is a link with the
   scheme `mention:`; its label is the name.
 - **The model does not read Markdown** (`RKA-042`); it only writes it, and signs that would be read as form are escaped.
+
+- **A formula in a line is words with dollar signs**, not a style of its own: every key, the undo and copying work as in other
+  words, and a document from a host without the feature `math` is the same one.
 
 ## Risks
 

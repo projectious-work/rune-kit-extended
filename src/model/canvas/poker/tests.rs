@@ -330,23 +330,23 @@ fn cnv366_who_comes_later_learns_all_but_the_hidden_cards() {
     group.does(0, Poker::reveal);
     group.begin("B");
     group.choose(&["8"]);
-    let (ann, cleo) = (Id::new("ann"), Id::new("cleo"));
+    let cleo = Id::new("cleo");
     let mut late = Poker::new();
     let whole = read_poker(&write_poker(&group.0[0].1.whole())).unwrap();
-    late.apply(&whole, &ann, &cleo).unwrap();
+    late.catch_up(&whole, &cleo).unwrap();
     assert_eq!(late, group.0[0].1);
     late.choose(&cleo, Some(value("13")));
     // Who was away while the cards were shown still shows their own.
     group.does(0, Poker::reveal);
     let whole = group.0[0].1.whole();
-    let answer = late.apply(&whole, &ann, &cleo).unwrap().unwrap();
+    let answer = late.catch_up(&whole, &cleo).unwrap().unwrap();
     for (own, poker) in &mut group.0 {
         poker.apply(&answer, &cleo, own).unwrap();
     }
     assert_eq!(late.round().unwrap().cards().count(), 2);
     assert_eq!(late.round().unwrap().summary(), group.round().summary());
     group.does(0, Poker::close);
-    late.apply(&group.0[0].1.whole(), &ann, &cleo).unwrap();
+    late.catch_up(&group.0[0].1.whole(), &cleo).unwrap();
     assert_eq!(late.round(), None);
     assert_eq!(late.past().len(), 2);
 }
@@ -426,7 +426,7 @@ fn cnv367_what_nobody_can_have_done_is_refused_and_changes_nothing() {
         .for_each(|pick| pick.card = Some(value("5")));
     assert!(
         poker
-            .apply(&PokerChange::Whole(Box::new(table)), &ben, &ann)
+            .catch_up(&PokerChange::Whole(Box::new(table)), &ann)
             .is_err()
     );
     for text in [
@@ -462,4 +462,58 @@ fn cnv367_each_change_is_the_same_after_its_way_as_text() {
     for change in all {
         assert_eq!(read_poker(&write_poker(&change)).as_ref(), Ok(&change));
     }
+}
+
+#[test]
+fn cnv367_one_change_cannot_use_up_the_numbers_for_all() {
+    let (ann, ben) = (Id::new("ann"), Id::new("ben"));
+    let mut poker = Poker::new();
+    let far = RoundId {
+        number: LAST,
+        by: ben.clone(),
+    };
+    let closed = PokerChange::Closed { round: far };
+    assert!(poker.apply(&closed, &ben, &ann).is_err());
+    let deck = PokerSet::Fibonacci.deck();
+    let began = poker.begin(&ann, PokerSubject::new("A"), deck);
+    assert!(began.is_ok());
+    let round = poker.round().unwrap().id().clone();
+    let chose = PokerChange::Chose {
+        round: round.clone(),
+        step: u32::MAX,
+        ready: true,
+    };
+    assert!(poker.apply(&chose, &ben, &ann).is_err());
+    // All that somebody knows does not come as something that they did.
+    let whole = poker.whole();
+    assert!(poker.apply(&whole, &ben, &ann).is_err());
+    assert!(poker.catch_up(&whole, &ann).is_ok());
+    assert!(
+        poker
+            .catch_up(&PokerChange::Closed { round }, &ann)
+            .is_err()
+    );
+}
+
+#[test]
+fn cnv367_an_estimate_that_jumped_can_be_replaced() {
+    let (ann, zed) = (Id::new("ann"), Id::new("zed"));
+    let mut poker = Poker::new();
+    let deck = PokerSet::Fibonacci.deck();
+    let [low, high] = [0, 5].map(|at| deck.cards()[at].clone());
+    poker.begin(&ann, PokerSubject::new("A"), deck).unwrap();
+    let round = poker.round().unwrap().id().clone();
+    let shown = PokerChange::Revealed {
+        round: round.clone(),
+    };
+    poker.apply(&shown, &ann, &ann).unwrap();
+    let jump = PokerChange::Settled {
+        round,
+        step: STEPS,
+        card: high.clone(),
+    };
+    poker.apply(&jump, &zed, &ann).unwrap();
+    assert_eq!(poker.round().unwrap().estimate(), Some(&high));
+    assert!(poker.settle(&ann, low.clone()).is_some());
+    assert_eq!(poker.round().unwrap().estimate(), Some(&low));
 }

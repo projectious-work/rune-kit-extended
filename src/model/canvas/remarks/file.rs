@@ -71,7 +71,8 @@ fn note_value(note: &RemarkNote) -> Value {
     })
 }
 
-/// Reads what [`write_remarks`] wrote. The limits of a change are checked where it is applied.
+/// Reads what [`write_remarks`] wrote. [`super::Remarks::catch_up`] takes it in and checks
+/// the limits.
 ///
 /// # Errors
 ///

@@ -1,7 +1,7 @@
 //! Conversations about places of a drawing, which several people hold at the same time.
 //!
 //! Everything that someone does is a [`RemarkChange`]. The host sends it to the others, and there it goes
-//! into [`Remarks::apply`]. Whoever has the same changes has the same conversations, in whatever order
+//! into [`Remarks::apply`]. Who comes later gets [`Remarks::log`] into [`Remarks::catch_up`]. Whoever has the same changes has the same conversations, in whatever order
 //! the changes came and however often.
 
 mod file;
@@ -30,6 +30,10 @@ const NAME: usize = 200;
 const GONE: usize = 10;
 /// The most changes that wait for what they belong to.
 const EARLY: usize = 5_000;
+/// The most changes of one person that wait, so that nobody pushes out those of the others.
+const EARLY_OF_ONE: usize = 500;
+/// How far a stamp may be ahead of all that is known, so that one change cannot use up all stamps.
+const AHEAD: u64 = 1 << 32;
 /// The greatest stamp, which a number in a file can still hold.
 const STAMPS: u64 = 1 << 53;
 /// The farthest place, in points.
@@ -279,6 +283,15 @@ impl RemarkThread {
     }
 }
 
+/// Refuses what no change can be.
+fn check(change: &RemarkChange, by: &Id) -> Result<(), ModelError> {
+    change.act.check()?;
+    if change.stamp > STAMPS || by.as_str().len() > NAME {
+        return Err(ModelError::LimitExceeded { limit: "remarks" });
+    }
+    Ok(())
+}
+
 /// What came of a change.
 enum Came {
     /// Something is different now.
@@ -342,41 +355,79 @@ impl Remarks {
 
     /// Takes a change of a person in; `by` is who the host knows it to come from, not who it says.
     /// Gives whether something is different now: a change that is known already, that came too late, or
-    /// that would rewrite or remove the comment of someone else does nothing.
+    /// that would rewrite or remove the comment of someone else does nothing. All that others know,
+    /// such as a file, goes into [`Self::catch_up`].
     ///
     /// # Errors
     ///
     /// `limit_exceeded` or `non_finite` for a change beyond the limits, which does nothing either.
     pub fn apply(&mut self, change: &RemarkChange, by: &Id) -> Result<bool, ModelError> {
-        change.act.check()?;
-        if change.stamp > STAMPS || by.as_str().len() > NAME {
+        check(change, by)?;
+        if change.stamp > self.last.saturating_add(AHEAD) {
             return Err(ModelError::LimitExceeded { limit: "remarks" });
         }
+        self.enter(change, by)
+    }
+
+    /// Takes in all that somebody else knows, a [`Remarks::log`], from a file or for a user who comes later
+    /// or missed something. Its stamps may be far ahead of what is known here, so the host calls this only
+    /// with what comes from whom it trusts, such as its own server. Gives whether something is different
+    /// now. Conversations and comments for which there is no room are left out.
+    ///
+    /// # Errors
+    ///
+    /// `limit_exceeded` or `non_finite` if one of the changes is beyond the limits. Nothing changes then.
+    pub fn catch_up(&mut self, log: &[(Id, RemarkChange)]) -> Result<bool, ModelError> {
+        for (by, change) in log {
+            check(change, by)?;
+        }
+        let mut new = false;
+        for (by, change) in log {
+            new |= self.enter(change, by).unwrap_or(false);
+        }
+        Ok(new)
+    }
+
+    fn enter(&mut self, change: &RemarkChange, by: &Id) -> Result<bool, ModelError> {
         let came = self.take(change, by)?;
         self.last = self.last.max(change.stamp);
         match came {
             Came::Old => Ok(false),
             Came::Early => {
-                let waits = (by.clone(), change.clone());
-                if !self.early.contains(&waits) {
-                    if self.early.len() >= EARLY {
-                        self.early.remove(0);
-                    }
-                    self.early.push(waits);
-                }
+                self.wait(change, by);
                 Ok(false)
             }
             Came::New => {
                 if matches!(change.act, RemarkAct::Begin(..) | RemarkAct::Answer(..)) {
-                    self.catch_up(change.act.thread());
+                    self.join_early(change.act.thread());
                 }
                 Ok(true)
             }
         }
     }
 
+    /// Keeps a change for later. Where one person has too many, their oldest one goes; where all have too
+    /// many together, the new one.
+    fn wait(&mut self, change: &RemarkChange, by: &Id) {
+        let waits = (by.clone(), change.clone());
+        if self.early.contains(&waits) {
+            return;
+        }
+        let own = |(_, (who, _)): &(usize, &(Id, RemarkChange))| who == by;
+        let mut own = self.early.iter().enumerate().filter(own).map(|(at, _)| at);
+        let first = own.next();
+        if let Some(first) = first
+            && own.count() + 1 >= EARLY_OF_ONE
+        {
+            self.early.remove(first);
+        }
+        if self.early.len() < EARLY {
+            self.early.push(waits);
+        }
+    }
+
     /// Takes in what waited for a conversation or a comment of it.
-    fn catch_up(&mut self, thread: &Id) {
+    fn join_early(&mut self, thread: &Id) {
         loop {
             let all = std::mem::take(&mut self.early);
             let (own, rest) = all.into_iter().partition(|(_, c)| c.act.thread() == thread);
@@ -447,8 +498,8 @@ impl Remarks {
         self.threads[at].take(&change.act, stamp)
     }
 
-    /// The changes that make these conversations, for a file or for someone who joins; the names are those
-    /// of [`Remarks::apply`]. What was removed is in it without its words, so that it does not come back.
+    /// The changes that make these conversations, for a file or for someone who joins, with who did them:
+    /// what [`Remarks::catch_up`] takes in. What was removed is in it without its words, so that it does not come back.
     pub fn log(&self) -> Vec<(Id, RemarkChange)> {
         let mut out = Vec::new();
         for thread in &self.threads {

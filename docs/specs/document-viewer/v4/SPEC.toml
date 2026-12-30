@@ -1,0 +1,38 @@
+slug = "document-viewer"
+kind = "feature"
+version = 4
+status = "draft"
+supersedes = "document-viewer@v3"
+basis = ["rune-kit-extended-architecture@v7"]
+roadmap = ["F-09", "F-130"]
+
+[answers]
+figures = false
+options = false
+plan = false
+concept = false
+incident = false
+running = true
+architecture = "One more step inside the library."
+module = "The formulas stand in the existing module for documents and use the module for formulas."
+network = "The library opens no connection."
+data = "Nothing is stored; all data stay in the memory of the host."
+process = "Formulas are read when a document is set and laid out when it is drawn."
+messages = "Only the host and the component talk to each other."
+code = false
+breaking = "The feature is optional, and documents without formulas stay as they are."
+costs = false
+
+[[view]]
+kind = "screen"
+title = "A document with formulas"
+caption = "They stand in headings, sentences, lists and tables, or on a line of their own."
+alt = "A document with a formula in its heading, two in a sentence, an integral in the middle of a line of its own, and formulas in a list, a quote and a table."
+file = "design/formulas-light.png"
+
+[[view]]
+kind = "screen"
+title = "The same on a phone"
+caption = "The text breaks into lines, and the formulas keep their size."
+alt = "The same document in a narrow column. The sentence takes two lines."
+file = "design/formulas-phone.png"

@@ -26,8 +26,21 @@ const PAST: usize = 200;
 const TITLE: usize = 500;
 /// The most bytes of an identity that comes from others.
 const NAME: usize = 200;
+/// How far a round may be ahead of the last one that is known, so that one change cannot use up all
+/// numbers.
+const AHEAD: u64 = 1 << 32;
+/// How far the count of what was done in a round may be ahead of what is known.
+const STEPS: u32 = 1 << 16;
+/// The greatest count of what was done in a round.
+const MOST: u32 = 1 << 30;
 /// The greatest number of a round. Each program that reads it as text can still count so far.
 const LAST: u64 = 1 << 52;
+
+/// Refuses a count that is far ahead of the known one.
+fn near(step: u32, known: u32) -> Result<(), ModelError> {
+    let near = step <= known.saturating_add(STEPS).min(MOST);
+    near.then_some(()).ok_or_else(full)
+}
 
 fn full() -> ModelError {
     ModelError::LimitExceeded {
@@ -191,6 +204,13 @@ impl PokerRound {
         if self.picks.len() > PEOPLE || !names {
             return Err(full());
         }
+        let steps = self.picks.values().map(|pick| pick.step);
+        if steps
+            .chain(self.settled.as_ref().map(|s| s.step))
+            .any(|step| step > MOST)
+        {
+            return Err(full());
+        }
         let known = |card: &PokerCard| self.deck.has(card);
         let cards = self.cards().all(|(_, card)| known(card));
         let settled = self.settled.as_ref();
@@ -295,8 +315,8 @@ pub enum PokerChange {
         /// The round.
         round: RoundId,
     },
-    /// All that they know, for somebody who comes later. It tells of others too, so a host takes it only
-    /// from whom it trusts.
+    /// All that they know, for somebody who comes later. It tells of others too, so only
+    /// [`Poker::catch_up`] takes it.
     Whole(Box<PokerTable>),
 }
 
@@ -328,6 +348,14 @@ impl PokerTable {
         (shown && order && now)
             .then_some(())
             .ok_or(ModelError::InvalidDomain)
+    }
+
+    /// Refuses a round that cannot be the next one.
+    fn follows(&self, round: &RoundId) -> Result<(), ModelError> {
+        round.check()?;
+        let last = self.last.as_ref().map_or(0, |last| last.number);
+        let near = round.number <= last.saturating_add(AHEAD);
+        near.then_some(()).ok_or_else(full)
     }
 
     fn round_mut(&mut self, id: &RoundId) -> Option<&mut PokerRound> {
@@ -468,7 +496,7 @@ impl Poker {
             return None;
         }
         pick.ready = ready;
-        pick.step = pick.step.saturating_add(1);
+        pick.step = (pick.step + 1).min(MOST);
         Some(PokerChange::Chose {
             step: pick.step,
             round: round.id.clone(),
@@ -499,7 +527,7 @@ impl Poker {
         let step = round.settled.as_ref().map_or(0, |settled| settled.step);
         let change = PokerChange::Settled {
             round: round.id.clone(),
-            step: step.saturating_add(1),
+            step: (step + 1).min(MOST),
             card,
         };
         self.apply(&change, me, me).ok()?;
@@ -524,7 +552,7 @@ impl Poker {
     /// cards.
     ///
     /// The host keeps the order in which each one sent their changes. A change for a round that is not
-    /// known here does nothing; [`PokerChange::Whole`] helps who missed something.
+    /// known here does nothing; [`Poker::catch_up`] helps who missed something.
     ///
     /// # Errors
     ///
@@ -541,7 +569,7 @@ impl Poker {
                 subject,
                 deck,
             } => {
-                round.check()?;
+                self.table.follows(round)?;
                 subject.check()?;
                 if round.by != *from {
                     return Err(ModelError::InvalidDomain);
@@ -555,6 +583,7 @@ impl Poker {
             PokerChange::Chose { round, step, ready } => {
                 if let Some(round) = self.table.round_mut(round) {
                     let pick = round.pick_of(from)?;
+                    near(*step, pick.step)?;
                     if *step > pick.step {
                         (pick.step, pick.ready) = (*step, *ready);
                     }
@@ -580,6 +609,7 @@ impl Poker {
                     if !round.deck.has(card) {
                         return Err(ModelError::InvalidDomain);
                     }
+                    near(*step, round.settled.as_ref().map_or(0, |s| s.step))?;
                     round.settle(Settled {
                         step: *step,
                         by: from.clone(),
@@ -588,17 +618,34 @@ impl Poker {
                 }
             }
             PokerChange::Closed { round } => {
-                round.check()?;
+                self.table.follows(round)?;
                 if self.table.last.as_ref() <= Some(round) {
                     self.table.go_on(round.clone(), None);
                     self.hand = None;
                 }
             }
-            PokerChange::Whole(table) => {
-                table.check()?;
-                self.join(table);
-            }
+            PokerChange::Whole(_) => return Err(ModelError::InvalidDomain),
         }
+        Ok(self.answer(me))
+    }
+
+    /// Takes in all that somebody else knows, a [`PokerChange::Whole`], for a user who comes later or missed
+    /// something. It tells what others did, so the host calls this only with what comes from whom it trusts,
+    /// such as its own server. Gives an answer as [`Poker::apply`] does.
+    ///
+    /// # Errors
+    ///
+    /// Another change, more than the limits allow, and what no one can know. Nothing changes then.
+    pub fn catch_up(
+        &mut self,
+        whole: &PokerChange,
+        me: &Id,
+    ) -> Result<Option<PokerChange>, ModelError> {
+        let PokerChange::Whole(table) = whole else {
+            return Err(ModelError::InvalidDomain);
+        };
+        table.check()?;
+        self.join(table);
         Ok(self.answer(me))
     }
 

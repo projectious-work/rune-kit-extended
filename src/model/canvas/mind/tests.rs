@@ -297,3 +297,14 @@ fn cnv260_lines_go_from_edge_to_edge() {
         }
     }
 }
+
+#[test]
+fn cnv266_topics_stay_on_their_side_when_one_is_folded() {
+    let text = "Trip\n\tA\n\t\t1\n\t\t2\n\t\t3\n\t\t4\n\t\t5\n\tB\n\tC\n";
+    let mut mind = Mind::from_outline(text).unwrap();
+    let sides = mind.sides();
+    assert!(mind.fold(&[0], true));
+    assert_eq!(mind.sides(), sides);
+    assert!(mind.fold(&[0], false));
+    assert_eq!(mind.sides(), sides);
+}

@@ -1,5 +1,7 @@
 //! The places of a document that comments refer to, as an editor keeps and shows them.
 
+use std::ops::Range;
+
 use rune::TextHighlight;
 use rune_kit::Kit;
 
@@ -33,12 +35,14 @@ pub(super) fn key(editor: &str, id: &Id) -> String {
     format!("{editor}/place/{}", id.key_part())
 }
 
-/// The places in one text, drawn behind its words.
+/// The places in one text, drawn behind its words. `moved` gives the bytes on the screen for those
+/// of the text.
 pub(super) fn highlights<T>(
     marks: &Marks<T>,
     block: Option<(BlockId, Option<(usize, usize)>)>,
     editor: &str,
     kit: &Kit,
+    moved: impl Fn(&Range<usize>) -> Range<usize>,
 ) -> Vec<TextHighlight> {
     let tokens = kit.ext::<EditorTokens>();
     let here = marks
@@ -52,7 +56,7 @@ pub(super) fn highlights<T>(
         } else {
             tokens.place
         };
-        TextHighlight::new(place.range.clone(), color)
+        TextHighlight::new(moved(&place.range), color)
             .radius(measures(kit).shape.small)
             .key(key(editor, id))
     });

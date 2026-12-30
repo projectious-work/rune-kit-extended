@@ -23,6 +23,17 @@ prevails for them.
   if the host names them. It SHALL take the width of the page, or go on beside itself if the host names the width of a day.
 - **PRT-024** A picture larger than what its page and the headings above it leave SHALL be made smaller with its shape kept. Its words SHALL stand below it.
 
+## Formulas
+
+These requirements hold where the feature `math` is on.
+
+- **PRT-030** A formula of its own SHALL stand in the middle of its line and SHALL be made smaller if it is wider than the page. Where the
+  host asks for it, `$...$` in headings, texts and points SHALL be set on the line of the text; otherwise the dollar signs SHALL stay,
+  because texts may hold amounts. A formula that cannot be read, and one in a text that is wider than its line
+  or higher than a page, SHALL be printed as it is written.
+- **PRT-031** A line with a tall formula SHALL get the height that it needs, and SHALL NOT be cut by the edge of a page. Of the formulas of
+  a document, those after the first `formulas` SHALL stay as they are written.
+
 ## Printing
 
 - **PRT-040** WHEN the user prints, the view SHALL report `Started`, each page once in order, and `Finished`. A page SHALL

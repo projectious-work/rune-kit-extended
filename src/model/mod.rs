@@ -49,6 +49,8 @@ pub mod plan;
     feature = "viewers"
 ))]
 pub mod plot;
+#[cfg(any(feature = "document-view", feature = "print"))]
+pub mod references;
 #[cfg(feature = "scheduling")]
 pub mod schedule;
 #[cfg(any(

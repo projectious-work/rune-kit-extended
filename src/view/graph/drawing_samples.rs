@@ -8,11 +8,11 @@ use crate::model::base::Id;
 use crate::model::drawing::{
     Attribute, Automaton, BitFields, Cardinality, Chain, ChainBranch, ChainStep, Clock,
     CommutativeDiagram, Course, DiagramArrow, DiagramObject, Entity, EntityDiagram, FeynmanDiagram,
-    FeynmanLine, FeynmanVertex, Field, Grammar, NetArc, NetPlace, NetTransition, Particle,
+    FeynmanLine, FeynmanVertex, Field, Grammar, Mindmap, NetArc, NetPlace, NetTransition, Particle,
     PetriNet, Proof, ProofStep, QuantumCircuit, QuantumStep, QuantumWire, Relation, State,
     StepShape, StepState, SyntaxDiagram, TimingDiagram, TimingLink, TimingSignal, Tone, Transition,
 };
-use crate::model::graph::Direction;
+use crate::model::graph::{Direction, TreeItem};
 use crate::view::tokens::measures;
 
 fn page(kit: &Kit, state: &DrawingState) -> El {
@@ -77,6 +77,26 @@ pub(in crate::view) fn syntax(kit: &Kit) -> El {
         Ok(rules) => {
             let diagram = SyntaxDiagram::new(rules);
             page(kit, &DrawingState::new("story-syntax", diagram))
+        }
+        Err(_) => col(),
+    }
+}
+
+pub(in crate::view) fn mindmap(kit: &Kit) -> El {
+    let concepts = vec![
+        TreeItem::new("trip", "Trip"),
+        TreeItem::new("stay", "Stay").below("trip"),
+        TreeItem::new("hotel", "Hotel").below("stay"),
+        TreeItem::new("tent", "Tent").below("stay"),
+        TreeItem::new("see", "See").below("trip"),
+        TreeItem::new("old", "Old town").below("see"),
+        TreeItem::new("eat", "Eat").below("trip"),
+    ];
+    match Mindmap::new(concepts) {
+        Ok(map) => {
+            let mut state = DrawingState::new("story-mindmap", map.quiet("tent"));
+            state.select(Some(&Id::new("old")));
+            page(kit, &state)
         }
         Err(_) => col(),
     }

@@ -97,6 +97,20 @@ impl CanvasState {
         self.poker.apply(change, from, &me)
     }
 
+    /// Takes in all that somebody else knows of planning poker, for a user who comes later. Only for what
+    /// comes from whom the host trusts.
+    ///
+    /// # Errors
+    ///
+    /// As in [`Poker::catch_up`]. Nothing changes then.
+    pub fn catch_up_poker(
+        &mut self,
+        whole: &PokerChange,
+    ) -> Result<Option<PokerChange>, ModelError> {
+        let me = self.player();
+        self.poker.catch_up(whole, &me)
+    }
+
     /// The user, also one who works alone.
     fn player(&self) -> Id {
         let me = self.people().me().cloned();

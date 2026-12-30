@@ -5,12 +5,15 @@ use std::ops::Range;
 
 use rune_markdown::{Alignment, CodeBlockKind, Event, Options, Parser, Tag, TagEnd};
 
+use super::keys::code_of;
 use super::lost::{definitions, holds};
+use super::masked::Masked;
 use crate::model::base::Id;
 use crate::model::editor::{
     BlockDocument, BlockKind, BlockTable, CellAlign, DEEPEST, MENTION, RichText, StyledRange,
     TextStyle,
 };
+use crate::model::references::theorem_sign;
 
 /// A document of blocks that was read from Markdown.
 #[derive(Clone, Debug)]
@@ -22,19 +25,35 @@ pub struct ReadBlocks {
     pub simplified: bool,
 }
 
-/// Reads Markdown as blocks. A link whose address begins with `mention:` is a mention.
+/// Reads Markdown as blocks. A link whose address begins with `mention:` is a mention. With the
+/// feature `math` formulas are found where [`DocumentView`](crate::view::document::DocumentView)
+/// finds them.
 pub fn read_blocks(markdown: &str) -> ReadBlocks {
+    #[cfg(feature = "math")]
+    if let Some(masked) = Masked::new(markdown)
+        && let Some(read) = read(markdown, &masked.text, &masked)
+    {
+        return read;
+    }
+    let plain = Masked::default();
+    read(markdown, markdown, &plain).unwrap_or_else(|| ReadBlocks {
+        document: BlockDocument::new([(BlockKind::Paragraph, 0, markdown.into())]),
+        simplified: true,
+    })
+}
+
+/// Reads `text`, which is `markdown` with hidden formulas; `None` if one of them went lost.
+fn read(markdown: &str, text: &str, masked: &Masked) -> Option<ReadBlocks> {
     let options = Options::ENABLE_TABLES
         .union(Options::ENABLE_STRIKETHROUGH)
         .union(Options::ENABLE_TASKLISTS)
         .union(Options::ENABLE_FOOTNOTES);
-    let events: Vec<_> = Parser::new_ext(markdown, options)
-        .into_offset_iter()
-        .collect();
+    let events: Vec<_> = Parser::new_ext(text, options).into_offset_iter().collect();
     let mut reader = Reader {
         lost: definitions(markdown, &events),
         ..Reader::default()
     };
+    let mut found = 0;
     for (event, range) in events {
         match &event {
             Event::Start(
@@ -51,14 +70,33 @@ pub fn read_blocks(markdown: &str) -> ReadBlocks {
             }
             _ => {}
         }
+        if let Event::Text(words) = &event
+            && !masked.is_empty()
+            && reader.code.is_none()
+        {
+            if let Some(tex) = masked.block(range.start) {
+                found += 1;
+                reader.flush(BlockKind::Paragraph);
+                reader.push(BlockKind::Formula, RichText::new(tex));
+                continue;
+            }
+            if let Some((words, formulas)) = masked.words(markdown, words, range)? {
+                found += formulas.len();
+                let from = reader.words.text.len();
+                let moved = formulas.into_iter().map(|f| f.start + from..f.end + from);
+                reader.words.formulas.extend(moved);
+                reader.words.text.push_str(words);
+                continue;
+            }
+        }
         reader.event(event);
     }
     reader.flush(BlockKind::Paragraph);
     reader.found(usize::MAX);
-    ReadBlocks {
+    (found == masked.len()).then(|| ReadBlocks {
         document: BlockDocument::new(reader.blocks),
         simplified: reader.simplified,
-    }
+    })
 }
 
 #[derive(Default)]
@@ -86,6 +124,10 @@ struct Words {
     text: String,
     styles: Vec<StyledRange>,
     open: Vec<(usize, Option<TextStyle>)>,
+    /// The formulas in the text with their signs.
+    formulas: Vec<Range<usize>>,
+    /// It describes a picture, where no formula is one.
+    of_picture: bool,
 }
 
 impl Words {
@@ -118,11 +160,28 @@ impl Words {
             std::mem::take(&mut self.text),
             std::mem::take(&mut self.styles),
         );
+        let formulas = std::mem::take(&mut self.formulas);
+        let text = if self.of_picture {
+            text
+        } else {
+            with_formulas(text, &formulas)
+        };
         let ends = [' ', '\t'];
         let from = text.text().len() - text.text().trim_start_matches(ends).len();
         let to = text.text().trim_end_matches(ends).len();
         text.slice(from..to.max(from))
     }
+}
+
+#[cfg(feature = "math")]
+fn with_formulas(text: RichText, formulas: &[Range<usize>]) -> RichText {
+    text.with_formulas(formulas)
+}
+
+/// Without `math` a dollar sign is one.
+#[cfg(not(feature = "math"))]
+fn with_formulas(text: RichText, _: &[Range<usize>]) -> RichText {
+    text
 }
 
 impl Reader {
@@ -208,6 +267,10 @@ impl Reader {
                 self.simplified = true;
                 self.words.text.push_str(&format!("[^{name}]"));
             }
+            // The head of a theorem ends with its line.
+            Event::SoftBreak if !self.quotes.is_empty() && is_head(&self.words.text) => {
+                self.words.text.push('\n');
+            }
             Event::SoftBreak => self.words.text.push(' '),
             Event::HardBreak => self.words.text.push('\n'),
             Event::Rule => self.push(BlockKind::Divider, RichText::default()),
@@ -246,12 +309,7 @@ impl Reader {
                 let language = info.split([' ', '\t', ',']).next().unwrap_or_default();
                 self.simplified |= language.len() < info.trim().len();
                 self.code = Some(String::new());
-                self.push(
-                    BlockKind::Code {
-                        language: language.to_owned(),
-                    },
-                    RichText::default(),
-                );
+                self.push(code_of(language.to_owned()), RichText::default());
             }
             Tag::Table(align) => {
                 self.flush(BlockKind::Paragraph);
@@ -296,6 +354,7 @@ impl Reader {
                 if self.around.is_none() {
                     let around = std::mem::take(&mut self.words);
                     self.around = Some((around, dest_url.into_owned()));
+                    self.words.of_picture = true;
                 } else {
                     self.words.open(None);
                 }
@@ -370,4 +429,9 @@ impl Reader {
         self.flush(BlockKind::Paragraph);
         self.push(BlockKind::Image { address }, description);
     }
+}
+
+/// Whether the words so far are the head of a theorem.
+fn is_head(words: &str) -> bool {
+    !words.contains('\n') && theorem_sign(words).is_some()
 }

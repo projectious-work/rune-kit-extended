@@ -59,8 +59,6 @@ use super::GridTexts;
 use super::Locale;
 #[cfg(feature = "maps")]
 use super::MapMessages;
-#[cfg(feature = "math")]
-use super::MathMessages;
 use super::Messages;
 #[cfg(feature = "patterns")]
 use super::MobileMessages;
@@ -68,6 +66,8 @@ use super::MobileMessages;
 use super::OperationsMessages;
 #[cfg(feature = "print")]
 use super::PrintMessages;
+#[cfg(any(feature = "document-view", feature = "print"))]
+use super::ReferenceMessages;
 #[cfg(feature = "scheduling")]
 use super::ScheduleMessages;
 #[cfg(feature = "charts-special")]
@@ -80,6 +80,8 @@ use super::{DateStyle, InputMessages};
 use super::{FileManagerMessages, ViewerMessages};
 #[cfg(feature = "planning")]
 use super::{GanttDetailMessages, PortfolioMessages};
+#[cfg(feature = "math")]
+use super::{MathInputMessages, MathMessages};
 #[cfg(feature = "notices")]
 use super::{NoticeMessages, TourMessages};
 #[cfg(feature = "patterns")]
@@ -151,6 +153,8 @@ mod labels;
 mod library;
 #[cfg(feature = "maps")]
 mod map;
+#[cfg(feature = "math")]
+mod math_input;
 #[cfg(feature = "patterns")]
 mod mobile;
 #[cfg(feature = "notices")]
@@ -161,6 +165,8 @@ mod operations;
 mod people;
 #[cfg(feature = "planning")]
 mod planning;
+#[cfg(any(feature = "document-view", feature = "print"))]
+mod references;
 #[cfg(feature = "scheduling")]
 mod schedule;
 #[cfg(feature = "charts-special")]
@@ -260,7 +266,9 @@ pub fn german(kit: Kit) -> Kit {
     #[cfg(feature = "algorithms")]
     let kit = kit.with_ext(AlgorithmMessages::german());
     #[cfg(feature = "math")]
-    let kit = kit.with_ext(MathMessages::german());
+    let kit = kit
+        .with_ext(MathInputMessages::german())
+        .with_ext(MathMessages::german());
     #[cfg(feature = "notices")]
     let kit = kit
         .with_ext(NoticeMessages::german())
@@ -281,6 +289,8 @@ pub fn german(kit: Kit) -> Kit {
         .with_ext(ViewerMessages::german());
     #[cfg(feature = "print")]
     let kit = kit.with_ext(PrintMessages::german());
+    #[cfg(any(feature = "document-view", feature = "print"))]
+    let kit = kit.with_ext(ReferenceMessages::german());
     #[cfg(feature = "node-editor")]
     let kit = kit.with_ext(GraphMessages::german());
     #[cfg(feature = "drawings")]

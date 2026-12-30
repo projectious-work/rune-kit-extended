@@ -2,7 +2,8 @@
 
 use super::Story;
 use crate::view::graph::drawing_samples::{
-    automaton, chain, diagram, feynman, fields, petri, proof, quantum, syntax, tables, timing,
+    automaton, chain, diagram, feynman, fields, mindmap, petri, proof, quantum, syntax, tables,
+    timing,
 };
 
 pub(super) fn stories() -> Vec<Story> {
@@ -33,6 +34,11 @@ pub(super) fn stories() -> Vec<Story> {
             states: &["track around", "track back", "further rows"],
             expected: &[("list-box", "Rules: 2")],
             ..story("graph.drawing.syntax", "syntax", syntax)
+        },
+        Story {
+            states: &["part selected"],
+            expected: &[("list-box", "Old town: See")],
+            ..story("graph.drawing.mindmap", "mindmap", mindmap)
         },
         Story {
             states: &["entity selected"],

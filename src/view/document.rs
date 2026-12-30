@@ -7,19 +7,25 @@
 mod block_state;
 mod block_view;
 mod blocks;
+#[cfg(feature = "math")]
+mod formulas;
 mod link;
 mod parts;
 #[cfg(feature = "assistant")]
 mod passage;
+mod references;
 mod state;
 #[cfg(feature = "stories")]
 mod story;
 mod surface;
+mod texts;
 
 #[cfg(feature = "embeds")]
 pub(in crate::view) use block_view::embed_height;
 pub use block_view::{BlockFace, BlockPlace, BlockViews, Changed, Lens, LensMut};
 pub use blocks::BlockKinds;
+#[cfg(all(feature = "editors", feature = "math"))]
+pub(in crate::view) use formulas::{in_text as formula_in_text, numbered, places};
 pub use link::{LINK_SCHEMES, LinkTarget};
 pub use parts::{DocumentOutline, DocumentSearch};
 #[cfg(feature = "assistant")]

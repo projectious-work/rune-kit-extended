@@ -8,6 +8,7 @@ use rune_kit::Kit;
 
 use super::camera::Camera;
 use super::gesture::Doing;
+use super::grip::ROOM;
 use super::object::{self, ObjectLink, ObjectState, Setting, Stand};
 use super::state::CanvasState;
 use super::view::SlotView;
@@ -341,7 +342,8 @@ impl<S: 'static> Painter<'_, S> {
         let [x, y, w, h] = self.placed(element.area, element);
         let layout = measures(self.kit);
         let style = caption(self.kit);
-        let high = style.line_px() + layout.space.hairline;
+        // The frame around what is chosen passes below the name.
+        let high = style.line_px() + ROOM + layout.shape.line;
         [
             el().absolute(x, y)
                 .size(w, h)
