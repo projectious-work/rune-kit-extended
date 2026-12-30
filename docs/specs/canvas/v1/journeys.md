@@ -29,6 +29,12 @@
 1. The user copies a part of the drawing into Excalidraw and pastes a drawing from there; what the canvas does not know is
    named (`CNV-140`, `CNV-141`, `CNV-144`).
 
+## CJ7 Look back with a team
+
+1. On the page `whiteboard` the user turns a line of text into notes, sorts them by color, says something about one, and the
+   answer of a colleague shows (`CNV-065`, `CNV-068`, `CNV-311`).
+2. They estimate a task with hidden cards, which all show together (`CNV-361`, `CNV-363`, `CNV-369`).
+
 ## Verification
 
 | Requirements | Method | Proof |
@@ -44,5 +50,6 @@
 | `CNV-100` to `CNV-116` | test | Unit tests with the number in their names; a sheet with all strokes, looked at light and dark |
 | `CNV-117` | test | 1,000 mixed elements in a release build |
 | `CNV-056` to `CNV-059` | test | CJ5 in the gallery, wide and 360 points wide |
-| `CNV-120` to `CNV-339` | test | Tests with the number in their names, pictures of the panels in light, dark and narrow |
+| `CNV-064` to `CNV-069`, `CNV-073` to `CNV-075` | test | CJ7, tests with the number in their names |
+| `CNV-120` to `CNV-389` | test | Tests with the number in their names, pictures of the panels in light, dark and narrow |
 | `CNV-140`, `CNV-141`, `CNV-143` | test | CJ6: Excalidraw 0.18.1 opens what was written |
