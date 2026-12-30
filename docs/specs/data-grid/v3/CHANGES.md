@@ -11,7 +11,7 @@ totals are easier to read. Hosts that compare drawn text see other words and sig
 **Changed through `interfaces.toml` only:** `DGR-004` (the condition also has to hold, and two opposite filters), `DGR-007` (circles of
 rows), `DGR-032` and `DGR-040` (new events beside the old ones), `DGR-042` (several rows with boxes).
 
-**Changed token:** `GridTokens.total_bg` derives from `c.layer_01`, not from `c.layer_02` as in `token-contract-and-stories@v2`.
+**Changed token:** `GridTokens.total_bg` derives from `c.layer_01`, as `token-contract-and-stories@v3` says.
 
 **Retired requirements:** none.
 
