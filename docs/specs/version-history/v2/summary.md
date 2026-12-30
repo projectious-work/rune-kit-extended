@@ -50,7 +50,7 @@ As before:
 
 | Promise | Kept by |
 |---|---|
-| Showing prepared texts cannot stop the window. Large texts are compared away from the thread that draws. | `VHI-023`, `VHI-062`, `VHI-063` |
+| Showing prepared texts cannot stop the window. The application can compare large texts in a thread of its own. | `VHI-023`, `VHI-062`, `VHI-063` |
 | "No difference" is still said only if both versions are the same to the last character. | `VHI-020` |
 | Nothing is restored without a question. | `VHI-040` |
 

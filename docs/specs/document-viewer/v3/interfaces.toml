@@ -24,7 +24,7 @@ elements_together = "40000 elements in one list or quote; a plain item counts tw
 [together]
 units = ["one paragraph", "one list or quote", "a document of up to 64 blocks", "64 neighbouring lines of code or rows of a table", "one diagram", "one data block", "all words of more than 1000 letters outside ASCII"]
 about = [
-  "several paragraphs, a list or a short document: 1 million English letters, 150000 letters of another script",
+  "several paragraphs, a list or a short document: 1 million English letters, 150000 of most other scripts, from about 20000 in a script with many marks",
   "one paragraph: 490000 English letters, 150000 Chinese ones, 5700 of a script with many marks",
   "code and words of more than 1000 letters outside ASCII: 75000 letters",
   "the labels of a diagram: 5000 letters of a script with many marks",
@@ -32,7 +32,7 @@ about = [
 
 # Marks on letters (Unicode categories Mn, Mc and Me: accents, vowel signs) are counted apart from the letters.
 [marks]
-rule = "each mark adds its weight to the sum of its script, and each character that follows takes its room away again, down to 0; the sums count on through the texts in their order"
+rule = "each mark adds its weight to the sum of its script, and each character that follows takes its room away again, down to 0; the sums count on through the texts in their order; at most four scripts have a sum of their own, further ones share one, and none of their letters counts as their own"
 limit = "6000 for the sums of all scripts together, such as 500 marks of weight 12 without any room"
 weight = [
   "U+0300-036F 4",

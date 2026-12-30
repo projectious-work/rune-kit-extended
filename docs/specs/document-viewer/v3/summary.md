@@ -11,7 +11,7 @@ paragraph was checked alone. Such a document is refused, and the old one stays.
 |---|---|---|
 | Many slow paragraphs in one document | Each checked alone; together they stopped the window | Counted together; the document is refused |
 | Very long documents | Only the size in bytes was limited | At most 500,000 lines, 400,000 signs of Markdown, 100,000 elements, and 40,000 elements in one list or quote. A plain list ends at about 20,000 items |
-| One very long list or short document | Drawn, however long it takes | Refused from about a million English letters, or 150,000 letters of another script. One paragraph alone can hold about half of that in English, and at least 5,000 characters in any script |
+| One very long list or short document | Drawn, however long it takes | Refused from about a million English letters, or 150,000 letters of most other scripts. In a script with many vowel signs, such as Burmese or Tibetan, it can be from about 20,000 letters on. One paragraph alone can hold about half of that in English, and at least 5,000 characters in any script |
 | Invisible characters in the target of a link | Some were refused | All known ones are refused; the link is shown as text |
 
 ## What it looks like
