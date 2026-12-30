@@ -19,9 +19,9 @@
 | Requirements | Method | Proof |
 |---|---|---|
 | `DRW-010`, `DRW-011` | test | `src/model/drawing/tests.rs`; the check `model-without-rune` of `cargo xtask fitness` |
-| `DRW-012` | test | `sketched` in `tests/drawings.rs`; `tests/german_texts.rs` |
-| `DRW-020` | test and look | Contrast tests in `tests/tokens_and_stories.rs`; pictures of `tests/drawing_pages.rs` |
+| `DRW-012` | test | `sketched` in `tests/drawing_kinds.rs`; `tests/german_texts.rs` |
+| `DRW-020` | test | Contrast tests in `tests/tokens_and_stories.rs`; pictures of `tests/drawing_pages.rs` |
 | `DRW-021` to `DRW-024` | test | `tests/drawing_pages.rs` |
 | `DRW-025` | test | `tests/gallery_export.rs` |
-| `DRW-030` to `DRW-034` | test | `tests/drawings.rs`, `src/model/drawing/links/tests.rs` |
-| `DRW-040` to `DRW-042` | test | `tests/drawings.rs` |
+| `DRW-030` to `DRW-034` | test | `tests/drawing_kinds.rs`, `src/model/drawing/links/tests.rs` |
+| `DRW-040` to `DRW-042` | test | `tests/drawing_kinds.rs` |
