@@ -31,6 +31,10 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `Dumbbells` compares two values of each row on one line, such as the median and a percentile; `Events` shows when things
   happened; `Xy` draws points, lines and functions on axes that move and zoom, `Formula` reads a typed function, and
   `Flow` shows directions as arrows and streamlines (`charts-special`).
+- `Tally` draws a ring with one segment for each counted thing. An `Xy` chart shows a part of itself larger (`Detail`), has a
+  magnifier that moves with the pointer, and colors a line by a value (`Shade`).
+- Mathematical formulas in the notation of TeX, alone or inside a sentence, read aloud in English and German, with export
+  (feature `math`).
 - Offline maps (feature `maps`): countries or own regions from GeoJSON with values, places and connections.
   They stay fluent while they are moved, because small shapes are drawn with less detail.
 - Graphs (feature `node-editor`): networks of up to 10,000 nodes that arrange themselves in five ways, hierarchies
@@ -125,6 +129,15 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - Tables and pivots write values for people: Yes and No, numbers with groups and days with the name of their month.
   Totals and titles of groups are lighter, and a row that could not be loaded says so once.
+- Lines, points, axes and arrows of all charts, networks and plans are stronger and share their widths. Dashed lines keep
+  their pattern while a chart is moved, labels have no boxes, and bars of several series differ by their fill. The cumulative
+  flow draws straight lines from day to day.
+- Data lines are 2.25 points wide, and axes are as strong as text. `ChartTokens` has a width for every line of a drawing, and
+  `ArrowTip` the size of an arrow head.
+- The columns of a data grid share its width until the user changes one, and those of a board fit into it where they can.
+- In a color theme, cards, tables and fields stand out from the window: `c.page` is no longer the background of the theme,
+  `c.bg_base` is.
+- The dates first planned are gray bars behind the tasks of a plan, with a legend.
 - The plan is calmer: open work is pale inside its edge, finished work has the full color, summary bars are thin and gray,
   and lines to later tasks have at most one bend.
 - A card on a board floats at the pointer while it is dragged, and the column below shows where it goes.

@@ -341,7 +341,8 @@ impl<S: 'static> PortfolioView<S> {
         };
         let scroll = col()
             .key(format!("{}/scroll", state.key))
-            .grow(1.0)
+            // Not higher than its lines, so that what is said below stands right under them.
+            .shrink()
             .min_h(0.0)
             .self_stretch()
             .scroll(ScrollSpec {
@@ -367,7 +368,7 @@ impl<S: 'static> PortfolioView<S> {
             .role("listbox")
             .label(self.name.clone())
             .focusable(true)
-            .grow(1.0)
+            .shrink()
             .min_h(0.0)
             .self_stretch()
             .gap(space.control)
