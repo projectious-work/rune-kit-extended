@@ -1,6 +1,6 @@
 //! A line of a song that shows which chords stand in which bar.
 
-use super::{Chord, Naming};
+use super::Chord;
 
 /// One cell of such a line.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -16,17 +16,14 @@ pub enum GridCell {
     Words(String),
 }
 
-/// The cells of a line, which are set apart by spaces.
-pub(super) fn read(line: &str, naming: Naming) -> Vec<GridCell> {
+/// The cells of a line, which are set apart by spaces. `chord` reads the name of a chord.
+pub(super) fn read(line: &str, chord: impl Fn(&str) -> Option<Chord>) -> Vec<GridCell> {
     let edge =
         |word: &str| word.contains('|') && word.chars().all(|c| "|:.1234567890<>".contains(c));
     let cells = line.split_whitespace().map(|word| match word {
         "." => GridCell::Beat,
         word if edge(word) => GridCell::Edge(word.to_owned()),
-        word => match Chord::parse(word, naming) {
-            Ok(chord) => GridCell::Chord(chord),
-            Err(_) => GridCell::Words(word.to_owned()),
-        },
+        word => chord(word).map_or_else(|| GridCell::Words(word.to_owned()), GridCell::Chord),
     });
     cells.collect()
 }

@@ -23,7 +23,8 @@ for them. **A stop** is what happens on one string: muted, open, or pressed at a
 ## Tablature
 
 - **CRD-020** The reader SHALL take lines of strings as they stand in plain text, with or without the names of the strings, in one or
-  several systems, and the chords and words above them. Lines that are neither SHALL be kept as remarks.
+  several systems, and the chords and words above them. Lines that are neither SHALL be kept as remarks, but
+  for a line of hyphens alone, which only parts two pieces of text.
 - **CRD-021** The signs of `tab_notation` SHALL be read as ways of playing the note that they belong to.
 - **CRD-022** Colons beside bar lines SHALL mark a part that is played again.
 - **CRD-023** Two digits beside each other SHALL be one fret. Notes that begin at the same place SHALL belong to one beat.
@@ -31,11 +32,12 @@ for them. **A stop** is what happens on one string: muted, open, or pressed at a
   where there is one.
 - **CRD-025** Bars SHALL go on in the next line where the room ends. No line SHALL be wider than its room, and no bar SHALL be left out;
   a bar that alone is wider than the room SHALL go on between two beats.
+  Words over a beat that are wider than a line SHALL end early for the eye, and be said as a whole.
 
 ## Songs
 
 - **CRD-030** A song SHALL be read from ChordPro with the directives of `song.directives`: its details, its sections, and in each line the
-  chords with the words over which they stand.
+  chords with the words over which they stand. `transpose` SHALL move the chords that follow, and the key if no chord stands before it.
 - **CRD-031** Moving a song SHALL move all its chords and its key, spelled as the new key asks. Its tablature SHALL stay, and the view
   SHALL say so.
 - **CRD-032** What a song has that is not understood SHALL be named by a hint with its line, and SHALL still be shown where it has words.

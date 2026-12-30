@@ -82,10 +82,11 @@ fn ends(name: &str) -> bool {
 }
 
 /// The name of a section: the text of the directive, or what stands behind `label=`.
-fn label(value: &str) -> String {
+fn label(kind: &SectionKind, value: &str) -> String {
     let Some((_, rest)) = value.split_once("label=") else {
         // A grid may have its shape there, such as "1+4x2+4".
-        let shape = value.chars().all(|c| "0123456789+x ".contains(c));
+        let shape =
+            *kind == SectionKind::Grid && value.chars().all(|c| "0123456789+x ".contains(c));
         return if shape {
             String::new()
         } else {
@@ -105,15 +106,35 @@ struct Reader {
     song: Song,
     /// The section that is being read, whether a directive opened it, and on which line.
     open: Option<(Section, bool, usize)>,
-    /// The lines of the tablature that is being read.
+    /// The lines of the tablature that is being read, and where each stands in the text.
     tab: String,
+    tab_lines: Vec<usize>,
     line: usize,
     chords: usize,
     notes: usize,
     steps: i32,
+    /// The key as the text names it.
+    key: Option<Chord>,
 }
 
 impl Reader {
+    /// A chord, moved as the text says: with the spelling that the key gets, if there is one.
+    fn read_chord(&self, text: &str) -> Option<Chord> {
+        let chord = Chord::parse(text, self.naming).ok()?;
+        Some(match &self.key {
+            _ if self.steps == 0 => chord,
+            Some(key) => chord.moved(key.way(self.steps)),
+            None => chord.transposed(self.steps),
+        })
+    }
+
+    /// Moves the key with the chords, as long as none of them stands before it.
+    fn move_key(&mut self) {
+        if let (Some(key), 0) = (&self.key, self.chords) {
+            self.song.key = Some(key.transposed(self.steps));
+        }
+    }
+
     fn hint(&mut self, line: usize, kind: HintKind) {
         if self.song.hints.len() < MOST_HINTS {
             self.song.hints.push(Hint { line, kind });
@@ -126,6 +147,7 @@ impl Reader {
         };
         if section.kind == SectionKind::Tab {
             let text = std::mem::take(&mut self.tab);
+            let places = std::mem::take(&mut self.tab_lines);
             match Tab::parse(&text) {
                 Ok(tab) => {
                     self.notes += tab.count();
@@ -135,7 +157,7 @@ impl Reader {
                     section.lines.push(SongLine::Tab(tab));
                 }
                 Err(error) => {
-                    let error = shifted(error, line);
+                    let error = shifted(error, &places);
                     self.hint(line, HintKind::Tab(error));
                     let lines = text.lines().map(|l| SongLine::AsWritten(l.to_owned()));
                     section.lines.extend(lines);
@@ -179,7 +201,7 @@ impl Reader {
         if let Some(words) = text.strip_prefix('*') {
             return Ok(ChordMark::Words(words.to_owned()));
         }
-        let Ok(chord) = Chord::parse(text, self.naming) else {
+        let Some(chord) = self.read_chord(text) else {
             // "No chord" is no mistake.
             let none = text.replace(['.', ' '], "").to_ascii_uppercase();
             if !matches!(none.as_str(), "NC" | "N" | "") {
@@ -187,8 +209,7 @@ impl Reader {
             }
             return Ok(ChordMark::Words(text.to_owned()));
         };
-        let moved = (self.steps != 0).then(|| chord.transposed(self.steps));
-        Ok(ChordMark::Chord(moved.unwrap_or(chord)))
+        Ok(ChordMark::Chord(chord))
     }
 
     fn lyrics(&mut self, line: &str) -> Result<SongLine, ChordError> {
@@ -234,7 +255,8 @@ impl Reader {
         } else if let Some(kind) = begins(&name) {
             self.unclosed();
             self.close()?;
-            self.begin(kind, label(value), true);
+            let label = label(&kind, value);
+            self.begin(kind, label, true);
         } else if ends(&name) {
             self.close()?;
         } else {
@@ -258,12 +280,14 @@ impl Reader {
             "chorus" => {
                 self.unclosed();
                 self.close()?;
-                self.begin(SectionKind::Recall, label(value), false);
+                let label = label(&SectionKind::Recall, value);
+                self.begin(SectionKind::Recall, label, false);
                 self.close()?;
             }
             "transpose" => {
                 let steps = value.parse::<i32>().unwrap_or(0);
                 self.steps = steps.clamp(-24, 24);
+                self.move_key();
             }
             "define" | "chord" => self.define(name, value),
             name if LAYOUT.contains(&name) || name.starts_with("x_") => {}
@@ -276,8 +300,10 @@ impl Reader {
         if value.is_empty() {
             return;
         }
-        if kind == Detail::Key && self.song.key.is_none() {
-            self.song.key = Chord::parse(value, self.naming).ok();
+        if kind == Detail::Key && self.key.is_none() {
+            self.key = Chord::parse(value, self.naming).ok();
+            self.song.key.clone_from(&self.key);
+            self.move_key();
         }
         self.song.details.push((kind, value.to_owned()));
     }
@@ -328,9 +354,10 @@ impl Reader {
             Some(SectionKind::Tab) => {
                 self.tab.push_str(line);
                 self.tab.push('\n');
+                self.tab_lines.push(self.line);
             }
             Some(SectionKind::Grid) if !line.trim().is_empty() => {
-                let cells = grid::read(line, self.naming);
+                let cells = grid::read(line, |word| self.read_chord(word));
                 let count = cells
                     .iter()
                     .filter(|c| matches!(c, super::GridCell::Chord(_)));
@@ -364,11 +391,12 @@ fn add(pieces: &mut Vec<LyricPiece>, words: &str) {
 }
 
 /// A line within a tablature as a line of the whole text.
-fn shifted(error: ChordError, by: usize) -> ChordError {
+fn shifted(error: ChordError, places: &[usize]) -> ChordError {
+    let of = |line: usize| places.get(line - 1).copied().unwrap_or(line);
     match error {
-        ChordError::Uneven(line) => ChordError::Uneven(line + by),
+        ChordError::Uneven(line) => ChordError::Uneven(of(line)),
         ChordError::UnknownSign { line, sign } => ChordError::UnknownSign {
-            line: line + by,
+            line: of(line),
             sign,
         },
         error => error,
@@ -384,10 +412,12 @@ pub(super) fn read(text: &str, naming: Naming) -> Result<Song, ChordError> {
         song: Song::default(),
         open: None,
         tab: String::new(),
+        tab_lines: Vec::new(),
         line: 0,
         chords: 0,
         notes: 0,
         steps: 0,
+        key: None,
     };
     for (at, line) in text.trim_start_matches('\u{feff}').lines().enumerate() {
         reader.line = at + 1;

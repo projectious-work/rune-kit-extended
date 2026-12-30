@@ -111,7 +111,12 @@ impl Note {
             ('A'..='G', _) => (first, 0),
             _ => return None,
         };
-        let (raised, rest) = signs(rest, first, naming);
+        let (mut raised, after) = signs(rest, first, naming);
+        // "Bb" in a German song is B flat all the same: nobody means the note below it.
+        if naming == Naming::German && first == 'B' && raised == -1 && !rest.starts_with("es") {
+            raised = 0;
+        }
+        let rest = after;
         Note::new(letter, natural + raised).map(|note| (note, small, rest))
     }
 

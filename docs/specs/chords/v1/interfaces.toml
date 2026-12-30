@@ -45,7 +45,7 @@ read = "detail(Detail); all(Detail); key(); sections(); hints(); chords(); finge
 section = "Section { kind: SectionKind, label, lines: Vec<SongLine> }; SectionKind::{Plain, Verse, Chorus, Bridge, Tab, Grid, Recall, Other(String)}"
 line = "SongLine::{Lyrics(Vec<LyricPiece>), Comment, Tab, Grid(Vec<GridCell>), AsWritten}"
 hint = "Hint { line: from 1, kind: HintKind::{Directive, Chord, NotClosed, Fingering, Tab} }"
-directives = ["title", "subtitle", "artist", "composer", "lyricist", "arranger", "copyright", "album", "year", "key", "time", "tempo", "duration", "capo", "meta", "comment", "define", "chord", "chorus", "start_of_* and end_of_*, with a label", "the short forms of these"]
+directives = ["title", "subtitle", "artist", "composer", "lyricist", "arranger", "copyright", "album", "year", "key", "time", "tempo", "duration", "capo", "meta", "comment", "define", "chord", "chorus", "transpose", "start_of_* and end_of_*, with a label", "the short forms of these"]
 passed_over = "directives that only say how a page of paper looks"
 
 [error]

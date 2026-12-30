@@ -38,6 +38,9 @@ fn strand(line: &str) -> Option<Strand<'_>> {
     if !is_name || !(hyphens || rest.contains("--") || rest.contains("|-")) {
         return None;
     }
+    if !rest.contains('|') && !plays(name, rest) {
+        return None;
+    }
     let from = blank + body[..body.len() - rest.len()].chars().count();
     let last = rest.rfind(['|', '-']).unwrap_or(0);
     let (signs, after) = rest.split_at(last + 1);
@@ -53,6 +56,26 @@ fn strand(line: &str) -> Option<Strand<'_>> {
         signs: signs.trim_end().chars().collect(),
         after: after.to_owned(),
     })
+}
+
+/// Whether hyphens without a line between bars are a string, and not the frame of a heading or a
+/// rhythm such as "D--D--U".
+fn plays(name: &str, rest: &str) -> bool {
+    let known = |c: char| c.is_ascii_digit() || "-=.: _xXhHpPbBrRsStTvV~/\\()<>[]*oO".contains(c);
+    let mut before = '-';
+    let mut words = false;
+    for c in rest.chars() {
+        words |= before == ' ' && c.is_alphabetic();
+        before = c;
+    }
+    rest.chars().all(known) && !(name.is_empty() && words)
+}
+
+impl Strand<'_> {
+    /// Whether it may be a line that parts two pieces of text: hyphens and nothing else.
+    fn is_rule(&self) -> bool {
+        self.name.is_empty() && self.after.is_empty() && self.signs.iter().all(|c| *c == '-')
+    }
 }
 
 /// A note, the column it begins in and how many columns its fret takes.
@@ -356,6 +379,14 @@ pub(super) fn read(text: &str) -> Result<Tab, ChordError> {
         while let Some((at, next)) = lines.peek().and_then(|(at, l)| Some((*at, strand(l)?))) {
             lines.next();
             strands.push((at + 1, next));
+        }
+        // Beside strings with names or lines between bars, hyphens alone are none.
+        let marked = |s: &Strand<'_>| !s.name.is_empty() || s.signs.contains(&'|');
+        if strands.len() == 1 || strands.iter().any(|(_, s)| marked(s)) {
+            strands.retain(|(_, s)| !s.is_rule());
+        }
+        if strands.is_empty() {
+            continue;
         }
         let count = period(&strands);
         if count > MOST_STRINGS {

@@ -131,9 +131,12 @@ pub(super) fn read(mut text: &str) -> Option<Vec<ChordPart>> {
 }
 
 fn word(text: &str) -> Option<(ChordPart, &str)> {
-    let (part, rest) = WORDS
-        .iter()
-        .find_map(|(word, part)| Some((*part, text.strip_prefix(word)?)))?;
+    let (part, rest) = WORDS.iter().find_map(|(word, part)| {
+        let rest = text.strip_prefix(word)?;
+        // "madd9", "maug" and "malt" are minor chords.
+        let other = *word == "ma" && ["dd", "ug", "lt"].iter().any(|r| rest.starts_with(r));
+        (!other).then_some((*part, rest))
+    })?;
     let numbered = |make: fn(u8) -> ChordPart| {
         let (n, rest) = number(rest)?;
         Some((make(n), rest))
@@ -158,6 +161,8 @@ pub(super) fn write(parts: &[ChordPart]) -> String {
             Suspended(n) => format!("sus{n}"),
             Added(9) if at > 0 && parts[at - 1] == Number(6) => "/9".to_owned(),
             Added(n) => format!("add{n}"),
+            // Two numbers beside each other would be one.
+            Number(n) if out.ends_with(|c: char| c.is_ascii_digit()) => format!("({n})"),
             Number(n) => n.to_string(),
             // Next to the root the sign would belong to the root.
             Sharp(n) if at == 0 => format!("(♯{n})"),

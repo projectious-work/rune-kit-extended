@@ -569,3 +569,127 @@ fn crd025_no_line_is_wider_than_the_room_and_all_bars_are_there() {
         assert!(full.iter().all(|line| line.sheet.size[0] > width - 1.0));
     }
 }
+
+/// Whatever parts a name has, in any order: what is written is read again as the same chord.
+#[test]
+fn crd002_every_name_that_is_written_is_read_again() {
+    for text in ["C7(9)", "C7(13)", "Cmaj7(9)", "Cadd9 11", "C7#9(13)"] {
+        assert_eq!(chord(&chord(text).to_string()), chord(text), "{text}");
+    }
+    assert_eq!(chord("Am(add9)").to_string(), "Amadd9");
+    assert_eq!(chord("Amadd9"), chord("Am(add9)"));
+    assert_eq!(chord("Cmaug").tones(), chord("Cm#5").tones());
+    let parts = [
+        "m", "maj", "dim", "ø", "aug", "sus2", "sus4", "add9", "add11", "5", "6", "7", "9", "11",
+        "13", "#5", "b9", "#11", "alt", "no3", "6/9",
+    ];
+    for root in ["C", "A", "E", "Bb", "D"] {
+        for first in parts {
+            for second in parts {
+                for third in ["", "7", "13", "(b5)", "add9", "sus4"] {
+                    let text = format!("{root}({first})({second})({third})/G");
+                    let Ok(chord) = Chord::parse(&text, Naming::English) else {
+                        panic!("{text}");
+                    };
+                    for naming in [Naming::English, Naming::German] {
+                        let name = chord.name(naming);
+                        assert_eq!(
+                            Chord::parse(&name, naming).as_ref(),
+                            Ok(&chord),
+                            "{text} {name}"
+                        );
+                    }
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn crd003_a_flat_behind_a_german_b_is_the_same_note() {
+    let read = |text| Chord::parse(text, Naming::German).unwrap();
+    assert_eq!(read("Bb"), read("B"));
+    assert_eq!(read("B♭7").to_string(), "B♭7");
+}
+
+#[test]
+fn crd020_frames_and_rhythms_are_no_strings() {
+    let six = "e|-0-|\nB|-1-|\nG|-0-|";
+    for text in [
+        format!("--- Intro ---\n{six}"),
+        format!("{six}\n-----------\n{six}"),
+        format!("-----\n{six}\n-----"),
+        format!("{six}\nD--D--U"),
+        format!("--- solo ---\n{six}"),
+    ] {
+        let tab = Tab::parse(&text).unwrap_or_else(|e| panic!("{e:?}: {text}"));
+        assert_eq!(tab.strings().len(), 3, "{text}");
+    }
+    // Six strings without names may be silent for a while.
+    let silent = Tab::parse("-----\n--1--\n-----\n--2--\n-----\n-----").unwrap();
+    assert_eq!(silent.strings().len(), 6);
+}
+
+#[test]
+fn crd025_words_that_are_too_long_end_early() {
+    let words = "a-very-long-word-that-has-no-end-in-sight-at-all";
+    let text = format!("  {words}\ne|-0-2-|:\nB|-1---|:");
+    let tab = Tab::parse(&text).unwrap();
+    let letters = |words: &str, size: f32| words.chars().count() as f32 * size * 0.6;
+    let m = Metrics {
+        size: 13.0,
+        small: 11.0,
+        fine: 1.0,
+        line: 1.25,
+        strong: 3.0,
+    };
+    for repeats in [false, true] {
+        let tab = tab.clone().repeat(repeats, repeats);
+        for system in systems(&tab, 328.0, m, &letters, None) {
+            assert!(system.sheet.size[0] <= 328.01, "{}", system.sheet.size[0]);
+            for part in &system.sheet.parts {
+                if let Part::Words(at, words, size, _) = part {
+                    let end = at[0] + letters(words, *size) / 2.0;
+                    assert!(end <= 328.01, "{words}: {end}");
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn crd030_a_text_moves_its_chords_grids_and_key() {
+    let text = "{key: C}\n{transpose: 2}\n[C]la [F]la\n\n{sog}\n| C . F . |\n{eog}";
+    for text in [
+        text.to_owned(),
+        text.replace("{key: C}\n{transpose: 2}", "{transpose: 2}\n{key: C}"),
+    ] {
+        let song = Song::parse(&text, Naming::English).unwrap();
+        assert_eq!(song.key(), Some(&chord("D")));
+        assert_eq!(song.chords(), [&chord("D"), &chord("G")]);
+        let SongLine::Grid(cells) = &song.sections()[1].lines[0] else {
+            panic!("a grid");
+        };
+        assert_eq!(cells[1], GridCell::Chord(chord("D")));
+    }
+    // A song that changes its key on the way keeps the one that it begins with.
+    let song = Song::parse("{key: C}\n[C]la\n{transpose: 2}\n[C]la", Naming::English).unwrap();
+    assert_eq!(song.key(), Some(&chord("C")));
+}
+
+#[test]
+fn crd030_a_number_is_a_name_but_for_a_grid() {
+    let text =
+        "{sov: 2}\nla\n{eov}\n{soc: 1}\nla\n{eoc}\n{chorus: 1}\n{sog: 1+4x2+4}\n| C |\n{eog}";
+    let song = Song::parse(text, Naming::English).unwrap();
+    let labels: Vec<_> = song.sections().iter().map(|s| s.label.as_str()).collect();
+    assert_eq!(labels, ["2", "1", "1", ""]);
+}
+
+#[test]
+fn crd032_a_hint_names_the_line_of_the_whole_text() {
+    let text = "{sot}\n# a remark\ne|-0-|\nB|-?-|\n{eot}";
+    let song = Song::parse(text, Naming::English).unwrap();
+    let error = ChordError::UnknownSign { line: 4, sign: '?' };
+    assert_eq!(song.hints()[0].kind, HintKind::Tab(error));
+}

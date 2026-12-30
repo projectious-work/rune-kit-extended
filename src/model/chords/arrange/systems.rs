@@ -58,6 +58,21 @@ impl Piece<'_> {
     }
 }
 
+/// The words, or as much of them as has room.
+fn fitting(words: &str, width: f32, size: f32, letters: Letters<'_>) -> String {
+    if letters(words, size) <= width {
+        return words.to_owned();
+    }
+    let mut short = words.to_owned();
+    while short.pop().is_some() {
+        let shown = format!("{}…", short.trim_end());
+        if letters(&shown, size) <= width {
+            return shown;
+        }
+    }
+    String::new()
+}
+
 /// How much room a beat needs up to the next one, and how much it gets if there is enough.
 fn room(beat: &Beat, m: &Metrics, letters: Letters<'_>) -> f32 {
     let size = m.size;
@@ -101,7 +116,7 @@ fn pieces<'a>(tab: &'a Tab, width: f32, m: &Metrics, letters: Letters<'_>) -> Ve
             } else {
                 0.0
             };
-            let room = (room(beat, m, letters) + end).min(width);
+            let room = (room(beat, m, letters) + end).min(width - piece.lead(m));
             // A bar that is wider than the room goes on in the next line.
             if !piece.beats.is_empty() && piece.width(m) + room > width {
                 out.push(std::mem::replace(&mut piece, new(false)));
@@ -223,10 +238,12 @@ fn system(
                     .push(Part::Round(rect, 0.3 * m.size, Role::Current));
             }
             if !beat.over.is_empty() {
-                let wide = letters(&beat.over, m.size);
+                // Words that alone are wider than a line end early.
+                let words = fitting(&beat.over, room * stretch, m.size, letters);
+                let wide = letters(&words, m.size);
                 // It begins where its beat begins, as over the words of a song.
                 let place = [x + wide / 2.0, over * 0.45];
-                pen.words(place, beat.over.clone(), m.size, Role::Over);
+                pen.words(place, words, m.size, Role::Over);
             }
             for note in &beat.notes {
                 seen.push(Seen {
