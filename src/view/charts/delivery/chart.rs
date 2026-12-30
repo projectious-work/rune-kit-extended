@@ -9,6 +9,7 @@ use super::draw::{BANDS, drawn};
 use super::state::{FlowEvent, FlowState, Step};
 use crate::model::base::Loadable;
 use crate::model::plot::{PaintRole, PlotInput, Primitive};
+use crate::model::time::Date;
 use crate::view::charts::chart::{AXIS_TITLES, LEGEND, TITLE, TOOLBAR};
 use crate::view::charts::head::{Bar, Tool, head, tool};
 use crate::view::charts::parts::{beside, card, start_of_plot, titled};
@@ -354,17 +355,17 @@ impl<S: 'static> FlowChart<S> {
     }
 
     fn surface(&self, state: &FlowState, kit: &Kit, live: bool, title: String) -> El {
-        let dates: Vec<_> = state.days().iter().map(|d| d.date).collect();
+        let first = state.days().first().map(|d| d.date.day_number());
         let numbers = Numbers::of(kit);
         let mut surface = PlotSurface::new(format!("{}/surface", state.key), title, state.plot())
             // No element has this key, so the wheel scrolls the page around the chart.
             .wheel_within(format!("{}/no-wheel", state.key))
             .marks(drawn(state, &kit.ext::<Design>()))
             .x_tick_format(move |value, _, _, before| {
-                // A tick at the left edge of a day names it.
+                // A tick at the left edge of a day names it, also beside the days with data.
                 let date = |value: f64| {
-                    let whole = value >= 0.0 && value.fract() == 0.0;
-                    whole.then(|| dates.get(value as usize).copied()).flatten()
+                    let whole = (value.fract() == 0.0).then_some(value as i64)?;
+                    Date::from_day_number(first?.checked_add(whole)?)
                 };
                 let before = before.and_then(date);
                 date(value).map_or_else(String::new, |d| numbers.next_day(d, before))

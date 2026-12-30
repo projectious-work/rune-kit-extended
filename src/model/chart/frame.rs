@@ -318,17 +318,24 @@ fn x_window(spec: &ChartSpec, shown: &[&Series]) -> Option<Window> {
     or_no_data(axis, range.and_then(|(a, b)| Window::readable(axis, a, b)))
 }
 
-/// The range with a part of its width more on each side, as wide as the axis shows it.
+/// The range with a part of its width more on each side, as wide as the axis shows it. At the end
+/// of the numbers there is only the room that is left, or none where no window would be as wide.
 pub(crate) fn wider(axis: Axis, (low, high): (f64, f64), part: f64) -> (f64, f64) {
-    if axis == Axis::Log {
+    let (from, to) = if axis == Axis::Log {
         let pad = (high.log10() - low.log10()) * part;
-        return (
-            10f64.powf(low.log10() - pad),
-            10f64.powf(high.log10() + pad),
-        );
+        (
+            10f64.powf(low.log10() - pad).max(f64::MIN_POSITIVE),
+            10f64.powf(high.log10() + pad).min(f64::MAX),
+        )
+    } else {
+        let pad = (high - low) * part;
+        ((low - pad).max(-f64::MAX), (high + pad).min(f64::MAX))
+    };
+    if (to - from).is_finite() {
+        (from, to)
+    } else {
+        (low, high)
     }
-    let pad = (high - low) * part;
-    (low - pad, high + pad)
 }
 
 fn y_window(spec: &ChartSpec, shown: &[&Series], places: &Places) -> Option<Window> {

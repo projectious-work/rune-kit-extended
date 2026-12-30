@@ -209,3 +209,23 @@ fn cht004_nearly_equal_values_of_any_size_are_in_view() {
         );
     }
 }
+
+#[test]
+fn cht027_data_at_the_end_of_the_numbers_stay_in_view() {
+    let home_of = |axis: AxisKind, ends: [f64; 2]| {
+        let axis = AxisSpec {
+            title: "x".into(),
+            kind: axis,
+        };
+        let spec = ChartSpec::new("c", axis, linear("y"));
+        let samples = [(ends[0], Some(1.0)), (ends[1], Some(2.0))];
+        let spec = spec.series(series("a", Mark::Line, &samples));
+        home(&spec, &BTreeSet::new()).unwrap().x
+    };
+    for ends in [[0.0, 1.75e308], [-8.0e307, 9.0e307], [-1.75e308, 0.0]] {
+        let x = home_of(AxisKind::Linear, ends);
+        assert!(x.start() <= ends[0] && x.end() >= ends[1], "{ends:?} {x:?}");
+    }
+    let x = home_of(AxisKind::Log, [3.0e-308, 1.0e300]);
+    assert!(x.start() <= 3.0e-308 && x.end() >= 1.0e300, "{x:?}");
+}
