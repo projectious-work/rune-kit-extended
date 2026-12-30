@@ -54,9 +54,19 @@ impl SpecialState {
             axes: spec.axis_titles(),
         };
         let (columns, rows) = export.of(spec.data());
-        let columns = columns.into_iter().map(|(title, width, unit)| SheetColumn {
-            title: with_unit(title, if unit { spec.unit_text() } else { "" }),
-            width,
+        // The host may leave the two values of a range without names.
+        let mut nameless = 0;
+        let columns = columns.into_iter().map(|(title, width, unit)| {
+            let title = if title.is_empty() {
+                nameless += 1;
+                format!("{} {nameless}", texts.value)
+            } else {
+                title.to_owned()
+            };
+            SheetColumn {
+                title: with_unit(&title, if unit { spec.unit_text() } else { "" }),
+                width,
+            }
         });
         let mut columns: Vec<SheetColumn> = columns.collect();
         if let SpecialData::Records(records) = spec.data() {

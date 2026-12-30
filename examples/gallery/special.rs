@@ -5,7 +5,7 @@
 mod data;
 mod orders;
 
-use rune::{El, TextEdit, Tx, col, text};
+use rune::{El, TextEdit, Tx, col, row, text};
 use rune_kit_extended::model::base::ModelError;
 use rune_kit_extended::model::chart::{Formula, FormulaError, SpecialSpec};
 use rune_kit_extended::rune_kit::{Kit, TextInput};
@@ -169,8 +169,14 @@ pub fn chart<const N: usize>(state: &Gallery, k: &Kit) -> El {
 }
 
 fn picture<const N: usize>(state: &Gallery, k: &Kit) -> El {
+    let chart = drawn::<N>(state, k);
+    let chart = export::on(state, k, SAMPLES[N].id, |g| &own(g).charts[N], chart);
+    col().h(SAMPLES[N].height).self_stretch().child(chart)
+}
+
+fn drawn<const N: usize>(state: &Gallery, k: &Kit) -> El {
     let alone = SAMPLES[N].height <= ROW;
-    let chart = SpecialChart::new(|g| &own(g).charts[N], |g| &mut own_mut(g).charts[N])
+    SpecialChart::new(|g| &own(g).charts[N], |g| &mut own_mut(g).charts[N])
         .on_event(|g: &mut Gallery, event, _: &mut Tx| {
             if let Some(words) = did(&event) {
                 own_mut(g).said[N] = words;
@@ -178,9 +184,36 @@ fn picture<const N: usize>(state: &Gallery, k: &Kit) -> El {
         })
         .title(!alone)
         .toolbar(!alone)
-        .build(state, k);
-    let chart = export::on(state, k, SAMPLES[N].id, |g| &own(g).charts[N], chart);
-    col().h(SAMPLES[N].height).self_stretch().child(chart)
+        .build(state, k)
+}
+
+/// A row with its title above it and what it means below, which are in its files too.
+fn case<const N: usize>(state: &Gallery, k: &Kit) -> El {
+    let gaps = space::of(k);
+    let title = own(state).charts[N].spec().title().to_owned();
+    let title = text(title)
+        .font(k.ty.small_medium)
+        .color(k.c.text_base)
+        .wrap()
+        .grow(1.0)
+        .min_w(0.0);
+    // A line of tools for the export, so that its button stands beside the title.
+    let tools = row().role("toolbar").label("Files");
+    let head = row()
+        .self_stretch()
+        .items_center()
+        .gap(gaps.control)
+        .children([title, tools]);
+    let picture = col()
+        .h(SAMPLES[N].height)
+        .self_stretch()
+        .child(drawn::<N>(state, k));
+    let whole =
+        col()
+            .self_stretch()
+            .gap(gaps.control)
+            .children([head, picture, words(k, SAMPLES[N].lead)]);
+    export::on(state, k, SAMPLES[N].id, |g| &own(g).charts[N], whole)
 }
 
 /// Four rows on one scale, each with what it means.
@@ -188,31 +221,17 @@ pub fn reading(state: &Gallery, k: &Kit) -> El {
     if state.special.is_none() {
         return col();
     }
-    let gaps = space::of(k);
-    let special = own(state);
-    let case = |at: usize, picture: El| {
-        let title = text(special.charts[at].spec().title().to_owned())
-            .font(k.ty.small_medium)
-            .color(k.c.text_base)
-            .wrap();
-        col()
-            .self_stretch()
-            .gap(gaps.control)
-            .child(title)
-            .child(picture)
-            .child(words(k, SAMPLES[at].lead))
-    };
     col()
         .self_stretch()
-        .gap(gaps.group)
+        .gap(space::of(k).group)
         .child(words(
             k,
             "The hollow point: half are faster. The filled point: 95 of 100 are faster. All rows share one scale from 0 to 2 seconds.",
         ))
-        .child(case(20, picture::<20>(state, k)))
-        .child(case(21, picture::<21>(state, k)))
-        .child(case(22, picture::<22>(state, k)))
-        .child(case(23, picture::<23>(state, k)))
+        .child(case::<20>(state, k))
+        .child(case::<21>(state, k))
+        .child(case::<22>(state, k))
+        .child(case::<23>(state, k))
 }
 
 /// A field for a function of the user, and its picture.
