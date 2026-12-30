@@ -4,8 +4,12 @@
 #[cfg(feature = "algorithms")]
 pub mod algorithm;
 pub mod base;
+#[cfg(feature = "biology")]
+pub mod biology;
 #[cfg(feature = "charts-core")]
 pub mod chart;
+#[cfg(feature = "chess")]
+pub mod chess;
 #[cfg(feature = "editors")]
 pub mod editor;
 #[cfg(feature = "embeds")]

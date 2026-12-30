@@ -5,8 +5,12 @@
 pub mod algorithm;
 #[cfg(feature = "assistant")]
 pub mod assistant;
+#[cfg(feature = "biology")]
+pub mod biology;
 #[cfg(feature = "charts-core")]
 pub mod charts;
+#[cfg(feature = "chess")]
+pub mod chess;
 #[cfg(feature = "editors")]
 pub mod comments;
 #[cfg(feature = "document-view")]
@@ -42,6 +46,7 @@ pub mod planning;
 pub mod print;
 #[cfg(any(
     feature = "charts-core",
+    feature = "chess",
     feature = "diagrams",
     feature = "export",
     feature = "math",
