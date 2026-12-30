@@ -50,7 +50,7 @@ pub(crate) fn wedge_distance(
 type Rect = [f32; 4];
 
 /// How much wider and higher than itself the place of a text is.
-const CLEAR: f32 = 3.0;
+const CLEAR: f32 = 5.0;
 
 /// The most lines that texts keep clear of. More of them leave no room anyway.
 const MOST_LINES: usize = 1_000;

@@ -15,7 +15,7 @@ prevails for them.
 - **GMF-014** The numbers of an axis SHALL be multiples of 1, 2 or 5 times a power of ten, at least 40 points apart,
   and written with the digits that they need. The axes cross at zero, or at the end that is nearest to it.
 - **GMF-015** WHERE a figure has axes, a curve SHALL end at their ranges. It SHALL have a gap at each value that is not
-  finite.
+  finite, and the curve of a function also where the function jumps.
 
 ## How a figure is drawn
 
@@ -37,7 +37,7 @@ prevails for them.
   included.
 - **GMF-033** Such a set SHALL lie inside the other one if all of it is shared, and beside it if nothing is.
 - **GMF-034** If a set or a region is there twice, a set is unknown, a value is not finite, or values cannot be shown in
-  proportion, then the model SHALL refuse the diagram with a code.
+  proportion, for example because a region would be too small to be seen, then the model SHALL refuse the diagram with a code.
 - **GMF-035** The name of a set SHALL stand at its outline outside of all sets, or in it if it lies inside another one.
 - **GMF-036** The model SHALL tell whether a text fits into a region.
 - **GMF-040** A text that does not fit SHALL stand beside the diagram with a line to its region. No text SHALL cover

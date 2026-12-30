@@ -551,7 +551,7 @@ impl Drawer<'_, '_, '_> {
             let side = if mark.is_turned() { PI } else { 0.0 };
             let other = [-FRAC_PI_4, -3.0 * FRAC_PI_4, side + PI];
             let places: Vec<_> = [side].into_iter().chain(other).map(|d| (end, d)).collect();
-            self.beside(&places, GAP + 2.0, text, color);
+            self.beside(&places, GAP + 4.0, text, color);
         }
         if !all.is_empty() {
             self.part(at, mark, all, false);

@@ -108,6 +108,10 @@ fn gmf_034_wrong_data_are_refused_with_a_code() {
         (1.0, 0.0, 0.0),
         (f64::MAX, 1.0, f64::MAX),
         (1e9, 1.0, 1.0),
+        // The third region has a value, but is too small to be seen.
+        (1e6, 1e6, 10.0),
+        (10.0, 1e6, 1e6),
+        (1e6, 10.0, 1e6),
     ] {
         assert_eq!(pair(a, b, both).unwrap_err().code(), "invalid_domain");
     }

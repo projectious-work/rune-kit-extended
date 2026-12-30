@@ -172,7 +172,8 @@ impl Sets {
     /// # Errors
     ///
     /// As [`Sets::new`], and [`ModelError::InvalidDomain`] unless there are two sets, a region
-    /// without a value stands for 0, no value is negative, and each set has something in it.
+    /// without a value stands for 0, no value is negative, each set has something in it, and no
+    /// region that has a content would be too small to be seen.
     pub fn in_proportion(items: Vec<SetItem>, regions: Vec<SetRegion>) -> Result<Sets, ModelError> {
         let sets = Sets::new(items, regions)?;
         let value = |mask: usize| {
@@ -184,7 +185,18 @@ impl Sets {
             .then(|| outline::in_proportion(values, RADIUS, APART))
             .flatten()
             .ok_or(ModelError::InvalidDomain)?;
-        Ok(Sets::placed(sets.items, sets.content, outlines))
+        let sets = Sets::placed(sets.items, sets.content, outlines);
+        // What has no place would be missing without a word.
+        let lost = |mask: usize| {
+            let content = sets.content(mask);
+            let full =
+                content.is_some_and(|r| r.value.unwrap_or(0.0) > 0.0 || !r.entries.is_empty());
+            full && !sets.places().any(|(place, _)| place == mask)
+        };
+        if (1..=3).any(lost) {
+            return Err(ModelError::InvalidDomain);
+        }
+        Ok(sets)
     }
 
     fn placed(

@@ -369,3 +369,22 @@ fn gmf_020_no_line_goes_through_the_numbers_of_an_axis() {
     }
     assert_eq!(ones, 4);
 }
+
+#[test]
+fn gmf_015_a_function_has_a_gap_where_it_jumps() {
+    let axes = SchoolAxes::new([-4.0, 4.0], [-3.0, 3.0]);
+    let parts = |f: fn(f64) -> f64| {
+        let mark = FigureMark::function([-4.0, 4.0], f);
+        let Kind::Curve(values) = mark.kind() else {
+            unreachable!()
+        };
+        axes.clip(values).len()
+    };
+    assert_eq!(parts(f64::tan), 3);
+    assert_eq!(parts(|x| 1.0 / (x - 0.123)), 2);
+    assert_eq!(parts(|x| (x / 3.0).floor()), 4);
+    // Steep, but whole.
+    assert_eq!(parts(|x| 1e4 * x), 1);
+    assert_eq!(parts(f64::cbrt), 1);
+    assert_eq!(parts(|x| x.sin().powi(2) + x.cos().powi(2)), 1);
+}

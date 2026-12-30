@@ -125,11 +125,19 @@ impl FigureMark {
         FigureMark::new(Kind::Curve(values))
     }
 
-    /// The curve of a function between two values of x.
+    /// The curve of a function between two values of x. It has a gap where the function jumps, for
+    /// example at a pole.
     pub fn function(range: [f64; 2], f: impl Fn(f64) -> f64) -> FigureMark {
         let [from, to] = range;
         let x = |step: u32| from + (to - from) * f64::from(step) / f64::from(STEPS);
-        FigureMark::curve((0..=STEPS).map(|s| [x(s), f(x(s))]).collect())
+        let mut values: Vec<[f64; 2]> = Vec::with_capacity(STEPS as usize + 1);
+        for at in (0..=STEPS).map(|s| [x(s), f(x(s))]) {
+            if values.last().is_some_and(|last| jumps(&f, *last, at)) {
+                values.push([at[0], f64::NAN]);
+            }
+            values.push(at);
+        }
+        FigureMark::curve(values)
     }
 
     /// The text of the mark.
@@ -259,4 +267,31 @@ impl FigureMark {
         let center = figure.place(center)?;
         Some(distance(center, figure.place(on)?) + distance(center, [0.0; 2]))
     }
+}
+
+/// Whether a function jumps between two places. Halving the way again and again makes the difference
+/// of a steep line small, but not that of a jump.
+fn jumps(f: impl Fn(f64) -> f64, mut a: [f64; 2], mut b: [f64; 2]) -> bool {
+    let difference = (b[1] - a[1]).abs();
+    // Less than that may be rounding.
+    let least = a[1].abs().max(b[1].abs()).max(1.0) * 1e-9;
+    if !difference.is_finite() || difference <= least {
+        return false;
+    }
+    for _ in 0..40 {
+        let x = f64::midpoint(a[0], b[0]);
+        let middle = [x, f(x)];
+        if !middle[1].is_finite() {
+            return true;
+        }
+        if (middle[1] - a[1]).abs() > (b[1] - middle[1]).abs() {
+            b = middle;
+        } else {
+            a = middle;
+        }
+        if (b[1] - a[1]).abs() < difference * 0.7 {
+            return false;
+        }
+    }
+    true
 }
