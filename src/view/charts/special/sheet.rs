@@ -12,7 +12,7 @@ use crate::model::plot::{
     Anchors, Axis, MarkerShape, SHORT_LABEL, Scale, StrokePattern, Ticks, Window,
 };
 use crate::view::render::{Figure, measure, width_of};
-use crate::view::tokens::{ChartTokens, caption, measures, overline, text_roles};
+use crate::view::tokens::{ChartTokens, caption, measures, overline, text_roles, under_words};
 
 /// How much of its color an area keeps, so that text stays readable on it.
 const SOFT: f32 = 0.24;
@@ -58,6 +58,8 @@ pub(super) enum Paint {
     Shade(Quality),
     /// A share of the sequential scale.
     Ramp(f32),
+    /// The same on which numbers stand.
+    Written(f32),
     /// A share of the sequential scale for a line, which is seen at its low end too.
     Heat(f32),
     /// An area that is good, bad or between.
@@ -95,14 +97,19 @@ fn contrast(a: Color, b: Color) -> f32 {
 pub(super) struct Inks {
     tokens: ChartTokens,
     text: Color,
+    /// The ends of the sequential scale below numbers.
+    written: [Color; 2],
     /// From which share on the sequential scale is seen as a line.
     seen: f32,
 }
 
 impl Inks {
     pub(super) fn of(kit: &Kit) -> Inks {
+        let tokens = kit.ext::<ChartTokens>().into_owned();
+        let written = under_words(kit, &tokens);
         let mut inks = Inks {
-            tokens: kit.ext::<ChartTokens>().into_owned(),
+            written: [written.sequential_low, written.sequential_high],
+            tokens,
             text: kit.c.text_base,
             seen: 0.0,
         };
@@ -137,6 +144,7 @@ impl Inks {
             }
             // The tokens may be translucent; what lies below must not show through.
             Paint::Ramp(s) => self.solid(mix(t.sequential_low, t.sequential_high, s)),
+            Paint::Written(s) => mix(self.written[0], self.written[1], s),
             // From a color that is just seen, over the color of the scale, toward that of text: a
             // thin line needs more difference than an area.
             Paint::Heat(s) if s < 0.5 => {
@@ -173,6 +181,8 @@ impl Inks {
             t.diverging_low,
             t.diverging_high,
             self.text,
+            self.written[0],
+            self.written[1],
         ];
         for c in t.series.iter().chain(&rest) {
             [c.r, c.g, c.b, c.a].map(f32::to_bits).hash(to);
@@ -230,7 +240,11 @@ impl Mark {
         match paint {
             Paint::Series(n) | Paint::Soft(n) | Paint::Faint(n) | Paint::Thin(n) => n.hash(to),
             Paint::Quality(q) | Paint::Shade(q) | Paint::Judged(q) => q.hash(to),
-            Paint::Ramp(s) | Paint::Heat(s) | Paint::Above(s) | Paint::Below(s) => {
+            Paint::Ramp(s)
+            | Paint::Written(s)
+            | Paint::Heat(s)
+            | Paint::Above(s)
+            | Paint::Below(s) => {
                 s.to_bits().hash(to);
             }
             Paint::Ground | Paint::Grid | Paint::Axis | Paint::Text | Paint::Tint => {}
