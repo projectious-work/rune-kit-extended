@@ -85,6 +85,8 @@ pub use design::{
 };
 #[cfg(feature = "patterns")]
 pub(in crate::view) use design::{Measures, caption, measures, segments, text_roles};
+#[cfg(feature = "drawings")]
+pub(in crate::view) use design::{blend, contrast};
 #[cfg(feature = "document-view")]
 pub use document::DocumentTokens;
 #[cfg(feature = "editors")]

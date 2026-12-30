@@ -15,6 +15,8 @@ mod chemistry;
 mod design;
 #[cfg(feature = "diagrams")]
 mod diagrams;
+#[cfg(feature = "drawings")]
+mod drawings;
 #[cfg(feature = "node-editor")]
 mod graphs;
 #[cfg(feature = "patterns")]
@@ -122,6 +124,7 @@ const ORDER: &[&str] = &[
     "assistant",
     "operations",
     "math",
+    "drawings",
     "biology",
     "chess",
     "chemistry",

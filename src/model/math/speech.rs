@@ -238,6 +238,10 @@ fn fence(sign: &str) -> Option<Fence> {
 fn fence_of(node: &ParseNode) -> Option<Fence> {
     match node {
         ParseNode::Middle { delim, .. } | ParseNode::DelimSizing { delim, .. } => fence(delim),
+        // `|0\rangle^{\otimes n}` raises the bracket.
+        ParseNode::SupSub {
+            base: Some(base), ..
+        } => fence(sign(base)?),
         _ => fence(sign(node)?),
     }
 }
@@ -311,17 +315,37 @@ impl Speaker {
             match fence_of(first) {
                 Some(Fence::Open) if let Some(end) = until(rest, Fence::Bar) => {
                     self.state(MathWord::Bra, &rest[..end], MathWord::EndBra);
-                    nodes = &rest[end..];
-                    after_bra = true;
+                    // A bar with an index only ends the bra.
+                    after_bra = !self.raised(&rest[end]);
+                    nodes = &rest[end + usize::from(!after_bra)..];
+                }
+                // `\braket{0|1}` has both parts in one group.
+                Some(Fence::Open)
+                    if let [ParseNode::OrdGroup { body, .. }, close, ..] = rest
+                        && fence_of(close) == Some(Fence::Close)
+                        && self.states("\\langle", body, "\\rangle") =>
+                {
+                    self.raised(close);
+                    nodes = &rest[2..];
                 }
                 Some(Fence::Bar) if let Some(end) = until(rest, Fence::Close) => {
                     self.state(MathWord::Ket, &rest[..end], MathWord::EndKet);
+                    self.raised(&rest[end]);
                     nodes = &rest[end + 1..];
                 }
                 Some(Fence::Bar) if bra => {}
                 _ => self.node(first),
             }
         }
+    }
+
+    /// Says what stands above and below a sign, without the sign. `false` if that is nothing.
+    fn raised(&mut self, node: &ParseNode) -> bool {
+        let ParseNode::SupSub { sup, sub, .. } = node else {
+            return false;
+        };
+        self.scripts(None, sup.as_deref(), sub.as_deref());
+        true
     }
 
     /// A state of quantum physics.

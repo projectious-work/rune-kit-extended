@@ -90,6 +90,24 @@ signs! {
     /// Two boxes with a curve.
     NODES "nodes"
         "M1.5 3H6V7H1.5ZM10 9H14.5V13H10ZM6 5C9 5 7 11 10 11"
+    /// Two states and the way between them.
+    STATES "states"
+        "M4.5 10.5A2.7 2.7 0 1 0 4.5 5.1A2.7 2.7 0 1 0 4.5 10.5ZM11.8 10A2.2 2.2 0 1 0 11.8 5.6A2.2 2.2 0 1 0 11.8 10ZM4.5 5C5.5 2 10 1.8 11.6 4.8M11.8 2.8L11.6 4.8L9.7 4.2"
+    /// A rail with a way around.
+    RAILS "rails"
+        "M1.5 5H4.5M11.5 5H14.5M4.5 3H11.5V7H4.5ZM2.5 5C3.5 5 3 11.5 4.5 11.5H11.5C13 11.5 12.5 5 13.5 5"
+    /// A middle with branches.
+    MIND "mind"
+        "M8 10.2A2.2 2.2 0 1 0 8 5.8A2.2 2.2 0 1 0 8 10.2ZM5.9 7.3C4 7 4.5 4 2 4M5.9 8.8C4 9 4.5 12 2 12M10.1 7.3C12 7 11.5 4 14 4M10.1 8.8C12 9 11.5 12 14 12"
+    /// Two things and their relation.
+    ENTITIES "entities"
+        "M1.5 6H5V10H1.5ZM11 6H14.5V10H11ZM8 5.8L10 8L8 10.2L6 8ZM5 8H6M10 8H11"
+    /// A resistor in its circuit.
+    CIRCUIT "circuit"
+        "M4.5 5H2V12H14V5H11.5M4.5 3.2H11.5V6.8H4.5ZM7 10.3V13.7M9 11V13"
+    /// A triangle and a circle.
+    FIGURES "figures"
+        "M2 13H11.5L4.5 3.5ZM10.5 10A3.6 3.6 0 1 0 10.5 2.8A3.6 3.6 0 1 0 10.5 10Z"
     /// A flask.
     FLASK "flask"
         "M6.2 2V6.2L2.8 12.2C2.3 13.1 2.9 14 3.9 14H12.1C13.1 14 13.7 13.1 13.2 12.2L9.8 6.2V2M5 2H11M4.6 10H11.4"

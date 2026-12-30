@@ -18,6 +18,8 @@ mod chemistry;
 mod chess;
 #[cfg(feature = "scheduling")]
 mod drag_scroll;
+#[cfg(feature = "drawings")]
+mod drawing;
 #[cfg(feature = "node-editor")]
 mod graph;
 #[cfg(feature = "special-inputs")]
@@ -92,6 +94,8 @@ pub(crate) use chemistry::{letters, sketched};
 pub(crate) use chess::{ChessInk, ChessTouch, chess_drawing, chess_input};
 #[cfg(feature = "scheduling")]
 pub(crate) use drag_scroll::scroll_at_edges;
+#[cfg(feature = "drawings")]
+pub(crate) use drawing::{Drawn, Pen, drawing, text_size};
 #[cfg(feature = "node-editor")]
 pub(crate) use graph::{Mark, Roll, hovered, marks, rolled};
 #[cfg(feature = "special-inputs")]
