@@ -7,8 +7,9 @@ use super::*;
 use crate::model::base::Id;
 use crate::model::canvas::element::*;
 use crate::model::canvas::{
-    CanvasImage, Card, CellRange, Layout, Mind, Note, Object, Outline, Records, Slot, Table,
-    TableAxis, Tag, Topic,
+    CanvasImage, Card, CellRange, FieldKind, FilterTest, Layout, Mind, Note, Object, Outline,
+    RecordChoice, RecordField, RecordFilter, RecordSort, RecordValue, Records, Slot, Table,
+    TableAxis, Tag, TimeScale, Topic,
 };
 
 /// A drawing made by Excalidraw 0.18.1 itself.
@@ -124,6 +125,89 @@ fn all() -> Canvas {
     canvas
 }
 
+/// A list in which each kind of field, value and test stands.
+fn records() -> Records {
+    let field = |name: &str, kind| RecordField::new(name, name.to_uppercase(), kind);
+    let states = ["open", "done"].map(|name| RecordChoice::new(name, name, Hue::Teal));
+    let fields = vec![
+        field("name", FieldKind::Text),
+        field("cost", FieldKind::Number),
+        field("from", FieldKind::Date),
+        field("state", FieldKind::Choice(states.to_vec())),
+        field("who", FieldKind::Person),
+        field("paid", FieldKind::Check),
+    ];
+    let mut list = Records::new("Work", fields).unwrap();
+    let first = list.add("Pack \"all\"", None).unwrap();
+    list.add("Move", None).unwrap();
+    let open = Some(RecordValue::Choice(id("open")));
+    for (field, value) in [
+        // The shortest decimal and one that needs all its places.
+        ("cost", RecordValue::Number(0.1 + 0.2)),
+        ("from", RecordValue::Date(-3)),
+        ("state", open.clone().unwrap()),
+        ("who", RecordValue::Person("Mia".into())),
+        ("paid", RecordValue::Check(true)),
+    ] {
+        list.set(&first, &id(field), Some(value)).unwrap();
+    }
+    assert!(list.set_width(&id("cost"), 99.5));
+    list.layout = Layout::Timeline;
+    list.scale = TimeScale::Months;
+    list.columns = Some(id("who"));
+    list.sections = Some(id("state"));
+    list.span = [None, Some(id("from"))];
+    list.sorts = vec![RecordSort {
+        field: id("cost"),
+        falling: true,
+    }];
+    let filter = |field: &str, test| RecordFilter {
+        field: id(field),
+        test,
+    };
+    list.filters = vec![
+        filter("name", FilterTest::Contains("a".into())),
+        filter("state", FilterTest::OneOf(vec![open, None])),
+        filter(
+            "cost",
+            FilterTest::Between([Some(RecordValue::Number(1e300)), None]),
+        ),
+    ];
+    list
+}
+
+#[test]
+fn cnv140_a_list_of_records_comes_back_or_is_refused() {
+    let whole = records::write(&records());
+    let read = |value: &Value| records::read(value.as_object().unwrap());
+    assert_eq!(read(&whole), Some(records()));
+    assert!(
+        records::summary(&records()).contains("Pack \"all\" | 0.30000000000000004 | 1969-12-29")
+    );
+    for (place, broken) in [
+        ("/fields/0/kind", json!("number")),
+        ("/fields/1/id", json!("name")),
+        ("/fields/1/width", json!(1e9)),
+        ("/fields/3/choices/0/color", json!("#010203")),
+        ("/records/0/values/cost", json!({ "number": "inf" })),
+        ("/records/0/values/state", json!({ "choice": "gone" })),
+        ("/records/0/values/who", json!(3)),
+        ("/records/1/id", whole["records"][0]["id"].clone()),
+        ("/sorts/0", json!(null)),
+        ("/filters/2/between", json!([null])),
+        ("/filters/1/one", json!(vec![Value::Null; 5_002])),
+        ("/scale", json!("years")),
+    ] {
+        let mut value = whole.clone();
+        *value.pointer_mut(place).unwrap() = broken;
+        assert_eq!(read(&value), None, "{place}");
+    }
+    let mut many = whole.clone();
+    let one = json!({ "id": "x", "values": {} });
+    many["records"] = json!(vec![one; 5_001]);
+    assert_eq!(read(&many), None);
+}
+
 fn objects() -> Vec<Object> {
     let tags = vec![
         Tag {
@@ -154,12 +238,8 @@ fn objects() -> Vec<Object> {
             person: None,
         }),
         Object::Table(table()),
-        Object::Records({
-            let mut list = Records::default();
-            list.title = "Work".into();
-            list.layout = Layout::Timeline;
-            list
-        }),
+        Object::Records(records()),
+        Object::Records(Records::default()),
         Object::Mind(Mind {
             root: topic(
                 "root",
