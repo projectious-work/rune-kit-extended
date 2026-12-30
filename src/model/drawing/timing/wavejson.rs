@@ -2,7 +2,9 @@
 
 use super::super::loose::{Loose, WaveError, WaveFault, read};
 use super::super::sketch::Tone;
-use super::{Lead, Level, MOST_PIECES, MOST_ROWS, Signal, TimingDiagram, TimingLink, TimingRow};
+use super::{
+    Lead, Level, MOST_PIECES, MOST_ROWS, TimingDiagram, TimingLink, TimingRow, TimingSignal,
+};
 use crate::model::base::{Id, ModelError};
 
 /// The names of the marks are the letters, so they are told apart by themselves.
@@ -77,9 +79,9 @@ impl Lanes {
         Ok(())
     }
 
-    fn signal(&mut self, one: &Loose) -> Result<Signal, WaveError> {
+    fn signal(&mut self, one: &Loose) -> Result<TimingSignal, WaveError> {
         let name = one.get("name").map(Loose::words).unwrap_or_default();
-        let mut signal = Signal::new(format!("signal-{}", self.signals), name);
+        let mut signal = TimingSignal::new(format!("signal-{}", self.signals), name);
         let number = |name: &str| one.get(name).and_then(Loose::number);
         let period = number("period").unwrap_or(1.0) as f32;
         let mut data = match one.get("data") {
@@ -154,7 +156,7 @@ impl Lanes {
     }
 }
 
-impl Signal {
+impl TimingSignal {
     /// Makes the last piece longer.
     fn stretch(&mut self, steps: f32) {
         let now = self.now;

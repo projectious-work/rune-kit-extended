@@ -7,8 +7,8 @@ use super::drawing::{DrawingState, story_drawing};
 use crate::model::base::Id;
 use crate::model::drawing::{
     Attribute, Automaton, BitFields, Cardinality, Chain, ChainBranch, ChainStep, Clock, Course,
-    Entity, EntityDiagram, Field, NetArc, NetPlace, NetTransition, PetriNet, Relation, Signal,
-    State, StepShape, StepState, TimingDiagram, TimingLink, Tone, Transition,
+    Entity, EntityDiagram, Field, NetArc, NetPlace, NetTransition, PetriNet, Relation, State,
+    StepShape, StepState, TimingDiagram, TimingLink, TimingSignal, Tone, Transition,
 };
 use crate::model::graph::Direction;
 use crate::view::tokens::measures;
@@ -108,17 +108,17 @@ pub(in crate::view) fn chain(kit: &Kit) -> El {
 
 pub(in crate::view) fn timing(kit: &Kit) -> El {
     let rows = vec![
-        Signal::new("clock", "Clock")
+        TimingSignal::new("clock", "Clock")
             .clock(Clock::rising(5).arrows())
             .into(),
-        Signal::new("select", "CS")
+        TimingSignal::new("select", "CS")
             .active_low()
             .high(1.0)
             .mark("select")
             .low(3.0)
             .high(1.0)
             .into(),
-        Signal::new("data", "Data")
+        TimingSignal::new("data", "Data")
             .floating(1.0)
             .unknown(1.0)
             .mark("valid")

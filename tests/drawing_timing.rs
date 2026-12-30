@@ -8,8 +8,8 @@ use std::cell::RefCell;
 
 use rune_kit_extended::model::base::{Id, ModelError};
 use rune_kit_extended::model::drawing::{
-    Area, BitFields, Clock, Drawing, Field, MOST_TEXT, Mark, Picture, Signal, Sketch, Spacing,
-    TimingDiagram, TimingLink, TimingRow, Tone, Type, WaveFault,
+    Area, BitFields, Clock, Drawing, Field, MOST_TEXT, Mark, Picture, Sketch, Spacing,
+    TimingDiagram, TimingLink, TimingRow, TimingSignal, Tone, Type, WaveFault,
 };
 use rune_kit_extended::view::messages::DrawingMessages;
 
@@ -52,14 +52,14 @@ fn over(a: [f32; 4], b: [f32; 4]) -> bool {
     a[0] < b[0] + b[2] && b[0] < a[0] + a[2] && a[1] < b[1] + b[3] && b[1] < a[1] + a[3]
 }
 
-fn signals(rows: Vec<Signal>, links: Vec<TimingLink>) -> Result<TimingDiagram, ModelError> {
+fn signals(rows: Vec<TimingSignal>, links: Vec<TimingLink>) -> Result<TimingDiagram, ModelError> {
     TimingDiagram::new(rows.into_iter().map(TimingRow::from).collect(), links)
 }
 
 /// `TMD-010`: what is wrong is refused with a code.
 #[test]
 fn tmd_010_wrong_signals_are_refused() {
-    let one = || Signal::new("a", "A");
+    let one = || TimingSignal::new("a", "A");
     let code = |rows, links| signals(rows, links).unwrap_err().code();
     assert_eq!(code(vec![one(), one()], vec![]), "duplicate_id");
     assert_eq!(code(vec![one().high(0.0)], vec![]), "invalid_domain");
@@ -76,7 +76,7 @@ fn tmd_010_wrong_signals_are_refused() {
     let link = TimingLink::new("l", "here", "there");
     assert_eq!(code(vec![one()], vec![link]), "unknown_id");
     // The value of a signal has an identity of its own.
-    let values = vec![one().value("1", 1.0), Signal::new("a/1", "")];
+    let values = vec![one().value("1", 1.0), TimingSignal::new("a/1", "")];
     assert_eq!(code(values, vec![]), "duplicate_id");
     for rows in [vec![TimingRow::End], vec![TimingRow::Group("g".into())]] {
         let error = TimingDiagram::new(rows, vec![]).unwrap_err();
@@ -87,8 +87,8 @@ fn tmd_010_wrong_signals_are_refused() {
 /// `TMD-020`: every level is said with its time, and a clock as one thing.
 #[test]
 fn tmd_020_a_signal_is_said_in_words() {
-    let clock = Signal::new("clock", "Clock").clock(Clock::rising(4));
-    let data = Signal::new("data", "Data")
+    let clock = TimingSignal::new("clock", "Clock").clock(Clock::rising(4));
+    let data = TimingSignal::new("data", "Data")
         .active_low()
         .floating(1.0)
         .low(1.0)
@@ -110,8 +110,10 @@ fn tmd_020_a_signal_is_said_in_words() {
 #[test]
 fn tmd_021_the_same_time_is_at_the_same_place() {
     let rows = vec![
-        Signal::new("a", "A").value("one", 2.0).value("two", 1.0),
-        Signal::new("b", "A longer name")
+        TimingSignal::new("a", "A")
+            .value("one", 2.0)
+            .value("two", 1.0),
+        TimingSignal::new("b", "A longer name")
             .low(1.0)
             .value("one", 1.0)
             .value("two", 1.0),
@@ -125,7 +127,7 @@ fn tmd_021_the_same_time_is_at_the_same_place() {
 /// `TMD-022`: what begins before the start is cut off.
 #[test]
 fn tmd_022_an_earlier_signal_is_cut() {
-    let early = Signal::new("a", "A").high(2.0).low(2.0).delay(-1.0);
+    let early = TimingSignal::new("a", "A").high(2.0).low(2.0).delay(-1.0);
     let diagram = signals(vec![early], vec![]).unwrap();
     assert!((diagram.steps() - 3.0).abs() < 1.0e-6);
     let said = part(&sketched(&diagram), "a").0;
@@ -136,7 +138,7 @@ fn tmd_022_an_earlier_signal_is_cut() {
 #[test]
 fn tmd_023_a_long_value_is_shortened() {
     let long = "a value that is far too long for one step of time";
-    let rows = vec![Signal::new("a", "A").value(long, 1.0)];
+    let rows = vec![TimingSignal::new("a", "A").value(long, 1.0)];
     let drawing = sketched(&signals(rows, vec![]).unwrap());
     assert_eq!(text(&drawing, long), None);
     let value = part(&drawing, "a/1").1;
@@ -153,14 +155,14 @@ fn tmd_023_a_long_value_is_shortened() {
 #[test]
 fn tmd_030_measures_have_strips_of_their_own() {
     let rows = vec![
-        Signal::new("a", "A").low(1.0).mark("up").high(3.0),
-        Signal::new("b", "B")
+        TimingSignal::new("a", "A").low(1.0).mark("up").high(3.0),
+        TimingSignal::new("b", "B")
             .low(2.0)
             .mark("first")
             .high(1.0)
             .mark("second")
             .low(1.0),
-        Signal::new("c", "C").high(4.0),
+        TimingSignal::new("c", "C").high(4.0),
     ];
     let links = vec![
         TimingLink::measure("long", "up", "second"),
@@ -183,12 +185,12 @@ fn tmd_030_measures_have_strips_of_their_own() {
 #[test]
 fn tmd_032_an_arrow_keeps_clear_of_values() {
     let rows = vec![
-        Signal::new("a", "A").low(1.0).mark("from").high(3.0),
-        Signal::new("b", "B")
+        TimingSignal::new("a", "A").low(1.0).mark("from").high(3.0),
+        TimingSignal::new("b", "B")
             .unknown(1.0)
             .value("D0", 2.0)
             .unknown(1.0),
-        Signal::new("c", "C").low(2.0).mark("to").high(2.0),
+        TimingSignal::new("c", "C").low(2.0).mark("to").high(2.0),
     ];
     let links = vec![TimingLink::new("cause", "from", "to")];
     let drawing = sketched(&signals(rows, links).unwrap());
@@ -281,11 +283,11 @@ fn tmd_041_a_broken_text_is_refused_with_its_place() {
 /// `TMD-012`: the largest diagram is drawn as a whole.
 #[test]
 fn tmd_012_the_largest_diagram_is_drawn() {
-    let mut signal = Signal::new("a", "A");
+    let mut signal = TimingSignal::new("a", "A");
     for n in 0..5_000 {
         signal = signal.value(n.to_string(), 1.0);
     }
-    let mut other = Signal::new("b", "B");
+    let mut other = TimingSignal::new("b", "B");
     for n in 0..5_000 {
         other = other.colored(n.to_string(), 1.0, Tone::Series(n));
     }
@@ -543,7 +545,7 @@ fn tmd_011_gaps_have_a_limit_together() {
 #[test]
 fn tmd_012_links_between_many_values_are_drawn() {
     let rows = |row: usize| {
-        let mut signal = Signal::new(format!("s{row}"), "S");
+        let mut signal = TimingSignal::new(format!("s{row}"), "S");
         for at in 0..500 {
             if at % 50 == 0 {
                 signal = signal.mark(format!("{row}-{}", at / 50));

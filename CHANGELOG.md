@@ -35,6 +35,8 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   magnifier that moves with the pointer, and colors a line by a value (`Shade`).
 - Mathematical formulas in the notation of TeX, alone or inside a sentence, read aloud in English and German, with export
   (feature `math`).
+- Free canvas (feature `canvas`): draw shapes, arrows, texts and frames on a ground without edges, with tables, boards, time
+  lines, templates, presentations and Excalidraw files.
 - Drawings as in textbooks (feature `drawings`): automata that read a word, and Petri nets that fire; geometric figures with
   computed angles and lengths, textbook axes and set diagrams; circuits with IEC or US signs, and logic diagrams that compute
   their values; entity diagrams in two notations, and process chains with branches; timing diagrams and the bit fields of

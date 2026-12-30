@@ -2,7 +2,7 @@
 
 use rune_kit_extended::model::base::Id;
 use rune_kit_extended::model::drawing::{
-    BitFields, Clock, Field, Signal, TimingDiagram, TimingLink, TimingRow, Tone,
+    BitFields, Clock, Field, TimingDiagram, TimingLink, TimingRow, TimingSignal, Tone,
 };
 use rune_kit_extended::view::graph::DrawingState;
 
@@ -60,7 +60,7 @@ pub(super) fn shelf() -> Option<Box<dyn Shelf>> {
 /// data are read, the second one turns the clock around.
 fn spi(mode: u8) -> Option<TimingDiagram> {
     let (late, turned) = (mode & 1 == 1, mode & 2 == 2);
-    let idle = |signal: Signal, steps: f32| {
+    let idle = |signal: TimingSignal, steps: f32| {
         if turned {
             signal.high(steps)
         } else {
@@ -72,9 +72,9 @@ fn spi(mode: u8) -> Option<TimingDiagram> {
     } else {
         Clock::rising(8)
     };
-    let sck = idle(idle(Signal::new("sck", "SCK"), 1.5).clock(clock), 1.5);
+    let sck = idle(idle(TimingSignal::new("sck", "SCK"), 1.5).clock(clock), 1.5);
     let word = |id: &str, name: &str, bits: [&str; 8]| {
-        let mut signal = Signal::new(id, name).floating(1.0);
+        let mut signal = TimingSignal::new(id, name).floating(1.0);
         if late {
             signal = signal.unknown(0.5);
         }
@@ -88,7 +88,7 @@ fn spi(mode: u8) -> Option<TimingDiagram> {
     };
     let rows = vec![
         TimingRow::from(
-            Signal::new("cs", "CS")
+            TimingSignal::new("cs", "CS")
                 .active_low()
                 .high(1.0)
                 .mark("on")
@@ -121,20 +121,20 @@ fn spi(mode: u8) -> Option<TimingDiagram> {
 fn memory() -> Option<TimingDiagram> {
     let rows = vec![
         TimingRow::Group("Processor".into()),
-        Signal::new("address", "Address")
+        TimingSignal::new("address", "Address")
             .unknown(1.0)
             .mark("address")
             .colored("0x4000", 7.0, Tone::Series(0))
             .unknown(2.0)
             .into(),
-        Signal::new("select", "CE")
+        TimingSignal::new("select", "CE")
             .active_low()
             .high(2.0)
             .mark("select")
             .low(5.0)
             .high(3.0)
             .into(),
-        Signal::new("output", "OE")
+        TimingSignal::new("output", "OE")
             .active_low()
             .high(3.0)
             .mark("output")
@@ -144,7 +144,7 @@ fn memory() -> Option<TimingDiagram> {
             .into(),
         TimingRow::End,
         TimingRow::Group("Memory".into()),
-        Signal::new("data", "Data")
+        TimingSignal::new("data", "Data")
             .floating(4.0)
             .unknown(1.0)
             .mark("valid")

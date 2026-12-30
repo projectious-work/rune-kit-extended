@@ -53,6 +53,6 @@ pub use sketch::{
     Stroke, Tip, Tone, Type, Weight,
 };
 pub use timing::{
-    Clock, MOST_PIECES, MOST_ROWS, MOST_TIME, MOST_TIMING_LINKS, Signal, TimingDiagram, TimingLink,
-    TimingRow,
+    Clock, MOST_PIECES, MOST_ROWS, MOST_TIME, MOST_TIMING_LINKS, TimingDiagram, TimingLink,
+    TimingRow, TimingSignal,
 };

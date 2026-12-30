@@ -52,7 +52,7 @@ struct Piece {
     arrow: bool,
 }
 
-/// The periods of a clock in a [`Signal`].
+/// The periods of a clock in a [`TimingSignal`].
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Clock {
     high_first: bool,
@@ -97,7 +97,7 @@ impl Clock {
 
 /// A signal of a [`TimingDiagram`]. Each call adds a piece after those before; lengths are in steps.
 #[derive(Clone, Debug, PartialEq)]
-pub struct Signal {
+pub struct TimingSignal {
     id: Id,
     name: String,
     active_low: bool,
@@ -110,10 +110,10 @@ pub struct Signal {
     wrong: Option<ModelError>,
 }
 
-impl Signal {
+impl TimingSignal {
     /// A signal without a level yet.
-    pub fn new(id: impl Into<String>, name: impl Into<String>) -> Signal {
-        Signal {
+    pub fn new(id: impl Into<String>, name: impl Into<String>) -> TimingSignal {
+        TimingSignal {
             id: Id::new(id),
             name: name.into(),
             active_low: false,
@@ -128,7 +128,7 @@ impl Signal {
 
     /// Draws a line over the name: the signal acts while it is low.
     #[must_use]
-    pub fn active_low(mut self) -> Signal {
+    pub fn active_low(mut self) -> TimingSignal {
         self.active_low = true;
         self
     }
@@ -163,62 +163,62 @@ impl Signal {
         }
     }
 
-    fn with(mut self, level: Level, steps: f32) -> Signal {
+    fn with(mut self, level: Level, steps: f32) -> TimingSignal {
         self.push(level, steps, false, false);
         self
     }
 
     /// High for so many steps.
     #[must_use]
-    pub fn high(self, steps: f32) -> Signal {
+    pub fn high(self, steps: f32) -> TimingSignal {
         self.with(Level::High, steps)
     }
 
     /// Low.
     #[must_use]
-    pub fn low(self, steps: f32) -> Signal {
+    pub fn low(self, steps: f32) -> TimingSignal {
         self.with(Level::Low, steps)
     }
 
     /// Nobody drives the line: high impedance.
     #[must_use]
-    pub fn floating(self, steps: f32) -> Signal {
+    pub fn floating(self, steps: f32) -> TimingSignal {
         self.with(Level::Floating, steps)
     }
 
     /// High or low, but unknown or without a meaning.
     #[must_use]
-    pub fn unknown(self, steps: f32) -> Signal {
+    pub fn unknown(self, steps: f32) -> TimingSignal {
         self.with(Level::Unknown, steps)
     }
 
     /// Only a resistor pulls the line up.
     #[must_use]
-    pub fn pulled_up(self, steps: f32) -> Signal {
+    pub fn pulled_up(self, steps: f32) -> TimingSignal {
         self.with(Level::PulledUp, steps)
     }
 
     /// Only a resistor pulls the line down.
     #[must_use]
-    pub fn pulled_down(self, steps: f32) -> Signal {
+    pub fn pulled_down(self, steps: f32) -> TimingSignal {
         self.with(Level::PulledDown, steps)
     }
 
     /// A value on several lines, with its words, which may be empty.
     #[must_use]
-    pub fn value(self, words: impl Into<String>, steps: f32) -> Signal {
+    pub fn value(self, words: impl Into<String>, steps: f32) -> TimingSignal {
         self.with(Level::Value(words.into(), None), steps)
     }
 
     /// A value on an area with a color, such as one for each kind of word.
     #[must_use]
-    pub fn colored(self, words: impl Into<String>, steps: f32, tone: Tone) -> Signal {
+    pub fn colored(self, words: impl Into<String>, steps: f32, tone: Tone) -> TimingSignal {
         self.with(Level::Value(words.into(), Some(tone)), steps)
     }
 
     /// The periods of a clock.
     #[must_use]
-    pub fn clock(mut self, clock: Clock) -> Signal {
+    pub fn clock(mut self, clock: Clock) -> TimingSignal {
         let half = clock.period / 2.0;
         for _ in 0..clock.periods {
             for first in [true, false] {
@@ -238,14 +238,14 @@ impl Signal {
 
     /// Breaks the line half a step before here: some time is left out there.
     #[must_use]
-    pub fn gap(mut self) -> Signal {
+    pub fn gap(mut self) -> TimingSignal {
         self.gaps.push(self.now - 0.5);
         self
     }
 
     /// Names the edge that comes next, for a [`TimingLink`].
     #[must_use]
-    pub fn mark(mut self, name: impl Into<String>) -> Signal {
+    pub fn mark(mut self, name: impl Into<String>) -> TimingSignal {
         self.marks.push((name.into(), self.now));
         self
     }
@@ -253,7 +253,7 @@ impl Signal {
     /// Moves the whole signal to a later time, or with a negative number to an earlier one; what
     /// then lies before the start is cut off.
     #[must_use]
-    pub fn delay(mut self, steps: f32) -> Signal {
+    pub fn delay(mut self, steps: f32) -> TimingSignal {
         self.delay = steps;
         self
     }
@@ -297,7 +297,7 @@ impl Signal {
 #[non_exhaustive]
 pub enum TimingRow {
     /// A signal.
-    Signal(Signal),
+    Signal(TimingSignal),
     /// Some room between two signals.
     Space,
     /// The rows up to the matching [`TimingRow::End`] belong together below this name.
@@ -306,8 +306,8 @@ pub enum TimingRow {
     End,
 }
 
-impl From<Signal> for TimingRow {
-    fn from(signal: Signal) -> TimingRow {
+impl From<TimingSignal> for TimingRow {
+    fn from(signal: TimingSignal) -> TimingRow {
         TimingRow::Signal(signal)
     }
 }
@@ -559,7 +559,7 @@ impl TimingDiagram {
     }
 
     /// The signals in their order.
-    fn signals(&self) -> impl Iterator<Item = &Signal> {
+    fn signals(&self) -> impl Iterator<Item = &TimingSignal> {
         self.rows.iter().filter_map(|row| match row {
             TimingRow::Signal(signal) => Some(signal),
             _ => None,
@@ -567,7 +567,7 @@ impl TimingDiagram {
     }
 }
 
-impl Signal {
+impl TimingSignal {
     /// The values that can be selected, with their identities `<signal>/<n>`, from 1.
     fn values(&self) -> impl Iterator<Item = (Id, &Piece)> {
         let own = self.pieces.iter();

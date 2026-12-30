@@ -7,7 +7,7 @@ use super::super::lines::{bezier, bow, corners, middle};
 use super::super::sketch::{
     Anchor, Area, Dash, Ink, Paint, Picture, Sketch, Stroke, Tip, Tone, Type, Weight,
 };
-use super::{Lead, Level, Piece, Signal, TimingDiagram, TimingLink, TimingRow};
+use super::{Lead, Level, Piece, TimingDiagram, TimingLink, TimingRow, TimingSignal};
 
 /// The most levels of a signal that its words name.
 const SAID: usize = 12;
@@ -69,7 +69,7 @@ impl Sizes {
     }
 
     /// The middle of the edge at a time of a signal.
-    fn edge(&self, signal: &Signal, at: f32) -> f32 {
+    fn edge(&self, signal: &TimingSignal, at: f32) -> f32 {
         let pairs = signal.pieces.windows(2);
         let met = pairs.into_iter().find(|p| (p[1].from - at).abs() < 1.0e-3);
         self.x(at) + met.map_or(0.0, |p| self.slope(&p[0], &p[1]) / 2.0)
@@ -288,7 +288,7 @@ impl TimingDiagram {
         pen.words(english, &[("name", name), ("from", &from), ("to", &to)])
     }
 
-    fn say(&self, signal: &Signal, pen: &Sketch<'_>) -> String {
+    fn say(&self, signal: &TimingSignal, pen: &Sketch<'_>) -> String {
         let mut said = Vec::new();
         if signal.active_low {
             said.push(pen.words("active low", &[]));
@@ -335,7 +335,7 @@ impl TimingDiagram {
     fn step_wide(&self, pen: &Sketch<'_>) -> f32 {
         let space = pen.spacing();
         let least = space.node * self.wide.max(1.0);
-        let values = self.signals().flat_map(Signal::values);
+        let values = self.signals().flat_map(TimingSignal::values);
         let needs = values.map(|(_, piece)| match &piece.level {
             Level::Value(words, _) if !words.is_empty() => {
                 let wide = pen.measure(words, Type::Small)[0] + SLOPE + 2.0 * space.control;
@@ -537,7 +537,7 @@ fn strip_tall(pen: &Sketch<'_>) -> f32 {
 
 /// Draws the areas, the lines and the words of a signal.
 fn trace(
-    signal: &Signal,
+    signal: &TimingSignal,
     top: f32,
     crossed: &[f32],
     sizes: &Sizes,
@@ -555,7 +555,7 @@ fn trace(
 }
 
 /// Fills where a signal has a value or is unknown.
-fn areas(signal: &Signal, top: f32, sizes: &Sizes, pen: &mut Sketch<'_>) {
+fn areas(signal: &TimingSignal, top: f32, sizes: &Sizes, pen: &mut Sketch<'_>) {
     let mid = top + sizes.tall / 2.0;
     let pieces = &signal.pieces;
     for (at, piece) in pieces.iter().enumerate() {
@@ -606,7 +606,7 @@ fn areas(signal: &Signal, top: f32, sizes: &Sizes, pen: &mut Sketch<'_>) {
 }
 
 /// Draws the lines of a signal, with the arrows of its clock.
-fn lines(signal: &Signal, top: f32, sizes: &Sizes, taken: &mut Taken, pen: &mut Sketch<'_>) {
+fn lines(signal: &TimingSignal, top: f32, sizes: &Sizes, taken: &mut Taken, pen: &mut Sketch<'_>) {
     let pieces = &signal.pieces;
     // One line goes through; a second one shows where the signal can be high as well as low.
     let mut first: Vec<[f32; 2]> = Vec::new();
@@ -689,7 +689,7 @@ fn widest([from, to]: [f32; 2], holes: impl Iterator<Item = f32>, apart: f32) ->
 
 /// Writes the values of a signal, which keep clear of the lines of measures that cross it.
 fn words(
-    signal: &Signal,
+    signal: &TimingSignal,
     mid: f32,
     crossed: &[f32],
     sizes: &Sizes,

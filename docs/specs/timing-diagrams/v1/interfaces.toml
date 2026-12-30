@@ -5,8 +5,8 @@ feature = "drawings"
 
 [model_drawing]
 timing_diagram = "TimingDiagram::new(Vec<TimingRow>, Vec<TimingLink>) -> Result<_, ModelError>; from_wavejson(&str) -> Result<_, WaveError>; title(words), note(words), numbered(first), counted(first), step(long, unit), guide(at, words), steps(); implements Picture"
-timing_row = "TimingRow::{Signal(Signal), Space, Group(name), End}, non_exhaustive; From<Signal>"
-signal = "Signal::new(id, name): high, low, floating, unknown, pulled_up, pulled_down (each steps), value(words, steps), colored(words, steps, Tone), clock(Clock), gap(), mark(name), delay(steps), active_low()"
+timing_row = "TimingRow::{Signal(TimingSignal), Space, Group(name), End}, non_exhaustive; From<TimingSignal>"
+signal = "TimingSignal::new(id, name): high, low, floating, unknown, pulled_up, pulled_down (each steps), value(words, steps), colored(words, steps, Tone), clock(Clock), gap(), mark(name), delay(steps), active_low()"
 clock = "Clock::rising(periods), Clock::falling(periods): period(steps), arrows()"
 timing_link = "TimingLink::new(id, from, to), TimingLink::measure(id, from, to): words(words), straight()"
 bit_fields = "BitFields::register(width, Vec<Field>), BitFields::packet(width, Vec<Field>) -> Result<_, ModelError>; from_wavejson(&str) -> Result<_, WaveError>; title(words), offsets(), group(from, to, name) -> Result, value(&Id), set_value(&Id, u64) -> Result; implements Picture"
