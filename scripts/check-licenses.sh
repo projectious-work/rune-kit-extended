@@ -31,6 +31,8 @@ PERMISSIVE = {
 # (package name, license in the lock file, review). None: the lock file names no license.
 REVIEWED = [
     (r"lightningcss(-.+)?", "MPL-2.0", "runs in the Tailwind CLI when the site is built; unmodified, not published"),
+    (r"elkjs", "EPL-2.0 OR GPL-3.0-or-later", "used under EPL-2.0; unmodified part of the published mermaid.min.js, "
+     "with its license and source named in docs-site/static/vendor/mermaid/NOTICE.txt"),
     (r"khroma", None, "MIT by its file `license`; part of the published mermaid.min.js"),
 ]
 

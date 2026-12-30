@@ -14,6 +14,8 @@ mod arrows;
 mod chart;
 #[cfg(feature = "scheduling")]
 mod drag_scroll;
+#[cfg(feature = "drawings")]
+mod drawing;
 #[cfg(feature = "node-editor")]
 mod graph;
 #[cfg(feature = "special-inputs")]
@@ -78,6 +80,8 @@ pub(crate) use chart::measure_name;
 pub(crate) use chart::{measure, shortened, sparkline_canvas, swatch};
 #[cfg(feature = "scheduling")]
 pub(crate) use drag_scroll::scroll_at_edges;
+#[cfg(feature = "drawings")]
+pub(crate) use drawing::{Drawn, Pen, drawing};
 #[cfg(feature = "node-editor")]
 pub(crate) use graph::{Mark, Roll, hovered, marks, rolled};
 #[cfg(feature = "special-inputs")]

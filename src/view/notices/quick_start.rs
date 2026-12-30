@@ -7,7 +7,7 @@ use rune::{El, Tx, col, icon, row, text};
 use rune_kit::{Button, ButtonVariant, IconButton, IconButtonVariant, Kit, Progress, glyphs};
 
 use super::Report;
-use super::center::{RING, line, pressed, quiet};
+use super::center::{RING, line, pressed, quiet, strong};
 use crate::model::base::Id;
 use crate::view::messages::{TourMessages, fill};
 use crate::view::tokens::{measures, text_roles};
@@ -201,7 +201,8 @@ impl<'a, S: 'static> QuickStart<'a, S> {
         let space = layout.space;
         let roles = text_roles(kit);
         let key = format!("{}/task/{}", self.key, task.id.key_part());
-        let style = roles.style(if first { roles.h5 } else { roles.body });
+        let body = roles.style(roles.body);
+        let style = if first { strong(kit, body) } else { body };
         let (sign, color) = if task.done {
             (&glyphs::CIRCLE_CHECK, kit.c.success.icon)
         } else {

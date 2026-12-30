@@ -115,10 +115,7 @@ fn trace(pieces: &[Piece], mask: usize) -> Option<Region> {
     }
     let mut edges = Vec::new();
     while let Some(mut edge) = open.pop() {
-        loop {
-            let (Some(&start), Some(&end)) = (edge.first(), edge.last()) else {
-                break;
-            };
+        while let (Some(&start), Some(&end)) = (edge.first(), edge.last()) {
             let far = |line: &Vec<[f64; 2]>| line.first().map_or(f64::MAX, |p| apart(*p, end));
             let next = (0..open.len()).min_by(|&a, &b| far(&open[a]).total_cmp(&far(&open[b])));
             match next {

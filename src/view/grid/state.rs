@@ -140,6 +140,8 @@ pub struct DataGridState {
     config: ViewConfig,
     /// The columns as shown, made when the arrangement changes and not while drawing.
     arranged: Vec<ColumnView>,
+    /// [`Self::arranged`] with the widths that are drawn (`DGR-051`).
+    drawn: Vec<ColumnView>,
     /// The values to filter a column by, read from the rows once after they were planned.
     facets: RefCell<BTreeMap<Id, Rc<[Facet]>>>,
     plan: RowPlan,
@@ -226,6 +228,7 @@ impl DataGridState {
             columns,
             at,
             config,
+            drawn: arranged.clone(),
             arranged,
             facets: RefCell::default(),
             plan: RowPlan::default(),
@@ -838,8 +841,8 @@ impl DataGridState {
         let boxes = self.ticks.on.then(|| BOXES.to_owned());
         let order = views.iter().map(|v| v.id.as_str().to_owned());
         self.table.set_column_order(boxes.into_iter().chain(order));
+        self.spread();
         for view in &views {
-            self.table.set_column_width(view.id.as_str(), view.width);
             self.table
                 .set_column_hidden(view.id.as_str(), !view.visible);
         }
@@ -852,7 +855,29 @@ impl DataGridState {
 
     /// [`Self::views`] without a copy.
     pub(super) fn arrangement(&self) -> &[ColumnView] {
-        &self.arranged
+        &self.drawn
+    }
+
+    /// Makes the columns together as wide as the grid while they have the widths of the host and are
+    /// narrower than it (`DGR-051`). Whether a width changed.
+    pub(super) fn spread(&mut self) -> bool {
+        let before = std::mem::replace(&mut self.drawn, self.arranged.clone());
+        let host = |v: &ColumnView| {
+            self.column_spec(&v.id)
+                .is_some_and(|c| c.width.to_bits() == v.width.to_bits())
+        };
+        let shown = || self.arranged.iter().filter(|v| v.visible);
+        let sum: f32 = shown().map(|v| v.width).sum();
+        let room = self.frame[1] - self.lead;
+        if sum > 0.0 && room > sum && shown().all(host) {
+            for view in &mut self.drawn {
+                view.width = (view.width * room / sum).floor();
+            }
+        }
+        for view in &self.drawn {
+            self.table.set_column_width(view.id.as_str(), view.width);
+        }
+        self.drawn != before
     }
 
     /// The column of the host with this identity.
@@ -1111,7 +1136,7 @@ impl DataGridState {
     pub(super) fn reveal_column(&self, tx: &mut Tx) {
         let width = self.frame[1];
         let (mut at, mut frozen) = (self.lead, self.lead);
-        for view in self.arranged.iter().filter(|v| v.visible) {
+        for view in self.drawn.iter().filter(|v| v.visible) {
             if Some(&view.id) == self.column.as_ref() {
                 if !view.frozen && width > 0.0 {
                     let now = (self.frame[0] - self.rows_at).max(0.0);
@@ -1207,13 +1232,15 @@ impl DataGridState {
     }
 
     pub(super) fn resize(&mut self, widths: &[(&str, f32)]) {
-        let mut views = self.views();
+        // Every column keeps the width that it is drawn with; only the named ones change.
+        let mut views = self.drawn.clone();
         for view in &mut views {
             let new = widths.iter().find(|(id, _)| *id == view.id.as_str());
             view.width = new.map_or(view.width, |(_, w)| *w);
         }
         self.config.columns = views;
         self.arranged = arrange(&self.columns, &self.config);
+        self.spread();
     }
 
     /// Gives a column the width that the host gave it. Whether that changed the arrangement.
@@ -1232,8 +1259,10 @@ impl DataGridState {
             .any(|v| v.id == *column && v.width.to_bits() != width.to_bits());
         if changed {
             self.resize(&[(column.as_str(), width)]);
+        } else {
+            // Rune's table has a width of its own by now.
+            self.spread();
         }
-        self.table.set_column_width(column.as_str(), width);
         changed
     }
 

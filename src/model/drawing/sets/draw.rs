@@ -107,6 +107,10 @@ impl Picture for Sets {
         if let Some(frame) = frame {
             self.outside(pen, frame);
         }
+        let count = |n: usize| pen.number(n as f64, 0);
+        let (sets, regions) = (count(self.items().len()), count(self.places().count()));
+        let values = [("sets", sets.as_str()), ("regions", regions.as_str())];
+        pen.summarize(pen.words("{sets} sets, {regions} regions", &values));
     }
 }
 

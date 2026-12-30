@@ -14,7 +14,7 @@ a flowchart opened at 29 percent, too small for any text.
 |---|---|
 | `DiagramView`: Mermaid text drawn by Rune's renderer | Editing diagrams or graphs |
 | `GraphView`: nodes and links by identity, positions from the host | Automatic layout (F-28) |
-| Zoom, pan, fit and 100% by pointer, buttons and keyboard | Fences inside documents (`document-viewer@v2`): Rune draws them down instead of across where they are too wide, and never below 75 percent |
+| Zoom, pan, fit and 100% by pointer, buttons and keyboard | Fences inside documents (`document-viewer@v3`): Rune draws them down instead of across where they are too wide, and never below 75 percent |
 
 ## Success criteria
 
@@ -41,7 +41,7 @@ The first four rows are new or changed; the others stand as in version 1:
 |---|---|
 | Rune Kit's node graph instead of an own `GraphView`? | Own view until Rune's texts can be replaced and links need no ports |
 | Are zoom and pan events? (deviates from `RKA-065`) | No; transient view state, like the scroll position of `document-viewer@v1` |
-| `diagram_bytes` for Mermaid fences in `DocumentView`? | Settled in `document-viewer@v2` (`DOC-007`) |
+| `diagram_bytes` for Mermaid fences in `DocumentView`? | Settled in `document-viewer@v3` (`DOC-007`) |
 | Where does a drawing begin? Rune does not tell the place of a node | Take the direction from the text; where Rune turned the drawing, take the turned one |
 | Draw a wide flowchart down instead of across on a phone, as in documents? | No: the author chose the direction, and the pane pans |
 | The same first look for `GraphView`? | Not yet: its host gives the positions, and `NetworkMapView` and `TopologyView` serve large ones |

@@ -193,6 +193,10 @@ impl Picture for Figure {
             drawer.point(at);
         }
         drawer.write();
+        let count = |n: usize| pen.number(n as f64, 0);
+        let (points, marks) = (count(self.points().len()), count(self.marks().len()));
+        let values = [("points", points.as_str()), ("marks", marks.as_str())];
+        pen.summarize(pen.words("{points} points, {marks} lines and measures", &values));
     }
 }
 
@@ -637,7 +641,7 @@ impl Drawer<'_, '_, '_> {
             // There, or as near to it as something is free, first close and then farther away.
             let turned = |n: u8| {
                 let off = f32::from(n.div_ceil(2)) * PI / 8.0;
-                direction + if n % 2 == 0 { off } else { -off }
+                direction + if n.is_multiple_of(2) { off } else { -off }
             };
             let around = |gap: f32| (0..16).map(move |n| (gap, turned(n)));
             let places = around(gap).chain(around(gap + 8.0));
@@ -758,13 +762,15 @@ impl Drawer<'_, '_, '_> {
                 let name = if text.is_empty() { center } else { text };
                 (format!("⊙{name}"), equals("r", self.measured(ends)))
             }
-            Shape::Curve(_) => (text.to_owned(), String::new()),
+            Shape::Curve(_) => {
+                let curve = self.pen.words("curve", &[]);
+                match text {
+                    "" => (curve, String::new()),
+                    text => (text.to_owned(), curve),
+                }
+            }
             _ => (points.concat(), text.to_owned()),
         };
-        // Nothing to say about it.
-        if name.is_empty() {
-            return;
-        }
         let area = if closed && mark.is_filled() {
             Area::Region(vec![shape])
         } else {
