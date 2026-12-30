@@ -328,6 +328,20 @@ mod in_markdown {
     }
 
     #[test]
+    fn foi051_the_button_works_in_a_fence_of_math_only() {
+        let mut rt = run(notes("```math\nx\n```\n\n```\ny\n```\n"));
+        click(&mut rt, "e/source");
+        caret(&mut rt, "\ny");
+        click(&mut rt, "e/tools/formula");
+        assert!(rt.find("e/formula-box/insert").is_none());
+        caret(&mut rt, "\nx");
+        click(&mut rt, "e/tools/formula");
+        type_text(&mut rt, "^2");
+        press(&mut rt, Key::Enter);
+        assert_eq!(rt.state.state.text(), "$$\nx^2\n$$\n\n```\ny\n```\n");
+    }
+
+    #[test]
     fn foi053_the_box_fits_a_phone() {
         let mut app = notes("x\n");
         app.kit = app.kit.with_touch_controls(true);
@@ -351,6 +365,7 @@ mod in_markdown {
 #[cfg(feature = "editors")]
 mod in_blocks {
     use super::*;
+    use rune_kit_extended::model::editor::BlockPlace;
     use rune_kit_extended::view::editor::{BlockEditor, BlockEditorState};
 
     struct Notes {
@@ -458,5 +473,21 @@ mod in_blocks {
         settle(&mut rt);
         click(&mut rt, "b/formula-box/insert");
         assert!(text(&rt).ends_with("$$\ny\n$$\n"), "{}", text(&rt));
+    }
+
+    #[test]
+    fn foi053_a_block_that_the_host_changed_is_not_replaced() {
+        let mut rt = run("$$\nx\n$$\n\nEnd\n");
+        caret(&mut rt, 0, 1);
+        click(&mut rt, "b/tools/formula");
+        type_text(&mut rt, "^2");
+        rt.state.state.change(|document| {
+            let id = document.blocks()[0].id;
+            document.set_text(id, "y".into());
+            Some(BlockPlace::new(id, 0))
+        });
+        settle(&mut rt);
+        click(&mut rt, "b/formula-box/insert");
+        assert_eq!(text(&rt), "$$\ny\n$$\n\n$$\nx^2\n$$\n\nEnd\n");
     }
 }

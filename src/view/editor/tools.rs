@@ -225,8 +225,11 @@ impl<S: 'static> Bar<'_, S> {
             .link
             .press(move |s, tx| formula::open(state_mut(s), tx));
         // Dollar signs in code are dollar signs.
-        let code = [MarkdownFormat::Code, MarkdownFormat::CodeBlock];
-        let live = !code.into_iter().any(|format| self.state.active.has(format));
+        let live = if self.state.active.has(MarkdownFormat::CodeBlock) {
+            formula::fence(self.state.text(), &self.state.selection()).is_some()
+        } else {
+            !self.state.active.has(MarkdownFormat::Code)
+        };
         let (key, on) = (self.key("formula"), [None, Some(live)]);
         let button = tool(self.kit, key, &icons::FORMULA, &texts.formula, on, press);
         if self.link.still {

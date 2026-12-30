@@ -23,7 +23,8 @@ which prevails for them.
 - **FOI-020** A button SHALL put its sign in place of the selection, as one step of undo. A structure SHALL take the
   selection in. The caret SHALL go to the first empty group, or behind the sign.
 - **FOI-021** A caret within a command SHALL count as behind it. A selection that holds only a part of a group SHALL
-  NOT be replaced. Between a command and a letter there SHALL be a space.
+  NOT be replaced. Between a command and a letter there SHALL be a space. A structure
+  behind `^` or `_` SHALL stand in a group.
 - **FOI-022** The toolbar SHALL offer structures, Greek letters, operators and relations, and arrows with logic, one
   group at a time.
 - **FOI-023** Tab and Shift+Tab SHALL go to the next empty group and the one before. Without one they SHALL move the
@@ -46,12 +47,13 @@ which prevails for them.
 
 - **FOI-050** The button of an editor SHALL open the input in a box and write the formula as `$…$` in the line or as a
   paragraph `$$`, formula, `$$`, as one step of undo. A blank line SHALL be left out. What such signs cannot hold SHALL
-  become a code block of the language `math`. Beside a letter or a digit the formula SHALL get a space.
+  become a code block of the language `math`. Beside a letter, a digit, a
+  dollar sign or a backslash the formula SHALL get a space.
 - **FOI-051** WHEN the caret is in a formula, the box SHALL open that formula and change it in place. Selected words
   SHALL be the start of a new formula.
-- **FOI-052** In code the button SHALL be disabled. Escape SHALL close the box and leave the document as it was.
-- **FOI-053** IF the document changed under the open box, THEN the formula SHALL be inserted at the caret and replace
-  nothing.
+- **FOI-052** In code other than a code block of the language `math` the button SHALL be disabled. Escape SHALL close the box and leave the document as it was.
+- **FOI-053** IF the document changed under the open box, THEN the formula SHALL be inserted at the caret, or below
+  the block of a formula, and replace nothing.
 - **FOI-054** In the block editor a formula of its own SHALL be a block `BlockKind::Formula`, below the table if the caret is
   in a cell. The button SHALL open such a block in the box, and SHALL make it a sentence if the user chooses the line.
 

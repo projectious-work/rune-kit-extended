@@ -218,14 +218,57 @@ pub(super) fn open(state: &mut MarkdownEditorState, tx: &mut Tx) {
     tx.focus(field(&state.key), false);
 }
 
+/// The fence of `math` around the selection, with its lines, and the formula in it.
+pub(super) fn fence(text: &str, selection: &Range<usize>) -> Option<(Range<usize>, String)> {
+    // The start of the open fence, its signs, and where its content begins if that is a formula.
+    let mut open: Option<(usize, &str, Option<usize>)> = None;
+    let mut at = 0;
+    for whole in text.split_inclusive('\n') {
+        let (start, line) = (at, whole.trim_end());
+        at += whole.len();
+        let bare = line.trim_start_matches(' ');
+        let deep = line.len() - bare.len();
+        let sign = bare.chars().next().filter(|c| matches!(c, '`' | '~'));
+        let rest = sign.map_or(bare, |sign| bare.trim_start_matches(sign));
+        let signs = &bare[..bare.len() - rest.len()];
+        let fences = signs.len() >= 3 && deep < 4;
+        match open {
+            None if start > selection.start => return None,
+            None if fences && !(signs.starts_with('`') && rest.contains('`')) => {
+                // One that stands in a list would lose its place there.
+                let formula = deep == 0 && rest.trim() == "math";
+                open = Some((start, signs, formula.then_some(at)));
+            }
+            Some((from, first, content))
+                if fences && rest.is_empty() && signs.starts_with(first) =>
+            {
+                let to = start + line.len();
+                if from <= selection.start && selection.end <= to {
+                    let tex = text[content?..start].trim().to_owned();
+                    return Some((from..to, tex));
+                }
+                open = None;
+            }
+            _ => {}
+        }
+    }
+    None
+}
+
 /// The formula around the selection: its place, its text and how it stands.
 fn at(text: &str, selection: &Range<usize>) -> Option<(Range<usize>, String, MathStyle)> {
+    if let Some((range, tex)) = fence(text, selection) {
+        return Some((range, tex, MathStyle::Display));
+    }
     // A dollar sign in another paragraph has nothing to do with this one.
     let from = text[..selection.start].rfind("\n\n").map_or(0, |i| i + 2);
     let to = text[selection.end..].find("\n\n");
     let to = to.map_or(text.len(), |i| selection.end + i);
     let mut place = from;
     for part in math_parts(&text[from..to]) {
+        let (MathPart::Words(source) | MathPart::Formula { source, .. }) = part;
+        // The backslash of `\$` is in no part.
+        place += usize::from(!text[place..].starts_with(source));
         let start = place;
         match part {
             MathPart::Words(words) => place += words.len(),
@@ -265,9 +308,24 @@ pub(super) fn insert<S: 'static>(link: &Link<S>, s: &mut S, tx: &mut Tx) {
     tx.focus(focus, false);
 }
 
-/// A formula as it stands in a sentence; `None` if a dollar sign within it would end it there. A
-/// paragraph of its own can hold that.
+/// A formula as it stands in a sentence; `None` if a dollar sign within it would end it there, or a
+/// comment would go on over the next line. A paragraph of its own can hold that.
 pub(super) fn in_line(tex: &str) -> Option<String> {
+    let comment = |line: &str| {
+        let mut signs = line.chars();
+        while let Some(sign) = signs.next() {
+            match sign {
+                '%' => return true,
+                '\\' => drop(signs.next()),
+                _ => {}
+            }
+        }
+        false
+    };
+    let last = tex.rfind('\n').unwrap_or(0);
+    if tex[..last].lines().any(comment) {
+        return None;
+    }
     let line = format!("${}$", tex.replace('\n', " "));
     let found = RichText::new(line.as_str()).formulas();
     let whole = found.first() == Some(&(0..line.len()));
@@ -275,9 +333,10 @@ pub(super) fn in_line(tex: &str) -> Option<String> {
 }
 
 /// The gaps that a formula in a sentence needs before and behind it: beside a letter or a digit its
-/// signs would be dollar signs, as in `US$5`.
+/// signs would be dollar signs, as in `US$5`, and beside another dollar sign or a backslash too.
 pub(super) fn gaps(text: &str, at: &Range<usize>) -> (&'static str, &'static str) {
-    let touches = |c: Option<char>| c.is_some_and(|c| c.is_ascii_alphanumeric() || c == '_');
+    let touches = |c: char| c.is_ascii_alphanumeric() || matches!(c, '_' | '$' | '\\');
+    let touches = |c: Option<char>| c.is_some_and(touches);
     let gap = |c| if touches(c) { " " } else { "" };
     let before = text[..at.start].chars().next_back();
     (gap(before), gap(text[at.end..].chars().next()))
@@ -368,5 +427,44 @@ mod tests {
         let own = text.find("x\n").unwrap();
         assert_eq!(find(own), Some(("$$\nx\n$$".into(), "x".into())));
         assert_eq!(find(1), None);
+    }
+
+    /// What is found at the caret `|`: its source and its formula.
+    fn found(marked: &str) -> Option<(String, String)> {
+        let caret = marked.find('|').unwrap();
+        let text = marked.replace('|', "");
+        at(&text, &(caret..caret)).map(|(range, tex, _)| (text[range].to_owned(), tex))
+    }
+
+    #[test]
+    fn foi051_an_escaped_dollar_sign_moves_no_place() {
+        let formula = |source: &str, tex: &str| Some((source.to_owned(), tex.to_owned()));
+        assert_eq!(found(r"costs \$5, so $a|+b$ is"), formula("$a+b$", "a+b"));
+        assert_eq!(found(r"\$5 and \$6 are ä$x|$"), formula("$x$", "x"));
+        assert_eq!(found(r"\$5| and $x$"), None);
+    }
+
+    #[test]
+    fn foi051_a_fence_of_math_is_found_again() {
+        let source = "```math\na\n\nb\n```";
+        let formula = Some((source.to_owned(), "a\n\nb".to_owned()));
+        assert_eq!(found("x\n\n```math\na\n\nb|\n```\n\ny"), formula);
+        assert_eq!(found("```\n$a$\n```\n\n```math\na\n\n|b\n```"), formula);
+        for other in [
+            "```rust\na|\n```",
+            "````\n```math\na|\n```\n````",
+            "```math\na|",
+        ] {
+            assert_eq!(found(other), None, "{other}");
+        }
+    }
+
+    #[test]
+    fn foi050_what_a_sentence_cannot_hold_stands_alone() {
+        use MathStyle::Text;
+        assert_eq!(write("|", "a % c\nb", Text), "$$\na % c\nb\n$$");
+        assert_eq!(write("|", "a\\% c\nb", Text), "$a\\% c b$");
+        assert_eq!(write("US$|", "a", Text), "US$ $a$");
+        assert_eq!(write(r"x\|$", "a", Text), r"x\ $a$ $");
     }
 }

@@ -115,8 +115,12 @@ fn insert<S: 'static>(link: &Link<S>, s: &mut S, tx: &mut Tx) {
         edit.text.get(range.clone()) == Some(words.as_str())
     };
     let caret = edit.range().1;
+    let same = old.as_ref().is_some_and(|(_, words)| *words == edit.text);
     let range = old.filter(there).map_or(caret..caret, |(range, _)| range);
     let done = link.act(s, tx, |document| {
+        if whole && !same {
+            return below(document, field, &tex);
+        }
         write(document, field, &range, whole, &tex, style)
     });
     if !done && let Some(place) = (link.state)(s).place() {
@@ -159,6 +163,11 @@ fn write(
         return document.paste(field.block, range.start, range.end, &new);
     }
     // A cell holds one line, so the formula stands below the table.
+    below(document, field, tex)
+}
+
+/// Writes a formula of its own below the block of a field, which stays as it is.
+fn below(document: &mut BlockDocument, field: Field, tex: &str) -> Option<BlockPlace> {
     let place = document.insert_below(field.block, BlockKind::Formula)?;
     document.set_text(place.block, tex.into());
     Some(BlockPlace::new(place.block, tex.len()))

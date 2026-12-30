@@ -139,8 +139,17 @@ pub(super) fn insert(tex: &str, selection: Range<usize>, template: &str) -> Chan
         new.push_str(chosen);
         new.push_str(if braces { "}" } else { "" });
     }
-    let hole = new.len();
+    let mut hole = new.len();
     new.push_str(behind);
+    // An index takes one sign, so more of them need a group.
+    let index = tokens(&tex[..range.start])
+        .map(|t| &tex[t])
+        .filter(|t| !t.trim().is_empty())
+        .last();
+    if matches!(index, Some("^" | "_")) && tokens(&new).nth(1).is_some() {
+        new = format!("{{{new}}}");
+        hole += 1;
+    }
 
     let slot = slots(&new).next();
     let slot = slot.or_else(|| (takes && chosen.is_empty()).then_some(hole));
@@ -202,6 +211,15 @@ mod tests {
         assert_eq!(put(r"|\alpha|", "#^{}"), r"\alpha^{|}");
         assert_eq!(put("|a+b|", "#^{}"), "{a+b}^{|}");
         assert_eq!(put("x|", "#^{}"), "x^{|}");
+    }
+
+    #[test]
+    fn a_structure_in_an_index_stands_in_a_group() {
+        assert_eq!(put("x^|", r"\sqrt{#}"), r"x^{\sqrt{|}}");
+        assert_eq!(put("x_ |", r"\frac{#}{}"), r"x_ {\frac{|}{}}");
+        assert_eq!(put("x^|a|", "#^{}"), "x^{a^{|}}");
+        assert_eq!(put("x^|", r"\alpha"), r"x^\alpha |");
+        assert_eq!(put(r"x\_|", r"\sqrt{#}"), r"x\_\sqrt{|}");
     }
 
     #[test]
