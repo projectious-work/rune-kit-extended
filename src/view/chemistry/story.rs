@@ -22,7 +22,7 @@ fn parts(kit: &Kit) -> Result<Vec<El>, ChemistryError> {
     let burning = Equation::parse("CH4 + 2 O2 -> CO2 + 2 H2O")?;
     Ok(vec![
         ChemicalNotation::new(burning).build(kit),
-        view.element(&state, kit),
+        view.element(&state, kit, false),
     ])
 }
 

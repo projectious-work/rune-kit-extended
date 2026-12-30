@@ -180,12 +180,12 @@ impl<S: 'static> ChemistryView<S> {
     pub fn build(self, s: &S, kit: &Kit) -> El {
         let state = (self.get)(s);
         let get_mut = self.get_mut;
-        let live = self.element(state, kit);
-        live.on_layout_tx(move |s: &mut S, [_, _, width, _], _| get_mut(s).width = width)
+        let element = self.element(state, kit, true);
+        element.on_layout_tx(move |s: &mut S, [_, _, width, _], _| get_mut(s).width = width)
     }
 
-    /// The element, which does not learn its width by itself.
-    pub(super) fn element(&self, state: &ChemistryState, kit: &Kit) -> El {
+    /// The element, which does not learn its width by itself. Without `live` its buttons do nothing.
+    pub(super) fn element(&self, state: &ChemistryState, kit: &Kit, live: bool) -> El {
         let words = kit.ext::<ChemistryMessages>();
         let layout = measures(kit);
         let mut root = col()
@@ -194,7 +194,7 @@ impl<S: 'static> ChemistryView<S> {
             .min_w(0.0)
             .gap(layout.space.related);
         if self.title || self.toolbar {
-            root = root.child(self.head(state, &words, kit));
+            root = root.child(self.head(state, &words, kit, live));
         }
         // Before the first layout nothing is known but the window.
         let room = if state.width > 0.0 {
@@ -258,7 +258,7 @@ impl<S: 'static> ChemistryView<S> {
             .child(picture)
     }
 
-    fn head(&self, state: &ChemistryState, words: &ChemistryMessages, kit: &Kit) -> El {
+    fn head(&self, state: &ChemistryState, words: &ChemistryMessages, kit: &Kit, live: bool) -> El {
         let layout = measures(kit);
         let roles = text_roles(kit);
         let title = (self.title && !state.title.is_empty()).then(|| {
@@ -277,12 +277,18 @@ impl<S: 'static> ChemistryView<S> {
             .gap(layout.space.related)
             .child(col().grow(1.0).flex_basis(0.0).min_w(0.0).children(title));
         if self.toolbar {
-            line = line.child(self.tools(state, words, kit));
+            line = line.child(self.tools(state, words, kit, live));
         }
         line
     }
 
-    fn tools(&self, state: &ChemistryState, words: &ChemistryMessages, kit: &Kit) -> El {
+    fn tools(
+        &self,
+        state: &ChemistryState,
+        words: &ChemistryMessages,
+        kit: &Kit,
+        live: bool,
+    ) -> El {
         let layout = measures(kit);
         let button = |icon: &'static Icon, name: &str, part: &str, pressed: Option<bool>| {
             let mut button = IconButton::new(icon)
@@ -294,7 +300,14 @@ impl<S: 'static> ChemistryView<S> {
                 button = button.pressed(on);
             }
             let (name, key) = (name.to_owned(), format!("{}/toolbar/{part}", state.key));
-            move |press: TxHandler| button.on_press(press).build(kit).key(key).label(name)
+            let quiet = || TxHandler::any(|_| {});
+            move |press: TxHandler| {
+                button
+                    .on_press(if live { press } else { quiet() })
+                    .build(kit)
+                    .key(key)
+                    .label(name)
+            }
         };
         let (get, get_mut) = (self.get, self.get_mut);
         let mut parts = Vec::new();
