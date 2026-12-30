@@ -26,7 +26,7 @@ pub(super) fn ask<S: 'static>(link: &Link<S>, s: &S, kit: &Kit, layer: &mut Vec<
             let body = name(link, kit, &messages, (title, text), *fault);
             let confirms = link.clone();
             let confirm = Button::new(done.clone())
-                .variant(ButtonVariant::Submit)
+                .variant(ButtonVariant::Contrast)
                 .press_on_return(true)
                 .on_press(move |s: &mut S, tx: &mut Tx| confirms.take_name(s, tx));
             dialog(link, kit, &messages, title.clone(), body, confirm, layer);

@@ -58,7 +58,8 @@ hugo mod tidy
 
 The site hosts Mermaid itself, in the version of `package.json`. It is newer than the one in the theme's
 `src/data/cdn.yaml`, which has a known weakness. Look at the diagram on the page Architecture after each
-change of the theme or of Mermaid.
+change of the theme or of Mermaid, and run `scripts/check-licenses.sh`: Mermaid's file contains other packages.
+`static/vendor/mermaid/NOTICE.txt` names the version of elkjs in it.
 
 ## Publish
 

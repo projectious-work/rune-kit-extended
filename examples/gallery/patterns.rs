@@ -19,7 +19,7 @@ use rune_kit_extended::view::patterns::{
 
 use super::pages::{Appearance, Page};
 use super::shell::go;
-use super::{Gallery, access, approval, inspector, layout, motion, space};
+use super::{Gallery, access, approval, inspector, layout, motion, phone, space};
 
 /// The height of the data box; it stays while the state changes, so that nothing below jumps.
 const DATA_HEIGHT: f32 = 200.0;
@@ -497,13 +497,13 @@ pub(super) fn section(k: &Kit, children: Vec<El>) -> El {
 /// The example `order`.
 pub(super) fn order(state: &Gallery, k: &Kit) -> El {
     let order = &state.patterns.order;
-    let mut children = Vec::new();
+    let mut parts = Vec::new();
     if let Some(form) = &order.form {
         let view = Form::new("order", form, &order.edits)
             .submit_label("Place order")
             .on_event(|s: &mut Gallery| &mut s.patterns.order.edits, form_event)
             .build(k);
-        children.push(col().w_full().max_w(420.0).child(view));
+        parts.push(col().w_full().max_w(space::FORM).child(view));
     }
     let mut actions = Vec::new();
     if order.asked.is_some() {
@@ -514,9 +514,20 @@ pub(super) fn order(state: &Gallery, k: &Kit) -> El {
     actions.push(button(k, "pat/order/clear", "Clear form", |s| {
         s.patterns.order.reset();
     }));
-    children.push(buttons(k, actions));
-    children.push(note(k, "pat/order/said", &order.said));
-    section(k, children)
+    // What the gallery adds stands beside the form, so that the form ends with its own button.
+    parts.push(section(
+        k,
+        vec![buttons(k, actions), note(k, "pat/order/said", &order.said)],
+    ));
+    let mut place = row();
+    if phone::compact(k).on {
+        place = col();
+    }
+    place
+        .w_full()
+        .items_start()
+        .gap(space::of(k).section)
+        .children(parts)
 }
 
 fn crumbs(depth: usize) -> Vec<Crumb> {

@@ -21,7 +21,7 @@ Users open more about a row below it, such as a note, positions or a small form,
 
 ## Assumptions and dependencies
 
-- `data-grid@v3` defines rows, cursor and events.
+- `data-grid@v4` defines rows, cursor and events.
 
 ## Decisions and alternatives
 

@@ -14,9 +14,10 @@ use rune_kit_extended::rune::{Cx, El, Key, Mods, Pixels, Runtime};
 use rune_kit_extended::rune_kit::Kit;
 use rune_kit_extended::view::files::{FileManager, FileManagerEvent, FileManagerState};
 use rune_kit_extended::view::patterns::Crumb;
+use rune_kit_extended::view::tokens::Design;
 use viewer::{
-    Host, click, focused, has, letters, names, no_control_is_too_close, page, pictures, press,
-    press_with, quarters, rect, run, settle, tab_to,
+    Host, click, focused, has, letters, names, page, pictures, press, press_with, quarters, rect,
+    run, settle, spacing, tab_to,
 };
 
 /// A host with its files in memory.
@@ -388,7 +389,9 @@ fn flm030_many_entries_build_only_what_is_in_view() {
 fn flm031_controls_stand_apart() {
     let mut rt = run(app(), view);
     click(&mut rt, "f/entry/offer");
-    no_control_is_too_close(&mut rt);
+    let space = rt.state.kit().ext::<Design>().spacing();
+    let found = spacing::too_close(&rt, space, |_, _| false);
+    assert_eq!(found, Vec::<String>::new());
 }
 
 #[test]
