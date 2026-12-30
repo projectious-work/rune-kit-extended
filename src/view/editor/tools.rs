@@ -9,6 +9,7 @@ use super::state::MarkdownEditorState;
 use super::view::{Link, MarkdownEditorEvent};
 use super::{icons, link, source};
 use crate::model::editor::{MarkdownFormat, apply_format, insert_block, insert_table};
+use crate::view::comments::COMMENT;
 use crate::view::messages::{EditorMessages, fill};
 use crate::view::tokens::measures;
 
@@ -55,6 +56,15 @@ pub(super) fn bar<S: 'static>(
             });
         }),
     );
+    if link.comments {
+        let (from, to) = state.edit.range();
+        let own = link.clone();
+        // The focus goes to where the comment is written, not back to the text.
+        let press = link.press(move |s, tx| own.comment(s, tx));
+        let key = bar.key("comment");
+        let state = [None, Some(from < to)];
+        inserts.push(tool(kit, key, &COMMENT, &m.comment, state, press));
+    }
     let groups = [
         vec![
             step("undo", &icons::UNDO, &m.undo, true, back > 0),

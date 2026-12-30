@@ -1,0 +1,59 @@
+[[node]]
+id = "user"
+name = "User selects words"
+type = "person"
+column = 0
+row = 0
+role = "person"
+
+[[node]]
+id = "field"
+name = "Column asks for the comment"
+column = 1
+row = 0
+new = true
+source = "COM-010"
+
+[[node]]
+id = "host"
+name = "Application stores it"
+column = 2
+row = 0
+role = "decision"
+source = "COM-020"
+
+[[node]]
+id = "shown"
+name = "Conversation shows"
+column = 3
+row = 0
+new = true
+source = "COM-001"
+
+[[node]]
+id = "failed"
+name = "The words stay in the field"
+column = 2
+row = 1
+new = true
+source = "COM-021"
+
+[[link]]
+from = "user"
+to = "field"
+text = "Comment"
+
+[[link]]
+from = "field"
+to = "host"
+text = "sends"
+
+[[link]]
+from = "host"
+to = "shown"
+text = "done"
+
+[[link]]
+from = "host"
+to = "failed"
+text = "failed"

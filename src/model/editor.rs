@@ -10,6 +10,7 @@ mod inline;
 mod lines;
 mod links;
 mod markdown;
+mod places;
 mod rich;
 mod source;
 mod spans;
@@ -25,5 +26,7 @@ pub use markdown::{
     ActiveFormats, MarkdownFormat, active_formats, apply_format, continue_line, indent_lines,
     insert_block, insert_image, insert_link, insert_table,
 };
+pub use places::TextPlace;
+pub(crate) use places::TextPlaces;
 pub use rich::{RichText, StyledRange, TextStyle};
 pub use source::{SourceMark, SourceSign, TextCounts, count_text, source_signs};

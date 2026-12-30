@@ -7,10 +7,11 @@ use rune::{TextEdit, Tx};
 use rune_kit::markdown::parse_with;
 
 use super::foot::Saving;
+use super::places::{Marks, key as place_key};
 use crate::model::base::effort::slow_code;
-use crate::model::base::{Applied, ModelError, RequestId};
+use crate::model::base::{Applied, Id, ModelError, RequestId};
 use crate::model::editor::{
-    ActiveFormats, TextChange, TextCounts, active_formats, count_text, insert_image,
+    ActiveFormats, TextChange, TextCounts, TextPlace, active_formats, count_text, insert_image,
 };
 use crate::view::document::{DocumentLimits, DocumentState, dialect};
 
@@ -79,6 +80,7 @@ pub struct MarkdownEditorState {
     longest: usize,
     /// The start of the line that the preview shows.
     line: Option<usize>,
+    pub(super) marks: Marks<String>,
 }
 
 impl fmt::Debug for MarkdownEditorState {
@@ -127,6 +129,7 @@ impl MarkdownEditorState {
             size: 0,
             longest: 0,
             line: None,
+            marks: Marks::default(),
         }
     }
 
@@ -152,6 +155,10 @@ impl MarkdownEditorState {
         self.refused = false;
         self.line = None;
         self.longest = 0;
+        if !self.marks.places.is_empty() {
+            self.marks.places.seek(&self.edit.text);
+            self.marks.known = Some(self.edit.text.to_string());
+        }
         self.refresh();
         self.catch_up();
         Ok(())
@@ -286,6 +293,54 @@ impl MarkdownEditorState {
         Applied::Accepted
     }
 
+    /// The selected words as a place for a comment; `None` without words.
+    pub fn selected_place(&self) -> Option<TextPlace> {
+        TextPlace::new(self.text(), self.selection())
+    }
+
+    /// Marks the words of a place, for the comment `id`. The place moves along with the text. Where
+    /// the words are not there any more, it is looked for by its quote.
+    pub fn add_place(&mut self, id: Id, mut place: TextPlace) {
+        place.seek(&self.edit.text);
+        self.marks.places.put(id, place);
+        self.marks.known = Some(self.edit.text.to_string());
+    }
+
+    /// Takes the mark of a comment away.
+    pub fn remove_place(&mut self, id: &Id) {
+        self.marks.places.remove(id);
+        if self.marks.places.is_empty() {
+            self.marks.known = None;
+        }
+    }
+
+    /// The places as they are now, such as to store them.
+    pub fn places(&self) -> Vec<(Id, TextPlace)> {
+        self.marks.places.fresh(&self.edit.text)
+    }
+
+    /// Lets the words of a place stand out and scrolls to them; the focus and the caret stay where
+    /// they are. `false` if the words are gone.
+    pub fn show_place(&mut self, id: &Id, tx: &mut Tx) -> bool {
+        if self.marks.places.get(id).is_none_or(TextPlace::is_lost) {
+            return false;
+        }
+        if self.layout == EditorLayout::Read {
+            self.set_layout(EditorLayout::Split);
+        }
+        self.marks.active = Some(id.clone());
+        let source = format!("{}/source", self.key);
+        let scroll = format!("{}/source-scroll", self.key);
+        tx.scroll_center_highlight_in(scroll, source, place_key(&self.key, id));
+        true
+    }
+
+    /// The caret moved; gives the place that it came to.
+    pub(super) fn reached(&mut self) -> Option<Id> {
+        let at = self.marks.places.at(None, self.edit.focus).cloned();
+        self.marks.reach(at)
+    }
+
     pub(super) fn request(&mut self) -> RequestId {
         self.next += 1;
         RequestId(self.next)
@@ -333,6 +388,12 @@ impl MarkdownEditorState {
         self.size = text.len();
         self.longest = self.longest.max(self.size);
         self.counts = count_text(text);
+        if let Some(known) = &mut self.marks.known
+            && **known != **text
+        {
+            self.marks.places.follow(known, text);
+            *known = text.to_string();
+        }
         self.active = active_formats(text, self.selection());
         self.behind = true;
         if self.size <= LIVE {

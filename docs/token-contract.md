@@ -133,6 +133,8 @@ Feature `editors`.
 | `source_marker` | Signs of lists, tasks and quotes in the source | `Color` | — | `c.text_accent` | light and dark; needs 4.5:1 | the neutral derivation applies |
 | `source_code` | Code in the source | `Color` | — | `c.text_muted` | light and dark; needs 4.5:1 | the neutral derivation applies |
 | `divider` | Lines between toolbar, source, preview and the last line | `Color` | — | `c.border_base` | light and dark; none needed: it carries no information alone | the neutral derivation applies |
+| `place` | Behind words that a comment refers to | `Color` | — | `c.warning.icon` at 10 % | light and dark; text on it needs 4.5:1 | the neutral derivation applies |
+| `place_active` | Behind the words of the comment that is open | `Color` | — | `c.warning.icon` at 19 % | light and dark; text on it needs 4.5:1 | the neutral derivation applies |
 
 ## GraphTokens
 

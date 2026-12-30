@@ -12,6 +12,7 @@ use super::choice::{name_of, new_table, text_kinds};
 use super::rows::chevron;
 use super::state::{BlockEditorState, OpenMenu};
 use crate::model::editor::{BlockDocument, BlockKind, BlockPlace, BlockTable, CellAlign};
+use crate::view::comments::COMMENT;
 use crate::view::messages::EditorMessages;
 
 /// What draws the buttons.
@@ -90,6 +91,16 @@ pub(super) fn bar<S: 'static>(
         BlockKind::Table(new_table(m)),
     );
     insert("rule", &icons::RULE, &m.rule, BlockKind::Divider);
+    if link.comments {
+        let words = state.active.and_then(|field| state.fields.get(&field));
+        let words = words.is_some_and(|edit| edit.range().0 < edit.range().1);
+        let own = link.clone();
+        // The focus goes to where the comment is written, not back to the text.
+        let press = link.press(move |s, tx| own.comment(s, tx));
+        let key = bar.key("tools/comment");
+        let state = [None, Some(words)];
+        inserts.push(tool(kit, key, &COMMENT, &m.comment, state, press));
+    }
     let groups = [
         vec![
             step("undo", &icons::UNDO, &m.undo, true, back),
