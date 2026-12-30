@@ -67,7 +67,7 @@ fn drw_033_names_keep_clear_of_nodes_and_lines() {
     draw(&links, &lines, &nodes, &mut pen);
     let drawing = pen.finish();
     let rects = drawing.marks().iter().filter_map(|mark| match mark {
-        Mark::Text { rect, .. } => Some([rect[0], rect[1], rect[2], rect[3]]),
+        Mark::Text { rect, .. } => Some(*rect),
         _ => None,
     });
     let rects: Vec<_> = rects.collect();
@@ -79,5 +79,28 @@ fn drw_033_names_keep_clear_of_nodes_and_lines() {
         for (_, line) in lines.iter().enumerate().filter(|(at, _)| *at != own) {
             assert!(dense(line).all(|[x, y]| !over(rect, [x, y, 0.1, 0.1])));
         }
+    }
+}
+
+/// Where no place is free, a name rather touches a line than another name.
+#[test]
+fn drw_033_names_do_not_lie_on_each_other() {
+    let nodes = [disc(0.0, 0.0), disc(110.0, -20.0), disc(100.0, 60.0)];
+    let links = [
+        link(0, 1, "long name one"),
+        link(1, 0, "long name two"),
+        link(0, 2, "long name three"),
+    ];
+    let lines = Ways::new(&nodes).lead(&links);
+    let mut pen = Sketch::new(&measure, &number, Spacing::default());
+    draw(&links, &lines, &nodes, &mut pen);
+    let drawing = pen.finish();
+    let rects = drawing.marks().iter().filter_map(|mark| match mark {
+        Mark::Text { rect, .. } => Some(*rect),
+        _ => None,
+    });
+    let rects: Vec<_> = rects.collect();
+    for (at, a) in rects.iter().enumerate() {
+        assert!(rects[at + 1..].iter().all(|b| !over(*a, *b)), "{rects:?}");
     }
 }

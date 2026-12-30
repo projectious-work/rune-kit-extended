@@ -176,3 +176,41 @@ fn drw_021_drawings_open_as_a_whole() {
         assert!(x >= pane[0] && x + w <= pane[0] + pane[2], "{state}");
     }
 }
+
+/// Every drawing in the theme of projectious.work, light and dark.
+#[cfg(feature = "theme-projectious")]
+#[test]
+fn every_drawing_is_drawn_in_the_projectious_theme() {
+    for (id, key) in PAGES {
+        for (name, dark) in [("light", false), ("dark", true)] {
+            let mut gallery = Gallery::new();
+            if dark {
+                gallery.set_appearance(Appearance::Dark);
+            }
+            gallery.set_theme(app::Theme::Projectious);
+            gallery.set_page(Page::from_id(id).unwrap());
+            let size = (WIDE.0 as f32, WIDE.1 as f32);
+            let mut rt = Runtime::new(gallery, app::view, size, Env::new(dark, 1.0));
+            rt.set_srgb_blend(true);
+            attach_text(&mut rt.text.atlas);
+            rt.update(|_, tx| {
+                for font in rune_kit_extended::view::theme_projectious::FONTS {
+                    assert!(!tx.add_static_font(font).is_empty(), "a font loads");
+                }
+                let (text, code) = app::Theme::Projectious.families();
+                tx.set_font_families(text, code);
+            });
+            settle(&mut rt);
+            for one in 0.. {
+                if one > 0 {
+                    let pick = format!("{key}/pick/{one}");
+                    if rt.presented(&pick).is_none() {
+                        break;
+                    }
+                    click(&mut rt, &pick);
+                }
+                picture(&mut rt, WIDE, &format!("{id}-{one}-projectious-{name}"));
+            }
+        }
+    }
+}
