@@ -94,6 +94,8 @@ pub struct CanvasState {
     /// What was copied last, and the text that went to the clipboard for it.
     pub(super) clip: Option<(Canvas, String)>,
     pub(super) help: bool,
+    /// Whether the space bar is held, with which the pointer moves the drawing.
+    pub(super) holds: bool,
     pub(super) pixels: HashMap<Id, Pixels>,
     pub(super) kept: RefCell<Kept>,
     pub(super) tools: Fold,

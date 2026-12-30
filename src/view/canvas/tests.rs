@@ -287,3 +287,25 @@ fn cnv051_an_object_takes_input_only_while_the_user_is_in_it() {
     let element = state.canvas().get(&id).unwrap();
     assert!(matches!(element.form, Form::Object(_)));
 }
+
+#[test]
+fn cnv053_the_space_bar_and_the_middle_button_move_the_drawing() {
+    let mut state = CanvasState::new(Canvas::new());
+    state.set_tool(CanvasTool::Rectangle);
+    for (holds, pans) in [(true, false), (false, true)] {
+        let before = state.look_at().place([0.0, 0.0]);
+        state.holds = holds;
+        let from = Pointer {
+            pans,
+            ..at(0.0, 0.0)
+        };
+        state.press(from, [10.0, 10.0]);
+        state.drag(from, [40.0, 30.0], &FONTS);
+        state.release(from);
+        let after = state.look_at().place([0.0, 0.0]);
+        assert_eq!([after[0] - before[0], after[1] - before[1]], [30.0, 20.0]);
+    }
+    assert_eq!(state.canvas().elements().len(), 0);
+    assert_eq!(state.revision(), 0);
+    assert_eq!(state.tool(), CanvasTool::Rectangle);
+}

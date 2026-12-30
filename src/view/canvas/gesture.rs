@@ -41,6 +41,8 @@ pub(super) struct Pointer {
     /// Whether Ctrl or Command is held, which turns snapping round.
     pub(super) cmd: bool,
     pub(super) clicks: u32,
+    /// Whether it moves the drawing, whatever the tool is.
+    pub(super) pans: bool,
     pub(super) pressure: Option<f32>,
     pub(super) time: f64,
 }
@@ -170,7 +172,16 @@ impl CanvasState {
         let mut asks = Asks::default();
         // The ground must not move away under the pointer because the drawing grows.
         self.camera_mut();
-        // A press beside an object that the user went into leaves it.
+        if p.pans || self.holds {
+            self.cancel();
+            self.doing = Some(Doing::Pan(there));
+            return asks;
+        }
+        // A press in the object that the user went into is for its parts, one beside it leaves it.
+        let live = self.live.as_ref().and_then(|id| self.canvas.get(id));
+        if live.is_some_and(|e| inside(p.at, &outline(e).0)) {
+            return asks;
+        }
         self.leave();
         // A press beside a text ends the writing, and does nothing else.
         if self.finish_writing() && self.tool == CanvasTool::Select && p.clicks < 2 {
