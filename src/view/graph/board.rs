@@ -84,6 +84,11 @@ impl Board {
         self.anchor = None;
     }
 
+    /// Whether the user has zoomed or moved.
+    pub(super) fn touched(&self) -> bool {
+        self.touched
+    }
+
     pub(super) fn scale(&self) -> f32 {
         self.zoom.scale()
     }

@@ -7,7 +7,8 @@ use rune_kit_extended::rune_kit::Kit;
 use rune_kit_extended::view::graph::{TreeDiagramEvent, TreeDiagramState, TreeDiagramView};
 
 use super::{
-    App, WINDOW, click, drag, keys, pictures, press, rect, run, settle, shows, spoken, tap, typed,
+    App, PHONE, WINDOW, click, drag, keys, pictures, press, rect, run, settle, shows, spoken, tap,
+    typed,
 };
 
 struct Own {
@@ -306,4 +307,24 @@ fn the_pictures_of_a_tree() {
         rt.state.own.tree.set_folded(&Id::new("dan"), true);
         settle(rt);
     });
+}
+
+#[test]
+fn trd_032_a_phone_can_have_its_own_direction() {
+    let start = |size| {
+        let mut own = own();
+        own.tree.set_directions(Direction::Right, Direction::Down);
+        run(own, build, false, size)
+    };
+    assert_eq!(start(WINDOW).state.own.tree.direction(), Direction::Right);
+    let mut rt = start(PHONE);
+    assert_eq!(rt.state.own.tree.direction(), Direction::Down);
+    // Turned to its side before anything was moved, it takes the other one; afterwards it stays.
+    rt.set_viewport((WINDOW.0 as f32, WINDOW.1 as f32), 1.0);
+    settle(&mut rt);
+    assert_eq!(rt.state.own.tree.direction(), Direction::Right);
+    click(&mut rt, "org/natural");
+    rt.set_viewport((PHONE.0 as f32, PHONE.1 as f32), 1.0);
+    settle(&mut rt);
+    assert_eq!(rt.state.own.tree.direction(), Direction::Right);
 }

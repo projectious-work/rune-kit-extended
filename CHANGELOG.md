@@ -117,6 +117,9 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   Totals and titles of groups are lighter, and a row that could not be loaded says so once.
 - Charts say times and numbers as people read them, have a quiet legend, keep their tools beside the title on a phone,
   and never put a label on top of data.
+- A tree diagram grows downwards where there is little width; `TreeDiagramState::set_directions` sets both directions.
+- Calendars by the hour, bookings, repetitions and printed plans and tables write days, numbers and yes or no as people
+  read them. A format of the application still comes first.
 - `ViewConfig` and `Query` have a new field `condition`; a stored arrangement now has version 2, and version 1 is
   still read.
 - `PlotInput` has the new value `Zoom`, `PlanChange` has `Pauses`, `Deadline` and `Constraint`, `BoardEvent` has
