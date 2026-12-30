@@ -9,6 +9,8 @@ use rune_kit::Kit;
 use super::AssistantMessages;
 #[cfg(feature = "charts-core")]
 use super::ChartMessages;
+#[cfg(feature = "drawings")]
+use super::DrawingMessages;
 #[cfg(feature = "export")]
 use super::ExportMessages;
 #[cfg(feature = "node-editor")]
@@ -179,5 +181,7 @@ pub fn german(kit: Kit) -> Kit {
     let kit = kit.with_ext(PrintMessages::german());
     #[cfg(feature = "node-editor")]
     let kit = kit.with_ext(GraphMessages::german());
+    #[cfg(feature = "drawings")]
+    let kit = kit.with_ext(DrawingMessages::german());
     kit
 }
