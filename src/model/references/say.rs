@@ -1,6 +1,6 @@
 //! How numbers and references read.
 
-use super::{Mention, MentionForm, ReferenceKind, ReferenceTarget, References};
+use super::{Mention, MentionForm, ReferenceKind, ReferenceTarget, References, mentions};
 
 /// The words of a language for numbers and references.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -120,7 +120,43 @@ fn order(number: &str) -> Vec<(usize, &str)> {
         .collect()
 }
 
+/// What stands at the end of a proof.
+pub(crate) const PROOF_END: &str = "\u{a0}□";
+
+/// What stands around the title in the head of a theorem or proof.
+pub(crate) fn head_words(
+    kind: ReferenceKind,
+    number: &str,
+    title: &str,
+    rules: &ReferenceRules,
+) -> (String, &'static str) {
+    let word = rules.words.name(kind, false);
+    if kind != ReferenceKind::Proof {
+        let word = format!("{word}\u{a0}{number}");
+        return if title.is_empty() {
+            (word, ".")
+        } else {
+            (word + " (", ").")
+        };
+    }
+    // A proof whose title is a reference says of what.
+    let whole = mentions(title)
+        .first()
+        .is_some_and(|m| m.range == (0..title.len()));
+    match rules.words.proof_of.split_once("{what}") {
+        Some((before, "")) if whole => (before.to_owned(), "."),
+        _ if title.is_empty() => (word.to_owned(), "."),
+        _ => (format!("{word} ("), ")."),
+    }
+}
+
 impl References {
+    /// A reference as plain words; `None` if something in it has no target.
+    pub(crate) fn words(&self, mention: &Mention, rules: &ReferenceRules) -> Option<String> {
+        let parts = self.say(mention, &rules.words)?;
+        Some(parts.into_iter().map(|part| part.text).collect())
+    }
+
     /// How a reference reads; `None` if something in it has no target.
     ///
     /// Several of one kind stand together in their order, and three or more in a row as a range:

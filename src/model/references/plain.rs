@@ -3,10 +3,9 @@
 use std::ops::Range;
 
 use super::marks::{caption_label, caption_lead, tail_label, theorem_sign};
-use super::{Mention, Numbering, ReferenceKind, ReferenceRules, References, mentions};
-
-/// What stands at the end of a proof.
-pub(crate) const PROOF_END: &str = "\u{a0}□";
+use super::{Numbering, ReferenceKind, ReferenceRules, head_words};
+#[cfg(feature = "print")]
+use super::{References, mentions};
 
 /// What a text is.
 #[derive(Clone, Copy, Debug)]
@@ -27,33 +26,6 @@ pub(crate) struct TextSigns {
     pub(crate) strong: Range<usize>,
     /// What a head stands for.
     pub(crate) head: Option<ReferenceKind>,
-}
-
-/// What stands around the title in the head of a theorem or proof.
-pub(crate) fn head_words(
-    kind: ReferenceKind,
-    number: &str,
-    title: &str,
-    rules: &ReferenceRules,
-) -> (String, &'static str) {
-    let word = rules.words.name(kind, false);
-    if kind != ReferenceKind::Proof {
-        let word = format!("{word}\u{a0}{number}");
-        return if title.is_empty() {
-            (word, ".")
-        } else {
-            (word + " (", ").")
-        };
-    }
-    // A proof whose title is a reference says of what.
-    let whole = mentions(title)
-        .first()
-        .is_some_and(|m| m.range == (0..title.len()));
-    match rules.words.proof_of.split_once("{what}") {
-        Some((before, "")) if whole => (before.to_owned(), "."),
-        _ if title.is_empty() => (word.to_owned(), "."),
-        _ => (format!("{word} ("), ")."),
-    }
 }
 
 /// Counts a text and says what stands in place of its signs.
@@ -129,15 +101,9 @@ pub(crate) fn text_signs(
     out
 }
 
+#[cfg(feature = "print")]
 impl References {
-    /// A reference as plain words; `None` if something in it has no target.
-    pub(crate) fn words(&self, mention: &Mention, rules: &ReferenceRules) -> Option<String> {
-        let parts = self.say(mention, &rules.words)?;
-        Some(parts.into_iter().map(|part| part.text).collect())
-    }
-
     /// A text with the words in place of its signs and references.
-    #[cfg(feature = "print")]
     pub(crate) fn plain(
         &mut self,
         text: &str,

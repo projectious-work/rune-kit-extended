@@ -195,6 +195,7 @@ impl<'a> Numbering<'a> {
     }
 
     /// How many labels there are so far.
+    #[cfg(feature = "document-view")]
     pub(crate) fn targets(&self) -> usize {
         self.references.targets.len()
     }

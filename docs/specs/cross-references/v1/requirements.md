@@ -58,8 +58,8 @@ them. **A statement** is a quote that begins with a sign of `notation.statements
 
 ## Security and data
 
-- **XRF-040** What exceeds a limit of `limits` SHALL stay as it is written. No text within the limits of the views SHALL hold the window for
-  longer than the measure under "Quality".
+- **XRF-040** A label, a list of labels or a `\tag` beyond its limit in `limits` SHALL stay as it is written, and targets after the last one
+  allowed SHALL have a number but no references. Counting SHALL take no longer than the measure under "Quality".
 - **XRF-041** Faults SHALL hold no text of a document but labels. Errors SHALL hold none at all.
 
 **External surfaces and trust boundaries (*STRIDE*):** the text of a document is untrusted input.
