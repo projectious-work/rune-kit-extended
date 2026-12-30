@@ -11,6 +11,7 @@ features="patterns,workbench,data-grid,charts-core,charts-financial,charts-stati
 features="$features,charts-network,planning,document-view,diagrams,embeds,export,stories,serde,theme-projectious,themes"
 features="$features,charts-special,special-inputs,mobile,node-editor,maps,scheduling,exchange,print"
 features="$features,editors,viewers,notices,assistant,operations"
+features="$features,bibliography"
 
 fail() {
   printf 'build-web: %s\n' "$1" >&2

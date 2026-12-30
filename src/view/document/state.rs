@@ -348,7 +348,7 @@ impl DocumentState {
         &self.source
     }
 
-    pub(super) fn shared_source(&self) -> Arc<str> {
+    pub(in crate::view) fn shared_source(&self) -> Arc<str> {
         Arc::clone(&self.source)
     }
 

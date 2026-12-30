@@ -51,6 +51,7 @@ node-editor = ["diagrams", "dep:jiff"]
 maps = ["charts-core", "dep:serde_json"]
 exchange = ["planning", "export", "dep:roxmltree"]
 print = ["export", "patterns", "dep:jiff"]
+bibliography = ["document-view"]
 editors = ["document-view", "dep:rune-markdown", "rune-kit/code-editor"]
 viewers = ["patterns", "dep:jiff", "rune-kit/media-viewer", "rune-kit/zoom-pan"]
 notices = ["patterns", "dep:jiff"]
@@ -127,6 +128,7 @@ required-features = [
     "notices",
     "assistant",
     "operations",
+    "bibliography",
     "stories",
     "theme-projectious",
     "themes",

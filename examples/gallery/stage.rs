@@ -396,6 +396,7 @@ fn whole(state: &Gallery, cx: &mut Cx<Gallery>, k: &Kit, page: Page, room: f32) 
         Page::Budget => super::budget::page(state, k, cx.window_size().0),
         Page::Appointments => super::appointments::page(state, k, room),
         Page::Bookings => super::bookings::page(state, k),
+        Page::Bibliography => super::works::page(state, k),
         Page::JsonTree => super::viewers::json_page(state, k),
         Page::ImageEditing => super::viewers::editor_page(state, k),
         Page::FileManager => super::file_manager::page(state, k),

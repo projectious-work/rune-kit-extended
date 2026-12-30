@@ -7,6 +7,8 @@ use rune_kit::Kit;
 
 #[cfg(feature = "assistant")]
 use super::AssistantMessages;
+#[cfg(feature = "bibliography")]
+use super::BibliographyMessages;
 #[cfg(feature = "charts-core")]
 use super::ChartMessages;
 #[cfg(feature = "export")]
@@ -63,6 +65,8 @@ macro_rules! german_texts {
 
 #[cfg(feature = "assistant")]
 mod assistant;
+#[cfg(feature = "bibliography")]
+mod bibliography;
 #[cfg(feature = "patterns")]
 mod board;
 #[cfg(feature = "charts-core")]
@@ -147,6 +151,8 @@ pub fn german(kit: Kit) -> Kit {
         .with_ext(MobileMessages::german());
     #[cfg(feature = "charts-core")]
     let kit = kit.with_ext(ChartMessages::german());
+    #[cfg(feature = "bibliography")]
+    let kit = kit.with_ext(BibliographyMessages::german());
     #[cfg(feature = "editors")]
     let kit = kit
         .with_ext(CommentMessages::german())

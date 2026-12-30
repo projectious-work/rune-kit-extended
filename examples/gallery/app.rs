@@ -82,6 +82,7 @@ mod viewers;
 mod web;
 mod workbench;
 mod workload;
+mod works;
 
 use rune_kit_extended::view::export::ExportState;
 use std::cell::{Cell, RefCell};
@@ -186,6 +187,7 @@ pub struct Gallery {
     board: board::Sprint,
     talk: conversation::Talk,
     logs: logs::Logs,
+    works: works::Works,
     services: services::Services,
     diary: appointments::Diary,
     rooms: bookings::Rooms,
@@ -282,6 +284,7 @@ impl Gallery {
             board: board::Sprint::new(),
             talk: conversation::Talk::new(),
             logs: logs::Logs::new(),
+            works: works::Works::new(),
             services: services::Services::new(),
             diary: appointments::Diary::new(),
             rooms: bookings::Rooms::new(),

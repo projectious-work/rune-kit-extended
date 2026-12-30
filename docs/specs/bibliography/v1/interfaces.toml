@@ -1,0 +1,46 @@
+# Interface catalog of bibliography (feature v1). All items are additive.
+catalog_version = 1
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v7/interfaces.toml"
+feature = "bibliography"
+
+[model_bibliography]
+works = "Bibliography::read(text, &BibliographyLimits) -> Result<BibliographyReading { bibliography, faults }, ModelError>, new(), add(entry), entries(), get(key), container(entry), field(entry, name), to_bibtex(), bibtex_of(keys)"
+entry = "Entry::new(key, kind).author(person).editor(person).date(text).with(name, text); key(), kind(), authors(), editors(), issued(), field(name)"
+kinds = ["Article", "Book", "Chapter", "Paper", "Collection", "Thesis", "Report", "Online", "Dataset", "Software", "Other"]
+person = "Person::new(given, family), organization(name), written(name); short(), initials()"
+cited = "Cited::read(source, &works, &CitationStyle, &CitationWords) -> Result<Cited, ModelError>: markdown(), unlinked(), places(), references(), missing(), target(anchor), list()"
+style = "CitationStyle: numbers(), author_year(), letters(); the host can set each field"
+words = "CitationWords: the words of labels and lists, such as pp. and In:; default() is English, german() is German"
+
+[notation]
+pandoc = ["[@key]", "[see @key, p. 12; @other]", "[-@key]", "@key", "@key [p. 12]", "@{key}"]
+latex = ["\\cite", "\\citep", "\\parencite", "\\autocite", "\\citet", "\\textcite", "\\citeauthor", "\\citeyear", "\\nocite"]
+latex_form = "\\cite[after]{key}, \\cite[before][after]{key, other}, \\nocite{*}"
+anchor = "#cite-<place>-<reference>, both counted from 0"
+
+[errors]
+refused = "ModelError::LimitExceeded { limit }"
+fault = "BibliographyFault { problem: BibliographyProblem, line, key }"
+problems = ["NoKey", "KeyTwice", "Open", "Separator", "Field", "UnknownWord", "FieldTwice", "TooManyFields", "TooMany"]
+
+[limits]
+file = "BibliographyLimits { bibliography_bytes: 8_388_608, entries: 20_000, fields: 200, field_bytes: 65_536 }, set by the host"
+text = "references 5_000, citations 50_000, citation_bytes 8_388_608; the length of the text by DocumentLimits"
+faults = 1000
+
+[view_bibliography]
+state = "CitedState::new(key): set_text(source, &works, &style, &words, &DocumentLimits), cited(), bibtex(), chosen_key(), show(key, tx) -> bool"
+view = "CitedView::new(state, state_mut).on_event(f).renderers(r).build(&S, &Kit) -> El"
+events = ["Link(LinkTarget)"]
+faults = "FaultList::new(&faults).build(&Kit) -> Option<El>; FaultList::words(fault, &Kit) -> String"
+keys = "<key>/text, <key>/list, <key>/copy, <key>/copy-bibtex, <key>/missing, <key>/more, <key>/work/<n>, <key>/work/<n>/back/<i>, <key>/place/<n>"
+messages = "BibliographyMessages, an extension of the Kit"
+tokens = "DocumentTokens; none of its own"
+works_at_once = 200
+
+[view_stories]
+ids = ["bibliography.cited.numbers", "bibliography.faults.three"]
+
+[gallery]
+page = "bibliography"
+group = "notation"

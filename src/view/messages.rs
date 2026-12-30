@@ -10,6 +10,10 @@ use rune_kit::{Kit, KitExt};
 
 #[cfg(feature = "assistant")]
 mod assistant;
+#[cfg(feature = "bibliography")]
+mod bibliography;
+#[cfg(feature = "bibliography")]
+pub use bibliography::BibliographyMessages;
 #[cfg(feature = "operations")]
 mod operations;
 #[cfg(any(feature = "assistant", feature = "operations"))]

@@ -2,6 +2,8 @@
 //! window or theme.
 
 pub mod base;
+#[cfg(feature = "bibliography")]
+pub mod bibliography;
 #[cfg(feature = "charts-core")]
 pub mod chart;
 #[cfg(feature = "editors")]
