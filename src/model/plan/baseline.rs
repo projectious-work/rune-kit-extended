@@ -12,11 +12,8 @@ use super::Frame;
 
 /// The most tasks a baseline may date.
 pub const MOST_PLANNED: usize = 100_000;
-/// How far below the bar of a task its planned dates lie, the height of their bar and the size of
-/// their diamond.
-const BELOW: f32 = 1.0;
-const THIN: f32 = 3.0;
-const DIAMOND: f32 = 6.0;
+/// How far the planned dates reach beyond the bar of a task above and below.
+const BEYOND: f32 = 3.0;
 
 /// The planned dates of one task. The end is excluded, as that of a [`Task`].
 #[derive(Clone, Debug, PartialEq)]
@@ -125,33 +122,35 @@ pub fn deviation(current: &Scheduled, planned: &Scheduled) -> Option<[i64; 2]> {
     Some([a - c, b - d])
 }
 
-/// The marks of the planned dates, right below the bars of the shown rows: a thin bar, or a small diamond
-/// for a milestone. `rows` holds the position of the task of each row.
+/// The marks of the planned dates, to be drawn behind the bars of the shown rows: a bar
+/// higher than that of the task, or such a diamond for a milestone. `rows` holds the position of the
+/// task of each row.
 pub fn baseline_marks(
     rows: &[usize],
     planned: &[Option<Scheduled>],
     frame: &Frame,
 ) -> Vec<Primitive> {
     let mut out = Vec::new();
+    let high = frame.bar_height + 2.0 * BEYOND;
     for row in frame.rows(rows.len()) {
         let at = rows.get(row).and_then(|&at| planned.get(at));
         let Some(Some(task)) = at else { continue };
         let Some(span) = task.span else { continue };
-        let top = frame.y(row) + (frame.row_height + frame.bar_height) / 2.0 + BELOW;
+        let middle = frame.y(row) + frame.row_height / 2.0;
         let (left, right) = (frame.x(span.start_ms), frame.x(span.end_ms));
-        if right < -DIAMOND || left > frame.width + DIAMOND {
+        if right < -high || left > frame.width + high {
             continue;
         }
         out.push(if task.kind == Kind::Milestone {
             Primitive::Marker {
-                at: [left, top + DIAMOND / 2.0],
-                size: DIAMOND,
+                at: [left, middle],
+                size: high - 2.0,
                 shape: MarkerShape::Diamond,
                 role: PaintRole::Baseline,
             }
         } else {
             Primitive::Rect {
-                rect: [left, top, (right - left).max(2.0), THIN],
+                rect: [left, middle - high / 2.0, (right - left).max(2.0), high],
                 role: PaintRole::Baseline,
             }
         });
