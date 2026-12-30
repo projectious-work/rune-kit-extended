@@ -63,7 +63,7 @@ pub use chess::ChessTokens;
 pub use codes::CodeTokens;
 #[cfg(feature = "drawings")]
 pub(in crate::view) use design::blend;
-#[cfg(any(feature = "drawings", feature = "maps"))]
+#[cfg(feature = "drawings")]
 pub(in crate::view) use design::contrast;
 #[cfg(any(
     feature = "charts-network",

@@ -5,9 +5,9 @@ prevails for them.
 
 ## Data
 
-- **FEY-010** If an identity occurs twice, a line names a point that is not there, a number is not finite, a place
-  is too far away, a particle that comes in or goes out has not exactly one line, or there is more than a limit allows, then the model SHALL refuse
-  the diagram with a code.
+- **FEY-010** If an identity occurs twice, a line names a point that is not there, a number is not finite, a place is
+  too far away, a particle that comes in or goes out has not exactly one line, or there is more than a limit allows, then
+  the model SHALL refuse the diagram with a code.
 - **FEY-011** The model SHALL tell the number of independent loops.
 
 ## Places

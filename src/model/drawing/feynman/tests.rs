@@ -294,7 +294,10 @@ fn fey025_every_line_runs_from_point_to_point() {
                     (points[points.len() - 1], way[way.len() - 1]),
                 ] {
                     let off = (own[0] - end[0]).hypot(own[1] - end[1]);
-                    assert!(off < 2.0, "{particle:?} {bend}: {off}");
+                    // The two waves of a graviton run at both sides of its line.
+                    let twin = particle == Particle::Graviton;
+                    let most = if twin { 3.0 } else { 2.0 };
+                    assert!(off < most, "{particle:?} {bend}: {off}");
                 }
             }
             assert!(count > 0, "{particle:?}");

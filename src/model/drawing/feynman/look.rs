@@ -302,7 +302,7 @@ fn outside(d: &FeynmanDiagram, n: usize, at: &[At]) -> (At, Anchor) {
     });
     let line = line.map(|l| d.ends[l]);
     if let (true, Some([a, b])) = (given, line) {
-        let other = at[if *a == n { *b } else { *a }];
+        let other = at[if a == n { b } else { a }];
         let [dx, dy] = [at[n][0] - other[0], at[n][1] - other[1]];
         let share = more / dx.hypot(dy).max(1.0);
         let point = [at[n][0] + dx * share, at[n][1] + dy * share];
