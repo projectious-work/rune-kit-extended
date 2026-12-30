@@ -127,6 +127,11 @@ fn foot(note: &Note, wide: f32, live: Option<&NoteState>, face: &Face<'_>) -> f3
     high
 }
 
+/// The lines of a hidden note, as shares of its width.
+const VEILED: [f32; 3] = [0.8, 0.65, 0.5];
+/// How much of the color of the letters they have.
+const VEIL: f32 = 0.25;
+
 /// The size that a note needs so that its text can be read, where it has less.
 fn grown(note: &Note, [w, h]: [f32; 2], kit: &Kit) -> Option<[f32; 2]> {
     let face = Face::new(kit, Look::default(), None);
@@ -181,6 +186,37 @@ struct Drawing<'a, S> {
     face: Face<'a>,
     messages: CanvasNoteMessages,
     act: Act<S, Note>,
+}
+
+/// The paper of a note with gray lines instead of what it says. They tell nothing about its length.
+pub(in crate::view) fn veiled(object: &Note, setting: &Setting<'_>) -> El {
+    let paper = setting.look.fill.unwrap_or(CanvasColor::Named(Hue::Yellow));
+    let face = Face::new(setting.kit, setting.look, Some(paper));
+    let [w, h] = setting.size;
+    let [left, _] = inset(object.paper, [w, h], &face);
+    let wide = (w - 2.0 * left).max(1.0);
+    let high = face.layout.space.group;
+    let corners = match object.paper {
+        Paper::Round => w.min(h) / 2.0,
+        _ => face.layout.shape.small,
+    };
+    let round = high / 2.0;
+    let lines = VEILED.map(|share| {
+        el().size(wide * share, high)
+            .radius(round)
+            .fill(face.area.mix(face.ink, VEIL))
+    });
+    let sheet = col()
+        .size(w, h)
+        .items_center()
+        .justify_center()
+        .gap(high)
+        .radius(corners)
+        .fill(face.area)
+        .clip_soft(0.0)
+        .children(lines);
+    let shadow = &setting.kit.ext::<Design>().level[1].shadow;
+    setting.kit.elevate(sheet, shadow)
 }
 
 /// The object at its own size. Only what is `live` in the setting takes input.

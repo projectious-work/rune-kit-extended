@@ -21,14 +21,17 @@ mod paint;
 mod panel;
 mod poker;
 mod remarks;
+mod session;
 mod slides;
 mod state;
 #[cfg(feature = "stories")]
 mod story;
 #[cfg(test)]
 mod tests;
+mod timer;
 mod tool;
 mod view;
+mod votes;
 mod writing;
 
 pub use command::{CanvasCommand, Reorder};

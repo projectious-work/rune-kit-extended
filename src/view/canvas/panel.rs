@@ -27,7 +27,7 @@ use crate::model::canvas::{
 };
 use crate::view::messages::{
     CanvasCreateMessages, CanvasLibraryMessages, CanvasLookMessages, CanvasPokerMessages,
-    CanvasRecordsMessages, CanvasSlidesMessages, CommentMessages, fill,
+    CanvasRecordsMessages, CanvasSlidesMessages, CanvasVoteMessages, CommentMessages, fill,
 };
 use crate::view::patterns::StatePanel;
 use crate::view::tokens::{Design, measures, text_roles};
@@ -52,6 +52,8 @@ pub enum CanvasPanel {
     Library,
     /// The conversations about places of the drawing.
     Remarks,
+    /// The timer, votings and hidden writing.
+    Session,
     /// The look of what is chosen, or of what is drawn next.
     Look,
     /// Planning poker for what is chosen.
@@ -312,7 +314,10 @@ pub(super) fn presentation<S: 'static>(
         format!("{}/show", link.key),
         deck,
         deck.slides(&state.canvas),
-        state.panels.overview.way(&state.canvas, deck),
+        state
+            .panels
+            .overview
+            .way(&state.readable(&link.messages.hidden_note), deck),
         move |s: &mut S| &mut reach(s).panels.slides,
         draw_part(link, slot, true, kit),
     )
@@ -365,6 +370,7 @@ pub(super) fn beside<S: 'static>(
         .min_w(0.0)
         .min_h(0.0)
         .self_stretch()
+        .children(super::session::strip(link, state, kit))
         .child(drawing)
         .children(map)
         .children(poker::invitation(link, state, kit));
@@ -415,6 +421,7 @@ fn framed<S: 'static>(
         CanvasPanel::Slides => slides.slides.clone(),
         CanvasPanel::Library => kit.ext::<CanvasLibraryMessages>().title.clone(),
         CanvasPanel::Remarks => kit.ext::<CommentMessages>().title.clone(),
+        CanvasPanel::Session => kit.ext::<CanvasVoteMessages>().session.clone(),
         CanvasPanel::Look => kit.ext::<CanvasLookMessages>().look.clone(),
         CanvasPanel::Poker => kit.ext::<CanvasPokerMessages>().title.clone(),
     };
@@ -430,6 +437,7 @@ fn framed<S: 'static>(
         CanvasPanel::Slides => slide_list(link, s, slot, kit),
         CanvasPanel::Library => library(link, s, width - 2.0 * padding, kit),
         CanvasPanel::Remarks => remarks::list(link, s, kit),
+        CanvasPanel::Session => super::session::panel(link, state, kit),
         CanvasPanel::Look => look(link, state, kit),
         CanvasPanel::Poker => poker::panel(link, s, width - 2.0 * padding, kit),
     };
@@ -442,6 +450,7 @@ fn framed<S: 'static>(
         CanvasPanel::Slides => "slides",
         CanvasPanel::Library => "library",
         CanvasPanel::Remarks => "remarks",
+        CanvasPanel::Session => "session",
         CanvasPanel::Look => "look",
         CanvasPanel::Poker => "poker",
     };
@@ -607,7 +616,8 @@ fn contents<S: 'static>(link: &Link<S>, state: &CanvasState, kit: &Kit) -> El {
 /// The places where the text was found, as buttons that go there.
 fn found<S: 'static>(link: &Link<S>, state: &CanvasState, kit: &Kit) -> El {
     let layout = measures(kit);
-    let found = find(&state.canvas, &state.panels.query.text);
+    let readable = state.readable(&link.messages.hidden_note);
+    let found = find(&readable, &state.panels.query.text);
     if found.is_empty() {
         return StatePanel::empty(format!("{}/found", link.key))
             .title(link.messages.nothing_found.clone())
@@ -672,7 +682,8 @@ impl<S: 'static> Link<S> {
         let query = &state.panels.query.text;
         match event.key {
             Key::Enter => {
-                let Some(first) = find(&state.canvas, query).into_iter().next() else {
+                let readable = state.readable(&self.messages.hidden_note);
+                let Some(first) = find(&readable, query).into_iter().next() else {
                     return false;
                 };
                 self.go_to(s, &first.id, tx);
@@ -689,9 +700,10 @@ impl<S: 'static> Link<S> {
 
 fn stops<S: 'static>(link: &Link<S>, state: &CanvasState, kit: &Kit) -> El {
     let goes = link.clone();
+    let readable = state.readable(&link.messages.hidden_note);
     ContentsList::new(
         format!("{}/contents", link.key),
-        state.panels.overview.way(&state.canvas, &state.canvas.deck),
+        state.panels.overview.way(&readable, &state.canvas.deck),
         state.chosen.last(),
         move |s: &mut S, stop, tx| goes.act(s, tx, |state| state.go(stop)),
     )

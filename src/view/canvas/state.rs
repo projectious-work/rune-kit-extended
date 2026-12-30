@@ -14,6 +14,7 @@ use super::object::ObjectState;
 use super::paint::Kept;
 use super::panel::Panels;
 use super::remarks::Talk;
+use super::session::Meeting;
 use super::tool::CanvasTool;
 use super::writing::Writing;
 use crate::model::base::{Id, ModelError, People};
@@ -136,6 +137,7 @@ pub struct CanvasState {
     pub(super) now: Option<Instant>,
     pub(super) talk: Talk,
     pub(super) poker: Poker,
+    pub(super) meeting: Meeting,
 }
 
 impl CanvasState {
@@ -155,7 +157,8 @@ impl CanvasState {
         self.now
     }
 
-    /// Says what time it is. The library has no clock; the host calls it as often as it likes.
+    /// Says what time it is. The library has no clock: a host that offers a timer calls this each second
+    /// while one runs, with a time that is the same for all people.
     pub fn set_now(&mut self, now: Instant) {
         self.now = Some(now);
     }
@@ -163,7 +166,8 @@ impl CanvasState {
     /// Goes into an object, whose parts then take input.
     pub(super) fn enter(&mut self, id: &Id) -> bool {
         let there = self.canvas.get(id);
-        let enters = there.is_some_and(|e| !e.locked && matches!(e.form, Form::Object(_)));
+        let enters =
+            there.is_some_and(|e| !e.locked && matches!(e.form, Form::Object(_)) && !self.hides(e));
         if enters {
             self.stop();
             self.chosen = vec![id.clone()];
@@ -240,6 +244,7 @@ impl CanvasState {
             panels: std::mem::take(&mut self.panels),
             people: std::mem::take(&mut self.people),
             now: self.now,
+            meeting: std::mem::take(&mut self.meeting),
             ..CanvasState::new(canvas)
         };
     }
@@ -274,6 +279,7 @@ impl CanvasState {
         }
         self.house(&before);
         self.talk_on(&before);
+        self.claim(&before);
         self.undo.push(before);
         if self.undo.len() > STEPS {
             self.undo.remove(0);

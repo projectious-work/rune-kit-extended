@@ -214,6 +214,7 @@ fn of_letter(letter: char, command: bool, shift: bool, alt: bool) -> Option<Canv
         ('m', false, false, false) => C::Map,
         ('c', false, false, false) => C::Comment,
         ('c', false, true, false) => C::ShowComments,
+        ('t', false, true, _) => C::Panel(CanvasPanel::Session),
         ('q', false, false, false) => C::KeepTool,
         (letter, false, false, false) => C::Take(CanvasTool::of_key(letter)?),
         _ => return None,
@@ -242,6 +243,7 @@ impl CanvasCommand {
                         | CanvasPanel::Slides
                         | CanvasPanel::Remarks
                         | CanvasPanel::Poker
+                        | CanvasPanel::Session
                 )
                 | CanvasCommand::Comment
                 | CanvasCommand::ShowComments
@@ -256,6 +258,7 @@ impl CanvasState {
         use CanvasCommand as C;
         let count = self.chosen.len();
         let free = !self.picked().iter().any(|e| e.locked);
+        let known = !self.picked().iter().any(|e| self.hides(e));
         if self.reads && !command.looks() {
             return false;
         }
@@ -270,17 +273,17 @@ impl CanvasState {
             C::SpreadAcross | C::SpreadDown => count > 2 && free,
             C::Turn(to) => {
                 let other = |kind: Option<Kind>| kind.is_some_and(|kind| kind != to);
-                free && self.picked().iter().any(|e| other(Kind::of(e)))
+                free && known && self.picked().iter().any(|e| other(Kind::of(e)))
             }
             C::Arrange(_) | C::Sort(_) => count > 1 && free,
             C::FrameAround => count > 0 && self.frames_around(),
-            C::ToTable => free && self.holds(|object| matches!(object, Object::Note(_))),
+            C::ToTable => free && known && self.holds(|object| matches!(object, Object::Note(_))),
             C::ToNotes => {
                 count == 1 && free && self.holds(|object| matches!(object, Object::Table(_)))
             }
             C::Ungroup => free && self.picked().iter().any(|e| !e.groups.is_empty()),
-            C::Write | C::Grow(_) => count == 1 && free,
-            C::Follow(_) => count == 1,
+            C::Write | C::Grow(_) => count == 1 && free && known,
+            C::Follow(_) => count == 1 && known,
             C::UnlockAll => self.canvas.elements().any(|e| e.locked),
             C::ChooseAll | C::Next | C::Previous => !self.canvas.is_empty(),
             _ => true,
@@ -363,7 +366,11 @@ impl CanvasState {
                 self.chosen.clear();
             }
             C::Duplicate => {
-                self.chosen = duplicate(canvas, &ids, [BESIDE; 2]);
+                let ids = self.readable_ids(&ids);
+                if ids.is_empty() {
+                    return false;
+                }
+                self.chosen = duplicate(&mut self.canvas, &ids, [BESIDE; 2]);
             }
             C::Group => {
                 group(canvas, &ids);
@@ -583,7 +590,8 @@ impl CanvasState {
 
     /// What is chosen, as a drawing of its own to copy.
     pub fn copied(&self) -> Option<Canvas> {
-        let copy = copy_out(&self.canvas, &self.chosen);
+        let ids = self.readable_ids(&self.chosen);
+        let copy = copy_out(&self.canvas, &ids);
         (!copy.is_empty()).then_some(copy)
     }
 

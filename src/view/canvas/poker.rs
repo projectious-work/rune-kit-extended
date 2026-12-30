@@ -93,7 +93,7 @@ impl CanvasState {
         change: &PokerChange,
         from: &Id,
     ) -> Result<Option<PokerChange>, ModelError> {
-        let me = self.player();
+        let me = self.me();
         self.poker.apply(change, from, &me)
     }
 
@@ -107,19 +107,13 @@ impl CanvasState {
         &mut self,
         whole: &PokerChange,
     ) -> Result<Option<PokerChange>, ModelError> {
-        let me = self.player();
+        let me = self.me();
         self.poker.catch_up(whole, &me)
-    }
-
-    /// The user, also one who works alone.
-    fn player(&self) -> Id {
-        let me = self.people.me().cloned();
-        me.unwrap_or_else(|| Id::new("me"))
     }
 
     /// What is chosen on the canvas, if it can be estimated: an element with a text, or an entry of the
     /// list that the user is in.
-    fn chosen_subject(&self) -> Option<PokerSubject> {
+    pub(super) fn chosen_subject(&self) -> Option<PokerSubject> {
         let picked = self.picked();
         let [only] = picked.as_slice() else {
             return None;
@@ -131,6 +125,9 @@ impl CanvasState {
             let at = inside.then(|| self.inner.records.chosen()).flatten()?;
             let title = list.name_of(list.record(at)?);
             return Some(PokerSubject::new(title).at(only.id.clone(), Some(at.clone())));
+        }
+        if self.hides(only) {
+            return None;
         }
         let title = title_of(only).filter(|title| !title.trim().is_empty())?;
         Some(PokerSubject::new(title).at(only.id.clone(), None))
@@ -201,7 +198,7 @@ impl<S: 'static> Link<S> {
         f: impl FnOnce(&mut Poker, &Id) -> C,
     ) -> bool {
         let state = (self.get_mut)(s);
-        let me = state.player();
+        let me = state.me();
         let mut did = false;
         for change in f(&mut state.poker, &me) {
             did = true;
@@ -294,7 +291,7 @@ pub(super) fn panel<S: 'static>(link: &Link<S>, s: &S, width: f32, kit: &Kit) ->
 /// Asks the user to a round of somebody else over the drawing, while the panel is closed.
 pub(super) fn invitation<S: 'static>(link: &Link<S>, state: &CanvasState, kit: &Kit) -> Option<El> {
     let round = state.poker.round()?;
-    let me = state.player();
+    let me = state.me();
     let asks = round.id().by != me && !round.is_revealed() && !round.has_chosen(&me);
     let declined = state.panels.poker.declined.as_ref() == Some(round.id());
     if !asks || declined || state.panel_is_open(CanvasPanel::Poker) {

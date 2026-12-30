@@ -529,3 +529,35 @@ fn cnv075_a_shape_of_the_list_grows_with_its_label() {
         );
     }
 }
+
+#[test]
+fn cnv355_a_hidden_note_tells_its_text_nowhere() {
+    use crate::model::canvas::{Note, SessionChange};
+    let ann = Id::new("ann");
+    let mut state = CanvasState::new(Canvas::default());
+    let mut session = crate::model::canvas::Session::default();
+    let drawn = SessionChange::Veil(session.veil.draw(&ann, []).unwrap());
+    assert!(session.apply(&drawn, &ann) && state.apply_session(&drawn, &ann));
+    let wrote = SessionChange::Veil(session.veil.write([Id::new("n")]).unwrap());
+    assert!(state.apply_session(&wrote, &ann));
+    let form = Form::Object(Box::new(Object::Note(Note::new("Secret"))));
+    let note = Element::new(Id::new("n"), form, [0.0, 0.0, 100.0, 100.0]);
+    state.edit(|canvas| canvas.add(note).unwrap());
+    state.choose([Id::new("n")]);
+    for command in [
+        CanvasCommand::Turn(crate::model::canvas::Kind::Text),
+        CanvasCommand::ToTable,
+        CanvasCommand::Write,
+    ] {
+        assert!(!state.can(command), "{command:?}");
+    }
+    assert!(state.copied().is_none());
+    assert!(state.chosen_subject().is_none());
+    let read = state.readable("Hidden");
+    assert!(crate::model::canvas::find(&read, "secret").is_empty());
+    assert!(state.hides(state.canvas().get(&Id::new("n")).unwrap()));
+    // Who wrote it reads it, and everyone after it was shown.
+    let lifted = SessionChange::Veil(session.veil.lift(&ann).unwrap());
+    assert!(state.apply_session(&lifted, &ann));
+    assert!(state.can(CanvasCommand::ToTable) && state.chosen_subject().is_some());
+}

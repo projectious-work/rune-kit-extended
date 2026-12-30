@@ -86,6 +86,9 @@ pub use canvas_table::CanvasTableMessages;
 mod canvas_poker;
 #[cfg(feature = "canvas")]
 pub use canvas_poker::CanvasPokerMessages;
+mod canvas_votes;
+#[cfg(feature = "canvas")]
+pub use canvas_votes::CanvasVoteMessages;
 #[cfg(feature = "canvas")]
 mod canvas_create;
 #[cfg(feature = "canvas")]

@@ -138,8 +138,11 @@ impl Colors {
     }
 }
 
-/// What an element is called.
-pub(super) fn named(element: &Element, messages: &CanvasMessages) -> String {
+/// What an element is, and its text if it has one.
+pub(super) fn kind_and_text<'a>(
+    element: &Element,
+    messages: &'a CanvasMessages,
+) -> (&'a String, Option<String>) {
     let (kind, own) = match &element.form {
         Form::Rectangle => (&messages.rectangle, None),
         Form::Diamond => (&messages.diamond, None),
@@ -167,7 +170,15 @@ pub(super) fn named(element: &Element, messages: &CanvasMessages) -> String {
             Object::Slot(slot) => (&messages.slot, Some(slot.name.clone())),
         },
     };
-    let own = own.or_else(|| element.words().map(|words| words.text.clone()));
+    (
+        kind,
+        own.or_else(|| element.words().map(|words| words.text.clone())),
+    )
+}
+
+/// What an element is called.
+pub(super) fn named(element: &Element, messages: &CanvasMessages) -> String {
+    let (kind, own) = kind_and_text(element, messages);
     match own.filter(|own| !own.trim().is_empty()) {
         Some(own) => fill(&messages.named, &[("kind", kind), ("text", &own)]),
         None => kind.clone(),
@@ -205,8 +216,10 @@ impl<S: 'static> Painter<'_, S> {
 
     /// What assistive technology says of an element.
     fn told(&self, element: &Element) -> String {
-        let mut words = vec![named(element, self.messages)];
-        if let Form::Object(object) = &element.form {
+        let mut words = vec![self.state.called(element, self.messages)];
+        if !self.state.hides(element)
+            && let Form::Object(object) = &element.form
+        {
             words.extend(object::told(object, self.kit));
         }
         words.join(", ")
@@ -378,7 +391,10 @@ impl<S: 'static> Painter<'_, S> {
             zoom: self.camera.scale,
             view: self.state.view.get(),
         });
-        let own = object::view(object, &setting, &self.link).or_else(|| match object {
+        let hidden = self.state.hides(element);
+        let own = hidden.then(|| object::veiled(object, &setting)).flatten();
+        let own = own.or_else(|| object::view(object, &setting, &self.link));
+        let own = own.or_else(|| match object {
             Object::Slot(slot) => {
                 let build = self.slot?;
                 Some(build(self.host, slot, size, self.kit))

@@ -37,11 +37,11 @@ use rune_kit_extended::view::messages::{
     AlgorithmMessages, AssistantMessages, BibliographyMessages, BiologyMessages,
     CanvasCreateMessages, CanvasLibraryMessages, CanvasLookMessages, CanvasMessages,
     CanvasMindMessages, CanvasNoteMessages, CanvasPokerMessages, CanvasRecordsMessages,
-    CanvasRemarkMessages, CanvasSlidesMessages, CanvasTableMessages, ChartMessages,
-    ChemistryMessages, ChessMessages, ChordMessages, CommentMessages, DateStyle, DrawingMessages,
-    EditorMessages, ExportMessages, FileManagerMessages, GanttDetailMessages, GraphMessages,
-    GridTexts, InputMessages, Locale, MapMessages, MathInputMessages, MathMessages, Messages,
-    MobileMessages, NoticeMessages, OperationsMessages, PortfolioMessages, PrintMessages,
+    CanvasRemarkMessages, CanvasSlidesMessages, CanvasTableMessages, CanvasVoteMessages,
+    ChartMessages, ChemistryMessages, ChessMessages, ChordMessages, CommentMessages, DateStyle,
+    DrawingMessages, EditorMessages, ExportMessages, FileManagerMessages, GanttDetailMessages,
+    GraphMessages, GridTexts, InputMessages, Locale, MapMessages, MathInputMessages, MathMessages,
+    Messages, MobileMessages, NoticeMessages, OperationsMessages, PortfolioMessages, PrintMessages,
     ReferenceMessages, ScheduleMessages, SpecialMessages, SwimlaneMessages, TourMessages,
     ViewerMessages, WorkbenchMessages, german, german_label,
 };
@@ -108,6 +108,7 @@ fn tables() -> Vec<Table> {
         SwimlaneMessages
         MobileMessages
         CanvasTableMessages
+        CanvasVoteMessages
         ChartMessages
         ChessMessages
         ChordMessages

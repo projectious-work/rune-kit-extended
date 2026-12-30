@@ -91,5 +91,6 @@ german_texts! {
         paste_mind: "Als Mindmap einfügen",
         no_lines: "Es gibt keinen Text zum Einfügen oder zu viel davon.",
         full: "Die Zeichnung hat keinen Platz für weitere Elemente.",
+        hidden_note: "Verdeckte Notiz",
     }
 }

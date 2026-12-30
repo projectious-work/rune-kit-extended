@@ -142,6 +142,8 @@ pub struct CanvasMessages {
     pub follow: String,
     /// Said when the drawing has no room for more.
     pub full: String,
+    /// Stands for a note that the user must not read yet.
+    pub hidden_note: String,
     /// Said when something pasted from elsewhere was simplified.
     pub simplified: String,
     /// The search on the canvas.
@@ -272,6 +274,7 @@ impl Default for CanvasMessages {
             paste_mind: "Paste as mind map".into(),
             no_lines: "There is no text to paste, or too much of it.".into(),
             full: "The drawing has no room for more elements.".into(),
+            hidden_note: "Hidden note".into(),
         }
     }
 }

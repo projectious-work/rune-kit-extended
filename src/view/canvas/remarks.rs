@@ -10,7 +10,6 @@ use rune_kit::Kit;
 
 pub(super) use marks::marks;
 
-use super::paint::named;
 use super::panel::CanvasPanel;
 use super::state::CanvasState;
 use super::tool::CanvasTool;
@@ -233,7 +232,7 @@ impl CanvasState {
                 None => words.own.ground.clone(),
                 Some((id, _)) => elements.get(id).map_or_else(
                     || words.own.gone.clone(),
-                    |element| named(element, &words.canvas),
+                    |element| self.called(element, &words.canvas),
                 ),
             },
             lost: false,
@@ -302,7 +301,7 @@ impl CanvasState {
         let element = spot.on.as_ref().and_then(|(id, _)| self.canvas.get(id));
         let about = element.map_or_else(
             || messages.own.ground.clone(),
-            |element| named(element, &messages.canvas),
+            |element| self.called(element, &messages.canvas),
         );
         let seeks = spot.at;
         if !self.panel_is_open(CanvasPanel::Remarks) {
