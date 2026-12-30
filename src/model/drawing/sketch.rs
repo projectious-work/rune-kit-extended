@@ -25,6 +25,13 @@ pub enum Tone {
     Ground,
     /// One of the colors of the series, counted from 0 and again from the start after the last.
     Series(usize),
+    /// A color between one of the series and [`Tone::Ink`], for a passage from one to the other.
+    Toward {
+        /// The color of the series, as in [`Tone::Series`].
+        series: usize,
+        /// How much of the ink, in percent; 100 at most.
+        ink: u8,
+    },
     /// Something good.
     Good,
     /// Something to look at.
