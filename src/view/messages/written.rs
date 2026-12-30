@@ -41,7 +41,19 @@ impl Written {
     /// A number that was written with `.` and without groups, as this locale writes it. Signs, units
     /// and exponents around the digits stay; a text without digits comes back as it is.
     /// Give it the number alone: only the first digits of a sentence get groups.
+    ///
+    /// A whole number of four digits can be a year and stays as it is; see [`Written::amount`].
     pub(crate) fn number(&self, plain: &str) -> String {
+        self.grouped(plain, GROUPED)
+    }
+
+    /// As [`Written::number`], for what is surely no year: sums, counts and the values of an axis.
+    /// So 4,374 and 21,118 stand below each other in the same way.
+    pub(crate) fn amount(&self, plain: &str) -> String {
+        self.grouped(plain, 4)
+    }
+
+    fn grouped(&self, plain: &str, from: usize) -> String {
         let Some(start) = plain.find(|c: char| c.is_ascii_digit()) else {
             return plain.to_owned();
         };
@@ -50,11 +62,15 @@ impl Written {
             .find(|c: char| !c.is_ascii_digit())
             .unwrap_or(rest.len());
         let (whole, rest) = rest.split_at(end);
+        let places = rest.strip_prefix('.');
+        let places = places.filter(|p| p.starts_with(|c: char| c.is_ascii_digit()));
+        // A year has no decimal places.
+        let from = if places.is_some() { 4 } else { from };
         let mut out = String::with_capacity(plain.len() + whole.len() / 3);
         out.push_str(before);
         for (at, digit) in whole.chars().enumerate() {
             let left = whole.len() - at;
-            if whole.len() >= GROUPED
+            if whole.len() >= from
                 && at > 0
                 && left.is_multiple_of(3)
                 && let Some(sign) = self.group
@@ -63,12 +79,11 @@ impl Written {
             }
             out.push(digit);
         }
-        match rest.strip_prefix('.') {
-            Some(places) if places.starts_with(|c: char| c.is_ascii_digit()) => {
-                out.push(self.decimal);
-                out.push_str(places);
-            }
-            _ => out.push_str(rest),
+        if let Some(places) = places {
+            out.push(self.decimal);
+            out.push_str(places);
+        } else {
+            out.push_str(rest);
         }
         out
     }
@@ -115,6 +130,7 @@ mod tests {
             ("2026", "2026"),
             ("13777", "13,777"),
             ("-1234567.891", "-1,234,567.891"),
+            ("5569.91", "5,569.91"),
             ("345138 €", "345,138 €"),
             ("0.12345", "0.12345"),
             ("1e21", "1e21"),
@@ -123,7 +139,10 @@ mod tests {
         ] {
             assert_eq!(en.number(plain), want);
         }
+        assert_eq!(en.amount("4374"), "4,374");
+        assert_eq!(en.amount("999"), "999");
         let de = Written::of(&german(Kit::neutral(false)));
+        assert_eq!(de.amount("4374 h"), "4.374 h");
         assert_eq!(de.number("-50019322.08"), "-50.019.322,08");
     }
 
