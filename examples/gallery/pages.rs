@@ -117,6 +117,8 @@ pub enum Page {
     Phylogeny,
     /// A family over generations.
     Pedigree,
+    /// Chess diagrams and games.
+    Chess,
     /// Panels in tabs that the user arranges.
     Docking,
     Ribbon,
@@ -395,6 +397,7 @@ const GROUPS: [Group; 9] = [
             Page::Phylogeny,
             Page::Pedigree,
         ],
+        pages: &[Page::Formulas, Page::Chess],
     },
 ];
 
@@ -467,6 +470,7 @@ impl Page {
             Page::Membrane => about("membrane", "Membrane protein", &signs::MEMBRANE, "The chain of a protein through a membrane, and each helix from above."),
             Page::Phylogeny => about("phylogeny", "Phylogeny", &signs::DESCENT, "Who descends from whom, and how long ago."),
             Page::Pedigree => about("pedigree", "Pedigree", &signs::FAMILY, "A family over generations and who has a condition."),
+            Page::Chess => about("chess", "Chess", &signs::PAWN, "A game to read move by move, a board to play on, and diagrams as books print them."),
             Page::Pivot => about("pivot", "Pivot table", &signs::PIVOT, "5,000 orders totalled by the fields that you put on rows and columns."),
             Page::Phones => about("phone-layouts", "Phone layouts", &super::phones::PHONE, "An application, a table, a dashboard and a toolbar as wide as a phone."),
             Page::TaskList => about("task-list", "Task list", &signs::TASKS, "Tasks below their phases, with saved views and actions on many tasks."),
@@ -603,6 +607,7 @@ impl Page {
             Page::Membrane => "The light-driven pump of an archaeon, whose helices turn into wheels.",
             Page::Phylogeny => "The primates, angular or round, with branches that close, and a tree with thousands of tips.",
             Page::Pedigree => "Four generations with twins, carriers and related parents.",
+            Page::Chess => "Diagrams and moves as LaTeX sets them, and a board that knows the rules, reads and writes PGN and FEN.",
             Page::JsonTree => "A tree of JSON that keeps every number as it was written and draws only the rows in view.",
             Page::Images => "A carousel that takes touch and keys, and a line between two pictures.",
             Page::ImageEditing => "Turning, cutting and marking a picture; what is covered is gone in the new one.",

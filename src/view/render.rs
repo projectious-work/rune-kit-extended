@@ -12,6 +12,8 @@
 mod arrows;
 #[cfg(feature = "charts-core")]
 mod chart;
+#[cfg(feature = "chess")]
+mod chess;
 #[cfg(feature = "scheduling")]
 mod drag_scroll;
 #[cfg(feature = "node-editor")]
@@ -82,6 +84,8 @@ pub(crate) use chart::measure_in;
 pub(crate) use chart::measure_name;
 #[cfg(feature = "charts-core")]
 pub(crate) use chart::{measure, shortened, sparkline_canvas, swatch};
+#[cfg(feature = "chess")]
+pub(crate) use chess::{ChessInk, ChessTouch, chess_drawing, chess_input};
 #[cfg(feature = "scheduling")]
 pub(crate) use drag_scroll::scroll_at_edges;
 #[cfg(feature = "node-editor")]

@@ -49,6 +49,7 @@ special-inputs = ["patterns", "dep:jiff"]
 mobile = ["patterns", "rune-kit/extra-widgets", "rune-kit/swipe-row", "rune-kit/wheel-picker"]
 node-editor = ["diagrams", "dep:jiff"]
 maps = ["charts-core", "dep:serde_json"]
+chess = ["patterns"]
 exchange = ["planning", "export", "dep:roxmltree"]
 print = ["export", "patterns", "dep:jiff"]
 editors = ["document-view", "dep:rune-markdown", "rune-kit/code-editor"]
@@ -127,6 +128,7 @@ required-features = [
     "mobile",
     "node-editor",
     "maps",
+    "chess",
     "exchange",
     "print",
     "editors",

@@ -18,6 +18,7 @@ mod browser;
 mod budget;
 pub mod catalog;
 mod charts;
+mod chess;
 mod compare;
 mod conversation;
 mod data;
@@ -202,6 +203,7 @@ pub struct Gallery {
     special: Option<Box<special::Special>>,
     maps: Option<maps::Maps>,
     formulas: formulas::Formulas,
+    chess: Option<chess::Chess>,
     compare: Option<Box<compare::Compare>>,
     trends: Option<Box<trends::Trends>>,
     inputs: inputs::Inputs,
@@ -299,6 +301,7 @@ impl Gallery {
             special: special::Special::new().map(Box::new),
             maps: maps::Maps::new(),
             formulas: formulas::Formulas::new(),
+            chess: chess::Chess::new(),
             compare: compare::Compare::new().map(Box::new),
             trends: trends::Trends::new().map(Box::new),
             inputs: inputs::Inputs::new(),

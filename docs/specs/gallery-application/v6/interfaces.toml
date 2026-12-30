@@ -444,6 +444,11 @@ title = "Pedigree"
 group = "notation"
 shows = ["F-134"]
 [[page]]
+id = "chess"
+title = "Chess"
+group = "notation"
+shows = ["F-132"]
+[[page]]
 id = "overview"
 title = "Build and computer"
 group = "internals"
@@ -697,6 +702,9 @@ sentence = "The primates, angular or round, with branches that close, and a tree
 [[adds]]
 page = "pedigree"
 sentence = "Four generations with twins, carriers and related parents."
+[[adds]]
+page = "chess"
+sentence = "Diagrams and moves as LaTeX sets them, and a board that knows the rules, reads and writes PGN and FEN."
 
 # --- Pages of Rune's standard components, below the part "Rune" and in this order (GAL-067). They are the standard pages of
 # the kitchen sink of rune-theme-projectious. The examples are identities of Rune's own gallery at the pinned revision; those
@@ -1215,6 +1223,24 @@ id = "own-formula"
 title = "Your own"
 shows = "a formula from a field, with its words"
 does = "write a formula; the page says what is wrong, and the formula goes into a file"
+[[sample]]
+page = "chess"
+id = "game"
+title = "A game with comments"
+shows = "a game of 1858 with comments of this project, two side lines, arrows and colored squares"
+does = "go through the moves by press, buttons and keys, turn the board, copy position and game, export; the page says what was reported"
+[[sample]]
+page = "chess"
+id = "board"
+title = "Play on"
+shows = "the start of a game"
+does = "move the pieces of both sides, go back and play side lines, make one the game, remove, undo"
+[[sample]]
+page = "chess"
+id = "diagrams"
+title = "Diagrams"
+shows = "a position with marks, a problem as in a printed book, a position seen by Black, and a corner of the board"
+does = "nothing; diagrams are for reading"
 [[sample]]
 page = "export"
 id = "export-chart"

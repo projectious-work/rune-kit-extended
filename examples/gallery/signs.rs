@@ -186,6 +186,9 @@ signs! {
     /// A bell.
     BELL "bell"
         "M4 11V7.5A4 4 0 0 1 12 7.5V11L13 12.5H3L4 11M6.7 14H9.3"
+    /// A pawn of chess.
+    PAWN "pawn"
+        "M8 7A2.4 2.4 0 1 0 8 2.2A2.4 2.4 0 1 0 8 7ZM5.5 7H10.5M6.8 7C6.8 9 6 10.4 4.8 11.4H11.2C10 10.4 9.2 9 9.2 7M3.8 11.4H12.2V13.8H3.8Z"
     /// A flag.
     FLAG "flag"
         "M4 14V2.5M4 3H12L10 6L12 9H4"
