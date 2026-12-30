@@ -24,6 +24,7 @@ const PAGES: [(&str, &str); 7] = [
     ("circuits", "circuits"),
     ("geometry", "geometry"),
     ("timing", "timing"),
+    ("proofs", "proofs"),
 ];
 
 fn open(id: &str, dark: bool, pixels: (u32, u32)) -> Runtime<Gallery> {
@@ -52,6 +53,26 @@ fn click(rt: &mut Runtime<Gallery>, key: &str) {
     settle(rt);
     rt.click(key);
     settle(rt);
+}
+
+/// Clicks a choice, also one that is out of view on a phone: the choices before it scroll to it.
+fn choose(rt: &mut Runtime<Gallery>, pick: &str, width: u32) {
+    let seen = |rt: &Runtime<Gallery>| {
+        let ([x, _, w, _], ..) = rt.presented(pick).unwrap();
+        x >= 0.0 && x + w <= width as f32
+    };
+    if !seen(rt) {
+        rt.key(KeyEvent {
+            key: Key::Right,
+            mods: Mods::default(),
+        });
+        settle(rt);
+    }
+    // The first click may meet the arrow that scrolls the choice on a phone.
+    if seen(rt) {
+        click(rt, pick);
+        click(rt, pick);
+    }
 }
 
 fn said(rt: &Runtime<Gallery>, key: &str) -> String {
@@ -86,6 +107,20 @@ fn every_drawing(name: &str, dark: bool, size: (u32, u32)) {
         for one in 1.. {
             if rt.presented(&format!("{key}/pick/{one}")).is_none() {
                 break;
+        for (name, dark, size) in [
+            ("light", false, WIDE),
+            ("dark", true, WIDE),
+            ("narrow", false, NARROW),
+        ] {
+            let mut rt = open(id, dark, size);
+            picture(&mut rt, size, &format!("{id}-0-{name}"));
+            for one in 1.. {
+                let pick = format!("{key}/pick/{one}");
+                if rt.presented(&pick).is_none() {
+                    break;
+                }
+                choose(&mut rt, &pick, size.0);
+                picture(&mut rt, size, &format!("{id}-{one}-{name}"));
             }
             if one == 1 {
                 click(&mut rt, &format!("{key}/pick/0"));
@@ -156,6 +191,32 @@ fn a_bus_changes_its_mode_and_a_register_its_bit() {
     click(&mut rt, "timing/pick/3");
     click(&mut rt, "timing/do/enable");
     assert_eq!(said(&rt, "timing/said"), "Set enable to 0");
+}
+
+/// `GAL-150`: a way through a diagram is shown and taken back.
+#[test]
+fn gal_150_a_diagram_shows_a_way() {
+    let mut rt = open("proofs", false, WIDE);
+    click(&mut rt, "proofs/do/upper");
+    let told = "Over X and over Y: both ways from T to Z are the same.";
+    assert_eq!(said(&rt, "proofs/said"), told);
+    picture(&mut rt, WIDE, "proofs-way");
+    click(&mut rt, "proofs/do/upper");
+    assert_eq!(said(&rt, "proofs/said"), "No way is shown.");
+}
+
+/// `NDG-011`: a formula is shown as one below the drawing, and a voice reads it in words.
+#[cfg(feature = "math")]
+#[test]
+fn ndg_011_formulas_are_read_in_words() {
+    let mut rt = open("proofs", false, WIDE);
+    let spoken = |rt: &Runtime<Gallery>| rt.accessibility_json().to_string();
+    let all = spoken(&rt);
+    assert!(all.contains("p: X times sub Z Y to X"), "{all}");
+    click(&mut rt, "proof-pullback/part/T");
+    let all = spoken(&rt);
+    assert!(all.contains("T: x to X; y to Y"), "{all}");
+    picture(&mut rt, WIDE, "proofs-selected");
 }
 
 /// `DRW-022`: the parts are reached with the arrow keys, and Enter lets the page act.

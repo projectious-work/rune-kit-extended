@@ -415,6 +415,7 @@ fn whole(state: &Gallery, cx: &mut Cx<Gallery>, k: &Kit, page: Page, room: f32) 
         | Page::Circuits
         | Page::Geometry
         | Page::Timing => super::drawings::page(state, k, page),
+        Page::Proofs => super::drawings::page(state, k, page),
         Page::Docking => super::docking::page(state, k),
         Page::Ribbon => super::ribbon::page(state, k),
         Page::Notifications => super::notices::notifications(state, k),

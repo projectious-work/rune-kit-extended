@@ -1,9 +1,7 @@
 //! The stories of the drawings in the style of textbooks. Each kind adds its own.
 
 use super::Story;
-use crate::view::graph::drawing_samples::{
-    automaton, chain, fields, petri, syntax, tables, timing,
-};
+use crate::view::graph::drawing_samples::{automaton, chain, diagram, fields, petri, proof, syntax, tables, timing};
 
 pub(super) fn stories() -> Vec<Story> {
     let story = |id, variant, build| Story {
@@ -53,6 +51,19 @@ pub(super) fn stories() -> Vec<Story> {
             states: &["value", "reserved", "name below the row"],
             expected: &[("list-box", "Fields: 5, bits: 16")],
             ..story("graph.drawing.fields", "fields", fields)
+        },
+        Story {
+            states: &["way shown"],
+            expected: &[("list-box", "Objects: 4, arrows: 4; shown way: p, f")],
+            ..story("graph.drawing.diagram", "diagram", diagram)
+        },
+        Story {
+            states: &["part selected"],
+            expected: &[(
+                "list-box",
+                "The street is wet: by so; from It rains; Rain wets the street",
+            )],
+            ..story("graph.drawing.proof", "proof", proof)
         },
     ]
 }

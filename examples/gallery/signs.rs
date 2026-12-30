@@ -168,6 +168,9 @@ signs! {
     /// Lines that step in and out beside their numbers.
     PSEUDOCODE "pseudocode"
         "M2 3H2.1M2 6.4H2.1M2 9.7H2.1M2 13H2.1M5 3H12M7.5 6.4H14M7.5 9.7H12.5M5 13H9"
+    /// Four corners and the arrows between them.
+    SQUARE "square"
+        "M4.5 3H11.5M9.8 1.5L11.5 3L9.8 4.5M4.5 13H11.5M9.8 11.5L11.5 13L9.8 14.5M3 5V11M13 5V11"
     /// A circle with directions.
     ROSE "rose"
         "M14 8A6 6 0 1 1 2 8A6 6 0 1 1 14 8ZM8 8L12.2 3.8M8 8L3.5 10.5"

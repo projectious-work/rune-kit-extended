@@ -1,6 +1,7 @@
 //! The texts of the feature `drawings`. The kinds of drawings say a text by its English form, so that
 //! each kind keeps its own list of the German ones here and all of them grow without each other.
 
+mod arrows_diagram;
 mod automaton;
 mod chain;
 mod circuit;
@@ -9,6 +10,7 @@ mod figure;
 mod gates;
 mod mindmap;
 mod petri;
+mod proof;
 mod relations;
 mod sets;
 mod syntax;
@@ -23,6 +25,7 @@ type Texts = &'static [(&'static str, &'static str)];
 
 /// The German texts of all kinds.
 const GERMAN: [Texts; 12] = [
+    arrows_diagram::GERMAN,
     automaton::GERMAN,
     chain::GERMAN,
     circuit::GERMAN,
@@ -31,6 +34,7 @@ const GERMAN: [Texts; 12] = [
     gates::GERMAN,
     mindmap::GERMAN,
     petri::GERMAN,
+    proof::GERMAN,
     relations::GERMAN,
     sets::GERMAN,
     syntax::GERMAN,
