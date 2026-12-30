@@ -680,8 +680,8 @@ impl<S: 'static, R: RowSource + 'static> Link<S, R> {
             let column = columns.and_then(|c| c.first().map(|c| c.id.clone()));
             let way = Words::of(kit);
             let written = |value: &CellValue| match &column {
-                Some(id) => way.of_column(format, id, value),
-                None => way.value(value),
+                Some(id) => way.total(format, id, None, value),
+                None => way.sum(value),
             };
             let count = way.count(known.filled);
             facts.push(words(fill(&texts.block_filled, &[("count", &count)])));

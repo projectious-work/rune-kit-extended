@@ -293,7 +293,7 @@ impl<S: 'static, R: RowSource + 'static> Painter<S, R> {
         let heading = self.strong(name.clone());
         let totals = aggregates.iter().filter_map(|(id, value)| {
             let title = &state.column_spec(id)?.title;
-            Some(self.pair(title, &self.text(id, value)))
+            Some(self.pair(title, &self.total(state, id, value)))
         });
         let totals = totals.collect::<Vec<_>>();
         let lines = totals.iter().map(|total| {

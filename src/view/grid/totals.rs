@@ -36,7 +36,7 @@ pub(super) fn band(state: &DataGridState, kit: &Kit, format: Option<&Format>) ->
         let spec = state.column_spec(id)?;
         let value = match value {
             CellValue::Missing => messages.grid_missing.clone(),
-            value => words.of_column(format, id, value),
+            value => words.total(format, id, spec.aggregate, value),
         };
         let all = fill(
             &messages.grid_total,

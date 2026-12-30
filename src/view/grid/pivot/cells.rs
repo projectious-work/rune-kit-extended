@@ -57,9 +57,13 @@ pub(super) fn amount(
         (Some(_), value) if !counted => words.of_column(format, column, value),
         (_, CellValue::Float(mean)) if aggregate == PivotAggregate::Mean => {
             let text = format!("{:.2}", mean.get());
-            words.number(text.trim_end_matches('0').trim_end_matches('.'))
+            words.amount(text.trim_end_matches('0').trim_end_matches('.'))
         }
-        (_, value) => words.value(value),
+        // The smallest and the largest value can be a year.
+        (_, value) if matches!(aggregate, PivotAggregate::Min | PivotAggregate::Max) => {
+            words.value(value)
+        }
+        (_, value) => words.sum(value),
     }
 }
 

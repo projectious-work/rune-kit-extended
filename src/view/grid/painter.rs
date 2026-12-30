@@ -52,6 +52,13 @@ impl<S: 'static, R: RowSource + 'static> Painter<S, R> {
         self.words.of_column(self.format.as_ref(), column, value)
     }
 
+    /// The text of a total of a column.
+    pub(super) fn total(&self, state: &DataGridState, column: &Id, value: &CellValue) -> String {
+        let aggregate = state.column_spec(column).and_then(|spec| spec.aggregate);
+        let host = self.format.as_ref();
+        self.words.total(host, column, aggregate, value)
+    }
+
     /// The cell of Rune's table.
     pub(super) fn cell(&self, s: &S, line: usize, column: &str) -> Cell {
         let state = (self.link.get)(s);
@@ -103,7 +110,7 @@ impl<S: 'static, R: RowSource + 'static> Painter<S, R> {
                     return (Some(self.strong(name.clone())), name);
                 }
                 let total = aggregates.iter().find(|(id, _)| id == column);
-                let total = total.map(|(id, value)| self.text(id, value));
+                let total = total.map(|(id, value)| self.total(state, id, value));
                 (None, total.unwrap_or_default())
             }
             None => (None, String::new()),
@@ -218,7 +225,7 @@ impl<S: 'static, R: RowSource + 'static> Painter<S, R> {
         let sum = sums.and_then(|sums| sums.iter().find(|(of, _)| of == column));
         let (custom, label) = match sum {
             Some((_, value)) => {
-                let label = self.text(column, value);
+                let label = self.total(state, column, value);
                 (Some(self.strong(label.clone())), label)
             }
             None => (custom, label),

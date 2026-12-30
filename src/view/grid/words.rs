@@ -6,7 +6,7 @@ use rune_kit::Kit;
 
 use crate::model::base::Id;
 use crate::model::base::effort::bounded;
-use crate::model::grid::CellValue;
+use crate::model::grid::{Aggregate, CellValue};
 use crate::view::messages::{GridTexts, Written};
 
 /// Writes a value of a column in the host's way.
@@ -62,14 +62,46 @@ impl Words {
         }
     }
 
+    /// The text of a sum, a mean or a count of a column. It is no year, so it gets groups from four
+    /// digits on; the smallest and the largest value of a column can be one and stay a value.
+    pub(super) fn total(
+        &self,
+        host: Option<&Format>,
+        column: &Id,
+        aggregate: Option<Aggregate>,
+        value: &CellValue,
+    ) -> String {
+        match (host, aggregate) {
+            (Some(_), _) | (None, Some(Aggregate::Min | Aggregate::Max)) => {
+                self.of_column(host, column, value)
+            }
+            (None, _) => self.sum(value),
+        }
+    }
+
+    /// As [`Words::value`], for a number that is surely no year.
+    pub(super) fn sum(&self, value: &CellValue) -> String {
+        match value {
+            CellValue::Integer(_) | CellValue::Decimal(_) | CellValue::Float(_) => {
+                self.amount(&value.to_string())
+            }
+            value => self.value(value),
+        }
+    }
+
+    /// A number that is surely no year, written with a point and without groups.
+    pub(super) fn amount(&self, plain: &str) -> String {
+        self.written.amount(plain)
+    }
+
     /// A number that was written with a point and without groups.
-    pub(super) fn number(&self, plain: &str) -> String {
+    fn number(&self, plain: &str) -> String {
         self.written.number(plain)
     }
 
     /// How many there are of something.
     pub(super) fn count(&self, count: usize) -> String {
-        self.number(&count.to_string())
+        self.amount(&count.to_string())
     }
 }
 
@@ -108,8 +140,12 @@ mod tests {
             assert_eq!(en.value(&value), english);
             assert_eq!(de.value(&value), other);
         }
+        let (id, year) = (Id::new("a"), CellValue::Integer(2026));
+        let total = |kind| en.total(None, &id, Some(kind), &year);
+        assert_eq!(total(Aggregate::Sum), "2,026");
+        assert_eq!(total(Aggregate::Max), "2026", "can be a year");
+        assert_eq!(de.count(1672), "1.672");
         let host: Format = std::rc::Rc::new(|id, value| format!("{id}={value}"));
-        let id = Id::new("a");
         let own = en.of_column(Some(&host), &id, &CellValue::Integer(13777));
         assert_eq!(own, "a=13777", "the host decides");
     }
