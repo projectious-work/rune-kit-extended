@@ -13,7 +13,7 @@ use crate::view::render::ChessTouch;
 /// How far the pointer goes before it takes the piece along, in points.
 const SLACK: f32 = 4.0;
 
-type Emit<S> = Rc<dyn Fn(&mut S, ChessEvent, &mut Tx)>;
+pub(super) type Emit<S> = Rc<dyn Fn(&mut S, ChessEvent, &mut Tx)>;
 
 /// The way from an element to the state of the host.
 pub(super) struct Link<S> {

@@ -68,7 +68,7 @@ Feature `charts-core`; also compiled with `planning`, for the plot surface.
 | Field | Purpose | Type | Unit | Neutral derivation | Appearances and states | When omitted |
 |---|---|---|---|---|---|---|
 | `background` | Plot area | `Color` | — | `c.bg_base` | light and dark; `c.text_base` on it needs 4.5:1 | the neutral derivation applies |
-| `axis` | Axis lines | `Color` | — | `c.icon_faint` | light and dark; needs 3:1 | the neutral derivation applies |
+| `axis` | Axis lines | `Color` | — | `c.text_muted` | light and dark; needs 3:1 | the neutral derivation applies |
 | `grid_line` | Grid lines | `Color` | — | `c.border_muted` at half its alpha | light and dark; none needed: it carries no information alone | the neutral derivation applies |
 | `label` | Axis and legend text | `Color` | — | `c.text_muted` | light and dark; needs 4.5:1 | the neutral derivation applies |
 | `series` | Series in order, repeated after the fifth; shape or pattern tells series apart as well (RKA-040) | `[Color; 5]` | — | `c.text_accent`, then orange, teal, violet and magenta: `d25d35, 33a192, 6244ab, 970e62` in light, `d67529, 18aea2, 894acf, a65570` in dark | light and dark; needs 3:1 | the neutral derivation applies |
@@ -83,8 +83,13 @@ Feature `charts-core`; also compiled with `planning`, for the plot surface.
 | `crosshair` | Crosshair | `Color` | — | `c.icon_muted` | light and dark; needs 3:1 | the neutral derivation applies |
 | `selection` | Selected or hovered item | `Color` | — | `c.border_focus` | light and dark; needs 3:1 | the neutral derivation applies |
 | `annotation` | Notes and reference lines | `Color` | — | `c.warning.icon` | light and dark; needs 3:1 | the neutral derivation applies |
-| `line_width` | Width of a series line, in points | `f32` | points | `1.5` | light and dark alike | the neutral derivation applies |
-| `marker_size` | Width of a marker, in points | `f32` | points | `6.0` | light and dark alike | the neutral derivation applies |
+| `guide_width` | Width of a grid line or another guide, quiet by its color, in points | `f32` | points | `1.0` | light and dark alike | the neutral derivation applies |
+| `axis_width` | Width of an axis, its ticks, an arrow and a connection, in points | `f32` | points | `1.25` | light and dark alike | the neutral derivation applies |
+| `outline_width` | Width of the outline of a pale area, in points | `f32` | points | `1.5` | light and dark alike | the neutral derivation applies |
+| `line_width` | Width of a series line, in points | `f32` | points | `2.25` | light and dark alike | the neutral derivation applies |
+| `strong_width` | Width of a line that stands out from the others, in points | `f32` | points | `3.0` | light and dark alike | the neutral derivation applies |
+| `marker_size` | Width of a marker, in points | `f32` | points | `7.0` | light and dark alike | the neutral derivation applies |
+| `area_share` | How much of its color the area below a line or inside an outline has | `f32` | — | `0.2` | light and dark alike | the neutral derivation applies |
 
 ## PlanningTokens
 
@@ -202,9 +207,10 @@ Feature `chess`.
 | `paper` | White pieces, and the lines in black ones | `Color` | — | white | light and dark alike | the neutral derivation applies |
 | `ink` | Black pieces, outlines, and the edge of a printed board | `Color` | — | `c.black`, opaque | light and dark alike | the neutral derivation applies |
 | `last` | Squares of the last move | `Color` | — | `c.warning.icon` with 45 percent | light and dark; none needed: the moves say it, too | the neutral derivation applies |
-| `chosen` | Chosen piece and the squares that it can go to | `Color` | — | `c.success.icon` | light and dark; frame, dot and ring tell it by form | the neutral derivation applies |
-| `check` | Frame around a king that is attacked | `Color` | — | `c.danger.icon` | light and dark; the line below the board says it, too | the neutral derivation applies |
-| `marks` | Green, red, yellow and blue marks of the author | `[Color; 4]` | — | `c.success.icon`, `c.danger.icon`, `c.warning.icon`, `c.info.icon` | light and dark | the neutral derivation applies |
+| `chosen` | Chosen piece and the squares that it can go to | `Color` | — | `c.success.icon`, with ink until it has 3:1 | light and dark; needs 3:1 to `light`; frame, dot and ring tell it by form | the neutral derivation applies |
+| `check` | Frame around a king that is attacked | `Color` | — | `c.danger.icon`, with ink until it has 3:1 | light and dark; needs 3:1 to `light`; the line below the board says it, too | the neutral derivation applies |
+| `marks` | Green, red, yellow and blue marks of the author | `[Color; 4]` | — | `c.success.icon`, `c.danger.icon`, `c.warning.icon`, `c.info.icon`, each with ink until it has 3:1 | light and dark; needs 3:1 to `light` | the neutral derivation applies |
+| `shown` | Ground of the shown move in the text | `Color` | — | the card with 5 to 50 percent of `c.info.icon`, or of white or black away from the text: the first with 1.35:1 to the card, else the one with most, where the text keeps 4.5:1 | light and dark; `c.text_base` on it needs 4.5:1; the move is underlined, too | the neutral derivation applies |
 
 ## Design
 

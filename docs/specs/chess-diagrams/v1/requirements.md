@@ -44,7 +44,7 @@ which prevails for them.
 ## Moves as text
 
 - **CHD-040** The moves SHALL stand as running text with their numbers. Side lines SHALL stand below the move that they replace, indented
-  up to four levels. The shown move SHALL have a ground of its own.
+  up to four levels. The shown move SHALL have a ground of its own and a line below it.
 - **CHD-041** The view SHALL build only the lines in view.
 - **CHD-042** A comment of any length SHALL NOT stop the view; what is too long SHALL show in part.
 - **CHD-043** A number SHALL stay on one line with its move, and castling and results SHALL NOT break.
@@ -64,7 +64,8 @@ which prevails for them.
   SHALL stand apart by `space.related`. WHERE the `Kit` has touch sizes, every button SHALL be at least 44 points high and wide, and the
   lines of the moves at least 32 points high.
 - **CHD-061** From 640 points on the moves SHALL stand beside the board, below that under it. Everything SHALL fit into 360 points.
-- **CHD-062** Black pieces SHALL have a contrast of at least 4.5 to 1 to every square, in every theme. Check, choice and targets SHALL be
+- **CHD-062** Black pieces SHALL have a contrast of at least 4.5 to 1 to every square, and marks at least 3 to 1 to
+  light squares, in every theme. Check, choice and targets SHALL be
   told by form, not by color alone.
 
 ## Quality

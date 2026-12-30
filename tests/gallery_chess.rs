@@ -10,7 +10,7 @@ mod app;
 
 use std::path::Path;
 
-use app::{Appearance, Gallery};
+use app::{Appearance, Gallery, Theme};
 use rune::render::cpu_boot::{CpuPainter, Scene, Target, attach_text};
 use rune::{Env, Runtime};
 
@@ -78,7 +78,11 @@ fn pictures_in_light_dark_and_narrow() {
     for dark in [false, true] {
         let shade = if dark { "dark" } else { "light" };
         for (size, name) in [((1200, 2200), "wide"), ((390, 3400), "narrow")] {
-            save(&mut open(dark, size), size, &format!("{name}-{shade}"));
+            let mut rt = open(dark, size);
+            save(&mut rt, size, &format!("{name}-{shade}"));
+            rt.state.set_theme(Theme::Projectious);
+            rest(&mut rt);
+            save(&mut rt, size, &format!("projectious-{name}-{shade}"));
         }
     }
 }

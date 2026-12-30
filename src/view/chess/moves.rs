@@ -224,13 +224,14 @@ impl<'a> Writer<'a> {
             }
             said.push_str(&sign(*number));
         }
-        let shown = (at == self.at).then_some(self.kit.c.info.bg);
+        let shown = (at == self.at).then(|| self.kit.ext::<ChessTokens>().shown);
         let ink = self.kit.c.text_base;
         self.put(&said, |span| {
             let span = span.color(ink);
             let span = if main { span.weight(STRONG) } else { span };
             match shown {
-                Some(ground) => span.bg(ground, 2.0),
+                // The line tells it without the color.
+                Some(ground) => span.bg(ground, 2.0).underline(ink),
                 None => span,
             }
         });
@@ -308,7 +309,7 @@ impl<'a> Writer<'a> {
                 .size(size, size)
                 .child(piece(ChessPiece { side, kind }, &tokens));
             if at == self.at {
-                figure = figure.fill(self.kit.c.info.bg);
+                figure = figure.fill(tokens.shown);
             }
             if let Some(link) = link {
                 let (link, words) = (link.clone(), self.messages.clone());

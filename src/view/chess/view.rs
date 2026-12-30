@@ -6,7 +6,7 @@ use rune::{El, Icon, LiveRegion, TextStyle, Tx, col, row, text};
 use rune_kit::{Kit, glyphs};
 
 use super::board::ChessBoard;
-use super::link::{Link, Step};
+use super::link::{Emit, Link, Step};
 use super::moves::{ChessMoves, STRONG};
 use super::spoken;
 use super::state::{ChessEvent, ChessState};
@@ -84,7 +84,7 @@ impl<S: 'static> ChessView<S> {
 
     /// Reports what the user did, after the state has it.
     pub fn on_event(mut self, f: impl Fn(&mut S, ChessEvent, &mut Tx) + 'static) -> Self {
-        let emit: Rc<dyn Fn(&mut S, ChessEvent, &mut Tx)> = Rc::new(f);
+        let emit: Emit<S> = Rc::new(f);
         self.board.link.emit = Some(Rc::clone(&emit));
         self.moves.link.emit = Some(emit);
         self
@@ -219,7 +219,7 @@ fn player(
         .child(
             col()
                 .size(DISC, DISC)
-                .radius(DISC / 2.0)
+                .radius(layout.shape.full)
                 .fill(ground)
                 .border(layout.shape.line_strong, kit.c.icon_muted)
                 .a11y_hidden(),

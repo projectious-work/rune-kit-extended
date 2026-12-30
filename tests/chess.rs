@@ -356,7 +356,7 @@ fn chd062_black_pieces_are_seen_in_every_theme() {
     use rune_kit_extended::view::themes::color_themes;
     use rune_kit_extended::view::tokens::ChessTokens;
     let light = |c: Color| 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b + 0.05;
-    let mut kits: Vec<Kit> = color_themes().into_iter().map(|t| t.kit()).collect();
+    let mut kits: Vec<Kit> = color_themes().iter().map(|t| t.kit()).collect();
     kits.extend([false, true].map(Kit::neutral));
     let own = [
         AppearanceChoice::Light,
@@ -369,7 +369,22 @@ fn chd062_black_pieces_are_seen_in_every_theme() {
         for square in [tokens.light, tokens.dark] {
             let ratio = light(square) / light(tokens.ink);
             assert!(ratio >= 4.5, "{ratio}");
+            // A theme without contrast to spare gets a faint ground; the move is underlined, too.
+            assert!(tokens.shown != kit.c.bg_base, "{ratio}");
             assert_eq!(square.a, 1.0);
         }
+        for mark in tokens
+            .marks
+            .into_iter()
+            .chain([tokens.chosen, tokens.check])
+        {
+            let ratio = light(tokens.light) / light(mark);
+            assert!(ratio >= 3.0, "{ratio}");
+        }
+        let (text, ground) = (light(kit.c.text_base), light(tokens.shown));
+        let ratio = text.max(ground) / text.min(ground);
+        assert!(ratio >= 4.5, "{ratio}");
+        // A theme without contrast to spare gets a faint ground; the move is underlined, too.
+        assert!(tokens.shown != kit.c.bg_base, "{ratio}");
     }
 }

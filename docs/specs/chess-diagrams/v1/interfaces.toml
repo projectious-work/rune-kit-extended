@@ -29,7 +29,7 @@ moves = "ChessMoves::new(get, get_mut): letters(bool), on_event(f), build(&S, &K
 view = "ChessView::new(get, get_mut): coordinates(bool), print(bool), letters(bool), on_event(f), build(&S, &Kit) -> El, build_in(&S, &Kit, layer) -> El"
 events = ["Played(at)", "Shown(at)", "Changed"]
 messages = "ChessMessages, an extension of the Kit, in English and German"
-tokens = "ChessTokens { light, dark, print, paper, ink, last, chosen, check, marks }, an extension of the Kit"
+tokens = "ChessTokens { light, dark, print, paper, ink, last, chosen, check, marks, shown }, an extension of the Kit"
 export = "ChessState is Exportable: the view as a picture, the moves of the game as rows"
 
 [view_stories]
