@@ -17,16 +17,23 @@ mod mind;
 mod note;
 mod object;
 mod records;
+mod restyle;
 mod rough;
 mod shape;
+mod slides;
 mod snap;
 mod table;
+mod templates;
 #[cfg(test)]
 mod tests;
+mod way;
 
 pub use arrange::{Edge, align, distribute, flip};
 pub use card::Card;
-pub use connect::{Side, attach, end_of, grow, settle};
+pub use connect::{
+    Side, add_point, attach, end_of, free_part, grow, joined, loop_out, move_part, move_point,
+    remove_points, settle,
+};
 pub use drawing::{Canvas, CanvasImage, IMAGES, Order};
 pub use element::{
     Attachment, CanvasColor, CanvasFont, Connector, Course, Dashes, Element, Form, Hand, Hatch,
@@ -39,7 +46,12 @@ pub use mind::{Mind, Topic};
 pub use note::{Note, TAGS, Tag};
 pub use object::{Object, Slot};
 pub use records::{Layout, Records};
+pub use restyle::{BoardAct, Common, LookChange, Shared, restyle};
 pub use rough::{Paint, Stroke, strokes};
-pub use shape::Outline;
+pub use shape::{Outline, OutlineGroup};
+pub use slides::{Deck, DeckChange, Slide};
 pub use snap::{Guide, Snapped, snap};
 pub use table::Table;
+pub use templates::{Template, TemplateWords};
+pub(crate) use way::united;
+pub use way::{Stop, StopKind, Way, reading_order};
