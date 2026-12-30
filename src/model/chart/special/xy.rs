@@ -39,6 +39,10 @@ pub enum XyMark {
     Line,
     /// The line with its signs.
     Both,
+    /// The line without corners: it bends at the points.
+    Smooth,
+    /// The line without corners, with its signs.
+    SmoothBoth,
     /// Each value holds until the next point.
     Steps,
     /// A line from zero to each point.

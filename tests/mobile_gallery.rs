@@ -297,7 +297,7 @@ fn content(page: Page) -> Option<Result<&'static str, &'static str>> {
         | Page::Formulas | Page::Algorithms | Page::References | Page::Chess | Page::Chemistry
         | Page::Chords | Page::Compare | Page::Trends | Page::Export | Page::Tours
         | Page::Diagrams | Page::Images | Page::Overview | Page::Plot | Page::Video
-        | Page::Standard(_) | Page::Planned(_) => return None,
+        | Page::Spreadsheet | Page::Pies | Page::Standard(_) | Page::Planned(_) => return None,
     })
 }
 

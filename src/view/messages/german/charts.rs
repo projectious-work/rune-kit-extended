@@ -8,6 +8,8 @@ german_texts! {
         reference: "{label} bei {value}.",
         reference_range: "{label} von {from} bis {to}.",
         share_axis: "{title} (Anteil)",
+        second_axis: "{series} (rechte Achse)",
+        second_axis_said: "An der rechten Achse: {series}.",
         with_share: "{value} ({share})",
         total: "Summe: {value}",
         stacked: "Die Reihen sind gestapelt.",

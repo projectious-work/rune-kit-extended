@@ -146,6 +146,7 @@ impl SpecialState {
             stale: Cell::new(false),
             kept: RefCell::new(None),
         };
+        state.set_shape(state.spec.first_shape());
         state.ranges = vec![None; state.records().map_or(0, |r| r.variables().len())];
         state
     }
@@ -206,7 +207,8 @@ impl SpecialState {
     }
 
     /// Which picture of the data is shown: of a distribution violins (0), ridges (1) or dots (2), of
-    /// records a matrix (0) or parallel axes (1), of a field contours (0) or cells (1).
+    /// records a matrix (0) or parallel axes (1), of a field contours (0), cells (1) or contour lines
+    /// alone (2), of a radar areas (0), lines with points (1) or lines (2).
     pub fn shape(&self) -> usize {
         self.shape
     }

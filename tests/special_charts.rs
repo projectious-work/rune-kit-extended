@@ -11,10 +11,10 @@ use std::path::Path;
 use rune_kit_extended::model::base::{Id, ModelError};
 use rune_kit_extended::model::chart::{
     AxisKind, BoxGroup, Detail, Distribution, Dumbbell, Dumbbells, EventRow, Events, Field, Flow,
-    Formula, Funnel, Gauge, Goal, Goals, Hexbin, Horizon, Marimekko, Polar, PolarMark, PolarSeries,
-    Radar, RadarAxis, Record, Records, Shade, Smith, SmithPoint, SmithSeries, SpecialData,
-    SpecialSeries, SpecialSpec, Stage, Tally, TallyGroup, Ternary, TernaryPoint, Variable, Xy,
-    XyAxis, XyMark, XySeries,
+    Formula, Funnel, Gauge, Goal, Goals, Hexbin, Horizon, Marimekko, Pie, PieRest, PieSlice, Polar,
+    PolarMark, PolarSeries, Radar, RadarAxis, Record, Records, Shade, Smith, SmithPoint,
+    SmithSeries, SpecialData, SpecialSeries, SpecialSpec, Stage, Tally, TallyGroup, Ternary,
+    TernaryPoint, Variable, Xy, XyAxis, XyMark, XySeries,
 };
 use rune_kit_extended::rune::render::cpu_boot::{CpuPainter, Scene, Target};
 use rune_kit_extended::rune::{Cx, El, Env, Key, KeyEvent, Mods, Runtime, WheelEvent, col};
@@ -597,6 +597,21 @@ fn odd() -> Vec<SpecialSpec> {
         let x = vec![0.0, 1.0, 2.0, 3.0];
         let horizon = Horizon::new(x, AxisKind::Linear, series()).unwrap();
         add(horizon.bands(4).unwrap().into());
+        let slices =
+            || (0..row.len()).map(|i| PieSlice::new(i.to_string(), "x".repeat(300)).pulled());
+        // Values whose sum is no number are refused.
+        if let Ok(pie) = Pie::new(slices().collect(), row.clone()) {
+            add(pie.clone().into());
+            for shown in [PieRest::Pie, PieRest::Bar] {
+                if let Ok(pie) = pie.clone().rest(1, shown) {
+                    add(pie.into());
+                }
+            }
+            let rings = ["a", "b"].map(|id| SpecialSeries::new(id, "", row.clone()));
+            add(Pie::rings(slices().collect(), rings.to_vec())
+                .unwrap()
+                .into());
+        }
         let variables = ["a", "b"].map(Variable::new).to_vec();
         let record = |i: usize| Record::new(i.to_string(), "", vec![v(i), v(3)]);
         let records = (0..row.len()).map(record).collect();
@@ -667,7 +682,12 @@ fn odd_data_in_any_size_are_drawn_and_read_without_a_panic() {
 fn small(rt: &Runtime<App>) -> Vec<String> {
     let all = rt.elements();
     let list = ["button", "combobox", "radio", "tab", "option"];
-    let controls: Vec<_> = all.iter().filter(|e| list.contains(&e.role)).collect();
+    // The signs of Rune at the ends of a choice that scrolls; a finger moves the choice itself.
+    let sign = |key: &str| key.starts_with("overflow-");
+    let controls: Vec<_> = all
+        .iter()
+        .filter(|e| list.contains(&e.role) && !e.key.as_deref().is_some_and(sign))
+        .collect();
     assert!(!controls.is_empty());
     let small = controls
         .iter()

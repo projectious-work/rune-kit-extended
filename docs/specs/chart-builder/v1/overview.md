@@ -21,6 +21,7 @@ Users put a chart together from their data without code (roadmap F-105).
 ## Assumptions and dependencies
 
 - `core-charts` and `statistical-charts` are frozen and built; readout, table and keys follow them.
+- `spreadsheet-charts@v1` names the kinds that are offered.
 - Architecture v7 names the Cargo feature `charts-special`.
 
 ## Decisions and alternatives
@@ -28,6 +29,10 @@ Users put a chart together from their data without code (roadmap F-105).
 - **A recipe instead of a specification.** It is small, can be stored and stays valid when rows are added.
 - **Choices instead of dragging columns.** Lists work by keyboard, by touch and at 360 points. Dragging can be added later over the same recipe.
 - **Existing charts.** The builder draws nothing itself, so its charts have the same readout and table as all others.
+
+- **The host draws maps.** Maps carry the borders of the world and are a feature of their own; the builder gives the names and
+  values, so that no application has to include them.
+- **More choices than height.** The choices beside the chart scroll; their number follows the kind.
 
 Approving this version settles these questions as written:
 

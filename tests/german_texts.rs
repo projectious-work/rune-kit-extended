@@ -258,6 +258,7 @@ fn ger003_no_text_was_left_in_english() {
         "Diode",
         "Motor",
         "Generator",
+        "Ring",
     ];
     for (_, english, german, _) in tables() {
         for (name, text) in &english {
@@ -387,7 +388,7 @@ fn ger010_each_component_shows_the_german_texts() {
         ("charts.special.tally", &["Vote of the board"]),
         ("charts.special.violin", &["Cycle time"]),
         ("editor.blocks.document", &["Part", "Number"]),
-        ("graph.editor.nodes", &["Rows", "Open orders"]),
+        ("graph.editor.nodes", &["Rows", "Open orders", "Others"]),
         ("graph.topology.states", &["Search"]),
         ("graph.tree.down", &["Product"]),
         ("patterns.command-palette.list", &["Save"]),

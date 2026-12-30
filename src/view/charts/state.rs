@@ -20,7 +20,9 @@ use crate::model::chart::{
     AxisKind, ChartSpec, ChartSummary, ChartTable, Feed, Mark, Orders, Places, Reach, Series,
     SeriesValue, Stacking, drawn_x, extent_x, home, layers, values_at,
 };
-use crate::model::plot::{DragMode, Layer, PlotInput, PlotState, Sample, Scale, Viewport, Window};
+use crate::model::plot::{
+    DragMode, Layer, PlotInput, PlotState, Sample, Scale, Upright, Viewport, Window,
+};
 
 /// What the user did with a chart. Everything but [`ChartEvent::Activated`] is in the
 /// [`ChartState`] already when it is reported.
@@ -139,6 +141,11 @@ fn fresh(spec: &ChartSpec, hidden: &BTreeSet<Id>) -> Result<Viewport, ModelError
 fn plot_of(spec: &ChartSpec, view: Viewport, layers: Vec<Layer>) -> Result<PlotState, ModelError> {
     let [x, y] = spec.plot_axes();
     let mut plot = PlotState::new(x, y, view);
+    if spec.is_leftward() {
+        plot.set_upright(Upright::Right);
+    } else if spec.second_axis().is_some() {
+        plot.set_upright(Upright::Both);
+    }
     for layer in layers {
         plot.add_layer(layer)?;
     }
@@ -233,6 +240,7 @@ impl ChartState {
         // A chart from left to right is always shown whole.
         let same_axes = spec.plot_axes() == self.spec.plot_axes()
             && spec.stacking() == self.spec.stacking()
+            && spec.second_axis().is_some() == self.spec.second_axis().is_some()
             && !spec.is_horizontal();
         let keep = same_axes && !no_data(&self.spec);
         let view = if keep {
@@ -496,6 +504,7 @@ impl ChartState {
         let along = drawn_x(&self.spec, &self.spec.all_series()[number], sample.x);
         let placed = self.places.get(number).and_then(|p| p.tops.get(index));
         let value = placed.unwrap_or(&sample).y.unwrap_or(0.0);
+        let value = self.places.drawn(&self.spec.all_series()[number], value);
         if self.spec.is_horizontal() {
             (value, along)
         } else {

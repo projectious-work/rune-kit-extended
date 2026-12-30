@@ -143,11 +143,35 @@ fn segment(from: [f32; 2], to: [f32; 2], role: PaintRole) -> Primitive {
     }
 }
 
+/// Where the upright axis lines stand.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) enum Upright {
+    #[default]
+    Left,
+    /// At the right, for values that run from right to left.
+    #[cfg_attr(not(feature = "charts-core"), allow(dead_code))]
+    Right,
+    /// At both edges, for a second value axis.
+    #[cfg_attr(not(feature = "charts-core"), allow(dead_code))]
+    Both,
+}
+
+impl Upright {
+    fn left(self) -> bool {
+        self != Upright::Right
+    }
+
+    fn right(self) -> bool {
+        self != Upright::Left
+    }
+}
+
 /// Builds the scene: ground and grid, then what `layers` appends, then the axis lines. A band
 /// axis has no grid line for its categories.
 pub(super) fn build(
     p: &Projection,
     axes: &Axes,
+    upright: Upright,
     layers: impl FnOnce(&mut Vec<Primitive>),
 ) -> Scene {
     if p.is_empty() {
@@ -174,7 +198,12 @@ pub(super) fn build(
     );
     layers(&mut out);
     // They stand on the edges, and the plot shows their inner half.
-    for (from, to) in [([0.0, 0.0], [0.0, h]), ([0.0, h], [w, h])] {
+    let lines = [
+        (upright.left(), [0.0, 0.0], [0.0, h]),
+        (upright.right(), [w, 0.0], [w, h]),
+        (true, [0.0, h], [w, h]),
+    ];
+    for (_, from, to) in lines.into_iter().filter(|l| l.0) {
         out.push(Primitive::Segment {
             from,
             to,

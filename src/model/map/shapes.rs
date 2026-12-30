@@ -172,6 +172,11 @@ fn checked(mut regions: Vec<MapRegion>) -> Result<Vec<MapRegion>, MapError> {
     Ok(regions)
 }
 
+/// A name without what does not matter for finding it.
+pub(super) fn written(name: &str) -> String {
+    name.trim().to_lowercase()
+}
+
 pub(crate) fn on_earth([lon, lat]: [f64; 2]) -> bool {
     (-180.0..=180.0).contains(&lon) && (-90.0..=90.0).contains(&lat)
 }
@@ -230,6 +235,43 @@ impl MapShapes {
             |country: &&[&str; 5]| country[..3].iter().any(|c| c.eq_ignore_ascii_case(code));
         let found = COUNTRIES.iter().find(codes).filter(|_| !code.is_empty());
         found.map(|country| Id::new(country[0]))
+    }
+
+    /// The identity of a region by a name that people write: its identity or title, and for the countries
+    /// of [`MapShapes::world`] also their codes and their English and German names. Capitals and spaces
+    /// around the name do not matter.
+    ///
+    /// ```
+    /// use rune_kit_extended::model::base::Id;
+    /// use rune_kit_extended::model::map::MapShapes;
+    ///
+    /// let world = MapShapes::world();
+    /// assert_eq!(world.named("österreich"), Some(Id::new("AT")));
+    /// assert_eq!(world.named("Austria"), world.named("AUT"));
+    /// ```
+    pub fn named(&self, name: &str) -> Option<Id> {
+        self.names().remove(&written(name))
+    }
+
+    /// The regions by all their names. A region's own identity and title come before what is known of
+    /// countries.
+    pub(super) fn names(&self) -> HashMap<String, Id> {
+        let mut names = HashMap::new();
+        let mut add = |name: &str, id: &Id| {
+            let name = written(name);
+            if !name.is_empty() {
+                names.entry(name).or_insert_with(|| id.clone());
+            }
+        };
+        self.regions.iter().for_each(|r| add(r.id.as_str(), &r.id));
+        self.regions.iter().for_each(|r| add(&r.title, &r.id));
+        if self.world {
+            for country in COUNTRIES {
+                let id = Id::new(country[0]);
+                country.iter().for_each(|name| add(name, &id));
+            }
+        }
+        names
     }
 
     /// The German name of a country of [`MapShapes::world`], for [`MapShapes::renamed`].

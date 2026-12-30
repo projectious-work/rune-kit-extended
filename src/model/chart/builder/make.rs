@@ -1,23 +1,37 @@
 //! From a recipe and a table to the chart.
 
+mod pairs;
+mod places;
+mod whole;
+
 use std::collections::HashMap;
 use std::sync::Arc;
 
 use super::{
-    BuilderColumn, BuilderTable, BuilderValues, ChartChoice, Recipe, RecipeGap, Role, Total,
+    BarsToward, BuilderColumn, BuilderTable, BuilderValues, ChartChoice, CombinedMark, LineLook,
+    Recipe, RecipeGap, Role, Total,
 };
 use crate::model::base::{Id, ModelError};
 use crate::model::chart::{
-    AxisKind, AxisSpec, Binning, BoxGroup, Bubble, ChartSpec, DayValues, Distribution, Funnel,
-    Hexbin, Marimekko, Mark, Radar, RadarAxis, Series, SharePart, SpecialData, SpecialSeries,
-    SpecialSpec, Stacking, Stage, StatSpec, check_parts,
+    AxisKind, AxisSpec, Binning, BoxGroup, Bubble, ChartSpec, DayValues, Distribution, Field,
+    FinancialSpec, Funnel, Hexbin, Hierarchy, HierarchyItem, Marimekko, Mark, ParetoItem, Period,
+    Pie, PieRest, PieSlice, Radar, RadarAxis, Series, SharePart, SpecialData, SpecialSeries,
+    SpecialSpec, Stacking, Stage, StatSpec, WaterfallKind, WaterfallStep, Xy, XyMark, XySeries,
+    check_parts,
 };
-use crate::model::plot::Sample;
+use crate::model::plot::{Candle, Sample};
 use crate::model::time::Date;
 
 /// The most different names along an axis and of series that a reader can tell apart.
 const PLACES: usize = 60;
 const SERIES: usize = 12;
+/// The most rings, and the most parts with a circle around them.
+const RINGS: usize = 6;
+const SLICES: usize = 24;
+/// Of the parts of a circle with a second picture, so many stand there at least, or a third of all.
+const REST: usize = 2;
+/// The least places in each direction of a field, and the most.
+const SIDES: [usize; 2] = [2, 400];
 /// The least axes of a profile.
 const AXES: usize = 3;
 /// The ends of a slope chart, and how many of its lines stand out.
@@ -41,6 +55,25 @@ pub enum BuiltChart {
     Statistical(StatSpec),
     /// A special chart.
     Special(SpecialSpec),
+    /// Prices.
+    Prices(FinancialSpec),
+    /// A treemap, or a sunburst.
+    Hierarchy {
+        /// Its title, which says what the values are.
+        title: String,
+        /// Its groups and parts.
+        data: Hierarchy,
+        /// Whether it is a sunburst.
+        sunburst: bool,
+    },
+    /// Values of countries by the names or codes of the table. The host shows them on a map of its own:
+    /// see `MapSpec::named_values`.
+    Map {
+        /// Its title, which says what the values are.
+        title: String,
+        /// The names and their values.
+        values: Vec<(String, f64)>,
+    },
     /// A donut.
     Donut {
         /// Its title, which says what the values are.
@@ -196,6 +229,7 @@ impl Names {
 /// The columns of a recipe, all of the right kind.
 struct Parts<'a> {
     recipe: &'a Recipe,
+    table: &'a BuilderTable,
     title: &'a str,
     x: Option<&'a BuilderColumn>,
     size: Option<&'a BuilderColumn>,
@@ -285,6 +319,7 @@ pub(super) fn build(
     let groups = groups.unwrap_or_else(|| Names::one(&y.title, table.rows()));
     let parts = Parts {
         recipe,
+        table,
         title,
         x,
         size,
@@ -293,13 +328,34 @@ pub(super) fn build(
         values,
         groups,
     };
+    let share = |s: ChartSpec| s.stacked(Stacking::Shares);
     match recipe.chart {
         ChartChoice::Line => parts.core(Mark::Line, |s| s),
+        ChartChoice::StackedLines => parts.core(Mark::Line, |s| {
+            s.stacked_marks(&[Mark::Line]).stacked(Stacking::Values)
+        }),
+        ChartChoice::ShareLines => {
+            parts.core(Mark::Line, |s| share(s.stacked_marks(&[Mark::Line])))
+        }
+        ChartChoice::ShareAreas => parts.core(Mark::Area, share),
+        ChartChoice::LeftwardBars => parts.core(Mark::Bars, ChartSpec::leftward),
+        ChartChoice::Combination => parts.combination(),
+        ChartChoice::Curves => parts.curves(),
+        ChartChoice::Pie | ChartChoice::PieOfPie | ChartChoice::BarOfPie | ChartChoice::Rings => {
+            parts.pie()
+        }
+        ChartChoice::Treemap | ChartChoice::Sunburst => parts.hierarchy(),
+        ChartChoice::Pareto | ChartChoice::Waterfall => parts.steps(),
+        ChartChoice::Stock => parts.prices(),
+        ChartChoice::Contours => parts.field(),
+        ChartChoice::Map => parts.map(),
         ChartChoice::Area => parts.core(Mark::Area, |s| s),
         ChartChoice::StackedAreas => parts.core(Mark::Area, |s| s.stacked(Stacking::Values)),
-        ChartChoice::Bars => parts.core(Mark::Bars, |s| s),
-        ChartChoice::StackedBars => parts.core(Mark::Bars, |s| s.stacked(Stacking::Values)),
-        ChartChoice::ShareBars => parts.core(Mark::Bars, |s| s.stacked(Stacking::Shares)),
+        ChartChoice::Bars => parts.core(Mark::Bars, |s| parts.toward(s)),
+        ChartChoice::StackedBars => {
+            parts.core(Mark::Bars, |s| parts.toward(s.stacked(Stacking::Values)))
+        }
+        ChartChoice::ShareBars => parts.core(Mark::Bars, |s| parts.toward(share(s))),
         ChartChoice::HorizontalBars => parts.core(Mark::Bars, ChartSpec::horizontal),
         ChartChoice::ConnectedPoints => parts.core(Mark::Points, |s| s.horizontal().connected()),
         ChartChoice::Points if parts.size.is_some() => parts.bubbles(),
@@ -369,10 +425,44 @@ impl Parts<'_> {
         let spec = all.fold(spec, |spec, (i, (samples, name))| {
             // The place as the identity: a name may be empty or strange.
             let samples: Arc<[Sample]> = samples.into();
-            spec.series(Series::new(Id::new(i.to_string()), name, mark, samples))
+            let series = Series::new(Id::new(i.to_string()), name, mark, samples);
+            spec.series(self.looking(series))
         });
         spec.check()?;
         Ok(self.built(spec, shown))
+    }
+
+    /// Bars that grow the way of the recipe.
+    fn toward(&self, spec: ChartSpec) -> ChartSpec {
+        let named = matches!(self.x.map(|x| &x.values), Some(BuilderValues::Names(_)));
+        match self.recipe.toward {
+            BarsToward::Right if named => spec.horizontal(),
+            BarsToward::Left if named => spec.leftward(),
+            _ => spec,
+        }
+    }
+
+    /// The look of lines, as far as the kind has it.
+    fn look(&self) -> LineLook {
+        let looks = self.recipe.chart.looks();
+        match self.recipe.look {
+            look if looks.contains(&look) => look,
+            LineLook::SmoothMarked if looks.contains(&LineLook::Marked) => LineLook::Marked,
+            _ => LineLook::Plain,
+        }
+    }
+
+    /// The series in the look of the recipe, if it is a line.
+    fn looking(&self, series: Series) -> Series {
+        if series.mark != Mark::Line {
+            return series;
+        }
+        match self.look() {
+            LineLook::Plain => series,
+            LineLook::Marked => series.marked(),
+            LineLook::Smooth => series.smoothed(),
+            LineLook::SmoothMarked => series.smoothed().marked(),
+        }
     }
 
     fn points(&self) -> Result<Built, RecipeGap> {
@@ -547,22 +637,34 @@ impl Parts<'_> {
     }
 
     fn core(&self, mark: Mark, shape: impl Fn(ChartSpec) -> ChartSpec) -> Result<Built, RecipeGap> {
-        let total = self.recipe.total;
-        if let Some(names) = self.x_names()? {
-            let sums = self.sums(&names);
+        let names = self.x_names()?;
+        let kind = match &names {
+            Some(names) => AxisKind::Categories(names.all.clone().into()),
+            None => self.axis(),
+        };
+        let spec = shape(self.spec(kind));
+        let (all, shown) = self.series(names.as_ref(), mark != Mark::Bars && spec.stacks(mark))?;
+        self.with_series(spec, mark, all, shown)
+    }
+
+    /// The samples of each group and how many rows they show. With `whole`, each group has a sample at
+    /// every place, as lines and areas on top of each other need.
+    fn series(
+        &self,
+        names: Option<&Names>,
+        whole: bool,
+    ) -> Result<(Vec<Vec<Sample>>, usize), RecipeGap> {
+        if let Some(names) = names {
             let mut all = Vec::new();
-            for places in &sums {
+            for places in &self.sums(names) {
                 let places = self.values(places)?.into_iter().enumerate();
                 all.push(places.map(|(i, y)| Sample { x: i as f64, y }).collect());
             }
-            let spec = shape(self.spec(AxisKind::Categories(names.all.into())));
-            return self.with_series(spec, mark, all, self.finite_count());
+            return Ok((all, self.finite_count()));
         }
         let pairs = self.pairs();
         let shown = pairs.iter().map(Vec::len).sum();
-        let spec = shape(self.spec(self.axis()));
-        // Areas on top of each other need all places in each of them.
-        let places = (mark == Mark::Area && spec.stacking() != Stacking::None).then(|| {
+        let places = whole.then(|| {
             let mut places: Vec<f64> = pairs.iter().flatten().map(|p| p[0]).collect();
             places.sort_by(f64::total_cmp);
             places.dedup();
@@ -576,7 +678,7 @@ impl Parts<'_> {
                 same.iter().for_each(|p| sum.add(p[1]));
                 out.push(Sample {
                     x: same[0][0],
-                    y: sum.value(total)?,
+                    y: sum.value(self.recipe.total)?,
                 });
             }
             series.push(match &places {
@@ -584,7 +686,17 @@ impl Parts<'_> {
                 None => out,
             });
         }
-        self.with_series(spec, mark, series, shown)
+        Ok((series, shown))
+    }
+
+    /// The column of a role that only some kinds have.
+    fn column(&self, role: Role) -> Result<Option<&BuilderColumn>, RecipeGap> {
+        column(self.recipe, role, self.table)
+    }
+
+    /// The column of a role that the kind needs.
+    fn needed(&self, role: Role) -> Result<&BuilderColumn, RecipeGap> {
+        self.column(role)?.ok_or(RecipeGap::Needs(role))
     }
 
     /// The values of each group at each name.

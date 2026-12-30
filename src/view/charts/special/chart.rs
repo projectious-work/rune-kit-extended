@@ -22,7 +22,7 @@ use crate::view::charts::texts::Texts;
 use crate::view::messages::SpecialMessages;
 use crate::view::patterns::loadable;
 use crate::view::render::{Figure, clipped, figures, kept_figures, measure, plane, pointed};
-use crate::view::tokens::{ChartTokens, caption, edged, ink_on, measures, segments};
+use crate::view::tokens::{ChartTokens, caption, edged, ink_on, measures, scrolling, segments};
 
 /// The most that one text widens the columns.
 const WIDEST: f32 = 220.0;
@@ -227,7 +227,8 @@ impl<S: 'static> SpecialChart<S> {
             // The segments are as wide as the widest of them.
             let one = shapes.iter().map(|s| button_width(kit, s));
             let wide = one.fold(0.0, f32::max) * shapes.len() as f32;
-            bar = bar.choice(choice.build(&segments(kit)), wide);
+            let choice = scrolling(kit, choice).build(&segments(kit));
+            bar = bar.choice(row().max_w_full().child(choice), wide);
         }
         bar
     }

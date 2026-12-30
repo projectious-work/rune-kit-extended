@@ -101,14 +101,18 @@ fn candle_index(
 }
 
 fn hit_data(
-    data: &Data,
+    layer: &Layer,
     body: BodyWidth,
     at: [f32; 2],
     p: &Projection,
 ) -> Option<(usize, HitValue)> {
     let sample = |samples: &[Sample], i: usize| (i, HitValue::Sample(samples[i]));
     // Items drawn later are on top, so the search for containing shapes runs backwards.
-    match data {
+    match &layer.data {
+        Data::Line(_) if layer.extras.values.is_some() => {
+            let values = layer.extras.values.as_deref().unwrap_or_default();
+            line_index(values, at[0], p).map(|i| sample(values, i))
+        }
         Data::Line(samples) | Data::Area(samples, _) => {
             line_index(samples, at[0], p).map(|i| sample(samples, i))
         }
@@ -162,7 +166,7 @@ pub(super) fn find<'a>(
         return None;
     }
     layers.rev().find_map(|(layer, body)| {
-        hit_data(&layer.data, body, at, p).map(|(index, value)| Hit {
+        hit_data(layer, body, at, p).map(|(index, value)| Hit {
             layer: layer.id.clone(),
             index,
             value,

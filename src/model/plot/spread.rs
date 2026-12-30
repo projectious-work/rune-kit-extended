@@ -7,7 +7,7 @@ use std::sync::Arc;
 use super::cut::MARGIN;
 use super::layer::{Data, Layer};
 use super::marks::series_look;
-use super::primitive::{END, JOIN, MarkerShape, PaintRole, Primitive, StrokePattern};
+use super::primitive::{END, JOIN, MARKER, MarkerShape, PaintRole, Primitive, StrokePattern};
 use super::project::Projection;
 use super::samples::Samples;
 use super::select::{Selection, to_anchors};
@@ -76,6 +76,11 @@ pub(super) struct Extras {
     /// Lines below the marks that connect values at one place: the place, the lowest and the
     /// highest value.
     pub(super) joins: Option<Arc<[(f64, f64, f64)]>>,
+    /// The values of a line that has more places than values, in the order of x: only they are
+    /// items.
+    pub(super) values: Option<Samples>,
+    /// The values of a line that have a marker, in the order of x.
+    pub(super) marked: Option<Samples>,
     /// Whether its points are ends of such lines.
     pub(super) ends: bool,
 }
@@ -494,13 +499,44 @@ pub(super) fn push_under(
     }
 }
 
-/// What a layer shows above its own mark: the error bars.
+/// The least distance between the markers of a line, in widths of a marker.
+const MARKS_APART: f32 = 1.5;
+
+/// The markers at the values of a line, if they have room beside each other.
+fn push_marked(samples: &[Sample], n: usize, p: &Projection, out: &mut Vec<Primitive>) {
+    let (role, _, shape) = series_look(n);
+    let most = (p.width / (MARKER * MARKS_APART)).max(1.0) as usize + 1;
+    let from = samples.partition_point(|s| p.px(s.x) < -MARKER);
+    let seen = || {
+        let rest = samples[from..].iter();
+        rest.take_while(|s| p.px(s.x) <= p.width + MARKER)
+    };
+    if seen().take(most + 1).count() > most {
+        return;
+    }
+    let point = |sample: &Sample| {
+        let at = [p.px(sample.x), p.py(p.shown(sample)?)];
+        (-MARKER..=p.height + MARKER).contains(&at[1]).then_some(at)
+    };
+    out.extend(seen().filter_map(point).map(|at| Primitive::Marker {
+        at,
+        size: MARKER,
+        shape,
+        role,
+    }));
+}
+
+/// What a layer shows above its own mark: the markers of a line and the error bars.
 pub(super) fn push_over(
     layer: &Layer,
     selection: &Selection,
+    n: usize,
     p: &Projection,
     out: &mut Vec<Primitive>,
 ) {
+    if let Some(samples) = &layer.extras.marked {
+        push_marked(samples, n, p, out);
+    }
     let Some(ranges) = &layer.extras.ranges else {
         return;
     };
@@ -619,6 +655,18 @@ impl Layer {
     pub(crate) fn joining(mut self, joins: Arc<[(f64, f64, f64)]>, across: bool) -> Layer {
         self.extras.joins = Some(joins);
         self.extras.across = across;
+        self
+    }
+
+    /// The same line, whose items are these values, in the order of x.
+    pub(crate) fn through(mut self, values: Samples) -> Layer {
+        self.extras.values = Some(values);
+        self
+    }
+
+    /// The same line with a marker at each of these values, whose x does not decrease.
+    pub(crate) fn marked(mut self, samples: Samples) -> Layer {
+        self.extras.marked = Some(samples);
         self
     }
 

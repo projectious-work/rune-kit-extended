@@ -1,6 +1,8 @@
 //! The parts around and above the panes: toolbar, legend, crosshair and readout (`FIN-014`,
 //! `FIN-015`, `FIN-020`).
 
+use std::rc::Rc;
+
 use rune::{El, Tx, col, row, text};
 use rune_kit::Kit;
 
@@ -33,6 +35,17 @@ fn line_sign(number: usize, shown: bool) -> Vec<Primitive> {
         pattern,
         role,
     }]
+}
+
+/// A small line from high to low with the close, as in a chart without openings (`SPR-030`).
+fn close_sign() -> Vec<Primitive> {
+    let line = |from, to| Primitive::Segment {
+        from,
+        to,
+        width: 2.0,
+        role: PaintRole::Summary,
+    };
+    vec![line([8.0, 0.0], [8.0, 12.0]), line([8.0, 4.0], [13.0, 4.0])]
 }
 
 /// A small candle or OHLC bar as it looks in the pane (`FIN-014`).
@@ -186,7 +199,7 @@ pub(super) fn readout_lines(
     let found = pointed(state)?;
     let mark = *state.marks()?.marks.get(found.number)?;
     let mut lines: Vec<Line> = formats
-        .values(messages, &mark)
+        .values(messages, state.spec(), &mark)
         .into_iter()
         .map(|line| (None, line))
         .collect();
@@ -317,7 +330,7 @@ pub(super) fn toolbar<S: 'static>(
         ),
     ];
     let kept = buttons.split_off(3);
-    let get_mut = link.get_mut;
+    let get_mut = Rc::clone(&link.get_mut);
     let bar = Bar::new(kept).folding(buttons, state.tools, live, move |s: &mut S| {
         let state = get_mut(s);
         state.tools = !state.tools;
@@ -360,11 +373,18 @@ pub(super) fn legend<S: 'static>(
             &messages.financial_falling_candle,
         )
     };
-    let explain = [(true, rising), (false, falling)].map(|(up, name)| {
+    let signs = match state.spec().shows_openings() {
+        true => vec![
+            (mark_sign(true, ohlc), rising),
+            (mark_sign(false, ohlc), falling),
+        ],
+        false => vec![(close_sign(), &messages.financial_close_bar)],
+    };
+    let explain = signs.into_iter().map(|(sign, name)| {
         row()
             .items_center()
             .gap(layout.space.control)
-            .child(swatch(kit, SIGN, &mark_sign(up, ohlc)))
+            .child(swatch(kit, SIGN, &sign))
             .child(words(name))
     });
     let entries = state.spec().overlays().iter().enumerate().map(|(n, o)| {
@@ -390,7 +410,7 @@ pub(super) fn legend<S: 'static>(
         .flex_wrap()
         .items_center()
         .gap(layout.space.group)
-        .children(explain)
+        .children(explain.collect::<Vec<_>>())
         .children(entries.collect::<Vec<_>>())
         .children(grouped)
 }

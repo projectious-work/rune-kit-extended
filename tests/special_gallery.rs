@@ -13,15 +13,16 @@ use std::path::PathBuf;
 use app::{Appearance, Gallery, Page};
 use rune::render::cpu_boot::{CpuPainter, Scene, Target, attach_text};
 use rune::{Env, Key, KeyEvent, Runtime};
-use rune_kit_extended::model::chart::ChartChoice;
 
-const PAGES: [(&str, usize); 7] = [
+const PAGES: [(&str, usize); 9] = [
     ("goals-and-stages", 4),
     ("distributions", 5),
     ("ranges", 6),
     ("scientific", 5),
     ("functions", 11),
     ("directions", 4),
+    ("spreadsheet", 7),
+    ("pies", 7),
     ("chart-builder", 0),
 ];
 
@@ -129,9 +130,39 @@ fn a_chart_of_a_page_says_what_was_chosen() {
 fn the_builder_of_the_gallery_opens_its_lists_and_changes_its_chart() {
     let mut rt = open(false, (1200, 800), "chart-builder");
     click(&mut rt, "chart-builder/kind-trigger");
-    click(&mut rt, "chart-builder/kind-option-3");
+    click(&mut rt, "chart-builder/kind-option-1");
     assert!(Page::from_id("chart-builder").unwrap().fills());
-    let name = format!("{:?} of 240 orders", ChartChoice::Bars);
     let tree = rt.accessibility_json().to_string();
-    assert!(tree.contains(&name), "{tree}");
+    assert!(tree.contains("From 240 orders"), "{tree}");
+}
+
+#[test]
+fn the_builder_of_the_gallery_shows_a_map_of_its_own() {
+    let mut rt = open(false, (1200, 800), "chart-builder");
+    click(&mut rt, "chart-builder/table/2");
+    click(&mut rt, "chart-builder/kind-trigger");
+    // The map is the last of the kinds.
+    rt.key(KeyEvent::from(Key::End));
+    rt.key(KeyEvent::from(Key::Enter));
+    settle(&mut rt);
+    settle(&mut rt);
+    let tree = rt.accessibility_json().to_string();
+    assert!(tree.contains("16 countries on the map"), "{tree}");
+    shot(&mut rt, (1200, 800), "chart-builder-map.png");
+    assert!(rt.presented("chart-builder-map/map").is_some() || tree.contains("Germany"));
+}
+
+#[test]
+fn the_choices_of_the_spreadsheet_pages_change_their_charts() {
+    let mut rt = open(false, (1200, 4400), "spreadsheet");
+    for key in ["toward/2", "stacking/1", "energy/1", "trend/4"] {
+        click(&mut rt, &format!("spreadsheet/{key}"));
+    }
+    settle(&mut rt);
+    let tree = rt.accessibility_json().to_string();
+    assert!(tree.contains("Exponential"), "{tree}");
+    shot(&mut rt, (1200, 4400), "spreadsheet-chosen.png");
+    let mut rt = open(false, (1200, 4400), "pies");
+    click(&mut rt, "spreadsheet/rest/1");
+    shot(&mut rt, (1200, 4400), "pies-chosen.png");
 }
