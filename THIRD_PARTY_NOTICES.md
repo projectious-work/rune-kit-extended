@@ -55,4 +55,6 @@ The site serves the browser build of the gallery with its notices, under `galler
 
 The published site contains the fonts Plus Jakarta Sans, Source Sans 3 and IBM Plex Mono (OFL-1.1, texts
 under `fonts/licenses/` on the site), icons from Tabler Icons (MIT) and Mermaid (MIT, with its
-dependencies; notices in `vendor/mermaid/mermaid.min.js`).
+dependencies; notices in `vendor/mermaid/mermaid.min.js`). Mermaid contains
+[elkjs](https://github.com/kieler/elkjs), unmodified, under EPL-2.0; `vendor/mermaid/NOTICE.txt` on the site
+says where its source code is, and its license text is beside it.
