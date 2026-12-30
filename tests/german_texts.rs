@@ -16,6 +16,7 @@
     feature = "editors",
     feature = "exchange",
     feature = "chess",
+    feature = "chords",
     feature = "maps",
     feature = "math",
     feature = "mobile",
@@ -36,12 +37,12 @@ use rune_kit_extended::view::messages::{
     AlgorithmMessages, AssistantMessages, BibliographyMessages, BiologyMessages,
     CanvasCreateMessages, CanvasLibraryMessages, CanvasLookMessages, CanvasMessages,
     CanvasRecordsMessages, CanvasSlidesMessages, CanvasTableMessages, ChartMessages,
-    ChemistryMessages, ChessMessages, CommentMessages, DateStyle, DrawingMessages, EditorMessages,
-    ExportMessages, FileManagerMessages, GanttDetailMessages, GraphMessages, GridTexts,
-    InputMessages, Locale, MapMessages, MathInputMessages, MathMessages, Messages, MobileMessages,
-    NoticeMessages, OperationsMessages, PortfolioMessages, PrintMessages, ReferenceMessages,
-    ScheduleMessages, SpecialMessages, SwimlaneMessages, TourMessages, ViewerMessages,
-    WorkbenchMessages, german, german_label,
+    ChemistryMessages, ChessMessages, ChordMessages, CommentMessages, DateStyle, DrawingMessages,
+    EditorMessages, ExportMessages, FileManagerMessages, GanttDetailMessages, GraphMessages,
+    GridTexts, InputMessages, Locale, MapMessages, MathInputMessages, MathMessages, Messages,
+    MobileMessages, NoticeMessages, OperationsMessages, PortfolioMessages, PrintMessages,
+    ReferenceMessages, ScheduleMessages, SpecialMessages, SwimlaneMessages, TourMessages,
+    ViewerMessages, WorkbenchMessages, german, german_label,
 };
 use rune_kit_extended::view::stories::{Story, stories};
 use serde_json::Value;
@@ -104,6 +105,7 @@ fn tables() -> Vec<Table> {
         CanvasTableMessages
         ChartMessages
         ChessMessages
+        ChordMessages
         EditorMessages
         CommentMessages
         ExportMessages

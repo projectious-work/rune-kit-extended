@@ -131,6 +131,8 @@ pub enum Page {
     Quantum,
     /// A field for a formula in TeX.
     FormulaInput,
+    /// Songs with chords, tablature and fingerings.
+    Chords,
     /// Panels in tabs that the user arranges.
     Docking,
     Ribbon,
@@ -451,6 +453,7 @@ const GROUPS: [Group; 10] = [
             Page::Feynman,
             Page::Quantum,
             Page::FormulaInput,
+            Page::Chords,
         ],
     },
 ];
@@ -531,6 +534,7 @@ impl Page {
             Page::Feynman => about("feynman", "Feynman diagrams", &signs::FEYNMAN, "Particles that meet, change and part, as lines and vertices."),
             Page::Quantum => about("quantum-circuits", "Quantum circuits", &signs::QUANTUM, "Qubits, the gates that act on them, and what a measurement does."),
             Page::FormulaInput => about("formula-input", "Formula input", &signs::FORMULA_FIELD, "Write a formula in TeX and see it while typing."),
+            Page::Chords => about("chords", "Chords", &signs::FINGERS, "Words with chords over them, tablature, and how the fingers stand."),
             Page::Pivot => about("pivot", "Pivot table", &signs::PIVOT, "5,000 orders totalled by the fields that you put on rows and columns."),
             Page::Phones => about("phone-layouts", "Phone layouts", &super::phones::PHONE, "An application, a table, a dashboard and a toolbar as wide as a phone."),
             Page::TaskList => about("task-list", "Task list", &signs::TASKS, "Tasks below their phases, with saved views and actions on many tasks."),
@@ -693,6 +697,7 @@ impl Page {
             Page::Feynman => "Feynman diagrams that arrange themselves, with waves, coils and momenta, and names as formulas.",
             Page::Quantum => "Quantum circuits whose steps find their own columns, with controls, results, frames and formulas.",
             Page::FormulaInput => "A preview that follows each letter, the place of a mistake, and buttons for what is hard to remember.",
+            Page::Chords => "A song that moves to another key, a tablature with its signs, and fingerings for guitar and ukulele.",
             Page::JsonTree => "A tree of JSON that keeps every number as it was written and draws only the rows in view.",
             Page::Images => "A carousel that takes touch and keys, and a line between two pictures.",
             Page::ImageEditing => "Turning, cutting and marking a picture; what is covered is gone in the new one.",

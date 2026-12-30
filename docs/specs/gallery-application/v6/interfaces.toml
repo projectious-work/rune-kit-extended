@@ -532,6 +532,11 @@ title = "Formula input"
 group = "notation"
 shows = ["F-130"]
 [[page]]
+id = "chords"
+title = "Chords"
+group = "notation"
+shows = ["F-148"]
+[[page]]
 id = "overview"
 title = "Build and computer"
 group = "internals"
@@ -836,6 +841,9 @@ sentence = "Quantum circuits whose steps find their own columns, with controls, 
 [[adds]]
 page = "formula-input"
 sentence = "A preview that follows each letter, the place of a mistake, and buttons for what is hard to remember."
+[[adds]]
+page = "chords"
+sentence = "A song that moves to another key, a tablature with its signs, and fingerings for guitar and ukulele."
 
 # --- Pages of Rune's standard components, below the part "Rune" and in this order (GAL-067). They are the standard pages of
 # the kitchen sink of rune-theme-projectious. The examples are identities of Rune's own gallery at the pinned revision; those
@@ -1450,6 +1458,30 @@ id = "notation-own"
 title = "Write your own"
 shows = "a field for SMILES, mhchem or chemfig and its drawing"
 does = "choose the notation and write; a fault is named with its place and the last drawing stays"
+[[sample]]
+page = "chords"
+id = "chord-song"
+title = "A song with chords"
+shows = "a folk song with fingerings, verse, chorus and a chord grid"
+does = "move the chords by half steps, hide the fingerings, choose guitar or ukulele and German names of the notes, export; the page says what was reported"
+[[sample]]
+page = "chords"
+id = "riff"
+title = "Tablature"
+shows = "four bars of a blues of this project, with slurs, a slide, a bent string and vibrato"
+does = "step through the beats; the page says which one is marked"
+[[sample]]
+page = "chords"
+id = "fingerings"
+title = "Fingerings"
+shows = "chords for a guitar, for the left hand and for a ukulele"
+does = "nothing; the pictures are for reading"
+[[sample]]
+page = "chords"
+id = "own-song"
+title = "Your own"
+shows = "a song from a field"
+does = "write a song in ChordPro; the page says what was not read, and the song goes into a file"
 [[sample]]
 page = "export"
 id = "export-chart"
