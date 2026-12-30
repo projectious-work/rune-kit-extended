@@ -1,6 +1,6 @@
 # Interface catalog of data-grid (feature v3).
 catalog_version = 1
-architecture_catalog = "docs/specs/rune-kit-extended-architecture/v7/interfaces.toml"
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v6/interfaces.toml"
 
 [time]
 module = "model.time"
@@ -23,7 +23,7 @@ ties = "the order of the source"
 
 [row_source]
 trait = "RowSource"
-methods = ["len() -> usize", "id(row: usize) -> &Id", "value(row: usize, column: &Id) -> CellValue", "is_loaded(row: usize) -> bool, true by default; asked only for a provider", "parent(row: usize) -> Option<&Id>, None by default; see tree-table@v1"]
+methods = ["len() -> usize", "id(row: usize) -> &Id", "value(row: usize, column: &Id) -> CellValue", "is_loaded(row: usize) -> bool, true by default; asked only for a provider"]
 provider = "DataGridState::provided(): the host filters and sorts; the grid keeps the order, has no groups and totals, and never reads a row that is not loaded"
 
 [column_spec]
@@ -32,17 +32,23 @@ editors = ["Text", "Integer", "Decimal", "Float", "Boolean", "Date"]
 
 [view_config]
 type = "ViewConfig"
-fields = ["schema_version: u32", "sort: Vec<SortSpec>", "filters: Vec<FilterSpec>", "condition: ConditionGroup", "search: String", "group: Vec<Id>", "columns: Vec<ColumnView>"]
+fields = ["schema_version: u32", "sort: Vec<SortSpec>", "filters: Vec<FilterSpec>", "search: String", "group: Vec<Id>", "columns: Vec<ColumnView>"]
 column_view = ["id: Id", "visible: bool", "width: f32", "frozen: bool"]
 sort_spec = ["column: Id", "descending: bool"]
-filter_operators = ["Is(Vec<CellValue>)", "IsNot(Vec<CellValue>)", "Contains(String)", "NotContains(String)", "AtLeast(CellValue)", "AtMost(CellValue)", "Missing", "Present", "Custom(name, function)"]
-combination = "all filters, the condition of filter-groups@v1 and the search hold; search holds when any visible column contains the text, without case"
+filter_operators = ["Is(Vec<CellValue>)", "Contains(String)", "AtLeast(CellValue)", "AtMost(CellValue)", "Missing", "Present", "Custom(name, function)"]
+combination = "all filters and the search hold; search holds when any visible column contains the text, without case"
 
 [stored_view_config]
 column_widths = "COLUMN_WIDTHS: 24.0 to 4000.0 points"
 format = "self-describing, such as JSON; its layout has types of its own; decimals, floats, dates and instants as text"
-versions = "2 is written; 1 is read, without a condition"
-other_version = "for any other version only the version is read; reading fails with an error that says unsupported_version and the number. ViewConfig::check and DataGridState::set_config give unsupported_version for a value built with another one"
+other_version = "only the version is read; reading fails with an error that says unsupported_version and the number. ViewConfig::check and DataGridState::set_config give unsupported_version for a value built with another one"
+
+# The keys are the names in the error limit_exceeded. ViewConfig::check and DataGridState::set_config give it.
+[view_config_limits]
+filters = 256
+sort = "256 columns"
+filter_values = "100000 in all lists together"
+paragraph_effort = "of the search text and the Contains texts together, as in document-viewer@v3"
 
 [row_plan]
 function = "plan(&source, &columns, &ViewConfig) -> Result<RowPlan, ModelError>"
@@ -52,7 +58,7 @@ aggregates = ["Count: values that are not missing", "Sum", "Min", "Max", "Mean: 
 sum = "Integer and Decimal exactly, with the largest scale; overflow otherwise; Float as Float; missing values are left out; no value gives Missing; other kinds give Missing"
 
 [errors]
-used = ["duplicate_id", "unknown_id", "dependency_cycle", "non_finite", "overflow", "limit_exceeded", "paste_shape", "invalid_number", "unsupported_version"]
+used = ["duplicate_id", "unknown_id", "non_finite", "overflow", "limit_exceeded", "paste_shape", "invalid_number", "unsupported_version"]
 
 # --- Delimited text: module model.export ---
 
@@ -69,20 +75,17 @@ read_line_endings = "CRLF, LF and CR end a row outside quotes; a line ending at 
 [data_grid]
 new = "DataGrid::new(name, get, get_mut, source); the element key is part of DataGridState::new(key, columns)"
 types = ["DataGrid", "DataGridState", "DataGridEvent", "ColumnManager", "FilterBar", "CellEdit"]
-added_types = ["FilterBuilder", "SavedViews", "SavedViewEvent", "BulkBar", "BulkAction", "ColumnGroup"]
-alignment = "numbers stand at the end of the cell; for a column without an editor its first values say whether it holds numbers"
 host_parts = ["render(column, value, kit) -> Option<El>", "format(column, value) -> String", "editor(column, f(value, kit, CellEdit) -> El); CellEdit gives the handlers commit(value) and cancel()"]
 data = "data(Loadable<()>) shows the preset for anything but Ready"
-slow_text = "a cell whose text has the effort of paragraph_effort in document-viewer@v2 shows its first 1,000 characters and an ellipsis"
+slow_text = "a cell whose text has the effort of paragraph_effort in document-viewer@v3, alone or with the others in view, shows its first 1,000 characters and an ellipsis; a total or filter shows its beginning"
 requests = "one request covers the missing rows within 100 rows of the first one that comes into view; DataGridState::answer(RequestId) -> Applied"
 column_manager = "show, freeze, move and sort each column with buttons and check boxes; one press on sort goes from none to ascending, descending and none; the last visible column cannot be hidden"
-clear_filters = "clear removes the condition too"
 filter_bar = "search, lists of at most 100 values with counts (not for a provider), clear (with `on_clear(any, clear)` also something of the host's), and export of the shown rows with a row of titles"
 committed_state = ["config: ViewConfig", "selection: BTreeSet<Id>"]
-# Rune's table lets code select one row only; with boxes the grid keeps the selection itself.
-host_selection = ["DataGridState::select_rows(rows), with boxes", "DataGridState::select_row(&Id) -> bool", "DataGridState::clear_selection()"]
+# Rune's table lets code select one row only, so a host cannot set a larger selection.
+host_selection = ["DataGridState::select_row(&Id) -> bool", "DataGridState::clear_selection()"]
 transient_state = ["cursor: Option<(Id, Id)>", "scroll", "hover", "resize or move of a column", "text of the open editor"]
-events = ["ConfigChanged(ViewConfig)", "SelectionChanged(Vec<Id>)", "Edited(Vec<CellChange>)", "RowsNeeded { request_id, first, count }", "Cancelled { request_id }", "Export { text }", "ClosedRowsChanged(Vec<Id>)", "DetailsChanged(Vec<Id>)", "PinnedChanged(Vec<Id>)", "BlockChanged(CellBlock)"]
+events = ["ConfigChanged(ViewConfig)", "SelectionChanged(Vec<Id>)", "Edited(Vec<CellChange>)", "RowsNeeded { request_id, first, count }", "Cancelled { request_id }", "Export { text }"]
 events_note = "DataGridEvent is non_exhaustive: later versions add variants without breaking a host"
 cell_change = ["row: Id", "column: Id", "before: CellValue", "after: CellValue"]
 cell_change_before = "the value that the user saw: for an edit the one the editor was opened on, for a paste the one at the paste; a host that applies an outdated change records the value it replaced in its EditHistory"
@@ -90,8 +93,6 @@ element_keys = "row: r/<n>/<row id>; column panel: <key>/columns/column/<column 
 keys = { arrows = "move the cursor", home_end = "first and last column; with Ctrl or Cmd first and last row", page = "one page up or down", space = "select the row", shift_arrows = "extend the selection", enter = "edit, and commit", select_all = "Ctrl or Cmd with A selects every row", escape = "cancel the edit; else reduce the selection to the row of the cursor, and empty it when it is that already", copy_paste = "Ctrl or Cmd with C and V, as TSV" }
 roles = { root = "grid, with row and column count", header = "columnheader with sort direction", row = "row, selected", cell = "gridcell" }
 
-# The texts, as fields of `Messages`; the code names each one. The texts of the additions are fields of `GridTexts`,
-# which a host replaces with `Kit::with_ext`.
+# The texts, as fields of `Messages`; the code names each one.
 [message_fields]
 fields = "every field of Messages that starts with grid_, except those that grid-analysis@v1 lists"
-values = ["GridTexts: yes, no"]

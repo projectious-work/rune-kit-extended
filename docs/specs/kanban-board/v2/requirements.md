@@ -64,6 +64,8 @@ which prevails for them.
   cards; while a card of another column is held it SHALL say so on screen too, and its cards SHALL step back. A drop on it SHALL
   report nothing and say why; keys and buttons SHALL pass it by, and say so where no open column follows. Cards SHALL be able
   to leave a closed column and to change their order in it.
+- **KAN-063** Where all columns fit beside each other with at least 216 points each, they SHALL share the width of the board up to
+  360 points each, so that none is cut. Otherwise they SHALL be 272 points wide and scroll sideways.
 
 ## Answers and late updates
 

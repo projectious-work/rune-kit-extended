@@ -2,9 +2,10 @@
 
 use std::cmp::Ordering;
 
-use rune::{El, TextEdit, Tx, col, row, text};
+use rune::{El, Icon, TextEdit, Tx, col, row, text};
 use rune_kit::{
-    Button, ButtonVariant, Checkbox, IconButton, IconButtonVariant, Kit, TextInput, glyphs,
+    Button, ButtonVariant, Checkbox, ControlSize, IconButton, IconButtonVariant, Kit, TextInput,
+    glyphs,
 };
 
 use super::link::Link;
@@ -17,6 +18,7 @@ use crate::model::grid::{
     ViewConfig, WriteOptions,
 };
 use crate::view::messages::{Messages, fill};
+use crate::view::patterns::signs;
 use crate::view::tokens::{GridTokens, caption, measures};
 
 /// The narrowest and the widest search field, in rows of the grid: beside a table it has a line of
@@ -126,9 +128,9 @@ impl<S: 'static, R: RowSource + 'static> ColumnManager<S, R> {
         let to = |other: Option<usize>| {
             other.filter(|o| views.get(*o).is_some_and(|v| v.frozen == view.frozen))
         };
-        let step = |label: &str, name: &str, part: &str, target: Option<usize>| {
-            let button = Button::new(label)
-                .variant(ButtonVariant::Ghost)
+        let step = |sign: &'static Icon, name: &str, part: &str, target: Option<usize>| {
+            let button = IconButton::new(sign)
+                .variant(IconButtonVariant::GhostMuted)
                 .press_on_return(true);
             let other = target.and_then(|target| views.get(target));
             let button = match other.map(|v| v.id.clone()) {
@@ -149,7 +151,7 @@ impl<S: 'static, R: RowSource + 'static> ColumnManager<S, R> {
             .disabled(last)
             .on_toggle_tx(self.views_step(&view.id, |v, at| v[at].visible = !v[at].visible));
         let freeze = IconButton::new(&glyphs::LOCK)
-            .variant(IconButtonVariant::Ghost)
+            .variant(IconButtonVariant::GhostMuted)
             .label(named(&messages.grid_freeze))
             .pressed(view.frozen)
             .press_on_return(true)
@@ -162,12 +164,17 @@ impl<S: 'static, R: RowSource + 'static> ColumnManager<S, R> {
             .children([
                 freeze.build(kit).key(key("freeze")),
                 step(
-                    "↑",
+                    &signs::UP,
                     &messages.grid_move_earlier,
                     "earlier",
                     to(at.checked_sub(1)),
                 ),
-                step("↓", &messages.grid_move_later, "later", to(Some(at + 1))),
+                step(
+                    &signs::DOWN,
+                    &messages.grid_move_later,
+                    "later",
+                    to(Some(at + 1)),
+                ),
             ])
             .children(
                 state
@@ -199,9 +206,9 @@ impl<S: 'static, R: RowSource + 'static> ColumnManager<S, R> {
         let levels = group.iter().enumerate().map(|(at, id)| {
             let name = title(id);
             let key = |part: &str| group_key(state, id, part);
-            let step = |sign: &str, template: &str, part: &str, target: Option<usize>| {
-                let button = Button::new(sign)
-                    .variant(ButtonVariant::Ghost)
+            let step = |sign: &'static Icon, template: &str, part: &str, target: Option<usize>| {
+                let button = IconButton::new(sign)
+                    .variant(IconButtonVariant::GhostMuted)
                     .press_on_return(true);
                 let button = match target {
                     Some(target) => {
@@ -221,8 +228,13 @@ impl<S: 'static, R: RowSource + 'static> ColumnManager<S, R> {
             let inner = Some(at + 1).filter(|&next| next < group.len());
             let space = measures(kit).space;
             let cluster = row().gap(space.control).items_center().children([
-                step("↑", &messages.grid_group_outer, "outer", at.checked_sub(1)),
-                step("↓", &messages.grid_group_inner, "inner", inner),
+                step(
+                    &signs::UP,
+                    &messages.grid_group_outer,
+                    "outer",
+                    at.checked_sub(1),
+                ),
+                step(&signs::DOWN, &messages.grid_group_inner, "inner", inner),
                 self.regroup(state, kit, id, &name, false),
             ]);
             row()
@@ -267,29 +279,26 @@ impl<S: 'static, R: RowSource + 'static> ColumnManager<S, R> {
             (&messages.grid_group_remove, "remove", "add")
         };
         let label = fill(template, &[("label", title)]);
-        let (shown, variant) = if add {
-            (title.to_owned(), ButtonVariant::Neutral)
-        } else {
-            ("×".to_owned(), ButtonVariant::Ghost)
-        };
         let (link, id, next) = (self.link.clone(), id.clone(), group_key(state, id, other));
         let key = group_key(state, &id, part);
-        Button::new(shown)
-            .variant(variant)
-            .press_on_return(true)
-            .on_press(move |s: &mut S, tx: &mut Tx| {
-                link.arrange(s, tx, |config| {
-                    if add {
-                        config.group.push(id.clone());
-                    } else {
-                        config.group.retain(|c| *c != id);
-                    }
-                });
-                tx.focus_when_shown(next.clone(), true);
-            })
-            .build(kit)
-            .key(key)
-            .label(label)
+        let press = move |s: &mut S, tx: &mut Tx| {
+            link.arrange(s, tx, |config| {
+                if add {
+                    config.group.push(id.clone());
+                } else {
+                    config.group.retain(|c| *c != id);
+                }
+            });
+            tx.focus_when_shown(next.clone(), true);
+        };
+        let button = if add {
+            let button = Button::new(title.to_owned()).variant(ButtonVariant::Neutral);
+            button.press_on_return(true).on_press(press).build(kit)
+        } else {
+            let button = IconButton::new(&glyphs::CLOSE).variant(IconButtonVariant::GhostMuted);
+            button.press_on_return(true).on_press(press).build(kit)
+        };
+        button.key(key).label(label)
     }
 
     /// A button that goes from not sorted to ascending, descending and back. Other columns keep their
@@ -298,15 +307,28 @@ impl<S: 'static, R: RowSource + 'static> ColumnManager<S, R> {
         let messages = kit.ext::<Messages>();
         let (sign, status) = sort_state(state.config(), id, &messages);
         let name = fill(&messages.grid_sort, &[("label", title), ("state", &status)]);
+        let sorts = &state.config().sort;
+        let glyph = match sorts.iter().find(|spec| spec.column == *id) {
+            None => &signs::UNSORTED,
+            Some(spec) if spec.descending => &signs::DESCENDING,
+            Some(_) => &signs::ASCENDING,
+        };
+        // Among several orders the place of each one counts, so it stands beside the sign.
+        let ranked = sorts.len() > 1 && sorts.iter().any(|spec| spec.column == *id);
         let (link, id) = (self.link.clone(), id.clone());
-        Button::new(sign)
-            .variant(ButtonVariant::Ghost)
-            .press_on_return(true)
-            .on_press(move |s: &mut S, tx: &mut Tx| {
-                link.arrange(s, tx, |config| next_sort(config, &id));
-            })
-            .build(kit)
-            .label(name)
+        let press = move |s: &mut S, tx: &mut Tx| {
+            link.arrange(s, tx, |config| next_sort(config, &id));
+        };
+        let button = if ranked {
+            let button = Button::new(sign)
+                .variant(ButtonVariant::Ghost)
+                .control_size(ControlSize::Small);
+            button.press_on_return(true).on_press(press).build(kit)
+        } else {
+            let button = IconButton::new(glyph).variant(IconButtonVariant::GhostMuted);
+            button.press_on_return(true).on_press(press).build(kit)
+        };
+        button.label(name)
     }
 }
 
