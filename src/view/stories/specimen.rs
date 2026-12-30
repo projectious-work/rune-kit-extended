@@ -227,8 +227,13 @@ fn chart(kit: &Kit) -> El {
             ("crosshair", Value::Color(t.crosshair)),
             ("selection", Value::Color(t.selection)),
             ("annotation", Value::Color(t.annotation)),
+            ("guide_width", Value::Size(t.guide_width)),
+            ("axis_width", Value::Size(t.axis_width)),
+            ("outline_width", Value::Size(t.outline_width)),
             ("line_width", Value::Size(t.line_width)),
+            ("strong_width", Value::Size(t.strong_width)),
             ("marker_size", Value::Size(t.marker_size)),
+            ("area_share", Value::Size(t.area_share)),
         ],
     )
 }
