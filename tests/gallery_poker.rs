@@ -51,7 +51,11 @@ fn open(dark: bool, size: (f32, f32)) -> Runtime<Gallery> {
 fn click(rt: &mut Runtime<Gallery>, part: &str) {
     let key = format!("canvas/poker/{part}");
     let to = key.clone();
-    rt.update(move |_, tx| tx.scroll_into_view_in("canvas/poker/scroll", to));
+    rt.update(move |_, tx| {
+        for part in ["begin", "choose", "shown"] {
+            tx.scroll_into_view_in(format!("canvas/poker/scroll/{part}"), to.clone());
+        }
+    });
     settle(rt);
     rt.click(&key);
     settle(rt);

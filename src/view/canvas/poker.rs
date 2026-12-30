@@ -257,15 +257,16 @@ pub(super) fn panel<S: 'static>(link: &Link<S>, s: &S, width: f32, kit: &Kit) ->
         words: &words,
         width,
     };
-    let body = match state.poker.round() {
-        None => draw.start(),
-        Some(round) if round.is_revealed() => draw.result(round),
-        Some(round) => draw.choice(round),
+    // Each part has a key of its own, so that it begins at its top.
+    let (part, body) = match state.poker.round() {
+        None => ("begin", draw.start()),
+        Some(round) if round.is_revealed() => ("shown", draw.result(round)),
+        Some(round) => ("choose", draw.choice(round)),
     };
     let past = draw.past();
     let layout = measures(kit);
     let list = col()
-        .key(link.poker("scroll"))
+        .key(link.poker(&format!("scroll/{part}")))
         .grow(1.0)
         .min_h(0.0)
         .gap(layout.space.group)

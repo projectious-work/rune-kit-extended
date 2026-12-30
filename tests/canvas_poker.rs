@@ -183,8 +183,11 @@ impl Table {
     /// Brings a part of the panel into view.
     fn scroll(&mut self, part: &str) {
         let key = format!("canvas/poker/{part}");
-        self.rt
-            .update(move |_, tx| tx.scroll_into_view_in("canvas/poker/scroll", key));
+        self.rt.update(move |_, tx| {
+            for part in ["begin", "choose", "shown"] {
+                tx.scroll_into_view_in(format!("canvas/poker/scroll/{part}"), key.clone());
+            }
+        });
         settle(&mut self.rt);
     }
 
@@ -402,6 +405,10 @@ fn cnv369_targets_are_large_enough_for_fingers() {
     let touch = Kit::neutral(false).with_touch_controls(true);
     let mut table = chosen(touch, (360.0, 760.0));
     table.click("reveal");
+    // The outcome is seen first, however far the user had gone down before.
+    let [_, y, ..] = rect(&table.rt, "canvas/poker/outcome");
+    let [_, top, _, high] = rect(&table.rt, "canvas/poker/scroll/shown");
+    assert!(y > top && y < top + high, "{y} {top} {high}");
     for part in ["take", "again", "next", "past"] {
         if table.rt.find(&format!("canvas/poker/{part}")).is_some() {
             table.scroll(part);
