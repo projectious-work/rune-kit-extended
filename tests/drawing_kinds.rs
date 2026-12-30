@@ -177,7 +177,7 @@ fn a_circuit_says_its_parts_and_their_connections() {
     ];
     let circuit = Circuit::new(parts, vec![vec![[0, 4], [6, 4]]]).unwrap();
     let drawing = sketched(&circuit);
-    assert_eq!(drawing.summary(), "4 parts");
+    assert_eq!(drawing.summary(), "Parts: 4");
     assert_eq!(detail(&drawing, "r"), "Resistor; connected to U1, H1");
 }
 
@@ -190,6 +190,6 @@ fn a_logic_diagram_says_the_values_of_its_gates() {
         LogicPart::output("y", "Y", "n"),
     ];
     let drawing = sketched(&Logic::new(parts).unwrap());
-    assert_eq!(drawing.summary(), "4 parts");
+    assert_eq!(drawing.summary(), "Parts: 4");
     assert_eq!(detail(&drawing, "n"), "value 0; takes A, B");
 }

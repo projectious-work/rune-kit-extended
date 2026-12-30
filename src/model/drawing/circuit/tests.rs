@@ -214,5 +214,32 @@ fn cir046_parts_are_named_with_kind_value_and_neighbors() {
     );
     assert_eq!(drawing.parts()[0].name, "Voltage source");
     assert_eq!(drawing.parts()[0].detail, "connected to R1, R2, Ground");
-    assert_eq!(drawing.summary(), "4 parts");
+    assert_eq!(drawing.summary(), "Parts: 4");
+}
+
+#[test]
+fn cir040_a_point_that_repeats_the_one_before_is_no_line() {
+    let wires = |more: Vec<[i32; 2]>| {
+        let wires = vec![vec![[0, 0], [2, 0]], vec![[2, 0], [2, 0], [4, 0]], more];
+        Circuit::new(Vec::new(), wires).expect("a circuit")
+    };
+    let circuit = wires(vec![[2, 0], [2, 0]]);
+    assert!(circuit.joints().is_empty());
+    assert_eq!(circuit.wires().len(), 2);
+    assert_eq!(wires(vec![[2, 0], [2, 3]]).joints(), [[2, 0]]);
+}
+
+#[test]
+fn cir046_of_many_neighbors_only_the_first_are_named() {
+    let parts = (0..500).map(|n| {
+        let (x, name) = (n * 2 - 500, format!("R{n}"));
+        CircuitPart::between(name.clone(), PartKind::Resistor, [x, 0], [x, 4]).named(name)
+    });
+    let rail = vec![vec![[-500, 0], [498, 0]]];
+    let circuit = Circuit::new(parts.collect(), rail).expect("a circuit");
+    let drawing = drawn(&circuit);
+    assert_eq!(
+        drawing.parts()[0].detail,
+        "Resistor; connected to R1, R2, R3, R4, R5, R6, R7, R8, R9, R10 and 489 more"
+    );
 }

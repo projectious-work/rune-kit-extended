@@ -240,7 +240,7 @@ impl Circuit {
         }
     }
 
-    fn detail(&self, at: usize, pen: &Sketch<'_>) -> String {
+    fn detail(&self, at: usize, names: &[String], pen: &Sketch<'_>) -> String {
         let part = &self.parts[at];
         let mut told = Vec::new();
         if !part.name.is_empty() {
@@ -252,7 +252,7 @@ impl Circuit {
         for text in [&part.value, &part.current, &part.voltage] {
             told.push(spoken(pen, text));
         }
-        let names = listed(self.joined(at).map(|other| self.name(other, pen)));
+        let names = listed(pen, self.joined(at).map(|other| names[other].clone()));
         if !names.is_empty() {
             told.push(pen.words("connected to {names}", &[("names", &names)]));
         }
@@ -266,6 +266,8 @@ impl Picture for Circuit {
         for points in &self.wires {
             pen.line(points.iter().map(|p| place(*p)).collect::<Vec<_>>(), wire);
         }
+        // Once for all, because every part may be connected to every other one.
+        let names: Vec<String> = (0..self.parts.len()).map(|at| self.name(at, pen)).collect();
         for (at, part) in self.parts.iter().enumerate() {
             let norm = self.norm;
             let area = match part.shape {
@@ -297,14 +299,14 @@ impl Picture for Circuit {
                     part.draw_at(&mut symbol, kind)
                 }
             };
-            let (name, detail) = (self.name(at, pen), self.detail(at, pen));
-            pen.part(&part.id, name, detail, area);
+            let detail = self.detail(at, &names, pen);
+            pen.part(&part.id, names[at].clone(), detail, area);
         }
         for joint in &self.joints {
             let [x, y] = place(*joint);
             pen.line([[x - 0.1, y], [x, y]], wire.tip(Tip::Dot));
         }
         let count = self.parts.len().to_string();
-        pen.summarize(pen.words("{count} parts", &[("count", &count)]));
+        pen.summarize(pen.words("Parts: {count}", &[("count", &count)]));
     }
 }

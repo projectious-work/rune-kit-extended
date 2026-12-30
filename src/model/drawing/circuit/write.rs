@@ -43,15 +43,35 @@ pub(in crate::model::drawing) fn said(parts: &[String]) -> String {
     there.map(String::as_str).collect::<Vec<_>>().join("; ")
 }
 
-/// Names without the later ones that are the same.
-pub(in crate::model::drawing) fn listed(names: impl IntoIterator<Item = String>) -> String {
+/// The most names that are read out one by one.
+const MOST_LISTED: usize = 10;
+
+/// Names without the later ones that are the same. Of many, only the number of the last ones.
+pub(in crate::model::drawing) fn listed(
+    pen: &Sketch<'_>,
+    names: impl IntoIterator<Item = String>,
+) -> String {
     let mut all: Vec<String> = Vec::new();
+    let mut more = 0_usize;
     for name in names {
-        if !all.contains(&name) {
+        if all.contains(&name) {
+            continue;
+        }
+        if all.len() < MOST_LISTED {
             all.push(name);
+        } else {
+            more += 1;
         }
     }
-    all.join(", ")
+    let names = all.join(", ");
+    if more == 0 {
+        return names;
+    }
+    let count = more.to_string();
+    pen.words(
+        "{names} and {count} more",
+        &[("names", &names), ("count", &count)],
+    )
 }
 
 /// A name as it is read out: one with a line over it is "not" that name.

@@ -345,7 +345,10 @@ impl Circuit {
     /// [`ModelError::LimitExceeded`] above [`MOST_CIRCUIT_PARTS`] or [`MOST_CIRCUIT_POINTS`] or
     /// beyond [`FARTHEST_GRID_POINT`], [`ModelError::DuplicateId`] for an identity that two parts
     /// have, and [`ModelError::InvalidDomain`] for a part whose ends are less than two steps apart.
-    pub fn new(parts: Vec<CircuitPart>, wires: Vec<Vec<GridPoint>>) -> Result<Circuit, ModelError> {
+    pub fn new(
+        parts: Vec<CircuitPart>,
+        mut wires: Vec<Vec<GridPoint>>,
+    ) -> Result<Circuit, ModelError> {
         let limit = |limit| Err(ModelError::LimitExceeded { limit });
         if parts.len() > MOST_CIRCUIT_PARTS {
             return limit("circuit_parts");
@@ -373,6 +376,9 @@ impl Circuit {
         if wires.iter().flatten().flatten().any(far) {
             return limit("grid_point");
         }
+        // A point that is there twice would count as two lines.
+        wires.iter_mut().for_each(Vec::dedup);
+        wires.retain(|wire| wire.len() > 1);
         let nets::Found { joints, nets } = nets::find(&parts, &wires);
         Ok(Circuit {
             parts,
@@ -411,7 +417,7 @@ impl Circuit {
         self.by_id.get(id).map(|at| &self.parts[*at])
     }
 
-    /// Its wires.
+    /// Its wires, without points that repeat the one before and without wires of one point.
     pub fn wires(&self) -> &[Vec<GridPoint>] {
         &self.wires
     }

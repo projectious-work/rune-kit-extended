@@ -2,7 +2,8 @@
 
 /// The German texts by the English ones.
 pub(super) const GERMAN: super::Texts = &[
-    ("{count} parts", "{count} Bauteile"),
+    ("Parts: {count}", "Bauteile: {count}"),
+    ("{names} and {count} more", "{names} und {count} weitere"),
     ("connected to {names}", "verbunden mit {names}"),
     ("Resistor", "Widerstand"),
     ("Fuse", "Sicherung"),

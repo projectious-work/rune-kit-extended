@@ -11,7 +11,7 @@ prevails for them.
   them. If the values never come to rest, then only what the inputs decide SHALL be known.
 - **CIR-012** An input SHALL be able to turn a signal around, which a small circle SHALL show. The outputs of a block
   SHALL have the values that the application gives.
-- **CIR-013** If an identity occurs twice, a signal comes from a part or an output that is not there, or there is more
+- **CIR-013** If an identity or a name of the outputs of a block occurs twice, a signal comes from a part or an output that is not there, or there is more
   than a limit allows, then the model SHALL refuse the diagram with a code.
 
 ## Logic: places
@@ -44,7 +44,8 @@ prevails for them.
 - **CIR-030** Each part of a logic diagram SHALL be read out with its name or kind, its value and the parts whose
   signals it takes.
 - **CIR-046** Each part of a circuit SHALL be read out with its name or kind, its value and the parts that it is
-  connected to. The texts of the library SHALL be there in English and German.
+  connected to; of more than ten, the first ten and the number of the others. The texts of the library SHALL be there
+  in English and German.
 
 ## Security and data
 

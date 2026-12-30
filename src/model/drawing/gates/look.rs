@@ -241,8 +241,16 @@ impl Logic {
                 None => pen.words("value not known", &[]),
             });
         }
-        let sources = self.links[at].iter().map(|signal| self.source[*signal]);
-        let names = listed(sources.map(|source| self.name(source, pen)));
+        let taken = self.links[at].iter().zip(&part.inputs);
+        let taken = taken.map(|(link, signal)| {
+            let name = self.name(self.source[*link], pen);
+            if signal.inverted {
+                pen.words("not {name}", &[("name", &name)])
+            } else {
+                name
+            }
+        });
+        let names = listed(pen, taken);
         if !names.is_empty() {
             told.push(pen.words("takes {names}", &[("names", &names)]));
         }
@@ -298,6 +306,6 @@ impl Picture for Logic {
             pen.part(&part.id, name, detail, area);
         }
         let count = self.parts.len().to_string();
-        pen.summarize(pen.words("{count} parts", &[("count", &count)]));
+        pen.summarize(pen.words("Parts: {count}", &[("count", &count)]));
     }
 }

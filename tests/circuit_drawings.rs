@@ -127,7 +127,7 @@ fn cir012_the_inputs_change_the_values() {
 fn cir046_the_keys_walk_from_part_to_part() {
     let mut rt = open(false, WIDE);
     click(&mut rt, "circuits/pick/0");
-    assert_eq!(said(&rt, "circuit-lamp/summary"), "8 parts");
+    assert_eq!(said(&rt, "circuit-lamp/summary"), "Parts: 8");
     // A press beside the drawing gives the pane the focus and selects nothing.
     let ([x, y, ..], ..) = rt.presented("circuit-lamp/pane").unwrap();
     let corner = (x + 6.0, y + 6.0);

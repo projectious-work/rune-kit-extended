@@ -346,6 +346,13 @@ fn cir030_every_part_is_named_with_its_kind_value_and_sources() {
     let (name, detail) = told("not", &latch);
     assert_eq!(name, "not Q");
     assert_eq!(detail, "Output; value not known; takes NOR gate");
+    let turned = Logic::new(vec![
+        LogicPart::input("a", "A"),
+        LogicPart::input("b", "B"),
+        LogicPart::gate("g", GateKind::And, [Signal::of("a").inverted(), "b".into()]),
+    ]);
+    let (_, detail) = told("g", &drawn(&turned.expect("a circuit")));
+    assert_eq!(detail, "value not known; takes not A, B");
     // The line over a negated name is drawn, not written.
     let over = |mark: &Mark| matches!(mark, Mark::Text { words, .. } if words.contains('\u{305}'));
     assert!(!latch.marks().iter().any(over));
@@ -374,4 +381,22 @@ fn cir023_what_is_1_differs_in_color_strength_and_digit() {
         _ => None,
     });
     assert_eq!(digits.collect::<Vec<_>>(), ["1", "1", "0", "0", "0"]);
+}
+
+#[test]
+fn cir010_a_gate_without_inputs_has_no_value() {
+    for kind in GateKind::ALL {
+        assert_eq!(kind.output([]), None, "{kind:?}");
+    }
+}
+
+#[test]
+fn cir013_two_outputs_of_a_block_need_two_names() {
+    let block = |outputs: [&str; 2]| {
+        let inputs: [(&str, &str); 0] = [];
+        Logic::new(vec![LogicPart::block("b", "B", inputs, outputs)])
+    };
+    assert!(block(["Q", "P"]).is_ok());
+    let twice = block(["Q", "Q"]);
+    assert!(matches!(twice, Err(ModelError::DuplicateId { id }) if id == Id::new("Q")));
 }

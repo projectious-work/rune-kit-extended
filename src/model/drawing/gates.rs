@@ -4,7 +4,7 @@
 //! The host names the parts and which signal each input takes. Places and wires follow from that, so
 //! that a circuit needs no coordinates.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use crate::model::base::{Id, ModelError};
 
@@ -111,9 +111,11 @@ impl GateKind {
         )
     }
 
-    /// The output for these inputs; `None` stands for a value that is not known.
+    /// The output for these inputs; `None` stands for a value that is not known, as that of a gate
+    /// without inputs is.
     pub fn output(self, inputs: impl IntoIterator<Item = Option<bool>>) -> Option<bool> {
-        let mut inputs = inputs.into_iter();
+        let mut inputs = inputs.into_iter().peekable();
+        inputs.peek()?;
         let plain = match self {
             GateKind::And | GateKind::Nand => decided(inputs, false),
             GateKind::Or | GateKind::Nor => decided(inputs, true),
@@ -322,8 +324,9 @@ impl Logic {
     /// # Errors
     ///
     /// [`ModelError::LimitExceeded`] above [`MOST_LOGIC_PARTS`] or [`MOST_LOGIC_LINKS`],
-    /// [`ModelError::DuplicateId`] for an identity that two parts have, and [`ModelError::UnknownId`]
-    /// for a signal of a part or of an output that is not there.
+    /// [`ModelError::DuplicateId`] for an identity that two parts have or a name that two outputs of a
+    /// block have, and [`ModelError::UnknownId`] for a signal of a part or of an output that is not
+    /// there.
     pub fn new(parts: Vec<LogicPart>) -> Result<Logic, ModelError> {
         if parts.len() > MOST_LOGIC_PARTS {
             return Err(ModelError::LimitExceeded {
@@ -340,6 +343,11 @@ impl Logic {
         for (at, part) in parts.iter().enumerate() {
             if by_id.insert(part.id.clone(), at).is_some() {
                 let id = part.id.clone();
+                return Err(ModelError::DuplicateId { id });
+            }
+            let mut names = BTreeSet::new();
+            if let Some(name) = part.output_names.iter().find(|name| !names.insert(*name)) {
+                let id = Id::new(name.as_str());
                 return Err(ModelError::DuplicateId { id });
             }
             first.push(source.len());
