@@ -1,0 +1,494 @@
+//! `CanvasState`: the drawing, its history, and what the user is doing.
+
+use std::cell::{Cell, RefCell};
+use std::collections::{HashMap, HashSet};
+use std::rc::Rc;
+
+use rune::{Pixels, PointerPress};
+
+use super::camera::Camera;
+use super::gesture::Doing;
+use super::object::ObjectState;
+use super::paint::Kept;
+use super::tool::CanvasTool;
+use super::writing::Writing;
+use crate::model::base::{Id, ModelError};
+use crate::model::canvas::{
+    Canvas, CanvasImage, Course, Element, Form, Guide, Head, Look, Object, Words, around, bounds,
+};
+use crate::view::patterns::Fold;
+
+/// The most steps that can be undone.
+const STEPS: usize = 200;
+/// The distance of the lines of the grid, in points of the drawing.
+pub(super) const GRID: f32 = 20.0;
+/// The room around the drawing when all of it shows, in points.
+const AROUND: f32 = 32.0;
+/// The longest side of a picture that is put on the canvas, in points of the drawing.
+const PICTURE: f32 = 480.0;
+
+/// The look that new elements get.
+#[derive(Clone, Debug, PartialEq)]
+pub struct CanvasStyle {
+    /// Colors, width and strokes.
+    pub look: Look,
+    /// The font, the size and the place of texts; its text means nothing.
+    pub words: Words,
+    /// How lines and arrows go from point to point.
+    pub course: Course,
+    /// What stands at the ends of arrows.
+    pub heads: [Head; 2],
+}
+
+impl Default for CanvasStyle {
+    fn default() -> CanvasStyle {
+        CanvasStyle {
+            look: Look::default(),
+            words: Words::new(""),
+            course: Course::default(),
+            heads: [Head::None, Head::Arrow],
+        }
+    }
+}
+
+/// The state of a [`CanvasView`](super::CanvasView), which the host stores: the drawing, the steps
+/// to undo, what is chosen and which part shows.
+#[derive(Debug, Default)]
+pub struct CanvasState {
+    pub(super) canvas: Canvas,
+    undo: Vec<Canvas>,
+    redo: Vec<Canvas>,
+    /// How often the drawing was changed for good.
+    revision: u64,
+    /// Which part shows; without one, all of it.
+    pub(super) camera: Option<Camera>,
+    /// The size of the view when it was built last.
+    pub(super) view: Cell<[f32; 2]>,
+    pub(super) tool: CanvasTool,
+    pub(super) keeps: bool,
+    pub(super) chosen: Vec<Id>,
+    /// The group whose members are chosen one by one.
+    pub(super) inside: Option<Id>,
+    pub(super) look: Look,
+    pub(super) words: Words,
+    pub(super) course: Course,
+    pub(super) heads: [Head; 2],
+    pub(super) doing: Option<Doing>,
+    /// The drawing before the gesture that goes on.
+    pub(super) before: Option<Canvas>,
+    pub(super) writing: Option<Writing>,
+    /// The object that the user went into, and what they do in it.
+    pub(super) live: Option<Id>,
+    pub(super) inner: ObjectState,
+    pub(super) guides: Vec<Guide>,
+    /// The element that the end of an arrow would hold on to.
+    pub(super) aim: Option<Id>,
+    /// The trail of the laser, with the time of each point.
+    pub(super) trail: Vec<([f32; 2], f64)>,
+    pub(super) grid: bool,
+    pub(super) snaps: bool,
+    pub(super) reads: bool,
+    pub(super) menu: Option<PointerPress>,
+    /// Where the view is in the window.
+    pub(super) origin: [f32; 2],
+    /// What was copied last, and the text that went to the clipboard for it.
+    pub(super) clip: Option<(Canvas, String)>,
+    pub(super) help: bool,
+    pub(super) pixels: HashMap<Id, Pixels>,
+    pub(super) kept: RefCell<Kept>,
+    pub(super) tools: Fold,
+    /// Whether a picture of the whole drawing is being made.
+    pub(super) whole: Cell<bool>,
+}
+
+impl CanvasState {
+    /// Goes into an object, whose parts then take input.
+    pub(super) fn enter(&mut self, id: &Id) -> bool {
+        let there = self.canvas.get(id);
+        let enters = there.is_some_and(|e| !e.locked && matches!(e.form, Form::Object(_)));
+        if enters {
+            self.stop();
+            self.chosen = vec![id.clone()];
+            self.live = Some(id.clone());
+        }
+        enters
+    }
+
+    /// Adds an object in the middle of the view, or with its middle at a point, and goes into it.
+    ///
+    /// # Errors
+    ///
+    /// More than the limits of the object or of the canvas allow.
+    pub fn put_object(&mut self, object: Object, at: Option<[f32; 2]>) -> Result<Id, ModelError> {
+        self.stop();
+        let [w, h] = object.usual_size();
+        let [x, y] = at.unwrap_or_else(|| self.middle());
+        let id = self.canvas.free_id("object");
+        let area = [x - w / 2.0, y - h / 2.0, w, h];
+        let mut element = Element::new(id.clone(), Form::Object(Box::new(object)), area);
+        element.look = self.look;
+        let before = self.canvas.clone();
+        self.canvas.add(element)?;
+        self.commit(before);
+        self.tool = CanvasTool::Select;
+        self.enter(&id);
+        Ok(id)
+    }
+
+    /// The state of this drawing.
+    pub fn new(canvas: Canvas) -> CanvasState {
+        let style = CanvasStyle::default();
+        CanvasState {
+            canvas,
+            words: style.words,
+            heads: style.heads,
+            snaps: true,
+            ..CanvasState::default()
+        }
+    }
+
+    /// The drawing as it is now.
+    pub fn canvas(&self) -> &Canvas {
+        &self.canvas
+    }
+
+    /// Shows another drawing. The steps to undo, the choice and the part that shows begin anew.
+    pub fn open(&mut self, canvas: Canvas) {
+        let used = |id: &Id| canvas.image(id).is_some();
+        self.pixels.retain(|id, _| used(id));
+        *self = CanvasState {
+            look: self.look,
+            words: self.words.clone(),
+            course: self.course,
+            heads: self.heads,
+            grid: self.grid,
+            snaps: self.snaps,
+            reads: self.reads,
+            pixels: std::mem::take(&mut self.pixels),
+            tools: std::mem::take(&mut self.tools),
+            ..CanvasState::new(canvas)
+        };
+    }
+
+    /// Changes the drawing in one step, which the user can undo.
+    pub fn edit(&mut self, f: impl FnOnce(&mut Canvas)) {
+        self.stop();
+        let before = self.canvas.clone();
+        f(&mut self.canvas);
+        self.commit(before);
+        let there: HashSet<&Id> = self.canvas.elements().map(|e| &e.id).collect();
+        self.chosen.retain(|id| there.contains(id));
+    }
+
+    /// How often the drawing was changed. A host that saves compares it with the number it saved.
+    pub fn revision(&self) -> u64 {
+        self.revision
+    }
+
+    /// Makes the way from `before` to the drawing of now one step.
+    pub(super) fn commit(&mut self, before: Canvas) -> bool {
+        if before == self.canvas {
+            return false;
+        }
+        self.undo.push(before);
+        if self.undo.len() > STEPS {
+            self.undo.remove(0);
+        }
+        self.redo.clear();
+        self.revision += 1;
+        true
+    }
+
+    /// Whether there is a step to undo.
+    pub fn can_undo(&self) -> bool {
+        !self.undo.is_empty()
+    }
+
+    /// Whether there is a step to take again.
+    pub fn can_redo(&self) -> bool {
+        !self.redo.is_empty()
+    }
+
+    /// Takes the last step back. Gives whether there was one.
+    pub fn undo(&mut self) -> bool {
+        self.stop();
+        let Some(canvas) = self.undo.pop() else {
+            return false;
+        };
+        self.redo.push(std::mem::replace(&mut self.canvas, canvas));
+        self.stepped();
+        true
+    }
+
+    /// Takes the step again that was taken back last.
+    pub fn redo(&mut self) -> bool {
+        self.stop();
+        let Some(canvas) = self.redo.pop() else {
+            return false;
+        };
+        self.undo.push(std::mem::replace(&mut self.canvas, canvas));
+        self.stepped();
+        true
+    }
+
+    fn stepped(&mut self) {
+        self.revision += 1;
+        let there: HashSet<&Id> = self.canvas.elements().map(|e| &e.id).collect();
+        self.chosen.retain(|id| there.contains(id));
+    }
+
+    /// Ends what the user is doing: a text stays, a gesture is taken back.
+    pub(super) fn stop(&mut self) {
+        self.cancel();
+        self.finish_writing();
+        self.leave();
+    }
+
+    /// Goes out of the object that the user went into.
+    pub(super) fn leave(&mut self) -> bool {
+        self.inner = ObjectState::default();
+        self.live.take().is_some()
+    }
+
+    /// The tool that is taken.
+    pub fn tool(&self) -> CanvasTool {
+        self.tool
+    }
+
+    /// Takes a tool.
+    pub fn set_tool(&mut self, tool: CanvasTool) {
+        self.stop();
+        if tool != CanvasTool::Select && tool != CanvasTool::Hand {
+            self.chosen.clear();
+            self.inside = None;
+        }
+        self.tool = tool;
+    }
+
+    /// Whether a tool stays taken after an element was drawn. Otherwise the arrow to choose comes back.
+    pub fn set_keeps_tool(&mut self, keeps: bool) {
+        self.keeps = keeps;
+    }
+
+    /// Whether the grid shows, and elements stand on it.
+    pub fn set_grid(&mut self, grid: bool) {
+        self.grid = grid;
+    }
+
+    /// Whether elements snap to others.
+    pub fn set_snaps(&mut self, snaps: bool) {
+        self.snaps = snaps;
+    }
+
+    /// Whether the drawing can only be looked at.
+    pub fn set_read_only(&mut self, reads: bool) {
+        self.stop();
+        self.reads = reads;
+        if reads {
+            self.chosen.clear();
+            self.tool = CanvasTool::Hand;
+        } else if self.tool == CanvasTool::Hand {
+            self.tool = CanvasTool::Select;
+        }
+    }
+
+    /// The look that new elements get.
+    pub fn style(&self) -> CanvasStyle {
+        CanvasStyle {
+            look: self.look,
+            words: self.words.clone(),
+            course: self.course,
+            heads: self.heads,
+        }
+    }
+
+    /// Sets the look that new elements get.
+    pub fn set_style(&mut self, style: CanvasStyle) {
+        self.look = style.look;
+        self.words = style.words;
+        self.course = style.course;
+        self.heads = style.heads;
+    }
+
+    /// What is chosen.
+    pub fn chosen(&self) -> &[Id] {
+        &self.chosen
+    }
+
+    /// Chooses these elements.
+    pub fn choose(&mut self, ids: impl IntoIterator<Item = Id>) {
+        self.stop();
+        self.inside = None;
+        let ids: HashSet<Id> = ids.into_iter().collect();
+        let known = self.canvas.elements().filter(|e| ids.contains(&e.id));
+        self.chosen = known.map(|e| e.id.clone()).collect();
+        self.tool = CanvasTool::Select;
+    }
+
+    /// The chosen elements.
+    pub(super) fn picked(&self) -> Vec<&Element> {
+        let ids: HashSet<&Id> = self.chosen.iter().collect();
+        let elements = self.canvas.elements();
+        elements.filter(|e| ids.contains(&e.id)).collect()
+    }
+
+    /// The box around the elements as they are turned.
+    pub(super) fn box_of<'a>(elements: impl IntoIterator<Item = &'a Element>) -> Option<[f32; 4]> {
+        let corners = elements.into_iter().flat_map(|element| {
+            let [x, y, w, h] = bounds(element);
+            [[x, y], [x + w, y + h]]
+        });
+        let corners: Vec<[f32; 2]> = corners.collect();
+        (!corners.is_empty()).then(|| around(&corners))
+    }
+
+    /// Which part of the drawing shows.
+    pub(super) fn look_at(&self) -> Camera {
+        self.camera
+            .filter(|_| !self.whole.get())
+            .unwrap_or_else(|| {
+                let all = Self::box_of(self.canvas.elements()).unwrap_or_default();
+                Camera::around(all, self.view.get(), AROUND)
+            })
+    }
+
+    /// The camera, which stays where it is from now on.
+    pub(super) fn camera_mut(&mut self) -> &mut Camera {
+        let now = self.look_at();
+        self.camera.get_or_insert(now)
+    }
+
+    /// Shows the whole drawing, also when it grows.
+    pub fn show_all(&mut self) {
+        self.camera = None;
+    }
+
+    /// Shows this box of the drawing as large as it fits, but not larger than life.
+    pub fn show(&mut self, area: [f32; 4]) {
+        self.camera = Some(Camera::around(area, self.view.get(), AROUND));
+    }
+
+    /// Moves the drawing so that an element shows.
+    pub(super) fn reveal(&mut self, id: &Id) {
+        let Some(area) = self.canvas.get(id).map(bounds) else {
+            return;
+        };
+        let camera = self.look_at();
+        let [x, y, w, h] = camera.shown(self.view.get());
+        let out =
+            area[0] < x || area[1] < y || area[0] + area[2] > x + w || area[1] + area[3] > y + h;
+        if out {
+            let target = Camera::around(area, self.view.get(), AROUND);
+            let scale = target.scale.min(camera.scale);
+            let middle = [area[0] + area[2] / 2.0, area[1] + area[3] / 2.0];
+            let view = self.view.get();
+            self.camera = Some(Camera {
+                at: [0, 1].map(|i| middle[i] - view[i] / scale / 2.0),
+                scale,
+            });
+        }
+    }
+
+    /// The scale at which the drawing shows; 1 is life size.
+    pub fn scale(&self) -> f32 {
+        self.look_at().scale
+    }
+
+    /// The pixels of a picture of the drawing. The library decodes no files, so the host gives them,
+    /// also for each picture of a drawing that it opens.
+    pub fn set_pixels(&mut self, image: Id, pixels: Pixels) {
+        self.pixels.insert(image, pixels);
+    }
+
+    /// The pictures of the drawing whose pixels the host has not given yet.
+    pub fn missing_pixels(&self) -> impl Iterator<Item = (&Id, &CanvasImage)> {
+        let images = self.canvas.images();
+        images.filter(|(id, _)| !self.pixels.contains_key(*id))
+    }
+
+    /// Puts a picture of `size` pixels on the canvas, with its middle at `at`, a point of the drawing,
+    /// or in the middle of the view.
+    ///
+    /// # Errors
+    ///
+    /// A picture without a size, or a canvas that is full.
+    pub fn put_image(
+        &mut self,
+        image: CanvasImage,
+        pixels: Pixels,
+        size: (u32, u32),
+        at: Option<[f32; 2]>,
+    ) -> Result<Id, ModelError> {
+        if size.0 == 0 || size.1 == 0 {
+            return Err(ModelError::InvalidDomain);
+        }
+        self.stop();
+        let at = at.unwrap_or_else(|| self.middle());
+        let side = [size.0 as f32, size.1 as f32];
+        let share = (PICTURE / side[0].max(side[1])).min(1.0);
+        let [w, h] = side.map(|v| v * share);
+        let before = self.canvas.clone();
+        let picture = self.canvas.free_id("picture");
+        self.canvas.add_image(picture.clone(), image)?;
+        let id = self.canvas.free_id("image");
+        let area = [at[0] - w / 2.0, at[1] - h / 2.0, w, h];
+        let element = Element::new(id.clone(), Form::Image(picture.clone()), area);
+        if let Err(error) = self.canvas.add(element) {
+            self.canvas = before;
+            return Err(error);
+        }
+        self.pixels.insert(picture, pixels);
+        self.commit(before);
+        self.tool = CanvasTool::Select;
+        self.chosen = vec![id.clone()];
+        Ok(id)
+    }
+
+    /// The point of the drawing in the middle of the view.
+    pub(super) fn middle(&self) -> [f32; 2] {
+        self.look_at().point(self.view.get().map(|v| v / 2.0))
+    }
+
+    /// All that is chosen together with an element: its group as a whole, or a part of the group that
+    /// the user went into.
+    pub(super) fn together(&self, element: &Element) -> Vec<Id> {
+        let depth = match &self.inside {
+            Some(inside) => element.groups.iter().position(|g| g == inside),
+            None => Some(element.groups.len()),
+        };
+        let depth = depth.unwrap_or(element.groups.len());
+        let Some(group) = depth.checked_sub(1).and_then(|at| element.groups.get(at)) else {
+            return vec![element.id.clone()];
+        };
+        let members = self.canvas.elements();
+        let members = members.filter(|e| e.groups.contains(group));
+        members.map(|e| e.id.clone()).collect()
+    }
+
+    /// The shared elements that a view of this part of the drawing needs.
+    pub(super) fn seen(&self, [x, y, w, h]: [f32; 4]) -> impl Iterator<Item = &Rc<Element>> {
+        self.canvas.shared().iter().filter(move |element| {
+            // A turned box lies in the circle around it.
+            let [left, top, wide, high] = element.area;
+            let far = if element.angle == 0.0 {
+                0.0
+            } else {
+                (wide.hypot(high) - wide.min(high)) / 2.0
+            };
+            // Lines are drawn a little outside, heads of arrows and curves a little more, and the label
+            // of a line and the name of a frame stand beside the box.
+            let far = far
+                + 20.0
+                + 4.0 * element.look.width
+                + match &element.form {
+                    Form::Line(_) => 140.0 + (wide + high) / 8.0,
+                    Form::Frame(_) => 20.0 / self.look_at().scale,
+                    _ => 0.0,
+                };
+            left - far <= x + w
+                && left + wide + far >= x
+                && top - far <= y + h
+                && top + high + far >= y
+        })
+    }
+}

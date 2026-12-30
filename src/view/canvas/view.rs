@@ -1,0 +1,611 @@
+//! `CanvasView`: the ground to draw on with its tools (`canvas`).
+
+use std::rc::Rc;
+
+use rune::{Drag, El, KeyEvent, LiveRegion, Phase, PointerPress, Tx, col, el, text_input};
+use rune_kit::Kit;
+
+use super::bar;
+use super::command::{CanvasCommand, command_of};
+use super::frame::frame;
+use super::gesture::{Asks, Doing, Pointer};
+use super::menu;
+use super::object::ObjectLink;
+use super::object::ObjectState;
+use super::paint::{Colors, Painter, aligned, named};
+use super::state::{CanvasState, GRID};
+use super::tool::CanvasTool;
+use super::writing::{Fonts, make_room, text_box};
+use crate::model::base::Id;
+use crate::model::canvas::{Element, Form, Slot, Words, read_excalidraw, write_excalidraw};
+use crate::view::messages::{CanvasMessages, fill};
+use crate::view::render::{CanvasRoll, canvas_rolled, dotted};
+use crate::view::tokens::{measures, text_roles};
+
+/// The size of the view before its room is known, in points.
+const FIRST: [f32; 2] = [720.0, 480.0];
+/// How far around a pointer a thing is still hit, in points of the view. A finger needs more.
+const REACH: f32 = 8.0;
+
+/// What happened on a canvas that the host may want to know.
+#[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
+pub enum CanvasEvent {
+    /// The drawing was changed by one step. The host reads and saves [`CanvasState::canvas`].
+    Changed,
+    /// The user wants to put a picture here, a point of the drawing. The host lets them choose a file
+    /// and calls [`CanvasState::put_image`].
+    PictureWanted([f32; 2]),
+    /// The user opens the address of an element. The host decides whether it follows it.
+    Opened(String),
+}
+
+type Handler<S> = Rc<dyn Fn(&mut S, CanvasEvent, &mut Tx)>;
+/// Builds the view of the host for a slot of this size.
+pub(super) type SlotView<S> = Rc<dyn Fn(&S, &Slot, [f32; 2], &Kit) -> El>;
+
+/// How the handlers reach the state in that of the host.
+pub(super) struct Link<S> {
+    pub(super) key: Rc<str>,
+    pub(super) get: fn(&S) -> &CanvasState,
+    pub(super) get_mut: fn(&mut S) -> &mut CanvasState,
+    pub(super) emit: Option<Handler<S>>,
+    pub(super) fonts: Fonts,
+    pub(super) messages: Rc<CanvasMessages>,
+    /// The size of a touch target.
+    touch: f32,
+}
+
+impl<S> Clone for Link<S> {
+    fn clone(&self) -> Link<S> {
+        Link {
+            key: Rc::clone(&self.key),
+            emit: self.emit.clone(),
+            messages: Rc::clone(&self.messages),
+            ..*self
+        }
+    }
+}
+
+impl<S: 'static> Link<S> {
+    fn stage(&self) -> String {
+        format!("{}/stage", self.key)
+    }
+
+    fn field(&self) -> String {
+        format!("{}/write", self.key)
+    }
+
+    /// Changes the state, and tells the host and assistive technology what came of it.
+    pub(super) fn act<R>(
+        &self,
+        s: &mut S,
+        tx: &mut Tx,
+        f: impl FnOnce(&mut CanvasState) -> R,
+    ) -> R {
+        let state = (self.get_mut)(s);
+        let (revision, writes) = (state.revision(), state.writing.is_some());
+        let chosen = state.chosen.clone();
+        let out = f(state);
+        if state.chosen != chosen && state.doing.is_none() {
+            let words = match state.picked().as_slice() {
+                [] => None,
+                [only] => Some(named(only, &self.messages)),
+                all => Some(fill(
+                    &self.messages.chosen,
+                    &[("count", &all.len().to_string())],
+                )),
+            };
+            if let Some(words) = words {
+                tx.announce(words, LiveRegion::Polite);
+            }
+        }
+        let now = state.writing.is_some();
+        let changed = state.revision() != revision;
+        if now && !writes {
+            tx.focus(self.field(), true);
+        } else if writes && !now {
+            tx.focus(self.stage(), true);
+        }
+        if changed && let Some(emit) = &self.emit {
+            emit(s, CanvasEvent::Changed, tx);
+        }
+        out
+    }
+
+    pub(super) fn run(&self, s: &mut S, command: CanvasCommand, tx: &mut Tx) -> bool {
+        let count = (self.get)(s).chosen.len();
+        let done = self.act(s, tx, |state| state.run(command));
+        if done && command == CanvasCommand::Remove {
+            let words = fill(&self.messages.removed, &[("count", &count.to_string())]);
+            tx.announce(words, LiveRegion::Polite);
+        }
+        done
+    }
+
+    fn answer(&self, s: &mut S, asks: Asks, tx: &mut Tx) {
+        let Some(emit) = &self.emit else {
+            return;
+        };
+        if let Some(at) = asks.picture {
+            emit(s, CanvasEvent::PictureWanted(at), tx);
+        }
+        if let Some(link) = asks.link {
+            emit(s, CanvasEvent::Opened(link), tx);
+        }
+    }
+
+    fn drag(&self, s: &mut S, drag: &Drag, tx: &mut Tx) {
+        let mods = tx.mods();
+        let there = [drag.x, drag.y];
+        let state = (self.get)(s);
+        let camera = state.look_at();
+        let reach = if drag.touch() {
+            self.touch / 2.0
+        } else {
+            REACH
+        };
+        let pointer = Pointer {
+            at: camera.point(there),
+            reach: reach / camera.scale,
+            shift: mods.shift,
+            alt: mods.alt,
+            cmd: mods.cmd || mods.ctrl,
+            clicks: drag.clicks,
+            pressure: drag.metrics().and_then(|m| m.pressure),
+            time: drag.time(),
+        };
+        let fonts = self.fonts;
+        match drag.phase {
+            _ if drag.cancelled() => {
+                self.act(s, tx, CanvasState::cancel);
+            }
+            Phase::Down => {
+                tx.focus(self.stage(), false);
+                let asks = self.act(s, tx, |state| state.press(pointer, there));
+                self.answer(s, asks, tx);
+            }
+            Phase::Move => self.act(s, tx, |state| state.drag(pointer, there, &fonts)),
+            Phase::Up => self.act(s, tx, |state| state.release(pointer)),
+        }
+    }
+
+    fn roll(&self, s: &mut S, roll: CanvasRoll, tx: &mut Tx) {
+        match roll {
+            CanvasRoll::Pan(by) => (self.get_mut)(s).camera_mut().pan(by),
+            CanvasRoll::Zoom(factor, at) => (self.get_mut)(s).camera_mut().zoom(factor, at),
+            // What the first finger began was not meant.
+            CanvasRoll::Fingers => {
+                self.act(s, tx, CanvasState::cancel);
+            }
+            CanvasRoll::Over(there) => {
+                let state = (self.get_mut)(s);
+                if !matches!(state.doing, Some(Doing::Line { .. })) {
+                    return;
+                }
+                let camera = state.look_at();
+                let mods = tx.mods();
+                state.hover(Pointer {
+                    at: camera.point(there),
+                    reach: REACH / camera.scale,
+                    shift: mods.shift,
+                    cmd: mods.cmd || mods.ctrl,
+                    ..Pointer::default()
+                });
+            }
+        }
+    }
+
+    fn key(&self, s: &mut S, event: &KeyEvent, tx: &mut Tx) -> bool {
+        // What is written and what is inside an object has its own keys.
+        let state = (self.get)(s);
+        if state.writing.is_some() || state.live.is_some() {
+            return event.key == rune::Key::Escape && self.run(s, CanvasCommand::Stop, tx);
+        }
+        if event.is_command('c') {
+            return self.copy(s, tx);
+        }
+        if event.is_command('x') {
+            return self.copy(s, tx) && self.run(s, CanvasCommand::Remove, tx);
+        }
+        if event.is_command('v') {
+            self.paste(s, tx);
+            return true;
+        }
+        match command_of(event) {
+            Some(CanvasCommand::Take(CanvasTool::Image)) => {
+                self.picture(s, tx);
+                true
+            }
+            Some(command) => self.run(s, command, tx),
+            None => false,
+        }
+    }
+
+    /// Asks the host for a picture in the middle of the view.
+    pub(super) fn picture(&self, s: &mut S, tx: &mut Tx) {
+        let state = (self.get_mut)(s);
+        if state.reads {
+            return;
+        }
+        state.stop();
+        let at = state.middle();
+        if let Some(emit) = &self.emit {
+            emit(s, CanvasEvent::PictureWanted(at), tx);
+        }
+    }
+
+    pub(super) fn copy(&self, s: &mut S, tx: &mut Tx) -> bool {
+        let state = (self.get_mut)(s);
+        let Some(copy) = state.copied() else {
+            return false;
+        };
+        let mut words = write_excalidraw(&copy);
+        if words.is_empty() {
+            let texts = copy.elements().filter_map(Element::words);
+            let texts: Vec<&str> = texts.map(|words| words.text.as_str()).collect();
+            words = texts.join("\n");
+        }
+        state.clip = Some((copy, words.clone()));
+        if !words.is_empty() {
+            tx.copy(words);
+        }
+        true
+    }
+
+    pub(super) fn paste(&self, s: &mut S, tx: &mut Tx) {
+        if (self.get)(s).reads {
+            return;
+        }
+        let link = self.clone();
+        tx.read_clipboard(move |s: &mut S, content, tx| {
+            let words = content.text().to_owned();
+            link.act(s, tx, |state| state.insert(&words, &link.fonts));
+        });
+    }
+
+    fn objects(&self) -> ObjectLink<S> {
+        let [change, state, leave] = std::array::from_fn(|_| self.clone());
+        let get = self.get;
+        ObjectLink {
+            change: Rc::new(move |s, object, size, tx| {
+                change.act(s, tx, |state| {
+                    let Some(id) = state.live.clone() else {
+                        return;
+                    };
+                    let before = state.canvas.clone();
+                    state.canvas.change(&[id], |element| {
+                        element.form = Form::Object(Box::new(object.clone()));
+                        if let Some([w, h]) = size {
+                            element.area[2] = w;
+                            element.area[3] = h;
+                        }
+                    });
+                    state.commit(before);
+                });
+            }),
+            object: Rc::new(move |s| {
+                let state = get(s);
+                let element = state.canvas.get(state.live.as_ref()?)?;
+                match &element.form {
+                    Form::Object(object) => Some((**object).clone()),
+                    _ => None,
+                }
+            }),
+            state_mut: Rc::new(move |s| &mut (state.get_mut)(s).inner),
+            leave: Rc::new(move |s, tx| {
+                leave.act(s, tx, CanvasState::leave);
+                tx.focus(leave.stage(), true);
+            }),
+        }
+    }
+}
+
+impl CanvasState {
+    /// Puts in what the clipboard holds: what was copied here, a drawing from elsewhere, or a text.
+    fn insert(&mut self, words: &str, fonts: &Fonts) -> bool {
+        if let Some((copy, own)) = &self.clip
+            && own == words
+        {
+            let copy = copy.clone();
+            return self.put(&copy, None);
+        }
+        if let Ok(opened) = read_excalidraw(words) {
+            return self.put(&opened.canvas, None);
+        }
+        if words.trim().is_empty() {
+            return false;
+        }
+        self.stop();
+        let before = self.canvas.clone();
+        let id = self.canvas.free_id("text");
+        let words = Words {
+            text: words.to_owned(),
+            align: crate::model::canvas::TextAlign::Left,
+            ..self.words.clone()
+        };
+        let [x, y] = self.middle();
+        let mut element = Element::new(id.clone(), Form::Text(words), [x, y, 0.0, 0.0]);
+        element.look = self.look;
+        if self.canvas.add(element).is_err() {
+            return false;
+        }
+        make_room(&mut self.canvas, std::slice::from_ref(&id), fonts);
+        self.chosen = vec![id];
+        self.tool = CanvasTool::Select;
+        self.commit(before)
+    }
+}
+
+/// A ground without edges, to draw on with shapes, arrows, texts, pictures and by hand, and to put
+/// notes, tables and views of the host on. The host stores the [`CanvasState`]; the drawing in it is
+/// that of [`CanvasState::canvas`].
+///
+/// ```
+/// # use rune_kit_extended::model::base::Id;
+/// # use rune_kit_extended::model::canvas::{Canvas, Element, Form};
+/// # use rune_kit_extended::rune_kit::Kit;
+/// # use rune_kit_extended::view::canvas::{CanvasEvent, CanvasState, CanvasView};
+/// struct App {
+///     sketch: CanvasState,
+///     saved: Canvas,
+/// }
+/// let mut canvas = Canvas::new();
+/// canvas.add(Element::new(Id::new("start"), Form::Ellipse, [0.0, 0.0, 160.0, 80.0]))?;
+/// let app = App { sketch: CanvasState::new(canvas.clone()), saved: canvas };
+/// let element = CanvasView::new(
+///     "sketch",
+///     "Plan of the kitchen",
+///     |app: &App| &app.sketch,
+///     |app: &mut App| &mut app.sketch,
+/// )
+/// .on_event(|app, event, _| {
+///     if event == CanvasEvent::Changed {
+///         app.saved = app.sketch.canvas().clone();
+///     }
+/// })
+/// .build(&app, &Kit::neutral(false));
+/// # Ok::<(), rune_kit_extended::model::base::ModelError>(())
+/// ```
+#[must_use = "build gives the element"]
+pub struct CanvasView<S> {
+    key: Rc<str>,
+    label: String,
+    get: fn(&S) -> &CanvasState,
+    get_mut: fn(&mut S) -> &mut CanvasState,
+    emit: Option<Handler<S>>,
+    slot: Option<SlotView<S>>,
+    bar: bool,
+}
+
+impl<S: 'static> CanvasView<S> {
+    /// The view of the host's state. `label` says what is drawn.
+    pub fn new(
+        key: impl Into<String>,
+        label: impl Into<String>,
+        state: fn(&S) -> &CanvasState,
+        state_mut: fn(&mut S) -> &mut CanvasState,
+    ) -> CanvasView<S> {
+        CanvasView {
+            key: key.into().into(),
+            label: label.into(),
+            get: state,
+            get_mut: state_mut,
+            emit: None,
+            slot: None,
+            bar: true,
+        }
+    }
+
+    /// Reports changes and wishes. Without it there is no tool for pictures.
+    pub fn on_event(mut self, f: impl Fn(&mut S, CanvasEvent, &mut Tx) + 'static) -> CanvasView<S> {
+        self.emit = Some(Rc::new(f));
+        self
+    }
+
+    /// Builds the views of the host that stand on the canvas as an `Object::Slot`, such as charts, at
+    /// this size. While the user has gone into one, it takes their input.
+    pub fn slots(mut self, f: impl Fn(&S, &Slot, [f32; 2], &Kit) -> El + 'static) -> CanvasView<S> {
+        self.slot = Some(Rc::new(f));
+        self
+    }
+
+    /// Leaves out the toolbar, for a host that has one of its own and calls [`CanvasState::run`].
+    pub fn without_toolbar(mut self) -> CanvasView<S> {
+        self.bar = false;
+        self
+    }
+
+    /// The element, which takes the size its parent gives it. Open menus are part of it, which a page
+    /// that scrolls may cut off; [`Self::build_in`] puts them above all.
+    pub fn build(self, s: &S, kit: &Kit) -> El {
+        let mut layer = Vec::new();
+        let view = self.build_in(s, kit, &mut layer);
+        view.children(layer)
+    }
+
+    /// Like [`Self::build`], with open menus in `layer`, which the host draws last.
+    pub fn build_in(self, s: &S, kit: &Kit, layer: &mut Vec<El>) -> El {
+        let layout = measures(kit);
+        let families = text_roles(kit).families;
+        let colors = Colors::new(kit, (self.get)(s).canvas.ground);
+        let link = Link {
+            key: self.key,
+            get: self.get,
+            get_mut: self.get_mut,
+            emit: self.emit,
+            fonts: Fonts {
+                hand: colors.tokens.hand.unwrap_or(families.body),
+                plain: families.body,
+                code: families.code,
+            },
+            messages: Rc::new(kit.ext::<CanvasMessages>().into_owned()),
+            touch: layout.size.touch,
+        };
+        let state = (link.get)(s);
+        let mut parts = Vec::new();
+        if self.bar {
+            parts.push(bar::toolbar(&link, state, kit, layer));
+        }
+        let stage = stage(&link, s, kit, colors, self.label, self.slot.as_ref());
+        let around = menu::around(stage, &link, state, kit, layer);
+        parts.push(around.grow(1.0).min_w(0.0).min_h(0.0).self_stretch());
+        if state.help {
+            menu::keys(&link, kit, layer);
+        }
+        col()
+            .key(link.key.to_string())
+            .grow(1.0)
+            .min_w(0.0)
+            .min_h(0.0)
+            .self_stretch()
+            .gap(layout.space.related)
+            .children(parts)
+    }
+}
+
+fn stage<S: 'static>(
+    link: &Link<S>,
+    s: &S,
+    kit: &Kit,
+    colors: Colors,
+    label: String,
+    slot: Option<&SlotView<S>>,
+) -> El {
+    let layout = measures(kit);
+    let state = (link.get)(s);
+    let key = link.stage();
+    let size = rune::memo::layout_size(&key).filter(|[w, h]| *w > 1.0 && *h > 1.0);
+    let size = size.unwrap_or(FIRST);
+    state.view.set(size);
+    let camera = state.look_at();
+    let ground = colors.ground;
+    let mut parts = Vec::new();
+    if state.grid {
+        let first = camera.place([0.0, 0.0]);
+        // Far away, only each fifth line shows.
+        let step = if camera.scale < 0.4 { 5.0 * GRID } else { GRID };
+        let dot = 2.0 * layout.shape.line;
+        parts.push(dotted(first, step * camera.scale, dot, colors.tokens.grid));
+    }
+    let painter = Painter {
+        state,
+        kit,
+        messages: &link.messages,
+        fonts: link.fonts,
+        colors,
+        camera,
+        key: &link.key,
+        link: link.objects(),
+        slot,
+        host: s,
+        idle: ObjectState::default(),
+    };
+    parts.extend(painter.elements(size));
+    parts.push(frame(state, &camera, &painter.colors, kit, &link.key));
+    parts.extend(field(link, state, &painter));
+    let [drags, rolls, keys, menus, places] = std::array::from_fn(|_| link.clone());
+    let count = state.canvas.elements().len().to_string();
+    let words = format!(
+        "{} {}",
+        fill(&link.messages.count, &[("count", &count)]),
+        link.messages.help
+    );
+    let pans = matches!(state.doing, Some(Doing::Pan(_)));
+    let stage = el()
+        .key(key)
+        .role("application")
+        .label(label)
+        .description(words)
+        .focusable(true)
+        .grow(1.0)
+        .min_w(0.0)
+        .min_h(0.0)
+        .self_stretch()
+        .radius(layout.shape.panel)
+        .border(layout.shape.line, kit.c.border_base)
+        .fill(ground)
+        .clip_soft(0.0)
+        .cursor(state.tool.cursor(pans))
+        .hit()
+        .on_layout_tx(move |s: &mut S, [x, y, _, _], _| {
+            (places.get_mut)(s).origin = [x, y];
+        })
+        .on_drag(move |s: &mut S, drag: &mut Drag, tx| drags.drag(s, drag, tx))
+        .on_secondary_press(move |s: &mut S, press: PointerPress, tx| {
+            menus.act(s, tx, |state| state.open_menu(press));
+        })
+        .on_key(move |s: &mut S, event, tx| keys.key(s, event, tx))
+        .children(parts);
+    canvas_rolled(stage, move |s: &mut S, roll, tx| rolls.roll(s, roll, tx))
+}
+
+/// The field over the text that is being written.
+fn field<S: 'static>(link: &Link<S>, state: &CanvasState, painter: &Painter<'_, S>) -> Option<El> {
+    let camera = painter.camera;
+    let writing = state.writing.as_ref()?;
+    let element = state.canvas.get(&writing.id)?;
+    let words = element.words()?;
+    let (area, wraps) = text_box(element, &link.fonts)?;
+    let [x, y, w, h] = painter.placed(area, element);
+    // A free text grows while it is written, and needs room for the next letter.
+    let more = if wraps {
+        0.0
+    } else {
+        2.0 * words.size * camera.scale
+    };
+    let left = match words.align {
+        crate::model::canvas::TextAlign::Left => x,
+        crate::model::canvas::TextAlign::Center => x - more / 2.0,
+        crate::model::canvas::TextAlign::Right => x - more,
+    };
+    let get_mut = link.get_mut;
+    let [typed, keys, left_] = std::array::from_fn(|_| link.clone());
+    let id: Id = writing.id.clone();
+    let ground = if matches!(element.form, Form::Line(_)) {
+        painter.colors.ground
+    } else {
+        rune::Color::TRANSPARENT
+    };
+    Some(
+        text_input(&writing.edit, link.fonts.style(words, camera.scale))
+            .key(link.field())
+            .label(link.messages.write.clone())
+            .color(painter.colors.ink(element.look.ink))
+            .align(aligned(words.align))
+            .fill(ground)
+            .absolute(left, y)
+            .w(w + more + 1.0)
+            .min_h(h)
+            .return_inserts_newline(true)
+            .indent_with_tab(false)
+            .on_edit_opt(move |s: &mut S| get_mut(s).writing.as_mut().map(|w| &mut w.edit))
+            .on_input_change(move |s: &mut S, _| {
+                let fonts = typed.fonts;
+                (typed.get_mut)(s).typed(&fonts);
+            })
+            .on_key_preview(move |s: &mut S, event: &KeyEvent, tx| {
+                let ends = event.key == rune::Key::Escape
+                    || (event.key == rune::Key::Enter && (event.mods.cmd || event.mods.ctrl));
+                if ends {
+                    keys.act(s, tx, CanvasState::finish_writing);
+                }
+                ends
+            })
+            .on_focus_change(move |s: &mut S, here, tx| {
+                let state = (left_.get)(s);
+                let own = state.writing.as_ref().is_some_and(|w| w.id == id);
+                if !here && own {
+                    // The focus is where the user went; it must not come back.
+                    let state = (left_.get_mut)(s);
+                    let before = state.revision();
+                    state.finish_writing();
+                    if state.revision() != before
+                        && let Some(emit) = &left_.emit
+                    {
+                        emit(s, CanvasEvent::Changed, tx);
+                    }
+                }
+            }),
+    )
+}

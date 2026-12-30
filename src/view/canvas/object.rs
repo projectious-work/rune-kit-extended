@@ -14,6 +14,7 @@ mod records;
 mod table;
 
 /// What an object is drawn with.
+#[allow(dead_code, reason = "each object reads its own part")]
 pub(in crate::view) struct Setting<'a> {
     /// The key of its element; the keys of its parts begin with it.
     pub(in crate::view) key: &'a str,
@@ -32,6 +33,7 @@ pub(in crate::view) struct Setting<'a> {
 
 /// What the user does in the live object, beside its content. There is one live object at most; the
 /// state begins anew with each.
+#[allow(dead_code, reason = "each object reads its own part")]
 #[derive(Debug, Default)]
 pub(in crate::view) struct ObjectState {
     pub(in crate::view) note: note::NoteState,

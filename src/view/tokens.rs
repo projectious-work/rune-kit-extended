@@ -55,7 +55,9 @@ pub use canvas::CanvasTokens;
 pub use chart::ChartTokens;
 #[cfg(feature = "special-inputs")]
 pub use codes::CodeTokens;
-#[cfg(feature = "maps")]
+#[cfg(feature = "canvas")]
+pub(in crate::view) use design::blend;
+#[cfg(any(feature = "canvas", feature = "maps"))]
 pub(in crate::view) use design::contrast;
 #[cfg(any(
     feature = "charts-network",
