@@ -265,7 +265,7 @@ mod tests {
                 ..Topic::default()
             };
         }
-        let mind = Object::Mind(Mind { root });
+        let mind = Object::Mind(Mind::new(root));
         let board = drawing(vec![("m", Form::Object(Box::new(mind)), None)]);
         assert_eq!(find(&board, "DEEP").len(), 1);
     }
