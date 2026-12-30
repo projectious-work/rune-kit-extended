@@ -624,9 +624,6 @@ sentence = "The user builds a chart from the columns of a table, without a formu
 page = "maps"
 sentence = "Offline maps of countries or of own regions, with colored values, places and connections."
 [[adds]]
-page = "chemistry"
-sentence = "Reads formulas as LaTeX writes them and draws molecules from a line of text, in the font and colors of the application."
-[[adds]]
 page = "compare"
 sentence = "Stacked and horizontal bars, connected points, bubbles, a donut, a slope chart and a calendar heatmap."
 [[adds]]
@@ -665,6 +662,9 @@ sentence = "Rooms and people booked by the hour; a time that is taken is refused
 [[adds]]
 page = "portfolio"
 sentence = "Compares projects, their scenarios and the resources that they share."
+[[adds]]
+page = "chemistry"
+sentence = "Reads formulas as LaTeX writes them and draws molecules from a line of text, in the font and colors of the application."
 
 # --- Pages of Rune's standard components, below the part "Rune" and in this order (GAL-067). They are the standard pages of
 # the kitchen sink of rune-theme-projectious. The examples are identities of Rune's own gallery at the pinned revision; those
