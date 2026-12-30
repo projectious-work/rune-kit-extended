@@ -141,6 +141,19 @@ impl Records {
         Ok(out)
     }
 
+    /// This list with other fields and records, as a file has them.
+    pub(super) fn with_parts(
+        mut self,
+        fields: Vec<RecordField>,
+        records: Vec<Record>,
+    ) -> Result<Records, ModelError> {
+        // All at once, as each single change looks at the whole list.
+        self.fields = fields;
+        self.records = records;
+        self.check()?;
+        Ok(self)
+    }
+
     /// The fields, first the one that names the records.
     pub fn fields(&self) -> &[RecordField] {
         &self.fields

@@ -180,6 +180,8 @@ impl Pen {
 
 /// Points on a part of an ellipse, in shares of a full turn from its right end, with the clock.
 fn arc(middle: [f32; 2], radius: [f32; 2], from: f32, to: f32, parts: u8) -> Vec<[f32; 2]> {
+    // So many that no corner shows at twice the size.
+    let parts = 3 * parts;
     let point = |i: u8| {
         let turn = from + (to - from) * f32::from(i) / f32::from(parts);
         let (sin, cos) = (turn * TAU).sin_cos();

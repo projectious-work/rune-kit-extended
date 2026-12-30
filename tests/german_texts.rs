@@ -27,9 +27,9 @@ use std::collections::{BTreeMap, BTreeSet};
 use rune::{Cx, El, Env, Label, Runtime};
 use rune_kit_extended::rune_kit::Kit;
 use rune_kit_extended::view::messages::{
-    AssistantMessages, CanvasCreateMessages, CanvasLookMessages, CanvasMessages,
-    CanvasRecordsMessages, CanvasSlidesMessages, CanvasTableMessages, ChartMessages,
-    CommentMessages, DateStyle, EditorMessages, ExportMessages, FileManagerMessages,
+    AssistantMessages, CanvasCreateMessages, CanvasLibraryMessages, CanvasLookMessages,
+    CanvasMessages, CanvasRecordsMessages, CanvasSlidesMessages, CanvasTableMessages,
+    ChartMessages, CommentMessages, DateStyle, EditorMessages, ExportMessages, FileManagerMessages,
     GanttDetailMessages, GraphMessages, GridTexts, InputMessages, Locale, MapMessages,
     MathMessages, Messages, MobileMessages, NoticeMessages, OperationsMessages, PortfolioMessages,
     PrintMessages, ScheduleMessages, SpecialMessages, SwimlaneMessages, TourMessages,
@@ -87,6 +87,7 @@ fn tables() -> Vec<Table> {
         CanvasMessages
         CanvasRecordsMessages
         CanvasCreateMessages
+        CanvasLibraryMessages
         CanvasLookMessages
         CanvasSlidesMessages
         SwimlaneMessages
@@ -196,6 +197,11 @@ fn ger003_no_text_was_left_in_english() {
         "Board",
         "Kanban",
         "Person",
+        "Team",
+        "Server",
+        "Cloud",
+        "Browser",
+        "Laptop",
         "Info",
         "Debug",
         "Trace",

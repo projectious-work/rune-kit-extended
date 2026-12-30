@@ -36,6 +36,10 @@ mod canvas_create;
 #[cfg(feature = "canvas")]
 pub use canvas_create::CanvasCreateMessages;
 #[cfg(feature = "canvas")]
+mod canvas_library;
+#[cfg(feature = "canvas")]
+pub use canvas_library::CanvasLibraryMessages;
+#[cfg(feature = "canvas")]
 mod canvas_look;
 #[cfg(feature = "canvas")]
 pub use canvas_look::CanvasLookMessages;

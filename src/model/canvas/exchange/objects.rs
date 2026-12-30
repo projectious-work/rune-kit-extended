@@ -4,9 +4,9 @@
 
 use serde_json::{Map, Value, json};
 
-use super::{colors, tables};
+use super::{colors, records, tables};
 use crate::model::canvas::{
-    CanvasFont, Card, Layout, Mind, Note, Object, Records, Slot, Tag, TextAlign, Topic, Words,
+    CanvasFont, Card, Mind, Note, Object, Slot, Tag, TextAlign, Topic, Words,
 };
 
 /// The most letters that stand in for an object.
@@ -20,7 +20,7 @@ pub(super) fn summary(object: &Object) -> Option<Words> {
         Object::Note(note) => (note.text.clone(), TextAlign::Center),
         Object::Card(card) => (format!("{}\n{}", card.title, card.text), TextAlign::Left),
         Object::Table(table) => (tables::summary(table), TextAlign::Left),
-        Object::Records(records) => (records.title.clone(), TextAlign::Center),
+        Object::Records(list) => (records::summary(list), TextAlign::Left),
         Object::Mind(mind) => (outline(mind), TextAlign::Left),
         Object::Slot(slot) => (slot.name.clone(), TextAlign::Center),
     };
@@ -81,15 +81,7 @@ pub(super) fn write(object: &Object) -> Value {
             "person": person,
         }),
         Object::Table(table) => tables::write(table),
-        Object::Records(list) => {
-            let title = &list.title;
-            let layout = match list.layout {
-                Layout::Table => "table",
-                Layout::Columns => "columns",
-                Layout::Timeline => "timeline",
-            };
-            json!({ "kind": "records", "title": title, "layout": layout })
-        }
+        Object::Records(list) => records::write(list),
         Object::Mind(mind) => {
             // A flat list, because a reader of JSON takes only so many levels.
             let topic = |(depth, topic): (usize, &Topic)| {
@@ -140,16 +132,7 @@ pub(super) fn read(value: &Value) -> Option<Object> {
             person: text(value, "person"),
         }),
         "table" => Object::Table(tables::read(value)?),
-        "records" => {
-            let mut list = Records::default();
-            list.title = text(value, "title")?;
-            list.layout = match value.get("layout")?.as_str()? {
-                "columns" => Layout::Columns,
-                "timeline" => Layout::Timeline,
-                _ => Layout::Table,
-            };
-            Object::Records(list)
-        }
+        "records" => Object::Records(records::read(value)?),
         "mind" => Object::Mind(Mind {
             root: read_topics(value.get("topics")?.as_array()?)?,
         }),
