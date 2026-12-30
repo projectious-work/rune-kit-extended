@@ -135,6 +135,11 @@ required-features = [
     "serde",
 ]
 
+# Every look of the canvas as a picture, without a window (`cnv100` to `cnv116`).
+[[example]]
+name = "canvas_strokes"
+required-features = ["canvas"]
+
 # Dependencies without debug information: builds Rune in a fraction of the time (ADR-0007).
 [profile.dev.package."*"]
 debug = false
