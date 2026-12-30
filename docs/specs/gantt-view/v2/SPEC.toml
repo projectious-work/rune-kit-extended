@@ -26,8 +26,8 @@ costs = false
 [[view]]
 kind = "screen"
 title = "A plan with its critical path"
-caption = "Red bars and thick arrows show what delays the end; a dotted line shows the room of the others."
-alt = "A task tree and a time axis. Design, Sketches, Interface and Release are red and joined by thick red arrows. Behind Copy text a dotted line with a stop shows its room."
+caption = "Red bars with a thicker edge and red arrows show what delays the end; a dotted line shows the room of the others."
+alt = "A task tree and a time axis. Design, Sketches, Interface and Release are red and joined by red arrows. Behind Copy text a dotted line with a stop shows its room."
 file = "design/critical.png"
 
 [[view]]

@@ -331,7 +331,17 @@ impl<S: 'static> GanttView<S> {
             .self_stretch()
             .fill(kit.c.border_muted);
         let head = col().key(format!("{}/head", state.key)).self_stretch();
-        vec![head.child(heads).child(line), grid]
+        // No room between them, so that the days begin at their names.
+        let both = col()
+            .self_stretch()
+            .min_w(0.0)
+            .min_h(0.0)
+            .child(head.child(heads).child(line))
+            .child(grid);
+        vec![match self.link.fit {
+            Some(_) => both,
+            None => both.grow(1.0),
+        }]
     }
 
     fn description(&self, state: &GanttState, messages: &Messages) -> String {
