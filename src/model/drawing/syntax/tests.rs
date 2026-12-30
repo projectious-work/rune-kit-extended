@@ -435,10 +435,7 @@ fn each_box_and_each_name_is_a_part_that_tells_its_rule() {
     for odd in ["", "9", "0.99", "0.x", "x", "-1", "0.1.1"] {
         assert_eq!(diagram.rule_at(&Id::new(odd)), None, "{odd}");
     }
-    assert_eq!(
-        diagram.summary(),
-        "unsigned number, unsigned integer, digit"
-    );
+    assert_eq!(drawing.summary(), "3 rules");
 }
 
 #[test]
@@ -456,4 +453,31 @@ fn boxes_differ_in_their_form_and_a_count_is_written() {
     });
     assert_eq!(words.next_back(), Some("3\u{202f}×"));
     assert!(!drawing.is_cut());
+}
+
+#[test]
+fn a_drawing_follows_the_width_of_its_pane() {
+    let measure = |text: &str, _| [text.chars().count() as f32 * 7.0, 16.0];
+    let number = |value: f64, _| format!("{value}");
+    let width = |diagram: SyntaxDiagram, pane: f32| {
+        let mut pen = Sketch::new(&measure, &number, Spacing::default()).within(pane);
+        diagram.sketch(&mut pen);
+        let drawing = pen.finish();
+        (drawing.size()[0], drawing.follows_room())
+    };
+    let diagram = SyntaxDiagram::new(parse(NUMBER));
+    let (narrow, follows) = width(diagram.clone(), 328.0);
+    assert!(narrow <= 328.0 && follows);
+    let (wide, follows) = width(diagram.clone().on_one_line(), 328.0);
+    assert!(wide > 600.0 && !follows);
+    assert!(width(diagram.room(500.0), 328.0).0 > 328.0);
+}
+
+#[test]
+fn a_name_without_a_rule_is_drawn_and_told() {
+    let grammar = parse("a = b, a;");
+    assert_eq!(grammar.unknown(), ["b"]);
+    let drawing = drawn(&SyntaxDiagram::new(grammar));
+    assert_eq!(drawing.parts()[1].detail, "a rule that is not here");
+    assert_eq!(drawing.summary(), "one rule");
 }

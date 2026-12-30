@@ -12,8 +12,6 @@ const CUT: f32 = 8.0;
 const SQUARE: f32 = 2.0;
 /// The most letters that are read out about a part.
 const MOST_TOLD: usize = 300;
-/// The most names of rules in the summary.
-const MOST_NAMED: usize = 5;
 
 /// The syntax diagrams of all rules of a [`Grammar`], one below the other.
 ///
@@ -23,23 +21,39 @@ const MOST_NAMED: usize = 5;
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct SyntaxDiagram {
     grammar: Grammar,
-    room: Option<f64>,
+    room: Width,
+}
+
+/// How wide the drawing may become before a rule continues in another row.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+enum Width {
+    #[default]
+    Pane,
+    Points(f64),
+    Any,
 }
 
 impl SyntaxDiagram {
-    /// The diagrams of these rules, each on one line.
+    /// The diagrams of these rules. Longer ones continue in further rows, so that the drawing fits
+    /// into the width of its pane where its boxes allow it.
     pub fn new(grammar: Grammar) -> SyntaxDiagram {
         SyntaxDiagram {
             grammar,
-            room: None,
+            room: Width::Pane,
         }
     }
 
-    /// Continues longer rules in further rows, so that the drawing fits into this many points where its
-    /// boxes allow it.
+    /// The same for a width of this many points, whatever the pane has.
     #[must_use]
     pub fn room(mut self, points: f64) -> SyntaxDiagram {
-        self.room = Some(points);
+        self.room = Width::Points(points);
+        self
+    }
+
+    /// The same with each rule on one line.
+    #[must_use]
+    pub fn on_one_line(mut self) -> SyntaxDiagram {
+        self.room = Width::Any;
         self
     }
 
@@ -73,10 +87,10 @@ impl SyntaxDiagram {
         let area = item.area.map(|v| v as f32);
         let [x, y, w, h] = area;
         let middle = [x + w / 2.0, y + h / 2.0];
-        let (paint, tone) = match item.kind {
-            SyntaxBoxKind::Rule => (Paint::node(Tone::Series(0)), Tone::Ink),
-            _ => (Paint::node(Tone::Ink), Tone::Ink),
-        };
+        let paint = Paint::node(match item.kind {
+            SyntaxBoxKind::Rule => Tone::Series(0),
+            _ => Tone::Ink,
+        });
         match item.kind {
             SyntaxBoxKind::Literal => pen.rect(area, h / 2.0, paint),
             SyntaxBoxKind::Rule => pen.rect(area, SQUARE, paint),
@@ -95,10 +109,22 @@ impl SyntaxDiagram {
                 pen.shape(corners, paint);
             }
         }
-        pen.text(middle, Anchor::Middle, &item.text, style(item.kind), tone);
+        pen.text(
+            middle,
+            Anchor::Middle,
+            &item.text,
+            style(item.kind),
+            Tone::Ink,
+        );
         let (name, detail) = match item.kind {
-            SyntaxBoxKind::Literal => (Syntax::literal(&item.text).to_string(), String::new()),
-            SyntaxBoxKind::Described => (item.text.clone(), String::new()),
+            SyntaxBoxKind::Literal => {
+                let letters = Syntax::literal(&item.text).to_string();
+                (letters, pen.words("exactly these letters", &[]))
+            }
+            SyntaxBoxKind::Described => (item.text.clone(), pen.words("letters in words", &[])),
+            SyntaxBoxKind::Rule if !self.grammar.has(&item.text) => {
+                (item.text.clone(), pen.words("a rule that is not here", &[]))
+            }
             SyntaxBoxKind::Rule => (item.text.clone(), self.told(&item.text)),
         };
         pen.part(id, name, detail, Area::Rect(area));
@@ -151,7 +177,12 @@ fn track(pen: &mut Sketch<'_>, track: &SyntaxTrack) {
 impl Picture for SyntaxDiagram {
     fn sketch(&self, pen: &mut Sketch<'_>) {
         let measure = |text: &str, kind| f64::from(pen.measure(text, style(kind))[0]);
-        let places = self.grammar.places(self.room, measure);
+        let room = match self.room {
+            Width::Pane => pen.room().map(f64::from),
+            Width::Points(points) => Some(points),
+            Width::Any => None,
+        };
+        let places = self.grammar.places(room, measure);
         for line in &places.tracks {
             track(pen, line);
         }
@@ -177,17 +208,10 @@ impl Picture for SyntaxDiagram {
                 }
             }
         }
-    }
-
-    /// The names of the first rules.
-    fn summary(&self) -> String {
-        let rules = self.grammar.rules();
-        let names: Vec<&str> = rules.iter().take(MOST_NAMED).map(|r| r.name()).collect();
-        let more = if rules.len() > MOST_NAMED {
-            ", …"
-        } else {
-            ""
-        };
-        names.join(", ") + more
+        let count = pen.number(self.grammar.rules().len() as f64, 0);
+        pen.summarize(match self.grammar.rules().len() {
+            1 => pen.words("one rule", &[]),
+            _ => pen.words("{count} rules", &[("count", &count)]),
+        });
     }
 }
