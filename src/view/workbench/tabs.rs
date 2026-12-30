@@ -38,6 +38,18 @@ pub(super) fn finish(kit: &Kit, slot: &mut El, shows: bool) {
     if !shows {
         return;
     }
+    // The button that closes the tab gets the colour back that `strip_kit` took away.
+    let close = slot
+        .children
+        .iter_mut()
+        .find(|c| c.key_ref() == Some("close"));
+    if let Some(close) = close {
+        let held = kit.c.pressed;
+        close.children = std::mem::take(&mut close.children)
+            .into_iter()
+            .map(|button| button.press(held))
+            .collect();
+    }
     let (corner, thick) = (corner(kit), measures(kit).shape.line_strong);
     with_pill(slot, |pill| {
         pill.corners([corner, corner, 0.0, 0.0]).child(
