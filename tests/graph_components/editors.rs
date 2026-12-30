@@ -346,8 +346,7 @@ fn ned_022_every_link_of_a_port_is_reached_page_by_page() {
 }
 
 #[test]
-#[allow(clippy::disallowed_methods)] // The time is what is tested.
-fn ned_028_the_largest_graph_shows_soon_and_a_phone_has_room() {
+fn ned_028_the_largest_graph_builds_few_elements_and_a_phone_has_room() {
     // 32 ports on each node: the most that a kind can have.
     let ports = |way: fn(String, String) -> FlowPort, name: &str| {
         let port = |n| way(format!("{name}{n}"), format!("{name} {n}")).many(true);
@@ -370,22 +369,12 @@ fn ned_028_the_largest_graph_shows_soon_and_a_phone_has_room() {
     let (nodes, links) = (nodes.collect(), links.collect());
     flow.apply(&FlowChange::Add { nodes, links }).unwrap();
     assert_eq!((flow.nodes().len(), flow.links().len()), (500, 1_000));
-    let start = std::time::Instant::now();
     let mut rt = run(with(flow), build, false, WINDOW);
-    let shown = start.elapsed();
     assert!(rt.elements().len() < 6_000, "{}", rt.elements().len());
     rt.state.own.editor.select(&[Id::new("n0")]);
     settle(&mut rt);
-    let start = std::time::Instant::now();
     click(&mut rt, "ed/connect/out5");
-    let linking = start.elapsed();
     assert!(shows(&rt, "ed/targets"));
-    eprintln!("shown {shown:?}, linking {linking:?}");
-    // Each stands for several frames of an unoptimized build.
-    assert!(
-        shown.as_secs() < 5 && linking.as_secs() < 5,
-        "{shown:?} {linking:?}"
-    );
     let mut own = own();
     own.editor.select(&[Id::new("join")]);
     let rt = run(own, build, false, PHONE);

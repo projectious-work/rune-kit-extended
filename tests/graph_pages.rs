@@ -85,6 +85,23 @@ fn every_page_is_drawn_light_dark_and_narrow() {
     }
 }
 
+/// Cards open at a size that can be read, on a desk and on a phone.
+#[test]
+fn every_drawing_of_cards_opens_large_enough_to_read() {
+    for (size, least) in [(WIDE, 85), (NARROW, 100)] {
+        for (id, key) in [
+            ("tree-diagram", "tree/scale"),
+            ("topology", "topology/scale"),
+            ("node-editor", "editor/scale"),
+        ] {
+            let rt = open(id, false, size);
+            let shown = said(&rt, key);
+            let percent: u32 = shown.trim_end_matches('%').trim().parse().unwrap();
+            assert!(percent >= least, "{id}: {shown}");
+        }
+    }
+}
+
 #[test]
 fn a_network_takes_another_size_and_arrangement() {
     let mut rt = open("networks", false, WIDE);

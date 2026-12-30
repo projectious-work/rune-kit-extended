@@ -104,6 +104,10 @@ impl Systems {
     pub fn new() -> Option<Systems> {
         let mut state = TopologyState::new("topology");
         state.set_topology(shop(1)?);
+        // The overview comes first: the group with the failure is open, those beside it are closed.
+        for group in ["edge", "apps", "us"] {
+            state.set_folded(&Id::new(group), true);
+        }
         Some(Systems {
             state,
             report: 1,

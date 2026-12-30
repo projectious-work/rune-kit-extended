@@ -57,6 +57,8 @@ impl Organization {
         let mut state = TreeDiagramState::new("tree");
         state.set_tree(Tree::new(items.collect()).ok()?);
         state.fold_from(2);
+        // To the right all three levels show at a size that can be read.
+        state.set_direction(Direction::Right);
         Some(Organization {
             state,
             said: "Space opens and closes the selected person.".into(),

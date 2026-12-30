@@ -108,7 +108,8 @@ impl Systems<'_> {
             if readable && open {
                 under.push(self.group(at, place, &layout, &tokens));
                 // The buttons follow their groups, so that they come first when read aloud.
-                under.push(self.button(at, [x, y], &layout));
+                let [from, _] = self.title_in(place, &layout);
+                under.push(self.button(at, [x + from, y], &layout));
             } else if readable {
                 cards.push(self.card(at, place, &layout, &tokens));
                 if self.topology.is_group(at) && self.topology.parts().below(at) > 0 {
@@ -214,8 +215,19 @@ impl Systems<'_> {
         layout.size.row.max(layout.target)
     }
 
+    /// How far the title of an open group moves in from its left and right edge, so that it can be
+    /// read where the pane shows only a part of the group.
+    fn title_in(&self, [x, _, w, _]: [f32; 4], layout: &Measures) -> [f32; 2] {
+        let [left, _, right, _] = self.board.visible();
+        let most = (w - layout.size.touch * 4.0).max(0.0);
+        let from = (left + layout.space.related - x).clamp(0.0, most);
+        let to = (x + w - right).clamp(0.0, most - from);
+        [from, to]
+    }
+
     fn group(&self, at: usize, place: [f32; 4], layout: &Measures, tokens: &GraphTokens) -> El {
         let side = Systems::button_size(layout);
+        let [from, to] = self.title_in(place, layout);
         let fill = if self.topology.parts().level(at).is_multiple_of(2) {
             tokens.group_bg
         } else {
@@ -226,8 +238,8 @@ impl Systems<'_> {
                 .items_center()
                 .h(side)
                 .w_full()
-                .pl(side)
-                .pr(layout.space.group)
+                .pl(from + side)
+                .pr(to + layout.space.group)
                 .gap(layout.space.group)
                 .child(self.name(at, tokens).grow(1.0))
                 .child(self.counts(at, layout)),

@@ -27,6 +27,12 @@ struct Square {
     quarters: Option<usize>,
 }
 
+#[cfg(test)]
+thread_local! {
+    /// How many pairs of nodes were looked at, so that a test can bound the work without a clock.
+    pub(super) static LOOKS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
 /// The cells of nodes of about one size, by the power of two above it for each axis.
 type Cells = BTreeMap<(i64, i64), Vec<usize>>;
 
@@ -222,6 +228,8 @@ impl Forces {
     }
 
     fn overlap(&self, part: &Part, a: usize, b: usize) -> Option<[f64; 2]> {
+        #[cfg(test)]
+        LOOKS.with(|looks| looks.set(looks.get() + 1));
         let mut over = [0.0; 2];
         for (i, over) in over.iter_mut().enumerate() {
             let room = f64::from(part.sizes[a][i] + part.sizes[b][i]) / 2.0 + self.gap[i] / 2.0;

@@ -65,11 +65,11 @@ fn flow() -> Option<Flow> {
     let nodes = vec![
         FlowNode::new("orders", "file", "Orders", [0.0, 0.0]),
         FlowNode::new("customers", "file", "Customers", [0.0, 154.0]),
-        FlowNode::new("open", "filter", "Open orders", [330.0, 0.0]),
-        FlowNode::new("join", "join", "Orders by city", [660.0, 88.0]),
-        FlowNode::new("title", "text", "Title", [660.0, 242.0]),
-        FlowNode::new("chart", "chart", "Bars", [990.0, 110.0]),
-        FlowNode::new("page", "page", "Report", [1_320.0, 110.0]),
+        FlowNode::new("open", "filter", "Open orders", [300.0, 0.0]),
+        FlowNode::new("join", "join", "Orders by city", [600.0, 88.0]),
+        FlowNode::new("title", "text", "Title", [600.0, 242.0]),
+        FlowNode::new("chart", "chart", "Bars", [900.0, 110.0]),
+        FlowNode::new("page", "page", "Report", [1_200.0, 110.0]),
     ];
     let port = PortRef::new;
     let links = [

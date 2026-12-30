@@ -50,13 +50,14 @@ pub(super) struct Tap {
     pub(super) twice: bool,
 }
 
-/// The least scale of a first look at cards, by the width of the pane: on a phone they are read from
-/// nearer.
+/// The least scale of a first look at cards, so that their texts can be read; what does not fit is
+/// found by moving and on the overview map. On a phone it is the natural size, so that a finger hits
+/// the buttons.
 pub(super) fn least(viewport: [f32; 2], kit: &Kit) -> f32 {
     if viewport[0] >= measures(kit).size.touch * 12.0 {
-        0.5
+        0.85
     } else {
-        0.8
+        1.0
     }
 }
 

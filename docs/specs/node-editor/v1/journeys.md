@@ -21,4 +21,5 @@
 |---|---|---|
 | `NED-010` to `NED-016` | test | Model tests with the same names; `tests/hostile_graphs.rs` |
 | `NED-020` to `NED-028` | test | `tests/graph_components/editors.rs` |
+| `NED-029` | test | `every_drawing_of_cards_opens_large_enough_to_read` in `tests/graph_pages.rs` |
 | `NED-020` to `NED-025` | demonstration | The page `node-editor` of the gallery, pictures in light, dark and narrow |

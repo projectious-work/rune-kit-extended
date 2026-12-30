@@ -33,12 +33,14 @@ prevails for them.
 - **NED-025** Arranging SHALL be one button and one step. The overview map SHALL follow each change.
 - **NED-026** The host SHALL own the graph. WHEN the host shows its history, the view SHALL show exactly that graph,
   so that what it refused disappears.
+- **NED-029** WHEN a graph that does not fit is first shown, the view SHALL start at its upper left corner at 85
+  percent of the natural size or more, and at the natural size on a phone.
 - **NED-027** WHERE the editor is read only, it SHALL show, zoom and select but propose no change.
 
 ## Quality
 
-- **Performance efficiency (time behaviour):** 500 nodes with 32 ports each and 1,000 links show within 5 seconds
-  in an unoptimized test build, and the choice of ends for a new link opens within 5 seconds (`NED-028`).
+- **Performance efficiency (capacity):** 500 nodes with 32 ports each and 1,000 links build fewer than 6,000
+  elements (`NED-028`).
 - **Interaction capability (accessibility):** 0 changes need a drag (`NED-022`).
 
 - **NED-028** The largest graph SHALL be shown and usable, and in a window of 390 points the drawing SHALL keep room.

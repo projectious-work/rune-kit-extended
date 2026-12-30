@@ -57,6 +57,25 @@ pub(super) fn pages(
     )
 }
 
+/// The entries of a list in up to four columns, each at least `touches` times the height of a finger
+/// wide. `room` is the width of the list.
+pub(super) fn columns(entries: Vec<El>, touches: f32, room: f32, kit: &Kit) -> El {
+    let layout = measures(kit);
+    let gap = layout.space.related;
+    let least = layout.size.touch * touches;
+    let count = ((room + gap) / (least + gap)).floor().clamp(1.0, 4.0);
+    // Rounded down, so that the last column stays in its row.
+    let wide = ((room + gap) / count - gap).floor();
+    let cells = entries.into_iter().map(|entry| {
+        let entry = entry.w_full().justify_start();
+        row().w(wide).max_w_full().child(entry)
+    });
+    row()
+        .flex_wrap()
+        .gap(gap)
+        .children(cells.collect::<Vec<_>>())
+}
+
 /// A quiet small text.
 pub(super) fn quiet(words: String, kit: &Kit) -> El {
     text(words).font(caption(kit)).color(kit.c.text_muted)
