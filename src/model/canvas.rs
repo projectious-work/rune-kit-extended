@@ -27,7 +27,10 @@ mod tests;
 
 pub use arrange::{Edge, align, distribute, flip};
 pub use card::Card;
-pub use connect::{Side, attach, end_of, grow, settle};
+pub use connect::{
+    Side, add_point, attach, end_of, free_part, grow, joined, loop_out, move_part, move_point,
+    remove_points, settle,
+};
 pub use drawing::{Canvas, CanvasImage, IMAGES, Order};
 pub use element::{
     Attachment, CanvasColor, CanvasFont, Connector, Course, Dashes, Element, Form, Hand, Hatch,

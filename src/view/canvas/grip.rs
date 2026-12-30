@@ -24,7 +24,8 @@ pub(super) enum Grip {
     Turn,
     /// A point of a line.
     Point(usize),
-    /// The middle between this point of a line and the next one, which becomes a point.
+    /// The middle between this point of a line and the next one, which becomes a point. In an elbow
+    /// line, it moves the part between them.
     Between(usize),
 }
 
@@ -69,17 +70,19 @@ impl CanvasState {
             let points: Vec<[f32; 2]> = points
                 .map(|p| camera.place(turned(p, around, only.angle)))
                 .collect();
+            // An elbow line finds the points between its ends itself, but its parts can be moved.
+            let elbow = line.course == crate::model::canvas::Course::Elbow;
+            let least = if elbow { APART / 2.0 } else { APART };
             let mut all: Vec<_> = (0..points.len())
+                .filter(|i| !elbow || *i == 0 || i + 1 == points.len())
                 .map(|i| (Grip::Point(i), points[i]))
                 .collect();
-            if line.course != crate::model::canvas::Course::Elbow {
-                let long = |p: &[[f32; 2]]| (p[1][0] - p[0][0]).hypot(p[1][1] - p[0][1]);
-                let gaps = points.windows(2).enumerate();
-                all.extend(gaps.filter(|(_, p)| long(p) >= APART).map(|(i, p)| {
-                    let half = [0, 1].map(|axis| (p[0][axis] + p[1][axis]) / 2.0);
-                    (Grip::Between(i), half)
-                }));
-            }
+            let long = |p: &[[f32; 2]]| (p[1][0] - p[0][0]).hypot(p[1][1] - p[0][1]);
+            let gaps = points.windows(2).enumerate();
+            all.extend(gaps.filter(|(_, p)| long(p) >= least).map(|(i, p)| {
+                let half = [0, 1].map(|axis| (p[0][axis] + p[1][axis]) / 2.0);
+                (Grip::Between(i), half)
+            }));
             return all;
         }
         let Some(Around { area, angle }) = self.around() else {
