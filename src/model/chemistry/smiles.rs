@@ -34,6 +34,8 @@ struct Reader {
     /// Whether an atom was written without brackets, so that its hydrogen is understood.
     bare: Vec<bool>,
     soft: Vec<bool>,
+    /// Whether an atom follows another one in the text. The other end of a ring is none.
+    follows: Vec<bool>,
     bonds: Vec<Bond>,
     signs: Vec<Sign>,
     /// The neighbors in the order of the text; `usize::MAX` waits for the end of a ring.
@@ -135,6 +137,7 @@ impl Reader {
     fn join(&mut self, from: usize, to: usize, sign: Sign) {
         self.around[from].push(Some(to));
         self.around[to].insert(0, Some(from));
+        self.follows[to] = true;
         self.bond(from, to, sign);
     }
 
@@ -223,6 +226,7 @@ impl Reader {
         self.atoms.push(atom);
         self.bare.push(bare);
         self.soft.push(soft);
+        self.follows.push(false);
         self.around.push(Vec::new());
         self.atoms.len() - 1
     }
@@ -383,7 +387,7 @@ impl Reader {
             if atom.hydrogens == 1 || around.len() == 3 {
                 // The hydrogen stands directly behind the atom. A pair of electrons, as in
                 // sulfoxides, always takes the second place, as other programs read it.
-                let first = self.bonds.iter().any(|b| b.ends[1] == at && b.ends[0] < at);
+                let first = self.follows[at];
                 around.insert(
                     usize::from((first || atom.hydrogens == 0) && !around.is_empty()),
                     None,

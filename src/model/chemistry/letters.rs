@@ -138,6 +138,19 @@ pub(super) fn minus(text: &str) -> String {
 
 /// The letters `from..to` as runs: `_` and `^` lower and raise, `$` slants, `{}` groups.
 pub(super) fn runs(letters: &[char], from: usize, to: usize) -> Result<Vec<Run>, ChemistryError> {
+    runs_at(letters, from, to, 0)
+}
+
+/// The same for letters that lie in `depth` groups.
+fn runs_at(
+    letters: &[char],
+    from: usize,
+    to: usize,
+    depth: usize,
+) -> Result<Vec<Run>, ChemistryError> {
+    if depth > super::MAX_DEPTH {
+        return Err(ChemistryError::TooLarge { limit: "levels" });
+    }
     let mut out: Vec<Run> = Vec::new();
     let mut at = from;
     let mut italic = false;
@@ -168,7 +181,7 @@ pub(super) fn runs(letters: &[char], from: usize, to: usize) -> Result<Vec<Run>,
             }
             '{' => {
                 let end = partner(letters, at)?;
-                for run in plain_runs(letters, at + 1, end.min(to))? {
+                for run in runs_at(letters, at + 1, end.min(to), depth + 1)? {
                     let raised = if level == Level::Line {
                         run.level
                     } else {
@@ -206,23 +219,6 @@ pub(super) fn runs(letters: &[char], from: usize, to: usize) -> Result<Vec<Run>,
         level = Level::Line;
     }
     Ok(out)
-}
-
-/// Runs of a group inside another one; the depth is limited by the length of the text and by the
-/// groups that [`partner`] finds.
-fn plain_runs(letters: &[char], from: usize, to: usize) -> Result<Vec<Run>, ChemistryError> {
-    let mut depth = 0_usize;
-    for c in &letters[from..to] {
-        match c {
-            '{' => depth += 1,
-            '}' => depth = depth.saturating_sub(1),
-            _ => {}
-        }
-        if depth > super::MAX_DEPTH {
-            return Err(ChemistryError::TooLarge { limit: "levels" });
-        }
-    }
-    runs(letters, from, to)
 }
 
 /// The text of a written label without its marks.

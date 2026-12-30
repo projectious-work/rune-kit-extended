@@ -337,7 +337,12 @@ fn moved(text: &str, level: Level) -> String {
     let all: Option<String> = text.chars().map(sign).collect();
     all.unwrap_or_else(|| {
         let mark = if level == Level::Below { '_' } else { '^' };
-        format!("{mark}{text}")
+        // Brackets keep the end of several letters apart from what follows them.
+        if text.chars().nth(1).is_some() {
+            format!("{mark}({text})")
+        } else {
+            format!("{mark}{text}")
+        }
     })
 }
 

@@ -60,6 +60,7 @@ fn chn001_formulas_as_plain_text() {
             "N₂ + 3 H₂ ⇌ (Fe, 400 °C) 2 NH₃",
         ),
         (r"\ce{H2O}", "H₂O"),
+        ("[Hg^{II}I4]^2-", "[Hg^(II)I₄]²⁻"),
     ] {
         assert_eq!(text(source).replace('\u{2009}', " "), expected, "{source}");
     }
@@ -198,6 +199,10 @@ fn chn012_mirror_images_get_opposite_wedges() {
     let again = seen(&smiles("C[C@@H](C(=O)O)N"), 1);
     // Atoms 2 and 3 changed places in the order, so the measured sign turns.
     assert_eq!(again, -left);
+    // The other end of a ring stands behind the hydrogen, an atom before the center in front of it.
+    let ring = seen(&smiles("C1.[C@@H]1(F)Cl"), 1);
+    assert_eq!(ring, seen(&smiles("[C@@H](C)(F)Cl"), 0));
+    assert_eq!(ring, -seen(&smiles("C[C@@H](F)Cl"), 1));
 }
 
 #[test]
@@ -330,6 +335,14 @@ fn chn040_inputs_beyond_the_limits_are_refused() {
     assert!(Structure::from_smiles(&deep).is_err());
     let deep = format!("{}H{}", "{".repeat(300), "}".repeat(300));
     assert!(Equation::parse(&deep).is_err());
+    // An escaped bracket closes no group.
+    let deep = format!("H^{}a{}", r"{\}".repeat(900), "}".repeat(900));
+    let small = std::thread::Builder::new().stack_size(1024 * 1024);
+    let read = small.spawn(move || {
+        let label = Structure::from_chemfig(&deep).map(|_| ());
+        (Equation::parse(&deep).unwrap_err().code(), label.is_err())
+    });
+    assert_eq!(read.unwrap().join().unwrap(), ("limit_exceeded", true));
     assert_eq!(
         Equation::parse(&"H".repeat(MAX_SOURCE + 1))
             .unwrap_err()
