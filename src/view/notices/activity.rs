@@ -264,7 +264,7 @@ impl<'a, S: 'static> ActivityHistory<'a, S> {
             let (report, id) = (self.report.clone(), activity.id.clone());
             let label = fill(&messages.activity_open, &[("target", target)]);
             let button = Button::new(label)
-                .variant(ButtonVariant::Neutral)
+                .variant(ButtonVariant::Ghost)
                 .control_size(ControlSize::Small)
                 .press_on_return(true);
             pressed(button, report, ActivityEvent::Opened(id))
