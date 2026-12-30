@@ -6,7 +6,9 @@
 
 mod arrange;
 mod card;
+mod cluster;
 mod connect;
+mod convert;
 mod drawing;
 mod element;
 mod exchange;
@@ -25,8 +27,10 @@ mod table;
 mod tests;
 
 pub use arrange::{Edge, align, distribute, flip};
-pub use card::Card;
+pub use card::{Card, CardTask, Progress};
+pub use cluster::{Arrangement, ClusterBy, Pile, cluster, cluster_out, lay_out};
 pub use connect::{Side, attach, end_of, grow, settle};
+pub use convert::{Kind, convert, converted};
 pub use drawing::{Canvas, CanvasImage, IMAGES, Order};
 pub use element::{
     Attachment, CanvasColor, CanvasFont, Connector, Course, Dashes, Element, Form, Hand, Hatch,
@@ -36,7 +40,9 @@ pub use exchange::{Loss, Opened, read_excalidraw, write_excalidraw};
 pub use geometry::{around, bounds, fitted, hit, inside, moved, outline, turned, way};
 pub use library::{Library, LibraryItem, read_library, write_library};
 pub use mind::{Mind, Topic};
-pub use note::{Note, TAGS, Tag};
+pub use note::{
+    NOTES, Note, NoteReaction, Paper, REACTIONS, ReactionSign, TAGS, Tag, add_notes, note_texts,
+};
 pub use object::{Object, Slot};
 pub use records::{Layout, Records};
 pub use rough::{Paint, Stroke, strokes};

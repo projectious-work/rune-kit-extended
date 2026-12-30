@@ -12,7 +12,7 @@ use rune_kit::{Kit, KitExt};
 mod assistant;
 #[cfg(feature = "operations")]
 mod operations;
-#[cfg(any(feature = "assistant", feature = "operations"))]
+#[cfg(any(feature = "assistant", feature = "canvas", feature = "operations"))]
 mod set;
 
 #[cfg(feature = "assistant")]
@@ -22,7 +22,11 @@ pub use operations::OperationsMessages;
 #[cfg(feature = "canvas")]
 mod canvas;
 #[cfg(feature = "canvas")]
+mod canvas_notes;
+#[cfg(feature = "canvas")]
 pub use canvas::CanvasMessages;
+#[cfg(feature = "canvas")]
+pub use canvas_notes::CanvasNoteMessages;
 #[cfg(feature = "maps")]
 mod map;
 #[cfg(feature = "maps")]

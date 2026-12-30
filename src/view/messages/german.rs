@@ -7,8 +7,6 @@ use rune_kit::Kit;
 
 #[cfg(feature = "assistant")]
 use super::AssistantMessages;
-#[cfg(feature = "canvas")]
-use super::CanvasMessages;
 #[cfg(feature = "charts-core")]
 use super::ChartMessages;
 #[cfg(feature = "export")]
@@ -36,6 +34,8 @@ use super::SpecialMessages;
 use super::SwimlaneMessages;
 #[cfg(feature = "workbench")]
 use super::WorkbenchMessages;
+#[cfg(feature = "canvas")]
+use super::{CanvasMessages, CanvasNoteMessages};
 #[cfg(feature = "editors")]
 use super::{CommentMessages, EditorMessages};
 #[cfg(feature = "patterns")]
@@ -69,6 +69,8 @@ mod assistant;
 mod board;
 #[cfg(feature = "canvas")]
 mod canvas;
+#[cfg(feature = "canvas")]
+mod canvas_notes;
 #[cfg(feature = "charts-core")]
 mod charts;
 #[cfg(feature = "editors")]
@@ -150,7 +152,9 @@ pub fn german(kit: Kit) -> Kit {
         .with_ext(SwimlaneMessages::german())
         .with_ext(MobileMessages::german());
     #[cfg(feature = "canvas")]
-    let kit = kit.with_ext(CanvasMessages::german());
+    let kit = kit
+        .with_ext(CanvasMessages::german())
+        .with_ext(CanvasNoteMessages::german());
     #[cfg(feature = "charts-core")]
     let kit = kit.with_ext(ChartMessages::german());
     #[cfg(feature = "editors")]
