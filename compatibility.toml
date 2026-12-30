@@ -35,6 +35,7 @@ special-inputs = { rune_kit = ["menu"] }
 mobile = { rune_kit = ["extra-widgets", "menu", "swipe-row", "wheel-picker"] }
 node-editor = { rune_kit = ["menu", "mermaid", "node-graph", "zoom-pan"] }
 maps = { rune_kit = ["menu"] }
+chess = { rune_kit = ["menu"] }
 scheduling = { rune_kit = ["menu", "table"] }
 exchange = { rune_kit = ["menu", "table"] }
 print = { rune_kit = ["menu"] }
@@ -44,6 +45,7 @@ notices = { rune_kit = ["menu"] }
 assistant = { rune_kit = ["markdown", "menu"] }
 operations = { rune_kit = ["menu"] }
 math = { rune_kit = ["menu"] }
+biology = { rune_kit = ["menu"] }
 bibliography = { rune_kit = ["markdown", "menu"] }
 stories = { rune_kit = [] }
 theme-projectious = { rune_kit = [] }

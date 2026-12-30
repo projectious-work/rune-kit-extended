@@ -12,17 +12,25 @@ use rune_kit::{Kit, KitExt};
 mod assistant;
 #[cfg(feature = "bibliography")]
 mod bibliography;
+#[cfg(feature = "biology")]
+mod biology;
 #[cfg(feature = "bibliography")]
 pub use bibliography::BibliographyMessages;
 #[cfg(feature = "operations")]
 mod operations;
-#[cfg(any(feature = "assistant", feature = "operations"))]
+#[cfg(any(feature = "assistant", feature = "biology", feature = "operations"))]
 mod set;
 
 #[cfg(feature = "assistant")]
 pub use assistant::AssistantMessages;
+#[cfg(feature = "biology")]
+pub use biology::BiologyMessages;
 #[cfg(feature = "operations")]
 pub use operations::OperationsMessages;
+#[cfg(feature = "chess")]
+mod chess;
+#[cfg(feature = "chess")]
+pub use chess::ChessMessages;
 #[cfg(feature = "maps")]
 mod map;
 #[cfg(feature = "maps")]
