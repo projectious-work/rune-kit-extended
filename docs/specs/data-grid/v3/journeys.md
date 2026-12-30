@@ -12,9 +12,7 @@
 3. Group by city: each group has its count and exact sum (`DGR-005`). A repeated row identity gives `duplicate_id` (`DGR-007`).
 4. Select two rows, sort and replace the data without one of them: the other stays selected (`DGR-031`).
 5. Hide, move, freeze and resize a column by keyboard: one `ConfigChanged` each (`DGR-032`). Store the
-   configuration, change its version to 99 and load it: `unsupported_version`. Load one that version 0.1.0 stored: it works (`DGR-009`).
-
-6. Give a provider that filters a condition: the query names it; one that cannot filter never gets it (`DGR-010`).
+   configuration, change its version to 99 and load it: `unsupported_version` (`DGR-009`).
 
 ## J3 Edit and paste
 
@@ -36,24 +34,16 @@
 2. Scroll fast through a provider: the old request is cancelled and its late answer is `Stale` (`DGR-008`, `DGR-037`).
 3. Each of loading, empty, no result and failed shows its preset; the tree has the roles and counts (`DGR-038`, `DGR-039`).
 4. A cell holds 200,000 joined signs: the cell shows 1,000 characters and an ellipsis, and the value stays whole; an ordinary text of
-   the same length is not shortened (`DGR-043`).
-
-5. Show amounts in a column without an editor: they stand at the end. A grid without additions looks as before (`DGR-044`,
-   `DGR-045`).
-6. Read a paid order of 13777 pieces from 2 March 2026 in English and German, then edit and copy it: people read "Yes" or "Ja", 13,777 or
-   13.777 and the name of the month; the editor and the copy have the exact text (`DGR-046`).
-7. Let a block fail: each of its rows says "Not loaded" once and shows calm bars beside it (`DGR-047`).
-8. Look at the totals and the titles of groups in light and dark: a light ground, and a line above the totals (`DGR-048`).
+   the same length is not shortened. 300 cells in view with 2,000 such signs each are drawn without a visible stop (`DGR-043`).
+   A long everyday text looks as before, and its name holds all of it (`DGR-049`).
+5. Load an arrangement with 257 filters, with 257 sorted columns, or with 100,001 filter values: `limit_exceeded` with the name of the
+   limit, and the old arrangement stays (`DGR-011`).
 
 ## Verification
 
 | Requirements | Method | Proof |
 |---|---|---|
-| `DGR-001` to `DGR-010` | test | J1 to J3, J5 |
+| `DGR-001` to `DGR-011` | test | J1 to J3, J5 |
 | `DGR-020` to `DGR-024` | test | J4, and property tests with random texts |
 | `DGR-030` to `DGR-042` | test | J2, J3 and J5 |
-| `DGR-043` | test | J5, step 4 |
-| `DGR-044` to `DGR-045` | test | J5, step 5: the tests of `data-grid@v2` pass |
-| `DGR-046` | test | `dgr046_values_are_written_for_people` and the tests of copies, exports and editors |
-| `DGR-047` | test | `j3_a_failed_block_is_retried_alone_by_keyboard` |
-| `DGR-048` | test, inspection | `tcs007_derived_fields_follow_the_kit_and_no_other_changes`; pictures of the pages in both appearances |
+| `DGR-043`, `DGR-049`, `DGR-050` | test | J5, step 4 |

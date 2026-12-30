@@ -337,7 +337,7 @@ fn cell<S: 'static>(
         let more = fill(&link.messages.plan_more, &[("count", &count)]);
         let room = draw.width - 2.0 * layout.space.control;
         let wraps = text_width(&more, caption(kit)) > room;
-        let mut words = words(kit, more).color(kit.c.text_accent);
+        let mut words = words(kit, more).color(kit.c.text_muted);
         // A day of a phone has room for the words below each other, where a lane is high enough.
         if wraps && link.high.lane >= 2.0 * caption(kit).line_height {
             words = words.max_lines(2).w(room);
@@ -363,7 +363,9 @@ fn cell<S: 'static>(
     if state.day == day {
         out.border(layout.shape.line_strong, kit.c.border_focus)
     } else {
-        out.border(layout.shape.line, kit.c.border_muted)
+        // Each cell draws two of its edges, so that no line is drawn twice.
+        let line = layout.shape.line;
+        out.border_sides([line, 0.0, 0.0, line], kit.c.border_muted)
     }
 }
 

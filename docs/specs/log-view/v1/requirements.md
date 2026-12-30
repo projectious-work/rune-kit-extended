@@ -20,7 +20,7 @@ prevails for them. **A line** is what the log made of an entry of the host. **Th
 - **LOG-010** Control sequences for a terminal (*ECMA-48*) SHALL be taken out of every text. Of one that is not finished, only its
   start SHALL go, so that it hides no words. Where a finished one held words, such as a title or the address of a link, `hidden` SHALL
   stand in their place.
-- **LOG-011** Characters of `unseen` in `action-approval@v1` SHALL be shown by their code as `ACA-022` says. Spaces at the start of
+- **LOG-011** Characters of `unseen` in `action-approval@v2` SHALL be shown by their code as `ACA-022` says. Spaces at the start of
   a text SHALL stay; white space at its end SHALL go. Time and source SHALL become one line.
 - **LOG-012** A text above `entry_bytes` SHALL be cut at a character boundary before it is read. The line SHALL know how many bytes
   are missing, and its details SHALL say so.

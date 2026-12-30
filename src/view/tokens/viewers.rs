@@ -43,7 +43,7 @@ impl KitExt for ViewerTokens {
             stage: c.page,
             paper: c.white,
             paper_text: c.black,
-            folder: c.icon_accent,
+            folder: c.icon_muted,
             marks: [c.danger.icon, c.warning.icon, c.info.icon, c.black, c.white],
         }
     }

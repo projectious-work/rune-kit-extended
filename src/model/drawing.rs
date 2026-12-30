@@ -10,6 +10,7 @@ mod circuit;
 mod figure;
 mod gates;
 mod lines;
+mod links;
 mod mindmap;
 mod petri;
 mod relations;
@@ -19,8 +20,10 @@ mod syntax;
 #[cfg(test)]
 mod tests;
 
+pub use automaton::{Automaton, MOST_STATES, MOST_TRANSITIONS, State, Transition};
 pub use chain::{Branch, Chain, Course, MOST_BRANCHES, MOST_STEPS, Step, StepShape, StepState};
 pub use lines::{arc, bezier, bow, corners, middle};
+pub use petri::{Arc, Gate, MOST_ARCS, MOST_PLACES, PetriNet, Place};
 pub use relations::{
     Attribute, Cardinality, Entity, EntityDiagram, EntityNotation, MOST_ATTRIBUTES, MOST_ENTITIES,
     MOST_RELATION_ENDS, MOST_RELATIONS, Relation, RelationEnd,
