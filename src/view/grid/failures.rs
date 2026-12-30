@@ -6,8 +6,8 @@ use std::rc::Rc;
 use rune::{El, Tx, TxHandler, col, row, text};
 use rune_kit::{Button, Kit};
 
-#[cfg(feature = "stories")]
 use super::words::Words;
+#[cfg(feature = "stories")]
 use crate::model::grid::BlockError;
 use crate::model::grid::{FailureReason, LoadFailure};
 use crate::view::messages::{Messages, fill};
