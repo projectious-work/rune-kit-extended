@@ -267,6 +267,9 @@ pub struct Connector {
     pub heads: [Head; 2],
     /// What its start and its end hold on to.
     pub ends: [Option<Attachment>; 2],
+    /// The parts of an elbow line that the user has moved and that stay where they are when its way
+    /// is found again, in ascending order. Part 0 goes from the first point to the second.
+    pub pinned: Vec<usize>,
 }
 
 /// A line drawn by hand.
