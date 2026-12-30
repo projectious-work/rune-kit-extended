@@ -262,7 +262,7 @@ fn bars(
     }
     let mut placed = placed.into_iter().peekable();
     let mut out: Vec<Bar> = Vec::new();
-    let mut from = 0;
+    let mut from = strands.iter().map(|(_, s)| s.from).min().unwrap_or(0);
     let mut begins = false;
     for edge in edges {
         let mut found: Vec<Placed> = Vec::new();
@@ -321,6 +321,17 @@ fn period(strands: &[(usize, Strand<'_>)]) -> usize {
     found.unwrap_or(count)
 }
 
+/// Lets strings that all begin with a line begin at the same column: a name can be longer than others,
+/// and the first line of a text has often lost the spaces before it.
+fn line_up(strands: &mut [(usize, Strand<'_>)]) {
+    if strands.iter().all(|(_, s)| s.signs.first() == Some(&'|')) {
+        let from = strands.iter().map(|(_, s)| s.from).max().unwrap_or(0);
+        for (_, strand) in strands {
+            strand.from = from;
+        }
+    }
+}
+
 /// Whether words over the lines begin a part instead of standing over a beat.
 fn is_heading(line: &str, column: usize) -> bool {
     let words = over(line);
@@ -362,7 +373,8 @@ pub(super) fn read(text: &str) -> Result<Tab, ChordError> {
         let words = waiting.pop_if(|line| !is_heading(line, from));
         let mut words = words.map(over).unwrap_or_default();
         let mut found = Vec::new();
-        for strands in strands.chunks(count) {
+        for strands in strands.chunks_mut(count) {
+            line_up(strands);
             found.append(&mut bars(strands, std::mem::take(&mut words))?);
         }
         let heading: Vec<&str> = waiting.drain(..).map(str::trim).collect();

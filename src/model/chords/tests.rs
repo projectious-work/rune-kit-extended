@@ -316,6 +316,16 @@ fn crd023_a_number_of_two_digits_and_one_sound_together() {
     assert_eq!(counts, [3, 3]);
 }
 
+/// A longer name moves the signs of its line, and a text often loses the spaces before its first line.
+#[test]
+fn crd020_strings_begin_at_the_same_place() {
+    for text in ["F#|-2-|\nB|-3-|\nE|---|", "e|-2-|\n   B|-3-|\n   G|---|"] {
+        let tab = Tab::parse(text).unwrap();
+        assert_eq!((tab.bars(), tab.beats().count()), (1, 1), "{text}");
+        assert_eq!(tab.beats().next().unwrap().1.notes().len(), 2);
+    }
+}
+
 #[test]
 fn crd024_what_is_no_tablature_is_refused() {
     let uneven = "e|-0-|\nB|-1-|\n\ne|-0-|\nB|-1-|\nG|-1-|";
