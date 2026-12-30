@@ -66,6 +66,8 @@ mod still;
     feature = "viewers"
 ))]
 mod surface;
+#[cfg(any(feature = "node-editor", feature = "planning"))]
+mod tip;
 #[cfg(feature = "charts-core")]
 mod whole;
 #[cfg(any(feature = "charts-core", feature = "planning", feature = "print"))]
@@ -85,6 +87,8 @@ pub(crate) use canvas::{
 };
 #[cfg(feature = "canvas")]
 pub(crate) use canvas_stage::{Small, miniature, pointed_at, trail};
+#[cfg(feature = "charts-statistical")]
+pub(crate) use chart::measure_in;
 #[cfg(any(feature = "charts-network", feature = "maps"))]
 pub(crate) use chart::measure_name;
 #[cfg(feature = "charts-core")]
@@ -125,6 +129,8 @@ pub(crate) use still::{Copied, Places, Still, copied, into_toolbar, plain};
 pub use surface::{LabelPlace, PlotSurface};
 #[cfg(feature = "charts-core")]
 pub(crate) use surface::{right_room, top_room};
+#[cfg(feature = "node-editor")]
+pub(crate) use tip::before_tip;
 #[cfg(feature = "charts-statistical")]
 pub(crate) use whole::fills;
 #[cfg(feature = "charts-core")]

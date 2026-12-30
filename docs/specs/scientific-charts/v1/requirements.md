@@ -25,7 +25,8 @@ Normative, *EARS* style. IDs `SCC-NNN` are unique in this slug and never reused.
 - **SCC-010** A field SHALL have one value for each crossing of rising places along x and y. A missing value leaves
   a hole that no line crosses.
 - **SCC-011** Lines SHALL stand at round levels unless the host gives them; between places they lie where the
-  straight line between the values has the level. A line carries its level where there is room.
+  straight line between the values has the level. A line carries its level where there is room; it
+  stops on both sides of the number, which has no box (`PLE-049`).
 - **SCC-012** A field SHALL be shown as contours or as cells; a switch and the key V change the picture. The legend
   gives the smallest and the largest value.
 

@@ -5,6 +5,8 @@
 //! groups. `Design` holds what several components share and is always compiled. A theme sets other values with `Kit::with_ext`; `docs/token-contract.md` says what each
 //! field is for and how much contrast it needs.
 
+#[cfg(feature = "patterns")]
+mod arrow;
 #[cfg(feature = "canvas")]
 mod canvas;
 #[cfg(any(
@@ -28,6 +30,8 @@ mod graph;
 mod grid;
 #[cfg(feature = "data-grid")]
 mod grid_formats;
+#[cfg(feature = "patterns")]
+mod legible;
 #[cfg(feature = "maps")]
 mod map;
 #[cfg(feature = "patterns")]
@@ -43,6 +47,8 @@ mod planning;
 #[cfg(feature = "viewers")]
 mod viewers;
 
+#[cfg(feature = "patterns")]
+pub use arrow::ArrowTip;
 #[cfg(feature = "canvas")]
 pub use canvas::CanvasTokens;
 #[cfg(feature = "canvas")]
@@ -54,7 +60,7 @@ pub(in crate::view) use canvas::exact;
     feature = "special-inputs",
     feature = "viewers"
 ))]
-pub use chart::{ArrowTip, ChartTokens};
+pub use chart::ChartTokens;
 #[cfg(feature = "special-inputs")]
 pub use codes::CodeTokens;
 #[cfg(feature = "canvas")]
@@ -93,6 +99,9 @@ pub use graph::GraphTokens;
 pub use grid::GridTokens;
 #[cfg(feature = "data-grid")]
 pub use grid_formats::GridFormatTokens;
+#[cfg(any(feature = "charts-core", feature = "diagrams", feature = "planning"))]
+#[allow(unused_imports, reason = "not every feature uses both")]
+pub(in crate::view) use legible::{edged, edged_as, ink_on};
 #[cfg(feature = "maps")]
 pub use map::MapTokens;
 #[cfg(feature = "patterns")]

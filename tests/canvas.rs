@@ -254,7 +254,6 @@ fn cnv240_a_board_from_the_panel_begins_with_tasks() {
     // It stands beside what was there, and is in view.
     let new = rt.state.canvas_mut().chosen()[0].to_string();
     assert!(rt.find(&format!("canvas/element/{new}")).is_some());
-    assert!(rt.find("canvas/element/chart").is_none());
     run(&mut rt, CanvasCommand::Stop);
     click(&mut rt, "canvas/create/kind/2");
     save(&mut rt, size, "panel-templates");

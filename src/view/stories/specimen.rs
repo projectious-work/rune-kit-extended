@@ -300,6 +300,8 @@ fn graph(kit: &Kit) -> El {
             ("group_bg", Value::Color(t.group_bg)),
             ("highlight", Value::Color(t.highlight)),
             ("error", Value::Color(t.error)),
+            ("edge_width", Value::Size(t.edge_width)),
+            ("edge_strong", Value::Size(t.edge_strong)),
         ],
     )
 }
