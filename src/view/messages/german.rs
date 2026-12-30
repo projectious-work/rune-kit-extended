@@ -10,6 +10,8 @@ use super::AssistantMessages;
 #[cfg(feature = "canvas")]
 use super::CanvasCreateMessages;
 #[cfg(feature = "canvas")]
+use super::CanvasLookMessages;
+#[cfg(feature = "canvas")]
 use super::CanvasMessages;
 #[cfg(feature = "canvas")]
 use super::CanvasSlidesMessages;
@@ -75,6 +77,8 @@ mod board;
 mod canvas;
 #[cfg(feature = "canvas")]
 mod canvas_create;
+#[cfg(feature = "canvas")]
+mod canvas_look;
 #[cfg(feature = "canvas")]
 mod canvas_slides;
 #[cfg(feature = "charts-core")]
@@ -151,6 +155,8 @@ pub fn german(kit: Kit) -> Kit {
         .with_ext(DateStyle::german());
     #[cfg(feature = "workbench")]
     let kit = kit.with_ext(WorkbenchMessages::german());
+    #[cfg(feature = "canvas")]
+    let kit = kit.with_ext(CanvasLookMessages::german());
     #[cfg(feature = "assistant")]
     let kit = kit.with_ext(AssistantMessages::german());
     #[cfg(feature = "patterns")]

@@ -12,6 +12,7 @@ mod export;
 mod frame;
 mod gesture;
 mod grip;
+mod look_panel;
 mod menu;
 mod object;
 mod overview;
@@ -29,6 +30,7 @@ mod writing;
 
 pub use command::{CanvasCommand, Reorder};
 pub use create_panel::{CreateItem, CreateKind, CreatePanel, CreateState};
+pub use look_panel::{LOOK_PANEL_WIDTH, LookPanel, LookPanelState};
 pub use overview::{ContentsList, OverviewMap, OverviewState, say_stop};
 pub use slides::{DrawPart, Presentation, SlideList, SlidesEvent, SlidesState};
 pub use state::{CanvasState, CanvasStyle};
