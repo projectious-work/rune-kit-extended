@@ -30,7 +30,7 @@ german_texts! {
         sort: "Sortieren nach",
         filter: "Filtern nach",
         clear: "Alle zeigen",
-        start_field: "Start",
+        start_field: "Beginn",
         end_field: "Ende",
         scale: "Zeit",
         days: "Tage",
