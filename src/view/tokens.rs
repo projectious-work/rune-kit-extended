@@ -45,6 +45,8 @@ mod viewers;
 
 #[cfg(feature = "canvas")]
 pub use canvas::CanvasTokens;
+#[cfg(feature = "canvas")]
+pub(in crate::view) use canvas::exact;
 #[cfg(any(
     feature = "charts-core",
     feature = "node-editor",
@@ -58,6 +60,7 @@ pub use codes::CodeTokens;
 #[cfg(feature = "maps")]
 pub(in crate::view) use design::contrast;
 #[cfg(any(
+    feature = "canvas",
     feature = "charts-network",
     feature = "charts-special",
     feature = "maps",

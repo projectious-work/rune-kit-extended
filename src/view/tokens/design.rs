@@ -582,6 +582,7 @@ pub(in crate::view) fn caption(kit: &Kit) -> TextStyle {
 
 /// The style of small text that stands out.
 #[cfg(any(
+    feature = "canvas",
     feature = "charts-network",
     feature = "charts-special",
     feature = "maps",
