@@ -45,6 +45,9 @@ prevails for them.
 
 - **NWL-025** The view SHALL draw nodes and links without an element for each, and SHALL show names only where there
   is room.
+- **NWL-030** With up to 300 nodes in the network, each node SHALL show at least 8 points wide at every scale. Links
+  SHALL be quieter than the nodes, and arrow heads SHALL show from 35 percent of the natural size and at the selected
+  node.
 - **NWL-026** A refused network SHALL leave the one that shows as it is.
 
 ## Security and data

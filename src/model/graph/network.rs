@@ -255,6 +255,12 @@ impl Network {
         self.near.get(node).map_or(&[], Vec::as_slice)
     }
 
+    /// The width of the largest node; 1 where there is none.
+    pub fn widest(&self) -> f32 {
+        let widths = (0..self.nodes().len()).filter_map(|at| self.width(at));
+        widths.fold(1.0, f32::max)
+    }
+
     /// Whether links lead from one node to another one, and from that one back.
     pub fn directions(&self, node: usize, other: usize) -> [bool; 2] {
         let has = |from, to| self.links.contains(&[from, to]);
