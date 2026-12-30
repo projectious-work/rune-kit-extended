@@ -494,3 +494,26 @@ fn cnv367_one_change_cannot_use_up_the_numbers_for_all() {
             .is_err()
     );
 }
+
+#[test]
+fn cnv367_an_estimate_that_jumped_can_be_replaced() {
+    let (ann, zed) = (Id::new("ann"), Id::new("zed"));
+    let mut poker = Poker::new();
+    let deck = PokerSet::Fibonacci.deck();
+    let [low, high] = [0, 5].map(|at| deck.cards()[at].clone());
+    poker.begin(&ann, PokerSubject::new("A"), deck).unwrap();
+    let round = poker.round().unwrap().id().clone();
+    let shown = PokerChange::Revealed {
+        round: round.clone(),
+    };
+    poker.apply(&shown, &ann, &ann).unwrap();
+    let jump = PokerChange::Settled {
+        round,
+        step: STEPS,
+        card: high.clone(),
+    };
+    poker.apply(&jump, &zed, &ann).unwrap();
+    assert_eq!(poker.round().unwrap().estimate(), Some(&high));
+    assert!(poker.settle(&ann, low.clone()).is_some());
+    assert_eq!(poker.round().unwrap().estimate(), Some(&low));
+}

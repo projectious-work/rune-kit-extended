@@ -29,10 +29,18 @@ const NAME: usize = 200;
 /// How far a round may be ahead of the last one that is known, so that one change cannot use up all
 /// numbers.
 const AHEAD: u64 = 1 << 32;
-/// How far the count of what one person did in a round may be ahead of what is known.
+/// How far the count of what was done in a round may be ahead of what is known.
 const STEPS: u32 = 1 << 16;
+/// The greatest count of what was done in a round.
+const MOST: u32 = 1 << 30;
 /// The greatest number of a round. Each program that reads it as text can still count so far.
 const LAST: u64 = 1 << 52;
+
+/// Refuses a count that is far ahead of the known one.
+fn near(step: u32, known: u32) -> Result<(), ModelError> {
+    let near = step <= known.saturating_add(STEPS).min(MOST);
+    near.then_some(()).ok_or_else(full)
+}
 
 fn full() -> ModelError {
     ModelError::LimitExceeded {
@@ -199,7 +207,7 @@ impl PokerRound {
         let steps = self.picks.values().map(|pick| pick.step);
         if steps
             .chain(self.settled.as_ref().map(|s| s.step))
-            .any(|step| step > STEPS)
+            .any(|step| step > MOST)
         {
             return Err(full());
         }
@@ -488,7 +496,7 @@ impl Poker {
             return None;
         }
         pick.ready = ready;
-        pick.step = (pick.step + 1).min(STEPS);
+        pick.step = (pick.step + 1).min(MOST);
         Some(PokerChange::Chose {
             step: pick.step,
             round: round.id.clone(),
@@ -519,7 +527,7 @@ impl Poker {
         let step = round.settled.as_ref().map_or(0, |settled| settled.step);
         let change = PokerChange::Settled {
             round: round.id.clone(),
-            step: (step + 1).min(STEPS),
+            step: (step + 1).min(MOST),
             card,
         };
         self.apply(&change, me, me).ok()?;
@@ -575,9 +583,7 @@ impl Poker {
             PokerChange::Chose { round, step, ready } => {
                 if let Some(round) = self.table.round_mut(round) {
                     let pick = round.pick_of(from)?;
-                    if *step > STEPS {
-                        return Err(full());
-                    }
+                    near(*step, pick.step)?;
                     if *step > pick.step {
                         (pick.step, pick.ready) = (*step, *ready);
                     }
@@ -603,9 +609,7 @@ impl Poker {
                     if !round.deck.has(card) {
                         return Err(ModelError::InvalidDomain);
                     }
-                    if *step > STEPS {
-                        return Err(full());
-                    }
+                    near(*step, round.settled.as_ref().map_or(0, |s| s.step))?;
                     round.settle(Settled {
                         step: *step,
                         by: from.clone(),

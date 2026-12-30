@@ -136,7 +136,7 @@ impl Talk {
 
 impl CanvasState {
     /// The conversations on the canvas. They are no part of the drawing and of its steps to undo; the host
-    /// saves them on their own, such as with `write_remarks`.
+    /// saves their [`Remarks::log`], such as with `write_remarks`.
     pub fn remarks(&self) -> &Remarks {
         &self.talk.book
     }
@@ -156,6 +156,21 @@ impl CanvasState {
     /// A change beyond the limits of [`Remarks::apply`], which does nothing.
     pub fn apply_remark(&mut self, change: &RemarkChange, by: &Id) -> Result<bool, ModelError> {
         let new = self.talk.book.apply(change, by)?;
+        if new {
+            self.retell();
+        }
+        Ok(new)
+    }
+
+    /// Takes in all that somebody else knows of the conversations, a [`Remarks::log`], for a user who comes
+    /// later or missed something. Only for what comes from whom the host trusts. Gives whether something is
+    /// different now.
+    ///
+    /// # Errors
+    ///
+    /// As in [`Remarks::catch_up`]. Nothing changes then.
+    pub fn catch_up_remarks(&mut self, log: &[(Id, RemarkChange)]) -> Result<bool, ModelError> {
+        let new = self.talk.book.catch_up(log)?;
         if new {
             self.retell();
         }

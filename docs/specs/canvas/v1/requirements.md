@@ -534,7 +534,8 @@ which prevails for them.
   remove the conversation. What was removed SHALL not come back with a change that comes late.
 - **CNV-312** A conversation about an element SHALL go along when it is moved, changed in size or turned. WHEN the
   element is removed, the conversation SHALL stay where it was, say so, and go along again if the element comes back.
-- **CNV-313** The system SHALL write conversations as text and read them again, for a file and for the network.
+- **CNV-313** The system SHALL write conversations as text and read them again, for a file and for the network. All
+  that somebody else knows SHALL be taken in as a whole, and only from whom the host trusts.
 - **CNV-314** IF a change would exceed 2,000 conversations, 200 comments in one, 10,000 bytes of a comment, 200 bytes
   of a name, or has a place that is not finite or farther than 1 million points, THEN the system SHALL refuse it and
   keep the conversations.

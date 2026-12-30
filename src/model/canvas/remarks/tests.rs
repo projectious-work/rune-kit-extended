@@ -155,7 +155,8 @@ fn cnv313_what_is_written_can_be_read_and_makes_the_same_conversations() {
     let text = write_remarks(&all.log());
     let read = read_remarks(&text).unwrap();
     assert_eq!(read, all.log());
-    let mut other = told(&read);
+    let mut other = Remarks::new();
+    assert_eq!(other.catch_up(&read), Ok(true));
     let shown = |r: &Remarks| -> Vec<(Id, RemarkSpot, bool, Vec<Remark>)> {
         let threads = r.threads().iter();
         let all = threads.map(|t| (t.id.clone(), t.spot.clone(), t.resolved, t.notes.clone()));
@@ -246,4 +247,31 @@ fn cnv314_one_change_cannot_use_up_the_stamps_for_all() {
         let next = remarks.change(RemarkAct::Resolve(id("t"), done));
         assert_eq!(remarks.apply(&next, &id("ben")), Ok(true));
     }
+}
+
+#[test]
+fn cnv313_stamps_that_jumped_can_still_be_read() {
+    let mut remarks = Remarks::new();
+    let jump = change(AHEAD, RemarkAct::Resolve(id("nowhere"), true));
+    assert_eq!(remarks.apply(&jump, &id("cleo")), Ok(false));
+    for at in 0..2 {
+        let name = format!("t{at}");
+        let begin = remarks.change(RemarkAct::Begin(
+            id(&name),
+            RemarkSpot::free([0.0; 2]),
+            note(&name, "Words"),
+        ));
+        assert_eq!(remarks.apply(&begin, &id("ann")), Ok(true));
+    }
+    let read = read_remarks(&write_remarks(&remarks.log())).unwrap();
+    let mut other = Remarks::new();
+    assert_eq!(other.catch_up(&read), Ok(true));
+    assert_eq!(other, remarks);
+    assert_eq!(other.catch_up(&read), Ok(false));
+    // One change beyond the limits, and nothing of the rest is taken in.
+    let mut wrong = read;
+    wrong[1].1.stamp = STAMPS + 1;
+    let mut none = Remarks::new();
+    assert!(none.catch_up(&wrong).is_err());
+    assert_eq!(none, Remarks::new());
 }
