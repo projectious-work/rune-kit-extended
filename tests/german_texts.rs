@@ -28,9 +28,9 @@ use rune_kit_extended::rune_kit::Kit;
 use rune_kit_extended::view::messages::{
     AssistantMessages, ChartMessages, CommentMessages, DateStyle, EditorMessages, ExportMessages,
     FileManagerMessages, GanttDetailMessages, GraphMessages, GridTexts, InputMessages, Locale,
-    MapMessages, MathMessages, Messages, MobileMessages, NoticeMessages, OperationsMessages,
-    PortfolioMessages, PrintMessages, ScheduleMessages, SpecialMessages, SwimlaneMessages,
-    TourMessages, ViewerMessages, WorkbenchMessages, german, german_label,
+    MapMessages, MathInputMessages, MathMessages, Messages, MobileMessages, NoticeMessages,
+    OperationsMessages, PortfolioMessages, PrintMessages, ScheduleMessages, SpecialMessages,
+    SwimlaneMessages, TourMessages, ViewerMessages, WorkbenchMessages, german, german_label,
 };
 use rune_kit_extended::view::stories::{Story, stories};
 use serde_json::Value;
@@ -101,6 +101,7 @@ fn tables() -> Vec<Table> {
         ViewerMessages
         PrintMessages
         GraphMessages
+        MathInputMessages
     }
 }
 
@@ -180,6 +181,8 @@ fn ger003_no_text_was_left_in_english() {
         "SVG",
         "ID",
         "Region",
+        "Integral",
+        "Matrix",
         "Roadmap",
         "Portfolio",
         "Plan",
@@ -314,6 +317,7 @@ fn ger010_each_component_shows_the_german_texts() {
         ("editor.blocks.document", &["Part"]),
         ("graph.editor.nodes", &["Rows", "Open orders"]),
         ("graph.topology.states", &["Search"]),
+        ("graph.tree.down", &["Product"]),
         ("patterns.command-palette.list", &["Save"]),
         ("patterns.property-inspector.mixed", &["Name", "Size"]),
         ("workbench.docking.tabs", &["Files", "Log", "Preview"]),

@@ -292,7 +292,7 @@ optional_depends_on = ["model.export", "view.export", "view.planning"]
 id = "view.editor"
 provides = ["Markdown editor", "block editor"]
 depends_on = ["model.base", "model.editor", "view.tokens", "view.messages", "view.patterns", "view.document"]
-optional_depends_on = ["view.comments"]
+optional_depends_on = ["view.comments", "model.math", "view.math"]
 
 [[module]]
 id = "view.comments"

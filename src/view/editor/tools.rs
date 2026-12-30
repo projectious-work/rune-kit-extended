@@ -5,6 +5,8 @@ use rune_kit::{
     Button, ButtonVariant, ControlSize, IconButton, IconButtonVariant, Kit, Menu, MenuItem,
 };
 
+#[cfg(feature = "math")]
+use super::formula;
 use super::state::MarkdownEditorState;
 use super::view::{Link, MarkdownEditorEvent};
 use super::{icons, link, source};
@@ -44,6 +46,8 @@ pub(super) fn bar<S: 'static>(
     };
     use MarkdownFormat as F;
     let mut inserts = vec![bar.link(&m.link, layer)];
+    #[cfg(feature = "math")]
+    inserts.push(bar.formula(layer));
     if pictures {
         let live = state.image.is_none();
         inserts.push(bar.button("image", &icons::IMAGE, &m.image, None, live, wants_image));
@@ -210,6 +214,33 @@ impl<S: 'static> Bar<'_, S> {
         let key = self.key("link");
         let button = tool(self.kit, key, &icons::LINK, name, [None, None], press);
         link::popover(self.link, self.state, self.kit, button, layer)
+    }
+
+    /// The button for a formula, which opens the box to write it.
+    #[cfg(feature = "math")]
+    fn formula(&self, layer: &mut Vec<El>) -> El {
+        let texts = self.kit.ext::<crate::view::messages::MathInputMessages>();
+        let state_mut = self.link.state_mut;
+        let press = self
+            .link
+            .press(move |s, tx| formula::open(state_mut(s), tx));
+        // Dollar signs in code are dollar signs.
+        let code = [MarkdownFormat::Code, MarkdownFormat::CodeBlock];
+        let live = !code.into_iter().any(|format| self.state.active.has(format));
+        let (key, on) = (self.key("formula"), [None, Some(live)]);
+        let button = tool(self.kit, key, &icons::FORMULA, &texts.formula, on, press);
+        if self.link.still {
+            return button;
+        }
+        let link = self.link.clone();
+        formula::FormulaBox {
+            editor: &self.state.key,
+            writing: self.state.formula.as_ref(),
+            of: formula::finder(move |s: &mut S| &mut state_mut(s).formula),
+            insert: move |s: &mut S, tx: &mut Tx| formula::insert(&link, s, tx),
+            back: Some(source::key(self.state)),
+        }
+        .build(self.kit, button, layer)
     }
 
     /// The menu with the kinds of a line: text or a heading.

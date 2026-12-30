@@ -1,0 +1,44 @@
+slug = "formula-input"
+kind = "feature"
+version = 1
+status = "draft"
+basis = ["rune-kit-extended-architecture@v7"]
+roadmap = ["F-130"]
+
+[answers]
+figures = false
+options = false
+plan = false
+concept = true
+incident = false
+running = true
+architecture = "The input is one more component inside the library."
+module = "It stands in the module that draws formulas; the editors get a button that opens it."
+network = "The library opens no connection."
+data = "Nothing is stored; the formula stays with the host."
+process = "Each step is one action of the user, whose result shows at once."
+messages = "Only the host and the component talk to each other."
+code = false
+breaking = "It adds something; applications that do not use it have nothing to change."
+costs = false
+
+[[view]]
+kind = "screen"
+title = "Writing a formula"
+caption = "The text in TeX at the top, the formula as it will look below it, and buttons for its parts."
+alt = "A field with an integral in TeX, below it the drawn formula with an empty box in the denominator, and a toolbar with fraction, roots, sum, integral and matrix."
+file = "design/input.png"
+
+[[view]]
+kind = "screen"
+title = "A mistake"
+caption = "The wrong part is marked in the text; the last formula without a mistake stays visible."
+alt = "A field in which an unknown command is underlined in red. Below it stand the formula before the mistake in grey and a line that names the command."
+file = "design/mistake.png"
+
+[[view]]
+kind = "screen"
+title = "In the Markdown editor"
+caption = "The button with the sum sign opens a box; the formula goes into the sentence or on a line of its own."
+alt = "A Markdown editor with an open box below its toolbar. The box holds the field, the preview, the signs, the choice between in the line and on its own line, and the button Insert formula."
+file = "design/markdown.png"

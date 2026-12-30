@@ -31,6 +31,7 @@ mod export;
 mod file_manager;
 mod files;
 mod folio;
+mod formula_input;
 mod formulas;
 mod graphs;
 mod inputs;
@@ -212,6 +213,7 @@ pub struct Gallery {
     counter: tours::Counter,
     editor: ribbon::Desk,
     planning: planning::Planning,
+    formula_input: formula_input::FormulaInputs,
     export: Option<export::Exports>,
     exports: ExportState,
     printing: Option<printing::Printing>,
@@ -274,6 +276,7 @@ impl Gallery {
             sparklines: charts::sparkline_data(),
             live: live_demo::LiveDemo::new().ok(),
             planning: planning::Planning::new(),
+            formula_input: formula_input::FormulaInputs::new(),
             export: export::Exports::new(),
             exports: ExportState::new("exports"),
             printing: printing::Printing::new(),

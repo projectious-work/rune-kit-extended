@@ -168,6 +168,9 @@ signs! {
     /// A door.
     DOOR "door"
         "M4 14V2.5H12V14M2 14H14M9.6 8.3H9.7"
+    /// A field with a caret and a letter.
+    FORMULA_FIELD "formula-field"
+        "M1.8 3.5H14.2V12.5H1.8ZM4.6 5.8V10.2M7.6 6.3L11.4 9.7M11.4 6.3L7.6 9.7"
     /// A case.
     CASE "case"
         "M2 5H14V13H2ZM5.5 5V3H10.5V5M2 9H14"

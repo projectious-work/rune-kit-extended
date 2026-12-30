@@ -19,6 +19,10 @@ mod set;
 pub use assistant::AssistantMessages;
 #[cfg(feature = "operations")]
 pub use operations::OperationsMessages;
+#[cfg(feature = "math")]
+mod math_input;
+#[cfg(feature = "math")]
+pub use math_input::MathInputMessages;
 #[cfg(feature = "maps")]
 mod map;
 #[cfg(feature = "maps")]

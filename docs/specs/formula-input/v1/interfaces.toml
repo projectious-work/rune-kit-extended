@@ -1,0 +1,22 @@
+# Interface catalog of formula-input (feature v1). All items are additive.
+catalog_version = 1
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v7/interfaces.toml"
+feature = "math"
+
+[view_math]
+draft = "FormulaDraft::new(MathStyle): open(&str) -> Result<(), ModelError>, tex() -> &str, formula() -> Option<&Formula>, mistake() -> Option<&MathError>, is_empty(), style(), set_style(MathStyle)"
+view = "FormulaInput::new(key, label, &FormulaDraft): hint(..), required(), disabled(bool), error(Option<..>), on_event(fn(&mut S) -> &mut FormulaDraft, handler), on_event_opt(Fn(&mut S) -> Option<&mut FormulaDraft>, handler), field_key() -> String, build(&Kit) -> El"
+event = "FormulaInputEvent::{Changed, Submitted, Cancelled}, non_exhaustive"
+
+[errors]
+codes = ["limit_exceeded"]
+
+[limits]
+formula_bytes = "fixed; 4_000 bytes that the host opens, 4_000 characters that are typed"
+
+[messages]
+MathInputMessages = "a type of its own, read with kit.ext; every text of the input and of the box in the editors, English and German"
+
+[element_keys]
+input = "<key>/tex, /preview, /mistake, /groups, /signs, /signs/<sign>"
+editors = "<editor>/tools/formula, /formula-box/{input, place, insert}"

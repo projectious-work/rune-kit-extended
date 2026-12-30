@@ -58,6 +58,9 @@ pub struct BlockEditorState {
     pub(super) simplified: bool,
     pub(super) menu: Option<OpenMenu>,
     pub(super) link: Option<(TextEdit, bool)>,
+    /// The formula that is being written.
+    #[cfg(feature = "math")]
+    pub(super) formula: Option<super::super::formula::Writing>,
     pub(super) choice: Option<Choice>,
     pub(super) names: Loadable<Vec<MentionChoice>>,
     asked: Option<RequestId>,
@@ -141,6 +144,8 @@ impl BlockEditorState {
             simplified: false,
             menu: None,
             link: None,
+            #[cfg(feature = "math")]
+            formula: None,
             choice: None,
             names: Loadable::Loading,
             asked: None,
@@ -173,6 +178,10 @@ impl BlockEditorState {
         self.simplified = false;
         self.menu = None;
         self.link = None;
+        #[cfg(feature = "math")]
+        {
+            self.formula = None;
+        }
         self.choice = None;
         self.asked = None;
         self.image = None;
