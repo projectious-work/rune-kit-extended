@@ -172,6 +172,19 @@ impl CommentsState {
         }
     }
 
+    /// The start of the keys of all parts, for a view that is part of another one.
+    #[cfg_attr(not(feature = "canvas"), allow(dead_code))]
+    pub(in crate::view) fn set_key(&mut self, key: String) {
+        self.key = key;
+    }
+
+    /// Takes the field for a new place away if nothing was written in it. Whether it is gone.
+    #[cfg_attr(not(feature = "canvas"), allow(dead_code))]
+    pub(in crate::view) fn drop_empty_draft(&mut self) -> bool {
+        let empty = |draft: &mut Draft| draft.edit.text.trim().is_empty();
+        self.draft.take_if(empty).is_some()
+    }
+
     /// Other limits for what comes from now on.
     pub fn set_limits(&mut self, limits: CommentLimits) {
         self.limits = limits;
@@ -240,6 +253,20 @@ impl CommentsState {
     /// then, so that its words cannot get to the wrong place.
     #[must_use = "without a new comment the host marks no place"]
     pub fn start(&mut self, about: impl Into<String>, tx: &mut Tx) -> bool {
+        let starts = self.start_quietly(about);
+        if starts {
+            tx.focus(self.new_key(), tx.by_keys());
+        }
+        starts
+    }
+
+    /// The field for a comment about a new place.
+    pub(in crate::view) fn new_key(&self) -> String {
+        format!("{}/new", self.key)
+    }
+
+    /// Like [`CommentsState::start`], without the focus.
+    pub(in crate::view) fn start_quietly(&mut self, about: impl Into<String>) -> bool {
         if self.is_waiting(&Work::Add) {
             return false;
         }
@@ -251,7 +278,6 @@ impl CommentsState {
             edit: edit.unwrap_or_default(),
         });
         self.active = None;
-        tx.focus(format!("{}/new", self.key), tx.by_keys());
         true
     }
 
@@ -422,7 +448,7 @@ impl CommentsState {
         self.failed.take_if(|(own, _)| own == work);
     }
 
-    pub(super) fn shows(&self, thread: &CommentThread) -> bool {
+    pub(in crate::view) fn shows(&self, thread: &CommentThread) -> bool {
         match self.filter {
             CommentFilter::Open => !thread.resolved,
             CommentFilter::Resolved => thread.resolved,

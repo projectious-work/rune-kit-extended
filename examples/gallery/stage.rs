@@ -400,6 +400,7 @@ fn whole(state: &Gallery, cx: &mut Cx<Gallery>, k: &Kit, page: Page, room: f32) 
         Page::JsonTree => super::viewers::json_page(state, k),
         Page::ImageEditing => super::viewers::editor_page(state, k),
         Page::Canvas => super::canvas::page(state, k),
+        Page::Whiteboard => super::whiteboard::page(state, k),
         Page::FileManager => super::file_manager::page(state, k),
         Page::Paged => super::viewers::offer_page(state, k),
         Page::Networks | Page::Hierarchy | Page::Topology | Page::NodeEditor => {

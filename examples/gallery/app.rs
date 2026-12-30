@@ -91,6 +91,7 @@ mod video_view;
 mod viewers;
 #[cfg(target_arch = "wasm32")]
 mod web;
+mod whiteboard;
 mod workbench;
 mod workload;
 mod works;
@@ -191,6 +192,7 @@ pub struct Gallery {
     editors: editors::Editors,
     viewers: viewers::Viewers,
     sketch: canvas::Sketch,
+    whiteboard: whiteboard::Whiteboard,
     file_manager: file_manager::Files,
     charts: Option<Box<charts::Charts>>,
     /// The samples of the sparklines, with what was read from them.
@@ -294,6 +296,7 @@ impl Gallery {
             editors: editors::Editors::new(),
             viewers: viewers::Viewers::new(),
             sketch: canvas::Sketch::new(),
+            whiteboard: whiteboard::Whiteboard::new(),
             file_manager: file_manager::Files::new(),
             sparklines: charts::sparkline_data(),
             live: live_demo::LiveDemo::new().ok(),
@@ -397,6 +400,12 @@ impl Gallery {
     #[allow(dead_code)] // Used by the tests.
     pub fn canvas_mut(&mut self) -> &mut CanvasState {
         self.sketch.state_mut()
+    }
+
+    /// The canvas of the page `whiteboard`.
+    #[allow(dead_code)] // Used by the tests.
+    pub fn whiteboard_mut(&mut self) -> &mut CanvasState {
+        self.whiteboard.state_mut()
     }
 
     /// Shows a page.

@@ -31,6 +31,7 @@ mod references;
 #[cfg(any(
     feature = "assistant",
     feature = "biology",
+    feature = "canvas",
     feature = "chords",
     feature = "document-view",
     feature = "operations",
@@ -58,17 +59,33 @@ mod chemistry;
 #[cfg(feature = "chemistry")]
 pub use chemistry::ChemistryMessages;
 #[cfg(feature = "canvas")]
+mod canvas_remarks;
+#[cfg(feature = "canvas")]
+pub use canvas_remarks::CanvasRemarkMessages;
+#[cfg(feature = "canvas")]
+mod canvas_mind;
+#[cfg(feature = "canvas")]
+pub use canvas_mind::CanvasMindMessages;
+#[cfg(feature = "canvas")]
 mod canvas_slides;
 #[cfg(feature = "canvas")]
 pub use canvas_slides::CanvasSlidesMessages;
 #[cfg(feature = "canvas")]
 mod canvas;
 #[cfg(feature = "canvas")]
-mod canvas_table;
+mod canvas_notes;
 #[cfg(feature = "canvas")]
 pub use canvas::CanvasMessages;
 #[cfg(feature = "canvas")]
+pub use canvas_notes::CanvasNoteMessages;
+#[cfg(feature = "canvas")]
+mod canvas_table;
+#[cfg(feature = "canvas")]
 pub use canvas_table::CanvasTableMessages;
+#[cfg(feature = "canvas")]
+mod canvas_poker;
+#[cfg(feature = "canvas")]
+pub use canvas_poker::CanvasPokerMessages;
 #[cfg(feature = "canvas")]
 mod canvas_create;
 #[cfg(feature = "canvas")]
@@ -97,11 +114,11 @@ pub use map::MapMessages;
 mod math;
 #[cfg(feature = "math")]
 pub use math::{MathMessages, SignNames};
-#[cfg(feature = "editors")]
+#[cfg(any(feature = "canvas", feature = "editors"))]
 mod comments;
 #[cfg(feature = "editors")]
 mod editor;
-#[cfg(feature = "editors")]
+#[cfg(any(feature = "canvas", feature = "editors"))]
 pub use comments::CommentMessages;
 #[cfg(feature = "editors")]
 pub use editor::EditorMessages;

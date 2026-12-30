@@ -62,7 +62,7 @@ pub(super) fn mind_map(words: &TemplateWords) -> Sheet {
         ..Topic::default()
     };
     let area = [EDGE, TOP, 800.0, 480.0];
-    sheet.object(Object::Mind(Mind { root }), area, None);
+    sheet.object(Object::Mind(Mind::new(root)), area, None);
     sheet
 }
 
