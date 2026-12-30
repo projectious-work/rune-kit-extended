@@ -11,6 +11,8 @@ mod geometry;
 mod machines;
 #[path = "drawings/mind_maps.rs"]
 mod mind_maps;
+#[path = "drawings/proofs.rs"]
+mod proofs;
 #[path = "drawings/syntax.rs"]
 mod syntax;
 
@@ -18,16 +20,17 @@ use rune::{El, col, row};
 use rune_kit_extended::rune_kit::{Button, ControlSize, Kit, SegmentedControl};
 use rune_kit_extended::view::graph::{DrawingEvent, DrawingState, DrawingView};
 
-use super::{Gallery, Page, export, layout, phone};
+use super::{Gallery, Page, export, layout, phone, space};
 
 /// The pages, each with the identity that its keys begin with.
-const PAGES: [(Page, &str); 6] = [
+const PAGES: [(Page, &str); 7] = [
     (Page::Machines, "machines"),
     (Page::Syntax, "syntax"),
     (Page::MindMaps, "mind-maps"),
     (Page::Entities, "entities"),
     (Page::Circuits, "circuits"),
     (Page::Geometry, "geometry"),
+    (Page::Proofs, "proofs"),
 ];
 
 /// A drawing of a page.
@@ -102,6 +105,7 @@ impl Drawings {
             Page::MindMaps => mind_maps::shelf(),
             Page::Entities => entities::shelf(),
             Page::Circuits => circuits::shelf(),
+            Page::Proofs => proofs::shelf(),
             _ => geometry::shelf(),
         };
         self.pages[at] = shelf.map(|shelf| Open {
@@ -201,7 +205,12 @@ pub fn page(state: &Gallery, k: &Kit, page: Page) -> El {
     let below = if phone::compact(k).on && !buttons.is_empty() {
         Some(layout::controls(k, buttons))
     } else {
-        controls.extend(buttons);
+        // Few buttons stay together on one line.
+        if (2..=4).contains(&buttons.len()) {
+            controls.push(row().gap(space::of(k).related).children(buttons));
+        } else {
+            controls.extend(buttons);
+        }
         None
     };
     let controls = (!controls.is_empty()).then(|| layout::controls(k, controls));
