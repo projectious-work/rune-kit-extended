@@ -7,7 +7,7 @@ pub(super) const GERMAN: super::Texts = &[
     ("value not known", "Wert nicht bekannt"),
     ("Input", "Eingang"),
     ("Output", "Ausgang"),
-    ("Block", "Baustein"),
+    ("Logic block", "Baustein"),
     ("AND gate", "UND-Gatter"),
     ("NAND gate", "NAND-Gatter"),
     ("OR gate", "ODER-Gatter"),

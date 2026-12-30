@@ -197,6 +197,9 @@ fn ger003_no_text_was_left_in_english() {
         "Info",
         "Debug",
         "Trace",
+        "Diode",
+        "Motor",
+        "Generator",
     ];
     for (_, english, german, _) in tables() {
         for (name, text) in &english {

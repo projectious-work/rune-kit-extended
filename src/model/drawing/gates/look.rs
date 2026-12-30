@@ -14,7 +14,7 @@ fn word(kind: LogicKind) -> &'static str {
     match kind {
         LogicKind::Input => "Input",
         LogicKind::Output => "Output",
-        LogicKind::Block => "Block",
+        LogicKind::Block => "Logic block",
         LogicKind::Gate(kind) => match kind {
             GateKind::And => "AND gate",
             GateKind::Nand => "NAND gate",
