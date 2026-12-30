@@ -253,7 +253,7 @@ impl TreeDiagramState {
         let top = places.cards().first().map_or([0.0; 2], |(_, place)| *place);
         let top = aim.map_or(top, |(place, _)| place);
         let start = Start {
-            least: board::least(viewport, kit),
+            least: pane::least(viewport, kit),
             toward: [top[0] + card[0] / 2.0, top[1] + card[1] / 2.0],
         };
         let padding = measures(kit).space.section;

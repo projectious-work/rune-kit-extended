@@ -367,7 +367,7 @@ impl TopologyState {
         let first = boxes.boxes().first().map_or([0.0; 4], |(_, place)| *place);
         let aim = self.aim.and_then(|pick| self.room_of(pick));
         let aim = aim.or_else(|| self.worst_place(boxes));
-        let least = board::least(viewport, kit);
+        let least = pane::least(viewport, kit);
         let padding = measures(kit).space.section;
         // The first look begins at the left where what matters shows from there too.
         let room = (viewport[0] - 2.0 * padding) / least;

@@ -1,5 +1,5 @@
 //! Module `view.graph`: [`DiagramView`] for Mermaid text and [`GraphView`] for nodes and links
-//! (`diagram-view@v1`). Both zoom, pan and fit in the same way.
+//! (`diagram-view@v2`). Both zoom, pan and fit in the same way.
 //!
 //! The views change no data of the host. Zoom and pan are view state and report nothing.
 
@@ -17,6 +17,7 @@ mod editor;
 mod inspector;
 #[cfg(feature = "node-editor")]
 mod listing;
+mod look;
 #[cfg(feature = "node-editor")]
 mod map;
 mod network;

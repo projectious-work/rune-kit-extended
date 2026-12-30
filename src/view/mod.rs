@@ -38,7 +38,7 @@ pub mod planning;
 pub mod print;
 #[cfg(any(
     feature = "charts-core",
-    feature = "node-editor",
+    feature = "diagrams",
     feature = "planning",
     feature = "print",
     feature = "special-inputs",

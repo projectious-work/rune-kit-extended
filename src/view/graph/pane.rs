@@ -90,9 +90,15 @@ pub(super) fn viewport(key: &str, kit: &Kit) -> [f32; 2] {
 }
 
 /// The width below which a pane is that of a phone.
-#[cfg(feature = "node-editor")]
 pub(super) fn phone(kit: &Kit) -> f32 {
     measures(kit).size.touch * 12.0
+}
+
+/// The least scale of a first look at a drawing, so that its texts can be read; what does not
+/// fit is found by moving. On a phone it is the natural size, so that a finger hits
+/// the buttons.
+pub(super) fn least(viewport: [f32; 2], kit: &Kit) -> f32 {
+    if viewport[0] < phone(kit) { 1.0 } else { 0.85 }
 }
 
 /// Whether the pane `key` is that of a phone.

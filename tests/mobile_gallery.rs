@@ -92,20 +92,25 @@ fn mog003_a_phone_held_sideways_has_its_navigation_at_the_side() {
     save(&mut rt, (844.0, 390.0), "mobile-gallery", "sideways");
 }
 
-/// The key of the drawing of a page that the user moves and zooms: what stands in it may be small
-/// and runs over its edges.
-fn drawing(page: Page) -> Option<&'static str> {
+/// The keys of the drawings of a page that the user moves and zooms: what stands in them may be small
+/// and runs over their edges.
+fn drawings(page: Page) -> &'static [&'static str] {
     match page {
-        Page::Topology => Some("topology/pane"),
-        Page::NodeEditor => Some("editor/pane"),
-        Page::Hierarchy => Some("tree/pane"),
-        Page::Network => Some("network/graph"),
-        Page::Roadmap => Some("roadmap/grid"),
-        _ => None,
+        Page::Topology => &["topology/pane"],
+        Page::NodeEditor => &["editor/pane"],
+        Page::Hierarchy => &["tree/pane"],
+        Page::Network => &["network/graph"],
+        Page::Roadmap => &["roadmap/grid"],
+        Page::Diagrams => &[
+            "diagrams/flow/pane",
+            "diagrams/sequence/pane",
+            "diagrams/graph/pane",
+        ],
+        _ => &[],
     }
 }
 
-/// What a page tells assistive technology, without what stands in its drawing.
+/// What a page tells assistive technology, without what stands in its drawings.
 fn told(rt: &Runtime<Gallery>, page: Page) -> Value {
     fn empty(node: &mut Value, pane: [f64; 4]) {
         let is_pane = (0..4).all(|k| {
@@ -120,7 +125,7 @@ fn told(rt: &Runtime<Gallery>, page: Page) -> Value {
         }
     }
     let mut tree = serde_json::from_str(&rt.accessibility_json().to_string()).unwrap();
-    if let Some(key) = drawing(page) {
+    for key in drawings(page) {
         empty(&mut tree, rect(rt, key).map(f64::from));
     }
     tree
@@ -313,14 +318,9 @@ fn walk(part: usize) {
             save(&mut rt, NARROWEST, "mobile-gallery", page.id());
         }
     }
-    // The nodes of a graph are small in its picture, which grows by zooming, and the button of
-    // the comparison of texts is Rune's.
+    // The button of the comparison of texts is Rune's.
     found.retain(|f| {
-        let foreign = [
-            "rune-",
-            "diagrams: button",
-            "versions: button \"Show more lines",
-        ];
+        let foreign = ["rune-", "versions: button \"Show more lines"];
         !foreign.iter().any(|start| f.starts_with(start))
     });
     found.extend(wide);

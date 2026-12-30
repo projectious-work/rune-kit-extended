@@ -395,7 +395,7 @@ rune_kit_features = ["markdown"]
 [[feature]]
 name = "diagrams"
 enables = ["patterns"]
-modules = ["view.graph"]
+modules = ["view.graph", "view.render"]
 rune_kit_features = ["mermaid", "node-graph", "zoom-pan"]
 
 [[feature]]
@@ -436,7 +436,7 @@ effect = "application frame for phones; touch and narrow layouts of the other co
 [[feature]]
 name = "node-editor"
 enables = ["diagrams"]
-modules = ["model.graph", "model.time", "model.plot", "view.render"]
+modules = ["model.graph", "model.time", "model.plot"]
 rune_kit_features = []
 effect = "automatic layouts, node editor, topology view and tree diagram in view.graph"
 
