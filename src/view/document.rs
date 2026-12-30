@@ -28,11 +28,13 @@ pub use link::{LINK_SCHEMES, LinkTarget};
 pub use parts::{DocumentOutline, DocumentSearch};
 #[cfg(feature = "assistant")]
 pub(in crate::view) use passage::passage;
-#[cfg(feature = "editors")]
+#[cfg(any(feature = "bibliography", feature = "editors"))]
 pub(in crate::view) use state::dialect;
 pub use state::{DocumentLimits, DocumentState, Heading};
 #[cfg(feature = "stories")]
 pub(in crate::view) use story::story_document;
 #[cfg(feature = "editors")]
 pub(in crate::view) use surface::fits;
+#[cfg(feature = "bibliography")]
+pub(in crate::view) use surface::style as document_style;
 pub use surface::{DocumentEvent, DocumentView};

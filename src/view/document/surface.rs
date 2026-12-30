@@ -196,7 +196,7 @@ impl<S: 'static> DocumentView<S> {
 
 /// How a document looks: the headings in the letters and sizes of the layer, one step below those of
 /// a page, because a document stands inside one.
-fn style(kit: &Kit) -> MarkdownStyle {
+pub(in crate::view) fn style(kit: &Kit) -> MarkdownStyle {
     let roles = text_roles(kit);
     [roles.h2, roles.h3, roles.h4, roles.h5]
         .into_iter()

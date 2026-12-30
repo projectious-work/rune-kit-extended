@@ -1,0 +1,46 @@
+# Interface catalog of algorithms (feature v1). All items are additive.
+catalog_version = 1
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v7/interfaces.toml"
+
+[model]
+module = "model.algorithm"
+feature = "algorithms"
+
+# A limit whose value is exceeded; an equal value passes.
+[limits]
+bytes = 32768 # of a text that is read, and of the texts of all steps together (MOST_BYTES)
+lines = 500 # MOST_LINES
+depth = 16 # blocks within each other (MOST_DEPTH)
+formulas_in_a_line = 100
+
+[step]
+type = "Step::new(StepKind, text).name(text).comment(text)"
+kinds = "StepKind::{Input, Output, State, Note, Return, If, ElseIf, Else, EndIf, For, ForAll, EndFor, While, EndWhile, Repeat, Until, Loop, EndLoop, Procedure, EndProcedure, Function, EndFunction}, non-exhaustive"
+without_number = ["Input", "Output", "Note"]
+ends = ["EndIf", "EndFor", "EndWhile", "EndLoop", "EndProcedure", "EndFunction"]
+
+[algorithm]
+type = "Algorithm::new(title, &[Step]) and Algorithm::parse(&str) -> Result<Algorithm, AlgorithmError>"
+read = "title() -> &[AlgorithmPiece]; lines() -> &[AlgorithmLine]; numbered(ends: bool) -> iterator of (place in lines, Option<number>)"
+line = "AlgorithmLine: kind(), depth(), name(), text(), comment()"
+piece = "AlgorithmPiece::{Words, Formula, Name, Strong, Code, Return}, non-exhaustive"
+error = "AlgorithmError: line() -> usize from 1, fault() -> &AlgorithmFault"
+fault = "AlgorithmFault::{Empty, TooLong, TooDeep, UnknownCommand(String), MissingBrace, MissingArgument, NotOpen(StepKind), NotClosed(StepKind)}, non-exhaustive"
+
+# The commands of a text. Those of a line are read whatever the case of the letters after the first,
+# which is a capital letter, so that \STATE of the older package means \State.
+[notation]
+lines = ["\\State", "\\Statex", "\\Require", "\\Ensure", "\\Input", "\\Output", "\\If", "\\ElsIf", "\\Else", "\\EndIf", "\\For", "\\ForAll", "\\EndFor", "\\While", "\\EndWhile", "\\Repeat", "\\Until", "\\Loop", "\\EndLoop", "\\Procedure", "\\EndProcedure", "\\Function", "\\EndFunction"]
+within_a_line = ["\\Return", "\\Comment", "\\Call", "$...$", "\\(...\\)", "\\text", "\\mbox", "\\textrm", "\\textnormal", "\\textbf", "\\emph", "\\textit", "\\texttt", "\\textsc", "\\textproc", "\\ldots", "\\dots", "\\TRUE", "\\FALSE", "\\AND", "\\OR", "\\NOT", "\\TO"]
+passed_over = ["\\begin and \\end of algorithm and algorithmic", "\\label", "% to the end of the line"]
+title = "\\caption"
+
+[view]
+module = "view.algorithm"
+builder = "AlgorithmView::new(&Algorithm).numbers(bool).ends(bool).current(Option<place in lines>).build(key, &Kit)"
+defaults = { numbers = true, ends = true, current = "None" }
+element_keys = ["{key}", "{key}/line/{place in lines}"]
+export = "impl Exportable for Algorithm, with the feature export; columns: line, level, step, remark"
+
+[messages]
+type = "AlgorithmMessages in view.messages, read from the kit; AlgorithmMessages::german(); words(StepKind) -> (before, after); fault(&AlgorithmError) -> String"

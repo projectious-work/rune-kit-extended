@@ -23,6 +23,8 @@ pub(super) struct Marks<'a> {
     pub(super) current: Option<&'a Hit>,
     pub(super) selection: Option<Window>,
     pub(super) preview: Option<Preview<'a>>,
+    /// The size of the marker, a little larger than those of the points.
+    pub(super) size: f32,
 }
 
 /// The selected range, or the one that a running drag is about to select.
@@ -41,10 +43,10 @@ fn range(p: &Projection, marks: &Marks<'_>) -> Option<Primitive> {
     })
 }
 
-fn marker(hit: &Hit, p: &Projection) -> Option<Primitive> {
+fn marker(hit: &Hit, p: &Projection, size: f32) -> Option<Primitive> {
     anchor(hit, p).map(|at| Primitive::Marker {
         at,
-        size: 8.0,
+        size,
         shape: MarkerShape::Circle,
         role: PaintRole::Hover,
     })
@@ -68,8 +70,8 @@ pub(super) fn build(p: &Projection, marks: &Marks<'_>) -> Vec<Primitive> {
     }
     // One marker is enough where the current item is also the hovered one.
     let current = marks.current.filter(|&c| marks.hover != Some(c));
-    out.extend(current.and_then(|hit| marker(hit, p)));
-    out.extend(marks.hover.and_then(|hit| marker(hit, p)));
+    out.extend(current.and_then(|hit| marker(hit, p, marks.size)));
+    out.extend(marks.hover.and_then(|hit| marker(hit, p, marks.size)));
     if let Some(Preview::Interval(item, span)) = marks.preview {
         let shape = IntervalShape::of(span, item.row, p);
         out.extend(shape.map(|s| s.primitive(PaintRole::Preview)));

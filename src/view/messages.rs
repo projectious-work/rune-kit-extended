@@ -3,15 +3,25 @@
 //! `Locale` holds the conventions of the host's locale; more of them come with the features that
 //! use them.
 
+#[cfg(feature = "drawings")]
+mod drawing;
 #[cfg(feature = "node-editor")]
 mod graph;
 
 use rune_kit::{Kit, KitExt};
 
+#[cfg(feature = "algorithms")]
+mod algorithm;
+#[cfg(feature = "algorithms")]
+pub use algorithm::AlgorithmMessages;
 #[cfg(feature = "assistant")]
 mod assistant;
+#[cfg(feature = "bibliography")]
+mod bibliography;
 #[cfg(feature = "biology")]
 mod biology;
+#[cfg(feature = "bibliography")]
+pub use bibliography::BibliographyMessages;
 #[cfg(feature = "operations")]
 mod operations;
 #[cfg(any(feature = "assistant", feature = "biology", feature = "operations"))]
@@ -27,6 +37,10 @@ pub use operations::OperationsMessages;
 mod chess;
 #[cfg(feature = "chess")]
 pub use chess::ChessMessages;
+#[cfg(feature = "chemistry")]
+mod chemistry;
+#[cfg(feature = "chemistry")]
+pub use chemistry::ChemistryMessages;
 #[cfg(feature = "math")]
 mod math_input;
 #[cfg(feature = "math")]
@@ -64,6 +78,8 @@ mod charts;
 
 #[cfg(feature = "charts-core")]
 pub use charts::ChartMessages;
+#[cfg(feature = "drawings")]
+pub use drawing::DrawingMessages;
 #[cfg(feature = "node-editor")]
 pub use graph::GraphMessages;
 

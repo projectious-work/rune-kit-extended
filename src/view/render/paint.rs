@@ -8,6 +8,8 @@ use crate::view::tokens::{ChartTokens, PlanningTokens};
 
 /// How much of its opacity the selection and a reference band keep.
 const SELECTION_OPACITY: f32 = 0.2;
+/// How much of the color of the axis the line between two values has: both stand out on it.
+const JOIN_OPACITY: f32 = 0.45;
 const BAND_OPACITY: f32 = 0.2;
 /// How much of its color the open part of a bar has, and that of a summary, which has no edge.
 const OPEN_SHARE: f32 = 0.22;
@@ -117,6 +119,7 @@ impl Paints {
             PaintRole::Above => faded(self.gain, self.share),
             PaintRole::Below => faded(self.loss, self.share),
             PaintRole::Whisker => self.whisker,
+            PaintRole::Join => faded(self.axis, JOIN_OPACITY),
         }
     }
 
