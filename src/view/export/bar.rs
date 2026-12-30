@@ -19,6 +19,8 @@ pub enum ExportFormat {
     Excel,
     /// A picture.
     Png,
+    /// A drawing of areas and lines, which stays sharp at every size.
+    Svg,
     /// Pages.
     Pdf,
 }
@@ -31,6 +33,7 @@ impl ExportFormat {
             ExportFormat::Tsv => "tsv",
             ExportFormat::Excel => "xlsx",
             ExportFormat::Png => "png",
+            ExportFormat::Svg => "svg",
             ExportFormat::Pdf => "pdf",
         }
     }
@@ -44,16 +47,18 @@ impl ExportFormat {
                 "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
             }
             ExportFormat::Png => "image/png",
+            ExportFormat::Svg => "image/svg+xml",
             ExportFormat::Pdf => "application/pdf",
         }
     }
 
-    fn name(self, messages: &ExportMessages) -> &str {
+    pub(super) fn name(self, messages: &ExportMessages) -> &str {
         match self {
             ExportFormat::Csv => &messages.csv,
             ExportFormat::Tsv => &messages.tsv,
             ExportFormat::Excel => &messages.excel,
             ExportFormat::Png => &messages.png,
+            ExportFormat::Svg => &messages.svg,
             ExportFormat::Pdf => &messages.pdf,
         }
     }

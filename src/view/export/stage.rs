@@ -1,12 +1,14 @@
 //! Pictures of a component at a size and sharpness of its own, whatever the window shows.
 
+use std::cell::RefCell;
 use std::rc::Rc;
 
 use rune::{El, SubtreeCaptureOptions, Tx, col};
 use rune_kit::Kit;
 
 use crate::model::base::{Applied, ModelError, RequestId};
-use crate::model::export::Picture;
+use crate::model::export::{Drawing, Picture};
+use crate::view::render::{Places, Still, plain};
 
 /// The longest side of a picture in points.
 const MOST_SIDE: f32 = 10_000.0;
@@ -14,6 +16,8 @@ const MOST_SIDE: f32 = 10_000.0;
 const MOST_SHARP: f32 = 8.0;
 /// The most pixels of a picture.
 const MOST_PIXELS: f32 = 50_000_000.0;
+/// The pixels for a point of what a drawing shows as pixels.
+const DRAWING_SHARP: f32 = 3.0;
 /// How often a component is laid out before its picture is taken: it may need its size to draw, and
 /// a frame to draw with it.
 const LAYOUTS: u8 = 3;
@@ -31,7 +35,14 @@ pub enum PictureEvent {
         /// How many pixels stand for a point, as [`Picture::png`] takes it.
         per_point: f32,
     },
-    /// Rune could not draw it.
+    /// The drawing is there.
+    Drawn {
+        /// The request it answers.
+        request: RequestId,
+        /// The component as lines, areas and letters.
+        drawing: Drawing,
+    },
+    /// Rune could not draw it, or it holds too much for a drawing.
     Failed {
         /// The request it answers.
         request: RequestId,
@@ -47,6 +58,11 @@ struct Job {
     laid: u8,
     /// Whether a picture of it was asked of Rune.
     taken: bool,
+    /// Whether a drawing is wanted, not pixels.
+    lines: bool,
+    /// Whether it stands under its last key. A new element tells the places of all its parts, one
+    /// that stays only those that changed.
+    last: bool,
 }
 
 /// The picture that is being made, if any. The host keeps it.
@@ -55,6 +71,8 @@ pub struct PictureState {
     key: String,
     requests: u64,
     job: Option<Job>,
+    places: Places,
+    still: Rc<RefCell<Option<Still>>>,
 }
 
 impl PictureState {
@@ -64,6 +82,8 @@ impl PictureState {
             key: key.into(),
             requests: 0,
             job: None,
+            places: Places::default(),
+            still: Rc::default(),
         }
     }
 
@@ -78,7 +98,42 @@ impl PictureState {
         self.ask(size, per_point, 0)
     }
 
+    /// Asks for a drawing of `size` points: areas, lines and the outlines of letters, which stay
+    /// sharp at every size. What has no outline, as a photo, is in it as pixels. Toolbars are left
+    /// out. One that is still being made is given up.
+    ///
+    /// # Errors
+    ///
+    /// [`ModelError::LimitExceeded`] for a side of no length or above 10,000 points; then nothing
+    /// changes.
+    pub fn request_drawing(&mut self, size: [f32; 2]) -> Result<RequestId, ModelError> {
+        let request = self.ask(size, DRAWING_SHARP.min(room(size)), 0)?;
+        if let Some(job) = &mut self.job {
+            job.lines = true;
+        }
+        Ok(request)
+    }
+
     /// The same for content that looks the same from its first layout on.
+    pub(super) fn request_drawing_once(&mut self, size: [f32; 2]) -> Result<RequestId, ModelError> {
+        let request = self.request_drawing(size)?;
+        if let Some(job) = &mut self.job {
+            (job.laid, job.last) = (LAYOUTS - 1, true);
+        }
+        Ok(request)
+    }
+
+    /// The same as [`PictureState::request`] with the sharpness that the size still allows, for content that looks the same from its first layout on.
+    pub(super) fn request_once(
+        &mut self,
+        size: [f32; 2],
+        per_point: f32,
+    ) -> Result<RequestId, ModelError> {
+        self.ask(size, per_point.min(room(size)), LAYOUTS - 1)
+    }
+
+    /// The same as [`PictureState::request`] for content that looks the same from its first layout
+    /// on.
     #[cfg(feature = "print")]
     pub(in crate::view) fn request_still(
         &mut self,
@@ -104,6 +159,8 @@ impl PictureState {
             per_point,
             laid,
             taken: false,
+            lines: false,
+            last: false,
         });
         Ok(request)
     }
@@ -125,6 +182,11 @@ impl PictureState {
             None => Applied::Stale,
         }
     }
+}
+
+/// The most pixels for a point that a picture of this size may have.
+fn room(size: [f32; 2]) -> f32 {
+    (MOST_PIXELS / (size[0] * size[1]).max(1.0)).sqrt() * 0.999
 }
 
 type Report<S> = Rc<dyn Fn(&mut S, PictureEvent, &mut Tx)>;
@@ -164,13 +226,21 @@ impl<S: 'static> PictureStage<S> {
     ) -> Option<El> {
         let job = state.job?;
         let [width, height] = job.size;
-        let shot = format!("{}/{}", state.key, job.request.0);
-        let picture = col()
+        let last = if job.last { "/last" } else { "" };
+        let shot = format!("{}/{}{last}", state.key, job.request.0);
+        let mut picture = col()
             .key(shot.clone())
             .size(width, height)
             .shrink_by(0.0)
             .fill(kit.c.bg_base)
             .child(content(job.size));
+        if job.lines {
+            plain(&mut picture);
+        }
+        if job.last {
+            let still = Still::of::<S>(&mut picture, &state.places);
+            *state.still.borrow_mut() = Some(still);
+        }
         let (get_mut, report) = (self.get_mut, self.report);
         let taken = shot.clone();
         let step = Rc::new(move |s: &mut S, tx: &mut Tx| {
@@ -217,6 +287,12 @@ fn take<S: 'static>(
             return;
         };
         if !last && pixels.is_ok() {
+            if open.lines && open.laid + 1 >= LAYOUTS {
+                (open.last, open.taken) = (true, false);
+                state.places.clear();
+                tx.request_urgent_frame();
+                return;
+            }
             open.laid += 1;
             let job = *open;
             tx.request_urgent_frame();
@@ -227,6 +303,18 @@ fn take<S: 'static>(
         let request = job.request;
         let picture = pixels.ok().and_then(|pixels| pixels.to_rgba());
         let picture = picture.and_then(|(w, h, bytes)| Picture::new(w, h, bytes).ok());
+        if job.lines {
+            let still = state.still.borrow_mut().take();
+            let drawing = still.map(|s| s.drawing(&state.places, tx.scale(), picture.as_ref()));
+            let event = match drawing {
+                Some(Ok(drawing)) => PictureEvent::Drawn { request, drawing },
+                _ => PictureEvent::Failed { request },
+            };
+            if let Some(report) = report {
+                report(s, event, tx);
+            }
+            return;
+        }
         let event = match picture {
             Some(picture) => PictureEvent::Ready {
                 request,

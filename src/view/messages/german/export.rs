@@ -13,6 +13,7 @@ german_texts! {
         tsv: "TSV",
         excel: "Excel",
         png: "PNG",
+        svg: "SVG",
         pdf: "PDF",
         link_from: "Von",
         link_to: "Nach",

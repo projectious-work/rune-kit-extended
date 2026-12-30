@@ -46,6 +46,8 @@ texts! {
         excel: "Excel",
         /// The name of the format for a picture.
         png: "PNG",
+        /// The name of the format for a drawing.
+        svg: "SVG",
         /// The name of the format for pages.
         pdf: "PDF",
         /// The title of the column with the node that a link of a flow comes from.

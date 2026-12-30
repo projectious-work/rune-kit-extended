@@ -45,6 +45,17 @@ impl Picture {
         })
     }
 
+    /// The pixels from one corner up to another, if there are any.
+    pub(crate) fn part(&self, from: [u32; 2], to: [u32; 2]) -> Option<Picture> {
+        let to = [to[0].min(self.width), to[1].min(self.height)];
+        let size = [to[0].checked_sub(from[0])?, to[1].checked_sub(from[1])?];
+        let (row, start) = (self.width as usize * 4, from[0] as usize * 4);
+        let rows = self.pixels.chunks_exact(row);
+        let rows = rows.skip(from[1] as usize).take(size[1] as usize);
+        let pixels = rows.flat_map(|r| &r[start..start + size[0] as usize * 4]);
+        Picture::new(size[0], size[1], pixels.copied().collect()).ok()
+    }
+
     /// The pixels of a row.
     pub fn width(&self) -> u32 {
         self.width

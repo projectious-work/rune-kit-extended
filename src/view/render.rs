@@ -50,6 +50,8 @@ mod paint;
 mod plan;
 #[cfg(feature = "charts-special")]
 mod special;
+#[cfg(feature = "export")]
+mod still;
 #[cfg(any(
     feature = "charts-core",
     feature = "node-editor",
@@ -70,6 +72,8 @@ mod tests;
 
 #[cfg(feature = "planning")]
 pub(crate) use arrows::{Arrow, arrows};
+#[cfg(feature = "export")]
+pub(crate) use still::{Copied, Places, Still, copied, into_toolbar, plain};
 #[cfg(any(feature = "charts-network", feature = "maps"))]
 pub(crate) use chart::measure_name;
 #[cfg(feature = "charts-core")]
