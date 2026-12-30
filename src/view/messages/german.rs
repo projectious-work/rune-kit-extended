@@ -28,6 +28,8 @@ use super::CanvasNoteMessages;
 #[cfg(feature = "canvas")]
 use super::CanvasPokerMessages;
 #[cfg(feature = "canvas")]
+use super::CanvasPresenceMessages;
+#[cfg(feature = "canvas")]
 use super::CanvasRecordsMessages;
 #[cfg(feature = "canvas")]
 use super::CanvasRemarkMessages;
@@ -127,6 +129,8 @@ mod canvas_mind;
 mod canvas_notes;
 #[cfg(feature = "canvas")]
 mod canvas_poker;
+#[cfg(feature = "canvas")]
+mod canvas_presence;
 #[cfg(feature = "canvas")]
 mod canvas_records;
 #[cfg(feature = "canvas")]
@@ -248,6 +252,7 @@ pub fn german(kit: Kit) -> Kit {
         .with_ext(CanvasNoteMessages::german())
         .with_ext(CanvasCreateMessages::german())
         .with_ext(CanvasLibraryMessages::german())
+        .with_ext(CanvasPresenceMessages::german())
         .with_ext(crate::model::canvas::TemplateWords::german());
     #[cfg(feature = "charts-core")]
     let kit = kit.with_ext(ChartMessages::german());

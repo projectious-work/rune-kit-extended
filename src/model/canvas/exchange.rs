@@ -19,9 +19,9 @@ use std::collections::BTreeMap;
 
 use serde_json::Value;
 
-use super::drawing::{Canvas, IMAGES};
-use super::element::Element;
-use crate::model::base::ModelError;
+use super::drawing::{Canvas, CanvasImage, IMAGES};
+use super::element::{CanvasColor, Element};
+use crate::model::base::{Id, ModelError};
 
 /// The most bytes of a text that is read: pictures as base64, and as much room for the rest.
 const BYTES: usize = IMAGES / 3 * 4 + 64_000_000;
@@ -119,7 +119,7 @@ pub fn read_excalidraw(text: &str) -> Result<Opened, ModelError> {
 
 /// Writes a drawing as a file that Excalidraw opens. [`read_excalidraw`] gives the same drawing again.
 pub fn write_excalidraw(canvas: &Canvas) -> String {
-    write::drawing(canvas)
+    write::drawing(canvas).to_string()
 }
 
 /// Writes a drawing as Excalidraw puts it on the clipboard, without a ground.
@@ -140,6 +140,36 @@ pub(super) fn elements_of(values: &[Value]) -> Result<Vec<Element>, ModelError> 
 /// The elements as a file has them.
 pub(super) fn values_of(elements: &[Element]) -> Vec<Value> {
     write::elements(elements.iter())
+}
+
+/// A drawing as the value of a file.
+pub(super) fn drawing_value(canvas: &Canvas) -> Value {
+    write::drawing(canvas)
+}
+
+/// The drawing in the value of a file.
+pub(super) fn drawing_of(value: &Value) -> Result<Opened, ModelError> {
+    read::drawing(value)
+}
+
+/// A picture as an entry of a file.
+pub(super) fn file_value(id: &Id, image: &CanvasImage) -> Value {
+    write::file(id, image)
+}
+
+/// The picture of such an entry.
+pub(super) fn file_of(value: &Value) -> Result<(Id, CanvasImage), ModelError> {
+    read::file(value)
+}
+
+/// A color as own data have it: a name of the theme or numbers.
+pub(super) fn color_text(color: CanvasColor) -> String {
+    colors::own(color)
+}
+
+/// The color of such a text.
+pub(super) fn color_of(text: &str) -> Option<CanvasColor> {
+    colors::from_own(text)
 }
 
 /// Reads the file of a library, which has the limits of a drawing.

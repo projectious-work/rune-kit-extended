@@ -30,6 +30,7 @@ mod restyle;
 mod rough;
 mod session;
 mod shape;
+mod shared;
 mod slides;
 mod snap;
 mod table;
@@ -89,6 +90,12 @@ pub use session::{
     VOTES, Veil, VeilChange, VoteChange, Votes, Voting,
 };
 pub use shape::{Outline, OutlineGroup};
+#[allow(unused_imports, reason = "only the view of the canvas needs it")]
+pub(crate) use shared::mark;
+pub use shared::{
+    CanvasChange, CanvasSpot, read_message, read_snapshot, read_spot, write_message,
+    write_snapshot, write_spot,
+};
 pub use slides::{Deck, DeckChange, Slide};
 pub use snap::{Guide, Snapped, snap};
 pub use table::{

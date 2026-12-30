@@ -17,6 +17,7 @@ use super::object::ObjectLink;
 use super::object::ObjectState;
 use super::paint::{Colors, Painter, aligned};
 use super::panel::{self, CanvasPanel};
+use super::presence;
 use super::remarks;
 use super::state::{CanvasState, GRID};
 use super::tool::CanvasTool;
@@ -27,7 +28,10 @@ use crate::model::canvas::{
     Element, Form, Loss, Mind, Note, Object, PokerChange, RemarkChange, SessionChange, Slot, Words,
     add_notes, note_texts, read_excalidraw, write_clipboard,
 };
-use crate::view::messages::{CanvasLibraryMessages, CanvasMessages, fill};
+use crate::view::messages::{
+    CanvasLibraryMessages, CanvasMessages, CanvasPresenceMessages, PeopleMessages, fill,
+};
+use crate::view::patterns::people::described;
 use crate::view::render::{CanvasRoll, canvas_rolled, dotted};
 use crate::view::tokens::{measures, text_roles};
 
@@ -47,6 +51,9 @@ pub enum CanvasEvent {
     PictureWanted([f32; 2]),
     /// The user opens the address of an element. The host decides whether it follows it.
     Opened(String),
+    /// The user is somewhere else: their pointer, what they have chosen, or the part that they see. The
+    /// host asks [`CanvasState::moved`] and tells the others. It comes only where others are there.
+    Moved,
     /// What the user pasted came from elsewhere, and these parts of it were left out or simplified.
     Simplified(Vec<Loss>),
     /// The user wants to open a library file. The host lets them choose it and gives its text to
@@ -79,6 +86,8 @@ pub(super) struct Link<S> {
     pub(super) emit: Option<Handler<S>>,
     pub(super) fonts: Fonts,
     pub(super) messages: Rc<CanvasMessages>,
+    /// What is said about the others.
+    others: Rc<(CanvasPresenceMessages, PeopleMessages)>,
     pub(super) library: Rc<CanvasLibraryMessages>,
     /// The day of the host, in days since 1970-01-01.
     pub(super) today: Option<i64>,
@@ -92,6 +101,7 @@ impl<S> Clone for Link<S> {
             key: Rc::clone(&self.key),
             emit: self.emit.clone(),
             messages: Rc::clone(&self.messages),
+            others: Rc::clone(&self.others),
             library: Rc::clone(&self.library),
             ..*self
         }
@@ -120,6 +130,10 @@ impl<S: 'static> Link<S> {
                 code: families.code,
             },
             messages: Rc::new(kit.ext::<CanvasMessages>().into_owned()),
+            others: Rc::new((
+                kit.ext::<CanvasPresenceMessages>().into_owned(),
+                kit.ext::<PeopleMessages>().into_owned(),
+            )),
             library: Rc::new(kit.ext::<CanvasLibraryMessages>().into_owned()),
             touch: measures(kit).size.touch,
         }
@@ -155,7 +169,10 @@ impl<S: 'static> Link<S> {
         if state.chosen != chosen && state.doing.is_none() {
             let words = match state.picked().as_slice() {
                 [] => None,
-                [only] => Some(state.called(only, &self.messages)),
+                [only] => {
+                    let said = state.said_at(&only.id, &self.others.1);
+                    Some(described(state.called(only, &self.messages), said))
+                }
                 all => Some(fill(
                     &self.messages.chosen,
                     &[("count", &all.len().to_string())],
@@ -182,6 +199,7 @@ impl<S: 'static> Link<S> {
             emit(s, CanvasEvent::Changed, tx);
         }
         self.send(s, tx);
+        self.say_moved(s, tx);
         out
     }
 
@@ -197,6 +215,9 @@ impl<S: 'static> Link<S> {
         if done && command == CanvasCommand::Remove {
             let words = fill(&self.messages.removed, &[("count", &count.to_string())]);
             tx.announce(words, LiveRegion::Polite);
+        }
+        if done && command == CanvasCommand::Gather {
+            tx.announce(self.others.0.gathered.clone(), LiveRegion::Polite);
         }
         done
     }
@@ -216,6 +237,7 @@ impl<S: 'static> Link<S> {
     fn drag(&self, s: &mut S, drag: &Drag, tx: &mut Tx) {
         let mods = tx.mods();
         let there = [drag.x, drag.y];
+        self.point(s, Some(there), tx);
         let state = (self.get)(s);
         let camera = state.look_at();
         let reach = if drag.touch() {
@@ -251,13 +273,20 @@ impl<S: 'static> Link<S> {
 
     fn roll(&self, s: &mut S, roll: CanvasRoll, tx: &mut Tx) {
         match roll {
-            CanvasRoll::Pan(by) => (self.get_mut)(s).camera_mut().pan(by),
-            CanvasRoll::Zoom(factor, at) => (self.get_mut)(s).camera_mut().zoom(factor, at),
+            CanvasRoll::Pan(by) => {
+                (self.get_mut)(s).camera_mut().pan(by);
+                self.say_moved(s, tx);
+            }
+            CanvasRoll::Zoom(factor, at) => {
+                (self.get_mut)(s).camera_mut().zoom(factor, at);
+                self.say_moved(s, tx);
+            }
             // What the first finger began was not meant.
             CanvasRoll::Fingers => {
                 self.act(s, tx, CanvasState::cancel);
             }
             CanvasRoll::Over(there) => {
+                self.point(s, Some(there), tx);
                 let state = (self.get_mut)(s);
                 if !matches!(state.doing, Some(Doing::Line { .. })) {
                     return;
@@ -671,8 +700,10 @@ fn stage<S: 'static>(
     parts.push(frame(state, &camera, &painter.colors, kit, &link.key));
     parts.extend(votes::badges(link, state, &camera, size, kit));
     parts.extend(field(link, state, &painter));
+    parts.extend(presence::others(state, &camera, kit, &link.key));
     parts.extend(remarks::marks(link, state, kit, &painter.colors, camera));
-    let [drags, rolls, keys, ups, blurs, menus, places] = std::array::from_fn(|_| link.clone());
+    let [drags, rolls, keys, ups, blurs, menus, places, gone] =
+        std::array::from_fn(|_| link.clone());
     let count = state.canvas.elements().len().to_string();
     let words = format!(
         "{} {}",
@@ -724,6 +755,11 @@ fn stage<S: 'static>(
         .on_focus_change(move |s: &mut S, here, _| {
             // The release of the space bar goes elsewhere then.
             (blurs.get_mut)(s).holds &= here;
+        })
+        .on_hover_change(move |s: &mut S, inside, tx| {
+            if !inside {
+                gone.point(s, None, tx);
+            }
         })
         .children(parts);
     canvas_rolled(stage, move |s: &mut S, roll, tx| rolls.roll(s, roll, tx))

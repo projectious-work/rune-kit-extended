@@ -14,6 +14,7 @@ use super::object::ObjectState;
 use super::overview::{ContentsList, OverviewMap, OverviewState};
 use super::paint::Colors;
 use super::poker::{self, PokerPanel};
+use super::presence;
 use super::remarks;
 use super::slides::{DrawPart, Presentation, SlideList, SlidesEvent, SlidesState};
 use super::state::CanvasState;
@@ -373,6 +374,7 @@ pub(super) fn beside<S: 'static>(
         .children(super::session::strip(link, state, kit))
         .child(drawing)
         .children(map)
+        .children(presence::following(link, state, kit))
         .children(poker::invitation(link, state, kit));
     let [wide, high] = state.room.get();
     let narrow = wide < kit.ext::<Design>().breakpoint.small;

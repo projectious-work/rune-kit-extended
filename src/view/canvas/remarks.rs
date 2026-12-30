@@ -193,7 +193,7 @@ impl CanvasState {
 
     /// Whether the user can write comments.
     pub(super) fn talks(&self) -> bool {
-        !self.talk.closed && self.people.me().is_some()
+        !self.talk.closed && self.people().me().is_some()
     }
 
     /// Whether there is something to show of conversations.
@@ -225,7 +225,7 @@ impl CanvasState {
         } else {
             self.canvas.elements().map(|e| (&e.id, e)).collect()
         };
-        let me = self.people.me();
+        let me = self.people().me();
         let threads = talk.book.threads().iter().map(|thread| CommentThread {
             id: thread.id().clone(),
             about: match &thread.spot().on {
@@ -265,7 +265,7 @@ impl CanvasState {
 
     /// The name of someone: that of the host counts before the one that came with a comment.
     fn name_of(&self, id: &Id, told: &str, words: &CanvasRemarkMessages) -> String {
-        let known = self.people.get(id).map(|person| person.name());
+        let known = self.people().get(id).map(|person| person.name());
         let name = known.unwrap_or(told).trim();
         if name.is_empty() {
             words.someone.clone()
@@ -348,7 +348,7 @@ impl CanvasState {
 
     /// Does something with the conversations as the user.
     fn remark(&mut self, act: RemarkAct) -> Option<RemarkChange> {
-        let me = self.people.me().filter(|_| self.talks())?.clone();
+        let me = self.people().me().filter(|_| self.talks())?.clone();
         let change = self.talk.book.change(act);
         let done = self.apply_remark(&change, &me);
         (done == Ok(true)).then_some(change)
@@ -356,8 +356,8 @@ impl CanvasState {
 
     /// A comment of the user.
     fn own_note(&self, text: String) -> RemarkNote {
-        let me = self.people.me();
-        let name = me.and_then(|me| self.people.get(me));
+        let me = self.people().me();
+        let name = me.and_then(|me| self.people().get(me));
         RemarkNote {
             id: self.free_remark(),
             name: name.map(|p| p.name().to_owned()).unwrap_or_default(),
@@ -368,7 +368,7 @@ impl CanvasState {
 
     fn free_remark(&self) -> Id {
         let nobody = Id::new("");
-        let me = self.people.me().unwrap_or(&nobody);
+        let me = self.people().me().unwrap_or(&nobody);
         self.talk.book.free_id(me, self.now)
     }
 

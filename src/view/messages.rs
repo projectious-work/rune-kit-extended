@@ -102,6 +102,10 @@ mod canvas_look;
 #[cfg(feature = "canvas")]
 pub use canvas_look::CanvasLookMessages;
 #[cfg(feature = "canvas")]
+mod canvas_presence;
+#[cfg(feature = "canvas")]
+pub use canvas_presence::CanvasPresenceMessages;
+#[cfg(feature = "canvas")]
 mod canvas_records;
 #[cfg(feature = "canvas")]
 pub use canvas_records::CanvasRecordsMessages;

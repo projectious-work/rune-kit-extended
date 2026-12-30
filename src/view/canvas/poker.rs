@@ -302,7 +302,7 @@ pub(super) fn invitation<S: 'static>(link: &Link<S>, state: &CanvasState, kit: &
     let least = layout.target;
     let by = &round.id().by;
     let name = state
-        .people
+        .people()
         .get(by)
         .map_or(words.left.as_str(), |who| who.name());
     let title = match round.subject().title.as_str() {

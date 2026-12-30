@@ -12,6 +12,7 @@ use crate::model::base::{Id, ModelError};
 struct Names {
     taken: HashSet<Id>,
     next: usize,
+    start: String,
 }
 
 impl Names {
@@ -22,13 +23,14 @@ impl Names {
         Names {
             taken: taken.cloned().collect(),
             next: canvas.elements().len(),
+            start: canvas.marked("copy"),
         }
     }
 
     fn fresh(&mut self) -> Id {
         loop {
             self.next += 1;
-            let id = Id::new(format!("copy-{}", self.next));
+            let id = Id::new(format!("{}-{}", self.start, self.next));
             if self.taken.insert(id.clone()) {
                 return id;
             }

@@ -406,3 +406,23 @@ fn cnv359_the_others_vote_and_write_in_the_example() {
         }
     }
 }
+
+#[test]
+fn cnv306_two_others_work_along_and_leave() {
+    let size = (1200.0, 800.0);
+    let mut rt = open("whiteboard", false, size, 2.0);
+    rt.poll = Some(app::poll);
+    click(&mut rt, "whiteboard-mates");
+    for _ in 0..6 {
+        rt.frame(1.2);
+    }
+    settle(&mut rt);
+    assert!(rt.find("whiteboard/pointer/ben").is_some());
+    assert!(tree(&rt).contains("get well soon"));
+    let own = rt.state.whiteboard_mut();
+    assert!(!own.can_undo(), "nothing here is a step of the user");
+    save(&mut rt, size, "whiteboard-together");
+    click(&mut rt, "whiteboard-mates");
+    assert!(rt.find("whiteboard/people").is_none());
+    assert!(rt.find("whiteboard/pointer/ben").is_none());
+}

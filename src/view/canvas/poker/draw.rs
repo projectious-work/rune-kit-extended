@@ -483,7 +483,7 @@ impl<S: 'static> Draw<'_, S> {
 
     /// All who are there, the user first, and those who chose a card and went.
     pub(super) fn everyone(&self, round: &PokerRound) -> Vec<Who> {
-        let people = &self.state.people;
+        let people = self.state.people();
         let me = self.state.me();
         let mine = people.get(&me).map_or_else(
             || self.words.you.clone(),

@@ -36,14 +36,15 @@ use rune_kit_extended::rune_kit::Kit;
 use rune_kit_extended::view::messages::{
     AlgorithmMessages, AssistantMessages, BibliographyMessages, BiologyMessages,
     CanvasCreateMessages, CanvasLibraryMessages, CanvasLookMessages, CanvasMessages,
-    CanvasMindMessages, CanvasNoteMessages, CanvasPokerMessages, CanvasRecordsMessages,
-    CanvasRemarkMessages, CanvasSlidesMessages, CanvasTableMessages, CanvasVoteMessages,
-    ChartMessages, ChemistryMessages, ChessMessages, ChordMessages, CommentMessages, DateStyle,
-    DrawingMessages, EditorMessages, ExportMessages, FileManagerMessages, GanttDetailMessages,
-    GraphMessages, GridTexts, InputMessages, Locale, MapMessages, MathInputMessages, MathMessages,
-    Messages, MobileMessages, NoticeMessages, OperationsMessages, PeopleMessages,
-    PortfolioMessages, PrintMessages, ReferenceMessages, ScheduleMessages, SpecialMessages,
-    SwimlaneMessages, TourMessages, ViewerMessages, WorkbenchMessages, german, german_label,
+    CanvasMindMessages, CanvasNoteMessages, CanvasPokerMessages, CanvasPresenceMessages,
+    CanvasRecordsMessages, CanvasRemarkMessages, CanvasSlidesMessages, CanvasTableMessages,
+    CanvasVoteMessages, ChartMessages, ChemistryMessages, ChessMessages, ChordMessages,
+    CommentMessages, DateStyle, DrawingMessages, EditorMessages, ExportMessages,
+    FileManagerMessages, GanttDetailMessages, GraphMessages, GridTexts, InputMessages, Locale,
+    MapMessages, MathInputMessages, MathMessages, Messages, MobileMessages, NoticeMessages,
+    OperationsMessages, PeopleMessages, PortfolioMessages, PrintMessages, ReferenceMessages,
+    ScheduleMessages, SpecialMessages, SwimlaneMessages, TourMessages, ViewerMessages,
+    WorkbenchMessages, german, german_label,
 };
 use rune_kit_extended::view::stories::{Story, stories};
 use serde_json::Value;
@@ -104,6 +105,7 @@ fn tables() -> Vec<Table> {
         CanvasPokerMessages
         CanvasSlidesMessages
         CanvasMindMessages
+        CanvasPresenceMessages
         CanvasRemarkMessages
         SwimlaneMessages
         PeopleMessages

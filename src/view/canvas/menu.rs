@@ -9,7 +9,8 @@ use super::tool::CanvasTool;
 use super::view::Link;
 use crate::model::canvas::{Arrangement, ClusterBy, Kind, Paper};
 use crate::view::messages::{
-    CanvasCreateMessages, CanvasLookMessages, CanvasMessages, CanvasSlidesMessages,
+    CanvasCreateMessages, CanvasLookMessages, CanvasMessages, CanvasPresenceMessages,
+    CanvasSlidesMessages,
 };
 use crate::view::tokens::{caption, measures, text_roles};
 
@@ -375,6 +376,7 @@ pub(super) fn keys<S: 'static>(link: &Link<S>, kit: &Kit, layer: &mut Vec<El>) {
         (kit.ext::<CanvasCreateMessages>().title.clone(), "+"),
         (kit.ext::<CanvasLookMessages>().look.clone(), "S"),
         (kit.ext::<CanvasSlidesMessages>().overview.clone(), "M"),
+        (kit.ext::<CanvasPresenceMessages>().show.clone(), "U"),
     ];
     all.extend(panels.map(|(name, keys)| (name, keys.to_owned())));
     let roles = text_roles(kit);

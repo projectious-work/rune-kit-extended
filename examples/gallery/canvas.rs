@@ -3,6 +3,8 @@
 mod others;
 mod players;
 
+pub(super) use players::people;
+
 use std::time::Duration;
 
 use rune::{El, Pixels, SvgRasterOptions, Tx, col, svg_rgba_with_options};

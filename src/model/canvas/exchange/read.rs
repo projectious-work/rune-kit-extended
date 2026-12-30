@@ -164,6 +164,14 @@ fn pictures(files: &Fields, canvas: &mut Canvas, losses: &mut Losses) -> Result<
     Ok(())
 }
 
+/// One picture with its name, as the list of files has it.
+pub(super) fn file(value: &Value) -> Result<(Id, CanvasImage), ModelError> {
+    let id = name(value.get("id").and_then(Value::as_str));
+    let url = value.get("dataURL").and_then(Value::as_str);
+    id.zip(url.and_then(picture))
+        .ok_or(ModelError::InvalidDomain)
+}
+
 fn picture(url: &str) -> Option<CanvasImage> {
     let (kind, data) = url.strip_prefix("data:")?.split_once(',')?;
     let kind = kind.strip_suffix(";base64")?;

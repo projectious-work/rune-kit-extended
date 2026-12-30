@@ -205,6 +205,7 @@ impl CanvasState {
         objects.extend(more);
         make_room(&mut self.canvas, &objects, fonts);
         crate::model::canvas::settle(&mut self.canvas, &objects);
+        self.publish(true);
     }
 }
 

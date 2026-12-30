@@ -20,6 +20,7 @@ mod overview;
 mod paint;
 mod panel;
 mod poker;
+mod presence;
 mod remarks;
 mod session;
 mod slides;

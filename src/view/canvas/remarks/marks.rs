@@ -215,7 +215,7 @@ impl<S: 'static> Marks<'_, S> {
         let thread = state.talk.list.threads().nth(index)?;
         let first = state.talk.book.threads().get(index)?.notes().first()?;
         let said = thread.comments.first()?;
-        let tint = match state.people.get(&first.author) {
+        let tint = match state.people().get(&first.author) {
             Some(person) => person.tint(HUES),
             None => crate::model::base::Person::new(first.author.clone(), "").tint(HUES),
         };

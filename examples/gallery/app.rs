@@ -867,6 +867,12 @@ impl Gallery {
                 tx.wake_after(next);
             }
         }
+        if self.page == Page::Whiteboard
+            && let Some((new, wait)) = self.whiteboard.frame(clock)
+        {
+            tx.wake_after(Duration::from_secs_f64(wait));
+            came |= new;
+        }
         came
     }
 
