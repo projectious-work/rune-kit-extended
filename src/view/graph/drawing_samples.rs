@@ -6,7 +6,11 @@ use rune_kit::Kit;
 use super::drawing::{DrawingState, story_drawing};
 use crate::model::base::Id;
 use crate::model::drawing::{
-    Attribute, Automaton, BitFields, Cardinality, Chain, ChainBranch, ChainStep, Clock, CommutativeDiagram, Course, DiagramArrow, DiagramObject, Entity, EntityDiagram, Field, Grammar, NetArc, NetPlace, NetTransition, PetriNet, Proof, ProofStep, Relation, State, StepShape, StepState, SyntaxDiagram, TimingDiagram, TimingLink, TimingSignal, Tone, Transition,
+    Attribute, Automaton, BitFields, Cardinality, Chain, ChainBranch, ChainStep, Clock,
+    CommutativeDiagram, Course, DiagramArrow, DiagramObject, Entity, EntityDiagram, FeynmanDiagram,
+    FeynmanLine, FeynmanVertex, Field, Grammar, NetArc, NetPlace, NetTransition, Particle,
+    PetriNet, Proof, ProofStep, Relation, State, StepShape, StepState, SyntaxDiagram,
+    TimingDiagram, TimingLink, TimingSignal, Tone, Transition,
 };
 use crate::model::graph::Direction;
 use crate::view::tokens::measures;
@@ -198,4 +202,29 @@ pub(in crate::view) fn proof(kit: &Kit) -> El {
     let mut state = DrawingState::new("story-proof", proof);
     state.select(Some(&Id::new("end")));
     page(kit, &state)
+}
+
+pub(in crate::view) fn feynman(kit: &Kit) -> El {
+    let vertices = vec![
+        FeynmanVertex::incoming("in", "u"),
+        FeynmanVertex::incoming("anti-in", "ū"),
+        FeynmanVertex::new("a"),
+        FeynmanVertex::new("b"),
+        FeynmanVertex::outgoing("out", "d"),
+        FeynmanVertex::outgoing("light", "γ"),
+    ];
+    let line = |particle, from: &str, to: &str| {
+        FeynmanLine::new(format!("{from}-{to}"), particle, from, to)
+    };
+    let lines = vec![
+        line(Particle::Fermion, "in", "a").momentum("p"),
+        line(Particle::Fermion, "a", "anti-in"),
+        line(Particle::Gluon, "a", "b").named("g"),
+        line(Particle::Fermion, "b", "out"),
+        line(Particle::Photon, "b", "light"),
+    ];
+    match FeynmanDiagram::new(vertices, lines) {
+        Ok(diagram) => page(kit, &DrawingState::new("story-feynman", diagram)),
+        Err(_) => col(),
+    }
 }

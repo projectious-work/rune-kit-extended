@@ -195,9 +195,6 @@ impl DrawingState {
             written.number(plain)
         };
         let say = |english: &str| texts.say(english).to_owned();
-        let mut pen = Sketch::new(&measure, &number, letters.spacing)
-            .say(&say)
-            .within(width);
         let measured = RefCell::new(HashMap::new());
         let measure_formula = |words: &str, style: Type| {
             let known = measured.borrow().get(&(words.to_owned(), style)).copied();
@@ -209,6 +206,9 @@ impl DrawingState {
                 size
             })
         };
+        let mut pen = Sketch::new(&measure, &number, letters.spacing)
+            .say(&say)
+            .within(width)
             .formulas(&measure_formula);
         self.picture.sketch(&mut pen);
         let drawing = Rc::new(pen.finish());

@@ -1,0 +1,37 @@
+slug = "feynman-diagrams"
+kind = "feature"
+version = 1
+status = "draft"
+basis = ["rune-kit-extended-architecture@v7"]
+roadmap = ["F-147"]
+
+[answers]
+figures = false
+options = false
+plan = false
+concept = true
+incident = false
+running = true
+architecture = "One more kind of drawing inside the library."
+module = "It stands in the module for drawings."
+network = "The library opens no connection."
+data = "Nothing is stored; all data stay with the application."
+process = "The user looks, zooms and selects."
+messages = "Only the application and the component talk to each other."
+code = false
+breaking = "All items are new, so no application has to change anything."
+costs = false
+
+[[view]]
+kind = "screen"
+title = "Annihilation with its momenta"
+caption = "The application names the particles and what meets where; the library finds all places."
+alt = "An electron and a positron meet, become a photon, drawn as a wave, and then a muon and an antimuon. Arrows beside the lines show the momenta."
+file = "design/annihilation.png"
+
+[[view]]
+kind = "screen"
+title = "A loop of quarks and a blob, dark"
+caption = "Coils are gluons, the dashed line is the Higgs boson, and the blob stands for all that is not drawn."
+alt = "Two gluons end at a triangle of top quarks. A dashed line named H leads from there to a gray circle, which two photons leave."
+file = "design/loop-dark.png"

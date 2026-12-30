@@ -8,6 +8,7 @@ mod arrows_diagram;
 mod automaton;
 mod chain;
 mod circuit;
+mod feynman;
 mod fields;
 mod figure;
 mod gates;
@@ -23,8 +24,8 @@ mod sketch;
 mod syntax;
 #[cfg(test)]
 mod tests;
-mod timing;
 mod texts;
+mod timing;
 
 pub use arrows_diagram::{
     CommutativeDiagram, DiagramArrow, DiagramCell, DiagramObject, LabelSide, MOST_ARROWS,
@@ -39,6 +40,10 @@ pub use circuit::{
     Circuit, CircuitPart, DeviceKind, FARTHEST_GRID_POINT, GridPoint, MOST_CIRCUIT_PARTS,
     MOST_CIRCUIT_POINTS, PartKind, Turn,
 };
+pub use feynman::{
+    FARTHEST_VERTEX, FeynmanDiagram, FeynmanLine, FeynmanVertex, MOST_PARTICLES, MOST_VERTICES,
+    Particle, VertexLook,
+};
 pub use fields::{BitFields, Field, MOST_BITS, MOST_FIELDS, MOST_WIDTH};
 pub use figure::{
     Figure, FigureMark, FigurePoint, FigureTone, MOST_CURVE_VALUES, MOST_FIGURE_MARKS,
@@ -50,12 +55,12 @@ pub use gates::{
 pub use lines::{arc, bezier, bow, corners, middle};
 pub use loose::{MOST_TEXT, WaveError, WaveFault};
 pub use petri::{MOST_ARCS, MOST_PLACES, NetArc, NetPlace, NetTransition, PetriNet};
+pub use proof::{MOST_DEPTH, MOST_STEPS, Proof, ProofLine, ProofStep};
 pub use relations::{
     Attribute, Cardinality, Entity, EntityDiagram, EntityNotation, MOST_ATTRIBUTES, MOST_ENTITIES,
     MOST_RELATION_ENDS, MOST_RELATIONS, Relation, RelationEnd,
 };
 pub use sets::{MOST_SET_ENTRIES, MOST_SETS, SetItem, SetRegion, Sets};
-pub use proof::{MOST_DEPTH, MOST_STEPS, Proof, ProofLine, ProofStep};
 pub use sketch::{
     Anchor, Area, Dash, Drawing, Ink, MOST_DRAWN, Mark, Paint, Part, Picture, Sketch, Spacing,
     Stroke, Tip, Tone, Type, Weight,

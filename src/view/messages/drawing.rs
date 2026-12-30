@@ -5,6 +5,7 @@ mod arrows_diagram;
 mod automaton;
 mod chain;
 mod circuit;
+mod feynman;
 mod fields;
 mod figure;
 mod gates;
@@ -24,12 +25,13 @@ use rune_kit::{Kit, KitExt};
 type Texts = &'static [(&'static str, &'static str)];
 
 /// The German texts of all kinds.
-const GERMAN: [Texts; 12] = [
+const GERMAN: [Texts; 13] = [
     arrows_diagram::GERMAN,
     automaton::GERMAN,
     chain::GERMAN,
     circuit::GERMAN,
     fields::GERMAN,
+    feynman::GERMAN,
     figure::GERMAN,
     gates::GERMAN,
     mindmap::GERMAN,

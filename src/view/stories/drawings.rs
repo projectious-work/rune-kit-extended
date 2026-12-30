@@ -1,7 +1,9 @@
 //! The stories of the drawings in the style of textbooks. Each kind adds its own.
 
 use super::Story;
-use crate::view::graph::drawing_samples::{automaton, chain, diagram, fields, petri, proof, syntax, tables, timing};
+use crate::view::graph::drawing_samples::{
+    automaton, chain, diagram, feynman, fields, petri, proof, syntax, tables, timing,
+};
 
 pub(super) fn stories() -> Vec<Story> {
     let story = |id, variant, build| Story {
@@ -64,6 +66,14 @@ pub(super) fn stories() -> Vec<Story> {
                 "The street is wet: by so; from It rains; Rain wets the street",
             )],
             ..story("graph.drawing.proof", "proof", proof)
+        },
+        Story {
+            states: &["lines of several kinds", "momentum"],
+            expected: &[(
+                "list-box",
+                "Incoming: 2, outgoing: 2, vertices: 2, loops: 0",
+            )],
+            ..story("graph.drawing.feynman", "feynman", feynman)
         },
     ]
 }

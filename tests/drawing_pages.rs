@@ -107,20 +107,6 @@ fn every_drawing(name: &str, dark: bool, size: (u32, u32)) {
         for one in 1.. {
             if rt.presented(&format!("{key}/pick/{one}")).is_none() {
                 break;
-        for (name, dark, size) in [
-            ("light", false, WIDE),
-            ("dark", true, WIDE),
-            ("narrow", false, NARROW),
-        ] {
-            let mut rt = open(id, dark, size);
-            picture(&mut rt, size, &format!("{id}-0-{name}"));
-            for one in 1.. {
-                let pick = format!("{key}/pick/{one}");
-                if rt.presented(&pick).is_none() {
-                    break;
-                }
-                choose(&mut rt, &pick, size.0);
-                picture(&mut rt, size, &format!("{id}-{one}-{name}"));
             }
             if one == 1 {
                 click(&mut rt, &format!("{key}/pick/0"));

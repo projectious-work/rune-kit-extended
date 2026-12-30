@@ -10,10 +10,10 @@ use rune_kit_extended::model::base::{Id, ModelError};
 use rune_kit_extended::model::drawing::{
     Attribute, Automaton, Cardinality, Chain, ChainBranch, ChainStep, Circuit, CircuitPart,
     CommutativeDiagram, Course, DeviceKind, DiagramArrow, DiagramCell, DiagramObject, Drawing,
-    Entity, EntityDiagram, EntityNotation, Figure, FigureMark, FigurePoint, GateKind, Grammar,
-    Logic, LogicPart, NetArc, NetPlace, NetTransition, PartKind, PetriNet, Picture, Proof,
-    ProofLine, ProofStep, Relation, SetItem, SetRegion, Sets, Sketch, Spacing, State, StepState,
-    SyntaxDiagram, Transition, Type,
+    Entity, EntityDiagram, EntityNotation, FeynmanDiagram, FeynmanLine, FeynmanVertex, Figure,
+    FigureMark, FigurePoint, GateKind, Grammar, Logic, LogicPart, NetArc, NetPlace, NetTransition,
+    PartKind, Particle, PetriNet, Picture, Proof, ProofLine, ProofStep, Relation, SetItem,
+    SetRegion, Sets, Sketch, Spacing, State, StepState, SyntaxDiagram, Transition, Type,
 };
 use rune_kit_extended::view::messages::DrawingMessages;
 
@@ -520,4 +520,37 @@ fn ndg_010_formulas_are_asked_for() {
     let (plain, set) = (sketched(&made()), sketched(&made().formulas()));
     assert_eq!((formulas(&plain), formulas(&set)), (0, 1));
     assert!(!plain.has_formulas_in_names() && set.has_formulas_in_names());
+}
+
+/// Each kind of particle, with and without names, and a momentum in both directions.
+#[test]
+fn a_feynman_diagram_says_its_particles() {
+    let (mut points, mut lines) = (vec![FeynmanVertex::new("v")], Vec::new());
+    for (n, particle) in Particle::ALL.into_iter().enumerate() {
+        let end = format!("end-{n}");
+        points.push(if n % 2 == 0 {
+            FeynmanVertex::incoming(&end, "")
+        } else {
+            FeynmanVertex::outgoing(&end, format!("P{n}"))
+        });
+        let line = FeynmanLine::new(format!("line-{n}"), particle, &end, "v");
+        lines.push(match n {
+            0 => line.momentum("p"),
+            1 => line.momentum_back("q"),
+            _ => line,
+        });
+    }
+    let drawing = sketched(&FeynmanDiagram::new(points, lines).unwrap());
+    let summary = "Incoming: 7, outgoing: 6, vertices: 1, loops: 0";
+    assert_eq!(drawing.summary(), summary);
+    assert_eq!(detail(&drawing, "end-0"), "comes in, to Vertex 1");
+    assert_eq!(detail(&drawing, "end-1"), "goes out, from Vertex 1");
+    assert_eq!(
+        detail(&drawing, "line-0"),
+        "fermion from Incoming particle 1 to Vertex 1; momentum p toward Vertex 1"
+    );
+    assert_eq!(
+        detail(&drawing, "line-1"),
+        "Majorana fermion between P1 and Vertex 1; momentum q toward P1"
+    );
 }
