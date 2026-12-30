@@ -5,6 +5,7 @@
     feature = "special-inputs",
     feature = "workbench",
     feature = "assistant",
+    feature = "canvas",
     feature = "charts-special",
     feature = "data-grid",
     feature = "editors",
@@ -25,11 +26,12 @@ use std::collections::{BTreeMap, BTreeSet};
 use rune::{Cx, El, Env, Label, Runtime};
 use rune_kit_extended::rune_kit::Kit;
 use rune_kit_extended::view::messages::{
-    AssistantMessages, ChartMessages, CommentMessages, DateStyle, EditorMessages, ExportMessages,
-    FileManagerMessages, GanttDetailMessages, GraphMessages, GridTexts, InputMessages, Locale,
-    MapMessages, Messages, MobileMessages, NoticeMessages, OperationsMessages, PortfolioMessages,
-    PrintMessages, ScheduleMessages, SpecialMessages, SwimlaneMessages, TourMessages,
-    ViewerMessages, WorkbenchMessages, german, german_label,
+    AssistantMessages, CanvasCreateMessages, CanvasLookMessages, CanvasMessages,
+    CanvasSlidesMessages, ChartMessages, CommentMessages, DateStyle, EditorMessages,
+    ExportMessages, FileManagerMessages, GanttDetailMessages, GraphMessages, GridTexts,
+    InputMessages, Locale, MapMessages, Messages, MobileMessages, NoticeMessages,
+    OperationsMessages, PortfolioMessages, PrintMessages, ScheduleMessages, SpecialMessages,
+    SwimlaneMessages, TourMessages, ViewerMessages, WorkbenchMessages, german, german_label,
 };
 use rune_kit_extended::view::stories::{Story, stories};
 use serde_json::Value;
@@ -80,6 +82,10 @@ fn tables() -> Vec<Table> {
         InputMessages
         WorkbenchMessages
         AssistantMessages
+        CanvasMessages
+        CanvasCreateMessages
+        CanvasLookMessages
+        CanvasSlidesMessages
         SwimlaneMessages
         MobileMessages
         ChartMessages
@@ -313,12 +319,15 @@ fn ger010_each_component_shows_the_german_texts() {
         ("graph.editor.nodes", &["Rows", "Open orders"]),
         ("graph.topology.states", &["Search"]),
         ("patterns.command-palette.list", &["Save"]),
-        ("patterns.property-inspector.mixed", &["Name", "Size"]),
+        (
+            "patterns.property-inspector.mixed",
+            &["Name", "Size", "Width"],
+        ),
         ("workbench.docking.tabs", &["Files", "Log", "Preview"]),
         (
             "workbench.ribbon.groups",
             &[
-                "Commands", "Pages", "Start", "Size", "Copy", "Preview", "Show",
+                "Lock", "Commands", "Pages", "Start", "Size", "Copy", "Preview", "Show",
             ],
         ),
         ("charts.calendar.days", &["Orders per day"]),

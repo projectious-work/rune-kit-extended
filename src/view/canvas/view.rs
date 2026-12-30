@@ -8,6 +8,7 @@ use rune::{
 use rune_kit::Kit;
 
 use super::bar;
+use super::camera::Camera;
 use super::command::{CanvasCommand, command_of};
 use super::frame::frame;
 use super::gesture::{Asks, Doing, Pointer};
@@ -54,6 +55,8 @@ pub(super) struct Link<S> {
     pub(super) emit: Option<Handler<S>>,
     pub(super) fonts: Fonts,
     pub(super) messages: Rc<CanvasMessages>,
+    /// The day of the host, in days since 1970-01-01.
+    pub(super) today: Option<i64>,
     /// The size of a touch target.
     touch: f32,
 }
@@ -70,6 +73,31 @@ impl<S> Clone for Link<S> {
 }
 
 impl<S: 'static> Link<S> {
+    /// A link that tells the host nothing yet.
+    pub(super) fn new(
+        key: Rc<str>,
+        get: fn(&S) -> &CanvasState,
+        get_mut: fn(&mut S) -> &mut CanvasState,
+        colors: &Colors,
+        kit: &Kit,
+    ) -> Link<S> {
+        let families = text_roles(kit).families;
+        Link {
+            key,
+            get,
+            get_mut,
+            emit: None,
+            today: None,
+            fonts: Fonts {
+                hand: colors.tokens.hand.unwrap_or(families.body),
+                plain: families.body,
+                code: families.code,
+            },
+            messages: Rc::new(kit.ext::<CanvasMessages>().into_owned()),
+            touch: measures(kit).size.touch,
+        }
+    }
+
     fn stage(&self) -> String {
         format!("{}/stage", self.key)
     }
@@ -202,6 +230,12 @@ impl<S: 'static> Link<S> {
     fn key(&self, s: &mut S, event: &KeyEvent, tx: &mut Tx) -> bool {
         // What is written and what is inside an object has its own keys.
         let state = (self.get)(s);
+        if state.writing.is_none()
+            && state.live.is_some()
+            && let Some(command @ (CanvasCommand::Undo | CanvasCommand::Redo)) = command_of(event)
+        {
+            return self.act(s, tx, |state| state.step_inside(command));
+        }
         if state.writing.is_some() || state.live.is_some() {
             return event.key == rune::Key::Escape && self.run(s, CanvasCommand::Stop, tx);
         }
@@ -370,6 +404,7 @@ pub struct CanvasView<S> {
     emit: Option<Handler<S>>,
     slot: Option<SlotView<S>>,
     bar: bool,
+    today: Option<i64>,
 }
 
 impl<S: 'static> CanvasView<S> {
@@ -388,6 +423,7 @@ impl<S: 'static> CanvasView<S> {
             emit: None,
             slot: None,
             bar: true,
+            today: None,
         }
     }
 
@@ -401,6 +437,12 @@ impl<S: 'static> CanvasView<S> {
     /// this size. While the user has gone into one, it takes their input.
     pub fn slots(mut self, f: impl Fn(&S, &Slot, [f32; 2], &Kit) -> El + 'static) -> CanvasView<S> {
         self.slot = Some(Rc::new(f));
+        self
+    }
+
+    /// Which day it is, in days since 1970-01-01, for lists with dates. The library has no clock.
+    pub fn today(mut self, day: Option<i64>) -> CanvasView<S> {
+        self.today = day;
         self
     }
 
@@ -421,21 +463,10 @@ impl<S: 'static> CanvasView<S> {
     /// Like [`Self::build`], with open menus in `layer`, which the host draws last.
     pub fn build_in(self, s: &S, kit: &Kit, layer: &mut Vec<El>) -> El {
         let layout = measures(kit);
-        let families = text_roles(kit).families;
         let colors = Colors::new(kit, (self.get)(s).canvas.ground);
-        let link = Link {
-            key: self.key,
-            get: self.get,
-            get_mut: self.get_mut,
-            emit: self.emit,
-            fonts: Fonts {
-                hand: colors.tokens.hand.unwrap_or(families.body),
-                plain: families.body,
-                code: families.code,
-            },
-            messages: Rc::new(kit.ext::<CanvasMessages>().into_owned()),
-            touch: layout.size.touch,
-        };
+        let mut link = Link::new(self.key, self.get, self.get_mut, &colors, kit);
+        link.emit = self.emit;
+        link.today = self.today;
         let state = (link.get)(s);
         let mut parts = Vec::new();
         if self.bar {
@@ -464,6 +495,47 @@ fn space(event: &KeyEvent) -> bool {
     bare && event.key == rune::Key::Text(" ".into())
 }
 
+/// What draws the elements of the state with this camera.
+pub(super) fn painter<'a, S: 'static>(
+    link: &'a Link<S>,
+    host: &'a S,
+    kit: &'a Kit,
+    colors: Colors,
+    camera: Camera,
+    slot: Option<&'a SlotView<S>>,
+) -> Painter<'a, S> {
+    Painter {
+        state: (link.get)(host),
+        kit,
+        messages: &link.messages,
+        fonts: link.fonts,
+        colors,
+        camera,
+        key: &link.key,
+        link: link.objects(),
+        slot,
+        host,
+        idle: ObjectState::default(),
+        today: link.today,
+    }
+}
+
+/// The grid and the elements in a view of this size.
+pub(super) fn drawn<S: 'static>(painter: &Painter<'_, S>, size: [f32; 2]) -> Vec<El> {
+    let camera = painter.camera;
+    let mut parts = Vec::new();
+    if painter.state.grid {
+        let first = camera.place([0.0, 0.0]);
+        // Far away, only each fifth line shows.
+        let step = if camera.scale < 0.4 { 5.0 * GRID } else { GRID };
+        let dot = 2.0 * measures(painter.kit).shape.line;
+        let color = painter.colors.tokens.grid;
+        parts.push(dotted(first, step * camera.scale, dot, color));
+    }
+    parts.extend(painter.elements(size));
+    parts
+}
+
 fn stage<S: 'static>(
     link: &Link<S>,
     s: &S,
@@ -480,28 +552,8 @@ fn stage<S: 'static>(
     state.view.set(size);
     let camera = state.look_at();
     let ground = colors.ground;
-    let mut parts = Vec::new();
-    if state.grid {
-        let first = camera.place([0.0, 0.0]);
-        // Far away, only each fifth line shows.
-        let step = if camera.scale < 0.4 { 5.0 * GRID } else { GRID };
-        let dot = 2.0 * layout.shape.line;
-        parts.push(dotted(first, step * camera.scale, dot, colors.tokens.grid));
-    }
-    let painter = Painter {
-        state,
-        kit,
-        messages: &link.messages,
-        fonts: link.fonts,
-        colors,
-        camera,
-        key: &link.key,
-        link: link.objects(),
-        slot,
-        host: s,
-        idle: ObjectState::default(),
-    };
-    parts.extend(painter.elements(size));
+    let painter = painter(link, s, kit, colors, camera, slot);
+    let mut parts = drawn(&painter, size);
     parts.push(frame(state, &camera, &painter.colors, kit, &link.key));
     parts.extend(field(link, state, &painter));
     let [drags, rolls, keys, ups, blurs, menus, places] = std::array::from_fn(|_| link.clone());

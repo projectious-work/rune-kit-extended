@@ -59,6 +59,9 @@ const HATCH_HAND: f32 = 0.6;
 const HEAD_HAND: f32 = 0.4;
 /// Lines with more corners than this are drawn in one go.
 const CORNERS: usize = 64;
+/// The first lane of the lines at the ends of an arrow, and of those within a shape.
+const HEADS: u32 = 1_000;
+const INNER: u32 = 2_000;
 /// Lines with more points than this are drawn once and not twice.
 const TWICE: usize = 2_000;
 /// How near the ends of a pen line are to each other when it goes around an area, in points.
@@ -214,22 +217,29 @@ impl Sketch {
             (own.collect(), is_closed)
         };
         let mut points: Vec<[f32; 2]> = points;
-        let simple = !matches!(element.form, Form::Shape(_));
-        let round = self.look.round && is_closed;
+        let (inner, own) = match &element.form {
+            Form::Shape(shape) => (shape.details([w, h]), true),
+            _ => (Vec::new(), false),
+        };
+        // Lines within a shape may begin at its corners, which then have to stay where they are.
+        let round = self.look.round && is_closed && inner.is_empty();
         let whole = round || matches!(element.form, Form::Ellipse);
         if round && !matches!(element.form, Form::Ellipse) {
-            let radius = if simple {
-                (least / 4.0).min(ROUND)
-            } else {
+            let radius = if own {
                 (least / 8.0).min(ROUND_SHAPE)
+            } else {
+                (least / 4.0).min(ROUND)
             };
             points = path::rounded(&points, true, radius);
         }
         if is_closed {
-            self.fill(&points, simple);
+            self.fill(&points, true);
             points.extend(points.first().copied());
         }
         self.edge(&points, whole, Ends::Loose);
+        for (at, line) in (0..).zip(inner) {
+            self.line(&line, self.waver, INNER + at, Ends::Held, self.look.width);
+        }
     }
 
     fn connector(&mut self, line: &Connector) {
@@ -289,7 +299,7 @@ impl Sketch {
                 path::between_corners(&points, CORNERS)
             };
             for (side, points) in (0..).zip(sides) {
-                self.line(points, waver, 1_000 + at * 16 + side, Ends::Held, width);
+                self.line(points, waver, HEADS + at * 16 + side, Ends::Held, width);
             }
         }
         self.look.dashes = dashes;

@@ -1,12 +1,15 @@
 //! The story: two shapes with an arrow, one of them chosen.
 
-use rune::{El, col};
+use rune::{El, el};
 use rune_kit::Kit;
 
+use super::frame::frame;
+use super::paint::Colors;
 use super::state::CanvasState;
-use super::view::CanvasView;
+use super::view::{Link, drawn, painter};
 use crate::model::base::Id;
 use crate::model::canvas::{Attachment, Canvas, CanvasColor, Element, Form, Head, Hue, Words};
+use crate::view::tokens::measures;
 
 const SIZE: [f32; 2] = [640.0, 360.0];
 
@@ -40,12 +43,29 @@ pub(in crate::view) fn story_canvas(kit: &Kit) -> El {
     let mut state = CanvasState::new(canvas);
     state.set_grid(true);
     state.choose([Id::new("second")]);
-    let view = CanvasView::new(
-        "story-canvas",
-        "Two steps",
+    let colors = Colors::new(kit, None);
+    let link = Link::new(
+        "story-canvas".into(),
         |s: &CanvasState| s,
         |s: &mut CanvasState| s,
+        &colors,
+        kit,
     );
-    let view = view.build(&state, kit);
-    col().size(SIZE[0], SIZE[1]).child(view)
+    state.view.set(SIZE);
+    let camera = state.look_at();
+    // Only what is drawn: a story has no state that the tools could change.
+    let painter = painter(&link, &state, kit, colors, camera, None);
+    let mut parts = drawn(&painter, SIZE);
+    let chosen = frame(&state, &camera, &painter.colors, kit, &link.key);
+    parts.push(chosen);
+    let shape = measures(kit).shape;
+    el().role("application")
+        .label("Two steps")
+        .size(SIZE[0], SIZE[1])
+        .radius(shape.panel)
+        .border(shape.line, kit.c.border_base)
+        .fill(painter.colors.ground)
+        .clip_soft(0.0)
+        .children(parts)
+        .inert()
 }

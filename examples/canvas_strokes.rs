@@ -12,7 +12,7 @@ use rune_kit_extended::model::canvas::{
     PenLine, Stroke, strokes,
 };
 
-const SIZE: [f32; 2] = [1200.0, 1290.0];
+const SIZE: [f32; 2] = [1200.0, 1520.0];
 
 /// The ground, the ink, the area and the lines in it.
 const LOOKS: [[&str; 4]; 2] = [
@@ -201,6 +201,18 @@ fn pens(sheet: &mut Sheet) {
     }
 }
 
+/// Every shape with an outline of its own.
+fn outlines(sheet: &mut Sheet) {
+    for (at, outline) in (0u8..).zip(Outline::ALL) {
+        let (column, row) = (f32::from(at % 16), f32::from(at / 16));
+        let area = [30.0 + 72.0 * column, 1290.0 + 75.0 * row, 58.0, 58.0];
+        let element = sheet.add(Form::Shape(*outline), area);
+        element.look.fill = Some(CanvasColor::Named(Hue::Blue));
+        element.look.hatch = [Hatch::Lines, Hatch::Solid][usize::from(at % 2)];
+        element.look.width = 1.5;
+    }
+}
+
 fn path(points: &[[f32; 2]], [x, y]: [f32; 2]) -> String {
     let places = points
         .iter()
@@ -245,6 +257,7 @@ fn main() {
     dashes(&mut sheet);
     lines(&mut sheet);
     pens(&mut sheet);
+    outlines(&mut sheet);
     let [wide, high] = SIZE;
     let mut out = format!(
         "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 {} {high}'>\n",

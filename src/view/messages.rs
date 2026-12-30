@@ -20,9 +20,21 @@ pub use assistant::AssistantMessages;
 #[cfg(feature = "operations")]
 pub use operations::OperationsMessages;
 #[cfg(feature = "canvas")]
+mod canvas_slides;
+#[cfg(feature = "canvas")]
+pub use canvas_slides::CanvasSlidesMessages;
+#[cfg(feature = "canvas")]
 mod canvas;
 #[cfg(feature = "canvas")]
 pub use canvas::CanvasMessages;
+#[cfg(feature = "canvas")]
+mod canvas_create;
+#[cfg(feature = "canvas")]
+pub use canvas_create::CanvasCreateMessages;
+#[cfg(feature = "canvas")]
+mod canvas_look;
+#[cfg(feature = "canvas")]
+pub use canvas_look::CanvasLookMessages;
 #[cfg(feature = "maps")]
 mod map;
 #[cfg(feature = "maps")]

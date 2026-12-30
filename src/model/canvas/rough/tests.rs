@@ -201,6 +201,22 @@ fn cnv106_a_zigzag_is_one_line_where_the_area_has_no_dents() {
 }
 
 #[test]
+fn cnv106_every_outline_is_drawn_with_its_inner_lines() {
+    for outline in Outline::ALL {
+        let mut element = shape(Form::Shape(*outline), 160.0, 100.0);
+        (element.look.fill, element.look.hatch) = (FILL, Hatch::Solid);
+        element.look.hand = Hand::Ruler;
+        let drawn = strokes(&element);
+        let inner = outline.details([160.0, 100.0]).len();
+        assert_eq!(lines_of(&drawn, Paint::Ink).len(), 1 + inner, "{outline:?}");
+        let areas = drawn.iter().filter(|s| matches!(s, Stroke::Area { .. }));
+        let areas: Vec<_> = areas.map(points).collect();
+        assert_eq!(areas.len(), usize::from(outline.is_closed()), "{outline:?}");
+        assert!(!areas.iter().any(|area| crosses(area)), "{outline:?}");
+    }
+}
+
+#[test]
 fn cnv107_an_edge_that_crosses_itself_becomes_areas_that_do_not() {
     let star = star();
     let areas = loops(&star);
