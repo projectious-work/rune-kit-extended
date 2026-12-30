@@ -141,7 +141,7 @@ pub(in crate::view::charts) fn stripes([x, y, w, h]: [f32; 4], role: PaintRole) 
         .filter_map(|i| {
             let c = i as f32 * STRIPE;
             let (a, b) = ((c - h).max(0.0), c.min(w));
-            (a < b).then(|| Primitive::Segment {
+            (a < b).then_some(Primitive::Segment {
                 from: [x + a, y + c - a],
                 to: [x + b, y + c - b],
                 width: BAR_EDGE,

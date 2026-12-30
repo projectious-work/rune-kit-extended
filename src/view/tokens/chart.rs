@@ -3,8 +3,6 @@
 use rune::Color;
 use rune_kit::{Kit, KitExt};
 
-use crate::model::plot::{AXIS, LINE, MARKER};
-
 /// Tokens of the feature `charts-core`; every drawing with lines takes its widths from here.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ChartTokens {
@@ -87,13 +85,13 @@ impl KitExt for ChartTokens {
             selection: c.border_focus,
             annotation: c.warning.icon,
             // As strong as the stems of the letters beside them, data nearly twice as strong;
-            // thinner lines look weak next to text.
+            // thinner lines look weak next to text. The model draws plots with the same widths.
             guide_width: 1.0,
-            axis_width: AXIS,
+            axis_width: 1.25,
             outline_width: 1.5,
-            line_width: LINE,
+            line_width: 2.25,
             strong_width: 3.0,
-            marker_size: MARKER,
+            marker_size: 7.0,
             area_share: 0.2,
         }
     }

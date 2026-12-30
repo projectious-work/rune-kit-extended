@@ -374,7 +374,12 @@ fn rtr042_dashed_and_dotted_lines_follow_the_patterns() {
     let dot = 80.0 / 12.0;
     for n in [0.0, 1.0, 2.0, 12.0] {
         shot.assert(80.0 + n * dot, 255.0, dotted, "dot");
-        shot.assert(80.0 + (n + 0.5) * dot, 255.0, background, "gap between dots");
+        shot.assert(
+            80.0 + (n + 0.5) * dot,
+            255.0,
+            background,
+            "gap between dots",
+        );
     }
 }
 

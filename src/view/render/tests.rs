@@ -514,3 +514,16 @@ fn cht008_instants_show_the_milliseconds_they_have() {
     assert_eq!(text(61_000.0), "1 Jan 1970 00:01:01");
     assert_eq!(text(60_000.0), "1 Jan 1970 00:01");
 }
+
+/// The model draws the plots and may not read the tokens, so it has the widths a second time.
+#[cfg(feature = "charts-core")]
+#[test]
+fn the_widths_of_the_model_are_those_of_the_tokens() {
+    use crate::model::plot::{AXIS, LINE, MARKER};
+    let kit = Kit::neutral(false);
+    let chart = kit.ext::<crate::view::tokens::ChartTokens>();
+    assert_eq!(
+        [chart.axis_width, chart.line_width, chart.marker_size],
+        [AXIS, LINE, MARKER]
+    );
+}
