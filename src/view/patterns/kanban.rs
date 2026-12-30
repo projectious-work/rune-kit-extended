@@ -8,6 +8,7 @@ mod lines;
 mod model;
 mod parts;
 mod state;
+mod together;
 mod view;
 
 pub use model::{Board, BoardCard, BoardColumn, BoardLane, CardMove, Place};

@@ -12,6 +12,7 @@ mod change;
 mod lanes;
 mod rule;
 mod rule_text;
+mod together;
 
 pub use appointment::{Appointment, Bookable, Exception, Occurrence, OccurrenceId, Repeat, When};
 pub use book::{Found, MOST_FOUND, Schedule, ScheduleError};

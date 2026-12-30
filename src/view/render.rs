@@ -16,10 +16,14 @@ mod canvas;
 mod canvas_stage;
 #[cfg(feature = "charts-core")]
 mod chart;
+#[cfg(feature = "chemistry")]
+mod chemistry;
 #[cfg(feature = "chess")]
 mod chess;
 #[cfg(feature = "scheduling")]
 mod drag_scroll;
+#[cfg(feature = "drawings")]
+mod drawing;
 #[cfg(feature = "node-editor")]
 mod graph;
 #[cfg(feature = "special-inputs")]
@@ -95,10 +99,14 @@ pub(crate) use chart::measure_in;
 pub(crate) use chart::measure_name;
 #[cfg(feature = "charts-core")]
 pub(crate) use chart::{measure, shortened, sparkline_canvas, swatch};
+#[cfg(feature = "chemistry")]
+pub(crate) use chemistry::{letters, sketched};
 #[cfg(feature = "chess")]
 pub(crate) use chess::{ChessInk, ChessTouch, chess_drawing, chess_input};
 #[cfg(feature = "scheduling")]
 pub(crate) use drag_scroll::scroll_at_edges;
+#[cfg(feature = "drawings")]
+pub(crate) use drawing::{Drawn, Pen, drawing, text_size};
 #[cfg(feature = "node-editor")]
 pub(crate) use graph::{Mark, Roll, hovered, marks, rolled};
 #[cfg(feature = "special-inputs")]

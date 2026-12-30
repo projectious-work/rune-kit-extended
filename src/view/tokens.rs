@@ -17,6 +17,8 @@ mod canvas;
     feature = "viewers"
 ))]
 mod chart;
+#[cfg(feature = "chemistry")]
+mod chemistry;
 #[cfg(feature = "chess")]
 mod chess;
 #[cfg(feature = "special-inputs")]
@@ -38,6 +40,8 @@ mod legible;
 mod map;
 #[cfg(feature = "patterns")]
 mod patterns;
+#[cfg(feature = "patterns")]
+mod people;
 #[cfg(any(
     feature = "charts-core",
     feature = "node-editor",
@@ -63,14 +67,12 @@ pub(in crate::view) use canvas::exact;
     feature = "viewers"
 ))]
 pub use chart::ChartTokens;
+#[cfg(feature = "chemistry")]
+pub use chemistry::ChemistryTokens;
 #[cfg(feature = "chess")]
 pub use chess::ChessTokens;
 #[cfg(feature = "special-inputs")]
 pub use codes::CodeTokens;
-#[cfg(feature = "canvas")]
-pub(in crate::view) use design::blend;
-#[cfg(feature = "canvas")]
-pub(in crate::view) use design::contrast;
 #[cfg(any(
     feature = "canvas",
     feature = "charts-network",
@@ -93,6 +95,8 @@ pub use design::{
 };
 #[cfg(feature = "patterns")]
 pub(in crate::view) use design::{Measures, caption, measures, segments, text_roles};
+#[cfg(any(feature = "canvas", feature = "drawings"))]
+pub(in crate::view) use design::{blend, contrast};
 #[cfg(feature = "document-view")]
 pub use document::DocumentTokens;
 #[cfg(feature = "editors")]
@@ -103,13 +107,17 @@ pub use graph::GraphTokens;
 pub use grid::GridTokens;
 #[cfg(feature = "data-grid")]
 pub use grid_formats::GridFormatTokens;
-#[cfg(any(feature = "charts-core", feature = "diagrams", feature = "planning"))]
-#[allow(unused_imports, reason = "not every feature uses both")]
+#[cfg(feature = "charts-statistical")]
+pub(in crate::view) use legible::under_words;
+#[cfg(feature = "patterns")]
+#[allow(unused_imports, reason = "not every feature uses all")]
 pub(in crate::view) use legible::{edged, edged_as, ink_on};
 #[cfg(feature = "maps")]
 pub use map::MapTokens;
 #[cfg(feature = "patterns")]
 pub use patterns::PatternTokens;
+#[cfg(feature = "patterns")]
+pub use people::PeopleTokens;
 #[cfg(any(
     feature = "charts-core",
     feature = "node-editor",

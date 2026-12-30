@@ -12,6 +12,7 @@ use super::words::MINUTE_MS;
 use crate::model::schedule::{Bookable, Placed, pack};
 use crate::model::time::{DAY_MS, Date};
 use crate::view::messages::fill;
+use crate::view::patterns::people;
 use crate::view::render::{clip, scroll_at_edges};
 use crate::view::tokens::{PlanningTokens, caption, measures};
 
@@ -434,9 +435,10 @@ fn booking<S: 'static>(
             words = words.child(line(kit, time));
         }
     }
-    let mut label = link
+    let label = link
         .words
         .occurrence(state.schedule(), state.zone(), occurrence, marks);
+    let mut label = people::described(label, people::said(kit, state.desk.others(&occurrence.id)));
     if placed.lanes > 1 {
         let others = state.desk.schedule.conflicts(
             resource.id(),
@@ -467,7 +469,7 @@ fn booking<S: 'static>(
         out = out.border(layout.shape.line, conflict);
     }
     let of = (&occurrence.id, Some(resource.id()));
-    out = link.item(state, clip(out), of);
+    out = link.item(state, kit, clip(out), of);
     let handle = (of_row && !after).then(|| link.end_of(state, kit, of, true));
     if let Some(handle) = handle.flatten() {
         let depth = handle_depth(kit).min(width / 2.0);

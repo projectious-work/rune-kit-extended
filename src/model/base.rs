@@ -15,8 +15,11 @@ mod block;
     feature = "patterns"
 ))]
 pub(crate) mod effort;
+mod joint;
 mod link;
 mod people;
+mod presence;
+mod rows;
 #[cfg(any(
     feature = "data-grid",
     feature = "diagrams",
@@ -27,8 +30,11 @@ mod people;
 pub(crate) mod unseen;
 
 pub use block::{BlockError, BlockFault};
+pub use joint::{Edit, Joint, Received, Sent, Shared, Snapshot};
 pub use link::{LinkChange, LinkContext, LinkEvent, LinkFilter, LinkRange};
 pub use people::{PEOPLE, People, Person};
+pub use presence::{Presence, Spot};
+pub use rows::{JointRows, RowChange};
 
 /// The identity of a layer, an item or another member of a collection: an opaque string
 /// (`RKA-023`).

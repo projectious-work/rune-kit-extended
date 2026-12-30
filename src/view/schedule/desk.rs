@@ -4,7 +4,7 @@
 use std::collections::BTreeSet;
 
 use super::words::{MINUTE_MS, Marks};
-use crate::model::base::{Applied, Id};
+use crate::model::base::{Applied, Id, Person, Presence, Spot};
 use crate::model::schedule::{Occurrence, OccurrenceId, Schedule, ScheduleChange, When};
 use crate::model::time::{DAY_MS, Instant, Zone};
 
@@ -86,6 +86,7 @@ pub(super) struct Desk {
     pub(super) proposals: Vec<ScheduleProposal>,
     pub(super) notice: Option<Notice>,
     next: u64,
+    pub(super) presence: Presence,
 }
 
 impl Desk {
@@ -107,6 +108,7 @@ impl Desk {
             proposals: Vec::new(),
             notice: None,
             next: 1,
+            presence: Presence::default(),
         }
     }
 
@@ -144,6 +146,33 @@ impl Desk {
 
     pub(super) fn proposal_of(&self, id: &OccurrenceId) -> Option<&ScheduleProposal> {
         self.proposals.iter().find(|p| p.change.occurrence == *id)
+    }
+
+    /// The place of an occurrence: the appointment, and the date of one that repeats.
+    fn place(id: &OccurrenceId) -> Spot {
+        let item = id.appointment.clone();
+        match id.date {
+            Some(date) => Spot::at(item).in_part(Id::new(date.to_string())),
+            None => Spot::at(item),
+        }
+    }
+
+    /// Where the user is, for the others: the appointment that they move, or the chosen one.
+    pub(super) fn spot(&self) -> Option<Spot> {
+        if let Some(draft) = &self.draft {
+            return Some(Desk::place(&draft.occurrence.id).writing(true));
+        }
+        self.selected.as_ref().map(Desk::place)
+    }
+
+    /// The others at an occurrence, also those at all of an appointment that repeats.
+    pub(super) fn others<'a>(
+        &'a self,
+        id: &'a OccurrenceId,
+    ) -> impl Iterator<Item = (&'a Person, &'a Spot)> {
+        let own = Desk::place(id).part;
+        let at = self.presence.at(&id.appointment);
+        at.filter(move |(_, spot)| spot.part.is_none() || spot.part == own)
     }
 
     pub(super) fn marks(&self, id: &OccurrenceId, locked: &BTreeSet<Id>) -> Marks {

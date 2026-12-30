@@ -1,0 +1,32 @@
+# Interface catalog of circuit-drawings (feature v1). All items are additive.
+catalog_version = 1
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v7/interfaces.toml"
+feature = "drawings"
+
+[model_drawing]
+norm = "Norm::{Iec (default), Us}"
+signal = "Signal::of(part id), From<&str>: output(name), inverted(), part(), is_inverted()"
+gate_kind = "GateKind::{And, Nand, Or, Nor, Xor, Xnor, Not, Buffer}, non_exhaustive: ALL, is_negated(), output(impl IntoIterator<Item = Option<bool>>) -> Option<bool>"
+logic_kind = "LogicKind::{Input, Output, Gate(GateKind), Block}, non_exhaustive"
+logic_part = "LogicPart::{input(id, name), output(id, name, signal), gate(id, GateKind, signals), block(id, name, [(name, signal)], [name])}: named(name), holding(values), id(), name(), kind(), inputs(), input_names(), output_names()"
+logic = "Logic::new(Vec<LogicPart>) -> Result<_, ModelError>: norm(Norm), set_norm(Norm), current_norm(), parts(), part(&Id), set(&Id, &[Option<bool>]) -> bool, toggle(&Id) -> bool, value(&Id) -> Option<bool>; Picture"
+names = "A name with U+0305 gets a line over it and is read as not; an input name of a block that begins with > gets the sign of a clock"
+grid_point = "GridPoint = [i32; 2]: steps to the right and down, 24 points each"
+part_kind = "PartKind::{Resistor, Fuse, Capacitor, PolarizedCapacitor, Inductor, Crystal, Diode, Zener, Led, Photodiode, VoltageSource, CurrentSource, AcSource, Battery, Lamp, Motor, Generator, Voltmeter, Ammeter, Ohmmeter, OpenSwitch, ClosedSwitch, PushButton}, non_exhaustive: ALL"
+device_kind = "DeviceKind::{Ground, Supply, Terminal, Npn, Pnp, Nmos, Pmos, OpAmp, Transformer}, non_exhaustive: ALL"
+turn = "Turn::{None (default), Quarter, Half, ThreeQuarters}, clockwise"
+circuit_part = "CircuitPart::{between(id, PartKind, from, to), at(id, DeviceKind, point)}: named(name), value(text), current(name), voltage(name), adjustable(), flipped(), turned(Turn), tone(Tone), id(), name(), terminals()"
+circuit = "Circuit::new(Vec<CircuitPart>, wires: Vec<Vec<GridPoint>>) -> Result<_, ModelError>: norm(Norm), set_norm(Norm), current_norm(), parts(), part(&Id), wires(), joints(), connected(&Id) -> Vec<&Id>; Picture"
+
+[errors]
+codes = ["duplicate_id", "unknown_id", "invalid_domain", "limit_exceeded"]
+
+[limits]
+logic_parts = "MOST_LOGIC_PARTS = 400"
+logic_links = "MOST_LOGIC_LINKS = 2_000"
+circuit_parts = "MOST_CIRCUIT_PARTS = 500"
+circuit_points = "MOST_CIRCUIT_POINTS = 2_000"
+grid_point = "FARTHEST_GRID_POINT = 1_000"
+
+[view_graph]
+view = "DrawingState and DrawingView of drawings@v1"

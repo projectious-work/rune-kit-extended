@@ -15,7 +15,7 @@ use crate::model::plan::{Frame, Kind, is_off};
 use crate::model::plot::{PaintRole, Primitive};
 use crate::model::time::{DAY_MS, Date, Unit, ticks, ticks_from};
 use crate::view::messages::{Locale, Messages, fill};
-use crate::view::patterns::{FoldedToolbar, ToolItem};
+use crate::view::patterns::{FoldedToolbar, ToolItem, people};
 use crate::view::render::{clip, plan_picture, scroll_beside};
 use crate::view::tokens::{ChartTokens, PlanningTokens};
 use crate::view::tokens::{caption, measures, overline};
@@ -327,7 +327,8 @@ fn tree_row<S: 'static>(
         .children(is_off(task, scheduled).then(|| {
             icon(&glyphs::CLOCK, layout.icon.small).color(kit.ext::<PlanningTokens>().conflict)
         }));
-    let mut cells = vec![head];
+    let (signs, edge) = people::inline(kit, state.presence().at(task.id())).unzip();
+    let mut cells = vec![head.children(signs)];
     if let Some(width) = date {
         for value in columns(scheduled, &link.dates) {
             let cell = row()
@@ -339,6 +340,7 @@ fn tree_row<S: 'static>(
             cells.push(cell.child(words(kit, value).color(kit.c.text_muted)));
         }
     }
+    let others = people::said(kit, state.presence().at(task.id()));
     let id = task.id().clone();
     let link_row = link.clone();
     let mut spoken = link.name_of(state, at, pending, &messages);
@@ -350,13 +352,16 @@ fn tree_row<S: 'static>(
         .w(tree)
         .h(layout.size.row)
         .role("row")
-        .label(spoken)
+        .label(people::described(spoken, others))
         .level(u32::try_from(plan.depth_of(at) + 1).unwrap_or(u32::MAX))
         .focusable(false)
         .on_press(TxHandler::new(move |s: &mut S, tx| {
             link_row.press_row(s, &id, tx);
         }))
         .children(cells);
+    if let Some(edge) = edge {
+        line = line.border(layout.shape.line_strong, edge);
+    }
     if !plan.children_of(at).is_empty() {
         line = line.expanded(!state.is_folded(task.id()));
     }

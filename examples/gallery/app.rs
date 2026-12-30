@@ -5,6 +5,7 @@
 #![cfg_attr(test, allow(dead_code, unused_imports))]
 
 mod access;
+mod algorithms;
 mod appointments;
 mod approval;
 mod bench_analytics;
@@ -19,6 +20,7 @@ mod budget;
 mod canvas;
 pub mod catalog;
 mod charts;
+mod chemistry;
 mod chess;
 mod compare;
 mod conversation;
@@ -27,6 +29,7 @@ mod dates;
 mod delivery;
 mod diagrams;
 mod docking;
+mod drawings;
 mod editors;
 mod entries;
 mod exchange;
@@ -86,6 +89,7 @@ mod viewers;
 mod web;
 mod workbench;
 mod workload;
+mod works;
 
 use rune_kit_extended::view::canvas::CanvasState;
 use rune_kit_extended::view::export::ExportState;
@@ -192,6 +196,7 @@ pub struct Gallery {
     board: board::Sprint,
     talk: conversation::Talk,
     logs: logs::Logs,
+    works: works::Works,
     services: services::Services,
     diary: appointments::Diary,
     rooms: bookings::Rooms,
@@ -206,13 +211,16 @@ pub struct Gallery {
     special: Option<Box<special::Special>>,
     maps: Option<maps::Maps>,
     formulas: formulas::Formulas,
+    algorithms: algorithms::Algorithms,
     chess: Option<chess::Chess>,
+    chemistry: Option<Box<chemistry::Chemistry>>,
     compare: Option<Box<compare::Compare>>,
     trends: Option<Box<trends::Trends>>,
     inputs: inputs::Inputs,
     entries: entries::Entries,
     diagrams: diagrams::Diagrams,
     graphs: graphs::Graphs,
+    drawings: drawings::Drawings,
     docking: Option<docking::Desk>,
     news: notices::News,
     counter: tours::Counter,
@@ -293,6 +301,7 @@ impl Gallery {
             board: board::Sprint::new(),
             talk: conversation::Talk::new(),
             logs: logs::Logs::new(),
+            works: works::Works::new(),
             services: services::Services::new(),
             diary: appointments::Diary::new(),
             rooms: bookings::Rooms::new(),
@@ -305,13 +314,16 @@ impl Gallery {
             special: special::Special::new().map(Box::new),
             maps: maps::Maps::new(),
             formulas: formulas::Formulas::new(),
+            algorithms: algorithms::Algorithms::new(),
             chess: chess::Chess::new(),
+            chemistry: chemistry::Chemistry::new().map(Box::new),
             compare: compare::Compare::new().map(Box::new),
             trends: trends::Trends::new().map(Box::new),
             inputs: inputs::Inputs::new(),
             entries: entries::Entries::new(),
             diagrams: diagrams::Diagrams::new(),
             graphs: graphs::Graphs::default(),
+            drawings: drawings::Drawings::default(),
             docking: docking::Desk::new(),
             news: notices::News::new(),
             counter: tours::Counter::new(),
@@ -396,6 +408,7 @@ impl Gallery {
             }
             self.planning.show(page);
             self.graphs.open(page);
+            self.drawings.open(page);
             if page == Page::Network
                 && let (Some(network), Some(project)) = (&mut self.network, self.benches.project())
             {

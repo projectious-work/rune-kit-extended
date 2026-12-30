@@ -14,7 +14,7 @@ requirements = ["GAL-001"]
 [test_entry]
 file = "examples/gallery/app.rs, included by tests with #[path]; it re-exports the items of recording.item"
 items = ["pub struct Gallery", "pub fn new() -> Gallery", "pub fn start_recording(&mut self, standard_test: bool, host: Option<String>)", "pub fn recording_text(&self) -> Option<String>", "pub fn view(state: &Gallery, cx: &mut rune::Cx<Gallery>) -> rune::El", "pub fn on_key(state: &mut Gallery, event: &rune::KeyEvent, tx: &mut rune::Tx) -> bool"]
-keys = "nav-group/<group id>, nav/<page id>, nav/<page id>/<example id>, page/<page id>, tile/<page id>, example/<example id>, open/<example id>, trail/page, page-previous, page-next, head, head-previous, head-next, page-title, adds, navigation-toggle, home, search, search/clear, size/smaller, size/reset, size/larger, appearance/<choice id>, less-motion, plot/<plot_scene id>, control/<plot_scene id>/<label>, gantt-switch, hover-text, decision-text, gantt, planning/said, orders/said, orders/accepts, orders/group, pivot/said, pivot/side, document/linked, diagrams/graph-said, delivery/notes, delivery/said, shares/<example id>, maps/<example id>, formulas/<number from 0>, formulas/field, formulas/own, formulas/said, board/said, board-undo, network/said, capacity/said, diary/said, diary/zone/<berlin|new-york|tokyo>, diary/dates/<this|all>, diary/repeat, diary/undo, rooms/said, rooms/undo, docking/said, docking-reset, networks/way/<n>, networks/size/<n>, networks/said, tree/way/<n>, tree/said, topology/report/<n>, topology/said, editor/said, json-data/<order|log|broken>, files-undo, offer-file/<pdf|office>, notices/said, notices-bell, notices-done, notices-failed, notices-undo, notices-reset, activity/said, activity/more, tours/said, tours-new, tours-tour-start, tours-reset, inputs/separators, inputs/price, inputs/tags, inputs/team, inputs/tree, inputs/tree/deliver, inputs/tree/fail, inputs/files, inputs/file/<number from 0>, inputs/files-clear, inputs/<price|tags|team|tree|files>-said, approval/proposal/<three|hidden|unknown|large>, approval/action/<move|mail|delete>/include, approval/approve, approval/reject, approval/said, approval/again, pat/reach/show, pat/access/count, pat/access/access/<files|helper|mail|calendar>, pat/access/access/<files|helper|mail|calendar>/end, pat/access/hide, pat/access/ended, pat/access/refused, pat/access/again, pat/access/said, pat/motion/<order|open|save|said|list|details>, pat/motion/step/<pack|label|collect>, workbench-board/panel/<panel>/maximize, analytics-board/panel/<orders|months|products>/maximize, project-board/panel/<panel>/maximize, versions/<document|record>/version/<id>, versions/<document|record>/restore, versions/<document|record>/ask/<confirm|cancel>, versions/<document|record>/unfold, versions/<document|record>/layout/<one|two>, versions/<document|record>/<previous|next>, pat/commands, order/<field>, workbench/hold, workbench/tools, workbench/said, bench/commands, chat-example, chat-break, chat-note, logs-run, logs-error, logs-clear, logs-note, services-mail, services-note, ribbon-width/<number from 0>, ribbon-reset, ribbon/said, descent-large, biology-note"
+keys = "nav-group/<group id>, nav/<page id>, nav/<page id>/<example id>, page/<page id>, tile/<page id>, example/<example id>, open/<example id>, trail/page, page-previous, page-next, head, head-previous, head-next, page-title, adds, navigation-toggle, home, search, search/clear, size/smaller, size/reset, size/larger, appearance/<choice id>, less-motion, plot/<plot_scene id>, control/<plot_scene id>/<label>, gantt-switch, hover-text, decision-text, gantt, planning/said, orders/said, orders/accepts, orders/group, pivot/said, pivot/side, document/linked, diagrams/graph-said, delivery/notes, delivery/said, shares/<example id>, maps/<example id>, formulas/<number from 0>, formulas/field, formulas/own, formulas/said, board/said, board-undo, network/said, capacity/said, diary/said, diary/zone/<berlin|new-york|tokyo>, diary/dates/<this|all>, diary/repeat, diary/undo, rooms/said, rooms/undo, docking/said, docking-reset, networks/way/<n>, networks/size/<n>, networks/said, tree/way/<n>, tree/said, topology/report/<n>, topology/said, editor/said, <machines|syntax|mind-maps|entities|circuits|geometry>/<pick/<n>|do/<action>|said>, json-data/<order|log|broken>, files-undo, offer-file/<pdf|office>, notices/said, notices-bell, notices-done, notices-failed, notices-undo, notices-reset, activity/said, activity/more, tours/said, tours-new, tours-tour-start, tours-reset, inputs/separators, inputs/price, inputs/tags, inputs/team, inputs/tree, inputs/tree/deliver, inputs/tree/fail, inputs/files, inputs/file/<number from 0>, inputs/files-clear, inputs/<price|tags|team|tree|files>-said, approval/proposal/<three|hidden|unknown|large>, approval/action/<move|mail|delete>/include, approval/approve, approval/reject, approval/said, approval/again, pat/reach/show, pat/access/count, pat/access/access/<files|helper|mail|calendar>, pat/access/access/<files|helper|mail|calendar>/end, pat/access/hide, pat/access/ended, pat/access/refused, pat/access/again, pat/access/said, pat/motion/<order|open|save|said|list|details>, pat/motion/step/<pack|label|collect>, workbench-board/panel/<panel>/maximize, analytics-board/panel/<orders|months|products>/maximize, project-board/panel/<panel>/maximize, versions/<document|record>/version/<id>, versions/<document|record>/restore, versions/<document|record>/ask/<confirm|cancel>, versions/<document|record>/unfold, versions/<document|record>/layout/<one|two>, versions/<document|record>/<previous|next>, pat/commands, order/<field>, workbench/hold, workbench/tools, workbench/said, bench/commands, chat-example, chat-break, chat-note, logs-run, logs-error, logs-clear, logs-note, services-mail, services-note, ribbon-width/<number from 0>, ribbon-reset, ribbon/said, descent-large, biology-note, algorithm-walk, algorithm-walk/<back|on|again|said>, algorithm-search, algorithm-search/<numbers|ends>, own-algorithm, own-algorithm/<field|said>, works-style, works-file, works-said, works-faults, chemistry/<notation|source|said|balance|scheme|angles|own|molecule-n>"
 more = "Gallery::{unfold_all, set_page, open_address, address, set_appearance, appearance, choice, zoom, set_kit}"
 frames = "a plot learns its size in the first frame; tests and snapshots use the second frame or a later one"
 requirements = ["GAL-009", "GAL-011", "GAL-012", "GAL-013"]
@@ -52,6 +52,9 @@ title = "Networks and operations"
 [[group]]
 id = "charts"
 title = "Charts"
+[[group]]
+id = "drawings"
+title = "Drawings"
 [[group]]
 id = "planning"
 title = "Planning"
@@ -369,6 +372,36 @@ title = "Trends and forecasts"
 group = "charts"
 shows = ["F-80", "F-90", "F-99", "F-101", "F-103"]
 [[page]]
+id = "state-machines"
+title = "State machines"
+group = "drawings"
+shows = ["F-129"]
+[[page]]
+id = "syntax-diagrams"
+title = "Syntax diagrams"
+group = "drawings"
+shows = ["F-135"]
+[[page]]
+id = "mind-maps"
+title = "Mind maps"
+group = "drawings"
+shows = ["F-136"]
+[[page]]
+id = "entities"
+title = "Entities and processes"
+group = "drawings"
+shows = ["F-137"]
+[[page]]
+id = "circuits"
+title = "Circuits and logic"
+group = "drawings"
+shows = ["F-138"]
+[[page]]
+id = "geometry"
+title = "Geometry and sets"
+group = "drawings"
+shows = ["F-139"]
+[[page]]
 id = "planning"
 title = "Plan"
 group = "planning"
@@ -429,6 +462,11 @@ title = "Formulas"
 group = "notation"
 shows = ["F-130"]
 [[page]]
+id = "algorithms"
+title = "Algorithms"
+group = "notation"
+shows = ["F-141"]
+[[page]]
 id = "alignment"
 title = "Alignment"
 group = "notation"
@@ -453,6 +491,16 @@ id = "chess"
 title = "Chess"
 group = "notation"
 shows = ["F-132"]
+[[page]]
+id = "bibliography"
+title = "Bibliography"
+group = "notation"
+shows = ["F-143"]
+[[page]]
+id = "chemistry"
+title = "Chemistry"
+group = "notation"
+shows = ["F-133"]
 [[page]]
 id = "overview"
 title = "Build and computer"
@@ -663,6 +711,24 @@ sentence = "Stacked and horizontal bars, connected points, bubbles, a donut, a s
 page = "trends"
 sentence = "Ranges, differences, trends and error bars, an overview, notes, one zoom for several charts and an index chart."
 [[adds]]
+page = "state-machines"
+sentence = "Automata and Petri nets that arrange themselves and run step by step."
+[[adds]]
+page = "syntax-diagrams"
+sentence = "Grammars drawn as railroads that arrange themselves."
+[[adds]]
+page = "mind-maps"
+sentence = "Ideas that arrange themselves around a middle, each branch in a color of its own."
+[[adds]]
+page = "entities"
+sentence = "Entity relationship diagrams in the notation of Chen and with crow's feet, and process chains."
+[[adds]]
+page = "circuits"
+sentence = "Circuits and logic gates drawn with the signs of the standards."
+[[adds]]
+page = "geometry"
+sentence = "Geometric constructions with marks for angles and lengths, and Venn and Euler diagrams."
+[[adds]]
 page = "planning"
 sentence = "A Gantt chart with dependencies, baseline and changes that the host decides."
 [[adds]]
@@ -699,6 +765,9 @@ sentence = "Compares projects, their scenarios and the resources that they share
 page = "formulas"
 sentence = "Formulas from TeX as sharp outlines, on the line of the text, with the words that a voice reads."
 [[adds]]
+page = "algorithms"
+sentence = "Pseudocode from the notation of algpseudocode or from steps of the host, in English or German."
+[[adds]]
 page = "alignment"
 sentence = "Globins with their consensus and a logo, a search for a motif and three ways to color."
 [[adds]]
@@ -713,6 +782,12 @@ sentence = "Four generations with twins, carriers and related parents."
 [[adds]]
 page = "chess"
 sentence = "Diagrams and moves as LaTeX sets them, and a board that knows the rules, reads and writes PGN and FEN."
+[[adds]]
+page = "bibliography"
+sentence = "Reads a BibTeX file, writes the citations of a text in the chosen style, and leads from each to its work and back."
+[[adds]]
+page = "chemistry"
+sentence = "Reads formulas as LaTeX writes them and draws molecules from a line of text, in the font and colors of the application."
 
 # --- Pages of Rune's standard components, below the part "Rune" and in this order (GAL-067). They are the standard pages of
 # the kitchen sink of rune-theme-projectious. The examples are identities of Rune's own gallery at the pinned revision; those
@@ -1047,7 +1122,7 @@ subpage = "the head with the example's name as title, and the example alone"
 requirements = ["GAL-059"]
 
 [fills_page]
-pages = ["workbench", "analytics", "project", "report", "phone-layouts", "docking", "ribbon", "notifications", "activity", "tours", "data-grid", "data-grid-remote", "pivot", "task-list", "budget", "documents", "json-tree", "image-editing", "file-manager", "page-view", "planning", "roadmap", "calendar", "resources", "board", "network", "capacity", "networks", "tree-diagram", "topology", "node-editor", "portfolio", "appointments", "bookings", "conversation", "logs", "services", "chart-builder", "alignment", "membrane", "phylogeny", "pedigree", "canvas"]
+pages = ["workbench", "analytics", "project", "report", "phone-layouts", "docking", "ribbon", "notifications", "activity", "tours", "data-grid", "data-grid-remote", "pivot", "task-list", "budget", "documents", "json-tree", "image-editing", "file-manager", "page-view", "planning", "roadmap", "calendar", "resources", "board", "network", "capacity", "networks", "tree-diagram", "topology", "node-editor", "state-machines", "syntax-diagrams", "mind-maps", "entities", "circuits", "geometry", "portfolio", "appointments", "bookings", "conversation", "logs", "services", "chart-builder", "alignment", "membrane", "phylogeny", "pedigree", "canvas", "bibliography"]
 shows = "the head of every page (page_head), then the controls of the page, then the component with all the room that is left, and its settings in a column at the right. A component without a surface of its own stands on a card"
 note = "plot has the same head and scrolls, so that its four plots keep their least height"
 requirements = ["GAL-059"]
@@ -1232,6 +1307,24 @@ title = "Your own"
 shows = "a formula from a field, with its words"
 does = "write a formula; the page says what is wrong, and the formula goes into a file"
 [[sample]]
+page = "algorithms"
+id = "algorithm-walk"
+title = "Step by step"
+shows = "the greatest common divisor of 48 and 18, with the line that runs and the values"
+does = "go one step on or back, or start again"
+[[sample]]
+page = "algorithms"
+id = "algorithm-search"
+title = "A search with remarks"
+shows = "the binary search with what goes in and out, blocks in blocks, remarks and formulas"
+does = "switch the numbers and the lines that close a block; the algorithm goes into a file"
+[[sample]]
+page = "algorithms"
+id = "own-algorithm"
+title = "Your own"
+shows = "an algorithm from a field, in the notation of algpseudocode"
+does = "write an algorithm; the page says what is wrong and on which line"
+[[sample]]
 page = "chess"
 id = "game"
 title = "A game with comments"
@@ -1249,6 +1342,42 @@ id = "diagrams"
 title = "Diagrams"
 shows = "a position with marks, a problem as in a printed book, a position seen by Black, and a corner of the board"
 does = "nothing; diagrams are for reading"
+[[sample]]
+page = "chemistry"
+id = "formulas"
+title = "Formulas and reactions"
+shows = "six formulas and reactions beside their text in the notation of mhchem"
+does = "read"
+[[sample]]
+page = "chemistry"
+id = "balance"
+title = "A reaction with conditions"
+shows = "the making of ammonia with temperature, pressure and catalyst at the arrow"
+does = "copy the formula, export it"
+[[sample]]
+page = "chemistry"
+id = "molecules"
+title = "Molecules"
+shows = "caffeine, paracetamol, penicillin G, alanine, cholesterol and chlorpyrifos from SMILES"
+does = "write all carbon atoms, copy, export"
+[[sample]]
+page = "chemistry"
+id = "scheme"
+title = "Reaction scheme"
+shows = "the making of aspirin from named structures"
+does = "as the molecules"
+[[sample]]
+page = "chemistry"
+id = "angles"
+title = "Structures from chemfig"
+shows = "ethanol with every atom, beside its text"
+does = "export"
+[[sample]]
+page = "chemistry"
+id = "notation-own"
+title = "Write your own"
+shows = "a field for SMILES, mhchem or chemfig and its drawing"
+does = "choose the notation and write; a fault is named with its place and the last drawing stays"
 [[sample]]
 page = "export"
 id = "export-chart"

@@ -123,7 +123,7 @@ impl DataGridState {
         let cursor = self.cursor().filter(|_| self.block.on)?;
         let corner = self.block.corner.as_ref();
         let corner = corner.filter(|(_, at)| *at == cursor).map(|(to, _)| to);
-        let shown = corner.filter(|to| self.spot(to).is_some());
+        let shown = corner.filter(|to| self.place_at(to).is_some());
         Some(CellBlock {
             to: shown.cloned().unwrap_or_else(|| cursor.clone()),
             from: cursor,
@@ -132,7 +132,10 @@ impl DataGridState {
 
     /// Selects a block; reports nothing, since the host did it. Whether both of its corners are shown.
     pub fn select_block(&mut self, block: &CellBlock) -> bool {
-        if !self.block.on || self.spot(&block.from).is_none() || self.spot(&block.to).is_none() {
+        if !self.block.on
+            || self.place_at(&block.from).is_none()
+            || self.place_at(&block.to).is_none()
+        {
             return false;
         }
         let (row, column) = block.from.clone();
@@ -144,14 +147,17 @@ impl DataGridState {
     }
 
     /// The line of a cell and the position of its column among the visible ones.
-    fn spot(&self, (row, column): &Place) -> Option<[usize; 2]> {
+    fn place_at(&self, (row, column): &Place) -> Option<[usize; 2]> {
         let mut views = self.arrangement().iter().filter(|v| v.visible);
         Some([self.line_of(row)?, views.position(|v| v.id == *column)?])
     }
 
     pub(super) fn block_area(&self) -> Option<Area> {
         let block = self.block()?;
-        Some(Area::of(self.spot(&block.from)?, self.spot(&block.to)?))
+        Some(Area::of(
+            self.place_at(&block.from)?,
+            self.place_at(&block.to)?,
+        ))
     }
 
     /// The first cell of the block, where a paste starts.
@@ -227,7 +233,7 @@ impl DataGridState {
         let Some((area, at)) = self.block_area().zip(spot()) else {
             return Part::default();
         };
-        let reach = self.block.reach.as_ref().and_then(|to| self.spot(to));
+        let reach = self.block.reach.as_ref().and_then(|to| self.place_at(to));
         let reach = reach.and_then(|to| area.toward(to));
         let inside = area.has(line, at);
         let row = self.row_of(&self.line_key(line));
@@ -251,7 +257,7 @@ impl DataGridState {
         let Some((block, cursor)) = self.block().zip(self.cursor()) else {
             return;
         };
-        let Some([mut line, mut column]) = self.spot(&block.to) else {
+        let Some([mut line, mut column]) = self.place_at(&block.to) else {
             return;
         };
         let (lines, columns) = (self.line_count(), self.visible().len());
@@ -585,7 +591,7 @@ impl<S: 'static, R: RowSource + 'static> Link<S, R> {
         let (changes, block) = self.with(s, |state, source| {
             state.notice = None;
             let area = state.block_area();
-            let whole = area.and_then(|area| Some((area, area.toward(state.spot(to)?)?)));
+            let whole = area.and_then(|area| Some((area, area.toward(state.place_at(to)?)?)));
             let Some((area, (whole, toward))) = whole else {
                 return (Vec::new(), None);
             };

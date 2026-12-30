@@ -21,6 +21,7 @@ mod remote;
 mod sheet;
 #[cfg(feature = "serde")]
 mod stored;
+mod together;
 mod tree;
 mod value;
 mod views;

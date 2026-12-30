@@ -23,7 +23,7 @@ const NAMES: f32 = 0.36;
 /// How far a pointer may be from a line to mean it.
 const NEAR: f32 = 12.0;
 /// The size of the marks at the ends of a line.
-const END: f32 = 7.0;
+const END: f32 = 10.0;
 
 /// A thing with a value before and after.
 #[derive(Clone, Debug, PartialEq)]
@@ -229,6 +229,8 @@ impl SlopeState {
 
 /// The height of a label.
 const HEAD: f32 = 18.0;
+/// The width of a line that stands out; the others are half as wide.
+const STRONG: f32 = 3.0;
 
 /// Moves labels apart, in order from the top, so that none covers another: each to its wish as far
 /// as the ones before leave it, then back into the room.
@@ -363,7 +365,7 @@ impl Whole for SlopeState {
             ];
             drawn.push(Primitive::Polyline {
                 points: ends.to_vec(),
-                width: if stands { 2.0 } else { 1.0 },
+                width: if stands { STRONG } else { STRONG / 2.0 },
                 pattern,
                 role,
             });

@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 use std::rc::Rc;
 
-use rune::{DragPayload, El, Icon, Key, KeyEvent, TouchPhase, Tx, col, el, row, text};
+use rune::{Color, DragPayload, El, Icon, Key, KeyEvent, TouchPhase, Tx, col, el, row, text};
 use rune_kit::{
     Button, ButtonVariant, ControlSize, Dock, DockPath, IconButton, IconButtonVariant, Kit, glyphs,
 };
@@ -11,8 +11,9 @@ use rune_kit::{
 use super::layout::{DashboardLayout, PanelSide};
 use super::maximize::{Maximize, show_only};
 use super::state::DashboardState;
-use crate::model::base::Id;
+use crate::model::base::{Id, Presence};
 use crate::view::messages::{Messages, fill};
+use crate::view::patterns::people;
 use crate::view::tokens::{measures, text_roles};
 
 /// Four arrows, for the handle that moves a panel.
@@ -290,7 +291,13 @@ impl<'a, S: 'static> Dashboard<'a, S> {
         let body = if let Some(height) = stack {
             self.stack(kit, state, height)
         } else {
-            let mut body = self.dock(kit, &key, &dock, &|id| (can, filled == Some(id)));
+            let mut body = self.dock(
+                kit,
+                &key,
+                &dock,
+                &|id| (can, filled == Some(id)),
+                state.presence(),
+            );
             if let Some(id) = filled {
                 show_only(&mut body, &pane_key(&key, id));
             }
@@ -308,6 +315,7 @@ impl<'a, S: 'static> Dashboard<'a, S> {
         key: &str,
         layout: &rune_kit::DockLayout<Id>,
         room: &dyn Fn(&Id) -> (bool, bool),
+        presence: &Presence,
     ) -> El {
         let messages = kit.ext::<Messages>();
         let empty = col()
@@ -317,37 +325,46 @@ impl<'a, S: 'static> Dashboard<'a, S> {
         let (resize, drop) = (self.link.clone(), self.link.clone());
         let between = measures(kit).space.group;
         let (own, accepted) = (key.to_owned(), key.to_owned());
-        Dock::new(layout, |panel| self.panel(kit, key, panel, room(panel)))
-            .key(format!("{key}/dock"))
-            .pane_key(|panel| pane_key(key, panel))
-            .empty(empty)
-            .min_pane_size(SMALLEST)
-            // The panels stand apart like cards. The whole room between two of them resizes them; it
-            // is filled only while it is dragged.
-            .divider_width(between)
-            .handle_size(between)
-            .divider_color(kit.c.border_muted.alpha(0.0))
-            .active_divider_color(kit.c.border_muted)
-            .tab_stop(true)
-            .on_ratio_change_tx(move |s: &mut S, path, ratio, tx| {
-                resize.resize(s, &path, ratio, tx);
-            })
-            .accepts_payload(move |_: &S, payload: &DragPayload| {
-                payload
-                    .downcast_ref::<PanelDrag>()
-                    .is_some_and(|p| p.dashboard == accepted)
-            })
-            .on_drop_with_source(
-                move |p: &PanelDrag| (p.dashboard == own).then(|| p.panel.clone()),
-                move |s: &mut S, p: &PanelDrag, target, tx| {
-                    drop.change(s, tx, |layout| layout.drop_panel(&p.panel, &target));
-                },
-            )
-            .build(kit)
+        Dock::new(layout, |panel| {
+            self.panel(kit, key, panel, room(panel), presence)
+        })
+        .key(format!("{key}/dock"))
+        .pane_key(|panel| pane_key(key, panel))
+        .empty(empty)
+        .min_pane_size(SMALLEST)
+        // The panels stand apart like cards. The whole room between two of them resizes them; it
+        // is filled only while it is dragged.
+        .divider_width(between)
+        .handle_size(between)
+        .divider_color(kit.c.border_muted.alpha(0.0))
+        .active_divider_color(kit.c.border_muted)
+        .tab_stop(true)
+        .on_ratio_change_tx(move |s: &mut S, path, ratio, tx| {
+            resize.resize(s, &path, ratio, tx);
+        })
+        .accepts_payload(move |_: &S, payload: &DragPayload| {
+            payload
+                .downcast_ref::<PanelDrag>()
+                .is_some_and(|p| p.dashboard == accepted)
+        })
+        .on_drop_with_source(
+            move |p: &PanelDrag| (p.dashboard == own).then(|| p.panel.clone()),
+            move |s: &mut S, p: &PanelDrag, target, tx| {
+                drop.change(s, tx, |layout| layout.drop_panel(&p.panel, &target));
+            },
+        )
+        .build(kit)
     }
 
     /// `can` says that the panel can be maximized, `filled` that it is.
-    fn panel(&self, kit: &Kit, key: &str, panel: &Id, (can, filled): (bool, bool)) -> El {
+    fn panel(
+        &self,
+        kit: &Kit,
+        key: &str,
+        panel: &Id,
+        (can, filled): (bool, bool),
+        presence: &Presence,
+    ) -> El {
         let title = self.title_of(panel).to_owned();
         let (space, shape) = (measures(kit).space, measures(kit).shape);
         let roles = text_roles(kit);
@@ -361,6 +378,7 @@ impl<'a, S: 'static> Dashboard<'a, S> {
             .fill(kit.c.bg_deep)
             // Round at the top like the panel, inside its line.
             .corners([corner, corner, 0.0, 0.0]);
+        let (signs, line, edge, said) = attended(kit, presence, panel);
         let way = self.maximizer(kit, key, panel);
         let (double, keys) = (way.clone(), way.clone());
         // Alone on the dashboard a panel has no place to go to.
@@ -380,6 +398,7 @@ impl<'a, S: 'static> Dashboard<'a, S> {
                     .grow(1.0)
                     .min_w(0.0),
             )
+            .children(signs)
             .children(can.then(|| self.maximize_button(kit, &way, filled)))
             .child(self.close(kit, key, panel));
         let content = (self.content)(panel, kit);
@@ -387,9 +406,10 @@ impl<'a, S: 'static> Dashboard<'a, S> {
             .key(format!("{key}/panel/{}/panel", panel.key_part()))
             .role("region")
             .label(title)
+            .description(said)
             .radius(shape.panel)
             .fill(kit.c.bg_base)
-            .border(shape.line, kit.c.border_muted)
+            .border(line, edge)
             // The fill of the header would hide the line at the top.
             .padding(shape.line)
             .on_key(move |s: &mut S, event, tx| keys.key(s, event, tx))
@@ -474,5 +494,19 @@ impl<'a, S: 'static> Dashboard<'a, S> {
             })
             .build(kit)
             .key(format!("{key}/restore/{}", panel.key_part()))
+    }
+}
+
+/// The others at a panel: their signs, the width and the color of its edge, and what is said.
+pub(super) fn attended(
+    kit: &Kit,
+    presence: &Presence,
+    panel: &Id,
+) -> (Option<El>, f32, Color, String) {
+    let shape = measures(kit).shape;
+    let said = people::said(kit, presence.at(panel)).unwrap_or_default();
+    match people::inline(kit, presence.at(panel)) {
+        Some((signs, color)) => (Some(signs), shape.line_strong, color, said),
+        None => (None, shape.line, kit.c.border_muted, said),
     }
 }

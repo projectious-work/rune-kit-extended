@@ -5,8 +5,12 @@
 
 use rune_kit::Kit;
 
+#[cfg(feature = "algorithms")]
+use super::AlgorithmMessages;
 #[cfg(feature = "assistant")]
 use super::AssistantMessages;
+#[cfg(feature = "bibliography")]
+use super::BibliographyMessages;
 #[cfg(feature = "biology")]
 use super::BiologyMessages;
 #[cfg(feature = "canvas")]
@@ -29,8 +33,12 @@ use super::CanvasSlidesMessages;
 use super::CanvasTableMessages;
 #[cfg(feature = "charts-core")]
 use super::ChartMessages;
+#[cfg(feature = "chemistry")]
+use super::ChemistryMessages;
 #[cfg(feature = "chess")]
 use super::ChessMessages;
+#[cfg(feature = "drawings")]
+use super::DrawingMessages;
 #[cfg(feature = "export")]
 use super::ExportMessages;
 #[cfg(feature = "node-editor")]
@@ -54,8 +62,6 @@ use super::PrintMessages;
 use super::ScheduleMessages;
 #[cfg(feature = "charts-special")]
 use super::SpecialMessages;
-#[cfg(feature = "patterns")]
-use super::SwimlaneMessages;
 #[cfg(feature = "workbench")]
 use super::WorkbenchMessages;
 #[cfg(feature = "editors")]
@@ -68,6 +74,8 @@ use super::{FileManagerMessages, ViewerMessages};
 use super::{GanttDetailMessages, PortfolioMessages};
 #[cfg(feature = "notices")]
 use super::{NoticeMessages, TourMessages};
+#[cfg(feature = "patterns")]
+use super::{PeopleMessages, SwimlaneMessages};
 
 /// Gives types of texts a function with the German ones. It lists each field and has no default to
 /// fall back to, so the compiler names each field that has no German text yet.
@@ -87,6 +95,8 @@ macro_rules! german_texts {
 
 #[cfg(feature = "assistant")]
 mod assistant;
+#[cfg(feature = "bibliography")]
+mod bibliography;
 #[cfg(feature = "biology")]
 mod biology;
 #[cfg(feature = "patterns")]
@@ -111,6 +121,8 @@ mod canvas_slides;
 mod canvas_table;
 #[cfg(feature = "charts-core")]
 mod charts;
+#[cfg(feature = "chemistry")]
+mod chemistry;
 #[cfg(feature = "chess")]
 mod chess;
 #[cfg(feature = "editors")]
@@ -131,6 +143,8 @@ mod mobile;
 mod notices;
 #[cfg(feature = "operations")]
 mod operations;
+#[cfg(feature = "patterns")]
+mod people;
 #[cfg(feature = "planning")]
 mod planning;
 #[cfg(feature = "scheduling")]
@@ -191,6 +205,7 @@ pub fn german(kit: Kit) -> Kit {
     let kit = kit.with_ext(AssistantMessages::german());
     #[cfg(feature = "patterns")]
     let kit = kit
+        .with_ext(PeopleMessages::german())
         .with_ext(SwimlaneMessages::german())
         .with_ext(MobileMessages::german());
     #[cfg(feature = "biology")]
@@ -210,6 +225,10 @@ pub fn german(kit: Kit) -> Kit {
     let kit = kit.with_ext(ChartMessages::german());
     #[cfg(feature = "chess")]
     let kit = kit.with_ext(ChessMessages::german());
+    #[cfg(feature = "bibliography")]
+    let kit = kit.with_ext(BibliographyMessages::german());
+    #[cfg(feature = "chemistry")]
+    let kit = kit.with_ext(ChemistryMessages::german());
     #[cfg(feature = "editors")]
     let kit = kit
         .with_ext(CommentMessages::german())
@@ -220,6 +239,8 @@ pub fn german(kit: Kit) -> Kit {
     let kit = kit.with_ext(GridTexts::german());
     #[cfg(feature = "maps")]
     let kit = kit.with_ext(MapMessages::german());
+    #[cfg(feature = "algorithms")]
+    let kit = kit.with_ext(AlgorithmMessages::german());
     #[cfg(feature = "math")]
     let kit = kit.with_ext(MathMessages::german());
     #[cfg(feature = "notices")]
@@ -244,5 +265,7 @@ pub fn german(kit: Kit) -> Kit {
     let kit = kit.with_ext(PrintMessages::german());
     #[cfg(feature = "node-editor")]
     let kit = kit.with_ext(GraphMessages::german());
+    #[cfg(feature = "drawings")]
+    let kit = kit.with_ext(DrawingMessages::german());
     kit
 }

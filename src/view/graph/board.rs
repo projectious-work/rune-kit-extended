@@ -51,6 +51,8 @@ pub(super) struct Start {
     pub(super) least: f32,
     /// The point of the content that it brings towards the middle.
     pub(super) toward: [f32; 2],
+    /// Whether a drawing that is smaller than the pane is enlarged until it fits.
+    pub(super) grows: bool,
 }
 
 /// A press on the pane that did not move it, in points of the content.
@@ -113,6 +115,7 @@ impl Board {
         padding: f32,
         start: Option<Start>,
     ) {
+        let grows = start.map_or(self.zoom.geom().grows, |s| s.grows);
         let start = start.filter(|_| !self.touched);
         let content = content.map(|v| v.max(1.0));
         let (scale, _) = self.zoom.measure(ZoomPanGeom {
@@ -121,7 +124,7 @@ impl Board {
             padding,
             min_scale: start.map_or(MIN_SCALE, |s| s.least),
             max_scale: MAX_SCALE,
-            grows: false,
+            grows,
             ..ZoomPanGeom::default()
         });
         // Rune holds the middle of the pane. When a list below it grows, the drawing must not move.

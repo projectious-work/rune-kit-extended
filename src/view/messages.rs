@@ -3,15 +3,25 @@
 //! `Locale` holds the conventions of the host's locale; more of them come with the features that
 //! use them.
 
+#[cfg(feature = "drawings")]
+mod drawing;
 #[cfg(feature = "node-editor")]
 mod graph;
 
 use rune_kit::{Kit, KitExt};
 
+#[cfg(feature = "algorithms")]
+mod algorithm;
+#[cfg(feature = "algorithms")]
+pub use algorithm::AlgorithmMessages;
 #[cfg(feature = "assistant")]
 mod assistant;
+#[cfg(feature = "bibliography")]
+mod bibliography;
 #[cfg(feature = "biology")]
 mod biology;
+#[cfg(feature = "bibliography")]
+pub use bibliography::BibliographyMessages;
 #[cfg(feature = "operations")]
 mod operations;
 #[cfg(any(feature = "assistant", feature = "biology", feature = "operations"))]
@@ -64,6 +74,10 @@ pub use canvas_look::CanvasLookMessages;
 mod canvas_records;
 #[cfg(feature = "canvas")]
 pub use canvas_records::CanvasRecordsMessages;
+#[cfg(feature = "chemistry")]
+mod chemistry;
+#[cfg(feature = "chemistry")]
+pub use chemistry::ChemistryMessages;
 #[cfg(feature = "maps")]
 mod map;
 #[cfg(feature = "maps")]
@@ -97,6 +111,8 @@ mod charts;
 
 #[cfg(feature = "charts-core")]
 pub use charts::ChartMessages;
+#[cfg(feature = "drawings")]
+pub use drawing::DrawingMessages;
 #[cfg(feature = "node-editor")]
 pub use graph::GraphMessages;
 
@@ -125,6 +141,8 @@ mod schedule;
 pub use schedule::ScheduleMessages;
 #[cfg(feature = "patterns")]
 mod board;
+#[cfg(feature = "patterns")]
+mod people;
 #[cfg(feature = "planning")]
 mod planning;
 #[cfg(feature = "planning")]
@@ -133,6 +151,8 @@ mod portfolio;
 mod texts;
 #[cfg(feature = "patterns")]
 pub use board::SwimlaneMessages;
+#[cfg(feature = "patterns")]
+pub use people::PeopleMessages;
 #[cfg(feature = "planning")]
 pub use planning::GanttDetailMessages;
 #[cfg(feature = "planning")]
