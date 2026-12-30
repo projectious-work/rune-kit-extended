@@ -8,9 +8,15 @@ use rune_kit::Kit;
 #[cfg(feature = "assistant")]
 use super::AssistantMessages;
 #[cfg(feature = "canvas")]
+use super::CanvasCreateMessages;
+#[cfg(feature = "canvas")]
+use super::CanvasLookMessages;
+#[cfg(feature = "canvas")]
 use super::CanvasMessages;
 #[cfg(feature = "canvas")]
 use super::CanvasRecordsMessages;
+#[cfg(feature = "canvas")]
+use super::CanvasSlidesMessages;
 #[cfg(feature = "charts-core")]
 use super::ChartMessages;
 #[cfg(feature = "export")]
@@ -72,7 +78,13 @@ mod board;
 #[cfg(feature = "canvas")]
 mod canvas;
 #[cfg(feature = "canvas")]
+mod canvas_create;
+#[cfg(feature = "canvas")]
+mod canvas_look;
+#[cfg(feature = "canvas")]
 mod canvas_records;
+#[cfg(feature = "canvas")]
+mod canvas_slides;
 #[cfg(feature = "charts-core")]
 mod charts;
 #[cfg(feature = "editors")]
@@ -147,6 +159,8 @@ pub fn german(kit: Kit) -> Kit {
         .with_ext(DateStyle::german());
     #[cfg(feature = "workbench")]
     let kit = kit.with_ext(WorkbenchMessages::german());
+    #[cfg(feature = "canvas")]
+    let kit = kit.with_ext(CanvasLookMessages::german());
     #[cfg(feature = "assistant")]
     let kit = kit.with_ext(AssistantMessages::german());
     #[cfg(feature = "patterns")]
@@ -154,9 +168,12 @@ pub fn german(kit: Kit) -> Kit {
         .with_ext(SwimlaneMessages::german())
         .with_ext(MobileMessages::german());
     #[cfg(feature = "canvas")]
-    let kit = kit.with_ext(CanvasMessages::german());
-    #[cfg(feature = "canvas")]
-    let kit = kit.with_ext(CanvasRecordsMessages::german());
+    let kit = kit
+        .with_ext(CanvasMessages::german())
+        .with_ext(CanvasRecordsMessages::german())
+        .with_ext(CanvasSlidesMessages::german())
+        .with_ext(CanvasCreateMessages::german())
+        .with_ext(crate::model::canvas::TemplateWords::german());
     #[cfg(feature = "charts-core")]
     let kit = kit.with_ext(ChartMessages::german());
     #[cfg(feature = "editors")]

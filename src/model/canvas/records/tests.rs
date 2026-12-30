@@ -263,7 +263,6 @@ fn cnv249_a_note_and_a_card_become_records() {
         text: "Call the bank\nabout the loan".into(),
         tags: vec![tag.clone()],
         author: Some("Ada".into()),
-        ..Note::default()
     };
     let taken = list.take_note(&note).unwrap();
     let record = list.record(&taken).unwrap();

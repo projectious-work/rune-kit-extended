@@ -8,6 +8,7 @@ use rune::{Drag, El, ScrollPos, col, el, row};
 use super::{ObjectLink, Setting};
 use crate::model::canvas::{Layout, Records};
 use crate::view::messages::{CanvasRecordsMessages, Locale, fill};
+use crate::view::render::clipped;
 use crate::view::tokens::Design;
 
 mod act;
@@ -48,8 +49,7 @@ pub(in crate::view) fn view<S: 'static>(
         decimal: kit.ext::<Locale>().decimal,
         sizes,
         size: setting.size,
-        // The canvas does not say yet what day it is.
-        today: None,
+        today: setting.today,
     };
     let grab = state.grab.as_ref();
     let list = grab
@@ -82,9 +82,9 @@ pub(in crate::view) fn view<S: 'static>(
         .radius(face.layout.shape.panel)
         .fill(face.ground())
         .border(face.layout.shape.line, kit.c.border_base)
-        .clip_rounded(face.layout.shape.panel)
         .child(panels.head(wide))
         .child(body);
+    let sheet = clipped(sheet, face.layout.shape.panel);
     let mut out = el().size(wide, high).child(sheet);
     if setting.live {
         let keys = wire.clone();

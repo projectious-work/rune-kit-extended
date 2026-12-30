@@ -305,7 +305,7 @@ impl<'a> Face<'a> {
         };
         out.cursor(Cursor::Grab).child(
             col()
-                .gap(self.sizes.small / 2.0)
+                .gap(self.layout.shape.line_strong)
                 .child(line())
                 .child(line()),
         )
@@ -607,14 +607,20 @@ impl<'a> Face<'a> {
         };
         let faint = self.kit.c.border_muted;
         let [wide, high] = plan.size;
+        // The ground of free days lies below all lines.
+        for item in &plan.items {
+            let [x, _, w, _] = item.area;
+            if let Part::Time(day) = item.part
+                && self.list.scale == TimeScale::Days
+                && weekday_of(day) > 4
+            {
+                put([x, plan.fixed[0], w, high - plan.fixed[0]], self.quiet());
+            }
+        }
         for item in &plan.items {
             let [x, y, w, h] = item.area;
             match &item.part {
-                Part::Time(day) => {
-                    let weekend = weekday_of(*day) > 4;
-                    if self.list.scale == TimeScale::Days && weekend {
-                        put([x, plan.fixed[0], w, high - plan.fixed[0]], self.quiet());
-                    }
+                Part::Time(_) => {
                     // The first one would stand beside the edge of the names.
                     if x > plan.fixed[1] {
                         put([x, plan.fixed[0], line, high - plan.fixed[0]], faint);

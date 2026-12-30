@@ -12,6 +12,8 @@
 mod arrows;
 #[cfg(feature = "canvas")]
 mod canvas;
+#[cfg(feature = "canvas")]
+mod canvas_stage;
 #[cfg(feature = "charts-core")]
 mod chart;
 #[cfg(feature = "scheduling")]
@@ -79,6 +81,8 @@ pub(crate) use arrows::{Arrow, arrows};
 pub(crate) use canvas::{
     CanvasRoll, Inks, Over, Placing, canvas_rolled, dotted, over, stroked, written_size,
 };
+#[cfg(feature = "canvas")]
+pub(crate) use canvas_stage::{Small, miniature, pointed_at, trail};
 #[cfg(any(feature = "charts-network", feature = "maps"))]
 pub(crate) use chart::measure_name;
 #[cfg(feature = "charts-core")]
@@ -127,7 +131,12 @@ pub(crate) use words::text_width;
 pub(crate) use zoom::zoomed;
 
 /// The element, which draws nothing of its children outside itself, with corners of `radius`.
-#[cfg(any(feature = "charts-core", feature = "planning", feature = "print"))]
+#[cfg(any(
+    feature = "canvas",
+    feature = "charts-core",
+    feature = "planning",
+    feature = "print"
+))]
 pub(crate) fn clipped(element: rune::El, radius: f32) -> rune::El {
     element.clip_rounded(radius)
 }

@@ -5,6 +5,7 @@
     feature = "special-inputs",
     feature = "workbench",
     feature = "assistant",
+    feature = "canvas",
     feature = "charts-special",
     feature = "data-grid",
     feature = "editors",
@@ -25,11 +26,12 @@ use std::collections::{BTreeMap, BTreeSet};
 use rune::{Cx, El, Env, Label, Runtime};
 use rune_kit_extended::rune_kit::Kit;
 use rune_kit_extended::view::messages::{
-    AssistantMessages, ChartMessages, CommentMessages, DateStyle, EditorMessages, ExportMessages,
-    FileManagerMessages, GanttDetailMessages, GraphMessages, GridTexts, InputMessages, Locale,
-    MapMessages, Messages, MobileMessages, NoticeMessages, OperationsMessages, PortfolioMessages,
-    PrintMessages, ScheduleMessages, SpecialMessages, SwimlaneMessages, TourMessages,
-    ViewerMessages, WorkbenchMessages, german, german_label,
+    AssistantMessages, CanvasCreateMessages, CanvasLookMessages, CanvasMessages,
+    CanvasRecordsMessages, CanvasSlidesMessages, ChartMessages, CommentMessages, DateStyle,
+    EditorMessages, ExportMessages, FileManagerMessages, GanttDetailMessages, GraphMessages,
+    GridTexts, InputMessages, Locale, MapMessages, Messages, MobileMessages, NoticeMessages,
+    OperationsMessages, PortfolioMessages, PrintMessages, ScheduleMessages, SpecialMessages,
+    SwimlaneMessages, TourMessages, ViewerMessages, WorkbenchMessages, german, german_label,
 };
 use rune_kit_extended::view::stories::{Story, stories};
 use serde_json::Value;
@@ -80,6 +82,11 @@ fn tables() -> Vec<Table> {
         InputMessages
         WorkbenchMessages
         AssistantMessages
+        CanvasMessages
+        CanvasRecordsMessages
+        CanvasCreateMessages
+        CanvasLookMessages
+        CanvasSlidesMessages
         SwimlaneMessages
         MobileMessages
         ChartMessages
@@ -309,16 +316,22 @@ fn ger010_each_component_shows_the_german_texts() {
         ("charts.sparkline.line", &["Line", "Area", "Bars"]),
         ("charts.special.gauge", &["Low", "Use of the hall"]),
         ("charts.special.violin", &["Cycle time"]),
-        ("editor.blocks.document", &["Part"]),
+        ("editor.blocks.document", &["Part", "Number"]),
         ("graph.editor.nodes", &["Rows", "Open orders"]),
         ("graph.topology.states", &["Search"]),
         ("patterns.command-palette.list", &["Save"]),
-        ("patterns.property-inspector.mixed", &["Name", "Size"]),
-        ("workbench.docking.tabs", &["Files", "Log", "Preview"]),
+        (
+            "patterns.property-inspector.mixed",
+            &["Name", "Size", "Width"],
+        ),
+        (
+            "workbench.docking.tabs",
+            &["Files", "Log", "Preview", "No errors"],
+        ),
         (
             "workbench.ribbon.groups",
             &[
-                "Commands", "Pages", "Start", "Size", "Copy", "Preview", "Show",
+                "Lock", "Commands", "Pages", "Start", "Size", "Copy", "Preview", "Show",
             ],
         ),
         ("charts.calendar.days", &["Orders per day"]),
@@ -345,6 +358,7 @@ fn ger010_each_component_shows_the_german_texts() {
         ("patterns.kanban.board", &["Export as CSV"]),
         ("patterns.motion.unfold", &["Show the order"]),
         ("patterns.state-panel.empty", &["Add a row"]),
+        ("patterns.version-history.record", &["Date"]),
     ];
     let mut left = BTreeSet::new();
     // The specimens show the names of the tokens.

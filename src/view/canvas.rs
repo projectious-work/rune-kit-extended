@@ -6,15 +6,19 @@
 mod bar;
 mod camera;
 mod command;
+mod create_panel;
 #[cfg(feature = "export")]
 mod export;
 mod frame;
 mod gesture;
 mod grip;
+mod look_panel;
 mod menu;
 mod object;
+mod overview;
 mod paint;
 mod several;
+mod slides;
 mod state;
 #[cfg(feature = "stories")]
 mod story;
@@ -25,6 +29,10 @@ mod view;
 mod writing;
 
 pub use command::{CanvasCommand, Reorder};
+pub use create_panel::{CreateItem, CreateKind, CreatePanel, CreateState};
+pub use look_panel::{LOOK_PANEL_WIDTH, LookPanel, LookPanelState};
+pub use overview::{ContentsList, OverviewMap, OverviewState, say_stop};
+pub use slides::{DrawPart, Presentation, SlideList, SlidesEvent, SlidesState};
 pub use state::{CanvasState, CanvasStyle};
 #[cfg(feature = "stories")]
 pub(in crate::view) use story::story_canvas;
