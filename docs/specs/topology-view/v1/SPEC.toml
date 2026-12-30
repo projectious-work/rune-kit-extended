@@ -26,7 +26,7 @@ costs = false
 kind = "screen"
 title = "The systems of a shop while its database fails"
 caption = "The view starts at the system with the worst state; below stand all problems."
-alt = "Boxes for groups of systems, with the systems as cards in them. Orders has a red edge and the words Failed and Disk is full. A red line with a sign leads to it. Below stand five problems as a list."
+alt = "Boxes for groups of systems. Two groups are closed and give the number of their systems; in the open group Data the systems stand as cards. Orders has a red edge and the words Failed and Disk is full. A red line with a sign leads to it. Below stand five problems as a list."
 file = "design/page.png"
 
 [[view]]

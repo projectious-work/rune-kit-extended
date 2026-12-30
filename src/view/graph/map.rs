@@ -7,7 +7,7 @@ use rune_kit::{Button, ButtonVariant, Kit, TextInput};
 
 use super::board::{self, Board, Reach, Tap};
 use super::dots::{self, Dots};
-use super::listing::{PAGE, pages, quiet};
+use super::listing::{PAGE, columns, pages, quiet};
 use super::pane;
 use crate::model::base::{Id, Loadable};
 use crate::model::graph::Network;
@@ -507,6 +507,7 @@ fn list<S: 'static>(state: &NetworkMapState, hands: &Hands<S>, kit: &Kit) -> El 
         None => state.summary(words),
     };
     let first = state.page * PAGE;
+    let room = pane::viewport(&format!("{}/pane", state.key), kit)[0];
     let selected = state.selected.filter(|_| !state.searches());
     let entries = nodes.iter().skip(first).take(PAGE).map(|&at| {
         let name = state.name(at, words);
@@ -517,13 +518,33 @@ fn list<S: 'static>(state: &NetworkMapState, hands: &Hands<S>, kit: &Kit) -> El 
             _ => name,
         };
         let here = state.selected == Some(at);
-        Button::new(name)
+        let node = &state.network.nodes()[at];
+        // The group stands in a column of its own; read aloud, it follows the name.
+        let shown = match selected.map(|own| state.network.directions(own, at)) {
+            Some(_) => name.clone(),
+            None => node.name().to_owned(),
+        };
+        let group = selected.is_none().then(|| node.group_name()).flatten();
+        let group = group.map(|group| quiet(group.to_owned(), kit));
+        let gap = layout.space.group;
+        Button::new(name.clone())
+            .label_with(move |font, color| {
+                let name = text(shown).font(font).color(color);
+                row()
+                    .grow(1.0)
+                    .min_w(0.0)
+                    .items_center()
+                    .gap(gap)
+                    .child(name.truncate().min_w(0.0).grow(1.0))
+                    .children(group)
+            })
             .variant(ButtonVariant::Ghost)
             .pressed(here)
             .press_on_return(true)
             .on_press(hands.press(at))
             .build(kit)
             .key(format!("{}/entry/{at}", state.key))
+            .label(name)
     });
     let entries: Vec<El> = entries.collect();
     let list = col()
@@ -539,12 +560,7 @@ fn list<S: 'static>(state: &NetworkMapState, hands: &Hands<S>, kit: &Kit) -> El 
                 .font(caption(kit))
                 .color(kit.c.text_base),
         )
-        .child(
-            row()
-                .flex_wrap()
-                .gap(layout.space.related)
-                .children(entries),
-        );
+        .child(columns(entries, 3.9, room, kit));
     let turn = |page| hands.change(move |state, _| state.page = page);
     list.children(pages(&state.key, state.page, nodes.len(), turn, kit))
 }

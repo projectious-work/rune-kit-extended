@@ -223,12 +223,15 @@ fn trd_024_all_can_be_closed_and_opened_and_a_new_tree_keeps_what_was_closed() {
     settle(&mut rt);
     assert_eq!(cards(&rt), 4);
     click(&mut rt, "org/unfold");
+    // Only what is in the pane is built.
+    click(&mut rt, "org/fit");
     assert_eq!(cards(&rt), 17);
 }
 
 #[test]
 fn trd_025_presses_select_and_open_and_a_drag_only_moves() {
     let mut rt = start();
+    click(&mut rt, "org/fit");
     let ben = middle(&rt, "org/node/ben");
     tap(&mut rt, ben, 2);
     let ben_id = Id::new("ben");

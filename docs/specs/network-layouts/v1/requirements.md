@@ -39,8 +39,8 @@ prevails for them.
 ## Quality
 
 - **Performance efficiency (capacity):** a network of 10,000 nodes builds fewer than 1,000 elements (`NWL-025`).
-- **Performance efficiency (time behaviour):** with 10,000 nodes linked to one that is far larger, no step of
-  the arrangement by forces takes 5 seconds in an unoptimized test build (`NWL-015`).
+- **Performance efficiency (time behaviour):** with 10,000 nodes linked to one that is far larger, a step of
+  the arrangement by forces compares fewer than 1,000,000 of the 50,000,000 pairs of nodes (`NWL-015`).
 - **Interaction capability (accessibility):** 0 nodes are reachable by pointer only (`NWL-021`, `NWL-023`).
 
 - **NWL-025** The view SHALL draw nodes and links without an element for each, and SHALL show names only where there

@@ -85,6 +85,53 @@ fn every_page_is_drawn_light_dark_and_narrow() {
     }
 }
 
+/// Cards open at a size that can be read, on a desk and on a phone.
+#[test]
+fn every_drawing_of_cards_opens_large_enough_to_read() {
+    for (size, least) in [(WIDE, 85), (NARROW, 100)] {
+        for (id, key) in [
+            ("tree-diagram", "tree/scale"),
+            ("topology", "topology/scale"),
+            ("node-editor", "editor/scale"),
+        ] {
+            let rt = open(id, false, size);
+            let shown = said(&rt, key);
+            let percent: u32 = shown.trim_end_matches('%').trim().parse().unwrap();
+            assert!(percent >= least, "{id}: {shown}");
+        }
+    }
+}
+
+/// Where a drawing begins that does not fit: a tree at its top, a graph of nodes at its upper left
+/// corner, and the title of a group that is cut at the left moves into view.
+#[test]
+fn drawings_begin_where_their_requirements_say() {
+    let rect = |rt: &Runtime<Gallery>, key: &str| rt.presented(key).unwrap().0;
+    let within = |inner: [f32; 4], pane: [f32; 4]| {
+        let low = inner[0] >= pane[0] && inner[1] >= pane[1];
+        let right = inner[0] + inner[2] <= pane[0] + pane[2];
+        low && right && inner[1] + inner[3] <= pane[1] + pane[3]
+    };
+    for size in [WIDE, NARROW] {
+        let rt = open("tree-diagram", false, size);
+        let (top, pane) = (rect(&rt, "tree/node/ada"), rect(&rt, "tree/pane"));
+        assert!(within(top, pane), "{top:?} in {pane:?}");
+
+        let rt = open("node-editor", false, size);
+        let first = rect(&rt, "editor/pane:node:orders");
+        let pane = rect(&rt, "editor/pane");
+        assert!(within(first, pane), "{first:?} in {pane:?}");
+        assert!(first[0] - pane[0] < 48.0, "{first:?} in {pane:?}");
+
+        let rt = open("topology", false, size);
+        let (group, pane) = (rect(&rt, "topology/node/eu"), rect(&rt, "topology/pane"));
+        assert!(group[0] < pane[0], "the group is not cut: {group:?}");
+        let button = rect(&rt, "topology/fold/eu");
+        assert!(within(button, pane), "{button:?} in {pane:?}");
+        assert!(button[0] - pane[0] < 48.0, "{button:?} in {pane:?}");
+    }
+}
+
 #[test]
 fn a_network_takes_another_size_and_arrangement() {
     let mut rt = open("networks", false, WIDE);

@@ -28,6 +28,7 @@ prevails for them.
 - **TRD-022** The arrow keys SHALL follow the direction of the drawing, to the right or down.
 - **TRD-025** WHEN the user presses a card, the view SHALL select it and report that. A double press SHALL report that
   it is opened. Dragging SHALL only move the picture.
+- **TRD-031** The first look at a large hierarchy SHALL begin at its top, in a size that `NED-029` allows.
 - **TRD-027** WHERE the application draws the cards itself, their names for assistive technology SHALL stay.
 - **TRD-028** The view SHALL show loading, empty and failed data as `NWL-027` says.
 

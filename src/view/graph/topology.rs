@@ -7,7 +7,7 @@ use rune::{El, Key, KeyEvent, LiveRegion, Tx, TxHandler, col, icon, row, text};
 use rune_kit::{Button, ButtonVariant, Kit, glyphs};
 
 use super::board::{self, Board, Reach, Start, Tap};
-use super::listing::{PAGE, pages};
+use super::listing::{PAGE, columns, pages};
 use super::pane;
 use super::systems::{self, Systems, sign, word};
 use crate::model::base::{Id, Loadable};
@@ -367,15 +367,16 @@ impl TopologyState {
         let first = boxes.boxes().first().map_or([0.0; 4], |(_, place)| *place);
         let aim = self.aim.and_then(|pick| self.room_of(pick));
         let aim = aim.or_else(|| self.worst_place(boxes));
+        let least = board::least(viewport, kit);
+        let padding = measures(kit).space.section;
+        // The first look begins at the left where what matters shows from there too.
+        let room = (viewport[0] - 2.0 * padding) / least;
         let toward = match aim {
+            Some([x, y, w, h]) if x + w <= room => [0.0, y + h / 2.0],
             Some([x, y, w, h]) => [x + w / 2.0, y + h / 2.0],
             None => [0.0, first[1] + first[3] / 2.0],
         };
-        let start = Start {
-            least: board::least(viewport, kit),
-            toward,
-        };
-        let padding = measures(kit).space.section;
+        let start = Start { least, toward };
         self.board
             .measure(boxes.size(), viewport, padding, Some(start));
     }
@@ -970,6 +971,7 @@ fn list<S: 'static>(state: &TopologyState, hands: &Hands<S>, kit: &Kit) -> El {
     let entries: Vec<El> = entries.collect();
     let turn = |page| hands.change(move |state| state.page = page);
     let line = |words: String| text(words).font(caption(kit)).color(kit.c.text_base);
+    let room = pane::viewport(&format!("{}/pane", state.key), kit)[0];
     col()
         .key(format!("{}/list", state.key))
         .role("group")
@@ -982,12 +984,7 @@ fn list<S: 'static>(state: &TopologyState, hands: &Hands<S>, kit: &Kit) -> El {
                 .role("status"),
         )
         .children((!title.is_empty()).then(|| line(title)))
-        .child(
-            row()
-                .flex_wrap()
-                .gap(layout.space.related)
-                .children(entries),
-        )
+        .child(columns(entries, 7.0, room, kit))
         .children(pages(&state.key, state.page, listed.len(), turn, kit))
 }
 
