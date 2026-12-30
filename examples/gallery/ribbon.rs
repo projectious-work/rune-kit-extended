@@ -317,8 +317,8 @@ pub fn page(state: &Gallery, k: &Kit) -> El {
         .min_h(0.0)
         .radius(k.radius.xl)
         .fill(k.c.bg_base)
-        .border(1.0, k.c.border_muted)
-        .padding(1.0)
+        .border(k.ext::<Design>().shape.line, k.c.border_muted)
+        .padding(k.ext::<Design>().shape.line)
         .clip_rounded(k.radius.xl)
         .child(ribbon)
         .child(
