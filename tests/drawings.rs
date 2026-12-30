@@ -202,6 +202,38 @@ fn che043_a_drawing_shows_the_same_as_the_pixels() {
     }
 }
 
+/// Formulas are curves in the drawing (`MTH-040`).
+#[cfg(feature = "math")]
+#[test]
+fn mth040_formulas_are_curves_and_look_the_same() {
+    use rune_kit_extended::model::math::{Formula, MathStyle};
+    use rune_kit_extended::view::math::{MathView, math_line};
+    fn formulas(app: &App) -> El {
+        let color = app.kit.c.text_strong;
+        let style = TextStyle::new(15.0, 400.0);
+        let tex = r"\sqrt[3]{\frac{-b \pm \textcolor{red}{x}}{\begin{pmatrix} 1 \\ 2 \\ 3 \end{pmatrix}}}";
+        let formula = Formula::parse(tex, MathStyle::Display).unwrap();
+        col()
+            .w_full()
+            .h_full()
+            .padding(16.0)
+            .gap(12.0)
+            .child(MathView::new(&formula).build("formula", &app.kit))
+            .child(math_line(
+                r"So $e^{i\pi} = -1$ holds.",
+                style,
+                color,
+                &app.kit,
+            ))
+    }
+    let (picture, drawing) = made(Kit::neutral(false), formulas, [320.0, 240.0]);
+    write("formulas", &picture, &drawing);
+    let (most, at) = difference(&picture, &drawing, 0);
+    assert!(most <= 24, "{most} of 255 at {at:?}");
+    let svg = String::from_utf8(drawing.svg("formulas")).unwrap();
+    assert!(svg.contains('Q') && !svg.contains("<image"));
+}
+
 struct Page {
     kit: Kit,
     chart: ChartState,
