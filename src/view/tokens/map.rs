@@ -13,7 +13,8 @@ const LAND: f32 = 1.25;
 /// Tokens of the feature `maps`. The two sides of a diverging scale come from `ChartTokens`.
 #[derive(Clone, Debug, PartialEq)]
 pub struct MapTokens {
-    /// Sea and everything that is no region.
+    /// Sea and everything that is no region. It has to cover: its parts overlap, which would show in a
+    /// color that lets the page through.
     pub sea: Color,
     /// Region without a value.
     pub land: Color,

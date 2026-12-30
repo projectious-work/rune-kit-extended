@@ -11,6 +11,8 @@ use crate::view::tokens::{ChartTokens, MapTokens, measures};
 
 /// The shortest piece of a line that is drawn, in points.
 const PIECE: f32 = 0.8;
+/// How far a row of the sea reaches into the next one, in points.
+const OVERLAP: f32 = 1.0;
 /// How much of its color the first class beside the middle has: it has to stand out from land.
 const WEAKEST: f64 = 0.35;
 
@@ -164,6 +166,14 @@ fn sea(state: &MapState, edge: &[[f32; 2]], look: &Look, out: &mut Vec<MapMark>)
         let ((&a, &b), (&d, &c)) = (pair[0], pair[1]);
         let ([left_a, y_a], [right_b, _]) = if a[0] < b[0] { (a, b) } else { (b, a) };
         let ([left_d, y_d], [right_c, _]) = if d[0] < c[0] { (d, c) } else { (c, d) };
+        // Each row reaches into the next one towards the equator, where the earth is wider. Without
+        // it whatever smooths edges, as a reader of SVG, shows a thin line between two rows.
+        let into = OVERLAP.copysign(y_a - y_d);
+        let (y_a, y_d) = if right_b - left_a > right_c - left_d {
+            (y_a + into, y_d)
+        } else {
+            (y_a, y_d - into)
+        };
         let (top, bottom) = (y_a.min(y_d).max(0.0), y_a.max(y_d).min(height));
         if bottom <= top {
             continue;
@@ -328,4 +338,34 @@ pub(super) fn drawings(state: &MapState, look: &Look, hovered: Option<Target>) -
         map_drawing(key("ground"), &version, place, || ground(state, look)),
         map_drawing(key("marks"), over, place, marks),
     ]
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::model::map::{MapShapes, MapSpec};
+
+    #[test]
+    fn map042_the_rows_of_the_sea_overlap_and_stay_on_the_earth() {
+        let mut state = MapState::new("map", MapSpec::new("World", MapShapes::world())).unwrap();
+        state.frame.resize([900.0, 640.0]);
+        let look = Look::of(&state, &Kit::neutral(false));
+        let edge = state.layout.edge.clone().unwrap();
+        let mut marks = Vec::new();
+        sea(&state, &edge, &look, &mut marks);
+        let mut rows: Vec<[f32; 2]> = Vec::new();
+        for mark in &marks {
+            if let MapMark::Box([_, top, _, high], _) = mark {
+                rows.push([*top, top + high]);
+            }
+        }
+        rows.sort_by(|a, b| a[0].total_cmp(&b[0]));
+        assert!(rows.len() > 20);
+        for pair in rows.windows(2) {
+            assert!(pair[0][1] - pair[1][0] > 0.9, "{pair:?}");
+        }
+        let ends = edge.iter().map(|&at| state.frame.to_view(at)[1]);
+        let (top, low) = ends.fold((f32::MAX, f32::MIN), |(a, b), y| (a.min(y), b.max(y)));
+        assert!(rows[0][0] >= top - 0.01 && rows.iter().all(|r| r[1] <= low + 0.01));
+    }
 }
