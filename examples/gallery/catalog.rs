@@ -5,7 +5,7 @@ use rune_kit_extended::rune_kit::{Callout, Kit};
 
 use super::pages::Page;
 use super::{
-    Gallery, access, approval, charts, compare, delivery, diagrams, entries, export, inputs,
+    Gallery, access, approval, charts, chess, compare, delivery, diagrams, entries, export, inputs,
     inspector, live_demo, maps, motion, overview, patterns, shares, special, statistics, trends,
     versions, video_view, viewers,
 };
@@ -138,6 +138,11 @@ const MAPS: &[Example] = &[
     example("europe", "Places and connections", maps::chart::<1>),
     example("districts", "Own regions", maps::chart::<2>),
 ];
+const CHESS: &[Example] = &[
+    example("game", "A game with comments", chess::game),
+    example("board", "Play on", chess::board),
+    example("diagrams", "Diagrams", chess::diagrams),
+];
 const COMPARE: &[Example] = &[
     example("stacked", "Stacked bars", compare::stacked),
     example("ranking", "Horizontal bars", compare::chart::<1>),
@@ -232,6 +237,7 @@ pub fn examples(page: Page) -> &'static [Example] {
         Page::Functions => FUNCTIONS,
         Page::Directions => DIRECTIONS,
         Page::Maps => MAPS,
+        Page::Chess => CHESS,
         Page::Compare => COMPARE,
         Page::Trends => TRENDS,
         Page::Diagrams => DIAGRAMS,

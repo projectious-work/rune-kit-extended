@@ -56,6 +56,9 @@ title = "Charts"
 id = "planning"
 title = "Planning"
 [[group]]
+id = "notation"
+title = "Notation"
+[[group]]
 id = "internals"
 title = "Under the hood"
 
@@ -416,6 +419,11 @@ title = "Portfolio"
 group = "planning"
 shows = ["F-41"]
 [[page]]
+id = "chess"
+title = "Chess"
+group = "notation"
+shows = ["F-132"]
+[[page]]
 id = "overview"
 title = "Build and computer"
 group = "internals"
@@ -654,6 +662,9 @@ sentence = "Rooms and people booked by the hour; a time that is taken is refused
 [[adds]]
 page = "portfolio"
 sentence = "Compares projects, their scenarios and the resources that they share."
+[[adds]]
+page = "chess"
+sentence = "Diagrams and moves as LaTeX sets them, and a board that knows the rules, reads and writes PGN and FEN."
 
 # --- Pages of Rune's standard components, below the part "Rune" and in this order (GAL-067). They are the standard pages of
 # the kitchen sink of rune-theme-projectious. The examples are identities of Rune's own gallery at the pinned revision; those
@@ -1154,6 +1165,24 @@ id = "districts"
 title = "Own regions"
 shows = "five districts of a made-up town, read from a GeoJSON text"
 does = "as the world"
+[[sample]]
+page = "chess"
+id = "game"
+title = "A game with comments"
+shows = "a game of 1858 with comments of this project, two side lines, arrows and colored squares"
+does = "go through the moves by press, buttons and keys, turn the board, copy position and game, export; the page says what was reported"
+[[sample]]
+page = "chess"
+id = "board"
+title = "Play on"
+shows = "the start of a game"
+does = "move the pieces of both sides, go back and play side lines, make one the game, remove, undo"
+[[sample]]
+page = "chess"
+id = "diagrams"
+title = "Diagrams"
+shows = "a position with marks, a problem as in a printed book, a position seen by Black, and a corner of the board"
+does = "nothing; diagrams are for reading"
 [[sample]]
 page = "export"
 id = "export-chart"

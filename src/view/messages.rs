@@ -19,6 +19,10 @@ mod set;
 pub use assistant::AssistantMessages;
 #[cfg(feature = "operations")]
 pub use operations::OperationsMessages;
+#[cfg(feature = "chess")]
+mod chess;
+#[cfg(feature = "chess")]
+pub use chess::ChessMessages;
 #[cfg(feature = "maps")]
 mod map;
 #[cfg(feature = "maps")]

@@ -9,6 +9,7 @@
     feature = "data-grid",
     feature = "editors",
     feature = "exchange",
+    feature = "chess",
     feature = "maps",
     feature = "mobile",
     feature = "node-editor",
@@ -25,11 +26,11 @@ use std::collections::{BTreeMap, BTreeSet};
 use rune::{Cx, El, Env, Label, Runtime};
 use rune_kit_extended::rune_kit::Kit;
 use rune_kit_extended::view::messages::{
-    AssistantMessages, ChartMessages, CommentMessages, DateStyle, EditorMessages, ExportMessages,
-    FileManagerMessages, GanttDetailMessages, GraphMessages, GridTexts, InputMessages, Locale,
-    MapMessages, Messages, MobileMessages, NoticeMessages, OperationsMessages, PortfolioMessages,
-    PrintMessages, ScheduleMessages, SpecialMessages, SwimlaneMessages, TourMessages,
-    ViewerMessages, WorkbenchMessages, german, german_label,
+    AssistantMessages, ChartMessages, ChessMessages, CommentMessages, DateStyle, EditorMessages,
+    ExportMessages, FileManagerMessages, GanttDetailMessages, GraphMessages, GridTexts,
+    InputMessages, Locale, MapMessages, Messages, MobileMessages, NoticeMessages,
+    OperationsMessages, PortfolioMessages, PrintMessages, ScheduleMessages, SpecialMessages,
+    SwimlaneMessages, TourMessages, ViewerMessages, WorkbenchMessages, german, german_label,
 };
 use rune_kit_extended::view::stories::{Story, stories};
 use serde_json::Value;
@@ -83,6 +84,7 @@ fn tables() -> Vec<Table> {
         SwimlaneMessages
         MobileMessages
         ChartMessages
+        ChessMessages
         EditorMessages
         CommentMessages
         ExportMessages

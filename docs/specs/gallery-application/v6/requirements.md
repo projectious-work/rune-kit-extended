@@ -220,6 +220,8 @@ Mac** is the reference desktop (`RKA-048`).
 - **GAL-025** `scripts/build-macos.sh web` SHALL listen only on the loopback address.
 - **GAL-026** Apart from what the user types or pastes and the names of files that the user drops or chooses, the gallery SHALL show synthetic data only, and SHALL send no
   request except, in the browser, for its own files. The clip SHALL be made from the gallery's own pictures.
+- **GAL-110** The page `chess` MAY show moves and names of players from before 1900 beside synthetic data. The comments SHALL be written for
+  the gallery.
 - **GAL-041** The gallery SHALL write no user name, host name, serial number, network address or path into a
   recording, and SHALL apply `recording.redaction`. The text of `--host` is written as given; its usage text
   SHALL say so. A recording SHALL leave the device only when a person passes it on.

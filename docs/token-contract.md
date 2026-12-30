@@ -190,6 +190,22 @@ Feature `maps`.
 | `link` | Line of a connection | `Color` | — | fourth color of `ChartTokens::series` | light and dark; needs 3:1 | the neutral derivation applies |
 | `link_width` | Width of the line with the largest value | `f32` | points | `6.0` | light and dark alike | the neutral derivation applies |
 
+## ChessTokens
+
+Feature `chess`.
+
+| Field | Purpose | Type | Unit | Neutral derivation | Appearances and states | When omitted |
+|---|---|---|---|---|---|---|
+| `light` | Light square | `Color` | — | white with 14 percent of `c.info.icon` | bright in light and dark; `ink` on it needs 4.5:1 | the neutral derivation applies |
+| `dark` | Dark square | `Color` | — | white with 62 to 34 percent of `c.info.icon`, the most that leaves `ink` 4.5:1 | bright in light and dark; `ink` on it needs 4.5:1 | the neutral derivation applies |
+| `print` | Ground of a printed board, and the lines that fill its dark squares | `[Color; 2]` | — | `paper`, and `paper` with 60 percent of `ink` | light and dark alike | the neutral derivation applies |
+| `paper` | White pieces, and the lines in black ones | `Color` | — | white | light and dark alike | the neutral derivation applies |
+| `ink` | Black pieces, outlines, and the edge of a printed board | `Color` | — | `c.black`, opaque | light and dark alike | the neutral derivation applies |
+| `last` | Squares of the last move | `Color` | — | `c.warning.icon` with 45 percent | light and dark; none needed: the moves say it, too | the neutral derivation applies |
+| `chosen` | Chosen piece and the squares that it can go to | `Color` | — | `c.success.icon` | light and dark; frame, dot and ring tell it by form | the neutral derivation applies |
+| `check` | Frame around a king that is attacked | `Color` | — | `c.danger.icon` | light and dark; the line below the board says it, too | the neutral derivation applies |
+| `marks` | Green, red, yellow and blue marks of the author | `[Color; 4]` | — | `c.success.icon`, `c.danger.icon`, `c.warning.icon`, `c.info.icon` | light and dark | the neutral derivation applies |
+
 ## Design
 
 The layer itself.

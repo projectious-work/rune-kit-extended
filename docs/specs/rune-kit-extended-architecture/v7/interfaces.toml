@@ -234,12 +234,17 @@ depends_on = ["model.embed", "view.document", "view.charts", "view.planning", "v
 id = "view.stories"
 provides = ["story catalogue of the enabled features (shape Story)"]
 depends_on = ["model.base", "view.tokens", "view.messages"]
-optional_depends_on = ["view.patterns", "view.workbench", "view.grid", "view.charts", "view.planning", "view.document", "view.graph", "view.embed", "view.export", "view.mobile", "view.map", "view.schedule", "view.editor", "view.comments", "view.files", "view.viewers", "view.notices", "view.assistant", "view.operations", "view.print"]
+optional_depends_on = ["view.patterns", "view.workbench", "view.grid", "view.charts", "view.planning", "view.document", "view.graph", "view.embed", "view.export", "view.mobile", "view.map", "view.schedule", "view.editor", "view.comments", "view.files", "view.viewers", "view.notices", "view.assistant", "view.operations", "view.print", "view.chess"]
 
 [[module]]
 id = "model.graph"
 provides = ["layouts of networks and trees", "GraphModel and its changes", "system topology"]
 depends_on = ["model.base", "model.plot"]
+
+[[module]]
+id = "model.chess"
+provides = ["positions and the rules of chess", "games with side lines", "readers and writers of FEN and PGN"]
+depends_on = []
 
 [[module]]
 id = "model.map"
@@ -313,6 +318,12 @@ depends_on = ["model.base", "model.viewers", "model.time", "model.plot", "view.t
 id = "view.notices"
 provides = ["notification center", "activity history", "guided tours"]
 depends_on = ["model.base", "model.time", "view.tokens", "view.messages", "view.patterns"]
+
+[[module]]
+id = "view.chess"
+provides = ["chess diagrams", "a board to play on", "the moves of a game"]
+depends_on = ["model.base", "model.chess", "view.tokens", "view.messages", "view.render", "view.patterns"]
+optional_depends_on = ["model.export", "model.time", "view.export"]
 
 [[module]]
 id = "view.assistant"
@@ -446,6 +457,12 @@ enables = ["charts-core"]
 modules = ["model.map", "view.map"]
 rune_kit_features = []
 dependencies = ["serde_json"]
+
+[[feature]]
+name = "chess"
+enables = ["patterns"]
+modules = ["model.chess", "view.chess", "view.render"]
+rune_kit_features = []
 
 [[feature]]
 name = "scheduling"

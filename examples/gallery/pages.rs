@@ -107,6 +107,8 @@ pub enum Page {
     Bookings,
     /// Several projects, their scenarios and the people that they share.
     Portfolio,
+    /// Chess diagrams and games.
+    Chess,
     /// Panels in tabs that the user arranges.
     Docking,
     Ribbon,
@@ -257,7 +259,7 @@ pub struct Group {
 }
 
 /// The groups of the part `rune-kit-extended`; the start page stands above them.
-const GROUPS: [Group; 8] = [
+const GROUPS: [Group; 9] = [
     Group {
         id: "workbenches",
         title: "Workbenches",
@@ -375,6 +377,11 @@ const GROUPS: [Group; 8] = [
             Page::Portfolio,
         ],
     },
+    Group {
+        id: "notation",
+        title: "Notation",
+        pages: &[Page::Chess],
+    },
 ];
 
 /// The group below no part.
@@ -441,6 +448,7 @@ impl Page {
             Page::Appointments => about("appointments", "Appointments", &glyphs::CALENDAR, "Meetings by the hour, day by day or as a list, with those that repeat."),
             Page::Bookings => about("bookings", "Bookings", &signs::DOOR, "Who and which room is taken when, without two bookings at once."),
             Page::Portfolio => about("portfolio", "Portfolio", &signs::CASE, "Three projects on one time axis, their scenarios side by side and the people that they share."),
+            Page::Chess => about("chess", "Chess", &signs::PAWN, "A game to read move by move, a board to play on, and diagrams as books print them."),
             Page::Pivot => about("pivot", "Pivot table", &signs::PIVOT, "5,000 orders totalled by the fields that you put on rows and columns."),
             Page::Phones => about("phone-layouts", "Phone layouts", &super::phones::PHONE, "An application, a table, a dashboard and a toolbar as wide as a phone."),
             Page::TaskList => about("task-list", "Task list", &signs::TASKS, "Tasks below their phases, with saved views and actions on many tasks."),
@@ -572,6 +580,7 @@ impl Page {
             Page::Appointments => "Appointments by the hour in a day or a week, a month, a year and an agenda, in any time zone, with rules for those that repeat.",
             Page::Bookings => "Rooms and people booked by the hour; a time that is taken is refused.",
             Page::Portfolio => "Compares projects, their scenarios and the resources that they share.",
+            Page::Chess => "Diagrams and moves as LaTeX sets them, and a board that knows the rules, reads and writes PGN and FEN.",
             Page::JsonTree => "A tree of JSON that keeps every number as it was written and draws only the rows in view.",
             Page::Images => "A carousel that takes touch and keys, and a line between two pictures.",
             Page::ImageEditing => "Turning, cutting and marking a picture; what is covered is gone in the new one.",

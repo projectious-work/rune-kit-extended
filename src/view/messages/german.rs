@@ -9,6 +9,8 @@ use rune_kit::Kit;
 use super::AssistantMessages;
 #[cfg(feature = "charts-core")]
 use super::ChartMessages;
+#[cfg(feature = "chess")]
+use super::ChessMessages;
 #[cfg(feature = "export")]
 use super::ExportMessages;
 #[cfg(feature = "node-editor")]
@@ -67,6 +69,8 @@ mod assistant;
 mod board;
 #[cfg(feature = "charts-core")]
 mod charts;
+#[cfg(feature = "chess")]
+mod chess;
 #[cfg(feature = "editors")]
 mod comments;
 #[cfg(feature = "editors")]
@@ -147,6 +151,8 @@ pub fn german(kit: Kit) -> Kit {
         .with_ext(MobileMessages::german());
     #[cfg(feature = "charts-core")]
     let kit = kit.with_ext(ChartMessages::german());
+    #[cfg(feature = "chess")]
+    let kit = kit.with_ext(ChessMessages::german());
     #[cfg(feature = "editors")]
     let kit = kit
         .with_ext(CommentMessages::german())
