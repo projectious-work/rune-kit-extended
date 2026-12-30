@@ -9,7 +9,7 @@ use super::{
 };
 use crate::model::base::{Id, ModelError};
 use crate::model::drawing::tests::{measure, number};
-use crate::model::drawing::{Mark, Picture, Sketch, Spacing};
+use crate::model::drawing::{Dash, Mark, Picture, Sketch, Spacing};
 use crate::model::graph::Direction;
 
 const ALL: [Cardinality; 4] = [
@@ -353,4 +353,36 @@ fn a_text_stands_beside_its_line() {
             assert!(!meets([0.0, 0.0], to, around(middle, [40.0, 14.0])));
         }
     }
+}
+
+#[test]
+fn rch_023_special_things_have_an_outline_of_their_own() {
+    let marks = |attribute: Attribute, weak: bool, identifying: bool| {
+        let a = Entity::new("a", "A").with(attribute);
+        let a = if weak { a.weak() } else { a };
+        let relation = both(Cardinality::One, Cardinality::One);
+        let relation = if identifying {
+            relation.identifying()
+        } else {
+            relation
+        };
+        let diagram = EntityDiagram::new(vec![a, Entity::new("b", "B")], vec![relation]);
+        let mut pen = pen();
+        let diagram = diagram.expect("a diagram").notation(EntityNotation::Chen);
+        diagram.sketch(&mut pen);
+        let drawing = pen.finish();
+        let dashed = drawing.marks().iter().filter(|mark| {
+            matches!(mark, Mark::Shape { paint, .. }
+                if paint.outline.is_some_and(|o| o.dash == Dash::Dashed))
+        });
+        (drawing.marks().len(), dashed.count())
+    };
+    let plain = || Attribute::new("x");
+    let (all, dashed) = marks(plain(), false, false);
+    assert_eq!(dashed, 0);
+    assert_eq!(marks(plain().derived(), false, false), (all, 1));
+    assert_eq!(marks(plain().key(), false, false), (all + 1, 0));
+    assert_eq!(marks(plain().many(), false, false), (all + 1, 0));
+    assert_eq!(marks(plain(), true, false), (all + 1, 0));
+    assert_eq!(marks(plain(), false, true), (all + 1, 0));
 }

@@ -4,7 +4,7 @@ use super::places::{Heading, Placed, Places};
 use super::{Branch, Chain, Course, MOST_BRANCHES, MOST_STEPS, Step, StepShape, StepState};
 use crate::model::base::{Id, ModelError};
 use crate::model::drawing::tests::{measure, number};
-use crate::model::drawing::{Mark, Picture, Sketch, Spacing, Tip};
+use crate::model::drawing::{Dash, Mark, Picture, Sketch, Spacing, Tip, Weight};
 use crate::model::graph::Direction;
 
 const SHAPES: [StepShape; 8] = [
@@ -220,4 +220,30 @@ fn rch_057_long_names_break_and_the_longest_chain_is_drawn() {
     let mut pen = pen();
     none.sketch(&mut pen);
     assert_eq!(pen.finish().size(), [0.0, 0.0]);
+}
+
+#[test]
+fn rch_058_every_state_has_a_sign() {
+    let look = |state: StepState| {
+        let step = Step::new("a", "A").state(state);
+        let chain = Chain::new(Course::default(), vec![step], Vec::new());
+        let mut pen = pen();
+        chain.expect("a chain").sketch(&mut pen);
+        let drawing = pen.finish();
+        let outline = drawing.marks().iter().find_map(|mark| match mark {
+            Mark::Box { paint, .. } => paint.outline,
+            _ => None,
+        });
+        let check = drawing
+            .marks()
+            .iter()
+            .any(|m| matches!(m, Mark::Line { .. }));
+        (outline.map(|o| (o.weight, o.dash)), check)
+    };
+    let done = Some((Weight::Outline, Dash::Solid));
+    assert_eq!(look(StepState::Done), (done, true));
+    let current = Some((Weight::Strong, Dash::Solid));
+    assert_eq!(look(StepState::Current), (current, false));
+    let ahead = Some((Weight::Outline, Dash::Dashed));
+    assert_eq!(look(StepState::Ahead), (ahead, false));
 }
