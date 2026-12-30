@@ -121,7 +121,7 @@ fn baseline() -> Option<Baseline> {
         days("screens", 17, 33)?,
         Planned::milestone(id("release"), day(39)?),
     ];
-    Baseline::new("Baseline of March", planned).ok()
+    Baseline::new("Dates first planned", planned).ok()
 }
 
 /// Three made-up people.
@@ -313,7 +313,9 @@ impl Planning {
             GanttEvent::Folded { task, folded: true } => format!("Folded: {task}"),
             GanttEvent::Folded { task, .. } => format!("Opened: {task}"),
             GanttEvent::Activated(task) => format!("Went to: {task}"),
-            GanttEvent::BaselineShown(true) => "Baseline shown".into(),
+            GanttEvent::BaselineShown(true) => {
+                "The gray bars behind the others are the dates first planned.".into()
+            }
             GanttEvent::BaselineShown(false) => "Baseline hidden".into(),
             GanttEvent::Proposed(proposal) => {
                 self.proposed(proposal);
