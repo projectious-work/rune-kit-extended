@@ -7,6 +7,7 @@ resolver = "3"
 [workspace.lints.rust]
 missing_docs = "deny"
 unsafe_code = "forbid"
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(rune_wasm_split)'] }
 
 [workspace.lints.clippy]
 unwrap_used = "deny"
@@ -91,7 +92,7 @@ rune = { git = "https://github.com/anomalyco/rune", rev = "6e57ad774e94b3409cd24
 rune = { git = "https://github.com/anomalyco/rune", rev = "6e57ad774e94b3409cd24ba138678b43e7e9ff5a", default-features = false, features = ["macos-media", "metal-backend"] }
 
 [target.'cfg(target_arch = "wasm32")'.dev-dependencies]
-rune = { git = "https://github.com/anomalyco/rune", rev = "6e57ad774e94b3409cd24ba138678b43e7e9ff5a", default-features = false, features = ["web-browser", "web-video"] }
+rune = { git = "https://github.com/anomalyco/rune", rev = "6e57ad774e94b3409cd24ba138678b43e7e9ff5a", default-features = false, features = ["split", "web-browser", "web-video"] }
 web-sys = { version = "0.3", features = ["Navigator", "Window"] }
 
 [target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]

@@ -330,5 +330,5 @@ pub fn sparklines(state: &Gallery, k: &Kit) -> El {
         .gap(space::of(k).group)
         .children(entries.collect::<Vec<_>>());
     let lines = col().self_stretch().child(lines);
-    export::on(state, k, "sparklines", |g| &g.sparklines, lines)
+    export::on(state, k, "sparklines", |g| &*g.sparklines, lines)
 }

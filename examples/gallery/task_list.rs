@@ -349,7 +349,7 @@ pub fn page(state: &Gallery, k: &Kit, width: f32) -> El {
         .build(state, k);
     let conditions = FilterBuilder::new(grid, grid_mut, sheet)
         .on_event(report)
-        .build(state, k, &mut state.standard.layers.borrow_mut());
+        .build(state, k, &mut state.layers.borrow_mut());
     work(
         k,
         width,

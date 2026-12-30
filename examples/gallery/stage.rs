@@ -2,13 +2,15 @@
 //! alone, or a component that fills the window.
 
 use super::catalog::{Example, examples, planned};
+use super::loading::{self, Ready};
 use super::pages::{Group, PAGES, PARTS, Page};
 use super::shell::go;
-use super::{Gallery, phone, plot_view, space};
+use super::{Gallery, phone, space};
 use rune::{Color, Cx, El, ScrollSpec, Tx, col, el, icon, row, text};
 use rune_kit::{
     Badge, Button, ButtonVariant, ControlSize, IconButton, IconButtonVariant, Kit, glyphs,
 };
+use rune_kit_extended::view::patterns::StatePanel;
 use rune_kit_extended::view::tokens::{TextRoles, TypeStyle};
 
 /// The text of the mark (`mark.text`).
@@ -172,7 +174,7 @@ fn framed(state: &Gallery, k: &Kit, page: Page, example: &'static Example) -> El
         .w_full()
         .gap(space::of(k).related)
         .child(head)
-        .child(frame(k, example.view(state, k)))
+        .child(frame(k, drawn(state, k, page, example)))
 }
 
 fn frame(k: &Kit, body: El) -> El {
@@ -190,7 +192,7 @@ fn component(state: &Gallery, k: &Kit, page: Page) -> El {
     let all = examples(page);
     let body = col().w_full().gap(space::of(k).s6);
     let body = match (alone(state, page), page) {
-        (Some(example), _) => body.child(frame(k, example.view(state, k))),
+        (Some(example), _) => body.child(frame(k, drawn(state, k, page, example))),
         (None, Page::Planned(p)) => body.child(planned(k, p.roadmap)),
         (None, _) => body.children(all.iter().map(|e| framed(state, k, page, e))),
     };
@@ -310,7 +312,7 @@ fn sentence(page: Page) -> &'static str {
 }
 
 /// The head on a phone, whose bar has the title and the way back already.
-fn short_head(k: &Kit, page: Page) -> El {
+fn short_head(state: &Gallery, k: &Kit, page: Page) -> El {
     let words = lead(k, sentence(page)).w(0.0).grow(1.0).min_w(0.0);
     row()
         .key("head")
@@ -319,20 +321,18 @@ fn short_head(k: &Kit, page: Page) -> El {
         .items_start()
         .children(page.adds().map(|_| mark(k)))
         .child(words)
-        .children(commands(k, page))
+        .children(commands(state, k, page))
 }
 
-/// The button of the command palette, on the pages that have one.
-fn commands(k: &Kit, page: Page) -> Option<El> {
-    page.group()
-        .filter(|g| g.id == "workbenches")
-        .map(|_| super::benches::commands_button(k))
+/// The buttons that the part of the page puts into its head.
+fn commands(state: &Gallery, k: &Kit, page: Page) -> Option<El> {
+    state.loading.of(page).and_then(|part| (part.head)(k))
 }
 
 /// The head of every page: the title, the sentence below it and the buttons at the right.
 fn head(state: &Gallery, k: &Kit, page: Page) -> El {
     if phone::compact(k).on && page != Page::Start {
-        return short_head(k, page);
+        return short_head(state, k, page);
     }
     let alone = alone(state, page);
     let (name, words) = match (page, alone) {
@@ -358,7 +358,7 @@ fn head(state: &Gallery, k: &Kit, page: Page) -> El {
                 )
                 .children(page.adds().map(|_| mark(k))),
         )
-        .children(commands(k, page))
+        .children(commands(state, k, page))
         .children((page != Page::Start).then(|| steps(k, page)));
     col()
         .key("head")
@@ -371,45 +371,34 @@ fn head(state: &Gallery, k: &Kit, page: Page) -> El {
 
 /// The component of a page that fills the window.
 fn whole(state: &Gallery, cx: &mut Cx<Gallery>, k: &Kit, page: Page, room: f32) -> El {
-    match page {
-        Page::DataGrid => super::parts::grid_page(state, k),
-        Page::RemoteGrid => super::remote::page(state, k),
-        Page::Documents => super::parts::document_page(state, k),
-        Page::Customers | Page::Analytics | Page::Project | Page::Report => {
-            super::benches::page(state, k, cx.window_size().0)
-        }
-        Page::Board => super::board::page(state, k),
-        Page::Network => super::network::page(state, k),
-        Page::Capacity => super::workload::page(state, k),
-        Page::Portfolio => super::folio::page(state, k),
-        Page::Pivot => super::pivot::page(state, k),
-        Page::MarkdownEditor | Page::BlockEditor => super::editors::page(state, k),
-        Page::Comments => super::editors::comments::page(state, k, &mut Vec::new()),
-        Page::ChartBuilder => super::special::builder(state, k),
-        Page::Conversation => super::conversation::page(state, k),
-        Page::Logs => super::logs::page(state, k, cx.window_size().0 < space::NARROW),
-        Page::Services => super::services::page(state, k, cx.window_size().0 < space::NARROW),
-        Page::Print => super::printing::page(state, k),
-        Page::Exchange => super::exchange::page(state, k),
-        Page::Phones => super::phones::page(state, cx, k),
-        Page::TaskList => super::task_list::page(state, k, cx.window_size().0),
-        Page::Budget => super::budget::page(state, k, cx.window_size().0),
-        Page::Appointments => super::appointments::page(state, k, room),
-        Page::Bookings => super::bookings::page(state, k),
-        Page::JsonTree => super::viewers::json_page(state, k),
-        Page::ImageEditing => super::viewers::editor_page(state, k),
-        Page::FileManager => super::file_manager::page(state, k),
-        Page::Paged => super::viewers::offer_page(state, k),
-        Page::Networks | Page::Hierarchy | Page::Topology | Page::NodeEditor => {
-            super::graphs::page(state, k, page)
-        }
-        Page::Docking => super::docking::page(state, k),
-        Page::Ribbon => super::ribbon::page(state, k),
-        Page::Notifications => super::notices::notifications(state, k),
-        Page::Activity => super::notices::activity(state, k),
-        Page::Tours => super::tours::page(state, k),
-        _ => super::planning::page(state, k),
+    match state.loading.of(page) {
+        Some(part) => (part.page)(state, cx, k, page, room),
+        None => waiting(state, k, page),
     }
+}
+
+/// What stands in the place of a page whose part is not there yet.
+fn waiting(state: &Gallery, k: &Kit, page: Page) -> El {
+    let Ready::Failed(why) = state.loading.ready(page) else {
+        return StatePanel::loading("part/loading")
+            .title(format!("Loading {}", page.title()))
+            .build(k);
+    };
+    StatePanel::failed("part/failed")
+        .title("This page could not be loaded")
+        // An old window asks for files that a new publication has replaced.
+        .detail(format!(
+            "If trying again does not help, reload the window. ({why})"
+        ))
+        .action("Try again", loading::again)
+        .build(k)
+}
+
+/// An example of a page, or what stands in its place.
+fn drawn(state: &Gallery, k: &Kit, page: Page, example: &Example) -> El {
+    let part = state.loading.of(page);
+    part.and_then(|part| (part.example)(state, k, page, example.id))
+        .unwrap_or_else(|| waiting(state, k, page))
 }
 
 /// The open page as the main region of the window. `room` is the width beside the navigation.
@@ -464,7 +453,7 @@ pub fn content(state: &Gallery, cx: &mut Cx<Gallery>, k: &Kit, room: f32) -> El 
             .gap(space.group)
             .scroll(ScrollSpec::default())
             .child(head)
-            .child(plot_view::page(state, k))
+            .child(whole(state, cx, k, page, room))
     } else {
         let (body, most) = match page {
             Page::Start => (

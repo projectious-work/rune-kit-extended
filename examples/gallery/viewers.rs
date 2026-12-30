@@ -409,7 +409,7 @@ pub fn json_page(state: &Gallery, k: &Kit) -> El {
                 own.unwrap_or_else(|_| unreachable!())
             },
         )
-        .build_in(state, k, &mut state.standard.layers.borrow_mut()),
+        .build_in(state, k, &mut state.layers.borrow_mut()),
         Err(error) => col().w_full().child(
             Callout::danger()
                 .title("The text is no JSON")
@@ -472,7 +472,7 @@ pub fn editor_page(state: &Gallery, k: &Kit) -> El {
         |s: &mut Gallery| &mut s.viewers.photo.editor,
     )
     .on_event(|s, event, _| s.viewers.photo.event(event));
-    let main = editor.build_in(state, k, &mut state.standard.layers.borrow_mut());
+    let main = editor.build_in(state, k, &mut state.layers.borrow_mut());
     layout::work(
         k,
         Some(layout::controls(k, items)),
@@ -503,6 +503,6 @@ pub fn offer_page(state: &Gallery, k: &Kit) -> El {
     } else {
         view
     };
-    let main = view.build_in(state, k, &mut state.standard.layers.borrow_mut());
+    let main = view.build_in(state, k, &mut state.layers.borrow_mut());
     layout::work(k, Some(layout::controls(k, [choice])), main, None)
 }
