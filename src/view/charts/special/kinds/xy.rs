@@ -428,7 +428,7 @@ impl Kind for Xy {
         Some([words.pair(shade.title(), &low), high])
     }
 
-    fn ramp_paint(&self, share: f32) -> Paint {
+    fn ramp_paint(&self, share: f32, _: &Look<'_>) -> Paint {
         Paint::Heat(share)
     }
 

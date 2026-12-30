@@ -6,6 +6,8 @@
 use rune::{Color, El, el, row};
 use rune_kit::Kit;
 
+#[cfg(feature = "charts-statistical")]
+use super::chart::ChartTokens;
 use super::design::{blend, contrast};
 
 /// The least contrast of a text (WCAG 2.2, 1.4.3).
@@ -33,6 +35,51 @@ pub(in crate::view) fn ink_on(kit: &Kit, ground: Color) -> Color {
         own
     } else {
         best([c.white, c.black])
+    }
+}
+
+/// The least contrast of the numbers in the cells of a heatmap. More than for other texts: on a
+/// color of middle brightness black and white both reach 4.5 and both are tiring to read.
+#[cfg(feature = "charts-statistical")]
+const ON_CELLS: f32 = 6.0;
+
+/// How far the middle of a scale with two sides goes toward the ground.
+#[cfg(feature = "charts-statistical")]
+const MIDDLE: f32 = 0.6;
+
+/// The nearest color that a screen shows.
+#[cfg(feature = "charts-statistical")]
+fn within(color: Color) -> Color {
+    let [r, g, b] = [color.r, color.g, color.b].map(|c| c.clamp(0.0, 1.0));
+    Color { r, g, b, ..color }
+}
+
+/// The same scales of colors, lighter or in a dark appearance deeper, so that the color of text is
+/// easily read on all of them and all numbers have one ink.
+#[cfg(feature = "charts-statistical")]
+pub(in crate::view) fn under_words(kit: &Kit, tokens: &ChartTokens) -> ChartTokens {
+    let c = &kit.c;
+    let card = blend(c.bg_base, c.white);
+    let dark = c.text_base.luminance() < card.luminance();
+    let away = if dark { 1.0 } else { 0.0 };
+    // Only the lightness changes: mixed with white, red and blue would both turn to gray.
+    let fit = |color: Color| {
+        let [light, a, b, _] = blend(color, card).to_oklab();
+        (0..=40u8)
+            .map(|step| light + (away - light) * f32::from(step) / 40.0)
+            .map(|light| within(Color::from_oklab([light, a, b, 1.0])))
+            .find(|&lit| contrast(c.text_base, lit) >= ON_CELLS)
+            .unwrap_or(card)
+    };
+    // Nearer to the ground, so that both sides stand out from it.
+    let middle = blend(tokens.diverging_middle, card).mix(card, MIDDLE);
+    ChartTokens {
+        sequential_low: fit(tokens.sequential_low),
+        sequential_high: fit(tokens.sequential_high),
+        diverging_low: fit(tokens.diverging_low),
+        diverging_middle: fit(middle),
+        diverging_high: fit(tokens.diverging_high),
+        ..tokens.clone()
     }
 }
 
@@ -94,6 +141,31 @@ mod tests {
                         }
                     }
                 }
+            }
+        }
+    }
+
+    #[cfg(feature = "charts-statistical")]
+    #[test]
+    fn sta033_the_ink_of_text_is_easily_read_on_every_cell() {
+        for kit in [Kit::neutral(false), Kit::neutral(true)] {
+            let t = under_words(&kit, &kit.ext::<ChartTokens>());
+            let sides = [
+                [t.sequential_low, t.sequential_high],
+                [t.diverging_low, t.diverging_middle],
+                [t.diverging_middle, t.diverging_high],
+            ];
+            for [from, to] in sides {
+                for step in 0..=10_u8 {
+                    let cell = from.mix(to, f32::from(step) / 10.0);
+                    assert!(
+                        contrast(kit.c.text_base, cell) >= ON_CELLS - 0.01,
+                        "{cell:?}"
+                    );
+                }
+                let light = |c: Color| c.luminance() + 0.05;
+                let (a, b) = (light(from), light(to));
+                assert!(a.max(b) / a.min(b) > 1.3, "the ends are too much alike");
             }
         }
     }
