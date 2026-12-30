@@ -38,7 +38,7 @@ use rune_kit_extended::view::theme_projectious::{
 use rune_kit_extended::view::tokens::{
     ChartTokens, ChemistryTokens, ChessTokens, CodeTokens, Density, Design, DocumentTokens,
     EditorTokens, FontPurpose, GraphTokens, GridFormatTokens, GridTokens, MapTokens, PatternTokens,
-    PlanningTokens, TypeStyle, ViewerTokens,
+    PeopleTokens, PlanningTokens, TypeStyle, ViewerTokens,
 };
 
 const CATALOG: &str = include_str!("../docs/specs/projectious-theme/v2/interfaces.toml");
@@ -414,6 +414,10 @@ fn pth008_every_token_group_is_assigned_or_derived() {
                 have.ext_override::<ChemistryTokens>().is_some(),
             ),
             ("MapTokens", have.ext_override::<MapTokens>().is_some()),
+            (
+                "PeopleTokens",
+                have.ext_override::<PeopleTokens>().is_some(),
+            ),
             (
                 "ViewerTokens",
                 have.ext_override::<ViewerTokens>().is_some(),

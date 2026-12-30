@@ -179,6 +179,14 @@ impl<S: 'static> Link<S> {
         if let Some(id) = reached {
             self.emit(s, BlockEditorEvent::PlaceReached(id), tx);
         }
+        self.told(s, tx);
+    }
+
+    /// Reports where the user is, if there are others to know it.
+    pub(super) fn told(&self, s: &mut S, tx: &mut Tx) {
+        if (self.state)(s).shared.is_some() {
+            self.emit(s, BlockEditorEvent::Moved, tx);
+        }
     }
 
     /// Closes the list if the caret left its word, or asks the host for the names of the new word.

@@ -269,6 +269,11 @@ impl BlockEditorState {
         Some(caret)
     }
 
+    /// Whether others may come.
+    pub(super) fn with_others(&self) -> bool {
+        self.shared.is_some() || self.presence.people().others().next().is_some()
+    }
+
     /// The carets of the others in a field.
     pub(super) fn carets(&self, field: Field, kit: &Kit) -> Vec<TextHighlight> {
         if self.presence.is_empty() {

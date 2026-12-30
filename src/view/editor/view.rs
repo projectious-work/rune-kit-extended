@@ -42,6 +42,9 @@ pub enum MarkdownEditorEvent {
     CommentWanted(TextPlace),
     /// Put the caret into the words of this comment.
     PlaceReached(Id),
+    /// Put the caret somewhere else in a shared text, or left it; [`MarkdownEditorState::spot`] says
+    /// where they are.
+    Moved,
 }
 
 impl std::fmt::Debug for MarkdownEditorEvent {
@@ -65,6 +68,7 @@ impl std::fmt::Debug for MarkdownEditorEvent {
             MarkdownEditorEvent::PlaceReached(id) => {
                 f.debug_tuple("PlaceReached").field(id).finish()
             }
+            MarkdownEditorEvent::Moved => f.write_str("Moved"),
         }
     }
 }
@@ -144,6 +148,9 @@ impl<S: 'static> Link<S> {
         state.moved(tx);
         if let Some(id) = state.reached() {
             self.emit(s, MarkdownEditorEvent::PlaceReached(id), tx);
+        }
+        if (self.state)(s).shared.is_some() {
+            self.emit(s, MarkdownEditorEvent::Moved, tx);
         }
     }
 

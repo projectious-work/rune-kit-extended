@@ -763,6 +763,49 @@ impl BlockDocument {
         self.try_change(change).is_some()
     }
 
+    /// Parts a block of words; the second half is a new block.
+    fn split_off(
+        &mut self,
+        block: BlockId,
+        at: usize,
+        new: BlockId,
+        kind: &BlockKind,
+        depth: u8,
+    ) -> Option<()> {
+        let place = self.position(block)?;
+        let own = &self.blocks[place];
+        let fits = own.kind.has_text() && own.text.text().is_char_boundary(at);
+        if !fits || self.position(new).is_some() {
+            return None;
+        }
+        let end = own.text.text().len();
+        let (first, second) = (own.text.slice(0..at), own.text.slice(at..end));
+        Arc::make_mut(&mut self.blocks[place]).text = first;
+        let second = DocumentBlock {
+            id: new,
+            kind: kind.clone(),
+            depth,
+            text: kind.fit(second),
+        };
+        self.blocks.insert(place + 1, Arc::new(second));
+        Some(())
+    }
+
+    /// Puts the words of a block at the end of another one.
+    fn join_into(&mut self, block: BlockId, into: BlockId) -> Option<()> {
+        let own = self.position(block)?;
+        let home = self.position(into)?;
+        if own == home || !self.blocks[home].kind.has_text() {
+            return None;
+        }
+        let words = self.blocks[own].text.clone();
+        let target = Arc::make_mut(&mut self.blocks[home]);
+        target.text.push(&words);
+        target.text = target.kind.fit(std::mem::take(&mut target.text));
+        self.blocks.remove(own);
+        Some(())
+    }
+
     fn try_change(&mut self, change: &BlockChange) -> Option<()> {
         match change {
             BlockChange::Insert { block, after } => {
@@ -781,34 +824,10 @@ impl BlockDocument {
                 kind,
                 depth,
             } => {
-                let place = self.position(*block)?;
-                let own = &self.blocks[place];
-                let fits = own.kind.has_text() && own.text.text().is_char_boundary(*at);
-                if !fits || self.position(*new).is_some() {
-                    return None;
-                }
-                let end = own.text.text().len();
-                let (first, second) = (own.text.slice(0..*at), own.text.slice(*at..end));
-                Arc::make_mut(&mut self.blocks[place]).text = first;
-                let second = DocumentBlock {
-                    id: *new,
-                    kind: kind.clone(),
-                    depth: *depth,
-                    text: kind.fit(second),
-                };
-                self.blocks.insert(place + 1, Arc::new(second));
+                return self.split_off(*block, *at, *new, kind, *depth);
             }
             BlockChange::Join { block, into, .. } => {
-                let own = self.position(*block)?;
-                let home = self.position(*into)?;
-                if own == home || !self.blocks[home].kind.has_text() {
-                    return None;
-                }
-                let words = self.blocks[own].text.clone();
-                let target = Arc::make_mut(&mut self.blocks[home]);
-                target.text.push(&words);
-                target.text = target.kind.fit(std::mem::take(&mut target.text));
-                self.blocks.remove(own);
+                return self.join_into(*block, *into);
             }
             BlockChange::Move { block, after } => {
                 if *after == Some(*block) {

@@ -50,6 +50,9 @@ pub enum BlockEditorEvent {
     CommentWanted(TextPlace),
     /// Put the caret into the words of this comment.
     PlaceReached(Id),
+    /// Put the caret somewhere else in a shared document, or left it; [`BlockEditorState::spot`]
+    /// says where they are.
+    Moved,
 }
 
 impl std::fmt::Debug for BlockEditorEvent {
@@ -67,6 +70,7 @@ impl std::fmt::Debug for BlockEditorEvent {
                 f.debug_tuple("CommentWanted").field(place).finish()
             }
             BlockEditorEvent::PlaceReached(id) => f.debug_tuple("PlaceReached").field(id).finish(),
+            BlockEditorEvent::Moved => f.write_str("Moved"),
         }
     }
 }

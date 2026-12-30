@@ -200,6 +200,10 @@ its modules `view.*` (under `src/view/`).
   to a message, log or file.
 - **RKA-102** An adapter for SQL SHALL pass every value as a bound parameter. Names of tables and columns, sort directions and operators
   SHALL come only from fixed lists or from the list that the host gives.
+- **RKA-195** Who works on something and where, and the merging of changes that were made at the same time, SHALL be parts of `model.base`.
+  Every component where a user can change something SHALL use these parts and no own ones.
+- **RKA-196** The library SHALL give a host messages to pass on and take those of others. It SHALL NOT open a connection, read a clock or
+  sign anyone in for that.
 
 ## Tokens and text
 

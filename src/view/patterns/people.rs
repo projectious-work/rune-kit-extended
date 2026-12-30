@@ -253,6 +253,38 @@ pub(in crate::view) fn inline<'a>(
     Some((signs(kit, &who, false), color(kit, first.0)))
 }
 
+/// The width that [`beside`] takes, in points.
+#[cfg(feature = "editors")]
+pub(in crate::view) fn margin(kit: &Kit) -> f32 {
+    small(kit) * 1.5 + measures(kit).space.control
+}
+
+/// The signs of the others in the margin beside a text: one or two, half over each other. The first
+/// is who writes there.
+#[cfg(feature = "editors")]
+pub(in crate::view) fn beside<'a>(
+    kit: &Kit,
+    who: impl Iterator<Item = (&'a Person, &'a Spot)>,
+) -> Option<El> {
+    let mut who: Vec<_> = who.collect();
+    who.sort_by_key(|(_, spot)| !spot.writing);
+    let size = small(kit);
+    let mut out = row().items_center().a11y_hidden().inert();
+    let (first, others) = who.split_first()?;
+    out = out.child(disc(kit, first.0, size));
+    let second = match others {
+        [] => None,
+        [one] => Some(disc(kit, one.0, size)),
+        more => Some(sign(
+            kit,
+            format!("+{}", more.len()),
+            kit.c.text_muted,
+            size,
+        )),
+    };
+    Some(out.children(second.map(|second| second.ml(-size / 2.0))))
+}
+
 /// Like [`over`], for a place whose text ends at the right edge, such as a number: the signs stand
 /// at the left if `left`.
 #[cfg(feature = "data-grid")]

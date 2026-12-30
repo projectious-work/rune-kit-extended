@@ -45,3 +45,20 @@ impl KitExt for PeopleTokens {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::view::tokens::design::{blend, contrast};
+
+    #[test]
+    fn coe050_every_color_can_be_read_on_a_card_and_carries_letters() {
+        for kit in [Kit::neutral(false), Kit::neutral(true)] {
+            let tokens = PeopleTokens::derive(&kit);
+            for color in tokens.people {
+                let card = contrast(color, blend(kit.c.bg_base, kit.c.white));
+                assert!(card >= 4.5, "{color:?} on a card: {card}");
+            }
+        }
+    }
+}

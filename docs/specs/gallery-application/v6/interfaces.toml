@@ -212,6 +212,11 @@ title = "Comments"
 group = "documents"
 shows = ["F-108"]
 [[page]]
+id = "working-together"
+title = "Working together"
+group = "documents"
+shows = ["F-150"]
+[[page]]
 id = "diagrams"
 title = "Diagrams"
 group = "documents"
@@ -609,6 +614,9 @@ sentence = "Blocks that a sign, a key or the command menu makes, tables written 
 [[adds]]
 page = "comments"
 sentence = "Conversations about words in a document and about a record. The marks move along with the text, and the host stores what is said."
+[[adds]]
+page = "working-together"
+sentence = "Two people write in one document and move cards on one board at the same time. Everyone sees who else is where, and what both change comes together, also after one of them was offline."
 [[adds]]
 page = "diagrams"
 sentence = "Zoom, pan and a text form for Mermaid diagrams, and a graph whose nodes and links can be selected."

@@ -83,7 +83,7 @@ pub(super) fn pane<S: 'static>(link: &Link<S>, state: &MarkdownEditorState, kit:
 
 fn wired<S: 'static>(field: CodeEditor, link: &Link<S>) -> CodeEditor {
     let state_mut = link.state_mut;
-    let (typed, moved, keys) = (link.clone(), link.clone(), link.clone());
+    let [typed, moved, keys, left] = std::array::from_fn(|_| link.clone());
     field
         .on_edit(move |s: &mut S| &mut state_mut(s).edit)
         .on_change(move |s: &mut S, tx| {
@@ -94,6 +94,11 @@ fn wired<S: 'static>(field: CodeEditor, link: &Link<S>) -> CodeEditor {
             }
         })
         .on_input_selection(move |s: &mut S, tx| moved.moved(s, tx))
+        .on_focus_change(move |s: &mut S, _, tx| {
+            if (left.state)(s).shared.is_some() {
+                left.emit(s, MarkdownEditorEvent::Moved, tx);
+            }
+        })
         .on_key(move |s: &mut S, event, tx| pressed(&keys, s, event, tx))
 }
 

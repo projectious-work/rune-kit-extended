@@ -211,3 +211,4 @@ A requirement stands at the first journey that shows it.
 | `RKA-093` | test | journey J16 |
 | `RKA-094`, `RKA-095`, `RKA-096` | test | journey J17 |
 | `RKA-097`, `RKA-098`, `RKA-099`, `RKA-100`, `RKA-101`, `RKA-102` | test | journey J18 |
+| `RKA-195`, `RKA-196` | inspection | review of the components, and the fitness rules on network and time |

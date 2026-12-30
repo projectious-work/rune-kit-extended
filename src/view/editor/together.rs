@@ -7,15 +7,12 @@ use super::state::MarkdownEditorState;
 use crate::model::base::{Id, ModelError, Person, Presence, Received, Sent, Shared, Spot};
 use crate::model::editor::{JointText, TextChange, TextDelta};
 use crate::view::patterns::people;
-use crate::view::tokens::measures;
+use crate::view::tokens::{PeopleTokens, measures};
 
 /// The name of the text of a Markdown editor in a [`Spot`]; it has only one.
 const TEXT: &str = "text";
 /// The most people whose names stand below the text.
 const NAMED: usize = 6;
-
-/// How strong the color of someone lies behind the words that they have chosen.
-const WASH: f32 = 0.2;
 
 /// The key of the caret of someone.
 pub(super) fn caret_key(editor: &str, person: &Id) -> String {
@@ -40,6 +37,7 @@ pub(super) fn carets(
     editor: &str,
     kit: &Kit,
 ) -> Vec<TextHighlight> {
+    let strength = kit.ext::<PeopleTokens>().selection;
     let mut out = Vec::new();
     let here = presence
         .at(item)
@@ -50,7 +48,7 @@ pub(super) fn carets(
         };
         let color = people::color(kit, person);
         if !range.is_empty() {
-            let wash = kit.alpha(color, WASH);
+            let wash = kit.alpha(color, strength);
             out.push(TextHighlight::new(range, wash).radius(measures(kit).shape.small));
         }
         out.push(TextHighlight::caret(caret, color).key(caret_key(editor, person.id())));

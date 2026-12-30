@@ -66,12 +66,13 @@ impl<S: 'static> Rows<S> {
         };
         let width = self.kit.ext::<DocumentTokens>().content_width;
         let step = layout.size.row * f32::from(block.depth);
-        let who = people::inline(&self.kit, state.presence.at(&spot_of(block.id)));
-        let half = people::small(&self.kit) / 2.0;
-        let who = who.map(|(signs, _)| {
-            let place = signs.pin(None, Some(-half), Some(0.0), None);
-            place.inert()
-        });
+        // Others get a margin of their own as soon as they may come, so that no line moves then.
+        let margin = if state.with_others() {
+            people::margin(&self.kit)
+        } else {
+            0.0
+        };
+        let who = people::beside(&self.kit, state.presence.at(&spot_of(block.id)));
         row()
             .key(state.row_key(block.id))
             .w_full()
@@ -83,7 +84,8 @@ impl<S: 'static> Rows<S> {
                     .max_w(width)
                     .pl(step)
                     .child(self.block(state, block, at).grow(1.0).w(0.0).min_w(0.0))
-                    .children(who),
+                    .pr(margin)
+                    .children(who.map(|signs| signs.pin(None, Some(0.0), Some(0.0), None))),
             )
     }
 
@@ -264,6 +266,8 @@ impl<S: 'static> Rows<S> {
             .on_focus_change(move |s: &mut S, here, tx| {
                 if here {
                     focused.moved(s, field, tx);
+                } else {
+                    focused.told(s, tx);
                 }
             })
             .on_key_preview(move |s: &mut S, event, tx| {
@@ -298,6 +302,8 @@ impl<S: 'static> Rows<S> {
             .on_focus_change(move |s: &mut S, here, tx| {
                 if here {
                     focused.moved(s, field, tx);
+                } else {
+                    focused.told(s, tx);
                 }
             })
             .on_key(move |s: &mut S, event, tx| on_block(&pressed, s, field, event, tx))

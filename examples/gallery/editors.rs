@@ -14,6 +14,8 @@ use rune_kit_extended::view::editor::{
 
 #[path = "comments.rs"]
 pub mod comments;
+#[path = "together.rs"]
+pub mod together;
 
 use super::{Gallery, layout, phone, space};
 
@@ -80,6 +82,7 @@ pub struct Editors {
     markdown: MarkdownEditorState,
     blocks: BlockEditorState,
     pub(super) talk: comments::Talk,
+    pub(super) both: together::Both,
     /// What the host says below the editor.
     said: String,
     picture: Image,
@@ -121,6 +124,7 @@ impl Editors {
             markdown,
             blocks,
             talk: comments::Talk::new(),
+            both: together::Both::new(),
             said: String::from("Nothing saved in this session."),
             picture: plan(),
             room: Cell::new(f32::MAX),
@@ -238,6 +242,7 @@ pub fn layers(state: &Gallery, k: &Kit) -> Vec<El> {
         super::Page::MarkdownEditor => drop(markdown(state, k, &mut layer)),
         super::Page::BlockEditor => drop(blocks(state, k, &mut layer)),
         super::Page::Comments => drop(comments::page(state, k, &mut layer)),
+        super::Page::Together => drop(together::page(state, k, &mut layer)),
         _ => {}
     }
     layer
