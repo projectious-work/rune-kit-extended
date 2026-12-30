@@ -139,6 +139,13 @@ texts! {
         date_title: "{month} {year}" | "{month} {year}",
         /// A day as it is read out; knows `{weekday}`, `{day}`, `{month}` and `{year}`.
         date_day_name: "{weekday}, {day} {month} {year}" | "{weekday}, {day}. {month} {year}",
+        /// A day in a table or beside a drawing, with the short name of its month; knows `{day}`,
+        /// `{month}` and `{year}`.
+        written_day: "{day} {month} {year}" | "{day}. {month} {year}",
+        /// A day whose year is clear from its place; knows `{day}` and `{month}`.
+        written_day_short: "{day} {month}" | "{day}. {month}",
+        /// A month beside a drawing, with its short name; knows `{month}` and `{year}`.
+        written_month: "{month} {year}" | "{month} {year}",
     }
 }
 
