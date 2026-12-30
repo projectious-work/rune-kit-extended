@@ -1,22 +1,23 @@
 //! The page `canvas`: a drawing of how an order is handled, to go on with.
 
+mod players;
+
+pub(super) use players::people;
+
 use rune::{El, Pixels, SvgRasterOptions, Tx, col, svg_rgba_with_options};
-use rune_kit_extended::model::base::{Id, ModelError, People};
+use rune_kit_extended::model::base::{Id, ModelError};
 use rune_kit_extended::model::canvas::{
     Attachment, Canvas, CanvasColor, CanvasImage, Course, Element, Form, Hand, Hatch, Head, Hue,
-    Look, Object, Slot, TextAlign, Words,
+    Look, Object, RemarkAct, RemarkNote, RemarkSpot, Remarks, Slot, TextAlign, Words,
 };
 use rune_kit_extended::model::chart::{AxisKind, AxisSpec, ChartSpec, Mark, Series};
 use rune_kit_extended::model::plot::Sample;
+use rune_kit_extended::model::time::Instant;
 use rune_kit_extended::rune_kit::Kit;
 use rune_kit_extended::view::canvas::{CanvasEvent, CanvasState, CanvasView};
 use rune_kit_extended::view::charts::{ChartState, ChartView};
 
-use super::patterns::button;
 use super::{Gallery, export, layout};
-
-mod mates;
-use mates::Mates;
 
 /// The picture that this example puts in. An application lets the user choose a file.
 const HOUSE: &[u8] = include_bytes!("assets/house-garden.svg");
@@ -28,8 +29,7 @@ pub struct Sketch {
     state: CanvasState,
     /// Missing only when the chart above were wrong.
     chart: Option<ChartState>,
-    /// The others, while they draw along.
-    mates: Option<Mates>,
+    players: players::Players,
 }
 
 /// Orders of eight weeks, which the drawing shows as a chart.
@@ -245,6 +245,58 @@ fn drawing() -> Result<Canvas, ModelError> {
     Ok(canvas)
 }
 
+/// The user and three others, whom this example plays.
+const TEAM: [(&str, &str); 4] = [
+    ("you", "Alex Roth"),
+    ("ada", "Ada Lind"),
+    ("ben", "Ben Okafor"),
+    ("mara", "Mara Voss"),
+];
+/// What they said: who, about which element, where in its box, and the words.
+const SAID: [(&str, &str, [f32; 2], &str); 2] = [
+    (
+        "ada",
+        "pack",
+        [1.0, 0.0],
+        "Do we still have the small boxes?",
+    ),
+    (
+        "ben",
+        "buy",
+        [1.0, 1.0],
+        "The supplier needs three days now.",
+    ),
+];
+/// When the page is looked at, as an application would say it.
+const NOW: &str = "2026-07-02T12:05:00Z";
+
+fn note(id: Id, by: &str, text: &str) -> RemarkNote {
+    let name = TEAM.iter().find(|(id, _)| *id == by);
+    RemarkNote {
+        id,
+        name: name.map(|(_, name)| (*name).to_owned()).unwrap_or_default(),
+        when: Instant::parse(NOW),
+        text: text.into(),
+    }
+}
+
+/// Lets the others say something about the drawing.
+fn talk(canvas: &Canvas) -> Remarks {
+    let mut remarks = Remarks::new();
+    for (by, on, [across, down], text) in SAID {
+        let Some(element) = canvas.get(&Id::new(on)) else {
+            continue;
+        };
+        let [x, y, w, h] = element.area;
+        let spot = RemarkSpot::on(element, [x + across * w, y + down * h]);
+        let id = remarks.free_id(&Id::new(by), None);
+        let act = RemarkAct::Begin(id.clone(), spot, note(id, by, text));
+        // Two short comments are within the limits.
+        let _ = remarks.apply(&remarks.change(act), &Id::new(by));
+    }
+    remarks
+}
+
 impl Sketch {
     /// The page as it is first shown.
     pub fn new() -> Sketch {
@@ -252,12 +304,16 @@ impl Sketch {
         if let Some((_, pixels, _)) = house() {
             state.set_pixels(Id::new("house"), pixels);
         }
-        // From here on, others can come.
-        state.share(Id::new("you"));
+        state.set_people(players::people());
+        if let Some(now) = Instant::parse(NOW) {
+            state.set_now(now);
+        }
+        let remarks = talk(state.canvas());
+        state.set_remarks(remarks);
         Sketch {
             state,
-            mates: None,
             chart: ChartState::new("canvas-chart", weekly()).ok(),
+            players: players::Players::new(),
         }
     }
 
@@ -266,35 +322,30 @@ impl Sketch {
         &mut self.state
     }
 
-    /// Whether others draw along.
-    pub(super) fn plays(&self) -> bool {
-        self.mates.is_some()
-    }
-
-    /// Lets the others come or go.
-    fn invite(&mut self, come: bool) {
-        self.mates = come.then(|| Mates::come(&mut self.state)).flatten();
-        if self.mates.is_none() {
-            self.state.set_people(People::default());
-        }
-    }
-
-    /// Goes on with what the others do. Gives whether something is new, and in how many seconds the page
-    /// asks again.
-    pub(super) fn frame(&mut self, now: f64) -> Option<(bool, f64)> {
-        let mates = self.mates.as_mut()?;
-        Some(mates.play(&mut self.state, now))
-    }
-
     fn event(&mut self, event: CanvasEvent) {
-        // An application also saves after a change, and decides whether it follows a link.
-        if let CanvasEvent::PictureWanted(at) = event
-            && let Some((image, pixels, size)) = house()
+        // An application sends it to the others; here one of them answers at once.
+        if let CanvasEvent::Remarked(change) = &event
+            && let RemarkAct::Begin(thread, ..) = &change.act
         {
-            let _ = self.state.put_image(image, pixels, size, Some(at));
+            let by = Id::new("ada");
+            let remarks = self.state.remarks();
+            let answer = note(
+                remarks.free_id(&by, None),
+                "ada",
+                "Good point, I look into it.",
+            );
+            let answer = remarks.change(RemarkAct::Answer(thread.clone(), answer));
+            let _ = self.state.apply_remark(&answer, &by);
         }
-        if let Some(mates) = &mut self.mates {
-            mates.exchange(&mut self.state);
+        // An application also saves after a change, and decides whether it follows a link.
+        match event {
+            CanvasEvent::PictureWanted(at) => {
+                if let Some((image, pixels, size)) = house() {
+                    let _ = self.state.put_image(image, pixels, size, Some(at));
+                }
+            }
+            CanvasEvent::Poker(change) => self.players.take(change, &mut self.state),
+            _ => {}
         }
     }
 }
@@ -341,15 +392,5 @@ pub fn page(state: &Gallery, k: &Kit) -> El {
     .slots(slot);
     let view = view.build_in(state, k, &mut state.standard.layers.borrow_mut());
     let view = export::on(state, k, "canvas", |g| &g.sketch.state, view);
-    let words = if state.sketch.plays() {
-        "Draw alone"
-    } else {
-        "Let two others draw along"
-    };
-    let invite = button(k, "canvas-mates", words, |s| {
-        let come = !s.sketch.plays();
-        s.sketch.invite(come);
-    });
-    let controls = layout::controls(k, [invite]);
-    layout::work(k, Some(controls), layout::panel(k, view), None)
+    layout::work(k, None, layout::panel(k, view), None)
 }

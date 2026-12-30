@@ -24,8 +24,12 @@ mod biology;
 pub use bibliography::BibliographyMessages;
 #[cfg(feature = "operations")]
 mod operations;
-#[cfg(any(feature = "assistant", feature = "biology", feature = "operations"))]
-#[cfg(any(feature = "assistant", feature = "canvas", feature = "operations"))]
+#[cfg(any(
+    feature = "assistant",
+    feature = "biology",
+    feature = "canvas",
+    feature = "operations"
+))]
 mod set;
 
 #[cfg(feature = "assistant")]
@@ -38,6 +42,14 @@ pub use operations::OperationsMessages;
 mod chess;
 #[cfg(feature = "chess")]
 pub use chess::ChessMessages;
+#[cfg(feature = "chemistry")]
+mod chemistry;
+#[cfg(feature = "chemistry")]
+pub use chemistry::ChemistryMessages;
+#[cfg(feature = "canvas")]
+mod canvas_remarks;
+#[cfg(feature = "canvas")]
+pub use canvas_remarks::CanvasRemarkMessages;
 #[cfg(feature = "canvas")]
 mod canvas_mind;
 #[cfg(feature = "canvas")]
@@ -59,6 +71,10 @@ mod canvas_table;
 #[cfg(feature = "canvas")]
 pub use canvas_table::CanvasTableMessages;
 #[cfg(feature = "canvas")]
+mod canvas_poker;
+#[cfg(feature = "canvas")]
+pub use canvas_poker::CanvasPokerMessages;
+#[cfg(feature = "canvas")]
 mod canvas_create;
 #[cfg(feature = "canvas")]
 pub use canvas_create::CanvasCreateMessages;
@@ -78,10 +94,6 @@ pub use canvas_presence::CanvasPresenceMessages;
 mod canvas_records;
 #[cfg(feature = "canvas")]
 pub use canvas_records::CanvasRecordsMessages;
-#[cfg(feature = "chemistry")]
-mod chemistry;
-#[cfg(feature = "chemistry")]
-pub use chemistry::ChemistryMessages;
 #[cfg(feature = "maps")]
 mod map;
 #[cfg(feature = "maps")]
@@ -90,11 +102,11 @@ pub use map::MapMessages;
 mod math;
 #[cfg(feature = "math")]
 pub use math::{MathMessages, SignNames};
-#[cfg(feature = "editors")]
+#[cfg(any(feature = "canvas", feature = "editors"))]
 mod comments;
 #[cfg(feature = "editors")]
 mod editor;
-#[cfg(feature = "editors")]
+#[cfg(any(feature = "canvas", feature = "editors"))]
 pub use comments::CommentMessages;
 #[cfg(feature = "editors")]
 pub use editor::EditorMessages;

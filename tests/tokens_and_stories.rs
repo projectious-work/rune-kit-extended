@@ -523,7 +523,6 @@ fn tcs014_the_list_is_in_the_order_of_the_features() {
         "print",
         "editors",
         "viewers",
-        "canvas",
         "notices",
         "assistant",
         "operations",
@@ -534,6 +533,7 @@ fn tcs014_the_list_is_in_the_order_of_the_features() {
         "chess",
         "algorithms",
         "bibliography",
+        "canvas",
     ];
     let ranks: Vec<_> = stories()
         .iter()

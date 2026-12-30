@@ -68,6 +68,7 @@ impl CanvasState {
         others.seen.retain(|id, _| people.get(id).is_some());
         others.following.take_if(|id| people.get(id).is_none());
         others.presence.set_people(people);
+        self.retell();
     }
 
     /// Someone is somewhere else now, `None` for nowhere. `now` is a time in seconds that only grows,
@@ -414,12 +415,12 @@ impl<S: 'static> Link<S> {
         let at = there.map(|there| camera.point(there));
         if state.others.pointer != at {
             state.others.pointer = at;
-            self.tell(s, tx);
+            self.say_moved(s, tx);
         }
     }
 
     /// Tells the host that the user is somewhere else now, if anybody wants to know.
-    pub(super) fn tell(&self, s: &mut S, tx: &mut Tx) {
+    pub(super) fn say_moved(&self, s: &mut S, tx: &mut Tx) {
         let state = (self.get)(s);
         let alone = state.people().others().next().is_none();
         if !alone && let Some(emit) = &self.emit {

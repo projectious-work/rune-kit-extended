@@ -16,14 +16,20 @@ use super::menu;
 use super::object::ObjectLink;
 use super::object::ObjectState;
 use super::paint::{Colors, Painter, aligned, named};
-use super::panel;
+use super::panel::{self, CanvasPanel};
 use super::presence;
+use super::remarks;
 use super::state::{CanvasState, GRID};
 use super::tool::CanvasTool;
 use super::writing::{Fonts, make_room, text_box};
 use crate::model::base::Id;
-use crate::model::canvas::{Element, Form, Loss, Slot, Words, read_excalidraw, write_clipboard};
-use crate::view::messages::{CanvasMessages, CanvasPresenceMessages, PeopleMessages, fill};
+use crate::model::canvas::{
+    Element, Form, Loss, Mind, Note, Object, PokerChange, RemarkChange, Slot, Words, add_notes,
+    note_texts, read_excalidraw, write_clipboard,
+};
+use crate::view::messages::{
+    CanvasLibraryMessages, CanvasMessages, CanvasPresenceMessages, PeopleMessages, fill,
+};
 use crate::view::patterns::people::described;
 use crate::view::render::{CanvasRoll, canvas_rolled, dotted};
 use crate::view::tokens::{measures, text_roles};
@@ -49,6 +55,19 @@ pub enum CanvasEvent {
     Moved,
     /// What the user pasted came from elsewhere, and these parts of it were left out or simplified.
     Simplified(Vec<Loss>),
+    /// The user wants to open a library file. The host lets them choose it and gives its text to
+    /// `read` of [`CanvasState::library_mut`].
+    LibraryWanted,
+    /// The user wants the library as a file: `write_library` gives the text of [`CanvasState::library`].
+    LibrarySaved,
+    /// The library changed, so that a host that keeps it can store it.
+    LibraryChanged,
+    /// The user did something with the conversations. The host sends it to the others, whose canvas takes
+    /// it with [`CanvasState::apply_remark`], and saves [`CanvasState::remarks`].
+    Remarked(RemarkChange),
+    /// The user did something in planning poker. The host sends it to the others, who give it to
+    /// [`CanvasState::apply_poker`].
+    Poker(PokerChange),
 }
 
 type Handler<S> = Rc<dyn Fn(&mut S, CanvasEvent, &mut Tx)>;
@@ -65,6 +84,7 @@ pub(super) struct Link<S> {
     pub(super) messages: Rc<CanvasMessages>,
     /// What is said about the others.
     others: Rc<(CanvasPresenceMessages, PeopleMessages)>,
+    pub(super) library: Rc<CanvasLibraryMessages>,
     /// The day of the host, in days since 1970-01-01.
     pub(super) today: Option<i64>,
     /// The size of a touch target.
@@ -78,6 +98,7 @@ impl<S> Clone for Link<S> {
             emit: self.emit.clone(),
             messages: Rc::clone(&self.messages),
             others: Rc::clone(&self.others),
+            library: Rc::clone(&self.library),
             ..*self
         }
     }
@@ -109,6 +130,7 @@ impl<S: 'static> Link<S> {
                 kit.ext::<CanvasPresenceMessages>().into_owned(),
                 kit.ext::<PeopleMessages>().into_owned(),
             )),
+            library: Rc::new(kit.ext::<CanvasLibraryMessages>().into_owned()),
             touch: measures(kit).size.touch,
         }
     }
@@ -132,6 +154,7 @@ impl<S: 'static> Link<S> {
         let (revision, writes) = (state.revision(), state.writing.is_some());
         let chosen = state.chosen.clone();
         let live = state.live.clone();
+        state.retell_stale();
         let out = f(state);
         if state.revision() != revision {
             state.fit_objects(&self.fonts);
@@ -161,7 +184,9 @@ impl<S: 'static> Link<S> {
         if let Some(id) = state.live.as_ref().filter(|id| live.as_ref() != Some(id)) {
             tx.focus(format!("{}/object/{}", self.key, id.key_part()), true);
         }
-        if now && !writes {
+        if let Some(field) = state.wants_words() {
+            tx.focus(field, true);
+        } else if now && !writes {
             tx.focus(self.field(), true);
         } else if writes && !now {
             tx.focus(self.stage(), true);
@@ -169,13 +194,19 @@ impl<S: 'static> Link<S> {
         if changed && let Some(emit) = &self.emit {
             emit(s, CanvasEvent::Changed, tx);
         }
-        self.tell(s, tx);
+        self.say_moved(s, tx);
         out
     }
 
     pub(super) fn run(&self, s: &mut S, command: CanvasCommand, tx: &mut Tx) -> bool {
         let count = (self.get)(s).chosen.len();
+        if command == CanvasCommand::Panel(CanvasPanel::Library) {
+            (self.get_mut)(s).name_library(&self.library);
+        }
         let done = self.act(s, tx, |state| state.run(command));
+        if command == CanvasCommand::Find {
+            tx.focus(self.query(), true);
+        }
         if done && command == CanvasCommand::Remove {
             let words = fill(&self.messages.removed, &[("count", &count.to_string())]);
             tx.announce(words, LiveRegion::Polite);
@@ -239,11 +270,11 @@ impl<S: 'static> Link<S> {
         match roll {
             CanvasRoll::Pan(by) => {
                 (self.get_mut)(s).camera_mut().pan(by);
-                self.tell(s, tx);
+                self.say_moved(s, tx);
             }
             CanvasRoll::Zoom(factor, at) => {
                 (self.get_mut)(s).camera_mut().zoom(factor, at);
-                self.tell(s, tx);
+                self.say_moved(s, tx);
             }
             // What the first finger began was not meant.
             CanvasRoll::Fingers => {
@@ -335,6 +366,20 @@ impl<S: 'static> Link<S> {
         true
     }
 
+    /// Puts the lines or the cells of the clipboard on the canvas, as notes or as a mind map.
+    pub(super) fn paste_lines(&self, s: &mut S, mind: bool, tx: &mut Tx) {
+        let link = self.clone();
+        tx.read_clipboard(move |s: &mut S, content, tx| {
+            let words = content.text();
+            let done = link.act(s, tx, |state| state.put_lines(words, mind));
+            if !done {
+                tx.announce(link.messages.no_lines.clone(), LiveRegion::Polite);
+            }
+        });
+        // The menu that was open had the focus.
+        let _ = s;
+    }
+
     pub(super) fn paste(&self, s: &mut S, tx: &mut Tx) {
         if (self.get)(s).reads {
             return;
@@ -380,6 +425,35 @@ impl<S: 'static> Link<S> {
 }
 
 impl CanvasState {
+    /// Puts a note on the canvas for each line or cell of a text, or a mind map of its indented lines.
+    /// Gives whether there was something, and room for it.
+    pub fn put_lines(&mut self, text: &str, mind: bool) -> bool {
+        if self.reads || text.trim().is_empty() {
+            return false;
+        }
+        if mind {
+            let map = Mind::from_outline(text).map(Object::Mind);
+            return map.is_ok_and(|map| self.put_object(map, None).is_ok());
+        }
+        self.stop();
+        let before = self.canvas.clone();
+        let (texts, at) = (note_texts(text), self.middle());
+        let notes = add_notes(
+            &mut self.canvas,
+            &texts,
+            &Note::default(),
+            self.look.fill,
+            at,
+        );
+        let Ok(notes) = notes else {
+            return false;
+        };
+        self.chosen = notes;
+        self.tool = CanvasTool::Select;
+        self.fresh = true;
+        self.commit(before)
+    }
+
     /// Puts in what the clipboard holds: what was copied here, a drawing from elsewhere, or a text.
     fn insert(&mut self, words: &str, fonts: &Fonts, lost: &mut Vec<Loss>) -> bool {
         if let Some((copy, own)) = &self.clip
@@ -523,6 +597,7 @@ impl<S: 'static> CanvasView<S> {
             state.room.set(room);
         }
         *state.name.borrow_mut() = Rc::clone(&link.key);
+        state.talk.learn(&link.messages, kit);
         let mut parts = Vec::new();
         if self.bar {
             parts.push(bar::toolbar(&link, state, kit, layer));
@@ -620,6 +695,7 @@ fn stage<S: 'static>(
     parts.push(frame(state, &camera, &painter.colors, kit, &link.key));
     parts.extend(field(link, state, &painter));
     parts.extend(presence::others(state, &camera, kit, &link.key));
+    parts.extend(remarks::marks(link, state, kit, &painter.colors, camera));
     let [drags, rolls, keys, ups, blurs, menus, places, gone] =
         std::array::from_fn(|_| link.clone());
     let count = state.canvas.elements().len().to_string();
@@ -650,9 +726,11 @@ fn stage<S: 'static>(
         .clip_soft(0.0)
         .cursor(tool.cursor(pans))
         .hit()
-        .on_layout_tx(move |s: &mut S, [x, y, _, _], _| {
+        .on_layout_tx(move |s: &mut S, [x, y, w, h], _| {
             let state = (places.get_mut)(s);
             state.origin = [x, y];
+            state.seek([w, h]);
+            state.retell_stale();
             // Before the first look nobody knew how much room the letters take.
             state.fit_objects(&places.fonts);
         })

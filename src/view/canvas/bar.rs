@@ -13,7 +13,9 @@ use super::tool::CanvasTool;
 use super::view::Link;
 use crate::model::base::Id;
 use crate::view::messages::{
-    CanvasCreateMessages, CanvasLookMessages, CanvasPresenceMessages, CanvasSlidesMessages,
+    CanvasCreateMessages, CanvasLibraryMessages, CanvasLookMessages, CanvasMessages,
+    CanvasPokerMessages, CanvasPresenceMessages, CanvasRemarkMessages, CanvasSlidesMessages,
+    CommentMessages,
 };
 use crate::view::patterns::signs::{REDO, UNDO};
 use crate::view::patterns::{FoldedLine, ToolItem};
@@ -46,6 +48,62 @@ static LOOK: Icon = Icon {
     view: 16.0,
     body: r#"<path d="M2.2 4H7.4M10.6 4H13.8M2.2 8H3.9M7.1 8H13.8M2.2 12H8.9M12.1 12H13.8M9 2.4A1.6 1.6 0 1 1 9 5.6A1.6 1.6 0 1 1 9 2.4ZM5.5 6.4A1.6 1.6 0 1 1 5.5 9.6A1.6 1.6 0 1 1 5.5 6.4ZM10.5 10.4A1.6 1.6 0 1 1 10.5 13.6A1.6 1.6 0 1 1 10.5 10.4Z" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" fill="none"/>"#,
 };
+
+/// The habits of drawing that can be turned on and off, and choosing all.
+fn habits(state: &CanvasState, messages: &CanvasMessages) -> Vec<(ToolItem, CanvasCommand)> {
+    use CanvasCommand as C;
+    if state.reads {
+        return Vec::new();
+    }
+    let keeps = ("keep-tool", &messages.keep_tool, state.keeps, "Q");
+    let grid = ("grid", &messages.grid, state.grid, "Ctrl+'");
+    let snap = ("snap", &messages.snap, state.snaps, "Alt+S");
+    let all = [(keeps, C::KeepTool), (grid, C::Grid), (snap, C::Snap)];
+    let mut items: Vec<(ToolItem, CanvasCommand)> = all
+        .into_iter()
+        .map(|((part, name, on, keys), command)| {
+            let item = ToolItem::switch(Id::new(part), name.clone(), on);
+            (item.shortcut(keys), command)
+        })
+        .collect();
+    let all = ToolItem::action(Id::new("choose-all"), messages.choose_all.clone());
+    items.push((all.shortcut("Ctrl+A"), C::ChooseAll));
+    items
+}
+
+/// The tools with the people at their end, if others are there.
+fn beside_people<S: 'static>(
+    line: El,
+    link: &Link<S>,
+    state: &CanvasState,
+    kit: &Kit,
+    layer: &mut Vec<El>,
+) -> El {
+    match presence::bar(link, state, kit, layer) {
+        None => line,
+        Some(people) => row()
+            .w_full()
+            .items_center()
+            .gap(measures(kit).space.related)
+            .child(line.grow(1.0).min_w(0.0))
+            .child(people),
+    }
+}
+
+/// What there is to do with the others, while some are there.
+fn together(state: &CanvasState, kit: &Kit) -> Vec<(ToolItem, CanvasCommand)> {
+    if state.people().others().next().is_none() {
+        return Vec::new();
+    }
+    let words = kit.ext::<CanvasPresenceMessages>();
+    let id = |part: &str| Id::new(part);
+    let shows = ToolItem::switch(id("others"), words.show.clone(), !state.others_are_hidden());
+    let gather = ToolItem::action(id("gather"), words.gather.clone());
+    vec![
+        (shows.shortcut("U"), CanvasCommand::Others),
+        (gather, CanvasCommand::Gather),
+    ]
+}
 
 pub(super) fn toolbar<S: 'static>(
     link: &Link<S>,
@@ -88,8 +146,13 @@ pub(super) fn toolbar<S: 'static>(
         add(look.keep(8).shortcut("S"), C::Panel(CanvasPanel::Look));
     }
     let tools = CanvasTool::ALL.into_iter().filter(|tool| {
-        let looks = matches!(tool, CanvasTool::Hand | CanvasTool::Laser);
-        (looks || !reads) && (*tool != CanvasTool::Image || link.emit.is_some())
+        let looks = matches!(
+            tool,
+            CanvasTool::Hand | CanvasTool::Laser | CanvasTool::Comment
+        );
+        (*tool != CanvasTool::Comment || state.talks())
+            && (looks || !reads)
+            && (*tool != CanvasTool::Image || link.emit.is_some())
     });
     for tool in tools {
         let on = state.tool == tool;
@@ -108,50 +171,39 @@ pub(super) fn toolbar<S: 'static>(
     add(closer.keep(1).group(1), C::ZoomIn);
     let all = ToolItem::action(id("show-all"), messages.show_all.clone()).icon_only(&ALL);
     add(all.keep(2).shortcut("Shift+1"), C::ShowAll);
-    if !state.reads {
-        let more = [
-            (
-                "keep-tool",
-                &messages.keep_tool,
-                state.keeps,
-                "Q",
-                C::KeepTool,
-            ),
-            ("grid", &messages.grid, state.grid, "Ctrl+'", C::Grid),
-            ("snap", &messages.snap, state.snaps, "Alt+S", C::Snap),
-        ];
-        for (part, name, on, keys, command) in more {
-            let item = ToolItem::switch(id(part), name.clone(), on);
-            add(item.in_menu().shortcut(keys), command);
-        }
-        let item = ToolItem::action(id("choose-all"), messages.choose_all.clone());
-        add(item.in_menu().shortcut("Ctrl+A"), C::ChooseAll);
+    for (item, command) in habits(state, messages) {
+        add(item.in_menu(), command);
     }
+    if !state.reads {
+        let name = &kit.ext::<CanvasLibraryMessages>().title;
+        let library = panel("show-library", name, CanvasPanel::Library);
+        add(library.in_menu(), C::Panel(CanvasPanel::Library));
+    }
+    let look = ToolItem::action(id("find"), messages.find.clone());
+    add(look.in_menu().shortcut("Ctrl+F"), C::Find);
     let words = kit.ext::<CanvasSlidesMessages>();
     let slides = panel("show-slides", &words.slides, CanvasPanel::Slides);
     add(slides.in_menu(), C::Panel(CanvasPanel::Slides));
     let contents = panel("show-contents", &words.contents, CanvasPanel::Contents);
     add(contents.in_menu(), C::Panel(CanvasPanel::Contents));
+    if state.hears() {
+        let name = &kit.ext::<CommentMessages>().title;
+        let list = panel("show-remarks", name, CanvasPanel::Remarks);
+        add(list.in_menu(), C::Panel(CanvasPanel::Remarks));
+        let name = kit.ext::<CanvasRemarkMessages>().show.clone();
+        let marks = ToolItem::switch(id("show-marks"), name, !state.talk.hidden);
+        add(marks.in_menu().shortcut("Shift+C"), C::ShowComments);
+    }
+    let poker = &kit.ext::<CanvasPokerMessages>().title;
+    let poker = panel("show-poker", poker, CanvasPanel::Poker);
+    add(poker.in_menu(), C::Panel(CanvasPanel::Poker));
     let map = ToolItem::switch(id("show-map"), words.overview.clone(), state.panels.map);
     add(map.in_menu().shortcut("M"), C::Map);
     let keys = ToolItem::action(id("keys"), messages.keys.clone());
     add(keys.in_menu().shortcut("?"), C::Help);
-    if state.people().others().next().is_some() {
-        let words = kit.ext::<CanvasPresenceMessages>();
-        let shows = !state.others_are_hidden();
-        let item = ToolItem::switch(id("others"), words.show.clone(), shows);
-        add(item.in_menu().shortcut("U"), C::Others);
-        let item = ToolItem::action(id("gather"), words.gather.clone());
-        add(item.in_menu(), C::Gather);
+    for (item, command) in together(state, kit) {
+        add(item.in_menu(), command);
     }
     let line = line.build(&state.tools, kit, layer);
-    match presence::bar(link, state, kit, layer) {
-        None => line,
-        Some(people) => row()
-            .w_full()
-            .items_center()
-            .gap(measures(kit).space.related)
-            .child(line.grow(1.0).min_w(0.0))
-            .child(people),
-    }
+    beside_people(line, link, state, kit, layer)
 }

@@ -20,8 +20,10 @@ use crate::model::base::{Id, Joint, ModelError, Sent, Snapshot};
 pub(super) const VERSION: u32 = 1;
 /// The most bytes of a name.
 pub(super) const NAME: usize = 200;
-/// The most changes in one text, and the most windows that a drawing knows.
+/// The most changes in one text.
 const CHANGES: usize = 100_000;
+/// The most bytes of the steps before that someone who joins gets.
+const PAST: usize = 4_000_000;
 /// The greatest number that all readers of JSON keep exactly.
 const LAST: u64 = 1 << 53;
 /// The names of the parts of an element, from the lowest bit.
@@ -61,8 +63,15 @@ pub fn read_message(text: &str) -> Result<Sent<CanvasChange>, ModelError> {
 
 /// Writes what someone who joins begins with. The drawing in it is a file of Excalidraw.
 pub fn write_snapshot(snapshot: &Snapshot<Canvas>) -> String {
-    let recent = snapshot.recent.iter();
-    let recent = recent.map(|step| Value::Array(step.iter().map(write).collect()));
+    // The newest ones. With all of them, a text of many large steps could not be read any more.
+    let mut left = PAST;
+    let recent = snapshot.recent.iter().rev().map_while(|step| {
+        let step = Value::Array(step.iter().map(write).collect());
+        left = left.checked_sub(step.to_string().len())?;
+        Some(step)
+    });
+    let mut recent: Vec<Value> = recent.collect();
+    recent.reverse();
     let numbers = snapshot.numbers.iter();
     let numbers = numbers.map(|(site, number)| (site.to_string(), (*number).into()));
     // A file does not know the notes of frames that are gone and that may come back.
@@ -74,7 +83,7 @@ pub fn write_snapshot(snapshot: &Snapshot<Canvas>) -> String {
         "deck": deck.as_ref().map(write),
         "drawing": drawing_value(&snapshot.data),
         "version": snapshot.version,
-        "recent": recent.collect::<Vec<_>>(),
+        "recent": recent,
         "numbers": numbers.collect::<Map<_, _>>(),
     })
     .to_string()
@@ -96,7 +105,8 @@ pub fn read_snapshot(text: &str) -> Result<Snapshot<Canvas>, ModelError> {
     let numbers = root["numbers"]
         .as_object()
         .ok_or(ModelError::InvalidDomain)?;
-    if numbers.len() > CHANGES || numbers.keys().any(|site| site.len() > NAME) {
+    // The size of the text limits how many there are: each window that was ever open is one.
+    if numbers.keys().any(|site| site.len() > NAME) {
         return Err(too_long());
     }
     let numbers = numbers.iter();

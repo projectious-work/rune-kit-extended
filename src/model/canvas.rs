@@ -23,7 +23,9 @@ mod library;
 mod mind;
 mod note;
 mod object;
+mod poker;
 mod records;
+mod remarks;
 mod restyle;
 mod rough;
 mod shape;
@@ -66,10 +68,19 @@ pub use note::{
     NOTES, Note, NoteReaction, Paper, REACTIONS, ReactionSign, TAGS, Tag, add_notes, note_texts,
 };
 pub use object::{Object, Slot};
+pub use poker::{
+    Poker, PokerCard, PokerChange, PokerDeck, PokerRound, PokerSet, PokerSubject, PokerSummary,
+    PokerTable, RoundId, estimate_fields, read_poker, set_estimate, set_estimate_field,
+    write_poker,
+};
 pub(crate) use records::month_from;
 pub use records::{
     FieldKind, FilterTest, Layout, Record, RecordChoice, RecordField, RecordFilter, RecordGroup,
     RecordSort, RecordValue, Records, TimeScale, date_of, day_of, weekday_of,
+};
+pub use remarks::{
+    REMARK_NOTES, REMARK_TEXT, REMARKS, Remark, RemarkAct, RemarkChange, RemarkNote, RemarkSpot,
+    RemarkThread, Remarks, read_remarks, write_remarks,
 };
 pub use restyle::{BoardAct, Common, LookChange, Shared, restyle};
 pub use rough::{Paint, Stroke, strokes};

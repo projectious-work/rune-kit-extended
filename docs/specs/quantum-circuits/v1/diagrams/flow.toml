@@ -1,0 +1,45 @@
+[[node]]
+id = "host"
+name = "Application lists the steps"
+column = 0
+row = 0
+source = "QCI-010"
+
+[[node]]
+id = "check"
+name = "Library checks every step"
+column = 1
+row = 0
+new = true
+source = "QCI-021"
+
+[[node]]
+id = "place"
+name = "Each step finds its column"
+column = 2
+row = 0
+new = true
+source = "QCI-010"
+
+[[node]]
+id = "draw"
+name = "User reads the circuit"
+column = 3
+row = 0
+role = "person"
+type = "person"
+
+[[link]]
+from = "host"
+to = "check"
+text = "wires and steps"
+
+[[link]]
+from = "check"
+to = "place"
+text = "steps that can be"
+
+[[link]]
+from = "place"
+to = "draw"
+text = "drawing"

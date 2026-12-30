@@ -127,7 +127,6 @@ const ORDER: &[&str] = &[
     "print",
     "editors",
     "viewers",
-    "canvas",
     "notices",
     "assistant",
     "operations",
@@ -138,6 +137,7 @@ const ORDER: &[&str] = &[
     "chess",
     "algorithms",
     "bibliography",
+    "canvas",
 ];
 
 /// The stories of every enabled feature, in the order of the features, then as written.
@@ -177,10 +177,10 @@ pub fn stories() -> Vec<Story> {
         all.extend(chess::stories());
         #[cfg(feature = "viewers")]
         all.extend(viewers::stories());
-        #[cfg(feature = "canvas")]
-        all.extend(canvas::stories());
         #[cfg(feature = "chemistry")]
         all.extend(chemistry::stories());
+        #[cfg(feature = "canvas")]
+        all.extend(canvas::stories());
         // A stable sort: within a feature the specimen comes before the components. A feature
         // that is not listed comes last.
         all.sort_by_key(|s| {

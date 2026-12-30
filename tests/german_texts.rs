@@ -6,8 +6,8 @@
     feature = "special-inputs",
     feature = "workbench",
     feature = "assistant",
-    feature = "canvas",
     feature = "bibliography",
+    feature = "canvas",
     feature = "charts-special",
     feature = "chemistry",
     feature = "data-grid",
@@ -35,13 +35,14 @@ use rune_kit_extended::rune_kit::Kit;
 use rune_kit_extended::view::messages::{
     AlgorithmMessages, AssistantMessages, BibliographyMessages, BiologyMessages,
     CanvasCreateMessages, CanvasLibraryMessages, CanvasLookMessages, CanvasMessages,
-    CanvasMindMessages, CanvasNoteMessages, CanvasPresenceMessages, CanvasRecordsMessages,
-    CanvasSlidesMessages, CanvasTableMessages, ChartMessages, ChemistryMessages, ChessMessages,
-    CommentMessages, DateStyle, DrawingMessages, EditorMessages, ExportMessages,
-    FileManagerMessages, GanttDetailMessages, GraphMessages, GridTexts, InputMessages, Locale,
-    MapMessages, MathMessages, Messages, MobileMessages, NoticeMessages, OperationsMessages,
-    PeopleMessages, PortfolioMessages, PrintMessages, ScheduleMessages, SpecialMessages,
-    SwimlaneMessages, TourMessages, ViewerMessages, WorkbenchMessages, german, german_label,
+    CanvasMindMessages, CanvasNoteMessages, CanvasPokerMessages, CanvasPresenceMessages,
+    CanvasRecordsMessages, CanvasRemarkMessages, CanvasSlidesMessages, CanvasTableMessages,
+    ChartMessages, ChemistryMessages, ChessMessages, CommentMessages, DateStyle, DrawingMessages,
+    EditorMessages, ExportMessages, FileManagerMessages, GanttDetailMessages, GraphMessages,
+    GridTexts, InputMessages, Locale, MapMessages, MathMessages, Messages, MobileMessages,
+    NoticeMessages, OperationsMessages, PeopleMessages, PortfolioMessages, PrintMessages,
+    ScheduleMessages, SpecialMessages, SwimlaneMessages, TourMessages, ViewerMessages,
+    WorkbenchMessages, german, german_label,
 };
 use rune_kit_extended::view::stories::{Story, stories};
 use serde_json::Value;
@@ -99,9 +100,11 @@ fn tables() -> Vec<Table> {
         CanvasLibraryMessages
         CanvasLookMessages
         CanvasNoteMessages
+        CanvasPokerMessages
         CanvasSlidesMessages
         CanvasMindMessages
         CanvasPresenceMessages
+        CanvasRemarkMessages
         SwimlaneMessages
         PeopleMessages
         MobileMessages

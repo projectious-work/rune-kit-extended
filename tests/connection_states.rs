@@ -94,7 +94,7 @@ fn view(app: &App, _: &mut Cx<App>) -> El {
 }
 
 fn run(app: App) -> Runtime<App> {
-    let mut rt = Runtime::new(app, view, (560.0, 620.0), Env::new(false, 1.0));
+    let mut rt = Runtime::new(app, view, (560.0, 760.0), Env::new(false, 1.0));
     settle(&mut rt);
     rt
 }
@@ -397,7 +397,7 @@ fn the_states_are_drawn_light_and_dark() {
     };
     for (mode, dark) in [("light", false), ("dark", true)] {
         for (name, state) in [("problems", loud(dark)), ("waiting", quiet(dark))] {
-            let mut rt = Runtime::new(state, view, (560.0, 620.0), Env::new(dark, 2.0));
+            let mut rt = Runtime::new(state, view, (560.0, 760.0), Env::new(dark, 2.0));
             for _ in 0..40 {
                 rt.frame(1.0 / 60.0);
             }

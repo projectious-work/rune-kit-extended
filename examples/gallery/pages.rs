@@ -123,6 +123,10 @@ pub enum Page {
     Pedigree,
     /// Chess diagrams and games.
     Chess,
+    /// Commutative diagrams and proof trees.
+    Proofs,
+    /// Quantum circuits: wires, gates and measurements.
+    Quantum,
     /// Panels in tabs that the user arranges.
     Docking,
     Ribbon,
@@ -155,6 +159,8 @@ pub enum Page {
     ImageEditing,
     /// A free drawing.
     Canvas,
+    /// A team looks back and ahead on one canvas.
+    Whiteboard,
     /// The files of a project.
     FileManager,
     /// A document that has pages.
@@ -179,6 +185,10 @@ pub enum Page {
     Circuits,
     /// Constructions with exact lengths and angles, and sets that overlap.
     Geometry,
+    /// Signals over time, registers and heads of protocols.
+    Timing,
+    /// What happens to particles, as lines that meet.
+    Feynman,
     /// The values of this build.
     Overview,
     /// The four plot scenes.
@@ -351,6 +361,7 @@ const GROUPS: [Group; 10] = [
             Page::Images,
             Page::ImageEditing,
             Page::Canvas,
+            Page::Whiteboard,
             Page::FileManager,
             Page::Export,
             Page::Print,
@@ -426,6 +437,7 @@ const GROUPS: [Group; 10] = [
         pages: &[
             Page::Formulas,
             Page::Algorithms,
+            Page::Timing,
             Page::Alignment,
             Page::Membrane,
             Page::Phylogeny,
@@ -433,6 +445,9 @@ const GROUPS: [Group; 10] = [
             Page::Chess,
             Page::Bibliography,
             Page::Chemistry,
+            Page::Proofs,
+            Page::Feynman,
+            Page::Quantum,
         ],
     },
 ];
@@ -508,6 +523,9 @@ impl Page {
             Page::Phylogeny => about("phylogeny", "Phylogeny", &signs::DESCENT, "Who descends from whom, and how long ago."),
             Page::Pedigree => about("pedigree", "Pedigree", &signs::FAMILY, "A family over generations and who has a condition."),
             Page::Chess => about("chess", "Chess", &signs::PAWN, "A game to read move by move, a board to play on, and diagrams as books print them."),
+            Page::Proofs => about("proofs", "Diagrams and proofs", &signs::SQUARE, "Commutative diagrams with formulas on their arrows, and proofs as trees."),
+            Page::Feynman => about("feynman", "Feynman diagrams", &signs::FEYNMAN, "Particles that meet, change and part, as lines and vertices."),
+            Page::Quantum => about("quantum-circuits", "Quantum circuits", &signs::QUANTUM, "Qubits, the gates that act on them, and what a measurement does."),
             Page::Pivot => about("pivot", "Pivot table", &signs::PIVOT, "5,000 orders totalled by the fields that you put on rows and columns."),
             Page::Phones => about("phone-layouts", "Phone layouts", &super::phones::PHONE, "An application, a table, a dashboard and a toolbar as wide as a phone."),
             Page::TaskList => about("task-list", "Task list", &signs::TASKS, "Tasks below their phases, with saved views and actions on many tasks."),
@@ -542,8 +560,9 @@ impl Page {
             Page::ImageEditing => about("image-editing", "Image editing", &signs::CROP, "A picture to turn, cut and mark before it is sent on."),
             Page::BlockEditor => about("block-editor", "Block editor", &signs::BLOCKS, "Write a document from headings, lists, tables and pictures."),
             Page::Comments => about("comments", "Comments", &signs::SPEECH, "Discuss words in a document, or a whole record."),
-            Page::Canvas => about("canvas", "Canvas", &signs::SKETCH, "Shapes, arrows, notes and texts on a ground without edges."),
             Page::Bibliography => about("bibliography", "Bibliography", &signs::BOOK, "Citations in a text, and the works that they lead to."),
+            Page::Canvas => about("canvas", "Canvas", &signs::SKETCH, "Shapes, arrows, notes and texts on a ground without edges."),
+            Page::Whiteboard => about("whiteboard", "Whiteboard", &signs::STICKY, "Notes, a board of tasks, a table and a mind map side by side."),
             Page::FileManager => about("file-manager", "File manager", &glyphs::FOLDER_OPEN, "Files and folders to open, rename, move and delete."),
             Page::Paged => about("page-view", "Paged documents", &signs::PAGES, "A PDF or a converted office document, page by page or as text."),
             Page::Networks => about("networks", "Large networks", &signs::GRAPH, "Up to 2,500 packages that arrange themselves, to search and to follow."),
@@ -556,6 +575,7 @@ impl Page {
             Page::Entities => about("entities", "Entities and processes", &signs::ENTITIES, "Things and how they are related, and the steps of a process."),
             Page::Circuits => about("circuits", "Circuits and logic", &signs::CIRCUIT, "Circuits and logic gates with their usual signs."),
             Page::Geometry => about("geometry", "Geometry and sets", &signs::FIGURES, "Constructions with exact lengths and angles, and sets that overlap."),
+            Page::Timing => about("timing", "Timing and bit fields", &signs::TIMING, "Signals over time as in a data sheet, and registers and packets bit by bit."),
             Page::Overview => about("overview", "Build and computer", &glyphs::INFO, "What this build is and how it draws."),
             Page::Plot => about("plot", "Plot trial", &glyphs::FILE_CODE, "Four plot scenes to zoom, pan and drag."),
             Page::Video => about("video", "Video", &glyphs::TRIANGLE_RIGHT, "A short clip without sound."),
@@ -632,6 +652,7 @@ impl Page {
             Page::Entities => "Entity relationship diagrams in the notation of Chen and with crow's feet, and process chains.",
             Page::Circuits => "Circuits and logic gates drawn with the signs of the standards.",
             Page::Geometry => "Geometric constructions with marks for angles and lengths, and Venn and Euler diagrams.",
+            Page::Timing => "Timing diagrams with measures between their edges, also from WaveJSON, and the bit fields of registers and protocols.",
             Page::Delivery => "Burn-down, burn-up, cumulative flow, cycle time and throughput from the records of a team.",
             Page::Shares => "Treemap, sunburst, Sankey diagram and a ring with one segment for each answer.",
             Page::Goals => "Gauge, bars against targets, funnel and radar.",
@@ -663,10 +684,14 @@ impl Page {
             Page::Phylogeny => "The primates, angular or round, with branches that close, and a tree with thousands of tips.",
             Page::Pedigree => "Four generations with twins, carriers and related parents.",
             Page::Chess => "Diagrams and moves as LaTeX sets them, and a board that knows the rules, reads and writes PGN and FEN.",
+            Page::Proofs => "Arrows between objects and proof trees that arrange themselves, with formulas as labels.",
+            Page::Feynman => "Feynman diagrams that arrange themselves, with waves, coils and momenta, and names as formulas.",
+            Page::Quantum => "Quantum circuits whose steps find their own columns, with controls, results, frames and formulas.",
             Page::JsonTree => "A tree of JSON that keeps every number as it was written and draws only the rows in view.",
             Page::Images => "A carousel that takes touch and keys, and a line between two pictures.",
             Page::ImageEditing => "Turning, cutting and marking a picture; what is covered is gone in the new one.",
             Page::Canvas => "Drawing freely as on a whiteboard, with arrows that hold on, texts, pictures and views of the application.",
+            Page::Whiteboard => "What a team needs for a workshop, all of it on one canvas and with cards that snap into their column.",
             Page::FileManager => "Rows or tiles with a path, several chosen entries, and changes that the host decides.",
             Page::Paged => "Pages that the host draws when they come into view, with search, zoom, parts and the text for screen readers.",
             Page::Start | Page::Overview | Page::Plot | Page::Video | Page::Standard(_) | Page::Planned(_) => return None,
@@ -730,6 +755,7 @@ impl Page {
                 | Page::JsonTree
                 | Page::ImageEditing
                 | Page::Canvas
+                | Page::Whiteboard
                 | Page::FileManager
                 | Page::Paged
                 | Page::Networks
@@ -742,6 +768,10 @@ impl Page {
                 | Page::Entities
                 | Page::Circuits
                 | Page::Geometry
+                | Page::Timing
+                | Page::Proofs
+                | Page::Feynman
+                | Page::Quantum
         )
     }
 

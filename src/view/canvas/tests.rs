@@ -406,3 +406,126 @@ fn named_text(state: &CanvasState, id: &Id) -> String {
         _ => unreachable!(),
     }
 }
+
+#[test]
+fn cnv068_lines_become_notes_or_a_mind_map() {
+    let mut state = state();
+    assert!(state.put_lines("one\ntwo\n\nthree", false));
+    assert_eq!(state.canvas().elements().len(), 3);
+    assert_eq!(state.chosen().len(), 3);
+    assert!(state.run(CanvasCommand::ToTable));
+    assert_eq!(state.canvas().elements().len(), 1);
+    assert!(state.run(CanvasCommand::ToNotes));
+    assert_eq!(state.canvas().elements().len(), 3);
+    assert!(state.put_lines("root\n  one\n  two", true));
+    assert_eq!(state.canvas().elements().len(), 4);
+    assert!(!state.put_lines(" \n ", false));
+}
+
+#[test]
+fn cnv069_what_is_dragged_into_a_frame_belongs_to_it() {
+    let mut state = state();
+    let shape = draw(
+        &mut state,
+        CanvasTool::Rectangle,
+        [500.0, 10.0],
+        [560.0, 60.0],
+    );
+    let frame = draw(&mut state, CanvasTool::Frame, [0.0, 0.0], [300.0, 300.0]);
+    let of = |state: &CanvasState| state.canvas().get(&shape).unwrap().frame.clone();
+    assert_eq!(of(&state), None);
+    // By its edge, because it has no fill.
+    state.set_tool(CanvasTool::Select);
+    drag(&mut state, at(500.0, 30.0), at(100.0, 100.0));
+    assert_eq!(of(&state), Some(frame.clone()));
+    // It goes with its frame, and out of it again.
+    drag(&mut state, at(100.0, 100.0), at(600.0, 100.0));
+    assert_eq!(of(&state), None);
+    state.choose([shape.clone()]);
+    assert!(state.run(CanvasCommand::FrameAround));
+    assert!(of(&state).is_some_and(|id| id != frame));
+}
+
+#[test]
+fn cnv073_two_presses_take_a_point_of_a_line_away() {
+    let mut state = state();
+    let id = draw(&mut state, CanvasTool::Line, [0.0, 0.0], [200.0, 0.0]);
+    drag(&mut state, at(100.0, 0.0), at(100.0, 80.0));
+    assert_eq!(state.canvas().get(&id).unwrap().points().len(), 3);
+    click(&mut state, at(100.0, 80.0));
+    click(
+        &mut state,
+        Pointer {
+            clicks: 2,
+            ..at(100.0, 80.0)
+        },
+    );
+    assert_eq!(state.canvas().get(&id).unwrap().points().len(), 2);
+    assert!(state.run(CanvasCommand::Undo));
+    assert_eq!(state.canvas().get(&id).unwrap().points().len(), 3);
+}
+
+#[test]
+fn cnv073_two_presses_let_a_part_of_an_elbow_arrow_find_its_place_again() {
+    let mut state = state();
+    state.course = Course::Elbow;
+    let to = [[0.0, 0.0], [300.0, 200.0]];
+    for [x, y] in to {
+        draw(
+            &mut state,
+            CanvasTool::Rectangle,
+            [x, y],
+            [x + 100.0, y + 60.0],
+        );
+    }
+    let id = draw(&mut state, CanvasTool::Arrow, [98.0, 30.0], [302.0, 230.0]);
+    let points = |state: &CanvasState| state.canvas().get(&id).unwrap().points();
+    let first = points(&state);
+    drag(&mut state, at(200.0, 130.0), at(240.0, 130.0));
+    assert_ne!(points(&state), first);
+    let there = at(240.0, 130.0);
+    click(&mut state, there);
+    click(&mut state, Pointer { clicks: 2, ..there });
+    assert_eq!(points(&state), first);
+}
+
+#[test]
+fn cnv074_an_arrow_from_an_element_to_itself_goes_around_its_corner() {
+    let mut state = state();
+    draw(
+        &mut state,
+        CanvasTool::Rectangle,
+        [100.0, 100.0],
+        [300.0, 200.0],
+    );
+    let id = draw(
+        &mut state,
+        CanvasTool::Arrow,
+        [200.0, 100.0],
+        [300.0, 150.0],
+    );
+    let arrow = state.canvas().get(&id).unwrap();
+    assert!(arrow.points().len() > 2, "{:?}", arrow.points());
+}
+
+#[test]
+fn cnv075_a_shape_of_the_list_grows_with_its_label() {
+    use crate::model::canvas::{Outline, Words};
+    for outline in Outline::ALL.iter().copied() {
+        let form = Form::Shape(outline);
+        let mut element = Element::new(Id::new("a"), form, [0.0, 0.0, 120.0, 60.0]);
+        element.label = Some(Words::new("many words ".repeat(20)));
+        let grown = super::writing::roomy(&element, &FONTS);
+        let Form::Shape(shape) = &grown.form else {
+            panic!("it stays a shape");
+        };
+        let ([_, _, _, high], _) = super::writing::text_box(&grown, &FONTS).unwrap();
+        let room = shape.room([grown.area[2], grown.area[3]])[3];
+        assert!(high <= room + 1.0, "{outline:?}: {high} in {room}");
+        assert_eq!(
+            super::writing::roomy(&grown, &FONTS).area,
+            grown.area,
+            "{outline:?}"
+        );
+    }
+}

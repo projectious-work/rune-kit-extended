@@ -1,5 +1,7 @@
 //! One conversation: what it is about, its comments, and the field for an answer.
 
+use std::rc::Rc;
+
 use rune::{El, Key, col, el, row, text};
 use rune_kit::{Button, ButtonVariant, ControlSize, Kit, TextArea};
 
@@ -21,7 +23,7 @@ pub(super) struct Cards<S> {
     pub(super) link: Link<S>,
     pub(super) kit: Kit,
     /// What the texts of all comments in view may cost.
-    pub(super) room: std::rc::Rc<Room>,
+    pub(super) room: Rc<Room>,
 }
 
 /// A field with its buttons.
@@ -83,7 +85,8 @@ impl<S: 'static> Cards<S> {
         let layout = measures(kit);
         let (link, id) = (self.link.clone(), thread.id.clone());
         let (keys, own) = (self.link.clone(), thread.id.clone());
-        self.about(&thread.about)
+        let opener = self
+            .about(&thread.about)
             .key(key)
             .role("button")
             .label(brief(thread.about.clone()))
@@ -96,18 +99,22 @@ impl<S: 'static> Cards<S> {
                 layout.space.hairline,
                 kit.c.border_focus,
             )
-            .on_key(move |s: &mut S, event, tx| {
-                let opens = match &event.key {
-                    Key::Enter => true,
-                    Key::Text(t) => t == " ",
-                    _ => false,
-                };
-                if opens {
-                    keys.open(s, &own, tx);
-                }
-                opens
-            })
-            .on_press(self.link.press(move |s, tx| link.open(s, &id, tx)))
+            .on_press(self.link.press(move |s, tx| link.open(s, &id, tx)));
+        // A picture in a story has no state that a key could change.
+        if self.link.still {
+            return opener;
+        }
+        opener.on_key(move |s: &mut S, event, tx| {
+            let opens = match &event.key {
+                Key::Enter => true,
+                Key::Text(t) => t == " ",
+                _ => false,
+            };
+            if opens {
+                keys.open(s, &own, tx);
+            }
+            opens
+        })
     }
 
     /// What the host could not do in a conversation that is not open or does not show.
@@ -116,7 +123,7 @@ impl<S: 'static> Cards<S> {
         let key = format!("{}/failed", state.key);
         let opener = thread.map(|thread| self.opener(thread, format!("{key}/open")));
         let messages = self.kit.ext::<CommentMessages>();
-        let state_mut = self.link.state_mut;
+        let state_mut = Rc::clone(&self.link.state_mut);
         let dismiss = Button::new(messages.dismiss.clone())
             .variant(ButtonVariant::Ghost)
             .control_size(ControlSize::Small)
@@ -320,7 +327,8 @@ impl<S: 'static> Cards<S> {
                 .on_press(press);
             self.high(button.build(&self.kit).key(format!("{key}/{id}")))
         };
-        let (state_mut, own, words) = (self.link.state_mut, ids.clone(), comment.text.clone());
+        let state_mut = Rc::clone(&self.link.state_mut);
+        let (own, words) = (ids.clone(), comment.text.clone());
         let focus = format!("{key}/edit-field");
         let edit = self.link.press(move |s, tx| {
             state_mut(s).edit(&own.0, &own.1, &words);
@@ -328,6 +336,7 @@ impl<S: 'static> Cards<S> {
         });
         let own = ids.clone();
         let focus = format!("{key}/keep");
+        let state_mut = Rc::clone(&self.link.state_mut);
         let delete = self.link.press(move |s, tx| {
             state_mut(s).asking = Some(own.clone());
             tx.focus(focus.clone(), tx.by_keys());
@@ -428,12 +437,13 @@ impl<S: 'static> Cards<S> {
             .invalid(long)
             .read_only(state.is_waiting(work) || self.link.still);
         if !self.link.still {
-            let state_mut = self.link.state_mut;
+            let state_mut = Rc::clone(&self.link.state_mut);
+            let typing = Rc::clone(&state_mut);
             let [edits, typed, sent, left] = std::array::from_fn(|_| work.clone());
             let (sends, leaves) = (self.link.clone(), self.link.clone());
             field = field
                 .on_edit_opt(move |s: &mut S| state_mut(s).field_mut(&edits))
-                .on_change(move |s: &mut S, _| state_mut(s).typed(&typed))
+                .on_change(move |s: &mut S, _| typing(s).typed(&typed))
                 .on_submit(move |s: &mut S, tx| sends.send(s, &sent, tx))
                 .on_key(move |s: &mut S, event, tx| {
                     // Words that are not sent yet must not go by one key.

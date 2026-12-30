@@ -12,9 +12,12 @@ use crate::model::base::{Id, ModelError};
 pub(super) const ELEMENTS: usize = 20_000;
 /// The most bytes of all pictures together.
 pub const IMAGES: usize = 64_000_000;
+/// The most pictures.
+pub(super) const PICTURES: usize = 2_000;
 
 /// A picture as the bytes of its file. The library decodes nothing: the host gives the view its
-/// pixels.
+/// pixels. Files that others made hold pictures that nobody checked; one of the kind `image/svg+xml`
+/// may point to other files or addresses, which the host must not follow.
 #[derive(Clone, PartialEq, Eq)]
 pub struct CanvasImage {
     /// The kind of the file, such as `image/png`.
@@ -297,11 +300,12 @@ impl Canvas {
     ///
     /// # Errors
     ///
-    /// Pictures of more than 64 million bytes together.
+    /// More than 2,000 pictures, or more than 64 million bytes together.
     pub fn add_image(&mut self, id: Id, image: CanvasImage) -> Result<(), ModelError> {
         let others = self.images.iter().filter(|(other, _)| **other != id);
         let used: usize = others.map(|(_, image)| image.bytes.len()).sum();
-        if used.saturating_add(image.bytes.len()) > IMAGES {
+        let many = self.images.len() >= PICTURES && !self.images.contains_key(&id);
+        if many || used.saturating_add(image.bytes.len()) > IMAGES {
             return Err(ModelError::LimitExceeded {
                 limit: "canvas_images",
             });

@@ -9,17 +9,20 @@ use rune::{Pixels, PointerPress};
 use super::camera::Camera;
 use super::command::CanvasCommand;
 use super::gesture::Doing;
+use super::menu::Submenu;
 use super::object::ObjectState;
 use super::paint::Kept;
 use super::panel::Panels;
 use super::presence::Others;
+use super::remarks::Talk;
 use super::tool::CanvasTool;
 use super::writing::Writing;
 use crate::model::base::{Id, ModelError, Received, Sent, Shared, Snapshot};
 use crate::model::canvas::{
-    Canvas, CanvasChange, CanvasImage, Course, Element, Form, Guide, Head, Look, Object, Words,
-    around, bounds, mark, turned,
+    Canvas, CanvasChange, CanvasImage, Course, Element, Form, Guide, Head, Look, Object, Poker,
+    Words, around, bounds, fill_frame, mark, refit, turned, whole,
 };
+use crate::model::time::Instant;
 use crate::view::patterns::Fold;
 
 /// The most steps that can be undone.
@@ -30,6 +33,8 @@ pub(super) const GRID: f32 = 20.0;
 const AROUND: f32 = 32.0;
 /// The room between a new object and what is there, in points of the drawing.
 const BESIDE: f32 = 40.0;
+/// A drawing that is shown smaller than this cannot be read.
+const READABLE: f32 = 0.3;
 /// The longest side of a picture that is put on the canvas, in points of the drawing.
 const PICTURE: f32 = 480.0;
 
@@ -75,6 +80,8 @@ pub struct CanvasState {
     revision: u64,
     /// Which part shows; without one, all of it.
     pub(super) camera: Option<Camera>,
+    /// Whether the user or the host wanted to see all of it.
+    all: bool,
     /// The size of the view when it was built last.
     pub(super) view: Cell<[f32; 2]>,
     pub(super) tool: CanvasTool,
@@ -102,6 +109,8 @@ pub struct CanvasState {
     pub(super) snaps: bool,
     pub(super) reads: bool,
     pub(super) menu: Option<PointerPress>,
+    /// The part of the menu that is open beside it.
+    pub(super) submenu: Option<Submenu>,
     /// Where the view is in the window.
     pub(super) origin: [f32; 2],
     /// What was copied last, and the text that went to the clipboard for it.
@@ -126,9 +135,23 @@ pub struct CanvasState {
     /// The drawing as several people change it, if they do.
     joint: Option<Shared<Canvas>>,
     pub(super) others: Others,
+    /// The time of the host.
+    pub(super) now: Option<Instant>,
+    pub(super) talk: Talk,
+    pub(super) poker: Poker,
 }
 
 impl CanvasState {
+    /// The time that the host said last.
+    pub fn now(&self) -> Option<Instant> {
+        self.now
+    }
+
+    /// Says what time it is. The library has no clock; the host calls it as often as it likes.
+    pub fn set_now(&mut self, now: Instant) {
+        self.now = Some(now);
+    }
+
     /// Goes into an object, whose parts then take input.
     pub(super) fn enter(&mut self, id: &Id) -> bool {
         let there = self.canvas.get(id);
@@ -209,6 +232,7 @@ impl CanvasState {
             tools: std::mem::take(&mut self.tools),
             panels: std::mem::take(&mut self.panels),
             others: std::mem::take(&mut self.others),
+            now: self.now,
             ..CanvasState::new(canvas)
         };
     }
@@ -233,6 +257,9 @@ impl CanvasState {
         if before == self.canvas {
             return false;
         }
+        self.hold_view(&before);
+        self.house(&before);
+        self.talk_on(&before);
         if self.joint.is_some() {
             self.publish(false);
             self.revision += 1;
@@ -245,6 +272,38 @@ impl CanvasState {
         self.redo.clear();
         self.revision += 1;
         true
+    }
+
+    /// The part that showed at the beginning stays, also when the drawing changes.
+    fn hold_view(&mut self, before: &Canvas) {
+        if self.revision == 0 && self.camera.is_none() && !self.all {
+            let shown = Self::box_of(before.elements()).unwrap_or_default();
+            let shown = Camera::around(shown, self.view.get(), AROUND);
+            if let Some(first) = self.opening(shown) {
+                self.camera = Some(first);
+            }
+        }
+    }
+
+    /// Gives what is new, moved or resized since `before` to the frame where it is now.
+    fn house(&mut self, before: &Canvas) {
+        let (mut moved, mut frames) = (Vec::new(), Vec::new());
+        for element in self.canvas.elements() {
+            let old = before.get(&element.id);
+            if old.is_some_and(|old| old.area == element.area && old.angle == element.angle) {
+                continue;
+            }
+            if !matches!(element.form, Form::Frame(_)) {
+                moved.push(element.id.clone());
+            } else if old.is_none_or(|old| old.area[2..] != element.area[2..]) {
+                // One that only moved took what it holds along, and nothing else.
+                frames.push(element.id.clone());
+            }
+        }
+        refit(&mut self.canvas, &moved);
+        for frame in frames {
+            fill_frame(&mut self.canvas, &frame);
+        }
     }
 
     /// Whether there is a step to undo.
@@ -270,7 +329,9 @@ impl CanvasState {
         let Some(canvas) = self.undo.pop() else {
             return false;
         };
-        self.redo.push(std::mem::replace(&mut self.canvas, canvas));
+        let before = std::mem::replace(&mut self.canvas, canvas);
+        self.talk_on(&before);
+        self.redo.push(before);
         self.stepped();
         true
     }
@@ -285,7 +346,9 @@ impl CanvasState {
         let Some(canvas) = self.redo.pop() else {
             return false;
         };
-        self.undo.push(std::mem::replace(&mut self.canvas, canvas));
+        let before = std::mem::replace(&mut self.canvas, canvas);
+        self.talk_on(&before);
+        self.undo.push(before);
         self.stepped();
         true
     }
@@ -293,7 +356,8 @@ impl CanvasState {
     /// Shows what several people have, after a step was taken back or again.
     fn shown_again(&mut self) -> bool {
         if let Some(joint) = &self.joint {
-            self.canvas = joint.data().clone();
+            let before = std::mem::replace(&mut self.canvas, joint.data().clone());
+            self.talk_on(&before);
         }
         self.stepped();
         true
@@ -378,6 +442,7 @@ impl CanvasState {
         let Some(change) = CanvasChange::between(&old, new) else {
             return done;
         };
+        let shown = self.canvas.clone();
         let writing = self.writing.as_mut().map(|writing| &mut writing.before);
         let mut before: Vec<&mut Canvas> = [self.before.as_mut(), self.tried.as_mut(), writing]
             .into_iter()
@@ -391,6 +456,8 @@ impl CanvasState {
                 change.put(canvas, Some(&old));
             }
         }
+        self.hold_view(&shown);
+        self.talk_on(&shown);
         self.stepped();
         if self
             .live
@@ -403,13 +470,17 @@ impl CanvasState {
         done
     }
 
-    /// Tells the others what is different now. `joined` makes it a part of the last step.
+    /// Tells the others what is different now. `joined` makes it a part of the last step of the user, if there is one.
     pub(super) fn publish(&mut self, joined: bool) {
         let Some(joint) = &mut self.joint else {
             return;
         };
         if let Some(change) = CanvasChange::between(joint.data(), &self.canvas) {
-            joint.change(change, joined);
+            if joined {
+                joint.settle(change);
+            } else {
+                joint.change(change, false);
+            }
             // Arrows find their way again, for everyone alike.
             if !joint.data().same(&self.canvas) {
                 self.canvas = joint.data().clone();
@@ -492,6 +563,15 @@ impl CanvasState {
             self.inside = None;
         }
         self.tool = tool;
+    }
+
+    /// The tool that comes back after a comment was put on the drawing.
+    pub(super) fn usual_tool(&self) -> CanvasTool {
+        match (self.keeps, self.reads) {
+            (true, _) => self.tool,
+            (false, true) => CanvasTool::Hand,
+            (false, false) => CanvasTool::Select,
+        }
     }
 
     /// Whether a tool stays taken after an element was drawn. Otherwise the arrow to choose comes back.
@@ -577,8 +657,18 @@ impl CanvasState {
             .filter(|_| !self.whole.get())
             .unwrap_or_else(|| {
                 let all = Self::box_of(self.canvas.elements()).unwrap_or_default();
-                Camera::around(all, self.view.get(), AROUND)
+                let all = Camera::around(all, self.view.get(), AROUND);
+                self.opening(all).unwrap_or(all)
             })
+    }
+
+    /// The first frame, where the whole drawing would be too small to read when it opens, as on a phone.
+    fn opening(&self, all: Camera) -> Option<Camera> {
+        if self.revision > 0 || self.all || self.whole.get() || all.scale >= READABLE {
+            return None;
+        }
+        let first = self.canvas.deck.slides(&self.canvas).into_iter().next()?;
+        Some(Camera::around(first.area, self.view.get(), AROUND))
     }
 
     /// The camera, which stays where it is from now on.
@@ -592,6 +682,7 @@ impl CanvasState {
     pub fn show_all(&mut self) {
         self.stop_following();
         self.camera = None;
+        self.all = true;
     }
 
     /// Shows this box of the drawing as large as it fits, but not larger than life.
@@ -712,17 +803,7 @@ impl CanvasState {
     /// All that is chosen together with an element: its group as a whole, or a part of the group that
     /// the user went into.
     pub(super) fn together(&self, element: &Element) -> Vec<Id> {
-        let depth = match &self.inside {
-            Some(inside) => element.groups.iter().position(|g| g == inside),
-            None => Some(element.groups.len()),
-        };
-        let depth = depth.unwrap_or(element.groups.len());
-        let Some(group) = depth.checked_sub(1).and_then(|at| element.groups.get(at)) else {
-            return vec![element.id.clone()];
-        };
-        let members = self.canvas.elements();
-        let members = members.filter(|e| e.groups.contains(group));
-        members.map(|e| e.id.clone()).collect()
+        whole(&self.canvas, &element.id, self.inside.as_ref())
     }
 
     /// The shared elements that a view of this part of the drawing needs.

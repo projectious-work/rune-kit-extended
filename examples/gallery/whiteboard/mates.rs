@@ -1,9 +1,11 @@
-//! Two people who draw along on the page `canvas`. A small script plays them, in place of the network that
+//! Two people who draw along on the page `whiteboard`. A small script plays them, in place of the network that
 //! an application brings.
 
-use rune_kit_extended::model::base::{Id, People, Person, Sent, Shared};
-use rune_kit_extended::model::canvas::{Canvas, CanvasChange, CanvasSpot};
+use rune_kit_extended::model::base::{Id, Sent, Shared};
+use rune_kit_extended::model::canvas::{Canvas, CanvasChange, CanvasSpot, Form, Object};
 use rune_kit_extended::view::canvas::CanvasState;
+
+use super::super::canvas::people;
 
 /// How long each of their steps takes, in seconds.
 const STEP: f64 = 1.1;
@@ -21,20 +23,35 @@ enum Does {
 
 /// It begins again after the last one, which leaves the drawing as it was.
 const PLAY: [Beat; 14] = [
-    Beat("ben", [700.0, 100.0], "", Does::Looks),
-    Beat("eva", [380.0, 330.0], "", Does::Looks),
-    Beat("ben", [720.0, 110.0], "pack", Does::Writes),
-    Beat("eva", [400.0, 340.0], "buy", Does::Looks),
-    Beat("ben", [726.0, 116.0], "pack", Does::Says("Pack and weigh")),
-    Beat("eva", [400.0, 400.0], "buy", Does::Moves([0.0, 60.0])),
-    Beat("ben", [900.0, 200.0], "pack", Does::Looks),
-    Beat("eva", [250.0, 430.0], "", Does::Looks),
-    Beat("ben", [1_100.0, 240.0], "chart", Does::Looks),
-    Beat("eva", [400.0, 400.0], "buy", Does::Looks),
-    Beat("ben", [720.0, 110.0], "pack", Does::Writes),
-    Beat("eva", [400.0, 340.0], "buy", Does::Moves([0.0, -60.0])),
-    Beat("ben", [726.0, 116.0], "pack", Does::Says("Pack the parcel")),
-    Beat("eva", [560.0, 480.0], "", Does::Looks),
+    Beat("ben", [600.0, 20.0], "", Does::Looks),
+    Beat("ada", [900.0, 420.0], "", Does::Looks),
+    Beat("ben", [500.0, 330.0], "note-1-2", Does::Writes),
+    Beat("ada", [960.0, 200.0], "note-2-2", Does::Looks),
+    Beat(
+        "ben",
+        [510.0, 340.0],
+        "note-1-2",
+        Does::Says("Two people were ill, get well soon"),
+    ),
+    Beat("ada", [980.0, 260.0], "note-2-2", Does::Moves([20.0, 30.0])),
+    Beat("ben", [900.0, 700.0], "tasks", Does::Looks),
+    Beat("ada", [700.0, 440.0], "", Does::Looks),
+    Beat("ben", [1_500.0, 240.0], "ideas", Does::Looks),
+    Beat("ada", [980.0, 260.0], "note-2-2", Does::Looks),
+    Beat("ben", [500.0, 330.0], "note-1-2", Does::Writes),
+    Beat(
+        "ada",
+        [960.0, 200.0],
+        "note-2-2",
+        Does::Moves([-20.0, -30.0]),
+    ),
+    Beat(
+        "ben",
+        [510.0, 340.0],
+        "note-1-2",
+        Does::Says("Two people were ill"),
+    ),
+    Beat("ada", [600.0, 200.0], "", Does::Looks),
 ];
 
 /// The two, with their own copy of the drawing.
@@ -49,12 +66,7 @@ impl Mates {
     /// They come to the drawing. `None` if it is not shared.
     pub(super) fn come(state: &mut CanvasState) -> Option<Mates> {
         let copy = Shared::join(Id::new("mates"), state.snapshot()?);
-        let all = vec![
-            Person::new(Id::new("you"), "Ann Baker").tinted(0),
-            Person::new(Id::new("ben"), "Ben Ode").tinted(1),
-            Person::new(Id::new("eva"), "Eva Lind").tinted(4),
-        ];
-        state.set_people(People::new(Id::new("you"), all).ok()?);
+        state.set_people(people());
         let mut mates = Mates {
             copy,
             beat: 0,
@@ -94,8 +106,10 @@ impl Mates {
                 element.area[1] += by[1];
             }
             Does::Says(words) => {
-                if let Some(label) = &mut element.label {
-                    label.text = (*words).into();
+                if let Form::Object(object) = &mut element.form
+                    && let Object::Note(note) = &mut **object
+                {
+                    note.text = (*words).into();
                 }
             }
             Does::Looks | Does::Writes => {}
@@ -105,12 +119,12 @@ impl Mates {
         }
         self.exchange(state);
         let there = new.get(&at).is_some();
-        let left = if pointer[0] > 850.0 { 500.0 } else { -60.0 };
+        let left = if pointer[0] > 1_200.0 { 800.0 } else { -60.0 };
         let spot = CanvasSpot {
             pointer: Some(*pointer),
             chosen: there.then_some(at).into_iter().collect(),
             writing: matches!(does, Does::Writes | Does::Says(_)),
-            shown: [left, -130.0, 940.0, 620.0],
+            shown: [left, -60.0, 1_260.0, 840.0],
             calls: 0,
         };
         let _ = state.set_spot(&Id::new(*who), Some(spot), now);

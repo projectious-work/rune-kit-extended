@@ -7,8 +7,9 @@
 
 use rune_kit_extended::model::base::{Id, People, Person, Sent};
 use rune_kit_extended::model::canvas::{
-    Canvas, CanvasChange, CanvasColor, CanvasSpot, Element, Form, Hatch, Hue, Look, Words,
-    read_message, read_snapshot, read_spot, write_message, write_snapshot, write_spot,
+    Canvas, CanvasChange, CanvasColor, CanvasSpot, Element, Form, Hatch, Hue, Look, RemarkAct,
+    RemarkNote, RemarkSpot, Remarks, Words, read_message, read_snapshot, read_spot, write_message,
+    write_snapshot, write_spot,
 };
 use rune_kit_extended::rune::{Cx, El, Env, Key, Mods, Runtime, col};
 use rune_kit_extended::rune_kit::Kit;
@@ -285,6 +286,34 @@ fn cnv306_the_others_have_a_pointer_a_frame_and_a_name() {
     rt.update(|app, _| drop(app.ann.set_spot(&id("ben"), None, 1.0)));
     settle(&mut rt);
     assert!(!there(&rt, "c/pointer/ben") && there(&rt, "c/pointer/eva"));
+}
+
+#[test]
+fn cnv304_a_comment_keeps_its_place_when_someone_deletes_its_element() {
+    let mut rt = window();
+    let ann = &mut rt.state.ann;
+    let mut remarks = Remarks::new();
+    let by = id("ann");
+    let steps = ann.canvas().get(&id("Steps")).unwrap();
+    let spot = RemarkSpot::on(steps, [300.0, 60.0]);
+    let thread = remarks.free_id(&by, None);
+    let note = RemarkNote {
+        id: thread.clone(),
+        name: "Ann Baker".into(),
+        when: None,
+        text: "Who does it?".into(),
+    };
+    let begin = remarks.change(RemarkAct::Begin(thread, spot, note));
+    remarks.apply(&begin, &by).unwrap();
+    ann.set_remarks(remarks);
+    let place = |state: &CanvasState| state.remarks().places(state.canvas());
+    let first = place(&rt.state.ann);
+    let app = &mut rt.state;
+    app.ben.choose([id("Steps")]);
+    assert!(app.ben.run(CanvasCommand::Remove));
+    exchange(app);
+    assert!(app.ann.canvas().get(&id("Steps")).is_none());
+    assert_eq!(place(&app.ann), first);
 }
 
 #[test]

@@ -14,6 +14,8 @@ use super::Id;
 const BEHIND: usize = 1_000;
 /// The most steps of the user that can be taken back.
 const STEPS: usize = 1_000;
+/// The most weight of one message, as [`Joint::weight`] counts it.
+const WEIGHT: usize = 50_000;
 
 /// Something that several people can change at the same time.
 ///
@@ -43,6 +45,11 @@ pub trait Joint: Clone {
     fn same(change: &Self::Change, other: &Self::Change) -> bool {
         let _ = (change, other);
         false
+    }
+
+    /// How large a change is, about in the number of its records. Large ones go in messages of their own.
+    fn weight(_change: &Self::Change) -> usize {
+        1
     }
 
     /// What is left of a `change` that takes a step of the user back, after someone else made
@@ -106,7 +113,8 @@ pub struct Snapshot<T: Joint> {
     pub data: T,
     /// How many steps led to it.
     pub version: u64,
-    /// The last of these steps, which changes that are still on their way may not know.
+    /// The last of these steps, which changes that are still on their way may not know. The oldest ones may
+    /// be missing; who joins then opens the thing anew if a change comes that is older.
     pub recent: Vec<Vec<T::Change>>,
     /// The number of the last message of each window.
     pub numbers: BTreeMap<Id, u64>,
@@ -208,7 +216,9 @@ impl<T: Joint> Shared<T> {
 
     /// Joins others at the state that one of them, or the server, has. The host then gives every
     /// message that came after it to [`Shared::receive`].
-    pub fn join(site: Id, start: Snapshot<T>) -> Shared<T> {
+    pub fn join(site: Id, mut start: Snapshot<T>) -> Shared<T> {
+        let past = start.recent.len().saturating_sub(BEHIND);
+        start.recent.drain(..past);
         Shared {
             site,
             now: start.data.clone(),
@@ -267,6 +277,20 @@ impl<T: Joint> Shared<T> {
         true
     }
 
+    /// The component changes something by itself after a change of the user, such as the room that a text
+    /// needs. It belongs to the user's last step and is none of its own. `false` if it does not fit.
+    pub fn settle(&mut self, change: T::Change) -> bool {
+        let inverse = self.now.inverse(&change);
+        if !self.now.apply(&change) {
+            return false;
+        }
+        self.waiting.push(change);
+        if let (Some(inverse), Some(step)) = (inverse, self.undo.front_mut()) {
+            step.insert(0, inverse);
+        }
+        true
+    }
+
     /// Takes the user's last step back, and nothing of the others. Gives the changes that it made.
     pub fn undo(&mut self) -> Vec<T::Change> {
         self.step(true)
@@ -317,7 +341,15 @@ impl<T: Joint> Shared<T> {
             return None;
         }
         let number = self.numbers.get(&self.site).copied().unwrap_or(0) + 1;
-        let changes = std::mem::take(&mut self.waiting);
+        // What was made without a network can be much. The rest follows once this has its place.
+        let mut weight = 0_usize;
+        let fits = self.waiting.iter().take_while(|change| {
+            weight = weight.saturating_add(T::weight(change));
+            weight <= WEIGHT
+        });
+        let count = fits.count().max(1);
+        let rest = self.waiting.split_off(count);
+        let changes = std::mem::replace(&mut self.waiting, rest);
         self.sent = Some((number, self.version, changes.clone(), changes));
         self.again()
     }
@@ -346,6 +378,10 @@ impl<T: Joint> Shared<T> {
         let own = message.site == self.site;
         let behind = usize::try_from(self.version - message.base).unwrap_or(usize::MAX);
         if behind > self.recent.len() {
+            // Who joined with a shorter past cannot know what the others make of it.
+            if self.recent.len() < BEHIND {
+                return Received::Gap;
+            }
             if own && let Some((_, _, _, changes)) = self.sent.take() {
                 self.waiting.splice(0..0, changes);
             }

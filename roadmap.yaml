@@ -62,7 +62,7 @@ groups:
         title: Foundation
         summary: Developers can link a data grid, core charts and a Markdown viewer in one workbench, usable by keyboard with neutral defaults, and theme authors get a frozen token contract and story catalogue.
         status: in_progress
-        specs: [compatibility-record@v2, token-contract-and-stories@v2, design-layer@v4, navigation-and-states@v1, data-grid@v2, document-viewer@v2, plot-engine@v1, core-charts@v1, linked-workbench@v1]
+        specs: [compatibility-record@v2, token-contract-and-stories@v2, design-layer@v5, navigation-and-states@v1, data-grid@v2, document-viewer@v2, plot-engine@v1, core-charts@v1, linked-workbench@v1]
         kind: phase
         dependencies: [E0, F-36, F-04, F-06, F-08, F-09, F-10, F-11, F-45]
       - id: F-36
@@ -75,7 +75,7 @@ groups:
         title: Token contract and story catalogue
         summary: Theme authors can restyle every component from a documented, frozen token contract and render every story in their own gallery; developers see each one in light and dark.
         status: in_progress
-        specs: [token-contract-and-stories@v2, design-layer@v4]
+        specs: [token-contract-and-stories@v2, design-layer@v5]
         dependencies: [F-01, F-02, F-36]
       - id: F-06
         title: Navigation and state patterns
@@ -361,14 +361,14 @@ groups:
         summary: Users can choose among well-known color themes, such as Tokyo Night and Catppuccin, in every component; the neutral look stays the default.
         status: in_progress
         target: "v0.2.0"
-        specs: [color-themes@v1]
+        specs: [color-themes@v2]
         dependencies: [F-04, F-44]
       - id: F-60
         title: Maximize a dashboard panel
         summary: Users can enlarge one panel to the whole dashboard and return to the layout before, by pointer and keyboard.
         status: in_progress
         target: "v0.2.0"
-        specs: [dashboard-layouts@v2, design-layer@v4]
+        specs: [dashboard-layouts@v2, design-layer@v5]
         dependencies: [F-37]
       - id: F-61
         title: Gallery on the documentation site
