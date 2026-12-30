@@ -20,7 +20,7 @@ pub const MOST_QUANTUM_WIRES: usize = 100;
 /// The most steps of a [`QuantumCircuit`].
 pub const MOST_QUANTUM_STEPS: usize = 2_000;
 /// The most wires of all steps of a [`QuantumCircuit`] together: those that they act on, their
-/// controls, those that run through a gate, and all of them where steps are left out.
+/// controls, those that run through a box, and all of them where steps are left out.
 pub const MOST_QUANTUM_LINKS: usize = 8_000;
 /// The most frames, and the most brackets, of a [`QuantumCircuit`].
 pub const MOST_QUANTUM_FRAMES: usize = 200;
@@ -433,7 +433,7 @@ impl QuantumCircuit {
         let plan = arrange::plan(&wires, &steps, &rows, &[])?;
         let crossed = steps.iter().zip(&plan.steps);
         let crossed = crossed.map(|(step, placed)| match step.act {
-            Act::Gate => placed.own()[1] - placed.own()[0] + 1 + step.controls.len(),
+            Act::Gate | Act::Measure => placed.own()[1] - placed.own()[0] + 1 + step.controls.len(),
             Act::Omitted => wires.len(),
             _ => step.on.len() + step.controls.len(),
         });

@@ -205,6 +205,8 @@ fn qci022_too_much_is_refused() {
     // Few wires are named, but many run through the boxes.
     let tall = (0..200).map(|n| QuantumStep::gate(n.to_string(), "U", ["q0", "q99"]));
     limited(wires(100), tall.collect());
+    let results = (0..200).map(|n| QuantumStep::measure(n.to_string(), ["q0", "q99"]));
+    limited(wires(100), results.collect());
     let dots = (0..200).map(|n| QuantumStep::omitted(n.to_string()));
     limited(wires(100), dots.collect());
     let endless = std::iter::repeat("q0");
@@ -225,6 +227,8 @@ fn qci023_the_largest_circuits_are_drawn_whole() {
     drawn(&made(wires(100), steps));
     let tall = (0..80).map(|n| QuantumStep::gate(n.to_string(), "U", ["q0", "q99"]));
     drawn(&made(wires(100), tall.collect()));
+    let results = (0..80).map(|n| QuantumStep::measure(n.to_string(), ["q0", "q99"]));
+    drawn(&made(wires(100), results.collect()));
     let dots = (0..80).map(|n| QuantumStep::omitted(n.to_string()));
     drawn(&made(wires(100), dots.collect()));
 }
