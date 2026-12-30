@@ -9,7 +9,7 @@ use rune_kit::{Kit, glyphs};
 use super::input::Link;
 use super::lines::Line;
 use super::model::BoardLane;
-use super::parts::{self, COLUMN, Marks, Stand};
+use super::parts::{self, Marks, Stand};
 use super::state::BoardState;
 use crate::view::messages::fill;
 use crate::view::tokens::{caption, measures};
@@ -28,7 +28,7 @@ impl<S: 'static> Link<S> {
         let heads = columns.map(|(number, column)| {
             let count = self.count_with_held(state, number);
             col()
-                .w(COLUMN)
+                .w(self.geometry.column)
                 .px(self.geometry.inside)
                 .corners([corner; 4])
                 .fill(self.stand(state, column).ground(kit))
@@ -178,7 +178,7 @@ impl<S: 'static> Link<S> {
                 stand
             };
             col()
-                .w(COLUMN)
+                .w(self.geometry.column)
                 .h(height)
                 .px(self.geometry.inside)
                 .corners([top, top, foot, foot])

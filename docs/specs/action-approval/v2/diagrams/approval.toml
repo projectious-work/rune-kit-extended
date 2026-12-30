@@ -1,0 +1,70 @@
+[[node]]
+id = "agent"
+name = "Agent proposes actions"
+column = 0
+row = 0
+
+[[node]]
+id = "check"
+name = "Are all known and valid?"
+column = 1
+row = 0
+role = "decision"
+new = true
+source = "ACA-010"
+
+[[node]]
+id = "refused"
+name = "Agent gets the reason"
+column = 1
+row = 1
+source = "ACA-010"
+
+[[node]]
+id = "user"
+name = "User reads and decides"
+type = "person"
+column = 2
+row = 0
+role = "person"
+new = true
+source = "ACA-020"
+
+[[node]]
+id = "run"
+name = "Application runs these values"
+column = 3
+row = 0
+source = "ACA-030"
+
+[[node]]
+id = "nothing"
+name = "Nothing runs"
+column = 2
+row = 1
+source = "ACA-030"
+
+[[link]]
+from = "agent"
+to = "check"
+text = "proposal"
+
+[[link]]
+from = "check"
+to = "refused"
+text = "no"
+
+[[link]]
+from = "check"
+to = "user"
+text = "yes: list"
+
+[[link]]
+from = "user"
+to = "run"
+text = "approves"
+
+[[link]]
+from = "user"
+to = "nothing"
+text = "rejects"

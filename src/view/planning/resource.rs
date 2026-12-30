@@ -446,7 +446,9 @@ fn cell<S: 'static>(link: &Ties<S>, draw: &Draw<'_>, resource: usize, from: i64)
     } else if sums.is_over() {
         out.border(layout.shape.line_strong, tokens.conflict)
     } else {
-        out.border(layout.shape.line, kit.c.border_muted)
+        // Each cell draws two of its edges, so that no line is drawn twice.
+        let line = layout.shape.line;
+        out.border_sides([line, 0.0, 0.0, line], kit.c.border_muted)
     }
 }
 

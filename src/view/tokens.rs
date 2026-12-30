@@ -52,7 +52,7 @@ pub use canvas::CanvasTokens;
     feature = "special-inputs",
     feature = "viewers"
 ))]
-pub use chart::ChartTokens;
+pub use chart::{ArrowTip, ChartTokens};
 #[cfg(feature = "special-inputs")]
 pub use codes::CodeTokens;
 #[cfg(feature = "canvas")]
