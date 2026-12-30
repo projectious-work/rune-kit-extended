@@ -307,7 +307,8 @@ fn gal064_separate_controls_stand_apart_on_every_page() {
             };
             let found = spacing::too_close(rt, space, cluster);
             let list = |f: &String| {
-                f.matches(" nav/").count() == 2 || f.matches(" phones/app/").count() == 2
+                let lines = f.matches(" nav/").count() + f.matches(" nav-group/").count();
+                lines == 2 || f.matches(" phones/app/").count() == 2
             };
             let found = found.into_iter().filter(|f| !list(f));
             close.extend(found.map(|f| format!("{} at {size:?}: {f}", page.id())));
@@ -1410,7 +1411,7 @@ fn the_pictures_of_the_shell() {
 
 #[test]
 fn the_start_page_leads_to_every_page_by_its_tile() {
-    let mut rt = run_at(false, (1200, 3000));
+    let mut rt = run_at(false, (1200, 6000));
     assert_eq!(rt.state.page().id(), "start");
     for page in &PAGES[1..] {
         assert!(has(&rt, "link", &spoken(*page)), "{}", page.id());

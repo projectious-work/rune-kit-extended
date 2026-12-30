@@ -949,7 +949,7 @@ search = "every word of the query is in the title, sentence or group of a page, 
 less_motion = "asks Rune for less motion; off, the system's own setting applies"
 groups = "the heading of a group is a button that shows and hides its pages. At start the first group shows them. Opening a page of a group that hides them shows that group and hides the others. While the search holds words, every group shows what was found"
 look = "names in the body font, muted; the open page and the chosen example in c.text_base and medium weight; the icon of the open page in c.icon_accent, and no other color"
-widths = "264 points, 220 below 900; hidden at start below 760"
+widths = "248 points, 220 below 900; hidden at start below 760"
 follows = "the list scrolls to the line of the open page or example, however it was opened"
 requirements = ["GAL-057"]
 

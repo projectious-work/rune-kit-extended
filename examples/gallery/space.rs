@@ -21,7 +21,7 @@ pub const BAR: f32 = 56.0;
 /// The height of the footer.
 pub const FOOT: f32 = 44.0;
 /// The width of the navigation, and in a narrow window.
-pub const NAV: f32 = 264.0;
+pub const NAV: f32 = 248.0;
 pub const NAV_NARROW: f32 = 220.0;
 /// The width of the control that chooses a theme, and of its open list.
 pub const THEME: f32 = 176.0;
@@ -56,7 +56,7 @@ pub const ICON_TILE: f32 = 20.0;
 pub const ZOOMS: [f32; 7] = [0.8, 0.9, 1.0, 1.15, 1.3, 1.5, 1.75];
 pub const ZOOM: f32 = 1.0;
 /// The width of the side column of a page (`layout::side`).
-pub const SIDE: f32 = 280.0;
+pub const SIDE: f32 = 264.0;
 /// The room at the side of that column, inside of what scrolls: the focus rings need it.
 pub fn ring(k: &Kit) -> f32 {
     let state = k.ext::<Design>().state;
