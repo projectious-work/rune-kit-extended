@@ -1,14 +1,14 @@
 //! The pages of the special charts (`gauge-charts@v1`, `distribution-charts@v1`,
-//! `scientific-charts@v1`, `polar-charts@v1`) and of the chart builder (`chart-builder@v1`), with
+//! `scientific-charts@v1`, `polar-charts@v1`, `range-charts@v1`, `xy-charts@v1`) and of the chart builder (`chart-builder@v1`), with
 //! made-up data.
 
 mod data;
 mod orders;
 
-use rune::{El, Tx, col};
+use rune::{El, TextEdit, Tx, col, text};
 use rune_kit_extended::model::base::ModelError;
-use rune_kit_extended::model::chart::SpecialSpec;
-use rune_kit_extended::rune_kit::Kit;
+use rune_kit_extended::model::chart::{Formula, FormulaError, SpecialSpec};
+use rune_kit_extended::rune_kit::{Kit, TextInput};
 use rune_kit_extended::view::charts::{
     BuilderEvent, BuilderState, ChartBuilder, SpecialChart, SpecialEvent, SpecialItem, SpecialState,
 };
@@ -41,7 +41,12 @@ const fn sample(
     }
 }
 
-const COUNT: usize = 18;
+const COUNT: usize = 33;
+/// How high a row alone is: its words may stand above it on a phone.
+const ROW: f32 = 40.0;
+/// Where the function of the user stands in [`SAMPLES`].
+const OWN: usize = 24;
+const FIRST_FORMULA: &str = "2 sin(x) + x/3";
 
 /// The examples, in the order of the pages. `catalog.rs` names them by their place.
 #[rustfmt::skip] // One example to a line reads as the table it is.
@@ -64,6 +69,21 @@ const SAMPLES: [Sample; COUNT] = [
     sample("antennas", data::antennas, 0, 420.0, "The gain of two antennas around the full circle."),
     sample("soils", data::soils, 0, 420.0, "Mixtures of three parts that always make a whole."),
     sample("matching", data::matching, 0, 460.0, "How well a load fits its line, by frequency."),
+    sample("requests", data::requests, 0, 420.0, "How long most answers take. A long line means: sometimes quick, sometimes slow."),
+    sample("events", data::stops, 0, 400.0, "Each line is one stop. Where they stand close together, something is wrong."),
+    sample("reading-1", || data::reading(0), 0, ROW, "Both points stand on the left: half are done after 200 ms, nearly all after 300 ms."),
+    sample("reading-2", || data::reading(1), 0, ROW, "Both points stand on the right: everybody waits, every time."),
+    sample("reading-3", || data::reading(2), 0, ROW, "The points stand far apart: most people wait shortly, a few very long."),
+    sample("reading-4", || data::reading(3), 0, ROW, "Half already wait a second, and the others up to twice as long."),
+    sample("own", first_function, 0, 440.0, "Write a function of x, such as sqrt(x), x^2 - 3 or exp(-x) cos(5x)."),
+    sample("waves", data::waves, 0, 440.0, "The axes cross at zero and count in parts of π. Drag to move, turn the wheel or pinch to zoom."),
+    sample("spring", data::spring, 0, 440.0, "Measured points and the law that describes them."),
+    sample("courses", data::courses, 0, 440.0, "Curves that go back and cross themselves. A unit is as long on both axes."),
+    sample("filter", data::filter, 0, 440.0, "Both axes are logarithmic, so that powers become straight lines."),
+    sample("sent", data::sent, 0, 440.0, "How many of all values lie below each value."),
+    sample("push", data::push, 0, 440.0, "Values that exist at single steps only."),
+    sample("arrows", data::current, 0, 440.0, "The longer the arrow, the faster the water."),
+    sample("streamlines", data::current, 1, 440.0, "The way that a leaf would take on the same water."),
 ];
 
 /// The charts and the builder of the pages.
@@ -71,8 +91,16 @@ pub struct Special {
     charts: Vec<SpecialState>,
     /// What the user did last with each chart.
     said: Vec<String>,
+    /// The function that the user writes, and what is wrong with it.
+    formula: TextEdit,
+    wrong: Option<String>,
     builder: BuilderState,
     built: String,
+}
+
+fn first_function() -> Result<SpecialSpec, ModelError> {
+    let formula = Formula::new(FIRST_FORMULA).map_err(|_| ModelError::InvalidDomain)?;
+    data::plotted(formula)
 }
 
 impl Special {
@@ -88,6 +116,8 @@ impl Special {
         Some(Special {
             charts: SAMPLES.iter().map(chart).collect::<Option<_>>()?,
             said: vec!["Read with the arrow keys, choose with Enter.".into(); COUNT],
+            formula: TextEdit::new(FIRST_FORMULA),
+            wrong: None,
             builder: BuilderState::new("chart-builder", "Orders", table).ok()?,
             built: "Choose a kind of chart and its columns.".into(),
         })
@@ -110,6 +140,7 @@ fn did(event: &SpecialEvent) -> Option<String> {
         SpecialEvent::ShapeChanged(_) => "Shown in another way".into(),
         SpecialEvent::SeriesToggled { shown: true, .. } => "Shown again".into(),
         SpecialEvent::SeriesToggled { .. } => "Hidden".into(),
+        SpecialEvent::ViewChanged => "Another part shown".into(),
         SpecialEvent::RangesChanged => "Ranges changed".into(),
         SpecialEvent::Activated(SpecialItem::Entry(id)) => format!("Chosen: {id}"),
         SpecialEvent::Activated(SpecialItem::Value { series, at }) => {
@@ -128,22 +159,96 @@ pub fn chart<const N: usize>(state: &Gallery, k: &Kit) -> El {
     let Some(special) = &state.special else {
         return col();
     };
-    let Sample {
-        id, height, lead, ..
-    } = &SAMPLES[N];
+    let Sample { id, lead, .. } = &SAMPLES[N];
+    col()
+        .self_stretch()
+        .gap(space::of(k).group)
+        .child(words(k, *lead))
+        .child(picture::<N>(state, k))
+        .child(note(k, &format!("special/{id}"), &special.said[N]))
+}
+
+fn picture<const N: usize>(state: &Gallery, k: &Kit) -> El {
+    let alone = SAMPLES[N].height <= ROW;
     let chart = SpecialChart::new(|g| &own(g).charts[N], |g| &mut own_mut(g).charts[N])
         .on_event(|g: &mut Gallery, event, _: &mut Tx| {
             if let Some(words) = did(&event) {
                 own_mut(g).said[N] = words;
             }
         })
+        .title(!alone)
+        .toolbar(!alone)
         .build(state, k);
+    col().h(SAMPLES[N].height).self_stretch().child(chart)
+}
+
+/// Four rows on one scale, each with what it means.
+pub fn reading(state: &Gallery, k: &Kit) -> El {
+    if state.special.is_none() {
+        return col();
+    }
+    let gaps = space::of(k);
+    let special = own(state);
+    let case = |at: usize, picture: El| {
+        let title = text(special.charts[at].spec().title().to_owned())
+            .font(k.ty.small_medium)
+            .color(k.c.text_base)
+            .wrap();
+        col()
+            .self_stretch()
+            .gap(gaps.control)
+            .child(title)
+            .child(picture)
+            .child(words(k, SAMPLES[at].lead))
+    };
+    col()
+        .self_stretch()
+        .gap(gaps.group)
+        .child(words(
+            k,
+            "The hollow point: half are faster. The filled point: 95 of 100 are faster. All rows share one scale from 0 to 2 seconds.",
+        ))
+        .child(case(20, picture::<20>(state, k)))
+        .child(case(21, picture::<21>(state, k)))
+        .child(case(22, picture::<22>(state, k)))
+        .child(case(23, picture::<23>(state, k)))
+}
+
+/// A field for a function of the user, and its picture.
+pub fn plotter(state: &Gallery, k: &Kit) -> El {
+    let Some(special) = &state.special else {
+        return col();
+    };
+    let mut field = TextInput::new(&special.formula)
+        .label("Function of x")
+        .width(None)
+        .on_edit(|g: &mut Gallery| &mut own_mut(g).formula)
+        .on_change(|g: &mut Gallery, _: &mut Tx| own_mut(g).plot());
+    if let Some(wrong) = &special.wrong {
+        field = field.invalid(true).description(wrong.clone());
+    }
+    let said = special.wrong.as_deref().unwrap_or(&special.said[OWN]);
     col()
         .self_stretch()
         .gap(space::of(k).group)
-        .child(words(k, *lead))
-        .child(col().h(*height).self_stretch().child(chart))
-        .child(note(k, &format!("special/{id}"), &special.said[N]))
+        .child(words(k, SAMPLES[OWN].lead))
+        .child(field.build(k).self_stretch().key("special/formula"))
+        .child(picture::<OWN>(state, k))
+        .child(note(k, "special/own", said))
+}
+
+impl Special {
+    /// Draws what the field holds. A text that is no function leaves the last picture.
+    fn plot(&mut self) {
+        let made = Formula::new(&self.formula.text);
+        self.wrong = made.as_ref().err().map(|error| match error {
+            FormulaError::Empty => "Write a function of x.".to_owned(),
+            other => format!("This cannot be drawn: {other}."),
+        });
+        if let Some(spec) = made.ok().and_then(|f| data::plotted(f).ok()) {
+            self.charts[OWN].set_spec(spec);
+        }
+    }
 }
 
 /// The page `chart-builder`.

@@ -3,8 +3,14 @@
 
 // Helpers of a test are test code too.
 #![allow(clippy::unwrap_used, clippy::disallowed_methods)]
-#![cfg(all(feature = "embeds", feature = "data-grid", feature = "workbench"))]
+#![cfg(all(
+    feature = "embeds",
+    feature = "data-grid",
+    feature = "workbench",
+    feature = "charts-special"
+))]
 
+use rune_kit_extended::model::chart::{Formula, FormulaError, Xy, XySeries};
 use rune_kit_extended::model::embed::{ChartBlock, EmbedLimits, PlanBlock};
 use rune_kit_extended::model::export::{Delimiter, Field, ReadLimits, WriteOptions, read, write};
 use rune_kit_extended::rune::{Cx, El, Env, Runtime};
@@ -280,4 +286,81 @@ fn sec006_a_damaged_stored_arrangement_is_checked_or_refused() {
     let long = format!(r#"{{"schema_version":1,"nodes":[{part}{{"panel":"a"}}],"closed":[]}}"#);
     let long = serde_json::from_str::<DashboardLayout>(&long);
     assert!(long.is_err_and(|e| !e.to_string().contains("axis")));
+}
+
+#[test]
+fn sec006_any_formula_is_computed_or_refused_with_its_place() {
+    let parts = [
+        "x",
+        "hunter2",
+        "sin",
+        "sqrt(",
+        "min(",
+        "log ",
+        "(",
+        ")",
+        ",",
+        "+",
+        "-",
+        "*",
+        "/",
+        "^",
+        "1e308",
+        "1e",
+        "0",
+        ".",
+        "2",
+        "\u{b2}",
+        "\u{3c0}",
+        "e",
+        " ",
+        "\n",
+        "\u{202e}",
+        "\0",
+        "\u{1f600}",
+        "x x",
+        "=",
+        "$(",
+        "'",
+    ];
+    let mut dice = Dice(31);
+    let mut read = 0;
+    for _ in 0..20_000 {
+        let text = dice.text(&parts, 24);
+        match Formula::new(&text) {
+            Ok(formula) => {
+                read += 1;
+                for x in [0.0, -1.5, 1e300, f64::NAN, f64::INFINITY] {
+                    let _ = formula.at(x);
+                }
+                if read % 50 == 0 {
+                    // Whatever it computes, it can be drawn.
+                    let drawn = Xy::new(vec![XySeries::formula("own", formula)]);
+                    assert!(drawn.is_ok_and(|d| d.home().iter().flatten().all(|v| v.is_finite())));
+                }
+            }
+            Err(error) => {
+                assert!(!error.to_string().contains(SECRET));
+                if let FormulaError::UnknownName { at } | FormulaError::Unexpected { at } = error {
+                    assert!(at <= text.chars().count(), "{text:?} {at}");
+                }
+            }
+        }
+    }
+    assert!(read > 200, "{read}");
+}
+
+#[test]
+fn sec006_a_formula_keeps_its_limits() {
+    let deep = |n: usize| format!("{}x{}", "(".repeat(n), ")".repeat(n));
+    assert!(Formula::new(&deep(50)).is_ok());
+    assert_eq!(Formula::new(&deep(200)), Err(FormulaError::TooDeep));
+    assert!(Formula::new(&"-".repeat(400)).is_err());
+    assert!(Formula::new(&format!("{}x", "-".repeat(400))).is_ok_and(|f| f.at(1.0) == 1.0));
+    assert_eq!(Formula::new(&"x^".repeat(200)), Err(FormulaError::TooDeep));
+    assert_eq!(Formula::new(&"x".repeat(501)), Err(FormulaError::TooLong));
+    assert_eq!(
+        Formula::new(&"(".repeat(50_000_000)),
+        Err(FormulaError::TooLong)
+    );
 }

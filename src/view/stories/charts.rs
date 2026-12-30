@@ -135,7 +135,7 @@ pub(super) fn stories() -> Vec<Story> {
 
 /// One story of each group of special charts, made with the `story` of the other charts.
 #[cfg(feature = "charts-special")]
-fn special(story: impl Fn(&'static str, &'static str, fn(&Kit) -> El) -> Story) -> [Story; 4] {
+fn special(story: impl Fn(&'static str, &'static str, fn(&Kit) -> El) -> Story) -> [Story; 6] {
     [
         Story {
             variant: "gauge",
@@ -175,6 +175,26 @@ fn special(story: impl Fn(&'static str, &'static str, fn(&Kit) -> El) -> Story) 
             expected: &[("application", "Hours of wind"), ("button", "Show table")],
             ..story("charts.special.polar", "SpecialChart", |kit| {
                 page(kit, story_special("polar", kit))
+            })
+        },
+        Story {
+            variant: "ranges",
+            states: &["two points", "one value missing"],
+            feature: "charts-special",
+            controls: &["Tab", "Arrow keys", "T"],
+            expected: &[("application", "Slow requests"), ("button", "Show table")],
+            ..story("charts.special.ranges", "SpecialChart", |kit| {
+                page(kit, story_special("ranges", kit))
+            })
+        },
+        Story {
+            variant: "functions",
+            states: &["pole", "axes through zero"],
+            feature: "charts-special",
+            controls: &["Tab", "Arrow keys", "+", "-", "0", "T"],
+            expected: &[("application", "Hyperbola"), ("button", "Show table")],
+            ..story("charts.special.functions", "SpecialChart", |kit| {
+                page(kit, story_special("functions", kit))
             })
         },
     ]

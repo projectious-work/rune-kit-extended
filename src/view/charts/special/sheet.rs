@@ -762,9 +762,7 @@ impl<'a> Sheet<'a> {
             self.line(vec![[left, at], [left + wide, at]], gaps.line, Paint::Grid);
         }
         let x_ticks = x.map_or_else(Vec::new, |x| {
-            // Powers of ten are few, and their words are short.
-            let each = if x_axis == Axis::Log { 3.5 } else { 6.0 };
-            let ticks = self.ticks_in(0, x, x_axis, wide, each * gaps.text);
+            let ticks = self.x_ticks(x, x_axis, x_words, &axes);
             let step = ticks.step;
             ticks.values.into_iter().map(|v| (v, step)).collect()
         });
@@ -823,6 +821,43 @@ impl<'a> Sheet<'a> {
         axes
     }
 
+    /// The ticks of the horizontal axis: closer together where else fewer than three would have room
+    /// for their words, as on a phone, and as long as these do not touch.
+    fn x_ticks(&self, ends: [f64; 2], kind: Axis, words: &TickWords<'_>, axes: &Axes) -> Ticks {
+        let gaps = self.gaps;
+        let wide = axes.rect[2];
+        let read = |ticks: &Ticks| {
+            let (mut count, mut end, mut before) = (0, f32::NEG_INFINITY, None);
+            for &value in &ticks.values {
+                let label = if self.in_pi[0] {
+                    in_pi(value)
+                } else {
+                    words(value, ticks.step, before)
+                };
+                let half = self.width(&short(&label), Voice::Quiet) / 2.0;
+                let at = axes.x(value);
+                if at - half < -1.0 || at + half > self.size[0] + 1.0 {
+                    continue;
+                }
+                if at - half < end {
+                    return None;
+                }
+                (count, end, before) = (count + 1, at + half + gaps.related, Some(value));
+            }
+            Some(count)
+        };
+        // Powers of ten are few, and their words are short.
+        let each = if kind == Axis::Log { 3.5 } else { 6.0 } * gaps.text;
+        let first = self.ticks_in(0, ends, kind, wide, each);
+        if read(&first).is_none_or(|count| count >= ENOUGH) {
+            return first;
+        }
+        let closer = [0.75, 0.5].map(|part| self.ticks_in(0, ends, kind, wide, each * part));
+        let closer = closer.into_iter();
+        let mut closer = closer.filter(|t| read(t).is_some_and(|count| count >= ENOUGH));
+        closer.next().unwrap_or(first)
+    }
+
     /// Writes a tick where it stands, or not at all: one that would have to move aside would say
     /// something about another place.
     fn stand(&mut self, words: &str, at: [f32; 2], align: [f32; 2]) -> bool {
@@ -857,6 +892,9 @@ impl<'a> Sheet<'a> {
         }
     }
 }
+
+/// How many ticks a scale needs to be read.
+const ENOUGH: usize = 3;
 
 /// How often π is halved for a tick at most.
 const PARTS_OF_PI: i32 = 5;
@@ -953,4 +991,31 @@ pub(super) fn arc(center: [f32; 2], radius: f32, [from, to]: [f32; 2]) -> Vec<[f
 pub(super) fn outward(turn: f32) -> [f32; 2] {
     let (sin, cos) = (turn * std::f32::consts::TAU).sin_cos();
     [0.5 - sin / 2.0, 0.5 + cos / 2.0]
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn xyc_parts_of_pi_are_written_as_people_do() {
+        let written = [0.0, 1.0, -1.0, 0.5, -0.75, 2.0, 1.25, 7.0].map(|v| in_pi(v * PI));
+        let wanted = ["0", "π", "−π", "π/2", "−3π/4", "2π", "5π/4", "7π"];
+        assert_eq!(written, wanted);
+    }
+
+    #[test]
+    fn xyc_a_line_is_cut_at_the_edges_of_its_box() {
+        let line = [
+            [-10.0, 5.0],
+            [5.0, 5.0],
+            [5.0, 30.0],
+            [8.0, 30.0],
+            [8.0, -10.0],
+        ];
+        let parts = clipped_line(&line, [0.0, 0.0, 10.0, 10.0]);
+        assert_eq!(parts.len(), 2);
+        assert_eq!(parts[0], [[0.0, 5.0], [5.0, 5.0], [5.0, 10.0]]);
+        assert_eq!(parts[1], [[8.0, 10.0], [8.0, 0.0]]);
+    }
 }

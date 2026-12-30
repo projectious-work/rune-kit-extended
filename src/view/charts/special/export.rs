@@ -2,7 +2,7 @@
 //! the values themselves instead of texts.
 
 use super::state::SpecialState;
-use crate::model::chart::{AxisKind, Flow, Goal, Reading, Smith, SpecialData};
+use crate::model::chart::{AxisKind, EventRow, Events, Flow, Goal, Reading, Smith, SpecialData};
 use crate::model::export::{Sheet, SheetCell, SheetColumn};
 use crate::model::time::Zone;
 use crate::view::charts::sheets::{NARROW, WIDE, time};
@@ -243,19 +243,7 @@ impl<'a> Export<'a> {
                 ];
                 (columns, rows.collect())
             }
-            SpecialData::Events(d) => {
-                let time_axis = matches!(d.kind(), AxisKind::Time);
-                let place = |at: f64| match time_axis {
-                    true => time(at, self.zone),
-                    false => SheetCell::Float(at),
-                };
-                let rows = d.rows().iter().flat_map(|r| {
-                    let places = r.at.iter();
-                    places.map(move |&at| vec![text(&r.title), place(at)])
-                });
-                let columns = vec![(t.row.as_str(), WIDE, false), (&t.place, WIDE, !time_axis)];
-                (columns, rows.collect())
-            }
+            SpecialData::Events(d) => self.events(d),
             SpecialData::Records(d) => {
                 let rows = d.records().iter().map(|record| {
                     let group = d.groups().get(record.group).map(|g| text(g));
@@ -281,6 +269,24 @@ impl<'a> Export<'a> {
             }
             _ => (Vec::new(), Vec::new()),
         }
+    }
+
+    fn events(&self, d: &'a Events) -> (Vec<Column<'a>>, Rows) {
+        let t = self.texts;
+        let timed = matches!(d.kind(), AxisKind::Time);
+        let place = |at: f64| {
+            if timed {
+                time(at, self.zone)
+            } else {
+                SheetCell::Float(at)
+            }
+        };
+        let row = |r: &EventRow| -> Vec<Vec<SheetCell>> {
+            let cells = r.at.iter().map(|&at| vec![text(&r.title), place(at)]);
+            cells.collect()
+        };
+        let columns = vec![(t.row.as_str(), WIDE, false), (&t.place, WIDE, !timed)];
+        (columns, d.rows().iter().flat_map(row).collect())
     }
 
     /// The charts of places: fields, hexagons, angles and impedances.

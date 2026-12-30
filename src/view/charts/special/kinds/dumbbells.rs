@@ -17,7 +17,7 @@ const LEAST: f32 = 9.0;
 /// How high a row is at most, in lines of text, with its words beside and above the scale.
 const HIGH: [f32; 2] = [2.4, 3.4];
 /// How large the signs are, in signs of a series.
-const SIGN: f32 = 1.35;
+const SIGN: f32 = 1.7;
 /// How much of a hollow sign is hollow.
 const HOLLOW: f32 = 0.6;
 /// Between both values.
@@ -41,7 +41,11 @@ impl Dumbbells {
     fn columns(&self, words: &Words<'_>, sheet: &Sheet<'_>) -> Columns {
         let gaps = sheet.gaps;
         let widest = |of: &dyn Fn(&Dumbbell) -> Option<f64>, voice| {
-            let texts: Vec<String> = self.rows().iter().map(|r| words.reading(of(r))).collect();
+            // With the ends of the scale among them, rows on one scale are equally wide in every
+            // chart that shares it.
+            let ends = self.ends().map(|v| words.reading(Some(v)));
+            let rows = self.rows().iter().map(|r| words.reading(of(r)));
+            let texts: Vec<String> = rows.chain(ends).collect();
             sheet.widest(texts.iter().map(String::as_str), voice)
         };
         let from = widest(&|r| r.from, Voice::Plain);
@@ -114,10 +118,12 @@ impl Kind for Dumbbells {
             (half.max(first), wide - half)
         } else {
             let values = columns.from + columns.between + columns.to;
-            (
-                columns.names + gaps.group,
-                wide - values - gaps.group - half,
-            )
+            let names = if columns.names > 0.0 {
+                columns.names + gaps.group
+            } else {
+                half
+            };
+            (names, wide - values - gaps.group - half)
         };
         let (left, plot) = if self.has_axis() {
             // The scale stands right below the rows, as wide as they are.
@@ -144,7 +150,7 @@ impl Kind for Dumbbells {
                 (top + row_high / 2.0, top + row_high / 2.0)
             };
             let track = vec![[left, y], [left + plot, y]];
-            sheet.line(track, gaps.line, Paint::Grid);
+            sheet.line(track, gaps.strong, Paint::Grid);
             let anchor = self.signs(row, [left, y, plot], sheet);
             let (from, to) = (words.reading(row.from), words.reading(row.to));
             let after = wide - columns.to - columns.between;

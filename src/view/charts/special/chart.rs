@@ -238,7 +238,7 @@ impl<S: 'static> SpecialChart<S> {
     /// The buttons that zoom the plane.
     fn zooms(&self, state: &SpecialState, kit: &Kit, live: bool) -> Vec<El> {
         let table = state.shows_table();
-        let button = |of: Tool, press: Box<dyn Fn(&Link<S>, &mut S, &mut Tx)>| {
+        let button = |of: Tool, press: fn(&Link<S>, &mut S, &mut Tx)| {
             let link = self.link.clone();
             tool(
                 kit,
@@ -250,12 +250,9 @@ impl<S: 'static> SpecialChart<S> {
             )
         };
         vec![
-            button(Tool::ZoomIn, Box::new(|l, s, tx| l.zoom(s, None, ZOOM, tx))),
-            button(
-                Tool::ZoomOut,
-                Box::new(|l, s, tx| l.zoom(s, None, 1.0 / ZOOM, tx)),
-            ),
-            button(Tool::All, Box::new(|l, s, tx| l.show_all(s, tx))),
+            button(Tool::ZoomIn, |l, s, tx| l.zoom(s, None, ZOOM, tx)),
+            button(Tool::ZoomOut, |l, s, tx| l.zoom(s, None, 1.0 / ZOOM, tx)),
+            button(Tool::All, |l, s, tx| l.show_all(s, tx)),
         ]
     }
 

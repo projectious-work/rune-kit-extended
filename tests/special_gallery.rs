@@ -15,10 +15,12 @@ use rune::render::cpu_boot::{CpuPainter, Scene, Target, attach_text};
 use rune::{Env, Key, KeyEvent, Runtime};
 use rune_kit_extended::model::chart::ChartChoice;
 
-const PAGES: [(&str, usize); 5] = [
+const PAGES: [(&str, usize); 7] = [
     ("goals-and-stages", 4),
     ("distributions", 5),
+    ("ranges", 6),
     ("scientific", 5),
+    ("functions", 9),
     ("directions", 4),
     ("chart-builder", 0),
 ];
@@ -98,17 +100,17 @@ fn pages(dark: bool, look: &str, width: u32, heights: [u32; 2]) {
 
 #[test]
 fn the_pages_in_light() {
-    pages(false, "light", 1200, [3000, 800]);
+    pages(false, "light", 1200, [5600, 800]);
 }
 
 #[test]
 fn the_pages_in_dark() {
-    pages(true, "dark", 1200, [3000, 800]);
+    pages(true, "dark", 1200, [5600, 800]);
 }
 
 #[test]
 fn the_pages_at_the_width_of_a_phone() {
-    pages(false, "narrow", 360, [3300, 844]);
+    pages(false, "narrow", 360, [6000, 844]);
 }
 
 #[test]

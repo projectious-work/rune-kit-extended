@@ -114,6 +114,12 @@ signs! {
     /// Points between axes.
     POINTS "points"
         "M2 2V14H14M5 10.5H5.1M7 7H7.1M9 9H9.1M11 4.5H11.1M12.5 7.5H12.6"
+    /// Two rows, each with a hollow and a filled point.
+    RANGE "range"
+        "M4.5 5A1.5 1.5 0 1 1 1.5 5A1.5 1.5 0 1 1 4.5 5ZM4.5 5H11M12.4 5H12.6M7.5 11A1.5 1.5 0 1 1 4.5 11A1.5 1.5 0 1 1 7.5 11ZM7.5 11H13M14.4 11H14.6"
+    /// A wave around two axes.
+    CURVE "curve"
+        "M2 8H14M8 2V14M2.5 11C4.5 14.5 6 12 8 8C10 4 11.5 1.5 13.5 5"
     /// A circle with directions.
     ROSE "rose"
         "M14 8A6 6 0 1 1 2 8A6 6 0 1 1 14 8ZM8 8L12.2 3.8M8 8L3.5 10.5"

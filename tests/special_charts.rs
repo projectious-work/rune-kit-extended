@@ -1,5 +1,6 @@
-//! The special charts (`gauge-charts@v1`, `distribution-charts@v1`, `scientific-charts@v1` and
-//! `polar-charts@v1`) without a window. It also writes pictures to `target/gallery/special-charts/`.
+//! The special charts (`gauge-charts@v1`, `distribution-charts@v1`, `scientific-charts@v1`,
+//! `polar-charts@v1`, `range-charts@v1` and `xy-charts@v1`) without a window. It also writes
+//! pictures to `target/gallery/special-charts/`.
 
 // Helpers of a test are test code too.
 #![allow(clippy::unwrap_used)]
@@ -9,12 +10,13 @@ use std::path::Path;
 
 use rune_kit_extended::model::base::{Id, ModelError};
 use rune_kit_extended::model::chart::{
-    AxisKind, BoxGroup, Distribution, Field, Funnel, Gauge, Goal, Goals, Hexbin, Horizon,
-    Marimekko, Polar, PolarMark, PolarSeries, Radar, RadarAxis, Record, Records, Smith, SmithPoint,
-    SmithSeries, SpecialData, SpecialSeries, SpecialSpec, Stage, Ternary, TernaryPoint, Variable,
+    AxisKind, BoxGroup, Distribution, Dumbbell, Dumbbells, EventRow, Events, Field, Flow, Formula,
+    Funnel, Gauge, Goal, Goals, Hexbin, Horizon, Marimekko, Polar, PolarMark, PolarSeries, Radar,
+    RadarAxis, Record, Records, Smith, SmithPoint, SmithSeries, SpecialData, SpecialSeries,
+    SpecialSpec, Stage, Ternary, TernaryPoint, Variable, Xy, XyAxis, XyMark, XySeries,
 };
 use rune_kit_extended::rune::render::cpu_boot::{CpuPainter, Scene, Target};
-use rune_kit_extended::rune::{Cx, El, Env, Key, KeyEvent, Mods, Runtime, col};
+use rune_kit_extended::rune::{Cx, El, Env, Key, KeyEvent, Mods, Runtime, WheelEvent, col};
 use rune_kit_extended::rune_kit::Kit;
 use rune_kit_extended::view::charts::{SpecialChart, SpecialEvent, SpecialItem, SpecialState};
 
@@ -116,6 +118,11 @@ fn samples() -> Vec<(&'static str, SpecialSpec, usize)> {
         ("reading", spec(data::reading(2)), 0),
         ("events", spec(data::stops()), 0),
         ("waves", spec(data::waves()), 0),
+        (
+            "plotted",
+            spec(data::plotted(Formula::new("1/x").unwrap())),
+            0,
+        ),
         ("spring", spec(data::spring()), 0),
         ("courses", spec(data::courses()), 0),
         ("filter", spec(data::filter()), 0),
@@ -437,6 +444,72 @@ fn new_data_keep_what_the_user_chose() {
     assert_eq!(rt.state.chart.current(), None);
 }
 
+/// The same for ranges, events, curves and vectors.
+fn odd_curves(rows: &[Vec<Option<f64>>]) -> Vec<SpecialSpec> {
+    let mut out = Vec::new();
+    let mut add =
+        |data: SpecialData| out.push(SpecialSpec::new("Odd", data).axes("X", "Y").unit("u"));
+    for row in rows {
+        let v = |i: usize| row.get(i).copied().flatten();
+        let number = |i| v(i).unwrap_or(f64::NAN);
+        let ends = |i: usize| Dumbbell::new(i.to_string(), "D", v(i), v(3));
+        let names = || ["", "\u{202e}"].map(String::from);
+        if let Ok(ranges) = Dumbbells::new((0..row.len()).map(ends).collect(), names()) {
+            add(ranges.clone().axis(false).into());
+            add(ranges.scale(0.0, 3.0).unwrap().into());
+        }
+        let at: Vec<f64> = (0..row.len()).map(number).collect();
+        for kind in [AxisKind::Linear, AxisKind::Time] {
+            if let Ok(events) = Events::new(vec![EventRow::new("e", "", at.clone())], kind) {
+                add(events.into());
+            }
+        }
+        for mark in [
+            XyMark::Points,
+            XyMark::Line,
+            XyMark::Both,
+            XyMark::Steps,
+            XyMark::Stems,
+        ] {
+            let points: Vec<_> = (0..row.len()).map(|i| (number(i), v(3))).collect();
+            let series = XySeries::new("s", "S", points).mark(mark);
+            let series = vec![series, XySeries::cumulative("c", "C", row)];
+            let Ok(xy) = Xy::new(series) else { continue };
+            let log = XyAxis::default().log();
+            if let Ok(both) = xy.clone().axes(log, log) {
+                add(both.into());
+            }
+            if let Ok(equal) = xy.clone().equal() {
+                add(equal.into());
+            }
+            add(xy.through_zero().into());
+        }
+        if row.len() == 4 {
+            let vector = |i: usize| Some([number(i), number(3 - i)]);
+            let ends = vec![0.0, 1.0];
+            if let Ok(flow) = Flow::new(ends.clone(), ends, (0..4).map(vector).collect()) {
+                add(flow.into());
+            }
+        }
+    }
+    for wild in [
+        "1/x",
+        "0/0",
+        "x^x^x",
+        "sin(1/x)",
+        "tan(x)",
+        "1e308 x",
+        "floor(x)/x",
+        "ln(x)",
+    ] {
+        let series = XySeries::formula("w", Formula::new(wild).unwrap());
+        add(Xy::new(vec![series]).unwrap().into());
+    }
+    let nowhere = XySeries::course("n", "N", [0.0, 1.0], |_| [f64::NAN; 2]);
+    add(Xy::new(vec![nowhere]).unwrap().into());
+    out
+}
+
 /// Data at the edge of what the kinds take: without values, with values that are no numbers, huge,
 /// tiny and all the same.
 fn odd() -> Vec<SpecialSpec> {
@@ -452,7 +525,7 @@ fn odd() -> Vec<SpecialSpec> {
         vec![Some(7.0); 4],
         vec![Some(-3.0), Some(-1.0), Some(-2.0), Some(-9.0)],
     ];
-    for row in rows {
+    for row in rows.clone() {
         let series = || vec![SpecialSeries::new("s", "\u{202e}\n", row.clone())];
         let v = |i: usize| row.get(i).copied().flatten();
         let goal = |i| Goal::new(format!("{i}"), "Goal", v(i), [0.0, 10.0]).target(3.0);
@@ -498,6 +571,7 @@ fn odd() -> Vec<SpecialSpec> {
         let series = SmithSeries::new("s", "S", (0..row.len()).map(point).collect());
         add(Smith::new(50.0, vec![series]).unwrap().into());
     }
+    out.extend(odd_curves(&rows));
     out
 }
 
@@ -676,4 +750,103 @@ fn a_sheet_has_the_rows_of_the_table_as_values() {
     let id = of.series()[0].id.clone();
     assert!(radar.set_shown(&id, false));
     assert!(sheet(&radar).rows.len() < all);
+}
+
+/// The part of the plane that is shown.
+fn zoomed(rt: &Runtime<App>) -> [[f64; 2]; 2] {
+    rt.state.chart.view().unwrap()
+}
+
+#[test]
+fn a_plane_zooms_by_keys_and_buttons_and_shows_all_again() {
+    let mut rt = focused(data::waves().unwrap(), 0);
+    assert_eq!(rt.state.chart.view(), None);
+    press(&mut rt, letter("+"));
+    let [x, y] = zoomed(&rt);
+    assert!((x[1] - x[0] - 14.0 / 1.5).abs() < 1e-9 && (x[0] + x[1]).abs() < 1e-9);
+    assert!((y[1] - y[0] - 2.8 / 1.5).abs() < 1e-9);
+    assert_eq!(rt.state.events, [SpecialEvent::ViewChanged]);
+    press(&mut rt, letter("-"));
+    press(&mut rt, letter("0"));
+    assert_eq!(rt.state.chart.view(), None);
+    // What does not zoom has no such keys.
+    let mut rt = focused(data::requests().unwrap(), 0);
+    press(&mut rt, letter("+"));
+    assert!(rt.state.events.is_empty() && !rt.state.chart.set_view(Some([[0.0, 1.0]; 2])));
+}
+
+#[test]
+fn the_wheel_zooms_around_the_pointer() {
+    let mut rt = focused(data::waves().unwrap(), 0);
+    let [x, y] = at(&mut rt, [0.75, 0.4]);
+    rt.pointer_move(x, y);
+    settle(&mut rt);
+    let place = |rt: &Runtime<App>| {
+        let [from, to] = rt.state.chart.view().map_or([-7.0, 7.0], |v| v[0]);
+        from + (to - from) * 0.75
+    };
+    let before = place(&rt);
+    rt.wheel_event(WheelEvent::new(0.0, -120.0).at(x, y));
+    settle(&mut rt);
+    let view = zoomed(&rt)[0];
+    assert!(view[1] - view[0] != 14.0, "{view:?}");
+    // The plot is a little narrower than its surface.
+    assert!((place(&rt) - before).abs() < 0.6, "{before} {view:?}");
+}
+
+#[test]
+fn a_drag_moves_the_plane_and_reports_it_once() {
+    let mut rt = focused(data::waves().unwrap(), 0);
+    let [x, y] = at(&mut rt, [0.5, 0.5]);
+    rt.pointer_move(x, y);
+    rt.pointer_down(x, y);
+    for by in [10.0, 50.0, 100.0] {
+        rt.pointer_move(x + by, y);
+        settle(&mut rt);
+    }
+    assert!(rt.state.events.is_empty());
+    rt.pointer_up(x + 100.0, y);
+    settle(&mut rt);
+    let view = zoomed(&rt)[0];
+    assert!(
+        view[0] < -7.0 && (view[1] - view[0] - 14.0).abs() < 1e-9,
+        "{view:?}"
+    );
+    assert_eq!(rt.state.events, [SpecialEvent::ViewChanged]);
+    // Escape during a drag takes it back.
+    rt.pointer_down(x, y);
+    rt.pointer_move(x - 80.0, y);
+    settle(&mut rt);
+    press(&mut rt, Key::Escape);
+    assert_eq!(zoomed(&rt)[0], view);
+    rt.pointer_up(x - 80.0, y);
+}
+
+#[test]
+fn a_view_is_set_by_the_host_and_stays_with_data_of_the_same_size() {
+    let mut chart = SpecialState::new("chart", data::waves().unwrap());
+    let part = [[0.0, 1.0], [0.0, 0.5]];
+    assert!(chart.set_view(Some(part)));
+    chart.set_spec(data::waves().unwrap());
+    assert_eq!(chart.view(), Some(part));
+    chart.set_spec(data::spring().unwrap());
+    assert_eq!(chart.view(), None);
+    for bad in [[1.0, 1.0], [2.0, 1.0], [f64::NAN, 1.0]] {
+        assert!(!chart.set_view(Some([bad, [0.0, 1.0]])));
+    }
+    let mut chart = SpecialState::new("chart", data::filter().unwrap());
+    assert!(!chart.set_view(Some([[-1.0, 10.0], [0.1, 1.0]])));
+}
+
+#[test]
+fn the_pointer_reads_a_function_where_it_is() {
+    let mut rt = focused(data::waves().unwrap(), 0);
+    let [x, y] = at(&mut rt, [0.75, 0.2]);
+    rt.pointer_move(x, y);
+    settle(&mut rt);
+    let read = tree(&mut rt);
+    assert!(
+        read.contains("sin x / x") && read.contains("cos x"),
+        "{read}"
+    );
 }

@@ -19,6 +19,14 @@ const ASKED: usize = 600;
 const MARGIN: f64 = 0.05;
 /// How much higher than its middle values a function may go before its ends are cut.
 const WILD: f64 = 6.0;
+/// How high a function is shown at most.
+const FAR: f64 = 1e300;
+
+/// The point of a number.
+pub(crate) type PointOf = dyn Fn(f64) -> [f64; 2];
+
+/// The points of a series as the table has them.
+type Listed = Arc<[(f64, Option<f64>)]>;
 
 /// How a series of points is drawn.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -167,6 +175,11 @@ impl XySeries {
         self.mark
     }
 
+    /// Whether the picture of the series grows out of zero.
+    fn grows(&self) -> bool {
+        self.filled.is_some() || matches!(self.mark, XyMark::Stems | XyMark::Steps)
+    }
+
     /// Whether the series is a rule and not a list of points.
     pub fn is_rule(&self) -> bool {
         !matches!(self.source, Source::Points(_))
@@ -195,7 +208,7 @@ impl XySeries {
     }
 
     /// The rule and the numbers it is drawn for while the axis shows `x`.
-    pub(crate) fn rule(&self, x: [f64; 2]) -> Option<(&dyn Fn(f64) -> [f64; 2], [f64; 2])> {
+    pub(crate) fn rule(&self, x: [f64; 2]) -> Option<(&PointOf, [f64; 2])> {
         match &self.source {
             Source::Points(_) => None,
             Source::Function(rule) => {
@@ -314,7 +327,7 @@ pub struct Xy {
     equal: bool,
     home: [[f64; 2]; 2],
     /// What the table lists of each series.
-    listed: Vec<Arc<[(f64, Option<f64>)]>>,
+    listed: Vec<Listed>,
 }
 
 impl Xy {
@@ -444,14 +457,27 @@ impl Xy {
         }
         let mut heights: Vec<f64> = places.iter().map(|p| p[1]).collect();
         for s in &self.series {
-            heights.extend(self.heights(s, x));
+            // So far apart that no axis reaches from one to the other are only values of functions
+            // that nobody can read anyway.
+            let heights_of = self.heights(s, x).into_iter();
+            heights.extend(heights_of.map(|v| v.clamp(-FAR, FAR)));
             heights.extend(s.filled.filter(|_| !self.y.log).map(|_| 0.0));
         }
         if heights.is_empty() {
             return Ok([x, if self.y.log { [0.1, 10.0] } else { [-1.0, 1.0] }]);
         }
-        let y = extent(heights.into_iter()).and_then(|ends| self.y.roomy(ends));
-        Ok([x, y.ok_or(ModelError::InvalidDomain)?])
+        let data = extent(heights.into_iter()).ok_or(ModelError::InvalidDomain)?;
+        let mut y = self.y.roomy(data).ok_or(ModelError::InvalidDomain)?;
+        // What grows out of zero stands on the axis, without air below it.
+        if !self.y.log && self.series.iter().any(XySeries::grows) {
+            if data[0] == 0.0 {
+                y[0] = 0.0;
+            }
+            if data[1] == 0.0 {
+                y[1] = 0.0;
+            }
+        }
+        Ok([x, y])
     }
 
     /// The lowest and the highest value of a function to be shown: without the ends near a pole,
@@ -524,7 +550,7 @@ impl Xy {
     }
 }
 
-fn listed(series: &XySeries, places: &[f64]) -> Arc<[(f64, Option<f64>)]> {
+fn listed(series: &XySeries, places: &[f64]) -> Listed {
     match &series.source {
         Source::Points(points) => Arc::clone(points),
         Source::Function(_) => {

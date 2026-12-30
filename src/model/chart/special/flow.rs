@@ -1,6 +1,8 @@
 //! A direction and a strength at each place, such as wind or a current.
 
 use super::{limit, range};
+use std::f64::consts::TAU;
+
 use crate::model::base::ModelError;
 
 /// The most vectors.
@@ -190,9 +192,11 @@ impl Flow {
     }
 
     /// The way from a place along the vectors, or against them, until it leaves the picture or comes
-    /// to a cell in which another line is.
-    fn follow(&self, from: [f64; 2], sign: f64, taken: &[bool]) -> Vec<[f64; 2]> {
+    /// to a cell in which another line is. `turned` counts how far the line goes round; after one
+    /// full turn it would run beside itself.
+    fn follow(&self, from: [f64; 2], sign: f64, turned: &mut f64, taken: &[bool]) -> Vec<[f64; 2]> {
         let mut out = vec![from];
+        let mut before: Option<[f64; 2]> = None;
         let mut at = from;
         for _ in 0..STEPS {
             let go = |to: [f64; 2], by: f64| [at[0] + sign * by * to[0], at[1] + sign * by * to[1]];
@@ -202,6 +206,14 @@ impl Flow {
                 break;
             };
             let next = go(ahead, STEP);
+            if let Some(b) = before.replace(ahead) {
+                let by =
+                    (b[0] * ahead[1] - b[1] * ahead[0]).atan2(b[0] * ahead[0] + b[1] * ahead[1]);
+                *turned += sign * by;
+            }
+            if turned.abs() > TAU {
+                break;
+            }
             if cell(next).is_none_or(|c| taken[c]) {
                 break;
             }
@@ -230,10 +242,11 @@ impl Flow {
             }
             let middle = |i: usize| (i as f64 + 0.5) / CELLS as f64;
             let from = [middle(start % CELLS), middle(start / CELLS)];
-            let mut line = self.follow(from, -1.0, &taken);
+            let mut turned = 0.0;
+            let mut line = self.follow(from, -1.0, &mut turned, &taken);
             line.reverse();
             line.pop();
-            line.extend(self.follow(from, 1.0, &taken));
+            line.extend(self.follow(from, 1.0, &mut turned, &taken));
             if line.len() < SHORT {
                 continue;
             }

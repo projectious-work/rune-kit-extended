@@ -358,16 +358,16 @@ pub fn requests() -> Made {
 
 /// One row without a scale, as it stands beside an explanation. All of them share one scale.
 pub fn reading(at: usize) -> Made {
-    let [half, nearly] = [
-        [200.0, 300.0],
-        [1_600.0, 1_800.0],
-        [200.0, 1_800.0],
-        [1_000.0, 1_900.0],
+    let (title, [half, nearly]) = [
+        ("Quick, always", [200.0, 300.0]),
+        ("Slow, always", [1_600.0, 1_800.0]),
+        ("Mostly quick, now and then slow", [200.0, 1_800.0]),
+        ("Never the same", [1_000.0, 1_900.0]),
     ][at.min(3)];
     let row = Dumbbell::new("example", "", Some(half), Some(nearly));
     let made = Dumbbells::new(vec![row], [String::new(), String::new()])?;
     let made = made.scale(0.0, 2_000.0)?.axis(false);
-    Ok(SpecialSpec::new("Example", made).unit("ms"))
+    Ok(SpecialSpec::new(title, made).unit("ms"))
 }
 
 /// When machines stopped during a day.

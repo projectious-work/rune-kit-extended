@@ -139,7 +139,7 @@ mod tests {
         let rule = |x: f64| {
             let y = f(x);
             y.is_finite()
-                .then(|| [((x + 10.0) * 40.0) as f32, (200.0 - y * 40.0) as f32])
+                .then_some([((x + 10.0) * 40.0) as f32, (200.0 - y * 40.0) as f32])
         };
         trace(&rule, [-10.0, 10.0], [800.0, 400.0], 1.0)
     }
