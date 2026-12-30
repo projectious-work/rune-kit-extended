@@ -167,6 +167,7 @@ impl<S: 'static, R: RowSource + 'static> DataGrid<S, R> {
     /// The element, which takes the size its parent gives it.
     pub fn build(mut self, s: &S, kit: &Kit) -> El {
         self.link.texts = Rc::new((*kit.ext::<GridTexts>()).clone());
+        self.link.words = Some(Rc::new(Words::of(kit)));
         let state = (self.link.get)(s);
         let messages = kit.ext::<Messages>();
         let key = state.key.clone();

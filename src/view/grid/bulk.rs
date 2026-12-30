@@ -84,7 +84,12 @@ impl DataGridState {
         let rows = (0..source.len()).filter(|row| source.is_loaded(*row));
         let names: std::collections::BTreeMap<&Id, String> = rows
             .filter(|row| wanted.contains(source.id(*row)))
-            .map(|row| (source.id(row), self.row_name(source, row)))
+            .map(|row| {
+                (
+                    source.id(row),
+                    self.row_name(source, row, |_, value| way.value(value)),
+                )
+            })
             .collect();
         let name = |id: &Id| names.get(id).filter(|n| !n.is_empty());
         let name = |id: &Id| name(id).map_or_else(|| id.to_string(), Clone::clone);
@@ -157,7 +162,8 @@ impl<S: 'static, R: RowSource + 'static> BulkBar<S, R> {
         let texts = &*kit.ext::<GridTexts>();
         let space = measures(kit).space;
         let count = state.selected_count();
-        let selected = text(fill(&texts.bulk_selected, &[("count", &count.to_string())]))
+        let way = Words::of(kit);
+        let selected = text(fill(&texts.bulk_selected, &[("count", &way.count(count))]))
             .key(format!("{}/bulk/count", state.key))
             .role("status")
             .font(kit.ty.ui_medium)
@@ -257,11 +263,12 @@ impl<S: 'static, R: RowSource + 'static> BulkBar<S, R> {
         let label = action.map_or("", |a| a.label.as_str());
         let title = fill(&texts.bulk_preview, &[("label", label)]);
         let link = self.link.clone();
+        let way = Words::of(kit);
         let quiet = |words: String| text(words).font(caption(kit)).color(kit.c.text_muted);
         let all = plan.changes.len() + plan.removed.len();
         let more = all - preview.lines.len();
         let more =
-            (more > 0).then(|| quiet(fill(&texts.bulk_more, &[("count", &more.to_string())])));
+            (more > 0).then(|| quiet(fill(&texts.bulk_more, &[("count", &way.count(more))])));
         let lines = preview.lines.iter().map(|change| {
             let words = match change {
                 Change::Cell([row, column, before, after]) => fill(
@@ -279,12 +286,12 @@ impl<S: 'static, R: RowSource + 'static> BulkBar<S, R> {
         });
         let reasons = plan.reasons();
         let left = reasons.iter().take(REASONS).map(|(reason, count)| {
-            let count = count.to_string();
+            let count = way.count(*count);
             let reason = bounded((*reason).to_owned());
             let words = [("count", count.as_str()), ("reason", reason.as_str())];
             quiet(fill(&texts.bulk_left_out, &words))
         });
-        let summary = summary(plan, texts)
+        let summary = summary(plan, texts, &way)
             .into_iter()
             .map(|words| text(words).font(kit.ty.ui_medium).color(kit.c.text_base));
         let outdated = preview.outdated.then(|| {
@@ -337,7 +344,7 @@ impl<S: 'static, R: RowSource + 'static> BulkBar<S, R> {
         let texts = &*kit.ext::<GridTexts>();
         let (link, id) = (self.link.clone(), preview.plan.action.clone());
         let key = |part: &str| format!("{}/bulk/{part}", state.key);
-        let count = preview.plan.touched().to_string();
+        let count = Words::of(kit).count(preview.plan.touched());
         let label = action.map_or("", |a| a.label.as_str());
         let go = if preview.outdated {
             let ask = self.ask(kit);
@@ -410,13 +417,13 @@ fn close<S: 'static, R: RowSource + 'static>(link: &Link<S, R>, s: &mut S, tx: &
 }
 
 /// What the plan does, in numbers.
-fn summary(plan: &BulkPlan, texts: &GridTexts) -> Vec<String> {
+fn summary(plan: &BulkPlan, texts: &GridTexts, way: &Words) -> Vec<String> {
     if plan.is_empty() {
         return vec![texts.bulk_nothing.clone()];
     }
-    let all = plan.rows.len().to_string();
+    let all = way.count(plan.rows.len());
     let counted = |template: &str, count: usize| {
-        let count = count.to_string();
+        let count = way.count(count);
         fill(
             template,
             &[("count", count.as_str()), ("all", all.as_str())],

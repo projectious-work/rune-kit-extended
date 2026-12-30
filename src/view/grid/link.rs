@@ -7,6 +7,7 @@ use rune::{El, Key, KeyEvent, Tx, TxHandler};
 use rune_kit::Kit;
 
 use super::state::{DataGridEvent, DataGridState, Editing};
+use super::words::Words;
 use crate::model::base::Id;
 use crate::model::grid::{CellChange, CellValue, ReadLimits, RowSource, ViewConfig, WriteOptions};
 use crate::view::messages::GridTexts;
@@ -69,6 +70,8 @@ pub(super) struct Link<S, R> {
     /// Whether rows have details.
     pub(super) details: bool,
     pub(super) texts: Rc<GridTexts>,
+    /// How counts are written; the grid sets it with the texts.
+    pub(super) words: Option<Rc<Words>>,
     #[cfg(feature = "charts-core")]
     pub(super) charts: Option<Charts<S>>,
 }
@@ -86,6 +89,7 @@ impl<S, R> Clone for Link<S, R> {
             check: self.check.clone(),
             details: self.details,
             texts: Rc::clone(&self.texts),
+            words: self.words.clone(),
             #[cfg(feature = "charts-core")]
             charts: self.charts.clone(),
         }
@@ -109,6 +113,7 @@ impl<S: 'static, R: RowSource + 'static> Link<S, R> {
             check: None,
             details: false,
             texts: Rc::default(),
+            words: None,
             #[cfg(feature = "charts-core")]
             charts: None,
         }

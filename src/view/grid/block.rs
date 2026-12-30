@@ -506,7 +506,8 @@ impl<S: 'static, R: RowSource + 'static> Link<S, R> {
             return true;
         };
         let texts = &self.texts;
-        let count = refusals.len().to_string();
+        let count = self.words.as_ref();
+        let count = count.map_or_else(String::new, |w| w.count(refusals.len()));
         let template = if refusals.len() == 1 {
             &texts.refused_one
         } else {
@@ -661,6 +662,7 @@ impl<S: 'static, R: RowSource + 'static> Link<S, R> {
         let texts = kit.ext::<GridTexts>();
         let tokens = kit.ext::<GridTokens>();
         let layout = measures(kit);
+        let way = Words::of(kit);
         let words = |words: String| {
             text(words)
                 .font(caption(kit))
@@ -670,15 +672,14 @@ impl<S: 'static, R: RowSource + 'static> Link<S, R> {
         let block = fill(
             &texts.block,
             &[
-                ("rows", &size[0].to_string()),
-                ("columns", &size[1].to_string()),
+                ("rows", &way.count(size[0])),
+                ("columns", &way.count(size[1])),
             ],
         );
         let mut facts = vec![words(block)];
         if let Some(known) = state.facts(source) {
             let columns = state.block_cells(source).map(|(_, columns)| columns);
             let column = columns.and_then(|c| c.first().map(|c| c.id.clone()));
-            let way = Words::of(kit);
             let written = |value: &CellValue| match &column {
                 Some(id) => way.total(format, id, None, value),
                 None => way.sum(value),

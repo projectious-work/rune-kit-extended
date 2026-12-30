@@ -154,17 +154,16 @@ impl<S: 'static, R: RowSource + 'static> Link<S, R> {
     }
 
     /// The box of a row. The space key ticks the row of the cursor, so the box is no stop of its own.
-    pub(super) fn row_box(&self, s: &S, row: usize, kit: &Kit) -> TableCell {
-        let (tick, name) = self.tick_box(s, row, kit);
+    pub(super) fn row_box(&self, s: &S, row: usize, name: &str, kit: &Kit) -> TableCell {
+        let (tick, name) = self.tick_box(s, row, name, kit);
         TableCell::el(tick).label(name)
     }
 
     /// The same as an element and its name.
-    pub(super) fn tick_box(&self, s: &S, row: usize, kit: &Kit) -> (El, String) {
+    pub(super) fn tick_box(&self, s: &S, row: usize, name: &str, kit: &Kit) -> (El, String) {
         let (state, source) = ((self.get)(s), (self.source)(s));
-        let name = state.row_name(source, row);
         let row = source.id(row);
-        let name = fill(&kit.ext::<GridTexts>().tick_row, &[("label", &name)]);
+        let name = fill(&kit.ext::<GridTexts>().tick_row, &[("label", name)]);
         let (link, id) = (self.clone(), row.clone());
         let tick = Checkbox::new(state.ticks.picked.contains(row))
             .label(name.clone())

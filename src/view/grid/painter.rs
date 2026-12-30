@@ -52,6 +52,10 @@ impl<S: 'static, R: RowSource + 'static> Painter<S, R> {
         self.words.of_column(self.format.as_ref(), column, value)
     }
 
+    pub(super) fn row_name(&self, state: &DataGridState, source: &R, row: usize) -> String {
+        state.row_name(source, row, |id, value| self.text(id, value))
+    }
+
     /// The text of a total of a column.
     pub(super) fn total(&self, state: &DataGridState, column: &Id, value: &CellValue) -> String {
         let aggregate = state.column_spec(column).and_then(|spec| spec.aggregate);
@@ -71,7 +75,8 @@ impl<S: 'static, R: RowSource + 'static> Painter<S, R> {
                 Some(PlanRow::Data { row })
                     if *row < source.len() && !state.is_missing(source, *row) =>
                 {
-                    self.link.row_box(s, *row, &self.kit)
+                    let name = self.row_name(state, source, *row);
+                    self.link.row_box(s, *row, &name, &self.kit)
                 }
                 _ => Cell::text(""),
             };
@@ -133,7 +138,7 @@ impl<S: 'static, R: RowSource + 'static> Painter<S, R> {
         let details = self.details.as_ref()?;
         let source = (self.link.source)(s);
         let at = state.source_row(row).filter(|at| *at < source.len());
-        let name = at.map_or_else(String::new, |at| state.row_name(source, at));
+        let name = at.map_or_else(String::new, |at| self.row_name(state, source, at));
         let name = fill(&self.kit.ext::<GridTexts>().details, &[("label", &name)]);
         // A column, so that long words of the host wrap.
         let content = col()

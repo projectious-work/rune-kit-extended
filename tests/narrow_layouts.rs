@@ -271,6 +271,50 @@ fn nar003_a_card_stays_dense_until_its_button_opens_the_values() {
 }
 
 #[test]
+fn nar003_an_entry_that_cannot_be_read_stays_when_another_value_is_tapped() {
+    for (typed, reads) in [("x", false), ("5", true)] {
+        let mut rt = run(app(12), PHONE, true);
+        for (time, key) in [(0.0, "grid/edit/r0"), (1.0, "grid/edit/r0/items")] {
+            let place = rect(&rt, key);
+            tap(&mut rt, place, time);
+        }
+        press(&mut rt, Key::Text(typed.into()));
+        events(&mut rt);
+        let place = rect(&rt, "grid/edit/r0/city");
+        tap(&mut rt, place, 2.0);
+        let column = if reads { "city" } else { "items" };
+        let cursor = rt.state.grid.cursor().unwrap();
+        assert_eq!(cursor, (Id::new("r0"), Id::new(column)));
+        assert!(rt.find("grid/editor").is_some());
+        let says = "This is no valid value for the column";
+        let shown = rt.elements();
+        let says = shown.iter().any(|e| e.text.as_deref() == Some(says));
+        assert_eq!(says, !reads);
+        let edits = events(&mut rt);
+        let edits = edits
+            .iter()
+            .filter(|e| matches!(e, DataGridEvent::Edited(_)));
+        assert_eq!(edits.count(), usize::from(reads));
+    }
+}
+
+#[test]
+fn nar006_the_box_of_a_card_names_the_row_as_the_card_does() {
+    let mut start = app(1);
+    start.rows.0[0].1[0] = CellValue::Boolean(true);
+    start.grid = start.grid.with_boxes();
+    start.grid.refresh(&start.rows).unwrap();
+    let rt = run(start, PHONE, true);
+    let boxes = names(&rt, "check-box");
+    assert!(boxes.iter().any(|name| name.contains("Yes")), "{boxes:?}");
+    assert!(
+        names(&rt, "row")
+            .iter()
+            .any(|name| name.starts_with("Yes,"))
+    );
+}
+
+#[test]
 fn nar003_the_keys_go_from_value_to_value_and_edit() {
     let mut rt = run(app(12), PHONE, false);
     rt.state.grid.select_row(&Id::new("r1"));

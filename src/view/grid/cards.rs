@@ -369,7 +369,8 @@ impl<S: 'static, R: RowSource + 'static> Painter<S, R> {
                         .color(kit.c.text_base)
                         .wrap()
                 });
-                let tick = state.ticks.on.then(|| self.link.tick_box(s, at, kit).0);
+                let tick = state.ticks.on;
+                let tick = tick.then(|| self.link.tick_box(s, at, &name, kit).0);
                 let high = if button.is_some() { layout.target } else { 0.0 };
                 let title = self.value_box(title, tapped(id).is_some());
                 let title = row()
@@ -478,7 +479,12 @@ impl<S: 'static, R: RowSource + 'static> Painter<S, R> {
                 let key = state.row_key(&id);
                 state.table.select(key);
                 state.column = Some(of.clone());
+                // An entry that cannot be read keeps its editor and says why.
+                let kept = link.keep_editor(s, tx);
                 link.report_selection(s, tx);
+                if kept {
+                    return;
+                }
                 link.open_with(s, None, tx);
             })
     }
@@ -521,11 +527,13 @@ impl<S: 'static, R: RowSource + 'static> Painter<S, R> {
     /// Makes a line of a card say that its column was pressed; the table names the row alone.
     fn pressed(&self, column: &Id, line: El) -> El {
         let (link, column) = (self.link.clone(), column.clone());
-        line.on_any_press(move |s: &mut S, button, at: PointerEvent, tx| {
-            if button == PointerButton::Primary && within(at) {
-                (link.get_mut)(s).pressed = Some(column.clone());
-            }
-            tx.live_only();
-        })
+        // The lines have names, because an error can come between them.
+        line.key(format!("line/{}", column.key_part()))
+            .on_any_press(move |s: &mut S, button, at: PointerEvent, tx| {
+                if button == PointerButton::Primary && within(at) {
+                    (link.get_mut)(s).pressed = Some(column.clone());
+                }
+                tx.live_only();
+            })
     }
 }
