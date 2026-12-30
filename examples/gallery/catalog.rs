@@ -7,7 +7,7 @@ use super::pages::Page;
 use super::{
     Gallery, access, algorithms, approval, charts, chemistry, chess, compare, delivery, diagrams,
     entries, export, formula_input, formulas, inputs, inspector, live_demo, maps, motion, overview,
-    patterns, shares, special, statistics, trends, versions, video_view, viewers,
+    patterns, references, shares, special, statistics, trends, versions, video_view, viewers,
 };
 
 /// One example of a page.
@@ -159,6 +159,10 @@ const ALGORITHMS: &[Example] = &[
     ),
     example("own-algorithm", "Your own", algorithms::yours),
 ];
+const REFERENCES: &[Example] = &[
+    example("cited-paper", "A paper", references::paper),
+    example("own-references", "Your own", references::yours),
+];
 const CHESS: &[Example] = &[
     example("game", "A game with comments", chess::game),
     example("board", "Play on", chess::board),
@@ -269,6 +273,7 @@ pub fn examples(page: Page) -> &'static [Example] {
         Page::Maps => MAPS,
         Page::Formulas => FORMULAS,
         Page::Algorithms => ALGORITHMS,
+        Page::References => REFERENCES,
         Page::Chess => CHESS,
         Page::Chemistry => CHEMISTRY,
         Page::Compare => COMPARE,

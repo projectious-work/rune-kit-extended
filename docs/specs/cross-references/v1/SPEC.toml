@@ -1,0 +1,51 @@
+slug = "cross-references"
+kind = "feature"
+version = 1
+status = "draft"
+basis = ["rune-kit-extended-architecture@v7"]
+roadmap = ["F-142"]
+
+[answers]
+figures = false
+options = true
+plan = false
+concept = false
+incident = false
+running = true
+architecture = "The numbers are counted inside the library, below the views of documents, the block editor and the pages for print."
+module = "The architecture names one new module, which counts and words the references."
+network = "The library opens no connection and reads no file; the application passes the text on."
+data = "Nothing is stored; the document stays in the memory of the application, as its author wrote it."
+process = true
+messages = "Only the application gives documents and switches the numbers on."
+code = false
+breaking = "New and switched on by the application; existing applications change nothing."
+costs = false
+
+[[view]]
+kind = "screen"
+title = "A paper with numbers and references"
+caption = "Blue words are references; each leads to what it names."
+alt = "A text on triangles. A definition, a theorem, a proof, a lemma and a corollary stand beside a bar and begin with their word and number. Formulas have a number in brackets at the right. A table and a figure have captions with numbers. The last paragraph names them all."
+file = "design/paper-light.png"
+
+[[view]]
+kind = "screen"
+title = "The same paper with numbers for its sections"
+caption = "In the dark: headings are numbered, and all statements share one count in each section."
+alt = "The same text on a dark ground. The headings are 1 Sides and 2 Numbers, the theorem has the number 1.2 and the corollary 1.4."
+file = "design/paper-dark.png"
+
+[[view]]
+kind = "screen"
+title = "The same paper on a phone"
+caption = "360 points wide: the number of a formula stays at the right edge."
+alt = "The same text in a narrow window. Paragraphs take more lines, formulas stay in the middle and their numbers at the right."
+file = "design/paper-narrow.png"
+
+[[view]]
+kind = "flow"
+title = "From a label to a number"
+caption = "The author writes labels only; the numbers are made when the document is shown."
+alt = "The author writes a text with labels. The library counts the parts of the document. A reference with a known label gets word and number. One with an unknown label stays as written, and the application hears of it."
+file = "diagrams/label.toml"

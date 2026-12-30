@@ -8,6 +8,12 @@ use rune::Pixels;
 use super::plan::PrintPlan;
 use crate::model::base::ModelError;
 use crate::model::export::{Picture, Sheet, SheetCell};
+#[cfg(feature = "math")]
+use crate::model::references::tex_marks;
+use crate::model::references::{
+    Numbering, PROOF_END, ReferenceKind, ReferenceRules, TextRole, TextSigns, text_signs,
+    theorem_sign,
+};
 
 /// The most parts, cells of tables, tasks of plans and bytes of text of a document.
 const MOST_PARTS: usize = 10_000;
@@ -118,6 +124,69 @@ impl fmt::Debug for PrintDocument {
     }
 }
 
+/// Puts numbers and references into the parts.
+fn number(parts: &mut [PrintPart], rules: &ReferenceRules) {
+    let levels = parts.iter().filter_map(|part| match part {
+        PrintPart::Heading { level, .. } => Some(*level),
+        _ => None,
+    });
+    let mut count = Numbering::new(rules, levels.collect::<Vec<_>>());
+    let mut signs = Vec::with_capacity(parts.len());
+    for part in parts.iter_mut() {
+        let (text, role) = match part {
+            PrintPart::Heading { level, text } => (text, TextRole::Heading(*level)),
+            PrintPart::Text(text) if theorem_sign(text).is_some() => (text, TextRole::Statement),
+            PrintPart::Text(text) => (text, TextRole::Paragraph(None)),
+            PrintPart::Figure(figure) => (&mut figure.label, TextRole::Paragraph(None)),
+            #[cfg(feature = "math")]
+            PrintPart::Formula(tex) => {
+                number_tex(tex, &mut count);
+                signs.push(TextSigns::default());
+                continue;
+            }
+            _ => {
+                signs.push(TextSigns::default());
+                continue;
+            }
+        };
+        let mut found = text_signs(text, role, &mut count, rules);
+        if found.head == Some(ReferenceKind::Proof) {
+            let end = text.len();
+            found.signs.push((end..end, PROOF_END.to_owned()));
+        }
+        signs.push(found);
+    }
+    let mut references = count.finish();
+    for (part, signs) in parts.iter_mut().zip(signs) {
+        match part {
+            PrintPart::Heading { text, .. } | PrintPart::Text(text) => {
+                *text = references.plain(text, signs, rules);
+            }
+            PrintPart::Figure(figure) => {
+                figure.label = references.plain(&figure.label, signs, rules);
+            }
+            PrintPart::Points(points) => {
+                for text in points {
+                    *text = references.plain(text, TextSigns::default(), rules);
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
+/// Gives a formula with a label its number.
+#[cfg(feature = "math")]
+fn number_tex(tex: &mut String, count: &mut Numbering<'_>) {
+    let marks = tex_marks(tex);
+    if let Some(tag) = marks.tag {
+        count.tagged(marks.label.as_deref(), &tag);
+    } else if let Some(label) = marks.label {
+        let number = count.count(ReferenceKind::Formula, Some(&label), "");
+        tex.push_str(&format!(" \\tag{{{number}}}"));
+    }
+}
+
 impl PrintDocument {
     /// A document without parts.
     pub fn new(title: impl Into<String>) -> PrintDocument {
@@ -168,6 +237,16 @@ impl PrintDocument {
     #[cfg(feature = "math")]
     pub(super) fn sets_formulas(&self) -> bool {
         self.formulas
+    }
+
+    /// The parts so far with numbers for theorems, formulas, figures, tables and headings, and with
+    /// references to them (`cross-references`); so it comes last. The signs are those of a document:
+    /// a text that begins with `[!theorem]`, `{#fig:a}` at the end of a caption, `\label{eq:a}` in a
+    /// formula, `@fig:a` for a reference.
+    #[must_use]
+    pub fn with_references(mut self, rules: &ReferenceRules) -> PrintDocument {
+        number(&mut self.parts, rules);
+        self
     }
 
     /// The title.

@@ -13,6 +13,7 @@ mod lines;
 mod links;
 mod markdown;
 mod places;
+mod references;
 mod rich;
 mod source;
 mod spans;
@@ -30,5 +31,6 @@ pub use markdown::{
 };
 pub use places::TextPlace;
 pub(crate) use places::TextPlaces;
+pub(crate) use references::BlockReferences;
 pub use rich::{RichText, StyledRange, TextStyle};
 pub use source::{SourceMark, SourceSign, TextCounts, count_text, source_signs};

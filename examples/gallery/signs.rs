@@ -177,6 +177,9 @@ signs! {
     /// Two wires with a gate and a controlled NOT.
     QUANTUM "quantum"
         "M1 4.5H2.5M7.5 4.5H15M1 11.5H15M2.5 2H7.5V7H2.5ZM11.5 4.5V14M11.5 14A2.5 2.5 0 1 0 11.5 9A2.5 2.5 0 1 0 11.5 14Z"
+    /// A statement beside its bar, with the square that ends a proof.
+    THEOREM "theorem"
+        "M2.5 2.5V13.5M5.5 3.5H13.5M5.5 6.8H13.5M5.5 10.1H8.5M10.5 10H13.5V13H10.5Z"
     /// A circle with directions.
     ROSE "rose"
         "M14 8A6 6 0 1 1 2 8A6 6 0 1 1 14 8ZM8 8L12.2 3.8M8 8L3.5 10.5"

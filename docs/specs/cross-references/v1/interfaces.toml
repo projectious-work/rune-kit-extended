@@ -1,0 +1,50 @@
+# Interface catalog of cross-references (feature v1). All items are additive.
+catalog_version = 1
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v7/interfaces.toml"
+
+[model]
+module = "model.references"
+features = ["document-view", "print"] # compiled with either of them
+
+[kinds]
+type = "ReferenceKind, non-exhaustive; ALL, sign() -> &str, is_statement() -> bool"
+statements = ["theorem", "lemma", "proposition", "corollary", "conjecture", "claim", "axiom", "assumption", "definition", "example", "exercise", "remark", "proof"]
+others = ["formula", "figure", "table", "listing", "section"]
+
+[labels]
+characters = "letters and digits of ASCII, and : - _ . after the first one; those at the end of a reference belong to the sentence; at most 100 bytes"
+
+[notation]
+statements = "[!<statement>] <title> {#label} on the first line of a quote; the case of the word does not matter"
+proof = "[!proof] @label, or with a title; both are optional"
+headings = "<heading> {#label}"
+captions = { figure = "{#fig:...}", table = "{#tbl:...} or {#tab:...}", listing = "{#lst:...}" }
+caption_lead = "Table: or a colon in front of a caption is replaced by word and number"
+formulas = ["\\label{label}", "\\tag{text}", "\\tag*{text}"]
+named = ["@label", "[@label; @label]", "\\cref{label,label}", "\\Cref{...}", "\\autoref{label}"]
+number_only = ["-@label", "\\ref{label}", "\\eqref{label} with brackets"]
+
+[rules]
+type = "ReferenceRules::new(ReferenceWords): headings(bool), by_section(bool), together(bool); all three are off at first"
+words = "ReferenceWords, from ReferenceMessages::words()"
+
+[result]
+type = "References: targets() -> &[ReferenceTarget], get(label) -> Option<&ReferenceTarget>, faults() -> &[ReferenceFault], say(&Mention, &ReferenceWords) -> Option<Vec<ReferencePart>>"
+target = "ReferenceTarget { label, kind, number, title }"
+fault = "ReferenceFault::{Unknown(label), Twice(label)}, non-exhaustive"
+for_own_views = ["Numbering::new(&ReferenceRules, levels of the headings): heading(..), count(..), tagged(..), finish() -> References", "mentions(&str) -> Vec<Mention>", "theorem_sign(&str) -> Option<(ReferenceKind, usize)>"]
+
+[limits]
+labels_in_a_reference = 50
+targets = 20000
+faults = 100
+title_letters = 80 # of a target, for lists; the document shows all of it
+tag_bytes = 40
+
+[views]
+document = "DocumentState::set_references(Option<ReferenceRules>), references() -> &References"
+block_editor = "BlockEditorState::set_references(Option<ReferenceRules>), references() -> References; the words show only with the feature math"
+print = "PrintDocument::with_references(&ReferenceRules), after all parts are in"
+
+[messages]
+type = "ReferenceMessages in view.messages; ReferenceMessages::german()"

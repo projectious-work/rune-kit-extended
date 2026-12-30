@@ -64,6 +64,7 @@ mod plot_view;
 mod plots;
 mod printing;
 mod recording;
+mod references;
 mod remote;
 mod ribbon;
 mod services;
@@ -213,6 +214,7 @@ pub struct Gallery {
     maps: Option<maps::Maps>,
     formulas: formulas::Formulas,
     algorithms: algorithms::Algorithms,
+    references: references::Cited,
     chess: Option<chess::Chess>,
     chemistry: Option<Box<chemistry::Chemistry>>,
     compare: Option<Box<compare::Compare>>,
@@ -227,8 +229,8 @@ pub struct Gallery {
     counter: tours::Counter,
     editor: ribbon::Desk,
     planning: planning::Planning,
-    formula_input: formula_input::FormulaInputs,
     biology: Option<biology::Biology>,
+    formula_input: formula_input::FormulaInputs,
     export: Option<export::Exports>,
     exports: ExportState,
     printing: Option<printing::Printing>,
@@ -292,8 +294,8 @@ impl Gallery {
             sparklines: charts::sparkline_data(),
             live: live_demo::LiveDemo::new().ok(),
             planning: planning::Planning::new(),
-            formula_input: formula_input::FormulaInputs::new(),
             biology: biology::Biology::new(),
+            formula_input: formula_input::FormulaInputs::new(),
             export: export::Exports::new(),
             exports: ExportState::new("exports"),
             printing: printing::Printing::new(),
@@ -318,6 +320,7 @@ impl Gallery {
             maps: maps::Maps::new(),
             formulas: formulas::Formulas::new(),
             algorithms: algorithms::Algorithms::new(),
+            references: references::Cited::new(),
             chess: chess::Chess::new(),
             chemistry: chemistry::Chemistry::new().map(Box::new),
             compare: compare::Compare::new().map(Box::new),

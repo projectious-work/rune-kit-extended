@@ -13,6 +13,7 @@ use crate::model::editor::{
     BlockDocument, BlockKind, BlockTable, CellAlign, DEEPEST, MENTION, RichText, StyledRange,
     TextStyle,
 };
+use crate::model::references::theorem_sign;
 
 /// A document of blocks that was read from Markdown.
 #[derive(Clone, Debug)]
@@ -266,6 +267,10 @@ impl Reader {
                 self.simplified = true;
                 self.words.text.push_str(&format!("[^{name}]"));
             }
+            // The head of a theorem ends with its line.
+            Event::SoftBreak if !self.quotes.is_empty() && is_head(&self.words.text) => {
+                self.words.text.push('\n');
+            }
             Event::SoftBreak => self.words.text.push(' '),
             Event::HardBreak => self.words.text.push('\n'),
             Event::Rule => self.push(BlockKind::Divider, RichText::default()),
@@ -424,4 +429,9 @@ impl Reader {
         self.flush(BlockKind::Paragraph);
         self.push(BlockKind::Image { address }, description);
     }
+}
+
+/// Whether the words so far are the head of a theorem.
+fn is_head(words: &str) -> bool {
+    !words.contains('\n') && theorem_sign(words).is_some()
 }

@@ -16,6 +16,7 @@ use super::field::Field;
 use super::state::BlockEditorState;
 use super::{keys, table};
 use crate::model::editor::{BlockKind, DocumentBlock};
+use crate::model::references::theorem_sign;
 use crate::view::document::{DocumentLimits, fits};
 use crate::view::messages::EditorMessages;
 use crate::view::tokens::{DocumentTokens, EditorTokens, caption, measures, text_roles};
@@ -53,13 +54,14 @@ impl<S: 'static> Rows<S> {
         let above = at
             .checked_sub(1)
             .and_then(|at| state.document.blocks().get(at));
+        let is_theorem = theorem_sign(block.text.text()).is_some();
         let space = match (&block.kind, above.map(|b| &b.kind)) {
             (_, None) => 0.0,
             (BlockKind::Heading(1 | 2), _) => layout.space.section,
             (BlockKind::Heading(_), _) => layout.space.group,
             // The items of a list belong together.
             (kind, Some(above)) if kind.is_item() && above.is_item() => layout.space.related,
-            (BlockKind::Quote, Some(BlockKind::Quote)) => 0.0,
+            (BlockKind::Quote, Some(BlockKind::Quote)) if !is_theorem => 0.0,
             _ => layout.space.group,
         };
         let width = self.kit.ext::<DocumentTokens>().content_width;
