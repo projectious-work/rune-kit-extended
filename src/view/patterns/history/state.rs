@@ -59,7 +59,7 @@ impl VersionComparison {
     /// Compares two texts line by line, and changed lines word by word.
     ///
     /// Above a limit nothing is compared, and neither is a text with far more marks on its
-    /// letters than any language has (`paragraph_effort`). Large texts take a moment, so a host may do this away
+    /// letters than nearly every language has (`paragraph_effort`). Large texts take a moment, so a host may do this away
     /// from the thread that draws.
     pub fn of_text(
         earlier: &str,

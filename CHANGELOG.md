@@ -108,11 +108,11 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   or short document, and fewer joined signs. In the labels of a diagram, about 10,000 letters of a script that few fonts
   can draw count as much. It also refuses more than 500,000 lines, 400,000 signs of Markdown (`|` counts three times),
   100,000 paragraphs and other elements, or 40,000 elements in one list or quote. So it does with a longer passage with
-  more accents, vowel signs and other marks on its letters than the text of any language. `VersionComparison::of_text`
+  more accents, vowel signs and other marks on its letters than nearly every language has. `VersionComparison::of_text`
   refuses such a text with the same limit.
 - Texts that are slow to draw show their beginning only, in table cells and wherever many of them stand together: pivot
   tables, filters, totals, the version history and the summary of a chart in a document. `ActionApproval` still shows all;
-  from a passage with far more marks on its letters than any language has, it writes them as codes.
+  from a passage with far more marks on its letters than nearly every language has, it writes them as codes.
 - A table cell draws only the letters that have a place in it. It looks as before; its hint shows the first 1,000 letters,
   and its name for screen readers, copying and export have the whole text. Pivot tables, filters and totals show at most
   1,000 letters of a value.

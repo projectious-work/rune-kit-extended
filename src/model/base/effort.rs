@@ -336,11 +336,11 @@ pub(crate) fn too_many_marks(text: &str, line_bytes: usize) -> bool {
 }
 
 /// Whether a line can break beside this character for certain: at a space, after a syllable of Tibetan, and at the
-/// letters of Chinese, Japanese, Korean, Thai, Burmese and Khmer, but not at their signs.
+/// letters of Chinese, Japanese, Korean, Thai, Burmese, Khmer, Balinese and Javanese, but not at their signs.
 fn starts_word(c: char) -> bool {
     match c {
         '\u{a0}' | '\u{2007}' | '\u{202f}' => false,
-        '\u{f0b}' => true,
+        '\u{f0b}' | '\u{200b}' => true,
         // The small letters stay with the one before them.
         'ぁ' | 'ぃ' | 'ぅ' | 'ぇ' | 'ぉ' | 'っ' | 'ゃ' | 'ゅ' | 'ょ' | 'ゎ' | 'ゕ' | 'ゖ' => {
             false
@@ -349,6 +349,7 @@ fn starts_word(c: char) -> bool {
             false
         }
         '\u{e01}'..='\u{e2e}' | '\u{1000}'..='\u{102a}' | '\u{1780}'..='\u{17a2}' => true,
+        '\u{1b05}'..='\u{1b33}' | '\u{a984}'..='\u{a9b2}' => true,
         'あ'..='ゖ' | 'ア'..='ヺ' | '\u{3400}'..='\u{9fff}' | '\u{ac00}'..='\u{d7a3}' => true,
         _ => c.is_whitespace(),
     }
@@ -361,7 +362,7 @@ const ROOM: usize = 2;
 fn above_units(c: char) -> usize {
     match c {
         _ if !is_above(c) => 0,
-        '\u{590}'..='\u{6ff}' => 2,
+        '\u{590}'..='\u{6ff}' | '\u{780}'..='\u{7bf}' => 2,
         '\u{1000}'..='\u{109f}' => 3,
         _ => 4,
     }
@@ -398,7 +399,16 @@ const NARROW_UNITS: usize = 2;
 /// and so do their letters, which are narrow.
 fn letter_units(c: char) -> usize {
     match c {
-        '\0'..='\u{8ff}' | '\u{f0b}' | '\u{1800}'..='\u{18af}' => NARROW_UNITS,
+        '\0'..='\u{8ff}'
+        | '\u{f0b}'
+        | '\u{1800}'..='\u{18af}'
+        | '\u{1d00}'..='\u{2d7f}'
+        | '\u{a4d0}'..='\u{a7ff}'
+        | '\u{fb00}'..='\u{feff}'
+        | '\u{ff61}'..='\u{ffdc}'
+        | '\u{10000}'..='\u{109ff}'
+        | '\u{10a60}'..='\u{10fff}'
+        | '\u{1d400}'..='\u{1d7ff}' => NARROW_UNITS,
         '\u{e00}'..='\u{eff}' => 4,
         _ => LETTER_UNITS,
     }
@@ -422,8 +432,16 @@ const SCRIPTS: [u32; 121] = [
 /// The number of the script of a character.
 fn script(c: char) -> usize {
     match c {
-        // More letters of Devanagari, Burmese and Meitei stand apart from the first.
-        '\u{a8e0}'..='\u{a8ff}' => script('\u{900}'),
+        // Some letters and marks stand apart from the others of their script: of Devanagari, with the marks of
+        // the Vedas, of Burmese, Meitei, Ethiopic, and of Korean and Chinese.
+        '\u{1cd0}'..='\u{1cff}' | '\u{a8e0}'..='\u{a8ff}' | '\u{11b00}'..='\u{11b5f}' => {
+            script('\u{900}')
+        }
+        '\u{2d80}'..='\u{2ddf}' | '\u{ab00}'..='\u{ab2f}' => script('\u{1200}'),
+        '\u{1100}'..='\u{11ff}'
+        | '\u{a960}'..='\u{a97f}'
+        | '\u{ac00}'..='\u{d7ff}'
+        | '\u{20000}'.. => script('\u{3000}'),
         '\u{a9e0}'..='\u{a9ff}' | '\u{aa60}'..='\u{aa7f}' => script('\u{1000}'),
         '\u{aae0}'..='\u{aaff}' => script('\u{abc0}'),
         _ => SCRIPTS.partition_point(|&start| start <= u32::from(c)),
@@ -561,7 +579,7 @@ const LONG_WORD: usize = 1_000;
 fn breaks(c: char) -> bool {
     c.is_whitespace()
         || c.is_ascii()
-        || matches!(u32::from(c), 0x0E00..=0x109F | 0x1780..=0x17FF | 0x2E80..=0xA4CF | 0xAC00..=0xD7A3)
+        || matches!(u32::from(c), 0x0E00..=0x109F | 0x1780..=0x17FF | 0x1B05..=0x1B33 | 0xA984..=0xA9B2 | 0x2E80..=0xA4CF | 0xAC00..=0xD7A3)
 }
 
 /// The work to lay out letters that nothing makes slow, and for each beyond ASCII this much.
@@ -571,6 +589,8 @@ fn letters_work(text: &str, letter: usize) -> usize {
         'a'..='z' | 'A'..='Z' | '0'..='9' | ' ' => 200,
         _ if c.is_ascii() => 1_500,
         _ if c.is_alphanumeric() || mark_units(c) > 0 => letter,
+        // The signs between the words of these scripts are in the same fonts as their letters.
+        '\u{900}'..='\u{109f}' | '\u{1780}'..='\u{17ff}' => letter,
         _ => 9_000,
     };
     text.chars().fold(0, |sum, c| sum.saturating_add(work(c)))
@@ -1267,6 +1287,14 @@ mod tests {
             "בְּרֵאשִׁית בָּרָא אֱלֹהִים ",
             "بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ",
             "Ta\u{302}\u{301}t ca\u{309} mo\u{323}i ngu\u{31b}o\u{31b}\u{300}i ",
+            // Khamti, a verse of the Vedas, Meitei with old letters, and old Korean.
+            "ꩡွꩢꩣိ ꩬွ်ꩭꩫ ",
+            "अग्नि\u{1cd2}मीळे पुरोहितं यज्ञस्य देव ",
+            "ꫢꫫ ꫣꫬ ꯃꯤ ",
+            "\u{1102}\u{1161}\u{302e}\u{1105}\u{1161} \u{1106}\u{1161}\u{302f}\u{110a}\u{1173}\u{1107}\u{1175} ",
+            "나\u{302e}라 ",
+            "ހުރިހާ އިންސާނުން ދުނިޔެއަށް އުފަންވެގެން އަންނަނީ ",
+            "ꦩꦤꦶꦩ꧀ꦧꦁꦩꦤꦮꦔꦏꦺꦴꦤ꧀ꦤꦶꦩꦫꦁ",
             "👨\u{200d}👩\u{200d}👧 ✅\u{fe0f} ",
         ] {
             assert!(!Piled::default().add(&part.repeat(3_000)), "{part}");
@@ -1276,8 +1304,14 @@ mod tests {
             "i", " l", "1", ".", "ו", "ا", "ǀ", "ᐧ", "ⵏ", "\u{ff9e}", "ﺍ", "𝐢", "Ꭵ", "ᱛ", "ჿ",
             "ㅣ", "꛰", "𖬀",
         ] {
-            for word in ["ఙెుiఖి", "ꯂꯩiꯁꯣꯣ", "ខៀiឃើៅ", "ཀཱིiཀི", "ကိုးiခူိ"]
-            {
+            for word in [
+                "ఙెుiఖి",
+                "ꯂꯩiꯁꯣꯣ",
+                "ខៀiឃើៅ",
+                "ཀཱིiཀི",
+                "ကိုးiခူိ",
+                "ᴀ\u{1dc4}\u{1dc5}iᴀ\u{1dc6}\u{1dc7}",
+            ] {
                 let text = word.replace('i', narrow) + narrow;
                 assert!(Piled::default().add(&text.repeat(1_200)), "{text}");
             }
