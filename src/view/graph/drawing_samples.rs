@@ -9,8 +9,8 @@ use crate::model::drawing::{
     Attribute, Automaton, BitFields, Cardinality, Chain, ChainBranch, ChainStep, Clock,
     CommutativeDiagram, Course, DiagramArrow, DiagramObject, Entity, EntityDiagram, FeynmanDiagram,
     FeynmanLine, FeynmanVertex, Field, Grammar, NetArc, NetPlace, NetTransition, Particle,
-    PetriNet, Proof, ProofStep, Relation, State, StepShape, StepState, SyntaxDiagram,
-    TimingDiagram, TimingLink, TimingSignal, Tone, Transition,
+    PetriNet, Proof, ProofStep, QuantumCircuit, QuantumStep, QuantumWire, Relation, State,
+    StepShape, StepState, SyntaxDiagram, TimingDiagram, TimingLink, TimingSignal, Tone, Transition,
 };
 use crate::model::graph::Direction;
 use crate::view::tokens::measures;
@@ -227,4 +227,23 @@ pub(in crate::view) fn feynman(kit: &Kit) -> El {
         Ok(diagram) => page(kit, &DrawingState::new("story-feynman", diagram)),
         Err(_) => col(),
     }
+}
+
+pub(in crate::view) fn quantum(kit: &Kit) -> El {
+    let wires = vec![
+        QuantumWire::qubit("a", "|0⟩"),
+        QuantumWire::qubit("b", "|0⟩"),
+        QuantumWire::bit("c", "c"),
+    ];
+    let steps = vec![
+        QuantumStep::gate("h", "H", ["a"]),
+        QuantumStep::not("x", ["b"]).controlled_by(["a"]),
+        QuantumStep::measure("m", ["b"]).into_bit("c"),
+    ];
+    let Ok(circuit) = QuantumCircuit::new(wires, steps) else {
+        return col();
+    };
+    let mut state = DrawingState::new("story-quantum", circuit);
+    state.select(Some(&Id::new("x")));
+    page(kit, &state)
 }

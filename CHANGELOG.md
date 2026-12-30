@@ -40,7 +40,8 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Drawings as in textbooks (feature `drawings`): automata that read a word, and Petri nets that fire; geometric figures with
   computed angles and lengths, textbook axes and set diagrams; circuits with IEC or US signs, and logic diagrams that compute
   their values; entity diagrams in two notations, and process chains with branches; timing diagrams and the bit fields of
-  registers and packets, also from WaveJSON. Most of them arrange themselves.
+  registers and packets, also from WaveJSON; syntax diagrams from EBNF text or from rules; commutative diagrams and proof
+  trees with formulas; Feynman diagrams; and quantum circuits with controls and measurements. Most of them arrange themselves.
 - Algorithms in pseudocode with formulas, from the notation of `algpseudocode` or from steps, with a line to mark (feature
   `algorithms`).
 - Citations and a list of works: `CitedView` reads BibTeX and leads from a citation to its work and back (feature

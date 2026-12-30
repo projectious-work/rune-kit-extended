@@ -109,6 +109,7 @@ fn drawings(page: Page) -> &'static [&'static str] {
         Page::Entities => &["entities-tables/pane"],
         Page::Timing => &["timing-spi/pane"],
         Page::Feynman => &["feynman-pair/pane"],
+        Page::Quantum => &["quantum-teleport/pane"],
         Page::Hierarchy => &["tree/pane"],
         Page::Network => &["network/graph"],
         Page::Roadmap => &["roadmap/grid"],
@@ -264,6 +265,7 @@ fn content(page: Page) -> Option<Result<&'static str, &'static str>> {
         Page::Entities => Ok("entities-tables/pane"),
         Page::Timing => Ok("timing-spi/pane"),
         Page::Feynman => Ok("feynman-pair/pane"),
+        Page::Quantum => Ok("quantum-teleport/pane"),
         Page::Logs => Ok("logs/lines"),
         Page::Services => Err("the states above the list are its summary and its filter"),
         // The choices are what this page is about.

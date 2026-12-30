@@ -125,6 +125,8 @@ pub enum Page {
     Chess,
     /// Commutative diagrams and proof trees.
     Proofs,
+    /// Quantum circuits: wires, gates and measurements.
+    Quantum,
     /// Panels in tabs that the user arranges.
     Docking,
     Ribbon,
@@ -442,6 +444,7 @@ const GROUPS: [Group; 10] = [
             Page::Chemistry,
             Page::Proofs,
             Page::Feynman,
+            Page::Quantum,
         ],
     },
 ];
@@ -519,6 +522,7 @@ impl Page {
             Page::Chess => about("chess", "Chess", &signs::PAWN, "A game to read move by move, a board to play on, and diagrams as books print them."),
             Page::Proofs => about("proofs", "Diagrams and proofs", &signs::SQUARE, "Commutative diagrams with formulas on their arrows, and proofs as trees."),
             Page::Feynman => about("feynman", "Feynman diagrams", &signs::FEYNMAN, "Particles that meet, change and part, as lines and vertices."),
+            Page::Quantum => about("quantum-circuits", "Quantum circuits", &signs::QUANTUM, "Qubits, the gates that act on them, and what a measurement does."),
             Page::Pivot => about("pivot", "Pivot table", &signs::PIVOT, "5,000 orders totalled by the fields that you put on rows and columns."),
             Page::Phones => about("phone-layouts", "Phone layouts", &super::phones::PHONE, "An application, a table, a dashboard and a toolbar as wide as a phone."),
             Page::TaskList => about("task-list", "Task list", &signs::TASKS, "Tasks below their phases, with saved views and actions on many tasks."),
@@ -678,6 +682,7 @@ impl Page {
             Page::Chess => "Diagrams and moves as LaTeX sets them, and a board that knows the rules, reads and writes PGN and FEN.",
             Page::Proofs => "Arrows between objects and proof trees that arrange themselves, with formulas as labels.",
             Page::Feynman => "Feynman diagrams that arrange themselves, with waves, coils and momenta, and names as formulas.",
+            Page::Quantum => "Quantum circuits whose steps find their own columns, with controls, results, frames and formulas.",
             Page::JsonTree => "A tree of JSON that keeps every number as it was written and draws only the rows in view.",
             Page::Images => "A carousel that takes touch and keys, and a line between two pictures.",
             Page::ImageEditing => "Turning, cutting and marking a picture; what is covered is gone in the new one.",
@@ -760,6 +765,7 @@ impl Page {
                 | Page::Timing
                 | Page::Proofs
                 | Page::Feynman
+                | Page::Quantum
         )
     }
 

@@ -18,6 +18,7 @@ mod loose;
 mod mindmap;
 mod petri;
 mod proof;
+mod quantum;
 mod relations;
 mod sets;
 mod sketch;
@@ -56,6 +57,10 @@ pub use lines::{arc, bezier, bow, corners, middle};
 pub use loose::{MOST_TEXT, WaveError, WaveFault};
 pub use petri::{MOST_ARCS, MOST_PLACES, NetArc, NetPlace, NetTransition, PetriNet};
 pub use proof::{MOST_DEPTH, MOST_STEPS, Proof, ProofLine, ProofStep};
+pub use quantum::{
+    Carries, MOST_QUANTUM_FRAMES, MOST_QUANTUM_LINKS, MOST_QUANTUM_STEPS, MOST_QUANTUM_WIRES,
+    QuantumBracket, QuantumCircuit, QuantumFrame, QuantumStep, QuantumWire,
+};
 pub use relations::{
     Attribute, Cardinality, Entity, EntityDiagram, EntityNotation, MOST_ATTRIBUTES, MOST_ENTITIES,
     MOST_RELATION_ENDS, MOST_RELATIONS, Relation, RelationEnd,

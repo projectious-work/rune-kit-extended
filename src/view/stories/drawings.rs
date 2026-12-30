@@ -2,7 +2,7 @@
 
 use super::Story;
 use crate::view::graph::drawing_samples::{
-    automaton, chain, diagram, feynman, fields, petri, proof, syntax, tables, timing,
+    automaton, chain, diagram, feynman, fields, petri, proof, quantum, syntax, tables, timing,
 };
 
 pub(super) fn stories() -> Vec<Story> {
@@ -74,6 +74,14 @@ pub(super) fn stories() -> Vec<Story> {
                 "Incoming: 2, outgoing: 2, vertices: 2, loops: 0",
             )],
             ..story("graph.drawing.feynman", "feynman", feynman)
+        },
+        Story {
+            states: &["part selected"],
+            expected: &[(
+                "list-box",
+                "NOT gate: acts on |0⟩ on wire 2; where |0⟩ on wire 1 is 1; column 2",
+            )],
+            ..story("graph.drawing.quantum", "quantum", quantum)
         },
     ]
 }

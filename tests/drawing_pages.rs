@@ -16,7 +16,7 @@ use rune::{Env, Key, KeyEvent, Mods, Runtime};
 
 const WIDE: (u32, u32) = (1_200, 800);
 const NARROW: (u32, u32) = (390, 844);
-const PAGES: [(&str, &str); 8] = [
+const PAGES: [(&str, &str); 10] = [
     ("state-machines", "machines"),
     ("syntax-diagrams", "syntax"),
     ("mind-maps", "mind-maps"),
@@ -25,6 +25,8 @@ const PAGES: [(&str, &str); 8] = [
     ("geometry", "geometry"),
     ("timing", "timing"),
     ("proofs", "proofs"),
+    ("feynman", "feynman"),
+    ("quantum-circuits", "quantum"),
 ];
 
 fn open(id: &str, dark: bool, pixels: (u32, u32)) -> Runtime<Gallery> {
@@ -53,26 +55,6 @@ fn click(rt: &mut Runtime<Gallery>, key: &str) {
     settle(rt);
     rt.click(key);
     settle(rt);
-}
-
-/// Clicks a choice, also one that is out of view on a phone: the choices before it scroll to it.
-fn choose(rt: &mut Runtime<Gallery>, pick: &str, width: u32) {
-    let seen = |rt: &Runtime<Gallery>| {
-        let ([x, _, w, _], ..) = rt.presented(pick).unwrap();
-        x >= 0.0 && x + w <= width as f32
-    };
-    if !seen(rt) {
-        rt.key(KeyEvent {
-            key: Key::Right,
-            mods: Mods::default(),
-        });
-        settle(rt);
-    }
-    // The first click may meet the arrow that scrolls the choice on a phone.
-    if seen(rt) {
-        click(rt, pick);
-        click(rt, pick);
-    }
 }
 
 fn said(rt: &Runtime<Gallery>, key: &str) -> String {

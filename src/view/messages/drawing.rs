@@ -12,6 +12,7 @@ mod gates;
 mod mindmap;
 mod petri;
 mod proof;
+mod quantum;
 mod relations;
 mod sets;
 mod syntax;
@@ -25,7 +26,7 @@ use rune_kit::{Kit, KitExt};
 type Texts = &'static [(&'static str, &'static str)];
 
 /// The German texts of all kinds.
-const GERMAN: [Texts; 15] = [
+const GERMAN: [Texts; 16] = [
     arrows_diagram::GERMAN,
     automaton::GERMAN,
     chain::GERMAN,
@@ -37,6 +38,7 @@ const GERMAN: [Texts; 15] = [
     mindmap::GERMAN,
     petri::GERMAN,
     proof::GERMAN,
+    quantum::GERMAN,
     relations::GERMAN,
     sets::GERMAN,
     syntax::GERMAN,

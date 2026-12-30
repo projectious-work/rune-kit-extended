@@ -414,9 +414,10 @@ fn whole(state: &Gallery, cx: &mut Cx<Gallery>, k: &Kit, page: Page, room: f32) 
         | Page::Entities
         | Page::Circuits
         | Page::Geometry
-        | Page::Timing => super::drawings::page(state, k, page),
-        Page::Proofs => super::drawings::page(state, k, page),
-        Page::Proofs | Page::Feynman => super::drawings::page(state, k, page),
+        | Page::Timing
+        | Page::Proofs
+        | Page::Feynman
+        | Page::Quantum => super::drawings::page(state, k, page),
         Page::Docking => super::docking::page(state, k),
         Page::Ribbon => super::ribbon::page(state, k),
         Page::Notifications => super::notices::notifications(state, k),
