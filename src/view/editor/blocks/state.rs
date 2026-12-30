@@ -656,7 +656,7 @@ impl BlockEditorState {
 
     fn is_code(&self, field: Field) -> bool {
         let block = self.document.get(field.block);
-        block.is_some_and(|b| matches!(b.kind, BlockKind::Code { .. } | BlockKind::Image { .. }))
+        block.is_some_and(|b| b.kind.is_plain())
     }
 
     /// Follows a change of the document.
@@ -724,8 +724,7 @@ impl BlockEditorState {
                     }
                 }
                 kind => {
-                    let code = matches!(kind, BlockKind::Code { .. } | BlockKind::Image { .. });
-                    keep(field(None), &block.text, code);
+                    keep(field(None), &block.text, kind.is_plain());
                 }
             }
         }

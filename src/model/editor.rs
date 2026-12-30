@@ -6,6 +6,8 @@
 
 mod blocks;
 mod change;
+#[cfg(feature = "math")]
+mod formulas;
 mod inline;
 mod lines;
 mod links;
