@@ -33,14 +33,14 @@
     {
       "path": "app.js",
       "kind": "entry",
-      "bytes": 149797,
-      "sha256": "eda87671d16b0335027ea73dd287e586d6ba111842b3e7fa1bb48ac68046d65e"
+      "bytes": 149803,
+      "sha256": "0fb7c40a072d3b04c40f7b95bcc8d9e49bf545435307e3e9f794c9bb31d58c09"
     },
     {
       "path": "app_bg.wasm",
       "kind": "entry",
-      "bytes": 28744047,
-      "sha256": "744f79a81831b6a457a2d370087ad1087c99a1e6c9e32717e734a12248921be4"
+      "bytes": 34781617,
+      "sha256": "6ada376fed07494d3c1bd681c18672693c826a476755d3acf4645ee99a7ab16a"
     },
     {
       "path": "highlights.522209e3b153.wasm",

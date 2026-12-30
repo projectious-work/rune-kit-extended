@@ -77,7 +77,7 @@ export interface InitOutput {
     readonly wasm_bindgen_28a37ed293621019___convert__closures_____invoke___bool______true_: (a: number, b: number, c: number) => void;
     readonly wasm_bindgen_28a37ed293621019___convert__closures_____invoke___bool______true__1_: (a: number, b: number, c: number) => void;
     readonly wasm_bindgen_28a37ed293621019___convert__closures_____invoke___js_sys_7808d93f8883052___Array______true_: (a: number, b: number, c: any) => void;
-    readonly wasm_bindgen_28a37ed293621019___convert__closures_____invoke___js_sys_7808d93f8883052___Array______true__18: (a: number, b: number, c: any) => void;
+    readonly wasm_bindgen_28a37ed293621019___convert__closures_____invoke___js_sys_7808d93f8883052___Array______true__19: (a: number, b: number, c: any) => void;
     readonly wasm_bindgen_28a37ed293621019___convert__closures_____invoke___js_sys_7808d93f8883052___Array______true__20: (a: number, b: number, c: any) => void;
     readonly wasm_bindgen_28a37ed293621019___convert__closures_____invoke___js_sys_7808d93f8883052___Array______true__21: (a: number, b: number, c: any) => void;
     readonly wasm_bindgen_28a37ed293621019___convert__closures_____invoke___js_sys_7808d93f8883052___Array______true__22: (a: number, b: number, c: any) => void;
