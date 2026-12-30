@@ -60,6 +60,7 @@ result = "above it the error is limit_exceeded with the name paragraph_effort"
 # Only with the feature math; without it the source is drawn as before.
 [formulas]
 method = "DocumentState::set_formulas(bool); they are set at first"
+numbers = "DocumentState::set_references, as cross-references says"
 inline = ["$...$", "\\(...\\)"]
 display = ["$$...$$", "\\[...\\]", "a fenced block with the language math"]
 reader = "Rune's Markdown reader says what a formula is, so an amount such as $5 stays text"

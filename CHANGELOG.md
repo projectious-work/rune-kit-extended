@@ -36,6 +36,8 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Mathematical formulas in the notation of TeX, alone or inside a sentence, read aloud in English and German, with export
   (feature `math`).
 - Documents, the block editor, the AI conversation and the print view set formulas in the notation of TeX (feature `math`).
+- Documents, the block editor and the print view number theorems, proofs, formulas, figures, tables and sections, and
+  references to them follow (`ReferenceRules`).
 - Free canvas (feature `canvas`): draw shapes, arrows, texts and frames on a ground without edges, with tables, boards, time
   lines, templates, presentations and Excalidraw files.
 - Drawings as in textbooks (feature `drawings`): automata that read a word, and Petri nets that fire; geometric figures with

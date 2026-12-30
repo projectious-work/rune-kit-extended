@@ -8,6 +8,7 @@ use super::super::formulas::Written;
 use super::super::rich::{RichText, StyledRange, TextStyle};
 use super::marks::Marks;
 use super::{BlockDocument, BlockKind, BlockTable, CellAlign, DEEPEST, DocumentBlock};
+use crate::model::references::{mentions, theorem_sign};
 
 /// What the address of a mention begins with in Markdown; its identity follows.
 pub const MENTION: &str = "mention:";
@@ -107,6 +108,8 @@ fn separate(out: &mut String, before: Option<&DocumentBlock>, block: &DocumentBl
         return;
     };
     let quotes = before.kind == BlockKind::Quote && block.kind == BlockKind::Quote;
+    // A theorem begins a quote of its own.
+    let quotes = quotes && theorem_sign(block.text.text()).is_none();
     if quotes && before.depth == block.depth && !before.text.is_empty() && !block.text.is_empty() {
         out.push_str(room);
         out.push_str(">\n");
@@ -247,6 +250,10 @@ struct Inline<'a> {
     /// Where the last formula that was written stands.
     #[cfg(feature = "math")]
     last: Range<usize>,
+    /// Where a reference or the sign of a theorem begins. A backslash before it would make it words.
+    kept: Vec<usize>,
+    /// Where a colon behind a reference would make the line an address of a link.
+    colons: Vec<usize>,
     out: String,
     /// Where the line that is written begins.
     line: usize,
@@ -258,6 +265,23 @@ struct Inline<'a> {
     linked: bool,
     /// The next letter must not touch the sign before it.
     guard: bool,
+}
+
+/// Where the brackets and backslashes of references stand, and that of a theorem; and the colons that
+/// follow a reference at the start of a line.
+fn kept(text: &str) -> (Vec<usize>, Vec<usize>) {
+    let mut kept: Vec<_> = theorem_sign(text).map(|_| 0).into_iter().collect();
+    let mut colons = Vec::new();
+    for mention in mentions(text) {
+        let range = mention.range;
+        let before = text[..range.start].trim_end_matches([' ', '\t']);
+        let first = before.is_empty() || before.ends_with('\n');
+        if first && text[range.clone()].starts_with('[') && text[range.end..].starts_with(':') {
+            colons.push(range.end);
+        }
+        kept.push(range.start);
+    }
+    (kept, colons)
 }
 
 /// Whether a sign for emphasis works beside this letter whatever stands on its other side.
@@ -279,6 +303,7 @@ impl Inline<'_> {
         let mut styles = Marks::new(&styles);
         #[cfg(not(feature = "math"))]
         let mut styles = Marks::new(text.styles());
+        let (kept, colons) = kept(flat);
         let mut inline = Inline {
             text: flat,
             #[cfg(feature = "math")]
@@ -287,6 +312,8 @@ impl Inline<'_> {
             formulas,
             #[cfg(feature = "math")]
             last: 0..0,
+            kept,
+            colons,
             out: String::new(),
             line: 0,
             from: 0,
@@ -536,6 +563,11 @@ impl Inline<'_> {
                 .filter(|c| *c != '\n');
             let letter = |c: Option<char>| c.is_some_and(char::is_alphanumeric);
             let sign = match c {
+                '\\' | '[' if !self.linked && self.kept.binary_search(&at).is_ok() => false,
+                ':' if self.colons.binary_search(&at).is_ok() => {
+                    self.numbered(c);
+                    continue;
+                }
                 #[cfg(feature = "math")]
                 '\\' if self.formulas.is_sign(at) => false,
                 #[cfg(feature = "math")]

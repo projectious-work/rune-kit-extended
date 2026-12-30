@@ -1,6 +1,6 @@
 //! What a block editor remembers.
 
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::fmt;
 use std::rc::Rc;
@@ -15,9 +15,10 @@ use super::read::read_blocks;
 use crate::model::base::effort::slow_code;
 use crate::model::base::{Applied, Id, Loadable, ModelError, RequestId};
 use crate::model::editor::{
-    BlockDocument, BlockHistory, BlockId, BlockKind, BlockLimits, BlockPlace, RichText, TextChange,
-    TextCounts, TextPlace, count_text,
+    BlockDocument, BlockHistory, BlockId, BlockKind, BlockLimits, BlockPlace, BlockReferences,
+    RichText, TextChange, TextCounts, TextPlace, count_text,
 };
+use crate::model::references::{ReferenceRules, References};
 
 /// The menu that is open.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -66,6 +67,9 @@ pub struct BlockEditorState {
     /// Rises when blocks come, go or move.
     pub(super) version: u64,
     pub(super) marks: Marks<BlockDocument>,
+    pub(super) rules: Option<ReferenceRules>,
+    /// The numbers of the document that they were counted for.
+    counted: RefCell<Option<(BlockDocument, Rc<BlockReferences>)>>,
 }
 
 impl fmt::Debug for BlockEditorState {
@@ -148,6 +152,8 @@ impl BlockEditorState {
             next: 0,
             version: 0,
             marks: Marks::default(),
+            rules: None,
+            counted: RefCell::default(),
         };
         state.sync();
         state
@@ -156,6 +162,36 @@ impl BlockEditorState {
     /// Other limits for documents and changes that come from now on.
     pub fn set_limits(&mut self, limits: BlockLimits) {
         self.limits = limits;
+    }
+
+    /// Shows numbers and references as [`DocumentState::set_references`] does, in every text that
+    /// nobody writes in (`cross-references`). They need the feature `math`.
+    ///
+    /// [`DocumentState::set_references`]: crate::view::document::DocumentState::set_references
+    pub fn set_references(&mut self, rules: Option<ReferenceRules>) {
+        self.rules = rules;
+        self.counted = RefCell::default();
+        self.version += 1;
+    }
+
+    /// What has a label, with its number, such as to offer it for a reference.
+    pub fn references(&self) -> References {
+        self.numbered()
+            .map_or_else(References::default, |all| all.references.clone())
+    }
+
+    /// The numbers of the document as it is now; `None` without rules.
+    pub(super) fn numbered(&self) -> Option<Rc<BlockReferences>> {
+        let rules = self.rules.as_ref()?;
+        let mut counted = self.counted.borrow_mut();
+        if let Some((document, all)) = &*counted
+            && *document == self.document
+        {
+            return Some(Rc::clone(all));
+        }
+        let all = Rc::new(BlockReferences::new(&self.document, rules));
+        *counted = Some((self.document.clone(), Rc::clone(&all)));
+        Some(all)
     }
 
     /// Opens a document that the host has saved. The steps of undo and open requests go. Above a

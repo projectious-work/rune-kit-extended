@@ -312,6 +312,7 @@ fn content(page: Page) -> Option<Result<&'static str, &'static str>> {
         | Page::Maps
         | Page::Formulas
         | Page::Algorithms
+        | Page::References
         | Page::Chess
         | Page::Chemistry
         | Page::Compare

@@ -63,6 +63,7 @@ mod plot_view;
 mod plots;
 mod printing;
 mod recording;
+mod references;
 mod remote;
 mod ribbon;
 mod services;
@@ -212,6 +213,7 @@ pub struct Gallery {
     maps: Option<maps::Maps>,
     formulas: formulas::Formulas,
     algorithms: algorithms::Algorithms,
+    references: references::Cited,
     chess: Option<chess::Chess>,
     chemistry: Option<Box<chemistry::Chemistry>>,
     compare: Option<Box<compare::Compare>>,
@@ -315,6 +317,7 @@ impl Gallery {
             maps: maps::Maps::new(),
             formulas: formulas::Formulas::new(),
             algorithms: algorithms::Algorithms::new(),
+            references: references::Cited::new(),
             chess: chess::Chess::new(),
             chemistry: chemistry::Chemistry::new().map(Box::new),
             compare: compare::Compare::new().map(Box::new),

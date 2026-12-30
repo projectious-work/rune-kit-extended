@@ -28,7 +28,7 @@ Before, readers saw only this source.
 | The search does not find the source of a formula | It finds only what readers can see. |
 | Above 2,000 formulas all of them stay source | The document can still be read, and it does not stop the window. |
 | Dollar signs that mean something else | An application whose documents hold many of them turns formulas off, or its authors write `\$`. |
-| Formulas have no numbers yet | Numbers and references to them are planned separately (F-142). |
+| Numbers of formulas are a choice of the application | The specification `cross-references` says how they and references to them work (F-142). |
 
 ## Status
 

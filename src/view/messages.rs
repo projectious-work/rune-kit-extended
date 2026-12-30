@@ -24,8 +24,19 @@ mod biology;
 pub use bibliography::BibliographyMessages;
 #[cfg(feature = "operations")]
 mod operations;
-#[cfg(any(feature = "assistant", feature = "biology", feature = "operations"))]
+#[cfg(any(feature = "document-view", feature = "print"))]
+mod references;
+#[cfg(any(
+    feature = "assistant",
+    feature = "biology",
+    feature = "document-view",
+    feature = "operations",
+    feature = "print"
+))]
 mod set;
+
+#[cfg(any(feature = "document-view", feature = "print"))]
+pub use references::ReferenceMessages;
 
 #[cfg(feature = "assistant")]
 pub use assistant::AssistantMessages;

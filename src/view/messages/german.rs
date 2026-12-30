@@ -54,6 +54,8 @@ use super::MobileMessages;
 use super::OperationsMessages;
 #[cfg(feature = "print")]
 use super::PrintMessages;
+#[cfg(any(feature = "document-view", feature = "print"))]
+use super::ReferenceMessages;
 #[cfg(feature = "scheduling")]
 use super::ScheduleMessages;
 #[cfg(feature = "charts-special")]
@@ -137,6 +139,8 @@ mod notices;
 mod operations;
 #[cfg(feature = "planning")]
 mod planning;
+#[cfg(any(feature = "document-view", feature = "print"))]
+mod references;
 #[cfg(feature = "scheduling")]
 mod schedule;
 #[cfg(feature = "charts-special")]
@@ -250,6 +254,8 @@ pub fn german(kit: Kit) -> Kit {
         .with_ext(ViewerMessages::german());
     #[cfg(feature = "print")]
     let kit = kit.with_ext(PrintMessages::german());
+    #[cfg(any(feature = "document-view", feature = "print"))]
+    let kit = kit.with_ext(ReferenceMessages::german());
     #[cfg(feature = "node-editor")]
     let kit = kit.with_ext(GraphMessages::german());
     #[cfg(feature = "drawings")]
