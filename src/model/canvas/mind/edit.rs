@@ -231,14 +231,17 @@ impl Mind {
 
     /// Hides or shows what follows from a topic. The answer is whether anything changed.
     pub fn fold(&mut self, way: &[usize], folded: bool) -> bool {
-        match self.get_mut(way) {
-            Some(topic) if !topic.topics.is_empty() && topic.folded != folded => {
+        let changes = self
+            .get(way)
+            .is_some_and(|topic| !topic.topics.is_empty() && topic.folded != folded);
+        if changes {
+            // Before, so that the others stay where they were with more or fewer topics to show.
+            self.hold();
+            if let Some(topic) = self.get_mut(way) {
                 topic.folded = folded;
-                self.hold();
-                true
             }
-            _ => false,
         }
+        changes
     }
 
     /// Gives a topic and what follows from it a color, or with `None` that of the topic before it.

@@ -30,6 +30,10 @@ const NAME: usize = 200;
 const GONE: usize = 10;
 /// The most changes that wait for what they belong to.
 const EARLY: usize = 5_000;
+/// The most changes of one person that wait, so that nobody pushes out those of the others.
+const EARLY_OF_ONE: usize = 500;
+/// How far a stamp may be ahead of all that is known, so that one change cannot use up all stamps.
+const AHEAD: u64 = 1 << 32;
 /// The greatest stamp, which a number in a file can still hold.
 const STAMPS: u64 = 1 << 53;
 /// The farthest place, in points.
@@ -349,7 +353,8 @@ impl Remarks {
     /// `limit_exceeded` or `non_finite` for a change beyond the limits, which does nothing either.
     pub fn apply(&mut self, change: &RemarkChange, by: &Id) -> Result<bool, ModelError> {
         change.act.check()?;
-        if change.stamp > STAMPS || by.as_str().len() > NAME {
+        let ahead = change.stamp > self.last.saturating_add(AHEAD);
+        if ahead || change.stamp > STAMPS || by.as_str().len() > NAME {
             return Err(ModelError::LimitExceeded { limit: "remarks" });
         }
         let came = self.take(change, by)?;
@@ -357,13 +362,7 @@ impl Remarks {
         match came {
             Came::Old => Ok(false),
             Came::Early => {
-                let waits = (by.clone(), change.clone());
-                if !self.early.contains(&waits) {
-                    if self.early.len() >= EARLY {
-                        self.early.remove(0);
-                    }
-                    self.early.push(waits);
-                }
+                self.wait(change, by);
                 Ok(false)
             }
             Came::New => {
@@ -372,6 +371,26 @@ impl Remarks {
                 }
                 Ok(true)
             }
+        }
+    }
+
+    /// Keeps a change for later. Where one person has too many, their oldest one goes; where all have too
+    /// many together, the new one.
+    fn wait(&mut self, change: &RemarkChange, by: &Id) {
+        let waits = (by.clone(), change.clone());
+        if self.early.contains(&waits) {
+            return;
+        }
+        let own = |(_, (who, _)): &(usize, &(Id, RemarkChange))| who == by;
+        let mut own = self.early.iter().enumerate().filter(own).map(|(at, _)| at);
+        let first = own.next();
+        if let Some(first) = first
+            && own.count() + 1 >= EARLY_OF_ONE
+        {
+            self.early.remove(first);
+        }
+        if self.early.len() < EARLY {
+            self.early.push(waits);
         }
     }
 

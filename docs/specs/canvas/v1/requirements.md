@@ -529,7 +529,7 @@ which prevails for them.
 
 - **CNV-310** Each thing that a person does with the conversations SHALL be a value that the host sends to the others.
   Whoever has the same changes SHALL have the same conversations, in whatever order the changes came and however
-  often. A change SHALL come from whom the host says, not from whom it names itself.
+  often, as long as no limit was reached. A change SHALL come from whom the host says, not from whom it names itself.
 - **CNV-311** The system SHALL let a person change and remove only their own comments. Removing the first one SHALL
   remove the conversation. What was removed SHALL not come back with a change that comes late.
 - **CNV-312** A conversation about an element SHALL go along when it is moved, changed in size or turned. WHEN the

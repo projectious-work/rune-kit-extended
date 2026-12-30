@@ -201,9 +201,22 @@ fn cnv314_changes_beyond_the_limits_do_nothing() {
     // What never finds its conversation does not pile up.
     for at in 0..EARLY + 10 {
         let lost = change(1, RemarkAct::Resolve(id(&format!("n{at}")), true));
-        assert_eq!(remarks.apply(&lost, &id("ben")), Ok(false));
+        assert_eq!(
+            remarks.apply(&lost, &id(&format!("p{}", at % 20))),
+            Ok(false)
+        );
     }
     assert_eq!(remarks.early.len(), EARLY);
+    // One person keeps their own latest changes and pushes out none of the others.
+    let mut one = Remarks::new();
+    let other = change(1, RemarkAct::Resolve(id("later"), true));
+    assert_eq!(one.apply(&other, &id("ada")), Ok(false));
+    for at in 0..EARLY + 10 {
+        let lost = change(1, RemarkAct::Resolve(id(&format!("n{at}")), true));
+        assert_eq!(one.apply(&lost, &id("ben")), Ok(false));
+    }
+    assert_eq!(one.early.len(), EARLY_OF_ONE + 1);
+    assert_eq!(one.early[0], (id("ada"), other));
 }
 
 #[test]
@@ -221,5 +234,16 @@ fn cnv310_new_things_get_an_identity_of_their_own() {
         remarks
             .apply(&remarks.change(begin), by)
             .unwrap_or_default();
+    }
+}
+
+#[test]
+fn cnv314_one_change_cannot_use_up_the_stamps_for_all() {
+    let mut remarks = told(&story()[..1]);
+    let far = change(STAMPS, RemarkAct::Resolve(id("nowhere"), true));
+    assert!(remarks.apply(&far, &id("cleo")).is_err());
+    for done in [true, false, true] {
+        let next = remarks.change(RemarkAct::Resolve(id("t"), done));
+        assert_eq!(remarks.apply(&next, &id("ben")), Ok(true));
     }
 }
