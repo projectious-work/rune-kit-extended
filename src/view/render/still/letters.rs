@@ -193,8 +193,8 @@ impl Letters {
         let mut whole = true;
         for line in layout.lines() {
             for item in line.items() {
+                // The room of an element among the letters. The element draws itself.
                 let PositionedItem::GlyphRun(run) = item else {
-                    whole = false;
                     continue;
                 };
                 let face = run.face();
