@@ -11,6 +11,7 @@
     feature = "editors",
     feature = "exchange",
     feature = "maps",
+    feature = "math",
     feature = "mobile",
     feature = "node-editor",
     feature = "notices",
@@ -27,11 +28,12 @@ use rune::{Cx, El, Env, Label, Runtime};
 use rune_kit_extended::rune_kit::Kit;
 use rune_kit_extended::view::messages::{
     AssistantMessages, CanvasCreateMessages, CanvasLookMessages, CanvasMessages,
-    CanvasNoteMessages, CanvasSlidesMessages, ChartMessages, CommentMessages, DateStyle,
-    EditorMessages, ExportMessages, FileManagerMessages, GanttDetailMessages, GraphMessages,
-    GridTexts, InputMessages, Locale, MapMessages, Messages, MobileMessages, NoticeMessages,
-    OperationsMessages, PortfolioMessages, PrintMessages, ScheduleMessages, SpecialMessages,
-    SwimlaneMessages, TourMessages, ViewerMessages, WorkbenchMessages, german, german_label,
+    CanvasNoteMessages, CanvasRecordsMessages, CanvasSlidesMessages, CanvasTableMessages,
+    ChartMessages, CommentMessages, DateStyle, EditorMessages, ExportMessages, FileManagerMessages,
+    GanttDetailMessages, GraphMessages, GridTexts, InputMessages, Locale, MapMessages,
+    MathMessages, Messages, MobileMessages, NoticeMessages, OperationsMessages, PortfolioMessages,
+    PrintMessages, ScheduleMessages, SpecialMessages, SwimlaneMessages, TourMessages,
+    ViewerMessages, WorkbenchMessages, german, german_label,
 };
 use rune_kit_extended::view::stories::{Story, stories};
 use serde_json::Value;
@@ -83,18 +85,21 @@ fn tables() -> Vec<Table> {
         WorkbenchMessages
         AssistantMessages
         CanvasMessages
+        CanvasRecordsMessages
         CanvasCreateMessages
         CanvasLookMessages
         CanvasNoteMessages
         CanvasSlidesMessages
         SwimlaneMessages
         MobileMessages
+        CanvasTableMessages
         ChartMessages
         EditorMessages
         CommentMessages
         ExportMessages
         GridTexts
         MapMessages
+        MathMessages
         NoticeMessages
         TourMessages
         OperationsMessages
@@ -321,8 +326,9 @@ fn ger010_each_component_shows_the_german_texts() {
     let own_data: &[(&str, &[&str])] = &[
         ("charts.sparkline.line", &["Line", "Area", "Bars"]),
         ("charts.special.gauge", &["Low", "Use of the hall"]),
+        ("charts.special.tally", &["Vote of the board"]),
         ("charts.special.violin", &["Cycle time"]),
-        ("editor.blocks.document", &["Part"]),
+        ("editor.blocks.document", &["Part", "Number"]),
         ("graph.editor.nodes", &["Rows", "Open orders"]),
         ("graph.topology.states", &["Search"]),
         ("patterns.command-palette.list", &["Save"]),
@@ -330,7 +336,10 @@ fn ger010_each_component_shows_the_german_texts() {
             "patterns.property-inspector.mixed",
             &["Name", "Size", "Width"],
         ),
-        ("workbench.docking.tabs", &["Files", "Log", "Preview"]),
+        (
+            "workbench.docking.tabs",
+            &["Files", "Log", "Preview", "No errors"],
+        ),
         (
             "workbench.ribbon.groups",
             &[
@@ -361,8 +370,8 @@ fn ger010_each_component_shows_the_german_texts() {
         ("operations.catalog.mixed", &["Database"]),
         ("patterns.kanban.board", &["Export as CSV"]),
         ("patterns.motion.unfold", &["Show the order"]),
-        ("patterns.version-history.record", &["Title"]),
         ("patterns.state-panel.empty", &["Add a row"]),
+        ("patterns.version-history.record", &["Date", "Title"]),
     ];
     let mut left = BTreeSet::new();
     // The specimens show the names of the tokens.

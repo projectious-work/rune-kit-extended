@@ -57,6 +57,7 @@ notices = ["patterns", "dep:jiff"]
 assistant = ["document-view"]
 operations = ["patterns"]
 canvas = ["patterns", "dep:jiff", "dep:serde_json", "rune-kit/extra-widgets", "rune-kit/zoom-pan"]
+math = ["patterns", "dep:ratex-katex-fonts", "dep:ratex-layout", "dep:ratex-parser", "dep:ratex-types", "dep:rune-font"]
 stories = []
 theme-projectious = ["dep:rune-theme-projectious", "rune/woff2"]
 themes = []
@@ -75,6 +76,11 @@ serde = { version = "1", optional = true, features = ["derive"] }
 serde_json = { version = "1", optional = true }
 thiserror = "2"
 miniz_oxide = { version = "0.9", optional = true }
+# The setting of formulas (F-130), a port of KaTeX that Rune uses too, and the fonts of KaTeX.
+ratex-katex-fonts = { version = "=0.1.16", optional = true }
+ratex-layout = { version = "=0.1.16", optional = true }
+ratex-parser = { version = "=0.1.16", optional = true, features = ["mhchem"] }
+ratex-types = { version = "=0.1.16", optional = true }
 roxmltree = { version = "0.21", optional = true }
 rune-theme-projectious = { git = "https://github.com/projectious-work/rune-theme-projectious", rev = "fb70725deb84fc89a9b5e062ed175b844c9c4615", optional = true, default-features = false }
 
@@ -129,11 +135,17 @@ required-features = [
     "assistant",
     "operations",
     "canvas",
+    "math",
     "stories",
     "theme-projectious",
     "themes",
     "serde",
 ]
+
+# Every look of the canvas as a picture, without a window (`cnv100` to `cnv116`).
+[[example]]
+name = "canvas_strokes"
+required-features = ["canvas"]
 
 # Dependencies without debug information: builds Rune in a fraction of the time (ADR-0007).
 [profile.dev.package."*"]

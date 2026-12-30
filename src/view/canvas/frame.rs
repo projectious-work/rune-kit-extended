@@ -8,7 +8,7 @@ use super::gesture::Doing;
 use super::grip::{Around, Grip, ROOM, middle};
 use super::paint::Colors;
 use super::state::CanvasState;
-use crate::model::canvas::{Element, Form, Guide, outline, turned};
+use crate::model::canvas::{Element, Form, Guide, Object, outline, turned};
 use crate::view::render::{Over, over};
 use crate::view::tokens::measures;
 
@@ -47,9 +47,14 @@ pub(super) fn frame(
         state.doing,
         Some(Doing::Move { moved: true, .. } | Doing::Shape { .. } | Doing::Line { .. })
     );
+    // A table that the user is in shows its own frames.
+    let in_table = |element: &Element| {
+        state.live.as_ref() == Some(&element.id)
+            && matches!(&element.form, Form::Object(o) if matches!(**o, Object::Table(_)))
+    };
     let line_only = matches!(picked.as_slice(), [e] if matches!(e.form, Form::Line(_)));
     for element in &picked {
-        if !line_only {
+        if !line_only && !in_table(element) {
             let room = if picked.len() == 1 { ROOM } else { 0.0 };
             all.push(Over::Line(
                 corners(around(element), camera, room),

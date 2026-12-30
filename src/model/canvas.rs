@@ -14,6 +14,7 @@ mod element;
 mod exchange;
 mod freehand;
 mod geometry;
+mod heads;
 mod library;
 mod mind;
 mod note;
@@ -51,13 +52,20 @@ pub use note::{
     NOTES, Note, NoteReaction, Paper, REACTIONS, ReactionSign, TAGS, Tag, add_notes, note_texts,
 };
 pub use object::{Object, Slot};
-pub use records::{Layout, Records};
+pub(crate) use records::month_from;
+pub use records::{
+    FieldKind, FilterTest, Layout, Record, RecordChoice, RecordField, RecordFilter, RecordGroup,
+    RecordSort, RecordValue, Records, TimeScale, date_of, day_of, weekday_of,
+};
 pub use restyle::{BoardAct, Common, LookChange, Shared, restyle};
 pub use rough::{Paint, Stroke, strokes};
 pub use shape::{Outline, OutlineGroup};
 pub use slides::{Deck, DeckChange, Slide};
 pub use snap::{Guide, Snapped, snap};
-pub use table::Table;
+pub use table::{
+    CellRange, Table, TableAxis, TableCell, cells_from_text, cells_to_text, notes_to_table,
+    table_to_notes,
+};
 pub use templates::{Template, TemplateWords};
 pub(crate) use way::united;
 pub use way::{Stop, StopKind, Way, reading_order};

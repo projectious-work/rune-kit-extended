@@ -25,6 +25,7 @@ german_texts! {
         overview_end: "Ende des gezeigten Bereichs",
         overview_window: "Gezeigter Bereich, als Ganzes verschoben",
         notes: "Notizen",
+        magnifier: "Lupe",
         note_begin: "Notiz zu diesem Wert hinzufügen",
         note_place: "{series}, {x}",
         note_new: "Notiz zu {place}",

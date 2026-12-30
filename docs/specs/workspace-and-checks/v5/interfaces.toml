@@ -28,7 +28,7 @@ dependencies = [
   'rune-kit = { git = rune_git, rev = rune_rev, default-features = false }',
   # Rune's own reader of Markdown gives the places in the source (feature editors).
   'rune-markdown = { git = rune_git, rev = rune_rev, optional = true, default-features = false }',
-  # Rune's own reader of fonts gives the outlines of letters (feature export).
+  # Rune's own reader of fonts gives the outlines of letters (features export and math).
   'rune-font = { git = rune_git, rev = rune_rev, optional = true, default-features = false }',
   'jiff = { version = "1.1", optional = true, default-features = false, features = ["std", "tzdb-bundle-always"] }',
   'serde = { version = "1", optional = true, features = ["derive"] }',
@@ -37,6 +37,11 @@ dependencies = [
   'thiserror = "2"',
   # Writes XLSX, PNG and PDF (feature export).
   'miniz_oxide = { version = "0.9", optional = true }',
+  # Sets formulas as KaTeX does, in the version that Rune uses, with the fonts of KaTeX (feature math).
+  'ratex-katex-fonts = { version = "=0.1.16", optional = true }',
+  'ratex-layout = { version = "=0.1.16", optional = true }',
+  'ratex-parser = { version = "=0.1.16", optional = true, features = ["mhchem"] }',
+  'ratex-types = { version = "=0.1.16", optional = true }',
   # Reads XML without document types (feature exchange).
   'roxmltree = { version = "0.21", optional = true }',
   'rune-theme-projectious = { git = "https://github.com/projectious-work/rune-theme-projectious", rev = theme_rev, optional = true, default-features = false }',
