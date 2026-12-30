@@ -3,14 +3,14 @@
 use std::f32::consts::{FRAC_PI_2, PI, TAU};
 
 use super::grip::{Around, Grip, dragged, middle};
-use super::several;
 use super::state::{CanvasState, GRID};
 use super::tool::CanvasTool;
 use super::writing::{Fonts, make_room};
 use crate::model::base::Id;
 use crate::model::canvas::{
     Course, Element, Form, Head, Look, POINTS, PenLine, Snapped, TextAlign, Words, around, attach,
-    bounds, end_of, fitted, hit, inside, move_part, outline, settle, snap, turned,
+    bounds, duplicate, end_of, fitted, hit, inside, move_part, outline, resize, rotate, settle,
+    snap, turned,
 };
 
 /// The least way of the pointer that is a drag and not a press, in points of the view.
@@ -638,7 +638,7 @@ impl CanvasState {
                 }
                 self.renew();
                 let ids = self.chosen.clone();
-                several::rotate(&mut self.canvas, &ids, *around, by);
+                rotate(&mut self.canvas, &ids, *around, by);
                 settle(&mut self.canvas, &ids);
             }
             Doing::Shape { id, from } => {
@@ -715,8 +715,7 @@ impl CanvasState {
         }
         if p.alt {
             // The original stays, and its copy moves.
-            let copy = several::copy_out(&self.canvas, &ids);
-            let new = several::paste_in(&mut self.canvas, &copy, by);
+            let new = duplicate(&mut self.canvas, &ids, by);
             settle(&mut self.canvas, &new);
             return new;
         }
@@ -770,7 +769,7 @@ impl CanvasState {
         }
         let area = dragged(old, side, at, even, p.alt);
         if !one {
-            several::resize(&mut self.canvas, &ids, old.area, area);
+            resize(&mut self.canvas, &ids, old.area, area);
         } else if let Some(Form::Text(_)) = kind {
             let share = area[3] / old.area[3].max(1.0);
             self.canvas.change(&ids, |element| {

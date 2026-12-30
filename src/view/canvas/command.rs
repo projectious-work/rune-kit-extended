@@ -3,12 +3,12 @@
 use rune::{Key, KeyEvent};
 
 use super::panel::CanvasPanel;
-use super::several;
 use super::state::{CanvasState, GRID};
 use super::tool::CanvasTool;
 use crate::model::base::Id;
 use crate::model::canvas::{
-    Canvas, Edge, Order, Side, Stop, align, distribute, flip, grow, joined,
+    Canvas, Edge, Order, Side, Stop, align, copy_out, distribute, duplicate, flip, group, grow,
+    joined, paste_in, ungroup,
 };
 
 /// How far an arrow key moves elements, and with Shift, in points of the drawing.
@@ -315,11 +315,12 @@ impl CanvasState {
                 self.chosen.clear();
             }
             C::Duplicate => {
-                let copy = several::copy_out(canvas, &ids);
-                self.chosen = several::paste_in(canvas, &copy, [BESIDE; 2]);
+                self.chosen = duplicate(canvas, &ids, [BESIDE; 2]);
             }
-            C::Group => several::group(canvas, &ids),
-            C::Ungroup => several::ungroup(canvas, &ids),
+            C::Group => {
+                group(canvas, &ids);
+            }
+            C::Ungroup => ungroup(canvas, &ids),
             C::Order(order) => canvas.reorder(&ids, order.into()),
             C::Align(edge) => align(canvas, &ids, edge),
             C::SpreadAcross => distribute(canvas, &ids, false),
@@ -492,7 +493,7 @@ impl CanvasState {
 
     /// What is chosen, as a drawing of its own to copy.
     pub fn copied(&self) -> Option<Canvas> {
-        let copy = several::copy_out(&self.canvas, &self.chosen);
+        let copy = copy_out(&self.canvas, &self.chosen);
         (!copy.is_empty()).then_some(copy)
     }
 
@@ -506,7 +507,7 @@ impl CanvasState {
         let [ax, ay] = at.unwrap_or_else(|| self.middle());
         let before = self.canvas.clone();
         let by = [ax - x - w / 2.0, ay - y - h / 2.0];
-        let ids = several::paste_in(&mut self.canvas, drawing, by);
+        let ids = paste_in(&mut self.canvas, drawing, by);
         if ids.is_empty() {
             self.canvas = before;
             return false;
