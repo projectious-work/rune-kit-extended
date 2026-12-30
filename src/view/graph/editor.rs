@@ -709,6 +709,7 @@ fn bar<S: 'static>(state: &NodeEditorState, hands: &Hands<S>, edits: bool, kit: 
         .child(
             row()
                 .flex_wrap()
+                .max_w_full()
                 .items_center()
                 .gap(layout.space.related)
                 .child(pane::toolbar(&state.key, state.scale(), kit, &press))

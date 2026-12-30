@@ -194,7 +194,9 @@ impl<S: 'static, T: Planner> Link<S, T> {
         let mut modes = SegmentedControl::new(&labels, bar.mode)
             .label(own.modes.clone())
             .key(key("modes"))
-            .fit();
+            .fit()
+            // Where the choices do not fit, signs at the ends say that there are more.
+            .scrolls(true);
         for (at, (name, _)) in bar.modes.iter().enumerate() {
             modes = modes.segment_key(at, key(name));
         }
@@ -254,7 +256,7 @@ impl<S: 'static, T: Planner> Link<S, T> {
                     .min_w(SHOWN)
                     .child(shown),
             )
-            .child(modes.build(&segments(kit)))
+            .child(row().max_w_full().child(modes.build(&segments(kit))))
     }
 
     /// Says that there is more than can be listed.

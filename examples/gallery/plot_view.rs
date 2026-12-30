@@ -173,7 +173,7 @@ fn status(state: &Gallery, k: &Kit) -> El {
             .key(key)
             .font(k.ty.ui)
             .color(k.c.text_base)
-            .truncate()
+            .wrap()
             .w_full()
             .role("status")
     };

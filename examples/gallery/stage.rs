@@ -471,7 +471,10 @@ pub fn content(state: &Gallery, cx: &mut Cx<Gallery>, k: &Kit, room: f32) -> El 
                 col()
                     .w_full()
                     .grow(1.0)
-                    .min_h(space::USABLE)
+                    .min_h(match page {
+                        Page::Networks | Page::Topology => space::LISTED,
+                        _ => space::USABLE,
+                    })
                     .child(whole(state, cx, k, page, room)),
             )
     } else if page.fills() {

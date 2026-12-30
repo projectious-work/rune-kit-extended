@@ -34,6 +34,12 @@ pub fn press<S: 'static>(rt: &mut Runtime<S>, key: Key) {
 
 /// The nodes of a role in the accessibility tree, as their JSON.
 pub fn nodes<S: 'static>(rt: &Runtime<S>, role: &str) -> Vec<Value> {
+    let tree = serde_json::from_str(&rt.accessibility_json().to_string()).unwrap();
+    within(&tree, role)
+}
+
+/// The nodes with `role` in `tree`.
+pub fn within(tree: &Value, role: &str) -> Vec<Value> {
     fn walk(value: &Value, role: &str, out: &mut Vec<Value>) {
         match value {
             Value::Object(map) => {
@@ -46,9 +52,8 @@ pub fn nodes<S: 'static>(rt: &Runtime<S>, role: &str) -> Vec<Value> {
             _ => {}
         }
     }
-    let tree: Value = serde_json::from_str(&rt.accessibility_json().to_string()).unwrap();
     let mut out = Vec::new();
-    walk(&tree, role, &mut out);
+    walk(tree, role, &mut out);
     out
 }
 

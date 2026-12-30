@@ -245,6 +245,8 @@ impl<S: 'static> TransferList<S> {
         let space = measures(kit).space;
         let lists = row()
             .w_full()
+            // In a narrow width the lists stand below each other, the buttons between them.
+            .flex_wrap()
             .gap(space.related)
             .items_center()
             .child(pane(s, kit, &messages, &link, Side::Source))
@@ -290,6 +292,7 @@ fn pane<S: 'static>(s: &S, kit: &Kit, messages: &Messages, link: &Link<S>, side:
     };
     col()
         .grow(1.0)
+        .flex_basis(PANE)
         .shrink()
         .min_w(0.0)
         .gap(space.control)
@@ -302,6 +305,9 @@ fn pane<S: 'static>(s: &S, kit: &Kit, messages: &Messages, link: &Link<S>, side:
         .child(input.build(kit).key(format!("{key}/search")))
         .child(list(s, kit, link, side, name))
 }
+
+/// The least width of a list that stands beside the other.
+const PANE: f32 = 180.0;
 
 /// The list box, of which only the rows in view are built.
 fn list<S: 'static>(s: &S, kit: &Kit, link: &Link<S>, side: Side, name: &str) -> El {

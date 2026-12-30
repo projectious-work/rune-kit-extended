@@ -83,16 +83,22 @@ pub(super) struct Sizes {
     pub(super) value: f32,
     /// Width of a column of row headers.
     pub(super) side: f32,
+    /// How far a level stands in where all share one column.
+    pub(super) indent: f32,
+    /// Below this width of the view the levels share one column; 0 where they never do.
+    pub(super) shared_below: f32,
 }
 
 pub(super) fn sizes(kit: &Kit) -> Sizes {
-    let size = measures(kit).size;
+    let (size, space) = (measures(kit).size, measures(kit).space);
     // Wide enough for a number of ten digits or a short name.
     let across = size.touch * 3.0;
     Sizes {
         line: kit.text_size(size.row),
         value: kit.text_size(across),
         side: kit.text_size(across),
+        indent: space.group,
+        shared_below: 0.0,
     }
 }
 

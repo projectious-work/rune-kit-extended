@@ -60,7 +60,7 @@ pub(super) fn pane<S: 'static>(
         return whole.child(said(key, &messages.history_is_present, kit));
     }
     let body = loadable(format!("{key}/loading"), &state.shown, kit, |shown| {
-        content(link, s, shown, kit, messages)
+        content(link, s, shown, kit, messages, stacked)
     });
     let restore =
         (restorable && link.emit.is_some()).then(|| restore_button(link, state, kit, messages));
@@ -68,8 +68,15 @@ pub(super) fn pane<S: 'static>(
     let top = row()
         .self_stretch()
         .items_start()
+        // In a narrow width the action goes below, so that the name keeps its line.
+        .flex_wrap()
         .gap(measures(kit).space.group)
-        .child(heading(version, kit, messages).grow(1.0).w(0.0).min_w(0.0))
+        .child(
+            heading(version, kit, messages)
+                .grow(1.0)
+                .flex_basis(HEADING)
+                .min_w(0.0),
+        )
         .children(restore);
     let tools = tools(link, state, kit, messages);
     let whole = whole.child(top);
@@ -119,6 +126,9 @@ fn bar(kit: &Kit, tools: Vec<El>) -> El {
         .gap(measures(kit).space.related)
         .children(tools)
 }
+
+/// The width from which the name of a version shares its line with the action.
+const HEADING: f32 = 220.0;
 
 type Act = fn(&mut VersionHistoryState, &mut Tx);
 
@@ -221,7 +231,14 @@ fn restore_button<S: 'static>(
         .key(format!("{}/restore", state.key))
 }
 
-fn content<S: 'static>(link: &Link<S>, s: &S, shown: &Shown, kit: &Kit, messages: &Messages) -> El {
+fn content<S: 'static>(
+    link: &Link<S>,
+    s: &S,
+    shown: &Shown,
+    kit: &Kit,
+    messages: &Messages,
+    stacked: bool,
+) -> El {
     let state = (link.state)(s);
     let key = &state.key;
     match shown {
@@ -243,9 +260,14 @@ fn content<S: 'static>(link: &Link<S>, s: &S, shown: &Shown, kit: &Kit, messages
         Shown::Record(all) if all.iter().all(|f| f.is_same()) && !state.unfolded => {
             said(key, &messages.history_equal, kit)
         }
-        Shown::Record(all) => {
-            fields::fields::<S>(key, all, state.unfolded, state.version, kit, messages)
-        }
+        Shown::Record(all) => fields::fields::<S>(
+            key,
+            all,
+            [state.unfolded, stacked],
+            state.version,
+            kit,
+            messages,
+        ),
     }
 }
 
@@ -355,9 +377,9 @@ pub(super) fn still(
             let rows = fields::chosen_fields(all, true);
             let rows = rows
                 .iter()
-                .map(|&at| fields::field_row(kit, messages, &all[at]));
+                .map(|&at| fields::field_row(kit, messages, &all[at], false));
             col()
-                .child(fields::head(kit, messages))
+                .child(fields::head(kit, messages, false))
                 .child(col().role("list").children(rows))
         }
         _ => col(),

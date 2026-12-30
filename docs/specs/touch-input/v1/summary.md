@@ -32,7 +32,7 @@ On a phone or tablet, users zoom a chart with two fingers and hold a finger on i
 |---|---|
 | Every gesture has a button or key that does the same. | `TCH-031` |
 | A chart never traps the page. | `TCH-020` |
-| Nothing changes for mouse and keyboard. | Quality, compatibility |
+| Nothing that mouse and keyboard do is lost: each gesture is only one more way. | `TCH-031` |
 
 ## The contract in prose
 

@@ -11,6 +11,9 @@ All windows are headless, 390 points wide unless said otherwise.
 5. Group the rows and fold a group (`NAR-005`). Turn on boxes and select several cards and all (`NAR-006`).
 6. Open a row that has rows below it, and the details of another (`NAR-007`).
 
+7. A pivot table with two row fields shows them in one column at 360 points, the second one further in; the keys and events are those at
+   900 points, where each has its column (`NAR-008`).
+
 ## J2 A dashboard on a phone
 
 1. The panels stand below each other in the order of the layout; when wide they stand beside each other as before (`NAR-010`, `NAR-011`).
@@ -25,8 +28,8 @@ All windows are headless, 390 points wide unless said otherwise.
 
 | Requirements | Method | Proof |
 |---|---|---|
-| `NAR-001` to `NAR-007` | test | J1, `tests/narrow_layouts.rs` |
+| `NAR-001` to `NAR-007` | test | J1, `tests/narrow_layouts.rs`, which also counts the cards that are built (Quality) |
+| `NAR-008` | test | J1, `tests/pivot_tables.rs` |
 | `NAR-010` to `NAR-013` | test | J2, `tests/narrow_dashboard.rs` |
 | `NAR-020` to `NAR-022` | test | J3, `tests/narrow_dashboard.rs` |
 | `NAR-030` | test | names and sizes in J1 to J3 |
-| Quality | test | the number of cards built in J1 |

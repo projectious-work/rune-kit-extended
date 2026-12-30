@@ -15,12 +15,12 @@ prevails for them.
 
 ## The pages
 
-- **MOG-010** Every page SHALL open at 390 by 844 points, upright and with touch. No text and no control SHALL stand outside of the window unless a place that
-  scrolls sideways holds it.
+- **MOG-010** Every page SHALL open at 360 by 780 points, upright and with touch. No text and no control SHALL stand outside of the window unless a place that
+  scrolls sideways holds it or it belongs to a drawing that the user moves. Whatever stands below the window SHALL be reached by scrolling.
 - **MOG-011** Pages with a table, a dashboard or a side column SHALL use cards, a stack and a button that shows the side column in the place of the
   component. A component that fills its page SHALL have at least `usable` points with its controls, and the page SHALL scroll for it.
 - **MOG-012** The controls of the gallery itself and of the components of this library SHALL be at least 44 by 44 points on touch. Links
-  within a text, the nodes in the picture of a graph, which grow by zooming, and Rune's own components MAY be smaller.
+  within a text, what stands in the drawing of a graph, which grows by zooming, and Rune's own components MAY be smaller.
 
 ## The apps
 

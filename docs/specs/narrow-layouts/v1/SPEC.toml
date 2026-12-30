@@ -2,7 +2,7 @@ slug = "narrow-layouts"
 kind = "feature"
 version = 1
 status = "draft"
-basis = ["rune-kit-extended-architecture@v7", "data-grid@v2", "dashboard-layouts@v2"]
+basis = ["rune-kit-extended-architecture@v7"]
 roadmap = ["F-67"]
 
 [answers]

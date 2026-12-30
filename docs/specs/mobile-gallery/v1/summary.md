@@ -21,8 +21,6 @@ is still open is the trial on real devices, which needs yours.
 
 ![The settings in the dark](design/settings.png)
 
-![A plan on the narrowest phone](design/plan-360.png)
-
 ## What you decide
 
 | Point | What it means |

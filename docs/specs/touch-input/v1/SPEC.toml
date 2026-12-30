@@ -2,7 +2,7 @@ slug = "touch-input"
 kind = "feature"
 version = 1
 status = "draft"
-basis = ["rune-kit-extended-architecture@v7", "plot-engine@v2", "gantt-editing@v1"]
+basis = ["rune-kit-extended-architecture@v7"]
 roadmap = ["F-66"]
 
 [answers]

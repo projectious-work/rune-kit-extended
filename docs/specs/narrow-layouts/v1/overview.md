@@ -11,8 +11,10 @@ Users can read tables as cards, stacked dashboards and folded toolbars in a narr
 A second layout for the data grid and the dashboard, and a new toolbar that puts what has no room into a menu. Each looks at the width
 that it gets itself (`RKA-099`), so a grid in a narrow panel of a wide window turns too.
 
-**Non-goals:** cards for pivot tables; selecting a block of cells, or filling, in cards; arranging the panels of a stack by dragging; a
+**Non-goals:** cards for pivot tables, whose row fields only share a column; selecting a block of cells, or filling, in cards; arranging the panels of a stack by dragging; a
 narrow layout for the tree beside a plan, whose width the host sets.
+
+**Builds on:** `data-grid@v2`, `pivot-tables@v1` and `dashboard-layouts@v2`, whose state, events and keys stay.
 
 ## Success criteria
 

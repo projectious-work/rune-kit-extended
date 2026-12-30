@@ -116,6 +116,8 @@ pub(super) fn toolbar(key: &str, scale: f32, kit: &Kit, press: Press<'_>) -> El 
         .key(format!("{key}/zoom"))
         .role("toolbar")
         .label(messages.diagram_zoom.clone())
+        .flex_wrap()
+        .max_w_full()
         .gap(measures(kit).space.related)
         .items_center()
         .child(icon(

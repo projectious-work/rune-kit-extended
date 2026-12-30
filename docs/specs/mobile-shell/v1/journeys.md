@@ -23,4 +23,4 @@ All windows are headless. The phone has 390 by 844 points and covers 47 points a
 |---|---|---|
 | `MOS-001` to `MOS-006` | test | J1, `tests/mobile_shell.rs` |
 | `MOS-010`, `MOS-011`, `MOS-020`, `MOS-021`, `MOS-030` | test | J2, `tests/mobile_shell.rs` and `src/view/mobile/pull.rs` |
-| all, on real devices | trial | the list of `mobile-gallery` |
+| `MOS-001` to `MOS-006`, `MOS-010`, `MOS-011`, `MOS-020`, `MOS-021`, `MOS-030` | demonstration | the trial on real devices of `mobile-gallery` |

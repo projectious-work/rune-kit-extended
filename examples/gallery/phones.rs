@@ -17,6 +17,13 @@ pub static PHONE: Icon = Icon {
     body: r#"<path d="M5 1.5H11A1.5 1.5 0 0 1 12.5 3V13A1.5 1.5 0 0 1 11 14.5H5A1.5 1.5 0 0 1 3.5 13V3A1.5 1.5 0 0 1 5 1.5M7 12.3H9" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" fill="none"/>"#,
 };
 
+/// A speech bubble.
+static MESSAGES: Icon = Icon {
+    name: "gallery-messages",
+    view: 16.0,
+    body: r#"<path d="M3.5 2.5H12.5A1.5 1.5 0 0 1 14 4V9.5A1.5 1.5 0 0 1 12.5 11H7.5L4.5 13.8V11H3.5A1.5 1.5 0 0 1 2 9.5V4A1.5 1.5 0 0 1 3.5 2.5Z" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round" fill="none"/>"#,
+};
+
 /// The width of the control that chooses the part.
 const CHOICE: f32 = 420.0;
 const PARTS: [(&str, &str); 4] = [
@@ -83,7 +90,7 @@ fn frame(state: &Gallery, cx: &mut Cx<Gallery>, k: &Kit) -> El {
         &glyphs::SPARKLE,
         &glyphs::FILE_TEXT,
         &glyphs::CALENDAR,
-        &glyphs::EYE,
+        &MESSAGES,
         &glyphs::FOLDER,
         &glyphs::CHECK,
         &glyphs::LOCK,

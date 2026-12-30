@@ -42,6 +42,7 @@ pub(super) fn note(key: &str, said: String, kit: &Kit) -> El {
         .key(format!("{key}/note"))
         .font(caption(kit))
         .color(kit.c.text_muted)
+        .wrap()
         .self_stretch()
 }
 
