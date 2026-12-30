@@ -8,6 +8,17 @@
 
 mod current;
 mod cut;
+#[cfg_attr(
+    not(any(
+        feature = "charts-core",
+        feature = "node-editor",
+        feature = "planning",
+        feature = "special-inputs",
+        feature = "viewers"
+    )),
+    allow(dead_code)
+)]
+mod dash;
 mod hit;
 mod input;
 mod layer;
@@ -30,11 +41,31 @@ mod types;
 mod tests;
 
 pub use current::Step;
+#[cfg(any(
+    feature = "charts-core",
+    feature = "node-editor",
+    feature = "planning",
+    feature = "special-inputs",
+    feature = "viewers"
+))]
+pub(crate) use dash::{Anchors, broken, dot};
 pub use hit::{Hit, HitValue};
 pub use input::{DragMode, IntervalProposal, PlotEvent, PlotInput};
 pub use layer::Layer;
 #[cfg(feature = "charts-core")]
 pub(crate) use marks::series_look;
+#[cfg(any(
+    feature = "charts-core",
+    feature = "node-editor",
+    feature = "planning",
+    feature = "special-inputs",
+    feature = "viewers"
+))]
+pub(crate) use primitive::AXIS;
+#[cfg(feature = "charts-core")]
+pub(crate) use primitive::LINE;
+#[cfg(all(test, feature = "charts-core"))]
+pub(crate) use primitive::MARKER;
 pub use primitive::{MarkerShape, PaintRole, Primitive, StrokePattern};
 pub use reduce::reduce_line;
 #[cfg(feature = "charts-core")]

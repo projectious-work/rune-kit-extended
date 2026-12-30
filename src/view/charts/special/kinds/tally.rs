@@ -323,7 +323,7 @@ impl Kind for Tally {
                     let to = [side, top + height / 2.0];
                     let toward = if name.turn < 0.5 { -1.0 } else { 1.0 };
                     let to = [to[0] + toward * gaps.hairline, to[1]];
-                    sheet.line(vec![from, to], gaps.line, Paint::Axis);
+                    sheet.line(vec![from, to], gaps.axis, Paint::Axis);
                 }
                 // A group without anything is found at its name.
                 if self.groups()[at].count == 0 {

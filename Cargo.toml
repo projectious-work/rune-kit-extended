@@ -49,6 +49,7 @@ special-inputs = ["patterns", "dep:jiff"]
 mobile = ["patterns", "rune-kit/extra-widgets", "rune-kit/swipe-row", "rune-kit/wheel-picker"]
 node-editor = ["diagrams", "dep:jiff"]
 maps = ["charts-core", "dep:serde_json"]
+chess = ["patterns"]
 exchange = ["planning", "export", "dep:roxmltree"]
 print = ["export", "patterns", "dep:jiff"]
 editors = ["document-view", "dep:rune-markdown", "rune-kit/code-editor"]
@@ -57,6 +58,7 @@ notices = ["patterns", "dep:jiff"]
 assistant = ["document-view"]
 operations = ["patterns"]
 math = ["patterns", "dep:ratex-katex-fonts", "dep:ratex-layout", "dep:ratex-parser", "dep:ratex-types", "dep:rune-font"]
+biology = ["charts-core"]
 stories = []
 theme-projectious = ["dep:rune-theme-projectious", "rune/woff2"]
 themes = []
@@ -126,6 +128,7 @@ required-features = [
     "mobile",
     "node-editor",
     "maps",
+    "chess",
     "exchange",
     "print",
     "editors",
@@ -134,6 +137,7 @@ required-features = [
     "assistant",
     "operations",
     "math",
+    "biology",
     "stories",
     "theme-projectious",
     "themes",

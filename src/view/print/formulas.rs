@@ -89,11 +89,12 @@ impl Flow<'_> {
             let room = self.formulas < MOST;
             let formula = room.then(|| math(tex, style).ok()).flatten();
             let set = formula.and_then(|formula| {
-                let wide = math_inline(&formula, font.size, Color::BLACK, kit)
-                    .0
-                    .width();
-                // One that is wider than a line is broken as it is written.
-                (wide <= width - 1.0)
+                let slot = math_inline(&formula, font.size, Color::BLACK, kit).0;
+                let wide = slot.width();
+                // One that is wider than a line, or with its line higher than a page, is broken
+                // as it is written.
+                let high = slot.height() + self.line_height(face);
+                (wide <= width - 1.0 && high <= self.room[1])
                     .then_some((formula, wide))
                     .zip(signs.next())
             });

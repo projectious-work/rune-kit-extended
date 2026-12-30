@@ -5,9 +5,9 @@ use rune_kit_extended::rune_kit::{Callout, Kit};
 
 use super::pages::Page;
 use super::{
-    Gallery, access, approval, charts, compare, delivery, diagrams, entries, export, formulas,
-    inputs, inspector, live_demo, maps, motion, overview, patterns, references, shares, special,
-    statistics, trends, versions, video_view, viewers,
+    Gallery, access, approval, charts, chess, compare, delivery, diagrams, entries, export,
+    formulas, inputs, inspector, live_demo, maps, motion, overview, patterns, references, shares,
+    special, statistics, trends, versions, video_view, viewers,
 };
 
 /// One example of a page.
@@ -150,6 +150,11 @@ const REFERENCES: &[Example] = &[
     example("cited-paper", "A paper", references::paper),
     example("own-references", "Your own", references::yours),
 ];
+const CHESS: &[Example] = &[
+    example("game", "A game with comments", chess::game),
+    example("board", "Play on", chess::board),
+    example("diagrams", "Diagrams", chess::diagrams),
+];
 const COMPARE: &[Example] = &[
     example("stacked", "Stacked bars", compare::stacked),
     example("ranking", "Horizontal bars", compare::chart::<1>),
@@ -246,6 +251,7 @@ pub fn examples(page: Page) -> &'static [Example] {
         Page::Maps => MAPS,
         Page::Formulas => FORMULAS,
         Page::References => REFERENCES,
+        Page::Chess => CHESS,
         Page::Compare => COMPARE,
         Page::Trends => TRENDS,
         Page::Diagrams => DIAGRAMS,

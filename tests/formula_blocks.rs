@@ -100,6 +100,8 @@ fn ble081_a_formula_is_written_so_that_it_is_read_again() {
         "<div>\n&amp;",
         "1. a\n2. b",
         "[a]: b",
+        "\\alpha\tx",
+        "a\n\t\\beta\ty",
     ] {
         for (above, depth) in [(BlockKind::Paragraph, 0), (BlockKind::Bullet, 1)] {
             let start = BlockDocument::new([
@@ -114,6 +116,21 @@ fn ble081_a_formula_is_written_so_that_it_is_read_again() {
     }
     let one = BlockDocument::new([(BlockKind::Formula, 0, "x^2".into())]);
     assert_eq!(one.to_markdown(), "$$\nx^2\n$$\n");
+    let one = BlockDocument::new([(BlockKind::Formula, 0, "\\alpha\u{b}x".into())]);
+    assert_eq!(one.to_markdown(), "$$\n\\alpha x\n$$\n");
+}
+
+// The rule against clocks protects the library; a test may measure.
+#[allow(clippy::disallowed_methods)]
+#[test]
+fn ble080_a_line_full_of_formulas_and_signs_is_read_in_a_moment() {
+    for part in ["$a$< ", "$a$<b ", "$a<b$ ", "$a$ <b", "\\(a\\)< "] {
+        let text = RichText::new(part.repeat(60_000 / part.len()));
+        let start = std::time::Instant::now();
+        let formulas = text.formulas().len();
+        let took = start.elapsed();
+        assert!(took.as_millis() < 1_500, "{part} {formulas} {took:?}");
+    }
 }
 
 #[test]

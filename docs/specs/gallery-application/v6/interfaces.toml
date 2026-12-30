@@ -14,7 +14,7 @@ requirements = ["GAL-001"]
 [test_entry]
 file = "examples/gallery/app.rs, included by tests with #[path]; it re-exports the items of recording.item"
 items = ["pub struct Gallery", "pub fn new() -> Gallery", "pub fn start_recording(&mut self, standard_test: bool, host: Option<String>)", "pub fn recording_text(&self) -> Option<String>", "pub fn view(state: &Gallery, cx: &mut rune::Cx<Gallery>) -> rune::El", "pub fn on_key(state: &mut Gallery, event: &rune::KeyEvent, tx: &mut rune::Tx) -> bool"]
-keys = "nav-group/<group id>, nav/<page id>, nav/<page id>/<example id>, page/<page id>, tile/<page id>, example/<example id>, open/<example id>, trail/page, page-previous, page-next, head, head-previous, head-next, page-title, adds, navigation-toggle, home, search, search/clear, size/smaller, size/reset, size/larger, appearance/<choice id>, less-motion, plot/<plot_scene id>, control/<plot_scene id>/<label>, gantt-switch, hover-text, decision-text, gantt, planning/said, orders/said, orders/accepts, orders/group, pivot/said, pivot/side, document/linked, diagrams/graph-said, delivery/notes, delivery/said, shares/<example id>, maps/<example id>, formulas/<number from 0>, formulas/field, formulas/own, formulas/said, cited-paper, cited-paper/<headings|by-section|together>, own-references, own-references/<field|said>, board/said, board-undo, network/said, capacity/said, diary/said, diary/zone/<berlin|new-york|tokyo>, diary/dates/<this|all>, diary/repeat, diary/undo, rooms/said, rooms/undo, docking/said, docking-reset, networks/way/<n>, networks/size/<n>, networks/said, tree/way/<n>, tree/said, topology/report/<n>, topology/said, editor/said, json-data/<order|log|broken>, files-undo, offer-file/<pdf|office>, notices/said, notices-bell, notices-done, notices-failed, notices-undo, notices-reset, activity/said, activity/more, tours/said, tours-new, tours-tour-start, tours-reset, inputs/separators, inputs/price, inputs/tags, inputs/team, inputs/tree, inputs/tree/deliver, inputs/tree/fail, inputs/files, inputs/file/<number from 0>, inputs/files-clear, inputs/<price|tags|team|tree|files>-said, approval/proposal/<three|hidden|unknown|large>, approval/action/<move|mail|delete>/include, approval/approve, approval/reject, approval/said, approval/again, pat/reach/show, pat/access/count, pat/access/access/<files|helper|mail|calendar>, pat/access/access/<files|helper|mail|calendar>/end, pat/access/hide, pat/access/ended, pat/access/refused, pat/access/again, pat/access/said, pat/motion/<order|open|save|said|list|details>, pat/motion/step/<pack|label|collect>, workbench-board/panel/<panel>/maximize, analytics-board/panel/<orders|months|products>/maximize, project-board/panel/<panel>/maximize, versions/<document|record>/version/<id>, versions/<document|record>/restore, versions/<document|record>/ask/<confirm|cancel>, versions/<document|record>/unfold, versions/<document|record>/layout/<one|two>, versions/<document|record>/<previous|next>, pat/commands, order/<field>, workbench/hold, workbench/tools, workbench/said, bench/commands, chat-example, chat-break, chat-note, logs-run, logs-error, logs-clear, logs-note, services-mail, services-note, ribbon-width/<number from 0>, ribbon-reset, ribbon/said"
+keys = "nav-group/<group id>, nav/<page id>, nav/<page id>/<example id>, page/<page id>, tile/<page id>, example/<example id>, open/<example id>, trail/page, page-previous, page-next, head, head-previous, head-next, page-title, adds, navigation-toggle, home, search, search/clear, size/smaller, size/reset, size/larger, appearance/<choice id>, less-motion, plot/<plot_scene id>, control/<plot_scene id>/<label>, gantt-switch, hover-text, decision-text, gantt, planning/said, orders/said, orders/accepts, orders/group, pivot/said, pivot/side, document/linked, diagrams/graph-said, delivery/notes, delivery/said, shares/<example id>, maps/<example id>, formulas/<number from 0>, formulas/field, formulas/own, formulas/said, cited-paper, cited-paper/<headings|by-section|together>, own-references, own-references/<field|said>, board/said, board-undo, network/said, capacity/said, diary/said, diary/zone/<berlin|new-york|tokyo>, diary/dates/<this|all>, diary/repeat, diary/undo, rooms/said, rooms/undo, docking/said, docking-reset, networks/way/<n>, networks/size/<n>, networks/said, tree/way/<n>, tree/said, topology/report/<n>, topology/said, editor/said, json-data/<order|log|broken>, files-undo, offer-file/<pdf|office>, notices/said, notices-bell, notices-done, notices-failed, notices-undo, notices-reset, activity/said, activity/more, tours/said, tours-new, tours-tour-start, tours-reset, inputs/separators, inputs/price, inputs/tags, inputs/team, inputs/tree, inputs/tree/deliver, inputs/tree/fail, inputs/files, inputs/file/<number from 0>, inputs/files-clear, inputs/<price|tags|team|tree|files>-said, approval/proposal/<three|hidden|unknown|large>, approval/action/<move|mail|delete>/include, approval/approve, approval/reject, approval/said, approval/again, pat/reach/show, pat/access/count, pat/access/access/<files|helper|mail|calendar>, pat/access/access/<files|helper|mail|calendar>/end, pat/access/hide, pat/access/ended, pat/access/refused, pat/access/again, pat/access/said, pat/motion/<order|open|save|said|list|details>, pat/motion/step/<pack|label|collect>, workbench-board/panel/<panel>/maximize, analytics-board/panel/<orders|months|products>/maximize, project-board/panel/<panel>/maximize, versions/<document|record>/version/<id>, versions/<document|record>/restore, versions/<document|record>/ask/<confirm|cancel>, versions/<document|record>/unfold, versions/<document|record>/layout/<one|two>, versions/<document|record>/<previous|next>, pat/commands, order/<field>, workbench/hold, workbench/tools, workbench/said, bench/commands, chat-example, chat-break, chat-note, logs-run, logs-error, logs-clear, logs-note, services-mail, services-note, ribbon-width/<number from 0>, ribbon-reset, ribbon/said, descent-large, biology-note"
 more = "Gallery::{unfold_all, set_page, open_address, address, set_appearance, appearance, choice, zoom, set_kit}"
 frames = "a plot learns its size in the first frame; tests and snapshots use the second frame or a later one"
 requirements = ["GAL-009", "GAL-011", "GAL-012", "GAL-013"]
@@ -429,6 +429,31 @@ title = "References"
 group = "notation"
 shows = ["F-142"]
 [[page]]
+id = "alignment"
+title = "Alignment"
+group = "notation"
+shows = ["F-134"]
+[[page]]
+id = "membrane"
+title = "Membrane protein"
+group = "notation"
+shows = ["F-134"]
+[[page]]
+id = "phylogeny"
+title = "Phylogeny"
+group = "notation"
+shows = ["F-134"]
+[[page]]
+id = "pedigree"
+title = "Pedigree"
+group = "notation"
+shows = ["F-134"]
+[[page]]
+id = "chess"
+title = "Chess"
+group = "notation"
+shows = ["F-132"]
+[[page]]
 id = "overview"
 title = "Build and computer"
 group = "internals"
@@ -667,6 +692,27 @@ sentence = "Rooms and people booked by the hour; a time that is taken is refused
 [[adds]]
 page = "portfolio"
 sentence = "Compares projects, their scenarios and the resources that they share."
+[[adds]]
+page = "formulas"
+sentence = "Formulas from TeX as sharp outlines, on the line of the text, with the words that a voice reads."
+[[adds]]
+page = "references"
+sentence = "Numbered theorems, formulas, figures and tables; references take the word and the number of their target."
+[[adds]]
+page = "alignment"
+sentence = "Globins with their consensus and a logo, a search for a motif and three ways to color."
+[[adds]]
+page = "membrane"
+sentence = "The light-driven pump of an archaeon, whose helices turn into wheels."
+[[adds]]
+page = "phylogeny"
+sentence = "The primates, angular or round, with branches that close, and a tree with thousands of tips."
+[[adds]]
+page = "pedigree"
+sentence = "Four generations with twins, carriers and related parents."
+[[adds]]
+page = "chess"
+sentence = "Diagrams and moves as LaTeX sets them, and a board that knows the rules, reads and writes PGN and FEN."
 
 # --- Pages of Rune's standard components, below the part "Rune" and in this order (GAL-067). They are the standard pages of
 # the kitchen sink of rune-theme-projectious. The examples are identities of Rune's own gallery at the pinned revision; those
@@ -677,12 +723,6 @@ ids = ["projectious-form--sign-up", "projectious-settings--page", "projectious-d
 source = "https://github.com/projectious-work/rune-theme-projectious, folder demo/kitchen-sink, in the version of the theme that compatibility.toml names"
 requirements = ["GAL-067"]
 
-[[adds]]
-page = "formulas"
-sentence = "Formulas from TeX as sharp outlines, on the line of the text, with the words that a voice reads."
-[[adds]]
-page = "references"
-sentence = "Numbered theorems, formulas, figures and tables; references take the word and the number of their target."
 [[standard_group]]
 id = "rune-examples"
 title = "Examples"
@@ -1007,7 +1047,7 @@ subpage = "the head with the example's name as title, and the example alone"
 requirements = ["GAL-059"]
 
 [fills_page]
-pages = ["workbench", "analytics", "project", "report", "phone-layouts", "docking", "ribbon", "notifications", "activity", "tours", "data-grid", "data-grid-remote", "pivot", "task-list", "budget", "documents", "json-tree", "image-editing", "file-manager", "page-view", "planning", "roadmap", "calendar", "resources", "board", "network", "capacity", "networks", "tree-diagram", "topology", "node-editor", "portfolio", "appointments", "bookings", "conversation", "logs", "services", "chart-builder"]
+pages = ["workbench", "analytics", "project", "report", "phone-layouts", "docking", "ribbon", "notifications", "activity", "tours", "data-grid", "data-grid-remote", "pivot", "task-list", "budget", "documents", "json-tree", "image-editing", "file-manager", "page-view", "planning", "roadmap", "calendar", "resources", "board", "network", "capacity", "networks", "tree-diagram", "topology", "node-editor", "portfolio", "appointments", "bookings", "conversation", "logs", "services", "chart-builder", "alignment", "membrane", "phylogeny", "pedigree"]
 shows = "the head of every page (page_head), then the controls of the page, then the component with all the room that is left, and its settings in a column at the right. A component without a surface of its own stands on a card"
 note = "plot has the same head and scrolls, so that its four plots keep their least height"
 requirements = ["GAL-059"]
@@ -1203,6 +1243,24 @@ id = "own-references"
 title = "Your own"
 shows = "a document from a field, with its numbers"
 does = "write a document; the page names each label that is missing or stands twice"
+[[sample]]
+page = "chess"
+id = "game"
+title = "A game with comments"
+shows = "a game of 1858 with comments of this project, two side lines, arrows and colored squares"
+does = "go through the moves by press, buttons and keys, turn the board, copy position and game, export; the page says what was reported"
+[[sample]]
+page = "chess"
+id = "board"
+title = "Play on"
+shows = "the start of a game"
+does = "move the pieces of both sides, go back and play side lines, make one the game, remove, undo"
+[[sample]]
+page = "chess"
+id = "diagrams"
+title = "Diagrams"
+shows = "a position with marks, a problem as in a printed book, a position seen by Black, and a corner of the board"
+does = "nothing; diagrams are for reading"
 [[sample]]
 page = "export"
 id = "export-chart"

@@ -10,12 +10,15 @@ use rune_kit::{Kit, KitExt};
 
 #[cfg(feature = "assistant")]
 mod assistant;
+#[cfg(feature = "biology")]
+mod biology;
 #[cfg(feature = "operations")]
 mod operations;
 #[cfg(any(feature = "document-view", feature = "print"))]
 mod references;
 #[cfg(any(
     feature = "assistant",
+    feature = "biology",
     feature = "document-view",
     feature = "operations",
     feature = "print"
@@ -27,8 +30,14 @@ pub use references::ReferenceMessages;
 
 #[cfg(feature = "assistant")]
 pub use assistant::AssistantMessages;
+#[cfg(feature = "biology")]
+pub use biology::BiologyMessages;
 #[cfg(feature = "operations")]
 pub use operations::OperationsMessages;
+#[cfg(feature = "chess")]
+mod chess;
+#[cfg(feature = "chess")]
+pub use chess::ChessMessages;
 #[cfg(feature = "maps")]
 mod map;
 #[cfg(feature = "maps")]

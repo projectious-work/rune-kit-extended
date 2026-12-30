@@ -163,7 +163,7 @@ fn touches(ranges: &[Range<usize>], range: &Range<usize>) -> bool {
 fn stands(line: &str, range: Range<usize>, tex: &str) -> bool {
     // Code, a link and a tag count more, and `\)` ends a formula that is written with it.
     if ["`", "](", "\\)"].iter().any(|sign| tex.contains(sign))
-        || is_tag(&line[range.start..]).is_some_and(|at| at < tex.len())
+        || is_tag(&line[range.start..], tex.len())
     {
         return false;
     }
@@ -182,16 +182,17 @@ fn stands(line: &str, range: Range<usize>, tex: &str) -> bool {
     }
 }
 
-/// Where the first tag or address between `<` and `>` begins, which counts more than a formula.
-fn is_tag(text: &str) -> Option<usize> {
+/// Whether a tag or address between `<` and `>` begins before this place, which counts more than a
+/// formula.
+fn is_tag(text: &str, before: usize) -> bool {
     let starts = text.match_indices('<').map(|(at, _)| at);
-    let mut starts = starts.filter(|&at| {
+    // Looking further would read the rest of the line again for each formula.
+    starts.take_while(|&at| at < before).any(|at| {
         let name = &text[at + 1..];
         let end = name.find(|c: char| c == '>' || c == '<' || c.is_whitespace());
         name.starts_with(|c: char| c.is_ascii_alphabetic() || matches!(c, '/' | '!' | '?'))
             && end.is_some_and(|end| name[end..].starts_with('>'))
-    });
-    starts.next()
+    })
 }
 
 /// A dollar sign of a text.

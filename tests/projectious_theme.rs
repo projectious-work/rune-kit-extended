@@ -15,6 +15,7 @@
     feature = "document-view",
     feature = "diagrams",
     feature = "editors",
+    feature = "chess",
     feature = "maps",
     feature = "viewers"
 ))]
@@ -34,9 +35,9 @@ use rune_kit_extended::view::theme_projectious::{
     Appearance, AppearanceChoice, FAMILIES, FONTS, kit, kit_theme,
 };
 use rune_kit_extended::view::tokens::{
-    ChartTokens, CodeTokens, Density, Design, DocumentTokens, EditorTokens, FontPurpose,
-    GraphTokens, GridFormatTokens, GridTokens, MapTokens, PatternTokens, PlanningTokens, TypeStyle,
-    ViewerTokens,
+    ChartTokens, ChessTokens, CodeTokens, Density, Design, DocumentTokens, EditorTokens,
+    FontPurpose, GraphTokens, GridFormatTokens, GridTokens, MapTokens, PatternTokens,
+    PlanningTokens, TypeStyle, ViewerTokens,
 };
 
 const CATALOG: &str = include_str!("../docs/specs/projectious-theme/v2/interfaces.toml");
@@ -406,6 +407,7 @@ fn pth008_every_token_group_is_assigned_or_derived() {
                 "EditorTokens",
                 have.ext_override::<EditorTokens>().is_some(),
             ),
+            ("ChessTokens", have.ext_override::<ChessTokens>().is_some()),
             ("MapTokens", have.ext_override::<MapTokens>().is_some()),
             (
                 "ViewerTokens",
