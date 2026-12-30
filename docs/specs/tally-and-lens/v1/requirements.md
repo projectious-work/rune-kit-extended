@@ -21,8 +21,8 @@ Normative, *EARS* style. IDs `TAL-NNN` are unique in this slug and never reused.
 
 - **TAL-010** WHERE the host names a part of the plane of an XY chart, the chart SHALL show that part a second time
   with axes of its own, beside the chart or, where that is narrow, below it.
-- **TAL-011** A frame SHALL mark the part in the chart, and two lines SHALL join it with the larger picture. These
-  lines cross no text.
+- **TAL-011** A frame SHALL mark the part in the chart, and two lines SHALL join it with the larger picture, except
+  one that would lie on the axis. These lines cross no text.
 - **TAL-012** The larger picture SHALL be computed from the data and not be a scaled image: functions are asked anew,
   and lines, signs and texts keep their size.
 - **TAL-013** Moving and zooming SHALL change the first picture only. The frame moves with it and is left out while

@@ -163,7 +163,11 @@ fn mark(
             .iter()
             .map(|c| roomy(c.rect))
             .collect();
-        for piece in joints.into_iter().flat_map(|line| around(line, &texts)) {
+        // On the axis, a line would look like the axis going on through the gap.
+        let base = axes.rect[1] + axes.rect[3];
+        let on_axis = |line: &[[f32; 2]; 2]| line.iter().all(|end| (end[1] - base).abs() < 1.0);
+        let joints = joints.into_iter().filter(|line| !on_axis(line));
+        for piece in joints.flat_map(|line| around(line, &texts)) {
             sheet.line(piece.to_vec(), gaps.line, Paint::Axis);
         }
     }
