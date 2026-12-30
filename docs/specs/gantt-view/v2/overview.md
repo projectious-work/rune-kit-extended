@@ -60,6 +60,8 @@ export, serialization of the view state, decorations of the host. The view reads
   `set_critical_shown(false)`, as the gallery does. Taken over are also pale bars with a darker finished part, summary
   tasks as thin brackets in the color of text, thin links with one bend, lines between the rows and the edges in the
   calendar header. Red stays for what is critical, late or broken, and for today.
+- **The planned dates are a wide gray bar behind a lower one.** A thin line below the bar looked like a line between two rows
+  or a dependency, and where a task moved nothing tied it to its bar. Position in the same row does.
 - **Not taken over:** names of people beside the bars, since links would cross them and the tree names the tasks.
 
 Approving this version settles these questions as written:
