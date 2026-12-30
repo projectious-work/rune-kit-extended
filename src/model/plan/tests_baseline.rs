@@ -158,3 +158,54 @@ fn gnt050_planned_marks_lie_behind_the_bars_and_beyond_them() {
     };
     assert!(first(PaintRole::Baseline) < first(PaintRole::Task));
 }
+
+#[test]
+fn gnt050_the_open_part_of_a_summary_has_an_edge_on_its_planned_dates() {
+    let tasks = vec![
+        Task::group(id(0), "g"),
+        Task::days(id(1), "a", march(2), march(12)).parent(id(0)),
+    ];
+    let plan = Plan::new(tasks, Vec::new()).unwrap();
+    let schedule = plan.schedule(&Zone::utc());
+    let frame = Frame {
+        left_ms: (march(2).day_number() * DAY_MS) as f64,
+        ms_per_point: DAY_MS as f64 / 10.0,
+        width: 200.0,
+        height: 24.0,
+        top: 0.0,
+        row_height: 24.0,
+        bar_height: 16.0,
+    };
+    let summary = |planned: Vec<Planned>| -> Vec<([f32; 4], PaintRole)> {
+        let planned = Baseline::new("b", planned).unwrap();
+        let look = Look {
+            grid: Unit::Week,
+            first_day: 0,
+            calendar: None,
+            today: None,
+            current: None,
+            pending: &BTreeSet::new(),
+            critical: None,
+            latest: &[],
+            pauses: &[],
+            planned: &planned.schedule(&plan, &Zone::utc()),
+        };
+        let all = draw(&plan, &schedule, &[0], &[Some(0), None], &frame, &look);
+        let of = |p: &Primitive| match *p {
+            Primitive::Rect { rect, role } => Some((rect, role)),
+            _ => None,
+        };
+        let own = |(_, role): &([f32; 4], PaintRole)| {
+            matches!(role, PaintRole::Summary | PaintRole::SummaryOpen)
+        };
+        all.iter().filter_map(of).filter(own).collect()
+    };
+    let (whole, inside) = ([0.0, 7.0, 100.0, 5.0], [1.0, 8.0, 98.0, 3.0]);
+    assert_eq!(summary(Vec::new()), [(whole, PaintRole::SummaryOpen)]);
+    let dated = summary(vec![Planned::days(id(0), march(2), march(8))]);
+    let wanted = [
+        (whole, PaintRole::Summary),
+        (inside, PaintRole::SummaryOpen),
+    ];
+    assert_eq!(dated, wanted);
+}
