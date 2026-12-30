@@ -1,6 +1,8 @@
 //! The parts around and above the panes: toolbar, legend, crosshair and readout (`FIN-014`,
 //! `FIN-015`, `FIN-020`).
 
+use std::rc::Rc;
+
 use rune::{El, Tx, col, row, text};
 use rune_kit::Kit;
 
@@ -328,7 +330,7 @@ pub(super) fn toolbar<S: 'static>(
         ),
     ];
     let kept = buttons.split_off(3);
-    let get_mut = link.get_mut;
+    let get_mut = Rc::clone(&link.get_mut);
     let bar = Bar::new(kept).folding(buttons, state.tools, live, move |s: &mut S| {
         let state = get_mut(s);
         state.tools = !state.tools;

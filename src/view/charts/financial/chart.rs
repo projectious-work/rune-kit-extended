@@ -5,7 +5,7 @@ use std::rc::Rc;
 use rune::{El, Tx, col, el, text};
 use rune_kit::Kit;
 
-use super::input::{Handler, Link};
+use super::input::{Get, GetMut, Handler, Link};
 use super::parts::{legend, over, readout, time_of, time_step, toolbar};
 use super::state::{FinancialEvent, FinancialState, Pane};
 use super::table::table;
@@ -65,6 +65,11 @@ impl<S: 'static> FinancialChart<S> {
         get: fn(&S) -> &FinancialState,
         get_mut: fn(&mut S) -> &mut FinancialState,
     ) -> FinancialChart<S> {
+        FinancialChart::found(Rc::new(get), Rc::new(get_mut))
+    }
+
+    /// The same with a state that lies deeper in that of the host.
+    pub(in crate::view) fn found(get: Get<S>, get_mut: GetMut<S>) -> FinancialChart<S> {
         FinancialChart {
             link: Link {
                 row: Density::default().row(),
@@ -138,7 +143,7 @@ impl<S: 'static> FinancialChart<S> {
     fn element(mut self, state: &FinancialState, kit: &Kit, live: bool) -> El {
         self.link.formats.numbers = Numbers::of(kit);
         let key = state.key.clone();
-        let get_mut = self.link.get_mut;
+        let get_mut = Rc::clone(&self.link.get_mut);
         let mut root = col()
             .key(key.clone())
             .grow(1.0)
@@ -178,7 +183,7 @@ impl<S: 'static> FinancialChart<S> {
                 .formats
                 .summary(&messages, state.spec(), state.described(), state.places);
         let (keys, words) = (self.link.clone(), messages.clone().into_owned());
-        let get_mut = self.link.get_mut;
+        let get_mut = Rc::clone(&self.link.get_mut);
         let table_shown = state.shows_table();
         let layout = measures(kit);
         let mut place = col()

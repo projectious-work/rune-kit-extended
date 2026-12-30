@@ -34,9 +34,11 @@ mod statistical;
 mod trend;
 
 #[cfg(feature = "charts-special")]
+pub(crate) use builder::Family;
+#[cfg(feature = "charts-special")]
 pub use builder::{
-    BuilderColumn, BuilderTable, BuilderValues, Built, BuiltChange, BuiltChart, ChartChoice,
-    Recipe, RecipeGap, Role, Total,
+    BarsToward, BuilderColumn, BuilderTable, BuilderValues, Built, BuiltChange, BuiltChart,
+    ChartChoice, CombinedMark, LineLook, Recipe, RecipeGap, Role, Total,
 };
 #[cfg(feature = "charts-statistical")]
 pub use days::DayValues;

@@ -24,10 +24,13 @@ use crate::view::tokens::{ChartTokens, measures};
 
 type Handler<S> = Rc<dyn Fn(&mut S, HierarchyEvent, &mut Tx)>;
 
+pub(super) type Get<S> = Rc<dyn Fn(&S) -> &HierarchyState>;
+pub(super) type GetMut<S> = Rc<dyn Fn(&mut S) -> &mut HierarchyState>;
+
 /// How the handlers find the state and the host.
 struct Link<S> {
-    get: fn(&S) -> &HierarchyState,
-    get_mut: fn(&mut S) -> &mut HierarchyState,
+    get: Get<S>,
+    get_mut: GetMut<S>,
     emit: Option<Handler<S>>,
     /// The height of a row of the table, of the `Kit` of the last build.
     row: f32,
@@ -36,8 +39,8 @@ struct Link<S> {
 impl<S> Clone for Link<S> {
     fn clone(&self) -> Self {
         Link {
-            get: self.get,
-            get_mut: self.get_mut,
+            get: Rc::clone(&self.get),
+            get_mut: Rc::clone(&self.get_mut),
             emit: self.emit.clone(),
             row: self.row,
         }
@@ -233,6 +236,11 @@ impl<S: 'static> HierarchyChart<S> {
         get: fn(&S) -> &HierarchyState,
         get_mut: fn(&mut S) -> &mut HierarchyState,
     ) -> HierarchyChart<S> {
+        HierarchyChart::found(Rc::new(get), Rc::new(get_mut))
+    }
+
+    /// The same with a state that lies deeper in that of the host.
+    pub(in crate::view) fn found(get: Get<S>, get_mut: GetMut<S>) -> HierarchyChart<S> {
         HierarchyChart {
             link: Link {
                 get,
@@ -265,7 +273,7 @@ impl<S: 'static> HierarchyChart<S> {
 
     fn element(self, state: &HierarchyState, kit: &Kit, live: bool) -> El {
         let key = state.key.clone();
-        let get_mut = self.link.get_mut;
+        let get_mut = Rc::clone(&self.link.get_mut);
         let mut root = frame::root(&key, kit);
         if live {
             root = root.on_layout_tx(move |s: &mut S, [_, _, width, height], _| {
@@ -321,7 +329,7 @@ impl<S: 'static> HierarchyChart<S> {
             ),
         ];
         let kept = buttons.split_off(2);
-        let get_mut = self.link.get_mut;
+        let get_mut = Rc::clone(&self.link.get_mut);
         let bar = Bar::new(kept).folding(buttons, state.tools, live, move |s: &mut S| {
             let state = get_mut(s);
             state.tools = !state.tools;
@@ -383,7 +391,7 @@ impl<S: 'static> HierarchyChart<S> {
         let mut place = frame::plot_box(&state.key, kit, table, &name, summary);
         if live {
             let (keys, words) = (self.link.clone(), messages.clone());
-            let get_mut = self.link.get_mut;
+            let get_mut = Rc::clone(&self.link.get_mut);
             place = place
                 .on_key(move |s: &mut S, event, tx| keys.key(s, event, &words, tx))
                 .on_layout_tx(move |s: &mut S, [_, _, width, height], _| {
@@ -452,7 +460,7 @@ impl<S: 'static> HierarchyChart<S> {
                 })
                 .collect(),
         );
-        let (get, row, of) = (self.link.get, self.link.row, kit.clone());
+        let (get, row, of) = (Rc::clone(&self.link.get), self.link.row, kit.clone());
         let count = state.rows.len();
         table_frame(&state.key, name, header, count, row, move |s: &S, at| {
             let state = get(s);

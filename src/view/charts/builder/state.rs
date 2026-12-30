@@ -5,13 +5,13 @@ use rune_kit::SelectState;
 use super::choices::PLACES;
 use crate::model::base::ModelError;
 use crate::model::chart::{
-    AxisKind, AxisSpec, BuilderTable, Built, BuiltChange, BuiltChart, ChartSpec, DayValues, Funnel,
-    Recipe, RecipeGap, SpecialSpec, StatSpec,
+    AxisKind, AxisSpec, BuilderTable, Built, BuiltChange, BuiltChart, ChartChoice, ChartSpec,
+    DayValues, FinancialSpec, Funnel, Hierarchy, Recipe, RecipeGap, SpecialSpec, StatSpec,
 };
 use crate::model::time::Date;
 use crate::view::charts::{
-    CalendarHeatmapState, Change, ChartState, DonutState, SlopeState, SpecialState,
-    StatisticalState,
+    CalendarHeatmapState, Change, ChartState, DonutState, FinancialState, HierarchyKind,
+    HierarchyState, SlopeState, SpecialState, StatisticalState,
 };
 
 /// What the user did with a chart builder. The [`BuilderState`] has it already when it is reported.
@@ -31,6 +31,10 @@ pub(super) enum Shown {
     Donut,
     Calendar,
     Slope,
+    Prices,
+    Hierarchy,
+    /// The map of the host.
+    Map,
     Gap(RecipeGap),
 }
 
@@ -44,6 +48,8 @@ pub(super) struct Charts {
     pub(super) donut: DonutState,
     pub(super) calendar: CalendarHeatmapState,
     pub(super) slope: SlopeState,
+    pub(super) prices: FinancialState,
+    pub(super) hierarchy: HierarchyState,
 }
 
 impl Charts {
@@ -58,6 +64,8 @@ impl Charts {
             donut: DonutState::new("", "", Vec::new())?,
             calendar: CalendarHeatmapState::new("", "", DayValues::new(day, day, &[])?),
             slope: SlopeState::new("", "", Default::default(), Vec::new())?,
+            prices: FinancialState::new("", FinancialSpec::new("", Vec::new()))?,
+            hierarchy: HierarchyState::new("", "", Hierarchy::new(Vec::new())?),
         })
     }
 }
@@ -79,6 +87,8 @@ pub struct BuilderState {
     /// Which choices are open.
     pub(super) open: [SelectState; PLACES],
     pub(super) size: [f32; 2],
+    /// Whether the host shows maps.
+    maps: bool,
 }
 
 impl BuilderState {
@@ -104,9 +114,27 @@ impl BuilderState {
             charts: Charts::empty()?,
             open: [SelectState::new(); PLACES],
             size: [0.0; 2],
+            maps: false,
         };
         state.build();
         Ok(state)
+    }
+
+    /// Offers maps too. The host draws them: it gives [`ChartBuilder::map`] a picture of the
+    /// [`BuiltChart::Map`] that [`BuilderState::chart`] has.
+    ///
+    /// [`ChartBuilder::map`]: super::ChartBuilder::map
+    #[must_use]
+    pub fn with_maps(mut self) -> BuilderState {
+        self.maps = true;
+        self
+    }
+
+    /// The kinds that the user can choose, in their order.
+    pub(super) fn kinds(&self) -> impl Iterator<Item = ChartChoice> + use<> {
+        let maps = self.maps;
+        let all = ChartChoice::ALL.into_iter();
+        all.filter(move |c| maps || *c != ChartChoice::Map)
     }
 
     /// The columns that the user chooses from.
@@ -190,6 +218,22 @@ impl BuilderState {
                     charts.calendar = CalendarHeatmapState::new(key, title, days);
                     Shown::Calendar
                 }
+                BuiltChart::Prices(spec) => {
+                    charts.prices = FinancialState::new(key, spec)?;
+                    Shown::Prices
+                }
+                BuiltChart::Hierarchy {
+                    title,
+                    data,
+                    sunburst,
+                } => {
+                    charts.hierarchy = HierarchyState::new(key, title, data);
+                    if sunburst {
+                        charts.hierarchy.set_kind(HierarchyKind::Sunburst);
+                    }
+                    Shown::Hierarchy
+                }
+                BuiltChart::Map { .. } => Shown::Map,
                 BuiltChart::Slope {
                     title,
                     ends,
@@ -237,7 +281,9 @@ impl crate::view::export::Exportable for BuilderState {
             Shown::Donut => self.charts.donut.export_sheet(zone, kit),
             Shown::Calendar => self.charts.calendar.export_sheet(zone, kit),
             Shown::Slope => self.charts.slope.export_sheet(zone, kit),
-            Shown::Gap(_) => None,
+            Shown::Prices => self.charts.prices.export_sheet(zone, kit),
+            Shown::Hierarchy => self.charts.hierarchy.export_sheet(zone, kit),
+            Shown::Map | Shown::Gap(_) => None,
         }
     }
 }

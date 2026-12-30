@@ -1,6 +1,8 @@
 //! The table in the place of the panes: every period, of which only the rows in view are built
 //! (`FIN-032`).
 
+use std::rc::Rc;
+
 use rune::{El, GrowthSpec, ScrollSpec, col, row, text};
 use rune_kit::Kit;
 
@@ -105,7 +107,7 @@ fn line<S: 'static>(link: &Link<S>, state: &FinancialState, kit: &Kit, at: usize
 pub(super) fn table<S: 'static>(link: &Link<S>, state: &FinancialState, kit: &Kit) -> El {
     let key = state.key.clone();
     let count = state.spec().periods().len();
-    let get = link.get;
+    let get = Rc::clone(&link.get);
     let (of_rows, kit_of_rows) = (link.clone(), kit.clone());
     let keys = key.clone();
     let rows = col()
