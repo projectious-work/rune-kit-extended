@@ -227,8 +227,8 @@ impl Kind for Smith {
         fill(
             &words.texts.smith_summary,
             &[
-                ("series", &self.series().len().to_string()),
-                ("count", &self.count().to_string()),
+                ("series", &words.texts.numbers.count(self.series().len())),
+                ("count", &words.texts.numbers.count(self.count())),
                 ("reference", &words.texts.numbers.number(self.reference())),
             ],
         )

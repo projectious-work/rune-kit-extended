@@ -23,8 +23,8 @@ choice = "the smallest step that is at least the window divided by the target; a
 target = "the rule of the trial for the length; on a time axis along x that would have fewer than 3 ticks, the next higher target that gives 3, up to one tick for each 56 points"
 
 [time_labels]
-below_a_minute = "13:05:20"
-below_a_day = "13:05"
+below_a_minute = "13:05:20, and 2 Mar 13:05:20 where the day differs from that of the label before"
+below_a_day = "2 Mar 13:05 at the first label and after a change of the day, else 13:05; midnight is 2 Mar"
 days = "16 Feb 2026 at the first label and after a change of the year, else 16 Feb"
 months = "Feb 2026 in the same way, else Feb"
 years = "2026"

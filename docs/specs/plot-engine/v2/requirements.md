@@ -21,7 +21,7 @@ steps beyond a week and of the default texts (`RTR-046`).
 - **PLE-006** Ticks of a time axis SHALL follow `time_ticks`: beyond two weeks they SHALL stand at the start of months or
   years in UTC. A time axis SHALL aim at three ticks at least where `time_ticks` gives them room.
 - **PLE-007** The default label of a time SHALL say no more than the step needs, as `time_labels` defines. It SHALL say the year
-  only at the first label and where the year differs from that of the label before.
+  only at the first label and where the year differs from that of the label before, and the day of a time of day in the same way.
 - **PLE-008** The default label of a number SHALL have the decimals of the step and no more. Numbers, days and months SHALL be
   written with the separators and month names of the `Kit`: digits in groups from five digits on.
 

@@ -408,8 +408,11 @@ pub(super) fn time_of(times: &[i64], value: f64) -> Option<i64> {
 /// How fine the labels of an axis of slots tell the time, as the step of an axis of time: to the
 /// day where most periods last that long.
 pub(super) fn time_step(times: &[i64]) -> f64 {
-    let ends = times.first().zip(times.last());
-    let span = ends.map_or(0.0, |(first, last)| *last as f64 - *first as f64);
-    let each = span / times.len().saturating_sub(1).max(1) as f64;
-    each.min(DAY_MS as f64)
+    let day = DAY_MS as f64;
+    // Days that begin at midnight in a city are an hour shorter or longer twice a year.
+    let short = day - 2.0 * 3_600_000.0;
+    let each = |pair: &[i64]| pair[1] as f64 - pair[0] as f64;
+    let within = times.windows(2).map(each).filter(|gap| *gap < short);
+    let (count, least) = within.fold((0, day), |(n, least), gap| (n + 1, gap.min(least)));
+    if 2 * count >= times.len() { least } else { day }
 }

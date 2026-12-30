@@ -218,8 +218,8 @@ impl Kind for Polar {
         fill(
             &words.texts.polar_summary,
             &[
-                ("series", &self.series().len().to_string()),
-                ("count", &self.count().to_string()),
+                ("series", &words.texts.numbers.count(self.series().len())),
+                ("count", &words.texts.numbers.count(self.count())),
                 ("from", &from),
                 ("to", &to),
             ],

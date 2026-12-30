@@ -22,6 +22,15 @@ fn sheet<const N: usize>(name: &str, columns: [(&str, f32); N]) -> Sheet {
     }
 }
 
+/// A number that a computation gave; nothing where it was too large for one.
+fn finite(value: f64) -> SheetCell {
+    if value.is_finite() {
+        SheetCell::Float(value)
+    } else {
+        SheetCell::Empty
+    }
+}
+
 /// An instant on the clock of `zone`; one that no calendar knows stays the number it is.
 pub(super) fn time(ms: f64, zone: &Zone) -> SheetCell {
     // Charts take whole milliseconds; the cast cuts what lies outside, which then is no instant.
@@ -113,7 +122,7 @@ impl SlopeState {
                 SheetCell::Text(change.title.clone()),
                 SheetCell::Float(change.before),
                 SheetCell::Float(change.after),
-                SheetCell::Float(change.after - change.before),
+                finite(change.after - change.before),
             ]
         };
         out.rows = self.ordered().map(row).collect();

@@ -7,7 +7,7 @@ use rune::{Color, TextStyle};
 use rune_kit::Kit;
 
 use crate::model::chart::Quality;
-use crate::model::plot::{Axis, MarkerShape, Scale, StrokePattern, Ticks, Window};
+use crate::model::plot::{Axis, MarkerShape, SHORT_LABEL, Scale, StrokePattern, Ticks, Window};
 use crate::view::render::{Figure, measure, width_of};
 use crate::view::tokens::{ChartTokens, caption, measures, overline, text_roles};
 
@@ -424,7 +424,10 @@ fn ticks_of([from, to]: [f64; 2], axis: Axis, room: f32, each: f32) -> Ticks {
             values: Vec::new(),
             step: 1.0,
         },
-        |window| Scale::new(axis, window).ticks(count),
+        |window| {
+            let most = (room / SHORT_LABEL).floor().max(1.0) as u32;
+            Scale::new(axis, window).readable_ticks(count, most)
+        },
     )
 }
 
@@ -663,8 +666,10 @@ impl<'a> Sheet<'a> {
                 let at = axes.x(value);
                 self.line(vec![[at, above], [at, end]], gaps.line, Paint::Grid);
                 let place = [at, end + gaps.control];
-                let words = x_words(value, ticks.step, before.replace(value));
-                self.say(&words, Voice::Quiet, place, [0.5, 0.0]);
+                let words = x_words(value, ticks.step, before);
+                if self.say(&words, Voice::Quiet, place, [0.5, 0.0]) {
+                    before = Some(value);
+                }
             }
             self.line(
                 vec![[left, end], [left + wide, end]],

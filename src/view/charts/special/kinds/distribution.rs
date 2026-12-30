@@ -205,7 +205,7 @@ impl Kind for Distribution {
         let spread = group.figures.spread;
         vec![
             group.figures.title.clone(),
-            group.figures.count.to_string(),
+            words.texts.numbers.count(group.figures.count),
             given(group.values.first()),
             computed(spread.map(|s| s.q1)),
             computed(spread.map(|s| s.median)),
@@ -235,8 +235,8 @@ impl Kind for Distribution {
         fill(
             &words.texts.distribution_summary,
             &[
-                ("groups", &self.groups().len().to_string()),
-                ("count", &count.to_string()),
+                ("groups", &words.texts.numbers.count(self.groups().len())),
+                ("count", &words.texts.numbers.count(count)),
             ],
         )
     }

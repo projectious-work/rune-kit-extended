@@ -55,8 +55,8 @@ fn summary(goals: &[&Goal], words: &Words<'_>) -> String {
     fill(
         &words.texts.goals_summary,
         &[
-            ("count", &goals.len().to_string()),
-            ("reached", &reached.count().to_string()),
+            ("count", &words.texts.numbers.count(goals.len())),
+            ("reached", &words.texts.numbers.count(reached.count())),
         ],
     )
 }

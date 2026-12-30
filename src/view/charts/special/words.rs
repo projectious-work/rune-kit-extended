@@ -115,7 +115,7 @@ impl Words<'_> {
         ]
         .into_iter()
         .filter(|(_, count)| *count > 0)
-        .map(|(text, count)| fill(text, &[("count", &count.to_string())]))
+        .map(|(text, count)| fill(text, &[("count", &t.numbers.count(count))]))
         .collect()
     }
 }

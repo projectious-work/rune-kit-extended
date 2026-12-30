@@ -285,7 +285,16 @@ pub(in crate::view) fn head(
         match fold {
             Fold::Never => {}
             #[cfg(feature = "charts-special")]
-            Fold::Below(_) => below = Some(row().key("rest").self_stretch().children(first)),
+            Fold::Below(_) => {
+                below = Some(
+                    row()
+                        .key("rest")
+                        .self_stretch()
+                        // The chart clips at its edge; the frame and focus ring need room.
+                        .padding(measures(kit).ring())
+                        .children(first),
+                )
+            }
             Fold::Behind(open, press) => {
                 let name = kit.ext::<MobileMessages>().more.clone();
                 let more = IconButton::new(&MORE)

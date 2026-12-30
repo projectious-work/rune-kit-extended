@@ -228,9 +228,9 @@ impl Kind for Horizon {
         fill(
             &words.texts.horizon_summary,
             &[
-                ("rows", &self.series().len().to_string()),
-                ("places", &self.x().len().to_string()),
-                ("bands", &self.band_count().to_string()),
+                ("rows", &words.texts.numbers.count(self.series().len())),
+                ("places", &words.texts.numbers.count(self.x().len())),
+                ("bands", &words.texts.numbers.count(self.band_count())),
                 ("height", &words.computed(self.band_height())),
                 ("base", &words.value(self.base_value())),
             ],

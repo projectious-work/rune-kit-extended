@@ -64,7 +64,7 @@ impl Kind for Hexbin {
     fn cells(&self, at: usize, words: &Words<'_>) -> Vec<String> {
         let cell = Hexbin::cells(self)[at];
         let [x, y] = cell.middle.map(|v| words.rough(v));
-        vec![x, y, cell.count.to_string()]
+        vec![x, y, words.texts.numbers.count(cell.count)]
     }
 
     fn named(&self) -> usize {
@@ -96,17 +96,17 @@ impl Kind for Hexbin {
         ways.min_by(|a, b| a.1.total_cmp(&b.1)).map_or(at, |w| w.0)
     }
 
-    fn ramp(&self, _: &Words<'_>) -> Option<[String; 2]> {
-        Some(["1".to_owned(), self.most().to_string()])
+    fn ramp(&self, words: &Words<'_>) -> Option<[String; 2]> {
+        Some(["1".to_owned(), words.texts.numbers.count(self.most())])
     }
 
     fn summary(&self, words: &Words<'_>) -> String {
         fill(
             &words.texts.hexbin_summary,
             &[
-                ("count", &self.counts()[0].to_string()),
-                ("cells", &self.count().to_string()),
-                ("most", &self.most().to_string()),
+                ("count", &words.texts.numbers.count(self.counts()[0])),
+                ("cells", &words.texts.numbers.count(self.count())),
+                ("most", &words.texts.numbers.count(self.most())),
             ],
         )
     }

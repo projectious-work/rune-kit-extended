@@ -144,7 +144,7 @@ impl Kind for Ternary {
         fill(
             &words.texts.ternary_summary,
             &[
-                ("count", &self.points().len().to_string()),
+                ("count", &words.texts.numbers.count(self.points().len())),
                 ("a", a),
                 ("b", b),
                 ("c", c),

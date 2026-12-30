@@ -77,7 +77,7 @@ fn range_text(state: &SpecialState, axis: usize, texts: &Texts<SpecialMessages>)
 
 /// How many records are inside the ranges.
 pub(super) fn inside_text(state: &SpecialState, texts: &Texts<SpecialMessages>) -> String {
-    let [count, all] = state.inside().map(|n| n.to_string());
+    let [count, all] = state.inside().map(|n| texts.numbers.count(n));
     fill(&texts.inside, &[("count", &count), ("all", &all)])
 }
 

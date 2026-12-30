@@ -706,3 +706,42 @@ fn fin041_the_work_of_a_frame_depends_on_what_is_in_view() {
     // The same periods in view cost the same, give or take a grid line.
     assert!(large.1 <= small.1 + 8, "{small:?} {large:?}");
 }
+
+/// The labels of the time axis, which stand below the plot.
+fn times(rt: &Runtime<App>) -> Vec<String> {
+    let all = rt.elements().into_iter();
+    let shown = all.filter_map(|e| {
+        let details = rt.element_details(&e.path)?;
+        details.displayed_text().map(str::to_owned)
+    });
+    shown
+        .filter(|text| text.contains(":0") || text.contains(" Mar") || text.contains(" Apr"))
+        .collect()
+}
+
+#[test]
+fn ple007_periods_of_hours_name_the_day_where_it_changes() {
+    const HOUR: i64 = 3_600_000;
+    let mut all = days(80);
+    for (i, period) in (0_i64..).zip(&mut all) {
+        let day = i / 8;
+        period.candle.t_ms = T0 + (day / 5 * 7 + day % 5) * DAY + (9 + i % 8) * HOUR;
+    }
+    let found = times(&run(app_of(spec_of(all))));
+    assert!(found[0].starts_with("2 Mar 09:00"), "{found:?}");
+    let named = found.iter().filter(|text| text.contains("Mar")).count();
+    assert!(named >= 3, "{found:?}");
+}
+
+#[test]
+fn ple007_days_from_local_midnight_stay_days_when_the_clock_changes() {
+    const HOUR: i64 = 3_600_000;
+    let mut all = days(60);
+    for (i, period) in (0_i64..).zip(&mut all) {
+        let ahead = if i < 28 { HOUR } else { 2 * HOUR };
+        period.candle.t_ms = T0 + i * DAY - ahead;
+    }
+    let found = times(&run(app_of(spec_of(all))));
+    assert!(found.len() >= 3, "{found:?}");
+    assert!(found.iter().all(|text| !text.contains(':')), "{found:?}");
+}

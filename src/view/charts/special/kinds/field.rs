@@ -156,8 +156,8 @@ impl Kind for Field {
         fill(
             &words.texts.field_summary,
             &[
-                ("columns", &self.x().len().to_string()),
-                ("rows", &self.y().len().to_string()),
+                ("columns", &words.texts.numbers.count(self.x().len())),
+                ("rows", &words.texts.numbers.count(self.y().len())),
                 ("from", &from),
                 ("to", &to),
             ],

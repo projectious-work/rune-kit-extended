@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use super::primitive::{MarkerShape, PaintRole, Primitive, StrokePattern};
 use super::project::Projection;
-use super::scale::{MOST_TICKS, Ticks};
+use super::scale::{MOST_TICKS, SHORT_LABEL, Ticks};
 use super::types::{Axis, Window};
 
 /// How often each step of the engine has run (`RKA-031`). The fifth step, paint, is in the view.
@@ -88,13 +88,8 @@ impl Axes {
             return Axes::default();
         }
         let target = |length: f32, each: f32| ((length / each).floor() as u32).max(2);
-        let mut wanted = target(p.width, 80.0);
-        let mut x: Ticks = p.x.ticks(wanted);
-        // Two ticks tell little of a span of time, and more short ones fit even on a phone.
-        while p.x.axis() == Axis::Time && x.values.len() < 3 && wanted < target(p.width, SHORT) {
-            wanted += 1;
-            x = p.x.ticks(wanted);
-        }
+        let most = target(p.width, SHORT_LABEL);
+        let x: Ticks = p.x.readable_ticks(target(p.width, 80.0), most);
         let y: Ticks = p.y.ticks(target(p.height, 40.0));
         Axes {
             x: x.values.iter().map(|&v| (p.px(v), v)).collect(),
@@ -113,9 +108,6 @@ fn segment(from: [f32; 2], to: [f32; 2], role: PaintRole) -> Primitive {
         role,
     }
 }
-
-/// The room that a tick with a short label needs along the x axis.
-const SHORT: f32 = 56.0;
 
 /// The length of the tick between two categories.
 const TICK: f32 = 4.0;

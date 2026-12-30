@@ -689,7 +689,7 @@ fn rtr046_time_labels_depend_on_the_step() {
     let rt = show(noon + HOUR / 4, noon + HOUR / 4 + 5 * HOUR / 2);
     assert_eq!(
         texts(&rt, 'x'),
-        ["12:30", "13:00", "13:30", "14:00", "14:30"]
+        ["1 Mar 12:30", "13:00", "13:30", "14:00", "14:30"]
     );
     let rt = show(noon + 2_000, noon + 62_000);
     assert_eq!(

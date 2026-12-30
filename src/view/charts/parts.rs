@@ -690,8 +690,7 @@ pub(super) fn legend<S: 'static>(link: &Link<S>, state: &ChartState, kit: &Kit, 
         .flex_wrap()
         // The chart clips at its edge; the borders and focus rings of the buttons need room.
         .padding(measures(kit).ring())
-        // The entries hold room around their words already.
-        .gap(measures(kit).space.hairline)
+        .gap(measures(kit).space.related)
         .children(entries.collect::<Vec<_>>())
 }
 

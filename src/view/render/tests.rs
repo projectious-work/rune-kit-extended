@@ -345,7 +345,7 @@ fn default_texts() {
     assert_eq!(text(march, 30.0 * day), "Mar 2026");
     assert_eq!(after(march, april, 30.0 * day), "Apr");
     assert_eq!(text(march, 365.0 * day), "2026");
-    assert_eq!(text(march + 45_000_000.0, 1_800_000.0), "12:30");
+    assert_eq!(text(march + 45_000_000.0, 1_800_000.0), "1 Mar 12:30");
     assert_eq!(text(march + 45_005_000.0, 5000.0), "12:30:05");
     assert_eq!(text(-1000.0, 1000.0), "23:59:59");
     assert_eq!(text(1e18, day), "");

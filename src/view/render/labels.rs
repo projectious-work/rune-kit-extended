@@ -53,11 +53,29 @@ impl Numbers {
     /// UTC, as fine as the step needs; `None` outside the years 1 to 9999.
     fn time(&self, value: f64, step: f64, before: Option<f64>) -> Option<String> {
         let at = utc(value)?;
+        let before = before.and_then(utc);
         if step < DAY {
-            return Some(clock(at, step < MINUTE));
+            return Some(self.clock_by(at, step, before));
         }
-        let known = before.and_then(utc).is_some_and(|b| b.year() == at.year());
+        let known = before.is_some_and(|b| b.year() == at.year());
         Some(self.day_by(at.date(), step, known))
+    }
+
+    /// A time of day, with its day at the first label and where the day differs from that of the
+    /// label `before`. Seconds go by without a first day, because they are mostly watched live.
+    fn clock_by(&self, at: DateTime, step: f64, before: Option<DateTime>) -> String {
+        let time = clock(at, step < MINUTE);
+        let known = before.map_or(step < MINUTE, |b| b.date() == at.date());
+        if known {
+            return time;
+        }
+        let this_year = before.is_none_or(|b| b.year() == at.year());
+        let day = self.day_by(at.date(), DAY, this_year);
+        if at.time() == civil::Time::midnight() {
+            day
+        } else {
+            format!("{day} {time}")
+        }
     }
 
     /// A day as a tick of an axis with this step says it.

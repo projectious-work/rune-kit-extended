@@ -109,3 +109,13 @@ fn absurd_windows_and_targets_stay_bounded() {
         }
     }
 }
+
+#[test]
+fn a_span_of_time_has_three_ticks_where_they_fit() {
+    // 45 days from the eleventh of December 2026.
+    let from = 1_796_947_200_000.0;
+    let scale = Scale::new(Axis::Time, window(from, from + (45 * DAY) as f64));
+    assert!(scale.ticks(2).values.len() < 3);
+    assert!(scale.readable_ticks(2, 5).values.len() >= 3);
+    assert_eq!(scale.readable_ticks(2, 2), scale.ticks(2), "no room");
+}

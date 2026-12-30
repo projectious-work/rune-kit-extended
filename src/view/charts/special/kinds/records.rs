@@ -285,8 +285,11 @@ impl Kind for Records {
         fill(
             &words.texts.records_summary,
             &[
-                ("records", &self.records().len().to_string()),
-                ("variables", &self.variables().len().to_string()),
+                ("records", &words.texts.numbers.count(self.records().len())),
+                (
+                    "variables",
+                    &words.texts.numbers.count(self.variables().len()),
+                ),
             ],
         )
     }

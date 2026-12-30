@@ -171,8 +171,8 @@ impl Kind for Radar {
         fill(
             &words.texts.radar_summary,
             &[
-                ("series", &self.series().len().to_string()),
-                ("axes", &self.axes().len().to_string()),
+                ("series", &words.texts.numbers.count(self.series().len())),
+                ("axes", &words.texts.numbers.count(self.axes().len())),
             ],
         )
     }

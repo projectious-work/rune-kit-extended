@@ -163,8 +163,8 @@ impl Kind for Marimekko {
         fill(
             &words.texts.marimekko_summary,
             &[
-                ("columns", &self.columns().len().to_string()),
-                ("series", &self.series().len().to_string()),
+                ("columns", &words.texts.numbers.count(self.columns().len())),
+                ("series", &words.texts.numbers.count(self.series().len())),
                 ("total", &words.computed(self.total())),
             ],
         )
