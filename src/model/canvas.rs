@@ -42,4 +42,7 @@ pub use records::{Layout, Records};
 pub use rough::{Paint, Stroke, strokes};
 pub use shape::Outline;
 pub use snap::{Guide, Snapped, snap};
-pub use table::Table;
+pub use table::{
+    CellRange, Table, TableAxis, TableCell, cells_from_text, cells_to_text, notes_to_table,
+    table_to_notes,
+};
