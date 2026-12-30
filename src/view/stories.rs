@@ -6,6 +6,8 @@ use rune_kit::Kit;
 
 #[cfg(feature = "assistant")]
 mod assistant;
+#[cfg(feature = "chemistry")]
+mod chemistry;
 // Every feature with a token group enables `patterns`.
 #[cfg(feature = "patterns")]
 mod design;
@@ -111,6 +113,7 @@ const ORDER: &[&str] = &[
     "notices",
     "assistant",
     "operations",
+    "chemistry",
 ];
 
 /// The stories of every enabled feature, in the order of the features, then as written.
@@ -140,6 +143,8 @@ pub fn stories() -> Vec<Story> {
         all.extend(notices::stories());
         #[cfg(feature = "viewers")]
         all.extend(viewers::stories());
+        #[cfg(feature = "chemistry")]
+        all.extend(chemistry::stories());
         // A stable sort: within a feature the specimen comes before the components. A feature
         // that is not listed comes last.
         all.sort_by_key(|s| {

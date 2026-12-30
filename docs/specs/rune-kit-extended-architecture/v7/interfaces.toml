@@ -234,7 +234,7 @@ depends_on = ["model.embed", "view.document", "view.charts", "view.planning", "v
 id = "view.stories"
 provides = ["story catalogue of the enabled features (shape Story)"]
 depends_on = ["model.base", "view.tokens", "view.messages"]
-optional_depends_on = ["view.patterns", "view.workbench", "view.grid", "view.charts", "view.planning", "view.document", "view.graph", "view.embed", "view.export", "view.mobile", "view.map", "view.schedule", "view.editor", "view.comments", "view.files", "view.viewers", "view.notices", "view.assistant", "view.operations", "view.print"]
+optional_depends_on = ["view.patterns", "view.workbench", "view.grid", "view.charts", "view.planning", "view.document", "view.graph", "view.embed", "view.export", "view.mobile", "view.map", "view.schedule", "view.editor", "view.comments", "view.files", "view.viewers", "view.notices", "view.assistant", "view.operations", "view.print", "view.chemistry"]
 
 [[module]]
 id = "model.graph"
@@ -245,6 +245,11 @@ depends_on = ["model.base", "model.plot"]
 id = "model.map"
 provides = ["projections", "regions, points and connections", "map data in the public domain"]
 depends_on = ["model.base", "model.plot"]
+
+[[module]]
+id = "model.chemistry"
+provides = ["formulas and reactions from the notation of mhchem", "structures from SMILES and chemfig and their layout", "reaction schemes"]
+depends_on = []
 
 [[module]]
 id = "model.schedule"
@@ -281,6 +286,12 @@ id = "view.map"
 provides = ["MapView", "MapState", "MapEvent"]
 depends_on = ["model.base", "model.time", "model.plot", "model.chart", "model.map", "view.tokens", "view.messages", "view.render", "view.patterns", "view.charts"]
 optional_depends_on = ["model.export", "view.export"]
+
+[[module]]
+id = "view.chemistry"
+provides = ["ChemicalNotation, ChemicalDrawing", "ChemistryView, ChemistryState, ChemistryEvent"]
+depends_on = ["model.chemistry", "view.tokens", "view.messages", "view.render"]
+optional_depends_on = ["model.time", "model.export", "view.export"]
 
 [[module]]
 id = "view.schedule"
@@ -446,6 +457,12 @@ enables = ["charts-core"]
 modules = ["model.map", "view.map"]
 rune_kit_features = []
 dependencies = ["serde_json"]
+
+[[feature]]
+name = "chemistry"
+enables = ["patterns"]
+modules = ["model.chemistry", "view.chemistry"]
+rune_kit_features = []
 
 [[feature]]
 name = "scheduling"

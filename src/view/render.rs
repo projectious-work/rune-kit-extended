@@ -12,6 +12,8 @@
 mod arrows;
 #[cfg(feature = "charts-core")]
 mod chart;
+#[cfg(feature = "chemistry")]
+mod chemistry;
 #[cfg(feature = "scheduling")]
 mod drag_scroll;
 #[cfg(feature = "node-editor")]
@@ -76,6 +78,8 @@ pub(crate) use arrows::{Arrow, arrows};
 pub(crate) use chart::measure_name;
 #[cfg(feature = "charts-core")]
 pub(crate) use chart::{measure, shortened, sparkline_canvas, swatch};
+#[cfg(feature = "chemistry")]
+pub(crate) use chemistry::{letters, sketched};
 #[cfg(feature = "scheduling")]
 pub(crate) use drag_scroll::scroll_at_edges;
 #[cfg(feature = "node-editor")]

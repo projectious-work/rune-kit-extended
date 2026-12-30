@@ -11,9 +11,11 @@ grows with each feature that reaches the collecting branch; it is frozen when al
 4. On a phone the gallery has a frame of its own, with places at the bottom instead of the navigation at the side (`mobile-gallery@v1`).
 5. A calmer frame after the owner's review of 2026-12-30: the groups of the navigation open and close, the mark is a quiet badge at the
    head of a page only, headings take the text styles of the design layer, and every component stands on a card.
-6. The basis is `rune-kit-extended-architecture@v7`.
+6. A group "Notation" after "Planning" for formulas and signs of other fields, with the page "Chemistry"
+   (`chemical-notation@v1`).
+7. The basis is `rune-kit-extended-architecture@v7`.
 
-**Added requirements:** none.
+**Added requirements:** `GAL-115`.
 
 **Changed through `interfaces.toml` only:** `GAL-002`, `GAL-009`, `GAL-012`, `GAL-057`, `GAL-058`, `GAL-059`, `GAL-072`, `GAL-073`, `GAL-080`, `GAL-081`.
 

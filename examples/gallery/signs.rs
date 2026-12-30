@@ -90,6 +90,9 @@ signs! {
     /// Two boxes with a curve.
     NODES "nodes"
         "M1.5 3H6V7H1.5ZM10 9H14.5V13H10ZM6 5C9 5 7 11 10 11"
+    /// A flask.
+    FLASK "flask"
+        "M6.2 2V6.2L2.8 12.2C2.3 13.1 2.9 14 3.9 14H12.1C13.1 14 13.7 13.1 13.2 12.2L9.8 6.2V2M5 2H11M4.6 10H11.4"
     /// A console.
     CONSOLE "console"
         "M2 3H14V13H2ZM4.3 6L6.3 8L4.3 10M8 10H11"

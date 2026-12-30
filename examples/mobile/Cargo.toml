@@ -52,6 +52,7 @@ features = [
     "mobile",
     "node-editor",
     "maps",
+    "chemistry",
     "scheduling",
     "exchange",
     "print",

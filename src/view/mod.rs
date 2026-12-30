@@ -5,6 +5,8 @@
 pub mod assistant;
 #[cfg(feature = "charts-core")]
 pub mod charts;
+#[cfg(feature = "chemistry")]
+pub mod chemistry;
 #[cfg(feature = "editors")]
 pub mod comments;
 #[cfg(feature = "document-view")]
@@ -38,6 +40,7 @@ pub mod planning;
 pub mod print;
 #[cfg(any(
     feature = "charts-core",
+    feature = "chemistry",
     feature = "diagrams",
     feature = "export",
     feature = "planning",

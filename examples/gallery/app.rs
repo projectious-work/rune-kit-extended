@@ -17,6 +17,7 @@ mod browser;
 mod budget;
 pub mod catalog;
 mod charts;
+mod chemistry;
 mod compare;
 mod conversation;
 mod data;
@@ -199,6 +200,7 @@ pub struct Gallery {
     // On the heap: the state of so many charts is large for the stack.
     special: Option<Box<special::Special>>,
     maps: Option<maps::Maps>,
+    chemistry: Option<Box<chemistry::Chemistry>>,
     compare: Option<Box<compare::Compare>>,
     trends: Option<Box<trends::Trends>>,
     inputs: inputs::Inputs,
@@ -293,6 +295,7 @@ impl Gallery {
             shares: shares::Shares::new(),
             special: special::Special::new().map(Box::new),
             maps: maps::Maps::new(),
+            chemistry: chemistry::Chemistry::new().map(Box::new),
             compare: compare::Compare::new().map(Box::new),
             trends: trends::Trends::new().map(Box::new),
             inputs: inputs::Inputs::new(),

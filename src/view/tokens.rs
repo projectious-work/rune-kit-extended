@@ -13,6 +13,8 @@
     feature = "viewers"
 ))]
 mod chart;
+#[cfg(feature = "chemistry")]
+mod chemistry;
 #[cfg(feature = "special-inputs")]
 mod codes;
 mod design;
@@ -49,6 +51,8 @@ mod viewers;
     feature = "viewers"
 ))]
 pub use chart::ChartTokens;
+#[cfg(feature = "chemistry")]
+pub use chemistry::ChemistryTokens;
 #[cfg(feature = "special-inputs")]
 pub use codes::CodeTokens;
 #[cfg(feature = "maps")]

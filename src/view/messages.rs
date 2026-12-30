@@ -19,6 +19,10 @@ mod set;
 pub use assistant::AssistantMessages;
 #[cfg(feature = "operations")]
 pub use operations::OperationsMessages;
+#[cfg(feature = "chemistry")]
+mod chemistry;
+#[cfg(feature = "chemistry")]
+pub use chemistry::ChemistryMessages;
 #[cfg(feature = "maps")]
 mod map;
 #[cfg(feature = "maps")]
