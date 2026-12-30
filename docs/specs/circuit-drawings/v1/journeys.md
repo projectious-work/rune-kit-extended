@@ -23,6 +23,6 @@
 |---|---|---|
 | `CIR-010` to `CIR-013`, `CIR-020` to `CIR-022`, `CIR-030` | test | Model tests with the same names in `src/model/drawing/gates/tests.rs` |
 | `CIR-023` | test | `cir023_what_is_1_differs_in_color_strength_and_digit` in the same file |
+| `CIR-012` | test | `cir012_the_inputs_change_the_values` in `tests/circuit_drawings.rs`, journeys 1 and 2 |
 | `CIR-040` to `CIR-046` | test | Model tests with the same names in `src/model/drawing/circuit/tests.rs` |
-| `CIR-046`, German texts | test | `cir046_every_text_has_a_german_form` in `tests/circuit_drawings.rs` |
-| Journeys 1 to 3 | test | `tests/circuit_drawings.rs` on the page `circuits` |
+| `CIR-046` | test | `cir046_every_text_has_a_german_form` and `cir046_the_keys_walk_from_part_to_part` in `tests/circuit_drawings.rs`, journey 3 |
